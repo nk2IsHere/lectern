@@ -118,21 +118,18 @@ class ProbeRun {
     }
     // --saves=<dir>: the game's saves go to <dir>/live, copied at each new
     // save (probe_human.dart). --continue=<store>: Continue from a copy of
-    // that store (the route's start keeps an untouched copy).
+    // that store (the route's start keeps an untouched copy), saving into
+    // <dir>/live with --saves.
     final continueFrom = opt('continue');
     savesDir = opt('saves');
+    final writableStore = savesDir != null
+        ? '$savesDir/live'
+        : continueFrom != null
+        ? '$out/store'
+        : null;
     if (continueFrom != null) {
       _copyDir(Directory(continueFrom), Directory('$out/start_store'));
-      _copyDir(Directory(continueFrom), Directory('$out/store'));
-    }
-    final writableStore = continueFrom != null
-        ? '$out/store'
-        : savesDir != null
-        ? '$savesDir/live'
-        : null;
-    if (savesDir != null && continueFrom != null) {
-      stderr.writeln('--saves and --continue: one store at a time');
-      exit(2);
+      _copyDir(Directory(continueFrom), Directory(writableStore!));
     }
     late final GameSession s;
     s = GameSession(
