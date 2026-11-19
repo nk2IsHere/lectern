@@ -422,6 +422,8 @@ class RenderHost {
       t('render.pipelines', runner.lastPipelineMs);
       t('render.prepare', runner.lastPrepareMs);
       t('render.record.setup', runner.lastSetupMs);
+      t('render.record.targets', runner.lastTargetsMs);
+      t('render.record.buffers', runner.lastBuffersMs);
       t('render.record.render', runner.lastRenderMs);
       t('render.record.compute', runner.lastComputeMs);
       t('count.render.draws', runner.lastDraws.toDouble());

@@ -367,9 +367,10 @@ class FrameRunner {
   /// creating pipelines (ms; profiles): the first-use work in its record.
   double lastLoadMs = 0, lastPipelineMs = 0;
 
-  /// The last frame's record split: targets and buffers, render passes,
-  /// dispatches (ms; profiles).
+  /// The last frame's record split: targets and buffers (of it, targets
+  /// made anew, buffers made or written), render passes, dispatches (ms).
   double lastSetupMs = 0, lastRenderMs = 0, lastComputeMs = 0;
+  double lastTargetsMs = 0, lastBuffersMs = 0;
   int lastDraws = 0, lastDispatches = 0;
   double _pipelineMs = 0;
 
@@ -378,9 +379,8 @@ class FrameRunner {
   double _layoutMs = 0, _failedPipelineMs = 0;
   final _clock = Stopwatch()..start();
 
-  /// MCSM_RENDER_PASS_LOG: the last frame's GPU work in order, one encoder a
-  /// line (render passes, dispatches, the sRGB copies, the present copy), to
-  /// name a Metal System Trace's encoders.
+  /// MCSM_RENDER_PASS_LOG: the last frame's GPU work in order, an encoder a
+  /// line, to name a Metal System Trace's encoders.
   static final _passLogPath = Platform.environment['MCSM_RENDER_PASS_LOG'];
   List<String>? _passLog;
 
@@ -414,6 +414,7 @@ class FrameRunner {
     }
     final record = Stopwatch()..start();
     _ensureTargets(plan);
+    final targetsUs = record.elapsedMicroseconds;
     _ensureBuffers(plan);
     final host = _host ??= UniformRing();
     host.reset();
@@ -456,6 +457,8 @@ class FrameRunner {
     lastDraws = draws;
     lastDispatches = dispatches;
     lastSetupMs = setup / 1000;
+    lastTargetsMs = targetsUs / 1000;
+    lastBuffersMs = (setup - targetsUs) / 1000;
     lastComputeMs = computeUs / 1000;
     lastRenderMs = (record.elapsedMicroseconds - setup - computeUs) / 1000;
     gpu.Texture? copy;
