@@ -70,7 +70,7 @@ extension _ProbeWatch on ProbeRun {
       w.promptShown = drawn;
       marks.add('${t.toStringAsFixed(2)} prompt ${drawn ? 'drawn' : 'gone'}');
     }
-    final waiting = pause.step > 0 || playMode() || choicesUp || drawn;
+    final waiting = pause.step > 0 || playerMoving() || choicesUp || drawn;
     if (waiting) w.activity = t;
     // A dialog's chore running on (a long shot with no line in it) is the
     // game going on; one standing still is not.
@@ -166,7 +166,7 @@ extension _ProbeWatch on ProbeRun {
       // A death's checkpoint reload ends the dialog it struck in (its
       // screen is a dialog box).
       if (now.isNotEmpty ||
-          playMode() ||
+          playerMoving() ||
           w.activity > at ||
           t - lastDeathPress < 5 ||
           _isTrue(lua('return tostring(Game_GetMode() == eModeDialogBox)'))) {

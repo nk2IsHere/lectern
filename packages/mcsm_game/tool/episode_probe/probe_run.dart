@@ -414,4 +414,15 @@ class ProbeRun {
     );
     return r.isNotEmpty && r.first == 'true';
   }
+
+  /// The player walking or free: a play mode, a station, or Navigate
+  /// (Jesse walking to a use).
+  bool playerMoving() {
+    final r = lua(
+      'return tostring(Game_IsPlayMode() or Navigate_IsPathing() or '
+      'Game_GetMode() == eModeNavigate or (rawget(_G, "eModeStation") '
+      '~= nil and Game_GetMode() == eModeStation))',
+    );
+    return r.isNotEmpty && r.first == 'true';
+  }
 }
