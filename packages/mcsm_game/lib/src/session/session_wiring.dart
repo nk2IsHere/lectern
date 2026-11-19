@@ -290,6 +290,25 @@ extension GameSessionReadAhead on GameSession {
           }
         }
       }
+      // A 3D scene opened while no location of the episode is open (the
+      // menu's key art): a new game's first scenes are coming, held while
+      // it shows.
+      final ep = _opening ??= episodeOpening(slice, dialogs, _firstScript());
+      final is3d = slice.sceneList.any(
+        (e) => e.kind == '3d' && e.name.toLowerCase() == scene.toLowerCase(),
+      );
+      if (is3d &&
+          ep.opening.isNotEmpty &&
+          !scenes.active.any((s) => ep.locations.contains(s.nameLower))) {
+        for (final next in ep.opening) {
+          if (next.toLowerCase() == scene.toLowerCase()) continue;
+          upcoming.addAll([next, scene, 'script']);
+          if (_readAhead.add(next.toLowerCase())) {
+            m.readAhead(next, pool, p.defer);
+            readBoundsAhead(next);
+          }
+        }
+      }
       for (final next in scenesLoadedFrom(slice, dialogs, scene)) {
         upcoming.addAll([next, scene, 'dialog']);
         if (!_readAhead.add(next.toLowerCase())) continue;
@@ -313,6 +332,17 @@ extension GameSessionReadAhead on GameSession {
         }
       }
     });
+  }
+
+  /// The episode set's `Episode - First Script`, as a new game starts it.
+  String? _firstScript() {
+    final set = slice.episodeSet;
+    if (set == null) return null;
+    final v = runtime.props
+        .resource('$set.prop')
+        ?.get(symbolOfLua('Episode - First Script'))
+        ?.value;
+    return v is String ? v : null;
   }
 
   /// The reads ahead held back until [aheadOpensAt], run once the clock

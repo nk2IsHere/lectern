@@ -72,4 +72,27 @@ void main() {
     },
     skip: File('$ep202/manifest.json').existsSync() ? false : 'no Ep202 slice',
   );
+
+  // A new game of Ep202 shows the recap's scene, then the scene the
+  // recap's first Cutscenes chain names (SceneLoader_Init).
+  test(
+    'an episode names the scenes its new game shows first',
+    () {
+      final g = GameSession(ep202, timeSeed: 5);
+      final set = g.slice.episodeSet!;
+      final first =
+          g.runtime.props
+                  .resource('$set.prop')!
+                  .get(symbolOfLua('Episode - First Script'))!
+                  .value
+              as String;
+      final ep = episodeOpening(g.slice, g.dialogs, first);
+      expect(ep.opening, [
+        'adv_previouslyOn.scene',
+        'adv_previouslyOnBeaconTown201.scene',
+      ]);
+      expect(ep.locations, contains('adv_beacontowndamaged.scene'));
+    },
+    skip: File('$ep202/manifest.json').existsSync() ? false : 'no Ep202 slice',
+  );
 }

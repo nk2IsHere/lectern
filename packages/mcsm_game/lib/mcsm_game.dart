@@ -41,6 +41,7 @@ export 'src/persist/user_store.dart';
 export 'src/scenes/audio_scenes.dart';
 export 'src/scenes/boot_start.dart';
 export 'src/scenes/dialogs.dart';
+export 'src/scenes/episode_opening.dart';
 export 'src/scenes/preloader.dart';
 export 'src/scenes/scenes.dart';
 export 'src/scenes/script_scenes.dart';

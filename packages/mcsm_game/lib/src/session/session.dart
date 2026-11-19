@@ -65,6 +65,7 @@ import '../persist/event_log.dart';
 import '../persist/recording.dart' show HostChange;
 import '../persist/user_store.dart';
 import '../scenes/dialogs.dart';
+import '../scenes/episode_opening.dart';
 import '../scenes/preloader.dart';
 import '../scenes/resource_sets.dart';
 import '../scenes/scenes.dart';
@@ -608,6 +609,7 @@ class GameSession implements SceneHooks {
   final _aheadLater = <void Function()>[];
   bool _aheadOpened = false;
   final _readAhead = <String>{};
+  ({List<String> opening, Set<String> locations})? _opening;
 
   /// The scenes and scripts the slice's scripts name (readScriptNames),
   /// read on a worker when preloading begins; null until then.

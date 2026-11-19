@@ -325,6 +325,7 @@ const snapDiffIgnore = [
   'GameSession.upcoming', 'GameSession.scriptNames',
   'GameSession.aheadOpensAt', 'GameSession._aheadLater',
   'GameSession._aheadOpened', 'GameSession._readAhead',
+  'GameSession._opening',
   'SliceIndex.*', 'DialogLibrary.*', 'SliceLuaHost.*', 'UserStore.*',
   'PropSet._visit', 'PropSet._keysMemo', 'PropSet._keysAt',
   'PropSet._keysVisit', 'PropSet._queued', 'PropSet._sent', 'PropSet._all',
