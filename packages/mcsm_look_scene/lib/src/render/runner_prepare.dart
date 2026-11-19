@@ -1,0 +1,121 @@
+// Making a frame's new draws ready ahead of their record: a frame's
+// potential draws ([prepare]) and a background warm-up's, a few at a time
+// ([prepareSome]).
+part of 'frame_runner.dart';
+
+extension RunnerPrepare on FrameRunner {
+  /// Makes ready what [draws] need before a frame records them: their
+  /// shaders' shards, pipelines, meshes and slice textures (the builder's
+  /// potential draws, FrameBuilder.potentialDraws), so the frame that
+  /// first records one (a cut) does not stall on them. A draw the slice
+  /// can't feed is left to the frame, which names the problem.
+  Future<void> prepare(List<DrawPlan> draws) async {
+    if (draws.isEmpty) {
+      lastPrepareMs = lastPrepareLoadMs = lastPreparePipelineMs = 0;
+      lastPrepareLayoutMs = lastPrepareFailedMs = lastPrepareTextureMs = 0;
+      lastPrepareErrors = 0;
+      return;
+    }
+    final sw = Stopwatch()..start();
+    final loads0 = assets.loadMs;
+    await assets.loadShaders({
+      for (final d in draws)
+        if (_bundled(d)) ...[d.vertex, d.pixel ?? _depthOnly(d)],
+    });
+    final pipelines0 = _pipelineMs;
+    final layouts0 = _layoutMs, failed0 = _failedPipelineMs;
+    var textureUs = 0, errors = 0;
+    assets.phase = 'prepare';
+    for (final d in draws) {
+      final (us, ok) = _prepareOne(d, sw);
+      textureUs += us;
+      if (!ok) errors++;
+    }
+    assets.phase = 'record';
+    lastPrepareErrors = errors;
+    lastPrepareMs = sw.elapsedMicroseconds / 1000;
+    lastPrepareLoadMs = assets.loadMs - loads0;
+    lastPreparePipelineMs = _pipelineMs - pipelines0;
+    lastPrepareLayoutMs = _layoutMs - layouts0;
+    lastPrepareFailedMs = _failedPipelineMs - failed0;
+    lastPrepareTextureMs = textureUs / 1000;
+  }
+
+  bool _bundled(DrawPlan d) {
+    bool bundled(String id) => assets.index.shaders[id]?.shard != null;
+    return bundled(d.vertex) && bundled(d.pixel ?? _depthOnly(d));
+  }
+
+  /// Makes [d]'s pipeline, mesh and slice textures ready (its shards
+  /// loaded); the texture time ([sw]'s microseconds) and whether the slice
+  /// could feed it.
+  (int, bool) _prepareOne(DrawPlan d, Stopwatch sw) {
+    if (!_bundled(d)) return (0, true);
+    final from = sw.elapsedMicroseconds;
+    try {
+      final vs = assets.shader(d.vertex);
+      final fs = d.pixel == null ? null : assets.shader(d.pixel!);
+      _drawWith(null, d, _host ??= UniformRing(), vs, fs, d.geometry);
+      final at = sw.elapsedMicroseconds;
+      for (final (id, res) in [
+        (d.vertex, d.vertexResources),
+        (d.pixel, d.pixelResources),
+      ]) {
+        if (id == null) continue;
+        for (final t in assets.index.shaders[id]!.textures) {
+          if (res.textures[t.name] case final FileTexture f) {
+            _texture(f, t.type);
+          }
+        }
+      }
+      final us = sw.elapsedMicroseconds;
+      if (us - from > Assets.slowMs * 1000) {
+        assets.onSlow?.call(
+          'draw ${d.label}',
+          (us - from) / 1000,
+          0,
+          assets.phase,
+        );
+      }
+      return (us - at, true);
+    } on StateError {
+      return (0, false);
+    } on Exception {
+      return (0, false);
+    }
+  }
+
+  /// [prepare] of the first of [draws] until [budgetMs] has passed (at
+  /// least one): a scene added in the background is made ready a little
+  /// each frame. Returns how many it took.
+  /// [tag]: the scene the game has not opened yet that [draws] are for
+  /// (Assets.tag), whose loads alone can be forgotten.
+  Future<int> prepareSome(
+    List<DrawPlan> draws,
+    double budgetMs, {
+    String? tag,
+  }) async {
+    final sw = Stopwatch()..start();
+    var n = 0;
+    while (n < draws.length) {
+      final d = draws[n++];
+      if (_bundled(d)) {
+        await assets.loadShaders([d.vertex, d.pixel ?? _depthOnly(d)]);
+      }
+      // Set around the synchronous part only: a frame's record runs
+      // between the awaits.
+      assets
+        ..tag = tag
+        ..phase = 'warm';
+      try {
+        _prepareOne(d, sw);
+      } finally {
+        assets
+          ..tag = null
+          ..phase = 'record';
+      }
+      if (sw.elapsedMicroseconds >= budgetMs * 1000) break;
+    }
+    return n;
+  }
+}

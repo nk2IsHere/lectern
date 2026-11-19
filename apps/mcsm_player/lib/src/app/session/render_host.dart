@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:developer' show Timeline;
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -53,6 +55,13 @@ class RenderHost {
       // The build isolate's plans come through the codec: their blocks are
       // never changed once read.
       ..keepBlocks = remote != null;
+    // MCSM_FRAME_LOG runs: each load over a few ms on this isolate, on the
+    // frame log's clock.
+    if (Platform.environment['MCSM_FRAME_LOG'] != null) {
+      runner.assets.onSlow = (what, ms, bytes, phase) => log(
+        'slow ${Timeline.now} $phase ${ms.toStringAsFixed(1)} ms $bytes B $what',
+      );
+    }
     // Our renderer's pulled passes (the own-renderer design, R0) over the
     // slice's fresh cooked cache, or MCSM_PULLED's (`off`: none).
     if (kind == PlanKind.exePasses) {

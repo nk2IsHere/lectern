@@ -66,6 +66,22 @@ class Assets {
     if (lib == null) throw StateError('S2 shader shard $k did not load');
     _shards[k] = lib;
     loadMs += sw.elapsedMicroseconds / 1000;
+    _slow('shard $k', sw, bytes.length);
+  }
+
+  /// Called with each load over [slowMs] on this isolate (MCSM_FRAME_LOG
+  /// runs): what, how long, its bytes, and [phase].
+  void Function(String what, double ms, int bytes, String phase)? onSlow;
+
+  /// Who is loading now: `record` (a frame's first use), `prepare` (a
+  /// frame's new draws), `warm` (a background warm-up).
+  String phase = 'record';
+
+  static const slowMs = 4.0;
+
+  void _slow(String what, Stopwatch sw, int bytes) {
+    final ms = sw.elapsedMicroseconds / 1000;
+    if (ms > slowMs) onSlow?.call(what, ms, bytes, phase);
   }
 
   /// Shader [id] (its shard loaded by [loadShaders]).
@@ -130,6 +146,7 @@ class Assets {
     final sw = Stopwatch()..start();
     final file =
         Ktx2.open(slice, stem) ?? (throw StateError('no texture $stem'));
+    final readUs = sw.elapsedMicroseconds;
     final side = file.info;
     final format = pixelFormat(side['rawFormat'] as String, srgb: srgb);
     final w = side['width'] as int, h = side['height'] as int;
@@ -169,6 +186,12 @@ class Assets {
       }
     }
     loadMs += sw.elapsedMicroseconds / 1000;
+    _slow(
+      'texture $stem ${w}x$h $mips mips $layers layers (read '
+      '${(readUs / 1000).toStringAsFixed(1)} ms)',
+      sw,
+      file.byteLength,
+    );
     return _textures[key] = t;
   }
 
@@ -267,6 +290,7 @@ class Assets {
     }
     final m = GpuMesh(s, droppedInputs);
     loadMs += sw.elapsedMicroseconds / 1000;
+    _slow('mesh $stem', sw, 0);
     return m;
   }
 

@@ -5,12 +5,24 @@
 // monotonic clock, to tell which thread held a long gap: a late vsync or a
 // long raster names the raster thread, ticks missing with timings present
 // the UI isolate, both missing the platform thread.
+import 'dart:async';
 import 'dart:developer' show Timeline;
 import 'dart:io';
 import 'dart:ui' show FramePhase, FrameTiming;
 
 class FrameLog {
-  FrameLog._(this._out);
+  FrameLog._(this._out) {
+    // The UI isolate's event loop: a 2 ms heartbeat, a line when it comes
+    // over 10 ms late (the loop was held: Dart or the thread under it).
+    var last = Timeline.now;
+    Timer.periodic(const Duration(milliseconds: 2), (_) {
+      final now = Timeline.now;
+      if (now - last > 10000) {
+        _out.writeStringSync('stall $last ${(now - last) / 1000}\n');
+      }
+      last = now;
+    });
+  }
 
   /// The log, when MCSM_FRAME_LOG names a file; null otherwise.
   static FrameLog? open() => switch (Platform.environment['MCSM_FRAME_LOG']) {

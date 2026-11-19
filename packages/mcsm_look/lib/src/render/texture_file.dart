@@ -94,6 +94,9 @@ class Ktx2 {
 
   final Uint8List _bytes;
 
+  /// The file's size.
+  int get byteLength => _bytes.length;
+
   /// The texture's description, in the sidecar's keys (sliceTextureInfo).
   final Map<String, Object?> info;
 
