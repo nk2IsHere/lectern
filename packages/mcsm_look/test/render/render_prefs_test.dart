@@ -63,4 +63,20 @@ void main() {
     expect(run.hbaoPreset, 3);
     expect(HbaoSettings.of(run), isNull);
   });
+
+  test('the AO left to the size works at half of a high view', () {
+    const none = RenderPrefs();
+    expect(none.hbaoWork, RenderPrefs.auto);
+    expect(none.atHeight(1440).hbaoWorkDivisor, 1);
+    expect(none.atHeight(2025).hbaoWorkDivisor, 2);
+    // The main pass finds its texel by the result's share of the view:
+    // half at the exe's preset, a quarter over half-size work.
+    expect(HbaoSettings.scaleOf(none.atHeight(1440)), 0.5);
+    expect(HbaoSettings.scaleOf(none.atHeight(2025)), 0.25);
+    final full = RenderPrefs.fromPrefs({'Render - HBAO Work Size': '1'});
+    expect(full.atHeight(2025).hbaoWorkDivisor, 1);
+    expect(HbaoSettings.scaleOf(full.atHeight(2025)), 0.5);
+    // The same answer object while the prefs and the size hold.
+    expect(identical(none.atHeight(2025), none.atHeight(2025)), isTrue);
+  });
 }

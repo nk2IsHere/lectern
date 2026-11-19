@@ -830,7 +830,7 @@ class FrameBuilder {
       prevView: memory.prevView,
       // The preset's AO resolution, so a preset changed while running
       // moves the main pass's AO lookup with its result's size.
-      hbaoScale: HbaoSettings.scaleOf(prefsFor(source)),
+      hbaoScale: HbaoSettings.scaleOf(prefsFor(source).atHeight(height)),
     );
     final context = FrameContext(
       index,

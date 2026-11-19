@@ -245,6 +245,7 @@ class RenderPrefs {
     this.hbaoNormals = 0,
     this.hbaoBlurDownsampled = 0,
     this.hbaoIntensityScale = 1,
+    this.hbaoWork = auto,
     this.dofNearGauss = const [0.1, 0.05, 0.025],
     this.dofFarGauss = const [0.1, 0.05, 0.025],
     this.dofMaxBlur = const [24, 32, 48],
@@ -267,6 +268,11 @@ class RenderPrefs {
   final int hbaoResolution, hbaoNormals, hbaoBlurDownsampled;
   final double hbaoIntensityScale;
 
+  /// "Render - HBAO Work Size", the player's own setting: the divisor of
+  /// the size the AO is worked out at (1 the view's, 2 half of it), or
+  /// [auto].
+  final int hbaoWork;
+
   /// "Render - DOF Near/Far Gauss Width LQ, MQ, HQ" and "Render - Max New
   /// DoF Blur Radius Low, Medium, High", by quality 1–3.
   final List<double> dofNearGauss, dofFarGauss, dofMaxBlur;
@@ -286,30 +292,58 @@ class RenderPrefs {
   /// desktop default (medium, a half-size blur) at every size: its low
   /// quality's quarter-size blur, scaled up over a 3600 × 2025 view, drew
   /// out-of-focus leaves as coarse blocks with stepped edges, where the
-  /// exe's medium blurs them smoothly.
-  RenderPrefs atHeight(int height) => dofQuality != auto
-      ? this
-      : RenderPrefs(
-          dofQuality: 2,
-          bokehQuality: bokehQuality,
-          bokehOcclusion: bokehOcclusion,
-          glowQuality: glowQuality,
-          hbaoPreset: hbaoPreset,
-          hbaoDeinterleaving: hbaoDeinterleaving,
-          hbaoBlurQuality: hbaoBlurQuality,
-          hbaoQuality: hbaoQuality,
-          hbaoResolution: hbaoResolution,
-          hbaoNormals: hbaoNormals,
-          hbaoBlurDownsampled: hbaoBlurDownsampled,
-          hbaoIntensityScale: hbaoIntensityScale,
-          dofNearGauss: dofNearGauss,
-          dofFarGauss: dofFarGauss,
-          dofMaxBlur: dofMaxBlur,
-          dofClampRescale: dofClampRescale,
-          levelBlack: levelBlack,
-          levelWhite: levelWhite,
-          levelIntensity: levelIntensity,
-        );
+  /// exe's medium blurs them smoothly. The AO is worked out at half the
+  /// view's size from [hbaoHalfFrom] lines up: its result is a blurred
+  /// half-size picture either way, and at 3600 × 2025 the full-size work
+  /// was 3.3 of a frame's 13 ms of GPU.
+  RenderPrefs atHeight(int height) {
+    if (dofQuality != auto && hbaoWork != auto) return this;
+    // The last answer again (perf: a RenderPrefs a frame).
+    if (identical(_resolvedFrom, this) && _resolvedAt == height) {
+      return _resolved!;
+    }
+    _resolvedFrom = this;
+    _resolvedAt = height;
+    return _resolved = _atHeight(height);
+  }
+
+  static RenderPrefs? _resolvedFrom, _resolved;
+  static int _resolvedAt = -1;
+
+  // alloc: once per prefs and size
+  RenderPrefs _atHeight(int height) => RenderPrefs(
+    dofQuality: dofQuality == auto ? 2 : dofQuality,
+    bokehQuality: bokehQuality,
+    bokehOcclusion: bokehOcclusion,
+    glowQuality: glowQuality,
+    hbaoPreset: hbaoPreset,
+    hbaoDeinterleaving: hbaoDeinterleaving,
+    hbaoBlurQuality: hbaoBlurQuality,
+    hbaoQuality: hbaoQuality,
+    hbaoResolution: hbaoResolution,
+    hbaoNormals: hbaoNormals,
+    hbaoBlurDownsampled: hbaoBlurDownsampled,
+    hbaoIntensityScale: hbaoIntensityScale,
+    hbaoWork: hbaoWork != auto
+        ? hbaoWork
+        : height >= hbaoHalfFrom
+        ? 2
+        : 1,
+    dofNearGauss: dofNearGauss,
+    dofFarGauss: dofFarGauss,
+    dofMaxBlur: dofMaxBlur,
+    dofClampRescale: dofClampRescale,
+    levelBlack: levelBlack,
+    levelWhite: levelWhite,
+    levelIntensity: levelIntensity,
+  );
+
+  /// The view height from which the AO left to the size works at half of
+  /// it: its work is then at least an 1600 × 900 window's.
+  static const hbaoHalfFrom = 1800;
+
+  /// The divisor the AO works at once resolved (1 or 2).
+  int get hbaoWorkDivisor => hbaoWork == 2 ? 2 : 1;
 
   /// From a map of prefs (the command line's and the launcher's `--render-pref`
   /// strings); keys it lacks keep the defaults.
@@ -355,6 +389,7 @@ class RenderPrefs {
       hbaoNormals: i('Render - HBAO Normals Type', 0),
       hbaoBlurDownsampled: i('Render - HBAO Blur Downsampled', 0),
       hbaoIntensityScale: f('HBAO Intensity Scale', 1),
+      hbaoWork: i('Render - HBAO Work Size', auto),
       dofNearGauss: [
         f('Render - DOF Near Gauss Width LQ', 0.1),
         f('Render - DOF Near Gauss Width MQ', 0.05),

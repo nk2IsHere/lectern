@@ -13,30 +13,38 @@ import 'post_draws.dart';
 /// back together through the atlas, reinterleaved and blurred into
 /// [TargetNames.hbao] for the main pass (formats/s2/frame.md "HBAO",
 /// "The pass list"). Off when the scene's "HBAO Enabled" is or the
-/// settings turn it off; the 1× and 2× paths are not built.
+/// settings turn it off; the 1× and 2× paths are not built. With
+/// RenderPrefs.hbaoWork 2 the whole chain runs as for a view of half the
+/// size, its deinterleave taking every second pixel of the full-size
+/// linear depth and normals; the main pass finds the smaller result by
+/// BufferCamera's sHBAOBufferParams.
 void addHbao(BuildFrame f) {
   final cam = f.cameraState;
   final settings = HbaoSettings.of(f.prefs);
+  final c = f.context;
+  // The size the AO works at: the view's, or half of it (rounded up),
+  // every pass below as for a view of that size.
+  final work = f.prefs.hbaoWorkDivisor;
+  final w = (c.width + work - 1) ~/ work, h = (c.height + work - 1) ~/ work;
   final blocks = buildBufferHbao(
     HbaoFrame(
       scene: f.source.sceneKeys,
       camera: cam.keys,
       near: cam.near,
       far: cam.far,
-      width: f.context.width,
-      height: f.context.height,
+      width: w,
+      height: h,
       prefs: f.prefs,
+      halved: work == 2,
     ),
     f.index.members[25]!,
   );
-  final c = f.context;
   if (settings == null) {
     if (hbaoOn(f)) _hbaoCleared(f);
     return;
   }
   if (blocks.isEmpty) return;
   final d = PostDraws(f);
-  final w = c.width, h = c.height;
   final k = _HbaoKey(f.index, settings, w, h);
   final shape = _shape != null && _shape!.key.same(k)
       ? _shape!

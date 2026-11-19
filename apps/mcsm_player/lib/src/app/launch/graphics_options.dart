@@ -22,6 +22,13 @@ const graphicsOptions = [
     (6, 'High'),
     (7, 'Ultra'),
   ]),
+  // The player's own setting (RenderPrefs.hbaoWork): the default works at
+  // half the view's size from 1800 lines up.
+  GraphicsOption('Render - HBAO Work Size', 'Ambient occlusion detail', [
+    (null, 'Default'),
+    (1, 'Full size'),
+    (2, 'Half size'),
+  ]),
   GraphicsOption('Render - DOF Quality', 'Depth of field', [
     (null, 'Default'),
     (0, 'Off'),

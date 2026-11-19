@@ -87,9 +87,13 @@ class HbaoSettings {
   /// the main pass finds its texel in the AO result: the inverse of the
   /// AO resolution's divisor [prefs] run with (full size at preset 7, half
   /// at 5 and 6, as the exe's main pass reads it; 0.5 with HBAO off, the
-  /// cleared target's half size). Reads the preset's resolution without
-  /// making settings (per frame). (formats/s2/frame.md "HBAO")
+  /// cleared target's half size), over the size the AO works at
+  /// (RenderPrefs.hbaoWork). Reads the preset's resolution without making
+  /// settings (per frame). (formats/s2/frame.md "HBAO")
   static double scaleOf(RenderPrefs prefs) =>
+      _scaleOf(prefs) / prefs.hbaoWorkDivisor;
+
+  static double _scaleOf(RenderPrefs prefs) =>
       switch (switch (prefs.hbaoPreset) {
         3 || 1 || 2 || 5 || 6 => 1,
         4 => 2,
@@ -118,7 +122,8 @@ class HbaoSettings {
 
 /// What BufferHBAO (parameter 25) is built from: the scene agent's HBAO
 /// keys, the camera's field of view keys and clip planes, the render
-/// settings and the 3D target's size.
+/// settings and the size the AO works at: the 3D target's, or half of it
+/// with [halved].
 class HbaoFrame {
   const HbaoFrame({
     required this.scene,
@@ -129,6 +134,7 @@ class HbaoFrame {
     this.height = 720,
     this.defaultAspect = 16 / 9,
     this.prefs = const RenderPrefs(),
+    this.halved = false,
   });
 
   final KeyValue scene, camera;
@@ -138,6 +144,11 @@ class HbaoFrame {
   /// The aspect a camera whose "Aspect Ratio" is not positive takes.
   final double defaultAspect;
   final RenderPrefs prefs;
+
+  /// Whether [width] and [height] are half the linear depth's and the
+  /// G-buffer's: the deinterleave then takes every second pixel of every
+  /// second row.
+  final bool halved;
 }
 
 /// One HBAO pass's BufferHBAO: the effect it draws with and its index
@@ -240,8 +251,13 @@ ConstantBlock _copy(ConstantBlock from) =>
 
 /// Writes a deinterleave pass's layer offsets; the exe uploads its
 /// Offset01 into Offset11 too (its copy reads the same field twice).
-void _offsets(ConstantBlock b, int i) {
-  final x = ((i & 1) * 2).toDouble(), y = (i & ~1).toDouble();
+///
+/// At half size a tap's place, (pixel + 0.5) of the half-size picture, is
+/// the corner between four of the source's texels; [shift] of -0.25 moves
+/// it to the centre of the first of them, so the tap is that texel's value
+/// whatever the sampler.
+void _offsets(ConstantBlock b, int i, double shift) {
+  final x = (i & 1) * 2 + shift, y = (i & ~1) + shift;
   b
     ..put2('sDeinterleaving_Offset00', x, y)
     ..put2('sDeinterleaving_Offset10', x + 1, y)
@@ -273,7 +289,7 @@ List<HbaoPass> buildBufferHbao(
     'FX_HBAO_DeinterleaveNormals',
   ]) {
     for (var i = 0; i < 4; i++) {
-      _offsets(b, i);
+      _offsets(b, i, frame.halved ? -0.25 : 0);
       _add(out, effect, i, b);
     }
   }
