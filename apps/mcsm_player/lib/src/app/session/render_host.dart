@@ -522,6 +522,9 @@ class RenderHost {
   static const _graceMs = 5000, _graceMaxMs = 20000;
   static final _free = Platform.environment['MCSM_FREE'] != 'off';
 
+  /// The shown scene whose bit Assets.owners has.
+  String? _shownOwner;
+
   /// Each scene [predict] named, with its source and when (on [_clock]).
   final _named = <String, (String?, int)>{};
   final _clock = Stopwatch()..start();
@@ -666,12 +669,14 @@ class RenderHost {
         break;
       }
     }
-    if (_free && !identical(active, _open)) {
-      var m = 0;
-      for (final s in active) {
-        m |= _bit(s);
+    // The shown scene asks for what its frames load (a scene open beside
+    // it the whole time, as the recap's holder, would own everything).
+    if (_free) {
+      final shown = view.bottomScene;
+      if (shown != _shownOwner) {
+        _shownOwner = shown;
+        runner.owners = shown == null ? 0 : _bit(shown.toLowerCase());
       }
-      runner.owners = m;
     }
     _open = active;
     if (_slot case final p?) {
