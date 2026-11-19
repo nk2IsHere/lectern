@@ -14,6 +14,7 @@ import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/importer/in_memory_import.dart'
     show importGlbToSceneDocument;
+import 'package:scene/scene.dart' as scene show sceneLog;
 import 'package:vector_math/vector_math.dart' show degrees2Radians;
 
 import 'camera_params.dart';
@@ -274,17 +275,33 @@ Future<(SceneDocument, int)> _compose(String fscenePath, bool prefabs) async {
   final doc = readFscene(utf8.decode(_read(fscenePath, 'scene')));
   final dir = dirOf(fscenePath);
   var glbs = 0;
-  final composed = await composeSceneAsync(
-    doc,
-    load: (ref) async {
-      if (!prefabs) return SceneDocument();
-      glbs++;
-      return glbDocument(joinPath(dir, ref.key));
-    },
-  );
-  // A texture key that isn't on disk is served black by [FileAssetBundle]
-  // (named there, on the main isolate).
-  return (composed, glbs);
+  // Without prefabs every instance composes from an empty document, so each
+  // of its overrides names a member that is not there, and the scene package
+  // warns once an override (over a thousand lines a scene).
+  final sink = scene.sceneLog;
+  if (!prefabs) scene.sceneLog = _withoutOverrideMisses;
+  try {
+    final composed = await composeSceneAsync(
+      doc,
+      load: (ref) async {
+        if (!prefabs) return SceneDocument();
+        glbs++;
+        return glbDocument(joinPath(dir, ref.key));
+      },
+    );
+    // A texture key that isn't on disk is served black by [FileAssetBundle]
+    // (named there, on the main isolate).
+    return (composed, glbs);
+  } finally {
+    scene.sceneLog = sink;
+  }
+}
+
+void _withoutOverrideMisses(String message) {
+  if (message.startsWith('fscene: override target ')) return;
+  // The scene package's own default sink.
+  // ignore: avoid_print
+  print(message);
 }
 
 ({int nodes, int meshes, int skinned, int foreign}) _counts(Node root) {
