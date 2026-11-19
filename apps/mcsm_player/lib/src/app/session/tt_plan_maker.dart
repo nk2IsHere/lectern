@@ -148,6 +148,7 @@ class TtPlanMaker implements PlanMaker {
   @override
   void forgetAhead(String scene) {}
 
+  // Of the run's render settings S1's frame takes the render scale.
   @override
-  set prefs(RenderPrefs prefs) {}
+  set prefs(RenderPrefs prefs) => builder.prefs = prefs;
 }

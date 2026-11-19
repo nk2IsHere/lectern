@@ -217,9 +217,7 @@ extension _TtShadowPlan on TtFrameBuilder {
             goboMask + 256.0 * mask,
           ]);
         if (drawn) {
-          s.draw.pixelResources.textures['tt_occlusion'] = const TargetTexture(
-            'occ_c',
-          );
+          s.draw.pixelResources.textures['tt_occlusion'] = _tex('occ_c');
           s.draw.pixelResources.samplers[s.occlusionSampler] = _nearestClamp;
         }
       }
@@ -252,18 +250,22 @@ extension _TtShadowPlan on TtFrameBuilder {
     final atlasName = 'shadow_atlas_${cols}x$atlasRows';
     if (count > 0) {
       targets
-        ..[atlasName] = TargetSpec(cols * _tile, atlasRows * _tile, 'R32_FLOAT')
-        ..['${atlasName}_depth'] = TargetSpec(
+        ..[_n(atlasName)] = TargetSpec(
+          cols * _tile,
+          atlasRows * _tile,
+          'R32_FLOAT',
+        )
+        ..[_n('${atlasName}_depth')] = TargetSpec(
           cols * _tile,
           atlasRows * _tile,
           'D32_FLOAT_S8X24_UINT',
         );
     }
     targets
-      ..['occ_a'] = TargetSpec(width, height, 'R8G8B8A8_UNORM')
-      ..['occ_centre'] = TargetSpec(width, height, 'R32_FLOAT')
-      ..['occ_b'] = TargetSpec(width, height, 'R8G8B8A8_UNORM')
-      ..['occ_c'] = TargetSpec(width, height, 'R8G8B8A8_UNORM');
+      ..[_n('occ_a')] = TargetSpec(width, height, 'R8G8B8A8_UNORM')
+      ..[_n('occ_centre')] = TargetSpec(width, height, 'R32_FLOAT')
+      ..[_n('occ_b')] = TargetSpec(width, height, 'R8G8B8A8_UNORM')
+      ..[_n('occ_c')] = TargetSpec(width, height, 'R8G8B8A8_UNORM');
     // B = Scale(s, s, 1) of the sample matrix: the map fills texels
     // [1, 1023)², sampled over [0, s] (shadows.md "Map viewport, sampling
     // offset and bias").
@@ -347,14 +349,14 @@ extension _TtShadowPlan on TtFrameBuilder {
     final zeroInfo = Uint8List(info.length);
     // The occlusion pass: every opaque TtMesh set; receivers read the maps
     // and the projector's texture.
-    final atlas = count > 0 ? TargetTexture(atlasName) : TtFrameBuilder._white;
+    final atlas = count > 0 ? _tex(atlasName) : TtFrameBuilder._white;
     final gobo = goboTexture == null
         ? TtFrameBuilder._white
         : FileTexture(goboTexture);
     // The pass is also the frame's opaque depth prepass: it writes the
     // linear depth the depth of field reads, and the glow mask draws over
     // its depth (TtShadows' merged pass, the look's default on macOS).
-    targets['linear_depth'] = TargetSpec(width, height, 'R32_FLOAT');
+    targets[_n('linear_depth')] = TargetSpec(width, height, 'R32_FLOAT');
     final f = camera.forward;
     final prepass = Float32List.fromList([
       f.x,
@@ -376,19 +378,19 @@ extension _TtShadowPlan on TtFrameBuilder {
         RenderPassPlan(
           'shadow_maps',
           [
-            Attachment(atlasName, clear: const [1, 1, 1, 1]),
+            Attachment(_n(atlasName), clear: const [1, 1, 1, 1]),
           ],
-          Attachment('${atlasName}_depth', clearDepth: 1, clearStencil: 0),
+          Attachment(_n('${atlasName}_depth'), clearDepth: 1, clearStencil: 0),
           casterDraws,
         ),
       RenderPassPlan(
         'occlusion',
         [
-          const Attachment('occ_a', clear: [0, 0, 0, 0]),
-          Attachment('linear_depth', clear: [camera.far, 0, 0, 1]),
-          const Attachment('occ_centre', clear: [0, 0, 0, 0]),
+          _on(const Attachment('occ_a', clear: [0, 0, 0, 0])),
+          Attachment(_n('linear_depth'), clear: [camera.far, 0, 0, 1]),
+          _on(const Attachment('occ_centre', clear: [0, 0, 0, 0])),
         ],
-        const Attachment('depth', clearDepth: 1, clearStencil: 0),
+        _on(const Attachment('depth', clearDepth: 1, clearStencil: 0)),
         occlusion,
       ),
       _filterPass(
@@ -474,7 +476,7 @@ extension _TtShadowPlan on TtFrameBuilder {
     double scale,
   ) => RenderPassPlan(
     name,
-    [Attachment(target)],
+    [Attachment(_n(target))],
     null,
     [
       DrawPlan(
@@ -506,8 +508,8 @@ extension _TtShadowPlan on TtFrameBuilder {
             ]).buffer.asUint8List(),
           },
           textures: {
-            'occlusion_in': TargetTexture(source),
-            'centre_depth': const TargetTexture('occ_centre'),
+            'occlusion_in': _tex(source),
+            'centre_depth': _tex('occ_centre'),
           },
           samplers: {0: _nearestClamp, 1: _nearestClamp},
         ),

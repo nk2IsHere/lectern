@@ -1,6 +1,6 @@
 /// `route_plan.dart --slice=DIR --at=T --out=DIR [--window=WxH]
 /// [--input=SCRIPT] [--scene=SET:SCRIPT] [--route=RECORDING]
-/// [--aa=off|smaa|fxaa]`:
+/// [--aa=off|smaa|fxaa] [--render-pref=<k>=<v> …]`:
 /// S1's frame plan (TtFrameBuilder, the renderer merge's M2) off a headless
 /// session of [slice]'s seed scene (as the D1 capture boots it, with its
 /// input script when given: D1's `d1_pick.json`), or of a scene entered as
@@ -104,6 +104,15 @@ Future<void> ttRoutePlan(List<String> args) async {
     },
   );
   final builder = TtFrameBuilder(slice)
+    // --render-pref=<key>=<value> (repeatable): of the run's render
+    // settings S1's frame takes "Render - Scale".
+    ..prefs = RenderPrefs.fromPrefs({
+      for (final a in args)
+        if (a.startsWith('--render-pref=') && a.indexOf('=', 14) > 14)
+          a.substring(14, a.indexOf('=', 14)): a.substring(
+            a.indexOf('=', 14) + 1,
+          ),
+    })
     ..antiAliasing = switch (_opt(args, 'aa')) {
       'off' => FinalAntiAliasing.none,
       'smaa' => FinalAntiAliasing.smaa,

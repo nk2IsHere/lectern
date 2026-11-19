@@ -31,15 +31,61 @@ extension _TtViews on TtFrameBuilder {
     _frameBlocks = HashMap<Uint8List, Uint8List>.identity();
     final targets = <String, TargetSpec>{};
     final passes = <PassPlan>[];
+    // At a render scale under 100 % the 3D scenes (the shown one and the
+    // 3D views up to the first UI scene) are built at the work size on
+    // targets of their own, their picture is scaled up into the back
+    // buffer, and the UI scenes draw over it at the view's pixels.
+    final viewWidth = width, viewHeight = height;
+    final scale = _scaleOf(source);
+    var work = scale < RenderPrefs.renderScaleFull;
+    void leaveWork({required bool drawn}) {
+      if (!work) return;
+      work = false;
+      final from = (width, height);
+      width = viewWidth;
+      height = viewHeight;
+      // The scaled picture's target by its tagged name, from the untagged
+      // side.
+      final scene = _n('backbuffer');
+      _tag = '';
+      if (drawn) passes.addAll(_upscalePasses(targets, scene, from));
+    }
+
+    if (work) {
+      width = RenderPrefs.scaledBy(viewWidth, scale);
+      height = RenderPrefs.scaledBy(viewHeight, scale);
+      _tag = '@w';
+    }
+    try {
+      return _layers(source, frame, views, targets, passes, leaveWork);
+    } finally {
+      width = viewWidth;
+      height = viewHeight;
+      _tag = '';
+    }
+  }
+
+  /// [_framePlan]'s scenes in order; [leaveWork] ends the scenes built at
+  /// a render scale's work size (`drawn`: with their picture scaled up).
+  FramePlan? _layers(
+    FrameSource source,
+    LookFrame frame,
+    List<TtView> views,
+    Map<String, TargetSpec> targets,
+    List<PassPlan> passes,
+    void Function({required bool drawn}) leaveWork,
+  ) {
     final shown = _scenePasses(source, frame, targets, output: 'backbuffer');
     if (shown == null) {
       if (views.isEmpty) return null;
-      targets['backbuffer'] = TargetSpec(width, height, 'R8G8B8A8_UNORM');
+      // Nothing to scale under UI scenes alone.
+      if (views.first.ui) leaveWork(drawn: false);
+      targets[_n('backbuffer')] = TargetSpec(width, height, 'R8G8B8A8_UNORM');
       passes.add(
         RenderPassPlan(
           'clear',
           [
-            const Attachment('backbuffer', clear: [0, 0, 0, 1]),
+            _on(const Attachment('backbuffer', clear: [0, 0, 0, 1])),
           ],
           null,
           const [],
@@ -49,6 +95,7 @@ extension _TtViews on TtFrameBuilder {
       passes.addAll(shown);
     }
     for (final v in views) {
+      if (v.ui) leaveWork(drawn: true);
       // The views draw one after another: each reuses the frame's targets.
       final p = _scenePasses(
         v.source,
@@ -65,14 +112,82 @@ extension _TtViews on TtFrameBuilder {
         ..add(
           RenderPassPlan(
             'over ${v.name}',
-            [const Attachment('backbuffer')],
+            [_on(const Attachment('backbuffer'))],
             null,
             [_resolve(input: 'view', over: true)],
           ),
         );
     }
+    leaveWork(drawn: true);
     _keepDraws(passes, _frameBlocks);
     return FramePlan(targets, passes, frameBlocks: _frameBlocks);
+  }
+
+  /// The render scale of [source]'s frame in percent: the run's choice,
+  /// else the player's in the game's prefs, else 100; 100 too in a slice
+  /// cooked before the scaling pass.
+  int _scaleOf(FrameSource source) {
+    final v =
+        prefs.given[RenderPrefs.renderScaleKey] ??
+        source.prefs?.value(RenderPrefs.renderScaleKey, own: true);
+    final percent = switch (v) {
+      final num n => n.toInt(),
+      final String s => int.tryParse(s) ?? RenderPrefs.renderScaleFull,
+      {'mVal': final num n} => n.toInt(),
+      _ => RenderPrefs.renderScaleFull,
+    };
+    if (percent >= RenderPrefs.renderScaleFull || !_hasUpscale) {
+      return RenderPrefs.renderScaleFull;
+    }
+    return percent < RenderPrefs.renderScaleLeast
+        ? RenderPrefs.renderScaleLeast
+        : percent;
+  }
+
+  /// The 3D scenes' back buffer ([scene], [from]'s size) scaled up
+  /// into the frame's, of the view's size: S1's scaling pass
+  /// (mcsm_look_scene shaders/tt_upscale.frag) along the rows, then along
+  /// the columns.
+  List<PassPlan> _upscalePasses(
+    Map<String, TargetSpec> targets,
+    String scene,
+    (int, int) from,
+  ) {
+    const rows = 'upscale_rows', format = 'R8G8B8A8_UNORM';
+    final wide = targets[rows] = TargetSpec(width, from.$2, format);
+    final full = targets['backbuffer'] = TargetSpec(width, height, format);
+    DrawPlan pass(String input, TargetSpec target, double x, double y) =>
+        _fullscreen(
+          'upscale',
+          TtFrameBuilder.upscaleProgram,
+          target,
+          StageResources(
+            blocks: {
+              'UpscaleInfo': Float32List.fromList([
+                x,
+                y,
+                x * from.$1 / width + y * from.$2 / height,
+                0,
+              ]).buffer.asUint8List(),
+            },
+            textures: {'input_color': _tex(input)},
+            samplers: {0: _TtPostPlan._pointClamp},
+          ),
+        );
+    return [
+      RenderPassPlan(
+        'upscale rows',
+        [const Attachment(rows)],
+        null,
+        [pass(scene, wide, 1, 0)],
+      ),
+      RenderPassPlan(
+        'upscale columns',
+        [const Attachment('backbuffer')],
+        null,
+        [pass(rows, full, 0, 1)],
+      ),
+    ];
   }
 
   /// Whether the scene of [sc] takes the frame's final anti-aliasing: the
@@ -128,7 +243,7 @@ extension _TtViews on TtFrameBuilder {
     pixelResources: StageResources(
       blocks: {'ResolveInfo': _TtViews.resolveInfo},
       textures: {
-        'scene_color': TargetTexture(input),
+        'scene_color': _tex(input),
         'bloom_color': TtFrameBuilder._black,
         // The auto exposure factor's red channel: 1 (no auto exposure).
         'exposure_factor': TtFrameBuilder._white,

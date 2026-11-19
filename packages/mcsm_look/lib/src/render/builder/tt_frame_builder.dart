@@ -30,6 +30,7 @@ import '../../shadows/occlusion_filter.dart';
 import '../../shadows/shadows.dart';
 import '../../text/text2_params.dart';
 import '../../text/text_layout.dart';
+import '../constant_block.dart' show RenderPrefs;
 import '../float_bits.dart';
 import '../frame_plan.dart';
 import '../frame_source.dart';
@@ -58,7 +59,66 @@ class TtFrameBuilder {
 
   /// The slice directory (meshes and textures).
   final String slice;
+
+  /// The size of the scenes being built: the view's (the back buffer's),
+  /// or, while the 3D scenes of a frame at a render scale are built
+  /// (tt_views.dart), the size they are worked out at.
   int width, height;
+
+  /// The run's own render settings; of them S1's frame takes the render
+  /// scale ("Render - Scale", over the game's prefs' own value).
+  RenderPrefs prefs = const RenderPrefs();
+
+  /// S1's scaling pass among the slice's cooked programs.
+  static const upscaleProgram = 'S1/TtUpscaleFragment.frag';
+
+  /// Whether the slice's cook has [upscaleProgram] (one from before it
+  /// draws at the view's size whatever the render scale).
+  late final bool _hasUpscale = () {
+    final dir = Directory('$slice/cooked/shaders/programs/S1');
+    if (!dir.existsSync()) return false;
+    return dir.listSync().whereType<Directory>().any(
+      (d) => File('${d.path}/TtUpscaleFragment.frag').existsSync(),
+    );
+  }();
+
+  /// The tag on the targets of the scenes being built: none at the view's
+  /// size, `@w` at a render scale's work size, so the 3D scenes and the UI
+  /// scenes after them (the view's size) share no target in a frame.
+  String _tag = '';
+
+  /// The target [name] of the scenes being built.
+  String _n(String name) =>
+      // alloc: once per target name and tag
+      _tag.isEmpty ? name : _tagged[name] ??= '$name$_tag';
+  final _tagged = <String, String>{};
+
+  /// The target [name] of the scenes being built as a texture, one object
+  /// per target.
+  TargetTexture _tex(String name) {
+    final n = _n(name);
+    // alloc: once per target
+    return _texes[n] ??= TargetTexture(n);
+  }
+
+  final _texes = <String, TargetTexture>{};
+
+  /// [plain] (an attachment on a target by its plain name) on the target
+  /// of the scenes being built.
+  Attachment _on(Attachment plain) =>
+      _tag.isEmpty ? plain : _onTagged[plain] ??= _retarget(plain);
+  final _onTagged = HashMap<Attachment, Attachment>.identity();
+
+  // alloc: once per attachment at a render scale
+  Attachment _retarget(Attachment a) => Attachment(
+    _n(a.target),
+    mip: a.mip,
+    layer: a.layer,
+    clear: a.clear,
+    clearDepth: a.clearDepth,
+    clearStencil: a.clearStencil,
+    srgb: a.srgb,
+  );
 
   /// The frame's final anti-aliasing where its scene takes it: null as the
   /// prefs pick it, else this one (comparisons against captures).
@@ -304,10 +364,14 @@ class TtFrameBuilder {
       return null;
     }
     targets
-      ..['hdr'] ??= TargetSpec(width, height, 'R16G16B16A16_FLOAT')
-      ..['depth'] ??= TargetSpec(width, height, 'D32_FLOAT_S8X24_UINT')
-      ..['scene_depth'] ??= TargetSpec(width, height, 'D32_FLOAT_S8X24_UINT')
-      ..[output] ??= TargetSpec(width, height, 'R8G8B8A8_UNORM');
+      ..[_n('hdr')] ??= TargetSpec(width, height, 'R16G16B16A16_FLOAT')
+      ..[_n('depth')] ??= TargetSpec(width, height, 'D32_FLOAT_S8X24_UINT')
+      ..[_n('scene_depth')] ??= TargetSpec(
+        width,
+        height,
+        'D32_FLOAT_S8X24_UINT',
+      )
+      ..[_n(output)] ??= TargetSpec(width, height, 'R8G8B8A8_UNORM');
     final shadows = _shadowPasses(shadowAgents, frame, camera, targets);
     // The occlusion pass draws the opaque depth prepass (into `depth`, which
     // the main pass leaves for the glow mask).
@@ -320,11 +384,11 @@ class TtFrameBuilder {
           // A view keeps what it leaves undrawn transparent: the frame
           // shows through (premultiplied, as the look's layers composite).
           Attachment(
-            'hdr',
+            _n('hdr'),
             clear: view ? const [0, 0, 0, 0] : const [0, 0, 0, 1],
           ),
         ],
-        const Attachment('scene_depth', clearDepth: 1, clearStencil: 0),
+        _on(const Attachment('scene_depth', clearDepth: 1, clearStencil: 0)),
         [
           ...draws,
           // Back to front by the look's sort key (Render Layer, then the

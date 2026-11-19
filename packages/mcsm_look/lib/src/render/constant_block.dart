@@ -283,8 +283,12 @@ class RenderPrefs {
   static const renderScaleLeast = 25, renderScaleFull = 100;
 
   /// [size] (a view's width or height) at [renderScale], never under 16.
-  int scaled(int size) {
-    final s = renderScale.clamp(renderScaleLeast, renderScaleFull);
+  int scaled(int size) => scaledBy(size, renderScale);
+
+  /// [size] at [percent] of it (clamped to the scale's range), never
+  /// under 16.
+  static int scaledBy(int size, int percent) {
+    final s = percent.clamp(renderScaleLeast, renderScaleFull);
     if (s == renderScaleFull) return size;
     final n = (size * s + 50) ~/ 100;
     return n < 16 ? (size < 16 ? size : 16) : n;

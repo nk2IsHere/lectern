@@ -95,6 +95,6 @@ enum PlanKind {
       return FramePlanMaker(view, index, prefs: prefs)
         ..builder.assets.warmRigs();
     }(),
-    ttEffects => await TtPlanMaker.open(view, slice, log: log),
+    ttEffects => (await TtPlanMaker.open(view, slice, log: log))..prefs = prefs,
   };
 }

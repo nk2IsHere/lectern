@@ -34,9 +34,20 @@ The filter over 4 × 4 texels in one draw was tried first: 1.2 ms of GPU at 3600
 
 A slice cut before the passes has no programs for them; there the work size stays the view's and the setting does nothing, until the slice's own programs are written again (`effects_refresh.dart --only=mcsm`).
 
+## S1's frame
+
+S1's frame (`TtFrameBuilder`) has one size for everything and draws scene by scene: the shown 3D scene into the back buffer, then each UI scene and other 3D scene as a layer laid over it, all on the same named targets.
+At a render scale under 100 % (the owner, 2026-11-19: the same option, S1 too) the frame's scenes fall into two runs.
+
+- The shown scene and the 3D scenes after it, up to the first UI scene, are built at the work size on targets of their own (every target name tagged `@w`: `hdr@w`, `backbuffer@w`, …), their whole display chain and final anti-aliasing included; a 3D layer is laid over `backbuffer@w`.
+- The same filter (S1's cooked program `S1/TtUpscaleFragment`, `mcsm_look_scene/shaders/tt_upscale.frag`, the axis and the step in its block) then scales `backbuffer@w` up along the rows and the columns into the frame's back buffer.
+- The UI scenes, and whatever follows the first of them, are built at the view's size on the plain targets and laid over the back buffer as before.
+
+The setting reaches the builder as S2's does (the run's choice over the player's own value in the game's prefs).
+A slice cooked before the program draws at the view's size whatever the setting, until its programs are cooked again (`mcsm cook <slice> --programs`).
+
 ## Not in this step
 
-- S1's frames (`TtFrameBuilder`): one size for the whole frame; they draw in a few ms and are left at the window's pixels.
 - A sharpening pass after the scale, or a temporal upscale: the picture at 75 % is judged first.
 - A default under 100 % by window size: the owner's call once the picture is seen.
 

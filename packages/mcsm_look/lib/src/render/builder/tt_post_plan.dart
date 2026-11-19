@@ -151,7 +151,7 @@ extension _TtPostPlan on TtFrameBuilder {
           return [
             RenderPassPlan(
               'post_color',
-              [Attachment(o)],
+              [Attachment(_n(o))],
               null,
               [
                 _fullscreen(
@@ -160,7 +160,7 @@ extension _TtPostPlan on TtFrameBuilder {
                   TargetSpec(width, height, 'R8G8B8A8_UNORM'),
                   StageResources(
                     blocks: {'PostColorInfo': u.buffer.asUint8List()},
-                    textures: {'input_color': TargetTexture(i)},
+                    textures: {'input_color': _tex(i)},
                     samplers: {0: _linearClamp},
                   ),
                 ),
@@ -175,7 +175,7 @@ extension _TtPostPlan on TtFrameBuilder {
         (i, o) => [
           RenderPassPlan(
             'fxaa',
-            [Attachment(o)],
+            [Attachment(_n(o))],
             null,
             [
               _fullscreen(
@@ -191,7 +191,7 @@ extension _TtPostPlan on TtFrameBuilder {
                       0,
                     ]).buffer.asUint8List(),
                   },
-                  textures: {'scene_color': TargetTexture(i)},
+                  textures: {'scene_color': _tex(i)},
                   samplers: {0: _linearClamp},
                 ),
               ),
@@ -207,7 +207,7 @@ extension _TtPostPlan on TtFrameBuilder {
       RenderPassPlan(
         'resolve',
         [
-          Attachment(current, clear: const [0, 0, 0, 1]),
+          Attachment(_n(current), clear: const [0, 0, 0, 1]),
         ],
         null,
         [_resolve()],
@@ -216,7 +216,7 @@ extension _TtPostPlan on TtFrameBuilder {
     for (final (k, step) in steps.indexed) {
       final out = k == steps.length - 1 ? output : 'display${k + 1}$f';
       for (final n in [current, out]) {
-        targets[n] ??= TargetSpec(
+        targets[_n(n)] ??= TargetSpec(
           width,
           height,
           carry ? 'R16G16B16A16_FLOAT' : 'R8G8B8A8_UNORM',
@@ -240,16 +240,20 @@ extension _TtPostPlan on TtFrameBuilder {
     int at(int v) => v < 1 ? 1 : v;
     final w = width, h = height;
     targets
-      ..['glow_mask'] = TargetSpec(w, h, 'R8G8B8A8_UNORM')
-      ..['glow_depth'] = TargetSpec(w, h, 'D32_FLOAT_S8X24_UINT')
-      ..['glow_t2'] = TargetSpec(w, h, 'R8G8B8A8_UNORM')
-      ..['glow_l1'] = TargetSpec(at(w ~/ 2), at(h ~/ 2), 'R8G8B8A8_UNORM');
+      ..[_n('glow_mask')] = TargetSpec(w, h, 'R8G8B8A8_UNORM')
+      ..[_n('glow_depth')] = TargetSpec(w, h, 'D32_FLOAT_S8X24_UINT')
+      ..[_n('glow_t2')] = TargetSpec(w, h, 'R8G8B8A8_UNORM')
+      ..[_n('glow_l1')] = TargetSpec(at(w ~/ 2), at(h ~/ 2), 'R8G8B8A8_UNORM');
     for (final (k, d) in const [4, 8, 16].indexed) {
       for (final n in ['glow_tmp$k', 'glow_level$k']) {
-        targets[n] = TargetSpec(at(w ~/ d), at(h ~/ d), 'R16G16B16A16_FLOAT');
+        targets[_n(n)] = TargetSpec(
+          at(w ~/ d),
+          at(h ~/ d),
+          'R16G16B16A16_FLOAT',
+        );
       }
     }
-    TargetSpec t(String n) => targets[n]!;
+    TargetSpec t(String n) => targets[_n(n)]!;
     Uint8List vec4(double x, double y) =>
         Float32List.fromList([x, y, 0, 0]).buffer.asUint8List();
     RenderPassPlan step(
@@ -260,7 +264,7 @@ extension _TtPostPlan on TtFrameBuilder {
       Map<String, Uint8List> blocks = const {},
     ]) => RenderPassPlan(
       name,
-      [Attachment(target)],
+      [Attachment(_n(target))],
       null,
       [
         _fullscreen(
@@ -281,17 +285,14 @@ extension _TtPostPlan on TtFrameBuilder {
       _glowMask(sets, prepass),
       // S1: T2 = E(√C·0.25) of the unclamped scene colour.
       step('glow_rgbm', 'glow_t2', 'S1/TtGlowRgbmFragment.frag', {
-        'scene_color': const TargetTexture('hdr'),
+        'scene_color': _tex('hdr'),
       }),
       // S2: L1 at W/2.
       step(
         'glow_prepare',
         'glow_l1',
         'S1/TtGlowPrepareFragment.frag',
-        {
-          'rgbm_color': const TargetTexture('glow_t2'),
-          'glow_mask': const TargetTexture('glow_mask'),
-        },
+        {'rgbm_color': _tex('glow_t2'), 'glow_mask': _tex('glow_mask')},
         {'GlowPrepareInfo': vec4(sc.bloomThreshold, sc.bloomIntensity)},
       ),
     ];
@@ -306,7 +307,7 @@ extension _TtPostPlan on TtFrameBuilder {
             '${tmp}_h',
             tmp,
             'S1/TtGlowBlurFragment.frag',
-            {'source_level': TargetTexture(source)},
+            {'source_level': _tex(source)},
             {'GlowBlurInfo': vec4(1 / t(tmp).width, 0)},
           ),
         )
@@ -315,7 +316,7 @@ extension _TtPostPlan on TtFrameBuilder {
             '${level}_v',
             level,
             'S1/TtGlowBlurFragment.frag',
-            {'source_level': TargetTexture(tmp)},
+            {'source_level': _tex(tmp)},
             {'GlowBlurInfo': vec4(0, 1 / t(level).height)},
           ),
         );
@@ -328,12 +329,12 @@ extension _TtPostPlan on TtFrameBuilder {
         output,
         'S1/TtGlowCompositeFragment.frag',
         {
-          'input_color': TargetTexture(input),
-          'rgbm_color': const TargetTexture('glow_t2'),
-          'level1': const TargetTexture('glow_l1'),
-          'level2': const TargetTexture('glow_level0'),
-          'level3': const TargetTexture('glow_level1'),
-          'level4': const TargetTexture('glow_level2'),
+          'input_color': _tex(input),
+          'rgbm_color': _tex('glow_t2'),
+          'level1': _tex('glow_l1'),
+          'level2': _tex('glow_level0'),
+          'level3': _tex('glow_level1'),
+          'level4': _tex('glow_level2'),
         },
         {'CompositeInfo': vec4(carry ? 16 : 1, 0)},
       ),
@@ -351,7 +352,7 @@ extension _TtPostPlan on TtFrameBuilder {
     Map<String, TargetSpec> targets,
   ) {
     for (final n in ['smaa_edges', 'smaa_blend']) {
-      targets[n] = TargetSpec(width, height, 'R8G8B8A8_UNORM');
+      targets[_n(n)] = TargetSpec(width, height, 'R8G8B8A8_UNORM');
     }
     final info = Float32List.fromList([
       1 / width,
@@ -369,14 +370,14 @@ extension _TtPostPlan on TtFrameBuilder {
     }) => RenderPassPlan(
       name,
       [
-        Attachment(target, clear: clear ? const [0, 0, 0, 0] : null),
+        Attachment(_n(target), clear: clear ? const [0, 0, 0, 0] : null),
       ],
       null,
       [
         _fullscreen(
           name,
           pixel,
-          targets[target]!,
+          targets[_n(target)]!,
           StageResources(
             blocks: {'SmaaInfo': info},
             textures: textures,
@@ -390,7 +391,7 @@ extension _TtPostPlan on TtFrameBuilder {
         'smaa_edges',
         'smaa_edges',
         'S1/TtSmaaEdgesFragment.frag',
-        {'input_color': TargetTexture(input)},
+        {'input_color': _tex(input)},
         {0: _linearClamp},
       ),
       step(
@@ -398,7 +399,7 @@ extension _TtPostPlan on TtFrameBuilder {
         'smaa_blend',
         'S1/TtSmaaWeightsFragment.frag',
         {
-          'edges_texture': const TargetTexture('smaa_edges'),
+          'edges_texture': _tex('smaa_edges'),
           'area_texture': lookups.$1,
           'search_texture': lookups.$2,
         },
@@ -408,10 +409,7 @@ extension _TtPostPlan on TtFrameBuilder {
         'smaa_final',
         output,
         'S1/TtSmaaBlendFragment.frag',
-        {
-          'input_color': TargetTexture(input),
-          'blend_weights': const TargetTexture('smaa_blend'),
-        },
+        {'input_color': _tex(input), 'blend_weights': _tex('smaa_blend')},
         {0: _linearClamp, 1: _linearClamp},
         clear: false,
       ),
@@ -451,15 +449,15 @@ extension _TtPostPlan on TtFrameBuilder {
     TtCamera camera,
     double far,
   ) {
-    targets['linear_depth'] = TargetSpec(width, height, 'R32_FLOAT');
+    targets[_n('linear_depth')] = TargetSpec(width, height, 'R32_FLOAT');
     final f = camera.forward;
     final info = Float32List.fromList([f.x, f.y, f.z, 0]).buffer.asUint8List();
     return RenderPassPlan(
       'linear_depth',
       [
-        Attachment('linear_depth', clear: [far, 0, 0, 1]),
+        Attachment(_n('linear_depth'), clear: [far, 0, 0, 1]),
       ],
-      const Attachment('depth', clearDepth: 1, clearStencil: 0),
+      _on(const Attachment('depth', clearDepth: 1, clearStencil: 0)),
       [
         for (final s in sets)
           if (s.opaque)
@@ -499,8 +497,8 @@ extension _TtPostPlan on TtFrameBuilder {
     final bw = DofParams.blurWidthsAt(q), bh = DofParams.blurHeightsAt(q);
     final f2 = DofParams.far2At(q);
     targets
-      ..['dof_full'] = TargetSpec(w, h, 'R8G8B8A8_UNORM')
-      ..['dof_half'] = TargetSpec(at(w / 2), at(h / 2), 'R8G8B8A8_UNORM');
+      ..[_n('dof_full')] = TargetSpec(w, h, 'R8G8B8A8_UNORM')
+      ..[_n('dof_half')] = TargetSpec(at(w / 2), at(h / 2), 'R8G8B8A8_UNORM');
     for (final (n, fw, fh) in [
       ('dof_near_h', bw.nearH, bh.nearH),
       ('dof_far_h', bw.farH, bh.farH),
@@ -509,13 +507,13 @@ extension _TtPostPlan on TtFrameBuilder {
       ('dof_far_h2', f2.hw, f2.hh),
       ('dof_far_v2', f2.vw, f2.vh),
     ]) {
-      targets[n] = TargetSpec(
+      targets[_n(n)] = TargetSpec(
         at((w * fw).toInt().toDouble()),
         at((h * fh).toInt().toDouble()),
         'R8G8B8A8_UNORM',
       );
     }
-    TargetSpec t(String n) => targets[n]!;
+    TargetSpec t(String n) => targets[_n(n)]!;
     final info = p.uniforms().buffer.asUint8List();
     Uint8List blur(double sx, double sy, int mode, int radius, List<double> w) {
       double at(int i) => i < w.length ? w[i] : 0;
@@ -535,7 +533,7 @@ extension _TtPostPlan on TtFrameBuilder {
       Set<String> point = const {},
     }) => RenderPassPlan(
       target,
-      [Attachment(target)],
+      [Attachment(_n(target))],
       null,
       [
         _fullscreen(
@@ -562,41 +560,38 @@ extension _TtPostPlan on TtFrameBuilder {
       step(
         'dof_full',
         'S1/TtDofPrepareFragment.frag',
-        {
-          'input_color': TargetTexture(input),
-          'input_depth': const TargetTexture('linear_depth'),
-        },
+        {'input_color': _tex(input), 'input_depth': _tex('linear_depth')},
         {'DofInfo': info},
         point: const {'input_depth'},
       ),
       // Pass 41: half size.
       step('dof_half', 'S1/TtDofCopyFragment.frag', {
-        'source_image': const TargetTexture('dof_full'),
+        'source_image': _tex('dof_full'),
       }, const {}),
       // Passes 42/43: steps are the target's texel × the resolution
       // fraction.
       step(
         'dof_near_h',
         blurShader,
-        {'source_image': const TargetTexture('dof_half')},
+        {'source_image': _tex('dof_half')},
         {'DofInfo': info, 'DofBlurInfo': blur(hx, 0, 0, 5, near)},
       ),
       step(
         'dof_far_h',
         blurShader,
-        {'source_image': const TargetTexture('dof_half')},
+        {'source_image': _tex('dof_half')},
         {'DofInfo': info, 'DofBlurInfo': blur(hx, 0, 1, 5, near)},
       ),
       step(
         'dof_near_v',
         blurShader,
-        {'source_image': const TargetTexture('dof_near_h')},
+        {'source_image': _tex('dof_near_h')},
         {'DofInfo': info, 'DofBlurInfo': blur(0, vy, 2, 5, near)},
       ),
       step(
         'dof_far_v',
         blurShader,
-        {'source_image': const TargetTexture('dof_far_h')},
+        {'source_image': _tex('dof_far_h')},
         {'DofInfo': info, 'DofBlurInfo': blur(0, vy, 1, 5, near)},
       ),
     ];
@@ -612,7 +607,7 @@ extension _TtPostPlan on TtFrameBuilder {
           step(
             'dof_far_h2',
             blurShader,
-            {'source_image': const TargetTexture('dof_far_v')},
+            {'source_image': _tex('dof_far_v')},
             {
               'DofInfo': info,
               'DofBlurInfo': blur(ff / t('dof_far_h2').width, 0, 1, r, far),
@@ -623,7 +618,7 @@ extension _TtPostPlan on TtFrameBuilder {
           step(
             'dof_far_v2',
             blurShader,
-            {'source_image': const TargetTexture('dof_far_h2')},
+            {'source_image': _tex('dof_far_h2')},
             {
               'DofInfo': info,
               'DofBlurInfo': blur(0, ff / t('dof_far_v2').height, 1, r, far),
@@ -632,11 +627,11 @@ extension _TtPostPlan on TtFrameBuilder {
         );
       farV2 = 'dof_far_v2';
     }
-    targets[output] ??= TargetSpec(w, h, 'R8G8B8A8_UNORM');
+    targets[_n(output)] ??= TargetSpec(w, h, 'R8G8B8A8_UNORM');
     passes.add(
       RenderPassPlan(
         'dof_composite',
-        [Attachment(output)],
+        [Attachment(_n(output))],
         null,
         [
           _fullscreen(
@@ -646,11 +641,11 @@ extension _TtPostPlan on TtFrameBuilder {
             StageResources(
               blocks: {'DofInfo': info},
               textures: {
-                'input_color': TargetTexture(input),
-                'dof_full': const TargetTexture('dof_full'),
-                'near_v': const TargetTexture('dof_near_v'),
-                'far_v1': const TargetTexture('dof_far_v'),
-                'far_v2': TargetTexture(farV2),
+                'input_color': _tex(input),
+                'dof_full': _tex('dof_full'),
+                'near_v': _tex('dof_near_v'),
+                'far_v1': _tex('dof_far_v'),
+                'far_v2': _tex(farV2),
               },
               samplers: {for (var i = 0; i < 5; i++) i: _linearClamp},
             ),
@@ -741,11 +736,11 @@ extension _TtPostPlan on TtFrameBuilder {
     return RenderPassPlan(
       'glow_mask',
       [
-        const Attachment('glow_mask', clear: [0, 0, 0, 0]),
+        _on(const Attachment('glow_mask', clear: [0, 0, 0, 0])),
       ],
       prepass
-          ? const Attachment('depth')
-          : const Attachment('glow_depth', clearDepth: 1, clearStencil: 0),
+          ? _on(const Attachment('depth'))
+          : _on(const Attachment('glow_depth', clearDepth: 1, clearStencil: 0)),
       [
         for (final s in sets)
           if (s.opaque &&
