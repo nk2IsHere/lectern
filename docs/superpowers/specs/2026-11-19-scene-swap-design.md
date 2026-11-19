@@ -127,3 +127,50 @@ The menu's predictions now come first: a pause menu's or a menu's prediction ran
 | a new game's first scene from the menu | — | 433 (+211 its first frame) | 100 (+235 its first frame) |
 
 Not done: the first frame of a predicted scene (its record of every new draw, 180–200 ms after a new game) and the long frames inside a scene (`render.record` held outside its passes, `sim.extract` after an idle collection, `g.flush1`).
+
+## Stage 5: a predicted scene's first frame
+
+### Where it stood
+
+A new game's first scene from the menu showed after a 100 ms hold, then held 230–290 ms more on its first frame; the menu from the pause menu ~140 ms on its first frame; `adv_beaconTownDamaged` ~240 ms (`runs/w1-1-202n`, `MCSM_FRAME_LOG`, machine at load 20–22 with 13–14 GB of swap in use).
+The frame log's first-use and slow-record lines split that first record (ms, the new game's | the menu's):
+
+| Part | New game | Menu |
+|---|---|---|
+| the record | 247 | 104 |
+| the G-buffer pass (pulled form) | 166 | 68 |
+| the main pass | 41 | 17 |
+| of all passes, the draws first recorded | 54 (1,707 draws) | 30 (380 draws) |
+| of those, the engine's draws with a new pipeline state | 34 (403 states) | 19 (108 states) |
+
+The G-buffer pass draws in pulled form from our renderer's cooked data, which the background warm-ups never touched: its first frame of a scene read the cooked scene's JSON (up to ~1 MB), each pool it draws from (up to ~22 MB, read and copied to the GPU), the texture arrays (up to ~50 MB), and loaded the pulled programs and made their pipelines, all synchronously inside the pass.
+The rest is the engine's pipeline state objects: a warm-up makes a draw's `RenderPipeline` (shaders and vertex layout), but the engine makes the Metal pipeline state for a pipeline, the pass's attachment formats and the draw's state (blends, depth, stencil, cull) at that combination's first draw, and waits for it; `FX_PostColor`'s variant for the scene's post settings was loaded at its first frame too.
+
+### Design
+
+What a scene's first frame makes for the first time is made ahead too, for a predicted scene and one added in the background alike:
+- **Its cooked data.** From the time a scene is predicted (or its background warm-up begins), a step a frame reads its cooked scene ahead (`Pulled.sceneAhead`, `FrameRunner.cookedAhead`): its JSON, then each pool (read on the I/O thread, copied to the GPU), then each texture array (as sRGB when stored so, the view its colour inputs ask for). The pulled G-buffer of its first frame then finds them.
+- **Each draw's pulled form and pipeline states.** A draw made ready ahead (`prepareSome`) waits, newest listing first (the scene listed last is the one coming), for its first-frame work (`FrameRunner.warmSome`): its pulled form (the pulled programs' shards and its pulled pipeline, for a draw whose program's effect the runner has seen drawn in pulled form), then its engine pipeline states (`_warmStates`): for each pass shape (attachment formats and sample count) its effect was recorded in, with as many attachments as the draw has blends, the runner sets the draw's state as its record sets it (`_record`, or `_pulledBucket` in pulled form) on a pass over a 4 × 4 target of that shape and records an indirect draw whose counts are zero. The engine makes and keeps the pipeline state (flutter_gpu keys it by pipeline, attachment formats and state; Impeller's pipeline library by descriptor), and the GPU draws nothing and reads no binding. A state the engine cannot make (a shape the draw never draws in) is skipped. One command buffer per frame's share, submitted on its own. Metal only: on Vulkan the engine binds a descriptor set the draw never wrote, which its rules allow only for descriptors no stage uses.
+- **Its budget.** The background warm-ups' (2 ms a frame, three times while a menu shows or hides the scene), half of it while a warm-up still lists or makes draws ready: a coming scene's readiness for its switch goes first (taking turns with the making ready had left the menu's 17,209 draws unready at its switch).
+- **Which passes.** The runner learns, from the frames it records, the pass shapes each effect (a shader id's folder: `SceneGBuffer`, `Mesh`, `SceneShadowMap`, `FX_PostColor`) draws in, by record and in pulled form. Nothing in the plan names a listed draw's pass, and the effects are few, so the guess costs some states that are never used (about a third of those tried cannot be made and are skipped at little cost).
+- **The state as drawn.** A listed G-buffer draw carries the G-buffer pass's stencil (`potentialDrawsOf`), so its states are the ones the pass makes.
+- **FX_PostColor.** A scene's listing ends with the FX_PostColor draws its cameras could make (`postColorDraws`: the scene's keys with the listing's camera and every camera agent's, one draw per distinct feature set), so the variant's shard, pipeline and states are ready.
+- A prediction given back drops the draws still waiting.
+
+Nothing here changes a plan or a target: the states are made on targets of their own with draws of nothing, and the cooked data are what the first frame would read. `MCSM_FIRST_FRAME=off` leaves all of it out (`pulled`, `states`: one half only), for comparison.
+
+### Measured (`data/evidence/swap1/runs/ab3-*`, `ab4-*`, `ab5-*`: release replays at the owner's window, `MCSM_FIRST_FRAME=off` and on interleaved, seven pairs of the menu and new-game window and six of the recap's)
+
+The machine was loaded through every pair (load 6–41, 13–19 GB of swap in use, 0.1–5 GB free), so the walls vary run to run by more than the changes; the switched-to scene's first record (`render.record`, ms) is what moves cleanly. Per switch, off → on, as ranges over the pairs (the median where it says so):
+
+| Switch | First record | Longest gap of the second after it |
+|---|---|---|
+| a new game's first scene from the menu (180.04 s) | 175–320 (median 226) → 0–142 (median 63; two early builds without the cooked data ahead: 191, 342) | 209–351 (median 268) → 120–323 (median 190; one 770 with the machine stalled outside our work) |
+| the menu from the pause menu, when its prediction was ready in time (173.41 s) | 6–119 → 0–10 | 141–163 → 33–176 |
+| `adv_beaconTownDamaged`'s first camera (81.19 s) | 0–144 → 0–31 | 119–178 → 84–153 (one 650 at 18 GB of swap) |
+| the recap's caves and sea temple (15.91, 24.62, 195.56, 204.14 s) | 0–65 → 0–46 (mostly under 20) | 33–126 → 20–180 |
+
+What a new game's first frame still records (an `on` run): the main pass 20–30 ms with the engine states the guessed pass shapes miss (10–20 ms), the cascades 5–7 ms, and before the record the shard of a compute program the frame dispatches first (`CS_ShadowCascades_Manual`, 20–35 ms), which nothing predicts. Where the record went down the first frame sometimes waited on the GPU instead (`render.gpuOwn` 130–270 ms where the off run had ~13), at the heaviest swap: what was read and uploaded seconds before is paged back in at its first use, as the part E targets were. The menu's prediction (17,209 draws) was not ready by its switch in four of seven pairs either way at these loads (its hold 1.3–2.4 s), as before this stage.
+Frames: the route's fingerprint to 178 s is unchanged (`route_bench --fingerprint --preload --realtime`). Frames recorded in real time on and off (`--record-frames`, 0.7 s from each switch): over the new game's first frames both runs showed the same three pictures, byte for byte; over the sea temple's, the 13 pictures both runs showed are byte-identical and in the same order, and the rest are game frames only one run showed (the off run, slower there, skipped more), the nearest of them 1–1.5 % of pixels apart, as neighbouring frames of a moving close-up are. A real-time run cannot pair every picture with its game frame, so the argument that frames stay the same is the construction: the states are made on targets of their own with draws of nothing, and the cooked data are the files the first frame reads. Per-run values: `data/evidence/swap1/table.txt` (hold / longest gap / record, ms).
+Not done: the compute shaders a scene dispatches first; the state guesses' misses; a measurement on a quiet machine.
+
