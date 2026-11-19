@@ -9,7 +9,7 @@ Proven-faithful behaviour and deliberate changes are [quirks](../quirks/README.m
 One file per entry: `KD-<area>-<slug>.md`, with frontmatter (`id`, `title`, `where`, `size`, `added`, `evidence`) and three short sections: **Difference**, **Evidence**, **Status**; at most 30 lines.
 Ids never change and are never reused.
 
-22 entries.
+21 entries.
 
 ## ep104
 
