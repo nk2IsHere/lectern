@@ -219,6 +219,7 @@ class BuildFrame {
     FrameMemory? memory,
     CameraState? cameraState,
     this.cameraVersion = -1,
+    this.overView = false,
   }) : _memory = memory,
        _cameraState = cameraState;
 
@@ -233,6 +234,17 @@ class BuildFrame {
 
   /// BufferCamera at the render size, as the 3D passes bind it.
   final Uint8List camera;
+
+  /// The size of the target this frame's view draws into when a draw names
+  /// no viewport: the context's for the 3D view (its work size), the
+  /// view's own for a UI view over the scaled-up picture (ui_passes.dart
+  /// viewFrame).
+  int get targetWidth => overView ? builder.width : context.width;
+  int get targetHeight => overView ? builder.height : context.height;
+
+  /// Whether this is a UI view's frame, drawn at the view's size whatever
+  /// the 3D view's work size.
+  final bool overView;
 
   /// BufferCamera for other target sizes this frame, by width << 16 |
   /// height (PostDraws.camera; the atlas mips, glow and depth of field ask

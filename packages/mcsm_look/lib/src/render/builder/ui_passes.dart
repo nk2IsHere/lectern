@@ -72,7 +72,14 @@ BuildFrame? viewFrame(BuildFrame f, FrameSource source) {
   // was made again each frame).
   final kept = _viewCameras[source];
   if (kept != null && kept.holds(cam, b.width, b.height)) {
-    return BuildFrame(b, source, f.context, kept.view, kept.bytes);
+    return BuildFrame(
+      b,
+      source,
+      f.context,
+      kept.view,
+      kept.bytes,
+      overView: true,
+    );
   }
   final view = CameraBufferView(
     rotation: cam.rotation,
@@ -86,7 +93,7 @@ BuildFrame? viewFrame(BuildFrame f, FrameSource source) {
   );
   final (block, _) = buildBufferCamera(f.index.members[0]!, view);
   _viewCameras[source] = _ViewCamera(cam, b.width, b.height, view, block.bytes);
-  return BuildFrame(b, source, f.context, view, block.bytes);
+  return BuildFrame(b, source, f.context, view, block.bytes, overView: true);
 }
 
 /// A UI view's camera block and what it was made from ([viewFrame]).

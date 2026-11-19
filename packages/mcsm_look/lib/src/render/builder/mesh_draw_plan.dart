@@ -369,7 +369,7 @@ DrawPlan _newMeshDrawPlan(
         ),
     viewport:
         viewport ??
-        [0, 0, f.context.width.toDouble(), f.context.height.toDouble(), 0, 1],
+        [0, 0, f.targetWidth.toDouble(), f.targetHeight.toDouble(), 0, 1],
     vertexResources: resources(pass.vertex!),
     pixelResources: pass.pixel == null
         ? StageResources()

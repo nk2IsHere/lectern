@@ -193,8 +193,8 @@ final class _DrawInputs {
       materialBuffers = drawMaterial(f, d),
       lightmapTexture = d.lightmapTexture,
       rig = d.cinRig != null,
-      width = f.context.width,
-      height = f.context.height;
+      width = f.targetWidth,
+      height = f.targetHeight;
   final ProgramChoice choice;
 
   /// The static and dynamic requests and blend mode [choice] answers.
@@ -297,8 +297,8 @@ final class _DrawInputs {
       this.passType == passType &&
       this.stencilRef == stencilRef &&
       this.instances == instances &&
-      width == f.context.width &&
-      height == f.context.height &&
+      width == f.targetWidth &&
+      height == f.targetHeight &&
       rig == (d.cinRig != null) &&
       lightmapTexture == d.lightmapTexture &&
       _sameBufferRef(this.indirect, indirect) &&
