@@ -41,6 +41,7 @@ extension _Ahead on RenderHost {
     _predictReady.remove(key);
     _remote?.forgetAhead(key);
     final n = runner.assets.forget(key);
+    runner.forgetStates();
     if (identical(_slot, p)) _slot = null;
     _log('ahead ${p.scene} given back ($why): $n textures and meshes');
     if (_ahead == null && _aheadWaiting.isNotEmpty) {
@@ -69,6 +70,7 @@ extension _Ahead on RenderHost {
   /// One frame's background warm-up: the next agents listed on the build
   /// isolate when few draws wait, and some of the waiting draws made ready.
   void _aheadStep() {
+    _statesStep();
     _letPredictionFirst();
     final scene = _ahead, r = _remote;
     if (scene == null || r == null) return;
@@ -128,6 +130,53 @@ extension _Ahead on RenderHost {
             _once('background prepare failed: $e');
           },
         );
+  }
+
+  /// The first-frame work of the draws made ready ahead (FrameRunner
+  /// .warmSome: their pulled forms and pipeline states, newest first), with
+  /// the background warm-ups' budget, half of it while a warm-up still
+  /// lists or makes draws ready (a coming scene's readiness for its switch
+  /// goes first), after the same quiet after a switch.
+  void _statesStep() {
+    _cookedStep();
+    if (runner.statesWaiting == 0) return;
+    if (!_switchedAt.isRunning ||
+        _switchedAt.elapsedMilliseconds < RenderHost._quietMs) {
+      return;
+    }
+    final warming = _aheadDraws.isNotEmpty || (_ahead != null && !_aheadListed);
+    final budget = RenderHost._aheadPrepareMs * _aheadScale;
+    runner
+        .warmSome(warming ? budget / 2 : budget)
+        .then(
+          (_) {
+            if (runner.statesWaiting > 0) return;
+            if (runner.takeStatesLine() case final line?) {
+              _log('first-frame work ahead: pipeline states $line');
+            }
+          },
+          onError: (Object e) {
+            _once('first-frame work ahead failed: $e');
+            runner.forgetStates();
+          },
+        );
+  }
+
+  /// A step a frame of reading the held prediction's cooked data ahead
+  /// (FrameRunner.cookedAhead: its pools and arrays, a scene's first
+  /// frame's largest reads), else the background warm-up's scene's,
+  /// alongside its listing and after the same quiet after a switch.
+  void _cookedStep() {
+    if (!_switchedAt.isRunning ||
+        _switchedAt.elapsedMilliseconds < RenderHost._quietMs) {
+      return;
+    }
+    final scene = _slot?.scene ?? _ahead;
+    if (scene == null) return;
+    runner.cookedAhead(scene).catchError((Object e) {
+      _once('cooked data ahead failed: $e');
+      return true;
+    });
   }
 
   /// What closed scenes alone held let go ([RunnerRelease.release]) once

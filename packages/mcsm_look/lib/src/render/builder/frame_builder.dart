@@ -931,20 +931,37 @@ class FrameBuilder {
   /// [skip]: agents listed already (by name), left out. [seen] false: a
   /// listing ahead of the scene's open (its agents as the slice gives them),
   /// whose agents still count as new to the scene's frames and own warm-up.
+  /// [post]: the listing ends with the FX_PostColor draws its cameras could
+  /// make (postColorDraws).
   SceneWarm? warmScene(
     FrameSource source, {
     bool own = false,
     Set<String> skip = const {},
     bool seen = true,
+    bool post = false,
   }) {
     final made = _frame(source, own: own ? FrameMemory() : null);
     if (made == null) return null;
     final f = made.$1..everyAgent = true;
-    return SceneWarm._(this, f, [
-      for (final a in source.agents)
-        if (a.meshes.isNotEmpty && !skip.contains(a.name)) a.frozen,
-    ], seen: seen);
+    return SceneWarm._(
+      this,
+      f,
+      [
+        for (final a in source.agents)
+          if (a.meshes.isNotEmpty && !skip.contains(a.name)) a.frozen,
+      ],
+      seen: seen,
+      cameras: post ? _cameraKeys(source) : null,
+    );
   }
+
+  // alloc-cold: once per scene listing.
+  /// The keys of [source]'s cameras (agents with a field of view):
+  /// FX_PostColor's features follow the shown camera's.
+  static List<KeyValue> _cameraKeys(FrameSource source) => [
+    for (final a in source.agents)
+      if (a.meshes.isEmpty && a.keys('Field of View') != null) a.keys,
+  ];
 
   /// [framePotentialDraws] of the agents [f] draws that no frame drew before,
   /// on a frame of its own, so [f]'s plan is untouched.

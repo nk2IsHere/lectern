@@ -18,9 +18,11 @@ import 'loose_map.dart';
 import 'uniform_ring.dart';
 
 part 'runner_cascades.dart';
+part 'runner_first_uses.dart';
 part 'runner_compute.dart';
 part 'runner_kept.dart';
 part 'runner_pulled.dart';
+part 'runner_pulled_data.dart';
 part 'runner_pulled_parts.dart';
 part 'runner_passes.dart';
 part 'runner_prepare.dart';
@@ -28,6 +30,7 @@ part 'runner_record.dart';
 part 'runner_release.dart';
 part 'runner_slots.dart';
 part 'runner_srgb.dart';
+part 'runner_warm.dart';
 part 'runner_stencil.dart';
 part 'runner_stores.dart';
 part 'runner_resources.dart';
@@ -460,7 +463,9 @@ class FrameRunner {
         case final RenderPassPlan r:
           compute = null;
           draws += r.allDraws.length;
+          final at = record.elapsedMicroseconds;
           _render(cb, r, host, store: !unstored.contains(r));
+          _uses?.pass(r.name, record.elapsedMicroseconds - at);
         case final DispatchPlan c:
           final at = record.elapsedMicroseconds;
           if (trace) warn?.call('s2 dispatch ${c.name} ${c.shader}');
@@ -471,21 +476,12 @@ class FrameRunner {
           dispatches++;
           _passLog?.add('compute ${c.name}');
           computeUs += record.elapsedMicroseconds - at;
+          _uses?.pass('compute', record.elapsedMicroseconds - at);
       }
     }
     lastDraws = draws;
-    if (firstUses) {
-      lastFirstUses =
-          '$_newDraws draws first recorded: $_newPipelines pipelines in a '
-          'pass ($_newVariants with new state), $_newMeshes meshes, '
-          '$_newTextures textures '
-          '(${_newTextureBytes >> 20} Mtexels) first used';
-      if (_newDraws > 0) {
-        warn?.call('first uses ${Timeline.now} $lastFirstUses');
-      }
-      _newDraws = _newPipelines = _newMeshes = _newTextures = 0;
-      _newVariants = 0;
-      _newTextureBytes = 0;
+    if (_uses case final u?) {
+      u.ran(warn, record.elapsedMicroseconds);
     }
     lastDispatches = dispatches;
     lastSetupMs = setup / 1000;
@@ -573,7 +569,7 @@ class FrameRunner {
     bool store = true,
   }) {
     _passLog?.add('render ${r.name} ${r.allDraws.length}');
-    if (firstUses) _passName = r.name;
+    _uses?.passName = r.name;
     final p = _passOf(r);
     final d = p.depth;
     // Nothing to bind (no colour, no depth to clear or test): the engine
@@ -585,6 +581,7 @@ class FrameRunner {
         : null;
     if (r.allDraws.length == 1) _stencilDraw(cb, r.allDraws[0], host);
     final pass = cb.createRenderPass(_renderTarget(p, r, store));
+    _warm.shape = p.shape;
     final state = _passState..reset();
     final stencil = d == null ? null : _stencilWrites(d);
     var draws = r.allDraws;
@@ -638,6 +635,21 @@ class FrameRunner {
     UniformRing host,
     _PassState state,
   ) {
+    if (_uses case final u? when _cacheOf(d).fixed == null) {
+      final at = _clock.elapsedMicroseconds;
+      _drawNew(pass, d, host, state);
+      u.drawUs += _clock.elapsedMicroseconds - at;
+      return;
+    }
+    _drawNew(pass, d, host, state);
+  }
+
+  void _drawNew(
+    gpu.RenderPass pass,
+    DrawPlan d,
+    UniformRing host,
+    _PassState state,
+  ) {
     // A draw recorded before (the builder keeps a still batch's draw, and
     // the codec reads it back as the same object) keeps its shaders,
     // pipeline and vertex buffers.
@@ -647,12 +659,12 @@ class FrameRunner {
     final vs = assets.shader(d.vertex);
     final fs = d.pixel == null ? null : assets.shader(d.pixel!);
     final g = d.geometry;
-    return _drawWith(pass, d, host, vs, fs, g, state);
+    _drawWith(pass, d, host, vs, fs, g, state);
   }
 
   /// Records [d] into [pass]; with no pass, only makes its pipeline and
-  /// vertex buffers ([prepare]).
-  void _drawWith(
+  /// vertex buffers ([prepare]). Its setup.
+  _DrawSetup _drawWith(
     gpu.RenderPass? pass,
     DrawPlan d,
     UniformRing host,
@@ -726,11 +738,9 @@ class FrameRunner {
       ).firstMatch('$e');
       if (m == null) rethrow;
       if (!assets.dropInput(d.vertex, m[1]!)) rethrow;
-      _drawWith(pass, d, host, vs, fs, g, state);
-      return;
+      return _drawWith(pass, d, host, vs, fs, g, state);
     }
-    if (pass == null || state == null) return;
-    final setup = _cacheOf(d).setup = (
+    final setup = (
       vs: vs,
       fs: fs,
       pipeline: pipeline,
@@ -738,7 +748,9 @@ class FrameRunner {
       slots: slots,
       inlineVertices: inlineVertices,
     );
-    _record(pass, d, host, setup, state);
+    if (pass == null || state == null) return setup;
+    _record(pass, d, host, _cacheOf(d).setup = setup, state);
+    return setup;
   }
 
   /// Binds [res] to [shader]'s interface; [bound] holds what this pass
@@ -844,7 +856,7 @@ class FrameRunner {
       final texture = fresh
           ? resolved[i]!
           : resolved[i] = _texture(ref, t.type);
-      if (!fresh && firstUses) _firstUse(texture);
+      if (!fresh) _uses?.use(texture);
       if (identical(last[blocks + i], texture)) continue;
       pass.bindSeparateTexture(
         slots.textures[i] ??= _textureSlot(shader, t.name),
@@ -894,28 +906,13 @@ class FrameRunner {
   final _inlineSlots = <String, Map<String, _InlineSlot>>{};
   int _runs = 0;
 
-  /// MCSM_FRAME_LOG runs: what this run's draws used for the first time in
-  /// any run (textures, meshes, pipelines in a pass), as a line for the
-  /// log ([lastFirstUses]); the run's first-recorded draws' only.
+  /// MCSM_FRAME_LOG runs: what each run first did (runner_first_uses.dart).
   static final firstUses = Platform.environment['MCSM_FRAME_LOG'] != null;
-  final _usedOnce = Set<Object>.identity();
-  final _usedIn = <(Object, String)>{};
-  final _variants = <String>{};
-  int _newVariants = 0;
-  int _newTextures = 0, _newMeshes = 0, _newPipelines = 0, _newDraws = 0;
-  int _newTextureBytes = 0;
-  String _passName = '';
-  String lastFirstUses = '';
+  final _uses = firstUses ? _FirstUses() : null;
 
-  void _firstUse(Object o) {
-    if (!_usedOnce.add(o)) return;
-    if (o is gpu.Texture) {
-      _newTextures++;
-      _newTextureBytes += o.width * o.height;
-    } else {
-      _newMeshes++;
-    }
-  }
+  /// What draws listed ahead make before their first frame
+  /// (runner_warm.dart).
+  final _warm = _Warm();
 
   /// Copies recorded so far (runner_stencil.dart): a dispatch after one
   /// opens a compute pass of its own.

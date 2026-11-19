@@ -162,20 +162,10 @@ extension _RunnerRecord on FrameRunner {
   ) {
     final (:vs, :fs, :pipeline, :mesh, :slots, :inlineVertices) = setup;
     final cache = _cacheOf(d);
-    if (cache.fixed == null && FrameRunner.firstUses) {
-      _newDraws++;
-      if (mesh != null) _firstUse(mesh);
-      if (_usedIn.add((pipeline, _passName))) _newPipelines++;
-      // The engine's pipeline state object is per pipeline, pass formats
-      // and state (blends, depth, stencil): a variant first made here.
-      final st = d.state;
-      final variant =
-          '${identityHashCode(pipeline)}|$_passName|${st.depthTest}'
-          '${st.depthWrite}${st.depthFunc}|${st.stencil?.func}'
-          '${st.stencil?.passOp}|${st.cull}|${st.topology}|'
-          '${[for (final b in st.blends) '${b.enabled}${b.color}${b.alpha}${b.writeMask}'].join(',')}';
-      if (_variants.add(variant)) _newVariants++;
-    }
+    if (cache.fixed == null && _Warm.on) _warm.learn(d.vertex, pulled: false);
+    final newState = cache.fixed == null
+        ? _uses?.draw(d, pipeline, mesh, _clock) ?? -1
+        : -1;
     final fixed = cache.fixed ??= _DrawFixed(d, setup);
     final g = d.geometry;
     // The engine keeps a pass's bindings until they are cleared: a draw
@@ -262,5 +252,6 @@ extension _RunnerRecord on FrameRunner {
     } else if (g is ScreenGeometry) {
       pass.draw(g.vertexCount, instanceCount: g.instances);
     }
+    if (newState >= 0) _uses!.stateUs += _clock.elapsedMicroseconds - newState;
   }
 }

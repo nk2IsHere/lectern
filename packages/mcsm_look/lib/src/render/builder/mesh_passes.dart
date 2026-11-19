@@ -208,19 +208,22 @@ List<DrawPlan> potentialDrawsOf(
   List<MeshDraw> shadows,
 ) {
   final out = <DrawPlan>[];
-  void add(int passType, MeshDraw d, [int passBits = 0]) {
+  void add(int passType, MeshDraw d, [int passBits = 0, Stencil? stencil]) {
     final p = meshDrawPlan(
       f,
       d,
       passType: passType,
       passBits: passBits,
+      stencil: stencil,
       needs: true,
     );
     if (p != null) out.add(p);
   }
 
   for (final d in draws) {
-    if (!d.translucent) add(5, d);
+    // With the G-buffer pass's stencil, as it draws them: the runner makes
+    // their pipeline states ahead with the draw's state.
+    if (!d.translucent) add(5, d, 0, gBufferStencil);
     add(0, d);
     add(2, d, localShadowClipPlanes);
     if (d.cinRig != null && !d.translucent) add(1, d);

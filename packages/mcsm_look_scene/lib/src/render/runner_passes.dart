@@ -65,7 +65,8 @@ extension _RunnerPasses on FrameRunner {
     final d = p.depth;
     p
       ..gen = _texGen
-      ..store = store;
+      ..store = store
+      ..shape = _shapeOf(r, d);
     return p.target = gpu.RenderTarget(
       colorAttachments: [
         for (final c in r.colors)
@@ -121,4 +122,7 @@ final class _PassCache {
 
   /// Whether a run loaded what its draws need (FrameRunner._newLoads).
   bool loaded = false;
+
+  /// Its attachments' formats, as made with [target] (runner_warm.dart).
+  _PassShape? shape;
 }

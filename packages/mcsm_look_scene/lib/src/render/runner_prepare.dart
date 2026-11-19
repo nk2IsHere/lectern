@@ -27,7 +27,7 @@ extension RunnerPrepare on FrameRunner {
     var textureUs = 0, errors = 0;
     assets.phase = 'prepare';
     for (final d in draws) {
-      final (us, ok) = _prepareOne(d, sw);
+      final (us, ok, _) = _prepareOne(d, sw);
       textureUs += us;
       if (!ok) errors++;
     }
@@ -47,15 +47,22 @@ extension RunnerPrepare on FrameRunner {
   }
 
   /// Makes [d]'s pipeline, mesh and slice textures ready (its shards
-  /// loaded); the texture time ([sw]'s microseconds) and whether the slice
-  /// could feed it.
-  (int, bool) _prepareOne(DrawPlan d, Stopwatch sw) {
-    if (!_bundled(d)) return (0, true);
+  /// loaded); the texture time ([sw]'s microseconds), whether the slice
+  /// could feed it, and its setup when made.
+  (int, bool, _DrawSetup?) _prepareOne(DrawPlan d, Stopwatch sw) {
+    if (!_bundled(d)) return (0, true, null);
     final from = sw.elapsedMicroseconds;
     try {
       final vs = assets.shader(d.vertex);
       final fs = d.pixel == null ? null : assets.shader(d.pixel!);
-      _drawWith(null, d, _host ??= UniformRing(), vs, fs, d.geometry);
+      final setup = _drawWith(
+        null,
+        d,
+        _host ??= UniformRing(),
+        vs,
+        fs,
+        d.geometry,
+      );
       final at = sw.elapsedMicroseconds;
       for (final (id, res) in [
         (d.vertex, d.vertexResources),
@@ -77,11 +84,11 @@ extension RunnerPrepare on FrameRunner {
           assets.phase,
         );
       }
-      return (us - at, true);
+      return (us - at, true, setup);
     } on StateError {
-      return (0, false);
+      return (0, false, null);
     } on Exception {
-      return (0, false);
+      return (0, false, null);
     }
   }
 
@@ -108,7 +115,11 @@ extension RunnerPrepare on FrameRunner {
         ..tag = tag
         ..phase = 'warm';
       try {
-        _prepareOne(d, sw);
+        final (_, _, setup) = _prepareOne(d, sw);
+        // Its first-frame work after the warm-up's (warmSome), newest
+        // first: the scene listed last is the one coming (the menu's own
+        // draws wait behind a new game's first scene).
+        if (_Warm.on) _warm.queue.addFirst((d, setup));
       } finally {
         assets
           ..tag = null

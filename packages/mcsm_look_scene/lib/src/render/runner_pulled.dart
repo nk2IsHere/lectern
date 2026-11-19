@@ -1,119 +1,5 @@
 part of 'frame_runner.dart';
 
-/// Our renderer's cooked data for the passes it draws in pulled form
-/// (the own-renderer design in docs/superpowers/specs, R0): the cooked
-/// cache of a slice (`<slice>/cooked`: `shaders/`, and per scene its pools,
-/// texture arrays and `cooked.json`), loaded on first use.
-class Pulled {
-  Pulled(this.root)
-    : shaders = Assets(
-        root,
-        ShaderIndex.load(root) ??
-            (throw StateError('no cooked shaders in $root')),
-      );
-
-  final String root;
-
-  /// The pulled programs (`<root>/shaders`).
-  final Assets shaders;
-
-  /// Cooked scene by directory name, read on first use; let go once no
-  /// open scene asked for it since a close and no draw holds it.
-  final _scenes = LooseMap<String, _CookedSceneGpu>();
-
-  /// Each mesh stem's cooked scene (any one: a mesh cooked into two scenes
-  /// is the same bytes in both).
-  late final Map<String, String> _sceneOf = () {
-    final out = <String, String>{};
-    for (final d in Directory(root).listSync().whereType<Directory>()) {
-      final f = File('${d.path}/cooked.json');
-      if (!f.existsSync()) continue;
-      final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
-      if (j['version'] != cookVersion) continue;
-      for (final stem in (j['meshes']! as Map).keys) {
-        // By the URI's segments: Windows lists with backslashes.
-        out.putIfAbsent(
-          stem as String,
-          () => d.uri.pathSegments.lastWhere((s) => s.isNotEmpty),
-        );
-      }
-    }
-    return out;
-  }();
-
-  /// The batch of mesh [stem] that starts at shipped index [start] with
-  /// [count] indices, in its cooked scene, or null when not cooked.
-  (_CookedSceneGpu, CookedBatch)? batch(
-    String stem,
-    int start,
-    int count, {
-    bool shadow = false,
-  }) {
-    final name = _sceneOf[stem];
-    if (name == null) return null;
-    final s = _scenes[name] ??= _CookedSceneGpu('$root/$name', shaders.index);
-    final list = s.scene.meshes[stem];
-    final b = list == null
-        ? null
-        : CookedBatch.at(list, start, count, shadow: shadow);
-    return b == null ? null : (s, b);
-  }
-}
-
-/// One cooked scene on the GPU: its pools' index and stream buffers and
-/// its texture arrays, made on first use.
-class _CookedSceneGpu {
-  _CookedSceneGpu(this.dir, ShaderIndex index)
-    : scene = CookedScene.fromJson(
-        jsonDecode(File('$dir/cooked.json').readAsStringSync())
-            as Map<String, Object?>,
-      ),
-      textures = Assets(dir, index);
-
-  final String dir;
-  final CookedScene scene;
-
-  /// Loads the arrays as slice textures (`textures/<stem>.ktx2`).
-  final Assets textures;
-  final _pools = <int, _PoolGpu>{};
-
-  _PoolGpu pool(int i) => _pools[i] ?? (_pools[i] = _makePool(i));
-
-  // The miss path apart: an inline closure capturing the key gave every
-  // call a context, hits included (perf).
-  _PoolGpu _makePool(int i) {
-    final parts = cookedPoolParts(
-      File('$dir/${scene.pools[i].file}').readAsBytesSync(),
-    );
-    gpu.BufferView view(Uint8List b) {
-      final buf = gpu.gpuContext.createDeviceBufferWithCopy(
-        ByteData.sublistView(b.isEmpty ? Uint8List(16) : b),
-      );
-      return gpu.BufferView(
-        buf,
-        offsetInBytes: 0,
-        lengthInBytes: buf.sizeInBytes,
-      );
-    }
-
-    return _PoolGpu(view(parts.indices), {
-      for (final MapEntry(:key, :value) in parts.streams.entries)
-        key: view(value),
-    });
-  }
-}
-
-class _PoolGpu {
-  _PoolGpu(this.indices, this.streams);
-  final gpu.BufferView indices;
-
-  /// By stream name (`POSITION`, `UV5`, `_COLOR_1`, …).
-  final Map<String, gpu.BufferView> streams;
-
-  /// [_poolStream]'s answers by storage name.
-  final byStorage = <String, gpu.BufferView>{};
-}
-
 /// The render passes drawn in pulled form when the runner has cooked data
 /// (the own-renderer design, R0): the opaque geometry's G-buffer pass, and
 /// with `MCSM_PULLED_MAIN=1` its main pass, which doesn't pay until one
@@ -830,6 +716,9 @@ extension _RunnerPulled on FrameRunner {
     // Kept with the bucket's first draw (a kept draw is the same object
     // from frame to frame): its pulled setup was made per bucket a frame.
     final cache = _cacheOf(d);
+    if (cache.pulledFixed == null && _Warm.on) {
+      _warm.learn(d.vertex, pulled: true);
+    }
     final setup = cache.pulled ??= _pulledSetup(p, d);
     final fixed = cache.pulledFixed ??= _DrawFixed(d, setup);
     final vs = setup.vs, fs = setup.fs!, pipeline = setup.pipeline;

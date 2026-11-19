@@ -23,14 +23,24 @@ part of 'frame_builder.dart';
 /// listed agent by agent over one frame of the scene: its agents as they
 /// were when it began, its light environment as then.
 class SceneWarm {
-  SceneWarm._(this._builder, this._frame, this._agents, {required bool seen})
-    : _seen = seen;
+  SceneWarm._(
+    this._builder,
+    this._frame,
+    this._agents, {
+    required bool seen,
+    List<KeyValue>? cameras,
+  }) : _seen = seen,
+       _cameras = cameras;
   final FrameBuilder _builder;
   final BuildFrame _frame;
   final List<SceneAgent> _agents;
 
   /// Whether listed agents count as seen (FrameBuilder.warmScene's [seen]).
   final bool _seen;
+
+  /// The scene's cameras' keys, whose FX_PostColor draws end the listing;
+  /// null once listed (or when not asked for).
+  List<KeyValue>? _cameras;
   int _next = 0;
 
   /// The next agent's meshes read so far: an agent's meshes are read one
@@ -80,6 +90,19 @@ class SceneWarm {
       }
       if (spent()) break;
     }
+    if (done && _cameras != null) _addPostColor(out);
     return out;
+  }
+
+  // alloc-cold: once per scene listing.
+  /// The scene's FX_PostColor draws, at the listing's end.
+  void _addPostColor(List<DrawPlan> out) {
+    final cameras = _cameras!;
+    _cameras = null;
+    try {
+      out.addAll(postColorDraws(_frame, cameras));
+    } on Object catch (e) {
+      _frame.context.warnings.add('FX_PostColor not warmed: $e');
+    }
   }
 }

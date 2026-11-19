@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../buffers/post_buffers.dart';
+import '../constant_block.dart';
 import '../frame_plan.dart';
 import '../shader_index.dart';
 import 'frame_builder.dart';
@@ -194,6 +195,36 @@ void addPost(BuildFrame f) {
   _finalResolve(f, d, resolved);
   addScreenOverlays(f);
   addCursor(f);
+}
+
+// alloc-cold: once per scene listing (SceneWarm).
+/// The FX_PostColor draws a scene could make, for the runner to make
+/// ready before its first frame (SceneWarm): one per distinct feature set
+/// of [f]'s camera and [cameras] (the scene's cameras' keys), over [f]'s
+/// own context, with no blocks or textures (the runner makes ready only
+/// what a draw needs ahead: its shard, pipeline and states).
+List<DrawPlan> postColorDraws(BuildFrame f, List<KeyValue> cameras) {
+  final d = PostDraws(f);
+  final c = f.context;
+  final graded = d.target('postColor', c.width, c.height, 'R8G8B8A8_UNORM');
+  final scene = f.source.sceneKeys;
+  final seen = <String>{};
+  final out = <DrawPlan>[];
+  for (final cam in [f.cameraState.keys, ...cameras]) {
+    final features = PostChoice.of(
+      scene,
+      cam,
+      f.prefs,
+    ).postColorFeatures(scene, cam);
+    if (!seen.add(features.join(','))) continue;
+    final draw = d.draw(
+      'postColor',
+      d.program('FX_PostColor', features),
+      colors: [PostDraws.cleared(graded, srgb: true)],
+    );
+    if (draw != null) out.add(draw);
+  }
+  return out;
 }
 
 /// A frame with no 3D view (FrameBuilder's UI-only frame): the drawn UI
