@@ -285,10 +285,14 @@ void bindPropertyApi(LuaContext ctx) {
     // Build.lua's SaveData inserts a PropertySet element this way and
     // fills the one it gets back [ORACLE2 ep201 Beacon Town - Freewalk,
     // research slot_restore.txt: 35 elements].
-    final (ok, v) = L.arg(2) == null
-        ? (true, defaultPropValue(c.elementType))
-        : ctx.objects.toTyped(c.elementType, L.arg(2));
-    if (!ok) return 0;
+    Object? v;
+    if (L.arg(2) == null) {
+      v = defaultPropValue(c.elementType);
+    } else {
+      final (ok, t) = ctx.objects.toTyped(c.elementType, L.arg(2));
+      if (!ok) return 0;
+      v = t;
+    }
     if (c.keyed) {
       if (L.getTop() != 3) return 0;
       final (kok, k) = ctx.objects.toTyped(c.keyType, L.arg(3));

@@ -259,6 +259,7 @@ class MaterialRuntimeProps {
           }(),
       ];
 
+  // alloc-cold: an agent's setup, not a steady frame
   /// Adds the runtime sets of [entry]'s meshes to [props], in mesh then
   /// material order. An agent the game makes at run time (AgentCreate: the
   /// menus' legend buttons) has no manifest mesh list; its meshes are its

@@ -84,6 +84,8 @@ class UserStore {
     }
   }
 
+  // alloc-cold: a Save of a bundle, prop or event store (a checkpoint, the
+  // prefs), not a steady frame
   /// `Save(resource)`: writes [name] (lower-case) — a bundle with its
   /// entries and default.save, or a .prop resource's own keys — and the
   /// index. False for anything else.
