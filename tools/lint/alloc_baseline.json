@@ -27,7 +27,7 @@
       "string": 413,
       "closure": 534,
       "box": 184,
-      "iterate": 271,
+      "iterate": 269,
       "async": 7,
       "dynamic": 2,
       "sdk": 164
@@ -40,13 +40,13 @@
       "sdk": 7
     },
     "packages/mcsm_look": {
-      "new": 687,
-      "literal": 658,
-      "string": 150,
-      "closure": 153,
+      "new": 669,
+      "literal": 637,
+      "string": 137,
+      "closure": 140,
       "box": 63,
-      "iterate": 166,
-      "sdk": 66
+      "iterate": 141,
+      "sdk": 53
     },
     "packages/mcsm_lua": {
       "new": 154,
