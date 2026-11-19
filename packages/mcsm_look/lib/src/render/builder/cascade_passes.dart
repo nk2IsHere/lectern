@@ -440,8 +440,13 @@ void _cascadeRows(
   int count,
   TextureRef cascadesTex,
 ) {
+  // A row draws only in its pulled form (the runner drops one without), whose
+  // cascade is the one its cluster word carries, not the batch's start
+  // instance plus the instance (tools/mcsm cook pulled_program.dart
+  // pulledBody), so no start instances are read.
   final textures = _rowTextures[cascadesTex] ??= {
     'sBufferShadowCascades': (cascadesTex, null),
+    'sBufferStartInstance': textureNotRead,
   };
   final viewport = _viewportOf(count);
   DrawPlan? Function(MeshDraw) plan(String keep) =>
