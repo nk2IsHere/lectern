@@ -402,13 +402,44 @@ class AgentStyle {
     }
   }
 
-  /// The "Style Idles On" callback.
+  /// The "Style Idles On" callback. With style idle guides only the mood
+  /// slot's idle goes when the idles turn off; the others stop and play on
+  /// from their time when they turn on again, so at a cut (the old chore's
+  /// removal, the new one's add) a body idle keeps its phase and the mood
+  /// idle starts over: in Ride C every cut restarts Jack's, Jesse's,
+  /// Petra's and the Golem's mood idles at 0 and resumes their body idles,
+  /// and the recap's cuts do the same [ORACLE2 ep202 Wonderland Ride C
+  /// and the recap: AgentGetControllers each frame].
   void _idlesChanged() {
+    final guides = s.runtime.engine.rules.styleIdleGuides;
     if (_idlesOn) {
+      if (guides) {
+        for (var i = 2; i <= 5; i++) {
+          if (!sys.persistent[i - 1]) continue;
+          final st = _slots[i - 1];
+          if (st == null || st.controller.finished) continue;
+          // Only a stopped idle plays on (a turn on with no turn off before
+          // it leaves the playing ones as they are).
+          if (st.controller.playing) continue;
+          s.runtime.resumeChore(st.handle);
+          for (final c in st.below) {
+            c.play();
+          }
+        }
+      }
       _reapplyAll();
     } else {
       for (var i = 1; i <= 5; i++) {
-        if (sys.persistent[i - 1]) _stop(i);
+        if (!sys.persistent[i - 1]) continue;
+        final st = _slots[i - 1];
+        if (guides && i > 1 && st != null) {
+          st.controller.stopNow();
+          for (final c in st.below) {
+            c.stopNow();
+          }
+        } else {
+          _stop(i);
+        }
       }
     }
   }
@@ -442,6 +473,7 @@ class AgentStyle {
     Map<String, Object?>? cls;
     final low = idle.toLowerCase();
     double? guideFade;
+    var eased = false;
     if (low.endsWith('.chore') || low.endsWith('.anm')) {
       file = idle;
     } else if (idle.isNotEmpty && s.runtime.engine.rules.styleIdleGuides) {
@@ -449,6 +481,7 @@ class AgentStyle {
       final entry = guideIdleEntry(s, guideName, idle);
       file = entry == null ? null : guideIdleFile(entry);
       guideFade = entry == null ? null : guideTransitionTime(entry);
+      eased = entry != null && guideTransitionKind(entry) == 2;
     } else if (idle.isNotEmpty) {
       final m = RegExp(r'^(.*)\((.*)\)$').firstMatch(idle);
       className = m == null ? idle : m[1]!.trim();
@@ -475,18 +508,25 @@ class AgentStyle {
     // Priority: −600, the face slot one over a live
     // previous; Fix Pop demotes the body slot's previous to −601.
     final live = prev != null && !prev.controller.finished;
+    final guides = s.runtime.engine.rules.styleIdleGuides;
     var priority = _basePriority;
-    // With style idle guides every style idle starts at −600 [ORACLE2 ep201
-    // Treasure Room Intro].
-    if (live && i == 1 && !s.runtime.engine.rules.styleIdleGuides) {
-      priority = prev.controller.priority + 1;
-    }
+    if (live && i == 1 && !guides) priority = prev.controller.priority + 1;
     final h = _play(file, priority);
     if (h == null) {
       _stop(i);
       return;
     }
-    if (live && i == 2) prev.controller.priority = -601;
+    // With style idle guides the idle starts at −600 and either slot's is
+    // raised one over the live previous, which keeps its priority, until
+    // its fade ends: Ride C's Golem's SternA plays at −599 over his AngryA
+    // through its 1 s fade, then at −600, and Jack's ArmsOut at −599 over
+    // his StandAction through 0.2 s [ORACLE2 ep202 Wonderland Ride C,
+    // AgentGetControllers each frame].
+    if (live && guides) {
+      h.controller.priority = prev.controller.priority + 1;
+    } else if (live && i == 2) {
+      prev.controller.priority = -601;
+    }
     if (!live) {
       // A finished top leaves nothing to fade out.
       prev?.killBelow();
@@ -502,9 +542,20 @@ class AgentStyle {
           _ => _transitionTime,
         };
     final fade = cls?['mInstantChange'] == true ? 0.0 : override;
-    if (fade <= 0) {
+    if (fade <= 0 && !guides) {
       prev.killAll();
       _slots[i - 1] = _Status(className, groupName, h);
+      return;
+    }
+    if (fade <= 0) {
+      // An instant change with guides plays at full weight over the
+      // previous, which stays under it until a transition ends it: Jack's
+      // WorryA (override 0) at −599 over his SadA until his AngryA's
+      // transition [ORACLE2 ep202 Wonderland Ride C, cs_tubeRiders_7].
+      _slots[i - 1] = _Status(className, groupName, h, [
+        ...prev.below,
+        prev.controller,
+      ]);
       return;
     }
     final st = _slots[i - 1] = _Status(className, groupName, h, [
@@ -513,8 +564,11 @@ class AgentStyle {
     ]);
     // The new idle takes the previous one's time, so the two loops
     // cross-fade in step [ORACLE ep102 SorenInterior cs_potionOfSwiftness_3].
+    // An eased fade measures from the idle's start, so it starts before the
+    // idle takes the previous one's time (guideTransitionKind).
+    if (eased) h.controller.fadeIn(fade, eased: true);
     h.controller.setTime(prev.controller.time);
-    h.controller.fadeIn(fade);
+    if (!eased) h.controller.fadeIn(fade);
     // The fade's end: the new idle goes back to −600, then the ones under it
     // go (see formats "Persistence and apply").
     h.controller.onFadeDone.add(snapFadeDone(h, st));
@@ -563,17 +617,24 @@ class AgentStyle {
     final at = value.lastIndexOf(':');
     final className = at < 0 ? value : value.substring(0, at);
     final what = at < 0 ? '' : value.substring(at + 1);
+    // A value naming no idle does nothing: nearly every transitions
+    // resource opens with `:End Transition` at 0, and Ride C's Golem's
+    // AngryA keeps fading out under his SternA through that one at
+    // cs_adminRising_9's start [ORACLE2 ep202 Wonderland Ride C].
+    if (className.isEmpty) return;
     final cur = _slots[0];
     if (what == 'End Transition') {
       if (cur != null) {
         cur.killBelow();
-        cur.controller.ownContribution = 1;
+        cur.controller
+          ..ownContribution = 1
+          ..priority = _basePriority;
         _slots[0] = _Status(cur.className, cur.group, cur.handle);
       }
       t.fading = null;
       return;
     }
-    if (what != 'Start Transition' || className.isEmpty) return;
+    if (what != 'Start Transition') return;
     // A chore with no "Style Idle" track for the agent starts no idle by its
     // transitions (formats/s2/chores.md "Transitions").
     if (t.idles == null) return;
@@ -589,11 +650,19 @@ class AgentStyle {
     final h = file == null ? null : _play(file, _basePriority);
     if (h == null) return;
     final live = cur != null && !cur.controller.finished;
-    if (live) h.controller.setTime(cur.controller.time);
-    _slots[0] = _Status(to, null, h, [
-      if (cur != null) ...cur.below,
-      if (live) cur.controller,
-    ]);
+    // One over the playing idle while it fades in, as a key's change
+    // ([_apply]): the Golem's HappyA at −599 over his SternA [ORACLE2 ep202
+    // Wonderland Ride C].
+    if (live) {
+      h.controller
+        ..setTime(cur.controller.time)
+        ..priority = cur.controller.priority + 1;
+    }
+    // The ones under the playing idle go: Jack's SadA, under his WorryA
+    // since an instant change, stops as his AngryA's transition starts
+    // [ORACLE2 ep202 Wonderland Ride C, cs_tubeRiders_7].
+    cur?.killBelow();
+    _slots[0] = _Status(to, null, h, [if (live) cur.controller]);
     t.fading = _slots[0];
   }
 

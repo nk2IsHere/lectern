@@ -325,6 +325,19 @@ class Runtime {
     return h;
   }
 
+  // alloc-cold: once per idle resumed at a cut.
+  /// [h]'s chore played on from its time after a `ControllerStop` (its
+  /// stop let the handle go): stepped again, and logged as a start, as
+  /// Minecraft2.exe's event log shows a resumed controller.
+  void resumeChore(ChoreHandle h) {
+    h.controller.play();
+    if (!_handles.contains(h)) _handles.add(h);
+    log.add(time, 'chore_start', {
+      'file': h.file,
+      'priority': h.controller.priority,
+    });
+  }
+
   /// A played chore's stop callback: its handle goes, and the log says so.
   void Function() choreEnded(ChoreHandle h, String file) => () {
     _handles.remove(h);

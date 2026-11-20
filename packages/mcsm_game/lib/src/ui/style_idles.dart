@@ -19,6 +19,7 @@ const styleIdleTransitionsType = 'aa9e970095a20b0e';
 
 final _idleKey = symbolOfLua('Style Idle- Mood Idle');
 final _transitionTimeKey = symbolOfLua('Style Idle- Transition Time Override');
+final _transitionKindKey = symbolOfLua('Style Idle- Transition Kind');
 
 final _entries = Expando<PropSet>('style idle entry');
 
@@ -43,6 +44,21 @@ String? guideIdleFile(PropSet entry) => switch (entry.get(_idleKey)?.value) {
 };
 
 /// The entry's cross-fade time when set (≥ 0), else null.
+/// The entry's `Style Idle- Transition Kind`: 2 fades the idle in on the
+/// eased curve of its own time, measured from its start before it takes the
+/// previous idle's time, so a previous idle a second or more into its loop
+/// hands over at once. Radar's body idle `radar` (kind 2, 1 s) takes
+/// StandAction's time 0.3 and its weight rises 0.296, 0.336, … 0.982, 1 at
+/// its times 0.333 … 0.967, 1.0; Jesse's `jesse` at Ride C's cut takes his
+/// StandTense's 1.033 and is at full weight on its first update; kind 1
+/// fades linearly [ORACLE2 ep202 Wonderland Ride C, AgentGetControllers
+/// each frame].
+int guideTransitionKind(PropSet entry) =>
+    switch (entry.get(_transitionKindKey)?.value) {
+      final num v => v.toInt(),
+      _ => 1,
+    };
+
 double? guideTransitionTime(PropSet entry) =>
     switch (entry.get(_transitionTimeKey)?.value) {
       final num v when v >= 0 => v.toDouble(),

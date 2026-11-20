@@ -269,12 +269,14 @@ class Controller {
   }
 
   /// Fade-in: unpauses and re-arms the play frame; a positive [seconds]
-  /// restarts the weight at 0 and fades it to 1.
-  void fadeIn(double seconds) {
+  /// restarts the weight at 0 and fades it to 1, [eased] on the eased curve
+  /// of controller time from the time now (as [fadeOut]'s).
+  void fadeIn(double seconds, {bool eased = false}) {
     paused = false;
     _fresh = true;
     if (seconds > 0) ownContribution = 0;
     fadeTo(1, seconds);
+    _fadeEased = eased;
   }
 
   /// One `PlaybackController::UpdateAll` pass for this
