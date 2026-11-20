@@ -22,6 +22,11 @@ class _Person {
   /// The verb chosen for [target] (kept while its icon is aimed at).
   (String, String)? verb;
 
+  /// Where Jesse stood when an agent's dot was last on the screen (a Lua
+  /// vector), and the target walked back there for since its aim began.
+  final seenFrom = <String, String>{};
+  String? homeFor;
+
   /// Uses tried: an agent (`name`) and an agent's verb (`name#Verb`).
   final tried = <String, int>{};
 
@@ -104,6 +109,8 @@ extension _ProbePerson on ProbeRun {
     }
     if (mode == 'FreeBuild') {
       _personStopWalk();
+      // A person looks at the build before the first click.
+      if (!p.inBuild) p.lastAct = t;
       p.inBuild = true;
       _personBuild();
       return;
@@ -422,7 +429,8 @@ extension _ProbePerson on ProbeRun {
       target = p.target = want.$1;
       p
         ..aimSince = t
-        ..verb = null;
+        ..verb = null
+        ..homeFor = null;
       marks.add('${t.toStringAsFixed(2)} person: aim at $target (prefer)');
     }
     if (target == null || !cands.contains(target)) {
@@ -433,7 +441,8 @@ extension _ProbePerson on ProbeRun {
       target = p.target = cands.first;
       p
         ..aimSince = t
-        ..verb = null;
+        ..verb = null
+        ..homeFor = null;
       marks.add('${t.toStringAsFixed(2)} person: aim at $target');
     }
     if (selected != target || hidden) {
@@ -450,6 +459,11 @@ extension _ProbePerson on ProbeRun {
       }
       if (on) {
         _personStopWalk();
+        final r = lua(
+          'local p = AgentGetWorldPos(Game_GetPlayer()) '
+          'return string.format("Vector(%.3f, %.3f, %.3f)", p.x, p.y, p.z)',
+        );
+        if (r.isNotEmpty) p.seenFrom[target] = '${r.first}';
         _personAim(target);
         return;
       }
@@ -518,6 +532,24 @@ extension _ProbePerson on ProbeRun {
     // the agent until it is in reach of the reticle, as a person steps
     // closer to see it.
     final off = ix < 0.04 || ix > 0.96 || iy < 0.08 || iy > 0.92;
+    // From some spots the camera leaves the dot past the edge, so its
+    // verbs open off the screen, in the exe as here: back to where the dot
+    // was last on the screen, as a person walks back to see it.
+    final home = p.seenFrom[target];
+    if (off && home != null && p.homeFor != target) {
+      p
+        ..homeFor = target
+        ..aimSince = t;
+      marks.add(
+        '${t.toStringAsFixed(2)} person: verbs off the screen, back to where $target was seen',
+      );
+    }
+    if (off &&
+        home != null &&
+        t - p.aimSince < 12 &&
+        _personSteer(home, reach: 0.5)) {
+      return;
+    }
     if (off && t - p.aimSince < 12) {
       _personSteer('AgentGetWorldPos(AgentFind("$target"))', reach: 1.0);
       _personAimAt(ix.clamp(0.04, 0.96), iy.clamp(0.08, 0.92));

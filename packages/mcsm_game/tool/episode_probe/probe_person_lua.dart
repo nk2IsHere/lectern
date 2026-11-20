@@ -193,19 +193,41 @@ local can = next(want) ~= nil
 for k, n in pairs(need) do
   if (have[k] or 0) < n then can = false end
 end
+-- A design to match: its wrong blocks removed first by right clicks (each
+-- gives its item back), as a person clears what does not belong.
+if next(want) ~= nil and (MCSM_PB.removes or 0) < 40 then
+  for k, b in pairs(blocks) do
+    local key = b.inventoryItem and b.inventoryItem.key
+    if b.coord.y > 0 and key ~= want[k] then
+      MCSM_PB.removes, MCSM_PB.cleared = (MCSM_PB.removes or 0) + 1, true
+      return "remove=" .. at(AgentGetWorldPos(b) + Vector(0, 0.45, 0))
+    end
+  end
+end
 if not can then
-  -- No design the inventory makes: one block placed and removed, then done.
+  if MCSM_PB.cleared then return done end
+  -- No design the inventory makes: one block placed and removed, then done
+  -- (a block freed first when nothing is in hand).
   local d = MCSM_PB.demo
   if d >= 4 then return done end
-  local ground
-  for k, b in pairs(blocks) do
-    if b.coord.y == 0 and b.coord.x == 1 and b.coord.z == 1 then ground = b end
+  local function nearest(test)
+    local best, bd, bk
+    for k, b in pairs(blocks) do
+      if test(b.coord) then
+        local q = CameraGetScreenPosFromWorldPos(cam, AgentGetWorldPos(b))
+        local dd = math.abs(q.x - 0.5) + math.abs(q.y - 0.5)
+        if not bd or dd < bd or (dd == bd and k < bk) then best, bd, bk = b, dd, k end
+      end
+    end
+    return best, bk
   end
-  for k, b in pairs(blocks) do ground = ground or (b.coord.y == 0 and b) or nil end
-  if not ground then return done end
-  local top = blocks[ground.coord.x .. ",1," .. ground.coord.z]
+  local function open(c) return not blocks[c.x .. "," .. (c.y + 1) .. "," .. c.z] end
   if d == 0 or d == 1 then
-    if top then MCSM_PB.demo = 2 return "" end
+    -- Placed (the hand may be empty now): the next step removes it.
+    if MCSM_PB.places and MCSM_PB.slot and blocks[MCSM_PB.slot] then
+      MCSM_PB.demo, MCSM_PB.placed = 2, MCSM_PB.slot
+      return ""
+    end
     if not hk or hk == "Inventory - Remove Block" then
       for n = 1, 16 do
         local b = AgentFind("ui_inventory_icon" .. n)
@@ -214,23 +236,49 @@ if not can then
           return "icon=ui_inventory_icon" .. n
         end
       end
-      return done
+      -- Nothing in hand to place: a placed block (above the ground)
+      -- removed by a right click gives its item back; then done if still none.
+      if MCSM_PB.freed then return done end
+      local rb, rk = nearest(function(c) return c.y > 0 and open(c) end)
+      if not rb then return done end
+      MCSM_PB.freed, MCSM_PB.slot = true, rk
+      return "remove=" .. at(AgentGetWorldPos(rb) + Vector(0, 0.45, 0))
     end
-    MCSM_PB.demo = d + 1
-    return "place=" .. at(AgentGetWorldPos(ground) + Vector(0, 0.45, 0))
+    -- The slot to fill: the freed one, or the room above the column top
+    -- nearest the screen's centre.
+    if not MCSM_PB.slot then
+      local dims = AgentGetProperty(build, "Free Build - Dimensions")
+      local base = nearest(function(c) return c.y + 1 <= dims.y and open(c) end)
+      if not base then return done end
+      MCSM_PB.slot = base.coord.x .. "," .. (base.coord.y + 1) .. "," .. base.coord.z
+    end
+    local slot = MCSM_PB.slot
+    if blocks[slot] then
+      MCSM_PB.demo, MCSM_PB.placed = 2, slot
+      return ""
+    end
+    -- A face next to the slot, each in turn (one can hide another).
+    MCSM_PB.demo = 1
+    MCSM_PB.places = (MCSM_PB.places or 0) + 1
+    if MCSM_PB.places > 10 then MCSM_PB.demo = 4 return done end
+    local x, y, z = string.match(slot, "([^,]+),([^,]+),([^,]+)")
+    x, y, z = tonumber(x), tonumber(y), tonumber(z)
+    local faces = {}
+    for _, dd in ipairs({{0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}}) do
+      local nb = blocks[(x + dd[1]) .. "," .. (y + dd[2]) .. "," .. (z + dd[3])]
+      if nb then faces[#faces + 1] = AgentGetWorldPos(nb) + Vector(-dd[1] * 0.45, -dd[2] * 0.45, -dd[3] * 0.45) end
+    end
+    if #faces == 0 then MCSM_PB.demo = 4 return done end
+    return "place=" .. at(faces[(MCSM_PB.places - 1) % #faces + 1])
   end
-  if top then
+  local top = MCSM_PB.placed and blocks[MCSM_PB.placed]
+  if d == 2 and top then
     MCSM_PB.demo = 3
     return "remove=" .. at(AgentGetWorldPos(top) + Vector(0, 0.45, 0))
   end
+  -- Placed and removed (or the place did not take): done.
   MCSM_PB.demo = 4
   return ""
-end
-for k, b in pairs(blocks) do
-  local key = b.inventoryItem and b.inventoryItem.key
-  if b.coord.y > 0 and key ~= want[k] then
-    return "remove=" .. at(AgentGetWorldPos(b) + Vector(0, 0.45, 0))
-  end
 end
 local dirs = {{0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}}
 local cp = AgentGetWorldPos(cam)
