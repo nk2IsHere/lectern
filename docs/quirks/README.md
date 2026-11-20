@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-157 entries.
+158 entries.
 
 ## ep101
 
@@ -180,6 +180,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 |---|---|---|---|
 | [Q-ep202-brick-near-origin-jackandvos](Q-ep202-brick-near-origin-jackandvos.md) | faithful | Ep202 adv_beaconTownRebuilt, env_beaconTownRebuilt_cs_jackAndVos_8 at about 22.4 s (obj_blockPrismarineBricksA02) | A prismarine brick shows near the world origin for five frames as Vos sets it down |
 | [Q-ep202-fail-station3-jesse-far](Q-ep202-fail-station3-jesse-far.md) | faithful | Ep202 adv_beaconTownDamaged, env_beaconTownDamaged_fight_cs_failStation3_1 from about 6 s (the death beat) | Jesse ends 320 m from the Colossus in the third station's failure |
+| [Q-ep202-icepalace-jesse-open-mouth](Q-ep202-icepalace-jesse-open-mouth.md) | faithful | Ep202 adv_wonderland, env_wonderland_cs_icePalace_1 around 6.7 s (the wide shot of the group walking in) | Jesse walks into the ice palace with the mouth held open |
 | [Q-ep202-item-frame-look-softlock](Q-ep202-item-frame-look-softlock.md) | faithful | Ep202 adv_wonderlandRideA, obj_logicalItemFrame1–5 used before the chest gives the spider eyes (only by a direct use, as a debug script does) | An item frame of Ride A used with neither a diamond nor a spider eye leaves the game in a cutscene for good; no player can reach it |
 | [Q-ep202-rebuilt-admin-cut-origin-frame](Q-ep202-rebuilt-admin-cut-origin-frame.md) | faithful | Ep202 adv_beaconTownRebuilt, env_beaconTownRebuilt_cs_comesTheAdmin_10 at chore time 2.0 (its master cut's hand-over from the lead-in shot) | At a cut in the Admin's arrival the camera shows the view from the world origin for three frames |
 | [Q-ep202-recap-arrow-pop](Q-ep202-recap-arrow-pop.md) | faithful | Ep202 recap, adv_previouslyOnSeaTempleInteriorCenter201, env_previouslyOn_cs_seaTemple_1 at about 14.43–14.47 s (obj_arrowPrismarineSoldier06) | A soldier's arrow shows beside him for a few frames as his bow chore starts |
