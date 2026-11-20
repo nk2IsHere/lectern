@@ -44,11 +44,15 @@ const _slices = 16;
 /// reversed depth. [ORACLE2 first choice, eids 3285–3367]
 /// A blended draw writes depth only with `Render Depth Write Alpha` (the
 /// dialog timer's masks). [ORACLE2 first choice, eids 3312, 3314]
-DrawState _uiState(DrawState s, bool depthWrite) => DrawState(
+/// `Render Depth Test` false ([s]'s own test off) draws with no depth test
+/// and no depth write, as every mesh submission does (the hint dots, drawn
+/// after the post effects, over what stands in front of them).
+/// [EXE2 0x14036ab95]
+DrawState uiDrawState(DrawState s, bool depthWrite) => DrawState(
   cull: s.cull,
   frontCounterClockwise: s.frontCounterClockwise,
-  depthTest: true,
-  depthWrite: depthWrite,
+  depthTest: s.depthTest,
+  depthWrite: depthWrite && s.depthTest,
   depthFunc: 'greaterEqual',
   blends: const [
     Blend(
@@ -390,7 +394,7 @@ DrawPlan _restated(DrawPlan draw, MeshDraw d) {
       !d.translucent || d.agent.keys('Render Depth Write Alpha') == true;
   final had = _restatedOf[draw];
   if (had != null && had.depthWrite == depthWrite) return had.plan;
-  final plan = _restate(draw, _uiState(draw.state, depthWrite));
+  final plan = _restate(draw, uiDrawState(draw.state, depthWrite));
   _restatedOf[draw] = (depthWrite: depthWrite, plan: plan);
   return plan;
 }
