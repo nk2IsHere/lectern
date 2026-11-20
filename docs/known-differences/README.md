@@ -65,7 +65,7 @@ Ids never change and are never reused.
 
 | Id | Where | Difference | Size |
 |---|---|---|---|
-| [KD-ep202-scene-open-loading-dark](KD-ep202-scene-open-loading-dark.md) | Ep202 adv_beaconTownRebuilt opened from adv_beaconTownDamaged (and the hub's open after Wonderland), debug-start runs at fixed 1/30 s | The exe shows a scene's first frames black with the loading icon and fades them in; the port draws the new scene at once | about 28 black frames and an 8-frame fade at the harness's pace; at play speed as long as the exe's load takes |
+| [KD-ep202-scene-open-loading-dark](KD-ep202-scene-open-loading-dark.md) | Ep202 adv_beaconTownRebuilt opened from adv_beaconTownDamaged (and the hub's open after Wonderland); Next Time On's stats and the main menu after it; debug-start runs at fixed 1/30 s | The exe shows a scene's first frames black with the loading icon, opens the end-of-episode stats later and checks for content after Next Time On; the port draws at once | about 28 black frames and an 8-frame fade at a scene's open; 32 frames before the stats; about 60 frames of the content check; at play speed as long as the exe's load or check takes |
 
 ## lua
 
