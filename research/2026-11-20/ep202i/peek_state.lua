@@ -1,0 +1,6 @@
+local function n(a) if a then return AgentGetName(a) end return "-" end
+local m = Game_GetMode() local rp = ReticleController_GetScreenPos() local c = CursorGetPos()
+local u = {} for _, a in ipairs(ReticleSelection_GetUseables() or {}) do local d = a.dot and a.dot.valid and AgentGetLogicalScreenPos(a.dot) u[#u + 1] = AgentGetName(a) .. (d and string.format("@%.4f,%.4f", d.x, d.y) or "") end
+local pk = {} for _, k in ipairs({"Up", "Down", "Left", "Right"}) do if AgentGetProperty("logic_peek", "Peek - Chore " .. k) then pk[#pk + 1] = k end end
+local e = {} for i = 1, 3 do local a = AgentFind("obj_logicalExitStation" .. i) if a then e[#e + 1] = i .. ":" .. tostring(AgentIsHidden(a)) .. ":" .. tostring(AgentGetProperty(a, "Game Selectable")) end end
+return string.format("f=%d mode=%s rp=%.4f,%.4f cur=%.4f,%.4f hidden=%s curHidden=%s sel=%s focus=%s nverbs=%d tv=%s peeking=%s trans=%s dirs=%s use=[%s] exits=%s ", GetFrameNumber(), m and m.name or "nil", rp.x, rp.y, c.x, c.y, tostring(Reticle_IsPointerHidden()), tostring(CursorHidden and CursorHidden()), n(Reticle_GetSelectedAgent()), n(ReticleSelection_GetFocus()), ReticleVerbs_GetNumAvailableVerbs(), tostring(TVRemoteManager_IsModeActive("Reticle")), tostring(Peek_IsPeeking()), tostring(Peek_IsTransitioning()), table.concat(pk, ","), table.concat(u, " "), table.concat(e, " "))

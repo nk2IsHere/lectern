@@ -1,0 +1,44 @@
+# Beacon Town Damaged's first colossus station played with device input on Minecraft2.exe:
+# the drive (DRIVE_LUA, no peek or station handling, never using a station's exit) to the
+# first peek, then: the pointer pushed into the left gutter (CursorSetPos: where GetCursorPos
+# reads it, as a mouse moved there), A pressed and released through the key handlers' enqueue,
+# the pointer moved by the travel that puts the reticle on the exit's dot, the left button
+# down and up (0x1080). STATE (peek_state.lua) after each step; every 3rd frame saved.
+#   OUT=<local dir> VMD=<new VM dir> STATE=<lua> DRIVE_LUA=<code> harness.dart --season=2 run station_exe.txt
+restart
+dt 0.033333335
+every code='${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+debug-start Minecraft202 "Beacon Town Damaged"
+wait 'Game_GetMode() ~= nil and Game_GetMode() == eModePeek' 2400
+pause
+gate open
+# Each mapped handler a press reaches, with its event code and type (HandleEvent looks the
+# global up again after a map's activation, which the peek's turns redo).
+lua 'H_IN = H_IN or {} for _, n in ipairs({"Peek_OnSelect", "Reticle_OnMouseLDown", "Peek_OnLeft", "Input_OnMouseL"}) do local o = rawget(_G, n) if o and not rawget(_G, "H_W_" .. n) then rawset(_G, "H_W_" .. n, o) rawset(_G, n, function(e) H_IN[#H_IN + 1] = n .. ":" .. tostring(e and e.code) .. ":" .. tostring(e and e.type) .. "@" .. GetFrameNumber() return o(e) end) end end return #H_IN'
+lua '${STATE}' > ${OUT}/s00.json
+capture C:/mcsm/oracle/harness/${VMD}/f 3 - "return GetFrameNumber()"
+step 30 0.033333335
+lua '${STATE}' > ${OUT}/s01.json
+lua 'CursorSetPos(Vector(0.02, 0.5, 0)) return CursorGetPos().x'
+step 15 0.033333335
+lua '${STATE}' > ${OUT}/s02_gutter.json
+input 0x41 down
+step 5 0.033333335
+input 0x41 up
+step 60 0.033333335
+lua '${STATE}' > ${OUT}/s03_peeked.json
+lua 'local best for _, a in ipairs(ReticleSelection_GetUseables() or {}) do if a.dot and a.dot.valid then best = a end end if not best then return "none" end local d = AgentGetLogicalScreenPos(best.dot) local c = CursorGetPos() local r = ReticleController_GetScreenPos() CursorSetPos(Vector(c.x + d.x - r.x, c.y + d.y - r.y, 0)) return AgentGetName(best), d.x, d.y, c.x, c.y, r.x, r.y' > ${OUT}/s04_aim.json
+step 3 0.033333335
+lua '${STATE}' > ${OUT}/s05_aimed.json
+input mouse down
+step 3 0.033333335
+input mouse up
+step 45 0.033333335
+lua '${STATE}' > ${OUT}/s06_clicked.json
+lua 'return table.concat(H_IN or {}, " ")' > ${OUT}/handlers.json
+step 30 0.033333335
+capture-stop
+capture-flush
+events.log
+every
