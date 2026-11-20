@@ -95,6 +95,7 @@ class StyleSystem {
         transitions.remove(t);
         continue;
       }
+      if (t.muted) continue;
       final v = t.now();
       if (v != t.acted) {
         t.acted = v;

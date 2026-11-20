@@ -118,6 +118,20 @@ class StyleTransition {
   }
 
   bool get dead => binding.controller.finished;
+
+  /// A nested chore's transition acts only while the resource that plays
+  /// the nested chore contributes: before its block the nested chore runs
+  /// at its first time with contribution 0, and its transition then starts
+  /// nothing (the recap's `env_previouslyOn_cs_beaconTown_6` plays
+  /// `bg_beaconTown_cs_stampyStacyIntro_1` twice; the second from 1.2229 s
+  /// at nested 3.279 s, where Stacy's `HappyDefault:Start Transition`
+  /// runs, and the exe starts her ConfusedA at that block's start, not at
+  /// the chore's) [ORACLE2 ep202 recap debug start].
+  bool get muted {
+    if (binding.agentInst.inst.parent == null) return false;
+    final p = binding.controller.parent;
+    return p != null && p.contribution <= 0;
+  }
 }
 
 /// The agent's "Style Idle" track among [b]'s agent instance's bindings.
