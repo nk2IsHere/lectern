@@ -185,6 +185,14 @@ bool effectChecked(int effect, int staticFeatures) =>
     !_introEffects.contains(effect) ||
     s2FrameProgramKeys.contains((effect, staticFeatures));
 
+/// The install's shader packs, in [shaderPacks]' order.
+List<FxPack> openShaderPacks(GameVfs vfs) => [
+  for (final n in shaderPacks)
+    if (vfs.resolve(n) case final f?) _open(f),
+];
+
+FxPack _open(FileCopy f) => FxPack.open(f.open(), s2ComputeEffects);
+
 String _shortPack(String file) => file
     .replaceFirst('MC2_pc_Shaders', '')
     .replaceFirst('.t3fxpack', '')
@@ -215,7 +223,7 @@ ShaderSliceSummary writeEffectShaders({
   for (final n in shaderPacks) {
     final f = vfs.resolve(n);
     if (f == null) continue;
-    packs.add(FxPack.open(f.open(), s2ComputeEffects));
+    packs.add(_open(f));
     names.add(_shortPack(n));
   }
   // [drawable]: only the material programs the slice's meshes can draw
