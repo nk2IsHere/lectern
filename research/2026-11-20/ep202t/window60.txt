@@ -1,0 +1,19 @@
+# window.txt at 60 frames a second, its capture started once the EXTRA_EVERY code sets S2T_GO (a camera place, say):
+# the back buffer every EVERY frames for COUNT frames from then.
+#   OUT=<local dir> VMD=<new VM dir> BUTTON=<debug button> FROM=<frame> EVERY=<n> COUNT=<n> DRIVE_LUA=<code> harness.dart --season=2 run window.txt
+restart
+fmod on=true
+dt 0.016666668
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+debug-start Minecraft202 "${BUTTON}"
+wait 'rawget(_G, "S2T_GO") == true' 4000
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${COUNT} 600
+capture-stop
+capture-flush
+pause
+events.log
+every
