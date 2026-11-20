@@ -8,8 +8,10 @@ import '../buffers/camera_buffer.dart';
 import '../exe_matrix.dart';
 import '../float_bits.dart';
 import '../frame_source.dart';
+import '../lighting/light_env_model.dart';
 import 'frame_builder.dart';
 import 'mesh_draws.dart';
+import 'shadow_cells.dart';
 
 double _f(double x) => ucrt.r32(x);
 
@@ -81,9 +83,7 @@ ShadowSceneBounds _build(BuildFrame f) {
     hi.fillRange(0, 3, 0);
   }
   final groups = _groupsNow..clear(), reach = _reach..clear();
-  final keyGroups = f.lights.keyLights.isEmpty
-      ? 0xff
-      : f.lights.keyLights.first.groups;
+  final keyGroups = _shadowKey(f)?.groups ?? 0xff;
   // The light environment's object list is the scene's render objects
   // newest first, the agents' reverse order. [ORACLE2 ep201 Treasure Room
   // Intro, eids 1624–1650: all fourteen casters in that order]
@@ -428,9 +428,7 @@ final _rects = Expando<(List<double>, List<double>)>('s2 caster reach');
 /// shadows in a group the key light lights and have a box, in meshDraws'
 /// order, their reach left to the GPU's culling.
 List<MeshDraw> cascadeRowDraws(BuildFrame f) {
-  final keyGroups = f.lights.keyLights.isEmpty
-      ? 0xff
-      : f.lights.keyLights.first.groups;
+  final keyGroups = _shadowKey(f)?.groups ?? 0xff;
   // In kept scratch, by index (perf: a list grown from empty a frame).
   final out = _rowDraws..clear();
   final all = meshDraws(f, shadow: true);
@@ -448,8 +446,20 @@ List<MeshDraw> cascadeRowDraws(BuildFrame f) {
 
 final _rowDraws = KeptList<MeshDraw>();
 
+/// The key light the cascades are drawn for: the first key light with a
+/// shadow (shadowCells), whose groups and rotation pick its casters. Ep202's
+/// forest and spire list the clouds' unshadowed `light_CLD_dir` (group 7)
+/// first, ahead of the moon or sun key (groups 0 and 3); the clouds' group
+/// holds none of the scenes' casters, and the exe's sun shadows the
+/// spire's interior. [ORACLE2 ep202 Wonderland Spire debug start, frame
+/// 16517] Without a shadowing key light, the first key light (no cascades
+/// draw then).
+EnvLight? _shadowKey(BuildFrame f) =>
+    shadowCells(f).keyLight ??
+    (f.lights.keyLights.isEmpty ? null : f.lights.keyLights.first);
+
 (List<double>, List<double>) _viewRectOf(BuildFrame f) {
-  final light = f.lights.keyLights.isEmpty ? null : f.lights.keyLights.first;
+  final light = _shadowKey(f);
   final rot = viewMatrix(light?.rotation ?? const [0, 0, 0, 1], const [
     0,
     0,
