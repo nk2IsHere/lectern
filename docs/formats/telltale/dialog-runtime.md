@@ -343,6 +343,8 @@ For a top-level run that is the global `all_dlg_state.prop`, which also holds th
 `DlgRun` creates the instance with the start node current. [EXE 0x70d0c0, 0x7ca2b0]
 It fires the dialog-begin callbacks synchronously, but doesn't step: the first node runs at the next `DlgManager::Update`. [EXE 0x7ca66c]
 That is the same frame when `DlgRun` is called from a ScriptManager thread.
+- In Minecraft2.exe a run made during the update, by a node's script (`Game_RunSceneDialog`, a scene swap's `Game_StartScene`), mostly first steps at the next update: four of five traced runs do (Ep202's hub `bg_radarRambles`, Ep201's new game `cs_Enter2`, the alley's `cs_atTheDoor`, the night treasure room's `cs_enter`), while the night treasure room's `bg_radarRamble`, run by `Game_RunDialog` from its `cs_enter` instance's script node, steps in the same update.
+  What decides is not traced. [ORACLE2 ep202 Wonderland Hub, ep201 new game and Beacon Town Alley debug starts: a `DlgRun` wrapper and an `"all"` node-begin callback, `$MCSM_DATA/evidence/ep202x/oracle/dlghub2`, `dlgng2`, `alh`]
 
 ## Callbacks into Lua [EXE]
 
