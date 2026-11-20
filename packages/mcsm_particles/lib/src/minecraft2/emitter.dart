@@ -365,7 +365,17 @@ class Emitter {
       q.velocity.setFrom(d..scale(speed));
     } else {
       final m = k.interpolate ? _lerpWorld(f) : world;
-      q.position.setFrom(m.transformed3(local));
+      // ToTarget's place is its point added to the emitter's place, not
+      // turned by the emitter's rotation (its reach to the target is a
+      // world one); its velocity turns as any other's
+      // (formats/s2/particles.md "Particle sources").
+      if (k.shape == 4) {
+        q.position
+          ..setFrom(local)
+          ..add(_pos);
+      } else {
+        q.position.setFrom(m.transformed3(local));
+      }
       q.velocity.setFrom(m.rotated3(d)..scale(speed));
     }
     q.velocity.add(velocity * k.inheritVelocity);

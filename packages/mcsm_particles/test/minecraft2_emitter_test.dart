@@ -292,5 +292,23 @@ void main() {
       expect(x, inInclusiveRange(-1e-3, 10.001));
     }
     expect(xs.reduce(math.max), greaterThan(5));
+    // A turned emitter (the beam aims its z at the target) keeps its places
+    // on the world line to the target: the place is not turned.
+    final aimed = Emitter(keys, null, null, clockSeed: 2)
+      ..target = Vector3(11, 2, 3);
+    aimed.update(
+      1 / 30,
+      Matrix4.compose(
+        Vector3(1, 2, 3),
+        Quaternion.axisAngle(Vector3(0, 1, 0), math.pi / 2),
+        Vector3.all(1),
+      ),
+    );
+    expect(aimed.spawned, isNotEmpty);
+    for (final q in aimed.spawned) {
+      final p = q.position - q.velocity * q.age;
+      expect((p.y - 2).abs() + (p.z - 3).abs(), lessThan(1e-3));
+      expect(p.x, inInclusiveRange(1 - 1e-3, 11.001));
+    }
   });
 }
