@@ -28,3 +28,4 @@ A branch table lists an episode's choices, the logic keys they set, the conditio
 
 - Names only: the table carries ids, key names and chore names, no line text; tools that show text look the ids up in the slice's landbs.
 - A combination is the keys a run was started with (a debug start's `LogicSet`s, a new game's earlier-episode choices); the keys a run's own choices set on the way are in its logs, not in its combination.
+- The S2 harness logs a line from its subtitle, so a line that starts under another line's subtitle (the exe keeps the first up) is missing from an exe log while the port's log has it: `linesInOrder` then falls short with the same voices playing (Ep202's damaged town, the Colossus's line 386216225).
