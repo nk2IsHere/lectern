@@ -433,6 +433,23 @@ class ChoreEngine {
   /// ([mixHeld]).
   bool Function(String agent)? mixesFirst;
 
+  /// The agent [agent] hangs from (null: none), and a parent's pose handed
+  /// over once mixed: with both set, the poses pass mixes the agents an
+  /// agent of the pass hangs from before gathering it, as Minecraft2.exe
+  /// updates an object's attached parents' skeletons before its own, so an
+  /// attached look-at measures from where its parent stands this frame
+  /// (formats/s2/frame.md "Skeletons mix only for drawn agents").
+  String? Function(String agent)? attachedParent;
+  void Function(String agent, AgentState state)? onParentPosed;
+
+  /// The poses pass's attachment depth of each posed agent that hangs from
+  /// another, the agents others hang from, and those mixed ahead
+  /// ([attachedParent]; frame scratch).
+  final _depth = KeptMap<String, int>();
+  final _parents = KeptSet<String>();
+  final _posedEarly = KeptMap<String, AgentState>();
+  final _posedByLower = KeptMap<String, String>();
+
   /// The poses pass's agents [mixesFirst] held (frame scratch).
   final _held = <String>[];
 

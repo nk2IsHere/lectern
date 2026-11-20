@@ -433,6 +433,18 @@ class GameSession implements SceneHooks {
     return drawn.drawnLast(agent);
   }
 
+  /// [ChoreEngine.attachedParent] with [EngineRules.skeletonsMixWhenDrawn]:
+  /// the agent [agent] is attached to, if any.
+  String? skeletonParent(String agent) {
+    final li = runtime.world.parentOf(agent);
+    return li != null && li.attached ? li.agent : null;
+  }
+
+  /// [ChoreEngine.onParentPosed]: the parent's pose into the world, where
+  /// its attached agents' look-ats measure from it.
+  void parentPosed(String agent, AgentState state) =>
+      runtime.world.recordPose(agent, state);
+
   /// The player released the snapshot of a frame ([ReleaseOp]; the frame
   /// extractor's pose store).
   void Function(int frame)? onPoseRelease;

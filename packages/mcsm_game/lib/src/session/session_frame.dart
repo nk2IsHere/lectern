@@ -224,7 +224,12 @@ extension GameSessionFrame on GameSession {
     // frame mixes only joint 0 here; the render step mixes it if the
     // frame's view test takes it.
     if (drawnAgents != null) {
-      runtime.engine.mixesFirst ??= skeletonMixesFirst;
+      final e = runtime.engine;
+      e.mixesFirst ??= skeletonMixesFirst;
+      // alloc: once a session (the engine keeps the tear-off)
+      e.attachedParent ??= skeletonParent;
+      // alloc: once a session (the engine keeps the tear-off)
+      e.onParentPosed ??= parentPosed;
     }
     runtime.updatePoses();
     _step('triggers');

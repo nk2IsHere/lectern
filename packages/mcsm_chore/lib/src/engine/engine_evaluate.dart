@@ -120,9 +120,55 @@ extension ChoreEngineEvaluate on ChoreEngine {
   Map<String, AgentState> _evaluatePoses(Map<String, AgentState> values) {
     final perAgent = _perAgent..clear();
     _held.clear();
+    // Agents others hang from mix first, a depth at a time
+    // ([attachedParent]); with none, one gather.
+    final levels = _attachDepths(values);
+    for (var level = 0; level <= levels; level++) {
+      _gatherPoses(levels == 0 ? -1 : level);
+      if (level < levels) _mixParents(level, values);
+    }
+    // The engine's own values map, unchanged in its keys since the poses
+    // last took it: the kept poses map changed in place (perf: a map and
+    // an entry per agent each frame); any other map, a new one.
+    final Map<String, AgentState> out;
+    if (identical(values, _valuesMap) && _posesGen == _valuesGen) {
+      out = _posesMap;
+      final keys = _valueKeys;
+      for (var i = 0; i < keys.length; i++) {
+        final a = keys[i], v = values[a]!;
+        out[a] = _skeleton(a) == null
+            ? _poseless(v)
+            : _posedEarly.remove(a) ??
+                  _finishPose(a, perAgent[a], v, hold: _holds(a));
+      }
+    } else {
+      out = {
+        for (final MapEntry(key: a, value: v) in values.entries)
+          a: _skeleton(a) == null
+              ? _poseless(v)
+              : _posedEarly.remove(a) ??
+                    _finishPose(a, perAgent[a], v, hold: _holds(a)),
+      };
+      if (identical(values, _valuesMap)) {
+        _posesMap = out;
+        _posesGen = _valuesGen;
+      }
+    }
+    // Frame scratch: empty between frames (snapshots hold no copy).
+    _valuesUndriven.clear();
+    return out;
+  }
+
+  /// The poses pass's gather of the chores' and clip layers' parts into
+  /// each posed agent's layer; [level] >= 0 gathers only the agents of that
+  /// attachment depth ([_attachDepths]).
+  void _gatherPoses(int level) {
+    final perAgent = _perAgent;
     for (final r in _roots) {
       for (final ai in r.agents) {
+        if (level >= 0 && (_depth[ai.sceneAgent] ?? 0) != level) continue;
         if (!live(ai.sceneAgent, r.scene)) continue;
+
         final sk = _skeleton(ai.sceneAgent);
         // A skeleton-less agent has no pose (its prop clips and blocking are
         // values): nothing to gather (perf).
@@ -139,6 +185,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
       ..clear()
       ..addAll(clipLayers);
     for (final l in clips) {
+      if (level >= 0 && (_depth[l.agent] ?? 0) != level) continue;
       if (!live(l.agent, l.scene)) continue;
       final sk = _skeleton(l.agent);
       if (sk == null) continue;
@@ -146,34 +193,58 @@ extension ChoreEngineEvaluate on ChoreEngine {
         (perAgent[l.agent] ??= _layer(sk)).addParts(p, priority: pri);
       }
     }
-    // The engine's own values map, unchanged in its keys since the poses
-    // last took it: the kept poses map changed in place (perf: a map and
-    // an entry per agent each frame); any other map, a new one.
-    final Map<String, AgentState> out;
-    if (identical(values, _valuesMap) && _posesGen == _valuesGen) {
-      out = _posesMap;
-      final keys = _valueKeys;
-      for (var i = 0; i < keys.length; i++) {
-        final a = keys[i], v = values[a]!;
-        out[a] = _skeleton(a) == null
-            ? _poseless(v)
-            : _finishPose(a, perAgent[a], v, hold: _holds(a));
-      }
-    } else {
-      out = {
-        for (final MapEntry(key: a, value: v) in values.entries)
-          a: _skeleton(a) == null
-              ? _poseless(v)
-              : _finishPose(a, perAgent[a], v, hold: _holds(a)),
-      };
-      if (identical(values, _valuesMap)) {
-        _posesMap = out;
-        _posesGen = _valuesGen;
-      }
+  }
+
+  /// Each posed agent's count of posed agents up its attachment chain into
+  /// [_depth], the posed agents others hang from into [_parents]; returns
+  /// the deepest count, 0 when no posed agent hangs from another (or the
+  /// pass is not over the engine's own values, or no [attachedParent]).
+  int _attachDepths(Map<String, AgentState> values) {
+    _depth.clear();
+    _parents.clear();
+    final parentOf = attachedParent;
+    if (parentOf == null ||
+        onParentPosed == null ||
+        !identical(values, _valuesMap)) {
+      return 0;
     }
-    // Frame scratch: empty between frames (snapshots hold no copy).
-    _valuesUndriven.clear();
-    return out;
+    // By index over the kept keys (perf: no iterator a frame).
+    final keys = _valueKeys, byLower = _posedByLower..clear();
+    for (var i = 0; i < keys.length; i++) {
+      if (_skeleton(keys[i]) != null) byLower[lowerName(keys[i])] = keys[i];
+    }
+    var deepest = 0;
+    for (var i = 0; i < keys.length; i++) {
+      final a = keys[i];
+      if (_skeleton(a) == null) continue;
+      var depth = 0;
+      String? up = parentOf(a);
+      // A chain is a few links; the bound stops a loop in bad data.
+      for (var n = 0; up != null && n < 16; n++) {
+        if (byLower[lowerName(up)] case final p?) {
+          depth++;
+          _parents.add(p);
+        }
+        up = parentOf(up);
+      }
+      if (depth > 0) _depth[a] = depth;
+      if (depth > deepest) deepest = depth;
+    }
+    return deepest;
+  }
+
+  /// The posed agents of attachment depth [level] that others hang from,
+  /// mixed ahead of the next depth's gather and handed to [onParentPosed];
+  /// the pass takes their states from [_posedEarly].
+  void _mixParents(int level, Map<String, AgentState> values) {
+    final keys = _valueKeys;
+    for (var i = 0; i < keys.length; i++) {
+      final a = keys[i];
+      if ((_depth[a] ?? 0) != level || !_parents.contains(a)) continue;
+      final s = _finishPose(a, _perAgent[a], values[a]!, hold: _holds(a));
+      _posedEarly[a] = s;
+      onParentPosed!(a, s);
+    }
   }
 
   /// Whether [agent]'s skeleton holds its nodes this frame ([mixesFirst]),
