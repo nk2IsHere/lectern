@@ -406,7 +406,11 @@ class SliceAssets {
       };
       return (T3Material.fromRecord({...e, 'runtime': runtime}), chain);
     }
-    return null;
+    // A mesh can embed some of its materials and name the others by their
+    // prop (formats/s2/materials.md "Where it is stored"): Nurm's
+    // and Petra's later heads embed a glowing skin and name the face's skin
+    // prop. [LOCAL skM1_nurm_head.d3dmesh, skM1_petra201_head.d3dmesh]
+    return _propMaterial(handle);
   }
 
   /// The runtime names of the material data prop [file] inherits (its

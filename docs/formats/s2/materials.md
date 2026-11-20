@@ -7,6 +7,7 @@ This file covers where the class is stored, its wire layout and our typed mirror
 
 - `T3MaterialData` is always the value of a PropertySet entry whose value type is `T3MaterialData` (typeCrc `e2ba743e952f9338`, versionCrc 0x36c9001f).
 - Material props (the `material_*` bases and the per-mesh `*_M.prop` materials, 289 winners, 523 copies) hold one each; meshes hold one per material, inside the property sets the mesh embeds.
+- A mesh's material handles name either a material it embeds or a material prop (a character's `<character>_<material>_M.prop`); one mesh can hold both: Ep203's `skM1_nurm_head` and `skM1_petra201_head` embed a glowing skin and name the face's skin prop, which the exe draws (Nurm's face in the MushRoom's `use_petrack_2`, `$MCSM_DATA/evidence/ep203/sbs/nurm_face_exe_main_fix_crop.png`). [LOCAL skM1_nurm_head.d3dmesh] [ORACLE2 ep203 Prison MushRoom]
 - Over every copy in every S2 archive: 21,934 files list the class (21,411 meshes, 523 props), and they hold 49,280 instances (48,757 in meshes, 523 in props).
 - No other file kind lists the class.
 
