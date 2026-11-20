@@ -154,7 +154,7 @@ class Emitter {
     _placed = true;
     _prevPos.setFrom(pos);
     // The ToTarget shape's reach: the target's place less the emitter's,
-    // in the world. [EXE2 0x140624f8b–0x140624ffa]
+    // in the world. (formats/s2/particles.md "Particle sources")
     if (target case final t?) {
       _toTarget
         ..setFrom(t)
@@ -315,7 +315,7 @@ class Emitter {
     if (!(life > age0) || !(scale > 0)) return false;
     final local = _volume(max);
     // ToTarget: the box's point moved the sweep's z share of the order
-    // fraction along the reach to the target. [EXE2 0x14062daf2]
+    // fraction along the reach to the target. (formats/s2/particles.md "Particle sources")
     if (k.shape == 4) local.addScaled(_toTarget, k.sweep.z * _tp);
     // The Particle shapes take a source particle after the volume point;
     // an empty source fails the spawn.
@@ -412,9 +412,8 @@ class Emitter {
   /// 1)) and the next by its fraction (shape 6, none when the next is past
   /// the end), p the sweep's x fraction as the box shapes take it; null:
   /// none (no particles), which fails the spawn. Without a source emitter
-  /// the volume point alone (as a box). [EXE2 0x14062e5e3, bucket picks
-  /// 0x1407fdcb0, 0x140801dc0] [INF: shape 6 blends place, velocity and
-  /// size linearly]
+  /// the volume point alone (as a box) (formats/s2/particles.md "Particle
+  /// sources") [INF: shape 6 blends place, velocity and size linearly]
   Particle? _pick() {
     final src = source;
     if (src == null) return _noPick;
@@ -535,7 +534,7 @@ class Emitter {
         }
       // Particle, ParticleInterpolate, Bones and BoneBoxes: three plain
       // randoms in [−1, 1], one axis pushed to a face by Thickness, no
-      // sweeps. [EXE2 0x14062d7bf]
+      // sweeps. (formats/s2/particles.md "Particle sources")
       case 5 || 6 || 7 || 8:
         for (var i = 0; i < 3; i++) {
           u[i] = (rng.unit() - 0.5) * 2;

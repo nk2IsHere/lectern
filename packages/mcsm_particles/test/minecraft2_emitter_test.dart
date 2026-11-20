@@ -232,7 +232,7 @@ void main() {
   // Max Particles From 2 (SpawnVolParticleCount), Stride 3: its count is
   // the source bucket's live particles times the stride, none without a
   // source emitter, and each spawn sits on a source particle with half its
-  // velocity. [EXE2 0x14062cd60, 0x14062e5e3, 0x1407fdcb0]
+  // velocity. (formats/s2/particles.md "Particle sources")
   test('a Particle-shape emitter spawns on its source\'s particles', () {
     EmitterKeys keys() => _keys({
       'Emitter - Max Particles': 200,
@@ -274,7 +274,7 @@ void main() {
   // Ep201's guardian beam (fx_guardianBeamSegment: Spawn Shape 4,
   // ToTarget): each particle sits the sweep's z share of its order fraction
   // along the way from the emitter to its target agent; with no target the
-  // box alone. [EXE2 0x140624f8b, 0x14062daf2]
+  // box alone. (formats/s2/particles.md "Particle sources")
   test('a ToTarget emitter spreads its particles towards the target', () {
     final keys = _keys({
       'Emitter - Max Particles': 11,

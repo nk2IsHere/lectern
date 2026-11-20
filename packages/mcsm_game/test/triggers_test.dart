@@ -134,7 +134,7 @@ void main() {
   // Minecraft2.exe's trigger test sends Exit to a target inside a disabled
   // trigger, as if it no longer overlapped (the snow golem's camera pitch
   // trigger stops its chore when the fight's last cutscene disables it).
-  // [EXE2 0x140396ca8–0x140396d2d]
+  // (formats/telltale/engine-api/walking.md "Triggers")
   test('Minecraft2.exe: a disabled trigger sends its targets inside Exit', () {
     final g = SessionFixture(season: 's2', prepare: _triggerSlice);
     addTearDown(g.close);

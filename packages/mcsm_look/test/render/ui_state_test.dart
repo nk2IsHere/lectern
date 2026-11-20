@@ -7,7 +7,7 @@ void main() {
   // tested against the 3D view's depth, unless the agent's `Render Depth
   // Test` is false: then neither tested nor written, as every mesh
   // submission sets it (ui_dot.prop: the hint dots over a bush's sticks).
-  // [EXE2 0x14036ab95]
+  // (formats/s2/shaders.md "Draw states")
   test('the UI state keeps Render Depth Test off', () {
     final tested = uiDrawState(meshDrawState(0, translucent: true), true);
     expect(tested.depthTest, isTrue);

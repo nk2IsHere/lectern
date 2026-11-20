@@ -1,0 +1,18 @@
+# Ride B's debug start (Lukas), driven by DRIVE_LUA through the snow golem fight; every frame from 32800 to 32900 the
+# chore trigger trigger_chore_golemCamPitch's state is logged (Trigger Enabled, its target, AgentCollide with Jesse,
+# Jesse's place and hidden flag, the game mode): why Minecraft2.exe stops cam_combat_wonderlandRideB_pitch.chore (the
+# trigger's chore, whose transient key holds Jesse's Walk Animation - Eyes on jesse_lookAt_headNeck) as the fight's
+# last cutscene starts.
+#   OUT=<local dir> VMD=<new VM dir> DRIVE_LUA=<code> harness.dart --season=2 run rb_trig.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA} local f = GetFrameNumber() if f >= 32800 and f <= 32900 then local t = AgentFind("trigger_chore_golemCamPitch") local j = AgentFind("Jesse") local p = AgentGetWorldPos(j) H.emit({type = "trig", s = string.format("f=%d en=%s tgt=%s col=%s hid=%s mode=%s jesse=(%.2f,%.2f,%.2f) eyes=%s", f, tostring(AgentGetProperty(t, "Trigger Enabled")), tostring(AgentGetProperty(t, "Trigger Target")), tostring(AgentCollide(t, j)), tostring(AgentIsHidden(j)), tostring(Game_GetMode() and Game_GetMode().name), p.x, p.y, p.z, tostring(AgentGetProperty(j, "Walk Animation - Eyes")))}) end'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+debug-start Minecraft202 "Wonderland Ride B (Lukas)"
+wait 'GetFrameNumber() >= 32901' 4000
+pause
+events.log
+every

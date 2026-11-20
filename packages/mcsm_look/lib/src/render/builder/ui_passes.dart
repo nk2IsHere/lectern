@@ -47,7 +47,7 @@ const _slices = 16;
 /// `Render Depth Test` false ([s]'s own test off) draws with no depth test
 /// and no depth write, as every mesh submission does (the hint dots, drawn
 /// after the post effects, over what stands in front of them).
-/// [EXE2 0x14036ab95]
+/// (formats/s2/shaders.md "Draw states").
 DrawState uiDrawState(DrawState s, bool depthWrite) => DrawState(
   cull: s.cull,
   frontCounterClockwise: s.frontCounterClockwise,
