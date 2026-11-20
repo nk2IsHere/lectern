@@ -1,0 +1,48 @@
+# A debug start (BUTTON of Minecraft202), on Lukas's path when LUKAS is "true": the project switched first, then
+# the button's command given `LogicSet( "2 - Chose Lukas", ${LUKAS} )`, pressed; driven by DRIVE_LUA (EXTRA_EVERY
+# for the playtest's choices); the back buffer every EVERY frames in six windows from frame FROMn for COUNTn shots
+# (a playtest dump's moments, their chore starts found in an earlier run of the same drive; COUNTn 1 for none).
+#   OUT=<local dir> VMD=<new VM dir> BUTTON=<debug button> LUKAS=true|false FROM1..6=<frame> COUNT1..6=<n>
+#   EVERY=<n> FRAMES=<last frame> DRIVE_LUA=<code> harness.dart --season=2 run windows.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+h switch "Minecraft202"
+wait 'SubProject_GetCurrent() == "Minecraft202" and H.debug_count() > 0' 180
+lua 'for i = 1, 255 do local n, v = debug.getupvalue(DebugMenu_AddButton, i) if n == "mSubMenus" then for _, b in ipairs(v["ui_debug_buttonParent"].buttonInfo) do if b.Text == "${BUTTON}" then b.Command = b.Command .. " LogicSet( \"2 - Chose Lukas\", ${LUKAS} );" return b.Command end end end if not n then break end end return "no button"'
+debug-start Minecraft202 "${BUTTON}"
+lua 'return LogicGet("2 - Chose Lukas"), LogicGet(kAct)'
+wait 'GetFrameNumber() >= ${FROM1}' 6000
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT1} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${COUNT1} 3000
+capture-stop
+wait 'GetFrameNumber() >= ${FROM2}' 6000
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT2} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${COUNT2} 3000
+capture-stop
+wait 'GetFrameNumber() >= ${FROM3}' 6000
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT3} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${COUNT3} 3000
+capture-stop
+wait 'GetFrameNumber() >= ${FROM4}' 6000
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT4} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${COUNT4} 3000
+capture-stop
+wait 'GetFrameNumber() >= ${FROM5}' 6000
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT5} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${COUNT5} 3000
+capture-stop
+wait 'GetFrameNumber() >= ${FROM6}' 6000
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT6} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${COUNT6} 3000
+capture-stop
+wait 'GetFrameNumber() >= ${FRAMES}' 6000
+capture-flush
+pause
+lua 'return GetFrameNumber(), LogicGet("2 - Chose Lukas"), ScriptManagerGetCurrentScriptName()' > ${OUT}/end.json
+events.log
+every

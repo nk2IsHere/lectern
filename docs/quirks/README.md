@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-159 entries.
+161 entries.
 
 ## ep101
 
@@ -185,9 +185,11 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep202-rebuilt-admin-cut-origin-frame](Q-ep202-rebuilt-admin-cut-origin-frame.md) | faithful | Ep202 adv_beaconTownRebuilt, env_beaconTownRebuilt_cs_comesTheAdmin_10 at chore time 2.0 (its master cut's hand-over from the lead-in shot) | At a cut in the Admin's arrival the camera shows the view from the world origin for three frames |
 | [Q-ep202-recap-arrow-pop](Q-ep202-recap-arrow-pop.md) | faithful | Ep202 recap, adv_previouslyOnSeaTempleInteriorCenter201, env_previouslyOn_cs_seaTemple_1 at about 14.43–14.47 s (obj_arrowPrismarineSoldier06) | A soldier's arrow shows beside him for a few frames as his bow chore starts |
 | [Q-ep202-recap-green-glow-snap](Q-ep202-recap-green-glow-snap.md) | faithful | Ep202 recap, adv_previouslyOnCaveWonders201, env_previouslyOn_cs_caveWonders_1 at 5.667 s (bg_caveWonders_amb_fallingSand_1 at 2.908 s) | The recap's cave floor turns green in one frame as three glow lights switch on |
+| [Q-ep202-ridec-shadow-atlas-full](Q-ep202-ridec-shadow-atlas-full.md) | faithful | Ep202 adv_wonderlandRideC, the entrance chamber's lamps, e.g. env_wonderlandRideC_cs_enterChamber_7 at 8.2 s and 9.1 s | In Ride C's entrance a lamp's shadow pops in when another lamp leaves the view |
 | [Q-ep202-rollercoaster-cart-light-snap](Q-ep202-rollercoaster-cart-light-snap.md) | faithful | Ep202 adv_wonderlandRollercoaster, env_wonderlandRollerCoaster_amb_duck_2 at about 12.5 s (Lukas's path; the wide shot of the cart on the track) | The light around the roller coaster's cart goes out in one frame in the wide duck shot |
 | [Q-ep202-sculpture-room-verbs-off-screen](Q-ep202-sculpture-room-verbs-off-screen.md) | faithful | Ep202 adv_wonderlandRideA, the sculpture room's free walk (cam_nav_sculptureRoom) with Jesse beside the statue's platform, about (5.75, 0, -0.86) | Ride A's statue opens its verbs past the screen's right edge from beside its platform |
 | [Q-ep202-shulkers-at-origin](Q-ep202-shulkers-at-origin.md) | faithful | Ep202 adv_wonderlandRideC, skM0_shulkerSnow04 and 05 from the end of env_wonderlandRideC_action_cs_shulkerRoom_4/5, skM0_shulkerSnow03 from the end of cs_pressurePlate_1, to the scene's end | Three of Ride C's shulkers stand at the world origin after their chores |
+| [Q-ep202-spire-clouds-over-shaft](Q-ep202-spire-clouds-over-shaft.md) | faithful | Ep202 adv_wonderlandSpire, env_wonderlandSpire_escape_cs_destroyShit_2 at 1.7 s (the shot down the shaft to the clock) | The sky's clouds draw over the spire's shaft when the camera looks down it |
 | [Q-ep202-statue-blocks-after-reload](Q-ep202-statue-blocks-after-reload.md) | faithful | Ep202 adv_beaconTownDamaged, any checkpoint reload (the colossus's stations' deaths) to the scene's end | The town statue's free-build blocks show under the hidden statue after a checkpoint reload |
 | [Q-ep202-statue-continue-script-error](Q-ep202-statue-continue-script-error.md) | faithful | Ep202 adv_wonderlandRideA, any Continue or checkpoint reload with "2 - Completed Statue" set and the player's finished statue in the save slot | A Continue of Ride A after the spider statue is finished raises a script error in Build.lua, which only stops the statue's completion from running again |
 

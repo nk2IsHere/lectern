@@ -1,0 +1,28 @@
+# A debug start (BUTTON of Minecraft202), on Lukas's path when LUKAS is "true": the project switched first, then
+# the button's command given `LogicSet( "2 - Chose Lukas", ${LUKAS} )`, pressed; driven by DRIVE_LUA (EXTRA_EVERY
+# for the playtest's choices); from frame FROM1 waits until chore CHORE reaches CHORE_T seconds (a playtest dump's
+# moment; the debug start's frames vary by a few dozen between launches), sets the sky's cloud groups'
+# controllers to CLOUD_T unless it is negative, and saves COUNT1 frames.
+#   OUT=<local dir> VMD=<new VM dir> BUTTON=<debug button> LUKAS=true|false FROM1=<frame> CHORE=<file> CHORE_T=<s>
+#   CLOUD_T=<s> COUNT1=<n> DRIVE_LUA=<code> harness.dart --season=2 run moment.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+h switch "Minecraft202"
+wait 'SubProject_GetCurrent() == "Minecraft202" and H.debug_count() > 0' 180
+lua 'for i = 1, 255 do local n, v = debug.getupvalue(DebugMenu_AddButton, i) if n == "mSubMenus" then for _, b in ipairs(v["ui_debug_buttonParent"].buttonInfo) do if b.Text == "${BUTTON}" then b.Command = b.Command .. " LogicSet( \"2 - Chose Lukas\", ${LUKAS} );" return b.Command end end end if not n then break end end return "no button"'
+debug-start Minecraft202 "${BUTTON}"
+lua 'return LogicGet("2 - Chose Lukas"), LogicGet(kAct)'
+wait 'GetFrameNumber() >= ${FROM1}' 6000
+wait 'for _, c in ipairs(H.chores()) do if c.name == "${CHORE}" and (c.time or 0) >= ${CHORE_T} then return true end end return false' 6000
+lua 'local n = 0 if ${CLOUD_T} >= 0 then local sc = Game_GetScene() if type(sc) == "string" then sc = sc .. ".scene" end for _, a in ipairs(SceneGetAgents(sc) or {}) do if string.find(AgentGetName(a), "^obj_skydomeCloudGroup") then for _, c in ipairs(AgentGetControllers(a) or {}) do ControllerSetTime(c, ${CLOUD_T}) n = n + 1 end end end end local t = nil for _, c in ipairs(H.chores()) do if c.name == "${CHORE}" then t = c.time end end return GetFrameNumber(), n, t' > ${OUT}/moment.json
+capture C:/mcsm/oracle/harness/${VMD}/f 1 ${COUNT1} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${COUNT1} 3000
+capture-stop
+capture-flush
+events.log
+every
