@@ -319,6 +319,20 @@ extension GameSessionFrame on GameSession {
   /// camera-change callbacks once; a callback's own chore play waits for
   /// the next flush.
   void _flushCameraLayerAdds() {
+    // A chore's removal changes the scene's "Active Camera" at once, and its
+    // key callbacks run at this flush, before a chore played after it adds
+    // the layer again: the hub's cut from `cs_icyCavern_19` to `_14`, its
+    // old chore killed late in the frame, runs the callbacks for the camera
+    // the removal brings, then for the new layer [ORACLE2 ep202 Wonderland
+    // Hub, `data/evidence/ep202x/oracle/hubrd5`].
+    if (_cameraRemovals.isNotEmpty) {
+      final gone = [..._cameraRemovals];
+      _cameraRemovals.clear();
+      for (final sc in gone) {
+        if (_closed) return;
+        if (sc.active) _checkCamera(sc);
+      }
+    }
     if (_cameraLayerAdds.isEmpty) return;
     final due = [..._cameraLayerAdds];
     _cameraLayerAdds.clear();

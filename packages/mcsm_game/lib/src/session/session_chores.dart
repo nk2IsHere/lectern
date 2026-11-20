@@ -152,26 +152,51 @@ extension GameSessionChores on GameSession {
   /// without a layer call (a chore camera cut) runs its change callbacks.
   void _checkCameras() {
     for (final sc in [...scenes.active]) {
-      _checkLayerPop(sc);
-      final cam = sc.camera;
-      final seen = _lastCamera.containsKey(sc);
-      if (!seen && cam == null) continue;
-      if (seen && identical(cam, _lastCamera[sc])) {
-        // The scene's "Active Camera" key callbacks run on every change of
-        // the value, so a camera the change callbacks last heard about from
-        // a layer add at a chore's play is followed by the callbacks for the
-        // camera the chore's first value brings back, though the drawn
-        // camera is the same [ORACLE ep105 cs_theInn_17].
-        final called = _lastCalledCamera[sc];
-        if (cam != null &&
-            _lastCalledCamera.containsKey(sc) &&
-            !identical(cam, called)) {
-          _cameraCallbacks(sc);
-        }
-        continue;
-      }
-      cameraChanged(sc);
+      _checkCamera(sc);
     }
+  }
+
+  /// [_checkCameras] for one scene: a camera change since the last check
+  /// runs its change callbacks.
+  void _checkCamera(GameScene sc) {
+    _checkLayerPop(sc);
+    final cam = sc.camera;
+    final seen = _lastCamera.containsKey(sc);
+    // The "Chore" layer's own camera: its change (to none at a chore's
+    // removal, back at the next chore's first value) runs the callbacks
+    // though the drawn camera stays the same.
+    // Minecraft2.exe's rule only ([EngineRules.cameraLayerAtNextFlush]).
+    var layerChanged = false;
+    if (runtime.engine.rules.cameraLayerAtNextFlush) {
+      final layerCam = choreCamera(sc);
+      layerChanged =
+          _lastLayerCamera.containsKey(sc) &&
+          !identical(layerCam, _lastLayerCamera[sc]);
+      _lastLayerCamera[sc] = layerCam;
+    }
+    if (!seen && cam == null) return;
+    if (seen && identical(cam, _lastCamera[sc])) {
+      // The scene's "Active Camera" key callbacks run on every change of
+      // the value, so a camera the change callbacks last heard about from
+      // a layer add at a chore's play is followed by the callbacks for the
+      // camera the chore's first value brings back, though the drawn
+      // camera is the same [ORACLE ep105 cs_theInn_17].
+
+      // So does the layer's camera going and coming back on the same drawn
+      // camera (the hub's cut to `cs_noOffense_12`: cleared at the old
+      // chore's removal, set a frame later by the new chore's first value),
+      // while one chore's value giving way to another's on the same camera
+      // runs nothing [ORACLE2 ep202 Wonderland Hub, formats/telltale/
+      // engine-api/scenes.md "The Chore camera layer"].
+      final called = _lastCalledCamera[sc];
+      if (cam != null &&
+          _lastCalledCamera.containsKey(sc) &&
+          (!identical(cam, called) || layerChanged)) {
+        _cameraCallbacks(sc);
+      }
+      return;
+    }
+    cameraChanged(sc);
   }
 
   /// A popped "Chore" layer that held the current camera: the render of

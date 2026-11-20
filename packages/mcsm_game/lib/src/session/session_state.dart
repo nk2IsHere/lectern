@@ -136,6 +136,9 @@ extension GameSessionState on GameSession {
     if (api.isBound('RenderEnlighten')) enlightenOf(this).snapWrite(w);
     drawnAgents?.snapWrite(w);
     if (api.isBound('OverlayShow')) screenOverlays.snapWrite(w);
+    if (rules.cameraLayerAtNextFlush) {
+      w.map(_lastLayerCamera, w.ref, w.ref);
+    }
   }
 
   void snapRead(SnapReader r) {
@@ -270,6 +273,9 @@ extension GameSessionState on GameSession {
     if (api.isBound('RenderEnlighten')) enlightenOf(this).snapRead(r);
     drawnAgents?.snapRead(r);
     if (api.isBound('OverlayShow')) screenOverlays.snapRead(r);
+    if (rules.cameraLayerAtNextFlush) {
+      r.mapInto(_lastLayerCamera, r.ref<GameScene>, r.ref<GameAgent?>);
+    }
     _choreLayers.clear();
     _choreCameraMemo.clear();
   }

@@ -171,9 +171,33 @@ extension _GameSessionWiring on GameSession {
     // keeps the use frame of a free-walk use from being drawn (see
     // formats/telltale/engine-api/scenes.md, "The Chore camera layer")
     // [ORACLE ep101 treehouse chest].
+    // A removed chore with a scene's agent: the scene's camera is checked
+    // at the next callback flush (session_frame.dart).
+    runtime.engine.rootRemoved.add((inst) {
+      if (!runtime.engine.rules.cameraLayerAtNextFlush) return;
+      for (final sc in scenes.active) {
+        if (GameSession._bindsAgent(inst, sc.name.toLowerCase(), 0)) {
+          _cameraRemovals.add(sc);
+        }
+      }
+    });
     runtime.chorePlayed.add((_, inst) {
       for (final sc in [...scenes.active]) {
-        if (GameSession._bindsAgent(inst, sc.name.toLowerCase(), 0)) {
+        final scene = sc.name.toLowerCase();
+        if (GameSession._bindsAgent(inst, scene, 0)) {
+          // Another playing chore's reference keeps the layer: no add, no
+          // callbacks (the hub's `cs_noOffense_8` played while
+          // `bg_radarRambles_1` holds the scene agent runs none) [ORACLE2
+          // ep202 Wonderland Hub].
+          if (runtime.engine.rules.cameraLayerAtNextFlush &&
+              runtime.engine.playing.any(
+                (i) =>
+                    !identical(i, inst) &&
+                    i.controller.playing &&
+                    GameSession._bindsAgent(i, scene, 0),
+              )) {
+            continue;
+          }
           if (runtime.engine.rules.cameraLayerAtNextFlush) {
             // Minecraft2.exe runs them at the next callback flush, so a
             // camera idle a change callback plays (Camera.lua's SetCamIdle)

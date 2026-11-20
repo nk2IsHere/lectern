@@ -660,6 +660,9 @@ class GameSession implements SceneHooks {
   /// Each scene's camera as of its last change (to see chore switches).
   final _lastCamera = <GameScene, GameAgent?>{};
 
+  /// Each scene's "Chore" layer camera as of the last camera check.
+  final _lastLayerCamera = <GameScene, GameAgent?>{};
+
   /// The camera each scene's change callbacks were last run with (by
   /// [cameraChanged] or a "Chore" layer add's [_cameraCallbacks]).
   final _lastCalledCamera = <GameScene, GameAgent?>{};
@@ -668,6 +671,11 @@ class GameSession implements SceneHooks {
   /// callback flush ([EngineRules.cameraLayerAtNextFlush];
   /// session_wiring.dart).
   final _cameraLayerAdds = <GameScene>{};
+
+  /// Scenes a removed chore with their scene agent left since the last
+  /// callback flush, whose camera the flush checks
+  /// ([EngineRules.cameraLayerAtNextFlush]).
+  final _cameraRemovals = <GameScene>{};
 
   /// Whether [i] (or a nested chore of it, to depth 8) has an agent
   /// instance on the scene agent [lower].
