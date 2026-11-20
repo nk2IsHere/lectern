@@ -391,9 +391,11 @@ int season = 1;
 
 /// The Wine oracle's directory on the workstation (prefix, logs, scripts).
 /// MCSM_WINE_S2_DIR / MCSM_WINE_DIR, else under MCSM_WS_ROOT.
+/// Minecraft2.exe's instance n lives in `winecle-s2` (1) or `winecle-s2-<n>`.
 String get wineDir => season == 2
     ? machineOrNull('MCSM_WINE_S2_DIR') ??
           '${machine('MCSM_WS_ROOT')}/agents/winecle-s2'
+              '${wineInstance == 1 ? '' : '-$wineInstance'}'
     : machineOrNull('MCSM_WINE_DIR') ??
           '${machine('MCSM_WS_ROOT')}/agents/winecle';
 
@@ -842,7 +844,8 @@ Future<void> main(List<String> argv) async {
     exit(2);
   }
   // Wine instance n's harness listens on 7878 + n (MCSM_HARNESS_PORT in
-  // wine-oracle.sh): 7879, 7880, 7881.
+  // wine-oracle.sh): 7879, 7880, 7881; a Minecraft2.exe instance on 7889 + n
+  // (wine-oracle-s2.sh): 7890, 7891.
   wineInstance =
       int.tryParse(Platform.environment['MCSM_WINE_INSTANCE'] ?? '') ?? 1;
   if (wineInstance < 1 || wineInstance > 9) {
@@ -851,7 +854,9 @@ Future<void> main(List<String> argv) async {
   }
   port =
       portArg ??
-      (season == 2 ? 7890 : (oracle == 'wine' ? 7878 + wineInstance : 7878));
+      (season == 2
+          ? 7889 + wineInstance
+          : (oracle == 'wine' ? 7878 + wineInstance : 7878));
   if (args.isEmpty || args[0] == '-h' || args[0] == '--help') {
     stdout.write(usage);
     return;

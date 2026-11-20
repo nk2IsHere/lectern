@@ -14,9 +14,13 @@ RUNDIR=$A/run
 export PATH=/opt/wine-stable/bin:$PATH
 export WINEPREFIX=$A/prefix
 export WINEDEBUG=${WINEDEBUG:--all}
-export DISPLAY=${MCSM_WINE_S2_DISPLAY:-:90}
+# Instance n (MCSM_WINE_INSTANCE, default 1) is its own directory (winecle-s2,
+# winecle-s2-<n>: prefix, logs, run), Xvfb :89+n and harness port 7889+n, so
+# two sessions can run Minecraft2.exe side by side.
+INST=${MCSM_WINE_INSTANCE:-1}
+export DISPLAY=${MCSM_WINE_S2_DISPLAY:-:$((89 + INST))}
 unset WAYLAND_DISPLAY   # X11 only (the prefix also sets Graphics=x11)
-export MCSM_HARNESS_PORT=${MCSM_HARNESS_PORT:-7890}
+export MCSM_HARNESS_PORT=${MCSM_HARNESS_PORT:-$((7889 + INST))}
 # The d3d11 the harness forwards to: DXVK's x64 d3d11 under another file
 # name. A second module whose base name is d3d11.dll would make Wine answer
 # the game's import with it (S1's d3d9 trap), so DXVK's is loaded by full path.
@@ -160,10 +164,11 @@ start_game() {
 usage() {
   cat <<'EOF'
 wine-oracle-s2.sh <command>: S2 Minecraft2.exe (x64) under Wine 11 + DXVK
-3.1.1 on the RTX, in its own headless X server (Xvfb :90), never on the
-workstation's desktop displays :0/:1 or the S1 oracles' :77-:79; the S2
-harness DLL (d3d11.dll in the game folder) listens on 127.0.0.1:7890. One
-instance (winelock slot "s2"); S1's oracles are tools/oracle/wine/wine-oracle.sh.
+3.1.1 on the RTX, in its own headless X server (Xvfb :89+n for instance n,
+MCSM_WINE_INSTANCE), never on the workstation's desktop displays :0/:1 or the
+S1 oracles' :77-:79; the S2 harness DLL (d3d11.dll in the game folder) listens
+on 127.0.0.1:7889+n. Two instances (winelock --s2 hands out the free one:
+winecle-s2 and winecle-s2-2); S1's oracles are tools/oracle/wine/wine-oracle.sh.
 
   setup            create the prefix from scratch (if absent): wineboot, real
                    user folders, DXVK x64/x32 d3d11/dxgi/d3d10core native,

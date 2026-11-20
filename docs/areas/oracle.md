@@ -40,7 +40,7 @@ Use it only when the question is what the shipped game does and our data and cod
 
 ### S2
 
-- Minecraft2.exe (x64, D3D11) runs under Wine + DXVK with the `d3d11.dll` proxy: `MCSM_SEASON=2 dart tools/oracle/harness.dart <command>`, one instance, taken with the Wine lock's `--s2`.
+- Minecraft2.exe (x64, D3D11) runs under Wine + DXVK with the `d3d11.dll` proxy: `MCSM_SEASON=2 dart tools/oracle/harness.dart <command>`, two instances side by side (`winecle-s2` on Xvfb `:90` and port 7890, `winecle-s2-2` on `:91` and 7891), the Wine lock's `--s2` taking the free one and exporting its `MCSM_WINE_INSTANCE`.
 - `debug-start Minecraft201 "Treasure Room Intro"` works from the shipped DebugMenu Lua (S2 has no menu); `capture` saves the second render after each stepped frame.
 - `MCSM_HARNESS_SEED` pins the clock seed (default 1793318400, the port's fixed seed) and the QueryPerformanceCounter-seeded generators; frames are then byte-identical across launches at 1/30 s.
 - `MCSM_HARNESS_LUA_SEED` (wine-oracle-s2.sh defaults it to 0, the port's; `off` keeps the clock's) and the command `luaseed value=<n|off>` pin the string-hash seed of every Lua state made after it, so tables walk their string keys in the port's order ([s2/lua](../formats/s2/lua.md) "Build"); each new state emits a `lua_seed` event with the seed it got and the one makeseed made.

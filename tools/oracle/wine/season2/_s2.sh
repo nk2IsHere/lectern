@@ -7,7 +7,11 @@
 mcsm_need MCSM_WS_HOST
 [[ -n ${MCSM_WINE_S2_DIR:-} ]] || mcsm_need MCSM_WS_ROOT
 WH=$MCSM_WS_HOST
-WD=${MCSM_WINE_S2_DIR:-$MCSM_WS_ROOT/agents/winecle-s2}
-WO="MCSM_WINE_S2_DIR=$WD $WD/bin/wine-oracle-s2.sh"
+# Instance n (MCSM_WINE_INSTANCE, from the Wine lock's --s2) lives in
+# winecle-s2 for 1, winecle-s2-<n> otherwise.
+INST=${MCSM_WINE_INSTANCE:-1}
+if [[ $INST == 1 ]]; then INSTSUF=; else INSTSUF=-$INST; fi
+WD=${MCSM_WINE_S2_DIR:-$MCSM_WS_ROOT/agents/winecle-s2$INSTSUF}
+WO="MCSM_WINE_INSTANCE=$INST MCSM_WINE_S2_DIR=$WD $WD/bin/wine-oracle-s2.sh"
 WL=$WD/logs
 ws() { ssh -o BatchMode=yes -o LogLevel=ERROR "$WH" "$@"; }
