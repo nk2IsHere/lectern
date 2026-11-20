@@ -55,6 +55,8 @@ usage: dart tools/oracle/harness.dart [--vm=N | --oracle=wine] [--season=2] [--p
   shot <vm-path.png>                    the next presented frame
   input <key> [press|down|up]           a key/button through the engine's input queue (VK names: w, space, f1, 0x57, lmb)
   click <agent> [left|right] [press|down|up]   a mouse click on an agent (the game's InputMapperQueueEvent)
+  pointer action=move|down|up|press [button=right] [x=<px> y=<py>]   S2: the mouse as the window gets it (its messages
+                                        to the window procedure at the system cursor; CursorSetPos moves that cursor)
   gate [open|closed]                    the input gate (window-active flag)
   debug-buttons                         the current project's debug-menu buttons
   debug-start <project> <button>        what the debug menu does: switch project if needed, then press the button (text or index)

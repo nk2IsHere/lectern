@@ -24,6 +24,7 @@ mod input;
 mod log;
 mod lua;
 mod lua_seed;
+mod pointer;
 mod probe;
 mod seed;
 #[path = "../../../native/src/server.rs"]

@@ -6,7 +6,7 @@
 //! 8) / `Present1` (slot 22), where the back buffer is read.
 
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicU32, AtomicUsize, Ordering};
 use std::sync::OnceLock;
 
 use windows::core::{s, Interface, PCWSTR};
@@ -172,6 +172,10 @@ fn tid() -> u32 {
 
 static ORIG_CREATE_SWAP_CHAIN: AtomicUsize = AtomicUsize::new(0);
 static ORIG_CREATE_SWAP_CHAIN_HWND: AtomicUsize = AtomicUsize::new(0);
+
+/// The window the game's swap chain presents to: the game window, whose
+/// procedure takes the mouse's messages (`pointer`).
+pub static GAME_HWND: AtomicIsize = AtomicIsize::new(0);
 static ORIG_PRESENT: AtomicUsize = AtomicUsize::new(0);
 static ORIG_PRESENT1: AtomicUsize = AtomicUsize::new(0);
 static PRESENTS: AtomicU32 = AtomicU32::new(0);
@@ -292,6 +296,9 @@ unsafe extern "system" fn create_swap_chain_for_hwnd(
     } else {
         std::ptr::null_mut()
     };
+    if !sc.is_null() {
+        GAME_HWND.store(hwnd, Ordering::SeqCst);
+    }
     log::line(&format!(
         "CreateSwapChainForHwnd -> {r:#x} {sc:p} (thread {})",
         tid()
