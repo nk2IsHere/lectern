@@ -32,6 +32,17 @@ void bindPlatformApi(LuaContext ctx) {
   // GameMode returns its arguments unchanged.
   b('GameMode', (L) => L.getTop());
 
+  // Social.lua's boot hands the Facebook app id and permissions over; the
+  // exe keeps each string in its Facebook object for a login the port
+  // leaves offline, and returns nothing (formats/s2/bindings.md,
+  // "Facebook").
+  for (final n in const ['FacebookSetAppId', 'FacebookSetPermissions']) {
+    b(n, (L) {
+      L.setTop(0);
+      return 0;
+    });
+  }
+
   // Functions whose body clears the arguments and returns nothing.
   for (final n in _noOps) {
     b(n, (L) {

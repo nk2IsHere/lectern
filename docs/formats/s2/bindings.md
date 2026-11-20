@@ -161,6 +161,12 @@ Names Ep201's scenes after CaveWonders call that the port lacked; an unbound one
 - `GetTimeScale` returns the engine's time scale [0x14101f414] (1.0 at start), which the tick reads; `SetTimeScale` clamps its argument to [0, 10], stores it there and sets [0x14101f409]. [EXE2 0x1404c0e80, 0x1404c0ec0, 0x14011c6c9]
 - `PlatformGetGPUQuality` returns 2, 3 or 4 from an engine value. [EXE2 0x1404f22a0]
 
+## Facebook [EXE2 0x14050ffe0, 0x140510100] [LOCAL Social.lua]
+
+- Social.lua's boot calls `FacebookSetAppId(id)` and `FacebookSetPermissions(text)` when social sharing is on, as it is at every start.
+- Each reads its first argument as a string, clears the stack and returns nothing; the string goes into the engine's Facebook object (the app id at +8, the permissions at +0x10 of the object at [0x14113c4c8]), which only the Facebook login reads.
+- The port binds both so (`api/platform.dart`); the login and the access token stay offline.
+
 ## Vector deltas [EXE2 0x1404eb6f0, 0x1404eb940]
 
 - `VectorGetYawDelta(a, c)` and `VectorGetRollDelta(a, c)` are one routine about two axes held in engine globals, (0, 1, 0) and (0, 0, 1) (0x14101f530, 0x14101f570). [EXE2 0x1404eb6f0, 0x1404eb940]
@@ -249,8 +255,8 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `EventLogSetPaused` | S2 | real, 72 ins. [EXE2 0x1404aa940] | 4: SaveLoad |  | saves |
 | `FacebookGetAccessToken` | S2 | real, 51 ins. [EXE2 0x140510330] | 1: Social |  | offline |
 | `FacebookRequestAccessToken` | S2 | real, 66 ins. [EXE2 0x140510210] | 1: Social |  | offline |
-| `FacebookSetAppId` | S2 | real, 62 ins. [EXE2 0x14050ffe0] | 1: Social |  | offline |
-| `FacebookSetPermissions` | S2 | real, 61 ins. [EXE2 0x140510100] | 1: Social |  | offline |
+| `FacebookSetAppId` | S2 | real, 62 ins. [EXE2 0x14050ffe0] | 1: Social |  | done |
+| `FacebookSetPermissions` | S2 | real, 61 ins. [EXE2 0x140510100] | 1: Social |  | done |
 | `FileCopy` | S1 | real, 122 ins. [EXE2 0x1405067b0] | 1: Tools |  | tools |
 | `FileDelete` | S1 | real, 66 ins. [EXE2 0x140506070] | 2: ChoreUtilities, Tools |  | tools |
 | `FileFindFirst` | S2 | real, 182 ins. [EXE2 0x140505a00] | 2: Tools, _resourcedescriptions_project |  | resources (boot) |
