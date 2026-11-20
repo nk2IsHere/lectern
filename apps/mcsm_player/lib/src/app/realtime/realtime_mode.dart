@@ -39,6 +39,8 @@ import '../gc_pacing.dart';
 import '../launch/args.dart' show InputDevice;
 import '../platform/input_map.dart';
 import '../platform/metal_frames.dart';
+import '../platform/mouse_look.dart';
+import '../platform/mouse_look_mac.dart';
 import '../platform/os_cursor.dart';
 import '../platform/pointer_travel.dart';
 import '../platform/viewport.dart';
@@ -267,6 +269,8 @@ class _PlayerAppState extends State<PlayerApp>
   }
 
   void _setPaused(bool paused) {
+    // A paused game re-centres nothing: the pointer goes free.
+    if (paused) _letGo();
     widget.debug.paused = paused;
     widget.session.output?.setPaused(paused);
     _panelSet(() {});
@@ -350,6 +354,7 @@ class _PlayerAppState extends State<PlayerApp>
     _reviewWasPaused = widget.debug.paused;
     _setPaused(true);
     _history.frozen = true;
+    _letGo();
     _osCursor.reviewing = true;
     setState(() {
       _reviewing = true;
@@ -499,7 +504,11 @@ class _PlayerAppState extends State<PlayerApp>
     // Back in focus, the pointer is wherever it was left: the next
     // event in the render area re-bases the drawn cursor, as a re-entry does
     // (PointerTravel.reenter: a hidden cursor keeps its place).
-    if (_windowFocused) _outside = true;
+    if (_windowFocused) {
+      _outside = true;
+    } else {
+      _letGo();
+    }
   }
 
   /// The window has focus (the pointer warp needs it; scripted runs pass
@@ -518,6 +527,12 @@ class _PlayerAppState extends State<PlayerApp>
 
   /// The game's cursor from the pointer's travel across the warps.
   final _travel = PointerTravel();
+
+  /// macOS mouse-look: the pointer held, the game's cursor from the mouse's
+  /// own movement (no host elsewhere: today's warps).
+  late final _look = MouseLook(
+    Platform.isMacOS ? MacMouseLookHost.find() : null,
+  );
 
   /// The pointer left the render area since its last event there.
   bool _outside = true;
@@ -655,6 +670,7 @@ class _PlayerAppState extends State<PlayerApp>
         // The sim died: its error shows, the panel stays
         // live (restart from it).
         _simError = s.simError ?? '$e';
+        _letGo();
         widget.log?.call('sim stopped: $_simError');
         _busy = false;
         if (mounted) _panelSet(() {});
@@ -663,6 +679,7 @@ class _PlayerAppState extends State<PlayerApp>
       // The view went away while the sim stepped (back to the launcher, a
       // restart): its session and trace are closed.
       if (!mounted) return;
+      _holdPointer();
       for (final (x, y) in s.view.cursorSets) {
         _cursorSet(x, y);
       }
@@ -709,6 +726,7 @@ class _PlayerAppState extends State<PlayerApp>
 
   @override
   void dispose() {
+    _letGo();
     _osCursor.dispose();
     _watchdog?.cancel();
     _trace?.close(widget.session.runtime.log.toJsonLines());

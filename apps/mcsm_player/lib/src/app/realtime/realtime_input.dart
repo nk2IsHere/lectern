@@ -21,6 +21,7 @@ extension _PlayerInput on _PlayerAppState {
     switch (k) {
       case DebugKey.panel:
         _panelSet(() => _panel = !_panel);
+        if (_panel) _letGo();
         widget.debug.measureLag(_panel);
       case DebugKey.dump:
         _dump();
@@ -35,13 +36,21 @@ extension _PlayerInput on _PlayerAppState {
   }
 
   /// Lua moved the cursor (CursorSetPos, the reticle's re-centring every
-  /// frame): as the exe's SetCursorPos, the OS pointer is warped there while
-  /// the game holds it, so it never pins at the window edge. Unfocused or
+  /// frame). Held by mouse-look ([MouseLook], macOS), the pointer stays put
+  /// and only the game's cursor moves. Otherwise, as the exe's SetCursorPos,
+  /// the OS pointer is warped there while the game holds it, so it never
+  /// pins at the window edge. Unfocused or
   /// with the F1 panel open, the drawn cursor jumps and follows the pointer
   /// from there. Either way the pointer's travel since the frame's read
   /// counts from the new place ([PointerTravel]). (The sim reports each
   /// move with its frame.)
   void _cursorSet(double x, double y) {
+    if (_look.held) {
+      // Mouse-look: the pointer stays held; the travel since the frame's
+      // read counts from the new place.
+      _look.cursor.set(x, y);
+      return;
+    }
     final id = _travel.set(x, y);
     if (!warpsPointer(windowFocused: _windowFocused, panelOpen: _panel) ||
         _size == Size.zero) {
@@ -84,9 +93,67 @@ extension _PlayerInput on _PlayerAppState {
   /// before its re-centring reached the anchor, so the cursor is posted
   /// again from the current one.
   void _sampleCursor() {
+    if (_look.held) {
+      _travel.sample();
+      if (_size == Size.zero) return;
+      _look.read(_travelArea(), _pixelRatio);
+      final c = _look.cursor;
+      if (c.sample()) {
+        widget.session.sim.post(HostCursorOp(c.x, c.y));
+        _trace?.note({
+          'look': [c.sumX, c.sumY],
+        });
+      }
+      return;
+    }
     if (!_travel.sample() || _outside || _size == Size.zero) return;
     final c = _travel.cursor(_travelArea(), _pixelRatio);
     if (c != null) widget.session.sim.post(HostCursorOp(c.$1, c.$2));
+  }
+
+  /// After a frame the game stepped, before its cursor moves are applied:
+  /// mouse-look holds the pointer while the game hides its cursor and
+  /// re-centres it ([holdsPointer]), at the place it set, and lets go
+  /// otherwise.
+  void _holdPointer() {
+    final v = widget.session.view;
+    final sets = v.cursorSets;
+    final want = holdsPointer(
+      hidden: v.cursorHidden,
+      recentred: sets.isNotEmpty,
+      focused: _windowFocused,
+      panelOpen: _panel,
+      reviewing: _reviewing,
+    );
+    if (want == _look.held || _size == Size.zero) return;
+    if (!want) {
+      _letGo();
+      return;
+    }
+    final (x, y) = sets.last;
+    final at = viewPoint(x, y, _screen(_size));
+    if (_look.hold(at.dx, at.dy, x, y)) {
+      _trace?.note({
+        'hold': [x, y],
+      });
+    }
+  }
+
+  /// Mouse-look lets go of the pointer where the game's cursor is (the
+  /// cursor shows, the panel or the review opens, focus is lost, the view
+  /// goes away, the game pauses or stops); the pointer's next event re-bases the travel, as a
+  /// re-entry does.
+  void _letGo() {
+    if (!_look.held) return;
+    final c = widget.session.view.cursor;
+    final at = _size == Size.zero
+        ? Offset(_look.holdX, _look.holdY)
+        : viewPoint(c.x, c.y, _screen(_size));
+    _look.letGo(at.dx, at.dy);
+    _outside = true;
+    _trace?.note({
+      'letGo': [c.x, c.y],
+    });
   }
 
   TravelArea _travelArea() {
@@ -128,6 +195,16 @@ extension _PlayerInput on _PlayerAppState {
         e is! PointerPanZoomEndEvent;
     if (placed) {
       _travel.event(p.dx, p.dy, e.timeStamp.inMicroseconds, back: _outside);
+    }
+    if (_look.held) {
+      // The pointer stands where the hold put it; the cursor is the mouse's
+      // movement up to this event (the runner sums it before the event
+      // reaches the view).
+      if (_size == Size.zero) return null;
+      _look.read(_travelArea(), _pixelRatio, event: true);
+      final l = _look.cursor;
+      widget.session.sim.post(HostCursorOp(l.x, l.y));
+      return (l.x, l.y);
     }
     if (renderAreaPoint(p, _screen(_size)) == null) {
       _outside = true;

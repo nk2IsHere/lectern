@@ -38,4 +38,26 @@ class RunnerTests: XCTestCase {
     h.wanted = false
     XCTAssertEqual(depth, 0)
   }
+
+  /// Mouse-look's hold hides the cursor wherever the pointer was left, and
+  /// still shares the one outstanding hide with the game area's.
+  func testCursorHiderHeld() {
+    var depth = 0
+    let h = CursorHider(hide: { depth += 1 }, unhide: { depth -= 1 })
+    h.held = true
+    XCTAssertEqual(depth, 1)
+    h.wanted = true
+    XCTAssertEqual(depth, 1)
+    h.held = false
+    XCTAssertEqual(depth, 1)
+    h.wanted = false
+    XCTAssertEqual(depth, 0)
+    h.held = true
+    h.active = false
+    XCTAssertEqual(depth, 0)
+    h.active = true
+    XCTAssertEqual(depth, 1)
+    h.held = false
+    XCTAssertEqual(depth, 0)
+  }
 }

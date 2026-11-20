@@ -50,9 +50,9 @@ class MainFlutterWindow: NSWindow {
     RegisterGeneratedPlugins(registry: flutterViewController)
 
     // "mcsm/cursor" warp(x, y): the game's cursor warps (the exe's
-    // SetCursorPos; the reticle re-centres every frame) move the OS pointer.
-    // (x, y) are Flutter logical coordinates, top-left origin of the view.
-    CGEventSource(stateID: .combinedSessionState)?.localEventsSuppressionInterval = 0
+    // SetCursorPos, where the cursor shows) move the OS pointer. (x, y) are
+    // Flutter logical coordinates, top-left origin of the view. Mouse-look
+    // holds the pointer instead (MouseLook).
     let cursor = FlutterMethodChannel(
       name: "mcsm/cursor", binaryMessenger: flutterViewController.engine.binaryMessenger)
     // setHidden(bool): the game area hides the OS cursor (the game draws
@@ -77,15 +77,12 @@ class MainFlutterWindow: NSWindow {
         return
       }
       guard call.method == "warp", let a = call.arguments as? [Double], a.count == 2,
-        let window = self
+        !MouseLook.held, let window = self
       else {
         result(nil)
         return
       }
       let view = flutterViewController.view
-      let inView = NSPoint(x: a[0], y: view.isFlipped ? a[1] : view.bounds.height - a[1])
-      let onScreen = window.convertPoint(toScreen: view.convert(inView, to: nil))
-      let top = NSScreen.screens.first?.frame.height ?? 0
       // The answer says when the pointer jumped and from where, so the
       // player can tell events made before the warp (they arrive after it
       // with the old position) from those after: [µs, x, y], the time on
@@ -93,7 +90,9 @@ class MainFlutterWindow: NSWindow {
       // pointer events carry as µs), the place in the view's coordinates.
       let from = view.convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
       let at = ProcessInfo.processInfo.systemUptime
-      CGWarpMouseCursorPosition(CGPoint(x: onScreen.x, y: top - onScreen.y))
+      CGWarpMouseCursorPosition(warpPoint(view: view, window: window, x: a[0], y: a[1]))
+      // Cuts short the suppression of mouse events a warp starts [INF]; it
+      // does not end it, hence the hold for mouse-look.
       CGAssociateMouseAndMouseCursorPosition(1)
       result([
         at * 1_000_000, Double(from.x),
@@ -164,23 +163,33 @@ class MainFlutterWindow: NSWindow {
     }
     let center = NotificationCenter.default
     if !unattended {
+      MouseLook.install(window: self, view: flutterViewController.view, hider: hider)
       for (name, key) in [
         (NSWindow.didBecomeKeyNotification, true), (NSWindow.didResignKeyNotification, false),
       ] {
         center.addObserver(forName: name, object: self, queue: .main) { _ in
+          // The user's pointer is free the moment the window loses the
+          // keyboard, whatever the player's frame is doing.
+          if !key { MouseLook.release() }
           windowChannel.invokeMethod("key", arguments: key)
         }
       }
     }
     center.addObserver(
       forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
-    ) { _ in hider.active = false }
+    ) { _ in
+      MouseLook.release()
+      hider.active = false
+    }
     center.addObserver(
       forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
     ) { _ in hider.active = true }
     center.addObserver(
       forName: NSApplication.willTerminateNotification, object: nil, queue: .main
-    ) { _ in hider.wanted = false }
+    ) { _ in
+      MouseLook.release()
+      hider.wanted = false
+    }
 
     super.awakeFromNib()
     if background {
@@ -256,12 +265,16 @@ final class CursorHider {
   /// The game area asks for no OS cursor (the pointer is over it).
   var wanted = false { didSet { apply() } }
 
+  /// Mouse-look holds the pointer (MouseLook): no cursor wherever the
+  /// pointer was left.
+  var held = false { didSet { apply() } }
+
   /// The app is active (an inactive app's hidden cursor would stay hidden
   /// over other apps' windows on some systems; show it meanwhile).
   var active = true { didSet { apply() } }
 
   private func apply() {
-    let want = wanted && active
+    let want = (wanted || held) && active
     if want && !hidden {
       hide()
       hidden = true
@@ -269,5 +282,94 @@ final class CursorHider {
       unhide()
       hidden = false
     }
+  }
+}
+
+/// A point in the view (Flutter logical coordinates, top-left origin) in
+/// CoreGraphics' global display coordinates (points, top-left origin of the
+/// main display), where CGWarpMouseCursorPosition puts the pointer.
+func warpPoint(view: NSView, window: NSWindow, x: Double, y: Double) -> CGPoint {
+  let inView = NSPoint(x: x, y: view.isFlipped ? y : view.bounds.height - y)
+  let onScreen = window.convertPoint(toScreen: view.convert(inView, to: nil))
+  let top = NSScreen.screens.first?.frame.height ?? 0
+  return CGPoint(x: onScreen.x, y: top - onScreen.y)
+}
+
+/// Mouse-look without warps. While the game hides its cursor and re-centres
+/// it every frame (S2's reticle; the exe's SetCursorPos and GetCursorPos),
+/// the player holds the pointer: it is dissociated from the mouse where the
+/// game set it, and the game reads the mouse's own movement, summed here.
+/// A warp every frame fought the hand (the pointer stood still for frames
+/// mid-motion and the events around each warp disagreed with its place).
+///
+/// The player calls it through the Objective-C runtime on the main thread
+/// (Flutter's merged platform and UI threads): +totalX, +totalY, and
+/// +holdAtX:y: and +letGoAtX:y: with view coordinates. Unattended runs never
+/// install it, so a hold is refused and the pointer is never touched.
+@objc(McsmMouseLook) final class MouseLook: NSObject {
+  /// The mouse's movement summed since launch, in points, y down: every
+  /// move and drag event's delta, which keeps coming while the pointer is
+  /// dissociated and carries the system's pointer acceleration, as the
+  /// pointer's own travel does. Only grows; readers take differences.
+  private static var sumX = 0.0
+  private static var sumY = 0.0
+  private static var monitor: Any?
+  private static weak var window: NSWindow?
+  private static weak var view: NSView?
+  private static var hider: CursorHider?
+
+  /// The pointer is dissociated from the mouse.
+  private(set) static var held = false
+
+  static func install(window: NSWindow, view: NSView, hider: CursorHider) {
+    self.window = window
+    self.view = view
+    self.hider = hider
+    // Moves reach the key window wherever the held pointer stands, not
+    // only through the view's tracking area.
+    window.acceptsMouseMovedEvents = true
+    if monitor != nil { return }
+    monitor = NSEvent.addLocalMonitorForEvents(matching: [
+      .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
+    ]) { e in
+      sumX += Double(e.deltaX)
+      sumY += Double(e.deltaY)
+      return e
+    }
+  }
+
+  @objc static func totalX() -> Double { sumX }
+  @objc static func totalY() -> Double { sumY }
+
+  /// Holds the pointer at (x, y) in the view: one warp there, then the
+  /// pointer stays while the mouse moves. Refused (false) unattended or
+  /// without the key window of the active app.
+  @objc(holdAtX:y:) static func hold(atX x: Double, y: Double) -> Bool {
+    guard monitor != nil, let w = window, let v = view, w.isKeyWindow, NSApp.isActive
+    else { return false }
+    if held { return true }
+    CGWarpMouseCursorPosition(warpPoint(view: v, window: w, x: x, y: y))
+    CGAssociateMouseAndMouseCursorPosition(0)
+    held = true
+    hider?.held = true
+    return true
+  }
+
+  /// Lets the pointer go at (x, y) in the view, where the game's cursor is.
+  /// Nothing when not held (the runner may have let go already: focus).
+  @objc(letGoAtX:y:) static func letGo(atX x: Double, y: Double) {
+    guard held else { return }
+    if let w = window, let v = view {
+      CGWarpMouseCursorPosition(warpPoint(view: v, window: w, x: x, y: y))
+    }
+    release()
+  }
+
+  /// Re-associates the pointer where it is (focus lost, quit).
+  static func release() {
+    guard held else { return }
+    CGAssociateMouseAndMouseCursorPosition(1)
+    held = false
+    hider?.held = false
   }
 }
