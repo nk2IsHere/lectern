@@ -114,6 +114,33 @@ Set<String> luaTagTextures(Iterable<String> constants, Iterable<String> files) {
   return out;
 }
 
+/// A character's textures Lua names around a constant:
+/// PlayerChoice_SetClothesTexture's `"skM1_" .. propName .. "_clothes" ..
+/// suffix .. ".d3dtx"` with the look's suffix A–F or none (Ep203's
+/// Episode.lua: "jessePrison202", "prisonerTrustee"), and
+/// PlayerChoice_SetAllTextures' skin and hair alike (PlayerChoice.lua). For
+/// each identifier constant, the textures so named.
+Set<String> luaCharacterTextures(
+  Iterable<String> constants,
+  Iterable<String> files,
+) {
+  final named = RegExp(
+    r'^skM1_(.+)_(?:clothes|skin|hair)[A-F]?\.d3dtx$',
+    caseSensitive: false,
+  );
+  final byStem = <String, List<String>>{};
+  for (final f in files) {
+    if (named.firstMatch(f) case final m?) {
+      (byStem[m[1]!.toLowerCase()] ??= []).add(f);
+    }
+  }
+  final identifier = RegExp(r'^[A-Za-z][A-Za-z0-9_]{2,}$');
+  return {
+    for (final c in constants)
+      if (identifier.hasMatch(c)) ...?byStem[c.toLowerCase()],
+  };
+}
+
 /// Dialogs Lua names by a constant plus a number: Credits.lua's
 /// `FileSetExtension("ui_credits" .. episodeNumber, "dlog")`, the closing
 /// credits Menu_EndEpisode runs (Menu_ShowCreditsEnd("108")) and the main

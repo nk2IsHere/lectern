@@ -425,6 +425,9 @@ class SliceRun {
       // Textures Lua names in a Text2 image tag by concatenation (the
       // legend's button glyphs, ui_legend_<button>.d3dtx).
       ...luaTagTextures(luaConstants, fileNames),
+      // A character's textures Lua names around a constant (Jesse's prison
+      // and trustee clothes, skM1_<name>_clothes<suffix>.d3dtx).
+      ...luaCharacterTextures(luaConstants, fileNames),
       // Files Lua names by string.format (the crafting and item-placement
       // slot chores).
       ...luaFormatFiles([

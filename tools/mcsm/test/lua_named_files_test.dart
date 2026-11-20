@@ -126,6 +126,32 @@ void main() {
     });
   });
 
+  test('a character\'s textures around a constant (Ep203\'s '
+      'PlayerChoice_SetClothesTexture("Jesse", "jessePrison202", true))', () {
+    final files = [
+      'skM1_jessePrison202_clothes.d3dtx',
+      'skM1_jessePrison202_clothesA.d3dtx',
+      'skM1_jessePrison202_clothesF.d3dtx',
+      'skM1_prisonerTrustee_clothes.d3dtx',
+      'skM1_jessePrison202_clothesA.d3dmesh',
+      'skM1_stellaTrustee_clothes.d3dtx',
+      'skM1_jessePrison202_clothesAIronChestplate.d3dtx',
+    ];
+    expect(
+      luaCharacterTextures([
+        'jessePrison202',
+        'prisonerTrustee',
+        'x.d3dtx',
+      ], files),
+      {
+        'skM1_jessePrison202_clothes.d3dtx',
+        'skM1_jessePrison202_clothesA.d3dtx',
+        'skM1_jessePrison202_clothesF.d3dtx',
+        'skM1_prisonerTrustee_clothes.d3dtx',
+      },
+    );
+  });
+
   test('Lua-built dialogs: a constant plus a number (Credits.lua\'s '
       '"ui_credits" .. episodeNumber)', () {
     final files = [
