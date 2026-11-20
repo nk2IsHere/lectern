@@ -1,0 +1,11 @@
+# debug_frames.txt with captures in windows (WINDOWS: start:end:every,... exe frames), for dense looks
+# at moments the every-45 frames flagged; the drive and idles as there.
+#   OUT=<dir> VMD=<new VM dir> BUTTON=<button> DRIVE_LUA=<code> harness.dart --season=2 run <generated>
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+debug-start Minecraft202 "${BUTTON}"

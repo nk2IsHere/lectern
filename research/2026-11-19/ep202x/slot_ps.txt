@@ -1,0 +1,30 @@
+# A slot value that is a PropertySet, in Minecraft2.exe: PropertyGet of it is the embedded
+# set in place (a key made through it is there on the next GetSlotValue), ContainerToTable of
+# nil, and the damaged town's start with obj_freebuild_statue's value an empty set (the shape a
+# port save without the fix wrote): Build.lua's Load then fails at table.getn, and the struggle
+# after cs_toTheTop_1 (BeaconTownDamaged's climb) is or is not entered. Driven by DRIVE_LUA.
+#   DRIVE_LUA=<code> OUT=<dir> VMD=<new VM dir> harness.dart --season=2 run slot_ps.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'return type(ContainerToTable), tostring(ContainerToTable(nil)), type(ContainerToTable(nil))'
+lua 'local k = "obj_freebuild_statue" local v = SaveLoad_GetSlotValue(k) return tostring(v), v and tostring(PropertyExists(v, "Free Build - User Data"))'
+lua 'local k = "ep202x probe" SaveLoad_SetSlotValue(k, nil, "PropertySet") local p = SaveLoad_GetSlotValue(k) PropertyCreate(p, "Free Build - User Data", "DCArray<PropertySet>") local q = SaveLoad_GetSlotValue(k) local c = PropertyGet(q, "Free Build - User Data") local t = ContainerToTable(c) return tostring(p), tostring(q), PropertyExists(q, "Free Build - User Data"), type(c), type(t), t and table.getn(t)'
+lua 'local k = "obj_freebuild_statue" SaveLoad_SetSlotValue(k, nil, "PropertySet") local v = SaveLoad_GetSlotValue(k) PropertyRemove(v, "Free Build - User Data") PropertyRemove(v, "Free Build - Dimensions") return tostring(v), PropertyExists(v, "Free Build - User Data")'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+debug-start Minecraft202 "Beacon Town Damaged"
+waitframes 30 600
+lua 'local v = SaveLoad_GetSlotValue("obj_freebuild_statue") return tostring(v), v and tostring(PropertyExists(v, "Free Build - User Data"))'
+waitframes 4100 3000
+lua 'local m = Game_GetMode() local s = AgentFind("struggle_toTheTop") return GetFrameNumber(), m and m.name, tostring(Game_ModeIsOnStack(eModeStruggle)), tostring(s and AgentGetProperty(s, "Struggle - Enabled"))'
+waitframes 200 600
+lua 'local m = Game_GetMode() local s = AgentFind("struggle_toTheTop") return GetFrameNumber(), m and m.name, tostring(Game_ModeIsOnStack(eModeStruggle)), tostring(s and AgentGetProperty(s, "Struggle - Enabled"))'
+capture C:/mcsm/oracle/harness/${VMD}/f 1 1 "return GetFrameNumber()"
+waitframes 3 100
+capture-stop
+capture-flush
+pause
+lua 'local k = "obj_freebuild_statue" local v = SaveLoad_GetSlotValue(k) return tostring(v)'
+events.log
+every

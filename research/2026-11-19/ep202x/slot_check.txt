@@ -1,0 +1,9 @@
+# The oracle slot's obj_freebuild_statue value after a restart, in Boot and after Ep202's damaged
+# town's debug start (its "Free Build - User Data" element count).
+#   OUT=<dir> VMD=<new VM dir> harness.dart --season=2 run slot_check.txt
+restart
+dt 0.033333335
+lua 'local v = SaveLoad_GetSlotValue("obj_freebuild_statue") local c = v and PropertyGet(v, "Free Build - User Data") return tostring(v), c and ContainerGetNumElements(c), tostring(SaveLoad_GetSlotValue("ep202x probe"))'
+debug-start Minecraft202 "Beacon Town Damaged"
+waitframes 60 600
+lua 'local v = SaveLoad_GetSlotValue("obj_freebuild_statue") local c = v and PropertyGet(v, "Free Build - User Data") return tostring(v), c and ContainerGetNumElements(c)'

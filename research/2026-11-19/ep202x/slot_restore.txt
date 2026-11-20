@@ -1,0 +1,17 @@
+# Puts the oracle slot's obj_freebuild_statue value back as a completed Ep201 build (BeaconTown's
+# statue completed as it stands, as the drives complete it) after slot_ps.txt emptied it, removes
+# what it can of slot_ps.txt's "ep202x probe" key (its set's keys), and saves the slot
+# (SaveLoad_SaveSlotData).
+#   OUT=<dir> VMD=<new VM dir> harness.dart --season=2 run slot_restore.txt
+restart
+dt 0.033333335
+debug-start Minecraft201 "Beacon Town - Freewalk"
+waitframes 200 1200
+lua 'S2X_R = "start" ThreadStart(function() AgentSetProperty("obj_freebuild_statue", "Free Build - Active", true) for i = 1, 30 do WaitForNextFrame() end S2X_R = "entered " .. tostring(Game_ModeIsOnStack(eModeFreeBuild)) Build_OnComplete() for i = 1, 30 do WaitForNextFrame() end S2X_R = "done" end) return true'
+waitframes 120 600
+lua 'local v = SaveLoad_GetSlotValue("obj_freebuild_statue") local c = v and PropertyGet(v, "Free Build - User Data") return S2X_R, tostring(v), c and ContainerGetNumElements(c)'
+waitframes 120 600
+lua 'local v = SaveLoad_GetSlotValue("obj_freebuild_statue") local c = v and PropertyGet(v, "Free Build - User Data") return S2X_R, tostring(v), c and ContainerGetNumElements(c), tostring(Game_ModeIsOnStack(eModeFreeBuild))'
+lua 'local p = SaveLoad_GetSlotValue("ep202x probe") if p then PropertyRemove(p, "Free Build - User Data") end ThreadStart(function() SaveLoad_SaveSlotData() S2X_R = "saved" end) return true'
+waitframes 30 300
+lua 'return S2X_R'
