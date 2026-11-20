@@ -380,6 +380,7 @@ class ChoreEngine {
           final a = _held[i];
           final v = states[a];
           if (v == null || !inView(a)) continue;
+          _current[lowerName(a)]?.unhold();
           states[a] = _finishPose(a, _perAgent[a], v);
           heldMixed.add(a);
         }

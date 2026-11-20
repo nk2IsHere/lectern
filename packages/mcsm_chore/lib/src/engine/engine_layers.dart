@@ -660,6 +660,19 @@ class _Current {
   /// The latest state's absolute values by joint (the unique-name path).
   List<JointValue> lastAbsolute = const [];
 
+  /// The lists [lastPosed] and [lastAbsolute] were before a held finish
+  /// this frame: the render step's mix of a held skeleton ([unhold]) writes
+  /// the held finish's lists again, so the frame's pose stays in a map the
+  /// last frame's state does not hold (the replica takes a pose when its
+  /// map changes; the last frame's map would leave it the stale pose).
+  List<JointValue> heldPosed = const [], heldAbsolute = const [];
+
+  /// Before the render step's mix of a skeleton the poses pass held.
+  void unhold() {
+    lastPosed = heldPosed;
+    lastAbsolute = heldAbsolute;
+  }
+
   // The two lists of each kind the frames alternate between.
   List<JointValue> _poseListA = const [], _poseListB = const [];
   List<JointValue> _absListA = const [], _absListB = const [];

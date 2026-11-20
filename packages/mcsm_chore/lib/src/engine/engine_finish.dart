@@ -203,6 +203,11 @@ extension ChoreEngineFinish on ChoreEngine {
         held.forEach(_turnPosed);
         _lookPosed = null;
       }
+      if (hold) {
+        current
+          ..heldPosed = current.lastPosed
+          ..heldAbsolute = current.lastAbsolute;
+      }
       current
         ..lastPosed = posed
         ..lastAbsolute = absolutes;
