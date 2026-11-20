@@ -1,0 +1,190 @@
+# A crafting table on Minecraft2.exe played with the game window's own mouse messages (the
+# harness's `pointer`), click by click as the port's person driver crafted Ride B's bow (rbB3):
+# the stick's icon, the slots Bottom, MiddleLeft, Top, Top, the string's icon, BottomRight,
+# MiddleRight, MiddleRight, TopRight, TopRight, 25 frames apart (the table ignores a click within
+# 0.5 s of the last), each slot at the logical position the port's driver clicked it (its
+# Selectable box's centre through the table's camera, rbC1's Crafting_OnMouseL); then the confirm
+# button's state every 2 frames for 40 frames, the confirm button clicked, and again 2 s later.
+# Setup by Lua, not input: Ride B's debug start, its opening's choices left to their defaults,
+# three sticks and three strings given, Jesse put 1.6 m from the table facing it; then by the
+# pointer: the table aimed at by travel, its Use icon pointed at and clicked (the Use node's
+# exchange, recipes, cam_crafting and Crafting_Enter run as in play). The first crafting
+# click is pointed and pressed in one frame (move and down together) to see the order of the
+# rollover and the press. CRAFT (lua/craft.lua), CSTATE (lua/craftstate.lua), HOOKS one line each.
+#   OUT=<local dir> VMD=<new VM dir> ... harness.dart --season=2 run craft_exe.txt
+restart
+dt 0.033333335
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+debug-start Minecraft202 "Wonderland Ride B (Lukas)"
+wait 'Game_GetMode() ~= nil and Game_GetMode() == eModeNavigate' 1500
+pause
+gate open
+lua 'Inventory_AddItem("Inventory - Stick", 3) Inventory_AddItem("Inventory - String", 3) local t = AgentGetWorldPos("obj_craftingTable") local j = Game_GetPlayer() local p = AgentGetWorldPos(j) local d = Vector(p.x - t.x, 0, p.z - t.z) local l = VectorLength(d) AgentSetWorldPos(j, Vector(t.x + d.x * 1.6 / l, p.y, t.z + d.z * 1.6 / l)) AgentSetWorldRot(j, Vector(0, math.deg(math.atan2(-d.x, -d.z)), 0)) return t.x, t.z, p.x, p.z'
+step 90 0.033333335
+capture C:/mcsm/oracle/harness/${VMD}/f 5 - "return GetFrameNumber()"
+lua 'MCSM_AIM = "obj_craftingTable" return true'
+lua '${AIM}' > ${OUT}/u01_aim.json
+pointer action=move
+step 10 0.033333335
+lua '${ROOM}' > ${OUT}/u02_aimed.json
+lua 'MCSM_VERB = "Use" return true'
+lua '${AIM}' > ${OUT}/u03_aimverb.json
+pointer action=move
+step 10 0.033333335
+lua '${ROOM}' > ${OUT}/u04_onverb.json
+pointer action=down
+step 3 0.033333335
+pointer action=up
+resume 0.033333335
+wait 'eModeCrafting ~= nil and Game_ModeIsOnStack(eModeCrafting)' 300
+pause
+step 60 0.033333335
+lua '${HOOKS}'
+lua '${CSTATE}' > ${OUT}/k00.json
+lua '${CRAFT}' > ${OUT}/k01_step.json
+pointer action=move > ${OUT}/k01_move.json
+pointer action=down
+step 2 0.033333335
+pointer action=up
+step 23 0.033333335
+lua '${CSTATE}' > ${OUT}/k01.json
+lua '${CRAFT}' > ${OUT}/k02_step.json
+pointer action=move
+step 2 0.033333335
+pointer action=down
+step 2 0.033333335
+pointer action=up
+step 21 0.033333335
+lua '${CSTATE}' > ${OUT}/k02.json
+lua '${CRAFT}' > ${OUT}/k03_step.json
+pointer action=move
+step 2 0.033333335
+pointer action=down
+step 2 0.033333335
+pointer action=up
+step 21 0.033333335
+lua '${CSTATE}' > ${OUT}/k03.json
+lua '${CRAFT}' > ${OUT}/k04_step.json
+pointer action=move
+step 2 0.033333335
+pointer action=down
+step 2 0.033333335
+pointer action=up
+step 21 0.033333335
+lua '${CSTATE}' > ${OUT}/k04.json
+lua '${CRAFT}' > ${OUT}/k05_step.json
+pointer action=move
+step 2 0.033333335
+pointer action=down
+step 2 0.033333335
+pointer action=up
+step 21 0.033333335
+lua '${CSTATE}' > ${OUT}/k05.json
+lua '${CRAFT}' > ${OUT}/k06_step.json
+pointer action=move
+step 2 0.033333335
+pointer action=down
+step 2 0.033333335
+pointer action=up
+step 21 0.033333335
+lua '${CSTATE}' > ${OUT}/k06.json
+lua '${CRAFT}' > ${OUT}/k07_step.json
+pointer action=move
+step 2 0.033333335
+pointer action=down
+step 2 0.033333335
+pointer action=up
+step 21 0.033333335
+lua '${CSTATE}' > ${OUT}/k07.json
+lua '${CRAFT}' > ${OUT}/k08_step.json
+pointer action=move
+step 2 0.033333335
+pointer action=down
+step 2 0.033333335
+pointer action=up
+step 21 0.033333335
+lua '${CSTATE}' > ${OUT}/k08.json
+lua '${CRAFT}' > ${OUT}/k09_step.json
+pointer action=move
+step 2 0.033333335
+pointer action=down
+step 2 0.033333335
+pointer action=up
+step 21 0.033333335
+lua '${CSTATE}' > ${OUT}/k09.json
+lua '${CRAFT}' > ${OUT}/k10_step.json
+pointer action=move
+step 2 0.033333335
+pointer action=down
+step 2 0.033333335
+pointer action=up
+step 21 0.033333335
+lua '${CSTATE}' > ${OUT}/k10.json
+lua '${CRAFT}' > ${OUT}/k11_step.json
+pointer action=move
+step 2 0.033333335
+pointer action=down
+step 2 0.033333335
+pointer action=up
+step 21 0.033333335
+lua '${CSTATE}' > ${OUT}/k11.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s00.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s01.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s02.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s03.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s04.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s05.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s06.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s07.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s08.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s09.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s10.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s11.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s12.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s13.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s14.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s15.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s16.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s17.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s18.json
+step 2 0.033333335
+lua 'local u = AgentAtLogicalScreenPos(Vector(0.867, 0.491, 0)) return GetFrameNumber() .. " hidden=" .. tostring(AgentIsHidden("ui_crafting_confirmButton")) .. " under=" .. tostring(u and AgentGetName(u))' > ${OUT}/k11_s19.json
+lua '${CRAFT}' > ${OUT}/k12_step.json
+pointer action=move
+step 2 0.033333335
+pointer action=down
+step 2 0.033333335
+pointer action=up
+step 21 0.033333335
+lua '${CSTATE}' > ${OUT}/k12.json
+step 60 0.033333335
+lua '${CSTATE}' > ${OUT}/k13_wait.json
+pointer action=move
+step 2 0.033333335
+pointer action=down
+step 2 0.033333335
+pointer action=up
+step 150 0.033333335
+lua '${CSTATE}' > ${OUT}/k14_after.json
+lua 'return table.concat(H_IN or {}, " ")' > ${OUT}/handlers_craft.json
+capture-stop
+capture-flush
