@@ -43,10 +43,11 @@ What is in flight right now is in [state.md](state.md).
 
 - After the shadow and glow landings of 2026-10-31, run a fresh per-scene measurement against the 60 fps goal on a quiet machine, then fix structural causes in the heavy scenes, frames byte-identical.
 
-## S2-style menus
+## UI and UX, after the episodes
 
-- Once S2 lands, one S2-style menu system serves both seasons.
-- Until then new settings go in the F1 panel, stored as the game stores its prefs, so the later menus can take them over.
+- A UI/UX phase follows once every episode is brought up (owner, 2026-11-20).
+- One S2-style menu system serves both seasons; until then new settings go in the F1 panel, stored as the game stores its prefs, so the later menus can take them over.
+- A choice flowchart per episode in the style of Detroit: Become Human's (owner, 2026-11-20): the choices taken, the branches they open and the scene and cutscene variants each leads to, drawn from the branch tables each episode's bring-up records ([testing](../areas/testing.md) "The episode check").
 
 ## One engine for both seasons
 
