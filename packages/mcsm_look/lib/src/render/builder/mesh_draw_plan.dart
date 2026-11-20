@@ -361,6 +361,7 @@ DrawPlan _newMeshDrawPlan(
           effect,
           blendMode: d.blendMode,
           translucent: d.translucent,
+          blendDepthWrite: d.blendDepthWrite,
           doubleSided: d.doubleSided,
           mirrored: d.mirrored,
           glows: glows,

@@ -238,21 +238,22 @@ Map<String, Program> _family(
 }
 
 /// The draw state a mesh draw of [effect] takes (formats/s2/shaders.md
-/// "Draw states"), in Direct3D 11 terms with the exe's reversed depth:
-/// the main pass tests equal against the pre-Z depth when opaque and
-/// greater-equal when translucent, writing none; pre-Z and G-buffer write
-/// depth with greater-equal; shadow maps with less-equal. A double-sided
-/// draw (the material's `Material - Double Sided`, or its batch's usage bit
-/// 4) draws without culling, a [mirrored] one (a negative render scale)
-/// culls front faces. A translucent draw blends target 0 by its blend mode
-/// and, when its material glows, target 1 by the same with alpha masked
-/// off, and an add (5) blends all of target 1 as it does target 0, alpha
+/// "Draw states"), in Direct3D 11 terms with the exe's reversed depth: the
+/// main pass tests equal against the pre-Z depth when opaque and
+/// greater-equal when translucent, writing depth only with
+/// [blendDepthWrite] (formats/s2/frame.md "Render 3D Alpha's depth
+/// pre-draw"); pre-Z and G-buffer write it with greater-equal, shadow maps
+/// with less-equal. A double-sided draw (`Material - Double Sided` or the
+/// batch's usage bit 4) culls nothing, a [mirrored] one front faces. A
+/// translucent draw blends target 0 by its blend mode and a glowing one
+/// target 1 alike with alpha masked off, an add (5) all of target 1, alpha
 /// one/one in both; an opaque glowing draw writes target 1 whole; the main
-/// pass tests depth only with [depthTest]. [ORACLE2 ep201 Treasure Room Intro]
+/// pass tests depth only with [depthTest]. [ORACLE2 ep201 Treasure Room]
 DrawState meshDrawState(
   int effect, {
   int blendMode = 0,
   bool translucent = false,
+  bool blendDepthWrite = false,
   bool doubleSided = false,
   bool mirrored = false,
   bool glows = false,
@@ -285,7 +286,8 @@ DrawState meshDrawState(
       return DrawState(
         cull: cull,
         depthTest: depthTest,
-        depthWrite: false,
+        // Direct3D 11 writes no depth with the test off.
+        depthWrite: blendDepthWrite && depthTest,
         depthFunc: 'greaterEqual',
         stencil: stencil,
         blends: [
@@ -310,6 +312,33 @@ DrawState meshDrawState(
 }
 
 const _alphaZero = ['zero', 'zero', 'add'];
+
+/// The state of `Render 3D Alpha`'s depth pre-draw in the main pass: the
+/// translucent draw's culling and depth test, writing depth (reversed,
+/// greater-equal) and no colour (formats/s2/frame.md "Render 3D Alpha's
+/// depth pre-draw"); one object per form, as kept draws compare states by
+/// identity.
+DrawState depthPreDrawState({
+  bool doubleSided = false,
+  bool mirrored = false,
+  bool depthTest = true,
+}) {
+  final cull = doubleSided
+      ? 0
+      : mirrored
+      ? 1
+      : 2;
+  // alloc: once per form
+  return _preDrawStates[cull * 2 + (depthTest ? 1 : 0)] ??= DrawState(
+    cull: const ['none', 'front', 'back'][cull],
+    depthTest: depthTest,
+    depthWrite: depthTest,
+    depthFunc: 'greaterEqual',
+    blends: const [Blend(writeMask: 0), Blend(writeMask: 0)],
+  );
+}
+
+final _preDrawStates = List<DrawState?>.filled(6, null);
 
 /// The colour blend factors of blend mode [mode] (a particle bucket's too).
 List<String> blendFactors(int mode) => _blendFactors(mode);

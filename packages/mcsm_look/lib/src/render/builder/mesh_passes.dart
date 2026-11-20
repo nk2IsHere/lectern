@@ -167,9 +167,11 @@ void addMainPass(BuildFrame f) {
       ? sortTranslucent(f, blended)
       : sortBlendedWith(f, blended, particles);
   for (final d in translucent) {
-    final draw = d is MeshDraw
-        ? meshDrawPlan(f, d, passType: 0, keep: 'main')
-        : d as DrawPlan;
+    final draw = switch (d) {
+      MeshDraw() => meshDrawPlan(f, d, passType: 0, keep: 'main'),
+      DepthPreDraw(:final draw) => _depthPreDraw(f, draw),
+      _ => d as DrawPlan,
+    };
     if (draw != null) pass.draws.add(draw);
   }
   // Next frame's sPrevWorldMatrix: this frame's world of every drawn agent,
@@ -183,6 +185,23 @@ void addMainPass(BuildFrame f) {
     f.memory.keepWorld(d.agent);
   }
 }
+
+/// `Render 3D Alpha`'s depth pre-draw of [d] (MeshDraw.predrawsDepth):
+/// material pass type 1 (ScenePreZ), depth only; with [needs], what the
+/// runner makes ready ahead (meshDrawPlan).
+DrawPlan? _depthPreDraw(BuildFrame f, MeshDraw d, {bool needs = false}) =>
+    meshDrawPlan(
+      f,
+      d,
+      passType: 1,
+      keep: needs ? null : 'mainDepth',
+      needs: needs,
+      state: depthPreDrawState(
+        doubleSided: d.doubleSided,
+        mirrored: d.mirrored,
+        depthTest: d.depthTest,
+      ),
+    );
 
 /// The draws [agents]' batches could make in this view's mesh passes, unculled
 /// and whatever the lights: the G-buffer and main pass, a local light's
@@ -229,6 +248,10 @@ List<DrawPlan> potentialDrawsOf(
     // their pipeline states ahead with the draw's state.
     if (!d.translucent) add(5, d, 0, gBufferStencil);
     add(0, d);
+    if (d.predrawsDepth) {
+      final p = _depthPreDraw(f, d, needs: true);
+      if (p != null) out.add(p);
+    }
     add(2, d, localShadowClipPlanes);
     if (d.cinRig != null && !d.translucent) add(1, d);
   }

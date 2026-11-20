@@ -73,6 +73,32 @@ class _AgentKeys {
 
   late final bool constantAlpha = _alphaClass != 0;
   late final bool forceAlpha = keyBool(_read, 'Render Force As Alpha', false);
+
+  /// `Render 3D Alpha`: a translucent batch draws its depth first
+  /// ([MeshDraw.predrawsDepth]).
+  late final bool alpha3D = _read('Render 3D Alpha') == true;
+
+  /// Whether a translucent draw writes depth itself: with the constant
+  /// alpha set, 3D Alpha, `Render Depth Write` and the alpha (Constant
+  /// Alpha × Multiply, in float) exactly 0 or 1, yes; else Force As Alpha
+  /// takes Depth Write, otherwise `Render Depth Write Alpha`, as S1's
+  /// effDWA (formats/s2/frame.md "Render 3D Alpha's depth pre-draw").
+  late final bool blendDepthWrite = () {
+    final depthWrite = _read('Render Depth Write') != false;
+    // The exact alpha is read only here, so the keys of a fading mesh
+    // without 3D Alpha keep holding while it fades.
+    if (constantAlpha && alpha3D && depthWrite) {
+      final a = ucrt.r32(
+        _num(_read('Render Constant Alpha'), -1) *
+            _num(_read('Render Constant Alpha Multiply'), 1),
+      );
+      if (a == 0 || a == 1) return true;
+    }
+    return forceAlpha ? depthWrite : _read('Render Depth Write Alpha') == true;
+  }();
+
+  static double _num(Object? v, double fallback) =>
+      v is num ? ucrt.r32(v.toDouble()) : fallback;
   late final bool castsEnvShadow =
       _read('Render EnvLight Shadow Cast Enable') != false;
   late final bool depthTest = _read('Render Depth Test') != false;

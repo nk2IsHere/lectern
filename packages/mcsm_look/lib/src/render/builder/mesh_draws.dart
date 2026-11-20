@@ -143,6 +143,26 @@ class MeshDraw {
     forceAlpha: _agent.forceAlpha,
   );
 
+  /// A translucent draw that writes depth itself (_AgentKeys
+  /// .blendDepthWrite).
+  bool get blendDepthWrite => _agent.blendDepthWrite;
+
+  /// `Render 3D Alpha`'s depth pre-draw: a translucent batch of an agent
+  /// with 3D Alpha that does not write depth itself first draws its depth
+  /// alone (material pass type 1, ScenePreZ) in the blended list, sort
+  /// sub-index 0, so ahead of every colour draw of the agent at its depth,
+  /// and only the agent's nearest surface shows through its translucency:
+  /// the spire's glass floor hides the faces of the blocks under its top.
+  /// [formats/s2/frame.md "Render 3D Alpha's depth pre-draw"]
+  late final bool predrawsDepth =
+      translucent && _agent.alpha3D && !_agent.blendDepthWrite;
+
+  /// `Render Depth Test` (default true).
+  bool get depthTest => _agent.depthTest;
+
+  /// The pre-draw's entry in the blended list ([predrawsDepth]).
+  late final DepthPreDraw depthPreDraw = DepthPreDraw._(this);
+
   /// `Render After Post-Effects`: the batch draws in render list 6, after
   /// the post effects, not in the G-buffer or the main pass
   /// (post_passes.dart addAfterPostMeshes; formats/s2/frame.md "3D scene
@@ -214,6 +234,13 @@ class MeshDraw {
   /// The frame [skinEntry] was registered in, and the entry
   /// (mesh_skinning.dart): every pass's draw of a skinned batch asks for it.
   Object? skinFrame, skinEntry;
+}
+
+/// `Render 3D Alpha`'s depth pre-draw of [draw] in the main pass's blended
+/// list ([MeshDraw.predrawsDepth]), one per draw, made with it.
+final class DepthPreDraw {
+  DepthPreDraw._(this.draw);
+  final MeshDraw draw;
 }
 
 /// One mesh's batches of a kind on an agent, as its draws take them: the

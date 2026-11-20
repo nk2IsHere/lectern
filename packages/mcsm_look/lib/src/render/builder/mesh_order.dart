@@ -266,11 +266,16 @@ List<MeshDraw> sortMain(
   String Function(MeshDraw d) program,
 ) => _mainOrder(_listOrder(draws), program);
 
-/// The main pass's blended draws by the blended key.
-List<MeshDraw> sortTranslucent(BuildFrame f, List<MeshDraw> draws) {
+/// The main pass's blended draws by the blended key, with the depth
+/// pre-draws of those that have one ([MeshDraw.predrawsDepth]) as
+/// [DepthPreDraw]s.
+List<Object> sortTranslucent(BuildFrame f, List<MeshDraw> draws) {
   // An index sort over the keys in list order: the same comparisons as
   // sorting the draws by them (perf: a map of the keys per call).
   final v = _listOrder(draws);
+  for (var i = 0; i < v.length; i++) {
+    if (v[i].predrawsDepth) return sortBlendedWith(f, draws, const []);
+  }
   final keys = _sortKeys..clear();
   for (var i = 0; i < v.length; i++) {
     keys.add(_alphaKey(v[i], _depth(f, v[i])));
@@ -281,20 +286,31 @@ List<MeshDraw> sortTranslucent(BuildFrame f, List<MeshDraw> draws) {
 /// The main pass's blended list with [others] in it (draws of the list
 /// that are not meshes, with their key below the kind: the particle
 /// buckets), sorted together by the blended key: the meshes stand first
-/// in the list, agents last first, then [others] in order [INF the
-/// buckets' place in the unsorted list]. Returns meshes and [others]'
-/// items in draw order.
+/// in the list, agents last first, each draw after its depth pre-draw
+/// ([DepthPreDraw], sub-index 0, as the exe adds it to the list before the
+/// batch's colour draw), then [others] in order [INF the buckets' place in
+/// the unsorted list]. Returns meshes, pre-draws and [others]' items in
+/// draw order.
 List<Object> sortBlendedWith(
   BuildFrame f,
   List<MeshDraw> draws,
   List<(int, Object)> others,
 ) {
-  final v = <Object>[..._listOrder(draws), for (final o in others) o.$2];
-  final key = <Object, int>{
-    for (final d in v)
-      if (d is MeshDraw) d: _alphaKey(d, _depth(f, d)),
-    for (final o in others) o.$2: o.$1,
-  };
+  final key = <Object, int>{};
+  final v = <Object>[];
+  for (final d in _listOrder(draws)) {
+    final depth = _depth(f, d);
+    if (d.predrawsDepth) {
+      v.add(d.depthPreDraw);
+      key[d.depthPreDraw] = blendedKey(d.renderLayer - 0x8000, depth, 0);
+    }
+    v.add(d);
+    key[d] = _alphaKey(d, depth);
+  }
+  for (final o in others) {
+    v.add(o.$2);
+    key[o.$2] = o.$1;
+  }
   msvcSort(v, (a, b) => key[a]! < key[b]!);
   return v;
 }
