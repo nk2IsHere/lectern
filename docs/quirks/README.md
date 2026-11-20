@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-161 entries.
+162 entries.
 
 ## ep101
 
@@ -241,6 +241,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 
 | Id | Kind | Where | What |
 |---|---|---|---|
+| [Q-ui-reticle-empty-noun-box](Q-ui-reticle-empty-noun-box.md) | faithful | S2, the reticle (ui_reticle_textNoun) after a name was shown, when the pointer flickers across a target; Ep202 adv_beaconTownDamaged, the leap to Lukas's prompt on HorseLukas | The reticle's name box can show empty beside an in-world prompt |
 | [Q-ui-reticle-verb-highlight-sticks](Q-ui-reticle-verb-highlight-sticks.md) | faithful | Reticle verb labels (e.g. Ep102 sorenCourtyard) | Reticle verb labels stay yellow after the reticle moves to another verb |
 | [Q-ui-s2-crafting-item-sizes](Q-ui-s2-crafting-item-sizes.md) | faithful | S2 crafting (Ep201 BeaconTown's table: the pumpkin pie and the cake; CaveWonders' table: the torch) | S2's crafting table shows the egg small, and the result preview stands each item on end and spins it at its own size (a huge cake, a thick torch) |
 | [Q-ui-s2-episode-more-options](Q-ui-s2-episode-more-options.md) | faithful | S2 Episode Select (Menu_Episodes.lua), the legend under the carousel | S2's episode select shows "More Options" only for the episode the slot's latest save is in |
