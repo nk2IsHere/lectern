@@ -9,7 +9,7 @@ Proven-faithful behaviour and deliberate changes are [quirks](../quirks/README.m
 One file per entry: `KD-<area>-<slug>.md`, with frontmatter (`id`, `title`, `where`, `size`, `added`, `evidence`) and three short sections: **Difference**, **Evidence**, **Status**; at most 30 lines.
 Ids never change and are never reused.
 
-21 entries.
+22 entries.
 
 ## ep104
 
@@ -60,6 +60,12 @@ Ids never change and are never reused.
 | [KD-ep201-fast-shader-form](KD-ep201-fast-shader-form.md) | S2, every scene (measured in Ep201 adv_orderHallTreasureRoom201, set A1 and the first choice) | S2's shaders run in the fast form, a level off the exact translation on a few pixels | under 0.25 % of a frame's pixels, almost all by 1–2 levels |
 | [KD-ep201-mover-same-priority-clip-weight](KD-ep201-mover-same-priority-clip-weight.md) | Ep201 adv_seaTempleInterior, env_seaTempleInterior_cs_whoRuns_2 −0.5–2.61 s (Petra's turn clip and idle clip, both priority 11) | A clip mover shares its priority's weight with a moverless clip in Minecraft2.exe; the port gives it the whole weight | Petra half way (up to 2 m) from her place in the exe, at the clip's place in the port, for the clips' 0.5 s fade |
 | [KD-ep201-scatter-loop-level](KD-ep201-scatter-loop-level.md) | Ep201 adv_caveWondersTunnels `sfx_Spider_scatter_lp` (dump 37 of the 2026-11-11 playtest); the 8 S2 scatterer events with 5.1 tracks, a 5.1 master with a stereo-mode PAN and a stereo input bus | S2's 5.1 scatter loops sound louder than FMOD 1.09 renders them | 8–11 dB per spawn on the loop alone; the playtest's window as a whole within about 1 dB |
+
+## ep202
+
+| Id | Where | Difference | Size |
+|---|---|---|---|
+| [KD-ep202-scene-open-loading-dark](KD-ep202-scene-open-loading-dark.md) | Ep202 adv_beaconTownRebuilt opened from adv_beaconTownDamaged (and the hub's open after Wonderland), debug-start runs at fixed 1/30 s | The exe shows a scene's first frames black with the loading icon and fades them in; the port draws the new scene at once | about 28 black frames and an 8-frame fade at the harness's pace; at play speed as long as the exe's load takes |
 
 ## lua
 
