@@ -163,7 +163,7 @@ void registerStyleTransitionSnap(SnapRegistry reg) =>
 /// time (the recap's `bg_beaconTown_cs_finishedFreebuild_4` in
 /// `env_previouslyOn_cs_beaconTown_4`: Nell's HappyDefault starts at its
 /// `HappyDefault:Start Transition`, 0.53 s before its key) [ORACLE2 ep202
-/// Previously On debug start].
+/// recap debug start].
 Iterable<StyleTransition> styleTransitionsOf(
   GameSession s,
   ChoreInst inst,
