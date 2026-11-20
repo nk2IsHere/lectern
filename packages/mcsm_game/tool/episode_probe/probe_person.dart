@@ -19,8 +19,34 @@ class _Person {
   /// Held keys and buttons: (release time, VK, posted code).
   final held = <(double, int, int)>[];
 
-  /// Uses made per agent (the least-used is aimed at first).
-  final used = <String, int>{};
+  /// The verb chosen for [target] (kept while its icon is aimed at).
+  (String, String)? verb;
+
+  /// Uses tried: an agent (`name`) and an agent's verb (`name#Verb`).
+  final tried = <String, int>{};
+
+  /// The dialog trigger being walked into, since when, and the walk keys
+  /// held for it.
+  String? walkTo;
+  var walkSince = 0.0;
+  final walkKeys = <int>{};
+  final walked = <String, int>{};
+
+  /// --person-keys: when the choice on screen showed, and the keys pressed
+  /// for it so far.
+  double? choiceAt;
+  var choiceKeys = 0;
+
+  /// A free build's click due once the pointer's move has reached the
+  /// game: (when, 0x1080 or 0x1081).
+  (double, int)? pendingClick;
+  var inBuild = false;
+
+  /// When the free walk last found nothing to try (noted every 10 s).
+  var idleNote = -1e9;
+
+  /// When the end screen's continue button showed.
+  double? endAt;
 }
 
 const _peekKeys = {'Up': 0x57, 'Down': 0x53, 'Left': 0x41, 'Right': 0x44};
@@ -29,6 +55,14 @@ const _opposite = {
   'Down': 'Up',
   'Left': 'Right',
   'Right': 'Left',
+};
+
+/// Reticle.lua's verb buttons by direction (kDefaultButtonAgentNames).
+const _verbIcons = {
+  'South': 'ui_reticle_icon1',
+  'East': 'ui_reticle_icon2',
+  'North': 'ui_reticle_icon3',
+  'West': 'ui_reticle_icon4',
 };
 
 /// The mouse's travel per frame while aiming (a quarter of the screen in
@@ -44,9 +78,228 @@ extension _ProbePerson on ProbeRun {
   /// A peek (Peek.lua): with an agent to use in view, the reticle is moved
   /// onto it and clicked; otherwise each shown direction's key (W, S, A,
   /// D) is pressed in turn once the view has been still for a second.
+  /// A free walk or station: after two still seconds the reticle is moved
+  /// onto the least-tried dot on screen; once it selects it, the
+  /// least-tried verb is clicked (the dot itself for one verb, its icon
+  /// for more); with no dot left to try, Jesse is walked by W, A, S and D
+  /// into the nearest enabled dialog trigger, steered by where a step
+  /// toward it lands on the screen.
   void _personStep() {
     final p = person;
-    p.held.removeWhere((h) {
+    _personRelease();
+    // A fight is --combat's (with _personApproach for the walking).
+    if (p.held.isNotEmpty || (combat && combatSince >= 0)) return;
+    final r = lua(_personLua);
+    final f = r.isEmpty ? const <String>[] : '${r.first}'.split('|');
+    if (f.length < 11) {
+      _personStopWalk();
+      p.target = null;
+      return;
+    }
+    final mode = f[0];
+    if (mode == 'Menu') {
+      _personStopWalk();
+      _personEndScreen();
+      return;
+    }
+    if (mode == 'FreeBuild') {
+      _personStopWalk();
+      p.inBuild = true;
+      _personBuild();
+      return;
+    }
+    if (p.inBuild) {
+      // The build's tries and demonstration start afresh at the next one.
+      p
+        ..inBuild = false
+        ..pendingClick = null;
+      lua('MCSM_PB = nil');
+    }
+    if (mode == 'Crafting') {
+      _personStopWalk();
+      _personCraft();
+      return;
+    }
+    if (mode == 'Dialog' && personKeys) {
+      _personKeyChoice();
+      return;
+    }
+    final useables = f[4].isEmpty ? const <String>[] : f[4].split(',');
+    final selected = f[5];
+    final hidden = f[6] == 'true';
+    final verbs = [
+      for (final v in f[7].isEmpty ? const <String>[] : f[7].split(','))
+        if (v.lastIndexOf('~') case final i when i > 0)
+          (v.substring(0, i), v.substring(i + 1)),
+    ];
+    p
+      ..choiceAt = null
+      ..choiceKeys = 0;
+    if (mode == 'Peek') {
+      _personStopWalk();
+      _personPeek(f, useables, selected, hidden);
+      return;
+    }
+    p.stillSince = null;
+    final free = f[8] == 'true' && f[9] != 'true';
+    if (!free || exchangePlaying() || qteShowing()) {
+      _personStopWalk();
+      p.target = null;
+      return;
+    }
+    if (t - p.lastAct < 2 || t - progress < 2) return;
+    if (p.walkTo != null) {
+      _personWalk();
+      return;
+    }
+    // The dots to try: on the screen first, then those the camera has to
+    // be turned to (or Jesse walked toward).
+    final onScreen = _onScreen(useables);
+    final cands = [
+      ...onScreen,
+      for (final u in useables)
+        if (!onScreen.contains(u) && agentScreenPos(s, u) != null) u,
+    ]..removeWhere((u) => (p.tried[u] ?? 0) >= 3 || _avoided(u));
+    if (cands.isEmpty) {
+      _personStartWalk();
+      if (p.walkTo == null && t - p.idleNote > 10) {
+        p.idleNote = t;
+        marks.add(
+          '${t.toStringAsFixed(2)} person: nothing to try '
+          '(dots ${useables.join(' ')}; tried ${[for (final u in useables) p.tried[u] ?? 0]})',
+        );
+      }
+      return;
+    }
+    _personUse(cands, onScreen, selected, hidden, verbs);
+  }
+
+  /// --person-keys: a choice on screen taken with the keyboard alone, as
+  /// DIALOG.imap allows: 1.5 s after it shows, Down (DialogChoices.lua's
+  /// Buttons_OnDown moves the selection), then Enter (Dialog_OnButtonEnter
+  /// presses the selected button).
+  void _personKeyChoice() {
+    final p = person;
+    if (!choicesUp) return;
+    p.choiceAt ??= t;
+    if (t - p.choiceAt! < 1.5 || t - p.lastAct < 0.5) return;
+    if (p.choiceKeys == 0) {
+      marks.add('${t.toStringAsFixed(2)} person: choice key Down');
+      _personPress(0x28, 0.1);
+      p.choiceKeys = 1;
+    } else if (p.choiceKeys == 1) {
+      marks.add('${t.toStringAsFixed(2)} person: choice key Enter');
+      _personPress(0x0d, 0.1);
+      p.choiceKeys = 2;
+    } else if (t - p.lastAct > 3) {
+      // Nothing taken: try again from Down.
+      p.choiceKeys = 0;
+    }
+  }
+
+  /// The end of the episode's stats screen: its continue button (the one
+  /// whose command is Menu_Stats_EndEpisodeContinue) clicked two seconds
+  /// after the closing credits have ended.
+  void _personEndScreen() {
+    final p = person;
+    final r = lua(
+      'if not rawget(_G, "Credits_IsPlaying") or Credits_IsPlaying() then return "" end '
+      'for _, n in ipairs({"ui_stats_buttonCTA", "ui_stats_buttonShare", '
+      '"ui_stats_buttonBranchContinue"}) do '
+      'if AgentExists(n) and not AgentIsHidden(n) and string.find(tostring('
+      'AgentGetProperty(n, "Button - Command")), "EndEpisodeContinue", 1, true) '
+      'then return n end end return ""',
+    );
+    final b = r.isEmpty ? '' : '${r.first}';
+    if (b.isEmpty) {
+      p.endAt = null;
+      return;
+    }
+    p.endAt ??= t;
+    if (t - p.endAt! < 2 || t - p.lastAct < 3) return;
+    final at = agentScreenPos(s, b);
+    if (at == null) return;
+    marks.add('${t.toStringAsFixed(2)} person: click $b');
+    _personClickAt(at.$1, at.$2);
+  }
+
+  /// A free build by mouse ([_personBuildLua]'s steps): an inventory
+  /// button or the done button clicked; a face pointed at (its move event
+  /// puts Build.lua's preview there), then clicked 0.3 s later; a wrong
+  /// block pointed at and right-clicked (Build.imap's MouseR removes it).
+  void _personBuild() {
+    final p = person;
+    if (p.pendingClick case final c?) {
+      if (t < c.$1) return;
+      p.pendingClick = null;
+      final code = c.$2;
+      final at = s.controls.cursor;
+      marks.add(
+        '${t.toStringAsFixed(2)} person: build ${code == 0x1081 ? 'right ' : ''}click',
+      );
+      s.controls.keysDown.add(code == 0x1081 ? 2 : 1);
+      s.post(InputEvent(code, 0, x: at.x, y: at.y, agent: s.pick(at.x, at.y)));
+      p.held.add((t + 0.1, code == 0x1081 ? 2 : 1, code));
+      p.lastAct = t;
+      return;
+    }
+    if (t - p.lastAct < 0.8) return;
+    final r = lua(_personBuildLua);
+    final v = r.isEmpty ? '' : '${r.first}';
+    final i = v.indexOf('=');
+    if (i < 0) return;
+    final kind = v.substring(0, i), arg = v.substring(i + 1);
+    marks.add('${t.toStringAsFixed(2)} person: build $kind $arg');
+    if (kind == 'icon' || kind == 'done') {
+      final at = agentScreenPos(s, arg);
+      if (at != null) _personClickAt(at.$1, at.$2);
+      return;
+    }
+    final xy = arg.split(',').map(double.parse).toList();
+    s.controls.hostCursor = (x: xy[0], y: xy[1]);
+    s.post(InputEvent(0x310, 0, x: xy[0], y: xy[1]));
+    p
+      ..pendingClick = (t + 0.3, kind == 'remove' ? 0x1081 : 0x1080)
+      ..lastAct = t;
+  }
+
+  /// A crafting table by mouse: each step a click on the agent
+  /// [_personCraftLua] names, the pointer moved onto it first (the table
+  /// shows the cursor and does not re-centre it); 0.8 s apart (the
+  /// table ignores a click within 0.5 s of the last).
+  void _personCraft() {
+    final p = person;
+    if (t - p.lastAct < 0.8) return;
+    final r = lua(_personCraftLua);
+    final v = r.isEmpty ? '' : '${r.first}';
+    final i = v.indexOf('=');
+    if (i < 0) return;
+    final agent = v.substring(i + 1);
+    final at = agentScreenPos(s, agent);
+    if (at == null) return;
+    marks.add(
+      '${t.toStringAsFixed(2)} person: craft ${v.substring(0, i)} $agent',
+    );
+    _personClickAt(at.$1, at.$2);
+  }
+
+  /// The pointer moved to (x, y) (its move event) and clicked there.
+  void _personClickAt(double x, double y) {
+    s.controls.hostCursor = (x: x, y: y);
+    s.post(InputEvent(0x310, 0, x: x, y: y));
+    _personClick(at: (x: x, y: y));
+  }
+
+  /// [useables] whose Selectable box centre is on the screen.
+  List<String> _onScreen(List<String> useables) => [
+    for (final u in useables)
+      if (agentScreenPos(s, u) case final q?
+          when q.$1 > 0 && q.$1 < 1 && q.$2 > 0 && q.$2 < 1)
+        u,
+  ];
+
+  void _personRelease() {
+    person.held.removeWhere((h) {
       if (t < h.$1) return false;
       s.controls.keysDown.remove(h.$2);
       final c = s.controls.cursor;
@@ -61,48 +314,26 @@ extension _ProbePerson on ProbeRun {
       );
       return true;
     });
-    if (p.held.isNotEmpty) return;
-    final r = lua(
-      'local m = Game_GetMode() if m == nil then return "" end '
-      'local u = {} for _, a in ipairs(ReticleSelection_GetUseables() or {}) '
-      'do if a.dot and a.dot.valid then u[#u + 1] = AgentGetName(a) end end '
-      'local d = {} if m == eModePeek then '
-      'for _, k in ipairs({"Up", "Down", "Left", "Right"}) do '
-      'if AgentGetProperty("logic_peek", "Peek - Chore " .. k) then '
-      'd[#d + 1] = k end end end '
-      'local sel = Reticle_GetSelectedAgent() '
-      'return m.name .. "|" .. tostring(m == eModePeek and Peek_IsTransitioning()) '
-      '.. "|" .. tostring(m == eModePeek and Peek_IsPeeking()) '
-      '.. "|" .. table.concat(d, ",") .. "|" .. table.concat(u, ",") .. "|" '
-      '.. (sel and AgentGetName(sel) or "") .. "|" '
-      '.. tostring(Reticle_IsPointerHidden())',
-    );
-    final f = r.isEmpty ? const <String>[] : '${r.first}'.split('|');
-    if (f.length < 7 || f[0] != 'Peek') {
-      p
-        ..target = null
-        ..stillSince = null;
-      return;
-    }
+  }
+
+  void _personPeek(
+    List<String> f,
+    List<String> useables,
+    String selected,
+    bool hidden,
+  ) {
+    final p = person;
     final moving = f[1] == 'true', away = f[2] == 'true';
     final dirs = f[3].isEmpty ? const <String>[] : f[3].split(',');
-    final useables = f[4].isEmpty ? const <String>[] : f[4].split(',');
-    final selected = f[5];
-    final hidden = f[6] == 'true';
     if (moving) {
       p.stillSince = null;
       return;
     }
     final still = p.stillSince ??= t;
     // An agent to use in view: the reticle onto it, then a click.
-    final onScreen = [
-      for (final u in useables)
-        if (agentScreenPos(s, u) case final q?
-            when q.$1 > 0 && q.$1 < 1 && q.$2 > 0 && q.$2 < 1)
-          u,
-    ];
+    final onScreen = _onScreen(useables);
     if (onScreen.isNotEmpty && !hidden) {
-      onScreen.sort((a, b) => (p.used[a] ?? 0).compareTo(p.used[b] ?? 0));
+      onScreen.sort((a, b) => (p.tried[a] ?? 0).compareTo(p.tried[b] ?? 0));
       final target = p.target != null && onScreen.contains(p.target)
           ? p.target!
           : onScreen.first;
@@ -113,12 +344,40 @@ extension _ProbePerson on ProbeRun {
         marks.add('${t.toStringAsFixed(2)} person: aim at $target');
       }
       if (selected == target && t - p.lastAct > 0.5) {
-        p.used[target] = (p.used[target] ?? 0) + 1;
+        p.tried[target] = (p.tried[target] ?? 0) + 1;
         marks.add('${t.toStringAsFixed(2)} person: click $target');
         _personClick();
         return;
       }
       _personAim(target);
+      return;
+    }
+    // --prefer's next peek step ("peek[@scene]:<Direction>" or ":Select").
+    final want = _personPrefer();
+    final peekWant = want?.$1 == 'peek' ? want!.$2 : null;
+    if (peekWant != null && t - still > 1.0 && t - p.lastAct > 1.0) {
+      if (peekWant == 'Select' && f[10].isNotEmpty) {
+        prefer.removeAt(0);
+        marks.add('${t.toStringAsFixed(2)} person: click for ${f[10]}');
+        _personClick();
+        return;
+      }
+      if (dirs.contains(peekWant) && !away) {
+        prefer.removeAt(0);
+        p.last = peekWant;
+        marks.add('${t.toStringAsFixed(2)} person: peek key $peekWant');
+        _personPress(_peekKeys[peekWant]!, 0.15);
+        return;
+      }
+    }
+    // A view with its own dialog (a big choice: the hub's Petra or Lukas):
+    // a click, which the left button's Confirm (0x300) makes Peek_OnSelect.
+    if (peekWant == null &&
+        f[10].isNotEmpty &&
+        t - still > 1.5 &&
+        t - p.lastAct > 1.5) {
+      marks.add('${t.toStringAsFixed(2)} person: click for ${f[10]}');
+      _personClick();
       return;
     }
     // Nothing to use: after a second still, back to the middle with the
@@ -134,6 +393,291 @@ extension _ProbePerson on ProbeRun {
     _personPress(_peekKeys[d]!, 0.15);
   }
 
+  /// A free walk's or station's use: the reticle onto [onScreen]'s
+  /// least-tried agent; once selected, its least-tried verb clicked.
+  void _personUse(
+    List<String> cands,
+    List<String> onScreen,
+    String selected,
+    bool hidden,
+    List<(String, String)> verbs,
+  ) {
+    final p = person;
+    var target = p.target;
+    final want = _personPrefer();
+    if (want != null && cands.contains(want.$1) && target != want.$1) {
+      target = p.target = want.$1;
+      p
+        ..aimSince = t
+        ..verb = null;
+      marks.add('${t.toStringAsFixed(2)} person: aim at $target (prefer)');
+    }
+    if (target == null || !cands.contains(target)) {
+      // The least-tried, a dot on the screen before one off it.
+      int rank(String a) =>
+          (p.tried[a] ?? 0) * 2 + (onScreen.contains(a) ? 0 : 1);
+      cands.sort((a, b) => rank(a).compareTo(rank(b)));
+      target = p.target = cands.first;
+      p
+        ..aimSince = t
+        ..verb = null;
+      marks.add('${t.toStringAsFixed(2)} person: aim at $target');
+    }
+    if (selected != target || hidden) {
+      // Off the screen: the reticle pushed toward it (the pan camera
+      // turns), after 2.5 s Jesse walked toward it too; given up after 3 s
+      // on the screen, or 8 s in all.
+      final on = onScreen.contains(target);
+      if ((on && t - p.aimSince > 3) || t - p.aimSince > 8) {
+        _personStopWalk();
+        p.tried[target] = (p.tried[target] ?? 0) + 1;
+        p.target = null;
+        marks.add('${t.toStringAsFixed(2)} person: gave up aiming at $target');
+        return;
+      }
+      if (on) {
+        _personStopWalk();
+        _personAim(target);
+        return;
+      }
+      final at = agentScreenPos(s, target);
+      if (at != null) {
+        _personAimAt(at.$1.clamp(0.02, 0.98), at.$2.clamp(0.02, 0.98));
+      }
+      if (t - p.aimSince > 2.5) {
+        _personSteer('AgentGetWorldPos(AgentFind("$target"))', reach: 1.5);
+      }
+      return;
+    }
+    _personStopWalk();
+    final wantVerb = want != null && want.$1 == target ? want.$2 : null;
+    if (want != null && want.$1 == target) prefer.removeAt(0);
+    if (verbs.length <= 1) {
+      final key = '$target#${verbs.firstOrNull?.$1}';
+      p.tried[target] = (p.tried[target] ?? 0) + 1;
+      p.tried[key] = (p.tried[key] ?? 0) + 1;
+      p.target = null;
+      marks.add('${t.toStringAsFixed(2)} person: click $key');
+      _personClick();
+      return;
+    }
+    // Several verbs: the least-tried one's icon, aimed at, then clicked.
+    var pick = verbs.first;
+    for (final v in verbs) {
+      if ((p.tried['$target#${v.$1}'] ?? 0) <
+          (p.tried['$target#${pick.$1}'] ?? 0)) {
+        pick = v;
+      }
+    }
+    for (final v in verbs) {
+      if (wantVerb != null && v.$1.toLowerCase() == wantVerb.toLowerCase()) {
+        pick = v;
+      }
+    }
+    if (p.verb case final v? when verbs.contains(v)) pick = v;
+    p.verb = pick;
+    final icon = _verbIcons[pick.$2];
+    if (icon == null) return;
+    // Where the icon is (its logical screen position) and whether the
+    // reticle is on it, as Reticle_OnMouseLDown tests
+    // (AgentAtLogicalScreenPos at the reticle).
+    final r = lua(
+      'local i = AgentFind("$icon") if not i then return "" end '
+      'local p = AgentGetLogicalScreenPos(i) '
+      'local u = AgentAtLogicalScreenPos(ReticleController_GetScreenPos()) '
+      'return string.format("%.5f,%.5f,%s", p.x, p.y, '
+      'tostring(u ~= nil and AgentGetName(u) == "$icon"))',
+    );
+    final v = r.isEmpty ? const <String>[] : '${r.first}'.split(',');
+    if (v.length != 3) return;
+    if (v[2] == 'true') {
+      final key = '$target#${pick.$1}';
+      p.tried[target] = (p.tried[target] ?? 0) + 1;
+      p.tried[key] = (p.tried[key] ?? 0) + 1;
+      p.target = null;
+      p.verb = null;
+      marks.add('${t.toStringAsFixed(2)} person: click $key ($icon)');
+      _personClick();
+      return;
+    }
+    final ix = double.parse(v[0]), iy = double.parse(v[1]);
+    // The icon off the screen (the dot at its edge): Jesse walked toward
+    // the agent until it is in reach of the reticle, as a person steps
+    // closer to see it.
+    final off = ix < 0.04 || ix > 0.96 || iy < 0.08 || iy > 0.92;
+    if (off && t - p.aimSince < 12) {
+      _personSteer('AgentGetWorldPos(AgentFind("$target"))', reach: 1.0);
+      _personAimAt(ix.clamp(0.04, 0.96), iy.clamp(0.08, 0.92));
+      return;
+    }
+    _personStopWalk();
+    // The verb not reached in seven seconds: tried, the next one.
+    if (t - p.aimSince > (off ? 12 : 7)) {
+      p.tried[target] = (p.tried[target] ?? 0) + 1;
+      p.tried['$target#${pick.$1}'] = (p.tried['$target#${pick.$1}'] ?? 0) + 1;
+      p
+        ..target = null
+        ..verb = null;
+      marks.add('${t.toStringAsFixed(2)} person: gave up the verb ${pick.$1}');
+      return;
+    }
+    _personAimAt(ix, iy);
+  }
+
+  /// --prefer's next entry as (agent, verb) while its scene (`@scene`)
+  /// is open; a peek's entry is `peek`.
+  (String, String?)? _personPrefer() {
+    if (prefer.isEmpty) return null;
+    var (agent, verb) = prefer.first;
+    final at = agent.indexOf('@');
+    if (at >= 0) {
+      final scene = agent.substring(at + 1);
+      final open = lua('return tostring(SceneIsActive("$scene.scene"))');
+      if (open.isEmpty || open.first != 'true') return null;
+      agent = agent.substring(0, at);
+    }
+    return (agent, verb);
+  }
+
+  /// The game's reticle position (the cursor without one).
+  (double, double) _reticlePos() {
+    final r = lua(
+      'local p = ReticleController_GetScreenPos() '
+      'return string.format("%.5f,%.5f", p.x, p.y)',
+    );
+    final v = r.isEmpty ? null : '${r.first}'.split(',');
+    if (v == null || v.length != 2) {
+      return (s.controls.cursor.x, s.controls.cursor.y);
+    }
+    return (double.parse(v[0]), double.parse(v[1]));
+  }
+
+  void _personStartWalk() {
+    final p = person;
+    final r = lua(_personTriggersLua);
+    final list = r.isEmpty ? '' : '${r.first}';
+    // A dialog trigger before an agent (an agent counts double), the
+    // --prefer'd agent first of all; each at most twice.
+    final want = _personPrefer()?.$1;
+    String? best;
+    var bestN = 1 << 30;
+    for (final e in list.split(';')) {
+      final i = e.indexOf('=');
+      if (i < 0) continue;
+      final n = e.substring(0, i);
+      final agent = n.startsWith('@');
+      if (agent && _avoided(n.substring(1))) continue;
+      final k = (p.walked[n] ?? 0) * 2 + (agent ? 1 : 0);
+      if (agent && n.substring(1) == want && (p.walked[n] ?? 0) < 2) {
+        best = e;
+        bestN = 0;
+        break;
+      }
+      if (k < bestN) {
+        bestN = k;
+        best = e;
+      }
+    }
+    if (best == null || bestN >= 4) return;
+    bestN = p.walked[best.substring(0, best.indexOf('='))] ?? 0;
+    p
+      ..walkTo = best
+      ..walkSince = t;
+    final name = best.substring(0, best.indexOf('='));
+    p.walked[name] = bestN + 1;
+    marks.add('${t.toStringAsFixed(2)} person: walk to $name');
+  }
+
+  /// One frame of the walk into the trigger: [_personSteer]; done there,
+  /// after 8 s, or when it can't be steered.
+  void _personWalk() {
+    final p = person;
+    final e = p.walkTo!;
+    final xyz = e.substring(e.indexOf('=') + 1).split(',');
+    final ok = _personSteer(
+      'Vector(${xyz[0]}, ${xyz[1]}, ${xyz[2]})',
+      reach: e.startsWith('@') ? 1.5 : 0.5,
+    );
+    if (!ok || t - p.walkSince > 8) {
+      _personStopWalk();
+      p.lastAct = t;
+    }
+  }
+
+  /// --person in a fight (with --combat): out of a sword's reach of the
+  /// active target, Jesse walked toward it by [_personSteer] (S2's
+  /// ranged strays keep their distance).
+  void _personApproach() {
+    final ok = _personSteer(
+      '(function() local j = Game_GetPlayer() '
+      'if not j or Game_ModeIsOnStack(eModeQTE) '
+      'or not AgentHasProperty(j, "Combat Character - Active Target") then return nil end '
+      'local n = AgentGetProperty(j, "Combat Character - Active Target") '
+      'local a = n and n ~= "" and AgentFind(n) '
+      'return a and AgentGetWorldPos(a) end)()',
+      reach: 2.2,
+    );
+    if (!ok) _personStopWalk();
+  }
+
+  /// Holds the walk keys whose screen direction a step from Jesse toward
+  /// [where] (a Lua expression for a world position, or nil) takes: W up
+  /// the screen, S down, A left, D right, two at once on a diagonal.
+  /// False when there is nowhere to go or Jesse is within [reach] metres.
+  bool _personSteer(String where, {required double reach}) {
+    final p = person;
+    final r = lua(
+      'local w = $where '
+      'local p = Game_GetPlayer() local cam = SceneGetCamera(Game_GetScene()) '
+      'if not w or not p or not cam then return "" end '
+      'local pp = AgentGetWorldPos(p) '
+      'local d = Vector(w.x - pp.x, 0, w.z - pp.z) '
+      'local l = VectorLength(d) if l < $reach then return "" end '
+      'local q = Vector(pp.x + d.x * 0.6 / l, pp.y, pp.z + d.z * 0.6 / l) '
+      'local a = CameraGetScreenPosFromWorldPos(cam, pp) '
+      'local b = CameraGetScreenPosFromWorldPos(cam, q) '
+      'if not a or not b then return "" end '
+      'return string.format("%.5f,%.5f", b.x - a.x, b.y - a.y)',
+    );
+    final v = r.isEmpty ? '' : '${r.first}';
+    if (v.isEmpty) return false;
+    final d = v.split(',').map(double.parse).toList();
+    final len = d[0] * d[0] + d[1] * d[1];
+    if (len <= 0) return false;
+    final n = 0.38 * math.sqrt(len);
+    final want = {
+      if (d[1] < -n) 0x57,
+      if (d[1] > n) 0x53,
+      if (d[0] < -n) 0x41,
+      if (d[0] > n) 0x44,
+    };
+    for (final k in [...p.walkKeys]) {
+      if (!want.contains(k)) {
+        p.walkKeys.remove(k);
+        s.controls.keysDown.remove(k);
+        s.post(InputEvent(k, 1));
+      }
+    }
+    for (final k in want) {
+      if (p.walkKeys.add(k)) {
+        s.controls.keysDown.add(k);
+        s.post(InputEvent(k, 0));
+      }
+    }
+    return true;
+  }
+
+  void _personStopWalk() {
+    final p = person;
+    for (final k in p.walkKeys) {
+      s.controls.keysDown.remove(k);
+      s.post(InputEvent(k, 1));
+    }
+    p
+      ..walkKeys.clear()
+      ..walkTo = null;
+  }
+
   void _personPress(int vk, double hold) {
     final p = person;
     s.controls.keysDown.add(vk);
@@ -142,28 +686,35 @@ extension _ProbePerson on ProbeRun {
     p.lastAct = t;
   }
 
-  /// The left button down at the cursor, up 0.1 s later (VK_LBUTTON held).
-  void _personClick() {
+  /// The left button down at the cursor (or [at], where the pointer was
+  /// just moved), up 0.1 s later (VK_LBUTTON held).
+  void _personClick({({double x, double y})? at}) {
     final p = person;
-    final c = s.controls.cursor;
+    final c = at ?? s.controls.cursor;
     s.controls.keysDown.add(1);
     s.post(InputEvent(0x1080, 0, x: c.x, y: c.y, agent: s.pick(c.x, c.y)));
     p.held.add((t + 0.1, 1, 0x1080));
     p.lastAct = t;
   }
 
-  /// One frame of mouse travel toward [agent]: the host cursor moved by at
-  /// most [_aimStep] toward the travel that puts the game's reticle on it,
-  /// with the move event the window posts.
+  /// One frame of mouse travel toward [agent] ([_personAimAt] its screen
+  /// position).
   void _personAim(String agent) {
-    final to = aimCursorAt(s, agent);
-    if (to == null) return;
+    final at = agentScreenPos(s, agent);
+    if (at != null) _personAimAt(at.$1, at.$2);
+  }
+
+  /// One frame of mouse travel toward putting the game's reticle on
+  /// (x, y): the host cursor moved by at most [_aimStep], with the move
+  /// event the window posts.
+  void _personAimAt(double x, double y) {
+    final (ax, ay) = _reticlePos();
     final c = s.controls.cursor;
-    final dx = (to.x - c.x).clamp(-_aimStep, _aimStep);
-    final dy = (to.y - c.y).clamp(-_aimStep, _aimStep);
+    final dx = (x - ax).clamp(-_aimStep, _aimStep);
+    final dy = (y - ay).clamp(-_aimStep, _aimStep);
     if (dx.abs() < 1e-4 && dy.abs() < 1e-4) return;
-    final x = c.x + dx, y = c.y + dy;
-    s.controls.hostCursor = (x: x, y: y);
-    s.post(InputEvent(0x310, 0, x: x, y: y));
+    final nx = c.x + dx, ny = c.y + dy;
+    s.controls.hostCursor = (x: nx, y: ny);
+    s.post(InputEvent(0x310, 0, x: nx, y: ny));
   }
 }

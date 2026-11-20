@@ -38,7 +38,7 @@ extension _ProbeDrive on ProbeRun {
     // Chored movement (ChoredMovement.lua: Jesse moves along a chore
     // while a direction relative to the camera is held): hold W, D, S or
     // A in turn until the chore's time advances.
-    if (freewalk != null) {
+    if (freewalk != null || personOn) {
       final r = lua(
         'local c = ChoredMovement_IsActive and ChoredMovement_IsActive() '
         'and Game_IsPlayMode() '
@@ -95,7 +95,9 @@ extension _ProbeDrive on ProbeRun {
         // S2's ranged enemies (Ep202's strays) keep their distance: out of a
         // sword's reach of the active target, path towards it each second,
         // as a player closes in.
-        if (t - lastApproach >= 1) {
+        if (personOn) {
+          _personApproach();
+        } else if (t - lastApproach >= 1) {
           lastApproach = t;
           lua(approachLua);
         }
@@ -114,7 +116,7 @@ extension _ProbeDrive on ProbeRun {
   void _deathPress() {
     // Death.lua's screen: Enter (Death.imap → Death_OnButtonPress, which
     // reloads the last checkpoint through SaveLoad_AutoLoad).
-    if (freewalk != null && !replaying) {
+    if ((freewalk != null || personOn) && !replaying) {
       final t = s.runtime.time;
       final r = lua(
         'return tostring(Death_InProgress ~= nil and Death_InProgress() '
@@ -142,7 +144,7 @@ extension _ProbeDrive on ProbeRun {
     // first button: a click on it, as a mouse player does (the keyboard has
     // no key for it in WidgetInputHandler.imap).
     var popupSince = this.popupSince;
-    if (freewalk != null && !replaying) {
+    if ((freewalk != null || personOn) && !replaying) {
       final t = s.runtime.time;
       if (t - lastPopupCheck >= 0.5) {
         lastPopupCheck = t;
@@ -248,7 +250,7 @@ extension _ProbeDrive on ProbeRun {
     // Script" Chase_Move, A/D move Jesse sideways): steer clear of the
     // enabled fail triggers ahead (Ep108's lava race: lava falls and the
     // hopscotch's missing stones), toward the nearest free lane.
-    if (freewalk != null && !replaying) {
+    if ((freewalk != null || personOn) && !replaying) {
       final t = s.runtime.time;
       if (t - lastSteer >= 0.1) {
         lastSteer = t;

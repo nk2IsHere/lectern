@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:mcsm_flow/mcsm_flow.dart' show DlgChoiceEntry, ExchangeNode;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'probe_lua.dart';
@@ -10,6 +11,7 @@ part 'probe_human.dart';
 part 'probe_log.dart';
 part 'probe_out.dart';
 part 'probe_person.dart';
+part 'probe_person_lua.dart';
 part 'probe_watch.dart';
 
 /// One probe run: the options, the game and what the driver keeps between
@@ -85,7 +87,7 @@ class ProbeRun {
   /// Choice rounds shown so far (a new round can follow a taken one in
   /// the same frame).
   var choiceRound = 0;
-  late final bool watchdogOn, pauseOn, humanOn, personOn;
+  late final bool watchdogOn, pauseOn, humanOn, personOn, personKeys;
   late final String? savesDir;
   late final int? untilOpens;
 
@@ -222,7 +224,8 @@ class ProbeRun {
     // can see, and choices clicked (probe_human.dart).
     humanOn = args.contains('--human');
     pauseOn = args.contains('--pause');
-    personOn = args.contains('--person');
+    personKeys = args.contains('--person-keys');
+    personOn = args.contains('--person') || personKeys;
     watchdogOn = humanOn || pauseOn || args.contains('--watchdog');
     untilOpens = int.tryParse(opt('until-opens') ?? '');
     final pilot = humanOn

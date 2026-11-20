@@ -19,7 +19,8 @@ dart run tool/episode_probe.dart <slice> <route.json> <outDir> [maxSeconds]
     [--freewalk[=s]] [--prefer=<agent>[@<scene>][:<verb>],…] [--avoid=<agent>[:<item>…],…]
     [--all-events]
     [--record=<route.jsonl[.gz]>] [--seed=<n>]
-    [--human] [--person] [--pause] [--watchdog] [--saves=<dir>] [--continue=<store>]
+    [--human] [--person] [--person-keys] [--pause] [--watchdog]
+    [--saves=<dir>] [--continue=<store>]
     [--until-opens=<n>]
 
 --human: play as a person does: the autopilot answers a struggle or QTE
@@ -33,7 +34,13 @@ drawn prompt, a choice, a free walk, a cutscene). --person: what
 device events only (pointer travel and its move event, the left button
 with the agent under the cursor, keys as their VKs): in a peek, an agent
 to use in view gets the reticle moved onto it and a click; otherwise each
-shown direction's key (W, S, A, D) is pressed in turn. --watchdog (on with
+shown direction's key (W, S, A, D) is pressed in turn. In a free walk or
+station the least-tried dot on screen is aimed at and its least-tried verb
+clicked (the dot for one verb, its icon for more); with none left, Jesse
+walks by W, A, S and D into the nearest enabled dialog trigger; a fight's
+approach (--combat) walks by the keys too. --person-keys: --person with
+choices taken by the keyboard alone (Down, then Enter), without --human.
+--watchdog (on with
 --human or --pause): stalls.txt lists where a player would be left
 waiting (nothing for 6 s outside a free walk, station, choice, drawn
 prompt or the pause menu), the shown camera within a metre of the origin,
