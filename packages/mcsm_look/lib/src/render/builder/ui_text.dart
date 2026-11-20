@@ -335,7 +335,8 @@ UiTextDraws? _textDraws(BuildFrame u, SceneAgent a, bool inScene) {
       final first = shadow ? 0 : shadowCount;
       final count = shadow ? shadowCount : glyphCount;
       if (count == 0) continue;
-      final draw = _draw(
+      _draws(
+        shadow ? shadows : glyphs,
         u,
         labels[di * 3 + 1 + si],
         shadow ? 'SceneSimple_Texture_AlphaOnly' : 'SceneSimple_Texture',
@@ -347,7 +348,6 @@ UiTextDraws? _textDraws(BuildFrame u, SceneAgent a, bool inScene) {
         sampler,
         inScene ? _worldTextState : _textState,
       );
-      if (draw != null) (shadow ? shadows : glyphs).add(draw);
     }
   }
   // Each inline image draws as a glyph page of its own texture, after the
@@ -363,7 +363,8 @@ UiTextDraws? _textDraws(BuildFrame u, SceneAgent a, bool inScene) {
       (false, shadowCount, quadCount - shadowCount),
     ]) {
       if (count == 0) continue;
-      final draw = _draw(
+      _draws(
+        shadow ? shadows : glyphs,
         u,
         '${a.name} ${shadow ? 'shadows' : 'glyphs'} $stem',
         shadow ? 'SceneSimple_Texture_AlphaOnly' : 'SceneSimple_Texture',
@@ -375,7 +376,6 @@ UiTextDraws? _textDraws(BuildFrame u, SceneAgent a, bool inScene) {
         sampler,
         inScene ? _worldTextState : _textState,
       );
-      if (draw != null) (shadow ? shadows : glyphs).add(draw);
     }
   }
   // Each draw last frame's again while it draws the same (its label is
@@ -644,7 +644,64 @@ int _byte(double c) => (c.clamp(0.0, 1.0) * 255 + 0.5).floor();
   return (b.buffer.asUint8List(), shadows);
 }
 
-DrawPlan? _draw(
+/// The text's quads [first]…[first] + [count] as draws of U16 indices: one
+/// draw while its vertices fit them, else draws of at most 16,384 quads,
+/// each over its own part of [vertices], so a long text (the closing
+/// credits' 937 lines) draws to its end; the exe's credits show their legal
+/// lines at the scroll's end [ORACLE2 ep202 Next Time On].
+void _draws(
+  List<DrawPlan> into,
+  BuildFrame u,
+  String label,
+  String effect,
+  Uint8List vertices,
+  int first,
+  int count,
+  Map<String, Uint8List> blocks,
+  TextureRef texture,
+  SamplerState sampler,
+  DrawState state,
+) {
+  if ((first + count) * 4 <= 0x10000) {
+    final d = _drawRange(
+      u,
+      label,
+      effect,
+      vertices,
+      first,
+      count,
+      blocks,
+      texture,
+      sampler,
+      state,
+    );
+    if (d != null) into.add(d);
+    return;
+  }
+  for (var q = first; q < first + count; q += _maxQuads) {
+    final n = math.min(_maxQuads, first + count - q);
+    // alloc: a view per part, only for a text past 16,384 quads.
+    final part = Uint8List.sublistView(vertices, q * 96, (q + n) * 96);
+    final d = _drawRange(
+      u,
+      label,
+      effect,
+      part,
+      0,
+      n,
+      blocks,
+      texture,
+      sampler,
+      state,
+    );
+    if (d != null) into.add(d);
+  }
+}
+
+/// Quads a draw of U16 indices reaches (four vertices each).
+const _maxQuads = 0x4000;
+
+DrawPlan? _drawRange(
   BuildFrame u,
   String label,
   String effect,
