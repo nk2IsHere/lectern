@@ -157,9 +157,13 @@ extension _PlayerStack on _PlayerAppState {
                 color: const Color(0xAA000000),
                 child: Text(
                   'speed ${widget.debug.speed.toStringAsFixed(widget.debug.speed == widget.debug.speed.roundToDouble() ? 0 : 1)}×',
+                  // The stack has no Material above it: without a decoration
+                  // of its own the text takes Flutter's fallback style, a
+                  // yellow double underline.
                   style: const TextStyle(
                     color: Color(0xFFFFD54F),
                     fontSize: 13,
+                    decoration: TextDecoration.none,
                   ),
                 ),
               ),
