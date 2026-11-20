@@ -179,7 +179,11 @@ void addPost(BuildFrame f) {
     blocks: {'BufferCamera': camFull, 'BufferPost': postFull},
     textures: {...dofTextures, 'Sampler_sPostInput0': PostDraws.tex(colour)},
   );
-  if (postColor != null) addWorldTexts(f, c.passes.last as RenderPassPlan);
+  if (postColor != null) {
+    final pass = c.passes.last as RenderPassPlan;
+    addWorldTexts(f, pass);
+    addAfterPostMeshes(f, pass);
+  }
   var resolved = _smaa(d, graded, camFull, sceneDepth);
   // At a render scale under 100 % the picture is scaled up to the view
   // here, after its anti-aliasing: the UI scenes draw at the view's own

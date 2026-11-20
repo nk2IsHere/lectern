@@ -315,6 +315,40 @@ void _draws(BuildFrame u, int k, String target, String depth) {
       .addAll(out);
 }
 
+/// The 3D view's `Render After Post-Effects` batches (render list 6) into
+/// [into], FX_PostColor's render pass, after its full-screen draw and the
+/// scene's texts: in the camera's view, sorted by the blended key, in the
+/// UI views' blended state against the scene's depth, so the depth of
+/// field, the glow and the grading leave them as drawn. The damaged town's
+/// in-world QTE prompt (`ui_quicktimeEventInWorld_promptLeft`, made in the
+/// game scene by QTE_UI_Init from a prop that sets the key) draws sharp and
+/// unbloomed under the cutscene's depth of field in Minecraft2.exe.
+/// [ORACLE2 ep202 Beacon Town Damaged, the final punch's Q prompt] [INF the
+/// pass and the order after the texts, as the scene's texts draw]
+void addAfterPostMeshes(BuildFrame f, RenderPassPlan into) {
+  List<double>? planes;
+  final keys = _flatKeys..clear(), draws = _flatDraws..clear();
+  for (final d in meshDraws(f)) {
+    if (!d.afterPost) continue;
+    // alloc: the planes once a frame, only while a list-6 batch is there.
+    planes ??= frustumPlanes(Float32List.sublistView(f.camera, 0, 64).toList());
+    if (!meshDrawInCameraView(d, planes)) continue;
+    final draw = meshDrawPlan(f, d, passType: 0, keep: 'afterPost');
+    if (draw == null) continue;
+    keys.add(meshBlendedKey(f, d).$1);
+    draws.add(_restated(draw, d));
+  }
+  if (draws.isEmpty) return;
+  final order = _order..clear();
+  for (var i = 0; i < keys.length; i++) {
+    order.add(i);
+  }
+  msvcSort(order, _keyLess);
+  for (var i = 0; i < order.length; i++) {
+    into.draws.add(draws[order[i]]);
+  }
+}
+
 /// One agent's items in one render list, and the call they were made in.
 final class _UiItems {
   final keys = KeptList<int>();

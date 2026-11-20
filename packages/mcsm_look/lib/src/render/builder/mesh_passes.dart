@@ -36,7 +36,9 @@ List<MeshDraw> _opaqueOf(BuildFrame f) {
   final draws = meshDraws(f), planes = _cameraPlanes(f);
   for (var i = 0; i < draws.length; i++) {
     final d = draws[i];
-    if (!d.translucent && meshDrawInCameraView(d, planes)) out.add(d);
+    if (!d.translucent && !d.afterPost && meshDrawInCameraView(d, planes)) {
+      out.add(d);
+    }
   }
   return _keptOpaque[f.source] = keptCopyOf(_keptOpaque[f.source], out);
 }
@@ -102,7 +104,7 @@ void addGBuffer(BuildFrame f) {
   }
 
   for (final d in meshDraws(f)) {
-    if (d.translucent) continue;
+    if (d.translucent || d.afterPost) continue;
     if (d.skinned || !d.viewCulled) {
       if (meshDrawInCameraView(d, _cameraPlanes(f))) records.add(d);
       continue;
@@ -143,7 +145,9 @@ void addMainPass(BuildFrame f) {
   final all = meshDraws(f), planes = _cameraPlanes(f);
   for (var i = 0; i < all.length; i++) {
     final d = all[i];
-    if (d.translucent && meshDrawInCameraView(d, planes)) blended.add(d);
+    if (d.translucent && !d.afterPost && meshDrawInCameraView(d, planes)) {
+      blended.add(d);
+    }
   }
   final particles = particleDraws(f);
   String program(MeshDraw d) =>

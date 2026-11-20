@@ -143,6 +143,16 @@ class MeshDraw {
     forceAlpha: _agent.forceAlpha,
   );
 
+  /// `Render After Post-Effects`: the batch draws in render list 6, after
+  /// the post effects, not in the G-buffer or the main pass
+  /// (post_passes.dart addAfterPostMeshes; formats/s2/frame.md "3D scene
+  /// texts").
+  late final bool afterPost = keyBool(
+    agent.keys,
+    'Render After Post-Effects',
+    false,
+  );
+
   /// Skinned: a mesh with bones whose batch has usage bit 1. A batch
   /// without it draws its own positions at the agent (the notification
   /// box's icons, their bone weights all zero, sit at the agent's origin).
