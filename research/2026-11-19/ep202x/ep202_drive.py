@@ -10,7 +10,10 @@ Ep202's additions, on stdout (EXPLORE=1 as there):
 - an agent prompt whose success runs ShootingGallery_Failure (a friendly
   target of the shooting gallery) or whose agent is not selectable (a downed
   target) is left alone, as a player leaves it (mcsm_game's autopilot does
-  the same)."""
+  the same);
+- each agent prompt shown waits its own 8 frames (a table by prompt), so
+  the gallery's overlapping targets are each shot in turn, 15 frames apart;
+  one shared wait was reset by every other target shown at the time."""
 import os
 import sys
 
@@ -42,7 +45,12 @@ NEW_TAKE = ('local tx = tostring(AgentGetProperty("ui_dialog_mouse" .. cb, "Text
             + OLD_TAKE)
 
 src = open(REST).read()
-for old, new in ((OLD_RPICK_END, NEW_RPICK_END), (OLD_PROMPT, NEW_PROMPT), (OLD_CHOICE, NEW_CHOICE), (OLD_TAKE, NEW_TAKE)):
+OLD_AWAIT = 'if id ~= S2CW_AP then S2CW_AP = id S2CW_AS = f elseif f >= S2CW_AS + 8 then '
+NEW_AWAIT = ('S2CW_AT = S2CW_AT or {} if not S2CW_AT[id] then S2CW_AT[id] = f '
+             'elseif f >= S2CW_AT[id] + 8 and f >= S2CW_QL + 15 then ')
+
+for old, new in ((OLD_RPICK_END, NEW_RPICK_END), (OLD_PROMPT, NEW_PROMPT), (OLD_CHOICE, NEW_CHOICE), (OLD_TAKE, NEW_TAKE),
+                 (OLD_AWAIT, NEW_AWAIT)):
     if src.count(old) != 1:
         sys.exit('ep202_drive: rest_drive.py changed: %r' % old[:40])
     src = src.replace(old, new)
