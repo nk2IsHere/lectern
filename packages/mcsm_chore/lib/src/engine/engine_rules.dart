@@ -33,6 +33,7 @@ final class EngineRules {
     required this.immediateStops,
     required this.attachesInOwnScene,
     required this.keyCallbacksDieWithAgent,
+    required this.voicelessLinesSilent,
   });
 
   /// Controllers step their time in float (Controller.advance's
@@ -178,6 +179,13 @@ final class EngineRules {
   /// recap camera's lens keys]. GameApp.exe is not traced.
   final bool keyCallbacksDieWithAgent;
 
+  /// A line with no voice recording starts no voice event (the speaker's
+  /// Dialog Event or the low-level channel): its block still runs its
+  /// length (formats/telltale/sound-runtime.md "Voice") [ORACLE2 ep202
+  /// Wonderland Forest, Wonderland, the hub and the spire: ten such lines].
+  /// GameApp.exe is not traced.
+  final bool voicelessLinesSilent;
+
   /// GameApp.exe's engine (S1).
   static const gameApp = EngineRules._(
     floatControllerClock: false,
@@ -208,6 +216,7 @@ final class EngineRules {
     immediateStops: false,
     attachesInOwnScene: false,
     keyCallbacksDieWithAgent: false,
+    voicelessLinesSilent: false,
   );
 
   /// Minecraft2.exe's engine (S2).
@@ -241,5 +250,6 @@ final class EngineRules {
     immediateStops: true,
     attachesInOwnScene: true,
     keyCallbacksDieWithAgent: true,
+    voicelessLinesSilent: true,
   );
 }

@@ -550,6 +550,12 @@ class SliceIndex {
       : '$stem.ogg';
   final _voiceFiles = <String, String>{};
 
+  /// Whether the slice holds a recording for the voice [stem].
+  bool hasVoice(String stem) => _hasVoice[stem] ??=
+      File('$root/audio/voice/$stem.mp3').existsSync() ||
+      File('$root/audio/voice/$stem.ogg').existsSync();
+  final _hasVoice = <String, bool>{};
+
   Map<String, Object?>? _json(String path) {
     final f = File('$root/$path');
     if (!f.existsSync()) return null;

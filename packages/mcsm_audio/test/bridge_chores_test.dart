@@ -1,5 +1,7 @@
 // The audio bridge's chore resources: sound events, voice lines and
 // snapshots played from chore blocks.
+import 'dart:io';
+
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
@@ -188,6 +190,44 @@ void main() {
     final p = r.of<SetParameter>().single;
     expect(p.name, 'Langs EQ High');
     expect(p.value, closeTo(0.8, 1e-6));
+  });
+
+  test('with Minecraft2.exe\'s rules a line with no recording starts no '
+      'voice event (formats/telltale/sound-runtime.md "Voice")', () async {
+    manifest(const []);
+    fx.chore(
+      'v.chore',
+      chore(
+        'v.chore',
+        2,
+        [
+          resource(
+            resName: 'bbbb000000000007',
+            typeCrc: TypeCrc.languageRes,
+            resLength: 1,
+            blocks: [(0.5, 1.5)],
+            values: [
+              kv('float', 'contribution', [sample(0.5, 1)]),
+            ],
+          ),
+        ],
+        [
+          ('Jesse', [0]),
+        ],
+      ),
+    );
+    Future<int> starts() async {
+      final (rt, b, r) = setup();
+      rt.engine.rules = EngineRules.minecraft2;
+      rt.playChore('v.chore');
+      await run(rt, b, 1.2);
+      return r.of<StartEvent>().length;
+    }
+
+    expect(await starts(), 0);
+    Directory('${fx.dir.path}/audio/voice').createSync(recursive: true);
+    File('${fx.dir.path}/audio/voice/7.ogg').writeAsBytesSync(const [0]);
+    expect(await starts(), 1);
   });
 
   test('a nested chore\'s voice waits for its resource in the parent: '

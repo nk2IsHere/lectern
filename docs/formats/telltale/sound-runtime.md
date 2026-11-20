@@ -143,6 +143,7 @@ The files and event symbols are in [audio.md](audio.md); FMOD's own behaviour is
 
 - The speaker's `Voice Speaker - Dialog Event` plays, with the line as its programmer sound.
 - A voice line never starts half-loaded: the programmer sound callback waits while its sound is NOTREADY. [EXE 0x9d9d90]
+- In Minecraft2.exe a line with no recording in the voice bank (no `mhVoiceData` and no `<id>` sample, or an `mhVoiceData` the bank lacks) starts no voice event; its block still runs its length and a line with text still shows its subtitle. [ORACLE2 ep202 Wonderland Forest 386352678, Wonderland 386195768 and 386195800–386195805, the hub 386360422, the spire 386397235: no `Character 2D` start at the line's frame, the lines before and after on the port's frames; `$MCSM_DATA/evidence/ep202x/voiceless.py`]
 
 ### Empty Dialog Event: a low-level channel [EXE 0x7afe90, 0x627883, 0x627988, 0x6262e0, 0x410f30, 0x6278a0]
 
