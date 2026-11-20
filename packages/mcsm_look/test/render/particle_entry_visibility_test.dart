@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_look/src/render/builder/particle_state.dart';
 import 'package:test/test.dart';
 
 /// A frame source of [agents] whose prop files are [props].
