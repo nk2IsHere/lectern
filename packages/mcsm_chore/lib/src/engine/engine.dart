@@ -359,6 +359,39 @@ class ChoreEngine {
         }
       });
 
+  /// The render step's second mix ([mixesFirst]): each skeleton the poses
+  /// pass held that [inView] now takes mixes over this frame's layers, its
+  /// state replaced in [states] (what [evaluatePoses] returned) and its
+  /// name listed in [heldMixed]. Minecraft2.exe mixes an object the frame's
+  /// view test finds that did not draw last frame (formats/s2/frame.md
+  /// "Skeletons mix only for drawn agents").
+  void mixHeld(
+    Map<String, AgentState> states,
+    bool Function(String agent) inView,
+  ) {
+    heldMixed.clear();
+    if (_held.isEmpty) return;
+    // alloc: the arena's closure, once a frame some skeleton was held
+    _inArena(() {
+      _pass = _Pass.joints;
+      try {
+        for (var i = 0; i < _held.length; i++) {
+          final a = _held[i];
+          final v = states[a];
+          if (v == null || !inView(a)) continue;
+          states[a] = _finishPose(a, _perAgent[a], v);
+          heldMixed.add(a);
+        }
+      } finally {
+        _pass = _Pass.all;
+      }
+    });
+    _held.clear();
+  }
+
+  /// The agents the last [mixHeld] mixed (kept storage).
+  final heldMixed = <String>[];
+
   /// Which values [_gather] collects: the pose mixer's (joints, look-ats,
   /// kind-8 bone poses) or the rest (properties, movers, paths), or both.
   _Pass _pass = _Pass.all;
@@ -391,6 +424,15 @@ class ChoreEngine {
   /// (cleared each pass, their storage kept; perf).
   final _perAgent = KeptMap<String, _Layer>();
   final _clipsScratch = <ClipLayer>[];
+
+  /// With [EngineRules.skeletonsMixWhenDrawn]: whether [agent]'s skeleton
+  /// mixes at its first use in the frame (it drew last frame); null mixes
+  /// every skeleton. The rest hold their nodes until the render step
+  /// ([mixHeld]).
+  bool Function(String agent)? mixesFirst;
+
+  /// The poses pass's agents [mixesFirst] held (frame scratch).
+  final _held = <String>[];
 
   /// Evaluations so far (AgentState._made).
   int _evals = 0;

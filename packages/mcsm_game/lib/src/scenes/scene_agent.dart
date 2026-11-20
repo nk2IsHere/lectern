@@ -11,6 +11,9 @@ class GameAgent {
   final SliceAgent data;
   final GameScene scene;
 
+  /// Its Footsteps2 monitor, when its props have the module.
+  Footsteps2? footsteps;
+
   /// Creation order across scenes: the AnimationManager the agent's setup
   /// creates joins the engine's global list at its tail, and the
   /// chore-value apply walks that list from the head (see formats/telltale/

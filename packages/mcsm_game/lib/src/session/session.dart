@@ -422,6 +422,17 @@ class GameSession implements SceneHooks {
   /// itself).
   bool skeletonMixed(String agent) => drawnAgents?.mixedLast(agent) ?? true;
 
+  /// [ChoreEngine.mixesFirst] under [EngineRules.skeletonsMixWhenDrawn]:
+  /// a skeleton of the scene the view test looks at mixes at its first use
+  /// in the frame only when it drew last frame; any other agent's mixes.
+  bool skeletonMixesFirst(String agent) {
+    final drawn = _drawnAgents;
+    if (drawn == null) return true;
+    final a = scenes.findAgent(agent);
+    if (a == null || a.scene.name != scenes.bottomScene?.name) return true;
+    return drawn.drawnLast(agent);
+  }
+
   /// The player released the snapshot of a frame ([ReleaseOp]; the frame
   /// extractor's pose store).
   void Function(int frame)? onPoseRelease;

@@ -219,7 +219,13 @@ extension GameSessionFrame on GameSession {
     // The skeleton poses (and the look-ats in them) as the exe's lazy
     // SkeletonInstance update mixes them at their first use in the frame,
     // which comes after the Movers: the Footsteps2 periodic's foot nodes
-    // (step 19) for walking characters, else the render.
+    // (step 19) for walking characters, else the render. Under
+    // [EngineRules.skeletonsMixWhenDrawn] a skeleton that did not draw last
+    // frame mixes only joint 0 here; the render step mixes it if the
+    // frame's view test takes it.
+    if (drawnAgents != null) {
+      runtime.engine.mixesFirst ??= skeletonMixesFirst;
+    }
     runtime.updatePoses();
     _step('triggers');
     updateTriggers();
@@ -260,8 +266,15 @@ extension GameSessionFrame on GameSession {
     // (formats/s2/frame.md "Held frames").
     if (render.held && runtime.engine.rules.skeletonsMixWhenDrawn) {
       drawnAgents?.skip();
+    } else if (drawnAgents case final drawn?) {
+      drawn.update();
+      runtime.mixHeldPoses(drawn.inViewNow);
+      final mixed = runtime.engine.heldMixed;
+      for (var i = 0; i < mixed.length; i++) {
+        scenes.findAgent(mixed[i])?.footsteps?.repend();
+      }
+      onRender?.call();
     } else {
-      drawnAgents?.update();
       onRender?.call();
     }
     // The layout of drawn texts resolves pending dialog text (the per-frame

@@ -388,13 +388,15 @@ class AgentWorld {
 
   /// Each agent's pose of the frame (the chore engine's [ChoreEngine.
   /// evaluatePoses], after [update] placed the nodes).
-  void recordPoses(Map<String, AgentState> states) {
-    // forEach: no MapEntry per agent (perf).
-    states.forEach((agent, s) {
-      final key = lowerName(agent);
-      _poses[key] = s.pose;
-      _absolutePoses[key] = s.absolutePose;
-    });
+  /// forEach: no MapEntry per agent (perf).
+  void recordPoses(Map<String, AgentState> states) =>
+      states.forEach(recordPose);
+
+  /// [recordPoses] for one agent's [s].
+  void recordPose(String agent, AgentState s) {
+    final key = lowerName(agent);
+    _poses[key] = s.pose;
+    _absolutePoses[key] = s.absolutePose;
   }
 
   /// The agent was destroyed: its pose and runtime attachment go, so a

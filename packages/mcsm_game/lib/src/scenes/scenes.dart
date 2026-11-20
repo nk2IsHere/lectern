@@ -9,6 +9,7 @@ import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
 
 import '../api/selectable.dart' show PlacedBox;
 import '../util/math3d.dart';
+import '../walk/footsteps.dart' show Footsteps2;
 
 part 'scene_agent.dart';
 

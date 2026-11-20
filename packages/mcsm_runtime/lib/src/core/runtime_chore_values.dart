@@ -18,6 +18,17 @@ extension RuntimeChoreValues on Runtime {
     world.recordPoses(states);
   }
 
+  /// The render step's mix of the skeletons [updatePoses] held
+  /// ([ChoreEngine.mixesFirst]) that the frame's view test [inView] now
+  /// takes.
+  void mixHeldPoses(bool Function(String agent) inView) {
+    engine.mixHeld(states, inView);
+    final mixed = engine.heldMixed;
+    for (var i = 0; i < mixed.length; i++) {
+      world.recordPose(mixed[i], states[mixed[i]]!);
+    }
+  }
+
   /// A played chore's transient values (AddAnimation, per found chore agent in
   /// chore order, nested chores too): each agent's keys become E's own
   /// ([PropertyView.holdAtPlay]).

@@ -43,7 +43,9 @@ class _Foot {
 
 /// One agent's Footsteps2 (an object of 0x90 bytes).
 class Footsteps2 {
-  Footsteps2(this.session, this.agent);
+  Footsteps2(this.session, this.agent) {
+    agent.footsteps = this;
+  }
 
   final GameSession session;
   final GameAgent agent;
@@ -202,6 +204,26 @@ class Footsteps2 {
       }
     }
     return true;
+  }
+
+  /// The render step mixed the skeleton after [update] read its held nodes
+  /// ([EngineRules.skeletonsMixWhenDrawn]): the pending pose is the mixed
+  /// one, which the nodes now hold.
+  void repend() {
+    for (final f in _feet) {
+      final m = session.runtime.world.jointLocal(
+        agent.name,
+        f.node,
+        into: _joint,
+      );
+      if (m == null || !f.hasPend) continue;
+      final st = m.storage;
+      f.pendH = st[13];
+      f.pendT
+        ..[0] = st[12]
+        ..[1] = st[13]
+        ..[2] = st[14];
+    }
   }
 
   /// A foot joint's agent-local transform, written each frame.

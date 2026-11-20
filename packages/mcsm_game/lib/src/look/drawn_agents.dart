@@ -75,6 +75,10 @@ class DrawnAgents {
   /// Whether the renderer drew [agent] in the last render step (in view).
   bool drawnLast(String agent) => !ready || inView.contains(_low(agent));
 
+  /// [drawnLast] made once, for the render step's mix of held skeletons
+  /// (perf: a tear-off a frame).
+  late final bool Function(String agent) inViewNow = drawnLast;
+
   /// The render step's view test: every shown agent whose render object's
   /// box, the union of its meshes' stored boxes, reaches into the camera's
   /// frustum through its world after its root joint's skinning matrix, as

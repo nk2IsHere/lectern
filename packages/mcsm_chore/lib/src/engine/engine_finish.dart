@@ -115,7 +115,16 @@ extension ChoreEngineFinish on ChoreEngine {
   }
 
   /// An agent's pose of the frame ([evaluatePoses]) over its values [v].
-  AgentState _finishPose(String agent, _Layer? layer, AgentState v) {
+  /// [hold]: the skeleton does not mix this frame
+  /// ([EngineRules.skeletonsMixWhenDrawn]): joint 0 mixes, as the exe's
+  /// root-only update does, and every other joint keeps its node as it
+  /// stands (formats/s2/frame.md "Skeletons mix only for drawn agents").
+  AgentState _finishPose(
+    String agent,
+    _Layer? layer,
+    AgentState v, {
+    bool hold = false,
+  }) {
     if (layer == null && identical(v, _current[lowerName(agent)]?.idle)) {
       return v;
     }
@@ -142,8 +151,15 @@ extension ChoreEngineFinish on ChoreEngine {
       // latest state does not hold (as the values below; perf: two new
       // lists per agent per frame).
       final posed = current.posedList(n), absolutes = current.absoluteList(n);
+      final lastP = current.lastPosed, lastA = current.lastAbsolute;
+      final kept = hold && lastP.length == n && lastA.length == n;
       for (var j = 0; j < n; j++) {
         final base = values[j] ?? sk.joints[j].rest;
+        if (hold && j > 0) {
+          posed[j] = kept ? lastP[j] : base;
+          absolutes[j] = kept ? lastA[j] : base;
+          continue;
+        }
         if (js == null || !js.has(j)) {
           posed[j] = absolutes[j] = values[j] = base;
           continue;
@@ -179,7 +195,8 @@ extension ChoreEngineFinish on ChoreEngine {
         absolutes[j] = keptMain;
         values[j] = keptMain;
       }
-      if (_privateLooks(agent, parts) case final held?) {
+      // A held skeleton's nodes keep the look-ats of their last mix.
+      if ((hold ? null : _privateLooks(agent, parts)) case final held?) {
         // By forEach through a top-level function (perf: an iterator per
         // agent a frame).
         _lookPosed = posed;
@@ -247,7 +264,7 @@ extension ChoreEngineFinish on ChoreEngine {
     // after the values mixed) left its values in [v], transient keys
     // included, and the next undriven frame would apply them again (a
     // killed chore's `Runtime: Visible` false would show the agent again).
-    unique?.idle = layer == null && _valuesUndriven.contains(agent)
+    unique?.idle = !hold && layer == null && _valuesUndriven.contains(agent)
         ? state
         : null;
     _last[agent] = state;

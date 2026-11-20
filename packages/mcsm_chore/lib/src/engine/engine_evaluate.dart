@@ -119,6 +119,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
   /// [evaluatePoses]: the agents' pose mixers, in [_evaluate]'s order.
   Map<String, AgentState> _evaluatePoses(Map<String, AgentState> values) {
     final perAgent = _perAgent..clear();
+    _held.clear();
     for (final r in _roots) {
       for (final ai in r.agents) {
         if (!live(ai.sceneAgent, r.scene)) continue;
@@ -156,14 +157,14 @@ extension ChoreEngineEvaluate on ChoreEngine {
         final a = keys[i], v = values[a]!;
         out[a] = _skeleton(a) == null
             ? _poseless(v)
-            : _finishPose(a, perAgent[a], v);
+            : _finishPose(a, perAgent[a], v, hold: _holds(a));
       }
     } else {
       out = {
         for (final MapEntry(key: a, value: v) in values.entries)
           a: _skeleton(a) == null
               ? _poseless(v)
-              : _finishPose(a, perAgent[a], v),
+              : _finishPose(a, perAgent[a], v, hold: _holds(a)),
       };
       if (identical(values, _valuesMap)) {
         _posesMap = out;
@@ -173,6 +174,16 @@ extension ChoreEngineEvaluate on ChoreEngine {
     // Frame scratch: empty between frames (snapshots hold no copy).
     _valuesUndriven.clear();
     return out;
+  }
+
+  /// Whether [agent]'s skeleton holds its nodes this frame ([mixesFirst]),
+  /// noted for the render step's [mixHeld]. Only the unique-name path holds.
+  bool _holds(String agent) {
+    final first = mixesFirst;
+    if (first == null || first(agent)) return false;
+    if (_skeleton(agent)?.uniqueNames != true) return false;
+    _held.add(agent);
+    return true;
   }
 
   /// [v] with no pose: in place when this evaluation made it (most agents
