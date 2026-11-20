@@ -90,7 +90,9 @@ for _, r in ipairs(recipes) do
 end
 local rows = {{"BottomLeft", "Bottom", "BottomRight"}, {"MiddleLeft", "Middle", "MiddleRight"}, {"TopLeft", "Top", "TopRight"}}
 local held = up(Crafting_CursorSelect, "mHeldItem")
-local hk = held and held.key and (held.propValue or 0) > 0 and string.lower(held.key)
+-- In hand: Crafting.lua keeps mHeldItem {} when empty (GetHasItem: a key);
+-- the inventory shows the held stack as 0 meanwhile.
+local hk = held and held.key and string.lower(held.key)
 local need
 for r = 1, 3 do
   for c = 1, 3 do

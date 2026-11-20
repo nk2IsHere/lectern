@@ -42,6 +42,10 @@ class _Person {
   (double, int)? pendingClick;
   var inBuild = false;
 
+  /// Rounds of trying everything again, and when the last began.
+  var rounds = 0;
+  var lastRound = -1e9;
+
   /// When the free walk last found nothing to try (noted every 10 s).
   var idleNote = -1e9;
 
@@ -162,6 +166,19 @@ extension _ProbePerson on ProbeRun {
     ]..removeWhere((u) => (p.tried[u] ?? 0) >= 3 || _avoided(u));
     if (cands.isEmpty) {
       _personStartWalk();
+      // Everything tried and walked to: the game may have changed since
+      // (an item got, a verb added), so round again, as a person goes back
+      // over the room.
+      if (progress > p.lastRound) p.rounds = 0;
+      if (p.walkTo == null && t - p.lastRound > 20 && p.rounds < 8) {
+        p
+          ..tried.clear()
+          ..walked.clear()
+          ..rounds += 1
+          ..lastRound = t;
+        marks.add('${t.toStringAsFixed(2)} person: everything tried, again');
+        return;
+      }
       if (p.walkTo == null && t - p.idleNote > 10) {
         p.idleNote = t;
         marks.add(
