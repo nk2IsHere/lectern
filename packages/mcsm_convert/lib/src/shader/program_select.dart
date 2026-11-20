@@ -10,32 +10,21 @@ class SelectedProgram {
   final FxProgram program;
 }
 
-/// The programs a slice carries (areas/s2.md "The look"): every program of the slice's
-/// material CRCs at [quality], with all their static and dynamic feature
-/// combinations, and every engine program (no material) of the shared pack:
-/// a scene's camera picks its post features (FX_PostColor alone has 3,200
-/// combinations), so no one frame's set covers an episode.
+/// The programs a slice carries (areas/s2.md "The look"): every program of
+/// the slice's material CRCs at [quality], in all their feature
+/// combinations, and every engine program (no material) of the shared pack,
+/// since a scene's camera picks its post features.
 ///
-/// A CRC's programs come from the first pack that has any (the shared
-/// `_mem` pack first); the oracle's treasure-room intro drew only from it
-/// [ORACLE2 ep201 Treasure Room Intro]. Which static features a mesh draws
-/// with (skinning, lightmap, vertex colour) is traced with the frame (L2);
-/// until then every combination the packs hold is kept.
+/// A material program comes from the first pack that holds its key: a CRC's
+/// keys can be spread over the packs, as the golem face's skinned forms are
+/// (formats/s2/shaders.md "The packs").
 List<SelectedProgram> selectEffectPrograms(
   List<FxPack> packs,
   Set<int> materialCrcs, {
   int quality = 0,
 }) {
   final out = <SelectedProgram>[];
-  final home = <int, int>{};
-  for (var p = 0; p < packs.length; p++) {
-    for (final prog in packs[p].programs) {
-      final crc = prog.key.materialCrc;
-      if (crc != engineProgramCrc && materialCrcs.contains(crc)) {
-        home.putIfAbsent(crc, () => p);
-      }
-    }
-  }
+  final taken = <FxProgramKey>{};
   final engineHome = packs.isEmpty ? -1 : 0;
   for (var p = 0; p < packs.length; p++) {
     final programs = packs[p].programs;
@@ -43,7 +32,9 @@ List<SelectedProgram> selectEffectPrograms(
       final k = programs[i].key;
       if (k.quality != quality) continue;
       final crc = k.materialCrc;
-      final take = crc == engineProgramCrc ? p == engineHome : home[crc] == p;
+      final take = crc == engineProgramCrc
+          ? p == engineHome
+          : materialCrcs.contains(crc) && taken.add(k);
       if (take) out.add(SelectedProgram(p, i, programs[i]));
     }
   }

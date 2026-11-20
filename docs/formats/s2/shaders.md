@@ -27,6 +27,7 @@ Tools: `research/2026-11-03/s2d1/` (`fxpack_s2.py`, `dxbc_disasm.py`, `exe_table
 
 - Over all packs: 171,288 shader blobs (157,874 pixel, 12,779 vertex, 625 compute, 10 geometry) and 486 distinct material CRCs; packs 02–05 add 74–162 CRCs each to `_mem`'s.
 - The 129 shaders the oracle compiled over the whole treasure-room intro all come from `_mem`. [ORACLE2 ep201 Treasure Room Intro]
+- A material CRC's programs can be spread over the packs: `_mem` holds the snow golem's pumpkin face (`9f5ea5221dd5788d`) unskinned only (static 0x100, 0x110) and `02` and `03` hold its skinned 0x108 too, and Minecraft2.exe draws the golem's skinned face carved and lit, so the exe finds a program by its key in any pack; the packs agree on every key they share (448 keys of the face and its side material, shader for shader). Ep201's and Ep202's slices have 12 such CRCs (Jesse's female arms, the Wither Storm's heads, the beacon beam, the sky dome, the golem's face). [ORACLE2 ep202 Ride B shooting gallery debug start, `$MCSM_DATA/evidence/ep202p/oracle/golem3`] [LOCAL fxpack_s2.py]
 
 ### A shader blob [LOCAL fxpack_s2.py, dxbc_disasm.py]
 
