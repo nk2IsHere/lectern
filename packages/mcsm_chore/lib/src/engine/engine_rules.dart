@@ -82,8 +82,8 @@ final class EngineRules {
 
   /// PathMovers are a list of their own, updated before the script step,
   /// their places reaching the walker at the Movers; a PathTo places and
-  /// faces at once only when the agent was already pathing
-  /// (formats/s2/bindings.md "Pathing and movers"); else they are
+  /// faces at once and, when the agent was already pathing, runs a whole
+  /// update (formats/s2/bindings.md "Pathing and movers"); else they are
   /// Periodics (step 19) ahead of the DlgManager.
   final bool listedPathMovers;
 

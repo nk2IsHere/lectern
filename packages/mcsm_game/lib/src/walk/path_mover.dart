@@ -95,8 +95,9 @@ class PathMover {
   /// PathTo: the controller, or null.
   Controller? pathTo(Vec target) {
     final rules = s.runtime.engine.rules;
-    // A listed PathMover places and faces at once only when the agent was
-    // already on a path (formats/s2/bindings.md, "Pathing and movers").
+    // A listed PathMover places and faces on the new path at once and, when
+    // the agent was already on a path, runs a whole update on it too
+    // (formats/s2/bindings.md, "Pathing and movers").
     final wasPathing = controller != null;
     stop();
     max = _num('Max Path Length', 1000);
@@ -116,7 +117,8 @@ class PathMover {
     controller = c;
     path = p;
     dist = 0;
-    if (!rules.listedPathMovers || wasPathing) _placeAndFace(s.dt);
+    _placeAndFace(s.dt);
+    if (rules.listedPathMovers && wasPathing) update(s.dt);
     return c;
   }
 
