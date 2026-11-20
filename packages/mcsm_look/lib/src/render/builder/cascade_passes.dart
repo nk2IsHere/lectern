@@ -578,9 +578,10 @@ void _blurs(BuildFrame f, List<int> layers, TextureRef cascadesTex) {
   final progs = _blurProgs[f.index] ??= _newBlurProgs(f);
   for (var cascade = 0; cascade < layers.length; cascade++) {
     final layer = layers[cascade];
-    // The vertical pass writes the cascade's atlas layer by sIndex; the
-    // copy offset is its column of the cascade map. [formats/s2/frame.md]
-    final simple = _blurSimple(f, cascade, layer);
+    // sIndex is the cascade, the copy offset its column of the cascade
+    // map; the vertical pass writes the view of its atlas layer.
+    // [formats/s2/lighting.md "The key light's cascades"]
+    final simple = _blurSimple(f, cascade);
     for (var j = 0; j < progs.length; j++) {
       final prog = progs[j];
       if (prog == null) continue;
@@ -644,11 +645,20 @@ List<Program?> _newBlurProgs(BuildFrame f) => [
       ]),
 ];
 
-/// A cascade's BufferSimple, made once per member table, cascade and layer.
-Uint8List _blurSimple(BuildFrame f, int cascade, int layer) {
+/// A cascade's BufferSimple, made once per member table and cascade: sIndex
+/// is the cascade, whose row of the cascades buffer gives the blur its
+/// width, and the vertical pass stores into the first layer of the view it
+/// is given, the cascade's own atlas layer. The two differ when a local
+/// light keeps a low layer from a shot without cascades; the layer as
+/// sIndex would read another cascade's row, or past the last one a zero
+/// width, whose blur weights divide by zero. [LOCAL dxbc_disasm.py,
+/// CS_EnvLightMakeEVSM_Blur1_V POST_TEXTURE_ARRAY POST_SHADOW_SDSM, shader
+/// 35254 of MC2_pc_Shaders_mem: `imad r1.x, cb[1][6].x, l(13), l(7)`,
+/// `store_uav_typed u0, (xy, 0, 0)`]
+Uint8List _blurSimple(BuildFrame f, int cascade) {
   final members = f.index.members[11]!;
-  return (_simples[members] ??= {})[layer * 16 + cascade] ??= buildBufferSimple(
-    SimpleParams(index: layer, copyOffset: [cascade * _cascadeSide, 0]),
+  return (_simples[members] ??= {})[cascade] ??= buildBufferSimple(
+    SimpleParams(index: cascade, copyOffset: [cascade * _cascadeSide, 0]),
     members,
   ).bytes;
 }
