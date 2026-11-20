@@ -9,6 +9,7 @@ part 'probe_freewalk.dart';
 part 'probe_human.dart';
 part 'probe_log.dart';
 part 'probe_out.dart';
+part 'probe_person.dart';
 part 'probe_watch.dart';
 
 /// One probe run: the options, the game and what the driver keeps between
@@ -78,12 +79,13 @@ class ProbeRun {
   final watchdog = _Watchdog();
   final pause = _Pause();
   final human = _Human();
+  final person = _Person();
   var lastPauseLook = -1e9;
 
   /// Choice rounds shown so far (a new round can follow a taken one in
   /// the same frame).
   var choiceRound = 0;
-  late final bool watchdogOn, pauseOn, humanOn;
+  late final bool watchdogOn, pauseOn, humanOn, personOn;
   late final String? savesDir;
   late final int? untilOpens;
 
@@ -220,6 +222,7 @@ class ProbeRun {
     // can see, and choices clicked (probe_human.dart).
     humanOn = args.contains('--human');
     pauseOn = args.contains('--pause');
+    personOn = args.contains('--person');
     watchdogOn = humanOn || pauseOn || args.contains('--watchdog');
     untilOpens = int.tryParse(opt('until-opens') ?? '');
     final pilot = humanOn
@@ -329,6 +332,7 @@ class ProbeRun {
       if (!replaying) {
         if (pauseOn) _pauseStep();
         if (humanOn && pause.step == 0) _humanChoice();
+        if (personOn && pause.step == 0) _personStep();
         _saveCopies();
       }
       _retryChoice();

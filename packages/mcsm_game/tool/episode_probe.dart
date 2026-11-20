@@ -19,7 +19,7 @@ dart run tool/episode_probe.dart <slice> <route.json> <outDir> [maxSeconds]
     [--freewalk[=s]] [--prefer=<agent>[@<scene>][:<verb>],…] [--avoid=<agent>[:<item>…],…]
     [--all-events]
     [--record=<route.jsonl[.gz]>] [--seed=<n>]
-    [--human] [--pause] [--watchdog] [--saves=<dir>] [--continue=<store>]
+    [--human] [--person] [--pause] [--watchdog] [--saves=<dir>] [--continue=<store>]
     [--until-opens=<n>]
 
 --human: play as a person does: the autopilot answers a struggle or QTE
@@ -28,7 +28,12 @@ it shows, mashing about seven times a second; a choice on screen, timed or not, 
 clicked on its button (ui_dialog_mouse<n>) 1.5 s after it shows, its
 least-tried option. --pause: the pause menu opened with Escape and closed
 with Escape once in every game scene and once in each kind of moment (a
-drawn prompt, a choice, a free walk, a cutscene). --watchdog (on with
+drawn prompt, a choice, a free walk, a cutscene). --person: what
+--human leaves to direct calls, played with the mouse and keyboard's
+device events only (pointer travel and its move event, the left button
+with the agent under the cursor, keys as their VKs): in a peek, an agent
+to use in view gets the reticle moved onto it and a click; otherwise each
+shown direction's key (W, S, A, D) is pressed in turn. --watchdog (on with
 --human or --pause): stalls.txt lists where a player would be left
 waiting (nothing for 6 s outside a free walk, station, choice, drawn
 prompt or the pause menu), the shown camera within a metre of the origin,
