@@ -122,7 +122,9 @@ class ChoreInst {
     bool Function(String file)? knownMissing,
     RuleTest? ruleTest,
     String? scene,
+    bool nestedMasterCuts = false,
   }) : _scene = scene,
+       _nestedMasterCuts = nestedMasterCuts,
        controller =
            controller ??
            Controller(length: data.length, endPause: data.endPause),
@@ -195,7 +197,8 @@ class ChoreInst {
   ) : problems = parent.problems,
       _sceneAgent = null,
       _knownMissing = null,
-      _ruleTest = null;
+      _ruleTest = null,
+      _nestedMasterCuts = false;
 
   /// A playing chore as a snapshot's restore makes it: no agents yet (the
   /// snapshot fills them), no lookups (a chore uses them only while it is
@@ -205,7 +208,8 @@ class ChoreInst {
       _loader = null,
       _sceneAgent = null,
       _knownMissing = null,
-      _ruleTest = null;
+      _ruleTest = null,
+      _nestedMasterCuts = false;
 
   /// A snapshot of the chore's remap, agents and (a root's) problems and
   /// scene.
@@ -275,6 +279,11 @@ class ChoreInst {
   /// enables every resource and agent.
   final RuleTest? _ruleTest;
   RuleTest? get _test => parent?._test ?? _ruleTest;
+
+  /// Whether a nested chore of another file plays as that file's master
+  /// cut (`EngineRules.nestedPlaysMasterCut`); the root's.
+  final bool _nestedMasterCuts;
+  bool get _cuts => parent?._cuts ?? _nestedMasterCuts;
 
   /// A non-empty enabled rule (null: empty, never tested) passes the test.
   bool _enabled(Map<String, Object?>? rule) {
@@ -438,6 +447,16 @@ class ChoreInst {
     return lookup != null && lookup(name) == null;
   }
 
+  /// A nested chore resource's file. With [_cuts] it plays as the file's
+  /// master cut, except a cut's own original (mFlags & 0x2000), which names
+  /// the cut's owner and plays its top level (formats/s2/chores.md "Nested
+  /// chores play their master cut").
+  ChoreData? _nestedFile(ResourceData r) {
+    final d = _loader?.call(r.file!);
+    if (d == null || !_cuts || r.flags & 0x2000 != 0) return d;
+    return d.masterCut.$1;
+  }
+
   /// Chore `AddToChoreInst`: a new nested instance per (agent,
   /// resource) with exactly one agent, the parent chore agent's name through
   /// the resource's remap, else `default`, bound to the parent's scene agent.
@@ -446,7 +465,7 @@ class ChoreInst {
     // owner by name CRC.
     final d =
         r.embeddedChore ??
-        (r.file != null ? _loader?.call(r.file!) : data.cutNamed(r.handleCrc));
+        (r.file != null ? _nestedFile(r) : data.cutNamed(r.handleCrc));
     if (d == null) {
       if (r.file == null) {
         problems.add(

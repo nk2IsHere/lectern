@@ -34,6 +34,7 @@ final class EngineRules {
     required this.attachesInOwnScene,
     required this.keyCallbacksDieWithAgent,
     required this.voicelessLinesSilent,
+    required this.nestedPlaysMasterCut,
   });
 
   /// Controllers step their time in float (Controller.advance's
@@ -186,6 +187,14 @@ final class EngineRules {
   /// GameApp.exe is not traced.
   final bool voicelessLinesSilent;
 
+  /// A nested chore resource naming another chore file plays that file's
+  /// master cut, as `Chore::Play` does, not its top level; a cut's own
+  /// original (mFlags & 0x2000) plays its top level (formats/s2/chores.md
+  /// "Nested chores play their master cut") [ORACLE2 ep202 Ride C,
+  /// cs_tubeRiders_6 on Lukas's path]. GameApp.exe's nested instancing
+  /// keeps the top level (formats/telltale/chore.md "Master cuts").
+  final bool nestedPlaysMasterCut;
+
   /// GameApp.exe's engine (S1).
   static const gameApp = EngineRules._(
     floatControllerClock: false,
@@ -217,6 +226,7 @@ final class EngineRules {
     attachesInOwnScene: false,
     keyCallbacksDieWithAgent: false,
     voicelessLinesSilent: false,
+    nestedPlaysMasterCut: false,
   );
 
   /// Minecraft2.exe's engine (S2).
@@ -251,5 +261,6 @@ final class EngineRules {
     attachesInOwnScene: true,
     keyCallbacksDieWithAgent: true,
     voicelessLinesSilent: true,
+    nestedPlaysMasterCut: true,
   );
 }

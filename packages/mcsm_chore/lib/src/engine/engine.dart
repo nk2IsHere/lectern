@@ -194,6 +194,7 @@ class ChoreEngine {
       knownMissing: slice.isUnresolved,
       ruleTest: ruleTest,
       scene: scene,
+      nestedMasterCuts: rules.nestedPlaysMasterCut,
     );
     problems.addAll(inst.problems);
     // Every agent instance in the tree is controlled once the root plays, so

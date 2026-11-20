@@ -81,31 +81,50 @@ void main() {
       expect(e.problems.where((p) => p.contains('master cut')), isNotEmpty);
     });
 
-    test('a nested chore plays its own top level, not its master cut', () {
-      fx.chore('c.chore', top());
-      fx.chore(
-        'outer.chore',
-        chore(
-          'outer.chore',
-          2,
-          [
-            resource(
-              file: 'c.chore',
-              typeCrc: TypeCrc.chore,
-              resLength: 2,
-              values: [
-                kv('float', 'Time', [sample(0, 0.0), sample(2, 1.0)]),
-              ],
-            ),
-          ],
-          [
-            ('Reuben', [0]),
+    // outer.chore nests c.chore over 2 s; [flags] is the nested resource's
+    // mFlags (0x2000: a cut's own original).
+    Map<String, Object?> outer({int flags = 0}) => chore(
+      'outer.chore',
+      2,
+      [
+        resource(
+          file: 'c.chore',
+          typeCrc: TypeCrc.chore,
+          flags: flags,
+          resLength: 2,
+          values: [
+            kv('float', 'Time', [sample(0, 0.0), sample(2, 1.0)]),
           ],
         ),
-      );
-      final e = engine()..play('outer.chore');
+      ],
+      [
+        ('Reuben', [0]),
+      ],
+    );
+
+    bool visibleNested(EngineRules rules, {int flags = 0}) {
+      fx.chore('c.chore', top());
+      fx.chore('outer.chore', outer(flags: flags));
+      final e = engine()
+        ..rules = rules
+        ..play('outer.chore');
       e.advance(1 / 30); // the play frame
-      expect(e.evaluate()['Reuben']!.properties['Runtime: Visible'], true);
+      return e.evaluate()['Reuben']!.properties['Runtime: Visible'] as bool;
+    }
+
+    test('GameApp.exe: a nested chore plays its own top level, not its '
+        'master cut', () {
+      expect(visibleNested(EngineRules.gameApp), true);
+    });
+
+    test('Minecraft2.exe: a nested chore of another file plays its master '
+        'cut', () {
+      expect(visibleNested(EngineRules.minecraft2), false);
+    });
+
+    test('Minecraft2.exe: a cut\'s own original (0x2000) plays the top '
+        'level', () {
+      expect(visibleNested(EngineRules.minecraft2, flags: 0x2000), true);
     });
   });
 }
