@@ -1,0 +1,17 @@
+# Ride B's debug start (Lukas), driven by DRIVE_LUA to env_wonderLandRideB_cs_eatThis_4; every frame from 34300 to
+# 34420 Jesse's look-at chores' controllers (name, priority, contribution, time, length) are logged, with
+# AgentIsOnScreen("Jesse"): the head look-at's axis chore times are its solve's x and y ((x + 1) / 2 of the
+# length), so they show where Minecraft2.exe's look-at aims through the wide shot and the close-up after it.
+#   OUT=<local dir> VMD=<new VM dir> DRIVE_LUA=<code> harness.dart --season=2 run rb_lookctl.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA} local f = GetFrameNumber() if f >= 34300 and f <= 34420 then local s = "f=" .. f .. " on=" .. tostring(AgentIsOnScreen("Jesse")) for _, c in ipairs(AgentGetControllers("Jesse") or {}) do local ok, cn = pcall(function() return ResourceGetName(ControllerGetChore(c)) end) cn = ok and tostring(cn) or "?" if string.find(string.lower(cn), "look") then local okl, len = pcall(ControllerGetLength, c) s = s .. string.format(" %s/%d/%.3f/%.4f/%s", cn, ControllerGetPriority(c), ControllerGetContribution(c), ControllerGetTime(c), okl and string.format("%.4f", len) or "?") end end H.emit({type = "lookctl", s = s}) end'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+debug-start Minecraft202 "Wonderland Ride B (Lukas)"
+wait 'GetFrameNumber() >= 34421' 4000
+pause
+events.log
+every

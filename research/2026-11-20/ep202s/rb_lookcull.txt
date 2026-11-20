@@ -1,0 +1,21 @@
+# Ride B's debug start (Lukas), driven by DRIVE_LUA to env_wonderLandRideB_cs_eatThis_4; from about 1 s before its
+# wide shot (frame 34320) Jesse's `Render Cull` is set false (drawn every frame), and every frame to 34400 the
+# back buffer is taken with AgentIsOnScreen("Jesse") and his eyes' target logged: whether Jesse's head faces the
+# camera in the close-up after the wide shot (+3.97 s) when his skeleton was drawn through the wide shot.
+#   OUT=<local dir> VMD=<new VM dir> DRIVE_LUA=<code> harness.dart --season=2 run rb_lookcull.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA} if GetFrameNumber() >= 34300 and GetFrameNumber() <= 34420 then if ${CULL_OFF} then AgentSetProperty("Jesse", "Render Cull", false) end H.emit({type = "onscreen", s = "f=" .. GetFrameNumber() .. " on=" .. tostring(AgentIsOnScreen("Jesse")) .. " cull=" .. tostring(AgentGetProperty("Jesse", "Render Cull"))}) end'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+debug-start Minecraft202 "Wonderland Ride B (Lukas)"
+wait 'GetFrameNumber() >= 34318' 4000
+capture C:/mcsm/oracle/harness/${VMD}/f 1 90 "return GetFrameNumber()"
+waitframes 95 600
+capture-stop
+capture-flush
+pause
+events.log
+every

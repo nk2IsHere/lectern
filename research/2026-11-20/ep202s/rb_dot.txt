@@ -1,0 +1,23 @@
+# Ride B's debug start (Lukas), driven by DRIVE_LUA to its first free walk; Jesse is then put where the playtest's
+# dump 17 had him (beside the dead bush, facing it), a hint dot (ui_dot.prop: Render Depth Test false, drawn after
+# the post effects) is made at the bush's selection centre as ReticleSelection.lua's SetDotPos puts one, and the
+# back buffer taken every 2 frames for 20 frames: whether the dot draws over the bush's sticks in front of it.
+#   OUT=<local dir> VMD=<new VM dir> DRIVE_LUA=<code> harness.dart --season=2 run rb_dot.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+debug-start Minecraft202 "Wonderland Ride B (Lukas)"
+wait 'Game_GetMode() ~= nil and Game_GetMode().name == "Navigate" and not Game_ModeIsOnStack(eModeCutscene)' 3000
+lua '${DOT_LUA}'
+waitframes 30 600
+capture C:/mcsm/oracle/harness/${VMD}/f 2 20 "return GetFrameNumber()"
+waitframes 40 600
+capture-stop
+capture-flush
+lua 'local p = AgentGetScreenPos("ui_dot_test") local c = SceneGetCamera("adv_wonderlandRideB.scene") local q = AgentGetWorldPos(c) return GetFrameNumber(), p.x, p.y, AgentIsHidden("ui_dot_test"), AgentGetName(c), q.x, q.y, q.z' > ${OUT}/dot.json
+pause
+events.log
+every
