@@ -136,7 +136,7 @@ class FrameParticles {
     final dt = source.step;
     final group = source.propKeys('module_vfx_group.prop');
     _groups.clear();
-    final agents = source.agents;
+    final agents = _agents = source.agents;
     for (var i = 0; i < agents.length; i++) {
       final a = agents[i];
       if (!_kinds(a).$3) continue;
@@ -334,11 +334,89 @@ class FrameParticles {
     };
     e.visible = a.visible || !e.keys.useAgentVisibility;
     e.agentVisible = a.visible;
+    // The Particle spawn shapes' and SpawnVolParticleCount's source: the
+    // bucket of `Spawn Volume Agent`'s emitter, else of the agent's own
+    // (formats/s2/particles.md "Particle sources").
+    final k = e.keys;
+    e.source = k.shape == 5 || k.shape == 6 || k.maxFrom == 2
+        ? slots[k.volumeAgent == null ? a.name : _agentNamed(k.volumeAgent!)]
+              ?.bucket
+              .particles
+        : null;
+    // The ToTarget shape's target, read during the update only (scratch).
+    e.target = k.shape == 4 && k.targetAgent != null
+        ? _placeOf(k.targetAgent!)
+        : null;
     // In scratch: the update reads it only during the call (perf: a copy
     // and a matrix per emitter a frame).
     _world.storage.setAll(0, a.world);
     e.update(dt, _world);
   }
+
+  /// The emitter agent a `Spawn Volume Agent` value names: by its symbol
+  /// (16 hex digits) or its name; null: none of the frame's emitters.
+  String? _agentNamed(String value) {
+    // A name found stays while its emitter does (perf: a symbol per
+    // emitter a frame).
+    final had = _named[value];
+    if (had != null && slots.containsKey(had)) return had;
+    return _findNamed(value);
+  }
+
+  // alloc-cold: once per source name, while its emitter stays
+  String? _findNamed(String value) {
+    for (final name in slots.keys) {
+      if (_names(name, value)) return _named[value] = name;
+    }
+    return null;
+  }
+
+  /// Whether agent [name] is the one [value] names (a name, any case, or
+  /// its symbol).
+  static bool _names(String name, String value) =>
+      name.toLowerCase() == value.toLowerCase() || symbolOf(name) == value;
+
+  // alloc: once, kept with the frame's particles
+  final _named = <String, String>{};
+
+  /// This frame's agents ([step]).
+  // alloc: once, kept with the frame's particles
+  List<SceneAgent> _agents = const [];
+
+  /// The world place of the frame's agent a `Target Agent` value names (by
+  /// symbol or name), into scratch; null: none shown.
+  Vector3? _placeOf(String value) {
+    // The agent found stays while it holds its place in the list (perf: a
+    // symbol per agent a frame).
+    final agents = _agents;
+    var i = _shownIndex[value] ?? -1;
+    if (i < 0 ||
+        i >= agents.length ||
+        !identical(agents[i].name, _shownName[value])) {
+      i = _findShown(value);
+    }
+    if (i < 0) return null;
+    final w = agents[i].world;
+    return _target..setValues(w[12], w[13], w[14]);
+  }
+
+  // alloc-cold: once per target name, while its agent keeps its place
+  int _findShown(String value) {
+    final agents = _agents;
+    for (var j = 0; j < agents.length; j++) {
+      if (_names(agents[j].name, value)) {
+        _shownName[value] = agents[j].name;
+        return _shownIndex[value] = j;
+      }
+    }
+    return -1;
+  }
+
+  // alloc: once, kept with the frame's particles
+  final _shownIndex = <String, int>{};
+  // alloc: once, kept with the frame's particles
+  final _shownName = <String, String>{};
+  static final _target = Vector3.zero();
 
   static final _world = Matrix4.zero();
 

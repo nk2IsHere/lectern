@@ -227,4 +227,70 @@ void main() {
     }
     expect(b.particles, isEmpty, reason: 'the burst is not repeated');
   });
+
+  // fx_fireworkExplosionTrails (Ep202 Wonderland): Spawn Shape 5 (Particle),
+  // Max Particles From 2 (SpawnVolParticleCount), Stride 3: its count is
+  // the source bucket's live particles times the stride, none without a
+  // source emitter, and each spawn sits on a source particle with half its
+  // velocity. [EXE2 0x14062cd60, 0x14062e5e3, 0x1407fdcb0]
+  test('a Particle-shape emitter spawns on its source\'s particles', () {
+    EmitterKeys keys() => _keys({
+      'Emitter - Max Particles': 200,
+      'Emitter - Max Particle Stride': 3,
+      'Emitter - Max Particles From': 2,
+      'Emitter - Spawn Shape': 5,
+      'Emitter - PP Inherit Particle Velocity': 0.5,
+      'Emitter - Pre Roll': true,
+    });
+    final trails = Emitter(keys(), null, null, clockSeed: 9);
+    trails.update(1 / 30, Matrix4.identity());
+    expect(trails.maxCount, 0);
+    expect(trails.spawned, isEmpty);
+    final source = Emitter(keys(), null, null, clockSeed: 3);
+    final far = Vector3(10, 20, 30), up = Vector3(0, 4, 0);
+    final sources = [
+      for (var i = 0; i < 4; i++)
+        Particle(source)
+          ..position.setFrom(far + Vector3(i.toDouble(), 0, 0))
+          ..velocity.setFrom(up),
+    ];
+    final fed = Emitter(keys(), null, null, clockSeed: 9)..source = sources;
+    expect(fed.maxCount, 12);
+    fed.update(1 / 30, Matrix4.translation(Vector3(1, 2, 3)));
+    expect(fed.spawned, isNotEmpty);
+    for (final q in fed.spawned) {
+      // On a source particle (an unset volume is a point), not at the
+      // emitter's own place, before the spawn's pre-advance by its age.
+      final d = q.position - q.velocity * q.age - far;
+      expect(d.y.abs() + d.z.abs(), lessThan(1e-3));
+      expect(d.x, inInclusiveRange(-1e-3, 3.001));
+      expect(q.velocity.y, closeTo(2, 1e-6));
+    }
+    final empty = Emitter(keys(), null, null, clockSeed: 9)..source = [];
+    empty.update(1 / 30, Matrix4.identity());
+    expect(empty.spawned, isEmpty);
+  });
+
+  // Ep201's guardian beam (fx_guardianBeamSegment: Spawn Shape 4,
+  // ToTarget): each particle sits the sweep's z share of its order fraction
+  // along the way from the emitter to its target agent; with no target the
+  // box alone. [EXE2 0x140624f8b, 0x14062daf2]
+  test('a ToTarget emitter spreads its particles towards the target', () {
+    final keys = _keys({
+      'Emitter - Max Particles': 11,
+      'Emitter - Spawn Shape': 4,
+      'Emitter - Spawn Volume Randomization': [0.0, 0.0, 0.0],
+      'Emitter - Pre Roll': true,
+    });
+    final e = Emitter(keys, null, null, clockSeed: 2)
+      ..target = Vector3(10, 0, 0);
+    e.update(1 / 30, Matrix4.identity());
+    expect(e.spawned, isNotEmpty);
+    final xs = [for (final q in e.spawned) (q.position - q.velocity * q.age).x];
+    // An unset volume is a point at the emitter: the places lie on the way.
+    for (final x in xs) {
+      expect(x, inInclusiveRange(-1e-3, 10.001));
+    }
+    expect(xs.reduce(math.max), greaterThan(5));
+  });
 }

@@ -45,6 +45,20 @@ class Emitter {
   /// The velocity turbulence new particles take this frame.
   final turbulence = Vector3.zero();
 
+  /// The particles the Particle spawn shapes (5, 6) pick from and
+  /// `Max Particles From` 2 counts: the bucket of `Spawn Volume Agent`'s
+  /// emitter, as the frame's emitters set it before the update (null: no
+  /// emitter there; formats/s2/particles.md "Particle sources").
+  List<Particle>? source;
+
+  /// `Emitter - Target Agent`'s world place this frame, as the frame's
+  /// emitters set it before the update (null: no target).
+  Vector3? target;
+
+  /// The target's reach from the emitter this frame ([update]).
+  // alloc: once per emitter, kept
+  final _toTarget = Vector3.zero();
+
   /// The agent's world rotation this frame: the 3D rotation path's
   /// particles start from it under Particle Agent 3D Rotation.
   final _agentRotation = Quaternion.identity();
@@ -139,6 +153,15 @@ class Emitter {
     }
     _placed = true;
     _prevPos.setFrom(pos);
+    // The ToTarget shape's reach: the target's place less the emitter's,
+    // in the world. [EXE2 0x140624f8b–0x140624ffa]
+    if (target case final t?) {
+      _toTarget
+        ..setFrom(t)
+        ..sub(pos);
+    } else {
+      _toTarget.setZero();
+    }
     timeScale = velocity.length * k.velocityTimescale + k.timeScale;
     final dtS = dt * timeScale;
     // Enabled's callback, which fires when the asked state changes (and at
@@ -225,10 +248,13 @@ class Emitter {
   }
 
   /// MaxCount: round(Max · count scale · Max Particles Scale) ·
-  /// round(Stride · stride scale), round(x) = floor(x + 0.5), at LOD 0.
-  int get maxCount =>
-      (keys.maxParticles * keys.maxScale + 0.5).floor() *
-      (keys.stride + 0.5).floor();
+  /// round(Stride · stride scale), round(x) = floor(x + 0.5), at LOD 0;
+  /// with `Max Particles From` 2 (SpawnVolParticleCount) the source's live
+  /// particles stand for Max, none without a source emitter.
+  int get maxCount {
+    final count = keys.maxFrom == 2 ? source?.length ?? 0 : keys.maxParticles;
+    return (count * keys.maxScale + 0.5).floor() * (keys.stride + 0.5).floor();
+  }
 
   /// The state Enabled's callback is asked for: with `Emitter - Trigger
   /// Enable` AgentVis (2) or AgentVisInvert (3) the agent's visibility or
@@ -288,6 +314,13 @@ class Emitter {
     final scale = ((r - lin) * k.scaleRandom + lin) * (k.twist ? 0.5 : 1);
     if (!(life > age0) || !(scale > 0)) return false;
     final local = _volume(max);
+    // ToTarget: the box's point moved the sweep's z share of the order
+    // fraction along the reach to the target. [EXE2 0x14062daf2]
+    if (k.shape == 4) local.addScaled(_toTarget, k.sweep.z * _tp);
+    // The Particle shapes take a source particle after the volume point;
+    // an empty source fails the spawn.
+    final picked = k.shape == 5 || k.shape == 6 ? _pick() : _noPick;
+    if (picked == null) return false;
     final d = _cone();
     final l2 = local.length2;
     if (l2 >= 1e-20) {
@@ -314,8 +347,19 @@ class Emitter {
     final bounce = rng.range(k.bounceMin, k.bounceMax);
     rng.unit();
     rng.unit();
-    final speed = rng.range(k.speedMin, k.speedMax) * eff;
+    // Effect Scale scales the speed less as more of the source particle's
+    // velocity is inherited: eff + (1 − eff) · inherit.
+    final speed =
+        rng.range(k.speedMin, k.speedMax) *
+        ((1 - eff) * k.inheritParticleVelocity + eff);
     final q = Particle(this);
+    // A source particle's place, into the emitter's frame, joins the volume
+    // point [INF: the transform before the emitter's local one taken as
+    // the inverse of the emitter's world].
+    if (!identical(picked, _noPick)) {
+      _inverse.copyInverse(world);
+      local.add(_inverse.transform3(picked.position));
+    }
     if (k.localSpace) {
       q.position.setFrom(local);
       q.velocity.setFrom(d..scale(speed));
@@ -324,9 +368,11 @@ class Emitter {
       q.position.setFrom(m.transformed3(local));
       q.velocity.setFrom(m.rotated3(d)..scale(speed));
     }
-    q.velocity
-      ..add(velocity * k.inheritVelocity)
-      ..add(turbulence);
+    q.velocity.add(velocity * k.inheritVelocity);
+    if (!identical(picked, _noPick)) {
+      q.velocity.add(picked.velocity * k.inheritParticleVelocity);
+    }
+    q.velocity.add(turbulence);
     // Property animation: one of the emitter's set (or all).
     final rows = curves?.animations.length ?? 0;
     final table = _table(k.propertyAnimations, [
@@ -346,12 +392,86 @@ class Emitter {
       ..g = color.y * intensity * 0.5
       ..b = color.z * intensity * 0.5
       ..a = alpha * color.w * 0.5;
+    // The source particle's size, by Inherit Particle Scale:
+    // own + (source · own − own) · inherit.
+    if (!identical(picked, _noPick) && k.inheritParticleScale != 0) {
+      final s = k.inheritParticleScale;
+      q
+        ..sizeX = (picked.sizeX * q.sizeX - q.sizeX) * s + q.sizeX
+        ..sizeY = (picked.sizeY * q.sizeY - q.sizeY) * s + q.sizeY;
+    }
     // AddParticles' pre-advance: no Particle Group force, so only v·age0;
     // the rotation is not pre-advanced.
     if (age0 > 1e-6) q.position.add(q.velocity * age0);
     spawned.add(q);
     return true;
   }
+
+  /// A Particle shape's source particle: the source bucket's particle at
+  /// round(p · (n − 1)) (shape 5) or the blend of those at floor(p · (n −
+  /// 1)) and the next by its fraction (shape 6, none when the next is past
+  /// the end), p the sweep's x fraction as the box shapes take it; null:
+  /// none (no particles), which fails the spawn. Without a source emitter
+  /// the volume point alone (as a box). [EXE2 0x14062e5e3, bucket picks
+  /// 0x1407fdcb0, 0x140801dc0] [INF: shape 6 blends place, velocity and
+  /// size linearly]
+  Particle? _pick() {
+    final src = source;
+    if (src == null) return _noPick;
+    final k = keys, sw = k.sweep.x, rr = k.randomization.x;
+    final p = ucrt.fmodf(
+      rng.range(0, sw) * rr + (sw * _tp) * (1 - rr) + k.sweepOffset.x,
+      1,
+    );
+    final n = src.length;
+    if (n == 0) return null;
+    final x = (n - 1) * p;
+    final out = _picked;
+    if (k.shape == 5) {
+      _into(out, src[(x + 0.5).floor()]);
+      return out;
+    }
+    final i = x.floor();
+    if (i + 1 >= n) return null;
+    final fr = x - i, b = _pickedNext;
+    _into(out, src[i]);
+    _into(b, src[i + 1]);
+    out
+      ..sizeX += (b.sizeX - out.sizeX) * fr
+      ..sizeY += (b.sizeY - out.sizeY) * fr;
+    b.position.sub(out.position);
+    out.position.addScaled(b.position, fr);
+    b.velocity.sub(out.velocity);
+    out.velocity.addScaled(b.velocity, fr);
+    return out;
+  }
+
+  /// [q]'s place and velocity in the world (a local-space bucket's are its
+  /// emitter's) and its size, into [out].
+  static void _into(Particle out, Particle q) {
+    out.position.setFrom(q.position);
+    out.velocity.setFrom(q.velocity);
+    if (q.emitter.keys.localSpace) {
+      q.emitter.world
+        ..transform3(out.position)
+        ..rotate3(out.velocity);
+    }
+    out
+      ..sizeX = q.sizeX
+      ..sizeY = q.sizeY;
+  }
+
+  /// [_pick]'s answer without a source emitter, and its kept answers
+  /// (perf: a particle per spawn).
+  // alloc: once per emitter, kept for its spawns
+  late final _noPick = Particle(this);
+  // alloc: once per emitter, kept for its spawns
+  late final _picked = Particle(this), _pickedNext = Particle(this);
+  // alloc: once per emitter, kept
+  final _inverse = Matrix4.zero();
+
+  /// The volume's order fraction t′ of this spawn ([_volume]).
+  double _tp = 0;
 
   Matrix4 _lerpWorld(double f) {
     final out = Matrix4.zero();
@@ -386,6 +506,7 @@ class Emitter {
           k.stride,
       1,
     );
+    _tp = tp;
     final sw = k.sweep, off = k.sweepOffset, rr = k.randomization;
     double axis(int i, double s, double o) =>
         rng.range(0, s) * rr[i] + (s * tp) * (1 - rr[i]) + o;
@@ -412,6 +533,16 @@ class Emitter {
           final rad = th * ucrt.fmodf(axis(1, sw.y, off.y), 1) + (1 - th);
           u.setValues(ucrt.sinf(ang) * rad, ucrt.cosf(ang) * rad, z);
         }
+      // Particle, ParticleInterpolate, Bones and BoneBoxes: three plain
+      // randoms in [−1, 1], one axis pushed to a face by Thickness, no
+      // sweeps. [EXE2 0x14062d7bf]
+      case 5 || 6 || 7 || 8:
+        for (var i = 0; i < 3; i++) {
+          u[i] = (rng.unit() - 0.5) * 2;
+        }
+        final a = rng.next() % 3;
+        final s = ((rng.unit() + 0.5).floorToDouble() - 0.5) * 2;
+        u[a] = (1 - th) * s + th * u[a];
       default:
         for (var i = 0; i < 3; i++) {
           u[i] = (ucrt.fmodf(axis(i, sw[i], off[i]), 1) - 0.5) * 2;

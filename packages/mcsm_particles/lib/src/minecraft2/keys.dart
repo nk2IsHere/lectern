@@ -81,6 +81,19 @@ class EmitterKeys {
   /// `Emitter - Particle Group` (16 hex digits; null: none): the group
   /// whose affectors its particles meet.
   late String? particleGroup;
+
+  /// `Emitter - Spawn Volume Agent` (16 hex digits; null: unset, the
+  /// emitter's own agent): whose emitter's particles the Particle spawn
+  /// shapes (5, 6) spawn on and `Max Particles From` 2 counts.
+  late String? volumeAgent;
+
+  /// `Emitter - PP Inherit Particle Velocity` and `Scale`: how much of the
+  /// source particle's velocity and size a Particle-shape spawn takes.
+  late double inheritParticleVelocity, inheritParticleScale;
+
+  /// `Emitter - Target Agent` (16 hex digits or a name; null: none): the
+  /// agent the ToTarget spawn shape (4) spreads its particles towards.
+  late String? targetAgent;
   late double linearDepthAlphaScale, linearDepthAlphaBias;
   late Vector2 spawnAngle;
   late Vector3 extentMin, extentMax, volumeSize, volumeOffset, sweep;
@@ -222,6 +235,16 @@ class EmitterKeys {
     bounceMax = _num('Emitter - PP Bounce Max', 1);
     particleGroup = switch (_sym(_value('Emitter - Particle Group'))) {
       final s? when s != '0000000000000000' => s,
+      _ => null,
+    };
+    volumeAgent = switch (_sym(_value('Emitter - Spawn Volume Agent'))) {
+      final s? when s != '0000000000000000' => s,
+      _ => null,
+    };
+    inheritParticleVelocity = _num('Emitter - PP Inherit Particle Velocity', 0);
+    inheritParticleScale = _num('Emitter - PP Inherit Particle Scale', 0);
+    targetAgent = switch (_sym(_value('Emitter - Target Agent'))) {
+      final s? when s.isNotEmpty && s != '0000000000000000' => s,
       _ => null,
     };
     final fld = _vec('Emitter - Force Linear Depth Alpha Scale Bias', [1, 0]);
