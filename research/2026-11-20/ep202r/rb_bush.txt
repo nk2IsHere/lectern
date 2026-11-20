@@ -1,0 +1,23 @@
+# Ride B's debug start (Lukas), driven by DRIVE_LUA to its first free walk; Jesse is then put where the
+# playtest's dump 17 had him (beside the dead bush, facing it) and the back buffer taken every 2 frames
+# for 40 frames: whether the dead bush's reticle dot (ui_dot.prop, Render Depth Test false, Render
+# Layer 100) draws over the bush's sticks in front of it.
+#   OUT=<local dir> VMD=<new VM dir> DRIVE_LUA=<code> harness.dart --season=2 run rb_bush.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+debug-start Minecraft202 "Wonderland Ride B (Lukas)"
+wait 'Game_GetMode() ~= nil and Game_GetMode().name == "Navigate" and not Game_ModeIsOnStack(eModeCutscene)' 3000
+lua 'S2R_EXPLORE = false AgentSetWorldPos("Jesse", Vector(-15.514, 0, 15.338)) AgentSetWorldRot("Jesse", Vector(0, 23.526, 0)) return true'
+waitframes 30 600
+capture C:/mcsm/oracle/harness/${VMD}/f 2 20 "return GetFrameNumber()"
+waitframes 40 600
+capture-stop
+capture-flush
+lua 'local t={} for _,a in ipairs(SceneGetAgents("adv_wonderlandRideB.scene")) do local n=AgentGetName(a) if string.find(n,"^ui_dot") and not AgentIsHidden(a) then local p=AgentGetScreenPos(a) table.insert(t,n..string.format("(%.2f,%.2f)",p.x,p.y)) end end local c=SceneGetCamera("adv_wonderlandRideB.scene") local p=AgentGetWorldPos(c) return table.concat(t,","), AgentGetName(c), p.x, p.y, p.z' > ${OUT}/dots.json
+pause
+events.log
+every

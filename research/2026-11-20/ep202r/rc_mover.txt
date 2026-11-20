@@ -1,0 +1,44 @@
+# Ride C's debug start (Petra's path), driven by DRIVE_LUA to the pressure plate: Jesse's world place every
+# 3 frames from frame 5450 (env_wonderlandRideC_action_cs_pressurePlate_1 at about 6.8 s, through its
+# additive runFlail clip, whose absoluteNode moves him 3.065 m along his Z from 7.07 to 7.81 s).
+#   OUT=<local dir> VMD=<new VM dir> DRIVE_LUA=<code> harness.dart --season=2 run rc_mover.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+debug-start Minecraft202 "Wonderland Ride C"
+wait 'GetFrameNumber() >= 5450' 4000
+lua 'local j = AgentGetWorldPos("Jesse") return GetFrameNumber(), j.x, j.y, j.z' > ${OUT}/jesse_00.json
+waitframes 3 600
+lua 'local j = AgentGetWorldPos("Jesse") return GetFrameNumber(), j.x, j.y, j.z' > ${OUT}/jesse_01.json
+waitframes 3 600
+lua 'local j = AgentGetWorldPos("Jesse") return GetFrameNumber(), j.x, j.y, j.z' > ${OUT}/jesse_02.json
+waitframes 3 600
+lua 'local j = AgentGetWorldPos("Jesse") return GetFrameNumber(), j.x, j.y, j.z' > ${OUT}/jesse_03.json
+waitframes 3 600
+lua 'local j = AgentGetWorldPos("Jesse") return GetFrameNumber(), j.x, j.y, j.z' > ${OUT}/jesse_04.json
+waitframes 3 600
+lua 'local j = AgentGetWorldPos("Jesse") return GetFrameNumber(), j.x, j.y, j.z' > ${OUT}/jesse_05.json
+waitframes 3 600
+lua 'local j = AgentGetWorldPos("Jesse") return GetFrameNumber(), j.x, j.y, j.z' > ${OUT}/jesse_06.json
+waitframes 3 600
+lua 'local j = AgentGetWorldPos("Jesse") return GetFrameNumber(), j.x, j.y, j.z' > ${OUT}/jesse_07.json
+waitframes 3 600
+lua 'local j = AgentGetWorldPos("Jesse") return GetFrameNumber(), j.x, j.y, j.z' > ${OUT}/jesse_08.json
+waitframes 3 600
+lua 'local j = AgentGetWorldPos("Jesse") return GetFrameNumber(), j.x, j.y, j.z' > ${OUT}/jesse_09.json
+waitframes 3 600
+lua 'local j = AgentGetWorldPos("Jesse") return GetFrameNumber(), j.x, j.y, j.z' > ${OUT}/jesse_10.json
+waitframes 3 600
+lua 'local j = AgentGetWorldPos("Jesse") return GetFrameNumber(), j.x, j.y, j.z' > ${OUT}/jesse_11.json
+waitframes 3 600
+lua 'local j = AgentGetWorldPos("Jesse") return GetFrameNumber(), j.x, j.y, j.z' > ${OUT}/jesse_12.json
+waitframes 3 600
+lua 'local j = AgentGetWorldPos("Jesse") return GetFrameNumber(), j.x, j.y, j.z' > ${OUT}/jesse_13.json
+waitframes 3 600
+pause
+events.log
+every

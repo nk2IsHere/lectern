@@ -9,7 +9,9 @@ W=$1; OUT=$2; NAME=$3; BUTTON=$4; FRAMES=$5; EVERY=$6
 cd $W
 mkdir -p $OUT
 . tools/toolchain/private_env.sh
-G=$MCSM_WS_ROOT/agents/winecle-s2/prefix/drive_c/mcsm/s2
+# The Wine lock's instance (1: winecle-s2, n: winecle-s2-<n>), as tools/oracle/wine/season2/_s2.sh has it.
+INST=${MCSM_WINE_INSTANCE:-1}
+G=$MCSM_WS_ROOT/agents/winecle-s2$([[ $INST == 1 ]] || echo "-$INST")/prefix/drive_c/mcsm/s2
 dll=$(tools/oracle/harness/season2/build.sh) || exit 1
 ssh -o BatchMode=yes $MCSM_WS_HOST "cp -p $G/d3d11.dll $G/d3d11.dll.keep" || exit 1
 trap "tools/oracle/wine/season2/stop.sh >/dev/null 2>&1; ssh -o BatchMode=yes $MCSM_WS_HOST 'mv -f $G/d3d11.dll.keep $G/d3d11.dll'" EXIT INT TERM

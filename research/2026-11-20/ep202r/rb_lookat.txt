@@ -1,0 +1,28 @@
+# Ride B's debug start (Lukas), driven by DRIVE_LUA to the end of the snow golem fight: Jesse's look-at
+# target (obj_lookAtJesse) and Jesse himself read at frames of env_wonderLandRideB_cs_eatThis_4 (from
+# about 3.5 s in, where its stepped key holds the target at its 2.5 s place), and the back buffer every
+# 2 frames there: where the target stands in Minecraft2.exe while Jesse's head faces the camera.
+#   OUT=<local dir> VMD=<new VM dir> DRIVE_LUA=<code> harness.dart --season=2 run rb_lookat.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+debug-start Minecraft202 "Wonderland Ride B (Lukas)"
+wait 'GetFrameNumber() >= 34330' 4000
+capture C:/mcsm/oracle/harness/${VMD}/f 2 60 "return GetFrameNumber()"
+lua 'local t = AgentGetWorldPos("obj_lookAtJesse") local j = AgentGetWorldPos("Jesse") local r = AgentGetWorldRot("Jesse") local e = AgentGetWorldPos("obj_lookAtJesseEyes") return GetFrameNumber(), t.x, t.y, t.z, j.x, j.y, j.z, r.x, r.y, r.z, e.x, e.y, e.z' > ${OUT}/look_a.json
+waitframes 30 600
+lua 'local t = AgentGetWorldPos("obj_lookAtJesse") local j = AgentGetWorldPos("Jesse") local r = AgentGetWorldRot("Jesse") local e = AgentGetWorldPos("obj_lookAtJesseEyes") return GetFrameNumber(), t.x, t.y, t.z, j.x, j.y, j.z, r.x, r.y, r.z, e.x, e.y, e.z' > ${OUT}/look_b.json
+waitframes 20 600
+lua 'local t = AgentGetWorldPos("obj_lookAtJesse") local j = AgentGetWorldPos("Jesse") local r = AgentGetWorldRot("Jesse") local e = AgentGetWorldPos("obj_lookAtJesseEyes") return GetFrameNumber(), t.x, t.y, t.z, j.x, j.y, j.z, r.x, r.y, r.z, e.x, e.y, e.z' > ${OUT}/look_c.json
+waitframes 30 600
+lua 'local t = AgentGetWorldPos("obj_lookAtJesse") local j = AgentGetWorldPos("Jesse") local r = AgentGetWorldRot("Jesse") local e = AgentGetWorldPos("obj_lookAtJesseEyes") return GetFrameNumber(), t.x, t.y, t.z, j.x, j.y, j.z, r.x, r.y, r.z, e.x, e.y, e.z' > ${OUT}/look_d.json
+waitframes 40 600
+capture-stop
+capture-flush
+pause
+events.log
+every
