@@ -1,0 +1,35 @@
+# Render 3D Alpha off and on again at a playtest moment: the debug start of moment.txt (spire) waits until chore
+# CHORE reaches CHORE_T, then saves two frames as they are, three with AGENT's Render 3D Alpha false and three
+# with it true again (each frame's meta: frame number, the key as set).
+#   OUT VMD BUTTON LUKAS FROM1 CHORE CHORE_T AGENT DRIVE_LUA: harness.dart --season=2 run ab.txt, or under the S2 lock
+#   SCRIPT=../glass/ab.txt research/2026-11-20/spire/run_exe.sh (the dump 9 run: FROM1=11250
+#   CHORE=env_wonderlandSpire_admin_cs_revelation_1.chore CHORE_T=19.12 AGENT=adv_wonderlandSpire_meshesCCage).
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+h switch "Minecraft202"
+wait 'SubProject_GetCurrent() == "Minecraft202" and H.debug_count() > 0' 180
+lua 'for i = 1, 255 do local n, v = debug.getupvalue(DebugMenu_AddButton, i) if n == "mSubMenus" then for _, b in ipairs(v["ui_debug_buttonParent"].buttonInfo) do if b.Text == "${BUTTON}" then b.Command = b.Command .. " LogicSet( \"2 - Chose Lukas\", ${LUKAS} );" return b.Command end end end if not n then break end end return "no button"'
+debug-start Minecraft202 "${BUTTON}"
+lua 'return LogicGet("2 - Chose Lukas"), LogicGet(kAct)'
+wait 'GetFrameNumber() >= ${FROM1}' 6000
+wait 'for _, c in ipairs(H.chores()) do if c.name == "${CHORE}" and (c.time or 0) >= ${CHORE_T} then return true end end return false' 6000
+lua 'local t = nil for _, c in ipairs(H.chores()) do if c.name == "${CHORE}" then t = c.time end end return GetFrameNumber(), t, AgentGetProperty("${AGENT}", "Render 3D Alpha")' > ${OUT}/a.json
+capture C:/mcsm/oracle/harness/${VMD}/f 1 2 "return GetFrameNumber(), 1"
+waitframes 2 3000
+capture-stop
+lua 'AgentSetProperty("${AGENT}", "Render 3D Alpha", false) return GetFrameNumber(), AgentGetProperty("${AGENT}", "Render 3D Alpha")' > ${OUT}/b.json
+capture C:/mcsm/oracle/harness/${VMD}/f 1 3 "return GetFrameNumber(), 0"
+waitframes 3 3000
+capture-stop
+lua 'AgentSetProperty("${AGENT}", "Render 3D Alpha", true) return GetFrameNumber(), AgentGetProperty("${AGENT}", "Render 3D Alpha")' > ${OUT}/c.json
+capture C:/mcsm/oracle/harness/${VMD}/f 1 3 "return GetFrameNumber(), 1"
+waitframes 3 3000
+capture-stop
+capture-flush
+events.log
+every
