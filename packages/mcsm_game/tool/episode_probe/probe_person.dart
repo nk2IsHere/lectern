@@ -74,20 +74,16 @@ const _verbIcons = {
 const _aimStep = 0.03;
 
 extension _ProbePerson on ProbeRun {
-  /// --person: the moments --human leaves to direct calls, played with a
-  /// mouse and keyboard only: the device events a player's window posts
-  /// (pointer travel with its move event, the left button as 0x1080 with
-  /// the agent under the cursor, keys as their VKs, each held in
-  /// `keysDown` while down), so the recorded route replays in the player.
-  /// A peek (Peek.lua): with an agent to use in view, the reticle is moved
-  /// onto it and clicked; otherwise each shown direction's key (W, S, A,
-  /// D) is pressed in turn once the view has been still for a second.
-  /// A free walk or station: after two still seconds the reticle is moved
-  /// onto the least-tried dot on screen; once it selects it, the
-  /// least-tried verb is clicked (the dot itself for one verb, its icon
-  /// for more); with no dot left to try, Jesse is walked by W, A, S and D
-  /// into the nearest enabled dialog trigger, steered by where a step
-  /// toward it lands on the screen.
+  /// --person: the moments --human leaves to direct calls, played with
+  /// the device events a player's window posts (pointer travel with its
+  /// move event, the buttons as 0x1080/0x1081 with the agent under the
+  /// cursor, keys as their VKs, each held in `keysDown` while down), so
+  /// the recorded route replays in the player. A peek: the directions'
+  /// keys in turn, an agent in view aimed at and clicked. A free walk or
+  /// station: the least-tried dot aimed at and its least-tried verb
+  /// clicked; nothing left, Jesse walked by W, A, S and D to a dialog
+  /// trigger or an agent. Crafting, the free build and the end screen by
+  /// their own steps below.
   void _personStep() {
     final p = person;
     _personRelease();
