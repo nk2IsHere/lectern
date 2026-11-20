@@ -43,6 +43,11 @@ What is in flight right now is in [state.md](state.md).
 
 - After the shadow and glow landings of 2026-10-31, run a fresh per-scene measurement against the 60 fps goal on a quiet machine, then fix structural causes in the heavy scenes, frames byte-identical.
 
+## One slice for the whole game
+
+- Once every episode plays and is free of known issues (owner, 2026-11-20): merge the per-episode slices into one, each shared asset (meshes, textures, clips, sounds, programs) converted and stored once, the episodes' boots, resource sets and scenes kept as they are, so the game runs from one tree instead of one slice per episode.
+- Until then each episode keeps its own slice, as now.
+
 ## UI and UX, after the episodes
 
 - A UI/UX phase follows once every episode is brought up (owner, 2026-11-20).
