@@ -150,7 +150,7 @@ class FrameParticles {
       final (emitter, list, _, nested) = _kinds(a);
       if (emitter) _update(a.name, a, a.keys, dt);
       if (group == null) continue;
-      _groupEntries(source, a, a.name, list, a.keys, group, dt);
+      _groupEntries(source, a, a.name, list, a.keys, group, dt, own: true);
       // `VFX Group Properties`: groups the agent's group owns, each with its
       // own entries, the owner's set keys (its Trigger Enable among them)
       // pushed onto theirs.
@@ -168,6 +168,7 @@ class FrameParticles {
           keys,
           group,
           dt,
+          own: false,
         );
       }
     }
@@ -193,7 +194,8 @@ class FrameParticles {
   }
 
   /// The emitters of a VFX group's `VFX Properties` [list] on agent [a],
-  /// under the group's keys [keys] (formats/s2/particles.md "VFX groups").
+  /// under the group's keys [keys] (formats/s2/particles.md "VFX groups");
+  /// [own]: the agent's own group's, not a group it owns.
   void _groupEntries(
     FrameSource source,
     SceneAgent a,
@@ -201,8 +203,9 @@ class FrameParticles {
     Object? list,
     KeyValue keys,
     KeyValue defaults,
-    double dt,
-  ) {
+    double dt, {
+    required bool own,
+  }) {
     if (list is! List) return;
     // The entries' ids and files, made again only when the list is another
     // (perf: a list, an iterator, a record and an id string per entry a
@@ -221,14 +224,14 @@ class FrameParticles {
           had != null &&
           had.$1 == v &&
           identical(had.$2, a.keysSet)) {
-        _update(id, a, had.$3, dt);
+        _update(id, a, had.$3, dt, hiddenWithAgent: own);
         continue;
       }
       final entry = source.propKeys(file);
       if (entry == null) continue;
       final groupKeys = groupKeysOf(entry, keys, defaults);
       if (v != null) _groupKeysOf[id] = (v, a.keysSet, groupKeys);
-      _update(id, a, groupKeys, dt);
+      _update(id, a, groupKeys, dt, hiddenWithAgent: own);
     }
   }
 
@@ -290,7 +293,13 @@ class FrameParticles {
   /// This frame's particle groups by symbol, with their affectors.
   final _groups = <String, ParticleGroup>{};
 
-  void _update(String name, SceneAgent a, KeyValue value, double dt) {
+  void _update(
+    String name,
+    SceneAgent a,
+    KeyValue value,
+    double dt, {
+    bool hiddenWithAgent = false,
+  }) {
     var slot = slots[name];
     final version = a.keysVersion;
     if (slot != null &&
@@ -332,7 +341,10 @@ class FrameParticles {
       final g? => _groups[g],
       null => null,
     };
-    e.visible = a.visible || !e.keys.useAgentVisibility;
+    // An entry of the agent's own VFX group draws only while the agent
+    // shows, its own Use Agent Visibility notwithstanding; the groups it
+    // owns keep theirs (formats/s2/particles.md "VFX groups").
+    e.visible = a.visible || (!hiddenWithAgent && !e.keys.useAgentVisibility);
     e.agentVisible = a.visible;
     // The Particle spawn shapes' and SpawnVolParticleCount's source: the
     // bucket of `Spawn Volume Agent`'s emitter, else of the agent's own
