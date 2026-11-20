@@ -408,8 +408,11 @@ class ProbeRun {
   /// whose logical objects are used as in a free walk), and no path.
   bool playMode() {
     final r = lua(
+      // A play mode that disables the reticle (S2's crafting and free
+      // build) offers no agent to use: their own drivers play them.
       'return tostring((Game_IsPlayMode() or (rawget(_G, "eModeStation") '
       '~= nil and Game_GetMode() == eModeStation)) '
+      'and not Game_GetMode().bDisablesReticle '
       'and not Navigate_IsPathing())',
     );
     return r.isNotEmpty && r.first == 'true';
