@@ -22,6 +22,7 @@ final class EngineRules {
     required this.hiddenAgentsGetNoForward,
     required this.walkSpeedWithoutSource,
     required this.skeletonsMixWhenDrawn,
+    required this.disabledTriggersExit,
     required this.mapperNotesPressed,
     required this.styleIdleGuides,
     required this.idlesMoveNothing,
@@ -120,6 +121,11 @@ final class EngineRules {
   /// (formats/s2/frame.md "Skeletons mix only for drawn agents", "Held
   /// frames").
   final bool skeletonsMixWhenDrawn;
+
+  /// A disabled trigger still walks its targets and sends Exit to those
+  /// inside, as if none overlapped (formats/telltale/engine-api/walking.md
+  /// "Triggers").
+  final bool disabledTriggersExit;
 
   /// The input mapper notes each event's code as pressed or released
   /// before the maps see it (formats/s2/bindings.md "Input").
@@ -225,6 +231,7 @@ final class EngineRules {
     hiddenAgentsGetNoForward: false,
     walkSpeedWithoutSource: 0,
     skeletonsMixWhenDrawn: false,
+    disabledTriggersExit: false,
     mapperNotesPressed: false,
     styleIdleGuides: false,
     idlesMoveNothing: false,
@@ -261,6 +268,7 @@ final class EngineRules {
     // f32(1.0805025100708008), the walker's constant forward speed.
     walkSpeedWithoutSource: 1.0805025100708008,
     skeletonsMixWhenDrawn: true,
+    disabledTriggersExit: true,
     mapperNotesPressed: true,
     styleIdleGuides: true,
     idlesMoveNothing: true,

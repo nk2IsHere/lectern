@@ -20,6 +20,9 @@ class Trigger {
   /// The agents inside (+0xc, a list of Selectables), oldest first.
   final inside = <GameAgent>[];
 
+  /// This update's `Trigger Enabled`.
+  bool _on = true;
+
   String _str(int k) => switch (s.propsOf(agent).get(k)?.value) {
     final String v => v,
     _ => '',
@@ -33,9 +36,16 @@ class Trigger {
 
   bool get enabled => s.propsOf(agent).get(_enabled)?.value != false;
 
-  /// One update.
+  /// One update. A disabled trigger tests nothing, and with
+  /// [EngineRules.disabledTriggersExit] its targets inside leave it with
+  /// their Exit callbacks.
   void update() {
-    if (!enabled) return;
+    final on = enabled;
+    if (!on &&
+        (inside.isEmpty || !s.runtime.engine.rules.disabledTriggersExit)) {
+      return;
+    }
+    _on = on;
     final box = selectableBox(s, agent);
     if (box == null) return;
     final name = _str(_targetName);
@@ -87,6 +97,7 @@ class Trigger {
     required bool named,
   }) {
     final now =
+        _on &&
         !target.hidden &&
         boxesOverlap(agent, box, target, tb, stamp: s.placeStamp);
     final listed = inside.contains(target);

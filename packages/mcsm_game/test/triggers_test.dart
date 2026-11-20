@@ -130,4 +130,27 @@ void main() {
     expect(f.out, ['in trig nil triggers']);
     expect(f.session.triggers.single.inside, isEmpty);
   });
+
+  // Minecraft2.exe's trigger test sends Exit to a target inside a disabled
+  // trigger, as if it no longer overlapped (the snow golem's camera pitch
+  // trigger stops its chore when the fight's last cutscene disables it).
+  // [EXE2 0x140396ca8–0x140396d2d]
+  test('Minecraft2.exe: a disabled trigger sends its targets inside Exit', () {
+    final g = SessionFixture(season: 's2', prepare: _triggerSlice);
+    addTearDown(g.close);
+    g.run('''
+      function OnIn(a, b) rec("in", AgentGetName(a)) end
+      function OnOut(a, b) rec("out", AgentGetName(a)) end
+      t = AgentCreate("trig", "module_trigger.prop")
+      AgentSetProperty(t, "Trigger Target Name", "Other")
+      AgentSetProperty(t, "Trigger Entered Callback", "OnIn")
+      AgentSetProperty(t, "Trigger Exited Callback", "OnOut")
+    ''');
+    g.tick();
+    g.run('AgentSetProperty(t, "Trigger Enabled", false)');
+    g.tick(2);
+    g.run('rec("enable"); AgentSetProperty(t, "Trigger Enabled", true)');
+    g.tick();
+    expect(g.out, ['in trig', 'out trig', 'enable', 'in trig']);
+  });
 }
