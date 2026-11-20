@@ -229,6 +229,58 @@ void main() {
       expect(e.problems, isEmpty);
     });
 
+    // Minecraft2.exe: Jesse's chorecorded fall (additive 1) keeps a lower
+    // additive clip's mover off him (EngineRules.moverAdditiveMasks).
+    Map<String, Object?>? maskedLunge(EngineRules rules) {
+      fx
+        ..clip('fall', x: 0, sidecar: lunge(flags: 0x4080000))
+        ..clip('lunge', x: 0, sidecar: lunge())
+        ..chore(
+          'c.chore',
+          chore(
+            'c.chore',
+            4,
+            [
+              resource(
+                file: 'fall.anm',
+                typeCrc: TypeCrc.animation,
+                resLength: 4,
+                priority: 9999,
+                values: [
+                  kv('float', 'additive', [sample(0, 1.0)]),
+                ],
+              ),
+              resource(
+                file: 'lunge.anm',
+                typeCrc: TypeCrc.animation,
+                resLength: 4,
+                priority: 160,
+              ),
+            ],
+            [
+              ('Jesse', [0, 1]),
+            ],
+          ),
+        );
+      final e = engine()..rules = rules;
+      final s = playTo(e, 'c.chore', 0.5)['Jesse']!;
+      return {
+        'absolute': s.mover?.translation.z,
+        'additive': s.moverAdditive?.translation.z ?? 0.0,
+      };
+    }
+
+    test('Minecraft2.exe: a clip\'s absolute mover masks lower additive '
+        'movers by its resource\'s additive curve', () {
+      final m = maskedLunge(EngineRules.minecraft2)!;
+      expect(m['additive'] as double, closeTo(0, 1e-6));
+    });
+
+    test('GameApp.exe: the lower additive mover still adds', () {
+      final m = maskedLunge(EngineRules.gameApp)!;
+      expect(m['additive'] as double, closeTo(0.5, 1e-6));
+    });
+
     test('resource mFlags & 1 drops clip movers', () {
       lungeChore(resourceFlags: 1);
       expect(playTo(engine(), 'c.chore', 0.5)['Jesse']!.moverAdditive, isNull);

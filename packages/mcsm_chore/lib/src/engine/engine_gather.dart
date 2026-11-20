@@ -564,6 +564,11 @@ extension _ChoreGather on ChoreEngine {
                     ChoreEngine._compose(frame, value),
                     priority: rc.priority,
                     weight: w,
+                    // In Minecraft2.exe a clip's absolute mover masks the
+                    // lower priorities' additive movers by its resource's
+                    // `additive` curve, as a pose entry masks additive
+                    // layers (EngineRules.moverAdditiveMasks).
+                    additiveMix: rules.moverAdditiveMasks ? b.additiveMix : 1,
                   ),
                 );
               }

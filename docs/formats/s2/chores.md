@@ -98,6 +98,13 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
   These two are Ep202's only resources that name a file with a master cut; Ep201 has none.
 - A cut's own original (resource mFlags & 0x2000, which every time names the cut's owner) plays the top level, or the cut would hold itself. [INF]
 
+## Additive masks reach the Mover [ORACLE2 ep202 Ride C, cs_pressurePlate_1 on Petra's path] [LOCAL Ep202 chores]
+
+- A clip's absolute `absoluteNode` entry masks the additive movers of lower priorities as its resource's `additive` curve says, as a pose entry masks additive layers ([chore-mixing](../telltale/chore-mixing.md) "Additive masks").
+- In Ride C's `env_wonderlandRideC_action_cs_pressurePlate_1`, Jesse's chorecorded fall (`rec_…_polish_Jesse_3.anm`, resource 67, priority 9999, additive 1 over 2.25–8.0 s) plays while `skM1_minecraftGM_runFlail_add` (resource 80, priority 160, additive 0, contribution up and down over 7.07–7.81 s) carries an additive `absoluteNode` from 0 to 3.065 m along his Z.
+- Read every 1/6 s in the exe, Jesse's place follows the fall alone (x 10.399 at 7.00 s, 10.299 at 7.47, 10.190 at 8.03; then 9.699 at 8.20, the fall's own jump); added, the run's mover took him 1.8 m towards the camera and back.
+- The port takes the resource's `additive` curve into its clip absolute mover entries (`EngineRules.moverAdditiveMasks`); with it Jesse's place matches the exe's readings to the millimetre; GameApp.exe's is not traced.
+
 ## Footsteps and visibility [ORACLE2 ep201 Treasure Room branches]
 
 - Footsteps2 reads foot nodes that only a drawn skeleton updates ([animation](../telltale/visual/animation.md) "Checked against the exe"), so an agent off screen steps late or not at all.

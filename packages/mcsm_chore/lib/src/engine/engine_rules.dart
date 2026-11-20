@@ -35,6 +35,7 @@ final class EngineRules {
     required this.keyCallbacksDieWithAgent,
     required this.voicelessLinesSilent,
     required this.nestedPlaysMasterCut,
+    required this.moverAdditiveMasks,
   });
 
   /// Controllers step their time in float (Controller.advance's
@@ -195,6 +196,16 @@ final class EngineRules {
   /// keeps the top level (formats/telltale/chore.md "Master cuts").
   final bool nestedPlaysMasterCut;
 
+  /// A clip's absolute mover entry masks the additive movers of lower
+  /// priorities as its resource's `additive` curve says, as pose entries
+  /// mask additive layers (formats/telltale/chore-mixing.md "Additive
+  /// masks"): Jesse's chorecorded fall in Ride C's pressure plate cutscene
+  /// (additive 1, priority 9999) keeps the 3 m `absoluteNode` of
+  /// `skM1_minecraftGM_runFlail_add` (priority 160) off him (formats/s2/
+  /// chores.md "Additive masks reach the Mover") [ORACLE2 ep202 Ride C,
+  /// cs_pressurePlate_1]. GameApp.exe is not traced.
+  final bool moverAdditiveMasks;
+
   /// GameApp.exe's engine (S1).
   static const gameApp = EngineRules._(
     floatControllerClock: false,
@@ -227,6 +238,7 @@ final class EngineRules {
     keyCallbacksDieWithAgent: false,
     voicelessLinesSilent: false,
     nestedPlaysMasterCut: false,
+    moverAdditiveMasks: false,
   );
 
   /// Minecraft2.exe's engine (S2).
@@ -262,5 +274,6 @@ final class EngineRules {
     keyCallbacksDieWithAgent: true,
     voicelessLinesSilent: true,
     nestedPlaysMasterCut: true,
+    moverAdditiveMasks: true,
   );
 }
