@@ -87,6 +87,17 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
 - `PlaybackController::Kill` (0x140124de0) fires the kill callbacks (+0xb8), then 0x140124cb0 fires the stop callbacks (+0xc8, when it was playing) and the end callbacks (+0xc0); `Stop` (0x140124570) fires only the stop callbacks.
 - So a line whose chore is killed ends in that frame, before the next frame's resource update: at the first choice's jump the DlgManager kills `env_orderHallTreasureRoom_intro_cs_Enter_6` and Axel's and Olivia's lines (386232355, 386232356) end in the same frame. [ORACLE2 ep201 Treasure Room Intro]
 
+## Nested chores play their master cut [ORACLE2 ep202 Ride C, cs_tubeRiders_6 on Lukas's path; the recap, cs_seaTemple_1] [LOCAL Ep201, Ep202 chores]
+
+- A chore resource that names another chore file plays that file's master cut, the cut `Chore::Play` takes ([chore](../telltale/chore.md) "Master cuts"), not the file's top level; GameApp.exe keeps the top level.
+- Ride C's `env_wonderlandRideC_cs_tubeRiders_6` (Lukas's path) plays its master cut `(edits)`, which nests `bg_wonderlandRideC_tubeRideEntry` from 10.01 s.
+  That chore's own master cut `(trim)` (11.32 s) starts its original at about 19 s, past three lines Petra's path speaks there ("Lukas!", "Radar...? Lukas, where's Radar?", "The room... it was too much for us"); the edit's `Time` curve ends at 0.391 × 28.945 s = 11.32 s, the trim's length.
+- On Lukas's path the exe shows the trim's shots after 10.01 s (the tubes from above, Stella in the water) and starts none of those three lines, neither subtitle nor voice: the voice channel starts at +2.30 s (Petra!), +3.43 (Jack), +7.73 (Vos), +13.30 (Stella), and the next exchange at +19.77, as the port does.
+  Played as the top level, the bg chore's original from 0 s put Jack, Jesse and Petra in a different place at 10.01 s and had Jesse ask Lukas, who stood beside him, where Radar was.
+- The recap's `env_previouslyOn_cs_seaTemple_1` plays `bg_seaTempleInterior_center_use_arrowTower_2`'s master cut `(ots_structure)` for 0.85 s; the exe's frames there match the port's with this rule.
+  These two are Ep202's only resources that name a file with a master cut; Ep201 has none.
+- A cut's own original (resource mFlags & 0x2000, which every time names the cut's owner) plays the top level, or the cut would hold itself. [INF]
+
 ## Footsteps and visibility [ORACLE2 ep201 Treasure Room branches]
 
 - Footsteps2 reads foot nodes that only a drawn skeleton updates ([animation](../telltale/visual/animation.md) "Checked against the exe"), so an agent off screen steps late or not at all.
