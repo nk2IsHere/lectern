@@ -1,0 +1,22 @@
+# Minecraft2.exe: Ep202 Ride A (Petra) debug start, then in its first free walk (driver.lua, frames counted from
+# Navigate): the statue's free build entered, its completed build loaded, Build_OnComplete run in the free build
+# (the game's own save of a user build, as a player's finished statue makes it), the free build left, the statue
+# marked complete, a checkpoint at cs_allHellBreaksLoose and SaveLoad_AutoLoad as Continue does; the reload's
+# scene-start flags, block-count callbacks, Build_OnComplete and dialogs. Then a second AutoLoad with a callback
+# that errors inserted after Build's. Under winelock.sh --s2: run_cb.sh <worktree> <out> cb2 cb2.txt driver.lua.
+restart
+dt 0.033333335
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+every code='${EVERY}'
+debug-start Minecraft202 "Wonderland Ride A (Petra)"
+wait 'AgentFind("ui_dialog_mouse1") ~= nil and not AgentIsHidden("ui_dialog_mouse1")' 600
+lua 'return H.click("ui_dialog_mouse1")'
+wait 'Game_GetLoaded() == true and Game_GetMode() ~= nil' 1500
+waitframes 900 600
+lua 'return {mode = tostring(Game_GetMode() and Game_GetMode().name), slot = tostring(SaveLoad_GetSlotValue("freeBuild_wonderlandRideAStatue")), statue = tostring(LogicGet("2 - Completed Statue"))}' > ${OUT}/after1.json
+every code='MCSM_THROW = true ${EVERY}'
+lua 'ThreadStart(function() SaveLoad_AutoLoad() end) return true'
+waitframes 600 600
+pause
+events.log
+every

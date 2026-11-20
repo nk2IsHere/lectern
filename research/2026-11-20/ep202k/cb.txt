@@ -1,0 +1,29 @@
+# Minecraft2.exe: Ep202 Ride A (Petra) debug start; the statue marked complete, a checkpoint save at
+# cs_allHellBreaksLoose (the port's post-statue save's checkpoint), then SaveLoad_AutoLoad as Continue does:
+# the scene-start callbacks (and their mbSceneStarted flags), Build_OnComplete's enter/return, the scene
+# dialogs run, the item frames' state (every.lua, per frame, on change); then use_chest. Under winelock.sh --s2:
+# run_cb.sh <worktree> <out> cb1 cb.txt. The port's probe watches beside it: frames.lua (the item frames, the
+# inventory, the mode), k2watch.lua (the scene-start callbacks and a raising one put after Build.lua's), and
+# driver.lua, which cb2.txt also runs on the exe.
+restart
+dt 0.033333335
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+every code='${EVERY}'
+debug-start Minecraft202 "Wonderland Ride A (Petra)"
+wait 'AgentFind("ui_dialog_mouse1") ~= nil and not AgentIsHidden("ui_dialog_mouse1")' 600
+lua 'return H.click("ui_dialog_mouse1")'
+wait 'Game_GetMode() ~= nil and Game_GetMode() == eModeNavigate' 1500
+pause
+lua '${PREP}' > ${OUT}/prep.json
+thread 'SaveLoad_Checkpoint("env_wonderlandRideA.dlog", "cs_allHellBreaksLoose") return "cp"' > ${OUT}/cp.json
+step 90 0.033333335
+lua 'local d1, d2 = SaveLoad_GetCheckpointDialog() return {latest = tostring(SaveLoad_GetLatestSave()), cp = tostring(d1) .. "/" .. tostring(d2)}' > ${OUT}/saved.json
+lua 'ThreadStart(function() SaveLoad_AutoLoad() end) return true'
+resume 0.033333335
+waitframes 900 600
+lua 'return {mode = tostring(Game_GetMode() and Game_GetMode().name), loaded = tostring(Game_GetLoaded()), slotBuild = tostring(SaveLoad_GetSlotValue("freeBuild_wonderlandRideAStatue"))}' > ${OUT}/after1.json
+lua 'Game_RunSceneDialog("use_chest", false) return true'
+waitframes 450 600
+pause
+events.log
+every

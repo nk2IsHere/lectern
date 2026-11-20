@@ -1,0 +1,8 @@
+# Minecraft2.exe: Ep202 Ride A (Petra) debug start: does Jesse have the skin material keys PlayerChoice.lua
+# sets (its "Customization Error" print), and the light composer's template rig's character name (its
+# "Unable to find Agent" print)? warn.lua's table. Under winelock.sh --s2: run_cb.sh <worktree> <out> w1 warn.txt.
+restart
+dt 0.033333335
+debug-start Minecraft202 "Wonderland Ride A (Petra)"
+wait 'AgentFind("ui_dialog_mouse1") ~= nil and not AgentIsHidden("ui_dialog_mouse1")' 600
+lua '${WARN}' > ${OUT}/warn.json
