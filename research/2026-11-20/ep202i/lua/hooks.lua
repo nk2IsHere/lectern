@@ -1,0 +1,3 @@
+H_IN = H_IN or {}
+for _, n in ipairs({"Reticle_OnMouseLDown", "Input_OnMouseL", "Build_OnSelect", "Build_OnRemove", "Build_OnCursorMove", "Crafting_OnMouseL", "Crafting_MouseMove", "Dialog_OnMouseL", "Dialog_OnRollOn"}) do local o = rawget(_G, n) if o and not rawget(_G, "H_W_" .. n) then rawset(_G, "H_W_" .. n, o) rawset(_G, n, function(e, ...) pcall(function() local ag = e and e.agent H_IN[#H_IN + 1] = n .. ":" .. tostring(e and e.code) .. ":" .. tostring(e and e.type) .. ":" .. string.format("%.3f,%.3f", e and e.x or -1, e and e.y or -1) .. ":" .. tostring(ag and AgentGetName(ag)) .. "@" .. GetFrameNumber() end) return o(e, ...) end) end end
+return #H_IN

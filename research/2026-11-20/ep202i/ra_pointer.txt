@@ -1,0 +1,131 @@
+# Ride A's sculpture room on Minecraft2.exe played with the game window's own mouse messages
+# (the harness's `pointer`: the system cursor and WM_MOUSEMOVE / WM_xBUTTONDOWN / UP sent to the
+# window procedure, so the exe's mouse handlers read the position and pick the agent under it).
+# The opening's first choice clicked (its first button), the rest run out to their defaults; at the free walk: the statue aimed at by pointer
+# travel (CursorSetPos, then the move message), its Use icon pointed at and clicked; in its free
+# build (only Remove Block in hand) a block removed by a right click, the item it gives back
+# clicked, placed back into its slot through a neighbour's face (the slot's floor first, then a
+# side), removed again by a right click, the done button clicked. Then Jesse is put where the port's person driver left him
+# (PUT_LUA) and the pointer pushed right, to see where the statue's dot and verbs open.
+# ROOM (lua/room.lua), AIM (lua/aim.lua), BUILD (lua/build.lua), BLOCKS (lua/blocks.lua),
+# HOOKS (lua/hooks.lua), CHOICE (lua/choice.lua) one line each; every 3rd frame saved.
+#   OUT=<local dir> VMD=<new VM dir> ... harness.dart --season=2 run ra_pointer.txt
+restart
+dt 0.033333335
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+debug-start Minecraft202 "Wonderland Ride A (Petra)"
+wait 'AgentFind("ui_dialog_mouse1") ~= nil and not AgentIsHidden("ui_dialog_mouse1")' 600
+pause
+step 20 0.033333335
+gate open
+lua '${HOOKS}'
+choices > ${OUT}/c00_choices.json
+lua '${CHOICE}' > ${OUT}/c01_point.json
+pointer action=move > ${OUT}/c01_move.json
+step 3 0.033333335
+pointer action=down > ${OUT}/c02_down.json
+step 3 0.033333335
+pointer action=up
+step 10 0.033333335
+lua 'return table.concat(H_IN or {}, " ")' > ${OUT}/handlers_choice.json
+choices > ${OUT}/c03_after.json
+resume 0.033333335
+wait 'Game_GetMode() ~= nil and Game_GetMode() == eModeNavigate' 1500
+pause
+lua 'H_IN = {} return true'
+lua '${ROOM}' > ${OUT}/s00_start.json
+capture C:/mcsm/oracle/harness/${VMD}/f 3 - "return GetFrameNumber()"
+step 30 0.033333335
+lua '${ROOM}' > ${OUT}/s01.json
+pointer action=move > ${OUT}/p01.json
+step 3 0.033333335
+lua '${AIM}' > ${OUT}/s02_aim.json
+pointer action=move > ${OUT}/p02.json
+step 10 0.033333335
+lua '${ROOM}' > ${OUT}/s03_aimed.json
+lua 'MCSM_VERB = "Use" return true'
+lua '${AIM}' > ${OUT}/s04_aimverb.json
+pointer action=move > ${OUT}/p04.json
+step 10 0.033333335
+lua '${ROOM}' > ${OUT}/s05_onverb.json
+pointer action=down > ${OUT}/p05.json
+step 3 0.033333335
+pointer action=up
+resume 0.033333335
+wait 'eModeFreeBuild ~= nil and Game_ModeIsOnStack(eModeFreeBuild)' 300
+pause
+step 30 0.033333335
+lua 'MCSM_VERB = nil return true'
+lua '${BLOCKS}' > ${OUT}/b0_open.json
+lua '${BUILD}' > ${OUT}/b1_step.json
+pointer action=move
+step 10 0.033333335
+lua '${BLOCKS}' > ${OUT}/b1_pointed.json
+pointer action=down button=right
+step 3 0.033333335
+pointer action=up button=right
+step 30 0.033333335
+lua '${BLOCKS}' > ${OUT}/b1_after.json
+lua '${BUILD}' > ${OUT}/b2_step.json
+pointer action=move
+step 10 0.033333335
+lua '${BLOCKS}' > ${OUT}/b2_pointed.json
+pointer action=down
+step 3 0.033333335
+pointer action=up
+step 30 0.033333335
+lua '${BLOCKS}' > ${OUT}/b2_after.json
+lua '${BUILD}' > ${OUT}/b3_step.json
+pointer action=move
+step 10 0.033333335
+lua '${BLOCKS}' > ${OUT}/b3_pointed.json
+pointer action=down
+step 3 0.033333335
+pointer action=up
+step 30 0.033333335
+lua '${BLOCKS}' > ${OUT}/b3_after.json
+lua '${BUILD}' > ${OUT}/b4_step.json
+pointer action=move
+step 10 0.033333335
+lua '${BLOCKS}' > ${OUT}/b4_pointed.json
+pointer action=down
+step 3 0.033333335
+pointer action=up
+step 30 0.033333335
+lua '${BLOCKS}' > ${OUT}/b4_after.json
+lua '${BUILD}' > ${OUT}/b5_step.json
+pointer action=move
+step 10 0.033333335
+lua '${BLOCKS}' > ${OUT}/b5_pointed.json
+pointer action=down button=right
+step 3 0.033333335
+pointer action=up button=right
+step 30 0.033333335
+lua '${BLOCKS}' > ${OUT}/b5_after.json
+lua '${BUILD}' > ${OUT}/b6_step.json
+pointer action=move
+step 10 0.033333335
+lua '${BLOCKS}' > ${OUT}/b6_pointed.json
+pointer action=down
+step 3 0.033333335
+pointer action=up
+step 30 0.033333335
+lua '${BLOCKS}' > ${OUT}/b6_after.json
+lua 'return table.concat(H_IN or {}, " ")' > ${OUT}/handlers_build.json
+resume 0.033333335
+wait 'Game_GetMode() ~= nil and Game_GetMode() == eModeNavigate' 300
+pause
+lua '${ROOM}' > ${OUT}/s10_back.json
+lua '${PUT_LUA}' > ${OUT}/s11_put.json
+step 120 0.033333335
+lua '${ROOM}' > ${OUT}/s12_settled.json
+lua 'local c = CursorGetPos() CursorSetPos(Vector(c.x + 0.9, c.y, 0)) return c.x, c.y'
+pointer action=move
+step 60 0.033333335
+lua '${ROOM}' > ${OUT}/s13_pushed.json
+lua '${AIM}' > ${OUT}/s14_aim.json
+pointer action=move
+step 30 0.033333335
+lua '${ROOM}' > ${OUT}/s15_aimed.json
+capture-stop
+capture-flush
