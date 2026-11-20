@@ -182,9 +182,6 @@ extension GameSessionFrame on GameSession {
     // the nodes hold this frame's chore placement for everything after
     // (triggers, dialogs, WalkAnimators, EnginePostUpdate's cut detector).
     _step('movers');
-    // Listed PathMovers' places reach their agents' nodes here, so the script
-    // step, the chores and the NavCams of the frame read where the walker
-    // stood after the last frame [ORACLE2 BeaconTown free walk].
     if (runtime.engine.rules.blendGraphWalkers) {
       // The walk animators' pre-pass (the blend-graph walker steers and drives its
       // blend graphs), then the Movers: its root motion moves the player
@@ -199,12 +196,6 @@ extension GameSessionFrame on GameSession {
         final wa = walkers[i];
         wa.loco?.prePass(f32(fdt * wa.agent.scene.timeScale));
       }
-      final movers = _moversScratch..clear();
-      pathMovers.forEach(_addMover);
-      for (var i = 0; i < movers.length; i++) {
-        movers[i].place();
-      }
-      movers.clear();
       for (var i = 0; i < walkers.length; i++) {
         final wa = walkers[i];
         wa.loco?.move(f32(fdt * wa.agent.scene.timeScale));
@@ -212,6 +203,19 @@ extension GameSessionFrame on GameSession {
       walkers.clear();
     }
     runtime.updateMovers(dt: dt);
+    // Listed PathMovers' places reach their agents' nodes here, so the script
+    // step, the chores and the NavCams of the frame read where the walker
+    // stood after the last frame [ORACLE2 BeaconTown free walk]; they come
+    // after the chores' placement, so an attack's root motion doesn't move a
+    // walker on a path (formats/s2/bindings.md "Pathing and movers").
+    if (runtime.engine.rules.blendGraphWalkers) {
+      final movers = _moversScratch..clear();
+      pathMovers.forEach(_addMover);
+      for (var i = 0; i < movers.length; i++) {
+        movers[i].place();
+      }
+      movers.clear();
+    }
     // The skeleton poses (and the look-ats in them) as the exe's lazy
     // SkeletonInstance update mixes them at their first use in the frame,
     // which comes after the Movers: the Footsteps2 periodic's foot nodes

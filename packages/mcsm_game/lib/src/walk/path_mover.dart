@@ -65,11 +65,15 @@ class PathMover {
     pending = p == null || q == null ? null : (p, q);
   }
 
-  /// A listed PathMover's Mover::UpdateAll step: the pending place onto the agent's node.
+  /// A listed PathMover's Mover::UpdateAll step: the pending place onto the
+  /// agent's node, after the chores' placement, and not while
+  /// `AgentEnableMover(agent, false)` holds the node (formats/s2/bindings.md
+  /// "Pathing and movers").
   void place() {
     final p = pending;
     if (p == null) return;
     pending = null;
+    if (s.disabledMovers.contains(agent.nameLower)) return;
     if (agent.alive) setWorld(agent, p.$1, p.$2);
   }
 
