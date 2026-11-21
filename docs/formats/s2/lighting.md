@@ -215,11 +215,13 @@ Tools: `research/2026-11-03/s2d1/` (`dxbc_disasm.py`, `probe_s2.py`).
 ## Light probes `.probe` [LOCAL probe_s2.py, all 18 files]
 
 - `LightProbeData` (MSV6): `[b]String mName`, `i32 mVersion` (5), then a `TetrahedralMeshData` block: `i32 mVersion` (1), `i32 mTetrahedraCount` T, `i32 mVertexCount` V, T × 60-byte tetrahedra `{f32 M[3][3], i32 neighbour[4], u16 point[4]}`, V × `f32 position[3]`.
-- Then three optional SH sets: each a bool (`'0'` or `'1'`) and, when set, a block of V × 24 bytes: `i16 × 12` per point, four coefficients per colour (L1).
+- Then three optional SH sets, one per light quality level: each a bool (`'0'` or `'1'`) and, when set, a block (u32 size, 4 + V × 24) of `i16 × 12` per point: R, G, B × the four L1 coefficients (band 0, x, y, z, as BufferLightAmbient lays them out). [LOCAL probe_s2.py] [EXE2 0x1403ef4b0]
 - Every one of the 18 files reads to its end with this layout: 13 carry sets 1 and 3, the four `adv_caveWonders`/prison files all three, `adv_wonderlandRideC` none.
 - Five files have a few outer cells, marked as in S1 by point 3 = 0xffff or 0xfffe (`adv_templeHub204` 33, `adv_underneathCliffs` 27, `adv_underneathRomeoTown` 8, `adv_underneathRoad` 4, `adv_underneathTower` 2); the others have none.
 - S1's file holds one L2 set of `i16 × 27` per point and 72-byte tetrahedra ([shading](../telltale/visual/shading.md)).
-- The treasure room has no probe file and no probe-lit object. In Enlighten scenes a probe-lit mesh walks this tetrahedral mesh in its draw and weights Enlighten's live probe solve, not these sets ([enlighten](enlighten.md) "Probe consumers"); what reads the files' own SH sets is open (the `sTetrahedralLookup` cube texture, parameter 86, is the only probe-related shader input). [INF]
+- The treasure room has no probe file and no probe-lit object. A probe-lit mesh walks this tetrahedral mesh in its draw and adds both the set of the light quality level and Enlighten's live probe solve to its own BufferLightAmbient ([enlighten](enlighten.md) "Probe consumers").
+- The set's value at a lookup: per corner of the tetrahedron, each of the probe's twelve i16 × 4/32767 (the float 0x39000100), squared with its sign kept, × max(weight, 0), summed in corner order in float32; nothing (zeros) when the lookup's tetrahedron is out of range. The object keeps each of the twelve values and takes a new one only when it differs by more than 1e-6 (0x358637bd). [EXE2 0x1403ef4b0]
+- The sets hold the baked light of the scene's static lights: in Admin Cabin the first set (level 0) reaches (0.38, 0.28, 0.05) in band 0 near the house torches (LOD Behavior 1, so in neither the frame's light list nor Enlighten's), which lights the characters warm there. [LOCAL adv_underneathAdminCabin.probe] [ORACLE2 ep204 Admin Cabin 145 s: `data/evidence/e6/sbs/ac_jesse145_exe_main_fix.png`]
 
 ## Static shadow volumes [LOCAL dxbc_disasm.py, ps 19162] [LOCAL every S2 texture]
 
