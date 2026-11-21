@@ -51,6 +51,13 @@ void bindBootApi(LuaContext ctx) {
     constant(n, false);
   }
   constant('PlatformIsUserSignedIn', true);
+  // Offline, Minecraft2.exe answers true, as PlatformIsUserSignedIn (see
+  // formats/telltale/engine-api/frame.md, "PC retail answers") [ORACLE2 boot menu].
+  b('IsUserSignedIn', tracedIn: GameExe.minecraft2, (L) {
+    L.setTop(0);
+    L.push(true);
+    return 1;
+  });
   // The GOG install ships Galaxy.dll, so IsRunningGog and IsRunningSteam are
   // both true: DLCStatus_Refresh takes its Steam branch, IsPlatformTTG is
   // false and Menu_Main adds no store button (see formats/telltale/

@@ -155,6 +155,14 @@ void main() {
     expect(f.out, ['true false true', '2 6 0 3']);
   });
 
+  // Minecraft2.exe offline: signed in to the platform, not a Telltale user
+  // (formats/telltale/engine-api/frame.md "PC retail answers").
+  test('IsUserSignedIn answers as PlatformIsUserSignedIn', () {
+    f = SessionFixture(season: 's2');
+    f.run('rec(IsUserSignedIn(), PlatformIsUserSignedIn())');
+    expect(f.out, ['true true']);
+  });
+
   test('scene options, the scene camera, running and free walk', () {
     f = SessionFixture(season: 's2');
     f.run('''

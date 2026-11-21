@@ -224,6 +224,7 @@ The Lua VM itself (numbers, stdlib patches, the RNG, `require`) is in [lua-runti
 ### PC retail answers
 
 - `IsEnginePC` is true and every other `IsEngine*` false; `PlatformIsUserSignedIn` is true.
+- Offline, Minecraft2.exe's `IsUserSignedIn` and `PlatformIsUserSignedIn` are true, `IsTTUser` false (no Telltale account), `IsPlatformWin10` and `IsPlatformXboxOne` false; so the main menu's save-file widget plays `ui_saveFileWidget_showNotLoggedIn` ("Not Signed in", shown 2–6 s after the menu opens). `IsUserSignedIn` is read only by two `ui_menu` cases behind `IsPlatformXboxOne()`, in a conditional no node leads to. [ORACLE2 boot menu, Minecraft204]
 - `PlatformIsUserSpaceAvailable` is true: vfunc +0x18, 0x894280 `mov al, 1`; the main menu's Save Files button asks. [EXE 0x719690]
 - `PlatformIsConnectedToInternet` is whether `gethostbyname("www.google.com")` resolves after `WSAStartup(0x101)` (vfunc +4, 0x5a6100). [EXE 0x719800]
   It is true in the harness, so Menu_EndEpisode shows the stats cube there; the port answers offline on purpose, see [Q-ui-stats-offline](../../../quirks/Q-ui-stats-offline.md).
