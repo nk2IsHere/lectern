@@ -1,0 +1,13 @@
+# Physics movers in Minecraft2.exe, a leap (7 m/s toward x = 8) on a fresh agent each,
+# stopped 11 frames in from: (D) a thread one ThreadStart down; (E) two ThreadStarts
+# down; (F) two down after a Yield in the outer one; (G) a Lua key callback; each
+# stop reported with the thread's depth (Pn stop lines), places logged per frame.
+#   harness.dart --season=2 run research/2026-11-21/ep203b/physprobe2.txt
+restart
+dt 0.033333335
+h switch "Minecraft203"
+wait 'SubProject_GetCurrent() == "Minecraft203" and H.debug_count() > 0' 180
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'local sc = SceneGetBottomScene() local function mk(n) local a = AgentCreate(n, "module_selectable.prop", Vector(0, 0, 0), Vector(0, 0, 0), sc, false, false) AgentSetPos(a, Vector(0, 0, 0)) return a end local function W(n) for i = 1, n do WaitForNextFrame() end end local function E(s) H.emit({type = "cw", s = s}) end local function log(tag, a, n) ThreadStart(function() for i = 1, n do local q = AgentGetPos(a) E(string.format("%s %d %.4f", tag, GetFrameNumber(), q.x)) WaitForNextFrame() end end) end local function stop(tag, a) E(tag .. " stop " .. GetFrameNumber() .. " " .. tostring(PhysicsGetMovingAgentPos(a))) PhysicsStopMovingAgent(a) E(tag .. " after " .. tostring(PhysicsGetMovingAgentPos(a))) end local D, Ee, F, G = mk("mcsm_pd"), mk("mcsm_pe"), mk("mcsm_pf"), mk("mcsm_pg") for _, x in ipairs({{D, "PD"}, {Ee, "PE"}, {F, "PF"}, {G, "PG"}}) do log(x[2], x[1], 60) end local gp = AgentGetRuntimeProperties(G) PropertyCreate(gp, "mcsm stop key", "bool", false) PropertyAddKeyCallback(gp, "mcsm stop key", function(k, v) if v then stop("PG", G) end end) ThreadStart(function() PhysicsMoveAgentToBySpeed(D, Vector(8, 0, 0), 7, true, false) PhysicsMoveAgentToBySpeed(Ee, Vector(8, 0, 0), 7, true, false) PhysicsMoveAgentToBySpeed(F, Vector(8, 0, 0), 7, true, false) PhysicsMoveAgentToBySpeed(G, Vector(8, 0, 0), 7, true, false) W(11) ThreadStart(function() stop("PD", D) end) ThreadStart(function() ThreadStart(function() stop("PE", Ee) end) end) ThreadStart(function() Yield() ThreadStart(function() stop("PF", F) end) end) PropertySet(gp, "mcsm stop key", true) end) return true'
+waitframes 70 600
+events.log

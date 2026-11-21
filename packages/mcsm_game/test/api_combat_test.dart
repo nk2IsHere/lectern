@@ -271,6 +271,30 @@ void main() {
       expect(f.session.periodics, hasLength(1));
     });
 
+    test('a stop that destroys a mover takes the next agent out of the '
+        'moving list too: that one runs on, also after a new MoveTo', () {
+      run('''
+        PhysicsMoveAgentToBySpeed("Hero", Vector(1, 2, 13), 1, true, false)
+        PhysicsMoveAgentToBySpeed("Other", Vector(0, 0, 10), 1, true, false)
+      ''');
+      f.session.tick(0.1);
+      run('PhysicsStopMovingAgent("Hero"); PhysicsStopMovingAgent("Other")');
+      f.session.tick(0.1);
+      run('''
+        pos("Hero"); pos("Other")
+        PhysicsMoveAgentToBySpeed("Other", Vector(0, 0, 10), 1, true, false)
+      ''');
+      f.session.tick(0.1);
+      run('PhysicsStopMovingAgent("Other")');
+      f.session.tick(0.1);
+      run('pos("Other")');
+      // Minecraft2.exe's leaps stopped one and two ThreadStarts down, in
+      // that order: the first stops, the second runs to its end
+      // (formats/telltale/engine-api/combat.md, "The moving list and
+      // StopMovingAgent").
+      expect(f.out, ['1000 2000 3100', '0 0 200', '0 0 400']);
+    });
+
     test('the elapsed time follows the scene time scale; a destroyed agent '
         'leaves the list', () {
       run('''

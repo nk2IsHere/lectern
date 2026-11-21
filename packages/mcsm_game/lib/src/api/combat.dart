@@ -127,8 +127,8 @@ class PhysicsMover {
   bool update(GameSession s) {
     if (_dead) return false;
     if (!agent.alive) {
+      (s.physicsWorld as PhysicsWorld?)?._destroy(this);
       _dead = true;
-      (s.physicsWorld as PhysicsWorld?)?.movers.remove(agent);
       return false;
     }
     final now = s.clock;
@@ -168,15 +168,27 @@ class PhysicsWorld {
 
   void snapWrite(SnapWriter w) {
     w.map(movers, w.ref, w.ref);
+    // alloc: a snapshot's write, no frame's
+    w.list(moving, w.ref);
     w.strs(doneCallbacks);
   }
 
   void snapRead(SnapReader r) {
     r.mapInto(movers, r.ref<GameAgent>, r.ref<PhysicsMover>);
+    // alloc: a snapshot's restore, no frame's
+    r.listInto(moving, r.ref<GameAgent>);
     r.listInto(doneCallbacks, r.str);
   }
 
+  /// Each agent's mover, the ObjData on its node.
   final movers = <GameAgent, PhysicsMover>{};
+
+  /// The moving list: an agent goes in when MoveTo makes its mover, and out
+  /// only through StopMovingAgent, which takes two entries out for a mover
+  /// it destroys (the mover's destructor stops the agent again; see
+  /// formats/telltale/engine-api/combat.md, "The moving list and
+  /// StopMovingAgent").
+  final moving = <GameAgent>[];
 
   /// The done-moving callbacks (one global Callbacks list): Lua function
   /// names, appended by `PhysicsSetDoneMovingCallback` without a duplicate
@@ -194,13 +206,40 @@ class PhysicsWorld {
     }
   }
 
-  /// StopMovingAgent: an agent in the moving list loses its mover (its
-  /// done-moving callbacks first when [fireDone]) and leaves the list.
+  /// StopMovingAgent: nothing for an agent not in the moving list; else its
+  /// mover, if its node has one, is destroyed (its done-moving callbacks
+  /// first when [fireDone]), and the entry at the agent's index goes. The
+  /// destructor's own stop has already taken the agent's entry out, so that
+  /// index then names the next agent's (or the last one's): that agent's
+  /// mover runs on, and no stop reaches it until a MoveTo makes it anew.
   void stop(GameAgent a, {bool fireDone = false}) {
-    final m = movers.remove(a);
-    if (m == null) return;
-    if (fireDone) this.fireDone(a);
+    final i = moving.indexOf(a);
+    if (i < 0) return;
+    final m = movers[a];
+    if (m != null) {
+      if (fireDone) this.fireDone(a);
+      _destroy(m);
+    }
+    _removeAt(i);
+  }
+
+  /// The mover's ObjData leaves the node and the mover dies; its
+  /// destructor stops the agent.
+  void _destroy(PhysicsMover m) {
+    movers.remove(m.agent);
     m._dead = true;
+    stop(m.agent);
+  }
+
+  /// The DCArray's RemoveElement: the entries after [i] move down and the
+  /// last slot goes, so an index at or past the end drops the last entry.
+  void _removeAt(int i) {
+    if (moving.isEmpty) return;
+    if (i >= moving.length - 1) {
+      moving.removeLast();
+    } else {
+      moving.removeAt(i);
+    }
   }
 
   /// MoveTo: always stops the agent first; at the target (its
@@ -222,12 +261,27 @@ class PhysicsWorld {
     final d2 = f32(f32(f32(dy * dy) + f32(dx * dx)) + f32(dz * dz));
     stop(a);
     if (9.99999993922529e-09 > d2) return null; // f32(1e-8)
-    final m = PhysicsMover._(a)
+    // A mover the stop did not reach (its agent out of the moving list) is
+    // set up again in place; only a new one joins the list and the
+    // Periodics.
+    var m = movers[a];
+    if (m == null) {
+      m = movers[a] = PhysicsMover._(a);
+      moving.add(a);
+      // A Periodic: prepended to the list (newest first).
+      s.periodics.insert(0, PhysicsMover.snapPeriodic(m, s));
+    }
+    m
       ..start = p
       ..pos = p
       ..duration = time
       ..applyToNode = applyToNode
       ..last = s.clock
+      ..elapsed = 0
+      ..ground = -1
+      ..t = 0
+      ..done = false
+      ..mode = 0
       ..acc = Vec(0, gravity ? f32(-9.8) : 0, 0);
     final ex = f32(target.x - p.x),
         ey = f32(target.y - p.y),
@@ -240,9 +294,6 @@ class PhysicsWorld {
     var vy = f32(ey * k);
     if (gravity) vy = f32(f32(ey * inv) - f32(time * f32(-4.9)));
     m.vel = Vec(f32(ex * k), vy, f32(ez * k));
-    movers[a] = m;
-    // A Periodic: prepended to the list (newest first).
-    s.periodics.insert(0, PhysicsMover.snapPeriodic(m, s));
     return m;
   }
 

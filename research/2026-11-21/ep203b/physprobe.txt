@@ -1,0 +1,14 @@
+# Physics movers in Minecraft2.exe, on agents made in the bottom scene at the debug
+# menu, each place logged per frame (PA/PB/PC lines): (A) the hallway spider's calls
+# in order (a 0.3 s move run to its end, two stops, another 0.3 s move, a 7 m/s
+# leap, a stop 11 frames in); (B) a leap then a stop on a fresh agent; (C) as A
+# with the stop from a thread two ThreadStarts down.
+#   harness.dart --season=2 run research/2026-11-21/ep203b/physprobe.txt
+restart
+dt 0.033333335
+h switch "Minecraft203"
+wait 'SubProject_GetCurrent() == "Minecraft203" and H.debug_count() > 0' 180
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'local sc = SceneGetBottomScene() local function mk(n) local a = AgentCreate(n, "module_selectable.prop", Vector(0, 0, 0), Vector(0, 0, 0), sc, false, false) AgentSetPos(a, Vector(0, 0, 0)) return a end local function W(n) for i = 1, n do WaitForNextFrame() end end local function log(tag, a, n) ThreadStart(function() for i = 1, n do local q = AgentGetPos(a) H.emit({type = "cw", s = string.format("%s %d %.4f", tag, GetFrameNumber(), q.x)}) WaitForNextFrame() end end) end local A, B, C = mk("mcsm_pa"), mk("mcsm_pb"), mk("mcsm_pc") log("PA", A, 150) log("PB", B, 60) log("PC", C, 150) ThreadStart(function() PhysicsMoveAgentToBySpeed(B, Vector(8, 0, 0), 7, true, false) W(11) H.emit({type = "cw", s = "PB stop " .. GetFrameNumber()}) PhysicsStopMovingAgent(B) end) for _, x in ipairs({{A, "PA", false}, {C, "PC", true}}) do local a, tag, nested = x[1], x[2], x[3] ThreadStart(function() PhysicsMoveAgentToByTime(a, Vector(1, 0, 0), 0.3, true, false) W(40) PhysicsStopMovingAgent(a) W(20) PhysicsStopMovingAgent(a) PhysicsMoveAgentToByTime(a, Vector(2, 0, 0), 0.3, true, false) W(55) PhysicsMoveAgentToBySpeed(a, Vector(10, 0, 0), 7, true, false) W(11) H.emit({type = "cw", s = tag .. " stop " .. GetFrameNumber()}) if nested then ThreadStart(function() ThreadStart(function() PhysicsStopMovingAgent(a) end) end) else PhysicsStopMovingAgent(a) end end) end return true'
+waitframes 170 600
+events.log

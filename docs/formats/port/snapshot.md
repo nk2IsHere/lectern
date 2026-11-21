@@ -20,7 +20,7 @@ What a snapshot covers and who takes it when is in [runtime](../../areas/runtime
 | key | value |
 |---|---|
 | `format` | `mcsm.snapshot/1` |
-| `version` | `gameSnapshotVersion`, the body's format version (8) |
+| `version` | `gameSnapshotVersion`, the body's format version (13) |
 | `frames` | route frames played before the snapshot |
 | `time` | the game time (`runtime.time`) |
 | `frame` | the session's frame count |
