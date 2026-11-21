@@ -534,7 +534,9 @@ extension GameSessionBoot on GameSession {
   }
 
   /// The shipped debug menu's buttons (DebugMenu.lua): Episode_Init's
-  /// `DebugMenu_AddButton(column, row, text, script, command)` calls, read
+  /// `DebugMenu_AddButton(column, row, text, script, command)` calls (S2's
+  /// have no row: `(column, text, script, command)`, a button's row its
+  /// place in its column), read
   /// in a system script state with EpisodeSystem.lua (which requires the
   /// episode's Episode.lua) by a collector in place of the menu's own.
   /// Headings have no script. Uses this session (call it on a fresh one).
@@ -552,7 +554,12 @@ extension GameSessionBoot on GameSession {
     lua.sm.doString(r'''
       require("EpisodeSystem.lua")
       MCSM_DEBUG_MENU = {}
+      local rows = {}
       DebugMenu_AddButton = function(c, r, text, script, cmd)
+        if type(r) ~= "number" then
+          rows[c] = (rows[c] or 0) + 1
+          r, text, script, cmd = rows[c], r, text, script
+        end
         local out = MCSM_DEBUG_MENU
         out[#out+1] = table.concat({tostring(c), tostring(r), tostring(text),
           script or "", cmd or ""}, "\1")

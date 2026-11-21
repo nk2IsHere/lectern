@@ -10,6 +10,9 @@ import 'package:test/test.dart';
 final _slice =
     Platform.environment['MCSM_EP101_SLICE'] ??
     mcsmPath('converted/s1/slices/ep101');
+final _rowlessSlice =
+    Platform.environment['MCSM_EP203_SLICE'] ??
+    mcsmPath('converted/s2/slices/ep203');
 
 /// The shipped debug menu (DebugMenu.lua, Episode_Init's buttons): listed
 /// from the game's own Lua, and a button pressed as DebugMenu_OnPressButton
@@ -63,4 +66,26 @@ void main() {
       'DebugMenu',
     );
   }, skip: File('$_slice/manifest.json').existsSync() ? false : 'no slice');
+
+  test(
+    'the debug menu of S2: buttons without a row',
+    () {
+      // DebugMenu_AddButton(column, text, script, command) in S2's
+      // DebugMenu.lua; read as S1's five arguments, every button's script was
+      // its command and the buttons without one were dropped.
+      final entries = GameSession(
+        _rowlessSlice,
+        timeSeed: fixedTimeSeed,
+      ).debugMenuEntries();
+      final maze = entries.firstWhere((e) => e.text == 'Prison Maze');
+      expect(maze.script, 'PrisonMaze.lua');
+      expect(maze.command, "LogicSet('bEnteredPrisonMaze', false)");
+      final recap = entries.firstWhere((e) => e.text == 'Previously On');
+      expect((recap.script, recap.command), ('PreviouslyOn.lua', null));
+      expect(maze.row, recap.row + 1);
+    },
+    skip: File('$_rowlessSlice/manifest.json').existsSync()
+        ? false
+        : 'no slice',
+  );
 }
