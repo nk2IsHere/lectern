@@ -114,6 +114,26 @@ void main() {
     expect(f.out, ['0 5 0']);
   });
 
+  // Ep205's light composer attaches its look dummies at a scene open and
+  // BeaconTownTwisted.lua's scene init restores every agent of the scene
+  // the frame after: in Minecraft2.exe the dummies end unattached.
+  test('AgentRestore(a, 1) of an agent Lua made drops what Lua attached it '
+      'to, or goes back to the info Lua captured', () {
+    f.run('''
+      local d = AgentCreate("Dummy", "module_x", Vector(0, 0, 0), Vector(0, 0, 0), "a")
+      AgentAttach(d, AgentFind("Hero"), false)
+      rec(AgentGetName(AgentGetParent(d)))
+      AgentRestore(d, 1)
+      rec(AgentGetParent(d))
+      local k = AgentCreate("Kept", "module_x", Vector(0, 0, 0), Vector(0, 0, 0), "a")
+      AgentAttach(k, AgentFind("Hero"), false)
+      SceneCaptureAgentInfo("a", k, 1)
+      AgentRestore(k, 1)
+      rec(AgentGetName(AgentGetParent(k)))
+    ''');
+    expect(f.out, ['Hero', 'nil', 'Hero']);
+  });
+
   test('CameraPush fires the change callbacks inside the call', () {
     f.run('''
       function OnCam(name) rec("cam", name) end

@@ -195,13 +195,37 @@ void bindAgentApi(LuaContext ctx) {
     return 1;
   });
 
+  Map<String, Object?> createdLocation(GameAgent a) => {
+    r'$type': 'LocationInfo',
+    'mAttachmentAgent': '',
+    'mAttachmentNode': {r'$sym': '0000000000000000'},
+    'mInitialLocalTransform': {
+      r'$type': 'Transform',
+      'mRot': a.data.json['rotation'] ?? const [0.0, 0.0, 0.0, 1.0],
+      'mTrans': a.data.json['translation'] ?? const [0.0, 0.0, 0.0],
+    },
+  };
+
   /// `Scene::RestoreAgent`: mask bit 1 the scene's Location Info and
   /// transform, bit 2 its start visibility (see formats/telltale/engine-api/
   /// combat.md, "Struggles, QTEs and the end of a slice").
+  /// An agent Lua made has the Location Info its creation gave it (its
+  /// entry's transform, no attachment) unless Lua captured another
+  /// (SceneCaptureAgentInfo), so a restore drops what Lua attached it to
+  /// since, as Minecraft2.exe's does: BeaconTownTwisted.lua's scene init
+  /// restores every agent, the light composer's look dummies too.
   void restore(GameAgent a, int mask) {
     final rt = s.runtime.agentRuntimeSet(a.name, entry: a.data);
     if (mask & 1 != 0) {
-      final info = s.slice.agentValue(a.name, 'Scene: Location Info');
+      final info =
+          s.slice.agentValue(a.name, 'Scene: Location Info') ??
+          (s.slice.isRuntimeAgent(a.name)
+              ? s.runtime
+                        .agentSceneSet(a.name, entry: a.data)
+                        .get(_location)
+                        ?.value ??
+                    createdLocation(a)
+              : null);
       if (info != null) rt.setLocal(_location, 'LocationInfo', info);
       a.restoreLocal();
       s.runtime.props.flushTree(rt, s.runKeyCallback);

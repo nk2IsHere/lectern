@@ -141,6 +141,7 @@ The S1 engine calls behind combat and scripted movement (facing, turning, physic
   The root bone nodes hang under the agent's node and are owned by it.
   This is inferred from `QuickTimeEvent_UI`, which calls `ipairs(AgentGetChildren(<skinned arrow>))` with no nil check. [INF]
 - `Scene::RestoreAgent`'s mask bit 1 restores the agent's scene Location Info and transform, bit 2 its start visibility; `AgentRestore(agent, n)` passes mask 1 for n ≤ 1, else 2, and no n means all bits. [EXE 0x49ca00]
+- An agent Lua made has the scene Location Info its `AgentCreate` gave it (the given transform, no attachment) until `SceneCaptureAgentInfo` writes another, so restoring it drops an attachment Lua made since: in Minecraft2.exe the light composer's look dummies, attached to their characters in `EngineOnSceneOpenFinished`, are unattached the next frame by BeaconTownTwisted.lua's scene init (`AgentRestore(agent, 1)` over every agent of the scene, acts 2 and 3), and stay at the origin. The composer then reads a yaw of 0 for every character there, and each rig's yaw is its zone's rotation alone. An agent made and attached outside a scene open keeps its parent. [ORACLE2 ep205b attA2, oaC, rigA3: `$MCSM_DATA/evidence/ep205b/oracle`]
 
 ### The montage cannot fail [LOCAL]
 
