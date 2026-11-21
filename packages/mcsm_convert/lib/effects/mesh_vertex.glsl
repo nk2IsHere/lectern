@@ -93,10 +93,14 @@ void shaderMain() {
   OUT(V_TEXCOORD2, vec4(lightmap, enlighten));
 #endif
 #ifdef V_TEXCOORD3
-#ifdef IN_TEXCOORD7
+#if defined(IN_TEXCOORD7)
   OUT(V_TEXCOORD3, IN_TANGENT0);
-#else
+#elif defined(IN_TANGENT0)
   OUT(V_TEXCOORD3, vec4(unit(toWorld(IN_TANGENT0.xyz)), IN_TANGENT0.w));
+#else
+  // A vertex format without tangents: the exe's shader writes the object's
+  // z axis in the world (Ep205's 3259dcd43a6243d2, 1c25e0b380f870f1).
+  OUT(V_TEXCOORD3, vec4(unit(toWorld(vec3(0.0, 0.0, 1.0))), 1.0));
 #endif
 #endif
 #ifdef V_TEXCOORD1
