@@ -1,0 +1,26 @@
+# A debug start (BUTTON of Minecraft205) with KEYS (Lua, e.g. `LogicSet( "Episode 201 - Chose Jack", true );`) added to
+# the button's command, so a scene starts on another branch of the episode's logic keys than the menu's;
+# driven by DRIVE_LUA, the back buffer every EVERY frames for FRAMES frames
+# from frame START on (keys_window.txt).
+#   OUT=<local dir> VMD=<new VM dir> BUTTON=<debug button> KEYS=<Lua> FRAMES=<n> EVERY=<n> COUNT=<n> DRIVE_LUA=<code> harness.dart --season=2 run keys_run.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+h switch "Minecraft205"
+wait 'SubProject_GetCurrent() == "Minecraft205" and H.debug_count() > 0' 180
+lua 'for i = 1, 255 do local n, v = debug.getupvalue(DebugMenu_AddButton, i) if n == "mSubMenus" then for _, b in ipairs(v["ui_debug_buttonParent"].buttonInfo) do if b.Text == "${BUTTON}" then b.Command = (b.Command or "") .. " " .. [[${KEYS}]] return b.Command end end end if not n then break end end return "no button"'
+debug-start Minecraft205 "${BUTTON}"
+lua 'return LogicGet(kAct)'
+wait 'GetFrameNumber() >= ${START}' 3000
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${FRAMES} 3000
+capture-stop
+capture-flush
+pause
+lua 'return GetFrameNumber(), ScriptManagerGetCurrentScriptName()' > ${OUT}/end.json
+events.log
+every
