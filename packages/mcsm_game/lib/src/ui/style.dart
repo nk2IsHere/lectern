@@ -590,6 +590,11 @@ class AgentStyle {
         mover: !s.runtime.engine.rules.idlesMoveNothing,
       );
     }
+    // A style's idle chore can live only in a later episode's archives:
+    // Ep203's next-time preview gives Ivor a sarcastic key whose idle
+    // (skM1_idle_ivorSarcasticA.chore) ships with Ep204 and Ep205, so the
+    // exe's Ep203 mount cannot load it and nothing plays.
+    if (s.slice.chore(file) == null) return null;
     final h = s.runtime.playChore(
       file,
       priority: priority,
