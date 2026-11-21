@@ -1,6 +1,6 @@
 ---
 name: goals
-description: Open goals for mcsm — the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons, smooth transitions, another perf run, the editor
+description: Open goals for mcsm — prismarine (the generic toolkit and engine, first after the episodes), the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons, smooth transitions, another perf run, the editor
 type: project
 ---
 
@@ -42,6 +42,11 @@ What is in flight right now is in [state.md](state.md).
 ## Another performance run
 
 - After the shadow and glow landings of 2026-10-31, run a fresh per-scene measurement against the 60 fps goal on a quiet machine, then fix structural causes in the heavy scenes, frames byte-identical.
+
+## Prismarine, first after the episodes
+
+- Once every episode plays free of known issues, before anything else that waits for that point (owner, 2026-11-21): the generic parts of our Flutter work and engine, those not specific to Minecraft: Story Mode, move into their own repository, prismarine (`~/prismarine`), our game toolkit and engine.
+- What moves is decided case by case; mcsm keeps what is specific to this game and builds on prismarine.
 
 ## One slice for the whole game
 
