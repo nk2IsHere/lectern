@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:developer' show Timeline;
-import 'dart:io' show Platform, ProcessInfo;
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 

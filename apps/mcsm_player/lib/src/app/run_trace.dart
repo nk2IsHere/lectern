@@ -1,14 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_gpu/gpu.dart' show GpuMemory;
+import 'package:mcsm_audio_out/mcsm_audio_out.dart' show PcmCache;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'debug/line_writer.dart';
+import 'debug/profiler.dart' show physFootprint;
 
 /// A real-time run's record for diagnosis: one JSON line per tick (times,
 /// focus, keys, cursor and warps, the player agent, the camera, S2's
-/// pictures) in `trace.jsonl`, and the event log in `events.jsonl`
+/// pictures, and once a second the process's memory) in `trace.jsonl`, and the event log in `events.jsonl`
 /// (rewritten every 10 s), under `<root>/<yyyymmdd-hhmmss>/`. Off when
 /// [root] is missing.
 class RunTrace {
@@ -108,6 +111,10 @@ class RunTrace {
         ..value(renderWaiting)
         ..endObject();
     }
+    if (_memClock.elapsedMilliseconds >= _memNextMs) {
+      _memNextMs = _memClock.elapsedMilliseconds + 1000;
+      _memory(w);
+    }
     if (_pending.isNotEmpty) {
       w
         ..key('events')
@@ -115,6 +122,47 @@ class RunTrace {
       _pending.clear();
     }
     w.end();
+  }
+
+  final _memClock = Stopwatch()..start();
+  int _memNextMs = 0;
+
+  /// The tick's `mem` (MB): the process's resident set, its footprint
+  /// where the OS gives one (macOS: what Activity Monitor shows, swapped
+  /// and compressed pages and the GPU's allocations included), the
+  /// textures and buffers made through Flutter GPU that are alive or not
+  /// yet finalized, and the decoded-audio cache. A few system calls once
+  /// a second.
+  void _memory(JsonLineWriter w) {
+    // alloc: once a second (an RSS past 1 GB is a boxed integer)
+    final rss = ProcessInfo.currentRss;
+    w
+      ..key('mem')
+      ..beginObject()
+      ..key('rss')
+      ..integer(rss >> 20);
+    if (physFootprint() case final f?) {
+      w
+        ..key('footprint')
+        ..integer(f >> 20);
+    }
+    w
+      ..key('gpu')
+      ..integer(GpuMemory.totalBytes >> 20)
+      ..key('pcm')
+      ..integer(_pcmBytes() >> 20)
+      ..endObject();
+  }
+
+  /// The decoded-audio cache's bytes (native memory, held to its budget);
+  /// 0 where its library is not loaded.
+  static int _pcmBytes() {
+    try {
+      // alloc: once a second (the stats' list)
+      return PcmCache.stats().bytes;
+    } on Object {
+      return 0;
+    }
   }
 
   /// `events.jsonl` brought up to date every 10 s of game time ([t]) from

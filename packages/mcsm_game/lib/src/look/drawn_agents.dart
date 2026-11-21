@@ -68,6 +68,11 @@ class DrawnAgents {
 
   /// Each mesh's stored box and sphere (min, max, centre, radius) by stem;
   /// [_noBox] when the slice has no bounds for it.
+  /// Its caches' sizes, for the player's memory census (MCSM_MEM_LOG).
+  // alloc-cold: a diagnostics line now and then.
+  String get census =>
+      'bounds ${_bounds.length}, unions ${_unions.length}/${_unionOf.length}';
+
   final _bounds = <String, Float64List>{};
 
   /// Whether [agent]'s skeleton mixed in the last render step.

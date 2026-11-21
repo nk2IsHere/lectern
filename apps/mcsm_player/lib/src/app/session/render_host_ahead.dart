@@ -201,7 +201,7 @@ extension _Ahead on RenderHost {
     if (!_mem.due) return;
     _log(
       _mem.line(
-        'rss ${ProcessInfo.currentRss >> 20} MB; ${runner.census}; open '
+        '${MemLog.process}; ${runner.census}; open '
         '$_open, held ${_slot?.key}, named ${_named.length}, aheadDone '
         '${_aheadDone.length}, switched ${_switched.length}',
       ),
