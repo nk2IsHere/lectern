@@ -107,6 +107,14 @@ Future<void> runPlanReplay(
       }
       final suffix = spec.layers > 1 ? '.L$layer' : '';
       File('${out.path}/$name$suffix.bin').writeAsBytesSync(bytes);
+      // MCSM_REPLAY_MIP=<m>: that mip of each target that has it too
+      // (`<target>[.L<layer>].M<m>.bin`).
+      final mip = int.tryParse(Platform.environment['MCSM_REPLAY_MIP'] ?? '');
+      if (mip != null && mip > 0 && mip < spec.mips) {
+        File('${out.path}/$name$suffix.M$mip.bin').writeAsBytesSync(
+          await runner.readTarget(name, mip: mip, layer: layer),
+        );
+      }
     }
   }
   log('plan replay: targets in ${out.path}');
