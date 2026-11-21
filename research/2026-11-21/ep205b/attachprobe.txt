@@ -1,0 +1,20 @@
+# AgentCreate then AgentAttach from Lua on Minecraft2.exe: does the attachment survive the next frames? A dummy
+# attached in the same call as its creation (A) and one attached two frames after it (B), on Beacon Town's return.
+#   OUT=<local dir> VMD=<new VM dir> DRIVE_LUA=<code> harness.dart --season=2 run attachprobe.txt
+restart
+dt 0.033333335
+every code='${DRIVE_LUA}'
+h switch "Minecraft205"
+wait 'SubProject_GetCurrent() == "Minecraft205" and H.debug_count() > 0' 180
+debug-start Minecraft205 "Beacon Town Twisted - Return"
+waitframes 300 600
+pause
+lua 'local function par(n) local p = AgentFind(n) and AgentGetParent(n) return tostring(p and AgentGetName(p)) end AgentCreate("probe_dummyA", "dummy.prop", nil, nil, AgentGetScene("Jesse")) AgentAttach("probe_dummyA", AgentFind("Jesse"), false) AgentCreate("probe_dummyB", "dummy.prop", nil, nil, AgentGetScene("Jesse")) return par("probe_dummyA"), par("probe_dummyB")' > ${OUT}/a0.json
+step 1
+lua 'local function par(n) local p = AgentFind(n) and AgentGetParent(n) return tostring(p and AgentGetName(p)) end return par("probe_dummyA"), par("probe_dummyB")' > ${OUT}/a1.json
+step 1
+lua 'local function par(n) local p = AgentFind(n) and AgentGetParent(n) return tostring(p and AgentGetName(p)) end AgentAttach("probe_dummyB", AgentFind("Jesse"), false) return par("probe_dummyA"), par("probe_dummyB")' > ${OUT}/a2.json
+step 1
+lua 'local function par(n) local p = AgentFind(n) and AgentGetParent(n) return tostring(p and AgentGetName(p)) end return par("probe_dummyA"), par("probe_dummyB")' > ${OUT}/a3.json
+step 3
+lua 'local function par(n) local p = AgentFind(n) and AgentGetParent(n) return tostring(p and AgentGetName(p)) end return par("probe_dummyA"), par("probe_dummyB"), par("lightrig_CC_jesse_lookDummy")' > ${OUT}/a6.json

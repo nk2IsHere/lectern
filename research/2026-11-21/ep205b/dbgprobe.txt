@@ -1,0 +1,17 @@
+# The montage's later debug starts on the exe: IsDebugBuild and the DebugMenu resource set, a LogicSet of a key the
+# logic props lack, then "Terminal Montage - Snow Admin" (Debug ID 2): the key after the scene's start and the
+# montage chores it plays (events), against the port's.
+#   OUT=<local dir> VMD=<new VM dir> DRIVE_LUA=<code> harness.dart --season=2 run dbgprobe.txt
+restart
+dt 0.033333335
+every code='${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+h switch "Minecraft205"
+wait 'SubProject_GetCurrent() == "Minecraft205" and H.debug_count() > 0' 180
+lua 'LogicSet("S2B Test Key", 5) return IsDebugBuild(), ResourceSetEnabled("DebugMenu"), LogicGet("S2B Test Key"), LogicGet("Debug ID")' > ${OUT}/before.json
+debug-start Minecraft205 "Terminal Montage - Snow Admin"
+lua 'return LogicGet("Debug ID"), LogicGet(kAct)' > ${OUT}/press.json
+waitframes 900 900
+lua 'return LogicGet("Debug ID"), Game_GetCurrentScript(), LogicGet("S2B Test Key")' > ${OUT}/after.json
+pause
+events.log
