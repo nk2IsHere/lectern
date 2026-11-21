@@ -38,6 +38,45 @@ Iterable<String> dlogScriptLiterals(Object? root) sync* {
   }
 }
 
+/// The String values of a dialog's object user props (`DlgObjectProps`'
+/// `user` set), which Lua reads by DlgGetObjUserPropsValue: SeasonStats.lua
+/// takes each character's "Category Animation" from ui_season.dlog and plays
+/// it (docs/formats/telltale/engine-api/dialog.md "User props of an
+/// object").
+Iterable<String> dlogUserPropStrings(Object? root) sync* {
+  final out = <String>[];
+  void strings(MetaPropertySet p) {
+    for (final g in p.groups) {
+      for (final (_, v) in g.entries) {
+        if (v is String && v.isNotEmpty) out.add(v);
+      }
+    }
+    final e = p.embedded;
+    if (e != null) strings(e);
+  }
+
+  void visit(Object? v) {
+    switch (v) {
+      case final MetaObject o:
+        if (o.type == 'DlgObjectProps' && o.extra['user'] is MetaPropertySet) {
+          strings(o.extra['user']! as MetaPropertySet);
+        }
+        o.fields.values.forEach(visit);
+        o.extra.values.forEach(visit);
+      case final List l:
+        l.forEach(visit);
+      case final MetaMap m:
+        for (final (k, val) in m.entries) {
+          visit(k);
+          visit(val);
+        }
+    }
+  }
+
+  visit(root);
+  yield* out;
+}
+
 /// Every quoted string literal in [root]'s keyframed String values (a
 /// chore's `Script - Command` track holds Lua the chore runs at its keys,
 /// e.g. Ep103 `cs_suitUpRightGlove_1`'s `AgentSetProperty("Jesse",

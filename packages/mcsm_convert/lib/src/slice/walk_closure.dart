@@ -112,6 +112,15 @@ extension _WalkClosure on _Walk {
             if (n != null) add(n, name);
           }
         }
+        // Files its objects' user props name (a season stats page's idle
+        // chores): Lua reads them and plays them by name.
+        for (final v in dlogUserPropStrings(r)) {
+          if (![..._luaNamedExts, '.d3dtx'].any(v.toLowerCase().endsWith)) {
+            continue;
+          }
+          final n = input.nameOf(crc64OfName(v));
+          if (n != null) add(n, name);
+        }
         // The dialog holds no landb handle; the language DB follows the naming convention.
         final landb = input.nameOf(
           crc64OfName('${_stem(name).toLowerCase()}_$language.landb'),
