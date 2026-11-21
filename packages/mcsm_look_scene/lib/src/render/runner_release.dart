@@ -8,7 +8,7 @@ extension RunnerRelease on FrameRunner {
   int closed() {
     pulled?.closed();
     _targetEpoch++;
-    return assets.closed();
+    return _pipelines.epoch = assets.closed();
   }
 
   /// Lets go of the textures, meshes and cooked scenes nothing asked for
@@ -20,6 +20,7 @@ extension RunnerRelease on FrameRunner {
   String release(int since, {String? held, int keepOwners = 0}) {
     final loads = assets.release(since, held: held, keepOwners: keepOwners);
     final cooked = pulled?.release(since, keepOwners) ?? 0;
+    final pipelines = _pipelines.loosen(since, keepOwners: keepOwners);
     final named = _ensured;
     var dropped = 0, bytes = 0;
     for (final name in [...targets.keys]) {
@@ -35,8 +36,24 @@ extension RunnerRelease on FrameRunner {
       dropped++;
     }
     if (dropped > 0) _texGen++;
-    return '$loads textures and meshes, $cooked cooked scenes, $dropped '
-        'targets (${bytes >> 20} MB)';
+    return '$loads textures and meshes, $pipelines pipelines, $cooked cooked '
+        'scenes, $dropped targets (${bytes >> 20} MB)';
+  }
+
+  /// A predicted scene given back: its cooked scene, read ahead for it, and
+  /// the pipelines made for it alone are let go (a draw that holds one
+  /// keeps it), and made again if it opens. How many pipelines went.
+  // alloc-cold: once per prediction given back.
+  int forgetCooked(String scene) {
+    final name = scene.endsWith('.scene')
+        ? scene.substring(0, scene.length - 6)
+        : scene;
+    final pipelines = _tagged.forget(this, scene.toLowerCase());
+    pulled
+      ?.._scenes.remove(name)
+      .._aheadAt.remove(name);
+    _warm._cooked.remove(name);
+    return pipelines;
   }
 
   /// The scenes asking now, a bit each (Assets.owners).
@@ -54,7 +71,8 @@ extension RunnerRelease on FrameRunner {
         '$key ${value >> 20}',
     ];
     final counts = gpu.GpuMemory.counts;
-    return 'targets $n (${bytes >> 20} MB), pipelines ${_pipelines.length}, '
+    return 'targets $n (${bytes >> 20} MB), pipelines ${_pipelines.length} '
+        '(+${_pipelines.looseAlive} loose alive), '
         'compute ${_computePipelines.length}/${_computeSetups.length}, plan '
         'buffers ${_buffers.length}, '
         'constants ${_constants.length}, views ${_views.length}, roleViews '
@@ -72,6 +90,43 @@ extension RunnerRelease on FrameRunner {
       bytes += targetBytes(s);
     }
     return (_specs.length, bytes);
+  }
+}
+
+/// The pipelines made for a scene the game has not opened yet (while
+/// Assets.tag names it) and used by nothing else since: given back with
+/// the scene's prediction (RunnerRelease.forgetCooked), as its textures
+/// and meshes are.
+final class _PipelineTags {
+  final _scene = <Object, String>{};
+  bool get any => _scene.isNotEmpty;
+
+  /// [p], made now for [key], held, and tagged with the scene being made
+  /// ready, if any.
+  // alloc-cold: a pipeline's first make.
+  gpu.RenderPipeline made(FrameRunner r, Object key, gpu.RenderPipeline p) {
+    r._pipelines[key] = p;
+    if (r.assets.tag case final t?) _scene[key] = t;
+    return p;
+  }
+
+  /// [key]'s pipeline asked for: outside its scene's making ready, it is
+  /// everyone's.
+  void used(FrameRunner r, Object key) {
+    final t = _scene[key];
+    if (t != null && t != r.assets.tag) _scene.remove(key);
+  }
+
+  /// Drops the pipelines tagged with [scene] alone; how many.
+  // alloc-cold: once per prediction given back.
+  int forget(FrameRunner r, String scene) {
+    var n = 0;
+    _scene.removeWhere((key, s) {
+      if (s != scene) return false;
+      if (r._pipelines.remove(key) != null) n++;
+      return true;
+    });
+    return n;
   }
 }
 

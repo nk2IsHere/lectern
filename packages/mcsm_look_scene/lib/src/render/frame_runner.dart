@@ -51,7 +51,9 @@ const depthClampPixel = 'mcsm/depth_clamp.frag';
 /// (constant buffers by block, textures and samplers apart, texel buffers),
 /// on one command buffer.
 class FrameRunner {
-  FrameRunner(this.assets);
+  FrameRunner(this.assets) {
+    assets.onOwners = _pipelinesOwned;
+  }
 
   final Assets assets;
 
@@ -78,7 +80,13 @@ class FrameRunner {
   static final trace = Platform.environment['MCSM_RENDER_TRACE'] == '1';
   final targets = <String, gpu.Texture>{};
   final _specs = <String, TargetSpec>{};
-  final _pipelines = <Object, gpu.RenderPipeline>{};
+
+  /// The pipelines by shaders and vertex feed (a mesh's own: one per mesh
+  /// and shader pair), let go with the scenes that asked for them as the
+  /// textures and meshes are (RunnerRelease.release).
+  final _pipelines = LooseMap<Object, gpu.RenderPipeline>();
+  void _pipelinesOwned(int owners) => _pipelines.owners = owners;
+  final _tagged = _PipelineTags();
 
   /// An inline geometry's register map as its pipeline key names it, per
   /// map object (the post draws share a few).
@@ -737,16 +745,19 @@ class FrameRunner {
     gpu.RenderPipeline pipeline;
     final tried = _clock.elapsedMicroseconds;
     try {
-      pipeline = _pipelines[key] ??= () {
-        final sw = Stopwatch()..start();
-        final p = gpu.gpuContext.createRenderPipeline(
-          vs,
-          fs ?? assets.shader(_depthOnly(d)),
-          vertexLayout: layout,
-        );
-        _pipelineMs += sw.elapsedMicroseconds / 1000;
-        return p;
-      }();
+      pipeline =
+          _pipelines[key] ??
+          _tagged.made(this, key, () {
+            final sw = Stopwatch()..start();
+            final p = gpu.gpuContext.createRenderPipeline(
+              vs,
+              fs ?? assets.shader(_depthOnly(d)),
+              vertexLayout: layout,
+            );
+            _pipelineMs += sw.elapsedMicroseconds / 1000;
+            return p;
+          }());
+      if (_tagged.any) _tagged.used(this, key);
     } on Exception catch (e) {
       _failedPipelineMs += (_clock.elapsedMicroseconds - tried) / 1000;
       // An input the translation declares but the compiled stage dropped

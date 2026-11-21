@@ -53,8 +53,12 @@ extension _Ahead on RenderHost {
     _remote?.forgetAhead(key);
     final n = runner.assets.forget(key);
     runner.forgetStates();
+    final pipelines = runner.forgetCooked(p.scene);
     if (identical(_slot, p)) _slot = null;
-    _log('ahead ${p.scene} given back ($why$where): $n textures and meshes');
+    _log(
+      'ahead ${p.scene} given back ($why$where): $n textures and meshes, '
+      '$pipelines pipelines',
+    );
     if (_ahead == null && _aheadWaiting.isNotEmpty) {
       _queue(_aheadWaiting.removeAt(0));
     }

@@ -250,7 +250,12 @@ class Assets {
     final m = _owners | (t == null ? 0 : sceneBits[t] ?? 0);
     _textures.owners = m;
     _meshes.owners = m;
+    onOwners?.call(m);
   }
+
+  /// Told the scenes asking now whenever they change (the runner's
+  /// pipelines follow the same owners).
+  void Function(int owners)? onOwners;
 
   /// Textures (by key) and meshes (by stem) loaded under a [tag] and used
   /// by nothing else since, with their scene.
