@@ -240,7 +240,7 @@ a fresh install and the port do.
 
 ## S2: the fourth slot (`season2/`)
 
-S2's Minecraft2.exe (x64, D3D11) runs the same way with the S2 harness (`../harness/season2/`, built as `d3d11.dll`), in its own place: `$MCSM_WS_ROOT/agents/winecle-s2/` (the S2 survey's prefix, moved there 2026-11-02; `prefix/`, `logs/`, `run/`, `bin/wine-oracle-s2.sh`), Xvfb `:90`, harness port 7890. A second instance runs beside it in `winecle-s2-2/` (a copy of the first, Xvfb `:91`, port 7891); `MCSM_WINE_INSTANCE=2` selects it for these scripts and `harness.dart`, and the Wine lock's `--s2` hands out whichever is free. It never touches S1's prefixes, displays or ports. Design: `docs/superpowers/specs/2026-11-02-s2-harness-design.md`.
+S2's Minecraft2.exe (x64, D3D11) runs the same way with the S2 harness (`../harness/season2/`, built as `d3d11.dll`), in its own place: `$MCSM_WS_ROOT/agents/winecle-s2/` (the S2 survey's prefix, moved there 2026-11-02; `prefix/`, `logs/`, `run/`, `bin/wine-oracle-s2.sh`), Xvfb `:90`, harness port 7890. Two more instances run beside it in `winecle-s2-2/` and `winecle-s2-3/` (copies of the first, Xvfb `:89+n`, port `7889+n`); `MCSM_WINE_INSTANCE=n` selects one for these scripts and `harness.dart`, and the Wine lock's `--s2` hands out whichever is free. It never touches S1's prefixes, displays or ports. Design: `docs/superpowers/specs/2026-11-02-s2-harness-design.md`.
 
 | path (in the prefix) | what |
 |---|---|
