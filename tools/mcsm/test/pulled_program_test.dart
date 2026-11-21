@@ -105,6 +105,14 @@ void main() {
     expect(g, isNot(contains('buffer RawPulledInstances')));
   });
 
+  test('a translated pixel stage (no body) has no pulled form', () {
+    // It samples its material inputs as 2D textures itself, which the
+    // pulled form's arrays would break.
+    final t = _pixel.replaceFirst(RegExp(r'#include "[^"]+"\n'), '');
+    expect(t, isNot(contains('#include')));
+    expect(pulledPixel(t, location: 7), isNull);
+  });
+
   test("a pixel stage's Object reads come from the vertex stage", () {
     final reads = pixelRowReads(
       'Object.sObjectDiffuseColor * Object.sWorldMatrix[0].x + Object.nope',

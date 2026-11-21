@@ -381,7 +381,10 @@ String? pulledPixel(
   // Before the body's include: its TEX is ours (pulledBody), the functions
   // need the sampler defines above them.
   final include = RegExp(r'#include "[^"]+"').firstMatch(out);
-  if (include == null) return out;
+  // A translated stage (no body: a material the surface generator refuses)
+  // samples its material inputs as 2D textures itself, so it has no pulled
+  // form; its draws keep the plan's own records.
+  if (include == null) return textures.isEmpty ? out : null;
   out = out.replaceRange(include.start, include.start, '$head$functions');
   return out.replaceFirst('void main() {', 'void main() {\n$viewFill$copies');
 }
