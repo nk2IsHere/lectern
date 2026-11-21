@@ -71,6 +71,7 @@ import '../scenes/resource_sets.dart';
 import '../scenes/scenes.dart';
 import '../scenes/script_scenes.dart';
 import '../scenes/season.dart';
+import '../sim/frame.dart' show isHosted3d;
 import '../ui/overlay.dart';
 import '../ui/render_area.dart';
 import '../ui/screen_overlays.dart';
@@ -814,6 +815,10 @@ class GameSession implements SceneHooks {
     runtime.log.add(runtime.time, 'scene_close', {'scene': s.name});
     musicDrift.removeWhere((d) => d.toLowerCase() == s.name.toLowerCase());
     flush();
+    // A shown scene's close: the clips no scene asked for since the last
+    // one go (SliceIndex.loosenClips), so a long episode does not keep
+    // every clip it played.
+    if (slice.isEpisode && isHosted3d(slice, s.name)) slice.loosenClips();
   }
 
   @override

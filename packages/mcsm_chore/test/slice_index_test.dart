@@ -121,6 +121,26 @@ void main() {
     expect(s.lineById(99), isNull);
   });
 
+  // A shown scene's close lets go of the clips not asked for since the one
+  // before: one still held is the same object when asked again (a snapshot
+  // still names it), one nothing holds is parsed again.
+  test('clips let go at a scene close come back as themselves while held', () {
+    slice();
+    final s = SliceIndex(dir.path);
+    final loads = <String>[];
+    s.onLoad = (kind, name, ms) => loads.add(name);
+    var held = s.clip('skM1_olivia', 'walk.anm');
+    expect(s.loosenClips(), 0, reason: 'asked since the last close');
+    expect(s.loosenClips(), 1, reason: 'not asked since');
+    expect(s.snapKeyOfClip(held!), 'skM1_olivia/walk.anm');
+    expect(identical(s.clip('skM1_olivia', 'walk.anm'), held), isTrue);
+    expect(loads, ['skM1_olivia/walk.anm'], reason: 'no parse while held');
+    s.loosenClips();
+    expect(s.loosenClips(), 1);
+    held = null;
+    expect(s.clip('skM1_olivia', 'walk.anm')!.joints, ['r', 'h']);
+  });
+
   // perf: a lazy load reports its cost (the profiler's load.* sections and
   // the preloader's hitches); names resolve case-insensitively through one
   // directory listing per folder, not one per lookup.

@@ -35,7 +35,9 @@ extension SliceIndexCache on SliceIndex {
     JobPriority priority = JobPriority.preload,
   }) {
     final key = '$stem/${lowerName(anm)}';
-    if (_clips.containsKey(key)) return Future.value();
+    if (_clips.containsKey(key) || _reviveClip(key) != null) {
+      return Future.value();
+    }
     return _prefetch(
       'clip',
       key,
@@ -52,7 +54,9 @@ extension SliceIndexCache on SliceIndex {
     JobPriority priority = JobPriority.preload,
   }) {
     final key = '_props/${lowerName(anm)}';
-    if (_clips.containsKey(key)) return Future.value();
+    if (_clips.containsKey(key) || _reviveClip(key) != null) {
+      return Future.value();
+    }
     return _prefetch(
       'clip',
       key,
@@ -286,6 +290,38 @@ extension SliceIndexCache on SliceIndex {
     f?.call(kind, name, ms);
     h?.call(kind, name, ms);
     return r;
+  }
+
+  void _askClip(String key) {
+    if (_clipAsked[key] != _clipEpoch) _clipAsked[key] = _clipEpoch;
+  }
+
+  /// [key]'s clip let go and still alive, held again.
+  Clip? _reviveClip(String key) {
+    if (_looseClips.isEmpty) return null;
+    final c = _looseClips.remove(key)?.target;
+    if (c != null) _clips[key] = c;
+    return c;
+  }
+
+  /// A shown 3D scene closed: the clips the game has not asked for since
+  /// the close before are let go (held weakly: [_looseClips]), as the exe
+  /// lets a closed scene's animations go; prefetched ones not asked for yet
+  /// stay (the preloader's). How many.
+  // alloc-cold: once per scene close.
+  int loosenClips() {
+    _looseClips.removeWhere((_, w) => w.target == null);
+    final since = _clipEpoch++;
+    var n = 0;
+    _clips.removeWhere((key, c) {
+      if (c == null || (_clipAsked[key] ?? -1) >= since) return false;
+      if (_unused.containsKey('clip $key')) return false;
+      _clipAsked.remove(key);
+      _looseClips[key] = WeakReference(c);
+      n++;
+      return true;
+    });
+    return n;
   }
 
   /// [file]'s chore if it is loaded (never loads; the preloader's audio

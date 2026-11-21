@@ -228,10 +228,19 @@ class SliceIndex {
   final _chores = <String, ChoreData?>{};
   final _clips = <String, Clip?>{};
 
+  /// Clips let go at a shown scene's close ([loosenClips]), held weakly: one
+  /// a running chore still holds is found again as itself; the rest go with
+  /// the collector and are parsed again if asked for (a clip never changes
+  /// once parsed). Each clip's last ask by the close count then.
+  final _looseClips = <String, WeakReference<Clip>>{};
+  final _clipAsked = <String, int>{};
+  int _clipEpoch = 0;
+
   /// Its caches' sizes, for the player's memory census (MCSM_MEM_LOG).
   // alloc-cold: a diagnostics line now and then.
   String get census =>
-      'chores ${_chores.length}, clips ${_clips.length}, skeletons '
+      'chores ${_chores.length}, clips ${_clips.length} (+${_looseClips.length} '
+      'let go), skeletons '
       '${_skeletons.length}, agents ${_agents.length}, props ${_props.length}, '
       'records ${_records.length}, unused ${_unused.length} '
       '(${unusedBytes >> 20} MB)';
@@ -482,13 +491,15 @@ class SliceIndex {
   Clip? clip(String stem, String anm) {
     final key = '$stem/${lowerName(anm)}';
     _used('clip', key);
-    return _clips.putIfAbsent(
-      key,
-      () => _timed('clip', key, () {
-        final f = _find('animations/$stem', '${_stem(anm)}.glb');
-        return f == null ? _retargetedClip(stem, anm) : Clip.load(f.path);
-      }),
-    );
+    _askClip(key);
+    final had = _clips[key];
+    if (had != null || _clips.containsKey(key)) return had;
+    return _clips[key] =
+        _reviveClip(key) ??
+        _timed('clip', key, () {
+          final f = _find('animations/$stem', '${_stem(anm)}.glb');
+          return f == null ? _retargetedClip(stem, anm) : Clip.load(f.path);
+        });
   }
 
   // alloc-cold: once per (clip, skeleton) the slice lacks, then cached.
@@ -551,10 +562,11 @@ class SliceIndex {
   Clip? propClip(String anm) {
     final key = '_props/${lowerName(anm)}';
     _used('clip', key);
-    return _clips.putIfAbsent(
-      key,
-      () => _timed('clip', key, () => _propClip(anm)),
-    );
+    _askClip(key);
+    final had = _clips[key];
+    if (had != null || _clips.containsKey(key)) return had;
+    return _clips[key] =
+        _reviveClip(key) ?? _timed('clip', key, () => _propClip(anm));
   }
 
   /// The voice line whose `mResName` is [nameCrc] (16-hex).

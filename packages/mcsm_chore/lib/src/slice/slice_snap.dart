@@ -88,8 +88,10 @@ extension SliceIndexSnap on SliceIndex {
       (_choreKeys ??= {for (final e in _chores.entries) ?e.value: e.key})[c];
 
   /// The cache key a loaded clip is held under, or null.
-  String? snapKeyOfClip(Clip c) =>
-      (_clipKeys ??= {for (final e in _clips.entries) ?e.value: e.key})[c];
+  String? snapKeyOfClip(Clip c) => (_clipKeys ??= {
+    for (final e in _clips.entries) ?e.value: e.key,
+    for (final e in _looseClips.entries) ?e.value.target: e.key,
+  })[c];
 
   /// The stem a loaded skeleton is held under, or null.
   String? snapKeyOfSkeleton(SkeletonData s) => (_skeletonKeys ??= {
