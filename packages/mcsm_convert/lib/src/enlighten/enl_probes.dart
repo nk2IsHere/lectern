@@ -8,7 +8,8 @@ import 'package:telltale/telltale.dart';
 /// tetrahedra, V × 12-byte positions). Probe-lit meshes locate their sample
 /// point in it to weight the Enlighten probe sets' SH (formats/s2/
 /// enlighten.md "Probe consumers"); its vertices are the probe sets' probes.
-({Uint8List bytes, int tetrahedra, int vertices}) probeT3Mesh(Uint8List b) {
+({Uint8List bytes, int tetrahedra, int vertices, List<Uint8List?> sh})
+probeT3Mesh(Uint8List b) {
   Never bad(String m) => throw TelltaleFormatError('probe: $m');
   if (b.length < 20 || String.fromCharCodes(b.sublist(0, 4)) != '6VSM') {
     bad('not MSV6');
@@ -25,9 +26,24 @@ import 'package:telltale/telltale.dart';
   if (t < 0 || v < 0 || 16 + 60 * t + 12 * v != block || p + block > b.length) {
     bad('mesh block $block for $t tetrahedra, $v vertices');
   }
-  return (
-    bytes: Uint8List.sublistView(b, p + 4, p + block),
-    tetrahedra: t,
-    vertices: v,
-  );
+  final mesh = Uint8List.sublistView(b, p + 4, p + block);
+  // Three optional SH sets, one per light quality level: a bool ('0' or
+  // '1') and, when set, a block (u32 size) of V × 12 i16, R, G, B × the four
+  // L1 coefficients per probe (formats/s2/lighting.md "Light probes").
+  p += block;
+  final sh = <Uint8List?>[];
+  for (var k = 0; k < 3 && p < b.length; k++) {
+    final on = b[p++];
+    if (on != 0x31) {
+      sh.add(null);
+      continue;
+    }
+    final size = p + 4 <= b.length ? h.getUint32(p, Endian.little) : 0;
+    if (size != 4 + 24 * v || p + size > b.length) {
+      bad('SH set $k block $size for $v probes');
+    }
+    sh.add(Uint8List.sublistView(b, p + 4, p + size));
+    p += size;
+  }
+  return (bytes: mesh, tetrahedra: t, vertices: v, sh: sh);
 }

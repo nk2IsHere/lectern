@@ -44,11 +44,24 @@ extension _SliceEnlighten on SliceRun {
         if (probe case (final name, final mesh)?) {
           write('enlighten/$stem/probe_mesh.bin', mesh.bytes);
           outputs.add('enlighten/$stem/probe_mesh.bin');
+          // The file's own SH sets, per light quality level (null: none),
+          // which probe-lit meshes add to their ambient as well.
+          final sh = <String?>[];
+          for (final (k, set) in mesh.sh.indexed) {
+            if (set == null) {
+              sh.add(null);
+              continue;
+            }
+            write('enlighten/$stem/probe_sh$k.bin', set);
+            outputs.add('enlighten/$stem/probe_sh$k.bin');
+            sh.add('probe_sh$k.bin');
+          }
           m['probeMesh'] = {
             'source': name,
             'file': 'probe_mesh.bin',
             'tetrahedra': mesh.tetrahedra,
             'vertices': mesh.vertices,
+            'sh': sh,
           };
         }
         for (final sys in (m['systems'] as List).cast<Map<String, Object?>>()) {
@@ -127,9 +140,11 @@ extension _SliceEnlightenMaterials on SliceRun {
 extension _SliceEnlightenProbes on SliceRun {
   /// [sc]'s probe mesh: the `.probe` its scene agent's `LightEnv Probe
   /// Data` names, when the boot holds it.
-  (String, ({Uint8List bytes, int tetrahedra, int vertices}))? _probeMesh(
-    String sc,
-  ) {
+  (
+    String,
+    ({Uint8List bytes, int tetrahedra, int vertices, List<Uint8List?> sh}),
+  )?
+  _probeMesh(String sc) {
     final agent = g.agents
         .where(
           (a) =>
