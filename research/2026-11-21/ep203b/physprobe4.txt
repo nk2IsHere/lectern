@@ -1,0 +1,12 @@
+# Physics movers in Minecraft2.exe: the frame a listed agent's finished mover
+# leaves. A fresh agent moves 0.5 m at 7 m/s (done in its third update); a
+# thread logs each frame its place and PhysicsGetMovingAgentPos (PQ lines).
+#   harness.dart --season=2 run research/2026-11-21/ep203b/physprobe4.txt
+restart
+dt 0.033333335
+h switch "Minecraft203"
+wait 'SubProject_GetCurrent() == "Minecraft203" and H.debug_count() > 0' 180
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'local a = AgentCreate("mcsm_qa", "module_selectable.prop", Vector(0, 0, 0), Vector(0, 0, 0), SceneGetBottomScene(), false, false) AgentSetPos(a, Vector(0, 0, 0)) ThreadStart(function() PhysicsMoveAgentToBySpeed(a, Vector(0.5, 0, 0), 7, true, false) for i = 0, 8 do H.emit({type = "cw", s = string.format("PQ %d %d %.4f %s", i, GetFrameNumber(), AgentGetPos(a).x, tostring(PhysicsGetMovingAgentPos(a)))}) WaitForNextFrame() end end) return true'
+waitframes 15 600
+events.log

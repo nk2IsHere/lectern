@@ -24,7 +24,7 @@ The S1 engine calls behind combat and scripted movement (facing, turning, physic
 - Update (0x642fd0) adds `(GetTotalTime − last) × S` to the elapsed time, S being the agent's scene time scale. [EXE 0x642fd0]
 - When the elapsed time reaches T the mover is done without a last write, so it stops one step short of the target.
 - Otherwise it writes `start + v·t + ½·a·t²` to the local position when applyToNode is set.
-- A done mover stays, firing the done-moving callbacks at the end of each update (0x6431cf–0x6431e4), until it is stopped or replaced. [EXE 0x6431cf–0x6431e4]
+- A done mover fires the done-moving callbacks at the end of each update it gets (0x6431cf–0x6431e4); one in the moving list then goes in that frame's sweep, one outside it stays until it is stopped or replaced ("The moving list and StopMovingAgent"). [EXE 0x6431cf–0x6431e4]
 - A destroyed agent's mover goes with its node.
 
 ### The moving list and StopMovingAgent [EXE 0x642cd0, 0x642f7f, 0x6432fe, 0x419a80] [EXE2 0x140341e00, 0x1403422d0, 0x1403413fe, 0x140343110]
@@ -34,8 +34,11 @@ The S1 engine calls behind combat and scripted movement (facing, turning, physic
   Otherwise it destroys the mover its node has (firing the done-moving callbacks first when asked), then removes the list entry at that index.
 - The mover's destructor stops its agent again, which (the ObjData already gone from the node) removes the agent's entry; the outer stop then removes the entry at the same index once more: the next agent's, or the last one's when the agent was last. [EXE 0x642f7f] [EXE2 0x1403422d0, 0x140343110]
   That agent's mover runs on to its end, and no stop reaches it, nor a MoveTo's stop: its mover is reused outside the list.
+- A sweep walks the moving list from its end and destroys the mover of each listed agent whose mover is done, whose destructor's stop takes that agent's entry out (one entry). [EXE 0x642ac0] [EXE2 0x140342af0]
+  In Minecraft2.exe a 0.5 m move's mover is gone (`PhysicsGetMovingAgentPos` reads 0) from the scripts of the frame after its last update, and with three agents moved in order the first one's finished mover is no longer in the list 20 frames on. [ORACLE2 debug menu: `research/2026-11-21/ep203b/physprobe3.txt`, `physprobe4.txt`]
+- `PhysicsMoveAgent` (S2) stops the agent and takes or makes its mover the same way. [EXE2 0x140341bb0, 0x140341c5e]
 - In Minecraft2.exe, four leaps started in one frame and stopped in that order 11 frames later: the first and third stop, the second and fourth run to their ends; a mover so freed and set up again by a later MoveTo is not stopped either. [ORACLE2 debug menu: `research/2026-11-21/ep203b/physprobe.txt`, `physprobe2.txt`]
-- Ep203's hallway spider fight meets it: a spider whose entry an earlier stop took out leaps at Jesse, hits him, and `EndLeap`'s stop leaves its leap running to its end, into the next exchange of blows. [ORACLE2 ep203 Prison Hallway, the maze's first spider fight]
+- Ep203's hallway spider fight meets it: a spider whose entry an earlier stop took out leaps at Jesse, hits him, and `EndLeap`'s stop leaves its leap running to its end, into the next exchange of blows. [ORACLE2 ep203 Prison Hallway, the maze's first spider fight: `research/2026-11-21/ep203b/trace.lua`, `phys.lua`]
 - The mover's constructor (0x642730) makes an ObjData of type 0x644640 on the agent's node, found by the name Symbol at 0xdd47e8 that other ObjData lookups use too. [EXE 0x642730, 0x644640, 0xdd47e8]
 - The agents with a mover are in one global `DCArray<Ptr<Agent>>`. [EXE 0xdd8cc0]
 - MoveTo's 1e-8 threshold is the float constant at 0xc3cf30. [EXE 0xc3cf30]

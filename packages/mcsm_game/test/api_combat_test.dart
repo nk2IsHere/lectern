@@ -180,8 +180,8 @@ void main() {
       ]);
     });
 
-    test('done-moving callbacks run every update once done, and on a '
-        'firing stop', () {
+    test('a finished mover in the moving list fires once and leaves; one '
+        'outside it fires every update', () {
       run('''
         function Done(name) rec("done " .. name); Yield(); rec("after") end
         PhysicsSetDoneMovingCallback("Done")
@@ -190,10 +190,28 @@ void main() {
       for (var i = 0; i < 3; i++) {
         f.session.tick(0.1);
       }
+      // 0.1 s: moving; 0.2 s: done → Done (yields), then the sweep takes
+      // the mover; 0.3 s: the first resumes. The firing stop finds no entry.
       run('PhysicsStopMovingAgent("Hero", true)');
-      // 0.1 s: moving; 0.2 s: done → Done (yields); 0.3 s: the first resumes,
-      // another starts; the stop fires once more.
-      expect(f.out, ['done Hero', 'after', 'done Hero', 'done Hero']);
+      expect(f.out, ['done Hero', 'after']);
+      f.out.clear();
+      // Other's entry goes with Hero's stop: its mover outside the list
+      // runs to its end and stays, firing every update.
+      run('''
+        PhysicsMoveAgentToByTime("Hero", Vector(1, 2, 9), 1, true, false)
+        PhysicsMoveAgentToByTime("Other", Vector(0, 0, 1), 0.15, true, false)
+        PhysicsStopMovingAgent("Hero")
+      ''');
+      for (var i = 0; i < 4; i++) {
+        f.session.tick(0.1);
+      }
+      expect(f.out, [
+        'done Other',
+        'after',
+        'done Other',
+        'after',
+        'done Other',
+      ]);
     });
 
     test('PhysicsMoveAgent replaces the move; zero velocity holds the agent '

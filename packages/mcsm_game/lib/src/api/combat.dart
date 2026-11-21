@@ -211,7 +211,8 @@ class PhysicsWorld {
   /// first when [fireDone]), and the entry at the agent's index goes. The
   /// destructor's own stop has already taken the agent's entry out, so that
   /// index then names the next agent's (or the last one's): that agent's
-  /// mover runs on, and no stop reaches it until a MoveTo makes it anew.
+  /// mover runs on, and no stop reaches it; a MoveTo sets it up again
+  /// outside the list ([_take]).
   void stop(GameAgent a, {bool fireDone = false}) {
     final i = moving.indexOf(a);
     if (i < 0) return;
@@ -221,6 +222,18 @@ class PhysicsWorld {
       _destroy(m);
     }
     _removeAt(i);
+  }
+
+  /// The sweep of finished movers: from the list's end, each listed
+  /// agent whose mover is done loses it (its destructor's stop takes the
+  /// agent's entry out). A finished mover outside the list stays, firing
+  /// its done-moving callbacks every update.
+  void sweep() {
+    for (var i = moving.length - 1; i >= 0; i--) {
+      if (i >= moving.length) continue;
+      final m = movers[moving[i]];
+      if (m != null && m.done) _destroy(m);
+    }
   }
 
   /// The mover's ObjData leaves the node and the mover dies; its
@@ -243,7 +256,8 @@ class PhysicsWorld {
   }
 
   /// MoveTo: always stops the agent first; at the target (its
-  /// local position within 1e-8²) nothing more. Else a new mover: start at
+  /// local position within 1e-8²) nothing more. Else the agent's mover
+  /// ([_take]) starts at
   /// the node's **local** position (the target is taken in the same frame),
   /// `v = Δ·((1/T)·|Δ|/|Δ|)`; with [gravity] `a.y = −9.8` and `v.y = Δy/T −
   /// T·(−4.9)` (a ballistic arc that lands on the target).
@@ -261,26 +275,9 @@ class PhysicsWorld {
     final d2 = f32(f32(f32(dy * dy) + f32(dx * dx)) + f32(dz * dz));
     stop(a);
     if (9.99999993922529e-09 > d2) return null; // f32(1e-8)
-    // A mover the stop did not reach (its agent out of the moving list) is
-    // set up again in place; only a new one joins the list and the
-    // Periodics.
-    var m = movers[a];
-    if (m == null) {
-      m = movers[a] = PhysicsMover._(a);
-      moving.add(a);
-      // A Periodic: prepended to the list (newest first).
-      s.periodics.insert(0, PhysicsMover.snapPeriodic(m, s));
-    }
-    m
-      ..start = p
-      ..pos = p
+    final m = _take(a, p)
       ..duration = time
       ..applyToNode = applyToNode
-      ..last = s.clock
-      ..elapsed = 0
-      ..ground = -1
-      ..t = 0
-      ..done = false
       ..mode = 0
       ..acc = Vec(0, gravity ? f32(-9.8) : 0, 0);
     final ex = f32(target.x - p.x),
@@ -331,17 +328,36 @@ class PhysicsWorld {
   ) {
     final p = a.localPos;
     stop(a);
-    final m = PhysicsMover._(a)
-      ..start = p
-      ..pos = p
+    _take(a, p)
       ..vel = vel
       ..acc = acc
       ..mode = mode
       ..duration = mode == 0 ? duration : 0
-      ..applyToNode = applyToNode
-      ..last = s.clock;
-    movers[a] = m;
-    s.periodics.insert(0, PhysicsMover.snapPeriodic(m, s));
+      ..applyToNode = applyToNode;
+  }
+
+  /// The agent's mover set up afresh from [p] after the stop: the one its
+  /// node has, which the stop did not reach when the agent was out of the
+  /// moving list, or a new one, which alone joins the list and the
+  /// Periodics.
+  PhysicsMover _take(GameAgent a, Vec p) {
+    var m = movers[a];
+    if (m == null) {
+      m = movers[a] = PhysicsMover._(a);
+      moving.add(a);
+      // A Periodic: prepended to the list (newest first).
+      s.periodics.insert(0, PhysicsMover.snapPeriodic(m, s));
+    }
+    return m
+      ..start = p
+      ..pos = p
+      ..vel = Vec.zero
+      ..acc = Vec.zero
+      ..last = s.clock
+      ..elapsed = 0
+      ..ground = -1
+      ..t = 0
+      ..done = false;
   }
 }
 

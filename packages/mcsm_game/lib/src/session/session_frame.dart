@@ -238,6 +238,10 @@ extension GameSessionFrame on GameSession {
     for (final p in [...periodics]) {
       if (!p()) periodics.remove(p);
     }
+    // A listed agent's finished physics mover leaves before the next
+    // frame's scripts (formats/telltale/engine-api/combat.md, "The moving
+    // list and StopMovingAgent").
+    if (physicsWorld case final PhysicsWorld w) w.sweep();
     // The style idle guides' transitions (none without them).
     if (snapStyle case final st? when st.transitions.isNotEmpty) {
       st.updateTransitions();
