@@ -55,7 +55,8 @@ extension RunnerRelease on FrameRunner {
     ];
     final counts = gpu.GpuMemory.counts;
     return 'targets $n (${bytes >> 20} MB), pipelines ${_pipelines.length}, '
-        'compute ${_computePipelines.length}/${_computeSetups.length}, '
+        'compute ${_computePipelines.length}/${_computeSetups.length}, plan '
+        'buffers ${_buffers.length}, '
         'constants ${_constants.length}, views ${_views.length}, roleViews '
         '${_roleViews.length}, uniformViews ${_uniformViews.length}, inline '
         '${_inlineSlots.length}, stencilDraws ${_stencilDraws.length}, pulled '

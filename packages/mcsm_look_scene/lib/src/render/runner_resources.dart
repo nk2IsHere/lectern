@@ -361,6 +361,33 @@ extension RunnerResources on FrameRunner {
     return v;
   }
 
+  /// Lets go of the plan buffers and inline texel slots no run named in the
+  /// last [_unnamedRuns] runs. A name can be made per update: an Enlighten
+  /// duster pass names its read-back buffer and dispatch by its update
+  /// (`enlightenDust|<update>|<system>|…`), and each name kept three
+  /// host-visible buffers and a texel slot for good, a few MB a second while
+  /// a shadowed light moved (a carried torch). A plan buffer's copies take
+  /// turns frame by frame, so none carries anything a later run reads.
+  // alloc-cold: every 64 runs.
+  void _dropUnnamed() {
+    final before = _runs - _unnamedRuns;
+    var dropped = false;
+    _bufferRun.removeWhere((name, run) {
+      if (run >= before) return false;
+      _buffers.remove(name);
+      _bufferSizes.remove(name);
+      _current.remove(name);
+      dropped = true;
+      return true;
+    });
+    // Views kept of the buffers let go of them too.
+    if (dropped) _bufferGen++;
+    _inlineSlots.removeWhere((_, slots) {
+      slots.removeWhere((_, s) => s.usedIn < before);
+      return slots.isEmpty;
+    });
+  }
+
   gpu.Texture _imageView(ImageRef i, {required bool array}) {
     final spec = _specs[i.target]!;
     if (spec.volume ||
@@ -435,6 +462,10 @@ extension RunnerResources on FrameRunner {
 
 /// A dispatch input's per-frame buffers ([RunnerResources._frameInline]):
 /// the bytes it bound last, the run that bound it, three buffers in turn.
+/// How long a plan buffer or inline texel slot may go unnamed before the
+/// runner lets it go (RunnerResources._dropUnnamed).
+const _unnamedRuns = 8;
+
 final class _InlineSlot {
   Uint8List? last;
   int usedIn = -1;

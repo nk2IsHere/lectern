@@ -320,7 +320,7 @@ class FrameRunner {
   /// Bumped whenever a plan buffer is made again: views of the buffers
   /// kept with a draw (_DrawFixed.streamViews) hold until then.
   int _bufferGen = 0;
-  final _bufferSizes = <String, int>{};
+  final _bufferSizes = <String, int>{}, _bufferRun = <String, int>{};
   var _frame = 0;
 
   /// This frame's copy of each plan buffer: three in turn, so the CPU fills
@@ -348,6 +348,7 @@ class FrameRunner {
         ];
         _bufferSizes[name] = spec.size;
       }
+      _bufferRun[name] = _runs;
       final b = _current[name] = _buffers[name]![_frame];
       if (spec.initial case final bytes?) {
         b.overwrite(ByteData.sublistView(bytes));
@@ -457,6 +458,7 @@ class FrameRunner {
     // and then (the map keeps each block's views from run to run).
     if (_runs % 64 == 0) {
       _uniformViews.removeWhere((_, v) => v.run < _runs - 2);
+      _dropUnnamed();
     }
     _frameBlocks = plan.frameBlocks;
     _runs++;
