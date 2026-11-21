@@ -56,6 +56,7 @@ This page holds the live table and the per-episode facts that are not format fac
 - Ep202 has a logic slice and is being brought up headless the same way ([s2](s2.md) "Episode 202"); its new game takes Ep201's choices from `generatedLog201A` or `B`, as Episode Select's randomize does for a skipped episode (`--choices=[<nn>|startnow][A|B]`).
 - Ep203 has a whole slice and plays from a new game to the main menu with mouse and keyboard ([s2](s2.md) "Episode 203"); its new game takes Ep201's and Ep202's generated choices (`--choices=A` or `B`); scenes are checked against the exe from their debug starts with Ep202's keys set on both sides.
 - Ep204 has a whole slice and plays from a new game to the main menu with mouse and keyboard on both generated sets ([s2](s2.md) "Episode 204"); its new game takes Ep201's to Ep203's generated choices; every scene is checked against the exe from its debug start with either set's Ep201–203 keys on both sides.
+- Ep205 has a whole slice and plays from a new game through the season's end (the stats page, the credits) to the main menu with mouse and keyboard ([s2](s2.md) "Episode 205"); its new game takes Ep201–Ep204's generated choices.
 
 ## How to check it
 
