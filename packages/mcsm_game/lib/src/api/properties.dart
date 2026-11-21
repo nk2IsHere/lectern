@@ -272,7 +272,7 @@ void bindPropertyApi(LuaContext ctx) {
     Object? e;
     if (c != null) {
       e = c.keyed && k is String
-          ? c.byKey(k)
+          ? c.byKey(c.keyType == 'String' ? luaText(k) : k)
           : c.at((L.toNumber(2) ?? -1).truncate());
     }
     L.push(e == null ? null : ctx.objects.pushTyped(c!.elementType, e));

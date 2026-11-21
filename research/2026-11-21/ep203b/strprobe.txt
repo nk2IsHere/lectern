@@ -1,0 +1,14 @@
+# Two engine facts in Minecraft2.exe, on an agent made in the bottom scene at the
+# debug menu: (1) a String key written from Lua and read back, as bytes, with
+# UTF-8 ’ (E2 80 99) and a lone Latin-1 byte; (2) a physics move stopped by
+# PhysicsStopMovingAgent five frames in, its place logged each frame (PM lines).
+#   harness.dart --season=2 run research/2026-11-21/ep203b/strprobe.txt
+restart
+dt 0.033333335
+h switch "Minecraft203"
+wait 'SubProject_GetCurrent() == "Minecraft203" and H.debug_count() > 0' 180
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'local a = AgentCreate("mcsm_probe", "module_selectable.prop", Vector(0, 0, 0), Vector(0, 0, 0), SceneGetBottomScene(), false, false) local function bytes(x) if type(x) ~= "string" then return type(x) .. ":" .. tostring(x) end local t = {} for i = 1, string.len(x) do t[#t + 1] = string.byte(x, i) end return table.concat(t, ",") end local s = "A\226\128\153B" local p = AgentGetRuntimeProperties(a) PropertyCreate(p, "mcsm str probe", "String", s) local r1 = PropertyGet(p, "mcsm str probe") AgentSetProperty(a, "mcsm str probe", s .. s) local r2 = AgentGetProperty(a, "mcsm str probe") a.mProps["mcsm str probe"] = "x\226\128\153" local r3 = a.mProps["mcsm str probe"] PropertySet(p, "mcsm str probe", "\233x") local r4 = PropertyGet(p, "mcsm str probe") return SceneGetBottomScene(), bytes(r1), bytes(r2), bytes(r3), bytes(r4)'
+lua 'local a = AgentFind("mcsm_probe") AgentSetPos(a, Vector(0, 0, 0)) ThreadStart(function() PhysicsMoveAgentToBySpeed(a, Vector(3, 0, 0), 1, true, false) for i = 1, 20 do WaitForNextFrame() if i == 5 then PhysicsStopMovingAgent(a) end local q = AgentGetPos(a) H.emit({type = "cw", s = string.format("PM %d %d %.4f", i, GetFrameNumber(), q.x)}) end end) return true'
+waitframes 30 600
+events.log

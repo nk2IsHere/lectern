@@ -1,12 +1,14 @@
 // Engine objects in Lua: cached ScriptObject tables,
 // Symbol and Vector3 userdata, and typed property values.
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import 'containers.dart';
+import 'lua_text.dart';
+
+export 'lua_text.dart';
 
 /// Enum types Lua may write by value name, their names in value order
 /// from 1: `NavCam::EnumMode` (see formats/telltale/engine-api/walking.md,
@@ -72,16 +74,6 @@ String hex64(int v) =>
 int _parseHex64(String s) =>
     (int.parse(s.substring(0, 8), radix: 16) << 32) |
     int.parse(s.substring(8), radix: 16);
-
-/// A Dart (UTF-16) string as a Lua byte string (its UTF-8 bytes).
-String luaString(String s) {
-  // ASCII is its own UTF-8, read as Latin-1 (perf: the scene and agent
-  // names pass here every frame; two new objects per call).
-  for (var i = 0; i < s.length; i++) {
-    if (s.codeUnitAt(i) >= 0x80) return latin1.decode(utf8.encode(s));
-  }
-  return s;
-}
 
 /// A Symbol userdata's payload.
 final class SymbolValue {
@@ -552,7 +544,7 @@ class LuaObjects {
               L.push(null);
               return 1;
             }
-            final e = c.byKey(key);
+            final e = c.byKey(luaText(key));
             L.push(e == null ? null : pushTyped(c.elementType, e));
             return 1;
           }
@@ -827,7 +819,7 @@ class LuaObjects {
             const {'true', '1', 'True', 'TRUE', 't', 'T'}.contains(s),
           );
         }
-        if (type == 'String') return (true, s);
+        if (type == 'String') return (true, luaText(s));
         if (type == 'Symbol') return (true, {r'$sym': hex64(symbolOfLua(s))});
         if (type == 'Vector3' || type == 'Vector2') {
           final parts = s.split(',');
@@ -866,7 +858,7 @@ class LuaObjects {
         // (formats/telltale/engine-api/frame.md, "Typed values") [ORACLE2
         // ep201 Beacon Town - Freewalk: ScriptEnum:BlendTypes].
         if (type.startsWith('ScriptEnum:')) {
-          return (true, {r'$type': type, 'mCurValue': s});
+          return (true, {r'$type': type, 'mCurValue': luaText(s)});
         }
         // An enum by its value name (FromString).
         final from0 = enumNamesFrom0[type];

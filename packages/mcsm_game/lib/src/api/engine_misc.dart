@@ -98,7 +98,7 @@ void bindEngineMiscApi(LuaContext ctx) {
   }
 
   // TextSet(a, s): a string or number, else "".
-  textKey('TextSet', 'Text String', (L) => L.toStr(2) ?? '', 'String');
+  textKey('TextSet', 'Text String', (L) => luaText(L.toStr(2) ?? ''), 'String');
   // TextSetScale / TextSetWidth: a float.
   textKey(
     'TextSetScale',

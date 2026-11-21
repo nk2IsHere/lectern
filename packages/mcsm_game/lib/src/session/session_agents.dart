@@ -316,11 +316,12 @@ extension GameSessionAgents on GameSession {
   /// without a WalkAnimator (the PathMover then moves at 1.0).
   double? walkForwardSpeed(GameAgent a) => walkAnimators[a]?.clipSpeed;
 
-  /// The string [a] shows: its dialog text, else "Text String".
+  /// The string [a] shows, as Lua bytes: its dialog text, else "Text
+  /// String".
   String textOf(GameAgent a) =>
       texts[a]?.text ??
       switch (propsOf(a).get(symbolOfLua('Text String'))?.value) {
-        final String t => t,
+        final String t => luaString(t),
         _ => '',
       };
 

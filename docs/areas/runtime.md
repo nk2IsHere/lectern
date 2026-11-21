@@ -39,6 +39,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 
 - Chores instance per chore agent; nested chores per (agent, resource) with remap or `default`; master cuts play; voice lines run at priority 10000.
 - Agents read properties through the chain X → E → R → S → class; runtime sets key `<agent>:<scene>`, and an agent whose scene isn't open is nothing by name.
+- The store holds a String key's text as a file loads it; Lua's byte strings cross the boundary both ways (`luaText` on a write, `luaString` on a read; a byte that is not UTF-8 kept as a U+DC80–U+DCFF escape), so what Lua writes reads back as the same bytes, as in the exe ([frame](../formats/telltale/engine-api/frame.md) "Typed values"), and the text draws take an agent's text as Lua bytes (`textOf`).
 - Transient (0x100000) chore values hold their E key while the chore plays and leave at the controller's removal; a play makes its transient keys local in E at once and captures R's Location Info with R's own attachment.
 - `ControllerStop` keeps a chore and its held keys until its kill; `ControllerPlay` resumes it.
 - One-frame placement pops at chore hand-overs fall inside RenderDelay holds in both games, so they stay in the sim state (and the corpus) and are not drawn.

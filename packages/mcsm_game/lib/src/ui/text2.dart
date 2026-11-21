@@ -101,12 +101,12 @@ class AgentText {
     resolved = luaString(s.slice.lineById(node.langId)?.text ?? '');
   }
 
-  /// The source string: the dialog text when non-empty, else
+  /// The source string as Lua bytes: the dialog text when non-empty, else
   /// "Text String".
   String get text {
     if (resolved.isNotEmpty) return resolved;
     return switch (s.propsOf(agent).get(_string)?.value) {
-      final String t => t,
+      final String t => luaString(t),
       _ => '',
     };
   }

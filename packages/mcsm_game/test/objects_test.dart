@@ -272,4 +272,28 @@ void main() {
       expect(o.symbols.luaToSymbol(hex), 0xff);
     },
   );
+
+  test(
+    'a String Lua writes holds its text and reads back as the same bytes',
+    () {
+      final o = LuaObjects(Harness().vm);
+      // "A’B" as Lua bytes: ’ is E2 80 99 in UTF-8.
+      const bytes = 'Aâ\u0080\u0099B';
+      final (ok, stored) = o.toTyped('String', bytes);
+      expect(ok, isTrue);
+      expect(stored, 'A’B'); // the text, as a file's String loads
+      // As the exe (formats/telltale/engine-api/frame.md, "Typed values").
+      expect(o.pushTyped('String', stored), bytes);
+      final (_, e) = o.toTyped('ScriptEnum:X', bytes);
+      expect(o.pushTyped('ScriptEnum:X', e), bytes);
+      // Bytes that are not UTF-8 come back as they went in (E9 78 reads
+      // back E9 78 in the exe), beside a sequence that is.
+      for (final raw in ['éx', 'xâ\u0080\u0099ÿ', 'â\u0080']) {
+        final (_, t) = o.toTyped('String', raw);
+        expect(o.pushTyped('String', t), raw);
+      }
+      expect(luaText('xéâ\u0080\u0099'), 'x\udce9’');
+      expect(luaText('plain'), 'plain');
+    },
+  );
 }
