@@ -185,6 +185,15 @@ Names Ep201's scenes after CaveWonders call that the port lacked; an unbound one
 - A Vector3's `+` and `-` take any operand LuaToVector3 reads, on either side: `Vector(1, 2, 3) + 0.5` is (1.5, 2.5, 3.5), `0.5 - Vector(1, 2, 3)` is (−0.5, −1.5, −2.5), `+ "1,2,3"` adds (1, 2, 3); nil and booleans raise "bad argument #2 to '__add' (Vector3 expected, got nil)". `*` with a number scales, two vectors give their dot product, and `/` is no metamethod. (`data/evidence/ep202/oracle/vector_number.txt`, `vector_number2.txt`)
 - The snow golem's first stage meets it: CombatSnowGolemAI.lua sets a fired snowball's `projectileVelocity = 0.5` (a number) when its upward speed is over 0.5, and WeaponRanged.lua's flight thread goes on with `VectorScale(velocity, dt)` and `AgentGetWorldPos(projectile) + velocity`; in the exe the snowball flies on at (0.5, 0.5, 0.5) m/s plus gravity. [LOCAL CombatSnowGolemAI.lua, WeaponRanged.lua]
 
+## Physics moves [EXE2 0x1404ee7a0, 0x140341bb0, 0x140342770] [LOCAL CombatMagmaCubeAI.lua]
+
+- `PhysicsMoveAgent(agent, velocity, acceleration, applyToNode, mode, duration [, bounce [, bounceFactor]])` starts the agent's physics mover as the `PhysicsMoveAgentTo*` moves do ([engine-api/combat](../telltale/engine-api/combat.md) "Physics movers"), with the velocity and acceleration given instead of worked out from a target. [EXE2 0x1404ee7a0]
+- Its mode is a string: "time" is mode 0, which ends after the duration; "stopped", and anything else (nil too), is mode 1, which has no duration and runs until it is stopped or replaced. [EXE2 0x1404ee7a0, strings 0x140cb49b0, 0x140c99ed8]
+- The start stops the agent's current move without its done-moving callbacks and takes the node's local position as the start and current position. [EXE2 0x140341bb0]
+- Arguments 7 and 8 are read only when given (a ground bounce and its factor, 0.5 by default); the shipped Lua never passes them, and the port does not model them. [EXE2 0x1404ee7a0, 0x140342770]
+- Its one caller is the magma cube's death (`PhysicsMoveAgent(agent, Vector(0, 0, 0), Vector(0, 0, 0), true, nil, nil)`), which ends a leap where the cube is; unbound, the death thread raised a script error before `CombatCharacter_Death`, the cube never died and Ep204's Romeo challenge could not be won.
+- The mode-1 update writing the start position every frame is the port's S1-traced update with no duration end [INF]; S2's own update is not traced.
+
 ## Enlighten [EXE2 0x1404e0f50, 0x140174290]
 
 - `RenderEnlighten(b)` reads its first argument as a boolean, clears the stack and sets render feature 11's disabled bit to `not b`: the scene's Enlighten update then stops ([enlighten](enlighten.md) "Where it runs").
@@ -341,7 +350,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `NetworkCloudErase` | S1 | real, 62 ins. [EXE2 0x14050e4c0] | 1: DownloadManager |  | offline |
 | `OffersEnumerationReady` | S1 | constant false, 14 ins. [EXE2 0x140506e10] | 10: ServerConnect_PlatformAndroid, ServerConnect_PlatformPS3, ServerConnect_PlatformPS4 +5 |  | done |
 | `OverlayIsLoadingScreenShowing` | S2 | real, 16 ins. [EXE2 0x14050fa40] | 2: UI |  | resources |
-| `PhysicsMoveAgent` | S2 | real, 208 ins. [EXE2 0x1404ee7a0] | 1: CombatMagmaCubeAI |  | walk |
+| `PhysicsMoveAgent` | S2 | real, 208 ins. [EXE2 0x1404ee7a0] | 1: CombatMagmaCubeAI |  | done |
 | `PlatformCanUserMakePurchases` | S1 | constant false, 14 ins. [EXE2 0x1404f0c60] | 1: UserManager |  | done |
 | `PlatformGetAchievements` | S1 | real, 175 ins. [EXE2 0x1404f02e0] | 1: AchievementManager |  | offline |
 | `PlatformGetBuildVersion` | S2 | real, 38 ins. [EXE2 0x1404f26d0] | 1: Menu_About |  | menus |

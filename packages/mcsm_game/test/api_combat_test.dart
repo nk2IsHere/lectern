@@ -196,6 +196,36 @@ void main() {
       expect(f.out, ['done Hero', 'after', 'done Hero', 'done Hero']);
     });
 
+    test('PhysicsMoveAgent replaces the move; zero velocity holds the agent '
+        'where it is', () {
+      run(
+        'PhysicsMoveAgentToByTime("Hero", Vector(1, 2, 5), 0.25, true, false)',
+      );
+      f.session.tick(0.1);
+      // The magma cube's death: a "stopped" mover with no velocity.
+      run(
+        'PhysicsMoveAgent("Hero", Vector(0, 0, 0), Vector(0, 0, 0), true, nil, nil)',
+      );
+      for (var i = 0; i < 3; i++) {
+        f.session.tick(0.1);
+        run('pos("Hero")');
+      }
+      run(
+        'PhysicsMoveAgent("Hero", Vector(0, 0, 1), Vector(0, 0, 0), true, "time", 0.15)',
+      );
+      for (var i = 0; i < 2; i++) {
+        f.session.tick(0.1);
+        run('pos("Hero")');
+      }
+      expect(f.out, [
+        '1000 2000 3800',
+        '1000 2000 3800',
+        '1000 2000 3800',
+        '1000 2000 3900',
+        '1000 2000 3900',
+      ]);
+    });
+
     test('gravity makes a ballistic arc (v.y = Δy/T + 4.9·T)', () {
       run(
         'PhysicsMoveAgentToByTime("Hero", Vector(1, 2, 5), 0.25, true, true)',

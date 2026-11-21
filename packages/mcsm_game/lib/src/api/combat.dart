@@ -265,6 +265,33 @@ class PhysicsWorld {
     if (!(len > 0)) return;
     moveTo(a, target, f32(len / speed), applyToNode, gravity);
   }
+
+  /// S2's PhysicsMoveAgent: stops the agent's move (no done callbacks),
+  /// then a mover from the node's local position with velocity [vel] and
+  /// acceleration [acc]; [mode] 0 ends after [duration], 1 runs until
+  /// stopped or replaced (formats/s2/bindings.md "Physics moves").
+  void moveFree(
+    GameAgent a,
+    Vec vel,
+    Vec acc,
+    bool applyToNode,
+    int mode,
+    double duration,
+  ) {
+    final p = a.localPos;
+    stop(a);
+    final m = PhysicsMover._(a)
+      ..start = p
+      ..pos = p
+      ..vel = vel
+      ..acc = acc
+      ..mode = mode
+      ..duration = mode == 0 ? duration : 0
+      ..applyToNode = applyToNode
+      ..last = s.clock;
+    movers[a] = m;
+    s.periodics.insert(0, PhysicsMover.snapPeriodic(m, s));
+  }
 }
 
 /// The session's physics movers.
@@ -374,6 +401,23 @@ void bindCombatApi(LuaContext ctx) {
       return 0;
     });
   }
+
+  // PhysicsMoveAgent(agent, velocity, acceleration, applyToNode, mode,
+  // duration [, bounce, bounceFactor]): mode "time" is 0, "stopped" or
+  // anything else 1; the duration as float; args 7 and 8 (a ground
+  // bounce) only with 7+ and 8+ arguments, which the shipped Lua never
+  // passes, so they are not modelled.
+  b('PhysicsMoveAgent', (L) {
+    final a = ctx.toAgent(L.arg(1));
+    final vel = luaToVec(o, L.arg(2)) ?? Vec.zero;
+    final acc = luaToVec(o, L.arg(3)) ?? Vec.zero;
+    final node = _truthy(L.arg(4));
+    final mode = L.toStr(5) == 'time' ? 0 : 1;
+    final duration = f32(L.toNumber(6) ?? 0);
+    L.setTop(0);
+    if (a != null) physics.moveFree(a, vel, acc, node, mode, duration);
+    return 0;
+  });
 
   // PhysicsSetDoneMovingCallback(name): lua_tolstring of arg 1
   // ("" when not a string) appended to the done-moving callbacks.
