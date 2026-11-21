@@ -83,6 +83,9 @@ extension _ProbeDrive on ProbeRun {
         // a short click rewinds it), the sword swings on the press.
         const cycle = [(0.0, 0), (1.5, 1)];
         const period = 2.0;
+        // --stand: while walking to or standing on a plate the button stays
+        // up (a held attack roots Jesse in its swing).
+        final standing = personOn && _personStand();
         // nextClick counts the cycle's events played so far.
         while (true) {
           final (at, type) = cycle[nextClick % cycle.length];
@@ -90,13 +93,15 @@ extension _ProbeDrive on ProbeRun {
             break;
           }
           nextClick++;
-          s.post(InputEvent(0x1080, type, x: 0.5, y: 0.5));
+          if (!standing || type == 1) {
+            s.post(InputEvent(0x1080, type, x: 0.5, y: 0.5));
+          }
         }
         // S2's ranged enemies (Ep202's strays) keep their distance: out of a
         // sword's reach of the active target, path towards it each second,
         // as a player closes in.
         if (personOn) {
-          if (!_personStand()) _personApproach();
+          if (!standing) _personApproach();
         } else if (t - lastApproach >= 1) {
           lastApproach = t;
           lua(approachLua);

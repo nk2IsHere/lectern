@@ -711,7 +711,8 @@ extension _ProbePerson on ProbeRun {
   }
 
   /// --stand in a fight: Jesse walked onto the --stand trigger taken least
-  /// often (the nearest of those), held there 6 s, then the next; false
+  /// often (the nearest of those), held there 6 s (while its triggers are off,
+  /// up to 10 s), then the next; false
   /// when none is enabled, for the fight's own approach.
   bool _personStand() {
     final prefix = stand;
@@ -737,13 +738,22 @@ extension _ProbePerson on ProbeRun {
               .substring(e.indexOf('=') + 1)
               .split(','),
     };
+    // Stepped on, a plate's triggers go off while its waterfall falls:
+    // Jesse stays on it (for the golem to walk into the water) until they
+    // come back or 10 s have passed.
+    if (p.standOn != null && !on.containsKey(p.standOn)) {
+      _personStopWalk();
+      final since = p.standSince ??= t;
+      if (t - since <= 10) return true;
+      p.standOn = null;
+    }
     if (on.isEmpty) {
       p
         ..standOn = null
         ..standSince = null;
       return false;
     }
-    if (p.standOn == null || !on.containsKey(p.standOn)) {
+    if (p.standOn == null) {
       String? best;
       for (final MapEntry(:key, :value) in on.entries) {
         final b = best;
@@ -763,7 +773,7 @@ extension _ProbePerson on ProbeRun {
     final xyz = on[p.standOn]!;
     final away = _personSteer(
       'Vector(${xyz[0]}, ${xyz[1]}, ${xyz[2]})',
-      reach: 0.4,
+      reach: 0.25,
     );
     if (!away) {
       _personStopWalk();
