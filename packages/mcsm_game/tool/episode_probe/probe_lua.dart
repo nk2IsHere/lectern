@@ -104,7 +104,23 @@ local function makeable(rc)
   end
   return true
 end
-local recipe
+-- Once an item is in hand or on the grid the recipe stays the one it was
+-- picked for: the hand's stack leaves the inventory's count, and a filled
+-- slot would count toward another recipe's item.
+local busy = false
+for r = 1, 3 do
+  for c = 1, 3 do
+    if Crafting_IsSlotFilled(r, c) then busy = true end
+  end
+end
+local u = 1
+while true do
+  local n, v = debug.getupvalue(Crafting_CursorSelect, u)
+  if not n then break end
+  if n == "mHeldItem" and type(v) == "table" and v.key then busy = true end
+  u = u + 1
+end
+local recipe = busy and MCSM_CRAFT or nil
 for _, r in ipairs(recipes) do
   if not r.bHideRecipe and not recipe then
     local owned = r.title and count("^" .. string.gsub(string.lower(r.title), "%-", "%%-") .. "$") > 0
@@ -112,6 +128,7 @@ for _, r in ipairs(recipes) do
   end
 end
 local canMake = recipe ~= nil
+MCSM_CRAFT = recipe
 if not recipe then
   recipe = recipes[1].recipe
   for _, r in ipairs(recipes) do
