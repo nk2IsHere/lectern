@@ -6,10 +6,13 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 import 'package:mcsm_math/clamp.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../util/math3d.dart' show Quat, Vec;
+
+part 'walk_boxes_single.dart';
 
 const _epsIn = 1e-5; // a float constant of the exe
 const _slopeMax = 0.009999; // a float constant of the exe
@@ -107,8 +110,12 @@ class _Node {
 }
 
 class WalkBoxes {
-  WalkBoxes._(this.name, this._v, this._t);
+  WalkBoxes._(this.name, this._v, this._t, this.single);
   final String name;
+
+  /// The closest-point and nearest-point queries as Minecraft2.exe runs
+  /// them, in single precision (walk_boxes_single.dart).
+  final bool single;
   final List<Vec> _v;
   final List<_Tri> _t;
 
@@ -138,7 +145,7 @@ class WalkBoxes {
   /// normals, corner offsets and scales and edge adjacency are the engine's
   /// own fixup output; quads split into two tris; the
   /// degenerate flag 0x40 is set as the load does (dot ≥ 0.99999).
-  static WalkBoxes? load(Map json) {
+  static WalkBoxes? load(Map json, {bool single = false}) {
     try {
       Vec vec(Object? o) {
         final l = (o as List).cast<num>();
@@ -184,7 +191,7 @@ class WalkBoxes {
         }
         tris.add(tri);
       }
-      return WalkBoxes._(json['mName'] as String? ?? '', verts, tris);
+      return WalkBoxes._(json['mName'] as String? ?? '', verts, tris, single);
     } on Object {
       return null;
     }
@@ -194,7 +201,9 @@ class WalkBoxes {
 
   /// The closest point in a tri: (inside or found, the point).
   (bool, Vec?) closestInTri(int i, Vec p, double r, {bool insideOnly = false}) {
-    final k = _closestInto(i, p.x, p.y, p.z, r, insideOnly);
+    final k = single
+        ? _closestSingle(i, p.x, p.y, p.z, r, insideOnly)
+        : _closestInto(i, p.x, p.y, p.z, r, insideOnly);
     if (k == 0) return (false, null);
     return (k == 1, Vec(_cp[0], _cp[1], _cp[2]));
   }
@@ -298,6 +307,7 @@ class WalkBoxes {
   /// The position query with height −1: the nearest point on a usable tri (vertical
   /// projection); (exact, point) — the point starts as [p].
   (bool, Vec) nearest(Vec p, double r, {bool includeDisabled = false}) {
+    if (single) return _nearestSingle(p, r, includeDisabled);
     var best = p;
     var have = false;
     for (var i = 0; i < _t.length; i++) {

@@ -317,6 +317,7 @@ extension GameSessionState on GameSession {
         ? null
         : WalkBoxes.load(
             (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map,
+            single: runtime.engine.rules.walkBoxesSingle,
           );
     if (wb == null) throw SnapError('walk boxes $key don\'t load');
     return wb;

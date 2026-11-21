@@ -26,6 +26,7 @@ extension GameSessionResources on GameSession {
         try {
           return WalkBoxes.load(
             (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map,
+            single: runtime.engine.rules.walkBoxesSingle,
           );
         } on Object catch (e) {
           log('ScriptError: $name: unreadable walk boxes: $e');

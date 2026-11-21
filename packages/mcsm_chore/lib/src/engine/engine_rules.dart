@@ -16,6 +16,7 @@ final class EngineRules {
     required this.musicPausesOffBottomScene,
     required this.listedPathMovers,
     required this.pathWalkRadius,
+    required this.walkBoxesSingle,
     required this.cameraCutKeyFlush,
     required this.cameraLayerAtNextFlush,
     required this.blendGraphWalkers,
@@ -93,6 +94,12 @@ final class EngineRules {
   /// PathTo builds its path with the agent's "Walk Radius" (else 0)
   /// (formats/s2/bindings.md "Pathing and movers").
   final bool pathWalkRadius;
+
+  /// The walk boxes' closest-point and nearest-point queries run in single
+  /// precision with the exe's own formulas: a point the position query
+  /// puts on a long edge lands inside its tri, as the path's end must
+  /// (formats/s2/bindings.md "Pathing and movers").
+  final bool walkBoxesSingle;
 
   /// A chore camera cut's change callbacks run in a key-callback flush
   /// before the NavCams update (formats/telltale/engine-api/walking.md "In
@@ -225,6 +232,7 @@ final class EngineRules {
     musicPausesOffBottomScene: true,
     listedPathMovers: false,
     pathWalkRadius: false,
+    walkBoxesSingle: false,
     cameraCutKeyFlush: false,
     cameraLayerAtNextFlush: false,
     blendGraphWalkers: false,
@@ -261,6 +269,7 @@ final class EngineRules {
     musicPausesOffBottomScene: false,
     listedPathMovers: true,
     pathWalkRadius: true,
+    walkBoxesSingle: true,
     cameraCutKeyFlush: true,
     cameraLayerAtNextFlush: true,
     blendGraphWalkers: true,
