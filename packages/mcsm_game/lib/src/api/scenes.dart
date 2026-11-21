@@ -348,15 +348,15 @@ void bindSceneApi(LuaContext ctx) {
   // SceneRemoveAsync(scene [, callback]): the remove queue's entry with its
   // async flag; the queue's processing takes the scene out of the active
   // list at once and destroys its agents over the next frames, then calls
-  // the callback (formats/s2/bindings.md "Scene swaps"). The scene goes as
-  // SceneRemove's does here; the callback runs once it has gone, from a
-  // thread of its own.
+  // the callback (formats/s2/bindings.md "Scene swaps"). The agents go at
+  // the next processing; the callback runs once the scene has left the
+  // active list, from a thread of its own.
   mc2('SceneRemoveAsync', (L) {
     final name = L.toStr(1);
     final cb = L.arg(2);
     L.setTop(0);
     if (name == null) return 0;
-    s.scenes.remove(name);
+    s.scenes.removeAsync(name);
     if (cb is LuaFunction) {
       ctx.sm.start(_afterRemove[ctx.vm] ??= _afterRemoveFn(ctx), [name, cb]);
     }

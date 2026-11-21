@@ -229,6 +229,11 @@ class SceneManager {
   (String, String)? _open;
   final _adds = <(String, String)>[];
   final _removes = <String>[];
+  final _asyncRemoves = <String>[];
+
+  /// Scenes an async remove took out of the active list whose agents live,
+  /// findable by name, until the next processing destroys them.
+  final _removing = <GameScene>[];
   final _agents = <String, List<GameAgent>>{};
 
   List<SliceAgent> _candidatesOf(String scene, String? main) {
@@ -391,6 +396,8 @@ class SceneManager {
         w.str(a.$2);
       })
       ..strs(_removes)
+      ..strs(_asyncRemoves)
+      ..list(_removing, w.ref)
       ..map(_agents, w.str, (l) => w.list(l, w.ref))
       ..list(_setupQueue, w.ref)
       ..int_(liveVersion)
@@ -402,6 +409,8 @@ class SceneManager {
     _open = r.boolean() ? (r.str(), r.str()) : null;
     r.listInto(_adds, () => (r.str(), r.str()));
     r.listInto(_removes, r.str);
+    r.listInto(_asyncRemoves, r.str);
+    r.listInto(_removing, r.ref<GameScene>);
     r.mapInto(_agents, r.str, () => r.list(r.ref<GameAgent>));
     r.listInto(_setupQueue, r.ref<GameAgent>);
     liveVersion = r.int_();
@@ -423,12 +432,19 @@ class SceneManager {
 
   void remove(String name) => _removes.add(name);
 
+  /// `SceneRemoveAsync`: the processing takes the scene out of the active
+  /// list (it is closed for Lua and the log), and its agents live on,
+  /// findable by name with their props, until the next frame's processing
+  /// destroys them (see formats/s2/bindings.md, "Scene swaps").
+  void removeAsync(String name) => _asyncRemoves.add(name);
+
   /// Drops the queued opens, adds and removes (a boot's menu steps stand in
   /// for menu frames that would have processed them before its reset).
   void discardRequests() {
     _open = null;
     _adds.clear();
     _removes.clear();
+    _asyncRemoves.clear();
   }
 
   /// The first active scene that isn't hidden.
@@ -445,12 +461,18 @@ class SceneManager {
     a.scene.destroyQueue.add(a);
   }
 
+  /// Whether an async remove took [s] out of the active list and its agents
+  /// still live.
+  bool isRemoving(GameScene s) => _removing.contains(s);
+
   /// A new agent from [data] in active [s] (`Scene::CreateAgentFromInfo`):
-  /// findable at once, initialised; its setup is the caller's.
+  /// findable at once, initialised; its setup is the caller's. In a scene
+  /// an async remove is taking down it lives until the scene's agents go,
+  /// and no name finds it, as the exe's name map leaves such agents out.
   GameAgent createAgent(GameScene s, SliceAgent data) {
     final a = GameAgent(data, s);
     s.agents.add(a);
-    _agents.putIfAbsent(a.nameLower, () => []).add(a);
+    if (s.active) _agents.putIfAbsent(a.nameLower, () => []).add(a);
     liveVersion++;
     onLiveChanged?.call();
     hooks.initAgent(a);
@@ -491,6 +513,11 @@ class SceneManager {
     for (final s in active) {
       s.time += dt * s.timeScale;
     }
+    // Agents of the scenes an async remove took out last frame.
+    for (final s in _removing) {
+      if (!s.active) _destroyAgents(s);
+    }
+    _removing.clear();
     // Deferred agent deletions (`Scene_FlushDeferredAgentDeletes`).
     for (final s in [...active]) {
       final queued = [...s.destroyQueue];
@@ -530,6 +557,15 @@ class SceneManager {
     for (final name in removes) {
       final s = scene(name);
       if (s != null && s.active) _close(s);
+    }
+    final asyncRemoves = [..._asyncRemoves];
+    _asyncRemoves.clear();
+    for (final name in asyncRemoves) {
+      final s = scene(name);
+      if (s == null || !s.active) continue;
+      _deactivate(s);
+      _removing.add(s);
+      hooks.sceneClosed(s);
     }
   }
 
@@ -616,9 +652,26 @@ class SceneManager {
   /// `Scene_Close`: every agent destroyed (transient AgentInfos dropped),
   /// then the property flush.
   void _close(GameScene s) {
+    _clearCameras(s);
+    _destroyAgents(s);
+    s.active = false;
+    active.remove(s);
+    hooks.sceneClosed(s);
+  }
+
+  void _deactivate(GameScene s) {
+    _clearCameras(s);
+    s.active = false;
+    active.remove(s);
+  }
+
+  void _clearCameras(GameScene s) {
     s.cameraCallbacks.clear();
     s.cameraLayer.clear();
     s.clearCameraCache();
+  }
+
+  void _destroyAgents(GameScene s) {
     s.destroyQueue.clear();
     // The flag lives on the Scene, so it outlives the scene agent the loop
     // destroys first.
@@ -628,8 +681,5 @@ class SceneManager {
     }
     s.agentData.removeWhere((d) => d.json['transient'] == true);
     s.agents.clear();
-    s.active = false;
-    active.remove(s);
-    hooks.sceneClosed(s);
   }
 }

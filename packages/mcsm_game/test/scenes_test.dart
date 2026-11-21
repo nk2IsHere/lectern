@@ -574,4 +574,67 @@ void main() {
     expect(s2.runtime.engine.playing.map((i) => i.controller), [h.controller]);
     g.close();
   });
+
+  // Ep205's Control Center swap: Build.lua reloads the swapped-out scene's
+  // free build a frame after Game_SwapScene's SceneRemoveAsync, and the exe
+  // still finds its agents then.
+  test('SceneRemoveAsync: the scene leaves at the next processing, its '
+      'agents a frame later', () {
+    final g = SliceFixture();
+    g.json('manifest.json', {
+      'season': 's2',
+      'scene': 'a.scene',
+      'scenes': [
+        {'name': 'a.scene', 'renderPriority': 0, 'kind': '3d'},
+        {'name': 'b.scene', 'renderPriority': 0, 'kind': '3d'},
+      ],
+      'agents': [
+        {'name': 'a.scene', 'kind': 'scene', 'skeleton': null},
+        {'name': 'Build', 'kind': 'other', 'skeleton': null},
+        {
+          'name': 'b.scene',
+          'kind': 'scene',
+          'skeleton': null,
+          'scene': 'b.scene',
+        },
+      ],
+    });
+    g.json('json/prop/module_block.prop.json', {
+      'root': {'flags': 0, 'parents': [], 'props': []},
+    });
+    for (final n in ['_engine.lua', '_system.lua']) {
+      File('${g.path}/scripts/$n')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('X = 1');
+    }
+    final s2 = GameSession(g.path);
+    s2.runMain('SceneOpen("a"); SceneAdd("b")');
+    s2.scenes.process(s2.dt);
+    s2.scenes.process(s2.dt);
+    String ask() => s2.lua.sm
+        .doString(
+          'return tostring(SceneIsActive("a")) .. " " .. '
+          'tostring(AgentExists("Build"))',
+        )
+        .join();
+    s2.runMain('SceneRemoveAsync("a")');
+    expect(ask(), 'true true');
+    s2.scenes.process(s2.dt);
+    expect(ask(), 'false true');
+    // An agent made in the scene meanwhile lives with it, under no name.
+    expect(
+      s2.lua.sm
+          .doString(
+            'local n = AgentCreate("Block", "module_block.prop", nil, nil, '
+            '"a.scene", false) return tostring(n ~= nil) .. " " .. '
+            'tostring(AgentExists("Block"))',
+          )
+          .join(),
+      'true false',
+    );
+    s2.scenes.process(s2.dt);
+    expect(ask(), 'false false');
+    expect(s2.scenes.scene('a')!.agents, isEmpty);
+    g.close();
+  });
 }

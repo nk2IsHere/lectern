@@ -152,7 +152,7 @@ void bindLifecycleApi(LuaContext ctx) {
         ..setLocal(symbolOfLua('Scene: Transient'), 'bool', transient)
         ..setLocal(symbolOfLua('Scene: Start Visibility'), 'bool', !hidden);
     }
-    if (!scene.active) {
+    if (!scene.active && !s.scenes.isRemoving(scene)) {
       // The exe returns the pending agent; ours appears at activation.
       s.log('ScriptError: AgentCreate($name) in an inactive scene');
       L.push(null);
