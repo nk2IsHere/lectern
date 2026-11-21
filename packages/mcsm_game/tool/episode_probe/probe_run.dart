@@ -53,6 +53,12 @@ class ProbeRun {
   late final double? freewalk;
   final tried = <String, int>{};
   late final List<(String, String?)> prefer;
+
+  /// `--stand=<trigger prefix>`: in a fight with --person, the enabled
+  /// triggers whose names start so to stand on in turn (a puzzle fought on
+  /// plates: Ep204's Romeo challenge drops its waterfall where one is
+  /// stepped on, and the golem following Jesse walks into it).
+  late final String? stand;
   late final Map<String, List<String>> avoid;
   int? heldKey;
   var moveKey = 0;
@@ -305,6 +311,7 @@ class ProbeRun {
     this.replaying = replaying;
     this.freewalk = freewalk;
     this.prefer = prefer;
+    stand = opt('stand');
     this.qteShowingKey = qteShowingKey;
     while (s.runtime.time < limit && s.sliceEnded == null && !mainMenu) {
       final dt = _beforeTick();

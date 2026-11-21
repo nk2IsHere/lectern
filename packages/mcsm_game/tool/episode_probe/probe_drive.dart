@@ -96,7 +96,7 @@ extension _ProbeDrive on ProbeRun {
         // sword's reach of the active target, path towards it each second,
         // as a player closes in.
         if (personOn) {
-          _personApproach();
+          if (!_personStand()) _personApproach();
         } else if (t - lastApproach >= 1) {
           lastApproach = t;
           lua(approachLua);

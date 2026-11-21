@@ -37,6 +37,12 @@ class _Person {
   final walkKeys = <int>{};
   final walked = <String, int>{};
 
+  /// --stand: the trigger being stood on, since when Jesse reached it, and
+  /// how often each was taken.
+  String? standOn;
+  double? standSince;
+  final stood = <String, int>{};
+
   /// --person-keys: when the choice on screen showed, and the keys pressed
   /// for it so far.
   double? choiceAt;
@@ -702,6 +708,69 @@ extension _ProbePerson on ProbeRun {
       _personStopWalk();
       p.lastAct = t;
     }
+  }
+
+  /// --stand in a fight: Jesse walked onto the --stand trigger taken least
+  /// often (the nearest of those), held there 6 s, then the next; false
+  /// when none is enabled, for the fight's own approach.
+  bool _personStand() {
+    final prefix = stand;
+    if (prefix == null) return false;
+    final p = person;
+    final r = lua(
+      'local j = Game_GetPlayer() if not j then return "" end '
+      'local jp = AgentGetWorldPos(j) local out = {} '
+      'for _, a in ipairs(SceneGetAgents(Game_GetScene())) do '
+      'local n = AgentGetName(a) '
+      'if string.sub(n, 1, ${prefix.length}) == "$prefix" '
+      'and AgentGetProperty(a, "Trigger Enabled") then '
+      'local w = AgentGetWorldPos(a) '
+      'table.insert(out, string.format("%s=%.3f,%.3f,%.3f,%.3f", n, w.x, w.y, '
+      'w.z, VectorDistance(jp, w))) end end '
+      'return table.concat(out, ";")',
+    );
+    final list = r.isEmpty ? '' : '${r.first}';
+    final on = <String, List<String>>{
+      for (final e in list.split(';'))
+        if (e.contains('='))
+          e.substring(0, e.indexOf('=')): e
+              .substring(e.indexOf('=') + 1)
+              .split(','),
+    };
+    if (on.isEmpty) {
+      p
+        ..standOn = null
+        ..standSince = null;
+      return false;
+    }
+    if (p.standOn == null || !on.containsKey(p.standOn)) {
+      String? best;
+      for (final MapEntry(:key, :value) in on.entries) {
+        final b = best;
+        final k = p.stood[key] ?? 0, kb = b == null ? 0 : p.stood[b] ?? 0;
+        if (b == null ||
+            k < kb ||
+            k == kb && double.parse(value[3]) < double.parse(on[b]![3])) {
+          best = key;
+        }
+      }
+      p
+        ..standOn = best
+        ..standSince = null;
+      p.stood[best!] = (p.stood[best] ?? 0) + 1;
+      marks.add('${t.toStringAsFixed(2)} person: stand on $best');
+    }
+    final xyz = on[p.standOn]!;
+    final away = _personSteer(
+      'Vector(${xyz[0]}, ${xyz[1]}, ${xyz[2]})',
+      reach: 0.4,
+    );
+    if (!away) {
+      _personStopWalk();
+      final since = p.standSince ??= t;
+      if (t - since > 6) p.standOn = null;
+    }
+    return true;
   }
 
   /// --person in a fight (with --combat): out of a sword's reach of the

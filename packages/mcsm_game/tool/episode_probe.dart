@@ -17,6 +17,7 @@ dart run tool/episode_probe.dart <slice> <route.json> <outDir> [maxSeconds]
     [--choices=random|A|B|save] [--route=<route.jsonl>] [--god] [--patient]
     [--combat]
     [--freewalk[=s]] [--prefer=<agent>[@<scene>][:<verb>],…] [--avoid=<agent>[:<item>…],…]
+    [--stand=<trigger prefix>]
     [--all-events]
     [--record=<route.jsonl[.gz]>] [--seed=<n>]
     [--human] [--person] [--person-keys] [--pause] [--watchdog]
@@ -116,6 +117,11 @@ after the credits).
 not until the inventory holds one of the items (Ep202's item frames:
 --avoid=obj_logicalItemFrame1:Inventory - Spider Eye|Inventory - Diamond,
 …, whose Look At soft-locks the game without them).
+--stand=<trigger prefix>: with --person in a fight, Jesse walks onto the
+enabled trigger of that prefix taken least often (the nearest) and stays
+6 s, then the next, instead of closing in on the target; with none
+enabled, the fight goes on as without (Ep204's Romeo challenge:
+--stand=trigger_Stage1PressurePlate_Jesse).
 --prefer=<agent>[@<scene>][:<verb>],…: in a free walk, use these first,
 in order, each when it is on offer (the verb by its reticle text, e.g.
 Use; a peek as peek:<direction>), with @<scene> only while that scene is
