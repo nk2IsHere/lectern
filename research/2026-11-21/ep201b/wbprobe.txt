@@ -1,0 +1,9 @@
+# The bookstore's use position and walk-box answers at Beacon Town's free-walk debug start, printed to nine digits.
+#   OUT=<local dir> VMD=<new VM dir> harness.dart --season=2 run wbprobe.txt
+restart
+dt 0.033333335
+h switch "Minecraft201"
+wait 'SubProject_GetCurrent() == "Minecraft201" and H.debug_count() > 0' 180
+debug-start Minecraft201 "Beacon Town - Freewalk"
+waitframes 600 900
+lua 'local j = AgentFind("Jesse") local b = AgentFind("obj_logicalBookStore") local w = PathAgentGetWalkBoxes(j) local f = function(v) return string.format("%.9g,%.9g,%.9g", v.x, v.y, v.z) end local u = PathAgentGetUsePosition(j, b) local out = {"use=" .. f(u), "box(use)=" .. f(WalkBoxesPosOnWalkBoxes(u, 0, w)), "jesse=" .. f(AgentGetPos(j))} for _, z in ipairs({4.716262, 4.716261, 4.7162615}) do table.insert(out, "box(" .. z .. ")=" .. f(WalkBoxesPosOnWalkBoxes(Vector(-65.166252, 0, z), 0, w))) end table.insert(out, "box(end)=" .. f(WalkBoxesPosOnWalkBoxes(Vector(-67.518768, 0, 0.18056), 0, w))) return table.concat(out, ";")' > ${OUT}/wb.json
