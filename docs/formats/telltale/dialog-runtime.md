@@ -352,8 +352,8 @@ For a top-level run that is the global `all_dlg_state.prop`, which also holds th
 `DlgRun` creates the instance with the start node current. [EXE 0x70d0c0, 0x7ca2b0]
 It fires the dialog-begin callbacks synchronously, but doesn't step: the first node runs at the next `DlgManager::Update`. [EXE 0x7ca66c]
 That is the same frame when `DlgRun` is called from a ScriptManager thread.
-- In Minecraft2.exe a run made during the update, by a node's script (`Game_RunSceneDialog`, a scene swap's `Game_StartScene`), mostly first steps at the next update: four of five traced runs do (Ep202's hub `bg_radarRambles`, Ep201's new game `cs_Enter2`, the alley's `cs_atTheDoor`, the night treasure room's `cs_enter`), while the night treasure room's `bg_radarRamble`, run by `Game_RunDialog` from its `cs_enter` instance's script node, steps in the same update.
-  What decides is not traced. [ORACLE2 ep202 Wonderland Hub, ep201 new game and Beacon Town Alley debug starts: a `DlgRun` wrapper and an `"all"` node-begin callback, `$MCSM_DATA/evidence/ep202x/oracle/dlghub2`, `dlgng2`, `alh`]
+- In Minecraft2.exe a run made during the update, by a node's script (`Game_RunSceneDialog`, a scene swap's `Game_StartScene`), mostly first steps at the next update: five of six traced runs do (Ep202's hub `bg_radarRambles`, Ep201's new game `cs_Enter2`, the alley's `cs_atTheDoor`, the night treasure room's `cs_enter`, and the tunnels' `bg_spiderFight2`, run by `Game_RunDialog` from a script node of `success_spiderFight1` after its exchange, whose chore starts a frame after `cs_helpPetra_2`, which plays beside that exchange, ends, where the port starts it in that frame), while the night treasure room's `bg_radarRamble`, run by `Game_RunDialog` from its `cs_enter` instance's script node, steps in the same update.
+  What decides is not traced. [ORACLE2 ep202 Wonderland Hub, ep201 new game and Beacon Town Alley debug starts: a `DlgRun` wrapper and an `"all"` node-begin callback, `$MCSM_DATA/evidence/ep202x/oracle/dlghub2`, `dlgng2`, `alh`] [ORACLE2 ep201 Cave Wonders Tunnels debug start, the event logs `$MCSM_DATA/evidence/ep201b/oracle/tuA`, `tuB`]
 
 ## Callbacks into Lua [EXE]
 
