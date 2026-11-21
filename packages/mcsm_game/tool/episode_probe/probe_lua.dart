@@ -355,3 +355,25 @@ local function body()
 end
 ThreadStart(body)
 ''';
+
+/// "true" when an enemy's projectile a sword swing hits back is active
+/// within 3 m of the player (WeaponMelee.lua's CheckHitEnemyProjectile:
+/// `bIsActive`, "Projectile - Can Be Hit", in its hurt box).
+const deflectLua = r'''
+local j = Game_GetPlayer()
+if not j or not Combat_GetAllCharacters then return "false" end
+local jp = AgentGetWorldPos(j)
+for _, c in ipairs(Combat_GetAllCharacters() or {}) do
+  if c ~= j and type(c) == "table" and c.weaponInventory then
+    for _, w in ipairs(c.weaponInventory) do
+      for _, p in ipairs(w.hittableProjectiles or {}) do
+        if p.bIsActive and p.mProps and p.mProps["Projectile - Can Be Hit"]
+            and VectorDistance(jp, AgentGetWorldPos(p)) < 3.0 then
+          return "true"
+        end
+      end
+    end
+  end
+end
+return "false"
+''';

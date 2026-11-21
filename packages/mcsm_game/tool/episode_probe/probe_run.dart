@@ -47,7 +47,7 @@ class ProbeRun {
   late final bool god;
   late final bool combat;
   late bool replaying;
-  var combatSince = -1.0, lastSwitch = -1e9;
+  var combatSince = -1.0, lastSwitch = -1e9, lastDeflect = -1e9;
   var nextClick = 0;
   final release = <InputEvent>[];
   late final double? freewalk;

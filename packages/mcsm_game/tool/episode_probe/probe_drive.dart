@@ -97,6 +97,18 @@ extension _ProbeDrive on ProbeRun {
             s.post(InputEvent(0x1080, type, x: 0.5, y: 0.5));
           }
         }
+        // A projectile a swing hits back (Ep203's ghast fireballs, Ep205's
+        // snowballs: WeaponMelee's CheckHitEnemyProjectile) within reach:
+        // a click as it comes, as a player swings at it.
+        if (t - lastDeflect > 0.4) {
+          final d = lua(deflectLua);
+          if (d.isNotEmpty && d.first == 'true') {
+            lastDeflect = t;
+            marks.add('${t.toStringAsFixed(2)} combat: swing at a projectile');
+            s.post(InputEvent(0x1080, 0, x: 0.5, y: 0.5));
+            releaseAt.add((t + 0.1, InputEvent(0x1080, 1, x: 0.5, y: 0.5)));
+          }
+        }
         // S2's ranged enemies (Ep202's strays) keep their distance: out of a
         // sword's reach of the active target, path towards it each second,
         // as a player closes in.
