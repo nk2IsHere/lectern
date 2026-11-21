@@ -1,6 +1,6 @@
 ---
 name: goals
-description: Open goals for mcsm — prismarine (the generic toolkit and engine, first after the episodes), the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons, smooth transitions, another perf run, the editor
+description: Open goals for mcsm — prismarine (the generic toolkit and engine, first after the episodes), the slice clean-up (branch tables, audio pools, the whole renderer merge), the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons, smooth transitions, another perf run, the editor
 type: project
 ---
 
@@ -48,6 +48,13 @@ What is in flight right now is in [state.md](state.md).
 - Once every episode plays free of known issues, before anything else that waits for that point (owner, 2026-11-21): the generic parts of our Flutter work and engine, those not specific to Minecraft: Story Mode, move into their own repository, prismarine (`~/prismarine`), our game toolkit and engine.
 - What moves is decided case by case; mcsm keeps what is specific to this game and builds on prismarine.
 
+## Slice clean-up and restructure, before the merge
+
+- Before the slices are merged into one (owner, 2026-11-21): clean up and restructure what a slice holds and where, decided case by case; the measures are consistency and the player's experience (UX).
+- Branch tables for every episode, S1's included: the slicer makes each episode's static table (its choices, the keys they set, the conditionals that read them and the variants each case plays; [branches](../formats/port/branches.md)) as a cooked output beside the slice, and the episode check adds the runs' coverage to it, as it does by hand today.
+- Audio pools: a slice's sounds cooked into pools, so a scene's audio loads in a few large reads.
+- One renderer, merged entirely (owner, 2026-11-21): first a survey of every difference between S1's and S2's rendering paths, then the two renderers merged in their entirety, so both seasons draw through one path; S1's cooked pools and texture arrays come with it (S1 slices cook only their programs today, its draws reading the glTF meshes and PNG textures as they are, [pipeline](../areas/pipeline.md)).
+
 ## One slice for the whole game
 
 - Once every episode plays and is free of known issues (owner, 2026-11-20): merge the per-episode slices into one, each shared asset (meshes, textures, clips, sounds, programs) converted and stored once, the episodes' boots, resource sets and scenes kept as they are, so the game runs from one tree instead of one slice per episode.
@@ -61,7 +68,7 @@ What is in flight right now is in [state.md](state.md).
 
 ## One engine for both seasons
 
-- After S1 and S2 are both playable, unify them: one runtime, one renderer and one handling path. The renderer merge (owner, 2026-11-08): S1's flutter_scene look and S2's exe-pass renderer become one, so both seasons run and are edited in one maintainable way.
+- After S1 and S2 are both playable, unify them: one runtime, one renderer and one handling path. The renderer merge (owner, 2026-11-08): S1's flutter_scene look and S2's exe-pass renderer become one, so both seasons run and are edited in one maintainable way; it is done entirely in the slice clean-up, before the slices merge (above).
 - S1's data, its UI included, is converted to S2's formats where they differ, not the other way round.
 
 ## Smooth transitions (a mod)
