@@ -74,8 +74,9 @@ ParticleBucketDraw? _draw(
     b,
     layout,
     FillView(pos, fwd),
-    // start × 65536 + count (fillBucket).
-    run: (p) => p.frameIndex < runs.length
+    // start × 65536 + count (fillBucket); a fixed frame (Type Random's,
+    // a negative index) names no run.
+    run: (p) => p.frameIndex >= 0 && p.frameIndex < runs.length
         ? runs[p.frameIndex].start * 65536 + runs[p.frameIndex].count
         : 1,
   );
