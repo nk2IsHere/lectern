@@ -22,7 +22,8 @@ extension _BootStep on EpisodeCheck {
     };
     final wantLogs = [
       for (var i = 1; i < number % 100; i++)
-        for (final x in ['A', 'B']) 'generatedLog10$i$x',
+        for (final x in ['A', 'B'])
+          'generatedLog${number - number % 100 + i}$x',
     ];
     final missingLogs = [
       for (final l in wantLogs)
