@@ -1,0 +1,2 @@
+--[[ The alley and the map shop, set B: "Be yourself.", "Fine. We’ll look elsewhere.", "We’ll do this together.", other answers. ]]
+S2B_AVOID = {"Play it cool.", "Beacontown is so cool.", "I AM very brave.", "Nice to meet you!", "I thought you could help us.", "It whispered my name.", "Then help us.", "We’re tough enough, Jack.", "We need that map.", "Guess we’ll find someone else.", "Time to face your demons.", "I like him.", "Why’s Nurm so excited?"}
