@@ -75,7 +75,55 @@ return "D"
 /// Lays out Crafting.lua's first open recipe: returns what it placed, or ""
 /// when not crafting. The recipe list is a local of Crafting.lua (an
 /// upvalue of Crafting_AddRecipe: the table whose entries have `recipe`).
-const craftLua = r'''
+/// Sets `recipe` to the crafting table's recipe to make, from `recipes`
+/// (Crafting_AddRecipe's upvalue).
+const pickRecipeLua = r'''
+-- The recipe to make: the first shown one (S2 hides the others' cards:
+-- Ep202's Ride C shows only the pickaxe) whose missing items the inventory
+-- holds and whose item it does not hold yet (Ep205's heist shows seven:
+-- paper, sugar, the fireworks), else the first shown one.
+local function count(name)
+  local k, n = string.lower(name), 0
+  for i = 1, 16 do
+    local b = AgentFind("ui_inventory_icon" .. i)
+    local item = b and Inventory_GetItemFromButton(b)
+    if item and item.key and (item.propValue or 0) > 0
+        and string.match(string.lower(item.key), k) then
+      n = n + item.propValue
+    end
+  end
+  return n
+end
+local function makeable(rc)
+  local need = {}
+  for r = 1, 3 do
+    for c = 1, 3 do
+      local want = rc[r] and rc[r][c]
+      if want and not Crafting_IsSlotFilled(r, c) then need[want] = (need[want] or 0) + 1 end
+    end
+  end
+  for w, n in pairs(need) do
+    if count(w) < n then return false end
+  end
+  return true
+end
+local recipe
+for _, r in ipairs(recipes) do
+  if not r.bHideRecipe and not recipe then
+    local owned = r.title and count("^" .. string.gsub(string.lower(r.title), "%-", "%%-") .. "$") > 0
+    if not owned and makeable(r.recipe) then recipe = r.recipe end
+  end
+end
+if not recipe then
+  recipe = recipes[1].recipe
+  for _, r in ipairs(recipes) do
+    if not r.bHideRecipe then recipe = r.recipe break end
+  end
+end
+''';
+
+const craftLua =
+    r'''
 if Game_GetMode() ~= eModeCrafting or not debug then return "" end
 local recipes
 local i = 1
@@ -88,16 +136,9 @@ while true do
   i = i + 1
 end
 if not recipes then return "" end
--- The recipe the table shows (S2 hides the others' cards: Ep202's Ride C
--- shows only the pickaxe), else the first.
-local recipe = recipes[1].recipe
-for _, r in ipairs(recipes) do
-  if not r.bHideRecipe then
-    recipe = r.recipe
-    break
-  end
-end
-local prefixes = {
+'''
+    '$pickRecipeLua'
+    r'''local prefixes = {
   {"BottomLeft", "Bottom", "BottomRight"},
   {"MiddleLeft", "Middle", "MiddleRight"},
   {"TopLeft", "Top", "TopRight"}

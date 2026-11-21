@@ -64,7 +64,8 @@ return table.concat(out, ";")
 /// (Crafting.lua's upvalue mHeldItem): `slot=<agent>` to place the held
 /// item, `icon=<agent>` to pick the next needed item up, `confirm` when
 /// the item is built, else "".
-const _personCraftLua = r'''
+const _personCraftLua =
+    r'''
 if Game_GetMode() ~= eModeCrafting or not debug then return "" end
 local function up(f, name)
   local i = 1
@@ -84,11 +85,9 @@ while true do
   i = i + 1
 end
 if not recipes then return "" end
-local recipe = recipes[1].recipe
-for _, r in ipairs(recipes) do
-  if not r.bHideRecipe then recipe = r.recipe break end
-end
-local rows = {{"BottomLeft", "Bottom", "BottomRight"}, {"MiddleLeft", "Middle", "MiddleRight"}, {"TopLeft", "Top", "TopRight"}}
+'''
+    '$pickRecipeLua'
+    r'''local rows = {{"BottomLeft", "Bottom", "BottomRight"}, {"MiddleLeft", "Middle", "MiddleRight"}, {"TopLeft", "Top", "TopRight"}}
 local held = up(Crafting_CursorSelect, "mHeldItem")
 -- In hand: Crafting.lua keeps mHeldItem {} when empty (GetHasItem: a key);
 -- the inventory shows the held stack as 0 meanwhile.
