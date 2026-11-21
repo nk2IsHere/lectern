@@ -72,9 +72,6 @@ if (dx > 0) == (aSign > 0) then return "A" end
 return "D"
 ''';
 
-/// Lays out Crafting.lua's first open recipe: returns what it placed, or ""
-/// when not crafting. The recipe list is a local of Crafting.lua (an
-/// upvalue of Crafting_AddRecipe: the table whose entries have `recipe`).
 /// Sets `recipe` to the crafting table's recipe to make, from `recipes`
 /// (Crafting_AddRecipe's upvalue).
 const pickRecipeLua = r'''
@@ -114,6 +111,7 @@ for _, r in ipairs(recipes) do
     if not owned and makeable(r.recipe) then recipe = r.recipe end
   end
 end
+local canMake = recipe ~= nil
 if not recipe then
   recipe = recipes[1].recipe
   for _, r in ipairs(recipes) do
@@ -122,6 +120,9 @@ if not recipe then
 end
 ''';
 
+/// Lays out the recipe to make ([pickRecipeLua]): returns what it placed,
+/// or "" when not crafting. The recipe list is a local of Crafting.lua (an
+/// upvalue of Crafting_AddRecipe: the table whose entries have `recipe`).
 const craftLua =
     r'''
 if Game_GetMode() ~= eModeCrafting or not debug then return "" end

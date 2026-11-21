@@ -113,6 +113,12 @@ if need and not hk then
     end
   end
 end
+-- Nothing to make with what the inventory holds: back out by the table's
+-- button, as a player goes off for the missing items (Ep205's heist).
+if need and not hk and not canMake and AgentExists("ui_crafting_backOutButton")
+    and not AgentIsHidden("ui_crafting_backOutButton") then
+  return "back=ui_crafting_backOutButton"
+end
 if not need and Crafting_IsItemBuilt(recipe)
     and not (rawget(_G, "Crafting_IsPlayingPlacementChore") and Crafting_IsPlayingPlacementChore())
     and not AgentIsHidden("ui_crafting_confirmButton") then
