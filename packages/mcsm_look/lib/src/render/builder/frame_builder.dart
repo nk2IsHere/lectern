@@ -17,6 +17,7 @@ import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
 import '../shader_index.dart';
 import 'cascade_passes.dart';
+import 'enlighten_dusters.dart';
 import 'frame_context.dart';
 import 'frame_slots.dart';
 import 'frame_targets.dart';
@@ -758,6 +759,7 @@ class FrameBuilder {
     });
     group('skinning', addSkinning);
     group('localShadows', addLocalShadows);
+    group('dusters', addEnlightenDusters);
     group('gbuffer', addGBuffer);
     group('depth', addDepthPasses);
     group('hbao', addHbao);

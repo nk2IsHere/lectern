@@ -196,6 +196,7 @@ class PlanReader {
     final n = _int();
     final names = _bufferNames..clear(), sizes = _bufferSizes..clear();
     final initials = _bufferInitials..clear();
+    // A size carries the read-back flag in its low bit.
     for (var k = 0; k < n; k++) {
       names.add(_string());
       initials.add(_block());
@@ -207,7 +208,7 @@ class PlanReader {
       for (final name in last.keys) {
         final spec = last[name]!;
         if (!identical(name, names[k]) ||
-            spec.size != sizes[k] ||
+            spec.size << 1 | (spec.readBack ? 1 : 0) != sizes[k] ||
             !identical(spec.initial, initials[k])) {
           same = false;
           break;
@@ -218,7 +219,11 @@ class PlanReader {
     }
     final out = <String, BufferSpec>{
       for (var k = 0; k < n; k++)
-        names[k]: BufferSpec(sizes[k], initial: initials[k]),
+        names[k]: BufferSpec(
+          sizes[k] >> 1,
+          initial: initials[k],
+          readBack: sizes[k] & 1 != 0,
+        ),
     };
     return _lastBuffers = out;
   }

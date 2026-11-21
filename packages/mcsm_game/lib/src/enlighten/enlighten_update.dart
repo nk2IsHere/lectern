@@ -8,9 +8,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_enlighten/mcsm_enlighten.dart';
-import 'package:mcsm_look/mcsm_look.dart' show EnlightenMap;
+import 'package:mcsm_look/mcsm_look.dart'
+    show EnlightenDusterRequest, EnlightenMap;
 import 'package:mcsm_snap/mcsm_snap.dart';
 
+import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/scenes.dart';
 import '../session/session.dart';
 import 'enlighten_dusters.dart';
@@ -54,6 +56,17 @@ class EnlightenLive {
       p.dispose();
     }
   }
+
+  /// The lights' duster requests, kept by name, and this update's due ones
+  /// ([EnlightenUpdate.dusterRequests]).
+  final requests = <String, EnlightenDusterRequest>{};
+  final due = <EnlightenDusterRequest>[];
+
+  /// Each system's input points for the duster pass, read once.
+  // alloc-cold: once per scene with a duster pass due
+  late final List<Float32List> dusterPoints = [
+    for (var i = 0; i < solver.systems.length; i++) solver.dusterPoints(i),
+  ];
 
   /// Each system's map for the renderer ([EnlightenUpdate.maps]), changed
   /// in place each frame.
@@ -270,6 +283,70 @@ class EnlightenUpdate {
         {'mFlags': final num f} => f.toInt() & 1 != 0,
         _ => false,
       };
+
+  /// [scene]'s lights whose duster pass is due this update, for the
+  /// renderer: those with per-light shadows (`EnvLight - Shadow Type` 2), the
+  /// only ones a frame gives a moment-map layer; each stays due until its
+  /// result comes back ([deliverDust]). Empty while Enlighten is off.
+  List<EnlightenDusterRequest> dusterRequests(GameScene scene) {
+    final l = _live[scene];
+    if (l == null || disabled) return const [];
+    if (!l.dusters.anyDue) return const [];
+    final d = l.dusters, out = l.due..clear();
+    for (var j = 0; j < d.committed.length; j++) {
+      final a = d.committed[j];
+      if (!d.isDue(a.data.name) || !_perLightShadow(a)) continue;
+      out.add(
+        (l.requests[a.data.name] ?? _newRequest(l, scene, a))..at = d.frame - 1,
+      );
+    }
+    return out;
+  }
+
+  // alloc-cold: once per light whose duster pass comes due
+  EnlightenDusterRequest _newRequest(
+    EnlightenLive l,
+    GameScene scene,
+    GameAgent a,
+  ) => l.requests[a.data.name] = EnlightenDusterRequest(
+    scene.name,
+    a.data.name,
+    0,
+    l.dusterPoints,
+  );
+
+  bool _perLightShadow(GameAgent a) =>
+      switch (session.propsOf(a).get(_shadowType)?.value) {
+        {'mVal': final num n} => n.toInt() == 2,
+        final num n => n.toInt() == 2,
+        _ => false,
+      };
+
+  static final _shadowType = symbolOfLua('EnvLight - Shadow Type');
+
+  /// The renderer's duster pass result for [light] in [scene]'s system
+  /// [system], dispatched at update [at]: it lights the solve from update
+  /// [at] + 3 on (EnlightenDusters).
+  void deliverDust(
+    String scene,
+    String light,
+    int system,
+    Uint8List words,
+    int at,
+  ) {
+    for (final l in _live.values) {
+      if (l.scene.name != scene || system >= l.dusterPoints.length) continue;
+      // The read-back's rows may pad it: one bit per input point.
+      final need = 4 * ((l.dusterPoints[system].length ~/ 8 + 31) >> 5);
+      if (words.length < need) continue;
+      l.dusters.deliverNamed(
+        light,
+        system,
+        words.length == need ? words : Uint8List.sublistView(words, 0, need),
+        at,
+      );
+    }
+  }
 
   /// [scene]'s output texture of system [system] for the frame just drawn
   /// (both slices, RGBA8), after its jobs finished; null without data.

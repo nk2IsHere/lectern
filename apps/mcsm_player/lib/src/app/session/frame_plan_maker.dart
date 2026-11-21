@@ -43,6 +43,7 @@ class FramePlanMaker implements PlanMaker {
         },
         screenQuadsOf: () => view.screenQuads,
         enlightenOf: () => view.enlightenMaps,
+        dustersOf: () => view.dusterRequests,
         probeShOf: (name) => switch (view.findAgent(name)) {
           final a? => view.probeSH[a.data.index],
           null => null,

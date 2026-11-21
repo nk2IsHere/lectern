@@ -272,6 +272,8 @@ final class DrawFrame {
     this.routeScreenHeight = 0,
     this.enlighten = const [],
     this.probeSH = const {},
+    this.dusters = const [],
+    this.dusterPoints = const {},
   });
 
   /// The shown scene's Enlighten maps with this frame's solve
@@ -281,9 +283,15 @@ final class DrawFrame {
   /// later frame), or as [EnlightenDraw.bytes] without a store.
   final List<EnlightenDraw> enlighten;
 
-  /// The shown scene's probe-lit agents' Enlighten probe SH this frame by
-  /// entry index (12 floats each; EnlightenUpdate.probeSH).
+  /// The shown scene's probe-lit agents' probe SH this frame by entry index
+  /// (EnlightenUpdate.probeSH).
   final Map<int, Float32List> probeSH;
+
+  /// The shown scene's duster passes due this frame (scene, light, update;
+  /// EnlightenUpdate.dusterRequests), and each scene's systems' input
+  /// points, sent with its first request.
+  final List<(String, String, int)> dusters;
+  final Map<String, List<Float32List>> dusterPoints;
 
   /// The shown scene's camera view and hidden flag.
   final CameraView? shownCamera;
@@ -333,6 +341,16 @@ typedef EnlightenDraw = ({
   int address,
   Uint8List? bytes,
 });
+
+/// The renderer's duster pass result for [light] of [scene] in system
+/// [system], dispatched at the Enlighten update [at]
+/// (EnlightenUpdate.deliverDust).
+final class DusterOp extends InputOp {
+  const DusterOp(this.scene, this.light, this.system, this.words, this.at);
+  final String scene, light;
+  final int system, at;
+  final Uint8List words;
+}
 
 /// One player input, applied before the next game tick in order.
 sealed class InputOp {

@@ -126,6 +126,54 @@ extension RunnerResources on FrameRunner {
     }
   }
 
+  /// Copies the plan's read-back buffers (BufferSpec.readBack) as this
+  /// frame leaves them into RGBA8 textures of their bytes, at the end of the
+  /// frame's commands; null when it has none.
+  List<(String, gpu.Texture)>? _readBacks(
+    gpu.CommandBuffer cb,
+    FramePlan plan,
+  ) {
+    if (!identical(_readsOf, plan.buffers)) {
+      _readsOf = plan.buffers;
+      _readNames.clear();
+      for (final MapEntry(:key, :value) in plan.buffers.entries) {
+        if (value.readBack) _readNames.add(key);
+      }
+    }
+    if (_readNames.isEmpty) return null;
+    final out = <(String, gpu.Texture)>[];
+    for (final name in _readNames) {
+      final size = plan.buffers[name]!.size, texels = size >> 2;
+      final w = texels < 4096 ? texels : 4096;
+      final t = gpu.gpuContext.createTexture(
+        gpu.StorageMode.devicePrivate,
+        w,
+        texels ~/ w,
+        enableRenderTargetUsage: false,
+      );
+      cb.copyBufferToTexture(
+        gpu.BufferView(_current[name]!, offsetInBytes: 0, lengthInBytes: size),
+        gpu.TextureRegion(t),
+      );
+      out.add((name, t));
+    }
+    return out;
+  }
+
+  /// [reads]' bytes to [onReadBack], through each texture's image.
+  Future<void> _deliverReads(List<(String, gpu.Texture)> reads) async {
+    for (final (name, t) in reads) {
+      final img = t.asImage();
+      final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+      img.dispose();
+      if (data == null) continue;
+      onReadBack?.call(
+        name,
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      );
+    }
+  }
+
   /// A slice texture; one the slice lacks reads zeros, as an unbound
   /// Direct3D 11 view does, and is named once, so the frame still draws.
   gpu.Texture _file(FileTexture f, String type) {

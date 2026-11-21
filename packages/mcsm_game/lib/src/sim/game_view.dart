@@ -7,7 +7,7 @@ import 'dart:ffi';
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart'
-    show EnlightenMap, FinalAntiAliasing, ScreenQuad;
+    show EnlightenDusterRequest, EnlightenMap, FinalAntiAliasing, ScreenQuad;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../session/session.dart' show CursorLook, TextureOverrides;
@@ -107,6 +107,11 @@ class GameView {
 
   /// The shown scene's probe-lit agents' SH this frame by entry index.
   Map<int, Float32List> probeSH = const {};
+
+  /// The shown scene's duster passes due this frame, with each scene's
+  /// points as the sim sent them once.
+  List<EnlightenDusterRequest> dusterRequests = const [];
+  final _dusterPoints = <String, List<Float32List>>{};
   OverlayModel overlayModel = OverlayModel(const []);
 
   /// The active scenes in order.
@@ -237,7 +242,35 @@ class GameView {
     routeScreenHeight = d.routeScreenHeight;
     enlightenMaps = _enlightenOf(d.enlighten);
     probeSH = d.probeSH;
+    _dusterPoints.addAll(d.dusterPoints);
+    dusterRequests = d.dusters.isEmpty ? const [] : _requests(d.dusters);
   }
+
+  /// [due] as requests, each kept by scene and light and its update moved.
+  List<EnlightenDusterRequest> _requests(List<(String, String, int)> due) {
+    final out = _due..clear();
+    for (final (scene, light, at) in due) {
+      final points = _dusterPoints[scene];
+      if (points == null) continue;
+      final r = (_keptRequests[scene] ??= {})[light] ??= _newRequest(
+        scene,
+        light,
+        points,
+      );
+      out.add(r..at = at);
+    }
+    return out;
+  }
+
+  // alloc-cold: once per light whose duster pass comes due
+  static EnlightenDusterRequest _newRequest(
+    String scene,
+    String light,
+    List<Float32List> points,
+  ) => EnlightenDusterRequest(scene, light, 0, points);
+
+  final _due = <EnlightenDusterRequest>[];
+  final _keptRequests = <String, Map<String, EnlightenDusterRequest>>{};
 
   List<EnlightenMap> _enlightenOf(List<EnlightenDraw> draws) {
     if (draws.isEmpty) return const [];

@@ -67,11 +67,14 @@ final _roleBlocks = HashMap<Uint8List, FrameRole>.identity();
 
 /// A GPU buffer of [size] bytes, filled with [initial] at the start of the
 /// frame when given (the exe uploads it from the CPU), else left as the
-/// last frame left it.
+/// last frame left it; with [readBack] the runner hands its bytes as the
+/// frame left them to its reader once the GPU is done (an Enlighten duster
+/// pass's visibility words).
 class BufferSpec {
-  const BufferSpec(this.size, {this.initial});
+  const BufferSpec(this.size, {this.initial, this.readBack = false});
   final int size;
   final Uint8List? initial;
+  final bool readBack;
 }
 
 /// A range of a frame buffer: as a texel buffer of [format], a raw or

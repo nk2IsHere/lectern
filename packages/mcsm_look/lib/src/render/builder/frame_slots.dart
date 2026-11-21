@@ -251,7 +251,9 @@ final class FrameSlots {
       final a = had[key], b = now[key]!;
       if (a == null) return false;
       if (!identical(a, b) &&
-          (a.size != b.size || !identical(a.initial, b.initial))) {
+          (a.size != b.size ||
+              !identical(a.initial, b.initial) ||
+              a.readBack != b.readBack)) {
         return false;
       }
     }

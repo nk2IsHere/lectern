@@ -122,6 +122,19 @@ void frameRoutePlan(List<String> args) {
       null => null,
     },
     screenQuadsOf: () => g.screenOverlays.quads,
+    // The shown scene's Enlighten maps, probe SH and duster passes.
+    enlightenOf: () => switch (g.scenes.scene(shownName() ?? '')) {
+      final sc? => enlightenOf(g).maps(sc),
+      null => const [],
+    },
+    probeShOf: (name) => switch (g.scenes.scene(shownName() ?? '')) {
+      final sc? => enlightenOf(g).probeSH(sc, name),
+      null => null,
+    },
+    dustersOf: () => switch (g.scenes.scene(shownName() ?? '')) {
+      final sc? => enlightenOf(g).dusterRequests(sc),
+      null => const [],
+    },
   );
   // --build-from=<t>: plans built from t on instead of a second before
   // each time, and their CPU time printed (with --codec, sent through the

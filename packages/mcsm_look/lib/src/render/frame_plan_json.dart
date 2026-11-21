@@ -111,6 +111,7 @@ Map<String, Object?> planToJson(
         key: {
           'size': value.size,
           if (value.initial case final i?) 'initial': putBlob(i),
+          if (value.readBack) 'readBack': true,
         },
     },
     'targets': {
@@ -460,6 +461,7 @@ FramePlan planFromJson(
           initial: value['initial'] == null
               ? null
               : blob(value['initial'] as String),
+          readBack: value['readBack'] == true,
         ),
     },
   );

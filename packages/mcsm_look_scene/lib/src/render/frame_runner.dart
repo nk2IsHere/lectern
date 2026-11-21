@@ -311,6 +311,12 @@ class FrameRunner {
   Map<String, TargetSpec>? _uploadsOf;
   final _uploaded = <String, (Uint8List, gpu.Texture)>{};
 
+  /// Each read-back buffer's bytes once its frame is done on the GPU
+  /// (BufferSpec.readBack), and the plan buffers that read back.
+  void Function(String name, Uint8List bytes)? onReadBack;
+  final _readNames = <String>[];
+  Map<String, BufferSpec>? _readsOf;
+
   /// Bumped whenever a plan buffer is made again: views of the buffers
   /// kept with a draw (_DrawFixed.streamViews) hold until then.
   int _bufferGen = 0;
@@ -514,6 +520,7 @@ class FrameRunner {
     lastRecordMs = record.elapsedMicroseconds / 1000;
     lastLoadMs = assets.loadMs - loadsBefore;
     lastPipelineMs = _pipelineMs;
+    final reads = _readBacks(cb, plan);
     // The frame's constant blocks, written once.
     host.flush();
     _store?.flush();
@@ -527,6 +534,7 @@ class FrameRunner {
         lastGpuOwnMs = (now - from) / 1000;
         _lastDoneUs = now;
         if (ok && copy != null) presented = copy;
+        if (ok && reads != null) unawaited(_deliverReads(reads));
         done.complete(ok);
       },
     );

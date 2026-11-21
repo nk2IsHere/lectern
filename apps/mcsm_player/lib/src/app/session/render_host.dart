@@ -54,7 +54,8 @@ class RenderHost {
       ..warn = log
       // The build isolate's plans come through the codec: their blocks are
       // never changed once read.
-      ..keepBlocks = remote != null;
+      ..keepBlocks = remote != null
+      ..onReadBack = enlightenReadBack(view);
     // MCSM_FRAME_LOG runs: each load over a few ms on this isolate, on the
     // frame log's clock.
     if (Platform.environment['MCSM_FRAME_LOG'] != null) {

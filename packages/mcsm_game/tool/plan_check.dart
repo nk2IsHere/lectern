@@ -11,6 +11,7 @@
 ///     [--chore=cs_Enter_1] [--time=3.5333] [--steps=<n>] [--out=<dir>]
 ///     [--prefs=<prefs.json>] [--timings] [--bench=<n>] [--bench-ticks] [-v]
 ///     [--hide-missing] [--summary] [--every=<lua>] [--dt=0.0333333] [--codec]
+///     [--max-time=<s>]
 /// ```
 /// `--codec`: every plan goes through a plan writer and reader kept across
 /// frames, as the player's build isolate sends it, and is used as read.
@@ -127,6 +128,13 @@ Future<void> main(List<String> args) async {
       final a? => g.textureOverridesOf(a),
       null => null,
     },
+    dustersOf: () => switch (shownName()) {
+      final n? => switch (g.scenes.scene(n)) {
+        final sc? => enlightenOf(g).dusterRequests(sc),
+        null => const [],
+      },
+      null => const [],
+    },
     // The probe-lit agents' SH and the shown scene's Enlighten maps with
     // this frame's solve.
     probeShOf: (name) => switch (shownName()) {
@@ -170,7 +178,9 @@ Future<void> main(List<String> args) async {
   // The capture harness's per-frame Lua (the s2r research tools' frame.sh:
   // Ellie's banner hidden and moved away), run before each tick.
   final every = _opt(args, 'every') ?? _captureEvery;
-  for (var i = 0; i < 20000 && g.runtime.time < 300; i++) {
+  // --max-time: how far the session may run to the chore (default 300 s).
+  final maxTime = double.parse(_opt(args, 'max-time') ?? '300');
+  for (var i = 0; i < 200000 && g.runtime.time < maxTime; i++) {
     if (every.isNotEmpty) g.lua.sm.doString(every);
     g.tick();
     // Every frame, as the player builds it: the plan carries the last

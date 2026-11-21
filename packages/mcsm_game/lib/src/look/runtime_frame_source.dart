@@ -31,6 +31,7 @@ class RuntimeFrameSource
     this.screenQuadsOf,
     this.enlightenOf,
     this.probeShOf,
+    this.dustersOf,
   });
   final Runtime runtime;
 
@@ -46,6 +47,13 @@ class RuntimeFrameSource
 
   @override
   Float32List? probeSH(String agent) => probeShOf?.call(agent);
+
+  /// The shown scene's duster passes due this frame.
+  List<EnlightenDusterRequest> Function()? dustersOf;
+
+  @override
+  List<EnlightenDusterRequest> get dusterRequests =>
+      dustersOf?.call() ?? const [];
 
   /// S1's particle emitters, stepped by the session's host; null: none.
   RuntimeParticles? particleEmitters;

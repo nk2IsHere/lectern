@@ -142,6 +142,12 @@ const _tetrahedral = [
   0x3ee358cf, 0x3e6b5de8, 0xbe1ca3b0, 0, 0x3f6358cf, 0x3eeb5de8, 0xb326b9e1, 0,
 ];
 
+/// [_tetrahedral] as floats: per face its u, v and w columns (Enlighten's
+/// duster pass builds each face's projection from them).
+final Float32List tetrahedralColumns = Uint32List.fromList(
+  _tetrahedral,
+).buffer.asFloat32List();
+
 /// sLineSamplingOffsets: the NPR line filter's sixteen taps, the exe's
 /// four constant vectors in the order its fill copies them.
 const _lineOffsets = [

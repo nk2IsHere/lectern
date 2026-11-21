@@ -4,12 +4,14 @@
 // release of a later frame, as the poses do.
 import 'dart:typed_data';
 
-import 'package:mcsm_look/mcsm_look.dart' show EnlightenMap;
+import 'package:mcsm_look/mcsm_look.dart'
+    show EnlightenDusterRequest, EnlightenMap;
 
 import '../enlighten/enlighten_update.dart';
 import '../scenes/scenes.dart' show GameScene;
 import '../session/session.dart';
 import 'frame.dart';
+import 'game_view.dart';
 import 'pose_store.dart';
 
 /// A sim's Enlighten answers, frame after frame.
@@ -66,6 +68,34 @@ class EnlightenDraws {
 
   static bool _all(String _) => true;
 
+  /// The scenes whose duster points the player has.
+  final _pointsSent = <String>{};
+
+  /// [scene]'s duster passes due this frame for the draw answers, and the
+  /// scene's points the first time it has one.
+  (List<(String, String, int)>, Map<String, List<Float32List>>) dusters(
+    GameSession game,
+    GameScene? scene,
+  ) {
+    if (scene == null || !game.lua.api.isBound('RenderEnlighten')) {
+      return (const [], const {});
+    }
+    final requests = enlightenOf(game).dusterRequests(scene);
+    if (requests.isEmpty) return (const [], const {});
+    return _dusterDraw(requests);
+  }
+
+  // alloc: the draw answers' records while a light's duster pass is due
+  (List<(String, String, int)>, Map<String, List<Float32List>>) _dusterDraw(
+    List<EnlightenDusterRequest> requests,
+  ) {
+    final points = <String, List<Float32List>>{};
+    for (final r in requests) {
+      if (_pointsSent.add(r.scene)) points[r.scene] = r.points;
+    }
+    return ([for (final r in requests) (r.scene, r.light, r.at)], points);
+  }
+
   static int _put(PoseStore store, int i, EnlightenMap m, int frame) {
     final address = store.writeBytes(m.texels);
     store.hold(_slot(i), address, frame);
@@ -82,3 +112,23 @@ String _slot(int i) {
   }
   return _slots[i];
 }
+
+/// The renderer's read-backs for [view]'s sim: a duster pass's words (its
+/// buffer named as the frame builder's enlightenDustBuffer names it, update
+/// | system | scene | light) go back as a [DusterOp].
+void Function(String, Uint8List) enlightenReadBack(GameView view) =>
+    (name, bytes) {
+      final p = name.split('|');
+      if (p.length < 5 || p[0] != 'enlightenDust') return;
+      final at = int.tryParse(p[1]), system = int.tryParse(p[2]);
+      if (at == null || system == null) return;
+      view.onInput?.call(
+        DusterOp(
+          p[3],
+          p.sublist(4).join('|'),
+          system,
+          Uint8List.fromList(bytes),
+          at,
+        ),
+      );
+    };

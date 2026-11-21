@@ -110,6 +110,20 @@ class _Shared {
 }
 
 void main() {
+  test('a read-back buffer crosses with its flag', () {
+    final w = PlanWriter(), r = PlanReader();
+    for (final read in [true, false, true]) {
+      final plan = FramePlan(
+        const {},
+        const [],
+        buffers: {'dust': BufferSpec(16, readBack: read)},
+      );
+      final back = r.read(w.write(plan)).$1!;
+      expect(back.buffers['dust']!.size, 16);
+      expect(back.buffers['dust']!.readBack, read);
+    }
+  });
+
   test('a target filled from the CPU crosses with its role and bytes', () {
     // An Enlighten map: its spec names a role, each frame gives the bytes.
     final role = FrameRole('enlightenMap0');

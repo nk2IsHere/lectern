@@ -49,6 +49,7 @@ export 'src/scenes/script_scenes.dart';
 export 'src/scenes/season.dart';
 export 'src/session/session.dart';
 export 'src/session/session_flow_host.dart';
+export 'src/sim/enlighten_draw.dart' show enlightenReadBack;
 export 'src/sim/extractor.dart';
 export 'src/sim/frame.dart';
 export 'src/sim/game_view.dart';

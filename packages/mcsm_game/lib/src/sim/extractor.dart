@@ -7,6 +7,7 @@ import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../api/rest.dart' show cameraClipPlanes, cameraFov;
+import '../enlighten/enlighten_update.dart' show enlightenOf;
 import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/scenes.dart';
 import '../session/session.dart';
@@ -500,6 +501,7 @@ class FrameExtractor {
         textLines[a.data.index] = textLineProgress(a)!;
       }
     }
+    final (dusters, dusterPoints) = _enlighten.dusters(game, shown);
     return DrawFrame(
       shownCamera: shownCamera,
       shownHidden: shown?.hidden ?? false,
@@ -518,6 +520,8 @@ class FrameExtractor {
       routeScreenHeight: replaying ? game.display.renderHeight : 0,
       enlighten: _enlighten.maps(game, shown, poseStore, game.frame),
       probeSH: _enlighten.probes(game, shown),
+      dusters: dusters,
+      dusterPoints: dusterPoints,
     );
   }
 }
@@ -545,6 +549,8 @@ Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
         game.controls.focused = focused;
       case ReleaseOp(:final frame):
         game.onPoseRelease?.call(frame);
+      case DusterOp(:final scene, :final light, :final system, :final words):
+        enlightenOf(game).deliverDust(scene, light, system, words, op.at);
       case TouchOp(:final kind, :final agent, :final entry):
         // Recorded with the frame (a route replays it).
         game.touch(kind, agent, entry);

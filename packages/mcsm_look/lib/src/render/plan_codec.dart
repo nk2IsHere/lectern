@@ -431,7 +431,7 @@ class PlanWriter {
     // By value: the runner uploads [BufferSpec.initial] each frame, so its
     // bytes go through the block check.
     _block(value.initial);
-    _int(value.size);
+    _int(value.size << 1 | (value.readBack ? 1 : 0));
   }
 
   void _roleOne(Uint8List key, Uint8List bytes) {

@@ -156,6 +156,22 @@ abstract interface class EnlightenSource {
   /// BufferLightAmbient holds them; null when it is not probe-lit or the
   /// scene has no probes.
   Float32List? probeSH(String agent);
+
+  /// The shadowed point and spot lights whose Enlighten duster pass is due
+  /// this frame (formats/s2/enlighten.md "The duster pass"); empty: none.
+  List<EnlightenDusterRequest> get dusterRequests;
+}
+
+/// A light whose duster pass is due: its agent, the update it is due at
+/// (EnlightenDusters.frame, which its result names), and each system's
+/// input points (8 floats a point: position, w 1, then normal, w 0), which
+/// stay the same objects while the scene is open. A source may keep the
+/// object and move [at] from frame to frame.
+class EnlightenDusterRequest {
+  EnlightenDusterRequest(this.scene, this.light, this.at, this.points);
+  final String scene, light;
+  int at;
+  final List<Float32List> points;
 }
 
 /// One Enlighten system's output: its name Symbol (16 hex digits, as a

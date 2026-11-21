@@ -45,6 +45,14 @@ Future<void> runPlanReplay(
     final c => c,
   };
   if (cooked != null) runner.pulled = Pulled(cooked);
+  // Read-back buffers (an Enlighten duster pass's words) to
+  // `<dir>/readback/<name>.bin`, the name's bars as underscores.
+  final reads = <Future<void>>[];
+  runner.onReadBack = (name, bytes) => reads.add(
+    File(
+      '$dir/readback/${name.replaceAll('|', '_')}.bin',
+    ).create(recursive: true).then((f) => f.writeAsBytes(bytes)),
+  );
   final sw = Stopwatch()..start();
   final ok = await runner.run(plan);
   log(
@@ -81,6 +89,9 @@ Future<void> runPlanReplay(
       '${p(gpuOwn, .5)} p90 ${p(gpuOwn, .9)} ms',
     );
   }
+  // The read-backs land after the frame's completion, through an image.
+  await Future<void>.delayed(const Duration(milliseconds: 500));
+  await Future.wait(reads);
   final out = Directory('$dir/${cooked == null ? 'ours' : 'ours_pulled'}')
     ..createSync(recursive: true);
   for (final name in plan.targets.keys) {

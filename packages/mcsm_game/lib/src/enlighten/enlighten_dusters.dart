@@ -59,8 +59,26 @@ class EnlightenDusters {
     }
   }
 
+  /// Whether [light]'s pass is due.
+  bool isDue(String light) => _armed.contains(light);
+
+  /// Whether any committed light's pass is due.
+  bool get anyDue {
+    for (var j = 0; j < committed.length; j++) {
+      if (_armed.contains(committed[j].name)) return true;
+    }
+    return false;
+  }
+
   /// The renderer recorded [light]'s pass this update.
   void dispatched(GameAgent light) => _armed.remove(light.name);
+
+  /// [dispatched] and [deliver] by the light's name, as the renderer's
+  /// isolate reports a pass back once its words are read.
+  void deliverNamed(String light, int system, Uint8List words, int at) {
+    _armed.remove(light);
+    _pending.add((at + dusterLatency, light, system, words));
+  }
 
   /// [light]'s visibility words in [system] from the pass dispatched at
   /// update [at]; they light the solve from update [at] + [dusterLatency].
