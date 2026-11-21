@@ -617,6 +617,8 @@ class DlgManager {
     return visible;
   }
 
+  // alloc-cold: only a child with downstream flags runs it (the games' one
+  // is Ep205's grid "Look At"), when its choices are evaluated.
   /// A child's downstream visibility: a throw-away mode-2 evaluation from the
   /// child (one context id) finds a node of a type its node type flags name.
   /// Only children with no evaluation
