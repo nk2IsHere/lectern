@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:developer' show Timeline;
-import 'dart:io' show Platform;
+import 'dart:io' show Platform, ProcessInfo;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -9,6 +9,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 
+import '../mem_log.dart';
 import 'build_isolate.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
@@ -287,6 +288,7 @@ class RenderHost {
     _recordedMs = 0;
     _aheadStep();
     _releaseStep();
+    _memStep();
     if (_waiting == null) return;
     // After the messages already queued: a newer plan among them replaces
     // the waiting one first.

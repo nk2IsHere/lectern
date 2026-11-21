@@ -315,6 +315,14 @@ class Assets {
   /// The textures and meshes held (diagnostics).
   int get heldCount => _textures.length + _meshes.length;
 
+  /// What is held and what was let go but lives on (the memory census).
+  // alloc-cold: a diagnostics line now and then.
+  String get census =>
+      'textures ${_textures.length} (+${_textures.looseAlive} loose alive), '
+      'meshes ${_meshes.length} (+${_meshes.looseAlive}), shards '
+      '${_shards.length}, shaders ${_shaders.length}, tagged '
+      '${_textureTag.length + _meshTag.length}, tt meshes ${_ttMeshes.length}';
+
   // The miss path apart: an inline closure capturing the key gave every
   // call a context, hits included (perf).
   GpuMesh _makeMesh(String stem) {

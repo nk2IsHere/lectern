@@ -66,6 +66,16 @@ class LooseMap<K extends Object, V extends Object> {
 
   int get length => _held.length;
 
+  /// Loosened entries still alive (the memory census).
+  // alloc-cold: a diagnostics line now and then.
+  int get looseAlive {
+    var n = 0;
+    for (final w in _loose.values) {
+      if (w.target != null) n++;
+    }
+    return n;
+  }
+
   /// Whether [k] is loosened (held weakly), for tests.
   bool isLoose(K k) => _loose.containsKey(k) && !_held.containsKey(k);
 

@@ -6,6 +6,8 @@ part of 'render_host.dart';
 /// warm-up lists more (_Ahead._aheadStep).
 const _aheadListedMax = 1024;
 
+final _mem = MemLog('ui');
+
 extension _Ahead on RenderHost {
   /// The held prediction waiting behind a background warm-up of an open
   /// scene (the menu's own 17,209 draws listed again after its switch)
@@ -188,6 +190,18 @@ extension _Ahead on RenderHost {
       _once('cooked data ahead failed: $e');
       return true;
     });
+  }
+
+  /// The UI isolate's memory census line, when one is due (MCSM_MEM_LOG).
+  void _memStep() {
+    if (!_mem.due) return;
+    _log(
+      _mem.line(
+        'rss ${ProcessInfo.currentRss >> 20} MB; ${runner.census}; open '
+        '$_open, held ${_slot?.key}, named ${_named.length}, aheadDone '
+        '${_aheadDone.length}, switched ${_switched.length}',
+      ),
+    );
   }
 
   /// What closed scenes alone held let go ([RunnerRelease.release]) once

@@ -172,6 +172,12 @@ class FramePlanMaker implements PlanMaker {
   /// lower-case file, until it is listed whole or opens.
   final _ahead = <String, SceneWarm>{};
 
+  /// The memory census's line (MCSM_MEM_LOG).
+  // alloc-cold: a diagnostics line now and then.
+  String get census =>
+      '${builder.census}; warms ${_warms.length}, ahead ${_ahead.length}, '
+      'active ${view.active.length}';
+
   /// A prediction given back: its listing, if any, goes, so a later one
   /// lists the scene anew.
   @override

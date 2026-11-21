@@ -73,6 +73,9 @@ class MeshStreams {
     _vertexBuffers.clear();
   }
 
+  /// The glb bytes held now (the memory census).
+  int get heldBytes => _head.length;
+
   Uint8List get _bytes {
     if (_rest case final rest?) {
       _rest = null;

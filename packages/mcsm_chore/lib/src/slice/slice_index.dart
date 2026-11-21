@@ -228,6 +228,14 @@ class SliceIndex {
   final _chores = <String, ChoreData?>{};
   final _clips = <String, Clip?>{};
 
+  /// Its caches' sizes, for the player's memory census (MCSM_MEM_LOG).
+  // alloc-cold: a diagnostics line now and then.
+  String get census =>
+      'chores ${_chores.length}, clips ${_clips.length}, skeletons '
+      '${_skeletons.length}, agents ${_agents.length}, props ${_props.length}, '
+      'records ${_records.length}, unused ${_unused.length} '
+      '(${unusedBytes >> 20} MB)';
+
   // --- Prefetch -------------------------------------------------------------
 
   /// The worker pool prefetches parse on; null: no prefetching.

@@ -19,6 +19,7 @@ import '../app/debug/game_info.dart';
 import '../app/debug/saves.dart';
 import '../app/launch/args.dart';
 import '../app/launch/season_store.dart';
+import '../app/mem_log.dart';
 import '../app/run_trace.dart' show traceFields;
 import 'audio_preload.dart';
 import 'isolate_sim.dart' show threadCounts, threadCpuNanos, threadQos;
@@ -62,6 +63,8 @@ final _everyLua = Platform.environment['MCSM_EVERY_LUA'];
 final _jobLog = Platform.environment['MCSM_JOB_LOG'] == '1';
 
 class SimHost {
+  final _mem = MemLog('sim');
+
   SimHost._(this.game, this.args, this.extractor, this._log);
 
   final GameSession game;
@@ -591,6 +594,15 @@ class SimHost {
       final a = Stopwatch()..start();
       p.afterTick();
       _time('audio.preload', a.elapsedMicroseconds / 1000);
+    }
+    if (_mem.due) {
+      _log(
+        _mem.line(
+          '${game.slice.census}; scenes ${game.scenes.active.length}, '
+          'preloaded ${game.preloader?.requested} evicted '
+          '${game.preloader?.evicted}',
+        ),
+      );
     }
     final phases = [..._phases];
     _phases.clear();

@@ -45,6 +45,25 @@ extension RunnerRelease on FrameRunner {
     pulled?._scenes.owners = m;
   }
 
+  /// What the runner keeps, counted (the memory census).
+  // alloc-cold: a diagnostics line now and then.
+  String get census {
+    final (n, bytes) = targetsHeld;
+    final gpuBytes = <String>[
+      for (final MapEntry(:key, :value) in gpu.GpuMemory.bytes.entries)
+        '$key ${value >> 20}',
+    ];
+    final counts = gpu.GpuMemory.counts;
+    return 'targets $n (${bytes >> 20} MB), pipelines ${_pipelines.length}, '
+        'compute ${_computePipelines.length}/${_computeSetups.length}, '
+        'constants ${_constants.length}, views ${_views.length}, roleViews '
+        '${_roleViews.length}, uniformViews ${_uniformViews.length}, inline '
+        '${_inlineSlots.length}, stencilDraws ${_stencilDraws.length}, pulled '
+        '${pulled?._scenes.length}(+${pulled?._scenes.looseAlive}) scenes; '
+        'assets: ${assets.census}; gpu MB '
+        '${gpuBytes.join(', ')}; gpu objects $counts';
+  }
+
   /// The render targets held and their bytes (diagnostics).
   (int, int) get targetsHeld {
     var bytes = 0;

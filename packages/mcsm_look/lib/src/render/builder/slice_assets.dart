@@ -74,6 +74,21 @@ class SliceAssets {
   final _materials = <String, (T3Material, KeyValue)?>{};
   final _textures = <String, TextureInfo?>{};
 
+  /// Its caches' sizes, for the player's memory census (MCSM_MEM_LOG).
+  // alloc-cold: a diagnostics line now and then.
+  String get census {
+    var bytes = 0;
+    for (final s in _streams.values) {
+      bytes += s?.heldBytes ?? 0;
+    }
+    return 'streams ${_streams.length} (${bytes >> 20} MB held), spheres '
+        '${_spheres.length}, props ${_props.length}, materials '
+        '${_materials.length}, textures ${_textures.length}, boxes '
+        '${_boxes.length}, unions ${_unions.length}, handles '
+        '${_handles.length}, seeded ${_seeded.length}, embedded '
+        '${_ownEmbedded.length}';
+  }
+
   /// CPU time spent reading the slice so far (ms), for profiles: a frame's
   /// share shows the loads it waited for.
   double loadMs = 0;

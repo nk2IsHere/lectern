@@ -11,6 +11,8 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 
 import '../../sim/isolate_sim.dart' show raiseThreadQos;
+import '../mem_log.dart';
+import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
 
 /// The UI side of the build isolate (the frame plans built off the UI
@@ -290,6 +292,7 @@ class BuildIsolate {
       return out ?? const [];
     }
 
+    final mem = MemLog('build');
     final port = ReceivePort();
     reply.send(('ready', port.sendPort));
     await for (final msg in port) {
@@ -340,6 +343,12 @@ class BuildIsolate {
             ));
           }
           if (ops.isNotEmpty) reply.send(('applied', view.frame, takeOps()));
+          if (mem.due && maker is FramePlanMaker) {
+            reply.send((
+              'log',
+              mem.line('${maker.census}; codec ${writer.tableSize}'),
+            ));
+          }
         case ('ahead', final int id, final String scene, final double budget):
           final sw = Stopwatch()..start();
           try {
