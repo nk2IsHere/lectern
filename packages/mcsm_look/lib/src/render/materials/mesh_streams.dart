@@ -146,8 +146,10 @@ class MeshStreams {
       (m) => (m['name'] as String? ?? '').endsWith(' streams'),
       orElse: () => throw const FormatException('no stored streams'),
     );
-    final views = (json['bufferViews'] as List).cast<Map>();
-    final accessors = (json['accessors'] as List).cast<Map>();
+    // A mesh with no batches (Ep205's skM1_lawrence_armor.d3dmesh) stores
+    // no buffers: it reads as no streams and draws nothing.
+    final views = (json['bufferViews'] as List? ?? const []).cast<Map>();
+    final accessors = (json['accessors'] as List? ?? const []).cast<Map>();
     final extras = (mesh['extras'] as Map).cast<String, Object?>();
     final primitives = (mesh['primitives'] as List).cast<Map>().toList()
       ..sort(
@@ -156,8 +158,9 @@ class MeshStreams {
             ((b['extras'] as Map)['batch'] as int),
       );
 
-    final attributes = (primitives.first['attributes'] as Map)
-        .cast<String, int>();
+    final attributes = primitives.isEmpty
+        ? const <String, int>{}
+        : (primitives.first['attributes'] as Map).cast<String, int>();
     final vertexViews = {
       for (final i in attributes.values) accessors[i]['bufferView'] as int,
     }.toList()..sort();
@@ -168,7 +171,9 @@ class MeshStreams {
     };
     return {
       ...extras,
-      'vertexCount': accessors[attributes.values.first]['count'],
+      'vertexCount': attributes.isEmpty
+          ? 0
+          : accessors[attributes.values.first]['count'],
       'indexBuffers': [
         for (final shadow in const [false, true])
           if (indexViews[shadow] case final int v)

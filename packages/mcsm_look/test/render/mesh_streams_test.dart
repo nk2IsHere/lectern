@@ -144,4 +144,39 @@ void main() {
     expect(s.flags, 0);
     expect(MeshStreams.parse(glb(flags: 0x21)).flags & 1, 1);
   });
+
+  test('a mesh with no batches parses to no streams', () {
+    // Ep205's skM1_lawrence_armor.d3dmesh: no primitives, buffers or
+    // accessors in its glb.
+    final text = utf8.encode(
+      jsonEncode({
+        'asset': {'version': '2.0'},
+        'meshes': [
+          {
+            'name': 'e.d3dmesh streams',
+            'primitives': <Object?>[],
+            'extras': {
+              'name': 'e.d3dmesh',
+              'materials': <Object?>[],
+              'boundingBox': [0, 0, 0, 0, 0, 0],
+              'boundingSphere': [0, 0, 0, 0],
+            },
+          },
+        ],
+      }),
+    );
+    final padded = [...text, ...List.filled(-text.length & 3, 0x20)];
+    final out = Uint8List(20 + padded.length);
+    ByteData.sublistView(out)
+      ..setUint32(0, 0x46546c67, Endian.little)
+      ..setUint32(4, 2, Endian.little)
+      ..setUint32(8, out.length, Endian.little)
+      ..setUint32(12, padded.length, Endian.little)
+      ..setUint32(16, 0x4e4f534a, Endian.little);
+    out.setAll(20, padded);
+    final e = MeshStreams.parse(out);
+    expect(e.vertexCount, 0);
+    expect(e.attributes, isEmpty);
+    expect(e.boundingBox, [0, 0, 0, 0, 0, 0]);
+  });
 }
