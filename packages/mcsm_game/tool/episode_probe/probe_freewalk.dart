@@ -3,8 +3,11 @@ part of 'probe_run.dart';
 extension _ProbeFreeWalk on ProbeRun {
   void _craft() {
     final freewalk = this.freewalk;
-    // Crafting: lay the open recipe out (once per stall).
+    // Crafting: lay the open recipe out (once per stall); --person crafts
+    // by the mouse instead (_personCraft), which a direct layout under it
+    // would race.
     if (freewalk != null &&
+        !personOn &&
         !replaying &&
         t - progress > freewalk &&
         t - lastCraft > 30) {

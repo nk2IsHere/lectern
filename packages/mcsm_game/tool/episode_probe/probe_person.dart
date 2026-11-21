@@ -47,6 +47,10 @@ class _Person {
   (double, int)? pendingClick;
   var inBuild = false;
 
+  /// A crafting click's slot or button, aimed at again when the pointer
+  /// came to rest off it (the table's camera still moving).
+  String? craftTarget;
+
   /// Rounds of trying everything again, and when the last began.
   var rounds = 0;
   var lastRound = -1e9;
@@ -289,18 +293,69 @@ extension _ProbePerson on ProbeRun {
   /// table ignores a click within 0.5 s of the last).
   void _personCraft() {
     final p = person;
+    if (p.pendingClick case final c?) {
+      if (t < c.$1) return;
+      p.pendingClick = null;
+      final at = s.controls.cursor;
+      final target = p.craftTarget;
+      if (target != null && s.pick(at.x, at.y)?.name != target) {
+        final again = _visiblePoint(target);
+        if (again != null) {
+          s.controls.hostCursor = (x: again.$1, y: again.$2);
+          s.post(InputEvent(0x310, 0, x: again.$1, y: again.$2));
+          p.pendingClick = (t + 0.3, 0x1080);
+          return;
+        }
+      }
+      _personClick(at: (x: at.x, y: at.y));
+      return;
+    }
     if (t - p.lastAct < 0.8) return;
     final r = lua(_personCraftLua);
     final v = r.isEmpty ? '' : '${r.first}';
     final i = v.indexOf('=');
     if (i < 0) return;
     final agent = v.substring(i + 1);
-    final at = agentScreenPos(s, agent);
+    final at = _visiblePoint(agent);
     if (at == null) return;
     marks.add(
       '${t.toStringAsFixed(2)} person: craft ${v.substring(0, i)} $agent',
     );
-    _personClickAt(at.$1, at.$2);
+    // The pointer comes to rest on the slot and the click follows 0.3 s
+    // later: the mine's table camera still moves after an item is picked
+    // up, so the slot under a fixed point changes (aimed at again above).
+    s.controls.hostCursor = (x: at.$1, y: at.$2);
+    s.post(InputEvent(0x310, 0, x: at.$1, y: at.$2));
+    p
+      ..pendingClick = (t + 0.3, 0x1080)
+      ..craftTarget = agent
+      ..lastAct = t;
+  }
+
+  /// Where a person clicks [agent]: its Selectable box centre when the pick
+  /// finds it there, else the nearest point around it that the pick gives
+  /// to it.
+  (double, double)? _visiblePoint(String agent) {
+    final at = agentScreenPos(s, agent);
+    if (at == null) return null;
+    bool hits(double x, double y) => s.pick(x, y)?.name == agent;
+    if (hits(at.$1, at.$2)) return at;
+    for (var r = 1; r <= 8; r++) {
+      final d = r * 0.006;
+      for (final (dx, dy) in [
+        (0.0, -d),
+        (0.0, d),
+        (-d, 0.0),
+        (d, 0.0),
+        (-d, -d),
+        (d, -d),
+        (-d, d),
+        (d, d),
+      ]) {
+        if (hits(at.$1 + dx, at.$2 + dy)) return (at.$1 + dx, at.$2 + dy);
+      }
+    }
+    return at;
   }
 
   /// The pointer moved to (x, y) (its move event) and clicked there.
