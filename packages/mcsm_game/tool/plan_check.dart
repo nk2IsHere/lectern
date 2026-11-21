@@ -127,6 +127,22 @@ Future<void> main(List<String> args) async {
       final a? => g.textureOverridesOf(a),
       null => null,
     },
+    // The probe-lit agents' SH and the shown scene's Enlighten maps with
+    // this frame's solve.
+    probeShOf: (name) => switch (shownName()) {
+      final n? => switch (g.scenes.scene(n)) {
+        final sc? => enlightenOf(g).probeSH(sc, name),
+        null => null,
+      },
+      null => null,
+    },
+    enlightenOf: () => switch (shownName()) {
+      final n? => switch (g.scenes.scene(n)) {
+        final sc? => enlightenOf(g).maps(sc),
+        null => const [],
+      },
+      null => const [],
+    },
   );
   final codec = args.contains('--codec');
   final writer = PlanWriter(), reader = PlanReader();

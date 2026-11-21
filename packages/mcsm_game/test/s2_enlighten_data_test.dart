@@ -5,7 +5,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_game/src/enlighten/enlighten_update.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:test/test.dart';

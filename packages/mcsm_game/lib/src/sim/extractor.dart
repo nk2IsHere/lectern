@@ -12,6 +12,7 @@ import '../scenes/scenes.dart';
 import '../session/session.dart';
 import '../ui/overlay.dart' show OverlayModel;
 import '../ui/text2.dart' show textLineProgress;
+import 'enlighten_draw.dart';
 import 'frame.dart';
 import 'packed_pose.dart';
 import 'pose_store.dart';
@@ -51,6 +52,9 @@ class FrameExtractor {
   PoseStore? get poseStore => _packer?.store;
 
   final GameSession game;
+
+  /// The shown scene's Enlighten maps in the draw answers.
+  final _enlighten = EnlightenDraws();
 
   /// One isolate: the player reads the sim's own event log (no tail sent).
   final bool shareLog;
@@ -512,6 +516,8 @@ class FrameExtractor {
       forceAspect: game.display.forceAspect,
       routeScreenWidth: replaying ? game.display.renderWidth : 0,
       routeScreenHeight: replaying ? game.display.renderHeight : 0,
+      enlighten: _enlighten.maps(game, shown, poseStore, game.frame),
+      probeSH: _enlighten.probes(game, shown),
     );
   }
 }

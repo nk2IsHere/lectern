@@ -110,6 +110,35 @@ class _Shared {
 }
 
 void main() {
+  test('a target filled from the CPU crosses with its role and bytes', () {
+    // An Enlighten map: its spec names a role, each frame gives the bytes.
+    final role = FrameRole('enlightenMap0');
+    const spec = TargetSpec(2, 1, 'R8G8B8A8_UNORM', layers: 2);
+    final w = PlanWriter(), r = PlanReader();
+    for (var frame = 0; frame < 3; frame++) {
+      final texels = Uint8List.fromList(List.filled(16, frame));
+      final plan = FramePlan(
+        {
+          'enlightenMap0': TargetSpec(
+            spec.width,
+            spec.height,
+            spec.format,
+            layers: 2,
+            initial: role.block,
+          ),
+        },
+        const [],
+        frameBlocks: {role.block: texels},
+      );
+      final back = r.read(w.write(plan)).$1!;
+      final t = back.targets['enlightenMap0']!;
+      expect(t.layers, 2);
+      expect(identical(t.initial, role.block), isTrue);
+      expect(back.block(t.initial!), texels);
+      expect(_json(back), _json(plan));
+    }
+  });
+
   test('retained passes cross with their stamps', () {
     final shared = _Shared();
     final w = PlanWriter(), r = PlanReader();

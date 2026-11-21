@@ -270,6 +270,17 @@ DrawPlan _newMeshDrawPlan(
           return _cinRoleOf(f, d);
         }(),
         'BufferLightCin' when d.cinRig != null => _cinBlock(f, d),
+        // A probe-lit agent's own ambient (mesh_draw_enlighten.dart).
+        // alloc: as the other roles' cases, on a draw's making
+        'BufferLightAmbient' when keep != null && _probeSH(f, d) != null => () {
+          roles |= _probeRole;
+          return _probeRoleOf(f, d, _probeSH(f, d)!);
+        }(),
+        'BufferLightAmbient' when _probeSH(f, d) != null => _probeAmbient(
+          f,
+          d,
+          _probeSH(f, d)!,
+        ),
         'BufferLightEnv' ||
         'BufferLightAmbient' ||
         'BufferLightEnvData_High' => switch (d.group) {
@@ -293,6 +304,10 @@ DrawPlan _newMeshDrawPlan(
     if (material[name] case final t?) return t;
     if (name == 'Sampler_sLightMap0') {
       if (d.lightmapTexture case final lm?) return _file(f, lm, 1);
+    }
+    if (name == 'Sampler_sEnlightenMap') {
+      // alloc: a record on a draw's making
+      if (_enlighten(f, d) case final m?) return (m, enlightenSampler);
     }
     if (cin != null && name == 'Sampler_sEVSMShadow1') {
       return (cin, engine['Sampler_sEVSMShadow1']?.$2);

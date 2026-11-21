@@ -141,6 +141,34 @@ abstract interface class FrameSource {
   GamePrefs? get prefs;
 }
 
+/// A frame source whose shown scene may have Enlighten data: what the
+/// session's Enlighten update hands the renderer each frame
+/// (formats/s2/enlighten.md "The renderer's contract").
+abstract interface class EnlightenSource {
+  /// The shown scene's systems with this frame's solve, in the scene's
+  /// order; empty when the scene has none or Enlighten is off (render
+  /// feature 11 disabled: the exe then binds no map).
+  List<EnlightenMap> get enlightenMaps;
+
+  /// Probe-lit [agent]'s probe SH this frame: 24 floats, the scene's probe
+  /// file's SH at its point, then the Enlighten probes' (zeros while
+  /// Enlighten is off), each R, G, B × the four L1 coefficients as
+  /// BufferLightAmbient holds them; null when it is not probe-lit or the
+  /// scene has no probes.
+  Float32List? probeSH(String agent);
+}
+
+/// One Enlighten system's output: its name Symbol (16 hex digits, as a
+/// mesh's `Render Scene Enlighten Data` names it), size and texels (two
+/// RGBA8 layers, irradiance then direction, rows top first). A source may
+/// keep the object and change it in place from frame to frame.
+class EnlightenMap {
+  EnlightenMap(this.system, this.width, this.height, this.texels);
+  String system;
+  int width, height;
+  Uint8List texels;
+}
+
 /// The game's prefs as the renderer reads them.
 /// A frame source that also draws S1's particle emitters.
 abstract interface class ParticleSource {

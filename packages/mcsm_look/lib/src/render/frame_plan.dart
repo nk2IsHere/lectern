@@ -105,9 +105,17 @@ class TargetSpec {
     this.samples = 1,
     this.storage = false,
     this.volume = false,
+    this.initial,
   });
   final int width, height, layers, mips, samples;
   final String format;
+
+  /// Texels the runner uploads into mip 0 at the start of each frame, layer
+  /// after layer, rows top first, without padding (a frame role's block:
+  /// FramePlan.block gives this frame's bytes); null: the target keeps
+  /// what passes draw into it. An Enlighten system's output is one
+  /// (formats/s2/enlighten.md "The renderer's contract").
+  final Uint8List? initial;
 
   /// A 3D texture of [layers] depth slices rather than an array.
   final bool volume;

@@ -3,10 +3,12 @@
 // end of the main thread's frame, only for a scene whose `.enl` loaded and
 // while render feature 11 (Enlighten) is enabled; it gathers the lights and
 // starts the jobs, which run on the job threads while the frame goes on.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_enlighten/mcsm_enlighten.dart';
+import 'package:mcsm_look/mcsm_look.dart' show EnlightenMap;
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../scenes/scenes.dart';
@@ -14,12 +16,15 @@ import '../session/session.dart';
 import 'enlighten_dusters.dart';
 import 'enlighten_lights.dart';
 import 'enlighten_materials.dart';
+import 'enlighten_probes.dart';
 
 final _updates = Expando<EnlightenUpdate>('enlighten');
 
 /// [s]'s Enlighten update, made on first use.
-EnlightenUpdate enlightenOf(GameSession s) =>
-    _updates[s] ??= EnlightenUpdate(s);
+EnlightenUpdate enlightenOf(GameSession s) => _updates[s] ?? _newUpdate(s);
+
+// alloc-cold: once per session
+EnlightenUpdate _newUpdate(GameSession s) => _updates[s] = EnlightenUpdate(s);
 
 /// A scene with Enlighten data and its solver.
 class EnlightenLive {
@@ -30,7 +35,38 @@ class EnlightenLive {
 
   /// The duster pass's requests and results (the renderer's side of it).
   final EnlightenDusters dusters;
+
+  /// The probe-lit agents' lookups, by name ([EnlightenUpdate.probeSH]).
+  final probes = <String, EnlightenProbeLit>{};
+
+  /// The probe file's SH set for the light quality level, when the slice
+  /// has it (`probeMesh.sh` in the manifest).
+  ProbeFileSet? probeFile;
+
+  /// The scene's probe-lit agents (`Render Scene Enlighten Data` mFlags bit
+  /// 0), and the agent count they were found among.
+  List<GameAgent> probeLit = const [];
+  int probeLitOf = -1;
+
+  void dispose() {
+    solver.dispose();
+    for (final p in probes.values) {
+      p.dispose();
+    }
+  }
+
+  /// Each system's map for the renderer ([EnlightenUpdate.maps]), changed
+  /// in place each frame.
+  late final List<EnlightenMap> maps = [
+    for (final s in solver.systems)
+      EnlightenMap(_hex16(s.name), s.width, s.height, Uint8List(0)),
+  ];
 }
+
+/// A Symbol as the scene keys write it: 16 lower-case hex digits.
+String _hex16(int v) =>
+    (v >>> 32).toRadixString(16).padLeft(8, '0') +
+    (v & 0xffffffff).toRadixString(16).padLeft(8, '0');
 
 class EnlightenUpdate {
   EnlightenUpdate(this.session);
@@ -105,7 +141,7 @@ class EnlightenUpdate {
       if (!session.scenes.scenes.contains(sc)) _gone.add(sc);
     }
     for (final sc in _gone) {
-      _live.remove(sc)!.solver.dispose();
+      _live.remove(sc)!.dispose();
     }
     _gone.clear();
     for (final sc in session.scenes.scenes) {
@@ -125,8 +161,32 @@ class EnlightenUpdate {
           m = pm;
           d = pd;
         }
-        _live[sc] = EnlightenLive(sc, s, m, d);
+        _live[sc] = EnlightenLive(sc, s, m, d)..probeFile = _probeFile(dir);
       }
+    }
+  }
+
+  /// The scene's probe file SH set for the light quality level, from the
+  /// manifest's `probeMesh` (null: none sliced).
+  // alloc-cold: once per scene open
+  static ProbeFileSet? _probeFile(String dir) {
+    try {
+      final m =
+          jsonDecode(File('$dir/manifest.json').readAsStringSync())
+              as Map<String, Object?>;
+      final mesh = m['probeMesh'] as Map<String, Object?>?;
+      final sh = mesh?['sh'] as List?;
+      final name = sh == null || sh.length <= enlightenLightQuality
+          ? null
+          : sh[enlightenLightQuality] as String?;
+      if (name == null) return null;
+      final b = File('$dir/$name').readAsBytesSync();
+      return (
+        sh: b.buffer.asInt16List(b.offsetInBytes, b.length ~/ 2),
+        tetrahedra: mesh!['tetrahedra'] as int,
+      );
+    } on Object {
+      return null;
     }
   }
 
@@ -137,6 +197,79 @@ class EnlightenUpdate {
         : scene;
     return '${session.slice.root}/enlighten/$stem';
   }
+
+  /// [scene]'s systems with this frame's solve, for the renderer
+  /// (formats/s2/enlighten.md "The renderer's contract"): each map's texels
+  /// are a view of the solver's output, valid until the frame after the
+  /// next begins. Empty without Enlighten data or while it is off: with
+  /// render feature 11 disabled the exe's draws bind no map
+  /// (formats/s2/enlighten.md "Mesh draws").
+  List<EnlightenMap> maps(GameScene scene) {
+    if (disabled) return const [];
+    final l = _live[scene];
+    if (l == null) return const [];
+    final s = l.solver..wait();
+    final out = l.maps;
+    for (var i = 0; i < out.length; i++) {
+      out[i].texels = s.output(i);
+    }
+    return out;
+  }
+
+  /// Probe-lit [agent]'s probe SH this frame, for the renderer
+  /// (enlighten_probes.dart: the probe file's, then Enlighten's, which is
+  /// zero while Enlighten is off); null when the scene has no probes or the
+  /// agent's sample point is unknown.
+  Float32List? probeSH(GameScene scene, String agent) {
+    final l = _live[scene];
+    final drawn = session.drawnAgents;
+    if (l == null || drawn == null || !l.solver.hasProbes) return null;
+    l.solver.wait();
+    return probeShOf(
+      l.solver,
+      l.probes,
+      drawn,
+      agent,
+      session.frame,
+      file: l.probeFile,
+      enlighten: !disabled,
+    );
+  }
+
+  /// [scene]'s probe-lit agents' SH this frame for the draw answers, by
+  /// entry index: the shown ones [drawn] says are drawn (their draws look
+  /// the probes up), each a copy.
+  Map<int, Float32List> probeSHs(
+    GameScene scene,
+    bool Function(String agent) drawn,
+  ) {
+    final l = _live[scene];
+    if (l == null || !l.solver.hasProbes) return const {};
+    if (l.probeLitOf != scene.agents.length) _findProbeLit(l, scene);
+    Map<int, Float32List>? out;
+    for (final a in l.probeLit) {
+      if (!a.alive || a.hidden || !drawn(a.data.name)) continue;
+      final sh = probeSH(scene, a.data.name);
+      if (sh == null) continue;
+      // alloc: the draw answers' copies, a few probe-lit agents a frame
+      (out ??= {})[a.data.index] = Float32List.fromList(sh);
+    }
+    return out ?? const {};
+  }
+
+  // alloc-cold: once per scene and agent count
+  static void _findProbeLit(EnlightenLive l, GameScene scene) => l
+    ..probeLitOf = scene.agents.length
+    ..probeLit = [
+      for (final a in scene.agents)
+        if (_probeLit(a)) a,
+    ];
+
+  static bool _probeLit(GameAgent a) =>
+      switch ((a.data.json['keys'] as Map?)?['Render Scene Enlighten Data']) {
+        {'mFlags': final num f} => f.toInt() & 1 != 0,
+        _ => false,
+      };
 
   /// [scene]'s output texture of system [system] for the frame just drawn
   /// (both slices, RGBA8), after its jobs finished; null without data.
@@ -203,7 +336,7 @@ class EnlightenUpdate {
   /// Ends every solver (the session is going).
   void dispose() {
     for (final l in _live.values) {
-      l.solver.dispose();
+      l.dispose();
     }
     _live.clear();
   }

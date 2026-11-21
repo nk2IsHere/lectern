@@ -16,6 +16,7 @@ export 'src/api/selectable.dart';
 export 'src/api/subtitles.dart';
 export 'src/api/threads.dart';
 export 'src/api/transforms.dart';
+export 'src/enlighten/enlighten_update.dart' show EnlightenUpdate, enlightenOf;
 export 'src/input/autopilot.dart';
 export 'src/input/drive_script.dart';
 export 'src/input/input.dart';

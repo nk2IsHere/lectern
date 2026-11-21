@@ -51,6 +51,13 @@ final class _Block {
   Float32List? _view;
   Float32List get view =>
       _view ??= Pointer<Float>.fromAddress(address).asTypedList(capacity);
+
+  Uint8List? _bytes;
+  Uint8List get bytes => _bytes ?? _bytesView();
+
+  // alloc-cold: once per block
+  Uint8List _bytesView() =>
+      _bytes = Pointer<Uint8>.fromAddress(address).asTypedList(capacity * 4);
 }
 
 /// The sim side: blocks, the slots that hold them, and the UI's releases.
@@ -100,6 +107,15 @@ final class PoseStore {
         ..[o + 6] = t[2];
     }
     return b.address;
+  }
+
+  /// [b] in a block of its own (an Enlighten map's texels: the renderer's
+  /// isolate reads them in place); its address. A slot must hold it
+  /// ([hold]) for it to come back.
+  int writeBytes(Uint8List b) {
+    final blk = _take((b.length + 3) >> 2);
+    blk.bytes.setRange(0, b.length, b);
+    return blk.address;
   }
 
   _Block _take(int floats) {

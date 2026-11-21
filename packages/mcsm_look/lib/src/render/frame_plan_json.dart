@@ -124,6 +124,7 @@ Map<String, Object?> planToJson(
           'samples': value.samples,
           if (value.storage) 'storage': true,
           if (value.volume) 'volume': true,
+          if (value.initial case final i?) 'initial': putBlob(p.block(i)),
         },
     },
     'passes': [
@@ -331,6 +332,9 @@ FramePlan planFromJson(
         samples: value['samples'] as int? ?? 1,
         storage: value['storage'] == true,
         volume: value['volume'] == true,
+        initial: value['initial'] == null
+            ? null
+            : blob(value['initial'] as String),
       ),
   };
   final passes = <PassPlan>[];

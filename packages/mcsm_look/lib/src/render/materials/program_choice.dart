@@ -16,6 +16,7 @@ const envLighting = 1 << 3;
 const cinLighting = 1 << 4;
 const envKeyLight = 1 << 5;
 const envKeyLightShadow = 1 << 6;
+const enlTexture = 1 << 9;
 const glowOutput = 1 << 10;
 const meshShadowCascade = 1 << 14;
 const alphaTest = 1 << 17;

@@ -16,7 +16,8 @@ part 'runtime_frame_rows.dart';
 /// The frame source over a [Runtime]: the headless session's (checks) and
 /// the player's replica (the realtime player) read alike, so what the
 /// player draws is what the checks compare with the oracle.
-class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
+class RuntimeFrameSource
+    implements FrameSource, UiViews, ParticleSource, EnlightenSource {
   RuntimeFrameSource(
     this.runtime, {
     required this.cameraView,
@@ -28,8 +29,23 @@ class RuntimeFrameSource implements FrameSource, UiViews, ParticleSource {
     this.cursorOf,
     this.texturesOf,
     this.screenQuadsOf,
+    this.enlightenOf,
+    this.probeShOf,
   });
   final Runtime runtime;
+
+  /// The shown scene's Enlighten maps this frame (the session's
+  /// EnlightenUpdate.maps headless, the draw answers' in the player).
+  List<EnlightenMap> Function()? enlightenOf;
+
+  /// A probe-lit agent's Enlighten probe SH this frame.
+  Float32List? Function(String agent)? probeShOf;
+
+  @override
+  List<EnlightenMap> get enlightenMaps => enlightenOf?.call() ?? const [];
+
+  @override
+  Float32List? probeSH(String agent) => probeShOf?.call(agent);
 
   /// S1's particle emitters, stepped by the session's host; null: none.
   RuntimeParticles? particleEmitters;

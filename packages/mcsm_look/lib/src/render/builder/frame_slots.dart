@@ -234,7 +234,8 @@ final class FrameSlots {
           a.mips != b.mips ||
           a.samples != b.samples ||
           a.storage != b.storage ||
-          a.volume != b.volume) {
+          a.volume != b.volume ||
+          !identical(a.initial, b.initial)) {
         return false;
       }
     }

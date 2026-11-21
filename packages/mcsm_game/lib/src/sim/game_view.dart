@@ -3,7 +3,11 @@
 // is a replica Runtime over the player's own SliceIndex: properties, agent
 // states, placement and the event log; the rest (scenes, cameras, texts,
 // cursor, overlay) is the snapshot's.
-import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing, ScreenQuad;
+import 'dart:ffi';
+import 'dart:typed_data';
+
+import 'package:mcsm_look/mcsm_look.dart'
+    show EnlightenMap, FinalAntiAliasing, ScreenQuad;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
 import '../session/session.dart' show CursorLook, TextureOverrides;
@@ -91,6 +95,18 @@ class GameView {
 
   /// The screen overlays' quads this frame.
   List<ScreenQuad> screenQuads = const [];
+
+  /// The shown scene's Enlighten maps this frame (DrawFrame.enlighten),
+  /// kept objects whose texels are the sim's blocks read in place.
+  List<EnlightenMap> enlightenMaps = const [];
+  final _maps = <EnlightenMap>[];
+
+  /// Each block's view by address (the sim's blocks come back and go out
+  /// again, so the views repeat).
+  final _mapViews = <int, Uint8List>{};
+
+  /// The shown scene's probe-lit agents' SH this frame by entry index.
+  Map<int, Float32List> probeSH = const {};
   OverlayModel overlayModel = OverlayModel(const []);
 
   /// The active scenes in order.
@@ -219,6 +235,38 @@ class GameView {
     forceAspect = d.forceAspect;
     routeScreenWidth = d.routeScreenWidth;
     routeScreenHeight = d.routeScreenHeight;
+    enlightenMaps = _enlightenOf(d.enlighten);
+    probeSH = d.probeSH;
+  }
+
+  List<EnlightenMap> _enlightenOf(List<EnlightenDraw> draws) {
+    if (draws.isEmpty) return const [];
+    for (var i = 0; i < draws.length; i++) {
+      final e = draws[i];
+      final n = e.width * e.height * 8;
+      final texels = e.bytes ?? _mapView(e.address, n);
+      if (_maps.length <= i) {
+        // alloc: a kept map per system index, once
+        _maps.add(EnlightenMap(e.system, e.width, e.height, texels));
+      } else {
+        _maps[i]
+          ..system = e.system
+          ..width = e.width
+          ..height = e.height
+          ..texels = texels;
+      }
+    }
+    _maps.length = draws.length;
+    return _maps;
+  }
+
+  Uint8List _mapView(int address, int n) {
+    final had = _mapViews[address];
+    if (had != null && had.length == n) return had;
+    // alloc: a view per block the sim sends, once
+    return _mapViews[address] = Pointer<Uint8>.fromAddress(
+      address,
+    ).asTypedList(n);
   }
 
   /// `Agent::Find`: the first live agent of [name].

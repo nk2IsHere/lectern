@@ -304,6 +304,13 @@ class FrameRunner {
 
   final _buffers = <String, List<gpu.DeviceBuffer>>{};
 
+  /// The targets filled from the CPU (TargetSpec.initial) of the plan's
+  /// target map [_uploadsOf], and the bytes and target each last took
+  /// (runner_resources.dart _uploadTargets).
+  final _uploadNames = <String>[];
+  Map<String, TargetSpec>? _uploadsOf;
+  final _uploaded = <String, (Uint8List, gpu.Texture)>{};
+
   /// Bumped whenever a plan buffer is made again: views of the buffers
   /// kept with a draw (_DrawFixed.streamViews) hold until then.
   int _bufferGen = 0;
@@ -448,6 +455,7 @@ class FrameRunner {
     _frameBlocks = plan.frameBlocks;
     _runs++;
     final cb = gpu.gpuContext.createCommandBuffer();
+    _uploadTargets(cb, plan, host);
     _passLog = _passLogPath == null ? null : [];
     final setup = record.elapsedMicroseconds;
     var computeUs = 0;

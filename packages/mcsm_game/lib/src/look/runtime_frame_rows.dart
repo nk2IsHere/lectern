@@ -238,3 +238,24 @@ extension _FrameSkins on RuntimeFrameSource {
     return out;
   }
 }
+
+/// A joint's posed origin, for the renderer's own samples of an agent.
+extension RuntimeFrameJoints on RuntimeFrameSource {
+  /// [joint]'s (16 hex digits) posed origin in [agent]'s root space into
+  /// [out]; false when the agent has no skeleton or its skeleton lacks the
+  /// joint.
+  bool jointOrigin(String agent, String joint, Float64List out) {
+    final s = _skinAt(agent);
+    final poser = s.poser;
+    final i = poser?.indexOf(joint);
+    if (poser == null || i == null) return false;
+    final e = poser
+        .localAt(i, prefixes: s.prefixes, into: _jointScratch)
+        .storage;
+    out
+      ..[0] = e[12]
+      ..[1] = e[13]
+      ..[2] = e[14];
+    return true;
+  }
+}

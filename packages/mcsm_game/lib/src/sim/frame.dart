@@ -2,6 +2,8 @@
 // frame (FrameSnapshot) and what the player sends the game before one
 // (FrameInput). Plain data: in one isolate the objects are shared; across
 // isolates a SendPort copies them.
+import 'dart:typed_data';
+
 import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing, ScreenQuad;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 
@@ -268,7 +270,20 @@ final class DrawFrame {
     this.forceAspect = false,
     this.routeScreenWidth = 0,
     this.routeScreenHeight = 0,
+    this.enlighten = const [],
+    this.probeSH = const {},
   });
+
+  /// The shown scene's Enlighten maps with this frame's solve
+  /// (EnlightenUpdate.maps): per system its name Symbol (16 hex digits),
+  /// size, and its texels: at [EnlightenDraw.address] in the sim's
+  /// PoseStore block (read in place; it comes back with the release of a
+  /// later frame), or as [EnlightenDraw.bytes] without a store.
+  final List<EnlightenDraw> enlighten;
+
+  /// The shown scene's probe-lit agents' Enlighten probe SH this frame by
+  /// entry index (12 floats each; EnlightenUpdate.probeSH).
+  final Map<int, Float32List> probeSH;
 
   /// The shown scene's camera view and hidden flag.
   final CameraView? shownCamera;
@@ -309,6 +324,15 @@ final class DrawFrame {
   /// render-size changes whatever its own window is.
   final int routeScreenWidth, routeScreenHeight;
 }
+
+/// One Enlighten map of a draw's answers ([DrawFrame.enlighten]).
+typedef EnlightenDraw = ({
+  String system,
+  int width,
+  int height,
+  int address,
+  Uint8List? bytes,
+});
 
 /// One player input, applied before the next game tick in order.
 sealed class InputOp {

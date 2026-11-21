@@ -74,6 +74,58 @@ extension RunnerResources on FrameRunner {
     );
   }
 
+  /// Fills the plan's targets that take texels from the CPU
+  /// (TargetSpec.initial: an Enlighten system's solve) from this frame's
+  /// bytes, layer by layer, through [host], before the frame's passes; a
+  /// target whose bytes are the object it took last (the codec gives an
+  /// unchanged role's bytes again) into the same texture is left as it is.
+  void _uploadTargets(gpu.CommandBuffer cb, FramePlan plan, UniformRing host) {
+    if (!identical(_uploadsOf, plan.targets)) {
+      _uploadsOf = plan.targets;
+      _uploadNames.clear();
+      for (final MapEntry(:key, :value) in plan.targets.entries) {
+        if (value.initial != null) _uploadNames.add(key);
+      }
+    }
+    for (var i = 0; i < _uploadNames.length; i++) {
+      final name = _uploadNames[i];
+      final spec = plan.targets[name]!;
+      final texture = targets[name]!;
+      final bytes = plan.block(spec.initial!);
+      final layer =
+          spec.width * spec.height * texelBytes(pixelFormat(spec.format));
+      if (bytes.length != layer * spec.layers) {
+        if (_failedDraws.add('upload $name')) {
+          warn?.call(
+            'renderer: $name takes ${bytes.length} bytes, not '
+            '${layer * spec.layers}; left as it was',
+          );
+        }
+        continue;
+      }
+      final had = _uploaded[name];
+      if (had != null &&
+          identical(had.$1, bytes) &&
+          identical(had.$2, texture)) {
+        continue;
+      }
+      // alloc: a record per changed map
+      _uploaded[name] = (bytes, texture);
+      final at = host.emplace(bytes);
+      for (var l = 0; l < spec.layers; l++) {
+        // alloc: a view and a region per layer of a changed map
+        cb.copyBufferToTexture(
+          gpu.BufferView(
+            at.buffer,
+            offsetInBytes: at.offsetInBytes + l * layer,
+            lengthInBytes: layer,
+          ),
+          gpu.TextureRegion(texture, slice: l),
+        );
+      }
+    }
+  }
+
   /// A slice texture; one the slice lacks reads zeros, as an unbound
   /// Direct3D 11 view does, and is named once, so the frame still draws.
   gpu.Texture _file(FileTexture f, String type) {

@@ -377,6 +377,7 @@ class PlanReader {
       samples: samples,
       storage: bits & 1 != 0,
       volume: bits & 2 != 0,
+      initial: bits & 4 != 0 ? _block() : null,
     );
   }
 

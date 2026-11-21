@@ -18,6 +18,7 @@ import '../materials/mesh_streams.dart';
 import '../materials/program_choice.dart';
 import '../materials/t3_material.dart';
 import '../shader_index.dart';
+import 'enlighten_maps.dart';
 import 'frame_builder.dart';
 import 'hbao_passes.dart';
 import 'local_shadow_views.dart';
@@ -27,6 +28,7 @@ import 'slice_assets.dart';
 
 part 'mesh_draw_blend.dart';
 part 'mesh_draw_casts.dart';
+part 'mesh_draw_enlighten.dart';
 part 'mesh_draw_kept.dart';
 part 'mesh_draw_lights.dart';
 part 'mesh_draw_keys.dart';
@@ -179,6 +181,9 @@ class MeshDraw {
   /// [ORACLE2 ep201 new game: the treasure room's tutorial notification]
   late final bool skinned =
       mesh.skinned && (batch.json['usage'] as int) & 1 != 0;
+
+  /// Whether the mesh has the UV set an Enlighten map is read through.
+  late final bool hasEnlightenUv = mesh.attribute('TEXCOORD', 4) != null;
 
   /// Drawn without culling: `Material - Double Sided` or the batch's usage
   /// bit 4. [ORACLE2 ep201 Treasure Room Intro]
@@ -495,6 +500,13 @@ class _FrameCaches {
   final objectRoles = KeptMap<String, Uint8List>();
   final cin = KeptMap<String, Uint8List>();
 
+  /// Probe-lit agents' BufferLightAmbient, and by role
+  /// (mesh_draw_enlighten.dart).
+  // alloc: kept per view, as the maps above
+  final probeAmbient = KeptMap<String, Uint8List>();
+  // alloc: kept per view, as the maps above
+  final probeRoles = KeptMap<String, Uint8List>();
+
   /// BufferLightCin by rig, then shadow rows (both by identity): the rig's
   /// members'. The inner maps kept per rig.
   final cinByRig = KeptMap<CinRig, KeptMap<List<double>, Uint8List>>.identity();
@@ -529,6 +541,8 @@ class _FrameCaches {
     moved.clear();
     objectRoles.clear();
     cin.clear();
+    probeAmbient.clear();
+    probeRoles.clear();
     cinByRig.clear();
     lights.clear();
     cinBases.clear();
@@ -716,12 +730,14 @@ int _staticRequest(BuildFrame f, MeshDraw d) => staticRequest(
 );
 
 /// [d]'s dynamic program request in a pass of [passBits].
-int _dynamicRequest(BuildFrame f, MeshDraw d, int passBits) => dynamicRequest(
-  lightBits: drawLightBits(f, d.group, rig: d.cinRig),
-  passBits: passBits,
-  blendMode: d.blendMode,
-  translucent: d.translucent,
-);
+int _dynamicRequest(BuildFrame f, MeshDraw d, int passBits) =>
+    dynamicRequest(
+      lightBits: drawLightBits(f, d.group, rig: d.cinRig),
+      passBits: passBits,
+      blendMode: d.blendMode,
+      translucent: d.translucent,
+    ) |
+    (_enlighten(f, d) != null ? enlTexture : 0);
 
 ProgramChoice? _program(
   BuildFrame f,

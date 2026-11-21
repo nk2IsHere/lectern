@@ -285,6 +285,14 @@ class EnlightenScene {
     return Float32List.fromList(p.asTypedList(12 * c.value));
   });
 
+  /// Whether the scene has a probe set (and so probe-lit meshes take
+  /// Enlighten's probes).
+  late final bool hasProbes = _hasProbes();
+
+  // alloc-cold: once per scene
+  bool _hasProbes() =>
+      using((a) => n.probeOutput(_p, 0, a<ffi.Uint32>()) != ffi.nullptr);
+
   /// Locates a probe-lit mesh's sample point (in the probe mesh's frame)
   /// from [lookup]'s last tetrahedron, as the exe's draw does
   /// (formats/s2/enlighten.md "Probe consumers"); true when the lookup
@@ -371,7 +379,9 @@ class EnlightenProbeLookup {
 
   static const _size = 40;
 
-  ByteData get _bytes => _p
+  /// The lookup's bytes, one view kept (a probe-lit draw reads them each
+  /// frame).
+  late final ByteData _bytes = _p
       .asTypedList(_size)
       .buffer
       .asByteData(_p.asTypedList(_size).offsetInBytes, _size);

@@ -8,6 +8,9 @@ const _objectRole = 16, _materialBaseRole = 32, _materialMainRole = 64;
 /// its kept form holds only with the same material buffers.
 const _bindsMaterial = 128;
 
+/// A probe-lit agent's own BufferLightAmbient, by role.
+const _probeRole = 256;
+
 /// The light blocks of group [group], variant [variant] by role
 /// (drawLightBlocks' blocks, named `<block> <group> <variant>`), for the
 /// kept draws.
@@ -192,6 +195,8 @@ final class _DrawInputs {
   ) : agent = d._agent,
       materialBuffers = drawMaterial(f, d),
       lightmapTexture = d.lightmapTexture,
+      enlighten = _enlighten(f, d),
+      probe = _probeSH(f, d) != null,
       rig = d.cinRig != null,
       width = f.targetWidth,
       height = f.targetHeight;
@@ -245,6 +250,10 @@ final class _DrawInputs {
   /// the same material blocks.
   final MaterialBuffers materialBuffers;
   final String? lightmapTexture;
+  final TargetTexture? enlighten;
+
+  /// Whether the draw bound a probe-lit agent's own ambient.
+  final bool probe;
   final bool rig;
 
   /// Whether [d] asks [choice]'s program: the same pass and requests under
@@ -301,6 +310,8 @@ final class _DrawInputs {
       height == f.targetHeight &&
       rig == (d.cinRig != null) &&
       lightmapTexture == d.lightmapTexture &&
+      identical(enlighten, _enlighten(f, d)) &&
+      probe == (_probeSH(f, d) != null) &&
       _sameBufferRef(this.indirect, indirect) &&
       _sameDoubles(this.viewport, viewport) &&
       _sameBlocks(this.blocks, blocks) &&
@@ -328,6 +339,8 @@ final class _AgentFrame {
     this.hbao,
     this.width,
     this.height,
+    this.enlighten,
+    this.probe,
   );
   final Float32List world;
   final Float32List? lastWorld;
@@ -337,6 +350,12 @@ final class _AgentFrame {
   final Map<String, (TextureRef, SamplerState?)> engine;
   final bool hbao;
   final int width, height;
+
+  /// The agent's Enlighten map ([_enlighten] before its mesh's UV check).
+  final TargetTexture? enlighten;
+
+  /// Whether the source gives the probe-lit agent probe SH this frame.
+  final bool probe;
 }
 
 /// [d]'s agent's [_AgentFrame] in frame [f], read once a frame per agent;
@@ -351,6 +370,11 @@ _AgentFrame _agentFrame(BuildFrame f, MeshDraw d) {
   final engine = meshEngineTextures(f);
   final hbao = hbaoOn(f);
   final w = f.context.width, h = f.context.height;
+  final enl = switch (k.enlighten) {
+    (final system?, false) => enlightenMap(f, system),
+    _ => null,
+  };
+  final probe = _probeSH(f, d) != null;
   final prev = k._frameState;
   final now =
       prev != null &&
@@ -364,7 +388,9 @@ _AgentFrame _agentFrame(BuildFrame f, MeshDraw d) {
           identical(prev.engine, engine) &&
           prev.hbao == hbao &&
           prev.width == w &&
-          prev.height == h
+          prev.height == h &&
+          identical(prev.enlighten, enl) &&
+          prev.probe == probe
       ? prev
       : _AgentFrame(
           Float32List.fromList(world),
@@ -376,6 +402,8 @@ _AgentFrame _agentFrame(BuildFrame f, MeshDraw d) {
           hbao,
           w,
           h,
+          enl,
+          probe,
         );
   k
     .._frameOf = f
@@ -438,6 +466,7 @@ final class _Kept {
       drawLightRoles(f, d.group!, d.lightmap != null ? 1 : 2);
     }
     if (roles & _cinRole != 0) _cinRoleOf(f, d);
+    if (roles & _probeRole != 0) _probeRoleOf(f, d, _probeSH(f, d)!);
     if (roles & _objectRole != 0) _objectRoleOf(f, d);
     if (roles & _materialBaseRole != 0) _materialRoleOf(f, d, main: false);
     if (roles & _materialMainRole != 0) _materialRoleOf(f, d, main: true);

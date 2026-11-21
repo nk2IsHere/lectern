@@ -46,6 +46,15 @@ class _AgentKeys {
   bool _holds(SceneAgent a) => _readsHold(_reads, a);
 
   late final Object? rig = _read('Render CinLight Rig');
+
+  /// `Render Scene Enlighten Data` (MeshSceneEnlightenData): the system its
+  /// meshes sample (16 hex digits; null without the key, or for Symbol 0)
+  /// and whether it is probe-lit (mFlags bit 0), which takes its light from
+  /// the scene's probes instead of a map (formats/s2/enlighten.md "Settings
+  /// and mesh data").
+  late final (String?, bool) enlighten = _enlightenData(
+    _read('Render Scene Enlighten Data'),
+  );
   late final Map<String, LightmapEntry> lightmaps = _lightmaps(_read);
 
   /// Keys the draws read only a class of (the constant alpha: unset, below
@@ -458,4 +467,14 @@ void _mapOne(Object? key, Object? value) {
   if (!_mapOk) return;
   final now = _mapNow!;
   if (!now.containsKey(key) || !_same(value, now[key])) _mapOk = false;
+}
+
+(String?, bool) _enlightenData(Object? v) {
+  if (v is! Map) return (null, false);
+  final sym = switch (v['mSystemName']) {
+    {r'$sym': final String s} => s,
+    _ => null,
+  };
+  final probeLit = (v['mFlags'] as num? ?? 0).toInt() & 1 != 0;
+  return (sym == null || sym == _zero16 ? null : sym, probeLit);
 }

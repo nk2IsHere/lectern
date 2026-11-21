@@ -59,11 +59,11 @@ class ObjectInputs {
   final List<double> axisScale;
 
   /// From a mesh agent's keys; keys it lacks keep the defaults above (the
-  /// render object's own initial values).
-  factory ObjectInputs.fromKeys(
-    KeyValue keys, {
-    List<double> enlightenUvTransform = const [1, 1, 0, 0],
-  }) => ObjectInputs(
+  /// render object's own initial values). The Enlighten UV transform is
+  /// `Render Scene Enlighten Data`'s mUVTransform, which the draw copies
+  /// into the block whether or not it binds a map (formats/s2/enlighten.md
+  /// "Mesh draws").
+  factory ObjectInputs.fromKeys(KeyValue keys) => ObjectInputs(
     alpha: keyFloat(keys, 'Render Constant Alpha', -1),
     alphaMultiply: keyFloat(keys, 'Render Constant Alpha Multiply', 1),
     materialTime: keyFloat(keys, 'Render Material Time', 0),
@@ -82,7 +82,7 @@ class ObjectInputs {
     brushScaleByVertex: keyBool(keys, 'Render Brush Scale By Vertex', false),
     maskWrite: keyEnum(keys, 'Render Mask Write', 0),
     maskTest: keyEnum(keys, 'Render Mask Test', 0),
-    enlightenUvTransform: enlightenUvTransform,
+    enlightenUvTransform: _enlightenUv(keys('Render Scene Enlighten Data')),
     globalScale: keyFloat(keys, 'Render Global Scale', 1),
     axisScale: keyVector(keys, 'Render Axis Scale', const [1, 1, 1]),
   );
@@ -92,6 +92,14 @@ class ObjectInputs {
   double get objectAlpha =>
       alpha >= 0 ? ucrt.r32(ucrt.r32(alphaMultiply) * ucrt.r32(alpha)) : 1;
 }
+
+List<double> _enlightenUv(Object? v) => switch (v) {
+  // alloc: once per agent's keys
+  {'mUVTransform': final List t} when t.length == 4 => [
+    for (final x in t) ucrt.r32((x as num).toDouble()),
+  ],
+  _ => const [1, 1, 0, 0],
+};
 
 /// BufferObject for one mesh draw, member by member as the exe's fill
 /// writes it from the draw's object block (formats/s2/shaders.md

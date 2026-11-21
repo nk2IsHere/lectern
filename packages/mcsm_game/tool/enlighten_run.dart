@@ -4,7 +4,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_game/src/enlighten/enlighten_update.dart';
 
 const _usage = '''
 dart run tool/enlighten_run.dart <slice> --script=<Script> --scene=<scene>

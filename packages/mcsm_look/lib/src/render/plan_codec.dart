@@ -501,7 +501,8 @@ class PlanWriter {
           a.mips != b.mips ||
           a.samples != b.samples ||
           a.storage != b.storage ||
-          a.volume != b.volume) {
+          a.volume != b.volume ||
+          !identical(a.initial, b.initial)) {
         return false;
       }
     }
@@ -733,7 +734,10 @@ class PlanWriter {
     _int(s.layers);
     _int(s.mips);
     _int(s.samples);
-    _int((s.storage ? 1 : 0) | (s.volume ? 2 : 0));
+    _int(
+      (s.storage ? 1 : 0) | (s.volume ? 2 : 0) | (s.initial != null ? 4 : 0),
+    );
+    if (s.initial case final i?) _block(i);
   }
 
   void _attachment(Attachment a) {

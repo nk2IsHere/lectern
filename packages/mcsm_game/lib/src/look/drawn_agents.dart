@@ -13,6 +13,7 @@ import 'dart:typed_data';
 import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_math/ucrt.dart' as ucrt;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
 
@@ -89,9 +90,13 @@ class DrawnAgents {
     if (_scene case final s?) _source.scene = s();
     final cam = _source.camera;
     final now = _other..clear();
+    final agents = _source.agents;
+    _byName.clear();
+    for (var i = 0; i < agents.length; i++) {
+      _byName[agents[i].name] = agents[i];
+    }
     if (cam != null) {
       final planes = _planes(cam);
-      final agents = _source.agents;
       for (var i = 0; i < agents.length; i++) {
         final a = agents[i];
         if (!a.visible || a.meshes.isEmpty || _hidden(a.name)) continue;
@@ -117,6 +122,53 @@ class DrawnAgents {
   void skip() {
     mixed.clear();
     ready = true;
+  }
+
+  /// The shown scene's agents by name at the last render step.
+  // alloc: once per view test
+  final _byName = KeptMap<String, SceneAgent>();
+
+  /// 0.8 in float32.
+  static final double _r80 = ucrt.r32(0.8);
+
+  /// The point Minecraft2.exe's draw of probe-lit [agent] samples the
+  /// Enlighten probes at (formats/s2/enlighten.md "Probe consumers"), into
+  /// [out]: the origin of its `Render LightEnv Node` joint when its skeleton
+  /// has one, else its render object's box (the union of its meshes')
+  /// centre with y at 80 % of its height; either moved into the world by
+  /// the agent's rotation and position, without its scale. False when the
+  /// agent is not one of the shown scene's at the last render step or has
+  /// no box (formats/s2/enlighten.md "Probe consumers").
+  bool probePoint(String agent, Float64List out) {
+    final a = _byName[agent];
+    if (a == null) return false;
+    final node = switch (a.keys('Render LightEnv Node')) {
+      {r'$sym': final String s} => s,
+      _ => null,
+    };
+    if (node == null || !_source.jointOrigin(a.name, node, out)) {
+      final box = _unionOf[a.meshes] ??= _union(a.meshes) ?? _noBox;
+      if (identical(box, _noBox)) return false;
+      final x0 = ucrt.r32(box[0]), y0 = ucrt.r32(box[1]);
+      final z0 = ucrt.r32(box[2]), x1 = ucrt.r32(box[3]);
+      final y1 = ucrt.r32(box[4]), z1 = ucrt.r32(box[5]);
+      out
+        ..[0] = ucrt.r32(ucrt.r32(x1 + x0) * 0.5)
+        ..[1] = ucrt.r32(ucrt.r32(ucrt.r32(y1 - y0) * _r80) + y0)
+        ..[2] = ucrt.r32(ucrt.r32(z1 + z0) * 0.5);
+    }
+    // v + 2w(q × v) + 2 q × (q × v), then the position.
+    final q = a.rotation, p = a.position;
+    final x = out[0], y = out[1], z = out[2];
+    final qx = q[0], qy = q[1], qz = q[2], qw = q[3];
+    final tx = 2 * (qy * z - qz * y),
+        ty = 2 * (qz * x - qx * z),
+        tz = 2 * (qx * y - qy * x);
+    out
+      ..[0] = x + qw * tx + (qy * tz - qz * ty) + p[0]
+      ..[1] = y + qw * ty + (qz * tx - qx * tz) + p[1]
+      ..[2] = z + qw * tz + (qx * ty - qy * tx) + p[2];
+    return true;
   }
 
   bool _agentInView(SceneAgent a, List<double> planes) {
