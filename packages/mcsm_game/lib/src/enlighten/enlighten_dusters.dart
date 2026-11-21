@@ -29,7 +29,8 @@ const dusterLatency = 3;
 class EnlightenDusters {
   /// Each point or spot light's re-arming state at the last update: its
   /// radius, outer spot angle, shadow near clip and depth bias, enable and
-  /// visible bits, LOD and mobility, whose setters re-arm the pass.
+  /// visible bits, LOD and mobility, whose setters re-arm the pass, and a
+  /// Moveable light's world frame.
   final _key = <String, String>{};
 
   /// Lights whose pass is due (first gathered, or re-armed since).
@@ -100,7 +101,11 @@ class EnlightenDusters {
         _ => null,
       };
       if (t == null || t > 1) continue; // point 0, spot 1
+      final mobility = p.get(_mobility)?.value;
       final key = [
+        // A Moveable light's frame: the exe's frame update re-arms the pass
+        // (formats/s2/enlighten.md "The duster pass").
+        if (mobility case {'mVal': 2} || 2) a.world,
         p.get(_radius)?.value,
         p.get(_outer)?.value,
         p.get(_nearClip)?.value,
@@ -109,7 +114,7 @@ class EnlightenDusters {
         p.get(_enabledGroup)?.value,
         a.hidden,
         p.get(_lod)?.value,
-        p.get(_mobility)?.value,
+        mobility,
       ].toString();
       final last = _key[a.name];
       if (last != null && last != key) _armed.add(a.name);

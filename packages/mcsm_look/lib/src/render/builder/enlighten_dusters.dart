@@ -27,7 +27,8 @@ void addEnlightenDusters(BuildFrame f) {
   if (requests.isNotEmpty) _addDusters(f, requests);
 }
 
-// alloc-cold: frames with a pass due (a light first gathered or changed)
+// alloc-cold: frames with a pass due: a light first gathered or changed, and
+// each frame a Moveable shadowed light moves (Jesse's carried torch)
 void _addDusters(BuildFrame f, List<EnlightenDusterRequest> requests) {
   final c = f.context;
   for (final r in requests) {

@@ -35,7 +35,9 @@ CT="H.controller_time('$FRAME_AGENT', '$FRAME_CHORE')"
 "${H[@]}" wait "($CT or 0) > 0" ${FRAME_WAIT:-300} || exit 1
 "${H[@]}" pause
 "${H[@]}" seek "$CT" ${FRAME_T:-1.3} $DT
-NUDGE="local a = AgentFind('$LIGHT') if not a then return 'no light' end local p = AgentGetProperties(a) local r = PropertyGet(p, 'EnvLight - Radius') PropertySet(p, 'EnvLight - Radius', r + (math.floor(GetFrameNumber()) % 2 * 2 - 1) * 0.001) return tostring(PropertyGet(p, 'EnvLight - Radius')) .. ' ' .. tostring(PropertyGet(p, 'EnvLight - Enlighten Intensity')) .. ' ' .. tostring(AgentGetWorldPos(a))"
+# TORCH_NUDGE=0: the radius is left alone (does the pass run as the torch moves with Jesse?).
+STEP=$([[ ${TORCH_NUDGE:-1} == 0 ]] && echo 0 || echo 0.001)
+NUDGE="local a = AgentFind('$LIGHT') if not a then return 'no light' end local p = AgentGetProperties(a) local r = PropertyGet(p, 'EnvLight - Radius') PropertySet(p, 'EnvLight - Radius', r + (math.floor(GetFrameNumber()) % 2 * 2 - 1) * $STEP) return tostring(PropertyGet(p, 'EnvLight - Radius')) .. ' ' .. tostring(PropertyGet(p, 'EnvLight - Enlighten Intensity')) .. ' ' .. tostring(AgentGetWorldPos(a))"
 "${H[@]}" lua "$NUDGE" > "$OUT/nudge.txt"
 scp -q $D/gdb_s2.sh $D/torch.gdb $WH:$WSA/ || exit 1
 ws "rm -rf $WSA/gdb.log $WSA/out; mkdir -p $WSA/out; cd $WSA && MCSM_WINE_INSTANCE=${MCSM_WINE_INSTANCE:-1} MCSM_WINE_S2_DIR=$WD MCSM_WS_ROOT=$MCSM_WS_ROOT ./gdb_s2.sh torch.gdb 600 $WSA/out 6" > "$OUT/gdb.out" 2>&1 &
