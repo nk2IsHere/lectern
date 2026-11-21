@@ -4,17 +4,17 @@
     "packages/mcsm_chore": {
       "new": 240,
       "literal": 209,
-      "string": 107,
-      "closure": 97,
+      "string": 105,
+      "closure": 95,
       "box": 84,
       "iterate": 119,
       "async": 3,
-      "sdk": 62
+      "sdk": 59
     },
     "packages/mcsm_flow": {
       "new": 157,
       "literal": 79,
-      "string": 30,
+      "string": 29,
       "closure": 37,
       "box": 5,
       "iterate": 41,
@@ -23,14 +23,14 @@
     },
     "packages/mcsm_game": {
       "new": 493,
-      "literal": 609,
-      "string": 413,
-      "closure": 534,
+      "literal": 600,
+      "string": 408,
+      "closure": 533,
       "box": 184,
-      "iterate": 269,
-      "async": 7,
+      "iterate": 261,
+      "async": 6,
       "dynamic": 2,
-      "sdk": 164
+      "sdk": 158
     },
     "packages/mcsm_jobs": {
       "new": 8,

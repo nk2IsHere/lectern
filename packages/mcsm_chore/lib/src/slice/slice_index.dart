@@ -494,13 +494,15 @@ class SliceIndex {
     _askClip(key);
     final had = _clips[key];
     if (had != null || _clips.containsKey(key)) return had;
-    return _clips[key] =
-        _reviveClip(key) ??
-        _timed('clip', key, () {
-          final f = _find('animations/$stem', '${_stem(anm)}.glb');
-          return f == null ? _retargetedClip(stem, anm) : Clip.load(f.path);
-        });
+    return _clips[key] = _reviveClip(key) ?? _parseClip(stem, anm, key);
   }
+
+  // alloc-cold: a clip's first ask, or one asked again after it went.
+  Clip? _parseClip(String stem, String anm, String key) =>
+      _timed('clip', key, () {
+        final f = _find('animations/$stem', '${_stem(anm)}.glb');
+        return f == null ? _retargetedClip(stem, anm) : Clip.load(f.path);
+      });
 
   // alloc-cold: once per (clip, skeleton) the slice lacks, then cached.
   /// [anm]'s clip for [stem] made from its copy for another skeleton, when
@@ -565,9 +567,12 @@ class SliceIndex {
     _askClip(key);
     final had = _clips[key];
     if (had != null || _clips.containsKey(key)) return had;
-    return _clips[key] =
-        _reviveClip(key) ?? _timed('clip', key, () => _propClip(anm));
+    return _clips[key] = _reviveClip(key) ?? _parsePropClip(anm, key);
   }
+
+  // alloc-cold: a prop clip's first ask, or one asked again after it went.
+  Clip? _parsePropClip(String anm, String key) =>
+      _timed('clip', key, () => _propClip(anm));
 
   /// The voice line whose `mResName` is [nameCrc] (16-hex).
   VoiceLine? line(String nameCrc) => _allLines()[nameCrc];
