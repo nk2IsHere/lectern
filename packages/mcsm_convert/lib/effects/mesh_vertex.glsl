@@ -77,7 +77,7 @@ void shaderMain() {
   OUT(V_COLOR0, surfaceLight());
   OUT(V_COLOR1, surfaceSpecularLight());
 #endif
-#elif defined(BufferLightAmbient_B)
+#elif defined(BufferLightAmbient_B) && defined(V_COLOR0)
   vec3 toEye = normalize(Camera.sCameraPosition - world);
   OUT(V_COLOR0, vec4(ambient(normal), 0.0));
   OUT(V_COLOR1, vec4(ambient(reflect(-toEye, normal)), 0.0));
@@ -102,13 +102,19 @@ void shaderMain() {
 #ifdef V_TEXCOORD1
   OUT(V_TEXCOORD1, surfaceUv1());
 #endif
+#ifdef V_TEXCOORD4
 #ifdef SURFACE_ANIMATED
   OUT(V_TEXCOORD4, surfaceDepth());
 #else
   float depth = -dot(vec4(world, 1.0), Camera.sTransposeViewZ) / Camera.sCameraFar;
   OUT(V_TEXCOORD4, vec4(0.0, 0.0, 0.0, min(depth, 1.0)));
 #endif
+#endif
+#ifdef V_TEXCOORD5
   OUT(V_TEXCOORD5, vec4(normal, 0.0));
+#endif
+#ifdef V_TEXCOORD6
   OUT(V_TEXCOORD6, vec4(world, 0.0));
+#endif
   OUT(V_POSITION, toClip(world));
 }
