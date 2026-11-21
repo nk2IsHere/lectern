@@ -1,0 +1,15 @@
+# Physics movers in GameApp.exe (S1): whether a listed agent's finished mover
+# leaves the moving list by itself, as Minecraft2.exe's does (physprobe3.txt).
+# Three fresh agents move in order (A for 0.5 m, done within 3 frames; B and C
+# 8 m at 7 m/s), a done-moving callback counts A's calls; 20 frames later A, B
+# and C are stopped in that order (A still listed: B runs on and C stops; A
+# gone: B stops and C runs on). PH lines: the count, then places per frame.
+#   MCSM_ORACLE=wine harness.dart run research/2026-11-21/ep203b/s1physprobe.txt
+restart
+wait 'SceneGetBottomScene() ~= nil' 180
+dt 0.033333335
+events.log path=C:/mcsm/oracle/harness/s1phys.jsonl
+lua 'local sc = SceneGetBottomScene() local function mk(n) local a = AgentCreate(n, "module_selectable.prop", Vector(0, 0, 0), Vector(0, 0, 0), sc, false, false) AgentSetPos(a, Vector(0, 0, 0)) return a end local function E(s) H.emit({type = "cw", s = s}) end S1PH_N = 0 function S1PH_Done(name) if name == "mcsm_ha" then S1PH_N = S1PH_N + 1 end end PhysicsSetDoneMovingCallback("S1PH_Done") local A, B, C = mk("mcsm_ha"), mk("mcsm_hb"), mk("mcsm_hc") ThreadStart(function() PhysicsMoveAgentToBySpeed(A, Vector(0.5, 0, 0), 7, true, false) PhysicsMoveAgentToBySpeed(B, Vector(8, 0, 0), 7, true, false) PhysicsMoveAgentToBySpeed(C, Vector(8, 0, 0), 7, true, false) for i = 1, 20 do WaitForNextFrame() end E("PH A done calls " .. S1PH_N) PhysicsStopMovingAgent(A) PhysicsStopMovingAgent(B) PhysicsStopMovingAgent(C) for i = 1, 15 do local b, c = AgentGetPos(B), AgentGetPos(C) E(string.format("PH %d %.4f %.4f", GetFrameNumber(), b.x, c.x)) WaitForNextFrame() end end) return true'
+waitframes 45 600
+events.log
+fetch C:/mcsm/oracle/harness/s1phys.jsonl ${OUT}

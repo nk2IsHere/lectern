@@ -1,0 +1,14 @@
+# Ep102's Nether transition ghast fight in GameApp.exe from its debug start,
+# each fireball swatted back, with s1fight.lua's per-frame trace (FB, CB, PHYS lines) for 80 s.
+#   TRACE="$(python3 -c 'import sys;print(open(sys.argv[1]).read().replace("\n"," "))' s1fight.lua)" OUT=<dir> \
+#   MCSM_ORACLE=wine harness.dart run research/2026-11-21/ep203b/s1fight.txt
+restart
+dt 0.033333335
+debug-start Minecraft102 "Ghast Fight w/Olivia"
+wait "SceneIsActive('adv_theNetherTransition.scene') and rawget(_G, 'CombatGhast_FireballFinishedMoving') ~= nil" 300
+events.log path=C:/mcsm/oracle/harness/s1fight.jsonl
+lua '${TRACE} return true'
+waitframes 2400 1200
+lua 'return table.concat(S1LOG, "\n")' > ${OUT}/trace.json
+events.log
+fetch C:/mcsm/oracle/harness/s1fight.jsonl ${OUT}
