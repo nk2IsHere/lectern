@@ -1,0 +1,31 @@
+# A debug start (BUTTON of Minecraft204, KEYS added to its command), then CHORE played at WAIT1 frames and the world
+# positions of Jesse, obj_torch_Jesse and light_ENV_P_torchLight01 (and its _LQ twin), world and local, read six times
+# 30 frames apart from WAIT2 frames after, then one back buffer.
+#   OUT=<local dir> VMD=<new VM dir> BUTTON=<debug button> KEYS=<Lua> CHORE=<chore> WAIT1=<n> WAIT2=<n> harness.dart --season=2 run pos_run.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+h switch "Minecraft204"
+wait 'SubProject_GetCurrent() == "Minecraft204" and H.debug_count() > 0' 180
+lua 'for i = 1, 255 do local n, v = debug.getupvalue(DebugMenu_AddButton, i) if n == "mSubMenus" then for _, b in ipairs(v["ui_debug_buttonParent"].buttonInfo) do if b.Text == "${BUTTON}" then b.Command = (b.Command or "") .. " " .. [[${KEYS}]] return b.Command end end end if not n then break end end return "no button"'
+debug-start Minecraft204 "${BUTTON}"
+waitframes ${WAIT1} 3000
+lua 'MCSM_POS_C = ChorePlay("${CHORE}") return tostring(MCSM_POS_C)'
+waitframes ${WAIT2} 3000
+lua 'local function p(n) local a = AgentFind(n) if not a then return n .. "=none" end local w = AgentGetWorldPos(a) local l = AgentGetPos(a) return string.format("%s=%.4f,%.4f,%.4f local=%.4f,%.4f,%.4f", n, w.x, w.y, w.z, l.x, l.y, l.z) end return GetFrameNumber(), p("Jesse"), p("obj_torch_Jesse"), p("light_ENV_P_torchLight01"), p("light_ENV_P_torchLight01_LQ")' > ${OUT}/pos_0.json
+waitframes 30 3000
+lua 'local function p(n) local a = AgentFind(n) if not a then return n .. "=none" end local w = AgentGetWorldPos(a) local l = AgentGetPos(a) return string.format("%s=%.4f,%.4f,%.4f local=%.4f,%.4f,%.4f", n, w.x, w.y, w.z, l.x, l.y, l.z) end return GetFrameNumber(), p("Jesse"), p("obj_torch_Jesse"), p("light_ENV_P_torchLight01"), p("light_ENV_P_torchLight01_LQ")' > ${OUT}/pos_1.json
+waitframes 30 3000
+lua 'local function p(n) local a = AgentFind(n) if not a then return n .. "=none" end local w = AgentGetWorldPos(a) local l = AgentGetPos(a) return string.format("%s=%.4f,%.4f,%.4f local=%.4f,%.4f,%.4f", n, w.x, w.y, w.z, l.x, l.y, l.z) end return GetFrameNumber(), p("Jesse"), p("obj_torch_Jesse"), p("light_ENV_P_torchLight01"), p("light_ENV_P_torchLight01_LQ")' > ${OUT}/pos_2.json
+waitframes 30 3000
+lua 'local function p(n) local a = AgentFind(n) if not a then return n .. "=none" end local w = AgentGetWorldPos(a) local l = AgentGetPos(a) return string.format("%s=%.4f,%.4f,%.4f local=%.4f,%.4f,%.4f", n, w.x, w.y, w.z, l.x, l.y, l.z) end return GetFrameNumber(), p("Jesse"), p("obj_torch_Jesse"), p("light_ENV_P_torchLight01"), p("light_ENV_P_torchLight01_LQ")' > ${OUT}/pos_3.json
+waitframes 30 3000
+lua 'local function p(n) local a = AgentFind(n) if not a then return n .. "=none" end local w = AgentGetWorldPos(a) local l = AgentGetPos(a) return string.format("%s=%.4f,%.4f,%.4f local=%.4f,%.4f,%.4f", n, w.x, w.y, w.z, l.x, l.y, l.z) end return GetFrameNumber(), p("Jesse"), p("obj_torch_Jesse"), p("light_ENV_P_torchLight01"), p("light_ENV_P_torchLight01_LQ")' > ${OUT}/pos_4.json
+waitframes 30 3000
+lua 'local function p(n) local a = AgentFind(n) if not a then return n .. "=none" end local w = AgentGetWorldPos(a) local l = AgentGetPos(a) return string.format("%s=%.4f,%.4f,%.4f local=%.4f,%.4f,%.4f", n, w.x, w.y, w.z, l.x, l.y, l.z) end return GetFrameNumber(), p("Jesse"), p("obj_torch_Jesse"), p("light_ENV_P_torchLight01"), p("light_ENV_P_torchLight01_LQ")' > ${OUT}/pos_5.json
+capture C:/mcsm/oracle/harness/${VMD}/f 1 1 "return GetFrameNumber()"
+waitframes 2 3000
+capture-stop
+capture-flush
+pause
