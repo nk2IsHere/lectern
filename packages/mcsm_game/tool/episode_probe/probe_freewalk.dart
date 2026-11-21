@@ -88,6 +88,8 @@ extension _ProbeFreeWalk on ProbeRun {
         selectChoice(id, e.choiceId!);
       } else {
         // A free walk: the selectable, useable agents of the game scene
+        // that are shown (a hidden one has no dot; Ep204's portal, used
+        // hidden, fired its power-on early and died off for the station)
         // with their reticle verbs; the least-tried (agent, verb) is
         // used as the reticle does (ReticleVerbs_SetActiveVerb, then
         // Navigate_PathToAndUseAgent: Jesse walks there and uses it).
@@ -95,7 +97,7 @@ extension _ProbeFreeWalk on ProbeRun {
           if not Game_IsPlayMode() then return "" end
           local out = {}
           for _, a in ipairs(SceneGetAgents(Game_GetScene())) do
-            if a.mProps["Game Selectable"]
+            if a.mProps["Game Selectable"] and not AgentIsHidden(a)
                 and Game_GetUseNodeName(a) then
               ReticleVerbs_BuildVerbData(a)
               local texts = {}
