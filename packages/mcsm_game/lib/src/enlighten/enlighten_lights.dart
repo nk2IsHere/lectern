@@ -37,6 +37,7 @@ final _localRot = symbolOfLua('EnvLight - Local Rotation');
 const _static = 0;
 
 final _lod = symbolOfLua('EnvLight - LOD Active');
+final _lodBehavior = symbolOfLua('EnvLight - LOD Behavior');
 final _internal = symbolOfLua('__T3LightEnvInternalData__');
 
 /// The light quality level the lists are built for: 0, the high level the
@@ -129,9 +130,13 @@ int gatherEnlightenLights(
     final type = p.get(_type);
     if (type == null) continue;
     if (_enumOf(p.get(_mobility)?.value, 1) == _static) continue;
-    // T3LightEnvLOD bit 16 + q: the light is off at quality level q.
+    // T3LightEnvLOD bit 16 + q: the light is off at quality level q unless
+    // its LOD Behavior is 2 or more (1 counts as baked: the frame's list
+    // leaves those out with the Static ones, formats/s2/enlighten.md "Light
+    // gather").
     if (_flags(p.get(_lod)?.value, 0) & (1 << (16 + enlightenLightQuality)) !=
-        0) {
+            0 &&
+        _enumOf(p.get(_lodBehavior)?.value, 0) < 2) {
       continue;
     }
     // The quality level's internal entry, bit 0: baked into the lightmaps.
