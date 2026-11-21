@@ -296,6 +296,10 @@ class GameView {
   Uint8List _mapView(int address, int n) {
     final had = _mapViews[address];
     if (had != null && had.length == n) return had;
+    // The sim frees blocks idle for a while (PoseStore._freeIdle), so an
+    // address can be another block's later: the views start over now and
+    // then.
+    if (_mapViews.length > 256) _mapViews.clear();
     // alloc: a view per block the sim sends, once
     return _mapViews[address] = Pointer<Uint8>.fromAddress(
       address,

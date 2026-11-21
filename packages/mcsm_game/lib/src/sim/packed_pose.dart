@@ -350,6 +350,9 @@ Float32List _blockView(int address, int floats) {
   final cap = poseBlockCapacity(floats);
   final had = _blockViews[address];
   if (had != null && had.length == cap) return had;
+  // Idle blocks are freed and their addresses reused (PoseStore._freeIdle):
+  // the views start over now and then.
+  if (_blockViews.length > 16384) _blockViews.clear();
   return _blockViews[address] = Pointer<Float>.fromAddress(
     address,
   ).asTypedList(cap);

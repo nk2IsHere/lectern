@@ -90,4 +90,24 @@ void main() {
     expect(big.address, isNot(small.address));
     s.dispose();
   });
+
+  // Pools are by size, and each scene brings sizes of its own: a block idle
+  // in its pool for 600 frames is freed, the rest stay pooled.
+  test('a block idle in its pool a while is freed', () {
+    final s = PoseStore(poison: false);
+    final a = _pose(s, 1);
+    s.hold('s:jesse', a.address, 1);
+    final b = _pose(s, 2, 40);
+    s.hold('s:other', b.address, 1);
+    s.hold('s:jesse', 0, 2);
+    s.release(2);
+    expect((s.blocks, s.freeBlocks), (2, 1));
+    s.release(601);
+    expect((s.blocks, s.freeBlocks), (2, 1), reason: 'idle 599 frames');
+    s.release(602);
+    s.release(1300);
+    expect((s.blocks, s.freeBlocks), (1, 0), reason: 'freed');
+    expect(s.bytes, greaterThan(0), reason: 'the held one stays');
+    s.dispose();
+  });
 }

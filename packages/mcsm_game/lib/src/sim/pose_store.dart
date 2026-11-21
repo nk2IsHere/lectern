@@ -43,6 +43,9 @@ final class _Block {
   /// In [PoseStore._dropped].
   bool waiting = false;
 
+  /// The frame it came back to its pool ([PoseStore._recycle]).
+  int idleSince = 0;
+
   /// The block as ints ([PoseStore.writeRecords]).
   late final Int64List ints = Pointer<Int64>.fromAddress(
     address,
@@ -84,6 +87,11 @@ final class PoseStore {
   int released = -1;
 
   int get blocks => _blocks.length;
+
+  /// The native bytes the blocks take, in use and pooled (the memory
+  /// census).
+  // alloc-cold: a diagnostics line now and then.
+  int get bytes => _blocks.values.fold(0, (n, b) => n + b.capacity * 4);
   int get freeBlocks => _free.values.fold(0, (n, l) => n + l.length);
 
   /// [joints]' values in a block of their own: its address and float count.
@@ -172,7 +180,7 @@ final class PoseStore {
   void discardUnheld(int address) {
     final b = _blocks[address];
     if (b == null || b.refs > 0 || b.droppedAt >= 0) return;
-    _recycle(b);
+    _recycle(b, released);
   }
 
   /// The UI applied the snapshot of [frame] and no longer reads what it
@@ -188,16 +196,43 @@ final class PoseStore {
         b.waiting = false;
       } else if (b.droppedAt <= frame) {
         b.waiting = false;
-        _recycle(b);
+        _recycle(b, frame);
       } else {
         _dropped[keep++] = b;
       }
     }
     _dropped.length = keep;
+    if (frame - _sweptAt >= _idleFrames) {
+      _sweptAt = frame;
+      _freeIdle(frame - _idleFrames);
+    }
   }
 
-  void _recycle(_Block b) {
-    b.droppedAt = -1;
+  /// Blocks back in their pools this many frames are freed: the pools are
+  /// by size, and each scene's Enlighten maps and characters bring sizes of
+  /// their own, so pools of closed scenes' sizes kept their native memory
+  /// for good. A block's views by address are made again if a later block
+  /// takes its address.
+  static const _idleFrames = 600;
+  int _sweptAt = 0;
+
+  // alloc-cold: every few hundred frames.
+  void _freeIdle(int before) {
+    for (final pool in _free.values) {
+      pool.removeWhere((b) {
+        if (b.idleSince >= before) return false;
+        _blocks.remove(b.address);
+        malloc.free(b.raw);
+        return true;
+      });
+    }
+    _free.removeWhere((_, pool) => pool.isEmpty);
+  }
+
+  void _recycle(_Block b, int frame) {
+    b
+      ..droppedAt = -1
+      ..idleSince = frame;
     if (poison) b.view.fillRange(0, b.capacity, double.nan);
     (_free[b.capacity] ??= []).add(b);
   }
@@ -220,9 +255,15 @@ Int64List poseRecordInts(int address, int n) {
   final cap = poseBlockCapacity(n * 2) ~/ 2;
   final had = _recordViews[address];
   if (had != null && had.length == cap) return had;
+  // Blocks idle for a while are freed and their addresses come again in
+  // others: the views stay a handful.
+  if (_recordViews.length > _maxViews) _recordViews.clear();
   return _recordViews[address] = Pointer<Int64>.fromAddress(
     address,
   ).asTypedList(cap);
 }
 
 final _recordViews = <int, Int64List>{};
+
+/// How many views by address a reading isolate keeps before it starts over.
+const _maxViews = 4096;
