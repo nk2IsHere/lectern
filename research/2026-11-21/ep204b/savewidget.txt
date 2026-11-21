@@ -1,0 +1,9 @@
+# The main menu's save-file widget label in the oracle, in Minecraft204's Lua (Menu_Saves_SetSaveFileText): the current slot, its subtitle
+# (MenuUtils_GetSaveSubtitle: shown only when another slot holds a save or the slot is named) and each slot's latest save.
+#   OUT=<local dir> VMD=<new VM dir> harness.dart --season=2 run savewidget.txt
+restart
+dt 0.033333335
+h switch "Minecraft204"
+wait 'SubProject_GetCurrent() == "Minecraft204"' 180
+waitframes 60 600
+lua 'local v = function(f, ...) local ok, r = pcall(f, ...) return tostring(ok and r) end local out = {"slot=" .. v(SaveLoad_GetSlot), "subtitle=" .. v(MenuUtils_GetSaveSubtitle, SaveLoad_GetSlot()), "max=" .. tostring(GetPreferences()["Menu - Max Save Slots"])} for i = 1, 4 do local b = GameGetName() .. "_saveslot" .. i .. ".bundle" table.insert(out, b .. "=" .. v(SaveLoad_GetLatestSave, b) .. "/" .. v(SaveLoad_GetSlotDisplayName, b)) end return out' > ${OUT}/widget.json

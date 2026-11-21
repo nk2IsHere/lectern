@@ -1,0 +1,11 @@
+# The sign-in answers of the offline PC exe: whether IsUserSignedIn exists and what it, PlatformIsUserSignedIn, IsTTUser,
+# IsPlatformWin10, IsPlatformXboxOne and MenuUtils_PlatformIsUserSignedIn return, at the boot menu and in Minecraft204.
+#   OUT=<local dir> VMD=<new VM dir> harness.dart --season=2 run signin.txt
+restart
+dt 0.033333335
+waitframes 120 600
+lua 'local f = function(n) local g = rawget(_G, n) if type(g) ~= "function" then return n .. ":" .. type(g) end local ok, v = pcall(g) return n .. "=" .. tostring(ok) .. "," .. tostring(v) end return f("IsUserSignedIn"), f("PlatformIsUserSignedIn"), f("IsTTUser"), f("IsPlatformWin10"), f("IsPlatformXboxOne"), f("MenuUtils_PlatformIsUserSignedIn"), f("IsDebugBuild"), f("PlatformIsConnectedToInternet")' > ${OUT}/boot.json
+h switch "Minecraft204"
+wait 'SubProject_GetCurrent() == "Minecraft204"' 180
+waitframes 60 600
+lua 'local f = function(n) local g = rawget(_G, n) if type(g) ~= "function" then return n .. ":" .. type(g) end local ok, v = pcall(g) return n .. "=" .. tostring(ok) .. "," .. tostring(v) end return f("IsUserSignedIn"), f("PlatformIsUserSignedIn"), f("IsTTUser"), f("IsPlatformWin10"), f("IsPlatformXboxOne"), f("MenuUtils_PlatformIsUserSignedIn"), f("IsDebugBuild"), f("PlatformIsConnectedToInternet")' > ${OUT}/ep204.json

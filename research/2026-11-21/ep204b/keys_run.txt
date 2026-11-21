@@ -1,0 +1,28 @@
+# A debug start (BUTTON of Minecraft204) with KEYS (Lua, e.g. `LogicSet( "Episode 201 - Chose Jack", true );`) added to
+# the button's command, so a scene starts on another branch of the episode's logic keys than the menu's;
+# driven by DRIVE_LUA, the back buffer every EVERY frames for FRAMES frames; at the end the choices Ep205 carries
+# over from Ep204 (Ep205's PersistentLogic_AddKey nodes): how often the slot's event log holds each, at the start
+# (stats0.json) and the end (stats.json); the oracle slot's log keeps earlier runs' choices, so the difference is this run's.
+#   OUT=<local dir> VMD=<new VM dir> BUTTON=<debug button> KEYS=<Lua> FRAMES=<n> EVERY=<n> COUNT=<n> DRIVE_LUA=<code> harness.dart --season=2 run keys_run.txt
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+h switch "Minecraft204"
+wait 'SubProject_GetCurrent() == "Minecraft204" and H.debug_count() > 0' 180
+lua 'for i = 1, 255 do local n, v = debug.getupvalue(DebugMenu_AddButton, i) if n == "mSubMenus" then for _, b in ipairs(v["ui_debug_buttonParent"].buttonInfo) do if b.Text == "${BUTTON}" then b.Command = (b.Command or "") .. " " .. [[${KEYS}]] return b.Command end end end if not n then break end end return "no button"'
+debug-start Minecraft204 "${BUTTON}"
+lua 'return LogicGet(kAct)'
+lua 'local g = {Jack = "231C54B2-7805-41B0-A3C4-544E92324DB2", Pajamas = "4BB44EDE-368F-4B1C-B046-229DAD9C072C", Bed = "E9FE90BA-A5BD-4348-BEB1-050B22620AAE", LeftRadar = "BDAB5B39-0A97-4826-9863-F950871B036F", IvorImprisoned = "B192EE1A-18B8-4787-88A9-D906760E5DED", IvorDead = "4ED601B2-A3EB-482F-A245-7F39A11A1470", IvorKilled = "A5F12A71-816E-43F3-BBA5-040A991A8535", IvorSilent = "D37E6461-07C9-4DD4-9D71-0C516D2B21E8", PetraByYourSide = "6803F7E2-D5BC-435F-903E-8E209947A26F", PetraWaitForYou = "19F7D24A-F0A4-4BD2-A2FB-B03D60CD608C", PetraSilent = "484B8C6A-A51D-43DF-9C47-C9FF7F7A9D37"} local log = FileSetExtension(EventLog_GetLogName(), "estore") local out = {} for k, v in pairs(g) do local r = QueryEventLog(log, {{tag = "Executing Dialog Node", data = "{" .. v .. "}"}}) table.insert(out, k .. "=" .. tostring(r and table.getn(r) or 0)) end table.sort(out) return table.concat(out, ";")' > ${OUT}/stats0.json
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT} "return GetFrameNumber(), H.kept('drive step') or 0"
+waitframes ${FRAMES} 3000
+capture-stop
+capture-flush
+pause
+lua 'return GetFrameNumber(), ScriptManagerGetCurrentScriptName()' > ${OUT}/end.json
+lua 'local g = {Jack = "231C54B2-7805-41B0-A3C4-544E92324DB2", Pajamas = "4BB44EDE-368F-4B1C-B046-229DAD9C072C", Bed = "E9FE90BA-A5BD-4348-BEB1-050B22620AAE", LeftRadar = "BDAB5B39-0A97-4826-9863-F950871B036F", IvorImprisoned = "B192EE1A-18B8-4787-88A9-D906760E5DED", IvorDead = "4ED601B2-A3EB-482F-A245-7F39A11A1470", IvorKilled = "A5F12A71-816E-43F3-BBA5-040A991A8535", IvorSilent = "D37E6461-07C9-4DD4-9D71-0C516D2B21E8", PetraByYourSide = "6803F7E2-D5BC-435F-903E-8E209947A26F", PetraWaitForYou = "19F7D24A-F0A4-4BD2-A2FB-B03D60CD608C", PetraSilent = "484B8C6A-A51D-43DF-9C47-C9FF7F7A9D37"} local log = FileSetExtension(EventLog_GetLogName(), "estore") local out = {} for k, v in pairs(g) do local r = QueryEventLog(log, {{tag = "Executing Dialog Node", data = "{" .. v .. "}"}}) table.insert(out, k .. "=" .. tostring(r and table.getn(r) or 0)) end table.sort(out) return table.concat(out, ";")' > ${OUT}/stats.json
+events.log
+every
