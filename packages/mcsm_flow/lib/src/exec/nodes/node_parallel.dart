@@ -12,7 +12,7 @@ part of '../node_instances.dart';
 class _Parallel extends NodeInstance {
   _Parallel(super.inst, super.dlg, ParallelNode super.node) {
     for (final c in (node as ParallelNode).elements) {
-      if (m.isVisible(c.visibility, c.id)) _elements.add(c);
+      if (m.isVisible(c.visibility, c.id, dlg: dlg)) _elements.add(c);
     }
   }
   _Parallel._snap(super.inst, super.dlg, ParallelNode super.node);

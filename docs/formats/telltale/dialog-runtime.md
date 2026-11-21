@@ -312,11 +312,20 @@ S1 uses it once outside Template.dlog: Ep106 `env_creepyMansionInterior` node `d
 `IsVisible` is the AND of four tests, and the script always runs:
 1. the Rule's conditions (when `flags & 1`);
 2. not died (when diesOff);
-3. downstream (when `mNodeTypeFlags` ≠ 0; never in S1 [LOCAL]);
+3. downstream (when `mNodeTypeFlags` ≠ 0; see "Downstream visibility");
 4. the script condition (see "Visibility details").
 
 `NoteExecuted` sets the died flag of a diesOff owner in the context's runtime PropertySet. [EXE 0x9e2dc0]
 For a top-level run that is the global `all_dlg_state.prop`, which also holds the execution counts. [EXE 0x7d0c66, 0x7d16f0]
+
+## Downstream visibility [EXE2 0x140939730, 0x140660330, 0x1406512f0, 0x14113c7b0]
+
+- `IsVisible` calls the owner instance's downstream test (vtable slot 2) whenever `mNodeTypeFlags` ≠ 0, after the rule and died tests, and ANDs its answer in. [EXE2 0x140939884]
+- A child's test (choice, Conditional case and the other `DlgChildInstance`s share it) evaluates from the child: a throw-away `DlgInstance` in mode 2 (it takes a fresh id from the global generator), criteria required, any class, default not pass, over the type ids the flags name; the child is visible iff the evaluation finds a node. [EXE2 0x140660330, 0x1406512f0, 0x14064c220]
+- The flags name type ids through a table of 32 words that holds `1 << (t − 1)` at index t for t = 1 … 19 and 0 elsewhere: bit t − 1 is type id t (the class ids of "Evaluation runs"), so 8 is Exchange. [EXE2 0x14113c7b0] [ORACLE ep205b vis: `mem.read` after the Control Center's debug start]
+- `mMaxNumNodeEvals` bounds the evaluation's node evaluations (set on the instance before the run, the rest read back after); −999 is the only value in the games' data. [EXE2 0x14064d1e0, 0x14064d290] [LOCAL]
+- A node owner's test is another function (untraced). [EXE2 0x140660ac0]
+- The games' only owner with downstream flags is Ep205 env_terminalControlCenter's "Look At" choice `345312f510515186` on the grid (flags 8, bound −999), whose chain runs Start → Conditional → an Exchange on either case: the exe answers `DlgIsObjVisible` true for it, as for its "Use" sibling. [LOCAL] [ORACLE ep205b vis]
 
 ## Visibility details [EXE]
 

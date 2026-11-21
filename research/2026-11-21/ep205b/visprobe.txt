@@ -1,0 +1,14 @@
+# The Control Center's grid choices (env_terminalControlCenter, choices node f7516ed6df1534c6) as the exe sees them:
+# DlgIsObjVisible of its "Look At" child (345312f510515186, downstream visibility nodeTypeFlags 8) and its "Use"
+# child (4ea6b2ff5129cfc0), and the node-type flag table the downstream test reads (32 words), after the debug start.
+#   OUT=<local dir> VMD=<new VM dir> DRIVE_LUA=<code> harness.dart --season=2 run visprobe.txt
+restart
+dt 0.033333335
+every code='${DRIVE_LUA}'
+h switch "Minecraft205"
+wait 'SubProject_GetCurrent() == "Minecraft205" and H.debug_count() > 0' 180
+debug-start Minecraft205 "Terminal Control Center"
+waitframes 600 600
+lua 'return DlgIsObjVisible("env_terminalControlCenter.dlog", "dlg_id: 3770378156789289350"), DlgIsObjVisible("env_terminalControlCenter.dlog", "dlg_id: 5667413990740447168")' > ${OUT}/vis.json
+mem.read addr=0x14113c7b0 len=128 > ${OUT}/flags.json
+pause

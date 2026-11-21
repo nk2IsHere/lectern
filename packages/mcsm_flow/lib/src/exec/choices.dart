@@ -91,7 +91,7 @@ int registerChoices(DlgInstance inst, FlowDoc dlg, ChoicesNode node) {
   final visible = <FlowChild>[];
   for (final c in node.choices) {
     final probe = ChoiceInstance(m, dlg, c);
-    final v = m.isVisible(c.visibility, c.id);
+    final v = m.isVisible(c.visibility, c.id, dlg: dlg);
     probe.release();
     if (v) visible.add(c);
   }
@@ -141,14 +141,18 @@ void choicePass(DlgInstance inst) {
       var target = ci.child.link.id;
       final pending = <(FlowDoc, int)>[];
       for (final pre in reg.node.preChoice) {
-        if (pre.link.isNull || !m.isVisible(pre.visibility, pre.id)) continue;
+        if (pre.link.isNull ||
+            !m.isVisible(pre.visibility, pre.id, dlg: reg.dlg)) {
+          continue;
+        }
         m.noteExecuted(pre.visibility, pre.id);
         if (!ci.child.link.isNull) pending.add((reg.dlg, ci.child.link.id));
         target = pre.link.id;
         break;
       }
       for (final post in reg.node.postChoice) {
-        if (post.link.isNull || !m.isVisible(post.visibility, post.id)) {
+        if (post.link.isNull ||
+            !m.isVisible(post.visibility, post.id, dlg: reg.dlg)) {
           continue;
         }
         m.noteExecuted(post.visibility, post.id);
@@ -219,7 +223,7 @@ bool reachesRegistrable(DlgManager m, FlowDoc dlg, FlowChild choice) {
         switch (n) {
           case ConditionalNode():
             for (final c in n.cases) {
-              if (!m.isVisible(c.visibility, c.id)) continue;
+              if (!m.isVisible(c.visibility, c.id, dlg: dlg)) continue;
               if (dlg.node(c.link.id) == null) continue;
               if (walk(c.link.id)) return true;
               break;
@@ -279,7 +283,7 @@ Map<int, FlowProp> presentationProps(
         if (n is JumpNode && n.choiceTransparency == 0) return true;
         if (n is ConditionalNode) {
           for (final c in n.cases) {
-            if (!m.isVisible(c.visibility, c.id)) continue;
+            if (!m.isVisible(c.visibility, c.id, dlg: dlg)) continue;
             if (dlg.node(c.link.id) == null) continue;
             take(c.props);
             if (walk(c.link.id)) return true;

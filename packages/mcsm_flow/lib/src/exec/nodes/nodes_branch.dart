@@ -120,7 +120,7 @@ class _Conditional extends NodeInstance {
     if (status == 1) {
       if (mode != 2) count();
       for (final c in (node as ConditionalNode).cases) {
-        if (!m.isVisible(c.visibility, c.id)) continue;
+        if (!m.isVisible(c.visibility, c.id, dlg: dlg)) continue;
         final first = dlg.node(c.link.id);
         if (first == null) continue;
         if (mode != 2) {

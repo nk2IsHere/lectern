@@ -261,7 +261,7 @@ class DlgManager {
     final out = <(Object, FlowChild)>[];
     var k = 0;
     for (final c in nodeChildren(node)) {
-      if (visibleOnly && !_childVisible(c)) continue;
+      if (visibleOnly && !_childVisible(dlg, c)) continue;
       out.add((
         switch (c.kind) {
           ChildKind.preChoice => 'PreChoice',
@@ -293,7 +293,7 @@ class DlgManager {
         continue;
       }
       if (c.link.id == nullDlgObjId) continue;
-      if (!_childVisible(c)) continue;
+      if (!_childVisible(dlg, c)) continue;
       final a = NodeFinder.where(
         (d, id) => _classFlag0.contains(d.node(id)?.kind),
       );
@@ -334,12 +334,12 @@ class DlgManager {
 
   /// A child's visibility from its own instance: one context id, a
   /// choice's input ids (DlgChild.vfunc[6]), then IsVisible.
-  bool _childVisible(FlowChild c) {
+  bool _childVisible(FlowDoc dlg, FlowChild c) {
     newContextId();
     final conds = c.kind == ChildKind.choice
         ? ConditionSetInstance(this, c.conditions)
         : null;
-    final v = isVisible(c.visibility, c.id);
+    final v = isVisible(c.visibility, c.id, dlg: dlg);
     conds?.release();
     return v;
   }
@@ -404,7 +404,7 @@ class DlgManager {
     final parent = dlg.node(child!.parent.id);
     final probe = parent == null ? null : DlgInstance(ctx, dlg, parent);
     final conds = ConditionSetInstance(this, child.conditions);
-    final v = isVisible(child.visibility, child.id);
+    final v = isVisible(child.visibility, child.id, dlg: dlg);
     conds.release();
     probe?.current?.release();
     return v;
@@ -595,18 +595,16 @@ class DlgManager {
 
   /// `DlgVisibilityConditionsOwnerInstance::IsVisible`: the rule
   /// (flags & 1), not died (diesOff), the downstream test, then the script,
-  /// which always runs.
-  bool isVisible(FlowVisibility v, int ownerId) {
+  /// which always runs. A child's downstream test needs its doc ([dlg]).
+  bool isVisible(FlowVisibility v, int ownerId, {FlowDoc? dlg}) {
     var visible = true;
     final died = state.died(ownerId);
     if (v.flags & 1 != 0 && v.rule != null && !rules.test(v.rule!)) {
       visible = false;
     }
     if (v.diesOff && died) visible = false;
-    if (v.downstreamNodeTypeFlags != 0) {
-      host.warn(
-        'downstream visibility (${v.downstreamNodeTypeFlags}) is not supported; treated as visible',
-      );
+    if (v.downstreamNodeTypeFlags != 0 && !_downstream(v, ownerId, dlg)) {
+      visible = false;
     }
     final s = _trim(v.script);
     if (s.isNotEmpty) {
@@ -617,6 +615,29 @@ class DlgManager {
       }
     }
     return visible;
+  }
+
+  /// A child's downstream visibility: a throw-away mode-2 evaluation from the
+  /// child (one context id) finds a node of a type its node type flags name.
+  /// Only children with no evaluation
+  /// bound occur in the games' data; a node owner's test and a bound are
+  /// untraced, and pass (see formats/telltale/dialog-runtime.md,
+  /// "Downstream visibility").
+  bool _downstream(FlowVisibility v, int ownerId, FlowDoc? dlg) {
+    final child = dlg == null || dlg.node(ownerId) != null
+        ? null
+        : _childIndex(dlg).byId[ownerId];
+    if (child == null || v.downstreamMaxNodeEvals >= 0) {
+      host.warn(
+        'downstream visibility (${v.downstreamNodeTypeFlags}, '
+        '${v.downstreamMaxNodeEvals}) of a node or with a bound is not '
+        'supported; treated as visible',
+      );
+      return true;
+    }
+    final finder = NodeFinder(downstreamTypeIds(v.downstreamNodeTypeFlags));
+    _find(dlg!, DlgStartId(ownerId), finder, update: false);
+    return finder.found != null;
   }
 
   /// `NoteExecuted`: a diesOff owner dies.

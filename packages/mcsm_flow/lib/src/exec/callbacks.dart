@@ -33,6 +33,14 @@ const nodeTypeIds = {
 
 int nodeTypeId(String name) => nodeTypeIds[name.toLowerCase()] ?? 20;
 
+/// The type ids a downstream visibility test's node type flags name: bit
+/// t - 1 for each type id t from 1 to 19 (see formats/telltale/
+/// dialog-runtime.md, "Downstream visibility").
+Set<int> downstreamTypeIds(int flags) => {
+  for (var t = 1; t <= 19; t++)
+    if (flags & (1 << (t - 1)) != 0) t,
+};
+
 /// The callback type of a node kind.
 int callbackType(NodeKind k) => switch (k) {
   NodeKind.cancelChoices => nodeTypeIds['cancel choices']!,

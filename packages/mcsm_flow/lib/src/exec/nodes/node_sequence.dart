@@ -169,7 +169,7 @@ class _Sequence extends NodeInstance {
   bool _playable(_Elem e) {
     final c = _element(e);
     if (c == null) return false;
-    if (!m.isVisible(c.visibility, c.id)) return false;
+    if (!m.isVisible(c.visibility, c.id, dlg: dlg)) return false;
     return e.remaining > 0 || e.remaining == -1;
   }
 
