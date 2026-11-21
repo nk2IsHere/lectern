@@ -14,6 +14,7 @@ extension FrameBuilderCensus on FrameBuilder {
     return 'agentMemo ${m.agentMemo.length} slots $memo entries, lights '
         '${m.lights.length}, objectStates ${m.objectStates.length}, '
         'lastWorld ${m._lastWorld.length}, passMemo ${m.passMemo.length}, '
-        'seen ${_seen.length}; assets: ${assets.census}';
+        'seen ${_seen.length}, ${skinPoolCensus(m)}; assets: '
+        '${assets.census}';
   }
 }

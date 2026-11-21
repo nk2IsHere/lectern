@@ -309,6 +309,9 @@ class GameView {
     return list == null || list.isEmpty ? null : list[0];
   }
 
+  /// The live agents' names (lower-case).
+  Iterable<String> get liveNames => _byName.keys;
+
   /// The live agent whose entry is [entry].
   ViewAgent? agentOf(SliceAgent entry) => _byEntry[entry.index];
   bool isLive(SliceAgent entry) => _byEntry.containsKey(entry.index);

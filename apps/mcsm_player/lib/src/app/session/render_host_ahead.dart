@@ -219,11 +219,13 @@ extension _Ahead on RenderHost {
       ..stop()
       ..reset();
     final sw = Stopwatch()..start();
-    final line = runner.release(
-      since,
-      held: _slot?.key,
-      keepOwners: _keptScenes(),
-    );
+    final keep = _keptScenes();
+    final line = runner.release(since, held: _slot?.key, keepOwners: keep);
+    // A scene whose loads went is a new scene again: opened again, its
+    // switch's hold makes it ready whole, as its first open did (the
+    // builder lists its agents anew, FramePlanMaker._agentsChanged).
+    _switched.removeWhere((s) => _bit(s) & keep == 0);
+    _aheadDone.removeWhere((s) => _bit(s) & keep == 0);
     _log(
       'released after a close: $line in '
       '${(sw.elapsedMicroseconds / 1000).toStringAsFixed(1)} ms',

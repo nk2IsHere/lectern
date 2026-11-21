@@ -32,6 +32,7 @@ import 'shadow_passes.dart';
 import 'slice_assets.dart';
 
 part 'frame_builder_census.dart';
+part 'frame_builder_forget.dart';
 part 'frame_builder_warm.dart';
 
 /// What S2's frame keeps from one frame to the next: the last view matrix

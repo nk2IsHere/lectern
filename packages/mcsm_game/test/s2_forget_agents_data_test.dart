@@ -1,0 +1,131 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
+import 'package:test/test.dart';
+
+/// [plan] as JSON without the places the batched skinning gives its meshes
+/// (mesh_skin_batch.dart): a builder appends a mesh's source vertices and
+/// its output range on the mesh's first use, so a warmed builder, which has
+/// listed every agent, keeps the same meshes at other places in larger
+/// buffers than one that has only drawn the frame. Left out: the output
+/// buffer's size, the sources, each mesh row's source and output bases
+/// (its first two words of twelve) and the draws' offsets into the output.
+String _withoutSkinPlaces(FramePlan plan) {
+  const out = 'skin:batch';
+  final json = planToJson(plan, (bytes) => base64.encode(bytes));
+  (json['buffers']! as Map).remove(out);
+  void walk(Object? o) {
+    if (o is List) {
+      o.forEach(walk);
+    } else if (o is Map) {
+      if (o['buffer'] == out) o['offset'] = 0;
+      if (o['RawSkinMeshes'] case {'inline': final String rows}) {
+        final words = Uint32List.sublistView(base64.decode(rows));
+        for (var row = 0; row + 12 <= words.length; row += 12) {
+          words[row] = words[row + 1] = 0;
+        }
+        o['RawSkinMeshes'] = {
+          'inline': base64.encode(Uint8List.sublistView(words)),
+        };
+        o.remove('RawSkinSources');
+      }
+      o.values.forEach(walk);
+    }
+  }
+
+  walk(json);
+  return jsonEncode(json);
+}
+
+/// What the builder and the frame source keep per agent is let go when a
+/// scene's close takes its agents out of the game (the player's plan maker
+/// calls FrameBuilder.forgetAgents, RuntimeFrameSource.forgetAgents and
+/// SliceAssets.forgetMeshes then): forgetting changes no plan, and the
+/// agents count as new again, so a scene opened again lists their draws.
+/// The batched skinning starts its places over then, so the plans compare
+/// without them.
+void main() {
+  final slice =
+      Platform.environment['MCSM_S2_SLICE'] ??
+      mcsmPath('converted/s2/slices/adv_orderHallTreasureRoom201');
+  final skip = !File('$slice/manifest.json').existsSync()
+      ? 'no S2 slice at $slice'
+      : false;
+
+  test('forgetting agents and their meshes changes no plan', () {
+    final source = _entered(slice, 'OrderHallTreasureRoom201');
+    final builder = FrameBuilder(ShaderIndex.load(slice)!);
+    String plan() => _withoutSkinPlaces(builder.build(source)!);
+    source.step = 0;
+    plan();
+    final kept = plan();
+    expect(builder.potentialDraws, isEmpty, reason: 'every agent seen');
+
+    final names = {for (final a in source.agents) a.name.toLowerCase()};
+    final stems = <String>{};
+    source.meshesOf(names, stems);
+    expect(stems, isNotEmpty);
+    expect(builder.forgetAgents(names), greaterThan(0));
+    source.forgetAgents(names);
+    expect(builder.assets.forgetMeshes(stems), greaterThan(0));
+    expect(builder.census, contains('agentMemo'));
+
+    expect(plan(), kept, reason: 'the same plan from memos made anew');
+    expect(
+      builder.potentialDraws,
+      isNotEmpty,
+      reason: 'the forgotten agents are new to the frames again',
+    );
+    expect(plan(), kept);
+  }, skip: skip);
+}
+
+RuntimeFrameSource _entered(String slice, String script) {
+  late final GameSession g;
+  g = GameSession(
+    slice,
+    log: (_) {},
+    time: () => fixedTimeSeed + g.clock.floor(),
+  );
+  g.bootDebugEntry(g.bootEpisodeSet, script, null);
+  g.controls.focused = true;
+  CameraView? view(String name) {
+    final cam = g.scenes.scene(name)?.camera;
+    if (cam == null) return null;
+    final clip = cameraClipPlanes(g, cam);
+    return CameraView(
+      cam.name,
+      cameraFov(g, cam),
+      near: clip.near,
+      far: clip.far,
+    );
+  }
+
+  List<({String name, bool hidden, int renderPriority})> scenes() => [
+    for (final s in g.scenes.active)
+      (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+  ];
+  String? shown() => firstDrawn3dScene(g.runtime.slice, scenes());
+  final source = RuntimeFrameSource(
+    g.runtime,
+    cameraView: () =>
+        g.runtime.camera.current ??
+        switch (shown()) {
+          final n? => view(n),
+          null => null,
+        },
+    step: 0.0333333,
+  );
+  for (var i = 0; i < 90; i++) {
+    g.tick();
+  }
+  return source..scene = shown();
+}

@@ -62,6 +62,30 @@ final class _KeptBatch {
   Uint8List? planSources;
 }
 
+/// The batch's places let go when an agent that had one left the game
+/// ([gone]: a scene's close): the places are made on first use and never
+/// reused, so the pool starts over and the next frame places the agents
+/// that draw then (their draws made anew once, as at a scene's first frame).
+/// Whether it started over.
+// alloc-cold: once per scene close.
+bool forgetSkinPlaces(FrameMemory memory, bool Function(String agent) gone) {
+  final pool = memory.passMemo['skin batch'];
+  if (pool is! _SkinPool || !pool.outAt.keys.any(gone)) return false;
+  memory.passMemo.remove('skin batch');
+  return true;
+}
+
+/// The pool's size, for the builder's census: its places, the source
+/// vertices' bytes and the output's.
+// alloc-cold: a diagnostics line now and then.
+String skinPoolCensus(FrameMemory memory) =>
+    switch (memory.passMemo['skin batch']) {
+      final _SkinPool p =>
+        'skin places ${p.outAt.length} agents, sources ${p.sourceBytes >> 20} '
+            'MB, out ${p.outBytes >> 20} MB',
+      _ => 'skin places none',
+    };
+
 _SkinPool _pool(BuildFrame f) =>
     (f.memory.passMemo['skin batch'] ??= _SkinPool()) as _SkinPool;
 

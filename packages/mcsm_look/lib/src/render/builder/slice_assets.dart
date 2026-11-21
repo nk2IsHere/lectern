@@ -354,6 +354,34 @@ class SliceAssets {
 
   final _handles = <String, List<String>?>{};
 
+  /// Lets go of what was read for meshes [stems] (their streams' header,
+  /// bounds, material handles and materials): meshes only a closed scene's
+  /// agents drew, or only a predicted scene's that was given back. A later
+  /// read reads them again, the same. How many meshes were held.
+  // alloc-cold: once per scene close or prediction given back.
+  int forgetMeshes(Set<String> stems) {
+    if (stems.isEmpty) return 0;
+    var n = 0;
+    for (final stem in stems) {
+      final had = _streams.containsKey(stem) || _handles.containsKey(stem);
+      if (had) n++;
+      _streams.remove(stem);
+      _spheres.remove(stem);
+      _boxes.remove(stem);
+      _handles.remove(stem);
+      _seeded.remove(stem);
+      _ownMaterials.remove(stem);
+      _ownEmbedded.remove(stem);
+      if (_lastHead?.$1 == stem) _lastHead = null;
+    }
+    _materials.removeWhere((key, _) {
+      final i = key.lastIndexOf('#');
+      return i > 0 && stems.contains(key.substring(0, i));
+    });
+    _unions.removeWhere((key, _) => key.split('\n').any(stems.contains));
+    return n;
+  }
+
   // alloc-cold: once per mesh, when the game's material runtime took it.
   /// Lets go of mesh [stem]'s [count] materials as read (the compiled
   /// materials, their chains, the head's material records and embedded

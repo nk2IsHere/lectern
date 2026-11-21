@@ -80,6 +80,7 @@ class FramePlanMaker implements PlanMaker {
     } else if (aspect != null) {
       builder.fitBackBuffer(aspect);
     }
+    if (view.slice.agentEpoch != _agentEpoch) _agentsChanged();
     source
       ..scene = view.bottomScene
       ..step = step;
@@ -91,6 +92,64 @@ class FramePlanMaker implements PlanMaker {
       timings: {...builder.timings},
     );
   }
+
+  /// The live agents changed ([SliceIndex.agentEpoch]): when a scene
+  /// closed, what the builder and the frame source keep for the agents that
+  /// left goes, and so does the closed scene's warm-up, so a scene opened
+  /// again is listed anew (its loads were let go after the close).
+  // alloc-cold: once per change of the live agents.
+  void _agentsChanged() {
+    _agentEpoch = view.slice.agentEpoch;
+    final scenes = {for (final s in view.active) s.name.toLowerCase()};
+    final closed = _scenes.any((s) => !scenes.contains(s));
+    _scenes = scenes;
+    if (!closed) {
+      _live.addAll(view.liveNames);
+      return;
+    }
+    final now = {...view.liveNames};
+    final left = _live.difference(now);
+    _live = now;
+    _warms.removeWhere((scene, _) => !scenes.contains(scene));
+    if (left.isEmpty) return;
+    final stems = <String>{};
+    source.meshesOf(left, stems);
+    final n = builder.forgetAgents(left);
+    source.forgetAgents(left);
+    forgotten += left.length;
+    forgottenMemos += n;
+    _forgetMeshes(stems);
+  }
+
+  /// Lets go of the builder's reads of meshes [stems] that no live agent,
+  /// open scene's warm-up or listing ahead still draws.
+  // alloc-cold: once per scene close or prediction given back.
+  void _forgetMeshes(Set<String> stems) {
+    if (stems.isEmpty) return;
+    final kept = <String>{};
+    source.meshesOf(const {}, kept, others: true);
+    for (final w in _warms.values) {
+      kept.addAll(w.meshStems);
+    }
+    for (final w in _ahead.values) {
+      kept.addAll(w.meshStems);
+    }
+    for (final s in _aheadStems.values) {
+      kept.addAll(s);
+    }
+    forgottenMeshes += builder.assets.forgetMeshes(stems.difference(kept));
+  }
+
+  /// The meshes of each scene listed whole ahead of its open, until it
+  /// opens or is given back ([forgetAhead]).
+  final _aheadStems = <String, Set<String>>{};
+
+  int _agentEpoch = -1;
+  var _scenes = <String>{};
+  var _live = <String>{};
+
+  /// Agents forgotten and their memo entries so far (the memory census).
+  int forgotten = 0, forgottenMemos = 0, forgottenMeshes = 0;
 
   /// What every agent of [scene] could draw, shown or hidden
   /// (FrameBuilder.sceneDraws): what its background warm-up has not
@@ -144,12 +203,17 @@ class FramePlanMaker implements PlanMaker {
       if (w == null) return (const [], true, const []);
       _ahead[key] = w;
       final draws = w.next(budgetMs: budgetMs);
-      // Listed whole: its keys and memos go.
-      if (w.done) _ahead.remove(key);
+      // Listed whole: its keys and memos go; its meshes' reads stay until
+      // it opens or is given back.
+      if (w.done) {
+        _ahead.remove(key);
+        _aheadStems[key] = w.meshStems;
+      }
       return (draws, w.done, w.takeComputes());
     }
     // Opened since: its own warm-up begins.
     _ahead.remove(key);
+    _aheadStems.remove(key);
     var w = _warms[key];
     if (w == null) {
       final own = _OpenWarmSource(
@@ -176,12 +240,19 @@ class FramePlanMaker implements PlanMaker {
   // alloc-cold: a diagnostics line now and then.
   String get census =>
       '${builder.census}; warms ${_warms.length}, ahead ${_ahead.length}, '
-      'active ${view.active.length}';
+      'active ${view.active.length}, forgotten $forgotten agents '
+      '($forgottenMemos memos), $forgottenMeshes meshes';
 
   /// A prediction given back: its listing, if any, goes, so a later one
-  /// lists the scene anew.
+  /// lists the scene anew, and so do the reads of the meshes only it drew.
+  // alloc-cold: once per prediction given back.
   @override
-  void forgetAhead(String scene) => _ahead.remove(scene.toLowerCase());
+  void forgetAhead(String scene) {
+    final key = scene.toLowerCase();
+    final stems = _aheadStems.remove(key) ?? _ahead[key]?.meshStems;
+    _ahead.remove(key);
+    if (stems != null) _forgetMeshes(stems);
+  }
 }
 
 /// An open scene's warm-up source: the shown camera, or the slice's camera

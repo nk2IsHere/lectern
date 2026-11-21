@@ -136,6 +136,43 @@ class RuntimeFrameSource
   /// last (a new one each frame walked every slice agent again).
   final _uiSources = <String, RuntimeFrameSource>{};
 
+  /// Adds to [out] the meshes of the agents whose names [names] holds
+  /// (lower-case), or of every other agent with [others], as their keys
+  /// last gave them, here and in the UI scenes' sources.
+  // alloc-cold: once per scene close.
+  void meshesOf(Set<String> names, Set<String> out, {bool others = false}) {
+    _keyed.forEach((name, k) {
+      if (names.contains(name.toLowerCase()) != others) {
+        out.addAll(k.meshes ?? const []);
+      }
+    });
+    for (final ui in _uiSources.values) {
+      ui.meshesOf(names, out, others: others);
+    }
+  }
+
+  /// Forgets what this source and its UI scenes' sources keep for agents
+  /// that left the game ([left]: lower-case names) and for entries no
+  /// longer live: a closed scene's agents' frame objects, key memos and
+  /// joint tables.
+  // alloc-cold: once per scene close.
+  void forgetAgents(Set<String> left) {
+    bool gone(String name) => left.contains(name.toLowerCase());
+    final live = _slice.liveAgent;
+    _liveAgents.removeWhere(
+      (e, _) =>
+          gone(e.name) ||
+          live != null && !identical(live(e.name.toLowerCase()), e),
+    );
+    _keyed.removeWhere((name, _) => gone(name));
+    _keyFns.removeWhere((name, _) => gone(name));
+    _skins.removeWhere((name, _) => gone(name));
+    _agents = null;
+    for (final ui in _uiSources.values) {
+      ui.forgetAgents(left);
+    }
+  }
+
   /// The shown camera this frame (the draw answers' in the player).
   CameraView? Function() cameraView;
 

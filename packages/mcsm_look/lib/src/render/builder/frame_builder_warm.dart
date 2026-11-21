@@ -54,6 +54,11 @@ class SceneWarm {
   /// The agents listed so far, by name.
   final listed = <String>{};
 
+  /// The meshes of every agent this listing walks (what its reads may
+  /// hold: SliceAssets.forgetMeshes once its scene is given back).
+  // alloc-cold: once per listing given back.
+  Set<String> get meshStems => {for (final a in _agents) ...a.meshes};
+
   /// The next agents' draws: until [budgetMs] has passed (at least one
   /// agent's), or every agent left. Listed agents count as seen, so no
   /// later frame lists them again (FrameBuilder.potentialDraws).
