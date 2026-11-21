@@ -49,9 +49,11 @@ void _addDusters(BuildFrame f, List<EnlightenDusterRequest> requests) {
     for (var i = 0; i < r.points.length; i++) {
       final n = r.points[i].length ~/ 8;
       if (n == 0) continue;
-      final name = enlightenDustBuffer(r.at, i, r.scene, r.light);
+      final name = enlightenDustBuffer(i, r.scene, r.light);
+      final words = (n + 31) >> 5;
       c.buffers[name] = BufferSpec(
-        _readBackSize((n + 31) >> 5),
+        _readBackSize(words + 2),
+        initial: _dustInitial(words, r.at),
         readBack: true,
       );
       final camera = ConstantBlock(f.index.members[0]!)
@@ -90,10 +92,26 @@ void _addDusters(BuildFrame f, List<EnlightenDusterRequest> requests) {
   }
 }
 
-/// The read-back buffer of a duster pass: the update it is due at, the
-/// system, the scene and the light, which its reader parses back.
-String enlightenDustBuffer(int at, int system, String scene, String light) =>
-    'enlightenDust|$at|$system|$scene|$light';
+/// The read-back buffer of a duster pass: the system, the scene and the
+/// light, which its reader parses back. The name is the same from update to
+/// update, so the runner keeps one set of buffers per pass: named by update,
+/// a moving shadowed light (a carried torch) made a set every frame.
+String enlightenDustBuffer(int system, String scene, String light) =>
+    'enlightenDust|$system|$scene|$light';
+
+/// A duster pass's read-back buffer as its frame starts it: zeros, and in
+/// the last two words, which the pass never writes, the bytes its [words]
+/// take as read back and the update [at] it is due at, which the reader
+/// takes back (enlightenReadBack).
+// alloc: a pass's initial bytes, on frames with a pass due
+Uint8List _dustInitial(int words, int at) {
+  final size = _readBackSize(words + 2);
+  final b = Uint8List(size);
+  ByteData.sublistView(b)
+    ..setUint32(size - 8, _readBackSize(words), Endian.little)
+    ..setUint32(size - 4, at, Endian.little);
+  return b;
+}
 
 /// The moment array's sampler for the pass: bilinear, edges clamped.
 /// [ORACLE2 adv_caveWonders duster]

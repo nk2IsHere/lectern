@@ -362,12 +362,10 @@ extension RunnerResources on FrameRunner {
   }
 
   /// Lets go of the plan buffers and inline texel slots no run named in the
-  /// last [_unnamedRuns] runs. A name can be made per update: an Enlighten
-  /// duster pass names its read-back buffer and dispatch by its update
-  /// (`enlightenDust|<update>|<system>|…`), and each name kept three
-  /// host-visible buffers and a texel slot for good, a few MB a second while
-  /// a shadowed light moved (a carried torch). A plan buffer's copies take
-  /// turns frame by frame, so none carries anything a later run reads.
+  /// last [_unnamedRuns] runs: a name a plan stops using (a closed scene's
+  /// light's duster pass) would keep its three host-visible buffers and its
+  /// texel slot for good. A plan buffer's copies take turns frame by frame,
+  /// so none carries anything a later run reads.
   // alloc-cold: every 64 runs.
   void _dropUnnamed() {
     final before = _runs - _unnamedRuns;

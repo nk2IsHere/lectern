@@ -114,20 +114,25 @@ String _slot(int i) {
 }
 
 /// The renderer's read-backs for [view]'s sim: a duster pass's words (its
-/// buffer named as the frame builder's enlightenDustBuffer names it, update
-/// | system | scene | light) go back as a [DusterOp].
+/// buffer named as the frame builder's enlightenDustBuffer names it, system
+/// | scene | light; its last two words the words' bytes and the update the
+/// pass was due at) go back as a [DusterOp].
 void Function(String, Uint8List) enlightenReadBack(GameView view) =>
     (name, bytes) {
       final p = name.split('|');
-      if (p.length < 5 || p[0] != 'enlightenDust') return;
-      final at = int.tryParse(p[1]), system = int.tryParse(p[2]);
-      if (at == null || system == null) return;
+      if (p.length < 4 || p[0] != 'enlightenDust') return;
+      final system = int.tryParse(p[1]);
+      if (system == null || bytes.length < 8) return;
+      final tail = ByteData.sublistView(bytes, bytes.length - 8);
+      final n = tail.getUint32(0, Endian.little);
+      final at = tail.getUint32(4, Endian.little);
+      if (n > bytes.length - 8) return;
       view.onInput?.call(
         DusterOp(
-          p[3],
-          p.sublist(4).join('|'),
+          p[2],
+          p.sublist(3).join('|'),
           system,
-          Uint8List.fromList(bytes),
+          Uint8List.fromList(Uint8List.sublistView(bytes, 0, n)),
           at,
         ),
       );
