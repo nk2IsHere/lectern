@@ -41,6 +41,7 @@ final class EngineRules {
     required this.transientUnderPersistent,
     required this.cutsTakeOwnerRules,
     required this.skeletonsKeepMeshJoints,
+    required this.camelAudioInterfaces,
   });
 
   /// Controllers step their time in float (Controller.advance's
@@ -249,6 +250,14 @@ final class EngineRules {
   /// heels): formats/s2/frame.md "Skeletons keep their meshes' joints".
   final bool skeletonsKeepMeshJoints;
 
+  /// A chore agent no scene has whose name starts with the camel-case form
+  /// of an audio interface prefix (`audio_sfxInterface_`) falls back to the
+  /// bottom scene's interface of that form, its `adv_` dropped
+  /// (`audio_sfxInterface_terminalMontage` in the Control Center →
+  /// `audio_sfxInterface_terminalControlCenter`): formats/telltale/chore.md
+  /// "Agents no scene has". GameApp.exe has only the snake-case prefixes.
+  final bool camelAudioInterfaces;
+
   /// GameApp.exe's engine (S1).
   static const gameApp = EngineRules._(
     floatControllerClock: false,
@@ -287,6 +296,7 @@ final class EngineRules {
     transientUnderPersistent: false,
     cutsTakeOwnerRules: false,
     skeletonsKeepMeshJoints: false,
+    camelAudioInterfaces: false,
   );
 
   /// Minecraft2.exe's engine (S2).
@@ -328,5 +338,6 @@ final class EngineRules {
     transientUnderPersistent: true,
     cutsTakeOwnerRules: true,
     skeletonsKeepMeshJoints: true,
+    camelAudioInterfaces: true,
   );
 }

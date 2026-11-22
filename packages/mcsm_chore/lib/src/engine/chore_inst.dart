@@ -123,6 +123,7 @@ class ChoreInst {
     RuleTest? ruleTest,
     String? scene,
     bool nestedMasterCuts = false,
+    bool camelAudioInterfaces = false,
     ChoreData? ruleOwner,
   }) : _scene = scene,
        _nestedMasterCuts = nestedMasterCuts,
@@ -147,7 +148,12 @@ class ChoreInst {
       if (name.isEmpty || name == '__skip') continue;
       var scene = sceneAgent == null ? name : sceneAgent(name);
       if (scene == null && sceneAgent != null && bottomScene != null) {
-        scene = _bottomSceneAgent(name, bottomScene, sceneAgent);
+        scene = _bottomSceneAgent(
+          name,
+          bottomScene,
+          sceneAgent,
+          camel: camelAudioInterfaces,
+        );
       }
       // No scene agent → skipped unless the chore agent's mFlags & 4.
       if (scene == null && ca.flags & 4 == 0) continue;
@@ -165,27 +171,39 @@ class ChoreInst {
     'audio_sfx_interface_',
   ];
 
+  // alloc-cold: only at a chore's start, for an agent no scene has.
   /// `CreateAgents`' fallback for a chore agent [name] no scene has, against
-  /// the bottom scene named [bottom]: a name ending in `.scene`
-  /// (case-sensitive) is that scene's own agent; a name starting with one of
-  /// [_audioInterfaces] is that prefix + the bottom scene's name without its
-  /// extension (`audio_sfx_interface_adv_wildernessMine` in the town fair →
+  /// the bottom scene named [bottom]: a `.scene` name (case-sensitive) is
+  /// that scene's own agent; a name starting with one of [_audioInterfaces]
+  /// is that prefix + the bottom scene's name without its extension
+  /// (`audio_sfx_interface_adv_wildernessMine` in the town fair →
   /// `audio_sfx_interface_adv_townFair`), so shared chores sound in whichever
-  /// scene plays them. Null when that agent doesn't exist either (see
-  /// formats/telltale/chore.md, "Runtime basics").
+  /// scene plays them. With [camel] (Minecraft2.exe) the prefix's camel-case
+  /// form (`audio_sfxInterface_`) follows, its target without the `adv_`
+  /// (`audio_sfxInterface_terminalMontage` in the Control Center →
+  /// `audio_sfxInterface_terminalControlCenter`). Null when that agent
+  /// doesn't exist either (formats/telltale/chore.md "Agents no scene has").
   static String? _bottomSceneAgent(
     String name,
     String bottom,
-    SceneAgentLookup lookup,
-  ) {
+    SceneAgentLookup lookup, {
+    bool camel = false,
+  }) {
     if (name.endsWith('.scene')) return lookup(bottom);
     if (!name.startsWith('audio_')) return null;
+    String cut(String s) {
+      final dot = s.lastIndexOf('.');
+      return dot >= 0 ? s.substring(0, dot) : s;
+    }
+
     for (final prefix in _audioInterfaces) {
-      if (!name.startsWith(prefix)) continue;
-      var target = '$prefix$bottom';
-      final dot = target.lastIndexOf('.');
-      if (dot >= 0) target = target.substring(0, dot);
-      return lookup(target);
+      if (name.startsWith(prefix)) return lookup(cut('$prefix$bottom'));
+      if (!camel) continue;
+      final c = prefix.replaceAll('_interface', 'Interface');
+      if (!name.startsWith(c)) continue;
+      return lookup(
+        cut('$c$bottom').replaceAll('Interface_adv_', 'Interface_'),
+      );
     }
     return null;
   }

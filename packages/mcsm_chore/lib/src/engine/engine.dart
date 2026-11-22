@@ -195,6 +195,7 @@ class ChoreEngine {
       ruleTest: ruleTest,
       scene: scene,
       nestedMasterCuts: rules.nestedPlaysMasterCut,
+      camelAudioInterfaces: rules.camelAudioInterfaces,
       ruleOwner: rules.cutsTakeOwnerRules && !identical(d, file) ? file : null,
     );
     problems.addAll(inst.problems);

@@ -325,6 +325,35 @@ void main() {
       ]);
     });
 
+    test('Minecraft2.exe\'s camel-case interfaces fall back without adv_', () {
+      // Ep205's cs_notFair_1 in the Control Center (formats/telltale/
+      // chore.md "Agents no scene has").
+      final d = data(
+        [anim()],
+        agents: [
+          ('audio_sfxInterface_terminalMontage', [0]),
+          ('audio_musicInterface_terminalMontage', [0]),
+        ],
+      );
+      const live = {
+        'audio_sfxInterface_terminalControlCenter',
+        'audio_musicInterface_terminalControlCenter',
+      };
+      String? lookup(String n) => live.contains(n) ? n : null;
+      ChoreInst make({required bool camel}) => ChoreInst(
+        d,
+        sceneAgent: lookup,
+        bottomScene: 'adv_terminalControlCenter.scene',
+        camelAudioInterfaces: camel,
+      );
+      expect(make(camel: true).agents.map((a) => a.sceneAgent), [
+        'audio_sfxInterface_terminalControlCenter',
+        'audio_musicInterface_terminalControlCenter',
+      ]);
+      // GameApp.exe has only the snake-case table.
+      expect(make(camel: false).agents, isEmpty);
+    });
+
     test('scene agent names come back in the scene\'s own case', () {
       final i = ChoreInst(
         data(
