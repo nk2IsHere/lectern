@@ -338,6 +338,7 @@ extension _RunnerPulled on FrameRunner {
       g.firstIndex,
       g.indexCount,
       shadow: g.ibuffer == 1,
+      scene: _warm.pulledScene,
     );
     if (found == null) return _PulledDraw.refused('not cooked');
     final (scene, batch) = found;

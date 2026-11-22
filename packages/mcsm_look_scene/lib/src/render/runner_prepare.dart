@@ -117,17 +117,19 @@ extension RunnerPrepare on FrameRunner {
         ..tag = tag
         ..warmFor = owner
         ..phase = 'warm';
+      _warm.pulledScene = tag ?? owner;
       try {
         final (_, _, setup) = _prepareOne(d, sw);
         // Its first-frame work after the warm-up's (warmSome), newest
         // first: the scene listed last is the one coming (the menu's own
         // draws wait behind a new game's first scene).
-        if (_Warm.on) _warm.queue.addFirst((d, setup));
+        if (_Warm.on) _warm.queue.addFirst((d, setup, tag ?? owner));
       } finally {
         assets
           ..tag = null
           ..warmFor = null
           ..phase = 'record';
+        _warm.pulledScene = null;
       }
       if (sw.elapsedMicroseconds >= budgetMs * 1000) break;
     }

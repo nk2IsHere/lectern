@@ -698,7 +698,9 @@ class RenderHost {
       final shown = view.bottomScene;
       if (shown != _shownOwner) {
         _shownOwner = shown;
-        runner.owners = shown == null ? 0 : _bit(shown.toLowerCase());
+        runner
+          ..owners = shown == null ? 0 : _bit(shown.toLowerCase())
+          ..shownScene = shown;
       }
     }
     _open = active;

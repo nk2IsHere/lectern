@@ -61,6 +61,9 @@ class LooseMap<K extends Object, V extends Object> {
   /// no revive: a look ahead, not a use).
   bool has(K k) => _held.containsKey(k) || _loose[k]?.target != null;
 
+  /// Whether [k] is held, without asking for it.
+  bool holds(K k) => _held.containsKey(k);
+
   V? remove(K k) {
     _loose.remove(k);
     _asked.remove(k);

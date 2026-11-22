@@ -22,8 +22,9 @@ final class _PassShape {
 }
 
 /// A draw listed ahead and made ready ([FrameRunner.prepareSome]), waiting
-/// for its first-frame work: its setup when made by record.
-typedef _Listed = (DrawPlan, _DrawSetup?);
+/// for its first-frame work: its setup when made by record, and the scene
+/// it is for.
+typedef _Listed = (DrawPlan, _DrawSetup?, String?);
 
 /// A draw waiting for its pipeline states: its setup, and whether it draws
 /// in pulled form.
@@ -69,6 +70,11 @@ final class _Warm {
   /// whether a step runs.
   final _cooked = <String>{};
   bool cookedBusy = false;
+
+  /// The scene whose draws are being made ready now, if not the one shown:
+  /// their pulled forms take their meshes from its cooked scene
+  /// (Pulled.batch).
+  String? pulledScene;
 
   /// The pipeline states made so far (pipeline, shape and state), and a
   /// tiny target per shape to make them in.
@@ -229,10 +235,10 @@ extension RunnerWarm on FrameRunner {
       // The UI's own time: an awaited read is not the frame's.
       var spentUs = 0;
       while (w.queue.isNotEmpty && spentUs < budgetMs * 1000) {
-        final (d, setup) = w.queue.removeFirst();
+        final (d, setup, scene) = w.queue.removeFirst();
         if (setup != null && _Warm.statesOn) w.ready.add((d, setup, false));
         final at = sw.elapsedMicroseconds;
-        final pulledSetup = await _pulledAhead(d);
+        final pulledSetup = await _pulledAhead(d, scene);
         spentUs += sw.elapsedMicroseconds - at;
         if (pulledSetup != null && _Warm.statesOn) {
           w.ready.add((d, pulledSetup, true));
@@ -248,7 +254,7 @@ extension RunnerWarm on FrameRunner {
   /// scene, pool and arrays (read off the frame where they can be). Null
   /// when it draws by record (its effect never drew pulled, or its form
   /// is refused).
-  Future<_DrawSetup?> _pulledAhead(DrawPlan d) async {
+  Future<_DrawSetup?> _pulledAhead(DrawPlan d, String? scene) async {
     final p = pulled;
     final g = d.geometry;
     if (p == null || g is! DrawMeshGeometry) return null;
@@ -262,8 +268,15 @@ extension RunnerWarm on FrameRunner {
       g.firstIndex,
       g.indexCount,
       shadow: g.ibuffer == 1,
+      scene: scene,
     );
-    final form = _pulledOf(d);
+    _warm.pulledScene = scene;
+    final _PulledDraw form;
+    try {
+      form = _pulledOf(d);
+    } finally {
+      _warm.pulledScene = null;
+    }
     if (form.reason != null) return null;
     return _pulledSetup(p, d);
   }

@@ -62,6 +62,10 @@ extension RunnerRelease on FrameRunner {
     pulled?._scenes.owners = m;
   }
 
+  /// The scene shown (a scene file's name): new pulled draws take their
+  /// meshes from its cooked scene first (Pulled.batch).
+  set shownScene(String? scene) => pulled?.shown = scene;
+
   // alloc-cold: a diagnostics line now and then.
   /// What the runner keeps, counted (the memory census).
   String get census {

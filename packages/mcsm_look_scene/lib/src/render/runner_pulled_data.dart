@@ -23,35 +23,68 @@ class Pulled {
   /// open scene asked for it since a close and no draw holds it.
   final _scenes = LooseMap<String, _CookedSceneGpu>();
 
-  /// Each mesh stem's cooked scene (any one: a mesh cooked into two scenes
-  /// is the same bytes in both).
-  late final Map<String, String> _sceneOf = () {
-    final out = <String, String>{};
+  /// Each mesh stem's cooked scenes, in the listing's order (a mesh cooked
+  /// into two scenes is the same bytes in both), and each cooked scene by
+  /// its lower-case name.
+  late final (Map<String, List<String>>, Map<String, String>) _cooked = () {
+    final out = <String, List<String>>{}, names = <String, String>{};
     for (final d in Directory(root).listSync().whereType<Directory>()) {
       final f = File('${d.path}/cooked.json');
       if (!f.existsSync()) continue;
       final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
       if (j['version'] != cookVersion) continue;
+      // By the URI's segments: Windows lists with backslashes.
+      final name = d.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+      names[name.toLowerCase()] = name;
       for (final stem in (j['meshes']! as Map).keys) {
-        // By the URI's segments: Windows lists with backslashes.
-        out.putIfAbsent(
-          stem as String,
-          () => d.uri.pathSegments.lastWhere((s) => s.isNotEmpty),
-        );
+        (out[stem as String] ??= []).add(name);
       }
     }
-    return out;
+    return (out, names);
   }();
 
+  /// The scene shown (RenderHost, a scene file's name): a new draw takes a
+  /// mesh cooked into it from its cooked scene before any other.
+  String? shown;
+
+  // alloc-cold: a draw's first pulled form.
+  /// Mesh [stem]'s cooked scene for a draw of [scene] (null: the scene
+  /// [shown]): that scene's own when the mesh is cooked into it, else one
+  /// already read, else the first listed. Each cooked scene holds every
+  /// pool its draws read, so the first listed (the slice's directory
+  /// order) had Beacon Town's draws read the pools of seven other scenes,
+  /// all held while it was open (331 MB of pools at the end of Ep205's
+  /// playtest route, docs/areas/perf.md "Memory over an episode").
+  String? _sceneFor(String stem, String? scene) {
+    final at = _cooked.$1[stem];
+    if (at == null) return null;
+    if (at.length == 1) return at[0];
+    for (final want in [scene, shown]) {
+      if (want == null) continue;
+      final lower = want.toLowerCase();
+      final n =
+          _cooked.$2[lower.endsWith('.scene')
+              ? lower.substring(0, lower.length - 6)
+              : lower];
+      if (n != null && at.contains(n)) return n;
+    }
+    for (final n in at) {
+      if (_scenes.holds(n)) return n;
+    }
+    return at.first;
+  }
+
   /// The batch of mesh [stem] that starts at shipped index [start] with
-  /// [count] indices, in its cooked scene, or null when not cooked.
+  /// [count] indices, in its cooked scene for a draw of [scene]
+  /// ([_sceneFor]), or null when not cooked.
   (_CookedSceneGpu, CookedBatch)? batch(
     String stem,
     int start,
     int count, {
     bool shadow = false,
+    String? scene,
   }) {
-    final name = _sceneOf[stem];
+    final name = _sceneFor(stem, scene);
     if (name == null) return null;
     final s = _scenes[name] ??= _CookedSceneGpu(
       '$root/$name',
@@ -73,7 +106,7 @@ class Pulled {
   /// inputs ask for). Whether it is all read (or has no cooked data).
   Future<bool> sceneAhead(String name) async {
     final dir = '$root/$name';
-    if (!_sceneOf.containsValue(name)) return true;
+    if (!_cooked.$2.containsValue(name)) return true;
     final s = _scenes[name];
     if (s == null) {
       final text = await File('$dir/cooked.json').readAsString();
@@ -100,18 +133,19 @@ class Pulled {
   /// Each cooked scene's next [sceneAhead] step.
   final _aheadAt = <String, int>{};
 
-  /// Reads mesh [stem]'s cooked scene, if not read, off the UI isolate's
-  /// frame (the file read on the I/O thread), and its batch's pool at
-  /// [start] for [count] indices: what [batch] and the pass read
-  /// synchronously at a scene's first frame (a cooked scene's JSON is up
-  /// to ~1 MB, a pool up to ~22 MB).
+  /// Reads mesh [stem]'s cooked scene for a draw of [scene], if not read,
+  /// off the UI isolate's frame (the file read on the I/O thread), and its
+  /// batch's pool at [start] for [count] indices: what [batch] and the
+  /// pass read synchronously at a scene's first frame (a cooked scene's
+  /// JSON is up to ~1 MB, a pool up to ~22 MB).
   Future<void> readAhead(
     String stem,
     int start,
     int count, {
     bool shadow = false,
+    String? scene,
   }) async {
-    final name = _sceneOf[stem];
+    final name = _sceneFor(stem, scene);
     if (name == null) return;
     if (_scenes[name] == null) {
       final text = await File('$root/$name/cooked.json').readAsString();
@@ -121,7 +155,7 @@ class Pulled {
         shaders.index,
       );
     }
-    final found = batch(stem, start, count, shadow: shadow);
+    final found = batch(stem, start, count, shadow: shadow, scene: scene);
     if (found == null) return;
     final (s, b) = found;
     await s.poolAhead(b.pool);
