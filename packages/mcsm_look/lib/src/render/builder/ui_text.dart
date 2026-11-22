@@ -121,6 +121,7 @@ UiTextDraws? uiTextDraws(BuildFrame u, SceneAgent a, {bool inScene = false}) {
   if (keep.holds(u, a)) return keep.again(u);
   final warned = u.context.warnings.length;
   _placedWorld = false;
+  _placedBiased = false;
   final made = _textDraws(u, a, inScene);
   // A text that warned is made again each frame, so it warns each frame.
   if (u.context.warnings.length == warned) {
@@ -150,6 +151,11 @@ final class _TextKeep {
   /// and only its depth follows the camera, from its [anchor] (perf: a
   /// scene's signs were made again each frame the camera moved).
   bool inWorld = false;
+
+  /// Drawn through the depth-biased camera (a 3D scene's depth-tested
+  /// text): that role, not the plain camera's, needs this frame's bytes
+  /// when the draws are given again.
+  bool biased = false;
   final anchor = Float64List(3);
 
   bool holds(BuildFrame u, SceneAgent a) {
@@ -189,6 +195,7 @@ final class _TextKeep {
     height = u.view.height;
     draws = d;
     inWorld = _placedWorld;
+    biased = _placedBiased;
     anchor.setAll(0, _anchor);
   }
 
@@ -196,7 +203,10 @@ final class _TextKeep {
   UiTextDraws? again(BuildFrame u) {
     final d = draws;
     if (d != null && inWorld) {
-      u.cameraRole();
+      // The role the kept draws bind gets this frame's camera: without it
+      // the biased one had none after the text's first frame, and the
+      // peek's "Stay in Beacontown" (Ep205 #43) drew nowhere.
+      biased ? _depthBiasedCameraRole(u) : u.cameraRole();
       d.depth = _viewDepth(u, anchor[0], anchor[1], anchor[2]);
     }
     final screens = u.context.screens;
@@ -466,6 +476,7 @@ DrawPlan _kept(BuildFrame u, DrawPlan d) =>
   final np = p.nonProportional;
   if (p.orientation != 0) {
     _placedWorld = true;
+    _placedBiased = biased;
     _anchor
       ..[0] = ax
       ..[1] = ay
@@ -512,9 +523,10 @@ double _viewDepth(BuildFrame u, double ax, double ay, double az) {
   return ax * vp[3] + ay * vp[7] + az * vp[11] + vp[15];
 }
 
-/// The last [_placement]'s anchor and whether it placed a world text
+/// The last [_placement]'s anchor, whether it placed a world text and
+/// whether through the depth-biased camera
 /// ([_TextKeep.take] reads them after the text's draws are made).
-var _placedWorld = false;
+var _placedWorld = false, _placedBiased = false;
 final _anchor = Float64List(3);
 
 /// `Text Reference Screen Size`'s height, S2's default 1080. [ORACLE2 first
