@@ -256,23 +256,29 @@ Future<Node> loadSlice(
 Future<(SceneDocument, int)> _composeOnWorker(
   String fscenePath,
   bool prefabs,
-) =>
-    // At utility QoS: a scene preloaded during play parses on the
-    // efficiency cores.
-    Isolate.run(() async {
-      final qos = lowerThreadQos();
-      try {
-        return await _compose(fscenePath, prefabs);
-      } finally {
-        restoreThreadQos(qos);
-      }
-    }, debugName: 'fscene compose');
+) => Isolate.run(
+  () => _compose(fscenePath, prefabs),
+  debugName: 'fscene compose',
+);
+
+/// [parse] in the background role: a scene preloaded during play parses off
+/// the frame's threads. Lowered and restored around synchronous work only:
+/// after an await the isolate may run on another pool thread, which the
+/// restore would then set while the lowered one stayed low.
+T _parse<T>(T Function() parse) {
+  final prev = lowerThreadQos();
+  try {
+    return parse();
+  } finally {
+    restoreThreadQos(prev);
+  }
+}
 
 /// [fscenePath]'s document with every prefab instance composed from its
 /// GLB (an empty document each without [prefabs]), and the number of
 /// prefab GLBs loaded.
 Future<(SceneDocument, int)> _compose(String fscenePath, bool prefabs) async {
-  final doc = readFscene(utf8.decode(_read(fscenePath, 'scene')));
+  final doc = _parse(() => readFscene(utf8.decode(_read(fscenePath, 'scene'))));
   final dir = dirOf(fscenePath);
   var glbs = 0;
   // Without prefabs every instance composes from an empty document, so each
@@ -286,7 +292,7 @@ Future<(SceneDocument, int)> _compose(String fscenePath, bool prefabs) async {
       load: (ref) async {
         if (!prefabs) return SceneDocument();
         glbs++;
-        return glbDocument(joinPath(dir, ref.key));
+        return _parse(() => glbDocument(joinPath(dir, ref.key)));
       },
     );
     // A texture key that isn't on disk is served black by [FileAssetBundle]
