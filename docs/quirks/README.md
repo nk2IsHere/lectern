@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-174 entries.
+175 entries.
 
 ## ep101
 
@@ -214,6 +214,12 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep204-admin-cabin-radar-sit-snap](Q-ep204-admin-cabin-radar-sit-snap.md) | faithful | Ep204 adv_underneathAdminCabin, env_underneathAdminCabin_use_radarExterior_2 at the end of env_underneathAdminCabin_bg_groupDisperses_1 | Radar's seated body turns 5° in one frame while Jesse talks to him outside the Admin Cabin |
 | [Q-ep204-next-time-on-temple-mix](Q-ep204-next-time-on-temple-mix.md) | faithful | Ep204 adv_nextTimeOnMC204, env_nextTimeOn_cs_nextTimeOn_1 | Next Time On's music and sounds sound muffled |
 
+## ep205
+
+| Id | Kind | Where | What |
+|---|---|---|---|
+| [Q-ep205-crowd-colossus-eyes-drive-nothing](Q-ep205-crowd-colossus-eyes-drive-nothing.md) | faithful | Ep205 adv_towerTwisted (GenericFemale02–07, GenericMale02–08), adv_towerOfficeTwisted (BeaconPerson1–20), adv_beaconTownTwisted (BeaconPerson9–13 and 25–30, RivalPerson1), adv_terminalControlCenter (Colossus01–04, ColossusGlitch) | The crowd's and the colossi's eye and face idles drive no agent |
+
 ## anim
 
 | Id | Kind | Where | What |
@@ -227,7 +233,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | Id | Kind | Where | What |
 |---|---|---|---|
 | [Q-audio-dialogue-level](Q-audio-dialogue-level.md) | enhancement | Dialogue level against ambience and effects (e.g. Ep105 adv_newWorld, adv_skylandTownDestroyed) | Dialogue sits quiet against ambience and effects in some scenes |
-| [Q-audio-events-outside-episode-banks](Q-audio-events-outside-episode-banks.md) | faithful | Ep203 adv_prisonCellXara (cs_separated_1's two Prismarine stingers), adv_prisonMushRoom (drag_2); Ep204 adv_underneathFredTown (Kent's MUS_HowBright_132_Interior_A); Ep203–204 Nurm's NV_Nurm_Running_alt*; 14 chore sound resources (the maze's outerRing_11, the zombie mine, Fred Town's Blocco and bone, the key art and account chores) | Sounds the episodes name that live only in another episode's banks, or in none, play nothing |
+| [Q-audio-events-outside-episode-banks](Q-audio-events-outside-episode-banks.md) | faithful | Ep203 adv_prisonCellXara (cs_separated_1's two Prismarine stingers), adv_prisonMushRoom (drag_2); Ep204 adv_underneathFredTown (Kent's MUS_HowBright_132_Interior_A); Ep203–204 Nurm's NV_Nurm_Running_alt*; 14 chore sound resources (the maze's outerRing_11, the zombie mine, Fred Town's Blocco and bone, the key art and account chores); Ep205 adv_terminalControlCenter, the colossi's footsteps | Sounds the episodes name that live only in another episode's banks, or in none, play nothing |
 | [Q-audio-orphan-music-across-scenes](Q-audio-orphan-music-across-scenes.md) | faithful | Scene changes with music playing (e.g. Ep105 throne room night into adv_newWorld) | A scene's music plays on after the scene closes until the next scene starts its own |
 
 ## dialog
