@@ -816,9 +816,14 @@ class GameSession implements SceneHooks {
     musicDrift.removeWhere((d) => d.toLowerCase() == s.name.toLowerCase());
     flush();
     // A shown scene's close: the clips no scene asked for since the last
-    // one go (SliceIndex.loosenClips), so a long episode does not keep
-    // every clip it played.
-    if (slice.isEpisode && isHosted3d(slice, s.name)) slice.loosenClips();
+    // one go (SliceIndex.loosenClips), and the lookahead's prefetches from
+    // before it the game never asked for (Preloader.dropStale), so a long
+    // episode does not keep every clip it played or every branch it
+    // passed by.
+    if (slice.isEpisode && isHosted3d(slice, s.name)) {
+      slice.loosenClips();
+      preloader?.dropStale();
+    }
   }
 
   @override

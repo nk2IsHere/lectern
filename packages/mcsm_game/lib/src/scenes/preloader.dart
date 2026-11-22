@@ -324,6 +324,39 @@ class Preloader {
     _ahead.remove(id);
   }
 
+  // alloc-cold: once per scene close.
+  /// A shown scene closed (SliceIndex.loosenClips counted it): what the
+  /// lookahead prefetched before the close before and the game never asked
+  /// for goes (a closed scene's dialogs' branches not taken; within a scene
+  /// an ended dialog's stay, as it often runs again), but pinned chores and
+  /// what a live lookahead or a pinned chore not played yet reaches. How
+  /// many went.
+  int dropStale() {
+    final stale = slice.unusedBefore(slice.closeCount - 1);
+    if (stale.isEmpty) return 0;
+    final keep = <String>{};
+    for (final s in _ahead.values) {
+      for (final k in s) {
+        _chain(k, keep);
+      }
+    }
+    for (final k in _pinned) {
+      if (slice.isUnused('chore', k)) _chain(k, keep);
+    }
+    var n = 0;
+    for (final item in stale) {
+      if (keep.contains(item)) continue;
+      final space = item.indexOf(' ');
+      final kind = item.substring(0, space), key = item.substring(space + 1);
+      if (kind == 'chore' && _pinned.contains(key)) continue;
+      if (!slice.evict(kind, key)) continue;
+      n++;
+      evicted++;
+      if (kind == 'chore') _seen.remove(key);
+    }
+    return n;
+  }
+
   /// Frees the [dropped] lookahead chores and what they chained, keeping
   /// anything the game used (the slice never drops those), anything pinned
   /// and anything a live lookahead (or a pinned chore not played yet)

@@ -387,6 +387,22 @@ void main() {
       expect(s.unusedBytes, 0);
     });
 
+    // A closed scene's prefetches the game never asked for are listed for
+    // the preloader to drop once a close has passed since they were made.
+    test('prefetches not asked for are listed by the close they came '
+        'before', () async {
+      slice();
+      final s = SliceIndex(dir.path)..jobs = JobPool(workers: 2);
+      await s.prefetchChore('a.chore');
+      expect(s.closeCount, 0);
+      expect(s.unusedBefore(0), isEmpty);
+      s.loosenClips();
+      expect(s.unusedBefore(s.closeCount), ['chore a.chore']);
+      expect(s.unusedBefore(s.closeCount - 1), isEmpty);
+      s.chore('a.chore');
+      expect(s.unusedBefore(s.closeCount), isEmpty, reason: 'asked for');
+    });
+
     test(
       'a sync request while in flight loads in place (a hitch once warm) '
       'and the late worker result does not replace it (Review Focus 1)',

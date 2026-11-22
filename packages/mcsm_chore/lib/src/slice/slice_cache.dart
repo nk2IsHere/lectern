@@ -5,8 +5,11 @@ part of 'slice_index.dart';
 extension SliceIndexCache on SliceIndex {
   void _used(String kind, String key) {
     if (_unused.isEmpty) return;
-    final b = _unused.remove('$kind $key');
-    if (b != null) unusedBytes -= b;
+    final id = '$kind $key';
+    final b = _unused.remove(id);
+    if (b == null) return;
+    unusedBytes -= b;
+    _unusedAt.remove(id);
   }
 
   /// Drops the prefetched [kind] (`chore`, `clip`) entry [key] (as
@@ -19,6 +22,7 @@ extension SliceIndexCache on SliceIndex {
     if (_inflight.containsKey(id)) return _dropped.add(id);
     final b = _unused.remove(id);
     if (b == null) return false;
+    _unusedAt.remove(id);
     unusedBytes -= b;
     (kind == 'chore' ? _chores : _clips).remove(key);
     return true;
@@ -107,6 +111,7 @@ extension SliceIndexCache on SliceIndex {
             cache[key] = r;
             final bytes = _bytes(path);
             _unused[id] = bytes;
+            _unusedAt[id] = _clipEpoch;
             unusedBytes += bytes;
             onPrefetched?.call(kind, key, r is ChoreData ? r : null, priority);
           },
@@ -304,11 +309,11 @@ extension SliceIndexCache on SliceIndex {
     return c;
   }
 
+  // alloc-cold: once per scene close.
   /// A shown 3D scene closed: the clips the game has not asked for since
   /// the close before are let go (held weakly: [_looseClips]), as the exe
   /// lets a closed scene's animations go; prefetched ones not asked for yet
   /// stay (the preloader's). How many.
-  // alloc-cold: once per scene close.
   int loosenClips() {
     _looseClips.removeWhere((_, w) => w.target == null);
     final since = _clipEpoch++;
@@ -323,6 +328,17 @@ extension SliceIndexCache on SliceIndex {
     });
     return n;
   }
+
+  /// Shown-scene closes so far ([loosenClips] counts them).
+  int get closeCount => _clipEpoch;
+
+  // alloc-cold: once per scene close.
+  /// The prefetched entries the game has not asked for (`<kind> <key>`,
+  /// as [evict] takes them) prefetched before close [count].
+  List<String> unusedBefore(int count) => [
+    for (final MapEntry(:key, :value) in _unusedAt.entries)
+      if (value < count) key,
+  ];
 
   /// [file]'s chore if it is loaded (never loads; the preloader's audio
   /// asks of chores already parsed).

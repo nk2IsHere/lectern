@@ -236,8 +236,8 @@ class SliceIndex {
   final _clipAsked = <String, int>{};
   int _clipEpoch = 0;
 
-  /// Its caches' sizes, for the player's memory census (MCSM_MEM_LOG).
   // alloc-cold: a diagnostics line now and then.
+  /// Its caches' sizes, for the player's memory census (MCSM_MEM_LOG).
   String get census =>
       'chores ${_chores.length}, clips ${_clips.length} (+${_looseClips.length} '
       'let go), skeletons '
@@ -272,6 +272,10 @@ class SliceIndex {
   /// their file's bytes): what [evict] may drop. A synchronous getter's
   /// answer is the game's from then on and is never dropped.
   final _unused = <String, int>{};
+
+  /// Each [_unused] entry's prefetch, by the shown-scene close count then
+  /// ([unusedBefore]).
+  final _unusedAt = <String, int>{};
 
   /// The bytes of the files behind the [_unused] entries (the preload
   /// budget's measure).
