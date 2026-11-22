@@ -412,8 +412,16 @@ class PlanWriter {
     _int(tagBytes);
     _int(_bytes.length);
     // The reader gets the bytes as they are now: a port's send copies
-    // them, else a copy goes here.
-    _bytes.add(sentThroughPort ? b : Uint8List.fromList(b));
+    // them, else a copy goes here. A view crosses a port with the whole
+    // buffer it views (the VM copies the backing store, and the reader's
+    // view keeps it), so a view of part of a buffer goes as a copy of its
+    // own bytes: the skinning's sources and scratch-built blocks had sent
+    // their whole buffers, MBs a frame of old-space garbage on the UI.
+    _bytes.add(
+      sentThroughPort && b.lengthInBytes == b.buffer.lengthInBytes
+          ? b
+          : Uint8List.fromList(b),
+    );
     _keepBlock(b, _hash(b), b.length);
   }
 
