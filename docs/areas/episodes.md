@@ -67,4 +67,5 @@ This page holds the live table and the per-episode facts that are not format fac
 ## Open items
 
 - Routes past the free walks are recorded by the corpus, not written by hand; the hand-written routes stop at Ep103's Wool World.
+- Ep108 Snowy Village Palace, `cs_Enter_9` 0.5 s (the debug start at 1/30 s): Jesse's right upper arm hangs further out than in GameApp.exe's frame, uncovering the red of his tunic, steady over the frames around it (`$MCSM_DATA/evidence/s1sweep2/sbs/e108_palace_near.png`); not yet traced to a joint.
 - Faithful snaps and pops are listed as quirks; the smooth-transitions mod would ease them ([goals](../memory/goals.md)).
