@@ -43,6 +43,7 @@ part 'tt_kept.dart';
 part 'tt_outline_plan.dart';
 part 'tt_particle_plan.dart';
 part 'tt_post_plan.dart';
+part 'tt_render_textures.dart';
 part 'tt_shadow_plan.dart';
 part 'tt_text_plan.dart';
 part 'tt_textures.dart';
@@ -84,14 +85,16 @@ class TtFrameBuilder {
 
   /// The tag on the targets of the scenes being built: none at the view's
   /// size, `@w` at a render scale's work size, so the 3D scenes and the UI
-  /// scenes after them (the view's size) share no target in a frame.
+  /// scenes after them (the view's size) share no target in a frame, and
+  /// `@rtt<w>x<h>` for a render texture's view (tt_render_textures.dart).
   String _tag = '';
 
   /// The target [name] of the scenes being built.
-  String _n(String name) =>
+  String _n(String name) => _tag.isEmpty
+      ? name
       // alloc: once per target name and tag
-      _tag.isEmpty ? name : _tagged[name] ??= '$name$_tag';
-  final _tagged = <String, String>{};
+      : (_tagged[_tag] ??= {})[name] ??= '$name$_tag';
+  final _tagged = <String, Map<String, String>>{};
 
   /// The target [name] of the scenes being built as a texture, one object
   /// per target.
@@ -105,9 +108,11 @@ class TtFrameBuilder {
 
   /// [plain] (an attachment on a target by its plain name) on the target
   /// of the scenes being built.
-  Attachment _on(Attachment plain) =>
-      _tag.isEmpty ? plain : _onTagged[plain] ??= _retarget(plain);
-  final _onTagged = HashMap<Attachment, Attachment>.identity();
+  Attachment _on(Attachment plain) => _tag.isEmpty
+      ? plain
+      // alloc: once per tag
+      : (_onTagged[_tag] ??= HashMap.identity())[plain] ??= _retarget(plain);
+  final _onTagged = <String, HashMap<Attachment, Attachment>>{};
 
   // alloc: once per attachment at a render scale
   Attachment _retarget(Attachment a) => Attachment(
@@ -178,7 +183,8 @@ class TtFrameBuilder {
   /// (allocated once; the kept draws compare them by identity first).
   final _states = <(bool, bool, bool, DrawBlend), DrawState>{};
   final _samplers = Expando<Map<int, SamplerState>>();
-  final _textureMaps = Expando<Map<TextureRef, Map<String, TextureRef>>>();
+  final _textureMapsBy =
+      <String, Expando<Map<TextureRef, Map<String, TextureRef>>>>{};
   List<double> get _viewport =>
       _viewportOf.$1 == width && _viewportOf.$2 == height
       ? _viewportOf.$3
@@ -203,9 +209,13 @@ class TtFrameBuilder {
     blends: [_blend(kind)],
   );
 
-  /// A set's textures with [diffuse] (its own or a swap).
+  /// A set's textures with [diffuse] (its own, a swap or a render texture),
+  /// one map per target tag: the shadow passes bind each view's occlusion
+  /// buffer into it (tt_shadow_plan.dart), so views of other sizes in a
+  /// frame (a render texture's, a render scale's) keep their own.
   Map<String, TextureRef> _texturesOf(TtMaterial tt, TextureRef diffuse) =>
-      (_textureMaps[tt] ??= {})[diffuse] ??= {
+      // alloc: once per tag
+      ((_textureMapsBy[_tag] ??= Expando())[tt] ??= {})[diffuse] ??= {
         'diffuse_map': diffuse,
         'light_map': _file(tt.lightmap),
         'emissive_map': _file(tt.emissive),
@@ -213,9 +223,38 @@ class TtFrameBuilder {
         'tt_occlusion': _black,
       };
 
-  /// Each agent's sets, bounds and draws as last made, by agent and look
-  /// frame (tt_agent_draws.dart).
-  final _agentMemos = <(String, LookFrame), _AgentMemo>{};
+  /// Each agent's sets, bounds and draws as last made, by agent, look frame
+  /// and view (tt_agent_draws.dart): a scene's render textures draw it from
+  /// other cameras in the same frame.
+  final _agentMemos = <(String, LookFrame, String), _AgentMemo>{};
+
+  /// The label of the view being built (its main pass's).
+  String _view = 'main';
+
+  /// The render texture whose view is being built, or null
+  /// (tt_render_textures.dart).
+  _RenderTexture? _rtt;
+
+  /// The render textures of the scene being built: those its shown draws
+  /// sample, in the order they first do, then the rest of its agents'.
+  final _rttWanted = <_RenderTexture>[];
+
+  /// Every render texture by `agent|stem` (lower-case stem), and by look and
+  /// material the one a set samples (null: none).
+  final _renderTextures = <String, _RenderTexture>{};
+  final _rttOf = Expando<HashMap<TtMaterial, _RenderTexture?>>();
+  final _rttsOn = Expando<List<_RenderTexture>>();
+  final _materialsBy = Expando<List<TtMaterial>>();
+
+  /// A render texture view's target tag by its size.
+  final _rttTags = <(int, int), String>{};
+
+  /// The window's width over its height (the view's size before a render
+  /// scale): a render camera's aspect when its own is 0.
+  double _windowAspect = 16 / 9;
+
+  /// What the builder could not draw as the game asks, each message once.
+  final warnings = <String>{};
 
   /// Whether [a] and [b] hold the same bits (−0 is not 0 here: what is
   /// made from them is reused only when it would come out the same).
@@ -244,13 +283,13 @@ class TtFrameBuilder {
 
   /// The agents a camera's `Exclude Agents` [names] name among [source]'s
   /// (namesAgent: a name, or the Symbol's hex), resolved once per key value
-  /// and agent list.
+  /// and agent count: a frame's views (the shown camera's and its render
+  /// textures' cameras) each keep theirs.
   Set<String> _excluded(List<String> names, FrameSource source) {
     if (names.isEmpty) return const {};
     final agents = source.agents;
-    if (identical(names, _excludeKey) && agents.length == _excludeCount) {
-      return _excludeNames;
-    }
+    final had = _excludedBy[names];
+    if (had != null && had.$1 == agents.length) return had.$2;
     // alloc: once per camera's set (the agents it names, resolved once)
     final out = <String>{};
     for (final n in names) {
@@ -258,14 +297,11 @@ class TtFrameBuilder {
         if (namesAgent(n, a.name)) out.add(a.name);
       }
     }
-    _excludeKey = names;
-    _excludeCount = agents.length;
-    return _excludeNames = out;
+    _excludedBy[names] = (agents.length, out);
+    return out;
   }
 
-  Object? _excludeKey;
-  var _excludeCount = -1;
-  Set<String> _excludeNames = const {};
+  final _excludedBy = Expando<(int, Set<String>)>();
 
   /// This scene's view frustum and shadow-casting lights (_scenePasses).
   Frustum _frustum = Frustum();
@@ -288,7 +324,8 @@ class TtFrameBuilder {
   /// pass and display chain; null without a camera, or for a [view] (a
   /// scene drawn over the frame, cleared transparent) that draws nothing.
   /// A [ui] scene takes the look's simple path: no glow and no depth of
-  /// field.
+  /// field. The scene's render textures this frame draw first
+  /// (tt_render_textures.dart).
   List<PassPlan>? _scenePasses(
     FrameSource source,
     LookFrame frame,
@@ -300,11 +337,23 @@ class TtFrameBuilder {
   }) {
     final cam = source.camera;
     if (cam == null) return null;
-    frame.refresh();
-    final aaRun = _aaStep(frame.scene);
+    // A render texture's view (_rtt) draws the scene this call's caller
+    // has refreshed, lit and placed, and steps no anti-aliasing run.
+    final rtt = _rtt;
+    if (rtt == null) {
+      frame.refresh();
+      for (final t in _rttWanted) {
+        t
+          ..shown = false
+          ..listed = false;
+      }
+      _rttWanted.clear();
+    }
+    final aaRun = rtt == null && _aaStep(frame.scene);
+    _view = label;
     final agents = {for (final a in source.agents) a.name.toLowerCase(): a};
     // The lights take their agents' placement (LookBinding.update).
-    for (final l in frame.lights) {
+    for (final l in rtt == null ? frame.lights : const <TtLight>[]) {
       final a = agents[l.name.toLowerCase()];
       if (a == null) continue;
       final q = Quaternion(
@@ -318,21 +367,29 @@ class TtFrameBuilder {
         ..rotation = q
         ..direction = exeRotate(q, Vector3(0, 0, 1));
     }
-    final camAgent = agents[cam.agent.toLowerCase()];
-    final world = camAgent?.world ?? _compose(cam.position, cam.rotation);
-    final camera = TtCamera(
-      world,
-      fovDegrees: cam.fovDegrees,
-      near: cam.near,
-      far: cam.far,
-      width: width,
-      height: height,
-    );
+    final TtCamera camera;
+    if (rtt != null) {
+      camera = _rttCamera(rtt, frame, agents);
+    } else {
+      final camAgent = agents[cam.agent.toLowerCase()];
+      final world = camAgent?.world ?? _compose(cam.position, cam.rotation);
+      camera = TtCamera(
+        world,
+        fovDegrees: cam.fovDegrees,
+        near: cam.near,
+        far: cam.far,
+        width: width,
+        height: height,
+      );
+    }
     double readNum(String key, double d) =>
         switch (frame.valueOf(cam.agent, key)) {
           final num n => n.toDouble(),
           _ => d,
         };
+    // The shown camera's exposure and FX Color in a render texture's view
+    // too: only the active camera pushes them into the scene
+    // (formats/telltale/visual/materials.md "FX Color stays the scene's").
     final exposure = libm.dpow(2, readNum('Exposure', 0));
     final plane = colorPlane(
       frame.scene,
@@ -358,7 +415,10 @@ class TtFrameBuilder {
       ...shadowLights(frame.lights),
       ...mapShadowLights(frame.lights),
     ];
-    final excluded = _excluded(frame.agent(cam.agent).excludeAgents, source);
+    final excluded = _excluded(
+      frame.agent(rtt?.view ?? cam.agent).excludeAgents,
+      source,
+    );
     for (final a in source.agents) {
       if (!a.visible || a.meshes.isEmpty) continue;
       _agentDraws(
@@ -397,35 +457,42 @@ class TtFrameBuilder {
         width,
         height,
         'D32_FLOAT_S8X24_UINT',
-      )
-      ..[_n(output)] ??= TargetSpec(width, height, 'R8G8B8A8_UNORM');
+      );
+    if (rtt == null) {
+      targets[_n(output)] ??= TargetSpec(width, height, 'R8G8B8A8_UNORM');
+    }
     final shadows = _shadowPasses(shadowAgents, frame, camera, targets);
     // The occlusion pass draws the opaque depth prepass (into `depth`, which
     // the main pass leaves for the glow mask).
     final prepass = shadows.any((p) => p.name == 'occlusion');
-    return [
+    final main = RenderPassPlan(
+      label,
+      [
+        // A view keeps what it leaves undrawn transparent: the frame shows
+        // through (premultiplied, as the look's layers composite); a render
+        // texture's starts from its Render Clear Color.
+        Attachment(
+          _n('hdr'),
+          clear: rtt?.clear ?? (view ? const [0, 0, 0, 0] : const [0, 0, 0, 1]),
+        ),
+      ],
+      _on(const Attachment('scene_depth', clearDepth: 1, clearStencil: 0)),
+      [
+        ...draws,
+        // Back to front by the look's sort key (Render Layer, then the
+        // agent's view depth, then the set).
+        for (final (_, d) in translucent..sort((a, b) => a.$1.compareTo(b.$1)))
+          d,
+        ...particles,
+      ],
+    );
+    // A render texture takes the main passes alone: no glow, depth of field,
+    // PostColor or anti-aliasing (formats/telltale/visual/materials.md
+    // "Passes"), its picture resolved into its own target.
+    if (rtt != null) return [...shadows, main, _rttResolve(rtt)];
+    final passes = [
       ...shadows,
-      RenderPassPlan(
-        label,
-        [
-          // A view keeps what it leaves undrawn transparent: the frame
-          // shows through (premultiplied, as the look's layers composite).
-          Attachment(
-            _n('hdr'),
-            clear: view ? const [0, 0, 0, 0] : const [0, 0, 0, 1],
-          ),
-        ],
-        _on(const Attachment('scene_depth', clearDepth: 1, clearStencil: 0)),
-        [
-          ...draws,
-          // Back to front by the look's sort key (Render Layer, then the
-          // agent's view depth, then the set).
-          for (final (_, d)
-              in translucent..sort((a, b) => a.$1.compareTo(b.$1)))
-            d,
-          ...particles,
-        ],
-      ),
+      main,
       ..._displayPasses(
         frame,
         glowSets,
@@ -440,6 +507,10 @@ class TtFrameBuilder {
         prepass: prepass,
       ),
     ];
+    // The scene's render textures before its own view, as the exe renders
+    // them (materials.md "Render").
+    final textures = _renderTexturePasses(source, frame, targets);
+    return textures.isEmpty ? passes : [...textures, ...passes];
   }
 
   /// The TtMesh programs for a draw of [kind]: opaque, alpha blend (with

@@ -334,8 +334,9 @@ class TextureRenderKeys {
     required this.clearColor,
   });
 
-  /// The camera agent (name, or Symbol hex when the slice has no name).
-  final String camera;
+  /// The camera agent (name, or Symbol hex when the slice has no name);
+  /// null: unset or cleared.
+  final String? camera;
 
   /// The scene it renders (name or Symbol hex); null: unset.
   final String? scene;

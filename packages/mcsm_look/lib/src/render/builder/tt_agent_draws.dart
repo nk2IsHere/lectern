@@ -28,7 +28,7 @@ extension _TtAgentDraws on TtFrameBuilder {
     );
     // An unskinned agent whose look, textures and place are last frame's
     // has last frame's sets and bounds (_AgentMemo).
-    final memoKey = (a.name, frame);
+    final memoKey = (a.name, frame, _view);
     final memo = _agentMemos[memoKey];
     final still =
         memo != null &&
@@ -156,7 +156,12 @@ extension _TtAgentDraws on TtFrameBuilder {
           frame.probes == null || !frame.scene.lightEnvEnabled || !look.lightEnv
           ? null
           : lightEnvPoint ??= TtFrameBuilder._lightEnvPoint(a, look, scale);
-      final l = solved[o] = frame.solve(o, lightEnvPoint: p);
+      // A render texture's view takes the lighting the scene's own view
+      // solved this frame: the solve steps the slot-0 hysteresis, once a
+      // frame (tt_render_textures.dart).
+      final l = solved[o] = _rtt != null
+          ? o.lighting ?? frame.solve(o, lightEnvPoint: p)
+          : frame.solve(o, lightEnvPoint: p);
       lighting[o] = packLighting(l);
     }
     // Out of the view (no object's sphere, a skinned one's half again,
@@ -235,6 +240,7 @@ extension _TtAgentDraws on TtFrameBuilder {
         }
         memo.lit = lit;
       }
+      d.rtts.forEach(_wantRenderTexture);
       out.addAll(d.out);
       translucent.addAll(d.translucent);
       glowSets.addAll(d.glow);
@@ -244,6 +250,7 @@ extension _TtAgentDraws on TtFrameBuilder {
     }
     final out0 = out.length, tr0 = translucent.length, gl0 = glowSets.length;
     final paramsOf = <_SetParams>[];
+    final rtts = <_RenderTexture>[];
     final caster = _ShadowAgent(
       look,
       _casterCorners(a, scale, [
@@ -359,6 +366,13 @@ extension _TtAgentDraws on TtFrameBuilder {
         specOn: specOn,
       ));
       final paramBytes = params.buffer.asUint8List();
+      // A shown instance with a Render Camera samples its camera's picture
+      // this frame (tt_render_textures.dart).
+      final rtt = inView ? _renderTextureOf(a.name, look, tt) : null;
+      if (rtt != null) {
+        rtts.add(rtt);
+        _wantRenderTexture(rtt);
+      }
       final plan = (
         DrawPlan(
           label: '${a.name}/$mesh',
@@ -376,7 +390,7 @@ extension _TtAgentDraws on TtFrameBuilder {
           vertexResources: vertexOf(prim, tt, paramBytes),
           pixelResources: StageResources(
             blocks: {'ViewInfo': viewInfo, 'MaterialParams': paramBytes},
-            textures: _texturesOf(tt, _diffuseOf(a, look, tt)),
+            textures: _texturesOf(tt, rtt?.texture ?? _diffuseOf(a, look, tt)),
             samplers: _samplers[tt] ??= {
               0: SamplerState(
                 minLinear: false,
@@ -507,6 +521,7 @@ extension _TtAgentDraws on TtFrameBuilder {
               glow: glowSets.sublist(gl0),
               caster: caster,
               params: paramsOf,
+              rtts: rtts,
             ),
     );
   }
@@ -554,6 +569,8 @@ final class _AgentMemo {
     List<_GlowSet> glow,
     _ShadowAgent caster,
     List<_SetParams> params,
+    // The render textures its draws sample.
+    List<_RenderTexture> rtts,
   })?
   draws;
 }

@@ -300,4 +300,5 @@ Future<void> ttRoutePlan(List<String> args) async {
     't ${g.runtime.time.toStringAsFixed(3)}: ${source.camera?.agent}, '
     '$mainDraws main draws, ${builder.width}x${builder.height} → $out',
   );
+  builder.warnings.forEach(stdout.writeln);
 }

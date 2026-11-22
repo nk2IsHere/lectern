@@ -195,37 +195,45 @@ extension AgentLookTextures on AgentLook {
   }
 
   /// A texture instance's render-to-texture keys on this agent, or null
-  /// when its `<stem> - Render Camera` is unset: `- Render Scene` and
+  /// while all of them hold their defaults: `- Render Scene` and
   /// `- Render Camera` (Symbols), `- Render Size` (int, default 512) and
-  /// `- Render Clear Color` (default (0, 0, 0, 1)); the first non-default
+  /// `- Render Clear Color` (default (0, 0, 0, 1)). The first non-default
   /// value gives the instance a RenderTexture, which the frame renders with
-  /// that camera and samples in place of the texture (formats/telltale/
-  /// visual/materials.md "Render to texture and camera Exclude Agents").
+  /// that camera and samples in place of the texture, and which stays when
+  /// a chore clears its camera (formats/telltale/visual/materials.md
+  /// "Render to texture and camera Exclude Agents").
   TextureRenderKeys? textureRender(String? texture) {
     if (texture == null) return null;
     final stem = _stem(texture);
     return _render.putIfAbsent(stem, () {
-      final camera = keySymName(_v(agent, _k(stem, ' - Render Camera')));
-      if (camera == null || camera.isEmpty || camera == '0000000000000000') {
+      String? symbol(Object? v) => switch (keySymName(v)) {
+        final String n when n.isNotEmpty && n != '0000000000000000' => n,
+        _ => null,
+      };
+      final camera = symbol(_v(agent, _k(stem, ' - Render Camera')));
+      final scene = symbol(_v(agent, _k(stem, ' - Render Scene')));
+      final size = keyNum(_v(agent, _k(stem, ' - Render Size')), 512).toInt();
+      final clearColor = switch (_v(agent, _k(stem, ' - Render Clear Color'))) {
+        {
+          'r': final num r,
+          'g': final num g,
+          'b': final num b,
+          'a': final num a,
+        } =>
+          Vector4(r.toDouble(), g.toDouble(), b.toDouble(), a.toDouble()),
+        final v => keyColor(v, Vector4(0, 0, 0, 1)),
+      };
+      if (camera == null &&
+          scene == null &&
+          size == 512 &&
+          clearColor == Vector4(0, 0, 0, 1)) {
         return null;
       }
-      final scene = keySymName(_v(agent, _k(stem, ' - Render Scene')));
       return TextureRenderKeys(
         camera: camera,
-        scene: scene == null || scene.isEmpty || scene == '0000000000000000'
-            ? null
-            : scene,
-        size: keyNum(_v(agent, _k(stem, ' - Render Size')), 512).toInt(),
-        clearColor: switch (_v(agent, _k(stem, ' - Render Clear Color'))) {
-          {
-            'r': final num r,
-            'g': final num g,
-            'b': final num b,
-            'a': final num a,
-          } =>
-            Vector4(r.toDouble(), g.toDouble(), b.toDouble(), a.toDouble()),
-          final v => keyColor(v, Vector4(0, 0, 0, 1)),
-        },
+        scene: scene,
+        size: size,
+        clearColor: clearColor,
       );
     });
   }

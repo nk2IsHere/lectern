@@ -7,7 +7,8 @@ import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
 
 void main() {
-  test('a texture instance renders to texture only with a Render Camera', () {
+  test('a texture instance renders to texture from its first non-default '
+      'key on', () {
     final look = AgentLook.read(
       'fx_medallionOrderReflections',
       (a, k) => switch (k) {
@@ -21,6 +22,9 @@ void main() {
         'obj_medallionOrderGlowRed_rTex - Render Camera' => {
           r'$sym': '0000000000000000',
         },
+        // A chore's cleared camera on an instance that has a RenderTexture.
+        'ui_flat - Render Camera' => {r'$sym': '0000000000000000'},
+        'ui_flat - Render Size' => 2048,
         'ui_splitScreen - Render Size' => 2048,
         'ui_splitScreen - Render Camera' => 'cam_crossFadeB',
         'ui_splitScreen - Render Clear Color' => {
@@ -36,10 +40,15 @@ void main() {
     // The registered defaults.
     expect(blue.size, 512);
     expect(blue.clearColor, Vector4(0, 0, 0, 1));
-    expect(namesAgent(blue.camera, 'cam_renderToTexture_Blue'), isTrue);
+    expect(namesAgent(blue.camera!, 'cam_renderToTexture_Blue'), isTrue);
     expect(namesAgent(blue.scene!, 'adv_nextTimeOnMC102.scene'), isTrue);
-    // An unset (zero) camera Symbol leaves the instance its texture.
+    // Its keys all at their defaults (a zero camera Symbol is unset): the
+    // instance keeps its texture.
     expect(look.textureRender('obj_medallionOrderGlowRed_rTex.d3dtx'), isNull);
+    // A RenderTexture whose camera is cleared stays one, with no camera.
+    final flat = look.textureRender('ui_flat.d3dtx')!;
+    expect(flat.camera, isNull);
+    expect(flat.size, 2048);
     expect(look.textureRender('obj_medallionOrder.d3dtx'), isNull);
     final split = look.textureRender('ui_splitScreen')!;
     expect(split.camera, 'cam_crossFadeB');
@@ -82,7 +91,7 @@ void main() {
           'obj_medallionOrderGlow${c[0].toUpperCase()}${c.substring(1)}'
           '_rTex.d3dtx',
         )!;
-        expect(namesAgent(k.camera, 'cam_renderToTexture_$c'), isTrue);
+        expect(namesAgent(k.camera!, 'cam_renderToTexture_$c'), isTrue);
         expect(namesAgent(k.scene!, 'adv_nextTimeOnMC102.scene'), isTrue);
         expect(k.size, 512);
       }

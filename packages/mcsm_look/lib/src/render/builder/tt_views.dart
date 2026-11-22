@@ -36,6 +36,7 @@ extension _TtViews on TtFrameBuilder {
     // targets of their own, their picture is scaled up into the back
     // buffer, and the UI scenes draw over it at the view's pixels.
     final viewWidth = width, viewHeight = height;
+    _windowAspect = viewWidth / viewHeight;
     final scale = _scaleOf(source);
     var work = scale < RenderPrefs.renderScaleFull;
     void leaveWork({required bool drawn}) {
