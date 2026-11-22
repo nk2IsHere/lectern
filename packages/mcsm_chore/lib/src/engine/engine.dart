@@ -641,8 +641,16 @@ class ChoreEngine {
   /// absolute value, before the additive layer), by lower-cased agent name.
   final _current = <String, _Current>{};
 
-  /// The agent was destroyed: a new agent of that name starts at rest.
+  /// The agent was destroyed: a new agent of that name starts at rest, and
+  /// its mixer goes with it, so it is no longer finished as undriven each
+  /// frame. A name kept in [_driven] in another case would finish the next
+  /// same-named agent twice a frame into its one [_Current] (Ep203's maze
+  /// `IronGolemPrison` and the mush room's `ironGolemPrison`): its two
+  /// alternating pose lists then end each frame on the same one, so the
+  /// replica, which takes a pose when its map changes, keeps the first.
   void forgetAgent(String agent) {
+    final key = lowerName(agent);
+    _driven.removeWhere((k) => lowerName(k) == key);
     _current.remove(lowerName(agent));
     _last.removeWhere((k, _) => lowerName(k) == lowerName(agent));
     _keptStates.removeWhere((k, _) => lowerName(k) == lowerName(agent));

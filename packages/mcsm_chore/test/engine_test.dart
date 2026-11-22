@@ -113,7 +113,45 @@ void main() {
       ..advance(1)
       ..advance(1 / 30)
       ..forgetAgent('JESSE');
-    expect(e.evaluate()['Jesse']!.pose['head']!.translation.x, 0);
+    // Its mixer went with it: no state until a chore drives the name again.
+    expect(e.evaluate().containsKey('Jesse'), isFalse);
+  });
+
+  test('a forgotten name in another case is not finished beside the new '
+      'agent', () {
+    fx
+      ..clip('a', x: 3)
+      ..chore(
+        'old.chore',
+        chore(
+          'old.chore',
+          1,
+          [anm('a', 50)],
+          [
+            ('JESSE', [0]),
+          ],
+        ),
+      )
+      ..chore(
+        'new.chore',
+        chore(
+          'new.chore',
+          4,
+          [anm('a', 50)],
+          [
+            ('Jesse', [0]),
+          ],
+        ),
+      );
+    final e = engine();
+    playTo(e, 'old.chore', 0.5);
+    e
+      ..advance(1)
+      ..advance(1 / 30)
+      ..evaluate()
+      ..forgetAgent('JESSE');
+    final states = playTo(e, 'new.chore', 0.5);
+    expect(states.keys.where((k) => k.toLowerCase() == 'jesse'), ['Jesse']);
   });
 
   test('a partly covered joint blends from its last value, not the rest', () {
