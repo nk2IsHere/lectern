@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:mcsm_audio/mcsm_audio.dart' show AudioSink;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart' show RemoteAudioSink;
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_jobs/mcsm_jobs.dart' show raiseThreadQos;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 
 import '../app/debug/fast_forward.dart';
@@ -277,10 +278,10 @@ class IsolateSim implements SimClient {
         final Object? value;
         switch (kind) {
           case 'frame':
-            // The game's frame is the player's frame: its thread runs at the
-            // UI's QoS (Dart may run the isolate on any pool thread, so it is
-            // set per frame). At the default QoS a busy machine can put it on
-            // the efficiency cores.
+            // The game's frame is the player's frame: its thread has the
+            // frame's role (Dart may run the isolate on any pool thread, so
+            // it is set per frame). By default a busy machine can put it on
+            // the efficiency cores or below the UI's threads.
             raiseThreadQos();
             final (dt, ops, sent, trace) =
                 arg! as (double, List<InputOp>, DrawRequest?, bool);
@@ -378,26 +379,6 @@ class IsolateSim implements SimClient {
   }
 }
 
-/// Sets the calling thread's QoS class to user-interactive (macOS;
-/// `pthread_set_qos_class_self_np`). A no-op elsewhere.
-void raiseThreadQos() {
-  final f = _setQos;
-  if (f == null) return;
-  f(0x21, 0); // QOS_CLASS_USER_INTERACTIVE, relative priority 0
-}
-
-final int Function(int, int)? _setQos = () {
-  if (!Platform.isMacOS) return null;
-  try {
-    return DynamicLibrary.process()
-        .lookupFunction<Int32 Function(Uint32, Int32), int Function(int, int)>(
-          'pthread_set_qos_class_self_np',
-        );
-  } on Object {
-    return null;
-  }
-}();
-
 /// The calling thread's CPU time in nanoseconds (macOS
 /// `clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)`), or null elsewhere. With the wall time of the same span it tells
 /// a thread that ran slowly from one that waited (perf: the player's sim).
@@ -419,22 +400,6 @@ final int Function()? _threadCpu = () {
     return null;
   }
   return null;
-}();
-
-/// The calling thread's QoS class (macOS `qos_class_self`), or null.
-int? threadQos() {
-  final f = _qosSelf;
-  return f == null ? null : f();
-}
-
-final int Function()? _qosSelf = () {
-  if (!Platform.isMacOS) return null;
-  try {
-    return DynamicLibrary.process()
-        .lookupFunction<Uint32 Function(), int Function()>('qos_class_self');
-  } on Object {
-    return null;
-  }
 }();
 
 /// The calling thread's retired instructions and cycles so far (macOS

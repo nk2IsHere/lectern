@@ -7,5 +7,7 @@ resolution: workspace
 dependencies:
   mcsm_game:
     path: ../../packages/mcsm_game
+  mcsm_jobs:
+    path: ../../packages/mcsm_jobs
 dev_dependencies:
   lints: ^6.1.0

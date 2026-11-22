@@ -15,6 +15,7 @@ import 'package:mcsm_audio_out/mcsm_audio_out.dart'
         RemoteAudioSink,
         SliceSamples;
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_jobs/mcsm_jobs.dart' show threadHasFrameRole;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 import 'package:mcsm_snap/mcsm_snap.dart' show SnapRegistry;
@@ -28,7 +29,7 @@ import '../app/launch/season_store.dart';
 import '../app/mem_log.dart';
 import '../app/run_trace.dart' show traceFields;
 import 'audio_preload.dart';
-import 'isolate_sim.dart' show threadCounts, threadCpuNanos, threadQos;
+import 'isolate_sim.dart' show threadCounts, threadCpuNanos;
 import 'snapshot_shadow.dart';
 
 /// The sim's answer after the bridge: sections timed, the run trace's game
@@ -599,7 +600,7 @@ class SimHost {
       // (perf).
       final cpu = threadCpuNanos()! - cpu0;
       _time('sim.tickCpu', cpu / 1e6);
-      if (threadQos() case final q? when q != 0x21) _time('sim.qosLow', 1);
+      if (threadHasFrameRole() == false) _time('sim.qosLow', 1);
       final counts1 = threadCounts();
       if (counts0 != null && counts1 != null && cpu > 0) {
         final cycles = counts1.$2 - counts0.$2;

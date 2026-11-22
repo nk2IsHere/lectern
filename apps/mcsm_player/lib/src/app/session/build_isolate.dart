@@ -7,10 +7,10 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_jobs/mcsm_jobs.dart' show raiseThreadQos;
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 
-import '../../sim/isolate_sim.dart' show raiseThreadQos;
 import '../mem_log.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
@@ -313,7 +313,7 @@ class BuildIsolate {
           final int id,
           (final double step, final double? aspect, final (int, int)? window),
         ):
-          // The UI's frame waits on this: at the UI's QoS, as the sim's.
+          // The UI's frame waits on this: in the frame's role, as the sim.
           raiseThreadQos();
           final sw = Stopwatch()..start();
           try {
