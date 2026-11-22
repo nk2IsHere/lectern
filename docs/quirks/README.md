@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-173 entries.
+174 entries.
 
 ## ep101
 
@@ -211,6 +211,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 
 | Id | Kind | Where | What |
 |---|---|---|---|
+| [Q-ep204-admin-cabin-radar-sit-snap](Q-ep204-admin-cabin-radar-sit-snap.md) | faithful | Ep204 adv_underneathAdminCabin, env_underneathAdminCabin_use_radarExterior_2 at the end of env_underneathAdminCabin_bg_groupDisperses_1 | Radar's seated body turns 5° in one frame while Jesse talks to him outside the Admin Cabin |
 | [Q-ep204-next-time-on-temple-mix](Q-ep204-next-time-on-temple-mix.md) | faithful | Ep204 adv_nextTimeOnMC204, env_nextTimeOn_cs_nextTimeOn_1 | Next Time On's music and sounds sound muffled |
 
 ## anim
