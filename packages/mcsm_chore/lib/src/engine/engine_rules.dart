@@ -38,6 +38,7 @@ final class EngineRules {
     required this.voicelessLinesSilent,
     required this.nestedPlaysMasterCut,
     required this.moverAdditiveMasks,
+    required this.transientUnderPersistent,
   });
 
   /// Controllers step their time in float (Controller.advance's
@@ -219,6 +220,17 @@ final class EngineRules {
   /// cs_pressurePlate_1]. GameApp.exe is not traced.
   final bool moverAdditiveMasks;
 
+  /// A persistent mover entry masks the transient (0x100000) entries of
+  /// lower priorities, as one priority walk would: Jesse's blocking track
+  /// (priority 100000) back at full contribution from 18.844 s in Ep203's
+  /// `cs_welcomeToPrison_1` keeps him on the ground, under the transient
+  /// targeted mover of his stumble clip (priority 140, 3 m below at its
+  /// end) (formats/s2/chores.md "Blocking masks transient movers")
+  /// [ORACLE2 ep203 Previously On, cs_welcomeToPrison_1]. GameApp.exe lays
+  /// the transient mix over the anchor whatever the priorities
+  /// (formats/telltale/chore-values.md "Transient movers").
+  final bool transientUnderPersistent;
+
   /// GameApp.exe's engine (S1).
   static const gameApp = EngineRules._(
     floatControllerClock: false,
@@ -254,6 +266,7 @@ final class EngineRules {
     voicelessLinesSilent: false,
     nestedPlaysMasterCut: false,
     moverAdditiveMasks: false,
+    transientUnderPersistent: false,
   );
 
   /// Minecraft2.exe's engine (S2).
@@ -292,5 +305,6 @@ final class EngineRules {
     voicelessLinesSilent: true,
     nestedPlaysMasterCut: true,
     moverAdditiveMasks: true,
+    transientUnderPersistent: true,
   );
 }

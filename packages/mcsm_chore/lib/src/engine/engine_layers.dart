@@ -85,6 +85,12 @@ class _Layer {
   // Kept collections (perf: cleared with each reuse, the default ones gave
   // their storage up and grew again every frame).
   KeptList<MixEntry<JointValue>>? _mover, _relative, _transient, _path;
+
+  /// EngineRules.transientUnderPersistent, set by the engine's pool.
+  bool transientUnderPersistent = false;
+
+  /// The transient entries with the persistent ones above them, kept.
+  final _masked = KeptList<MixEntry<JointValue>>();
   KeptMap<int, List<MixEntry<JointValue>>>? _private;
 
   /// [private]'s lists by host joint, kept across uses.
@@ -234,6 +240,36 @@ class _Layer {
   static MixParts<JointValue>? _mixed(List<MixEntry<JointValue>>? l) =>
       l == null || l.isEmpty ? null : mixJointParts(l, const JointOps());
 
+  /// The transient mixer's parts. Under
+  /// [EngineRules.transientUnderPersistent] the persistent entries above
+  /// the transient ones join their walk, so a full-weight blocking track
+  /// leaves a lower clip's transient mover no weight.
+  MixParts<JointValue>? _mixedTransient() {
+    final t = _transient;
+    if (t == null || t.isEmpty) return null;
+    final m = _mover;
+    if (!transientUnderPersistent || m == null || m.isEmpty) return _mixed(t);
+    var top = t[0].priority;
+    for (var i = 1; i < t.length; i++) {
+      if (t[i].priority > top) top = t[i].priority;
+    }
+    var above = false;
+    for (var i = 0; i < m.length && !above; i++) {
+      final e = m[i];
+      above = !e.additive && e.priority > top && e.weight >= 1e-5;
+    }
+    if (!above) return _mixed(t);
+    final l = _masked..clear();
+    for (var i = 0; i < t.length; i++) {
+      l.add(t[i]);
+    }
+    for (var i = 0; i < m.length; i++) {
+      final e = m[i];
+      if (!e.additive && e.priority > top) l.add(e);
+    }
+    return _mixed(l);
+  }
+
   /// The velocity mixer's parts: the Mover steps by lerp(0, rel.t, w) with
   /// w the shown group's weight not capped at 1, so a resource contribution
   /// curve that overshoots (a smooth 0-1-1-0 curve peaks at 1.125) speeds
@@ -272,7 +308,7 @@ class _Layer {
       _mixed(_mover),
       _mixed(_path),
       _mixedVelocity(_relative),
-      _mixed(_transient),
+      _mixedTransient(),
       private == null || private.isEmpty ? const {} : _mixPrivate(private),
       heldSets,
     );

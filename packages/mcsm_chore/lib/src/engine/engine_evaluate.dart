@@ -24,9 +24,12 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final joints = _frame.layer(sk?.joints.length ?? 0);
     final pool = _layers;
     if (_layersUsed < pool.length) {
-      return pool[_layersUsed++].._reuse(joints);
+      return pool[_layersUsed++]
+        .._reuse(joints)
+        ..transientUnderPersistent = rules.transientUnderPersistent;
     }
-    final l = _Layer(_frame, joints);
+    final l = _Layer(_frame, joints)
+      ..transientUnderPersistent = rules.transientUnderPersistent;
     pool.add(l);
     _layersUsed++;
     return l;

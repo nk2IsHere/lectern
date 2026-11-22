@@ -124,7 +124,7 @@ The top byte of a value's `mFlags` is its kind, and the kind routes the value to
 - When the chore ends its +0x74 values go (0x7daad0) and the node returns to the anchor. [EXE 0x7daad0]
 - Ep101 has 988 transient `absoluteNode` values in 273 chores (netherTrain tile movers, wildernessTile `group_scrollingTiles`, `obj_lookAt*`, Jesse in `use_*` chores, `obj_chairTreehouseB` in `cs_treeHouse_1`). [LOCAL]
   Wilderness `cs_zombieDeathBlow2(_1)` keys `adv_wilderness_meshesF` to y −5 (scene −4) and the foliage to y −1 for its shot only.
-- **The transient mix lies over the anchor whatever the priorities.** [ORACLE ep106 cs_whitePumpkinRevealed_1]
+- **The transient mix lies over the anchor whatever the priorities** in GameApp.exe; Minecraft2.exe masks it by the persistent entries above it ([s2/chores](../s2/chores.md) "Blocking masks transient movers"). [ORACLE ep106 cs_whitePumpkinRevealed_1]
   A lower-priority transient clip hides a higher-priority persistent one: in `cs_whitePumpkinRevealed_1` the peephole clip at 35 lies over the `turnL180` turn at 45, and Jesse turns 153° in one frame at 6.9079 when the peephole block ends ([Q-ep106-white-pumpkin-turn-snap](../../quirks/Q-ep106-white-pumpkin-turn-snap.md)).
   A walk clip's transient T∘clip hides blocking that comes back before it ends (graveyard `cs_Enter_19`, 4.8587 → 5.21 s; [Q-ep106-graveyard-walk-clip-overlap](../../quirks/Q-ep106-graveyard-walk-clip-overlap.md)).
   When it ends the agent returns to the anchor: clues `use_portrait_1` at 1.655 s ([Q-ep106-portrait1-anchor-jump](../../quirks/Q-ep106-portrait1-anchor-jump.md)), `use_portrait_8` at its end ([Q-ep106-portrait8-anchor-return](../../quirks/Q-ep106-portrait8-anchor-return.md)), branches `cs_branchCDan_1` 18.784–18.982 s.

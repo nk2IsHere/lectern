@@ -281,6 +281,27 @@ void main() {
       expect(m['additive'] as double, closeTo(0.5, 1e-6));
     });
 
+    // Minecraft2.exe: Jesse's blocking back at full contribution keeps his
+    // stumble clip's transient mover (priority 140) off him in Ep203's
+    // cs_welcomeToPrison_1 (EngineRules.transientUnderPersistent).
+    double? transientUnderBlocking(EngineRules rules) {
+      lungeChore(clipFlags: 0x4100000);
+      final e = engine()..rules = rules;
+      final s = playTo(e, 'c.chore', 0.5)['Jesse']!;
+      return s.moverTransientWeight == 0
+          ? null
+          : s.moverTransient!.translation.z;
+    }
+
+    test('Minecraft2.exe: a full blocking track above a transient clip '
+        'mover masks it', () {
+      expect(transientUnderBlocking(EngineRules.minecraft2), 3);
+    });
+
+    test('GameApp.exe: the transient clip mover lies over the blocking', () {
+      expect(transientUnderBlocking(EngineRules.gameApp), closeTo(0.5, 1e-6));
+    });
+
     test('resource mFlags & 1 drops clip movers', () {
       lungeChore(resourceFlags: 1);
       expect(playTo(engine(), 'c.chore', 0.5)['Jesse']!.moverAdditive, isNull);
