@@ -21,6 +21,7 @@ class NativeMesh {
   NativeMesh._(
     this._effect,
     this._references,
+    this._enlightened,
     this._common,
     this._files,
     this._handled,
@@ -40,6 +41,21 @@ class NativeMesh {
       )!,
     ).readAsStringSync();
     final references = <String, (FxPack, FxProgramKey, int)>{};
+    // The reference key wherever a pack holds it, for a material whose
+    // first pack has only keys the generator refuses (Xara's house:
+    // fb615163e8465a9f's first pack holds no Enlighten key, and without one
+    // the position is packed into TEXCOORD0's register).
+    final enlightened = <String, (FxPack, FxProgramKey, int)>{};
+    for (final pack in packs) {
+      for (final p in pack.programs) {
+        final k = p.key;
+        final i = p.passes.first.pixel;
+        if (k.effect != meshEffect || k.quality != 0 || i < 0) continue;
+        if (_reference(k)) {
+          enlightened.putIfAbsent(k.crcHex, () => (pack, k, i));
+        }
+      }
+    }
     for (final pack in packs) {
       final found = <String, (FxPack, FxProgramKey, int)>{};
       for (final p in pack.programs) {
@@ -83,6 +99,7 @@ class NativeMesh {
     return NativeMesh._(
       read('mesh.glsl'),
       references,
+      enlightened,
       read('common.glsl'),
       files,
       handled,
@@ -96,7 +113,7 @@ class NativeMesh {
   static const meshEffect = 0;
 
   final String _effect;
-  final Map<String, (FxPack, FxProgramKey, int)> _references;
+  final Map<String, (FxPack, FxProgramKey, int)> _references, _enlightened;
   final String _common, _meshVertex;
   final EffectBuffers _buffers;
   final MaterialValues _values;
@@ -120,6 +137,13 @@ class NativeMesh {
 
   /// The material's reference key: ALLOW_HBAO with Enlighten, the plainest
   /// lit form, else its shortest shader.
+  static bool _reference(FxProgramKey k) {
+    final n = s2FeatureNames(k.staticFeatures, k.dynamicFeatures);
+    return n.length == 2 &&
+        n.contains('ALLOW_HBAO') &&
+        n.contains('ENL_TEXTURE');
+  }
+
   static bool _better(
     FxPack pack,
     FxProgramKey key,
@@ -127,26 +151,24 @@ class NativeMesh {
     FxProgramKey otherKey,
     int other,
   ) {
-    bool reference(FxProgramKey k) {
-      final n = s2FeatureNames(k.staticFeatures, k.dynamicFeatures);
-      return n.length == 2 &&
-          n.contains('ALLOW_HBAO') &&
-          n.contains('ENL_TEXTURE');
-    }
-
-    if (reference(otherKey)) return false;
-    return reference(key) ||
+    if (_reference(otherKey)) return false;
+    return _reference(key) ||
         pack.shaders[shader].size < pack.shaders[other].size;
   }
 
   String? _surface(String crc) => _surfaces.putIfAbsent(crc, () {
+    String? from((FxPack, FxProgramKey, int)? r) {
+      if (r == null) return null;
+      final (pack, _, shader) = r;
+      final blob = pack.shaderBlob(shader);
+      return generateSurface(
+        translateDxbc(blob.dxbc, blob.bindings, exact: false).source,
+      );
+    }
+
     final r = _references[crc];
-    if (r == null) return null;
-    final (pack, _, shader) = r;
-    final blob = pack.shaderBlob(shader);
-    return generateSurface(
-      translateDxbc(blob.dxbc, blob.bindings, exact: false).source,
-    );
+    final e = _enlightened[crc];
+    return from(r) ?? (e == null || e == r ? null : from(e));
   });
 
   /// A translated vertex shader of [effect], native where it can be: Mesh as
@@ -233,8 +255,9 @@ class NativeMesh {
     final surface = _surface(crc);
     if (surface == null) return null;
     // A key can drop the position its material's other keys have, and the
-    // effect needs it, for fog at the least.
-    if (!translated.contains('// TEXCOORD6(')) return null;
+    // effect needs it, for fog at the least; packed behind another varying
+    // it is still there (_packedPosition).
+    if (!translated.contains(' TEXCOORD6(')) return null;
     return _splice(
       translated,
       _effect.replaceFirst('// SURFACE', surface),
@@ -279,11 +302,52 @@ class NativeMesh {
     // The body is the effect's code, the same for every program of a material
     // and effect: a slice keeps it once (writeEffectShaders).
     return _namedInputs(
-      '$grown'
-      '${_defines(translated, features).join('\n')}\n'
-      '$bodyBegin\n${_buffers.named(valued)}\n$bodyEnd\n'
-      '${translated.substring(end)}',
+      _packedPosition(
+        '$grown'
+        '${_defines(translated, features).join('\n')}\n'
+        '$bodyBegin\n${_buffers.named(valued)}\n$bodyEnd\n'
+        '${translated.substring(end)}',
+      ),
     );
+  }
+
+  /// [glsl] with a three-wide varying packed behind another's x in one
+  /// register (Xara's house's material: `TEXCOORD0(r0) TEXCOORD6(r0)`, its
+  /// one-wide TEXCOORD0 with the position, and with Enlighten
+  /// `TEXCOORD0(r0) COLOR0(r0)`, with the vertex light) read and written
+  /// apart: the pixel stage's IN_ name is the register's yzw, and the
+  /// vertex stage writes the position into a register of its own that
+  /// main() packs behind the other's x.
+  static String _packedPosition(String glsl) {
+    final pixel = RegExp(
+      r'in vec4 (psi\d+); // \w+\(r\d+\) (TEXCOORD6|COLOR0)\(r\d+\)',
+    ).firstMatch(glsl);
+    final vertex = RegExp(
+      r'out vec4 vso(\d+); // \w+\(r\d+\) TEXCOORD6\(r\d+\)',
+    ).firstMatch(glsl);
+    if (pixel == null && vertex == null) return glsl;
+    final at = glsl.indexOf(bodyBegin);
+    if (at < 0) return glsl;
+    if (pixel != null) {
+      return glsl.replaceRange(
+        at,
+        at,
+        '#define IN_${pixel[2]} vec4(${pixel[1]}.yzw, 0.0)\n',
+      );
+    }
+    final n = vertex![1]!;
+    return glsl
+        .replaceRange(
+          at,
+          at,
+          'uvec4 mcsmPackedPosition = uvec4(0u);\n'
+          '#define V_TEXCOORD6 mcsmPackedPosition\n',
+        )
+        .replaceFirst(
+          'vso$n = uintBitsToFloat(o$n);',
+          'vso$n = vec4(uintBitsToFloat(o$n).x, '
+              'uintBitsToFloat(mcsmPackedPosition).xyz);',
+        );
   }
 
   /// [glsl] with each vertex input named by its register and semantic

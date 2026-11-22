@@ -25,6 +25,8 @@ def run(path):
         line = f'#define {m[1]}_S {m[2]}'
         if line not in d: d.append(line)
     for m in re.finditer(r'in vec4 (psi\d+); // (\w+)\(', t): d.append(f'#define IN_{m[2]} {m[1]}')
+    # A three-wide varying packed behind another's x (the slicer's _packedPosition).
+    for m in re.finditer(r'in vec4 (psi\d+); // \w+\(r\d+\) (TEXCOORD6|COLOR0)\(', t): d.append(f'#define IN_{m[2]} vec4({m[1]}.yzw, 0.0)')
     m = re.search(r'fma\(uintBitsToFloat\((cb\d+\.data\[\d+\]\.\w)\), uintBitsToFloat\(r\d+\.\w\), \(-uintBitsToFloat\(\1\)\)\)', t)
     if m: d.append(f'#define LOBE_POWER uintBitsToFloat({m[1]})')
     if 'vec3(4.0, 4.0, 4.0)' not in t: d.append('#define NO_CLAMP')
