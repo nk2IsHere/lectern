@@ -173,7 +173,7 @@ class _PlayerAppState extends State<PlayerApp>
   late final Ticker _ticker;
 
   /// The VM's collections at its normal thresholds only.
-  late final _gc = GcPacing(
+  late final GcPacing _gc = GcPacing(
     enabled: widget.gcPaced,
     pressure: () => GpuMemory.totalBytes,
     collect: widget.gcIdle != null && mcsmGcIdleSupported ? mcsmGcIdle : null,
@@ -196,7 +196,11 @@ class _PlayerAppState extends State<PlayerApp>
       _section('gc.compact', ms);
       widget.log?.call(
         'old space compacted at a switch: ${ms.toStringAsFixed(0)} ms, '
-        'capacity ${before >> 20} → ${after >> 20} MB',
+        'capacity ${before >> 20} → ${after >> 20} MB, '
+        '${switch (_gc.lastPremarkAge) {
+          final s? => 'marked from ${s.toStringAsFixed(1)} s before',
+          null => 'marked in the hold',
+        }}',
       );
     },
   );
@@ -500,7 +504,9 @@ class _PlayerAppState extends State<PlayerApp>
       s.renderer?.paceToFrames();
     }
     s.renderer?.onRecorded = _gc.idlePoint;
-    s.onSwitchHold = _gc.switchHold;
+    s
+      ..onSwitchHold = _gc.switchHold
+      ..onSceneComing = _gc.premark;
     widget.debug.simInline = s.sim.inline;
     widget.debug.measureLag(_panel);
     if (_trace case final t?) {
@@ -787,7 +793,9 @@ class _PlayerAppState extends State<PlayerApp>
     SchedulerBinding.instance.removeTimingsCallback(_timings);
     widget.session.onPhases = null;
     widget.session.onTiming = null;
-    widget.session.onSwitchHold = null;
+    widget.session
+      ..onSwitchHold = null
+      ..onSceneComing = null;
     _gameFocus.dispose();
     _windowChannel.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);

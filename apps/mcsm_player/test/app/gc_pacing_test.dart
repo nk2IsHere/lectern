@@ -115,4 +115,34 @@ void main() {
     ).switchHold();
     expect(asked, 0);
   });
+
+  test('a coming scene starts the mark when its switch will compact, at '
+      'most once in 10 s, and the compaction says it was marked ahead', () {
+    var capacity = 100;
+    final asked = <int>[];
+    final gc = GcPacing(
+      enabled: true,
+      oldSpace: (request) {
+        asked.add(request);
+        if (request == 2) capacity = 50;
+        return request == 1 ? 1 : 2;
+      },
+      heap: (which) => which == 1 ? capacity : 0,
+      compactGrowthBytes: 200,
+    );
+    gc.premark();
+    expect(asked, isEmpty);
+    capacity = 1000;
+    gc
+      ..premark()
+      ..premark();
+    expect(asked, [1]);
+    expect(gc.premarks, 1);
+    gc.switchHold();
+    expect(asked, [1, 2]);
+    expect(gc.lastPremarkAge, isNotNull);
+    capacity = 1000;
+    gc.switchHold();
+    expect(gc.lastPremarkAge, isNull);
+  });
 }

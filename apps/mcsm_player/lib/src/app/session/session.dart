@@ -97,6 +97,7 @@ class Session {
       // Its draws made ready before its open (real time), held while the
       // scene shown from this frame (which asked) is open.
       if (_args.prewarm) renderer?.predict(r, source: _target());
+      _sceneComing(r);
     }
     view.preloadRequests.clear();
     // Scenes the game is about to open (GameView.upcoming: scene, source,
@@ -106,6 +107,7 @@ class Session {
     for (var i = 0; i + 2 < up.length; i += 3) {
       if (_args.capture != null || !_args.prewarm || !_is3d(up[i])) continue;
       final script = up[i + 2] == 'script';
+      if (script) _sceneComing(up[i]);
       renderer?.predict(
         up[i],
         rank: script ? 4 : 1,
@@ -147,6 +149,7 @@ class Session {
           continue;
         }
         s.ahead(sc.name);
+        _sceneComing(sc.name);
       }
     }
   }
@@ -265,6 +268,18 @@ class Session {
   /// first picture is painted (the screen holds the last one): the VM's
   /// old space may be compacted here (GcPacing.switchHold).
   void Function()? onSwitchHold;
+
+  /// A 3D scene is coming, once each until the next switch: the game
+  /// preloads it, its scripts are about to open it, or it was added in the
+  /// background; its switch's hold follows (GcPacing.premark starts the
+  /// old space's mark here, so the hold's compaction only slides).
+  void Function()? onSceneComing;
+  final _coming = <String>{};
+  void _sceneComing(String scene) {
+    if (_is3d(scene) && _coming.add(scene.toLowerCase())) {
+      onSceneComing?.call();
+    }
+  }
 
   /// Fast-forwards the game's logic to [target] along [route] or the
   /// script; the audio bridge and particles resume

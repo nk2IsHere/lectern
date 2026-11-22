@@ -82,6 +82,35 @@ class GcPacing {
   /// The old space's capacity after the last compaction.
   int _compacted = 0;
 
+  /// When the last mark was started ahead of a switch ([premark]), on
+  /// [_clock]; null: none since the last compaction.
+  int? _premarkUs;
+
+  /// Marks started ahead of a switch (diagnostics, the run log).
+  int premarks = 0;
+
+  /// Seconds since the mark [switchHold]'s last compaction found started
+  /// ahead; null: it marked in the hold.
+  double? lastPremarkAge;
+
+  /// A scene is coming (added, or about to open): when its switch's hold
+  /// will compact ([switchHold]'s growth reached), the old space's mark
+  /// starts now, concurrently, on the VM's helper threads; finished, it
+  /// waits for the hold (up to 30 s; dart/0003), whose stop-the-world pause
+  /// is then the slide alone (marking ~2 GB in it took most of 1.2–3.1 s).
+  /// At most one every 10 s.
+  void premark() {
+    final oldSpace = this.oldSpace, heap = this.heap;
+    final growth = compactGrowthBytes;
+    if (oldSpace == null || heap == null || growth == null) return;
+    final capacity = heap(1);
+    if (capacity < 0 || capacity - _compacted < growth) return;
+    final now = _clock.elapsedMicroseconds;
+    if (_premarkUs case final at? when now - at < 10000000) return;
+    _premarkUs = now;
+    if (oldSpace(1) & 1 != 0) premarks++;
+  }
+
   /// A scene switch's hold: the new scene's first picture is not painted
   /// yet and the screen holds the last one, as the exe's blocking scene
   /// load holds it. The VM's old space gives pages back only when
@@ -101,6 +130,10 @@ class GcPacing {
     if (capacity < 0 || capacity - _compacted < growth) return;
     final t0 = _clock.elapsedMicroseconds;
     if (oldSpace(2) & 2 == 0) return;
+    // A mark older than 30 s was finalized as a sweep meanwhile.
+    final at = _premarkUs;
+    lastPremarkAge = at != null && t0 - at < 30000000 ? (t0 - at) / 1e6 : null;
+    _premarkUs = null;
     compactions++;
     _compacted = heap(1);
     onCompact?.call(

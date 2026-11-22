@@ -94,6 +94,7 @@ extension _SessionStep on Session {
         if (hosts.current case final h?) await s.warm(h.sceneFile);
       }
       onSwitchHold?.call();
+      _coming.clear();
       _presentDue = true;
       return;
     }
