@@ -17,8 +17,7 @@ final class HeapSnapshots {
     final at = v.lastIndexOf(':');
     if (at < 0) return null;
     final times = [
-      for (final s in v.substring(at + 1).split(','))
-        if (double.tryParse(s) case final t?) t,
+      for (final s in v.substring(at + 1).split(',')) ?double.tryParse(s),
     ]..sort();
     if (times.isEmpty) return null;
     return HeapSnapshots._(v.substring(0, at), times);
