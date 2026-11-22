@@ -30,6 +30,7 @@ import 'plan_maker.dart';
 import 'render_host.dart';
 import 'scene_host.dart';
 import 'scene_hosts.dart';
+import 'switch_clock.dart';
 
 part 'session_apply.dart';
 part 'session_hosts.dart';
@@ -407,7 +408,8 @@ class Session {
           ..onPredicted = (scene) {
             if (s._is3d(scene)) s.hosts.preload(scene).ignore();
           }
-          ..onTiming = (k, ms) => s.onTiming?.call(k, ms);
+          ..onTiming = ((k, ms) => s.onTiming?.call(k, ms))
+          ..onPainted = ((seq) => s.switches.painted(seq, s.runtime.time));
     log(
       'renderer: plans ${planBuild == null ? 'on this isolate' : 'on the build isolate'}',
     );
@@ -459,6 +461,12 @@ class Session {
 
   /// The renderer (either season's plans).
   RenderHost? renderer;
+
+  /// Each cut's and scene switch's hold to its first picture (real time).
+  late final switches = SwitchClock(_log);
+
+  /// The 3D scene shown at the last apply (a switch's request).
+  String? _shownScene;
 
   /// A game session runs until `--until`, the window closes, or the game
   /// opens a scene the slice lacks (its end).
@@ -675,7 +683,15 @@ class Session {
     host.applied = true;
     // A RenderDelay hold starts (the light composer's RenderDelay(4) after a
     // camera switch is CameraCutDetector.lua's, run by the game).
-    if (!view.rendered && presenting) rt.log.add(rt.time, 'held', const {});
+    if (!view.rendered && presenting) {
+      rt.log.add(rt.time, 'held', const {});
+      _switchAsked('cut', host.sceneFile);
+    }
+    if (!identical(host.sceneFile, _shownScene)) {
+      if (_shownScene != null) _switchAsked('scene', host.sceneFile);
+      _shownScene = host.sceneFile;
+    }
+    switches.tick();
     // S2's frame draws its UI scenes alone when the scene is hidden. A
     // capture of S1's draws only the frames of the second before each shot
     // (its plans carry nothing from frame to frame; the shot builds the
@@ -691,6 +707,21 @@ class Session {
     view.visibilityChanged.clear();
     presenting = shown;
     return camera;
+  }
+
+  /// A cut or a scene switch asked for now ([SwitchClock]); [fromUs]: its
+  /// step's start on the clock.
+  void _switchAsked(String kind, String scene, {int? fromUs}) {
+    if (renderer case final r?) {
+      switches.request(
+        kind,
+        scene,
+        runtime.time,
+        asked: r.asked,
+        tally: r.runner.assets.tally,
+        fromUs: fromUs,
+      );
+    }
   }
 
   /// Whether a capture's shot is due within a second of [t].

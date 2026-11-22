@@ -12,8 +12,10 @@ import 'debug/line_writer.dart';
 import 'debug/profiler.dart' show physFootprint;
 
 /// A real-time run's record for diagnosis: one JSON line per tick (times,
-/// focus, keys, cursor and warps, the player agent, the camera, S2's
-/// pictures, and once a second the process's memory) in `trace.jsonl`, and the event log in `events.jsonl`
+/// the wall clock since the start unclamped as `clock`, focus, keys, cursor
+/// and warps, the player agent, the camera, S2's pictures, each cut's and
+/// scene switch's hold to its picture as a `switch` event (SwitchClock),
+/// and once a second the process's memory) in `trace.jsonl`, and the event log in `events.jsonl`
 /// (rewritten every 10 s), under `<root>/<yyyymmdd-hhmmss>/`. Off when
 /// [root] is missing.
 class RunTrace {
@@ -69,6 +71,8 @@ class RunTrace {
       ..number(t, 4)
       ..key('wall')
       ..number(wall, 4)
+      ..key('clock')
+      ..number(_memClock.elapsedMicroseconds / 1e6, 4)
       ..key('dt')
       ..number(dt, 4)
       ..key('audible');

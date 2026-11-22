@@ -281,6 +281,7 @@ class _PlayerAppState extends State<PlayerApp>
   /// A timed section into the profiler and the frame graph's open frame
   /// (the tick's and then its paint's).
   void _section(String section, double ms) {
+    widget.session.switches.section(section, ms);
     if (section.startsWith('paint.')) UiWork.add(ms, paint: true);
     widget.debug.profiler?.add(section, ms);
     final f = widget.debug.openFrame;

@@ -14,6 +14,7 @@ import 'package:vector_math/vector_math.dart';
 
 import 'assets.dart';
 import 'gpu_state.dart';
+import 'load_tally.dart';
 import 'loose_map.dart';
 import 'uniform_ring.dart';
 
@@ -754,7 +755,9 @@ class FrameRunner {
               fs ?? assets.shader(_depthOnly(d)),
               vertexLayout: layout,
             );
-            _pipelineMs += sw.elapsedMicroseconds / 1000;
+            final ms = sw.elapsedMicroseconds / 1000;
+            _pipelineMs += ms;
+            assets.tally.add(LoadTally.pipeline, ms);
             return p;
           }());
       if (_tagged.any) _tagged.used(this, key);

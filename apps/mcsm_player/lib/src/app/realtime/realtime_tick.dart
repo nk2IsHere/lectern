@@ -118,6 +118,14 @@ extension _PlayerTick on _PlayerAppState {
     required double? audible,
   }) {
     final traceSw = Stopwatch()..start();
+    // Each finished cut's or switch's hold rides on this tick's line.
+    final done = s.switches.finished;
+    if (done.isNotEmpty) {
+      for (var i = 0; i < done.length; i++) {
+        _trace?.note(done[i]);
+      }
+      done.clear();
+    }
     if (_trace case final t?) {
       final fields = s.trace;
       if (fields != null) {

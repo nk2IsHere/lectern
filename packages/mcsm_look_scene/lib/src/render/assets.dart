@@ -5,6 +5,7 @@ import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
 
 import 'gpu_state.dart';
+import 'load_tally.dart';
 import 'loose_map.dart';
 import 'shared_targets.dart';
 import 'tt_meshes.dart';
@@ -76,12 +77,29 @@ class Assets {
 
   /// Who is loading now: `record` (a frame's first use), `prepare` (a
   /// frame's new draws), `warm` (a background warm-up).
-  String phase = 'record';
+  String get phase => _phase;
+  set phase(String p) {
+    _phase = p;
+    tally.phaseNamed(p);
+  }
+
+  String _phase = 'record';
+
+  /// Every load and pipeline made, counted (the player's switch holds).
+  final tally = LoadTally();
 
   static const slowMs = 4.0;
 
   void _slow(String what, Stopwatch sw, int bytes) {
     final ms = sw.elapsedMicroseconds / 1000;
+    tally.add(
+      what.startsWith('shard')
+          ? LoadTally.shard
+          : what.startsWith('texture')
+          ? LoadTally.texture
+          : LoadTally.mesh,
+      ms,
+    );
     if (ms > slowMs) onSlow?.call(what, ms, bytes, phase);
   }
 

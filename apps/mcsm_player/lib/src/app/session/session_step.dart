@@ -51,6 +51,7 @@ extension _SessionStep on Session {
       trace = after.trace;
       return;
     }
+    final stepAt = switches.nowUs;
     final wait = Stopwatch()..start();
     final painted = UiWork.paintMicros;
     // Taken before the wait: a failed frame is this step's to show, once.
@@ -77,6 +78,11 @@ extension _SessionStep on Session {
     if (episode) await syncHosts();
     onTiming?.call('syncHosts', held.elapsedMicroseconds / 1000);
     if (f.after == null) {
+      _switchAsked(
+        'scene',
+        hosts.current?.sceneFile ?? 'no 3D scene',
+        fromUs: stepAt,
+      );
       _log(
         'scene switch at ${runtime.time.toStringAsFixed(3)} s: '
         '${hosts.current?.sceneFile ?? 'no 3D scene'} shown after '

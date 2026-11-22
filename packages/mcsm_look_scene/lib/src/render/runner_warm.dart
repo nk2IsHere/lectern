@@ -311,6 +311,10 @@ extension RunnerWarm on FrameRunner {
           try {
             _warmDraw(pass, d, setup, pulledForm);
             w.states++;
+            assets.tally.add(
+              LoadTally.state,
+              (sw.elapsedMicroseconds - from) / 1000,
+            );
             if (FrameRunner.firstUses) {
               // alloc: MCSM_FRAME_LOG runs only.
               (w._madeFor['${d.vertex}|${d.pixel}'] ??= {}).add(

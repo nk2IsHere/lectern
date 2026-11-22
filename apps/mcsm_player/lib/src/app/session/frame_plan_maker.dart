@@ -111,7 +111,8 @@ class FramePlanMaker implements PlanMaker {
     final left = _live.difference(now);
     _live = now;
     _warms.removeWhere((scene, _) => !scenes.contains(scene));
-    if (left.isEmpty) return;
+    // MCSM_FREE=off keeps the closed scenes' agents (GameSession.free).
+    if (left.isEmpty || !GameSession.free) return;
     final stems = <String>{};
     source.meshesOf(left, stems);
     final n = builder.forgetAgents(left);

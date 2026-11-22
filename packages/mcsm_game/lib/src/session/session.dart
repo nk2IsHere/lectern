@@ -567,6 +567,11 @@ class GameSession implements SceneHooks {
   static const loosenEvery = 300.0;
   double _loosenedAt = 0;
 
+  /// Whether closed scenes' clips, chores and prefetches are let go;
+  /// MCSM_FREE=off keeps them, as the player's renderer keeps its loads
+  /// (an experiment's before: what the releases cost later switches).
+  static final free = Platform.environment['MCSM_FREE'] != 'off';
+
   /// `GetAverageFrameTime`: the last 64 positive frame dts.
   final _frameTimes = <double>[];
   double get averageFrameTime {
@@ -826,7 +831,7 @@ class GameSession implements SceneHooks {
     // before it the game never asked for (Preloader.dropStale), so a long
     // episode does not keep every clip it played or every branch it
     // passed by.
-    if (slice.isEpisode && isHosted3d(slice, s.name)) {
+    if (free && slice.isEpisode && isHosted3d(slice, s.name)) {
       _loosenedAt = clock;
       slice.loosenClips();
       preloader?.dropStale();

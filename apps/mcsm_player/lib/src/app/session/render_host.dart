@@ -16,6 +16,7 @@ import 'plan_maker.dart';
 import 'prediction.dart';
 
 part 'render_host_ahead.dart';
+part 'render_host_pictures.dart';
 
 /// The renderer in the player, for either season: each applied frame, the
 /// frame plan its [PlanMaker] builds from the replica (FramePlanMaker's
@@ -119,6 +120,11 @@ class RenderHost {
   /// Pictures painted for the first time so far (the run trace's `render`).
   int shown = 0;
 
+  /// Plans asked for so far, the newest one done on the GPU, and a call
+  /// with it at each new picture's first paint (SwitchClock).
+  int asked = 0, _doneSeq = 0;
+  void Function(int seq)? onPainted;
+
   /// What the next picture waits for now, for the run trace: room on the
   /// GPU (two runs on it), a recording (a plan arrived), the plan (asked of
   /// the builder), or null when no frame is on its way. A trace whose
@@ -180,6 +186,7 @@ class RenderHost {
     }
     final step = dt + _carried;
     _carried = 0;
+    final seq = ++asked;
     if (_remote case final r?) {
       _built = view.frame;
       onTiming?.call('render.forward', r.forwardMs);
@@ -195,7 +202,7 @@ class RenderHost {
       if (!_paced) {
         _pending = built
             .then(
-              (b) => _runWhenRoom(b, asked),
+              (b) => _runWhenRoom(b, asked, seq),
               onError: (Object e) => _once('frame build failed: $e'),
             )
             .whenComplete(() => _inFlight--);
@@ -204,7 +211,7 @@ class RenderHost {
       final done = Completer<void>();
       _pending = done.future.whenComplete(() => _inFlight--);
       built.then(
-        (b) => _arrived(_Waiting(b, asked, done)),
+        (b) => _arrived(_Waiting(b, asked, done, seq)),
         onError: (Object e) {
           _once('frame build failed: $e');
           done.complete();
@@ -220,7 +227,7 @@ class RenderHost {
       return;
     }
     _built = view.frame;
-    final run = _run(built);
+    final run = _run(built, seq);
     if (run == null) return;
     _inFlight++;
     _pending = run.whenComplete(() => _inFlight--);
@@ -328,7 +335,7 @@ class RenderHost {
       'render.awaitRoom',
       (w.asked.elapsedMicroseconds - w.arrivedUs) / 1000,
     );
-    final run = _record(w.built);
+    final run = _record(w.built, w.seq);
     if (run == null) {
       w.done.complete();
       return;
@@ -354,7 +361,7 @@ class RenderHost {
   /// arrive in order, and wait in it). [asked] runs from its build
   /// request: profiles split the frame's wait into the plan's
   /// (`render.awaitPlan`) and the GPU's room (`render.awaitRoom`).
-  Future<void> _runWhenRoom(BuiltPlan b, Stopwatch asked) async {
+  Future<void> _runWhenRoom(BuiltPlan b, Stopwatch asked, int seq) async {
     final arrived = asked.elapsedMicroseconds;
     while (_onGpu.length >= _gpuFrames) {
       await _onGpu.first;
@@ -364,7 +371,7 @@ class RenderHost {
       'render.awaitRoom',
       (asked.elapsedMicroseconds - arrived) / 1000,
     );
-    final run = _run(b);
+    final run = _run(b, seq);
     if (run == null) return;
     _onGpu.add(run);
     await run.whenComplete(() => _onGpu.remove(run));
@@ -372,9 +379,9 @@ class RenderHost {
 
   /// Runs [b]'s plan, its potential draws made ready first; null when it
   /// has none.
-  Future<void>? _run(BuiltPlan b) {
+  Future<void>? _run(BuiltPlan b, int seq) {
     _report(b);
-    return _record(b);
+    return _record(b, seq);
   }
 
   /// [b]'s warnings and build timings.
@@ -430,7 +437,7 @@ class RenderHost {
 
   /// Records [b]'s plan and submits it, its potential draws made ready
   /// first; null when it has none.
-  Future<void>? _record(BuiltPlan b) {
+  Future<void>? _record(BuiltPlan b, int seq) {
     if (onTiming case final t?) {
       // The last finished frame's command recording and GPU time.
       t('count.render.records', 1);
@@ -469,6 +476,7 @@ class RenderHost {
           },
         )
         .whenComplete(() {
+          if (seq > _doneSeq) _doneSeq = seq;
           if (message != null) _ran(message);
           if (_trace) {
             _log(
@@ -927,14 +935,6 @@ class RenderHost {
     if (_warned.add(m)) _log(m);
   }
 
-  /// Keeps [_window] while its size holds (a new record only on a change).
-  void _setWindow(int width, int height) {
-    final w = _window;
-    if (w != null && w.$1 == width && w.$2 == height) return;
-    // alloc: once per render-size change
-    _window = (width, height);
-  }
-
   /// Draws the last finished frame into [viewport]: true when it is a new
   /// one, false when it repeats the last painted, null before the first
   /// (the review's history keeps each frame once).
@@ -962,6 +962,7 @@ class RenderHost {
     if (fresh) {
       if (_trace) _log('paint ${Timeline.now} copy ${identityHashCode(t)}');
       shown++;
+      onPainted?.call(_doneSeq);
       _image?.dispose();
       _image = t.asImage();
       _shown = t;
@@ -986,14 +987,4 @@ class RenderHost {
     _closed = true;
     _remote?.close();
   }
-}
-
-/// A plan arrived from the build isolate with its request's clock, the
-/// arrival on it, and the completer that ends its frame's flight.
-final class _Waiting {
-  _Waiting(this.built, this.asked, this.done);
-  final BuiltPlan built;
-  final Stopwatch asked;
-  final Completer<void> done;
-  int arrivedUs = 0;
 }

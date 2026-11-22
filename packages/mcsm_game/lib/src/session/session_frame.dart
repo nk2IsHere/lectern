@@ -142,7 +142,9 @@ extension GameSessionFrame on GameSession {
     // the let-go before go as at a close (SliceIndex.loosenClips: one a
     // running chore holds comes back as itself); the prefetches stay to the
     // close, as an ended dialog often runs again.
-    if (slice.isEpisode && clock - _loosenedAt >= GameSession.loosenEvery) {
+    if (GameSession.free &&
+        slice.isEpisode &&
+        clock - _loosenedAt >= GameSession.loosenEvery) {
       _loosenedAt = clock;
       slice.loosenClips();
       preloader?.forgetCollected();
