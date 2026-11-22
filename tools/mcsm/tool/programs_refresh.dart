@@ -6,7 +6,12 @@
 // slice (cp -c -R), never on a live one; then `mcsm cook <clone> --programs`
 // when the slice has a cooked cache, and put the clone in the slice's place.
 // `--check` only lists the stage files the slice lacks (none: exit 0).
-//   dart run tool/programs_refresh.dart <game install> <slice clone> [--check]
+// `--rewrite=<crc>,…` writes those materials' programs again as the current
+// slicer does (a material the slicer now makes native), as new shards; the
+// old stage files leave their shards (whose bundles keep the old programs,
+// unread), and not_native.txt is the slicer's for them.
+//   dart run tool/programs_refresh.dart <game install> <slice clone>
+//       [--check] [--rewrite=<crc>,…]
 import 'dart:io';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
@@ -44,6 +49,10 @@ Future<void> main(List<String> args) async {
     exit(2);
   }
   final dir = args[1];
+  final rewrite = {
+    for (final a in args)
+      if (a.startsWith('--rewrite=')) ...a.substring(10).split(','),
+  };
   final vfs = GameVfs.mount(GameInstall.open(args[0]));
   final packs = openShaderPacks(vfs);
   final drawable = drawablePasses(dir);
@@ -78,8 +87,9 @@ Future<void> main(List<String> args) async {
   final missing = [
     for (final s in wanted)
       if (s.program.key.materialCrc != engineProgramCrc &&
-          !earlier.contains(s.program.key) &&
-          !have.contains(_stem(s.program.key)))
+          (rewrite.contains(s.program.key.crcHex) ||
+              !earlier.contains(s.program.key) &&
+                  !have.contains(_stem(s.program.key))))
         s,
   ];
   if (missing.isEmpty) {
@@ -166,6 +176,27 @@ Future<void> main(List<String> args) async {
       stderr.writeln('bundled ${r.bundled} of $files: the clone is untouched');
       exitCode = 1;
       return;
+    }
+    // A rewritten material's old stage files leave their shards.
+    if (rewrite.isNotEmpty) {
+      for (final f in programs.listSync(recursive: true).whereType<File>()) {
+        final rel = f.path.substring(programs.path.length + 1);
+        if (rel.contains('/bodies/')) continue;
+        if (_stemOf(rel) case final stem? when stems.contains(stem)) {
+          f.deleteSync();
+        }
+      }
+      final notNative = File('$dir/shaders/not_native.txt');
+      final fresh = File('${scratch.path}/shaders/not_native.txt');
+      final kept = [
+        if (notNative.existsSync())
+          for (final l in notNative.readAsLinesSync())
+            if (!rewrite.any(l.contains)) l,
+        if (fresh.existsSync())
+          for (final l in fresh.readAsLinesSync())
+            if (rewrite.any(l.contains)) l,
+      ];
+      notNative.writeAsStringSync(kept.map((l) => '$l\n').join());
     }
     // Each new shard goes after the effect's last, sources and bundles.
     final bundle = Directory('$dir/shaders/bundle');
