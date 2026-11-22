@@ -82,15 +82,17 @@ Future<FastForwardResult> fastForwardGame(
 }) async {
   final rt = game.runtime;
   final start = rt.time;
-  var seen = rt.log.lines.length;
+  // By position: a windowed log drops its oldest lines.
+  var seen = rt.log.end;
   var frames = 0;
   var progress = rt.time;
   bool reached() {
     if (target.time case final t?) {
       if (rt.time + 1e-9 >= t) return true;
     }
-    final lines = rt.log.lines;
-    for (var i = seen; i < lines.length; i++) {
+    final log = rt.log, lines = log.lines;
+    final from = seen - log.base;
+    for (var i = from < 0 ? 0 : from; i < lines.length; i++) {
       final l = lines[i];
       final type = l['type'];
       if (type == 'line_start' ||
@@ -117,7 +119,7 @@ Future<FastForwardResult> fastForwardGame(
         return true;
       }
     }
-    seen = lines.length;
+    seen = log.end;
     return false;
   }
 

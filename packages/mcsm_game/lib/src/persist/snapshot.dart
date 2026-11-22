@@ -40,7 +40,7 @@ import 'event_log.dart';
 /// Event-log lines only a real-time run writes (the preloader's `hitch`,
 /// the player's `held` and `host`, `warning`): left out of event-log
 /// comparisons and counts.
-const realTimeLogLines = {'hitch', 'held', 'host', 'warning'};
+const realTimeLogLines = EventLog.realTimeTypes;
 
 /// The event log's lines so far, and the ones that aren't real-time-only
 /// ([realTimeLogLines]), counting those before a restored log's tail.

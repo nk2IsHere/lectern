@@ -8,9 +8,15 @@ import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart'
-    show AudioOutput, NativeAudioEngine, RemoteAudioSink, SliceSamples;
+    show
+        AudioOutput,
+        NativeAudioEngine,
+        PcmCache,
+        RemoteAudioSink,
+        SliceSamples;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 import 'package:mcsm_snap/mcsm_snap.dart' show SnapRegistry;
 
 import '../app/debug/dump.dart';
@@ -274,6 +280,9 @@ class SimHost {
     }
     // Capture runs have no window focus to wait for.
     if (a.capture != null) game.controls.focused = true;
+    // A real-time run keeps a window of its event log: its replica and its
+    // run's events.jsonl have every line (a capture writes the log whole).
+    if (a.capture == null) game.runtime.log.window = EventLog.realTimeWindow;
     final runtime = game.runtime;
     final s = SimHost._(game, a, extractor, log)
       ..seed = seed

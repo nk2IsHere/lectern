@@ -20,6 +20,7 @@ import 'package:mcsm_game/mcsm_game.dart'
     show FocusOp, HostCursorOp, InputReplay, KeyOp, PadOp, PostOp, WindowOp;
 import 'package:mcsm_pad/mcsm_pad.dart' show HostPads, PadDevice;
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../debug/debug_panel.dart';
@@ -393,6 +394,9 @@ class _PlayerAppState extends State<PlayerApp>
   @override
   void initState() {
     super.initState();
+    // The replica's event log keeps a window too: the run's events.jsonl
+    // has every line (RunTrace).
+    widget.session.runtime.log.window = EventLog.realTimeWindow;
     _ticker = createTicker(_tick)..start();
     if (_catcher case final c?) {
       WindowSurfaceReader.start(c.windowFrame).then((r) {
@@ -751,7 +755,7 @@ class _PlayerAppState extends State<PlayerApp>
     _letGo();
     _osCursor.dispose();
     _watchdog?.cancel();
-    _trace?.close(widget.session.runtime.log.toJsonLines());
+    _trace?.close(widget.session.runtime.log);
     widget.debug.profiler?.close();
     widget.debug.measureLag(false);
     SchedulerBinding.instance.removeTimingsCallback(_timings);

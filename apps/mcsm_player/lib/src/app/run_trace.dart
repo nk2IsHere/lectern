@@ -5,6 +5,7 @@ import 'package:flutter_gpu/gpu.dart' show GpuMemory;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart' show PcmCache;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 
 import 'debug/line_writer.dart';
 import 'debug/profiler.dart' show physFootprint;
@@ -166,33 +167,45 @@ class RunTrace {
   }
 
   /// `events.jsonl` brought up to date every 10 s of game time ([t]) from
-  /// [lines]: the lines since the last time are appended through a sink (it
+  /// [log]: the lines since the last time are appended through a sink (it
   /// was rewritten whole and in place, a growing synchronous write on the UI
-  /// thread every 10 s).
-  void maybeWriteEvents(double t, List<Map<String, Object?>> lines) {
+  /// thread every 10 s), so the file holds every line of the run however
+  /// many the log's window keeps.
+  void maybeWriteEvents(double t, EventLog log) {
     if (_closed || t - _lastEvents < 10) return;
     _lastEvents = t;
-    if (lines.length < _eventsWritten) {
+    _writeEvents(log);
+  }
+
+  void _writeEvents(EventLog log) {
+    if (log.end < _eventsWritten) {
       // A new log (a restart): start the file again.
       _events?.close().ignore();
       _events = null;
       _eventsWritten = 0;
     }
     final sink = _events ??= File('${dir.path}/events.jsonl').openWrite();
-    for (var i = _eventsWritten; i < lines.length; i++) {
+    final lines = log.lines;
+    final from = _eventsWritten - log.base;
+    for (var i = from < 0 ? 0 : from; i < lines.length; i++) {
       sink.write('${jsonEncode(lines[i])}\n');
     }
-    _eventsWritten = lines.length;
+    _eventsWritten = log.end;
   }
 
   IOSink? _events;
   int _eventsWritten = 0;
 
-  Future<void> close(String events) async {
+  /// The log's position `events.jsonl` has been written to: the log's
+  /// window may drop lines before it.
+  int get eventsWritten => _eventsWritten;
+
+  /// Writes the lines not written yet and closes the files.
+  Future<void> close(EventLog log) async {
     if (_closed) return;
+    _writeEvents(log);
     _closed = true;
     await _events?.close();
-    File('${dir.path}/events.jsonl').writeAsStringSync(events);
     _line.close();
   }
 }

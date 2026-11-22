@@ -72,7 +72,7 @@ extension _PlayerTick on _PlayerAppState {
       );
       // A bounded run (--until) closes its window when done.
       if (until != null) {
-        _trace?.close(s.runtime.log.toJsonLines());
+        _trace?.close(s.runtime.log);
         final p = widget.debug.profiler;
         Future.wait([
           s.close(),
@@ -136,7 +136,7 @@ extension _PlayerTick on _PlayerAppState {
           renderWaiting: s.renderer?.waitingOn,
         );
       }
-      t.maybeWriteEvents(s.runtime.time, s.runtime.log.lines);
+      t.maybeWriteEvents(s.runtime.time, s.runtime.log);
     }
     prof?.add('trace', traceSw.elapsedMicroseconds / 1000);
   }
@@ -171,8 +171,10 @@ extension _PlayerTick on _PlayerAppState {
   }
 
   void _traceLog(Session s) {
-    final lines = s.runtime.log.lines;
-    for (var i = _logSeen; i < lines.length; i++) {
+    // By position: the log's window drops lines once they are read.
+    final log = s.runtime.log, lines = log.lines;
+    final from = _logSeen - log.base;
+    for (var i = from < 0 ? 0 : from; i < lines.length; i++) {
       final l = lines[i];
       final kind = '${l['type']}';
       if (kind == 'sound') continue;
@@ -182,6 +184,7 @@ extension _PlayerTick on _PlayerAppState {
         '${l['text'] ?? l['file'] ?? l['name'] ?? l['what'] ?? ''}',
       );
     }
-    _logSeen = lines.length;
+    _logSeen = log.end;
+    log.trim(_trace?.eventsWritten ?? _logSeen);
   }
 }

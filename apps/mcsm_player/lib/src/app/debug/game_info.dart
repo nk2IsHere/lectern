@@ -147,7 +147,8 @@ List<String> _choices(GameSession g) {
   final offers = <Object?, (double, String?, List<Object?>)>{};
   String? said;
   final out = <String>[];
-  for (final l in g.runtime.log.lines) {
+  // The choices a windowed log dropped come first (EventLog.older).
+  for (final l in [...g.runtime.log.older, ...g.runtime.log.lines]) {
     switch (l['type']) {
       case 'line_start':
         if (l['text'] case final String text when text.isNotEmpty) {

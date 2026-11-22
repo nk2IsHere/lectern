@@ -358,13 +358,19 @@ class FrameExtractor {
         : views.sublist(_propertyAgentsSent);
     _propertyAgentsSent = views.length;
 
-    final log = rt.log.lines;
-    final tail = shareLog
-        ? null
-        : _logSent == log.length
-        ? const <Map<String, Object?>>[]
-        : log.sublist(_logSent);
-    _logSent = log.length;
+    // By position: a windowed log drops lines the replica has been sent.
+    final log = rt.log, end = log.end;
+    final List<Map<String, Object?>>? tail;
+    if (shareLog) {
+      tail = null;
+    } else if (_logSent >= end) {
+      tail = const [];
+    } else {
+      final got = log.since(_logSent);
+      tail = identical(got, log.lines) ? List.of(got) : got;
+    }
+    _logSent = end;
+    if (!shareLog) log.trim(end);
 
     // Copied only when not empty (perf: three lists a frame, most empty).
     final visibility = game.visibilityChanged.isEmpty
