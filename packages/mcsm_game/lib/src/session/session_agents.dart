@@ -555,6 +555,7 @@ extension GameSessionAgents on GameSession {
     for (var i = layers.length - 1; i >= 0; i--) {
       if (i >= layers.length) continue;
       final l = layers[i];
+      // alloc: once per clip layer of a destroyed agent
       if (l.agent.toLowerCase() != a.nameLower) continue;
       if (l.scene != null && l.scene != a.scene.name) continue;
       if (!animations.contains(l.controller) || l.controller.finished) {
