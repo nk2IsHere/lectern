@@ -82,10 +82,9 @@ class SliceWalk {
   /// [dialogChainScenes]), else in its mChoreSceneFile, else in the agent's
   /// own scene. [luaCallbacks] maps a global Lua function to the chores its
   /// script plays, as `default`, on the agents whose props name it.
-  /// [animCover] lets agents the Lua picks at run time bind their clips: how
-  /// many of a skeleton's joints an animation moves, and how many it has.
-  /// [preloadPackages] and [dialogHomes]: see preload_packages.dart. The rules are
-  /// in docs/areas/pipeline.md "Slicing".
+  /// [animCover] (joints of a skeleton an animation moves, joints it has)
+  /// binds the clips of agents the Lua picks. [preloadPackages] and
+  /// [dialogHomes]: preload_packages.dart. Rules: pipeline.md "Slicing".
   SliceGraph walk(
     String sceneName, {
     List<String> overlayScenes = const [],
