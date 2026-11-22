@@ -1,7 +1,7 @@
 #!/bin/bash
-# frame204.sh : research/2026-11-03/s2r/oracle/frame.sh for Minecraft204 on any of the three S2
+# frame204.sh : research/2026-11-03/s2r/oracle/frame.sh for Minecraft204 (or FRAME_PROJ) on any of the three S2
 # instances: the harness DLL put in place for the run (as run_exe.sh does), the sub-project switched to
-# Minecraft204, FRAME_KEYS (Lua) added to the debug button's command, F12 sent to the instance's display
+# that project, FRAME_KEYS (Lua) added to the debug button's command, F12 sent to the instance's display
 # (:89 + n). Run from the repo root on the Mac:
 #   data/work/coordinator/winelock.sh --s2 ep204 research/2026-11-21/ep204/frame204.sh capture stop
 #   research/2026-11-21/ep204/frame204.sh xvfb state fetch xvfb-stop clean   (outside the lock)
@@ -27,6 +27,7 @@ INSTD=:$((89 + ${MCSM_WINE_INSTANCE:-1}))
 WSA=$MCSM_WS_ROOT/agents/${FRAME_WSA:-s2r}
 WC=$MCSM_WS_ROOT/agents/winecle
 TAG=${FRAME_TAG:-a2}
+PROJ=${FRAME_PROJ:-Minecraft204}
 OUT=$DATA/evidence/s2r/oracle/$TAG
 CW="C:\\mcsm\\oracle\\harness\\s2r_$TAG"
 DT=0.0333333
@@ -54,11 +55,11 @@ capture)
   "${H[@]}" every "code=$EVERY"
   [[ -n ${FRAME_PRE_LUA:-} ]] && "${H[@]}" lua "$(cat "$FRAME_PRE_LUA")"
   CT="H.controller_time('${FRAME_AGENT:-Lukas}', '${FRAME_CHORE:-cs_Enter_1}')"
-  "${H[@]}" h switch "Minecraft204"
-  "${H[@]}" wait 'SubProject_GetCurrent() == "Minecraft204" and H.debug_count() > 0' 180 || exit 1
+  "${H[@]}" h switch "$PROJ"
+  "${H[@]}" wait "SubProject_GetCurrent() == \"$PROJ\" and H.debug_count() > 0" 180 || exit 1
   "${H[@]}" lua "for i = 1, 255 do local n, v = debug.getupvalue(DebugMenu_AddButton, i) if n == \"mSubMenus\" then for _, b in ipairs(v[\"ui_debug_buttonParent\"].buttonInfo) do if b.Text == \"$FRAME_START\" then b.Command = (b.Command or \"\") .. \" \" .. [[${FRAME_KEYS:-}]] return b.Command end end end if not n then break end end return \"no button\""
   echo "$EVERY" > "$OUT/every.lua"
-  "${H[@]}" debug-start Minecraft204 "$FRAME_START" || exit 1
+  "${H[@]}" debug-start "$PROJ" "$FRAME_START" || exit 1
   "${H[@]}" wait "($CT or 0) > 0" ${FRAME_WAIT:-300} || exit 1
   "${H[@]}" pause
   "${H[@]}" seek "$CT" ${FRAME_T:-3.5} $DT
