@@ -56,8 +56,9 @@ String _withoutSkinPlaces(FramePlan plan) {
     if (o is List) {
       o.forEach(walk);
     } else if (o is Map) {
-      if (o['buffer'] == out && o['offset'] is int)
+      if (o['buffer'] == out && o['offset'] is int) {
         offsets.add(o['offset'] as int);
+      }
       if (o['RawSkinMeshes'] case {'inline': final String rows}) {
         final words = Uint32List.sublistView(base64.decode(rows));
         for (var row = 0; row + 12 <= words.length; row += 12) {
