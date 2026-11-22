@@ -28,6 +28,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 - The reference oracle is PUC-Rio 5.2.3 built with the exe's number configuration into `$MCSM_DATA/tools/lua52f/`.
 - `time()` is the route's seed plus the game clock's whole seconds; seed 0 is refused because it sticks the engine generator at zero, a state the exe never reaches.
 - The exe draws random idle phases and particle spawns from a never-seeded second generator; the port draws them from its own, so idle phases differ from the exe by design (frame comparisons align them first, see [oracle](oracle.md)).
+- A Lua object's id (`LuaObject.id`, one counter per isolate, saved in snapshots) stands in for its address in table hashes, so `pairs` over object-keyed tables follows the order objects were made in. Lua the host runs that a replay does not (the player's live autopilot) restores the counter after it and makes no lasting object (no agent table); Lua the session itself loads (god mode's functions) does so in replays too.
 
 ### Dialogs
 
@@ -90,6 +91,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 - The file is `runs/<stamp>/snapshots/<frames>.snap`: a JSON header (frames, game time, route hash, reason) and a zlib body; it belongs to a route when the hash of the route's header and first frames matches.
 - A real-time run's snapshots come from `apps/mcsm_shadow`, a separate process replaying the recording; captures write in process.
 - A snapshot holds the recording build's state, so a fix whose effect starts earlier is verified with `--snapshots=off`.
+- God mode's Lua functions are the session's own: a snapshot holds only S1's, and a restored session loads the chunk again for S2's without taking object ids (a restore without them let Jesse's stamina run out in the owner's Ep205 snow golem fight, where the run's stayed full).
 - S2's own state (the style system's transitions, the scenes' agent priorities, running and free walk, Footsteps2's last pose, the bridge's commands held for the next sound frame and its emitter play list) follows S1's fields only in S2 sessions, so S1's snapshot bytes stay as they were; `test/s2_snapshot_data_test.dart` restores the treasure room mid-intro, at the choice and after the click.
 
 ### The sim isolate

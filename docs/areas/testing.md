@@ -28,6 +28,7 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - `route_check.dart <route> <dump dir>…` replays headless and compares the game with each dump's `state.json`; `--compare-events=<run>/events.jsonl` prints the first line where the replay leaves the run; `--watch` tracks agents and keys in a window.
 - `route_bench.dart <route> [--from= --until=] --fingerprint=<file>` writes per-frame chore-output hashes, the event log and placements; `cmp` two builds' files to prove a change does nothing.
 - To see a reported moment as the reporter saw it, replay on the run's commit (`git worktree add --detach <dir> <commit>`); to see where today's code forks, use `--compare-events`.
+- A replay that leaves the run first shows whether the run's snapshots restore it: `--snapshots=off` from the start against `--snapshots=<dir>` holding the one snapshot before the moment, each with `--compare-events`; replaying from each snapshot to the next one's time checks them all (`$MCSM_DATA/evidence/rdet/chunks.sh`). `test/god_mode_test.dart` and `test/autopilot_patient_test.dart` hold the two leaks found so (state a restore lost, Lua object ids only the live run took).
 - All three tools start at the latest snapshot before their target; `--snapshots=off` replays in full (needed when a fix acts before the snapshot).
 - Episode-end and main-menu bugs usually come from `Menu_EndEpisode` → Credits → `Game_EndEpisode`; start there.
 
