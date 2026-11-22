@@ -1,5 +1,5 @@
 // Chore and PlaybackController bindings.
-import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
+import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst, Controller;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_snap/mcsm_snap.dart';
 
@@ -220,7 +220,10 @@ void bindChoreApi(LuaContext ctx) {
   // chore, as the exe's list of controllers keeps them oldest first and the
   // search takes the last match; nil without one (formats/s2/bindings.md,
   // "Past CaveWonders"). The sea temple's peek and its centre's QTE prompts
-  // ask it.
+  // ask it. A nested chore's resource controller, made after its chore's
+  // own, is newer: a chore played as its master cut is found as the cut's
+  // original, on the original's time [ORACLE2 ep205 Tower Office,
+  // cs_Exit_1].
   mc2('ControllerFind', (L) {
     final want = ctx.objects.symbols.luaToSymbol(L.arg(1));
     L.setTop(0);
@@ -228,10 +231,27 @@ void bindChoreApi(LuaContext ctx) {
     for (final c in s.runtime.engine.playing) {
       final f = s.choreOf[c.controller] ?? c.data.name;
       if (symbolOfLua(f) == want) hit = c.controller;
+      hit = _nestedController(c, want) ?? hit;
     }
     L.push(hit == null ? null : ctx.controllerTable(hit));
     return 1;
   });
+}
+
+/// The newest controller in [c] of a nested chore resource whose file's
+/// Symbol is [want], nested levels after their parents (ControllerFind).
+Controller? _nestedController(ChoreInst c, Object? want) {
+  Controller? hit;
+  for (final ai in c.agents) {
+    for (final b in ai.bindings) {
+      final n = b.nested;
+      if (n == null) continue;
+      final f = b.resource.file;
+      if (f != null && symbolOfLua(f) == want) hit = b.controller;
+      hit = _nestedController(n, want) ?? hit;
+    }
+  }
+  return hit;
 }
 
 /// A one-shot release on [c]'s end callbacks (ControllerWait,
