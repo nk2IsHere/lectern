@@ -1,6 +1,10 @@
 // A property set's snapshot state.
 part of 'property_store.dart';
 
+/// The snapshot's flags bit for [PropSet._local] (the game's flags are 32
+/// bits).
+const _localBit = 1 << 40;
+
 extension PropSetSnap on PropSet {
   /// A snapshot of the set: flags, own keys in order, parents, write
   /// target, version, children, key-callback records, and its memo of the
@@ -18,7 +22,9 @@ extension PropSetSnap on PropSet {
         ..int_(_deepMemo);
       return;
     }
-    w.int_(_flags);
+    // [_local] rides in the flags' word above the game's 32 bits, so
+    // snapshots written before it read as not local (as their sets were).
+    w.int_(_local ? _flags | _localBit : _flags);
     // Named by its entry only when every container value is that entry's
     // own (a copied scene's entry can share one with another's: written,
     // it stays one object on both sides).
@@ -71,7 +77,9 @@ extension PropSetSnap on PropSet {
       _deepMemo = r.int_();
       return;
     }
-    _flags = r.int_();
+    final flags = r.int_();
+    _local = flags & _localBit != 0;
+    _flags = flags & ~_localBit;
     final from = snapKeysFrom = r.ref<SliceAgent?>();
     if (r.boolean()) {
       _keys.clear();
