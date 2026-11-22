@@ -478,10 +478,64 @@ class SliceIndex {
       key,
       () => _timed('clip', key, () {
         final f = _find('animations/$stem', '${_stem(anm)}.glb');
-        return f == null ? null : Clip.load(f.path);
+        return f == null ? _retargetedClip(stem, anm) : Clip.load(f.path);
       }),
     );
   }
+
+  /// [anm]'s clip for [stem] made from its copy for another skeleton, when
+  /// the slice converted none for [stem]: the exe plays an animation on any
+  /// skeleton, by bone name, so a chore the slicer bound elsewhere (one the
+  /// Lua plays on an agent it picks) still plays. The copy whose skeleton
+  /// held the most of [stem]'s bones the animation moves is taken; null when
+  /// no copy moves a joint of [stem].
+  // alloc-cold: once per (clip, skeleton) the slice lacks, then cached.
+  Clip? _retargetedClip(String stem, String anm) {
+    final sk = skeleton(stem);
+    if (sk == null) return null;
+    final dirs = _clipDirs ??= () {
+      final d = Directory('$root/animations');
+      if (!d.existsSync()) return const <String>[];
+      return [
+        for (final e in d.listSync().whereType<Directory>())
+          if (e.path.split(RegExp(r'[/\\]')).last case final n
+              when n != '_props')
+            n,
+      ]..sort();
+    }();
+    Clip? best;
+    var missing = 0;
+    for (final dir in dirs) {
+      if (lowerName(dir) == lowerName(stem)) continue;
+      final f = _find('animations/$dir', '${_stem(anm)}.glb');
+      if (f == null) continue;
+      final c = Clip.load(f.path);
+      if (!c.pose.keys
+          .followedBy(c.additive.keys)
+          .any((j) => sk.indexOf(j) != null)) {
+        continue;
+      }
+      final m = c.unboundBones.where((b) => sk.indexOf(b) != null).length;
+      if (best != null && m >= missing) continue;
+      best = c;
+      missing = m;
+      if (m == 0) break;
+    }
+    if (best == null) return null;
+    final out = best.retargeted(
+      sk.names,
+      [for (final j in sk.joints) j.rest],
+      [for (final j in sk.joints) j.animTranslationScale],
+    );
+    if (missing > 0) retargetGaps['$stem/${lowerName(anm)}'] = missing;
+    return out;
+  }
+
+  List<String>? _clipDirs;
+
+  /// Clips made by [_retargetedClip] from a copy whose skeleton lacked some
+  /// of the target's bones the animation moves: `<stem>/<anm>` → how many.
+  final retargetGaps = <String, int>{};
 
   /// [anm]'s prop clip (`animations/_props/<clip>.json`, sidecar only): the
   /// clip of a skeleton-less agent.

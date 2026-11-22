@@ -6,7 +6,11 @@ extension ChoreEngineClips on ChoreEngine {
     final m = _clips[stem] ??= {};
     final hit = m[anm];
     if (hit != null || m.containsKey(anm)) return hit;
-    return m[anm] = slice.clip(stem, anm);
+    final c = m[anm] = slice.clip(stem, anm);
+    if (slice.retargetGaps['$stem/${lowerName(anm)}'] case final n?) {
+      problems.add('clip $anm for $stem lacks $n bones (another rig\'s copy)');
+    }
+    return c;
   }
 
   Clip? _propClip(String anm) {

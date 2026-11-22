@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import '../mix/mixer.dart';
@@ -9,6 +10,8 @@ import '../model/model.dart';
 import '../slice/json_scan.dart';
 import 'joint_frame.dart';
 import 'mirror.dart';
+
+part 'clip_retarget.dart';
 
 /// One glTF sampler: key times and flat values (3 or 4 per key).
 class _Sampler {
@@ -186,6 +189,7 @@ class Clip {
     this.nonHomogeneous = const {},
     this.boneValues = const {},
     this.additiveBoneValues = const {},
+    this.unboundBones = const {},
   }) : _index = {for (final (i, j) in joints.indexed) j: i};
 
   final String name;
@@ -229,6 +233,11 @@ class Clip {
   /// evaluation never reads the mirror bit. Empty in clips
   /// converted before the converter named them.
   final Set<String> boneValues, additiveBoneValues;
+
+  /// Bones the animation moves that the clip's skeleton lacks
+  /// (`unboundBones` in the document's extras): what a [retargeted] copy
+  /// can't move.
+  final Set<String> unboundBones;
 
   int? jointIndex(String joint) => _index[joint];
 
@@ -594,6 +603,7 @@ class Clip {
       nonHomogeneous: nonHomogeneous,
       boneValues: boneValues,
       additiveBoneValues: additiveBoneValues,
+      unboundBones: ex.unboundBones,
     );
   }
 
@@ -644,6 +654,7 @@ final class _ClipExtras {
   List<double> boneScale = const [];
   List<Quaternion> boneRotationAdjust = const [];
   List<Vector3> boneAnimScale = const [];
+  Set<String> unboundBones = const {};
 
   void read(JsonScan scan, int at) {
     final v = Float64List(4);
@@ -665,6 +676,10 @@ final class _ClipExtras {
             out.add(Quaternion(v[0], v[1], v[2], v[3]));
           }
         });
+      } else if (scan.keyIs(ks, ke, 'unboundBones')) {
+        if (scan.isNull(start)) return;
+        final out = unboundBones = <String>{};
+        scan.elements(start, (s, e) => out.add(scan.string(s, e)));
       } else if (scan.keyIs(ks, ke, 'boneAnimScale')) {
         if (scan.isNull(start)) return;
         final out = boneAnimScale = <Vector3>[];
