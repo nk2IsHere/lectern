@@ -85,7 +85,8 @@ class SliceAssets {
         '${_spheres.length}, props ${_props.length}, materials '
         '${_materials.length}, textures ${_textures.length}, boxes '
         '${_boxes.length}, unions ${_unions.length}, handles '
-        '${_handles.length}, seeded ${_seeded.length}, embedded '
+        '${_handles.length}, seeded ${_seeded.length}, ahead '
+        '${_aheadHeads.length}, embedded '
         '${_ownEmbedded.length}';
   }
 
@@ -127,18 +128,9 @@ class SliceAssets {
       // The head alone: a scene's first frame and its warm-up's listing
       // read every mesh's batches and materials, and only skinned meshes'
       // and bounds-less batches' vertices.
-      final r = f.openSync();
-      final Uint8List head;
-      try {
-        final top = r.readSync(20);
-        if (top.length < 20) return null;
-        final n = ByteData.sublistView(top).getUint32(12, Endian.little);
-        head = Uint8List(20 + n)
-          ..setRange(0, 20, top)
-          ..setRange(20, 20 + n, r.readSync(n));
-      } finally {
-        r.closeSync();
-      }
+      // Read ahead ([readAhead]), else here.
+      final head = _aheadHeads.remove(stem) ?? _glbHead(f);
+      if (head == null) return null;
       final json = readGlbJson(head);
       _lastHead = (stem, json);
       return MeshStreams.parse(
@@ -148,6 +140,97 @@ class SliceAssets {
       );
     } on FormatException {
       return null;
+    }
+  }
+
+  /// A glb's first chunk (its header and JSON, without the binary); null
+  /// for a file too short to hold one.
+  static Uint8List? _glbHead(File f) {
+    final r = f.openSync();
+    try {
+      final top = r.readSync(20);
+      if (top.length < 20) return null;
+      final n = ByteData.sublistView(top).getUint32(12, Endian.little);
+      final head = Uint8List(20 + n)
+        ..setRange(0, 20, top)
+        ..setRange(20, 20 + n, r.readSync(n));
+      return head;
+    } finally {
+      r.closeSync();
+    }
+  }
+
+  /// Mesh heads read ahead ([readAhead]) until a read of the mesh takes
+  /// them, by stem; the stems asked for and not landed yet.
+  // alloc: once per builder's assets, as the three collections
+  final _aheadHeads = <String, Uint8List>{};
+  // alloc: once per builder's assets
+  final _aheadAsked = <String>{};
+  // alloc: once per builder's assets
+  final _aheadQueue = <String>[];
+  int _aheadReads = 0;
+
+  /// The reads ahead at once.
+  static const _aheadMaxReads = 8;
+
+  /// Mesh heads (`meshes/<stem>.glb`'s first chunk) of [stems] not read
+  /// yet, read off this isolate (dart:io's own threads), so a listing's
+  /// file reads overlap instead of waiting one after the other (a cold
+  /// disk's reads were most of the menu's key art listing: 2,963 meshes).
+  /// The caller asks a window ahead of where it reads (SceneWarm), so the
+  /// heads held at once stay few; their JSON is decoded where they are
+  /// taken (decoded on workers, the shared heap's collections stopped this
+  /// isolate as often as the decodes saved it).
+  void readAhead(Iterable<String> stems) {
+    for (final stem in stems) {
+      if (_streams.containsKey(stem) ||
+          _aheadHeads.containsKey(stem) ||
+          !_aheadAsked.add(stem)) {
+        continue;
+      }
+      _aheadQueue.add(stem);
+    }
+    while (_aheadReads < _aheadMaxReads && _aheadQueue.isNotEmpty) {
+      final stem = _aheadQueue.removeAt(0);
+      if (!_aheadAsked.contains(stem)) continue;
+      _aheadReads++;
+      _readHead(File('$dir/meshes/$stem.glb'))
+          .then(
+            (head) {
+              // Asked for still and not read since: a read meanwhile read
+              // it itself, and a forget let it go.
+              if (_aheadAsked.remove(stem) &&
+                  !_streams.containsKey(stem) &&
+                  head != null) {
+                _aheadHeads[stem] = head;
+              }
+            },
+            onError: (Object _) {
+              _aheadAsked.remove(stem);
+            },
+          )
+          .whenComplete(() {
+            _aheadReads--;
+            readAhead(const []);
+          });
+    }
+  }
+
+  /// A glb's first chunk read asynchronously; null for a missing or short
+  /// file.
+  static Future<Uint8List?> _readHead(File f) async {
+    if (!await f.exists()) return null;
+    final r = await f.open();
+    try {
+      final top = await r.read(20);
+      if (top.length < 20) return null;
+      final n = ByteData.sublistView(top).getUint32(12, Endian.little);
+      final rest = await r.read(n);
+      return Uint8List(20 + n)
+        ..setRange(0, 20, top)
+        ..setRange(20, 20 + rest.length, rest);
+    } finally {
+      await r.close();
     }
   }
 
@@ -370,6 +453,8 @@ class SliceAssets {
       _boxes.remove(stem);
       _handles.remove(stem);
       _seeded.remove(stem);
+      _aheadHeads.remove(stem);
+      _aheadAsked.remove(stem);
       _ownMaterials.remove(stem);
       _ownEmbedded.remove(stem);
       if (_lastHead?.$1 == stem) _lastHead = null;

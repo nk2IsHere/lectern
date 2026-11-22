@@ -68,6 +68,7 @@ class SceneWarm {
     final f = _frame;
     bool spent() =>
         budgetMs != null && sw.elapsedMicroseconds >= budgetMs * 1000;
+    _readAhead();
     while (!done) {
       final next = _agents[_next];
       while (_read < next.meshes.length) {
@@ -97,6 +98,28 @@ class SceneWarm {
     }
     if (done && _cameras != null) _addPostColor(out);
     return out;
+  }
+
+  /// How many meshes past the next one to read are read ahead on workers.
+  static const _aheadMeshes = 96;
+
+  // alloc-cold: once per listing step.
+  /// The next [_aheadMeshes] meshes this listing reads, read ahead on
+  /// worker isolates (SliceAssets.readAhead): the listing then finds their
+  /// heads read.
+  void _readAhead() {
+    final stems = <String>[];
+    for (var i = _next, from = _read; i < _agents.length; i++, from = 0) {
+      final meshes = _agents[i].meshes;
+      for (var k = from; k < meshes.length; k++) {
+        stems.add(meshes[k]);
+        if (stems.length >= _aheadMeshes) {
+          _builder.assets.readAhead(stems);
+          return;
+        }
+      }
+    }
+    _builder.assets.readAhead(stems);
   }
 
   // alloc-cold: once per scene listing.
