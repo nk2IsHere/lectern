@@ -479,9 +479,14 @@ class AgentStyle {
     } else if (idle.isNotEmpty && s.runtime.engine.rules.styleIdleGuides) {
       className = idle;
       final entry = guideIdleEntry(s, guideName, idle);
-      file = entry == null ? null : guideIdleFile(entry);
-      guideFade = entry == null ? null : guideTransitionTime(entry);
-      eased = entry != null && guideTransitionKind(entry) == 2;
+      // A name the guide lacks changes nothing: the idle playing plays on.
+      // Ep205's `use_Chest_3` keys Petra's mood `ConfusedA  ` (two trailing
+      // spaces), and Minecraft2.exe keeps her SarcasticCM through it to her
+      // next key [ORACLE2 ep205 Terminal Control Center, use_Chest_3 11.574 s].
+      if (entry == null) return;
+      file = guideIdleFile(entry);
+      guideFade = guideTransitionTime(entry);
+      eased = guideTransitionKind(entry) == 2;
     } else if (idle.isNotEmpty) {
       final m = RegExp(r'^(.*)\((.*)\)$').firstMatch(idle);
       className = m == null ? idle : m[1]!.trim();
