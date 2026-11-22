@@ -143,37 +143,48 @@ extension _WalkLua on _Walk {
 
       final sorted = skeletons.toList()..sort();
       final players = _playerSkeletons().toList()..sort();
+      double share((int, int) c) => c.$2 == 0 ? 0 : c.$1 / c.$2;
       for (final anm in wanted.toList()..sort()) {
         var best = (0, 0.0);
         var at = <String>[];
+        // The most joints the clip moves in a skeleton it binds to.
+        var moved = 0;
         final bound = boundTo[anm.toLowerCase()];
         if (bound != null) {
           // The players measure against the chores' skeletons.
           for (final skl in bound) {
             final c = animCover(anm, skl);
-            if (c > best.$2) best = (0, c);
+            if (share(c) > best.$2) best = (0, share(c));
+            if (c.$1 > moved) moved = c.$1;
           }
         }
         for (final skl in bound == null ? sorted : const <String>[]) {
           final c = animCover(anm, skl);
-          if (c <= 0) continue;
-          final score = (shared(anm, skl), c);
+          if (c.$1 <= 0) continue;
+          final score = (shared(anm, skl), share(c));
           final cmp = score.$1 != best.$1
               ? score.$1.compareTo(best.$1)
               : score.$2.compareTo(best.$2);
           if (cmp < 0) continue;
-          if (cmp > 0) at = [];
+          if (cmp > 0) {
+            at = [];
+            moved = 0;
+          }
           best = score;
           at.add(skl);
+          if (c.$1 > moved) moved = c.$1;
         }
-        // The player's skeletons too, when the clip moves them as fully as
-        // its best match: Lua plays many `default` chores on the player
-        // (Crafting.lua's placements, `ChorePlayAndWait(chore, 100,
-        // "default", player)`), whatever rig the clip is named after.
+        // The player's skeletons too, when the clip moves as many of their
+        // joints as of its best match's: Lua plays many `default` chores on
+        // the player (Crafting.lua's placements, `ChorePlayAndWait(chore,
+        // 100, "default", player)`), whatever rig the clip is named after.
+        // Joint counts, not shares: a smaller rig moved by the same bones
+        // has the larger share (skM1_ironGolemPrison against Jesse's for
+        // Ep203's placement clips).
         for (final skl in players) {
-          if (best.$2 > 0 &&
+          if (moved > 0 &&
               !at.contains(skl) &&
-              animCover(anm, skl) >= best.$2) {
+              animCover(anm, skl).$1 >= moved) {
             at.add(skl);
           }
         }
