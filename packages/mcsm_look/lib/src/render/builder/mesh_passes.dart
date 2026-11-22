@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:mcsm_kept/mcsm_kept.dart';
 
+import '../../frame/key_values.dart' show keySymName;
+import '../../frame/scene_look.dart' show namesAgent;
 import '../constant_block.dart';
 import '../frame_plan.dart';
 import '../frame_source.dart';
@@ -26,6 +28,38 @@ List<double> _cameraPlanes(BuildFrame f) =>
 
 final _planes = Expando<List<double>>('s2 camera planes');
 
+/// Whether the frame camera's `Exclude Agents` (`Set<Symbol>`) names agent
+/// [a]: the exe leaves that agent's own render-list entry out of the
+/// camera's views, not what hangs from it, and draws its shadow maps as
+/// before (formats/telltale/visual/materials.md "Exclude Agents"), so its
+/// batches leave the G-buffer, the main pass and the alpha meshes' depth.
+/// [ORACLE2 ep204 Admin Cabin, cam_nav_cabin excludes
+/// obj_cabinWindowsAdminCabinB: no draw of its 36 indices]
+bool cameraExcludes(BuildFrame f, SceneAgent a) {
+  final v = f.cameraState.keys('Exclude Agents');
+  if (v is! List || v.isEmpty) return false;
+  final agents = f.source.agents;
+  if (!identical(v, _excludeSet) || agents.length != _excludeCount) {
+    // alloc: once per camera's set (the agents it names, resolved once)
+    final names = <String>{};
+    for (final e in v) {
+      final n = keySymName(e);
+      if (n == null) continue;
+      for (var i = 0; i < agents.length; i++) {
+        if (namesAgent(n, agents[i].name)) names.add(agents[i].name);
+      }
+    }
+    _excludeSet = v;
+    _excludeCount = agents.length;
+    _excludeNames = names;
+  }
+  return _excludeNames.contains(a.name);
+}
+
+Object? _excludeSet;
+var _excludeCount = -1;
+Set<String> _excludeNames = const {};
+
 /// The opaque batches in the camera's view, culled once a frame for the
 /// G-buffer and the main pass.
 /// Gathered in scratch and kept per source by value (perf: a list a
@@ -37,7 +71,10 @@ List<MeshDraw> _opaqueOf(BuildFrame f) {
   final draws = meshDraws(f), planes = _cameraPlanes(f);
   for (var i = 0; i < draws.length; i++) {
     final d = draws[i];
-    if (!d.translucent && !d.afterPost && meshDrawInCameraView(d, planes)) {
+    if (!d.translucent &&
+        !d.afterPost &&
+        meshDrawInCameraView(d, planes) &&
+        !cameraExcludes(f, d.agent)) {
       out.add(d);
     }
   }
@@ -106,7 +143,7 @@ void addGBuffer(BuildFrame f) {
   }
 
   for (final d in meshDraws(f)) {
-    if (d.translucent || d.afterPost) continue;
+    if (d.translucent || d.afterPost || cameraExcludes(f, d.agent)) continue;
     if (d.skinned || !d.viewCulled) {
       if (meshDrawInCameraView(d, _cameraPlanes(f))) records.add(d);
       continue;
@@ -150,7 +187,8 @@ void addAlphaMeshDepth(BuildFrame f) {
     final d = draws[i];
     if (d.afterPost ||
         !keyBool(d.agent.keys, 'Force Write Linear Depth', false) ||
-        !meshDrawInCameraView(d, planes)) {
+        !meshDrawInCameraView(d, planes) ||
+        cameraExcludes(f, d.agent)) {
       continue;
     }
     if (pass == null) {
@@ -196,7 +234,10 @@ void addMainPass(BuildFrame f) {
   final all = meshDraws(f), planes = _cameraPlanes(f);
   for (var i = 0; i < all.length; i++) {
     final d = all[i];
-    if (d.translucent && !d.afterPost && meshDrawInCameraView(d, planes)) {
+    if (d.translucent &&
+        !d.afterPost &&
+        meshDrawInCameraView(d, planes) &&
+        !cameraExcludes(f, d.agent)) {
       blended.add(d);
     }
   }
