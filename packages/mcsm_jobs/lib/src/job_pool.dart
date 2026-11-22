@@ -218,10 +218,11 @@ class JobPool {
   }
 }
 
-/// [fn] on a worker at a background QoS (macOS utility: the E cores and
-/// their own cache, away from the frame's threads; perf, thread ownership),
-/// the thread's QoS restored after its synchronous part (pool threads serve
-/// other isolates next). A frame job keeps the caller's.
+/// [fn] on a worker in the background role (thread_roles.dart: the
+/// efficiency cores and their own cache, away from the frame's threads;
+/// perf, thread ownership), the thread's role restored after its
+/// synchronous part (pool threads serve other isolates next). A frame job
+/// keeps the caller's.
 FutureOr<T> Function() _background<T>(FutureOr<T> Function() fn) => () {
   final prev = lowerThreadQos();
   try {
