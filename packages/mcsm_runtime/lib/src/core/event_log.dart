@@ -43,6 +43,8 @@ class EventLog {
   List<Map<String, Object?>> since(int from) {
     final i = from - base;
     if (i <= 0) return lines;
+    // A frame's new lines, the copy the snapshot sends (none most frames).
+    // alloc: the snapshot's tail
     return i >= lines.length ? const [] : lines.sublist(i);
   }
 
