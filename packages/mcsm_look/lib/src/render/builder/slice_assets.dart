@@ -505,9 +505,14 @@ class SliceAssets {
           const {};
       final props = ((m['properties'] as Map?) ?? const {})
           .cast<String, Object?>();
+      // Without the embedded compiled material (`__T3MaterialData__`,
+      // ~11 KB of JSON a material, ~50 KB parsed): the draw reads its
+      // material from the slice's records, and the chain kept it alive per
+      // mesh material for good (~130 MB on Ep205's build isolate by
+      // 1,300 s; data/evidence/memeat).
       final values = <String, Object?>{
         for (final MapEntry(:key, :value) in props.entries)
-          _key(key): (value as Map)['value'],
+          if (key != '__T3MaterialData__') _key(key): (value as Map)['value'],
       };
       final parents = [
         for (final p in (m['parents'] as List? ?? const [])) '$p',
