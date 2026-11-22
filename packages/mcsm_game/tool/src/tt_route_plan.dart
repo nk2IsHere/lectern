@@ -1,19 +1,23 @@
 /// `route_plan.dart --slice=DIR --at=T --out=DIR [--window=WxH]
-/// [--input=SCRIPT] [--scene=SET:SCRIPT] [--route=RECORDING]
-/// [--aa=off|smaa|fxaa] [--render-pref=<k>=<v> …]`:
+/// [--input=SCRIPT] [--scene=SET:SCRIPT [--command=LUA]] [--route=RECORDING]
+/// [--lua=<t>:<code> …] [--aa=off|smaa|fxaa] [--render-pref=<k>=<v> …]`:
 /// S1's frame plan (TtFrameBuilder, the renderer merge's M2) off a headless
 /// session of [slice]'s seed scene (as the D1 capture boots it, with its
 /// input script when given: D1's `d1_pick.json`), or of a scene entered as
-/// the debug menu enters it (`--scene=Minecraft101:ForestStage`), or along a
+/// the debug menu enters it (`--scene=Minecraft101:ForestStage`, with its
+/// button's `--command` when given: `LogicSet( kAct, 2 );`), or along a
 /// recorded route (its seed, window and start, as the route tools play
 /// it), at time t,
 /// written as the S2 builder's `--out` writes its plans, for the player's
 /// `--plan-replay` with S1's cooked programs.
+/// `--lua=<t>:<code>` (repeatable) runs code on the main state before the
+/// first tick at or past game time t (a chore started where no route leads).
 /// `--build-from=<f>` builds every frame from f to t as the player's build
 /// isolate does (`--codec`: with the plan codec's encode and decode), after
 /// `--warm=<s>` seconds built untimed (default 10), and prints their CPU
 /// time a frame; under `dart --verbose_gc` its collections are the
-/// builder's own allocation.
+/// builder's own allocation. With `--out` it then writes the last frame's
+/// plan.
 library;
 
 import 'dart:collection';
@@ -64,7 +68,12 @@ Future<void> ttRoutePlan(List<String> args) async {
   } else {
     switch (_opt(args, 'scene')?.split(':')) {
       case [final set, final script]:
-        g.bootDebugScene(set, script);
+        final command = _opt(args, 'command');
+        if (command != null) {
+          g.bootDebugEntry(set, script, command);
+        } else {
+          g.bootDebugScene(set, script);
+        }
       default:
         g.boot();
     }
@@ -201,7 +210,19 @@ Future<void> ttRoutePlan(List<String> args) async {
   final buildSw = Stopwatch(), encodeSw = Stopwatch(), decodeSw = Stopwatch();
   var builds = 0, draws = 0, kept = 0;
   var lastDraws = HashSet<DrawPlan>.identity();
+  final luaAt = [
+    for (final a in args)
+      if (a.startsWith('--lua=') && a.indexOf(':') > 6)
+        (
+          double.parse(a.substring(6, a.indexOf(':'))),
+          a.substring(a.indexOf(':') + 1),
+        ),
+  ];
+  FramePlan? last;
   while (g.runtime.time < at) {
+    while (luaAt.isNotEmpty && g.runtime.time >= luaAt.first.$1) {
+      g.runMain(luaAt.removeAt(0).$2);
+    }
     script?.beforeTick();
     final dt = replay?.beforeTick(g) ?? 1 / 60;
     g.tick(dt);
@@ -217,7 +238,7 @@ Future<void> ttRoutePlan(List<String> args) async {
     // The timed stretch's start, for a --verbose_gc log's window.
     if (builds == 0) stdout.writeln('build-from: t=${t.toStringAsFixed(3)}');
     buildSw.start();
-    var p = build(dt);
+    var p = last = build(dt);
     buildSw.stop();
     builds++;
     // Draws the builder kept from its last frame (the same objects).
@@ -252,8 +273,10 @@ Future<void> ttRoutePlan(List<String> args) async {
     );
     if (out == null) return;
   }
-  // The source's default step.
-  final plan = build(1 / 30);
+  // The last frame built (a frame's plan can hang on the frames before it:
+  // a render texture's kept picture), else one at the source's default
+  // step.
+  final plan = last ?? build(1 / 30);
   if (plan == null) {
     stdout.writeln('no camera at ${g.runtime.time}');
     exitCode = 1;
