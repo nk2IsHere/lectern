@@ -42,7 +42,12 @@ Future<void> main(List<String> args) async {
   g = GameSession(
     _opt(args, 'slice')!,
     time: () => replay.seed + g.clock.floor(),
-    store: UserStore(replay.start!['store']! as String, writable: false),
+    // A new-game or probe route records no store: the replay keeps it in
+    // memory, as route_check's does.
+    store: switch (replay.start?['store']) {
+      final String store => UserStore(store, writable: false),
+      _ => null,
+    },
     dt: 1 / 60,
     log: (_) {},
   );
