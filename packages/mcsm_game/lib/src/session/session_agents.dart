@@ -547,6 +547,22 @@ extension GameSessionAgents on GameSession {
       c.stop();
       c.kill();
     }
+    // Its PlayAnimation clips die with it too: they go by name, and a later
+    // agent of the name took them over (QTE_UI_Init makes the in-world QTE
+    // arrows anew at each scene's init, and each new one gained another
+    // pair of arrowCurved clips at time 0 over its own).
+    final layers = runtime.engine.clipLayers;
+    for (var i = layers.length - 1; i >= 0; i--) {
+      if (i >= layers.length) continue;
+      final l = layers[i];
+      if (l.agent.toLowerCase() != a.nameLower) continue;
+      if (l.scene != null && l.scene != a.scene.name) continue;
+      if (!animations.contains(l.controller) || l.controller.finished) {
+        continue;
+      }
+      l.controller.stop();
+      l.controller.kill();
+    }
     // The WalkAnimator goes with its agent, and its forward controller, so
     // the forward chore plays no frame on an agent no scene holds.
     walkAnimators.remove(a)?.dispose();

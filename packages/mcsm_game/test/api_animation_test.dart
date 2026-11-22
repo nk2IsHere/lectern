@@ -26,6 +26,24 @@ void main() {
     expect(f.out, ['2 0 true nil nil', '7', 'true']);
   });
 
+  // A PlayAnimation clip dies with its agent, so a later agent of the name
+  // starts without it (QTE_UI_Init's in-world arrows, made at each scene
+  // init, gained one more pair of clips each time).
+  test('PlayAnimation clips die with their agent', () {
+    f.run('''
+      keep = PlayAnimation("Other", "spin")
+      ControllerPause(keep)
+      AgentDestroy(AgentFind("Other"))
+    ''');
+    f.tick(2);
+    f.run('rec(ControllerIsPlaying(keep))');
+    expect(f.out, ['false']);
+    expect(
+      f.session.runtime.engine.clipLayers.where((l) => l.agent == 'Other'),
+      isEmpty,
+    );
+  });
+
   // AgentSetWorldPosFromLogicalScreenPos: the world point at the screen
   // position and view depth (< 0.001: the agent's own).
   test('screen position setters invert the projection', () {
