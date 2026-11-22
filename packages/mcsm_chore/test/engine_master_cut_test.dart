@@ -70,9 +70,9 @@ void main() {
     // whose own agents carry no rules (EngineRules.cutsTakeOwnerRules).
     List<String> cutAgents(EngineRules rules) {
       final t = top();
-      ((t[r'$extra'] as Map)['agents'] as List)[0]['mAgentEnabledRule'] = rule(
-        [('logic_game', 'aa1d549e1dba68cc', 'bool', true)],
-      );
+      ((t[r'$extra'] as Map)['agents'] as List)[0]['mAgentEnabledRule'] = rule([
+        ('logic_game', 'aa1d549e1dba68cc', 'bool', true),
+      ]);
       fx.chore('c.chore', t);
       final e = engine()
         ..rules = rules

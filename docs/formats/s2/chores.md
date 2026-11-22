@@ -111,7 +111,7 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
 - Read every 1/6 s in the exe, Jesse's place follows the fall alone (x 10.399 at 7.00 s, 10.299 at 7.47, 10.190 at 8.03; then 9.699 at 8.20, the fall's own jump); added, the run's mover took him 1.8 m towards the camera and back.
 - The port takes the resource's `additive` curve into its clip absolute mover entries (`EngineRules.moverAdditiveMasks`); with it Jesse's place matches the exe's readings to the millimetre; GameApp.exe's is not traced.
 
-## Blocking masks transient movers [ORACLE2 ep203 Previously On, cs_welcomeToPrison_1]
+## Blocking masks transient movers [ORACLE2 ep203 the recap's debug start, cs_welcomeToPrison_1]
 
 - In Minecraft2.exe a persistent mover entry masks the transient (0x100000) entries of lower priorities, as one priority walk would; GameApp.exe lays the transient mix over the anchor whatever the priorities ([chore-values](../telltale/chore-values.md) "Transient movers").
 - In Ep203's `env_prisonMaze_cs_welcomeToPrison_1`, Jesse's `skM1_action_jesseStumblesTripsThroughPortrait` (resource 36, priority 140, contribution 1 over 17.744–26.588 s) carries a transient `absoluteNode` (flags 0x4100000) under its targeted-blocking T (y −3), which ends 3 m below the floor; his blocking (resource 2, priority 100000) steps its contribution from 0 to 1 at 18.844 s.

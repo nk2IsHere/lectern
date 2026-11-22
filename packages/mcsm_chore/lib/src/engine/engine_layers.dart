@@ -90,6 +90,7 @@ class _Layer {
   bool transientUnderPersistent = false;
 
   /// The transient entries with the persistent ones above them, kept.
+  // alloc: once per pooled layer
   final _masked = KeptList<MixEntry<JointValue>>();
   KeptMap<int, List<MixEntry<JointValue>>>? _private;
 

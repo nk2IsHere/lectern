@@ -227,7 +227,7 @@ final class EngineRules {
   /// `cs_welcomeToPrison_1` keeps him on the ground, under the transient
   /// targeted mover of his stumble clip (priority 140, 3 m below at its
   /// end) (formats/s2/chores.md "Blocking masks transient movers")
-  /// [ORACLE2 ep203 Previously On, cs_welcomeToPrison_1]. GameApp.exe lays
+  /// [ORACLE2 ep203 the recap's debug start, cs_welcomeToPrison_1]. GameApp.exe lays
   /// the transient mix over the anchor whatever the priorities
   /// (formats/telltale/chore-values.md "Transient movers").
   final bool transientUnderPersistent;
