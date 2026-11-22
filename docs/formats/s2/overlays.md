@@ -50,3 +50,10 @@ The port's side is in [s2](../../areas/s2.md) "The look" and [pipeline](../../ar
 - Its rectangle starts at its place (fractions of the view, from the top left) and is `size · sprite size` of the view's width and height; its colour is white with its alpha, blended by its sprite's blend mode (1: alpha).
 - Measured on the exe's 1280 × 800 back buffer with the game's 1280 × 720 view at y = 40: the save icon's texels at x 1161–1207, y 340–419 and the spinner's at 1156–1211, 643–698, inside the rectangles these rules give in the view. [ORACLE2 ep201 new game, the caves' swap]
 - Whether the overlay pass draws before or after the cursor is not traced. [INF]
+
+## S1 [LOCAL mcsm slice s1 ep107] [ORACLE ep107 adv_labMesaInterior]
+
+- GameApp.exe keeps the same prefs in `project_overlay.prop` (`Save Overlay` = `ui_autoSave.overlay`, `Loading Screen Overlay` = `ui_loadingScreen.overlay`), and its `SaveLoad.lua` saves through `SaveLoadPreSave`/`SaveLoadPostSave` as S2's.
+- S1's `ui_autoSave.overlay`: `ui_autoSaveIcon.sprite` (a 4 × 4 grid of the 512² `ui_autoSaveIcon.d3dtx`, linear and clamped, sprite size 1 × 1, 16 cells, blend mode 1) at (0.87, 0.36), size (0.114, 0.194), 16 cells a second, looping; no background; minimum display 1.5 s, fade 0.5 s.
+- GameApp.exe draws it by the rules above: Lab Interior's debug start saves (`SaveLoad_Checkpoint` for `cs_enter`) two frames after the scene is active, and the icon shows from that frame for 34 frames stepped at 1/30 s (its 1.5 s run on the render thread's wall clock), its texels at x 931–967, y 331–392 of the 1024 × 768 back buffer with the 16:9 view at y 96, inside the rectangle the rules give (x 891–1008, y 303–415).
+- In those frames GameApp.exe also shows its loading screen (black, the spinner's texels at x 926–969, y 580–624, inside `ui_loadingScreen`'s rectangle): S1's `_system.lua` calls `OverlayShowLoadingScreen(true)` at each Lua state's start and `Callback.lua` hides it as S2's do.

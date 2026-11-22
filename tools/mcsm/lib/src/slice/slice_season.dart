@@ -45,7 +45,8 @@ class SliceSeason {
   /// (`"ui_autoSave.overlay"` for the Save Overlay pref, the loading screen,
   /// the cloud-save icons) with their sprites and textures, for the save
   /// indicator and the loading screen (formats/s2/overlays.md). S1 ships
-  /// them too; carrying them would move every live S1 slice.
+  /// them too; carrying its Lua-named ones would move every live S1 slice
+  /// (its prefs' overlays come through `project_overlay.prop`).
   final bool overlays;
 
   static List<String> _none() => const [];
