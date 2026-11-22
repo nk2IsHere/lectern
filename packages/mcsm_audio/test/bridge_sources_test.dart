@@ -275,4 +275,24 @@ void main() {
       hasLength(1),
     );
   });
+
+  test('an event emitter that plays with the empty event name (a zero GUID, '
+      'as the data names no event) starts nothing and is no problem', () async {
+    manifest([
+      {
+        'name': 'fx_fireBlockFlames01',
+        'kind': 'other',
+        'skeleton': null,
+        'keys': {
+          'Sound Event Emitter - Event Name': eventName('0000000000000000'),
+          'Sound Event Emitter - Play': true,
+        },
+        'props': ['module_soundevent_emitter.prop'],
+      },
+    ]);
+    final (rt, b, r) = setup();
+    await run(rt, b, 0.2);
+    expect(r.of<StartEvent>(), isEmpty);
+    expect(b.problems, isEmpty);
+  });
 }

@@ -647,4 +647,13 @@ class AudioBridge {
       s,
     _ => null,
   };
+
+  /// Whether [v] is the empty SoundEventName (a zero or empty GUID Symbol).
+  static bool _emptyEvent(Object? v) => switch (v) {
+    '' || '0000000000000000' => true,
+    {'Baseclass_SoundEventNameBase': {'mEventGuid': {r'$sym': final String s}}}
+        when s.isEmpty || s == '0000000000000000' =>
+      true,
+    _ => false,
+  };
 }

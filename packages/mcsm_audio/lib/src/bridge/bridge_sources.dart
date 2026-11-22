@@ -77,7 +77,11 @@ extension _BridgeSources on AudioBridge {
   /// Plays [e]'s event [name] as a new instance.
   void _startEmitter(_Emitter e, Object? name, double now) {
     final path = _eventPath(name);
-    if (AudioBridge._eventSym(name) == null) {
+    // An emitter whose event name is the empty one (a zero GUID, as some
+    // fire blocks' emitters carry) names no event in the data: the exe has
+    // nothing to play, so it is no problem; a value that is no event name at
+    // all is.
+    if (AudioBridge._eventSym(name) == null && !AudioBridge._emptyEvent(name)) {
       problem('${e.agent}: ${e.snapshot ? 'Active' : 'Play'} with no event');
     }
     final def = path == null ? null : _events[path];
