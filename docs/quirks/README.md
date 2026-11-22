@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-172 entries.
+173 entries.
 
 ## ep101
 
@@ -197,6 +197,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 
 | Id | Kind | Where | What |
 |---|---|---|---|
+| [Q-ep203-diamond-tower-horizon-off](Q-ep203-diamond-tower-horizon-off.md) | faithful | Ep203 adv_prisonMaze (the tower), env_prisonMaze_tower_cs_diamondTower_1 from its start (12.8 s in the wide shot) | The diamond tower is pale pink, not gold, when the maze's first visit has played |
 | [Q-ep203-diamond-tower-step](Q-ep203-diamond-tower-step.md) | faithful | Ep203 adv_prisonMaze (the tower), env_prisonMaze_tower_cs_diamondTower_1's (edit pass) cut at 12.83 s | Jesse, Petra and Xara step half a metre in one frame at the diamond tower's foot |
 | [Q-ep203-files-outside-episode-boot](Q-ep203-files-outside-episode-boot.md) | faithful | Ep203 adv_prisonHallway (Geoff's lluna_eyeLids_blink_add and skM1_mineCraftGMCrouch_shiftLeft_add in env_prisonHallway_cs_choseWeapon_2 and _return_cs_oxbloodReturns_11), adv_prisonMaze (fx_fireballGhast_explosion_10, adv_prisonMaze_return_quickBuild_choreplay_02, skM0_endermanGiant's idle skM0_idle_endermanGiantStandA); Ep204 adv_previouslyOnPrisonCellXara (adv_prisonCellXara_jesseChooses, adv_prisonCellXara_nurmChoice as Jesse's and Nurm's idles); every episode's end (ui_keyArt_aspectRatio) | Some chores and animations the episodes name are not in their boot, and Minecraft2.exe plays nothing for them |
 | [Q-ep203-giant-enderman-dark](Q-ep203-giant-enderman-dark.md) | faithful | Ep203 adv_prisonMaze (the return), env_prisonMaze_return_cs_EXIT_11 from about 21 s to its end | The giant enderman's reveal at the maze's exit is almost black, and the pillar in front of it a dark blur |
