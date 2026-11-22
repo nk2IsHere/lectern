@@ -234,13 +234,20 @@ class SliceIndex {
   /// the collector and are parsed again if asked for (a clip never changes
   /// once parsed). Each clip's last ask by the close count then.
   final _looseClips = <String, WeakReference<Clip>>{};
+
+  /// Chores let go the same way ([loosenClips]), but those Lua changed
+  /// ([ChoreData.edited]: game state on the object), and each chore's last
+  /// ask by the close count.
+  final _looseChores = <String, WeakReference<ChoreData>>{};
+  final _choreAsked = <String, int>{};
   final _clipAsked = <String, int>{};
   int _clipEpoch = 0;
 
   // alloc-cold: a diagnostics line now and then.
   /// Its caches' sizes, for the player's memory census (MCSM_MEM_LOG).
   String get census =>
-      'chores ${_chores.length}, clips ${_clips.length} (+${_looseClips.length} '
+      'chores ${_chores.length} (+${_looseChores.length} let go), clips '
+      '${_clips.length} (+${_looseClips.length} '
       'let go), skeletons '
       '${_skeletons.length}, agents ${_agents.length}, props ${_props.length}, '
       'records ${_records.length}, unused ${_unused.length} '
@@ -464,14 +471,18 @@ class SliceIndex {
     final key = lowerName(file);
     if (unavailable(key)) return null;
     _used('chore', key);
-    return _chores.putIfAbsent(
-      key,
-      () => _timed('chore', key, () {
-        final f = _find('json/chore', '$file.json');
-        return f == null ? null : ChoreData.load(f.path);
-      }),
-    );
+    if (_choreAsked[key] != _clipEpoch) _choreAsked[key] = _clipEpoch;
+    final had = _chores[key];
+    if (had != null) return had;
+    if (_chores.containsKey(key)) return null;
+    return _chores[key] = _reviveChore(key) ?? _parseChore(file, key);
   }
+
+  // alloc-cold: a chore's first ask, or one asked again after it went.
+  ChoreData? _parseChore(String file, String key) => _timed('chore', key, () {
+    final f = _find('json/chore', '$file.json');
+    return f == null ? null : ChoreData.load(f.path);
+  });
 
   /// The chore file whose master cut is named [name], else null. A master
   /// cut is an embedded chore (`Chore::GetMasterCut`): the exe plays it for

@@ -141,6 +141,35 @@ void main() {
     expect(s.clip('skM1_olivia', 'walk.anm')!.joints, ['r', 'h']);
   });
 
+  // Chores go the same way, but one Lua changed (its length, an agent, a
+  // key: game state on the object) is held for good, also when it was
+  // changed while let go.
+  test('chores let go at a scene close unless Lua changed them', () {
+    slice();
+    File(
+      '${dir.path}/json/chore/a.chore.json',
+    ).copySync('${dir.path}/json/chore/b.chore.json');
+    final s = SliceIndex(dir.path);
+    final loads = <String>[];
+    s.onLoad = (kind, name, ms) => loads.add(name);
+    var a = s.chore('a.chore');
+    final b = s.chore('b.chore')!..setLength(9);
+    s.loosenClips();
+    expect(s.loosenClips(), 1, reason: 'a, not the changed b');
+    expect(s.snapKeyOfChore(a!), 'a.chore');
+    expect(identical(s.chore('a.chore'), a), isTrue, reason: 'held: itself');
+    expect(identical(s.chore('b.chore'), b), isTrue);
+    s.loosenClips();
+    s.loosenClips();
+    a.setLength(4);
+    s.loosenClips();
+    s.loosenClips();
+    expect(s.chore('a.chore')!.length, 4, reason: 'changed while let go');
+    expect(loads, ['a.chore', 'b.chore'], reason: 'nothing parsed again');
+    s.loosenClips();
+    a = null;
+  });
+
   // perf: a lazy load reports its cost (the profiler's load.* sections and
   // the preloader's hitches); names resolve case-insensitively through one
   // directory listing per folder, not one per lookup.

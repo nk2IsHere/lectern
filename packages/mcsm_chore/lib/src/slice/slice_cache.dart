@@ -309,13 +309,24 @@ extension SliceIndexCache on SliceIndex {
     return c;
   }
 
+  /// [key]'s chore let go and still alive, held again.
+  ChoreData? _reviveChore(String key) {
+    if (_looseChores.isEmpty) return null;
+    final c = _looseChores.remove(key)?.target;
+    if (c != null) _chores[key] = c;
+    return c;
+  }
+
   // alloc-cold: once per scene close.
-  /// A shown 3D scene closed: the clips the game has not asked for since
-  /// the close before are let go (held weakly: [_looseClips]), as the exe
-  /// lets a closed scene's animations go; prefetched ones not asked for yet
-  /// stay (the preloader's). How many.
+  /// A shown 3D scene closed: the clips and chores the game has not asked
+  /// for since the close before are let go (held weakly: [_looseClips],
+  /// [_looseChores]; one a running chore holds comes back as itself), as the
+  /// exe lets a closed scene's animations and chores go. Prefetched ones not
+  /// asked for yet stay (the preloader's), and so do chores Lua changed and
+  /// chores the game made ([putChore]). How many.
   int loosenClips() {
     _looseClips.removeWhere((_, w) => w.target == null);
+    _looseChores.removeWhere((_, w) => w.target == null);
     final since = _clipEpoch++;
     var n = 0;
     _clips.removeWhere((key, c) {
@@ -326,8 +337,26 @@ extension SliceIndexCache on SliceIndex {
       n++;
       return true;
     });
+    _chores.removeWhere((key, c) {
+      if (c == null || c.edited || _putChores.contains(key)) return false;
+      if ((_choreAsked[key] ?? -1) >= since) return false;
+      if (_unused.containsKey('chore $key')) return false;
+      _choreAsked.remove(key);
+      // Changed by Lua while let go (reached some other way than by name):
+      // held again for good.
+      c.onEdited ??= _pinEdited(key);
+      _looseChores[key] = WeakReference(c);
+      n++;
+      return true;
+    });
     return n;
   }
+
+  // alloc-cold: once per chore let go.
+  void Function(ChoreData) _pinEdited(String key) => (c) {
+    _looseChores.remove(key);
+    _chores[key] = c;
+  };
 
   /// Shown-scene closes so far ([loosenClips] counts them).
   int get closeCount => _clipEpoch;
@@ -342,7 +371,10 @@ extension SliceIndexCache on SliceIndex {
 
   /// [file]'s chore if it is loaded (never loads; the preloader's audio
   /// asks of chores already parsed).
-  ChoreData? cachedChore(String file) => _chores[lowerName(file)];
+  ChoreData? cachedChore(String file) {
+    final key = lowerName(file);
+    return _chores[key] ?? _looseChores[key]?.target;
+  }
 
   /// Registers a chore the game builds at run time under [file], so it plays
   /// by name like a sliced one (a dialog Exchange's generated chore).

@@ -623,6 +623,21 @@ class ChoreData {
 
   /// [length] as the file has it (a snapshot keeps the changed ones).
   final double fileLength;
+
+  /// Whether Lua changed this chore (its length, an agent removed, a key
+  /// added: game state on the parsed object), and who hears of it the
+  /// first time (the slice's cache, which then holds it for good: a parsed
+  /// chore no one changed can be let go and parsed again).
+  bool edited = false;
+  void Function(ChoreData chore)? onEdited;
+
+  /// Lua changed this chore ([edited]).
+  void markEdited() {
+    if (edited) return;
+    edited = true;
+    onEdited?.call(this);
+  }
+
   final List<ResourceData> resources;
   final List<AgentData> agents;
 
@@ -647,6 +662,7 @@ class ChoreData {
   /// length; −2 the computed length; any other value (≤ 0, NaN) the larger
   /// of the old and the computed length.
   void setLength(double len) {
+    markEdited();
     if (len > 0) {
       length = len;
       return;

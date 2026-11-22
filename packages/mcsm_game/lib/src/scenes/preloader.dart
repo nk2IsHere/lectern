@@ -332,6 +332,9 @@ class Preloader {
   /// what a live lookahead or a pinned chore not played yet reaches. How
   /// many went.
   int dropStale() {
+    // Chores the slice let go with the close (SliceIndex.loosenClips) and
+    // the collector took are prefetched again when a lookahead reaches them.
+    _seen.removeWhere((k) => slice.cachedChore(k) == null);
     final stale = slice.unusedBefore(slice.closeCount - 1);
     if (stale.isEmpty) return 0;
     final keep = <String>{};

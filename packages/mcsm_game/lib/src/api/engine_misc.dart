@@ -306,7 +306,11 @@ void bindEngineMiscApi(LuaContext ctx) {
     final name = L.toStr(2) ?? '';
     L.setTop(0);
     final i = c?.findAgent(name) ?? -1;
-    if (i >= 0) c!.agents.removeAt(i);
+    if (i >= 0) {
+      c!
+        ..markEdited()
+        ..agents.removeAt(i);
+    }
     L.push(i >= 0);
     return 1;
   });
@@ -346,6 +350,7 @@ void bindEngineMiscApi(LuaContext ctx) {
     if (i < 0) return 0;
     final res = c.resourceNamed(c.agents[i].name);
     if (res == null) return 0;
+    c.markEdited();
     final (Vec, Quat) world =
         given ??
         (s.scenes.findAgent(agent)?.world ?? (Vec.zero, Quat.identity));

@@ -67,7 +67,9 @@ extension SliceIndexSnap on SliceIndex {
       final len = r.f64();
       final c = chore(key);
       if (c == null) throw SnapError('chore $key is not in the slice');
-      c.length = len;
+      c
+        ..length = len
+        ..markEdited();
     }
     agentEpoch = r.int_();
     _byExactEpoch = -1;
@@ -84,8 +86,10 @@ extension SliceIndexSnap on SliceIndex {
   }
 
   /// The cache key a loaded chore is held under, or null.
-  String? snapKeyOfChore(ChoreData c) =>
-      (_choreKeys ??= {for (final e in _chores.entries) ?e.value: e.key})[c];
+  String? snapKeyOfChore(ChoreData c) => (_choreKeys ??= {
+    for (final e in _chores.entries) ?e.value: e.key,
+    for (final e in _looseChores.entries) ?e.value.target: e.key,
+  })[c];
 
   /// The cache key a loaded clip is held under, or null.
   String? snapKeyOfClip(Clip c) => (_clipKeys ??= {
