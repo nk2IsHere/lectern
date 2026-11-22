@@ -64,16 +64,18 @@ List<MeshDraw> _listOrderByName(List<MeshDraw> draws) {
   return out;
 }
 
-/// The draw's view depth: its mesh's bounding-sphere centre along the
-/// camera's forward axis (the render object's depth; which point the exe
-/// takes is not traced). [INF]
+/// The draw's view depth: its render object's centre along the camera's
+/// forward axis, one point for all of an agent's batches, so they keep
+/// their batch order among themselves (formats/s2/frame.md "Which batches
+/// draw"). The exe's point is the object's sphere centre through its
+/// world; the centre of its meshes' box union stands in for it. [INF]
 double _depth(BuildFrame f, MeshDraw d) {
   final p = f.cameraState.position, q = f.cameraState.rotation;
   // The camera looks along its local +Z (camera_buffer.dart).
   final x = q[0], y = q[1], z = q[2], w = q[3];
   final fx = 2 * (x * z + w * y), fy = 2 * (y * z - w * x);
   final fz = 1 - 2 * (x * x + y * y);
-  final b = d.meshBox, m = d.agent.world;
+  final b = d.viewBox, m = d.agent.world;
   final cx = (b[0] + b[3]) / 2, cy = (b[1] + b[4]) / 2, cz = (b[2] + b[5]) / 2;
   final wx = cx * m[0] + cy * m[4] + cz * m[8] + m[12];
   final wy = cx * m[1] + cy * m[5] + cz * m[9] + m[13];
