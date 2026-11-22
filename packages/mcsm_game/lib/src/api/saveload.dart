@@ -91,8 +91,8 @@ PropSet _clone(GameSession s, String name, PropSet set) {
 /// A bundle entry replaced: a copy [_clone] made, never referenced since by
 /// a set the replicas have, is let go. Each autosave copies every saveable
 /// runtime set, and the replaced copies stayed in their parents' child
-/// lists for good (~48,000 by 2,900 s of Ep205's playtest route;
-/// data/evidence/memeat). A copy a sent set came to reference is in use
+/// lists for good (~48,000 by 2,900 s of Ep205; perf.md "Memory over an
+/// episode"). A copy a sent set came to reference is in use
 /// and stays.
 void _release(PropSet? old) {
   if (old != null && old.local) old.release();
@@ -546,6 +546,7 @@ void bindSaveLoadApi(LuaContext ctx) {
     final lower = dst.toLowerCase();
     final from = s.resources.bundles[src];
     if (from != null) {
+      // alloc: once per ResourceCopy (a save's bundle copied)
       s.resources.bundles[lower]?.values.forEach(_release);
       s.resources.bundles[lower] = {
         for (final MapEntry(:key, :value) in from.entries)
