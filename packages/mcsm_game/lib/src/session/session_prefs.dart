@@ -16,11 +16,18 @@ extension GameSessionPrefs on GameSession {
     if (!godMode && !wasOn) return;
     if (!identical(_godLua, lua)) {
       _godLua = lua;
-      final fns = lua.sm.pcallMain(
-        lua.vm.load(utf8.encode(_godChunk), '=godmode'),
-        const [],
-      );
+      final fns = _loadGodChunk();
       _godFn = fns.firstOrNull;
+      _godFn2 = fns.length > 1 ? fns[1] : null;
+      _godOff2 = fns.length > 2 ? fns[2] : null;
+    } else if (_godFn2 == null) {
+      // Restored from a snapshot, which holds only the first function: the
+      // chunk again for S2's two, its objects taking no ids, so the ids
+      // the game's own objects get next (its tables' pointer hashes) stay
+      // the recorded run's.
+      final next = luaNextId;
+      final fns = _loadGodChunk();
+      luaNextId = next;
       _godFn2 = fns.length > 1 ? fns[1] : null;
       _godOff2 = fns.length > 2 ? fns[2] : null;
     }
@@ -37,6 +44,11 @@ extension GameSessionPrefs on GameSession {
       }
     }
   }
+
+  List<Object?> _loadGodChunk() => lua.sm.pcallMain(
+    lua.vm.load(utf8.encode(_godChunk), '=godmode'),
+    const [],
+  );
 
   /// A combat player: S1's combat_player.prop, S2's combatPlayer.prop.
   static final _godPlayer = symbolOfLua('Combat Player - Hurt Box Agent');

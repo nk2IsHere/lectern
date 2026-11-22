@@ -6,6 +6,7 @@
 // S2's combat player's stamina held full, and its "Is Invincible" on while
 // a scene's own damaged function would take health past the pref.
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_lua/mcsm_lua.dart' show luaNextId;
 import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
@@ -98,6 +99,47 @@ void main() {
     f.session.godMode = false;
     f.tick();
     expect(probe(), '100 true');
+  });
+
+  test('restored from a snapshot, S2\'s god mode still holds the stamina '
+      'full, and takes no Lua object ids the original did not', () {
+    final f = SessionFixture();
+    addTearDown(f.close);
+    f.run('''
+      local p = AgentGetProperties("Hero")
+      PropertyCreate(p, "Combat Player - Stamina Max", "float", 100)
+      PropertyCreate(p, "Combat Player - Current Stamina", "float", 100)
+      PropertyCreate(p, "Combat Character - Damaged Function", "string",
+        "CombatPlayer_Damaged")
+      -- The fixture's natives have no snapshot recipe.
+      rec, PHASE = nil, nil
+    ''');
+    f.session.godMode = true;
+    f.tick();
+    final reg = gameSnapRegistry();
+    final body = f.session.writeSnapshot(reg);
+    final ids = luaNextId;
+    final g = SessionFixture(openA: false);
+    addTearDown(g.close);
+    g.session.readSnapshot(reg, body);
+    // An attack's stamina cost, then a frame, on the original and on the
+    // restored game: the stamina after it, and the Lua object ids the frame
+    // took (the next table's pointer hash).
+    (Object?, int) attack(SessionFixture s, int from) {
+      luaNextId = from;
+      s.run('AgentSetProperty("Hero", "Combat Player - Current Stamina", 90)');
+      s.tick();
+      final hero = s.session.scenes.findAgent('Hero')!;
+      final stamina = s.session
+          .propsOf(hero)
+          .get(symbolOfLua('Combat Player - Current Stamina'))
+          ?.value;
+      return (stamina, luaNextId);
+    }
+
+    final original = attack(f, ids);
+    expect(original.$1, 100);
+    expect(attack(g, ids), original);
   });
 
   test('godNoMash keeps the pref off under god mode, and is recorded', () {
