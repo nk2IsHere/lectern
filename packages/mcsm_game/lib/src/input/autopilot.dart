@@ -6,7 +6,7 @@
 // tests; the game logic it drives is the shipped Lua.
 import 'dart:convert';
 
-import 'package:mcsm_lua/mcsm_lua.dart' show LuaFunction;
+import 'package:mcsm_lua/mcsm_lua.dart' show LuaFunction, luaNextId;
 
 import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/scenes.dart';
@@ -189,24 +189,36 @@ class Autopilot {
   /// scrubbed chore needs over 2 s after the percentage is full. (A looped
   /// chore reads as one too, Lua can't ask: that struggle is only played
   /// faster than it had to be.)
-  double? _limit(double age) {
+  double? _limit(double age) => _quiet(() {
     _load();
     return switch (session.lua.sm.pcallMain(_limitFn, [age]).firstOrNull) {
       final num n => n.toDouble(),
       _ => null,
     };
-  }
+  });
 
   /// The time left in [a]'s prompt window, from the QTE script's own table
   /// of its chore's "QTE - Showing Next Prompt" keys (`agent.promptKeys`,
   /// read on `agent.actionController`'s time as its timed buttons read
   /// it); null when the script keeps none for this prompt.
-  double? _windowLeft(GameAgent a) {
+  double? _windowLeft(GameAgent a) => _quiet(() {
     _load();
     return switch (session.lua.sm.pcallMain(_leftFn, [a.name]).firstOrNull) {
       final num n => n.toDouble(),
       _ => null,
     };
+  });
+
+  /// Runs [f], the autopilot's own Lua, leaving the ids the game's next
+  /// Lua objects get (its tables' pointer hashes) as they were: a replay of
+  /// the route runs no autopilot, only the input it posted.
+  T _quiet<T>(T Function() f) {
+    final next = luaNextId;
+    try {
+      return f();
+    } finally {
+      luaNextId = next;
+    }
   }
 
   static const _chunk = '''
@@ -325,20 +337,20 @@ class Autopilot {
   ({double x, double y})? _placed;
 
   /// Whether QuickTimeEvent.lua has locked [a]'s actions (a won prompt).
-  bool _locked(GameAgent a) {
-    final t = session.lua.agentTable(a);
-    return t.get('bActionLocked') == true;
-  }
+  bool _locked(GameAgent a) =>
+      // An agent without its table yet has no lock; making the table here
+      // would give it an id a replay gives it later, or never.
+      session.lua.objects.cache.tableOf(a)?.get('bActionLocked') == true;
 
   /// The agent the game's reticle has selected (Reticle.lua's
   /// `Reticle_GetSelectedAgent`, which QTE_Trigger reads).
-  GameAgent? _reticleSelected() {
+  GameAgent? _reticleSelected() => _quiet(() {
     final lua = session.lua;
     final fn = lua.vm.globals.get('Reticle_GetSelectedAgent');
     if (fn is! LuaFunction) return null;
     final r = lua.sm.pcallMain(fn, const []);
     return r.isEmpty ? null : lua.toAgent(r.first);
-  }
+  });
 
   /// Before each tick: last frame's releases, then this frame's presses.
   void beforeTick() {

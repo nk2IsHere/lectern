@@ -4,6 +4,7 @@
 // kept out (GameSession.godNoMash). The struggle here is S2's
 // (StruggleQTE.lua's keys), its DoTheMash stood in by the test.
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_lua/mcsm_lua.dart' show luaNextId;
 import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
@@ -62,6 +63,17 @@ void main() {
     // Never so long without a press that the struggle falls back.
     for (var i = 1; i < at.length; i++) {
       expect(at[i] - at[i - 1], lessThanOrEqualTo(Autopilot.keepAlive + dt));
+    }
+  });
+
+  test('its own Lua takes no Lua object ids (a replay runs no autopilot)', () {
+    final f = struggle();
+    final pilot = Autopilot(f.session, patient: true);
+    for (var i = 0; i < 40; i++) {
+      final ids = luaNextId;
+      pilot.beforeTick();
+      expect(luaNextId, ids, reason: 'frame $i');
+      f.session.tick(dt);
     }
   });
 
