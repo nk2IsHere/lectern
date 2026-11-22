@@ -153,8 +153,15 @@ class Footsteps2 {
     // that mixed it: last frame's for a drawn agent, an older one for an
     // agent off screen (formats/s2/sound-frame.md, "Footsteps";
     // formats/s2/frame.md "Skeletons mix only for drawn agents").
+    // The world keeps one pose per name, the agent the name finds: another
+    // open scene's agent of that name (the montage's hidden Petra beside
+    // the Control Center's) is never mixed under its own skeleton, so its
+    // feet stay where they are in Minecraft2.exe and it steps nothing.
     final lazy = session.runtime.engine.rules.skeletonsMixWhenDrawn;
-    final mixed = !lazy || session.skeletonMixed(agent.name);
+    final mixed =
+        !lazy ||
+        (identical(session.scenes.findAgent(agent.name), agent) &&
+            session.skeletonMixed(agent.name));
     for (final f in _feet) {
       // The foot's height in the agent's frame: its world position taken
       // into the agent node's world transform, i.e. the joint's
