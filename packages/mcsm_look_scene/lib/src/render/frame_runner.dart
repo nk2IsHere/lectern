@@ -473,6 +473,7 @@ class FrameRunner {
     }
     _frameBlocks = plan.frameBlocks;
     _runs++;
+    _store?.begin();
     final cb = gpu.gpuContext.createCommandBuffer();
     _uploadTargets(cb, plan, host);
     _passLog = _passLogPath == null ? null : [];

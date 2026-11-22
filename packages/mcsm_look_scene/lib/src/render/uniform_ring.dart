@@ -95,9 +95,12 @@ class UniformRing {
 /// frame's ring anew. A placement appends to the newest arena, so what a
 /// frame on the GPU reads is never written again; [flush] writes each
 /// arena's new bytes once a frame. Past [_limit] bytes placed the arenas
-/// start over ([epoch] moves on, and a view of an older epoch is placed
-/// again on its next use): blocks no frame binds any more are dropped
-/// with them.
+/// start over at the next run's start ([begin]: [epoch] moves on, and a
+/// view of an older epoch is placed again on its next use): blocks no
+/// frame binds any more are dropped with them, their arenas let go at
+/// once. Left to the collector, the dropped arenas had lived until an
+/// old-space mark-sweep (268 MB of them by the end of Ep205's playtest
+/// route, docs/areas/perf.md "Memory over an episode").
 class BlockStore {
   static const _arenaBytes = 4 << 20;
   static const _limit = 48 << 20;
@@ -116,19 +119,30 @@ class BlockStore {
   int _offset = 0, _placed = 0;
   late final int _align = gpu.gpuContext.minimumUniformByteAlignment;
 
+  /// A run's start, before it binds anything: past [_limit], the arenas
+  /// start over. Not in [place]: a run's views placed before a start-over
+  /// in [place] were still bound by that run, and their bytes, not yet
+  /// [flush]ed, never reached the GPU.
+  void begin() {
+    if (_placed <= _limit) return;
+    // The runs submitted keep what they bound; no later run binds a view
+    // of an older epoch.
+    for (final a in _arenas) {
+      a.mcsmRelease();
+    }
+    _arenas.clear();
+    _staging.clear();
+    _from.clear();
+    _to.clear();
+    _placed = 0;
+    epoch++;
+  }
+
   /// [bytes] placed for good (until the arenas start over); null when it
   /// is larger than an arena.
   gpu.BufferView? place(Uint8List bytes) {
     final n = bytes.length;
     if (n > _arenaBytes) return null;
-    if (_placed + n > _limit) {
-      _arenas.clear();
-      _staging.clear();
-      _from.clear();
-      _to.clear();
-      _placed = 0;
-      epoch++;
-    }
     var at = (_offset + _align - 1) ~/ _align * _align;
     if (_arenas.isEmpty || at + n > _arenaBytes) {
       gpu.GpuMemory.tag = 'buffer.store';
