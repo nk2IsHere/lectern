@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-170 entries.
+171 entries.
 
 ## ep101
 
@@ -202,6 +202,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep203-giant-enderman-dark](Q-ep203-giant-enderman-dark.md) | faithful | Ep203 adv_prisonMaze (the return), env_prisonMaze_return_cs_EXIT_11 from about 21 s to its end | The giant enderman's reveal at the maze's exit is almost black, and the pillar in front of it a dark blur |
 | [Q-ep203-maze-return-run-footsteps](Q-ep203-maze-return-run-footsteps.md) | faithful | Ep203 adv_prisonMaze (the return), env_prisonMaze_return_cs_trustXara_3 and the runs after the first visit | Jesse's running steps are loud in the maze's return |
 | [Q-ep203-obsidian-floor-band](Q-ep203-obsidian-floor-band.md) | faithful | Ep203 adv_prisonMaze, env_prisonMaze_use_obsidianWall_1 from about 0.7 s | A flat brown band with a straight edge over the near floor as the camera closes in on the obsidian wall |
+| [Q-ep203-outer-ring-petra-turn-snap](Q-ep203-outer-ring-petra-turn-snap.md) | faithful | Ep203 adv_prisonMaze, env_prisonMaze_cs_outerRing_12 at 4.78 s ("I know, let's get out of here!") | Petra's arm jumps in one frame as she turns to run after knocking the warden over |
 | [Q-ep203-speakerbox-lava-line](Q-ep203-speakerbox-lava-line.md) | faithful | Ep203 adv_prisonMaze, the free walk after cs_Enter (env_prisonMaze.dlog's speaker-box node, env_prisonMaze_cs_Enter_14) | The warden's "or else they get the lava" plays at once when the speaker box is looked at; no timer holds it |
 
 ## ep204
