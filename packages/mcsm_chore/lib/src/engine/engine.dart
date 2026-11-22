@@ -576,10 +576,13 @@ class ChoreEngine {
   Clip? clipFor(String agent, String anm) => _clipFor(agent, anm);
 
   /// [SliceIndex.clip] / [SliceIndex.propClip] results by skeleton and
-  /// name as asked (the slice keeps every answer, null included, so this
-  /// only skips its key building; perf).
+  /// name as asked (skips the slice's key building; perf), until the slice
+  /// lets clips go at a scene's close ([SliceIndex.closeCount]): held past
+  /// it, every clip the episode played stayed alive, and the slice counts
+  /// a clip as in use only when asked.
   final _clips = <String, Map<String, Clip?>>{};
   final _propClips = <String, Clip?>{};
+  int _clipsAt = 0;
 
   /// The clip's `relativeNode` translation at [t] (its root velocity, m/s),
   /// or null without one.

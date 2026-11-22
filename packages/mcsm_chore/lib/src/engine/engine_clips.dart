@@ -3,6 +3,7 @@ part of 'engine.dart';
 
 extension ChoreEngineClips on ChoreEngine {
   Clip? _clip(String stem, String anm) {
+    if (slice.closeCount != _clipsAt) _forgetClips();
     final m = _clips[stem] ??= {};
     final hit = m[anm];
     if (hit != null || m.containsKey(anm)) return hit;
@@ -18,7 +19,15 @@ extension ChoreEngineClips on ChoreEngine {
     return c;
   }
 
+  // alloc-cold: once per scene close.
+  void _forgetClips() {
+    _clipsAt = slice.closeCount;
+    _clips.clear();
+    _propClips.clear();
+  }
+
   Clip? _propClip(String anm) {
+    if (slice.closeCount != _clipsAt) _forgetClips();
     final hit = _propClips[anm];
     if (hit != null || _propClips.containsKey(anm)) return hit;
     return _propClips[anm] = slice.propClip(anm);
