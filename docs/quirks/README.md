@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-176 entries.
+179 entries.
 
 ## ep101
 
@@ -219,7 +219,10 @@ Residual differences found only by frame comparison go to [known-differences](..
 
 | Id | Kind | Where | What |
 |---|---|---|---|
+| [Q-ep205-control-center-distant-characters-pale](Q-ep205-control-center-distant-characters-pale.md) | faithful | Ep205 adv_terminalControlCenter, env_terminalControlCenter_cs_primaryTerminal_1 at about 5.0 s | Jesse, Petra and Jack on the far bridge draw pale under the bridge lights' glow |
 | [Q-ep205-crowd-colossus-eyes-drive-nothing](Q-ep205-crowd-colossus-eyes-drive-nothing.md) | faithful | Ep205 adv_towerTwisted (GenericFemale02–07, GenericMale02–08), adv_towerOfficeTwisted (BeaconPerson1–20), adv_beaconTownTwisted (BeaconPerson9–13 and 25–30, RivalPerson1), adv_terminalControlCenter (Colossus01–04, ColossusGlitch) | The crowd's and the colossi's eye and face idles drive no agent |
+| [Q-ep205-freebuild-exit-no-highlight](Q-ep205-freebuild-exit-no-highlight.md) | faithful | Ep205 adv_terminalControlCenter, the control grid's free build (ui_freeBuild_backOutButton) | The free build's exit button shows no highlight under the mouse or when clicked |
+| [Q-ep205-shadow-change-after-cut](Q-ep205-shadow-change-after-cut.md) | faithful | Ep205 adv_towerOfficeTwisted, env_towerOfficeTwisted_cs_lessonNotLearned_3 at about 10.9 s ("You guys are okay!") | The floor's shadow changes shape two frames after the cut to Jesse's hand |
 
 ## anim
 
