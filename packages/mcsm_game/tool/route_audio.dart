@@ -8,8 +8,11 @@
 //
 //   dart run tool/route_audio.dart <route.jsonl> --out=<session.jsonl>
 //       [--until=<s>] [--slice=<dir>] [--frames] [--snapshot=<file>]
-//       [--write-snapshots=<dir>]
+//       [--write-snapshots=<dir>] [--resync]
 //
+// --resync (with --snapshot): the session opens with every channel the
+// snapshot's bridge holds started again (AudioBridge.resync), so the session
+// renders on its own from there.
 // Problems the bridge reports go to stderr with their game time.
 import 'dart:convert';
 import 'dart:io';
@@ -23,27 +26,6 @@ String? _opt(List<String> args, String name) {
     if (a.startsWith('--$name=')) return a.substring(name.length + 3);
   }
   return null;
-}
-
-/// The player's bootRun (apps/mcsm_player debug/saves.dart).
-void _boot(GameSession g, Map<String, Object?> start) {
-  final set = g.bootEpisodeSet;
-  switch (start['kind']) {
-    case 'continue':
-      g.bootContinue(set, save: start['save'] as String?);
-    case 'load':
-      g.bootLoadGame(set, start['bundle']! as String);
-    case 'debug':
-      g.bootDebugEntry(
-        set,
-        start['script']! as String,
-        start['command'] as String?,
-      );
-    case 'episode':
-      g.bootEpisode(set, choices: start['choices'] as String? ?? 'random');
-    default:
-      g.boot();
-  }
 }
 
 /// The player's GameAudioScenes (sim_host.dart).
@@ -113,7 +95,9 @@ Future<void> main(List<String> args) async {
     replay.skipTo(snap.frames);
   } else {
     replay.bootWindow(g);
-    _boot(g, replay.start!);
+    // As the player boots a run: a comparison run's drive, idle pins and
+    // pinned seed come with its start.
+    bootStart(g, replay.start!);
   }
   final out = File(outPath).openWrite();
   // --frames: a {"frame": n} line before each frame's commands (two runs'
@@ -148,6 +132,7 @@ Future<void> main(List<String> args) async {
     if (!tail.read(bridge, env: {AudioBridge: bridge})) {
       throw StateError('${snap!.path} holds no bridge state');
     }
+    if (args.contains('--resync')) bridge.resync();
   }
   // The player makes its bridge once the game is open, before the first
   // frame (Session.open → startAudio).
