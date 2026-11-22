@@ -874,8 +874,7 @@ class FrameBuilder {
       width: workWidth,
       height: workHeight,
       prevView: memory.prevView,
-      // The camera's Exposure in stops: a chore's keys flash the picture
-      // white (Ep204's recap at the Admin's change of rig).
+      // The camera's Exposure in stops: chores key white flashes (Ep204).
       exposure: switch (cam.keys('Exposure')) {
         final num e => e.toDouble(),
         _ => 0.0,
