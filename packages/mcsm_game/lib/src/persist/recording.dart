@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
+
 import '../enlighten/enlighten_update.dart' show enlightenOf;
 import '../input/input.dart';
 import '../input/pad.dart';
@@ -284,6 +286,31 @@ class InputRecorder {
   }
 }
 
+/// [start] with its store snapshot as this machine holds it
+/// ([localStorePath]); the header line, and so the route's hashes, keep
+/// the recorded path.
+Map<String, Object?>? _localStart(Map<String, Object?>? start) =>
+    switch (start?['store']) {
+      final String store when localStorePath(store) != store => {
+        ...start!,
+        'store': localStorePath(store),
+      },
+      _ => start,
+    };
+
+/// A run's store snapshot (a route's `start.store`) as this machine holds
+/// it: the recorded path, else the same `saves/snapshots/<stamp>` under this
+/// machine's data folder, where a run copied from another machine keeps it
+/// (its header names the first machine's path); the recorded path when
+/// neither exists.
+String localStorePath(String recorded) {
+  if (Directory(recorded).existsSync()) return recorded;
+  final i = recorded.lastIndexOf('/saves/snapshots/');
+  if (i < 0) return recorded;
+  final local = mcsmPath(recorded.substring(i + 1));
+  return Directory(local).existsSync() ? local : recorded;
+}
+
 /// A recording played back frame by frame.
 class InputReplay {
   InputReplay._(
@@ -328,7 +355,7 @@ class InputReplay {
       [...lines.skip(1)],
       hashes,
       path: path,
-      start: (h['start'] as Map?)?.cast<String, Object?>(),
+      start: _localStart((h['start'] as Map?)?.cast<String, Object?>()),
       probeChunks: [for (final c in h['probeChunks'] as List? ?? []) '$c'],
       recordsDust: h['dusters'] == true,
       window: switch (h['window']) {

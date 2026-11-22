@@ -157,7 +157,18 @@ class SimHost {
     final replayed = runStart?['store'] != null;
     final UserStore? store;
     if (replayed) {
-      store = UserStore(runStart!['store']! as String, writable: false);
+      final path = runStart!['store']! as String;
+      // A run copied from another machine without its store snapshot boots
+      // on an empty store, and its snapshots, which name the store's
+      // bundles, cannot be read (InputReplay's localStorePath looks under
+      // this machine's saves/snapshots).
+      if (!Directory(path).existsSync()) {
+        log(
+          'route: its store $path is not on this machine; copy it into '
+          '${mcsmPath('saves/snapshots')} for its saves and snapshots',
+        );
+      }
+      store = UserStore(path, writable: false);
     } else if (replay != null && start?.start == null) {
       store = null;
     } else {

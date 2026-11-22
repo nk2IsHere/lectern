@@ -30,12 +30,12 @@ dependencies:
     path: ../mcsm_particles
   mcsm_runtime:
     path: ../mcsm_runtime
+  mcsm_paths:
+    path: ../mcsm_paths
   mcsm_snap:
     path: ../mcsm_snap
   vector_math: ^2.1.4
 dev_dependencies:
-  mcsm_paths:
-    path: ../mcsm_paths
   telltale:
     path: ../telltale
   lints: ^6.1.0

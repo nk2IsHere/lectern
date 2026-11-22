@@ -1,5 +1,7 @@
 // Save/load spec R3: a route's header carries the run's start (how it
 // booted and the store snapshot it booted from), so a replay reopens it.
+import 'dart:io';
+
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
@@ -19,6 +21,22 @@ void main() {
     expect(replay.start, {'kind': 'continue', 'store': '/x/snap'});
     expect(replay.seed, 7);
     expect(replay.remaining, 2);
+  });
+
+  test("a route's store snapshot missing here is looked for under this "
+      "machine's saves/snapshots; the header (and so the hashes) keep the "
+      'recorded path', () {
+    final here = Directory.systemTemp.createTempSync('store');
+    addTearDown(() => here.deleteSync(recursive: true));
+    expect(localStorePath(here.path), here.path);
+    const gone = '/no/such/machine/data/saves/snapshots/20000101-000000-1';
+    expect(localStorePath(gone), gone);
+    expect(localStorePath('/no/such/store'), '/no/such/store');
+    final line =
+        '{"mcsmRoute":1,"seed":3,"start":{"kind":"continue","store":"$gone"}}';
+    final replay = InputReplay.parse('$line\n{"dt":0.1}\n');
+    expect(replay.start, {'kind': 'continue', 'store': gone});
+    expect(replay.hashAt(0), InputReplay.parse('$line\n').hashAt(0));
   });
 
   test('an older route has no start', () {
