@@ -57,7 +57,8 @@ final class EngineRules {
   final bool linesEndWithChore;
 
   /// A mirrored resource's (mFlags & 0x10000) absolute mover is mirrored
-  /// too, after its targeted blocking (formats/s2/chores.md "Mirrored
+  /// too, after its targeted blocking, when one applies; an unwrapped clip
+  /// mover stays as the clip has it (formats/s2/chores.md "Mirrored
   /// movers").
   final bool mirroredAbsoluteMovers;
 

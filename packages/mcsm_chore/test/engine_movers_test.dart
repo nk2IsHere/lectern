@@ -302,6 +302,67 @@ void main() {
       expect(transientUnderBlocking(EngineRules.gameApp), closeTo(0.5, 1e-6));
     });
 
+    // Minecraft2.exe mirrors a mirrored resource's absolute clip mover
+    // only under a targeted-blocking T: bringItDownJesse_1's unwrapped
+    // polish clip keeps Jesse at the clip's own x after he lets go.
+    double? mirroredX(EngineRules rules, {required bool targeted}) {
+      Map<String, Object?> t(List<double> at) => {
+        r'$type': 'Transform',
+        'mRot': [0.0, 0.0, 0.0, 1.0],
+        'mTrans': at,
+      };
+      fx
+        ..clip(
+          'swing',
+          x: 0,
+          sidecar: {
+            'values': [
+              {
+                'name': 'e469742866da9111',
+                'kind': 'mover',
+                'value': kv('Transform', 'e469742866da9111', [
+                  sample(0, t([2.0, 0.0, 0.0])),
+                ], flags: 0x4080000),
+              },
+            ],
+          },
+        )
+        ..chore(
+          'c.chore',
+          chore(
+            'c.chore',
+            4,
+            [
+              resource(
+                file: 'swing.anm',
+                typeCrc: TypeCrc.animation,
+                resLength: 4,
+                flags: 0x10000,
+                values: [
+                  if (targeted)
+                    kv('Transform', 'absoluteNode', [
+                      sample(0, t([0.0, 0.0, 0.0])),
+                    ], flags: 0x7090000),
+                ],
+              ),
+            ],
+            [
+              ('Jesse', [0]),
+            ],
+          ),
+        );
+      final e = engine()..rules = rules;
+      return playTo(e, 'c.chore', 0.5)['Jesse']!.mover?.translation.x;
+    }
+
+    test('Minecraft2.exe: a mirrored clip mover under T is mirrored', () {
+      expect(mirroredX(EngineRules.minecraft2, targeted: true), -2);
+    });
+
+    test('Minecraft2.exe: an unwrapped mirrored clip mover is not', () {
+      expect(mirroredX(EngineRules.minecraft2, targeted: false), 2);
+    });
+
     test('resource mFlags & 1 drops clip movers', () {
       lungeChore(resourceFlags: 1);
       expect(playTo(engine(), 'c.chore', 0.5)['Jesse']!.moverAdditive, isNull);

@@ -32,11 +32,13 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
 - The camera's drift (`adv_everywhere_camDriftMoCap.chore`, `cam_cutscene_driftMocap_add.anm` at contribution 0.1) shows it: the exe's camera rotation is the cutscene key's (the S1 Catmull-Rom rules of [chore-values](../telltale/chore-values.md)) times slerp(identity, drift, 0.1), with the drift sampled at the cutscene chore's time less a frame, within 1e-9 over cs_Enter_1 3.17–4.17 s.
 - The nested chore's mix scales the drift by 0.1 and the camera's mix takes that at weight 1; through axis and angle that second step divides a tiny vector by √(1 − w²) of a float32 w and swung the drift's size by ±20 % in five-frame steps.
 
-## Mirrored movers [ORACLE2 ep201 Cave Wonders Tunnels, cs_petraIntro_3] [LOCAL Ep201 chores]
+## Mirrored movers [ORACLE2 ep201 Cave Wonders Tunnels, cs_petraIntro_3] [ORACLE2 ep203 Prison Maze - Return, amb_bringItDownJesse_1] [LOCAL Ep201 chores]
 
 - A resource with `mFlags & 0x10000` plays its clip mirrored, and in Minecraft2.exe that reaches its absolute mover too: the mover's value after its targeted blocking (T ∘ clip) is reflected in the x = 0 plane of the agent's parent space (T.x, Q.y and Q.z negated), as the skeletal values are ([animation](../telltale/visual/animation.md) "Mirroring"); S1's exe leaves movers unmirrored.
 - The editor bakes T for the mirrored result: in `env_caveWondersTunnels_cs_petraIntro_3`, Petra's `skM1_minecraftGMStandA_oneStepForward.anm` (resource 40, mirrored) takes over from her agent resource's `absoluteNode` key (−2.3717, 0, 9.4573; q (0, −0.99993, 0, 0.01155)) at 9.7541 s, and T ∘ clip there is (2.3717, 0, 9.4577) with q (0, 0.99993, 0, 0.01155), its exact mirror.
 - The exe keeps Petra at x −2.3717 through the handover and steps her on along −z (9.4547 at 9.7667 s, 9.3373 at 9.9334 s), where an unmirrored mover would put her at x +2.3717, out of the shot.
+- Only a T-wrapped mover is reflected: a mirrored resource with no targeted blocking leaves its clip's absolute mover as the clip has it.
+  In Ep203's `env_prisonMaze_return_amb_bringItDownJesse_1`, Jesse's `rec_…_polish_Jesse_9.anm` (resource 144, mirrored, no T, 18.239–24.75 s) carries his fall off the SuperGhast, and his Location Info lets go of the ghast at 19.767 s; the exe keeps him on the clip's +x side (8.707, 17.770, −26.788 at 19.72 s; 9.069, 16.988, −29.825 at 19.92 s), where the reflected mover put him at x −8.9, 17 m away.
 - Ep201 has 181 mirrored resources whose clips carry an absolute `absoluteNode` mover (43 of them drop it with `mFlags & 1`); none carries an additive or relative mover.
 
 ## Style idles [ORACLE2 ep201 Treasure Room Intro] [LOCAL]
