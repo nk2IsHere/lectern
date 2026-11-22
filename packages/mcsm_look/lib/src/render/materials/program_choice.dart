@@ -302,6 +302,17 @@ DrawState meshDrawState(
       );
     case 12:
       return DrawState(cull: cull, depthFunc: 'lessEqual', stencil: stencil);
+    case 11:
+      // SceneForceLinearDepth: untested, writing its target whole.
+      // [ORACLE2 ep204 Admin Cabin, the windows' draw: depth off, no blend]
+      // alloc: once per culling
+      return _forceDepthStates[cull] ??= DrawState(
+        cull: cull,
+        depthTest: false,
+        depthWrite: false,
+        depthFunc: 'always',
+        blends: const [Blend()],
+      );
     default:
       return DrawState(
         cull: cull,
@@ -313,6 +324,10 @@ DrawState meshDrawState(
 }
 
 const _alphaZero = ['zero', 'zero', 'add'];
+
+/// SceneForceLinearDepth's states by culling, one object each.
+// alloc: once per culling
+final _forceDepthStates = <String, DrawState>{};
 
 /// The state of `Render 3D Alpha`'s depth pre-draw in the main pass: the
 /// translucent draw's culling and depth test, writing depth (reversed,

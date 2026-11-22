@@ -6,6 +6,7 @@ import '../frame_plan.dart';
 import '../shader_index.dart';
 import 'frame_builder.dart';
 import 'frame_targets.dart';
+import 'mesh_passes.dart' show alphaMeshDepth;
 import 'post_draws.dart';
 import 'post_rules.dart';
 import 'ui_cursor.dart';
@@ -20,8 +21,17 @@ export 'hbao_passes.dart';
 /// Each builder's motion blur gate: the camera it last saw (MotionBlurGate).
 final _blurGates = Expando<MotionBlurGate>('s2 motion blur gate');
 
-/// The radial blur's half-size target (addPost).
+/// The radial blur's half-size target (addPost), and its draw's
+/// attachments, blocks and textures, refilled each frame it draws.
 const radialTarget = 'hdrRadial';
+// alloc: once
+final _radialColors = [PostDraws.cleared(radialTarget)];
+// alloc: once
+final _radialBlocks = <String, Uint8List>{};
+// alloc: once
+final _radialTextures = <String, TextureRef>{};
+// alloc: once
+final _radialInput = PostDraws.tex(radialTarget);
 
 /// The engine's transparent black default texture, which the depth of
 /// field binds for the alpha meshes' linear depth no pass here writes
@@ -33,6 +43,7 @@ final _black = ConstantTexture('R8G8B8A8_UNORM', Uint8List(4));
 /// frame, before the main pass.
 PostChoice postChoiceFor(BuildFrame f) {
   final cam = f.cameraState;
+  // alloc: once per builder
   final gate = _blurGates[f.memory] ??= MotionBlurGate();
   return PostChoice.of(
     f.source.sceneKeys,
@@ -176,15 +187,19 @@ void addPost(BuildFrame f) {
   // same pass on the same inputs (formats/s2/frame.md "Which post passes
   // run").
   if (features.contains('POST_RADIAL_BLUR')) {
-    final radial = d.target(radialTarget, hw, hh, 'R11G11B10_FLOAT');
+    d.target(radialTarget, hw, hh, 'R11G11B10_FLOAT');
+    _radialBlocks
+      ..['BufferCamera'] = camHalf
+      ..['BufferPost'] = postHalf;
+    _radialTextures['Sampler_sPostInput0'] = PostDraws.tex(colour);
     d.draw(
       'radialBlur',
       d.program('FX_RadialBlur'),
-      colors: [PostDraws.cleared(radial)],
-      blocks: {'BufferCamera': camHalf, 'BufferPost': postHalf},
-      textures: {'Sampler_sPostInput0': PostDraws.tex(colour)},
+      colors: _radialColors,
+      blocks: _radialBlocks,
+      textures: _radialTextures,
     );
-    dofTextures['Sampler_sPostInput1'] = PostDraws.tex(radial);
+    dofTextures['Sampler_sPostInput1'] = _radialInput;
   }
 
   final graded = d.target('postColor', w, h, 'R8G8B8A8_UNORM');
@@ -404,7 +419,10 @@ void _depthOfField(
     colors: [PostDraws.cleared(full)],
     blocks: {'BufferCamera': f.camera, 'BufferPost': postFull},
     textures: {
-      'Sampler_sAlphaMeshLinearDepth': _black,
+      'Sampler_sAlphaMeshLinearDepth': switch (alphaMeshDepth(f)) {
+        final t? => PostDraws.tex(t),
+        null => _black,
+      },
       'Sampler_sLinearDepthMap': PostDraws.tex(TargetNames.linearDepth),
       'Sampler_sPostInput0': PostDraws.tex(colour),
     },

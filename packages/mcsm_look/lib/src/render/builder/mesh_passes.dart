@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_kept/mcsm_kept.dart';
 
+import '../constant_block.dart';
 import '../frame_plan.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
@@ -84,6 +85,7 @@ void addGBuffer(BuildFrame f) {
     for (final d in sortOpaque(f, _opaque(f))) {
       if (plan(d) case final draw?) pass.draws.add(draw);
     }
+    addAlphaMeshDepth(f);
     return;
   }
   // Rows: every unskinned opaque batch, unculled and in collection order;
@@ -117,6 +119,55 @@ void addGBuffer(BuildFrame f) {
     if (plan(d) case final draw?) pass.draws.add(draw);
   }
   pass.rows = keptRowSet('gbuffer', ids, rows);
+  addAlphaMeshDepth(f);
+}
+
+/// The alpha meshes' linear depth (FX_NewDepthOfFieldPrepareAndMerge's
+/// `sAlphaMeshLinearDepth`), or null when no agent of the frame writes it.
+String? alphaMeshDepth(BuildFrame f) => _alphaDepth[f];
+
+final _alphaDepth = Expando<String>('s2 alpha mesh depth');
+const _alphaDepthTarget = 'alphaMeshDepth';
+TargetSpec? _alphaSpec;
+// alloc: once
+final _alphaColors = List<Attachment>.unmodifiable([
+  const Attachment(_alphaDepthTarget, clear: [0, 0, 0, 0]),
+]);
+
+/// The batches of agents with `Force Write Linear Depth` in the camera's
+/// view (the Admin Cabin's window glass), drawn by their material's pass
+/// type 7 (SceneForceLinearDepth) after the G-buffer into an RGBA8 target
+/// cleared to zero, untested and unblended: each writes its linear depth
+/// in two bytes, 255 and its texture's alpha, which the depth of field
+/// takes for the depth of what shows through the glass, so the room behind
+/// a window blurs by the glass's distance. [ORACLE2 ep204 Admin Cabin, the
+/// nav view inside: pass 29 after the G-buffer, one draw of the windows,
+/// texels (4, 204–212, 255, 49) over a target of zeros]
+void addAlphaMeshDepth(BuildFrame f) {
+  RenderPassPlan? pass;
+  final draws = meshDraws(f), planes = _cameraPlanes(f);
+  for (var i = 0; i < draws.length; i++) {
+    final d = draws[i];
+    if (d.afterPost ||
+        !keyBool(d.agent.keys, 'Force Write Linear Depth', false) ||
+        !meshDrawInCameraView(d, planes)) {
+      continue;
+    }
+    if (pass == null) {
+      final w = f.context.width, h = f.context.height;
+      var spec = _alphaSpec;
+      if (spec == null || spec.width != w || spec.height != h) {
+        // alloc: a size the frame had not drawn at
+        spec = _alphaSpec = TargetSpec(w, h, 'R8G8B8A8_UNORM');
+      }
+      _alphaDepth[f] = f.context.target(_alphaDepthTarget, spec);
+      pass = f.context.renderPass('alphaMeshDepth', _alphaColors);
+    }
+    if (meshDrawPlan(f, d, passType: 7, keep: 'alphaMeshDepth')
+        case final draw?) {
+      pass.draws.add(draw);
+    }
+  }
 }
 
 final _gIds = KeptList<int>();

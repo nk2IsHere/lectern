@@ -416,11 +416,12 @@ Uint8List _depthBiasedCameraRole(BuildFrame u) => _biasedRoles[u] ??= u.context
 
 final _biasedRoles = Expando<Uint8List>('world text camera');
 
-// alloc: a frame with a world text, once.
 Uint8List _depthBiased(Uint8List camera) {
+  // alloc: a frame with a world text, once
   final out = Uint8List.fromList(camera);
   // sViewProjectionMatrix first, row-major for row vectors: its third
   // column is the clip depth (formats/s2/frame.md "BufferCamera").
+  // alloc: a frame with a world text, once
   final m = Float32List.sublistView(out, 0, 64);
   for (var r = 0; r < 4; r++) {
     m[r * 4 + 2] *= 1 + 16 / 8388608;

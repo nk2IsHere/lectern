@@ -113,6 +113,7 @@ class PostChoice {
 /// frame measures from them.
 class MotionBlurGate {
   String? _camera;
+  // alloc: once per gate
   final _place = Float64List(3), _axis = Float64List(3);
   bool _has = false;
 
