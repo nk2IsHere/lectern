@@ -97,8 +97,9 @@ class GcPacing {
   /// will compact ([switchHold]'s growth reached), the old space's mark
   /// starts now, concurrently, on the VM's helper threads; finished, it
   /// waits for the hold (up to 30 s; dart/0003), whose stop-the-world pause
-  /// is then the slide alone (marking ~2 GB in it took most of 1.2–3.1 s).
-  /// At most one every 10 s.
+  /// is then the slide alone (Ep205's route on the Mac: the boot's 1.7 →
+  /// 0.5 s, the others 1.1–2.2 s either way: the slide of ~2 GB, in swap,
+  /// is most of it). At most one every 10 s.
   void premark() {
     final oldSpace = this.oldSpace, heap = this.heap;
     final growth = compactGrowthBytes;
