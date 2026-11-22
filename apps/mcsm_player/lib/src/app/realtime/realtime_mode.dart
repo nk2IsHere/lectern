@@ -200,6 +200,13 @@ class _PlayerAppState extends State<PlayerApp>
     }
   }
 
+  /// [_frameMicros] in seconds, unrounded.
+  static double _frameSeconds() {
+    final views = ui.PlatformDispatcher.instance.views;
+    final hz = views.isEmpty ? 0.0 : _refreshRate(views.first);
+    return hz >= 24 ? 1 / hz : 1 / 60;
+  }
+
   /// The frame dt is real elapsed time (the exe's QPC), not the Ticker's
   /// frame timestamps, which fall behind real time when frames are slow.
   final _clock = Stopwatch()..start();
@@ -638,7 +645,11 @@ class _PlayerAppState extends State<PlayerApp>
     }
     _frameLog?.tick(now, s.runtime.time, _busy ? 'busy' : 'run');
     if (_busy) return;
-    if (_paceTicks++ & 127 == 0) _pace.intervalUs = _frameMicros();
+    if (_paceTicks++ & 127 == 0) {
+      _pace
+        ..intervalUs = _frameMicros()
+        ..intervalSeconds = _frameSeconds();
+    }
     final paced =
         _pace.enabled && (widget.pace != null || s.view.routeScreenWidth == 0);
     final last = _lastUs;
@@ -647,7 +658,7 @@ class _PlayerAppState extends State<PlayerApp>
     if (stepUs < 0) return;
     _lastUs = us;
     if (last != null) _gaps.add((us - last) / 1000);
-    final wall = frameDt(stepUs / 1e6);
+    final wall = frameDt(paced ? _pace.stepSeconds : stepUs / 1e6);
     // The exe's frame dt from the wall clock; the audio follows the game,
     // never the other way round.
     final audible = s.audioTime;

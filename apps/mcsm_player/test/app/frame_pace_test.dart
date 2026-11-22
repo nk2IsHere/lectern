@@ -204,4 +204,21 @@ void main() {
     }
     expect(p.divisor, 1);
   });
+
+  test('a step is its display frames in seconds, unrounded', () {
+    final p = FramePace(fixed: 2)
+      ..intervalUs = 8333
+      ..intervalSeconds = 1 / 120;
+    p.begin(0);
+    // Ticks a little late in their display frames.
+    expect(p.begin(16900), 16666);
+    expect(p.stepSeconds, 2 / 120);
+    // Steps of exactly 1/60 s reach a key at 1/30 s in two frames, as the
+    // exe's fixed 1/60 s does (whole microseconds stop 0.7 µs short).
+    var clock = 0.0;
+    for (var i = 0; i < 2; i++) {
+      clock = (clock + p.stepSeconds).toDouble();
+    }
+    expect(clock >= 1 / 30 - 1e-12, isTrue);
+  });
 }

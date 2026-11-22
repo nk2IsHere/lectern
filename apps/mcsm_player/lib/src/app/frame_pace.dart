@@ -29,6 +29,17 @@ class FramePace {
   /// The display's frame interval in microseconds.
   int intervalUs = 16667;
 
+  /// The display's frame interval in seconds, unrounded (1 / refresh rate):
+  /// a step's game time ([stepSeconds]).
+  double intervalSeconds = 1 / 60;
+
+  /// The last [begin]'s step in seconds: its display frames times
+  /// [intervalSeconds]. Whole microseconds fall short of a 60 Hz frame
+  /// (16,666 µs at 120 Hz, two frames), so a chore's clock ran 0.67 µs a
+  /// step behind Minecraft2.exe's and a key on a frame's time (a lip
+  /// sync's mouth at 1/30 s) came a frame late.
+  double stepSeconds = 0;
+
   /// A decision's span.
   static const window = 1000000;
 
@@ -70,6 +81,7 @@ class FramePace {
     final frames = (nowUs - grid + intervalUs ~/ 10) ~/ intervalUs;
     if (frames < divisor) return -1;
     final stepUs = frames * intervalUs;
+    stepSeconds = frames * intervalSeconds;
     if (stepUs < _hitchUs) {
       _steps++;
       if (frames > divisor) _late++;
