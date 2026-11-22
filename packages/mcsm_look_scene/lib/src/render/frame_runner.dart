@@ -348,6 +348,9 @@ class FrameRunner {
       final spec = plan.buffers[name]!;
       if (_bufferSizes[name] != spec.size) {
         _bufferGen++;
+        // The copies of the old size go now (G17): kept views see the
+        // generation move on, and the batched skinning's output grows.
+        _buffers[name]?.forEach(_release);
         gpu.GpuMemory.tag = 'buffer.plan';
         _buffers[name] = [
           for (var i = 0; i < 3; i++)

@@ -403,7 +403,7 @@ extension RunnerResources on FrameRunner {
     var dropped = false;
     _bufferRun.removeWhere((name, run) {
       if (run >= before) return false;
-      _buffers.remove(name);
+      _buffers.remove(name)?.forEach(_release);
       _bufferSizes.remove(name);
       _current.remove(name);
       dropped = true;
@@ -507,6 +507,10 @@ extension RunnerResources on FrameRunner {
 /// How long a plan buffer or inline texel slot may go unnamed before the
 /// runner lets it go (RunnerResources._dropUnnamed).
 const _unnamedRuns = 8;
+
+/// A plan buffer's copy let go at once (G17): FrameRunner._ensureBuffers,
+/// _dropUnnamed.
+void _release(gpu.DeviceBuffer b) => b.mcsmRelease();
 
 /// An inline buffer's view and the run that bound it last.
 final class _InlineBuffer {
