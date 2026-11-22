@@ -137,6 +137,11 @@ extension _Ahead on RenderHost {
           _aheadDraws.take(64).toList(),
           RenderHost._aheadPrepareMs * _aheadScale,
           tag: predicted ? key : null,
+          // An open scene warmed under another shown one (Ep205's control
+          // center added under the montage) owns its loads: the montage's
+          // close let go of Petra's mouths before they were drawn, and her
+          // face showed holes as each one loaded again.
+          owner: predicted ? null : key,
         )
         .then(
           (n) {

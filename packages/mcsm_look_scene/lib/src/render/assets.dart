@@ -242,12 +242,27 @@ class Assets {
 
   int _owners = 0;
 
+  /// The open scene whose draws a warm-up is making ready (RenderHost's
+  /// background warm-up of a scene added under the shown one): its loads
+  /// are that scene's too, so a release while it stays open keeps them,
+  /// though it is not the scene shown. Unlike [tag], nothing forgets them.
+  String? get warmFor => _warmFor;
+  set warmFor(String? s) {
+    _warmFor = s;
+    _applyOwners();
+  }
+
+  String? _warmFor;
+
   /// Each scene's bit (lower-case file), given by RenderHost.
   final sceneBits = <String, int>{};
 
   void _applyOwners() {
-    final t = _tag;
-    final m = _owners | (t == null ? 0 : sceneBits[t] ?? 0);
+    final t = _tag, w = _warmFor;
+    final m =
+        _owners |
+        (t == null ? 0 : sceneBits[t] ?? 0) |
+        (w == null ? 0 : sceneBits[w] ?? 0);
     _textures.owners = m;
     _meshes.owners = m;
     onOwners?.call(m);

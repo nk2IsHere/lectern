@@ -96,11 +96,13 @@ extension RunnerPrepare on FrameRunner {
   /// least one): a scene added in the background is made ready a little
   /// each frame. Returns how many it took.
   /// [tag]: the scene the game has not opened yet that [draws] are for
-  /// (Assets.tag), whose loads alone can be forgotten.
+  /// (Assets.tag), whose loads alone can be forgotten; [owner]: the open
+  /// scene they are for (Assets.warmFor), whose loads they are too.
   Future<int> prepareSome(
     List<DrawPlan> draws,
     double budgetMs, {
     String? tag,
+    String? owner,
   }) async {
     final sw = Stopwatch()..start();
     var n = 0;
@@ -113,6 +115,7 @@ extension RunnerPrepare on FrameRunner {
       // between the awaits.
       assets
         ..tag = tag
+        ..warmFor = owner
         ..phase = 'warm';
       try {
         final (_, _, setup) = _prepareOne(d, sw);
@@ -123,6 +126,7 @@ extension RunnerPrepare on FrameRunner {
       } finally {
         assets
           ..tag = null
+          ..warmFor = null
           ..phase = 'record';
       }
       if (sw.elapsedMicroseconds >= budgetMs * 1000) break;
