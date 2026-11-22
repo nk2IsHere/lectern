@@ -477,8 +477,25 @@ class SliceAssets {
   /// is the prop's own keys, then its parents. [LOCAL
   /// skM1_axel201_body.d3dmesh, skM1_axel201_skM1_axel201_clothes_M.prop]
   (T3Material, KeyValue)? _propMaterial(String handle) {
-    for (final (prop, material) in _materialProps) {
+    for (final (prop, record) in _materialProps) {
       if (symbolConcat('0' * 16, prop) != handle) continue;
+      var material = record;
+      // Its base materials' runtime names under its own, as an embedded
+      // instance takes them: the Admin's change of rig whitens through
+      // material_fx_adminTransition's name for the skin's, hair's and
+      // clothes' brightness, which fx_adminTransition.chore keys on the
+      // agent (formats/s2/materials.md "Runtime properties").
+      final parents = _props
+          .putIfAbsent(prop, () => _timed(() => _readProp(prop)))
+          ?.parents;
+      if (parents != null && parents.isNotEmpty) {
+        final runtime = {
+          for (final p in parents) ..._baseRuntime(p),
+          ...((material['runtime'] as Map?) ?? const {}).cast<String, String>(),
+        };
+        // alloc: once per material prop a mesh names
+        material = {...material, 'runtime': runtime};
+      }
       return (
         T3Material.fromRecord(material),
         (String key) => _propValue(prop, _key(key)),
