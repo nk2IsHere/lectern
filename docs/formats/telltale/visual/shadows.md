@@ -138,6 +138,8 @@ How lights and receivers are otherwise shaded is in [shading](shading.md).
   [ORACLE ep104 SorenCourtyard104Destroyed]
 - In Ep104's SorenCourtyard104Destroyed, the build animation's `obj_redstoneMachineCowapultLauncherWitherCBlocks` (200 block meshes, scene agent index 184) and the assembled `obj_redstoneMachineLauncherWitherC` (186) are both shown at 583.8–598.9 s at the same transform with exactly coplanar obsidian faces.
   The Blocks agent's faces show, stable over frames, both from the play camera and from above, where the Blocks' bounds centre is nearer.
+- Showing the launcher beside the Blocks changes nothing on screen in cs_launch_4's wide shot (6.23–6.53 s): the picture is the Blocks' alone, whose own nearly edge-on side faces still fight among themselves in dark stripes that change from frame to frame.
+  [ORACLE ep104 SorenCourtyard104Destroyed cs_launch_4]
 
 ## Type 9 "Directional scene shadows" (cascades) [EXE 0x6819a0, 0x681250, 0x67fa10, 0x5f95f0, 0x987f80, 0x9882a0, 0x6830b0, 0x6834e0] [LOCAL mcsm_look cascade_test]
 

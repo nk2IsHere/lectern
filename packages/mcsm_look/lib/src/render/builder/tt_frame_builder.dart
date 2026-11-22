@@ -38,6 +38,7 @@ import '../texture_file.dart';
 import 'tt_camera.dart';
 
 part 'tt_agent_draws.dart';
+part 'tt_duplicates.dart';
 part 'tt_glb.dart';
 part 'tt_kept.dart';
 part 'tt_outline_plan.dart';
@@ -232,6 +233,13 @@ class TtFrameBuilder {
   /// The label of the view being built (its main pass's).
   String _view = 'main';
 
+  /// The view's rigid agents so far, each agent's duplicate shape by its
+  /// sets, and the view's FrameInfo roles by duplicate level
+  /// (tt_duplicates.dart).
+  final _duplicatesSeen = _DuplicatesSeen();
+  final _duplicateShapes = Expando<_DuplicateShape>();
+  final _duplicateInfos = List<Uint8List?>.filled(_maxDuplicateLevel + 1, null);
+
   /// The render texture whose view is being built, or null
   /// (tt_render_textures.dart).
   _RenderTexture? _rtt;
@@ -420,6 +428,8 @@ class TtFrameBuilder {
       frame.agent(rtt?.view ?? cam.agent).excludeAgents,
       source,
     );
+    _duplicatesSeen.clear();
+    _duplicateInfos.fillRange(0, _duplicateInfos.length, null);
     for (final a in source.agents) {
       if (!a.visible || a.meshes.isEmpty) continue;
       _agentDraws(

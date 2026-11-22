@@ -1,0 +1,139 @@
+part of 'tt_frame_builder.dart';
+
+// Stage duplicates: two agents in one place showing the same blocks, whose
+// faces lie exactly in one plane (Ep104's launch: the build animation's
+// obj_redstoneMachineCowapultLauncherWitherCBlocks and the assembled
+// obj_redstoneMachineLauncherWitherC). GameApp.exe's 24-bit depth makes
+// such faces tie, and the agent earlier in the scene's agent list wins
+// (formats/telltale/visual/shadows.md "Equal-depth surfaces"); float depth
+// puts two triangulations of one plane a rounding step apart pixel by pixel.
+
+/// Each later duplicate draws a few 24-bit depth steps further back: its
+/// view's FrameInfo with the projection's depth row moved
+/// ([_duplicateInfo]). Duplicates are rigid agents (no skeleton) with the
+/// same world matrix, bounds of nearly one sphere (under 60 m across), a
+/// diffuse texture in common and no mesh in common (copies of one prop
+/// share their meshes and are moved apart once spawned).
+extension _TtDuplicates on TtFrameBuilder {
+  /// [a]'s duplicate level in the view being built: 0, or one more than
+  /// the highest level of the earlier agents it duplicates. Agents are
+  /// asked in the scene's agent order; [_duplicatesSeen] holds this view's
+  /// earlier rigid agents.
+  int _duplicateLevel(
+    SceneAgent a,
+    List<(String, TtMaterial, int, LookObject, _Prim)> sets,
+    Map<LookObject, (Vector3, double)> bounds,
+  ) {
+    if (a.bones != null || bounds.isEmpty) return 0;
+    var level = 0;
+    _DuplicateShape? shape;
+    final seen = _duplicatesSeen;
+    final x = a.world[12];
+    for (var i = 0; i < seen.agents.length; i++) {
+      final b = seen.agents[i];
+      // The translation's x first: it tells most agents apart.
+      if (b.world[12] != x || !TtFrameBuilder._sameBits(a.world, b.world)) {
+        continue;
+      }
+      shape ??= _shapeOf(a, sets, bounds);
+      if (_sameShape(shape, _shapeOf(b, seen.sets[i], seen.bounds[i]))) {
+        level = math.max(level, seen.levels[i] + 1);
+      }
+    }
+    level = math.min(level, _maxDuplicateLevel);
+    seen.agents.add(a);
+    seen.sets.add(sets);
+    seen.bounds.add(bounds);
+    seen.levels.add(level);
+    return level;
+  }
+
+  /// [a]'s shape, kept while its sets are (the agent memo's).
+  _DuplicateShape _shapeOf(
+    SceneAgent a,
+    List<(String, TtMaterial, int, LookObject, _Prim)> sets,
+    Map<LookObject, (Vector3, double)> bounds,
+  ) => _duplicateShapes[sets] ??= _newShape(a, sets, bounds);
+
+  // alloc-cold: once per agent's sets, and only for agents in one place
+  static _DuplicateShape _newShape(
+    SceneAgent a,
+    List<(String, TtMaterial, int, LookObject, _Prim)> sets,
+    Map<LookObject, (Vector3, double)> bounds,
+  ) {
+    final (c0, r0) = bounds.values.first;
+    final c = c0.clone();
+    var r = r0;
+    for (final (oc, or) in bounds.values.skip(1)) {
+      r = mergeSphere(c, r, oc, or);
+    }
+    return _DuplicateShape(
+      c,
+      r,
+      {for (final m in a.meshes) m.toLowerCase()},
+      {for (final (_, tt, _, _, _) in sets) ?tt.diffuseTexture},
+    );
+  }
+
+  static bool _sameShape(_DuplicateShape a, _DuplicateShape b) {
+    final big = math.max(a.radius, b.radius);
+    if (big <= 0 || big > 30) return false;
+    if (math.min(a.radius, b.radius) < 0.75 * big) return false;
+    if (a.centre.distanceTo(b.centre) > 0.25 * big) return false;
+    if (a.meshes.any(b.meshes.contains)) return false;
+    return a.textures.any(b.textures.contains);
+  }
+
+  /// The view's FrameInfo role for duplicate [level]: the camera's with
+  /// each clip z moved by [level] × [_duplicateStep] × w, so depth grows by
+  /// that much everywhere and nothing else of the draw changes. One role
+  /// per view and level, its bytes set once a view.
+  Uint8List _duplicateInfo(int level, TtCamera camera) {
+    if (_duplicateInfos[level] case final b?) return b;
+    final b = Float32List(28);
+    final m = camera.transform.storage;
+    b.setAll(0, m);
+    for (var c = 0; c < 4; c++) {
+      b[c * 4 + 2] = m[c * 4 + 2] + level * _duplicateStep * m[c * 4 + 3];
+    }
+    b[16] = camera.position.x;
+    b[17] = camera.position.y;
+    b[18] = camera.position.z;
+    // alloc: a role name per view and level a duplicate draws at
+    return _duplicateInfos[level] = _role(
+      'S1 FrameInfo $_view +$level',
+      b.buffer.asUint8List(),
+    );
+  }
+}
+
+/// Eight steps of a 24-bit depth buffer: past the rounding of two
+/// triangulations of one plane in float depth, as the exe's depth settles
+/// them.
+const double _duplicateStep = 8 / 16777216;
+const int _maxDuplicateLevel = 4;
+
+/// The rigid agents drawn so far in the view being built, with their sets,
+/// bounds and duplicate levels (lists kept from view to view).
+final class _DuplicatesSeen {
+  final agents = <SceneAgent>[];
+  final sets = <List<(String, TtMaterial, int, LookObject, _Prim)>>[];
+  final bounds = <Map<LookObject, (Vector3, double)>>[];
+  final levels = <int>[];
+
+  void clear() {
+    agents.clear();
+    sets.clear();
+    bounds.clear();
+    levels.clear();
+  }
+}
+
+/// An agent's place and contents for the duplicate test: its bounds as one
+/// sphere, its mesh stems and its diffuse textures.
+final class _DuplicateShape {
+  _DuplicateShape(this.centre, this.radius, this.meshes, this.textures);
+  final Vector3 centre;
+  final double radius;
+  final Set<String> meshes, textures;
+}

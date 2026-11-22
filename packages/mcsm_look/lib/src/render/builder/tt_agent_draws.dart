@@ -164,6 +164,10 @@ extension _TtAgentDraws on TtFrameBuilder {
           : frame.solve(o, lightEnvPoint: p);
       lighting[o] = packLighting(l);
     }
+    // A later stage duplicate's draws a few depth steps back
+    // (tt_duplicates.dart).
+    final level = _duplicateLevel(a, sets, bounds);
+    final info = level == 0 ? frameInfo : _duplicateInfo(level, camera);
     // Out of the view (no object's sphere, a skinned one's half again,
     // meets the frustum), the agent draws nothing, as the look culls it;
     // it still casts where a light takes it. An agent the camera's
@@ -222,6 +226,7 @@ extension _TtAgentDraws on TtFrameBuilder {
     final d = still ? memo.draws : null;
     if (d != null &&
         memo!.inView == inView &&
+        memo.level == level &&
         memo.q == q &&
         identical(memo.scene, frame.scene) &&
         memo.exposure == exposure &&
@@ -281,7 +286,7 @@ extension _TtAgentDraws on TtFrameBuilder {
                 null => plain,
               },
               'MaterialParams': params,
-              'FrameInfo': frameInfo,
+              'FrameInfo': info,
             },
           ),
           final palette => _skinnedResources(
@@ -520,6 +525,7 @@ extension _TtAgentDraws on TtFrameBuilder {
       bounds,
       meshBounds,
       inView: inView,
+      level: level,
       q: q,
       scene: frame.scene,
       exposure: exposure,
@@ -589,6 +595,7 @@ final class _AgentMemo {
     this.bounds,
     this.meshBounds, {
     this.inView = false,
+    this.level = 0,
     this.q = 0,
     this.scene,
     this.exposure = 0,
@@ -606,6 +613,9 @@ final class _AgentMemo {
   final Map<LookObject, (Vector3, double)> bounds;
   final Map<String, MeshBounds> meshBounds;
   final bool inView;
+
+  /// Its stage duplicate level when its draws were made.
+  final int level;
   final int q;
   final SceneLook? scene;
   final double exposure;
