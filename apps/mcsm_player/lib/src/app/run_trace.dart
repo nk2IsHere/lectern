@@ -29,7 +29,20 @@ class RunTrace {
     String two(int v) => v.toString().padLeft(2, '0');
     final stamp =
         '${n.year}${two(n.month)}${two(n.day)}-${two(n.hour)}${two(n.minute)}${two(n.second)}';
-    final dir = Directory('$root/$stamp')..createSync(recursive: true);
+    // Players started in the same second (parallel replays) each take a
+    // folder of their own, claimed by creating its trace exclusively: two
+    // traces written into one file interleave.
+    var dir = Directory('$root/$stamp');
+    for (var n = 2; ; n++) {
+      dir.createSync(recursive: true);
+      try {
+        File('${dir.path}/trace.jsonl').createSync(exclusive: true);
+        break;
+      } on FileSystemException {
+        if (n > 99) rethrow;
+        dir = Directory('$root/$stamp-$n');
+      }
+    }
     log?.call('run trace: ${dir.path}');
     return RunTrace._(dir, JsonLineWriter('${dir.path}/trace.jsonl'));
   }
