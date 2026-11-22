@@ -146,6 +146,7 @@ extension _PlayerTick on _PlayerAppState {
       }
       t.maybeWriteEvents(s.runtime.time, s.runtime.log);
     }
+    _heapSnapshots?.step(s.runtime.time, widget.log);
     prof?.add('trace', traceSw.elapsedMicroseconds / 1000);
   }
 

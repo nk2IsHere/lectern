@@ -36,6 +36,7 @@ import '../debug/frame_history.dart';
 import '../debug/frame_recorder.dart';
 import '../debug/game_info.dart';
 import '../debug/glitch_catcher.dart';
+import '../debug/heap_snapshot.dart';
 import '../debug/issue.dart';
 import '../debug/profiler.dart' show FrameProfiler, UiWork;
 import '../debug/review_view.dart';
@@ -247,6 +248,9 @@ class _PlayerAppState extends State<PlayerApp>
 
   /// The run's diagnosis record (trace.jsonl + events.jsonl).
   late final RunTrace? _trace = RunTrace.open(log: widget.log);
+
+  /// Heap snapshots at chosen game times (MCSM_HEAP_SNAPSHOT).
+  final HeapSnapshots? _heapSnapshots = HeapSnapshots.fromEnvironment();
 
   /// The debug event list (F3).
   bool _showLog = false;
