@@ -417,11 +417,10 @@ class PlanWriter {
     // view keeps it), so a view of part of a buffer goes as a copy of its
     // own bytes: the skinning's sources and scratch-built blocks had sent
     // their whole buffers, MBs a frame of old-space garbage on the UI.
-    _bytes.add(
-      sentThroughPort && b.lengthInBytes == b.buffer.lengthInBytes
-          ? b
-          : Uint8List.fromList(b),
-    );
+    // alloc: a block sent anew is copied anyway; .buffer tells a view
+    final whole = b.lengthInBytes == b.buffer.lengthInBytes;
+    // alloc: a block sent anew, as before; a view's own bytes
+    _bytes.add(sentThroughPort && whole ? b : Uint8List.fromList(b));
     _keepBlock(b, _hash(b), b.length);
   }
 
