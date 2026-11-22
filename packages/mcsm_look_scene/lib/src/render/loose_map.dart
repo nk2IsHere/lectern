@@ -73,6 +73,9 @@ class LooseMap<K extends Object, V extends Object> {
 
   int get length => _held.length;
 
+  /// The keys held (diagnostics).
+  Iterable<K> get heldKeys => _held.keys;
+
   // alloc-cold: a diagnostics line now and then.
   /// Loosened entries still alive (the memory census).
   int get looseAlive {

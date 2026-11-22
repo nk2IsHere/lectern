@@ -82,7 +82,8 @@ extension RunnerRelease on FrameRunner {
         'constants ${_constants.length}, views ${_views.length}, roleViews '
         '${_roleViews.length}, uniformViews ${_uniformViews.length}, inline '
         '${_inlineSlots.length}, stencilDraws ${_stencilDraws.length}, pulled '
-        '${pulled?._scenes.length}(+${pulled?._scenes.looseAlive}) scenes; '
+        '${pulled?._scenes.length}(+${pulled?._scenes.looseAlive}) scenes '
+        '${pulled?._scenes.heldKeys.toList()}; '
         'assets: ${assets.census}; gpu MB '
         '${gpuBytes.join(', ')}; gpu objects $counts';
   }
