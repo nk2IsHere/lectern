@@ -193,6 +193,9 @@ Lighting, shadows and post effects are in [shading](shading.md), [shadows](shado
 - The exe's Ep102 Next Time On frames at 17.66, 20.08, 32.16 and 43.09 s show the five render-texture panes drawn this way.
   [ORACLE ep102 adv_nextTimeOnMC102]
 - A render texture's aspect comes from the camera's aspect getter 0x5f3960, which returns the camera's Aspect Ratio or, when that is 0, the window's (0x489ae0). [EXE 0x5f3960, 0x489ae0]
+- A Render Camera a chore keys back to 0 leaves the RenderTexture the camera it had: `env_theEndMansion_escape_cs_gatOuttaHere_1` keys `ui_splitScreen - Render Camera` to 0 at 11.69 s, so the property reads 0 from the chore's start, and the split screen still shows cam_renderToFlat's picture at 7.18–7.52 s.
+  [ORACLE ep103 theEndMansion escape gatOuttaHere_1]
+  That the callbacks ignore a default value is inferred. [INF]
 
 ### Passes [EXE 0x685150, 0x65a680]
 
@@ -212,7 +215,10 @@ Lighting, shadows and post effects are in [shading](shading.md), [shadows](shado
 - Ep102 `adv_nextTimeOnMC102` has `fx_medallionOrderReflections`: five panes, each a `cam_renderToTexture_<colour>` looking at one member of the Order lineup placed at y 100. [LOCAL]
   The blocker's `fx_medallionOrderReflections_fade*` chores key `<stem> - Alpha` up to 0.4. [LOCAL]
 - `ui_splitScreen` is a full-screen quad attached to a camera that cross-fades to another camera's view. [LOCAL]
-  It is used in Ep101/102 templeHubNight (`cam_crossFadeB`, Render Size 2048), Ep102 ellieCourtyard (`cam_renderToTexture`) and Ep103 theEndMansion (`cam_renderToFlat`; `env_theEndMansion_escape_cs_gatOuttaHere_1` keys its Render Camera). [LOCAL Ep101–104 slices]
+  It has a Render Camera in Ep101/102 templeHubNight (`cam_crossFadeB`, Render Size 2048), Ep102 ellieCourtyard (`cam_renderToTexture`, 1536) and Ep103 theEndMansion (`cam_renderToFlat`, 2048, Clear Color (0.247, 0.443, 0.455, 1)). [LOCAL Ep101–108 slices]
+  Only Ep101's `env_templeHubNight_cs_buildShelter_6` and `_7` (cam_crossFadeB fading in over 17.86–19.36 s) and Ep103's `env_theEndMansion_escape_cs_gatOuttaHere_1` (7.10–7.77 and 11.33–12.13 s, Constant Alpha 0.8) show it; nothing in Ep102 does. [LOCAL]
+  The exe's buildShelter_6 frames at 18.58–19.75 s show the cross-fade to cam_crossFadeB's view. [ORACLE ep101 templeHubNight buildShelter_6]
+- No other S1 texture instance has a Render Camera (`tile_woolBlueLight` in Ep107's badlandsTownExcavated has only a default Render Clear Color). [LOCAL]
 
 ### Exclude Agents
 
