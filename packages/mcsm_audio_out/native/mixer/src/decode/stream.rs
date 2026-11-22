@@ -91,7 +91,7 @@ const TMP_FRAMES: i64 = 4096;
 fn feeder() {
     // MCSM_FEEDER_QOS=off: the class it was made with (A/B).
     if std::env::var("MCSM_FEEDER_QOS").map_or(true, |v| v != "off") {
-        super::os::raise_priority();
+        super::os::take_role(super::os::Role::Feeder);
     }
     let mut tmp = vec![0f32; (TMP_FRAMES * 8) as usize];
     let mut list: Vec<Fed> = Vec::new();

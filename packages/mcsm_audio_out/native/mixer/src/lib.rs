@@ -16,7 +16,8 @@
 //! of the system's, and an allocation or free inside a render aborts.
 //!
 //! `unsafe` lives only at the FFI edge (the `extern "C"` functions here and
-//! in decode/ffi.rs, the decoders' calls, the macOS QoS call).
+//! in decode/ffi.rs, the decoders' calls, the thread role calls in
+//! decode/os.rs).
 
 pub mod chorus;
 pub mod decode;

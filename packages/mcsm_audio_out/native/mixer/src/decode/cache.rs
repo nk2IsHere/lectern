@@ -251,7 +251,7 @@ fn decode_path(path: &str) -> Option<Pcm> {
 fn worker() {
     // Below the UI, raster and audio threads: preloading never competes
     // with a frame.
-    super::os::lower_priority();
+    super::os::take_role(super::os::Role::Background);
     loop {
         let e = {
             let mut c = lock();

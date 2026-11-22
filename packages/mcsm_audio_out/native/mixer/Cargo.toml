@@ -32,9 +32,12 @@ libm = { version = "=0.2.16", default-features = false }
 # Debug builds check that the render never allocates or frees.
 assert_no_alloc = "1.1"
 
-# Background decodes below the frame's threads (macOS uses its QoS call).
-[target.'cfg(not(target_os = "macos"))'.dependencies]
-thread-priority = "3.1"
+# The decode threads' roles (decode/os.rs): the nice and RLIMIT_NICE calls
+# on Linux, the priority and power throttling calls on Windows.
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+libc = "0.2"
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }
 
 # Linux: the device's thread at real-time priority, as CoreAudio's and
 # WASAPI's are.
