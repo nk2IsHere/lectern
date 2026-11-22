@@ -1,0 +1,28 @@
+# A Minecraft204 debug start (BUTTON, KEYS) whose first free walk (no 9000+ controller on Jesse for 90 frames)
+# walks W for 45 frames, stands 240 (the back buffer every 3rd frame for the first 120), turns D for 30 and stands 120, the EXTRA_EVERY logger (ctl_every.lua) on.
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+h switch "Minecraft204"
+wait 'SubProject_GetCurrent() == "Minecraft204" and H.debug_count() > 0' 180
+lua 'for i = 1, 255 do local n, v = debug.getupvalue(DebugMenu_AddButton, i) if n == "mSubMenus" then for _, b in ipairs(v["ui_debug_buttonParent"].buttonInfo) do if b.Text == "${BUTTON}" then b.Command = (b.Command or "") .. " " .. [[${KEYS}]] return b.Command end end end if not n then break end end return "no button"'
+debug-start Minecraft204 "${BUTTON}"
+wait 'local a = AgentFind("Jesse") if not a then return false end local busy = false for _, c in ipairs(AgentGetControllers(a) or {}) do if ControllerGetPriority(c) >= 9000 then busy = true end end if busy then S2A4_FREE = 0 else S2A4_FREE = (S2A4_FREE or 0) + 1 end if S2A4_FREE > 90 then CTL_F0 = GetFrameNumber() CTL_F1 = CTL_F0 + 330 return true end return false' 6000
+input W down
+waitframes 45 600
+input W up
+capture C:/mcsm/oracle/harness/${VMD}/f 3 40 "return GetFrameNumber()"
+waitframes 120 600
+capture-stop
+capture-flush
+waitframes 120 600
+input D down
+waitframes 30 600
+input D up
+waitframes 120 600
+events.log
+every
