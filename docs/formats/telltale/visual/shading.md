@@ -126,8 +126,8 @@ Shadows and projector lights are in [shadows](shadows.md); glow, outline and the
 - The BufferLights fill sets feature bit 1 (VAR_DIFFUSE_LIGHT) and bit 4 (VAR_SH). [EXE 0x982d86]
 - The ranking puts key lights first, then descending weight (0x6b9cc0); slots 1..3 are then sorted by the light agent's name Symbol (0x6895df). [EXE 0x6b9cc0, 0x6895df]
 - A material's light group is its diffuse texture's `Render Lighting Groups` entry, else the agent's most frequent group (ties to the lowest Symbol), else `default`. [EXE 0x6a5197, 0x6a54ae]
-- A light whose `Light Groups` is empty lights no group, `default` included: Ep101's Next Time On minecart (group `default`) keeps its colour with `light_env_default` (ambient, no groups) at 0, 0.5 or 2, and Town Fair Hall's `light_CHAR_spotlight`, `light_env_dome_point` and `light_env_dome_amb` (no groups) at intensity 50 leave the frame's mean within 0.3 levels, where the character key at 50 lifts it from 15 to 87.
-  [ORACLE ep101 adv_nextTimeOnMC101 cs_nextTimeOn_1, adv_townFairHall]
+- A light whose `Light Groups` is empty lights no group, `default` included, with GameApp.exe stepped at 1/30 s from the scene's start: Ep101's Next Time On minecart (group `default`) keeps its colour with `light_env_default` (ambient, no groups) at 0 or 2 (the cart's mean within 0.3 levels), where the character key at 0 drops it from 51 to 20; Town Fair Hall's `light_CHAR_spotlight`, `light_env_dome_point` and `light_env_dome_amb` (no groups) at intensity 50 leave the frame's mean within 0.2 levels, where the character key at 50 lifts it from 18 to 68; and the Wither Storm's body in Next Time On (`cs_nextTimeOn_7` 4.1 s) has the port's levels (7.6, 7.6, 18.5 against the exe's 7.6, 7.4, 18.3).
+  [ORACLE ep101 adv_nextTimeOnMC101 cs_nextTimeOn_1, cs_nextTimeOn_7, adv_townFairHall]
 - The slot lanes carry final.a × fade × Light Intensity Diffuse, zero when the slot is unlit. [EXE 0x98125f, 0x981572]
 
 ### The object's light sphere [EXE 0x6a5380–0x6a56c6, 0x69d9c0, 0x69bf00, 0x999ff0, 0x69b0c0, 0x688350, 0x675a00]
