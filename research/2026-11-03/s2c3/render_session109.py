@@ -6,7 +6,7 @@ render oracle (research/2026-11-03/s2e1, fmod109.sh run), banks in
 C:\\mcsm\\fmod109\\banks, voice files in C:\\mcsm\\fmod109\\in.
 
 usage: python render_session109.py <name> <session.jsonl in in\\> <bank>...
-           [--seed=n] [--skip=<substring>]...
+           [--seed=n] [--skip=<substring>]... [--realtime]
 
 Commands apply at the first 1,024-frame update at or after their frame. A 3D
 event's azimuth and distance become a position around a listener at the
@@ -14,10 +14,12 @@ origin facing +z with up +y, as the bridge measured them (FMOD's x axis is
 forward x up: +90 degrees is -x). A voice plays its file through the
 programmer instrument. StopChannel follows the bridge's rule without the
 one-shot ring-out: Stop Trigger = 1 when the event has it, else stop with
-fade-out. Writes C:\\mcsm\\fmod109\\out\\<name>.wav from the session's first
+fade-out. --realtime paces every update at real time, so streamed
+waveforms (music) open on FMOD's loader thread in time (render_event.py's
+pitfall). Writes C:\\mcsm\\fmod109\\out\\<name>.wav from the session's first
 frame and prints the frame it starts at.
 """
-import ctypes, json, math
+import ctypes, json, math, time
 from ctypes import byref, c_char_p, c_float, c_int, c_uint, c_void_p
 import fmod109 as F
 import render_event as R
@@ -132,6 +134,8 @@ def main(argv):
             if inst is not None:
                 apply(studio, inst, c, has_stop.get(id_))
         update()
+        if "--realtime" in argv:
+            time.sleep(F.BLOCK / F.RATE)
     F.write_wav(rf"C:\mcsm\fmod109\out\{name}.wav", cap.stereo())
     print(f"rendered {session} -> {name} ({(last - f0) / F.RATE:.1f} s)")
     F.check(studio.FMOD_Studio_System_Release(system), "release")

@@ -1,0 +1,15 @@
+# A debug start (BUTTON of SET) left to run with no input for FRAMES frames at
+# 1/30 s, a `focus` event each time the reticle's focus (ReticleSelection.lua)
+# or a useable's validity, hull distance or alpha changes.
+#   OUT=<VM dir> SET=<project> BUTTON=<debug button> FRAMES=<n> harness.dart --season=2 run focus_run.txt
+restart
+dt 0.033333335
+events.log path=C:/mcsm/oracle/harness/${OUT}/events.jsonl
+every code='if rawget(_G, "ReticleSelection_GetFocus") then local ok, err = pcall(function() local f = ReticleSelection_GetFocus() local n = f and AgentGetName(f) or "none" local u = {} for _, c in ipairs(ReticleSelection_GetUseables()) do if c.dot then u[#u + 1] = AgentGetName(c) .. " " .. tostring(c.dot.valid) .. " " .. string.format("%.2f %.2f", c.dot.reticalHullDist or -1, c.dot.distance_alpha or -1) end end local key = n .. table.concat(u, ",") if key ~= rawget(_G, "AUD2_F") then AUD2_F = key H.emit({type = "focus", agent = n, useables = u}) end end) if not ok and rawget(_G, "AUD2_E") ~= tostring(err) then AUD2_E = tostring(err) H.emit({type = "focus_error", error = AUD2_E}) end end'
+h switch "${SET}"
+wait 'SubProject_GetCurrent() == "${SET}" and H.debug_count() > 0' 180
+debug-start ${SET} "${BUTTON}"
+waitframes ${FRAMES} 3000
+pause
+every
+events.log

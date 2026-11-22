@@ -1,0 +1,16 @@
+# A debug start (BUTTON of SET) left to run with no input, ACT (Lua, run as a
+# thread) after AT frames, then FRAMES more frames at 1/30 s, with the exe's
+# FMOD calls logged.
+#   OUT=<VM dir> SET=<project> BUTTON=<debug button> AT=<n> ACT=<Lua> FRAMES=<n> harness.dart --season=2 run start_run.txt
+restart
+fmod on=true
+dt 0.033333335
+events.log path=C:/mcsm/oracle/harness/${OUT}/events.jsonl
+h switch "${SET}"
+wait 'SubProject_GetCurrent() == "${SET}" and H.debug_count() > 0' 180
+debug-start ${SET} "${BUTTON}"
+waitframes ${AT} 3000
+thread '${ACT}'
+waitframes ${FRAMES} 3000
+pause
+events.log

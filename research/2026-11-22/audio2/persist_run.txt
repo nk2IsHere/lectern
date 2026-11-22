@@ -1,0 +1,23 @@
+# Whether a persistent chore key on a scene's agent outlives the scene's close
+# and reopen: Prison Maze's debug start, env_prisonMaze_amb_slideUnderGolems_1
+# (Jesse's "Footsteps2 - Selected Footstep Bank" keyed Run, 0x80000) played to
+# its end, Jesse's value read, the maze reloaded as its return
+# (PrisonMaze.lua with bEnteredPrisonMaze) and the value read again after the
+# return's cs_Enter_13 (whose transient key covers it) has ended.
+#   OUT=<VM dir> harness.dart --season=2 run persist_run.txt
+restart
+dt 0.033333335
+events.log path=C:/mcsm/oracle/harness/${OUT}/events.jsonl
+h switch "Minecraft203"
+wait 'SubProject_GetCurrent() == "Minecraft203" and H.debug_count() > 0' 180
+debug-start Minecraft203 "Prison Maze"
+waitframes 150 600
+lua 'return tostring(AgentGetProperty("Jesse", "Footsteps2 - Selected Footstep Bank"))'
+lua 'ChorePlay("env_prisonMaze_amb_slideUnderGolems_1.chore") return true'
+waitframes 300 600
+lua 'return tostring(AgentGetProperty("Jesse", "Footsteps2 - Selected Footstep Bank"))'
+lua 'LogicSet("bEnteredPrisonMaze", true) LoadScript("PrisonMaze.lua") return true'
+waitframes 900 2400
+lua 'return SceneGetSceneAgent and tostring(AgentGetProperty("Jesse", "Footsteps2 - Selected Footstep Bank")), tostring(LogicGet("bEnteredPrisonMaze"))'
+pause
+events.log

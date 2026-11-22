@@ -1,0 +1,20 @@
+# A debug start (BUTTON of SET), then the scene dialog's NODE run (Game.lua's
+# Game_RunSceneDialog), with the exe's FMOD calls logged, for FRAMES frames at 1/30 s.
+# FIRST is a project switched to before SET (SET itself for a plain start).
+#   OUT=<VM dir> FIRST=<project> SET=<project> BUTTON=<debug button> NODE=<node> FRAMES=<n> PRE=<Lua> harness.dart --season=2 run node_run.txt
+restart
+fmod on=true
+dt 0.033333335
+events.log path=C:/mcsm/oracle/harness/${OUT}/events.jsonl
+h switch "${FIRST}"
+wait 'SubProject_GetCurrent() == "${FIRST}" and H.debug_count() > 0' 180
+waitframes 60 600
+h switch "${SET}"
+wait 'SubProject_GetCurrent() == "${SET}" and H.debug_count() > 0' 180
+debug-start ${SET} "${BUTTON}"
+waitframes 150 600
+lua '${PRE} return true'
+lua 'Game_RunSceneDialog("${NODE}", false) return true'
+waitframes ${FRAMES} 3000
+pause
+events.log
