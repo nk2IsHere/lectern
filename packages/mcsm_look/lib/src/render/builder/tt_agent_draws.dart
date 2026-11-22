@@ -440,6 +440,19 @@ extension _TtAgentDraws on TtFrameBuilder {
         );
       } else if (inView) {
         translucent.add((orderOf(sub), plan.$1));
+        if (look.predrawsDepth(
+          tt.flags,
+          onAlphaPath: drawsOnAlphaPath(
+            tt,
+            instanceMode: look.textureInstance(tt.diffuseTexture).alphaMode,
+            forced: look.alphaForced,
+            agentAlphaPath: look.alphaPath,
+          ),
+        )) {
+          // Ahead of every colour set of the agent (the exe's sort sub 0
+          // against the colour sets' index + 2).
+          translucent.add((orderOf(0) - 2e-9, _preDepth(plan.$1, prim)));
+        }
       }
       setPlans.add(plan.$1);
     }
@@ -525,6 +538,42 @@ extension _TtAgentDraws on TtFrameBuilder {
             ),
     );
   }
+}
+
+extension _TtPreDepth on TtFrameBuilder {
+  /// `Render 3D Alpha`'s depth pre-draw of [colour] (AgentLook.predrawsDepth,
+  /// formats/telltale/visual/materials.md "Render 3D Alpha's depth
+  /// pre-draw"): the set once more ahead of the agent's colour sets, writing
+  /// depth and no colour, so its colour draw (LESSEQUAL, no depth write)
+  /// shows only the nearest surface. The exe draws it with the set's
+  /// G-buffer program; here the colour draw's blend program with its alpha
+  /// test and UV transform, the depth write on and a blend that keeps the
+  /// target, as S1's look drew it.
+  DrawPlan _preDepth(DrawPlan colour, _Prim prim) => DrawPlan(
+    // alloc: once per pre-drawn set while its draws are kept
+    label: '${colour.label} depth',
+    vertex: colour.vertex,
+    pixel: colour.pixel,
+    geometry: colour.geometry,
+    state: _preDepthStates[(prim.doubleSided, colour.state.depthTest)] ??=
+        DrawState(
+          cull: prim.doubleSided ? 'none' : 'back',
+          frontCounterClockwise: true,
+          depthTest: colour.state.depthTest,
+          depthWrite: true,
+          depthFunc: 'lessEqual',
+          blends: const [
+            Blend(
+              enabled: true,
+              color: ['zero', 'one', 'add'],
+              alpha: ['zero', 'one', 'add'],
+            ),
+          ],
+        ),
+    viewport: colour.viewport,
+    vertexResources: colour.vertexResources,
+    pixelResources: colour.pixelResources,
+  );
 }
 
 /// An agent's sets and bounds as made under [look], [textures] and [world],

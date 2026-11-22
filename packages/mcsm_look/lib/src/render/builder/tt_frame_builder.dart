@@ -182,6 +182,7 @@ class TtFrameBuilder {
   /// The mesh draws' pieces that hold from frame to frame, one object each
   /// (allocated once; the kept draws compare them by identity first).
   final _states = <(bool, bool, bool, DrawBlend), DrawState>{};
+  final _preDepthStates = <(bool, bool), DrawState>{};
   final _samplers = Expando<Map<int, SamplerState>>();
   final _textureMapsBy =
       <String, Expando<Map<TextureRef, Map<String, TextureRef>>>>{};
