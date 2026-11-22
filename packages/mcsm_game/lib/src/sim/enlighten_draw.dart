@@ -119,21 +119,37 @@ String _slot(int i) {
 /// pass was due at) go back as a [DusterOp].
 void Function(String, Uint8List) enlightenReadBack(GameView view) =>
     (name, bytes) {
-      final p = name.split('|');
-      if (p.length < 4 || p[0] != 'enlightenDust') return;
-      final system = int.tryParse(p[1]);
-      if (system == null || bytes.length < 8) return;
+      final pass = _dustNames[name] ?? _dustName(name);
+      if (pass == null || bytes.length < 8) return;
       final tail = ByteData.sublistView(bytes, bytes.length - 8);
       final n = tail.getUint32(0, Endian.little);
       final at = tail.getUint32(4, Endian.little);
       if (n > bytes.length - 8) return;
       view.onInput?.call(
+        // alloc: the words cross to the sim's isolate in an op of their own
         DusterOp(
-          p[2],
-          p.sublist(3).join('|'),
-          system,
+          pass.scene,
+          pass.light,
+          pass.system,
           Uint8List.fromList(Uint8List.sublistView(bytes, 0, n)),
           at,
         ),
       );
     };
+
+/// A duster pass's buffer name taken apart, once per name (the same name
+/// comes back every frame a moving light's pass runs).
+final _dustNames = <String, ({String scene, String light, int system})>{};
+
+// alloc-cold: once per system, scene and light
+({String scene, String light, int system})? _dustName(String name) {
+  final p = name.split('|');
+  if (p.length < 4 || p[0] != 'enlightenDust') return null;
+  final system = int.tryParse(p[1]);
+  if (system == null) return null;
+  return _dustNames[name] = (
+    scene: p[2],
+    light: p.sublist(3).join('|'),
+    system: system,
+  );
+}
