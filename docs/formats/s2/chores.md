@@ -39,7 +39,8 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
 - The exe keeps Petra at x −2.3717 through the handover and steps her on along −z (9.4547 at 9.7667 s, 9.3373 at 9.9334 s), where an unmirrored mover would put her at x +2.3717, out of the shot.
 - Only a T-wrapped mover is reflected: a mirrored resource with no targeted blocking leaves its clip's absolute mover as the clip has it.
   In Ep203's `env_prisonMaze_return_amb_bringItDownJesse_1`, Jesse's `rec_…_polish_Jesse_9.anm` (resource 144, mirrored, no T, 18.239–24.75 s) carries his fall off the SuperGhast, and his Location Info lets go of the ghast at 19.767 s; the exe keeps him on the clip's +x side (8.707, 17.770, −26.788 at 19.72 s; 9.069, 16.988, −29.825 at 19.92 s), where the reflected mover put him at x −8.9, 17 m away.
-- Ep201 has 181 mirrored resources whose clips carry an absolute `absoluteNode` mover (43 of them drop it with `mFlags & 1`); none carries an additive or relative mover.
+- A mirrored resource without a T of its own inside a nested chore whose resource carries one is mirrored inside that T: the mover is T ∘ (the clip's mover reflected in the x = 0 plane of its own space). [ORACLE2 ep205 Terminal Control Center - Stage 5, `data/evidence/anim7/oracle/p35`]
+  Ep205's `env_terminalMontage_amb_dive_1` plays `skM1_action_petraGrabsFallingJesse_mirrored.chore` (resource 53, T at (−16.190, 0.052, 98.804), not mirrored), whose two clips are mirrored with no T; as Jesse's mirrored jump (resource 78) fades out over 0.618–0.757 s, the exe keeps him at z 87.6–88.4 (87.683 at 0.633 s, 88.355 at 0.833, 90.470 at 1.033), and T ∘ mirrored clip gives those places within 1 cm, where T ∘ clip took him 22 m along z in eight frames. whose clips carry an absolute `absoluteNode` mover (43 of them drop it with `mFlags & 1`); none carries an additive or relative mover.
 
 ## Style idles [ORACLE2 ep201 Treasure Room Intro] [LOCAL]
 

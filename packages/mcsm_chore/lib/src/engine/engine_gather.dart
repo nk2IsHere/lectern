@@ -554,12 +554,14 @@ extension _ChoreGather on ChoreEngine {
                 );
                 // Minecraft2.exe mirrors a mirrored resource's (mFlags &
                 // 0x10000) absolute mover too, after its targeted blocking:
-                // the editor bakes T for the mirrored result; without a T
-                // the clip's mover stays unmirrored (formats/s2/chores.md,
-                // "Mirrored movers").
+                // the editor bakes T for the mirrored result. Without a T of
+                // its own, a resource of a nested chore whose resource has
+                // one is mirrored inside that T (T ∘ mirrored clip: Ep205's
+                // grab in amb_dive_1); one with no T at all stays
+                // unmirrored (formats/s2/chores.md, "Mirrored movers").
                 if (rules.mirroredAbsoluteMovers &&
                     r.flags & 0x10000 != 0 &&
-                    target != null) {
+                    (target != null || frame != null)) {
                   value = mirrorStored(value);
                 }
                 to.add(
