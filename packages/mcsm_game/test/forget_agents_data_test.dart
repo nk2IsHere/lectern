@@ -45,6 +45,33 @@ String _withoutSkinPlaces(FramePlan plan) {
   return jsonEncode(json);
 }
 
+/// The skin batch's places in [plan]: each draw's offset into its output
+/// (`skin:batch`) and each mesh row's output base (its second word of
+/// twelve, as _withoutSkinPlaces leaves them out).
+(Set<int>, Set<int>) _skinPlaces(FramePlan plan) {
+  const out = 'skin:batch';
+  final json = planToJson(plan, (bytes) => base64.encode(bytes));
+  final offsets = <int>{}, bases = <int>{};
+  void walk(Object? o) {
+    if (o is List) {
+      o.forEach(walk);
+    } else if (o is Map) {
+      if (o['buffer'] == out && o['offset'] is int)
+        offsets.add(o['offset'] as int);
+      if (o['RawSkinMeshes'] case {'inline': final String rows}) {
+        final words = Uint32List.sublistView(base64.decode(rows));
+        for (var row = 0; row + 12 <= words.length; row += 12) {
+          bases.add(words[row + 1]);
+        }
+      }
+      o.values.forEach(walk);
+    }
+  }
+
+  walk(json);
+  return (offsets, bases);
+}
+
 /// What the builder and the frame source keep per agent is let go when a
 /// scene's close takes its agents out of the game (the player's plan maker
 /// calls FrameBuilder.forgetAgents, RuntimeFrameSource.forgetAgents and
@@ -85,6 +112,40 @@ void main() {
       reason: 'the forgotten agents are new to the frames again',
     );
     expect(plan(), kept);
+  }, skip: skip);
+
+  test('agents that stay after a skinned one left read the places the '
+      'batch writes', () {
+    final source = _entered(slice, 'OrderHallTreasureRoom201');
+    final builder = FrameBuilder(ShaderIndex.load(slice)!);
+    source.step = 0;
+    builder
+      ..build(source)
+      ..build(source);
+    // Every other agent leaves, skinned ones among them: the batch starts
+    // its places over, and the agents that stay must not read old ones.
+    final names = <String>{};
+    var i = 0;
+    for (final a in source.agents) {
+      if (a.meshes.isEmpty) continue;
+      if ((i++).isEven) names.add(a.name.toLowerCase());
+    }
+    int placed() =>
+        int.parse(RegExp(r'skin places (\d+)').firstMatch(builder.census)![1]!);
+    final before = placed();
+    builder.forgetAgents(names);
+    source.forgetAgents(names);
+    expect(builder.census, contains('skin places none'), reason: 'reset');
+    for (var k = 0; k < 2; k++) {
+      final (offsets, bases) = _skinPlaces(builder.build(source)!);
+      expect(bases, isNotEmpty);
+      expect(
+        offsets.difference({for (final b in bases) b * 4}),
+        isEmpty,
+        reason: 'every skinned draw reads a place the batch writes',
+      );
+    }
+    expect(placed(), lessThan(before), reason: 'only the agents that stay');
   }, skip: skip);
 }
 
