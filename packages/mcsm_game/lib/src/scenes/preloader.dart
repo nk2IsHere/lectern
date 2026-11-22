@@ -64,13 +64,23 @@ class Preloader {
   /// child links. The exe walks "Preload - Seconds of Content" (default 5);
   /// chore lengths aren't known before loading, so a node count stands in
   /// ([INF]; it only affects what is loaded early).
+  ///
+  /// [scene]: the scene whose agents play the chores when it is not added
+  /// yet ([choreFile]).
   void dialog(
     FlowDoc doc,
     FlowNode? node,
     FlowChild? child, {
     int limit = 32,
     JobPriority priority = JobPriority.preload,
-  }) => _walk(doc, node, child, limit, (f) => choreFile(f, priority: priority));
+    String? scene,
+  }) => _walk(
+    doc,
+    node,
+    child,
+    limit,
+    (f) => choreFile(f, priority: priority, scene: scene),
+  );
 
   /// The chores of the node chain from [node] (or [child]), nearest first.
   void _walk(
@@ -160,25 +170,36 @@ class Preloader {
   /// records (their parents follow as they land), its skeleton, and the
   /// chores and clips of its base layers (the walk animator's idle, face
   /// and eyes, as the scene data sets them; resolved on a worker).
-  void scene(String scene) => _defer(() => _scene(scene));
+  /// [priority]: a scene read ahead long before its open goes behind the
+  /// shown scene's own loads (JobPriority.background).
+  void scene(String scene, {JobPriority priority = JobPriority.preload}) =>
+      _defer(() => _scene(scene, priority));
 
-  void _scene(String scene) {
+  void _scene(String scene, JobPriority priority) {
     try {
       final agents = [...slice.sceneAgents(scene)];
       // The entries decode on a worker first (they stay bytes until read).
-      slice.prefetchAgentJson(agents, then: () => _sceneAgents(agents));
+      slice.prefetchAgentJson(
+        agents,
+        priority: priority,
+        then: () => _sceneAgents(agents, priority),
+      );
     } catch (_) {
       // Best-effort (see [_safely]).
     }
   }
 
-  void _sceneAgents(List<SliceAgent> agents) {
+  void _sceneAgents(List<SliceAgent> agents, JobPriority priority) {
     try {
       for (final a in agents) {
-        if (a.skeleton case final stem?) slice.prefetchSkeleton(stem);
+        if (a.skeleton case final stem?) {
+          slice.prefetchSkeleton(stem, priority: priority);
+        }
         final props = a.json['parents'] ?? a.json['props'];
         for (final p in (props as List? ?? const [])) {
-          if (p is String && p.isNotEmpty) slice.prefetchPropRecord(p);
+          if (p is String && p.isNotEmpty) {
+            slice.prefetchPropRecord(p, priority: priority);
+          }
         }
       }
       slice
@@ -186,11 +207,11 @@ class Preloader {
             ...Runtime.baseLayerKeys,
             // The walk animator's forward, synced at its setup.
             'Walk Animation - Forward',
-          ])
+          ], priority: priority)
           ?.then((values) {
             for (var i = 0; i < agents.length && i < values.length; i++) {
               for (final v in values[i]) {
-                _baseLayer(v, agents[i].skeleton);
+                _baseLayer(v, agents[i].skeleton, priority);
               }
             }
           })
@@ -203,18 +224,18 @@ class Preloader {
   /// A base layer's chore or clip for an agent of skeleton [stem]: a chore
   /// plays with `default` remapped to the agent, so its clips are the
   /// agent's skeleton's ([_nestedStem]).
-  void _baseLayer(Object? value, String? stem) {
+  void _baseLayer(Object? value, String? stem, JobPriority priority) {
     if (Runtime.baseLayerAnim(value) case final anm?) {
       _safely(
         () => stem != null
-            ? slice.prefetchClip(stem, anm)
-            : slice.prefetchPropClip(anm),
+            ? slice.prefetchClip(stem, anm, priority: priority)
+            : slice.prefetchPropClip(anm, priority: priority),
       );
     } else if (Runtime.baseLayerChore(value) case final file?) {
       // Its `default` agent is this agent: the chain binds its clips, look-
       // at axes and nested chores to this skeleton.
-      _nestedStem(file, stem, JobPriority.preload);
-      choreFile(file);
+      _nestedStem(file, stem, priority);
+      choreFile(file, priority: priority);
     }
   }
 
@@ -226,7 +247,15 @@ class Preloader {
   /// lists the chores and clips its open loads: the recap's has the
   /// beacon beams' idle, which starts when they show at 50.5 s), its
   /// chores parsed ahead (their clips follow); S2 slices only have them.
-  void scenePackage(String scene) => _defer(() {
+  /// [added]: added next (its ScenePreload), so its chores' agents are its
+  /// own ([choreFile]'s scene) and their clips are read too; a scene read
+  /// ahead minutes before its open leaves them to the open (held that
+  /// long they cost a machine short of memory more than they save).
+  void scenePackage(
+    String scene, {
+    JobPriority priority = JobPriority.preload,
+    bool added = false,
+  }) => _defer(() {
     final f = File(
       '${slice.root}/json/preloadpackagerts/$scene.preloadpackagerts.json',
     );
@@ -235,7 +264,7 @@ class Preloader {
     for (final r in (root['mResources'] as List? ?? const []).cast<Map>()) {
       final name = (r['mResourceName'] as Map?)?['name'];
       if (name is String && name.toLowerCase().endsWith('.chore')) {
-        choreFile(name);
+        choreFile(name, priority: priority, scene: added ? scene : null);
       }
     }
   });
@@ -453,13 +482,19 @@ class Preloader {
 
   /// Enqueues [file]; false when it already was (or the background budget
   /// is spent: the warm and what it chains stop there).
+  ///
+  /// [scene]: the scene whose agents play it, when no live agent may have
+  /// their names yet (a scene read ahead of its open): its agents' clips
+  /// are that scene's agents' skeletons' ([_chore]).
   bool choreFile(
     String file, {
     JobPriority priority = JobPriority.preload,
     bool pin = true,
+    String? scene,
   }) {
     final bg = priority == JobPriority.background;
     if (bg && _warmBytes >= budgetBytes) return false;
+    if (scene != null) _sceneOf[lowerName(file)] ??= scene;
     if (pin) _pinned.add(file.toLowerCase());
     if (!_seen.add(file.toLowerCase())) {
       _audioOfCached(file);
@@ -568,6 +603,10 @@ class Preloader {
     }
   }
 
+  /// The scene a chore enqueued for a scene not open yet plays in
+  /// ([choreFile]'s scene), by lower-case name, until its chain runs.
+  final _sceneOf = <String, String>{};
+
   /// Whether a signal other than the lookahead asked for [file].
   bool pinned(String file) => _pinned.contains(file.toLowerCase());
 
@@ -576,13 +615,15 @@ class Preloader {
     JobPriority priority,
     bool pin, {
     bool audio = true,
+    String? scene,
   }) {
     if (priority == JobPriority.background && _warmBytes >= budgetBytes) {
       return;
     }
+    scene ??= _sceneOf.remove(lowerName(c.name));
     for (final r in c.resources) {
       if (r.embeddedChore case final e?) {
-        _chore(e, priority, pin, audio: audio);
+        _chore(e, priority, pin, audio: audio, scene: scene);
       }
       if (audio &&
           (r.kind == ResourceKind.soundEvent ||
@@ -592,11 +633,14 @@ class Preloader {
       final file = r.file;
       if (file == null) continue;
       if (r.kind == ResourceKind.chore) {
-        choreFile(file, priority: priority, pin: pin);
+        choreFile(file, priority: priority, pin: pin, scene: scene);
       }
     }
     for (final a in c.agents) {
-      final entry = slice.agent(a.name);
+      // The coming scene's agent of that name, else the live one.
+      final entry = scene != null
+          ? slice.agent(a.name, scene: scene)
+          : slice.agent(a.name);
       // A nested chore's agent (`default`, or a name through the remap)
       // drives its parent chore agent's scene agent (ChoreInst._nest): the
       // skeletons its parents' agents have.

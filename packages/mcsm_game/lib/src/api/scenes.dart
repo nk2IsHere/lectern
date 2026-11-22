@@ -58,7 +58,7 @@ void bindSceneApi(LuaContext ctx) {
     }
     final p = s.preloader;
     p?.scene(scene.name);
-    p?.scenePackage(scene.name);
+    p?.scenePackage(scene.name, added: true);
     // Its agents' mesh and material reads ahead of its add (T3 materials).
     if (s.slice.jobs case final pool? when p != null) {
       s.materialRuntime?.preloadScene(scene.name, pool, p.defer);
@@ -74,7 +74,8 @@ void bindSceneApi(LuaContext ctx) {
     final start = node is String ? ctx.dlgStartOf(node) : null;
     if (d == null || start == null) return 0;
     final (n, child) = s.dlg.resolve(d, start);
-    p.dialog(d, n, child);
+    // Its agents are the scene's, not live before its add.
+    p.dialog(d, n, child, scene: scene.name);
     return 0;
   });
   // SoundStartMusicDriftForSceneChange(scene): the scene's music track
