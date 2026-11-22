@@ -61,6 +61,7 @@ Specs live in `docs/superpowers/specs/`.
 - **Saves (2026-10-14, [design](../superpowers/specs/2026-10-14-save-load-design.md)).** The game's own saves write our JSON store; debug saves are a checkpoint plus an exact replay.
 - **State snapshots (2026-10-28, [design](../superpowers/specs/2026-10-29-state-snapshots-design.md)).** The sim's whole state is written at scene opens (at most one per 20 s) and every 180 s, pruned to the last 600 s plus one per 300 s before; a snapshot belongs to its route by hash, with no build id.
   Real-time snapshots come from a shadow process replaying the recording.
+  The shadow is a development tool that costs memory to run (owner, 2026-11-22): a second game of its own, ~0.8 GB resident, which on a 16 GB Mac in swap lengthens cut and scene-switch holds ([perf](../areas/perf.md)); development play keeps it, playable builds don't run it.
 - **One heap, single writers (2026-10-21).** The sim runs on its own isolate in the player's process.
   No second engine, process or isolate group for the sim and no new serialization boundaries; separation comes from one writer per per-frame structure, zero-copy ownership hand-overs at frame boundaries and cache-line separation.
 - **Retained frame state (2026-11-14, the owner, [design](../superpowers/specs/2026-11-14-retained-frame-state-design.md)).** Each isolate keeps the state it owns per scope (an agent's chore layers, a pass, a draw's bindings) and changes it in place each frame; only changes cross isolates, as flat bytes; snapshots and saves copy when taken.
