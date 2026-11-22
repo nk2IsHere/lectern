@@ -264,4 +264,23 @@ void main() {
       expect(sim.takeDelta().sets, isEmpty);
     });
   });
+
+  test('a local detached set reaches the replica only once referenced', () {
+    final sim = _store()..startTracking();
+    final ui = _store();
+    final base = sim.resource('base.prop')!;
+    ui.applyDelta(sim.takeDelta());
+    final copy = sim.detached('bundle:save/a', local: true)
+      ..addParent(base)
+      ..put(kC, PropValue('float', 2.0));
+    expect(sim.takeDelta().sets, isEmpty);
+    expect(copy.local, isTrue);
+    sim.named('live').addParent(copy);
+    final d = sim.takeDelta();
+    expect([for (final c in d.sets) c.name], containsAll(['live', copy.name]));
+    expect(copy.local, isFalse);
+    ui.applyDelta(d);
+    expect(ui.byStoreKey('runtime:live')!.get(kC)?.value, 2.0);
+    expect(ui.byStoreKey('runtime:live')!.get(kA)?.value, 1);
+  });
 }

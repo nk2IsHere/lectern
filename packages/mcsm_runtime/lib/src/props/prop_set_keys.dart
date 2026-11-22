@@ -42,7 +42,7 @@ extension PropSetKeys on PropSet {
   }
 
   void _enqueue() {
-    if (_queued) return;
+    if (_queued || _local) return;
     _queued = true;
     store._dirty.add(this);
   }

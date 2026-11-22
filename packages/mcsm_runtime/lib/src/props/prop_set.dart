@@ -4,8 +4,27 @@ part of 'property_store.dart';
 /// A PropertySet: own keys in insertion order, an ordered parent list, and
 /// key-callback records.
 class PropSet {
-  PropSet._(this.store, this.name, [this.storeKey]) : id = ++store._ids {
+  PropSet._(this.store, this.name, [this.storeKey, this._local = false])
+    : id = ++store._ids {
     if (store._tracking) _noteAll();
+  }
+
+  /// Not sent to a tracked store's replicas until a sent set references it
+  /// ([PropertyStore.detached]'s `local`).
+  bool _local;
+
+  /// Whether the replicas have never been sent this set ([PropertyStore.
+  /// detached]'s `local`, not yet referenced by a sent set).
+  bool get local => _local;
+
+  /// A set the game let go (a save bundle's entry replaced): it leaves its
+  /// parents' child lists, which held it for good. Its values still read
+  /// through its parents; only [deepVersion]'s memo no longer hears of
+  /// their changes.
+  void release() {
+    for (final p in parents) {
+      p._children.remove(this);
+    }
   }
 
   /// Changed since [snapMarkPristine] (a snapshot writes a pristine set
@@ -32,7 +51,7 @@ class PropSet {
   }
 
   /// A set a snapshot's restore makes (id given; not tracked yet).
-  PropSet._snap(this.store, this.name, this.id, this.storeKey);
+  PropSet._snap(this.store, this.name, this.id, this.storeKey) : _local = false;
 
   final PropertyStore store;
   final String name;

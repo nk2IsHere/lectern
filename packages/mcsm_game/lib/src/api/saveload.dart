@@ -78,12 +78,24 @@ void _copyKeys(PropSet from, PropSet to) {
 
 /// A detached copy of [set] named [name]: its parents and own keys.
 PropSet _clone(GameSession s, String name, PropSet set) {
-  final c = s.runtime.props.detached(name);
+  // Local: the replicas never read a bundle's copies (a load copies their
+  // values into the runtime sets), and kept every save's copies for good.
+  final c = s.runtime.props.detached(name, local: true);
   for (final p in set.parents) {
     c.addParent(p);
   }
   _copyKeys(set, c);
   return c;
+}
+
+/// A bundle entry replaced: a copy [_clone] made, never referenced since by
+/// a set the replicas have, is let go. Each autosave copies every saveable
+/// runtime set, and the replaced copies stayed in their parents' child
+/// lists for good (~48,000 by 2,900 s of Ep205's playtest route;
+/// data/evidence/memeat). A copy a sent set came to reference is in use
+/// and stays.
+void _release(PropSet? old) {
+  if (old != null && old.local) old.release();
 }
 
 /// The dialogs' global runtime set (`all_dlg_state.prop`; see
@@ -104,7 +116,8 @@ PropSet? _dlgStateSet(GameSession s) {
       st.sequences.isEmpty) {
     return null;
   }
-  final set = s.runtime.props.detached('bundle:$dlgStateName');
+  // Local, as a bundle's copies are ([_clone]).
+  final set = s.runtime.props.detached('bundle:$dlgStateName', local: true);
   if (st.executionCounts.isNotEmpty) {
     set.put(
       _execKey,
@@ -309,7 +322,10 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
     }
     final name = runtimeSetName(s, set);
     final crc = symbolOfLua(name);
-    if (byCrc.remove(crc) case final oldKey?) entries.remove(oldKey);
+    if (byCrc.remove(crc) case final oldKey?) {
+      _release(entries.remove(oldKey));
+    }
+    _release(entries[name]);
     entries[name] = _clone(s, 'bundle:$bundle/$name', set);
     byCrc[crc] = name;
     save.runtimeSets[name] = set.name;
@@ -530,6 +546,7 @@ void bindSaveLoadApi(LuaContext ctx) {
     final lower = dst.toLowerCase();
     final from = s.resources.bundles[src];
     if (from != null) {
+      s.resources.bundles[lower]?.values.forEach(_release);
       s.resources.bundles[lower] = {
         for (final MapEntry(:key, :value) in from.entries)
           key: _clone(s, 'bundle:$lower/$key', value),

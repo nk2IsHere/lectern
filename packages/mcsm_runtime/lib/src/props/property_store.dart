@@ -45,6 +45,7 @@ class PropertyStore {
 
   /// [p]'s id for a reference, sending it whole if the replica hasn't had it.
   int _ref(PropSet p) {
+    p._local = false;
     if (!p._sent && !p._queued) p._noteAll();
     return p.id;
   }
@@ -269,8 +270,12 @@ class PropertyStore {
     return _sets[key] = PropSet._(this, key, key);
   }
 
-  /// A set no name reaches (an embedded PropertySet value's).
-  PropSet detached(String name) => PropSet._(this, name);
+  /// A set no name reaches (an embedded PropertySet value's). A [local] one
+  /// goes to the replicas only once a sent set references it: a save
+  /// bundle's copy of a runtime set, which only the game's saves and loads
+  /// read, would otherwise stay in every replica for good.
+  PropSet detached(String name, {bool local = false}) =>
+      PropSet._(this, name, null, local);
 
   /// [s] filled from a typed-mirror PropertySet value (`parents`, `props`).
   void fill(PropSet s, Map<Object?, Object?> value) {
