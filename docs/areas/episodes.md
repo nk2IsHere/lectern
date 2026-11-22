@@ -68,4 +68,3 @@ This page holds the live table and the per-episode facts that are not format fac
 
 - Routes past the free walks are recorded by the corpus, not written by hand; the hand-written routes stop at Ep103's Wool World.
 - Faithful snaps and pops are listed as quirks; the smooth-transitions mod would ease them ([goals](../memory/goals.md)).
-- Ep102 Nether Transition w/Axel, `cs_arrival_1` 7.3–8.8 s: the shot's framing (Jesse right of centre, Axel's head in shadow) and Axel's close-up (his head facing the camera) differ from GameApp.exe's (Jesse left of centre with Axel lit, Axel's head turned to his right), on the same chore frames with the exe played straight through (`$MCSM_DATA/evidence/s1sweep/sbs/e102_axel_seq.png`); the port's poses there are unchanged since the renderer merge, so the cause is older (the chore's additive head gestures and its look-at agents are the first suspects).
