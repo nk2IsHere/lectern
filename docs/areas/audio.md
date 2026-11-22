@@ -65,6 +65,7 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 ### Preload and streams
 
 - Preload signals from the game (ScenePreload, the dialog lookahead) fill a native, scene-scoped cache of decoded audio before it is needed.
+- The cache drops what the last two scenes did not want, and the oldest entries nobody holds while it is over its budget (256 MB in real time, `MCSM_PCM_BUDGET=<MB>`). A bound source holds its entry, so every 30 s of game time within a shown scene the mixer lets go of the sources no live sound or queued start can play, as at a scene change (`SimAudioPreload.afterTick`): a sound started again binds again, a hit while the cache keeps it.
 - A jump about to land in a streamed sound gets a stream tap prefetched at its destination; captures don't stream.
 
 ## How to check it
