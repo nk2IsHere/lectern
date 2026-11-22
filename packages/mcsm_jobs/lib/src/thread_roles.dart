@@ -23,6 +23,20 @@ abstract interface class ThreadCalls {
   /// Linux `sched_getscheduler`/`sched_setscheduler` for the calling thread.
   int policy();
   void setPolicy(int policy);
+
+  /// Linux `ioprio_get`/`ioprio_set` (IOPRIO_WHO_PROCESS, 0: the calling
+  /// thread); -1 where it can't be read.
+  int ioPriority();
+  void setIoPriority(int ioprio);
+
+  /// Linux: the slice the calling thread asked for, in ns (`sched_getattr`'s
+  /// sched_runtime; 0 on kernels before 6.12, which keep none for
+  /// SCHED_OTHER).
+  int slice();
+
+  /// Linux `sched_setattr`: SCHED_OTHER at [nice], asking for [sliceNs]
+  /// (EEVDF's custom slice, 6.12 on); false where refused.
+  bool setFrameAttr(int nice, int sliceNs);
 }
 
 /// macOS QoS classes (`sys/qos.h`).
@@ -39,8 +53,17 @@ const linuxSchedOther = 0, linuxSchedBatch = 3;
 /// and background threads below it (`nice`'s own default step).
 const linuxFrameStep = 5, linuxBackgroundStep = 10;
 
-// A restore token meaning "back to SCHED_OTHER" (nice tokens are -20..19).
-const _batchToken = 1 << 16;
+/// Linux I/O priorities (`linux/ioprio.h`): best-effort class (2 << 13) at
+/// its highest level for the frame's reads and its lowest for background
+/// ones; both allowed without privileges. Not the idle class: a load a
+/// frame waits on would wait behind every other reader.
+const linuxIoFrame = 0x4000, linuxIoBackground = 0x4007;
+
+/// The slice a frame thread asks for on Linux 6.12 and later: shorter than
+/// the default (0.75 ms × (1 + log2 CPUs), 3 ms from 8 CPUs), so EEVDF lets
+/// it preempt on wakeup and gives its deadline sooner. Any thread may ask
+/// (0.1–100 ms).
+const linuxFrameSliceNs = 1000000;
 
 /// The two roles on one system, given its raw calls and the facts read once
 /// per process.
@@ -68,6 +91,9 @@ class ThreadRoles {
   /// unprivileged thread may lower its nice only down to 20 - limit).
   final int processNice, rlimitNice;
 
+  // Linux: whether the kernel keeps a requested slice (null: not tried).
+  bool? _slices;
+
   int get _lowestNice => (20 - rlimitNice).clamp(-20, 20);
 
   /// Linux: the nice the frame's threads run at; above the process's only
@@ -81,9 +107,10 @@ class ThreadRoles {
 
   /// Gives the calling thread the frame's role: macOS user-interactive;
   /// Windows above normal and out of EcoQoS (the engine's raster thread's
-  /// priority); Linux [frameNice] where that is allowed. Called per frame
-  /// (Dart may run an isolate on any pool thread), so it reads first and
-  /// sets only what differs.
+  /// priority); Linux a short slice (6.12 on), [frameNice] where RLIMIT_NICE
+  /// allows it and the best-effort I/O class's highest level. Called per
+  /// frame (Dart may run an isolate on any pool thread), so it reads first
+  /// and sets only what differs.
   void raise() {
     switch (os) {
       case ThreadOs.macos:
@@ -96,12 +123,28 @@ class ThreadRoles {
           calls.setEcoQos(false);
         }
       case ThreadOs.linux:
-        final target = frameNice;
-        if (target >= _lowestNice && calls.level() > target) {
-          calls.setLevel(target);
-        }
+        _raiseLinux();
       case ThreadOs.none:
     }
+  }
+
+  void _raiseLinux() {
+    // The slice is set with the rest and a restore puts back all of it, so
+    // a thread that kept it has the role: one read per frame.
+    if (_slices != false && calls.slice() == linuxFrameSliceNs) return;
+    final now = calls.level();
+    final f = frameNice;
+    final nice = f >= _lowestNice && f < now ? f : now;
+    if (_slices != false) {
+      final kept =
+          calls.setFrameAttr(nice, linuxFrameSliceNs) &&
+          calls.slice() == linuxFrameSliceNs;
+      _slices ??= kept;
+      if (!kept && nice != now) calls.setLevel(nice);
+    } else if (nice != now) {
+      calls.setLevel(nice);
+    }
+    if (calls.ioPriority() != linuxIoFrame) calls.setIoPriority(linuxIoFrame);
   }
 
   /// Gives the calling thread the background role for a while; returns
@@ -110,7 +153,8 @@ class ThreadRoles {
   /// I/O and memory priority would stall a load a frame waits on); Linux
   /// [backgroundNice] where the thread may come back from it, else
   /// SCHED_BATCH (pool threads serve other isolates next, and without
-  /// RLIMIT_NICE a raised nice can't be lowered again).
+  /// RLIMIT_NICE a raised nice can't be lowered again), and the best-effort
+  /// I/O class's lowest level.
   int? lower() {
     if (niced) return null;
     switch (os) {
@@ -131,13 +175,19 @@ class ThreadRoles {
       case ThreadOs.linux:
         final prev = calls.level();
         if (prev >= backgroundNice) return null;
+        var cpu = _cpuKept;
         if (prev >= _lowestNice) {
           calls.setLevel(backgroundNice);
-          return prev;
+          cpu = _cpuNice + prev + 20;
+        } else if (calls.policy() == linuxSchedOther) {
+          calls.setPolicy(linuxSchedBatch);
+          cpu = _cpuBatch;
         }
-        if (calls.policy() != linuxSchedOther) return null;
-        calls.setPolicy(linuxSchedBatch);
-        return _batchToken;
+        final io = calls.ioPriority();
+        final ioKept = io < 0 || io == linuxIoBackground;
+        if (!ioKept) calls.setIoPriority(linuxIoBackground);
+        if (cpu == _cpuKept && ioKept) return null;
+        return cpu | (ioKept ? 0 : _ioSaved | io << _ioShift);
       case ThreadOs.none:
         return null;
     }
@@ -154,11 +204,13 @@ class ThreadRoles {
         // A frame thread was opted out; any other goes back to the system.
         calls.setEcoQos(prev >= winAboveNormal ? false : null);
       case ThreadOs.linux:
-        if (prev == _batchToken) {
+        final cpu = prev & _cpuMask;
+        if (cpu == _cpuBatch) {
           calls.setPolicy(linuxSchedOther);
-        } else {
-          calls.setLevel(prev);
+        } else if (cpu >= _cpuNice) {
+          calls.setLevel(cpu - _cpuNice - 20);
         }
+        if (prev & _ioSaved != 0) calls.setIoPriority(prev >> _ioShift);
       case ThreadOs.none:
     }
   }
@@ -167,7 +219,13 @@ class ThreadRoles {
   bool? inFrameRole() => switch (os) {
     ThreadOs.macos => calls.level() == macUserInteractive,
     ThreadOs.windows => calls.level() >= winAboveNormal,
-    ThreadOs.linux => calls.level() <= frameNice,
+    ThreadOs.linux =>
+      calls.level() <= frameNice && calls.policy() == linuxSchedOther,
     ThreadOs.none => null,
   };
 }
+
+// Linux restore tokens: the CPU part in the low byte (kept, back to
+// SCHED_OTHER, or the nice to set back), the I/O priority to set back above.
+const _cpuKept = 0, _cpuBatch = 1, _cpuNice = 2, _cpuMask = 0xff;
+const _ioSaved = 1 << 8, _ioShift = 12;

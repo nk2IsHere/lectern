@@ -5,10 +5,14 @@ import 'package:test/test.dart';
 
 /// A thread as the system keeps it, recording each call that changes it.
 class _Thread implements ThreadCalls {
-  _Thread(this.lvl, {this.pol = linuxSchedOther});
+  _Thread(this.lvl, {this.pol = linuxSchedOther, this.slices = true});
 
   int lvl, pol;
   bool? eco;
+  int io = 0, slc = 0;
+
+  /// The kernel keeps a requested slice (6.12 on).
+  final bool slices;
   final calls = <String>[];
 
   @override
@@ -31,6 +35,27 @@ class _Thread implements ThreadCalls {
   void setPolicy(int policy) {
     calls.add('policy $policy');
     pol = policy;
+    // sched_setscheduler drops a requested slice.
+    slc = 0;
+  }
+
+  @override
+  int ioPriority() => io;
+  @override
+  void setIoPriority(int ioprio) {
+    calls.add('io ${ioprio.toRadixString(16)}');
+    io = ioprio;
+  }
+
+  @override
+  int slice() => slc;
+  @override
+  bool setFrameAttr(int nice, int sliceNs) {
+    calls.add('attr $nice $sliceNs');
+    lvl = nice;
+    pol = linuxSchedOther;
+    if (slices) slc = sliceNs;
+    return true;
   }
 }
 
@@ -98,38 +123,74 @@ void main() {
   });
 
   group('Linux', () {
-    test('without RLIMIT_NICE: no raise; background by SCHED_BATCH', () {
+    test('frame on 6.12: a short slice and high best-effort I/O, once', () {
       final t = _Thread(0);
       final r = ThreadRoles(ThreadOs.linux, t)..raise();
-      expect(t.calls, isEmpty);
+      r.raise();
+      expect(t.calls, ['attr 0 $linuxFrameSliceNs', 'io 4000']);
       expect(r.inFrameRole(), isTrue);
-      final prev = r.lower();
-      expect((t.lvl, t.pol), (0, linuxSchedBatch));
-      expect(r.lower(), isNull, reason: 'already batch');
-      r.restore(prev);
-      expect((t.lvl, t.pol), (0, linuxSchedOther));
     });
 
-    test('with RLIMIT_NICE: frame at -5, background at +10 and back', () {
-      final t = _Thread(0);
+    test('frame before 6.12: the slice is tried once, then nice and I/O', () {
+      final t = _Thread(0, slices: false);
       final r = ThreadRoles(ThreadOs.linux, t, rlimitNice: 25)..raise();
+      t.lvl = 0; // the attr call's nice: as a refused one leaves it
+      t.calls.clear();
+      r.raise();
       r.raise();
       expect(t.calls, ['level -5']);
-      final prev = r.lower();
-      expect(t.lvl, 10);
-      r.restore(prev);
-      expect(t.lvl, -5);
-      expect(t.pol, linuxSchedOther);
+      expect((t.lvl, t.io), (-5, linuxIoFrame));
     });
 
-    test('a thread under another policy is left alone', () {
+    test('frame with RLIMIT_NICE: the nice rides on the slice call', () {
+      final t = _Thread(0);
+      ThreadRoles(ThreadOs.linux, t, rlimitNice: 25).raise();
+      expect(t.calls.first, 'attr -5 $linuxFrameSliceNs');
+    });
+
+    test('without RLIMIT_NICE: background by SCHED_BATCH and low I/O', () {
+      final t = _Thread(0);
+      final r = ThreadRoles(ThreadOs.linux, t)..raise();
+      t.calls.clear();
+      final prev = r.lower();
+      expect((t.lvl, t.pol, t.io), (0, linuxSchedBatch, linuxIoBackground));
+      expect(r.inFrameRole(), isFalse);
+      expect(r.lower(), isNull, reason: 'already batch and low');
+      r.restore(prev);
+      expect((t.lvl, t.pol, t.io), (0, linuxSchedOther, linuxIoFrame));
+      // The batch policy dropped the slice: the next frame asks again.
+      t.calls.clear();
+      r.raise();
+      expect(t.calls, ['attr 0 $linuxFrameSliceNs']);
+    });
+
+    test('with RLIMIT_NICE: background at +10 and back', () {
+      final t = _Thread(0);
+      final r = ThreadRoles(ThreadOs.linux, t, rlimitNice: 25)..raise();
+      final prev = r.lower();
+      expect((t.lvl, t.io), (10, linuxIoBackground));
+      r.restore(prev);
+      expect((t.lvl, t.io, t.pol), (-5, linuxIoFrame, linuxSchedOther));
+    });
+
+    test('an unreadable I/O priority is left alone', () {
+      final t = _Thread(0)..io = -1;
+      final r = ThreadRoles(ThreadOs.linux, t, rlimitNice: 20);
+      r.restore(r.lower());
+      expect(t.calls, ['level 10', 'level 0']);
+    });
+
+    test('a thread under another policy keeps it, its I/O still drops', () {
       final t = _Thread(0, pol: 5); // SCHED_IDLE
-      expect(ThreadRoles(ThreadOs.linux, t).lower(), isNull);
-      expect(t.calls, isEmpty);
+      final r = ThreadRoles(ThreadOs.linux, t);
+      final prev = r.lower();
+      expect(t.calls, ['io 4007']);
+      r.restore(prev);
+      expect((t.pol, t.io), (5, 0));
     });
 
     test('a limit that only allows the process nice', () {
-      final t = _Thread(10);
+      final t = _Thread(10, slices: false);
       final r = ThreadRoles(ThreadOs.linux, t, rlimitNice: 20);
       expect(r.frameNice, 0);
       r.raise();
