@@ -242,6 +242,31 @@ class TtFrameBuilder {
     return r.block;
   }
 
+  /// The agents a camera's `Exclude Agents` [names] name among [source]'s
+  /// (namesAgent: a name, or the Symbol's hex), resolved once per key value
+  /// and agent list.
+  Set<String> _excluded(List<String> names, FrameSource source) {
+    if (names.isEmpty) return const {};
+    final agents = source.agents;
+    if (identical(names, _excludeKey) && agents.length == _excludeCount) {
+      return _excludeNames;
+    }
+    // alloc: once per camera's set (the agents it names, resolved once)
+    final out = <String>{};
+    for (final n in names) {
+      for (final a in agents) {
+        if (namesAgent(n, a.name)) out.add(a.name);
+      }
+    }
+    _excludeKey = names;
+    _excludeCount = agents.length;
+    return _excludeNames = out;
+  }
+
+  Object? _excludeKey;
+  var _excludeCount = -1;
+  Set<String> _excludeNames = const {};
+
   /// This scene's view frustum and shadow-casting lights (_scenePasses).
   Frustum _frustum = Frustum();
   List<TtLight> _castLights = const [];
@@ -333,10 +358,12 @@ class TtFrameBuilder {
       ...shadowLights(frame.lights),
       ...mapShadowLights(frame.lights),
     ];
+    final excluded = _excluded(frame.agent(cam.agent).excludeAgents, source);
     for (final a in source.agents) {
       if (!a.visible || a.meshes.isEmpty) continue;
       _agentDraws(
         a,
+        excluded.contains(a.name),
         frame,
         exposure,
         plane,

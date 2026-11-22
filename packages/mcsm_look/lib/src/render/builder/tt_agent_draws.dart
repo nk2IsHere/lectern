@@ -6,6 +6,7 @@ part of 'tt_frame_builder.dart';
 extension _TtAgentDraws on TtFrameBuilder {
   void _agentDraws(
     SceneAgent a,
+    bool excluded,
     LookFrame frame,
     double exposure,
     Vector4 plane,
@@ -160,14 +161,20 @@ extension _TtAgentDraws on TtFrameBuilder {
     }
     // Out of the view (no object's sphere, a skinned one's half again,
     // meets the frustum), the agent draws nothing, as the look culls it;
-    // it still casts where a light takes it.
-    final inView = bounds.entries.any((e) {
-      final (c, r) = e.value;
-      final grow = skinnedObjects.contains(e.key) ? 1.5 : 1.0;
-      return _frustum.intersectsWithSphere(
-        Sphere.centerRadius(Vector3(c.x, c.y, -c.z), r * grow + 0.01),
-      );
-    });
+    // it still casts where a light takes it. An agent the camera's
+    // `Exclude Agents` names is out of its view the same way: the exe
+    // appends no view to its render-list entry, and its shadow maps hang
+    // from the entry alone (formats/telltale/visual/materials.md
+    // "Exclude Agents").
+    final inView =
+        !excluded &&
+        bounds.entries.any((e) {
+          final (c, r) = e.value;
+          final grow = skinnedObjects.contains(e.key) ? 1.5 : 1.0;
+          return _frustum.intersectsWithSphere(
+            Sphere.centerRadius(Vector3(c.x, c.y, -c.z), r * grow + 0.01),
+          );
+        });
     if (!inView &&
         !_castLights.any(
           (l) => castsFor(look, l, {
