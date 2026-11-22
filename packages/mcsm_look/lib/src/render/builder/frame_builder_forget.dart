@@ -4,13 +4,13 @@
 part of 'frame_builder.dart';
 
 extension FrameBuilderForget on FrameBuilder {
+  // alloc-cold: once per scene close.
   /// Forgets what the builder keeps for the agents in [left] (lower-case
   /// names; agents a scene's close took out of the game): their key memos
   /// (meshes, materials, kept draws), light memos, BufferObject states and
   /// last worlds. They count as unseen again, so a scene opened again lists
   /// its agents' draws anew: the loads they had are let go after the close
   /// (the player's release). How many memo entries went.
-  // alloc-cold: once per scene close.
   int forgetAgents(Set<String> left) {
     if (left.isEmpty) return 0;
     bool gone(String name) => left.contains(name.toLowerCase());

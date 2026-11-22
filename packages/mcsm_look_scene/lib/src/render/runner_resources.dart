@@ -361,12 +361,12 @@ extension RunnerResources on FrameRunner {
     return v;
   }
 
+  // alloc-cold: every 64 runs.
   /// Lets go of the plan buffers and inline texel slots no run named in the
   /// last [_unnamedRuns] runs: a name a plan stops using (a closed scene's
   /// light's duster pass) would keep its three host-visible buffers and its
   /// texel slot for good. A plan buffer's copies take turns frame by frame,
   /// so none carries anything a later run reads.
-  // alloc-cold: every 64 runs.
   void _dropUnnamed() {
     final before = _runs - _unnamedRuns;
     var dropped = false;

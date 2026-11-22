@@ -74,8 +74,8 @@ class SliceAssets {
   final _materials = <String, (T3Material, KeyValue)?>{};
   final _textures = <String, TextureInfo?>{};
 
-  /// Its caches' sizes, for the player's memory census (MCSM_MEM_LOG).
   // alloc-cold: a diagnostics line now and then.
+  /// Its caches' sizes, for the player's memory census (MCSM_MEM_LOG).
   String get census {
     var bytes = 0;
     for (final s in _streams.values) {
@@ -354,11 +354,11 @@ class SliceAssets {
 
   final _handles = <String, List<String>?>{};
 
+  // alloc-cold: once per scene close or prediction given back.
   /// Lets go of what was read for meshes [stems] (their streams' header,
   /// bounds, material handles and materials): meshes only a closed scene's
   /// agents drew, or only a predicted scene's that was given back. A later
   /// read reads them again, the same. How many meshes were held.
-  // alloc-cold: once per scene close or prediction given back.
   int forgetMeshes(Set<String> stems) {
     if (stems.isEmpty) return 0;
     var n = 0;

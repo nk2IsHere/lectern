@@ -11,12 +11,12 @@ extension RunnerRelease on FrameRunner {
     return _pipelines.epoch = assets.closed();
   }
 
+  // alloc-cold: once per scene close.
   /// Lets go of the textures, meshes and cooked scenes nothing asked for
   /// since the close [closed] returned [since] (but what a scene in
   /// [keepOwners] asked for, and the predicted [held] scene's loads), and
   /// the targets no plan named since then; a live draw keeps what it
   /// holds. A line for the log.
-  // alloc-cold: once per scene close.
   String release(int since, {String? held, int keepOwners = 0}) {
     final loads = assets.release(since, held: held, keepOwners: keepOwners);
     final cooked = pulled?.release(since, keepOwners) ?? 0;
@@ -40,10 +40,10 @@ extension RunnerRelease on FrameRunner {
         'scenes, $dropped targets (${bytes >> 20} MB)';
   }
 
+  // alloc-cold: once per prediction given back.
   /// A predicted scene given back: its cooked scene, read ahead for it, and
   /// the pipelines made for it alone are let go (a draw that holds one
   /// keeps it), and made again if it opens. How many pipelines went.
-  // alloc-cold: once per prediction given back.
   int forgetCooked(String scene) {
     final name = scene.endsWith('.scene')
         ? scene.substring(0, scene.length - 6)
@@ -62,8 +62,8 @@ extension RunnerRelease on FrameRunner {
     pulled?._scenes.owners = m;
   }
 
-  /// What the runner keeps, counted (the memory census).
   // alloc-cold: a diagnostics line now and then.
+  /// What the runner keeps, counted (the memory census).
   String get census {
     final (n, bytes) = targetsHeld;
     final gpuBytes = <String>[
@@ -101,9 +101,9 @@ final class _PipelineTags {
   final _scene = <Object, String>{};
   bool get any => _scene.isNotEmpty;
 
+  // alloc-cold: a pipeline's first make.
   /// [p], made now for [key], held, and tagged with the scene being made
   /// ready, if any.
-  // alloc-cold: a pipeline's first make.
   gpu.RenderPipeline made(FrameRunner r, Object key, gpu.RenderPipeline p) {
     r._pipelines[key] = p;
     if (r.assets.tag case final t?) _scene[key] = t;
@@ -117,8 +117,8 @@ final class _PipelineTags {
     if (t != null && t != r.assets.tag) _scene.remove(key);
   }
 
-  /// Drops the pipelines tagged with [scene] alone; how many.
   // alloc-cold: once per prediction given back.
+  /// Drops the pipelines tagged with [scene] alone; how many.
   int forget(FrameRunner r, String scene) {
     var n = 0;
     _scene.removeWhere((key, s) {

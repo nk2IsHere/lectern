@@ -88,9 +88,9 @@ final class PoseStore {
 
   int get blocks => _blocks.length;
 
+  // alloc-cold: a diagnostics line now and then.
   /// The native bytes the blocks take, in use and pooled (the memory
   /// census).
-  // alloc-cold: a diagnostics line now and then.
   int get bytes => _blocks.values.fold(0, (n, b) => n + b.capacity * 4);
   int get freeBlocks => _free.values.fold(0, (n, l) => n + l.length);
 

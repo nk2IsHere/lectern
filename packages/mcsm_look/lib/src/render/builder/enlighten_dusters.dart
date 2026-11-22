@@ -103,9 +103,9 @@ String enlightenDustBuffer(int system, String scene, String light) =>
 /// the last two words, which the pass never writes, the bytes its [words]
 /// take as read back and the update [at] it is due at, which the reader
 /// takes back (enlightenReadBack).
-// alloc: a pass's initial bytes, on frames with a pass due
 Uint8List _dustInitial(int words, int at) {
   final size = _readBackSize(words + 2);
+  // alloc: a pass's initial bytes, on frames with a pass due
   final b = Uint8List(size);
   ByteData.sublistView(b)
     ..setUint32(size - 8, _readBackSize(words), Endian.little)

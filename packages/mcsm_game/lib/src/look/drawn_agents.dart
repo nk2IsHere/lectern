@@ -66,10 +66,10 @@ class DrawnAgents {
   /// mixed (the scene's first frame draws what it shows).
   bool ready = false;
 
+  // alloc-cold: a diagnostics line now and then.
   /// Each mesh's stored box and sphere (min, max, centre, radius) by stem;
   /// [_noBox] when the slice has no bounds for it.
   /// Its caches' sizes, for the player's memory census (MCSM_MEM_LOG).
-  // alloc-cold: a diagnostics line now and then.
   String get census =>
       'bounds ${_bounds.length}, unions ${_unions.length}/${_unionOf.length}';
 
@@ -238,11 +238,11 @@ class DrawnAgents {
     return frustumPlanes(vp);
   }
 
+  // alloc-cold: once per scene about to open
   /// Reads [stems]' bounds on [pool]'s background workers for the view
   /// tests to come (a scene about to open: the first render step after its
   /// open read ~0.15 s of heads for `adv_beaconTownDamaged`). Fills the
   /// cache only: the bounds are the file's either way.
-  // alloc-cold: once per scene about to open
   void readAhead(Iterable<String> stems, JobPool pool) {
     final want = [
       for (final s in stems.toSet())

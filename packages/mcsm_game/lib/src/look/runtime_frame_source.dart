@@ -136,10 +136,10 @@ class RuntimeFrameSource
   /// last (a new one each frame walked every slice agent again).
   final _uiSources = <String, RuntimeFrameSource>{};
 
+  // alloc-cold: once per scene close.
   /// Adds to [out] the meshes of the agents whose names [names] holds
   /// (lower-case), or of every other agent with [others], as their keys
   /// last gave them, here and in the UI scenes' sources.
-  // alloc-cold: once per scene close.
   void meshesOf(Set<String> names, Set<String> out, {bool others = false}) {
     _keyed.forEach((name, k) {
       if (names.contains(name.toLowerCase()) != others) {
@@ -151,11 +151,11 @@ class RuntimeFrameSource
     }
   }
 
+  // alloc-cold: once per scene close.
   /// Forgets what this source and its UI scenes' sources keep for agents
   /// that left the game ([left]: lower-case names) and for entries no
   /// longer live: a closed scene's agents' frame objects, key memos and
   /// joint tables.
-  // alloc-cold: once per scene close.
   void forgetAgents(Set<String> left) {
     bool gone(String name) => left.contains(name.toLowerCase());
     final live = _slice.liveAgent;

@@ -66,8 +66,8 @@ class LooseMap<K extends Object, V extends Object> {
 
   int get length => _held.length;
 
-  /// Loosened entries still alive (the memory census).
   // alloc-cold: a diagnostics line now and then.
+  /// Loosened entries still alive (the memory census).
   int get looseAlive {
     var n = 0;
     for (final w in _loose.values) {
@@ -79,8 +79,8 @@ class LooseMap<K extends Object, V extends Object> {
   /// Whether [k] is loosened (held weakly), for tests.
   bool isLoose(K k) => _loose.containsKey(k) && !_held.containsKey(k);
 
-  /// Calls [f] with every entry held, and every loosened one still alive.
   // alloc-cold: a shader's layout change (Assets.dropInput).
+  /// Calls [f] with every entry held, and every loosened one still alive.
   void forEachAlive(void Function(V v) f) {
     _held.values.forEach(f);
     for (final w in _loose.values) {
@@ -88,10 +88,10 @@ class LooseMap<K extends Object, V extends Object> {
     }
   }
 
+  // alloc-cold: at a scene close's release.
   /// Loosens every held entry last asked for before [since] that none of
   /// the scenes in [keepOwners] asked for and [keep] doesn't name, and
   /// forgets loosened ones already gone; how many were loosened.
-  // alloc-cold: at a scene close's release.
   int loosen(int since, {int keepOwners = 0, bool Function(K k)? keep}) {
     _loose.removeWhere((_, w) => w.target == null);
     var n = 0;

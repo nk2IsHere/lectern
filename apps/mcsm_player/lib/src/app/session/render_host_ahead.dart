@@ -236,12 +236,12 @@ extension _Ahead on RenderHost {
     );
   }
 
+  // alloc-cold: once per release.
   /// The scenes whose loads a release keeps, a bit each: the open ones, the
   /// held and waiting predictions, and every scene [predict] named whose
   /// reason holds (its source still open, or a source-less one named
   /// within [RenderHost._forgetMs]): a scene the open ones lead to again,
   /// as the recap's second Beacon Town, finds what it had.
-  // alloc-cold: once per release.
   int _keptScenes() {
     var m = 1 << RenderHost._sharedBit;
     for (final s in _open) {

@@ -225,8 +225,8 @@ class MaterialRuntimeProps {
         }, onError: (Object _) {});
   }
 
-  /// Its caches' sizes, for the player's memory census (MCSM_MEM_LOG).
   // alloc-cold: a diagnostics line now and then.
+  /// Its caches' sizes, for the player's memory census (MCSM_MEM_LOG).
   String get census =>
       'material meshes ${_meshes.length}, sets ${_sets.length}, read ahead '
       '${_readAhead.length}; ${_assets.census}';

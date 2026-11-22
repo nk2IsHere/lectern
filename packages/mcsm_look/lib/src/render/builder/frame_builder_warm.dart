@@ -54,9 +54,9 @@ class SceneWarm {
   /// The agents listed so far, by name.
   final listed = <String>{};
 
+  // alloc-cold: once per listing given back.
   /// The meshes of every agent this listing walks (what its reads may
   /// hold: SliceAssets.forgetMeshes once its scene is given back).
-  // alloc-cold: once per listing given back.
   Set<String> get meshStems => {for (final a in _agents) ...a.meshes};
 
   /// The next agents' draws: until [budgetMs] has passed (at least one
@@ -99,11 +99,11 @@ class SceneWarm {
     return out;
   }
 
+  // alloc-cold: once per scene listing.
   /// The compute shaders the scene's frames pick by its keys
   /// (sceneComputes), once every agent is listed and only then: the
   /// runner makes them ready before the scene's first frame dispatches
   /// them.
-  // alloc-cold: once per scene listing.
   List<String> takeComputes() {
     if (!done || _computesTaken) return const [];
     _computesTaken = true;

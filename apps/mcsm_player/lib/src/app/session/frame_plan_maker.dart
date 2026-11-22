@@ -93,11 +93,11 @@ class FramePlanMaker implements PlanMaker {
     );
   }
 
+  // alloc-cold: once per change of the live agents.
   /// The live agents changed ([SliceIndex.agentEpoch]): when a scene
   /// closed, what the builder and the frame source keep for the agents that
   /// left goes, and so does the closed scene's warm-up, so a scene opened
   /// again is listed anew (its loads were let go after the close).
-  // alloc-cold: once per change of the live agents.
   void _agentsChanged() {
     _agentEpoch = view.slice.agentEpoch;
     final scenes = {for (final s in view.active) s.name.toLowerCase()};
@@ -121,9 +121,9 @@ class FramePlanMaker implements PlanMaker {
     _forgetMeshes(stems);
   }
 
+  // alloc-cold: once per scene close or prediction given back.
   /// Lets go of the builder's reads of meshes [stems] that no live agent,
   /// open scene's warm-up or listing ahead still draws.
-  // alloc-cold: once per scene close or prediction given back.
   void _forgetMeshes(Set<String> stems) {
     if (stems.isEmpty) return;
     final kept = <String>{};
@@ -236,16 +236,16 @@ class FramePlanMaker implements PlanMaker {
   /// lower-case file, until it is listed whole or opens.
   final _ahead = <String, SceneWarm>{};
 
-  /// The memory census's line (MCSM_MEM_LOG).
   // alloc-cold: a diagnostics line now and then.
+  /// The memory census's line (MCSM_MEM_LOG).
   String get census =>
       '${builder.census}; warms ${_warms.length}, ahead ${_ahead.length}, '
       'active ${view.active.length}, forgotten $forgotten agents '
       '($forgottenMemos memos), $forgottenMeshes meshes';
 
+  // alloc-cold: once per prediction given back.
   /// A prediction given back: its listing, if any, goes, so a later one
   /// lists the scene anew, and so do the reads of the meshes only it drew.
-  // alloc-cold: once per prediction given back.
   @override
   void forgetAhead(String scene) {
     final key = scene.toLowerCase();

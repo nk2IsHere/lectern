@@ -320,8 +320,8 @@ class Assets {
   /// The textures and meshes held (diagnostics).
   int get heldCount => _textures.length + _meshes.length;
 
-  /// What is held and what was let go but lives on (the memory census).
   // alloc-cold: a diagnostics line now and then.
+  /// What is held and what was let go but lives on (the memory census).
   String get census =>
       'textures ${_textures.length} (+${_textures.looseAlive} loose alive), '
       'meshes ${_meshes.length} (+${_meshes.looseAlive}), shards '

@@ -25,14 +25,14 @@ final class MemLog {
     return true;
   }
 
-  /// The process's resident set and the decoded-audio cache (native).
   // alloc-cold: a diagnostics line now and then.
+  /// The process's resident set and the decoded-audio cache (native).
   static String get process =>
       'rss ${ProcessInfo.currentRss >> 20} MB, pcm '
       '${PcmCache.stats().bytes >> 20} MB';
 
-  /// The census line for [census].
   // alloc-cold: a diagnostics line now and then.
+  /// The census line for [census].
   String line(String census) =>
       'mem $who ${DateTime.now().millisecondsSinceEpoch} $census';
 }

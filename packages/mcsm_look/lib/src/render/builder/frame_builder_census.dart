@@ -3,8 +3,8 @@
 part of 'frame_builder.dart';
 
 extension FrameBuilderCensus on FrameBuilder {
-  /// The sizes of what the builder keeps by agent and by mesh.
   // alloc-cold: a diagnostics line now and then.
+  /// The sizes of what the builder keeps by agent and by mesh.
   String get census {
     final m = memory;
     var memo = 0;
