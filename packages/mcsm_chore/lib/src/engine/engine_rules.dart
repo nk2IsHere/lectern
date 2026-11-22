@@ -39,6 +39,7 @@ final class EngineRules {
     required this.nestedPlaysMasterCut,
     required this.moverAdditiveMasks,
     required this.transientUnderPersistent,
+    required this.cutsTakeOwnerRules,
   });
 
   /// Controllers step their time in float (Controller.advance's
@@ -231,6 +232,15 @@ final class EngineRules {
   /// (formats/telltale/chore-values.md "Transient movers").
   final bool transientUnderPersistent;
 
+  /// A master cut's chore agent whose enabled rule is empty takes the rule
+  /// of its owner's agent of that name when the cut plays: Ep203's hallway
+  /// `cs_oxbloodReturns_20` keeps the Cow (enabled when "1 - Sheared
+  /// Mooshroom") out of its `(Timing Edit)` cut, whose own agents have no
+  /// rules, and Geoff walks alone (formats/s2/chores.md "Master cuts test
+  /// their owner's rules") [ORACLE2 ep203 Prison Hallway,
+  /// cs_oxbloodReturns_20]. GameApp.exe is not traced.
+  final bool cutsTakeOwnerRules;
+
   /// GameApp.exe's engine (S1).
   static const gameApp = EngineRules._(
     floatControllerClock: false,
@@ -267,6 +277,7 @@ final class EngineRules {
     nestedPlaysMasterCut: false,
     moverAdditiveMasks: false,
     transientUnderPersistent: false,
+    cutsTakeOwnerRules: false,
   );
 
   /// Minecraft2.exe's engine (S2).
@@ -306,5 +317,6 @@ final class EngineRules {
     nestedPlaysMasterCut: true,
     moverAdditiveMasks: true,
     transientUnderPersistent: true,
+    cutsTakeOwnerRules: true,
   );
 }

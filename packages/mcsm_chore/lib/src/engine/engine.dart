@@ -195,6 +195,7 @@ class ChoreEngine {
       ruleTest: ruleTest,
       scene: scene,
       nestedMasterCuts: rules.nestedPlaysMasterCut,
+      ruleOwner: rules.cutsTakeOwnerRules && !identical(d, file) ? file : null,
     );
     problems.addAll(inst.problems);
     // Every agent instance in the tree is controlled once the root plays, so

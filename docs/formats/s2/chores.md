@@ -98,6 +98,12 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
   These two are Ep202's only resources that name a file with a master cut; Ep201 has none.
 - A cut's own original (resource mFlags & 0x2000, which every time names the cut's owner) plays the top level, or the cut would hold itself. [INF]
 
+## Master cuts test their owner's rules [ORACLE2 ep203 Prison Hallway, cs_oxbloodReturns_20]
+
+- When a chore plays its master cut, a cut agent whose `mAgentEnabledRule` is empty takes the enabled rule of the owner chore's agent of that name.
+- Ep203's hallway `env_prisonHallway_return_cs_oxbloodReturns_20` gives Geoff (the mooshroom) and the Cow the same walk; its top level enables Geoff when "1 - Sheared Mooshroom" is false and the Cow when it is true, and its `(Timing Edit)` cut, the one that plays, carries no rules.
+- With the key false the exe leaves the Cow hidden at its own place (−17.525, −39.838) through the cut, keyed visible at 3.349 s and walked from 3.937 s on both agents' resources, while Geoff walks (−16.613, −38.237 at 3.967 s); the port played both and drew the Cow inside Geoff (`EngineRules.cutsTakeOwnerRules`).
+
 ## Additive masks reach the Mover [ORACLE2 ep202 Ride C, cs_pressurePlate_1 on Petra's path] [LOCAL Ep202 chores]
 
 - A clip's absolute `absoluteNode` entry masks the additive movers of lower priorities as its resource's `additive` curve says, as a pose entry masks additive layers ([chore-mixing](../telltale/chore-mixing.md) "Additive masks").

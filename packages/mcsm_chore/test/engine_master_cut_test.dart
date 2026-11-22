@@ -66,6 +66,30 @@ void main() {
       expect(e.evaluate()['Reuben']!.properties['Runtime: Visible'], false);
     });
 
+    // Minecraft2.exe: the owner's agent rule keeps the agent out of a cut
+    // whose own agents carry no rules (EngineRules.cutsTakeOwnerRules).
+    List<String> cutAgents(EngineRules rules) {
+      final t = top();
+      ((t[r'$extra'] as Map)['agents'] as List)[0]['mAgentEnabledRule'] = rule(
+        [('logic_game', 'aa1d549e1dba68cc', 'bool', true)],
+      );
+      fx.chore('c.chore', t);
+      final e = engine()
+        ..rules = rules
+        ..ruleTest = (_) => false;
+      e.play('c.chore');
+      e.advance(1 / 30);
+      return e.evaluate().keys.toList();
+    }
+
+    test('Minecraft2.exe: a cut\'s agent takes its owner\'s enabled rule', () {
+      expect(cutAgents(EngineRules.minecraft2), isNot(contains('Reuben')));
+    });
+
+    test('GameApp.exe: the cut\'s empty rule enables its agent', () {
+      expect(cutAgents(EngineRules.gameApp), contains('Reuben'));
+    });
+
     test('a disabled master-cut resource still substitutes (mbEnabled is '
         'not tested, 0x6ec000)', () {
       fx.chore('c.chore', top(enabled: false));

@@ -123,6 +123,7 @@ class ChoreInst {
     RuleTest? ruleTest,
     String? scene,
     bool nestedMasterCuts = false,
+    ChoreData? ruleOwner,
   }) : _scene = scene,
        _nestedMasterCuts = nestedMasterCuts,
        controller =
@@ -139,7 +140,9 @@ class ChoreInst {
     for (final ca in data.agents) {
       // CreateAgents: an agent whose enabled rule tests
       // false is not instanced.
-      if (!_enabled(ca.enabledRule)) continue;
+      if (!_enabled(ca.enabledRule ?? _ownerRule(ruleOwner, ca.name))) {
+        continue;
+      }
       final name = remap[ca.name] ?? ca.name;
       if (name.isEmpty || name == '__skip') continue;
       var scene = sceneAgent == null ? name : sceneAgent(name);
@@ -284,6 +287,18 @@ class ChoreInst {
   /// cut (`EngineRules.nestedPlaysMasterCut`); the root's.
   final bool _nestedMasterCuts;
   bool get _cuts => parent?._cuts ?? _nestedMasterCuts;
+
+  /// A master cut's agent with an empty enabled rule takes its owner's
+  /// same-named agent's ([EngineRules.cutsTakeOwnerRules]; [owner] null:
+  /// none).
+  static Map<String, Object?>? _ownerRule(ChoreData? owner, String agent) {
+    if (owner == null) return null;
+    final key = lowerName(agent);
+    for (final a in owner.agents) {
+      if (lowerName(a.name) == key) return a.enabledRule;
+    }
+    return null;
+  }
 
   /// A non-empty enabled rule (null: empty, never tested) passes the test.
   bool _enabled(Map<String, Object?>? rule) {
