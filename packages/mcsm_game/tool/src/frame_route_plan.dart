@@ -12,11 +12,16 @@
 /// `--census=<file>` writes every shader they draw or dispatch, a line
 /// each (how many frames, its id); `--clock=<file>` each frame's game time;
 /// `--window=<w>x<h>` sizes the frame for that window as the player does.
+/// `--forget` lets go of what the builder and the frame source keep for
+/// the agents a scene's close takes out of the game before the next build,
+/// as the player's plan maker does (FramePlanMaker._agentsChanged): with
+/// `--build-from=0` the builder's state is the player's from a route's
+/// start, which a replay from a snapshot does not build.
 /// ```
 /// dart run tool/route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
 ///     [--out=<dir>] [--window=<w>x<h>] [--rows] [--render-pref=<k>=<v> …]
-///     [--build-from=<t> [--codec] …] [--digests]
+///     [--build-from=<t> [--codec] …] [--forget] [--digests]
 /// ```
 library;
 
@@ -166,6 +171,7 @@ void frameRoutePlan(List<String> args) {
   // and how many were the last frame's objects (what the builder makes anew).
   final byPass = args.contains('--kept-by-pass') ? <String, List<int>>{} : null;
   var lastDraws = HashSet<Object>.identity();
+  final forget = args.contains('--forget') ? _Forget(g, builder, source) : null;
   for (final at in ats) {
     FramePlan? plan;
     while (g.clock < at) {
@@ -178,12 +184,14 @@ void frameRoutePlan(List<String> args) {
         ..flushSync();
       if (from != null && g.clock < from && g.clock >= from - warm) {
         // Untimed: the builder (and a JIT) warmed up on the frames before.
+        forget?.check();
         plan = builder.build(source..scene = shownName());
         if (codec) {
           plan = reader.read(writer.write(plan, builder.potentialDraws)).$1;
         }
       } else if (g.clock >= (from ?? at - 1)) {
         final at = buildSw.elapsedMicroseconds;
+        forget?.check();
         buildSw.start();
         plan = builder.build(source..scene = shownName());
         buildSw.stop();
@@ -390,4 +398,34 @@ String _digest(FramePlan plan) {
   );
   add(utf8.encode(json));
   return h.toUnsigned(64).toRadixString(16).padLeft(16, '0');
+}
+
+/// `--forget`: the player's plan maker's let-go at a scene's close
+/// (FramePlanMaker._agentsChanged), checked before each build.
+final class _Forget {
+  _Forget(this.g, this.builder, this.source);
+  final GameSession g;
+  final FrameBuilder builder;
+  final RuntimeFrameSource source;
+  int _epoch = -1;
+  Set<String> _scenes = {}, _live = {};
+
+  void check() {
+    final slice = g.runtime.slice;
+    if (slice.agentEpoch == _epoch) return;
+    _epoch = slice.agentEpoch;
+    final scenes = {for (final s in g.scenes.active) s.name.toLowerCase()};
+    final closed = _scenes.any((s) => !scenes.contains(s));
+    _scenes = scenes;
+    final now = {for (final a in g.scenes.liveAgents) a.name.toLowerCase()};
+    if (!closed) {
+      _live.addAll(now);
+      return;
+    }
+    final left = _live.difference(now);
+    _live = now;
+    if (left.isEmpty || !GameSession.free) return;
+    builder.forgetAgents(left);
+    source.forgetAgents(left);
+  }
 }
