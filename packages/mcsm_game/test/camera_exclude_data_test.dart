@@ -14,8 +14,8 @@ import 'package:test/test.dart';
 void main() {
   // The Admin Cabin's nav camera excludes the west wall's window panes
   // (obj_cabinWindowsAdminCabinB), 0.3 m in front of it: Minecraft2.exe
-  // draws the inside through the wall, where the port drew the panes as
-  // flat green and yellow planes over it.
+  // draws the inside through the wall; drawn, the panes are flat green
+  // and yellow planes over it.
   final ep204 =
       Platform.environment['MCSM_S2_EP204_SLICE'] ??
       mcsmPath('converted/s2/slices/ep204');

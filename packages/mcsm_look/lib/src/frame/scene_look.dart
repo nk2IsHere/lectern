@@ -31,6 +31,7 @@ Vector3 renderScale(ValueOf v, String agent) {
   return axis * keyNum(v(agent, 'Render Global Scale'), 1);
 }
 
+// alloc-cold: its callers resolve a key's names once per value
 /// Whether a Symbol-valued key's [value] (a name, or Symbol hex when the
 /// slice has no name for it) names [agent].
 bool namesAgent(String value, String agent) =>
