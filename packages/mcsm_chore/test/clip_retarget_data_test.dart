@@ -21,7 +21,8 @@ void main() {
     final own = s.clip('skM1_jesse201', attack)!;
     final sk = s.skeleton('skM1_jesse201')!;
     final petra = s.clip('skM1_petra201', attack)!;
-    final moved = petra.retargeted(
+    final moved = retargetClip(
+      petra,
       sk.names,
       [for (final j in sk.joints) j.rest],
       [for (final j in sk.joints) j.animTranslationScale],

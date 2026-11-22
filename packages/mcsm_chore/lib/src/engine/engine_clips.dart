@@ -6,7 +6,12 @@ extension ChoreEngineClips on ChoreEngine {
     final m = _clips[stem] ??= {};
     final hit = m[anm];
     if (hit != null || m.containsKey(anm)) return hit;
-    final c = m[anm] = slice.clip(stem, anm);
+    return m[anm] = _loadClip(stem, anm);
+  }
+
+  // alloc-cold: once per (skeleton, clip), then cached by [_clip].
+  Clip? _loadClip(String stem, String anm) {
+    final c = slice.clip(stem, anm);
     if (slice.retargetGaps['$stem/${lowerName(anm)}'] case final n?) {
       problems.add('clip $anm for $stem lacks $n bones (another rig\'s copy)');
     }

@@ -650,6 +650,7 @@ class ChoreEngine {
   /// replica, which takes a pose when its map changes, keeps the first.
   void forgetAgent(String agent) {
     final key = lowerName(agent);
+    // alloc: once per destroyed agent
     _driven.removeWhere((k) => lowerName(k) == key);
     _current.remove(lowerName(agent));
     _last.removeWhere((k, _) => lowerName(k) == lowerName(agent));

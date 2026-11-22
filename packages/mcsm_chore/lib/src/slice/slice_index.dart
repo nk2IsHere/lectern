@@ -483,13 +483,13 @@ class SliceIndex {
     );
   }
 
+  // alloc-cold: once per (clip, skeleton) the slice lacks, then cached.
   /// [anm]'s clip for [stem] made from its copy for another skeleton, when
   /// the slice converted none for [stem]: the exe plays an animation on any
   /// skeleton, by bone name, so a chore the slicer bound elsewhere (one the
   /// Lua plays on an agent it picks) still plays. The copy whose skeleton
   /// held the most of [stem]'s bones the animation moves is taken; null when
   /// no copy moves a joint of [stem].
-  // alloc-cold: once per (clip, skeleton) the slice lacks, then cached.
   Clip? _retargetedClip(String stem, String anm) {
     final sk = skeleton(stem);
     if (sk == null) return null;
@@ -522,7 +522,8 @@ class SliceIndex {
       if (m == 0) break;
     }
     if (best == null) return null;
-    final out = best.retargeted(
+    final out = retargetClip(
+      best,
       sk.names,
       [for (final j in sk.joints) j.rest],
       [for (final j in sk.joints) j.animTranslationScale],

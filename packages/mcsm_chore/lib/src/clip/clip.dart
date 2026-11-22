@@ -235,7 +235,7 @@ class Clip {
   final Set<String> boneValues, additiveBoneValues;
 
   /// Bones the animation moves that the clip's skeleton lacks
-  /// (`unboundBones` in the document's extras): what a [retargeted] copy
+  /// (`unboundBones` in the document's extras): what a [retargetClip] copy
   /// can't move.
   final Set<String> unboundBones;
 
@@ -678,7 +678,9 @@ final class _ClipExtras {
         });
       } else if (scan.keyIs(ks, ke, 'unboundBones')) {
         if (scan.isNull(start)) return;
+        // alloc: a clip's load, once per clip
         final out = unboundBones = <String>{};
+        // alloc: a clip's load, once per clip
         scan.elements(start, (s, e) => out.add(scan.string(s, e)));
       } else if (scan.keyIs(ks, ke, 'boneAnimScale')) {
         if (scan.isNull(start)) return;
