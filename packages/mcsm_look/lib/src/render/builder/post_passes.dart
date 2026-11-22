@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../buffers/post_buffers.dart';
@@ -18,40 +17,47 @@ import 'world_text.dart';
 export 'depth_passes.dart';
 export 'hbao_passes.dart';
 
-/// The camera placement each builder last saw, for the motion blur's
-/// movement and rotation thresholds.
-final _lastCamera = Expando<(List<double>, List<double>)>('s2 last camera');
+/// Each builder's motion blur gate: the camera it last saw (MotionBlurGate).
+final _blurGates = Expando<MotionBlurGate>('s2 motion blur gate');
+
+/// The radial blur's half-size target (addPost).
+const radialTarget = 'hdrRadial';
 
 /// The engine's transparent black default texture, which the depth of
 /// field binds for the alpha meshes' linear depth no pass here writes
 /// [ORACLE2 A2 capture].
 final _black = ConstantTexture('R8G8B8A8_UNORM', Uint8List(4));
 
-/// S2's post chain after the main pass, in the exe's order
-/// (formats/s2/frame.md "The pass list", "Which post passes run"): glow,
-/// motion blur, depth of field, FX_PostColor, SMAA and FinalResolve into
-/// the back buffer.
-/// The frame's post choice, from the camera's movement since the last
-/// frame the builder saw (addPost records it).
+/// The frame's post choice, its motion blur gated by the camera's motion
+/// since the last frame the builder saw (MotionBlurGate); asked once a
+/// frame, before the main pass.
 PostChoice postChoiceFor(BuildFrame f) {
   final cam = f.cameraState;
-  final last = _lastCamera[f.memory];
+  final gate = _blurGates[f.memory] ??= MotionBlurGate();
   return PostChoice.of(
     f.source.sceneKeys,
     cam.keys,
     f.prefs,
-    moved: last == null ? 0 : _distance(last.$1, cam.position),
-    turnedDegrees: last == null ? 0 : turnDegrees(last.$2, cam.rotation),
+    motionAllowed: gate.allow(
+      cam.agent,
+      cam.keys,
+      cam.position,
+      cam.rotation,
+      f.source.step,
+    ),
   );
 }
 
+/// S2's post chain after the main pass, in the exe's order
+/// (formats/s2/frame.md "The pass list", "Which post passes run"): glow,
+/// motion blur, depth of field, FX_PostColor, SMAA and FinalResolve into
+/// the back buffer.
 void addPost(BuildFrame f) {
   final d = PostDraws(f);
   final c = f.context;
   final cam = f.cameraState;
   final w = c.width, h = c.height, hw = w ~/ 2, hh = h ~/ 2;
   final choice = f.postChoice;
-  _lastCamera[f.memory] = (cam.position, cam.rotation);
   Object? gathered;
   // The back buffer as a window of the work size would have it: the exe
   // sizes the depth of field's blur radii by it, and at a render scale the
@@ -162,13 +168,29 @@ void addPost(BuildFrame f) {
   }
   if (choice.bokeh) c.warnings.add('Bokeh is not built');
 
+  final features = choice.postColorFeatures(f.source.sceneKeys, cam.keys);
+  // The radial blur's zoom-blurred copy of FX_PostColor's own input, at
+  // half size: FX_PostColor's program reads it as its second input when
+  // the camera's radial blur is on, and Minecraft2.exe's pass table makes
+  // that input (its buffer 0x2e) with FX_RadialBlur first, run from the
+  // same pass on the same inputs (formats/s2/frame.md "Which post passes
+  // run").
+  if (features.contains('POST_RADIAL_BLUR')) {
+    final radial = d.target(radialTarget, hw, hh, 'R11G11B10_FLOAT');
+    d.draw(
+      'radialBlur',
+      d.program('FX_RadialBlur'),
+      colors: [PostDraws.cleared(radial)],
+      blocks: {'BufferCamera': camHalf, 'BufferPost': postHalf},
+      textures: {'Sampler_sPostInput0': PostDraws.tex(colour)},
+    );
+    dofTextures['Sampler_sPostInput1'] = PostDraws.tex(radial);
+  }
+
   final graded = d.target('postColor', w, h, 'R8G8B8A8_UNORM');
   final postColor = d.draw(
     'postColor',
-    d.program(
-      'FX_PostColor',
-      choice.postColorFeatures(f.source.sceneKeys, cam.keys),
-    ),
+    d.program('FX_PostColor', features),
     // Written through an sRGB view: SMAA's final pass and FinalResolve
     // read the result through sRGB views and the capture's texels are
     // encoded, while the edge pass reads them as stored. [ORACLE2 A2
@@ -227,6 +249,20 @@ List<DrawPlan> postColorDraws(BuildFrame f, List<KeyValue> cameras) {
       colors: [PostDraws.cleared(graded, srgb: true)],
     );
     if (draw != null) out.add(draw);
+    if (features.contains('POST_RADIAL_BLUR')) {
+      final radial = d.target(
+        radialTarget,
+        c.width ~/ 2,
+        c.height ~/ 2,
+        'R11G11B10_FLOAT',
+      );
+      final blur = d.draw(
+        'radialBlur',
+        d.program('FX_RadialBlur'),
+        colors: [PostDraws.cleared(radial)],
+      );
+      if (blur != null) out.add(blur);
+    }
   }
   return out;
 }
@@ -249,12 +285,6 @@ void addUiOnlyPost(BuildFrame f) {
   addScreenOverlays(f);
   addCursor(f);
 }
-
-double _distance(List<double> a, List<double> b) => math.sqrt(
-  math.pow(a[0] - b[0], 2) +
-      math.pow(a[1] - b[1], 2) +
-      math.pow(a[2] - b[2], 2),
-);
 
 /// Our own depth of field passes: each pixel stage as a program with the
 /// vertex stage and sampler records of the game's blur it stands for, and

@@ -9,7 +9,6 @@
 library;
 
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
@@ -67,7 +66,7 @@ Future<void> main(List<String> args) async {
         },
     step: dt,
   );
-  List<double>? lastP, lastQ;
+  final gate = MotionBlurGate();
   for (var i = 0; i < 20000 && g.runtime.time < 400; i++) {
     g.tick();
     source.scene = shownName();
@@ -79,29 +78,18 @@ Future<void> main(List<String> args) async {
     if (cam == null || at.isEmpty) continue;
     final t = at.first;
     final k = cam.keys;
-    final moved = lastP == null
-        ? 0.0
-        : math.sqrt(
-            math.pow(lastP[0] - cam.position[0], 2) +
-                math.pow(lastP[1] - cam.position[1], 2) +
-                math.pow(lastP[2] - cam.position[2], 2),
-          );
-    final turned = lastQ == null ? 0.0 : turnDegrees(lastQ, cam.rotation);
-    lastP = cam.position;
-    lastQ = cam.rotation;
+    final allowed = gate.allow(cam.agent, k, cam.position, cam.rotation, dt);
     if (t < from) continue;
     if (t > to) break;
     final choice = PostChoice.of(
       source.sceneKeys,
       k,
       const RenderPrefs(),
-      moved: moved,
-      turnedDegrees: turned,
+      motionAllowed: allowed,
     );
     stdout.writeln(
       '${g.runtime.time.toStringAsFixed(3)} $chore ${t.toStringAsFixed(3)} '
-      '${cam.agent} moved ${moved.toStringAsFixed(3)} '
-      'turned ${turned.toStringAsFixed(2)} '
+      '${cam.agent} gate $allowed '
       'on ${k('FX Motion Blur Enabled')} delay ${k('FX Delay Motion Blur')} '
       'int ${k('FX Motion Blur Intensity')} '
       'mth ${k('FX Motion Blur Movement Threshold Enabled')}/'

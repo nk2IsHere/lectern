@@ -1,4 +1,7 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import '../constant_block.dart';
 
@@ -36,27 +39,16 @@ class PostChoice {
     KeyValue scene,
     KeyValue camera,
     RenderPrefs prefs, {
-    double moved = 0,
-    double turnedDegrees = 0,
+    bool motionAllowed = true,
   }) {
     final dof =
         prefs.dofQuality != 0 &&
         (keyBool(camera, 'Depth Of Field Enabled', false) ||
             keyBool(scene, 'FX DOF Enabled', false));
-    var motion =
+    final motion =
+        motionAllowed &&
         keyBool(camera, 'FX Motion Blur Enabled', false) &&
         !keyBool(camera, 'FX Delay Motion Blur', false);
-    if (motion &&
-        keyBool(camera, 'FX Motion Blur Movement Threshold Enabled', false) &&
-        moved > keyFloat(camera, 'FX Motion Blur Movement Threshold', 8)) {
-      motion = false;
-    }
-    if (motion &&
-        keyBool(camera, 'FX Motion Blur Rotation Threshold Enabled', false) &&
-        turnedDegrees >
-            keyFloat(camera, 'FX Motion Blur Rotation Threshold', 12)) {
-      motion = false;
-    }
     return PostChoice._(
       dof,
       dof ? prefs.dofQuality.clamp(1, 3) : 0,
@@ -110,8 +102,73 @@ class PostChoice {
   }
 }
 
-/// The angle in degrees between two unit quaternions (x, y, z, w).
-double turnDegrees(List<double> a, List<double> b) {
-  final d = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]).abs();
-  return 2 * math.acos(math.min(1, d)) * 180 / math.pi;
+/// Whether the shown camera's motion this frame lets motion blur draw, as
+/// Minecraft2.exe asks once a frame (formats/s2/frame.md "Which post passes
+/// run"): not on a frame whose camera is another agent than last frame's;
+/// not when it moved further than its movement threshold since the last
+/// frame; not when its forward axis turned away, or turned by more than its
+/// rotation threshold as a 1/30 s frame would see it (1 − cos of the turn,
+/// over the frame's step, times 1/30, against 1 − cos of the threshold).
+/// A frame on another camera keeps the last place and axis, so its next
+/// frame measures from them.
+class MotionBlurGate {
+  String? _camera;
+  final _place = Float64List(3), _axis = Float64List(3);
+  bool _has = false;
+
+  bool allow(
+    String camera,
+    KeyValue keys,
+    List<double> position,
+    List<double> rotation,
+    double step,
+  ) {
+    if (camera != _camera) {
+      _camera = camera;
+      return false;
+    }
+    var on = true;
+    if (_has &&
+        keyBool(keys, 'FX Motion Blur Movement Threshold Enabled', false)) {
+      final dx = ucrt.r32(_place[0] - position[0]);
+      final dy = ucrt.r32(_place[1] - position[1]);
+      final dz = ucrt.r32(_place[2] - position[2]);
+      final d = math.sqrt(ucrt.r32(ucrt.r32(dx * dx + dy * dy) + dz * dz));
+      if (d > keyFloat(keys, 'FX Motion Blur Movement Threshold', 8)) {
+        on = false;
+      }
+    }
+    // The forward axis: the rotation of (0, 0, 1), normalised.
+    final x = rotation[0], y = rotation[1], z = rotation[2], w = rotation[3];
+    var fx = 2 * (x * z + w * y), fy = 2 * (y * z - w * x);
+    var fz = 1 - 2 * (x * x + y * y);
+    final len = math.sqrt(fx * fx + fy * fy + fz * fz);
+    if (len > 0) {
+      fx /= len;
+      fy /= len;
+      fz /= len;
+    }
+    if (_has &&
+        keyBool(keys, 'FX Motion Blur Rotation Threshold Enabled', false)) {
+      var limit = keyFloat(keys, 'FX Motion Blur Rotation Threshold', 12).abs();
+      if (limit > 180) limit = 180;
+      final cosine = 1 - math.cos(limit * math.pi / 180);
+      final dot = fx * _axis[0] + fy * _axis[1] + fz * _axis[2];
+      if (dot < 0) {
+        on = false;
+      } else if ((1 - dot).abs() / step * (1 / 30) > cosine) {
+        on = false;
+      }
+    }
+    _place
+      ..[0] = position[0]
+      ..[1] = position[1]
+      ..[2] = position[2];
+    _axis
+      ..[0] = fx
+      ..[1] = fy
+      ..[2] = fz;
+    _has = true;
+    return on;
+  }
 }
