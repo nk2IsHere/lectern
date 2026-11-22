@@ -9,9 +9,13 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 
 /// Per script of a slice's decompiled views (`scripts/view/*.lua`, by
 /// lower-case stem): the scene it owns (`local kScene = "…"`), the slice's
-/// scenes it names, the scripts it names and the chores it names.
+/// scenes it names, the scripts it names, the chores it names and the
+/// dialogs it names.
 typedef ScriptNames =
-    Map<String, (String?, List<String>, List<String>, List<String>)>;
+    Map<
+      String,
+      (String?, List<String>, List<String>, List<String>, List<String>)
+    >;
 
 /// Reads [root]'s script views (on a worker: ~270 files): a pure function
 /// of the files.
@@ -32,13 +36,15 @@ ScriptNames readScriptNames(String root) {
   };
   final quoted = RegExp(r'"([^"\\]+)"');
   final owner = RegExp(r'local kScene = "([^"]+)"');
-  final out = <String, (String?, List<String>, List<String>, List<String>)>{};
+  final ScriptNames out = {};
   for (final MapEntry(key: stem, value: f) in files.entries) {
     final text = f.readAsStringSync();
     final named = <String>{}, scripts = <String>{}, chores = <String>{};
+    final dialogs = <String>{};
     for (final m in quoted.allMatches(text)) {
       final s = m[1]!.toLowerCase();
       if (s.endsWith('.chore')) chores.add(m[1]!);
+      if (s.endsWith('.dlog')) dialogs.add(m[1]!);
       if (scenes[_stem(s, '.scene')] case final scene?) named.add(scene);
       final script = _stem(s, '.lua');
       if (script != stem && files.containsKey(script)) scripts.add(script);
@@ -49,6 +55,7 @@ ScriptNames readScriptNames(String root) {
       [...named],
       [...scripts],
       [...chores],
+      [...dialogs],
     );
   }
   return out;
@@ -78,7 +85,7 @@ List<String> scriptScenesOf(SliceIndex slice, ScriptNames names, String scene) {
     }
   }
 
-  for (final MapEntry(key: stem, value: (own, _, scripts, _))
+  for (final MapEntry(key: stem, value: (own, _, scripts, _, _))
       in names.entries) {
     if (own?.toLowerCase() != lower) continue;
     add(stem);
@@ -93,7 +100,19 @@ List<String> scriptScenesOf(SliceIndex slice, ScriptNames names, String scene) {
 List<String> scriptChoresOf(ScriptNames names, Iterable<String> scenes) {
   final lower = {for (final s in scenes) s.toLowerCase()};
   return [
-    for (final (_, named, _, chores) in names.values)
+    for (final (_, named, _, chores, _) in names.values)
       if (named.any((s) => lower.contains(s.toLowerCase()))) ...chores,
+  ];
+}
+
+/// The dialogs the scripts owning [scene] name ([readScriptNames]): the
+/// scene's own script sets its dialog by name at its setup
+/// (BeaconTownTwisted.lua's `Game_SetSceneDialog("env_…_hunt.dlog")`, one
+/// per act).
+List<String> scriptDialogsOf(ScriptNames names, String scene) {
+  final lower = scene.toLowerCase();
+  return [
+    for (final (own, _, _, _, dialogs) in names.values)
+      if (own?.toLowerCase() == lower) ...dialogs,
   ];
 }

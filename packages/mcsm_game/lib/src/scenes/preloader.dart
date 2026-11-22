@@ -30,6 +30,11 @@ class Preloader {
   final int budgetBytes;
   int _warmBytes = 0;
 
+  /// Whether [warm] ran: the budget bounds its background chores only; a
+  /// scene read far ahead of its open asks at background priority too, and
+  /// play's budget is 0.
+  bool _warming = false;
+
   /// The dialog lookahead's memory budget per dialog instance: the chores
   /// ahead it keeps parsed, nearest first, total at most this many bytes of
   /// chore files (their clips come along).
@@ -247,10 +252,11 @@ class Preloader {
   /// lists the chores and clips its open loads: the recap's has the
   /// beacon beams' idle, which starts when they show at 50.5 s), its
   /// chores parsed ahead (their clips follow); S2 slices only have them.
-  /// [added]: added next (its ScenePreload), so its chores' agents are its
-  /// own ([choreFile]'s scene) and their clips are read too; a scene read
-  /// ahead minutes before its open leaves them to the open (held that
-  /// long they cost a machine short of memory more than they save).
+  /// [added]: added next (its ScenePreload), or read far ahead with memory
+  /// to spare (MemoryRoom), so its chores' agents are its own
+  /// ([choreFile]'s scene) and their clips are read too; else a scene read
+  /// ahead minutes before its open leaves them to the open (held that long
+  /// they cost a machine short of memory more than they save).
   void scenePackage(
     String scene, {
     JobPriority priority = JobPriority.preload,
@@ -470,6 +476,7 @@ class Preloader {
   /// A warm-up of every chore the slice's dialogs name, at background
   /// priority, until [budgetBytes] of source has been enqueued.
   void warm() {
+    _warming = true;
     for (final doc in dialogs()) {
       for (final n in doc.nodes) {
         for (final file in _choresOf(n)) {
@@ -493,7 +500,7 @@ class Preloader {
     String? scene,
   }) {
     final bg = priority == JobPriority.background;
-    if (bg && _warmBytes >= budgetBytes) return false;
+    if (bg && _warming && _warmBytes >= budgetBytes) return false;
     if (scene != null) _sceneOf[lowerName(file)] ??= scene;
     if (pin) _pinned.add(file.toLowerCase());
     if (!_seen.add(file.toLowerCase())) {
@@ -503,7 +510,7 @@ class Preloader {
     // Parsed already (no prefetch callback follows): its sounds now.
     if (_audioOfCached(file)) return false;
     requested++;
-    if (bg) _warmBytes += _sizeOf(file);
+    if (bg && _warming) _warmBytes += _sizeOf(file);
     _safely(() => slice.prefetchChore(file, priority: priority));
     return true;
   }
@@ -617,7 +624,9 @@ class Preloader {
     bool audio = true,
     String? scene,
   }) {
-    if (priority == JobPriority.background && _warmBytes >= budgetBytes) {
+    if (priority == JobPriority.background &&
+        _warming &&
+        _warmBytes >= budgetBytes) {
       return;
     }
     scene ??= _sceneOf.remove(lowerName(c.name));

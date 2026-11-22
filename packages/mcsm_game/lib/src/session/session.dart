@@ -644,6 +644,16 @@ class GameSession implements SceneHooks {
   /// whether they were let go once, and the scenes read ahead so far.
   double aheadOpensAt = 2;
   final _aheadLater = <void Function()>[];
+
+  /// Reads ahead waiting for [scriptNames] (a coming scene's dialogs named
+  /// by its own script), run when the names land.
+  final _namesLater = <void Function()>[];
+
+  /// Whether there is memory to spare for reading coming scenes' chores and
+  /// clips minutes ahead (readAheadFrom), and the last answer (logged when
+  /// it changes).
+  final memoryRoom = MemoryRoom();
+  bool? _aheadDeep;
   bool _aheadOpened = false;
   final _readAhead = <String>{};
   ({List<String> opening, Set<String> locations})? _opening;

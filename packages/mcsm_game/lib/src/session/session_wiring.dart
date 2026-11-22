@@ -340,20 +340,45 @@ extension GameSessionReadAhead on GameSession {
           }
         }
       }
+      // Memory to spare: each coming scene's agents' clips, its package's
+      // chores with its agents and its dialog's start read now, minutes
+      // ahead; short of it, as one frame ahead (its ScenePreload) reads them.
+      final deep = memoryRoom.deep;
+      if (deep != _aheadDeep) {
+        _aheadDeep = deep;
+        log('reads ahead ${deep ? 'deep' : 'short'}: ${memoryRoom.why}');
+      }
       for (final next in scenesLoadedFrom(slice, dialogs, scene)) {
         upcoming.addAll([next, scene, 'dialog']);
-        if (!_readAhead.add(next.toLowerCase())) continue;
-        m.readAhead(next, pool, p.defer);
-        readBoundsAhead(next);
+        // Its heads, materials and bounds once (those caches stay).
+        final first = _readAhead.add(next.toLowerCase());
+        if (first) {
+          m.readAhead(next, pool, p.defer);
+          readBoundsAhead(next);
+        }
+        // Read deep, the preloader's part goes again each time a scene
+        // leading to it opens: a close lets go of prefetches the game never
+        // asked for (Preloader.dropStale), and Ep205's office leads to
+        // Beacon Town twice, 1,800 s apart.
+        if (!first && !deep) continue;
         // Its agents' props, skeletons and base layers and its preload
         // package's chores, as its ScenePreload asks
         // (else they load in the add's tick, which no longer waits for the
         // heads), once the reads an add waits for are done: on the
         // preload workers they would hold up the scene being added.
         void ahead() {
+          if (!deep) {
+            p
+              ..scene(next)
+              ..scenePackage(next);
+            return;
+          }
+          // Behind the shown scene's own loads (its dialogs' lookahead): the
+          // next scene opens minutes later, a cut's clips are due now.
           p
-            ..scene(next)
-            ..scenePackage(next);
+            ..scene(next, priority: JobPriority.background)
+            ..scenePackage(next, priority: JobPriority.background, added: true);
+          _dialogAhead(next, p);
         }
 
         if (m.loading case final busy?) {
@@ -363,6 +388,41 @@ extension GameSessionReadAhead on GameSession {
         }
       }
     });
+  }
+
+  // alloc-cold: once per scene read ahead
+  /// The start of the dialog [scene]'s open runs, read ahead as its open's
+  /// Preload_Dialog reads it (Game.lua's scene setup: the scene's `Scene -
+  /// Dialog` from `Scene - Dialog Node`, `cs_enter` by scene.prop): the
+  /// scene's dialog and the dialogs its own script sets at its setup (the
+  /// act's, Game_SetSceneDialog), each from that node, as many nodes as
+  /// DlgPreload walks. Its chores' agents are [scene]'s (Preloader
+  /// .choreFile's scene); Ep205's Beacon Town's open loaded the rest of its
+  /// 147 hitches from its env dialog's cs_enter.
+  void _dialogAhead(String scene, Preloader p) {
+    // The script names land on a worker after a boot or restore.
+    if (scriptNames == null) {
+      _namesLater.add(() => _dialogAhead(scene, p));
+      return;
+    }
+    final entry = slice.agent(scene, scene: scene);
+    if (entry == null) return;
+    final node = slice.agentValueOf(entry, 'Scene - Dialog Node');
+    final start = node is String ? DlgStart.parse(node) : null;
+    if (start == null) return;
+    final own = slice.agentValueOf(entry, 'Scene - Dialog');
+    final files = <String>{
+      if ((own is Map ? own['file'] : own) case final String f) f,
+      if (scriptNames case final names?) ...scriptDialogsOf(names, scene),
+    };
+    for (final f in files) {
+      final file = f.toLowerCase().endsWith('.dlog') ? f : '$f.dlog';
+      final d = dialogs.byName(file);
+      if (d == null) continue;
+      final (n, child) = dlg.resolve(d, start);
+      if (n == null && child == null) continue;
+      p.dialog(d, n, child, priority: JobPriority.background, scene: scene);
+    }
   }
 
   /// The episode set's `Episode - First Script`, as a new game starts it.
@@ -389,9 +449,13 @@ extension GameSessionReadAhead on GameSession {
     if (!_aheadOpened) {
       _aheadOpened = true;
       if (slice.jobs case final pool? when preloader != null) {
-        pool
-            .run(scriptNamesJob(slice.root), label: 'script names')
-            .then((n) => scriptNames = n, onError: (Object _) {});
+        pool.run(scriptNamesJob(slice.root), label: 'script names').then((n) {
+          scriptNames = n;
+          for (final f in _namesLater) {
+            f();
+          }
+          _namesLater.clear();
+        }, onError: (Object _) {});
       }
     }
     final later = [..._aheadLater];
