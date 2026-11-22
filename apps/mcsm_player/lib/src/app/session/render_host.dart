@@ -16,6 +16,7 @@ import 'plan_maker.dart';
 import 'prediction.dart';
 
 part 'render_host_ahead.dart';
+part 'render_host_warm.dart';
 part 'render_host_pictures.dart';
 
 /// The renderer in the player, for either season: each applied frame, the
@@ -657,6 +658,11 @@ class RenderHost {
   final _wanted = <Prediction>[];
   final _predictReady = <String>{}, _switched = <String>{};
 
+  /// Scenes whose listing ahead of their open began (a [Prediction] taken)
+  /// and was not given back: the build isolate's warm-up at the switch
+  /// goes on past what it listed (lower-case).
+  final _predictedOnce = <String>{};
+
   /// A source-less prediction made ready and not opened within this long
   /// lapses (the game's own preload of a scene it then did not open); one
   /// whose source closed (or hid) lapses after [_sourceGoneMs] (a switch
@@ -772,144 +778,6 @@ class RenderHost {
     _switchedAt
       ..reset()
       ..start();
-  }
-
-  Future<void> _warm(String scene) async {
-    final sw = Stopwatch()..start();
-    final key = scene.toLowerCase();
-    // Made ready whole before its open ([predict]), or shown before (a
-    // recap's scene again): what its agents as the game set them up draw
-    // beyond that is made ready after the switch, in the background, and
-    // by each frame for the agents it draws first, as at a cut.
-    final ready = _predictReady.remove(key), again = !_switched.add(key);
-    if (_ahead?.toLowerCase() != key && (ready || again)) {
-      _queue(scene, first: true);
-      onTiming?.call('load.warm', sw.elapsedMicroseconds / 1000);
-      _log(
-        'warm-up $scene: made ready before its '
-        '${ready ? 'open' : 'last switch'}; the rest after it',
-      );
-      return;
-    }
-    // A scene shown once is ready: no background warm-up when it is
-    // added again or hidden behind the next one.
-    _aheadDone.add(key);
-    // A background warm-up of the scene: what it listed and did not make
-    // ready yet goes first; the listing goes on from where it was.
-    final early = <DrawPlan>[];
-    if (_ahead?.toLowerCase() == scene.toLowerCase()) {
-      while (_aheadListing || _aheadPreparing) {
-        await Future<void>.delayed(const Duration(milliseconds: 1));
-      }
-      early.addAll(_aheadDraws);
-      _endAhead(scene, 'left to its switch');
-    }
-    if (_remote case final r?) {
-      await _warmInChunks(r, scene, early, sw);
-      return;
-    }
-    final List<DrawPlan> draws;
-    try {
-      draws = [...early, ..._maker!.sceneDraws(scene)];
-    } catch (e, st) {
-      _once('scene warm-up failed: $e\n$st');
-      return;
-    }
-    await _prepareAll(draws, sw, scene, listed: sw.elapsedMicroseconds / 1000);
-  }
-
-  /// The build isolate's listing for a [warm] in chunks of about this many
-  /// milliseconds: the UI makes one chunk ready while the next is listed.
-  static const _warmChunkMs = 30.0;
-
-  /// [warm] with the build isolate: [scene]'s draws listed a chunk at a time
-  /// (FramePlanMaker.warmNext, going on from a background warm-up's place)
-  /// while the UI makes the chunk before ready, then the agents that
-  /// listing left out (FramePlanMaker.sceneDraws); the same draws as one
-  /// listing then one making ready, the two isolates' halves overlapped.
-  Future<void> _warmInChunks(
-    BuildIsolate r,
-    String scene,
-    List<DrawPlan> early,
-    Stopwatch sw,
-  ) async {
-    var count = 0, errors = 0;
-    var loadMs = 0.0, pipelineMs = 0.0, textureMs = 0.0;
-    Future<void> ready = Future.value();
-    void prepare(List<DrawPlan> draws) {
-      if (draws.isEmpty) return;
-      count += draws.length;
-      // Their files read while the chunks before are made ready.
-      runner.assets.readAhead(draws);
-      ready = ready.then((_) async {
-        try {
-          await runner.prepare(draws);
-        } catch (e) {
-          _once('prepare failed: $e');
-        }
-        loadMs += runner.lastPrepareLoadMs;
-        pipelineMs += runner.lastPreparePipelineMs;
-        textureMs += runner.lastPrepareTextureMs;
-        errors += runner.lastPrepareErrors;
-      });
-    }
-
-    var listed = 0.0;
-    try {
-      prepare(early);
-      for (var done = false; !done;) {
-        final at = sw.elapsedMicroseconds;
-        final (draws, finished, cs) = await r.warmNext(scene, _warmChunkMs);
-        listed += (sw.elapsedMicroseconds - at) / 1000;
-        prepare(draws);
-        // In the hold: the scene's first frame would make them.
-        ready = ready.then((_) => runner.readyComputes(cs));
-        done = finished;
-      }
-      final at = sw.elapsedMicroseconds;
-      final rest = await r.sceneDraws(scene);
-      listed += (sw.elapsedMicroseconds - at) / 1000;
-      prepare(rest);
-    } catch (e, st) {
-      _once('scene warm-up failed: $e\n$st');
-    }
-    await ready;
-    runner.assets.forgetAhead();
-    final ms = sw.elapsedMicroseconds / 1000;
-    onTiming?.call('load.warm', ms);
-    String f(double v) => v.toStringAsFixed(1);
-    _log(
-      'warm-up $scene: $count draws, ${f(ms)} ms (listing ${f(listed)} '
-      'in chunks while the last made ready, loads ${f(loadMs)}, pipelines '
-      '${f(pipelineMs)}, textures ${f(textureMs)}, $errors draws left to '
-      'their frame)',
-    );
-  }
-
-  /// [warm]'s making ready of [draws], logged with the time [listed] took.
-  Future<void> _prepareAll(
-    List<DrawPlan> draws,
-    Stopwatch sw,
-    String scene, {
-    required double listed,
-  }) async {
-    try {
-      await runner.prepare(draws);
-    } catch (e) {
-      _once('prepare failed: $e');
-    }
-    final ms = sw.elapsedMicroseconds / 1000;
-    onTiming?.call('load.warm', ms);
-    String f(double v) => v.toStringAsFixed(1);
-    _log(
-      'warm-up $scene: ${draws.length} draws, ${f(ms)} ms (listing '
-      '${f(listed)}, loads ${f(runner.lastPrepareLoadMs)}, pipelines '
-      '${f(runner.lastPreparePipelineMs)}, failed pipelines '
-      '${f(runner.lastPrepareFailedMs)}, layouts '
-      '${f(runner.lastPrepareLayoutMs)}, textures '
-      '${f(runner.lastPrepareTextureMs)}, ${runner.lastPrepareErrors} draws '
-      'left to their frame)',
-    );
   }
 
   /// Waits for the frames on the GPU (a capture steps only after them, so

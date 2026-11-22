@@ -29,6 +29,7 @@ extension _Ahead on RenderHost {
 
   void _take(Prediction p) {
     _slot = p;
+    _predictedOnce.add(p.key);
     // Its draws' loads are its own (Assets.tag).
     _bit(p.key);
     onPredicted?.call(p.scene);
@@ -51,6 +52,7 @@ extension _Ahead on RenderHost {
     }
     _aheadWaiting.remove(key);
     _predictReady.remove(key);
+    _predictedOnce.remove(key);
     _remote?.forgetAhead(key);
     final n = runner.assets.forget(key);
     runner.forgetStates();

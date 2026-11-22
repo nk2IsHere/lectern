@@ -212,8 +212,12 @@ class FramePlanMaker implements PlanMaker {
       }
       return (draws, w.done, w.takeComputes());
     }
-    // Opened since: its own warm-up begins.
-    _ahead.remove(key);
+    // Opened since: its own warm-up begins, past the agents a listing ahead
+    // of the open got to (the menu's key art, 13,600 of its 17,400 draws
+    // listed when the game opened it): listed again they held its switch
+    // ~7 s. The warm-up after the switch lists them as the game set them
+    // up, as after a listing ahead made whole.
+    final before = _ahead.remove(key);
     _aheadStems.remove(key);
     var w = _warms[key];
     if (w == null) {
@@ -225,8 +229,17 @@ class FramePlanMaker implements PlanMaker {
         scene: scene,
         step: 0,
       );
-      final made = builder.warmScene(own, own: true, post: _firstFrame);
+      final listed = before?.listed ?? const <String>{};
+      final made = builder.warmScene(
+        own,
+        own: true,
+        skip: listed,
+        post: _firstFrame,
+      );
       if (made == null) return (const [], true, const []);
+      // Counted as listed, so the switch's last listing (sceneDraws) skips
+      // them too.
+      made.listed.addAll(listed);
       _warms[key] = w = made;
     }
     final draws = w.next(budgetMs: budgetMs);
