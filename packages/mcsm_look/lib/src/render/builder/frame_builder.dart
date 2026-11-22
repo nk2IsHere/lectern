@@ -874,6 +874,12 @@ class FrameBuilder {
       width: workWidth,
       height: workHeight,
       prevView: memory.prevView,
+      // The camera's Exposure in stops: a chore's keys flash the picture
+      // white (Ep204's recap at the Admin's change of rig).
+      exposure: switch (cam.keys('Exposure')) {
+        final num e => e.toDouble(),
+        _ => 0.0,
+      },
       // The preset's AO resolution, so a preset changed while running
       // moves the main pass's AO lookup with its result's size.
       hbaoScale: HbaoSettings.scaleOf(prefs.atHeight(height)),
