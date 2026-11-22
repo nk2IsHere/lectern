@@ -98,8 +98,9 @@ class PlayerApp extends StatefulWidget {
   /// much new space in use (MB); null: none.
   final (int, int)? gcIdle;
 
-  /// `--gc-compact`: a switch's hold compacts the old space once its pages
-  /// hold this much free (MB); null: never.
+  /// `--gc-compact`: a switch's hold compacts the old space once its
+  /// capacity grew this much (MB) past what the last compaction left;
+  /// null: never.
   final int? gcCompact;
 
   /// `--pace`: null picks the rate (FramePace), 1 steps every display
@@ -187,7 +188,7 @@ class _PlayerAppState extends State<PlayerApp>
     },
     oldSpace: mcsmOldSpaceSupported ? mcsmOldSpace : null,
     heap: mcsmOldSpaceSupported ? mcsmHeap : null,
-    compactFreeBytes: switch (widget.gcCompact) {
+    compactGrowthBytes: switch (widget.gcCompact) {
       final mb? => mb << 20,
       null => null,
     },

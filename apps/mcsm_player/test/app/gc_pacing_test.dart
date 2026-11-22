@@ -72,41 +72,42 @@ void main() {
     expect(asked, 0);
   });
 
-  test('a switch\'s hold compacts once the old space holds the free bytes '
-      'asked for, and only then', () {
-    var used = 900, capacity = 1000;
+  test('a switch\'s hold compacts once the old space grew the bytes asked '
+      'for past what the last compaction left, and only then', () {
+    var capacity = 150;
     final asked = <int>[];
     final reported = <(int, int)>[];
     final gc = GcPacing(
       enabled: true,
       oldSpace: (request) {
         asked.add(request);
-        capacity = used;
+        capacity -= 100;
         return 2;
       },
-      heap: (which) => switch (which) {
-        0 => used,
-        1 => capacity,
-        _ => -1,
-      },
-      compactFreeBytes: 200,
+      // Use is no measure of what is free: never read.
+      heap: (which) => which == 1 ? capacity : throw StateError('$which'),
+      compactGrowthBytes: 200,
       onCompact: (ms, before, after) => reported.add((before, after)),
     );
     gc.switchHold();
     expect(asked, isEmpty);
-    used = 700;
+    capacity = 1000;
     gc.switchHold();
     expect(asked, [2]);
-    expect(reported, [(1000, 700)]);
+    expect(reported, [(1000, 900)]);
     expect(gc.compactions, 1);
-    // Compacted: nothing free left to give back.
+    // Counted from what the compaction left (900).
+    capacity = 1050;
     gc.switchHold();
     expect(asked, [2]);
+    capacity = 1100;
+    gc.switchHold();
+    expect(asked, [2, 2]);
   });
 
   test('no compaction without the engine\'s calls or when off', () {
     var asked = 0;
-    GcPacing(enabled: true, compactFreeBytes: 0).switchHold();
+    GcPacing(enabled: true, compactGrowthBytes: 0).switchHold();
     GcPacing(
       enabled: true,
       oldSpace: (_) => ++asked,

@@ -134,8 +134,9 @@ class PlayerArgs {
   final (int, int)? gcIdle;
 
   /// `--gc-compact=<MB>|off` (default 256): on an engine that has it, a
-  /// scene switch's hold compacts the VM's old space once its pages hold
-  /// this much free (gc_pacing.dart `switchHold`). Null: never.
+  /// scene switch's hold compacts the VM's old space once its capacity grew
+  /// this much past what the last compaction left (gc_pacing.dart
+  /// `switchHold`). Null: never.
   final int? gcCompact;
 
   /// `--pace=auto|display|<2-4>`: the game steps on every display frame

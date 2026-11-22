@@ -26,7 +26,7 @@ class GcPacing {
     this.onIdle,
     this.oldSpace,
     this.heap,
-    this.compactFreeBytes,
+    this.compactGrowthBytes,
     this.onCompact,
   });
 
@@ -63,9 +63,10 @@ class GcPacing {
   /// capacity, in bytes); null on an engine without it.
   final int Function(int which)? heap;
 
-  /// The old space's free bytes (capacity less use) from which a scene
-  /// switch's hold compacts it; null: never.
-  final int? compactFreeBytes;
+  /// How much the old space's capacity grows past its size after the last
+  /// compaction (0 before the first) before a scene switch's hold compacts
+  /// it; null: never.
+  final int? compactGrowthBytes;
 
   /// A compaction: its time in ms and the old space's capacity before and
   /// after, in bytes (the log and the profile).
@@ -78,28 +79,34 @@ class GcPacing {
   /// Compactions run (diagnostics, the run log).
   int compactions = 0;
 
+  /// The old space's capacity after the last compaction.
+  int _compacted = 0;
+
   /// A scene switch's hold: the new scene's first picture is not painted
   /// yet and the screen holds the last one, as the exe's blocking scene
   /// load holds it. The VM's old space gives pages back only when
   /// compacted (its sweeps leave the pages fragmented: over Ep205's
   /// playtest route its capacity grew 1.6 → 3.4 GB for 1.25 → 1.95 GB
-  /// live), so when its pages hold [compactFreeBytes] free or more, it is
-  /// compacted here, every isolate of the group stopped; at a switch the
-  /// closed scene's objects are garbage too. Whether the game's state
-  /// changes: never (collections move objects, not values).
+  /// live), so once its capacity grew [compactGrowthBytes] past what the
+  /// last compaction left, it is compacted here, every isolate of the
+  /// group stopped; at a switch the closed scene's objects are garbage too.
+  /// Its use is no measure of what is free: it counts what was allocated
+  /// since the last mark, dead or not. Whether the game's state changes:
+  /// never (collections move objects, not values).
   void switchHold() {
     final oldSpace = this.oldSpace, heap = this.heap;
-    final min = compactFreeBytes;
-    if (oldSpace == null || heap == null || min == null) return;
-    final capacity = heap(1), used = heap(0);
-    if (capacity < 0 || capacity - used < min) return;
+    final growth = compactGrowthBytes;
+    if (oldSpace == null || heap == null || growth == null) return;
+    final capacity = heap(1);
+    if (capacity < 0 || capacity - _compacted < growth) return;
     final t0 = _clock.elapsedMicroseconds;
     if (oldSpace(2) & 2 == 0) return;
     compactions++;
+    _compacted = heap(1);
     onCompact?.call(
       (_clock.elapsedMicroseconds - t0) / 1000,
       capacity,
-      heap(1),
+      _compacted,
     );
   }
 
