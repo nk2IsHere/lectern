@@ -148,9 +148,56 @@ void main() {
     }
     expect(placed(), lessThan(before), reason: 'only the agents that stay');
   }, skip: skip);
+
+  test('a drawn agent that stays draws its meshes at their new places after '
+      'one with a place left unseen', () {
+    final (g, source) = _enteredWithSession(slice, 'OrderHallTreasureRoom201');
+    final builder = FrameBuilder(ShaderIndex.load(slice)!);
+    source.step = 0;
+    // The first frame lists every agent's draws, placing all of Jesse's
+    // meshes (his hidden mouths too) and agents not drawn; the second keeps
+    // his draws.
+    builder
+      ..build(source)
+      ..build(source);
+    final (before, _) = _skinPlaces(builder.build(source)!);
+    // An agent with a place that the frame does not draw leaves the game:
+    // the places start over and Jesse's drawn meshes are placed packed, so
+    // his draws kept from before must be made again (Ep205 #34: Petra's
+    // mouth meshes read places the batch no longer wrote and drew nothing).
+    String? gone;
+    for (final a in source.agents.toList()) {
+      if (a.name == 'Jesse' || a.meshes.isEmpty) continue;
+      builder.forgetAgents({a.name.toLowerCase()});
+      if (builder.census.contains('skin places none')) {
+        gone = a.name;
+        break;
+      }
+    }
+    expect(gone, isNotNull, reason: 'an undrawn agent with a place');
+    g.lua.sm.doString('AgentDestroy("$gone")');
+    g.tick();
+    source.forgetAgents({gone!.toLowerCase()});
+    for (var k = 0; k < 2; k++) {
+      final (offsets, bases) = _skinPlaces(builder.build(source)!);
+      expect(offsets, isNotEmpty);
+      expect(
+        offsets.difference({for (final b in bases) b * 4}),
+        isEmpty,
+        reason: 'every kept skinned draw reads a place the batch writes',
+      );
+      expect(offsets, isNot(before), reason: 'the meshes placed anew');
+    }
+  }, skip: skip);
 }
 
-RuntimeFrameSource _entered(String slice, String script) {
+RuntimeFrameSource _entered(String slice, String script) =>
+    _enteredWithSession(slice, script).$2;
+
+(GameSession, RuntimeFrameSource) _enteredWithSession(
+  String slice,
+  String script,
+) {
   late final GameSession g;
   g = GameSession(
     slice,
@@ -189,5 +236,5 @@ RuntimeFrameSource _entered(String slice, String script) {
   for (var i = 0; i < 90; i++) {
     g.tick();
   }
-  return source..scene = shown();
+  return (g, source..scene = shown());
 }

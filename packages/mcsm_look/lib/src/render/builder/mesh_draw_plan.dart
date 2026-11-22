@@ -42,6 +42,7 @@ DrawPlan? meshDrawPlan(
   // whose pass asks as before is this frame's draw: none of its inputs is
   // read again.
   if (had != null &&
+      had.skinHolds(f, d) &&
       had.sameSwaps(d.agent.textures) &&
       had.passBits == passBits &&
       had.agentFrame != null &&
@@ -100,6 +101,7 @@ DrawPlan? meshDrawPlan(
   // without making a new set.
   if (had != null &&
       identical(had.inputs.choice, choice) &&
+      had.skinHolds(f, d) &&
       had.inputs.matches(
         f,
         d,
@@ -402,6 +404,7 @@ DrawPlan _newMeshDrawPlan(
       objectVersion,
       roles,
       skinned,
+      skinned ? skinnedBase(f, d) : -1,
       w.length == warnings ? const [] : w.sublist(warnings),
     );
   }

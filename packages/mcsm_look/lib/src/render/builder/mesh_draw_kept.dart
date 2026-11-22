@@ -421,6 +421,7 @@ final class _Kept {
     this.objectVersion,
     this.roles,
     this.skinned,
+    this.skinBase,
     this.warnings,
   );
   final DrawPlan plan;
@@ -433,6 +434,17 @@ final class _Kept {
   final int objectVersion;
   final int roles;
   final bool skinned;
+
+  /// The place in the skinning output its streams read ([skinnedBase]).
+  final int skinBase;
+
+  /// Whether its streams read the place this frame skins its mesh at: an
+  /// agent that stays when one with a place left (a scene's close) has its
+  /// meshes placed anew, and a draw kept from before read what the batch
+  /// writes there no more (another mesh's vertices, or none past the
+  /// output's end: Ep205 #34, Petra's mouth meshes not drawn).
+  bool skinHolds(BuildFrame f, MeshDraw d) =>
+      !skinned || skinnedBase(f, d) == skinBase;
 
   /// The agent's frame, texture swaps (and their version) and the pass
   /// bits the draw was last made or checked under ([_agentFrame]).

@@ -44,7 +44,8 @@ void agentRows(
   if (had != null &&
       first.agent.textures == null &&
       identical(had.frame, _agentFrame(f, first)) &&
-      _sameDraws(had.draws, draws)) {
+      _sameDraws(had.draws, draws) &&
+      _skinHolds(f, had.registers)) {
     for (final (k, d) in had.registers) {
       k.again(f, d);
     }
@@ -87,6 +88,16 @@ void agentRows(
   ids.addAll(rowIds);
   out.addAll(plans);
   rowDraws?.addAll(drawn);
+}
+
+/// Whether every skinned draw in [registers] reads its mesh's place in this
+/// frame's skinning ([_Kept.skinHolds]).
+bool _skinHolds(BuildFrame f, List<(_Kept, MeshDraw)> registers) {
+  for (var i = 0; i < registers.length; i++) {
+    final (k, d) = registers[i];
+    if (!k.skinHolds(f, d)) return false;
+  }
+  return true;
 }
 
 bool _sameDraws(List<MeshDraw> a, List<MeshDraw> b) {

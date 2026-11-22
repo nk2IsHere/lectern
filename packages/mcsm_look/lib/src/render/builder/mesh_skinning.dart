@@ -115,6 +115,13 @@ final _skinNames = <String, Map<String, (String, String)>>{};
 /// does (a kept draw's, which reads its streams no more).
 void registerSkinning(BuildFrame f, MeshDraw d) => _register(f, d);
 
+/// The place (bytes) [d]'s mesh is skinned at in this frame's output,
+/// registering it as [registerSkinning] does. A kept draw reads the place
+/// it was made with, and the batch's places start over when an agent that
+/// had one leaves the game ([forgetSkinPlaces]), so a kept draw holds only
+/// while its mesh's place is the one it was made with.
+int skinnedBase(BuildFrame f, MeshDraw d) => _register(f, d).base;
+
 _Skinned _register(BuildFrame f, MeshDraw d) {
   // The draw's own entry once it asked in this frame (the draws are kept
   // from frame to frame); else by agent and mesh name (strings the frame
