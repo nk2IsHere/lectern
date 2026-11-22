@@ -665,9 +665,13 @@ class RenderHost {
 
   /// A source-less prediction made ready and not opened within this long
   /// lapses (the game's own preload of a scene it then did not open); one
-  /// whose source closed (or hid) lapses after [_sourceGoneMs] (a switch
-  /// closes the pause menu a frame before the menu opens).
-  static const _forgetMs = 120000, _sourceGoneMs = 1500;
+  /// whose source closed (or hid) lapses after [_sourceGoneS] of game time
+  /// (a switch closes the pause menu a frame before the menu opens; the
+  /// end of an episode closes its last scene a frame before the key art
+  /// opens, which on a loaded machine took seconds of wall time, while the
+  /// game held, and gave the key art's listing back at its open).
+  static const _forgetMs = 120000;
+  static const _sourceGoneS = 1.5;
 
   /// The 3D scenes the game has open (lower-case), as the last [dropAhead]
   /// gave them.
@@ -703,28 +707,28 @@ class RenderHost {
         runner.assets.keep(p.key);
         _slot = null;
       } else if (!_holds(p)) {
-        final gone = p.gone ??= Stopwatch()..start();
-        if (gone.elapsedMilliseconds > _sourceGoneMs) {
+        final gone = p.goneAt ??= view.clock;
+        if (view.clock - gone > _sourceGoneS) {
           _giveBack(p, 'its reason went');
         }
       } else if (p.source == null &&
           (p.readyAt?.elapsedMilliseconds ?? 0) > _forgetMs) {
         _giveBack(p, 'not opened');
       } else {
-        p.gone = null;
+        p.goneAt = null;
       }
     }
     // A waiting prediction goes once its scene opened, or its source has
-    // been gone [_sourceGoneMs] (a menu's script predicts a new game the
+    // been gone [_sourceGoneS] (a menu's script predicts a new game the
     // frame before the menu's scene opens).
     _wanted.removeWhere((w) {
       if (active.contains(w.key)) return true;
       if (_holds(w)) {
-        w.gone = null;
+        w.goneAt = null;
         return false;
       }
-      final gone = w.gone ??= Stopwatch()..start();
-      return gone.elapsedMilliseconds > RenderHost._sourceGoneMs;
+      final gone = w.goneAt ??= view.clock;
+      return view.clock - gone > RenderHost._sourceGoneS;
     });
     _next();
     bool gone(String s) => !active.contains(s) && _slot?.key != s;
