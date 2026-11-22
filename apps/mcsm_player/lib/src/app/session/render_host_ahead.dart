@@ -132,6 +132,9 @@ extension _Ahead on RenderHost {
     // A copy: the list changes while the prepare awaits its shaders.
     final key = scene.toLowerCase();
     final predicted = _slot?.key == key && !_open.contains(key);
+    // An open scene never shown yet has no bit until a release asks
+    // (Assets.warmFor finds none and its loads would be the shown one's).
+    if (!predicted) _bit(key);
     runner
         .prepareSome(
           _aheadDraws.take(64).toList(),
