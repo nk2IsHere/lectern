@@ -27,9 +27,12 @@ final class MemLog {
 
   // alloc-cold: a diagnostics line now and then.
   /// The process's resident set and the decoded-audio cache (native).
-  static String get process =>
-      'rss ${ProcessInfo.currentRss >> 20} MB, pcm '
-      '${PcmCache.stats().bytes >> 20} MB';
+  static String get process {
+    final p = PcmCache.stats();
+    return 'rss ${ProcessInfo.currentRss >> 20} MB, pcm ${p.bytes >> 20} MB '
+        '(${p.entries} entries, ${p.hits} ready, ${p.misses} late, ${p.waits} '
+        'waits ${p.waitMs.toStringAsFixed(0)} ms, ${p.dropped} dropped)';
+  }
 
   // alloc-cold: a diagnostics line now and then.
   /// The census line for [census].

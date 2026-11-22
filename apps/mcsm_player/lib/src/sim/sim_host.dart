@@ -428,6 +428,7 @@ class SimHost {
       };
       if (output case final RemoteAudioSink o) o.log = warn;
       if (a.capture == null && a.preload && scene != null) {
+        PcmCache.budget = realTimePcmBudget;
         s.audioPreload = SimAudioPreload(game, audio, sceneChanged: scene)
           ..attach();
       }

@@ -12,6 +12,13 @@ import 'package:mcsm_audio_out/mcsm_audio_out.dart' show PcmCache;
 import 'package:mcsm_chore/mcsm_chore.dart' show ResourceData, ResourceKind;
 import 'package:mcsm_game/mcsm_game.dart';
 
+/// The decoded-audio cache's budget in real time (bytes): 256 MB holds what
+/// a scene of Ep203's route wants (the voice lines ahead and their music);
+/// the cache's own default, 512 MB, filled to it, a sixth of a 16 GB
+/// machine's memory. `MCSM_PCM_BUDGET=<MB>` sets another.
+final realTimePcmBudget =
+    (int.tryParse(Platform.environment['MCSM_PCM_BUDGET'] ?? '') ?? 256) << 20;
+
 class SimAudioPreload {
   SimAudioPreload(this.game, SliceAudio audio, {required this.sceneChanged})
     : _symbols = audio.symbols,
@@ -25,10 +32,17 @@ class SimAudioPreload {
   final AudioPrefetch prefetch;
   final Map<String, String> _symbols;
 
-  /// Tells the render isolate to let go of its cached sources.
+  /// Tells the mixer to let go of its sources no live sound can play (the
+  /// native mixer's bindings, the render isolate's memos).
   final void Function() sceneChanged;
 
   String? _shown;
+
+  /// Game seconds between the mixer's let-gos within one shown scene: a
+  /// source holds its cache entry while bound, so a long scene (Fred Town,
+  /// an hour) would hold every sound it played past the cache's budget.
+  static const _releaseEvery = 30.0;
+  double _releasedAt = 0;
 
   /// Starts asking: chores the preloader reaches ask for their sounds.
   void attach() {
@@ -62,9 +76,20 @@ class SimAudioPreload {
       scene(r);
     }
     final shown = _shownScene();
-    if (shown == null || shown == _shown) return;
+    final now = game.runtime.time;
+    if (shown == null || shown == _shown) {
+      // Within a scene only the mixer lets go (sounds started again bind
+      // again: a hit while the cache keeps them); the cache's generations
+      // stay the scenes'.
+      if (now - _releasedAt >= _releaseEvery || now < _releasedAt) {
+        _releasedAt = now;
+        sceneChanged();
+      }
+      return;
+    }
     final first = _shown == null;
     _shown = shown;
+    _releasedAt = now;
     if (!first) {
       _gen++;
       PcmCache.sceneChanged();
