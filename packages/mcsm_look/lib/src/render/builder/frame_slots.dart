@@ -142,10 +142,16 @@ final class FrameSlots {
     );
   }
 
+  /// [p] as published: last frame's pass while its targets, rows and draws
+  /// are the same. A pass whose targets changed with the same draws (the
+  /// main pass's glow mask, which moves off the G-buffer while motion blur
+  /// reads its motion vectors) is published anew.
   RenderPassPlan _publish(RenderPassPlan p) {
     final slot = _slotOf(p);
     final had = slot.published;
     if (had != null &&
+        _sameAttachments(had.colors, p.colors) &&
+        _sameAttachment(had.depth, p.depth) &&
         identical(had.rows, p.rows) &&
         _sameDraws(had.draws, p.draws)) {
       return had;
