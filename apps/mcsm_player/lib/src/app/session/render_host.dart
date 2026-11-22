@@ -571,7 +571,9 @@ class RenderHost {
       first ? _aheadWaiting.insert(0, key) : _aheadWaiting.add(key);
       return;
     }
-    _ahead = scene;
+    // The manifest's name: a waiting one was kept lower-cased, and the
+    // cooked scene's directory goes by the name's case.
+    _ahead = view.slice.sceneEntry(scene)?.name ?? scene;
     _aheadDraws.clear();
     _aheadListed = false;
     _aheadCount = 0;
