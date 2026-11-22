@@ -131,6 +131,7 @@ export 'src/fscene/realize/realize.dart'
         serializeScene,
         shadowCastingModeFromName;
 export 'src/fscene/realize/resource_realizer.dart' show ResourceRealizer;
+export 'src/texture/mipmap_async.dart' show MipJobThreadRole, mipJobThreadRole;
 export 'src/fscene/realize/stage.dart' show realizeStage, serializeStage;
 export 'src/fscene/realize/views.dart' show realizeViews, serializeViews;
 export 'package:scene/scene.dart' show SceneDocument;

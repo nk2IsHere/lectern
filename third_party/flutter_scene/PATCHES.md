@@ -172,11 +172,11 @@ File: `fscene/realize/resource_realizer.dart`.
 
 `scene_encoder.dart`: the opaque and translucent sorts compare doubles through `_compareDoubles` (the same order as `double.compareTo`, which takes a `num` and so boxed its argument on every comparison), and the records' `fade`/`depth` are plain fields (a `late double` field is stored boxed, so each record reset allocated). The opaque sort was the UI isolate's top allocation site (~470,000 boxed doubles a second in WildernessTile).
 
-## P22: mip-chain workers at utility QoS
+## P22: mip-chain workers in the app's background role
 
-`texture/mipmap_async.dart`: each mip-chain job runs with its pool thread at utility QoS on macOS (`pthread_set_qos_class_self_np`; the thread's class is put back after the job), so texture loads during play stay on the efficiency cores and off the sim's and the UI's.
+`texture/mipmap_async.dart` (exported from `fscene.dart`): `mipJobThreadRole`, a pair of functions the app sets before the first texture loads; each mip-chain job calls `lower` on its worker's thread before it builds and `restore` with the result after (the pool thread serves other isolates next). mcsm sets mcsm_jobs' `lowerThreadQos`/`restoreThreadQos`, so texture loads during play stay off the frame's threads: utility QoS on macOS, below normal in EcoQoS on Windows, a higher nice or `SCHED_BATCH` on Linux. Unset, the jobs run with whatever their thread has, as upstream.
 
-**P22b (2026-10-31):** not in a niced process (`getpriority(PRIO_PROCESS, 0) > 0`). Agents' unattended runs and the land gate run at nice 15; there a utility-QoS thread ranks below every other nice-15 job's default-QoS threads, and on a busy machine the realtime isolate integration test's second session waited over 120 s for its treehouse textures' mip chains (the four workers in `_downsampleColor`/`dpow`, VM-service stacks). mcsm_jobs' `lowerThreadQos` does the same (`processNiced`).
+**P22b:** a niced process keeps its threads where they are (mcsm_jobs' `processNiced`). Agents' unattended runs and the land gate run at nice 15; there a utility-QoS thread ranked below every other nice-15 job's default-QoS threads, and on a busy machine the realtime isolate integration test's second session waited over 120 s for its treehouse textures' mip chains (the four workers in `_downsampleColor`/`dpow`, VM-service stacks).
 
 ## P23: the mcsm6 engine's capabilities
 

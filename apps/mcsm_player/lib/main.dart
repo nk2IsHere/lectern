@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_scene/fscene.dart' show mipJobThreadRole;
+import 'package:mcsm_jobs/mcsm_jobs.dart' show lowerThreadQos, restoreThreadQos;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart'
     show FileAssetBundle, onMissingGlb;
 
@@ -40,6 +42,9 @@ final RandomAccessFile? _logFile = () {
 
 Future<void> main(List<String> argv) async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Texture mip chains built during play run in the background role, off
+  // the frame's threads (mcsm_jobs; flutter_scene P22).
+  mipJobThreadRole = (lower: lowerThreadQos, restore: restoreThreadQos);
   // MCSM_GPU_PASS_LOG=<file>: which pass submitted each command buffer
   // (debug/gpu_pass_log.dart), for reading a Metal System Trace.
   if (_opt(argv, 'plan-replay') case final dir?) {

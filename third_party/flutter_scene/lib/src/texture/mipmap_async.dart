@@ -3,8 +3,6 @@
 // VM where `package:flutter` (and so `dart:ui`) cannot be resolved.
 
 import 'dart:async';
-import 'dart:ffi';
-import 'dart:io' show Platform;
 import 'dart:isolate';
 import 'dart:typed_data';
 
@@ -31,6 +29,21 @@ Future<List<MipLevel>> generateMipChainAsync(
   height: height,
   content: content,
 ));
+
+/// How a mip-chain job moves its worker's thread out of the way and back
+/// (mcsm patch P22): [lower] before the job, [restore] with what it returned
+/// after.
+typedef MipJobThreadRole = ({
+  int? Function() lower,
+  void Function(int? was) restore,
+});
+
+/// The app's background role for mip-chain jobs (mcsm patch P22; mcsm sets
+/// mcsm_jobs' lowerThreadQos and restoreThreadQos, so texture loads during
+/// play stay off the frame's threads). Read when the workers start, so it
+/// is set before the first texture loads; unset, the jobs run with whatever
+/// their thread has.
+MipJobThreadRole? mipJobThreadRole;
 
 typedef _MipJob = ({
   Uint8List pixels,
@@ -88,73 +101,30 @@ class _MipWorkers {
     };
     await Isolate.spawn(
       _main,
-      (ready.sendPort, replies),
+      (ready.sendPort, replies, mipJobThreadRole),
       debugName: 'mip chains $i',
       errorsAreFatal: false,
     );
     return port.future;
   }
 
-  static void _main((SendPort, SendPort) ports) {
-    final (ready, replies) = ports;
+  static void _main((SendPort, SendPort, MipJobThreadRole?) args) {
+    final (ready, replies, role) = args;
     final jobs = RawReceivePort((Object? message) {
       final (int id, _MipJob job) = message as (int, _MipJob);
       Object result;
-      // mcsm P22: at utility QoS (macOS), on the efficiency cores while the
-      // game plays on the performance ones; the pool thread's class is put
-      // back after the job.
-      // (Unspecified can't be set back: default is what such a thread runs
-      // at, as mcsm_jobs' restoreThreadQos does.)
-      // Not in a niced process (mcsm P22b): it already runs below normal
-      // priority, and a utility-QoS thread there ranks below every other
-      // niced job's threads, so a load's mip chains starved on a busy
-      // machine.
-      final now = _niced ? null : _qosSelf?.call();
-      final was = now == null || now == _qosUtility
-          ? null
-          : (now == 0 ? _qosDefault : now);
-      if (was != null) _setQosSelf!(_qosUtility, 0);
+      // mcsm P22: in the app's background role while the chain builds, put
+      // back after (the pool thread serves other isolates next).
+      final was = role?.lower();
       try {
         result = _generateMipChain(job);
       } catch (e) {
         result = '$e';
       } finally {
-        if (was != null) _setQosSelf!(was, 0);
+        role?.restore(was);
       }
       replies.send((id, result));
     }, 'mip jobs');
     ready.send(jobs.sendPort);
-  }
-}
-
-const _qosUtility = 0x11, _qosDefault = 0x15; // QOS_CLASS_UTILITY, _DEFAULT
-
-/// Whether this process runs below normal priority (`getpriority` > 0).
-final bool _niced = (_getPriority?.call(0, 0) ?? 0) > 0; // PRIO_PROCESS, self
-
-final int Function(int, int)? _getPriority = _qosLookup(
-  () => DynamicLibrary.process()
-      .lookupFunction<Int32 Function(Int32, Uint32), int Function(int, int)>(
-        'getpriority',
-      ),
-);
-
-final int Function()? _qosSelf = _qosLookup(
-  () => DynamicLibrary.process()
-      .lookupFunction<Uint32 Function(), int Function()>('qos_class_self'),
-);
-final int Function(int, int)? _setQosSelf = _qosLookup(
-  () => DynamicLibrary.process()
-      .lookupFunction<Int32 Function(Uint32, Int32), int Function(int, int)>(
-        'pthread_set_qos_class_self_np',
-      ),
-);
-
-T? _qosLookup<T>(T Function() f) {
-  if (!Platform.isMacOS) return null;
-  try {
-    return f();
-  } on Object {
-    return null;
   }
 }
