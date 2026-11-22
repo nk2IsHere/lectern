@@ -1,6 +1,6 @@
 ---
 name: goals
-description: Open goals for mcsm — prismarine (the generic toolkit and engine, first after the episodes), the slice clean-up (branch tables, audio pools, the whole renderer merge), the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons, smooth transitions, another perf run, the editor
+description: Open goals for mcsm — prismarine (the generic toolkit and engine, first after the episodes, after a pause for design), production after it (the slice merge, a launcher and common UI, streamed assets at cuts and scene swaps), the slice clean-up (branch tables, audio pools, the whole renderer merge), the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons, smooth transitions, another perf run, the editor
 type: project
 ---
 
@@ -47,6 +47,14 @@ What is in flight right now is in [state.md](state.md).
 
 - Once every episode plays free of known issues, before anything else that waits for that point (owner, 2026-11-21): the generic parts of our Flutter work and engine, those not specific to Minecraft: Story Mode, move into their own repository, prismarine (`~/prismarine`), our game toolkit and engine.
 - What moves is decided case by case; mcsm keeps what is specific to this game and builds on prismarine.
+- Work pauses before it starts (owner, 2026-11-22): prismarine is mostly design and decisions taken with the owner, so it begins as a conversation, not as agent work.
+
+## Production, after prismarine
+
+- After prismarine (owner, 2026-11-22), everything is made production grade:
+  - the slice clean-up and the one slice for the whole game (below);
+  - a launcher and one common UI for the whole game, both seasons, plus prismarine's own UI for the debug tools;
+  - cut and scene swaps without hitches, with assets streamed in ahead of the cuts and scenes that need them rather than loaded in the switch's hold.
 
 ## Slice clean-up and restructure, before the merge
 
