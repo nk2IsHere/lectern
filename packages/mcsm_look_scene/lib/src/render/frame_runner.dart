@@ -927,10 +927,10 @@ class FrameRunner {
     return made;
   }
 
-  // Whole-buffer views, each holding its buffer (perf: a view per binding a
-  // frame).
-  final _inlineBuffers = Expando<gpu.BufferView>('S2 inline buffer');
-  final _vertexBuffers = Expando<gpu.BufferView>('S2 inline vertices');
+  // Whole-buffer views by bytes object, each holding its buffer (perf: a
+  // view per binding a frame), let go once unbound for a while.
+  final _inlineBuffers = Map<Uint8List, _InlineBuffer>.identity();
+  final _vertexBuffers = Map<Uint8List, _InlineBuffer>.identity();
 
   /// The run in which a draw's inline bytes were first bound
   /// (runner_resources.dart _drawBytes).

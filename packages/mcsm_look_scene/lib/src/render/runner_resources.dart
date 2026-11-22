@@ -294,8 +294,25 @@ extension RunnerResources on FrameRunner {
 
   /// A device buffer with [bytes], for a written buffer the plan never
   /// reads back (the host buffer is not for shader writes).
-  gpu.BufferView _inline(Uint8List bytes) => _inlineBuffers[bytes] ??=
-      _newBuffer(bytes.isEmpty ? Uint8List(16) : bytes, 'buffer.inline');
+  gpu.BufferView _inline(Uint8List bytes) {
+    final had = _inlineBuffers[bytes];
+    if (had != null) {
+      had.run = _runs;
+      return had.view;
+    }
+    return _newInline(_inlineBuffers, bytes, 'buffer.inline');
+  }
+
+  // alloc-cold: a bytes object's first use as an inline buffer.
+  gpu.BufferView _newInline(
+    Map<Uint8List, _InlineBuffer> into,
+    Uint8List bytes,
+    String tag,
+  ) {
+    final view = _newBuffer(bytes.isEmpty ? Uint8List(16) : bytes, tag);
+    into[bytes] = _InlineBuffer(view, _runs);
+    return view;
+  }
 
   // alloc-cold: a bytes object's first use as an inline buffer.
   /// A device buffer with [bytes], counted under [tag] (the census).
@@ -313,8 +330,14 @@ extension RunnerResources on FrameRunner {
 
   /// A vertex buffer with [bytes], one per bytes object (the repacked
   /// screen quad is the same object every frame).
-  gpu.BufferView _inlineVertex(Uint8List bytes) =>
-      _vertexBuffers[bytes] ??= _newBuffer(bytes, 'buffer.inlineVertex');
+  gpu.BufferView _inlineVertex(Uint8List bytes) {
+    final had = _vertexBuffers[bytes];
+    if (had != null) {
+      had.run = _runs;
+      return had.view;
+    }
+    return _newInline(_vertexBuffers, bytes, 'buffer.inlineVertex');
+  }
 
   /// [bytes] as a draw's vertices or indices: their own device buffer once
   /// the same object comes again in a later frame (the repacked screen
@@ -392,6 +415,19 @@ extension RunnerResources on FrameRunner {
       slots.removeWhere((_, s) => s.usedIn < before);
       return slots.isEmpty;
     });
+    // Inline buffers of bytes no run bound since: their buffers go now,
+    // not when a collection finds the bytes gone (each new skinning
+    // sources block, MBs, made one; they waited for the next old-space
+    // mark-sweep). A pass replayed natively keeps what it bound, and bytes
+    // bound again later make a buffer again.
+    _inlineBuffers.removeWhere(_unbound);
+    _vertexBuffers.removeWhere(_unbound);
+  }
+
+  bool _unbound(Uint8List _, _InlineBuffer b) {
+    if (b.run >= _runs - _unnamedRuns) return false;
+    b.view.buffer.mcsmRelease();
+    return true;
   }
 
   gpu.Texture _imageView(ImageRef i, {required bool array}) {
@@ -471,6 +507,13 @@ extension RunnerResources on FrameRunner {
 /// How long a plan buffer or inline texel slot may go unnamed before the
 /// runner lets it go (RunnerResources._dropUnnamed).
 const _unnamedRuns = 8;
+
+/// An inline buffer's view and the run that bound it last.
+final class _InlineBuffer {
+  _InlineBuffer(this.view, this.run);
+  final gpu.BufferView view;
+  int run;
+}
 
 final class _InlineSlot {
   Uint8List? last;
