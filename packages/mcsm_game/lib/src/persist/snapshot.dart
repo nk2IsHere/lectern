@@ -269,6 +269,10 @@ extension GameSessionSnapshots on GameSession {
         ..fillKnown(tail)
         ..finish();
     }
+    // The reverse indexes hold every chore and clip the slice let go but
+    // the collector has not taken yet: kept to the next write, they would
+    // hold them for good (rebuilt from the same still-live objects).
+    slice.snapResetKeys();
     inspect?.call(w);
     return w.takeBytes();
   }

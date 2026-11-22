@@ -246,12 +246,17 @@ class SliceIndex {
   // alloc-cold: a diagnostics line now and then.
   /// Its caches' sizes, for the player's memory census (MCSM_MEM_LOG).
   String get census =>
-      'chores ${_chores.length} (+${_looseChores.length} let go), clips '
-      '${_clips.length} (+${_looseClips.length} '
-      'let go), skeletons '
+      'chores ${_chores.length} (+${_looseChores.length} let go, '
+      '${_alive(_looseChores)} alive), clips ${_clips.length} '
+      '(+${_looseClips.length} let go, ${_alive(_looseClips)} alive), '
+      'skeletons '
       '${_skeletons.length}, agents ${_agents.length}, props ${_props.length}, '
       'records ${_records.length}, unused ${_unused.length} '
       '(${unusedBytes >> 20} MB)';
+
+  // alloc-cold: the census's count.
+  static int _alive(Map<String, WeakReference<Object>> m) =>
+      m.values.where((w) => w.target != null).length;
 
   // --- Prefetch -------------------------------------------------------------
 
