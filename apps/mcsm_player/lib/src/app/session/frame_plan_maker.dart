@@ -80,7 +80,13 @@ class FramePlanMaker implements PlanMaker {
     } else if (aspect != null) {
       builder.fitBackBuffer(aspect);
     }
-    if (view.slice.agentEpoch != _agentEpoch) _agentsChanged();
+    if (view.slice.agentEpoch != _agentEpoch) {
+      final sw = Stopwatch()..start();
+      _agentsChanged();
+      builder.timings['agentsChanged'] = sw.elapsedMicroseconds / 1000;
+    } else {
+      builder.timings['agentsChanged'] = 0;
+    }
     source
       ..scene = view.bottomScene
       ..step = step;
