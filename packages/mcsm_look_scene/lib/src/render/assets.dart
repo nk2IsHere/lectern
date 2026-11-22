@@ -390,7 +390,9 @@ class Assets {
         final f = File('$slice/meshes/$stem.glb');
         final ahead = _takeAhead(f.path);
         s = MeshStreams.parse(ahead ?? f.readAsBytesSync());
+        gpu.GpuMemory.tag = 'buffer.mesh';
         final m = GpuMesh(s, droppedInputs);
+        gpu.GpuMemory.tag = null;
         // The GPU holds the streams now: the bytes read here go, and a
         // padded stream (GpuMesh._pad) reads the file again.
         if (_dropMeshBytes) s.dropBytes(f.readAsBytesSync);
@@ -399,7 +401,9 @@ class Assets {
         return m;
       }
     }
+    gpu.GpuMemory.tag = 'buffer.mesh';
     final m = GpuMesh(s, droppedInputs);
+    gpu.GpuMemory.tag = null;
     loadMs += sw.elapsedMicroseconds / 1000;
     _slow('mesh $stem', sw, 0);
     return m;
@@ -623,7 +627,12 @@ class GpuMesh {
       out[v * 4 + 3] = 1;
     }
     streams.dropBytes();
-    return gpu.gpuContext.createDeviceBufferWithCopy(ByteData.sublistView(out));
+    gpu.GpuMemory.tag = 'buffer.mesh';
+    final b = gpu.gpuContext.createDeviceBufferWithCopy(
+      ByteData.sublistView(out),
+    );
+    gpu.GpuMemory.tag = null;
+    return b;
   }
 
   static gpu.VertexFormat _vertexFormat(String f) => switch (f) {

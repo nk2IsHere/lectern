@@ -43,10 +43,12 @@ class UniformRing {
     var at = (_offset + align - 1) ~/ align * align;
     final list = _blocks[_frame];
     if (n > _blockBytes) {
+      gpu.GpuMemory.tag = 'buffer.ringLarge';
       final own = gpu.gpuContext.createDeviceBuffer(
         gpu.StorageMode.hostVisible,
         n,
       )..overwrite(ByteData.sublistView(bytes));
+      gpu.GpuMemory.tag = null;
       return gpu.BufferView(own, offsetInBytes: 0, lengthInBytes: n);
     }
     if (list.isEmpty || at + n > _blockBytes) {
@@ -54,12 +56,14 @@ class UniformRing {
       at = 0;
     }
     while (list.length <= _block) {
+      gpu.GpuMemory.tag = 'buffer.ring';
       list.add(
         gpu.gpuContext.createDeviceBuffer(
           gpu.StorageMode.hostVisible,
           _blockBytes,
         ),
       );
+      gpu.GpuMemory.tag = null;
     }
     while (_staging.length <= _block) {
       _staging.add(Uint8List(_blockBytes));
@@ -127,12 +131,14 @@ class BlockStore {
     }
     var at = (_offset + _align - 1) ~/ _align * _align;
     if (_arenas.isEmpty || at + n > _arenaBytes) {
+      gpu.GpuMemory.tag = 'buffer.store';
       _arenas.add(
         gpu.gpuContext.createDeviceBuffer(
           gpu.StorageMode.hostVisible,
           _arenaBytes,
         ),
       );
+      gpu.GpuMemory.tag = null;
       _staging.add(Uint8List(_arenaBytes));
       _from.add(0);
       _to.add(0);

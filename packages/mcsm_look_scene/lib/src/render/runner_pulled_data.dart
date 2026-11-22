@@ -158,9 +158,11 @@ class _CookedSceneGpu {
       read ?? File('$dir/${scene.pools[i].file}').readAsBytesSync(),
     );
     gpu.BufferView view(Uint8List b) {
+      gpu.GpuMemory.tag = 'buffer.pulledPool';
       final buf = gpu.gpuContext.createDeviceBufferWithCopy(
         ByteData.sublistView(b.isEmpty ? Uint8List(16) : b),
       );
+      gpu.GpuMemory.tag = null;
       return gpu.BufferView(
         buf,
         offsetInBytes: 0,

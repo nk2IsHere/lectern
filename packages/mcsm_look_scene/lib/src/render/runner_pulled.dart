@@ -223,10 +223,12 @@ class _PulledFrameBuffers {
     var b = _of(kind);
     final want = length < 16 ? 16 : length;
     if (b == null || b.sizeInBytes < want) {
+      gpu.GpuMemory.tag = 'buffer.pulledRows';
       b = gpu.gpuContext.createDeviceBuffer(
         gpu.StorageMode.hostVisible,
         want * 2,
       );
+      gpu.GpuMemory.tag = null;
       _setOf(kind, b);
     }
     b.overwrite(ByteData.sublistView(bytes, 0, length));
@@ -604,10 +606,12 @@ extension _RunnerPulled on FrameRunner {
     var clusters = slot.clusters;
     // A bucket's view is rounded up to 256 bytes past its last cluster.
     if (clusters == null || clusters.sizeInBytes < clusterBytes + 256) {
+      gpu.GpuMemory.tag = 'buffer.pulledRows';
       clusters = slot.clusters = gpu.gpuContext.createDeviceBuffer(
         gpu.StorageMode.devicePrivate,
         clusterBytes * 2 + 256,
       );
+      gpu.GpuMemory.tag = null;
     }
     final materialView = slot.put(
       _PulledFrameBuffers.materialsKind,

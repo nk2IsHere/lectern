@@ -348,6 +348,7 @@ class FrameRunner {
       final spec = plan.buffers[name]!;
       if (_bufferSizes[name] != spec.size) {
         _bufferGen++;
+        gpu.GpuMemory.tag = 'buffer.plan';
         _buffers[name] = [
           for (var i = 0; i < 3; i++)
             gpu.gpuContext.createDeviceBuffer(
@@ -355,6 +356,7 @@ class FrameRunner {
               spec.size,
             ),
         ];
+        gpu.GpuMemory.tag = null;
         _bufferSizes[name] = spec.size;
       }
       _bufferRun[name] = _runs;
