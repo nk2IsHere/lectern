@@ -18,8 +18,11 @@ Future<void> runPlanReplay(
   String slice, {
   required void Function(String) log,
 }) async {
+  // S1's programs are cooked into the slice's `cooked/` (plan_maker.dart).
   final index =
-      ShaderIndex.load(slice) ?? (throw StateError('$slice has no shaders/'));
+      ShaderIndex.load(slice) ??
+      ShaderIndex.load('$slice/cooked') ??
+      (throw StateError('$slice has no shaders/'));
   final blobs = <String, Uint8List>{}, byContent = <String, Uint8List>{};
   final plan = planFromJson(
     jsonDecode(File('$dir/plan.json').readAsStringSync())
