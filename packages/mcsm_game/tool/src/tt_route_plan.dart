@@ -111,6 +111,8 @@ Future<void> ttRoutePlan(List<String> args) async {
       final a? => g.textureOverridesOf(a),
       null => null,
     },
+    // The save indicator and the other screen overlays.
+    screenQuadsOf: () => g.screenOverlays.quads,
   );
   final builder = TtFrameBuilder(slice)
     // --render-pref=<key>=<value> (repeatable): of the run's render

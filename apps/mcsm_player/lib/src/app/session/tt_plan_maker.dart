@@ -53,6 +53,8 @@ class TtPlanMaker implements PlanMaker {
         final a? => view.textureOverridesOf(a),
         null => null,
       },
+      // The save indicator and the other screen overlays.
+      screenQuadsOf: () => view.screenQuads,
     )..particleEmitters = particles;
     return TtPlanMaker._(view, slice, TtFrameBuilder(slice), source, particles);
   }

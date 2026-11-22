@@ -45,6 +45,7 @@ part 'tt_outline_plan.dart';
 part 'tt_particle_plan.dart';
 part 'tt_post_plan.dart';
 part 'tt_render_textures.dart';
+part 'tt_screen_overlays.dart';
 part 'tt_shadow_plan.dart';
 part 'tt_text_plan.dart';
 part 'tt_textures.dart';
