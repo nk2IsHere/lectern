@@ -175,17 +175,16 @@ extension _WalkLua on _Walk {
           if (c.$1 > moved) moved = c.$1;
         }
         // The player's skeletons too, when the clip moves as many of their
-        // joints as of its best match's: Lua plays many `default` chores on
-        // the player (Crafting.lua's placements, `ChorePlayAndWait(chore,
-        // 100, "default", player)`), whatever rig the clip is named after.
-        // Joint counts, not shares: a smaller rig moved by the same bones
-        // has the larger share (skM1_ironGolemPrison against Jesse's for
-        // Ep203's placement clips).
+        // joints as of its best match's, and more than a root joint (which
+        // a UI arrow's one-joint rig shares with every character): Lua
+        // plays many `default` chores on the player (Crafting.lua's
+        // placements, `ChorePlayAndWait(chore, 100, "default", player)`),
+        // whatever rig the clip is named after. Joint counts, not shares: a
+        // smaller rig moved by the same bones has the larger share
+        // (skM1_ironGolemPrison against Jesse's for Ep203's placement clips).
         for (final skl in players) {
-          if (moved > 0 &&
-              !at.contains(skl) &&
-              animCover(anm, skl).$1 >= moved) {
-            at.add(skl);
+          if (moved > 1 && !at.contains(skl)) {
+            if (animCover(anm, skl).$1 >= moved) at.add(skl);
           }
         }
         for (final skl in at) {

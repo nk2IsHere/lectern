@@ -46,7 +46,7 @@ void main() {
       ).walk(
         'a.scene',
         extraRoots: ['craft.chore'],
-        animCover: cover ?? (anm, skl) => (1, 1),
+        animCover: cover ?? (anm, skl) => (2, 2),
       );
 
   Set<String?> skeletons(SliceGraph g) => {
@@ -73,6 +73,10 @@ void main() {
     (int, int) fewer(String anm, String skl) =>
         skl.contains('jesse') ? (12, 53) : (37, 45);
     expect(skeletons(walk(player: true, cover: fewer)), {'skM1_mineRival.skl'});
+    // A root joint alone (a one-joint UI rig's) is no reason.
+    expect(skeletons(walk(player: true, cover: (anm, skl) => (1, 1))), {
+      'skM1_mineRival.skl',
+    });
   });
 
   test('without a player only the name match binds it', () {
@@ -121,7 +125,7 @@ void main() {
         ).walk(
           'a.scene',
           extraRoots: ['craft.chore', 'jackCrafts.chore'],
-          animCover: (anm, skl) => (1, 1),
+          animCover: (anm, skl) => (2, 2),
         );
     expect(skeletons(g), {'skM1_jack.skl', 'skM1_jesse.skl'});
   });
@@ -156,7 +160,7 @@ void main() {
         ).walk(
           'a.scene',
           extraRoots: ['bite.chore'],
-          animCover: (anm, skl) => (1, 1),
+          animCover: (anm, skl) => (2, 2),
         );
     expect(
       {
