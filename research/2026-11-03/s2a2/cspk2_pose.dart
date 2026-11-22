@@ -7,7 +7,7 @@
 // rotations give it, against ours.
 //
 //   cd tools/mcsm && dart run ../../research/2026-11-03/s2a2/cspk2_pose.dart \
-//       <s2 install> <poses.jsonl> <png dir>
+//       <s2 install> <poses.jsonl> <png dir> [body clip]
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -16,12 +16,13 @@ import 'dart:typed_data';
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:telltale/telltale.dart';
 
-const body = 'skM1_action_jesseSpinAttackKillsZombieWithSword.anm';
+var body = 'skM1_action_jesseSpinAttackKillsZombieWithSword.anm';
 const face = 'jesse_face_moodAngryA.anm';
 
 typedef Tq = (List<double>, List<double>);
 
 void main(List<String> args) {
+  if (args.length > 3) body = args[3];
   final vfs = GameVfs.mount(GameInstall.open(args[0]), tolerant: true);
   MetaFile meta(String n) =>
       MetaFile.parse(vfs.resolve(n)!.open(), MetaTypeRegistry.s2);
