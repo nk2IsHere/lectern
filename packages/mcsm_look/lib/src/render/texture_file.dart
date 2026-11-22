@@ -37,6 +37,9 @@ class Ktx2 {
     return f.existsSync() ? _parse(f.readAsBytesSync()) : null;
   }
 
+  /// A texture file's bytes read elsewhere (a read ahead off the isolate).
+  static Ktx2 fromBytes(Uint8List bytes) => _parse(bytes);
+
   static const _formats = {
     37: 'rgba8',
     43: 'rgba8',

@@ -57,6 +57,10 @@ class LooseMap<K extends Object, V extends Object> {
 
   bool containsKey(K k) => this[k] != null;
 
+  /// Whether [k]'s value is held or alive, without asking for it (no stamp,
+  /// no revive: a look ahead, not a use).
+  bool has(K k) => _held.containsKey(k) || _loose[k]?.target != null;
+
   V? remove(K k) {
     _loose.remove(k);
     _asked.remove(k);

@@ -746,6 +746,7 @@ class RenderHost {
     _ahead = null;
     _aheadListing = _aheadPreparing = false;
     _aheadDraws.clear();
+    runner.assets.forgetAhead();
     _log(
       'ahead $scene $how: $_aheadCount draws in '
       '${_aheadClock.elapsedMilliseconds} ms; pipeline states so far '
@@ -838,6 +839,8 @@ class RenderHost {
     void prepare(List<DrawPlan> draws) {
       if (draws.isEmpty) return;
       count += draws.length;
+      // Their files read while the chunks before are made ready.
+      runner.assets.readAhead(draws);
       ready = ready.then((_) async {
         try {
           await runner.prepare(draws);
@@ -871,6 +874,7 @@ class RenderHost {
       _once('scene warm-up failed: $e\n$st');
     }
     await ready;
+    runner.assets.forgetAhead();
     final ms = sw.elapsedMicroseconds / 1000;
     onTiming?.call('load.warm', ms);
     String f(double v) => v.toStringAsFixed(1);

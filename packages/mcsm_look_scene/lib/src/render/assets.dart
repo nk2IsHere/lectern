@@ -163,8 +163,10 @@ class Assets {
     }
     if (tag case final t?) _loaded(_textureTag, key, t);
     final sw = Stopwatch()..start();
-    final file =
-        Ktx2.open(slice, stem) ?? (throw StateError('no texture $stem'));
+    final ahead = _takeAhead('$slice/textures/$stem.ktx2');
+    final file = ahead != null
+        ? Ktx2.fromBytes(ahead)
+        : Ktx2.open(slice, stem) ?? (throw StateError('no texture $stem'));
     final readUs = sw.elapsedMicroseconds;
     final side = file.info;
     final format = pixelFormat(side['rawFormat'] as String, srgb: srgb);
@@ -386,7 +388,8 @@ class Assets {
         s = shared;
       } else {
         final f = File('$slice/meshes/$stem.glb');
-        s = MeshStreams.parse(f.readAsBytesSync());
+        final ahead = _takeAhead(f.path);
+        s = MeshStreams.parse(ahead ?? f.readAsBytesSync());
         final m = GpuMesh(s, droppedInputs);
         // The GPU holds the streams now: the bytes read here go, and a
         // padded stream (GpuMesh._pad) reads the file again.
@@ -400,6 +403,98 @@ class Assets {
     loadMs += sw.elapsedMicroseconds / 1000;
     _slow('mesh $stem', sw, 0);
     return m;
+  }
+
+  /// The files of slice meshes and textures read ahead ([readAhead]) and
+  /// not taken yet, by path; the paths being read and waiting to be; their
+  /// bytes in all.
+  final _bytesAhead = <String, Uint8List>{};
+  final _readingAhead = <String>{};
+  final _aheadQueue = <String>[];
+  int _aheadBytes = 0, _aheadRunning = 0;
+
+  /// What reads ahead may hold at once, how many run at once, and how many
+  /// may wait.
+  static const _aheadMaxBytes = 192 << 20, _aheadReads = 8, _aheadWaitMax = 512;
+
+  /// The mesh and texture files [draws] will load and that are not loaded,
+  /// read off this isolate (dart:io's own threads) so their making ready
+  /// (a switch's hold, a background warm-up) finds the bytes read: a hold
+  /// made ready a scene's hundreds of files one read after the other
+  /// (Ep205's key art menu: 105 meshes 1.3 s, 92 textures 3.2 s of reads
+  /// and uploads on a machine whose disk was cold). Within
+  /// [_aheadMaxBytes]; a file never taken goes with [forgetAhead].
+  void readAhead(Iterable<DrawPlan> draws) {
+    for (final d in draws) {
+      if (_aheadQueue.length >= _aheadWaitMax) break;
+      if (d.geometry case DrawMeshGeometry(
+        :final mesh,
+      ) when !mesh.contains('#') && !_meshes.has(mesh)) {
+        _queueAhead('$slice/meshes/$mesh.glb');
+      }
+      for (final r in [d.vertexResources, d.pixelResources]) {
+        for (final t in r.textures.values) {
+          if (t case FileTexture(
+            :final stem,
+            :final srgb,
+          ) when !_textures.has('$stem|$srgb')) {
+            _queueAhead('$slice/textures/$stem.ktx2');
+          }
+        }
+      }
+    }
+    _pumpAhead();
+  }
+
+  void _queueAhead(String path) {
+    if (_bytesAhead.containsKey(path) || !_readingAhead.add(path)) return;
+    _aheadQueue.add(path);
+  }
+
+  void _pumpAhead() {
+    while (_aheadRunning < _aheadReads &&
+        _aheadBytes < _aheadMaxBytes &&
+        _aheadQueue.isNotEmpty) {
+      final path = _aheadQueue.removeAt(0);
+      // Loaded meanwhile ([_takeAhead]), or let go.
+      if (!_readingAhead.contains(path)) continue;
+      _aheadRunning++;
+      File(path)
+          .readAsBytes()
+          .then(
+            (b) {
+              if (!_readingAhead.remove(path)) return;
+              _bytesAhead[path] = b;
+              _aheadBytes += b.length;
+            },
+            onError: (Object _) {
+              _readingAhead.remove(path);
+            },
+          )
+          .whenComplete(() {
+            _aheadRunning--;
+            _pumpAhead();
+          });
+    }
+  }
+
+  /// [path]'s bytes read ahead, if they landed; a read still running is
+  /// dropped when it lands (the load reads the file itself).
+  Uint8List? _takeAhead(String path) {
+    if (_readingAhead.isEmpty && _bytesAhead.isEmpty) return null;
+    _readingAhead.remove(path);
+    final b = _bytesAhead.remove(path);
+    if (b != null) _aheadBytes -= b.length;
+    return b;
+  }
+
+  /// Lets go of every file read ahead and not taken (a warm-up ended or
+  /// given back): a later read reads the file again.
+  void forgetAhead() {
+    _bytesAhead.clear();
+    _readingAhead.clear();
+    _aheadQueue.clear();
+    _aheadBytes = 0;
   }
 
   /// S1's packed primitives by glb stem, read once per glb.
