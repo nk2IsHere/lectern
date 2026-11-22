@@ -379,6 +379,8 @@ extension RunnerResources on FrameRunner {
     final data = bytes.isEmpty ? Uint8List(16) : bytes;
     var v = at.ring[_frame];
     if (v == null || v.lengthInBytes != data.length) {
+      // This frame slot's last buffer, three runs old, goes now (G17).
+      v?.buffer.mcsmRelease();
       gpu.GpuMemory.tag = 'buffer.perInput';
       v = at.ring[_frame] = _whole(
         gpu.gpuContext.createDeviceBuffer(
