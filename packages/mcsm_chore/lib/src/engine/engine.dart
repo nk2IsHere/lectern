@@ -474,8 +474,9 @@ class ChoreEngine {
   /// SklNode hold rule; [INF] for these plain nodes).
   final _privateHeld = <String, Map<int, JointValue>>{};
 
-  /// [groupMask] per resource include and skeleton (both immutable; perf).
-  final _groupMasks = <Map<String, double>, Map<SkeletonData?, GroupMask>>{};
+  /// [groupMask] per resource include and skeleton (both immutable; perf),
+  /// on the include: a chore the slice lets go takes its masks with it.
+  final _groupMasks = Expando<Map<SkeletonData?, GroupMask>>('groupMasks');
 
   GroupMask _groupMask(Map<String, double> include, SkeletonData? sk) {
     if (include.isEmpty) return const GroupMask(false, null);
