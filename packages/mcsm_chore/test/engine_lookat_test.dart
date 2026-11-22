@@ -232,6 +232,28 @@ void main() {
       );
     });
 
+    test('a private node blends from rest by the contribution and is at '
+        'rest once its look-at ends (Lluna in tunnelTalk2_9)', () {
+      setUpLookAt(rotateHost: true);
+      final e = engine()..lookAtInput = (_, _) => Vector3(-1, 0, 1);
+      e.play('eyes.chore', priority: 100);
+      e.advance(1 / 30);
+      final c = e.playing.single.controller;
+      var s = e.evaluate()['Jesse']!;
+      final full = s.pose['head']!.rotation.y;
+      expect(full.abs(), greaterThan(0.1));
+      c.ownContribution = 0.5;
+      e.advance(1 / 30);
+      s = e.evaluate()['Jesse']!;
+      final half = s.pose['head']!.rotation.y;
+      expect(half.abs(), greaterThan(0.05));
+      expect(half.abs(), lessThan(full.abs() - 0.05));
+      c.kill();
+      e.advance(1 / 30);
+      s = e.evaluate()['Jesse']!;
+      expect(s.pose['head']!.rotation.y, closeTo(0, 1e-9));
+    });
+
     test('a Rotate Host Node look-at that fails to solve posts identity', () {
       setUpLookAt(rotateHost: true);
       Vector3? input = Vector3(-1, 0, 1);

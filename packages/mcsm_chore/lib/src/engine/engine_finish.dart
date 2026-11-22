@@ -6,13 +6,19 @@ extension ChoreEngineFinish on ChoreEngine {
   /// zero translation, so the host's local becomes (P·Q, P·T). The absolute
   /// pose (the look-at's stage-0 source, bones only) doesn't see it.
   ///
-  /// Returns the looks held after [parts] (null: none), which the caller
+  /// The node blends from its rest by the look-ats' contributions and rests
+  /// when none drives it (chore-mixing.md "Rotate Host Node").
+  ///
+  /// Returns the looks after [parts] (null: none), which the caller
   /// composes onto its pose in their order: a callback capturing the pose
   /// gave every agent a context each frame (perf).
   Map<int, JointValue>? _privateLooks(String agent, _Parts? parts) {
     final key = lowerName(agent);
     final posted = parts?.private ?? const {};
     var held = _privateHeld[key];
+    // Every node rests until its look-ats post again below (by forEach
+    // through a top-level function: perf, an iterator per agent a frame).
+    held?.forEach(_restLook);
     if (posted.isNotEmpty) {
       held ??= _privateHeld[key] = {};
       // Each held value is the map's own, written in place once made
@@ -20,11 +26,7 @@ extension ChoreEngineFinish on ChoreEngine {
       for (final j in posted.keys) {
         final entries = posted[j]!;
         final had = held[j];
-        final m = finishMix(
-          entries,
-          had ?? JointValue.identity(),
-          const JointOps(),
-        );
+        final m = finishMix(entries, _lookRest, const JointOps());
         if (had == null) {
           held[j] = JointValue(
             Quaternion.copy(m.rotation),
@@ -515,6 +517,15 @@ JointValue _into(JointValue? own, JointValue v) {
   o.translation.setFrom(v.translation);
   return o;
 }
+
+void _restLook(int j, JointValue v) {
+  v.rotation.setValues(0, 0, 0, 1);
+  v.translation.setZero();
+}
+
+/// A private look node's rest value, the base its look-ats blend from
+/// (never written: [finishMix] returns it unchanged at most).
+final _lookRest = JointValue.identity();
 
 /// [ChoreEngineFinish._finishPose]'s pose list while its held looks turn
 /// it.
