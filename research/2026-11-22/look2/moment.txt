@@ -1,0 +1,20 @@
+# A debug start (BUTTON of PROJ), then a chore of the scene played from Lua (PLAY, after READY holds and
+# SETTLE more frames) and COUNT frames stepped at 1/30 s, the back buffer every EVERY of them with the
+# chore's time, then POST's answer to post.json; the same Lua runs on the port as a drive (moment_drive.py).
+#   OUT, VMD, PROJ, BUTTON, READY, SETTLE, PLAY, COUNT, EVERY, POST: harness.dart --season=2 run moment.txt
+restart
+dt 0.033333335
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+h switch "${PROJ}"
+wait 'SubProject_GetCurrent() == "${PROJ}" and H.debug_count() > 0' 180
+debug-start ${PROJ} "${BUTTON}"
+wait '${READY}' 900
+waitframes ${SETTLE} 3000
+pause
+lua '${PLAY} return GetFrameNumber()'
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} 100000 "return GetFrameNumber(), S2LK_C and ControllerGetTime(S2LK_C) or -1"
+step ${COUNT} 0.033333335
+capture-stop
+capture-flush
+lua '${POST}' > ${OUT}/post.json
+lua 'return GetFrameNumber(), ScriptManagerGetCurrentScriptName()' > ${OUT}/end.json
