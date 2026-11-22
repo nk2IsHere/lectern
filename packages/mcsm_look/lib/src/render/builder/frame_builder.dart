@@ -253,7 +253,7 @@ class BuildFrame {
   /// the same sizes many times a frame).
   late final camerasBySize = <int, Uint8List>{};
 
-  Uint8List? _cameraRole, _sceneRole, _biasedRole;
+  Uint8List? _cameraRole, _sceneRole;
 
   /// What the mesh passes keep for this frame and ask for per draw (their
   /// caches, skinned meshes, engine textures, HBAO switch), in fields of
@@ -265,29 +265,6 @@ class BuildFrame {
   /// (meshDrawPlan's `keep`).
   Uint8List cameraRole() =>
       _cameraRole ??= context.role(viewRole('BufferCamera'), camera);
-
-  /// [camera] with its clip depth raised by 16 · 2⁻²³ of itself, by role:
-  /// a 3D scene's texts draw with a constant depth bias of 16 in the exe,
-  /// 16 steps of a 32-bit float depth's mantissa at its exponent, which
-  /// this scale gives or at most doubles, and the engine has no bias to
-  /// set (ui_text.dart, the world text state). Without it a text laid on
-  /// its page (the Admin Cabin's note) fights the page for its depth.
-  Uint8List depthBiasedCameraRole() => _biasedRole ??= context.role(
-    viewRole('BufferCamera depth biased'),
-    _depthBiased(camera),
-  );
-
-  // alloc: a frame with a world text, once.
-  static Uint8List _depthBiased(Uint8List camera) {
-    final out = Uint8List.fromList(camera);
-    // sViewProjectionMatrix first, row-major for row vectors: its third
-    // column is the clip depth (formats/s2/frame.md "BufferCamera").
-    final m = Float32List.sublistView(out, 0, 64);
-    for (var r = 0; r < 4; r++) {
-      m[r * 4 + 2] *= 1 + 16 / 8388608;
-    }
-    return out;
-  }
 
   /// [scene] by role, as the kept draws bind it.
   Uint8List sceneRole() =>

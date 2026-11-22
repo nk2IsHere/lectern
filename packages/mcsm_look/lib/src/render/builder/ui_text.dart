@@ -80,7 +80,7 @@ const _textState = DrawState(
 /// A 3D scene's text state: tested against the scene's depth (reversed,
 /// GreaterEqual) without writing it, a constant depth bias of 16 (which
 /// the engine cannot set, so its texts draw through a camera that does the
-/// bias's work, BuildFrame.depthBiasedCameraRole), blended as the UI's.
+/// bias's work, _depthBiasedCameraRole), blended as the UI's.
 /// [ORACLE2
 /// ep201 BeaconTown opening credits, cs_radarTalk_1 4.533 s: eids
 /// 2876–2886]
@@ -405,6 +405,29 @@ UiTextDraws? _textDraws(BuildFrame u, SceneAgent a, bool inScene) {
   );
 }
 
+/// [u]'s camera with its clip depth raised by 16 · 2⁻²³ of itself, by role:
+/// a 3D scene's texts draw with a constant depth bias of 16 in the exe, 16
+/// steps of a 32-bit float depth's mantissa at its exponent, which this
+/// scale gives or at most doubles, and the engine has no bias to set
+/// (the world text state). Without it a text laid on its page (the Admin
+/// Cabin's journal) fights the page for its depth.
+Uint8List _depthBiasedCameraRole(BuildFrame u) => _biasedRoles[u] ??= u.context
+    .role(u.viewRole('BufferCamera depth biased'), _depthBiased(u.camera));
+
+final _biasedRoles = Expando<Uint8List>('world text camera');
+
+// alloc: a frame with a world text, once.
+Uint8List _depthBiased(Uint8List camera) {
+  final out = Uint8List.fromList(camera);
+  // sViewProjectionMatrix first, row-major for row vectors: its third
+  // column is the clip depth (formats/s2/frame.md "BufferCamera").
+  final m = Float32List.sublistView(out, 0, 64);
+  for (var r = 0; r < 4; r++) {
+    m[r * 4 + 2] *= 1 + 16 / 8388608;
+  }
+  return out;
+}
+
 DrawPlan _kept(BuildFrame u, DrawPlan d) =>
     u.context.screens?.kept(d.label, 0, d, u.context.frameBlocks) ?? d;
 
@@ -460,7 +483,7 @@ DrawPlan _kept(BuildFrame u, DrawPlan d) =>
       ..[13] = ay
       ..[14] = az
       ..[15] = 1;
-    return (m, biased ? u.depthBiasedCameraRole() : u.cameraRole(), cw);
+    return (m, biased ? _depthBiasedCameraRole(u) : u.cameraRole(), cw);
   }
   if (cw <= 1e-6) return null;
   // The reference screen's height holds; its width follows the view's
