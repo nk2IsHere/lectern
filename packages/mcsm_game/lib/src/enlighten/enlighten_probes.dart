@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_enlighten/mcsm_enlighten.dart';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
+import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../look/drawn_agents.dart';
 
@@ -29,6 +30,36 @@ final class EnlightenProbeLit {
 }
 
 final _point = Float64List(3);
+
+/// [lits] into a snapshot: per agent, in name order, the point it was last
+/// located at, the lookup (its tetrahedron, the walk's next start, and the
+/// weights) and the SH kept, whose file part moves only past 1e-6; a
+/// restored session's lookups then walk from where the original's were.
+void snapWriteProbes(SnapWriter w, Map<String, EnlightenProbeLit> lits) {
+  final names = lits.keys.toList()..sort();
+  w.int_(names.length);
+  for (final n in names) {
+    final l = lits[n]!;
+    w
+      ..str(n)
+      ..boolean(l.located)
+      ..doubles(l.last)
+      ..bytes(l.lookup.state)
+      ..doubles(l.sh);
+  }
+}
+
+/// The lookups [snapWriteProbes] wrote, each taken again on its next draw.
+Map<String, EnlightenProbeLit> snapReadProbes(SnapReader r) {
+  final out = <String, EnlightenProbeLit>{};
+  for (var n = r.int_(); n > 0; n--) {
+    final l = out[r.str()] = EnlightenProbeLit()..located = r.boolean();
+    l.last.setAll(0, r.doubles());
+    l.lookup.state = r.bytes();
+    l.sh.setAll(0, r.doubles());
+  }
+  return out;
+}
 
 // alloc-cold: once per probe-lit agent of a scene
 EnlightenProbeLit _newLit(Map<String, EnlightenProbeLit> lits, String agent) =>

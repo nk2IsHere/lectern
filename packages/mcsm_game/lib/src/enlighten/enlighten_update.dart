@@ -114,7 +114,16 @@ class EnlightenUpdate {
   /// Restored states (solver bytes, material table state) for scenes whose
   /// solver isn't open yet, by lower-cased scene name.
   final _pending =
-      <String, (String, Uint8List, EnlightenMaterials, EnlightenDusters)>{};
+      <
+        String,
+        (
+          String,
+          Uint8List,
+          EnlightenMaterials,
+          EnlightenDusters,
+          Map<String, EnlightenProbeLit>,
+        )
+      >{};
 
   /// The scenes with Enlighten data now open, in open order.
   Iterable<EnlightenLive> get live => _live.values;
@@ -168,13 +177,15 @@ class EnlightenUpdate {
       } else {
         var m = EnlightenMaterials.load(dir);
         var d = EnlightenDusters();
-        if (_pending.remove(sc.nameLower)
-            case (_, final b, final pm, final pd)?) {
+        final restored = _pending.remove(sc.nameLower);
+        if (restored case (_, final b, final pm, final pd, _)?) {
           s.loadState(b);
           m = pm;
           d = pd;
         }
-        _live[sc] = EnlightenLive(sc, s, m, d)..probeFile = _probeFile(dir);
+        final l = _live[sc] = EnlightenLive(sc, s, m, d)
+          ..probeFile = _probeFile(dir);
+        if (restored != null) l.probes.addAll(restored.$5);
       }
     }
   }
@@ -361,7 +372,8 @@ class EnlightenUpdate {
   /// scene's solver state (each system's bounce, input lighting, last
   /// output and dynamic materials: formats/s2/enlighten.md "The per-frame
   /// maths", "Materials") with what its material instances have queued and
-  /// its duster requests and visibility, so
+  /// its duster requests and visibility and its probe-lit agents' lookups,
+  /// so
   /// a restored session's next frames are the bits the original's were.
   void snapWrite(SnapWriter w) {
     w
@@ -376,6 +388,7 @@ class EnlightenUpdate {
         ..bytes(l.solver.saveState());
       l.materials.snapWrite(w);
       l.dusters.snapWrite(w);
+      snapWriteProbes(w, l.probes);
     }
     // States restored for scenes whose solver hasn't opened yet (a session
     // snapshotted again before its first frame writes what it read).
@@ -386,6 +399,7 @@ class EnlightenUpdate {
         ..bytes(value.$2);
       value.$3.snapWrite(w);
       value.$4.snapWrite(w);
+      snapWriteProbes(w, value.$5);
     }
   }
 
@@ -401,11 +415,19 @@ class EnlightenUpdate {
       final live = _live.values.where((l) => l.scene.nameLower == name);
       if (live.isEmpty) {
         final m = EnlightenMaterials.load(_dir(scene))..snapRead(r);
-        _pending[name] = (scene, b, m, EnlightenDusters()..snapRead(r));
+        final d = EnlightenDusters()..snapRead(r);
+        _pending[name] = (scene, b, m, d, snapReadProbes(r));
       } else {
-        live.first.solver.loadState(b);
-        live.first.materials.snapRead(r);
-        live.first.dusters.snapRead(r);
+        final l = live.first;
+        l.solver.loadState(b);
+        l.materials.snapRead(r);
+        l.dusters.snapRead(r);
+        for (final p in l.probes.values) {
+          p.dispose();
+        }
+        l.probes
+          ..clear()
+          ..addAll(snapReadProbes(r));
       }
     }
   }
