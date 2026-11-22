@@ -212,6 +212,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | Id | Kind | Where | What |
 |---|---|---|---|
 | [Q-ep204-admin-cabin-radar-sit-snap](Q-ep204-admin-cabin-radar-sit-snap.md) | faithful | Ep204 adv_underneathAdminCabin, env_underneathAdminCabin_use_radarExterior_2 at the end of env_underneathAdminCabin_bg_groupDisperses_1 | Radar's seated body turns 5° in one frame while Jesse talks to him outside the Admin Cabin |
+| [Q-ep204-magma-golem-no-hit-reaction](Q-ep204-magma-golem-no-hit-reaction.md) | faithful | Ep204 adv_underneathRomeoChallenge, stage 1's fight (IronGolemMagma1) | The magma golem in the Romeo challenge's first stage shows nothing when Jesse's sword hits it |
 | [Q-ep204-next-time-on-temple-mix](Q-ep204-next-time-on-temple-mix.md) | faithful | Ep204 adv_nextTimeOnMC204, env_nextTimeOn_cs_nextTimeOn_1 | Next Time On's music and sounds sound muffled |
 
 ## ep205
