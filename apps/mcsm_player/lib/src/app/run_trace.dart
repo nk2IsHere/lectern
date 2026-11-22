@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_gpu/gpu.dart' show GpuMemory;
+import 'package:flutter_gpu/gpu.dart'
+    show GpuMemory, mcsmHeap, mcsmOldSpaceSupported;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart' show PcmCache;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -132,8 +133,8 @@ class RunTrace {
   /// where the OS gives one (macOS: what Activity Monitor shows, swapped
   /// and compressed pages and the GPU's allocations included), the
   /// textures and buffers made through Flutter GPU that are alive or not
-  /// yet finalized, and the decoded-audio cache. A few system calls once
-  /// a second.
+  /// yet finalized, the decoded-audio cache and the Dart VM's old space. A
+  /// few system calls once a second.
   void _memory(JsonLineWriter w) {
     // alloc: once a second (an RSS past 1 GB is a boxed integer)
     final rss = ProcessInfo.currentRss;
@@ -151,8 +152,17 @@ class RunTrace {
       ..key('gpu')
       ..integer(GpuMemory.totalBytes >> 20)
       ..key('pcm')
-      ..integer(_pcmBytes() >> 20)
-      ..endObject();
+      ..integer(_pcmBytes() >> 20);
+    // The Dart VM's old space, used and capacity, on an engine that gives
+    // them (mcsm12): its pages are kept until a compaction.
+    if (mcsmOldSpaceSupported) {
+      w
+        ..key('old')
+        ..integer(mcsmHeap(0) >> 20)
+        ..key('oldCap')
+        ..integer(mcsmHeap(1) >> 20);
+    }
+    w.endObject();
   }
 
   /// The decoded-audio cache's bytes (native memory, held to its budget);

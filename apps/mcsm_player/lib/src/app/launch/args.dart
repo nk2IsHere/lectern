@@ -12,7 +12,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -51,6 +51,7 @@ class PlayerArgs {
     this.prewarm = false,
     this.gcPaced = true,
     this.gcIdle = (16, 64),
+    this.gcCompact = 256,
     this.pace,
     this.audioMuted = false,
     this.mixer = 'native',
@@ -131,6 +132,11 @@ class PlayerArgs {
   /// once new space holds MIN and the VM expects it to fit the time left,
   /// or holds MAX (gc_pacing.dart). Null: none.
   final (int, int)? gcIdle;
+
+  /// `--gc-compact=<MB>|off` (default 256): on an engine that has it, a
+  /// scene switch's hold compacts the VM's old space once its pages hold
+  /// this much free (gc_pacing.dart `switchHold`). Null: never.
+  final int? gcCompact;
 
   /// `--pace=auto|display|<2-4>`: the game steps on every display frame
   /// (`display`, 1), on every n-th, or (`auto`, the default, null) at the
@@ -348,6 +354,7 @@ class PlayerArgs {
         'prewarm',
         'gc',
         'gc-idle',
+        'gc-compact',
         'pace',
         'render-scale',
         'render-quality',
@@ -593,6 +600,14 @@ class PlayerArgs {
         final v => throw UsageError('--gc wants paced or vm, got "$v"'),
       },
       gcIdle: _gcIdle(opts['gc-idle']),
+      gcCompact: switch (opts['gc-compact']) {
+        null => 256,
+        'off' => null,
+        final v => switch (int.tryParse(v)) {
+          final n? when n >= 0 => n,
+          _ => throw UsageError('--gc-compact wants <MB> or off, got "$v"'),
+        },
+      },
       pace: _pace(opts['pace']),
       autopilotPad: opts['autopilot'] == 'pad',
       inputDeviceGiven: opts['input-device'] != null,

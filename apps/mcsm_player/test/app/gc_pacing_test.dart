@@ -71,4 +71,47 @@ void main() {
       ..idlePoint();
     expect(asked, 0);
   });
+
+  test('a switch\'s hold compacts once the old space holds the free bytes '
+      'asked for, and only then', () {
+    var used = 900, capacity = 1000;
+    final asked = <int>[];
+    final reported = <(int, int)>[];
+    final gc = GcPacing(
+      enabled: true,
+      oldSpace: (request) {
+        asked.add(request);
+        capacity = used;
+        return 2;
+      },
+      heap: (which) => switch (which) {
+        0 => used,
+        1 => capacity,
+        _ => -1,
+      },
+      compactFreeBytes: 200,
+      onCompact: (ms, before, after) => reported.add((before, after)),
+    );
+    gc.switchHold();
+    expect(asked, isEmpty);
+    used = 700;
+    gc.switchHold();
+    expect(asked, [2]);
+    expect(reported, [(1000, 700)]);
+    expect(gc.compactions, 1);
+    // Compacted: nothing free left to give back.
+    gc.switchHold();
+    expect(asked, [2]);
+  });
+
+  test('no compaction without the engine\'s calls or when off', () {
+    var asked = 0;
+    GcPacing(enabled: true, compactFreeBytes: 0).switchHold();
+    GcPacing(
+      enabled: true,
+      oldSpace: (_) => ++asked,
+      heap: (which) => which == 1 ? 1000 : 0,
+    ).switchHold();
+    expect(asked, 0);
+  });
 }

@@ -261,6 +261,11 @@ class Session {
   /// binding, look.
   void Function(String section, double ms)? onTiming;
 
+  /// A scene switch's hold, after the new scene's warm-up and before its
+  /// first picture is painted (the screen holds the last one): the VM's
+  /// old space may be compacted here (GcPacing.switchHold).
+  void Function()? onSwitchHold;
+
   /// Fast-forwards the game's logic to [target] along [route] or the
   /// script; the audio bridge and particles resume
   /// from the state it reaches.

@@ -24,6 +24,10 @@ class GcPacing {
     this.idleMinBytes = 16 << 20,
     this.idleMaxBytes = 64 << 20,
     this.onIdle,
+    this.oldSpace,
+    this.heap,
+    this.compactFreeBytes,
+    this.onCompact,
   });
 
   final bool enabled;
@@ -51,8 +55,53 @@ class GcPacing {
   /// given, in ms (the profile).
   final void Function(int ran, double ms, double budgetMs)? onIdle;
 
+  /// Old-space work now (flutter_gpu `mcsmOldSpace`: 2 compacts); null on
+  /// an engine without it.
+  final int Function(int request)? oldSpace;
+
+  /// The heap's figures (flutter_gpu `mcsmHeap`: 0 old space used, 1 its
+  /// capacity, in bytes); null on an engine without it.
+  final int Function(int which)? heap;
+
+  /// The old space's free bytes (capacity less use) from which a scene
+  /// switch's hold compacts it; null: never.
+  final int? compactFreeBytes;
+
+  /// A compaction: its time in ms and the old space's capacity before and
+  /// after, in bytes (the log and the profile).
+  final void Function(double ms, int capacityBefore, int capacityAfter)?
+  onCompact;
+
   final _clock = Stopwatch()..start();
   int _frameStartUs = 0;
+
+  /// Compactions run (diagnostics, the run log).
+  int compactions = 0;
+
+  /// A scene switch's hold: the new scene's first picture is not painted
+  /// yet and the screen holds the last one, as the exe's blocking scene
+  /// load holds it. The VM's old space gives pages back only when
+  /// compacted (its sweeps leave the pages fragmented: over Ep205's
+  /// playtest route its capacity grew 1.6 → 3.4 GB for 1.25 → 1.95 GB
+  /// live), so when its pages hold [compactFreeBytes] free or more, it is
+  /// compacted here, every isolate of the group stopped; at a switch the
+  /// closed scene's objects are garbage too. Whether the game's state
+  /// changes: never (collections move objects, not values).
+  void switchHold() {
+    final oldSpace = this.oldSpace, heap = this.heap;
+    final min = compactFreeBytes;
+    if (oldSpace == null || heap == null || min == null) return;
+    final capacity = heap(1), used = heap(0);
+    if (capacity < 0 || capacity - used < min) return;
+    final t0 = _clock.elapsedMicroseconds;
+    if (oldSpace(2) & 2 == 0) return;
+    compactions++;
+    onCompact?.call(
+      (_clock.elapsedMicroseconds - t0) / 1000,
+      capacity,
+      heap(1),
+    );
+  }
 
   /// Idle points that collected (diagnostics, the run log).
   int idleCollections = 0;

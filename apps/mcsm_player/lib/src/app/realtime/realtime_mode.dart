@@ -9,7 +9,13 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_gpu/gpu.dart'
-    show GpuMemory, mcsmGcIdle, mcsmGcIdleSupported;
+    show
+        GpuMemory,
+        mcsmGcIdle,
+        mcsmGcIdleSupported,
+        mcsmHeap,
+        mcsmOldSpace,
+        mcsmOldSpaceSupported;
 import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/frame_transients.dart'
@@ -80,6 +86,7 @@ class PlayerApp extends StatefulWidget {
     this.inputDevice = InputDevice.auto,
     this.gcPaced = false,
     this.gcIdle,
+    this.gcCompact,
     this.pace,
   });
   final Session session;
@@ -90,6 +97,10 @@ class PlayerApp extends StatefulWidget {
   /// `--gc-idle`: the idle point's young collection, from and at most this
   /// much new space in use (MB); null: none.
   final (int, int)? gcIdle;
+
+  /// `--gc-compact`: a switch's hold compacts the old space once its pages
+  /// hold this much free (MB); null: never.
+  final int? gcCompact;
 
   /// `--pace`: null picks the rate (FramePace), 1 steps every display
   /// frame, 2 to 4 every n-th.
@@ -173,6 +184,19 @@ class _PlayerAppState extends State<PlayerApp>
       _section('gc.idle', ms);
       _section('gc.idleBudget', budgetMs);
       if (ran & 4 != 0) _section('count.gc.finalize', 1);
+    },
+    oldSpace: mcsmOldSpaceSupported ? mcsmOldSpace : null,
+    heap: mcsmOldSpaceSupported ? mcsmHeap : null,
+    compactFreeBytes: switch (widget.gcCompact) {
+      final mb? => mb << 20,
+      null => null,
+    },
+    onCompact: (ms, before, after) {
+      _section('gc.compact', ms);
+      widget.log?.call(
+        'old space compacted at a switch: ${ms.toStringAsFixed(0)} ms, '
+        'capacity ${before >> 20} → ${after >> 20} MB',
+      );
     },
   );
 
@@ -475,6 +499,7 @@ class _PlayerAppState extends State<PlayerApp>
       s.renderer?.paceToFrames();
     }
     s.renderer?.onRecorded = _gc.idlePoint;
+    s.onSwitchHold = _gc.switchHold;
     widget.debug.simInline = s.sim.inline;
     widget.debug.measureLag(_panel);
     if (_trace case final t?) {
@@ -761,6 +786,7 @@ class _PlayerAppState extends State<PlayerApp>
     SchedulerBinding.instance.removeTimingsCallback(_timings);
     widget.session.onPhases = null;
     widget.session.onTiming = null;
+    widget.session.onSwitchHold = null;
     _gameFocus.dispose();
     _windowChannel.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
