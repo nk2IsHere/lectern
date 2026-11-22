@@ -40,6 +40,7 @@ final class EngineRules {
     required this.moverAdditiveMasks,
     required this.transientUnderPersistent,
     required this.cutsTakeOwnerRules,
+    required this.skeletonsKeepMeshJoints,
   });
 
   /// Controllers step their time in float (Controller.advance's
@@ -242,6 +243,12 @@ final class EngineRules {
   /// cs_oxbloodReturns_20]. GameApp.exe is not traced.
   final bool cutsTakeOwnerRules;
 
+  /// An agent's run-time skeleton keeps only the joints its meshes name and
+  /// their ancestors; no clip, chore pose or look-at moves the others, which
+  /// keep their rest transforms (the wrists that props hang from, the
+  /// heels): formats/s2/frame.md "Skeletons keep their meshes' joints".
+  final bool skeletonsKeepMeshJoints;
+
   /// GameApp.exe's engine (S1).
   static const gameApp = EngineRules._(
     floatControllerClock: false,
@@ -279,6 +286,7 @@ final class EngineRules {
     moverAdditiveMasks: false,
     transientUnderPersistent: false,
     cutsTakeOwnerRules: false,
+    skeletonsKeepMeshJoints: false,
   );
 
   /// Minecraft2.exe's engine (S2).
@@ -319,5 +327,6 @@ final class EngineRules {
     moverAdditiveMasks: true,
     transientUnderPersistent: true,
     cutsTakeOwnerRules: true,
+    skeletonsKeepMeshJoints: true,
   );
 }

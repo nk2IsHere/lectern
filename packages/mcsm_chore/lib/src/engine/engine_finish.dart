@@ -153,14 +153,20 @@ extension ChoreEngineFinish on ChoreEngine {
       final posed = current.posedList(n), absolutes = current.absoluteList(n);
       final lastP = current.lastPosed, lastA = current.lastAbsolute;
       final kept = hold && lastP.length == n && lastA.length == n;
+      final meshJoints = _meshJointsOf(agent, sk);
       for (var j = 0; j < n; j++) {
-        final base = values[j] ?? sk.joints[j].rest;
+        // A joint the run-time skeleton leaves out stands at rest.
+        final base = meshJoints != null && !meshJoints[j]
+            ? sk.joints[j].rest
+            : values[j] ?? sk.joints[j].rest;
         if (hold && j > 0) {
           posed[j] = kept ? lastP[j] : base;
           absolutes[j] = kept ? lastA[j] : base;
           continue;
         }
-        if (js == null || !js.has(j)) {
+        if (js == null ||
+            !js.has(j) ||
+            (meshJoints != null && !meshJoints[j])) {
           posed[j] = absolutes[j] = values[j] = base;
           continue;
         }
@@ -200,8 +206,9 @@ extension ChoreEngineFinish on ChoreEngine {
         // By forEach through a top-level function (perf: an iterator per
         // agent a frame).
         _lookPosed = posed;
+        _lookKept = meshJoints;
         held.forEach(_turnPosed);
-        _lookPosed = null;
+        _lookPosed = _lookKept = null;
       }
       if (hold) {
         current
@@ -222,9 +229,14 @@ extension ChoreEngineFinish on ChoreEngine {
       final p0 = <String, JointValue>{}, a0 = <String, JointValue>{};
       final js = parts?.joints;
       final f = _frame;
+      final meshJoints = _meshJointsOf(agent, sk);
       for (final (j, joint) in sk.joints.indexed) {
-        final base = current[joint.name] ?? joint.rest;
-        if (js == null || !js.has(j)) {
+        final base = meshJoints != null && !meshJoints[j]
+            ? joint.rest
+            : current[joint.name] ?? joint.rest;
+        if (js == null ||
+            !js.has(j) ||
+            (meshJoints != null && !meshJoints[j])) {
           p0[joint.name] = a0[joint.name] = current[joint.name] = base;
           continue;
         }
@@ -248,7 +260,7 @@ extension ChoreEngineFinish on ChoreEngine {
       }
       if (_privateLooks(agent, parts) case final held?) {
         for (final MapEntry(key: j, value: p) in held.entries) {
-          if (!_turns(p)) continue;
+          if (!_turns(p) || (meshJoints != null && !meshJoints[j])) continue;
           final name = sk.joints[j].name;
           if (p0[name] case final v?) p0[name] = ChoreEngine._compose(p, v);
         }
@@ -274,6 +286,14 @@ extension ChoreEngineFinish on ChoreEngine {
         : null;
     _last[agent] = state;
     return state;
+  }
+
+  /// Per joint of [sk], whether [agent]'s run-time skeleton keeps it
+  /// ([EngineRules.skeletonsKeepMeshJoints]); null: every joint.
+  List<bool>? _meshJointsOf(String agent, SkeletonData sk) {
+    if (!rules.skeletonsKeepMeshJoints) return null;
+    final a = slice.agent(agent);
+    return a == null ? null : slice.meshJoints(a, sk);
   }
 
   /// [st] with the movers of [parts] (the Mover's mixers), updating the
@@ -500,8 +520,14 @@ JointValue _into(JointValue? own, JointValue v) {
 /// it.
 List<JointValue>? _lookPosed;
 
+/// The agent's [ChoreEngineFinish._meshJointsOf] while its held looks turn
+/// [_lookPosed]: a joint it leaves out takes no look either.
+List<bool>? _lookKept;
+
 void _turnPosed(int j, JointValue p) {
   final posed = _lookPosed!;
+  final kept = _lookKept;
+  if (kept != null && !kept[j]) return;
   if (ChoreEngineFinish._turns(p)) {
     posed[j] = ChoreEngine._compose(p, posed[j]);
   }

@@ -221,6 +221,19 @@ In order, at cs_Enter_1 = 1.0 s (frame 695) and at the first choice (frame 3969)
   - A slice without mesh bounds counts every shown agent as drawn.
 - On S2c's branch 1 the session then plays 210 footsteps against the exe's 212. 207 fall on the exe's frames: 201 of 204 for agents on screen and all 6 off screen; the 3 others (Axel at 45.0 s, Jesse at 146.2 s, Olivia at 149.1 s) are on screen, and 5 of the exe's have no match (research/2026-11-03/s2c4/footsteps.py on the live treasure-room slice; `$MCSM_DATA/evidence/sched201/footsteps/`, before skipping held frames 200 of 214). [LOCAL debug_run.dart --choose=1,1,1,1]
 
+## Skeletons keep their meshes' joints [EXE2 0x14068b002–0x14068b06a, 0x140380e30] [ORACLE2 ep203 Prison Office debug start] [LOCAL]
+
+- The CSPK2 evaluator maps each clip bone to a joint of the pose's skeleton (the pose's +0x38) by its symbol (0x140380e30, a linear search) and skips a bone that skeleton lacks (index 0xffff). [EXE2 0x14068b002–0x14068b06a]
+- That skeleton is not the agent's `Skeleton File` as stored but a run-time one that keeps only the joints the agent's meshes name in their bone lists (T3MeshData's LOD `mBones`), their mirror joints and the ancestors of either.
+  - Ep203's Jesse (`skM1_jesse201.skl`, 53 joints) poses into a 48-joint skeleton, the stored one in order without heel_L, heel_R, wrist_L, wrist_R and the jaw, the five joints none of his 44 meshes names (`data/evidence/anim3/oracle/wg2`, `sk1`: the pose's skeleton read at the evaluator's entry under gdb).
+  - JesseMale (`JesseMale.prop`, made with `AgentCreate`) poses into 50 joints: his premium armour names wrist_R, and the exe keeps wrist_L as its mirror; the heels and the jaw go (`oracle/sk3`).
+  - The skipped joints keep their rest transform under their parent: no clip, chore pose or look-at reaches them.
+- Played alone on agents made from three props, `skM1_action_jesseKillsZombieWithSword` (wrist_R keyed to a 107.6° twist at 2.5 s) turns the wrist of JesseMale and of the prismarine colossus (whose meshes name the wrists) by 107.56°, and leaves skM1_jesse201's at rest (`oracle/jo1.txt`, `research/2026-11-22/anim3/joints_oracle.sh`); on Ep203's Jesse the polish clip's constant 3.13° wrist key and the 88–108° wrist keys of three other clips leave both wrists at rest (`oracle/wr1`, `research/2026-11-22/anim3/wrist_clips.sh`).
+- Over every S2 prop with a skeleton and a mesh list, 119 of 151 leave both wrists out (every main character's, the Admin's, the golems', the giant endermen's), most leave the heels and the jaw out, and the animals leave out a dozen joints each (`research/2026-11-22/anim3/unposed_joints.dart`). [LOCAL]
+- So a prop that hangs from a wrist (Jesse's sword, the giant's QTE prompt in Ep204's Xara Town) follows the elbow and the wrist's rest offset, whatever the clip keys for the wrist.
+- Where the exe builds the run-time skeleton is not traced; the rule fits every skeleton read. [INF]
+- The port keeps the rule in the chore engine (`EngineRules.skeletonsKeepMeshJoints`, `SliceIndex.meshJoints` from the manifest entry's meshes and the converted meshes' bone lists): a joint the agent's skeleton leaves out takes its rest value and no look-at.
+
 ## Held frames [EXE2 0x1404e0df0, 0x1401278a0, 0x1401278e4–0x1401278f6, 0x140127948]
 
 - `RenderDelay(n)` (0x1404e0df0) raises the render-skip counter `[0x1410b4560]` to at least n, as S1's does ([engine-api/saves](../telltale/engine-api/saves.md) "The render-skip counter").

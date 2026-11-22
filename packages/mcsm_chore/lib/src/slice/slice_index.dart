@@ -16,6 +16,7 @@ import 'json_scan.dart';
 import 'mapped_file.dart';
 
 part 'slice_cache.dart';
+part 'slice_mesh_joints.dart';
 part 'slice_records.dart';
 part 'slice_skeletons.dart';
 part 'slice_snap.dart';
@@ -669,6 +670,11 @@ class SliceIndex {
   }
 
   final _dirIndex = <String, Map<String, String>>{};
+
+  /// [SliceIndexMeshJoints.meshJoints] per agent entry, with the skeleton it
+  /// was made for, and the meshes' bone lists by lower-cased stem.
+  final _meshJoints = Expando<(SkeletonData, List<bool>?)>('mesh joints');
+  final _meshBoneSets = <String, Set<String>>{};
 
   static String _stem(String file) {
     final dot = file.lastIndexOf('.');

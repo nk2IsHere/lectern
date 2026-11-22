@@ -224,7 +224,7 @@ In an `.anm` the value is a u32 size and that many bytes, as S1's keys.
 - Translation: f = (t − tp) · (1/(tn − tp)), T = p + f·(n − p).
 - Rotation: the same f; s = 1 if n·p ≥ 0, else −1 (0x140ca5b10); q = p·(1 − f) + n·(s·f), normalised by 1/√|q|²; the dot product and |q|² are summed x, y, z, w in order.
 - The fraction is never clamped: past a channel's last key the exe extrapolates along its last segment.
-- The value's mirror bit (controller flag 0x8000000, read at 0x14068ad37) multiplies T.x, Q.y and Q.z by −1 after evaluation, as S1's keys; bones map through the skeleton's mirror index, and a bone the skeleton lacks is skipped (0xffff).
+- The value's mirror bit (controller flag 0x8000000, read at 0x14068ad37) multiplies T.x, Q.y and Q.z by −1 after evaluation, as S1's keys; bones map through the skeleton's mirror index, and a bone the skeleton lacks is skipped (0xffff); the skeleton is the agent's run-time one, which lacks the joints no mesh of the agent names, the wrists of most characters among them ([s2/frame](../../s2/frame.md) "Skeletons keep their meshes' joints").
 - An additive value (flag 0x10000) scales T by the bone's weight and slerps Q from identity by it (0x14038e6f0), as S1's.
 - The translation scaling rule of "Animation → bone transforms" applies to the result.
 
