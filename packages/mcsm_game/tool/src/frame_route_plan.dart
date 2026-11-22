@@ -9,14 +9,9 @@
 /// `--build-from=<t>` builds every frame from t on and prints the builds'
 /// CPU time a frame (`--codec`: with the plan codec's encode and decode),
 /// after `--warm=<s>` seconds of frames built untimed (default 10);
-/// `--census=<file>` writes every shader they draw or dispatch, a line
-/// each (how many frames, its id); `--clock=<file>` each frame's game time;
-/// `--window=<w>x<h>` sizes the frame for that window as the player does.
-/// `--forget` lets go of what the builder and the frame source keep for
-/// the agents a scene's close takes out of the game before the next build,
-/// as the player's plan maker does (FramePlanMaker._agentsChanged): with
-/// `--build-from=0` the builder's state is the player's from a route's
-/// start, which a replay from a snapshot does not build.
+/// `--census=<file>` writes every shader they draw or dispatch (frames, id);
+/// `--clock=<file>` each frame's game time; `--window=<w>x<h>` sizes the
+/// frame as the player does; `--forget` lets closed scenes' agents go too.
 /// ```
 /// dart run tool/route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
@@ -400,8 +395,12 @@ String _digest(FramePlan plan) {
   return h.toUnsigned(64).toRadixString(16).padLeft(16, '0');
 }
 
-/// `--forget`: the player's plan maker's let-go at a scene's close
-/// (FramePlanMaker._agentsChanged), checked before each build.
+/// `--forget`: what the builder and the frame source keep for the agents a
+/// scene's close takes out of the game let go before the next build, as
+/// the player's plan maker does (FramePlanMaker._agentsChanged). With
+/// `--build-from=0` the builder's state is then the player's from a route's
+/// start (kept draws, the batched skinning's places), which a replay from a
+/// snapshot does not build.
 final class _Forget {
   _Forget(this.g, this.builder, this.source);
   final GameSession g;
