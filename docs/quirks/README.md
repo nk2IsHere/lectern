@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-181 entries.
+183 entries.
 
 ## ep101
 
@@ -222,9 +222,11 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep205-bedrock-growth-stages](Q-ep205-bedrock-growth-stages.md) | faithful | Ep205 adv_towerOfficeTwisted, env_towerOfficeTwisted_cs_Exit_1 from about 1 s to 8 s ("That's what I was gonna say to you--!") | The office's bedrock pops through its growth stages, several drawn at once |
 | [Q-ep205-control-center-distant-characters-pale](Q-ep205-control-center-distant-characters-pale.md) | faithful | Ep205 adv_terminalControlCenter, env_terminalControlCenter_cs_primaryTerminal_1 at about 5.0 s | Jesse, Petra and Jack on the far bridge draw pale under the bridge lights' glow |
 | [Q-ep205-crowd-colossus-eyes-drive-nothing](Q-ep205-crowd-colossus-eyes-drive-nothing.md) | faithful | Ep205 adv_towerTwisted (GenericFemale02–07, GenericMale02–08), adv_towerOfficeTwisted (BeaconPerson1–20), adv_beaconTownTwisted (BeaconPerson9–13 and 25–30, RivalPerson1), adv_terminalControlCenter (Colossus01–04, ColossusGlitch) | The crowd's and the colossi's eye and face idles drive no agent |
+| [Q-ep205-fire-blocks-flicker](Q-ep205-fire-blocks-flicker.md) | faithful | Ep205 adv_towerOfficeTwisted (the return), env_towerOfficeTwisted_return_cs_romeoFate_2 at about 4.9 s | The fire blocks on the twisted office's floor change pattern every frame |
 | [Q-ep205-freebuild-exit-no-highlight](Q-ep205-freebuild-exit-no-highlight.md) | faithful | Ep205 adv_terminalControlCenter, the control grid's free build (ui_freeBuild_backOutButton) | The free build's exit button shows no highlight under the mouse or when clicked |
 | [Q-ep205-shadow-change-after-cut](Q-ep205-shadow-change-after-cut.md) | faithful | Ep205 adv_towerOfficeTwisted, env_towerOfficeTwisted_cs_lessonNotLearned_3 at about 10.9 s ("You guys are okay!") | The floor's shadow changes shape two frames after the cut to Jesse's hand |
 | [Q-ep205-stella-coat-hem-band](Q-ep205-stella-coat-hem-band.md) | faithful | Ep205 adv_beaconTownTwisted (the return), env_beaconTownTwisted_return_cs_bedrockTree_23 at about 6.6 s ("Actually, I ended our rivalry.") | A dark band of coat-hem faces across Stella's legs at the knees |
+| [Q-ep205-sword-left-hand-after-punch](Q-ep205-sword-left-hand-after-punch.md) | faithful | Ep205 adv_terminalMontage, env_terminalMontage_cs_friendFightForReal_6 ("There's just one problem. You're not Jack!"), after amb_punchEvilSnowman_1 | After the snow golem punch Jesse holds his sword backwards in his left hand |
 
 ## anim
 
