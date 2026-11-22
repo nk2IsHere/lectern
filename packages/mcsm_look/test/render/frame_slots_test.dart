@@ -14,10 +14,10 @@ final _draw = DrawPlan(
 
 RenderPassPlan _frame(FrameSlots s, String second) {
   final roles = s.begin();
-  s.pass('main', [
-    const Attachment('hdr'),
-    Attachment(second),
-  ], null).draws.add(_draw);
+  s
+      .pass('main', [const Attachment('hdr'), Attachment(second)], null)
+      .draws
+      .add(_draw);
   return s.publish(roles).passes.single as RenderPassPlan;
 }
 
