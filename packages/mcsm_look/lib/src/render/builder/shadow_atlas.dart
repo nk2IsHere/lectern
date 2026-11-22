@@ -204,14 +204,20 @@ int localShadowResolution({
 double shadowFilterRadius(double softness, double area, double side) =>
     _f(_f(_f(_f(softness) * 0.5) * _f(side)) / ucrt.sqrtf(_f(area)));
 
-/// The moment blur a filter radius draws with: Blur1–Blur4, the radius
-/// rounded up and kept to 4 [ORACLE2 ep201 Treasure Room Intro: radius 4.5
-/// draws Blur4, first choice: 2.67 Blur3] [INF]; 0 for no radius (Shadow
-/// Softness 0: the sea temple's box lights and craft light), which is
-/// CS_EnvLightMakeEVSM_Blur0, the moments as they are in one dispatch.
-/// Blur1–4's weights divide by twice the radius: at 0 they are NaN and
-/// the map comes out empty, the light's whole reach in shadow. [INF]
-int shadowBlur(double radius) => radius > 0 ? radius.ceil().clamp(1, 4) : 0;
+/// The moment blur a filter radius draws with: Blur n weighs tap k by
+/// saturate(radius + 0.5 − k) / (2 · radius), so the taps that weigh
+/// anything reach ⌈radius − 0.5⌉ and the weights sum to 1 only from a radius
+/// of 0.5; Minecraft2.exe takes Blur1–Blur4 for those taps, kept to 4, and
+/// CS_EnvLightMakeEVSM_Blur0 (the moments as they are, in one dispatch) up
+/// to 0.5 [ORACLE2 ep201 Treasure Room Intro: radius 4.5 draws Blur4, first
+/// choice: 2.67 Blur3; ep203 Prison Maze, cs_welcomeToPrison_1 33.567 s:
+/// the action light's 0.3625 draws Blur0]. Under 0.5 Blur1's centre tap
+/// weighs more than 1 and its moments come out scaled, so a receiver in
+/// front of everything in the map shades (Ep203's Warden); at 0 (Shadow
+/// Softness 0: the sea temple's box lights and craft light) every weight is
+/// NaN and the map empty.
+int shadowBlur(double radius) =>
+    radius > 0.5 ? (radius - 0.5).ceil().clamp(1, 4) : 0;
 
 /// CS_EnvLightMakeEVSM_Blur0's groups for a map [side] wide: a texel a
 /// thread, 256 threads a group along x.
