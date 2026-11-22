@@ -591,7 +591,7 @@ class RenderHost {
   /// count (the build isolate keeps its own place in the listing).
   final _setAside = <String, (List<DrawPlan>, bool, int)>{};
 
-  /// A scene the game is about to open ([scene]: its ScenePreload, or a
+  /// A scene the game is about to open ([named]: its ScenePreload, or a
   /// scene an open scene's dialogs or scripts open next, [source]): its
   /// draws made ready over the frames as [ahead] makes an added scene's,
   /// its agents as the slice gives them until it opens
@@ -604,11 +604,13 @@ class RenderHost {
   /// waits to be made ready again after it, as does an equal one not made
   /// ready yet.
   void predict(
-    String scene, {
+    String named, {
     int rank = 3,
     String? source,
     bool shown = false,
   }) {
+    // The manifest's name: the host's and the cooked scene's files go by it.
+    final scene = view.slice.sceneEntry(named)?.name ?? named;
     final key = scene.toLowerCase();
     if (!_paced || _remote == null) return;
     // Named, whether or not it is made ready again (one seen before lists

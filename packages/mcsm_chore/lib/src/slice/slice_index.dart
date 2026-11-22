@@ -186,6 +186,15 @@ class SliceIndex {
   /// older slices) and `.fscene`.
   late final List<SliceScene> sceneList;
 
+  /// [scene]'s manifest entry whatever its case: the game and the lookahead
+  /// name scenes in any case (a dialog's scene map, a script's `kScene`),
+  /// while the slice's files keep the manifest's case, which a
+  /// case-sensitive disk (Linux) requires.
+  SliceScene? sceneEntry(String scene) => _sceneEntries[lowerName(scene)];
+  late final Map<String, SliceScene> _sceneEntries = {
+    for (final s in sceneList) lowerName(s.name): s,
+  };
+
   final _byScene = <String, Map<String, SliceAgent>>{};
 
   /// The game's live agent for a (lower-case) name, when one is active: a

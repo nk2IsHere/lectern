@@ -156,7 +156,11 @@ class SceneHost {
     final stem = sceneFile.toLowerCase().endsWith('.scene')
         ? sceneFile.substring(0, sceneFile.length - 6)
         : sceneFile;
-    final path = episode ? '${a.slice}/scenes/$stem.fscene' : a.scenePath;
+    // The manifest's file, in its case (a predicted scene comes lower-cased).
+    final listed = episode ? slice.sceneEntry(sceneFile)?.fscene : null;
+    final path = episode
+        ? '${a.slice}/${listed ?? 'scenes/$stem.fscene'}'
+        : a.scenePath;
     final root = await loadSlice(path, nearest: true, log: log, prefabs: false);
     if (loadPace() case final p?) await p;
     final lower = sceneFile.toLowerCase();
