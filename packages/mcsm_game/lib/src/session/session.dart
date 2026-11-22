@@ -561,6 +561,12 @@ class GameSession implements SceneHooks {
   /// [events] once made.
   EventLogger? snapEvents;
 
+  /// Game seconds between let-gos of the clips and chores a long shown
+  /// scene has stopped asking for (Fred Town: an hour of play), and the
+  /// clock at the last let-go or shown scene's close.
+  static const loosenEvery = 300.0;
+  double _loosenedAt = 0;
+
   /// `GetAverageFrameTime`: the last 64 positive frame dts.
   final _frameTimes = <double>[];
   double get averageFrameTime {
@@ -821,6 +827,7 @@ class GameSession implements SceneHooks {
     // episode does not keep every clip it played or every branch it
     // passed by.
     if (slice.isEpisode && isHosted3d(slice, s.name)) {
+      _loosenedAt = clock;
       slice.loosenClips();
       preloader?.dropStale();
     }

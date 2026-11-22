@@ -138,6 +138,15 @@ extension GameSessionFrame on GameSession {
     if (!identical(scenes.bottomScene, shown)) {
       slice.jobs?.holdBackground(const Duration(milliseconds: 1500));
     }
+    // Within a long shown scene the clips and chores not asked for since
+    // the let-go before go as at a close (SliceIndex.loosenClips: one a
+    // running chore holds comes back as itself); the prefetches stay to the
+    // close, as an ended dialog often runs again.
+    if (slice.isEpisode && clock - _loosenedAt >= GameSession.loosenEvery) {
+      _loosenedAt = clock;
+      slice.loosenClips();
+      preloader?.forgetCollected();
+    }
     openAhead();
     _step('agentSetup');
     // Step 9's agent setup: agents still queued, i.e. made while the last

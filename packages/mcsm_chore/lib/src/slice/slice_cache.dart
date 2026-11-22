@@ -358,7 +358,8 @@ extension SliceIndexCache on SliceIndex {
     _chores[key] = c;
   };
 
-  /// Shown-scene closes so far ([loosenClips] counts them).
+  /// Let-gos so far ([loosenClips] counts them): shown scenes' closes and a
+  /// long scene's every five minutes.
   int get closeCount => _clipEpoch;
 
   // alloc-cold: once per scene close.

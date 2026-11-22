@@ -324,6 +324,12 @@ class Preloader {
     _ahead.remove(id);
   }
 
+  // alloc-cold: once per let-go of clips and chores.
+  /// Chores the slice let go (SliceIndex.loosenClips) and the collector
+  /// took are prefetched again when a lookahead reaches them.
+  void forgetCollected() =>
+      _seen.removeWhere((k) => slice.cachedChore(k) == null);
+
   // alloc-cold: once per scene close.
   /// A shown scene closed (SliceIndex.loosenClips counted it): what the
   /// lookahead prefetched before the close before and the game never asked
@@ -332,9 +338,7 @@ class Preloader {
   /// what a live lookahead or a pinned chore not played yet reaches. How
   /// many went.
   int dropStale() {
-    // Chores the slice let go with the close (SliceIndex.loosenClips) and
-    // the collector took are prefetched again when a lookahead reaches them.
-    _seen.removeWhere((k) => slice.cachedChore(k) == null);
+    forgetCollected();
     final stale = slice.unusedBefore(slice.closeCount - 1);
     if (stale.isEmpty) return 0;
     final keep = <String>{};
