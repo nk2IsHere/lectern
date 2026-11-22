@@ -47,6 +47,12 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 - The detailed rules, with addresses and oracle evidence, are in [properties](../formats/telltale/engine-api/properties.md) "Chore-written values", [chore-values](../formats/telltale/chore-values.md) and [chore-mixing](../formats/telltale/chore-mixing.md).
 - An agent's own chores and clips (its walk animator's idle, its base layers, its style idles, `PlayAnimation`) carry its scene, and the engine applies them to a name only while the name finds that scene's agent (`ChoreEngine.live`): an episode can hold two open scenes with agents of the same name, and a hidden scene's idles would otherwise drive the shown scene's agents. Such a chore also records its own scene's agents as the ones it plays on, so it ends only when they go: BeaconTown, added while the treasure room is live, keeps its sky's day idle when the treasure room closes with its same-named sky agents. Cutscene and dialog chores bind by name.
 
+### Clips on another rig
+
+- An animation names its bones and the exe plays it on whatever skeleton plays it, by bone name ([animation](../formats/telltale/visual/animation.md) "Animation → bone transforms"); the slice converts a clip per (animation, skeleton) for the skeletons its walk finds ([pipeline](pipeline.md) "Slicing").
+- When an agent plays an animation the slice converted only for other skeletons, the chore engine takes the copy whose rig held the most of the agent's bones the animation moves and retargets it (`retargetClip`, `SliceIndex._retargetedClip`): each pose-layer translation key goes back to the animation's stored value through the copy's bone rule and out through the agent's; rotations and the additive layer carry over; a copy from Petra's rig to Jesse's equals his own conversion within 1e-6.
+- A copy whose rig lacked bones the agent has is logged as `clip <anm> for <skeleton> lacks <n> bones`; those bones stay with the layers below.
+
 ### The session
 
 - `boot()` runs `_engine.lua` and `_project.lua`, then the start: `bootEpisode(set)` (the menu's state, then the episode's first script), `bootContinue` (`SaveLoad_AutoLoad` in a menu-like script state), `bootDebugEntry` (as the shipped debug menu does), `bootLoadGame`.

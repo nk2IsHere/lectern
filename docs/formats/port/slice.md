@@ -306,6 +306,7 @@ The clip census: every (animation, agent or skeleton) the game can play, as far 
 
 - A clip is converted once per distinct (animation, skeleton), against the skeleton of the agent that plays it, into `animations/<skl stem>/<anm stem>.glb` and a sidecar `animations/<skl stem>/<anm stem>.json` (`convertAnimation`, `packages/mcsm_convert/lib/src/anim/anim_convert.dart`).
 - An animation played on an agent without a skeleton (a prop) is a prop clip: only the sidecar, at `animations/_props/<anm stem>.json`.
+- A clip carries the skeleton's bone tables (`boneScale`, `boneRotationAdjust`, `boneAnimScale`) and the animation's bones the skeleton lacks (`unboundBones`) in its extras, so the runtime can carry it to another skeleton ([runtime](../../areas/runtime.md) "Clips on another rig").
 - The bone rule behind the layers is in [animation](../telltale/visual/animation.md) "Animation → bone transforms".
 
 ### The GLB

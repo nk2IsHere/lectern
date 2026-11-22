@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-162 entries.
+163 entries.
 
 ## ep101
 
@@ -192,6 +192,12 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep202-spire-clouds-over-shaft](Q-ep202-spire-clouds-over-shaft.md) | faithful | Ep202 adv_wonderlandSpire, env_wonderlandSpire_escape_cs_destroyShit_2 at 1.7 s (the shot down the shaft to the clock) | The sky's clouds draw over the spire's shaft when the camera looks down it |
 | [Q-ep202-statue-blocks-after-reload](Q-ep202-statue-blocks-after-reload.md) | faithful | Ep202 adv_beaconTownDamaged, any checkpoint reload (the colossus's stations' deaths) to the scene's end | The town statue's free-build blocks show under the hidden statue after a checkpoint reload |
 | [Q-ep202-statue-continue-script-error](Q-ep202-statue-continue-script-error.md) | faithful | Ep202 adv_wonderlandRideA, any Continue or checkpoint reload with "2 - Completed Statue" set and the player's finished statue in the save slot | A Continue of Ride A after the spider statue is finished raises a script error in Build.lua, which only stops the statue's completion from running again |
+
+## ep203
+
+| Id | Kind | Where | What |
+|---|---|---|---|
+| [Q-ep203-files-outside-episode-boot](Q-ep203-files-outside-episode-boot.md) | faithful | Ep203 adv_prisonHallway (Geoff's lluna_eyeLids_blink_add and skM1_mineCraftGMCrouch_shiftLeft_add in env_prisonHallway_cs_choseWeapon_2 and _return_cs_oxbloodReturns_11), adv_prisonMaze (fx_fireballGhast_explosion_10, adv_prisonMaze_return_quickBuild_choreplay_02, skM0_endermanGiant's idle skM0_idle_endermanGiantStandA); Ep204 adv_previouslyOnPrisonCellXara (adv_prisonCellXara_jesseChooses, adv_prisonCellXara_nurmChoice as Jesse's and Nurm's idles); every episode's end (ui_keyArt_aspectRatio) | Some chores and animations the episodes name are not in their boot, and Minecraft2.exe plays nothing for them |
 
 ## anim
 
