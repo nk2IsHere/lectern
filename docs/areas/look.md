@@ -33,6 +33,7 @@ The traced facts are in `docs/formats/telltale/visual/` ([shading](../formats/te
 - Glow is S1's glow pass on unclamped HDR whenever FX Bloom Intensity > 0; toon outlines draw from converted hull primitives.
 - Post: depth of field, FX Color and FX_PostColor (including the filmic tonemap of Tonemap Type 2 scenes), then SMAA 1x (or FXAA where the prefs pick it) as the last 3D pass.
 - Skies and alpha modes 5 and 8 draw additive; per-camera clip planes come from the camera agents.
+- A camera's `Exclude Agents` leaves each agent it names out of that camera's view (main pass, glow, occlusion and outlines); the agent still casts, and what hangs from it still draws ([materials](../formats/telltale/visual/materials.md) "Exclude Agents"): Next Time On's lineup, the temple hub's Reuben, the cottage's wall.
 - Text2 draws in its own Text Render Layer; world text (WorldXYZ) is single-sided unless Text Double Sided. Each UI scene and other drawn 3D scene is a layer over the shown one, with its own camera, look and depth, in the exe's order.
 - Particles: `module_particleemitter.prop` agents and `module_vfx_group.prop` groups (owned by their agent, hidden with it, bone emitters one frame behind as the exe) step on each game frame's dt; each draws in its own scene's frame; particles draw without fog.
 - Chore texture values (kinds 0x10–0x1f) swap and hide texture instances and drive texture matrices; each texture samples with its own address modes.
@@ -48,6 +49,7 @@ The traced facts are in `docs/formats/telltale/visual/` ([shading](../formats/te
 ## Open items
 
 - Normal and environment maps, the exe's own FXAA for level 1, and the level-1 frame itself are not drawn (warnings logged).
+- Render-to-texture views (a texture instance's `Render Camera`, [materials](../formats/telltale/visual/materials.md) "Render to texture and camera Exclude Agents") are not drawn since the old look went: Ep102's Next Time On panes show their 4 × 4 white placeholders where GameApp.exe draws the lineup in red, green and blue (`$MCSM_DATA/evidence/look3/sbs/s1_nto_render_textures_exe_branch.png`, blocker 20.1 s); also Ep101/102's temple hub at night, Ep102's Ellie courtyard and Ep103's End mansion.
 - Soft particles and Gobo Color have no S1 data to draw; toon outlines and the bridge's projectors are not yet seen on screen.
 - Particles: cross-bucket draw order, quad/rotation-3D geometry, sphere and cylinder spawn, affectors; point-sampled atlas mips.
 - Text2: CJK breaks, image markup, Max Lines/Percent To Display paging.
