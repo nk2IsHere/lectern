@@ -79,7 +79,9 @@ const _textState = DrawState(
 
 /// A 3D scene's text state: tested against the scene's depth (reversed,
 /// GreaterEqual) without writing it, a constant depth bias of 16 (which
-/// the runner leaves out, an engine gap), blended as the UI's. [ORACLE2
+/// the engine cannot set, so its texts draw through a camera that does the
+/// bias's work, BuildFrame.depthBiasedCameraRole), blended as the UI's.
+/// [ORACLE2
 /// ep201 BeaconTown opening credits, cs_radarTalk_1 4.533 s: eids
 /// 2876–2886]
 const _worldTextState = DrawState(
@@ -272,7 +274,12 @@ UiTextDraws? _textDraws(BuildFrame u, SceneAgent a, bool inScene) {
     keyFloat(a.keys, 'Text Playback Speed', 5),
   );
   if (layout.quads.isEmpty && !p.background) return null;
-  final camera = _placement(u, a, p);
+  // A 3D scene's text tests the scene's depth unless its Text Depth Test is
+  // off (the Cell Xara peek's choice labels draw over Nurm). [INF the key
+  // read as its name says; the exe's frame of it is not captured]
+  final tested = inScene && keyBool(a.keys, 'Text Depth Test', true);
+  final state = tested ? _worldTextState : _textState;
+  final camera = _placement(u, a, p, biased: tested);
   if (camera == null) return null;
   final (world, cam, depth) = camera;
   final object = simpleObject(u.index.members[3]!, world);
@@ -346,7 +353,7 @@ UiTextDraws? _textDraws(BuildFrame u, SceneAgent a, bool inScene) {
         blocks,
         texture,
         sampler,
-        inScene ? _worldTextState : _textState,
+        state,
       );
     }
   }
@@ -374,7 +381,7 @@ UiTextDraws? _textDraws(BuildFrame u, SceneAgent a, bool inScene) {
         blocks,
         FileTexture(stem, srgb: info.srgb),
         sampler,
-        inScene ? _worldTextState : _textState,
+        state,
       );
     }
   }
@@ -413,8 +420,9 @@ DrawPlan _kept(BuildFrame u, DrawPlan d) =>
 (Float32List, Uint8List, double)? _placement(
   BuildFrame u,
   SceneAgent a,
-  Text2Params p,
-) {
+  Text2Params p, {
+  bool biased = false,
+}) {
   final w = a.world;
   final off = _vec3(a.keys('Text Offset'));
   if (p.vAlign >= 1 && p.vAlign <= 3) {
@@ -452,7 +460,7 @@ DrawPlan _kept(BuildFrame u, DrawPlan d) =>
       ..[13] = ay
       ..[14] = az
       ..[15] = 1;
-    return (m, u.cameraRole(), cw);
+    return (m, biased ? u.depthBiasedCameraRole() : u.cameraRole(), cw);
   }
   if (cw <= 1e-6) return null;
   // The reference screen's height holds; its width follows the view's
