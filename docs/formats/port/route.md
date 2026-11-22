@@ -22,6 +22,7 @@ How routes are used is in [player](../../areas/player.md) "Recordings and replay
 | `t0`, `frame0` | the game time and session frame count when recording began |
 | `window` | the device size the run booted with, `[width, height]` (absent: 1920 × 1080) |
 | `probeChunks` | probe routes only: the Lua chunks the probe ran, in first-use order (below) |
+| `dusters` | `true` (the player's runs): the frames carry the renderer's Enlighten duster results (`host` `dust`, below); a player replaying the route drops its own renderer's |
 
 - Runs with no route to take a seed from (captures, headless tools, tests, new-game corpus recordings) use the fixed seed 1793318400.
 - The seed is never 0: the exe's `time()` never returns 0, and seed 0 leaves the engine RNG in its all-zero state; see [lua-runtime](../telltale/lua-runtime.md) "The all-zero state".
@@ -86,6 +87,8 @@ Each posted event is `{code, type, x?, y?, controller?, agent?, targets?}`:
 The host's changes to the game outside its input, in the order made; a replay makes them again before the frame.
 - `[kind, agent, entry?]`: a touch, where the player's copy of the game made a property view (`view`) or an agent set (`set`) on a read; `entry` is the entry index.
 - `{renderQuality: n}`: a Render Quality change to level n.
+- `{pref: key, value: v}`: a graphics pref the player set (null: removed).
+- `{dust: [scene, light, system, at, words]}`: an Enlighten duster pass's result the sim took, the light's visibility words (base64) for one system, dispatched at update `at` ([s2/enlighten](../s2/enlighten.md) "The duster pass"); the replay gives the session these words, so its Enlighten shadows are the recorded run's on any GPU, or headless.
 
 ## Probe routes
 

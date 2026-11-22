@@ -279,6 +279,8 @@ class SimHost {
                     seed: seed,
                     slice: a.slice,
                     start: runStart,
+                    // The player's renderer posts the duster results.
+                    dusters: true,
                   )
                 // A restored run records on from the route's frames before
                 // the snapshot (its recording is the route's, then its own).
@@ -459,6 +461,9 @@ class SimHost {
               TouchOp() ||
               RenderQualityOp() ||
               PrefOp() => false,
+              // A route that recorded its duster results gives them at
+              // their frames; this run's renderer's would come again.
+              DusterOp() => !(route?.recordsDust ?? false),
               FlagOp(:final name) => name != 'godMode',
               _ => true,
             },

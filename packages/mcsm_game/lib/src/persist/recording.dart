@@ -4,31 +4,55 @@
 // replaying them drives the game's own logic to the same state.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import '../enlighten/enlighten_update.dart' show enlightenOf;
 import '../input/input.dart';
 import '../input/pad.dart';
 import '../session/session.dart';
 
 /// A change the host made to the game outside its input
 /// ([GameSession.onHostChange]): a replica's touch, a Render Quality
-/// change or a graphics pref the player set (the F1 panel). A route line keeps them in order (`host`), and the replay makes
-/// them again before the frame, where the host made them.
+/// change, a graphics pref the player set (the F1 panel) or an Enlighten
+/// duster pass's words the renderer read back. A route line keeps them in
+/// order (`host`), and the replay makes them again before the frame, where
+/// the host made them.
 final class HostChange {
   const HostChange.touch(String this.kind, String this.agent, this.entry)
     : renderQuality = null,
       pref = null,
-      value = null;
+      value = null,
+      dust = null;
   const HostChange.renderQuality(int this.renderQuality)
     : kind = null,
       agent = null,
       entry = null,
       pref = null,
-      value = null;
+      value = null,
+      dust = null;
   const HostChange.pref(String this.pref, this.value)
     : kind = null,
       agent = null,
       entry = null,
-      renderQuality = null;
+      renderQuality = null,
+      dust = null;
+
+  /// A duster pass's result as the sim took it ([EnlightenUpdate.deliverDust]):
+  /// the replay gives the session the recorded words, so its Enlighten
+  /// shadows are the recorded run's whatever GPU (or none) replays it.
+  HostChange.dust(
+    String scene,
+    String light,
+    int system,
+    Uint8List words,
+    int at,
+  ) : dust = [scene, light, system, at, base64Encode(words)],
+      kind = null,
+      agent = null,
+      entry = null,
+      renderQuality = null,
+      pref = null,
+      value = null;
 
   /// A touch: `view` or `set`, the agent's name and its entry index.
   final String? kind, agent;
@@ -41,9 +65,13 @@ final class HostChange {
   final String? pref;
   final num? value;
 
-  Object toJson() => switch ((renderQuality, pref)) {
-    (final int q, _) => {'renderQuality': q},
-    (_, final String k) => {'pref': k, 'value': value},
+  /// A duster result: scene, light, system, update and the words (base64).
+  final List<Object>? dust;
+
+  Object toJson() => switch ((renderQuality, pref, dust)) {
+    (final int q, _, _) => {'renderQuality': q},
+    (_, final String k, _) => {'pref': k, 'value': value},
+    (_, _, final List<Object> d) => {'dust': d},
     _ => [kind, agent, ?entry],
   };
 
@@ -56,6 +84,22 @@ final class HostChange {
         session.hostRenderQuality(v.toInt());
       case {'pref': final String k, 'value': final num? v}:
         session.hostPref(k, v);
+      case {
+        'dust': [
+          final String scene,
+          final String light,
+          final num system,
+          final num at,
+          final String words,
+        ],
+      }:
+        enlightenOf(session).deliverDust(
+          scene,
+          light,
+          system.toInt(),
+          base64Decode(words),
+          at.toInt(),
+        );
     }
   }
 }
@@ -90,6 +134,7 @@ class InputRecorder {
     this.slice,
     this.start,
     IOSink? sink,
+    bool dusters = false,
   }) : _sink = sink,
        t0 = session.runtime.time,
        frame0 = session.frame {
@@ -108,6 +153,10 @@ class InputRecorder {
       // The device the run booted with (absent: 1920×1080, the routes
       // recorded before the window reached the game).
       'window': [session.display.deviceWidth, session.display.deviceHeight],
+      // [dusters]: a run with a renderer, whose frames carry its Enlighten
+      // duster results (`host` `dust`): a replay takes those, not its own
+      // renderer's.
+      if (dusters) 'dusters': true,
     });
     _lines.add(header);
     routeHash = routeLineHash(routeHashSeed, header);
@@ -247,6 +296,7 @@ class InputReplay {
     this.window = (1920, 1080),
     this.path,
     this.probeChunks = const [],
+    this.recordsDust = false,
   });
 
   factory InputReplay.parse(String jsonLines, {String? path}) =>
@@ -280,6 +330,7 @@ class InputReplay {
       path: path,
       start: (h['start'] as Map?)?.cast<String, Object?>(),
       probeChunks: [for (final c in h['probeChunks'] as List? ?? []) '$c'],
+      recordsDust: h['dusters'] == true,
       window: switch (h['window']) {
         [final num w, final num h] => (w.toInt(), h.toInt()),
         _ => (1920, 1080),
@@ -292,6 +343,10 @@ class InputReplay {
 
   /// The file the route was read from, if any.
   final String? path;
+
+  /// Whether the recording carries the renderer's duster results (header
+  /// `dusters`): a player replaying it takes those and drops its own.
+  final bool recordsDust;
 
   /// The Lua chunks of the driver calls an `episode_probe --record` route
   /// makes (header `probeChunks`): a frame's `probe` list names them by

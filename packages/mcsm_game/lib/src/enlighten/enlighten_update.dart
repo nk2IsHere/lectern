@@ -13,6 +13,7 @@ import 'package:mcsm_look/mcsm_look.dart'
 import 'package:mcsm_snap/mcsm_snap.dart';
 
 import '../lua/objects.dart' show symbolOfLua;
+import '../persist/recording.dart' show HostChange;
 import '../scenes/scenes.dart';
 import '../session/session.dart';
 import 'enlighten_dusters.dart';
@@ -345,6 +346,11 @@ class EnlightenUpdate {
     Uint8List words,
     int at,
   ) {
+    // A route keeps it (the replay gives these words, not its renderer's).
+    if (session.onHostChange case final record?) {
+      // alloc: a route's record of the result
+      record(HostChange.dust(scene, light, system, words, at));
+    }
     for (final l in _live.values) {
       if (l.scene.name != scene || system >= l.dusterPoints.length) continue;
       // The read-back's rows may pad it: one bit per input point.
