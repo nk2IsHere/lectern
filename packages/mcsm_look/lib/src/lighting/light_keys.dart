@@ -40,7 +40,9 @@ TtLight lightFromKeys(String name, Object? Function(String key) k) {
   return TtLight(
     name: name,
     type: type,
-    groups: groups.isEmpty ? {symbolOf('default')} : groups,
+    // An empty set lights no group, not `default` (shading.md "Light
+    // selection per object and light group").
+    groups: groups,
     color: keyColor(k('Light Color'), Vector4(1, 1, 1, 1)),
     colorDark: keyColor(k('Light Color Dark'), Vector4(0, 0, 0, 1)),
     intensity: keyNum(k('Light Intensity'), 1),
