@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-164 entries.
+168 entries.
 
 ## ep101
 
@@ -199,6 +199,14 @@ Residual differences found only by frame comparison go to [known-differences](..
 |---|---|---|---|
 | [Q-ep203-files-outside-episode-boot](Q-ep203-files-outside-episode-boot.md) | faithful | Ep203 adv_prisonHallway (Geoff's lluna_eyeLids_blink_add and skM1_mineCraftGMCrouch_shiftLeft_add in env_prisonHallway_cs_choseWeapon_2 and _return_cs_oxbloodReturns_11), adv_prisonMaze (fx_fireballGhast_explosion_10, adv_prisonMaze_return_quickBuild_choreplay_02, skM0_endermanGiant's idle skM0_idle_endermanGiantStandA); Ep204 adv_previouslyOnPrisonCellXara (adv_prisonCellXara_jesseChooses, adv_prisonCellXara_nurmChoice as Jesse's and Nurm's idles); every episode's end (ui_keyArt_aspectRatio) | Some chores and animations the episodes name are not in their boot, and Minecraft2.exe plays nothing for them |
 | [Q-ep203-giant-enderman-dark](Q-ep203-giant-enderman-dark.md) | faithful | Ep203 adv_prisonMaze (the return), env_prisonMaze_return_cs_EXIT_11 from about 21 s to its end | The giant enderman's reveal at the maze's exit is almost black, and the pillar in front of it a dark blur |
+| [Q-ep203-maze-return-run-footsteps](Q-ep203-maze-return-run-footsteps.md) | faithful | Ep203 adv_prisonMaze (the return), env_prisonMaze_return_cs_trustXara_3 and the runs after the first visit | Jesse's running steps are loud in the maze's return |
+| [Q-ep203-speakerbox-lava-line](Q-ep203-speakerbox-lava-line.md) | faithful | Ep203 adv_prisonMaze, the free walk after cs_Enter (env_prisonMaze.dlog's speaker-box node, env_prisonMaze_cs_Enter_14) | The warden's "or else they get the lava" plays at once when the speaker box is looked at; no timer holds it |
+
+## ep204
+
+| Id | Kind | Where | What |
+|---|---|---|---|
+| [Q-ep204-next-time-on-temple-mix](Q-ep204-next-time-on-temple-mix.md) | faithful | Ep204 adv_nextTimeOnMC204, env_nextTimeOn_cs_nextTimeOn_1 | Next Time On's music and sounds sound muffled |
 
 ## anim
 
@@ -213,6 +221,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | Id | Kind | Where | What |
 |---|---|---|---|
 | [Q-audio-dialogue-level](Q-audio-dialogue-level.md) | enhancement | Dialogue level against ambience and effects (e.g. Ep105 adv_newWorld, adv_skylandTownDestroyed) | Dialogue sits quiet against ambience and effects in some scenes |
+| [Q-audio-events-outside-episode-banks](Q-audio-events-outside-episode-banks.md) | faithful | Ep203 adv_prisonCellXara (cs_separated_1's two Prismarine stingers), adv_prisonMushRoom (drag_2); Ep204 adv_underneathFredTown (Kent's MUS_HowBright_132_Interior_A); Ep203–204 Nurm's NV_Nurm_Running_alt*; 14 chore sound resources (the maze's outerRing_11, the zombie mine, Fred Town's Blocco and bone, the key art and account chores) | Sounds the episodes name that live only in another episode's banks, or in none, play nothing |
 | [Q-audio-orphan-music-across-scenes](Q-audio-orphan-music-across-scenes.md) | faithful | Scene changes with music playing (e.g. Ep105 throne room night into adv_newWorld) | A scene's music plays on after the scene closes until the next scene starts its own |
 
 ## dialog

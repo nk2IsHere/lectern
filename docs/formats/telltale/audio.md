@@ -110,6 +110,8 @@ Every voice file and bank sample of both seasons converts by these paths with 0 
   S2 lists `20x Streaming` banks that do not exist.
 - The exe loads every mounted map's banks (`mbLoadAllBanksGlobally`): `_Project`'s at boot (Master Bank, Master Bank.strings, Common, Common Streaming), then `Menu`'s (Menu, Menu Streaming), then the episode's (`Minecraft10<n>`: 10n, 10n Music, 10n Streaming). [ORACLE ep107 credits]
   That `_Project`'s banks load before `Menu`'s is inferred. [INF]
+- In S2 the episode's map is its own set's only (`Minecraft20n`: 20n, 20n Music), also after a switch from another episode, so an event only another episode's banks hold never starts: Ep203's `cs_separated_1` keys two Prismarine stingers of 201 Music, and Minecraft2.exe starts every other sound of the chore and neither of them. [ORACLE2 ep203 Prison Cell Xara cs_tunnelTalk2 → cs_separated_1, plain and after Minecraft202]
+- Some events the S2 data names are in no bank: `NV_Nurm_Running_alt`, `_alt1`, `_alt2` have strings-bank paths but no bank holds their GUIDs, and 14 chore sound resources' Symbols match no event GUID of any bank or strings bank. [LOCAL]
 - Many events sit in several banks with different contents.
   Each episode's Music bank repeats the `event:/Music/101/…` themes, and `10n` and `10n Streaming` share events.
 - FMOD 1.06 keeps the description from the first loaded bank that holds an event. [ORACLE fmod]
