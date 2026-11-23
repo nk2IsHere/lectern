@@ -39,6 +39,13 @@ class _SoundFrame implements AudioSink {
     }
   }
 
+  /// [e]'s module went with its agent: out of the list and the live set.
+  void forget(_Emitter e) {
+    emitters.remove(e);
+    plays.remove(e);
+    live.remove(e);
+  }
+
   /// The play list's pass: the first waiting emitter's turn, one per frame.
   /// The exe's pass also waits while banks load, which the port's banks
   /// never do.

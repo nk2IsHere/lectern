@@ -2,6 +2,7 @@ part of 'bridge.dart';
 
 extension _BridgeSources on AudioBridge {
   void _updateEmitter(_Emitter e, double now) {
+    if (!e.snapshot && rt.engine.rules.soundFrame) _madeAgain(e, now);
     final pre = e.snapshot ? 'Sound Snapshot - ' : 'Sound Event Emitter - ';
     final name = _value(
       e.agent,
@@ -60,6 +61,25 @@ extension _BridgeSources on AudioBridge {
     } else {
       _emitterValues(e, volume, now);
     }
+  }
+
+  /// Minecraft2.exe's emitter module goes with its agent: a scene closed and
+  /// opened in one frame stops the old agent's instances and drops its
+  /// waiting request, and the new agent's module asks for its setup at the
+  /// play list's tail, as a first one does (formats/s2/sound-frame.md, "An
+  /// emitter's agent made again").
+  void _madeAgain(_Emitter e, double now) {
+    final reg = _ids[e.agent];
+    final serial = reg == null ? null : entrySerial?.call(reg.$2);
+    final was = e.serial;
+    if (serial == was) return;
+    e.serial = serial;
+    if (was == null || serial == null) return;
+    _stopEmitter(e, now);
+    e
+      ..first = true
+      ..play = false;
+    _frame.forget(e);
   }
 
   /// Whether [e]'s instances would take a new volume or parameter value.

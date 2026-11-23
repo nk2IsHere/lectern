@@ -445,6 +445,7 @@ class SimHost {
           agentLive: (n) => game.scenes.findAgent(n)?.alive ?? false,
           // Each module is its scene's entry (episode slices share names).
           entryLive: game.scenes.isLive,
+          entrySerial: game.scenes.serialOf,
           scenes: GameAudioScenes(game),
           // MCSM_AUDIO_3D=off: events at FMOD's default 3D attributes (A/B).
           spatial: Platform.environment['MCSM_AUDIO_3D'] != 'off',

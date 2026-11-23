@@ -172,6 +172,7 @@ void main(List<String> args) {
     log: (m) => logOut.writeln('${g.runtime.time.toStringAsFixed(3)} $m'),
     agentLive: (a) => g.scenes.findAgent(a)?.alive ?? false,
     entryLive: g.scenes.isLive,
+    entrySerial: g.scenes.serialOf,
     scenes: GameAudioScenes(g),
   );
   double? choiceAt, end;

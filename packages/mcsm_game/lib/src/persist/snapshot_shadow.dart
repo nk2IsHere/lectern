@@ -87,6 +87,7 @@ Future<void> runSnapshotShadow(
         log: (m) => rt.log.add(rt.time, 'warning', {'what': m}),
         agentLive: (n) => g.scenes.findAgent(n)?.alive ?? false,
         entryLive: g.scenes.isLive,
+        entrySerial: g.scenes.serialOf,
         scenes: GameAudioScenes(g),
         spatial: config['spatial'] != false,
       );

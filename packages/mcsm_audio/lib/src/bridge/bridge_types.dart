@@ -58,6 +58,9 @@ class _Emitter {
   String? name;
   Object? nameValue = const Object();
   final instances = <_Channel>[];
+
+  /// Its agent's creation serial when last updated ([AudioBridge.entrySerial]).
+  int? serial;
 }
 
 class _Music {

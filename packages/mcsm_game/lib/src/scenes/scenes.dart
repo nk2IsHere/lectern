@@ -287,6 +287,11 @@ class SceneManager {
   /// same-named entries of other scenes are not.
   bool isLive(SliceAgent entry) => agentOf(entry) != null;
 
+  /// The [GameAgent.serial] of [entry]'s live agent, else null: a new
+  /// serial is a new agent under the same entry (its scene closed and
+  /// opened again).
+  int? serialOf(SliceAgent entry) => agentOf(entry)?.serial;
+
   /// Scene opens processed so far (the snapshot schedule takes one after
   /// each).
   int opens = 0;

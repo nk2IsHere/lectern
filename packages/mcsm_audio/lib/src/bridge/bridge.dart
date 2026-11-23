@@ -50,6 +50,7 @@ class AudioBridge {
     this.logic = const {},
     this.agentLive,
     this.entryLive,
+    this.entrySerial,
     this.scenes,
     int seed = 0,
     this.log,
@@ -121,6 +122,13 @@ class AudioBridge {
   /// slice's same-named agents of other scenes are not. Null: [agentLive]
   /// by name.
   final bool Function(SliceAgent entry)? entryLive;
+
+  /// The creation serial of a module entry's live agent, null when it has
+  /// none: a changed serial is a new agent of the same name, made between
+  /// two updates (a scene closed and opened in one frame), whose S2 event
+  /// emitter starts over (formats/s2/sound-frame.md, "An emitter's agent
+  /// made again"). Null: an emitter follows its entry's liveness alone.
+  final int? Function(SliceAgent entry)? entrySerial;
   bool _live(String agent) {
     final reg = _ids[agent];
     if (reg != null && entryLive != null) return entryLive!(reg.$2);
@@ -223,6 +231,7 @@ class AudioBridge {
           ..boolean(e.looping)
           ..boolean(e.paused)
           ..strOrNull(e.name)
+          ..intOrNull(e.serial)
           ..list(e.instances, w.ref);
       })
       ..list(_music, (m) {
@@ -315,6 +324,7 @@ class AudioBridge {
         ..looping = r.boolean()
         ..paused = r.boolean()
         ..name = r.strOrNull()
+        ..serial = r.intOrNull()
         ..nameValue = const Object();
       r.listInto(e.instances, r.ref<_Channel>);
     }

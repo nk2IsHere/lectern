@@ -322,6 +322,7 @@ Future<void> main(List<String> args) async {
       log: (m) => g.runtime.log.add(g.runtime.time, 'warning', {'what': m}),
       agentLive: (n) => g.scenes.findAgent(n)?.alive ?? false,
       entryLive: g.scenes.isLive,
+      entrySerial: g.scenes.serialOf,
       scenes: _Scenes(g),
     );
     started.tail?.read(b, env: {AudioBridge: b});

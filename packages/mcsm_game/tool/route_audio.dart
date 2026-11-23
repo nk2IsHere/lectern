@@ -125,6 +125,7 @@ Future<void> main(List<String> args) async {
         stderr.writeln('problem ${g.runtime.time.toStringAsFixed(3)} $m'),
     agentLive: (a) => g.scenes.findAgent(a)?.alive ?? false,
     entryLive: g.scenes.isLive,
+    entrySerial: g.scenes.serialOf,
     scenes: _Scenes(g),
   );
   if (tail != null) {

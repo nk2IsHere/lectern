@@ -47,6 +47,7 @@ void main() {
         symbols: audio.symbols,
         agentLive: (a) => g.scenes.findAgent(a)?.alive ?? false,
         entryLive: g.scenes.isLive,
+        entrySerial: g.scenes.serialOf,
         scenes: GameAudioScenes(g),
       );
       return (g, bridge, log);

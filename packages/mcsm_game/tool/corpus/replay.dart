@@ -123,6 +123,7 @@ Future<int> replayMain(List<String> args) async {
     log: (_) {},
     agentLive: (a) => g.scenes.findAgent(a)?.alive ?? false,
     entryLive: g.scenes.isLive,
+    entrySerial: g.scenes.serialOf,
     scenes: _Scenes(g),
   );
   // A restored run's bridge holds the snapshot's channels before the first

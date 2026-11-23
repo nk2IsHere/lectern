@@ -32,6 +32,7 @@ BranchReplay replayRoute(String slice, String route) {
     symbols: audio.symbols,
     agentLive: (a) => g.scenes.findAgent(a)?.alive ?? false,
     entryLive: g.scenes.isLive,
+    entrySerial: g.scenes.serialOf,
     scenes: GameAudioScenes(g),
   );
   while (g.sliceEnded == null) {

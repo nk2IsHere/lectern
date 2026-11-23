@@ -24,6 +24,11 @@ S1's sound rules are in [sound-runtime](../telltale/sound-runtime.md); the port'
 - Every emitter asks for its setup and play (level 3) when its agent is set up (0x14060caa0 → 0x14060d090), whether its Play is set or not, so the list holds the open scenes' emitters in their setup order; one whose turn comes without Play set plays nothing but uses the turn. [EXE2 0x14060caa0, 0x14060cb41]
 - In the treasure room's debug start the list's turns go, one per frame from the intro chore's first frame: `audio_eventEmitter01`–`03` (no Play), then the audio scene's `audioScene_eventEmitterAmbience` (`amb_TreasureRoom`, whose Event Name the intro chore has set by then) and the nine `audio_mixEvent_*` (MUS, AMBext, AMBint, Walla, SFX, Langs, LANGSalt, LANGSalt2, NV), each played in the sound frame of its start; the banks were loaded by then, so the bank flags held nothing back. [ORACLE2 ep201 Treasure Room Intro]
 
+## An emitter's agent made again [ORACLE2 Prison Cell Xara debug start, audio2/oracle/xara frames 180–198] [INF]
+
+- An emitter module goes with its agent: when a scene closes and opens again in one frame (`audio.scene` at the Prison Cell Xara debug start's scene change, frame 182), the old agents' instances get their immediate stops in the next sound frame (183, `audioScene_eventEmitterAmbience`'s and the mix events'), and the new agents' modules ask for their setup and play as any new agent does, so they start again one per frame in the play list's order (from 186 here, after the reopened scene's own emitters; the frames between are taken as the list held back while banks load).
+- The port's bridge tells a new agent from the old one by its creation serial (`AudioBridge.entrySerial`, `GameAgent.serial`): a changed serial stops the instances and drops a waiting request, and the new agent's request goes to the list's tail. The port's banks never hold the list back, so its first restart is in the stops' sound frame.
+
 ## A chore removed after the sound frame [EXE2 0x1401271f0] [ORACLE2 s2g1 cw6]
 
 - The sound frame runs between the controllers' update and the scripts, so a chore Lua kills in its scripts is still playing when the frame's sound frame looks at it: its due blocks start in that frame, and the stop for the kill goes out in the next frame's sound frame.
@@ -66,6 +71,7 @@ S1's sound rules are in [sound-runtime](../telltale/sound-runtime.md); the port'
 | Lua's plays (`SoundPlayEventByName`, `SoundPlayEventByGuid`), sounds of chores Lua plays | frame N's scripts | frame N + 1 |
 | Footsteps | frame N's Periodics, from frame N − 1's pose | frame N + 1 |
 | Event emitters' plays | their agent's setup | their list's turn, one per frame |
+| An event emitter's stop when its agent goes | the agent's destruction in frame N's scripts | frame N + 1 |
 | A music fade-out's end | the controller reaching 0 in frame N | its end flag in frame N + 1, the stop then |
 | A music fade-in's first step | its FadeIn in the sound frame of frame N | frame N + 2 (frame N + 1's update only clears the controller's update flag) |
 
