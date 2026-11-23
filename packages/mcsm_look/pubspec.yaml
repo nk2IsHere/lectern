@@ -11,17 +11,17 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_math
-      ref: d1ce948adc3e997bfbdc2d96986cc87bab7fb1f3
+      ref: c32ed6e66cd7094464ad39888af7f764180afb20
   prismarine_kept:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_kept
-      ref: d1ce948adc3e997bfbdc2d96986cc87bab7fb1f3
+      ref: c32ed6e66cd7094464ad39888af7f764180afb20
   prismarine_frame:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_frame
-      ref: d1ce948adc3e997bfbdc2d96986cc87bab7fb1f3
+      ref: c32ed6e66cd7094464ad39888af7f764180afb20
   mcsm_chore:
     path: ../mcsm_chore
   mcsm_particles:
