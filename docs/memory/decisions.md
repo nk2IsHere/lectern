@@ -56,8 +56,8 @@ Specs live in `docs/superpowers/specs/`.
   Python is for research and oracle tooling only, never in the product.
 - **Converted formats (2026-10-10, [design](../superpowers/specs/2026-10-10-slice-converters-design.md)).** Meshes and rigs are glTF 2.0 (`.glb`) with PNG textures; one `.fscene` per Telltale scene; logic and narrative data (props, chores, dlog, landb, wbox) are a lossless typed JSON mirror; skeletal animation becomes glTF clips per (animation, skeleton); banks become our own event JSON plus Ogg samples and voice mp3 (S1) or ogg (S2); output goes to `$MCSM_DATA/converted/<season>/`.
 - **Prior art is reference only (2026-10-09).** TelltaleToolLib, Telltale Editor, ttarchext, TTG Tools and published notes are read and cited, never vendored or translated; keys and constants are facts.
-- **Game logic on our own Lua (2026-10-12, [design](../superpowers/specs/2026-10-12-sp4-logic-flow-design.md)).** Every piece of game Lua runs on the pure-Dart `mcsm_lua` VM with GameApp.exe's behaviour (float32 numbers, exe patches, script threads).
-  Lua text is compiled by stock Lua 5.2.3, configured like the exe, through `mcsm_lua_native`.
+- **Game logic on our own Lua (2026-10-12, [design](../superpowers/specs/2026-10-12-sp4-logic-flow-design.md)).** Every piece of game Lua runs on the pure-Dart VM of prismarine's `prismarine_lua`, configured by `mcsm_lua` with GameApp.exe's behaviour (float32 numbers, exe patches, script threads).
+  Lua text is compiled by stock Lua 5.2.3, configured like the exe, through the float32 build of prismarine's `prismarine_lua_native`.
   Scripts are stored as the decrypted shipped bytecode, with unluac's decompiled view beside them; `.lua` source also loads.
   The Telltale engine API is implemented in Dart; game logic is never hand-ported.
 - **Dialogs as flow (2026-10-12).** Each dlog converts node for node into our flow format (ids, names, user props and links kept); `mcsm_flow` reproduces the exe's dialog executor.
