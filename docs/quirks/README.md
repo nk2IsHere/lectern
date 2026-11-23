@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-184 entries.
+188 entries.
 
 ## ep101
 
@@ -197,12 +197,15 @@ Residual differences found only by frame comparison go to [known-differences](..
 
 | Id | Kind | Where | What |
 |---|---|---|---|
+| [Q-ep203-cell-xara-walk-end-before-cut](Q-ep203-cell-xara-walk-end-before-cut.md) | faithful | Ep203 adv_prisonCellXara, env_prisonCellXara_cs_separated_1 16.8995–16.8998 s | Petra, Jack and Radar stop walking a fraction of a millisecond before Cell Xara's tunnel shot cuts |
 | [Q-ep203-diamond-tower-horizon-off](Q-ep203-diamond-tower-horizon-off.md) | faithful | Ep203 adv_prisonMaze (the tower), env_prisonMaze_tower_cs_diamondTower_1 from its start (12.8 s in the wide shot) | The diamond tower is pale pink, not gold, when the maze's first visit has played |
 | [Q-ep203-diamond-tower-step](Q-ep203-diamond-tower-step.md) | faithful | Ep203 adv_prisonMaze (the tower), env_prisonMaze_tower_cs_diamondTower_1's (edit pass) cut at 12.83 s | Jesse, Petra and Xara step half a metre in one frame at the diamond tower's foot |
 | [Q-ep203-files-outside-episode-boot](Q-ep203-files-outside-episode-boot.md) | faithful | Ep203 adv_prisonHallway (Geoff's lluna_eyeLids_blink_add and skM1_mineCraftGMCrouch_shiftLeft_add in env_prisonHallway_cs_choseWeapon_2 and _return_cs_oxbloodReturns_11), adv_prisonMaze (fx_fireballGhast_explosion_10, adv_prisonMaze_return_quickBuild_choreplay_02, skM0_endermanGiant's idle skM0_idle_endermanGiantStandA); Ep204 adv_previouslyOnPrisonCellXara (adv_prisonCellXara_jesseChooses, adv_prisonCellXara_nurmChoice as Jesse's and Nurm's idles); every episode's end (ui_keyArt_aspectRatio) | Some chores and animations the episodes name are not in their boot, and Minecraft2.exe plays nothing for them |
+| [Q-ep203-ghasts-snap-to-walk-boxes](Q-ep203-ghasts-snap-to-walk-boxes.md) | faithful | Ep203 adv_prisonMaze (the return's ghast fight), after env_prisonMaze_return_bg_ghastCallsForHelp_1 and _2 | The maze's small ghasts jump onto the arena's floor height when their fly-in chores end |
 | [Q-ep203-giant-enderman-dark](Q-ep203-giant-enderman-dark.md) | faithful | Ep203 adv_prisonMaze (the return), env_prisonMaze_return_cs_EXIT_11 from about 21 s to its end | The giant enderman's reveal at the maze's exit is almost black, and the pillar in front of it a dark blur |
 | [Q-ep203-maze-return-run-footsteps](Q-ep203-maze-return-run-footsteps.md) | faithful | Ep203 adv_prisonMaze (the return), env_prisonMaze_return_cs_trustXara_3 and the runs after the first visit | Jesse's running steps are loud in the maze's return |
 | [Q-ep203-mine-gate-snap](Q-ep203-mine-gate-snap.md) | faithful | Ep203 adv_prisonZombieMine, env_prisonZombieMine_cs_run_1 at 0.16 s | The zombie mine's right gate jumps half a metre shut as the run cutscene starts |
+| [Q-ep203-mushroom-cell-door-open](Q-ep203-mushroom-cell-door-open.md) | faithful | Ep203 adv_prisonMushRoom, env_prisonMushRoom_cs_plan_45 from its start | The MushRoom's cell door stands open as Jesse walks off after the plan |
 | [Q-ep203-obsidian-floor-band](Q-ep203-obsidian-floor-band.md) | faithful | Ep203 adv_prisonMaze, env_prisonMaze_use_obsidianWall_1 from about 0.7 s | A flat brown band with a straight edge over the near floor as the camera closes in on the obsidian wall |
 | [Q-ep203-outer-ring-petra-turn-snap](Q-ep203-outer-ring-petra-turn-snap.md) | faithful | Ep203 adv_prisonMaze, env_prisonMaze_cs_outerRing_12 at 4.78 s ("I know, let's get out of here!") | Petra's arm jumps in one frame as she turns to run after knocking the warden over |
 | [Q-ep203-speakerbox-lava-line](Q-ep203-speakerbox-lava-line.md) | faithful | Ep203 adv_prisonMaze, the free walk after cs_Enter (env_prisonMaze.dlog's speaker-box node, env_prisonMaze_cs_Enter_14) | The warden's "or else they get the lava" plays at once when the speaker box is looked at; no timer holds it |
@@ -227,6 +230,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep205-shadow-change-after-cut](Q-ep205-shadow-change-after-cut.md) | faithful | Ep205 adv_towerOfficeTwisted, env_towerOfficeTwisted_cs_lessonNotLearned_3 at about 10.9 s ("You guys are okay!") | The floor's shadow changes shape two frames after the cut to Jesse's hand |
 | [Q-ep205-stella-coat-hem-band](Q-ep205-stella-coat-hem-band.md) | faithful | Ep205 adv_beaconTownTwisted (the return), env_beaconTownTwisted_return_cs_bedrockTree_23 at about 6.6 s ("Actually, I ended our rivalry.") | A dark band of coat-hem faces across Stella's legs at the knees |
 | [Q-ep205-sword-left-hand-after-punch](Q-ep205-sword-left-hand-after-punch.md) | faithful | Ep205 adv_terminalMontage, env_terminalMontage_cs_friendFightForReal_6 ("There's just one problem. You're not Jack!"), after amb_punchEvilSnowman_1 | After the snow golem punch Jesse holds his sword backwards in his left hand |
+| [Q-ep205-to-the-gate-walk-time-drop](Q-ep205-to-the-gate-walk-time-drop.md) | faithful | Ep205 adv_beaconTownTwisted (the return), env_beaconTownTwisted_return_cs_toTheGate_21 (its trim cut), original time 19.7914–19.7915 s | Petra's legs jump for one frame on the walk to the gate |
 
 ## anim
 
