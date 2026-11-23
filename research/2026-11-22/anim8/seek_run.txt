@@ -1,0 +1,21 @@
+# A debug start (BUTTON of EP, KEYS added to the button's command, driven by DRIVE_LUA) at 1/30 s; seek.sh puts in
+# its segments at "# SEGMENTS": each runs on until a chore's controller (ControllerFind) passes a time, pauses,
+# captures every frame into its own folder while stepping to each chore time given (the last step's dt the
+# remainder, so a frame lands on it; frames.jsonl carries the frame and the controller's time), then resumes.
+#   EP=Minecraft20x OUT=<local dir> VMD=<new VM dir> BUTTON=<debug button> KEYS=<Lua> WAITS=<s>
+#   DRIVE_LUA=<code> harness.dart --season=2 run <seek.sh's script>
+restart
+fmod on=true
+dt 0.033333335
+lua 'H.keep("drive step", 0) return true'
+every code='if not rawget(_G, "S2R_FI") then S2R_FI = true PropertySet("module_walk_animator.prop", "Idle Force Start", 0) end ${DRIVE_LUA}'
+events.log path=C:/mcsm/oracle/harness/${VMD}/events.jsonl
+lua 'PropertySet("module_walk_animator.prop", "Idle Force Start", 0) return true'
+h switch "${EP}"
+wait 'SubProject_GetCurrent() == "${EP}" and H.debug_count() > 0' 180
+lua 'for i = 1, 255 do local n, v = debug.getupvalue(DebugMenu_AddButton, i) if n == "mSubMenus" then for _, b in ipairs(v["ui_debug_buttonParent"].buttonInfo) do if b.Text == "${BUTTON}" then b.Command = (b.Command or "") .. " " .. [[${KEYS}]] return b.Command end end end if not n then break end end return "no button"'
+debug-start ${EP} "${BUTTON}"
+# SEGMENTS
+lua 'return GetFrameNumber(), ScriptManagerGetCurrentScriptName()' > ${OUT}/end.json
+events.log
+every
