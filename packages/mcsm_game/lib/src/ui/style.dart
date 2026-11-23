@@ -363,6 +363,41 @@ class AgentStyle {
   };
   bool get _idlesOn => _value(_idlesOnKey) == true;
 
+  /// Slot [i]'s guide. With S2's guides an agent the agent map lists takes
+  /// its mood idles from its own entry's face guide and its body idles from
+  /// its body guide, whatever guide a key names: Ep203's Inmate3 (agent map
+  /// MINECRAFTGMTALL), keyed MINECRAFTGM by the maze's `cs_Enter_1` and set
+  /// to XARA from Lua, plays `skM1_idle_minecraftGMTallFearA`, its AngryA
+  /// and HappyA from MINECRAFTGMTALL [ORACLE2 ep203 Prison Maze - Return,
+  /// AgentGetControllers each frame].
+  String _guide(int i) {
+    final keyed = _str(_guideKey(i));
+    if (keyed.isEmpty || !s.runtime.engine.rules.styleIdleGuides) return keyed;
+    final (face, body) = _actorGuides;
+    final g = keyed.endsWith('-BODY') || keyed.endsWith('-body') ? body : face;
+    return g ?? keyed;
+  }
+
+  // alloc-cold: once per styled agent.
+  /// The agent map entry's face and body guides (`<guide>-IDLES.prop` in
+  /// its `mazStyleIdles`), null where it lists none or the slice lacks it.
+  late final (String?, String?) _actorGuides = () {
+    String? face, body;
+    for (final f in s.agentStyleIdles[agent.name.toLowerCase()] ?? const []) {
+      const tail = '-IDLES.prop';
+      if (!f.toLowerCase().endsWith(tail.toLowerCase())) continue;
+      final g = f.substring(0, f.length - tail.length);
+      // A slice without the guide keeps the keyed one.
+      if (s.runtime.props.resource('$g-IDLES.prop') == null) continue;
+      if (g.toUpperCase().endsWith('-BODY')) {
+        body ??= g;
+      } else {
+        face ??= g;
+      }
+    }
+    return (face, body);
+  }();
+
   /// The runtime write of "Style Idles On" (to the runtime props).
   void _setIdlesOn(bool on) {
     if (sys.manual) return;
@@ -461,7 +496,7 @@ class AgentStyle {
   /// `Style::ApplyIdle(i)`.
   void _apply(int i) {
     if (!_idlesOn) return;
-    final guideName = _str(_guideKey(i));
+    final guideName = _guide(i);
     if (guideName.isEmpty) return;
     var idle = _str(_idleKey(i));
     // A property named like the value holds the idle (User Idle N).
@@ -654,7 +689,7 @@ class AgentStyle {
         cur.className?.toLowerCase() == to.toLowerCase()) {
       return;
     }
-    final guideName = _str(_guideKey(1));
+    final guideName = _guide(1);
     final entry = guideIdleEntry(s, guideName, to);
     final file = entry == null ? null : guideIdleFile(entry);
     final h = file == null ? null : _play(file, _basePriority);

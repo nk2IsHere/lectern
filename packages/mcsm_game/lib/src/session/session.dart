@@ -502,18 +502,30 @@ class GameSession implements SceneHooks {
   /// call), once asked.
   int? sessionIdValue;
 
-  /// prefs "Agent Map" (`_agents.amap`): (actor, agent name) in key order.
-  late final List<(String, String)> agentMap = () {
+  /// prefs "Agent Map" (`_agents.amap`): its entries in key order.
+  late final List<Map<Object?, Object?>> _agentMapEntries = () {
     final name = _pref('Agent Map', '_agents.amap');
     final f = File('${slice.root}/json/amap/$name.json');
-    if (!f.existsSync()) return const <(String, String)>[];
+    if (!f.existsSync()) return const <Map<Object?, Object?>>[];
     final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
     final entries = ((root['maAgents'] as Map)[r'$map'] as List).cast<List>();
-    return [
-      for (final e in entries)
-        ((e[1] as Map)['mzActor'] as String, (e[1] as Map)['mzName'] as String),
-    ];
+    return [for (final e in entries) e[1] as Map<Object?, Object?>];
   }();
+
+  /// prefs "Agent Map": (actor, agent name) in key order.
+  late final List<(String, String)> agentMap = [
+    for (final e in _agentMapEntries)
+      (e['mzActor'] as String, e['mzName'] as String),
+  ];
+
+  /// prefs "Agent Map": each agent's style idle files (`mazStyleIdles`,
+  /// `<guide>-IDLES.prop`) by its name in lower case.
+  late final Map<String, List<String>> agentStyleIdles = {
+    for (final e in _agentMapEntries)
+      (e['mzName'] as String).toLowerCase(): [
+        ...((e['mazStyleIdles'] as List?) ?? const []).cast<String>(),
+      ],
+  };
 
   /// `SaveLoadPreSave`/`PostSave` depth and the `SetSaveFinishedCallback`
   /// code (see formats/telltale/engine-api/saves.md, "Script helpers").
