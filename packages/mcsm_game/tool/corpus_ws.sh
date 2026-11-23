@@ -54,6 +54,18 @@ while [[ -z $DATA && $d != / ]]; do
   fi
   d=$(dirname "$d")
 done
+# prismarine.sh finds the pinned prismarine in the pub cache of the machine,
+# which env.sh sets. The env.sh is the one of the checkout that holds $DATA.
+# The env.sh of a worktree falls back to the empty pub cache in the data/ of
+# the worktree. env.sh is a zsh script. A zsh sources it and prints the value.
+envsh=$repo/tools/toolchain/env.sh
+if [[ $(basename "${DATA:-.}") == data && -f $(dirname "$DATA")/tools/toolchain/env.sh ]]; then
+  envsh=$(dirname "$DATA")/tools/toolchain/env.sh
+fi
+if command -v zsh >/dev/null; then
+  pub=$(MCSM_DATA=$DATA zsh -c 'source "$1" >/dev/null 2>&1; print -r -- "$PUB_CACHE"' _ "$envsh")
+  [[ -n $pub ]] && export PUB_CACHE=$pub
+fi
 set -euo pipefail
 ssh_() { ssh -o BatchMode=yes "$WS" "$@"; }
 
