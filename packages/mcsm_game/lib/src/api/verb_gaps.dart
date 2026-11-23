@@ -1,5 +1,5 @@
 // The player option "keep the selection in verb gaps", off by default (a
-// quality-of-life deviation, docs/memory/decisions.md): the reticle's stacked
+// quality-of-life deviation from the exe): the reticle's stacked
 // verb icons have strips between their pick boxes, and the exe drops the
 // selection while the reticle is in one (docs/quirks/
 // Q-ui-s2-reticle-verb-gap.md). With the option on, each strip between two
@@ -66,8 +66,13 @@ const _overlap = 1e-4;
     }
   }
   if (above == null && below == null) return box;
-  return (
-    below == null ? lo : Vec(lo.x, lo.y - below / 2 - _overlap, lo.z),
-    above == null ? hi : Vec(hi.x, hi.y + above / 2 + _overlap, hi.z),
-  );
+  // The grown box allocates only while the option is on and a gap borders
+  // the icon.
+  final glo = below == null
+      ? lo
+      : Vec(lo.x, lo.y - below / 2 - _overlap, lo.z); // alloc: grown box
+  final ghi = above == null
+      ? hi
+      : Vec(hi.x, hi.y + above / 2 + _overlap, hi.z); // alloc: grown box
+  return (glo, ghi);
 }
