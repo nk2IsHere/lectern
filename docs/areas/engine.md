@@ -1,14 +1,13 @@
-# Engine: flutter_scene, the patched Flutter engine and the platforms
+# Engine: the patched Flutter engine, the scene layer and the platforms
 
 ## What it is
 
-The port draws through our own renderer on Flutter GPU (Impeller), on our own patched Flutter engine where one is installed; flutter_scene holds the scene hosts' nodes.
+The port draws through our own renderer on Flutter GPU (Impeller), on our own patched Flutter engine where one is installed.
 macOS renders with Metal; Windows and Linux with Vulkan (a GLES-only device can't play).
 The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Windows (x64, arm64); arm64 Linux and Windows are build-only.
 
 ## Code
 
-- `third_party/flutter_scene` — flutter_scene 0.24.3 plus our numbered patches (`PATCHES.md`: draw order, binding, joints on demand, prewarm, merged passes, instancing, the joint pool, translucent depth, stale-frame pacing and more); the apps and the `_scene` packages depend on it by path.
 - prismarine's `third_party/flutter_engine`, `third_party/flutter_gpu` and `tools/gpu_smoke` (its `docs/areas/engine.md`): the engine patches with the scripts that build, package and fetch a release and `RELEASE` (the current release tag); the Dart side of Flutter GPU with its patches (`PATCHES.md`), which uses the patched engine's exports when present and falls back to the stock calls; and the app that checks Flutter GPU on an engine and platform. mcsm reads them from the pinned prismarine checkout (`tools/toolchain/prismarine.sh checkout`); `apps/mcsm_player` and `packages/mcsm_look_scene` override `flutter_gpu` with the pinned `third_party/flutter_gpu`.
 - `tools/toolchain/fetch_engine.sh` and `fetch_engine.ps1` — run the pinned checkout's `fetch.sh` and `fetch.ps1` into `$MCSM_DATA/engine`.
 - `apps/mcsm_player/{macos,linux,windows}` — the runners.
@@ -16,14 +15,12 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 
 ## How it works
 
-### flutter_scene
+### The scene layer
 
 - Flutter ≥ 3.47 is required; the project uses Flutter 3.47.7 stable (Dart 3.13) from `data/flutter`.
-- Scenes load from the slice's `.fscene` documents and GLB prefabs; the player composes prefab instances itself, rebases texture keys to file paths and re-applies the slice's samplers.
-- The player draws nothing through flutter_scene: its scene hosts load the agents' nodes only (cameras, attachments); the renderer (`mcsm_look_scene`'s runner) draws every frame from the cooked programs. `telltale.*` components are kept through registered codecs.
-- Clips bind joints by node name under the bind root; joint 0 comes from the pose layer, `#root` layers are skipped.
-- Skinned nodes are culled with exact skinned bounds, not the bind pose.
-- Engine changes go into `third_party/flutter_scene` as a new numbered patch with its reason in `PATCHES.md`.
+- The renderer (prismarine's `prismarine_render` with `mcsm_look_scene`'s assets) draws every frame from the game's state and the cooked programs. The player's scene hosts hold no nodes; a host is the lifecycle of a shown 3D scene.
+- prismarine's `prismarine_scene` (its `docs/areas/scene.md`) gives the player the screen copy of the frame history, the engine's backend and feature bits for the log line and a build hook that builds its shader bundle in the app's build. The runner's `onGpuSubmit` feeds the GPU pass log.
+- S1's meshes are packed in `mcsm_look_scene`'s `tt_meshes.dart` from the GLBs as the old look's import packed them; the engine GLSL that S1's cooked programs include is in `mcsm_look_scene/shaders/scene/` (flutter_scene 0.24.3's files, MIT).
 
 ### The patched engine
 
@@ -78,7 +75,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 
 ## How to check it
 
-- prismarine's `tools/gpu_smoke` on each engine and platform after an engine change (its `tool/scene.sh` points it at mcsm's `third_party/flutter_scene`).
+- prismarine's `tools/gpu_smoke` on each engine and platform after an engine change.
 - Captures byte-identical on the stock, the previous and the new engine (D1 and the capture sets, [testing](testing.md)).
 - On Vulkan, the validation layer must stay clean (gpu_smoke, treehouse real time, Ep101 routes).
 - Windows and Linux builds and the cross-arch checksums are not checked by CI while it is paused; check changes on those paths on the workstation or the Windows VM by hand.

@@ -13,7 +13,7 @@ Meshes are in [meshes](meshes.md), animation in [animation](animation.md), the s
 
 - Our `.fscene` scene documents are left-handed.
 - A Telltale node transform maps to `.fscene` with `T.z → −T.z` and `Q → (−x, −y, z, w)`.
-- This is the conversion flutter_scene's glTF importer applies to imported content (`F = diag(1, 1, −1)`), so mirrored agent transforms and imported prefab content agree.
+- This is the conversion that the S1 mesh packing (`mcsm_look_scene`'s `tt_meshes.dart`) applies to glTF content (`F = diag(1, 1, −1)`), so mirrored agent transforms and packed meshes agree.
 - The slice's scene layout is in [slice](../../port/slice.md).
 
 ## Cameras [EXE 0x5f4320, 0x672740, 0x489720]

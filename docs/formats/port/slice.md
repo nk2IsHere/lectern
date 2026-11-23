@@ -262,7 +262,7 @@ The clip census: every (animation, agent or skeleton) the game can play, as far 
 
 ## The .fscene
 
-`scenes/<stem>.fscene` is a flutter_scene document (`package:scene`) built from the manifest by `buildSliceScene` (`packages/mcsm_convert/lib/src/slice/slice_scene.dart`).
+`scenes/<stem>.fscene` is a scene document of `package:scene` built from the manifest by `buildSliceScene` (`packages/mcsm_convert/lib/src/slice/slice_scene.dart`).
 
 ### Identity
 
@@ -288,7 +288,7 @@ The clip census: every (animation, agent or skeleton) the game can play, as far 
 ### Prefab instances
 
 - A character node instances its rig, `../rigs/<rig>.glb`, with one `visible` override per manifest mesh.
-- flutter_scene's glTF importer gives prefab nodes the ids `LocalId(0x5ce4e5, <glTF node index>)`, so an override addresses a rig node as `LocalId(0x5ce4e5, index)`, and the rig's node order must stay stable: joints first, then meshes.
+- A prefab node has the id `LocalId(0x5ce4e5, <glTF node index>)`, the ids of flutter_scene 0.24.3's glTF importer, so an override addresses a rig node as `LocalId(0x5ce4e5, index)`, and the rig's node order must stay stable: joints first, then meshes.
 - A rigid agent gets one child node per mesh output (`<agent>/<mesh stem>`), each instancing `../meshes/<stem>.glb` with the mesh's visibility; a single-root GLB merges into its instance node, so a hidden mesh is never the agent's own node.
 - Alternate meshes are extra hidden children with `telltale.altMesh`.
 - An attachment to a joint (an `attachNode` other than the target's root) is an `Attachment` on the target's rig instance, parented to `LocalId(0x5ce4e5, <joint index>)`.

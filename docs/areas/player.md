@@ -3,23 +3,23 @@
 ## What it is
 
 `apps/mcsm_player` is the Flutter app that plays a slice in real time or captures it frame by frame.
-It hosts the game session (on its own isolate in real time), binds the session's agents to flutter_scene scenes, draws the look and the UI scenes, plays audio and reads keyboard, mouse and pads.
+It hosts the game session (on its own isolate in real time), draws the look and the UI scenes, plays audio and reads keyboard, mouse and pads.
 It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7 review, frame recording, exact recordings and replays.
 
 ## Code
 
 - `lib/src/app/` — `capture_mode.dart`, `player_host.dart`, `run_trace.dart`, and:
   - `realtime/` — `realtime_mode.dart` (the real-time loop) with its parts: `realtime_tick.dart` (the tick's phases), `realtime_input.dart` (keys, cursor and pointer), `player_stack.dart`, `log_overlay.dart` and `panel_dock.dart` (the widgets), `realtime_debug.dart` (F1/F12/F7 actions and the panel view), `scene_painter.dart`;
-  - `session/` — `session.dart` (the player's session: hosts, steps, apply) with its parts, `scene_host.dart` and `scene_hosts.dart` (one flutter_scene scene per open 3D scene), `render_host.dart` (S2's renderer), `frame_plan_maker.dart` (S2's frame plan from a replica) and `build_isolate.dart` (the S2 build isolate);
+  - `session/` — `session.dart` (the player's session: hosts, steps, apply) with its parts, `scene_host.dart` and `scene_hosts.dart` (one host per open 3D scene), `render_host.dart` (S2's renderer), `frame_plan_maker.dart` (S2's frame plan from a replica) and `build_isolate.dart` (the S2 build isolate);
   - `launch/` — `args.dart`, `launcher.dart`, `launcher_settings.dart`;
   - `platform/` — `input_map.dart`, `pointer_travel.dart` (the game's cursor from the pointer's travel), `viewport.dart`.
 - `lib/src/app/debug/` — the panel, dumps, fast-forward, frame history and review, frame recorder, glitch catcher, game info, saves, profiler, GPU bench and pass log, draw census.
-- `lib/src/binding/` — the scene binding (`scene_binding.dart` with its parts: agents, joints, shared poses, camera facing, the apply phases), camera, particles, world text, the overlay view.
+- `lib/src/binding/` — the camera of the review and the recorder (`camera.dart`) and the overlay view.
 - `lib/src/sim/` — `sim_host.dart` and `isolate_sim.dart` (the sim isolate), `sim_client.dart`, `audio_preload.dart`, `snapshot_shadow.dart`.
 - `apps/mcsm_shadow` — the snapshot shadow process ([runtime](runtime.md)); built by `tool/build_shadow.sh`, which `play.sh` runs.
 - `packages/mcsm_slice_scene` — the shared slice loader; `prismarine_scene` (prismarine) — the file asset bundle and paced loading; `prismarine_jobs` (prismarine) — the worker pool for loads and preloads; `prismarine_pad` (prismarine) — SDL3 game pads in Rust.
 - `prismarine_loop` (prismarine, its `docs/areas/loop.md`) — GC pacing, frame pacing, the macOS frame limiter, the memory census, the JSON-lines writer, window focus, the OS cursor, mouse look and the Objective-C bridge. The runners' side of focus, cursor and mouse look stays in `macos/`, with the channels `mcsm/window` and `mcsm/cursor` and the class `McsmMouseLook`.
-- `prismarine_debug` (prismarine, its `docs/areas/debug.md`) — the frame history ring, the F7 review and its issue writer, the glitch catcher and the macOS window surface reader, the per-frame profiler, the GPU pass log, heap snapshots, plan replay and the F1 panel's shell with the frame graph. The player keeps the panel's header and sections (`debug_panel.dart`), its frame groups and their sorting (`debug_state.dart`), the F6 recorder, the F12 dump, and the flutter_scene side: `profiling.dart` (pipeline stalls, the summary windows), `scene_copy.dart` (the history's copy shaders), `issue_replay.dart` (the README's `play.sh` lines) and `slice_replay.dart` (the slice's runner for `--plan-replay`).
+- `prismarine_debug` (prismarine, its `docs/areas/debug.md`) — the frame history ring, the F7 review and its issue writer, the glitch catcher and the macOS window surface reader, the per-frame profiler, the GPU pass log, heap snapshots, plan replay and the F1 panel's shell with the frame graph. The player keeps the panel's header and sections (`debug_panel.dart`), its frame groups and their sorting (`debug_state.dart`), the F6 recorder, the F12 dump, `profiling.dart` (the summary windows), `scene_copy.dart` (the history's copy, prismarine_scene's `ScreenCopy`), the GPU pass log on prismarine_render's `onGpuSubmit`, `issue_replay.dart` (the README's `play.sh` lines) and `slice_replay.dart` (the slice's runner for `--plan-replay`).
 - Runners: `macos/` (Swift), `linux/` (GTK), `windows/` (Win32); see [engine](engine.md).
 - Scripts in `apps/mcsm_player/tool/`: `play.sh`, `run.sh`, `profile.sh`, `sync.sh`, `scene_bench.sh`, `d1_check.sh`, `universal_app.sh`, `build_shadow.sh`, `linux/`, `windows/`, and the routes in `routes/`.
 

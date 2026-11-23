@@ -11,7 +11,7 @@ Specs live in `docs/superpowers/specs/`.
 
 ## Product
 
-- **Faithful reverse engineering of both seasons (2026-10-09).** Minecraft: Story Mode S1 and S2 are ported to our own engine on flutter_scene.
+- **Faithful reverse engineering of both seasons (2026-10-09).** Minecraft: Story Mode S1 and S2 are ported to our own engine on Flutter GPU, built on prismarine.
   Telltale's formats are repacked into open, editable formats; our harness runs the game over our own scene/choice flow format, produced from the original data, never written by hand.
   Nothing is simplified away; when fidelity and convenience conflict, fidelity wins.
 - **Desktop first (2026-10-09).** macOS, Windows and Linux first; mobile and web later without reworking the converted formats or the runtime core.
@@ -73,14 +73,14 @@ Specs live in `docs/superpowers/specs/`.
   No allocator of our own: the audio render is allocation-free by design, everything else uses the system allocator.
 - **Libraries for infrastructure (2026-10-16).** Device output (`cpal`), queues (`crossbeam-queue`, `rtrb`), deferred drops (`basedrop`), pads (SDL3 via the `sdl3` crate) and similar come from established crates; libraries on a fidelity path must be bit-identical.
 - **Portable float (2026-10-17).** The reference for transcendental maths is the Rust `libm` crate 0.2.16 and its line-for-line Dart port `prismarine_math/lib/libm.dart` (prismarine); vendored C builds without fused multiply-adds.
-  Audio, the sim, the look, Lua and flutter_scene's render path compute the same bits on every OS and architecture.
+  Audio, the sim, the look, Lua and the renderer compute the same bits on every OS and architecture.
 - **Audio mix in Rust, Dart as reference (2026-10-16).** The real-time mix renders in the native mixer in the device callback; the Dart engine in `mcsm_audio` stays the bit-identical reference (`--mixer=dart`).
 - **Middleware numerics within tolerance (2026-11-02).** Enlighten and similar SDKs are modelled with ordinary IEEE float maths and accepted within a tolerance against the oracle, not emulated instruction by instruction.
 - **Season as a parameter (2026-11-02).** The install picks the season (`GameProfile`), the slicer's traced tables come from `SliceSeason`, the runtime's from `GameSeason` (by the slice manifest's `season`).
 
 ## Engine and rendering
 
-- **flutter_scene vendored (2026-10-15).** `third_party/flutter_scene` is the upstream package plus numbered patches (`PATCHES.md`); engine changes go there as patches.
+- **No flutter_scene (2026-11-23, the owner).** The player draws through prismarine's renderer; prismarine's `prismarine_scene` gives the scene helpers (the screen copy, the shader-bundle build hook, the engine's backend). The vendored flutter_scene is gone; the engine GLSL that S1's programs include is in `mcsm_look_scene/shaders/scene/`, and `package:scene` stays as the `.fscene` document model.
 - **Patched Flutter engine by default (2026-10-17).** `play.sh` builds on our patched engine (prismarine's `third_party/flutter_engine`) whenever one is fetched or built; `.env` `MCSM_LOCAL_ENGINE=off` means stock.
   Built engines are published as release assets on the private engine repo (`$MCSM_ENGINE_REPO`); prismarine's `third_party/flutter_engine/RELEASE` gives the current one.
   Universal macOS apps are made only by `universal_app.sh`.

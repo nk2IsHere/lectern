@@ -2,7 +2,7 @@
 
 # mcsm — Minecraft: Story Mode, playable again
 
-Minecraft: Story Mode (Telltale, 2015) was delisted. mcsm plays it again on a new engine: it converts the game files from **your own copy** into its own formats and runs the original game's scripts, dialogs and animations on top of [flutter_scene](https://fscene.dev).
+Minecraft: Story Mode (Telltale, 2015) was delisted. mcsm plays it again on a new engine: it converts the game files from **your own copy** into its own formats and runs the original game's scripts, dialogs and animations on top of its own renderer on Flutter GPU.
 
 This repository holds no game content beyond its logo, a small render of one character's head. You need your own copy of the game, and everything converted from it stays on your machine.
 
