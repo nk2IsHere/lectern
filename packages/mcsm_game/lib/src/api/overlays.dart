@@ -2,6 +2,9 @@
 // "Lua"): OverlayShow and the
 // loading screen's show and hide queue requests for the overlay manager's
 // render update; OverlayIsShowing answers the main thread's flag.
+// GameApp.exe draws S1's loading screen and save indicator by the same
+// rules (formats/s2/overlays.md "S1"), so the two names S1's scripts call
+// bind on both exes.
 import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 
@@ -9,6 +12,7 @@ import '../session/session.dart';
 void bindOverlayApi(LuaContext ctx) {
   final s = ctx.session;
   final b = ctx.api.tracedIn(GameExe.minecraft2);
+  final both = ctx.api.bind;
   final o = s.screenOverlays;
   bool on(Object? v) => v != null && v != false;
 
@@ -20,14 +24,14 @@ void bindOverlayApi(LuaContext ctx) {
 
   String? loading() => s.overlayPref('Loading Screen Overlay');
 
-  b('OverlayShow', (L) {
+  both('OverlayShow', (L) {
     final f = file(L.arg(1));
     final show = on(L.arg(2));
     L.setTop(0);
     if (f != null) o.show(f, show ? 0 : 2);
     return 0;
   });
-  b('OverlayShowLoadingScreen', (L) {
+  both('OverlayShowLoadingScreen', (L) {
     final show = on(L.arg(1));
     L.setTop(0);
     if (loading() case final f?) {

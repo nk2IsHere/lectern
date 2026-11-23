@@ -1,6 +1,8 @@
 @Tags(['slicedata'])
 library;
 
+import 'dart:io';
+
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:test/test.dart';
 
@@ -42,4 +44,28 @@ void main() {
     },
     skip: sliceSkip,
   );
+
+  test("_system.lua's OverlayShowLoadingScreen(true) fades in GameApp.exe's "
+      'loading screen, and the scene open hides it', () {
+    final s = GameSession(slicePath, log: (_) {}, timeSeed: fixedTimeSeed)
+      ..boot();
+    // A slice cut before the walk took project_overlay.prop's overlays
+    // has nothing to show.
+    final has = File(
+      '$slicePath/json/overlay/ui_loadingScreen.overlay.json',
+    ).existsSync();
+    var most = 0.0, last = 0.0;
+    for (var i = 0; i < 40; i++) {
+      s.tick();
+      last = s.screenOverlays.quads
+          .where((q) => q.texture == null)
+          .fold(0.0, (a, q) => a + q.color[3]);
+      if (last > most) most = last;
+    }
+    // Called at the state's start (_system.lua) and on the scene open
+    // (Callback.lua): bound, not stubs.
+    expect(s.apiCalls['OverlayShowLoadingScreen'], greaterThanOrEqualTo(2));
+    if (has) expect(most, greaterThan(0));
+    expect(last, 0);
+  }, skip: sliceSkip);
 }

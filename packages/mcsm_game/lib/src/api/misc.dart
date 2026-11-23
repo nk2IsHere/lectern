@@ -64,7 +64,6 @@ void bindMiscApi(LuaContext ctx) {
   for (final n in [
     'NoteAddCategory',
     'StartExternalPlatforms',
-    'OverlayShowLoadingScreen',
     'RenderUseLightsRadiusForDistances',
     'TextRenderEmptyChars',
     'ProjectSetID',
@@ -74,7 +73,6 @@ void bindMiscApi(LuaContext ctx) {
     'ShaderSetLightGroup',
     'LightAddGroup',
     'LightRemoveGroup',
-    'OverlayShow',
   ]) {
     noop(n);
   }
