@@ -3,6 +3,7 @@
 library;
 
 export 'src/camera_params.dart';
+export 'src/file_asset_bundle.dart';
 export 'src/load.dart';
 export 'src/pace.dart';
 export 'src/paths.dart';

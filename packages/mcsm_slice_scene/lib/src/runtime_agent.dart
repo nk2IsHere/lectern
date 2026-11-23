@@ -4,6 +4,7 @@ import 'package:flutter_scene/fscene.dart';
 import 'package:flutter_scene/scene.dart';
 import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
 
+import 'file_asset_bundle.dart';
 import 'load.dart';
 import 'paths.dart';
 
