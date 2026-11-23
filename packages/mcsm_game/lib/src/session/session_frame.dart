@@ -237,6 +237,7 @@ extension GameSessionFrame on GameSession {
     if (drawnAgents != null) {
       final e = runtime.engine;
       e.mixesFirst ??= skeletonMixesFirst;
+      e.holdsRoot = render.held;
       // alloc: once a session (the engine keeps the tear-off)
       e.attachedParent ??= skeletonParent;
       // alloc: once a session (the engine keeps the tear-off)
@@ -309,9 +310,6 @@ extension GameSessionFrame on GameSession {
         t.resolve();
       }
     }
-    // Chores the late steps ended (DlgManager, Periodics) pop their layer
-    // before this frame's draw.
-    _checkLayerPops();
     render.drawn = !render.held;
     // The overlays' render update, then the main thread's after the frame's
     // render (formats/s2/overlays.md "The manager").

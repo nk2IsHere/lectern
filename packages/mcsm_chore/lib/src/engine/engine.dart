@@ -435,6 +435,13 @@ class ChoreEngine {
   /// ([mixHeld]).
   bool Function(String agent)? mixesFirst;
 
+  /// Whether the skeletons [mixesFirst] holds this frame keep joint 0 too:
+  /// in a frame RenderDelay holds Minecraft2.exe runs no render step, so
+  /// not even the unmixed update that moves joint 0 runs, and the bones
+  /// stand as the last drawn frame left them (formats/s2/frame.md "Held
+  /// frames"). Set each frame before the poses pass.
+  bool holdsRoot = false;
+
   /// The agent [agent] hangs from (null: none), and a parent's pose handed
   /// over once mixed: with both set, the poses pass mixes the agents an
   /// agent of the pass hangs from before gathering it, as Minecraft2.exe

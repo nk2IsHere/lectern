@@ -119,8 +119,9 @@ extension ChoreEngineFinish on ChoreEngine {
   /// An agent's pose of the frame ([evaluatePoses]) over its values [v].
   /// [hold]: the skeleton does not mix this frame
   /// ([EngineRules.skeletonsMixWhenDrawn]): joint 0 mixes, as the exe's
-  /// root-only update does, and every other joint keeps its node as it
-  /// stands (formats/s2/frame.md "Skeletons mix only for drawn agents").
+  /// root-only update does, unless [holdsRoot], and every other joint keeps
+  /// its node as it stands (formats/s2/frame.md "Skeletons mix only for
+  /// drawn agents").
   AgentState _finishPose(
     String agent,
     _Layer? layer,
@@ -161,7 +162,7 @@ extension ChoreEngineFinish on ChoreEngine {
         final base = meshJoints != null && !meshJoints[j]
             ? sk.joints[j].rest
             : values[j] ?? sk.joints[j].rest;
-        if (hold && j > 0) {
+        if (hold && (j > 0 || holdsRoot)) {
           posed[j] = kept ? lastP[j] : base;
           absolutes[j] = kept ? lastA[j] : base;
           continue;
