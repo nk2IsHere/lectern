@@ -9,6 +9,7 @@ import 'decode/cache.dart';
 import 'mixer/native_engine.dart';
 import 'push_stream.dart';
 import 'render_isolate.dart';
+import 'slice_render.dart';
 
 /// Real-time output: a [RenderIsolate] kept [lead] seconds ahead of a
 /// [PcmPushStream] (f32 48 kHz stereo into the default output device; a
@@ -89,7 +90,7 @@ class AudioOutput implements AudioSink {
     try {
       // The render isolate keeps the stream [lead] ahead by itself (3f: a
       // UI-isolate hitch longer than the lead no longer underruns it).
-      final r = await RenderIsolate.spawn(
+      final r = await SliceRenderIsolate.spawn(
         slice,
         stream: push.address,
         lead: lead,
@@ -207,10 +208,10 @@ class AudioOutput implements AudioSink {
   /// them.
   RemoteAudioSink get remote => switch (_native) {
     final e? => RemoteAudioSink.native(e.port),
-    null => RemoteAudioSink(_renderer!.commandPort, _push!.address),
+    null => RemoteAudioSink(_renderer!.port, _push!.address),
   };
 
-  /// A scene change (the sim's audio preload, [RenderIsolate.sceneChanged]).
+  /// A scene change (the sim's audio preload, [SliceRenderCommands.sceneChanged]).
   void sceneChanged() => switch (_native) {
     final e? => e.port.sceneChanged(),
     null => _renderer!.sceneChanged(),
@@ -278,7 +279,7 @@ class RemoteAudioSink implements AudioSink {
 
   int _last = 0;
 
-  /// A scene change (the sim's audio preload, [RenderIsolate.sceneChanged]).
+  /// A scene change (the sim's audio preload, [SliceRenderCommands.sceneChanged]).
   void sceneChanged() =>
       native == null ? port!.send(('scene',)) : native!.sceneChanged();
 

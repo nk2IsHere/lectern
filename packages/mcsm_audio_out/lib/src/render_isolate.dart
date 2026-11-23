@@ -1,44 +1,72 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:mcsm_audio/mcsm_audio.dart';
-
 import 'fill_loop.dart';
-import 'decode/cache.dart';
 import 'push_stream.dart';
-import 'samples.dart';
 
-/// An [AudioEngine] for a slice on its own isolate: commands go in (with the
-/// frame they apply at). With a [spawn] `stream` (a [PcmPushStream]'s
-/// address, opened on the main isolate) the isolate keeps it [lead] seconds
-/// ahead by itself — UI-isolate hitches no longer starve it; without one,
-/// [render] requests come back as [blocks].
+/// Renders audio on a [RenderIsolate]. The function given to
+/// [RenderIsolate.spawn] makes it on the isolate.
+abstract interface class IsolateRenderer {
+  /// Renders the next [frames] frames of 48 kHz interleaved stereo.
+  Float32List render(int frames);
+
+  /// Receives a message sent with [RenderIsolate.send] or to
+  /// [RenderIsolate.port].
+  void receive(Object? message);
+
+  /// Runs once when the isolate stops, after the fill loop has stopped.
+  void stop();
+}
+
+/// The render isolate's side, given to the renderer it makes.
+class RenderHost {
+  RenderHost._(this._reply, this.stream);
+
+  final SendPort _reply;
+
+  /// The output stream the isolate keeps filled. Null when the owner asks
+  /// for blocks with [RenderIsolate.render].
+  final PcmPushStream? stream;
+
+  FillLoop? _fill;
+
+  /// Reports [message] on [RenderIsolate.problems].
+  void problem(String message) => _reply.send(('problem', message));
+
+  /// Seconds of audio the output device has consumed, 0 without a stream.
+  double consumed() => stream?.consumed ?? 0;
+
+  /// Frames rendered and pushed into the stream so far.
+  int get pushedFrames => _fill?.requestedFrames ?? 0;
+}
+
+/// An [IsolateRenderer] on its own isolate. With a [spawn] `stream` (a
+/// [PcmPushStream]'s address, opened on the main isolate) the isolate keeps
+/// it `lead` seconds ahead by itself, and hitches of the main isolate do not
+/// starve it. Without one, [render] requests come back as [blocks].
 class RenderIsolate {
   RenderIsolate._(
     this._isolate,
-    this._send,
+    this.port,
     this._blocks,
     this._problems,
     this._ports,
     this._exited,
   );
 
+  /// Spawns the isolate and makes its renderer there with [make]. [make] is
+  /// sent to the isolate, so it may capture only sendable values.
   static Future<RenderIsolate> spawn(
-    String slice, {
-    int seed = 0,
+    IsolateRenderer Function(RenderHost host) make, {
     int? stream,
     double lead = 0,
     int block = 960,
-    String? trace,
-    bool cached = false,
   }) async {
     final reply = ReceivePort(), errors = ReceivePort(), exit = ReceivePort();
     final isolate = await Isolate.spawn(
       _main,
-      (slice, seed, reply.sendPort, stream, lead, block, trace, cached),
+      (make, reply.sendPort, stream, lead, block),
       onError: errors.sendPort,
       onExit: exit.sendPort,
     );
@@ -67,7 +95,10 @@ class RenderIsolate {
   }
 
   final Isolate _isolate;
-  final SendPort _send;
+
+  /// The isolate's message port. Another isolate sends the renderer's
+  /// messages to it.
+  final SendPort port;
   final List<ReceivePort> _ports;
   final Future<Object?> _exited;
   final StreamController<Float32List> _blocks;
@@ -77,24 +108,17 @@ class RenderIsolate {
   Stream<Float32List> get blocks => _blocks.stream;
   Stream<String> get problems => _problems.stream;
 
-  /// The isolate's command port (another isolate's sink sends to it).
-  SendPort get commandPort => _send;
-
-  /// Applies [c] at frame [at] (at the render head when null or past).
-  void command(AudioCommand c, {int? at}) => _send.send(('cmd', c, at));
-
-  /// A scene change: the render isolate lets go of cached sources nobody
-  /// plays (the sim tells the decoded-audio cache itself: [PcmCache]).
-  void sceneChanged() => _send.send(('scene',));
+  /// Sends [message] to the renderer's [IsolateRenderer.receive].
+  void send(Object? message) => port.send(message);
 
   /// Asks for the next [frames] frames.
-  void render(int frames) => _send.send(('render', frames));
+  void render(int frames) => port.send(('render', frames));
 
   /// Stops the isolate's fill loop, waits for it to exit, then closes the
   /// ports and streams: nothing it sent late reaches a closed stream, and
   /// nothing is pushed once this completes.
   Future<void> dispose() async {
-    _send.send(('stop',));
+    port.send(('stop',));
     _isolate.kill(priority: Isolate.beforeNextEvent);
     await _exited.timeout(const Duration(seconds: 2), onTimeout: () => null);
     for (final p in _ports) {
@@ -106,130 +130,29 @@ class RenderIsolate {
   }
 
   static void _main(
-    (String, int, SendPort, int?, double, int, String?, bool) args,
+    (IsolateRenderer Function(RenderHost), SendPort, int?, double, int) args,
   ) {
-    final (slice, seed, reply, stream, lead, block, tracePath, cached) = args;
-    final audio = SliceAudio.load(slice);
-    // Real time (self-filling) streams FMOD's streamed waveforms; requested
-    // blocks (tests, offline) decode them whole.
-    final samples = SliceSamples(slice)
-      ..streaming = stream != null
-      ..cached = cached;
-    // The command lookahead (spec R8): a start's files are asked of the
-    // decoded-audio cache when its command arrives, about FMOD's ring
-    // (85 ms) before it applies.
-    final lookahead = cached && stream != null
-        ? AudioPrefetch(audio.banks, slice: slice, want: PcmCache.want)
-        : null;
-    final seen = <String>{};
-    final engine = AudioEngine(
-      audio.banks,
-      audio.mixer(),
-      samples.waveform,
-      voices: samples.voice,
-      seed: seed,
+    final (make, reply, stream, lead, block) = args;
+    final host = RenderHost._(
+      reply,
+      stream == null ? null : PcmPushStream.at(stream),
     );
-    void problems() {
-      for (final p in engine.problems) {
-        if (seen.add(p)) reply.send(('problem', p));
-      }
-    }
-
+    final renderer = make(host);
     // Self-filling: push straight into the output ring the main isolate
     // opened (native, process-wide: any isolate reaches it by address).
     FillLoop? fill;
-    // The audio trace (`--profile`: <dir>/audio.jsonl): each block's render
-    // time and the lead it started with, each load; stamped with the wall
-    // clock (µs) and the stream's consumed time.
-    // Written synchronously in small batches: dispose kills the isolate.
-    final traceSink = tracePath == null
-        ? null
-        : (File(
-            tracePath,
-          )..parent.createSync(recursive: true)).openSync(mode: FileMode.write);
-    final traceBuf = StringBuffer();
-    var traceBlocks = 0;
-    double Function() consumed = () => 0;
-    void trace(Map<String, Object?> m) {
-      if (traceSink == null) return;
-      traceBuf.writeln(
-        jsonEncode({
-          'w': DateTime.now().microsecondsSinceEpoch,
-          'c': (consumed() * 1000).round() / 1000,
-          ...m,
-        }),
-      );
-      if (traceBuf.length > 8192) {
-        traceSink.writeStringSync(traceBuf.toString());
-        traceBuf.clear();
-      }
-    }
-
-    if (traceSink != null) samples.trace = trace;
-    if (stream != null) {
-      final out = PcmPushStream.at(stream);
-      consumed = () => out.consumed;
-      fill = FillLoop(
-        consumed: consumed,
-        render: (frames) {
-          final ahead = traceSink == null
-              ? 0.0
-              : fill!.requestedFrames / 48000 - consumed();
-          final sw = Stopwatch()..start();
-          final b = engine.render(frames);
-          // A block slower than its own duration eats into the lead.
-          final ms = sw.elapsedMicroseconds / 1000;
-          if (traceSink != null) {
-            trace({
-              'k': 'b',
-              'ms': (ms * 100).round() / 100,
-              'lead': (ahead * 1e4).round() / 10,
-            });
-            // The cache's state about once a second.
-            if (++traceBlocks % 50 == 0) {
-              trace({'k': 'cache', ...PcmCache.stats().toJson()});
-            }
-          }
-          if (ms > frames / 48) {
-            reply.send((
-              'problem',
-              'audio render: a $frames-frame block took '
-                  '${ms.toStringAsFixed(1)} ms',
-            ));
-          }
-          problems();
-          for (final (what, file, ms) in samples.slowLoads) {
-            reply.send((
-              'problem',
-              'audio $what: $file took ${ms.toStringAsFixed(1)} ms',
-            ));
-          }
-          samples.slowLoads.clear();
-          if (out.takeUnderruns() > 0) {
-            reply.send((
-              'problem',
-              'audio underrun at ${consumed().toStringAsFixed(3)} s',
-            ));
-          }
-          final lost = samples.takeMissing();
-          if (lost > 0) {
-            reply.send((
-              'problem',
-              'audio stream underrun: $lost frames not decoded in time',
-            ));
-          }
-          return b;
-        },
+    if (host.stream case final out?) {
+      final failed = <String>{};
+      fill = host._fill = FillLoop(
+        consumed: () => out.consumed,
+        render: renderer.render,
         push: out.push,
         lead: lead,
         block: block,
         // Each distinct failure once (a broken voice may throw every block).
         onError: (e, st) {
-          if (seen.add('render error: $e')) {
-            reply.send((
-              'problem',
-              'audio render failed (silent block): $e\n$st',
-            ));
+          if (failed.add('$e')) {
+            host.problem('audio render failed (silent block): $e\n$st');
           }
         },
       );
@@ -239,28 +162,15 @@ class RenderIsolate {
     fill?.start();
     port.listen((m) {
       switch (m) {
-        case ('cmd', final AudioCommand c, final int? at):
-          if (lookahead != null && c is StartEvent) {
-            lookahead.event(c.path);
-            if (c.voice case final v?) lookahead.voice(v);
-          }
-          at == null ? engine.apply(c) : engine.schedule(c, at: at);
         case ('render', final int frames):
-          final b = engine.render(frames);
+          final b = renderer.render(frames);
           reply.send(('block', TransferableTypedData.fromList([b])));
-          problems();
-        case ('scene',):
-          // A scene change (the sim's audio preload, which already told the
-          // cache): the cached sources nobody plays are let go.
-          samples.forgetCached();
-          lookahead?.sceneChanged();
-          engine.player.forgetSamples();
-          trace({'k': 'scene', ...PcmCache.stats().toJson()});
         case ('stop',):
           fill?.stop();
           port.close();
-          traceSink?.writeStringSync(traceBuf.toString());
-          traceSink?.closeSync();
+          renderer.stop();
+        default:
+          renderer.receive(m);
       }
     });
   }

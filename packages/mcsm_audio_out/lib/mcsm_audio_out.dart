@@ -10,5 +10,6 @@ export 'src/decode/stream.dart' show StreamingPcmSource;
 export 'src/output.dart';
 export 'src/push_stream.dart';
 export 'src/render_isolate.dart';
+export 'src/slice_render.dart';
 export 'src/samples.dart';
 export 'src/mixer/native_engine.dart' show NativeAudioEngine, NativeMixerPort;

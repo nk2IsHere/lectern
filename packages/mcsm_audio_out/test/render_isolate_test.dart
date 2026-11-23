@@ -17,7 +17,7 @@ void main() {
 
   test('the render isolate plays a slice event and a voice line through the '
       'mixer', () async {
-    final r = await RenderIsolate.spawn(slice);
+    final r = await SliceRenderIsolate.spawn(slice);
     addTearDown(r.dispose);
     final problems = <String>[];
     r.problems.listen(problems.add);
@@ -54,7 +54,7 @@ void main() {
 
   test('dispose waits for the isolate to exit and closes the ports first: '
       'a reply still in flight never reaches a closed stream', () async {
-    final r = await RenderIsolate.spawn(slice);
+    final r = await SliceRenderIsolate.spawn(slice);
     final errors = <Object>[];
     await runZonedGuarded(() async {
       // Ask for work, then dispose at once: its replies may still arrive.
