@@ -27,6 +27,8 @@ class ReviewView extends StatefulWidget {
     required this.onSave,
     required this.onClose,
     this.autoSave = false,
+    this.autoSaveNote = 'review self-test',
+    this.emptyText = 'no frames kept',
   });
 
   final FrameHistory history;
@@ -38,6 +40,12 @@ class ReviewView extends StatefulWidget {
 
   /// `--review-at=<t>:save`: a test mark on the frame 10 back, then save.
   final bool autoSave;
+
+  /// The note of [autoSave]'s test mark.
+  final String autoSaveNote;
+
+  /// The text in place of a frame's time while the history holds none.
+  final String emptyText;
 
   @override
   State<ReviewView> createState() => _ReviewViewState();
@@ -297,7 +305,7 @@ class _ReviewViewState extends State<ReviewView> {
     _frameMarks
       ..add(Mark(MarkTool.point, [(0.5, 0.5)], label: '1'))
       ..add(Mark(MarkTool.box, [(0.25, 0.25), (0.75, 0.75)]));
-    _notes[_meta.frame] = _note.text = 'review self-test (--review-at …:save)';
+    _notes[_meta.frame] = _note.text = widget.autoSaveNote;
     await _save();
   }
 
@@ -383,7 +391,7 @@ class _ReviewViewState extends State<ReviewView> {
                         Flexible(
                           child: Text(
                             meta == null
-                                ? 'no frames kept (--history=0?)'
+                                ? widget.emptyText
                                 : 't ${meta.time.toStringAsFixed(2)} s '
                                       '(${(meta.wall - _h.metaAt(0).wall).toStringAsFixed(2)} s, '
                                       'frame ${meta.frame}, ${_back + 1}/$_count)',

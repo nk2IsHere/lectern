@@ -179,6 +179,8 @@ extension _PlayerStack on _PlayerAppState {
               onSave: _saveIssue,
               onClose: _closeReview,
               autoSave: _reviewSaves,
+              autoSaveNote: 'review self-test (--review-at …:save)',
+              emptyText: 'no frames kept (--history=0?)',
             ),
           ),
       ],
