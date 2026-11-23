@@ -246,7 +246,7 @@ void main() {
                 'loopCount': -1,
                 'flags': 1,
                 'output': {'bus': master},
-                'mixStateIntensity': 80.0,
+                'snapshotIntensity': 80.0,
                 'parameterStubs': [
                   {
                     'stubIndex': 7,

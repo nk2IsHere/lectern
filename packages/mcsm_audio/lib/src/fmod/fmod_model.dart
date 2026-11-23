@@ -315,7 +315,7 @@ class FmodModel {
       offset3dDistance: _d(j['offset3dDistance']),
       initialSeekPosition: _d(j['initialSeekPosition']),
       leftTrim: _i(j['leftTrimOffset']),
-      mixStateIntensity: _d(j['mixStateIntensity'], 100),
+      mixStateIntensity: _d(j['snapshotIntensity'], 100),
       spawnIntervalMin: _d(j['spawnIntervalMin']),
       spawnIntervalMax: _d(j['spawnIntervalMax']),
       spawnCount: _i(j['spawnCount']),

@@ -96,12 +96,14 @@ class SliceAudio {
       .firstOrNull;
 
   /// The Master Bank's mixer.
-  MixerDef mixerDef({void Function(String)? log}) {
+  MixerDef mixerDef({void Function(String)? problem}) {
     final m = mixerBank;
-    return (m?.fmod ?? FmodModel(bank: '', problem: log)).mixer(
-      m?.mixer ?? const {},
-      names,
-    );
+    return FmodModel(
+      bank: m?.name ?? '',
+      dir: m?.dir,
+      v109: m?.fmod109 ?? false,
+      problem: problem,
+    ).mixer(m?.mixer ?? const {}, names);
   }
 
   /// The snapshots by path, the first bank in load order holding each.
@@ -120,7 +122,9 @@ class SliceAudio {
 
   /// A fresh mixer with every bank's snapshots.
   MixerGraph mixer({void Function(String)? log}) {
-    final g = MixerGraph(mixerDef(log: log), log: log);
+    final found = <String>[];
+    final g = MixerGraph(mixerDef(problem: found.add), log: log);
+    found.forEach(g.problem);
     for (final b in banks) {
       g.addMixStates(b.byPath.values);
     }
