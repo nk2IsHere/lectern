@@ -59,4 +59,20 @@ void main() {
     ''');
     expect(f.out, ['750 250 5000', '500 500 2000', '250 500 3000']);
   });
+
+  // In Minecraft2.exe a PlayAnimation clip's movers don't reach its agent
+  // (the in-world QTE arrows keep QTE_UI_Init's rotations under their
+  // arrowCurved clips); in GameApp.exe they do (Maya's launch clip).
+  test('PlayAnimation links the Mover in S1 only', () {
+    f.run('keep = PlayAnimation("Other", "spin")');
+    expect(f.session.runtime.engine.clipLayers.last.mover, isTrue);
+    f.close();
+    f = SessionFixture(
+      season: 's2',
+      prepare: (fx) =>
+          fx.json('animations/_props/spin.json', {'length': 2.0, 'values': []}),
+    );
+    f.run('keep = PlayAnimation("Other", "spin")');
+    expect(f.session.runtime.engine.clipLayers.last.mover, isFalse);
+  });
 }

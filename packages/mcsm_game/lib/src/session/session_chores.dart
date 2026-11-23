@@ -32,8 +32,17 @@ extension GameSessionChores on GameSession {
     animations.add(c);
     // Into the agent's own AnimationManager, linked with the Mover, as a base
     // layer is, so the clip poses the agent (see formats/telltale/engine-api/
-    // saves.md, "PlayAnimation").
-    runtime.engine.playClip(a.name, name, c, mover: true, scene: a.scene.name);
+    // saves.md, "PlayAnimation"). In Minecraft2.exe its movers reach the
+    // agent no more than a base layer's do (EngineRules.idlesMoveNothing):
+    // the in-world QTE arrows keep QTE_UI_Init's AgentSetRot under their
+    // two arrowCurved clips (formats/s2/chores.md "Idles move nothing").
+    runtime.engine.playClip(
+      a.name,
+      name,
+      c,
+      mover: !runtime.engine.rules.idlesMoveNothing,
+      scene: a.scene.name,
+    );
     return c;
   }
 
