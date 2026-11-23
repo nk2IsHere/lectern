@@ -11,7 +11,7 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_math
-      ref: e4d94c6e94c041d6565be9255bcabe6aad61e156
+      ref: d1ce948adc3e997bfbdc2d96986cc87bab7fb1f3
   vector_math: ^2.1.4
 dev_dependencies:
   mcsm_paths:
