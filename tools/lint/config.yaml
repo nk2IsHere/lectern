@@ -5,6 +5,29 @@ code_roots: [packages/, apps/, tools/]
 vendored_files:
   # Stock Lua 5.2.3's luaconf.h with the exe's number configuration.
   - packages/mcsm_lua_native/src/luaconf.h
+  # The engine GLSL of S1's programs, flutter_scene 0.24.3's files (shaders/scene/LICENSE).
+  - packages/mcsm_look_scene/shaders/scene/depth_bias.glsl
+  - packages/mcsm_look_scene/shaders/scene/flutter_scene_fullscreen.vert
+  - packages/mcsm_look_scene/shaders/scene/flutter_scene_fxaa.frag
+  - packages/mcsm_look_scene/shaders/scene/flutter_scene_mask.frag
+  - packages/mcsm_look_scene/shaders/scene/flutter_scene_morph.glsl
+  - packages/mcsm_look_scene/shaders/scene/flutter_scene_resolve.frag
+  - packages/mcsm_look_scene/shaders/scene/flutter_scene_unskinned.vert
+  - packages/mcsm_look_scene/shaders/scene/flutter_scene_unskinned_body.glsl
+  - packages/mcsm_look_scene/shaders/scene/flutter_scene_unskinned_depth_body.glsl
+  - packages/mcsm_look_scene/shaders/scene/material_coverage.glsl
+  - packages/mcsm_look_scene/shaders/scene/material_debug.glsl
+  - packages/mcsm_look_scene/shaders/scene/material_inputs.glsl
+  - packages/mcsm_look_scene/shaders/scene/material_scene_inputs.glsl
+  - packages/mcsm_look_scene/shaders/scene/material_varyings.glsl
+  - packages/mcsm_look_scene/shaders/scene/material_vertex.glsl
+  - packages/mcsm_look_scene/shaders/scene/normal_transform.glsl
+  - packages/mcsm_look_scene/shaders/scene/normals.glsl
+  - packages/mcsm_look_scene/shaders/scene/pbr.glsl
+  - packages/mcsm_look_scene/shaders/scene/texture.glsl
+  - packages/mcsm_look_scene/shaders/scene/tone_mapping.glsl
+  - packages/mcsm_look_scene/shaders/scene/view_projection.glsl
+  - packages/mcsm_look_scene/shaders/scene/view_vector.glsl
 loose_dirs: [tools/lint, tools/oracle]
 comment_check_exempt: [tools/lint/]
 crate_args:

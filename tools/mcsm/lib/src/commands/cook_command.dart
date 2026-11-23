@@ -59,29 +59,25 @@ class CookCommand extends Command<int> {
       final emitted =
           (argResults!['tt-emitted'] as String?) ??
           '$repo/packages/mcsm_look_scene/shaders/tt_mesh';
-      // S1's own shaders (the look's post, shadows and instancing), by
-      // their bundles' manifests, and flutter_scene's full-screen stage
-      // its post passes draw with.
+      // S1's own shaders come from their bundles' manifests. The engine
+      // stages come from shaders/scene. The full-screen stage is the one of
+      // the post passes.
       final look = '$repo/packages/mcsm_look_scene';
+      final base = '$look/shaders/scene';
       final sources = <String, String>{
-        'FullscreenVertex':
-            '$repo/third_party/flutter_scene/shaders/flutter_scene_fullscreen.vert',
+        'FullscreenVertex': '$base/flutter_scene_fullscreen.vert',
       };
-      // and flutter_scene's resolve, whose display mode writes S1's
-      // display-space scene colour to the back buffer (tone_mapping.dart).
-      sources['FlutterSceneResolve'] =
-          '$repo/third_party/flutter_scene/shaders/flutter_scene_resolve.frag';
-      // and its flat mask, which the glow mask draws its sets without a glow
-      // or an emissive term with (glow_mask.dart).
-      sources['MaskFragment'] =
-          '$repo/third_party/flutter_scene/shaders/flutter_scene_mask.frag';
-      // and its plain unskinned stage, which the particles' quads draw with
-      // (their materials have no vertex stage of their own).
-      sources['UnskinnedVertex'] =
-          '$repo/third_party/flutter_scene/shaders/flutter_scene_unskinned.vert';
-      // and its FXAA, which stands in for S1's level-1 final pass.
-      sources['FxaaFragment'] =
-          '$repo/third_party/flutter_scene/shaders/flutter_scene_fxaa.frag';
+      // The resolve. Its display mode writes S1's display-space scene colour
+      // to the back buffer.
+      sources['FlutterSceneResolve'] = '$base/flutter_scene_resolve.frag';
+      // The flat mask. The glow mask draws the sets without a glow or an
+      // emissive term with it.
+      sources['MaskFragment'] = '$base/flutter_scene_mask.frag';
+      // The plain unskinned stage of the particles' quads. Their materials
+      // have no vertex stage of their own.
+      sources['UnskinnedVertex'] = '$base/flutter_scene_unskinned.vert';
+      // The FXAA in place of S1's final pass of level 1.
+      sources['FxaaFragment'] = '$base/flutter_scene_fxaa.frag';
       final stages = <String, String>{
         'FullscreenVertex': 'vert',
         'FlutterSceneResolve': 'frag',
@@ -104,7 +100,7 @@ class CookCommand extends Command<int> {
         includeDirs: [
           '$look/shaders',
           look,
-          '$repo/third_party/flutter_scene/shaders',
+          base,
           if (impellerc != null) '${File(impellerc).parent.path}/shader_lib',
         ],
         sources: sources,
@@ -167,10 +163,10 @@ String? _season(String slice) {
 }
 
 /// The repository this tool runs from: the nearest directory up from here
-/// holding `third_party/flutter_scene`.
+/// holding `packages/mcsm_look_scene`.
 String _repo() {
   var d = Directory.current.absolute;
-  while (!Directory('${d.path}/third_party/flutter_scene').existsSync()) {
+  while (!Directory('${d.path}/packages/mcsm_look_scene').existsSync()) {
     if (d.parent.path == d.path) {
       throw StateError('not inside the mcsm repository');
     }
