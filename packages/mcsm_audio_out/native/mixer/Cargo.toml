@@ -14,7 +14,7 @@ crate-type = ["cdylib", "rlib"]
 # prismarine at the pinned commit of the pubspecs (tools/toolchain/
 # prismarine.sh pin moves both). Its C functions are exported from this
 # library too.
-prismarine_audio_out = { git = "https://prismarine.invalid/prismarine.git", rev = "a1009ccd2f6dbf31f7cd46b5ca9e714bb38d3dfe" }
+prismarine_audio_out = { git = "https://prismarine.invalid/prismarine.git", rev = "33b5beed6b4f6beef59236b9f72c8097fd038fe8" }
 # A bounded lock-free queue that never allocates after creation: the
 # commands from any isolate (many producers) and the render thread's
 # outgoing records.

@@ -11,12 +11,12 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_math
-      ref: a1009ccd2f6dbf31f7cd46b5ca9e714bb38d3dfe
+      ref: 33b5beed6b4f6beef59236b9f72c8097fd038fe8
   prismarine_snap:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_snap
-      ref: a1009ccd2f6dbf31f7cd46b5ca9e714bb38d3dfe
+      ref: 33b5beed6b4f6beef59236b9f72c8097fd038fe8
 dev_dependencies:
   mcsm_paths:
     path: ../mcsm_paths

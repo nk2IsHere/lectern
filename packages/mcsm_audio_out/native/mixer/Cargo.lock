@@ -540,7 +540,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 [[package]]
 name = "prismarine_audio_out"
 version = "0.1.0"
-source = "git+https://prismarine.invalid/prismarine.git?rev=a1009ccd2f6dbf31f7cd46b5ca9e714bb38d3dfe#a1009ccd2f6dbf31f7cd46b5ca9e714bb38d3dfe"
+source = "git+https://prismarine.invalid/prismarine.git?rev=33b5beed6b4f6beef59236b9f72c8097fd038fe8#33b5beed6b4f6beef59236b9f72c8097fd038fe8"
 dependencies = [
  "cc",
  "cpal",
