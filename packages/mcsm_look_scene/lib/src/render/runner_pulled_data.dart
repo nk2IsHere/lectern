@@ -133,6 +133,26 @@ class Pulled {
   /// Each cooked scene's next [sceneAhead] step.
   final _aheadAt = <String, int>{};
 
+  // alloc-cold: at a scene close's release.
+  /// Lets go at once of the cooked scenes a release loosened whose buckets
+  /// drew in no run since [before]: still alive, they are held only by
+  /// draws no frame draws (a closed scene's, waiting for a collection),
+  /// and their pools stayed on the GPU until an old-space collection
+  /// (five of the seven cooked scenes counted at the end of Ep205's route,
+  /// docs/areas/perf.md "Memory over an episode"). A draw that names one
+  /// again makes its form again. Their names.
+  List<String> letGo(int before) {
+    final out = <String>[];
+    for (final (name, s) in _scenes.looseEntries) {
+      if (s.lastRun >= before) continue;
+      _scenes.remove(name);
+      _aheadAt.remove(name);
+      s.free();
+      out.add(name);
+    }
+    return out;
+  }
+
   /// Reads mesh [stem]'s cooked scene for a draw of [scene], if not read,
   /// off the UI isolate's frame (the file read on the I/O thread), and its
   /// batch's pool at [start] for [count] indices: what [batch] and the
@@ -171,6 +191,27 @@ class _CookedSceneGpu {
 
   final String dir;
   final CookedScene scene;
+
+  /// The last run one of its buckets drew in ([_RunnerPulled]'s prepare).
+  int lastRun = 0;
+
+  /// Let go ([Pulled.letGo]): its buffers are gone, and a draw whose
+  /// pulled form names it makes its form again.
+  bool dead = false;
+
+  // alloc-cold: once per cooked scene let go.
+  /// Lets go of its pools' device buffers now (G17), not when a collection
+  /// finds the last draw that named it gone.
+  void free() {
+    dead = true;
+    for (final p in _pools.values) {
+      p.indices.buffer.mcsmRelease();
+      for (final v in p.streams.values) {
+        v.buffer.mcsmRelease();
+      }
+    }
+    _pools.clear();
+  }
 
   /// Loads the arrays as slice textures (`textures/<stem>.ktx2`).
   final Assets textures;

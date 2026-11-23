@@ -20,6 +20,16 @@ extension RunnerRelease on FrameRunner {
   String release(int since, {String? held, int keepOwners = 0}) {
     final loads = assets.release(since, held: held, keepOwners: keepOwners);
     final cooked = pulled?.release(since, keepOwners) ?? 0;
+    final gone = pulled?.letGo(_runs - 64) ?? const <String>[];
+    if (gone.isNotEmpty) {
+      // Kept rows and buckets may name a cooked scene let go.
+      for (final f in _pulledFrames.values) {
+        f
+          ..kept = null
+          ..bucketPool.clear();
+      }
+      gone.forEach(_warm._cooked.remove);
+    }
     final pipelines = _pipelines.loosen(since, keepOwners: keepOwners);
     final named = _ensured;
     var dropped = 0, bytes = 0;
@@ -37,7 +47,7 @@ extension RunnerRelease on FrameRunner {
     }
     if (dropped > 0) _texGen++;
     return '$loads textures and meshes, $pipelines pipelines, $cooked cooked '
-        'scenes, $dropped targets (${bytes >> 20} MB)';
+        'scenes (${gone.length} let go), $dropped targets (${bytes >> 20} MB)';
   }
 
   // alloc-cold: once per prediction given back.

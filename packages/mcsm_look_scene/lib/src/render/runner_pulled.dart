@@ -297,8 +297,11 @@ gpu.BufferView _findStream(_PoolGpu pool, String n, String id, String name) {
 
 extension _RunnerPulled on FrameRunner {
   /// [d] in pulled form, made on its first frame and kept with it.
-  _PulledDraw _pulledOf(DrawPlan d) =>
-      _pulledForms[d] ?? (_pulledForms[d] = _makePulled(d));
+  _PulledDraw _pulledOf(DrawPlan d) {
+    final had = _pulledForms[d];
+    if (had != null && !(had.scene?.dead ?? false)) return had;
+    return _pulledForms[d] = _makePulled(d);
+  }
 
   // The miss path in a method of its own: an inline closure capturing [d]
   // gave every call a context, hits included (perf).
@@ -560,6 +563,7 @@ extension _RunnerPulled on FrameRunner {
     final args = f.args..reset();
     var next = 0;
     for (final b in buckets.values) {
+      b.scene.lastRun = _runs;
       next = (next + 31) & ~31;
       ranges.add(b..start = next);
       bases.addUint32Pair(next, 0);

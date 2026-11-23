@@ -86,6 +86,13 @@ class LooseMap<K extends Object, V extends Object> {
     return n;
   }
 
+  // alloc-cold: at a scene close's release.
+  /// The loosened entries still alive, as (key, value) pairs.
+  List<(K, V)> get looseEntries => [
+    for (final MapEntry(:key, :value) in _loose.entries)
+      if (value.target case final v?) (key, v),
+  ];
+
   /// Whether [k] is loosened (held weakly), for tests.
   bool isLoose(K k) => _loose.containsKey(k) && !_held.containsKey(k);
 
