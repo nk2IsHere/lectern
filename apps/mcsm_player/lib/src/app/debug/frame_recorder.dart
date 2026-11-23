@@ -11,6 +11,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:prismarine_assets/prismarine_assets.dart' show encodePng;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -267,7 +268,7 @@ Future<void> _writePng(
   bool alpha = false,
 }) => Isolate.run(() {
   final rgba = bytes.materialize().asUint8List();
-  File(path).writeAsBytesSync(encodePng(rgba, w, h, alpha: alpha));
+  File(path).writeAsBytesSync(encodePng(w, h, rgba, alpha: alpha, level: 1));
 });
 
 /// Whether [path] is a UI layer's image (`NNNN.<tag>.png`).

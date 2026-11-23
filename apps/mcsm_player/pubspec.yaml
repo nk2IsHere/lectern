@@ -47,6 +47,11 @@ dependencies:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_kept
       ref: 2e9d0c9e9f7049e4a190aedeacaae29b2f96902c
+  prismarine_assets:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_assets
+      ref: 2e9d0c9e9f7049e4a190aedeacaae29b2f96902c
   prismarine_debug:
     git:
       url: https://prismarine.invalid/prismarine.git
