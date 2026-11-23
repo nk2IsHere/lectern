@@ -13,9 +13,9 @@ app=$root/apps/mcsm_player
 # touching that file would make the build recompile). The stamp holds the
 # list of overrides. An override that is gone resolves again too.
 stamp=$app/.dart_tool/mcsm_pub_get.stamp
-overrides=$(find $root/packages $root/third_party $app -maxdepth 2 -name pubspec_overrides.yaml | sort)
+overrides=$(find $root/packages $app -maxdepth 2 -name pubspec_overrides.yaml | sort)
 if [[ ! -f $app/.dart_tool/package_config.json || ! -f $stamp || "overrides: $overrides" != "$(<$stamp)" ||
-      -n $(find $root/packages $root/third_party $app -maxdepth 2 \( -name pubspec.yaml -o -name pubspec_overrides.yaml \) -newer $stamp -print -quit) ]]; then
+      -n $(find $root/packages $app -maxdepth 2 \( -name pubspec.yaml -o -name pubspec_overrides.yaml \) -newer $stamp -print -quit) ]]; then
   (cd $app && flutter pub get >&2)
   print -r -- "overrides: $overrides" > $stamp
 fi

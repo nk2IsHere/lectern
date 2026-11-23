@@ -83,9 +83,9 @@ app=$work/apps/mcsm_player
 stamp=$app/.dart_tool/mcsm_pub_get.stamp
 # The stamp holds the list of prismarine overrides (tools/toolchain/prismarine.sh
 # link). A change of that list resolves again.
-overrides=$(find "$work/packages" "$work/third_party" "$work/apps" -maxdepth 2 -name pubspec_overrides.yaml | sort)
+overrides=$(find "$work/packages" "$work/apps" -maxdepth 2 -name pubspec_overrides.yaml | sort)
 if [[ ! -f $app/.dart_tool/package_config.json || ! -f $stamp || "overrides: $overrides" != "$(<"$stamp")" ||
-      -n $(find "$work/packages" "$work/third_party" "$work/apps" -maxdepth 2 \( -name pubspec.yaml -o -name pubspec_overrides.yaml \) -newer "$stamp" -print -quit) ]]; then
+      -n $(find "$work/packages" "$work/apps" -maxdepth 2 \( -name pubspec.yaml -o -name pubspec_overrides.yaml \) -newer "$stamp" -print -quit) ]]; then
   (cd "$app" && flutter pub get >&2)
   printf 'overrides: %s\n' "$overrides" > "$stamp"
 fi
