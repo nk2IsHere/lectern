@@ -13,7 +13,6 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'lib/base.dart' show luaSharedNatives;
 import 'lib/io.dart' show luaIsIoHandle;
-import 'lib/math_stock.dart' show luaStockRandSeed;
 import 'proto.dart';
 import 'rng.dart';
 import 'state.dart';
@@ -155,15 +154,6 @@ int _fnv(Uint8List b) {
     h = (h ^ b[i]) * 0x100000001b3;
   }
   return h;
-}
-
-/// The Lua runtime's process-wide counters a snapshot carries: the next
-/// object id and the stock `math.random` seed.
-(int, int) luaSnapCounters() => (luaNextId, luaStockRandSeed);
-
-void luaRestoreCounters((int, int) c) {
-  luaNextId = c.$1;
-  luaStockRandSeed = c.$2;
 }
 
 /// Adds the Lua codecs to [reg].

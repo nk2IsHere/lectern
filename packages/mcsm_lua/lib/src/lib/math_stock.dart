@@ -2,6 +2,7 @@
 
 import '../number.dart';
 import '../state.dart';
+import '../value.dart';
 
 /// The oracle's `math.random` uses libc `rand()`, which can't be matched;
 /// this stand-in is a Park–Miller generator (a ruling; tests avoid it).
@@ -42,4 +43,13 @@ int randomseedStock(LuaThread L) {
   if (_randSeed == 0) _randSeed = 1;
   _rand();
   return 0;
+}
+
+/// The Lua runtime's process-wide counters a snapshot carries: the next
+/// object id and the stock `math.random` seed.
+(int, int) luaSnapCounters() => (luaNextId, luaStockRandSeed);
+
+void luaRestoreCounters((int, int) c) {
+  luaNextId = c.$1;
+  luaStockRandSeed = c.$2;
 }

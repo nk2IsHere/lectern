@@ -10,7 +10,8 @@ export 'src/crt_ucrt.dart' show UcrtRuntime, ucrtForcePoint;
 export 'src/debug.dart'
     show LuaDebugInfo, chunkId, getFunctionInfo, getStackInfo, traceback;
 export 'src/exe_chunks.dart';
-export 'src/lib/math_stock.dart' show luaStockRandSeed;
+export 'src/lib/math_stock.dart'
+    show luaRestoreCounters, luaSnapCounters, luaStockRandSeed;
 export 'src/host.dart';
 export 'src/libs.dart' show openLibs;
 export 'src/number.dart';
