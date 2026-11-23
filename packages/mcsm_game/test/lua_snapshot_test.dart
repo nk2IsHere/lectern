@@ -62,7 +62,7 @@ end
 
 (LuaVm, List<LuaObject>) _vm() => luaWithBoot(
   () => LuaVm(
-    profile: LuaProfile.gameApp,
+    config: LuaProfile.gameApp,
     compiler: const NativeLuaCompiler(),
     rng: LuaRng(),
   ),

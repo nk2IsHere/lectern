@@ -9,7 +9,7 @@ import 'package:mcsm_lua_native/mcsm_lua_native.dart';
 
 class Harness {
   Harness({LuaProfile profile = LuaProfile.gameApp}) {
-    vm = LuaVm(profile: profile, compiler: const NativeLuaCompiler());
+    vm = LuaVm(config: profile, compiler: const NativeLuaCompiler());
     sm = ScriptManager(
       vm,
       frameNumber: () => frame,

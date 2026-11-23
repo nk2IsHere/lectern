@@ -26,7 +26,7 @@ Map<String, String> runProbe(
   String probe,
 ) {
   final src = File(probe).readAsStringSync();
-  final vm = LuaVm(profile: profile, compiler: const NativeLuaCompiler());
+  final vm = LuaVm(config: profile, compiler: const NativeLuaCompiler());
   final p =
       vm
               .call(

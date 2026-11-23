@@ -7,7 +7,7 @@ void main() {
   late LuaVm vm;
   late List<Object?> fns;
   setUp(() {
-    vm = LuaVm();
+    vm = LuaVm(config: LuaProfile.stock);
     final wait = LuaNative((L) => L.yield(1), 'wait');
     fns = vm.call(
       vm.load(

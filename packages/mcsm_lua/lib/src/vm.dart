@@ -3,11 +3,12 @@
 // this loop; metamethods run as nested non-yieldable calls (a ruling: 5.2.3
 // can yield inside them through luaV_finishOp; no shipped script does).
 
+import 'config.dart';
 import 'debug.dart';
 import 'number.dart';
-import 'number_x64.dart';
 import 'opcodes.dart';
 import 'proto.dart';
+import 'runtime.dart';
 import 'state.dart';
 import 'table.dart';
 import 'value.dart';
@@ -43,10 +44,10 @@ Object? getTMByObj(LuaThread L, Object? o, int event) =>
 
 bool isFalse(Object? v) => v == null || v == false;
 
-/// `luaV_tonumber`.
-double? toNumberValue(Object? v) {
+/// `luaV_tonumber` in [mode].
+double? toNumberValue(Object? v, LuaNumberMode mode) {
   if (v is double) return v;
-  if (v is String) return stringToNumber(v);
+  if (v is String) return parseLuaNumber(v, mode);
   return null;
 }
 
@@ -151,10 +152,8 @@ bool equalObj(LuaThread L, Object? a, Object? b) {
     tm = _getEqualTM(a.metatable, b.metatable);
   } else if (a is LuaUserdata && b is LuaUserdata) {
     tm = _getEqualTM(a.metatable, b.metatable);
-  } else if (L.vm.profile.engine && luaTypeName(a) != luaTypeName(b)) {
-    // GameApp.exe's patched luaV_equalobj_ (see
-    // formats/telltale/lua-runtime.md, "VM patch: mixed-type equality"):
-    // different type tags take operand 1's __eq, else operand 2's; no
+  } else if (L.vm.mixedTypeEquality && luaTypeName(a) != luaTypeName(b)) {
+    // Different type tags take operand 1's __eq, else operand 2's; no
     // metamethod is unequal.
     tm =
         fastTM(L.vm.metatableOf(a), TM.eq) ??
@@ -192,7 +191,7 @@ bool lessEqual(LuaThread L, Object? l, Object? r) {
   return res == 0;
 }
 
-/// `luaO_arith` on numbers (results stored as float).
+/// `luaO_arith` on numbers in the float32 mode.
 double arithOp(int event, double a, double b) => switch (event) {
   TM.add => f32(a + b),
   TM.sub => f32(a - b),
@@ -202,6 +201,41 @@ double arithOp(int event, double a, double b) => switch (event) {
   TM.pow => luaPow(a, b),
   _ => -a, // unm
 };
+
+/// `luaO_arith` on numbers in the float64 mode.
+double arithOp64(int event, double a, double b) => switch (event) {
+  TM.add => f64(a + b),
+  TM.sub => f64(a - b),
+  TM.mul => f64(a * b),
+  TM.div => f64(a / b),
+  TM.mod => luaMod64(a, b),
+  TM.pow => luaPow64(a, b),
+  _ => -a, // unm
+};
+
+/// `luaO_arith` on numbers in the float32Single mode, with `powf` from
+/// [rt].
+double arithSingle(int event, double a, double b, LuaCRuntime rt) {
+  final r = switch (event) {
+    TM.add => a + b,
+    TM.sub => a - b,
+    TM.mul => a * b,
+    TM.div => a / b,
+    TM.mod => luaModSingle(a, b),
+    TM.pow => rt.powf(a, b),
+    _ => -a,
+  };
+  if (r.isNaN) return event >= TM.mod ? r : nanResult(a, b);
+  return r32(r);
+}
+
+/// `luaO_arith` on numbers in the mode of [vm].
+double arithVm(LuaVm vm, int event, double a, double b) =>
+    switch (vm.numberMode) {
+      LuaNumberMode.float32 => arithOp(event, a, b),
+      LuaNumberMode.float64 => arithOp64(event, a, b),
+      LuaNumberMode.float32Single => arithSingle(event, a, b, vm.runtime),
+    };
 
 /// `luaV_arith`: [rb]/[rc] with their locations [lb]/[lc] for errors.
 void arith(
@@ -213,15 +247,14 @@ void arith(
   int lb,
   int lc,
 ) {
-  final b = toNumberValue(rb);
-  final c = b == null ? null : toNumberValue(rc);
+  final mode = L.vm.numberMode;
+  final b = toNumberValue(rb, mode);
+  final c = b == null ? null : toNumberValue(rc, mode);
   if (b != null && c != null) {
-    L.stack[ra] = L.vm.profile.x64
-        ? arithX64(event - TM.add, b, c)
-        : arithOp(event, b, c);
+    L.stack[ra] = arithVm(L.vm, event, b, c);
   } else if (!_callBinTM(L, rb, rc, ra, event)) {
     // luaG_aritherror: blame the operand that is not a number.
-    if (toNumberValue(rb) == null) {
+    if (toNumberValue(rb, mode) == null) {
       typeError(L, rb, 'perform arithmetic on', lb);
     }
     typeError(L, rc, 'perform arithmetic on', lc);
@@ -251,7 +284,7 @@ bool _toStr(LuaThread L, int idx) {
   final v = L.stack[idx];
   if (v is String) return true;
   if (v is double) {
-    L.stack[idx] = numberToString(v, L.vm.profile);
+    L.stack[idx] = L.vm.runtime.numberToString(v);
     return true;
   }
   return false;
@@ -335,7 +368,8 @@ LuaClosure _pushClosure(LuaThread L, LuaProto p, List<UpVal> encup, int base) {
 /// until a frame that was not entered by reentry returns.
 void execute(LuaThread L) {
   final stack = L.stack;
-  final x64 = L.vm.profile.x64;
+  final mode = L.vm.numberMode;
+  final rt = L.vm.runtime;
   var ci = L.ci;
   newframe:
   while (true) {
@@ -444,10 +478,59 @@ void execute(LuaThread L) {
           final rb = isK(b) ? k[b & 0xFF] : stack[base + b];
           final rc = isK(c) ? k[c & 0xFF] : stack[base + c];
           final ev = (i & 0x3F) - Op.ADD + TM.add;
-          // The x64 build's float arithmetic takes the general path (perf:
-          // S1's fast path stays as small as it was).
-          if (!x64 && rb is double && rc is double) {
+          if (rb is double && rc is double) {
+            // alloc: a Lua number on the stack is a boxed double
+            stack[ra] = arithOp64(ev, rb, rc);
+          } else {
+            arith(
+              L,
+              ra,
+              rb,
+              rc,
+              ev,
+              isK(b) ? noLoc : base + b,
+              isK(c) ? noLoc : base + c,
+            );
+          }
+        case opFloat32:
+        case opSub32:
+        case opMul32:
+        case opDiv32:
+        case opMod32:
+        case opPow32:
+          final b = argB(i);
+          final c = argC(i);
+          final rb = isK(b) ? k[b & 0xFF] : stack[base + b];
+          final rc = isK(c) ? k[c & 0xFF] : stack[base + c];
+          final ev = (i & 0x3F) - opFloat32 + TM.add;
+          if (rb is double && rc is double) {
+            // alloc: a Lua number on the stack is a boxed double
             stack[ra] = arithOp(ev, rb, rc);
+          } else {
+            arith(
+              L,
+              ra,
+              rb,
+              rc,
+              ev,
+              isK(b) ? noLoc : base + b,
+              isK(c) ? noLoc : base + c,
+            );
+          }
+        case opSingle:
+        case opSubSingle:
+        case opMulSingle:
+        case opDivSingle:
+        case opModSingle:
+        case opPowSingle:
+          final b = argB(i);
+          final c = argC(i);
+          final rb = isK(b) ? k[b & 0xFF] : stack[base + b];
+          final rc = isK(c) ? k[c & 0xFF] : stack[base + c];
+          final ev = (i & 0x3F) - opSingle + TM.add;
+          if (rb is double && rc is double) {
+            // alloc: a Lua number on the stack is a boxed double
+            stack[ra] = arithSingle(ev, rb, rc, rt);
           } else {
             arith(
               L,
@@ -568,23 +651,56 @@ void execute(LuaThread L) {
           continue newframe;
         case Op.FORLOOP:
           final step = stack[ra + 2] as double;
+          final idx = f64((stack[ra] as double) + step);
+          final limit = stack[ra + 1] as double;
+          if (0 < step ? idx <= limit : limit <= idx) {
+            ci.savedPc += argSBx(i);
+            // alloc: a Lua number on the stack is a boxed double
+            stack[ra] = idx;
+            // alloc: a Lua number on the stack is a boxed double
+            stack[ra + 3] = idx;
+          }
+        case opForLoop32:
+          final step = stack[ra + 2] as double;
           final idx = f32((stack[ra] as double) + step);
           final limit = stack[ra + 1] as double;
           if (0 < step ? idx <= limit : limit <= idx) {
             ci.savedPc += argSBx(i);
+            // alloc: a Lua number on the stack is a boxed double
             stack[ra] = idx;
+            // alloc: a Lua number on the stack is a boxed double
             stack[ra + 3] = idx;
           }
         case Op.FORPREP:
-          final init = toNumberValue(stack[ra]);
+          final init = toNumberValue(stack[ra], mode);
           if (init == null) L.runError("'for' initial value must be a number");
+          // alloc: a Lua number on the stack is a boxed double
           stack[ra] = init;
-          final limit = toNumberValue(stack[ra + 1]);
+          final limit = toNumberValue(stack[ra + 1], mode);
           if (limit == null) L.runError("'for' limit must be a number");
+          // alloc: a Lua number on the stack is a boxed double
           stack[ra + 1] = limit;
-          final step = toNumberValue(stack[ra + 2]);
+          final step = toNumberValue(stack[ra + 2], mode);
           if (step == null) L.runError("'for' step must be a number");
+          // alloc: a Lua number on the stack is a boxed double
           stack[ra + 2] = step;
+          // alloc: a Lua number on the stack is a boxed double
+          stack[ra] = f64(init - step);
+          ci.savedPc += argSBx(i);
+        case opForPrep32:
+          final init = toNumberValue(stack[ra], mode);
+          if (init == null) L.runError("'for' initial value must be a number");
+          // alloc: a Lua number on the stack is a boxed double
+          stack[ra] = init;
+          final limit = toNumberValue(stack[ra + 1], mode);
+          if (limit == null) L.runError("'for' limit must be a number");
+          // alloc: a Lua number on the stack is a boxed double
+          stack[ra + 1] = limit;
+          final step = toNumberValue(stack[ra + 2], mode);
+          if (step == null) L.runError("'for' step must be a number");
+          // alloc: a Lua number on the stack is a boxed double
+          stack[ra + 2] = step;
+          // alloc: a Lua number on the stack is a boxed double
           stack[ra] = f32(init - step);
           ci.savedPc += argSBx(i);
         case Op.TFORCALL:

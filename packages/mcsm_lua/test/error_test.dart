@@ -18,7 +18,7 @@ void main() {
   });
 
   test('a native argument error names the call site (luaL_argerror)', () {
-    final vm = LuaVm();
+    final vm = LuaVm(config: LuaProfile.stock);
     final fns = vm.call(
       vm.load(File('test/fixtures/multi.luac').readAsBytesSync(), '@multi.lua'),
       const [],
@@ -40,7 +40,7 @@ void main() {
   });
 
   test('errors carry a traceback taken before the stack unwound', () {
-    final vm = LuaVm();
+    final vm = LuaVm(config: LuaProfile.stock);
     final f = vm
         .call(
           vm.load(

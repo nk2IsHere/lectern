@@ -16,7 +16,7 @@ void main() {
   });
 
   test('math.random forms (gameApp)', () {
-    var vm = LuaVm(profile: LuaProfile.gameApp);
+    var vm = LuaVm(config: LuaProfile.gameApp);
     final random = mathFn(vm, 'random');
     expect(
       [
@@ -24,7 +24,7 @@ void main() {
       ],
       [7.0, 1, 9, 9, 9],
     );
-    vm = LuaVm(profile: LuaProfile.gameApp);
+    vm = LuaVm(config: LuaProfile.gameApp);
     expect(
       [
         for (var i = 0; i < 5; i++)
@@ -32,7 +32,7 @@ void main() {
       ],
       [4.0, 3, 6, 6, 6],
     );
-    vm = LuaVm(profile: LuaProfile.gameApp);
+    vm = LuaVm(config: LuaProfile.gameApp);
     expect(
       [
         for (var i = 0; i < 3; i++)
@@ -46,7 +46,7 @@ void main() {
   });
 
   test('math.randomseed (gameApp): n seeds, 0 resets', () {
-    final vm = LuaVm(profile: LuaProfile.gameApp);
+    final vm = LuaVm(config: LuaProfile.gameApp);
     vm.call(mathFn(vm, 'randomseed'), [12345.0]);
     expect(
       [vm.rng.x, vm.rng.y, vm.rng.z, vm.rng.w],
@@ -61,7 +61,7 @@ void main() {
   });
 
   test('math.random errors (gameApp)', () {
-    final vm = LuaVm(profile: LuaProfile.gameApp);
+    final vm = LuaVm(config: LuaProfile.gameApp);
     final random = mathFn(vm, 'random');
     expect(
       () => vm.call(random, [0.0]),

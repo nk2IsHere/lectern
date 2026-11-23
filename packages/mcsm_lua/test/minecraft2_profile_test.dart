@@ -7,7 +7,7 @@ import 'package:test/test.dart';
 /// calling the libraries directly.
 void main() {
   late LuaVm vm;
-  setUp(() => vm = LuaVm(profile: LuaProfile.minecraft2));
+  setUp(() => vm = LuaVm(config: LuaProfile.minecraft2));
 
   Object? lib(String table, String name) =>
       (vm.globals.get(table) as LuaTable).get(name);
@@ -49,7 +49,7 @@ void main() {
       6.0,
     ]);
     // GameApp.exe's 32-bit lua_Integer saturates instead.
-    final s1 = LuaVm(profile: LuaProfile.gameApp);
+    final s1 = LuaVm(config: LuaProfile.gameApp);
     final sub = (s1.globals.get('string') as LuaTable).get('sub');
     expect(s1.call(sub, [s, 2.0, 3e9]).single, '');
   });
@@ -69,7 +69,7 @@ void main() {
       vm.call(vm.globals.get('tonumber'), ['167772157', 10.0]).single,
       167772144.0,
     );
-    final s1 = LuaVm(profile: LuaProfile.gameApp);
+    final s1 = LuaVm(config: LuaProfile.gameApp);
     expect(
       s1.call(s1.globals.get('tonumber'), ['167772157', 10.0]).single,
       167772160.0,

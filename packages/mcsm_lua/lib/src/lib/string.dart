@@ -1,13 +1,11 @@
 // Ported from Lua 5.2.3 lstrlib.c (MIT; see LICENSE-lua). `format` follows C
-// printf, with the profile's `long` width and inf/NaN text
-// (docs/formats/lua-runtime.md).
+// printf in the VM's C runtime.
 
 import 'dart:typed_data';
 
 import '../codec.dart';
 import '../number.dart';
-import '../number_x64.dart';
-import '../profile.dart';
+import '../runtime.dart';
 import '../state.dart';
 import '../table.dart';
 import '../value.dart';
@@ -56,9 +54,7 @@ int _rep(LuaThread L) {
   final s = L.checkString(1);
   final n = L.checkInt(2);
   final sep = L.optString(3, '')!;
-  // MAXSIZE is (~(size_t)0) >> 1: 32-bit in GameApp.exe.
-  final p = L.vm.profile;
-  final maxSize = p.crt == LuaCrt.msvcrt ? 0x7FFFFFFF : 0x7FFFFFFFFFFFFFFF;
+  final maxSize = L.vm.runtime.sizeMax;
   if (n <= 0) {
     L.push('');
   } else if (s.length + sep.length >= maxSize ~/ n) {
@@ -109,7 +105,11 @@ int _dump(LuaThread L) {
   L.setTop(1);
   final f = L.arg(1);
   if (f is! LuaClosure) L.luaError('unable to dump given function');
-  L.push(String.fromCharCodes(dumpChunk(f.p)));
+  L.push(
+    String.fromCharCodes(
+      dumpLua(f.p, sizeT: L.vm.config.chunkSizeT, float32: L.vm.float32),
+    ),
+  );
   return 1;
 }
 
@@ -203,7 +203,7 @@ void _addS(MatchState ms, StringBuffer b, int s0, int e, String news) {
         b.write(ms.src.substring(s0, e));
       } else {
         final v = ms.capture(d - 0x31, s0, e);
-        b.write(v is double ? numberToString(v, L.vm.profile) : v as String);
+        b.write(v is double ? L.vm.runtime.numberToString(v) : v as String);
       }
     }
   }
@@ -275,32 +275,6 @@ int _gsub(LuaThread L) {
 
 const _flags = '-+ #0';
 
-/// C `(long)n` / `(unsigned long)n` for the profile: the exes' 32-bit long
-/// (`_ftol`, `cvttss2si`: 0x80000000 out of range), the oracle's arm64
-/// 64-bit long (saturating).
-int _toLong(double n, LuaProfile p) {
-  if (p.crt != LuaCrt.libc) {
-    if (n.isNaN || n >= 2147483648.0 || n <= -2147483649.0) return -2147483648;
-    return n.truncate();
-  }
-  if (n.isNaN) return 0;
-  if (n >= 9223372036854775807.0) return 0x7FFFFFFFFFFFFFFF;
-  if (n <= -9223372036854775808.0) return -0x8000000000000000;
-  return n.truncate();
-}
-
-/// The value of `(unsigned long)n` as a non-negative double (it may exceed
-/// int64 for the oracle's 64-bit unsigned long).
-double _toULong(double n, LuaProfile p) {
-  if (p.crt != LuaCrt.libc) {
-    if (n.isNaN || n.abs() >= 9223372036854775808.0) return 0;
-    return (n.truncate() & 0xFFFFFFFF).toDouble();
-  }
-  if (n.isNaN || n <= 0) return 0;
-  if (n >= 18446744073709551616.0) return 18446744073709551615.0;
-  return n.truncateToDouble();
-}
-
 String _pad(
   String body,
   int width,
@@ -355,23 +329,18 @@ String _fmtInteger(_Spec sp, String digits, bool neg, int conv, bool isZero) {
   );
 }
 
-String _fmtFloat(_Spec sp, double v, int conv, LuaProfile p) {
+String _fmtFloat(_Spec sp, double v, int conv, LuaCRuntime rt) {
   final prec = sp.precision < 0 ? (conv | 0x20 == 0x61 ? -1 : 6) : sp.precision;
   final upper = conv == 0x45 || conv == 0x47 || conv == 0x41;
   final alt = sp.has('#');
-  final ucrt = p.crt == LuaCrt.ucrt;
   var s = switch (conv) {
-    0x65 || 0x45 => cFormatE(v, prec, p, upper: upper, alt: alt),
-    0x66 => cFormatF(v, prec, p, alt: alt),
-    0x61 || 0x41 => cFormatA(v, prec, p, upper: upper, alt: alt),
-    _ => cFormatG(v, prec, p, upper: upper, alt: alt),
+    0x65 || 0x45 => rt.formatE(v, prec, upper: upper, alt: alt),
+    0x66 => rt.formatF(v, prec, alt: alt),
+    0x61 || 0x41 => rt.formatA(v, prec, upper: upper, alt: alt)!,
+    _ => rt.formatG(v, prec, upper: upper, alt: alt),
   };
-  // The UCRT's `#` at precision 0 also points inf and NaN text, after the
-  // sign (formats/s2/lua.md, "Number text").
   final pointed = conv | 0x20 == 0x65 || conv == 0x66;
-  if (ucrt && !v.isFinite && alt && prec == 0 && pointed) {
-    s = ucrtForcePoint(s);
-  }
+  if (!v.isFinite && alt && prec == 0 && pointed) s = rt.pointNonFinite(s);
   var sign = '';
   if (s.startsWith('-')) {
     sign = '-';
@@ -381,9 +350,9 @@ String _fmtFloat(_Spec sp, double v, int conv, LuaProfile p) {
   } else if (sp.has(' ')) {
     sign = ' ';
   }
-  // The UCRT pads inf and NaN with zeros too; hex floats get theirs after
-  // the 0x.
-  final zeroPad = sp.has('0') && !sp.has('-') && (v.isFinite || ucrt);
+  // Hex floats get their zeros after the 0x.
+  final zeroPad =
+      sp.has('0') && !sp.has('-') && (v.isFinite || rt.zeroPadsNonFinite);
   if (zeroPad && v.isFinite && conv | 0x20 == 0x61) {
     sign = '$sign${s.substring(0, 2)}';
     s = s.substring(2);
@@ -414,7 +383,8 @@ int _format(LuaThread L) {
   final top = L.getTop();
   var arg = 1;
   final f = L.checkString(arg);
-  final prof = L.vm.profile;
+  final rt = L.vm.runtime;
+  final float32 = L.vm.float32;
   final b = StringBuffer();
   var i = 0;
   int at(int k) => k < f.length ? f.codeUnitAt(k) : 0;
@@ -465,16 +435,16 @@ int _format(LuaThread L) {
         b.write(_pad(ch, sp.width, sp.has('-')));
       case 0x64 || 0x69: // d i
         final n = L.checkNumber(arg);
-        final ni = _toLong(n, prof);
-        final diff = n - f32(ni.toDouble());
+        final ni = rt.toLong(n);
+        final diff = n - luaNumber(ni.toDouble(), float32);
         if (!(-1 < diff && diff < 1)) {
           L.argError(arg, 'not a number in proper range');
         }
         b.write(_fmtInteger(sp, ni.abs().toString(), ni < 0, conv, ni == 0));
       case 0x6F || 0x75 || 0x78 || 0x58: // o u x X
         final n = L.checkNumber(arg);
-        final ni = _toULong(n, prof);
-        final diff = n - f32(ni);
+        final ni = rt.toULong(n);
+        final diff = n - luaNumber(ni, float32);
         if (!(-1 < diff && diff < 1)) {
           L.argError(arg, 'not a non-negative number in proper range');
         }
@@ -487,9 +457,9 @@ int _format(LuaThread L) {
         };
         b.write(_fmtInteger(sp, digits, false, conv, ni == 0));
       case 0x65 || 0x45 || 0x66 || 0x67 || 0x47: // e E f g G
-        b.write(_fmtFloat(sp, L.checkNumber(arg), conv, prof));
-      case 0x61 || 0x41 when prof.crt == LuaCrt.ucrt: // a A (C99 builds)
-        b.write(_fmtFloat(sp, L.checkNumber(arg), conv, prof));
+        b.write(_fmtFloat(sp, L.checkNumber(arg), conv, rt));
+      case 0x61 || 0x41 when rt.hexFloat: // a A (C99 builds)
+        b.write(_fmtFloat(sp, L.checkNumber(arg), conv, rt));
       case 0x71: // q
         _addQuoted(L, b, arg);
       case 0x73: // s

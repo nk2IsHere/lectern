@@ -13,7 +13,7 @@ List<String> corpusPrograms() => File('test/corpus/programs.txt')
 /// output (an uncaught error is printed as lua.c does, plus "exit 1").
 String runCorpus(String name) {
   final host = MemoryLuaHost();
-  final vm = LuaVm(profile: LuaProfile.stock, host: host);
+  final vm = LuaVm(config: LuaProfile.stock, host: host);
   final bytes = File('test/corpus/golden/$name.luac').readAsBytesSync();
   try {
     vm.call(vm.load(bytes, '@golden/$name.luac'), const []);

@@ -3,8 +3,6 @@
 // outside the VM (execute/exit/remove/rename are refused and logged).
 
 import '../number.dart';
-import '../number_x64.dart';
-import '../profile.dart';
 import '../state.dart';
 import '../table.dart';
 
@@ -151,17 +149,14 @@ int _date(LuaThread L) {
     L.push(null);
     return 1;
   }
-  final x64 = L.vm.profile.x64;
-  final t = x64 ? numberToInteger(tn, L.vm.profile) : tn.truncate();
+  final rt = L.vm.runtime;
+  final t = L.vm.integer64 ? luaToInteger(tn, true) : tn.truncate();
   if (s.startsWith('!')) s = s.substring(1);
-  // The UCRT's gmtime refuses times before -12 h or after its
-  // _MAX__TIME64_T (3001-01-01 07:59:59) + 13 h: os.date gives nil
-  // (formats/s2/lua.md, "os").
-  if (x64 && (t < -43200 || t > 32535244799 + 46800)) {
+  if (!rt.gmtimeAccepts(t)) {
     L.push(null);
     return 1;
   }
-  final tm = _Tm.fromEpoch(t, floor: x64);
+  final tm = _Tm.fromEpoch(t, floor: rt.gmtimeFloors);
   if (s == '*t') {
     final r = LuaTable(0, 9)
       ..set('sec', tm.sec.toDouble())
@@ -176,9 +171,7 @@ int _date(LuaThread L) {
     L.push(r);
     return 1;
   }
-  final options = L.vm.profile.crt == LuaCrt.libc
-      ? _posixOptions
-      : _ansiOptions;
+  final options = rt.posixDate ? _posixOptions : _ansiOptions;
   final b = StringBuffer();
   var i = 0;
   while (i < s.length) {
@@ -194,7 +187,7 @@ int _date(LuaThread L) {
       spec = '%${s[i]}';
       i++;
       ok = true;
-    } else if (L.vm.profile.crt == LuaCrt.libc && i + 1 < s.length) {
+    } else if (rt.posixDate && i + 1 < s.length) {
       if ((s[i] == 'E' && 'cCxXyY'.contains(s[i + 1])) ||
           (s[i] == 'O' && 'deHImMSuUVwWy'.contains(s[i + 1]))) {
         spec = '%${s[i + 1]}';
@@ -213,12 +206,14 @@ int _getField(LuaThread L, String key, int d) {
   L.getField(-1, key);
   final v = L.arg(-1);
   L.pop();
-  final n = v is double ? v : (v is String ? stringToNumber(v) : null);
+  final n = v is double
+      ? v
+      : (v is String ? parseLuaNumber(v, L.vm.numberMode) : null);
   if (n == null) {
     if (d < 0) L.luaError("field '$key' missing in date table");
     return d;
   }
-  return numberToCInt(n, L.vm.profile);
+  return luaToCInt(n, L.vm.integer64);
 }
 
 int _time(LuaThread L) {
@@ -242,7 +237,7 @@ int _time(LuaThread L) {
         min * 60 +
         sec;
   }
-  L.push(f32(t.toDouble()));
+  L.push(L.number(t.toDouble()));
   return 1;
 }
 
@@ -260,7 +255,7 @@ LuaTable openOs(LuaTable t) {
     (
       'clock',
       (L) {
-        L.push(f32(L.vm.host.clock()));
+        L.push(L.number(L.vm.host.clock()));
         return 1;
       },
     ),
@@ -272,8 +267,8 @@ LuaTable openOs(LuaTable t) {
         final b = L.optNumber(2, 0) ?? 0;
         L.push(
           a.isFinite && b.isFinite
-              ? f32((a.truncate() - b.truncate()).toDouble())
-              : f32(a - b),
+              ? L.number((a.truncate() - b.truncate()).toDouble())
+              : L.number(a - b),
         );
         return 1;
       },

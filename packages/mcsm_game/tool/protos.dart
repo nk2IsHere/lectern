@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 void main(List<String> args) {
-  final vm = LuaVm(profile: LuaProfile.gameApp);
+  final vm = LuaVm(config: LuaProfile.gameApp);
   final fn = vm.load(File(args[0]).readAsBytesSync(), args[0]);
   final want = args.length > 1 ? int.parse(args[1]) : null;
   void walk(LuaProto p) {

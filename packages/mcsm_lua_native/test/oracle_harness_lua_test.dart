@@ -24,10 +24,7 @@ void main() {
       json(vm.call(h.get(name), args).single);
 
   setUp(() {
-    vm = LuaVm(
-      profile: LuaProfile.gameApp,
-      compiler: const NativeLuaCompiler(),
-    );
+    vm = LuaVm(config: LuaProfile.gameApp, compiler: const NativeLuaCompiler());
     // Stub bindings and a GameDialog-like file with locals captured as upvalues.
     vm.call(
       vm.load(

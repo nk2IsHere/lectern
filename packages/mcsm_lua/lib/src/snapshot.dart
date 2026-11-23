@@ -13,7 +13,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'lib/base.dart' show luaSharedNatives;
 import 'lib/io.dart' show luaIsIoHandle;
-import 'lib/math.dart' show luaStockRandSeed;
+import 'lib/math_stock.dart' show luaStockRandSeed;
 import 'proto.dart';
 import 'rng.dart';
 import 'state.dart';

@@ -1,7 +1,6 @@
 // Ported from Lua 5.2.3 lbitlib.c (MIT; see LICENSE-lua). Results are pushed
 // as numbers, i.e. float32 (`bit32.bnot(0)` is 4294967296).
 
-import '../number.dart';
 import '../state.dart';
 import '../table.dart';
 
@@ -9,7 +8,7 @@ const _all = 0xFFFFFFFF;
 
 int _mask(int n) => ~((_all << 1) << (n - 1)) & _all;
 
-void _pushU(LuaThread L, int u) => L.push(f32((u & _all).toDouble()));
+void _pushU(LuaThread L, int u) => L.push(L.number((u & _all).toDouble()));
 
 int _andAux(LuaThread L) {
   final n = L.getTop();

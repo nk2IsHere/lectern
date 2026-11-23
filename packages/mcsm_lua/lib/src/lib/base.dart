@@ -1,11 +1,8 @@
-// Ported from Lua 5.2.3 lbaselib.c (MIT; see LICENSE-lua), with the
-// GameApp.exe overrides of `error` and `print` (docs/formats/lua-runtime.md).
+// Ported from Lua 5.2.3 lbaselib.c (MIT; see LICENSE-lua).
 
 import 'dart:typed_data';
 
 import '../number.dart';
-import '../number_x64.dart';
-import '../profile.dart';
 import '../proto.dart';
 import '../state.dart';
 import '../table.dart';
@@ -49,7 +46,7 @@ int _tonumber(LuaThread L) {
     final s = L.checkString(1);
     final base = L.checkInt(2);
     if (!(2 <= base && base <= 36)) L.argError(2, 'base out of range');
-    final x64 = L.vm.profile.x64;
+    final mode = L.vm.numberMode;
     var i = 0;
     while (i < s.length && _isSpaceChar(s.codeUnitAt(i))) {
       i++;
@@ -67,10 +64,7 @@ int _tonumber(LuaThread L) {
         final c = s.codeUnitAt(i);
         final digit = c <= 0x39 ? c - 0x30 : (c | 0x20) - 0x61 + 10;
         if (digit >= base) break;
-        // One rounding per digit in GameApp.exe's x87 code (see
-        // formats/telltale/lua-runtime.md, "x87 precision"), two in the
-        // x64 build's float code.
-        n = x64 ? baseStepF32(n, base, digit) : f32(n * base + digit);
+        n = baseStep(n, base, digit, mode);
         i++;
       } while (i < s.length && _isAlnum(s.codeUnitAt(i)));
       while (i < s.length && _isSpaceChar(s.codeUnitAt(i))) {
@@ -326,12 +320,7 @@ int _load(LuaThread L) {
   if (fname == null) return (null, 'cannot read stdin');
   final bytes = L.vm.host.readResource(fname);
   if (bytes == null) {
-    return (
-      null,
-      L.vm.profile.engine
-          ? L.vm.profile.missingScript(fname)
-          : 'cannot open $fname: No such file or directory',
-    );
+    return (null, L.vm.config.missingFileText(fname));
   }
   return loadBytes(L, bytes, '@$fname', mode);
 }
@@ -409,42 +398,6 @@ int _tostring(LuaThread L) {
   return 1;
 }
 
-// --- GameApp.exe overrides (docs/formats/lua-runtime.md) ---------------------
-
-String _plain(Object? v, LuaProfile p) => switch (v) {
-  null => 'nil',
-  bool b => '$b',
-  double d => numberToString(d, p),
-  String s => s,
-  _ => luaTypeName(v),
-};
-
-/// `error` (see formats/telltale/lua-runtime.md, "Engine overrides of stock
-/// functions"): never raises, returns nothing. The exe only
-/// switches the console channel to ScriptError; we log the string arguments
-/// there as a diagnostic.
-int _errorGameApp(LuaThread L) {
-  final n = L.getTop();
-  final msgs = <String>[];
-  for (var i = 1; i <= n; i++) {
-    final v = L.arg(i);
-    if (v is String || v is double) msgs.add(_plain(v, L.vm.profile));
-  }
-  if (msgs.isNotEmpty) L.vm.host.log('ScriptError', msgs.join(' '));
-  return 0;
-}
-
-/// `print` (an engine override, as `error`): a no-op. Logged (without calling
-/// metamethods) as a diagnostic.
-int _printGameApp(LuaThread L) {
-  final n = L.getTop();
-  L.vm.host.log(
-    'print',
-    [for (var i = 1; i <= n; i++) _plain(L.arg(i), L.vm.profile)].join('\t'),
-  );
-  return 0;
-}
-
 /// `luaopen_base` into the globals, then the profile's overrides.
 void openBase(LuaVm vm) {
   final g = vm.globals;
@@ -477,11 +430,4 @@ void openBase(LuaVm vm) {
     g.set(name, name == 'next' ? _nextNative : LuaNative(f, name));
   }
   g.set('_VERSION', 'Lua 5.2');
-}
-
-/// The exe's replacements of base functions (applied after all libraries).
-void patchBaseGameApp(LuaVm vm) {
-  vm.globals
-    ..set('error', LuaNative(_errorGameApp, 'error'))
-    ..set('print', LuaNative(_printGameApp, 'print'));
 }

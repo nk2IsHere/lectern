@@ -1,7 +1,6 @@
 // A minimal stand-in for Lua 5.2.3 liolib.c (MIT; see LICENSE-lua): output
 // goes to the host; files can't be opened (the game's io use is dev-only).
 
-import '../number.dart';
 import '../state.dart';
 import '../table.dart';
 import '../value.dart';
@@ -40,9 +39,7 @@ LuaTable openIo(LuaVm vm, LuaTable t) {
     final sb = StringBuffer();
     for (var i = first; i <= L.getTop(); i++) {
       final v = L.arg(i);
-      sb.write(
-        v is double ? numberToString(v, L.vm.profile) : L.checkString(i),
-      );
+      sb.write(v is double ? L.vm.runtime.numberToString(v) : L.checkString(i));
     }
     ff.out?.call(L.vm, sb.toString());
     L.push(f);

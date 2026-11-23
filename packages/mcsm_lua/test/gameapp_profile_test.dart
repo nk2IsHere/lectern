@@ -9,7 +9,7 @@ void main() {
     final host = MemoryLuaHost(
       resources: {'Mod.lua': File('test/fixtures/mod.luac').readAsBytesSync()},
     );
-    final vm = LuaVm(profile: LuaProfile.gameApp, host: host);
+    final vm = LuaVm(config: LuaProfile.gameApp, host: host);
     final f = vm.load(
       File('test/fixtures/gameapp.luac').readAsBytesSync(),
       '@gameapp.lua',
@@ -37,7 +37,7 @@ void main() {
     final host = MemoryLuaHost(
       resources: {'Mod.lua': File('test/fixtures/mod.luac').readAsBytesSync()},
     );
-    final vm = LuaVm(host: host);
+    final vm = LuaVm(config: LuaProfile.stock, host: host);
     final f = vm.load(
       File('test/fixtures/gameapp.luac').readAsBytesSync(),
       '@gameapp.lua',
@@ -55,7 +55,7 @@ void main() {
   });
 
   test('gameApp: table.getn/find/contains, math.mod, unpack', () {
-    final vm = LuaVm(profile: LuaProfile.gameApp);
+    final vm = LuaVm(config: LuaProfile.gameApp);
     final f = vm.load(
       File('test/fixtures/tablex.luac').readAsBytesSync(),
       '@tablex.lua',
@@ -77,7 +77,7 @@ void main() {
     late int calls;
     List<Object?> run(LuaProfile profile) {
       calls = 0;
-      final vm = LuaVm(profile: profile);
+      final vm = LuaVm(config: profile);
       final u = LuaUserdata('key');
       u.metatable = LuaTable()
         ..set(

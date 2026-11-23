@@ -4,7 +4,7 @@
 import '../state.dart';
 import '../table.dart';
 import '../value.dart';
-import '../vm.dart' show equalObj, isFalse, lessThan;
+import '../vm.dart' show isFalse, lessThan;
 
 int _auxGetN(LuaThread L, int n) {
   L.checkType(n, 'table');
@@ -200,54 +200,6 @@ int _sort(LuaThread L) {
   return 0;
 }
 
-/// `table.getn`: the raw border. `getn`, `find` and `contains` are engine
-/// functions (see formats/telltale/lua-runtime.md, "Engine overrides of stock
-/// functions").
-int _getn(LuaThread L) {
-  L.checkType(1, 'table');
-  L.push((L.arg(1) as LuaTable).length().toDouble());
-  return 1;
-}
-
-/// `table.find`: the first key (in `next` order) whose value
-/// equals arg 2 (`__eq` applies), or nil.
-int _find(LuaThread L) {
-  L.checkType(1, 'table');
-  final t = L.arg(1) as LuaTable;
-  final v = L.arg(2);
-  Object? k;
-  while (true) {
-    final r = t.next(k);
-    if (r == null) break;
-    if (equalObj(L, v, r.$2)) {
-      L.push(r.$1);
-      return 1;
-    }
-    k = r.$1;
-  }
-  L.push(null);
-  return 1;
-}
-
-/// `table.contains`.
-int _contains(LuaThread L) {
-  L.checkType(1, 'table');
-  final t = L.arg(1) as LuaTable;
-  final v = L.arg(2);
-  Object? k;
-  while (true) {
-    final r = t.next(k);
-    if (r == null) break;
-    if (equalObj(L, v, r.$2)) {
-      L.push(true);
-      return 1;
-    }
-    k = r.$1;
-  }
-  L.push(false);
-  return 1;
-}
-
 /// `luaopen_table` into [t] (`tab_funcs` order).
 LuaTable openTable(LuaTable t) {
   for (final (name, f) in <(String, LuaCFunction)>[
@@ -261,12 +213,4 @@ LuaTable openTable(LuaTable t) {
     t.set(name, LuaNative(f, name));
   }
   return t;
-}
-
-/// The exe's additions, registered by its static initialisers.
-void patchTableGameApp(LuaTable t) {
-  t
-    ..set('find', LuaNative(_find, 'find'))
-    ..set('contains', LuaNative(_contains, 'contains'))
-    ..set('getn', LuaNative(_getn, 'getn'));
 }

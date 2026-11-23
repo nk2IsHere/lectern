@@ -16,7 +16,7 @@ void main() {
       },
     );
     final vm = LuaVm(
-      profile: LuaProfile.gameApp,
+      config: LuaProfile.gameApp,
       host: host,
       compiler: const NativeLuaCompiler(),
     );

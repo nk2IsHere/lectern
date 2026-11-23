@@ -1,6 +1,11 @@
 // Ported from Lua 5.2.3 lopcodes.h / lopcodes.c (MIT; see LICENSE-lua).
 // ignore_for_file: constant_identifier_names
 
+import 'dart:typed_data';
+
+import 'config.dart';
+import 'proto.dart';
+
 /// Opcodes in lopcodes.h order.
 abstract final class Op {
   static const MOVE = 0, LOADK = 1, LOADKX = 2, LOADBOOL = 3, LOADNIL = 4;
@@ -85,7 +90,8 @@ const maxIndexRK = bitRK - 1;
 /// Fields per OP_SETLIST flush (`LFIELDS_PER_FLUSH`).
 const lFieldsPerFlush = 50;
 
-int opOf(int i) => i & 0x3F;
+/// The standard opcode of instruction [i].
+int opOf(int i) => _standard[i & 0x3F];
 int argA(int i) => (i >> 6) & 0xFF;
 int argC(int i) => (i >> 14) & 0x1FF;
 int argB(int i) => (i >> 23) & 0x1FF;
@@ -99,3 +105,53 @@ int createABC(int o, int a, int b, int c) =>
     o | (a << 6) | (b << 23) | (c << 14);
 int createABx(int o, int a, int bx) => o | (a << 6) | (bx << 14);
 int createAx(int o, int ax) => o | (ax << 6);
+
+/// The specialised opcodes of the float32 mode: `ADD` to `POW`, then
+/// `FORLOOP` and `FORPREP`, which the float32Single mode shares.
+const opFloat32 = 40;
+const opSub32 = 41, opMul32 = 42, opDiv32 = 43, opMod32 = 44, opPow32 = 45;
+const opForLoop32 = 46, opForPrep32 = 47;
+
+/// The specialised opcodes of the float32Single mode: `ADD` to `POW`.
+const opSingle = 48;
+const opSubSingle = 49, opMulSingle = 50, opDivSingle = 51;
+const opModSingle = 52, opPowSingle = 53;
+
+/// The standard opcode of each opcode, specialised ones included.
+final _standard = Uint8List.fromList([
+  for (var o = 0; o < 64; o++)
+    o < opFloat32
+        ? o
+        : o < opFloat32 + 6
+        ? Op.ADD + o - opFloat32
+        : o == opFloat32 + 6
+        ? Op.FORLOOP
+        : o == opFloat32 + 7
+        ? Op.FORPREP
+        : o < opSingle + 6
+        ? Op.ADD + o - opSingle
+        : o,
+]);
+
+/// Rewrites the arithmetic and numeric `for` instructions of [p] and its
+/// nested prototypes to the opcodes of [mode].
+void specialiseProto(LuaProto p, LuaNumberMode mode) {
+  if (mode == LuaNumberMode.float64) return;
+  final code = p.code;
+  final arith = mode == LuaNumberMode.float32 ? opFloat32 : opSingle;
+  for (var pc = 0; pc < code.length; pc++) {
+    final i = code[pc];
+    final op = i & 0x3F;
+    final to = op >= Op.ADD && op <= Op.POW
+        ? arith + op - Op.ADD
+        : op == Op.FORLOOP
+        ? opFloat32 + 6
+        : op == Op.FORPREP
+        ? opFloat32 + 7
+        : op;
+    if (to != op) code[pc] = (i & ~0x3F) | to;
+  }
+  for (final q in p.protos) {
+    specialiseProto(q, mode);
+  }
+}

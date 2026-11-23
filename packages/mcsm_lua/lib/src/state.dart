@@ -8,13 +8,14 @@ import 'dart:typed_data';
 import 'codec.dart';
 import 'compiler.dart';
 import 'debug.dart';
+import 'host.dart';
 import 'libs.dart';
 import 'number.dart';
-import 'number_x64.dart';
 import 'opcodes.dart';
-import 'profile.dart';
+import 'config.dart';
 import 'proto.dart';
 import 'rng.dart';
+import 'runtime.dart';
 import 'table.dart';
 import 'value.dart';
 import 'vm.dart';
@@ -56,51 +57,13 @@ class LuaError implements Exception {
 
   String get message => switch (value) {
     String s => s,
-    double d => numberToString(d, LuaProfile.stock),
+    double d => const LuaCRuntime().numberToString(d),
     null => 'nil',
     _ => '(error object is a ${luaTypeName(value)} value)',
   };
 
   @override
   String toString() => 'LuaError: $message';
-}
-
-/// The engine side of the runtime: output, logs, resources, clock.
-abstract class LuaHost {
-  /// Standard output (stock `print`, `io.write`).
-  void write(String s);
-
-  /// Diagnostic channels: `ScriptError`, `print` (the exe's no-op print).
-  void log(String channel, String message);
-
-  /// A script resource by name (`require`, `dofile`, `loadfile`), or null.
-  Uint8List? readResource(String name);
-
-  /// `os.clock` seconds and `os.time` seconds.
-  double clock();
-  int time();
-}
-
-/// A host that collects output in memory; resources come from [resources].
-class MemoryLuaHost implements LuaHost {
-  MemoryLuaHost({Map<String, Uint8List>? resources})
-    : resources = resources ?? {};
-  final StringBuffer out = StringBuffer();
-  final logs = <(String, String)>[];
-  final Map<String, Uint8List> resources;
-  double clockValue = 0;
-  int timeValue = 0;
-
-  @override
-  void write(String s) => out.write(s);
-  @override
-  void log(String channel, String message) => logs.add((channel, message));
-  @override
-  Uint8List? readResource(String name) => resources[name];
-  @override
-  double clock() => clockValue;
-  @override
-  int time() => timeValue;
 }
 
 /// An upvalue: open (a live stack slot of [thread]) or closed (its own value).
@@ -157,16 +120,23 @@ class CallInfo {
   bool get isLua => callStatus & cistLua != 0;
 }
 
-/// The global state: registry, globals, type metatables, profile and host.
+/// The global state: registry, globals, type metatables, configuration and
+/// host.
 class LuaVm {
   LuaVm({
-    this.profile = LuaProfile.stock,
+    this.config = const LuaDefaultConfig(),
     LuaHost? host,
     bool openStd = true,
     this.compiler,
     LuaRng? rng,
   }) : host = host ?? MemoryLuaHost(),
-       rng = rng ?? LuaRng() {
+       rng = rng ?? LuaRng(),
+       numberMode = config.numberMode,
+       float32 = config.numberMode.isFloat32,
+       integer64 = config.integer64,
+       runtime = config.runtime,
+       mixedTypeEquality = config.mixedTypeEquality {
+    luaClaimNumberMode(numberMode);
     mainThread = LuaThread._(this);
     globals = LuaTable();
     registry
@@ -175,8 +145,15 @@ class LuaVm {
     if (openStd) openLibs(this);
   }
 
-  final LuaProfile profile;
+  final LuaConfig config;
   final LuaHost host;
+
+  /// The members of [config], read once.
+  final LuaNumberMode numberMode;
+  final bool float32;
+  final bool integer64;
+  final LuaCRuntime runtime;
+  final bool mixedTypeEquality;
 
   /// Compiles text chunks; without one, only binary chunks load.
   final LuaCompiler? compiler;
@@ -188,10 +165,9 @@ class LuaVm {
   /// name; the string library sets `string`.
   final typeMetatables = <String, LuaTable>{};
 
-  /// The engine's random generator, shared by `math.random` in the gameApp
-  /// profile and the engine API. It outlives a Lua state, so a successor VM
-  /// gets the same one (see formats/telltale/lua-runtime.md, "The engine
-  /// generator").
+  /// The random generator of `math.random`, which the host may share. It
+  /// can outlive a Lua state and pass to a successor VM (see
+  /// formats/telltale/lua-runtime.md, "The engine generator").
   final LuaRng rng;
 
   /// Capture `debug.traceback` text into raised errors.
@@ -208,16 +184,22 @@ class LuaVm {
   LuaClosure load(Uint8List chunk, String chunkName, {LuaTable? env}) {
     LuaProto p;
     if (chunk.isNotEmpty && chunk[0] == 0x1B) {
-      p = undumpChunk(chunk, chunkName);
+      p = undumpLua(
+        chunk,
+        chunkName,
+        sizeT: config.chunkSizeT,
+        float32: float32,
+      );
     } else {
       final c = compiler;
       if (c == null) {
         throw LuaLoadError(
-          'no Lua compiler: text chunks need mcsm_lua_native (NativeLuaCompiler)',
+          'no Lua compiler: a text chunk needs a VM made with a LuaCompiler',
         );
       }
       p = c.compile(String.fromCharCodes(chunk), chunkName);
     }
+    specialiseProto(p, numberMode);
     LuaChunk(chunkName, chunk, p);
     final cl = LuaClosure(p, [
       for (var i = 0; i < p.upvalues.length; i++) UpVal.closed(),
@@ -808,7 +790,7 @@ class LuaThread extends LuaThreadBase {
   double? toNumber(int idx) {
     final v = arg(idx);
     if (v is double) return v;
-    if (v is String) return stringToNumber(v);
+    if (v is String) return parseLuaNumber(v, vm.numberMode);
     return null;
   }
 
@@ -817,7 +799,7 @@ class LuaThread extends LuaThreadBase {
     final v = arg(idx);
     if (v is String) return v;
     if (v is double) {
-      final s = numberToString(v, vm.profile);
+      final s = vm.runtime.numberToString(v);
       if (!isNone(idx)) stack[_index(idx)] = s;
       return s;
     }
@@ -828,13 +810,13 @@ class LuaThread extends LuaThreadBase {
 
   double? optNumber(int i, double? d) => arg(i) == null ? d : checkNumber(i);
 
-  /// `luaL_checkinteger`: the profile's `lua_Integer` (64-bit on x64).
-  int checkInteger(int i) => numberToInteger(checkNumber(i), vm.profile);
+  /// `luaL_checkinteger`: the configuration's `lua_Integer`.
+  int checkInteger(int i) => luaToInteger(checkNumber(i), vm.integer64);
 
   int optInteger(int i, int d) => arg(i) == null ? d : checkInteger(i);
 
   /// `luaL_checkint`: `(int)luaL_checkinteger`.
-  int checkInt(int i) => numberToCInt(checkNumber(i), vm.profile);
+  int checkInt(int i) => luaToCInt(checkNumber(i), vm.integer64);
 
   int optInt(int i, int d) => arg(i) == null ? d : checkInt(i);
 
@@ -899,7 +881,7 @@ class LuaThread extends LuaThreadBase {
     final n = arg(-1);
     pop();
     if (n is! double) luaError('object length is not a number');
-    return numberToCInt(n, vm.profile);
+    return luaToCInt(n, vm.integer64);
   }
 
   /// `luaL_getmetafield`: the raw field [event] of the value's metatable.
@@ -917,19 +899,13 @@ class LuaThread extends LuaThreadBase {
     return true;
   }
 
-  /// The text `%p` prints for an object (`lua_topointer`): the oracle's
-  /// "0x%08x" style, or the exe's MSVC "%08X" (16 digits on x64).
-  String pointerText(Object? v) {
-    final id = v is LuaObject ? v.id : 0;
-    return switch (vm.profile.crt) {
-      LuaCrt.libc => '0x${id.toRadixString(16).padLeft(8, '0')}',
-      _ =>
-        id
-            .toRadixString(16)
-            .toUpperCase()
-            .padLeft(vm.profile.x64 ? 16 : 8, '0'),
-    };
-  }
+  /// The text `%p` prints for an object (`lua_topointer`).
+  String pointerText(Object? v) =>
+      vm.runtime.pointerText(v is LuaObject ? v.id : 0);
+
+  /// [x], a C double result, as a `lua_Number` of the VM's mode.
+  @pragma('vm:prefer-inline')
+  double number(double x) => luaNumber(x, vm.float32);
 
   /// `luaL_tolstring`: pushes the value's text (`__tostring`, or the
   /// default) and returns it (`lua_tolstring` of the result; null if that

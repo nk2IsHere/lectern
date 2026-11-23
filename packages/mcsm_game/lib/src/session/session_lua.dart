@@ -16,7 +16,7 @@ class LuaContext {
 
   void _build() {
     vm = LuaVm(
-      profile: session.season.need(
+      config: session.season.need(
         session.season.luaProfile,
         'the Lua exe profile',
       ),

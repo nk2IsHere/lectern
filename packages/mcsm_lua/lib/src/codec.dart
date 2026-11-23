@@ -1,23 +1,26 @@
-// Ported from Lua 5.2.3 lundump.c / ldump.c (MIT; see LICENSE-lua), with the
-// header of GameApp.exe's 32-bit float build (docs/formats/lua-and-resdesc.md).
+// Ported from Lua 5.2.3 lundump.c / ldump.c (MIT; see LICENSE-lua).
 
 import 'dart:typed_data';
 
+import 'opcodes.dart';
 import 'proto.dart';
 
-/// `luaU_header` of the exe's build: "\x1bLua", 5.2, format 0, little-endian,
-/// int/size_t/Instruction/lua_Number = 4/4/4/4, not integral, LUAC_TAIL.
-const luaSignatureHeader = [
-  0x1B, 0x4C, 0x75, 0x61, 0x52, 0x00, 0x01, 0x04, 0x04, 0x04, 0x04, 0x00, //
-  0x19, 0x93, 0x0D, 0x0A, 0x1A, 0x0A,
+/// `luaU_header` for a `size_t` of [sizeT] bytes and float or double
+/// numbers: "\x1bLua", 5.2, format 0, little-endian, 4-byte `int` and
+/// instructions, not integral, LUAC_TAIL.
+List<int> luaHeader({int sizeT = 8, bool float32 = false}) => [
+  0x1B, 0x4C, 0x75, 0x61, 0x52, 0x00, 0x01, 0x04, sizeT, 0x04, //
+  float32 ? 4 : 8, 0x00, 0x19, 0x93, 0x0D, 0x0A, 0x1A, 0x0A,
 ];
 
 class _Loader {
-  _Loader(this.b, this.name, this.sizeT) : bd = ByteData.sublistView(b);
+  _Loader(this.b, this.name, this.sizeT, this.float32)
+    : bd = ByteData.sublistView(b);
   final Uint8List b;
   final ByteData bd;
   final String name;
   final int sizeT;
+  final bool float32;
   int pos = 0;
 
   Never error(String why) =>
@@ -41,6 +44,12 @@ class _Loader {
   }
 
   double number() {
+    if (!float32) {
+      need(8);
+      final x = bd.getFloat64(pos, Endian.little);
+      pos += 8;
+      return x;
+    }
     need(4);
     final x = bd.getFloat32(pos, Endian.little);
     pos += 4;
@@ -61,7 +70,7 @@ class _Loader {
   }
 
   void header() {
-    final h = [...luaSignatureHeader]..[8] = sizeT;
+    final h = luaHeader(sizeT: sizeT, float32: float32);
     need(1);
     // The loader has already seen the first byte (LUA_SIGNATURE[0]).
     final got = List<int>.filled(h.length, 0)..[0] = h[0];
@@ -155,47 +164,67 @@ class _Loader {
   }
 }
 
-/// `luaU_undump`: the main function of a binary chunk. [chunkName] is the
-/// name `load` was given (it names errors: "@x"/"=x" → "x", a binary string →
-/// "binary string"). [sizeT] is the chunk's `size_t` width: 4 for the exe's
-/// layout (the only one `load` accepts), 8 for dumps from the 64-bit native
-/// compiler.
-LuaProto undumpChunk(Uint8List bytes, String chunkName, {int sizeT = 4}) {
+/// `luaU_undump`: the main function of a binary chunk with a `size_t` of
+/// [sizeT] bytes and float numbers when [float32]. [chunkName] is the name
+/// that `load` got. It names errors: "@x" and "=x" give "x", a binary string
+/// gives "binary string".
+LuaProto undumpLua(
+  Uint8List bytes,
+  String chunkName, {
+  int sizeT = 8,
+  bool float32 = false,
+}) {
   final name = chunkName.startsWith('@') || chunkName.startsWith('=')
       ? chunkName.substring(1)
       : chunkName.startsWith('\x1b')
       ? 'binary string'
       : chunkName;
-  final l = _Loader(bytes, name, sizeT)..header();
+  final l = _Loader(bytes, name, sizeT, float32)..header();
   return l.function();
 }
 
 class _Dumper {
+  _Dumper(this.sizeT, this.float32);
+  final int sizeT;
+  final bool float32;
   final out = BytesBuilder(copy: false);
-  final _w = ByteData(4);
+  final _w = ByteData(8);
 
   void byte(int x) => out.addByte(x & 0xFF);
+  void _emit(int n) => out.add(Uint8List.fromList(_w.buffer.asUint8List(0, n)));
+
   void int32(int x) {
     _w.setInt32(0, x, Endian.little);
-    out.add(Uint8List.fromList(_w.buffer.asUint8List()));
+    _emit(4);
   }
 
   void uint32(int x) {
     _w.setUint32(0, x, Endian.little);
-    out.add(Uint8List.fromList(_w.buffer.asUint8List()));
+    _emit(4);
+  }
+
+  void size(int x) {
+    if (sizeT == 4) return uint32(x);
+    _w.setUint64(0, x, Endian.little);
+    _emit(8);
   }
 
   void number(double x) {
-    _w.setFloat32(0, x, Endian.little);
-    out.add(Uint8List.fromList(_w.buffer.asUint8List()));
+    if (float32) {
+      _w.setFloat32(0, x, Endian.little);
+      _emit(4);
+    } else {
+      _w.setFloat64(0, x, Endian.little);
+      _emit(8);
+    }
   }
 
   void string(String? s) {
     if (s == null) {
-      uint32(0);
+      size(0);
       return;
     }
-    uint32(s.length + 1);
+    size(s.length + 1);
     out.add(Uint8List.fromList(s.codeUnits));
     out.addByte(0);
   }
@@ -208,7 +237,7 @@ class _Dumper {
     byte(f.maxStackSize);
     int32(f.code.length);
     for (final i in f.code) {
-      uint32(i);
+      uint32((i & ~0x3F) | opOf(i));
     }
     int32(f.constants.length);
     for (final k in f.constants) {
@@ -255,10 +284,12 @@ class _Dumper {
   }
 }
 
-/// `luaU_dump` (strip = false) of a main function.
-Uint8List dumpChunk(LuaProto main) {
-  final d = _Dumper();
-  for (final b in luaSignatureHeader) {
+/// `luaU_dump` (strip = false) of a main function, with a `size_t` of
+/// [sizeT] bytes and float numbers when [float32]. A specialised opcode is
+/// written as its standard one.
+Uint8List dumpLua(LuaProto main, {int sizeT = 8, bool float32 = false}) {
+  final d = _Dumper(sizeT, float32);
+  for (final b in luaHeader(sizeT: sizeT, float32: float32)) {
     d.byte(b);
   }
   d.function(main);

@@ -67,7 +67,7 @@ void main() {
       for (final line in File(regTable).readAsLinesSync())
         if (line.isNotEmpty) line.split('\t').first,
     ];
-    final vm = LuaVm();
+    final vm = LuaVm(config: LuaProfile.stock);
     final g = vm.globals;
     final trace = <String>[];
     LuaTable list(Iterable<String> xs) {

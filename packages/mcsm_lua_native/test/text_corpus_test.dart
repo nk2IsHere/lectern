@@ -14,7 +14,11 @@ void main() {
   for (final n in programs) {
     test(n, () {
       final host = MemoryLuaHost();
-      final vm = LuaVm(host: host, compiler: const NativeLuaCompiler());
+      final vm = LuaVm(
+        config: LuaProfile.stock,
+        host: host,
+        compiler: const NativeLuaCompiler(),
+      );
       vm.call(
         vm.load(
           File('test/corpus/golden/$n.luac').readAsBytesSync(),

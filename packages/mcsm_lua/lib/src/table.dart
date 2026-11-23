@@ -1,7 +1,8 @@
 // Ported from Lua 5.2.3 ltable.c and lstring.c (luaS_hash) (MIT; see
-// LICENSE-lua). Number keys hash with the generic frexp `luai_hashnum`, as in
-// GameApp.exe (docs/formats/lua-runtime.md); string keys with `luaS_hash` and
-// the fixed seed [luaHashSeed]; objects with their id.
+// LICENSE-lua). Number keys hash with the generic frexp `luai_hashnum` in
+// float arithmetic, as in GameApp.exe (docs/formats/lua-runtime.md), in every
+// number mode; string keys with `luaS_hash` and the fixed seed
+// [luaHashSeed]; objects with their id.
 
 import 'dart:typed_data';
 
@@ -59,6 +60,12 @@ int _hashNum(double n) {
 }
 
 int _ceilLog2(int x) => (x - 1).bitLength;
+
+/// An integer key as a Lua number: a float value beyond 2^24 when the
+/// isolate's numbers are floats.
+double _keyNumber(int key) => key >= -0x1000000 && key <= 0x1000000
+    ? key.toDouble()
+    : (luaFloatKeys ? f32(key.toDouble()) : key.toDouble());
 
 /// `lua_number2int` + `luai_numeq`: the int value of an integral number key
 /// in int32 range, or null.
@@ -143,7 +150,7 @@ class LuaTable extends LuaObject {
 
   int _slotOfInt(int key) {
     if (key - 1 >= 0 && key - 1 < _sizeArray) return ~(key - 1);
-    final nk = f32(key.toDouble());
+    final nk = _keyNumber(key);
     var n = _hashNum(nk) % ((_sizeNode - 1) | 1);
     do {
       final k = _nk[n];
@@ -224,7 +231,7 @@ class LuaTable extends LuaObject {
   /// `luaH_setint` + assignment (raw; OP_SETLIST, `lua_rawseti`).
   void setInt(int key, Object? value) {
     var s = _slotOfInt(key);
-    if (s == _none) s = _newKey(f32(key.toDouble()));
+    if (s == _none) s = _newKey(_keyNumber(key));
     _store(s, value);
   }
 

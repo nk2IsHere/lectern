@@ -63,7 +63,11 @@ void main() {
   test('every corpus program runs from source like the oracle', () {
     for (final n in corpus) {
       final host = MemoryLuaHost();
-      final vm = LuaVm(host: host, compiler: compiler);
+      final vm = LuaVm(
+        config: LuaProfile.stock,
+        host: host,
+        compiler: compiler,
+      );
       final f = vm.load(
         File('$lua/corpus/$n.lua').readAsBytesSync(),
         '@$n.lua',
