@@ -55,15 +55,19 @@ bool _autoFit(BuildFrame f) =>
 String _fitEffect(bool auto) =>
     auto ? 'CS_ShadowCascades_Auto' : 'CS_ShadowCascades_Manual';
 
-/// The compute shaders [f]'s scene picks by its own keys for its frames'
+/// The compute shaders a scene's frames pick by its keys for their
 /// dispatches (the cascades' fit), for the runner to make ready before its
 /// first frame (SceneWarm): every other compute program a frame dispatches
-/// is the same in every scene, and made by the first frames shown.
+/// is the same in every scene, and made by the first frames shown. Both
+/// fits, whatever [f]'s keys say: a listing ahead of the open reads the
+/// slice's keys, which the game's setup may turn (Beacon Town's first frame
+/// after the open loaded CS_ShadowCascades_Manual in its record, 28 ms on
+/// Vulkan), and the second is one small program.
 // alloc-cold: once per scene listing.
-List<String> sceneComputes(BuildFrame f) {
-  final fit = f.context.programOrNull(_fitEffect(_autoFit(f)));
-  return [?fit?.passes[0].compute];
-}
+List<String> sceneComputes(BuildFrame f) => [
+  for (final auto in const [true, false])
+    ?f.context.programOrNull(_fitEffect(auto))?.passes[0].compute,
+];
 
 void _cascadeSet(
   BuildFrame f,
