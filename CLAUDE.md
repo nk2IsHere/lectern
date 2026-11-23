@@ -1,6 +1,6 @@
-# mcsm — Minecraft: Story Mode on flutter_scene
+# mcsm — Minecraft: Story Mode on prismarine
 
-A faithful reverse-engineering port of Minecraft: Story Mode S1 and S2 (Telltale Tool) to our own engine on [flutter_scene](https://fscene.dev).
+A faithful reverse-engineering port of Minecraft: Story Mode S1 and S2 (Telltale Tool) to our own engine on Flutter GPU, built on prismarine (our toolkit, pinned by commit).
 Original assets are converted to editable formats; the game's own Lua runs on our engine over our flow format.
 Fidelity to the shipped exe beats convenience.
 
@@ -14,7 +14,7 @@ Fidelity to the shipped exe beats convenience.
   [runtime](docs/areas/runtime.md) (Lua, dialogs, chores, session, saves, snapshots) ·
   [look](docs/areas/look.md) · [audio](docs/areas/audio.md) ·
   [player](docs/areas/player.md) (app, launcher, debug tools, recordings) ·
-  [engine](docs/areas/engine.md) (flutter_scene, patched engine, platforms) ·
+  [engine](docs/areas/engine.md) (patched engine, the scene layer, platforms) ·
   [perf](docs/areas/perf.md) ·
   [testing](docs/areas/testing.md) (D1 reference, routes, corpus, episode check, landing gate) ·
   [oracle](docs/areas/oracle.md) (the shipped exe under Wine) ·
