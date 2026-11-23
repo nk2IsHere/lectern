@@ -53,6 +53,8 @@ class DebugPanel extends StatefulWidget {
     this.onRenderQuality,
     this.graphicsPref,
     this.onGraphicsPref,
+    this.keepVerbGaps = false,
+    this.onKeepVerbGaps,
     this.info = const [],
     this.debugSaves = const [],
     this.gameSaves = const [],
@@ -100,6 +102,12 @@ class DebugPanel extends StatefulWidget {
   /// and setting one; null without them (S1).
   final int? Function(String key)? graphicsPref;
   final void Function(String key, int? value)? onGraphicsPref;
+
+  /// The player option "keep the selection in verb gaps" (off by default:
+  /// the exe drops the reticle's selection between two verbs), kept in the
+  /// game's prefs.
+  final bool keepVerbGaps;
+  final void Function(bool on)? onKeepVerbGaps;
 
   final DebugState state;
   final DebugStatus status;
@@ -499,6 +507,22 @@ class _DebugPanelState extends State<DebugPanel> {
                       child: Text(
                         'god mode: no combat damage or stamina loss; '
                         'struggles and QTEs by the autopilot',
+                        style: small,
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Switch(
+                      key: const Key('keepVerbGaps'),
+                      value: widget.keepVerbGaps,
+                      onChanged: widget.onKeepVerbGaps,
+                    ),
+                    Expanded(
+                      child: Text(
+                        'keep the selection between two verbs (the game '
+                        'drops it there)',
                         style: small,
                       ),
                     ),

@@ -1,3 +1,4 @@
+import 'package:mcsm_game/mcsm_game.dart' show keepVerbGapsPref;
 import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
@@ -164,4 +165,65 @@ void main() {
       expect(f.out, ['Other Other', 'nil', 'Ghost', 'Other Ghost', 'nil']);
     },
   );
+
+  // The verb icons stand 0.5 apart with boxes ±0.22 high, as in
+  // ui_reticle.scene (docs/quirks/Q-ui-s2-reticle-verb-gap.md); icon2 sits
+  // a whole slot above the column's top.
+  const verbs = '''
+      CameraPush("cam1"); PropertyCreate(AgentGetRuntimeProperties("cam1"), "Field of View", "float", 60)
+      AgentHide("Other", true)
+      for i, y in pairs({[1] = -0.5, [4] = 0, [3] = 0.5, [2] = 1.5}) do
+        local a = AgentCreate("ui_reticle_icon" .. i, "module_selectable", Vector(0, y, 5))
+        AgentSetProperty(a, "Extents Min", Vector(-1, -0.22, -0.1))
+        AgentSetProperty(a, "Extents Max", Vector(1, 0.22, 0.1))
+      end
+      function probe(y)
+        local p = CameraGetLogicalScreenPos("cam1", Vector(0, y, 5))
+        local a = AgentAtLogicalScreenPos(p)
+        rec(a and AgentGetName(a) or "-", IsAgentAtLogicalScreenPos("ui_reticle_icon4", p),
+            IsAgentAtLogicalScreenPos("ui_reticle_icon3", p))
+      end
+      for _, y in ipairs({0.2, 0.23, 0.24, 0.26, 0.27, 0.6, 0.76, 0.8}) do probe(y) end
+  ''';
+  const on =
+      'PropertyCreate(GetPreferences(), "$keepVerbGapsPref", "int", 1)\n';
+
+  test("verb gaps: off, the strip between two stacked icons is neither's "
+      '(the exe)', () {
+    run(verbs);
+    expect(f.out, [
+      'ui_reticle_icon4 true false',
+      '- false false',
+      '- false false',
+      '- false false',
+      '- false false',
+      'ui_reticle_icon3 false true',
+      '- false false',
+      '- false false',
+    ]);
+  });
+
+  test('verb gaps: on, the strip is split between its two icons; the outer '
+      'edges and a wider strip stay as they are', () {
+    run(on + verbs);
+    expect(f.out, [
+      'ui_reticle_icon4 true false',
+      'ui_reticle_icon4 true false',
+      'ui_reticle_icon4 true false',
+      'ui_reticle_icon3 false true',
+      'ui_reticle_icon3 false true',
+      'ui_reticle_icon3 false true',
+      '- false false',
+      '- false false',
+    ]);
+    // Off again (the panel removes the key): the exe's strip.
+    f.out.clear();
+    run('PropertyRemove(GetPreferences(), "$keepVerbGapsPref"); probe(0.24)');
+    expect(f.out, ['- false false']);
+  });
+
+  test('verb gaps: on, a hidden neighbour leaves the strip as it is', () {
+    run('$on$verbs\nAgentHide("ui_reticle_icon3", true); probe(0.24)');
+    expect(f.out.last, '- false false');
+  });
 }

@@ -15,6 +15,7 @@ import '../session/session.dart';
 import '../util/math3d.dart';
 import 'math.dart' show luaToVec;
 import 'rest.dart' show cameraFov, screenFocal, worldToScreen;
+import 'verb_gaps.dart';
 
 // Key symbols, hashed once (the triggers ask every agent each frame).
 final _extentsMin = symbolOfLua('Extents Min');
@@ -638,11 +639,12 @@ void bindSelectableApi(LuaContext ctx) {
     final (x, y) = vector2(L.arg(2));
     L.setTop(0);
     final cam = a?.scene.camera;
-    final box = a == null ? null : selectableBox(s, a);
+    var box = a == null ? null : selectableBox(s, a);
     if (a == null || cam == null || box == null) {
       L.push(false);
       return 1;
     }
+    if (isVerbIcon(a) && keepVerbGaps(s)) box = verbGapBox(s, a, box);
     final f = screenFocal(s, cam);
     final (cp, cq) = cam.world;
     final dir = cq.rotate(
@@ -677,6 +679,7 @@ GameAgent? pickAt(
 ) {
   GameAgent? best;
   var bestPriority = -10000, bestT = double.infinity;
+  final gaps = keepVerbGaps(s);
   for (final scene in s.scenes.active) {
     if (scene.hidden || (only != null && scene != only)) continue;
     if (scene.renderPriority < bestPriority) continue;
@@ -694,11 +697,12 @@ GameAgent? pickAt(
     for (final a in scene.agents) {
       // The camera's own agent is never picked.
       if (!a.alive || a.hidden || identical(a, cam)) continue;
-      final box = selectableBox(s, a);
+      var box = selectableBox(s, a);
       if (box == null) continue;
       if (selectableOnly && s.propsOf(a).get(_gameSelectable)?.value != true) {
         continue;
       }
+      if (gaps && isVerbIcon(a)) box = verbGapBox(s, a, box);
       final t = rayBox(a, box, cp, dir);
       if (t == null) continue;
       if (scene.renderPriority > bestPriority || t < bestT) {
