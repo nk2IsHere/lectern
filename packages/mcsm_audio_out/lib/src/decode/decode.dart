@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
-import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_pcm/mcsm_pcm.dart';
 
 import 'native.dart';
 

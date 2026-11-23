@@ -11,6 +11,8 @@ dependencies:
   hooks: ^2.2.0
   mcsm_audio:
     path: ../mcsm_audio
+  mcsm_pcm:
+    path: ../mcsm_pcm
   prismarine_cargo:
     git:
       url: https://prismarine.invalid/prismarine.git
