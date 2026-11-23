@@ -180,10 +180,11 @@ class FramePlanMaker implements PlanMaker {
   }
 
   /// Each scene's background warm-up (FrameBuilder.warmScene) until its
-  /// switch, by lower-case file, each over a source and memos of its own: the
-  /// drawn frames' source caches the shown scene's agents for the frame's
-  /// time, and the hidden scene's agents share names with the shown
-  /// scene's.
+  /// switch, by lower-case file, each over a source and a frame memory of
+  /// its own (its key memos the frames', which check each agent's property
+  /// set): the drawn frames' source caches the shown scene's agents for the
+  /// frame's time, and the hidden scene's agents share names with the
+  /// shown scene's.
   final _warms = <String, SceneWarm>{};
 
   /// The next of [scene]'s draws to make ready before it shows, listed
@@ -236,9 +237,13 @@ class FramePlanMaker implements PlanMaker {
         step: 0,
       );
       final listed = before?.listed ?? const <String>{};
+      // Its key memos in the frames' (the agents are the game's, read
+      // through the same property sets): the scene's first plan finds what
+      // the listing read, as a steady frame finds the last frame's.
       final made = builder.warmScene(
         own,
         own: true,
+        memos: true,
         skip: listed,
         post: _firstFrame,
       );
