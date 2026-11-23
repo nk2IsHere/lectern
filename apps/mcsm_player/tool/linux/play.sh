@@ -64,12 +64,12 @@ dirs=(packages/mcsm_chore packages/mcsm_runtime packages/mcsm_math packages/mcsm
   packages/mcsm_lua_native packages/mcsm_flow packages/mcsm_game packages/mcsm_slice_scene
   packages/mcsm_audio packages/mcsm_audio_out packages/mcsm_enlighten packages/mcsm_look
   packages/mcsm_look_scene packages/mcsm_particles packages/mcsm_paths apps/mcsm_shadow
-  third_party/flutter_scene apps/mcsm_player)
+  apps/mcsm_player)
 for d in "${dirs[@]}"; do
   [[ -d $repo/$d ]] || continue
   mkdir -p "$work/$d"
   rsync -a --delete --exclude build/ --exclude .dart_tool/ --exclude pubspec.lock \
-    --exclude .flutter-plugins-dependencies --filter 'P flutter_scene_generated/**' \
+    --exclude .flutter-plugins-dependencies \
     --exclude /linux/flutter/ephemeral/ --exclude /windows/flutter/ephemeral/ \
     --exclude /pubspec.yaml --filter 'P /pubspec.yaml' \
     "$repo/$d/" "$work/$d/"

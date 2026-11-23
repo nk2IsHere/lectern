@@ -14,13 +14,11 @@ on:
       - .github/workflows/player.yml
       - apps/mcsm_player/**
       - packages/**
-      - third_party/flutter_scene/**
   pull_request:
     paths:
       - .github/workflows/player.yml
       - apps/mcsm_player/**
       - packages/**
-      - third_party/flutter_scene/**
   workflow_dispatch:
 
 concurrency:

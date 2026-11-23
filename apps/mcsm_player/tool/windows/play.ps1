@@ -71,19 +71,18 @@ $dirs = @('packages\mcsm_chore', 'packages\mcsm_runtime', 'packages\mcsm_math', 
   'packages\mcsm_lua_native', 'packages\mcsm_flow', 'packages\mcsm_game', 'packages\mcsm_slice_scene',
   'packages\mcsm_audio', 'packages\mcsm_audio_out', 'packages\mcsm_enlighten', 'packages\mcsm_look',
   'packages\mcsm_look_scene', 'packages\mcsm_particles', 'packages\mcsm_paths', 'apps\mcsm_shadow',
-  'third_party\flutter_scene', 'apps\mcsm_player')
+  'apps\mcsm_player')
 $resolve = $false
 foreach ($d in $dirs) {
   $from = Join-Path $repo $d
   if (-not (Test-Path $from)) { continue }
   $to = Join-Path $work $d
   # /MIR keeps the mirror equal to the checkout, except what the build makes
-  # (build, .dart_tool, the pub lock, the runner's ephemeral dir) and the hook
-  # outputs it keeps. /XJ: never into a link. windows\flutter\ephemeral\
+  # (build, .dart_tool, the pub lock, the runner's ephemeral dir). /XJ: never into a link. windows\flutter\ephemeral\
   # .plugin_symlinks links to the plugins in the pub cache, and a purge
   # through it emptied flutter_soloud's package there.
   robocopy $from $to /MIR /XJ /NFL /NDL /NJH /NJS /NP /R:1 /W:1 `
-    /XD build .dart_tool flutter_scene_generated ephemeral `
+    /XD build .dart_tool ephemeral `
     /XF pubspec.lock pubspec.yaml .flutter-plugins-dependencies | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "robocopy $d failed ($LASTEXITCODE)" }
   $spec = Join-Path $from 'pubspec.yaml'
@@ -94,12 +93,6 @@ foreach ($d in $dirs) {
       [IO.File]::WriteAllText($dest, $text)
       $resolve = $true
     }
-  }
-  # flutter_scene_generated: the repo's .gitignore files only (the hooks
-  # write the rest and must keep it).
-  $gen = Join-Path $from 'flutter_scene_generated'
-  if (Test-Path $gen) {
-    robocopy $gen (Join-Path $to 'flutter_scene_generated') .gitignore /S /NFL /NDL /NJH /NJS /NP | Out-Null
   }
 }
 $app = Join-Path $work 'apps\mcsm_player'
