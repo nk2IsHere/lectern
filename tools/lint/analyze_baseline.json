@@ -69,9 +69,6 @@
     },
     "tools/oracle": {
       "dart:depend_on_referenced_packages": 1
-    },
-    "tools/profiler": {
-      "dart:unnecessary_brace_in_string_interps": 1
     }
   }
 }

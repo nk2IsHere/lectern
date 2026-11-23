@@ -1,15 +1,16 @@
 #!/bin/zsh
-# profile.sh <outDir> <mcsm_player args…>: builds the profile app, runs it
-# unattended (--background=on) with --profile=<outDir>, and attaches the
-# VM-service profiler (tools/profiler) for each window in PROFILE_WINDOWS
-# ("name:t0:t1 …", game seconds): CPU samples, GC pauses and allocation by
-# class land in <outDir>/<name>.json (perf plan C1). Extra VM flags for the
-# run: MCSM_DART_FLAGS (passed as the engine's dart-flags switch; release and
-# profile builds reject most; a self-built mcsm6 profile engine, which this
-# builds on when there is one, also takes --no-inline-alloc and --profile_vm:
-# prismarine's third_party/flutter_engine/README.md). PROFILE_MODE=debug builds JIT instead, where
-# PROFILE_TRACE (class names) works with MCSM_DART_FLAGS=--no-inline-alloc:
-# per-allocation call sites (timings are then not representative).
+# profile.sh <outDir> <mcsm_player args…> builds the profile app and runs it
+# unattended with --profile=<outDir>. For each window of PROFILE_WINDOWS, of
+# the form "name:t0:t1 …" in game seconds, prismarine's VM-service profiler
+# writes the CPU samples, GC pauses and allocation by class into
+# <outDir>/<name>.json. MCSM_DART_FLAGS gives Dart flags to the run through
+# the dart-flags switch of the engine. Release and profile builds refuse most
+# flags. A self-built profile engine, which the build uses when there is one,
+# also takes --no-inline-alloc and --profile_vm, as prismarine's
+# third_party/flutter_engine/README.md describes. PROFILE_MODE=debug builds a
+# JIT app instead. There PROFILE_TRACE with class names and
+# MCSM_DART_FLAGS=--no-inline-alloc give the call sites of each allocation,
+# with timings that are not representative.
 set -e
 out=$1; shift
 source ${0:A:h:h:h:h}/tools/toolchain/env.sh
@@ -37,5 +38,6 @@ done
 if [[ -z "$uri" ]]; then echo "profile.sh: no VM service URI"; exit 1; fi
 ws="ws://${uri#http://}ws"
 repo=${0:A:h:h:h:h}
-(cd $repo/tools/profiler && PROFILE_TRACE="$PROFILE_TRACE" dart run bin/profile.dart $ws $out/frames.jsonl $out ${=PROFILE_WINDOWS}) || true
+PRISMARINE_PROFILE_OURS=${PRISMARINE_PROFILE_OURS:-mcsm,flutter_scene} \
+  dart $repo/tools/profiler/profiler.dart profile $ws $out/frames.jsonl $out ${=PROFILE_WINDOWS} || true
 grep -E 'gaps|^tick.total' $out/summary.txt 2>/dev/null | head -4 || true

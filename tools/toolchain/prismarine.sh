@@ -105,6 +105,7 @@ case ${1:-} in
           printf '  %s:\n    path: %s\n' "${p##*/}" "$p"
         done
         printf '  prismarine_lint:\n    path: %s\n' "$src/tools/lint"
+        printf '  prismarine_profiler:\n    path: %s\n' "$src/tools/profiler"
         # This file replaces the pubspec's own overrides. They are copied, and
         # a flutter_gpu override of the pin takes the checkout's flutter_gpu.
         awk '/^dependency_overrides:/ { on = 1; next } on && /^[^ #]/ { on = 0 }
