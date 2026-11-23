@@ -84,9 +84,10 @@ if [[ -n $MCSM_LOCAL_ENGINE ]]; then
   fi
   # A fetched engine older than the pinned prismarine's release (its
   # third_party/flutter_engine/RELEASE; package.sh records it in
-  # mcsm-engine.txt since mcsm7): say so (it still works; the newer features
-  # are found at run time).
-  mcsm_engine_info=${MCSM_LOCAL_ENGINE%/src}/mcsm-engine.txt
+  # prismarine-engine.txt, mcsm-engine.txt before prismarine1): say so (it
+  # still works; the newer features are found at run time).
+  mcsm_engine_info=${MCSM_LOCAL_ENGINE%/src}/prismarine-engine.txt
+  [[ -f $mcsm_engine_info ]] || mcsm_engine_info=${MCSM_LOCAL_ENGINE%/src}/mcsm-engine.txt
   mcsm_engine_release=$($mcsm_repo/tools/toolchain/prismarine.sh checkout 2>/dev/null)/third_party/flutter_engine/RELEASE
   if [[ -f $mcsm_engine_info && -f $mcsm_engine_release ]]; then
     mcsm_engine_have=$(sed -n 's/^release=//p' $mcsm_engine_info)

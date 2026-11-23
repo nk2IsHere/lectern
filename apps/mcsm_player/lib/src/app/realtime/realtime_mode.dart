@@ -10,11 +10,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_gpu/gpu.dart'
     show
         GpuMemory,
-        mcsmGcIdle,
-        mcsmGcIdleSupported,
-        mcsmHeap,
-        mcsmOldSpace,
-        mcsmOldSpaceSupported;
+        prismarineGcIdle,
+        prismarineGcIdleSupported,
+        prismarineHeap,
+        prismarineOldSpace,
+        prismarineOldSpaceSupported;
 import 'package:mcsm_game/mcsm_game.dart'
     show FocusOp, HostCursorOp, InputReplay, KeyOp, PadOp, PostOp, WindowOp;
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -162,7 +162,9 @@ class _PlayerAppState extends State<PlayerApp>
   late final GcPacing _gc = GcPacing(
     enabled: widget.gcPaced,
     pressure: () => GpuMemory.totalBytes,
-    collect: widget.gcIdle != null && mcsmGcIdleSupported ? mcsmGcIdle : null,
+    collect: widget.gcIdle != null && prismarineGcIdleSupported
+        ? prismarineGcIdle
+        : null,
     busy: () => widget.session.renderer?.awaitingRecord ?? false,
     frameMicros: _frameMicros(),
     idleMinBytes: (widget.gcIdle?.$1 ?? 0) << 20,
@@ -172,8 +174,8 @@ class _PlayerAppState extends State<PlayerApp>
       _section('gc.idleBudget', budgetMs);
       if (ran & 4 != 0) _section('count.gc.finalize', 1);
     },
-    oldSpace: mcsmOldSpaceSupported ? mcsmOldSpace : null,
-    heap: mcsmOldSpaceSupported ? mcsmHeap : null,
+    oldSpace: prismarineOldSpaceSupported ? prismarineOldSpace : null,
+    heap: prismarineOldSpaceSupported ? prismarineHeap : null,
     compactGrowthBytes: switch (widget.gcCompact) {
       final mb? => mb << 20,
       null => null,

@@ -16,14 +16,15 @@ let mcsmDefaultNewGenMB = 64
 /// `--new_gen_semi_max_size` from `--new-gen=<MB>` (0: the VM's default),
 /// else [mcsmDefaultNewGenMB], plus MCSM_DART_FLAGS (comma-separated, e.g.
 /// `--verbose_gc`). Only on the mcsm6 engine (Flutter's engine and mcsm5
-/// have no InternalFlutterGpu_McsmFeatures; their release builds ignore the
-/// environment's switches, and a stock profile build would refuse the flag).
+/// have no features export, InternalFlutterGpu_PrismarineFeatures since
+/// prismarine1; their release builds ignore the environment's switches, and a
+/// stock profile build would refuse the flag).
 /// FLUTTER_ENGINE_SWITCHES already set (tool/profile.sh) wins.
 func mcsmApplyDartFlags() {
   let env = ProcessInfo.processInfo.environment
   if env["FLUTTER_ENGINE_SWITCHES"] != nil { return }
   // RTLD_DEFAULT: every image loaded (FlutterMacOS is, at launch).
-  guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "InternalFlutterGpu_McsmFeatures")
+  guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "InternalFlutterGpu_PrismarineFeatures")
   else { return }
   typealias Features = @convention(c) () -> Int64
   if unsafeBitCast(sym, to: Features.self)() & 4 == 0 { return }

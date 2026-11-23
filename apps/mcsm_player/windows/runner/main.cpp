@@ -52,7 +52,7 @@ void ApplyDartFlags(const std::vector<std::string>& args) {
   auto features = engine == nullptr
                       ? nullptr
                       : reinterpret_cast<int64_t (*)()>(::GetProcAddress(
-                            engine, "InternalFlutterGpu_McsmFeatures"));
+                            engine, "InternalFlutterGpu_PrismarineFeatures"));
   if (features == nullptr || (features() & 4) == 0) return;
   int mb = kDefaultNewGenMB;
   if (const char* v = ArgValue(args, "--new-gen=")) mb = atoi(v);

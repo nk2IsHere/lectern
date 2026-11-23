@@ -18,7 +18,7 @@ constexpr int kDefaultNewGenMB = 64;
 void ApplyDartFlags(int argc, char** argv) {
   if (getenv("FLUTTER_ENGINE_SWITCHES") != nullptr) return;
   auto features = reinterpret_cast<int64_t (*)()>(
-      dlsym(RTLD_DEFAULT, "InternalFlutterGpu_McsmFeatures"));
+      dlsym(RTLD_DEFAULT, "InternalFlutterGpu_PrismarineFeatures"));
   if (features == nullptr || (features() & 4) == 0) return;
   int mb = kDefaultNewGenMB;
   for (int i = 1; i < argc; i++) {

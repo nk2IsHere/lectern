@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_gpu/gpu.dart'
-    show GpuMemory, mcsmHeap, mcsmOldSpaceSupported;
+    show GpuMemory, prismarineHeap, prismarineOldSpaceSupported;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
@@ -171,12 +171,12 @@ class RunTrace {
       ..integer(_pcmBytes() >> 20);
     // The Dart VM's old space, used and capacity, on an engine that gives
     // them (mcsm12): its pages are kept until a compaction.
-    if (mcsmOldSpaceSupported) {
+    if (prismarineOldSpaceSupported) {
       w
         ..key('old')
-        ..integer(mcsmHeap(0) >> 20)
+        ..integer(prismarineHeap(0) >> 20)
         ..key('oldCap')
-        ..integer(mcsmHeap(1) >> 20);
+        ..integer(prismarineHeap(1) >> 20);
     }
     w.endObject();
   }
