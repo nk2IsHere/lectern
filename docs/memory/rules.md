@@ -77,7 +77,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - While an agent implements, send it only decisions, rules and real blockers, not report or measurement requests; reports come at the end.
 - Pass a concern about something (for example "it feels slow") on to the agent as part of its goal, not as a reporting task.
 - No time estimates in plans or reports; say what is done and what is next.
-- Write in plain, everyday English: reports, commits, docs.
+- Every text that a person reads, reports and commits included, follows the [writing rules](writing.md).
 - Agent reports are compact: per item the cause (file:line, exe address, data), the fix commit and how it was verified; then commits, reslice needed, tests run, decisions for the owner.
 - A play-test report is reproduced from its dump folder (state, screenshot, route) with `--route=<dump>/route.jsonl --start-at=t:<time>`.
 
@@ -112,6 +112,5 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - No new status files: a finished piece of work changes its area file's "How it works" and "Open items".
 - `state.md` stays one page and is rewritten whenever a landing changes what is live or in flight.
 - Traced facts about the game go in `docs/formats/` with a source tag from the [legend](../formats/README.md) (`[EXE …]`, `[ORACLE …]`, `[SRC …]`, `[LOCAL]`, `[INF]`); area files link to them.
-- Write one sentence per line in docs.
 - Public docs state rules and decisions neutrally, without quotes or attributions.
 - Evidence (side-by-sides, oracle frames, logs) goes in `data/evidence/<name>/`; delete raw intermediates before handing back.

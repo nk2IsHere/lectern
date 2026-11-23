@@ -7,6 +7,7 @@ Fidelity to the shipped exe beats convenience.
 ## Read first
 - [docs/memory/state.md](docs/memory/state.md) — where the project is now, what is live and in flight (one page).
 - [docs/memory/rules.md](docs/memory/rules.md) — how to work here: shared machines, git and landing, verification, autonomy, engineering. Binding.
+- [docs/memory/writing.md](docs/memory/writing.md) — the writing rules for every text a person reads. Binding.
 - [docs/memory/decisions.md](docs/memory/decisions.md) and [goals.md](docs/memory/goals.md) — what is decided, what is wanted.
 - `docs/areas/<area>.md` — how a part works, its code, how to check it, open items:
   [pipeline](docs/areas/pipeline.md) (reading, converting, slicing) ·
