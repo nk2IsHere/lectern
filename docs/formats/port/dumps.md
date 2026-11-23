@@ -1,7 +1,7 @@
 # Debug dumps, issues and frame recordings
 
 The player's debug tools write what a run looked like at a moment: an F12 dump (state, screenshot, route), an F7 review issue beside a dump, and an F6 frame recording.
-`apps/mcsm_player/lib/src/app/debug/dump.dart` writes dumps, `debug/issue.dart` and `debug/review_view.dart` issues, `debug/glitch_catcher.dart` the shown frames and `debug/frame_recorder.dart` frame recordings; `packages/mcsm_game/tool/route_check.dart` reads a dump's `state.json` and route.
+`apps/mcsm_player/lib/src/app/debug/dump.dart` writes dumps, prismarine_debug's `issue.dart` and `review_view.dart` issues (with the README's replay lines from `debug/issue_replay.dart`), its `glitch_catcher.dart` the shown frames and `debug/frame_recorder.dart` frame recordings; `packages/mcsm_game/tool/route_check.dart` reads a dump's `state.json` and route.
 How the tools are used is in [player](../../areas/player.md) "Debug tools".
 
 ## The run folder
