@@ -741,17 +741,13 @@ class FrameBuilder {
     // float32 (formats/s2/frame.md "Frame constant buffers").
     final t = ucrt.r32(memory.sceneTime + ucrt.r32(source.step));
     memory.sceneTime = t >= 21600 ? ucrt.r32(t - 21600) : t;
-    final sw = Stopwatch()..start();
     advanceParticles(source);
-    timings['particles'] = sw.elapsedMicroseconds / 1000;
-    sw.reset();
     final made = _frame(source, slots: memory.slots);
-    timings['setup'] = sw.elapsedMicroseconds / 1000;
-    sw.reset();
     if (made == null) return _uiOnly(source);
     final (f, viewMatrix) = made;
     final context = f.context;
     final loadsBefore = assets.loadMs;
+    final sw = Stopwatch()..start();
     void group(String name, void Function(BuildFrame) add) {
       add(f);
       timings[name] = sw.elapsedMicroseconds / 1000;
