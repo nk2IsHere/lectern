@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/debug/issue.dart';
+import 'package:mcsm_player/src/app/debug/issue_replay.dart';
 import 'package:mcsm_player/src/app/launch/args.dart';
 
 void main() {
@@ -94,7 +95,9 @@ void main() {
     test(
       'README: a full-quality re-render and the state, by exact replay, 3 s ahead',
       () {
-        final r = issue.readme('/runs/x/dumps/4').join('\n');
+        final r = issue
+            .readme('/runs/x/dumps/4', commands: issueReplay)
+            .join('\n');
         expect(r, contains('Issue: bow vanishes'));
         expect(r, contains('  note: bow vanishes'));
         expect(
@@ -146,7 +149,7 @@ void main() {
         width: 800,
         height: 450,
         openedAt: 1.5,
-      ).readme('/d');
+      ).readme('/d', commands: issueReplay);
       expect(
         early.join('\n'),
         contains('--start-at=t:0.000 --capture=/d/full'),

@@ -242,16 +242,7 @@ extension _PlayerDebugActions on _PlayerAppState {
         'debug-paused',
       ],
     );
-    for (final MapEntry(:key, :value) in files.entries) {
-      File('$out/$key').writeAsBytesSync(value);
-    }
-    File('$out/issue.json').writeAsStringSync(
-      const JsonEncoder.withIndent(' ').convert(issue.toJson()),
-    );
-    File('$out/README').writeAsStringSync(
-      '${issue.readme(out).join('\n')}\n',
-      mode: FileMode.append,
-    );
+    writeIssue(out, issue, files, commands: issueReplay);
     widget.log?.call('issue: $out');
     if (mounted) _panelSet(() => _lastDump = out);
     return out;

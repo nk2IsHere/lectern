@@ -1,5 +1,8 @@
 // The review's data: the frame ring's indexing, the marks drawn on a frame and the issue written
 // with a dump. Plain Dart, so its rules are tested without a GPU.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 /// The slots of a fixed-size ring, newest first: [push] takes the next slot
 /// (overwriting the oldest once full), [slotAt] maps "n frames back" to a
@@ -157,10 +160,9 @@ class Issue {
     'frames': [for (final f in frames) f.toJson()],
   };
 
-  /// The README lines for [dir] (the dump's folder): per marked frame, the
-  /// commands that re-render it at full quality and write its state, both
-  /// by exact replay of the dump's route.
-  List<String> readme(String dir) => [
+  /// The README lines for [dir] (the dump's folder): per marked frame, its
+  /// time, its note and the lines [commands] gives for it.
+  List<String> readme(String dir, {IssueCommands? commands}) => [
     '',
     'Issue: ${note.isEmpty ? '(no note)' : note}',
     for (final f in frames) ...[
@@ -170,15 +172,31 @@ class Issue {
           '${f.marks.length} mark${f.marks.length == 1 ? '' : 's'}): '
           'frame_${f.meta.frame}.marked.png',
       if (f.note.isNotEmpty) '  note: ${f.note}',
-      '  full quality: apps/mcsm_player/tool/play.sh --route=$dir/route.jsonl '
-          '--start-at=t:${_lead(f.meta.time)} --capture=$dir/full '
-          '--at=${f.meta.time.toStringAsFixed(3)}',
-      '  its state:    apps/mcsm_player/tool/play.sh --route=$dir/route.jsonl '
-          '--start-at=t:${_lead(f.meta.time)} '
-          '--dump-at=${f.meta.time.toStringAsFixed(3)}',
+      ...?commands?.call(dir, f),
     ],
   ];
+}
 
-  /// Where a replay starts before [t]: 3 s ahead, so the scene has loaded.
-  static String _lead(double t) => (t > 3 ? t - 3 : 0.0).toStringAsFixed(3);
+/// The README lines that redo [frame] of an issue saved in [dir], such as
+/// the commands that render it again.
+typedef IssueCommands = List<String> Function(String dir, IssueFrame frame);
+
+/// Writes [issue] into [dir], a dump's folder: [files] by name,
+/// `issue.json` and the README lines appended to its README.
+void writeIssue(
+  String dir,
+  Issue issue,
+  Map<String, Uint8List> files, {
+  IssueCommands? commands,
+}) {
+  for (final MapEntry(:key, :value) in files.entries) {
+    File('$dir/$key').writeAsBytesSync(value);
+  }
+  File('$dir/issue.json').writeAsStringSync(
+    const JsonEncoder.withIndent(' ').convert(issue.toJson()),
+  );
+  File('$dir/README').writeAsStringSync(
+    '${issue.readme(dir, commands: commands).join('\n')}\n',
+    mode: FileMode.append,
+  );
 }

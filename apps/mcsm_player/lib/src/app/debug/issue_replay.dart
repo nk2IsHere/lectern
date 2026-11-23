@@ -1,0 +1,16 @@
+import 'issue.dart';
+
+/// The README lines for [f] of an issue in [dir]: the commands that
+/// re-render it at full quality and write its state, both by exact replay
+/// of the dump's route.
+List<String> issueReplay(String dir, IssueFrame f) => [
+  '  full quality: apps/mcsm_player/tool/play.sh --route=$dir/route.jsonl '
+      '--start-at=t:${_lead(f.meta.time)} --capture=$dir/full '
+      '--at=${f.meta.time.toStringAsFixed(3)}',
+  '  its state:    apps/mcsm_player/tool/play.sh --route=$dir/route.jsonl '
+      '--start-at=t:${_lead(f.meta.time)} '
+      '--dump-at=${f.meta.time.toStringAsFixed(3)}',
+];
+
+/// Where a replay starts before [t]: 3 s ahead, so the scene has loaded.
+String _lead(double t) => (t > 3 ? t - 3 : 0.0).toStringAsFixed(3);
