@@ -1,9 +1,5 @@
 part of 'frame_runner.dart';
 
-/// The slice's shaders for the stencil copies (tools/mcsm slice_shaders.dart).
-const stencilCopyVertex = 'mcsm/stencil_copy.vert',
-    stencilCopyPixel = 'mcsm/stencil_copy.frag';
-
 /// Stencil reads. The exe reads a depth target's stencil through a uint
 /// view (the depth reduction reads the G-buffer's: drawn pixels count,
 /// key-lit ones mark the range the cascades fit; formats/s2/frame.md "How
@@ -15,13 +11,6 @@ const stencilCopyVertex = 'mcsm/stencil_copy.vert',
 /// its value and writing it. Which values it can hold follows from the
 /// passes since the stencil's clear (StencilValues).
 extension _RunnerStencil on FrameRunner {
-  /// The copy's shaders when the slice has them (a slice cut before them
-  /// reads a stand-in, runner_resources.dart).
-  List<String> get _stencilCopyShaders =>
-      assets.hasShader(stencilCopyVertex) && assets.hasShader(stencilCopyPixel)
-      ? const [stencilCopyVertex, stencilCopyPixel]
-      : const [];
-
   /// The stencil writes of a render pass with depth attachment [d] go here;
   /// a stencil clear starts them over.
   StencilValues _stencilWrites(Attachment d) {
@@ -132,8 +121,8 @@ extension _RunnerStencil on FrameRunner {
     }
     return _stencilDraws[v] = DrawPlan(
       label: 'stencilCopy $v',
-      vertex: stencilCopyVertex,
-      pixel: stencilCopyPixel,
+      vertex: shaders.stencilCopyVertex,
+      pixel: shaders.stencilCopyPixel,
       geometry: _copyTriangle,
       state: const DrawState(
         cull: 'none',

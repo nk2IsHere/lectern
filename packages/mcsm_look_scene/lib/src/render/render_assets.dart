@@ -3,6 +3,29 @@ import 'package:mcsm_look/mcsm_look.dart' show ShaderRecord;
 
 import 'load_tally.dart';
 
+/// The shaders that a frame runner draws with besides the plan's own, by
+/// id.
+class RunnerShaders {
+  const RunnerShaders({
+    required this.nullPixel,
+    required this.depthClampPixel,
+    required this.stencilCopyVertex,
+    required this.stencilCopyPixel,
+  });
+
+  /// An empty pixel shader, for the draws of a plan without a pixel shader.
+  final String nullPixel;
+
+  /// The pixel shader for the depth-only draws of a vertex stage that
+  /// clamps depth. It clamps depth per pixel. Without it such draws use
+  /// [nullPixel].
+  final String depthClampPixel;
+
+  /// The shaders that copy a stencil into a texture, one draw per value.
+  /// Without them a read of a stencil gets a stand-in texture.
+  final String stencilCopyVertex, stencilCopyPixel;
+}
+
 /// A load slower than this many ms goes to [RenderAssets.onSlow].
 const slowLoadMs = 4.0;
 

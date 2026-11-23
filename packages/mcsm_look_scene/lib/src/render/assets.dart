@@ -542,6 +542,18 @@ class Assets implements RenderAssets {
   static final _dropMeshBytes = Platform.environment['MCSM_FREE'] != 'off';
 }
 
+/// The slice's shaders that the runner draws with besides a plan's own
+/// (tools/mcsm slice_shaders.dart): the empty pixel shader for Direct3D's
+/// draws without one, the depth clamp per pixel that the engine lacks
+/// (formats/s2/lighting.md "The key light's cascades") and the stencil
+/// copies. A slice cut before one of them draws without it.
+const sliceShaders = RunnerShaders(
+  nullPixel: 'mcsm/null.frag',
+  depthClampPixel: 'mcsm/depth_clamp.frag',
+  stencilCopyVertex: 'mcsm/stencil_copy.vert',
+  stencilCopyPixel: 'mcsm/stencil_copy.frag',
+);
+
 /// The pulled passes over the cooked cache in [root], its programs from
 /// `<root>/shaders`.
 Pulled pulledFrom(String root) => Pulled(

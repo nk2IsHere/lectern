@@ -37,26 +37,25 @@ part 'runner_stencil.dart';
 part 'runner_stores.dart';
 part 'runner_warm.dart';
 
-/// The slice's empty pixel shader, for depth-only draws (Direct3D's draws
-/// without a pixel shader; tools/mcsm slice_shaders.dart).
-const nullPixel = 'mcsm/null.frag';
-
-/// The slice's pixel shader for the depth-only draws of a depth-clamped
-/// vertex stage: Direct3D's depth clamp per pixel, which the engine lacks
-/// (tools/mcsm slice_shaders.dart; formats/s2/lighting.md "The key light's
-/// cascades"). A slice cut before it draws them with [nullPixel].
-const depthClampPixel = 'mcsm/depth_clamp.frag';
-
 /// Runs an [FramePlan] on the GPU: creates its targets, then each pass in
 /// order with the translated shaders bound as the exe binds its own
 /// (constant buffers by block, textures and samplers apart, texel buffers),
 /// on one command buffer.
 class FrameRunner {
-  FrameRunner(this.assets) {
+  FrameRunner(this.assets, this.shaders) {
     assets.onOwners = _pipelinesOwned;
   }
 
   final RenderAssets assets;
+  final RunnerShaders shaders;
+
+  /// The stencil copy's shaders when the assets have them, else none (a
+  /// read of a stencil then gets a stand-in, runner_resources.dart).
+  late final List<String> _stencilCopyShaders =
+      assets.hasShader(shaders.stencilCopyVertex) &&
+          assets.hasShader(shaders.stencilCopyPixel)
+      ? List.unmodifiable([shaders.stencilCopyVertex, shaders.stencilCopyPixel])
+      : const <String>[];
 
   /// Problems worth a log line.
   void Function(String)? warn;
@@ -656,9 +655,9 @@ class FrameRunner {
   /// vertex stage asks for it and the slice has it, else the empty one.
   String _depthOnly(DrawPlan d) =>
       (assets.shaderRecord(d.vertex)?.depthClamp ?? false) &&
-          assets.hasShader(depthClampPixel)
-      ? depthClampPixel
-      : nullPixel;
+          assets.hasShader(shaders.depthClampPixel)
+      ? shaders.depthClampPixel
+      : shaders.nullPixel;
 
   void _draw(
     gpu.RenderPass pass,

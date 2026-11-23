@@ -57,7 +57,7 @@ class RenderHost {
         ? maker.builder.assets.streams
         : null;
     final assets = Assets(slice, index, streams: streams);
-    final runner = FrameRunner(assets)
+    final runner = FrameRunner(assets, sliceShaders)
       ..warn = log
       // The build isolate's plans come through the codec: their blocks are
       // never changed once read.

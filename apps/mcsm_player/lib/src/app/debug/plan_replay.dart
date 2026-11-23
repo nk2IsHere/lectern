@@ -37,7 +37,7 @@ Future<void> runPlanReplay(
     format: planFormat,
   );
   // The plan's blocks are its own, read from its files: never changed.
-  final runner = FrameRunner(Assets(slice, index))
+  final runner = FrameRunner(Assets(slice, index), sliceShaders)
     ..warn = log
     ..keepBlocks = true
     // Its targets are read back after the runs.
