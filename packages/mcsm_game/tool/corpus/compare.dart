@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:prismarine_replay/corpus.dart' show Divergence;
+
 import 'io.dart';
 
 /// Tolerances for [Compare].
@@ -84,23 +86,6 @@ double _deg(List<double> a, List<double> b) {
   final d =
       (a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6]).abs() / (na * nb);
   return 2 * math.acos(math.min(1, d)) * 180 / math.pi;
-}
-
-/// A difference found at a frame.
-class Divergence {
-  Divergence(this.channel, this.frame, this.t, this.scene, this.detail);
-  final String channel;
-  final int frame;
-  final double t;
-  final String scene, detail;
-
-  Map<String, Object?> toJson() => {
-    'channel': channel,
-    'frame': frame,
-    't': t,
-    'scene': scene,
-    'detail': detail,
-  };
 }
 
 const channels = [

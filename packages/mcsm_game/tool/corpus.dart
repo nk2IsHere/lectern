@@ -98,7 +98,7 @@ Future<void> main(List<String> args) async {
     case 'check':
     case 'rebaseline':
     case 'snapshots':
-      exit(await Corpus(rest).run(cmd));
+      exit(await McsmCorpus(rest).run(cmd));
     default:
       stderr.writeln('unknown command $cmd');
       exit(2);

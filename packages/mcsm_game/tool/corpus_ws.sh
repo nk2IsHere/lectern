@@ -78,27 +78,18 @@ git config --file $R/home/.gitconfig url.$R/prismarine.git.insteadOf $("$repo/to
 git config --file $R/home/.gitconfig safe.directory '*'"
 }
 
-# Ships <tree>'s committed HEAD to $R/trees/<name> and builds the corpus
-# tool there (dart build cli: the AOT binary with the Lua compiler library).
-# The container gets prismarine from the bare repo $R/prismarine.git, which
+# The commands that run the corpus program on the workstation are
+# prismarine_replay's corpus_remote.sh from the pinned prismarine checkout,
+# with this container and the shipping of the tree's prismarine pin. The
+# container gets prismarine from the bare repo $R/prismarine.git, which
 # receives the commit that the tree pins.
-ship() {
-  local tree=$1 name
-  name=$(basename "$tree")-$(git -C "$tree" rev-parse --short=8 HEAD)
-  "$tree/tools/toolchain/prismarine.sh" ship "$WS" "$R/prismarine.git" >&2
-  if ! ssh_ "test -x $R/trees/$name/bin/bundle/bin/corpus"; then
-    git -C "$tree" archive --format=tar --prefix="$name/" HEAD |
-      ssh_ "cd $R/trees && rm -rf $name && tar -xf - 2>/dev/null"
-    ssh_ "cd $R && ./indocker.sh 'cd trees/$name && dart pub get >/dev/null && cd packages/mcsm_game && dart build cli -t tool/corpus.dart -o $R/trees/$name/bin >/dev/null'" >&2
-  fi
-  echo "$name"
-}
-
-# Runs `corpus.dart <cmd>` from a shipped tree with its binary.
-run() {
-  local name=$1
-  shift
-  ssh_ "cd $R && ./indocker.sh 'cd trees/$name/packages/mcsm_game && CORPUS_COMMIT=${name##*-} dart run tool/corpus.dart $* --jobs=${CORPUS_JOBS:-16} --exe=$R/trees/$name/bin/bundle/bin/corpus'"
+remote() {
+  local checkout
+  checkout=$("$repo/tools/toolchain/prismarine.sh" checkout)
+  CORPUS_HOST=$WS CORPUS_ROOT=$R CORPUS_WRAP=./indocker.sh \
+    CORPUS_PACKAGE=packages/mcsm_game CORPUS_LOCAL=$DATA/corpus \
+    CORPUS_SHIP='"$TREE/tools/toolchain/prismarine.sh" ship "$CORPUS_HOST" "$CORPUS_ROOT/prismarine.git"' \
+    exec "$checkout/packages/prismarine_replay/tool/corpus_remote.sh" "$@"
 }
 
 cmd=${1:-}
@@ -114,36 +105,7 @@ case "$cmd" in
   pull)
     rsync -a "$WS:$R/data/corpus/runs" "$WS:$R/data/corpus/baseline" "$DATA/corpus/"
     ;;
-  check)
-    tree=$1
-    shift
-    name=$(ship "$tree")
-    args=()
-    for a in "$@"; do
-      if [[ $a == --expect=* ]]; then
-        f=${a#--expect=}
-        scp -q "$f" "$WS:$R/data/corpus/expect-$name.txt"
-        a=--expect=$R/data/corpus/expect-$name.txt
-      fi
-      args+=("$a")
-    done
-    out=checks/$name-$(date +%Y%m%d-%H%M%S)
-    set +e
-    run "$name" check ${args[@]+"${args[@]}"} --out=$R/data/corpus/$out
-    code=$?
-    set -e
-    mkdir -p "$DATA/corpus/$out"
-    rsync -a --exclude='*.fp.gz' "$WS:$R/data/corpus/$out/" "$DATA/corpus/$out/"
-    echo "report: $DATA/corpus/$out/report.txt (fingerprints stay on the workstation: $R/data/corpus/$out)"
-    exit $code
-    ;;
-  baseline | rebaseline | record | snapshots)
-    tree=$1
-    shift
-    name=$(ship "$tree")
-    run "$name" "$cmd" "$@"
-    rsync -a "$WS:$R/data/corpus/runs" "$WS:$R/data/corpus/baseline" "$DATA/corpus/"
-    ;;
+  check | baseline | rebaseline | record | snapshots) remote "$cmd" "$@" ;;
   *)
     usage
     exit 2

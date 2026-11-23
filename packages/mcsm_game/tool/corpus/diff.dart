@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:prismarine_replay/corpus.dart' show printFirst;
+
 import 'compare.dart';
 import 'io.dart';
 
@@ -74,26 +76,4 @@ int diffMain(List<String> args) {
     }
   }
   return cmp.first.isEmpty ? 0 : 1;
-}
-
-void printFirst(IOSink o, String id, List<Object?> first) {
-  final ds = [
-    for (final d in first)
-      d is Divergence ? d.toJson() : (d! as Map).cast<String, Object?>(),
-  ]..sort((x, y) => (x['frame'] as int).compareTo(y['frame'] as int));
-  if (ds.isEmpty) {
-    o.writeln('$id: same');
-    return;
-  }
-  final e = ds.first;
-  o.writeln(
-    '$id: DIVERGES at t ${(e['t'] as num).toStringAsFixed(3)} '
-    '(frame ${e['frame']}) in ${e['scene']}',
-  );
-  for (final d in ds) {
-    o.writeln(
-      '  ${'${d['channel']}'.padRight(7)} t ${(d['t'] as num).toStringAsFixed(3)}'
-      ' ${d['scene']}: ${d['detail']}',
-    );
-  }
 }
