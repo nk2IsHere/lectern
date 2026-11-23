@@ -151,6 +151,8 @@ extension _RunnerPulledAdd on FrameRunner {
       f.rest.add(d);
       return;
     }
+    final layout = pulled!.layout;
+    final objectRow = layout.objectRow, instanceRow = layout.instanceRow;
     final buckets = f.buckets;
     final key = c.key!;
     var bucket = buckets[key];
@@ -181,12 +183,12 @@ extension _RunnerPulledAdd on FrameRunner {
       buckets[key] = bucket;
     }
     if (f.camera == null) {
-      final cb0 = d.vertexResources.blocks['BufferCamera'];
+      final cb0 = d.vertexResources.blocks[layout.cameraBlock];
       f
         ..camera = cb0 == null ? null : _frameBlocks[cb0] ?? cb0
         ..cameraSource = cb0;
     }
-    final objectBlock = d.vertexResources.blocks['BufferObject'];
+    final objectBlock = d.vertexResources.blocks[layout.objectBlock];
     final ob = objectBlock == null
         ? _emptyObject
         : objectBlock.isEmpty
@@ -206,15 +208,17 @@ extension _RunnerPulledAdd on FrameRunner {
     // cached row already.
     final at = f.instances.length;
     f.instances.add(c.row);
-    if (bounds != null && i < rowCount) _cascadeRow(f, at, bounds, i);
-    final ib = d.vertexResources.blocks['BufferInstance'];
+    if (bounds != null && i < rowCount) {
+      _cascadeRow(f, at, bounds, i, instanceRow['sphere']);
+    }
+    final ib = d.vertexResources.blocks[layout.instanceBlock];
     if (ib != null && ib.isEmpty) {
       if (i < rowCount) f.keepable = false;
       final bytes = _frameBlocks[ib] ?? ib;
       // All of BufferInstance but its texcoord transforms (kept at identity
       // in the cached row).
-      final uv = instanceRow['sTexCoordTransform0'];
-      final past = instanceRow['sMeshPositionScale'];
+      final uv = instanceRow[layout.uvTransforms.first];
+      final past = instanceRow[layout.uvTransforms.last] + 16;
       final end = instanceRow['object'];
       f.instances.bytes
         ..setRange(at, at + bytes.length.clamp(0, uv), bytes)
@@ -227,11 +231,11 @@ extension _RunnerPulledAdd on FrameRunner {
       ..setUint32(at + instanceRow['object'], object)
       ..setUint32(
         at + instanceRow['materialBase'],
-        _pulledMaterial(f, _pulledBlock(f, d, 'BufferMaterialBase', row)),
+        _pulledMaterial(f, _pulledBlock(f, d, layout.materialBaseBlock, row)),
       )
       ..setUint32(
         at + instanceRow['materialMain'],
-        _pulledMaterial(f, _pulledBlock(f, d, 'BufferMaterialMain', row)),
+        _pulledMaterial(f, _pulledBlock(f, d, layout.materialMainBlock, row)),
       )
       ..setUint32(at + instanceRow['materialTextures'], layerAt)
       ..setUint32(at + instanceRow['bucket'], bucket.index);

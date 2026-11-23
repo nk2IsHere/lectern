@@ -7,9 +7,21 @@ part of 'frame_runner.dart';
 /// cache of a slice (`<slice>/cooked`: `shaders/`, and per scene its pools,
 /// texture arrays and `cooked.json`), loaded on first use.
 class Pulled {
-  Pulled(this.root, this.shaders);
+  Pulled(this.root, this.shaders, this.layout);
 
   final String root;
+
+  /// The names that the pulled passes find a draw's parts by, and the rows
+  /// they fill.
+  final PulledLayout layout;
+
+  /// The render passes drawn in pulled form: the layout's, and its main
+  /// pass with `MCSM_PULLED_MAIN=1`, which does not pay until one effect of
+  /// our own replaces the shipped programs' many variants.
+  late final Set<String> passes = {
+    ...layout.passes,
+    if (Platform.environment['MCSM_PULLED_MAIN'] == '1') layout.mainPass,
+  };
 
   /// The pulled programs (`<root>/shaders`).
   final RenderAssets shaders;
@@ -175,6 +187,58 @@ class Pulled {
     final (s, b) = found;
     await s.poolAhead(b.pool);
   }
+}
+
+/// The names that the pulled passes read a plan's draws by, and the rows
+/// they fill. The application that cooks the data gives them.
+class PulledLayout {
+  PulledLayout({
+    required this.objectRow,
+    required this.instanceRow,
+    required this.passes,
+    required this.mainPass,
+    required this.cameraBlock,
+    required this.objectBlock,
+    required this.instanceBlock,
+    required this.materialBaseBlock,
+    required this.materialMainBlock,
+    required this.materialTexturePrefix,
+    required this.uvTransforms,
+    required this.cascadesBuffer,
+  });
+
+  /// The rows of the objects and of the batches, which the cooked
+  /// programs read.
+  final RowLayout objectRow, instanceRow;
+
+  /// The render passes drawn in pulled form, and the main pass that may be.
+  final Set<String> passes;
+  final String mainPass;
+
+  /// The blocks of a draw that hold the camera, its object, its instance
+  /// and its material's two parts.
+  final String cameraBlock, objectBlock, instanceBlock;
+  final String materialBaseBlock, materialMainBlock;
+
+  /// The start of the names of the material textures, which the pulled
+  /// passes read from texture arrays, followed by the input's number.
+  final String materialTexturePrefix;
+
+  /// The instance row's texture coordinate transforms, one vec4 each in a
+  /// row. They stay at identity, as the cooked texture coordinates carry
+  /// them.
+  final List<String> uvTransforms;
+
+  /// The frame buffer that holds the cascades of the key light's shadows.
+  final String cascadesBuffer;
+
+  /// The blocks that a pulled draw reads from its rows, not from its bucket.
+  late final Set<String> rowBlocks = {
+    objectBlock,
+    instanceBlock,
+    materialBaseBlock,
+    materialMainBlock,
+  };
 }
 
 /// One cooked scene on the GPU: its pools' index and stream buffers and

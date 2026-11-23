@@ -1,17 +1,5 @@
 part of 'frame_runner.dart';
 
-/// The render passes drawn in pulled form when the runner has cooked data
-/// (the own-renderer design, R0): the opaque geometry's G-buffer pass, and
-/// with `MCSM_PULLED_MAIN=1` its main pass, which doesn't pay until one
-/// Mesh effect of our own replaces the shipped programs' many variants.
-final _pulledPasses = {
-  'gbuffer',
-  // The key light's cascades: their rows culled per cascade on the GPU
-  // (R0d; the builder makes them rows only with the pulled G-buffer).
-  'cascadeShadows',
-  if (Platform.environment['MCSM_PULLED_MAIN'] == '1') 'main',
-};
-
 /// A pulled pass's per-frame scratch and buffers, kept by the runner per
 /// pass: a frame's passes are prepared before the GPU runs the first, so
 /// none shares another's.
@@ -245,14 +233,6 @@ String _stateKey(DrawState s) =>
     '${s.stencil == null ? '' : '${s.stencil!.func},${s.stencil!.passOp},${s.stencil!.readMask},${s.stencil!.writeMask}'}|'
     '${[for (final b in s.blends) '${b.enabled}${b.color}${b.alpha}'].join(';')}';
 
-/// The blocks a pulled draw reads from its rows, not from its bucket.
-const _rowBlocks = {
-  'BufferObject',
-  'BufferInstance',
-  'BufferMaterialBase',
-  'BufferMaterialMain',
-};
-
 /// A texture reference as a bucket compares it: by what it names (a plan
 /// read from its files makes a reference object per draw), its bytes by
 /// identity (blocks and texels are kept objects).
@@ -308,6 +288,7 @@ extension _RunnerPulled on FrameRunner {
   _PulledDraw _makePulled(DrawPlan d) {
     _pulledStats.made++;
     final p = pulled!;
+    final layout = p.layout, instanceRow = layout.instanceRow;
     final g = d.geometry;
     final reason = switch (g) {
       // A skinned batch reads the frame's skinning output: one buffer for
@@ -349,13 +330,13 @@ extension _RunnerPulled on FrameRunner {
     final layers = <int>[];
     var arrayKey = '';
     for (final MapEntry(:key, :value) in d.pixelResources.textures.entries) {
-      if (!key.startsWith('Sampler_sMaterialInput')) continue;
+      if (!key.startsWith(layout.materialTexturePrefix)) continue;
       if (value is! FileTexture) continue;
       final at = scene.scene.textureAt(value.stem);
       if (at == null) continue;
       final a = scene.scene.arrays[at.$1];
       arrays[key] = scene.textures.texture(a.file, srgb: value.srgb);
-      final n = int.parse(key.substring('Sampler_sMaterialInput'.length));
+      final n = int.parse(key.substring(layout.materialTexturePrefix.length));
       while (layers.length <= n) {
         layers.add(0);
       }
@@ -366,7 +347,7 @@ extension _RunnerPulled on FrameRunner {
     // array (a swapped or another scene's texture may have none).
     final pixel = d.pixel == null ? null : p.shaders.shaderRecord(d.pixel!);
     for (final t in pixel?.textures ?? const <TextureSlot>[]) {
-      if (t.name.startsWith('Sampler_sMaterialInput') &&
+      if (t.name.startsWith(layout.materialTexturePrefix) &&
           !arrays.containsKey(t.name)) {
         return _PulledDraw.refused('texture not cooked');
       }
@@ -378,7 +359,7 @@ extension _RunnerPulled on FrameRunner {
     // The instance row: BufferInstance's bytes, the texcoord transforms at
     // identity (the cooked UVs carry them), then the batch's range.
     final row = ByteData(instanceRow.stride);
-    final ib = d.vertexResources.blocks['BufferInstance'];
+    final ib = d.vertexResources.blocks[layout.instanceBlock];
     final ibytes = ib == null || ib.isEmpty ? null : ib;
     if (ibytes != null) {
       row.buffer.asUint8List().setRange(
@@ -387,8 +368,8 @@ extension _RunnerPulled on FrameRunner {
         ibytes,
       );
     }
-    for (var t = 0; t < 4; t++) {
-      final at = instanceRow['sTexCoordTransform$t'];
+    for (var t = 0; t < layout.uvTransforms.length; t++) {
+      final at = instanceRow[layout.uvTransforms[t]];
       row
         ..setFloat32(at, 0, Endian.little)
         ..setFloat32(at + 4, 0, Endian.little)
@@ -442,9 +423,9 @@ extension _RunnerPulled on FrameRunner {
       _IdentityKey([
         for (final res in [d.vertexResources, d.pixelResources]) ...[
           for (final MapEntry(:key, :value) in res.blocks.entries)
-            if (!_rowBlocks.contains(key)) ...[key, value],
+            if (!layout.rowBlocks.contains(key)) ...[key, value],
           for (final MapEntry(:key, :value) in res.textures.entries)
-            if (!key.startsWith('Sampler_sMaterialInput')) ...[
+            if (!key.startsWith(layout.materialTexturePrefix)) ...[
               key,
               _textureKey(value),
             ],
@@ -519,7 +500,15 @@ extension _RunnerPulled on FrameRunner {
     // are read again (a moving agent's BufferObject is its role's).
     final kept = f.kept;
     if (rows != null && kept != null && identical(kept.plans, rows.plans)) {
-      kept.restore(f, buckets, rest, why, indexCounts, _frameBlocks);
+      kept.restore(
+        pulled!.layout.objectRow,
+        f,
+        buckets,
+        rest,
+        why,
+        indexCounts,
+        _frameBlocks,
+      );
       f
         ..instanceCount = kept.instanceCount
         ..camera = kept.camera == null
@@ -844,7 +833,7 @@ extension _RunnerPulled on FrameRunner {
     final textures = info.textures;
     for (var k = 0; k < textures.length; k++) {
       final t = textures[k];
-      if (t.name.startsWith('Sampler_sMaterialInput')) {
+      if (t.name.startsWith(p.layout.materialTexturePrefix)) {
         final tex = b.arrays[t.name];
         if (tex == null) {
           throw StateError('$id: no array for ${t.name}');

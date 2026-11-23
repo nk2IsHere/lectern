@@ -79,8 +79,10 @@ final class _KeptRows {
   }
 
   /// Puts the kept part into [f] and the frame's lists, the objects' bytes
-  /// read again ([frameBlocks]: this frame's roles).
+  /// read again ([frameBlocks]: this frame's roles) into rows of
+  /// [objectRow].
   void restore(
+    RowLayout objectRow,
     _PulledFrame f,
     Map<Object, _PulledBucket> into,
     List<DrawPlan> restInto,

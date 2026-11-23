@@ -14,8 +14,13 @@ const _cascadeCount = 4;
 /// Row [i]'s [bounds] into the instance at byte [at] of [f]'s instances
 /// (its sphere the mesh's, as the exe's caster test takes it) and its mesh
 /// box into [f]'s boxes, 8 floats an instance.
-void _cascadeRow(_PulledFrame f, int at, Float32List bounds, int i) {
-  final sphere = instanceRow['sphere'];
+void _cascadeRow(
+  _PulledFrame f,
+  int at,
+  Float32List bounds,
+  int i,
+  int sphere,
+) {
   // Through the kept views (perf: a view per row, and a box list with its
   // buffer and view).
   final data = f.instances._data;
@@ -82,7 +87,7 @@ extension _RunnerCascades on FrameRunner {
       ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledBoxes'), boxes)
       ..bindStorageBuffer(
         _bufferSlot(shader, 'RawPulledCascades'),
-        _bufferView(const BufferRef('shadowCascades')),
+        _bufferView(BufferRef(pulled!.layout.cascadesBuffer)),
       )
       ..dispatch((instanceCount + 63) ~/ 64);
   }

@@ -450,11 +450,11 @@ class FrameRunner {
         _pulledCull,
         _pulledCascadeCull,
         for (final r in plan.passes.whereType<RenderPassPlan>())
-          if (_pulledPasses.contains(r.name))
+          if (p.passes.contains(r.name))
             for (final d in r.allDraws)
               if (p.shaders.hasShader(d.vertex)) d.vertex,
         for (final r in plan.passes.whereType<RenderPassPlan>())
-          if (_pulledPasses.contains(r.name))
+          if (p.passes.contains(r.name))
             for (final d in r.allDraws)
               if (d.pixel case final px? when p.shaders.hasShader(px)) px,
       });
@@ -606,7 +606,7 @@ class FrameRunner {
     // can't begin such a pass, and it would draw nothing.
     if (r.colors.isEmpty && d == null) return;
     // A pulled pass's rows and culling go before the pass begins.
-    final prepared = pulled != null && _pulledPasses.contains(r.name)
+    final prepared = pulled?.passes.contains(r.name) ?? false
         ? _pulledPrepare(cb, r.name, r.allDraws, host, r.rows)
         : null;
     if (r.allDraws.length == 1) _stencilDraw(cb, r.allDraws[0], host);

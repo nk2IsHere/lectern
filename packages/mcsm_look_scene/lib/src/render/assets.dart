@@ -554,6 +554,32 @@ const sliceShaders = RunnerShaders(
   stencilCopyPixel: 'mcsm/stencil_copy.frag',
 );
 
+/// The names of S2's frames that the pulled passes read (the own-renderer
+/// design, R0): the opaque geometry's G-buffer pass and the key light's
+/// cascades, their rows culled per cascade on the GPU (R0d; the builder
+/// makes them rows only with the pulled G-buffer), the main pass on
+/// request, and the exe's blocks and material inputs
+/// (formats/s2/shaders.md "BufferObject").
+final slicePulledLayout = PulledLayout(
+  objectRow: objectRow,
+  instanceRow: instanceRow,
+  passes: const {'gbuffer', 'cascadeShadows'},
+  mainPass: 'main',
+  cameraBlock: 'BufferCamera',
+  objectBlock: 'BufferObject',
+  instanceBlock: 'BufferInstance',
+  materialBaseBlock: 'BufferMaterialBase',
+  materialMainBlock: 'BufferMaterialMain',
+  materialTexturePrefix: 'Sampler_sMaterialInput',
+  uvTransforms: const [
+    'sTexCoordTransform0',
+    'sTexCoordTransform1',
+    'sTexCoordTransform2',
+    'sTexCoordTransform3',
+  ],
+  cascadesBuffer: 'shadowCascades',
+);
+
 /// The pulled passes over the cooked cache in [root], its programs from
 /// `<root>/shaders`.
 Pulled pulledFrom(String root) => Pulled(
@@ -562,6 +588,7 @@ Pulled pulledFrom(String root) => Pulled(
     root,
     ShaderIndex.load(root) ?? (throw StateError('no cooked shaders in $root')),
   ),
+  slicePulledLayout,
 );
 
 /// A mesh's vertex and index buffers as stored, and the vertex layouts its
