@@ -12,8 +12,8 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 - `packages/fmod_bank` — bank parser and rebuilder, FSB5, the event model and `resolveEvents` ([pipeline](pipeline.md)).
 - `packages/mcsm_audio` (pure Dart) — `EventPlayer` and `EventInstance` over `events.json` (`lib/src/events/`, S2 strip formats in `formats.dart`), the master-bank mixer (`MixerGraph`, buses, DSPs, snapshots, 5.1 strips in `strip51.dart`, S2's surround panner in `surround.dart`; `lib/src/mixer/`), `AudioEngine` (commands at exact frames), the session, lockstep render, sources, prefetch and bank order (`lib/src/engine/`), `AudioBridge` (the exe's sound rules over the runtime: `lib/src/bridge/` with `bridge.dart`, `bridge_chores.dart`, `bridge_sources.dart`, `bridge_space.dart`, tested per part in `test/bridge_*_test.dart`), `WavWriter`.
 - `packages/mcsm_audio_out` (Flutter) — the native mixer crate `native/mixer` (the render in `engine/`, one module per mcsm_audio file it mirrors, the DSPs in `dsp/` with 5.1 forms in `process51.rs`, `surround.rs`; decoders for the vendored minimp3 and stb_vorbis, the decoded-audio cache, streams, the `cpal` device, the push ring for `--mixer=dart`), `NativeAudioEngine`, `PcmPushStream`.
-- `packages/mcsm_cargo` — builds the Rust crates from package hooks.
-- `packages/mcsm_math` — `libm.dart`, the Dart port of the Rust `libm` crate (its parts in `lib/src/libm/`).
+- `prismarine_cargo` (prismarine) — builds the Rust crates from package hooks.
+- `prismarine_math` (prismarine) — `libm.dart`, the Dart port of the Rust `libm` crate (its parts in `lib/src/libm/`).
 - `apps/mcsm_player/lib/src/sim/audio_preload.dart` — the scene-scoped preload of decoded audio.
 
 ## How it works
@@ -58,7 +58,7 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 - The render allocates nothing: the poster builds each start's instance (strips, DSPs, sound slots, nested-event pools) and the engine builds buses and pools up front; a full pool refuses with a problem text; finished instances go to `basedrop`'s collector.
 - Limits: 256 instances, 64 snapshots, 64 sounds per instance, 2 instances per nested instrument.
 - `unsafe` exists only at the FFI edge (`lib.rs`, `decode/ffi.rs`, the C calls), each block documented; clippy denies undocumented ones; Miri runs the unit tests.
-- Maths come from the `libm` crate (`dmath.rs`; clippy forbids `f64`'s own transcendentals and `mul_add`), mirrored in `libm.dart`; vendored C builds with `-ffp-contract=off` (`/fp:precise` on MSVC) and stb_vorbis's maths are renamed to the crate's.
+- Maths come from the `libm` crate (`dmath.rs`; clippy forbids `f64`'s own transcendentals and `mul_add`), mirrored in prismarine's `libm.dart` (`prismarine_math`); vendored C builds with `-ffp-contract=off` (`/fp:precise` on MSVC) and stb_vorbis's maths are renamed to the crate's.
 - Decoded PCM, the mix and `audio.wav` are therefore identical on macOS, Linux and Windows, arm64 and x86-64.
 - `--mixer=dart` renders the Dart engine on a render isolate and pushes its PCM into the same device.
 

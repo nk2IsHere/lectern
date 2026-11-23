@@ -17,7 +17,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - `lib/src/binding/` — the scene binding (`scene_binding.dart` with its parts: agents, joints, shared poses, camera facing, the apply phases), camera, particles, world text, the overlay view.
 - `lib/src/sim/` — `sim_host.dart` and `isolate_sim.dart` (the sim isolate), `sim_client.dart`, `audio_preload.dart`, `snapshot_shadow.dart`.
 - `apps/mcsm_shadow` — the snapshot shadow process ([runtime](runtime.md)); built by `tool/build_shadow.sh`, which `play.sh` runs.
-- `packages/mcsm_slice_scene` — the shared slice loader; `packages/mcsm_jobs` — the worker pool for loads and preloads; `packages/mcsm_pad` — SDL3 game pads in Rust.
+- `packages/mcsm_slice_scene` — the shared slice loader; `prismarine_jobs` (prismarine) — the worker pool for loads and preloads; `prismarine_pad` (prismarine) — SDL3 game pads in Rust.
 - Runners: `macos/` (Swift), `linux/` (GTK), `windows/` (Win32); see [engine](engine.md).
 - Scripts in `apps/mcsm_player/tool/`: `play.sh`, `run.sh`, `profile.sh`, `sync.sh`, `scene_bench.sh`, `d1_check.sh`, `universal_app.sh`, `build_shadow.sh`, `linux/`, `windows/`, and the routes in `routes/`.
 
@@ -90,7 +90,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 
 ### Pads
 
-- `packages/mcsm_pad` runs SDL3's gamepad subsystem on its own thread (SDL built from source and linked in; no unsafe of ours) and returns the pad in use each frame; every pad counts as an Xbox pad, by button position.
+- `prismarine_pad` (prismarine) runs SDL3's gamepad subsystem on its own thread (SDL built from source and linked in; no unsafe of ours) and returns the pad in use each frame; every pad counts as an Xbox pad, by button position.
 - The player turns it into a `PadState`; the game's pad poll, dead zones and pad mode are the exe's and S1's Lua ([input](../formats/telltale/engine-api/input.md) "Game pads").
 - Building SDL3 needs CMake and a C compiler on every OS.
 
@@ -98,7 +98,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 
 - `flutter test` in the app and the integration tests (`integration_test/realtime_isolate_test.dart`, `look_shadow_pass_test.dart`) on a desktop target.
 - The D1 reference and capture sets ([testing](testing.md)); real-time checks with recorded frames, one player at a time on the Mac.
-- `cargo test` in `packages/mcsm_pad/native` starts the real SDL with virtual pads; `cargo run --release --example pad_probe` prints what a real pad gives.
+- `cargo test` in `prismarine_pad/native` starts the real SDL with virtual pads; `cargo run --release --example pad_probe` prints what a real pad gives.
 
 ## Open items
 

@@ -15,7 +15,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 - `packages/mcsm_chore` — `ChoreEngine`: chore playback, mixers, nested chores, look-at solving, skeleton pose values, texture values, events; `lib/src/` holds `model/` (chore data, curves, symbols), `clip/` (clips, poses, mirroring), `mix/` (the mixers, Location Info, look-at, walk paths), `engine/` (the engine, chore instances, controllers) and `slice/` (the slice index, snapshot codecs).
 - `packages/mcsm_runtime` — `Runtime` over the chore engine: scheduler, `PropertyView`s and the property store, `AgentWorld` (world model), `CameraDirector`, `IdleManager`, the event log; `lib/src/` holds `props/`, `world/` and `core/`; `d1.dart` is the old D1 driver, kept as a test harness.
 - `packages/mcsm_game` — `GameSession`, the exe's frame over everything above; `lib/src/` holds `session/` (the session, its wiring, boot, frame, chores, agents, prefs, resources, snapshot state and Lua context, and its state objects `SessionInput`, `SessionDisplay`, `RenderGate` and `SessionResources`), `api/` (engine bindings by area), `lua/`, `input/` (input maps and dispatch, input scripts, pads, the autopilot), `walk/` (walk boxes, the walk animator, path movers, nav cams, triggers, footsteps), `scenes/` (scenes, resource sets, the preloader, audio scenes, boot, `GameSeason`, dialogs), `ui/` (overlay, subtitles, Text2, styles, the render area), `persist/` (snapshots, recordings, the user store, the event log), `sim/` (the frame extractor and the replica view) and `util/`.
-- `packages/mcsm_snap` — the identity-keeping object-graph writer and reader that snapshots use.
+- `prismarine_snap` (prismarine) — the identity-keeping object-graph writer and reader that snapshots use.
 
 ## How it works
 
@@ -87,7 +87,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 
 ### Snapshots
 
-- A snapshot is the sim's whole state between two frames: every stateful class has a codec (`snapWrite`/`snapRead` or its package's `src/snapshot.dart`) on `mcsm_snap`.
+- A snapshot is the sim's whole state between two frames: every stateful class has a codec (`snapWrite`/`snapRead` or its package's `src/snapshot.dart`) on `prismarine_snap`.
 - Slice-owned values are written by origin and found again in the reader's slice; one Lua state is held, and a snapshot that reaches a closed state fails.
 - The file is `runs/<stamp>/snapshots/<frames>.snap`: a JSON header (frames, game time, route hash, reason) and a zlib body; it belongs to a route when the hash of the route's header and first frames matches.
 - A real-time run's snapshots come from `apps/mcsm_shadow`, a separate process replaying the recording; captures write in process.

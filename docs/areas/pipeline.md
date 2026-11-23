@@ -58,7 +58,7 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 - The slice holds `manifest.json` (agents, scenes with `kind`, files, assets, references, unresolved, warnings, `season`), `scenes/<scene>.fscene`, `rigs/`, `meshes/`, `textures/`, `animations/<skeleton>/`, `skeletons/`, `json/`, `flows/`, `scripts/` (bytecode plus decompiled views with `--views`), `audio/`, `fonts/`, `particles/`, `probes/`, `resource_sets.json`, `engine_api.json`, `symbols.json`, `audit.json` (clip gaps) and `RESLICE_COMMAND.txt`; episode slices also carry the shipped choice logs; the layout is described in [slice](../formats/port/slice.md).
 - Agent transforms in the manifest and `telltale.*` components are in Telltale's right-handed frame; the `.fscene` mirrors them to left-handed (`T.z → −T.z`, `Q → (−x, −y, z, w)`).
 - Rigs are multi-root GLB prefabs; override targets index glTF nodes, so rig node order stays stable (joints first, then meshes).
-- Reslicing the same commit on another OS gives a byte-identical slice, except that only a Mac with Apple's Metal toolchain puts compiled Metal libraries in S2's Metal bundles; converted maths goes through `mcsm_math`.
+- Reslicing the same commit on another OS gives a byte-identical slice, except that only a Mac with Apple's Metal toolchain puts compiled Metal libraries in S2's Metal bundles; converted maths goes through `prismarine_math`.
 
 ### Slicing S2
 

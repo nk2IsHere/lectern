@@ -86,14 +86,14 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - The port reproduces the game from its own data and code: converted data keeps everything the original had, and game logic runs as the game's own Lua on our engine API, never hand-ported into Dart.
 - Season differences live in data or in marked code paths (`GameProfile`, `SliceSeason`, `GameSeason`), never as a bare `'s1'` or episode name in shared code.
 - Never hard-code a data path: use `mcsmPath(...)`, `convertedSlice(...)` or `$MCSM_DATA`.
-- New native code is Rust, built by the package's own build hook through `mcsm_cargo`; vendored third-party C stays C behind a thin Rust wrapper; no C or C++ of ours.
+- New native code is Rust, built by the package's own build hook through `prismarine_cargo`; vendored third-party C stays C behind a thin Rust wrapper; no C or C++ of ours.
 - `unsafe` Rust only at the FFI edge, each block with a `// SAFETY:` comment; clippy denies undocumented unsafe blocks; Miri runs over the crates' unit tests.
 - No allocator of our own; real-time code allocates nothing by design and uses established lock-free queues.
-- Code a frame runs does not allocate (the owner, 2026-11-15). `tools/lint/alloc.dart` lists every place the frame's entry points reach that does, and its per-package counts only fall: a place that must allocate carries `// alloc: <reason>` in words, a function a steady frame does not run `// alloc-cold: <reason>`. New per-frame code keeps its storage (`mcsm_kept`, typed lists, values set in place); a count that grew fails the landing gate.
+- Code a frame runs does not allocate (the owner, 2026-11-15). `tools/lint/alloc.dart` lists every place the frame's entry points reach that does, and its per-package counts only fall: a place that must allocate carries `// alloc: <reason>` in words, a function a steady frame does not run `// alloc-cold: <reason>`. New per-frame code keeps its storage (`prismarine_kept`, typed lists, values set in place); a count that grew fails the landing gate.
 - General infrastructure (audio I/O, queues, codecs, compression, hashing, platform glue) comes from established, maintained libraries; our own code is for the game's formats and traced behaviour.
 - A library on a fidelity path (decoders, maths) must be proven bit-identical, or it stays out.
 - Community reverse-engineering work is reference only: read it, cite it, never vendor or translate its code; keys and constants are facts and may be used.
-- Game maths goes through `mcsm_math` (the Rust `libm` crate and its Dart port) for anything beyond `sqrt`, `floor`, `round`, `abs`, `min`, `max`; no fused multiply-adds; a change to mixer maths goes into both `dmath.rs` and `libm.dart`.
+- Game maths goes through `prismarine_math` (the Rust `libm` crate and its Dart port) or the exe's UCRT functions in `mcsm_math` for anything beyond `sqrt`, `floor`, `round`, `abs`, `min`, `max`; no fused multiply-adds; a change to mixer maths goes into mcsm's `dmath.rs` and prismarine's `libm.dart` together.
 - A change to the Dart audio render is made in the Rust mixer too, in the same float order, and the parity test must pass.
 - The `telltale` package imports no `dart:ui`, Flutter or `dart:ffi`.
 - Files of our code stay under 1,000 lines (hard) and aim for 500; no new thousand-line files.
