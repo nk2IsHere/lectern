@@ -114,10 +114,11 @@ _Packed _pack(GltfDocument doc, Map<String, Object?> primitive) {
     }
     indices32Bit = false;
   }
-  Float32List optional(String name, int components) => switch (attributes[name]) {
-    final int i => doc.floats(i),
-    null => Float32List(vertexCount * components),
-  };
+  Float32List optional(String name, int components) =>
+      switch (attributes[name]) {
+        final int i => doc.floats(i),
+        null => Float32List(vertexCount * components),
+      };
   final uv0 = optional('TEXCOORD_0', 2);
   final uv1 = optional('TEXCOORD_1', 2);
   final colors = _colors(doc, attributes['COLOR_0'], vertexCount);
