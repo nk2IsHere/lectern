@@ -13,12 +13,12 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_audio
-      ref: c32ed6e66cd7094464ad39888af7f764180afb20
+      ref: 59fc14ce7797774695ffd2bbbd0aa45c51d0ba13
   prismarine_audio_out:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_audio_out
-      ref: c32ed6e66cd7094464ad39888af7f764180afb20
+      ref: 59fc14ce7797774695ffd2bbbd0aa45c51d0ba13
 dev_dependencies:
   mcsm_paths:
     path: ../mcsm_paths
