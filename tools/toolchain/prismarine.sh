@@ -73,6 +73,11 @@ case ${1:-} in
         echo "dependency_overrides:"
         for p in "$src"/packages/prismarine_*/; do
           p=${p%/}
+          # pub resolves every override. A Flutter package in a pure-Dart
+          # root would make that root a Flutter one.
+          if grep -q 'sdk: flutter' "$p/pubspec.yaml" && ! grep -q 'sdk: flutter' "$d/pubspec.yaml"; then
+            continue
+          fi
           printf '  %s:\n    path: %s\n' "${p##*/}" "$p"
         done
         printf '  prismarine_lint:\n    path: %s\n' "$src/tools/lint"
