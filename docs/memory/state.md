@@ -13,15 +13,15 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - The whole game plays: S1's eight episodes and S2's five, each from a new game to the main menu, each compared with its exe scene by scene ([episodes](../areas/episodes.md), [s2](../areas/s2.md)).
 - The owner's playtest of S2's Ep203–205 (2026-11-21/22, 127 notes) and the fix phase that followed ("phase 0") are closed: every note is fixed, proven faithful (a quirk in [docs/quirks](../quirks/README.md)), or recorded as an open item in its area doc; the owner's wishes went to the private wishlist.
 - Along the way: an S1 regression sweep of all eight episodes against GameApp.exe at a fixed 1/30 s (render-to-texture views, camera Exclude Agents, Render 3D Alpha, stage duplicates, screen overlays, the glow mask's MAX blend, the texture light keys restored); Ep201's unplayed parts played against the exe (branch table 33 runs).
-- Next is a pause before prismarine ([goals](goals.md)): prismarine starts as design and decisions with the owner, not as agent work.
+- prismarine is in progress at `~/Desktop/prismarine`. The owner has decided its units, its design is written and its first migration steps are with an agent. mcsm keeps every output byte-identical through the split.
 
 ## Live data
 
 - `main` is pushed to origin after every gate.
 - S2's live slices: `$MCSM_DATA/converted/s2/slices/ep201`–`ep205` and the treasure room, native graphics throughout (Xara's house's material native since 2026-11-22); Ep203–205's clips grafted and programs refreshed 2026-11-22. Branch tables in `$MCSM_DATA/converted/s2/branches/ep201–205.json`.
 - S1's live slices in `$MCSM_DATA/converted/s1/slices/` (ep101–ep108, `adv_forestTreehouse`): the overlay files added and programs recooked at 952d20bf (2026-11-23). Each slice's `RESLICE_COMMAND.txt` names its commits; a slice from a main needs a player from that main.
-- D1 reference: `$MCSM_DATA/reference/d1/9983a22b/` (the save indicator in frame 1.00; identical at 952d20bf).
-- Regression corpus: baseline 2f148f63 plus 13 runs rebaselined at 0c75ac76 after the phase's big run (13 divergences, all four causes checked against GameApp.exe and intended: a destroyed agent leaves the driven set, PlayAnimation clips die with their agent, clips on another rig play retargeted, the Chore layer's removal skips a frame). Agents run no corpus; one big run when a phase of agents ends (the owner).
+- D1 reference: `$MCSM_DATA/reference/d1/7b958611/`.
+- Regression corpus: every run has its baseline at 5a2c9fd2, after the exact additive slerp. Agents run no corpus. One big run follows the end of a phase of agents.
 - Engine release: mcsm11 (`third_party/flutter_engine/RELEASE`). The next release (mcsm12: Dart old-space compaction at switch holds, patches dart/0003 and 0029, flutter_gpu G16; the player's code is in, dormant until the engine provides it) is done in prismarine (the owner, 2026-11-23).
 - CI: paused; the local gate is the only check. The gate starts a short macOS player test, so it waits while the owner plays.
 
@@ -38,7 +38,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Next (in order)
 
-- The pause before prismarine: the owner's design and decision work ([goals](goals.md) "Prismarine, first after the episodes"); then production (the slice clean-up and merge, a launcher and common UI, streamed assets), then the later goals.
+- prismarine, as in [goals](goals.md) "Prismarine, first after the episodes": the migration steps of its split design; then production (the slice clean-up and merge, a launcher and common UI, streamed assets), then the later goals.
 - Open items worth a later round, each in its area doc: the scene open's sim ticks (Lua, the autosave's set copies, clip loads), the end-of-episode key art's listing speed, the build isolate's per-light kept slots, S2 overlays on the wall clock (designed in [s2](../areas/s2.md)), Ep205's remaining playtest notes marked open.
 
 ## Open for the owner
