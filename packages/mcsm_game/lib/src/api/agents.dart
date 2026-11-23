@@ -240,14 +240,12 @@ void bindAgentApi(LuaContext ctx) {
           'mTrans': [final num px, final num py, final num pz],
         },
       }) {
-        a
-          ..localQuat = Quat(
-            x.toDouble(),
-            y.toDouble(),
-            z.toDouble(),
-            w.toDouble(),
-          )
-          ..localPos = Vec(px.toDouble(), py.toDouble(), pz.toDouble());
+        final qx = x.toDouble(), qy = y.toDouble();
+        final qz = z.toDouble(), qw = w.toDouble();
+        // alloc: the captured rotation, once per Lua AgentRestore
+        a.localQuat = Quat(qx, qy, qz, qw);
+        // alloc: the captured place, once per Lua AgentRestore
+        a.localPos = Vec(px.toDouble(), py.toDouble(), pz.toDouble());
       }
       s.runtime.props.flushTree(rt, s.runKeyCallback);
     }
