@@ -134,6 +134,29 @@ void main() {
     expect(f.out, ['Hero', 'nil', 'Hero']);
   });
 
+  // QTE_UI_Init runs once per QTE agent: its second run captures the in-world
+  // arrows' turns, and each show's AgentRestore keeps them; an agent captured
+  // before its AgentSetRot goes back to the captured rotation [ORACLE2 ep203
+  // Prison Maze - Return, AgentRestore from Lua].
+  test('AgentRestore(a) of an agent Lua made goes back to the transform '
+      'Lua captured', () {
+    f.run('''
+      local k = AgentCreate("Turned", "module_x", Vector(0, 0, 0), Vector(0, 0, 0), "a")
+      AgentAttach(k, AgentFind("Hero"), false)
+      AgentSetRot(k, Vector(0, 90, 0))
+      SceneCaptureAgentInfo("a", k, 1)
+      AgentRestore(k)
+      rec(math.floor(AgentGetRot(k).y + 0.5))
+      local b = AgentCreate("Late", "module_x", Vector(0, 0, 0), Vector(0, 0, 0), "a")
+      SceneCaptureAgentInfo("a", b, 1)
+      AgentSetRot(b, Vector(0, 45, 0)); AgentSetPos(b, Vector(1, 2, 3))
+      AgentRestore(b)
+      local p = AgentGetPos(b)
+      rec(math.floor(AgentGetRot(b).y + 0.5), p.x, p.y, p.z)
+    ''');
+    expect(f.out, ['90', '0 0 0 0']);
+  });
+
   test('CameraPush fires the change callbacks inside the call', () {
     f.run('''
       function OnCam(name) rec("cam", name) end

@@ -217,17 +217,38 @@ void bindAgentApi(LuaContext ctx) {
   void restore(GameAgent a, int mask) {
     final rt = s.runtime.agentRuntimeSet(a.name, entry: a.data);
     if (mask & 1 != 0) {
+      final fromSlice = s.slice.agentValue(a.name, 'Scene: Location Info');
+      final captured = fromSlice == null && s.slice.isRuntimeAgent(a.name)
+          ? s.runtime.agentSceneSet(a.name, entry: a.data).get(_location)?.value
+          : null;
       final info =
-          s.slice.agentValue(a.name, 'Scene: Location Info') ??
-          (s.slice.isRuntimeAgent(a.name)
-              ? s.runtime
-                        .agentSceneSet(a.name, entry: a.data)
-                        .get(_location)
-                        ?.value ??
-                    createdLocation(a)
-              : null);
+          fromSlice ??
+          captured ??
+          (s.slice.isRuntimeAgent(a.name) ? createdLocation(a) : null);
       if (info != null) rt.setLocal(_location, 'LocationInfo', info);
       a.restoreLocal();
+      // A Lua-made agent goes back to the transform SceneCaptureAgentInfo
+      // captured: QTE_UI_Init runs once per QTE agent, so its second run
+      // captures the in-world arrows' turns (Right (0, 90, 0)) and each
+      // show's AgentRestore keeps them, where they went back to their
+      // creation's identity and the right arrow drew edge-on (Ep203 #54);
+      // an agent captured before its AgentSetRot goes back to the captured
+      // rotation [ORACLE2 ep203 Prison Maze - Return, AgentRestore from Lua].
+      if (captured case {
+        'mInitialLocalTransform': {
+          'mRot': [final num x, final num y, final num z, final num w],
+          'mTrans': [final num px, final num py, final num pz],
+        },
+      }) {
+        a
+          ..localQuat = Quat(
+            x.toDouble(),
+            y.toDouble(),
+            z.toDouble(),
+            w.toDouble(),
+          )
+          ..localPos = Vec(px.toDouble(), py.toDouble(), pz.toDouble());
+      }
       s.runtime.props.flushTree(rt, s.runKeyCallback);
     }
     if (mask & 2 != 0) {
