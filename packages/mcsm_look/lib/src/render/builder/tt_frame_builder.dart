@@ -77,13 +77,23 @@ class TtFrameBuilder {
 
   /// Whether the slice's cook has [upscaleProgram] (one from before it
   /// draws at the view's size whatever the render scale).
-  late final bool _hasUpscale = () {
+  late final bool _hasUpscale = _cooked('TtUpscaleFragment.frag');
+
+  /// Whether the slice's cook has the glow mask's MAX programs
+  /// (tt_post_plan.dart `_glowOver`; one from before blends its alpha-path
+  /// sets as `g + m − g·m`).
+  late final bool _hasGlowMax =
+      _cooked('TtGlowEmissiveMaxFragment.frag') &&
+      _cooked('TtGlowPrepareOverFragment.frag');
+
+  /// Whether the slice's cook has S1's program [file].
+  bool _cooked(String file) {
     final dir = Directory('$slice/cooked/shaders/programs/S1');
     if (!dir.existsSync()) return false;
     return dir.listSync().whereType<Directory>().any(
-      (d) => File('${d.path}/TtUpscaleFragment.frag').existsSync(),
+      (d) => File('${d.path}/$file').existsSync(),
     );
-  }();
+  }
 
   /// The tag on the targets of the scenes being built: none at the view's
   /// size, `@w` at a render scale's work size, so the 3D scenes and the UI

@@ -18,5 +18,13 @@
   "TtGlowEmissiveMaskFragment": {
     "type": "fragment",
     "file": "shaders/tt_glow_emissive_mask.frag"
+  },
+  "TtGlowPrepareOverFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_glow_prepare_over.frag"
+  },
+  "TtGlowEmissiveMaxFragment": {
+    "type": "fragment",
+    "file": "shaders/tt_glow_emissive_max.frag"
   }
 }

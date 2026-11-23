@@ -11,6 +11,10 @@ class _GlowSet {
   final bool opaque, doubleSided;
   final double glow;
   final _GlowEmissive? emissive;
+
+  /// An alpha-path set the mask draws over the opaque depth without
+  /// writing it.
+  bool get over => !opaque && glow > 0 && emissive != null;
 }
 
 /// SceneGlow's emissive variant of a set (ps 3949–3951): g = constant +
@@ -136,12 +140,27 @@ extension _TtPostPlan on TtFrameBuilder {
     // run (S1's RGBM target holds up to 16; PostColor saturates last): the
     // display steps go float for the frame and PostColor rounds to 8 bits.
     final carry = post != null && glow;
+    // The mask's alpha-path sets MAX over the opaque linear depth
+    // (`_glowOver`), which the occlusion pass writes with its prepass.
+    final over = glow && _hasGlowMax && sets.any((s) => s.over);
     final steps = <List<PassPlan> Function(String input, String output)>[
-      if (glow) (i, o) => _glowPasses(sets, sc, i, o, targets, carry, prepass),
+      if (glow)
+        (i, o) => [
+          if (over && !prepass) _linearDepth(sets, targets, camera, far),
+          ..._glowPasses(
+            sets,
+            sc,
+            i,
+            o,
+            targets,
+            carry,
+            prepass,
+            over ? camera : null,
+          ),
+        ],
       if (dof != null)
         (i, o) => [
-          // The occlusion pass wrote it when it drew the prepass.
-          if (!prepass) _linearDepth(sets, targets, camera, far),
+          if (!prepass && !over) _linearDepth(sets, targets, camera, far),
           ..._dofPasses(dof, i, o, targets),
         ],
       if (post != null)
@@ -236,6 +255,8 @@ extension _TtPostPlan on TtFrameBuilder {
     Map<String, TargetSpec> targets,
     bool carry,
     bool prepass,
+    // The camera when the alpha-path sets draw in their own MAX pass.
+    TtCamera? overCamera,
   ) {
     int at(int v) => v < 1 ? 1 : v;
     final w = width, h = height;
@@ -282,7 +303,8 @@ extension _TtPostPlan on TtFrameBuilder {
       ],
     );
     final passes = <PassPlan>[
-      _glowMask(sets, prepass),
+      _glowMask(sets, prepass, overCamera != null),
+      if (overCamera != null) _glowOver(sets, overCamera, targets),
       // S1: T2 = E(√C·0.25) of the unclamped scene colour.
       step('glow_rgbm', 'glow_t2', 'S1/TtGlowRgbmFragment.frag', {
         'scene_color': _tex('hdr'),
@@ -291,8 +313,14 @@ extension _TtPostPlan on TtFrameBuilder {
       step(
         'glow_prepare',
         'glow_l1',
-        'S1/TtGlowPrepareFragment.frag',
-        {'rgbm_color': _tex('glow_t2'), 'glow_mask': _tex('glow_mask')},
+        overCamera != null
+            ? 'S1/TtGlowPrepareOverFragment.frag'
+            : 'S1/TtGlowPrepareFragment.frag',
+        {
+          'rgbm_color': _tex('glow_t2'),
+          'glow_mask': _tex('glow_mask'),
+          if (overCamera != null) 'glow_over': _tex('glow_over'),
+        },
         {'GlowPrepareInfo': vec4(sc.bloomThreshold, sc.bloomIntensity)},
       ),
     ];
@@ -658,40 +686,17 @@ extension _TtPostPlan on TtFrameBuilder {
 
   /// The mask: every opaque-path set writes its g over its own depth (the
   /// nearest wins), then the alpha-path sets with a glow add theirs over
-  /// that depth without writing it (`g + m − g·m`, MAX's stand-in). Over
-  /// the occlusion pass's opaque [prepass], only the sets with a glow or an
-  /// emissive term draw, tested against its depth without writing it (the
-  /// look's mask over the prepass).
-  RenderPassPlan _glowMask(List<_GlowSet> sets, bool prepass) {
+  /// that depth without writing it (`g + m − g·m`, MAX's stand-in where the
+  /// slice's cook has no MAX pass), or, with [maxPass], leave theirs to
+  /// `_glowOver`. Over the occlusion pass's opaque [prepass], only the sets
+  /// with a glow or an emissive term draw, tested against its depth without
+  /// writing it (the look's mask over the prepass).
+  RenderPassPlan _glowMask(List<_GlowSet> sets, bool prepass, bool maxPass) {
     DrawPlan draw(_GlowSet s, bool over) {
       final e = s.emissive;
       final StageResources pixel;
       if (e != null) {
-        final uv = s.draw.pixelResources.blocks['MaterialParams']!.buffer
-            .asFloat32List(7 * 16, 4);
-        pixel = StageResources(
-          blocks: {
-            'GlowEmissiveInfo': Float32List.fromList([
-              s.glow,
-              e.scale,
-              e.alpha.toDouble(),
-              0,
-              ...uv,
-            ]).buffer.asUint8List(),
-          },
-          textures: {
-            'emissive_map': e.map,
-            'diffuse_map': s.draw.pixelResources.textures['diffuse_map']!,
-          },
-          samplers: {
-            0: const SamplerState(
-              minLinear: false,
-              magLinear: false,
-              mipLinear: false,
-            ),
-            1: s.draw.pixelResources.samplers[0]!,
-          },
-        );
+        pixel = _glowEmissive(s, e);
       } else {
         final g = s.glow;
         pixel = StageResources(
@@ -746,9 +751,108 @@ extension _TtPostPlan on TtFrameBuilder {
           if (s.opaque &&
               (!prepass || s.glow > 0 || (s.emissive?.scale ?? 0) > 0))
             draw(s, false),
-        for (final s in sets)
-          if (!s.opaque && s.glow > 0 && s.emissive != null) draw(s, true),
+        if (!maxPass)
+          for (final s in sets)
+            if (s.over) draw(s, true),
       ],
+    );
+  }
+
+  /// SceneGlow's MAX over the mask's alpha-path sets (formats/telltale/
+  /// visual/post.md "Mask"), which the GPU API here has no blend for: each
+  /// set's fragments in front of the opaque prepass (its [camera]'s linear
+  /// depth, tested in the program) write g at depth 1 − g, so the largest
+  /// wins; GlowPrepare takes the larger of this and the opaque mask. A
+  /// double-sided set's front and back faces then give the larger of their
+  /// two g, not their screen sum.
+  RenderPassPlan _glowOver(
+    List<_GlowSet> sets,
+    TtCamera camera,
+    Map<String, TargetSpec> targets,
+  ) {
+    targets
+      ..[_n('glow_over')] = TargetSpec(width, height, 'R8G8B8A8_UNORM')
+      ..[_n('glow_over_depth')] = TargetSpec(
+        width,
+        height,
+        'D32_FLOAT_S8X24_UINT',
+      );
+    final f = camera.forward;
+    final info = Float32List.fromList([f.x, f.y, f.z, 0]).buffer.asUint8List();
+    return RenderPassPlan(
+      'glow_over',
+      [
+        _on(const Attachment('glow_over', clear: [0, 0, 0, 0])),
+      ],
+      _on(const Attachment('glow_over_depth', clearDepth: 1, clearStencil: 0)),
+      [
+        for (final s in sets)
+          if (s.over)
+            DrawPlan(
+              label: 'glow over ${s.draw.label}',
+              vertex: s.draw.vertex,
+              pixel: 'S1/TtGlowEmissiveMaxFragment.frag',
+              geometry: s.draw.geometry,
+              state: DrawState(
+                cull: s.doubleSided ? 'none' : 'back',
+                frontCounterClockwise: true,
+                depthFunc: 'less',
+                blends: const [Blend()],
+              ),
+              viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
+              vertexResources: s.draw.vertexResources,
+              pixelResources: _glowEmissive(
+                s,
+                s.emissive!,
+                linearDepth: _tex('linear_depth'),
+                maxInfo: info,
+              ),
+            ),
+      ],
+    );
+  }
+
+  /// SceneGlow's emissive variant's resources for [s]: its term, the
+  /// diffuse UV keys and textures, and for `_glowOver` the opaque linear
+  /// depth and its axis.
+  StageResources _glowEmissive(
+    _GlowSet s,
+    _GlowEmissive e, {
+    TextureRef? linearDepth,
+    Uint8List? maxInfo,
+  }) {
+    final uv = s.draw.pixelResources.blocks['MaterialParams']!.buffer
+        .asFloat32List(7 * 16, 4);
+    return StageResources(
+      blocks: {
+        'GlowEmissiveInfo': Float32List.fromList([
+          s.glow,
+          e.scale,
+          e.alpha.toDouble(),
+          0,
+          ...uv,
+        ]).buffer.asUint8List(),
+        'GlowMaxInfo': ?maxInfo,
+      },
+      textures: {
+        'emissive_map': e.map,
+        'diffuse_map': s.draw.pixelResources.textures['diffuse_map']!,
+        'linear_depth': ?linearDepth,
+      },
+      samplers: {
+        0: const SamplerState(
+          minLinear: false,
+          magLinear: false,
+          mipLinear: false,
+        ),
+        1: s.draw.pixelResources.samplers[0]!,
+        if (linearDepth != null)
+          2: const SamplerState(
+            minLinear: false,
+            magLinear: false,
+            mipLinear: false,
+          ),
+      },
     );
   }
 
