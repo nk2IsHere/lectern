@@ -8,7 +8,6 @@ name: player
 
 on:
   push:
-    # main only: sp4 and main are pushed together (identical), so one run each.
     branches: [main]
     paths:
       - .github/workflows/player.yml
@@ -52,6 +51,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.88.0"
+      # The pubspecs pin prismarine by a URL without an account. The runner
+      # maps it to the repository of the variable PRISMARINE_REPO with the
+      # token of the secret PRISMARINE_TOKEN.
+      - name: prismarine pin
+        env:
+          REPO: ${{ vars.PRISMARINE_REPO }}
+          TOKEN: ${{ secrets.PRISMARINE_TOKEN }}
+        run: tools/toolchain/prismarine.sh map "https://x-access-token:$TOKEN@github.com/$REPO.git"
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |

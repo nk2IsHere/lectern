@@ -1,24 +1,21 @@
-# The native libraries (Rust, docs/memory/decision-native-rust.md) on macOS,
-# Windows and Linux, x86-64 and arm64: build, unit tests, clippy's
-# SAFETY-comment and no-platform-maths rules (the Lua compiler, Enlighten),
-# the parity of prismarine's native audio engine with its Dart engine on a
-# made-up slice through the FMOD adapter (no game data is in git), the Lua
-# compiler through its Dart build hook; Miri on Linux. prismarine's CI
-# checks the engine's crate itself.
+# The native code of mcsm on macOS, Windows and Linux, x86-64 and arm64. The
+# Enlighten crate gets its build, unit tests, clippy's SAFETY-comment rule and
+# Miri on Linux. prismarine's native audio engine renders a synthetic slice
+# through the FMOD adapter and must match its Dart engine. The exe profiles
+# run on prismarine's Lua compiler, built through its Dart build hook.
+# prismarine's CI checks its crates and its maths itself.
 #
-# Every machine must compute the same bits
-# (docs/memory/decision-portable-float.md): the decoders' test files decode
-# to fixed checksums (cargo test: tests/decode_checksum.rs), the Rust and
-# Dart maths to one sweep checksum (dmath.rs, test/libm_test.dart), and the
-# synthetic session renders to SYNTH_RENDER below.
+# Every machine must compute the same bits, as "Portable float" in
+# docs/memory/decisions.md says. The synthetic session renders to SYNTH_RENDER
+# below.
 name: native
 
 on:
   push:
-    # main only: sp4 and main are pushed together (identical), so one run each.
     branches: [main]
     paths:
       - .github/workflows/native.yml
+      - pubspec.lock
       - packages/mcsm_audio/**
       - packages/mcsm_math/**
       - packages/mcsm_lua/**
@@ -26,6 +23,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/native.yml
+      - pubspec.lock
       - packages/mcsm_audio/**
       - packages/mcsm_math/**
       - packages/mcsm_lua/**
@@ -42,7 +40,7 @@ env:
   # The synthetic session's render (native_parity.dart's checksum), the same
   # on every OS and architecture. A deliberate change to the engine's maths
   # or to the synthetic slice changes it: update it from the tool's output.
-  SYNTH_RENDER: 2a0edae219273f7d
+  SYNTH_RENDER: 97075e65ddf1f5df
 
 jobs:
   build:
@@ -74,6 +72,14 @@ jobs:
         with:
           toolchain: "1.88.0"
           components: clippy
+      # The pubspecs pin prismarine by a URL without an account. The runner
+      # maps it to the repository of the variable PRISMARINE_REPO with the
+      # token of the secret PRISMARINE_TOKEN.
+      - name: prismarine pin
+        env:
+          REPO: ${{ vars.PRISMARINE_REPO }}
+          TOKEN: ${{ secrets.PRISMARINE_TOKEN }}
+        run: tools/toolchain/prismarine.sh map "https://x-access-token:$TOKEN@github.com/$REPO.git"
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
