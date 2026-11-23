@@ -42,12 +42,14 @@ DrawBlend ttDrawBlend(TtMaterial tt, int mode, AgentLook look) {
   return alphaPath ? DrawBlend.blend : k;
 }
 
-/// [tt]'s specular parameters under the agent's [look].
+/// [tt]'s specular parameters under the agent's [look] and its diffuse
+/// texture instance's keys.
 SpecParams ttSpec(TtMaterial tt, AgentLook look) => specularParams(
   materialColor: tt.specularColor,
   power: tt.specularPower,
   reflectivity: tt.reflectivity,
   agent: look,
+  instance: look.textureInstance(tt.diffuseTexture),
 );
 
 /// [tt]'s TtMesh constants (MaterialParams, all but the lighting

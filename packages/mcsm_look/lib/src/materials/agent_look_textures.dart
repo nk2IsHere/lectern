@@ -135,22 +135,25 @@ extension AgentLookTextures on AgentLook {
     if (texture == null) return Vector3.all(1);
     final stem = _stem(texture);
     return _tint.putIfAbsent(stem, () {
-      final v = _v(agent, _k(stem, ' - Light Color Diffuse'));
-      return switch (v) {
-        [final num r, final num g, final num b, ...] => Vector3(
-          r.toDouble(),
-          g.toDouble(),
-          b.toDouble(),
-        ),
-        {'r': final num r, 'g': final num g, 'b': final num b} => Vector3(
-          r.toDouble(),
-          g.toDouble(),
-          b.toDouble(),
-        ),
-        _ => Vector3.all(1),
-      };
+      return _rgb(_v(agent, _k(stem, ' - Light Color Diffuse'))) ??
+          Vector3.all(1);
     }).clone();
   }
+
+  /// A Color key's rgb, or null when [v] is no colour.
+  static Vector3? _rgb(Object? v) => switch (v) {
+    [final num r, final num g, final num b, ...] => Vector3(
+      r.toDouble(),
+      g.toDouble(),
+      b.toDouble(),
+    ),
+    {'r': final num r, 'g': final num g, 'b': final num b} => Vector3(
+      r.toDouble(),
+      g.toDouble(),
+      b.toDouble(),
+    ),
+    _ => null,
+  };
 
   /// Forgets the [textureInstance]s of [stems] read so far (their keys
   /// moved; nothing else this look read did: LookFrame.refresh).
@@ -170,11 +173,12 @@ extension AgentLookTextures on AgentLook {
       : _instanceEpochs[_stem(texture)] ?? 0;
 
   /// A diffuse (slot-0) texture instance's draw keys on this agent:
-  /// `<stem> - Alpha Mode`, `- Alpha`, `- Alpha Ref`, `- Glow Intensity` and
-  /// `- Light Intensity` (formats/telltale/visual/materials.md "Texture
-  /// instance draw keys"). Scenes and chores set them on light volumes (the
-  /// tractor
-  /// beams' and spotlight's cones), glowing props and UI.
+  /// `<stem> - Alpha Mode`, `- Alpha`, `- Alpha Ref`, `- Glow Intensity`,
+  /// `- Light Intensity`, `- Light Intensity Diffuse`, `- Light Intensity
+  /// Specular` and `- Light Color Specular` (formats/telltale/visual/
+  /// materials.md "Texture instance draw keys"). Scenes and chores set them
+  /// on light volumes (the tractor beams' and spotlight's cones), glowing
+  /// props and UI; character scenes dim faces with Light Intensity Diffuse.
   TextureInstanceKeys textureInstance(String? texture) {
     if (texture == null) return TextureInstanceKeys.none;
     final stem = _stem(texture);
@@ -184,12 +188,24 @@ extension AgentLookTextures on AgentLook {
         final num m => m.toInt(),
         _ => -1,
       };
+      final spec = _rgb(_v(agent, _k(stem, ' - Light Color Specular')));
       return TextureInstanceKeys(
         alphaMode: mode,
         alpha: keyNum(_v(agent, _k(stem, ' - Alpha')), 1),
         alphaRef: keyNum(_v(agent, _k(stem, ' - Alpha Ref')), -1),
         glow: keyNum(_v(agent, _k(stem, ' - Glow Intensity')), -1),
         lightIntensity: keyNum(_v(agent, _k(stem, ' - Light Intensity')), 1),
+        lightIntensityDiffuse: keyNum(
+          _v(agent, _k(stem, ' - Light Intensity Diffuse')),
+          1,
+        ),
+        lightIntensitySpecular: keyNum(
+          _v(agent, _k(stem, ' - Light Intensity Specular')),
+          1,
+        ),
+        specularR: spec?.x ?? 1,
+        specularG: spec?.y ?? 1,
+        specularB: spec?.z ?? 1,
       );
     });
   }

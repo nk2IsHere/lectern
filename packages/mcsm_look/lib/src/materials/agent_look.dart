@@ -359,13 +359,19 @@ class TextureRenderKeys {
 
 /// A diffuse texture instance's draw keys (AgentLook.textureInstance), as
 /// the instance stores them (texture instance +0x68, +0xa0, +0xa4, +0xa8,
-/// +0xbc) and the mesh draw builder reads them (formats/telltale/visual/
-/// materials.md "Texture instance draw keys"):
+/// +0xbc, +0xb0, +0xb4, +0xd8) and the mesh draw builder reads them
+/// (formats/telltale/visual/materials.md "Texture instance draw keys"):
 /// - [alphaMode] ≥ 0 replaces the set's mAlphaMode;
 /// - [alpha] multiplies sVertexAlpha, the glow mask's included;
 /// - [alphaRef] ≥ 0 replaces the agent's Render Sorted Alpha Ref;
 /// - [glow] ≥ 0 replaces the set's mGlowIntensity;
-/// - [lightIntensity] multiplies the diffuse colour, all four channels.
+/// - [lightIntensity] multiplies the diffuse colour, all four channels, and
+///   the specular intensity;
+/// - [lightIntensityDiffuse] multiplies the diffuse colour, all four
+///   channels;
+/// - [lightIntensitySpecular] multiplies the specular intensity;
+/// - [specularR], [specularG], [specularB] (`- Light Color Specular`)
+///   multiply the specular colour.
 class TextureInstanceKeys {
   const TextureInstanceKeys({
     this.alphaMode = -1,
@@ -373,6 +379,11 @@ class TextureInstanceKeys {
     this.alphaRef = -1,
     this.glow = -1,
     this.lightIntensity = 1,
+    this.lightIntensityDiffuse = 1,
+    this.lightIntensitySpecular = 1,
+    this.specularR = 1,
+    this.specularG = 1,
+    this.specularB = 1,
   });
 
   /// The registered defaults (same section).
@@ -380,6 +391,8 @@ class TextureInstanceKeys {
 
   final int alphaMode;
   final double alpha, alphaRef, glow, lightIntensity;
+  final double lightIntensityDiffuse, lightIntensitySpecular;
+  final double specularR, specularG, specularB;
 
   @override
   bool operator ==(Object other) =>
@@ -388,11 +401,26 @@ class TextureInstanceKeys {
       other.alpha == alpha &&
       other.alphaRef == alphaRef &&
       other.glow == glow &&
-      other.lightIntensity == lightIntensity;
+      other.lightIntensity == lightIntensity &&
+      other.lightIntensityDiffuse == lightIntensityDiffuse &&
+      other.lightIntensitySpecular == lightIntensitySpecular &&
+      other.specularR == specularR &&
+      other.specularG == specularG &&
+      other.specularB == specularB;
 
   @override
-  int get hashCode =>
-      Object.hash(alphaMode, alpha, alphaRef, glow, lightIntensity);
+  int get hashCode => Object.hash(
+    alphaMode,
+    alpha,
+    alphaRef,
+    glow,
+    lightIntensity,
+    lightIntensityDiffuse,
+    lightIntensitySpecular,
+    specularR,
+    specularG,
+    specularB,
+  );
 }
 
 /// A texture instance's 2D texture matrix ([AgentLook.textureMatrix]):

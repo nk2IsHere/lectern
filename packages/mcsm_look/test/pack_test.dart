@@ -216,6 +216,53 @@ void materialParamsTests() {
     expect(p['diffuse_color'], Vector4(2, 2, 2, 2));
   });
 
+  test('Light Intensity Diffuse scales the diffuse colour with Light '
+      'Intensity; Light Intensity, Light Intensity Specular and Light Color '
+      'Specular scale the specular (Town Fair Hall: Lydia 0.8 × 0.9)', () {
+    final agent = AgentLook.read(
+      'Lydia',
+      (a, k) => switch (k) {
+        'skM1_lydia - Light Intensity' => 0.8,
+        'skM1_lydia - Light Intensity Diffuse' => 0.9,
+        'skM1_lydia - Light Intensity Specular' => 0.5,
+        'skM1_lydia - Light Color Specular' => [0.25, 0.5, 1.0, 1.0],
+        'Render Specular Intensity' => 2.0,
+        _ => null,
+      },
+    );
+    final keys = agent.textureInstance('skM1_lydia.d3dtx');
+    expect(keys.lightIntensityDiffuse, closeTo(0.9, 1e-9));
+    final p = materialParams(
+      family: Family.skinned,
+      alphaTest: false,
+      vertexColor: false,
+      lightmapScale: 1,
+      lightmapOnUv1: false,
+      materialDiffuse: Vector4.all(1),
+      materialAmbient: Vector4.zero(),
+      agent: agent,
+      diffuseTexture: 'skM1_lydia.d3dtx',
+      sceneFog: (enabled: false, near: 0.0, far: 1.0, color: Vector4.zero()),
+      emissiveIntensity: 0,
+      exposure: 1,
+      instance: keys,
+    );
+    for (var i = 0; i < 4; i++) {
+      expect(p['diffuse_color']![i], closeTo(0.72, 1e-6));
+    }
+    final s = specularParams(
+      materialColor: Vector4.all(1),
+      power: 20,
+      reflectivity: 0.5,
+      agent: agent,
+      instance: keys,
+    );
+    // 0.8 × (2 × 0.5) × 0.5; the colour × (0.25, 0.5, 1).
+    expect(s.intensity, closeTo(0.4, 1e-9));
+    expect(s.rawColor.x, closeTo(0.25 * agent.specularColor.x, 1e-9));
+    expect(s.rawColor.y, closeTo(0.5 * agent.specularColor.y, 1e-9));
+  });
+
   test('uv_xform: the diffuse texture\'s Move U/V and Scale U/V keys '
       '(fx_blockBreak\'s crack stage)', () {
     Map<String, Vector4> params(AgentLook agent, String? texture) =>

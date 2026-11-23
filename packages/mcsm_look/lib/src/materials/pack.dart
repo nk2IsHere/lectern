@@ -157,11 +157,11 @@ Map<String, Vector4> materialParams({
       : sceneFog.color.clone();
   final range = far - near;
   final d = agent.diffuseColor;
-  // The texture instance's Light Color Diffuse (rgb) and Light Intensity,
-  // which scales all four (formats/telltale/visual/materials.md "Texture
-  // instance draw keys").
+  // The texture instance's Light Color Diffuse (rgb), and its Light
+  // Intensity × Light Intensity Diffuse, which scales all four
+  // (formats/telltale/visual/materials.md "Texture instance draw keys").
   final tint = agent.textureDiffuse(diffuseTexture);
-  final li = instance.lightIntensity;
+  final li = instance.lightIntensity * instance.lightIntensityDiffuse;
   return {
     'mode': Vector4(
       family == Family.lightmapped ? 1 : 0,

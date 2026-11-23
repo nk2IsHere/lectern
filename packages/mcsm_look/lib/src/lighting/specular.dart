@@ -64,9 +64,11 @@ double _sideErr(double p, double n, double a, double b, double lo, double hi) {
 }
 
 /// A material's specular constants (formats/telltale/visual/shading.md
-/// "Specular"): colour = agent "Render Specular Color" × mSpecularColor
-/// (no specular maps in the treehouse), intensity = mfReflectivity × "Render
-/// Specular Intensity"; the shader takes `sat(colour·0.765625 − 0.015625)`.
+/// "Specular"): colour = agent "Render Specular Color" × mSpecularColor ×
+/// the texture instance's Light Color Specular (no specular maps in the
+/// treehouse), intensity = the instance's Light Intensity × (agent "Render
+/// Specular Intensity" × the instance's Light Intensity Specular) ×
+/// mfReflectivity; the shader takes `sat(colour·0.765625 − 0.015625)`.
 class SpecParams {
   SpecParams(this.a, this.b, this.toon, this.rawColor, this.intensity);
   final double a, b, toon, intensity;
@@ -87,6 +89,7 @@ SpecParams specularParams({
   required double power,
   required double reflectivity,
   required AgentLook agent,
+  TextureInstanceKeys instance = TextureInstanceKeys.none,
 }) {
   final f = specularBand(power);
   final c = agent.specularColor;
@@ -95,11 +98,13 @@ SpecParams specularParams({
     f.b,
     f.toon,
     Vector3(
-      c.x * materialColor.x,
-      c.y * materialColor.y,
-      c.z * materialColor.z,
+      c.x * materialColor.x * instance.specularR,
+      c.y * materialColor.y * instance.specularG,
+      c.z * materialColor.z * instance.specularB,
     ),
-    reflectivity * agent.specularIntensity,
+    instance.lightIntensity *
+        (agent.specularIntensity * instance.lightIntensitySpecular) *
+        reflectivity,
   );
 }
 
