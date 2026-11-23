@@ -6,7 +6,8 @@
 # PRISMARINE_ENGINE_DIR, else ~/.prismarine/engine, else $MCSM_DATA/engine. The
 # README beside fetch.sh lists the targets.
 # The script reads MCSM_DATA and MCSM_FLUTTER from <repo>/.env as env.sh does,
-# and MCSM_ENGINE_REPO from the environment or the private config. Run
+# and PRISMARINE_ENGINE_REPO, the repo of the releases from prismarine1 on, from
+# the environment or the private config. Run
 # `dart pub get` at the root once before, which puts the pinned checkout into
 # the pub cache. Windows uses fetch_engine.ps1.
 set -euo pipefail
@@ -24,8 +25,8 @@ if [[ -z ${MCSM_FLUTTER:-} && -x $repo/data/flutter/bin/flutter ]]; then MCSM_FL
 export MCSM_DATA MCSM_FLUTTER PUB_CACHE
 # shellcheck disable=SC1091
 . "$repo/tools/toolchain/private_env.sh"
-[[ -n ${MCSM_ENGINE_ARCHIVE:-} ]] || mcsm_need MCSM_ENGINE_REPO
-export MCSM_ENGINE_REPO=${MCSM_ENGINE_REPO:-}
+[[ -n ${MCSM_ENGINE_ARCHIVE:-${PRISMARINE_ENGINE_ARCHIVE:-}} ]] || mcsm_need PRISMARINE_ENGINE_REPO
+export PRISMARINE_ENGINE_REPO=${PRISMARINE_ENGINE_REPO:-}
 checkout=$("$repo/tools/toolchain/prismarine.sh" checkout)
 engine=${PRISMARINE_ENGINE_DIR:-$HOME/.prismarine/engine}
 [[ -d $engine ]] || engine=$MCSM_DATA/engine

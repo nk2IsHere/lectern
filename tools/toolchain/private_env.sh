@@ -17,7 +17,9 @@
 #   MCSM_VM_USER      the account inside the Windows VMs
 #   MCSM_VM_PASS      its password (secrets; only tools/oracle/setup.sh)
 #   MCSM_TABLET_HOST  ssh alias of the Windows tablet
-#   MCSM_ENGINE_REPO  owner/name of the GitHub repo with the engine releases
+#   PRISMARINE_ENGINE_REPO  owner/name of the GitHub repo with the engine
+#                     releases from prismarine1 on (MCSM_ENGINE_REPO: mcsm11
+#                     and older)
 
 if [ -n "${BASH_VERSION:-}" ]; then
   _mcsm_pe_self=${BASH_SOURCE[0]}

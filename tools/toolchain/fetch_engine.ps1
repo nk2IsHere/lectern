@@ -2,7 +2,7 @@
 # Windows form of fetch_engine.sh. It runs the fetch.ps1 of the pinned
 # prismarine checkout, which unpacks the engine into $MCSM_DATA\engine\<target>\.
 # The script reads MCSM_DATA, MCSM_FLUTTER and PUB_CACHE from <repo>\.env as
-# play.ps1 does, and MCSM_ENGINE_REPO from the environment or the private
+# play.ps1 does, and PRISMARINE_ENGINE_REPO from the environment or the private
 # config. Run `dart pub get` at the root once before, which puts the pinned
 # checkout into $PUB_CACHE\git.
 param(
@@ -41,11 +41,11 @@ $fetch = Join-Path $checkout 'third_party\flutter_engine\fetch.ps1'
 if (-not (Test-Path $fetch)) { throw "fetch_engine: no prismarine checkout at ${checkout}. Run dart pub get at the root." }
 # The release repository comes from the private config of private_env.sh when
 # the environment has none. fetch.ps1 reads it from the environment.
-if (-not $env:MCSM_ENGINE_REPO) {
+if (-not $env:PRISMARINE_ENGINE_REPO) {
   $priv = if ($env:MCSM_PRIVATE) { $env:MCSM_PRIVATE } else { Join-Path $repo 'private' }
   foreach ($f in Get-ChildItem (Join-Path $priv 'config') -Filter *.env -ErrorAction SilentlyContinue | Sort-Object Name) {
     foreach ($l in Get-Content $f.FullName) {
-      if ($l -match '^MCSM_ENGINE_REPO=(.*)$') { $env:MCSM_ENGINE_REPO = $Matches[1].Trim('"', "'") }
+      if ($l -match '^PRISMARINE_ENGINE_REPO=(.*)$') { $env:PRISMARINE_ENGINE_REPO = $Matches[1].Trim('"', "'") }
     }
   }
 }
