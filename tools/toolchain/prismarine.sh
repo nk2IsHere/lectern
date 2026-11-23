@@ -76,6 +76,8 @@ case ${1:-} in
           printf '  %s:\n    path: %s\n' "${p##*/}" "$p"
         done
         printf '  prismarine_lint:\n    path: %s\n' "$src/tools/lint"
+        # This file replaces the pubspec's own overrides, such as flutter_gpu's.
+        awk '/^dependency_overrides:/ { on = 1; next } on && /^[^ #]/ { on = 0 } on' "$d/pubspec.yaml"
       } >"$d/pubspec_overrides.yaml"
       echo "$d/pubspec_overrides.yaml"
     done
