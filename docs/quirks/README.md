@@ -253,7 +253,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | Id | Kind | Where | What |
 |---|---|---|---|
 | [Q-dialog-choice-cuts-overlapping-lines](Q-dialog-choice-cuts-overlapping-lines.md) | faithful | Choices during overlapping lines (e.g. Ep105 skylandTown cs_comeWithMe) | A choice made during overlapping lines cuts both lines off |
-| [Q-dialog-run-heap-order](Q-dialog-run-heap-order.md) | faithful | S2, every DlgRun a node's script makes (Game_RunDialog, Game_RunSceneDialog, a scene swap's Game_StartScene): Ep201's tunnels (bg_spiderFight2), the new game's cs_Enter2, the alley's cs_atTheDoor, the night treasure room's cs_enter and bg_radarRamble, Ep202's hub (bg_radarRambles) | A dialog run made inside the dialog update starts in that update or the next by where the heap puts it |
+| [Q-dialog-run-heap-order](Q-dialog-run-heap-order.md) | faithful | S2, every DlgRun a node's script makes (Game_RunDialog, Game_RunSceneDialog, a scene swap's Game_StartScene): Ep201's tunnels (bg_spiderFight2), the new game's cs_Enter2, the alley's cs_atTheDoor, the night treasure room's cs_enter and bg_radarRamble, Ep202's hub (bg_radarRambles), Beacon Town's pagoda station after cs_pagoda_6 and cs_pagodaBuild_3 | A dialog run made inside the dialog update starts in that update or the next by where the heap puts it |
 
 ## input
 
