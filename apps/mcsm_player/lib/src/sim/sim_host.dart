@@ -732,14 +732,16 @@ class SimHost {
     );
     final path = '$_snapshotDir/${snapshotFileName(frames)}';
     final t = game.runtime.time;
-    gameSnapshots.write(path, header, body, pruneAt: t).then(
-      (size) => _log(
-        'snapshot ($why) at ${t.toStringAsFixed(2)} s: '
-        '${snapshotSize(body.length)} → ${snapshotSize(size)} on disk, '
-        'written in ${ms.toStringAsFixed(1)} ms',
-      ),
-      onError: (Object e) => _log('snapshot: $path not written ($e)'),
-    );
+    gameSnapshots
+        .write(path, header, body, pruneAt: t)
+        .then(
+          (size) => _log(
+            'snapshot ($why) at ${t.toStringAsFixed(2)} s: '
+            '${snapshotSize(body.length)} → ${snapshotSize(size)} on disk, '
+            'written in ${ms.toStringAsFixed(1)} ms',
+          ),
+          onError: (Object e) => _log('snapshot: $path not written ($e)'),
+        );
   }
 
   /// The string [a] shows (one isolate: read as the player lays it out).
