@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
-import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 /// A texture's group key: textures share an array only when every level's
@@ -29,12 +28,14 @@ TextureGroup? textureGroup(String slice, String stem) {
 /// Writes one KTX2 array per group of [stems] into `[outDir]/textures/`
 /// (named by the group, so the same group in two scenes is two files) and
 /// returns them
-/// in a stable order: groups by size then format, layers by stem.
+/// in a stable order: groups by size then format, layers by stem. The
+/// key-value data of each array holds its layer stems under [layersKey].
 List<CookedArray> cookTextureArrays(
   String slice,
   Iterable<String> stems,
-  String outDir,
-) {
+  String outDir, {
+  required String layersKey,
+}) {
   final groups = <TextureGroup, List<String>>{};
   for (final s in stems) {
     final g = textureGroup(slice, s);
@@ -57,13 +58,15 @@ List<CookedArray> cookTextureArrays(
       (f) => f.vk == g.vk,
       orElse: () => throw StateError('no KTX2 format for vkFormat ${g.vk}'),
     );
-    final files = [for (final s in layers) Ktx2.open(slice, s)!];
+    final files = [
+      for (final s in layers) File('$slice/textures/$s.ktx2').readAsBytesSync(),
+    ];
     final levels = [
       for (var k = 0; k < g.levels; k++)
         () {
           final b = BytesBuilder(copy: false);
           for (final f in files) {
-            b.add(f.image(k, 0));
+            b.add(_level(f, k));
           }
           return b.toBytes();
         }(),
@@ -80,7 +83,7 @@ List<CookedArray> cookTextureArrays(
           height: g.height,
           layers: layers.length,
           levels: levels,
-          values: {'mcsm.layers': layers.join(',')},
+          values: {layersKey: layers.join(',')},
         ),
       );
     out.add(
@@ -95,4 +98,12 @@ List<CookedArray> cookTextureArrays(
     );
   }
   return out;
+}
+
+/// The image of [level] in a KTX2 [file] of one layer and one face.
+Uint8List _level(Uint8List file, int level) {
+  final d = ByteData.sublistView(file);
+  final at = d.getUint64(80 + 24 * level, Endian.little);
+  final length = d.getUint64(80 + 24 * level + 8, Endian.little);
+  return Uint8List.sublistView(file, at, at + length);
 }

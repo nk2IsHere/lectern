@@ -116,7 +116,12 @@ bool cookFresh(String slice, String out) {
   }
   final skipped = <String>[];
   final geometry = cookGeometry(meshes, out, skipped);
-  final arrays = cookTextureArrays(slice, textures, out);
+  final arrays = cookTextureArrays(
+    slice,
+    textures,
+    out,
+    layersKey: 'mcsm.layers',
+  );
   for (final a in arrays) {
     for (final s in a.layers) {
       inputs['textures/$s.ktx2'] = _hash('$slice/textures/$s.ktx2');
