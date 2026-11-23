@@ -7,9 +7,6 @@
       "flutter:unawaited_futures": 5,
       "flutter:unintended_html_in_doc_comment": 1
     },
-    "apps/mcsm_shadow": {
-      "dart:unawaited_futures": 1
-    },
     "packages/fmod_bank": {
       "dart:directives_ordering": 2,
       "dart:prefer_final_locals": 1,
