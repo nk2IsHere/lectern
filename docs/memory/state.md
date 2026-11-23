@@ -25,6 +25,11 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - Engine release: mcsm11 (`third_party/flutter_engine/RELEASE`). The next release (mcsm12: Dart old-space compaction at switch holds, patches dart/0003 and 0029, flutter_gpu G16; the player's code is in, dormant until the engine provides it) is done in prismarine (the owner, 2026-11-23).
 - CI: paused; the local gate is the only check. The gate starts a short macOS player test, so it waits while the owner plays.
 
+## Decided follow-ups, done (2026-11-23)
+
+- S2's reticle keeps the exe's verb-gap behaviour; "keep the selection between two verbs" is an F1 option, off by default (the game's prefs, `Reticle - Keep Selection In Verb Gaps`).
+- Additive animation weights scale by the slerp from the identity in both exes (GameApp.exe 0x675830, traced and checked at runtime; [chore-values](../formats/telltale/chore-values.md) "Additive weights"); S1 and S2's skeletons now use it, so the D1 reference and the corpus were remade.
+
 ## Where performance stands (the owner's Ep205 route, the 16 GB Mac in swap; [perf](../areas/perf.md))
 
 - Memory: the leaks of the playtests are fixed (the Enlighten duster buffers, closed scenes' pipelines, memos and clips, the autosave's bundle copies, unread material data, released GPU buffers waiting for finalizers, other scenes' cooked pools); footprint median ~4.9–5.1 GB and peak 7.3–8.0 against 5.2–5.3 and 8.6–8.7 before the last round, 33 GB before the first. The run trace logs memory once a second.
@@ -40,8 +45,3 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - A hand check of mouse aiming, and a physical-pad check, on the owner's machines.
 - Decided 2026-11-23, recorded here so they aren't asked again: the private repo stays local for now (no GitHub remote); the Windows VMs' password is left as it is (the VMs listen on the workstation's localhost only); VM 1 and VM 3 are already gone, VM 2 (the Windows build VM) stays.
-
-## Small follow-ups from the owner's decisions (2026-11-23)
-
-- S2's reticle: the exe's verb-gap behaviour ships; "keep the selection in verb gaps" becomes a player option, off by default ([decisions](decisions.md)).
-- S1's additive animation weights: trace GameApp.exe's additive blend; if it is S2's slerp, switch S1 and rebaseline the corpus and D1, else record it as a per-exe rule.
