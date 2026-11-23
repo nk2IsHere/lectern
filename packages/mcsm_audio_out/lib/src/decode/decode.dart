@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:mcsm_pcm/mcsm_pcm.dart';
 
-import 'native.dart';
+import '../native.dart';
 
 /// Decodes a slice audio file (`.mp3` voice, `.ogg` bank sample) into memory.
 /// A missing or undecodable file is a [FormatException] naming it.

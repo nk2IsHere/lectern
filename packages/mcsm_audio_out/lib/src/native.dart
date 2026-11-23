@@ -1,5 +1,5 @@
-// The package's one native library (native/mixer: the decoders, cache and
-// streams live with the mixer, which reads the cache directly).
+// The decoders, the decoded-audio cache, streams and the output ring, in the
+// package's one native library (native/mixer).
 @ffi.DefaultAsset('package:mcsm_audio_out/src/mixer/native.dart')
 library;
 
@@ -184,3 +184,53 @@ external void pcmClear();
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<ffi.Int64>)>(symbol: 'mcsm_pcm_stats')
 external void pcmStats(ffi.Pointer<ffi.Int64> out);
+
+/// The Dart mixer's output ring into the device (native/mixer/src/push.rs).
+final class NativePushStream extends ffi.Opaque {}
+
+@ffi.Native<ffi.Pointer<NativePushStream> Function(ffi.Pointer<ffi.Int32>)>(
+  symbol: 'mcsm_push_start',
+)
+external ffi.Pointer<NativePushStream> pushStart(ffi.Pointer<ffi.Int32> err);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<NativePushStream>)>(
+  symbol: 'mcsm_push_destroy',
+)
+external void pushDestroy(ffi.Pointer<NativePushStream> s);
+
+@ffi.Native<
+  ffi.Int64 Function(
+    ffi.Pointer<NativePushStream>,
+    ffi.Pointer<ffi.Float>,
+    ffi.Int64,
+  )
+>(symbol: 'mcsm_push_pcm', isLeaf: true)
+external int pushPcm(
+  ffi.Pointer<NativePushStream> s,
+  ffi.Pointer<ffi.Float> pcm,
+  int frames,
+);
+
+@ffi.Native<ffi.Int64 Function(ffi.Pointer<NativePushStream>)>(
+  symbol: 'mcsm_push_consumed',
+  isLeaf: true,
+)
+external int pushConsumed(ffi.Pointer<NativePushStream> s);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<NativePushStream>, ffi.Int32)>(
+  symbol: 'mcsm_push_set_paused',
+  isLeaf: true,
+)
+external void pushSetPaused(ffi.Pointer<NativePushStream> s, int paused);
+
+@ffi.Native<ffi.Void Function(ffi.Pointer<NativePushStream>, ffi.Int32)>(
+  symbol: 'mcsm_push_set_muted',
+  isLeaf: true,
+)
+external void pushSetMuted(ffi.Pointer<NativePushStream> s, int muted);
+
+@ffi.Native<ffi.Int64 Function(ffi.Pointer<NativePushStream>)>(
+  symbol: 'mcsm_push_underruns',
+  isLeaf: true,
+)
+external int pushUnderruns(ffi.Pointer<NativePushStream> s);

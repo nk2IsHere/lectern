@@ -5,7 +5,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:mcsm_pcm/mcsm_pcm.dart';
 
-import 'native.dart';
+import '../native.dart';
 
 /// A waveform FMOD streams (WAIB loading mode 2), decoded incrementally by the native feeder:
 /// opening decodes only a head, and reads copy decoded frames (silence where

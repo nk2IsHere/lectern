@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:mcsm_pcm/mcsm_pcm.dart';
 
-import 'native.dart';
+import '../native.dart';
 
 /// The process-wide decoded-audio cache (native/mixer/src/decode/cache.rs):
 /// whole-file decodes of in-memory bank

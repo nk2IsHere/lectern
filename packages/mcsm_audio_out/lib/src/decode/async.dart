@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:mcsm_pcm/mcsm_pcm.dart';
 
-import 'native.dart';
+import '../native.dart';
 
 /// A waveform FMOD keeps in memory, decoded whole on the native worker
 /// thread: until [ready]

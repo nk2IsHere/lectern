@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
-import 'mixer/native.dart';
+import 'native.dart';
 
 /// The Dart mixer's real-time output (`--mixer=dart`): rendered PCM (f32
 /// 48 kHz interleaved stereo) pushed into a ring the system's default
