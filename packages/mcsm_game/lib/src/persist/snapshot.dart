@@ -7,6 +7,8 @@ import 'dart:typed_data';
 import 'package:mcsm_flow/mcsm_flow.dart' hide f32, hex64;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:prismarine_replay/prismarine_replay.dart'
+    show SnapshotTail, writeSnapshotTail;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../api/chores.dart' show ControllerWait;
@@ -262,13 +264,7 @@ extension GameSessionSnapshots on GameSession {
     w.finish();
     // A host object read later, after the reader's host makes it (the
     // audio bridge): its own section.
-    w.boolean(tail != null);
-    if (tail != null) {
-      w
-        ..known(tail)
-        ..fillKnown(tail)
-        ..finish();
-    }
+    writeSnapshotTail(w, tail);
     // The reverse indexes hold every chore and clip the slice let go but
     // the collector has not taken yet: kept to the next write, they would
     // hold them for good (rebuilt from the same still-live objects).
@@ -341,38 +337,7 @@ extension GameSessionSnapshots on GameSession {
     r.finish();
     luaRestoreCounters((nextId, randSeed));
     GameAgent.nextSerial = serial;
-    return SnapshotTail._(r);
-  }
-}
-
-/// What follows a snapshot's game section: the host object written last
-/// (the audio bridge), read once the reader's host has made its own.
-class SnapshotTail {
-  SnapshotTail._(this._r);
-  final SnapReader _r;
-  bool _done = false;
-
-  /// Whether the snapshot holds the host object's state.
-  bool get hasTail {
-    _peek ??= _r.boolean();
-    return _peek!;
-  }
-
-  bool? _peek;
-
-  /// Reads the host object's state into [tail] ([env]: what its codecs
-  /// read from the reader). False when the snapshot has none.
-  bool read(Object tail, {Map<Object, Object?> env = const {}}) {
-    if (_done) throw StateError('the tail was read');
-    _done = true;
-    if (!hasTail) return false;
-    _r.env.addAll(env);
-    _r
-      ..known(tail)
-      ..fillKnown(tail)
-      ..finish();
-    if (!_r.atEnd) throw SnapError('snapshot has bytes left over');
-    return true;
+    return SnapshotTail(r);
   }
 }
 

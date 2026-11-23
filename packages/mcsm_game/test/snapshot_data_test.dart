@@ -124,12 +124,12 @@ void main() {
       (950, 950.0),
       (1500, 1500.0),
     ]) {
-      writeSnapshotFileSync('${dir.path}/${snapshotFileName(frames)}', {
-        'format': snapshotFileFormat,
+      gameSnapshots.writeSync('${dir.path}/${snapshotFileName(frames)}', {
+        'format': gameSnapshots.name,
         'version': gameSnapshotVersion,
         'frames': frames,
         'time': t,
-        'routeHash': snapshotHashText(frames == 5 ? -0x123456789abcdef : 1),
+        'routeHash': routeHashText(frames == 5 ? -0x123456789abcdef : 1),
         'logLines': 0,
         'logKept': 0,
       }, body);
@@ -141,7 +141,7 @@ void main() {
     expect(all.first.routeHash, -0x123456789abcdef);
     expect(all[1].routeHash, 1);
     // The last 600 s stay; before that the latest of each 300 s.
-    pruneSnapshots(dir.path, now: 1500);
+    gameSnapshots.prune(dir.path, now: 1500);
     expect(
       [for (final s in GameSnapshot.list(dir.path)) s.frames],
       [250, 950, 1500],

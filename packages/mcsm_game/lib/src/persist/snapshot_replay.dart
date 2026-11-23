@@ -1,11 +1,18 @@
 // A route replay that starts from a snapshot when one fits, and a headless
 // replay's own snapshot writing.
+import 'package:mcsm_audio/mcsm_audio.dart' show AudioBridge;
+import 'package:prismarine_replay/prismarine_replay.dart'
+    as replay
+    show ReplaySnapshots;
+import 'package:prismarine_replay/prismarine_replay.dart'
+    show SnapshotSchedule, SnapshotTail;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../session/session.dart';
 import 'recording.dart';
 import 'snapshot.dart';
 import 'snapshot_file.dart';
+import 'snapshot_shadow.dart';
 
 /// How a replay started: its game, the snapshot it was restored from (null:
 /// booted from the route's start) and the snapshot's tail (the audio
@@ -64,60 +71,51 @@ ReplayStart openReplay(
 }
 
 /// A headless replay's snapshot writer: after each frame, asks the
-/// schedule and writes into [dir] (synchronously), pruning as a run does.
+/// schedule and writes into [dir] (synchronously), pruning as a run does
+/// (prismarine_replay's [replay.ReplaySnapshots] on a [GameReplaySim]).
 class ReplaySnapshots {
   ReplaySnapshots(
-    this.dir,
-    this.route, {
+    String dir,
+    InputReplay route, {
     SnapshotSchedule? schedule,
     SnapRegistry? registry,
-    this.prune = true,
-    this.log,
-  }) : schedule = schedule ?? SnapshotSchedule.fromEnvironment(),
-       _registry = registry ?? gameSnapRegistry();
+    bool prune = true,
+    void Function(String)? log,
+  }) : _w = replay.ReplaySnapshots(
+         GameReplay(registry: registry ?? gameSnapRegistry()),
+         dir,
+         route,
+         schedule: schedule,
+         prune: prune,
+         log: log,
+       );
 
-  final String dir;
-  final InputReplay route;
-  final SnapshotSchedule schedule;
+  final replay.ReplaySnapshots<GameReplaySim, InputReplay> _w;
+  GameReplaySim? _sim;
+
+  String get dir => _w.dir;
+  InputReplay get route => _w.route;
+  SnapshotSchedule get schedule => _w.schedule;
 
   /// Whether old snapshots are pruned as a run prunes them (a check that
   /// replays from each keeps them all).
-  final bool prune;
-  final void Function(String)? log;
-  final SnapRegistry _registry;
+  bool get prune => _w.prune;
 
   /// Each snapshot written: its path, write time (ms) and body size.
-  final written = <(String, double, int)>[];
+  List<(String, double, int)> get written => _w.written;
+
+  GameReplaySim _simOf(GameSession g, Object? tail) {
+    final s = _sim != null && identical(_sim!.game, g)
+        ? _sim!
+        : _sim = GameReplaySim(g);
+    return s..bridge = tail as AudioBridge?;
+  }
 
   /// Writes a snapshot of [g] when one is due (after this frame).
-  void afterFrame(GameSession g, {Object? tail}) {
-    final why = schedule.due(g);
-    if (why == null) return;
-    take(g, why: why, tail: tail);
-  }
+  void afterFrame(GameSession g, {Object? tail}) =>
+      _w.afterFrame(_simOf(g, tail));
 
   /// Writes a snapshot of [g] now.
-  void take(GameSession g, {String why = 'asked', Object? tail}) {
-    schedule.taken(g);
-    final sw = Stopwatch()..start();
-    final body = g.writeSnapshot(_registry, tail: tail);
-    final ms = sw.elapsedMicroseconds / 1000;
-    final frames = route.played;
-    final header = snapshotHeader(
-      g,
-      frames: frames,
-      routeHash: route.hashAt(frames),
-      bodyBytes: body.length,
-      writeMs: ms,
-      reason: why,
-    );
-    final path = '$dir/${snapshotFileName(frames)}';
-    writeSnapshotFileSync(path, header, body);
-    written.add((path, ms, body.length));
-    if (prune) pruneSnapshots(dir, now: g.runtime.time);
-    log?.call(
-      'snapshot ($why): t ${g.runtime.time.toStringAsFixed(3)}, '
-      '${snapshotSize(body.length)} in ${ms.toStringAsFixed(1)} ms',
-    );
-  }
+  void take(GameSession g, {String why = 'asked', Object? tail}) =>
+      _w.take(_simOf(g, tail), why: why);
 }

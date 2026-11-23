@@ -683,6 +683,9 @@ class SimHost {
   GameSnapshot? restored;
   String? _snapshotDir;
   final _schedule = SnapshotSchedule.fromEnvironment();
+
+  /// The game as the schedule reads it.
+  late final _scheduled = GameReplaySim(game);
   bool _snapshotFailed = false;
 
   /// The codecs a player snapshot needs (the game's and the audio
@@ -691,16 +694,16 @@ class SimHost {
 
   void _snapshotsTo(String dir) {
     _snapshotDir = dir;
-    _schedule.taken(game);
+    _schedule.taken(_scheduled);
   }
 
   /// Writes a snapshot when the schedule says one is due (a capture: it
   /// waits for every frame anyway; real time writes through the shadow).
   void snapshotIfDue() {
     if (_snapshotDir == null || _snapshotFailed) return;
-    final why = _schedule.due(game);
+    final why = _schedule.due(_scheduled);
     if (why == null) return;
-    _schedule.taken(game);
+    _schedule.taken(_scheduled);
     final sw = Stopwatch()..start();
     final Uint8List body;
     try {
@@ -729,7 +732,7 @@ class SimHost {
     );
     final path = '$_snapshotDir/${snapshotFileName(frames)}';
     final t = game.runtime.time;
-    writeSnapshotFile(path, header, body, pruneAt: t).then(
+    gameSnapshots.write(path, header, body, pruneAt: t).then(
       (size) => _log(
         'snapshot ($why) at ${t.toStringAsFixed(2)} s: '
         '${snapshotSize(body.length)} → ${snapshotSize(size)} on disk, '
@@ -822,7 +825,7 @@ class SimHost {
     }
   }
 
-  SnapshotShadow? _shadow;
+  ShadowProcess? _shadow;
   bool _shadowStarting = false;
   final _shadowLines = <String>[];
 
@@ -837,7 +840,7 @@ class SimHost {
         _shadowLines.add(l);
       }
     };
-    SnapshotShadow.start(
+    startSnapshotShadow(
       config: {
         'slice': args.slice,
         'dir': dir,

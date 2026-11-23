@@ -2,6 +2,9 @@
 /// scenes, the engine API and the frame (pure Dart over mcsm_lua).
 library;
 
+export 'package:prismarine_replay/prismarine_replay.dart'
+    hide HostChange, ReplaySnapshots, ReplayStart, openReplay;
+
 export 'src/api/dialog.dart';
 export 'src/api/lifecycle.dart';
 export 'src/api/math.dart';
