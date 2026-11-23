@@ -14,6 +14,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - The owner's playtest of S2's Ep203–205 (2026-11-21/22, 127 notes) and the fix phase that followed ("phase 0") are closed: every note is fixed, proven faithful (a quirk in [docs/quirks](../quirks/README.md)), or recorded as an open item in its area doc; the owner's wishes went to the private wishlist.
 - Along the way: an S1 regression sweep of all eight episodes against GameApp.exe at a fixed 1/30 s (render-to-texture views, camera Exclude Agents, Render 3D Alpha, stage duplicates, screen overlays, the glow mask's MAX blend, the texture light keys restored); Ep201's unplayed parts played against the exe (branch table 33 runs).
 - prismarine, the toolkit at `~/Desktop/prismarine`, holds every generic part of mcsm. All migration steps of its split design are merged, and mcsm uses prismarine through a pin. D1 stayed byte-identical at every step.
+- Audio runs on prismarine's audio engine (`prismarine_audio`, `prismarine_audio_out`); mcsm keeps the FMOD bank adapter and the Telltale bridge in `mcsm_audio` and has no mixer crate of its own ([audio](../areas/audio.md)). The parity sets stayed bit-identical.
 
 ## Live data
 
