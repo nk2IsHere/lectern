@@ -13,7 +13,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - `third_party/flutter_engine` — the engine patches (`patches/`), `build.sh` (macOS), `linux.sh`, `windows.ps1`, `fetch.sh`/`fetch.ps1` and `RELEASE` (the current release tag); its `README.md` is the reference for building, fetching and publishing.
 - `tools/gpu_smoke` — checks that Flutter GPU works on an engine and platform (draws, readback, viewport arrays, MRT, instancing, and S2's additions: large uniform blocks, storage buffers, array and 3D textures, texture views, the added formats, multisampled depth reads, compute); `tool/s2_bundle.sh` builds its S2 shaders with the engine's impellerc first.
 - `apps/mcsm_player/{macos,linux,windows}` — the runners.
-- `tools/toolchain/prismarine.sh` — the pin of prismarine, the toolkit repository that holds `prismarine_kept`, `prismarine_snap`, `prismarine_math`, `prismarine_jobs`, `prismarine_cargo` and `prismarine_pad`, the lints and the machine locks.
+- `tools/toolchain/prismarine.sh` — the pin of prismarine, the toolkit repository that holds `prismarine_kept`, `prismarine_snap`, `prismarine_math`, `prismarine_jobs`, `prismarine_cargo`, `prismarine_pad` and `prismarine_frame`, the lints and the machine locks.
 
 ## How it works
 
@@ -63,7 +63,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - The URL has no account in it. Each machine maps it to a real repository in its global git config with `prismarine.sh map <source>`.
 - The Mac maps it to its local prismarine repository. The workstation maps it to the private GitHub repository. The corpus container maps it to the bare repo `$MCSM_WS_ROOT/corpus/prismarine.git`, which `corpus_ws.sh` fills with the pinned commit through `prismarine.sh ship`.
 - `prismarine.sh pin <commit>` moves the pin in every pubspec. Then `dart pub get` at the root and `flutter pub get` in `packages/mcsm_look_scene` update the tracked lock files.
-- `prismarine.sh link <checkout>` writes a gitignored `pubspec_overrides.yaml` into every resolution root for work across both repositories. The build mirror follows it. The tracked lock files then hold local paths. `prismarine.sh unlink` and pub get restore them before a commit.
+- `prismarine.sh link <checkout>` writes a gitignored `pubspec_overrides.yaml` into every resolution root for work across both repositories, with the pubspec's own overrides after prismarine's. The build mirror follows it. The tracked lock files then hold local paths. `prismarine.sh unlink` and pub get restore them before a commit.
 - mcsm pins only a prismarine commit that is in prismarine's `main`. `prismarine.sh check` fails unless the pin is in the `main` of the mapped source and pub resolved the tree to it, without a link. The land gate runs it.
 - `tools/lint` depends on `prismarine_lint`, the lints in prismarine's `tools/lint`, at the same pin. `dart tools/lint/lint.dart <lint>` runs one of them with mcsm's settings ([testing](testing.md) "Code checks").
 - The heavy-job and measure locks of a machine are prismarine's `tools/machine/heavy.sh` and `measure.sh`, shared by both repositories. The coordinator's `heavy.sh` and `measure.sh` call them. The Wine and VM locks stay in mcsm.
