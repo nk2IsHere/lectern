@@ -26,9 +26,10 @@ The port keeps these behind `ChoreEngine.minecraft2` and the S2 session's style 
 - The walk follows the list as it grows: a chore the resumed thread plays is appended and reached in the same walk, which clears its fresh flag, so it advances from the next frame on, a frame earlier than a walk over the list as it was.
   `DialogChoices.lua`'s timer (`ui_dialog_timer`, played after `ChorePlayAndWait(ui_dialog_mouseShow)` returns) reaches its length, and the timed-out choice its default, one frame before such a walk would. [ORACLE2 ep201 Treasure Room, the first choice's timeout]
 
-## Additive weights [ORACLE2 ep201 Treasure Room Intro, cam_cutsceneChore]
+## Additive weights [ORACLE2 ep201 Treasure Room Intro, cam_cutsceneChore] [EXE2 0x14038e6f0, 0x14068bced]
 
-- An additive rotation at weight w is slerp(identity, q, w) by the slerp's own formula, q·sin(wθ)/sin θ plus the identity's share (θ the half-angle of q), not by axis and angle.
+- An additive rotation at weight w is slerp(identity, q, w) by the slerp's own formula, q·sin(wθ)/sin θ plus the identity's share (θ the half-angle of q), not by axis and angle; skeleton bones (the skeleton keys' additive apply calls the slerp 0x14038e6f0 at 0x14068bced) and movers alike, as in GameApp.exe ([chore-values](../telltale/chore-values.md) "Additive weights"). [EXE2 0x14038e6f0, 0x14068bced]
+- Within 1e-6 of the identity (1 − dot, taken in double) the slerp lerps, with shares 1 − w and w. [EXE2 0x14038e6f0]
 - The camera's drift (`adv_everywhere_camDriftMoCap.chore`, `cam_cutscene_driftMocap_add.anm` at contribution 0.1) shows it: the exe's camera rotation is the cutscene key's (the S1 Catmull-Rom rules of [chore-values](../telltale/chore-values.md)) times slerp(identity, drift, 0.1), with the drift sampled at the cutscene chore's time less a frame, within 1e-9 over cs_Enter_1 3.17–4.17 s.
 - The nested chore's mix scales the drift by 0.1 and the camera's mix takes that at weight 1; through axis and angle that second step divides a tiny vector by √(1 − w²) of a float32 w and swung the drift's size by ±20 % in five-frame steps.
 

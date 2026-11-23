@@ -94,6 +94,21 @@ The top byte of a value's `mFlags` is its kind, and the kind routes the value to
 - A sample is 40 bytes in memory (time +0, recip +4, `DCArray<Transform>` +8, `DCArray<int>` tangents +0x18); `mRecipTimeToNextSample` is 1/(next.time − time) when that is > 1e-4, 0 otherwise, and 1 on the last sample (0x83c280). [EXE 0x83c280] [LOCAL every S1 chore SkeletonPoseValue agrees]
 - Bones the agent's skeleton lacks are skipped. [EXE 0x83c37c]
 
+### Additive weights [EXE 0x675830, 0x843050, 0x83c310, 0x9245ca]
+
+- An additive rotation q at weight w becomes slerp(identity, q, w) by the slerp's own formula, as in Minecraft2.exe ([s2/chores](../s2/chores.md) "Additive weights"): 0x675830(out, a, b, t) is `Quaternion::Slerp` 0x675b10's body as a static function, called with a = the identity (0, 0, 0, 1) at 0xd894c4. [EXE 0x675830, 0x675b10, 0xd894c4]
+  - dot = a·b; when dot < 0 it negates b and dot.
+  - When 1 − dot > 1e-6 (float): θ = acosf(dot), and the shares are sinf((1 − t)θ)/sinf θ and sinf(tθ)/sinf θ.
+  - Otherwise the shares are 1 − t and t (a lerp).
+  - The result is a·share₀ + b·share₁, not renormalised.
+- So a rotation whose float w is exactly 1 keeps its size at weight 1 and goes at weight 0. Axis and angle (acos of w) turn it into the identity at every weight. [EXE 0x675830]
+- Callers:
+  - the compressed skeleton keys' additive apply (0x843050, from 0x843910 by way of 0x84467d) scales each bone's T by its weight and its rotation by 0x675830 at 0x84315b, with no normalisation first; [EXE 0x843050, 0x84315b, 0x84467d]
+  - the keyed values' per-bone apply (0x83c310) normalises q first (below) and calls it at 0x83c46a; [EXE 0x83c310, 0x83c46a]
+  - the Transform mixer calls it at 0x9245ca for an additive entry under weight 0.99999. [EXE 0x9245ca]
+- At run time it is that formula: of 2,000 calls from the identity stepped at 1/30 s in the treehouse (1,937 from the skeleton keys' apply, 63 from 0x5be1b0), the slerp formula with the lerp gives the exe's result within 4 float ulps every time (1,721 exactly), where axis and angle is off by more than 4 ulps on 1,323, by up to 5.2e-4 rad, all 715 rotations whose float w is 1 among them. [ORACLE ep101 Forest Treehouse, treeHouse_blocker 4–8 s, gdb at 0x675830: `data/evidence/ownerdec/s1slerp`, `research/2026-11-23/s1slerp`]
+- In D1's 40 s the two forms differ by more than 1e-6 rad on 1.15M of the port's 2.34M skeleton additive rotations at weight 1 (by up to 0.0012 rad) and on 216k of 404k at other weights; in the frames that moves edges by up to a pixel in close-ups. [LOCAL D1, `data/evidence/ownerdec/sbs`]
+
 ### Zero rotations in additive clips [EXE 0x83c310, 0x675830]
 
 - Before its slerp from the identity (0x675830), 0x83c310 makes a rotation with |q|² − 1e-20 < 0 into (0, 0, 0, 1). [EXE 0x83c310, 0x675830]
