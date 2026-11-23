@@ -1,5 +1,4 @@
 // Agent creation, destruction and liveness.
-import 'package:mcsm_chore/mcsm_chore.dart' show lowerName;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
@@ -100,9 +99,7 @@ void bindLifecycleApi(LuaContext ctx) {
     final isLight =
         !isCamera && lightProps != null && prop.isOrInherits(lightProps);
     final lower = name.toLowerCase();
-    final info = scene.agentData
-        .where((d) => lowerName(d.name) == lower)
-        .firstOrNull;
+    final info = scene.agentData.where((d) => d.nameLower == lower).firstOrNull;
     final live = scene.agents
         .where((a) => a.alive && a.nameLower == lower)
         .firstOrNull;

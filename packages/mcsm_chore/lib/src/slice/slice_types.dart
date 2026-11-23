@@ -42,6 +42,11 @@ class SliceAgent {
 
   final String name, kind;
 
+  /// [name] lower-cased, made once: the game's lookups by name scan a
+  /// scene's entries (AgentCreate per agent of an open: ~1,000 entries
+  /// each, lower-cased per look).
+  late final String nameLower = name.toLowerCase();
+
   /// The scene this entry belongs to (`json['scene']`); null for the main
   /// scene of a single-scene slice. Agents are (name, scene) as in the exe
   /// (runtime props keyed `<agent>:<scene>`; see

@@ -215,7 +215,7 @@ void bindSceneApi(LuaContext ctx) {
     final name = L.arg(1);
     final lower = name is String ? name.toLowerCase() : null;
     for (final a in sc.agents) {
-      if (lower != null ? a.nameLower == lower : symbolOfLua(a.name) == crc) {
+      if (lower != null ? a.nameLower == lower : a.nameSymbol == crc) {
         return a;
       }
     }
@@ -258,7 +258,7 @@ void bindSceneApi(LuaContext ctx) {
     final low = name?.toLowerCase();
     final entry = sc == null || sc.active || low == null
         ? null
-        : sc.agentData.where((d) => d.name.toLowerCase() == low).firstOrNull;
+        : sc.agentData.where((d) => d.nameLower == low).firstOrNull;
     if (entry == null) {
       L.push(null);
       return 1;
@@ -395,7 +395,7 @@ GameAgent? _findBySymbol(GameSession s, Object? arg, int crc) {
   if (arg is String) return s.scenes.findAgent(arg);
   for (final sc in s.scenes.active) {
     for (final a in sc.agents) {
-      if (symbolOfLua(a.name) == crc) return a;
+      if (a.nameSymbol == crc) return a;
     }
   }
   return null;

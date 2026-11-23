@@ -76,6 +76,10 @@ class GameAgent {
   /// [name] lower-cased (made once: the scans that compare names case-
   /// insensitively run per agent of a scene, e.g. at each scene's setup).
   late final String nameLower = name.toLowerCase();
+
+  /// [name]'s Symbol (made once: a lookup by Symbol, `AgentFindInScene`
+  /// with a Symbol, hashed every agent of the scene per call).
+  late final int nameSymbol = symbolOfLua(name);
   bool alive = true;
 
   /// [selectableBox]'s last answer: the props set, its deep version then,

@@ -455,9 +455,8 @@ void bindTransformApi(LuaContext ctx) {
       f32(L.toNumber(4) ?? 0),
       f32(L.toNumber(5) ?? 0),
     );
-    final entry = scene?.agentData
-        .where((d) => d.name.toLowerCase() == name.toLowerCase())
-        .firstOrNull;
+    final low = name.toLowerCase();
+    final entry = scene?.agentData.where((d) => d.nameLower == low).firstOrNull;
     if (entry != null) {
       final sp = s.runtime.agentSceneSet(name, entry: entry);
       final cur = sp.get(_location)?.value;

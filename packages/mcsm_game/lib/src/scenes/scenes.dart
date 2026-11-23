@@ -8,6 +8,7 @@ import 'package:mcsm_snap/mcsm_snap.dart';
 import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
 
 import '../api/selectable.dart' show PlacedBox;
+import '../lua/objects.dart' show symbolOfLua;
 import '../util/math3d.dart';
 import '../walk/footsteps.dart' show Footsteps2;
 
@@ -244,7 +245,7 @@ class SceneManager {
 
   Iterable<SliceAgent> _agentsOf(String scene, List<SliceAgent> list) {
     final lower = scene.toLowerCase();
-    final self = list.where((a) => lowerName(a.name) == lower);
+    final self = list.where((a) => a.nameLower == lower);
     return [
       ...self,
       for (final a in list)
