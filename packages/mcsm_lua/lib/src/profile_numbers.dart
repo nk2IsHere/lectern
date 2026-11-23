@@ -3,11 +3,9 @@
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import 'config.dart';
+import 'package:prismarine_lua/prismarine_lua.dart';
 import 'crt_ucrt.dart';
-import 'number.dart';
 import 'profile.dart';
-import 'vm.dart' show TM, arithSingle;
 
 /// `lua_number2str`: C `"%.14g"` in the C runtime of [p].
 String numberToString(double n, LuaProfile p) => p.runtime.numberToString(n);

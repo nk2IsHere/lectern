@@ -14,7 +14,7 @@
     "packages/mcsm_game": {
       "season-name": 16
     },
-    "packages/mcsm_lua_native": {
+    "packages/mcsm_lua": {
       "season-name": 5
     },
     "packages/telltale": {

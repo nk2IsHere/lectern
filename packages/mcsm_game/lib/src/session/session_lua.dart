@@ -21,7 +21,7 @@ class LuaContext {
         'the Lua exe profile',
       ),
       host: session.luaHost,
-      compiler: const NativeLuaCompiler(),
+      compiler: const NativeLuaCompiler(mode: LuaNumberMode.float32),
       rng: session.rng,
     );
     sm = ScriptManager(

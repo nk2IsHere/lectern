@@ -10,6 +10,11 @@ dependencies:
     path: ../mcsm_audio
   mcsm_math:
     path: ../mcsm_math
+  prismarine_lua_native:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_lua_native
+      ref: 59fc14ce7797774695ffd2bbbd0aa45c51d0ba13
   prismarine_math:
     git:
       url: https://prismarine.invalid/prismarine.git
@@ -38,8 +43,6 @@ dependencies:
       ref: 59fc14ce7797774695ffd2bbbd0aa45c51d0ba13
   mcsm_lua:
     path: ../mcsm_lua
-  mcsm_lua_native:
-    path: ../mcsm_lua_native
   mcsm_look:
     path: ../mcsm_look
   mcsm_particles:

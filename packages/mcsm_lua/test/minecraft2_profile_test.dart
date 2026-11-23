@@ -3,7 +3,7 @@ import 'package:test/test.dart';
 
 /// Minecraft2.exe's Lua (docs/formats/s2/lua.md): the engine's patches as in
 /// GameApp.exe, on an x64 build with the VS2015 UCRT. The probe against the
-/// exe itself is mcsm_lua_native's s2_profile_test; these pin the parts by
+/// exe itself is test/native/s2_profile_test; these pin the parts by
 /// calling the libraries directly.
 void main() {
   late LuaVm vm;

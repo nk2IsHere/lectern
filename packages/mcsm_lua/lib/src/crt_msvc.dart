@@ -3,7 +3,7 @@
 
 import 'dart:typed_data';
 
-import 'runtime.dart';
+import 'package:prismarine_lua/prismarine_lua.dart';
 
 final _bits = ByteData(8);
 

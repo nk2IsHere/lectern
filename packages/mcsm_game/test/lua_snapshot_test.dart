@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart';
-import 'package:mcsm_lua_native/mcsm_lua_native.dart';
+import 'package:prismarine_lua_native/prismarine_lua_native.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:test/test.dart';
 
@@ -63,7 +63,7 @@ end
 (LuaVm, List<LuaObject>) _vm() => luaWithBoot(
   () => LuaVm(
     config: LuaProfile.gameApp,
-    compiler: const NativeLuaCompiler(),
+    compiler: const NativeLuaCompiler(mode: LuaNumberMode.float32),
     rng: LuaRng(),
   ),
 );

@@ -4,8 +4,8 @@ library;
 import 'dart:io';
 
 import 'package:mcsm_lua/mcsm_lua.dart';
-import 'package:test/test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
 
 /// Shipped game bytecode run under a recording stub API, in the reference
 /// oracle and in mcsm_lua: the traces must be identical. Inputs (decrypted

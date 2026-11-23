@@ -3,8 +3,6 @@
 # relative to the repository root.
 code_roots: [packages/, apps/, tools/]
 vendored_files:
-  # Stock Lua 5.2.3's luaconf.h with the exe's number configuration.
-  - packages/mcsm_lua_native/src/luaconf.h
   # The engine GLSL of S1's programs, flutter_scene 0.24.3's files (shaders/scene/LICENSE).
   - packages/mcsm_look_scene/shaders/scene/depth_bias.glsl
   - packages/mcsm_look_scene/shaders/scene/flutter_scene_fullscreen.vert

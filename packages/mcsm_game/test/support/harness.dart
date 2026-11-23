@@ -5,11 +5,14 @@ import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
-import 'package:mcsm_lua_native/mcsm_lua_native.dart';
+import 'package:prismarine_lua_native/prismarine_lua_native.dart';
 
 class Harness {
   Harness({LuaProfile profile = LuaProfile.gameApp}) {
-    vm = LuaVm(config: profile, compiler: const NativeLuaCompiler());
+    vm = LuaVm(
+      config: profile,
+      compiler: const NativeLuaCompiler(mode: LuaNumberMode.float32),
+    );
     sm = ScriptManager(
       vm,
       frameNumber: () => frame,

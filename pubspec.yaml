@@ -11,7 +11,6 @@ workspace:
   - packages/mcsm_audio
   - packages/mcsm_look
   - packages/mcsm_lua
-  - packages/mcsm_lua_native
   - packages/mcsm_flow
   - packages/mcsm_game
   - packages/mcsm_particles

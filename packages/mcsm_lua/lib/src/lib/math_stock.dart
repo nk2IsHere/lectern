@@ -1,8 +1,6 @@
 // The `math.random` of the reference build's profile (LuaProfile.stock).
 
-import '../number.dart';
-import '../state.dart';
-import '../value.dart';
+import 'package:prismarine_lua/prismarine_lua.dart';
 
 /// The oracle's `math.random` uses libc `rand()`, which can't be matched;
 /// this stand-in is a Park–Miller generator (a ruling; tests avoid it).

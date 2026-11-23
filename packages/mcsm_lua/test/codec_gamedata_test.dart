@@ -4,9 +4,9 @@ library;
 import 'dart:io';
 
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:telltale/telltale.dart' as tt;
 import 'package:test/test.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// Every shipped chunk (decrypted copies on the drive, never in the repo)
 /// re-dumps byte-identically, and agrees with telltale's read-only parser.

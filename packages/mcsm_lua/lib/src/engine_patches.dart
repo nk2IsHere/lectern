@@ -2,13 +2,8 @@
 // Minecraft2.exe (docs/formats/telltale/lua-runtime.md, "Environment patches
 // at boot" and "Engine overrides of stock functions"; docs/formats/s2/lua.md).
 
-import 'lib/base.dart' show loadBytes;
+import 'package:prismarine_lua/prismarine_lua.dart';
 import 'profile.dart';
-import 'runtime.dart';
-import 'state.dart';
-import 'table.dart';
-import 'value.dart';
-import 'vm.dart' show equalObj;
 
 /// Applies the engine's patches to the standard libraries of [vm].
 void patchEngineLibs(LuaVm vm) {

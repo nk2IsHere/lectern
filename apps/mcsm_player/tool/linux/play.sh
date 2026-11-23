@@ -61,7 +61,7 @@ fi
 # lose `resolution: workspace` so the app can path-depend on them.
 work=${MCSM_SYNC_WORK:-$MCSM_DATA/work/mcsm-linux}
 dirs=(packages/mcsm_chore packages/mcsm_runtime packages/mcsm_math packages/mcsm_lua
-  packages/mcsm_lua_native packages/mcsm_flow packages/mcsm_game packages/mcsm_slice_scene
+  packages/mcsm_flow packages/mcsm_game packages/mcsm_slice_scene
   packages/mcsm_audio packages/mcsm_audio_out packages/mcsm_enlighten packages/mcsm_look
   packages/mcsm_look_scene packages/mcsm_particles packages/mcsm_paths apps/mcsm_shadow
   apps/mcsm_player)

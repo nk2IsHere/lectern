@@ -6,9 +6,7 @@
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import '../number.dart';
-import '../state.dart';
-import '../table.dart';
+import 'package:prismarine_lua/prismarine_lua.dart';
 
 typedef _F1 = double Function(double);
 

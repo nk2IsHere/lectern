@@ -40,9 +40,8 @@
       "flutter:unawaited_futures": 1
     },
     "packages/mcsm_lua": {
-      "dart:directives_ordering": 5,
-      "dart:prefer_final_locals": 14,
-      "dart:prefer_single_quotes": 2
+      "dart:prefer_final_locals": 3,
+      "dart:prefer_single_quotes": 1
     },
     "packages/mcsm_lua_native": {
       "dart:directives_ordering": 1

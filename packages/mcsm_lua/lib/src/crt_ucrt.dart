@@ -4,9 +4,9 @@
 import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
+import 'package:prismarine_lua/prismarine_lua.dart';
 
 import 'crt_msvc.dart' show msvcLong, msvcPointer, msvcULong;
-import 'runtime.dart';
 
 final _bits = ByteData(8);
 

@@ -22,15 +22,15 @@
       "sdk": 10
     },
     "packages/mcsm_game": {
-      "new": 491,
+      "new": 490,
       "literal": 592,
-      "string": 405,
+      "string": 403,
       "closure": 528,
-      "box": 184,
+      "box": 183,
       "iterate": 258,
       "async": 5,
       "dynamic": 2,
-      "sdk": 154
+      "sdk": 153
     },
     "packages/mcsm_look": {
       "new": 614,
@@ -40,20 +40,6 @@
       "box": 63,
       "iterate": 124,
       "sdk": 46
-    },
-    "packages/mcsm_lua": {
-      "new": 154,
-      "literal": 226,
-      "string": 237,
-      "closure": 102,
-      "box": 110,
-      "iterate": 8,
-      "sdk": 19
-    },
-    "packages/mcsm_lua_native": {
-      "new": 5,
-      "literal": 1,
-      "sdk": 10
     },
     "packages/mcsm_particles": {
       "new": 60,

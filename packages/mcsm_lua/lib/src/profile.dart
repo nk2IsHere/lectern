@@ -1,13 +1,9 @@
-import 'config.dart';
+import 'package:prismarine_lua/prismarine_lua.dart';
 import 'crt_msvc.dart';
 import 'crt_ucrt.dart';
 import 'engine_patches.dart';
-import 'lib/math.dart';
 import 'lib/math_stock.dart';
 import 'lib/math_x64.dart';
-import 'runtime.dart';
-import 'state.dart';
-import 'table.dart';
 
 /// Which Lua build to behave like (docs/formats/telltale/lua-runtime.md,
 /// docs/formats/s2/lua.md).
