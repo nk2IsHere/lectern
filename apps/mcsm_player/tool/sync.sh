@@ -3,7 +3,7 @@
 # image (tools/toolchain/sync.sh). Prints the app's work dir.
 # tools/lint/analysis holds the analysis options every package includes.
 set -e
-root=$(${0:A:h:h:h:h}/tools/toolchain/sync.sh packages/mcsm_chore packages/mcsm_runtime packages/mcsm_lua packages/mcsm_lua_native packages/mcsm_flow packages/mcsm_game packages/mcsm_slice_scene packages/mcsm_math packages/mcsm_audio packages/mcsm_audio_out packages/mcsm_enlighten packages/mcsm_look packages/mcsm_look_scene packages/mcsm_particles packages/mcsm_paths apps/mcsm_shadow tools/lint/analysis third_party/flutter_scene third_party/flutter_gpu apps/mcsm_player)
+root=$(${0:A:h:h:h:h}/tools/toolchain/sync.sh packages/mcsm_chore packages/mcsm_runtime packages/mcsm_lua packages/mcsm_lua_native packages/mcsm_flow packages/mcsm_game packages/mcsm_slice_scene packages/mcsm_math packages/mcsm_pcm packages/mcsm_audio packages/mcsm_audio_out packages/mcsm_enlighten packages/mcsm_look packages/mcsm_look_scene packages/mcsm_particles packages/mcsm_paths apps/mcsm_shadow tools/lint/analysis third_party/flutter_scene third_party/flutter_gpu apps/mcsm_player)
 app=$root/apps/mcsm_player
 # flutter build re-resolves only when the app's own pubspec changes, so a path
 # package's new dependency (mcsm_audio_out → prismarine_cargo) left a stale package

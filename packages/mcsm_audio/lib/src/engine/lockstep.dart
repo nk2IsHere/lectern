@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:mcsm_pcm/mcsm_pcm.dart';
+
 import 'engine.dart';
-import 'wav.dart';
 
 /// Audio in lockstep with the runtime (capture mode): the engine renders up
 /// to the runtime's time, and commands land at their runtime time, exactly.

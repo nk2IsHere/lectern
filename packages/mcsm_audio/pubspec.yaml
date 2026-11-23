@@ -12,6 +12,8 @@ dependencies:
       ref: 65ce78693d7ca8aa1b0760355de444599cb61a3d
   mcsm_runtime:
     path: ../mcsm_runtime
+  mcsm_pcm:
+    path: ../mcsm_pcm
   prismarine_snap:
     git:
       url: https://prismarine.invalid/prismarine.git

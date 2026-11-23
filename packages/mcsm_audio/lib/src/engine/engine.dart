@@ -1,12 +1,13 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_pcm/mcsm_pcm.dart';
+
 import '../events/instance.dart';
 import '../events/model.dart';
 import '../events/player.dart';
 import '../mixer/graph.dart';
 import '../mixer/snapshot.dart';
-import 'pcm_source.dart';
 
 /// What the runtime asks of the audio (sendable to a render isolate).
 sealed class AudioCommand {

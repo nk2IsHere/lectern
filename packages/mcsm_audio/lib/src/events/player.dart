@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
-import '../engine/pcm_source.dart';
+import 'package:mcsm_pcm/mcsm_pcm.dart';
+
 import '../mixer/snapshot.dart';
 import 'instance.dart';
 import 'model.dart';

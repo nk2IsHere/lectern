@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_pcm/mcsm_pcm.dart';
+
 import '../engine/libm.dart' as libm;
-import '../engine/pcm_source.dart';
 import '../mixer/snapshot.dart';
 import '../mixer/strip.dart';
 import 'curve.dart';

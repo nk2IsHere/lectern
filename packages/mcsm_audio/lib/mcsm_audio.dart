@@ -2,15 +2,15 @@
 /// bridge.
 library;
 
+export 'package:mcsm_pcm/mcsm_pcm.dart';
+
 export 'src/bridge/bridge.dart';
 export 'src/engine/clock.dart';
 export 'src/engine/engine.dart';
 export 'src/engine/lockstep.dart';
-export 'src/engine/pcm_source.dart';
 export 'src/engine/prefetch.dart';
 export 'src/engine/session.dart';
 export 'src/engine/slice_audio.dart';
-export 'src/engine/wav.dart';
 export 'src/events/curve.dart' show Curve, PiecewiseMap, dbToGain;
 export 'src/events/instance.dart' show EventInstance, transitionLookahead;
 export 'src/events/model.dart';
