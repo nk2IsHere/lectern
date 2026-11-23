@@ -10,8 +10,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:prismarine_loop/prismarine_loop.dart';
 
-import '../mem_log.dart';
 import 'build_isolate.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';

@@ -18,6 +18,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 import 'package:prismarine_jobs/prismarine_jobs.dart' show threadHasFrameRole;
+import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_snap/prismarine_snap.dart' show SnapRegistry;
 
 import '../app/debug/dump.dart';
@@ -26,7 +27,6 @@ import '../app/debug/game_info.dart';
 import '../app/debug/saves.dart';
 import '../app/launch/args.dart';
 import '../app/launch/season_store.dart';
-import '../app/mem_log.dart';
 import '../app/run_trace.dart' show traceFields;
 import 'audio_preload.dart';
 import 'isolate_sim.dart' show threadCounts, threadCpuNanos;

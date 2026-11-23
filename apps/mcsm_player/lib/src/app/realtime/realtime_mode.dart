@@ -26,6 +26,7 @@ import 'package:mcsm_game/mcsm_game.dart'
     show FocusOp, HostCursorOp, InputReplay, KeyOp, PadOp, PostOp, WindowOp;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
+import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_pad/prismarine_pad.dart' show HostPads, PadDevice;
 import 'package:vector_math/vector_math.dart' show Vector3;
 
@@ -42,17 +43,10 @@ import '../debug/profiler.dart' show FrameProfiler, UiWork;
 import '../debug/review_view.dart';
 import '../debug/saves.dart' show DebugSave, debugSaves;
 import '../debug/window_surface.dart';
-import '../frame_pace.dart';
-import '../gc_pacing.dart';
 import '../launch/args.dart' show InputDevice;
 import '../platform/input_map.dart';
-import '../platform/metal_frames.dart';
-import '../platform/mouse_look.dart';
-import '../platform/mouse_look_mac.dart';
-import '../platform/os_cursor.dart';
 import '../platform/pointer_travel.dart';
 import '../platform/viewport.dart';
-import '../platform/window_focus.dart';
 import '../run_trace.dart';
 import '../session/session.dart';
 import 'frame_log.dart';

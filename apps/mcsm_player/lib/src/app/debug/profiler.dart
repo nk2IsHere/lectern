@@ -13,8 +13,7 @@ import 'package:flutter_gpu/gpu.dart' show GpuMemory;
 
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/pipeline_stalls.dart';
-
-import 'line_writer.dart';
+import 'package:prismarine_loop/prismarine_loop.dart';
 
 /// The acceptance stretches (spec "Budgets").
 const profileWindows = [

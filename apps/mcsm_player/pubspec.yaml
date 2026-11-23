@@ -59,6 +59,11 @@ dependencies:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_jobs
       ref: c0b3a37451fd934bbc00b01e292dc45a06dbd97e
+  prismarine_loop:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_loop
+      ref: c0b3a37451fd934bbc00b01e292dc45a06dbd97e
   prismarine_snap:
     git:
       url: https://prismarine.invalid/prismarine.git
