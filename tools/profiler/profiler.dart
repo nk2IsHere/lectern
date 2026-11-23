@@ -21,6 +21,8 @@ arguments go to the tool. The tools are alloc_flame, alloc_sites, heap_diff,
 heap_owners, heap_report and profile. `--path <tool>` prints the path of the
 Dart file of the tool for dart compile exe with --packages.
 `dart tools/profiler/profiler.dart <tool> --help` prints the usage of a tool.
+heap_owners gets --ours=mcsm,package:flutter_gpu unless the arguments give
+--ours, which groups the heap by the libraries of mcsm and flutter_gpu.
 Their descriptions are in prismarine's docs/areas/profiler.md.''';
 
 Future<void> main(List<String> args) async {
@@ -60,10 +62,15 @@ Future<void> main(List<String> args) async {
     stdout.writeln(script.path);
     exit(0);
   }
+  final toolArgs = [
+    ...rest.skip(1),
+    if (tool == 'heap_owners' && !rest.any((a) => a.startsWith('--ours=')))
+      '--ours=mcsm,package:flutter_gpu',
+  ];
   final p = await Process.start(Platform.resolvedExecutable, [
     '--packages=${packages.toFilePath()}',
     script.path,
-    ...rest.skip(1),
+    ...toolArgs,
   ], mode: ProcessStartMode.inheritStdio);
   exit(await p.exitCode);
 }
