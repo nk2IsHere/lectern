@@ -2,29 +2,19 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_render/prismarine_render.dart';
 
-/// `--plan-replay=<dir> --slice=<slice>`: runs a frame plan (either
-/// builder's, from mcsm_game's `route_plan`) in
-/// `<dir>/plan.json` (blobs in `<dir>/blob/`) on this GPU and writes every
-/// target's first mip and layer as stored to `<dir>/ours/<target>.bin`, for
-/// checking the S2 frame's GPU side pass by pass against the exe's targets
-/// (the research tool replay_plan.py builds a plan from an oracle
-/// capture). With `MCSM_PULLED=<cooked dir>` the G-buffer pass is drawn
-/// in pulled form and the targets go to `<dir>/ours_pulled/`.
-Future<void> runPlanReplay(
+/// Runs the frame plan in `<dir>/plan.json` (blobs in `<dir>/blob/`), of
+/// [format], on [runner] and writes every target's first mip and layer as
+/// stored to `<dir>/<out>/<target>.bin`.
+Future<void> replayPlan(
   String dir,
-  String slice, {
+  FrameRunner runner, {
+  required String format,
+  String out = 'ours',
   required void Function(String) log,
 }) async {
-  // S1's programs are cooked into the slice's `cooked/` (plan_maker.dart).
-  final index =
-      ShaderIndex.load(slice) ??
-      ShaderIndex.load('$slice/cooked') ??
-      (throw StateError('$slice has no shaders/'));
   final blobs = <String, Uint8List>{}, byContent = <String, Uint8List>{};
   final plan = planFromJson(
     jsonDecode(File('$dir/plan.json').readAsStringSync())
@@ -35,22 +25,14 @@ Future<void> runPlanReplay(
       final b = File('$dir/blob/$name').readAsBytesSync();
       return byContent[base64.encode(b)] ??= b;
     }(),
-    format: planFormat,
+    format: format,
   );
   // The plan's blocks are its own, read from its files: never changed.
-  final runner = FrameRunner(Assets(slice, index), sliceShaders)
+  runner
     ..warn = log
     ..keepBlocks = true
     // Its targets are read back after the runs.
     ..keepStores = true;
-  // MCSM_PULLED=<cooked dir>: the G-buffer pass in our renderer's pulled
-  // form (the own-renderer design, R0), its targets to `ours_pulled/`
-  // (`off`, as the player reads it: the plan's records).
-  final cooked = switch (Platform.environment['MCSM_PULLED']) {
-    'off' => null,
-    final c => c,
-  };
-  if (cooked != null) runner.pulled = pulledFrom(cooked);
   // Read-back buffers (an Enlighten duster pass's words) to
   // `<dir>/readback/<name>.bin`, the name's bars as underscores.
   final reads = <Future<void>>[];
@@ -98,8 +80,7 @@ Future<void> runPlanReplay(
   // The read-backs land after the frame's completion, through an image.
   await Future<void>.delayed(const Duration(milliseconds: 500));
   await Future.wait(reads);
-  final out = Directory('$dir/${cooked == null ? 'ours' : 'ours_pulled'}')
-    ..createSync(recursive: true);
+  final outDir = Directory('$dir/$out')..createSync(recursive: true);
   for (final name in plan.targets.keys) {
     final spec = plan.targets[name]!;
     if (spec.samples > 1) continue;
@@ -112,18 +93,18 @@ Future<void> runPlanReplay(
         break;
       }
       final suffix = spec.layers > 1 ? '.L$layer' : '';
-      File('${out.path}/$name$suffix.bin').writeAsBytesSync(bytes);
+      File('${outDir.path}/$name$suffix.bin').writeAsBytesSync(bytes);
       // MCSM_REPLAY_MIP=<m>: that mip of each target that has it too
       // (`<target>[.L<layer>].M<m>.bin`).
       final mip = int.tryParse(Platform.environment['MCSM_REPLAY_MIP'] ?? '');
       if (mip != null && mip > 0 && mip < spec.mips) {
-        File('${out.path}/$name$suffix.M$mip.bin').writeAsBytesSync(
+        File('${outDir.path}/$name$suffix.M$mip.bin').writeAsBytesSync(
           await runner.readTarget(name, mip: mip, layer: layer),
         );
       }
     }
   }
-  log('plan replay: targets in ${out.path}');
+  log('plan replay: targets in ${outDir.path}');
 }
 
 String _ms(double ms) => '${ms.toStringAsFixed(0)} ms';

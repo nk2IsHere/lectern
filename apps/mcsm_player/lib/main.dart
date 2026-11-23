@@ -13,7 +13,7 @@ import 'package:prismarine_scene/prismarine_scene.dart' show FileAssetBundle;
 
 import 'src/app/capture_mode.dart';
 import 'src/app/debug/gpu_pass_log.dart';
-import 'src/app/debug/plan_replay.dart';
+import 'src/app/debug/slice_replay.dart';
 import 'src/app/launch/args.dart';
 import 'src/app/player_host.dart';
 
