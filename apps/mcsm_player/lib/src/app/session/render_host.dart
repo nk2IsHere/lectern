@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
+import 'package:mcsm_audio_out/mcsm_audio_out.dart' show PcmCache;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';

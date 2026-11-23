@@ -6,7 +6,16 @@ part of 'render_host.dart';
 /// warm-up lists more (_Ahead._aheadStep).
 const _aheadListedMax = 1024;
 
-final _mem = MemLog('ui');
+final _mem = MemLog('ui', figures: _pcmFigures);
+
+// alloc-cold: a diagnostics line now and then.
+/// The decoded-audio cache (native) for the memory census.
+String _pcmFigures() {
+  final p = PcmCache.stats();
+  return 'pcm ${p.bytes >> 20} MB (${p.entries} entries, ${p.hits} ready, '
+      '${p.misses} late, ${p.waits} waits ${p.waitMs.toStringAsFixed(0)} ms, '
+      '${p.dropped} dropped)';
+}
 
 extension _Ahead on RenderHost {
   /// The held prediction waiting behind a background warm-up of an open
@@ -216,7 +225,7 @@ extension _Ahead on RenderHost {
     if (!_mem.due) return;
     _log(
       _mem.line(
-        '${MemLog.process}; ${runner.census}; open '
+        '${_mem.process}; ${runner.census}; open '
         '$_open, held ${_slot?.key}, named ${_named.length}, aheadDone '
         '${_aheadDone.length}, switched ${_switched.length}',
       ),

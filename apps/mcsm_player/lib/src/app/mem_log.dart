@@ -1,14 +1,16 @@
 import 'dart:io';
 
-import 'package:mcsm_audio_out/mcsm_audio_out.dart' show PcmCache;
-
 /// `MCSM_MEM_LOG=<seconds>`: each isolate's memory census line that often
 /// (what its caches hold by count), with the wall clock in ms so the
 /// isolates' lines line up (diagnostics).
 final class MemLog {
-  MemLog(this.who);
+  MemLog(this.who, {this.figures});
 
   final String who;
+
+  /// The caller's own figures for the process line, appended after the
+  /// resident set. Null adds nothing.
+  final String Function()? figures;
   static final _period = int.tryParse(
     Platform.environment['MCSM_MEM_LOG'] ?? '',
   );
@@ -26,12 +28,11 @@ final class MemLog {
   }
 
   // alloc-cold: a diagnostics line now and then.
-  /// The process's resident set and the decoded-audio cache (native).
-  static String get process {
-    final p = PcmCache.stats();
-    return 'rss ${ProcessInfo.currentRss >> 20} MB, pcm ${p.bytes >> 20} MB '
-        '(${p.entries} entries, ${p.hits} ready, ${p.misses} late, ${p.waits} '
-        'waits ${p.waitMs.toStringAsFixed(0)} ms, ${p.dropped} dropped)';
+  /// The process's resident set and the caller's [figures].
+  String get process {
+    final rss = 'rss ${ProcessInfo.currentRss >> 20} MB';
+    final f = figures;
+    return f == null ? rss : '$rss, ${f()}';
   }
 
   // alloc-cold: a diagnostics line now and then.
