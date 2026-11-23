@@ -3,11 +3,9 @@
 // the tracer's ring of log lines.
 import 'dart:collection';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:prismarine_kept/prismarine_kept.dart';
 
-import 'profiler.dart';
+import 'frame_samples.dart';
 
 /// A player key while the game has the keyboard: P toggles pause, [ steps
 /// one frame (while paused), 1–8 set the speed to n×. No S1 input map binds
@@ -124,34 +122,42 @@ FrameGroup groupOf(String phase) => switch (phase) {
   _ => FrameGroup.gameOther,
 };
 
-/// One frame's time per group (ms), its raster time, its wall gap to the
-/// next frame and the timed sections it was made of (the graph's hover).
-class FrameSample {
-  /// Per group, by [FrameGroup.index] (0: none).
-  final ms = Float64List(FrameGroup.values.length);
-  double raster = 0;
-  double dt = 0;
+Color groupColor(FrameGroup g) => switch (g) {
+  FrameGroup.input => const Color(0xFF8E44AD),
+  FrameGroup.scenes => const Color(0xFF2980B9),
+  FrameGroup.scripts => const Color(0xFF27AE60),
+  FrameGroup.chores => const Color(0xFF16A085),
+  FrameGroup.gameOther => const Color(0xFF7F8C8D),
+  FrameGroup.audio => const Color(0xFFD35400),
+  FrameGroup.load => const Color(0xFFFF4D8D),
+  FrameGroup.simWait => const Color(0xFF3B4A5C),
+  FrameGroup.particles => const Color(0xFFE67E22),
+  FrameGroup.binding => const Color(0xFFC0392B),
+  FrameGroup.look => const Color(0xFFF1C40F),
+  FrameGroup.uiOther => const Color(0xFF5D6D7E),
+  FrameGroup.sceneUpdate => const Color(0xFF85C1E9),
+  FrameGroup.shadows => const Color(0xFF5B5FD6),
+  FrameGroup.sceneRender => const Color(0xFF48C9B0),
+  FrameGroup.glow => const Color(0xFFF7DC6F),
+  FrameGroup.overlay => const Color(0xFFBB8FCE),
+  FrameGroup.pipelines => const Color(0xFFFF2020),
+  FrameGroup.unaccounted => const Color(0xFFE8E8E8),
+};
 
-  /// The wall time to the next frame's tick (ms; 0 until it starts).
-  double gap = 0;
+/// The frame graph's groups, by [FrameGroup.index].
+final frameGroupStyles = [
+  for (final g in FrameGroup.values) FrameGroupStyle(g.label, groupColor(g)),
+];
 
-  /// The UI tick's wall time (ms).
-  double tick = 0;
-
-  /// Every section as reported, in order: its name and ms at the same
-  /// place, [sectionCount] of them (perf: a record per section a frame).
-  final sectionNames = KeptList<String>();
-  var sectionMs = Float64List(64);
-  int get sectionCount => sectionNames.length;
+/// A frame's sample with the game's sections put into [FrameGroup]s.
+class GameFrameSample extends FrameSample {
+  GameFrameSample() : super(FrameGroup.values.length);
 
   double _uiTimed = 0, _pipePending = 0;
 
-  /// The sample for another frame (DebugState reuses the one its history
-  /// drops).
+  @override
   void reset() {
-    ms.fillRange(0, ms.length, 0);
-    raster = dt = gap = tick = 0;
-    sectionNames.clear();
+    super.reset();
     _uiTimed = _pipePending = 0;
   }
 
@@ -165,13 +171,8 @@ class FrameSample {
     return v - p;
   }
 
-  void add(String section, double v) {
-    final n = sectionNames.length;
-    if (n == sectionMs.length) {
-      sectionMs = Float64List(n * 2)..setRange(0, n, sectionMs);
-    }
-    sectionMs[n] = v;
-    sectionNames.add(section);
+  @override
+  void sort(String section, double v) {
     switch (section) {
       case 'sim.wait':
         _put(FrameGroup.simWait, v);
@@ -229,16 +230,13 @@ class FrameSample {
     }
   }
 
-  /// Closes the frame once the next one starts: [gap] its wall time,
-  /// [untimed] the time the event loop was held outside our timed work
-  /// ([LoopMonitor]); [inline] when the game ran on the UI isolate (its
-  /// phases are inside the tick).
+  @override
   void finish({
     required double gap,
     required double untimed,
     bool inline = false,
   }) {
-    this.gap = gap;
+    super.finish(gap: gap, untimed: untimed, inline: inline);
     var timed = _uiTimed;
     if (inline) {
       for (final g in FrameGroup.values) {
@@ -249,14 +247,6 @@ class FrameSample {
     final u = untimed < gap ? untimed : gap;
     if (u > 0) _put(FrameGroup.unaccounted, u);
   }
-
-  double get total {
-    var sum = 0.0;
-    for (var i = 0; i < ms.length; i++) {
-      sum += ms[i];
-    }
-    return sum + raster;
-  }
 }
 
 class TraceLine {
@@ -265,9 +255,11 @@ class TraceLine {
   final String kind, text;
 }
 
-class DebugState {
-  /// `--profile`'s recorder (null without it).
-  FrameProfiler? profiler;
+class DebugState extends FrameSamples {
+  DebugState() : super(frameGroupStyles);
+
+  @override
+  GameFrameSample newSample() => GameFrameSample();
 
   bool paused = false;
   bool _step = false;
@@ -288,72 +280,6 @@ class DebugState {
       return 1 / 30;
     }
     return frameDt * _speed;
-  }
-
-  static const _frames = 240;
-  final frames = ListQueue<FrameSample>();
-
-  /// Bumped when a frame closes: the frame graph repaints on it (every
-  /// frame) while the rest of the panel rebuilds at most every 250 ms.
-  final graph = ValueNotifier<int>(0);
-
-  /// Whether the game runs on the UI isolate (`--sim=inline`).
-  bool simInline = false;
-
-  FrameSample? _open, _spare;
-  int _openUs = 0;
-  final _wall = Stopwatch()..start();
-
-  /// Starts a frame: the previous one closes with its wall gap and lag.
-  FrameSample beginFrame() {
-    final now = _wall.elapsedMicroseconds;
-    if (_open case final f?) {
-      f.finish(
-        gap: (now - _openUs) / 1000,
-        untimed: _loop?.take().$2 ?? 0,
-        inline: simInline,
-      );
-      _push(f);
-    }
-    _openUs = now;
-    // The sample the history dropped again, while the panel is hidden (it
-    // may hold a hovered one; perf: a sample and its lists per frame).
-    final spare = _spare;
-    _spare = null;
-    return _open = spare == null || _loop != null
-        ? FrameSample()
-        : (spare..reset());
-  }
-
-  /// The frame's tick ended: it closes now, or with [keepOpen] (real time)
-  /// takes its paint's sections until the next [beginFrame] closes it.
-  void endFrame(FrameSample f, {double raster = 0, bool keepOpen = false}) {
-    f.raster = raster;
-    if (!keepOpen || !identical(f, _open)) {
-      _push(f);
-      if (identical(f, _open)) _open = null;
-    }
-  }
-
-  /// The frame sections arrive in until the next tick (the paint's).
-  FrameSample? get openFrame => _open;
-
-  void _push(FrameSample f) {
-    frames.addLast(f);
-    while (frames.length > _frames) {
-      _spare = frames.removeFirst();
-    }
-    graph.value++;
-  }
-
-  // The event loop held outside our timed work (as the profiler's), only
-  // while the panel shows.
-  LoopMonitor? _loop;
-
-  void measureLag(bool on) {
-    if (on == (_loop != null)) return;
-    _loop?.cancel();
-    _loop = on ? LoopMonitor() : null;
   }
 
   static const _lines = 2000;

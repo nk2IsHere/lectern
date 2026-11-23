@@ -41,7 +41,7 @@ void main() {
   // the graph must not add them again. A load inside a game phase moves
   // from the phase to "loads".
   test('sub-sections do not add to the frame total; loads show apart', () {
-    final f = FrameSample()
+    final f = GameFrameSample()
       ..add('look', 5)
       ..add('look.solve', 3)
       ..add('game:chores', 4)
@@ -54,7 +54,7 @@ void main() {
   });
 
   test('the paint passes, glow and pipeline builds split "other"', () {
-    final f = FrameSample()
+    final f = GameFrameSample()
       ..add('sim.wait', 3)
       ..add('look', 2)
       ..add('load.prewarm', 6)
