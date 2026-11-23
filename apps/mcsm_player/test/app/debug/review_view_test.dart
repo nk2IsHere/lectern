@@ -14,7 +14,7 @@ void main() {
         home: Scaffold(
           body: ReviewView(
             // No frames kept (no GPU in a widget test): the bar still works.
-            history: FrameHistory(seconds: 0),
+            history: FrameHistory(seconds: 0, copy: _NoCopy()),
             openedAt: 0,
             onSave: (_, _, _) async => null,
             onClose: () => closed = true,
@@ -52,7 +52,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: ReviewView(
-              history: FrameHistory(seconds: 0),
+              history: FrameHistory(seconds: 0, copy: _NoCopy()),
               openedAt: 0,
               onSave: (_, _, _) async => null,
               onClose: () {},
@@ -82,7 +82,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: ReviewView(
-            history: FrameHistory(seconds: 0),
+            history: FrameHistory(seconds: 0, copy: _NoCopy()),
             openedAt: 0,
             onSave: (_, _, _) async => null,
             onClose: () {},
@@ -92,4 +92,12 @@ void main() {
     );
     expect(find.text('What is wrong on this frame?'), findsOneWidget);
   });
+}
+
+/// A copy that no test draws with: a ring of no frames never copies.
+final class _NoCopy implements FrameCopy {
+  @override
+  Never get pipeline => throw UnimplementedError();
+  @override
+  Never get source => throw UnimplementedError();
 }

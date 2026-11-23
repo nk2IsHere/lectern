@@ -46,20 +46,22 @@ extension _PlayerStack on _PlayerAppState {
                           s.presenting &&
                           !widget.debug.paused &&
                           !_reviewing;
-                      _history.painted(
-                        scene,
-                        keep
-                            ? HistoryMeta(
-                                frame: s.view.frame,
-                                time: s.runtime.time,
-                                wall: _clock.elapsedMicroseconds / 1e6,
-                                scene: s.view.bottomScene,
-                                render: _renderFacts(s),
-                              )
-                            : null,
-                        // S2's renderer draws the whole frame itself.
-                        source: s.renderer?.runner.presented,
-                      );
+                      final meta = keep
+                          ? HistoryMeta(
+                              frame: s.view.frame,
+                              time: s.runtime.time,
+                              wall: _clock.elapsedMicroseconds / 1e6,
+                              scene: s.view.bottomScene,
+                              render: _renderFacts(s),
+                            )
+                          : null;
+                      if (_history.painted(meta)) {
+                        _history.add(
+                          // S2's renderer draws the whole frame itself.
+                          s.renderer?.runner.presented ?? sceneFrame(scene),
+                          meta!,
+                        );
+                      }
                     },
                   ),
                 ),

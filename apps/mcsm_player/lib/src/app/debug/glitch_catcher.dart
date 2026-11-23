@@ -16,8 +16,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-// ignore: implementation_imports
-import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
+import 'package:flutter_gpu/gpu.dart' as gpu;
 
 import 'frame_history.dart';
 import 'issue.dart';

@@ -44,6 +44,7 @@ import '../debug/profiler.dart' show FrameProfiler, UiWork;
 import '../debug/profiling.dart' show closeProfiler;
 import '../debug/review_view.dart';
 import '../debug/saves.dart' show DebugSave, debugSaves;
+import '../debug/scene_copy.dart';
 import '../debug/window_surface.dart';
 import '../launch/args.dart' show InputDevice;
 import '../platform/input_map.dart';
@@ -372,6 +373,7 @@ class _PlayerAppState extends State<PlayerApp>
     seconds: widget.catchGlitches && widget.historySeconds <= 0
         ? 1
         : widget.historySeconds,
+    copy: SceneCopy(),
   )..onFrameDone = _catcher?.frameDone;
 
   /// `--catch=on`: what the macOS window shows, read each frame.

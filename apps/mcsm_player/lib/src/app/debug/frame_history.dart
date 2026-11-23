@@ -4,23 +4,30 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter_scene/scene.dart' show Scene, baseShaderLibrary;
-// ignore: implementation_imports
-import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
-// ignore: implementation_imports
-import 'package:flutter_scene/src/gpu/render_pass_compat.dart'
-    show bindVertexBufferCompat;
-// ignore: implementation_imports
-import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
+import 'package:flutter_gpu/gpu.dart' as gpu;
 
 import 'issue.dart';
+
+/// The full-screen copy that the history draws its frames with: a pipeline
+/// of a vertex stage that draws two triangles from 2D clip-space positions
+/// and a fragment stage that samples [source].
+abstract interface class FrameCopy {
+  gpu.RenderPipeline get pipeline;
+  gpu.UniformSlot get source;
+}
 
 class FrameHistory {
   /// [seconds] of frames at up to 120 a second (the player draws a new
   /// frame per display refresh, 120 Hz on ProMotion screens); textures are
   /// made as the ring fills.
-  FrameHistory({double seconds = 3, this.width = 640, this.height = 360})
-    : capacity = (seconds * 120).ceil();
+  FrameHistory({
+    double seconds = 3,
+    this.width = 640,
+    this.height = 360,
+    required this.copy,
+  }) : capacity = (seconds * 120).ceil();
+
+  final FrameCopy copy;
 
   /// How many frames the ring holds (0: off).
   final int capacity;
@@ -57,13 +64,11 @@ class FrameHistory {
   void Function(int seq, gpu.Texture frame, HistoryMeta meta)? onFrameDone;
   int _seq = 0;
 
-  /// After the 3D scene rendered: a new frame from its image, described by
-  /// [meta]; null when the frame repeats the last one (paced, held, paused).
-  /// [source]: the frame's image when another renderer drew it (S2's back
-  /// buffer, UI included), else the scene's own; a flutter_gpu texture,
-  /// which the shim's type is on native builds (its stub only the analyzer
-  /// sees).
-  void painted(Scene scene, HistoryMeta? meta, {Object? source}) {
+  /// After the 3D scene rendered: closes the frame the last paint opened.
+  /// Returns whether a new frame, described by [meta], is kept; [add] then
+  /// takes its image. [meta] is null when the frame repeats the last one
+  /// (paced, held, paused).
+  bool painted(HistoryMeta? meta) {
     if (_open case final open? when onFrameDone != null) {
       onFrameDone!(_seq++, _textures[open]!, _meta[open]!);
     }
@@ -71,9 +76,12 @@ class FrameHistory {
     // one doesn't follow the last.
     if (frozen) _seq++;
     _open = null;
-    if (!enabled || frozen || meta == null) return;
-    final src =
-        source as gpu.Texture? ?? scene.surface.lastSwapchainColorTexture(0);
+    return enabled && !frozen && meta != null;
+  }
+
+  /// Adds [src], the image of the frame that [painted] kept, described by
+  /// [meta].
+  void add(gpu.Texture? src, HistoryMeta meta) {
     if (src == null) return;
     final slot = _ring.push();
     final dst = _textures[slot] ??= gpu.gpuContext.createTexture(
@@ -89,12 +97,11 @@ class FrameHistory {
     _open = slot;
   }
 
-  /// After a UI scene rendered over the frame: its image blended over the
-  /// frame [painted] opened.
-  void paintedLayer(Scene scene) {
+  /// After a UI scene rendered over the frame: its image [src] blended over
+  /// the frame [add] opened.
+  void paintedLayer(gpu.Texture? src) {
     final slot = _open;
     if (slot == null) return;
-    final src = scene.surface.lastSwapchainColorTexture(0);
     if (src == null) return;
     _blit(src, _textures[slot]!, blend: true);
   }
@@ -107,11 +114,6 @@ class FrameHistory {
     _open = null;
   }
 
-  static final gpu.Shader _vertex = baseShaderLibrary['FullscreenVertex']!;
-  static final gpu.Shader _fragment = baseShaderLibrary['CopyFragment']!;
-  static final gpu.UniformSlot _source = _fragment.getUniformSlot(
-    'source_texture',
-  );
   static final gpu.BufferView _quad = gpu.BufferView(
     gpu.gpuContext.createDeviceBufferWithCopy(
       ByteData.sublistView(
@@ -133,7 +135,7 @@ class FrameHistory {
 
   /// [src] scaled into [dst]: replacing it, or (UI layers, premultiplied)
   /// blended over it.
-  static void _blit(gpu.Texture src, gpu.Texture dst, {required bool blend}) {
+  void _blit(gpu.Texture src, gpu.Texture dst, {required bool blend}) {
     final cb = gpu.gpuContext.createCommandBuffer();
     final pass = cb.createRenderPass(
       gpu.RenderTarget.singleColor(
@@ -143,11 +145,11 @@ class FrameHistory {
         ),
       ),
     );
-    pass.bindPipeline(resolvePipeline(_vertex, _fragment));
+    pass.bindPipeline(copy.pipeline);
     pass.setColorBlendEnable(blend);
     if (blend) pass.setColorBlendEquation(gpu.ColorBlendEquation());
-    bindVertexBufferCompat(pass, _quad, 6);
-    pass.bindTexture(_source, src, sampler: _linear);
+    pass.bindVertexBuffer(_quad);
+    pass.bindTexture(copy.source, src, sampler: _linear);
     // Not drawCompat: the ring's blits stay out of flutter_scene's frame
     // counters (the profile's draws).
     pass.draw(6);
