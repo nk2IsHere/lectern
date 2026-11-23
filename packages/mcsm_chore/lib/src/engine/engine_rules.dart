@@ -64,8 +64,11 @@ final class EngineRules {
   /// movers").
   final bool mirroredAbsoluteMovers;
 
-  /// Joint rotations blend with the exact slerp formula
-  /// (formats/s2/chores.md "Additive weights"; not traced in GameApp.exe).
+  /// Additive rotations scale by their weight with the slerp's own formula,
+  /// skeleton joints and movers alike, in both exes (formats/s2/chores.md
+  /// "Additive weights"; formats/telltale/chore-values.md "Additive
+  /// weights"); off, by axis and angle, which loses the size of a tiny
+  /// rotation.
   final bool exactJointSlerp;
 
   /// The sound frame: the modules' play lists, footsteps and Lua's plays go
@@ -264,7 +267,7 @@ final class EngineRules {
     controllerPassVisitsAdded: false,
     linesEndWithChore: false,
     mirroredAbsoluteMovers: false,
-    exactJointSlerp: false,
+    exactJointSlerp: true,
     soundFrame: false,
     exactParameterSkip: false,
     lineSoundsFollowBlock: false,

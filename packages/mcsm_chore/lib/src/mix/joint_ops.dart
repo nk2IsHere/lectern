@@ -70,8 +70,8 @@ final class JointArena {
 /// The arena [JointOps] and clip sampling write into (null: new values).
 JointArena? jointArena;
 
-/// Additive weights scale by the slerp's own formula (Minecraft2.exe's
-/// engine, while the chore engine evaluates): q·sin(wθ)/sin θ plus the
+/// Additive weights scale by the slerp's own formula (both exes' engines,
+/// while the chore engine evaluates): q·sin(wθ)/sin θ plus the
 /// identity's share, which keeps a weight of 1 exact and a tiny rotation's
 /// size, where the axis-angle form divides the vector by √(1 − w²) of a
 /// float32 w. [ORACLE2 ep201 Treasure Room Intro, the camera's drift: the
