@@ -113,6 +113,7 @@ class MaterialRuntimeProps {
     return _meshes[stem] = out;
   }
 
+  // alloc-cold: once per scene preloaded or read ahead.
   /// Reads [entries]' meshes' glb heads on [pool]'s workers, a few dozen
   /// meshes a job, for [attach] to find: a scene add's agent setup reads
   /// every mesh's head (BeaconTown: ~2,400 meshes, ~58 MB of JSON), which
