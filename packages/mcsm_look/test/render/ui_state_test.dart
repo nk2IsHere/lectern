@@ -21,4 +21,13 @@ void main() {
     expect(untested.depthWrite, isFalse);
     expect(untested.blends.first.enabled, isTrue);
   });
+
+  // A UI view's blended draw writes depth as the alpha path's effDWA says:
+  // a Force As Alpha mesh (the crafting table's confirm item) by Render
+  // Depth Write, so its near faces hide its far ones; an opaque draw always.
+  test('the UI depth write follows the alpha path', () {
+    expect(uiDepthWrite(translucent: false, blendDepthWrite: false), isTrue);
+    expect(uiDepthWrite(translucent: true, blendDepthWrite: false), isFalse);
+    expect(uiDepthWrite(translucent: true, blendDepthWrite: true), isTrue);
+  });
 }

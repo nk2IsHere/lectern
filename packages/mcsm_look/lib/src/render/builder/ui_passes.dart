@@ -42,8 +42,8 @@ const _slices = 16;
 /// The exe's blended UI state: the colour blended by its alpha over the
 /// post output with the target's alpha kept, tested against the 3D view's
 /// reversed depth. [ORACLE2 first choice, eids 3285–3367]
-/// A blended draw writes depth only with `Render Depth Write Alpha` (the
-/// dialog timer's masks). [ORACLE2 first choice, eids 3312, 3314]
+/// A blended draw writes depth as on the 3D view's alpha path
+/// ([uiDepthWrite]).
 /// `Render Depth Test` false ([s]'s own test off) draws with no depth test
 /// and no depth write, as every mesh submission does (the hint dots, drawn
 /// after the post effects, over what stands in front of them).
@@ -63,6 +63,16 @@ DrawState uiDrawState(DrawState s, bool depthWrite) => DrawState(
     ),
   ],
 );
+
+/// Whether a UI view's draw writes depth: an opaque one does, a blended one
+/// as the alpha path's effDWA has it ([MeshDraw.blendDepthWrite]): the
+/// dialog timer's masks by `Render Depth Write Alpha`, and a `Render Force
+/// As Alpha` mesh by `Render Depth Write`, so the crafting table's confirm
+/// item (ui_crafting_objConfirm) hides its own far faces.
+/// [ORACLE2 first choice, eids 3312, 3314] [ORACLE2 ep205 Beacon Town Night
+/// - Heist, the firework's confirm item]
+bool uiDepthWrite({required bool translucent, required bool blendDepthWrite}) =>
+    !translucent || blendDepthWrite;
 
 /// A frame over one UI view's source: its camera's BufferCamera at the
 /// render size, its scene keys and light environment; the 3D frame's plan,
@@ -390,8 +400,10 @@ final _uiDepths = <String, Attachment>{};
 /// depth write holds (perf: a draw and its state per UI mesh a frame, which
 /// the codec then sent anew; the kept one goes by id).
 DrawPlan _restated(DrawPlan draw, MeshDraw d) {
-  final depthWrite =
-      !d.translucent || d.agent.keys('Render Depth Write Alpha') == true;
+  final depthWrite = uiDepthWrite(
+    translucent: d.translucent,
+    blendDepthWrite: d.blendDepthWrite,
+  );
   final had = _restatedOf[draw];
   if (had != null && had.depthWrite == depthWrite) return had.plan;
   final plan = _restate(draw, uiDrawState(draw.state, depthWrite));
