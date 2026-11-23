@@ -13,7 +13,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - The whole game plays: S1's eight episodes and S2's five, each from a new game to the main menu, each compared with its exe scene by scene ([episodes](../areas/episodes.md), [s2](../areas/s2.md)).
 - The owner's playtest of S2's Ep203–205 (2026-11-21/22, 127 notes) and the fix phase that followed ("phase 0") are closed: every note is fixed, proven faithful (a quirk in [docs/quirks](../quirks/README.md)), or recorded as an open item in its area doc; the owner's wishes went to the private wishlist.
 - Along the way: an S1 regression sweep of all eight episodes against GameApp.exe at a fixed 1/30 s (render-to-texture views, camera Exclude Agents, Render 3D Alpha, stage duplicates, screen overlays, the glow mask's MAX blend, the texture light keys restored); Ep201's unplayed parts played against the exe (branch table 33 runs).
-- prismarine is in progress at `~/Desktop/prismarine`. The owner has decided its units, its design is written and its first migration steps are with an agent. mcsm keeps every output byte-identical through the split.
+- prismarine, the toolkit at `~/Desktop/prismarine`, holds every generic part of mcsm. All migration steps of its split design are merged, and mcsm uses prismarine through a pin. D1 stayed byte-identical at every step.
 
 ## Live data
 
@@ -38,7 +38,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Next (in order)
 
-- prismarine, as in [goals](goals.md) "Prismarine, first after the episodes": the migration steps of its split design; then production (the slice clean-up and merge, a launcher and common UI, streamed assets), then the later goals.
+- prismarine, as in [goals](goals.md) "Prismarine, first after the episodes": a README per package, setup and build docs, GitHub workflows and a Sponza sample, then its first engine release; then production (the slice clean-up and merge, a launcher and common UI, streamed assets), then the later goals.
 - Open items worth a later round, each in its area doc: the scene open's sim ticks (Lua, the autosave's set copies, clip loads), the end-of-episode key art's listing speed, the build isolate's per-light kept slots, S2 overlays on the wall clock (designed in [s2](../areas/s2.md)), Ep205's remaining playtest notes marked open.
 
 ## Open for the owner
