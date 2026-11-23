@@ -1,8 +1,9 @@
 import 'dart:typed_data';
 
+import 'package:prismarine_frame/prismarine_frame.dart';
+
 import '../buffers/post_buffers.dart';
 import '../constant_block.dart';
-import '../frame_plan.dart';
 import '../shader_index.dart';
 import 'frame_builder.dart';
 import 'frame_targets.dart';

@@ -14,7 +14,7 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_jobs
-      ref: 8df899f67fec03a18fefd41d4ac6ac4a90bf2a76
+      ref: c0b3a37451fd934bbc00b01e292dc45a06dbd97e
   scene: ^0.4.1
   vector_math: ^2.1.4
 dev_dependencies:

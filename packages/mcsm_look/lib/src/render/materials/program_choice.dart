@@ -1,4 +1,5 @@
-import '../frame_plan.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
+
 import '../shader_index.dart';
 import 't3_material.dart';
 

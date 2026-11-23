@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../buffers/buffer_members.dart';
@@ -10,8 +11,6 @@ import '../buffers/draw_buffers.dart';
 import '../buffers/light_cin_buffers.dart';
 import '../buffers/light_env_buffers.dart';
 import '../constant_block.dart';
-import '../float_bits.dart';
-import '../frame_plan.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../materials/mesh_streams.dart';

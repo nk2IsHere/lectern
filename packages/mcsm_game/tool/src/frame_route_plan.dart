@@ -456,7 +456,9 @@ void _write(FramePlan plan, String out) {
     return name;
   }
 
-  File('$out/plan.json').writeAsStringSync(jsonEncode(planToJson(plan, put)));
+  File(
+    '$out/plan.json',
+  ).writeAsStringSync(jsonEncode(planToJson(plan, put, format: planFormat)));
 }
 
 /// [plan]'s digest (FNV-1a, 64 bits) over what [_write] writes: its JSON
@@ -474,7 +476,7 @@ String _digest(FramePlan plan) {
     planToJson(plan, (b) {
       add(b);
       return 'b${n++}';
-    }),
+    }, format: planFormat),
   );
   add(utf8.encode(json));
   return h.toUnsigned(64).toRadixString(16).padLeft(16, '0');

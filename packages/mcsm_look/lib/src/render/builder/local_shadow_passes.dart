@@ -1,12 +1,12 @@
 import 'dart:typed_data';
 
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../buffers/camera_buffer.dart';
 import '../buffers/light_env_buffers.dart';
 import '../buffers/simple_buffers.dart';
 import '../constant_block.dart';
-import '../frame_plan.dart';
 import '../lighting/light_env_model.dart';
 import '../shader_index.dart' show Program;
 import 'cin_shadow_passes.dart';

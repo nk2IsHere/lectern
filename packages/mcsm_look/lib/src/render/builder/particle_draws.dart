@@ -2,10 +2,10 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_particles/minecraft2.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../constant_block.dart';
-import '../frame_plan.dart';
 import '../lighting/light_env.dart';
 import '../materials/program_choice.dart';
 import '../shader_index.dart' show Program;

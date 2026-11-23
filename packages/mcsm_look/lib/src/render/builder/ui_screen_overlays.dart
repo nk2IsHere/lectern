@@ -1,4 +1,5 @@
-import '../frame_plan.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
+
 import '../frame_source.dart';
 import 'frame_builder.dart';
 import 'frame_targets.dart';

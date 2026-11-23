@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'frame_plan.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 
 /// What a depth target's stencil can hold: its clear value under any
 /// sequence of the replacing writes since (each stores its reference under

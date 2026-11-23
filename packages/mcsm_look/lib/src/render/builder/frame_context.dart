@@ -1,10 +1,10 @@
 import 'dart:collection';
 import 'dart:typed_data';
 
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../constant_block.dart';
-import '../frame_plan.dart';
 import '../shader_index.dart';
 import 'frame_slots.dart';
 import 'screen_keep.dart';

@@ -2,7 +2,7 @@
 /// S1 shader sources its cook compiles (shaders/).
 library;
 
-export 'package:mcsm_render/mcsm_render.dart' show pulledDir;
+export 'package:prismarine_frame/prismarine_frame.dart' show pulledDir;
 
 export 'src/render/assets.dart';
 export 'src/render/frame_runner.dart';

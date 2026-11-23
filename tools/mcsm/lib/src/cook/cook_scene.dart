@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:mcsm_convert/mcsm_convert.dart';
-import 'package:mcsm_render/mcsm_render.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'cook_geometry.dart';
 import 'cook_textures.dart';

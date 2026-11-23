@@ -1,4 +1,4 @@
-import 'package:mcsm_render/mcsm_render.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 
 /// How a program's vertex input semantic (`POSITION0`, `TEXCOORD5`, …) is
 /// found in a cooked pool: the stream's name and its GLSL read.

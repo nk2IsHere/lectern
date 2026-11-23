@@ -33,6 +33,7 @@ Future<void> runPlanReplay(
       final b = File('$dir/blob/$name').readAsBytesSync();
       return byContent[base64.encode(b)] ??= b;
     }(),
+    format: planFormat,
   );
   // The plan's blocks are its own, read from its files: never changed.
   final runner = FrameRunner(Assets(slice, index))

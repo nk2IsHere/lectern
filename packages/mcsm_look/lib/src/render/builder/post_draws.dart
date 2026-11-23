@@ -2,10 +2,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../constant_block.dart';
-import '../frame_plan.dart';
 import '../shader_index.dart';
 import '../texture_file.dart';
 import 'frame_builder.dart';

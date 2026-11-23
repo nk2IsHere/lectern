@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../../text/text2_params.dart';
@@ -12,7 +13,6 @@ import '../buffers/camera_buffer.dart';
 import '../buffers/scene_buffers.dart' show gammaToLinearChannel;
 import '../buffers/simple_buffers.dart';
 import '../constant_block.dart';
-import '../frame_plan.dart';
 import '../frame_source.dart';
 import 'frame_builder.dart';
 import 'mesh_resources.dart';

@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../../frame/key_values.dart' show keySymName;
 import '../../frame/scene_look.dart' show namesAgent;
 import '../constant_block.dart';
-import '../frame_plan.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../materials/program_choice.dart';

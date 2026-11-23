@@ -1,8 +1,9 @@
 import 'dart:typed_data';
 
+import 'package:prismarine_frame/prismarine_frame.dart';
+
 import '../buffers/hbao_buffers.dart';
 import '../constant_block.dart';
-import '../frame_plan.dart';
 import '../shader_index.dart' show Program;
 import 'frame_builder.dart';
 import 'frame_targets.dart';

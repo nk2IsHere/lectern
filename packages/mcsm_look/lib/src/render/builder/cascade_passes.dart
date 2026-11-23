@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../buffers/camera_buffer.dart';
@@ -8,7 +9,6 @@ import '../buffers/light_env_buffers.dart';
 import '../buffers/shadow_buffers.dart';
 import '../buffers/simple_buffers.dart';
 import '../constant_block.dart';
-import '../frame_plan.dart';
 import '../lighting/light_env_model.dart';
 import '../materials/program_choice.dart';
 import '../shader_index.dart';

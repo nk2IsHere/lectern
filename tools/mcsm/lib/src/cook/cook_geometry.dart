@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
-import 'package:mcsm_render/mcsm_render.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 
 const _components = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4};
 const _counts = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16};

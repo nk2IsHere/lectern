@@ -1,10 +1,10 @@
 import 'dart:collection';
 import 'dart:typed_data';
 
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../constant_block.dart';
-import '../frame_plan.dart';
 
 /// What a view's frames are built in and published from, kept from frame
 /// to frame (the retained-passes design): the pass list,

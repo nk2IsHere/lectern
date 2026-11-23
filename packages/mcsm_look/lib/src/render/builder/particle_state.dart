@@ -4,11 +4,11 @@ import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
 import 'package:mcsm_particles/minecraft2.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../constant_block.dart';
-import '../frame_plan.dart';
 import '../frame_source.dart';
 
 /// A `.particle` file as the frame draws it: its baked curves (for the

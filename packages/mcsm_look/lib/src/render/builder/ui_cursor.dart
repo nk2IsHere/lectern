@@ -1,8 +1,9 @@
 import 'dart:typed_data';
 
+import 'package:prismarine_frame/prismarine_frame.dart';
+
 import '../buffers/camera_buffer.dart';
 import '../buffers/simple_buffers.dart';
-import '../frame_plan.dart';
 import '../frame_source.dart';
 import 'frame_builder.dart';
 import 'frame_targets.dart';

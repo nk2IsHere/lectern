@@ -3,6 +3,8 @@
 library;
 
 export 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
+// The frame plan core for the importers of this library, for one landing.
+export 'package:prismarine_frame/prismarine_frame.dart';
 
 export 'src/frame/frames.dart';
 export 'src/frame/glb_source.dart';
@@ -47,8 +49,6 @@ export 'src/render/builder/slice_assets.dart';
 export 'src/render/builder/tt_frame_builder.dart';
 export 'src/render/constant_block.dart';
 export 'src/render/exe_matrix.dart';
-export 'src/render/frame_plan.dart';
-export 'src/render/frame_plan_json.dart';
 export 'src/render/frame_source.dart';
 export 'src/render/lighting/light_env.dart';
 export 'src/render/lighting/light_env_model.dart';
@@ -60,8 +60,7 @@ export 'src/render/materials/program_samplers.dart';
 export 'src/render/materials/slice_materials.dart';
 export 'src/render/materials/t3_material.dart';
 export 'src/render/materials/uv_transform.dart';
-export 'src/render/plan_codec.dart';
-export 'src/render/plan_codec_read.dart';
+export 'src/render/plan_format.dart';
 export 'src/render/shader_index.dart';
 export 'src/render/shader_source.dart';
 export 'src/render/stencil_values.dart';

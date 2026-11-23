@@ -2,10 +2,10 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
+import 'package:prismarine_frame/prismarine_frame.dart' show scratchFloats;
 
 import '../buffers/camera_buffer.dart';
 import '../exe_matrix.dart';
-import '../float_bits.dart' show scratchFloats;
 import '../lighting/light_env_model.dart';
 import 'mesh_draws.dart' show WorldSphere;
 

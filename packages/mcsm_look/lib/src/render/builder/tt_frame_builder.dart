@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_particles/gameapp.dart' show ParticleCamera;
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
@@ -31,8 +32,6 @@ import '../../shadows/shadows.dart';
 import '../../text/text2_params.dart';
 import '../../text/text_layout.dart';
 import '../constant_block.dart' show RenderPrefs;
-import '../float_bits.dart';
-import '../frame_plan.dart';
 import '../frame_source.dart';
 import '../texture_file.dart';
 import 'tt_camera.dart';

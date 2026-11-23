@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../buffers/camera_buffer.dart';
 import '../constant_block.dart';
-import '../frame_plan.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../msvc_sort.dart';

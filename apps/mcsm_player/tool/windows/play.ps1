@@ -70,7 +70,7 @@ if (-not $work) { $work = Join-Path $data 'work\mcsm-windows' }
 $dirs = @('packages\mcsm_chore', 'packages\mcsm_runtime', 'packages\mcsm_math', 'packages\mcsm_lua',
   'packages\mcsm_lua_native', 'packages\mcsm_flow', 'packages\mcsm_game', 'packages\mcsm_slice_scene',
   'packages\mcsm_audio', 'packages\mcsm_audio_out', 'packages\mcsm_enlighten', 'packages\mcsm_look',
-  'packages\mcsm_look_scene', 'packages\mcsm_render', 'packages\mcsm_particles', 'packages\mcsm_paths', 'apps\mcsm_shadow',
+  'packages\mcsm_look_scene', 'packages\mcsm_particles', 'packages\mcsm_paths', 'apps\mcsm_shadow',
   'third_party\flutter_scene', 'third_party\flutter_gpu', 'apps\mcsm_player')
 $resolve = $false
 foreach ($d in $dirs) {

@@ -33,13 +33,13 @@
       "sdk": 154
     },
     "packages/mcsm_look": {
-      "new": 667,
-      "literal": 636,
+      "new": 614,
+      "literal": 607,
       "string": 137,
-      "closure": 140,
+      "closure": 135,
       "box": 63,
-      "iterate": 140,
-      "sdk": 47
+      "iterate": 124,
+      "sdk": 46
     },
     "packages/mcsm_lua": {
       "new": 154,

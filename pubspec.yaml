@@ -17,7 +17,6 @@ workspace:
   - packages/mcsm_particles
   - packages/mcsm_paths
   - packages/mcsm_enlighten
-  - packages/mcsm_render
   - apps/mcsm_shadow
   - tools/mcsm
   - tools/profiler

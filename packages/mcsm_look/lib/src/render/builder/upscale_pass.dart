@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
-import '../frame_plan.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
+
 import '../shader_index.dart';
 import 'post_draws.dart';
 

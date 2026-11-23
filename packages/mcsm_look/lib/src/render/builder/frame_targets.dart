@@ -1,4 +1,5 @@
-import '../frame_plan.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
+
 import 'frame_context.dart';
 
 /// The targets more than one pass group of S2's frame shares, as

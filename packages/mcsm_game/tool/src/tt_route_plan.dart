@@ -292,7 +292,9 @@ Future<void> ttRoutePlan(List<String> args) async {
     return name;
   }
 
-  File('$out/plan.json').writeAsStringSync(jsonEncode(planToJson(plan, put)));
+  File(
+    '$out/plan.json',
+  ).writeAsStringSync(jsonEncode(planToJson(plan, put, format: planFormat)));
   final mainDraws = plan.passes
       .whereType<RenderPassPlan>()
       .firstWhere((p) => p.name == 'main')

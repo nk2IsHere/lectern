@@ -273,6 +273,7 @@ Future<void> main(List<String> args) async {
       jsonDecode(File('$replay/plan.json').readAsStringSync())
           as Map<String, Object?>,
       (name) => File('$replay/blob/$name').readAsBytesSync(),
+      format: planFormat,
     );
     diff = PlanDiff(
       index,
@@ -301,7 +302,9 @@ Future<void> main(List<String> args) async {
       return name;
     }
 
-    File('$out/plan.json').writeAsStringSync(jsonEncode(planToJson(plan, put)));
+    File(
+      '$out/plan.json',
+    ).writeAsStringSync(jsonEncode(planToJson(plan, put, format: planFormat)));
   }
 }
 

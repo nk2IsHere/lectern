@@ -4,7 +4,7 @@
 import 'dart:collection';
 import 'dart:typed_data';
 
-import '../frame_plan.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 
 /// A frame memory's full-screen draws by pass name and position in the
 /// pass: [FrameContext.screen] gives last frame's draw object again when
