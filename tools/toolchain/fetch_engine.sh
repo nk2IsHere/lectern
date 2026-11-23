@@ -2,7 +2,9 @@
 # fetch_engine.sh [target] downloads the patched Flutter engine of the release
 # in third_party/flutter_engine/RELEASE of the pinned prismarine checkout. It
 # runs the fetch.sh of that checkout, which unpacks the engine into
-# $MCSM_DATA/engine/<target>/. The README beside fetch.sh lists the targets.
+# the engine directory of the machine, <dir>/<target>/. The directory is
+# PRISMARINE_ENGINE_DIR, else ~/.prismarine/engine, else $MCSM_DATA/engine. The
+# README beside fetch.sh lists the targets.
 # The script reads MCSM_DATA and MCSM_FLUTTER from <repo>/.env as env.sh does,
 # and MCSM_ENGINE_REPO from the environment or the private config. Run
 # `dart pub get` at the root once before, which puts the pinned checkout into
@@ -25,4 +27,6 @@ export MCSM_DATA MCSM_FLUTTER PUB_CACHE
 [[ -n ${MCSM_ENGINE_ARCHIVE:-} ]] || mcsm_need MCSM_ENGINE_REPO
 export MCSM_ENGINE_REPO=${MCSM_ENGINE_REPO:-}
 checkout=$("$repo/tools/toolchain/prismarine.sh" checkout)
-PRISMARINE_ENGINE_DIR=$MCSM_DATA/engine exec "$checkout/third_party/flutter_engine/fetch.sh" "$@"
+engine=${PRISMARINE_ENGINE_DIR:-$HOME/.prismarine/engine}
+[[ -d $engine ]] || engine=$MCSM_DATA/engine
+PRISMARINE_ENGINE_DIR=$(cd -P "$engine" 2>/dev/null && pwd || echo "$engine") exec "$checkout/third_party/flutter_engine/fetch.sh" "$@"

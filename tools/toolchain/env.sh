@@ -16,8 +16,15 @@
 #              only; profile and debug builds use the stock engine.
 #   MCSM_IMPELLERC  the patched engine's impellerc, when there is one (S2's
 #              shader bundles need it).
-#   PATH, PUB_CACHE  the project's own Flutter (data/flutter, 3.47.7 stable) and pub
-#              cache; update the SDK with `$MCSM_FLUTTER/bin/flutter upgrade`.
+#   PATH, PUB_CACHE  the Flutter SDK (3.47.7 stable) and pub cache of the
+#              machine, which prismarine's tools/toolchain/env.sh uses too:
+#              ~/.prismarine/flutter and ~/.prismarine/pub-cache, else the
+#              repo's data/flutter and data/pub-cache. MCSM_FLUTTER and
+#              PUB_CACHE_MCSM set them. Update the SDK with
+#              `$MCSM_FLUTTER/bin/flutter upgrade`.
+#   PRISMARINE_ENGINE_DIR  the engine directory of the machine,
+#              ~/.prismarine/engine, else $MCSM_DATA/engine.
+#   A folder that is a symbolic link is used under its real path.
 mcsm_repo=${${(%):-%x}:A:h:h:h}
 if [[ -f $mcsm_repo/.env ]]; then
   set -a
@@ -26,10 +33,22 @@ if [[ -f $mcsm_repo/.env ]]; then
 fi
 : ${MCSM_DATA:=$mcsm_repo/data}
 [[ $MCSM_DATA == /* ]] || MCSM_DATA=$mcsm_repo/$MCSM_DATA
-: ${MCSM_FLUTTER:=$mcsm_repo/data/flutter}
-export MCSM_DATA MCSM_FLUTTER
+if [[ -z $MCSM_FLUTTER ]]; then
+  MCSM_FLUTTER=${PRISMARINE_FLUTTER:-$HOME/.prismarine/flutter}
+  [[ -x $MCSM_FLUTTER/bin/flutter ]] || MCSM_FLUTTER=$mcsm_repo/data/flutter
+fi
+[[ -d $MCSM_FLUTTER ]] && MCSM_FLUTTER=${MCSM_FLUTTER:A}
+if [[ -z $PUB_CACHE_MCSM ]]; then
+  PUB_CACHE_MCSM=${PRISMARINE_PUB_CACHE:-$HOME/.prismarine/pub-cache}
+  [[ -d $PUB_CACHE_MCSM ]] || PUB_CACHE_MCSM=$mcsm_repo/data/pub-cache
+fi
+[[ -d $PUB_CACHE_MCSM ]] && PUB_CACHE_MCSM=${PUB_CACHE_MCSM:A}
+: ${PRISMARINE_ENGINE_DIR:=$HOME/.prismarine/engine}
+[[ -d $PRISMARINE_ENGINE_DIR ]] || PRISMARINE_ENGINE_DIR=$MCSM_DATA/engine
+[[ -d $PRISMARINE_ENGINE_DIR ]] && PRISMARINE_ENGINE_DIR=${PRISMARINE_ENGINE_DIR:A}
+export MCSM_DATA MCSM_FLUTTER PRISMARINE_FLUTTER=$MCSM_FLUTTER PRISMARINE_ENGINE_DIR
 export MCSM_BACKGROUND=${MCSM_BACKGROUND-1}
-export PATH=$MCSM_FLUTTER/bin:$PATH PUB_CACHE=${PUB_CACHE_MCSM:-$mcsm_repo/data/pub-cache}
+export PATH=$MCSM_FLUTTER/bin:$PATH PUB_CACHE=$PUB_CACHE_MCSM PRISMARINE_PUB_CACHE=$PUB_CACHE_MCSM
 # Flags for a release `flutter build macos` (empty on the stock engine), and
 # a one-line description of the engine for the scripts to print.
 mcsm_engine_args=()
@@ -43,7 +62,7 @@ else
 fi
 if [[ ${MCSM_LOCAL_ENGINE-auto} == auto ]]; then
   MCSM_LOCAL_ENGINE=
-  for c in $MCSM_DATA/engine/$mcsm_engine_target/src $MCSM_DATA/engine/flutter/engine/src; do
+  for c in $PRISMARINE_ENGINE_DIR/$mcsm_engine_target/src $PRISMARINE_ENGINE_DIR/flutter/engine/src; do
     if [[ -e $c/out/$MCSM_LOCAL_ENGINE_NAME/flutter_patched_sdk_product &&
           -d $c/out/$MCSM_LOCAL_ENGINE_NAME/FlutterMacOS.xcframework ]]; then
       MCSM_LOCAL_ENGINE=$c
@@ -87,7 +106,7 @@ mcsm_engine_profile_args=()
 if [[ ${MCSM_LOCAL_ENGINE_PROFILE-auto} == auto ]]; then
   MCSM_LOCAL_ENGINE_PROFILE=
   if [[ -n $MCSM_LOCAL_ENGINE ]]; then
-    for c in $MCSM_LOCAL_ENGINE $MCSM_DATA/engine/flutter/engine/src; do
+    for c in $MCSM_LOCAL_ENGINE $PRISMARINE_ENGINE_DIR/flutter/engine/src; do
       if [[ -d $c/out/${MCSM_LOCAL_ENGINE_NAME/release/profile}/FlutterMacOS.xcframework ]]; then
         MCSM_LOCAL_ENGINE_PROFILE=$c
         break
