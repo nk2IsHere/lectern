@@ -38,9 +38,10 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Open for the owner
 
-- Depth of field's default at high resolutions (the exe's Medium; ~1–3 ms of GPU at 3600 × 2074): keep, or Low by size?
-- Frame pacing on by default (`--pace=auto`): keep?
-- Ep201's slime-dive choice: keep the selection while the reticle sits between two shown verbs (a change from the exe)?
 - A hand check of mouse aiming, and a physical-pad check, on the owner's machines.
-- S1's additive animation weights: S2's exe blends them with slerp; switching S1 would move its corpus and D1 at float level.
-- Create the private repo's GitHub remote; change the Windows VMs' password (it is in pushed history); whether to delete VM 1's container and storage.
+- Decided 2026-11-23, recorded here so they aren't asked again: the private repo stays local for now (no GitHub remote); the Windows VMs' password is left as it is (the VMs listen on the workstation's localhost only); VM 1 and VM 3 are already gone, VM 2 (the Windows build VM) stays.
+
+## Small follow-ups from the owner's decisions (2026-11-23)
+
+- S2's reticle: the exe's verb-gap behaviour ships; "keep the selection in verb gaps" becomes a player option, off by default ([decisions](decisions.md)).
+- S1's additive animation weights: trace GameApp.exe's additive blend; if it is S2's slerp, switch S1 and rebaseline the corpus and D1, else record it as a per-exe rule.
