@@ -20,8 +20,8 @@ import 'dart:ui' as ui;
 import 'package:flutter_scene/src/gpu/gpu.dart' as gpu;
 
 import 'frame_history.dart';
-import 'frame_recorder.dart' show encodePng;
 import 'issue.dart';
+import 'png.dart';
 
 class GlitchCatcher {
   GlitchCatcher(this.dir, {this.log});

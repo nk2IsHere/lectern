@@ -39,6 +39,7 @@ import '../debug/game_info.dart';
 import '../debug/glitch_catcher.dart';
 import '../debug/heap_snapshot.dart';
 import '../debug/issue.dart';
+import '../debug/png.dart';
 import '../debug/profiler.dart' show FrameProfiler, UiWork;
 import '../debug/review_view.dart';
 import '../debug/saves.dart' show DebugSave, debugSaves;

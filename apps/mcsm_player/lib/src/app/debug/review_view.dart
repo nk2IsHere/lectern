@@ -8,8 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'frame_history.dart';
-import 'frame_recorder.dart' show encodePng;
 import 'issue.dart';
+import 'png.dart';
 
 /// What the review saves: the issue, and its PNGs by file name.
 typedef ReviewSave =
