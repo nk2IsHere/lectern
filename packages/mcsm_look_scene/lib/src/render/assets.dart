@@ -156,14 +156,10 @@ class Assets implements RenderAssets {
       final png = '$slice/textures/$stem.png';
       if (!File(png).existsSync()) continue;
       final sw = Stopwatch()..start();
-      // flutter_scene re-exports flutter_gpu's Texture on native builds
-      // (its gpu.dart), so the look's texture is the runner's type.
-      _textures[key] =
-          (await sharedFileTexture(
-                png,
-                shippedMips: textureMipFiles(slice, stem),
-              ))
-              as gpu.Texture;
+      _textures[key] = await sharedFileTexture(
+        png,
+        shippedMips: textureMipFiles(slice, stem),
+      );
       loadMs += sw.elapsedMicroseconds / 1000;
     }
   }

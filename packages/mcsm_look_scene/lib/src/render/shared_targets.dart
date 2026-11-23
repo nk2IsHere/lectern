@@ -13,13 +13,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter_scene/gpu.dart' as gpu;
-import 'package:flutter_scene/scene.dart';
-import 'package:flutter_scene/src/gpu/gpu.dart' as gpu_src;
-import 'package:flutter_scene/src/render/frame_transients.dart'
-    show rendererSubmissions;
+import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:prismarine_scene/prismarine_scene.dart' show FileAssetBundle;
 
 /// The [keep] most recently used values by key (a size), made on demand.
 class SharedBySize<K, V> {
@@ -38,34 +33,23 @@ class SharedBySize<K, V> {
   }
 }
 
-/// A texture file (straight from the slice: data content, no mips unless
-/// [mipmaps]) shared by every host, particle and text that draws it: one GPU
-/// copy per file (and mip choice) while anything holds it (in-flight loads
-/// are joined).
+/// A texture file (straight from the slice: data content, no mips) shared
+/// by every host, particle and text that draws it: one GPU copy per file
+/// while anything holds it (in-flight loads are joined).
 ///
 /// [shippedMips] > 0: the texture's shipped mip levels below the base
-/// (`<stem>.mip<k>.png` beside it, from the slicer) make the chain instead
-/// of a generated one, as many as the GPU allocator takes for the size.
+/// (`<stem>.mip<k>.png` beside it, from the slicer) make the chain, as many
+/// as the GPU allocator takes for the size.
 Future<gpu.Texture> sharedFileTexture(
   String path, {
-  bool mipmaps = false,
   int shippedMips = 0,
 }) async {
-  final key = shippedMips > 0
-      ? '$path|shipped'
-      : mipmaps
-      ? '$path|mips'
-      : path;
+  final key = shippedMips > 0 ? '$path|shipped' : path;
   if (_liveFiles[key]?.target case final t?) return t;
-  final pending = _filesInFlight[key] ??= () async {
-    if (shippedMips > 0) return _shippedChain(path, shippedMips);
-    return (await Texture2D.fromAsset(
-      path,
-      content: TextureContent.data,
-      sampling: TextureSampling(mipmaps: mipmaps),
-      bundle: FileAssetBundle(),
-    )).sampledTexture!;
-  }();
+  final pending = _filesInFlight.putIfAbsent(
+    key,
+    () => _shippedChain(path, shippedMips),
+  );
   try {
     final t = await pending;
     _liveFiles[key] = WeakReference(t);
@@ -84,8 +68,9 @@ int textureMipFiles(String slice, String stem) =>
     });
 final _mipFiles = <String, int>{};
 
-/// [path]'s PNG and its [count] shipped mip PNGs uploaded level by level.
-Future<gpu_src.Texture> _shippedChain(String path, int count) async {
+/// [path]'s PNG and its [count] shipped mip PNGs uploaded level by level,
+/// in a host-visible RGBA8 texture.
+Future<gpu.Texture> _shippedChain(String path, int count) async {
   Future<(int, int, Uint8List)> rgba(String p) async {
     final codec = await ui.instantiateImageCodec(await File(p).readAsBytes());
     final image = (await codec.getNextFrame()).image;
@@ -104,13 +89,13 @@ Future<gpu_src.Texture> _shippedChain(String path, int count) async {
   final stem = dot < 0 ? path : path.substring(0, dot);
   final base = await rgba(path);
   final (w, h, _) = base;
-  final n = math.min(count + 1, gpu_src.Texture.fullMipCount(w, h));
+  final n = math.min(count + 1, gpu.Texture.fullMipCount(w, h));
   final levels = [
     base,
     for (var k = 1; k < n; k++) await rgba('$stem.mip$k.png'),
   ];
-  final t = gpu_src.gpuContext.createTexture(
-    gpu_src.StorageMode.hostVisible,
+  final t = gpu.gpuContext.createTexture(
+    gpu.StorageMode.hostVisible,
     w,
     h,
     mipLevelCount: n,
@@ -123,33 +108,3 @@ Future<gpu_src.Texture> _shippedChain(String path, int count) async {
 
 final _filesInFlight = <String, Future<gpu.Texture>>{};
 final _liveFiles = <String, WeakReference<gpu.Texture>>{};
-
-/// A run of passes that read each other's targets in turn (the glow and DOF
-/// chains, SMAA's edges and weights) on one command buffer where the engine
-/// allows several passes on one (mcsm7, `mcsmPassesPerCommandBuffer`); else
-/// each pass submits its own, as before. The GPU work and its order are the
-/// same: only the number of command buffers created and committed changes.
-class PassRun {
-  gpu_src.CommandBuffer? _cb;
-
-  /// The command buffer for the next pass.
-  gpu_src.CommandBuffer next() {
-    if (!gpu_src.mcsmPassesPerCommandBuffer) {
-      return gpu_src.gpuContext.createCommandBuffer();
-    }
-    return _cb ??= gpu_src.gpuContext.createCommandBuffer();
-  }
-
-  /// After a pass on [cb] (from [next]) is encoded.
-  void done(gpu_src.CommandBuffer cb) {
-    if (!identical(cb, _cb)) rendererSubmissions.submit(cb);
-  }
-
-  /// Submits the run's command buffer, before anything reads its targets.
-  void submit() {
-    final cb = _cb;
-    if (cb == null) return;
-    _cb = null;
-    rendererSubmissions.submit(cb);
-  }
-}
