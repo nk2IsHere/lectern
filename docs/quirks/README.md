@@ -12,7 +12,7 @@ Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) 
 Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`).
 Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead.
 
-188 entries.
+189 entries.
 
 ## ep101
 
@@ -35,7 +35,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | Id | Kind | Where | What |
 |---|---|---|---|
 | [Q-ep104-command-block-smoke](Q-ep104-command-block-smoke.md) | faithful | Ep104 adv_witherstormInterior, env_witherstormInterior_cs_jesseKillsWitherStorm_1 1.200–1.267 s | Dark-smoke sprites near the camera in the command-block flash land by chance |
-| [Q-ep104-flash-idle-phase](Q-ep104-flash-idle-phase.md) | faithful | Ep104 adv_forestChasm, adv_forestCave, adv_sorenCourtyard104Destroyed; Ep107 adv_badlandsTownExcavated | The Wither's lightning and the excavated town's flicker fall at random moments from idle starts |
+| [Q-ep104-flash-idle-phase](Q-ep104-flash-idle-phase.md) | faithful | Ep104 adv_forestChasm, adv_forestCave, adv_farlandsSwamp, adv_sorenCourtyard104Destroyed; Ep102 adv_theNetherTransition; Ep107 adv_badlandsTownExcavated | Lightning flashes, torch flickers and the Nether tunnel's loop fall at random phases from idle starts |
 | [Q-ep104-reuben-funeral-respect-prompt](Q-ep104-reuben-funeral-respect-prompt.md) | story | Ep104 adv_sorenCourtyard104Destroyed, bg_sorenCouryyard104Destroyed_reubenDeathCameraIdle | The respect prompt is offered only at Reuben's funeral |
 | [Q-ep104-reuben-sacrifice-qte](Q-ep104-reuben-sacrifice-qte.md) | story | Ep104 adv_witherstormInterior, env_witherstormInterior_cs_reubensUltimateSacrifice_1B | Reuben's sacrifice plays as a cutscene with no player input |
 
@@ -124,6 +124,7 @@ Residual differences found only by frame comparison go to [known-differences](..
 | [Q-ep108-hadrian-deal-lines-only](Q-ep108-hadrian-deal-lines-only.md) | story | Ep108 adv_snowyVillagePalace to adv_arenaWalls, Hadrian's deal | Accepting Hadrian's deal changes only lines; Jesse never throws a match |
 | [Q-ep108-hadrian-insult-wording](Q-ep108-hadrian-insult-wording.md) | story | Ep108 adv_arenaWalls, env_arenaWalls_cs_gladsRushIn_35 at 4.18 s | Jesse's insults are written for a young audience ("shut your cake hole") |
 | [Q-ep108-hadrian-pa-double-voice](Q-ep108-hadrian-pa-double-voice.md) | faithful | Ep108 adv_arenaWalls, env_arenaWalls_cs_gladsRushIn_17 | Hadrian's choice-idle line plays dry and through the arena PA at once |
+| [Q-ep108-jesse-variant-per-launch](Q-ep108-jesse-variant-per-launch.md) | faithful | Ep108 adv_snowyVillagePalace cs_Enter_9 (male Jesse in every episode) | Male Jesse's meshes and chores change from launch to launch, so the palace sleeve shows or hides |
 | [Q-ep108-ladder-camera-rail](Q-ep108-ladder-camera-rail.md) | faithful | Ep108 adv_portalHallway108, cs_longClimbUp_15 at about 13.5 s | Harper's close-up camera looks at her through the ladder's rail |
 | [Q-ep108-lava-race-camera-gap](Q-ep108-lava-race-camera-gap.md) | faithful | Ep108 adv_arenaLavaRace, the grabOnForLife master cut (env_arenaLavaRace_action.dlog) | A 20 ms gap between nested chore copies shows the next camera's lava shot |
 | [Q-ep108-otto-blocking-late-keys](Q-ep108-otto-blocking-late-keys.md) | faithful | Ep108 adv_arenaSpleef, env_arenaSpleef_cs_oldBuilderDrama_17 at 5.357 s | Harper and Jesse jump 1 m two frames after a cut because their keys sit late |

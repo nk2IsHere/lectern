@@ -48,6 +48,7 @@ This page holds the live table and the per-episode facts that are not format fac
 - **Ep106:** `generatedLog105A`'s epage stores its default section compressed; Parallel dialog nodes and float-less particles (samples decoded from the maps) first appear here; the opening credits are single-sided world text placed by the free-run chores.
 - **Ep107:** the only S1 class no database names lives in `portalNetwork_16`, which the exe can't load, so its exchange plays the empty generated chore; it is the first episode whose timed beats kill Jesse on the default path; PAMA's faces are chore texture values.
 - **Ep108:** the end of the season unlocks achievement_50, shows the offline popup (online the exe shows the stats cube), rolls the closing credits with `mus_noMoreCreeperslinear`, loads WorldChickenZombie (picked by Ep101's choice), then the main menu with the TownFair key art.
+  Male Jesse's meshes and chores follow the launch's `JesseMale` set order in GameApp.exe, so the palace's `cs_Enter_9` shows his sleeve under Ellie's pauldron in some launches only ([Q-ep108-jesse-variant-per-launch](../quirks/Q-ep108-jesse-variant-per-launch.md)).
 - **Every episode:** the credits dialogs, `TextGetNumLines`, the Text Render Layer, the key-art scene and the install's archive list in the manifest, the title's content refresh (`IsRunningGog` true) and choice registration's Evaluation A came with Ep108's bring-up.
 
 ### Season 2
@@ -67,7 +68,4 @@ This page holds the live table and the per-episode facts that are not format fac
 ## Open items
 
 - Routes past the free walks are recorded by the corpus, not written by hand; the hand-written routes stop at Ep103's Wool World.
-- Ep108 Snowy Village Palace, `cs_Enter_9` 0.5 s (the debug start at 1/30 s): Jesse's right arm and `skM1_jesse_armorEllie` pauldron do not look as in GameApp.exe's frame (`$MCSM_DATA/evidence/s1open/sbs/e108_palace_pauldron.png`).
-  The skinning is not the cause: an apitrace of the exe's frame gives the pauldron's palette (`arm_L`, `arm_R`) and the arms' (`elbow_R`, `arm_R`, the wrist and hand joints) equal to the port's joint matrices (world × the rest pose's inverse bind) within 1e-3, and the pauldron draws where the exe's does (x 102–585, y 206–706 of 1280 × 720 in both); the box in front of it in the port's frame is the arm sleeve, which the exe's frame does not show there (`$MCSM_DATA/evidence/s1open/palace/`).
-  Two exe runs of the same debug start drew different sets of Jesse's meshes (six 64-vertex, 36-triangle draws in one, eight 68-vertex ones in the other), so the exe's Jesse (male or female, or the armour variant) follows the oracle's state; next: pin the player choice (`PlayerChoice_Set`) and the armour logic on both sides and compare the mesh visibility.
 - Faithful snaps and pops are listed as quirks; the smooth-transitions mod would ease them ([goals](../memory/goals.md)).
