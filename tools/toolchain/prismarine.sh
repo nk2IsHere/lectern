@@ -37,8 +37,15 @@ prismarine.sh <command>
 EOF
 }
 
-# The tracked pubspecs that hold a prismarine dependency.
-pinned() { git grep -l "url: $url" -- '*pubspec.yaml'; }
+# The tracked pubspecs that hold a prismarine dependency. A tree without git,
+# such as a shipped archive of HEAD, has only tracked files.
+pinned() {
+  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    git grep -l "url: $url" -- '*pubspec.yaml'
+  else
+    find . -name pubspec.yaml -not -path './data/*' -not -path '*/.dart_tool/*' -exec grep -l "url: $url" {} +
+  fi
+}
 
 # The tracked Cargo.toml files that hold a prismarine dependency.
 crates() { git grep -l "git = \"$url\"" -- '*Cargo.toml' || true; }
