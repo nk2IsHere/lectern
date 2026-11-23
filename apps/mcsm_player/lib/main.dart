@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/fscene.dart' show mipJobThreadRole;
-import 'package:mcsm_slice_scene/mcsm_slice_scene.dart'
-    show FileAssetBundle, onMissingGlb;
+import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show onMissingGlb;
 import 'package:prismarine_jobs/prismarine_jobs.dart'
     show lowerThreadQos, restoreThreadQos;
+import 'package:prismarine_scene/prismarine_scene.dart' show FileAssetBundle;
 
 import 'src/app/capture_mode.dart';
 import 'src/app/debug/gpu_pass_log.dart';

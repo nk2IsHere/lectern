@@ -15,12 +15,12 @@ import 'package:flutter_scene/src/importer/in_memory_import.dart'
     show importGlbToSceneDocument;
 import 'package:prismarine_jobs/prismarine_jobs.dart'
     show lowerThreadQos, restoreThreadQos;
+import 'package:prismarine_scene/prismarine_scene.dart'
+    show FileAssetBundle, loadPace;
 import 'package:scene/scene.dart' as scene show sceneLog;
 import 'package:vector_math/vector_math.dart' show degrees2Radians;
 
 import 'camera_params.dart';
-import 'file_asset_bundle.dart';
-import 'pace.dart';
 import 'paths.dart';
 
 typedef Log = void Function(String message);

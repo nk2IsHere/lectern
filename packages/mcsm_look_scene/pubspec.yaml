@@ -26,6 +26,11 @@ dependencies:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_jobs
       ref: c0b3a37451fd934bbc00b01e292dc45a06dbd97e
+  prismarine_scene:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_scene
+      ref: c0b3a37451fd934bbc00b01e292dc45a06dbd97e
   mcsm_look:
     path: ../mcsm_look
   mcsm_particles:

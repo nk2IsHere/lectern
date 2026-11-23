@@ -19,7 +19,7 @@ import 'package:flutter_scene/src/gpu/gpu.dart' as gpu_src;
 import 'package:flutter_scene/src/render/frame_transients.dart'
     show rendererSubmissions;
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show FileAssetBundle;
+import 'package:prismarine_scene/prismarine_scene.dart' show FileAssetBundle;
 
 /// The [keep] most recently used values by key (a size), made on demand.
 class SharedBySize<K, V> {
