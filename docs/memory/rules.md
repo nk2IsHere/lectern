@@ -46,7 +46,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - Game data never enters git: not `s1/`, `s2/`, nor anything extracted, decrypted, converted, captured or recorded from them.
   The one exception is the logo (the owner, 2026-11-18): the app's icon and `docs/logo.png`, a prismarine warrior's head rendered from the game's meshes and skin by `apps/mcsm_player/tool/make_icon.py`. Nothing else follows from it.
 - `data/` (or `$MCSM_DATA`) is gitignored; footage, oracle captures and evidence stay there.
-- Personal and machine material (hosts, accounts, paths, the owner's own words and wishes) lives in the private repo at `private/`; `dart tools/lint/privacy_check.dart` must pass for the public tree.
+- Personal and machine material (hosts, accounts, paths, the owner's own words and wishes) lives in the private repo at `private/`; `dart tools/lint/lint.dart privacy_check` must pass for the public tree.
 
 ## Verification and fidelity
 
@@ -66,7 +66,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - Cut jumps (camera or animation snaps at cuts) get a quick data or exe check; deep investigations only when the check points at us.
 - Don't regress what works: the D1 reference and route fingerprints stay identical unless a change means to move them, and the report says why.
 - Landings run the land gate (`land-gate.sh`); the regression corpus gate set (`land-gate-corpus.sh`, about an hour) runs at the end of a major behaviour-changing effort (sim, chore engine, runtime, Lua bindings, slicer output), which lists every intended divergence in its expected note.
-- A range that `tools/lint/same_code.dart` proves comment- or layout-only needs no corpus run.
+- A range that `dart tools/lint/lint.dart same_code` proves comment- or layout-only needs no corpus run.
 - Middleware numerics (Enlighten and similar SDKs) use ordinary IEEE float maths and are accepted within a tolerance against the oracle; game logic (Lua, chores, dialog) stays exact.
 - A native library's own start-up gets a test against the real library, not only fakes.
 
@@ -89,7 +89,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - New native code is Rust, built by the package's own build hook through `prismarine_cargo`; vendored third-party C stays C behind a thin Rust wrapper; no C or C++ of ours.
 - `unsafe` Rust only at the FFI edge, each block with a `// SAFETY:` comment; clippy denies undocumented unsafe blocks; Miri runs over the crates' unit tests.
 - No allocator of our own; real-time code allocates nothing by design and uses established lock-free queues.
-- Code a frame runs does not allocate (the owner, 2026-11-15). `tools/lint/alloc.dart` lists every place the frame's entry points reach that does, and its per-package counts only fall: a place that must allocate carries `// alloc: <reason>` in words, a function a steady frame does not run `// alloc-cold: <reason>`. New per-frame code keeps its storage (`prismarine_kept`, typed lists, values set in place); a count that grew fails the landing gate.
+- Code a frame runs does not allocate (the owner, 2026-11-15). The alloc lint (`dart tools/lint/lint.dart alloc`) lists every place the frame's entry points reach that does, and its per-package counts only fall: a place that must allocate carries `// alloc: <reason>` in words, a function a steady frame does not run `// alloc-cold: <reason>`. New per-frame code keeps its storage (`prismarine_kept`, typed lists, values set in place); a count that grew fails the landing gate.
 - General infrastructure (audio I/O, queues, codecs, compression, hashing, platform glue) comes from established, maintained libraries; our own code is for the game's formats and traced behaviour.
 - A library on a fidelity path (decoders, maths) must be proven bit-identical, or it stays out.
 - Community reverse-engineering work is reference only: read it, cite it, never vendor or translate its code; keys and constants are facts and may be used.
@@ -98,7 +98,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - The `telltale` package imports no `dart:ui`, Flutter or `dart:ffi`.
 - Files of our code stay under 1,000 lines (hard) and aim for 500; no new thousand-line files.
 - Comments say why, cite sources as tags, and carry no history, dates, run ids, agent names or plan pointers; public code names no exe addresses.
-- Dart code is kept `dart format`ted and Rust `cargo fmt`ed, and new code adds no analyzer, clippy, size or comment findings: `dart tools/lint/code_shape.dart` and `dart tools/lint/analyze.dart` pass before hand-in.
+- Dart code is kept `dart format`ted and Rust `cargo fmt`ed, and new code adds no analyzer, clippy, size or comment findings: `dart tools/lint/lint.dart code_shape` and `dart tools/lint/lint.dart analyze` pass before hand-in.
 - Performance work targets the heavy (crowd and mesh) scenes, makes structural changes first and keeps frames byte-identical; no chasing microseconds once those land.
 - Whatever can be instanced is instanced where it measures faster, with frames byte-identical.
 - 3D renders at native resolution by default; the render scale is the player's own option (decisions, 2026-11-19), never a default under 100 % without the owner's word.
