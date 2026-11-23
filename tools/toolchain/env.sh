@@ -8,7 +8,8 @@
 #              (MainFlutterWindow.swift), so test runs don't disturb a player in
 #              use; tool/play.sh clears it for the owner's own window.
 #   MCSM_LOCAL_ENGINE  the patched engine for release builds, used when one
-#              is there (fetched or built; third_party/flutter_engine/README.md),
+#              is there (fetched or built; third_party/flutter_engine/README.md
+#              of the pinned prismarine checkout, tools/toolchain/prismarine.sh),
 #              else the stock one; `off` or empty: stock; a path: that engine/src.
 #   MCSM_LOCAL_ENGINE_NAME  its out dir (host_release_arm64 on an arm64 Mac,
 #              host_release on Intel): release builds for that architecture
@@ -63,21 +64,23 @@ if [[ -n $MCSM_LOCAL_ENGINE ]]; then
   if [[ -x $MCSM_LOCAL_ENGINE/out/$MCSM_LOCAL_ENGINE_NAME/impellerc ]]; then
     export MCSM_IMPELLERC=$MCSM_LOCAL_ENGINE/out/$MCSM_LOCAL_ENGINE_NAME/impellerc
   fi
-  # A fetched engine older than the repo's release (RELEASE; package.sh
-  # records it in mcsm-engine.txt since mcsm7): say so (it still works; the
-  # newer features are found at run time).
+  # A fetched engine older than the pinned prismarine's release (its
+  # third_party/flutter_engine/RELEASE; package.sh records it in
+  # mcsm-engine.txt since mcsm7): say so (it still works; the newer features
+  # are found at run time).
   mcsm_engine_info=${MCSM_LOCAL_ENGINE%/src}/mcsm-engine.txt
-  if [[ -f $mcsm_engine_info && -f $mcsm_repo/third_party/flutter_engine/RELEASE ]]; then
+  mcsm_engine_release=$($mcsm_repo/tools/toolchain/prismarine.sh checkout 2>/dev/null)/third_party/flutter_engine/RELEASE
+  if [[ -f $mcsm_engine_info && -f $mcsm_engine_release ]]; then
     mcsm_engine_have=$(sed -n 's/^release=//p' $mcsm_engine_info)
     : ${mcsm_engine_have:=engine-deb287481e3c-mcsm6}  # before the line existed
-    mcsm_engine_want=$(cat $mcsm_repo/third_party/flutter_engine/RELEASE)
+    mcsm_engine_want=$(cat $mcsm_engine_release)
     if [[ $mcsm_engine_have != $mcsm_engine_want ]]; then
-      echo "mcsm: the fetched engine is $mcsm_engine_have, the repo's release is $mcsm_engine_want: third_party/flutter_engine/fetch.sh updates it" >&2
+      echo "mcsm: the fetched engine is $mcsm_engine_have, prismarine's release is $mcsm_engine_want: tools/toolchain/fetch_engine.sh updates it" >&2
     fi
   fi
 fi
 # The same for a profile build (tool/profile.sh): a self-built profile out dir
-# (third_party/flutter_engine/build.sh with MCSM_ENGINE_MODE=profile), which
+# (prismarine's third_party/flutter_engine/build.sh with MCSM_ENGINE_MODE=profile), which
 # takes the profiling Dart flags (--no-inline-alloc, --profile_vm); empty (the
 # stock engine) when there is none or MCSM_LOCAL_ENGINE is off.
 mcsm_engine_profile_args=()

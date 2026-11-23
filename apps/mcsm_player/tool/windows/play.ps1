@@ -42,7 +42,7 @@ if (Test-Path (Join-Path $flutterHome 'bin\flutter.bat')) {
 }
 if (-not $env:PUB_CACHE) { $env:PUB_CACHE = Join-Path $data 'pub-cache' }
 
-# The patched engine (third_party/flutter_engine/README.md): fetched into
+# The patched engine (prismarine's third_party/flutter_engine/README.md): fetched into
 # $MCSM_DATA\engine\windows-<cpu>\src or built into $MCSM_DATA\engine\flutter.
 $arm64 = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'
 $target = if ($arm64) { 'windows-arm64' } else { 'windows-x64' }
@@ -71,7 +71,7 @@ $dirs = @('packages\mcsm_chore', 'packages\mcsm_runtime', 'packages\mcsm_math', 
   'packages\mcsm_lua_native', 'packages\mcsm_flow', 'packages\mcsm_game', 'packages\mcsm_slice_scene',
   'packages\mcsm_audio', 'packages\mcsm_audio_out', 'packages\mcsm_enlighten', 'packages\mcsm_look',
   'packages\mcsm_look_scene', 'packages\mcsm_particles', 'packages\mcsm_paths', 'apps\mcsm_shadow',
-  'third_party\flutter_scene', 'third_party\flutter_gpu', 'apps\mcsm_player')
+  'third_party\flutter_scene', 'apps\mcsm_player')
 $resolve = $false
 foreach ($d in $dirs) {
   $from = Join-Path $repo $d

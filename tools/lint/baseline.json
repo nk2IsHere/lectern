@@ -20,9 +20,6 @@
     "packages/telltale": {
       "season-name": 43
     },
-    "tools/gpu_smoke": {
-      "season-name": 63
-    },
     "tools/mcsm": {
       "season-name": 25
     },

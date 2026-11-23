@@ -31,7 +31,7 @@ for a in "$@"; do
   if [[ $a == --build-only ]]; then build_only=1; else args+=("$a"); fi
 done
 
-# The patched engine (third_party/flutter_engine/README.md): fetched into
+# The patched engine (prismarine's third_party/flutter_engine/README.md): fetched into
 # $MCSM_DATA/engine/linux-<cpu>/src or built into $MCSM_DATA/engine/flutter.
 case $(uname -m) in
   aarch64 | arm64) target=linux-arm64; : "${MCSM_LOCAL_ENGINE_NAME:=linux_release_arm64}" ;;
@@ -64,7 +64,7 @@ dirs=(packages/mcsm_chore packages/mcsm_runtime packages/mcsm_math packages/mcsm
   packages/mcsm_lua_native packages/mcsm_flow packages/mcsm_game packages/mcsm_slice_scene
   packages/mcsm_audio packages/mcsm_audio_out packages/mcsm_enlighten packages/mcsm_look
   packages/mcsm_look_scene packages/mcsm_particles packages/mcsm_paths apps/mcsm_shadow
-  third_party/flutter_scene third_party/flutter_gpu apps/mcsm_player)
+  third_party/flutter_scene apps/mcsm_player)
 for d in "${dirs[@]}"; do
   [[ -d $repo/$d ]] || continue
   mkdir -p "$work/$d"

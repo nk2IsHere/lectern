@@ -36,7 +36,7 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_math
-      ref: b21b9d2e96a23c1fd6d6c7dd2e4ec30263edfab1
+      ref: 7d529a08ea0176b531e95b5fbcba2dc6d4bb123b
   # Injectable wall clock for SceneView tick deltas (faked under flutter_test).
   clock: ^1.1.1
   code_assets: '>=1.2.1 <3.0.0'

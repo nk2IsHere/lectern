@@ -25,6 +25,10 @@ prismarine.sh <command>
   pin <commit>         sets the pinned commit in every pubspec and Cargo.toml
   link <checkout>      points every resolution at a local prismarine checkout
                        (pubspec_overrides.yaml, .cargo/config.toml)
+  checkout             prints the prismarine checkout that this tree uses, the
+                       linked one or else the pinned commit in the pub cache
+                       (dart pub get at the root first). The engine's scripts,
+                       RELEASE and flutter_gpu come from it.
   unlink               removes those overrides
   map <source>         maps the URL to <source> in the global git config
   source               prints the source that the URL maps to on this machine
@@ -45,7 +49,7 @@ crate_names() { awk -v u="git = \"$url\"" 'index($0, u) && $2 == "=" { print $1 
 # The directories that resolve on their own, the workspace root included.
 roots() {
   echo .
-  git ls-files '*pubspec.yaml' | grep -v -e '^research/' -e '^third_party/flutter_gpu/' -e '^pubspec.yaml$' |
+  git ls-files '*pubspec.yaml' | grep -v -e '^research/' -e '^pubspec.yaml$' |
     while read -r f; do
       grep -q '^resolution: workspace$' "$f" || dirname "$f"
     done
@@ -94,8 +98,13 @@ case ${1:-} in
           printf '  %s:\n    path: %s\n' "${p##*/}" "$p"
         done
         printf '  prismarine_lint:\n    path: %s\n' "$src/tools/lint"
-        # This file replaces the pubspec's own overrides, such as flutter_gpu's.
-        awk '/^dependency_overrides:/ { on = 1; next } on && /^[^ #]/ { on = 0 } on' "$d/pubspec.yaml"
+        # This file replaces the pubspec's own overrides. They are copied, and
+        # a flutter_gpu override of the pin takes the checkout's flutter_gpu.
+        awk '/^dependency_overrides:/ { on = 1; next } on && /^[^ #]/ { on = 0 }
+          on && /^  [^ #]/ { gpu = ($1 == "flutter_gpu:") } on && !gpu' "$d/pubspec.yaml"
+        if awk '/^dependency_overrides:/ { o = 1; next } /^[^ #]/ { o = 0 } o && /^  flutter_gpu:/ { f = 1 } END { exit !f }' "$d/pubspec.yaml"; then
+          printf '  flutter_gpu:\n    path: %s\n' "$src/third_party/flutter_gpu"
+        fi
       } >"$d/pubspec_overrides.yaml"
       echo "$d/pubspec_overrides.yaml"
     done
@@ -157,6 +166,16 @@ case ${1:-} in
         { echo "prismarine.sh check: $cfg does not resolve $p to the pin $pin. Run dart pub get at the root" >&2; exit 1; }
     done
     echo "prismarine.sh check: the pin $pin is in main of $src and resolved"
+    ;;
+  checkout)
+    if [[ -f pubspec_overrides.yaml ]] && grep -q 'prismarine.sh link' pubspec_overrides.yaml; then
+      p=$(sed -n 's|^ *path: \(.*\)/packages/prismarine_[a-z_]*$|\1|p' pubspec_overrides.yaml | sed -n 1p)
+    else
+      p=${PUB_CACHE:-$HOME/.pub-cache}/git/prismarine-$(sha)
+    fi
+    [[ -f $p/third_party/flutter_engine/RELEASE ]] ||
+      { echo "prismarine.sh: no prismarine checkout at $p. Run dart pub get at the root." >&2; exit 1; }
+    echo "$p"
     ;;
   map)
     git config --global "url.${2:?usage: prismarine.sh map <source>}.insteadOf" "$url"

@@ -67,12 +67,6 @@
     "packages/mcsm_slice_scene": {
       "flutter:directives_ordering": 2
     },
-    "tools/gpu_smoke": {
-      "flutter:argument_type_not_assignable": 29,
-      "flutter:include_file_not_found": 1,
-      "flutter:prefer_final_locals": 1,
-      "flutter:unnecessary_non_null_assertion": 8
-    },
     "tools/oracle": {
       "dart:depend_on_referenced_packages": 1
     },
