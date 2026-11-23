@@ -233,6 +233,9 @@ class PulledLayout {
   /// The frame buffer that holds the cascades of the key light's shadows.
   final String cascadesBuffer;
 
+  /// All of [cascadesBuffer], made once.
+  late final BufferRef cascadesRef = BufferRef(cascadesBuffer);
+
   /// The six planes of a view as its builder culls with them: left, right,
   /// bottom, top, near and far, each a unit normal and a distance, from the
   /// view-projection matrix of 16 floats in the camera block.

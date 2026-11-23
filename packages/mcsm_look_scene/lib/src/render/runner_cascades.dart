@@ -87,7 +87,7 @@ extension _RunnerCascades on FrameRunner {
       ..bindStorageBuffer(_bufferSlot(shader, 'RawPulledBoxes'), boxes)
       ..bindStorageBuffer(
         _bufferSlot(shader, 'RawPulledCascades'),
-        _bufferView(BufferRef(pulled!.layout.cascadesBuffer)),
+        _bufferView(pulled!.layout.cascadesRef),
       )
       ..dispatch((instanceCount + 63) ~/ 64);
   }
