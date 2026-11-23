@@ -1,5 +1,6 @@
 // Allocation by call site, weighted by bytes, from a VM with the mcsm Dart
-// patch (third_party/flutter_engine/patches/dart: `--heap_sample_traces=<n>`
+// patch (prismarine's third_party/flutter_engine/patches/dart:
+// `--heap_sample_traces=<n>`
 // records every n-th allocated byte's object as a profiler allocation trace,
 // its weight in bytes in the sample's identity hash; needs `--profiler`).
 //

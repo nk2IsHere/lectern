@@ -90,7 +90,7 @@ Files: `fmat/target_shader_bundle.dart` (`precompileMetalShaderBundle`, `metalCo
 **What it does:**
 - Every bundle a build makes goes through `buildTargetShaderBundleJson`: flutter_scene's engine shaders (`base`), the `.fmat` materials, and mcsm_look_scene's `tt_*` bundles.
 - For a macOS target, after trimming, each `metal_desktop` shader's MSL source is compiled with `xcrun -sdk macosx metal` into a `.metallib`, which goes into the new `compiled` field. The source stays.
-- **With third_party/flutter_engine patch 0004**, the engine loads that library (`newLibraryWithData`) instead of compiling the source at run time (`newLibraryWithSource`). Engines without the patch ignore the field.
+- **With prismarine's third_party/flutter_engine patch 0004**, the engine loads that library (`newLibraryWithData`) instead of compiling the source at run time (`newLibraryWithSource`). Engines without the patch ignore the field.
 - **Without Xcode's Metal Toolchain** (`xcodebuild -downloadComponent MetalToolchain`), bundles carry source only, as before.
 - **Recompiles:** the bundle stamp includes the Metal compiler's version and flags, so a toolchain update recompiles.
 
@@ -182,7 +182,7 @@ File: `fscene/realize/resource_realizer.dart`.
 
 Files: `lib/src/gpu/impeller/mcsm_engine.dart` (with `dart:ffi` and `dart:io` imports in `impeller/_gpu.dart`), and stubs in `stub/` and `web/`.
 
-mcsm's patched engine (third_party/flutter_engine, patch 0006) exports `InternalFlutterGpu_McsmFeatures`, a set of bits. This package and its users build against Flutter's own flutter_gpu (the player's vendored copy is only an override), so the capabilities are found by symbol here, through the shim (`gpu.<name>`):
+The patched engine (prismarine's third_party/flutter_engine, patch 0006) exports `InternalFlutterGpu_McsmFeatures`, a set of bits. This package and its users build against Flutter's own flutter_gpu (the player's vendored copy is only an override), so the capabilities are found by symbol here, through the shim (`gpu.<name>`):
 - `mcsmEngineFeatures`: the bits, 0 on Flutter's prebuilt engine and on mcsm5. `MCSM_ENGINE_FEATURES=<mask>` in the environment keeps only those bits (0 makes every caller take the paths it takes on other engines, for A/B runs and byte-identity checks in one build).
 - `mcsmMixedColorAttachmentFormats` (bit 1): a pass's pipelines take each colour attachment's own format. Flutter's engine builds every attachment with attachment 0's, so a pass whose targets differ in format needs this, and a backend that binds more than one target (Metal; Impeller's GLES binds only the first).
 - `mcsmColorWriteMask` (bit 2) and `mcsmSetColorWriteMask(pass, mask, colorAttachmentIndex:)`: a colour attachment's write mask, part of the pipeline state like the blend.

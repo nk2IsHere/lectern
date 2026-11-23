@@ -130,8 +130,9 @@ Future<void> buildTargetShaderBundleJson({
     bytes = metalViewportIndexBundle(bytes);
   }
   // mcsm P8: Metal libraries compiled now, so the engine loads them instead
-  // of compiling the source at run time (third_party/flutter_engine patch
-  // 0004; an engine without it keeps compiling the source).
+  // of compiling the source at run time (prismarine's
+  // third_party/flutter_engine patch 0004; an engine without it keeps
+  // compiling the source).
   if (backends.contains(ShaderBundleBackend.metalDesktop)) {
     bytes = await precompileMetalShaderBundle(
       bytes,

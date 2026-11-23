@@ -9,11 +9,10 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 ## Code
 
 - `third_party/flutter_scene` — flutter_scene 0.24.3 plus our numbered patches (`PATCHES.md`: draw order, binding, joints on demand, prewarm, merged passes, instancing, the joint pool, translucent depth, stale-frame pacing and more); the apps and the `_scene` packages depend on it by path.
-- `third_party/flutter_gpu` — the Dart side of Flutter GPU with our patches (`PATCHES.md`), using the patched engine's exports when present and falling back to the stock calls.
-- `third_party/flutter_engine` — the engine patches (`patches/`), `build.sh` (macOS), `linux.sh`, `windows.ps1`, `fetch.sh`/`fetch.ps1` and `RELEASE` (the current release tag); its `README.md` is the reference for building, fetching and publishing.
-- `tools/gpu_smoke` — checks that Flutter GPU works on an engine and platform (draws, readback, viewport arrays, MRT, instancing, and S2's additions: large uniform blocks, storage buffers, array and 3D textures, texture views, the added formats, multisampled depth reads, compute); `tool/s2_bundle.sh` builds its S2 shaders with the engine's impellerc first.
+- prismarine's `third_party/flutter_engine`, `third_party/flutter_gpu` and `tools/gpu_smoke` (its `docs/areas/engine.md`): the engine patches with the scripts that build, package and fetch a release and `RELEASE` (the current release tag); the Dart side of Flutter GPU with its patches (`PATCHES.md`), which uses the patched engine's exports when present and falls back to the stock calls; and the app that checks Flutter GPU on an engine and platform. mcsm reads them from the pinned prismarine checkout (`tools/toolchain/prismarine.sh checkout`); `apps/mcsm_player` and `packages/mcsm_look_scene` override `flutter_gpu` with the pinned `third_party/flutter_gpu`.
+- `tools/toolchain/fetch_engine.sh` and `fetch_engine.ps1` — run the pinned checkout's `fetch.sh` and `fetch.ps1` into `$MCSM_DATA/engine`.
 - `apps/mcsm_player/{macos,linux,windows}` — the runners.
-- `tools/toolchain/prismarine.sh` — the pin of prismarine, the toolkit repository that holds `prismarine_kept`, `prismarine_snap`, `prismarine_math`, `prismarine_jobs`, `prismarine_cargo`, `prismarine_pad`, `prismarine_frame`, `prismarine_loop`, `prismarine_scene`, `prismarine_audio` and `prismarine_audio_out`, the lints and the machine locks.
+- `tools/toolchain/prismarine.sh` — the pin of prismarine, the toolkit repository that holds `prismarine_kept`, `prismarine_snap`, `prismarine_math`, `prismarine_jobs`, `prismarine_cargo`, `prismarine_pad`, `prismarine_frame`, `prismarine_loop`, `prismarine_scene`, `prismarine_audio` and `prismarine_audio_out`, the lints, the machine locks and the patched engine.
 
 ## How it works
 
@@ -36,7 +35,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - S2's shader bundles need the engine's own impellerc (the SDK's refuses large uniform blocks and storage resources): `tools/toolchain/env.sh` exports it as `MCSM_IMPELLERC`.
 - Per draw, the engine's CPU cost went from about 2 µs (stock) to about 0.6 µs; frames are byte-identical on stock and patched engines.
 - `play.sh` (and `linux/play.sh`, `windows/play.ps1`) build on the patched engine whenever one is in `$MCSM_DATA/engine` (fetched or built); `.env` `MCSM_LOCAL_ENGINE=off` builds on stock; `MCSM_LOCAL_ENGINE_NAME` picks the out dir.
-- `third_party/flutter_engine/fetch.sh` downloads the release named in `RELEASE` from `$MCSM_ENGINE_REPO` (six targets with SHA-256 sums); the current release is mcsm11.
+- `tools/toolchain/fetch_engine.sh` downloads the release in the pinned prismarine's `RELEASE` from `$MCSM_ENGINE_REPO` through prismarine's `fetch.sh` (six targets with SHA-256 sums); the current release is mcsm11. `tools/toolchain/env.sh` reads `RELEASE` from the pinned checkout and warns when the fetched engine is older. `$MCSM_DATA/engine` is the machine's engine directory, which prismarine's scripts take as `PRISMARINE_ENGINE_DIR`.
 - An app built on the patched engine is single-architecture; `universal_app.sh` makes a universal macOS app.
 - Profile and debug builds run on the stock engine (the patched engine is release-only), so VM-service profiling uses `MCSM_LOCAL_ENGINE=off`.
 - Each Flutter upgrade needs the patches re-applied and a rebuild; patch author lines are neutral.
@@ -64,7 +63,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - The Mac maps it to its local prismarine repository. The workstation maps it to the private GitHub repository. The corpus container maps it to the bare repo `$MCSM_WS_ROOT/corpus/prismarine.git`, which `corpus_ws.sh` fills with the pinned commit through `prismarine.sh ship`.
 - `prismarine.sh pin <commit>` moves the pin in every pubspec. Then `dart pub get` at the root and `flutter pub get` in `packages/mcsm_look_scene` update the tracked lock files.
 - A Rust crate that depends on a prismarine crate (the mixer on `prismarine_audio_out`) names the same URL and commit in its Cargo.toml; `pin` moves it too and updates its Cargo.lock. Cargo fetches through the same mapping with the git command line (`prismarine_cargo` sets `CARGO_NET_GIT_FETCH_WITH_CLI`; set it by hand on a machine that maps over SSH).
-- `prismarine.sh link <checkout>` writes a gitignored `pubspec_overrides.yaml` into every resolution root for work across both repositories, with the pubspec's own overrides after prismarine's. It leaves out the Flutter packages of prismarine in a pure-Dart root. The build mirror follows it. The tracked lock files then hold local paths. The crates get a gitignored `.cargo/config.toml` that patches the dependency to the checkout, and cargo rewrites their Cargo.lock. `prismarine.sh unlink`, pub get and a cargo build restore them before a commit.
+- `prismarine.sh link <checkout>` writes a gitignored `pubspec_overrides.yaml` into every resolution root for work across both repositories, with the pubspec's own overrides after prismarine's; a `flutter_gpu` override of the pin takes the checkout's `third_party/flutter_gpu`. It leaves out the Flutter packages of prismarine in a pure-Dart root. The build mirror follows it. The tracked lock files then hold local paths. The crates get a gitignored `.cargo/config.toml` that patches the dependency to the checkout, and cargo rewrites their Cargo.lock. `prismarine.sh unlink`, pub get and a cargo build restore them before a commit.
 - mcsm pins only a prismarine commit that is in prismarine's `main`. `prismarine.sh check` fails unless the pin is in the `main` of the mapped source and pub resolved the tree to it, without a link. The land gate runs it.
 - `tools/lint` depends on `prismarine_lint`, the lints in prismarine's `tools/lint`, at the same pin. `dart tools/lint/lint.dart <lint>` runs one of them with mcsm's settings ([testing](testing.md) "Code checks").
 - The heavy-job and measure locks of a machine are prismarine's `tools/machine/heavy.sh` and `measure.sh`, shared by both repositories. The coordinator's `heavy.sh` and `measure.sh` call them. The Wine and VM locks stay in mcsm.
@@ -78,7 +77,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 
 ## How to check it
 
-- `tools/gpu_smoke` on each engine and platform after an engine change.
+- prismarine's `tools/gpu_smoke` on each engine and platform after an engine change (its `tool/scene.sh` points it at mcsm's `third_party/flutter_scene`).
 - Captures byte-identical on the stock, the previous and the new engine (D1 and the capture sets, [testing](testing.md)).
 - On Vulkan, the validation layer must stay clean (gpu_smoke, treehouse real time, Ep101 routes).
 - Windows and Linux builds and the cross-arch checksums are not checked by CI while it is paused; check changes on those paths on the workstation or the Windows VM by hand.

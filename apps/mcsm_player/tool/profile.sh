@@ -7,7 +7,7 @@
 # run: MCSM_DART_FLAGS (passed as the engine's dart-flags switch; release and
 # profile builds reject most; a self-built mcsm6 profile engine, which this
 # builds on when there is one, also takes --no-inline-alloc and --profile_vm:
-# third_party/flutter_engine/README.md). PROFILE_MODE=debug builds JIT instead, where
+# prismarine's third_party/flutter_engine/README.md). PROFILE_MODE=debug builds JIT instead, where
 # PROFILE_TRACE (class names) works with MCSM_DART_FLAGS=--no-inline-alloc:
 # per-allocation call sites (timings are then not representative).
 set -e

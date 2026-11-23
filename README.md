@@ -124,15 +124,16 @@ mcsm draws a lot, and a patched Flutter engine makes each draw about 7× cheaper
 **Download it once:**
 ```
 gh auth login                              # once, if you haven't
-third_party/flutter_engine/fetch.sh        # macOS or Linux
-powershell -ExecutionPolicy Bypass -File third_party\flutter_engine\fetch.ps1   # Windows
+dart pub get                               # once, fetches the pinned prismarine
+tools/toolchain/fetch_engine.sh            # macOS or Linux
+powershell -ExecutionPolicy Bypass -File tools\toolchain\fetch_engine.ps1   # Windows
 ```
 From then on the play scripts build on it by themselves. It's about 15 MB, unpacked into `data/engine/`.
 
 - **To go back** to Flutter's engine: put `MCSM_LOCAL_ENGINE=off` in `.env`.
 - **The app it builds** is for your Mac's chip only. To give someone a version that runs on both chip types, see `apps/mcsm_player/tool/universal_app.sh`.
 
-**Building the engine yourself** (macOS, Linux or Windows, arm64 or x64) is described step by step in [third_party/flutter_engine/README.md](third_party/flutter_engine/README.md). It takes about an hour and 20–30 GB of disk.
+**Building the engine yourself** (macOS, Linux or Windows, arm64 or x64) is described step by step in `third_party/flutter_engine/README.md` of prismarine, the toolkit repository that holds the engine. It takes about an hour and 20–30 GB of disk.
 
 ## Troubleshooting
 

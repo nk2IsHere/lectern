@@ -3,8 +3,9 @@ import FlutterMacOS
 
 /// The Dart VM's new-generation size (MB) the player runs with on an engine
 /// that takes GC flags in release builds (the mcsm6 engine's feature bit 4,
-/// third_party/flutter_engine patch 0007). Every scavenge stops the whole
-/// isolate group (sim, workers, UI); a larger new generation means fewer.
+/// prismarine's third_party/flutter_engine patch 0007). Every scavenge stops
+/// the whole isolate group (sim, workers, UI); a larger new generation means
+/// fewer.
 /// 64 MB (2026-10-22, M2 Pro, five big scenes, --verbose_gc): scavenges
 /// ~38/s → ~10/s and their pauses ~41 → ~19 ms per second against the VM's
 /// 16 MB, each ~2 ms instead of ~1.1. The linux and windows runners use the

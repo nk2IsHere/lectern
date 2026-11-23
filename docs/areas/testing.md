@@ -113,4 +113,3 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - New-game corpus routes stop where the driver loops (Ep101 Wilderness, Ep103 TheEndMansionLab, Ep104 FarlandsMaze).
 - The player doesn't replay a probe route's `probe` lines yet.
 - The code-check baselines go down with the restructure's code phases: one formatting commit (`analyze.dart --apply-format`, proven layout by same_code), `dart fix --apply` per package for the fixable lints, then splits and comment cleanup per package group; exe addresses fail outright once phase 5 has cleaned them.
-- `tools/gpu_smoke` doesn't analyse against the stock engine's `flutter_gpu` (49 type errors) and lacks `flutter_lints`; the gate leaves it and `apps/render_proof` out (not in the mirror).

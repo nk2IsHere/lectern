@@ -1,4 +1,4 @@
-// P23: the mcsm6 engine's capabilities (mcsm's third_party/flutter_engine
+// P23: the mcsm6 engine's capabilities (prismarine's third_party/flutter_engine
 // patch 0006), found by symbol so this package still builds and runs on
 // Flutter's own engine (and against its flutter_gpu, which has none of this).
 // RenderPass and McsmDrawList pass as native pointers below (they extend
@@ -250,7 +250,7 @@ bool get mcsmFirstInstanceDraws => (mcsmEngineFeatures & 512) != 0;
 /// `#extension GL_ARB_shader_viewport_layer_array : require` there), so an
 /// instanced draw can put each
 /// instance in its own atlas tile; the rasterizer maps each viewport exactly
-/// as a draw with that one viewport (tools/gpu_smoke checks the bytes). An
+/// as a draw with that one viewport (prismarine's tools/gpu_smoke checks the bytes). An
 /// empty list goes back to one viewport (the draws' own, else the whole
 /// target). Returns false where the engine or backend can't (GLES): then
 /// draw per tile (with the index 0).

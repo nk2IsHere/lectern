@@ -81,8 +81,8 @@ Specs live in `docs/superpowers/specs/`.
 ## Engine and rendering
 
 - **flutter_scene vendored (2026-10-15).** `third_party/flutter_scene` is the upstream package plus numbered patches (`PATCHES.md`); engine changes go there as patches.
-- **Patched Flutter engine by default (2026-10-17).** `play.sh` builds on our patched engine (`third_party/flutter_engine`) whenever one is fetched or built; `.env` `MCSM_LOCAL_ENGINE=off` means stock.
-  Built engines are published as release assets on the private engine repo (`$MCSM_ENGINE_REPO`); `third_party/flutter_engine/RELEASE` names the current one.
+- **Patched Flutter engine by default (2026-10-17).** `play.sh` builds on our patched engine (prismarine's `third_party/flutter_engine`) whenever one is fetched or built; `.env` `MCSM_LOCAL_ENGINE=off` means stock.
+  Built engines are published as release assets on the private engine repo (`$MCSM_ENGINE_REPO`); prismarine's `third_party/flutter_engine/RELEASE` gives the current one.
   Universal macOS apps are made only by `universal_app.sh`.
 - **Engine releases come in batches (2026-11-11, the owner).** An engine change found along the way is recorded in [engine](../areas/engine.md) "Open items" and gathered; the owner then has the whole batch built and released at once. The first such batch (2026-11-11, the owner's go) holds every engine change our own renderer needs: the binding resend, leaf indirect draws, sRGB views, vertex stages without inputs, pixel-stage storage and unsigned texel buffers on Metal, more bindings per draw (Vulkan's `kMaxBindings` is 32), and the FramebufferBlend validation errors.
 - **Vulkan on Windows and Linux (2026-10-26, [design](../superpowers/specs/2026-10-26-mcsm8-vulkan-desktop-design.md)).** Impeller runs on Vulkan where a device works, GLES stays the fallback (`MCSM_RENDERER=gles`); macOS stays on Metal.
