@@ -412,7 +412,7 @@ impl Vals<'_> {
             r = Some(match r {
                 None => v,
                 Some(r) => {
-                    if p.ty == 1 {
+                    if p.volume {
                         r + v
                     } else if p.index == 4 {
                         r * v
@@ -573,7 +573,7 @@ fn sample(cx: &mut Cx, w: i32) -> Option<SrcRef> {
         Some(s) if s.kind != Kind::Failed => Some(s.clone()),
         _ => {
             let wv = &cx.m.waves[w as usize];
-            problem!(cx, "no sample {} ({})", cx.s(wv.label), cx.s(wv.bank_name));
+            problem!(cx, "no sample {}", cx.s(wv.label));
             None
         }
     }

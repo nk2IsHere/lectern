@@ -28,14 +28,13 @@ pub(crate) enum Stage {
 
 static NO_BUS: Bus = Bus {
     guid: -1,
-    kind: -1,
+    master: false,
     output: -1,
     output_path: -1,
     path: -1,
     volume: 0.0,
-    layout: 3,
+    layout: 1,
     format: 0,
-    v109: false,
     fx: Vec::new(),
     props: Vec::new(),
 };
@@ -94,8 +93,8 @@ fn prop_max(p: &Prop, base: f64) -> f64 {
 fn echo_room(m: &Model, fx: &Fx, keys: &[(i32, i64, Prop)]) -> i64 {
     let mut ms: f64 = 500.0;
     if let Some(p) = fx.params.first() {
-        if p.has_num {
-            ms = ms.max(p.value);
+        if let Some(v) = p.stored() {
+            ms = ms.max(v);
         }
     }
     let base = ms;
@@ -118,7 +117,7 @@ fn echo_room(m: &Model, fx: &Fx, keys: &[(i32, i64, Prop)]) -> i64 {
     dround(ms * RATE_F / 1000.0).max(1)
 }
 
-fn create_dsp(b: &Build, bus: &Bus, fx: &'static Fx, keys: &[(i32, i64, Prop)]) -> Option<Dsp> {
+fn create_dsp(b: &Build, fx: &'static Fx, keys: &[(i32, i64, Prop)]) -> Option<Dsp> {
     if fx.dsp < 0 {
         return None;
     }
@@ -128,7 +127,7 @@ fn create_dsp(b: &Build, bus: &Bus, fx: &'static Fx, keys: &[(i32, i64, Prop)]) 
         0
     };
     let mut d = Dsp::new(fx.dsp, &b.m.taps, echo)?;
-    d.keep22k = bus.v109;
+    d.keep22k = !fx.pass_at_top;
     fx_params(&mut d, fx);
     d.start();
     Some(d)
@@ -149,16 +148,12 @@ pub(crate) fn props_of(fx: &Fx, dsp: &Dsp) -> usize {
 /// The effect's stored parameters, as a new DSP takes them.
 fn fx_params(d: &mut Dsp, fx: &'static Fx) {
     for (i, p) in fx.params.iter().enumerate() {
-        match p.ty {
-            0 | 1 => d.set(i, p.value),
-            2 => d.set(i, if p.bool_value { 1.0 } else { 0.0 }),
-            3 => {
-                if d.is_compressor() && i == 5 {
-                    d.set_use_sidechain(p.sc_enable);
-                }
-            }
-            _ => {}
+        if p.has_value {
+            d.set(i, p.value);
         }
+    }
+    if d.is_compressor() {
+        d.set_use_sidechain(fx.sidechain_input);
     }
 }
 
@@ -207,7 +202,7 @@ impl Strip {
                     }
                     Stage::Tap(fx)
                 }
-                FX_BUILTIN | FX_PLUGIN => match create_dsp(b, def, fx, keys) {
+                FX_DSP => match create_dsp(b, fx, keys) {
                     Some(dsp) => Stage::Effect { fx, dsp, key: None },
                     None => {
                         unsupported.push(fx);
@@ -225,7 +220,7 @@ impl Strip {
         pre.push(Stage::Fader);
         pre.extend(post);
         let (mono, wide) = match def.format {
-            0 => (def.layout == 2, def.layout == 6),
+            0 => (def.layout == LAYOUT_MONO, def.layout == LAYOUT_SURROUND51),
             f => (f == 1, f == 6),
         };
         let surround = pre

@@ -143,7 +143,7 @@ void main() {
     expect(p.distance, closeTo(3, 1e-9));
     await run(rt, b, 1);
     expect(r.of<StartEvent>(), hasLength(1));
-    expect(r.of<StopChannel>(), isEmpty);
+    expect(r.of<StopEvent>(), isEmpty);
   });
 
   test('reverb: the interface snapshot plays with Intensity = 100 × Sound '

@@ -1,4 +1,4 @@
-import 'model.dart';
+import '../model/model.dart';
 
 /// The channel formats an S2 event's strips run in (1 mono, 2 stereo, 6
 /// 5.1), by bus GUID; strips not listed follow their layout (2 mono, else
@@ -17,10 +17,12 @@ extension EventFormats on EventDef {
 final _formats = Expando<Map<String, int>>();
 
 /// A PAN effect in surround mode with a 5.1 target (its output is 5.1).
-bool surroundPan(Map<String, Object?> fx) {
-  if (fx['dspType'] != 27 || fx['bypass'] == true) return false;
-  final ps = (fx['parameters'] as List? ?? const []).cast<Map>();
-  return ps.length > 20 && ps[0]['value'] == 2 && ps[20]['value'] == 6;
+bool surroundPan(EffectDef fx) {
+  if (fx is! DspEffect || fx.kind != EffectKind.pan || fx.bypass) {
+    return false;
+  }
+  final ps = fx.params;
+  return ps.length > 20 && ps[0].stored == 2 && ps[20].stored == 6;
 }
 
 Map<String, int> _compute(EventDef d) {
@@ -76,7 +78,8 @@ Map<String, int> _compute(EventDef d) {
 /// A 5.1 (6) or quad (4) layout: a quad strip runs as 5.1 with its four
 /// channels on FL FR SL SR [ORACLE fmod109 `AMB_Cave_CreakyDirty`'s
 /// master capture: FL, FR, SL and SR only].
-bool _wide(BusDef b) => b.inputChannelLayout == 6 || b.inputChannelLayout == 4;
+bool _wide(BusDef b) =>
+    b.layout == ChannelLayout.surround51 || b.layout == ChannelLayout.quad;
 
 /// Strip [b] ends in 5.1: it runs in 5.1 ([format] 6) or has a surround PAN.
 bool ends51(BusDef b, [int? format]) =>

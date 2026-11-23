@@ -56,11 +56,25 @@ fn main() {
     let mut it = meta.split_whitespace();
     let seed: i64 = it.next().unwrap().parse().unwrap();
     let total: i64 = it.next().unwrap().parse().unwrap();
+    // The engine's rules: report lag, late start minimum, whole-ms lengths.
+    let report_lag: i64 = it.next().map_or(0, |v| v.parse().unwrap());
+    let late_min: f64 = it.next().map_or(0.0, |v| v.parse().unwrap());
+    let whole_ms: i32 = it.next().map_or(0, |v| v.parse().unwrap());
     let blob = std::fs::read(format!("{dir}/model.bin")).unwrap();
     cache::set_loader(load);
     let t0 = std::time::Instant::now();
     // SAFETY: the blob is a live slice of its length.
-    let e = unsafe { mcsm_mix_create(blob.as_ptr(), blob.len() as i64, seed, 0) };
+    let e = unsafe {
+        mcsm_mix_create(
+            blob.as_ptr(),
+            blob.len() as i64,
+            seed,
+            0,
+            report_lag,
+            late_min,
+            whole_ms,
+        )
+    };
     assert!(!e.is_null(), "bad blob");
     println!("model loaded in {} ms", t0.elapsed().as_millis());
     let script: Vec<Vec<String>> = std::fs::read_to_string(format!("{dir}/script.tsv"))
@@ -85,8 +99,16 @@ fn main() {
             if at >= pos + n + 100000 {
                 break;
             }
-            let name = CString::new(f[8].clone()).unwrap();
-            let voice = CString::new(f[9].clone()).unwrap();
+            // at op id value seek has_late late flag keep_tail name sound via
+            let text = |k: usize| CString::new(f[k].clone()).unwrap();
+            let (name, sound, via) = (text(9), text(10), text(11));
+            let ptr = |k: usize, c: &CString| {
+                if f[k] == "-" {
+                    std::ptr::null()
+                } else {
+                    c.as_ptr()
+                }
+            };
             // SAFETY: `e` is live; the strings are NUL-terminated and outlive the call.
             let r = unsafe {
                 mcsm_mix_post(
@@ -99,16 +121,10 @@ fn main() {
                     f[5].parse().unwrap(),
                     f[6].parse().unwrap(),
                     f[7].parse().unwrap(),
-                    if f[8] == "-" {
-                        std::ptr::null()
-                    } else {
-                        name.as_ptr()
-                    },
-                    if f[9] == "-" {
-                        std::ptr::null()
-                    } else {
-                        voice.as_ptr()
-                    },
+                    f[8].parse().unwrap(),
+                    ptr(9, &name),
+                    ptr(10, &sound),
+                    ptr(11, &via),
                 )
             };
             assert_eq!(r, 0, "ring full");

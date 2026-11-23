@@ -286,7 +286,7 @@ void main() {
     // snapshot's parameters: "MUS ME Reverb" stores its send at 0 dB and
     // maps "MUS Reverb" −80 to −80 dB (FMOD 1.09).
     test('an entry follows its automation at the snapshot\'s parameters', () {
-      final d = EventDef.fromJson({
+      final d = fmodEvent({
         'guid': 'snap',
         'path': 'snapshot:/MUS Mix/MUS ME Reverb',
         'kind': 'snapshot',

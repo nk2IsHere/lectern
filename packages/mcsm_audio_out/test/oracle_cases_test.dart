@@ -25,7 +25,7 @@ void render(
 }) {
   final audio = SliceAudio.load(slice);
   final samples = SliceSamples(slice);
-  final e = AudioEngine(
+  final e = fmodEngine(
     audio.banks,
     audio.mixer(),
     samples.waveform,
@@ -37,7 +37,7 @@ void render(
       e.apply(SetSnapshotParameter(100, 'Intensity', snapshotIntensity));
     }
   }
-  e.apply(StartEvent(1, event, voice: voice));
+  e.apply(startChannel(1, event, voice: voice));
   for (final MapEntry(:key, :value) in params.entries) {
     e.apply(SetParameter(1, key, value));
   }
@@ -85,12 +85,7 @@ void main() {
     // distributions).
     final audio = SliceAudio.load(slice);
     final samples = SliceSamples(slice);
-    final e = AudioEngine(
-      audio.banks,
-      audio.mixer(),
-      samples.waveform,
-      seed: 7,
-    );
+    final e = fmodEngine(audio.banks, audio.mixer(), samples.waveform, seed: 7);
     for (var k = 0; k < 12; k++) {
       e.schedule(
         StartEvent(

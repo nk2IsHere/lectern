@@ -32,21 +32,19 @@ List<(int, AudioCommand)> script(
   ]..sort();
   final rnd = math.Random(seed + 7);
   final out = <(int, AudioCommand)>[];
-  final paths = events.entries
-      .where((e) => e.value.kind != 'snapshot')
-      .toList();
+  final paths = events.entries.where((e) => !e.value.isMixState).toList();
   var k = 0;
   for (var i = 0; i < paths.length && k < limit; i += every, k++) {
     final MapEntry(key: path, value: def) = paths[i];
     final t = k * 12000;
-    final voice = '${def.json}'.contains('programmer')
+    final voice = '${audio.eventJson(path)}'.contains('programmer')
         ? voices[k % voices.length]
         : null;
     out.add((
       t,
       k % 5 == 4
-          ? StartEvent(k, path, seek: 0.7, resync: 0.5, voice: voice)
-          : StartEvent(k, path, voice: voice),
+          ? startChannel(k, path, seek: 0.7, resync: 0.5, voice: voice)
+          : startChannel(k, path, voice: voice),
     ));
     for (final p in def.parameters) {
       out.add((
@@ -58,24 +56,24 @@ List<(int, AudioCommand)> script(
         ),
       ));
     }
-    if (k % 3 == 0) out.add((t + 19200, SetVolume(k, 0.5)));
+    if (k % 3 == 0) out.add((t + 19200, channelVolume(k, 0.5)));
     // A zero volume, dropped on a one-shot with < 0.5 s left (see
     // formats/telltale/sound-runtime.md, "A zero volume near the end is
     // dropped").
-    if (k % 4 == 1) out.add((t + 60000, SetVolume(k, 0)));
+    if (k % 4 == 1) out.add((t + 60000, channelVolume(k, 0)));
     if (k % 7 == 0) {
       out.add((t + 24000, SetPaused(k, true)));
       out.add((t + 38400, SetPaused(k, false)));
     }
     out.add((
       t + 72000,
-      k.isEven ? StopChannel(k) : StopEvent(k, fade: rnd.nextBool()),
+      k.isEven ? stopChannel(k) : StopEvent(k, fade: rnd.nextBool()),
     ));
   }
   var sid = 1000000;
   for (final b in audio.banks) {
     for (final d in b.byPath.values) {
-      if (d.kind != 'snapshot' || d.path == null) continue;
+      if (!d.isMixState || d.path == null) continue;
       final t = (sid - 1000000) * 48000;
       out.add((t, StartSnapshot(sid, d.path!)));
       for (final p in d.parameters) {
@@ -108,7 +106,7 @@ List<(int, AudioCommand)> script(
       if (events.containsKey(path)) {
         out.add((
           at,
-          StartEvent(
+          startChannel(
             id++,
             path,
             voice: voices[(v * 3 + path.length) % voices.length],
@@ -152,7 +150,7 @@ void main() {
       final commands = script(audio, every: 3, limit: 300);
       final total = commands.last.$1 + 4 * 48000;
       final samples = SliceSamples(slice);
-      final dart = AudioEngine(
+      final dart = fmodEngine(
         audio.banks,
         audio.mixer(),
         samples.waveform,
@@ -206,7 +204,7 @@ void main() {
 
       final samples = SliceSamples(slice);
       final a = run(
-        AudioEngine(
+        fmodEngine(
           audio.banks,
           audio.mixer(),
           samples.waveform,

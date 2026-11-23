@@ -1,9 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
-import '../events/model.dart';
+import '../bridge/sound_rules.dart';
+import '../engine/engine.dart';
 import '../events/player.dart';
 import '../mixer/graph.dart';
+import '../model/model.dart';
+import '../native/model_blob.dart';
+import 'bank.dart';
+import 'fmod_model.dart';
 
 /// A slice's converted audio (`<slice>/audio/`): its banks, the strings
 /// bank's names (GUID → path), and the Master Bank mixer.
@@ -92,23 +98,97 @@ class SliceAudio {
       .where((b) => (b.mixer?['buses'] as List?)?.isNotEmpty ?? false)
       .firstOrNull;
 
+  /// The Master Bank's mixer.
+  MixerDef mixerDef({void Function(String)? log}) {
+    final m = mixerBank;
+    return (m?.fmod ?? FmodModel(bank: '', problem: log)).mixer(
+      m?.mixer ?? const {},
+      names,
+    );
+  }
+
+  /// The snapshots by path, the first bank in load order holding each.
+  Map<String, EventDef> get snapshots => {
+    for (final MapEntry(:key, :value) in events.entries)
+      if (value.isMixState) key: value,
+  };
+
+  /// The model for the native mixer.
+  Uint8List blob() =>
+      projectBlob(events: events, snapshots: snapshots, mixer: mixerDef());
+
   /// A fresh mixer with every bank's snapshots.
   MixerGraph mixer({void Function(String)? log}) {
-    final g = MixerGraph.fromJson(
-      mixerBank?.mixer ?? const {},
-      paths: names,
-      log: log,
-      fmod109: (mixerBank?.formatVersion ?? 0) >= 0x58,
-    );
+    final g = MixerGraph(mixerDef(log: log), log: log);
     for (final b in banks) {
       g.addSnapshots(b.byPath.values);
     }
     return g;
   }
 
+  /// Event [path]'s record as exported, from the first bank in load order
+  /// that holds it.
+  Map<String, Object?>? eventJson(String path) {
+    for (final b in banks) {
+      if (b.jsonByPath[path] case final j?) return j;
+    }
+    return null;
+  }
+
+  /// The events by path, the first bank in load order holding each.
+  late final Map<String, EventDef> events = eventsOf(banks);
+
   EventPlayer player(
     SampleLoader loader, {
     int seed = 0,
     void Function(String)? log,
-  }) => EventPlayer(banks, loader, seed: seed, log: log);
+  }) => EventPlayer(events, loader, seed: seed, log: log);
+
+  /// The Dart engine over this slice with Telltale's sound rules, its mixer
+  /// made by [mixer].
+  AudioEngine engine(
+    SampleLoader samples, {
+    SoundLoader? voices,
+    int seed = 0,
+    void Function(String)? log,
+    MixerGraph? mixer,
+  }) => AudioEngine(
+    events,
+    mixer ?? this.mixer(log: log),
+    samples,
+    sounds: voices,
+    seed: seed,
+    log: log,
+    rules: telltaleRules,
+  );
 }
+
+/// A mixer over the Master Bank record [mixer] (events.json `mixer`), with
+/// the strings bank's [paths]; [fmod109] for an FMOD 1.09 bank (S2).
+MixerGraph fmodMixerGraph(
+  Map<String, Object?> mixer, {
+  required Map<String, String> paths,
+  bool fmod109 = false,
+  void Function(String)? log,
+}) => MixerGraph(
+  FmodModel(bank: '', v109: fmod109, problem: log).mixer(mixer, paths),
+  log: log,
+);
+
+/// The Dart engine over [banks] with Telltale's sound rules.
+AudioEngine fmodEngine(
+  List<EventBank> banks,
+  MixerGraph mixer,
+  SampleLoader samples, {
+  SoundLoader? voices,
+  int seed = 0,
+  void Function(String)? log,
+}) => AudioEngine(
+  eventsOf(banks),
+  mixer,
+  samples,
+  sounds: voices,
+  seed: seed,
+  log: log,
+  rules: telltaleRules,
+);

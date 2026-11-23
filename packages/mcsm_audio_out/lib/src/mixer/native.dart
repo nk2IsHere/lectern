@@ -14,6 +14,9 @@ final class NativeMixer extends ffi.Opaque {}
     ffi.Int64,
     ffi.Int64,
     ffi.Int32,
+    ffi.Int64,
+    ffi.Double,
+    ffi.Int32,
   )
 >(symbol: 'mcsm_mix_create')
 external ffi.Pointer<NativeMixer> mixCreate(
@@ -21,6 +24,9 @@ external ffi.Pointer<NativeMixer> mixCreate(
   int len,
   int seed,
   int streaming,
+  int reportLag,
+  double lateStartMinimum,
+  int wholeMsLengths,
 );
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<NativeMixer>)>(
@@ -39,6 +45,8 @@ external void mixDestroy(ffi.Pointer<NativeMixer> e);
     ffi.Int32,
     ffi.Double,
     ffi.Int32,
+    ffi.Double,
+    ffi.Pointer<ffi.Char>,
     ffi.Pointer<ffi.Char>,
     ffi.Pointer<ffi.Char>,
   )
@@ -50,11 +58,13 @@ external int mixPost(
   int at,
   double value,
   double seek,
-  int hasResync,
-  double resync,
+  int hasLate,
+  double late,
   int flag,
+  double keepTail,
   ffi.Pointer<ffi.Char> name,
-  ffi.Pointer<ffi.Char> voice,
+  ffi.Pointer<ffi.Char> sound,
+  ffi.Pointer<ffi.Char> via,
 );
 
 @ffi.Native<ffi.Void Function(ffi.Pointer<NativeMixer>)>(

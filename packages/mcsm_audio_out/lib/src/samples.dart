@@ -11,10 +11,10 @@ class SliceSamples {
   final String slice;
   final _cache = <String, PcmSource?>{};
 
-  PcmSource? waveform(EventBank bank, WaveformDef w) {
-    final f = w.file;
-    if (f == null || bank.dir == null) return null;
-    final path = '${bank.dir}/$f';
+  PcmSource? waveform(WaveformDef w) {
+    final path = w.path;
+    if (path == null) return null;
+    final f = fmodWaveformFile(w);
     // FMOD streams it: decoded incrementally off the render thread.
     if (w.streamed && streaming && f.toLowerCase().endsWith('.ogg')) {
       return _cache.putIfAbsent('$path#stream', () {

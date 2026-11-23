@@ -128,7 +128,7 @@ void main() {
   MixerGraph graph({
     String compressorData = '01000000',
     double threshold = -30,
-  }) => MixerGraph.fromJson(
+  }) => fmodMixerGraph(
     {
       'buses': [
         busJson('master', kind: 'MBUS', volume: -6),
@@ -249,13 +249,9 @@ void main() {
   group('snapshots', () {
     MixerGraph withSnapshots() => graph()
       ..addSnapshots([
-        EventDef.fromJson(
-          snapshotEvent('snapshot:/Low', 7, [('music', 0, -80)]),
-        ),
-        EventDef.fromJson(
-          snapshotEvent('snapshot:/High', 17, [('music', 0, 0)]),
-        ),
-        EventDef.fromJson(snapshotEvent('snapshot:/Verb', 7, [('snd', 0, 0)])),
+        fmodEvent(snapshotEvent('snapshot:/Low', 7, [('music', 0, -80)])),
+        fmodEvent(snapshotEvent('snapshot:/High', 17, [('music', 0, 0)])),
+        fmodEvent(snapshotEvent('snapshot:/Verb', 7, [('snd', 0, 0)])),
       ]);
 
     double music(MixerGraph g) {
@@ -305,7 +301,7 @@ void main() {
       'SFX Mix EQ High at 50 → the high band −6.0 dB, at 56.7 → −7.24 dB)',
       () {
         final g =
-            MixerGraph.fromJson(
+            fmodMixerGraph(
               {
                 'buses': [
                   busJson('master', kind: 'MBUS'),
@@ -322,9 +318,7 @@ void main() {
               },
               paths: {'master': 'bus:/', 'sfx': 'bus:/SFX'},
             )..addSnapshots([
-              EventDef.fromJson(
-                snapshotEvent('snapshot:/Eq', 7, [('eq', 1002, -80)]),
-              ),
+              fmodEvent(snapshotEvent('snapshot:/Eq', 7, [('eq', 1002, -80)])),
             ]);
         double level(int blocks) {
           var e = 0.0, n = 0;

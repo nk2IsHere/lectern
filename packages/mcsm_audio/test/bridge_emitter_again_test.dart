@@ -55,17 +55,17 @@ void main() {
       }
       final first = r.of<StartEvent>().map((s) => s.path).toList();
       expect(first, ['event:/amb', 'event:/torch']);
-      expect(r.of<StopChannel>(), isEmpty);
+      expect(r.of<StopEvent>(), isEmpty);
       // The scene closes and opens again in one frame: new agents.
       serial
         ..['audioScene_eventEmitterA'] = 3
         ..['audioScene_eventEmitterB'] = 4;
       await frame();
-      expect(r.of<StopChannel>(), isEmpty);
+      expect(r.of<StopEvent>(), isEmpty);
       await frame();
-      final stops = r.of<StopChannel>().toList();
+      final stops = r.of<StopEvent>().toList();
       expect(stops, hasLength(2));
-      expect(stops.every((s) => s.immediate), isTrue);
+      expect(stops.every((s) => !s.fade), isTrue);
       // The list's first turn is in the same sound frame as the stops.
       expect(r.of<StartEvent>().skip(2).map((s) => s.path), ['event:/amb']);
       await frame();
@@ -85,6 +85,6 @@ void main() {
     final b = AudioBridge(rt, banks(), r, symbols: symbols);
     await run(rt, b, 0.2);
     expect(r.of<StartEvent>(), hasLength(1));
-    expect(r.of<StopChannel>(), isEmpty);
+    expect(r.of<StopEvent>(), isEmpty);
   });
 }

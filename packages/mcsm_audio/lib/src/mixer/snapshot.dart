@@ -1,4 +1,4 @@
-import '../events/model.dart';
+import '../model/model.dart';
 
 /// A playing snapshot: its entries pull mixer properties toward their values
 /// by its intensity.
@@ -7,29 +7,12 @@ class SnapshotInstance {
     for (final p in def.parameters) {
       _params[p.name.toLowerCase()] = (p, p.defaultValue);
     }
-    final s = (def.json['snapshot'] as Map?)?.cast<String, Object?>() ?? {};
-    priority = (s['priority'] as num?)?.toInt() ?? 0;
-    master = ((s['intensity'] as num?)?.toDouble() ?? 100) / 100;
-    final props = [
-      for (final p in (s['properties'] as List? ?? const []).cast<Map>())
-        PropertyDef.fromJson(p.cast()),
-    ];
-    _intensity = props.where((p) => p.index == 3).firstOrNull;
-    entries = [
-      for (final e in (s['entries'] as List? ?? const []).cast<Map>())
-        (
-          e['target'] as String,
-          (e['propertyIndex'] as num).toInt(),
-          (e['value'] as num).toDouble(),
-        ),
-    ];
-    // An entry's automation is the property whose index is the entry's id.
-    automation = [
-      for (final e in (s['entries'] as List? ?? const []).cast<Map>())
-        props
-            .where((p) => p.index == e['id'] && p.automation.isNotEmpty)
-            .firstOrNull,
-    ];
+    final s = def.mixState ?? MixStateDef();
+    priority = s.priority;
+    master = s.intensity;
+    _intensity = s.intensityProperty;
+    entries = [for (final e in s.entries) (e.target, e.property, e.value)];
+    automation = [for (final e in s.entries) e.automation];
   }
 
   final EventDef def;
@@ -106,9 +89,9 @@ class SnapshotInstance {
   /// its event's): distance (type 1) and cone angle (type 2).
   void setAuto(double distance, double cone) {
     for (final MapEntry(:key, value: (p, _)) in _params.entries.toList()) {
-      if (p.type == 1) {
+      if (p.kind == ParameterKind.distance) {
         _params[key] = (p, distance.clamp(p.minimum, p.maximum).toDouble());
-      } else if (p.type == 2) {
+      } else if (p.kind == ParameterKind.cone) {
         _params[key] = (p, cone.clamp(p.minimum, p.maximum).toDouble());
       }
     }

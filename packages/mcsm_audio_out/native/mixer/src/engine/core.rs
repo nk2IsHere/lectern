@@ -233,12 +233,14 @@ impl Core {
         };
         let def: &'static Event = e.def;
         let mut seek = c.seek;
-        if c.has_resync {
+        if c.has_late {
+            let rules = cx.sh.rules;
             let len = match &prog {
-                Some(p) => ((p.frames() * 1000) / p.rate()) as f64 / 1000.0,
+                Some(p) if rules.whole_ms => ((p.frames() * 1000) / p.rate()) as f64 / 1000.0,
+                Some(p) => p.frames() as f64 / p.rate() as f64,
                 None => def.tl_length as f64 / RATE_F,
             };
-            let past = if seek > 0.0 && seek > c.resync {
+            let past = if seek > 0.0 && seek > c.late {
                 seek
             } else {
                 -1.0
@@ -246,13 +248,13 @@ impl Core {
             if len > 0.0 && past > len {
                 return;
             }
-            seek = if c.resync >= len || 0.1 >= seek {
+            seek = if c.late >= len || rules.late_min >= seek {
                 0.0
             } else {
                 dmax(past, 0.0)
             };
         }
-        if def.poly > 0 && !self.admit(cx, def) {
+        if def.poly > 0 && !self.admit(def) {
             // Refused by its polyphony: it plays nothing, quietly.
             self.ended_add(c.id);
             return;
@@ -286,8 +288,8 @@ impl Core {
     }
 
     /// FMOD's event polyphony (Dart `EventPlayer._admit`): with [Event::poly]
-    /// instances live, a start fails (0) or stops the oldest (2).
-    fn admit(&mut self, cx: &mut Cx, def: &'static Event) -> bool {
+    /// instances live, a start fails or stops the oldest.
+    fn admit(&mut self, def: &'static Event) -> bool {
         let mut oldest = None;
         let mut live = 0;
         for (k, e) in self.insts.iter().enumerate() {
@@ -302,24 +304,13 @@ impl Core {
         if live < def.poly {
             return true;
         }
-        match def.poly_behavior {
-            0 => false,
-            2 => {
-                if let Some(k) = oldest {
-                    self.insts[k].steal();
-                }
-                true
-            }
-            b => {
-                problem!(
-                    cx,
-                    "unsupported polyphony behaviour {} in {}",
-                    b,
-                    cx.s(def.path)
-                );
-                true
-            }
+        if !def.poly_steal {
+            return false;
         }
+        if let Some(k) = oldest {
+            self.insts[k].steal();
+        }
+        true
     }
 
     fn player_render(&mut self, cx: &mut Cx, frames: i64) {

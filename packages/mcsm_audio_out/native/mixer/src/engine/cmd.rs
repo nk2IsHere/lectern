@@ -8,9 +8,8 @@ use super::*;
 pub const OP_START: i32 = 1;
 pub const OP_SET_PARAM: i32 = 2;
 pub const OP_SET_VOLUME: i32 = 3;
-pub const OP_STOP_CHANNEL: i32 = 4;
+pub const OP_STOP: i32 = 4;
 pub const OP_SET_PAUSED: i32 = 5;
-pub const OP_STOP_EVENT: i32 = 6;
 pub const OP_START_SNAPSHOT: i32 = 7;
 pub const OP_SET_SNAP_PARAM: i32 = 8;
 pub const OP_STOP_SNAPSHOT: i32 = 9;
@@ -59,9 +58,15 @@ pub struct Cmd {
     pub at: i64,
     pub value: f64,
     pub seek: f64,
-    pub resync: f64,
-    pub has_resync: bool,
+    /// START: the late start's tolerance; SET_SPATIAL: the cone angle.
+    pub late: f64,
+    pub has_late: bool,
     pub flag: bool,
+    /// SET_VOLUME, STOP: the tail a one-shot keeps (< 0: none).
+    pub keep_tail: f64,
+    /// STOP: the parameter a fading stop sets to 1 (its string id, −1:
+    /// none).
+    pub via: i32,
     /// Event or snapshot table index (−1 unknown); a parameter name's
     /// string id.
     pub event: i32,
@@ -85,9 +90,11 @@ impl Cmd {
             at,
             value: 0.0,
             seek: 0.0,
-            resync: 0.0,
-            has_resync: false,
+            late: 0.0,
+            has_late: false,
             flag: false,
+            keep_tail: -1.0,
+            via: -1,
             event: -1,
             name_id: -1,
             src: None,
@@ -121,10 +128,23 @@ pub struct Stat {
     pub gap_us: i64,
 }
 
+/// Settings of an engine that hold for every command (prismarine_audio
+/// `AudioRules`).
+#[derive(Clone, Copy, Default)]
+pub struct Rules {
+    /// Frames by which an instance's reported position trails its render.
+    pub report_lag: i64,
+    /// A late start's position at or under this many seconds starts at 0.
+    pub late_min: f64,
+    /// A sound's length for a late start in whole ms.
+    pub whole_ms: bool,
+}
+
 /// What every thread may touch (atomics, lock-free rings, the posters'
 /// lock).
 pub struct Shared {
     pub m: &'static Model,
+    pub rules: Rules,
     /// Real time: streamed waveforms stream; failed decodes play silence.
     pub streaming: bool,
     /// Real time: a streamed sound starts once its stream holds its start

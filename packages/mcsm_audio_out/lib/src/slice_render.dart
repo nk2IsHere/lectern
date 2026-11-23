@@ -60,13 +60,7 @@ class _SliceRenderer implements IsolateRenderer {
     lookahead = cached && streaming
         ? AudioPrefetch(audio.banks, slice: slice, want: PcmCache.want)
         : null;
-    engine = AudioEngine(
-      audio.banks,
-      audio.mixer(),
-      samples.waveform,
-      voices: samples.voice,
-      seed: seed,
-    );
+    engine = audio.engine(samples.waveform, voices: samples.voice, seed: seed);
     // The audio trace (`--profile`: <dir>/audio.jsonl): each block's render
     // time and the lead it started with, each load; stamped with the wall
     // clock (µs) and the stream's consumed time.
@@ -163,7 +157,7 @@ class _SliceRenderer implements IsolateRenderer {
       case ('cmd', final AudioCommand c, final int? at):
         if (lookahead case final l? when c is StartEvent) {
           l.event(c.path);
-          if (c.voice case final v?) l.voice(v);
+          if (c.sound case final v?) l.voice(v);
         }
         at == null ? engine.apply(c) : engine.schedule(c, at: at);
       case ('scene',):

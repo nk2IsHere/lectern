@@ -77,10 +77,10 @@ void main() {
 
     // The narrator line borrows recording 367078220 (its mhVoiceData): the
     // voice is that file, not <id>.mp3.
-    final (tn, narrator) = first<StartEvent>((s) => s.voice == '367078220.mp3');
+    final (tn, narrator) = first<StartEvent>((s) => s.sound == '367078220.mp3');
     expect(narrator.path, 'event:/Langs/Character 2D');
     expect(tn, closeTo(2.355, 2 * frame + 1e-9));
-    final (tv, voice) = first<StartEvent>((s) => s.voice == '367345665.mp3');
+    final (tv, voice) = first<StartEvent>((s) => s.sound == '367345665.mp3');
     expect(voice.path, 'event:/Langs/Character 2D');
     expect(tv, closeTo(10.53, 2 * frame + 1e-9));
     final vv = rec.log
@@ -88,7 +88,7 @@ void main() {
         .whereType<SetVolume>()
         .firstWhere((v) => v.id == voice.id);
     expect(vv.volume, closeTo(1.4, 1e-6));
-    final (ts, _) = first<StopChannel>((s) => s.id == voice.id);
+    final (ts, _) = first<StopEvent>((s) => s.id == voice.id);
     expect(ts, closeTo(17.95, 3 * frame + 1e-9));
 
     final (ta, _) = first<StartEvent>(

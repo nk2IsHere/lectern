@@ -46,7 +46,7 @@ void main(List<String> args) {
   Directory(cache).createSync(recursive: true);
   final audio = SliceAudio.load(slice);
   final sw = Stopwatch()..start();
-  final blob = nativeModelBlob(audio);
+  final blob = audio.blob();
   stdout.writeln('blob: ${blob.length} bytes in ${sw.elapsedMilliseconds} ms');
   File('$out/model.bin').writeAsBytesSync(blob);
 
@@ -94,12 +94,12 @@ void main(List<String> args) {
   }
 
   final voiceDir = '$slice/audio/voice';
-  final engine = AudioEngine(
+  final engine = fmodEngine(
     audio.banks,
     audio.mixer(),
-    (bank, w) => w.file == null || bank.dir == null
+    (w) => w.path == null
         ? null
-        : load('${bank.dir}/${w.file}', channels: w.channels, rate: w.rate),
+        : load(w.path!, channels: w.channels, rate: w.rate),
     voices: (f) => load('$voiceDir/$f'),
     seed: seed,
   );
@@ -114,7 +114,7 @@ void main(List<String> args) {
   final snapshots = {
     for (final b in audio.banks)
       for (final d in b.byPath.values)
-        if (d.kind == 'snapshot' && d.path != null) d.path!: d,
+        if (d.isMixState && d.path != null) d.path!: d,
   };
   final voices = Directory(voiceDir).existsSync()
       ? (Directory(voiceDir)
@@ -134,22 +134,22 @@ void main(List<String> args) {
   const step = 12000;
   var k = 0, t = 0;
   final paths = events.entries
-      .where((e) => e.value.kind != 'snapshot')
+      .where((e) => !e.value.isMixState)
       .where((e) => !args.contains('--spatial') || e.value.spatial)
       .where((e) => only == null || only.hasMatch(e.key))
       .toList();
   for (var i = offset; i < paths.length && k < limit; i += every, k++) {
     final MapEntry(key: path, value: def) = paths[i];
     t = k * step;
-    final programmer = '${def.json}'.contains('programmer');
+    final programmer = '${audio.eventJson(path)}'.contains('programmer');
     final voice = programmer && voices.isNotEmpty
         ? voices[k % voices.length]
         : null;
     script.add((
       t,
       k % 5 == 4
-          ? StartEvent(k, path, seek: 0.7, resync: 0.5, voice: voice)
-          : StartEvent(k, path, voice: voice),
+          ? startChannel(k, path, seek: 0.7, resync: 0.5, voice: voice)
+          : startChannel(k, path, voice: voice),
     ));
     for (final p in def.parameters) {
       final v = p.minimum + (p.maximum - p.minimum) * rnd.nextDouble();
@@ -168,7 +168,7 @@ void main(List<String> args) {
         ));
       }
     }
-    if (k % 3 == 0) script.add((t + 19200, SetVolume(k, 0.5)));
+    if (k % 3 == 0) script.add((t + 19200, channelVolume(k, 0.5)));
     if (k % 7 == 0) {
       script.add((t + 24000, SetPaused(k, true)));
       script.add((t + 38400, SetPaused(k, false)));
@@ -176,7 +176,7 @@ void main(List<String> args) {
     script.add((
       t + 72000,
       k.isEven
-          ? StopChannel(k, immediate: k % 4 == 0)
+          ? stopChannel(k, immediate: k % 4 == 0)
           : StopEvent(k, fade: rnd.nextBool()),
     ));
   }
@@ -214,7 +214,7 @@ void main(List<String> args) {
         if (events.containsKey(path))
           script.add((
             at,
-            StartEvent(
+            startChannel(
               id++,
               path,
               voice: voices[(v * 3 + path.length) % voices.length],
@@ -230,12 +230,13 @@ void main(List<String> args) {
   if (!args.contains('--spatial')) {
     var id = 3000000;
     var at = t;
-    for (final MapEntry(key: path, value: def) in paths) {
-      if (!polyphonyLimited(def.maxPolyphony)) continue;
-      for (var n = 0; n < def.maxPolyphony + 2; n++) {
+    for (final MapEntry(key: path) in paths) {
+      final max = (audio.eventJson(path)?['maxPolyphony'] as num?)?.toInt();
+      if (max == null || !polyphonyLimited(max)) continue;
+      for (var n = 0; n < max + 2; n++) {
         script.add((at + n * 4800, StartEvent(id++, path)));
       }
-      at += 4800 * (def.maxPolyphony + 2) + 96000;
+      at += 4800 * (max + 2) + 96000;
     }
     t = at;
   }
@@ -298,48 +299,64 @@ void main(List<String> args) {
   File(
     '$out/problems.txt',
   ).writeAsStringSync((engine.problems.toList()..sort()).join('\n'));
-  File('$out/meta.txt').writeAsStringSync('$seed $total\n');
+  const r = telltaleRules;
+  File('$out/meta.txt').writeAsStringSync(
+    '$seed $total ${r.reportLag} ${r.lateStartMinimum} '
+    '${r.wholeMsLengths ? 1 : 0}\n',
+  );
 }
 
 String _line(int at, AudioCommand c, String voiceDir) {
-  // at op id value seek has_resync resync flag name voice
+  // at op id value seek has_late late flag keep_tail name sound via
   String row(
     int op, {
     double value = 0,
     double seek = 0,
-    double? resync,
+    double? late,
     bool flag = false,
+    double? keepTail,
     String name = '-',
-    String voice = '-',
+    String sound = '-',
+    String via = '-',
   }) => [
     at,
     op,
     c.id,
     value,
     seek,
-    resync == null ? 0 : 1,
-    resync ?? 0,
+    late == null ? 0 : 1,
+    late ?? 0,
     flag ? 1 : 0,
+    keepTail ?? -1,
     name,
-    voice,
+    sound,
+    via,
   ].join('\t');
   return switch (c) {
-    StartEvent(:final path, :final seek, :final voice, :final resync) => row(
+    StartEvent(:final path, :final seek, :final sound, :final late) => row(
       1,
       seek: seek,
-      resync: resync,
+      late: late,
       name: path,
-      voice: voice == null ? '-' : '$voiceDir/$voice',
+      sound: sound == null ? '-' : '$voiceDir/$sound',
     ),
     SetParameter(:final name, :final value) => row(
       2,
       value: value,
       name: name.toLowerCase(),
     ),
-    SetVolume(:final volume) => row(3, value: volume),
-    StopChannel(:final immediate) => row(4, flag: immediate),
+    SetVolume(:final volume, :final keepTail) => row(
+      3,
+      value: volume,
+      keepTail: keepTail,
+    ),
+    StopEvent(:final fade, :final keepTail, :final viaParameter) => row(
+      4,
+      flag: !fade,
+      keepTail: keepTail,
+      via: viaParameter?.toLowerCase() ?? '-',
+    ),
     SetPaused(:final paused) => row(5, flag: paused),
-    StopEvent(:final fade) => row(6, flag: fade),
     StartSnapshot(:final path) => row(7, name: path),
     SetSnapshotParameter(:final name, :final value) => row(
       8,
@@ -351,7 +368,7 @@ String _line(int at, AudioCommand c, String voiceDir) {
       12,
       value: azimuth,
       seek: distance,
-      resync: cone,
+      late: cone,
     ),
   };
 }

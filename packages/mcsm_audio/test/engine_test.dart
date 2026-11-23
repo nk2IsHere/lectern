@@ -2,12 +2,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:mcsm_audio/mixer.dart';
 import 'package:test/test.dart';
 
 import 'support/event_json.dart';
 
-AudioEngine engine() => AudioEngine(
+AudioEngine engine() => fmodEngine(
   [
     EventBank.fromJson({
       'events': [
@@ -20,7 +19,7 @@ AudioEngine engine() => AudioEngine(
       ],
     }, name: 'Test'),
   ],
-  MixerGraph.fromJson(
+  fmodMixerGraph(
     {
       'buses': [
         {
@@ -37,7 +36,7 @@ AudioEngine engine() => AudioEngine(
     },
     paths: {'m': 'bus:/'},
   ),
-  (bank, w) => constant(0.5, 48000),
+  (w) => constant(0.5, 48000),
 );
 
 void main() {
@@ -95,7 +94,7 @@ void main() {
     test('volume, parameters and stop address an instance by id; unknown ids '
         'are problems', () {
       final e = engine()..apply(const StartEvent(7, 'event:/a'));
-      e.apply(const SetVolume(7, 0.5));
+      e.apply(channelVolume(7, 0.5));
       e.apply(const SetParameter(7, 'P', 0.4));
       e.render(1024);
       expect(e.render(1024)[100], closeTo(0.25, 1e-6));
@@ -103,7 +102,7 @@ void main() {
       e.apply(const StopEvent(7, fade: false));
       e.render(1024);
       expect(e.instance(7), isNull);
-      e.apply(const SetVolume(99, 1));
+      e.apply(channelVolume(99, 1));
       expect(e.problems, contains(contains('99')));
     });
 
@@ -113,9 +112,9 @@ void main() {
       e.render(48000 + 2048);
       expect(e.instance(3), isNull);
       e
-        ..apply(const SetVolume(3, 0.5))
+        ..apply(channelVolume(3, 0.5))
         ..apply(const SetParameter(3, 'P', 1))
-        ..apply(const StopChannel(3));
+        ..apply(stopChannel(3));
       expect(e.problems, isEmpty);
     });
 
@@ -190,11 +189,11 @@ void main() {
   });
 
   group('Telltale channel rules (REPORT-bridge.md §2)', () {
-    AudioEngine teng(List<Map<String, Object?>> events) => AudioEngine(
+    AudioEngine teng(List<Map<String, Object?>> events) => fmodEngine(
       [
         EventBank.fromJson({'events': events}, name: 'Test'),
       ],
-      MixerGraph.fromJson(
+      fmodMixerGraph(
         {
           'buses': [
             {
@@ -211,7 +210,7 @@ void main() {
         },
         paths: {'m': 'bus:/'},
       ),
-      (bank, w) => ramp(480000),
+      (w) => ramp(480000),
     );
     Map<String, Object?> oneShot(
       String path,
@@ -228,12 +227,12 @@ void main() {
 
     test('a start seeks only past the 0.5 s resync tolerance', () {
       final e = teng([oneShot('event:/a', 96000)]);
-      e.apply(const StartEvent(1, 'event:/a', seek: 0.4, resync: 0.5));
+      e.apply(startChannel(1, 'event:/a', seek: 0.4, resync: 0.5));
       expect(e.instance(1)!.cursor, 0);
-      e.apply(const StartEvent(2, 'event:/a', seek: 0.75, resync: 0.5));
+      e.apply(startChannel(2, 'event:/a', seek: 0.75, resync: 0.5));
       expect(e.instance(2)!.cursor, 36000);
       // Past the end: it doesn't play.
-      e.apply(const StartEvent(3, 'event:/a', seek: 2.5, resync: 0.5));
+      e.apply(startChannel(3, 'event:/a', seek: 2.5, resync: 0.5));
       expect(e.instance(3), isNull);
     });
 
@@ -241,7 +240,7 @@ void main() {
       final e = teng([oneShot('event:/a', 48000)]);
       e.apply(const StartEvent(1, 'event:/a'));
       e.render(48000 - 12000);
-      e.apply(const StopChannel(1));
+      e.apply(stopChannel(1));
       e.render(1024);
       expect(e.instance(1), isNotNull);
       expect(e.render(1024)[100], isNot(0));
@@ -253,7 +252,7 @@ void main() {
       ]);
       e.apply(const StartEvent(1, 'event:/m'));
       e.render(1024);
-      e.apply(const StopChannel(1));
+      e.apply(stopChannel(1));
       e.render(1024);
       expect(e.instance(1)!.parameter('Stop Trigger'), 1);
       expect(e.instance(1)!.isDone, isFalse);
@@ -271,8 +270,8 @@ void main() {
         ..apply(const StartEvent(2, 'event:/a'));
       e.render(48000 - 12000);
       e
-        ..apply(const StopChannel(1, immediate: true))
-        ..apply(const StopChannel(2, immediate: true));
+        ..apply(stopChannel(1, immediate: true))
+        ..apply(stopChannel(2, immediate: true));
       e.render(1024);
       expect(e.instance(1), isNull);
       expect(e.instance(2), isNotNull);
@@ -281,7 +280,7 @@ void main() {
     test('a voice (dialog channel) measures time left on its sound, not the '
         'timeline: > 0.5 s left stops it, < 0.5 s rings out '
         '(EventDialogChannel overrides length/position)', () {
-      AudioEngine veng() => AudioEngine(
+      AudioEngine veng() => fmodEngine(
         [
           EventBank.fromJson({
             'events': [
@@ -304,7 +303,7 @@ void main() {
             ],
           }, name: 'Test'),
         ],
-        MixerGraph.fromJson(
+        fmodMixerGraph(
           {
             'buses': [
               {
@@ -321,33 +320,33 @@ void main() {
           },
           paths: {'m': 'bus:/'},
         ),
-        (bank, w) => null,
+        (w) => null,
         voices: (f) => constant(0.5, 4 * 48000, mono: true),
       );
       const path = 'event:/Langs/Character 2D';
-      final a = veng()..apply(const StartEvent(1, path, voice: 'v.mp3'));
+      final a = veng()..apply(startChannel(1, path, voice: 'v.mp3'));
       a.render(48000);
-      a.apply(const StopChannel(1));
+      a.apply(stopChannel(1));
       a.render(1024);
       expect(a.instance(1), isNull, reason: '3 s left: stopped');
 
-      final b = veng()..apply(const StartEvent(1, path, voice: 'v.mp3'));
+      final b = veng()..apply(startChannel(1, path, voice: 'v.mp3'));
       b.render(4 * 48000 - 12000);
-      b.apply(const StopChannel(1));
+      b.apply(stopChannel(1));
       b.render(1024);
       expect(b.instance(1), isNotNull, reason: '0.25 s left: rings out');
       expect(b.render(1024)[100], isNot(0));
 
       // A zero volume (the contribution ending: a block end, a master cut's
       // next clip) is dropped with less than 0.5 s left …
-      final z = veng()..apply(const StartEvent(1, path, voice: 'v.mp3'));
+      final z = veng()..apply(startChannel(1, path, voice: 'v.mp3'));
       z.render(4 * 48000 - 12000);
-      z.apply(const SetVolume(1, 0));
+      z.apply(channelVolume(1, 0));
       expect(z.render(1024)[100], isNot(0), reason: '0.25 s left: plays on');
       // … and mutes the line with more.
-      final y = veng()..apply(const StartEvent(1, path, voice: 'v.mp3'));
+      final y = veng()..apply(startChannel(1, path, voice: 'v.mp3'));
       y.render(48000);
-      y.apply(const SetVolume(1, 0));
+      y.apply(channelVolume(1, 0));
       y.render(1024);
       expect(y.render(1024).every((v) => v == 0), isTrue, reason: '3 s left');
       // A volume sent before the instance has played is its start volume
@@ -356,7 +355,7 @@ void main() {
       // [ORACLE ep108 amb_takeOutYellowMember_1].
       final s = teng([oneShot('event:/a', 12000)])
         ..apply(const StartEvent(1, 'event:/a'))
-        ..apply(const SetVolume(1, 0));
+        ..apply(channelVolume(1, 0));
       s.render(1024);
       expect(s.render(1024).every((v) => v == 0), isTrue, reason: 'muted');
 
@@ -364,16 +363,12 @@ void main() {
       // the 4 s line doesn't play (a master cut's next clip entering a line's
       // block after the sound has ended) …
       final c = veng()
-        ..apply(
-          const StartEvent(1, path, voice: 'v.mp3', seek: 4.2, resync: 0.5),
-        );
+        ..apply(startChannel(1, path, voice: 'v.mp3', seek: 4.2, resync: 0.5));
       expect(c.instance(1), isNull);
       // … one inside it seeks only the timeline: the programmer instrument
       // on its parameter sheet plays the whole line (oracle, FMOD 1.06).
       final d = veng()
-        ..apply(
-          const StartEvent(1, path, voice: 'v.mp3', seek: 3.0, resync: 0.5),
-        );
+        ..apply(startChannel(1, path, voice: 'v.mp3', seek: 3.0, resync: 0.5));
       d.render(1024);
       expect(d.instance(1)!.programmerLeft, closeTo(4 - 1024 / 48000, 1e-6));
     });
@@ -382,7 +377,7 @@ void main() {
       final e = teng([oneShot('event:/a', 480000)]);
       e.apply(const StartEvent(1, 'event:/a'));
       e.render(1024);
-      e.apply(const StopChannel(1));
+      e.apply(stopChannel(1));
       e.render(1024);
       expect(e.instance(1), isNull);
     });
@@ -426,9 +421,9 @@ void main() {
     final d = banks.first.byPath[lowLevelVoicePath]!;
     expect(d.inputBus!.outputPath, 'bus:/Voice');
     expect(d.parameters.map((p) => p.name), ['LangRes Trigger']);
-    final e = AudioEngine(
+    final e = fmodEngine(
       banks,
-      MixerGraph.fromJson(
+      fmodMixerGraph(
         {
           'buses': [
             bus('m', null, 0),
@@ -443,9 +438,9 @@ void main() {
           'langs': 'bus:/Voice/Langs',
         },
       ),
-      (bank, w) => null,
+      (w) => null,
       voices: (f) => constant(0.5, 48000, mono: true),
-    )..apply(const StartEvent(1, lowLevelVoicePath, voice: 'v.mp3'));
+    )..apply(startChannel(1, lowLevelVoicePath, voice: 'v.mp3'));
     final out = e.render(4800);
     expect(out[2000], closeTo(0.5 * 0.70710678, 1e-5));
     expect(out[2001], closeTo(0.5 * 0.70710678, 1e-5));

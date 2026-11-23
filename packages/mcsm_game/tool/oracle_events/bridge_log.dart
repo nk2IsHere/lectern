@@ -24,13 +24,13 @@ class BridgeLog implements AudioSink {
       case StartSnapshot(:final id, :final path):
         paths[id] = path;
         _add(t, path, 'start');
-      case StopEvent(:final id):
-        _add(t, paths[id] ?? '$id', 'stop');
       // StopChannel lets a one-shot with less than 0.5 s left ring out,
       // with no FMOD stop (formats/telltale/sound-runtime.md): its own
       // state, which the comparison leaves out.
-      case StopChannel(:final id):
+      case StopEvent(:final id) when isChannelStop(c):
         _add(t, paths[id] ?? '$id', 'stopchannel');
+      case StopEvent(:final id):
+        _add(t, paths[id] ?? '$id', 'stop');
       case StopSnapshot(:final id):
         _add(t, paths[id] ?? '$id', 'stop');
       case SetVolume(:final id, :final volume) when values:

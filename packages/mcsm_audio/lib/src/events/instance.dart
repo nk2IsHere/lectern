@@ -6,9 +6,9 @@ import 'package:prismarine_audio/prismarine_audio.dart';
 import '../engine/libm.dart' as libm;
 import '../mixer/snapshot.dart';
 import '../mixer/strip.dart';
-import 'curve.dart';
+import '../model/curve.dart';
+import '../model/model.dart';
 import 'formats.dart';
-import 'model.dart';
 import 'player.dart';
 import 'rng.dart';
 import 'voice.dart';
@@ -40,7 +40,6 @@ class EventInstance implements StripSink {
 
   EventInstance(
     this.player,
-    this.bank,
     this.def,
     this._rng, {
     this.programmer,
@@ -59,7 +58,6 @@ class EventInstance implements StripSink {
         b,
         problem: player.problem,
         format: def.stripFormats[b.guid],
-        fmod109: def.fmod109,
       );
     }
     _master = _strips[def.masterTrack.guid]!;
@@ -68,7 +66,6 @@ class EventInstance implements StripSink {
         ib,
         problem: player.problem,
         format: def.stripFormats[ib.guid],
-        fmod109: def.fmod109,
       );
     }
     _order = [
@@ -87,11 +84,8 @@ class EventInstance implements StripSink {
         if (p.automation.isNotEmpty) _props[(b.guid, p.index)] = p;
       }
       for (final fx in b.effects) {
-        for (final j in (fx['properties'] as List? ?? const []).cast<Map>()) {
-          final p = PropertyDef.fromJson(j.cast());
-          if (p.automation.isNotEmpty) {
-            _props[(fx['guid'] as String, p.index)] = p;
-          }
+        for (final p in fx.properties) {
+          if (p.automation.isNotEmpty) _props[(fx.guid, p.index)] = p;
         }
       }
     }
@@ -127,14 +121,14 @@ class EventInstance implements StripSink {
     }
     for (final b in [...def.tracks, ...def.returns, master, ?def.inputBus]) {
       for (final fx in b.effects) {
-        final params = (fx['parameters'] as List? ?? const []).cast<Map>();
-        for (final j in (fx['properties'] as List? ?? const []).cast<Map>()) {
-          final p = PropertyDef.fromJson(j.cast());
+        if (fx is! DspEffect) continue;
+        final params = fx.params;
+        for (final p in fx.properties) {
           final n = p.index - 1000;
           if (p.modulators.isEmpty || n < 0 || n >= params.length) continue;
-          final stored = params[n]['value'];
-          if (stored is! num) continue;
-          var ui = p.mapping?.unmap(stored.toDouble()) ?? stored.toDouble();
+          final stored = params[n].stored;
+          if (stored == null) continue;
+          var ui = p.mapping?.unmap(stored) ?? stored;
           for (final m in p.modulators) {
             if (m.type != 'random') {
               player.problem(
@@ -148,7 +142,7 @@ class EventInstance implements StripSink {
           }
           final v = p.mapping?.map(ui) ?? ui;
           final strip = _strips[b.guid] ?? _inputBus;
-          strip?.effect(fx['guid'] as String)?.set(n, v);
+          strip?.effect(fx.guid)?.set(n, v);
         }
       }
     }
@@ -163,7 +157,6 @@ class EventInstance implements StripSink {
   }
 
   final EventPlayer player;
-  final EventBank bank;
   final EventDef def;
   final Rng _rng;
 
@@ -218,7 +211,7 @@ class EventInstance implements StripSink {
   int _pass = 0;
   (TransitionDef, int)? _pending;
 
-  String get outputPath => def.inputBus?.outputPath ?? 'bus:/';
+  String get outputPath => def.inputBus?.outputPath ?? player.defaultBus;
 
   /// EventInstance volume (linear), ramped over a block.
   double volume = 1;
@@ -291,9 +284,9 @@ class EventInstance implements StripSink {
   void setSpatial(double azimuth, double distance, [double cone = 0]) {
     spatial = (azimuth, distance, cone);
     for (final p in def.parameters) {
-      if (p.type == 1) {
+      if (p.kind == ParameterKind.distance) {
         _params[p.guid] = distance.clamp(p.minimum, p.maximum).toDouble();
-      } else if (p.type == 2) {
+      } else if (p.kind == ParameterKind.cone) {
         _params[p.guid] = cone.clamp(p.minimum, p.maximum).toDouble();
       }
     }
@@ -627,17 +620,11 @@ class EventInstance implements StripSink {
       live++;
     }
     if (live < inst.maxPolyphony) return true;
-    switch (inst.polyphonyBehavior) {
-      case 0:
+    switch (inst.polyphonyMode) {
+      case PolyphonyMode.failNew:
         return false;
-      case 2:
+      case PolyphonyMode.stealOldest:
         oldest!.steal(this, at);
-        return true;
-      default:
-        player.problem(
-          'unsupported polyphony behaviour ${inst.polyphonyBehavior} '
-          'in ${def.path}',
-        );
         return true;
     }
   }
@@ -658,7 +645,7 @@ class EventInstance implements StripSink {
     double seekMs = 0,
     List<InstrumentDef> via = const [],
   }) {
-    if (polyphonyLimited(inst.maxPolyphony) && !_admit(inst, at)) return;
+    if (inst.maxPolyphony > 0 && !_admit(inst, at)) return;
     via = [...via, inst];
     volume += inst.volume + _modulation(inst, 0);
     pitch += inst.pitch + _modulation(inst, 1);
@@ -698,7 +685,7 @@ class EventInstance implements StripSink {
       case 'event':
         final nested = inst.nested;
         if (nested == null) return;
-        if (nested.kind == 'snapshot') {
+        if (nested.isMixState) {
           _voices.add(
             _SnapshotSound(
               inst,
@@ -712,7 +699,6 @@ class EventInstance implements StripSink {
         }
         final child = EventInstance(
           player,
-          bank,
           nested,
           Rng((_rng.next() * 4294967296).floor()),
         );
@@ -742,7 +728,7 @@ class EventInstance implements StripSink {
     } else {
       final w = inst.waveform;
       if (w == null) return; // an empty single
-      src = player.sample(bank, w);
+      src = player.sample(w);
       if (src == null) return;
     }
     _voices.add(
@@ -850,13 +836,13 @@ class EventInstance implements StripSink {
   }
 
   /// A multi's next entry: weighted random, never the previous pick when
-  /// there is another (playMode 2), else in order [I].
+  /// there is another (a shuffled playlist), else in order [I].
   InstrumentDef? _pick(InstrumentDef multi) {
     final entries = multi.entries;
     if (entries.isEmpty) return null;
     final last = _playlists[multi.guid];
     int pick;
-    if (multi.playMode == 2) {
+    if (multi.shuffle) {
       final pool = [
         for (var i = 0; i < entries.length; i++)
           if (entries.length == 1 || i != last) i,
@@ -900,5 +886,5 @@ class EventInstance implements StripSink {
 
   // --- the timeline ------------------------------------------------------
 
-  static final _defaultTempo = TempoMarker.fromJson(const {'tempo': 120});
+  static final _defaultTempo = TempoMarker();
 }

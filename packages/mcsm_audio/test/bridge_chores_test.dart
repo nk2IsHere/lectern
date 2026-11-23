@@ -111,13 +111,13 @@ void main() {
     final (at, s as StartEvent) = starts.single;
     expect(s.path, 'event:/hit');
     expect(at, closeTo(1.0, 2 / 60 + 1e-9));
-    expect((s.resync, s.seek < 0.05), (0.5, true));
+    expect((s.late, s.seek < 0.05), (0.5, true));
     expect(r.of<SetVolume>().first.volume, closeTo(0.5, 1e-9));
     final params = {for (final p in r.of<SetParameter>()) p.name: p.value};
     expect(params, {'Pan': 0.25, 'logic_genderSFX': 1.0});
-    expect(r.of<StopChannel>(), hasLength(1));
-    expect(r.of<StopChannel>().single.immediate, isFalse);
-    expect(r.of<StopEvent>(), isEmpty);
+    expect(r.of<StopEvent>(), hasLength(1));
+    expect(r.of<StopEvent>().single.fade, isTrue);
+    expect(r.of<StopEvent>().where((s) => !isChannelStop(s)), isEmpty);
   });
 
   test('with Minecraft2.exe\'s rules the chore\'s end stops its channel '
@@ -150,7 +150,7 @@ void main() {
     rt.playChore('c.chore');
     await run(rt, b, 4);
     expect(r.of<StartEvent>(), hasLength(1));
-    expect(r.of<StopChannel>().single.immediate, isTrue);
+    expect(r.of<StopEvent>().single.fade, isFalse);
   });
 
   test('a voice line plays the speaker\'s Dialog Event with its file; '
@@ -185,7 +185,7 @@ void main() {
     rt.playChore('v.chore');
     await run(rt, b, 1);
     final s = r.of<StartEvent>().single;
-    expect((s.path, s.voice), ('event:/Langs/Character 2D', '7.mp3'));
+    expect((s.path, s.sound), ('event:/Langs/Character 2D', '7.mp3'));
     expect(r.of<SetVolume>().first.volume, closeTo(1.4, 1e-9));
     final p = r.of<SetParameter>().single;
     expect(p.name, 'Langs EQ High');
@@ -290,7 +290,7 @@ void main() {
     await run(rt, b, 1.9);
     expect(r.of<StartEvent>(), isEmpty);
     await run(rt, b, 0.2);
-    expect(r.of<StartEvent>().single.voice, '7.mp3');
+    expect(r.of<StartEvent>().single.sound, '7.mp3');
   });
 
   test('a chore sound\'s volume takes its controller\'s sound volume '

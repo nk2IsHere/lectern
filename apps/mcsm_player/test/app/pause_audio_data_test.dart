@@ -74,7 +74,7 @@ void main() {
     ];
     expect(paused, [true, false]);
     expect(
-      after.whereType<StopChannel>().where((c) => treehouse.contains(c.id)),
+      after.whereType<StopEvent>().where((c) => treehouse.contains(c.id)),
       isEmpty,
     );
     final menuMusic = [

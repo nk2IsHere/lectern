@@ -54,11 +54,13 @@ void main(List<String> args) {
     }
     params[int.parse(i)] = {'type': 0, 'value': double.parse(v)};
   }
-  final dsp = createDsp({
+  final fx = FmodModel(bank: '').effect({
     'kind': 'builtin',
+    'guid': 'fx',
     'dspType': type,
     'parameters': params,
   });
+  final dsp = fx is DspEffect ? createDsp(fx) : null;
   if (dsp == null) throw ArgumentError('no DSP for type $type');
   final w = WavWriter(pos[0]);
   for (var at = 0; at < input.length; at += 2048) {

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import '../events/model.dart';
+import '../model/model.dart';
 import 'dsp.dart';
 import 'dsp_dynamics.dart';
 import 'dsp_effects.dart';
@@ -47,21 +47,18 @@ const upmixGain = math.sqrt1_2;
 class BusStrip {
   /// [format] (1 mono, 2 stereo, 6 5.1) overrides the bus's layout: an S2
   /// event strip runs in its sources' widest format (EventInstance).
-  /// [fmod109]: the bus comes from an FMOD 1.09 bank (S2).
-  BusStrip(
-    this.def, {
-    void Function(String)? problem,
-    int? format,
-    bool fmod109 = false,
-  }) : mono = format == null ? def.inputChannelLayout == 2 : format == 1,
-       _wide = format == null ? def.inputChannelLayout == 6 : format == 6,
-       _problem = problem {
+  BusStrip(this.def, {void Function(String)? problem, int? format})
+    : mono = format == null ? def.layout == ChannelLayout.mono : format == 1,
+      _wide = format == null
+          ? def.layout == ChannelLayout.surround51
+          : format == 6,
+      _problem = problem {
     final pre = <_Stage>[], post = <_Stage>[];
     for (final fx in def.effects) {
-      if (fx['bypass'] == true) continue;
-      final stage = _stage(fx, problem, fmod109);
+      if (fx.bypass) continue;
+      final stage = _stage(fx, problem);
       if (stage == null) continue;
-      (fx['prefader'] == true ? pre : post).add(stage);
+      (fx.prefader ? pre : post).add(stage);
     }
     _stages = [...pre, _Fader(), ...post];
     _surround = _stages.indexWhere(
@@ -267,87 +264,50 @@ class BusStrip {
     _endPeak = endPeak;
   }
 
-  static _Stage? _stage(
-    Map<String, Object?> fx,
-    void Function(String)? problem,
-    bool fmod109,
-  ) {
-    final guid = fx['guid'] as String;
-    switch (fx['kind']) {
-      case 'send':
-        return _Send(
-          guid,
-          fx['returnBus'] as String,
-          fx['returnPath'] as String?,
-          ((fx['level'] as num?) ?? -80).toDouble(),
-        );
-      case 'sidechain':
-        if (fx['active'] == false) return null;
-        return _Tap([
-          ...(fx['targets'] as List? ?? const []).cast<String>(),
-        ], '${fx['dspType'] ?? fx['plugin'] ?? fx['name']}');
-      case 'builtin' || 'plugin':
-        final dsp = createDsp(fx, fmod109: fmod109);
+  static _Stage? _stage(EffectDef fx, void Function(String)? problem) {
+    switch (fx) {
+      case SendEffect(:final guid, :final returnBus, :final returnPath):
+        return _Send(guid, returnBus, returnPath, fx.level);
+      case SidechainTap(:final targets, :final active):
+        if (!active) return null;
+        return _Tap([...targets], fx.label);
+      case DspEffect(:final guid, :final label):
+        final dsp = createDsp(fx);
         if (dsp == null) {
-          problem?.call(
-            'unsupported effect ${fx['dspType'] ?? fx['plugin'] ?? fx['name']}',
-          );
+          problem?.call('unsupported effect $label');
           return null;
         }
-        return _Effect(
-          guid,
-          dsp,
-          '${fx['dspType'] ?? fx['plugin'] ?? fx['name']}',
-        );
+        return _Effect(guid, dsp, label);
     }
-    return null;
   }
 }
 
-/// A DSP for an effect record, with its stored parameters applied;
-/// [fmod109]: as FMOD 1.09 runs it (S2's banks).
-Dsp? createDsp(Map<String, Object?> fx, {bool fmod109 = false}) {
-  final Dsp? dsp = switch (fx['kind']) {
-    'builtin' => switch (fx['dspType']) {
-      3 => Lowpass(keep22k: fmod109),
-      5 => Highpass(),
-      6 => Echo(),
-      8 => Flange(),
-      14 => Chorus(),
-      9 => Distortion(),
-      12 => ParamEq(),
-      11 => Limiter(),
-      18 => Compressor(),
-      19 => SfxReverb(),
-      22 => Tremolo(),
-      27 => Pan(),
-      28 => ThreeEq(),
-      33 => ChannelMix(),
-      35 => ObjectPan(),
-      36 => MultibandEq(),
-      _ => null,
-    },
-    'plugin' when '${fx['plugin']} ${fx['name']}'.contains('Tremolo') =>
-      Tremolo(),
-    'plugin' when '${fx['plugin']} ${fx['name']}'.contains('Distortion') =>
-      Distortion(),
-    _ => null,
+/// A DSP for an effect record, with its stored parameters applied.
+Dsp? createDsp(DspEffect fx) {
+  final Dsp? dsp = switch (fx.kind) {
+    EffectKind.lowpass => Lowpass(keep22k: !fx.passAtTop),
+    EffectKind.highpass => Highpass(),
+    EffectKind.echo => Echo(),
+    EffectKind.flange => Flange(),
+    EffectKind.chorus => Chorus(),
+    EffectKind.distortion => Distortion(),
+    EffectKind.parametricEq => ParamEq(),
+    EffectKind.limiter => Limiter(),
+    EffectKind.compressor => Compressor(),
+    EffectKind.reverb => SfxReverb(),
+    EffectKind.tremolo => Tremolo(),
+    EffectKind.pan => Pan(),
+    EffectKind.threeBandEq => ThreeEq(),
+    EffectKind.channelMix => ChannelMix(),
+    EffectKind.objectPan => ObjectPan(),
+    EffectKind.multibandEq => MultibandEq(),
+    null => null,
   };
   if (dsp == null) return null;
-  for (final (i, p)
-      in (fx['parameters'] as List? ?? const []).cast<Map>().indexed) {
-    switch (p['type']) {
-      case 0 || 1:
-        dsp.set(i, (p['value'] as num).toDouble());
-      case 2:
-        dsp.set(i, p['value'] == true ? 1 : 0);
-      case 3:
-        // The compressor's sidechain blob: int enable.
-        if (dsp is Compressor && i == 5) {
-          dsp.useSidechain = '${p['data']}'.startsWith('01');
-        }
-    }
+  for (final (i, p) in fx.params.indexed) {
+    if (p.value case final v?) dsp.set(i, v);
   }
+  if (dsp is Compressor) dsp.useSidechain = fx.sidechainInput;
   dsp.start();
   return dsp;
 }

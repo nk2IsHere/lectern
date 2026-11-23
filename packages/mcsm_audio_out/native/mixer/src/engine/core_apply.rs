@@ -12,37 +12,36 @@ impl Core {
                 }
             }
             OP_SET_VOLUME => {
+                let lag = cx.sh.rules.report_lag;
                 if let Some(e) = self.event(cx, c.id, true) {
-                    // A zero volume for a one-shot with less than the
-                    // tolerance left is dropped (engine.dart SetVolume);
-                    // before its first render a volume is the start volume,
-                    // never dropped (formats/telltale/sound-runtime.md "A zero
-                    // volume near the end is dropped", "A channel starts with
-                    // its volume").
-                    if c.value.abs() <= 1e-6
+                    // With a tail, a zero volume for a one-shot that has
+                    // played and has less than the tail left is dropped
+                    // (engine.dart SetVolume); before its first render a
+                    // volume is the start volume.
+                    if c.keep_tail >= 0.0
+                        && c.value.abs() <= 1e-6
                         && e.def.oneshot
                         && e.vol_prev.is_some()
-                        && e.left() < 0.5
+                        && e.left(lag) < c.keep_tail
                     {
                         return;
                     }
                     e.volume = c.value;
                 }
             }
-            OP_STOP_CHANNEL => {
-                let st = self.m.s_stop_trigger;
+            OP_STOP => {
+                let lag = cx.sh.rules.report_lag;
                 if let Some(e) = self.event(cx, c.id, false) {
                     if e.done {
                         return;
                     }
-                    if e.def.oneshot && e.left() < 0.5 {
+                    if c.keep_tail >= 0.0 && e.def.oneshot && e.left(lag) < c.keep_tail {
                         return;
                     }
-                    // The flag: stop at once, never through Stop Trigger
-                    // (engine.dart StopChannel.immediate).
+                    // The flag: stop at once, never through the parameter.
                     if c.flag {
                         e.stop(false);
-                    } else if !e.set_param(st, 1.0) {
+                    } else if c.via < 0 || !e.set_param(c.via, 1.0) {
                         e.stop(true);
                     }
                 }
@@ -54,12 +53,7 @@ impl Core {
             }
             OP_SET_SPATIAL => {
                 if let Some(e) = self.event(cx, c.id, true) {
-                    e.set_spatial(c.value, c.seek, c.resync);
-                }
-            }
-            OP_STOP_EVENT => {
-                if let Some(e) = self.event(cx, c.id, true) {
-                    e.stop(c.flag);
+                    e.set_spatial(c.value, c.seek, c.late);
                 }
             }
             OP_START_SNAPSHOT => {

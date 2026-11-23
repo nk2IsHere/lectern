@@ -1,5 +1,4 @@
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:mcsm_audio/mixer.dart';
 import 'package:test/test.dart';
 
 import 'support/event_json.dart';
@@ -51,13 +50,13 @@ void main() {
     });
 
     test('a refused start is quiet in the engine', () {
-      final e = AudioEngine(
+      final e = fmodEngine(
         [
           EventBank.fromJson({
             'events': [limited('event:/f', 1, 0)],
           }, name: 'Test'),
         ],
-        MixerGraph.fromJson(
+        fmodMixerGraph(
           {
             'buses': [
               {
@@ -74,11 +73,11 @@ void main() {
           },
           paths: {'m': 'bus:/'},
         ),
-        (bank, w) => constant(0.25, 48000),
+        (w) => constant(0.25, 48000),
       );
       e.schedule(const StartEvent(1, 'event:/f'), at: 0);
       e.schedule(const StartEvent(2, 'event:/f'), at: 0);
-      e.schedule(const SetVolume(2, 0.5), at: 100);
+      e.schedule(channelVolume(2, 0.5), at: 100);
       e.render(2048);
       expect(e.problems.where((p) => p.contains('instance')), isEmpty);
     });

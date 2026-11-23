@@ -141,7 +141,7 @@ extension _BridgeSpace on AudioBridge {
     if (!spatial || ch.snapshot || !ch.def.spatial) return;
     final l = _listener;
     var p = at;
-    if (l.hasOrigin && !ch.def.ignorePlayerOrigin) {
+    if (l.hasOrigin && !ignoresPlayerOrigin(ch.def)) {
       final o = l.origin, c = l.position;
       final dist = math.sqrt(AudioBridge._dist2(o, p));
       final v = [p[0] - c[0], p[1] - c[1], p[2] - c[2]];

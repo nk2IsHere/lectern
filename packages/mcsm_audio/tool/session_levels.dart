@@ -76,9 +76,10 @@ void main(List<String> args) {
     return b.buffer.asFloat32List(b.offsetInBytes, b.lengthInBytes ~/ 4);
   }
 
-  PcmSource? load(EventBank bank, WaveformDef w) {
-    if (w.file == null || bank.dir == null) return null;
-    final f = decode('${bank.dir}/${w.file}', w.channels, w.rate);
+  PcmSource? load(WaveformDef w) {
+    final path = w.path;
+    if (path == null) return null;
+    final f = decode(path, w.channels, w.rate);
     return f == null
         ? null
         : MemoryPcmSource(f, channels: w.channels, sampleRate: w.rate);
@@ -99,7 +100,7 @@ void main(List<String> args) {
         : MemoryPcmSource(d, channels: ch, sampleRate: rate);
   }
 
-  final engine = AudioEngine(
+  final engine = fmodEngine(
     audio.banks,
     audio.mixer(log: stderr.writeln),
     load,

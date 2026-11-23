@@ -1,7 +1,8 @@
 import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mcsm_audio/mcsm_audio.dart' show AudioCommand, StopChannel;
+import 'package:mcsm_audio/mcsm_audio.dart'
+    show AudioCommand, StopEvent, stopChannel;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 
 void main() {
@@ -32,11 +33,11 @@ void main() {
       final port = ReceivePort();
       final sink = RemoteAudioSink(port.sendPort, 7, consumed: () => 0.5)
         ..delay = 0.02;
-      const c = StopChannel(4);
+      final c = stopChannel(4);
       sink.command(c, at: 3);
       final msg = await port.first as (String, AudioCommand, int);
       expect(msg.$1, 'cmd');
-      expect(msg.$2, isA<StopChannel>().having((x) => x.id, 'id', 4));
+      expect(msg.$2, isA<StopEvent>().having((x) => x.id, 'id', 4));
       expect(msg.$3, AudioOutput.commandFrame(0.5 + 0.02));
     });
 
@@ -51,9 +52,9 @@ void main() {
         );
         final sink = RemoteAudioSink(port.sendPort, 7, consumed: () => 0.5)
           ..delay = 0.1;
-        sink.command(const StopChannel(1));
+        sink.command(stopChannel(1));
         sink.delay = 0.01;
-        sink.command(const StopChannel(2));
+        sink.command(stopChannel(2));
         await Future<void>.delayed(const Duration(milliseconds: 50));
         await done.cancel();
         expect(frames, hasLength(2));

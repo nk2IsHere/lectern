@@ -389,9 +389,7 @@ class SimHost {
           engine.problems.forEach(warn);
         } else {
           final samples = SliceSamples(a.slice);
-          engine = AudioEngine(
-            audio.banks,
-            audio.mixer(log: warn),
+          engine = audio.engine(
             samples.waveform,
             voices: samples.voice,
             log: warn,

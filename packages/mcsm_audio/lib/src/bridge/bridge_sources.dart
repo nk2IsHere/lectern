@@ -107,7 +107,7 @@ extension _BridgeSources on AudioBridge {
     final def = path == null ? null : _events[path];
     if (path != null && def == null) problem('no event $path');
     if (def == null) return;
-    final ch = _Channel(_id(), def, snapshot: def.kind == 'snapshot');
+    final ch = _Channel(_id(), def, snapshot: def.isMixState);
     sink.command(
       ch.snapshot ? StartSnapshot(ch.id, path!) : StartEvent(ch.id, path!),
       at: now,
@@ -145,7 +145,7 @@ extension _BridgeSources on AudioBridge {
       }
       if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) {
         ch.volume = vol;
-        sink.command(SetVolume(ch.id, vol), at: now);
+        sink.command(channelVolume(ch.id, vol), at: now);
       }
       _agentParams(ch, e.agent, _emitterKeys, now);
       _spatial(ch, _ids[e.agent]?.$1 ?? e.agent, now);
@@ -175,7 +175,7 @@ extension _BridgeSources on AudioBridge {
   }) {
     final exact = rt.engine.rules.exactParameterSkip;
     for (final p in ch.def.parameters) {
-      if (p.type != 0) continue;
+      if (p.kind != ParameterKind.game) continue;
       final n = p.name.toLowerCase();
       if (AudioBridge._reserved.contains(n) && n != 'stop trigger') continue;
       if (skip.any((s) => exact ? n == s : n.endsWith(s))) continue;
@@ -220,7 +220,7 @@ extension _BridgeSources on AudioBridge {
       final ch = f.channel;
       if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) {
         ch.volume = vol;
-        sink.command(SetVolume(ch.id, vol), at: now);
+        sink.command(channelVolume(ch.id, vol), at: now);
       }
       if (f.contribution <= 0 && (!lateStop || ended)) {
         _fades.remove(f);
@@ -341,7 +341,7 @@ extension _BridgeSources on AudioBridge {
     if (vol < 0.01) vol = 0;
     if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) {
       ch.volume = vol;
-      sink.command(SetVolume(ch.id, vol), at: now);
+      sink.command(channelVolume(ch.id, vol), at: now);
     }
     _agentParams(ch, m.agent, const {'volume', 'fade time'}, now);
     _spatial(ch, null, now);
@@ -381,7 +381,7 @@ extension _BridgeSources on AudioBridge {
               s.channel = _Channel(_id(), def, snapshot: false);
               sink.command(StartEvent(s.channel!.id, s.path!), at: now);
               for (final p in def.parameters) {
-                if (p.type != 0 ||
+                if (p.kind != ParameterKind.game ||
                     AudioBridge._reserved.contains(p.name.toLowerCase())) {
                   continue;
                 }
@@ -407,7 +407,7 @@ extension _BridgeSources on AudioBridge {
         if (vol < 0.01) vol = 0;
         if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) {
           ch.volume = vol.toDouble();
-          sink.command(SetVolume(ch.id, vol.toDouble()), at: now);
+          sink.command(channelVolume(ch.id, vol.toDouble()), at: now);
         }
       }
     }

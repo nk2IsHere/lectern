@@ -39,11 +39,12 @@ void main() {
     expect((mixer['sidechains'] as List).length, 4);
     final g = a.mixer();
     final kinds = <String, int>{};
-    for (final b in g.buses) {
-      kinds[b.def.kind] = (kinds[b.def.kind] ?? 0) + 1;
+    for (final b in (mixer['buses'] as List).cast<Map>()) {
+      final k = b['kind'] as String;
+      kinds[k] = (kinds[k] ?? 0) + 1;
     }
     expect(kinds, {'GBUS': 84, 'RBUS': 2, 'MBUS': 1});
-    expect(g.bus('bus:/')?.def.kind, 'MBUS');
+    expect(g.bus('bus:/')?.def.master, isTrue);
     final missing = <String>{};
     for (final b in a.banks) {
       for (final e in b.byPath.values) {
@@ -59,7 +60,7 @@ void main() {
       'threshold 0; the master stays under the limiter\'s ceiling', () {
     final a = SliceAudio.load(slicePath);
     final g = a.mixer();
-    final p = a.player((bank, w) => _Noise(w.frames, w.channels, w.rate));
+    final p = a.player((w) => _Noise(w.frames, w.channels, w.rate));
     final snap = g.startSnapshot('snapshot:/101 Reverbs/jesseTreehouse')!;
     expect(snap.intensity, closeTo(0.995, 1e-6));
     p.start(

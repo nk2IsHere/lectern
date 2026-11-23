@@ -44,7 +44,7 @@ List<EventBank> _banks(String slice) => [
 ];
 
 EventPlayer _player(List<EventBank> banks) =>
-    EventPlayer(banks, (bank, w) => _Synth(w.frames, w.channels, w.rate));
+    EventPlayer(eventsOf(banks), (w) => _Synth(w.frames, w.channels, w.rate));
 
 /// Energy of everything [p] outputs (every bus and return) per block.
 double _energy(Map<String, Float32List> out) {
@@ -73,7 +73,9 @@ void main() {
       final banks = _banks(slice);
       for (final b in banks) {
         for (final MapEntry(key: path, value: def) in b.byPath.entries) {
-          if (def.kind != 'event' || !seen.add(path)) continue;
+          if (b.jsonByPath[path]?['kind'] != 'event' || !seen.add(path)) {
+            continue;
+          }
           for (final pl in def.timeline.placements) {
             final w = pl.instrument.waveform;
             if (!pl.timelocked || pl.instrument.kind != 'single' || w == null) {
@@ -113,17 +115,22 @@ void main() {
       final banks = _banks(slice);
       for (final b in banks) {
         for (final MapEntry(key: path, value: def) in b.byPath.entries) {
-          if (def.kind != 'event' || !seen.add(path)) continue;
+          if (def.isMixState || !seen.add(path)) continue;
           final fx = def.masterTrack.effects;
-          bool isSend(Map<String, Object?> f) =>
-              f['kind'] == 'send' && f['bypass'] != true;
-          if (!fx.any((f) => isSend(f) && f['prefader'] != true)) continue;
-          if (fx.any((f) => isSend(f) && f['prefader'] == true)) continue;
+          bool isSend(EffectDef f) => f is SendEffect && !f.bypass;
+          if (!fx.any((f) => isSend(f) && !f.prefader)) continue;
+          if (fx.any((f) => isSend(f) && f.prefader)) continue;
           // Level-dependent effects after the fader (compressor, limiter,
           // distortion) see the volume, so the ratio isn't 28 dB there.
           if (fx.any(
             (f) =>
-                f['bypass'] != true && const {9, 11, 18}.contains(f['dspType']),
+                f is DspEffect &&
+                !f.bypass &&
+                const {
+                  EffectKind.distortion,
+                  EffectKind.limiter,
+                  EffectKind.compressor,
+                }.contains(f.kind),
           )) {
             continue;
           }

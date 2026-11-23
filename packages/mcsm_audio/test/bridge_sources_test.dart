@@ -58,7 +58,7 @@ void main() {
     expect(r.of<SetVolume>().first.volume, closeTo(0.25, 1e-9));
     expect(r.of<SetParameter>().single.name, 'Foo');
     await run(rt, b, 1);
-    expect(r.of<StopChannel>(), hasLength(1));
+    expect(r.of<StopEvent>(), hasLength(1));
   });
 
   test('modules of agents not in an open scene play nothing; the scene '
@@ -93,7 +93,7 @@ void main() {
     expect(r.of<StartEvent>().single.path, 'event:/music/a');
     live = false;
     await run(rt, b, 0.5);
-    expect(r.of<StopChannel>(), isEmpty);
+    expect(r.of<StopEvent>(), isEmpty);
   });
 
   test('music: Play + Event Name start from 0 with the music Volume and the '
@@ -147,7 +147,7 @@ void main() {
       r.of<SetParameter>().where((p) => p.name == 'track 1 vol').first.value,
       1.0,
     );
-    expect(r.of<StopChannel>().single.id, r.of<StartEvent>().first.id);
+    expect(r.of<StopEvent>().single.id, r.of<StartEvent>().first.id);
   });
 
   // FadeOut(Fade Time, linear) on the old track's controller: its volume falls
@@ -195,14 +195,14 @@ void main() {
     rt.playChore('m.chore');
     await run(rt, b, 1.25);
     final a = r.of<StartEvent>().first.id;
-    expect(r.of<StopChannel>(), isEmpty);
+    expect(r.of<StopEvent>(), isEmpty);
     // A quarter second into the half-second fade: half the volume.
     final mid = r.log
         .where((e) => e.$2 is SetVolume && (e.$2 as SetVolume).id == a)
         .last;
     expect((mid.$2 as SetVolume).volume, closeTo(0.25, 0.02));
     await run(rt, b, 0.5);
-    expect(r.of<StopChannel>().single.id, a);
+    expect(r.of<StopEvent>().single.id, a);
   });
 
   test('ambience: Play + Definition start each context on its first timer; '

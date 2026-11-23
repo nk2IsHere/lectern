@@ -92,7 +92,7 @@ void main() {
         name: 'T',
         formatVersion: v,
       );
-      expect(b.byPath['event:/os']!.isOneshot, oneshot, reason: 'version $v');
+      expect(b.byPath['event:/os']!.oneShot, oneshot, reason: 'version $v');
     }
   });
 }

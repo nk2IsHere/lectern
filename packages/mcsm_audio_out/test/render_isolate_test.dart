@@ -29,7 +29,7 @@ void main() {
       at: 0,
     );
     r.command(
-      const StartEvent(2, 'event:/Langs/Character 2D', voice: '367345665.mp3'),
+      startChannel(2, 'event:/Langs/Character 2D', voice: '367345665.mp3'),
       at: 4800,
     );
     final blocks = <Float32List>[];

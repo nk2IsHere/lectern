@@ -7,7 +7,9 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../engine/engine.dart';
 import '../engine/libm.dart' as libm;
-import '../events/model.dart';
+import '../fmod/bank.dart';
+import '../model/model.dart';
+import 'sound_rules.dart';
 
 part 'bridge_chores.dart';
 part 'bridge_frame.dart';
@@ -407,10 +409,18 @@ class AudioBridge {
         return;
       }
       sink.command(
-        StartEvent(ch.id, path, seek: seek, voice: ch.voice, resync: 0.5),
+        startChannel(
+          ch.id,
+          path,
+          seek: seek,
+          voice: ch.voice,
+          resync: resyncTolerance,
+        ),
         at: now,
       );
-      if (ch.volume case final v?) sink.command(SetVolume(ch.id, v), at: now);
+      if (ch.volume case final v?) {
+        sink.command(channelVolume(ch.id, v), at: now);
+      }
       for (final e in ch.params.entries) {
         sink.command(SetParameter(ch.id, e.key, e.value), at: now);
       }
@@ -505,7 +515,7 @@ class AudioBridge {
       sink.command(StartEvent(ch.id, path!), at: now);
       final vol = f.volume;
       ch.volume = vol;
-      sink.command(SetVolume(ch.id, vol), at: now);
+      sink.command(channelVolume(ch.id, vol), at: now);
       _spatialAt(ch, f.position, now);
     }
     rt.footsteps.clear();
@@ -525,7 +535,7 @@ class AudioBridge {
       final ch = _Channel(_id(), def, snapshot: false);
       sink.command(StartEvent(ch.id, l.event), at: now);
       ch.volume = l.volume;
-      sink.command(SetVolume(ch.id, l.volume), at: now);
+      sink.command(channelVolume(ch.id, l.volume), at: now);
       if (l.position case final p?) _spatialAt(ch, p, now);
     }
     rt.luaSounds.clear();
@@ -589,7 +599,7 @@ class AudioBridge {
   static ParameterDef? _paramOf(EventDef def, String key, String? crc) {
     final k = key.toLowerCase();
     for (final p in def.parameters) {
-      if (p.type != 0) continue;
+      if (p.kind != ParameterKind.game) continue;
       final n = p.name.toLowerCase();
       if (n == k) return p;
       final s = symbolOf(p.name);
@@ -607,7 +617,7 @@ class AudioBridge {
     sink.command(
       ch.snapshot
           ? StopSnapshot(ch.id)
-          : StopChannel(ch.id, immediate: rt.engine.rules.immediateStops),
+          : stopChannel(ch.id, immediate: rt.engine.rules.immediateStops),
       at: now,
     );
   }

@@ -66,8 +66,9 @@ class AudioOutput implements AudioSink {
       final (blob, problems) = await _nativeModel(slice);
       final e = NativeAudioEngine.fromBlob(
         blob.materialize().asUint8List(),
-        slice: slice,
+        soundDir: '$slice/audio/voice',
         realtime: true,
+        rules: telltaleRules,
         problems: problems,
       );
       e.muted = muted;
@@ -111,7 +112,7 @@ class AudioOutput implements AudioSink {
   ) => Isolate.run(() {
     final audio = SliceAudio.load(slice);
     return (
-      TransferableTypedData.fromList([nativeModelBlob(audio)]),
+      TransferableTypedData.fromList([audio.blob()]),
       audio.mixer().problems,
     );
   });
@@ -315,7 +316,7 @@ class RemoteAudioSink implements AudioSink {
       final ms = _post.elapsedMicroseconds / 1000;
       if (log != null && ms >= 4) {
         final late = (n.consumedFrames + 1024 - _last) / 48;
-        final what = c is StartEvent ? (c.voice ?? c.path) : '${c.runtimeType}';
+        final what = c is StartEvent ? (c.sound ?? c.path) : '${c.runtimeType}';
         log!(
           'audio: posting $what took ${ms.toStringAsFixed(1)} ms'
           '${late > 0 ? ', ${late.toStringAsFixed(0)} ms late' : ''}',

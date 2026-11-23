@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../engine/libm.dart' as libm;
-import '../events/model.dart';
+import '../model/model.dart';
 import 'dsp.dart';
 import 'dsp_dynamics.dart';
 import 'snapshot.dart';
@@ -14,43 +14,32 @@ import 'strip.dart';
 /// before parents, sidechain sources before their targets, senders before
 /// returns.
 class MixerGraph implements StripSink {
-  /// [fmod109]: the Master Bank is an FMOD 1.09 bank (S2).
-  MixerGraph.fromJson(
-    Map<String, Object?> mixer, {
-    required Map<String, String> paths,
-    this.log,
-    bool fmod109 = false,
-  }) {
-    for (final b in (mixer['buses'] as List? ?? const []).cast<Map>()) {
-      final def = BusDef.fromJson(b.cast());
-      final s = BusStrip(def, problem: problem, fmod109: fmod109);
+  MixerGraph(MixerDef mixer, {this.log}) {
+    final paths = mixer.paths;
+    for (final def in mixer.buses) {
+      final s = BusStrip(def, problem: problem);
       _byGuid[def.guid] = s;
       if (paths[def.guid] case final p?) _byPath[p] = s;
-      if (def.kind == 'MBUS') master ??= s;
+      if (def.master) master ??= s;
       for (final (fx, c) in s.compressors) {
         _compressors[fx] = (s, c);
       }
       _base[(def.guid, 0)] = def.volume;
       for (final fx in def.effects) {
-        final g = fx['guid'] as String;
-        if (fx['kind'] == 'send') {
-          _base[(g, 0)] = ((fx['level'] as num?) ?? -80).toDouble();
+        final g = fx.guid;
+        if (fx is SendEffect) {
+          _base[(g, 0)] = fx.level;
           _volumeType.add(g);
         }
-        for (final (i, p)
-            in (fx['parameters'] as List? ?? const []).cast<Map>().indexed) {
-          if (p['value'] case final num v) _base[(g, 1000 + i)] = v.toDouble();
-          if (_gainParams[fx['dspType']]?.contains(i) ?? false) {
+        if (fx is! DspEffect) continue;
+        for (final (i, p) in fx.params.indexed) {
+          if (p.stored case final v?) _base[(g, 1000 + i)] = v;
+          if (_gainParams[fx.kind]?.contains(i) ?? false) {
             _gainType.add((g, 1000 + i));
           }
         }
       }
       _volumeType.add(def.guid);
-    }
-    for (final v in (mixer['vcas'] as List? ?? const []).cast<Map>()) {
-      if (((v['volume'] as num?) ?? 0) != 0) {
-        problem('VCA ${v['guid']} at ${v['volume']} dB is not applied');
-      }
     }
     _order = _sort();
   }
@@ -67,17 +56,17 @@ class MixerGraph implements StripSink {
   /// by the same rule [I] the limiter's ceiling/maximizer, the compressor's
   /// threshold/make-up and the SFX reverb's low-shelf, wet and dry levels.
   static const _gainParams = {
-    11: {1, 2},
-    18: {0, 4},
-    19: {8, 11, 12},
-    28: {0, 1, 2},
+    EffectKind.limiter: {1, 2},
+    EffectKind.compressor: {0, 4},
+    EffectKind.reverb: {8, 11, 12},
+    EffectKind.threeBandEq: {0, 1, 2},
     // FMOD 1.09 (S2): the channel mix's gains and the multiband EQ's band
     // gains, by the same rule [I].
-    33: {
+    EffectKind.channelMix: {
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, //
       19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
     },
-    36: {3, 7, 11, 15, 19},
+    EffectKind.multibandEq: {3, 7, 11, 15, 19},
   };
   late final List<BusStrip> _order;
   BusStrip? master;
@@ -99,7 +88,7 @@ class MixerGraph implements StripSink {
   void addSnapshots(Iterable<EventDef> defs) {
     for (final d in defs) {
       // The first loaded bank's (FMOD keeps the first description).
-      if (d.kind == 'snapshot' && d.path != null) {
+      if (d.isMixState && d.path != null) {
         _snapshotDefs.putIfAbsent(d.path!, () => d);
       }
     }
@@ -250,14 +239,14 @@ class MixerGraph implements StripSink {
     for (final s in _byGuid.values) {
       edge(s, _byGuid[s.def.output]);
       for (final fx in s.def.effects) {
-        switch (fx['kind']) {
-          case 'send':
-            edge(s, _byGuid[fx['returnBus']]);
-          case 'sidechain':
-            for (final t
-                in (fx['targets'] as List? ?? const []).cast<String>()) {
+        switch (fx) {
+          case SendEffect(:final returnBus):
+            edge(s, _byGuid[returnBus]);
+          case SidechainTap(:final targets):
+            for (final t in targets) {
               edge(s, _compressors[t]?.$1);
             }
+          case DspEffect():
         }
       }
     }

@@ -3,35 +3,33 @@ import 'dart:typed_data';
 import 'package:prismarine_audio/prismarine_audio.dart';
 
 import '../mixer/snapshot.dart';
+import '../model/model.dart';
 import 'instance.dart';
-import 'model.dart';
 import 'rng.dart';
 
 /// Loads a waveform's samples (decoding is the host's: `mcsm_audio_out`);
 /// null when it can't.
-typedef SampleLoader = PcmSource? Function(EventBank bank, WaveformDef w);
+typedef SampleLoader = PcmSource? Function(WaveformDef w);
 
 /// Plays FMOD Studio events from the slice's converted banks, deterministically
 /// at 48 kHz (plan 3d Task 4). Each instance renders into its input bus's
 /// mixer bus; the mixer graph (Task 5) takes it from there.
 class EventPlayer {
+  /// [events] by path. An instance without an input bus plays into the
+  /// mixer bus [defaultBus].
   EventPlayer(
-    List<EventBank> banks,
+    Map<String, EventDef> events,
     this.loadSample, {
     this.seed = 0,
     this.log,
-  }) {
-    for (final b in banks) {
-      for (final MapEntry(:key, :value) in b.byPath.entries) {
-        _events.putIfAbsent(key, () => (b, value));
-      }
-    }
-  }
+    this.defaultBus = 'bus:/',
+  }) : _events = events;
 
   final SampleLoader loadSample;
   final int seed;
   final void Function(String message)? log;
-  final _events = <String, (EventBank, EventDef)>{};
+  final String defaultBus;
+  final Map<String, EventDef> _events;
   final _samples = <String, PcmSource?>{};
   int _started = 0;
 
@@ -56,7 +54,7 @@ class EventPlayer {
   }
 
   bool has(String path) => _events.containsKey(path);
-  EventDef? event(String path) => _events[path]?.$2;
+  EventDef? event(String path) => _events[path];
 
   /// Starts [path] [seek] seconds into its timeline; [programmer] is the
   /// sound its programmer instruments play. Null (and a problem) for an
@@ -67,11 +65,10 @@ class EventPlayer {
       problem('unknown event $path');
       return null;
     }
-    if (!_admit(hit.$2)) return null;
+    if (!_admit(hit)) return null;
     final i = EventInstance(
       this,
-      hit.$1,
-      hit.$2,
+      hit,
       Rng(seed * 0x9e3779b1 + ++_started),
       programmer: programmer,
       seek: seek,
@@ -86,7 +83,7 @@ class EventPlayer {
   /// stopped and plays nothing) or stops the oldest (2: it is cut one mix
   /// block later). Instances already cut don't count. False: refused.
   bool _admit(EventDef d) {
-    if (!polyphonyLimited(d.maxPolyphony)) return true;
+    if (d.maxPolyphony <= 0) return true;
     EventInstance? oldest;
     var live = 0;
     for (final i in instances) {
@@ -95,30 +92,21 @@ class EventPlayer {
       live++;
     }
     if (live < d.maxPolyphony) return true;
-    switch (d.polyphonyBehavior) {
-      case 0:
+    switch (d.polyphonyMode) {
+      case PolyphonyMode.failNew:
         return false;
-      case 2:
+      case PolyphonyMode.stealOldest:
         oldest!.steal();
-        return true;
-      default:
-        problem(
-          'unsupported polyphony behaviour ${d.polyphonyBehavior} in ${d.path}',
-        );
         return true;
     }
   }
 
   /// [w]'s samples, loaded once.
-  PcmSource? sample(EventBank bank, WaveformDef w) {
-    final key =
-        '${bank.name}/${w.file ?? w.name}${w.streamed ? '#stream' : ''}';
-    return _samples.putIfAbsent(key, () {
-      final s = loadSample(bank, w);
-      if (s == null) problem('no sample ${w.file ?? w.name} (${bank.name})');
-      return s;
-    });
-  }
+  PcmSource? sample(WaveformDef w) => _samples.putIfAbsent(w.key, () {
+    final s = loadSample(w);
+    if (s == null) problem('no sample ${w.label}');
+    return s;
+  });
 
   /// Forgets the loaded samples (a scene change in real time: the host's
   /// cache keeps what is still wanted; playing instances keep their own).

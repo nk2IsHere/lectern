@@ -183,7 +183,7 @@ extension _EventTimeline on EventInstance {
       // plays on without a gap) [O: FMOD 1.06, `SFX_Waterfall` plays
       // continuously, `SFX_metal_move_1` repeats its 0.41 s sound over its
       // 1.41 s box; loop_count is 0 on both], unless the bank plays it once
-      // (EventBank.fills).
+      // (Placement.fill).
       final len = s.reader.source.frames;
       var pos = (lo - p.start) * s.rate + s.seek;
       var done = 0;
@@ -235,7 +235,7 @@ extension _EventTimeline on EventInstance {
     }
     final w = inst.waveform;
     if (w == null) return null;
-    final src = player.sample(bank, w);
+    final src = player.sample(w);
     if (src == null) return null;
     pitch += inst.pitch + _modulation(inst, 1);
     volume += _automated(inst.property(0)) ?? inst.volume;
@@ -247,7 +247,7 @@ extension _EventTimeline on EventInstance {
       gain,
       EventInstance._seekFrames(src, _startOffset(inst)) +
           inst.leftTrim * src.sampleRate / timelineRate,
-      fill: bank.fills(p.instrument),
+      fill: p.fill,
     );
   }
 }

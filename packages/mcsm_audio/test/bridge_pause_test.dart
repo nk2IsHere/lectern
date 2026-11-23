@@ -57,7 +57,7 @@ void main() {
       await run(rt, b, 0.2);
       expect(paused(r), [(id, true), (id, false)]);
       expect(r.of<StartEvent>(), hasLength(1));
-      expect(r.of<StopChannel>(), isEmpty);
+      expect(r.of<StopEvent>(), isEmpty);
     });
 
     test('music of a scene that is not the bottom scene pauses; the bottom '
@@ -92,7 +92,7 @@ void main() {
       live['audio_music_interface_menu'] = false;
       await run(rt, b, 0.2);
       // Don't Drift false: an orphan, not stopped.
-      expect(r.of<StopChannel>(), isEmpty);
+      expect(r.of<StopEvent>(), isEmpty);
       // Reopened: the same event adopts the orphan and resumes it.
       sc
         ..scale['adv_x.scene'] = 0
@@ -148,11 +148,11 @@ void main() {
       await run(rt, b, 0.2);
       // Adopted: no new channel, nothing stopped.
       expect(r.of<StartEvent>(), hasLength(1));
-      expect(r.of<StopChannel>(), isEmpty);
+      expect(r.of<StopEvent>(), isEmpty);
       open = 'c.scene';
       await run(rt, b, 0.2);
       expect(r.of<StartEvent>().last.path, 'event:/music/b');
-      expect(r.of<StopChannel>(), hasLength(1));
+      expect(r.of<StopEvent>(), hasLength(1));
     });
 
     // A drifting scene's track keeps playing when its scene isn't the
@@ -182,10 +182,10 @@ void main() {
       final menu = r.of<StartEvent>().single.id;
       live['audio_music_interface_menu'] = false;
       await run(rt, b, 0.2);
-      expect(r.of<StopChannel>(), isEmpty);
+      expect(r.of<StopEvent>(), isEmpty);
       live['audio_music_interface_y'] = true;
       await run(rt, b, 0.2);
-      expect(r.of<StopChannel>().single.id, menu);
+      expect(r.of<StopEvent>().single.id, menu);
     });
 
     // An orphan left with a Fade Time fades over it (its own, read when it was
@@ -213,13 +213,13 @@ void main() {
       live['audio_music_interface_y'] = true;
       await run(rt, b, 0.5);
       // Half way through the one-second fade: about half the volume.
-      expect(r.of<StopChannel>(), isEmpty);
+      expect(r.of<StopEvent>(), isEmpty);
       final v = r.log
           .where((e) => e.$2 is SetVolume && (e.$2 as SetVolume).id == menu)
           .last;
       expect((v.$2 as SetVolume).volume, closeTo(0.5, 0.05));
       await run(rt, b, 0.6);
-      expect(r.of<StopChannel>().single.id, menu);
+      expect(r.of<StopEvent>().single.id, menu);
     });
 
     // A new channel's controller fades in over the track's Fade Time
@@ -302,12 +302,12 @@ void main() {
       sc.scale['adv_x.scene'] = 0;
       await run(rt, b, 2);
       // Frozen: the 0.3 s play time hasn't run out (no stop, no restart).
-      expect(r.of<StopChannel>(), isEmpty);
+      expect(r.of<StopEvent>(), isEmpty);
       expect(paused(r), [(id, true)]);
       sc.scale['adv_x.scene'] = 1;
       await run(rt, b, 0.1);
       expect(paused(r), [(id, true), (id, false)]);
-      expect(r.of<StopChannel>(), isEmpty);
+      expect(r.of<StopEvent>(), isEmpty);
     });
 
     test('an event emitter pauses below scene time scale 0.01, whatever the '

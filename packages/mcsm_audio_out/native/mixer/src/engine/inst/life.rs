@@ -55,13 +55,12 @@ impl Inst {
                     if p.mods.is_empty() || k < 0 || k >= fx.params.len() as i64 {
                         continue;
                     }
-                    let stored = &fx.params[k as usize];
-                    if !stored.has_num {
+                    let Some(stored) = fx.params[k as usize].stored() else {
                         continue;
-                    }
+                    };
                     let mut ui = match &p.map {
-                        Some(m) => map_unmap(m, stored.value),
-                        None => stored.value,
+                        Some(m) => map_unmap(m, stored),
+                        None => stored,
                     };
                     for m in &p.mods {
                         if m.kind != MOD_RANDOM {
@@ -186,12 +185,12 @@ impl Inst {
         })
     }
 
-    /// The channel's length minus its position as FMOD reports it, one mix
-    /// block behind the game's start (engine.dart `_left`, `fmodStartLag`).
-    pub(crate) fn left(&self) -> f64 {
+    /// The instance's length minus its reported position, which trails the
+    /// render by [lag] frames (engine.dart `_left`).
+    pub(crate) fn left(&self, lag: i64) -> f64 {
         self.programmer_left()
             .unwrap_or((self.def.tl_length - self.cursor) as f64 / RATE_F)
-            + 1024.0 / 48000.0
+            + lag as f64 / RATE_F
     }
 
     /// programmerLeft.

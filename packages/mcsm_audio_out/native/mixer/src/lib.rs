@@ -271,10 +271,16 @@ fn service(sh: Arc<Shared>, run: Arc<AtomicBool>) {
 }
 
 impl Engine {
-    fn new(m: &'static model::Model, seed: i64, streaming: bool) -> Option<Engine> {
+    fn new(
+        m: &'static model::Model,
+        seed: i64,
+        streaming: bool,
+        rules: engine::Rules,
+    ) -> Option<Engine> {
         let collector = basedrop::Collector::new();
         let sh = Arc::new(Shared {
             m,
+            rules,
             streaming,
             hold_streams: streaming
                 && std::env::var("MCSM_STREAM_HOLD").map_or(true, |v| v != "off"),
@@ -347,7 +353,7 @@ impl Engine {
         true
     }
 
-    fn post(&self, mut c: Cmd, name: &str, voice_path: Option<&str>) -> i32 {
+    fn post(&self, mut c: Cmd, name: &str, voice_path: Option<&str>, via: Option<&str>) -> i32 {
         let sh = &*self.sh;
         let m = sh.m;
         match c.op {
@@ -387,6 +393,7 @@ impl Engine {
                 }
             }
             engine::OP_SET_PARAM | engine::OP_SET_SNAP_PARAM => c.name_id = m.id(name),
+            engine::OP_STOP => c.via = via.map_or(-1, |v| m.id(v)),
             engine::OP_START_SNAPSHOT => {
                 c.set_name(name);
                 let sid = m.id(name);
@@ -542,7 +549,8 @@ unsafe fn engine<'a>(e: *const Engine) -> &'a Engine {
 }
 
 /// Creates an engine from a model blob. [streaming]: real time (streamed
-/// waveforms stream, decodes are not waited for). Null on a bad blob.
+/// waveforms stream, decodes are not waited for). [report_lag],
+/// [late_min] and [whole_ms] are the engine's rules. Null on a bad blob.
 ///
 /// # Safety
 /// [blob] holds [len] bytes.
@@ -552,6 +560,9 @@ pub unsafe extern "C" fn mcsm_mix_create(
     len: i64,
     seed: i64,
     streaming: i32,
+    report_lag: i64,
+    late_min: f64,
+    whole_ms: i32,
 ) -> *mut Engine {
     // SAFETY: the caller's contract.
     let bytes = unsafe { std::slice::from_raw_parts(blob, len as usize) };
@@ -561,7 +572,12 @@ pub unsafe extern "C" fn mcsm_mix_create(
     // The model lives as long as the engine: mcsm_mix_destroy frees it once
     // nothing refers to it.
     let m: &'static model::Model = Box::leak(m);
-    match Engine::new(m, seed, streaming != 0) {
+    let rules = engine::Rules {
+        report_lag,
+        late_min,
+        whole_ms: whole_ms != 0,
+    };
+    match Engine::new(m, seed, streaming != 0, rules) {
         Some(e) => Box::into_raw(Box::new(e)),
         None => {
             // SAFETY: leaked just above; nothing else refers to it.
@@ -590,13 +606,16 @@ pub unsafe extern "C" fn mcsm_mix_destroy(e: *mut Engine) {
     }
 }
 
-/// Posts a command (any thread). START: [name] the event path, [voice] the
-/// voice line's file or null. SET_PARAM / SET_SNAP_PARAM: [name] the
-/// lower-cased parameter name. START_SNAPSHOT: [name] the path. Returns 0,
+/// Posts a command (any thread). START: [name] the event path, [sound] the
+/// sound file or null. SET_PARAM / SET_SNAP_PARAM: [name] the lower-cased
+/// parameter name. START_SNAPSHOT: [name] the path. SET_VOLUME and STOP:
+/// [keep_tail] the tail a one-shot keeps (< 0: none); STOP: [flag] at once,
+/// [via] the lower-cased parameter a fading stop sets, or null. Returns 0,
 /// or −1 when the ring is full.
 ///
 /// # Safety
-/// [e] is a live engine; [name] and [voice_path] are null or NUL-terminated.
+/// [e] is a live engine; [name], [sound] and [via] are null or
+/// NUL-terminated.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_mix_post(
     e: *const Engine,
@@ -605,21 +624,25 @@ pub unsafe extern "C" fn mcsm_mix_post(
     at: i64,
     value: f64,
     seek: f64,
-    has_resync: i32,
-    resync: f64,
+    has_late: i32,
+    late: f64,
     flag: i32,
+    keep_tail: f64,
     name: *const c_char,
-    voice_path: *const c_char,
+    sound: *const c_char,
+    via: *const c_char,
 ) -> i32 {
     let mut c = Cmd::new(op, id, at);
     c.value = value;
     c.seek = seek;
-    c.has_resync = has_resync != 0;
-    c.resync = resync;
+    c.has_late = has_late != 0;
+    c.late = late;
     c.flag = flag != 0;
+    c.keep_tail = keep_tail;
     // SAFETY: the caller's contract.
-    let (e, name, voice) = unsafe { (engine(e), cstr(name).unwrap_or(""), cstr(voice_path)) };
-    e.post(c, name, voice)
+    let (e, name, sound, via) =
+        unsafe { (engine(e), cstr(name).unwrap_or(""), cstr(sound), cstr(via)) };
+    e.post(c, name, sound, via)
 }
 
 /// A scene change: bindings older than it are let go (playing voices keep
@@ -810,9 +833,9 @@ mod tests {
         assert_eq!(n, 32);
         // A full ring refuses (and the refused commands' sources are let go).
         for i in 0..64 {
-            assert!(ring.push(Cmd::new(engine::OP_STOP_EVENT, 0, i)).is_ok());
+            assert!(ring.push(Cmd::new(engine::OP_STOP, 0, i)).is_ok());
         }
-        assert!(ring.push(Cmd::new(engine::OP_STOP_EVENT, 0, 64)).is_err());
+        assert!(ring.push(Cmd::new(engine::OP_STOP, 0, 64)).is_err());
         assert_eq!(collector.alloc_count(), 32);
         source::collect(&mut collector);
         assert_eq!(collector.alloc_count(), 0);

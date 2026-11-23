@@ -260,14 +260,14 @@ EventPlayer player(
   int seed = 1,
   int formatVersion = 0x3F,
 }) => EventPlayer(
-  [
+  eventsOf([
     EventBank.fromJson(
       {'events': events},
       name: 'Test',
       formatVersion: formatVersion,
     ),
-  ],
-  (bank, w) => samples[w.file],
+  ]),
+  (w) => samples[fmodWaveformFile(w)],
   seed: seed,
 );
 

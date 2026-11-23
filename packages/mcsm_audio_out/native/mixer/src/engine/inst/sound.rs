@@ -40,7 +40,7 @@ impl Inst {
                             .filter(|v| v.owner == owner && !v.ended && !v.stolen)
                             .count() as i64;
                         let max = inst.max_poly;
-                        if max > 0 && live >= max && inst.spawn_behavior == 2 {
+                        if max > 0 && live >= max && inst.spawn_steal {
                             // The oldest live spawn is stopped (Dart: O).
                             if let Some(k) = self
                                 .voices
@@ -217,7 +217,7 @@ impl Inst {
                 .filter(|v| v.owner == owner && !v.ended && !v.stolen)
                 .count() as i64;
             let max = inst.max_poly;
-            if max > 0 && live >= max && inst.spawn_behavior == 2 {
+            if max > 0 && live >= max && inst.spawn_steal {
                 if let Some(k) = self
                     .voices
                     .iter()

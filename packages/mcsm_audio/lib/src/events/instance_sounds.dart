@@ -22,7 +22,7 @@ class _Locked {
   final BusStrip bus;
   final double rate, gain;
 
-  /// The waveform repeats to fill its box (EventBank.fills).
+  /// The waveform repeats to fill its box (Placement.fill).
   final bool fill;
 
   /// The start offset in source frames (property 9).
@@ -413,7 +413,9 @@ class _Scatter extends _Sound {
       }
       live.removeWhere((v) => v.ended || v.stolen);
       final max = inst.maxSpawnPolyphony;
-      if (max > 0 && live.length >= max && inst.spawnPolyphonyBehavior == 2) {
+      if (max > 0 &&
+          live.length >= max &&
+          inst.spawnPolyphonyMode == PolyphonyMode.stealOldest) {
         // O: `WLA_Crowd_Laugh_soft_disperse` at max 1 cuts the older
         // spawn as the new one starts (behaviour 0 skips the new one).
         live.removeAt(0).steal(i, delay);
@@ -464,7 +466,9 @@ class _Scatter extends _Sound {
       final at = (c / rate).floor();
       live.removeWhere((v) => v.ended || v.stolen);
       final max = inst.maxSpawnPolyphony;
-      if (max > 0 && live.length >= max && inst.spawnPolyphonyBehavior == 2) {
+      if (max > 0 &&
+          live.length >= max &&
+          inst.spawnPolyphonyMode == PolyphonyMode.stealOldest) {
         live.removeAt(0).steal(i, at);
       }
       if (max <= 0 || live.length < max) {

@@ -47,24 +47,30 @@ pub struct Mod {
 #[derive(Clone)]
 pub struct Prop {
     pub index: i64,
-    pub ty: i64,
+    /// A volume in dB: several curves add.
+    pub volume: bool,
     pub map: Option<PMap>,
     pub autos: Vec<Auto>,
     pub mods: Vec<Mod>,
 }
 
+/// A DSP parameter's value: a number, an on or off switch, or nothing.
 pub struct FxParam {
-    pub ty: i64,
-    pub has_num: bool,
+    pub has_value: bool,
     pub value: f64,
-    pub bool_value: bool,
-    pub sc_enable: bool,
+    pub switch: bool,
+}
+
+impl FxParam {
+    /// The value that snapshots and modulators start from: a number only.
+    pub fn stored(&self) -> Option<f64> {
+        (self.has_value && !self.switch).then_some(self.value)
+    }
 }
 
 pub const FX_SEND: i32 = 0;
 pub const FX_SIDECHAIN: i32 = 1;
-pub const FX_BUILTIN: i32 = 2;
-pub const FX_PLUGIN: i32 = 3;
+pub const FX_DSP: i32 = 2;
 
 pub struct Fx {
     pub kind: i32,
@@ -72,7 +78,6 @@ pub struct Fx {
     pub bypass: bool,
     pub prefader: bool,
     pub inactive: bool,
-    pub dsp_type: i64,
     /// The DSP it makes (dsp::KIND_*), −1: none.
     pub dsp: i32,
     pub label: i32,
@@ -81,23 +86,31 @@ pub struct Fx {
     pub level: f64,
     pub targets: Vec<i32>,
     pub params: Vec<FxParam>,
+    /// A compressor keyed by sidechain taps.
+    pub sidechain_input: bool,
+    /// A lowpass at 22000 Hz or more with a resonance of 1 or less passes
+    /// its input unchanged.
+    pub pass_at_top: bool,
     pub props: Vec<Prop>,
 }
 
+pub const LAYOUT_MONO: i64 = 0;
+pub const LAYOUT_SURROUND51: i64 = 3;
+
 pub struct Bus {
     pub guid: i32,
-    pub kind: i32,
+    /// The mixer's master bus.
+    pub master: bool,
     pub output: i32,
     pub output_path: i32,
     /// The mixer bus's path (strings bank), −1 elsewhere.
     pub path: i32,
     pub volume: f64,
+    /// LAYOUT_*: mono, stereo, quad, 5.1.
     pub layout: i64,
-    /// The channel format an S2 event strip runs in (1 mono, 2 stereo, 6
-    /// 5.1; 0: its layout's) (EventFormats).
+    /// The channel format an event strip runs in (1 mono, 2 stereo, 6 5.1;
+    /// 0: its layout's) (EventFormats).
     pub format: i64,
-    /// From an FMOD 1.09 bank (S2): its DSPs run as 1.09 runs them.
-    pub v109: bool,
     pub fx: Vec<Fx>,
     pub props: Vec<Prop>,
 }
@@ -121,7 +134,8 @@ pub struct Inst {
     pub volume: f64,
     pub pitch: f64,
     pub loop_count: i64,
-    pub flags: i64,
+    /// Stops when its trigger region is left.
+    pub cutoff: bool,
     pub output_bus: i32,
     pub props: Vec<Prop>,
     pub wave: i32,
@@ -140,13 +154,15 @@ pub struct Inst {
     pub spawn_max: f64,
     pub spawn_count: i64,
     pub max_poly: i64,
-    /// What a spawn past [max_poly] does: 0 skipped, 2 the oldest stopped.
-    pub spawn_behavior: i64,
-    /// The instrument's polyphony per event instance (0: none) and what a
-    /// trigger past it does (0 fails, 2 stops the oldest).
+    /// A spawn past [max_poly] stops the oldest live spawn, else it is
+    /// skipped.
+    pub spawn_steal: bool,
+    /// The instrument's polyphony per event instance (0: none); a trigger
+    /// past it stops the oldest, else it fails.
     pub poly: i64,
-    pub poly_behavior: i64,
-    pub play_mode: i64,
+    pub poly_steal: bool,
+    /// A playlist picks at random by weight, never the last pick twice.
+    pub shuffle: bool,
     pub nested: Option<Box<Event>>,
     pub stubs: Vec<Stub>,
     pub entries: Vec<(f64, Inst)>,
@@ -163,7 +179,7 @@ pub struct Placement {
     pub start: i64,
     pub length: i64,
     pub timelocked: bool,
-    /// A timelocked waveform repeats to fill its box (EventBank.fills).
+    /// A timelocked waveform repeats to fill its box (Placement.fill).
     pub fill: bool,
     pub inst: Inst,
 }
@@ -180,7 +196,7 @@ pub struct ParamDef {
     pub min: f64,
     pub max: f64,
     pub def: f64,
-    /// FMOD_STUDIO_PARAMETER_TYPE: 0 game-controlled, 1 automatic distance.
+    /// ParameterKind: 0 game, 1 distance, 2 cone, 3 other.
     pub kind: i32,
     pub sheets: Vec<Sheet>,
 }
@@ -219,10 +235,10 @@ pub struct Event {
     /// A snapshot (an event instrument on it applies it).
     pub snapshot: bool,
     pub oneshot: bool,
-    /// Instances that may play at once (0: no limit) and what a start past
-    /// it does (0 fails, 2 stops the oldest).
+    /// Instances that may play at once (0: no limit); a start past it stops
+    /// the oldest, else it fails.
     pub poly: i64,
-    pub poly_behavior: i64,
+    pub poly_steal: bool,
     pub input_bus: Option<Bus>,
     pub master: Bus,
     pub tracks: Vec<Bus>,
@@ -268,7 +284,6 @@ impl Event {
 pub struct Wave {
     pub path: i32,
     pub label: i32,
-    pub bank_name: i32,
     pub has_file: bool,
     pub streamed: bool,
     pub ogg: bool,
@@ -288,9 +303,8 @@ pub struct Model {
     pub snaps: Vec<Box<Event>>,
     pub snap_by_string: Vec<i32>,
     pub buses: Vec<Bus>,
-    pub s_stop_trigger: i32,
+    /// The mixer bus an event without an input bus plays into.
     pub s_bus_root: i32,
-    pub s_mbus: i32,
 }
 
 impl Model {
@@ -378,8 +392,7 @@ impl<'a> Rd<'a> {
 
     fn prop(&mut self) -> Prop {
         let index = self.i64();
-        let ty = self.i64();
-        let _method = self.i64();
+        let volume = self.b();
         let map = if self.b() {
             let pts = self.list(|r| (r.f64(), r.f64()));
             Some(PMap {
@@ -410,57 +423,82 @@ impl<'a> Rd<'a> {
         });
         Prop {
             index,
-            ty,
+            volume,
             map,
             autos,
             mods,
         }
     }
 
+    fn fx(&mut self) -> Fx {
+        let kind = self.i32();
+        let guid = self.i32();
+        let bypass = self.b();
+        let prefader = self.b();
+        let mut fx = Fx {
+            kind,
+            guid,
+            bypass,
+            prefader,
+            inactive: false,
+            dsp: -1,
+            label: -1,
+            return_bus: -1,
+            return_path: -1,
+            level: -80.0,
+            targets: Vec::new(),
+            params: Vec::new(),
+            sidechain_input: false,
+            pass_at_top: false,
+            props: Vec::new(),
+        };
+        match kind {
+            FX_SEND => {
+                fx.return_bus = self.i32();
+                fx.return_path = self.i32();
+                fx.level = self.f64();
+            }
+            FX_SIDECHAIN => {
+                fx.inactive = self.b();
+                fx.label = self.i32();
+                fx.targets = self.list(|r| r.i32());
+            }
+            _ => {
+                fx.dsp = self.i32();
+                fx.label = self.i32();
+                fx.params = self.list(|r| FxParam {
+                    has_value: r.b(),
+                    value: r.f64(),
+                    switch: r.b(),
+                });
+                fx.sidechain_input = self.b();
+                fx.pass_at_top = self.b();
+            }
+        }
+        fx.props = self.list(|r| r.prop());
+        fx
+    }
+
     fn bus(&mut self) -> Bus {
         let guid = self.i32();
-        let kind = self.i32();
+        let master = self.b();
         let output = self.i32();
         let output_path = self.i32();
         let path = self.i32();
         let volume = self.f64();
-        let _pitch = self.f64();
         let layout = self.i64();
         let format = self.i64();
-        let v109 = self.b();
-        let fx = self.list(|r| Fx {
-            kind: r.i32(),
-            guid: r.i32(),
-            bypass: r.b(),
-            prefader: r.b(),
-            inactive: r.b(),
-            dsp_type: r.i64(),
-            dsp: r.i32(),
-            label: r.i32(),
-            return_bus: r.i32(),
-            return_path: r.i32(),
-            level: r.f64(),
-            targets: r.list(|r| r.i32()),
-            params: r.list(|r| FxParam {
-                ty: r.i64(),
-                has_num: r.b(),
-                value: r.f64(),
-                bool_value: r.b(),
-                sc_enable: r.b(),
-            }),
-            props: r.list(|r| r.prop()),
-        });
+        let fx = self.list(|r| r.fx());
         let props = self.list(|r| r.prop());
         Bus {
             guid,
-            kind,
+            master,
             output,
             output_path,
             path,
             volume,
             layout,
             format,
-            v109,
             fx,
             props,
         }
@@ -474,7 +512,7 @@ impl<'a> Rd<'a> {
             volume: self.f64(),
             pitch: self.f64(),
             loop_count: self.i64(),
-            flags: self.i64(),
+            cutoff: self.b(),
             output_bus: self.i32(),
             props: self.list(|r| r.prop()),
             wave: self.i32(),
@@ -489,10 +527,10 @@ impl<'a> Rd<'a> {
             spawn_max: self.f64(),
             spawn_count: self.i64(),
             max_poly: self.i64(),
-            spawn_behavior: self.i64(),
+            spawn_steal: self.b(),
             poly: self.i64(),
-            poly_behavior: self.i64(),
-            play_mode: self.i64(),
+            poly_steal: self.b(),
+            shuffle: self.b(),
             nested: if self.b() { Some(self.event()) } else { None },
             stubs: self.list(|r| Stub {
                 index: r.i64(),
@@ -506,11 +544,10 @@ impl<'a> Rd<'a> {
     fn event(&mut self) -> Box<Event> {
         let guid = self.i32();
         let path = self.i32();
-        let _kind = self.i32();
         let snapshot = self.b();
         let oneshot = self.b();
         let poly = self.i64();
-        let poly_behavior = self.i64();
+        let poly_steal = self.b();
         let input_bus = if self.b() { Some(self.bus()) } else { None };
         let master = self.bus();
         let tracks = self.list(|r| r.bus());
@@ -535,7 +572,6 @@ impl<'a> Rd<'a> {
             fill: r.b(),
             inst: r.inst(),
         });
-        let _tl_end = self.i64();
         let tl_length = self.i64();
         let tempo = self.list(|r| Tempo {
             position: r.i64(),
@@ -576,7 +612,7 @@ impl<'a> Rd<'a> {
             snapshot,
             oneshot,
             poly,
-            poly_behavior,
+            poly_steal,
             input_bus,
             master,
             tracks,
@@ -657,7 +693,7 @@ pub fn read(blob: &[u8]) -> Option<Box<Model>> {
         p: 0,
         bad: false,
     };
-    if r.i32() != 0x584D434D || r.i32() != 1 {
+    if r.i32() != 0x584D434D || r.i32() != 2 {
         return None;
     }
     let strings = r.list(|r| {
@@ -671,7 +707,6 @@ pub fn read(blob: &[u8]) -> Option<Box<Model>> {
     let waves = r.list(|r| Wave {
         path: r.i32(),
         label: r.i32(),
-        bank_name: r.i32(),
         has_file: r.b(),
         streamed: r.b(),
         ogg: r.b(),
@@ -679,6 +714,7 @@ pub fn read(blob: &[u8]) -> Option<Box<Model>> {
         rate: r.i64(),
         channels: r.i64(),
     });
+    let bus_root = r.i32();
     let taps = r.list(|r| [r.f64(), r.f64(), r.f64()]).concat();
     let ns = strings.len();
     let mut event_by_string = vec![-1; ns];
@@ -727,7 +763,7 @@ pub fn read(blob: &[u8]) -> Option<Box<Model>> {
     if r.bad {
         return None;
     }
-    let mut m = Box::new(Model {
+    let m = Box::new(Model {
         strings,
         ids,
         waves,
@@ -737,12 +773,7 @@ pub fn read(blob: &[u8]) -> Option<Box<Model>> {
         snaps,
         snap_by_string,
         buses,
-        s_stop_trigger: -1,
-        s_bus_root: -1,
-        s_mbus: -1,
+        s_bus_root: bus_root,
     });
-    m.s_stop_trigger = m.id("stop trigger");
-    m.s_bus_root = m.id("bus:/");
-    m.s_mbus = m.id("MBUS");
     Some(m)
 }

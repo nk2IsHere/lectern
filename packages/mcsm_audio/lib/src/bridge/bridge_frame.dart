@@ -71,7 +71,7 @@ class _SoundFrame implements AudioSink {
   void snapWrite(SnapWriter w, List<_Emitter> all, List<_Music> music) {
     w
       ..iter(freshMusic, (m) => w.uint(music.indexOf(m)))
-      ..list(held, (c) => _writeCommand(w, c))
+      ..list(held, (c) => writeAudioCommand(w, c))
       ..list(emitters, (e) => w.uint(all.indexOf(e)))
       ..iter(live, (e) => w.uint(all.indexOf(e)))
       ..iter(plays, (e) => w.uint(all.indexOf(e)));
@@ -79,23 +79,25 @@ class _SoundFrame implements AudioSink {
 
   void snapRead(SnapReader r, List<_Emitter> all, List<_Music> music) {
     r.setInto(freshMusic, () => music[r.uint()]);
-    r.listInto(held, () => _readCommand(r));
+    r.listInto(held, () => readAudioCommand(r));
     r.listInto(emitters, () => all[r.uint()]);
     r.setInto(live, () => all[r.uint()]);
     r.setInto(plays, () => all[r.uint()]);
   }
 }
 
-void _writeCommand(SnapWriter w, AudioCommand c) {
+/// The bridge's snapshot codec of a held command: the id, a tag, the
+/// command's values.
+void writeAudioCommand(SnapWriter w, AudioCommand c) {
   w.int_(c.id);
   switch (c) {
-    case StartEvent(:final path, :final seek, :final voice, :final resync):
+    case StartEvent(:final path, :final seek, :final sound, :final late):
       w
         ..uint(0)
         ..str(path)
         ..f64(seek)
-        ..strOrNull(voice)
-        ..f64OrNull(resync);
+        ..strOrNull(sound)
+        ..f64OrNull(late);
     case SetParameter(:final name, :final value):
       w
         ..uint(1)
@@ -105,8 +107,8 @@ void _writeCommand(SnapWriter w, AudioCommand c) {
       w
         ..uint(2)
         ..f64(volume);
-    case StopChannel(:final immediate):
-      w.uint(immediate ? 10 : 3);
+    case StopEvent(:final fade) when isChannelStop(c):
+      w.uint(fade ? 3 : 10);
     case SetPaused(:final paused):
       w
         ..uint(4)
@@ -135,10 +137,11 @@ void _writeCommand(SnapWriter w, AudioCommand c) {
   }
 }
 
-AudioCommand _readCommand(SnapReader r) {
+/// The command [writeAudioCommand] wrote.
+AudioCommand readAudioCommand(SnapReader r) {
   final id = r.int_();
   return switch (r.uint()) {
-    0 => StartEvent(
+    0 => startChannel(
       id,
       r.str(),
       seek: r.f64(),
@@ -146,15 +149,15 @@ AudioCommand _readCommand(SnapReader r) {
       resync: r.f64OrNull(),
     ),
     1 => SetParameter(id, r.str(), r.f64()),
-    2 => SetVolume(id, r.f64()),
-    3 => StopChannel(id),
+    2 => channelVolume(id, r.f64()),
+    3 => stopChannel(id),
     4 => SetPaused(id, r.boolean()),
     5 => StopEvent(id, fade: r.boolean()),
     6 => SetSpatial(id, r.f64(), r.f64(), r.f64()),
     7 => StartSnapshot(id, r.str()),
     8 => SetSnapshotParameter(id, r.str(), r.f64()),
     9 => StopSnapshot(id),
-    10 => StopChannel(id, immediate: true),
+    10 => stopChannel(id, immediate: true),
     final k => throw SnapError('audio command kind $k'),
   };
 }

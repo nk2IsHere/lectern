@@ -4,10 +4,10 @@ import 'dart:typed_data';
 import 'package:prismarine_audio/prismarine_audio.dart';
 
 import '../events/instance.dart';
-import '../events/model.dart';
 import '../events/player.dart';
 import '../mixer/graph.dart';
 import '../mixer/snapshot.dart';
+import '../model/model.dart';
 
 /// What the runtime asks of the audio (sendable to a render isolate).
 sealed class AudioCommand {
@@ -17,25 +17,19 @@ sealed class AudioCommand {
   final int id;
 }
 
-/// Starts event [path] [seek] seconds in; [voice] names the programmer sound
-/// (a voice file the engine's voice loader resolves). With [resync] (Telltale's
-/// tolerance, 0.5 s), [seek] is the desired position and is only used when it
-/// is past the tolerance and 0.1 s and the event is longer than the
-/// tolerance; a position past the event's end doesn't play (see
-/// formats/telltale/sound-runtime.md, "The start position").
-/// A voice's length is its sound's (EventDialogChannel).
+/// Starts event [path] [seek] seconds in. [sound] is the key of the sound
+/// that its programmer instruments play, which the engine's [SoundLoader]
+/// resolves. With [late], a tolerance in seconds, [seek] is the position
+/// the instance should be at by now: it is used only when it is past the
+/// tolerance and [AudioRules.lateStartMinimum] and the event is longer than
+/// the tolerance, and a position past the event's end does not play. The
+/// length of an event with a sound is the sound's.
 class StartEvent extends AudioCommand {
-  const StartEvent(
-    super.id,
-    this.path, {
-    this.seek = 0,
-    this.voice,
-    this.resync,
-  });
+  const StartEvent(super.id, this.path, {this.seek = 0, this.sound, this.late});
   final String path;
   final double seek;
-  final String? voice;
-  final double? resync;
+  final String? sound;
+  final double? late;
 }
 
 class SetParameter extends AudioCommand {
@@ -44,40 +38,41 @@ class SetParameter extends AudioCommand {
   final double value;
 }
 
-/// EventInstance volume (linear).
+/// EventInstance volume (linear). With [keepTail], a zero volume for a
+/// one-shot instance that has played and has less than [keepTail] seconds
+/// left is ignored.
 class SetVolume extends AudioCommand {
-  const SetVolume(super.id, this.volume);
+  const SetVolume(super.id, this.volume, {this.keepTail});
   final double volume;
+  final double? keepTail;
 }
 
-/// Telltale's `StopChannel` (see formats/telltale/sound-runtime.md, "Chore end
-/// or kill"): a one-shot with less than 0.5 s left rings out; else `Stop
-/// Trigger` = 1 when the event has it (no stop); else stop with fade-out.
-/// [immediate] stops it at once instead, never through `Stop Trigger`, as
-/// Minecraft2.exe does (formats/s2/sound-frame.md "Stops and start
-/// positions").
-class StopChannel extends AudioCommand {
-  const StopChannel(super.id, {this.immediate = false});
-  final bool immediate;
+/// Stops an instance: with a fade (an AHDSR release or a short declick) or
+/// at once. With [viaParameter], a fading stop sets that parameter to 1 in
+/// place of stopping when the event has it. With [keepTail], a one-shot
+/// instance with less than [keepTail] seconds left plays on.
+class StopEvent extends AudioCommand {
+  const StopEvent(
+    super.id, {
+    this.fade = true,
+    this.viaParameter,
+    this.keepTail,
+  });
+  final bool fade;
+  final String? viaParameter;
+  final double? keepTail;
 }
 
-/// FMOD's `EventInstance::setPaused`: a paused event is silent and doesn't
-/// advance; resuming continues in place (the bridge pauses a chore's
-/// channels while its scene time scale is below 0.01).
+/// A paused event is silent and doesn't advance; resuming continues in
+/// place.
 class SetPaused extends AudioCommand {
   const SetPaused(super.id, this.paused);
   final bool paused;
 }
 
-class StopEvent extends AudioCommand {
-  const StopEvent(super.id, {this.fade = true});
-  final bool fade;
-}
-
-/// FMOD Studio's 3D attributes, as the event's position relative to the
-/// listener: [azimuth] degrees (0 ahead, +90 right) and [distance], and
-/// the event cone angle [cone] (degrees between the event's forward and
-/// the listener; the bridge computes them from Telltale's positions).
+/// The event's position relative to the listener: [azimuth] degrees (0
+/// ahead, +90 right), [distance], and the cone angle [cone] (degrees between
+/// the event's forward and the listener).
 class SetSpatial extends AudioCommand {
   const SetSpatial(super.id, this.azimuth, this.distance, [this.cone = 0]);
   final double azimuth, distance, cone;
@@ -98,14 +93,33 @@ class StopSnapshot extends AudioCommand {
   const StopSnapshot(super.id);
 }
 
+/// Settings of an engine that hold for every command.
+class AudioRules {
+  const AudioRules({
+    this.reportLag = 0,
+    this.lateStartMinimum = 0,
+    this.wholeMsLengths = false,
+  });
+
+  /// Frames by which the reported position of an instance trails its
+  /// render, which [SetVolume.keepTail] and [StopEvent.keepTail] count.
+  final int reportLag;
+
+  /// A late start's position at or under this many seconds starts at 0.
+  final double lateStartMinimum;
+
+  /// A sound's length for a late start is rounded down to whole ms.
+  final bool wholeMsLengths;
+}
+
 /// Where the bridge sends audio commands: lockstep (capture) or real time.
 abstract interface class AudioSink {
   /// Applies [c] at runtime time [at] (seconds), or as soon as possible.
   void command(AudioCommand c, {double? at});
 }
 
-/// A voice file → its decoded samples (the host decodes).
-typedef VoiceLoader = PcmSource? Function(String file);
+/// A sound key → its decoded samples (the host decodes).
+typedef SoundLoader = PcmSource? Function(String key);
 
 /// What renders a session's audio: the Dart [AudioEngine] or the native
 /// mixer (mcsm_audio_out `NativeAudioEngine`), which render the same bits.
@@ -132,20 +146,31 @@ abstract interface class AudioRenderer {
 /// The audio of one session: an [EventPlayer] into a [MixerGraph], driven by
 /// [AudioCommand]s applied at exact frames. Rendering is deterministic.
 class AudioEngine implements AudioRenderer {
+  /// [events] by path; an instance without an input bus plays into the
+  /// mixer bus [defaultBus].
   AudioEngine(
-    List<EventBank> banks,
+    Map<String, EventDef> events,
     this.mixer,
     SampleLoader samples, {
-    this.voices,
+    this.sounds,
     int seed = 0,
     void Function(String)? log,
-  }) : player = EventPlayer(banks, samples, seed: seed, log: log) {
+    this.rules = const AudioRules(),
+    String defaultBus = 'bus:/',
+  }) : player = EventPlayer(
+         events,
+         samples,
+         seed: seed,
+         log: log,
+         defaultBus: defaultBus,
+       ) {
     player.startSnapshot = mixer.startSnapshotDef;
   }
 
   final EventPlayer player;
   final MixerGraph mixer;
-  final VoiceLoader? voices;
+  final SoundLoader? sounds;
+  final AudioRules rules;
 
   /// Frames rendered so far (the render head).
   @override
@@ -178,37 +203,35 @@ class AudioEngine implements AudioRenderer {
   @override
   void apply(AudioCommand c) {
     switch (c) {
-      case StartEvent(:final id, :final path, :final voice, :final resync):
+      case StartEvent(:final id, :final path, :final sound, :final late):
         PcmSource? prog;
-        if (voice != null) {
-          prog = voices?.call(voice);
-          if (prog == null) _problem('no voice $voice');
+        if (sound != null) {
+          prog = sounds?.call(sound);
+          if (prog == null) _problem('no voice $sound');
         }
         var seek = c.seek;
-        if (resync != null) {
-          // The channel's length: an EventChannel's is its event's
-          // timeline; an EventDialogChannel's (a voice) is its sound's,
-          // Sound::getLength in whole ms × 0.001. `Character 2D`'s timeline
-          // is 0 long.
+        if (late != null) {
+          // The instance's length: its timeline's, or its sound's when it
+          // has one, in whole ms by the rules.
           final double len;
           if (prog != null) {
-            len = (prog.frames * 1000 ~/ prog.sampleRate) / 1000;
+            len = rules.wholeMsLengths
+                ? (prog.frames * 1000 ~/ prog.sampleRate) / 1000
+                : prog.frames / prog.sampleRate;
           } else {
             len = (player.event(path)?.timeline.length ?? 0) / timelineRate;
           }
-          // A desired position past the tolerance that is also past the
-          // channel's end doesn't play (see formats/telltale/sound-runtime.md,
-          // "The start position") (a block entered after its sound is over,
-          // e.g. a master cut's next clip starting inside a line); else it is
-          // the offset when the channel is longer than the tolerance and it is
-          // past 0.1 s.
-          final past = seek > 0 && seek > resync ? seek : -1.0;
+          // A wanted position past the tolerance that is also past the
+          // end does not play; else it is the offset when the instance is
+          // longer than the tolerance and it is past the minimum.
+          final past = seek > 0 && seek > late ? seek : -1.0;
           if (len > 0 && past > len) return;
-          seek = resync >= len || 0.1 >= seek ? 0 : math.max(past, 0);
+          seek = late >= len || rules.lateStartMinimum >= seek
+              ? 0
+              : math.max(past, 0);
         }
-        // An offset seeks the event's timeline (setTimelinePosition). A
-        // voice's programmer instrument sits on a parameter sheet, so it
-        // still plays from its start [ORACLE fmod].
+        // An offset seeks the event's timeline. A programmer instrument on
+        // a parameter sheet still plays from its start [ORACLE fmod].
         final i = player.start(path, seek: seek, programmer: prog);
         if (i != null) {
           _events[id] = i;
@@ -218,39 +241,34 @@ class AudioEngine implements AudioRenderer {
         }
       case SetParameter(:final id, :final name, :final value):
         _event(id)?.setParameter(name, value);
-      case SetVolume(:final id, :final volume):
+      case SetVolume(:final id, :final volume, :final keepTail):
         final i = _event(id);
         if (i == null) return;
-        // A zero volume (|v| ≤ 1e-6) for a one-shot with less than the
-        // tolerance left is dropped, so a line whose contribution ends under
-        // 0.5 s before its sound does rings out (see
-        // formats/telltale/sound-runtime.md, "A zero volume near the end is
-        // dropped"). A volume sent before the instance has played is the one it
-        // starts with, so a channel that starts muted (a
-        // Dialog_TransitionToTime clone) never sounds (see "A channel starts
-        // with its volume").
-        if (volume.abs() <= 1e-6 &&
-            i.def.isOneshot &&
+        // A volume sent before the instance has played is the one it starts
+        // with.
+        if (keepTail != null &&
+            volume.abs() <= 1e-6 &&
+            i.def.oneShot &&
             i.hasPlayed &&
-            _left(i) < 0.5) {
+            _left(i) < keepTail) {
           return;
         }
         i.volume = volume;
-      case StopChannel(:final id, :final immediate):
+      case StopEvent(:final id, :final fade, :final viaParameter):
         final i = _events[id];
         if (i == null || i.isDone) return;
-        if (i.def.isOneshot && _left(i) < 0.5) return;
-        if (immediate) {
+        if (c.keepTail case final k? when i.def.oneShot && _left(i) < k) {
+          return;
+        }
+        if (!fade) {
           i.stop(fade: false);
-        } else if (!i.setParameter('Stop Trigger', 1)) {
+        } else if (viaParameter == null || !i.setParameter(viaParameter, 1)) {
           i.stop();
         }
       case SetSpatial(:final id, :final azimuth, :final distance, :final cone):
         _event(id)?.setSpatial(azimuth, distance, cone);
       case SetPaused(:final id, :final paused):
         _event(id)?.paused = paused;
-      case StopEvent(:final id, :final fade):
-        _event(id)?.stop(fade: fade);
       case StartSnapshot(:final id, :final path):
         final s = mixer.startSnapshot(path);
         if (s != null) _snapshots[id] = s;
@@ -262,17 +280,12 @@ class AudioEngine implements AudioRenderer {
     }
   }
 
-  /// A channel's length minus its position as FMOD reports it (for StopChannel
-  /// and the volume message): a voice's are its sound's. FMOD's position trails
-  /// the game's start by about one 1024-frame mix block, so that much more is
-  /// left (see formats/telltale/sound-runtime.md, "A zero volume near the end
-  /// is dropped").
+  /// An instance's length minus its reported position, in seconds: a
+  /// programmer sound's when it has one. The reported position trails the
+  /// render by [AudioRules.reportLag].
   double _left(EventInstance i) =>
       (i.programmerLeft ?? (i.def.timeline.length - i.cursor) / timelineRate) +
-      fmodStartLag;
-
-  /// The FMOD position lag [_left] adds (one mix block at 48 kHz).
-  static const fmodStartLag = 1024 / 48000;
+      rules.reportLag / timelineRate;
 
   /// Instances that ran out: later commands to them are dropped quietly.
   final _ended = <int>{};

@@ -1,4 +1,5 @@
-import '../events/model.dart';
+import 'bank.dart';
+import 'fmod_model.dart';
 
 /// The decoded files an event or a voice line will need, asked for ahead of
 /// play. The game's preload package loads the sample data of the sound
@@ -15,7 +16,7 @@ class AudioPrefetch {
     required this.want,
   }) {
     for (final b in banks) {
-      for (final MapEntry(:key, :value) in b.byPath.entries) {
+      for (final MapEntry(:key, :value) in b.jsonByPath.entries) {
         _events.putIfAbsent(key, () => (b, value));
       }
     }
@@ -27,7 +28,7 @@ class AudioPrefetch {
   /// Asks for a file (an absolute path) to be decoded.
   final void Function(String path) want;
 
-  final _events = <String, (EventBank, EventDef)>{};
+  final _events = <String, (EventBank, Json)>{};
   final _files = <String, List<String>>{};
 
   /// Paths asked for since the last [sceneChanged] (each is asked once per
@@ -80,7 +81,7 @@ class AudioPrefetch {
       }
     }
 
-    walk(hit.$2.json);
+    walk(hit.$2);
     return out.toList();
   }
 }

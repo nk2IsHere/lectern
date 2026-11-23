@@ -72,7 +72,7 @@ impl Snap {
             let v = mapped(p, curve_at(&a.curve, self.input(a)));
             r = Some(match r {
                 None => v,
-                Some(r) if p.ty == 1 => r + v,
+                Some(r) if p.volume => r + v,
                 Some(_) => v,
             });
         }

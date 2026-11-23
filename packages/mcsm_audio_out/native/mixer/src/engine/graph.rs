@@ -192,7 +192,7 @@ impl Graph {
             if b.path >= 0 {
                 g.by_path[b.path as usize] = i as i32;
             }
-            if b.kind == m.s_mbus && g.master.is_none() {
+            if b.master && g.master.is_none() {
                 g.master = Some(i);
             }
             for st in s.st.iter_mut() {
@@ -259,19 +259,19 @@ impl Graph {
             }
         }
         // The properties snapshots address: their stored values and kinds.
-        const GAIN: [(i64, &[usize]); 6] = [
-            (11, &[1, 2]),
-            (18, &[0, 4]),
-            (19, &[8, 11, 12]),
-            (28, &[0, 1, 2]),
+        const GAIN: [(i32, &[usize]); 6] = [
+            (crate::dsp::LIMITER, &[1, 2]),
+            (crate::dsp::COMPRESSOR, &[0, 4]),
+            (crate::dsp::REVERB, &[8, 11, 12]),
+            (crate::dsp::THREEEQ, &[0, 1, 2]),
             (
-                33,
+                crate::dsp::CHANMIX,
                 &[
                     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22,
                     23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
                 ],
             ),
-            (36, &[3, 7, 11, 15, 19]),
+            (crate::dsp::MBEQ, &[3, 7, 11, 15, 19]),
         ];
         for d in &m.snaps {
             for en in &d.snap {
@@ -312,13 +312,10 @@ impl Graph {
                             if 1000 + p as i64 != index {
                                 continue;
                             }
-                            if prm.has_num {
-                                ps.base = Some(prm.value);
+                            if let Some(v) = prm.stored() {
+                                ps.base = Some(v);
                             }
-                            if GAIN
-                                .iter()
-                                .any(|(t, ix)| *t == fx.dsp_type && ix.contains(&p))
-                            {
+                            if GAIN.iter().any(|(t, ix)| *t == fx.dsp && ix.contains(&p)) {
                                 ps.gain_type = true;
                             }
                         }

@@ -67,8 +67,8 @@ void main() {
           EventBank.load(d.path),
     ];
     final p = EventPlayer(
-      banks,
-      (bank, w) => _Synth(w.frames, w.channels, w.rate),
+      eventsOf(banks),
+      (w) => _Synth(w.frames, w.channels, w.rate),
     );
     final voice = _Synth(328320, 1, 44100);
     var started = 0, sounding = 0;
@@ -119,15 +119,15 @@ void main() {
           EventBank.load(d.path),
     ];
     final p = EventPlayer(
-      banks,
-      (bank, w) => _Synth(w.frames, w.channels, w.rate),
+      eventsOf(banks),
+      (w) => _Synth(w.frames, w.channels, w.rate),
     );
     final voice = _Synth(48000, 1, 44100);
     final buf = Float32List(2048);
     var n = 0;
     for (final b in banks) {
-      for (final MapEntry(key: path, value: def) in b.byPath.entries) {
-        if (def.kind != 'event') continue;
+      for (final path in b.byPath.keys) {
+        if (b.jsonByPath[path]?['kind'] != 'event') continue;
         final i = p.start(path, programmer: voice)!;
         for (var k = 0; k < 48000 ~/ 1024; k++) {
           buf.fillRange(0, buf.length, 0);

@@ -49,12 +49,10 @@ void main(List<String> args) {
     );
   }
 
-  PcmSource? load(EventBank bank, WaveformDef w) {
-    if (w.file == null || bank.dir == null) return null;
-    final src = '${bank.dir}/${w.file}';
-    final key =
-        '$cache/${'${bank.name}_${w.file}'.hashCode.toRadixString(16)}'
-        '_${w.channels}.f32';
+  PcmSource? load(WaveformDef w) {
+    final src = w.path;
+    if (src == null) return null;
+    final key = '$cache/${src.hashCode.toRadixString(16)}_${w.channels}.f32';
     if (!File(key).existsSync()) {
       final r = Process.runSync('ffmpeg', [
         '-v', 'error', '-y', '-i', src, '-f', 'f32le', //
@@ -77,7 +75,7 @@ void main(List<String> args) {
     );
   }
 
-  final engine = AudioEngine(
+  final engine = fmodEngine(
     audio.banks,
     audio.mixer(log: stderr.writeln),
     load,
@@ -92,7 +90,7 @@ void main(List<String> args) {
   for (final a in args.where((a) => a.startsWith('--also='))) {
     engine.apply(StartEvent(id++, a.substring(7)));
   }
-  engine.apply(StartEvent(0, path, voice: _opt(args, 'voice')));
+  engine.apply(startChannel(0, path, voice: _opt(args, 'voice')));
   for (final p in args.where((a) => a.startsWith('--param='))) {
     final kv = p.substring(8).split('=');
     engine.apply(SetParameter(0, kv[0], double.parse(kv[1])));

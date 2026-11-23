@@ -1,22 +1,17 @@
-import 'engine.dart';
+import '../engine/engine.dart';
+import 'sound_rules.dart';
 
 /// An [AudioCommand] as one JSON object (a session log line's `c`), for
 /// replaying a run's audio offline (tool/session_levels.dart).
 Map<String, Object?> commandToJson(AudioCommand c) => switch (c) {
-  StartEvent(
-    :final id,
-    :final path,
-    :final seek,
-    :final voice,
-    :final resync,
-  ) =>
+  StartEvent(:final id, :final path, :final seek, :final sound, :final late) =>
     {
       'op': 'start',
       'id': id,
       'path': path,
       if (seek != 0) 'seek': seek,
-      'voice': ?voice,
-      'resync': ?resync,
+      'voice': ?sound,
+      'resync': ?late,
     },
   SetParameter(:final id, :final name, :final value) => {
     'op': 'param',
@@ -29,10 +24,10 @@ Map<String, Object?> commandToJson(AudioCommand c) => switch (c) {
     'id': id,
     'value': volume,
   },
-  StopChannel(:final id, :final immediate) => {
+  StopEvent(:final id, :final fade) when isChannelStop(c) => {
     'op': 'stopChannel',
     'id': id,
-    if (immediate) 'immediate': true,
+    if (!fade) 'immediate': true,
   },
   SetPaused(:final id, :final paused) => {
     'op': 'paused',
@@ -66,7 +61,7 @@ AudioCommand commandFromJson(Map<String, Object?> j) {
   final id = j['id']! as int;
   double d(String k) => (j[k]! as num).toDouble();
   return switch (j['op']) {
-    'start' => StartEvent(
+    'start' => startChannel(
       id,
       j['path']! as String,
       seek: (j['seek'] as num?)?.toDouble() ?? 0,
@@ -74,8 +69,8 @@ AudioCommand commandFromJson(Map<String, Object?> j) {
       resync: (j['resync'] as num?)?.toDouble(),
     ),
     'param' => SetParameter(id, j['name']! as String, d('value')),
-    'volume' => SetVolume(id, d('value')),
-    'stopChannel' => StopChannel(id, immediate: j['immediate'] == true),
+    'volume' => channelVolume(id, d('value')),
+    'stopChannel' => stopChannel(id, immediate: j['immediate'] == true),
     'paused' => SetPaused(id, j['value']! as bool),
     'stop' => StopEvent(id, fade: j['fade']! as bool),
     'spatial' => SetSpatial(id, d('azimuth'), d('distance'), d('cone')),

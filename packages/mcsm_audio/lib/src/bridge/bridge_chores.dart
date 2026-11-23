@@ -172,14 +172,19 @@ extension _BridgeChores on AudioBridge {
       problem('no event $path');
       return null;
     }
-    final ch = _Channel(_id(), def, snapshot: def.kind == 'snapshot')
-      ..voice = voice;
+    final ch = _Channel(_id(), def, snapshot: def.isMixState)..voice = voice;
     if (ch.snapshot) {
       sink.command(StartSnapshot(ch.id, path), at: now);
     } else {
       // The desired position is the resource controller's time (§2).
       sink.command(
-        StartEvent(ch.id, path, seek: b.time, voice: voice, resync: 0.5),
+        startChannel(
+          ch.id,
+          path,
+          seek: b.time,
+          voice: voice,
+          resync: resyncTolerance,
+        ),
         at: now,
       );
     }
@@ -229,7 +234,7 @@ extension _BridgeChores on AudioBridge {
     }
     if (ch.volume == null || (ch.volume! - vol).abs() > 1e-6) {
       ch.volume = vol;
-      sink.command(SetVolume(ch.id, vol), at: now);
+      sink.command(channelVolume(ch.id, vol), at: now);
     }
     for (final MapEntry(:key, :value) in r.controls.entries) {
       if (AudioBridge._reserved.contains(lowerName(key))) continue;

@@ -8,13 +8,15 @@ import 'package:mcsm_audio/mcsm_audio.dart';
 import 'native.dart';
 
 /// Posts [AudioCommand]s into a native mixer from any isolate: the engine's
-/// address and the slice (voice lines are `<slice>/audio/voice/<file>`) are
-/// all it needs, so it is sendable.
+/// address and the directory of the sounds that starts name are all it
+/// needs, so it is sendable.
 class NativeMixerPort {
-  const NativeMixerPort(this.address, this.slice);
+  const NativeMixerPort(this.address, this.soundDir);
 
   final int address;
-  final String slice;
+
+  /// A start's sound is the file `<soundDir>/<sound>`.
+  final String soundDir;
 
   ffi.Pointer<NativeMixer> get _e => ffi.Pointer.fromAddress(address);
 
@@ -27,10 +29,12 @@ class NativeMixerPort {
       int op, {
       double value = 0,
       double seek = 0,
-      double? resync,
+      double? late,
       bool flag = false,
+      double? keepTail,
       String? name,
-      String? voice,
+      String? sound,
+      String? via,
     }) => mixPost(
       _e,
       op,
@@ -38,29 +42,39 @@ class NativeMixerPort {
       at,
       value,
       seek,
-      resync == null ? 0 : 1,
-      resync ?? 0,
+      late == null ? 0 : 1,
+      late ?? 0,
       flag ? 1 : 0,
+      keepTail ?? -1,
       s(name),
-      s(voice),
+      s(sound),
+      s(via),
     );
     final r = switch (c) {
-      StartEvent(:final path, :final seek, :final voice, :final resync) => send(
+      StartEvent(:final path, :final seek, :final sound, :final late) => send(
         1,
         seek: seek,
-        resync: resync,
+        late: late,
         name: path,
-        voice: voice == null ? null : '$slice/audio/voice/$voice',
+        sound: sound == null ? null : '$soundDir/$sound',
       ),
       SetParameter(:final name, :final value) => send(
         2,
         value: value,
         name: name.toLowerCase(),
       ),
-      SetVolume(:final volume) => send(3, value: volume),
-      StopChannel(:final immediate) => send(4, flag: immediate),
+      SetVolume(:final volume, :final keepTail) => send(
+        3,
+        value: volume,
+        keepTail: keepTail,
+      ),
+      StopEvent(:final fade, :final keepTail, :final viaParameter) => send(
+        4,
+        flag: !fade,
+        keepTail: keepTail,
+        via: viaParameter?.toLowerCase(),
+      ),
       SetPaused(:final paused) => send(5, flag: paused),
-      StopEvent(:final fade) => send(6, flag: fade),
       StartSnapshot(:final path) => send(7, name: path),
       SetSnapshotParameter(:final name, :final value) => send(
         8,
@@ -72,7 +86,7 @@ class NativeMixerPort {
         12,
         value: azimuth,
         seek: distance,
-        resync: cone,
+        late: cone,
       ),
     };
     return r == 0;
@@ -90,41 +104,53 @@ class NativeMixerPort {
 /// thread and every sample is decoded before its start is posted; in real
 /// time [startDevice] renders in the output device's callback.
 class NativeAudioEngine implements AudioRenderer {
-  NativeAudioEngine._(this._e, this.slice, this._problems);
+  NativeAudioEngine._(this._e, this.soundDir, this._problems);
 
+  /// A slice's engine with Telltale's sound rules; voice lines are
+  /// `<slice>/audio/voice/<file>`.
   factory NativeAudioEngine(
     SliceAudio audio, {
     required String slice,
     int seed = 0,
     bool realtime = false,
   }) => NativeAudioEngine.fromBlob(
-    nativeModelBlob(audio),
-    slice: slice,
+    audio.blob(),
+    soundDir: '$slice/audio/voice',
     seed: seed,
     realtime: realtime,
+    rules: telltaleRules,
     // The Dart mixer's own construction problems (VCAs, cycles) stay its.
     problems: audio.mixer().problems,
   );
 
-  /// From [nativeModelBlob]'s bytes (written on another isolate).
+  /// From [projectBlob]'s bytes (written on another isolate).
   factory NativeAudioEngine.fromBlob(
     Uint8List blob, {
-    required String slice,
+    required String soundDir,
     int seed = 0,
     bool realtime = false,
+    AudioRules rules = const AudioRules(),
     Set<String> problems = const {},
   }) {
     final e = using((a) {
       final p = a<ffi.Uint8>(blob.length);
       p.asTypedList(blob.length).setAll(0, blob);
-      return mixCreate(p, blob.length, seed, realtime ? 1 : 0);
+      return mixCreate(
+        p,
+        blob.length,
+        seed,
+        realtime ? 1 : 0,
+        rules.reportLag,
+        rules.lateStartMinimum,
+        rules.wholeMsLengths ? 1 : 0,
+      );
     });
     if (e == ffi.nullptr) throw StateError('native mixer: bad model');
-    return NativeAudioEngine._(e, slice, {...problems});
+    return NativeAudioEngine._(e, soundDir, {...problems});
   }
 
   ffi.Pointer<NativeMixer> _e;
-  final String slice;
+  final String soundDir;
   final Set<String> _problems;
   ffi.Pointer<ffi.Float> _buf = ffi.nullptr;
   int _bufFrames = 0;
@@ -132,7 +158,7 @@ class NativeAudioEngine implements AudioRenderer {
   /// The engine's address, for [NativeMixerPort]s on other isolates.
   int get address => _e.address;
 
-  NativeMixerPort get port => NativeMixerPort(_e.address, slice);
+  NativeMixerPort get port => NativeMixerPort(_e.address, soundDir);
 
   /// Freed by [dispose]: every call after it is a no-op that answers what
   /// the engine last said (the UI's audio clock can tick once more while the

@@ -67,7 +67,7 @@ impl Inst {
 
     /// FMOD's instrument polyphony per event instance (Dart `_admit`):
     /// false when [inst] may not play now.
-    fn admit(&mut self, cx: &mut Cx, inst: &'static crate::model::Inst, at: i64) -> bool {
+    fn admit(&mut self, inst: &'static crate::model::Inst, at: i64) -> bool {
         let mut oldest = None;
         let mut live = 0;
         for (k, v) in self.voices.iter().enumerate() {
@@ -82,24 +82,13 @@ impl Inst {
         if live < inst.poly {
             return true;
         }
-        match inst.poly_behavior {
-            0 => false,
-            2 => {
-                if let Some(k) = oldest {
-                    self.steal_sound(k, at);
-                }
-                true
-            }
-            b => {
-                problem!(
-                    cx,
-                    "unsupported polyphony behaviour {} in {}",
-                    b,
-                    cx.s(self.def.path)
-                );
-                true
-            }
+        if !inst.poly_steal {
+            return false;
         }
+        if let Some(k) = oldest {
+            self.steal_sound(k, at);
+        }
+        true
     }
 
     pub(crate) fn cut(&mut self, owner: usize) {
@@ -200,7 +189,7 @@ impl Inst {
         let pl = self.playlists.iter().position(|p| p.0 == multi.guid);
         let last = pl.map(|i| self.playlists[i].1);
         let in_pool = |i: usize| n == 1 || Some(i as i64) != last;
-        let pick = if multi.play_mode == 2 {
+        let pick = if multi.shuffle {
             let mut total = 0.0;
             let mut pool_last = 0;
             for i in 0..n {
@@ -256,7 +245,7 @@ impl Inst {
             at,
             owner,
             bus,
-            inst.flags & 1 != 0,
+            inst.cutoff,
             0.0,
             0.0,
             None,
@@ -282,7 +271,7 @@ impl Inst {
         mut seek_ms: f64,
         via: Via,
     ) {
-        if inst.poly > 0 && !self.admit(cx, inst, at) {
+        if inst.poly > 0 && !self.admit(inst, at) {
             return;
         }
         let via = via.with(inst);
