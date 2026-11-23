@@ -20,10 +20,6 @@
       "dart:curly_braces_in_flow_control_structures": 2,
       "dart:prefer_single_quotes": 1
     },
-    "packages/mcsm_audio_out": {
-      "flutter:close_sinks": 2,
-      "flutter:directives_ordering": 3
-    },
     "packages/mcsm_audio_out/native/mixer": {
       "clippy:large_enum_variant": 2,
       "clippy:manual_range_contains": 1,
