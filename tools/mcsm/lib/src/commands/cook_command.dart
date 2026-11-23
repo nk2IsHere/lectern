@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
+import 'package:prismarine_shaders/prismarine_shaders.dart';
 
 import '../cook/cook_programs.dart';
 import '../cook/cook_scene.dart';
 import '../cook/tt_programs.dart';
-import '../slice/shader_bundle.dart';
 
 /// `mcsm cook <slice> [--scene=<name>] [--out=<dir>] [--force]`: derives
 /// the renderer's cooked cache from an editable slice (the own-renderer

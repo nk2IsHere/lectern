@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:prismarine_shaders/prismarine_shaders.dart';
 
 import '../slice/episode_profile.dart';
 import '../slice/shader_bundle.dart';
-import '../slice/shader_bundle_cache.dart';
 import '../slice/slice_job.dart';
 import '../util.dart';
 import 'info_command.dart';

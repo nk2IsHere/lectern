@@ -17,7 +17,6 @@ import 'dart:io';
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_look/mcsm_look.dart' show effectFolder;
 import 'package:mcsm_tool/src/slice/shader_bundle.dart';
-import 'package:mcsm_tool/src/slice/shader_bundle_cache.dart';
 import 'package:mcsm_tool/src/slice/slice_drawable.dart';
 import 'package:mcsm_tool/src/slice/slice_programs.dart';
 import 'package:mcsm_tool/src/slice/slice_shaders.dart';

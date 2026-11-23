@@ -1,7 +1,8 @@
 import 'dart:io';
 
+import 'package:prismarine_shaders/prismarine_shaders.dart';
+
 import '../slice/shader_bundle.dart';
-import '../slice/shader_bundle_cache.dart';
 
 /// One of S1's programs in the effect form (the renderer merge's design,
 /// M1a): [emitted], a program of mcsm_look_scene's `shaders/tt_mesh` (S1's

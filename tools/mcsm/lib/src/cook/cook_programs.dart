@@ -1,7 +1,8 @@
 import 'dart:io';
 
+import 'package:prismarine_shaders/prismarine_shaders.dart';
+
 import '../slice/shader_bundle.dart';
-import '../slice/shader_bundle_cache.dart';
 import 'pulled_program.dart';
 
 /// The effects whose programs the renderer draws in pulled form (R0: the

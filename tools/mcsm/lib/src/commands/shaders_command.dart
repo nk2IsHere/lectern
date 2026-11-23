@@ -5,9 +5,9 @@ import 'dart:typed_data';
 import 'package:args/command_runner.dart';
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:prismarine_shaders/prismarine_shaders.dart';
 import 'package:telltale/telltale.dart';
 
-import '../slice/metal_compile.dart';
 import '../slice/shader_bundle.dart';
 import '../slice/slice_shaders.dart';
 import 'info_command.dart';

@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_tool/src/slice/shader_bundle.dart';
-import 'package:mcsm_tool/src/slice/shader_bundle_split.dart';
+import 'package:prismarine_shaders/prismarine_shaders.dart';
 import 'package:test/test.dart';
 
 /// A fragment shader as the translator writes its head, with or without
@@ -30,48 +30,12 @@ bool _floatControls(Uint8List code) {
 
 void main() {
   final imp = Platform.environment['MCSM_IMPELLERC'];
-  test('a shard whose sources are unchanged comes from the cache, the same '
-      'bundles and sources as compiled', () async {
-    final dir = Directory.systemTemp.createTempSync('s2_bundle_cache');
-    try {
-      final cache = '${dir.path}/cache';
-      Map<String, List<int>> build(String slice) => {
-        for (final f
-            in Directory('$slice/shaders')
-                .listSync(recursive: true)
-                .whereType<File>()
-                .where((f) => !f.path.endsWith('build.log')))
-          f.path.substring(slice.length): f.readAsBytesSync(),
-      };
-      final out = <Map<String, List<int>>>[];
-      final reports = <ShaderBundleReport>[];
-      for (final run in ['a', 'b']) {
-        final slice = '${dir.path}/$run';
-        File('$slice/shaders/programs/X/one.frag')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(_glsl());
-        File(
-          '$slice/shaders/programs/X/two.frag',
-        ).writeAsStringSync(_glsl().replaceFirst('psi0.wzyx', 'psi0.yxwz'));
-        reports.add(
-          await buildEffectShaderBundle(
-            slice,
-            impellerc: imp!,
-            cacheDir: cache,
-          ),
-        );
-        out.add(build(slice));
-      }
-      expect([for (final r in reports) r.bundled], [2, 2]);
-      expect([for (final r in reports) r.cached], [0, 2]);
-      expect(out[1].keys.toSet(), out[0].keys.toSet());
-      for (final k in out[0].keys) {
-        expect(out[1][k], out[0][k], reason: k);
-      }
-    } finally {
-      dir.deleteSync(recursive: true);
-    }
-  }, skip: imp == null ? 'needs MCSM_IMPELLERC' : null);
+  test("S2's entries compile with the engine's run-time options", () {
+    expect(metalCompileFlags(bundleEntryOptions), [
+      '-std=macos-metal2.3',
+      '-fpreserve-invariance',
+    ]);
+  });
   test(
     'bundle entries carry the S2 options (Metal invariance), float controls '
     'reach the optimized SPIR-V when a shader asks for them, and a typed UAV '
