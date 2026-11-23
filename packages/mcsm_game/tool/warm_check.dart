@@ -17,6 +17,7 @@ import 'dart:io';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
+import 'package:prismarine_frame/prismarine_frame.dart';
 
 String? _opt(List<String> args, String name) {
   for (final a in args) {

@@ -1,5 +1,5 @@
 import 'package:flutter_gpu/gpu.dart' as gpu;
-import 'package:mcsm_look/mcsm_look.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 
 /// The engine format for a DXGI-style format name as the exe's targets and
 /// views name them (RenderDoc's spelling: `R11G11B10_FLOAT`,

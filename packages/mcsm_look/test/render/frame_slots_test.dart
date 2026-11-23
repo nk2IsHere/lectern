@@ -1,5 +1,5 @@
-import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look/src/render/builder/frame_slots.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
 final _draw = DrawPlan(

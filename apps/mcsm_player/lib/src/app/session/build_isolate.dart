@@ -9,6 +9,7 @@ import 'dart:isolate';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart' show raiseThreadQos;
 
 import '../mem_log.dart';

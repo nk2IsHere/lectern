@@ -6,7 +6,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart' show malloc;
-import 'package:mcsm_look/mcsm_look.dart' show PlanBlockStore;
+import 'package:prismarine_frame/prismarine_frame.dart' show PlanBlockStore;
 
 /// [PlanBlockStore] on malloc. Addresses are kept in typed lists (a list or
 /// set of ints would box each address: they don't fit a small integer).

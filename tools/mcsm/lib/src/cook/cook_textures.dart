@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 
 /// A texture's group key: textures share an array only when every level's
 /// image has the same size and format, so a layer is the file's own bytes.

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'frame_plan_maker.dart';
 import 'tt_plan_maker.dart';

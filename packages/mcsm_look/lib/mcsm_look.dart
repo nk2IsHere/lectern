@@ -3,8 +3,6 @@
 library;
 
 export 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
-// The frame plan core for the importers of this library, for one landing.
-export 'package:prismarine_frame/prismarine_frame.dart';
 
 export 'src/frame/frames.dart';
 export 'src/frame/glb_source.dart';

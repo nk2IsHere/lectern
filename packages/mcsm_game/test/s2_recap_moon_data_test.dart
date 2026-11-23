@@ -7,6 +7,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
 /// The recap from its debug start, its frames built as the player builds

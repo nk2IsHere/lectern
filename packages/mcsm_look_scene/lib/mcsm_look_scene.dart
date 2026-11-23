@@ -2,8 +2,6 @@
 /// S1 shader sources its cook compiles (shaders/).
 library;
 
-export 'package:prismarine_frame/prismarine_frame.dart' show pulledDir;
-
 export 'src/render/assets.dart';
 export 'src/render/frame_runner.dart';
 export 'src/render/load_tally.dart';

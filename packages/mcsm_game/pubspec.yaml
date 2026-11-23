@@ -20,6 +20,11 @@ dependencies:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_kept
       ref: c0b3a37451fd934bbc00b01e292dc45a06dbd97e
+  prismarine_frame:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_frame
+      ref: c0b3a37451fd934bbc00b01e292dc45a06dbd97e
   mcsm_chore:
     path: ../mcsm_chore
   mcsm_enlighten:

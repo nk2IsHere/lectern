@@ -27,6 +27,7 @@ import 'dart:typed_data';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
+import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'plan_diff.dart';
 

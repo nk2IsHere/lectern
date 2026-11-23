@@ -19,6 +19,7 @@ import 'package:mcsm_player/src/app/session/frame_plan_maker.dart';
 import 'package:mcsm_player/src/app/session/plan_maker.dart';
 import 'package:mcsm_player/src/sim/isolate_sim.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
+import 'package:prismarine_frame/prismarine_frame.dart';
 
 final _slice =
     Platform.environment['MCSM_S2_SLICE'] ??

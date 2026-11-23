@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 
 import '../mem_log.dart';
 import 'build_isolate.dart';

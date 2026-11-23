@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
 DrawPlan _draw(int ref, Stencil? stencil) => DrawPlan(
