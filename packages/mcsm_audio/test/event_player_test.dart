@@ -358,7 +358,7 @@ void main() {
       ], const {});
       final i = p.start(
         'event:/Langs/Character 2D',
-        programmer: constant(0.3, 4800, mono: true),
+        slot: constant(0.3, 4800, mono: true),
       )!;
       final l = renderLeft(i, 6144);
       // A mono voice into Character 2D's stereo master upmixes at 0.7071.
@@ -408,7 +408,7 @@ void main() {
         ),
       ], const {});
       final l = renderLeft(
-        p.start('event:/Langs/Character 2D', programmer: src)!,
+        p.start('event:/Langs/Character 2D', slot: src)!,
         24001,
       );
       expect(l[24000], closeTo(0.5 * math.sqrt1_2, 1e-4));

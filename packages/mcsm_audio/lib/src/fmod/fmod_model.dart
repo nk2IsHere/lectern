@@ -1,5 +1,4 @@
-import '../model/curve.dart';
-import '../model/model.dart';
+import 'package:prismarine_audio/prismarine_audio.dart';
 
 /// FMOD Studio's records in a bank's `events.json` (fmod_bank
 /// `resolveEvents`) as the engine's model. [FmodModel.v109] marks an FMOD
@@ -16,6 +15,10 @@ List<Json> _list(Object? v) => [
 
 /// A polyphony limit that limits: FMOD stores "none" as 2147483647.
 bool polyphonyLimited(int max) => max > 0 && max < 0x7fffffff;
+
+/// FMOD's root bus, the master bus's path in the strings bank: an event
+/// without an input bus plays into it.
+const fmodRootBus = 'bus:/';
 
 /// The bank format version from which a bank is FMOD 1.09's (S2): 0x3F for
 /// S1's 1.06 banks, 0x58 for S2's (formats/telltale/fmod-bank.md).
@@ -120,7 +123,7 @@ class FmodModel {
     );
   }
 
-  BusDef bus(Json j) => BusDef(
+  StripDef bus(Json j) => StripDef(
     guid: j['guid'] as String,
     master: j['kind'] == 'MBUS',
     output: j['output'] as String?,
@@ -276,7 +279,13 @@ class FmodModel {
   }
 
   InstrumentDef instrument(Json j) {
-    final kind = j['kind'] as String;
+    // FMOD's instrument kinds by the engine's names.
+    final kind = switch (j['kind'] as String) {
+      'single' => 'sample',
+      'multi' => 'playlist',
+      'programmer' => 'slot',
+      final k => k,
+    };
     final (max, mode) = _polyphony(
       _i(j['maxPolyphony']),
       _i(j['polyphonyLimitBehavior']),
@@ -305,7 +314,7 @@ class FmodModel {
       offset3dDistance: _d(j['offset3dDistance']),
       initialSeekPosition: _d(j['initialSeekPosition']),
       leftTrim: _i(j['leftTrimOffset']),
-      snapshotIntensity: _d(j['snapshotIntensity'], 100),
+      mixStateIntensity: _d(j['mixStateIntensity'], 100),
       spawnIntervalMin: _d(j['spawnIntervalMin']),
       spawnIntervalMax: _d(j['spawnIntervalMax']),
       spawnCount: _i(j['spawnCount']),

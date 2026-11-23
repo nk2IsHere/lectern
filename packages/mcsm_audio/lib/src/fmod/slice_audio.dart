@@ -2,12 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:prismarine_audio/prismarine_audio.dart';
+
 import '../bridge/sound_rules.dart';
-import '../engine/engine.dart';
-import '../events/player.dart';
-import '../mixer/graph.dart';
-import '../model/model.dart';
-import '../native/model_blob.dart';
 import 'bank.dart';
 import 'fmod_model.dart';
 
@@ -114,14 +111,18 @@ class SliceAudio {
   };
 
   /// The model for the native mixer.
-  Uint8List blob() =>
-      projectBlob(events: events, snapshots: snapshots, mixer: mixerDef());
+  Uint8List blob() => projectBlob(
+    events: events,
+    mixStates: snapshots,
+    mixer: mixerDef(),
+    defaultBus: fmodRootBus,
+  );
 
   /// A fresh mixer with every bank's snapshots.
   MixerGraph mixer({void Function(String)? log}) {
     final g = MixerGraph(mixerDef(log: log), log: log);
     for (final b in banks) {
-      g.addSnapshots(b.byPath.values);
+      g.addMixStates(b.byPath.values);
     }
     return g;
   }
@@ -142,7 +143,13 @@ class SliceAudio {
     SampleLoader loader, {
     int seed = 0,
     void Function(String)? log,
-  }) => EventPlayer(events, loader, seed: seed, log: log);
+  }) => EventPlayer(
+    events,
+    loader,
+    seed: seed,
+    log: log,
+    defaultBus: fmodRootBus,
+  );
 
   /// The Dart engine over this slice with Telltale's sound rules, its mixer
   /// made by [mixer].
@@ -160,6 +167,7 @@ class SliceAudio {
     seed: seed,
     log: log,
     rules: telltaleRules,
+    defaultBus: fmodRootBus,
   );
 }
 
@@ -191,4 +199,5 @@ AudioEngine fmodEngine(
   seed: seed,
   log: log,
   rules: telltaleRules,
+  defaultBus: fmodRootBus,
 );

@@ -17,7 +17,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_audio/src/engine/libm.dart' as libm;
+import 'package:prismarine_math/libm.dart' as libm;
 
 import '../test/support/event_json.dart';
 
@@ -449,7 +449,7 @@ void main(List<String> args) {
             'loopCount': -1,
             'flags': 1,
             'output': {'bus': master, 'channelLayout': 0, 'channelMask': 0},
-            'snapshotIntensity': 80.0,
+            'mixStateIntensity': 80.0,
             'parameterStubs': [
               {'stubIndex': 77, 'parameter': 'p-distance', 'initialValue': 3},
             ],

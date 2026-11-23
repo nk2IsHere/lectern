@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../model/model.dart';
+import 'package:prismarine_audio/prismarine_audio.dart';
 import 'fmod_model.dart';
 
 /// One bank's `events.json` (fmod_bank `resolveEvents`) as the engine's

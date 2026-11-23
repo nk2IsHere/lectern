@@ -1,9 +1,10 @@
 # The native libraries (Rust, docs/memory/decision-native-rust.md) on macOS,
 # Windows and Linux, x86-64 and arm64: build, unit tests, clippy's
-# SAFETY-comment and no-platform-maths rules (the mixer, the Lua compiler,
-# Enlighten), the mixer's parity with the
-# Dart engine on a made-up slice (no game data is in git), the Lua compiler
-# through its Dart build hook; Miri on Linux.
+# SAFETY-comment and no-platform-maths rules (the Lua compiler, Enlighten),
+# the parity of prismarine's native audio engine with its Dart engine on a
+# made-up slice through the FMOD adapter (no game data is in git), the Lua
+# compiler through its Dart build hook; Miri on Linux. prismarine's CI
+# checks the engine's crate itself.
 #
 # Every machine must compute the same bits
 # (docs/memory/decision-portable-float.md): the decoders' test files decode
@@ -18,8 +19,6 @@ on:
     branches: [main]
     paths:
       - .github/workflows/native.yml
-      - packages/mcsm_audio_out/native/**
-      - packages/mcsm_audio_out/third_party/**
       - packages/mcsm_audio/**
       - packages/mcsm_math/**
       - packages/mcsm_lua_native/**
@@ -28,8 +27,6 @@ on:
   pull_request:
     paths:
       - .github/workflows/native.yml
-      - packages/mcsm_audio_out/native/**
-      - packages/mcsm_audio_out/third_party/**
       - packages/mcsm_audio/**
       - packages/mcsm_math/**
       - packages/mcsm_lua_native/**
@@ -43,11 +40,10 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  MIXER: packages/mcsm_audio_out/native/mixer
   LUAC: packages/mcsm_lua_native/native
   ENL: packages/mcsm_enlighten/native
   # The synthetic session's render (native_parity.dart's checksum), the same
-  # on every OS and architecture. A deliberate change to the mixer's maths
+  # on every OS and architecture. A deliberate change to the engine's maths
   # or to the synthetic slice changes it: update it from the tool's output.
   SYNTH_RENDER: 2a0edae219273f7d
 
@@ -84,7 +80,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            packages/mcsm_audio_out/native/mixer
             packages/mcsm_lua_native/native
             packages/mcsm_enlighten/native
       - uses: dart-lang/setup-dart@v1
@@ -93,17 +88,14 @@ jobs:
 
       - name: build
         run: |
-          cargo build --all-targets --manifest-path $MIXER/Cargo.toml
           cargo build --all-targets --manifest-path $LUAC/Cargo.toml
           cargo build --all-targets --manifest-path $ENL/Cargo.toml
       - name: unit tests
         run: |
-          cargo test --manifest-path $MIXER/Cargo.toml
           cargo test --manifest-path $LUAC/Cargo.toml
           cargo test --release --manifest-path $ENL/Cargo.toml
       - name: clippy (every unsafe block has a SAFETY comment)
         run: |
-          cargo clippy --all-targets --manifest-path $MIXER/Cargo.toml -- -D clippy::undocumented_unsafe_blocks
           cargo clippy --all-targets --manifest-path $LUAC/Cargo.toml -- -D clippy::undocumented_unsafe_blocks
           cargo clippy --all-targets --manifest-path $ENL/Cargo.toml -- -D clippy::undocumented_unsafe_blocks
 
@@ -113,11 +105,11 @@ jobs:
         run: dart pub get && dart test
       # Debug build: the render runs under assert_no_alloc, so an allocation
       # or free inside it aborts the replay and fails the job.
-      - name: mixer parity (synthetic slice; no allocation in the render; the same render everywhere)
+      - name: engine parity (synthetic slice; no allocation in the render; the same render everywhere)
         run: |
           dart run packages/mcsm_audio/tool/synthetic_slice.dart "$RUNNER_TEMP/synth"
           dart run packages/mcsm_audio/tool/native_parity.dart "$RUNNER_TEMP/synth" "$RUNNER_TEMP/session" --cache="$RUNNER_TEMP/pcm" --expect=$SYNTH_RENDER
-          cargo run --example parity --manifest-path $MIXER/Cargo.toml -- "$RUNNER_TEMP/session"
+          cargo run --example parity --manifest-path "$(tools/toolchain/prismarine.sh checkout)/packages/prismarine_audio_out/native/Cargo.toml" -- "$RUNNER_TEMP/session"
           diff "$RUNNER_TEMP/session/problems.txt" "$RUNNER_TEMP/session/native_problems.txt"
       - name: Lua compiler through its build hook (prismarine_cargo)
         working-directory: packages/mcsm_lua_native
@@ -139,11 +131,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            packages/mcsm_audio_out/native/mixer
             packages/mcsm_lua_native/native
             packages/mcsm_enlighten/native
       - name: miri
         run: |
-          cargo miri test --manifest-path $MIXER/Cargo.toml
           cargo miri test --manifest-path $LUAC/Cargo.toml
           cargo miri test --lib --manifest-path $ENL/Cargo.toml

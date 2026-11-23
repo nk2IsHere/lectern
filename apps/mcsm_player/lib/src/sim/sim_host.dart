@@ -8,7 +8,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart'
-    show AudioOutput, NativeAudioEngine, RemoteAudioSink, SliceSamples;
+    show AudioOutput, RemoteAudioSink, SliceSamples, sliceNativeEngine;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
@@ -385,7 +385,7 @@ class SimHost {
         final AudioRenderer engine;
         if (a.mixer == 'native') {
           // The native mixer: the same bits as the Dart engine.
-          engine = NativeAudioEngine(audio, slice: a.slice);
+          engine = sliceNativeEngine(audio, slice: a.slice);
           engine.problems.forEach(warn);
         } else {
           final samples = SliceSamples(a.slice);

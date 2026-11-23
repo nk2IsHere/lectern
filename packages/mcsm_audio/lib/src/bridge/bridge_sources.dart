@@ -109,7 +109,7 @@ extension _BridgeSources on AudioBridge {
     if (def == null) return;
     final ch = _Channel(_id(), def, snapshot: def.isMixState);
     sink.command(
-      ch.snapshot ? StartSnapshot(ch.id, path!) : StartEvent(ch.id, path!),
+      ch.snapshot ? StartMixState(ch.id, path!) : StartEvent(ch.id, path!),
       at: now,
     );
     e.instances.add(ch);

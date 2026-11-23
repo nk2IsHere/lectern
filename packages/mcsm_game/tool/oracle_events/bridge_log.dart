@@ -21,7 +21,7 @@ class BridgeLog implements AudioSink {
       case StartEvent(:final id, :final path):
         paths[id] = path;
         _add(t, path, 'start');
-      case StartSnapshot(:final id, :final path):
+      case StartMixState(:final id, :final path):
         paths[id] = path;
         _add(t, path, 'start');
       // StopChannel lets a one-shot with less than 0.5 s left ring out,
@@ -31,13 +31,13 @@ class BridgeLog implements AudioSink {
         _add(t, paths[id] ?? '$id', 'stopchannel');
       case StopEvent(:final id):
         _add(t, paths[id] ?? '$id', 'stop');
-      case StopSnapshot(:final id):
+      case StopMixState(:final id):
         _add(t, paths[id] ?? '$id', 'stop');
       case SetVolume(:final id, :final volume) when values:
         _value(t, id, 'volume', {'value': volume});
       case SetParameter(:final id, :final name, :final value) when values:
         _value(t, id, 'param', {'name': name, 'value': value});
-      case SetSnapshotParameter(:final id, :final name, :final value)
+      case SetMixStateParameter(:final id, :final name, :final value)
           when values:
         _value(t, id, 'param', {'name': name, 'value': value});
       case SetSpatial(:final id, :final azimuth, :final distance) when values:

@@ -55,7 +55,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            packages/mcsm_audio_out/native/mixer
             packages/mcsm_lua_native/native
             packages/mcsm_enlighten/native
       # The project's Flutter (README: 3.47.7 stable) where the scripts look

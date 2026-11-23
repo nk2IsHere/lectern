@@ -4,16 +4,17 @@
 
 Audio reproduces the shipped games' sound: Telltale's sound rules feeding FMOD Studio's event and mixer semantics (1.06 for S1, 1.09 for S2), matched bit for bit by our own code.
 No FMOD runtime is used; the game's FMOD DLLs serve only as a dev-time oracle.
-The mix renders in Rust in the output device's callback; the Dart engine is the reference it must equal.
+The engine is prismarine's (`prismarine_audio`, its Dart render; `prismarine_audio_out`, its native render in the output device's callback; prismarine's `docs/areas/audio.md` and `audio_out.md`); mcsm adapts FMOD's banks and Telltale's rules onto it.
+The behaviours where FMOD 1.06 and 1.09 differ are data of prismarine's model that the adapter sets from the bank's format version: `Placement.fill`, `EventDef.oneShot` and the lowpass's `DspEffect.passAtTop`.
 Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-runtime](../formats/telltale/sound-runtime.md), [fmod-bank](../formats/telltale/fmod-bank.md) and [fmod-runtime](../formats/telltale/fmod-runtime.md).
 
 ## Code
 
 - `packages/fmod_bank` — bank parser and rebuilder, FSB5, the event model and `resolveEvents` ([pipeline](pipeline.md)).
-- `packages/mcsm_audio` (pure Dart) — `EventPlayer` and `EventInstance` over `events.json` (`lib/src/events/`, S2 strip formats in `formats.dart`), the master-bank mixer (`MixerGraph`, buses, DSPs, snapshots, 5.1 strips in `strip51.dart`, S2's surround panner in `surround.dart`; `lib/src/mixer/`), `AudioEngine` (commands at exact frames), the session, lockstep render, sources, prefetch and bank order (`lib/src/engine/`), `AudioBridge` (the exe's sound rules over the runtime: `lib/src/bridge/` with `bridge.dart`, `bridge_chores.dart`, `bridge_sources.dart`, `bridge_space.dart`, tested per part in `test/bridge_*_test.dart`).
-- `prismarine_audio` (prismarine, its `docs/areas/audio.md`) — `PcmSource`, `MemoryPcmSource` and `WavWriter`, which mcsm_audio exports.
-- `prismarine_audio_out` (prismarine, its `docs/areas/audio_out.md`) — the decoders over the vendored minimp3 and stb_vorbis, the decoded-audio cache, streams, the `cpal` device, the push ring for `--mixer=dart` and `RenderIsolate`.
-- `packages/mcsm_audio_out` (Flutter) — the native mixer crate `native/mixer` (the render in `engine/`, one module per mcsm_audio file it mirrors, the DSPs in `dsp/` with 5.1 forms in `process51.rs`, `surround.rs`), which depends on prismarine_audio_out's crate at the pinned commit; prismarine_audio_out's hook builds it in place of its own crate (the user defines in the pubspecs of mcsm_audio_out and the player), so one library holds the mixer and the cache; `NativeAudioEngine`, `AudioOutput`, `SliceSamples` and the slice's Dart mixer on a render isolate (`SliceRenderIsolate`).
+- `packages/mcsm_audio` (pure Dart) — the FMOD adapter in `lib/src/fmod/` (`FmodModel` reads `events.json` records into prismarine's model, `EventBank`, `SliceAudio` with the bank load order and `blob()`, `fmodEngine`, the low-level voice event, the prefetch), and `AudioBridge` (the exe's sound rules over the runtime: `lib/src/bridge/` with `bridge.dart`, `bridge_chores.dart`, `bridge_sources.dart`, `bridge_space.dart`, tested per part in `test/bridge_*_test.dart`; `sound_rules.dart` holds Telltale's rules as prismarine's commands and `AudioRules`; `session.dart` the session log). It exports prismarine_audio.
+- `prismarine_audio` (prismarine) — the engine: the project model, `EventPlayer`, `EventInstance`, `MixerGraph`, strips, DSPs, mix states, `AudioEngine` with its commands and `AudioRules`, `LockstepAudio`, `projectBlob`, `PcmSource` and `WavWriter`; the parity writer in `package:prismarine_audio/testing.dart`.
+- `prismarine_audio_out` (prismarine) — the native render in its crate (`native/src/mix/`, one module per Dart file it mirrors), `NativeAudioEngine` and `NativeMixerPort`, the decoders over the vendored minimp3 and stb_vorbis, the decoded-audio cache, streams, the `cpal` device, the push ring for `--mixer=dart` and `RenderIsolate`.
+- `packages/mcsm_audio_out` (Flutter) — `sliceNativeEngine` (a slice's native engine with Telltale's rules), `AudioOutput` (FMOD's command ring latency), `SliceSamples` and the slice's Dart mixer on a render isolate (`SliceRenderIsolate`).
 - `prismarine_cargo` (prismarine) — builds the Rust crates from package hooks.
 - `prismarine_math` (prismarine) — `libm.dart`, the Dart port of the Rust `libm` crate (its parts in `lib/src/libm/`).
 - `apps/mcsm_player/lib/src/sim/audio_preload.dart` — the scene-scoped preload of decoded audio.
@@ -54,14 +55,11 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 - On the treasure room's run every start (chore sounds, voices, music, ambience, the nine mix events, footsteps, UI sounds) lands on the exe's frame, and the volumes and parameters the bridge sends equal the exe's on the same frames (`research/2026-11-03/s2c3/compare_values.py` against the harness's `fmod` values).
 - The treasure room's events render as the 1.09 oracle renders them, with its nine mix events running too: residuals of −79 and −74 dB (music), −75 (combat), −67 (voice), −56 to −66 (UI) and −49 dB (ambience), and −67 dB past the first block for a mono body hit; the random footsteps and chicken within a standard deviation of the oracle's level over eight seeds.
 
-### The native mixer
+### The native render
 
-- The render runs in the `cpal` callback (48 kHz stereo, 1024-frame periods when the device allows); commands reach it through a lock-free ring.
-- The render allocates nothing: the poster builds each start's instance (strips, DSPs, sound slots, nested-event pools) and the engine builds buses and pools up front; a full pool refuses with a problem text; finished instances go to `basedrop`'s collector.
-- Limits: 256 instances, 64 snapshots, 64 sounds per instance, 2 instances per nested instrument.
-- `unsafe` exists only at the FFI edge (`lib.rs`; in prismarine_audio_out's crate also `decode/ffi.rs` and the C calls), each block documented; clippy denies undocumented ones; Miri runs the unit tests.
-- Maths come from the `libm` crate (`dmath.rs`; clippy forbids `f64`'s own transcendentals and `mul_add`), mirrored in prismarine's `libm.dart` (`prismarine_math`); vendored C builds with `-ffp-contract=off` (`/fp:precise` on MSVC) and stb_vorbis's maths are renamed to the crate's.
-- Decoded PCM, the mix and `audio.wav` are therefore identical on macOS, Linux and Windows, arm64 and x86-64.
+- prismarine's native engine renders in the `cpal` callback (48 kHz stereo, 1024-frame periods when the device allows), without allocation; its limits, threads and maths are in prismarine's `docs/areas/audio_out.md`.
+- mcsm creates it with `sliceNativeEngine` (the slice's `blob()`, voice lines under `<slice>/audio/voice/`, Telltale's `AudioRules`).
+- Decoded PCM, the mix and `audio.wav` are identical on macOS, Linux and Windows, arm64 and x86-64.
 - `--mixer=dart` renders the Dart engine on a render isolate and pushes its PCM into the same device.
 
 ### Preload and streams
@@ -72,8 +70,8 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 
 ## How to check it
 
-- Parity: `dart run packages/mcsm_audio/tool/native_parity.dart` and `cargo run --example parity` in `native/mixer` must be bit-identical (every Ep101 event, the spatial session, Ep102, Ep104, the synthetic slice; `--only=<regex>` picks events, `--session=<jsonl>` replays a recorded session, as for the Ep201 cave windows); a deliberate change to the synthetic render updates its stored checksum.
-- `cargo clippy -- -D clippy::undocumented_unsafe_blocks`, `cargo +nightly miri test`, `cargo test` in the crate; `test/native_mixer_test.dart` in `mcsm_audio_out`, whose decode, cache and stream tests run prismarine_audio_out over the slice's files.
+- Parity: `dart run packages/mcsm_audio/tool/native_parity.dart <slice> <dir>` writes a session through the FMOD adapter and prints the Dart render's checksum; `cargo run --release --example parity -- <dir>` in prismarine_audio_out's `native/` (the pinned or linked checkout) replays it natively and must say IDENTICAL. The sets: every Ep101 event (`6fb5a23ba4b71fd6`, 60,873,600 samples), `--spatial` on Ep101 (`0bd9dde02d21eb0b`), Ep102 (`f8f78c92dd307051`), Ep104 (`9e984e4440bfd559`), the treasure room (`b9d0a293ae8bd24d`) and the synthetic slice (`97075e65ddf1f5df`); `--only=<regex>` picks events, `--session=<jsonl>` replays a recorded session, as for the Ep201 cave windows. A deliberate change to the render updates these checksums.
+- `test/native_mixer_test.dart` in `mcsm_audio_out` (the native engine against the Dart one over the slice), whose decode, cache and stream tests run prismarine_audio_out over the slice's files; `test/bridge_codec_test.dart` holds the bytes of the bridge's snapshot codec for every command form.
 - The D1 capture's `audio.wav` is part of the D1 reference ([testing](testing.md)).
 - Against FMOD 1.09 (S2): the render oracle in `research/2026-11-03/s2e1` (its README); `packages/mcsm_audio/tool/render_event.dart <slice> out.wav <seconds> <event> [--also=<mix event>] [--voice=<file>]` renders our side, `compare.py` aligns and compares; `test/dsp109_test.dart` compares the multiband EQ with the oracle's renders when they are in `$MCSM_DATA/evidence/s2e1/oracle/dsp`.
 - Against FMOD: a capture with `MCSM_AUDIO_SESSION=1` writes the bridge's commands to `audio_session.jsonl`; `mcsm_audio/tool/session_levels.dart` replays it per bus and event, and `research/2026-10-18/session-oracle/render_session.py` renders the same session through the game's FMOD 1.06 in the CrossOver bottle (dialog-free, exit cleanly); a level wrong while these agree is the bridge's, checked against the exe's own FMOD calls through the oracle.

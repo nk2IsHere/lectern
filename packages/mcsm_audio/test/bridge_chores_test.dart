@@ -358,11 +358,11 @@ void main() {
     final (rt, b, r) = setup();
     rt.playChore('s.chore');
     await run(rt, b, 1);
-    expect(r.of<StartSnapshot>().single.path, 'snapshot:/Verb');
-    expect(r.of<SetSnapshotParameter>().first.value, closeTo(30, 1e-6));
-    expect(r.of<StopSnapshot>(), isEmpty);
+    expect(r.of<StartMixState>().single.path, 'snapshot:/Verb');
+    expect(r.of<SetMixStateParameter>().first.value, closeTo(30, 1e-6));
+    expect(r.of<StopMixState>(), isEmpty);
     await run(rt, b, 1);
-    expect(r.of<StopSnapshot>(), hasLength(1));
+    expect(r.of<StopMixState>(), hasLength(1));
   });
 
   test('an unresolved event is a problem named once, never an error', () async {

@@ -24,7 +24,7 @@ libm = { version = "=0.2.16", default-features = false }
 serde_json = "1"
 
 [profile.release]
-# As mcsm_mixer: no strip pass (Xcode 27's strip leaves dylibs dyld refuses).
+# No strip pass (Xcode 27's strip leaves dylibs dyld refuses).
 strip = "none"
 opt-level = 3
 codegen-units = 1

@@ -1,5 +1,4 @@
-import '../engine/engine.dart';
-import '../model/model.dart';
+import 'package:prismarine_audio/prismarine_audio.dart';
 
 /// Telltale's sound rules as the engine's commands and rules (see
 /// formats/telltale/sound-runtime.md).

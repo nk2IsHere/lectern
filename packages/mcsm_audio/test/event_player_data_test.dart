@@ -69,11 +69,12 @@ void main() {
     final p = EventPlayer(
       eventsOf(banks),
       (w) => _Synth(w.frames, w.channels, w.rate),
+      defaultBus: fmodRootBus,
     );
     final voice = _Synth(328320, 1, 44100);
     var started = 0, sounding = 0;
     for (final path in paths) {
-      final i = p.start(path, programmer: voice);
+      final i = p.start(path, slot: voice);
       if (i == null) continue;
       started++;
       final buf = Float32List(2048);
@@ -121,6 +122,7 @@ void main() {
     final p = EventPlayer(
       eventsOf(banks),
       (w) => _Synth(w.frames, w.channels, w.rate),
+      defaultBus: fmodRootBus,
     );
     final voice = _Synth(48000, 1, 44100);
     final buf = Float32List(2048);
@@ -128,7 +130,7 @@ void main() {
     for (final b in banks) {
       for (final path in b.byPath.keys) {
         if (b.jsonByPath[path]?['kind'] != 'event') continue;
-        final i = p.start(path, programmer: voice)!;
+        final i = p.start(path, slot: voice)!;
         for (var k = 0; k < 48000 ~/ 1024; k++) {
           buf.fillRange(0, buf.length, 0);
           i.render(buf, 1024);

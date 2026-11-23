@@ -1,4 +1,4 @@
-import '../engine/engine.dart';
+import 'package:prismarine_audio/prismarine_audio.dart';
 import 'sound_rules.dart';
 
 /// An [AudioCommand] as one JSON object (a session log line's `c`), for
@@ -42,18 +42,18 @@ Map<String, Object?> commandToJson(AudioCommand c) => switch (c) {
     'distance': distance,
     'cone': cone,
   },
-  StartSnapshot(:final id, :final path) => {
+  StartMixState(:final id, :final path) => {
     'op': 'snapshot',
     'id': id,
     'path': path,
   },
-  SetSnapshotParameter(:final id, :final name, :final value) => {
+  SetMixStateParameter(:final id, :final name, :final value) => {
     'op': 'snapshotParam',
     'id': id,
     'name': name,
     'value': value,
   },
-  StopSnapshot(:final id) => {'op': 'stopSnapshot', 'id': id},
+  StopMixState(:final id) => {'op': 'stopSnapshot', 'id': id},
 };
 
 /// The command [commandToJson] wrote.
@@ -74,13 +74,13 @@ AudioCommand commandFromJson(Map<String, Object?> j) {
     'paused' => SetPaused(id, j['value']! as bool),
     'stop' => StopEvent(id, fade: j['fade']! as bool),
     'spatial' => SetSpatial(id, d('azimuth'), d('distance'), d('cone')),
-    'snapshot' => StartSnapshot(id, j['path']! as String),
-    'snapshotParam' => SetSnapshotParameter(
+    'snapshot' => StartMixState(id, j['path']! as String),
+    'snapshotParam' => SetMixStateParameter(
       id,
       j['name']! as String,
       d('value'),
     ),
-    'stopSnapshot' => StopSnapshot(id),
+    'stopSnapshot' => StopMixState(id),
     final op => throw FormatException('unknown audio command $op'),
   };
 }

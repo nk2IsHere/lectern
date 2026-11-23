@@ -1,5 +1,5 @@
 name: mcsm_audio_out
-description: "Audio output for mcsm: the native mixer (Rust, native/mixer) linked with prismarine_audio_out's output library, and the slice's Dart mixer on a render isolate."
+description: "Audio output for mcsm: the slice's native engine from prismarine_audio_out, its decoded samples and its Dart mixer on a render isolate."
 publish_to: none
 environment:
   sdk: ^3.10.0
@@ -25,10 +25,3 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-# prismarine_audio_out's hook builds the mixer crate in place of its own: one
-# library holds the mixer and the decoded-audio cache it shares with Dart.
-hooks:
-  user_defines:
-    prismarine_audio_out:
-      crate: native/mixer
-      library: mcsm_mixer

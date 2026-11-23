@@ -268,8 +268,8 @@ void main() {
     ]);
     final (rt, b, r) = setup();
     await run(rt, b, 0.2);
-    expect(r.of<StartSnapshot>().single.path, 'snapshot:/Room');
-    expect(r.of<SetSnapshotParameter>().first.value, closeTo(100, 1e-6));
+    expect(r.of<StartMixState>().single.path, 'snapshot:/Room');
+    expect(r.of<SetMixStateParameter>().first.value, closeTo(100, 1e-6));
     expect(
       b.problems.where((p) => p.contains('audio_snapshot_Empty')),
       hasLength(1),

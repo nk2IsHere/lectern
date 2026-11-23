@@ -85,7 +85,7 @@ void main(List<String> args) {
   );
   var id = 1;
   for (final s in args.where((a) => a.startsWith('--snap='))) {
-    engine.apply(StartSnapshot(id++, s.substring(7)));
+    engine.apply(StartMixState(id++, s.substring(7)));
   }
   for (final a in args.where((a) => a.startsWith('--also='))) {
     engine.apply(StartEvent(id++, a.substring(7)));

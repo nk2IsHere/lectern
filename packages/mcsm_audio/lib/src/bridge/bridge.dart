@@ -3,12 +3,11 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:prismarine_audio/prismarine_audio.dart';
+import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
 
-import '../engine/engine.dart';
-import '../engine/libm.dart' as libm;
 import '../fmod/bank.dart';
-import '../model/model.dart';
 import 'sound_rules.dart';
 
 part 'bridge_chores.dart';
@@ -402,9 +401,9 @@ class AudioBridge {
       final path = ch.def.path;
       if (path == null) return;
       if (ch.snapshot) {
-        sink.command(StartSnapshot(ch.id, path), at: now);
+        sink.command(StartMixState(ch.id, path), at: now);
         for (final e in ch.params.entries) {
-          sink.command(SetSnapshotParameter(ch.id, e.key, e.value), at: now);
+          sink.command(SetMixStateParameter(ch.id, e.key, e.value), at: now);
         }
         return;
       }
@@ -616,7 +615,7 @@ class AudioBridge {
     if (ch == null) return;
     sink.command(
       ch.snapshot
-          ? StopSnapshot(ch.id)
+          ? StopMixState(ch.id)
           : stopChannel(ch.id, immediate: rt.engine.rules.immediateStops),
       at: now,
     );

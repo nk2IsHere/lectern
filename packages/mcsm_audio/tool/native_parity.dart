@@ -1,9 +1,9 @@
-/// Writes a scripted session for the native mixer's parity check (dev only;
-/// mcsm_audio_out native/mixer/examples/parity.rs replays it): the model
-/// blob, a command script over many of the slice's events and snapshots
-/// (starts with voices and resyncs, parameters, volumes, pauses, stops), the
-/// decoded PCM the session played (ffmpeg, into [--cache]) and the Dart
-/// engine's render of it.
+/// Writes a scripted session for the parity check of prismarine's native
+/// audio engine (prismarine_audio_out's `native/examples/parity.rs` replays
+/// it) through the FMOD adapter: the model blob, a command script over many
+/// of the slice's events and snapshots (starts with voices and resyncs,
+/// parameters, volumes, pauses, stops), the decoded PCM the session played
+/// (ffmpeg, into [--cache]) and the Dart engine's render of it.
 ///
 /// usage: `dart run tool/native_parity.dart <slice> <out dir>`
 /// `[--every=n] [--offset=k] [--limit=n] [--seed=n] [--cache=dir] [--spatial]`
@@ -23,6 +23,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:prismarine_audio/testing.dart';
 
 String? _opt(List<String> args, String name) => args
     .where((a) => a.startsWith('--$name='))
@@ -48,7 +49,6 @@ void main(List<String> args) {
   final sw = Stopwatch()..start();
   final blob = audio.blob();
   stdout.writeln('blob: ${blob.length} bytes in ${sw.elapsedMilliseconds} ms');
-  File('$out/model.bin').writeAsBytesSync(blob);
 
   final pcm = <String, (String, int, int)>{};
   (String, int, int)? decode(String src, {int? channels, int? rate}) {
@@ -182,18 +182,18 @@ void main(List<String> args) {
   }
   var sid = 1000000, st = 0;
   for (final MapEntry(key: path, value: def) in snapshots.entries) {
-    script.add((st, StartSnapshot(sid, path)));
+    script.add((st, StartMixState(sid, path)));
     for (final p in def.parameters) {
       script.add((
         st + 9600,
-        SetSnapshotParameter(
+        SetMixStateParameter(
           sid,
           p.name,
           p.minimum + (p.maximum - p.minimum) * rnd.nextDouble(),
         ),
       ));
     }
-    script.add((st + 96000, StopSnapshot(sid)));
+    script.add((st + 96000, StopMixState(sid)));
     sid++;
     st += 48000;
   }
@@ -260,28 +260,17 @@ void main(List<String> args) {
     return k != 0 ? k : order[a]!.compareTo(order[b]!);
   });
   final total = math.max(t, st) + 4 * 48000;
-  final lines = StringBuffer();
-  for (final (at, c) in script) {
-    engine.schedule(c, at: at);
-    lines.writeln(_line(at, c, voiceDir));
-  }
-  File('$out/script.tsv').writeAsStringSync(lines.toString());
-
   sw.reset();
-  final f = File('$out/dart.f32').openSync(mode: FileMode.write);
-  var sum = 0xcbf29ce484222325;
-  while (engine.position < total) {
-    final n = math.min(1024, total - engine.position);
-    final b = engine.render(n);
-    final bytes = b.buffer.asUint8List(b.offsetInBytes, b.lengthInBytes);
-    for (final x in bytes) {
-      sum = (sum ^ x) * 0x100000001b3;
-    }
-    f.writeFromSync(bytes);
-  }
-  f.closeSync();
-  String hex32(int v) => v.toRadixString(16).padLeft(8, '0');
-  final checksum = hex32(sum >>> 32) + hex32(sum & 0xffffffff);
+  final checksum = writeParitySession(
+    out: out,
+    blob: blob,
+    engine: engine,
+    script: script,
+    total: total,
+    seed: seed,
+    soundDir: voiceDir,
+    pcm: pcm,
+  );
   stdout.writeln(
     'dart render: ${(total / 48000).toStringAsFixed(1)} s in ${sw.elapsedMilliseconds} ms; $k events, ${script.length} commands; checksum $checksum',
   );
@@ -290,85 +279,4 @@ void main(List<String> args) {
     stderr.writeln('render checksum $checksum, expected $expect');
     exitCode = 1;
   }
-  File('$out/pcm.tsv').writeAsStringSync(
-    [
-      for (final MapEntry(:key, value: (file, ch, r)) in pcm.entries)
-        '$key\t$file\t$ch\t$r',
-    ].join('\n'),
-  );
-  File(
-    '$out/problems.txt',
-  ).writeAsStringSync((engine.problems.toList()..sort()).join('\n'));
-  const r = telltaleRules;
-  File('$out/meta.txt').writeAsStringSync(
-    '$seed $total ${r.reportLag} ${r.lateStartMinimum} '
-    '${r.wholeMsLengths ? 1 : 0}\n',
-  );
-}
-
-String _line(int at, AudioCommand c, String voiceDir) {
-  // at op id value seek has_late late flag keep_tail name sound via
-  String row(
-    int op, {
-    double value = 0,
-    double seek = 0,
-    double? late,
-    bool flag = false,
-    double? keepTail,
-    String name = '-',
-    String sound = '-',
-    String via = '-',
-  }) => [
-    at,
-    op,
-    c.id,
-    value,
-    seek,
-    late == null ? 0 : 1,
-    late ?? 0,
-    flag ? 1 : 0,
-    keepTail ?? -1,
-    name,
-    sound,
-    via,
-  ].join('\t');
-  return switch (c) {
-    StartEvent(:final path, :final seek, :final sound, :final late) => row(
-      1,
-      seek: seek,
-      late: late,
-      name: path,
-      sound: sound == null ? '-' : '$voiceDir/$sound',
-    ),
-    SetParameter(:final name, :final value) => row(
-      2,
-      value: value,
-      name: name.toLowerCase(),
-    ),
-    SetVolume(:final volume, :final keepTail) => row(
-      3,
-      value: volume,
-      keepTail: keepTail,
-    ),
-    StopEvent(:final fade, :final keepTail, :final viaParameter) => row(
-      4,
-      flag: !fade,
-      keepTail: keepTail,
-      via: viaParameter?.toLowerCase() ?? '-',
-    ),
-    SetPaused(:final paused) => row(5, flag: paused),
-    StartSnapshot(:final path) => row(7, name: path),
-    SetSnapshotParameter(:final name, :final value) => row(
-      8,
-      value: value,
-      name: name.toLowerCase(),
-    ),
-    StopSnapshot() => row(9),
-    SetSpatial(:final azimuth, :final distance, :final cone) => row(
-      12,
-      value: azimuth,
-      seek: distance,
-      late: cone,
-    ),
-  };
 }

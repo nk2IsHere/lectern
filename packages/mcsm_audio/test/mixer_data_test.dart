@@ -61,12 +61,9 @@ void main() {
     final a = SliceAudio.load(slicePath);
     final g = a.mixer();
     final p = a.player((w) => _Noise(w.frames, w.channels, w.rate));
-    final snap = g.startSnapshot('snapshot:/101 Reverbs/jesseTreehouse')!;
+    final snap = g.startMixState('snapshot:/101 Reverbs/jesseTreehouse')!;
     expect(snap.intensity, closeTo(0.995, 1e-6));
-    p.start(
-      'event:/Langs/Character 2D',
-      programmer: _Noise(48000 * 3, 1, 44100),
-    );
+    p.start('event:/Langs/Character 2D', slot: _Noise(48000 * 3, 1, 44100));
     p.start(
       'event:/Common/Com SFX/Telltale custom SFX/Sword/sfx_sword_Wood_Hit_multi',
     );

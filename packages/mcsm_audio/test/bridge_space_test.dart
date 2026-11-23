@@ -162,8 +162,8 @@ void main() {
     ]);
     final (rt, b, r) = setup();
     await run(rt, b, 0.2);
-    expect(r.of<StartSnapshot>().single.path, 'snapshot:/Room');
-    expect(r.of<SetSnapshotParameter>().first.value, closeTo(30, 1e-6));
+    expect(r.of<StartMixState>().single.path, 'snapshot:/Room');
+    expect(r.of<SetMixStateParameter>().first.value, closeTo(30, 1e-6));
   });
 
   test('reverb: an episode has a reverb interface per scene and only the '
@@ -194,17 +194,17 @@ void main() {
       scenes: sc,
     );
     await run(rt, b, 0.2);
-    expect([for (final s in r.of<StartSnapshot>()) s.path], ['snapshot:/Verb']);
+    expect([for (final s in r.of<StartMixState>()) s.path], ['snapshot:/Verb']);
     sc.bottom = 'adv_a.scene';
     await run(rt, b, 0.2);
     expect(
-      [for (final s in r.of<StartSnapshot>()) s.path],
+      [for (final s in r.of<StartMixState>()) s.path],
       ['snapshot:/Verb', 'snapshot:/Room'],
     );
-    expect(r.of<StopSnapshot>(), hasLength(1));
+    expect(r.of<StopMixState>(), hasLength(1));
     // No reverb interface in the bottom scene: none plays.
     sc.bottom = 'ui_menu.scene';
     await run(rt, b, 0.2);
-    expect(r.of<StopSnapshot>(), hasLength(2));
+    expect(r.of<StopMixState>(), hasLength(2));
   });
 }

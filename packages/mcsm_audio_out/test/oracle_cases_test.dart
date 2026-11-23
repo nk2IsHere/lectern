@@ -21,7 +21,7 @@ void render(
   String? voice,
   Map<String, double> params = const {},
   String? snapshot,
-  double? snapshotIntensity,
+  double? mixStateIntensity,
 }) {
   final audio = SliceAudio.load(slice);
   final samples = SliceSamples(slice);
@@ -32,9 +32,9 @@ void render(
     voices: samples.voice,
   );
   if (snapshot != null) {
-    e.apply(StartSnapshot(100, snapshot));
-    if (snapshotIntensity != null) {
-      e.apply(SetSnapshotParameter(100, 'Intensity', snapshotIntensity));
+    e.apply(StartMixState(100, snapshot));
+    if (mixStateIntensity != null) {
+      e.apply(SetMixStateParameter(100, 'Intensity', mixStateIntensity));
     }
   }
   e.apply(startChannel(1, event, voice: voice));
@@ -72,7 +72,7 @@ void main() {
         2.5,
         rain,
         snapshot: 'snapshot:/Gen Mix Snapshots/SFX Mix Vol',
-        snapshotIntensity: double.parse(i),
+        mixStateIntensity: double.parse(i),
       );
     }
     render(
@@ -113,7 +113,7 @@ void main() {
         4,
         hit,
         snapshot: 'snapshot:/101 Reverbs/jesseTreehouse',
-        snapshotIntensity: double.parse(i),
+        mixStateIntensity: double.parse(i),
       );
     }
   }, skip: skip);

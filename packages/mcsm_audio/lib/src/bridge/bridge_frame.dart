@@ -123,16 +123,16 @@ void writeAudioCommand(SnapWriter w, AudioCommand c) {
         ..f64(azimuth)
         ..f64(distance)
         ..f64(cone);
-    case StartSnapshot(:final path):
+    case StartMixState(:final path):
       w
         ..uint(7)
         ..str(path);
-    case SetSnapshotParameter(:final name, :final value):
+    case SetMixStateParameter(:final name, :final value):
       w
         ..uint(8)
         ..str(name)
         ..f64(value);
-    case StopSnapshot():
+    case StopMixState():
       w.uint(9);
   }
 }
@@ -154,9 +154,9 @@ AudioCommand readAudioCommand(SnapReader r) {
     4 => SetPaused(id, r.boolean()),
     5 => StopEvent(id, fade: r.boolean()),
     6 => SetSpatial(id, r.f64(), r.f64(), r.f64()),
-    7 => StartSnapshot(id, r.str()),
-    8 => SetSnapshotParameter(id, r.str(), r.f64()),
-    9 => StopSnapshot(id),
+    7 => StartMixState(id, r.str()),
+    8 => SetMixStateParameter(id, r.str(), r.f64()),
+    9 => StopMixState(id),
     10 => stopChannel(id, immediate: true),
     final k => throw SnapError('audio command kind $k'),
   };

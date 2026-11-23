@@ -65,13 +65,13 @@ void main() {
         .lastWhere((v) => v.id == music.id);
     expect(mv.volume, closeTo(0.1333, 1e-3));
 
-    final (tr, verb) = first<StartSnapshot>(
+    final (tr, verb) = first<StartMixState>(
       (s) => s.path == 'snapshot:/101 Reverbs/jesseTreehouse',
     );
     expect(tr, lessThanOrEqualTo(2 * frame + 1e-9));
     final vi = rec.log
         .map((e) => e.$2)
-        .whereType<SetSnapshotParameter>()
+        .whereType<SetMixStateParameter>()
         .firstWhere((p) => p.id == verb.id);
     expect(vi.value, closeTo(30, 1e-3));
 
@@ -106,15 +106,15 @@ void main() {
     const eq = 'snapshot:/Gen Mix Snapshots/SFX Mix EQ High';
     final eqStarts = [
       for (final e in rec.log)
-        if (e.$2 case StartSnapshot(:final path, :final id) when path == eq)
+        if (e.$2 case StartMixState(:final path, :final id) when path == eq)
           (e.$1!, id),
     ];
     expect(eqStarts, hasLength(2));
     double stopOf(int id) =>
-        rec.log.firstWhere((e) => e.$2 is StopSnapshot && e.$2.id == id).$1!;
+        rec.log.firstWhere((e) => e.$2 is StopMixState && e.$2.id == id).$1!;
     double intensity(int id) => rec.log
         .map((e) => e.$2)
-        .whereType<SetSnapshotParameter>()
+        .whereType<SetMixStateParameter>()
         .firstWhere((p) => p.id == id && p.name == 'Intensity')
         .value;
     expect(eqStarts[0].$1, lessThanOrEqualTo(2 * frame + 1e-9));

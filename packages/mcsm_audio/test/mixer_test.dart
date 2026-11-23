@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:mcsm_audio/mixer.dart';
 import 'package:test/test.dart';
 
 Map<String, Object?> busJson(
@@ -248,7 +247,7 @@ void main() {
 
   group('snapshots', () {
     MixerGraph withSnapshots() => graph()
-      ..addSnapshots([
+      ..addMixStates([
         fmodEvent(snapshotEvent('snapshot:/Low', 7, [('music', 0, -80)])),
         fmodEvent(snapshotEvent('snapshot:/High', 17, [('music', 0, 0)])),
         fmodEvent(snapshotEvent('snapshot:/Verb', 7, [('snd', 0, 0)])),
@@ -262,7 +261,7 @@ void main() {
 
     test('at intensity 1 a snapshot sets its targets', () {
       final g = withSnapshots();
-      g.startSnapshot('snapshot:/Verb');
+      g.startMixState('snapshot:/Verb');
       g.render({'bus:/SFX': dc(1024, 0.5)}, 1024);
       g.render({'bus:/SFX': dc(1024, 0.5)}, 1024);
       final sfx = g.bus('bus:/SFX')!, verb = g.bus('bus:/Reverb')!;
@@ -272,7 +271,7 @@ void main() {
     test('at intensity 0.5 a volume entry interpolates in linear gain '
         '(O: −6.02 dB toward −80)', () {
       final g = withSnapshots();
-      g.startSnapshot('snapshot:/Low')!.setParameter('Intensity', 50);
+      g.startMixState('snapshot:/Low')!.setParameter('Intensity', 50);
       expect(music(g), closeTo(-6.02, 0.02));
     });
 
@@ -285,7 +284,7 @@ void main() {
       for (var b = 0; b < 4; b++) {
         g.render({}, 1024);
       }
-      g.startSnapshot('snapshot:/Low');
+      g.startMixState('snapshot:/Low');
       for (var b = 0; b < 2; b++) {
         g.render({}, 1024);
       }
@@ -317,7 +316,7 @@ void main() {
                 'sidechains': <Object?>[],
               },
               paths: {'master': 'bus:/', 'sfx': 'bus:/SFX'},
-            )..addSnapshots([
+            )..addMixStates([
               fmodEvent(snapshotEvent('snapshot:/Eq', 7, [('eq', 1002, -80)])),
             ]);
         double level(int blocks) {
@@ -339,7 +338,7 @@ void main() {
         }
 
         final open = level(16);
-        final eq = g.startSnapshot('snapshot:/Eq')!
+        final eq = g.startMixState('snapshot:/Eq')!
           ..setParameter('Intensity', 50);
         expect(level(16) - open, closeTo(-6.02, 0.3));
         // Stopped, the band goes back to its stored gain (O: FMOD 1.09,
@@ -352,8 +351,8 @@ void main() {
     test('a higher-priority snapshot applies over a lower one; stopping it '
         'returns the lower one\'s value', () {
       final g = withSnapshots();
-      g.startSnapshot('snapshot:/Low');
-      final high = g.startSnapshot('snapshot:/High')!;
+      g.startMixState('snapshot:/Low');
+      final high = g.startMixState('snapshot:/High')!;
       // 0 dB over the bus's stored −1 dB.
       expect(music(g), closeTo(1, 0.02));
       high.stop();
@@ -363,8 +362,8 @@ void main() {
     test('two snapshots at different priorities and intensities blend in '
         'priority order; stopping one ramps over a block (no click)', () {
       final g = withSnapshots();
-      g.startSnapshot('snapshot:/Low')!.setParameter('Intensity', 50);
-      final high = g.startSnapshot('snapshot:/High')!
+      g.startMixState('snapshot:/Low')!.setParameter('Intensity', 50);
+      final high = g.startMixState('snapshot:/High')!
         ..setParameter('Intensity', 50);
       // From the bus's −1 dB: Low halves it (linear gain), High pulls that
       // halfway to 0 dB.
@@ -383,7 +382,7 @@ void main() {
 
     test('an unknown snapshot is a problem, not an error', () {
       final g = withSnapshots();
-      expect(g.startSnapshot('snapshot:/Nope'), isNull);
+      expect(g.startMixState('snapshot:/Nope'), isNull);
       expect(g.problems, contains(contains('snapshot:/Nope')));
     });
   });

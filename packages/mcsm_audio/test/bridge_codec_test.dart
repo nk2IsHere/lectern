@@ -71,14 +71,14 @@ void main() {
         ..f64(45),
     ),
     (
-      const StartSnapshot(9, 'snapshot:/s'),
+      const StartMixState(9, 'snapshot:/s'),
       (w) => w
         ..int_(9)
         ..uint(7)
         ..str('snapshot:/s'),
     ),
     (
-      const SetSnapshotParameter(10, 'I', 1),
+      const SetMixStateParameter(10, 'I', 1),
       (w) => w
         ..int_(10)
         ..uint(8)
@@ -86,7 +86,7 @@ void main() {
         ..f64(1),
     ),
     (
-      const StopSnapshot(11),
+      const StopMixState(11),
       (w) => w
         ..int_(11)
         ..uint(9),

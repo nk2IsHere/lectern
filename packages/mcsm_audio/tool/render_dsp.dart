@@ -10,7 +10,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:mcsm_audio/mixer.dart';
 
 var _inMono = false;
 

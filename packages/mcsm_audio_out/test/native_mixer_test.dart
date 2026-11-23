@@ -75,18 +75,18 @@ List<(int, AudioCommand)> script(
     for (final d in b.byPath.values) {
       if (!d.isMixState || d.path == null) continue;
       final t = (sid - 1000000) * 48000;
-      out.add((t, StartSnapshot(sid, d.path!)));
+      out.add((t, StartMixState(sid, d.path!)));
       for (final p in d.parameters) {
         out.add((
           t + 9600,
-          SetSnapshotParameter(
+          SetMixStateParameter(
             sid,
             p.name,
             p.minimum + (p.maximum - p.minimum) * rnd.nextDouble(),
           ),
         ));
       }
-      out.add((t + 96000, StopSnapshot(sid)));
+      out.add((t + 96000, StopMixState(sid)));
       sid++;
     }
   }
@@ -157,7 +157,7 @@ void main() {
         voices: samples.voice,
       );
       final a = render(dart, commands, total);
-      final native = NativeAudioEngine(audio, slice: slice);
+      final native = sliceNativeEngine(audio, slice: slice);
       final b = render(native, commands, total);
       final ab = a.buffer.asUint32List(), bb = b.buffer.asUint32List();
       var first = -1, count = 0;
@@ -211,7 +211,7 @@ void main() {
           voices: samples.voice,
         ),
       );
-      final native = NativeAudioEngine(audio, slice: slice);
+      final native = sliceNativeEngine(audio, slice: slice);
       final b = run(native);
       expect(native.position, total);
       expect(a.any((v) => v != 0), isTrue);

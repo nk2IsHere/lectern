@@ -209,7 +209,7 @@ extension _BridgeSpace on AudioBridge {
       if (path != null && def == null) problem('no snapshot $path');
       if (def != null) {
         r.channel = _Channel(_id(), def, snapshot: true);
-        sink.command(StartSnapshot(r.channel!.id, path!), at: now);
+        sink.command(StartMixState(r.channel!.id, path!), at: now);
       }
     }
     if (r.channel case final ch?) {

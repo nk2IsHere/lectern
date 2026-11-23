@@ -122,9 +122,9 @@ void main(List<String> args) {
       if (!keep) dropped.add(c.id);
     }
     if (dropped.contains(c.id) &&
-        c is! StartSnapshot &&
-        c is! SetSnapshotParameter &&
-        c is! StopSnapshot) {
+        c is! StartMixState &&
+        c is! SetMixStateParameter &&
+        c is! StopMixState) {
       continue;
     }
     queue.add((j['f']! as int, c));

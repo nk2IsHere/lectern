@@ -370,7 +370,7 @@ void main() {
       final d = veng()
         ..apply(startChannel(1, path, voice: 'v.mp3', seek: 3.0, resync: 0.5));
       d.render(1024);
-      expect(d.instance(1)!.programmerLeft, closeTo(4 - 1024 / 48000, 1e-6));
+      expect(d.instance(1)!.slotLeft, closeTo(4 - 1024 / 48000, 1e-6));
     });
 
     test('… otherwise stops with fade-out', () {

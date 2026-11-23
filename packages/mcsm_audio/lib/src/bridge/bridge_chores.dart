@@ -174,7 +174,7 @@ extension _BridgeChores on AudioBridge {
     }
     final ch = _Channel(_id(), def, snapshot: def.isMixState)..voice = voice;
     if (ch.snapshot) {
-      sink.command(StartSnapshot(ch.id, path), at: now);
+      sink.command(StartMixState(ch.id, path), at: now);
     } else {
       // The desired position is the resource controller's time (§2).
       sink.command(
@@ -271,6 +271,6 @@ extension _BridgeChores on AudioBridge {
     final v = p == null ? vol * 100 : p.minimum + (p.maximum - p.minimum) * vol;
     if (ch.params['Intensity'] == v) return;
     ch.params['Intensity'] = v;
-    sink.command(SetSnapshotParameter(ch.id, 'Intensity', v), at: now);
+    sink.command(SetMixStateParameter(ch.id, 'Intensity', v), at: now);
   }
 }

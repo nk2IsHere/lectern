@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:mcsm_audio/mixer.dart';
 import 'package:test/test.dart';
 
 import 'support/event_json.dart';
@@ -247,7 +246,7 @@ void main() {
                 'loopCount': -1,
                 'flags': 1,
                 'output': {'bus': master},
-                'snapshotIntensity': 80.0,
+                'mixStateIntensity': 80.0,
                 'parameterStubs': [
                   {
                     'stubIndex': 7,
@@ -265,10 +264,10 @@ void main() {
           ],
         ),
       ], {});
-      final started = <SnapshotInstance>[];
+      final started = <MixStateInstance>[];
       var order = 0;
-      p.startSnapshot = (d) {
-        final s = SnapshotInstance(d, order++);
+      p.startMixState = (d) {
+        final s = MixStateInstance(d, order++);
         started.add(s);
         return s;
       };
@@ -332,7 +331,7 @@ void main() {
           ],
         },
       });
-      final s = SnapshotInstance(d, 0);
+      final s = MixStateInstance(d, 0);
       expect(s.entryValue(0), closeTo(-80, 1e-9));
       s.setParameterGuid('p-rev', 0);
       expect(s.entryValue(0), closeTo(0, 1e-9));

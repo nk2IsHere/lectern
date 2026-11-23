@@ -96,13 +96,6 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 flutter:
   uses-material-design: true
-# prismarine_audio_out's hook builds mcsm_audio_out's mixer crate in place of
-# its own: one library holds the mixer and the decoded-audio cache.
-hooks:
-  user_defines:
-    prismarine_audio_out:
-      crate: ../../packages/mcsm_audio_out/native/mixer
-      library: mcsm_mixer
 dependency_overrides:
   # Flutter GPU's Dart side with the patched engine's calls, from prismarine
   # (third_party/flutter_gpu/PATCHES.md there); falls back to the stock calls

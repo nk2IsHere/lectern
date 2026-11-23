@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_audio/mixer.dart';
+import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
@@ -168,7 +168,7 @@ void main() {
     // uncorrelated tail; noise at −10.8 dBFS on FL alone comes out at
     // −20.8 dB on each of the six [ORACLE fmod109 rv51_noiseL].
     test('the SFX reverb spreads the channels\' sum to all six', () {
-      final r = SfxReverb();
+      final r = Reverb();
       const p = [4100.0, 15, 22, 5000, 56, 100, 100, 250, 0, 20000, 58.55];
       for (var k = 0; k < p.length; k++) {
         r.set(k, p[k].toDouble());

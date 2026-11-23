@@ -269,6 +269,7 @@ EventPlayer player(
   ]),
   (w) => samples[fmodWaveformFile(w)],
   seed: seed,
+  defaultBus: fmodRootBus,
 );
 
 /// [frames] of a constant [value] (48 kHz; stereo unless [mono]: a mono

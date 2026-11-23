@@ -43,8 +43,11 @@ List<EventBank> _banks(String slice) => [
       EventBank.load(d.path),
 ];
 
-EventPlayer _player(List<EventBank> banks) =>
-    EventPlayer(eventsOf(banks), (w) => _Synth(w.frames, w.channels, w.rate));
+EventPlayer _player(List<EventBank> banks) => EventPlayer(
+  eventsOf(banks),
+  (w) => _Synth(w.frames, w.channels, w.rate),
+  defaultBus: fmodRootBus,
+);
 
 /// Energy of everything [p] outputs (every bus and return) per block.
 double _energy(Map<String, Float32List> out) {
@@ -78,7 +81,7 @@ void main() {
           }
           for (final pl in def.timeline.placements) {
             final w = pl.instrument.waveform;
-            if (!pl.timelocked || pl.instrument.kind != 'single' || w == null) {
+            if (!pl.timelocked || pl.instrument.kind != 'sample' || w == null) {
               continue;
             }
             // Its waveform's length on the timeline (48 kHz, unpitched).

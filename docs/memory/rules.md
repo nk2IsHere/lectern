@@ -93,8 +93,8 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - General infrastructure (audio I/O, queues, codecs, compression, hashing, platform glue) comes from established, maintained libraries; our own code is for the game's formats and traced behaviour.
 - A library on a fidelity path (decoders, maths) must be proven bit-identical, or it stays out.
 - Community reverse-engineering work is reference only: read it, cite it, never vendor or translate its code; keys and constants are facts and may be used.
-- Game maths goes through `prismarine_math` (the Rust `libm` crate and its Dart port) or the exe's UCRT functions in `mcsm_math` for anything beyond `sqrt`, `floor`, `round`, `abs`, `min`, `max`; no fused multiply-adds; a change to mixer maths goes into mcsm's `dmath.rs` and prismarine's `libm.dart` together.
-- A change to the Dart audio render is made in the Rust mixer too, in the same float order, and the parity test must pass.
+- Game maths goes through `prismarine_math` (the Rust `libm` crate and its Dart port) or the exe's UCRT functions in `mcsm_math` for anything beyond `sqrt`, `floor`, `round`, `abs`, `min`, `max`; no fused multiply-adds.
+- The audio render is prismarine's engine: a change to its Dart render is made in its native render too, in the same float order, and the engine's maths in `dmath.rs` and `libm.dart` change together (prismarine's rules). mcsm's parity sets (`native_parity.dart`) must stay bit-identical.
 - The `telltale` package imports no `dart:ui`, Flutter or `dart:ffi`.
 - Files of our code stay under 1,000 lines (hard) and aim for 500; no new thousand-line files.
 - Comments say why, cite sources as tags, and carry no history, dates, run ids, agent names or plan pointers; public code names no exe addresses.
