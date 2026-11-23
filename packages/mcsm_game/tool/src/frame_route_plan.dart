@@ -66,9 +66,24 @@ void frameRoutePlan(List<String> args) {
     dt: 1 / 60,
     log: (_) {},
   );
-  replay.bootWindow(g);
-  // The route's start as the player boots it (its drive and idle pins).
-  bootStart(g, replay.start!);
+  // --snapshot=<file>: the replay starts from that snapshot of the route,
+  // as route_bench's does (no boot).
+  final snap = switch (_opt(args, 'snapshot')) {
+    final String p =>
+      GameSnapshot.open(p) ?? (throw ArgumentError('$p: not a snapshot')),
+    _ => null,
+  };
+  if (snap != null) {
+    if (replay.hashAt(snap.frames) != snap.routeHash) {
+      throw ArgumentError('${snap.path} is not a snapshot of this route');
+    }
+    g.readSnapshot(gameSnapRegistry(), snap.body());
+    replay.skipTo(snap.frames);
+  } else {
+    replay.bootWindow(g);
+    // The route's start as the player boots it (its drive and idle pins).
+    bootStart(g, replay.start!);
+  }
   // --rows: the G-buffer's opaque batches as kept rows (the player's form
   // with MCSM_PULLED; the own-renderer design, R0c).
   // --render-pref=<key>=<value> (repeatable): a "Render - …" setting as
@@ -167,6 +182,48 @@ void frameRoutePlan(List<String> args) {
   final byPass = args.contains('--kept-by-pass') ? <String, List<int>>{} : null;
   var lastDraws = HashSet<Object>.identity();
   final forget = args.contains('--forget') ? _Forget(g, builder, source) : null;
+  // --switch-warm: at each frame another scene shows, the scene is listed
+  // whole first, as the player's switch hold lists an opened scene
+  // (FramePlanMaker.warmNext) before its first plan; its time printed.
+  final switchWarm = args.any((a) => a.startsWith('--switch-warm'));
+  // --switch-warm=shared: the listing in the frames' own memos.
+  final warmShared = args.contains('--switch-warm=shared');
+  String? lastShown;
+  // --list-ahead=<scene>: before the first frame, <scene> listed as a
+  // prediction lists it (FramePlanMaker.warmNext ahead of its open, the
+  // slice's agents) in steps of --list-budget ms (default 2): each step
+  // over twice its budget printed, with the agent it ended on.
+  if (_opt(args, 'list-ahead') case final ahead?) {
+    final budget = double.tryParse(_opt(args, 'list-budget') ?? '') ?? 2;
+    final w = builder.warmScene(
+      SliceFrameSource(g.runtime.slice, ahead, prefs: () => source.prefs),
+      own: true,
+      post: true,
+    )!;
+    final all = Stopwatch()..start();
+    var steps = 0, over = 0, draws = 0;
+    var worst = 0.0;
+    while (!w.done) {
+      final sw = Stopwatch()..start();
+      final n = w.next(budgetMs: budget).length;
+      final ms = sw.elapsedMicroseconds / 1000;
+      steps++;
+      draws += n;
+      if (ms > worst) worst = ms;
+      if (ms > 2 * budget) {
+        over++;
+        stdout.writeln(
+          'step ${ms.toStringAsFixed(1)} ms, $n draws, to agent '
+          '${w.listed.lastOrNull}',
+        );
+      }
+    }
+    stdout.writeln(
+      'listed $ahead: $draws draws in $steps steps, '
+      '${all.elapsedMilliseconds} ms, $over over ${2 * budget} ms, '
+      'worst ${worst.toStringAsFixed(1)} ms',
+    );
+  }
   for (final at in ats) {
     FramePlan? plan;
     while (g.clock < at) {
@@ -185,6 +242,31 @@ void frameRoutePlan(List<String> args) {
           plan = reader.read(writer.write(plan, builder.potentialDraws)).$1;
         }
       } else if (g.clock >= (from ?? at - 1)) {
+        final shown = shownName();
+        if (switchWarm && shown != null && shown != lastShown) {
+          final sw = Stopwatch()..start();
+          final w = builder.warmScene(
+            RuntimeFrameSource(
+              g.runtime,
+              cameraView: source.cameraView,
+              scene: shown,
+              step: 0,
+            ),
+            own: !warmShared,
+          );
+          var n = 0;
+          while (w != null && !w.done) {
+            n += w.next().length;
+          }
+          stdout.writeln(
+            'switch-warm t=${g.clock.toStringAsFixed(4)} $shown: $n draws '
+            'listed in ${sw.elapsedMilliseconds} ms',
+          );
+        }
+        if (shown != lastShown) {
+          stdout.writeln('shown t=${g.clock.toStringAsFixed(4)} $shown');
+        }
+        lastShown = shown;
         final at = buildSw.elapsedMicroseconds;
         forget?.check();
         buildSw.start();
@@ -194,7 +276,9 @@ void frameRoutePlan(List<String> args) {
         if (slowMs != null && ms > slowMs) {
           stdout.writeln(
             'slow t=${g.clock.toStringAsFixed(4)} build '
-            '${ms.toStringAsFixed(1)} ms',
+            '${ms.toStringAsFixed(1)} ms '
+            '${[for (final MapEntry(:key, :value) in builder.timings.entries)
+              if (value >= 1) '$key=${value.toStringAsFixed(1)}'].join(' ')}',
           );
         }
         builds++;

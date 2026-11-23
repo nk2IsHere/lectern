@@ -269,6 +269,12 @@ Future<void> main(List<String> args) async {
     }
     final dt = replay == null ? 1 / 60 : replay.beforeTick(g);
     if (dt == null) break;
+    if (_pauseAt case final p? when g.runtime.time >= p) {
+      _pauseAt = null;
+      await Future<void>.delayed(const Duration(seconds: 8));
+      paceFrom = null;
+      wall.reset();
+    }
     // --all-props: every agent of every scene gets a property view, as the
     // real-time player's extraction gives them (the world then scans them
     // all each frame).
@@ -333,6 +339,9 @@ Future<void> main(List<String> args) async {
     if (_traceLook && t >= from) _traceLookInputs(g, t);
     if (_traceProps != null && t >= from) _tracePropChanges(g);
     sink?.writeln('{"t": $t}');
+    // Inside the window each line goes out at once, so a profile's windows
+    // (tools/profiler) start and end on the frame, not 300 frames late.
+    if (t >= from) await sink?.flush();
     if (fp != null) {
       fp.writeln(
         'F ${g.frame} ${t.toStringAsFixed(4)} '
@@ -508,6 +517,12 @@ void _traceFrame(GameSession g, double t) {
     }
   }
 }
+
+/// `BENCH_PAUSE_AT=<t>`: waits 8 s before the first tick from game time t
+/// on, so a profiler polling the frames can begin its window on time.
+double? _pauseAt = double.tryParse(
+  Platform.environment['BENCH_PAUSE_AT'] ?? '',
+);
 
 /// `MCSM_BENCH_PERFRAME=1`: prints each frame's phases (and lazy loads,
 /// `load.<kind>`) of 0.5 ms or more.
