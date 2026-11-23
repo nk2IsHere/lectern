@@ -1,3 +1,4 @@
+import 'package:mcsm_look/mcsm_look.dart' show instanceRow, objectRow;
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 /// How a program's vertex input semantic (`POSITION0`, `TEXCOORD5`, …) is

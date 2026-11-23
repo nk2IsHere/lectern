@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mcsm_look_scene/mcsm_look_scene.dart' show LoadTally;
 import 'package:mcsm_player/src/app/session/switch_clock.dart';
+import 'package:prismarine_render/prismarine_render.dart' show LoadTally;
 
 void main() {
   test('a hold ends at the first picture of a plan asked for after it', () {

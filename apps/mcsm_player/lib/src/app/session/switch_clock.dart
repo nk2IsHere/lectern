@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:mcsm_look_scene/mcsm_look_scene.dart' show LoadTally;
+import 'package:prismarine_render/prismarine_render.dart' show LoadTally;
 
 /// A cut's or scene switch's hold in wall time: from its request (the
 /// game's RenderDelay hold after a camera cut, or a new scene on screen) to

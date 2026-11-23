@@ -1,5 +1,6 @@
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_tool/src/slice/slice_shaders.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
 void main() {

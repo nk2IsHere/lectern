@@ -4,7 +4,6 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../constant_block.dart';
-import '../shader_index.dart';
 import 'frame_builder.dart';
 import 'mesh_draws.dart';
 

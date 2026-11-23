@@ -11,6 +11,7 @@ import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_loop/prismarine_loop.dart';
+import 'package:prismarine_render/prismarine_render.dart';
 
 import 'build_isolate.dart';
 import 'frame_plan_maker.dart';

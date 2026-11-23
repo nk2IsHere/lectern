@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:prismarine_render/prismarine_render.dart';
 
 /// `--plan-replay=<dir> --slice=<slice>`: runs a frame plan (either
 /// builder's, from mcsm_game's `route_plan`) in
