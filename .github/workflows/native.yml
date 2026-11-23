@@ -44,6 +44,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   MIXER: packages/mcsm_audio_out/native/mixer
+  OUT: packages/mcsm_audio_out/native/out
   LUAC: packages/mcsm_lua_native/native
   ENL: packages/mcsm_enlighten/native
   # The synthetic session's render (native_parity.dart's checksum), the same
@@ -85,6 +86,7 @@ jobs:
         with:
           workspaces: |
             packages/mcsm_audio_out/native/mixer
+            packages/mcsm_audio_out/native/out
             packages/mcsm_lua_native/native
             packages/mcsm_enlighten/native
       - uses: dart-lang/setup-dart@v1
@@ -94,16 +96,19 @@ jobs:
       - name: build
         run: |
           cargo build --all-targets --manifest-path $MIXER/Cargo.toml
+          cargo build --all-targets --manifest-path $OUT/Cargo.toml
           cargo build --all-targets --manifest-path $LUAC/Cargo.toml
           cargo build --all-targets --manifest-path $ENL/Cargo.toml
       - name: unit tests
         run: |
           cargo test --manifest-path $MIXER/Cargo.toml
+          cargo test --manifest-path $OUT/Cargo.toml
           cargo test --manifest-path $LUAC/Cargo.toml
           cargo test --release --manifest-path $ENL/Cargo.toml
       - name: clippy (every unsafe block has a SAFETY comment)
         run: |
           cargo clippy --all-targets --manifest-path $MIXER/Cargo.toml -- -D clippy::undocumented_unsafe_blocks
+          cargo clippy --all-targets --manifest-path $OUT/Cargo.toml -- -D clippy::undocumented_unsafe_blocks
           cargo clippy --all-targets --manifest-path $LUAC/Cargo.toml -- -D clippy::undocumented_unsafe_blocks
           cargo clippy --all-targets --manifest-path $ENL/Cargo.toml -- -D clippy::undocumented_unsafe_blocks
 
@@ -140,10 +145,12 @@ jobs:
         with:
           workspaces: |
             packages/mcsm_audio_out/native/mixer
+            packages/mcsm_audio_out/native/out
             packages/mcsm_lua_native/native
             packages/mcsm_enlighten/native
       - name: miri
         run: |
           cargo miri test --manifest-path $MIXER/Cargo.toml
+          cargo miri test --manifest-path $OUT/Cargo.toml
           cargo miri test --manifest-path $LUAC/Cargo.toml
           cargo miri test --lib --manifest-path $ENL/Cargo.toml

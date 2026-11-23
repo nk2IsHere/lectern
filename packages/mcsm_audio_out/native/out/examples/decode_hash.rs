@@ -6,7 +6,7 @@
 //!
 //! usage: `cargo run --release --example decode_hash -- <dir> [threads]`
 
-use mcsm_mixer::decode::codec::decode_file;
+use mcsm_audio_out::decode::codec::decode_file;
 
 fn fnv(h: &mut u64, bytes: &[u8]) {
     for b in bytes {

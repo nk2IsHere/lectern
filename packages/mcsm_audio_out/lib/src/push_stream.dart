@@ -7,7 +7,7 @@ import 'native.dart';
 
 /// The Dart mixer's real-time output (`--mixer=dart`): rendered PCM (f32
 /// 48 kHz interleaved stereo) pushed into a ring the system's default
-/// output device drains (native/mixer/src/push.rs, through cpal, as the
+/// output device drains (native/out/src/push.rs, through cpal, as the
 /// native mixer outputs). Its audio clock is the frames the device has
 /// taken: a paused stream takes nothing, a muted one takes and plays
 /// silence, a ring that runs dry plays silence without advancing the clock

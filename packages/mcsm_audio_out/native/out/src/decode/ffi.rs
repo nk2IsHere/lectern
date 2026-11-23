@@ -1,5 +1,5 @@
 //! The decoders', cache's, jobs' and streams' C ABI (Dart:
-//! lib/src/decode/native.dart). Handles are boxed Rust values; a pointer
+//! lib/src/native.dart). Handles are boxed Rust values; a pointer
 //! Dart holds is valid until it hands it back to the matching release.
 
 use std::ffi::{c_char, c_void, CStr};

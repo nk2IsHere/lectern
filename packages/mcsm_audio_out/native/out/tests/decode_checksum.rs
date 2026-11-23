@@ -5,7 +5,7 @@
 //! generated tones and noise; no game data); CI runs this on every OS and
 //! architecture against the same checksums.
 
-use mcsm_mixer::decode::codec::decode_file;
+use mcsm_audio_out::decode::codec::decode_file;
 
 /// FNV-1a 64 of the decoded float32 bits.
 fn checksum(path: &str) -> (i64, i32, i32, u64) {

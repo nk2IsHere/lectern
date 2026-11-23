@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::ffi::CString;
 use std::sync::Mutex;
 
-use mcsm_mixer::decode::{cache, codec::Pcm};
+use mcsm_audio_out::decode::{cache, codec::Pcm};
 use mcsm_mixer::*;
 
 /// path → (decoded f32 file, channels, rate), from the session's pcm.tsv.

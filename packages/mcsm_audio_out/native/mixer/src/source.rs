@@ -15,8 +15,8 @@ use std::sync::OnceLock;
 
 use basedrop::{Collector, Handle, Shared};
 
-use crate::decode::cache::{Held, FAILED, READY};
-use crate::decode::stream::Stream;
+use mcsm_audio_out::decode::cache::{Held, FAILED, READY};
+use mcsm_audio_out::decode::stream::Stream;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {

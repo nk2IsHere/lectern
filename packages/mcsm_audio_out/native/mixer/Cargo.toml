@@ -3,24 +3,25 @@ name = "mcsm_mixer"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "mcsm_audio_out's native library: the decoders (minimp3, stb_vorbis), the decoded-audio cache, streams and the audio mixer (docs/superpowers/specs/2026-10-16-native-mixer-design.md)"
+description = "mcsm_audio_out's native library: the audio mixer (docs/superpowers/specs/2026-10-16-native-mixer-design.md), linked with the output library of native/out"
 
 [lib]
 name = "mcsm_mixer"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+# The decoders, the decoded-audio cache, streams and the output device. Its C
+# functions are exported from this library too.
+mcsm_audio_out = { path = "../out" }
 # A bounded lock-free queue that never allocates after creation: the
 # commands from any isolate (many producers) and the render thread's
 # outgoing records.
 crossbeam-queue = "0.3"
 # CachePadded: each writer's atomics on their own cache line (128 B on Apple Silicon).
 crossbeam-utils = "0.8"
-# The Dart mixer's PCM into the output device (push.rs): a wait-free
-# single-producer single-consumer ring.
+# The audio tap's ring (MCSM_AUDIO_TAP): a wait-free single-producer
+# single-consumer ring.
 rtrb = "0.3"
-# The output device on every desktop platform (CoreAudio, WASAPI, ALSA).
-cpal = "0.18"
 # Shared and owned pointers whose last drop on the render thread goes to a
 # collector instead of freeing there (sources, event and snapshot
 # instances).
@@ -31,21 +32,6 @@ basedrop = "0.1"
 libm = { version = "=0.2.16", default-features = false }
 # Debug builds check that the render never allocates or frees.
 assert_no_alloc = "1.1"
-
-# The decode threads' roles (decode/os.rs): the nice and RLIMIT_NICE calls
-# on Linux, the priority and power throttling calls on Windows.
-[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
-libc = "0.2"
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }
-
-# Linux: the device's thread at real-time priority, as CoreAudio's and
-# WASAPI's are.
-[target.'cfg(target_os = "linux")'.dependencies]
-cpal = { version = "0.18", features = ["realtime"] }
-
-[build-dependencies]
-cc = "1"
 
 [profile.release]
 # No strip pass, here and for host-side proc-macros:

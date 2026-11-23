@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use mcsm_mixer::decode::stream::Stream;
+use mcsm_audio_out::decode::stream::Stream;
 
 fn opt(args: &[String], name: &str) -> Option<f64> {
     args.iter().find_map(|a| {
