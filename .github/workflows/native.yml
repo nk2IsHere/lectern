@@ -21,7 +21,6 @@ on:
       - .github/workflows/native.yml
       - packages/mcsm_audio/**
       - packages/mcsm_math/**
-      - packages/mcsm_lua_native/**
       - packages/mcsm_lua/**
       - packages/mcsm_enlighten/**
   pull_request:
@@ -29,7 +28,6 @@ on:
       - .github/workflows/native.yml
       - packages/mcsm_audio/**
       - packages/mcsm_math/**
-      - packages/mcsm_lua_native/**
       - packages/mcsm_lua/**
       - packages/mcsm_enlighten/**
   workflow_dispatch:
@@ -40,7 +38,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  LUAC: packages/mcsm_lua_native/native
   ENL: packages/mcsm_enlighten/native
   # The synthetic session's render (native_parity.dart's checksum), the same
   # on every OS and architecture. A deliberate change to the engine's maths
@@ -80,7 +77,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            packages/mcsm_lua_native/native
             packages/mcsm_enlighten/native
       - uses: dart-lang/setup-dart@v1
         with:
@@ -88,15 +84,12 @@ jobs:
 
       - name: build
         run: |
-          cargo build --all-targets --manifest-path $LUAC/Cargo.toml
           cargo build --all-targets --manifest-path $ENL/Cargo.toml
       - name: unit tests
         run: |
-          cargo test --manifest-path $LUAC/Cargo.toml
           cargo test --release --manifest-path $ENL/Cargo.toml
       - name: clippy (every unsafe block has a SAFETY comment)
         run: |
-          cargo clippy --all-targets --manifest-path $LUAC/Cargo.toml -- -D clippy::undocumented_unsafe_blocks
           cargo clippy --all-targets --manifest-path $ENL/Cargo.toml -- -D clippy::undocumented_unsafe_blocks
 
       - run: dart pub get
@@ -111,9 +104,9 @@ jobs:
           dart run packages/mcsm_audio/tool/native_parity.dart "$RUNNER_TEMP/synth" "$RUNNER_TEMP/session" --cache="$RUNNER_TEMP/pcm" --expect=$SYNTH_RENDER
           cargo run --example parity --manifest-path "$(tools/toolchain/prismarine.sh checkout)/packages/prismarine_audio_out/native/Cargo.toml" -- "$RUNNER_TEMP/session"
           diff "$RUNNER_TEMP/session/problems.txt" "$RUNNER_TEMP/session/native_problems.txt"
-      - name: Lua compiler through its build hook (prismarine_cargo)
-        working-directory: packages/mcsm_lua_native
-        run: dart test -x gamedata -x oracle
+      - name: the exe profiles with prismarine's Lua compiler, built through its hook
+        working-directory: packages/mcsm_lua
+        run: dart test test/native -x gamedata -x oracle
       # The tests need a slice with Enlighten data and skip without one;
       # loading the package's tests builds the library through its hook.
       - name: Enlighten through its build hook (prismarine_cargo)
@@ -131,9 +124,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            packages/mcsm_lua_native/native
             packages/mcsm_enlighten/native
       - name: miri
         run: |
-          cargo miri test --manifest-path $LUAC/Cargo.toml
           cargo miri test --lib --manifest-path $ENL/Cargo.toml
