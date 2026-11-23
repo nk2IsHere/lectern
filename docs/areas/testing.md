@@ -19,7 +19,7 @@ CI is paused, so the local gate on macOS is the only automatic check.
 
 - D1 is the treehouse opening: scene open through the first choice, captured at 24 times with the footage's pick (`tool/d1_pick.json`) and the fixed time seed 1793318400.
 - A reference holds the frames, `events.jsonl`, `audio.wav`, `route_bench seed --until=40 --fingerprint` of the same scene, the slice's manifest hash and the commit; `compare` byte-compares them and gives the pixel share of differing frames.
-- The current reference is `$MCSM_DATA/reference/d1/96cd031d/` (main's build after the renderer merge's M4, on the 2026-11-02 treehouse slice with its cooked programs; byte-identical across runs); make a new one with main's build after a landing that changes D1 or a reslice; references from another slice or seed don't compare.
+- The current reference is `$MCSM_DATA/reference/d1/9983a22b/` (main's build 9983a22b on the treehouse slice refreshed 2026-11-23 with S1's overlay files and recooked programs; it differs from the previous reference only in frame 1.00, where the save indicator shows as GameApp.exe draws it; byte-identical across runs); make a new one with main's build after a landing that changes D1 or a reslice; references from another slice or seed don't compare.
 - D1 was accepted against public footage: 19 of 22 frames register at s = 1.000 ± 0.005 with the chore-aligned offset (`research/2026-10-11/sp3f/accept.py … auto`); the three others are footage artefacts, checked against frame-exact exe captures instead.
 
 ### Routes and replays
