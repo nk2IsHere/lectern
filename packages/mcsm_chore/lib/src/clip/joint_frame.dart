@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:mcsm_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
-import '../mix/mixer.dart' show JointValue;
+import '../mix/mixer.dart' show JointValue, jointSlerpExact;
 
 /// One frame's joint values and joint mix entries as struct-of-arrays (perf:
 /// crowd scenes mix about 11,600 joints a frame).
@@ -525,6 +525,26 @@ final class JointFrame {
     final neg = qw < 0;
     final rx = neg ? -v[i] : v[i], ry = neg ? -v[i + 1] : v[i + 1];
     final rz = neg ? -v[i + 2] : v[i + 2], rw = neg ? -qw : qw;
+    if (jointSlerpExact) {
+      // JointOps' zero and vector-less rotations: the identity.
+      if (rx * rx + ry * ry + rz * rz < 1e-20) {
+        v[o] = 0;
+        v[o + 1] = 0;
+        v[o + 2] = 0;
+        v[o + 3] = 1;
+        return;
+      }
+      final c = rw > 1.0 ? 1.0 : rw;
+      final theta = libm.acos(c);
+      final s = math.sqrt(1 - c * c);
+      final a = s < 1e-7 ? 0.0 : libm.sin((1 - w) * theta) / s;
+      final b = s < 1e-7 ? 1.0 : libm.sin(w * theta) / s;
+      v[o] = rx * b;
+      v[o + 1] = ry * b;
+      v[o + 2] = rz * b;
+      v[o + 3] = a + rw * b;
+      return;
+    }
     final c = rw.isNaN ? 1.0 : (rw < -1.0 ? -1.0 : (rw > 1.0 ? 1.0 : rw));
     final angle = 2 * libm.acos(c);
     final h = 1 - rw * rw;

@@ -25,6 +25,19 @@ List<int> _jv(JointValue v) => [
 ];
 
 void main() {
+  // Both exes' additive weights by the slerp's own formula (the engine sets
+  // the flag around its evaluation) and the axis-angle form.
+  for (final exact in [false, true]) {
+    test('mix matches mixJointParts bit for bit (exact slerp $exact)', () {
+      jointSlerpExact = exact;
+      addTearDown(() => jointSlerpExact = false);
+      mixRounds();
+    });
+  }
+  otherTests();
+}
+
+void mixRounds() {
   final rnd = Random(1234);
   double r(double a, double b) => a + rnd.nextDouble() * (b - a);
 
@@ -32,6 +45,12 @@ void main() {
     final q = Quaternion(r(-1, 1), r(-1, 1), r(-1, 1), r(-1, 1));
     if (unit) q.normalize();
     if (rnd.nextInt(20) == 0) q.setValues(0, 0, 0, 1);
+    // Tiny rotations, where the two forms part.
+    if (rnd.nextInt(10) == 0) {
+      q
+        ..setValues(r(-1e-4, 1e-4), r(-1e-4, 1e-4), r(-1e-4, 1e-4), 1)
+        ..normalize();
+    }
     return JointValue(q, Vector3(r(-2, 2), r(-2, 2), r(-2, 2)));
   }
 
@@ -44,7 +63,7 @@ void main() {
     _ => r(0, 1),
   };
 
-  test('mix matches mixJointParts bit for bit', () {
+  {
     final f = JointFrame();
     for (var round = 0; round < 20000; round++) {
       f.reset();
@@ -87,7 +106,28 @@ void main() {
         );
       }
     }
-  });
+  }
+}
+
+void otherTests() {
+  final rnd = Random(1234);
+  double r(double a, double b) => a + rnd.nextDouble() * (b - a);
+
+  JointValue randomValue({bool unit = true}) {
+    final q = Quaternion(r(-1, 1), r(-1, 1), r(-1, 1), r(-1, 1));
+    if (unit) q.normalize();
+    if (rnd.nextInt(20) == 0) q.setValues(0, 0, 0, 1);
+    return JointValue(q, Vector3(r(-2, 2), r(-2, 2), r(-2, 2)));
+  }
+
+  double weight() => switch (rnd.nextInt(12)) {
+    0 => 0.0,
+    1 => 1.0,
+    2 => 1e-6,
+    3 => r(1, 1.5),
+    4 => double.nan,
+    _ => r(0, 1),
+  };
 
   test('lerp and applyAdditive match JointOps bit for bit', () {
     final f = JointFrame();
