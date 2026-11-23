@@ -210,7 +210,7 @@ class _DebugPanelState extends State<DebugPanel> {
     sections: _sections,
   );
 
-  /// The game's time, frame and rate, its camera and bottom scene, and a
+  /// The game's time, frame and rate, its camera and bottom scene and a
   /// running fast-forward.
   List<Widget> _header(BuildContext context, PanelContext panel) {
     final st = widget.status;

@@ -10,10 +10,11 @@ const profileWindows = [
   ('all', 0.0, 1e9),
 ];
 
-/// Opens `--profile`'s recorder in [dir], summed over [profileWindows].
-/// First-use pipeline compiles (flutter_scene P5) go to it: `load.pipe.build`
-/// (shaders registered) and `load.pipe.draw` (a first draw with a new pass
-/// state), each also logged with where the pipeline was built.
+/// Opens the recorder of `--profile` in [dir], summed over [profileWindows].
+/// It receives the first-use pipeline compiles of flutter_scene P5 as
+/// `load.pipe.build` for registered shaders and `load.pipe.draw` for a first
+/// draw with a new pass state, each logged with the place where the pipeline
+/// was built.
 FrameProfiler openProfiler(String dir) {
   final p = FrameProfiler(dir, windows: profileWindows);
   PipelineStalls.track = true;

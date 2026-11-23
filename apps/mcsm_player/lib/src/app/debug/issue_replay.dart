@@ -1,8 +1,8 @@
 import 'package:prismarine_debug/prismarine_debug.dart';
 
-/// The README lines for [f] of an issue in [dir]: the commands that
-/// re-render it at full quality and write its state, both by exact replay
-/// of the dump's route.
+/// Returns the README lines for [f] of an issue in [dir]. They are the
+/// commands that re-render it at full quality and write its state, both by
+/// exact replay of the dump's route.
 List<String> issueReplay(String dir, IssueFrame f) => [
   '  full quality: apps/mcsm_player/tool/play.sh --route=$dir/route.jsonl '
       '--start-at=t:${_lead(f.meta.time)} --capture=$dir/full '

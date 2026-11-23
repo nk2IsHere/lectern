@@ -1,5 +1,6 @@
 // flutter_scene's side of the frame history. The shim's types are Flutter
-// GPU's on native builds; the analyzer sees its stub, so the values are cast.
+// GPU's on native builds. The analyzer sees the shim's stub, so the values
+// are cast.
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:flutter_scene/scene.dart' show Scene, baseShaderLibrary;
 // ignore: implementation_imports
