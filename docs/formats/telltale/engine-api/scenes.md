@@ -191,7 +191,7 @@ How the exe opens, adds, sets up and draws scenes, how playback controllers star
 - A chore agent named another scene's `<name>.scene` binds to the bottom scene's agent when that scene isn't loaded (CreateAgents 0x7dd88c), and pushes the layer too.
   Ep102's netherAxel chores name `adv_magnusCourtyard.scene` and play in adv_theNetherTransition.
 - The chore's "Active Camera" sets its camera, and an empty value clears it.
-- When the layer goes while holding the current camera, that frame's render is skipped (render-skip 1), so a handoff between chores never shows the Lua camera for a frame.
+- When the layer goes, that frame's render is skipped (render-skip 1), so a handoff between chores never shows the Lua camera for a frame.
 - Its add fires the camera-change callbacks: 0x49b2e0 calls the scene agent's "Active Camera" key callbacks (0x42d5d0) at 0x49b52c–0x49b583 whenever a layer named "Chore" is added or referenced again. [EXE 0x49b52c–0x49b583, 0x42d5d0]
   So on the frame a chore with the scene agent is played, the scene's `SceneAddOnCameraChangeCallback` names run with the current camera, changed or not.
 - In Minecraft2.exe these callbacks do not run inside the play: entering CaveWonders' crafting, where Camera.lua's camera-change callback plays the scene's camera idle chore (`adv_caveWonders_camCraftingTable.chore`, with the scene agent's "Active Camera") through `SetCamIdle`, starts that chore twice in the frame and stops, as callbacks run after the play (the second play's callback finds its camera already the last one); called back from inside each play, the callback plays it again before it records the camera, down to Lua's C stack limit. [ORACLE2 Cave Wonders crafting]
@@ -204,7 +204,8 @@ How the exe opens, adds, sets up and draws scenes, how playback controllers star
   In that frame Jesse has turned to face the object, but the use chore's placement and camera apply only from the next frame.
   The exe's frames hold the last walking frame through the cut (treehouse chest: six identical frames).
   [ORACLE ep101 treehouse chest]
-- Its removal skips the render of the frame it happens in, however late in the frame: removing the "Chore" layer while it held the current camera sets the skip counter to max(1, …). [EXE 0x49b7c3]
+- Its removal skips the render of the frame it happens in, however late in the frame: removing the "Chore" layer sets the skip counter to max(1, …), whatever camera it held; only the camera-change callbacks wait on its having held the current one. [EXE 0x49b782–0x49b7d0] [EXE2 0x1400c9103–0x1400c919b]
+  - Minecraft2.exe's fight frames show it: in Ep202 Ride B's snow golem fight Jesse's hit reaction (`skM1_jesseHoldSwordReady_hitReactionNoMover.chore`, whose third agent is `audio.scene`) is the last chore holding audio.scene's layer, and the frame it ends is never rendered (the chore agent's end 0x14052fd1c → 0x1400c918d, then the render path's skip at 0x1401278ee), nine times in the first try. [ORACLE2 ep202 Ride B: `data/evidence/s2old3/golem/w1`, gdb on the counter's writers]
   The layer goes with the chore's removal from the agent, wherever in the update that falls.
   So a chore that a dialog node ends during the dialog update (step 19, after the Movers and the camera checks) still keeps that frame from being drawn.
 - The layer is refcounted: each playing chore with the scene agent references it, and the chore agent instance's end pops it. [EXE 0x7de9d0, 0x49b5c0]

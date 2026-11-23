@@ -168,7 +168,6 @@ extension GameSessionChores on GameSession {
   /// [_checkCameras] for one scene: a camera change since the last check
   /// runs its change callbacks.
   void _checkCamera(GameScene sc) {
-    _checkLayerPop(sc);
     final cam = sc.camera;
     final seen = _lastCamera.containsKey(sc);
     // The "Chore" layer's own camera: its change (to none at a chore's
@@ -206,25 +205,6 @@ extension GameSessionChores on GameSession {
       return;
     }
     cameraChanged(sc);
-  }
-
-  /// A popped "Chore" layer that held the current camera: the render of
-  /// this frame is skipped (the skip counter = max(1, …)). The
-  /// pop comes with the chore's +0x90 removal, so a chore killed late in
-  /// the frame (a dialog node ending its move chore at step 19) skips the
-  /// same frame's render: [_checkLayerPops] runs again before the draw.
-  void _checkLayerPop(GameScene sc) {
-    final held = _layerHeld[sc] ?? false;
-    final chore = choreCamera(sc);
-    if (held && chore == null && !choreLayer(sc)) render.hold(1);
-    _layerHeld[sc] = chore != null;
-  }
-
-  /// [_checkLayerPop] for every active scene, after the frame's late steps.
-  void _checkLayerPops() {
-    for (final sc in [...scenes.active]) {
-      _checkLayerPop(sc);
-    }
   }
 
   /// The scene's camera-change callbacks with its current camera (the

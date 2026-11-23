@@ -109,7 +109,8 @@ extension GameSessionState on GameSession {
       ..strs(_missingChores)
       ..map(_lastCamera, w.ref, w.ref)
       ..map(_lastCalledCamera, w.ref, w.ref)
-      ..map(_layerHeld, w.ref, w.boolean)
+      // A slot of the snapshot format that no state fills or reads.
+      ..map(const <GameScene, bool>{}, w.ref, w.boolean)
       ..boolean(render.drawn)
       ..boolean(resources._filesMade != null)
       ..strs(resources.registeredFiles)
@@ -239,7 +240,7 @@ extension GameSessionState on GameSession {
     r.setInto(_missingChores, r.str);
     r.mapInto(_lastCamera, r.ref<GameScene>, r.ref<GameAgent?>);
     r.mapInto(_lastCalledCamera, r.ref<GameScene>, r.ref<GameAgent?>);
-    r.mapInto(_layerHeld, r.ref<GameScene>, r.boolean);
+    r.mapInto(<GameScene, bool>{}, r.ref<GameScene>, r.boolean);
     render.drawn = r.boolean();
     if (r.boolean()) _files;
     final added = r.strs();

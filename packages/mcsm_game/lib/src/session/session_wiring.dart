@@ -181,6 +181,23 @@ extension _GameSessionWiring on GameSession {
         }
       }
     });
+    // The removal that takes a scene's "Chore" layer's last reference
+    // skips the render of the frame it happens in, however late in the
+    // frame and whatever camera the layer held (the skip counter =
+    // max(1, …)): Jesse's hit reaction in Ride B's snow golem fight names
+    // audio.scene, so its end leaves one frame undrawn and the golem's
+    // skeleton unmixed (formats/telltale/engine-api/scenes.md, "The Chore
+    // camera layer") [ORACLE2 ep202 Ride B].
+    runtime.engine.rootRemoved.add((inst) {
+      for (final sc in scenes.active) {
+        final scene = sc.name.toLowerCase();
+        if ((inst.data.hasAgentNamed(scene, maxDepth: 8) ||
+                GameSession._bindsAgent(inst, scene, 0)) &&
+            !choreLayer(sc)) {
+          render.hold(1);
+        }
+      }
+    });
     runtime.chorePlayed.add((_, inst) {
       for (final sc in [...scenes.active]) {
         final scene = sc.name.toLowerCase();

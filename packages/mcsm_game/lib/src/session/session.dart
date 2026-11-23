@@ -761,10 +761,6 @@ class GameSession implements SceneHooks {
         ({int live, GameAgent? sceneAgent, PropValue? value, GameAgent? camera})
       >{};
 
-  /// Each scene's "Chore" layer as of the last check, and whether the scene
-  /// camera then was the layer's.
-  final _layerHeld = <GameScene, bool>{};
-
   /// Every Lua state this session made, held weakly: a snapshot writes the
   /// objects of an older one something still holds (an input map's cached
   /// handler from the state a reset closed), and its reader makes that
