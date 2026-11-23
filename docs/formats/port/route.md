@@ -1,7 +1,7 @@
 # Route recordings (route.jsonl)
 
 A route is a run's input, frame by frame: replayed on the same build and slice with the same seed, it drives the game's own logic to the same state.
-`InputRecorder` writes it and `InputReplay` plays it (`packages/mcsm_game/lib/src/persist/recording.dart`); the player, `route_check`, `route_bench`, `route_audio`, the corpus and the snapshot shadow read it, and `packages/mcsm_game/tool/episode_probe.dart --record` writes probe routes.
+`InputRecorder` writes it and `InputReplay` plays it (`packages/mcsm_game/lib/src/persist/recording.dart`, on prismarine_replay's `RouteRecorder` and `RouteReader` with the format `mcsmRoute` 1); the player, `route_check`, `route_bench`, `route_audio`, the corpus and the snapshot shadow read it, and `packages/mcsm_game/tool/episode_probe.dart --record` writes probe routes.
 How routes are used is in [player](../../areas/player.md) "Recordings and replays" and [testing](../../areas/testing.md) "Routes and replays".
 
 ## Files

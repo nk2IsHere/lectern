@@ -1,7 +1,7 @@
 # State snapshots (.snap)
 
 A snapshot file holds the game sim's whole state between two frames of a recorded run, so a replay of that run's route can start there instead of at the beginning.
-`packages/mcsm_game/lib/src/persist/snapshot_file.dart` defines the file and `packages/mcsm_game/lib/src/persist/snapshot.dart` the body, on the object-graph codec of `prismarine_snap` (prismarine); the snapshot shadow (`apps/mcsm_shadow`), the player's sim (`apps/mcsm_player/lib/src/sim/sim_host.dart`) and `SnapshotReplay` (`packages/mcsm_game/lib/src/persist/snapshot_replay.dart`) write it, and the player and the route tools read it.
+The file is prismarine_replay's snapshot file with mcsm's format `gameSnapshots` (`packages/mcsm_game/lib/src/persist/snapshot_file.dart`), and `packages/mcsm_game/lib/src/persist/snapshot.dart` defines the body, on the object-graph codec of `prismarine_snap` (prismarine); the snapshot shadow (`apps/mcsm_shadow`), the player's sim (`apps/mcsm_player/lib/src/sim/sim_host.dart`) and `ReplaySnapshots` (`packages/mcsm_game/lib/src/persist/snapshot_replay.dart`) write it, and the player and the route tools read it.
 What a snapshot covers and who takes it when is in [runtime](../../areas/runtime.md) "Snapshots".
 
 ## Location and name
@@ -20,7 +20,7 @@ What a snapshot covers and who takes it when is in [runtime](../../areas/runtime
 | key | value |
 |---|---|
 | `format` | `mcsm.snapshot/1` |
-| `version` | `gameSnapshotVersion`, the body's format version (13) |
+| `version` | `gameSnapshotVersion`, the body's format version (15) |
 | `frames` | route frames played before the snapshot |
 | `time` | the game time (`runtime.time`) |
 | `frame` | the session's frame count |
@@ -61,5 +61,5 @@ In order:
 ## Schedule and pruning
 
 - A playing session takes a snapshot at the first frame after a scene opens (at most one per 20 s of game time) and every 180 s otherwise, on a frame held by RenderDelay when one comes within 30 s (`SnapshotSchedule`).
-- `MCSM_SNAPSHOT_EVERY=<s>` takes one every s seconds of game time and at scene opens at most that often, without waiting for a held frame.
+- `PRISMARINE_SNAPSHOT_EVERY=<s>` (or `MCSM_SNAPSHOT_EVERY`) takes one every s seconds of game time and at scene opens at most that often, without waiting for a held frame.
 - Pruning keeps every snapshot of the last 600 s of game time and, before that, the latest of each 300 s span.
