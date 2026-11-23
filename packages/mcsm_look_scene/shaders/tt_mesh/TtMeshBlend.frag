@@ -161,9 +161,9 @@ uniform sampler2D aux_map;
   }
 
   void Surface(inout MaterialInputs material) {
-    vec2 uv0 = GetUV0();
+    highp vec2 uv0 = GetUV0();
     vec4 ur = material_params.uv_rot;
-    vec2 uv = vec2(uv0.x * ur.x + uv0.y * ur.z, uv0.x * ur.y + uv0.y * ur.w) *
+    highp vec2 uv = vec2(uv0.x * ur.x + uv0.y * ur.z, uv0.x * ur.y + uv0.y * ur.w) *
                   material_params.uv_xform.xy + material_params.uv_xform.zw;
     vec4 d = texture(diffuse_map, uv);
     if (material_params.detail_move.w > 0.5) {

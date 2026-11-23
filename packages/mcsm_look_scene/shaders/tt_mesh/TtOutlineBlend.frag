@@ -74,9 +74,9 @@ uniform sampler2D tt_occlusion;
   // (ps `oC0.w = tex.a × v1.x`, v1.x = sVertexAlpha × COLOR0.w)
   // [ORACLE ep108 cs_slimeTNTTrap_1].
   void Surface(inout MaterialInputs material) {
-    vec2 uv0 = GetUV0();
+    highp vec2 uv0 = GetUV0();
     vec4 ur = material_params.uv_rot;
-    vec2 uv = vec2(uv0.x * ur.x + uv0.y * ur.z, uv0.x * ur.y + uv0.y * ur.w) *
+    highp vec2 uv = vec2(uv0.x * ur.x + uv0.y * ur.z, uv0.x * ur.y + uv0.y * ur.w) *
                   material_params.uv_xform.xy + material_params.uv_xform.zw;
     float a = texture(diffuse_map, uv).a * GetVertexColor().a * material_params.lm.z;
     if (material_params.outline_on.y > 0.5 && a <= material_params.lm.y) {
