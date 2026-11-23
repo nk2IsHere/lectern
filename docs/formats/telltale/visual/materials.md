@@ -53,9 +53,15 @@ Lighting, shadows and post effects are in [shading](shading.md), [shadows](shado
 | `<stem> - Alpha` | 1 | +0xa0 (0x69e350) | multiplies sVertexAlpha: Constant Alpha × Multiply when set (else 1) × instance Alpha (0x6a2470–0x6a248a) |
 | `<stem> - Alpha Ref` | −1 | +0xa4 (0x69e390) | ≥ 0 replaces the agent's Render Sorted Alpha Ref (0x6a1fb3) |
 | `<stem> - Glow Intensity` | −1 | +0xa8 (0x69e3d0) | ≥ 0 replaces the set's mGlowIntensity (0x6a1fd0) |
-| `<stem> - Light Intensity` | 1 | +0xbc (0x69e250) | multiplies all four channels of the diffuse constant (0x6a2211, 0x6a24d6–0x6a2558) |
+| `<stem> - Light Intensity` | 1 | +0xbc (0x69e250) | multiplies all four channels of the diffuse constant (0x6a2211, 0x6a24d6–0x6a2558) and the specular intensity (0x6a2378–0x6a2392) |
+| `<stem> - Light Intensity Diffuse` | 1 | +0xb0 (0x69e060) | multiplies all four channels of the diffuse constant, with Light Intensity (0x6a22b1, 0x6a237b) |
+| `<stem> - Light Intensity Specular` | 1 | +0xb4 (0x69e1a0) | multiplies the agent's Render Specular Intensity (+0x3ac) in the specular intensity: Light Intensity × (Render Specular Intensity × it) × mfReflectivity (0x6a22ce–0x6a22d6, 0x6a2386–0x6a238a) |
+| `<stem> - Light Color Specular` | white | +0xd8 (0x69e120) | multiplies the specular colour per channel (0x6a2261, 0x6a24e7–0x6a2590) |
 | `<stem> - Light Intensity Emissive` (slot 11) | 1 | +0xb8 (0x69e1e0) | sMaterialEmissiveIntensity = 2 × it |
 
+- The keys and their callbacks pair in 0x6a6100–0x6a65f7 (Light Intensity Diffuse → 0x69e060, Light Intensity Specular → 0x69e1a0, Light Color Diffuse → 0x69e0a0, Light Color Specular → 0x69e120); Light Color Diffuse and Light Color Specular default to the same colour (0xd893e4). [EXE 0x6a6100–0x6a65f7, 0x6980d1–0x698116]
+- Town Fair Hall's Lydia keys `skM1_lydia - Light Intensity` 0.8 and `- Light Intensity Diffuse` 0.9 in the scene: her draws' diffuse constant is 0.72 in all four channels (pixel c56 of her per-pixel-lit program). [ORACLE ep101 adv_townFairHall cs_kickedOut_1 14.8 s, apitrace]
+  Chores key Light Intensity Diffuse on the creeper's white flash, the Order medallions' glows, the command block's lights and the wither cube; scenes on dimmed tiles and props (Ep104 Soren Valley and the maze, Ep106's mansion, Ep107's construct). [LOCAL]
 - Ep101 uses them on the light volumes, the potion, the command block, the beacon beam, the stained-glass lights, the clouds' Alpha and the UI. [LOCAL]
   `obj_spotlightCone` keys color_FFFFFF Alpha Mode 8, Alpha 0.3 and Glow 1. [LOCAL]
   The tractor-beam cones key Glow 1 with Render Constant Alpha 0.1, so 0x4f6360 turns mode 0 into 1. [EXE 0x4f6360] [LOCAL]

@@ -237,7 +237,7 @@ Shadows and projector lights are in [shadows](shadows.md); glow, outline and the
 - A and B are the minimax fit of `x^(mSpecularPower/4)`; power 20 gives (1.136544, −0.136544).
 - The variant needs a slot light with specular intensity and a non-black, non-zero material term, and then lights per pixel.
 - FactorA, FactorB and ToonThreshold for a set's mSpecularPower are the minimax fit of x^(P/4) by sat(x·A + B)², run 0x668ce0 → 0x668ba0 → 0x668760 once when the material is built. [EXE 0x668ce0, 0x668ba0, 0x668760, 0x6a2588]
-- The material build takes colour = Render Specular Color × mSpecularColor and intensity = mfReflectivity × Render Specular Intensity. [EXE 0x6a2588, 0x6a2375, 0x668a20]
+- The material build takes colour = Render Specular Color × mSpecularColor × the diffuse texture instance's Light Color Specular and intensity = the instance's Light Intensity × (Render Specular Intensity × the instance's Light Intensity Specular) × mfReflectivity ([materials](materials.md) "Texture instance draw keys"). [EXE 0x6a2588, 0x6a2375, 0x668a20]
 - The variant needs a slot light with Light Intensity Specular > 1e-6 and a material not masked by zero intensity or a black specular colour. [EXE 0x9812c2, 0x6a2882]
 
 ## Environment maps (ENV_TEXTURE) [EXE 0x666d71]
