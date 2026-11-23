@@ -629,9 +629,11 @@ extension _RunnerPulled on FrameRunner {
         basesView,
       ));
     } else {
-      // The cull: the camera's planes (the builder's, frustumPlanes of
-      // BufferCamera's view-projection) and the instance count.
-      final planes = frustumPlanes(Float32List.sublistView(camera!, 0, 64));
+      // The cull: the camera's planes (the builder's, from the camera
+      // block's view-projection) and the instance count.
+      final planes = pulled!.layout.frustumPlanes(
+        Float32List.sublistView(camera!, 0, 64),
+      );
       final cull = ByteData(112);
       for (var i = 0; i < 24; i++) {
         cull.setFloat32(i * 4, planes[i], Endian.little);

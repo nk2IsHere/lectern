@@ -578,6 +578,7 @@ final slicePulledLayout = PulledLayout(
     'sTexCoordTransform3',
   ],
   cascadesBuffer: 'shadowCascades',
+  frustumPlanes: frustumPlanes,
 );
 
 /// The pulled passes over the cooked cache in [root], its programs from

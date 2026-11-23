@@ -205,6 +205,7 @@ class PulledLayout {
     required this.materialTexturePrefix,
     required this.uvTransforms,
     required this.cascadesBuffer,
+    required this.frustumPlanes,
   });
 
   /// The rows of the objects and of the batches, which the cooked
@@ -231,6 +232,11 @@ class PulledLayout {
 
   /// The frame buffer that holds the cascades of the key light's shadows.
   final String cascadesBuffer;
+
+  /// The six planes of a view as its builder culls with them: left, right,
+  /// bottom, top, near and far, each a unit normal and a distance, from the
+  /// view-projection matrix of 16 floats in the camera block.
+  final List<double> Function(List<double> viewProjection) frustumPlanes;
 
   /// The blocks that a pulled draw reads from its rows, not from its bucket.
   late final Set<String> rowBlocks = {
