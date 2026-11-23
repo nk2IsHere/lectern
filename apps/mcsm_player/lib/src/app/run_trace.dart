@@ -170,7 +170,7 @@ class RunTrace {
       ..key('pcm')
       ..integer(_pcmBytes() >> 20);
     // The Dart VM's old space, used and capacity, on an engine that gives
-    // them (mcsm12): its pages are kept until a compaction.
+    // them (prismarine1): its pages are kept until a compaction.
     if (prismarineOldSpaceSupported) {
       w
         ..key('old')

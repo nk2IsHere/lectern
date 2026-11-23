@@ -23,7 +23,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - S1's live slices in `$MCSM_DATA/converted/s1/slices/` (ep101–ep108, `adv_forestTreehouse`): the overlay files added and programs recooked at 952d20bf (2026-11-23). Each slice's `RESLICE_COMMAND.txt` names its commits; a slice from a main needs a player from that main.
 - D1 reference: `$MCSM_DATA/reference/d1/7b958611/`.
 - Regression corpus: every run has its baseline at 5a2c9fd2, after the exact additive slerp. Agents run no corpus. One big run follows the end of a phase of agents.
-- Engine release: mcsm11 (`third_party/flutter_engine/RELEASE` of the pinned prismarine). The next release (mcsm12: Dart old-space compaction at switch holds, patches dart/0003 and 0029, flutter_gpu G16; the player's code is in, dormant until the engine provides it) is done in prismarine (the owner, 2026-11-23).
+- Engine release: prismarine1 (`third_party/flutter_engine/RELEASE` of the pinned prismarine): mcsm11's patches plus the Dart old-space compaction at switch holds (dart/0003, 0029, flutter_gpu G16 and G17) and the prismarine names of the exports and flutter_gpu (0030, dart/0004). The player compacts at switch holds and writes the heap figures to the run trace on it.
 - CI: paused; the local gate is the only check. The gate starts a short macOS player test, so it waits while the owner plays.
 
 ## Decided follow-ups, done (2026-11-23)
