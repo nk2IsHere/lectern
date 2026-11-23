@@ -16,15 +16,8 @@
 #              only; profile and debug builds use the stock engine.
 #   MCSM_IMPELLERC  the patched engine's impellerc, when there is one (S2's
 #              shader bundles need it).
-#   PATH, PUB_CACHE  the Flutter SDK (3.47.7 stable) and pub cache of the
-#              machine, which prismarine's tools/toolchain/env.sh uses too:
-#              ~/.prismarine/flutter and ~/.prismarine/pub-cache, else the
-#              repo's data/flutter and data/pub-cache. MCSM_FLUTTER and
-#              PUB_CACHE_MCSM set them. Update the SDK with
-#              `$MCSM_FLUTTER/bin/flutter upgrade`.
-#   PRISMARINE_ENGINE_DIR  the engine directory of the machine,
-#              ~/.prismarine/engine, else $MCSM_DATA/engine.
-#   A folder that is a symbolic link is used under its real path.
+#   PATH, PUB_CACHE, PRISMARINE_ENGINE_DIR  the Flutter SDK (3.47.7), pub
+#              cache and engine directory of the machine, as below.
 mcsm_repo=${${(%):-%x}:A:h:h:h}
 if [[ -f $mcsm_repo/.env ]]; then
   set -a
@@ -33,6 +26,12 @@ if [[ -f $mcsm_repo/.env ]]; then
 fi
 : ${MCSM_DATA:=$mcsm_repo/data}
 [[ $MCSM_DATA == /* ]] || MCSM_DATA=$mcsm_repo/$MCSM_DATA
+# The Flutter SDK, pub cache and engine directory of the machine, which
+# prismarine's tools/toolchain/env.sh uses too. MCSM_FLUTTER and
+# PUB_CACHE_MCSM win when set, then ~/.prismarine/flutter, pub-cache and
+# engine, then the repo's data/flutter and data/pub-cache and
+# $MCSM_DATA/engine. A folder that is a link is used under its real path.
+# Update the SDK with `$MCSM_FLUTTER/bin/flutter upgrade`.
 if [[ -z $MCSM_FLUTTER ]]; then
   MCSM_FLUTTER=${PRISMARINE_FLUTTER:-$HOME/.prismarine/flutter}
   [[ -x $MCSM_FLUTTER/bin/flutter ]] || MCSM_FLUTTER=$mcsm_repo/data/flutter
