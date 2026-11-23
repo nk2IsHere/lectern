@@ -268,8 +268,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_assets"
-      ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
-      resolved-ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
+      ref: de230989350ae562f61c4519a3ead801464e2aae
+      resolved-ref: de230989350ae562f61c4519a3ead801464e2aae
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -277,8 +277,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_audio"
-      ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
-      resolved-ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
+      ref: de230989350ae562f61c4519a3ead801464e2aae
+      resolved-ref: de230989350ae562f61c4519a3ead801464e2aae
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -286,8 +286,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_cargo"
-      ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
-      resolved-ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
+      ref: de230989350ae562f61c4519a3ead801464e2aae
+      resolved-ref: de230989350ae562f61c4519a3ead801464e2aae
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -295,8 +295,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_frame"
-      ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
-      resolved-ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
+      ref: de230989350ae562f61c4519a3ead801464e2aae
+      resolved-ref: de230989350ae562f61c4519a3ead801464e2aae
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -304,8 +304,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_jobs"
-      ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
-      resolved-ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
+      ref: de230989350ae562f61c4519a3ead801464e2aae
+      resolved-ref: de230989350ae562f61c4519a3ead801464e2aae
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -313,8 +313,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_kept"
-      ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
-      resolved-ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
+      ref: de230989350ae562f61c4519a3ead801464e2aae
+      resolved-ref: de230989350ae562f61c4519a3ead801464e2aae
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -322,8 +322,8 @@ packages:
     dependency: transitive
     description:
       path: "tools/lint"
-      ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
-      resolved-ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
+      ref: de230989350ae562f61c4519a3ead801464e2aae
+      resolved-ref: de230989350ae562f61c4519a3ead801464e2aae
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -331,8 +331,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_lua"
-      ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
-      resolved-ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
+      ref: de230989350ae562f61c4519a3ead801464e2aae
+      resolved-ref: de230989350ae562f61c4519a3ead801464e2aae
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -340,8 +340,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_lua_native"
-      ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
-      resolved-ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
+      ref: de230989350ae562f61c4519a3ead801464e2aae
+      resolved-ref: de230989350ae562f61c4519a3ead801464e2aae
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -349,8 +349,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_math"
-      ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
-      resolved-ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
+      ref: de230989350ae562f61c4519a3ead801464e2aae
+      resolved-ref: de230989350ae562f61c4519a3ead801464e2aae
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -358,8 +358,8 @@ packages:
     dependency: transitive
     description:
       path: "tools/profiler"
-      ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
-      resolved-ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
+      ref: de230989350ae562f61c4519a3ead801464e2aae
+      resolved-ref: de230989350ae562f61c4519a3ead801464e2aae
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -367,8 +367,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_replay"
-      ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
-      resolved-ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
+      ref: de230989350ae562f61c4519a3ead801464e2aae
+      resolved-ref: de230989350ae562f61c4519a3ead801464e2aae
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -376,8 +376,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_shaders"
-      ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
-      resolved-ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
+      ref: de230989350ae562f61c4519a3ead801464e2aae
+      resolved-ref: de230989350ae562f61c4519a3ead801464e2aae
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -385,8 +385,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_snap"
-      ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
-      resolved-ref: ffddd2788a9f5a7b524b49e6d1ed8de3bc930002
+      ref: de230989350ae562f61c4519a3ead801464e2aae
+      resolved-ref: de230989350ae562f61c4519a3ead801464e2aae
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
