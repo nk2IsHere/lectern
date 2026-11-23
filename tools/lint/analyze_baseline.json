@@ -3,8 +3,7 @@
   "packages": {
     "apps/mcsm_player": {
       "flutter:close_sinks": 1,
-      "flutter:deprecated_member_use": 1,
-      "flutter:directives_ordering": 6,
+      "flutter:directives_ordering": 4,
       "flutter:unawaited_futures": 5,
       "flutter:unintended_html_in_doc_comment": 1
     },
@@ -41,7 +40,6 @@
       "dart:unintended_html_in_doc_comment": 1
     },
     "packages/mcsm_look_scene": {
-      "flutter:implementation_imports": 2,
       "flutter:unawaited_futures": 1
     },
     "packages/mcsm_lua": {
@@ -63,9 +61,6 @@
       "dart:prefer_final_locals": 1,
       "dart:unawaited_futures": 3,
       "dart:use_null_aware_elements": 1
-    },
-    "packages/mcsm_slice_scene": {
-      "flutter:directives_ordering": 2
     },
     "tools/oracle": {
       "dart:depend_on_referenced_packages": 1
