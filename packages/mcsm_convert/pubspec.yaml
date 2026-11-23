@@ -5,11 +5,16 @@ environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  prismarine_assets:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_assets
+      ref: a1009ccd2f6dbf31f7cd46b5ca9e714bb38d3dfe
   prismarine_math:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_math
-      ref: 3f1da055c877c53b4f8ff9dc9763142d72c059bd
+      ref: a1009ccd2f6dbf31f7cd46b5ca9e714bb38d3dfe
   mcsm_flow:
     path: ../mcsm_flow
   scene: 0.4.1

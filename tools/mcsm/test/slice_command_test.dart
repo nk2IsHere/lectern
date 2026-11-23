@@ -3,8 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:args/command_runner.dart';
-import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_tool/mcsm_tool.dart';
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:scene/scene.dart';
 import 'package:telltale/telltale.dart';
 import 'package:telltale/testing.dart';

@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:telltale/telltale.dart';
 
 /// Never write a GLB our own validator rejects.

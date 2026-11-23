@@ -1,11 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:telltale/telltale.dart';
-
-import 'bc.dart';
-import 'ktx2.dart';
-import 'png.dart';
 
 part 'texture_convert_v9.dart';
 

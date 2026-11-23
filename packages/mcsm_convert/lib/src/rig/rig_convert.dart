@@ -1,9 +1,8 @@
 import 'dart:typed_data';
 
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:telltale/telltale.dart';
 
-import '../gltf/gltf_builder.dart';
-import '../gltf/gltf_validate.dart';
 import '../mesh/mesh_convert.dart';
 import '../mesh/t3_mesh_convert.dart';
 import '../skeleton_nodes.dart';
@@ -80,7 +79,7 @@ Uint8List _convertRig(
   meshes,
   SymbolNames? names,
 ) {
-  final b = GltfBuilder();
+  final b = GltfBuilder(generator: 'mcsm_convert');
   final joints = addSkeletonNodes(b, skeleton, names);
   final skin = addD3dMeshSkin(b, skeleton, joints);
   final roots = [joints.first];

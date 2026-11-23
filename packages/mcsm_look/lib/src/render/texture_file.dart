@@ -27,7 +27,7 @@ Map<String, Object?>? sliceTextureInfo(String dir, String stem) {
 int _u32(Uint8List b, int at) =>
     ByteData.sublistView(b).getUint32(at, Endian.little);
 
-/// A KTX2 file as S2's textures are written (mcsm_convert's encodeKtx2).
+/// A KTX2 file as S2's textures are written (prismarine_assets' encodeKtx2).
 class Ktx2 {
   Ktx2._(this._bytes, this.info);
 

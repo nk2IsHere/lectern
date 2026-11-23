@@ -1,9 +1,9 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:telltale/telltale.dart';
 
-import '../gltf/gltf_builder.dart';
 import '../skeleton_nodes.dart';
 import 'mesh_convert.dart';
 import 't3_material_keys.dart';
@@ -24,7 +24,7 @@ Uint8List convertT3Mesh(
   SymbolNames? names,
   int? Function(MetaPropertySet material)? blendMode,
 }) {
-  final b = GltfBuilder();
+  final b = GltfBuilder(generator: 'mcsm_convert');
   final added = addT3Mesh(
     b,
     mesh,

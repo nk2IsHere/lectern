@@ -1,10 +1,9 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:telltale/telltale.dart';
 
-import '../gltf/gltf_builder.dart';
-import '../gltf/mat4.dart';
 import '../skeleton_nodes.dart';
 
 class TextureBinding {
@@ -168,7 +167,7 @@ Uint8List convertD3dMesh(
   TextureBinding? Function(int textureCrc)? textures,
   SymbolNames? names,
 }) {
-  final b = GltfBuilder();
+  final b = GltfBuilder(generator: 'mcsm_convert');
   final added = addD3dMesh(
     b,
     mesh,

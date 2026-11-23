@@ -1,9 +1,9 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:telltale/telltale.dart';
 
-import '../gltf/gltf_builder.dart';
 import '../skeleton_nodes.dart';
 import 'bone_adjust.dart';
 
@@ -52,7 +52,7 @@ ConvertedAnimation convertAnimation(
   String? skeletonName,
   SymbolNames? names,
 }) {
-  final b = GltfBuilder();
+  final b = GltfBuilder(generator: 'mcsm_convert');
   final joints = skeleton.joints;
   final adj = [for (final j in joints) BoneAdjust.of(j)];
   final nodes = addSkeletonNodes(b, skeleton, names);

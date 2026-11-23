@@ -7,6 +7,7 @@ import 'package:fmod_bank/fmod_bank.dart' show FevBank, StringTable;
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_look/mcsm_look.dart'
     show materialExtension, materialRecord, withSliceMaterials;
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:scene/scene.dart';
 import 'package:telltale/telltale.dart';
 

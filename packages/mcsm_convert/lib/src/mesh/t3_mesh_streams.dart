@@ -1,8 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:telltale/telltale.dart';
-
-import '../gltf/gltf_builder.dart';
 
 /// The mesh in a glb that holds an S2 mesh's buffers as stored.
 String meshStreamsName(String mesh) => '$mesh streams';
@@ -39,7 +38,9 @@ String meshStreamAttribute(String semantic, int set) =>
 /// stored attributes, so viewers never draw it. What the renderer needs beyond
 /// that rides as plain values in the primitives' and the mesh's extras.
 Uint8List withMeshStreams(Uint8List? glb, T3Mesh mesh) {
-  final b = glb == null ? GltfBuilder() : GltfBuilder.fromGlb(glb);
+  final b = glb == null
+      ? GltfBuilder(generator: 'mcsm_convert')
+      : GltfBuilder.fromGlb(glb);
   final indexViews = [
     for (final ib in mesh.indices) b.addView(_le16(ib), target: 34963),
   ];

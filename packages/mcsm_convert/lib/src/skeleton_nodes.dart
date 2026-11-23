@@ -1,6 +1,5 @@
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:telltale/telltale.dart';
-
-import 'gltf/gltf_builder.dart';
 
 /// glTF node name for a joint symbol; mesh skins and animation clips must agree.
 String jointName(int symbol, SymbolNames? names) =>

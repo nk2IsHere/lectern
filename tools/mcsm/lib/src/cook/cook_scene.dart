@@ -2,11 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'cook_geometry.dart';
-import 'cook_textures.dart';
 
 /// The meshes a scene's agents list (`telltale.agent` components' mesh
 /// lists name `<stem>.d3dmesh`; the slice has `meshes/<stem>.glb`).
@@ -121,6 +120,7 @@ bool cookFresh(String slice, String out) {
     textures,
     out,
     layersKey: 'mcsm.layers',
+    writer: 'mcsm_convert',
   );
   for (final a in arrays) {
     for (final s in a.layers) {

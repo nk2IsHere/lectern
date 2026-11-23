@@ -13,7 +13,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:mcsm_convert/mcsm_convert.dart' show readGlb;
+import 'package:prismarine_assets/prismarine_assets.dart' show readGlb;
 import 'package:mcsm_enlighten/mcsm_enlighten.dart';
 
 void main(List<String> args) {

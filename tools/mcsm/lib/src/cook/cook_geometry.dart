@@ -1,10 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
-
-import 'geometry_pools.dart';
 
 /// Where a mesh's editable form is: a GLB and, for a rig's GLB (several
 /// meshes and a skin), the glTF mesh's name; null takes the GLB's own
@@ -26,7 +24,7 @@ typedef MeshSource = ({String path, String? mesh});
   String outDir,
   List<String> skipped,
 ) {
-  final pools = GeometryPools();
+  final pools = GeometryPools(generator: 'mcsm_convert');
   final batches = <String, List<CookedBatch>>{};
   final read = <String, ({Map<String, Object?> json, Uint8List bin})>{};
   final stems = meshes.keys.toList()..sort();

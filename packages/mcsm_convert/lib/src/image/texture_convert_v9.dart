@@ -120,6 +120,7 @@ Uint8List _ktx2(TextureInfo t, {int mipFiles = 0}) {
       for (final MapEntry(:key, :value) in sidecar.entries)
         if (!_structural.contains(key)) 'telltale.$key': jsonEncode(value),
     },
+    writer: 'mcsm_convert',
   );
 }
 

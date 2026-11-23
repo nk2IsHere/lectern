@@ -2,6 +2,7 @@
 library;
 
 import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:telltale/telltale.dart';
 import 'package:test/test.dart';
 

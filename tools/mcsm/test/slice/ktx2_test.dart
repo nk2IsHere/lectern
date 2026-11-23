@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:test/test.dart';
 
 void main() {
