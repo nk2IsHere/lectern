@@ -64,7 +64,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - mcsm pins only a prismarine commit that is in prismarine's `main`. `prismarine.sh check` fails unless the pin is in the `main` of the mapped source and pub resolved the tree to it, without a link. The land gate runs it.
 - `tools/lint` depends on `prismarine_lint`, the lints in prismarine's `tools/lint`, at the same pin. `dart tools/lint/lint.dart <lint>` runs one of them with mcsm's settings ([testing](testing.md) "Code checks").
 - `tools/profiler` depends on `prismarine_profiler`, the heap and allocation profiler in prismarine's `tools/profiler`, at the same pin. `dart tools/profiler/profiler.dart <tool>` runs one of its tools and `tools/profiler/observe.sh` runs its `observe.sh` ([perf](perf.md) "Code").
-- The heavy-job and measure locks of a machine are prismarine's `tools/machine/heavy.sh` and `measure.sh`, shared by both repositories. The coordinator's `heavy.sh` and `measure.sh` call them. The Wine and VM locks stay in mcsm.
+- The heavy-job and measure locks of a machine are prismarine's private `machine/heavy.sh` and `measure.sh`, shared by both repositories. The coordinator's `heavy.sh` and `measure.sh` call them. The Wine and VM locks stay in mcsm.
 
 ### Machines
 
