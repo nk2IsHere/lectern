@@ -194,13 +194,17 @@ case ${1:-} in
     host=${2:?usage: prismarine.sh ship <host> <bare repo dir>}
     dir=${3:?usage: prismarine.sh ship <host> <bare repo dir>}
     pin=$(sha)
-    if ssh -o BatchMode=yes "$host" "git -C '$dir' cat-file -e '$pin^{commit}'" 2>/dev/null; then exit 0; fi
+    # Cargo fetches the branches and HEAD of the repo, pub any commit. Each
+    # pin gets a branch, and HEAD points to the last one shipped.
+    head="git -C '$dir' symbolic-ref HEAD refs/heads/pins/$pin"
+    if ssh -o BatchMode=yes "$host" "git -C '$dir' rev-parse -q --verify 'refs/heads/pins/$pin' >/dev/null && $head" 2>/dev/null; then exit 0; fi
     src=$("$0" source)
     [[ -n $src ]] || { echo "prismarine.sh: no source for $url here (prismarine.sh map <source>)" >&2; exit 1; }
     ssh -o BatchMode=yes "$host" "[ -d '$dir' ] || git init -q --bare '$dir'"
     git -C "$src" cat-file -e "$pin^{commit}" 2>/dev/null ||
       { echo "prismarine.sh: $src has no commit $pin" >&2; exit 1; }
-    git -C "$src" push -q "$host:$dir" "$pin:refs/pins/$pin"
+    git -C "$src" push -q "$host:$dir" "$pin:refs/pins/$pin" "$pin:refs/heads/pins/$pin"
+    ssh -o BatchMode=yes "$host" "$head"
     ;;
   *)
     usage
