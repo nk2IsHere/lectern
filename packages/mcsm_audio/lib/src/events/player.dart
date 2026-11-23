@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:mcsm_pcm/mcsm_pcm.dart';
+import 'package:prismarine_audio/prismarine_audio.dart';
 
 import '../mixer/snapshot.dart';
 import 'instance.dart';

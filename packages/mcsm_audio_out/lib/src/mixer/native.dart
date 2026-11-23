@@ -1,6 +1,7 @@
-/// The native mixer's entry points (native/mixer, a Rust `cdylib` the
-/// package's build hook builds with cargo).
-@ffi.DefaultAsset('package:mcsm_audio_out/src/mixer/native.dart')
+/// The native mixer's entry points. The library is prismarine_audio_out's
+/// asset, which its build hook builds from native/mixer through the hooks
+/// section of the pubspecs.
+@ffi.DefaultAsset('package:prismarine_audio_out/src/native.dart')
 library;
 
 import 'dart:ffi' as ffi;

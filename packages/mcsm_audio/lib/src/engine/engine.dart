@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_pcm/mcsm_pcm.dart';
+import 'package:prismarine_audio/prismarine_audio.dart';
 
 import '../events/instance.dart';
 import '../events/model.dart';

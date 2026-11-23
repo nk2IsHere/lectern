@@ -1,23 +1,22 @@
 // The sim's audio preload: what the game's own preload signals reach — DlgPreload's and
 // ScenePreload's node chains, played chores and their nested chores — and the
 // scene's sound modules are asked of the process-wide decoded-audio cache
-// (mcsm_audio_out PcmCache), which decodes them on native threads. The render
+// (prismarine_audio_out's PcmCache), which decodes them on native threads. The render
 // isolate then finds them decoded. A change of the shown 3D scene is the
 // cache's scene change.
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:mcsm_audio_out/mcsm_audio_out.dart' show PcmCache;
 import 'package:mcsm_chore/mcsm_chore.dart' show ResourceData, ResourceKind;
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
 
 /// The decoded-audio cache's budget in real time (bytes): 256 MB holds what
 /// a scene of Ep203's route wants (the voice lines ahead and their music);
 /// the cache's own default, 512 MB, filled to it, a sixth of a 16 GB
-/// machine's memory. `MCSM_PCM_BUDGET=<MB>` sets another.
-final realTimePcmBudget =
-    (int.tryParse(Platform.environment['MCSM_PCM_BUDGET'] ?? '') ?? 256) << 20;
+/// machine's memory. `PRISMARINE_PCM_BUDGET=<MB>` sets another.
+final realTimePcmBudget = PcmCache.budgetFromEnvironment(256 << 20);
 
 class SimAudioPreload {
   SimAudioPreload(this.game, SliceAudio audio, {required this.sceneChanged})

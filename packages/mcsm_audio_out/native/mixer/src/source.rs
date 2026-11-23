@@ -15,8 +15,8 @@ use std::sync::OnceLock;
 
 use basedrop::{Collector, Handle, Shared};
 
-use mcsm_audio_out::decode::cache::{Held, FAILED, READY};
-use mcsm_audio_out::decode::stream::Stream;
+use prismarine_audio_out::decode::cache::{Held, FAILED, READY};
+use prismarine_audio_out::decode::stream::Stream;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {

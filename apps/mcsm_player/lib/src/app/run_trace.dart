@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'package:flutter_gpu/gpu.dart'
     show GpuMemory, mcsmHeap, mcsmOldSpaceSupported;
-import 'package:mcsm_audio_out/mcsm_audio_out.dart' show PcmCache;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
+import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
 import 'package:prismarine_loop/prismarine_loop.dart';
 
 import 'debug/profiler.dart' show physFootprint;

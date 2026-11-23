@@ -8,15 +8,11 @@ import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart'
-    show
-        AudioOutput,
-        NativeAudioEngine,
-        PcmCache,
-        RemoteAudioSink,
-        SliceSamples;
+    show AudioOutput, NativeAudioEngine, RemoteAudioSink, SliceSamples;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
+import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
 import 'package:prismarine_jobs/prismarine_jobs.dart' show threadHasFrameRole;
 import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_snap/prismarine_snap.dart' show SnapRegistry;

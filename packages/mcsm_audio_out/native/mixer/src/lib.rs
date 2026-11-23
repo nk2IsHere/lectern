@@ -36,9 +36,9 @@ use crossbeam_queue::ArrayQueue;
 use crossbeam_utils::CachePadded;
 
 use engine::{Cmd, Core, Shared, Stat};
-use mcsm_audio_out::decode::cache::{Held, READY};
-use mcsm_audio_out::decode::stream::Stream;
-use mcsm_audio_out::device;
+use prismarine_audio_out::decode::cache::{Held, READY};
+use prismarine_audio_out::decode::stream::Stream;
+use prismarine_audio_out::device;
 use source::{Kind, Src, SrcRef};
 
 /// Debug builds: the system allocator, checked (a render that allocates or

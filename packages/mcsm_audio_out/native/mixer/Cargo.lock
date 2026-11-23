@@ -340,19 +340,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dae608c151f68243f2b000364e1f7b186d9c29845f7d2d85bd31b9ad77ad552b"
 
 [[package]]
-name = "mcsm_audio_out"
-version = "0.1.0"
-dependencies = [
- "cc",
- "cpal",
- "crossbeam-utils",
- "libc",
- "libm",
- "rtrb",
- "windows-sys",
-]
-
-[[package]]
 name = "mcsm_mixer"
 version = "0.1.0"
 dependencies = [
@@ -361,7 +348,7 @@ dependencies = [
  "crossbeam-queue",
  "crossbeam-utils",
  "libm",
- "mcsm_audio_out",
+ "prismarine_audio_out",
  "rtrb",
 ]
 
@@ -549,6 +536,19 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
+
+[[package]]
+name = "prismarine_audio_out"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "cpal",
+ "crossbeam-utils",
+ "libc",
+ "libm",
+ "rtrb",
+ "windows-sys",
+]
 
 [[package]]
 name = "proc-macro-crate"

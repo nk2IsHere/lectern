@@ -1,11 +1,7 @@
 import 'dart:io';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
-
-import 'decode/async.dart';
-import 'decode/cache.dart';
-import 'decode/decode.dart';
-import 'decode/stream.dart';
+import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
 /// A slice's decoded audio, cached: bank waveforms (`<bank dir>/<file>`) and
 /// voice lines (`<slice>/audio/voice/<file>`). A file that won't decode is

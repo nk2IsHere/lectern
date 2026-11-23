@@ -3,9 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
-import 'decode/cache.dart';
-import 'render_isolate.dart';
 import 'samples.dart';
 
 /// The Dart mixer of a slice on a [RenderIsolate]: an [AudioEngine] that

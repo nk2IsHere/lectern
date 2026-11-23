@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:mcsm_pcm/mcsm_pcm.dart';
+import 'package:prismarine_audio/prismarine_audio.dart';
 
 /// Reads [source] at a fractional frame position with linear interpolation
 /// (FMOD's default resampler) into stereo frames; mono plays dual-mono. A

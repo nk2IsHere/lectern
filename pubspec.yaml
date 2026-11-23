@@ -9,7 +9,6 @@ workspace:
   - packages/mcsm_chore
   - packages/mcsm_runtime
   - packages/mcsm_audio
-  - packages/mcsm_pcm
   - packages/mcsm_look
   - packages/mcsm_lua
   - packages/mcsm_lua_native

@@ -5,8 +5,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
 final slice = mcsmPath('converted/s1/slices/adv_forestTreehouse');
 

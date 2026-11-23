@@ -3,16 +3,18 @@ name = "mcsm_mixer"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "mcsm_audio_out's native library: the audio mixer (docs/superpowers/specs/2026-10-16-native-mixer-design.md), linked with the output library of native/out"
+description = "mcsm_audio_out's native library: the audio mixer (docs/superpowers/specs/2026-10-16-native-mixer-design.md), linked with prismarine_audio_out's output library"
 
 [lib]
 name = "mcsm_mixer"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# The decoders, the decoded-audio cache, streams and the output device. Its C
-# functions are exported from this library too.
-mcsm_audio_out = { path = "../out" }
+# The decoders, the decoded-audio cache, streams and the output device, from
+# prismarine at the pinned commit of the pubspecs (tools/toolchain/
+# prismarine.sh pin moves both). Its C functions are exported from this
+# library too.
+prismarine_audio_out = { git = "https://prismarine.invalid/prismarine.git", rev = "8df899f67fec03a18fefd41d4ac6ac4a90bf2a76" }
 # A bounded lock-free queue that never allocates after creation: the
 # commands from any isolate (many producers) and the render thread's
 # outgoing records.

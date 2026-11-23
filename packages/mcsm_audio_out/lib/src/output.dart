@@ -4,11 +4,9 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
-import 'decode/cache.dart';
 import 'mixer/native_engine.dart';
-import 'push_stream.dart';
-import 'render_isolate.dart';
 import 'slice_render.dart';
 
 /// Real-time output: a [RenderIsolate] kept [lead] seconds ahead of a

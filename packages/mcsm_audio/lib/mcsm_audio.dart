@@ -2,7 +2,7 @@
 /// bridge.
 library;
 
-export 'package:mcsm_pcm/mcsm_pcm.dart';
+export 'package:prismarine_audio/prismarine_audio.dart';
 
 export 'src/bridge/bridge.dart';
 export 'src/engine/clock.dart';

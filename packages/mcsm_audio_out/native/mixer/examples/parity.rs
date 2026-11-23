@@ -8,8 +8,8 @@ use std::collections::HashMap;
 use std::ffi::CString;
 use std::sync::Mutex;
 
-use mcsm_audio_out::decode::{cache, codec::Pcm};
 use mcsm_mixer::*;
+use prismarine_audio_out::decode::{cache, codec::Pcm};
 
 /// path → (decoded f32 file, channels, rate), from the session's pcm.tsv.
 static PCM: Mutex<Option<HashMap<String, (String, i32, i32)>>> = Mutex::new(None);
