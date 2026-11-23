@@ -21,6 +21,8 @@ usage() {
 prismarine.sh <command>
   url                  prints the git URL of the pin
   sha                  prints the pinned commit
+  check                fails unless the pinned commit is in the main branch of
+                       the source and pub resolved this tree to it
   pin <commit>         sets the pinned commit in every pubspec
   link <checkout>      points every resolution at a local prismarine checkout
                        (pubspec_overrides.yaml)
@@ -73,6 +75,7 @@ case ${1:-} in
           p=${p%/}
           printf '  %s:\n    path: %s\n' "${p##*/}" "$p"
         done
+        printf '  prismarine_lint:\n    path: %s\n' "$src/tools/lint"
       } >"$d/pubspec_overrides.yaml"
       echo "$d/pubspec_overrides.yaml"
     done
@@ -82,6 +85,39 @@ case ${1:-} in
       f=$d/pubspec_overrides.yaml
       if [[ -f $f ]] && grep -q 'prismarine.sh link' "$f"; then rm "$f" && echo "removed $f"; fi
     done
+    ;;
+  check)
+    pin=$(sha)
+    src=$("$0" source)
+    [[ -n $src ]] || { echo "prismarine.sh check: no source for $url here (prismarine.sh map <source>)" >&2; exit 1; }
+    if [[ -d $src ]]; then
+      git=(git -C "$src")
+    else
+      # A remote source is read through a bare clone without blobs.
+      tmp=$(mktemp -d)
+      trap 'rm -rf "$tmp"' EXIT
+      git clone -q --bare --filter=blob:none "$src" "$tmp" ||
+        { echo "prismarine.sh check: cannot clone $src" >&2; exit 1; }
+      git=(git -C "$tmp")
+    fi
+    "${git[@]}" cat-file -e "$pin^{commit}" 2>/dev/null ||
+      { echo "prismarine.sh check: the pin $pin is not a commit of $src" >&2; exit 1; }
+    "${git[@]}" merge-base --is-ancestor "$pin" refs/heads/main ||
+      { echo "prismarine.sh check: the pin $pin is not in the main branch of $src. Land it in prismarine first" >&2; exit 1; }
+    roots | while read -r d; do
+      if [[ -f $d/pubspec_overrides.yaml ]] && grep -q 'prismarine.sh link' "$d/pubspec_overrides.yaml"; then
+        echo "prismarine.sh check: $d/pubspec_overrides.yaml points to a local checkout. Run prismarine.sh unlink and pub get" >&2
+        exit 1
+      fi
+    done || exit 1
+    cfg=.dart_tool/package_config.json
+    [[ -f $cfg ]] || { echo "prismarine.sh check: no $cfg. Run dart pub get at the root" >&2; exit 1; }
+    # Pub keeps a git dependency in a checkout whose directory ends in the commit.
+    for p in prismarine_kept prismarine_lint; do
+      grep -A1 "\"name\": \"$p\"" "$cfg" | grep -q "rootUri\": \"file://.*-$pin/" ||
+        { echo "prismarine.sh check: $cfg does not resolve $p to the pin $pin. Run dart pub get at the root" >&2; exit 1; }
+    done
+    echo "prismarine.sh check: the pin $pin is in main of $src and resolved"
     ;;
   map)
     git config --global "url.${2:?usage: prismarine.sh map <source>}.insteadOf" "$url"
