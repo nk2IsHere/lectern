@@ -13,28 +13,34 @@ import 'dart:developer';
 import 'dart:io';
 
 import 'package:flutter/scheduler.dart';
-// ignore: implementation_imports
-import 'package:flutter_scene/src/render/frame_transients.dart'
-    show rendererSubmissions;
 
-void installGpuPassLog(String path) {
+/// Opens the log at [path] and writes an `F` line at each display frame.
+/// Returns the function to call with each command buffer's submission id as
+/// it is submitted. [skip] holds the file names of the submission tracker,
+/// whose stack frames are passed over.
+void Function(int id) installGpuPassLog(
+  String path, {
+  List<String> skip = const [],
+}) {
   // Written line by line (a capture exits without a last frame callback).
   final out = File(path).openSync(mode: FileMode.write);
-  rendererSubmissions.debugOnSubmit = (id) {
-    out.writeStringSync('S $id ${Timeline.now} ${_pass(StackTrace.current)}\n');
-  };
   SchedulerBinding.instance.addPersistentFrameCallback((_) {
     out.writeStringSync('F ${Timeline.now}\n');
   });
+  return (id) {
+    out.writeStringSync(
+      'S $id ${Timeline.now} ${_pass(StackTrace.current, skip)}\n',
+    );
+  };
 }
 
 final _frame = RegExp(r'#\d+\s+(\S+)\s+\((\S+?)(?::\d+(?::\d+)?)?\)');
 
-/// The first frame outside the tracker, this file and the SDK.
-String _pass(StackTrace st) {
+/// The first frame outside [skip], this file and the SDK.
+String _pass(StackTrace st, List<String> skip) {
   for (final m in _frame.allMatches(st.toString())) {
     final fn = m.group(1)!, file = m.group(2)!;
-    if (file.contains('frame_transients.dart') ||
+    if (skip.any(file.contains) ||
         file.contains('gpu_pass_log.dart') ||
         file.startsWith('dart:')) {
       continue;

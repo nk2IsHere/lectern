@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_scene/fscene.dart' show mipJobThreadRole;
+// ignore: implementation_imports
+import 'package:flutter_scene/src/render/frame_transients.dart'
+    show rendererSubmissions;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show onMissingGlb;
 import 'package:prismarine_jobs/prismarine_jobs.dart'
     show lowerThreadQos, restoreThreadQos;
@@ -58,7 +61,12 @@ Future<void> main(List<String> argv) async {
     }
   }
   final passLog = Platform.environment['MCSM_GPU_PASS_LOG'];
-  if (passLog != null && passLog.isNotEmpty) installGpuPassLog(passLog);
+  if (passLog != null && passLog.isNotEmpty) {
+    rendererSubmissions.debugOnSubmit = installGpuPassLog(
+      passLog,
+      skip: const ['frame_transients.dart'],
+    );
+  }
   // A file the slice names but lacks (data the game never shipped) is
   // drawn as the exe does and named in the log, never an error.
   FileAssetBundle.onMissing = (m) => log('warning: $m');
