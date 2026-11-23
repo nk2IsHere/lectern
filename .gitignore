@@ -9,3 +9,6 @@ node_modules/
 .claude/
 private/
 pubspec_overrides.yaml
+
+# Cargo patches that tools/toolchain/prismarine.sh link writes.
+/packages/*/native/*/.cargo/

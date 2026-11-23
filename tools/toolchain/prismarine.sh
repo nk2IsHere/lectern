@@ -2,15 +2,14 @@
 # prismarine.sh <command> handles the pin of prismarine in this tree. Run it
 # without a command for the list of commands.
 #
-# The pubspecs give the URL below with no account in it. Each machine maps it
-# to a real repository with git's url.<source>.insteadOf, set once by `map`.
-# A Mac maps it to the local prismarine repository, a machine with access to
-# the private GitHub repository maps it to that. A container maps it to a
-# bare repo that `ship` fills.
+# The pubspecs and Cargo.toml files give the URL below with no account in it.
+# Each machine maps it to a real repository with git's url.<source>.insteadOf,
+# set once by `map`: the local prismarine repository on a Mac, the private
+# GitHub repository elsewhere, a bare repo that `ship` fills in a container.
 #
-# With `link`, pub resolves prismarine from the checkout and rewrites the
-# tracked pubspec.lock files with its local paths. Run `unlink` and pub get
-# before a commit.
+# With `link`, pub and cargo resolve prismarine from the checkout and rewrite
+# the tracked lock files. Run `unlink`, pub get and a cargo build before a
+# commit.
 set -euo pipefail
 url=https://prismarine.invalid/prismarine.git
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -23,9 +22,9 @@ prismarine.sh <command>
   sha                  prints the pinned commit
   check                fails unless the pinned commit is in the main branch of
                        the source and pub resolved this tree to it
-  pin <commit>         sets the pinned commit in every pubspec
+  pin <commit>         sets the pinned commit in every pubspec and Cargo.toml
   link <checkout>      points every resolution at a local prismarine checkout
-                       (pubspec_overrides.yaml)
+                       (pubspec_overrides.yaml, .cargo/config.toml)
   unlink               removes those overrides
   map <source>         maps the URL to <source> in the global git config
   source               prints the source that the URL maps to on this machine
@@ -36,6 +35,12 @@ EOF
 
 # The tracked pubspecs that hold a prismarine dependency.
 pinned() { git grep -l "url: $url" -- '*pubspec.yaml'; }
+
+# The tracked Cargo.toml files that hold a prismarine dependency.
+crates() { git grep -l "git = \"$url\"" -- '*Cargo.toml' || true; }
+
+# The prismarine crates that the Cargo.toml file $1 depends on.
+crate_names() { awk -v u="git = \"$url\"" 'index($0, u) && $2 == "=" { print $1 }' "$1"; }
 
 # The directories that resolve on their own, the workspace root included.
 roots() {
@@ -48,9 +53,12 @@ roots() {
 
 sha() {
   local s
-  s=$(pinned | xargs sed -n 's/^ *ref: \([0-9a-f]\{40\}\)$/\1/p' | sort -u)
+  s=$({
+    pinned | xargs sed -n 's/^ *ref: \([0-9a-f]\{40\}\)$/\1/p'
+    crates | while read -r f; do sed -n 's/.*git = "[^"]*", rev = "\([0-9a-f]\{40\}\)".*/\1/p' "$f"; done
+  } | sort -u)
   if [[ $(wc -l <<<"$s") -ne 1 || -z $s ]]; then
-    echo "prismarine.sh: the pubspecs pin different commits: $(tr '\n' ' ' <<<"$s")" >&2
+    echo "prismarine.sh: the pubspecs and Cargo.toml files pin different commits: $(tr '\n' ' ' <<<"$s")" >&2
     exit 1
   fi
   echo "$s"
@@ -62,6 +70,11 @@ case ${1:-} in
   pin)
     [[ ${2:-} =~ ^[0-9a-f]{40}$ ]] || { echo "usage: prismarine.sh pin <40-digit commit>" >&2; exit 2; }
     pinned | xargs perl -0pi -e "s{(url: \Q$url\E\n *path: [^\n]+\n *ref: )[0-9a-f]{40}}{\${1}$2}g"
+    crates | while read -r f; do
+      perl -pi -e "s{(git = \"\Q$url\E\", rev = \")[0-9a-f]{40}}{\${1}$2}g" "$f"
+      # Cargo resolves the moved dependency again and keeps the other versions.
+      cargo fetch -q --manifest-path "$f"
+    done
     echo "prismarine.sh: pinned $2; run dart pub get at the root and flutter pub get in packages/mcsm_look_scene" >&2
     ;;
   link)
@@ -86,11 +99,30 @@ case ${1:-} in
       } >"$d/pubspec_overrides.yaml"
       echo "$d/pubspec_overrides.yaml"
     done
+    crates | while read -r f; do
+      d=$(dirname "$f")/.cargo
+      mkdir -p "$d"
+      {
+        echo "# Written by tools/toolchain/prismarine.sh link. Remove with unlink."
+        echo "[patch.\"$url\"]"
+        crate_names "$f" | while read -r n; do
+          printf '%s = { path = "%s" }\n' "$n" "$src/packages/$n/native"
+        done
+      } >"$d/config.toml"
+      echo "$d/config.toml"
+    done
     ;;
   unlink)
     roots | while read -r d; do
       f=$d/pubspec_overrides.yaml
       if [[ -f $f ]] && grep -q 'prismarine.sh link' "$f"; then rm "$f" && echo "removed $f"; fi
+    done
+    crates | while read -r c; do
+      f=$(dirname "$c")/.cargo/config.toml
+      if [[ -f $f ]] && grep -q 'prismarine.sh link' "$f"; then
+        rm "$f" && rmdir "$(dirname "$f")" 2>/dev/null
+        echo "removed $f"
+      fi
     done
     ;;
   check)
