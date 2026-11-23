@@ -590,7 +590,7 @@ class _PlayerAppState extends State<PlayerApp>
   /// macOS mouse-look: the pointer held, the game's cursor from the mouse's
   /// own movement (no host elsewhere: today's warps).
   late final _look = MouseLook(
-    Platform.isMacOS ? MacMouseLookHost.find() : null,
+    Platform.isMacOS ? MacMouseLookHost.find('McsmMouseLook') : null,
   );
 
   /// The pointer left the render area since its last event there.

@@ -26,9 +26,9 @@ final _msgSendLetGo = objcLib
 class MacMouseLookHost implements MouseLookHost {
   MacMouseLookHost._(this._class);
 
-  /// The runner's class, or null (a runner built before it).
-  static MacMouseLookHost? find() {
-    final c = objcClass(cString('McsmMouseLook'));
+  /// The runner's class [className], or null (a runner built before it).
+  static MacMouseLookHost? find(String className) {
+    final c = objcClass(cString(className));
     return c == nullptr ? null : MacMouseLookHost._(c);
   }
 

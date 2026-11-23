@@ -11,7 +11,8 @@
 // Pure Dart (no Flutter types): the decisions and the arithmetic are unit
 // tested with a fake host.
 
-import 'pointer_travel.dart' show TravelArea;
+/// The render area in view points (the game's screen in the window).
+typedef LookArea = ({double left, double top, double width, double height});
 
 /// The runner's side (macOS MainFlutterWindow.swift, McsmMouseLook).
 abstract interface class MouseLookHost {
@@ -83,7 +84,7 @@ class MouseLookCursor {
   void take(
     double sumX,
     double sumY,
-    TravelArea area,
+    LookArea area,
     double pixelRatio, {
     bool event = false,
   }) {
@@ -174,7 +175,7 @@ class MouseLook {
   }
 
   /// Takes the host's sums into the cursor (held only).
-  void read(TravelArea area, double pixelRatio, {bool event = false}) {
+  void read(LookArea area, double pixelRatio, {bool event = false}) {
     final h = _host;
     if (!_held || h == null) return;
     cursor.take(h.sumX, h.sumY, area, pixelRatio, event: event);
