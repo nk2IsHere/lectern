@@ -14,11 +14,12 @@ import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 import '../mem_log.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
+import 'plan_trace.dart';
 
 /// The UI side of the build isolate (the frame plans built off the UI
 /// isolate, over a replica of the game kept in step with the UI's).
 class BuildIsolate {
-  BuildIsolate._(this._isolate, this._send, this._ports, this._post);
+  BuildIsolate._(this._isolate, this._send, this._ports, this._post, this._log);
 
   /// Spawns the build isolate over [slice]: its log lines go to [log]; the
   /// ops its replica owes the sim (touches, log lines) and the pose
@@ -59,13 +60,14 @@ class BuildIsolate {
       }
     });
     final port = await ready.future;
-    return b = BuildIsolate._(isolate, port, [replies, errors], post);
+    return b = BuildIsolate._(isolate, port, [replies, errors], post, log);
   }
 
   final Isolate _isolate;
   final SendPort _send;
   final List<ReceivePort> _ports;
   final void Function(InputOp op) _post;
+  final void Function(String) _log;
   final _reader = PlanReader();
   int _ids = 0;
   final _builds = <int, Completer<BuiltPlan>>{};
@@ -120,7 +122,9 @@ class BuildIsolate {
         // Read now, in arrival order: each message may name objects the
         // next ones refer to.
         final sw = Stopwatch()..start();
+        final recvAt = PlanTrace.on ? PlanTrace.now : 0;
         final read = message == null ? null : _reader.read(message);
+        if (PlanTrace.on) _log('plan-recv $id $recvAt ${PlanTrace.now}');
         final c = _builds.remove(id);
         if (error != null) {
           c?.completeError(StateError(error));
@@ -143,7 +147,9 @@ class BuildIsolate {
           ),
         );
       case ('warmed', final int id, final PlanMessage? m, final String? e):
+        final recvAt = PlanTrace.on ? PlanTrace.now : 0;
         final draws = m == null ? null : _reader.read(m).$2;
+        if (PlanTrace.on) _log('warm-recv $id $recvAt ${PlanTrace.now}');
         final c = _warms.remove(id);
         if (e != null) {
           c?.completeError(StateError(e));
@@ -176,6 +182,9 @@ class BuildIsolate {
     final sw = Stopwatch()..start();
     _send.send(('snap', _slim(f)));
     forwardMs += sw.elapsedMicroseconds / 1000;
+    if (PlanTrace.on && sw.elapsedMicroseconds > 1000) {
+      _log('snap-fwd ${f.frame} ${PlanTrace.now} ${sw.elapsedMicroseconds}');
+    }
   }
 
   /// The UI no longer reads any plan before message [message] (the render
@@ -212,6 +221,7 @@ class BuildIsolate {
     if (_failed case final f?) return Future.error(StateError(f));
     final id = ++_ids;
     final c = _builds[id] = Completer<BuiltPlan>();
+    if (PlanTrace.on) _log('plan-ask $id ${PlanTrace.now}');
     _send.send(('build', id, (step, aspect, window)));
     return c.future;
   }
@@ -293,11 +303,15 @@ class BuildIsolate {
     }
 
     final mem = MemLog('build');
+    final trace = PlanTrace.open();
     final port = ReceivePort();
     reply.send(('ready', port.sendPort));
     await for (final msg in port) {
+      final start = trace == null ? 0 : PlanTrace.now;
+      var kind = 'other';
       switch (msg) {
         case ('snap', final FrameSnapshot f):
+          kind = 'snap';
           view.apply(f);
           reply.send(('applied', f.frame, takeOps()));
         case ('draw', final DrawFrame d):
@@ -315,11 +329,14 @@ class BuildIsolate {
         ):
           // The UI's frame waits on this: in the frame's role, as the sim.
           raiseThreadQos();
+          kind = 'build';
           final sw = Stopwatch()..start();
           try {
             final b = maker.make(step, aspect, window);
             final buildMs = sw.elapsedMicroseconds / 1000;
+            final built = trace == null ? 0 : PlanTrace.now;
             final m = writer.write(b.plan, b.potential);
+            final encoded = trace == null ? 0 : PlanTrace.now;
             reply.send((
               'built',
               id,
@@ -332,6 +349,7 @@ class BuildIsolate {
               },
               null,
             ));
+            trace?.build(id, start, built, encoded, PlanTrace.now);
           } catch (e, st) {
             reply.send((
               'built',
@@ -350,6 +368,7 @@ class BuildIsolate {
             ));
           }
         case ('ahead', final int id, final String scene, final double budget):
+          kind = 'ahead';
           final sw = Stopwatch()..start();
           try {
             final (draws, done, computes) = maker.warmNext(scene, budget);
@@ -369,6 +388,7 @@ class BuildIsolate {
           }
           if (ops.isNotEmpty) reply.send(('applied', view.frame, takeOps()));
         case ('warm', final int id, final String scene):
+          kind = 'warm';
           try {
             final draws = maker.sceneDraws(scene);
             reply.send(('warmed', id, writer.write(null, draws), null));
@@ -377,6 +397,7 @@ class BuildIsolate {
           }
           if (ops.isNotEmpty) reply.send(('applied', view.frame, takeOps()));
       }
+      trace?.message(kind, start);
     }
   }
 }
