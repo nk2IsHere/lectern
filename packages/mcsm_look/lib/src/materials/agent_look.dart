@@ -358,20 +358,13 @@ class TextureRenderKeys {
 }
 
 /// A diffuse texture instance's draw keys (AgentLook.textureInstance), as
-/// the instance stores them (texture instance +0x68, +0xa0, +0xa4, +0xa8,
-/// +0xbc, +0xb0, +0xb4, +0xd8) and the mesh draw builder reads them
-/// (formats/telltale/visual/materials.md "Texture instance draw keys"):
-/// - [alphaMode] ≥ 0 replaces the set's mAlphaMode;
-/// - [alpha] multiplies sVertexAlpha, the glow mask's included;
-/// - [alphaRef] ≥ 0 replaces the agent's Render Sorted Alpha Ref;
-/// - [glow] ≥ 0 replaces the set's mGlowIntensity;
-/// - [lightIntensity] multiplies the diffuse colour, all four channels, and
-///   the specular intensity;
-/// - [lightIntensityDiffuse] multiplies the diffuse colour, all four
-///   channels;
-/// - [lightIntensitySpecular] multiplies the specular intensity;
-/// - [specularR], [specularG], [specularB] (`- Light Color Specular`)
-///   multiply the specular colour.
+/// the mesh draw builder reads them (formats/telltale/visual/materials.md
+/// "Texture instance draw keys"): [alphaMode] ≥ 0 replaces the set's
+/// mAlphaMode; [alpha] multiplies sVertexAlpha; [alphaRef] ≥ 0 replaces the
+/// agent's Render Sorted Alpha Ref; [glow] ≥ 0 replaces the set's
+/// mGlowIntensity; [lightIntensity] × [lightIntensityDiffuse] scale the
+/// diffuse colour's four channels; [lightIntensity] × [lightIntensitySpecular]
+/// and the specular rgb (Light Color Specular) scale the specular.
 class TextureInstanceKeys {
   const TextureInstanceKeys({
     this.alphaMode = -1,
