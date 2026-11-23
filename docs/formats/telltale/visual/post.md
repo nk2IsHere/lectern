@@ -151,6 +151,11 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
 - That the Glow pass (0x4824b0 → 0x4820e0) submits glow-0 emissive materials is inferred from those variants and the footage, where the treehouse torch heads (`obj_torchA_glows`) glow white with a warm halo. [EXE 0x4824b0, 0x4820e0] [INF]
 - In the treehouse the only constant-glow material is the sun (0.25). [LOCAL]
 - SceneGlow's mask draws blend with D3DBLENDOP_MAX, set up over 0x987920–0x987bd7. [EXE 0x987920, 0x987bd7]
+- The mask is the alpha of the depth prepass's target, written after the prepass's opaque draws; GlowPrepare reads it as its G.
+  In Town Fair Hall's `cs_kickedOut_1` frame the spotlight cone (`obj_spotlightCone`, 16 vertices, 6 triangles) draws there with CULL_NONE, Z test on, Z write off, colour mask alpha only, SRC ONE, DEST ONE, BLENDOP MAX, and a = c7.x × (c9.z × the vertex colour's alpha) × texture alpha with c9.z 0.3, the cone's vertex alpha, so where its front and back faces both pass the mask holds 0.3, not their sum.
+  [ORACLE ep101 adv_townFairHall cs_kickedOut_1 14.83 s apitrace, `$MCSM_DATA/evidence/s1open3/hall/`]
+- That cone's glow is most of the hall's back wall: with the mask at 0.3 the wall's glow adds about half its lightmapped colour, at 0.51 it adds about twice.
+  [ORACLE ep101 adv_townFairHall cs_kickedOut_1] [LOCAL plan replay]
 
 ### Chain [EXE]
 
