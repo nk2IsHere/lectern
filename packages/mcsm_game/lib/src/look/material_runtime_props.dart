@@ -143,7 +143,13 @@ class MaterialRuntimeProps {
           .run(_headsJob(root, part), priority: priority, label: 'mesh heads')
           .then((heads) {
             for (var i = 0; i < part.length; i++) {
-              if (heads[i] case final h?) _assets.seedHead(part[i], h);
+              if (heads[i] case final h?) {
+                final bones = h.remove('bones')! as List;
+                runtime.slice.seedMeshBones(part[i], {
+                  for (final b in bones) b as String,
+                });
+                _assets.seedHead(part[i], h);
+              }
             }
           }, onError: (Object _) {})
           .whenComplete(() {
@@ -237,7 +243,8 @@ class MaterialRuntimeProps {
       : Future.wait(_loading.toList()).then((_) {}, onError: (Object _) {});
 
   /// The worker's half of [prefetchOnWorkers] (static: it must not capture
-  /// the runtime): each mesh's head cut to what the material reads take.
+  /// the runtime): each mesh's head cut to what the material reads take,
+  /// with its bone list.
   static List<Map<String, Object?>?> Function() _headsJob(
     String root,
     List<String> stems,
@@ -261,6 +268,14 @@ class MaterialRuntimeProps {
                     },
               ],
               'materials': ?json['materials'],
+              // Its bone list, as SliceIndex.meshJoints reads it.
+              'bones': [
+                for (final m
+                    in (json['meshes'] as List? ?? const []).cast<Map>())
+                  for (final b
+                      in ((m['extras'] as Map?)?['bones'] as List?) ?? const [])
+                    if (b is String) b,
+              ],
             };
           }(),
       ];

@@ -48,6 +48,12 @@ extension SliceIndexMeshJoints on SliceIndex {
     return out;
   }
 
+  /// [stem]'s bone list as a worker read it from the mesh's head (a
+  /// scene's mesh heads read ahead of its add), so the first poses of the
+  /// scene's agents read no head on the sim ([_meshBones] reads the same).
+  void seedMeshBones(String stem, Set<String> bones) =>
+      _meshBoneSets[lowerName(stem)] ??= bones;
+
   static String _jointSymbol(String name) =>
       _hex16.hasMatch(name) ? name : symbolOf(name);
 
