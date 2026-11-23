@@ -35,6 +35,7 @@ void main() {
     });
   }
   otherTests();
+  exactScaleTests();
 }
 
 void mixRounds() {
@@ -202,3 +203,30 @@ void otherTests() {
     }
   });
 }
+
+/// The exes' slerp from the identity at a weight (both exes' engines): a
+/// rotation within 1e-6 of the identity lerps, so a tiny rotation whose w
+/// rounds to 1 keeps its size at weight 1 and goes at weight 0, where the
+/// axis-angle form dropped it at every weight.
+void exactScaleTests() {
+  test('exact additive weights: the slerp formula, a lerp near identity', () {
+    jointSlerpExact = true;
+    addTearDown(() => jointSlerpExact = false);
+    JointValue tiny() =>
+        JointValue(Quaternion(-0.0002336, 0, 0, 1), Vector3.zero());
+    final ops = const JointOps();
+    final one = ops.scaleAdditive(tiny(), 1).rotation;
+    expect([one.x, one.w], [_r32(-0.0002336), 1.0]);
+    final none = ops.scaleAdditive(tiny(), 0).rotation;
+    expect([none.x, none.y, none.z, none.w], [0.0, 0.0, 0.0, 1.0]);
+    final half = ops.scaleAdditive(tiny(), 0.5).rotation;
+    expect(half.x, _r32(_r32(-0.0002336) * 0.5));
+    // A large rotation: sin(wθ)/sin θ of a 90° turn at a third.
+    final q = Quaternion(0, sqrt1_2, 0, sqrt1_2);
+    final third = ops.scaleAdditive(JointValue(q, Vector3.zero()), 1 / 3);
+    expect(third.rotation.y, closeTo(sin(pi / 12), 1e-7));
+    expect(third.rotation.w, closeTo(cos(pi / 12), 1e-7));
+  });
+}
+
+double _r32(double x) => (Float32List(1)..[0] = x)[0];

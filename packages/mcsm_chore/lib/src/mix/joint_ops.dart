@@ -362,12 +362,8 @@ class JointOps extends MixOps<JointValue> {
     final rx = neg ? -q.x : q.x, ry = neg ? -q.y : q.y;
     final rz = neg ? -q.z : q.z, rw = neg ? -q.w : q.w;
     if (jointSlerpExact) {
-      final c = rw > 1.0 ? 1.0 : rw;
-      final theta = libm.acos(c);
-      final s = math.sqrt(1 - c * c);
-      if (s < 1e-7) return out..setValues(rx, ry, rz, rw);
-      final a = libm.sin((1 - w) * theta) / s;
-      final b = libm.sin(w * theta) / s;
+      slerpScales(rw, w);
+      final a = slerpScale[0], b = slerpScale[1];
       return out..setValues(rx * b, ry * b, rz * b, a + rw * b);
     }
     // rw.clamp(-1.0, 1.0) without the call: double.clamp compares through
@@ -386,4 +382,27 @@ class JointOps extends MixOps<JointValue> {
   }
 
   static final _axis = Vector3.zero();
+
+  /// The exes' slerp from the identity to r (r.w = [rw] ≥ 0, the dot
+  /// product) at [w], into [slerpScale]: the identity's and r's shares,
+  /// sin((1 − w)θ)/sin θ and sin(wθ)/sin θ with θ = acos(rw), or a lerp's
+  /// 1 − w and w within 1e-6 of the identity, so a tiny rotation keeps its
+  /// size and a weight of 0 gives the identity (formats/telltale/
+  /// chore-values.md "Additive weights"). Kept doubles (perf: a record per
+  /// joint).
+  static void slerpScales(double rw, double w) {
+    final k = slerpScale;
+    if (!(1 - rw > 1e-6)) {
+      k[0] = 1 - w;
+      k[1] = w;
+      return;
+    }
+    final theta = libm.acos(rw);
+    final s = libm.sin(theta);
+    k[0] = libm.sin((1 - w) * theta) / s;
+    k[1] = libm.sin(w * theta) / s;
+  }
+
+  /// [slerpScales]' identity and rotation shares.
+  static final slerpScale = Float64List(2);
 }
