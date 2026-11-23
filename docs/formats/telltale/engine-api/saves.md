@@ -50,6 +50,7 @@ The render-skip counter, the script helpers around resources, symbols and animat
 - The controller goes into the agent's own AnimationManager (0x61f790 on agent+0x50), linked with the Mover (0x95fae0 with flags −1).
   The loop argument sets flag 0x40 and b5 sets flag 0x8000000; then it plays (0x5fc2d0).
   This is the same path as an animation-valued base layer, so the clip poses the agent.
+- The controller dies with its agent: `ui_action_arrowCurved.anm` played on `ui_action_arrowLeft` and paused at 0 is the arrow's one controller, and after the switch to Forest Chasm closes `ui_action.scene` and adds it again, the new `ui_action_arrowLeft` has none. [ORACLE ep104 Soren Valley → Forest Chasm, `data/evidence/corpusdbg/exe-arrow-dies`]
 - `PlayAnimation("Maya", "skM1_action_mayaLaunchesFireworks.anm", 20000)`, paused and set to 0, 1, 2 and 3 s, moves AgentGetWorldPos of her `root`, `pelvis` and `spine1` along the clip.
   [ORACLE ep104 SorenCourtyard104Destroyed]
 - There Maya stands off screen (the clip's identity `absoluteNode` puts her at the origin), and her joints above `spine1` read as the rest pose, so the exe seems to update an unseen skeleton only in part. [INF]

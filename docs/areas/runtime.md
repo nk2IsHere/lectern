@@ -53,6 +53,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 - An animation names its bones and the exe plays it on whatever skeleton plays it, by bone name ([animation](../formats/telltale/visual/animation.md) "Animation → bone transforms"); the slice converts a clip per (animation, skeleton) for the skeletons its walk finds ([pipeline](pipeline.md) "Slicing").
 - When an agent plays an animation the slice converted only for other skeletons, the chore engine takes the copy whose rig held the most of the agent's bones the animation moves and retargets it (`retargetClip`, `SliceIndex._retargetedClip`): each pose-layer translation key goes back to the animation's stored value through the copy's bone rule and out through the agent's; rotations and the additive layer carry over; a copy from Petra's rig to Jesse's equals his own conversion within 1e-6.
 - A copy whose rig lacked bones the agent has is logged as `clip <anm> for <skeleton> lacks <n> bones`; those bones stay with the layers below.
+- S1's crafting placements are such clips in the live slices (converted for `skM1_zombie107` only): GameApp.exe poses Jesse with `skM1_craftingMiddle.chore` played by "default" on him, his right wrist rising 0.45 m and reaching 0.8 m forward of his root mid-chore ([ORACLE ep107 Lab Underground], `data/evidence/corpusdbg/exe-craft-place`).
 
 ### The session
 
