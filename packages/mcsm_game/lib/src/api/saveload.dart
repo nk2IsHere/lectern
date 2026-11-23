@@ -302,7 +302,7 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
   // or more per save in an episode's late scenes).
   final byCrc = <int, String>{};
   for (final k in entries.keys) {
-    byCrc.putIfAbsent(symbolOfLua(k), () => k);
+    byCrc.putIfAbsent(symbolOfName(k), () => k);
   }
   // The job over every runtime-created set: saveable, with own
   // keys, and not just a "Runtime: Visible" equal to the start visibility;
@@ -321,7 +321,7 @@ void saveGameToBundle(LuaContext ctx, String bundle) {
       }
     }
     final name = runtimeSetName(s, set);
-    final crc = symbolOfLua(name);
+    final crc = symbolOfName(name);
     if (byCrc.remove(crc) case final oldKey?) {
       _release(entries.remove(oldKey));
     }
@@ -357,10 +357,10 @@ void restoreSaveGame(GameSession s, String bundle, SaveGame save) {
   final entries = s.resources.bundles[bundle] ?? const {};
   final byCrc = <int, PropSet>{};
   for (final e in entries.entries) {
-    byCrc.putIfAbsent(symbolOfLua(e.key), () => e.value);
+    byCrc.putIfAbsent(symbolOfName(e.key), () => e.value);
   }
   for (final MapEntry(key: name, value: setName) in save.runtimeSets.entries) {
-    final src = byCrc[symbolOfLua(name)];
+    final src = byCrc[symbolOfName(name)];
     if (src == null) {
       s.log('ScriptError: LoadGame: $bundle has no $name');
       continue;

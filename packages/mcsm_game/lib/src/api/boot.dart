@@ -224,7 +224,7 @@ void bindBootApi(LuaContext ctx) {
     L.setTop(0);
     final entries = s.resources.bundles[bundle.toLowerCase()];
     final set = entries?.entries
-        .where((e) => symbolOfLua(e.key) == key)
+        .where((e) => symbolOfName(e.key) == key)
         .firstOrNull
         ?.value;
     L.push(set == null ? null : ctx.propSetTable(set));

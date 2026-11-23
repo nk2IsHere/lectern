@@ -66,6 +66,13 @@ int crcContinue(int crc, String s) {
 /// The Symbol of a Lua byte string.
 int symbolOfLua(String s) => crcContinue(0, s);
 
+/// [symbolOfLua] of a name looked up again and again (a save bundle's
+/// entry names, hashed per entry at every save and every
+/// `BundleGetResource`), kept by name: a string's hash is kept in the
+/// string, its CRC was made anew per byte each time.
+int symbolOfName(String s) => _nameSymbols[s] ??= crcContinue(0, s);
+final _nameSymbols = <String, int>{};
+
 /// [v] as 16 lowercase hex digits.
 String hex64(int v) =>
     (v >>> 32).toRadixString(16).padLeft(8, '0') +
