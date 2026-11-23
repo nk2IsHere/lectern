@@ -36,7 +36,7 @@ final class _FirstUses {
   int draw(
     DrawPlan d,
     gpu.RenderPipeline pipeline,
-    GpuMesh? mesh,
+    RenderMesh? mesh,
     Stopwatch clock,
   ) {
     _draws++;

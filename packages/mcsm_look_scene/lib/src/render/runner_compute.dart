@@ -174,7 +174,7 @@ extension _RunnerCompute on FrameRunner {
   /// at the call made a context for every dispatch).
   _ComputeSetup _computeSetupOf(String id) {
     final shader = assets.shader(id);
-    final info = assets.index.shaders[id]!;
+    final info = assets.shaderRecord(id)!;
     final sw = Stopwatch()..start();
     final p = _computePipelines[id] ??= gpu.gpuContext.createComputePipeline(
       shader,

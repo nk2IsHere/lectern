@@ -320,11 +320,10 @@ extension _RunnerPulled on FrameRunner {
       // A blended draw's place in the pass is the picture: it keeps its
       // record, after the pulled buckets (opaque draws test depth equal).
       DrawMeshGeometry() when d.state.blends.any((b) => b.enabled) => 'blended',
-      DrawMeshGeometry() when !p.shaders.index.shaders.containsKey(d.vertex) =>
+      DrawMeshGeometry() when !p.shaders.hasShader(d.vertex) =>
         'no pulled vertex',
       DrawMeshGeometry()
-          when d.pixel != null &&
-              !p.shaders.index.shaders.containsKey(d.pixel) =>
+          when d.pixel != null && !p.shaders.hasShader(d.pixel!) =>
         'no pulled pixel',
       DrawMeshGeometry()
           when _pulledOnly != null &&
@@ -365,7 +364,7 @@ extension _RunnerPulled on FrameRunner {
     }
     // Every material input the pulled pixel stage declares needs a cooked
     // array (a swapped or another scene's texture may have none).
-    final pixel = d.pixel == null ? null : p.shaders.index.shaders[d.pixel];
+    final pixel = d.pixel == null ? null : p.shaders.shaderRecord(d.pixel!);
     for (final t in pixel?.textures ?? const <TextureSlot>[]) {
       if (t.name.startsWith('Sampler_sMaterialInput') &&
           !arrays.containsKey(t.name)) {
@@ -805,7 +804,7 @@ extension _RunnerPulled on FrameRunner {
     final views = _stageViews;
     final clusters = views[0]!, instances = views[1]!;
     final objects = views[2]!, materials = views[3]!;
-    final info = p.shaders.index.shaders[id]!;
+    final info = p.shaders.shaderRecord(id)!;
     // By index, the storage names listed once per stage (perf: an iterator
     // per walk, three walks per bucket a frame).
     final blocks = info.blocks;

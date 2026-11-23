@@ -66,7 +66,7 @@ extension RunnerRelease on FrameRunner {
     return pipelines;
   }
 
-  /// The scenes asking now, a bit each (Assets.owners).
+  /// The scenes asking now, a bit each (RenderAssets.owners).
   set owners(int m) {
     assets.owners = m;
     pulled?._scenes.owners = m;
@@ -109,7 +109,7 @@ extension RunnerRelease on FrameRunner {
 }
 
 /// The pipelines made for a scene the game has not opened yet (while
-/// Assets.tag names it) and used by nothing else since: given back with
+/// RenderAssets.tag names it) and used by nothing else since: given back with
 /// the scene's prediction (RunnerRelease.forgetCooked), as its textures
 /// and meshes are.
 final class _PipelineTags {

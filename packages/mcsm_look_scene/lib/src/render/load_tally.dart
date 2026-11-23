@@ -17,7 +17,7 @@ final class LoadTally {
   /// The phase loads count under now: 0 record, 1 prepare, 2 warm.
   int phase = 0;
 
-  /// Sets [phase] from Assets.phase's name.
+  /// Sets [phase] from RenderAssets.phase's name.
   void phaseNamed(String name) =>
       phase = name == 'prepare' ? 1 : (name == 'warm' ? 2 : 0);
 

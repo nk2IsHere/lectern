@@ -80,7 +80,7 @@ extension _SwitchWarm on RenderHost {
       if (draws.isEmpty) return;
       count += draws.length;
       // Their files read while the chunks before are made ready.
-      runner.assets.readAhead(draws);
+      assets.readAhead(draws);
       ready = ready.then((_) async {
         try {
           await runner.prepare(draws);
@@ -114,7 +114,7 @@ extension _SwitchWarm on RenderHost {
       _once('scene warm-up failed: $e\n$st');
     }
     await ready;
-    runner.assets.forgetAhead();
+    assets.forgetAhead();
     final ms = sw.elapsedMicroseconds / 1000;
     onTiming?.call('load.warm', ms);
     String f(double v) => v.toStringAsFixed(1);

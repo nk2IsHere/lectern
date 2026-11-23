@@ -161,9 +161,7 @@ extension RunnerWarm on FrameRunner {
     if (!_Warm.on) return;
     final want = [
       for (final id in ids)
-        if (!_computeSetups.containsKey(id) &&
-            assets.index.shaders.containsKey(id))
-          id,
+        if (!_computeSetups.containsKey(id) && assets.hasShader(id)) id,
     ];
     if (want.isEmpty) return;
     await assets.loadShaders(want);
@@ -259,9 +257,9 @@ extension RunnerWarm on FrameRunner {
     final g = d.geometry;
     if (p == null || g is! DrawMeshGeometry) return null;
     if (_warm.shapesOf(d.vertex, pulled: true) == null) return null;
-    final shaders = p.shaders.index.shaders;
-    if (!shaders.containsKey(d.vertex)) return null;
-    if (d.pixel case final px? when !shaders.containsKey(px)) return null;
+    final shaders = p.shaders;
+    if (!shaders.hasShader(d.vertex)) return null;
+    if (d.pixel case final px? when !shaders.hasShader(px)) return null;
     await p.shaders.loadShaders([d.vertex, ?d.pixel]);
     await p.readAhead(
       g.mesh,

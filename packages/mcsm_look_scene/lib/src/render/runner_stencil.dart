@@ -18,8 +18,7 @@ extension _RunnerStencil on FrameRunner {
   /// The copy's shaders when the slice has them (a slice cut before them
   /// reads a stand-in, runner_resources.dart).
   List<String> get _stencilCopyShaders =>
-      assets.index.shaders.containsKey(stencilCopyVertex) &&
-          assets.index.shaders.containsKey(stencilCopyPixel)
+      assets.hasShader(stencilCopyVertex) && assets.hasShader(stencilCopyPixel)
       ? const [stencilCopyVertex, stencilCopyPixel]
       : const [];
 
@@ -41,7 +40,7 @@ extension _RunnerStencil on FrameRunner {
     var reads = _stencilReaders[shader];
     if (reads == null) {
       reads = const [];
-      final info = assets.index.shaders[shader];
+      final info = assets.shaderRecord(shader);
       if (info != null) {
         for (final t in info.textures) {
           if (t.type.startsWith('utexture2D')) reads = [...reads!, t.name];
@@ -61,7 +60,7 @@ extension _RunnerStencil on FrameRunner {
   /// Before dispatch [c]: the stencil copies of the depth targets it reads
   /// through a uint view, when their stencil changed since the last copy.
   void _stencilCompute(gpu.CommandBuffer cb, DispatchPlan c, UniformRing host) {
-    final info = assets.index.shaders[c.shader];
+    final info = assets.shaderRecord(c.shader);
     if (info == null) return;
     for (final t in info.textures) {
       if (!t.type.startsWith('utexture2D')) continue;

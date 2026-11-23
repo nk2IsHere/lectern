@@ -69,7 +69,7 @@ final class _DrawFixed {
     ];
   }
 
-  static gpu.BufferView? _indexView(DrawGeometry g, GpuMesh? mesh) {
+  static gpu.BufferView? _indexView(DrawGeometry g, RenderMesh? mesh) {
     if (g is! DrawMeshGeometry || mesh == null) return null;
     final ib = mesh.indexBuffers[g.ibuffer];
     return g.indirect != null

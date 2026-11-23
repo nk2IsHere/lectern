@@ -12,10 +12,10 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:vector_math/vector_math.dart';
 
-import 'assets.dart';
 import 'gpu_state.dart';
 import 'load_tally.dart';
 import 'loose_map.dart';
+import 'render_assets.dart';
 import 'uniform_ring.dart';
 
 part 'runner_cascades.dart';
@@ -56,7 +56,7 @@ class FrameRunner {
     assets.onOwners = _pipelinesOwned;
   }
 
-  final Assets assets;
+  final RenderAssets assets;
 
   /// Problems worth a log line.
   void Function(String)? warn;
@@ -214,7 +214,7 @@ class FrameRunner {
     List<_DrawCache> draws,
   ) async {
     await assets.loadShaders(shaders);
-    await assets.loadPngTextures(pngs);
+    await assets.loadTextures(pngs);
     _shadersLoaded.addAll(shaders);
     _stencilShadersLoaded = true;
     for (final c in passes) {
@@ -453,13 +453,11 @@ class FrameRunner {
         for (final r in plan.passes.whereType<RenderPassPlan>())
           if (_pulledPasses.contains(r.name))
             for (final d in r.allDraws)
-              if (p.shaders.index.shaders.containsKey(d.vertex)) d.vertex,
+              if (p.shaders.hasShader(d.vertex)) d.vertex,
         for (final r in plan.passes.whereType<RenderPassPlan>())
           if (_pulledPasses.contains(r.name))
             for (final d in r.allDraws)
-              if (d.pixel case final px?
-                  when p.shaders.index.shaders.containsKey(px))
-                px,
+              if (d.pixel case final px? when p.shaders.hasShader(px)) px,
       });
     }
     final record = Stopwatch()..start();
@@ -657,8 +655,8 @@ class FrameRunner {
   /// The pixel stage of depth-only draw [d]: the depth-clamp one when its
   /// vertex stage asks for it and the slice has it, else the empty one.
   String _depthOnly(DrawPlan d) =>
-      (assets.index.shaders[d.vertex]?.depthClamp ?? false) &&
-          assets.index.shaders.containsKey(depthClampPixel)
+      (assets.shaderRecord(d.vertex)?.depthClamp ?? false) &&
+          assets.hasShader(depthClampPixel)
       ? depthClampPixel
       : nullPixel;
 
@@ -708,14 +706,14 @@ class FrameRunner {
   ]) {
     gpu.VertexLayout layout;
     List<gpu.DeviceBuffer> slots = const [];
-    GpuMesh? mesh;
+    RenderMesh? mesh;
     Uint8List? inlineVertices;
     // The pipeline's key: the shaders and what feeds the vertex stage (the
     // mesh and the registers fed from frame buffers, or the inline layout).
     final Object key;
     if (g is DrawMeshGeometry) {
       mesh = assets.mesh(g.mesh);
-      final info = assets.index.shaders[d.vertex]!;
+      final info = assets.shaderRecord(d.vertex)!;
       final at = _clock.elapsedMicroseconds;
       (layout, slots) = mesh.layoutFor(d.vertex, info, skip: g.streams.keys);
       final streams = g.streams.isEmpty ? '' : g.streams.keys.join(',');
@@ -739,7 +737,7 @@ class FrameRunner {
             g.stride,
             registers,
           )] ??= _inlinePacked(
-            assets.index.shaders[d.vertex]!,
+            assets.shaderRecord(d.vertex)!,
             g,
             dropped,
           );
@@ -806,7 +804,7 @@ class FrameRunner {
     if (c is! _StageInputs ||
         !identical(c.runner, this) ||
         !(identical(c.id, id) || c.id == id)) {
-      c = _StageInputs(this, id, assets.index.shaders[id]!, res);
+      c = _StageInputs(this, id, assets.shaderRecord(id)!, res);
       res.runnerState = c;
     }
     final info = c.info;
@@ -985,7 +983,7 @@ typedef _DrawSetup = ({
   gpu.Shader vs,
   gpu.Shader? fs,
   gpu.RenderPipeline pipeline,
-  GpuMesh? mesh,
+  RenderMesh? mesh,
   List<gpu.DeviceBuffer> slots,
   Uint8List? inlineVertices,
 });

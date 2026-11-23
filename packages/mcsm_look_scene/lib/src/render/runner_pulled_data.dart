@@ -7,17 +7,12 @@ part of 'frame_runner.dart';
 /// cache of a slice (`<slice>/cooked`: `shaders/`, and per scene its pools,
 /// texture arrays and `cooked.json`), loaded on first use.
 class Pulled {
-  Pulled(this.root)
-    : shaders = Assets(
-        root,
-        ShaderIndex.load(root) ??
-            (throw StateError('no cooked shaders in $root')),
-      );
+  Pulled(this.root, this.shaders);
 
   final String root;
 
   /// The pulled programs (`<root>/shaders`).
-  final Assets shaders;
+  final RenderAssets shaders;
 
   /// Cooked scene by directory name, read on first use; let go once no
   /// open scene asked for it since a close and no draw holds it.
@@ -90,7 +85,7 @@ class Pulled {
       '$root/$name',
       jsonDecode(File('$root/$name/cooked.json').readAsStringSync())
           as Map<String, Object?>,
-      shaders.index,
+      shaders,
     );
     final list = s.scene.meshes[stem];
     final b = list == null
@@ -113,7 +108,7 @@ class Pulled {
       _scenes[name] ??= _CookedSceneGpu(
         dir,
         jsonDecode(text) as Map<String, Object?>,
-        shaders.index,
+        shaders,
       );
       return false;
     }
@@ -172,7 +167,7 @@ class Pulled {
       _scenes[name] ??= _CookedSceneGpu(
         '$root/$name',
         jsonDecode(text) as Map<String, Object?>,
-        shaders.index,
+        shaders,
       );
     }
     final found = batch(stem, start, count, shadow: shadow, scene: scene);
@@ -185,9 +180,9 @@ class Pulled {
 /// One cooked scene on the GPU: its pools' index and stream buffers and
 /// its texture arrays, made on first use.
 class _CookedSceneGpu {
-  _CookedSceneGpu(this.dir, Map<String, Object?> json, ShaderIndex index)
+  _CookedSceneGpu(this.dir, Map<String, Object?> json, RenderAssets shaders)
     : scene = CookedScene.fromJson(json),
-      textures = Assets(dir, index);
+      textures = shaders.atDirectory(dir);
 
   final String dir;
   final CookedScene scene;
@@ -214,7 +209,7 @@ class _CookedSceneGpu {
   }
 
   /// Loads the arrays as slice textures (`textures/<stem>.ktx2`).
-  final Assets textures;
+  final RenderAssets textures;
   final _pools = <int, _PoolGpu>{};
 
   _PoolGpu pool(int i) => _pools[i] ?? (_pools[i] = _makePool(i));

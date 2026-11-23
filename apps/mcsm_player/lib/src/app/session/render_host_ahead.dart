@@ -57,13 +57,13 @@ extension _Ahead on RenderHost {
       _ahead = null;
       _aheadListing = _aheadPreparing = false;
       _aheadDraws.clear();
-      runner.assets.forgetAhead();
+      assets.forgetAhead();
     }
     _aheadWaiting.remove(key);
     _predictReady.remove(key);
     _predictedOnce.remove(key);
     _remote?.forgetAhead(key);
-    final n = runner.assets.forget(key);
+    final n = assets.forget(key);
     runner.forgetStates();
     final pipelines = runner.forgetCooked(p.scene);
     if (identical(_slot, p)) _slot = null;
@@ -142,7 +142,7 @@ extension _Ahead on RenderHost {
     _aheadPreparing = true;
     // The files of the draws the next frames make ready, read meanwhile.
     if (_aheadDraws.length > 64) {
-      runner.assets.readAhead(_aheadDraws.skip(64).take(192));
+      assets.readAhead(_aheadDraws.skip(64).take(192));
     }
     final sw = Stopwatch()..start();
     // A copy: the list changes while the prepare awaits its shaders.

@@ -31,6 +31,7 @@ class RenderHost {
   RenderHost._(
     this.view,
     this.runner,
+    this.assets,
     this._log,
     this._maker,
     this._remote, {
@@ -55,7 +56,8 @@ class RenderHost {
     final streams = maker is FramePlanMaker
         ? maker.builder.assets.streams
         : null;
-    final runner = FrameRunner(Assets(slice, index, streams: streams))
+    final assets = Assets(slice, index, streams: streams);
+    final runner = FrameRunner(assets)
       ..warn = log
       // The build isolate's plans come through the codec: their blocks are
       // never changed once read.
@@ -64,7 +66,7 @@ class RenderHost {
     // MCSM_FRAME_LOG runs: each load over a few ms on this isolate, on the
     // frame log's clock.
     if (Platform.environment['MCSM_FRAME_LOG'] != null) {
-      runner.assets.onSlow = (what, ms, bytes, phase) => log(
+      assets.onSlow = (what, ms, bytes, phase) => log(
         'slow ${Timeline.now} $phase ${ms.toStringAsFixed(1)} ms $bytes B $what',
       );
     }
@@ -72,13 +74,14 @@ class RenderHost {
     // slice's fresh cooked cache, or MCSM_PULLED's (`off`: none).
     if (kind == PlanKind.exePasses) {
       if (pulledDir(slice) case final cooked?) {
-        runner.pulled = Pulled(cooked);
+        runner.pulled = pulledFrom(cooked);
         log('renderer: pulled passes from $cooked');
       }
     }
     return RenderHost._(
       view,
       runner,
+      assets,
       log,
       maker,
       remote,
@@ -89,6 +92,9 @@ class RenderHost {
 
   final GameView view;
   final FrameRunner runner;
+
+  /// The slice's assets that [runner] draws with.
+  final Assets assets;
 
   /// [PlanKind.drawsCursor].
   final bool drawsCursor;
@@ -541,8 +547,8 @@ class RenderHost {
 
   /// [scene]'s bit among the scenes that ask for assets (Assets.owners);
   /// past 62 scenes, one shared bit every release keeps.
-  int _bit(String scene) => runner.assets.sceneBits[scene] ??=
-      1 << math.min(runner.assets.sceneBits.length, RenderHost._sharedBit);
+  int _bit(String scene) => assets.sceneBits[scene] ??=
+      1 << math.min(assets.sceneBits.length, RenderHost._sharedBit);
   static const _sharedBit = 62;
 
   /// The build isolate's listing of a background scene, and the UI's
@@ -708,7 +714,7 @@ class RenderHost {
     _open = active;
     if (_slot case final p?) {
       if (active.contains(p.key)) {
-        runner.assets.keep(p.key);
+        assets.keep(p.key);
         _slot = null;
       } else if (!_holds(p)) {
         final gone = p.goneAt ??= view.clock;
@@ -760,7 +766,7 @@ class RenderHost {
     _ahead = null;
     _aheadListing = _aheadPreparing = false;
     _aheadDraws.clear();
-    runner.assets.forgetAhead();
+    assets.forgetAhead();
     _log(
       'ahead $scene $how: $_aheadCount draws in '
       '${_aheadClock.elapsedMilliseconds} ms; pipeline states so far '

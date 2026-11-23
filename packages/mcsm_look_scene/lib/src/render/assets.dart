@@ -5,9 +5,11 @@ import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import 'frame_runner.dart';
 import 'gpu_state.dart';
 import 'load_tally.dart';
 import 'loose_map.dart';
+import 'render_assets.dart';
 import 'shared_targets.dart';
 import 'tt_meshes.dart';
 
@@ -17,7 +19,7 @@ import 'tt_meshes.dart';
 /// "shaders/"), the textures as
 /// stored (`textures/<stem>.ktx2`) and the meshes' shipped streams
 /// (`meshes/<stem>.glb`).
-class Assets {
+class Assets implements RenderAssets {
   Assets(this.slice, this.index, {String? backend, this.streams})
     : backend =
           backend ?? (Platform.isMacOS || Platform.isIOS ? 'metal' : 'vulkan');
@@ -29,6 +31,15 @@ class Assets {
   final String slice;
   final ShaderIndex index;
 
+  @override
+  bool hasShader(String id) => index.shaders.containsKey(id);
+
+  @override
+  ShaderRecord? shaderRecord(String id) => index.shaders[id];
+
+  @override
+  Assets atDirectory(String dir) => Assets(dir, index, backend: backend);
+
   /// The bundle directory this player reads (`metal` or `vulkan`).
   final String backend;
 
@@ -36,14 +47,16 @@ class Assets {
 
   /// CPU time spent loading shards, textures and meshes so far (ms), for
   /// profiles: a frame's share shows the loads it waited for.
+  @override
   double loadMs = 0;
   final _textures = LooseMap<String, gpu.Texture>();
 
-  /// The stems [loadPngTextures] has looked at.
+  /// The stems [loadTextures] has looked at.
   final _pngChecked = <String>{};
   final _meshes = LooseMap<String, GpuMesh>();
 
   /// Loads the bundle shards holding [ids] (shader ids `<effect>/<file>`).
+  @override
   Future<void> loadShaders(Iterable<String> ids) async {
     final want = <String>{};
     for (final id in ids) {
@@ -74,11 +87,14 @@ class Assets {
 
   /// Called with each load over [slowMs] on this isolate (MCSM_FRAME_LOG
   /// runs): what, how long, its bytes, and [phase].
+  @override
   void Function(String what, double ms, int bytes, String phase)? onSlow;
 
   /// Who is loading now: `record` (a frame's first use), `prepare` (a
   /// frame's new draws), `warm` (a background warm-up).
+  @override
   String get phase => _phase;
+  @override
   set phase(String p) {
     _phase = p;
     tally.phaseNamed(p);
@@ -87,9 +103,10 @@ class Assets {
   String _phase = 'record';
 
   /// Every load and pipeline made, counted (the player's switch holds).
+  @override
   final tally = LoadTally();
 
-  static const slowMs = 4.0;
+  static const slowMs = slowLoadMs;
 
   void _slow(String what, Stopwatch sw, int bytes) {
     final ms = sw.elapsedMicroseconds / 1000;
@@ -105,6 +122,7 @@ class Assets {
   }
 
   /// Shader [id] (its shard loaded by [loadShaders]).
+  @override
   gpu.Shader shader(String id) =>
       _shaders[id] ?? (_shaders[id] = _makeShader(id));
 
@@ -120,6 +138,7 @@ class Assets {
   final _shaders = <String, gpu.Shader>{};
 
   /// Whether the slice has texture [stem].
+  @override
   bool hasTexture(String stem) =>
       _textures.containsKey('$stem|false') ||
       _textures.containsKey('$stem|true') ||
@@ -128,7 +147,8 @@ class Assets {
   /// S1's textures among [stems] (a PNG and no KTX2: `textures/<stem>.png`)
   /// loaded as S1's look loads them ([sharedFileTexture]: the shipped mip
   /// chain when the sidecar lists one), so [texture] finds them.
-  Future<void> loadPngTextures(Iterable<String> stems) async {
+  @override
+  Future<void> loadTextures(Iterable<String> stems) async {
     for (final stem in stems) {
       // A stem looked at once (a KTX2 one, one without a file, one loaded)
       // is not looked at again: the files don't change while the game
@@ -155,6 +175,7 @@ class Assets {
   /// Slice texture [stem] as stored, every mip and layer, sRGB when [srgb]
   /// (the exe's view of a gamma texture, formats/s2/shaders.md "Surface
   /// formats to DXGI").
+  @override
   gpu.Texture texture(String stem, {bool srgb = false}) {
     final key = '$stem|$srgb';
     final have = _textures[key];
@@ -219,9 +240,11 @@ class Assets {
 
   /// Vertex inputs each shader's compiled stage lacks (shader id → GLSL
   /// names), found when a pipeline is made.
+  @override
   final droppedInputs = <String, Set<String>>{};
 
   /// Records [name] as missing from [shaderId]'s stage; false if known.
+  @override
   bool dropInput(String shaderId, String name) {
     if (!(droppedInputs[shaderId] ??= {}).add(name)) return false;
     _meshes.forEachAlive((m) => m._layouts.remove(shaderId));
@@ -231,6 +254,7 @@ class Assets {
   /// Mesh [stem]'s shipped streams on the GPU; `<glb stem>#<k>` names an
   /// S1 mesh's primitive k as the look packs it ([ttMeshStreams]), and
   /// `rigs/<name>#<k>` a rig's.
+  @override
   GpuMesh mesh(String stem) {
     final have = _meshes[stem];
     if (have != null) {
@@ -245,7 +269,9 @@ class Assets {
   /// (RenderHost.predict), set around each such draw: the textures and
   /// meshes loaded meanwhile are that scene's until anything else uses
   /// them, so they can go again if the scene is never opened ([forget]).
+  @override
   String? get tag => _tag;
+  @override
   set tag(String? t) {
     _tag = t;
     _applyOwners();
@@ -256,6 +282,7 @@ class Assets {
   /// The scenes asking now, a bit each ([sceneBits]): the open 3D scenes
   /// (RenderHost); a [tag]ged draw's loads are its scene's too, so what a
   /// scene asked for stays while it is open or predicted ([release]).
+  @override
   set owners(int m) {
     _owners = m;
     _applyOwners();
@@ -268,6 +295,7 @@ class Assets {
   /// are that scene's too, so a release while it stays open keeps them,
   /// though it is not the scene shown. Unlike [tag], nothing forgets them.
   String? get warmFor => _warmFor;
+  @override
   set warmFor(String? s) {
     _warmFor = s;
     _applyOwners();
@@ -291,6 +319,7 @@ class Assets {
 
   /// Told the scenes asking now whenever they change (the runner's
   /// pipelines follow the same owners).
+  @override
   void Function(int owners)? onOwners;
 
   /// Textures (by key) and meshes (by stem) loaded under a [tag] and used
@@ -332,6 +361,7 @@ class Assets {
 
   /// A scene closed: what is asked for from now on is the open scenes'
   /// ([release]); the value to give [release] for loads before it.
+  @override
   int closed() {
     _meshes.epoch = ++_textures.epoch;
     return _textures.epoch;
@@ -341,6 +371,7 @@ class Assets {
   /// [closed] returned [since], but those a scene in [keepOwners] asked
   /// for and those loaded for the predicted [held] scene alone: a live draw keeps its own (the same object if asked for
   /// again), the rest go with the collector. How many were let go.
+  @override
   int release(int since, {String? held, int keepOwners = 0}) =>
       _textures.loosen(
         since,
@@ -358,6 +389,7 @@ class Assets {
 
   // alloc-cold: a diagnostics line now and then.
   /// What is held and what was let go but lives on (the memory census).
+  @override
   String get census =>
       'textures ${_textures.length} (+${_textures.looseAlive} loose alive), '
       'meshes ${_meshes.length} (+${_meshes.looseAlive}), shards '
@@ -510,9 +542,19 @@ class Assets {
   static final _dropMeshBytes = Platform.environment['MCSM_FREE'] != 'off';
 }
 
+/// The pulled passes over the cooked cache in [root], its programs from
+/// `<root>/shaders`.
+Pulled pulledFrom(String root) => Pulled(
+  root,
+  Assets(
+    root,
+    ShaderIndex.load(root) ?? (throw StateError('no cooked shaders in $root')),
+  ),
+);
+
 /// A mesh's vertex and index buffers as stored, and the vertex layouts its
 /// draws need (one per vertex shader interface).
-class GpuMesh {
+class GpuMesh implements RenderMesh {
   GpuMesh(this.streams, this._dropped)
     : vertexBuffers = [
         for (var k = 0; k < streams.vertexBufferCount; k++)
@@ -534,6 +576,7 @@ class GpuMesh {
   final MeshStreams streams;
   final Map<String, Set<String>> _dropped;
   final List<gpu.DeviceBuffer> vertexBuffers;
+  @override
   final List<gpu.DeviceBuffer> indexBuffers;
 
   /// By shader id, then the skipped registers (joined; empty: none).
@@ -545,6 +588,7 @@ class GpuMesh {
   /// the buffer each layout slot binds.
   /// Inputs whose register is in [skip] come from elsewhere (a frame
   /// buffer the runner binds after these slots).
+  @override
   (gpu.VertexLayout, List<gpu.DeviceBuffer>) layoutFor(
     String shaderId,
     ShaderRecord shader, {

@@ -49,7 +49,7 @@ Future<void> runPlanReplay(
     'off' => null,
     final c => c,
   };
-  if (cooked != null) runner.pulled = Pulled(cooked);
+  if (cooked != null) runner.pulled = pulledFrom(cooked);
   // Read-back buffers (an Enlighten duster pass's words) to
   // `<dir>/readback/<name>.bin`, the name's bars as underscores.
   final reads = <Future<void>>[];

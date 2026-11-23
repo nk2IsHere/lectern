@@ -42,7 +42,7 @@ extension RunnerPrepare on FrameRunner {
   }
 
   bool _bundled(DrawPlan d) {
-    bool bundled(String id) => assets.index.shaders[id]?.shard != null;
+    bool bundled(String id) => assets.shaderRecord(id)?.shard != null;
     return bundled(d.vertex) && bundled(d.pixel ?? _depthOnly(d));
   }
 
@@ -69,14 +69,14 @@ extension RunnerPrepare on FrameRunner {
         (d.pixel, d.pixelResources),
       ]) {
         if (id == null) continue;
-        for (final t in assets.index.shaders[id]!.textures) {
+        for (final t in assets.shaderRecord(id)!.textures) {
           if (res.textures[t.name] case final FileTexture f) {
             _texture(f, t.type);
           }
         }
       }
       final us = sw.elapsedMicroseconds;
-      if (us - from > Assets.slowMs * 1000) {
+      if (us - from > slowLoadMs * 1000) {
         assets.onSlow?.call(
           'draw ${d.label}',
           (us - from) / 1000,
@@ -96,8 +96,8 @@ extension RunnerPrepare on FrameRunner {
   /// least one): a scene added in the background is made ready a little
   /// each frame. Returns how many it took.
   /// [tag]: the scene the game has not opened yet that [draws] are for
-  /// (Assets.tag), whose loads alone can be forgotten; [owner]: the open
-  /// scene they are for (Assets.warmFor), whose loads they are too.
+  /// (RenderAssets.tag), whose loads alone can be forgotten; [owner]: the open
+  /// scene they are for (RenderAssets.warmFor), whose loads they are too.
   Future<int> prepareSome(
     List<DrawPlan> draws,
     double budgetMs, {
