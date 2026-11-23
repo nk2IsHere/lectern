@@ -11,39 +11,32 @@ import 'dart:ui' show FrameTiming;
 
 import 'package:flutter_gpu/gpu.dart' show GpuMemory;
 
-// ignore: implementation_imports
-import 'package:flutter_scene/src/render/pipeline_stalls.dart';
 import 'package:prismarine_loop/prismarine_loop.dart';
 
-/// The acceptance stretches (spec "Budgets").
-const profileWindows = [
-  ('D1 0-60', 0.0, 60.0),
-  ('free walk 170-260', 170.0, 260.0),
-  ('montage 380-430', 380.0, 430.0),
-  ('all', 0.0, 1e9),
-];
-
 class FrameProfiler {
-  FrameProfiler(this.dir)
+  /// A profile into [dir] whose summary covers each of [windows], a name
+  /// with the first and the end time of its stretch.
+  FrameProfiler(this.dir, {this.windows = const [('all', 0.0, 1e9)]})
     : _frames = JsonLineWriter('${_made(dir)}/frames.jsonl', buffer: 1 << 15),
       _timings = JsonLineWriter('$dir/timings.jsonl', buffer: 1 << 13),
-      _stalls = File('$dir/stalls.jsonl').openWrite() {
-    // First-use pipeline compiles (flutter_scene P5): `load.pipe.build`
-    // (shaders registered) and `load.pipe.draw` (a first draw with a new
-    // pass state), each also logged with where the pipeline was built.
-    PipelineStalls.track = true;
-    PipelineStalls.onStall = (what, us, origin) {
-      add('load.pipe.$what', us / 1000);
-      if (_closed) return;
-      _stalls.writeln(
-        jsonEncode({
-          't': _open ? _t : null,
-          'what': what,
-          'ms': us / 1000,
-          'origin': origin,
-        }),
-      );
-    };
+      _stalls = File('$dir/stalls.jsonl').openWrite();
+
+  final List<(String, double, double)> windows;
+
+  /// A first-use pipeline compile of [what] that took [us]: added to this
+  /// frame's `load.pipe.<what>` and logged with [origin], where the pipeline
+  /// was built.
+  void stall(String what, int us, String origin) {
+    add('load.pipe.$what', us / 1000);
+    if (_closed) return;
+    _stalls.writeln(
+      jsonEncode({
+        't': _open ? _t : null,
+        'what': what,
+        'ms': us / 1000,
+        'origin': origin,
+      }),
+    );
   }
 
   /// `loop.lag` (the longest the event loop was held, our sections
@@ -226,13 +219,10 @@ class FrameProfiler {
     _flush();
     _closed = true;
     _loop.cancel();
-    PipelineStalls.onStall = null;
     _frames.close();
     _timings.close();
     await _stalls.close();
-    File(
-      '$dir/summary.txt',
-    ).writeAsStringSync(summarize(_maps(), profileWindows));
+    File('$dir/summary.txt').writeAsStringSync(summarize(_maps(), windows));
   }
 }
 

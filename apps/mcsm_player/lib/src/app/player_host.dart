@@ -13,7 +13,7 @@ import 'package:prismarine_pad/prismarine_pad.dart' show HostPads;
 
 import 'debug/debug_state.dart';
 import 'debug/fast_forward.dart';
-import 'debug/profiler.dart';
+import 'debug/profiling.dart';
 import 'debug/saves.dart';
 import 'launch/args.dart';
 import 'launch/launcher.dart';
@@ -141,7 +141,7 @@ class _PlayerHostState extends State<PlayerHost> {
     if (!a.renderPrefsGiven && a.launcher) {
       a.renderPrefs = _settings.renderPrefs;
     }
-    if (a.profile case final dir?) debug.profiler = FrameProfiler(dir);
+    if (a.profile case final dir?) debug.profiler = openProfiler(dir);
     _devicesTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && _launcher) setState(() {});
     });

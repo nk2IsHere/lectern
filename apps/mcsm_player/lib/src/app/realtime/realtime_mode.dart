@@ -41,6 +41,7 @@ import '../debug/heap_snapshot.dart';
 import '../debug/issue.dart';
 import '../debug/png.dart';
 import '../debug/profiler.dart' show FrameProfiler, UiWork;
+import '../debug/profiling.dart' show closeProfiler;
 import '../debug/review_view.dart';
 import '../debug/saves.dart' show DebugSave, debugSaves;
 import '../debug/window_surface.dart';
@@ -788,7 +789,7 @@ class _PlayerAppState extends State<PlayerApp>
     _osCursor.dispose();
     _watchdog?.cancel();
     _trace?.close(widget.session.runtime.log);
-    widget.debug.profiler?.close();
+    if (widget.debug.profiler case final p?) closeProfiler(p);
     widget.debug.measureLag(false);
     SchedulerBinding.instance.removeTimingsCallback(_timings);
     widget.session.onPhases = null;
