@@ -74,7 +74,7 @@ class EventBank {
   bool get fmod109 => formatVersion >= fmod109Version;
 }
 
-/// The events of [banks] by path: FMOD keeps the first loaded bank's
+/// The events of [banks] by path. FMOD keeps the first loaded bank's
 /// description of an event.
 Map<String, EventDef> eventsOf(List<EventBank> banks) {
   final out = <String, EventDef>{};

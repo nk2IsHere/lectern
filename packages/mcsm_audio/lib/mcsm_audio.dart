@@ -1,4 +1,4 @@
-/// The mcsm audio core (pure Dart): the FMOD bank adapter over prismarine's
+/// The mcsm audio core in pure Dart, the FMOD bank adapter over prismarine's
 /// audio engine and the Telltale bridge.
 library;
 

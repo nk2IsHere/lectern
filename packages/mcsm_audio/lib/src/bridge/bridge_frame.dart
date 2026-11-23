@@ -86,7 +86,7 @@ class _SoundFrame implements AudioSink {
   }
 }
 
-/// The bridge's snapshot codec of a held command: the id, a tag, the
+/// Writes a held command for the bridge's snapshot, as the id, a tag and the
 /// command's values.
 void writeAudioCommand(SnapWriter w, AudioCommand c) {
   w.int_(c.id);

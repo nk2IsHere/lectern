@@ -1,31 +1,31 @@
 import 'package:prismarine_audio/prismarine_audio.dart';
 
-/// Telltale's sound rules as the engine's commands and rules (see
-/// formats/telltale/sound-runtime.md).
+/// Telltale's sound rules as the engine's commands and rules, from
+/// formats/telltale/sound-runtime.md.
 ///
-/// FMOD's position trails the game's start by about one 1024-frame mix
-/// block ("A zero volume near the end is dropped"); a late start resyncs
-/// past 0.1 s only, and a voice's length is Sound::getLength in whole ms
-/// ("The start position").
+/// FMOD's position trails the game's start by about one 1024-frame mix block
+/// ("A zero volume near the end is dropped"). A late start resyncs past
+/// 0.1 s only, and a voice's length is Sound::getLength in whole ms ("The
+/// start position").
 const telltaleRules = AudioRules(
   reportLag: 1024,
   lateStartMinimum: 0.1,
   wholeMsLengths: true,
 );
 
-/// Telltale's resync tolerance: a channel started this late or more starts
+/// Telltale's resync tolerance. A channel started this late or later starts
 /// at its wanted position.
 const resyncTolerance = 0.5;
 
-/// A one-shot channel with less than this left rings out: a stop or a zero
-/// volume does not touch it.
+/// The seconds left under which a one-shot channel rings out. A stop or a
+/// zero volume does not touch it.
 const channelTail = 0.5;
 
 /// The event parameter that a channel stop sets when the event has it.
 const stopTrigger = 'Stop Trigger';
 
-/// A channel's start: [voice] is its voice line's file; with [resync] (the
-/// tolerance) [seek] is the position the channel should be at.
+/// A channel's start. [voice] is the file of its voice line. With the
+/// tolerance [resync], [seek] is the position the channel should be at.
 StartEvent startChannel(
   int id,
   String path, {

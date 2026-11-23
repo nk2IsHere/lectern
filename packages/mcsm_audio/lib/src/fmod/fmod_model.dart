@@ -1,10 +1,6 @@
 import 'package:prismarine_audio/prismarine_audio.dart';
 
-/// FMOD Studio's records in a bank's `events.json` (fmod_bank
-/// `resolveEvents`) as the engine's model. [FmodModel.v109] marks an FMOD
-/// 1.09 bank (S2), whose behaviour differs from 1.06 in the fields the
-/// model carries: `Placement.fill`, `EventDef.oneShot` and
-/// `DspEffect.passAtTop` (docs/formats/telltale/fmod-runtime.md).
+/// An `events.json` record.
 typedef Json = Map<String, Object?>;
 
 double _d(Object? v, [double or = 0]) => v is num ? v.toDouble() : or;
@@ -16,14 +12,19 @@ List<Json> _list(Object? v) => [
 /// A polyphony limit that limits: FMOD stores "none" as 2147483647.
 bool polyphonyLimited(int max) => max > 0 && max < 0x7fffffff;
 
-/// FMOD's root bus, the master bus's path in the strings bank: an event
+/// FMOD's root bus, the master bus's path in the strings bank. An event
 /// without an input bus plays into it.
 const fmodRootBus = 'bus:/';
 
-/// The bank format version from which a bank is FMOD 1.09's (S2): 0x3F for
-/// S1's 1.06 banks, 0x58 for S2's (formats/telltale/fmod-bank.md).
+/// The bank format version from which a bank is FMOD 1.09's, 0x58 for S2's
+/// banks against 0x3F for S1's 1.06 ones (formats/telltale/fmod-bank.md).
 const fmod109Version = 0x58;
 
+/// Reads FMOD Studio's records in a bank's `events.json` (fmod_bank
+/// `resolveEvents`) into the engine's model. [v109] marks an FMOD 1.09 bank
+/// (S2), whose behaviour differs from 1.06 in fields of the model, namely
+/// `Placement.fill`, `EventDef.oneShot` and `DspEffect.passAtTop`
+/// (docs/formats/telltale/fmod-runtime.md).
 class FmodModel {
   FmodModel({
     required this.bank,
@@ -83,9 +84,9 @@ class FmodModel {
         (p) => p.instrument.loopCount == -1 && !(p.timelocked && v109),
       );
 
-  /// FMOD's event and instrument polyphony behaviours: 0 fails a new start,
-  /// 2 stops the oldest (O: docs/formats/fmod-bank.md "Polyphony"). Another
-  /// behaviour admits every start and is reported.
+  /// FMOD's event and instrument polyphony behaviours. 0 fails a new start
+  /// and 2 stops the oldest (O, docs/formats/fmod-bank.md "Polyphony").
+  /// Another behaviour admits every start and is reported.
   (int, PolyphonyMode) _polyphony(int max, int behaviour, String? path) {
     if (!polyphonyLimited(max)) return (0, PolyphonyMode.failNew);
     switch (behaviour) {
