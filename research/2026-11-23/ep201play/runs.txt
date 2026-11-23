@@ -1,0 +1,5 @@
+# id|debug button|script|stop script|button command|drive Lua files (drive/)|keys (Lua)|max s
+btW|Beacon Town|BeaconTown|CaveWondersTunnels.lua||bt_pistons.lua bt_struggle.lua bt_wood.lua bt_cake.lua btmine.lua||2700
+btL|Beacon Town|BeaconTown|CaveWondersTunnels.lua||bt_pistons.lua bt_struggle.lua bt_wool.lua bt_both.lua alt.lua btmine.lua||2700
+scA|Sea Temple Int. Center|SeaTempleInteriorCenter|CaveWonders.lua|LogicSet('bEnteredSeaTempleInteriorCenter', false)|center_a.lua center_climb.lua|SaveLoad_SetSlotValue("Jesse Armor Choice", "shield of infinity");|1500
+scB|Sea Temple Int. Center|SeaTempleInteriorCenter|CaveWonders.lua|LogicSet('bEnteredSeaTempleInteriorCenter', false)|center_b.lua center_climb.lua|SaveLoad_SetSlotValue("Jesse Armor Choice", "shield of infinity");|1500
