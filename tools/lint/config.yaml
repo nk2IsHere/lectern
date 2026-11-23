@@ -1,0 +1,88 @@
+# The settings of prismarine's lints for this repository. tools/lint/lint.dart
+# runs the lints of the pinned prismarine checkout with this file. Paths are
+# relative to the repository root.
+code_roots: [packages/, apps/, tools/]
+vendored_files:
+  # Stock Lua 5.2.3's luaconf.h with the exe's number configuration.
+  - packages/mcsm_lua_native/src/luaconf.h
+loose_dirs: [tools/lint, tools/oracle]
+comment_check_exempt: [tools/lint/]
+crate_args:
+  tools/oracle/harness/season2/native: [--target, x86_64-pc-windows-gnu]
+baselines:
+  code_shape: tools/lint/baseline.json
+  analyze: tools/lint/analyze_baseline.json
+  alloc: tools/lint/alloc_baseline.json
+alloc:
+  roots: tools/lint/alloc_roots.txt
+  sdk: tools/lint/alloc_sdk.txt
+privacy:
+  private_env: MCSM_PRIVATE
+  pending: tools/lint/privacy_pending.txt
+links: [CLAUDE.md, docs/memory, docs/areas]
+docs_index:
+  - dir: docs/quirks
+    prefix: Q
+    title: Quirks of the shipped game
+    intro:
+      - "Behaviour of the shipped games (S1 GameApp.exe unless noted) that the port keeps as it is, each with the evidence that the original does it and an idea for an optional patch."
+      - "The port's default stays the shipped behaviour; a quirk becomes a switchable patch once porting is done."
+      - "A few entries record where the port deliberately differs (`deviation`), possible enhancements beyond the original (`enhancement`) or story and writing changes (`story`)."
+      - ""
+      - "One file per entry: `Q-<area>-<slug>.md`, where `<area>` is an episode (`ep101`…`ep108`) or a system (`anim`, `audio`, `dialog`, `input`, `render`, `ui`, `vfx`, `voice`, …) and `<slug>` names the finding."
+      - "Ids never change and are never reused."
+      - "Each file has frontmatter (`id`, `title`, `where`, `kind`, `added`, `evidence`) and three short sections: **Shipped behaviour**, **Evidence**, **Patch idea**; at most 30 lines."
+      - "Evidence uses the tag legend of `docs/formats/README.md` (`[EXE 0x…]`, `[ORACLE <episode scene moment>]`, `[LOCAL]`, `[INF]`)."
+      - "Residual differences found only by frame comparison go to [known-differences](../known-differences/README.md) instead."
+    required: [id, title, where, kind, added, evidence]
+    columns: [[Kind, kind], [Where, where], [What, title]]
+    kinds: [faithful, deviation, enhancement, story]
+    area_first: '^ep\d+$'
+  - dir: docs/known-differences
+    prefix: KD
+    title: Known differences from the exe
+    intro:
+      - "Small differences between the port and the shipped exe that were found by frame comparison, not reported from play, and are deliberately not chased."
+      - "An entry goes back to an agent only if it is reported from play or is visible in normal play."
+      - "Proven-faithful behaviour and deliberate changes are [quirks](../quirks/README.md), not entries here."
+      - ""
+      - "One file per entry: `KD-<area>-<slug>.md`, with frontmatter (`id`, `title`, `where`, `size`, `added`, `evidence`) and three short sections: **Difference**, **Evidence**, **Status**; at most 30 lines."
+      - "Ids never change and are never reused."
+    required: [id, title, where, size, added, evidence]
+    columns: [[Where, where], [Difference, title], [Size, size]]
+    area_first: '^ep\d+$'
+code_shape:
+  history:
+    # The agents that ran on the project. Agent words that are ordinary
+    # English words, such as bow, cuts and looks, are left out.
+    names: [anim5, audio5, check1, ctl1, d1reg, doc2a, doc2b, doc2c, enchant1, engine7, engine8, fog1, fx3, fx3b,
+      fx3g, fx3p, fx4, fx5, light1, lint3, loc1, looks2, loose1, pad3, perf2, perf3, perf4, pops1, priv1, recap6,
+      refactor1, regress1, replay5, resume1, s1bugs, s2h1, s2h2, s2survey, seed1, seed2, sky1, snap2, stop1, struct1,
+      sweep102, timing1, tri1, ui1, verify1, vfx1, vfx2, woolfog1]
+    pointers:
+      - '\bSP\d[a-z]?\d?(-\d)?\b'
+      - '\bstatus-[a-z0-9-]+\.md\b'
+      - 'superpowers/plans'
+      - '\bS2[a-h]\b'
+  rule_sets:
+    # The ranges hold the code and data of GameApp.exe, a 32-bit exe with the
+    # image base 0x400000, of Minecraft2.exe, a 64-bit exe with the image base
+    # 0x140000000, and of DLLs at the default DLL base 0x10000000, such as
+    # FMOD's.
+    exe-address:
+      tags: ['\[EXE2?\b']
+      ranges:
+        - {from: 0x401000, to: 0xefffff, max_digits: 8}
+        - {from: 0x140001000, to: 0x14fffffff}
+        - {from: 0x10001000, to: 0x10ffffff, min_digits: 8, max_digits: 8}
+    # A code name holds a season when an identifier part is S1, S2 or Season2,
+    # when it starts with s1, s2 or season2 before another part or when a part
+    # of its path is one of these. Code has names by its function. A season
+    # table, a table generated from one exe, the per-exe harness of the oracle
+    # and the slice of a data test keep a season in their names. The baseline
+    # counts them. The rule is rule 4 of
+    # docs/superpowers/specs/2026-11-13-season-neutral-code-design.md.
+    name-words:
+      check: season-name
+      word: '(^|[a-z0-9_])(S1|S2|Season2)(?=[A-Z_0-9]|$)|^_*(s1|s2|season2)(?=[A-Z_])'
+      path: '(^|[/_])(s1|s2|season2)(?=[/_.])'
