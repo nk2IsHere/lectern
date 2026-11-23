@@ -95,7 +95,8 @@ void main() {
     final vp =
         makePerspectiveMatrix(radians(60), 1, 0.1, 100) *
         makeViewMatrix(Vector3.zero(), Vector3(0, 0, -1), Vector3(0, 1, 0));
-    // Telltale z is flutter_scene's −z: a Telltale (0, 0, 10) is 10 ahead.
+    // Telltale z is the .fscene frame's −z: a Telltale (0, 0, 10) is 10
+    // ahead.
     expect(sphereInView(Vector3(0, 0, 10), 1, vp), isTrue);
     expect(sphereInView(Vector3(0, 0, -10), 1, vp), isFalse);
     expect(sphereInView(Vector3(0, 0, -10), 1, null), isTrue);

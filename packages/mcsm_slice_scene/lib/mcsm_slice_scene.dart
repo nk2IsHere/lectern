@@ -1,8 +1,5 @@
-/// Loads a converted mcsm slice into flutter_scene nodes (the player's scene
-/// hosts: the agents' nodes for its cameras and attachments).
+/// The view of a Telltale camera agent from its world matrix in the
+/// `.fscene` frame.
 library;
 
 export 'src/camera_params.dart';
-export 'src/load.dart';
-export 'src/paths.dart';
-export 'src/runtime_agent.dart';

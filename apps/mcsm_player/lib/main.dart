@@ -2,15 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_scene/fscene.dart' show mipJobThreadRole;
-// ignore: implementation_imports
-import 'package:flutter_scene/src/render/frame_transients.dart'
-    show rendererSubmissions;
-import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show onMissingGlb;
 import 'package:prismarine_debug/prismarine_debug.dart';
-import 'package:prismarine_jobs/prismarine_jobs.dart'
-    show lowerThreadQos, restoreThreadQos;
-import 'package:prismarine_scene/prismarine_scene.dart' show FileAssetBundle;
+import 'package:prismarine_render/prismarine_render.dart' show onGpuSubmit;
 
 import 'src/app/capture_mode.dart';
 import 'src/app/debug/slice_replay.dart';
@@ -46,9 +39,6 @@ final RandomAccessFile? _logFile = () {
 
 Future<void> main(List<String> argv) async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Texture mip chains built during play run in the background role, off
-  // the frame's threads (prismarine_jobs; flutter_scene P22).
-  mipJobThreadRole = (lower: lowerThreadQos, restore: restoreThreadQos);
   // MCSM_GPU_PASS_LOG=<file>: which pass submitted each command buffer
   // (debug/gpu_pass_log.dart), for reading a Metal System Trace.
   if (_opt(argv, 'plan-replay') case final dir?) {
@@ -62,15 +52,8 @@ Future<void> main(List<String> argv) async {
   }
   final passLog = Platform.environment['MCSM_GPU_PASS_LOG'];
   if (passLog != null && passLog.isNotEmpty) {
-    rendererSubmissions.debugOnSubmit = installGpuPassLog(
-      passLog,
-      skip: const ['frame_transients.dart'],
-    );
+    onGpuSubmit = installGpuPassLog(passLog, skip: const ['gpu_submit.dart']);
   }
-  // A file the slice names but lacks (data the game never shipped) is
-  // drawn as the exe does and named in the log, never an error.
-  FileAssetBundle.onMissing = (m) => log('warning: $m');
-  onMissingGlb = (m) => log('warning: $m');
   final PlayerArgs args;
   try {
     args = PlayerArgs.parse(argv, env: Platform.environment);

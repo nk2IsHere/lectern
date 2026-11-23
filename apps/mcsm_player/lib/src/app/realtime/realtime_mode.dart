@@ -15,12 +15,6 @@ import 'package:flutter_gpu/gpu.dart'
         mcsmHeap,
         mcsmOldSpace,
         mcsmOldSpaceSupported;
-import 'package:flutter_scene/scene.dart';
-// ignore: implementation_imports
-import 'package:flutter_scene/src/render/frame_transients.dart'
-    show GpuWriteHazards;
-// ignore: implementation_imports
-import 'package:flutter_scene/src/render/pipeline_stalls.dart';
 import 'package:mcsm_game/mcsm_game.dart'
     show FocusOp, HostCursorOp, InputReplay, KeyOp, PadOp, PostOp, WindowOp;
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -30,6 +24,7 @@ import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_pad/prismarine_pad.dart' show HostPads, PadDevice;
 import 'package:vector_math/vector_math.dart' show Vector3;
 
+import '../../binding/camera.dart' show ViewCamera;
 import '../debug/debug_panel.dart';
 import '../debug/debug_state.dart';
 import '../debug/fast_forward.dart';
@@ -232,7 +227,7 @@ class _PlayerAppState extends State<PlayerApp>
   /// frame timestamps, which fall behind real time when frames are slow.
   final _clock = Stopwatch()..start();
   int? _lastUs;
-  Camera? _camera;
+  ViewCamera? _camera;
   bool _busy = false;
   bool _reported = false;
 
@@ -266,10 +261,6 @@ class _PlayerAppState extends State<PlayerApp>
   int _logSeen = 0;
   double _raster = 0;
 
-  /// Pipeline build and stall time seen so far (flutter_scene P5's process
-  /// totals): the frame graph takes each paint pass's share out of it.
-  int _pipeUs = PipelineStalls.buildMicros + PipelineStalls.slowDrawStallMicros;
-
   final _gameNames = <String, String>{}, _profNames = <String, String>{};
 
   /// A timed section into the profiler and the frame graph's open frame
@@ -278,17 +269,7 @@ class _PlayerAppState extends State<PlayerApp>
     widget.session.switches.section(section, ms);
     if (section.startsWith('paint.')) UiWork.add(ms, paint: true);
     widget.debug.profiler?.add(section, ms);
-    final f = widget.debug.openFrame;
-    if (f == null) return;
-    if (section.startsWith('paint.') || section == 'load.prewarm') {
-      final us =
-          PipelineStalls.buildMicros + PipelineStalls.slowDrawStallMicros;
-      if (us != _pipeUs) {
-        f.add('load.pipe', (us - _pipeUs) / 1000);
-        _pipeUs = us;
-      }
-    }
-    f.add(section, ms);
+    widget.debug.openFrame?.add(section, ms);
   }
 
   late final List<String> _chores = () {
@@ -346,20 +327,6 @@ class _PlayerAppState extends State<PlayerApp>
   /// macOS: each frame waits until the GPU is at most two frames behind
   /// (metal_frames.dart); null elsewhere or with MCSM_GPU_FRAME_GATE=off.
   MetalFrameLimiter? _limiter;
-
-  // MCSM_GPU_RING_GATE=off: the vertex rings rewrite buffers in flight, as
-  // before flutter_scene P45 (to show the race; glitch_catcher.dart).
-  static final _ringGate = () {
-    if (Platform.environment['MCSM_GPU_RING_GATE'] == 'off') {
-      GpuWriteHazards.gateRings = false;
-    }
-    // MCSM_STALE_HOLD=allow: GPU pacing may re-present a scene's image from
-    // before its last display frame, as before flutter_scene P46.
-    if (Platform.environment['MCSM_STALE_HOLD'] == 'allow') {
-      Surface.allowStaleImages = true;
-    }
-    return GpuWriteHazards.gateRings;
-  }();
 
   late final _history = FrameHistory(
     // The catcher reads the ring: it needs one even with --history=0.
@@ -436,36 +403,6 @@ class _PlayerAppState extends State<PlayerApp>
               : 'catch: reading the window\'s surface',
         );
       });
-    }
-    if (!_ringGate) {
-      widget.log?.call('gpu ring gate off (MCSM_GPU_RING_GATE=off)');
-    }
-    if (Surface.allowStaleImages) {
-      widget.log?.call('stale held images allowed (MCSM_STALE_HOLD=allow)');
-      // MCSM_STALE_DUMP=<dir>: each stale image a held frame re-presents
-      // (at least 3 frames old; up to 60) as a PNG named by its scene.
-      if (Platform.environment['MCSM_STALE_DUMP'] case final dir?) {
-        Directory(dir).createSync(recursive: true);
-        var n = 0;
-        Surface.debugOnStaleImage = (surface, image, missed) {
-          if (missed < 3 || n >= 60) return;
-          final k = n++;
-          final t = widget.session.runtime.time;
-          final path =
-              '$dir/${k.toString().padLeft(3, '0')}_t${t.toStringAsFixed(2)}_'
-              '${surface.debugLabel ?? 'scene'}_${missed}frames.png';
-          final img = image.asImage();
-          // Premultiplied RGBA written as RGB: the layer over black.
-          img.toByteData(format: ui.ImageByteFormat.rawRgba).then((b) {
-            final (w, h) = (img.width, img.height);
-            img.dispose();
-            if (b == null) return;
-            File(
-              path,
-            ).writeAsBytesSync(encodePng(b.buffer.asUint8List(), w, h));
-          });
-        };
-      }
     }
     _limiter = MetalFrameLimiter.create();
     if (widget.keepTicking) {

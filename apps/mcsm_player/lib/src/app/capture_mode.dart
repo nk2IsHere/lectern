@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:mcsm_game/mcsm_game.dart' show WindowOp;
-import 'package:mcsm_slice_scene/mcsm_slice_scene.dart';
 
 import 'debug/fast_forward.dart';
 import 'launch/args.dart';
@@ -11,7 +10,10 @@ import 'session/session.dart';
 
 /// Plays the D1 target on a fixed 1/60 s step and writes `frame_<t>.png` at
 /// each `--at` time plus `events.jsonl` into the capture directory.
-Future<void> runCapture(PlayerArgs a, {required Log log}) async {
+Future<void> runCapture(
+  PlayerArgs a, {
+  required void Function(String) log,
+}) async {
   final s = await Session.open(a, log: log, startAt: a.startAt);
   // The capture's size is the game's device (the window, WindowOp); the
   // screen inside it follows the game's aspect (screenRect).

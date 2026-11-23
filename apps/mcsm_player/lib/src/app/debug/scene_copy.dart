@@ -1,29 +1,14 @@
-// flutter_scene's side of the frame history. The shim's types are Flutter
-// GPU's on native builds. The analyzer sees the shim's stub, so the values
-// are cast.
+// The frame history's copy: the screen copy of prismarine_scene, which the
+// session loads at its start.
 import 'package:flutter_gpu/gpu.dart' as gpu;
-import 'package:flutter_scene/scene.dart' show Scene, baseShaderLibrary;
-// ignore: implementation_imports
-import 'package:flutter_scene/src/gpu/gpu.dart' as shim;
-// ignore: implementation_imports
-import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
 import 'package:prismarine_debug/prismarine_debug.dart';
+import 'package:prismarine_scene/prismarine_scene.dart' show ScreenCopy;
 
-/// The frame history's copy with flutter_scene's base shaders, its pipeline
-/// from flutter_scene's cache.
+/// The frame history's copy with the screen copy of prismarine_scene.
 final class SceneCopy implements FrameCopy {
-  static final shim.Shader _vertex = baseShaderLibrary['FullscreenVertex']!;
-  static final shim.Shader _fragment = baseShaderLibrary['CopyFragment']!;
+  @override
+  gpu.RenderPipeline get pipeline => ScreenCopy.loaded!.pipeline;
 
   @override
-  gpu.RenderPipeline get pipeline =>
-      resolvePipeline(_vertex, _fragment) as gpu.RenderPipeline;
-
-  @override
-  late final gpu.UniformSlot source =
-      _fragment.getUniformSlot('source_texture') as gpu.UniformSlot;
+  gpu.UniformSlot get source => ScreenCopy.loaded!.source;
 }
-
-/// The image of [scene]'s last frame.
-gpu.Texture? sceneFrame(Scene scene) =>
-    scene.surface.lastSwapchainColorTexture(0) as gpu.Texture?;

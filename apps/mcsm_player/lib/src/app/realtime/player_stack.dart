@@ -25,16 +25,14 @@ extension _PlayerStack on _PlayerAppState {
                 key: _sceneKey,
                 child: CustomPaint(
                   painter: _ScenePainter(
-                    s.shownScene,
                     paintFrame: s.renderer!.paint,
                     held: !s.presenting,
                     afterRender: s.drawOverlay,
                     viewportOf: _screen,
                     onTiming: _section,
-                    onRendered: (scene, paced) {
+                    onRendered: (paced) {
                       if (_frames.recording) {
                         _frames.painted(
-                          scene,
                           paced: paced,
                           source: s.renderer?.runner.presented,
                         );
@@ -56,11 +54,7 @@ extension _PlayerStack on _PlayerAppState {
                             )
                           : null;
                       if (_history.painted(meta)) {
-                        _history.add(
-                          // S2's renderer draws the whole frame itself.
-                          s.renderer?.runner.presented ?? sceneFrame(scene),
-                          meta!,
-                        );
+                        _history.add(s.renderer?.runner.presented, meta!);
                       }
                     },
                   ),

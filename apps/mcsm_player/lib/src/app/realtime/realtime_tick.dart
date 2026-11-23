@@ -24,22 +24,6 @@ extension _PlayerTick on _PlayerAppState {
           'max ${g.last.toStringAsFixed(1)} ms, >40 ms: ${g.where((x) => x > 40).length}',
         );
       }
-      if (JointPool.enabled) {
-        final p = JointPool.instance;
-        widget.log?.call(
-          'joint pool: ${p.claims} claims, ${p.directWrites} direct writes, '
-          '${p.rowUploads} row uploads, ${p.overflows} overflows, '
-          '${p.stale} stale, edge ${p.edge}',
-        );
-      }
-      // The render targets held now (flutter_scene P18), largest first.
-      final rt = Surface.debugMemoryReport().entries.toList()
-        ..sort((a, b) => b.value.compareTo(a.value));
-      final total = rt.fold(0, (t, e) => t + e.value);
-      widget.log?.call(
-        'render targets: ${(total / 1048576).toStringAsFixed(0)} MB: '
-        '${[for (final e in rt.take(24)) '${e.key} ${(e.value / 1048576).toStringAsFixed(1)}'].join('; ')}',
-      );
       if (_gc.enabled) {
         widget.log?.call('gc pacing: ${_gc.reliefs} reliefs');
       }
@@ -50,26 +34,12 @@ extension _PlayerTick on _PlayerAppState {
             'frames waited for the GPU: no limiter (not macOS, or '
                 'MCSM_GPU_FRAME_GATE=off)',
       );
-      widget.log?.call(
-        'paced frames (the last image re-presented): '
-        '${s.shownScene.pacedFrameCount} of the shown scene',
-      );
       if (_windowReader case final r?) {
         widget.log?.call(
           'catch: window surfaces taken ${r.taken}, missed ${r.missed}'
           '${r.note == null ? '' : ' (${r.note})'}',
         );
       }
-      widget.log?.call(
-        'held frames with a stale image: ${Surface.staleImages} '
-        '(${Surface.allowStaleImages ? 'shown' : 'not shown'}): '
-        '${[for (final MapEntry(:key, :value) in Surface.staleBySurface.entries) '$key ${value.$1}× (up to ${value.$2} frames old)'].join('; ')}',
-      );
-      widget.log?.call(
-        'gpu write hazards (ring gate ${_PlayerAppState._ringGate ? 'on' : 'off'}): '
-        '${GpuWriteHazards.total}'
-        '${GpuWriteHazards.counts.isEmpty ? '' : ' ${GpuWriteHazards.counts}'}',
-      );
       // A bounded run (--until) closes its window when done.
       if (until != null) {
         _trace?.close(s.runtime.log);
@@ -150,7 +120,7 @@ extension _PlayerTick on _PlayerAppState {
     prof?.add('trace', traceSw.elapsedMicroseconds / 1000);
   }
 
-  void _autoTools(Session s, Camera? camera, double gameDt, double wall) {
+  void _autoTools(Session s, ViewCamera? camera, double gameDt, double wall) {
     if (_autoRecorded < widget.recordFrames.length &&
         !_frames.recording &&
         s.runtime.time >= widget.recordFrames[_autoRecorded].at) {

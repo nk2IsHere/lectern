@@ -5,21 +5,18 @@ import 'dart:ui' as ui show Image, instantiateImageCodec;
 import 'dart:ui' show Canvas, Rect;
 
 import 'package:flutter/widgets.dart' show WidgetsBinding;
-import 'package:flutter_scene/scene.dart';
-// ignore: implementation_imports
-import 'package:flutter_scene/src/gpu/gpu.dart' as fsgpu;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
-import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show Log;
 import 'package:prismarine_debug/prismarine_debug.dart' show UiWork;
 import 'package:prismarine_kept/prismarine_kept.dart';
+import 'package:prismarine_scene/prismarine_scene.dart'
+    show ScreenCopy, gpuBackend, gpuFeatures;
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../../binding/camera.dart';
 import '../../binding/overlay_view.dart';
-import '../../binding/scene_binding.dart';
 import '../../sim/isolate_sim.dart';
 import '../../sim/sim_client.dart';
 import '../../sim/sim_host.dart';
@@ -37,16 +34,12 @@ part 'session_hosts.dart';
 part 'session_step.dart';
 
 /// A loaded slice, the game simulation running S1's Lua on it ([sim]), the
-/// player's view of the game ([view]) and the binding between
-/// them. Both modes step it.
+/// player's view of the game ([view]). Both modes step it.
 class Session {
-  Session._(this.sim, this.view, this._args, this._blank, this._log)
+  Session._(this.sim, this.view, this._args, this._log)
     : runtime = view.runtime;
   final PlayerArgs _args;
   final void Function(String) _log;
-
-  /// Drawn while no 3D scene is shown (nothing: there is no camera).
-  final Scene _blank;
 
   /// Whether the slice is an episode's (a host per 3D scene).
   bool get episode => view.slice.isEpisode;
@@ -162,22 +155,6 @@ class Session {
   );
 
   final _uiNoted = <String>{};
-
-  /// Realizes every pending runtime-created agent of the shown host
-  /// (capture frames).
-  Future<bool> settleRuntimeAgents() async {
-    var any = false;
-    if (hosts.current case final h?) {
-      if (await h.settleRuntimeAgents(view, _args.slice)) any = true;
-    }
-    return any;
-  }
-
-  /// The current host's scene (rendered), else an empty one.
-  Scene get scene => hosts.current?.scene ?? _blank;
-
-  /// The current host's binding.
-  SceneBinding? get binding => hosts.current?.binding;
 
   /// The game simulation (S1's own Lua on the slice): in this isolate or
   /// its own.
@@ -322,13 +299,6 @@ class Session {
   /// screen).
   bool presenting = true;
 
-  /// Whether the current 3D host is drawn this frame (its scene isn't
-  /// hidden); the UI scenes draw either way.
-  bool drawScene = true;
-
-  /// The scene to render: the current host's, or an empty one while its
-  /// scene is hidden.
-  Scene get shownScene => drawScene ? scene : _blank;
   double _dt = 1 / 60;
 
   /// [route] (a recording) or [script] (an input script file) replace
@@ -336,24 +306,23 @@ class Session {
   /// [start] replaces `--start` (the panel's Continue: `kind`, `save`).
   static Future<Session> open(
     PlayerArgs a, {
-    required Log log,
+    required void Function(String) log,
     InputReplay? route,
     String? script,
     bool noRoute = false,
     Map<String, Object?>? start,
     String? startAt,
   }) async {
-    await Scene.initializeStaticResources();
-    await Scene.preload();
+    await ScreenCopy.load();
     // The backend Flutter GPU renders on (mcsm8 engines say: metal, vulkan
     // or gles), in the log once. The renderer needs Metal or Vulkan (its
     // passes bind several targets, storage and compute): a GLES device
     // can't play (the renderer merge's design, "The GLES-only machines").
     log(
-      'renderer: ${fsgpu.mcsmBackend ?? 'unknown (not an mcsm8 engine)'}, '
-      'engine features ${fsgpu.mcsmEngineFeatures}',
+      'renderer: ${gpuBackend ?? 'unknown (not an mcsm8 engine)'}, '
+      'engine features $gpuFeatures',
     );
-    if (fsgpu.mcsmBackend == 'gles') {
+    if (gpuBackend == 'gles') {
       throw StateError(
         'this device renders only with OpenGL ES: the game needs Metal or '
         'Vulkan',
@@ -407,7 +376,7 @@ class Session {
         ..onInput = (op) => op is ReleaseOp ? b.release(op) : sim.post(op);
     }
     view.apply(await sim.snapshot());
-    final s = Session._(sim, view, a, Scene(), log)
+    final s = Session._(sim, view, a, log)
       ..pipelined = !sim.inline && a.capture == null
       .._crashed = () => crashed;
     // Before any host loads, as the hosts draw nothing.
@@ -435,14 +404,14 @@ class Session {
     if (!s.episode) await s.syncHosts();
     s.debugCamera = switch (a.camera) {
       null => null,
-      final c => PerspectiveCamera(
-        // The Telltale frame mirrored into flutter_scene's (z → −z).
+      final c => ViewCamera(
+        // The Telltale frame mirrored into the .fscene frame (z → −z).
         position: Vector3(c.eye[0], c.eye[1], -c.eye[2]),
         target: Vector3(c.target[0], c.target[1], -c.target[2]),
         up: Vector3(0, 1, 0),
         fovRadiansY: c.fovDegrees * math.pi / 180,
-        fovNear: cameraNear,
-        fovFar: cameraFar,
+        near: cameraNear,
+        far: cameraFar,
       ),
     };
     s._autopilot = a.autopilot;
@@ -490,7 +459,7 @@ class Session {
   bool get finished => view.sliceEnded != null;
 
   /// `--camera`'s debug view, rendered instead of the runtime's camera.
-  Camera? debugCamera;
+  ViewCamera? debugCamera;
 
   /// Real time across isolates: the sim computes the next frame while this
   /// one is drawn.
@@ -671,7 +640,7 @@ class Session {
   /// Presents the frame applied last (the renderer draws it from the
   /// replica) and returns the camera it is drawn with (null before any
   /// camera is active).
-  Camera? apply() {
+  ViewCamera? apply() {
     final rt = runtime;
     final host = hosts.current;
     if (host == null) {
@@ -692,11 +661,8 @@ class Session {
         debugCamera ?? (camView == null ? null : worldCamera(rt, camView));
     // The game's own render skip (RenderDelay, a popped "Chore" camera
     // layer) keeps the previous frame; a host
-    // is shown only once applied. A hidden scene (SceneHide: the pause
-    // menu, EndScene's black-out) only isn't drawn:
-    // the UI scenes still render over a cleared frame.
+    // is shown only once applied.
     final shown = view.rendered && (!episode || host.applied);
-    drawScene = !(episode && view.shownHidden);
     host.applied = true;
     // A RenderDelay hold starts (the light composer's RenderDelay(4) after a
     // camera switch is CameraCutDetector.lua's, run by the game).

@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_scene/scene.dart';
+import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:mcsm_game/mcsm_game.dart' show LogOp;
@@ -21,7 +21,7 @@ final _slice =
 
 bool gpuAvailable() {
   try {
-    Scene();
+    gpu.gpuContext.createCommandBuffer();
     return true;
   } catch (_) {
     return false;
@@ -89,9 +89,9 @@ Future<void> waitUntil(
 /// crash on the sim shows its error with the panel still live.
 ///
 /// It runs niced beside other jobs, so the loads' worker threads must not
-/// drop to the background role (prismarine_jobs `processNiced`, flutter_scene
-/// P22b) or the second session's load waits past the timeout. An
-/// unattended window never activates.
+/// drop to the background role (prismarine_jobs `processNiced`) or the
+/// second session's load waits past the timeout. An unattended window never
+/// activates.
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;

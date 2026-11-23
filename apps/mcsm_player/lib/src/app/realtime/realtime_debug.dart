@@ -31,12 +31,12 @@ extension _PlayerDebugActions on _PlayerAppState {
     ];
     final cam = _camera;
     return {
-      if (cam is PerspectiveCamera) ...{
+      if (cam != null) ...{
         'eye': v(cam.position),
         'target': v(cam.target),
         'fovY': cam.fovRadiansY,
-        'near': cam.fovNear,
-        'far': cam.fovFar,
+        'near': cam.near,
+        'far': cam.far,
       },
     };
   }

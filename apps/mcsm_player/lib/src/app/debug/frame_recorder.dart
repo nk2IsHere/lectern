@@ -9,13 +9,12 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-// flutter_gpu itself: the copy (flutter_scene's shim re-exports it on
-// native, but its analyzer stub has no texture-to-texture copy).
 import 'package:flutter_gpu/gpu.dart' as gpu;
-import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:vector_math/vector_math.dart';
+
+import '../../binding/camera.dart' show ViewCamera;
 
 /// A number rounded to 5 decimals for the log (flips are large; noise isn't
 /// worth the bytes).
@@ -37,8 +36,8 @@ Map<String, Object?> lightRecord(TtLight l) => {
   'dir': v5(l.direction.storage),
 };
 
-/// Whether a Telltale-frame sphere is in [viewProjection]'s frustum
-/// (flutter_scene's world is the Telltale frame mirrored in z).
+/// Whether a Telltale-frame sphere is in [viewProjection]'s frustum (the
+/// `.fscene` world is the Telltale frame mirrored in z).
 bool sphereInView(Vector3 center, double radius, Matrix4? viewProjection) {
   if (viewProjection == null) return true;
   final f = Frustum.matrix(viewProjection);
@@ -129,7 +128,7 @@ class FrameRecorder {
 
   /// After the frame painted: its image (a GPU copy of the renderer's back
   /// buffer, [source]).
-  void painted(Scene scene, {required bool paced, Object? source}) {
+  void painted({required bool paced, Object? source}) {
     final p = _pending;
     if (_dir == null || p == null) return;
     final stem = (p['n'] as int).toString().padLeft(4, '0');
@@ -147,8 +146,7 @@ class FrameRecorder {
     _drain();
   }
 
-  /// A GPU copy of [src] (on native the shim's Texture is flutter_gpu's),
-  /// encoded later as [name].
+  /// A GPU copy of [src], encoded later as [name].
   void _copy(gpu.Texture src, String name) {
     final dst = gpu.gpuContext.createTexture(
       gpu.StorageMode.devicePrivate,
@@ -283,7 +281,7 @@ Map<String, Object?> frameRecord({
   required double wall,
   required bool presented,
   String? cameraAgent,
-  Camera? camera,
+  ViewCamera? camera,
 }) => {
   'frame': frame,
   't': r5(t),
@@ -296,11 +294,9 @@ Map<String, Object?> frameRecord({
       'eye': v5(camera.position.storage),
       'forward': v5(camera.forward.storage),
       'up': v5(camera.up.storage),
-      if (camera.projection case final PerspectiveProjection p) ...{
-        'fovY': r5(p.fovRadiansY * radians2Degrees),
-        'near': r5(p.near),
-        'far': r5(p.far),
-      },
+      'fovY': r5(camera.fovRadiansY * radians2Degrees),
+      'near': r5(camera.near),
+      'far': r5(camera.far),
     },
   },
 };
