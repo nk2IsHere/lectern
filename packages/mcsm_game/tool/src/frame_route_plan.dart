@@ -252,7 +252,8 @@ void frameRoutePlan(List<String> args) {
               scene: shown,
               step: 0,
             ),
-            own: !warmShared,
+            own: true,
+            memos: warmShared,
           );
           var n = 0;
           while (w != null && !w.done) {
