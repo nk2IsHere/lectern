@@ -14,17 +14,17 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_math
-      ref: 7d529a08ea0176b531e95b5fbcba2dc6d4bb123b
+      ref: c7b56f13bdf5b6cd13bff5adbd354e0dd1db6ef2
   prismarine_kept:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_kept
-      ref: 7d529a08ea0176b531e95b5fbcba2dc6d4bb123b
+      ref: c7b56f13bdf5b6cd13bff5adbd354e0dd1db6ef2
   prismarine_frame:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_frame
-      ref: 7d529a08ea0176b531e95b5fbcba2dc6d4bb123b
+      ref: c7b56f13bdf5b6cd13bff5adbd354e0dd1db6ef2
   mcsm_chore:
     path: ../mcsm_chore
   mcsm_enlighten:
@@ -35,7 +35,7 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_jobs
-      ref: 7d529a08ea0176b531e95b5fbcba2dc6d4bb123b
+      ref: c7b56f13bdf5b6cd13bff5adbd354e0dd1db6ef2
   mcsm_lua:
     path: ../mcsm_lua
   mcsm_lua_native:
@@ -52,7 +52,7 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_snap
-      ref: 7d529a08ea0176b531e95b5fbcba2dc6d4bb123b
+      ref: c7b56f13bdf5b6cd13bff5adbd354e0dd1db6ef2
   vector_math: ^2.1.4
 dev_dependencies:
   telltale:
