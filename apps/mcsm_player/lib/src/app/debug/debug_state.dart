@@ -4,8 +4,7 @@
 import 'dart:collection';
 
 import 'package:flutter/services.dart';
-
-import 'frame_samples.dart';
+import 'package:prismarine_debug/prismarine_debug.dart';
 
 /// A player key while the game has the keyboard: P toggles pause, [ steps
 /// one frame (while paused), 1–8 set the speed to n×. No S1 input map binds

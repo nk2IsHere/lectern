@@ -7,9 +7,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
+import 'package:prismarine_debug/prismarine_debug.dart' show physFootprint;
 import 'package:prismarine_loop/prismarine_loop.dart';
-
-import 'debug/profiler.dart' show physFootprint;
 
 /// A real-time run's record for diagnosis: one JSON line per tick (times,
 /// the wall clock since the start unclamped as `clock`, focus, keys, cursor

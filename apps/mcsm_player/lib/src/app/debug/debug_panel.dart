@@ -3,11 +3,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:prismarine_debug/prismarine_debug.dart';
 
 import '../launch/graphics_options.dart';
 import 'debug_state.dart';
 import 'game_info.dart';
-import 'panel_shell.dart';
 import 'saves.dart';
 
 /// What the panel shows of the running game.

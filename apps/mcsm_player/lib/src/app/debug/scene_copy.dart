@@ -6,8 +6,7 @@ import 'package:flutter_scene/scene.dart' show Scene, baseShaderLibrary;
 import 'package:flutter_scene/src/gpu/gpu.dart' as shim;
 // ignore: implementation_imports
 import 'package:flutter_scene/src/scene_encoder.dart' show resolvePipeline;
-
-import 'frame_history.dart';
+import 'package:prismarine_debug/prismarine_debug.dart';
 
 /// The frame history's copy with flutter_scene's base shaders, its pipeline
 /// from flutter_scene's cache.

@@ -1,7 +1,6 @@
 // ignore: implementation_imports
 import 'package:flutter_scene/src/render/pipeline_stalls.dart';
-
-import 'profiler.dart';
+import 'package:prismarine_debug/prismarine_debug.dart';
 
 /// The acceptance stretches (spec "Budgets").
 const profileWindows = [

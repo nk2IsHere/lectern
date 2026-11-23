@@ -7,12 +7,12 @@ import 'package:flutter_scene/fscene.dart' show mipJobThreadRole;
 import 'package:flutter_scene/src/render/frame_transients.dart'
     show rendererSubmissions;
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show onMissingGlb;
+import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart'
     show lowerThreadQos, restoreThreadQos;
 import 'package:prismarine_scene/prismarine_scene.dart' show FileAssetBundle;
 
 import 'src/app/capture_mode.dart';
-import 'src/app/debug/gpu_pass_log.dart';
 import 'src/app/debug/slice_replay.dart';
 import 'src/app/launch/args.dart';
 import 'src/app/player_host.dart';

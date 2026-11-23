@@ -1,4 +1,4 @@
-import 'issue.dart';
+import 'package:prismarine_debug/prismarine_debug.dart';
 
 /// The README lines for [f] of an issue in [dir]: the commands that
 /// re-render it at full quality and write its state, both by exact replay

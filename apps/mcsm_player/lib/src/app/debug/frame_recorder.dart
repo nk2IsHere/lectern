@@ -14,9 +14,8 @@ import 'dart:ui' as ui;
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:flutter_scene/scene.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:vector_math/vector_math.dart';
-
-import 'png.dart';
 
 /// A number rounded to 5 decimals for the log (flips are large; noise isn't
 /// worth the bytes).

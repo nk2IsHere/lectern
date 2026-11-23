@@ -13,6 +13,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show Log;
+import 'package:prismarine_debug/prismarine_debug.dart' show UiWork;
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:vector_math/vector_math.dart' show Vector3;
 
@@ -23,7 +24,6 @@ import '../../sim/isolate_sim.dart';
 import '../../sim/sim_client.dart';
 import '../../sim/sim_host.dart';
 import '../debug/fast_forward.dart';
-import '../debug/profiler.dart' show UiWork;
 import '../launch/args.dart';
 import 'build_isolate.dart';
 import 'plan_maker.dart';
