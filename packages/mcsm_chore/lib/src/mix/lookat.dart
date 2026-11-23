@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_math/clamp.dart';
-import 'package:mcsm_math/libm.dart' as libm;
+import 'package:prismarine_math/clamp.dart';
+import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import '../model/symbol.dart';

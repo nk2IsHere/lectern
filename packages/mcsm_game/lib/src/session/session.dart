@@ -7,8 +7,6 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_flow/mcsm_flow.dart' hide f32, hex64;
-import 'package:mcsm_jobs/mcsm_jobs.dart';
-import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_look/mcsm_look.dart'
     show
         FinalAntiAliasing,
@@ -19,7 +17,9 @@ import 'package:mcsm_look/mcsm_look.dart'
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_lua_native/mcsm_lua_native.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_jobs/prismarine_jobs.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart' show Matrix3, Matrix4, Quaternion;
 
 import '../api/agents.dart';

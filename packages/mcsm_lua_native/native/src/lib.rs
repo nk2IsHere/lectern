@@ -207,7 +207,7 @@ mod tests {
 
 /// luaconf.h's `luai_numpow` (constant folding of `^`): the Dart VM's double
 /// `pow` (its fast paths, then the libm crate's pow), as mcsm_lua's `luaPow`
-/// and mcsm_math's `dpow` compute it, so folded constants are the same bits
+/// and prismarine_math's `dpow` compute it, so folded constants are the same bits
 /// on every target and equal the runtime's.
 #[no_mangle]
 pub extern "C" fn mcsm_luac_pow(b: f64, e: f64) -> f64 {

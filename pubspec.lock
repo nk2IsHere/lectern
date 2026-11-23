@@ -193,13 +193,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.12.20"
-  mcsm_kept:
-    dependency: transitive
-    description:
-      path: "packages/mcsm_kept"
-      relative: true
-    source: path
-    version: "0.0.0"
   mcsm_math:
     dependency: transitive
     description:
@@ -263,6 +256,51 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.5.2"
+  prismarine_cargo:
+    dependency: transitive
+    description:
+      path: "packages/prismarine_cargo"
+      ref: "6b5e49161e992fbdbeedfc82658d64328ef442ca"
+      resolved-ref: "6b5e49161e992fbdbeedfc82658d64328ef442ca"
+      url: "https://prismarine.invalid/prismarine.git"
+    source: git
+    version: "0.0.0"
+  prismarine_jobs:
+    dependency: transitive
+    description:
+      path: "packages/prismarine_jobs"
+      ref: "6b5e49161e992fbdbeedfc82658d64328ef442ca"
+      resolved-ref: "6b5e49161e992fbdbeedfc82658d64328ef442ca"
+      url: "https://prismarine.invalid/prismarine.git"
+    source: git
+    version: "0.0.0"
+  prismarine_kept:
+    dependency: transitive
+    description:
+      path: "packages/prismarine_kept"
+      ref: "6b5e49161e992fbdbeedfc82658d64328ef442ca"
+      resolved-ref: "6b5e49161e992fbdbeedfc82658d64328ef442ca"
+      url: "https://prismarine.invalid/prismarine.git"
+    source: git
+    version: "0.0.0"
+  prismarine_math:
+    dependency: transitive
+    description:
+      path: "packages/prismarine_math"
+      ref: "6b5e49161e992fbdbeedfc82658d64328ef442ca"
+      resolved-ref: "6b5e49161e992fbdbeedfc82658d64328ef442ca"
+      url: "https://prismarine.invalid/prismarine.git"
+    source: git
+    version: "0.0.0"
+  prismarine_snap:
+    dependency: transitive
+    description:
+      path: "packages/prismarine_snap"
+      ref: "6b5e49161e992fbdbeedfc82658d64328ef442ca"
+      resolved-ref: "6b5e49161e992fbdbeedfc82658d64328ef442ca"
+      url: "https://prismarine.invalid/prismarine.git"
+    source: git
+    version: "0.0.0"
   pub_semver:
     dependency: transitive
     description:

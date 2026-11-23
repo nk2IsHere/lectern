@@ -1,7 +1,7 @@
 //! Thread roles: what each system is asked so a decode thread runs with the
 //! threads that feed the device or below the frame's. `calls` is the
 //! mapping, pure and tested on every platform; `apply` makes the calls. The
-//! same roles as mcsm_jobs' thread_roles.dart.
+//! same roles as prismarine_jobs' thread_roles.dart.
 
 /// A decode thread's role.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

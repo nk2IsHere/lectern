@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:mcsm_math/libm.dart' as libm;
+import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import 'package:flutter_scene/src/geometry/geometry.dart';

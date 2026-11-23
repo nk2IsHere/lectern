@@ -7,8 +7,16 @@ resolution: workspace
 dependencies:
   mcsm_math:
     path: ../mcsm_math
-  mcsm_snap:
-    path: ../mcsm_snap
+  prismarine_math:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_math
+      ref: 6b5e49161e992fbdbeedfc82658d64328ef442ca
+  prismarine_snap:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_snap
+      ref: 6b5e49161e992fbdbeedfc82658d64328ef442ca
 dev_dependencies:
   mcsm_paths:
     path: ../mcsm_paths

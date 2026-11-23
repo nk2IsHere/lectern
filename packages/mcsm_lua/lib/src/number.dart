@@ -4,7 +4,7 @@
 
 import 'dart:typed_data';
 
-import 'package:mcsm_math/libm.dart' as libm;
+import 'package:prismarine_math/libm.dart' as libm;
 import 'profile.dart';
 
 final _f32 = Float32List(1);

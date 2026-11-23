@@ -3,7 +3,7 @@
 //! same bits as mcsm_audio's Dart code. Rust never fuses multiply-adds and
 //! has no fast-math. `sin`, `cos`, `exp`, `log` and `pow` are the `libm`
 //! crate's (musl's fdlibm code), not the platform's C library, so every
-//! target computes the same bits; mcsm_math's lib/libm.dart is the same
+//! target computes the same bits; prismarine_math's lib/libm.dart is the same
 //! code in Dart. clippy.toml
 //! forbids f64's own `sin`/`cos`/`exp`/`ln`/`powf` and the rest of the
 //! platform maths in this crate.
@@ -197,7 +197,7 @@ pub fn opaque(x: f64) -> f64 {
 mod tests {
     use super::*;
 
-    /// The checksum mcsm_math's test/libm_test.dart computes over the same
+    /// The checksum prismarine_math's test/libm_test.dart computes over the same
     /// inputs with lib/libm.dart: the two must stay bit-identical, on
     /// every platform.
     pub const LIBM_SWEEP: u64 = 0x06f9_0047_c6d9_745b;
@@ -272,7 +272,7 @@ mod tests {
         h
     }
 
-    /// The checksum of mcsm_math's test/libm_test.dart over the functions
+    /// The checksum of prismarine_math's test/libm_test.dart over the functions
     /// only the game simulation uses (tan, asin, acos, atan): the mixer
     /// doesn't call them, but the libm crate is the reference for both.
     pub const SIM_SWEEP: u64 = 0xaa1d_d63e_80aa_a7f4;

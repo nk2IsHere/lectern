@@ -1,4 +1,4 @@
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'chore_handle.dart';
 

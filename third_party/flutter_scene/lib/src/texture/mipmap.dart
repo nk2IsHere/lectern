@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_math/libm.dart' as libm;
+import 'package:prismarine_math/libm.dart' as libm;
 
 /// What a texture's pixels represent, which controls how mip levels are
 /// downsampled so the result is correct (color must average in linear light,

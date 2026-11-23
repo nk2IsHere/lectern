@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:mcsm_kept/mcsm_kept.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../props/property_store.dart';
 import '../props/property_view.dart';

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_math/libm.dart' as libm;
+import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 /// S1's camera for its frames (the renderer merge's M2) as S1's look made it

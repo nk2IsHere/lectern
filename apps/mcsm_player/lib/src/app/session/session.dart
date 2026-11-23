@@ -10,10 +10,10 @@ import 'package:flutter_scene/scene.dart';
 import 'package:flutter_scene/src/gpu/gpu.dart' as fsgpu;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_slice_scene/mcsm_slice_scene.dart' show Log;
+import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../../binding/camera.dart';

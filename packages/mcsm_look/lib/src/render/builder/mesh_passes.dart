@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:mcsm_kept/mcsm_kept.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../../frame/key_values.dart' show keySymName;
 import '../../frame/scene_look.dart' show namesAgent;

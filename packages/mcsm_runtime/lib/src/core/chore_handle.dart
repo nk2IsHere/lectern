@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'scheduler.dart';
 

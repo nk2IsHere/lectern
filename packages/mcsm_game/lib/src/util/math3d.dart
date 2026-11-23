@@ -5,7 +5,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
-import 'package:mcsm_math/libm.dart' as libm;
+import 'package:prismarine_math/libm.dart' as libm;
 
 /// `1e-20` as the exe's float constant (0x1e3ce508).
 final double _eps = f32(1e-20);

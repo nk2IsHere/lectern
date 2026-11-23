@@ -27,7 +27,7 @@ cpal = "0.18"
 basedrop = "0.1"
 # sin, cos, exp, log and pow in portable Rust (musl's fdlibm code): the same
 # bits on every target, where the platform's C maths differ. Pinned: the
-# Dart port in mcsm_math's lib/libm.dart follows this version, bit for bit.
+# Dart port in prismarine_math's lib/libm.dart follows this version, bit for bit.
 libm = { version = "=0.2.16", default-features = false }
 # Debug builds check that the render never allocates or frees.
 assert_no_alloc = "1.1"

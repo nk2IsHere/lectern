@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:mcsm_math/libm.dart' as libm;
+import 'package:prismarine_math/libm.dart' as libm;
 import 'package:telltale/telltale.dart';
 
 /// `q * v` for unit quaternion q = (x, y, z, w): v + w·t + u×t with t = 2·(u×v),

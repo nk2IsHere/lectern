@@ -4,7 +4,6 @@ import 'dart:isolate';
 import 'dart:math' show Random;
 import 'dart:typed_data' show Endian;
 
-import 'package:mcsm_jobs/mcsm_jobs.dart' show lowerThreadQos, restoreThreadQos;
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 import 'package:flutter_scene/fscene.dart';
@@ -14,6 +13,8 @@ import 'package:flutter_scene/scene.dart';
 // ignore: implementation_imports
 import 'package:flutter_scene/src/importer/in_memory_import.dart'
     show importGlbToSceneDocument;
+import 'package:prismarine_jobs/prismarine_jobs.dart'
+    show lowerThreadQos, restoreThreadQos;
 import 'package:scene/scene.dart' as scene show sceneLog;
 import 'package:vector_math/vector_math.dart' show degrees2Radians;
 

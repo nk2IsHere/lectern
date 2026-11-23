@@ -12,7 +12,7 @@ import 'dart:typed_data';
 import 'package:mcsm_enlighten/mcsm_enlighten.dart';
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 import 'package:mcsm_math/ucrt.dart' as ucrt;
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 import '../lua/objects.dart' show symbolOfLua;
 
 import '../scenes/scenes.dart';

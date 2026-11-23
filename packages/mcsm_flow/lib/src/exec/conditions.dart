@@ -1,6 +1,6 @@
 // Condition-set instances (DlgConditionSetInstance; see
 // formats/telltale/dialog-runtime.md, "Condition sets").
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../model/conditions.dart';
 import 'manager.dart';

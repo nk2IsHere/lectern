@@ -7,8 +7,8 @@ import 'dart:math' as math;
 
 import 'package:mcsm_chore/mcsm_chore.dart' show Control, Trs;
 import 'package:mcsm_lua/mcsm_lua.dart';
-import 'package:mcsm_math/libm.dart' as libm;
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_math/libm.dart' as libm;
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../lua/objects.dart';
 import '../scenes/scenes.dart';

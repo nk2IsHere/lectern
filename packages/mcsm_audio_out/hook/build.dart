@@ -1,5 +1,5 @@
 import 'package:hooks/hooks.dart';
-import 'package:mcsm_cargo/mcsm_cargo.dart';
+import 'package:prismarine_cargo/prismarine_cargo.dart';
 
 /// Builds the package's native library (native/mixer, Rust): the minimp3 + stb_vorbis decoders
 /// (vendored C its build.rs compiles), the decoded-audio cache, background

@@ -8,8 +8,8 @@ import 'dart:typed_data';
 import 'package:mcsm_flow/mcsm_flow.dart'
     show ExchangeNode, TextNode, u64Decimal;
 import 'package:mcsm_lua/mcsm_lua.dart';
-import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show Controller;
+import 'package:prismarine_math/libm.dart' as libm;
 
 import '../input/input.dart';
 import '../lua/objects.dart';

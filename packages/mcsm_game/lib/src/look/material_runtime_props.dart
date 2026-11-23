@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:prismarine_jobs/prismarine_jobs.dart';
 
 import '../lua/objects.dart' show symbolOfLua;
 

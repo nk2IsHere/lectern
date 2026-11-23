@@ -3,8 +3,8 @@
 // tests its Selectable box against its target's and calls its Enter/Exit
 // callbacks as new threads when the target comes in or goes out (see
 // formats/telltale/engine-api/walking.md, "Triggers").
-import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../api/selectable.dart' show boxesOverlap, selectableBox;
 import '../lua/objects.dart' show symbolOfLua;

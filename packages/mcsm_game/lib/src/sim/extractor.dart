@@ -3,8 +3,8 @@
 // next tick, the player's FrameInput applied in order.
 import 'dart:io' show Platform;
 
-import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../api/rest.dart' show cameraClipPlanes, cameraFov;
 import '../enlighten/enlighten_update.dart' show enlightenOf;

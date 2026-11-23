@@ -58,7 +58,8 @@ set -euo pipefail
 ssh_() { ssh -o BatchMode=yes "$WS" "$@"; }
 
 # The container wrapper: dart from the workstation's Flutter SDK, cargo for
-# the Lua compiler's build hook, MCSM_DATA=$R/data.
+# the Lua compiler's build hook, MCSM_DATA=$R/data. The git config in its
+# home maps the URL of the prismarine pin to the bare repo that ship fills.
 setup() {
   ssh_ "mkdir -p $R/data/converted/s1/slices $R/data/corpus $R/trees $R/home $R/pub-cache
 [ -L $R/home/.rustup ] || ln -s /opt/rustup $R/home/.rustup
@@ -72,14 +73,19 @@ exec docker run --rm -i -v $MCSM_WS_ROOT:$MCSM_WS_ROOT \\
   -e PATH=$MCSM_WS_ROOT/engine/sdk/bin:$MCSM_WS_ROOT/engine/sdk/bin/cache/dart-sdk/bin:/opt/cargo/bin:/usr/local/bin:/usr/bin:/bin \\
   -w \$R --name \"mcsm-corpus-\$\$\" mcsm-linux-player bash -c \"\$*\"
 EOF
-chmod +x $R/indocker.sh"
+chmod +x $R/indocker.sh
+git config --file $R/home/.gitconfig url.$R/prismarine.git.insteadOf $("$repo/tools/toolchain/prismarine.sh" url)
+git config --file $R/home/.gitconfig safe.directory '*'"
 }
 
 # Ships <tree>'s committed HEAD to $R/trees/<name> and builds the corpus
 # tool there (dart build cli: the AOT binary with the Lua compiler library).
+# The container gets prismarine from the bare repo $R/prismarine.git, which
+# receives the commit that the tree pins.
 ship() {
   local tree=$1 name
   name=$(basename "$tree")-$(git -C "$tree" rev-parse --short=8 HEAD)
+  "$tree/tools/toolchain/prismarine.sh" ship "$WS" "$R/prismarine.git" >&2
   if ! ssh_ "test -x $R/trees/$name/bin/bundle/bin/corpus"; then
     git -C "$tree" archive --format=tar --prefix="$name/" HEAD |
       ssh_ "cd $R/trees && rm -rf $name && tar -xf - 2>/dev/null"

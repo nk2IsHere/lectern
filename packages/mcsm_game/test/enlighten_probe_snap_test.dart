@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:mcsm_game/src/enlighten/enlighten_probes.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:test/test.dart';
 
 /// The probe-lit agents' lookups go into S2 snapshots (formats/s2/

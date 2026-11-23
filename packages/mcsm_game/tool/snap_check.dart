@@ -17,7 +17,7 @@ import 'dart:typed_data';
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'snap_diff.dart';
 

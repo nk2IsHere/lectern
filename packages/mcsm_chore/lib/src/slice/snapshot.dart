@@ -3,7 +3,7 @@
 // bindings, look-at axes, agent states and poses, clip layers, and references
 // into the slice's data (chores, resources, agents, clips, skeletons, manifest
 // entries), which the reader finds in its own slice.
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../clip/clip.dart';

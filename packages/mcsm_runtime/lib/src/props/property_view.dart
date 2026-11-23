@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show symbolKey;
-import 'package:mcsm_kept/mcsm_kept.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'property_store.dart';
 

@@ -4,8 +4,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart';
-import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_math/ucrt.dart' as ucrt;
+import 'package:prismarine_math/libm.dart' as libm;
 
 import '../lua/objects.dart';
 import '../scenes/season.dart' show GameExe;

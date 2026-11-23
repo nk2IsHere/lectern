@@ -1,5 +1,5 @@
 // DlgNodeInstance<Kind> (see formats/telltale/dialog-runtime.md, "Node kinds").
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../model/flow.dart';
 import '../model/ids.dart';

@@ -9,8 +9,8 @@ import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_flow/mcsm_flow.dart' hide symbolOf;
-import 'package:mcsm_jobs/mcsm_jobs.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show Runtime;
+import 'package:prismarine_jobs/prismarine_jobs.dart';
 
 import '../lua/objects.dart' show symbolOfLua;
 

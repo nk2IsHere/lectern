@@ -1,7 +1,7 @@
 import 'dart:io' show Platform;
 
-import 'package:mcsm_pad/mcsm_pad.dart' show PadDevice;
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
 
 /// A bad command line (exit 64).
 class UsageError implements Exception {

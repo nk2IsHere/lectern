@@ -3,7 +3,7 @@
 // its key is reused, as other fresh objects may hold it), values, key
 // clocks, views, chore handles, and the runtime's own closures.
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../props/property_store.dart';
 import '../props/property_view.dart';

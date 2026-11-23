@@ -2,7 +2,7 @@ import 'dart:collection';
 import 'dart:ffi';
 import 'dart:typed_data';
 
-import 'package:mcsm_kept/mcsm_kept.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
 
 import 'frame_plan.dart';
 import 'plan_codec.dart';

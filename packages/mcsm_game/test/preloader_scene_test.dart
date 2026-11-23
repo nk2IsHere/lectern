@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_game/mcsm_game.dart' show Preloader;
-import 'package:mcsm_jobs/mcsm_jobs.dart';
+import 'package:prismarine_jobs/prismarine_jobs.dart';
 import 'package:test/test.dart';
 
 // A scene preloaded a frame before its add (ScenePreload): its preload

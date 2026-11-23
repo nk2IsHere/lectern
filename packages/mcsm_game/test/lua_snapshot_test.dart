@@ -7,7 +7,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_lua_native/mcsm_lua_native.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:test/test.dart';
 
 const _script = r'''

@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:mcsm_look/mcsm_look.dart' show ScreenQuad;
 import 'package:mcsm_math/ucrt.dart' as ucrt;
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 double _f(double x) => ucrt.r32(x);
 

@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:mcsm_kept/mcsm_kept.dart';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
+import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../buffers/camera_buffer.dart';
 import '../buffers/light_env_buffers.dart';

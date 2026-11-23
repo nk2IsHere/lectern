@@ -13,7 +13,7 @@ import 'package:mcsm_chore/mcsm_chore.dart'
     show ChoreAgentInst, ChoreInst, Controller, FloatCurve;
 import 'package:mcsm_runtime/mcsm_runtime.dart'
     show ChoreHandle, PropSet, RuntimeBaseLayers;
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/scenes.dart';

@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:mcsm_game/mcsm_game.dart' show PadState;
-import 'package:mcsm_pad/mcsm_pad.dart';
+import 'package:prismarine_pad/prismarine_pad.dart';
 
 /// A Flutter key as the Windows virtual-key code the exe posts (the engine
 /// code is the VK): letters and digits as ASCII upper case,

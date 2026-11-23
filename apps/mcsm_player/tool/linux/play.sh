@@ -60,10 +60,10 @@ fi
 # The build mirror (as tools/toolchain/sync.sh): pure-Dart workspace members
 # lose `resolution: workspace` so the app can path-depend on them.
 work=${MCSM_SYNC_WORK:-$MCSM_DATA/work/mcsm-linux}
-dirs=(packages/mcsm_chore packages/mcsm_runtime packages/mcsm_math packages/mcsm_kept packages/mcsm_lua
+dirs=(packages/mcsm_chore packages/mcsm_runtime packages/mcsm_math packages/mcsm_lua
   packages/mcsm_lua_native packages/mcsm_flow packages/mcsm_game packages/mcsm_slice_scene
-  packages/mcsm_audio packages/mcsm_audio_out packages/mcsm_cargo packages/mcsm_enlighten packages/mcsm_pad packages/mcsm_look
-  packages/mcsm_look_scene packages/mcsm_render packages/mcsm_particles packages/mcsm_jobs packages/mcsm_paths packages/mcsm_snap apps/mcsm_shadow
+  packages/mcsm_audio packages/mcsm_audio_out packages/mcsm_enlighten packages/mcsm_look
+  packages/mcsm_look_scene packages/mcsm_render packages/mcsm_particles packages/mcsm_paths apps/mcsm_shadow
   third_party/flutter_scene third_party/flutter_gpu apps/mcsm_player)
 for d in "${dirs[@]}"; do
   [[ -d $repo/$d ]] || continue
@@ -81,10 +81,13 @@ for d in "${dirs[@]}"; do
 done
 app=$work/apps/mcsm_player
 stamp=$app/.dart_tool/mcsm_pub_get.stamp
-if [[ ! -f $app/.dart_tool/package_config.json || ! -f $stamp ||
-      -n $(find "$work/packages" "$work/third_party" "$work/apps" -maxdepth 2 -name pubspec.yaml -newer "$stamp" -print -quit) ]]; then
+# The stamp holds the list of prismarine overrides (tools/toolchain/prismarine.sh
+# link). A change of that list resolves again.
+overrides=$(find "$work/packages" "$work/third_party" "$work/apps" -maxdepth 2 -name pubspec_overrides.yaml | sort)
+if [[ ! -f $app/.dart_tool/package_config.json || ! -f $stamp || "overrides: $overrides" != "$(<"$stamp")" ||
+      -n $(find "$work/packages" "$work/third_party" "$work/apps" -maxdepth 2 \( -name pubspec.yaml -o -name pubspec_overrides.yaml \) -newer "$stamp" -print -quit) ]]; then
   (cd "$app" && flutter pub get >&2)
-  touch "$stamp"
+  printf 'overrides: %s\n' "$overrides" > "$stamp"
 fi
 
 echo "mcsm: building on the $desc" >&2

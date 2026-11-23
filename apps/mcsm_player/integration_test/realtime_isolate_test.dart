@@ -89,7 +89,7 @@ Future<void> waitUntil(
 /// crash on the sim shows its error with the panel still live.
 ///
 /// It runs niced beside other jobs, so the loads' worker threads must not
-/// drop to the background role (mcsm_jobs `processNiced`, flutter_scene
+/// drop to the background role (prismarine_jobs `processNiced`, flutter_scene
 /// P22b) or the second session's load waits past the timeout. An
 /// unattended window never activates.
 void main() {

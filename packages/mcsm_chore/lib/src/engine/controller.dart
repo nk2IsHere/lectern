@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 /// One float32 rounding without an allocation (the S2 time step).
 final _f32b = Float32List(1);

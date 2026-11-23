@@ -6,7 +6,7 @@
 // cross-platform library in the player) is not the exe's; what the engine
 // does with the state is.
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../session/session.dart';
 import 'input.dart';

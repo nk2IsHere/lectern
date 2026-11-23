@@ -3,9 +3,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_kept/mcsm_kept.dart';
-import 'package:mcsm_math/libm.dart' as libm;
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
+import 'package:prismarine_math/libm.dart' as libm;
+import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../slice/slice_index.dart' show SkeletonData, skeletonRestOrigin;

@@ -7,8 +7,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
-import 'package:mcsm_math/clamp.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_math/clamp.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../util/math3d.dart' show Quat, Vec;
 

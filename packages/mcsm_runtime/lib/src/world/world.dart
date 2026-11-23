@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:mcsm_math/libm.dart' as libm;
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_math/libm.dart' as libm;
+import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
 import 'world_anchors.dart';

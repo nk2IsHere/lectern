@@ -40,7 +40,7 @@ List<JointValue> mixPose(List<PoseEntry> entries, List<JointValue> rest) => [
     ),
 ];
 
-/// vector_math's `Quaternion.axisAngle`, with sin and cos from mcsm_math (the
+/// vector_math's `Quaternion.axisAngle`, with sin and cos from prismarine_math (the
 /// same bits on every platform).
 Quaternion quatAxisAngle(Vector3 axis, double radians) =>
     _axisAngleInto(Quaternion(0, 0, 0, 0), axis, radians);

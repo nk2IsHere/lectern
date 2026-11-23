@@ -2,7 +2,7 @@
 // (see formats/telltale/engine-api/dialog.md and dialog-choices.md).
 import 'package:mcsm_flow/mcsm_flow.dart' hide f32;
 import 'package:mcsm_lua/mcsm_lua.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../lua/objects.dart';
 import '../lua/script_manager.dart';

@@ -4,7 +4,7 @@
 // pressed as the game's own menu presses them.
 import 'package:flutter/material.dart';
 import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry;
-import 'package:mcsm_pad/mcsm_pad.dart' show PadDevice;
+import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
 
 import '../debug/saves.dart';
 import 'args.dart' show InputDevice, InputKind;

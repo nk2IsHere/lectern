@@ -1,6 +1,6 @@
 // A render object's look keys and the texture instance key types.
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:mcsm_math/libm.dart' as libm;
+import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import '../frame/key_values.dart';

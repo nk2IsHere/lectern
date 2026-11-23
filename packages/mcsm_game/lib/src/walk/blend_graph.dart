@@ -7,7 +7,7 @@
 // blend graph manager" and "A blend graph".
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import 'blend_graph_data.dart';
 

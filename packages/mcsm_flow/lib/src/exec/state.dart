@@ -1,7 +1,7 @@
 // The process-global dialog state (see formats/telltale/dialog-choices.md,
 // "Ids and state").
 
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 /// `all_dlg_state.prop` (execution counts by node DlgObjID, global across
 /// dialogs; died flags by visibility-owner id) and the input-condition id

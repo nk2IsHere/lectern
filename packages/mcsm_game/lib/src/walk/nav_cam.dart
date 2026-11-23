@@ -8,9 +8,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
-import 'package:mcsm_math/libm.dart' as libm;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_math/libm.dart' as libm;
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../api/rest.dart' show cameraFov, worldToScreen;
 import '../api/transforms.dart' show nodeOffset;

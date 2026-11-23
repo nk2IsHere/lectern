@@ -11,8 +11,8 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:mcsm_audio/mcsm_audio.dart' show AudioSink;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart' show RemoteAudioSink;
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_jobs/mcsm_jobs.dart' show raiseThreadQos;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
+import 'package:prismarine_jobs/prismarine_jobs.dart' show raiseThreadQos;
 
 import '../app/debug/fast_forward.dart';
 import '../app/debug/game_info.dart';

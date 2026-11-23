@@ -3,7 +3,7 @@
 // "Subtitles").
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_flow/mcsm_flow.dart' show stripDirections;
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 /// One subtitle: its id, the resource binding and line, and its state.
 class Subtitle {

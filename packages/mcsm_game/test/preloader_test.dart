@@ -3,7 +3,7 @@ import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_flow/mcsm_flow.dart';
 import 'package:mcsm_game/mcsm_game.dart'
     show GameSessionFrame, Preloader, symbolOfLua;
-import 'package:mcsm_jobs/mcsm_jobs.dart';
+import 'package:prismarine_jobs/prismarine_jobs.dart';
 import 'package:test/test.dart';
 
 import 'api_dialog_test.dart' show testFlow;

@@ -9,7 +9,7 @@ import 'dart:collection';
 import 'dart:mirrors';
 import 'dart:typed_data';
 
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 /// Fields left out of the comparison: `Class.field` (the declaring class),
 /// or `Class.*` for a whole class.

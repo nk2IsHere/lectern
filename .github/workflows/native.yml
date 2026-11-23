@@ -24,7 +24,6 @@ on:
       - packages/mcsm_math/**
       - packages/mcsm_lua_native/**
       - packages/mcsm_lua/**
-      - packages/mcsm_cargo/**
       - packages/mcsm_enlighten/**
   pull_request:
     paths:
@@ -35,7 +34,6 @@ on:
       - packages/mcsm_math/**
       - packages/mcsm_lua_native/**
       - packages/mcsm_lua/**
-      - packages/mcsm_cargo/**
       - packages/mcsm_enlighten/**
   workflow_dispatch:
 
@@ -110,7 +108,7 @@ jobs:
           cargo clippy --all-targets --manifest-path $ENL/Cargo.toml -- -D clippy::undocumented_unsafe_blocks
 
       - run: dart pub get
-      - name: Dart maths = the Rust libm crate, bit for bit
+      - name: the exe's UCRT maths (the libm port's sweeps are prismarine_math's tests)
         working-directory: packages/mcsm_math
         run: dart pub get && dart test
       # Debug build: the render runs under assert_no_alloc, so an allocation
@@ -121,12 +119,12 @@ jobs:
           dart run packages/mcsm_audio/tool/native_parity.dart "$RUNNER_TEMP/synth" "$RUNNER_TEMP/session" --cache="$RUNNER_TEMP/pcm" --expect=$SYNTH_RENDER
           cargo run --example parity --manifest-path $MIXER/Cargo.toml -- "$RUNNER_TEMP/session"
           diff "$RUNNER_TEMP/session/problems.txt" "$RUNNER_TEMP/session/native_problems.txt"
-      - name: Lua compiler through its build hook (mcsm_cargo)
+      - name: Lua compiler through its build hook (prismarine_cargo)
         working-directory: packages/mcsm_lua_native
         run: dart test -x gamedata -x oracle
       # The tests need a slice with Enlighten data and skip without one;
       # loading the package's tests builds the library through its hook.
-      - name: Enlighten through its build hook (mcsm_cargo)
+      - name: Enlighten through its build hook (prismarine_cargo)
         working-directory: packages/mcsm_enlighten
         run: dart test
 

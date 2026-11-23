@@ -9,7 +9,7 @@ import 'package:mcsm_enlighten/mcsm_enlighten.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_game/src/enlighten/enlighten_dusters.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:test/test.dart';
 
 /// The session's side of the duster pass (formats/s2/enlighten.md "The

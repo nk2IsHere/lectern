@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_math/libm.dart' as libm;
+import 'package:prismarine_math/libm.dart' as libm;
 
 /// Quaternion helpers on `[x, y, z, w]` lists, as GameApp.exe computes them
 /// (see formats/telltale/chore-values.md, "`KeyframedValue<Transform>`").

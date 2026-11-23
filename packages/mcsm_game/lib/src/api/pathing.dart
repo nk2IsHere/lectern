@@ -1,7 +1,7 @@
 // Walk boxes and pathing (see formats/telltale/engine-api/walking.md).
 
 import 'package:mcsm_lua/mcsm_lua.dart';
-import 'package:mcsm_math/libm.dart' as libm;
+import 'package:prismarine_math/libm.dart' as libm;
 
 import '../lua/objects.dart';
 import '../scenes/scenes.dart';

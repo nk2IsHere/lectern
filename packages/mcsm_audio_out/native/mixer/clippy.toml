@@ -1,6 +1,6 @@
 # The platform's C maths differ between targets (macOS arm64/x86_64, glibc,
 # the MSVC CRT): the mixer uses the libm crate's (src/dmath.rs), which
-# mcsm_math's lib/libm.dart mirrors bit for bit. sqrt, floor, ceil,
+# prismarine_math's lib/libm.dart mirrors bit for bit. sqrt, floor, ceil,
 # round, abs and the like are exact everywhere and stay allowed.
 disallowed-methods = [
   { path = "f64::sin", reason = "platform libm: use dmath::sin (libm crate)" },

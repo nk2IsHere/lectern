@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart'
     show SliceAgent, lowerName, manifestValueOrigin;
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../core/runtime.dart' show manifestAgentKeys;
 

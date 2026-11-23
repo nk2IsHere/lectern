@@ -31,9 +31,6 @@
       "clippy:nonminimal_bool": 1,
       "clippy:type_complexity": 1
     },
-    "packages/mcsm_cargo": {
-      "dart:use_null_aware_elements": 1
-    },
     "packages/mcsm_chore": {
       "dart:close_sinks": 1,
       "dart:directives_ordering": 9
@@ -72,7 +69,7 @@
       "dart:use_null_aware_elements": 1
     },
     "packages/mcsm_slice_scene": {
-      "flutter:directives_ordering": 3
+      "flutter:directives_ordering": 2
     },
     "tools/gpu_smoke": {
       "flutter:argument_type_not_assignable": 29,

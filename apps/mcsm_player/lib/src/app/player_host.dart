@@ -8,8 +8,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:mcsm_game/mcsm_game.dart'
     show DebugMenuEntry, FlagOp, InputReplay;
-import 'package:mcsm_pad/mcsm_pad.dart' show HostPads;
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:prismarine_pad/prismarine_pad.dart' show HostPads;
 
 import 'debug/debug_state.dart';
 import 'debug/fast_forward.dart';

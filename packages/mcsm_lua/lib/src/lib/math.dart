@@ -4,7 +4,7 @@
 
 import 'dart:math' as m;
 
-import 'package:mcsm_math/libm.dart' as libm;
+import 'package:prismarine_math/libm.dart' as libm;
 import '../number.dart';
 import '../profile.dart';
 import '../state.dart';

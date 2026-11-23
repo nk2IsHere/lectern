@@ -1,7 +1,7 @@
 // Chore and PlaybackController bindings.
 import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst, Controller;
 import 'package:mcsm_lua/mcsm_lua.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../lua/objects.dart';
 import '../lua/script_manager.dart';

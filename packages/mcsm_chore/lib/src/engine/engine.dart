@@ -4,8 +4,8 @@ import 'dart:io' show Platform;
 import 'dart:math' as math show sqrt;
 import 'dart:typed_data';
 
-import 'package:mcsm_kept/mcsm_kept.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../clip/clip.dart';

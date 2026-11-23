@@ -2,7 +2,7 @@
 // (see formats/telltale/dialog-runtime.md, "The instance").
 import 'dart:collection';
 
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../model/flow.dart';
 import '../model/nodes.dart';

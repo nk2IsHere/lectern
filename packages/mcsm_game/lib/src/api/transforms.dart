@@ -8,7 +8,7 @@ import 'dart:math' as math;
 
 import 'package:mcsm_chore/mcsm_chore.dart' show LocationInfo;
 import 'package:mcsm_lua/mcsm_lua.dart';
-import 'package:mcsm_math/libm.dart' as libm;
+import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart' show Quaternion;
 
 import '../lua/objects.dart';

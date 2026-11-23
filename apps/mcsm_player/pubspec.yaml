@@ -27,8 +27,11 @@ dependencies:
     path: ../../packages/mcsm_flow
   mcsm_game:
     path: ../../packages/mcsm_game
-  mcsm_pad:
-    path: ../../packages/mcsm_pad
+  prismarine_pad:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_pad
+      ref: 6b5e49161e992fbdbeedfc82658d64328ef442ca
   mcsm_lua:
     path: ../../packages/mcsm_lua
   mcsm_lua_native:
@@ -37,16 +40,25 @@ dependencies:
     path: ../../packages/mcsm_look
   mcsm_math:
     path: ../../packages/mcsm_math
-  mcsm_kept:
-    path: ../../packages/mcsm_kept
+  prismarine_kept:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_kept
+      ref: 6b5e49161e992fbdbeedfc82658d64328ef442ca
   mcsm_look_scene:
     path: ../../packages/mcsm_look_scene
   mcsm_particles:
     path: ../../packages/mcsm_particles
-  mcsm_jobs:
-    path: ../../packages/mcsm_jobs
-  mcsm_snap:
-    path: ../../packages/mcsm_snap
+  prismarine_jobs:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_jobs
+      ref: 6b5e49161e992fbdbeedfc82658d64328ef442ca
+  prismarine_snap:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_snap
+      ref: 6b5e49161e992fbdbeedfc82658d64328ef442ca
   mcsm_runtime:
     path: ../../packages/mcsm_runtime
   mcsm_slice_scene:

@@ -6,7 +6,7 @@
       "literal": 209,
       "string": 101,
       "closure": 91,
-      "box": 84,
+      "box": 83,
       "iterate": 119,
       "async": 3,
       "sdk": 58
@@ -32,15 +32,8 @@
       "dynamic": 2,
       "sdk": 154
     },
-    "packages/mcsm_jobs": {
-      "new": 8,
-      "closure": 3,
-      "iterate": 1,
-      "async": 1,
-      "sdk": 7
-    },
     "packages/mcsm_look": {
-      "new": 668,
+      "new": 667,
       "literal": 636,
       "string": 137,
       "closure": 140,
@@ -79,14 +72,6 @@
       "iterate": 65,
       "async": 7,
       "sdk": 3
-    },
-    "packages/mcsm_snap": {
-      "new": 18,
-      "literal": 11,
-      "string": 9,
-      "closure": 6,
-      "box": 1,
-      "iterate": 2
     }
   }
 }

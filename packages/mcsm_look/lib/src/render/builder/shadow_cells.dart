@@ -1,4 +1,4 @@
-import 'package:mcsm_kept/mcsm_kept.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../lighting/light_env_model.dart';
 import 'frame_builder.dart';

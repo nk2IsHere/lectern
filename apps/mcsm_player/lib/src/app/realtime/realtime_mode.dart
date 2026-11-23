@@ -24,9 +24,9 @@ import 'package:flutter_scene/src/render/frame_transients.dart'
 import 'package:flutter_scene/src/render/pipeline_stalls.dart';
 import 'package:mcsm_game/mcsm_game.dart'
     show FocusOp, HostCursorOp, InputReplay, KeyOp, PadOp, PostOp, WindowOp;
-import 'package:mcsm_pad/mcsm_pad.dart' show HostPads, PadDevice;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
+import 'package:prismarine_pad/prismarine_pad.dart' show HostPads, PadDevice;
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../debug/debug_panel.dart';

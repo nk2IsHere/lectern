@@ -3,7 +3,7 @@
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:mcsm_kept/mcsm_kept.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
 
 /// The anchors changed in a frame: [keys] (lower-cased agent names, changed
 /// or new, in visit order) with seven floats each in [values] (translation

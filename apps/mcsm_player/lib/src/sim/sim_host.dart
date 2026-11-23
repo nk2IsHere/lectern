@@ -15,10 +15,10 @@ import 'package:mcsm_audio_out/mcsm_audio_out.dart'
         RemoteAudioSink,
         SliceSamples;
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_jobs/mcsm_jobs.dart' show threadHasFrameRole;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
-import 'package:mcsm_snap/mcsm_snap.dart' show SnapRegistry;
+import 'package:prismarine_jobs/prismarine_jobs.dart' show threadHasFrameRole;
+import 'package:prismarine_snap/prismarine_snap.dart' show SnapRegistry;
 
 import '../app/debug/dump.dart';
 import '../app/debug/fast_forward.dart';

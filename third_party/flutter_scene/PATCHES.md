@@ -103,9 +103,9 @@ Files: `fmat/target_shader_bundle.dart` (`precompileMetalShaderBundle`, `metalCo
 
 ## P9: portable maths on the render path
 
-Files: `pubspec.yaml` (a path dependency on `packages/mcsm_math`), `camera.dart` (the perspective projection's `tan`, the fit helpers), `texture/mipmap.dart` and `material/material_parameters.dart` (the sRGB ↔ linear `pow`), `scene_encoder.dart` (the LOD field of view), `render/lod.dart`, `scene.dart` (exposure, probe face FoV, near fit), `coplanar_overlaps.dart`, `math_extensions.dart` (the quaternion slerp).
+Files: `pubspec.yaml` (a git dependency on prismarine's `prismarine_math`, pinned as mcsm pins it), `camera.dart` (the perspective projection's `tan`, the fit helpers), `texture/mipmap.dart` and `material/material_parameters.dart` (the sRGB ↔ linear `pow`), `scene_encoder.dart` (the LOD field of view), `render/lod.dart`, `scene.dart` (exposure, probe face FoV, near fit), `coplanar_overlaps.dart`, `math_extensions.dart` (the quaternion slerp).
 
-dart:math calls the platform's C library, whose `tan`/`pow`/`atan`/… differ between Apple's arm64 and x86_64 libm, glibc and the MSVC CRT. These calls now go through mcsm_math's port of the Rust libm crate, so the projection and the mip chains are the same bits on every OS and CPU (docs/memory/decision-portable-float.md). `sqrt` and the rest of the exact operations stay dart:math. The rest of the package (the kit, IBL, primitives, splats, particles) is off mcsm's path and unchanged.
+dart:math calls the platform's C library, whose `tan`/`pow`/`atan`/… differ between Apple's arm64 and x86_64 libm, glibc and the MSVC CRT. These calls now go through prismarine_math's port of the Rust libm crate, so the projection and the mip chains are the same bits on every OS and CPU (docs/memory/decision-portable-float.md). `sqrt` and the rest of the exact operations stay dart:math. The rest of the package (the kit, IBL, primitives, splats, particles) is off mcsm's path and unchanged.
 
 - **Checked:** the treehouse D1 capture (10.53/40 s, events, audio) is byte-identical before and after on the Mac (arm64) and on Linux x64.
 
@@ -174,9 +174,9 @@ File: `fscene/realize/resource_realizer.dart`.
 
 ## P22: mip-chain workers in the app's background role
 
-`texture/mipmap_async.dart` (exported from `fscene.dart`): `mipJobThreadRole`, a pair of functions the app sets before the first texture loads; each mip-chain job calls `lower` on its worker's thread before it builds and `restore` with the result after (the pool thread serves other isolates next). mcsm sets mcsm_jobs' `lowerThreadQos`/`restoreThreadQos`, so texture loads during play stay off the frame's threads: utility QoS on macOS, below normal in EcoQoS on Windows, a higher nice or `SCHED_BATCH` and the lowest best-effort I/O level on Linux. Unset, the jobs run with whatever their thread has, as upstream.
+`texture/mipmap_async.dart` (exported from `fscene.dart`): `mipJobThreadRole`, a pair of functions the app sets before the first texture loads; each mip-chain job calls `lower` on its worker's thread before it builds and `restore` with the result after (the pool thread serves other isolates next). mcsm sets prismarine_jobs' `lowerThreadQos`/`restoreThreadQos`, so texture loads during play stay off the frame's threads: utility QoS on macOS, below normal in EcoQoS on Windows, a higher nice or `SCHED_BATCH` and the lowest best-effort I/O level on Linux. Unset, the jobs run with whatever their thread has, as upstream.
 
-**P22b:** a niced process keeps its threads where they are (mcsm_jobs' `processNiced`). Agents' unattended runs and the land gate run at nice 15; there a utility-QoS thread ranked below every other nice-15 job's default-QoS threads, and on a busy machine the realtime isolate integration test's second session waited over 120 s for its treehouse textures' mip chains (the four workers in `_downsampleColor`/`dpow`, VM-service stacks).
+**P22b:** a niced process keeps its threads where they are (prismarine_jobs' `processNiced`). Agents' unattended runs and the land gate run at nice 15; there a utility-QoS thread ranked below every other nice-15 job's default-QoS threads, and on a busy machine the realtime isolate integration test's second session waited over 120 s for its treehouse textures' mip chains (the four workers in `_downsampleColor`/`dpow`, VM-service stacks).
 
 ## P23: the mcsm6 engine's capabilities
 

@@ -17,9 +17,6 @@
     "packages/mcsm_lua_native": {
       "season-name": 5
     },
-    "packages/mcsm_math": {
-      "season-name": 8
-    },
     "packages/telltale": {
       "season-name": 43
     },

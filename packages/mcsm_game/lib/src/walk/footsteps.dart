@@ -6,7 +6,7 @@
 import 'dart:typed_data';
 
 import 'package:mcsm_runtime/mcsm_runtime.dart' show FootstepSound;
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:vector_math/vector_math.dart' show Matrix4;
 
 import '../lua/objects.dart' show hex64, symbolOfLua;

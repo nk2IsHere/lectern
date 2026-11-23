@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:mcsm_math/libm.dart' as libm;
+import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 /// S1's glow chain on the CPU, as reference maths for the GPU pass

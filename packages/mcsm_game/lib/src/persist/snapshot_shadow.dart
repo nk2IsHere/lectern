@@ -6,7 +6,7 @@
 // and the shadow's allocations and collections stay out of the player's
 // isolate group.
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../scenes/audio_scenes.dart';
 import '../scenes/boot_start.dart';

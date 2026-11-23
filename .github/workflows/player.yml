@@ -91,7 +91,7 @@ jobs:
         working-directory: data/work/mcsm-windows/apps/mcsm_player
         shell: pwsh
         run: flutter test
-      - name: portable maths = the Rust libm crate, bit for bit
+      - name: the exe's UCRT maths (the libm port's sweeps are prismarine_math's tests)
         working-directory: packages/mcsm_math
         shell: pwsh
         run: |

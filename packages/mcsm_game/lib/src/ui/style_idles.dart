@@ -8,7 +8,7 @@
 import 'package:mcsm_chore/mcsm_chore.dart'
     show ChoreAgentInst, ChoreInst, Curve, ResourceBinding;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/scenes.dart';

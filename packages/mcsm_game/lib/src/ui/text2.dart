@@ -7,7 +7,7 @@
 import 'package:mcsm_flow/mcsm_flow.dart' show DlgStartName, TextNode;
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../lua/objects.dart' show luaString, symbolOfLua;
 import '../scenes/scenes.dart';

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:mcsm_kept/mcsm_kept.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../buffers/camera_buffer.dart';
 import '../constant_block.dart';

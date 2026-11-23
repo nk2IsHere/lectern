@@ -1,7 +1,7 @@
 // Snapshot codecs for the dialog executor (see formats/port/snapshot.md):
 // the manager, contexts, instances, node instances and what they hold;
 // dialogs by name.
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../model/flow.dart';
 import 'instance.dart';

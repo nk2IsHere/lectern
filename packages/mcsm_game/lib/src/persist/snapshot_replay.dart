@@ -1,6 +1,6 @@
 // A route replay that starts from a snapshot when one fits, and a headless
 // replay's own snapshot writing.
-import 'package:mcsm_snap/mcsm_snap.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../session/session.dart';
 import 'recording.dart';

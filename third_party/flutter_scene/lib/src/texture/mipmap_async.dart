@@ -39,7 +39,7 @@ typedef MipJobThreadRole = ({
 });
 
 /// The app's background role for mip-chain jobs (mcsm patch P22; mcsm sets
-/// mcsm_jobs' lowerThreadQos and restoreThreadQos, so texture loads during
+/// prismarine_jobs' lowerThreadQos and restoreThreadQos, so texture loads during
 /// play stay off the frame's threads). Read when the workers start, so it
 /// is set before the first texture loads; unset, the jobs run with whatever
 /// their thread has.

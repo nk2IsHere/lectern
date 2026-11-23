@@ -9,7 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_jobs/mcsm_jobs.dart' show lowerThreadQos;
+import 'package:prismarine_jobs/prismarine_jobs.dart' show lowerThreadQos;
 
 Future<void> main() async {
   final lines = stdin.transform(utf8.decoder).transform(const LineSplitter());
@@ -24,7 +24,7 @@ Future<void> main() async {
     await rest.close();
   }();
   // Off the playing game's cores: each replayed frame's thread in the
-  // background role (mcsm_jobs; Dart may move the isolate between threads),
+  // background role (prismarine_jobs; Dart may move the isolate between threads),
   // never restored: the whole process is background work.
   await runSnapshotShadow(
     config,

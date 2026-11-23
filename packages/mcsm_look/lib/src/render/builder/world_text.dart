@@ -1,4 +1,4 @@
-import 'package:mcsm_kept/mcsm_kept.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../frame_plan.dart';
 import '../msvc_sort.dart';
