@@ -4,15 +4,15 @@
 # (src-<name>, worktrees of the scratch clone c2-src) and test slices
 # (slice-<name>). Without --yes it only lists what it would delete.
 #
-# Never deleted: mcsm, mcsm-head, head-src (the shared mirror, play.sh's
-# HEAD build), c2-src (the scratch clone; its branches stay), oracle-audio and
+# Never deleted: mcsm (the shared mirror), c2-src (the scratch clone; its
+# branches stay), oracle-audio and
 # engine, a dir named by --keep or holding .in-use, or one a running process
 # uses. Test slices go only with --slices; a worktree with uncommitted
 # changes is kept and reported.
 set -e
 source ${0:A:h}/env.sh
 work=$MCSM_DATA/work
-yes=0 slices=0 keep=(mcsm mcsm-head head-src c2-src oracle-audio engine)
+yes=0 slices=0 keep=(mcsm c2-src oracle-audio engine)
 while (( $# )); do
   case $1 in
     --yes) yes=1 ;;

@@ -63,7 +63,7 @@ This page holds the live table and the per-episode facts that are not format fac
 
 - `dart run tool/episode_check.dart <n> --slice=<live slice>` from `packages/mcsm_game`, under the heavy lock; Broken must stay empty.
 - The corpus gate covers new games of every episode ([testing](testing.md)).
-- A real-time new game: `play.sh --slice=$MCSM_DATA/converted/s1/slices/ep10<n> --start=episode --choices=A --background=on --saves=off`, one player at a time.
+- A real-time new game: `prismarine run --app=apps/mcsm_player -- --slice=$MCSM_DATA/converted/s1/slices/ep10<n> --start=episode --choices=A --background=on --saves=off`, one player at a time.
 
 ## Open items
 

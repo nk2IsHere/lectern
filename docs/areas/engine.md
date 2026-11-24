@@ -33,7 +33,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - Per draw, the engine's CPU cost went from about 2 µs (stock) to about 0.6 µs; frames are byte-identical on stock and patched engines.
 - `play.sh` (and `linux/play.sh`, `windows/play.ps1`) build on the patched engine whenever one is in `$MCSM_DATA/engine` (fetched or built); `.env` `MCSM_LOCAL_ENGINE=off` builds on stock; `MCSM_LOCAL_ENGINE_NAME` picks the out dir.
 - `prismarine engine --app=apps/mcsm_player` downloads the release in the pinned prismarine's `RELEASE` from `$PRISMARINE_ENGINE_REPO`, prismarine's repo (prismarine1 on; mcsm11 and older are in `$MCSM_ENGINE_REPO`), six targets with SHA-256 sums; the current release is prismarine1. The machine's Flutter SDK, pub cache and engine directory are `~/.prismarine/flutter`, `pub-cache` and `engine`; on the Mac they are links to `$MCSM_DATA/flutter`, `pub-cache` and `engine`, and the prismarine command gives their resolved paths (prismarine's `docs/areas/cli.md`).
-- An app built on the patched engine is single-architecture; `universal_app.sh` makes a universal macOS app.
+- An app built on the patched engine is single-architecture; `prismarine build macos --universal --app=apps/mcsm_player` makes a universal macOS app.
 - Profile and debug builds run on the stock engine (the patched engine is release-only), so VM-service profiling uses `MCSM_LOCAL_ENGINE=off`.
 - Each Flutter upgrade needs the patches re-applied and a rebuild; patch author lines are neutral.
 

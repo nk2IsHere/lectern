@@ -109,7 +109,7 @@ Directory writeDump(
   }
   if (route != null) File('${dir.path}/route.jsonl').writeAsStringSync(route);
   File('${dir.path}/README').writeAsStringSync(
-    'Reproduce: apps/mcsm_player/tool/play.sh '
+    'Reproduce: prismarine run --app=apps/mcsm_player -- '
     '--route=${dir.path}/route.jsonl --start-at=t:${g.runtime.time.toStringAsFixed(3)}'
     '${slice == null ? '' : ' (slice $slice)'}\n',
   );

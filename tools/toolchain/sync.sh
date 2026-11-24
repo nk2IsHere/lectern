@@ -5,7 +5,7 @@
 # data/pub-cache: tools/toolchain/env.sh). Pure-Dart workspace members lose
 # `resolution: workspace` in the mirror so Flutter apps can path-depend on them.
 # Prints the mirror root. MCSM_SYNC_SRC (default the repo) mirrors another tree
-# with the same layout (play.sh: a `git archive HEAD`), MCSM_SYNC_WORK (default
+# with the same layout, MCSM_SYNC_WORK (default
 # data/work/mcsm) into another mirror.
 set -e
 repo=${MCSM_SYNC_SRC:-${0:A:h:h:h}}

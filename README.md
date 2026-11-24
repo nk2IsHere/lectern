@@ -77,25 +77,27 @@ dart run tools/mcsm/bin/mcsm.dart verify s1
 
 ## Play
 
+On macOS, with prismarine's command on your `PATH` (prismarine's `docs/building.md`), in the mcsm folder:
+
 ```
-apps/mcsm_player/tool/play.sh                     # macOS
+prismarine run --app=apps/mcsm_player             # macOS
 apps/mcsm_player/tool/linux/play.sh               # Linux
 powershell -ExecutionPolicy Bypass -File apps\mcsm_player\tool\windows\play.ps1   # Windows
 ```
 
 - The first run builds the app, which takes a few minutes. Later runs build only what changed.
-- It builds on mcsm's patched Flutter engine when you have one, which draws much faster; otherwise on Flutter's own. It prints which: `mcsm: building on the …`. See [Faster engine (optional)](#faster-engine-optional).
+- It builds on mcsm's patched Flutter engine, which draws much faster, and fetches it the first time; `--stock` builds on Flutter's own. See [Faster engine (optional)](#faster-engine-optional).
 - It plays Episode 1 and opens the launcher, where you can start a new game, continue from your latest checkpoint, or load a save.
 - The game saves its checkpoints as the original does, in `data/saves/default`.
 - **Linux and Windows:** the scripts build the checkout they are in, in their own build folder (`data/work/mcsm-linux`, `data/work/mcsm-windows`). Add `--build-only` (Linux) or `-BuildOnly` (Windows) to only build. On Windows, set `MCSM_LOG_FILE=<file>` to keep the game's log, since a Windows program started from Explorer has no console. Converting ("slicing") the episodes was checked on macOS and Linux; you can also copy `data/converted` from another computer.
 
 **Episode 2:**
 ```
-apps/mcsm_player/tool/play.sh --slice=$PWD/data/converted/s1/slices/ep102
+prismarine run --app=apps/mcsm_player -- --slice=$PWD/data/converted/s1/slices/ep102
 ```
 Episode 2 reads your Episode 1 choices. The launcher lets you start it with the original menu's random pick of two prepared choice sets, with set A or set B, or with the choices from your own Episode 1 save. That last option only works for an Episode 1 played with a current version of mcsm.
 
-**Useful options** (add them after `play.sh`):
+**Useful options** (add them after `--`):
 
 | Option | What it does |
 |---|---|
@@ -129,13 +131,13 @@ prismarine engine --app=apps/mcsm_player
 From then on the play scripts build on it by themselves. It's about 20 MB, unpacked into `~/.prismarine/engine/`.
 
 - **To go back** to Flutter's engine: put `MCSM_LOCAL_ENGINE=off` in `.env`.
-- **The app it builds** is for your Mac's chip only. To give someone a version that runs on both chip types, see `apps/mcsm_player/tool/universal_app.sh`.
+- **The app it builds** is for your Mac's chip only. `prismarine build macos --universal --app=apps/mcsm_player` builds one that runs on both chip types.
 
 **Building the engine yourself** (macOS, Linux or Windows, arm64 or x64) is described step by step in `third_party/flutter_engine/README.md` of prismarine, the toolkit repository that holds the engine. It takes about an hour and 20–30 GB of disk.
 
 ## Troubleshooting
 
-- **"Couldn't resolve the package …" when building:** run `play.sh` again. The build re-reads packages whenever one of them changes.
+- **"Couldn't resolve the package …" when building:** run `prismarine flutter pub get` in `apps/mcsm_player`, then run the game again.
 - **The build fails in a Rust step:** check that both Rust targets are installed (see "What you need").
 - **Missing scenes or silent sounds:** re-slice the episode with the current mcsm. Old slices miss what newer converters add.
 - **Slow first scene after an update:** macOS compiles the game's shaders the first time each one is used after a new build. It is quick on later runs.

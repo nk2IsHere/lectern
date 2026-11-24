@@ -26,7 +26,7 @@ A real-time run writes into `$MCSM_DATA/runs/<yyyymmdd-hhmmss>/`:
 | `state.json` | the game's state at the dump's frame (below) |
 | `screenshot.png` | the frame re-rendered from game state, 1280 wide in the window's shape; on a frame held by RenderDelay, the window's image instead |
 | `route.jsonl` | the run's route up to the dump |
-| `README` | the command that reproduces the moment: `play.sh --route=<dir>/route.jsonl --start-at=t:<time>`, and the slice |
+| `README` | the command that reproduces the moment: `prismarine run --app=apps/mcsm_player -- --route=<dir>/route.jsonl --start-at=t:<time>`, and the slice |
 | `shown_<k>_f<frame>.png` | the newest eight frames of the history ring as the window was given them, `k` = 0 the newest, `<frame>` the game frame (640 × 360) |
 
 - `--dump-at=<t>` writes the same folder without a screenshot at the frame that reaches t.

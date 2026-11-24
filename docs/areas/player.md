@@ -16,20 +16,20 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - `lib/src/app/debug/` — the panel, dumps, fast-forward, frame history and review, frame recorder, glitch catcher, game info, saves, profiler, GPU bench and pass log, draw census.
 - `lib/src/binding/` — the camera of the review and the recorder (`camera.dart`) and the overlay view.
 - `lib/src/sim/` — `sim_host.dart` and `isolate_sim.dart` (the sim isolate), `sim_client.dart`, `audio_preload.dart`, `snapshot_shadow.dart`.
-- `apps/mcsm_shadow` — the snapshot shadow process ([runtime](runtime.md)); built by `tool/build_shadow.sh`, which `play.sh` runs.
+- `apps/mcsm_shadow` — the snapshot shadow process ([runtime](runtime.md)); built into `apps/mcsm_player/build/snapshot-shadow` by the player's asset step `shadow` (`tool/build_shadow.dart`), which `prismarine run` runs when its sources change.
 - `packages/mcsm_slice_scene` — the shared slice loader; `prismarine_scene` (prismarine) — the file asset bundle and paced loading; `prismarine_jobs` (prismarine) — the worker pool for loads and preloads; `prismarine_pad` (prismarine) — SDL3 game pads in Rust.
 - `prismarine_loop` (prismarine, its `docs/areas/loop.md`) — GC pacing, frame pacing, the macOS frame limiter, the memory census, the JSON-lines writer, window focus, the OS cursor, mouse look and the Objective-C bridge. The runners' side of focus, cursor and mouse look stays in `macos/`, with the channels `mcsm/window` and `mcsm/cursor` and the class `McsmMouseLook`.
 - `prismarine_debug` (prismarine, its `docs/areas/debug.md`) — the frame history ring, the F7 review and its issue writer, the glitch catcher and the window surface reader (macOS, Linux on X11, Windows), the per-frame profiler, the GPU pass log, heap snapshots, plan replay and the F1 panel's shell with the frame graph. The player keeps the panel's header and sections (`debug_panel.dart`), its frame groups and their sorting (`debug_state.dart`), the F6 recorder, the F12 dump, `profiling.dart` (the summary windows), `scene_copy.dart` (the history's copy, prismarine_scene's `ScreenCopy`), the GPU pass log on prismarine_render's `onGpuSubmit`, `issue_replay.dart` (the README's `play.sh` lines) and `slice_replay.dart` (the slice's runner for `--plan-replay`).
 - Runners: `macos/` (Swift), `linux/` (GTK), `windows/` (Win32); see [engine](engine.md).
-- Scripts in `apps/mcsm_player/tool/`: `play.sh`, `run.sh`, `profile.sh`, `sync.sh`, `scene_bench.sh`, `d1_check.sh`, `universal_app.sh`, `build_shadow.sh`, `linux/`, `windows/`, and the routes in `routes/`.
+- Tools in `apps/mcsm_player/tool/`: `build_shadow.dart`, `profile.sh`, `sync.sh`, `scene_bench.sh`, `d1_check.sh`, `linux/`, `windows/`, and the routes in `routes/`.
 
 ## How it works
 
 ### Building and running
 
-- Flutter apps build in a mirror under `data/work/` (`sync.sh` mirrors the repo and strips `resolution: workspace`); `tools/toolchain/env.sh` puts the local Flutter (`data/flutter`) and pub cache on the path.
-- `play.sh` builds HEAD only (`--tree` builds the working tree) into the owner's play build and opens the launcher; agents build in their own mirrors.
-- `run.sh <timeout> <args>` runs a built player unattended (`--background=on`) and kills only its own PID on exit.
+- The player builds in place: `prismarine run --app=apps/mcsm_player` resolves its packages, runs its asset step (the snapshot shadow), builds it on the patched engine of its `prismarine.yaml` and opens the launcher; without `--slice` it plays Episode 1, and without `--routes` it lists the repository's `tool/routes`. Its `pubspec.lock` is committed, and the gate checks that a build resolves the same.
+- `prismarine run --app=apps/mcsm_player --no-build --timeout=<s> -- --background=on <args>` runs the last build unattended and stops it after that time with exit code 124.
+- `scene_bench.sh` and `profile.sh` still build in a mirror under `data/work/` (`sync.sh` mirrors the repo and strips `resolution: workspace`), until they move to the prismarine command.
 - Unattended windows float at 1 % opacity off the screen except for one point, never take focus or the pointer and read no pads; `tools/toolchain/env.sh` exports `MCSM_BACKGROUND=1` so scripted runs default to it.
 
 ### Starting

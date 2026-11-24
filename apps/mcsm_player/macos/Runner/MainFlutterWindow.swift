@@ -117,7 +117,7 @@ class MainFlutterWindow: NSWindow {
       || (ProcessInfo.processInfo.environment["MCSM_BACKGROUND"] == "1"
         && !CommandLine.arguments.contains("--background=off"))
     {
-      // Unattended real-time runs (tool/run.sh: profiles, checks; any start
+      // Unattended real-time runs (--background=on: profiles, checks; any start
       // from a shell with tools/toolchain/env.sh's MCSM_BACKGROUND=1, e.g.
       // integration tests) must not need or disturb the user: the app never
       // activates or takes keyboard focus (so the game's pointer warps never

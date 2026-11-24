@@ -6,7 +6,7 @@
 #   MCSM_BACKGROUND  1 (default): a player started from these scripts runs
 #              unattended — it never activates, takes focus or the pointer
 #              (MainFlutterWindow.swift), so test runs don't disturb a player in
-#              use; tool/play.sh clears it for the owner's own window.
+#              use. `prismarine run` starts the player attended.
 # The SDK, pub cache and engine come from `prismarine env --app=apps/mcsm_player`
 # (PATH, PUB_CACHE, PRISMARINE_IMPELLERC, which S2's bundles need,
 # PRISMARINE_ENGINE_ARGS, PRISMARINE_ENGINE_PROFILE_ARGS), run as

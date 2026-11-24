@@ -4,10 +4,10 @@ import 'package:prismarine_debug/prismarine_debug.dart';
 /// commands that re-render it at full quality and write its state, both by
 /// exact replay of the dump's route.
 List<String> issueReplay(String dir, IssueFrame f) => [
-  '  full quality: apps/mcsm_player/tool/play.sh --route=$dir/route.jsonl '
+  '  full quality: prismarine run --app=apps/mcsm_player -- --route=$dir/route.jsonl '
       '--start-at=t:${_lead(f.meta.time)} --capture=$dir/full '
       '--at=${f.meta.time.toStringAsFixed(3)}',
-  '  its state:    apps/mcsm_player/tool/play.sh --route=$dir/route.jsonl '
+  '  its state:    prismarine run --app=apps/mcsm_player -- --route=$dir/route.jsonl '
       '--start-at=t:${_lead(f.meta.time)} '
       '--dump-at=${f.meta.time.toStringAsFixed(3)}',
 ];
