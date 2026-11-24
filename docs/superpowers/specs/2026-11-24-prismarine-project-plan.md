@@ -60,9 +60,11 @@ engine flags are read by the play, scene bench and profile scripts and by the ga
 pub cache, which `prismarine.sh` uses to find the pinned checkout. A1 keeps every caller working and moves the
 second and third jobs to prismarine. A2 then removes the callers themselves.
 
-The `prismarine` command that mcsm calls is the one on the `PATH`, from a prismarine checkout. The command finds the
+The `prismarine` command that mcsm calls is `PRISMARINE_COMMAND`, else the one on the `PATH`, else the command at
+mcsm's pin through `dart run prismarine_cli:prismarine` in `tools/mcsm`, which depends on it. The command finds the
 engine release of an app from the app's own package config, so a newer command still gives the engine of mcsm's pin.
-The gates call the command of `~/Desktop/prismarine` by its path, as their `PATH` is minimal.
+The gates and the workstation have no prismarine checkout on their `PATH` and use the command at the pin. The player
+gets a `prismarine.yaml` with nothing to cook, so the command finds it as an app.
 
 Steps, each landing through the gates:
 
@@ -78,12 +80,16 @@ Steps, each landing through the gates:
    when no `prismarine` command is on the `PATH`. `MCSM_LOCAL_ENGINE=off` keeps its meaning, the stock engine.
 4. **mcsm, the engine fetch.** `fetch_engine.sh` and `fetch_engine.ps1` go. The README, `engine.md`, `.env.example`
    and the machine notes give `prismarine engine --app=apps/mcsm_player`.
-5. **The private gates.** Both gates of mcsm set the toolchain by `prismarine env --app` directly. They take mcsm's own
-   variables from `.env` as `env.sh` did.
+5. **The private gates.** They source `env.sh` as before and so take the toolchain from the command at the pin. They
+   change only when A2 removes `env.sh`.
 
 Checks: the gate and D1 at each mcsm step. The picture cannot change, so D1 must stay byte-identical. The workstation
 runs `prismarine env --app` and the start of the corpus container once, without a corpus run. The engine chosen by
 the new `env.sh` is compared with the old one's on the Mac and on the workstation, before the old search goes.
+
+Status: steps 1 and 2 are on prismarine's branch `envapp`, steps 3 and 4 on mcsm's branch `a1env`. With the command
+of `envapp`, the new `env.sh` sets every variable exactly as the old one on the Mac. Both wait for their gates, then
+mcsm's pin moves to the landed `envapp`.
 
 After A1, `env.sh` holds only mcsm's own variables and the old names for the A2 callers. A2 removes it with the last
 caller. `corpus_ws.sh` also calls `corpus_remote.sh` of `prismarine_replay`, a shell script in prismarine, which goes
