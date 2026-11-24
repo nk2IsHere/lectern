@@ -68,8 +68,8 @@ gets a `prismarine.yaml` with nothing to cook, so the command finds it as an app
 
 Steps, each landing through the gates:
 
-1. **prismarine, `env --app`.** `prismarine env --app=<folder>` prints the lines for the engine release of that app.
-   Without `--app` it keeps the release of its own checkout, as now.
+1. **prismarine, `env --app`.** `prismarine env --app=<folder>` prints the lines for the engine release of that app,
+   the `engine` of its `prismarine.yaml`. Without an app it keeps the release of its own checkout, as now.
 2. **prismarine, profile builds.** `prismarine build --profile` builds on the profile out folder of the patched
    engine, which `prismarine engine build --mode=profile` makes. `prismarine env` also prints the flags of that out
    folder, as `PRISMARINE_ENGINE_PROFILE_ARGS`, when it exists. `prismarine doctor` lists it as optional.
@@ -187,3 +187,6 @@ that C stores. Then C, then D, then the rest of A. One corpus run follows the la
    that a slicer change made stale. A GUI with a good UX comes later.
 3. R1 is part of track B.
 4. The oracle's scripts stay scripts and move into the private repository.
+5. `prismarine.yaml` is the source of truth of a project: the engine release, the Flutter version, the shaders and the
+   asset steps. The command checks the release against the prismarine that the app resolves. The player's
+   `prismarine.yaml` names its release and Flutter version from A1 on.
