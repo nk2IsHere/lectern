@@ -326,6 +326,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 16));
     }
     expect(tester.takeException(), isNull);
-    expect(logs.where((l) => l.contains('error')), isEmpty, reason: '$logs');
+    // A default sound output that does not open, such as headphones paired
+    // elsewhere, runs the game without sound and is no fault of the run.
+    final faults = logs.where(
+      (l) =>
+          l.contains('error') &&
+          !l.contains('no output device') &&
+          !l.contains('no audio output'),
+    );
+    expect(faults, isEmpty, reason: '$logs');
   }, timeout: const Timeout(Duration(minutes: 3)));
 }
