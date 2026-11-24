@@ -62,13 +62,12 @@ Future<void> main(List<String> args) async {
     '--attach', '${p.pid}', '--time-limit', '3s', '--output', '$out/x.trace',
   ]);
   File('$out/xctrace.txt').writeAsStringSync('${trace.stdout}${trace.stderr}');
-  await p.exitCode.timeout(
-    const Duration(minutes: 10),
-    onTimeout: () {
-      stopGroup();
-      return 124;
-    },
-  );
+  // A detached process has no exit code, so its end is polled, for at most
+  // ten minutes.
+  for (var i = 0; i < 600; i++) {
+    if (Process.runSync('kill', ['-0', '${p.pid}']).exitCode != 0) break;
+    await Future<void>.delayed(const Duration(seconds: 1));
+  }
   stopGroup();
   await log.close();
   load.writeAsStringSync(

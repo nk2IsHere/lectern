@@ -196,7 +196,7 @@ Future<void> main(List<String> args) async {
       if (benchN > 0) {
         final ms = <double>[];
         // BENCH_FRAMES=<path>: {"t": 1} before the timed writes and
-        // {"t": 2} after, the window tools/profiler/observe.sh samples.
+        // {"t": 2} after, the window that the observe tool of tools/profiler samples.
         final frames = switch (Platform.environment['BENCH_FRAMES']) {
           final String p => File(p),
           _ => null,
