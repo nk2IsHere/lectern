@@ -638,7 +638,10 @@ final class _CasterSkin {
   final List<String> bones, palette;
   final Map<String, Matrix4> skin;
   final List<PaletteSphere> entries;
-  late final Matrix4? Function(String) lookup = (b) => skin[b];
+  Matrix4? _lookup(String bone) => skin[bone];
+
+  /// [_lookup] torn off once, for paletteBox each frame.
+  late final Matrix4? Function(String) lookup = _lookup;
 }
 
 final _casterSkins = <String, _CasterSkin>{};
