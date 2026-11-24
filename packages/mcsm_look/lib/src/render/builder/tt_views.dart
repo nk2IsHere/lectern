@@ -28,7 +28,12 @@ extension _TtViews on TtFrameBuilder {
   ) {
     _aaOpen = true;
     _aaStarted = false;
-    final c = _context = FrameContext(index, width: width, height: height);
+    final c = _context = FrameContext(
+      index,
+      width: width,
+      height: height,
+      slots: _slots,
+    );
     _frameBlocks = c.frameBlocks;
     final targets = c.targets;
     final passes = c.passes;
@@ -124,6 +129,7 @@ extension _TtViews on TtFrameBuilder {
     // The screen overlays over every scene, at the view's pixels.
     if (_screenOverlayPass(source) case final p?) passes.add(p);
     _keepDraws(passes, _frameBlocks);
+    _slots.adopt(passes);
     return _context.plan;
   }
 

@@ -36,6 +36,7 @@ import '../frame_source.dart';
 import '../shader_index.dart';
 import '../texture_file.dart';
 import 'frame_context.dart';
+import 'frame_slots.dart';
 import 'tt_camera.dart';
 
 part 'tt_agent_draws.dart';
@@ -73,6 +74,10 @@ class TtFrameBuilder {
   /// The context the frame being built goes into: its targets, passes and
   /// frame roles' bytes.
   late FrameContext _context;
+
+  /// The view's kept slots: the frame's passes published by comparison with
+  /// the last frame's (the one builder's spec, fold 3).
+  final _slots = FrameSlots();
 
   /// The size of the scenes being built: the view's (the back buffer's),
   /// or, while the 3D scenes of a frame at a render scale are built

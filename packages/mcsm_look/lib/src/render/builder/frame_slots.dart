@@ -106,6 +106,30 @@ final class FrameSlots {
     return p;
   }
 
+  /// Takes [built], the passes a builder made as objects of its own, in
+  /// their order: each render pass's draws and rows go into its slot's
+  /// scratch pass, so [publish] compares them as passes built in place (the
+  /// one builder's spec, fold 3). [built] may be [passes] itself.
+  void adopt(List<PassPlan> built) {
+    final own = _adopted
+      ..clear()
+      ..addAll(built);
+    passes.clear();
+    for (var i = 0; i < own.length; i++) {
+      final p = own[i];
+      if (p is RenderPassPlan) {
+        pass(p.name, p.colors, p.depth)
+          ..draws.addAll(p.draws)
+          ..rows = p.rows;
+      } else {
+        passes.add(p);
+      }
+    }
+    own.clear();
+  }
+
+  final _adopted = KeptList<PassPlan>();
+
   /// The plan of the frame built: each scratch pass replaced by its slot's
   /// published pass (last frame's while the same), the pass list, targets
   /// and buffers last frame's while the same.
