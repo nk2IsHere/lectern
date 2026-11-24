@@ -181,6 +181,14 @@ class TtFrameBuilder {
   /// (tt_agent_draws.dart).
   final _packedLighting = Expando<Map<String, Vector4>>();
 
+  /// Each set's kept state by view, agent and set (tt_agent_draws.dart).
+  final _setStates =
+      HashMap<String, HashMap<String, HashMap<String, _SetState>>>();
+
+  /// The view's skinned FrameInfo (an identity model matrix and the
+  /// camera): one role a view and frame for every skinned set's draw.
+  Uint8List? _skinnedInfo;
+
   /// Each set's occlusion draw as last made, by the set's draw, and the
   /// shadow passes' blocks kept while their bytes hold
   /// (tt_shadow_plan.dart).
@@ -328,6 +336,9 @@ class TtFrameBuilder {
   Map<Uint8List, Uint8List> _frameBlocks = HashMap.identity();
 
   /// [name]'s role, its bytes [bytes] this frame.
+  /// [block]'s bytes this frame: a frame role's from the frame's role map.
+  Uint8List _blockBytes(Uint8List block) => _frameBlocks[block] ?? block;
+
   Uint8List _role(String name, Uint8List bytes) {
     final r = FrameRole(name);
     _frameBlocks[r.block] = bytes;
@@ -451,6 +462,7 @@ class TtFrameBuilder {
     // The camera's blocks as frame roles (their bytes this frame's): a draw
     // kept from frame to frame binds them as they are now.
     final frameInfo = _role('S1 FrameInfo $label', _frameInfo(camera));
+    _skinnedInfo = null;
     final viewInfo = _role(
       'S1 ViewInfo $label',
       _vec4s([
@@ -808,6 +820,14 @@ class TtFrameBuilder {
   }
 
   /// S1Object: the model matrix's columns and the instance colour (white).
+  /// [_objectBlock]'s floats written into [out] (20 floats).
+  static void _objectBlockInto(Float32List out, Matrix4 m) {
+    out.setRange(0, 16, m.storage);
+    for (var i = 16; i < 20; i++) {
+      out[i] = 1.0;
+    }
+  }
+
   static Uint8List _objectBlock(Matrix4 m) => _vec4s([
     for (var c = 0; c < 4; c++)
       Vector4(
@@ -898,4 +918,7 @@ final class _JointState {
   List<Matrix4>? binds;
   Uint8List? bytes;
   int turn = 0;
+
+  /// The palette's JointInfo role, named once.
+  FrameRole? role;
 }

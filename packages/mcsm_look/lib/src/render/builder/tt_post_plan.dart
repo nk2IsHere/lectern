@@ -821,8 +821,9 @@ extension _TtPostPlan on TtFrameBuilder {
     TextureRef? linearDepth,
     Uint8List? maxInfo,
   }) {
-    final uv = s.draw.pixelResources.blocks['MaterialParams']!.buffer
-        .asFloat32List(7 * 16, 4);
+    final uv = _blockBytes(
+      s.draw.pixelResources.blocks['MaterialParams']!,
+    ).buffer.asFloat32List(7 * 16, 4);
     return StageResources(
       blocks: {
         'GlowEmissiveInfo': Float32List.fromList([

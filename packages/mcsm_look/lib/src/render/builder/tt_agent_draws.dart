@@ -21,11 +21,9 @@ extension _TtAgentDraws on TtFrameBuilder {
     final look = frame.agent(a.name);
     final world = TtCamera.mirrored(a.world);
     final scale = renderScale(frame.valueOf, a.name);
-    final plain = TtFrameBuilder._objectBlock(
-      scale.x == 1 && scale.y == 1 && scale.z == 1
-          ? world
-          : world * Matrix4.diagonal3(scale),
-    );
+    final objectMatrix = scale.x == 1 && scale.y == 1 && scale.z == 1
+        ? world
+        : world * Matrix4.diagonal3(scale);
     // An unskinned agent whose look, textures and place are last frame's
     // has last frame's sets and bounds (_AgentMemo).
     final memoKey = (a.name, frame, _view);
@@ -253,6 +251,12 @@ extension _TtAgentDraws on TtFrameBuilder {
         }
         memo.lit = lit;
       }
+      // The kept draws bind their blocks by role: this frame's bytes.
+      for (final x in d.params) {
+        final st = x.state;
+        _frameBlocks[st.paramsRole.block] = st.paramsBytes;
+        _frameBlocks[st.objectRole.block] = st.objectBytes;
+      }
       d.rtts.forEach(_wantRenderTexture);
       out.addAll(d.out);
       translucent.addAll(d.translucent);
@@ -274,8 +278,9 @@ extension _TtAgentDraws on TtFrameBuilder {
       ], binds),
       {for (final (_, tt, _, _, _) in sets) look.groupFor(tt.diffuseTexture)},
     );
-    // A draw's vertex stage: S1Object (a palette set's own placement) or
-    // the skinned stage's joints, with the draw's block.
+    // An outline hull's vertex stage (its own params bytes): S1Object (a
+    // palette set's own placement) or the skinned stage's joints.
+    Uint8List? plain;
     StageResources vertexOf(_Prim prim, TtMaterial tt, Uint8List params) =>
         switch (prim.palette) {
           null => StageResources(
@@ -291,7 +296,7 @@ extension _TtAgentDraws on TtFrameBuilder {
                     camera,
                   ),
                 ),
-                null => plain,
+                null => plain ??= TtFrameBuilder._objectBlock(objectMatrix),
               },
               'MaterialParams': params,
               'FrameInfo': info,
@@ -369,16 +374,21 @@ extension _TtAgentDraws on TtFrameBuilder {
           base: base,
         );
       }
-      final params = Float32List.fromList(base);
+      // The set's kept state in this view (_SetState): its MaterialParams
+      // and S1Object bytes rewritten in place and bound by role, so its
+      // draw stays the same object while only they change.
+      final st = _setState(a.name, mesh, base.length);
+      final params = st.params..setAll(0, base);
       TtFrameBuilder._put(params, lighting[o]!);
+      _frameBlocks[st.paramsRole.block] = st.paramsBytes;
       paramsOf.add((
         params: params,
         base: base,
         object: o,
         spec: spec,
         specOn: specOn,
+        state: st,
       ));
-      final paramBytes = params.buffer.asUint8List();
       // A shown instance with a Render Camera samples its camera's picture
       // this frame (tt_render_textures.dart).
       final rtt = inView ? _renderTextureOf(a.name, look, tt) : null;
@@ -386,46 +396,79 @@ extension _TtAgentDraws on TtFrameBuilder {
         rtts.add(rtt);
         _wantRenderTexture(rtt);
       }
-      final plan = (
-        DrawPlan(
-          label: '${a.name}/$mesh',
-          vertex: vs,
-          pixel: ps,
-          geometry: DrawMeshGeometry(mesh, 0, 0, prim.indices),
-          state: _stateOf(
-            prim.doubleSided,
-            look.renderDepthTest,
-            kind == DrawBlend.opaque ||
-                (kind == DrawBlend.blend && look.blendDepthWrite),
-            kind,
+      // The vertex stage's own block: S1Object (a palette set's own
+      // placement), or the skinned stage's joints.
+      final palette = prim.palette;
+      final Uint8List vertexKey;
+      if (palette == null) {
+        TtFrameBuilder._objectBlockInto(st.object, switch (tt.localTransform) {
+          final lt? => TtFrameBuilder._paletteSet(
+            lt,
+            world,
+            scale,
+            a.name,
+            frame,
+            camera,
           ),
-          viewport: _viewport,
-          vertexResources: vertexOf(prim, tt, paramBytes),
-          pixelResources: StageResources(
-            blocks: {'ViewInfo': viewInfo, 'MaterialParams': paramBytes},
-            textures: _texturesOf(tt, rtt?.texture ?? _diffuseOf(a, look, tt)),
-            samplers: _samplers[tt] ??= {
-              0: SamplerState(
-                minLinear: false,
-                magLinear: false,
-                mipLinear: false,
-                address: [
-                  tt.diffuseClampU ? 'clamp' : 'wrap',
-                  tt.diffuseClampV ? 'clamp' : 'wrap',
-                  'wrap',
-                ],
-              ),
-              1: const SamplerState(
-                mipLinear: false,
-                address: ['clamp', 'clamp', 'clamp'],
-              ),
-              2: _pointSampler(tt.emissive),
-              3: _pointSampler(tt.environment ?? tt.normalMap ?? tt.detail),
-              4: const SamplerState(),
-            },
-          ),
-        ),
+          null => objectMatrix,
+        });
+        _frameBlocks[st.objectRole.block] = st.objectBytes;
+        vertexKey = info;
+      } else {
+        vertexKey = _skinnedJoints(a, palette, prim.inverseBinds);
+        // Its FrameInfo role, bound this frame whether its draw is kept or
+        // made.
+        _skinnedInfoOf(camera);
+      }
+      final drawState = _stateOf(
+        prim.doubleSided,
+        look.renderDepthTest,
+        kind == DrawBlend.opaque ||
+            (kind == DrawBlend.blend && look.blendDepthWrite),
+        kind,
       );
+      final textures = _texturesOf(tt, rtt?.texture ?? _diffuseOf(a, look, tt));
+      final samplers = _samplers[tt] ??= _setSamplers(tt);
+      final DrawPlan draw;
+      final keptDraw = st.draw;
+      if (keptDraw != null &&
+          st.vs == vs &&
+          st.ps == ps &&
+          identical(st.prim, prim) &&
+          identical(st.drawState, drawState) &&
+          identical(st.viewport, _viewport) &&
+          identical(st.vertexKey, vertexKey) &&
+          identical(st.viewInfo, viewInfo) &&
+          identical(st.textures, textures) &&
+          identical(st.samplers, samplers)) {
+        draw = keptDraw;
+      } else {
+        draw = st.draw = _setDraw(
+          a.name,
+          mesh,
+          vs,
+          ps,
+          prim,
+          drawState,
+          st,
+          vertexKey,
+          viewInfo,
+          textures,
+          samplers,
+          skinnedInfo: palette == null ? null : _skinnedInfoOf(camera),
+        );
+        st
+          ..vs = vs
+          ..ps = ps
+          ..prim = prim
+          ..drawState = drawState
+          ..viewport = _viewport
+          ..vertexKey = vertexKey
+          ..viewInfo = viewInfo
+          ..textures = textures
+          ..samplers = samplers;
+      }
+      final plan = (draw,);
       if (inView) {
         glowSets.add(
           _TtPostPlan.glowSet(
@@ -554,6 +597,129 @@ extension _TtAgentDraws on TtFrameBuilder {
   }
 }
 
+extension _TtSetDraws on TtFrameBuilder {
+  /// The kept state of [agent]'s set [mesh] in this view (its maps and
+  /// state made once per view, agent and set).
+  _SetState _setState(String agent, String mesh, int floats) {
+    // alloc: once per view
+    final byAgent = _setStates[_view] ??= HashMap();
+    // alloc: once per view and agent
+    final bySet = byAgent[agent] ??= HashMap();
+    final had = bySet[mesh];
+    if (had != null && had.params.length == floats) return had;
+    // alloc: once per set and view
+    return bySet[mesh] = _SetState('$_view $agent $mesh', floats);
+  }
+
+  /// [a]'s JointInfo for [palette] by its role, this frame's bytes bound.
+  Uint8List _skinnedJoints(
+    SceneAgent a,
+    List<String> palette,
+    List<Matrix4>? inverseBinds,
+  ) {
+    final bytes = _jointBytes(
+      a,
+      palette,
+      a.joints?.call(palette),
+      inverseBinds,
+    );
+    final st = _jointStates[a.name]![palette]!;
+    // alloc: once per agent palette
+    final role = st.role ??= FrameRole(
+      // alloc: once per agent palette
+      'S1 JointInfo ${a.name} ${_paletteIds[palette] ??= _paletteIds.length}',
+    );
+    _frameBlocks[role.block] = bytes;
+    return role.block;
+  }
+
+  /// The view's skinned FrameInfo role, made once a view and frame.
+  Uint8List _skinnedInfoOf(TtCamera camera) {
+    final had = _skinnedInfo;
+    if (had != null) return had;
+    // alloc: once per view and frame, the camera's block
+    final info = Float32List(44)
+      ..setAll(0, _identityStorage)
+      ..setAll(16, camera.transform.storage)
+      ..[32] = camera.position.x
+      ..[33] = camera.position.y
+      ..[34] = camera.position.z
+      ..[35] = 1;
+    // alloc: once per view and frame, the role's name
+    final name = 'S1 SkinnedFrameInfo $_view';
+    // alloc: once per view and frame, the block's view
+    return _skinnedInfo = _role(name, info.buffer.asUint8List());
+  }
+
+  static final _identityStorage = Matrix4.identity().storage;
+
+  // alloc-cold: once per material.
+  /// A set's samplers: its diffuse map's address modes, the lightmap's
+  /// clamp and the point samplers of its other maps.
+  Map<int, SamplerState> _setSamplers(TtMaterial tt) => {
+    0: SamplerState(
+      minLinear: false,
+      magLinear: false,
+      mipLinear: false,
+      address: [
+        tt.diffuseClampU ? 'clamp' : 'wrap',
+        tt.diffuseClampV ? 'clamp' : 'wrap',
+        'wrap',
+      ],
+    ),
+    1: const SamplerState(
+      mipLinear: false,
+      address: ['clamp', 'clamp', 'clamp'],
+    ),
+    2: _pointSampler(tt.emissive),
+    3: _pointSampler(tt.environment ?? tt.normalMap ?? tt.detail),
+    4: const SamplerState(),
+  };
+
+  // alloc-cold: a set whose draw changed.
+  /// A set's draw over its kept state's roles: [vertexKey] is the unskinned
+  /// stage's FrameInfo or the skinned stage's JointInfo role.
+  DrawPlan _setDraw(
+    String agent,
+    String mesh,
+    String vs,
+    String? ps,
+    _Prim prim,
+    DrawState drawState,
+    _SetState st,
+    Uint8List vertexKey,
+    Uint8List viewInfo,
+    Map<String, TextureRef> textures,
+    Map<int, SamplerState> samplers, {
+    Uint8List? skinnedInfo,
+  }) => DrawPlan(
+    label: '$agent/$mesh',
+    vertex: vs,
+    pixel: ps,
+    geometry: DrawMeshGeometry(mesh, 0, 0, prim.indices),
+    state: drawState,
+    viewport: _viewport,
+    vertexResources: StageResources(
+      blocks: skinnedInfo == null
+          ? {
+              'S1Object': st.objectRole.block,
+              'MaterialParams': st.paramsRole.block,
+              'FrameInfo': vertexKey,
+            }
+          : {
+              'FrameInfo': skinnedInfo,
+              'MaterialParams': st.paramsRole.block,
+              'JointInfo': vertexKey,
+            },
+    ),
+    pixelResources: StageResources(
+      blocks: {'ViewInfo': viewInfo, 'MaterialParams': st.paramsRole.block},
+      textures: textures,
+      samplers: samplers,
+    ),
+  );
+}
+
 extension _TtPreDepth on TtFrameBuilder {
   /// `Render 3D Alpha`'s depth pre-draw of [colour] (AgentLook.predrawsDepth,
   /// formats/telltale/visual/materials.md "Render 3D Alpha's depth
@@ -650,4 +816,33 @@ typedef _SetParams = ({
   LookObject object,
   SpecParams spec,
   bool specOn,
+  _SetState state,
 });
+
+/// A set's kept state in a view: its MaterialParams and S1Object bytes,
+/// rewritten in place each frame and bound by their roles, and its draw
+/// with what the draw was made from. A set's draw stays the same object
+/// while those hold (the one builder's spec: S1's agent draws kept).
+final class _SetState {
+  // alloc-cold: once per set and view, its buffers and roles
+  _SetState(String key, int floats)
+    : params = Float32List(floats),
+      paramsRole = FrameRole('S1 MaterialParams $key'),
+      objectRole = FrameRole('S1 S1Object $key');
+  final Float32List params;
+  // alloc: once per set and view
+  late final Uint8List paramsBytes = params.buffer.asUint8List();
+  // alloc: once per set and view
+  final object = Float32List(20);
+  // alloc: once per set and view
+  late final Uint8List objectBytes = object.buffer.asUint8List();
+  final FrameRole paramsRole, objectRole;
+  DrawPlan? draw;
+  String? vs, ps;
+  _Prim? prim;
+  DrawState? drawState;
+  List<double>? viewport;
+  Uint8List? vertexKey, viewInfo;
+  Map<String, TextureRef>? textures;
+  Map<int, SamplerState>? samplers;
+}

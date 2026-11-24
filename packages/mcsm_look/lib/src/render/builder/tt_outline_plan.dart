@@ -43,10 +43,9 @@ extension _TtOutlinePlan on TtFrameBuilder {
     final p11 = 1 / libm.tan(camera.fovDegrees * math.pi / 240 / 2);
     Vector4 setMember(int i, Vector4 fallback) => switch (set) {
       final s? => Vector4.fromFloat32List(
-        s.pixelResources.blocks['MaterialParams']!.buffer.asFloat32List(
-          i * 16,
-          4,
-        ),
+        _blockBytes(
+          s.pixelResources.blocks['MaterialParams']!,
+        ).buffer.asFloat32List(i * 16, 4),
       ),
       null => fallback,
     };
