@@ -177,6 +177,10 @@ class TtFrameBuilder {
   final _address = <String, List<String>>{};
   final _objects = <String, LookObject>{};
 
+  /// Each object's packed lighting, rewritten in place each frame
+  /// (tt_agent_draws.dart).
+  final _packedLighting = Expando<Map<String, Vector4>>();
+
   /// Each set's occlusion draw as last made, by the set's draw, and the
   /// shadow passes' blocks kept while their bytes hold
   /// (tt_shadow_plan.dart).
@@ -215,8 +219,8 @@ class TtFrameBuilder {
 
   /// Writes [m]'s MaterialParams members into [params].
   static void _put(Float32List params, Map<String, Vector4> m) {
-    for (final MapEntry(:key, :value) in m.entries) {
-      if (_paramAt[key] case final i?) params.setAll(i * 4, value.storage);
+    for (final key in m.keys) {
+      if (_paramAt[key] case final i?) params.setAll(i * 4, m[key]!.storage);
     }
   }
 

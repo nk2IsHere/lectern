@@ -162,7 +162,15 @@ extension _TtAgentDraws on TtFrameBuilder {
       final l = solved[o] = _rtt != null
           ? o.lighting ?? frame.solve(o, lightEnvPoint: p)
           : frame.solve(o, lightEnvPoint: p);
-      lighting[o] = packLighting(l);
+      // Rewritten in place: an object's packed lighting is read within its
+      // agent's draws only.
+      lighting[o] = packLightingInto(
+        // alloc: once per object
+        _packedLighting[o] ??= {
+          for (final k in lightingKeys) k: Vector4.zero(),
+        },
+        l,
+      );
     }
     // A later stage duplicate's draws a few depth steps back
     // (tt_duplicates.dart).
