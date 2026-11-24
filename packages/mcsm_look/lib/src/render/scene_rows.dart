@@ -50,3 +50,16 @@ final instanceRow = instanceRowOf(const [
   RowField('sMeshPositionWScale', FieldType.vec3),
   RowField('sLightmapPageIndex', FieldType.float),
 ]);
+
+/// The object row of S1's pulled draws: the members of S1's `S1Object`
+/// block in its order (tools/mcsm tt_programs.dart: flutter_scene's
+/// instance attributes as a block), so the pulled programs read them from
+/// the row unchanged; the renderer's fields follow (objectRowFields). S1's
+/// batches have no sphere, so the culling stage never reads it.
+final ttObjectRow = objectRowOf(const [
+  RowField('model_transform_0', FieldType.vec4),
+  RowField('model_transform_1', FieldType.vec4),
+  RowField('model_transform_2', FieldType.vec4),
+  RowField('model_transform_3', FieldType.vec4),
+  RowField('instance_color', FieldType.vec4),
+]);

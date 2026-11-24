@@ -6,6 +6,7 @@ import 'package:prismarine_shaders/prismarine_shaders.dart';
 
 import '../cook/cook_programs.dart';
 import '../cook/cook_scene.dart';
+import '../cook/pulled_tt_program.dart';
 import '../cook/tt_programs.dart';
 
 /// `mcsm cook <slice> [--scene=<name>] [--out=<dir>] [--force]`: derives
@@ -119,6 +120,20 @@ class CookCommand extends Command<int> {
       );
       for (final f in r?.failed.keys.take(5) ?? const <String>[]) {
         out.writeln('  failed: $f: ${r!.failed[f]}');
+      }
+      // Their pulled forms, beside the pulled scenes.
+      final p = await cookTtPulled(
+        '$dest/shaders',
+        pulledRoot,
+        impellerc: impellerc,
+      );
+      final pr = p.report;
+      out.writeln(
+        'S1 pulled programs: ${p.written}, ${p.refused.length} refused'
+        '${pr == null ? '' : ', ${pr.bundled} bundled, ${pr.failed.length} failed'}',
+      );
+      for (final f in pr?.failed.keys.take(5) ?? const <String>[]) {
+        out.writeln('  failed: $f: ${pr!.failed[f]}');
       }
     } else if (argResults!['programs'] == true) {
       final t = Stopwatch()..start();

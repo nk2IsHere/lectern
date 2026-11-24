@@ -216,7 +216,9 @@ CookedBatch _addFscene(
     baseVertex: baseVertex,
     material: (p['material'] as int?) ?? -1,
     startIndex: 0,
-    sphere: _sphereOf(p),
+    // No sphere: S1's builder culls its draws, and the culling stage reads
+    // S2's object row to place a sphere, which S1's rows are not.
+    sphere: const [0, 0, 0, -1],
   );
 }
 
