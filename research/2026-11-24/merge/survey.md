@@ -1,8 +1,9 @@
-# The two frame builders, first pass
+# The two frame builders
 
 Track B, step 1, of the
-[prismarine project plan](../../../docs/superpowers/specs/2026-11-24-prismarine-project-plan.md). This first pass compares the two builders by their files and pass sequences. The second pass adds D1's frames and the
-heavy scenes of both seasons with `MCSM_DRAW_CENSUS`, and it settles each verdict below.
+[prismarine project plan](../../../docs/superpowers/specs/2026-11-24-prismarine-project-plan.md). The first pass compares the two builders by their files and pass sequences. The second pass reads the post
+programs and the cursor side by side. The draw census of D1's frames and the heavy scenes of both seasons
+(`MCSM_DRAW_CENSUS`) is still to take.
 
 Both builders are in `packages/mcsm_look/lib/src/render/builder/`. S1's is `TtFrameBuilder` with its parts `tt_*.dart`,
 5,082 lines in 15 files. S2's is `FrameBuilder` with 52 files of 16,008 lines. S1's builder imports nothing from S2's
@@ -34,13 +35,15 @@ main pass, then post (glow, depth of field, PostColor, SMAA, FinalResolve) and t
 | Lighting | four-light forward, LightEnv probes | light grid, Enlighten | season procedure |
 | Ambient occlusion | none | HBAO | gap of S1 by design: the exe has none |
 | Glow | `tt_post_plan.dart`, MAX pass for alpha sets | `post_passes.dart` glow | season procedure on shared targets |
-| Depth of field, PostColor, anti-aliasing | `tt_post_plan.dart` | `post_passes.dart` | likely same function, two forms; the survey's second pass compares the programs |
+| PostColor | `tt_post_color.frag` | `post_color.glsl` | same function, two forms: one program with S1's flags |
+| Depth of field | `tt_dof_*.frag` | `dof_*.glsl`, in `post_color.glsl` | prepare: same function; blurs and composite: two versions of the exe's |
+| Anti-aliasing | `tt_smaa_*.frag`, FXAA | `smaa_*.glsl`, `fxaa.glsl` | edges: same function; weights and blend: two SMAA versions |
 | Outlines | `tt_outline_plan.dart` | none | season procedure |
 | Particles | `tt_particle_plan.dart` | `particle_draws.dart`, `particle_state.dart` | same function, two forms; the simulations stay per season |
 | World text | `tt_text_plan.dart` | `world_text.dart`, `ui_text.dart` | same function, two forms |
 | UI scenes | `tt_views.dart` | `ui_passes.dart` | same function, two forms |
 | Screen overlays | `tt_screen_overlays.dart` | `ui_screen_overlays.dart` | same function, two forms |
-| Cursor | through the UI scene | `ui_cursor.dart` | to check |
+| Cursor | painted by the player over the frame | `ui_cursor.dart` | same function, two forms: an engine overlay in both exes |
 | Render textures | `tt_render_textures.dart` | none | season procedure, S1 only |
 | Stage duplicates | `tt_duplicates.dart` | none | season procedure, S1 only (a quirk of the exe) |
 | Camera | `tt_camera.dart` | `CameraBufferView` | same function, two forms |
@@ -57,9 +60,39 @@ main pass, then post (glow, depth of field, PostColor, SMAA, FinalResolve) and t
   bits in D1. The plan's rule applies: D1 is taken again once, stated in the landing.
 - R1 (materials as data) fits the shared agent draws: S1's few surfaces are the first users, S2's Mesh follows.
 
-## Second pass, to do
+## The post programs
+
+S1's programs are hand-written for the renderer, `packages/mcsm_look_scene/shaders/tt_*`. S2's are in the effect form,
+`packages/mcsm_convert/lib/effects/post/`.
+
+**PostColor.** The stages and their arithmetic are the same: the per-channel rational tonemap (toe and shoulder split
+at a cutoff, under a white point), the luminance with weights (0.3, 0.59, 0.11) after it, one curve for all channels
+(filmic, intensity-scaled or linear), the vignette tint toward tint × luminance with ½|q|² raised to the falloff,
+then the levels. S2's program also holds the depth of field's composite, the bokeh, the radial blur and a far curve
+blended by depth (`POST_TONEMAP_DOF`), and it writes √luminance into alpha for the anti-aliasing. S1's divides out
+and puts back premultiplied alpha and can round to the 8-bit store of the exe's target. One program serves both,
+with S1's alpha and store as features. S2's form uses `fma` where S1's does not, which can move the last bit in D1.
+
+**Depth of field.** Both exes ship Telltale's "new" depth of field. The prepare pass is the same function: the signed
+circle of confusion from the near and far sharp and blurry planes, stored around a half. The blurs differ by
+version. S1's take a weight table of up to five taps a side, near and far as separate draws. S2's compute a Gaussian
+whose width follows the pixel's confusion, with near and far as two targets of one pass, and ours adds a reach map
+that skips taps adding zero. The composites differ too: S1 blends two far levels (`FarV1x`, `FarV2x`) by `FarMax`
+and steepens the confusion above 0.1; S2 has one far level scaled by min(FarMax, 0.05) × 20 and an optional bicubic.
+S2's old three-level depth of field does not occur in S1.
+
+**Anti-aliasing.** The edge detection is the same function: colour deltas against a threshold of 0.1 with local
+contrast adaptation of a half, over the same neighbours. The blending weights and the final blend are two versions:
+S1 transcribes SMAA 2.7 at the HIGH preset; S2's breaks ties the other way and takes the later sign convention.
+They stay two programs, each with its exe's constants.
+
+**Cursor.** Both exes draw the cursor as an engine overlay over the back buffer, not as a scene agent
+([input](../../../docs/formats/telltale/engine-api/input.md) "Cursor" for S1, `ui_cursor.dart` for S2). The player
+paints S1's from Flutter over the frame. The shared builder can draw both through `ui_cursor.dart` once S1's frame
+source gives a `GameCursor`.
+
+## Still to take
 
 - The draw census of D1 and the heavy scenes of both seasons, as M0 of the 2026-11-12 merge took it.
-- The programs of the post chains, side by side, to settle whether depth of field, PostColor and SMAA are one program
-  with two parameter sets.
-- The cursor and the UI scenes of S1 against `ui_passes.dart`.
+- S1's UI scenes against `ui_passes.dart`: S2's views cluster their own lights into the light grid; S1's UI scenes
+  take the look's simple path.
