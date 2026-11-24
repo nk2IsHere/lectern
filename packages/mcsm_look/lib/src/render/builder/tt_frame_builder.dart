@@ -49,6 +49,7 @@ part 'tt_particle_plan.dart';
 part 'tt_post_plan.dart';
 part 'tt_render_textures.dart';
 part 'tt_screen_overlays.dart';
+part 'tt_shadow_keep.dart';
 part 'tt_shadow_plan.dart';
 part 'tt_text_plan.dart';
 part 'tt_textures.dart';
@@ -208,6 +209,12 @@ class TtFrameBuilder {
   int _occlusionRoles = 0;
   final _zeroInfos = <int, Uint8List>{};
   final _goboTextures = <String, FileTexture>{};
+  final _shadowScratch = _ShadowScratch();
+
+  /// Each set's caster draws by the set's params (its set state's), then
+  /// the view and the map (tt_shadow_keep.dart).
+  final _casterMemos = Expando<Map<String, List<_CasterMemo?>>>();
+  int _casterRoles = 0;
 
   /// Each place's kept draw and roles (tt_kept.dart): by pass name, the
   /// pass's occurrence in the frame, the draw's label and its occurrence in

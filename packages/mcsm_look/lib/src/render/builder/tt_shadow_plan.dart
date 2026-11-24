@@ -74,59 +74,74 @@ extension _TtShadowPlan on TtFrameBuilder {
 
   /// The passes before the main pass; writes the receivers' constants and
   /// occlusion texture into their main draws and the targets into [targets].
+  /// What it fills is kept from frame to frame (tt_shadow_keep.dart); the
+  /// list it returns holds until its next call.
   List<PassPlan> _shadowPasses(
     List<_ShadowAgent> agents,
     LookFrame frame,
     TtCamera camera,
     Map<String, TargetSpec> targets,
   ) {
+    final keep = _shadowScratch;
+    final all = frame.lights;
     // Every type-3 and type-9 light draws into the one occlusion buffer; the
-    // first type-3 light that is on leads (LookBinding's order).
-    final lights = [
-      ...shadowLights(frame.lights),
-      for (final l in mapShadowLights(frame.lights))
-        if (!(l.type == 3 && l.on)) l,
-    ].take(_maxLights).toList();
+    // first type-3 light that is on leads (LookBinding's order): the type-3
+    // lights that are on, then the other map lights in the scene's order.
+    final lights = keep.lights..clear();
+    for (var i = 0; i < all.length && lights.length < _maxLights; i++) {
+      final l = all[i];
+      if (l.type == 3 && l.on) lights.add(l);
+    }
+    for (var i = 0; i < all.length && lights.length < _maxLights; i++) {
+      final l = all[i];
+      if ((l.type == 3 || l.type == 9) && !(l.type == 3 && l.on)) {
+        lights.add(l);
+      }
+    }
     if (lights.isEmpty) return const [];
-    final lead = lights.first;
-    final rows = Float32List(4 * 4 * (_lightRow + _maxLights));
-    final sc = ScreenCamera.fromViewProjection(camera.transform);
+    final lead = lights[0];
+    final view = _shadowView(4 * 4 * (_lightRow + _maxLights));
+    final rows = view.rows..fillRange(0, view.rows.length, 0);
+    final sc = _screenCamera(camera.transform);
     // Each map: its light, cascade (−1: a type-3 caster's), fit, casters
     // and eye (flutter_scene frame). The type-3 maps first, then the
     // cascades, as TtShadows lays them out.
-    final maps = <(int, int, ShadowFit, List<_ShadowAgent>, Vector3)>[];
-    List<_ShadowAgent> castersOf(TtLight l) => [
-      for (final c in agents)
-        if (c.corners != null &&
-            castsFor(c.look, l, c.groups) &&
-            c.sets.any((s) => s.casts))
-          c,
-    ];
-    for (final (k, l) in lights.indexed) {
+    var count = 0;
+    final casters = keep.casters;
+    for (var k = 0; k < lights.length; k++) {
+      final l = lights[k];
       if (l.type != 3 || !l.on) continue;
-      for (final c in castersOf(l)) {
-        if (maps.length == _maxCasters) break;
+      _castersOf(agents, l, casters);
+      for (var ci = 0; ci < casters.length; ci++) {
+        if (count == _maxCasters) break;
+        final c = casters[ci];
         final corners = c.corners!;
-        final mid = (corners[0] + corners[7]) * 0.5;
-        maps.add((
-          k,
-          -1,
-          fitCaster(corners, l.direction, l.shadowBias),
-          [c],
-          Vector3(mid.x, mid.y, -mid.z),
-        ));
+        final mid = keep.mid
+          ..setFrom(corners[0])
+          ..add(corners[7])
+          ..scale(0.5);
+        final m = keep.map(count++)
+          ..k = k
+          ..cascade = -1
+          ..fit = fitCaster(corners, l.direction, l.shadowBias);
+        m.casters
+          ..clear()
+          ..add(c);
+        m.eye.setValues(mid.x, mid.y, -mid.z);
       }
     }
-    for (final (k, l) in lights.indexed) {
+    for (var k = 0; k < lights.length; k++) {
+      final l = lights[k];
       if (l.type != 9 || !l.on) continue;
-      final casters = castersOf(l);
+      _castersOf(agents, l, casters);
       if (casters.isEmpty || !(sc.near > 0) || !(sc.far > sc.near)) continue;
-      final mn = casters.first.corners!.first.clone();
-      final mx = mn.clone();
-      for (final c in casters) {
-        for (final p in c.corners!) {
-          Vector3.min(mn, p, mn);
-          Vector3.max(mx, p, mx);
+      final mn = keep.mn..setFrom(casters[0].corners![0]);
+      final mx = keep.mx..setFrom(mn);
+      for (var ci = 0; ci < casters.length; ci++) {
+        final corners = casters[ci].corners!;
+        for (var pi = 0; pi < corners.length; pi++) {
+          Vector3.min(mn, corners[pi], mn);
+          Vector3.max(mx, corners[pi], mx);
         }
       }
       final splits = cascadeSplits(
@@ -138,84 +153,98 @@ extension _TtShadowPlan on TtFrameBuilder {
       // From the last cascade to the first, as the exe walks them.
       for (var j = splits.length - 1; j >= 0; j--) {
         final (a, b) = splits[j];
+        // alloc: a cascade's corners (type-9 lights only)
         final slice = [
           for (final p in sc.sliceCorners(a, b)) Vector3(p.x, p.y, -p.z),
         ];
         final fit = fitCascade(slice, mn, mx, l.direction, l.shadowBias);
-        if (fit == null || maps.length == _maxCasters) continue;
-        maps.add((k, j, fit, casters, Vector3.zero()));
+        if (fit == null || count == _maxCasters) continue;
+        final m = keep.map(count++)
+          ..k = k
+          ..cascade = j
+          ..fit = fit;
+        m.casters
+          ..clear()
+          ..addAll(casters);
+        m.eye.setZero();
       }
     }
-    final count = maps.length;
     // The projectors whose spot texture is in the slice, in the scene's
     // light order: at most 8, all of one texture (TtShadows.addGobo).
-    final gobos = <(TtLight, bool)>[];
+    final gobos = keep.gobos..clear();
+    final after = keep.goboAfter..clear();
     String? goboTexture;
-    final shadowAt = frame.lights.indexOf(lead);
-    for (final (i, g) in frame.lights.indexed) {
+    final shadowAt = all.indexOf(lead);
+    var goboOn = false;
+    for (var i = 0; i < all.length; i++) {
+      final g = all[i];
       final tex = g.spotTexture;
       if (g.type != 5 || tex == null || gobos.length == _maxGobos) continue;
-      final stem = tex.replaceAll(
-        RegExp(r'\.d3dtx$', caseSensitive: false),
-        '',
-      );
-      if (!File('$slice/textures/$stem.png').existsSync()) continue;
+      final stem = _goboStem(tex);
+      if (stem == null) continue;
       if (goboTexture != null &&
           goboTexture.toLowerCase() != stem.toLowerCase()) {
         continue;
       }
       goboTexture = stem;
-      gobos.add((g, i > shadowAt));
+      gobos.add(g);
+      after.add(i > shadowAt);
+      if (goboDrawn(g)) goboOn = true;
     }
-    final drawn = count > 0 || gobos.any((g) => goboDrawn(g.$1));
+    final drawn = count > 0 || goboOn;
     // The receivers: Receive Shadows (or Decal) and the light in the set's
     // group or the receive group (receivesFor), bit k for light k; bit i of
     // the projectors' mask for projector i the same way.
     final w = width.toDouble(), h = height.toDouble();
     final shadowColor = frame.scene.shadowColor;
-    final receiving = Set<_ShadowSet>.identity();
-    for (final c in agents) {
+    final receiving = keep.receiving..clear();
+    final towardX = -lead.direction.x,
+        towardY = -lead.direction.y,
+        towardZ = -lead.direction.z;
+    for (var ai = 0; ai < agents.length; ai++) {
+      final c = agents[ai];
       if (!c.inView) continue;
-      for (final s in c.sets) {
+      for (var si = 0; si < c.sets.length; si++) {
+        final s = c.sets[si];
         var mask = 0;
-        for (final (k, l) in lights.indexed) {
-          if (receivesFor(s.look, l, s.group)) mask |= 1 << k;
+        for (var k = 0; k < lights.length; k++) {
+          if (receivesFor(s.look, lights[k], s.group)) mask |= 1 << k;
         }
         var goboMask = 0;
-        for (final (i, (g, _)) in gobos.indexed) {
-          if (receivesFor(s.look, g, s.group)) goboMask |= 1 << i;
+        for (var i = 0; i < gobos.length; i++) {
+          if (receivesFor(s.look, gobos[i], s.group)) goboMask |= 1 << i;
         }
-        s.params.setAll((s.shadowAt + 3) * 4, [
+        final p = s.params;
+        _put4(
+          p,
+          (s.shadowAt + 3) * 4,
           shadowColor.x,
           shadowColor.y,
           shadowColor.z,
           0,
-        ]);
+        );
         if (mask == 0 && goboMask == 0) continue;
         receiving.add(s);
         final intensity = s.tt.receiveShadowIntensity >= 0
             ? s.tt.receiveShadowIntensity
             : s.look.receiveShadowIntensity;
-        final toward = -lead.direction;
-        s.params
-          ..setAll(s.shadowAt * 4, [
-            drawn ? 1 : 0,
-            mask != 0 ? 1 : 2,
-            lead.intensity,
-            s.look.receiveShadowsDoublesided ? 1 : 0,
-          ])
-          ..setAll((s.shadowAt + 1) * 4, [
-            toward.x,
-            toward.y,
-            toward.z,
-            intensity,
-          ])
-          ..setAll((s.shadowAt + 2) * 4, [
-            20 / w,
-            20 / h,
-            1024,
-            goboMask + 256.0 * mask,
-          ]);
+        _put4(
+          p,
+          s.shadowAt * 4,
+          drawn ? 1 : 0,
+          mask != 0 ? 1 : 2,
+          lead.intensity,
+          s.look.receiveShadowsDoublesided ? 1 : 0,
+        );
+        _put4(p, (s.shadowAt + 1) * 4, towardX, towardY, towardZ, intensity);
+        _put4(
+          p,
+          (s.shadowAt + 2) * 4,
+          20 / w,
+          20 / h,
+          1024,
+          goboMask + 256.0 * mask,
+        );
         if (drawn) {
           s.draw.pixelResources.textures['tt_occlusion'] = _tex('occ_c');
           s.draw.pixelResources.samplers[s.occlusionSampler] = _nearestClamp;
@@ -224,19 +253,21 @@ extension _TtShadowPlan on TtFrameBuilder {
     }
     if (!drawn) return const [];
     // The projectors' rows (formats/telltale/visual/shadows.md "Projection").
-    for (final (i, (g, after)) in gobos.indexed) {
+    for (var i = 0; i < gobos.length; i++) {
+      final g = gobos[i];
       final r = (_goboRow + 2 * i) * 4;
       final on = goboDrawn(g);
       if (on) {
-        for (final (k, v) in goboClipRows(g).take(3).indexed) {
-          rows.setAll((r + k) * 4, v.storage);
+        // alloc: a projector's rows (type-5 lights only)
+        final clip = goboClipRows(g);
+        for (var k = 0; k < 3 && k < clip.length; k++) {
+          rows.setRange((r + k) * 4, (r + k) * 4 + 4, clip[k].storage);
         }
         final m = goboTextureMatrix(g.spotTextureKeys);
-        rows
-          ..setAll((r + 4) * 4, [m[0], m[1], m[2], m[3]])
-          ..setAll((r + 5) * 4, [m[4], m[5], 0, 0]);
+        _put4(rows, (r + 4) * 4, m[0], m[1], m[2], m[3]);
+        _put4(rows, (r + 5) * 4, m[4], m[5], 0, 0);
       }
-      rows.setAll((r + 3) * 4, [g.intensity, on ? 1 : 0, after ? 1 : 0, 0]);
+      _put4(rows, (r + 3) * 4, g.intensity, on ? 1 : 0, after[i] ? 1 : 0, 0);
     }
     // The atlas: 3 × 3 tiles up to 9 maps, else ⌈√n⌉ columns (none when
     // only projectors draw).
@@ -245,117 +276,110 @@ extension _TtShadowPlan on TtFrameBuilder {
       cols++;
     }
     final atlasRows = count <= 9 ? 3 : (count + cols - 1) ~/ cols;
-    // Named by its grid, whatever the view's size: a scene drawn after this
-    // one in the frame (S1's views, its render textures' views) reuses it
-    // only at the same grid.
-    final atlasName = 'shadow_atlas_${cols}x$atlasRows';
+    final (atlasName, atlasDepth) = _atlasNames(cols, atlasRows);
     if (count > 0) {
       targets
-        ..[atlasName] = TargetSpec(cols * _tile, atlasRows * _tile, 'R32_FLOAT')
-        ..['${atlasName}_depth'] = TargetSpec(
+        ..[atlasName] = _spec(cols * _tile, atlasRows * _tile, 'R32_FLOAT')
+        ..[atlasDepth] = _spec(
           cols * _tile,
           atlasRows * _tile,
           'D32_FLOAT_S8X24_UINT',
         );
     }
     targets
-      ..[_n('occ_a')] = TargetSpec(width, height, 'R8G8B8A8_UNORM')
-      ..[_n('occ_centre')] = TargetSpec(width, height, 'R32_FLOAT')
-      ..[_n('occ_b')] = TargetSpec(width, height, 'R8G8B8A8_UNORM')
-      ..[_n('occ_c')] = TargetSpec(width, height, 'R8G8B8A8_UNORM');
+      ..[_n('occ_a')] = _spec(width, height, 'R8G8B8A8_UNORM')
+      ..[_n('occ_centre')] = _spec(width, height, 'R32_FLOAT')
+      ..[_n('occ_b')] = _spec(width, height, 'R8G8B8A8_UNORM')
+      ..[_n('occ_c')] = _spec(width, height, 'R8G8B8A8_UNORM');
     // B = Scale(s, s, 1) of the sample matrix: the map fills texels
     // [1, 1023)², sampled over [0, s] (shadows.md "Map viewport, sampling
     // offset and bias").
     const s = 1022 / 1024;
-    final casterDraws = <DrawPlan>[];
-    for (final (i, (k, cascade, fit, casters, eye)) in maps.indexed) {
-      final toNdc = lightNdc(fit);
-      final sample = Matrix4.identity()
-        ..setRow(0, Vector4(0.5 * s, 0, 0, 0.5 * s))
-        ..setRow(1, Vector4(0, -0.5 * s, 0, 0.5 * s))
-        ..setRow(2, Vector4(0, 0, 1, -fit.biasDepth));
-      final m = sample * toNdc;
+    final casterDraws = keep.casterDraws..clear();
+    final sample = keep.sample, m = keep.toSample, row = keep.row;
+    for (var i = 0; i < count; i++) {
+      final map = keep.maps[i];
+      final toNdc = lightNdc(map.fit);
+      sample
+        ..setIdentity()
+        ..setRow(0, row..setValues(0.5 * s, 0, 0, 0.5 * s))
+        ..setRow(1, row..setValues(0, -0.5 * s, 0, 0.5 * s))
+        ..setRow(2, row..setValues(0, 0, 1, -map.fit.biasDepth));
+      m
+        ..setFrom(sample)
+        ..multiply(toNdc);
       for (var r = 0; r < 3; r++) {
-        rows.setAll((i * 4 + r) * 4, m.getRow(r).storage);
+        final o = (i * 4 + r) * 4;
+        _put4(
+          rows,
+          o,
+          m.entry(r, 0),
+          m.entry(r, 1),
+          m.entry(r, 2),
+          m.entry(r, 3),
+        );
       }
       final tx = i % cols, ty = i ~/ cols;
-      rows.setAll((i * 4 + 3) * 4, [
+      _put4(
+        rows,
+        (i * 4 + 3) * 4,
         tx.toDouble(),
         ty.toDouble(),
         cols.toDouble(),
-        atlasRows + 16.0 * k + 256.0 * (cascade + 1),
-      ]);
-      for (final set in [for (final c in casters) ...c.sets]) {
-        if (!set.casts) continue;
-        casterDraws.add(
-          DrawPlan(
-            label: 'caster ${set.draw.label}',
-            vertex: set.draw.vertex,
-            pixel: 'S1/TtShadowCasterFragment.frag',
-            geometry: set.draw.geometry,
-            state: DrawState(
-              cull: set.doubleSided ? 'none' : 'back',
-              frontCounterClockwise: true,
-              blends: const [Blend()],
-            ),
-            viewport: [
-              tx * _tile + 1.0,
-              ty * _tile + 1.0,
-              _tile - 2.0,
-              _tile - 2.0,
-              0,
-              1,
-            ],
-            vertexResources: _withCamera(set.draw.vertexResources, toNdc, eye),
-            pixelResources: StageResources(
-              blocks: {'TtDepthParams': _depthParams(set.params)},
-              textures: {
-                'diffuse_map': set.draw.pixelResources.textures['diffuse_map']!,
-              },
-              samplers: {0: set.draw.pixelResources.samplers[0]!},
-            ),
-          ),
-        );
+        atlasRows + 16.0 * map.k + 256.0 * (map.cascade + 1),
+      );
+      for (var ci = 0; ci < map.casters.length; ci++) {
+        final sets = map.casters[ci].sets;
+        for (var si = 0; si < sets.length; si++) {
+          final set = sets[si];
+          if (!set.casts) continue;
+          casterDraws.add(_casterDraw(set, i, tx, ty, toNdc, map.eye));
+        }
       }
     }
     // The shadow lights' rows: toward the light and its intensity, and a
     // type-9 light's Max Distance.
-    for (final (k, l) in lights.indexed) {
+    for (var k = 0; k < lights.length; k++) {
+      final l = lights[k];
       final r = (_lightRow + k) * 4;
-      final toward = -l.direction;
-      rows
-        ..setAll(r * 4, [toward.x, toward.y, toward.z, l.intensity])
-        ..setAll((r + 1) * 4, [l.type == 9 ? 1 : 0, l.shadowMaxDistance, 0, 0]);
+      _put4(
+        rows,
+        r * 4,
+        -l.direction.x,
+        -l.direction.y,
+        -l.direction.z,
+        l.intensity,
+      );
+      _put4(rows, (r + 1) * 4, l.type == 9 ? 1 : 0, l.shadowMaxDistance, 0, 0);
     }
     // The render camera's row: screen right, the planar view depth, 1/far
     // and the map count (no screen tiles: z, w 0), screen up.
     final up = camera.transform.getRow(1);
     final u = Vector3(up.x, up.y, up.z)..normalize();
     final d = sc.depthRow;
-    rows
-      ..setAll(_cameraRow * 16, [
-        sc.right.x,
-        sc.right.y,
-        sc.right.z,
-        -sc.right.dot(sc.eye),
-      ])
-      ..setAll(_cameraRow * 16 + 4, [d.x, d.y, d.z, d.w])
-      ..setAll(_cameraRow * 16 + 8, [1 / sc.far, count.toDouble(), 0, 0])
-      ..setAll(_cameraRow * 16 + 12, [u.x, u.y, u.z, -u.dot(sc.eye)]);
-    // Last frame's blocks while the same bytes, so the occlusion draws of
-    // still sets are last frame's (_occlusionDraw).
-    // By role (one a view), so a set's occlusion draw holds while the rows
-    // change.
-    final info = _viewRole(
-      _shadowInfoRoles,
-      'S1 ShadowInfo',
-      rows.buffer.asUint8List(),
+    _put4(
+      rows,
+      _cameraRow * 16,
+      sc.right.x,
+      sc.right.y,
+      sc.right.z,
+      -sc.right.dot(sc.eye),
     );
+    _put4(rows, _cameraRow * 16 + 4, d.x, d.y, d.z, d.w);
+    _put4(rows, _cameraRow * 16 + 8, 1 / sc.far, count.toDouble(), 0, 0);
+    _put4(rows, _cameraRow * 16 + 12, u.x, u.y, u.z, -u.dot(sc.eye));
+    // By role (one a view), its bytes written in place: a set's occlusion
+    // draw holds while the rows change.
+    final info = _viewRole(_shadowInfoRoles, 'S1 ShadowInfo', view.rowsBytes);
+    // A set that receives none of them reads zero rows of the same size
+    // (info is the role's block, empty: its bytes are the view's rows).
+    final size = view.rowsBytes.length;
     // alloc: once per row count
-    final zeroInfo = _zeroInfos[info.length] ??= Uint8List(info.length);
+    final zeroInfo = _zeroInfos[size] ??= Uint8List(size);
     // The occlusion pass: every opaque TtMesh set; receivers read the maps
     // and the projector's texture.
     final atlas = count > 0
+        // alloc: once per atlas
         ? _texes[atlasName] ??= TargetTexture(atlasName)
         : TtFrameBuilder._white;
     final gobo = goboTexture == null
@@ -365,60 +389,149 @@ extension _TtShadowPlan on TtFrameBuilder {
     // The pass is also the frame's opaque depth prepass: it writes the
     // linear depth the depth of field reads, and the glow mask draws over
     // its depth (TtShadows' merged pass, the look's default on macOS).
-    targets[_n('linear_depth')] = TargetSpec(width, height, 'R32_FLOAT');
+    targets[_n('linear_depth')] = _spec(width, height, 'R32_FLOAT');
     final f = camera.forward;
+    view.prepass
+      ..[0] = f.x
+      ..[1] = f.y
+      ..[2] = f.z
+      ..[3] = 0;
     final prepass = _viewRole(
       _prepassRoles,
       'S1 PrepassInfo',
-      Float32List.fromList([f.x, f.y, f.z, 0]).buffer.asUint8List(),
+      view.prepassBytes,
     );
-    final occlusion = <DrawPlan>[
-      for (final c in agents)
-        if (c.inView)
-          for (final set in c.sets)
-            if (!set.hull)
-              receiving.contains(set)
-                  ? _occlusionDraw(set, info, atlas, gobo, prepass)
-                  : _occlusionDraw(set, zeroInfo, null, null, prepass),
-    ];
-    return [
-      if (count > 0)
+    final occlusion = keep.occlusion..clear();
+    for (var ai = 0; ai < agents.length; ai++) {
+      final c = agents[ai];
+      if (!c.inView) continue;
+      for (var si = 0; si < c.sets.length; si++) {
+        final set = c.sets[si];
+        if (set.hull) continue;
+        occlusion.add(
+          receiving.contains(set)
+              ? _occlusionDraw(set, info, atlas, gobo, prepass)
+              : _occlusionDraw(set, zeroInfo, null, null, prepass),
+        );
+      }
+    }
+    final passes = keep.passes..clear();
+    if (count > 0) {
+      final (colors, depth) = view.atlas[atlasName] ??= _atlasAttachments(
+        atlasName,
+        atlasDepth,
+      );
+      passes.add(_pass('shadow_maps', colors, depth, casterDraws));
+    }
+    passes
+      ..add(
         _pass(
-          'shadow_maps',
-          [
-            Attachment(atlasName, clear: const [1, 1, 1, 1]),
-          ],
-          Attachment('${atlasName}_depth', clearDepth: 1, clearStencil: 0),
-          casterDraws,
+          'occlusion',
+          _occlusionColors(view, camera.far),
+          view.depth!,
+          occlusion,
         ),
-      _pass(
-        'occlusion',
-        [
-          _on(const Attachment('occ_a', clear: [0, 0, 0, 0])),
-          Attachment(_n('linear_depth'), clear: [camera.far, 0, 0, 1]),
-          _on(const Attachment('occ_centre', clear: [0, 0, 0, 0])),
-        ],
-        _on(const Attachment('depth', clearDepth: 1, clearStencil: 0)),
-        occlusion,
-      ),
-      _filterPass(
-        'occlusion_filter_h',
-        'occ_a',
-        'occ_b',
-        1,
-        0,
-        occlusionFilterScale(w, sc.p00, sc.far),
-      ),
-      _filterPass(
-        'occlusion_filter_v',
-        'occ_b',
-        'occ_c',
-        0,
-        1,
-        occlusionFilterScale(h, sc.p11, sc.far),
-      ),
-    ];
+      )
+      ..add(
+        _filterPass(
+          view,
+          'occlusion_filter_h',
+          'occ_a',
+          'occ_b',
+          1,
+          0,
+          occlusionFilterScale(w, sc.p00, sc.far),
+        ),
+      )
+      ..add(
+        _filterPass(
+          view,
+          'occlusion_filter_v',
+          'occ_b',
+          'occ_c',
+          0,
+          1,
+          occlusionFilterScale(h, sc.p11, sc.far),
+        ),
+      );
+    return passes;
   }
+
+  /// [v[o..o+3]] = a, b, c, d (each stored as the list's float).
+  static void _put4(
+    Float32List v,
+    int o,
+    double a,
+    double b,
+    double c,
+    double d,
+  ) {
+    v[o] = a;
+    v[o + 1] = b;
+    v[o + 2] = c;
+    v[o + 3] = d;
+  }
+
+  /// [agents] that cast into [l]'s maps, into [out] in order: placed, in
+  /// its cast group, with a set that casts.
+  static void _castersOf(
+    List<_ShadowAgent> agents,
+    TtLight l,
+    KeptList<_ShadowAgent> out,
+  ) {
+    out.clear();
+    for (var i = 0; i < agents.length; i++) {
+      final c = agents[i];
+      if (c.corners == null || !castsFor(c.look, l, c.groups)) continue;
+      for (var si = 0; si < c.sets.length; si++) {
+        if (c.sets[si].casts) {
+          out.add(c);
+          break;
+        }
+      }
+    }
+  }
+
+  // alloc-cold: once per view and atlas grid.
+  (List<Attachment>, Attachment) _atlasAttachments(String name, String depth) =>
+      (
+        [
+          Attachment(name, clear: const [1, 1, 1, 1]),
+        ],
+        Attachment(depth, clearDepth: 1, clearStencil: 0),
+      );
+
+  /// The occlusion pass's colour attachments: last frame's while their
+  /// targets and the camera's far plane hold (and its depth with them).
+  List<Attachment> _occlusionColors(_ShadowView v, double far) {
+    final a = _n('occ_a'), l = _n('linear_depth'), c = _n('occ_centre');
+    final dn = _n('depth');
+    if (v.colors == null ||
+        v.far != far ||
+        v.occA != a ||
+        v.linearDepth != l ||
+        v.occCentre != c ||
+        v.depthName != dn) {
+      v
+        ..far = far
+        ..occA = a
+        ..linearDepth = l
+        ..occCentre = c
+        ..depthName = dn
+        ..colors = _occlusionColorsOf(far)
+        ..depth = _on(
+          const Attachment('depth', clearDepth: 1, clearStencil: 0),
+        );
+    }
+    return v.colors!;
+  }
+
+  // alloc-cold: a view whose targets or far plane changed.
+  List<Attachment> _occlusionColorsOf(double far) => [
+    _on(const Attachment('occ_a', clear: [0, 0, 0, 0])),
+    Attachment(_n('linear_depth'), clear: [far, 0, 0, 1]),
+    _on(const Attachment('occ_centre', clear: [0, 0, 0, 0])),
+  ];
 
   /// The view's role in [roles] (named [prefix] and the view), with
   /// [bytes] as its bytes this frame.
@@ -530,70 +643,12 @@ extension _TtShadowPlan on TtFrameBuilder {
     ),
   );
 
-  /// One FX_OcclusionFilter pass from [source] into [target] along
-  /// ([ax], [ay]), with the centre depth.
-  RenderPassPlan _filterPass(
-    String name,
-    String source,
-    String target,
-    double ax,
-    double ay,
-    double scale,
-  ) => _pass(
-    name,
-    [Attachment(_n(target))],
-    null,
-    [
-      DrawPlan(
-        label: name,
-        vertex: 'S1/FullscreenVertex.vert',
-        pixel: 'S1/TtShadowFilter8Fragment.frag',
-        geometry: InlineGeometry(TtFrameBuilder._quad, 8, const {
-          0: ('R32G32_FLOAT', 0),
-        }, 6),
-        state: const DrawState(
-          cull: 'none',
-          depthTest: false,
-          depthWrite: false,
-          blends: [Blend()],
-        ),
-        viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
-        vertexResources: StageResources(),
-        pixelResources: StageResources(
-          blocks: {
-            'OcclusionFilterInfo': Float32List.fromList([
-              ax,
-              ay,
-              scale,
-              0,
-              width.toDouble(),
-              height.toDouble(),
-              1 / width,
-              1 / height,
-            ]).buffer.asUint8List(),
-          },
-          textures: {
-            'occlusion_in': _tex(source),
-            'centre_depth': _tex('occ_centre'),
-          },
-          samplers: {0: _nearestClamp, 1: _nearestClamp},
-        ),
-      ),
-    ],
-  );
-
   static const _nearestClamp = SamplerState(
     minLinear: false,
     magLinear: false,
     mipLinear: false,
     address: ['clamp', 'clamp', 'clamp'],
   );
-
-  /// TtDepthParams: mode, lm, uv_xform, shadow, shadow_light, shadow_screen
-  /// of the set's MaterialParams.
-  static Uint8List _depthParams(Float32List p) => Float32List.fromList(
-    _depthParamsInto(p, _depthScratch),
-  ).buffer.asUint8List();
 
   /// [_depthParams]' floats written into [out] (24 floats).
   static Float32List _depthParamsInto(Float32List p, Float32List out) {
@@ -612,27 +667,6 @@ extension _TtShadowPlan on TtFrameBuilder {
     _shadowLight,
     _shadowScreen,
   ];
-  static final _depthScratch = Float32List(24);
-
-  /// [r]'s vertex stage drawn from another camera ([vp], [eye]; the
-  /// flutter_scene frame): its FrameInfo's camera members replaced
-  /// (unskinned: from float 0, skinned: after the model matrix).
-  /// A frame role's block reads its bytes for this frame.
-  StageResources _withCamera(StageResources r, Matrix4 vp, Vector3 eye) {
-    final block = r.blocks['FrameInfo']!;
-    final info = Float32List.fromList(
-      (_frameBlocks[block] ?? block).buffer.asFloat32List(),
-    );
-    final at = info.length == 44 ? 16 : 0;
-    info
-      ..setAll(at, vp.storage)
-      ..setAll(at + 16, [eye.x, eye.y, eye.z]);
-    return StageResources(
-      blocks: {...r.blocks, 'FrameInfo': info.buffer.asUint8List()},
-      textures: r.textures,
-      samplers: r.samplers,
-    );
-  }
 }
 
 final _casterPalettes = <String, List<String>>{};
