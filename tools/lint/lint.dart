@@ -48,7 +48,7 @@ Future<void> main(List<String> args) async {
   if (!script.existsSync()) {
     stderr.writeln(
       'lint: the prismarine checkout has no ${script.path}. Check the pin '
-      'with tools/toolchain/prismarine.sh check.',
+      'with prismarine pin check.',
     );
     exit(2);
   }

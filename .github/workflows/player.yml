@@ -58,7 +58,7 @@ jobs:
         env:
           REPO: ${{ vars.PRISMARINE_REPO }}
           TOKEN: ${{ secrets.PRISMARINE_TOKEN }}
-        run: tools/toolchain/prismarine.sh map "https://x-access-token:$TOKEN@github.com/$REPO.git"
+        run: git config --global url."https://x-access-token:$TOKEN@github.com/$REPO.git".insteadOf https://prismarine.invalid/prismarine.git
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |

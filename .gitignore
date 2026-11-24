@@ -10,7 +10,7 @@ node_modules/
 private/
 pubspec_overrides.yaml
 
-# Cargo patches that tools/toolchain/prismarine.sh link writes.
+# Cargo patches that prismarine pin link writes.
 /packages/*/native/*/.cargo/
 
 # Flutter tool state of an app built in place; libraries keep no lock of their own.
