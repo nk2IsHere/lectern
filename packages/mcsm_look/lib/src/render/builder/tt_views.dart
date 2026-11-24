@@ -28,9 +28,10 @@ extension _TtViews on TtFrameBuilder {
   ) {
     _aaOpen = true;
     _aaStarted = false;
-    _frameBlocks = HashMap<Uint8List, Uint8List>.identity();
-    final targets = <String, TargetSpec>{};
-    final passes = <PassPlan>[];
+    final c = _context = FrameContext(index, width: width, height: height);
+    _frameBlocks = c.frameBlocks;
+    final targets = c.targets;
+    final passes = c.passes;
     // At a render scale under 100 % the 3D scenes (the shown one and the
     // 3D views up to the first UI scene) are built at the work size on
     // targets of their own, their picture is scaled up into the back
@@ -123,7 +124,7 @@ extension _TtViews on TtFrameBuilder {
     // The screen overlays over every scene, at the view's pixels.
     if (_screenOverlayPass(source) case final p?) passes.add(p);
     _keepDraws(passes, _frameBlocks);
-    return FramePlan(targets, passes, frameBlocks: _frameBlocks);
+    return _context.plan;
   }
 
   /// The render scale of [source]'s frame in percent: the run's choice,

@@ -33,7 +33,9 @@ import '../../text/text2_params.dart';
 import '../../text/text_layout.dart';
 import '../constant_block.dart' show RenderPrefs;
 import '../frame_source.dart';
+import '../shader_index.dart';
 import '../texture_file.dart';
+import 'frame_context.dart';
 import 'tt_camera.dart';
 
 part 'tt_agent_draws.dart';
@@ -61,6 +63,16 @@ class TtFrameBuilder {
 
   /// The slice directory (meshes and textures).
   final String slice;
+
+  /// The slice's cooked programs, which the frame context holds (the one
+  /// builder's spec, fold 2).
+  late final ShaderIndex index =
+      ShaderIndex.load('$slice/cooked') ??
+      (throw StateError('no cooked programs in $slice'));
+
+  /// The context the frame being built goes into: its targets, passes and
+  /// frame roles' bytes.
+  late FrameContext _context;
 
   /// The size of the scenes being built: the view's (the back buffer's),
   /// or, while the 3D scenes of a frame at a render scale are built
