@@ -121,14 +121,12 @@ If something looks or sounds wrong, press F12 at that moment. The dump it writes
 
 mcsm draws a lot, and a patched Flutter engine makes each draw about 7× cheaper on the CPU. The game looks exactly the same; it only runs smoother in busy scenes. Without it everything still works on Flutter's own engine.
 
-**Download it once:**
+**Download it once** with prismarine's command on your `PATH` (prismarine's `docs/building.md`), in the mcsm folder:
 ```
-gh auth login                              # once, if you haven't
-dart pub get                               # once, fetches the pinned prismarine
-tools/toolchain/fetch_engine.sh            # macOS or Linux
-powershell -ExecutionPolicy Bypass -File tools\toolchain\fetch_engine.ps1   # Windows
+gh auth login                                # once, if you haven't
+prismarine engine --app=apps/mcsm_player
 ```
-From then on the play scripts build on it by themselves. It's about 15 MB, unpacked into `data/engine/`.
+From then on the play scripts build on it by themselves. It's about 20 MB, unpacked into `~/.prismarine/engine/`.
 
 - **To go back** to Flutter's engine: put `MCSM_LOCAL_ENGINE=off` in `.env`.
 - **The app it builds** is for your Mac's chip only. To give someone a version that runs on both chip types, see `apps/mcsm_player/tool/universal_app.sh`.
