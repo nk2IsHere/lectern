@@ -122,6 +122,13 @@ build. When the two apps are equal, the mirrors and both `sync.sh` go, and the g
 Checks: the gate and D1 for each step. The replaced script and its replacement run the same case once before the
 script goes: the same D1 frames, the same profile windows and the same bench rows.
 
+Status (2026-11-24): the player builds in place, and its D1 equals the mirror's. The gate's Flutter side runs in the
+land tree. `play.sh`, `run.sh`, `build_shadow.sh` and `universal_app.sh` are gone. `prismarine run` starts Episode 1
+with the repository's routes by default, the snapshot shadow is the player's asset step `shadow`, and prismarine gained
+`run --no-build`, `run --timeout`, asset outputs inside the app and inputs without hidden or `build` folders. Left:
+`profile.sh`, `scene_bench.sh`, `d1_check.sh`, `sync.sh`, the Linux and Windows play scripts, the profiler scripts and
+`clean-work.sh`.
+
 ## Track B, one renderer and S1's cook
 
 1. **Survey.** List every difference between the two builders for D1's frames and the heavy scenes of both seasons:
