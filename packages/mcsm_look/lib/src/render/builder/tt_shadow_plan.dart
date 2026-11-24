@@ -383,7 +383,7 @@ extension _TtShadowPlan on TtFrameBuilder {
     ];
     return [
       if (count > 0)
-        RenderPassPlan(
+        _pass(
           'shadow_maps',
           [
             Attachment(atlasName, clear: const [1, 1, 1, 1]),
@@ -391,7 +391,7 @@ extension _TtShadowPlan on TtFrameBuilder {
           Attachment('${atlasName}_depth', clearDepth: 1, clearStencil: 0),
           casterDraws,
         ),
-      RenderPassPlan(
+      _pass(
         'occlusion',
         [
           _on(const Attachment('occ_a', clear: [0, 0, 0, 0])),
@@ -539,7 +539,7 @@ extension _TtShadowPlan on TtFrameBuilder {
     double ax,
     double ay,
     double scale,
-  ) => RenderPassPlan(
+  ) => _pass(
     name,
     [Attachment(_n(target))],
     null,

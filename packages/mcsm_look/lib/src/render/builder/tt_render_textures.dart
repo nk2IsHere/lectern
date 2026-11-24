@@ -205,7 +205,7 @@ extension _TtRenderTextures on TtFrameBuilder {
             );
           }
           out.add(
-            RenderPassPlan(
+            _pass(
               t.target,
               [Attachment(t.target, clear: t.clear)],
               null,
@@ -295,5 +295,5 @@ extension _TtRenderTextures on TtFrameBuilder {
   /// [t]'s main pass's picture into its target, as a scene's view resolves
   /// (display space, clamped).
   RenderPassPlan _rttResolve(_RenderTexture t) =>
-      RenderPassPlan(t.resolve, [Attachment(t.target)], null, [_resolve()]);
+      _pass(t.resolve, [Attachment(t.target)], null, [_resolve()]);
 }

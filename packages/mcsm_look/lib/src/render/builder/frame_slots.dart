@@ -84,9 +84,24 @@ final class FrameSlots {
     return _roles[_frame % 3]..clear();
   }
 
-  /// The scratch pass for this frame's next pass named [name]: its slot's
-  /// one again while its attachments hold, emptied.
+  /// The scratch pass for this frame's next pass named [name], added to
+  /// the frame's passes: its slot's one again while its attachments hold,
+  /// emptied.
   RenderPassPlan pass(String name, List<Attachment> colors, Attachment? depth) {
+    final p = slotPass(name, colors, depth);
+    passes.add(p);
+    return p;
+  }
+
+  /// [pass]'s scratch pass, which the caller adds to the frame's passes in
+  /// its place (S1's builder makes a scene's render textures after the
+  /// scene's own passes and draws them before; the one builder's spec,
+  /// fold 3b). The slot is the name's next occurrence in the order taken.
+  RenderPassPlan slotPass(
+    String name,
+    List<Attachment> colors,
+    Attachment? depth,
+  ) {
     final at = _used[name] ?? 0;
     _used[name] = at + 1;
     final slots = _byName[name] ??= [];
@@ -102,34 +117,8 @@ final class FrameSlots {
       slot.draws.clear();
       p.rows = null;
     }
-    passes.add(p);
     return p;
   }
-
-  /// Takes [built], the passes a builder made as objects of its own, in
-  /// their order: each render pass's draws and rows go into its slot's
-  /// scratch pass, so [publish] compares them as passes built in place (the
-  /// one builder's spec, fold 3). [built] may be [passes] itself.
-  void adopt(List<PassPlan> built) {
-    final own = _adopted
-      ..clear()
-      ..addAll(built);
-    passes.clear();
-    for (var i = 0; i < own.length; i++) {
-      final p = own[i];
-      if (p is RenderPassPlan) {
-        pass(p.name, p.colors, p.depth)
-          ..draws.addAll(p.draws)
-          ..rows = p.rows;
-      } else {
-        passes.add(p);
-      }
-    }
-    own.clear();
-  }
-
-  // alloc: once per slots
-  final _adopted = KeptList<PassPlan>();
 
   /// The plan of the frame built: each scratch pass replaced by its slot's
   /// published pass (last frame's while the same), the pass list, targets

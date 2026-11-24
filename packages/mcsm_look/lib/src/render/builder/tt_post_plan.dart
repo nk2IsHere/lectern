@@ -168,7 +168,7 @@ extension _TtPostPlan on TtFrameBuilder {
           final u = post.uniforms();
           u[6] = carry ? 1 : 0;
           return [
-            RenderPassPlan(
+            _pass(
               'post_color',
               [Attachment(_n(o))],
               null,
@@ -192,7 +192,7 @@ extension _TtPostPlan on TtFrameBuilder {
       // the look.
       if (aa == FinalAntiAliasing.fxaa)
         (i, o) => [
-          RenderPassPlan(
+          _pass(
             'fxaa',
             [Attachment(_n(o))],
             null,
@@ -223,7 +223,7 @@ extension _TtPostPlan on TtFrameBuilder {
     final f = carry ? 'f' : '';
     var current = steps.isEmpty ? output : 'display0$f';
     final passes = <PassPlan>[
-      RenderPassPlan(
+      _pass(
         'resolve',
         [
           Attachment(_n(current), clear: const [0, 0, 0, 1]),
@@ -283,7 +283,7 @@ extension _TtPostPlan on TtFrameBuilder {
       String pixel,
       Map<String, TextureRef> textures, [
       Map<String, Uint8List> blocks = const {},
-    ]) => RenderPassPlan(
+    ]) => _pass(
       name,
       [Attachment(_n(target))],
       null,
@@ -395,7 +395,7 @@ extension _TtPostPlan on TtFrameBuilder {
       Map<String, TextureRef> textures,
       Map<int, SamplerState> samplers, {
       bool clear = true,
-    }) => RenderPassPlan(
+    }) => _pass(
       name,
       [
         Attachment(_n(target), clear: clear ? const [0, 0, 0, 0] : null),
@@ -480,7 +480,7 @@ extension _TtPostPlan on TtFrameBuilder {
     targets[_n('linear_depth')] = TargetSpec(width, height, 'R32_FLOAT');
     final f = camera.forward;
     final info = Float32List.fromList([f.x, f.y, f.z, 0]).buffer.asUint8List();
-    return RenderPassPlan(
+    return _pass(
       'linear_depth',
       [
         Attachment(_n('linear_depth'), clear: [far, 0, 0, 1]),
@@ -559,7 +559,7 @@ extension _TtPostPlan on TtFrameBuilder {
       Map<String, TextureRef> textures,
       Map<String, Uint8List> blocks, {
       Set<String> point = const {},
-    }) => RenderPassPlan(
+    }) => _pass(
       target,
       [Attachment(_n(target))],
       null,
@@ -657,7 +657,7 @@ extension _TtPostPlan on TtFrameBuilder {
     }
     targets[_n(output)] ??= TargetSpec(w, h, 'R8G8B8A8_UNORM');
     passes.add(
-      RenderPassPlan(
+      _pass(
         'dof_composite',
         [Attachment(_n(output))],
         null,
@@ -738,7 +738,7 @@ extension _TtPostPlan on TtFrameBuilder {
       );
     }
 
-    return RenderPassPlan(
+    return _pass(
       'glow_mask',
       [
         _on(const Attachment('glow_mask', clear: [0, 0, 0, 0])),
@@ -779,7 +779,7 @@ extension _TtPostPlan on TtFrameBuilder {
       );
     final f = camera.forward;
     final info = Float32List.fromList([f.x, f.y, f.z, 0]).buffer.asUint8List();
-    return RenderPassPlan(
+    return _pass(
       'glow_over',
       [
         _on(const Attachment('glow_over', clear: [0, 0, 0, 0])),

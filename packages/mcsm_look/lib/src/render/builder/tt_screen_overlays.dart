@@ -66,7 +66,7 @@ extension _TtScreenOverlays on TtFrameBuilder {
       );
     }
     if (draws.isEmpty) return null;
-    return RenderPassPlan(
+    return _pass(
       'screenOverlays',
       [const Attachment('backbuffer')],
       null,

@@ -89,7 +89,7 @@ extension _TtViews on TtFrameBuilder {
       if (views.first.ui) leaveWork(drawn: false);
       targets[_n('backbuffer')] = TargetSpec(width, height, 'R8G8B8A8_UNORM');
       passes.add(
-        RenderPassPlan(
+        _pass(
           'clear',
           [
             _on(const Attachment('backbuffer', clear: [0, 0, 0, 1])),
@@ -117,7 +117,7 @@ extension _TtViews on TtFrameBuilder {
       passes
         ..addAll(p)
         ..add(
-          RenderPassPlan(
+          _pass(
             'over ${v.name}',
             [_on(const Attachment('backbuffer'))],
             null,
@@ -129,7 +129,6 @@ extension _TtViews on TtFrameBuilder {
     // The screen overlays over every scene, at the view's pixels.
     if (_screenOverlayPass(source) case final p?) passes.add(p);
     _keepDraws(passes, _frameBlocks);
-    _slots.adopt(passes);
     return _context.plan;
   }
 
@@ -185,13 +184,13 @@ extension _TtViews on TtFrameBuilder {
           ),
         );
     return [
-      RenderPassPlan(
+      _pass(
         'upscale rows',
         [const Attachment(rows)],
         null,
         [pass(scene, wide, 1, 0)],
       ),
-      RenderPassPlan(
+      _pass(
         'upscale columns',
         [const Attachment('backbuffer')],
         null,

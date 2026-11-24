@@ -54,6 +54,15 @@ Each fold lands on its own through the gate. Each checks:
 3. **S1 in kept slots.** The context gets the view's slots. Passes are published by comparison, and `tt_kept.dart`'s
    kept draws give way to the slots' and to `mesh_draw_kept.dart`'s mechanism where the two differ only in form. A
    release replay measures the allocation per frame, which should fall.
+   **3b. S1's passes built in the slots.** Every S1 render pass is its slot's scratch pass, taken by name and
+   occurrence in the order the builder makes them (`FrameSlots.slotPass`, which leaves the pass's place in the frame
+   to the builder: a scene's render textures are made after its own passes and drawn before them), and `adopt` goes.
+   What fills the passes is kept the same way S1's set and occlusion draws are: the shadow maps' caster draws per
+   set and tile while their set's draw, light fit and camera hold, their FrameInfo bound by role; the occlusion
+   filter, resolve, upscale and display chain's full-screen draws per slot while their programs, targets and
+   textures hold, their constant blocks bound by role; the rows written in place into kept storage, the lights,
+   maps and casters in kept lists. The plans stay byte-identical (digests, D1) and the release replay measures the
+   allocation per frame.
 4. **The shared parts, one at a time**, each a fold of its own in this order: the camera block, the render scale's
    upscale passes, the screen overlays, the cursor (S1's drawn on the GPU as S2's, from the frame source's
    `GameCursor`), the text, the particles' draws, the views over the shown scene. Each keeps one implementation with

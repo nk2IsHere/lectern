@@ -125,6 +125,16 @@ class TtFrameBuilder {
       : (_tagged[_tag] ??= {})[name] ??= '$name$_tag';
   final _tagged = <String, Map<String, String>>{};
 
+  /// The frame's next render pass named [name] with [draws]: its slot's
+  /// scratch pass ([FrameSlots.slotPass]), placed in the frame by the
+  /// caller.
+  RenderPassPlan _pass(
+    String name,
+    List<Attachment> colors,
+    Attachment? depth,
+    List<DrawPlan> draws,
+  ) => _slots.slotPass(name, colors, depth)..draws.addAll(draws);
+
   /// The target [name] of the scenes being built as a texture, one object
   /// per target.
   TargetTexture _tex(String name) {
@@ -536,7 +546,7 @@ class TtFrameBuilder {
     // The occlusion pass draws the opaque depth prepass (into `depth`, which
     // the main pass leaves for the glow mask).
     final prepass = shadows.any((p) => p.name == 'occlusion');
-    final main = RenderPassPlan(
+    final main = _pass(
       label,
       [
         // A view keeps what it leaves undrawn transparent: the frame shows
