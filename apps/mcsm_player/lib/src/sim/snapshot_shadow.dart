@@ -3,8 +3,9 @@
 // separate process that replays this run's recording as it is made and
 // writes the run's snapshots, so the playing game never stops for one and
 // the shadow's collections stay out of the player's isolate group. Its
-// bundle is built by tool/build_shadow.sh (play.sh does it); found at
-// `MCSM_SNAPSHOT_SHADOW` or `<data>/work/snapshot-shadow/bundle/bin/`.
+// bundle is the player's asset step `shadow` (tool/build_shadow.dart, which
+// `prismarine run` runs); found at `MCSM_SNAPSHOT_SHADOW`, else in the
+// player's build/snapshot-shadow of the repository.
 import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart' show ShadowProcess;
@@ -12,13 +13,14 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// The shadow's executable, or null when it isn't built.
 String? get snapshotShadowExecutable {
+  final exe = 'snapshot_shadow${Platform.isWindows ? '.exe' : ''}';
+  final repo = mcsmRepo();
   final p =
       Platform.environment['MCSM_SNAPSHOT_SHADOW'] ??
-      mcsmPath(
-        'work/snapshot-shadow/bundle/bin/snapshot_shadow'
-        '${Platform.isWindows ? '.exe' : ''}',
-      );
-  return File(p).existsSync() ? p : null;
+      (repo == null
+          ? null
+          : '$repo/apps/mcsm_player/build/snapshot-shadow/bundle/bin/$exe');
+  return p != null && File(p).existsSync() ? p : null;
 }
 
 /// Starts a shadow: [config] as mcsm_game's runSnapshotShadow takes it,

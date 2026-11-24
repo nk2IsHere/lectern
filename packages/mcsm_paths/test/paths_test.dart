@@ -17,6 +17,14 @@ void main() {
   String data({Map<String, String> env = const {}}) =>
       resolveMcsmData(from: '${repo.path}/packages/x/test', environment: env);
 
+  test('the repo is the folder of the workspace pubspec', () {
+    expect(
+      mcsmRepo(from: '${repo.path}/packages/x/test'),
+      repo.resolveSymbolicLinksSync(),
+    );
+    expect(mcsmRepo(from: Directory.systemTemp.path), isNull);
+  });
+
   test('the repo\'s data/ when nothing is configured', () {
     expect(data(), '${repo.resolveSymbolicLinksSync()}/data');
   });

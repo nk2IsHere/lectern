@@ -3,8 +3,8 @@
 // its stdin is one JSON line of configuration, then the run's recording
 // line by line as it is made; its stdout is log lines. It ends when stdin
 // does.
-// Built into a bundle with its native assets by
-// apps/mcsm_player/tool/build_shadow.sh (`dart build cli`).
+// Built into a bundle with its native assets by the player's asset step
+// `shadow` (apps/mcsm_player/tool/build_shadow.dart, `dart build cli`).
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart' show lowerThreadQos;
 

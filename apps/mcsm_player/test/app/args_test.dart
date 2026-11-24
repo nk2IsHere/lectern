@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/launch/args.dart';
 
 void main() {
@@ -98,8 +99,11 @@ void main() {
     }
   });
 
+  test('without --slice, episode 1 of the repository', () {
+    expect(PlayerArgs.parse([]).slice, convertedSlice('ep101'));
+  });
+
   test('usage errors', () {
-    expect(() => PlayerArgs.parse([]), throwsA(isA<UsageError>()));
     expect(
       () => PlayerArgs.parse(['--slice=/s', '--at=x']),
       throwsA(isA<UsageError>()),

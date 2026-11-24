@@ -37,6 +37,24 @@ String convertedSlicesDir([String season = defaultSeason]) =>
 String convertedSlice(String name, {String season = defaultSeason}) =>
     '${convertedSlicesDir(season)}/$name';
 
+/// The mcsm repository at or above [from] (default: the working directory),
+/// the folder whose `pubspec.yaml` is the workspace's, or null outside it.
+String? mcsmRepo({String? from}) {
+  var dir = Directory(from ?? Directory.current.path).absolute;
+  while (true) {
+    final pubspec = File('${dir.path}/pubspec.yaml');
+    if (pubspec.existsSync() &&
+        pubspec.readAsStringSync().contains(
+          RegExp(r'^name:\s*mcsm_workspace\s*$', multiLine: true),
+        )) {
+      return _slashes(_real(dir));
+    }
+    final parent = dir.parent;
+    if (parent.path == dir.path) return null;
+    dir = parent;
+  }
+}
+
 /// [mcsmData] from [from] (default: the working directory) and
 /// [environment] (default: the process's).
 String resolveMcsmData({String? from, Map<String, String>? environment}) {

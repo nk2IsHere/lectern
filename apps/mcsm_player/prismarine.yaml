@@ -1,2 +1,9 @@
 engine: engine-deb287481e3c-prismarine1
 flutter: 3.47.7
+assets:
+  # The snapshot shadow, a separate program that writes the snapshots of a run.
+  shadow:
+    run: [dart, tool/build_shadow.dart, '--out={out}']
+    out: build/snapshot-shadow
+    inputs: [tool/build_shadow.dart, ../mcsm_shadow, ../../packages, ../../pubspec.lock]
+    exists: [bundle/bin/snapshot_shadow]

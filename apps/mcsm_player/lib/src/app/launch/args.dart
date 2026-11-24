@@ -1,4 +1,4 @@
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, Platform;
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
@@ -279,12 +279,12 @@ class PlayerArgs {
   /// (debug/profiler.dart).
   final String? profile;
 
-  /// `--background=on` (tool/run.sh): an unattended run; the window never
+  /// `--background=on`: an unattended run; the window never
   /// takes focus, and frames are kept coming when the OS stops sending them.
   final bool background;
 
   /// The golden routes (`<scene>.json`: input scripts that play a slice
-  /// through its free walks); play.sh passes the repo's tool/routes.
+  /// through its free walks); the repository's tool/routes by default.
   final String? routes;
 
   /// The struggle/QTE autopilot in normal play (`--autopilot=on`; it always
@@ -398,7 +398,14 @@ class PlayerArgs {
         if (opts[k] case final v?) opts[k] = v.replaceAll(r'\', '/');
       }
     }
-    final slice = opts['slice'] ?? (throw UsageError('--slice is required'));
+    // Without --slice the player plays episode 1, as a plain
+    // `prismarine run` in the repository starts it.
+    final String slice;
+    try {
+      slice = opts['slice'] ?? convertedSlice('ep101');
+    } on StateError {
+      throw UsageError('--slice is required outside the mcsm repository');
+    }
     final trimmed = slice.endsWith('/')
         ? slice.substring(0, slice.length - 1)
         : slice;
@@ -476,7 +483,7 @@ class PlayerArgs {
       },
       opts['start-at'],
       opts['route'],
-      opts['routes'],
+      opts['routes'] ?? _defaultRoutes(),
       switch (opts['autopilot'] ?? 'off') {
         'on' || 'pad' => true,
         'off' => false,
@@ -749,4 +756,13 @@ int? _pace(String? v) => switch (v) {
     throw UsageError('--gc-idle wants <min MB>:<max MB> or off, got "$v"');
   }
   return (lo, hi);
+}
+
+/// The player's recorded routes in the repository, which the launcher lists
+/// when no --routes is given, or null outside the repository.
+String? _defaultRoutes() {
+  final repo = mcsmRepo();
+  if (repo == null) return null;
+  final dir = '$repo/apps/mcsm_player/tool/routes';
+  return Directory(dir).existsSync() ? dir : null;
 }

@@ -857,8 +857,8 @@ class SimHost {
           rec.onLine = null;
           _shadowLines.clear();
           _log(
-            'snapshot shadow: not built (apps/mcsm_player/tool/'
-            'build_shadow.sh); this run writes no snapshots',
+            'snapshot shadow: not built (prismarine cook --assets in '
+            'apps/mcsm_player); this run writes no snapshots',
           );
           return;
         }
