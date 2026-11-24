@@ -10,6 +10,6 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: tools/profiler
-      ref: dc06eed97bd2d741a8e24370de71a04f71a90f48
+      ref: 27e6f9d8a5a0b5a81e9096437d08e8839426f4e3
 dev_dependencies:
   lints: ^6.1.0

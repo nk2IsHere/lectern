@@ -9,19 +9,19 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_math
-      ref: dc06eed97bd2d741a8e24370de71a04f71a90f48
+      ref: 27e6f9d8a5a0b5a81e9096437d08e8839426f4e3
   mcsm_runtime:
     path: ../mcsm_runtime
   prismarine_audio:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_audio
-      ref: dc06eed97bd2d741a8e24370de71a04f71a90f48
+      ref: 27e6f9d8a5a0b5a81e9096437d08e8839426f4e3
   prismarine_snap:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_snap
-      ref: dc06eed97bd2d741a8e24370de71a04f71a90f48
+      ref: 27e6f9d8a5a0b5a81e9096437d08e8839426f4e3
 dev_dependencies:
   mcsm_paths:
     path: ../mcsm_paths
