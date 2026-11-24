@@ -193,8 +193,9 @@ class TtFrameBuilder {
   /// shadow passes' blocks kept while their bytes hold
   /// (tt_shadow_plan.dart).
   final _occlusionMemos = Expando<_OcclusionMemo>();
-  final _lastInfos = <String, Uint8List>{},
-      _lastPrepasses = <String, Uint8List>{};
+  final _shadowInfoRoles = <String, FrameRole>{},
+      _prepassRoles = <String, FrameRole>{};
+  int _occlusionRoles = 0;
   final _zeroInfos = <int, Uint8List>{};
   final _goboTextures = <String, FileTexture>{};
 

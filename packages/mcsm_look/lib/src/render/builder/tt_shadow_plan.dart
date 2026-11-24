@@ -344,7 +344,13 @@ extension _TtShadowPlan on TtFrameBuilder {
       ..setAll(_cameraRow * 16 + 12, [u.x, u.y, u.z, -u.dot(sc.eye)]);
     // Last frame's blocks while the same bytes, so the occlusion draws of
     // still sets are last frame's (_occlusionDraw).
-    final info = _sameAsLast(_lastInfos, rows.buffer.asUint8List());
+    // By role (one a view), so a set's occlusion draw holds while the rows
+    // change.
+    final info = _viewRole(
+      _shadowInfoRoles,
+      'S1 ShadowInfo',
+      rows.buffer.asUint8List(),
+    );
     // alloc: once per row count
     final zeroInfo = _zeroInfos[info.length] ??= Uint8List(info.length);
     // The occlusion pass: every opaque TtMesh set; receivers read the maps
@@ -361,8 +367,9 @@ extension _TtShadowPlan on TtFrameBuilder {
     // its depth (TtShadows' merged pass, the look's default on macOS).
     targets[_n('linear_depth')] = TargetSpec(width, height, 'R32_FLOAT');
     final f = camera.forward;
-    final prepass = _sameAsLast(
-      _lastPrepasses,
+    final prepass = _viewRole(
+      _prepassRoles,
+      'S1 PrepassInfo',
       Float32List.fromList([f.x, f.y, f.z, 0]).buffer.asUint8List(),
     );
     final occlusion = <DrawPlan>[
@@ -413,11 +420,17 @@ extension _TtShadowPlan on TtFrameBuilder {
     ];
   }
 
-  /// [bytes], or the view's last block in [kept] while it holds the same.
-  Uint8List _sameAsLast(Map<String, Uint8List> kept, Uint8List bytes) {
-    final last = kept[_view];
-    if (last != null && _TtKept._sameBytes(last, bytes)) return last;
-    return kept[_view] = bytes;
+  /// The view's role in [roles] (named [prefix] and the view), with
+  /// [bytes] as its bytes this frame.
+  Uint8List _viewRole(
+    Map<String, FrameRole> roles,
+    String prefix,
+    Uint8List bytes,
+  ) {
+    // alloc: once per view
+    final role = roles[_view] ??= FrameRole('$prefix $_view');
+    _frameBlocks[role.block] = bytes;
+    return role.block;
   }
 
   /// [set]'s occlusion draw: a receiver's reads [info], [atlas] and the
@@ -431,7 +444,6 @@ extension _TtShadowPlan on TtFrameBuilder {
     TextureRef? gobo,
     Uint8List prepass,
   ) {
-    final depth = _depthParamsInto(set.params, _depthScratch);
     final m = _occlusionMemos[set.draw];
     if (m != null &&
         identical(m.info, info) &&
@@ -439,23 +451,20 @@ extension _TtShadowPlan on TtFrameBuilder {
         identical(m.gobo, gobo) &&
         identical(m.prepass, prepass) &&
         m.width == width &&
-        m.height == height &&
-        TtFrameBuilder._sameBits(m.depth, depth)) {
+        m.height == height) {
+      // Its depth parameters this frame, by its role.
+      _depthParamsInto(set.params, m.depth);
+      _frameBlocks[m.role.block] = m.depthBytes;
       return m.draw;
     }
     // alloc: a set whose occlusion draw changed
-    final kept = Float32List.fromList(depth);
-    final draw = _occlusionDrawOf(
-      set,
-      kept.buffer.asUint8List(),
-      info,
-      atlas,
-      gobo,
-      prepass,
-    );
-    _occlusionMemos[set.draw] = _OcclusionMemo(
-      draw,
-      kept,
+    final depth = _depthParamsInto(set.params, Float32List(24));
+    // alloc: a set whose occlusion draw changed
+    final role = FrameRole('S1 TtDepthParams ${_occlusionRoles++}');
+    final memo = _OcclusionMemo(
+      _occlusionDrawOf(set, role.block, info, atlas, gobo, prepass),
+      depth,
+      role,
       info,
       atlas,
       gobo,
@@ -463,7 +472,9 @@ extension _TtShadowPlan on TtFrameBuilder {
       width,
       height,
     );
-    return draw;
+    _occlusionMemos[set.draw] = memo;
+    _frameBlocks[role.block] = memo.depthBytes;
+    return memo.draw;
   }
 
   // alloc-cold: a set whose occlusion draw changed.
@@ -742,6 +753,7 @@ final class _OcclusionMemo {
   _OcclusionMemo(
     this.draw,
     this.depth,
+    this.role,
     this.info,
     this.atlas,
     this.gobo,
@@ -750,7 +762,12 @@ final class _OcclusionMemo {
     this.height,
   );
   final DrawPlan draw;
+
+  /// Its TtDepthParams, rewritten each frame and bound by [role].
   final Float32List depth;
+  // alloc: once per memo
+  late final Uint8List depthBytes = depth.buffer.asUint8List();
+  final FrameRole role;
   final Uint8List info, prepass;
   final TextureRef? atlas, gobo;
   final int width, height;
