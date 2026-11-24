@@ -8,10 +8,10 @@ import 'dxbc_asm.dart';
 
 export 'dxbc_asm.dart';
 
-/// The patched engine's impellerc (`MCSM_IMPELLERC`), which S2's shaders
+/// The patched engine's impellerc (`PRISMARINE_IMPELLERC`), which S2's shaders
 /// need, or null (the compile checks are then skipped).
 String? impellerc() {
-  final p = Platform.environment['MCSM_IMPELLERC'];
+  final p = Platform.environment['PRISMARINE_IMPELLERC'];
   return p != null && File(p).existsSync() ? p : null;
 }
 

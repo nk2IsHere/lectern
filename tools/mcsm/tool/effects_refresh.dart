@@ -152,7 +152,7 @@ Future<void> main(List<String> args) async {
     '${refused.length} not native',
   );
   if (args.contains('--no-bundle')) return;
-  final impellerc = Platform.environment['MCSM_IMPELLERC']!;
+  final impellerc = Platform.environment['PRISMARINE_IMPELLERC']!;
   final r = await buildEffectShaderBundle(
     dir,
     impellerc: impellerc,

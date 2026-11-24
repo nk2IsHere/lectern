@@ -29,7 +29,7 @@ bool _floatControls(Uint8List code) {
 }
 
 void main() {
-  final imp = Platform.environment['MCSM_IMPELLERC'];
+  final imp = Platform.environment['PRISMARINE_IMPELLERC'];
   test("S2's entries compile with the engine's run-time options", () {
     expect(metalCompileFlags(bundleEntryOptions), [
       '-std=macos-metal2.3',
@@ -125,7 +125,7 @@ void main() {
       }
     },
     skip: imp == null || !File(imp).existsSync()
-        ? 'MCSM_IMPELLERC (the patched engine impellerc) is not set'
+        ? 'PRISMARINE_IMPELLERC (the patched engine impellerc) is not set'
         : false,
   );
 }

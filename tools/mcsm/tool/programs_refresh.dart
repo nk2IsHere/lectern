@@ -164,7 +164,7 @@ Future<void> main(List<String> args) async {
     Directory('${mini.path}/shaders/bundle').createSync();
     final r = await buildEffectShaderBundle(
       mini.path,
-      impellerc: Platform.environment['MCSM_IMPELLERC']!,
+      impellerc: Platform.environment['PRISMARINE_IMPELLERC']!,
       effects: folders,
       cacheDir: defaultShaderShardCache(),
     );

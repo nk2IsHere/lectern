@@ -14,7 +14,7 @@
 #   MCSM_LOCAL_ENGINE_NAME  its out dir (host_release_arm64 on an arm64 Mac,
 #              host_release on Intel): release builds for that architecture
 #              only; profile and debug builds use the stock engine.
-#   MCSM_IMPELLERC  the patched engine's impellerc, when there is one (S2's
+#   PRISMARINE_IMPELLERC  the patched engine's impellerc, when there is one (S2's
 #              shader bundles need it).
 #   PATH, PUB_CACHE, PRISMARINE_ENGINE_DIR  the Flutter SDK (3.47.7), pub
 #              cache and engine directory of the machine, as below.
@@ -80,7 +80,7 @@ if [[ -n $MCSM_LOCAL_ENGINE ]]; then
   # uniform limits, storage resources, per-shader targets; the SDK's refuses
   # them).
   if [[ -x $MCSM_LOCAL_ENGINE/out/$MCSM_LOCAL_ENGINE_NAME/impellerc ]]; then
-    export MCSM_IMPELLERC=$MCSM_LOCAL_ENGINE/out/$MCSM_LOCAL_ENGINE_NAME/impellerc
+    export PRISMARINE_IMPELLERC=$MCSM_LOCAL_ENGINE/out/$MCSM_LOCAL_ENGINE_NAME/impellerc
   fi
   # A fetched engine older than the pinned prismarine's release (its
   # third_party/flutter_engine/RELEASE; `prismarine engine package` records it in

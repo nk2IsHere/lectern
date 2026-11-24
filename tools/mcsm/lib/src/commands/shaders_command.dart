@@ -156,7 +156,7 @@ class _Compile extends Command<int> {
     final imp = findImpellerc(engineRoots: engineRoots(mcsmData()));
     if (imp == null) {
       throw UsageException(
-        "no patched engine's impellerc (MCSM_IMPELLERC)",
+        "no patched engine's impellerc (PRISMARINE_IMPELLERC)",
         usage,
       );
     }
