@@ -17,29 +17,33 @@ void main() {
   final file =
       '$slice/audio/banks/101 Music/noMoreCreepersLinear126_01 {93b1ba5b-a2f8-44af-becb-3046b3c860eb}.ogg';
 
-  test('the 12 MB music file opens fast and streams sample-exactly, '
-      'including a loop back to its start', () async {
+  test('the 12 MB music file opens without waiting for its decode and '
+      'streams sample-exactly, including a loop back to its start', () async {
     final whole = decodeAudioFile(file);
-    // The first open loads the native library and starts the feeder (5–11 ms
-    // on a loaded machine): time a later one, as in play.
-    StreamingPcmSource.open(
-      file,
-      channels: whole.channels,
-      sampleRate: whole.sampleRate,
-      frames: whole.frames,
-    ).close();
-    final sw = Stopwatch()..start();
+    // The feeder thread reads the file. Opened through a FIFO, the feeder
+    // blocks until the test writes the file into it, which proves that open
+    // returned before the decode. Windows has no FIFO and reads the file.
+    final tmp = Directory.systemTemp.createTempSync('stream_test');
+    var path = file;
+    if (!Platform.isWindows) {
+      path = '${tmp.path}/music.ogg';
+      final r = Process.runSync('mkfifo', [path]);
+      expect(r.exitCode, 0, reason: '${r.stderr}');
+    }
     final s = StreamingPcmSource.open(
-      file,
+      path,
       channels: whole.channels,
       sampleRate: whole.sampleRate,
       frames: whole.frames,
     );
-    // Opening is the feeder's work: the caller doesn't wait.
-    expect(sw.elapsedMilliseconds, lessThan(5));
+    if (path != file) {
+      expect(s.ready, isFalse);
+      await File(path).writeAsBytes(File(file).readAsBytesSync());
+    }
     while (!s.ready) {
       await Future<void>.delayed(const Duration(milliseconds: 1));
     }
+    tmp.deleteSync(recursive: true);
     expect(s.failed, isFalse);
     expect(
       (s.channels, s.sampleRate, s.frames),
