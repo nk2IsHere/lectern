@@ -179,7 +179,10 @@ case ${1:-} in
     if [[ -f pubspec_overrides.yaml ]] && grep -q 'prismarine.sh link' pubspec_overrides.yaml; then
       p=$(sed -n 's|^ *path: \(.*\)/packages/prismarine_[a-z_]*$|\1|p' pubspec_overrides.yaml | sed -n 1p)
     else
-      p=${PUB_CACHE:-$HOME/.pub-cache}/git/prismarine-$(sha)
+      # The pub cache of prismarine's machines when PUB_CACHE is not set.
+      c=${PUB_CACHE:-${PRISMARINE_PUB_CACHE:-$HOME/.prismarine/pub-cache}}
+      [[ -d $c ]] || c=$HOME/.pub-cache
+      p=$c/git/prismarine-$(sha)
     fi
     [[ -f $p/third_party/flutter_engine/RELEASE ]] ||
       { echo "prismarine.sh: no prismarine checkout at $p. Run dart pub get at the root." >&2; exit 1; }

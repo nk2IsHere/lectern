@@ -7,7 +7,8 @@ resolution: workspace
 executables:
   mcsm: mcsm
 dependencies:
-  # The prismarine command, which tools/toolchain/fetch_engine.sh runs.
+  # The prismarine command at the pin, which tools/toolchain/env.sh runs when
+  # no prismarine checkout is on PATH.
   prismarine_cli:
     git:
       url: https://prismarine.invalid/prismarine.git
