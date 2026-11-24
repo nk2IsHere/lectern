@@ -11,6 +11,6 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_jobs
-      ref: d8ea5d464658574cfd0bb4fd6a8177ce623d4389
+      ref: fdf03dde54a5d8c2a880aca860561507bd1b4518
 dev_dependencies:
   lints: ^6.1.0

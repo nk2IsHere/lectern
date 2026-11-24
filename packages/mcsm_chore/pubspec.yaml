@@ -9,22 +9,22 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_math
-      ref: d8ea5d464658574cfd0bb4fd6a8177ce623d4389
+      ref: fdf03dde54a5d8c2a880aca860561507bd1b4518
   prismarine_kept:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_kept
-      ref: d8ea5d464658574cfd0bb4fd6a8177ce623d4389
+      ref: fdf03dde54a5d8c2a880aca860561507bd1b4518
   prismarine_jobs:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_jobs
-      ref: d8ea5d464658574cfd0bb4fd6a8177ce623d4389
+      ref: fdf03dde54a5d8c2a880aca860561507bd1b4518
   prismarine_snap:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_snap
-      ref: d8ea5d464658574cfd0bb4fd6a8177ce623d4389
+      ref: fdf03dde54a5d8c2a880aca860561507bd1b4518
   vector_math: ^2.1.4
 dev_dependencies:
   mcsm_paths:
