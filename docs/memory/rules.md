@@ -26,7 +26,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - Heavy steps (builds, real-time runs, reslices, full suites) go through the machine's heavy-job lock; timed runs go through the measure lock and stay under about ten minutes each.
 - Long jobs run once in the background with a bound (timeout, frame cap); no waiter shells, no `pgrep -f` loops; wait on a recorded PID or an output file.
 - Observed Dart runs (`--observe`) get `--no-pause-isolates-on-exit`, and none may be left behind.
-- Check free disk before big steps and stop and report when it runs low; free space with `tools/toolchain/clean-work.sh`, not by hand.
+- Check free disk before big steps and stop and report when it runs low; free space with the coordinator's clean-up script of the private repository, not by hand.
 - Mark your worktree and mirror with `.in-use` while working and remove the markers when done.
 - Every shell call carries a short description of what it does.
 
