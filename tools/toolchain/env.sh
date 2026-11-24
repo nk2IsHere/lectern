@@ -25,7 +25,8 @@ fi
 [[ $MCSM_DATA == /* ]] || MCSM_DATA=$mcsm_repo/$MCSM_DATA
 export MCSM_DATA MCSM_BACKGROUND=${MCSM_BACKGROUND-1}
 
-mcsm_prismarine=(${PRISMARINE_COMMAND:-$(command -v prismarine)})
+# The callers run with set -e, which a failed lookup would end.
+mcsm_prismarine=(${PRISMARINE_COMMAND:-$(command -v prismarine || true)})
 if [[ ! -x $mcsm_prismarine[1] ]]; then
   mcsm_dart=${PRISMARINE_FLUTTER:-$HOME/.prismarine/flutter}/bin/dart
   if [[ ! -x $mcsm_dart ]]; then
