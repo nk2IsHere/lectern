@@ -56,8 +56,18 @@ extension _TtKept on TtFrameBuilder {
     final DrawPlan use;
     if (old != null &&
         _sameShapeRoled(old, d) &&
-        _sameRoled(old.vertexResources, d.vertexResources, place.vertex) &&
-        _sameRoled(old.pixelResources, d.pixelResources, place.pixel)) {
+        _sameRoled(
+          old.vertexResources,
+          d.vertexResources,
+          place.vertex,
+          place.vertexNames,
+        ) &&
+        _sameRoled(
+          old.pixelResources,
+          d.pixelResources,
+          place.pixel,
+          place.pixelNames,
+        )) {
       use = old;
     } else {
       // alloc: a draw whose shape changed
@@ -72,20 +82,27 @@ extension _TtKept on TtFrameBuilder {
         pixelResources: _roled(place, 'p', d.pixelResources),
         stencilRef: d.stencilRef,
       );
+      // alloc: a draw whose shape changed
+      place.vertexNames = d.vertexResources.blocks.keys.toList();
+      // alloc: a draw whose shape changed
+      place.pixelNames = d.pixelResources.blocks.keys.toList();
     }
-    _bind(d.vertexResources, place.vertex, frameBlocks);
-    _bind(d.pixelResources, place.pixel, frameBlocks);
+    _bind(d.vertexResources, place.vertex, place.vertexNames, frameBlocks);
+    _bind(d.pixelResources, place.pixel, place.pixelNames, frameBlocks);
     return use;
   }
 
-  /// [r]'s blocks that are bytes into [frameBlocks] under their roles.
+  /// [r]'s blocks that are bytes into [frameBlocks] under their roles;
+  /// [names] are the block names of the place's kept draw, which [r] has.
   static void _bind(
     StageResources r,
     Map<String, FrameRole> roles,
+    List<String> names,
     Map<Uint8List, Uint8List> frameBlocks,
   ) {
     final blocks = r.blocks;
-    for (final name in blocks.keys) {
+    for (var i = 0; i < names.length; i++) {
+      final name = names[i];
       final b = blocks[name]!;
       if (FrameRole.of(b) != null) continue;
       frameBlocks[roles[name]!.block] = b;
@@ -119,11 +136,15 @@ extension _TtKept on TtFrameBuilder {
     StageResources kept,
     StageResources r,
     Map<String, FrameRole> roles,
+    List<String> names,
   ) {
     final a = kept.blocks, b = r.blocks;
     if (a.length != b.length || r.storage.isNotEmpty) return false;
-    for (final name in b.keys) {
-      final v = b[name]!;
+    // The kept draw's names, which [b] must have all of (as many).
+    for (var i = 0; i < names.length; i++) {
+      final name = names[i];
+      final v = b[name];
+      if (v == null) return false;
       final want = FrameRole.of(v) != null ? v : roles[name]?.block;
       if (want == null || !identical(a[name], want)) return false;
     }
@@ -289,4 +310,7 @@ final class _KeptPlace {
   final String key;
   DrawPlan? draw;
   final vertex = <String, FrameRole>{}, pixel = <String, FrameRole>{};
+
+  /// The kept draw's block names by stage, walked by index.
+  List<String> vertexNames = const [], pixelNames = const [];
 }
