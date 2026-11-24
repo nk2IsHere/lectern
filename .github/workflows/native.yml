@@ -75,7 +75,7 @@ jobs:
       # The pubspecs pin prismarine by a URL without an account. The runner
       # maps it to the repository of the variable PRISMARINE_REPO with the
       # token of the secret PRISMARINE_TOKEN.
-      - name: prismarine pin
+      - name: prismarine source
         env:
           REPO: ${{ vars.PRISMARINE_REPO }}
           TOKEN: ${{ secrets.PRISMARINE_TOKEN }}
@@ -108,7 +108,7 @@ jobs:
         run: |
           dart run packages/mcsm_audio/tool/synthetic_slice.dart "$RUNNER_TEMP/synth"
           dart run packages/mcsm_audio/tool/native_parity.dart "$RUNNER_TEMP/synth" "$RUNNER_TEMP/session" --cache="$RUNNER_TEMP/pcm" --expect=$SYNTH_RENDER
-          cargo run --example parity --manifest-path "$(cd tools/mcsm && dart run prismarine_cli:prismarine pin checkout)/packages/prismarine_audio_out/native/Cargo.toml" -- "$RUNNER_TEMP/session"
+          cargo run --example parity --manifest-path "$(dart tools/pin.dart checkout)/packages/prismarine_audio_out/native/Cargo.toml" -- "$RUNNER_TEMP/session"
           diff "$RUNNER_TEMP/session/problems.txt" "$RUNNER_TEMP/session/native_problems.txt"
       - name: the exe profiles with prismarine's Lua compiler, built through its hook
         working-directory: packages/mcsm_lua

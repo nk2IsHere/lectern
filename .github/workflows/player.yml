@@ -54,7 +54,7 @@ jobs:
       # The pubspecs pin prismarine by a URL without an account. The runner
       # maps it to the repository of the variable PRISMARINE_REPO with the
       # token of the secret PRISMARINE_TOKEN.
-      - name: prismarine pin
+      - name: prismarine source
         env:
           REPO: ${{ vars.PRISMARINE_REPO }}
           TOKEN: ${{ secrets.PRISMARINE_TOKEN }}

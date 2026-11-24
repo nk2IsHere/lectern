@@ -55,7 +55,7 @@ Future<void> main(List<String> args) async {
   if (!script.existsSync()) {
     stderr.writeln(
       'profiler: the prismarine checkout has no ${script.path}. Check the '
-      'pin with prismarine pin check.',
+      'pin with dart tools/pin.dart check.',
     );
     exit(2);
   }
