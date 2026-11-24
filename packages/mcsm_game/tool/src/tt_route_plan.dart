@@ -17,7 +17,9 @@
 /// `--warm=<s>` seconds built untimed (default 10), and prints their CPU
 /// time a frame; under `dart --verbose_gc` its collections are the
 /// builder's own allocation. With `--out` it then writes the last frame's
-/// plan.
+/// plan. `--at` takes several times (comma-separated); `--digests` builds a
+/// frame at each and prints its digest (a `digest` line), as the S2 side
+/// does.
 library;
 
 import 'dart:collection';
@@ -30,6 +32,8 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import 'plan_digest.dart';
+
 String? _opt(List<String> args, String name) {
   for (final a in args) {
     if (a.startsWith('--$name=')) return a.substring(name.length + 3);
@@ -39,13 +43,19 @@ String? _opt(List<String> args, String name) {
 
 Future<void> ttRoutePlan(List<String> args) async {
   final slice = _opt(args, 'slice');
-  final at = double.tryParse(_opt(args, 'at') ?? '');
+  final ats = [
+    for (final t in (_opt(args, 'at') ?? '').split(',')) ?double.tryParse(t),
+  ]..sort();
+  final at = ats.lastOrNull;
   final out = _opt(args, 'out');
   final from = double.tryParse(_opt(args, 'build-from') ?? '');
-  if (slice == null || at == null || (out == null && from == null)) {
+  final digests = args.contains('--digests');
+  if (slice == null ||
+      at == null ||
+      (out == null && from == null && !digests)) {
     stdout.writeln(
-      'usage: route_plan.dart --slice=<dir> --at=<t> --out=<dir> '
-      '[--window=WxH] [--build-from=<t> [--codec] [--warm=<s>]]',
+      'usage: route_plan.dart --slice=<dir> --at=<t>[,<t>…] --out=<dir> '
+      '[--window=WxH] [--build-from=<t> [--codec] [--warm=<s>]] [--digests]',
     );
     return;
   }
@@ -222,6 +232,7 @@ Future<void> ttRoutePlan(List<String> args) async {
         ),
   ];
   FramePlan? last;
+  var nextAt = 0;
   while (g.runtime.time < at) {
     while (luaAt.isNotEmpty && g.runtime.time >= luaAt.first.$1) {
       g.runMain(luaAt.removeAt(0).$2);
@@ -231,6 +242,11 @@ Future<void> ttRoutePlan(List<String> args) async {
     g.tick(dt);
     particles.step(dt);
     final t = g.runtime.time;
+    if (digests && nextAt < ats.length && t >= ats[nextAt]) {
+      final p = build(dt);
+      if (p != null) stdout.writeln('digest t=${ats[nextAt]} ${planDigest(p)}');
+      nextAt++;
+    }
     if (from == null || t < from - warm) continue;
     if (t < from) {
       // Untimed: the builder (and a JIT) warmed up on the frames before.
@@ -276,6 +292,7 @@ Future<void> ttRoutePlan(List<String> args) async {
     );
     if (out == null) return;
   }
+  if (out == null) return;
   // The last frame built (a frame's plan can hang on the frames before it:
   // a render texture's kept picture), else one at the source's default
   // step.

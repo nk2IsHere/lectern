@@ -30,6 +30,8 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import 'plan_digest.dart';
+
 String? _opt(List<String> args, String name) {
   for (final a in args) {
     if (a.startsWith('--$name=')) return a.substring(name.length + 3);
@@ -387,7 +389,7 @@ void frameRoutePlan(List<String> args) {
     }
     if (plan == null) continue;
     if (out != null && at == ats.last) _write(plan, out);
-    if (digests) stdout.writeln('digest t=$at ${_digest(plan)}');
+    if (digests) stdout.writeln('digest t=$at ${planDigest(plan)}');
     // The shown camera and what decides its depth of field.
     if (source.camera case final c?) {
       final k = c.keys, sk = source.sceneKeys;
@@ -460,27 +462,6 @@ void _write(FramePlan plan, String out) {
   File(
     '$out/plan.json',
   ).writeAsStringSync(jsonEncode(planToJson(plan, put, format: planFormat)));
-}
-
-/// [plan]'s digest (FNV-1a, 64 bits) over what [_write] writes: its JSON
-/// with the blobs' bytes in their order.
-String _digest(FramePlan plan) {
-  var h = 0xcbf29ce484222325;
-  void add(List<int> bytes) {
-    for (final b in bytes) {
-      h = (h ^ b) * 0x100000001b3;
-    }
-  }
-
-  var n = 0;
-  final json = jsonEncode(
-    planToJson(plan, (b) {
-      add(b);
-      return 'b${n++}';
-    }, format: planFormat),
-  );
-  add(utf8.encode(json));
-  return h.toUnsigned(64).toRadixString(16).padLeft(16, '0');
 }
 
 /// `--forget`: what the builder and the frame source keep for the agents a
