@@ -8,5 +8,6 @@ packages/mcsm_game/lib/src/api/*.dart  the game's Lua scripts, through the API t
 packages/mcsm_look/lib/src/render/builder/frame_builder.dart#FrameBuilder.build  the build isolate, once a plan
 packages/mcsm_look/lib/src/render/builder/frame_builder.dart#FrameBuilder.advanceParticles  the build isolate
 packages/mcsm_look/lib/src/render/builder/frame_builder.dart#FrameBuilder.sceneDraws  the build isolate
+packages/mcsm_look/lib/src/render/builder/tt_frame_builder.dart#TtFrameBuilder.build  the build isolate, once an S1 plan
 packages/mcsm_game/lib/src/sim/plan_blocks.dart#NativePlanBlocks.put  prismarine_frame's plan writer, once a plan
 packages/mcsm_game/lib/src/sim/plan_blocks.dart#NativePlanBlocks.drop  prismarine_frame's plan writer, as a block goes unused

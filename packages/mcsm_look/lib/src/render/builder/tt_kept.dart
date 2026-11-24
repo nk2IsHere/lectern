@@ -14,83 +14,98 @@ extension _TtKept on TtFrameBuilder {
     List<PassPlan> passes,
     Map<Uint8List, Uint8List> frameBlocks,
   ) {
-    final now = <String, DrawPlan>{};
-    final passCount = <String, int>{};
-    for (final p in passes) {
+    final passCount = _keptPassCount..clear();
+    for (var pi = 0; pi < passes.length; pi++) {
+      final p = passes[pi];
       if (p is! RenderPassPlan) continue;
       // A layer's shadow passes take the shown scene's names: counted.
       final k = passCount[p.name] = (passCount[p.name] ?? 0) + 1;
-      final seen = <String, int>{};
+      final occurrences = _keptPlaces[p.name] ??= [];
+      // alloc: once per pass name and occurrence
+      while (occurrences.length < k) {
+        occurrences.add(HashMap());
+      }
+      final byLabel = occurrences[k - 1];
+      final seen = _keptLabelCount..clear();
       final draws = p.draws;
       for (var i = 0; i < draws.length; i++) {
         final d = draws[i];
         if (d.geometry is! DrawMeshGeometry) continue;
         final n = seen[d.label] = (seen[d.label] ?? 0) + 1;
-        final key = '${p.name}#$k|${d.label}#$n';
-        // The same draw as last frame's here (an agent the builder kept
-        // whole): last frame's kept draw, its blocks' bytes as they were.
-        if (_keptFor[d] case (
-          final at,
-          final use,
-          final bytes,
-        ) when at == key && identical(_kept[key], use)) {
-          for (final (role, b) in bytes) {
-            frameBlocks[role] = b;
-          }
-          draws[i] = use;
-          now[key] = use;
-          continue;
+        final places = byLabel[d.label] ??= [];
+        while (places.length < n) {
+          // alloc: once per place
+          places.add(
+            _KeptPlace('${p.name}#$k|${d.label}#${places.length + 1}'),
+          );
         }
-        final bytes = <(Uint8List, Uint8List)>[];
-        final fresh = DrawPlan(
-          label: d.label,
-          vertex: d.vertex,
-          pixel: d.pixel,
-          geometry: d.geometry,
-          state: d.state,
-          viewport: d.viewport,
-          vertexResources: _roled(key, 'v', d.vertexResources, bytes),
-          pixelResources: _roled(key, 'p', d.pixelResources, bytes),
-          stencilRef: d.stencilRef,
-        );
-        for (final (role, b) in bytes) {
-          frameBlocks[role] = b;
-        }
-        final old = _kept[key];
-        final use = old != null && _sameShape(old, fresh) ? old : fresh;
-        _keptFor[d] = (key, use, bytes);
-        draws[i] = use;
-        now[key] = use;
+        draws[i] = _keep(places[n - 1], d, frameBlocks);
       }
     }
-    _kept
-      ..clear()
-      ..addAll(now);
   }
 
-  /// [r] with each block bound through its role (one per [key], stage and
-  /// block name, made once; a block that is a role already stays), this
-  /// frame's bytes added to [bytes].
-  StageResources _roled(
-    String key,
-    String stage,
-    StageResources r,
-    List<(Uint8List, Uint8List)> bytes,
+  /// [d] at [place]: last frame's kept draw while [d] has its shape (its
+  /// blocks bound through the place's roles), else a new kept draw. This
+  /// frame's bytes of [d]'s blocks go into [frameBlocks] under the roles.
+  DrawPlan _keep(
+    _KeptPlace place,
+    DrawPlan d,
+    Map<Uint8List, Uint8List> frameBlocks,
   ) {
+    final old = place.draw;
+    final DrawPlan use;
+    if (old != null &&
+        _sameShapeRoled(old, d) &&
+        _sameRoled(old.vertexResources, d.vertexResources, place.vertex) &&
+        _sameRoled(old.pixelResources, d.pixelResources, place.pixel)) {
+      use = old;
+    } else {
+      // alloc: a draw whose shape changed
+      use = place.draw = DrawPlan(
+        label: d.label,
+        vertex: d.vertex,
+        pixel: d.pixel,
+        geometry: d.geometry,
+        state: d.state,
+        viewport: d.viewport,
+        vertexResources: _roled(place, 'v', d.vertexResources),
+        pixelResources: _roled(place, 'p', d.pixelResources),
+        stencilRef: d.stencilRef,
+      );
+    }
+    _bind(d.vertexResources, place.vertex, frameBlocks);
+    _bind(d.pixelResources, place.pixel, frameBlocks);
+    return use;
+  }
+
+  /// [r]'s blocks that are bytes into [frameBlocks] under their roles.
+  static void _bind(
+    StageResources r,
+    Map<String, FrameRole> roles,
+    Map<Uint8List, Uint8List> frameBlocks,
+  ) {
+    final blocks = r.blocks;
+    for (final name in blocks.keys) {
+      final b = blocks[name]!;
+      if (FrameRole.of(b) != null) continue;
+      frameBlocks[roles[name]!.block] = b;
+    }
+  }
+
+  /// [r] with each block that is bytes bound through its role at [place]
+  /// (made once per place, stage and block name).
+  // alloc-cold: a draw whose shape changed.
+  StageResources _roled(_KeptPlace place, String stage, StageResources r) {
     if (r.blocks.isEmpty) return r;
-    final roles = _keptRoles[key] ??= {};
+    final roles = stage == 'v' ? place.vertex : place.pixel;
     return StageResources(
       blocks: {
         for (final MapEntry(key: name, value: b) in r.blocks.entries)
           name: FrameRole.of(b) != null
               ? b
-              : () {
-                  final role = roles['$stage $name'] ??= FrameRole(
-                    'S1 $key $stage $name',
-                  );
-                  bytes.add((role.block, b));
-                  return role.block;
-                }(),
+              : (roles[name] ??= FrameRole(
+                  'S1 ${place.key} $stage $name',
+                )).block,
       },
       textures: r.textures,
       samplers: r.samplers,
@@ -98,7 +113,28 @@ extension _TtKept on TtFrameBuilder {
     );
   }
 
-  static bool _sameShape(DrawPlan a, DrawPlan b) {
+  /// Whether [kept]'s blocks are [r]'s, each that is bytes as its role at
+  /// [roles], and its textures and samplers the same.
+  static bool _sameRoled(
+    StageResources kept,
+    StageResources r,
+    Map<String, FrameRole> roles,
+  ) {
+    final a = kept.blocks, b = r.blocks;
+    if (a.length != b.length || r.storage.isNotEmpty) return false;
+    for (final name in b.keys) {
+      final v = b[name]!;
+      final want = FrameRole.of(v) != null ? v : roles[name]?.block;
+      if (want == null || !identical(a[name], want)) return false;
+    }
+    return _sameResources(kept, r, blocks: false);
+  }
+
+  /// [a] and [b] the same draw but for their resources.
+  static bool _sameShapeRoled(DrawPlan a, DrawPlan b) =>
+      _sameShape(a, b, resources: false);
+
+  static bool _sameShape(DrawPlan a, DrawPlan b, {bool resources = true}) {
     if (a.vertex != b.vertex ||
         a.pixel != b.pixel ||
         a.stencilRef != b.stencilRef ||
@@ -120,8 +156,9 @@ extension _TtKept on TtFrameBuilder {
       return false;
     }
     return _sameState(a.state, b.state) &&
-        _sameResources(a.vertexResources, b.vertexResources) &&
-        _sameResources(a.pixelResources, b.pixelResources);
+        (!resources ||
+            (_sameResources(a.vertexResources, b.vertexResources) &&
+                _sameResources(a.pixelResources, b.pixelResources)));
   }
 
   static bool _sameState(DrawState a, DrawState b) {
@@ -152,7 +189,11 @@ extension _TtKept on TtFrameBuilder {
     return true;
   }
 
-  static bool _sameResources(StageResources a, StageResources b) {
+  static bool _sameResources(
+    StageResources a,
+    StageResources b, {
+    bool blocks = true,
+  }) {
     if (a.blocks.length != b.blocks.length ||
         a.textures.length != b.textures.length ||
         a.samplers.length != b.samplers.length ||
@@ -160,19 +201,21 @@ extension _TtKept on TtFrameBuilder {
         b.storage.isNotEmpty) {
       return false;
     }
-    for (final MapEntry(:key, :value) in a.blocks.entries) {
-      if (!identical(b.blocks[key], value)) return false;
+    if (blocks) {
+      for (final key in a.blocks.keys) {
+        if (!identical(b.blocks[key], a.blocks[key])) return false;
+      }
     }
     if (!identical(a.textures, b.textures)) {
-      for (final MapEntry(:key, :value) in a.textures.entries) {
+      for (final key in a.textures.keys) {
         final o = b.textures[key];
-        if (o == null || !_sameTexture(value, o)) return false;
+        if (o == null || !_sameTexture(a.textures[key]!, o)) return false;
       }
     }
     if (!identical(a.samplers, b.samplers)) {
-      for (final MapEntry(:key, :value) in a.samplers.entries) {
+      for (final key in a.samplers.keys) {
         final o = b.samplers[key];
-        if (o == null || !_sameSampler(value, o)) return false;
+        if (o == null || !_sameSampler(a.samplers[key]!, o)) return false;
       }
     }
     return true;
@@ -237,4 +280,13 @@ extension _TtKept on TtFrameBuilder {
     }
     return true;
   }
+}
+
+/// A place of a kept draw: its key (for its roles' names), the draw kept
+/// there last and its blocks' roles by stage and block name.
+final class _KeptPlace {
+  _KeptPlace(this.key);
+  final String key;
+  DrawPlan? draw;
+  final vertex = <String, FrameRole>{}, pixel = <String, FrameRole>{};
 }

@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_particles/gameapp.dart' show ParticleCamera;
 import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
@@ -176,13 +177,16 @@ class TtFrameBuilder {
   final _address = <String, List<String>>{};
   final _objects = <String, LookObject>{};
 
-  /// Last frame's kept draws and their roles by place (tt_kept.dart).
-  final _kept = <String, DrawPlan>{};
-  final _keptRoles = <String, Map<String, FrameRole>>{};
+  /// Each place's kept draw and roles (tt_kept.dart): by pass name, the
+  /// pass's occurrence in the frame, the draw's label and its occurrence in
+  /// the pass.
+  final _keptPlaces =
+      HashMap<String, List<HashMap<String, List<_KeptPlace>>>>();
 
-  /// A draw the builder made, by its object: where it was kept last frame,
-  /// the draw kept and its role bytes then.
-  final _keptFor = Expando<(String, DrawPlan, List<(Uint8List, Uint8List)>)>();
+  /// This frame's count of each pass name, and of each label in the pass
+  /// being kept.
+  final _keptPassCount = KeptMap<String, int>();
+  final _keptLabelCount = KeptMap<String, int>();
 
   /// Each set's constants block (defaults and ttDrawConstants) with what
   /// made it, by agent and set.
@@ -652,15 +656,16 @@ class TtFrameBuilder {
     Float32List? rows,
     List<Matrix4>? inverseBinds,
   ) {
-    final key = (a.name, palette);
-    final last = _jointBlocks[key];
+    final st = (_jointStates[a.name] ??= HashMap.identity())[palette] ??=
+        _JointState();
+    final last = st.bytes;
     if (last != null &&
-        identical(last.binds, inverseBinds) &&
-        _sameBits(last.world, a.world) &&
+        identical(st.binds, inverseBinds) &&
+        _sameBits(st.world, a.world) &&
         (rows == null
-            ? last.rows == null
-            : last.rows != null && _sameBits(last.rows!, rows))) {
-      return last.bytes;
+            ? st.rows == null
+            : st.rows != null && _sameBits(st.rows!, rows))) {
+      return last;
     }
     if (palette.length > maxJoints) {
       throw StateError(
@@ -668,10 +673,12 @@ class TtFrameBuilder {
         '(JointInfo holds $maxJoints)',
       );
     }
-    final texels = Float32List(maxJoints * 16);
-    final w = Matrix4.fromFloat32List(a.world);
-    final posed = Matrix4.zero(), joint = Matrix4.zero();
-    final identity = Matrix4.identity();
+    // The next block of the ring, written in place: a plan holds a block
+    // until the third plan after it, as the runner keeps three frames in
+    // flight (FrameSlots' role rings).
+    st.turn = (st.turn + 1) % 3;
+    final texels = st.ring[st.turn];
+    final posed = _jointPosed, joint = _jointScratch;
     for (var k = 0; k < palette.length; k++) {
       posed.setIdentity();
       if (rows != null) {
@@ -683,10 +690,10 @@ class TtFrameBuilder {
       }
       final bind = inverseBinds != null && k < inverseBinds.length
           ? inverseBinds[k]
-          : identity;
+          : _jointIdentity;
       // w · posed · bind, multiplied in that order as Matrix4's `*` does.
+      joint.storage.setAll(0, a.world);
       joint
-        ..setFrom(w)
         ..multiply(posed)
         ..multiply(bind);
       // F·M·F (TtCamera.mirrored): row 2 and column 2 negated.
@@ -697,27 +704,28 @@ class TtFrameBuilder {
             (r == 2 ? -1.0 : 1.0) * (c == 2 ? -1.0 : 1.0) * e[i];
       }
     }
-    final bytes = texels.buffer.asUint8List();
-    _jointBlocks[key] = (
-      world: Float32List.fromList(a.world),
-      rows: rows == null ? null : Float32List.fromList(rows),
-      binds: inverseBinds,
-      bytes: bytes,
-    );
-    return bytes;
+    st.world.setAll(0, a.world);
+    if (rows == null) {
+      st.rows = null;
+    } else {
+      final kept = st.rows;
+      if (kept == null || kept.length != rows.length) {
+        // alloc: once per agent palette and joint count
+        st.rows = Float32List.fromList(rows);
+      } else {
+        kept.setAll(0, rows);
+      }
+    }
+    st.binds = inverseBinds;
+    return st.bytes = st.views[st.turn];
   }
 
-  /// Each agent's JointInfo bytes by palette, with what made them.
-  final _jointBlocks =
-      <
-        (String, List<String>),
-        ({
-          Float32List world,
-          Float32List? rows,
-          List<Matrix4>? binds,
-          Uint8List bytes,
-        })
-      >{};
+  /// Each agent's JointInfo state by palette (identity), with what made
+  /// its current bytes.
+  final _jointStates = HashMap<String, HashMap<List<String>, _JointState>>();
+
+  static final _jointPosed = Matrix4.zero(), _jointScratch = Matrix4.zero();
+  static final _jointIdentity = Matrix4.identity();
 
   /// One palette list per node: the frame source keeps rows and joint
   /// indices per palette list, by identity (a list a call grew its tables
@@ -860,4 +868,21 @@ class TtFrameBuilder {
           Vector3.all(1),
         ).storage,
       );
+}
+
+/// An agent palette's JointInfo blocks, three in turn, and what made the
+/// current one.
+final class _JointState {
+  // alloc: once per agent palette, the blocks of its ring
+  final ring = [
+    Float32List(TtFrameBuilder.maxJoints * 16),
+    Float32List(TtFrameBuilder.maxJoints * 16),
+    Float32List(TtFrameBuilder.maxJoints * 16),
+  ];
+  late final views = [for (final r in ring) r.buffer.asUint8List()];
+  final world = Float32List(16);
+  Float32List? rows;
+  List<Matrix4>? binds;
+  Uint8List? bytes;
+  int turn = 0;
 }
