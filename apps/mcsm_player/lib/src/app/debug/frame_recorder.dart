@@ -12,7 +12,6 @@ import 'dart:ui' as ui;
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_assets/prismarine_assets.dart' show encodePng;
-import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../../binding/camera.dart' show ViewCamera;
