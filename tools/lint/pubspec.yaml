@@ -9,6 +9,6 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: tools/lint
-      ref: 29cb08620869b1e7e2e413fac3459fceaa54dcf9
+      ref: 3002d40b2018afc97c10f81113074d2696a2117e
 dev_dependencies:
   lints: ^6.1.0
