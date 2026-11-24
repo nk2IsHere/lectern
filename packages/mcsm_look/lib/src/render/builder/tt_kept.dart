@@ -28,6 +28,23 @@ extension _TtKept on TtFrameBuilder {
       final byLabel = occurrences[k - 1];
       final seen = _keptLabelCount..clear();
       final draws = p.draws;
+      // A pass of full-screen draws only (the post chain, resolves,
+      // filters, upscale, overlays): each draw kept at its place as S2's
+      // are (ScreenDrawKeep), so a draw that holds is last frame's object.
+      // Particles and texts in a pass of meshes change every frame and are
+      // left as made.
+      if (_screenOnly(draws)) {
+        // alloc: once per pass name
+        final key = _screenKeys[p.name] ??= [];
+        while (key.length < k) {
+          // alloc: once per pass name and occurrence
+          key.add('${p.name}#${key.length + 1}');
+        }
+        for (var i = 0; i < draws.length; i++) {
+          draws[i] = _screenKeep.kept(key[k - 1], i, draws[i], frameBlocks);
+        }
+        continue;
+      }
       for (var i = 0; i < draws.length; i++) {
         final d = draws[i];
         if (d.geometry is! DrawMeshGeometry) continue;
@@ -42,6 +59,13 @@ extension _TtKept on TtFrameBuilder {
         draws[i] = _keep(places[n - 1], d, frameBlocks);
       }
     }
+  }
+
+  static bool _screenOnly(List<DrawPlan> draws) {
+    for (var i = 0; i < draws.length; i++) {
+      if (draws[i].geometry is DrawMeshGeometry) return false;
+    }
+    return true;
   }
 
   /// [d] at [place]: last frame's kept draw while [d] has its shape (its

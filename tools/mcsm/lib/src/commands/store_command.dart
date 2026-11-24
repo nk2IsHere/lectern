@@ -7,7 +7,7 @@ import '../store/store.dart';
 
 /// `mcsm store add|make|check|stats`: the game tree's store, each content
 /// once and an episode's map from its paths to contents
-/// (docs/superpowers/specs/2026-11-25-game-tree.md).
+/// (the game tree's spec in docs/superpowers/specs).
 class StoreCommand extends Command<int> {
   StoreCommand(this.out) {
     argParser.addOption(

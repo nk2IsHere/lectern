@@ -10,7 +10,7 @@ import 'file_link.dart';
 /// content's SHA-256 (hex).
 typedef MapEntryLine = ({String path, int size, String hash});
 
-/// The game tree's store (docs/superpowers/specs/2026-11-25-game-tree.md):
+/// The game tree's store (its spec in docs/superpowers/specs):
 /// each content once under `objects/<2 hex>/<sha256>`, and per episode a
 /// map (`<season>/<episode>.tsv`) from its paths to contents. An episode's
 /// tree is made from its map, each file a link to its object.

@@ -38,6 +38,7 @@ import '../shader_index.dart';
 import '../texture_file.dart';
 import 'frame_context.dart';
 import 'frame_slots.dart';
+import 'screen_keep.dart';
 import 'tt_camera.dart';
 
 part 'tt_agent_draws.dart';
@@ -225,6 +226,11 @@ class TtFrameBuilder {
   /// This frame's count of each pass name, and of each label in the pass
   /// being kept.
   final _keptPassCount = KeptMap<String, int>();
+
+  /// The full-screen draws kept by pass and place (tt_kept.dart), and
+  /// each pass name's keys by its occurrence in the frame.
+  final _screenKeep = ScreenDrawKeep();
+  final _screenKeys = <String, List<String>>{};
   final _keptLabelCount = KeptMap<String, int>();
 
   /// Each set's constants block (defaults and ttDrawConstants) with what
