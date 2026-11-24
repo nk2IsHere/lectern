@@ -122,41 +122,10 @@ Uint8List decodeTextureLevel(
   Uint8List top,
   int width,
   int height,
-) => _decodeLevel(t.format, top, width, height, t.name);
-
-/// One level of a texture's KTX2 file ([textureKtx2], [textureKtx2V9]) →
-/// RGBA8, the texels its PNG holds: the same decode by the stored format.
-Uint8List decodeKtx2Level(
-  Ktx2Format format,
-  Uint8List level,
-  int width,
-  int height,
-) => _decodeLevel(
-  switch (format) {
-    Ktx2Format.bc1 || Ktx2Format.bc1Srgb => 0x40,
-    Ktx2Format.bc3 || Ktx2Format.bc3Srgb => 0x42,
-    Ktx2Format.bgra8 || Ktx2Format.bgra8Srgb => 0x00,
-    Ktx2Format.rgba8 || Ktx2Format.rgba8Srgb => 0x0a,
-    Ktx2Format.a8 => 0x10,
-    Ktx2Format.r8 => 0x11,
-    _ => throw ArgumentError('no RGBA8 decode of KTX2 format ${format.name}'),
-  },
-  level,
-  width,
-  height,
-  null,
-);
-
-Uint8List _decodeLevel(
-  int format,
-  Uint8List top,
-  int width,
-  int height,
-  String? name,
 ) {
-  return switch (format) {
+  return switch (t.format) {
     0x40 => decodeBc1(top, width, height),
-    0x09 || 0x0b || 0x22 => _decodeV9(format, top),
+    0x09 || 0x0b || 0x22 => _decodeV9(t.format, top),
     0x42 => decodeBc3(top, width, height),
     0x0a => Uint8List.fromList(top),
     // A4R4G4B4: little-endian words, alpha in the top nibble (font pages).
@@ -190,8 +159,8 @@ Uint8List _decodeLevel(
       return o;
     }(),
     _ => throw TelltaleFormatError(
-      'unsupported texture format 0x${format.toRadixString(16)}',
-      source: name,
+      'unsupported texture format 0x${t.format.toRadixString(16)}',
+      source: t.name,
     ),
   };
 }

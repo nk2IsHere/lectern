@@ -63,3 +63,13 @@ final ttObjectRow = objectRowOf(const [
   RowField('model_transform_3', FieldType.vec4),
   RowField('instance_color', FieldType.vec4),
 ]);
+
+/// S1's material textures in the order of their layer slots: the pulled
+/// programs (tools/mcsm pulled_tt_program.dart) and the runner's layout for
+/// S1 name them so.
+const ttMaterialTextures = [
+  'diffuse_map',
+  'light_map',
+  'emissive_map',
+  'aux_map',
+];

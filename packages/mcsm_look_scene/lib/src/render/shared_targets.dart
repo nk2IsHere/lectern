@@ -15,6 +15,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:prismarine_assets/prismarine_assets.dart' show readKtx2;
 
 /// The [keep] most recently used values by key (a size), made on demand.
 class SharedBySize<K, V> {
@@ -69,8 +70,29 @@ int textureMipFiles(String slice, String stem) =>
 final _mipFiles = <String, int>{};
 
 /// [path]'s PNG and its [count] shipped mip PNGs uploaded level by level,
-/// in a host-visible RGBA8 texture.
+/// in a host-visible RGBA8 texture. A texture with a KTX2 file beside its
+/// PNG uploads that file's texels ([ktx2LevelRgba8]): the image codec reads a
+/// PNG back through premultiplied alpha, which rounds the colour of every
+/// texel whose alpha is under 255; the exe samples the stored texels.
 Future<gpu.Texture> _shippedChain(String path, int count) async {
+  final ktx2 = File('${path.substring(0, path.lastIndexOf('.'))}.ktx2');
+  if (ktx2.existsSync()) {
+    final k = readKtx2(await ktx2.readAsBytes());
+    final n = math.min(
+      math.min(count + 1, k.levels.length),
+      gpu.Texture.fullMipCount(k.width, k.height),
+    );
+    final t = gpu.gpuContext.createTexture(
+      gpu.StorageMode.hostVisible,
+      k.width,
+      k.height,
+      mipLevelCount: n,
+    );
+    for (var l = 0; l < n; l++) {
+      t.overwrite(ByteData.sublistView(ktx2LevelRgba8(k, l)), mipLevel: l);
+    }
+    return t;
+  }
   Future<(int, int, Uint8List)> rgba(String p) async {
     final codec = await ui.instantiateImageCodec(await File(p).readAsBytes());
     final image = (await codec.getNextFrame()).image;

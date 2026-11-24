@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
-import 'package:mcsm_convert/mcsm_convert.dart' show decodeKtx2Level;
+import 'package:mcsm_look/mcsm_look.dart' show ktx2LevelRgba8;
 import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
@@ -28,13 +27,22 @@ Set<String> sceneMeshStems(Map<String, Object?> fscene) {
   return out;
 }
 
-/// The texture stems [glbPath]'s glTF images name (`../textures/<stem>.…`).
-Set<String> meshTextureStems(String glbPath) {
+/// The texture stems [glbPath]'s glTF images name (`../textures/<stem>.…`),
+/// and with [materials] those its materials' `extras.textures` name (S1's
+/// lightmap, emissive, normal, environment and detail maps).
+Set<String> meshTextureStems(String glbPath, {bool materials = false}) {
   final j = readGlb(File(glbPath).readAsBytesSync()).json;
+  String stem(String uri) => uri.split('/').last.split('.').first;
   return {
     for (final img in (j['images'] as List?) ?? const [])
-      if ((img as Map)['uri'] case final String uri)
-        uri.split('/').last.split('.').first,
+      if ((img as Map)['uri'] case final String uri) stem(uri),
+    if (materials)
+      for (final m in (j['materials'] as List?) ?? const [])
+        for (final t
+            in ((((m as Map)['extras'] as Map?)?['textures'] as Map?) ??
+                    const {})
+                .values)
+          if (t is String) stem(t),
   };
 }
 
@@ -114,7 +122,7 @@ bool cookFresh(String slice, String out) {
     meshes[stem] = (path: p, mesh: rig == null ? null : '$stem.d3dmesh');
     if (!inputs.containsKey(rel)) {
       inputs[rel] = _hash(p);
-      textures.addAll(meshTextureStems(p));
+      textures.addAll(meshTextureStems(p, materials: fsceneFrame));
     }
   }
   final skipped = <String>[];
@@ -148,7 +156,7 @@ bool cookFresh(String slice, String out) {
 }
 
 /// A temporary folder with `textures/<stem>.ktx2` for each of [stems] that
-/// [slice] has: its levels decoded to RGBA8 ([decodeKtx2Level]).
+/// [slice] has: its levels decoded to RGBA8 ([ktx2LevelRgba8]).
 Directory _rgbaTexels(String slice, Iterable<String> stems) {
   final dir = Directory.systemTemp.createTempSync('texels');
   Directory('${dir.path}/textures').createSync();
@@ -158,13 +166,7 @@ Directory _rgbaTexels(String slice, Iterable<String> stems) {
     final k = readKtx2(f.readAsBytesSync());
     if (k.layers > 1 || k.faces != 1) continue;
     final levels = [
-      for (var l = 0; l < k.levels.length; l++)
-        decodeKtx2Level(
-          k.format,
-          k.levels[l],
-          math.max(1, k.width >> l),
-          math.max(1, k.height >> l),
-        ),
+      for (var l = 0; l < k.levels.length; l++) ktx2LevelRgba8(k, l),
     ];
     File('${dir.path}/textures/$stem.ktx2').writeAsBytesSync(
       encodeKtx2(

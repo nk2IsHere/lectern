@@ -587,6 +587,67 @@ Pulled pulledFrom(String root) => Pulled(
   slicePulledLayout,
 );
 
+/// The names of S1's draws that its pulled passes read (the spec of S1's
+/// cook, "Step 3 in detail"): the main pass of the shown scene, the
+/// `S1Object` block as the object row, `MaterialParams` as the material and
+/// the material textures by name. S1 has no instance block of the exe's; the
+/// instance row is S2's, so the two share the culling stage. Its batches
+/// have no sphere, so the frustum planes and the object row's matrix go
+/// unread.
+final ttPulledLayout = PulledLayout(
+  objectRow: ttObjectRow,
+  instanceRow: instanceRow,
+  passes: const {'main'},
+  mainPass: 'main',
+  cameraBlock: 'FrameInfo',
+  objectBlock: 'S1Object',
+  instanceBlock: 'S1Instance',
+  materialBaseBlock: 'MaterialParams',
+  materialMainBlock: 'S1MaterialMain',
+  materialTexturePrefix: 'S1MaterialInput',
+  materialTextures: ttMaterialTextures,
+  uvTransforms: const [
+    'sTexCoordTransform0',
+    'sTexCoordTransform1',
+    'sTexCoordTransform2',
+    'sTexCoordTransform3',
+  ],
+  cascadesBuffer: 'shadowCascades',
+  frustumPlanes: frustumPlanes,
+);
+
+/// S1's pulled data in [slice] (`mcsm cook <slice> --programs`:
+/// `cooked/pulled/`), when its programs are compiled and every scene is of
+/// [cookVersion]; null otherwise or with `MCSM_PULLED=off`.
+String? ttPulledDir(String slice) {
+  final env = Platform.environment;
+  if ((env['PRISMARINE_PULLED'] ?? env['MCSM_PULLED']) == 'off') return null;
+  final dir = Directory('$slice/cooked/pulled');
+  if (!Directory('${dir.path}/shaders/bundle').existsSync()) return null;
+  var scenes = 0;
+  for (final d in dir.listSync().whereType<Directory>()) {
+    final f = File('${d.path}/cooked.json');
+    if (!f.existsSync()) continue;
+    // The cook writes the version first; only the head is read.
+    final r = f.openSync();
+    final head = String.fromCharCodes(r.readSync(32));
+    r.closeSync();
+    if (!head.startsWith('{"version":$cookVersion,')) return null;
+    scenes++;
+  }
+  return scenes == 0 ? null : dir.path;
+}
+
+/// S1's pulled passes over [root] ([ttPulledDir]).
+Pulled ttPulledFrom(String root) => Pulled(
+  root,
+  Assets(
+    root,
+    ShaderIndex.load(root) ?? (throw StateError('no cooked shaders in $root')),
+  ),
+  ttPulledLayout,
+);
+
 /// A mesh's vertex and index buffers as stored, and the vertex layouts its
 /// draws need (one per vertex shader interface).
 class GpuMesh implements RenderMesh {

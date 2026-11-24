@@ -78,6 +78,10 @@ class RenderHost {
         runner.pulled = pulledFrom(cooked);
         log('renderer: pulled passes from $cooked');
       }
+    } else if (ttPulledDir(slice) case final cooked?) {
+      // S1's pulled main pass over its own root (the spec of S1's cook).
+      runner.pulled = ttPulledFrom(cooked);
+      log('renderer: pulled passes from $cooked');
     }
     return RenderHost._(
       view,
