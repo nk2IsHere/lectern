@@ -30,8 +30,7 @@ Small steps, each one landing on its own. They come first, so every later track 
 
 1. **Toolchain.** `prismarine env` replaces `env.sh` for the Flutter SDK, the pub cache and the engine. mcsm keeps only
    its own variables (`MCSM_DATA`, the installs) in a small file that the private setup reads. `prismarine engine`
-   replaces `fetch_engine.sh` and `fetch_engine.ps1`. The `MCSM_IMPELLERC` rename is the first step of this and is in
-   flight now.
+   replaces `fetch_engine.sh` and `fetch_engine.ps1`. The steps are in "A1 in detail" below.
 2. **The player's scripts.** Each script becomes either a `prismarine run` call with arguments for the app or a Dart
    tool of the player: `d1_check`, the scene bench, the profile run and the sync. The Linux and Windows play scripts
    become `prismarine run` on those platforms. `universal_app.sh` becomes `prismarine build macos --universal`.
@@ -41,12 +40,54 @@ Small steps, each one landing on its own. They come first, so every later track 
    `tools/profiler` against prismarine's profiler. Code that is generic moves to prismarine. Code that holds the
    game's conventions, such as the Telltale frame, stays in mcsm.
 5. **The pin.** `tools/toolchain/prismarine.sh` becomes a `prismarine` command for apps that use prismarine as a git
-   dependency: pin, link, unlink and check.
-
+   dependency: pin, link, unlink, check and ship.
 6. **The oracle's scripts.** The Wine and VM scripts stay scripts and move into mcsm's private repository, beside the
    machine setup. The public tree keeps no oracle scripts.
 
 What stays in mcsm: the readers, converters and slicer, and the game's runtime and look.
+
+### A1 in detail
+
+`tools/toolchain/env.sh` does three jobs today. It loads `.env` and sets mcsm's own variables, `MCSM_DATA` and
+`MCSM_BACKGROUND`. It finds the Flutter SDK and the pub cache. It finds the patched engine, fetched or built, and
+derives the flags of `flutter build` from it: `mcsm_engine_args`, `mcsm_engine_profile_args`, `mcsm_engine_desc` and
+`PRISMARINE_IMPELLERC`. The second and third jobs are what `prismarine env` and `prismarine engine` do, with the same
+search order for the SDK and the same engine locator.
+
+Thirteen places source it: the private gates of mcsm, the play, profile, scene bench and D1 scripts of the player,
+the Linux and Windows play scripts, `corpus_ws.sh`, `tools/profiler/observe.sh` and `tools/toolchain/sync.sh`. The
+engine flags are read by the play, scene bench and profile scripts and by the gate. `corpus_ws.sh` needs only the
+pub cache, which `prismarine.sh` uses to find the pinned checkout. A1 keeps every caller working and moves the
+second and third jobs to prismarine. A2 then removes the callers themselves.
+
+The `prismarine` command that mcsm calls is the one on the `PATH`, from a prismarine checkout. The command finds the
+engine release of an app from the app's own package config, so a newer command still gives the engine of mcsm's pin.
+The gates call the command of `~/Desktop/prismarine` by its path, as their `PATH` is minimal.
+
+Steps, each landing through the gates:
+
+1. **prismarine, `env --app`.** `prismarine env --app=<folder>` prints the lines for the engine release of that app.
+   Without `--app` it keeps the release of its own checkout, as now.
+2. **prismarine, profile builds.** `prismarine build --profile` builds on the profile out folder of the patched
+   engine, which `prismarine engine build --mode=profile` makes. `prismarine env` also prints the flags of that out
+   folder, as `PRISMARINE_ENGINE_PROFILE_ARGS`, when it exists. `prismarine doctor` lists it as optional.
+3. **mcsm, `env.sh` on prismarine.** `env.sh` runs `prismarine env --app=apps/mcsm_player` and derives its old
+   variables from the lines it prints: `mcsm_engine_args` from `PRISMARINE_ENGINE_ARGS`, `mcsm_engine_profile_args`
+   from `PRISMARINE_ENGINE_PROFILE_ARGS` and `mcsm_engine_desc` from the engine folder. Its own engine search, the
+   check of the fetched release and the fallbacks to `data/flutter` and `data/pub-cache` go. It stops with the fix
+   when no `prismarine` command is on the `PATH`. `MCSM_LOCAL_ENGINE=off` keeps its meaning, the stock engine.
+4. **mcsm, the engine fetch.** `fetch_engine.sh` and `fetch_engine.ps1` go. The README, `engine.md`, `.env.example`
+   and the machine notes give `prismarine engine --app=apps/mcsm_player`.
+5. **The private gates.** Both gates of mcsm set the toolchain by `prismarine env --app` directly. They take mcsm's own
+   variables from `.env` as `env.sh` did.
+
+Checks: the gate and D1 at each mcsm step. The picture cannot change, so D1 must stay byte-identical. The workstation
+runs `prismarine env --app` and the start of the corpus container once, without a corpus run. The engine chosen by
+the new `env.sh` is compared with the old one's on the Mac and on the workstation, before the old search goes.
+
+After A1, `env.sh` holds only mcsm's own variables and the old names for the A2 callers. A2 removes it with the last
+caller. `corpus_ws.sh` also calls `corpus_remote.sh` of `prismarine_replay`, a shell script in prismarine, which goes
+when A3 makes the corpus a Dart tool.
 
 ## Track B, one renderer and S1's cook
 
