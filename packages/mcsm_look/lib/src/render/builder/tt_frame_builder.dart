@@ -177,6 +177,15 @@ class TtFrameBuilder {
   final _address = <String, List<String>>{};
   final _objects = <String, LookObject>{};
 
+  /// Each set's occlusion draw as last made, by the set's draw, and the
+  /// shadow passes' blocks kept while their bytes hold
+  /// (tt_shadow_plan.dart).
+  final _occlusionMemos = Expando<_OcclusionMemo>();
+  final _lastInfos = <String, Uint8List>{},
+      _lastPrepasses = <String, Uint8List>{};
+  final _zeroInfos = <int, Uint8List>{};
+  final _goboTextures = <String, FileTexture>{};
+
   /// Each place's kept draw and roles (tt_kept.dart): by pass name, the
   /// pass's occurrence in the frame, the draw's label and its occurrence in
   /// the pass.

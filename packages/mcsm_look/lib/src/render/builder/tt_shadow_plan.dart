@@ -342,8 +342,11 @@ extension _TtShadowPlan on TtFrameBuilder {
       ..setAll(_cameraRow * 16 + 4, [d.x, d.y, d.z, d.w])
       ..setAll(_cameraRow * 16 + 8, [1 / sc.far, count.toDouble(), 0, 0])
       ..setAll(_cameraRow * 16 + 12, [u.x, u.y, u.z, -u.dot(sc.eye)]);
-    final info = rows.buffer.asUint8List();
-    final zeroInfo = Uint8List(info.length);
+    // Last frame's blocks while the same bytes, so the occlusion draws of
+    // still sets are last frame's (_occlusionDraw).
+    final info = _sameAsLast(_lastInfos, rows.buffer.asUint8List());
+    // alloc: once per row count
+    final zeroInfo = _zeroInfos[info.length] ??= Uint8List(info.length);
     // The occlusion pass: every opaque TtMesh set; receivers read the maps
     // and the projector's texture.
     final atlas = count > 0
@@ -351,18 +354,17 @@ extension _TtShadowPlan on TtFrameBuilder {
         : TtFrameBuilder._white;
     final gobo = goboTexture == null
         ? TtFrameBuilder._white
-        : FileTexture(goboTexture);
+        // alloc: once per projector texture
+        : _goboTextures[goboTexture] ??= FileTexture(goboTexture);
     // The pass is also the frame's opaque depth prepass: it writes the
     // linear depth the depth of field reads, and the glow mask draws over
     // its depth (TtShadows' merged pass, the look's default on macOS).
     targets[_n('linear_depth')] = TargetSpec(width, height, 'R32_FLOAT');
     final f = camera.forward;
-    final prepass = Float32List.fromList([
-      f.x,
-      f.y,
-      f.z,
-      0,
-    ]).buffer.asUint8List();
+    final prepass = _sameAsLast(
+      _lastPrepasses,
+      Float32List.fromList([f.x, f.y, f.z, 0]).buffer.asUint8List(),
+    );
     final occlusion = <DrawPlan>[
       for (final c in agents)
         if (c.inView)
@@ -411,10 +413,63 @@ extension _TtShadowPlan on TtFrameBuilder {
     ];
   }
 
+  /// [bytes], or the view's last block in [kept] while it holds the same.
+  Uint8List _sameAsLast(Map<String, Uint8List> kept, Uint8List bytes) {
+    final last = kept[_view];
+    if (last != null && _TtKept._sameBytes(last, bytes)) return last;
+    return kept[_view] = bytes;
+  }
+
   /// [set]'s occlusion draw: a receiver's reads [info], [atlas] and the
   /// projector map [gobo]; another's (null maps) zero rows and placeholders.
+  /// Last frame's draw of [set] while its inputs are the same objects and
+  /// its depth parameters the same values.
   DrawPlan _occlusionDraw(
     _ShadowSet set,
+    Uint8List info,
+    TextureRef? atlas,
+    TextureRef? gobo,
+    Uint8List prepass,
+  ) {
+    final depth = _depthParamsInto(set.params, _depthScratch);
+    final m = _occlusionMemos[set.draw];
+    if (m != null &&
+        identical(m.info, info) &&
+        identical(m.atlas, atlas) &&
+        identical(m.gobo, gobo) &&
+        identical(m.prepass, prepass) &&
+        m.width == width &&
+        m.height == height &&
+        TtFrameBuilder._sameBits(m.depth, depth)) {
+      return m.draw;
+    }
+    // alloc: a set whose occlusion draw changed
+    final kept = Float32List.fromList(depth);
+    final draw = _occlusionDrawOf(
+      set,
+      kept.buffer.asUint8List(),
+      info,
+      atlas,
+      gobo,
+      prepass,
+    );
+    _occlusionMemos[set.draw] = _OcclusionMemo(
+      draw,
+      kept,
+      info,
+      atlas,
+      gobo,
+      prepass,
+      width,
+      height,
+    );
+    return draw;
+  }
+
+  // alloc-cold: a set whose occlusion draw changed.
+  DrawPlan _occlusionDrawOf(
+    _ShadowSet set,
+    Uint8List depth,
     Uint8List info,
     TextureRef? atlas,
     TextureRef? gobo,
@@ -433,7 +488,7 @@ extension _TtShadowPlan on TtFrameBuilder {
     vertexResources: set.draw.vertexResources,
     pixelResources: StageResources(
       blocks: {
-        'TtDepthParams': _depthParams(set.params),
+        'TtDepthParams': depth,
         'TtShadowInfo': info,
         'TtPrepassInfo': prepass,
       },
@@ -525,20 +580,28 @@ extension _TtShadowPlan on TtFrameBuilder {
 
   /// TtDepthParams: mode, lm, uv_xform, shadow, shadow_light, shadow_screen
   /// of the set's MaterialParams.
-  static Uint8List _depthParams(Float32List p) {
-    final out = Float32List(24);
-    for (final (i, m) in const [
-      _mode,
-      _lm,
-      _uvXform,
-      _shadow,
-      _shadowLight,
-      _shadowScreen,
-    ].indexed) {
+  static Uint8List _depthParams(Float32List p) => Float32List.fromList(
+    _depthParamsInto(p, _depthScratch),
+  ).buffer.asUint8List();
+
+  /// [_depthParams]' floats written into [out] (24 floats).
+  static Float32List _depthParamsInto(Float32List p, Float32List out) {
+    for (var i = 0; i < _depthMembers.length; i++) {
+      final m = _depthMembers[i];
       out.setRange(i * 4, i * 4 + 4, p, m * 4);
     }
-    return out.buffer.asUint8List();
+    return out;
   }
+
+  static const _depthMembers = [
+    _mode,
+    _lm,
+    _uvXform,
+    _shadow,
+    _shadowLight,
+    _shadowScreen,
+  ];
+  static final _depthScratch = Float32List(24);
 
   /// [r]'s vertex stage drawn from another camera ([vp], [eye]; the
   /// flutter_scene frame): its FrameInfo's camera members replaced
@@ -618,4 +681,23 @@ List<Vector3>? _casterCorners(
     box = (mn, mx);
   }
   return exeCorners(box.$1, box.$2, world);
+}
+
+/// A set's occlusion draw as last made, with what made it.
+final class _OcclusionMemo {
+  _OcclusionMemo(
+    this.draw,
+    this.depth,
+    this.info,
+    this.atlas,
+    this.gobo,
+    this.prepass,
+    this.width,
+    this.height,
+  );
+  final DrawPlan draw;
+  final Float32List depth;
+  final Uint8List info, prepass;
+  final TextureRef? atlas, gobo;
+  final int width, height;
 }
