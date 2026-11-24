@@ -122,12 +122,13 @@ build. When the two apps are equal, the mirrors and both `sync.sh` go, and the g
 Checks: the gate and D1 for each step. The replaced script and its replacement run the same case once before the
 script goes: the same D1 frames, the same profile windows and the same bench rows.
 
-Status (2026-11-24): the player builds in place, and its D1 equals the mirror's. The gate's Flutter side runs in the
-land tree. `play.sh`, `run.sh`, `build_shadow.sh` and `universal_app.sh` are gone. `prismarine run` starts Episode 1
-with the repository's routes by default, the snapshot shadow is the player's asset step `shadow`, and prismarine gained
-`run --no-build`, `run --timeout`, asset outputs inside the app and inputs without hidden or `build` folders. Left:
-`profile.sh`, `scene_bench.sh`, `d1_check.sh`, `sync.sh`, the Linux and Windows play scripts, the profiler scripts and
-`clean-work.sh`.
+Status: landed 2026-11-24 (mcsm 3eb06ce7, prismarine 27e6f9d). The player builds in place and gives the mirror's D1,
+and the gate's Flutter side runs in the land tree. `prismarine run --app=apps/mcsm_player` replaces the play scripts
+of macOS, Linux and Windows, with Episode 1 and the repository's routes by default and the snapshot shadow as the
+player's asset step. Dart tools replace the rest: `d1_check.dart`, `scene_bench.dart`, `profile_player.dart`,
+`gpu_trace.dart` and prismarine's `observe.dart`. `clean-work.sh` is in the private repository. A Linux build through
+the command passed in the workstation's container; the Windows build is not run yet. The GPU trace's naming of frames
+names none of the current runner's traces and needs redoing.
 
 ## Track B, one renderer and S1's cook
 
