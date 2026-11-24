@@ -372,16 +372,23 @@ class MeshBounds {
   Matrix4? Function(String bone) skin,
 ) {
   Vector3? mn, mx;
+  // Scratch vectors, the same operations as `c - r` and `c + r`.
+  final c = _boxC, r = _boxR, lo = _boxLo, hi = _boxHi;
   for (final e in entries) {
     if (e.verts <= 0) continue;
     final s = skin(e.bone);
     if (s == null) continue;
-    final c = s.transformed3(e.center);
-    final r = Vector3.all(e.radius);
-    final lo = c - r, hi = c + r;
+    s.transformed3(e.center, c);
+    r.splat(e.radius);
+    lo
+      ..setFrom(c)
+      ..sub(r);
+    hi
+      ..setFrom(c)
+      ..add(r);
     if (mn == null || mx == null) {
-      mn = lo;
-      mx = hi;
+      mn = lo.clone();
+      mx = hi.clone();
     } else {
       Vector3.min(mn, lo, mn);
       Vector3.max(mx, hi, mx);
@@ -389,6 +396,11 @@ class MeshBounds {
   }
   return mn == null || mx == null ? null : (mn, mx);
 }
+
+final _boxC = Vector3.zero(),
+    _boxR = Vector3.zero(),
+    _boxLo = Vector3.zero(),
+    _boxHi = Vector3.zero();
 
 /// A local box's 8 corners in the exe's order (c0 (mnx, mny, mnz),
 /// c1 (mnx, mny, mxz), c2 (mnx, mxy, mxz), c3 (mnx, mxy, mnz), c4..c7 the

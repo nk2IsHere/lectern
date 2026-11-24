@@ -626,6 +626,60 @@ extension _TtShadowPlan on TtFrameBuilder {
 
 final _casterPalettes = <String, List<String>>{};
 
+/// An agent's caster skin as last set up: its meshes and binds, the bones
+/// with vertices that the binds know, their palette list, a kept matrix per
+/// bone and the palette entries.
+final class _CasterSkin {
+  _CasterSkin(this.meshes, this.binds, this.bones, this.palette)
+    : skin = {for (final b in bones) b: Matrix4.zero()},
+      entries = [for (final m in meshes) ...m.palettes];
+  final List<MeshBounds> meshes;
+  final Map<String, Matrix4> binds;
+  final List<String> bones, palette;
+  final Map<String, Matrix4> skin;
+  final List<PaletteSphere> entries;
+  late final Matrix4? Function(String) lookup = (b) => skin[b];
+}
+
+final _casterSkins = <String, _CasterSkin>{};
+final _casterPosed = Matrix4.zero();
+
+/// [agent]'s caster skin for [meshes] and [binds]: last frame's while they
+/// are the same objects.
+_CasterSkin _casterSkinFor(
+  String agent,
+  List<MeshBounds> meshes,
+  Map<String, Matrix4> binds,
+) {
+  final had = _casterSkins[agent];
+  if (had != null &&
+      identical(had.binds, binds) &&
+      had.meshes.length == meshes.length) {
+    var same = true;
+    for (var i = 0; i < meshes.length && same; i++) {
+      same = identical(had.meshes[i], meshes[i]);
+    }
+    if (same) return had;
+  }
+  // alloc: an agent whose meshes or rig changed
+  final bones = <String>{
+    for (final m in meshes)
+      for (final e in m.palettes)
+        if (e.verts > 0 && binds.containsKey(e.bone)) e.bone,
+  }.toList();
+  // One list per joint set: the frame source keeps rows and joint
+  // indices per palette list, by identity (a new list grew its tables
+  // by an entry per call).
+  final palette = _casterPalettes[bones.join(' ')] ??= bones;
+  // alloc: an agent whose meshes or rig changed
+  return _casterSkins[agent] = _CasterSkin(
+    List.of(meshes),
+    binds,
+    bones,
+    palette,
+  );
+}
+
 /// [a]'s box corners this frame as the look's AgentBounds takes them: for a
 /// skinned agent every bone-palette sphere with vertices through its bone's
 /// skinning (posed root-space joint × inverse bind), hidden meshes
@@ -642,28 +696,25 @@ List<Vector3>? _casterCorners(
   if (world.determinant().abs() < 1e-12) return null;
   (Vector3, Vector3)? box;
   if (binds != null) {
-    final bones = <String>{
-      for (final m in meshes)
-        for (final e in m.palettes)
-          if (e.verts > 0 && binds.containsKey(e.bone)) e.bone,
-    }.toList();
-    // One list per joint set: the frame source keeps rows and joint
-    // indices per palette list, by identity (a new list grew its tables
-    // by an entry per call).
-    final palette = _casterPalettes[bones.join(' ')] ??= bones;
-    final posed = bones.isEmpty ? null : a.joints?.call(palette);
+    final c = _casterSkinFor(a.name, meshes, binds);
+    final bones = c.bones;
+    final posed = bones.isEmpty ? null : a.joints?.call(c.palette);
     if (posed != null) {
-      final skin = <String, Matrix4>{};
-      for (final (k, b) in bones.indexed) {
-        final p = Matrix4.identity();
+      final skin = c.skin;
+      final p = _casterPosed;
+      for (var k = 0; k < bones.length; k++) {
+        p.setIdentity();
         for (var r = 0; r < 3; r++) {
-          for (var c = 0; c < 4; c++) {
-            p.setEntry(r, c, posed[k * 12 + r * 4 + c]);
+          for (var col = 0; col < 4; col++) {
+            p.setEntry(r, col, posed[k * 12 + r * 4 + col]);
           }
         }
-        skin[b] = p * binds[b]! as Matrix4;
+        // p * bind, as Matrix4's `*` multiplies a copy of p.
+        skin[bones[k]]!
+          ..setFrom(p)
+          ..multiply(binds[bones[k]]!);
       }
-      box = paletteBox([for (final m in meshes) ...m.palettes], (b) => skin[b]);
+      box = paletteBox(c.entries, c.lookup);
     }
   }
   if (box == null) {

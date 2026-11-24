@@ -34,11 +34,11 @@
     },
     "packages/mcsm_look": {
       "new": 1178,
-      "literal": 1004,
+      "literal": 1003,
       "string": 246,
-      "closure": 232,
+      "closure": 231,
       "box": 139,
-      "iterate": 237,
+      "iterate": 234,
       "dynamic": 2,
       "sdk": 70
     },
