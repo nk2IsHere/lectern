@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mcsm_look/mcsm_look.dart' show FsceneVertices, fsceneVertices;
 import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
@@ -17,13 +18,14 @@ typedef MeshSource = ({String path, String? mesh});
 /// 32-bit index buffer.
 ///
 /// The editable glTF mesh is the input, never the shipped `<name> streams`
-/// copy; a mesh without an editable form is left out and listed in
-/// [skipped].
+/// copy; a mesh without one is listed in [skipped]. [fscene] (S1) packs each
+/// primitive on vertices of its own as [fsceneVertices] does.
 ({List<CookedPool> pools, Map<String, List<CookedBatch>> meshes}) cookGeometry(
   Map<String, MeshSource> meshes,
   String outDir,
-  List<String> skipped,
-) {
+  List<String> skipped, {
+  bool fscene = false,
+}) {
   final pools = GeometryPools(generator: 'mcsm_convert');
   final batches = <String, List<CookedBatch>>{};
   final read = <String, ({Map<String, Object?> json, Uint8List bin})>{};
@@ -44,6 +46,13 @@ typedef MeshSource = ({String path, String? mesh});
       continue;
     }
     final prims = (mesh['primitives']! as List).cast<Map<String, Object?>>();
+    if (fscene) {
+      final doc = GltfDocument(j, [glb.bin]);
+      batches[stem] = [
+        for (final p in prims) _addFscene(pools, fsceneVertices(doc, p), p),
+      ];
+      continue;
+    }
     // Primitives of one mesh share one attribute set in our slices; the
     // pool is chosen by the first's layout and the vertices go in once.
     // The converter numbers TEXCOORD_n in each mesh's own set order and
@@ -117,6 +126,85 @@ typedef MeshSource = ({String path, String? mesh});
     batches[stem] = out;
   }
   return (pools: pools.write(outDir), meshes: batches);
+}
+
+/// The stream names, offsets and glTF types of [FsceneVertices]' floats.
+const _fsceneStreams = [
+  ('POSITION', 0, 'VEC3'),
+  ('NORMAL', 3, 'VEC3'),
+  ('UV0', 6, 'VEC2'),
+  ('UV1', 8, 'VEC2'),
+  ('COLOR_0', 10, 'VEC4'),
+  ('TANGENT', 14, 'VEC4'),
+  ('JOINTS_0', 18, 'VEC4'),
+  ('WEIGHTS_0', 22, 'VEC4'),
+];
+
+/// Adds primitive [p]'s vertices [v] to [pools] through GLB chunks of their
+/// own: one interleaved view of the floats with an accessor per stream, and
+/// the 32-bit indices.
+CookedBatch _addFscene(
+  GeometryPools pools,
+  FsceneVertices v,
+  Map<String, Object?> p,
+) {
+  final floats = v.skinned ? 26 : 18;
+  final vertexBytes = v.vertices.buffer.asUint8List(
+    v.vertices.offsetInBytes,
+    v.vertices.lengthInBytes,
+  );
+  final indexBytes = v.indices.buffer.asUint8List(
+    v.indices.offsetInBytes,
+    v.indices.lengthInBytes,
+  );
+  final bin = Uint8List(vertexBytes.length + indexBytes.length)
+    ..setAll(0, vertexBytes)
+    ..setAll(vertexBytes.length, indexBytes);
+  final streams = _fsceneStreams.take(v.skinned ? 8 : 6).toList();
+  final json = <String, Object?>{
+    'bufferViews': [
+      {'buffer': 0, 'byteLength': vertexBytes.length, 'byteStride': floats * 4},
+      {
+        'buffer': 0,
+        'byteOffset': vertexBytes.length,
+        'byteLength': indexBytes.length,
+      },
+    ],
+    'accessors': [
+      for (final (_, offset, type) in streams)
+        {
+          'bufferView': 0,
+          'byteOffset': offset * 4,
+          'componentType': 5126,
+          'count': v.vertexCount,
+          'type': type,
+        },
+      {
+        'bufferView': 1,
+        'componentType': 5125,
+        'count': v.indices.length,
+        'type': 'SCALAR',
+      },
+    ],
+  };
+  final (:pool, :baseVertex) = pools.addVertices(json, bin, {
+    for (var i = 0; i < streams.length; i++) streams[i].$1: i,
+  });
+  final (:firstIndex, :indexCount) = pools.addIndices(
+    pool,
+    json,
+    bin,
+    streams.length,
+  );
+  return CookedBatch(
+    pool: pool,
+    firstIndex: firstIndex,
+    indexCount: indexCount,
+    baseVertex: baseVertex,
+    material: (p['material'] as int?) ?? -1,
+    startIndex: -1,
+    sphere: _sphereOf(p),
+  );
 }
 
 /// A primitive's bounding sphere from its T3MeshBatch extras (centre xyz,

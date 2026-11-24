@@ -83,12 +83,14 @@ bool cookFresh(String slice, String out) {
 /// Cooks scene [sceneFile] (`scenes/<name>.fscene`) of [slice] into [out]:
 /// its static meshes' pools and its material textures' arrays, with
 /// `cooked.json` describing them. Returns the cooked scene and the meshes
-/// left for later (no editable form yet).
+/// left for later (no editable form yet). [fsceneFrame] cooks an S1 slice's
+/// meshes as S1's old look imported them ([cookGeometry]).
 ({CookedScene scene, List<String> skipped}) cookScene(
   String slice,
   String sceneFile,
-  String out,
-) {
+  String out, {
+  bool fsceneFrame = false,
+}) {
   Directory(out).createSync(recursive: true);
   final fscene =
       jsonDecode(File('$slice/scenes/$sceneFile').readAsStringSync())
@@ -114,7 +116,7 @@ bool cookFresh(String slice, String out) {
     }
   }
   final skipped = <String>[];
-  final geometry = cookGeometry(meshes, out, skipped);
+  final geometry = cookGeometry(meshes, out, skipped, fscene: fsceneFrame);
   final arrays = cookTextureArrays(
     slice,
     textures,

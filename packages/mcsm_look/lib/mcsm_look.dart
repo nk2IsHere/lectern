@@ -5,6 +5,7 @@ library;
 export 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
 
 export 'src/frame/frames.dart';
+export 'src/frame/fscene_vertices.dart';
 export 'src/frame/glb_source.dart';
 export 'src/frame/look_frame.dart';
 export 'src/frame/scene_look.dart';

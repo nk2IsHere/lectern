@@ -77,4 +77,48 @@ void main() {
     // b's vertex 1 is the pool's vertex 4, de-interleaved.
     expect(xs.sublist(12, 15), [6, 5, 5]);
   });
+
+  // S1's pools hold the vertices its old look imported (fsceneVertices):
+  // without normals each triangle gets its own vertices and normal; z is
+  // negated and the winding swapped; the colour defaults to opaque white.
+  test('S1: the .fscene frame and the old look\'s defaults', () {
+    final dir = Directory.systemTemp.createTempSync('cook');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    File(
+      '${dir.path}/a.glb',
+    ).writeAsBytesSync(_mesh([0, 0, 1, 1, 0, 1, 0, 1, 1]));
+    final r = cookGeometry(
+      {'a': (path: '${dir.path}/a.glb', mesh: null)},
+      dir.path,
+      [],
+      fscene: true,
+    );
+    expect(r.pools, hasLength(1));
+    expect([r.pools.single.vertexCount, r.pools.single.indexCount], [6, 6]);
+    final a = r.meshes['a']!;
+    expect([a[0].baseVertex, a[1].baseVertex], [0, 3]);
+    final pool = readGlb(
+      File('${dir.path}/${r.pools.single.file}').readAsBytesSync(),
+    );
+    final doc = GltfDocument(pool.json, [pool.bin]);
+    final attrs =
+        (((pool.json['meshes']! as List).single as Map)['primitives'] as List)
+                .single['attributes']
+            as Map;
+    Float32List stream(String n) => doc.floats(attrs[n] as int);
+    expect(stream('POSITION').sublist(0, 9), [0, 0, -1, 1, 0, -1, 0, 1, -1]);
+    expect(stream('NORMAL').sublist(0, 3), [0, 0, -1]);
+    expect(stream('COLOR_0').sublist(0, 4), [1, 1, 1, 1]);
+    expect(
+      doc
+          .uints(
+            (((pool.json['meshes']! as List).single as Map)['primitives']
+                        as List)
+                    .single['indices']
+                as int,
+          )
+          .sublist(0, 3),
+      [0, 2, 1],
+    );
+  });
 }

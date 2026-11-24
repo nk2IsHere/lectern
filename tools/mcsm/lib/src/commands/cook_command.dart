@@ -37,7 +37,7 @@ class CookCommand extends Command<int> {
   final name = 'cook';
   @override
   final description =
-      "Cook a slice for the renderer: an S2 slice's geometry pools and "
+      "Cook a slice for the renderer: each scene's geometry pools and "
       "texture arrays, and with --programs the slice's programs.";
 
   @override
@@ -129,9 +129,6 @@ class CookCommand extends Command<int> {
         out.writeln('  failed: $f: ${r!.failed[f]}');
       }
     }
-    // S1's renderer draws the slice's glTF meshes and PNG textures as they
-    // are; only S2's pulled renderer reads geometry pools and texture arrays.
-    if (s1) return 0;
     for (final s in scenes) {
       final stem = s.substring(0, s.length - '.fscene'.length);
       if (only != null && stem != only) continue;
@@ -141,7 +138,7 @@ class CookCommand extends Command<int> {
         continue;
       }
       final t = Stopwatch()..start();
-      final r = cookScene(slice, s, dir);
+      final r = cookScene(slice, s, dir, fsceneFrame: s1);
       final c = r.scene;
       out.writeln(
         '$stem: ${c.meshes.length} meshes in ${c.pools.length} pools, '
