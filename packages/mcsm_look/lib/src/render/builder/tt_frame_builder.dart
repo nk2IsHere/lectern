@@ -432,6 +432,9 @@ class TtFrameBuilder {
         ..rotation = q
         ..direction = exeRotate(q, Vector3(0, 0, 1));
     }
+    // The lights are placed: an object whose lights, place and look hold
+    // keeps last frame's solved lighting (LookFrame.solve's cache).
+    if (rtt == null) frame.beginSolve();
     final TtCamera camera;
     if (rtt != null) {
       camera = _rttCamera(rtt, frame, agents);

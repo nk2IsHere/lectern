@@ -227,41 +227,23 @@ class LookFrame {
   /// cached lighting. Until it is called after a [refresh], [solve] reuses
   /// nothing.
   void beginSolve() {
-    final prints = _lightPrints..clear();
-    for (final l in lights) {
-      prints.add(<double>[
-        l.type.toDouble(),
-        l.on ? 1 : 0,
-        ...l.color.storage,
-        ...l.colorDark.storage,
-        l.intensity,
-        l.dimmer,
-        l.colorCorrection,
-        l.diffuseIntensity,
-        l.specularIntensity,
-        l.minDistance,
-        l.maxDistance,
-        l.wrap,
-        l.toonPriority,
-        l.shadowBias,
-        l.shadowMaxDistance,
-        l.shadowCascades.toDouble(),
-        ...l.position.storage,
-        ...l.direction.storage,
-        l.dynamicOnLightmap ? 1 : 0,
-        l.keyLight ? 1 : 0,
-        // The groups themselves: Lua can swap a light's groups (review I1).
-        l.groups.length.toDouble(),
-        ...(_groupKeyCache[l.groups] ??= _groupKeys(l.groups).toList()),
-      ]);
+    final n = lights.length;
+    while (_lastPrints.length < n) {
+      // alloc: once per light
+      _lastPrints.add(Float64List(0));
+      _lightVersions2.add(++_versionCounter);
     }
-    _scenePrint = <double>[
-      ...scene.ambient.storage,
-      scene.lightEnvEnabled ? 1 : 0,
-      scene.lightEnvIntensity,
-      scene.lightEnvSaturation,
-      ...scene.lightEnvTint.storage,
-    ];
+    for (var i = 0; i < n; i++) {
+      final len = _lightPrint(lights[i]);
+      if (_changed(_lastPrints, i, len)) {
+        _lightVersions2[i] = ++_versionCounter;
+      }
+    }
+    _printCount = n;
+    final len = _scenePrintInto();
+    if (_changed(_lastScenePrints, 0, len)) {
+      _sceneVersion2 = ++_versionCounter;
+    }
     _byGroup.clear();
     _solveReady = true;
     _solveFrame++;
@@ -271,26 +253,95 @@ class LookFrame {
         _lightIndex[lights[i]] = i;
       }
     }
-    while (_lastPrints.length < prints.length) {
-      _lastPrints.add(const []);
-      _lightVersions2.add(++_versionCounter);
-    }
-    for (var i = 0; i < prints.length; i++) {
-      if (!_sameList(prints[i], _lastPrints[i])) {
-        _lastPrints[i] = prints[i];
-        _lightVersions2[i] = ++_versionCounter;
-      }
-    }
-    if (!_sameList(_scenePrint, _lastScenePrint)) {
-      _lastScenePrint = _scenePrint;
-      _sceneVersion2 = ++_versionCounter;
-    }
   }
 
-  // Each light's fingerprint this frame (as [beginSolve] lists them) and the
-  // scene-wide lighting's.
-  final _lightPrints = <List<double>>[];
-  List<double> _scenePrint = const [];
+  /// Whether [_print]'s first [len] values differ from [last]'s entry [i];
+  /// the entry takes them when they do.
+  bool _changed(List<Float64List> last, int i, int len) {
+    final had = last[i];
+    if (had.length == len) {
+      var same = true;
+      for (var k = 0; k < len; k++) {
+        if (had[k] != _print[k]) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return false;
+      had.setRange(0, len, _print);
+      return true;
+    }
+    // alloc: a print whose length changed (a light's groups)
+    last[i] = Float64List.fromList(Float64List.sublistView(_print, 0, len));
+    return true;
+  }
+
+  /// [l]'s fingerprint written into [_print]: what its lighting reads, the
+  /// groups themselves too (Lua can swap a light's groups, review I1).
+  /// Returns its length.
+  int _lightPrint(TtLight l) {
+    // alloc: once per set of groups
+    final keys = _groupKeyCache[l.groups] ??= _groupKeys(l.groups).toList();
+    _grow(64 + keys.length);
+    final p = _print;
+    var k = 0;
+    p[k++] = l.type.toDouble();
+    p[k++] = l.on ? 1 : 0;
+    k = _putAll(l.color.storage, k);
+    k = _putAll(l.colorDark.storage, k);
+    p[k++] = l.intensity;
+    p[k++] = l.dimmer;
+    p[k++] = l.colorCorrection;
+    p[k++] = l.diffuseIntensity;
+    p[k++] = l.specularIntensity;
+    p[k++] = l.minDistance;
+    p[k++] = l.maxDistance;
+    p[k++] = l.wrap;
+    p[k++] = l.toonPriority;
+    p[k++] = l.shadowBias;
+    p[k++] = l.shadowMaxDistance;
+    p[k++] = l.shadowCascades.toDouble();
+    k = _putAll(l.position.storage, k);
+    k = _putAll(l.direction.storage, k);
+    p[k++] = l.dynamicOnLightmap ? 1 : 0;
+    p[k++] = l.keyLight ? 1 : 0;
+    p[k++] = l.groups.length.toDouble();
+    for (var i = 0; i < keys.length; i++) {
+      p[k++] = keys[i];
+    }
+    return k;
+  }
+
+  /// The scene-wide lighting's fingerprint written into [_print].
+  int _scenePrintInto() {
+    _grow(16);
+    final p = _print;
+    var k = _putAll(scene.ambient.storage, 0);
+    p[k++] = scene.lightEnvEnabled ? 1 : 0;
+    p[k++] = scene.lightEnvIntensity;
+    p[k++] = scene.lightEnvSaturation;
+    return _putAll(scene.lightEnvTint.storage, k);
+  }
+
+  int _putAll(Float32List v, int at) {
+    for (var i = 0; i < v.length; i++) {
+      _print[at + i] = v[i];
+    }
+    return at + v.length;
+  }
+
+  void _grow(int n) {
+    // alloc: once the prints outgrow the scratch
+    if (_print.length < n) _print = Float64List(n * 2);
+  }
+
+  /// The scratch a fingerprint is written into before it is compared.
+  var _print = Float64List(128);
+
+  // The lights' count when [beginSolve] last wrote their prints (-1 after a
+  // [refresh]).
+  int _printCount = -1;
+  final _lastScenePrints = <Float64List>[Float64List(0)];
 
   int _versionCounter = 0;
 
@@ -304,7 +355,7 @@ class LookFrame {
   int lightingVersion(LookObject o) {
     if (o._relFrame == _solveFrame && _solveReady) return o._relVersion;
     o._relFrame = _solveFrame;
-    if (_lightPrints.length != lights.length) {
+    if (_printCount != lights.length) {
       return o._relVersion = ++_versionCounter;
     }
     final group = _byGroup[o.group] ??= [
@@ -353,14 +404,14 @@ class LookFrame {
 
   // Per light (by index in [lights]): its print's version, bumped when its
   // print differs from the last frame's; the scene print's likewise.
-  final _lastPrints = <List<double>>[];
+  final _lastPrints = <Float64List>[];
   final _lightVersions2 = <int>[];
   final _lightIndex = Map<TtLight, int>.identity();
-  List<double> _lastScenePrint = const [];
   int _sceneVersion2 = 0;
   int _solveFrame = 0;
   static final _reach = Vector3.zero();
 
+  // alloc-cold: once per set of groups, kept in [_groupKeyCache]
   /// A light's groups as numbers for the fingerprint: each Symbol's two
   /// 32-bit halves (exact as doubles), in sorted order; a name that isn't 16
   /// hex digits goes through its Symbol.
@@ -386,21 +437,13 @@ class LookFrame {
     return true;
   }
 
-  static bool _sameList(List<double> a, List<double> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
-
   /// Re-reads every light's keys, the scene look and the agents' looks (once
   /// per frame, before [solve]): chores key them (`Light Dimmer` in
   /// cs_treeHouse_1; fog and Render Diffuse Color in other treehouse chores).
   void refresh() {
     _solveReady = false;
     _byGroup.clear();
-    _lightPrints.clear();
+    _printCount = -1;
     // A light whose properties didn't move since it was last read keeps
     // what it read (the same keys give the same values).
     final lv = versionOf;
