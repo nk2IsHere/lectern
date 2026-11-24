@@ -27,7 +27,7 @@ fi
 : ${MCSM_DATA:=$mcsm_repo/data}
 [[ $MCSM_DATA == /* ]] || MCSM_DATA=$mcsm_repo/$MCSM_DATA
 # The Flutter SDK, pub cache and engine directory of the machine, which
-# prismarine's tools/toolchain/env.sh uses too. MCSM_FLUTTER and
+# prismarine's command bin/prismarine uses too. MCSM_FLUTTER and
 # PUB_CACHE_MCSM win when set, then ~/.prismarine/flutter, pub-cache and
 # engine, then the repo's data/flutter and data/pub-cache and
 # $MCSM_DATA/engine. A folder that is a link is used under its real path.
@@ -83,7 +83,7 @@ if [[ -n $MCSM_LOCAL_ENGINE ]]; then
     export MCSM_IMPELLERC=$MCSM_LOCAL_ENGINE/out/$MCSM_LOCAL_ENGINE_NAME/impellerc
   fi
   # A fetched engine older than the pinned prismarine's release (its
-  # third_party/flutter_engine/RELEASE; package.sh records it in
+  # third_party/flutter_engine/RELEASE; `prismarine engine package` records it in
   # prismarine-engine.txt, mcsm-engine.txt before prismarine1): say so (it
   # still works; the newer features are found at run time).
   mcsm_engine_info=${MCSM_LOCAL_ENGINE%/src}/prismarine-engine.txt
@@ -99,7 +99,7 @@ if [[ -n $MCSM_LOCAL_ENGINE ]]; then
   fi
 fi
 # The same for a profile build (tool/profile.sh): a self-built profile out dir
-# (prismarine's third_party/flutter_engine/build.sh with MCSM_ENGINE_MODE=profile), which
+# (`prismarine engine build --mode=profile` of the pinned checkout), which
 # takes the profiling Dart flags (--no-inline-alloc, --profile_vm); empty (the
 # stock engine) when there is none or MCSM_LOCAL_ENGINE is off.
 mcsm_engine_profile_args=()

@@ -268,8 +268,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_assets"
-      ref: "48bc11f160f458434de07b60f18d22a933643e69"
-      resolved-ref: "48bc11f160f458434de07b60f18d22a933643e69"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -277,8 +277,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_audio"
-      ref: "48bc11f160f458434de07b60f18d22a933643e69"
-      resolved-ref: "48bc11f160f458434de07b60f18d22a933643e69"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -286,8 +286,26 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_cargo"
-      ref: "48bc11f160f458434de07b60f18d22a933643e69"
-      resolved-ref: "48bc11f160f458434de07b60f18d22a933643e69"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      url: "https://prismarine.invalid/prismarine.git"
+    source: git
+    version: "0.0.0"
+  prismarine_cli:
+    dependency: transitive
+    description:
+      path: "packages/prismarine_cli"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      url: "https://prismarine.invalid/prismarine.git"
+    source: git
+    version: "0.0.0"
+  prismarine_cook:
+    dependency: transitive
+    description:
+      path: "packages/prismarine_cook"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -295,8 +313,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_frame"
-      ref: "48bc11f160f458434de07b60f18d22a933643e69"
-      resolved-ref: "48bc11f160f458434de07b60f18d22a933643e69"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -304,8 +322,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_jobs"
-      ref: "48bc11f160f458434de07b60f18d22a933643e69"
-      resolved-ref: "48bc11f160f458434de07b60f18d22a933643e69"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -313,8 +331,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_kept"
-      ref: "48bc11f160f458434de07b60f18d22a933643e69"
-      resolved-ref: "48bc11f160f458434de07b60f18d22a933643e69"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -322,8 +340,8 @@ packages:
     dependency: transitive
     description:
       path: "tools/lint"
-      ref: "48bc11f160f458434de07b60f18d22a933643e69"
-      resolved-ref: "48bc11f160f458434de07b60f18d22a933643e69"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -331,8 +349,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_lua"
-      ref: "48bc11f160f458434de07b60f18d22a933643e69"
-      resolved-ref: "48bc11f160f458434de07b60f18d22a933643e69"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -340,8 +358,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_lua_native"
-      ref: "48bc11f160f458434de07b60f18d22a933643e69"
-      resolved-ref: "48bc11f160f458434de07b60f18d22a933643e69"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -349,8 +367,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_math"
-      ref: "48bc11f160f458434de07b60f18d22a933643e69"
-      resolved-ref: "48bc11f160f458434de07b60f18d22a933643e69"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -358,8 +376,8 @@ packages:
     dependency: transitive
     description:
       path: "tools/profiler"
-      ref: "48bc11f160f458434de07b60f18d22a933643e69"
-      resolved-ref: "48bc11f160f458434de07b60f18d22a933643e69"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -367,8 +385,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_replay"
-      ref: "48bc11f160f458434de07b60f18d22a933643e69"
-      resolved-ref: "48bc11f160f458434de07b60f18d22a933643e69"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -376,8 +394,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_shaders"
-      ref: "48bc11f160f458434de07b60f18d22a933643e69"
-      resolved-ref: "48bc11f160f458434de07b60f18d22a933643e69"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"
@@ -385,8 +403,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_snap"
-      ref: "48bc11f160f458434de07b60f18d22a933643e69"
-      resolved-ref: "48bc11f160f458434de07b60f18d22a933643e69"
+      ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
+      resolved-ref: "2e9d0c9e9f7049e4a190aedeacaae29b2f96902c"
       url: "https://prismarine.invalid/prismarine.git"
     source: git
     version: "0.0.0"

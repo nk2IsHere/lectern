@@ -9,7 +9,7 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_snap
-      ref: 48bc11f160f458434de07b60f18d22a933643e69
+      ref: 2e9d0c9e9f7049e4a190aedeacaae29b2f96902c
 dev_dependencies:
   mcsm_paths:
     path: ../mcsm_paths

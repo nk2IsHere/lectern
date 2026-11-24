@@ -7,11 +7,17 @@ resolution: workspace
 executables:
   mcsm: mcsm
 dependencies:
+  # The prismarine command, which tools/toolchain/fetch_engine.sh runs.
+  prismarine_cli:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_cli
+      ref: 2e9d0c9e9f7049e4a190aedeacaae29b2f96902c
   prismarine_assets:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_assets
-      ref: 48bc11f160f458434de07b60f18d22a933643e69
+      ref: 2e9d0c9e9f7049e4a190aedeacaae29b2f96902c
   mcsm_paths:
     path: ../../packages/mcsm_paths
   fmod_bank:
@@ -30,12 +36,12 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_frame
-      ref: 48bc11f160f458434de07b60f18d22a933643e69
+      ref: 2e9d0c9e9f7049e4a190aedeacaae29b2f96902c
   prismarine_shaders:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_shaders
-      ref: 48bc11f160f458434de07b60f18d22a933643e69
+      ref: 2e9d0c9e9f7049e4a190aedeacaae29b2f96902c
   scene: 0.4.1
 dev_dependencies:
   lints: ^6.1.0
