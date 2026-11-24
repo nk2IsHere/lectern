@@ -119,7 +119,9 @@ class SliceCommand extends Command<int> {
         argResults!['shader-bundle'] as bool) {
       final imp = findImpellerc(engineRoots: engineRoots(mcsmData()));
       if (imp == null) {
-        out.writeln("shaders: no patched engine's impellerc (PRISMARINE_IMPELLERC)");
+        out.writeln(
+          "shaders: no patched engine's impellerc (PRISMARINE_IMPELLERC)",
+        );
         failed++;
       } else {
         final b = await buildEffectShaderBundle(
