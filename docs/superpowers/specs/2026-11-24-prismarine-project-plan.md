@@ -35,15 +35,17 @@ Small steps, each one landing on its own. They come first, so every later track 
    tool of the player: `d1_check`, the scene bench, the profile run and the sync. The Linux and Windows play scripts
    become `prismarine run` on those platforms. `universal_app.sh` becomes `prismarine build macos --universal`.
 3. **The corpus on the workstation.** `corpus_ws.sh` becomes a Dart tool that the gate calls, with the container and the
-   lock as today.
+   lock as today. Result (2026-11-24): `corpus_ws.dart` ships the tree and the pin and runs the corpus there itself;
+   `corpus_remote` left prismarine, as no other app runs a corpus over ssh.
 4. **Shared code.** Survey `mcsm_math` against `prismarine_math`, `mcsm_paths` against prismarine's data folder, and
    `tools/profiler` against prismarine's profiler. Code that is generic moves to prismarine. Code that holds the
    game's conventions, such as the Telltale frame, stays in mcsm. Result (2026-11-24): all three stay. `mcsm_math`
    reimplements the UCRT of Minecraft2.exe from the exe's own code, where `prismarine_math` gives the same bits on every
    platform. `mcsm_paths` holds mcsm's data layout, and `tools/profiler` holds the player's bench, profile run and GPU
    trace beside the launcher of prismarine's profiler.
-5. **The pin.** `tools/toolchain/prismarine.sh` becomes a `prismarine` command for apps that use prismarine as a git
-   dependency: pin, link, unlink, check and ship.
+5. **The pin.** `tools/toolchain/prismarine.sh` becomes `tools/pin.dart`, a script without package imports: pin,
+   link, unlink, check and map. A `prismarine pin` command landed first and left again, as only mcsm pins prismarine by
+   git; `corpus_ws.dart` ships the pin to the workstation.
 6. **The oracle's scripts.** The Wine and VM scripts stay scripts and move into mcsm's private repository, beside the
    machine setup. The public tree keeps no oracle scripts.
 
@@ -133,6 +135,10 @@ and prismarine's `observe.dart`. `clean-work.sh` is in the private repository. A
 in the workstation's container; the Windows build is not run yet. The GPU trace's naming of frames names none of the
 current runner's traces and needs redoing.
 
+Status of A3 to A6: landed 2026-11-24 (mcsm 18948ddb for A6; A3, A4 and A5 with prismarine 29cb086). `env.sh` and
+`tools/toolchain` are gone: the gate takes the toolchain from `prismarine env --app=apps/mcsm_player`. The Lua
+fixtures build through `packages/mcsm_lua/tool/fixtures.dart`. Track A is done.
+
 ## Track B, one renderer and S1's cook
 
 1. **Survey.** List every difference between the two builders for D1's frames and the heavy scenes of both seasons:
@@ -188,8 +194,8 @@ launcher of the production goals.
 
 ## Order
 
-A1 and A2 first, as they are small and every later step uses them. Then B, as the merge settles the cooked formats
-that C stores. Then C, then D, then the rest of A. One corpus run follows the last landing.
+Track A first, as every later step builds and runs through the command. Then B, as the merge settles the cooked
+formats that C stores. Then C, then D. One corpus run follows the last landing.
 
 ## Decisions (owner, 2026-11-24)
 
@@ -201,3 +207,5 @@ that C stores. Then C, then D, then the rest of A. One corpus run follows the la
 5. `prismarine.yaml` is the source of truth of a project: the engine release, the Flutter version, the shaders and the
    asset steps. The command checks the release against the prismarine that the app resolves. The player's
    `prismarine.yaml` names its release and Flutter version from A1 on.
+6. The `prismarine` command takes only what any prismarine app needs. mcsm's own plumbing, the pin and the corpus on
+   the workstation, stays in mcsm. Each new command is decided case by case.

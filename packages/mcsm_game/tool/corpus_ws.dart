@@ -1,7 +1,6 @@
 // The regression corpus (tool/corpus.dart) on the Linux workstation, in the
 // mcsm-linux-player container (usage: --help).
 import 'dart:io';
-import 'dart:isolate';
 
 const _usage = '''
 corpus_ws.dart: the regression corpus (tool/corpus.dart) on the Linux
@@ -88,37 +87,15 @@ Future<void> main(List<String> args) async {
           'snapshots',
         }.contains(cmd):
       // The container takes prismarine from a bare repo on the workstation,
-      // which gets the tree's pin first. prismarine_replay's
-      // corpus_remote.dart from the pinned checkout then runs the command in
-      // this container.
+      // which gets the tree's pin before the tree itself.
       if (rest.isEmpty) {
         stdout.writeln(_usage);
         exit(2);
       }
-      await _shipPin(rest.first, ws, '$r/prismarine.git');
-      final lib = await Isolate.resolvePackageUri(
-        Uri.parse('package:prismarine_replay/'),
-      );
-      if (lib == null) {
-        throw StateError('corpus_ws: run dart pub get at $repo first');
-      }
-      final remote = File.fromUri(
-        lib.resolve('../tool/corpus_remote.dart'),
-      ).path;
-      final dart = Platform.resolvedExecutable;
-      final p = await Process.start(
-        dart,
-        [remote, cmd, ...rest],
-        environment: {
-          'CORPUS_HOST': ws,
-          'CORPUS_ROOT': r,
-          'CORPUS_WRAP': './indocker.sh',
-          'CORPUS_PACKAGE': 'packages/mcsm_game',
-          'CORPUS_LOCAL': '$data/corpus',
-        },
-        mode: ProcessStartMode.inheritStdio,
-      );
-      exit(await p.exitCode);
+      final [tree, ...more] = rest;
+      await _shipPin(tree, ws, '$r/prismarine.git');
+      final name = await _shipTree(tree, ws, r);
+      exit(await _remote(cmd, name, more, ws, r, '$data/corpus'));
     default:
       stdout.writeln(_usage);
       exit(2);
@@ -201,7 +178,7 @@ Future<void> _shipPin(String tree, String ws, String dir) async {
       .firstOrNull;
   if (source == null || !Directory(source).existsSync()) {
     throw StateError(
-      'corpus_ws: $url maps to no local repository here (prismarine pin map <checkout>)',
+      'corpus_ws: $url maps to no local repository here (dart tools/pin.dart map <checkout>)',
     );
   }
   if (await _run('ssh', [
@@ -274,7 +251,141 @@ String? _dataOf(String repo) {
   return null;
 }
 
-Future<int> _run(String exe, List<String> args) async {
-  final p = await Process.start(exe, args, mode: ProcessStartMode.inheritStdio);
+/// The container wrapper that [_setup] writes, and the folder of the tree
+/// that holds tool/corpus.dart.
+const _wrap = './indocker.sh', _package = 'packages/mcsm_game';
+
+/// Runs `corpus.dart <cmd>` in the shipped tree [name] and copies the results
+/// back to [local]: a check's report, else the runs and the baseline.
+/// Returns the command's exit code.
+Future<int> _remote(
+  String cmd,
+  String name,
+  List<String> args,
+  String ws,
+  String r,
+  String local,
+) async {
+  final dir = '$r/data/corpus';
+  final jobs = Platform.environment['CORPUS_JOBS'] ?? '16';
+  Future<int> corpus(List<String> a) => _ssh(ws, [
+    "cd $r && $_wrap 'cd trees/$name/$_package && "
+        "CORPUS_COMMIT=${name.split('-').last} dart run tool/corpus.dart "
+        "${a.join(' ')} --jobs=$jobs "
+        "--exe=$r/trees/$name/bin/bundle/bin/corpus'",
+  ]);
+  if (cmd != 'check') {
+    final code = await corpus([cmd, ...args]);
+    if (code != 0) return code;
+    return _run('rsync', [
+      '-a',
+      '$ws:$dir/runs',
+      '$ws:$dir/baseline',
+      '$local/',
+    ]);
+  }
+  final remoteArgs = <String>[];
+  for (final a in args) {
+    if (a.startsWith('--expect=')) {
+      // The expectations are a local file; the check reads a copy there.
+      final remote = '$dir/expect-$name.txt';
+      await _run('scp', ['-q', a.substring(9), '$ws:$remote']);
+      remoteArgs.add('--expect=$remote');
+    } else {
+      remoteArgs.add(a);
+    }
+  }
+  final stamp = DateTime.now()
+      .toIso8601String()
+      .replaceAll(RegExp(r'[-:]'), '')
+      .replaceFirst('T', '-')
+      .substring(0, 15);
+  final out = 'checks/$name-$stamp';
+  final code = await corpus(['check', ...remoteArgs, '--out=$dir/$out']);
+  Directory('$local/$out').createSync(recursive: true);
+  await _run('rsync', [
+    '-a',
+    '--exclude=*.fp.gz',
+    '$ws:$dir/$out/',
+    '$local/$out/',
+  ]);
+  stdout.writeln(
+    'report: $local/$out/report.txt (fingerprints stay on the workstation: '
+    '$dir/$out)',
+  );
+  return code;
+}
+
+/// Ships the committed head of [tree] to `<r>/trees/<name>` and builds the
+/// corpus program there, unless it is built already. Returns `<name>`: the
+/// tree's folder and its commit.
+Future<String> _shipTree(String tree, String ws, String r) async {
+  final head = Process.runSync('git', [
+    '-C',
+    tree,
+    'rev-parse',
+    '--short=8',
+    'HEAD',
+  ]);
+  if (head.exitCode != 0) {
+    throw StateError('corpus_ws: $tree is not a git tree');
+  }
+  final folder = Directory(
+    tree,
+  ).absolute.uri.pathSegments.where((s) => s.isNotEmpty).last;
+  final name = '$folder-${'${head.stdout}'.trim()}';
+  if (await _ssh(ws, [
+        'test -x $r/trees/$name/bin/bundle/bin/corpus',
+      ], quiet: true) ==
+      0) {
+    return name;
+  }
+  final archive = await Process.start('git', [
+    '-C', tree, 'archive', '--format=tar', '--prefix=$name/', 'HEAD', //
+  ]);
+  final untar = await Process.start('ssh', [
+    '-o', 'BatchMode=yes', ws, //
+    'mkdir -p $r/trees && cd $r/trees && rm -rf $name && tar -xf - 2>/dev/null',
+  ]);
+  await archive.stdout.pipe(untar.stdin);
+  await untar.exitCode;
+  final built = await _ssh(ws, [
+    "cd $r && $_wrap 'cd trees/$name && dart pub get >/dev/null && "
+        'cd $_package && dart build cli -t tool/corpus.dart '
+        "-o $r/trees/$name/bin >/dev/null'",
+  ], toStderr: true);
+  if (built != 0) throw StateError('corpus_ws: the build on $ws failed');
+  return name;
+}
+
+Future<int> _ssh(
+  String host,
+  List<String> command, {
+  bool quiet = false,
+  bool toStderr = false,
+}) => _run(
+  'ssh',
+  ['-o', 'BatchMode=yes', host, ...command],
+  quiet: quiet,
+  toStderr: toStderr,
+);
+
+/// Runs [exe] with [args] and returns its exit code. Its output goes to
+/// stdout, or to stderr with [toStderr], or nowhere with [quiet].
+Future<int> _run(
+  String exe,
+  List<String> args, {
+  bool quiet = false,
+  bool toStderr = false,
+}) async {
+  final p = await Process.start(exe, args);
+  await Future.wait([
+    p.stdout.forEach((b) {
+      if (!quiet) (toStderr ? stderr : stdout).add(b);
+    }),
+    p.stderr.forEach((b) {
+      if (!quiet) stderr.add(b);
+    }),
+  ]);
   return p.exitCode;
 }
