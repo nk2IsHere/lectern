@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart';
+import 'package:mcsm_convert/mcsm_convert.dart' show decodeKtx2Level;
 import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
@@ -117,13 +119,18 @@ bool cookFresh(String slice, String out) {
   }
   final skipped = <String>[];
   final geometry = cookGeometry(meshes, out, skipped, fscene: fsceneFrame);
+  // S1's arrays hold the texels its PNG path uploads: RGBA8, decoded from
+  // the slice's KTX2 files as the PNGs were (the spec of S1's cook,
+  // "Texels").
+  final texels = fsceneFrame ? _rgbaTexels(slice, textures) : null;
   final arrays = cookTextureArrays(
-    slice,
+    texels?.path ?? slice,
     textures,
     out,
     layersKey: 'mcsm.layers',
     writer: 'mcsm_convert',
   );
+  texels?.deleteSync(recursive: true);
   for (final a in arrays) {
     for (final s in a.layers) {
       inputs['textures/$s.ktx2'] = _hash('$slice/textures/$s.ktx2');
@@ -138,4 +145,36 @@ bool cookFresh(String slice, String out) {
   );
   File('$out/cooked.json').writeAsStringSync(jsonEncode(scene.toJson()));
   return (scene: scene, skipped: skipped);
+}
+
+/// A temporary folder with `textures/<stem>.ktx2` for each of [stems] that
+/// [slice] has: its levels decoded to RGBA8 ([decodeKtx2Level]).
+Directory _rgbaTexels(String slice, Iterable<String> stems) {
+  final dir = Directory.systemTemp.createTempSync('texels');
+  Directory('${dir.path}/textures').createSync();
+  for (final stem in stems) {
+    final f = File('$slice/textures/$stem.ktx2');
+    if (!f.existsSync()) continue;
+    final k = readKtx2(f.readAsBytesSync());
+    if (k.layers > 1 || k.faces != 1) continue;
+    final levels = [
+      for (var l = 0; l < k.levels.length; l++)
+        decodeKtx2Level(
+          k.format,
+          k.levels[l],
+          math.max(1, k.width >> l),
+          math.max(1, k.height >> l),
+        ),
+    ];
+    File('${dir.path}/textures/$stem.ktx2').writeAsBytesSync(
+      encodeKtx2(
+        format: Ktx2Format.rgba8,
+        width: k.width,
+        height: k.height,
+        levels: levels,
+        writer: 'mcsm_convert',
+      ),
+    );
+  }
+  return dir;
 }

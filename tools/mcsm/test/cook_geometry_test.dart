@@ -95,8 +95,13 @@ void main() {
     );
     expect(r.pools, hasLength(1));
     expect([r.pools.single.vertexCount, r.pools.single.indexCount], [6, 6]);
-    final a = r.meshes['a']!;
-    expect([a[0].baseVertex, a[1].baseVertex], [0, 3]);
+    // Named as the runner names S1's primitives: one batch each from 0.
+    expect(r.meshes.keys, ['a#0', 'a#1']);
+    expect(
+      [r.meshes['a#0']!.single.baseVertex, r.meshes['a#1']!.single.baseVertex],
+      [0, 3],
+    );
+    expect(r.meshes['a#1']!.single.startIndex, 0);
     final pool = readGlb(
       File('${dir.path}/${r.pools.single.file}').readAsBytesSync(),
     );

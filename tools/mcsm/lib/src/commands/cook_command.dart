@@ -18,7 +18,9 @@ class CookCommand extends Command<int> {
       ..addOption('scene', help: 'Cook only this scene (file stem).')
       ..addOption(
         'out',
-        help: 'Where the cache goes (default: <slice>/cooked).',
+        help:
+            'Where the cache goes (default: <slice>/cooked; an S1 slice\'s '
+            'pulled data in its pulled/).',
       )
       ..addFlag('force', help: 'Cook even when the cache is fresh.')
       ..addFlag(
@@ -52,6 +54,9 @@ class CookCommand extends Command<int> {
         if (f.path.endsWith('.fscene')) f.uri.pathSegments.last,
     ]..sort();
     final s1 = _season(slice) == 's1';
+    // S1's plan draws with the programs in <dest>/shaders; its pulled
+    // programs keep their ids, so its pulled data has a root of its own.
+    final pulledRoot = s1 ? '$dest/pulled' : dest;
     if (argResults!['programs'] == true && s1) {
       final t = Stopwatch()..start();
       final impellerc = findImpellerc();
@@ -132,7 +137,7 @@ class CookCommand extends Command<int> {
     for (final s in scenes) {
       final stem = s.substring(0, s.length - '.fscene'.length);
       if (only != null && stem != only) continue;
-      final dir = '$dest/$stem';
+      final dir = '$pulledRoot/$stem';
       if (argResults!['force'] != true && cookFresh(slice, dir)) {
         out.writeln('$stem: fresh');
         continue;

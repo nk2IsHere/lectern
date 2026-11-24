@@ -47,10 +47,23 @@ typedef MeshSource = ({String path, String? mesh});
     }
     final prims = (mesh['primitives']! as List).cast<Map<String, Object?>>();
     if (fscene) {
+      // Named as S1's runner names its primitives (tt_meshes.dart): the
+      // GLB's stem, or `rigs/<rig>`, then `#k` over every primitive of the
+      // GLB in mesh order; one batch each over its whole index list.
       final doc = GltfDocument(j, [glb.bin]);
-      batches[stem] = [
-        for (final p in prims) _addFscene(pools, fsceneVertices(doc, p), p),
-      ];
+      final file = src.path.split('/').last;
+      final glbStem = file.substring(0, file.length - 4);
+      var k = 0;
+      for (final m in (j['meshes'] as List?) ?? const []) {
+        if (identical(m, mesh)) break;
+        k += ((m as Map)['primitives']! as List).length;
+      }
+      for (final p in prims) {
+        final name = src.mesh == null ? glbStem : 'rigs/$glbStem';
+        batches['$name#${k++}'] = [
+          _addFscene(pools, fsceneVertices(doc, p), p),
+        ];
+      }
       continue;
     }
     // Primitives of one mesh share one attribute set in our slices; the
@@ -202,7 +215,7 @@ CookedBatch _addFscene(
     indexCount: indexCount,
     baseVertex: baseVertex,
     material: (p['material'] as int?) ?? -1,
-    startIndex: -1,
+    startIndex: 0,
     sphere: _sphereOf(p),
   );
 }
