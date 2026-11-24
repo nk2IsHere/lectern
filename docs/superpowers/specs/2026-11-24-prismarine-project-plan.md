@@ -95,6 +95,33 @@ After A1, `env.sh` holds only mcsm's own variables and the old names for the A2 
 caller. `corpus_ws.sh` also calls `corpus_remote.sh` of `prismarine_replay`, a shell script in prismarine, which goes
 when A3 makes the corpus a Dart tool.
 
+### A2 in detail
+
+Each script of the player and its tools gets one replacement. The defaults that the scripts pass, such as the ep101
+slice of `play.sh`, move into the player's own defaults, so a bare `prismarine run` starts the game as `play.sh` does.
+
+| Script | Replacement |
+|---|---|
+| `tool/play.sh` | `prismarine run --app=apps/mcsm_player`, attended. Its arguments follow `--` |
+| `tool/linux/play.sh` with its Dockerfile, `tool/windows/play.ps1` | `prismarine run` on Linux and on Windows |
+| `tool/run.sh` | `prismarine run --no-build --timeout=<s>`, two options of the command for any app: run the built app, and stop it after a time with exit code 124 |
+| `tool/profile.sh` | `prismarine run --profile -- --profile=<dir>`, with `PROFILE_WINDOWS` as now |
+| `tool/scene_bench.sh` | `tools/profiler/bin/scene_bench.dart` alone, which builds through `prismarine build` |
+| `tool/d1_check.sh` | `apps/mcsm_player/tool/d1_check.dart` with `make` and `compare`, which the gate calls |
+| `tool/universal_app.sh` | `prismarine build macos --universal` |
+| `tool/build_shadow.sh` | a Dart tool of `apps/mcsm_shadow` |
+| `tool/sync.sh`, `tools/toolchain/sync.sh` | none, when the player builds in place (below) |
+| `tools/profiler/observe.sh`, `gpu_trace.sh` | Dart tools in `tools/profiler`. prismarine's own `observe.sh` becomes a Dart tool of its profiler too |
+| `tools/toolchain/clean-work.sh` | the private repository, as it handles the coordinator's folders |
+| `tools/toolchain/env.sh` | removed with its last caller |
+
+The build mirrors exist because Flutter builds once failed inside the pub workspace. prismarine's sample builds in
+place inside its workspace, so A2 first builds the player in place in a worktree and compares the app with a mirror
+build. When the two apps are equal, the mirrors and both `sync.sh` go, and the gates build in the land tree.
+
+Checks: the gate and D1 for each step. The replaced script and its replacement run the same case once before the
+script goes: the same D1 frames, the same profile windows and the same bench rows.
+
 ## Track B, one renderer and S1's cook
 
 1. **Survey.** List every difference between the two builders for D1's frames and the heavy scenes of both seasons:
