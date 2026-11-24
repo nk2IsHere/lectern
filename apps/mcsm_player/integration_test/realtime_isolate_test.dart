@@ -83,7 +83,7 @@ Future<void> waitUntil(
 
 /// Real time with the game on its own isolate, in the macOS app:
 /// `flutter test integration_test/realtime_isolate_test.dart -d macos`
-/// (unattended with tools/toolchain/env.sh's MCSM_BACKGROUND=1). The
+/// (unattended with the gate's MCSM_BACKGROUND=1). The
 /// player's own keys reach the sim (F1 panel, F12 dump, F5 save), an input
 /// is shown one frame later than in one isolate (the pipelining), and a
 /// crash on the sim shows its error with the panel still live.

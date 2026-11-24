@@ -51,10 +51,11 @@ This repository holds no game content beyond its logo, a small render of one cha
    ln -s "/path/to/Minecraft Story Mode" s1
    ```
    `s1/` is ignored by git, so it is never committed.
-3. Optional: copy `.env.example` to `.env` to change where converted data goes (`MCSM_DATA`, default `data/` in the repo) or which Flutter to use (`MCSM_FLUTTER`).
-4. Load the toolchain in every new terminal you use for mcsm:
+3. Optional: copy `.env.example` to `.env` to change where converted data goes (`MCSM_DATA`, default `data/` in the repo).
+4. Put prismarine's command on your `PATH` (prismarine's `docs/building.md`). It sets up the Flutter SDK and the
+   engine. To use `dart` and `flutter` of that SDK in a terminal, load it there:
    ```
-   source tools/toolchain/env.sh
+   eval "$(prismarine env --app=apps/mcsm_player)"
    ```
 
 ## Convert ("slice") an episode

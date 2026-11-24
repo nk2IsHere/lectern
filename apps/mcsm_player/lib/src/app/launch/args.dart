@@ -300,7 +300,7 @@ class PlayerArgs {
   String get scenePath => '$slice/scenes/$scene.fscene';
 
   /// [env]: the process environment (main passes Platform.environment);
-  /// `MCSM_BACKGROUND=1` (tools/toolchain/env.sh) makes a run unattended like
+  /// `MCSM_BACKGROUND=1`, which the gate sets, makes a run unattended like
   /// `--background=on`, which `--background=off` overrides.
   static PlayerArgs parse(
     List<String> argv, {

@@ -53,7 +53,7 @@ String? _opt(List<String> args, String name) {
 String _data() {
   final env = Platform.environment['MCSM_DATA'];
   if (env != null && env.isNotEmpty) return env;
-  throw StateError('MCSM_DATA is not set (source tools/toolchain/env.sh)');
+  throw StateError('MCSM_DATA is not set (export MCSM_DATA, the data folder)');
 }
 
 double _loadAverage() {

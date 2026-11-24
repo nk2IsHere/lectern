@@ -118,7 +118,7 @@ class MainFlutterWindow: NSWindow {
         && !CommandLine.arguments.contains("--background=off"))
     {
       // Unattended real-time runs (--background=on: profiles, checks; any start
-      // from a shell with tools/toolchain/env.sh's MCSM_BACKGROUND=1, e.g.
+      // from a shell with MCSM_BACKGROUND=1, which the gate sets, e.g.
       // integration tests) must not need or disturb the user: the app never
       // activates or takes keyboard focus (so the game's pointer warps never
       // fire), the window passes clicks through, and it can't show anything

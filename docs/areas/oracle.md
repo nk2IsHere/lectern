@@ -17,7 +17,7 @@ repository root. `dart test` in `private/oracle` checks the harness's Lua helper
 - `private/oracle/harness/season2/` — S2's Rust `d3d11.dll` proxy (same protocol).
 - `private/oracle/harness/exes/<exe>-<TimeDateStamp>-<SizeOfImage>.json` — the per-exe data files: every address the proxies hook, call or read, and the bytes expected at the hook sites, by name; `private/oracle/exe_names.py` expands the `{{name}}` placeholders of the cdb and gdb scripts from them.
 - `private/oracle/wine/` — deploy, start, stop, status, recover, gdb and apitrace helpers, `README.md`; `wine/season2/` for S2.
-- `private/oracle/machine_config.dart`, `tools/toolchain/private_env.sh` — read `MCSM_WS_HOST`, `MCSM_WS_ROOT` and the VM settings from the environment or `private/config/`.
+- `private/oracle/machine_config.dart`, `private/oracle/private_env.sh` — read `MCSM_WS_HOST`, `MCSM_WS_ROOT` and the VM settings from the environment or `private/config/`.
 - `private/oracle/*.sh`, `private/oracle/vm/` — the older cdb-based VM tools, kept for tie-breakers in a Windows VM.
 - `research/2026-10-10/sp3d/oracle/` and `research/2026-10-18/session-oracle/` — the FMOD oracle (the game's FMOD 1.06 in a CrossOver bottle, see [audio](audio.md)).
 

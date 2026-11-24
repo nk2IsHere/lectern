@@ -7,8 +7,8 @@ resolution: workspace
 executables:
   mcsm: mcsm
 dependencies:
-  # The prismarine command at the pin, which tools/toolchain/env.sh runs when
-  # no prismarine checkout is on PATH.
+  # The prismarine command at the pin, for `dart run prismarine_cli:prismarine`
+  # where no prismarine checkout is on PATH.
   prismarine_cli:
     git:
       url: https://prismarine.invalid/prismarine.git

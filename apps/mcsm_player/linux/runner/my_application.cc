@@ -40,7 +40,7 @@ static const char* arg_value(char** argv, const char* prefix) {
 
 // Unattended runs (macos/Runner/MainFlutterWindow.swift does the same):
 // captures (--capture=), --background=on, or MCSM_BACKGROUND=1 from
-// tools/toolchain/env.sh unless --background=off. The window never takes
+// the gate's MCSM_BACKGROUND=1 unless --background=off. The window never takes
 // focus (so the game's pointer warps never fire) and sits small in a corner.
 static bool is_background(char** argv) {
   if (arg_value(argv, "--capture=") != nullptr) return true;
