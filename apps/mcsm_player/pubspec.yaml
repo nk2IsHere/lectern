@@ -97,6 +97,8 @@ dependencies:
     path: ../../packages/mcsm_slice_scene
   vector_math: ^2.1.4
 dev_dependencies:
+  # For tool/d1_check.dart.
+  crypto: ^3.0.6
   flutter_test:
     sdk: flutter
   integration_test:

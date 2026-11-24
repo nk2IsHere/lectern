@@ -19,7 +19,7 @@ let mcsmDefaultNewGenMB = 64
 /// have no features export, InternalFlutterGpu_PrismarineFeatures since
 /// prismarine1; their release builds ignore the environment's switches, and a
 /// stock profile build would refuse the flag).
-/// FLUTTER_ENGINE_SWITCHES already set (tool/profile.sh) wins.
+/// FLUTTER_ENGINE_SWITCHES already set (tools/profiler/bin/profile_player.dart) wins.
 func mcsmApplyDartFlags() {
   let env = ProcessInfo.processInfo.environment
   if env["FLUTTER_ENGINE_SWITCHES"] != nil { return }

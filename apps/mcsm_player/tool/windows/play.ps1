@@ -63,7 +63,7 @@ if ($engine) {
   $desc = "patched engine $outName ($engine)"
 }
 
-# The build mirror (as tools/toolchain/sync.sh): pure-Dart workspace members
+# The build mirror: pure-Dart workspace members
 # lose `resolution: workspace` so the app can path-depend on them.
 $work = $env:MCSM_SYNC_WORK
 if (-not $work) { $work = Join-Path $data 'work\mcsm-windows' }

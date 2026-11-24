@@ -5,6 +5,7 @@ environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  xml: ^6.5.0
   prismarine_profiler:
     git:
       url: https://prismarine.invalid/prismarine.git

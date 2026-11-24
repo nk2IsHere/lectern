@@ -57,7 +57,7 @@ if [[ -n $MCSM_LOCAL_ENGINE ]]; then
   desc="patched engine $MCSM_LOCAL_ENGINE_NAME ($MCSM_LOCAL_ENGINE)"
 fi
 
-# The build mirror (as tools/toolchain/sync.sh): pure-Dart workspace members
+# The build mirror: pure-Dart workspace members
 # lose `resolution: workspace` so the app can path-depend on them.
 work=${MCSM_SYNC_WORK:-$MCSM_DATA/work/mcsm-linux}
 dirs=(packages/mcsm_chore packages/mcsm_runtime packages/mcsm_math packages/mcsm_lua

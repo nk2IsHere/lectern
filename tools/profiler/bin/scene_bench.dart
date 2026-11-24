@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:profiler/player_build.dart';
+
 const _usage = r'''
 The per-scene frame-time bench: runs the release player unattended over
 every entry of a manifest (by default tools/profiler/scene_bench.json:
@@ -11,12 +13,13 @@ and reports, per scene, the wall frame gaps the player measured
 (`--profile` frames.jsonl): p50 / p95 / p99 / max and the frames over
 the 60 fps budget (16.7 ms). The bar is 60 fps in every scene.
 
-  dart run tools/profiler/bin/scene_bench.dart --player=<mcsm_player binary>
+  dart run tools/profiler/bin/scene_bench.dart [--player=<mcsm_player binary>]
       [--out=<dir>] [--only=<regexp>] [--seconds=<s>] [--window=WxH]
       [--manifest=<file>] [--compare=<an earlier out dir>] [--extra=<args>]
 
-Usually through apps/mcsm_player/tool/scene_bench.sh, which builds the
-release player in a mirror first.
+Without --player it builds the release player of the repository with the
+prismarine command first. Run it on a quiet machine: the load average is in
+the table.
 
 Entries:
 - `debug`: a shipped debug-menu button (`script`, `command`) started as
@@ -84,8 +87,7 @@ Future<void> main(List<String> args) async {
       _opt(args, 'manifest') ?? '$repo/tools/profiler/scene_bench.json';
   final manifest =
       jsonDecode(File(manifestPath).readAsStringSync()) as Map<String, Object?>;
-  final player =
-      _opt(args, 'player') ?? (throw ArgumentError('--player is required'));
+  final player = _opt(args, 'player') ?? await buildPlayer(repo);
   final data = _data();
   final stamp = DateTime.now()
       .toIso8601String()
