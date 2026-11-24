@@ -50,7 +50,7 @@ ConvertedTexture _convertTextureV9(TextureInfo t, {required bool mips}) {
     base.skip(1).toList(),
     layers,
     null,
-    _ktx2(t, mipFiles: base.length - 1),
+    _ktx2(t, _sidecarV9(t, base.length - 1)),
   );
 }
 
@@ -68,10 +68,11 @@ const _structural = {
   'rawLayout',
 };
 
-/// [t] as stored in KTX2, the sidecar's other values as key-value data under
-/// `telltale.` keys; formats/s2/shaders.md "Surface formats to DXGI" gives
-/// the formats.
-Uint8List _ktx2(TextureInfo t, {int mipFiles = 0}) {
+/// [t] as stored in KTX2, the values of its [sidecar] that the header does
+/// not carry as key-value data under `telltale.` keys. S1 and S2 number the
+/// surface formats alike; formats/s2/shaders.md "Surface formats to DXGI"
+/// gives the formats.
+Uint8List _ktx2(TextureInfo t, Map<String, Object?> sidecar) {
   final srgb = t.gamma == 1;
   final format = switch (_rawFormats[t.format]) {
     'rgba8' => srgb ? Ktx2Format.rgba8Srgb : Ktx2Format.rgba8,
@@ -107,7 +108,6 @@ Uint8List _ktx2(TextureInfo t, {int mipFiles = 0}) {
         return b.toBytes();
       }(),
   ];
-  final sidecar = _sidecarV9(t, mipFiles);
   return encodeKtx2(
     format: format,
     width: t.width,

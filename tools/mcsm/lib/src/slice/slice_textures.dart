@@ -36,8 +36,9 @@ extension _SliceTextures on SliceRun {
           return ['textures/$stem.json'];
         }
         final c = convertTexture(info, mips: true);
-        // The PNG, its mips and S2's further layers and KTX2 file
-        // (ConvertedTexture.files); S1's sidecar listed second, as always.
+        // The PNG, its mips, S2's further layers and KTX2 file
+        // (ConvertedTexture.files); S1's sidecar listed second, as always,
+        // and its KTX2 file last.
         final files = c.files(stem);
         for (final (rel, bytes) in files) {
           write('textures/$rel', bytes);
@@ -46,10 +47,12 @@ extension _SliceTextures on SliceRun {
           return [for (final (rel, _) in files) 'textures/$rel'];
         }
         write('textures/$stem.json', utf8.encode(jsonText(c.sidecar)));
+        write('textures/$stem.ktx2', textureKtx2(info, c.sidecar));
         return [
           'textures/${files.first.$1}',
           'textures/$stem.json',
           for (final (rel, _) in files.skip(1)) 'textures/$rel',
+          'textures/$stem.ktx2',
         ];
       });
     }

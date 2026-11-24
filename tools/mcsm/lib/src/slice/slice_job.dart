@@ -61,6 +61,7 @@ SliceResult runSlice({
   String? unluacJar,
   GameProfile? season,
   bool onlyEnlighten = false,
+  bool onlyTextures = false,
   bool onlyLogic = false,
 }) => SliceRun(
   installDir: installDir,
@@ -73,6 +74,7 @@ SliceResult runSlice({
   unluacJar: unluacJar,
   season: season,
   onlyEnlighten: onlyEnlighten,
+  onlyTextures: onlyTextures,
   onlyLogic: onlyLogic,
 ).run();
 
@@ -90,6 +92,7 @@ class SliceRun {
     this.unluacJar,
     this.season,
     this.onlyEnlighten = false,
+    this.onlyTextures = false,
     this.onlyLogic = false,
   });
   final String installDir;
@@ -105,6 +108,10 @@ class SliceRun {
   /// Only the Enlighten folders (`--only=enlighten`): the walk, then
   /// [_enlighten] alone.
   final bool onlyEnlighten;
+
+  /// Only the textures (`--only=textures`): the walk, then [_textures]
+  /// alone, for a change of the texture files that leaves the rest as it is.
+  final bool onlyTextures;
 
   /// What a headless session reads (`--only=logic`): no texels (each
   /// texture's sidecar only), probes, Enlighten folders or shaders, which
@@ -204,6 +211,10 @@ class SliceRun {
         return SliceResult(dir, assets.length - failed, failed, 0);
       }
       _textures();
+      if (onlyTextures) {
+        final failed = assets.where((a) => a['status'] != 'converted').length;
+        return SliceResult(dir, assets.length - failed, failed, 0);
+      }
       _fonts();
       if (!onlyLogic) {
         _probes();

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:telltale/telltale.dart';
 import 'package:test/test.dart';
 import 'support/meta_fixtures.dart';
@@ -109,5 +110,20 @@ void main() {
     );
     final px = pngPixels(convertTexture(t).png, 3, 2);
     expect([for (var i = 0; i < px.length; i += 4) px[i]], [1, 2, 3, 4, 5, 6]);
+  });
+
+  // The cook's arrays read S1's KTX2 (the spec of S1's cook, "Textures"):
+  // the shipped blocks of every level.
+  test('S1 KTX2: DXT1 (0x40) as BC1 with its shipped levels', () {
+    final base = Uint8List.fromList(List.generate(8, (i) => i + 1));
+    final mip = Uint8List.fromList(List.generate(8, (i) => 100 + i));
+    final t = TextureInfo.fromMeta(
+      textureFile(width: 4, height: 4, format: 0x40, pixels: base, mips: [mip]),
+    );
+    final c = convertTexture(t);
+    final k = readKtx2(textureKtx2(t, c.sidecar));
+    expect(k.format.name, startsWith('bc1'));
+    expect([k.width, k.height], [4, 4]);
+    expect(k.levels.map((l) => l.toList()), [base.toList(), mip.toList()]);
   });
 }

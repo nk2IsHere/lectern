@@ -63,7 +63,13 @@ Map<String, Object?> textureSidecar(TextureInfo t) =>
     t.version == 9 ? _sidecarV9(t, 0) : convertTexture(t).sidecar;
 
 /// S2 texture [t] as KTX2 (texelsV9Ktx2), for a slice that writes no PNGs.
-Uint8List textureKtx2V9(TextureInfo t) => _ktx2(t);
+Uint8List textureKtx2V9(TextureInfo t) => _ktx2(t, _sidecarV9(t, 0));
+
+/// S1 texture [t] as stored in KTX2 with its [sidecar]'s values, the cook's
+/// input for the texture arrays; the slice keeps the PNGs and the sidecar
+/// beside it.
+Uint8List textureKtx2(TextureInfo t, Map<String, Object?> sidecar) =>
+    _ktx2(t, sidecar);
 
 /// T3Texture (S1 v5) → PNG (mip 0) + sidecar describing what PNG can't hold,
 /// and with [mips] the shipped mip levels below it as PNGs: the exe uploads
