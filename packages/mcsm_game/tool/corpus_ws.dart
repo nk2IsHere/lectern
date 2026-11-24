@@ -87,9 +87,15 @@ Future<void> main(List<String> args) async {
           'record',
           'snapshots',
         }.contains(cmd):
-      // prismarine_replay's corpus_remote.dart from the pinned checkout runs
-      // the command, with this container and the ship of the tree's pin to
-      // the bare repo that the container takes prismarine from.
+      // The container takes prismarine from a bare repo on the workstation,
+      // which gets the tree's pin first. prismarine_replay's
+      // corpus_remote.dart from the pinned checkout then runs the command in
+      // this container.
+      if (rest.isEmpty) {
+        stdout.writeln(_usage);
+        exit(2);
+      }
+      await _shipPin(rest.first, ws, '$r/prismarine.git');
       final lib = await Isolate.resolvePackageUri(
         Uri.parse('package:prismarine_replay/'),
       );
@@ -109,8 +115,6 @@ Future<void> main(List<String> args) async {
           'CORPUS_WRAP': './indocker.sh',
           'CORPUS_PACKAGE': 'packages/mcsm_game',
           'CORPUS_LOCAL': '$data/corpus',
-          'CORPUS_SHIP':
-              "cd tools/mcsm && '$dart' run prismarine_cli:prismarine pin ship '$ws' '$r/prismarine.git'",
         },
         mode: ProcessStartMode.inheritStdio,
       );
@@ -158,6 +162,68 @@ git config --file $r/home/.gitconfig safe.directory '*'
 ''';
   final code = await _run('ssh', ['-o', 'BatchMode=yes', ws, script]);
   if (code != 0) throw StateError('corpus_ws: the setup on $ws failed');
+}
+
+/// Makes the bare repo [dir] on [ws] hold the prismarine commit that the
+/// committed head of [tree] pins, pushed from the repository that the
+/// prismarine URL maps to on this computer. Each pin gets a branch, and HEAD
+/// points to the last one shipped, as Cargo fetches the branches and HEAD.
+Future<void> _shipPin(String tree, String ws, String dir) async {
+  final pubspec = Process.runSync('git', [
+    '-C',
+    tree,
+    'show',
+    'HEAD:tools/mcsm/pubspec.yaml',
+  ]);
+  final m = RegExp(
+    r'url: (\S*prismarine\S*)\n\s+path: [^\n]+\n\s+ref: ([0-9a-f]{40})',
+  ).firstMatch('${pubspec.stdout}');
+  if (m == null) throw StateError('corpus_ws: no prismarine pin in $tree');
+  final (url, pin) = (m[1]!, m[2]!);
+  final head = "git -C '$dir' symbolic-ref HEAD refs/heads/pins/$pin";
+  if (await _run('ssh', [
+        '-o', 'BatchMode=yes', ws, //
+        "git -C '$dir' rev-parse -q --verify 'refs/heads/pins/$pin' >/dev/null 2>&1 && $head",
+      ]) ==
+      0) {
+    return;
+  }
+  final config = Process.runSync('git', [
+    'config',
+    '--get-regexp',
+    r'^url\..*\.insteadof$',
+  ]);
+  final source = '${config.stdout}'
+      .split('\n')
+      .map((l) => l.split(' '))
+      .where((p) => p.length == 2 && p[1] == url)
+      .map((p) => p[0].substring(4, p[0].length - '.insteadof'.length))
+      .firstOrNull;
+  if (source == null || !Directory(source).existsSync()) {
+    throw StateError(
+      'corpus_ws: $url maps to no local repository here (prismarine pin map <checkout>)',
+    );
+  }
+  if (await _run('ssh', [
+            '-o',
+            'BatchMode=yes',
+            ws,
+            "[ -d '$dir' ] || git init -q --bare '$dir'",
+          ]) !=
+          0 ||
+      await _run('git', [
+            '-C',
+            source,
+            'push',
+            '-q',
+            '$ws:$dir',
+            '$pin:refs/pins/$pin',
+            '$pin:refs/heads/pins/$pin',
+          ]) !=
+          0 ||
+      await _run('ssh', ['-o', 'BatchMode=yes', ws, head]) != 0) {
+    throw StateError('corpus_ws: the ship of the pin $pin to $ws:$dir failed');
+  }
 }
 
 /// The KEY=VALUE lines of the private config (MCSM_PRIVATE, else the first
