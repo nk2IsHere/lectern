@@ -87,9 +87,9 @@ Checks: the gate and D1 at each mcsm step. The picture cannot change, so D1 must
 runs `prismarine env --app` and the start of the corpus container once, without a corpus run. The engine chosen by
 the new `env.sh` is compared with the old one's on the Mac and on the workstation, before the old search goes.
 
-Status: steps 1 and 2 are on prismarine's branch `envapp`, steps 3 and 4 on mcsm's branch `a1env`. With the command
-of `envapp`, the new `env.sh` sets every variable exactly as the old one on the Mac. Both wait for their gates, then
-mcsm's pin moves to the landed `envapp`.
+Status: landed 2026-11-24 (prismarine a54fd7b, mcsm ebd940eb). The new `env.sh` sets every variable exactly as the
+old one on the Mac, through the command at the pin as the gates run it. The same landings made `prismarine.yaml` the
+source of truth and moved the naming and the publish of engine releases into prismarine's private repository.
 
 After A1, `env.sh` holds only mcsm's own variables and the old names for the A2 callers. A2 removes it with the last
 caller. `corpus_ws.sh` also calls `corpus_remote.sh` of `prismarine_replay`, a shell script in prismarine, which goes
