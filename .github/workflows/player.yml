@@ -1,6 +1,6 @@
 # The game player (apps/mcsm_player) on Linux and Windows, x86-64 and arm64:
 # the release build through the same scripts a user runs
-# (tool/linux/play.sh, tool/windows/play.ps1 with --build-only / -BuildOnly)
+# (the prismarine command at the pin, `prismarine build <os> --stock`)
 # on Flutter's stock engine, then the player's unit tests (the ones that need
 # a slice skip: no game data is in git) and the portable maths' checksums.
 # docs/superpowers/specs/2026-10-17-players-linux-windows-design.md R8.
@@ -75,21 +75,21 @@ jobs:
           flutter config --no-analytics --no-cli-animations
           flutter --version
 
-      - name: build (Linux)
-        if: runner.os == 'Linux'
-        run: apps/mcsm_player/tool/linux/play.sh --build-only
-      - name: build (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: powershell -ExecutionPolicy Bypass -File apps\mcsm_player\tool\windows\play.ps1 -BuildOnly
+      - name: build
+        working-directory: tools/mcsm
+        shell: bash
+        run: |
+          dart pub get
+          os=$([[ $RUNNER_OS == Windows ]] && echo windows || echo linux)
+          dart run prismarine_cli:prismarine build $os --stock --app=../../apps/mcsm_player
 
       - name: player unit tests (Linux)
         if: runner.os == 'Linux'
-        working-directory: data/work/mcsm-linux/apps/mcsm_player
+        working-directory: apps/mcsm_player
         run: xvfb-run -a flutter test
       - name: player unit tests (Windows)
         if: runner.os == 'Windows'
-        working-directory: data/work/mcsm-windows/apps/mcsm_player
+        working-directory: apps/mcsm_player
         shell: pwsh
         run: flutter test
       - name: the exe's UCRT maths (the libm port's sweeps are prismarine_math's tests)

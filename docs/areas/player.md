@@ -21,7 +21,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - `prismarine_loop` (prismarine, its `docs/areas/loop.md`) — GC pacing, frame pacing, the macOS frame limiter, the memory census, the JSON-lines writer, window focus, the OS cursor, mouse look and the Objective-C bridge. The runners' side of focus, cursor and mouse look stays in `macos/`, with the channels `mcsm/window` and `mcsm/cursor` and the class `McsmMouseLook`.
 - `prismarine_debug` (prismarine, its `docs/areas/debug.md`) — the frame history ring, the F7 review and its issue writer, the glitch catcher and the window surface reader (macOS, Linux on X11, Windows), the per-frame profiler, the GPU pass log, heap snapshots, plan replay and the F1 panel's shell with the frame graph. The player keeps the panel's header and sections (`debug_panel.dart`), its frame groups and their sorting (`debug_state.dart`), the F6 recorder, the F12 dump, `profiling.dart` (the summary windows), `scene_copy.dart` (the history's copy, prismarine_scene's `ScreenCopy`), the GPU pass log on prismarine_render's `onGpuSubmit`, `issue_replay.dart` (the README's `play.sh` lines) and `slice_replay.dart` (the slice's runner for `--plan-replay`).
 - Runners: `macos/` (Swift), `linux/` (GTK), `windows/` (Win32); see [engine](engine.md).
-- Tools in `apps/mcsm_player/tool/`: `build_shadow.dart`, `d1_check.dart`, `linux/`, `windows/`, and the routes in `routes/`. The bench and the profile run are in `tools/profiler/bin/` ([perf](perf.md)).
+- Tools in `apps/mcsm_player/tool/`: `build_shadow.dart`, `d1_check.dart`, the Linux build container `linux/Dockerfile`, and the routes in `routes/`. The bench and the profile run are in `tools/profiler/bin/` ([perf](perf.md)).
 
 ## How it works
 
@@ -29,7 +29,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 
 - The player builds in place: `prismarine run --app=apps/mcsm_player` resolves its packages, runs its asset step (the snapshot shadow), builds it on the patched engine of its `prismarine.yaml` and opens the launcher; without `--slice` it plays Episode 1, and without `--routes` it lists the repository's `tool/routes`. Its `pubspec.lock` is committed, and the gate checks that a build resolves the same.
 - `prismarine run --app=apps/mcsm_player --no-build --timeout=<s> -- --background=on <args>` runs the last build unattended and stops it after that time with exit code 124.
-- The Linux and Windows play scripts still build in a mirror of their own under `data/work/`, until they move to the prismarine command.
+- Linux and Windows build and run the same way, `prismarine run --app=apps/mcsm_player` on each; the Linux workstation builds in the container of `tool/linux/Dockerfile`.
 - Unattended windows float at 1 % opacity off the screen except for one point, never take focus or the pointer and read no pads; `tools/toolchain/env.sh` exports `MCSM_BACKGROUND=1` so scripted runs default to it.
 
 ### Starting

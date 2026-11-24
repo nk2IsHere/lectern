@@ -77,19 +77,18 @@ dart run tools/mcsm/bin/mcsm.dart verify s1
 
 ## Play
 
-On macOS, with prismarine's command on your `PATH` (prismarine's `docs/building.md`), in the mcsm folder:
+With prismarine's command on your `PATH` (prismarine's `docs/building.md`), in the mcsm folder, on macOS, Linux or
+Windows:
 
 ```
-prismarine run --app=apps/mcsm_player             # macOS
-apps/mcsm_player/tool/linux/play.sh               # Linux
-powershell -ExecutionPolicy Bypass -File apps\mcsm_player\tool\windows\play.ps1   # Windows
+prismarine run --app=apps/mcsm_player
 ```
 
 - The first run builds the app, which takes a few minutes. Later runs build only what changed.
 - It builds on mcsm's patched Flutter engine, which draws much faster, and fetches it the first time; `--stock` builds on Flutter's own. See [Faster engine (optional)](#faster-engine-optional).
 - It plays Episode 1 and opens the launcher, where you can start a new game, continue from your latest checkpoint, or load a save.
 - The game saves its checkpoints as the original does, in `data/saves/default`.
-- **Linux and Windows:** the scripts build the checkout they are in, in their own build folder (`data/work/mcsm-linux`, `data/work/mcsm-windows`). Add `--build-only` (Linux) or `-BuildOnly` (Windows) to only build. On Windows, set `MCSM_LOG_FILE=<file>` to keep the game's log, since a Windows program started from Explorer has no console. Converting ("slicing") the episodes was checked on macOS and Linux; you can also copy `data/converted` from another computer.
+- `prismarine build` only builds. On Windows, set `MCSM_LOG_FILE=<file>` to keep the game's log, since a Windows program started from Explorer has no console. Converting ("slicing") the episodes was checked on macOS and Linux; you can also copy `data/converted` from another computer.
 
 **Episode 2:**
 ```
