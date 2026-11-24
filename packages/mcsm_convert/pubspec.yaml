@@ -9,12 +9,12 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_assets
-      ref: 2e9d0c9e9f7049e4a190aedeacaae29b2f96902c
+      ref: d8ea5d464658574cfd0bb4fd6a8177ce623d4389
   prismarine_math:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_math
-      ref: 2e9d0c9e9f7049e4a190aedeacaae29b2f96902c
+      ref: d8ea5d464658574cfd0bb4fd6a8177ce623d4389
   mcsm_flow:
     path: ../mcsm_flow
   scene: 0.4.1
