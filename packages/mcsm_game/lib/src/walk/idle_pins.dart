@@ -4,7 +4,7 @@
 // (formats/telltale/lua-runtime.md "The engine's second generator"), so a
 // run's idles differ in phase from the oracle's. For comparisons the
 // oracle's idle times and speeds, read when a chore starts
-// (tools/oracle/harness/idle_pins.lua), are set into the run at the same
+// (private/oracle/harness/idle_pins.lua), are set into the run at the same
 // moment. Never in normal play: only a run start's `idlePins` sets them.
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 

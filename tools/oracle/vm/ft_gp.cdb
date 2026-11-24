@@ -1,2 +1,0 @@
-.printf "GP %d inst=%p out=%p name=%ma\n", dwo(0x7ffe0320), poi(@esp+4), poi(@esp+0xc), poi(@esp+8)
-gc

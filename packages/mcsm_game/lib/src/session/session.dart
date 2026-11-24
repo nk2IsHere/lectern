@@ -487,7 +487,7 @@ class GameSession implements SceneHooks {
 
   /// The seed every `RandomSeed(0)` takes in a comparison run (a run
   /// start's `pinnedSeed`), as the S2 harness pins the clock in that call
-  /// (tools/oracle/harness/season2/native/src/seed.rs); null in play, where
+  /// (private/oracle/harness/season2/native/src/seed.rs); null in play, where
   /// it reads [time]. Not in snapshots: a run's start sets it.
   int? pinnedSeed;
 

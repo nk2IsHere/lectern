@@ -26,10 +26,8 @@ vendored_files:
   - packages/mcsm_look_scene/shaders/scene/tone_mapping.glsl
   - packages/mcsm_look_scene/shaders/scene/view_projection.glsl
   - packages/mcsm_look_scene/shaders/scene/view_vector.glsl
-loose_dirs: [tools/lint, tools/oracle]
+loose_dirs: [tools/lint]
 comment_check_exempt: [tools/lint/]
-crate_args:
-  tools/oracle/harness/season2/native: [--target, x86_64-pc-windows-gnu]
 baselines:
   code_shape: tools/lint/baseline.json
   analyze: tools/lint/analyze_baseline.json

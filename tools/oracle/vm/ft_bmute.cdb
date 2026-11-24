@@ -1,2 +1,0 @@
-.printf "BMUTE %d bus=%p v=%d\n", dwo(0x7ffe0320), poi(@esp+4), by(@esp+8)
-gc

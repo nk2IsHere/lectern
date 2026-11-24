@@ -15,7 +15,7 @@
 #   MCSM_WS_HOST      ssh alias of the Linux workstation (Wine oracles, corpus)
 #   MCSM_WS_ROOT      the project's root directory on the workstation
 #   MCSM_VM_USER      the account inside the Windows VMs
-#   MCSM_VM_PASS      its password (secrets; only tools/oracle/setup.sh)
+#   MCSM_VM_PASS      its password (secrets; only private/oracle/setup.sh)
 #   MCSM_TABLET_HOST  ssh alias of the Windows tablet
 #   PRISMARINE_ENGINE_REPO  owner/name of the repo with the engine releases
 

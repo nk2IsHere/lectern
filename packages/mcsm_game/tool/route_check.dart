@@ -409,7 +409,7 @@ Future<void> main(List<String> args) async {
     }
     // --joints=<agent>:<joint>,...: those joints' world transforms at the
     // dump's frame (the exe's are read with probe agents attached to the
-    // node: tools/oracle, AgentAttachToNode + AgentGetWorldRotQuat).
+    // node: private/oracle, AgentAttachToNode + AgentGetWorldRotQuat).
     if (g.frame == frame) {
       for (final spec in _opt(args, 'joints')?.split(',') ?? const <String>[]) {
         final [agent, joint] = spec.split(':');

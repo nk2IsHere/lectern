@@ -57,9 +57,6 @@
       "dart:prefer_final_locals": 1,
       "dart:unawaited_futures": 3,
       "dart:use_null_aware_elements": 1
-    },
-    "tools/oracle": {
-      "dart:depend_on_referenced_packages": 1
     }
   }
 }

@@ -22,7 +22,7 @@ Fidelity to the shipped exe beats convenience.
 - `docs/formats/` — traced facts about the game's files and exe, each with a source tag.
 
 ## Layout
-- `packages/` — our libraries (telltale reader, converters, chore engine, runtime, look, audio, Lua, flow, game); `apps/mcsm_player` — the player; `tools/mcsm` — CLI (unpack, convert, slice); `tools/oracle` — exe harness.
+- `packages/` — our libraries (telltale reader, converters, chore engine, runtime, look, audio, Lua, flow, game); `apps/mcsm_player` — the player; `tools/mcsm` — CLI (unpack, convert, slice); `private/oracle` — exe harness.
 - `third_party/` — vendored, patched upstream code (patch lists inside); `research/` — scripts behind formats facts; `docs/superpowers/specs/` — design specs.
 - `data/` (or `$MCSM_DATA`) — converted data, live slices, runs, evidence; gitignored. `private/` — the private repo (machine setup, gate scripts, wishlist); gitignored.
 

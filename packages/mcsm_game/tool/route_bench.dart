@@ -468,7 +468,7 @@ final _agentLines = Platform.environment['MCSM_FP_AGENTS'] == '1';
 /// world transforms. `MCSM_TRACE_JOINTS=<agent>:<joint>,<joint>…` adds a
 /// `J` line per listed joint (its symbol as hex, e.g. `06c7ec4a9b429359`) of
 /// that agent's evaluated pose (local rotation and translation; the
-/// oracle's `tools/oracle/chain.sh` logs the same locals in the exe).
+/// oracle's `private/oracle/chain.sh` logs the same locals in the exe).
 final _trace = [
   for (final a in (Platform.environment['MCSM_TRACE'] ?? '').split(','))
     if (a.isNotEmpty) a,

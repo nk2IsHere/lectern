@@ -1,3 +1,0 @@
-.printf "AH tick=%d hide=%d hidden=%d ", dwo(0x7ffe0320), @bl, by(@ecx+0xb0)
-.if (dwo(@ecx+0x3c) >= 0x10) { da poi(@ecx+0x28) } .else { da @ecx+0x28 }
-gc

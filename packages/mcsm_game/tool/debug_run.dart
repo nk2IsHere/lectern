@@ -45,7 +45,7 @@ after the session's script becomes <script> (e.g. BeaconTown.lua), as the
 exe reference's run ends; --fixed-idles: every idle starts at 0 at speed 1
 (module_walk_animator.prop's "Idle Force Start" 0), as the reference has
 them; --pin-idles=<file>: the oracle's idle times and speeds
-(tools/oracle/harness/idle_pins.lua's output) set into the run after the
+(private/oracle/harness/idle_pins.lua's output) set into the run after the
 frame its chore starts, and kept in the route's start (`idlePins`);
 --window=<w>x<h>, --cursor=<x>,<y>: the window and the host pointer (0–1),
 as the oracle's are (1280x720, 0.5,0.5), recorded in the route;
@@ -127,7 +127,7 @@ void main(List<String> args) {
   // Idles' random start times and speeds come from the exe's unseeded
   // global generator, whose state the whole session moves: the reference
   // fixes them and so does the run (areas/s2.md "Episode 201").
-  // The oracle's idle phases (tools/oracle/harness/idle_pins.lua), set
+  // The oracle's idle phases (private/oracle/harness/idle_pins.lua), set
   // into the run when their chore starts.
   if (_opt(args, 'pin-idles') case final file?) {
     start['idlePins'] = jsonDecode(File(file).readAsStringSync());

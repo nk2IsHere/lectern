@@ -1,2 +1,0 @@
-.printf "GE %d chan=%p g=%08x %08x %08x %08x\n", dwo(0x7ffe0320), @edi-0xd4, dwo(poi(@esp+4)), dwo(poi(@esp+4)+4), dwo(poi(@esp+4)+8), dwo(poi(@esp+4)+0xc)
-gc

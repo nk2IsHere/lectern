@@ -9,13 +9,16 @@ Use it only when the question is what the shipped game does and our data and cod
 
 ## Code
 
-- `tools/oracle/harness.dart` — the client; `harness_compare.dart` compares an exe state with a player dump's `state.json`.
-- `tools/oracle/harness/` — S1's Rust `d3d9.dll` proxy, its scripts (`scripts/*.txt`) and `README.md` (the full command reference).
-- `tools/oracle/harness/season2/` — S2's Rust `d3d11.dll` proxy (same protocol).
-- `tools/oracle/harness/exes/<exe>-<TimeDateStamp>-<SizeOfImage>.json` — the per-exe data files: every address the proxies hook, call or read, and the bytes expected at the hook sites, by name; `tools/oracle/exe_names.py` expands the `{{name}}` placeholders of the cdb and gdb scripts from them.
-- `tools/oracle/wine/` — deploy, start, stop, status, recover, gdb and apitrace helpers, `README.md`; `wine/season2/` for S2.
-- `tools/oracle/machine_config.dart`, `tools/toolchain/private_env.sh` — read `MCSM_WS_HOST`, `MCSM_WS_ROOT` and the VM settings from the environment or `private/config/`.
-- `tools/oracle/*.sh`, `tools/oracle/vm/` — the older cdb-based VM tools, kept for tie-breakers in a Windows VM.
+The oracle's tools are in the private repository, under `private/oracle` (owner, 2026-11-24), and run from the
+repository root. `dart test` in `private/oracle` checks the harness's Lua helper library in our model of the exe's Lua.
+
+- `private/oracle/harness.dart` — the client; `harness_compare.dart` compares an exe state with a player dump's `state.json`.
+- `private/oracle/harness/` — S1's Rust `d3d9.dll` proxy, its scripts (`scripts/*.txt`) and `README.md` (the full command reference).
+- `private/oracle/harness/season2/` — S2's Rust `d3d11.dll` proxy (same protocol).
+- `private/oracle/harness/exes/<exe>-<TimeDateStamp>-<SizeOfImage>.json` — the per-exe data files: every address the proxies hook, call or read, and the bytes expected at the hook sites, by name; `private/oracle/exe_names.py` expands the `{{name}}` placeholders of the cdb and gdb scripts from them.
+- `private/oracle/wine/` — deploy, start, stop, status, recover, gdb and apitrace helpers, `README.md`; `wine/season2/` for S2.
+- `private/oracle/machine_config.dart`, `tools/toolchain/private_env.sh` — read `MCSM_WS_HOST`, `MCSM_WS_ROOT` and the VM settings from the environment or `private/config/`.
+- `private/oracle/*.sh`, `private/oracle/vm/` — the older cdb-based VM tools, kept for tie-breakers in a Windows VM.
 - `research/2026-10-10/sp3d/oracle/` and `research/2026-10-18/session-oracle/` — the FMOD oracle (the game's FMOD 1.06 in a CrossOver bottle, see [audio](audio.md)).
 
 ## How it works
@@ -30,17 +33,17 @@ Use it only when the question is what the shipped game does and our data and cod
 
 - The no-ASLR copy of GameApp.exe runs under Wine 11 (WoW64) + DXVK on the RTX, each instance in its own prefix, Xvfb display and harness port; three instances run at once.
 - A session takes a free instance through the coordinator's Wine lock, which exports `MCSM_WINE_INSTANCE` and `MCSM_ORACLE=wine`; never run a bare `wine` or `winedbg`.
-- `MCSM_ORACLE=wine dart tools/oracle/harness.dart <command>`; `restart` takes about 2 s, `recover` restarts a hung game and saves every thread's backtrace.
+- `MCSM_ORACLE=wine dart private/oracle/harness.dart <command>`; `restart` takes about 2 s, `recover` restarts a hung game and saves every thread's backtrace.
 - `debug-start <project> "<button>"` does what the shipped debug menu does; `debug-buttons` lists a project's buttons; `wait "<lua expr>"` waits on a condition.
 - Frames: `pause`, `capture <dir> [every]`, `step <n> <dt>`, `fetch`; captured frames are frame-exact with `frames.jsonl` (frame, game time); `shot` after a `seek` is not frame-exact, so compare `capture` frames aligned on chore time.
 - State: `lua '<code>'` (main state between frames, `H` is the helper library), `thread '<code>'` (as DoString), `state [pattern]`, `dialog`, `choices`, `choose <i>`, `input <key> down|up|press`, `events <s> [file]`, `pad`.
-- Scripts run several commands on one connection: `harness.dart run tools/oracle/harness/scripts/<file>.txt`.
-- Debugging: gdb through `winedbg --gdb` (`tools/oracle/wine/gdb.sh <script.gdb>`; never kill an attached winedbg), apitrace frame dumps (`MCSM_WINE_APITRACE=1`, `d3d9_frame.py`).
+- Scripts run several commands on one connection: `harness.dart run private/oracle/harness/scripts/<file>.txt`.
+- Debugging: gdb through `winedbg --gdb` (`private/oracle/wine/gdb.sh <script.gdb>`; never kill an attached winedbg), apitrace frame dumps (`MCSM_WINE_APITRACE=1`, `d3d9_frame.py`).
 - Agent state is bit-identical to the old Windows VM's, and Wine draws character shadows (WARP in the VMs draws none).
 
 ### S2
 
-- Minecraft2.exe (x64, D3D11) runs under Wine + DXVK with the `d3d11.dll` proxy: `MCSM_SEASON=2 dart tools/oracle/harness.dart <command>`, three instances side by side (`winecle-s2` on Xvfb `:90` and port 7890, `winecle-s2-<n>` on `:89+n` and `7889+n` for n = 2 and 3), the Wine lock's `--s2` taking the free one and exporting its `MCSM_WINE_INSTANCE`.
+- Minecraft2.exe (x64, D3D11) runs under Wine + DXVK with the `d3d11.dll` proxy: `MCSM_SEASON=2 dart private/oracle/harness.dart <command>`, three instances side by side (`winecle-s2` on Xvfb `:90` and port 7890, `winecle-s2-<n>` on `:89+n` and `7889+n` for n = 2 and 3), the Wine lock's `--s2` taking the free one and exporting its `MCSM_WINE_INSTANCE`.
 - `debug-start Minecraft201 "Treasure Room Intro"` works from the shipped DebugMenu Lua (S2 has no menu); `capture` saves the second render after each stepped frame.
 - `MCSM_HARNESS_SEED` pins the clock seed (default 1793318400, the port's fixed seed) and the QueryPerformanceCounter-seeded generators; frames are then byte-identical across launches at 1/30 s.
 - `MCSM_HARNESS_LUA_SEED` (wine-oracle-s2.sh defaults it to 0, the port's; `off` keeps the clock's) and the command `luaseed value=<n|off>` pin the string-hash seed of every Lua state made after it, so tables walk their string keys in the port's order ([s2/lua](../formats/s2/lua.md) "Build"); each new state emits a `lua_seed` event with the seed it got and the one makeseed made.
@@ -60,7 +63,7 @@ Use it only when the question is what the shipped game does and our data and cod
 
 ### Getting comparable frames
 
-- Idle phases: `tools/oracle/harness/idle_pins/` reads the exe's random idle times and speeds at a chore's start for a run to take ([testing](testing.md) "Idle phases").
+- Idle phases: `private/oracle/harness/idle_pins/` reads the exe's random idle times and speeds at a chore's start for a run to take ([testing](testing.md) "Idle phases").
 
 - Align on chore time, not frame numbers or total game time (loads take different frame counts).
 - An S2 capture of a frame RenderDelay holds repeats the last drawn picture (the render thread renders its last frame again): a camera cut inside a dialog exchange shows 5–6 frames after its key, CameraCutDetector.lua's `RenderDelay(4)` and the holds after it. The port's S2 captures show held frames the same way, and `debug_run.dart` writes them to `held.txt`. [ORACLE2 ep201 Beacon Town Alley]
@@ -86,8 +89,8 @@ Use it only when the question is what the shipped game does and our data and cod
 ## How to check it
 
 - After a harness change: a treehouse debug start, a choice and an event stream, compared with the previous run's state and frames (two runs of one moment are identical apart from the launch's frame count, total time, heap pointers and the order of the scenes open at start).
-- Try a harness build from a folder of links to the install with the test DLL (`MCSM_WINE_GAME`, see `tools/oracle/wine/README.md`), never by replacing the shared DLL while other instances may start.
-- `tools/oracle/wine/parity/` holds the VM-to-Wine parity cases.
+- Try a harness build from a folder of links to the install with the test DLL (`MCSM_WINE_GAME`, see `private/oracle/wine/README.md`), never by replacing the shared DLL while other instances may start.
+- `private/oracle/wine/parity/` holds the VM-to-Wine parity cases.
 
 ## Open items
 

@@ -16,7 +16,7 @@ Seen from just below they are a pale rectangle with an edge-on wedge behind Jess
 Wine oracle following the reported timeline: `env_newWorld_cs_freeFalling_6` at 9.326 s and `cs_freeFalling_8` at 2.267 s, with `lighting_newWorld_NightToDay` at 30.69/33.46 s against the port's 30.59/33.40.
 Same camera eye to 1 mm, same cloud positions, sky and cloud pixels within 1–3 levels.
 The exe waits for Isa's line before the choice takes effect; a choice made at once lands 6.4 s earlier in the 106 s night-to-day lighting chore and shows a navy sky instead of mauve.
-Harness script: `tools/oracle/harness/scripts/newworld-freefall.txt`.
+Harness script: `private/oracle/harness/scripts/newworld-freefall.txt`.
 
 **Patch idea.**
 Clouds without the cut-off strips and edge-on wedges across the whole free fall: volumetric or softer, depth-faded clouds, or slabs faded by view angle.

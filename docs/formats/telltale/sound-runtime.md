@@ -152,7 +152,7 @@ The files and event symbols are in [audio.md](audio.md); FMOD's own behaviour is
 - At the line's block the sound system calls `System::playSound` (0x9e0730: no channel group, paused), then `setMode` 8 = 2D, the loop count, volume = the channel volume × +0x38, and pitch +0x3c. [EXE 0x9e0730]
 - It moves the channel into the channel group of the Studio bus its group record names (0x9e0580 → 0x9e06de: the record's Symbol at +0x10; `Bus::getChannelGroup` 0x9dd8d3; `Channel::setChannelGroup` 0x9e06f0). [EXE 0x9e0580, 0x9e06de, 0x9dd8d3, 0x9e06f0]
 - For a voice that record is `bus:/Voice` (Symbol 3f1ba5aa5f3c9eef = crc64 of its GUID `{968d8fc0-918c-4599-9054-7f11cd30763e}`), not `bus:/Voice/Langs`, so these lines skip the Langs bus and its sidechain.
-- Ep107 `use_buttonGreeter2` (Greeter1–3 have only `speaker.prop`) takes the fallback for its three LanguageRes and calls `playSound` at each line start (frames 731, 1022, 1229, the line_start frames), with no Studio event. [ORACLE ep107 use_buttonGreeter2] [LOCAL tools/oracle/wine/gdb/lowlevel_voice.gdb]
+- Ep107 `use_buttonGreeter2` (Greeter1–3 have only `speaker.prop`) takes the fallback for its three LanguageRes and calls `playSound` at each line start (frames 731, 1022, 1229, the line_start frames), with no Studio event. [ORACLE ep107 use_buttonGreeter2] [LOCAL private/oracle/wine/gdb/lowlevel_voice.gdb]
 - The Ep102 Next Time On narrator (only `module_voicespeaker.prop`) does the same for 367198799 and 367198802 (frames 377, 585). [ORACLE ep102 Next Time On]
 - Volume, ring-out and stop follow the chore channel rules; the channel is the same kind, and its length is the sound's.
 

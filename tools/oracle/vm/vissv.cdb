@@ -1,7 +1,0 @@
-.printf "SV tick=%d vis=%d ", dwo(0x7ffe0320), by(@esp+4)
-.if (dwo(@ecx+0x3c) >= 0x10) { da poi(@ecx+0x28) } .else { da @ecx+0x28 }
-r $t1=@ebp
-.printf "STK %p", poi(@esp)
-.for (r $t2=0; (@$t2 < 6) & (@$t1 > 0x10000); r $t2=@$t2+1) { .printf " %p", poi(@$t1+4); r $t1=poi(@$t1) }
-.printf "\n"
-gc

@@ -583,7 +583,7 @@ class SimHost {
     final cpu0 = counted ? threadCpuNanos() : null;
     final counts0 = counted ? threadCounts() : null;
     // MCSM_EVERY_LUA: Lua run before each tick, as the oracle harness's
-    // `every` hook runs it (tools/oracle; the S2 acceptance frames hide
+    // `every` hook runs it (private/oracle; the S2 acceptance frames hide
     // Ellie's banner this way), so a capture matches those frames.
     if (_everyLua case final code? when code.isNotEmpty) {
       game.runSceneCode(code);

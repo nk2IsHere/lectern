@@ -1,5 +1,5 @@
 // Runs a harness-like session on the port headless, to put the same Lua to
-// the port that tools/oracle/harness.dart puts to the exe: a debug-menu entry
+// the port that private/oracle/harness.dart puts to the exe: a debug-menu entry
 // entered as the shipped menu enters it, then steps in order.
 //
 // dart run tool/lua_probe.dart <slice> <Script> [<command>] <step>…

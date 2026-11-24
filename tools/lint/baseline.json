@@ -22,12 +22,6 @@
     },
     "tools/mcsm": {
       "season-name": 25
-    },
-    "tools/oracle": {
-      "season-name": 17
-    },
-    "tools/oracle/harness/season2/native": {
-      "season-name": 17
     }
   }
 }

@@ -1,2 +1,0 @@
-.printf "STOP %d inst=%p mode=%d\n", dwo(0x7ffe0320), poi(@esp+4), dwo(@esp+8)
-gc
