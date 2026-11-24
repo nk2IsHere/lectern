@@ -38,7 +38,10 @@ Small steps, each one landing on its own. They come first, so every later track 
    lock as today.
 4. **Shared code.** Survey `mcsm_math` against `prismarine_math`, `mcsm_paths` against prismarine's data folder, and
    `tools/profiler` against prismarine's profiler. Code that is generic moves to prismarine. Code that holds the
-   game's conventions, such as the Telltale frame, stays in mcsm.
+   game's conventions, such as the Telltale frame, stays in mcsm. Result (2026-11-24): all three stay. `mcsm_math`
+   reimplements the UCRT of Minecraft2.exe from the exe's own code, where `prismarine_math` gives the same bits on every
+   platform. `mcsm_paths` holds mcsm's data layout, and `tools/profiler` holds the player's bench, profile run and GPU
+   trace beside the launcher of prismarine's profiler.
 5. **The pin.** `tools/toolchain/prismarine.sh` becomes a `prismarine` command for apps that use prismarine as a git
    dependency: pin, link, unlink, check and ship.
 6. **The oracle's scripts.** The Wine and VM scripts stay scripts and move into mcsm's private repository, beside the
