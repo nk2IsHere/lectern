@@ -7,7 +7,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
-import 'package:prismarine_debug/prismarine_debug.dart' show physFootprint;
+import 'package:prismarine_jobs/prismarine_jobs.dart' show processFootprint;
 import 'package:prismarine_loop/prismarine_loop.dart';
 
 /// A real-time run's record for diagnosis: one JSON line per tick (times,
@@ -159,7 +159,7 @@ class RunTrace {
       ..beginObject()
       ..key('rss')
       ..integer(rss >> 20);
-    if (physFootprint() case final f?) {
+    if (processFootprint() case final f?) {
       w
         ..key('footprint')
         ..integer(f >> 20);
