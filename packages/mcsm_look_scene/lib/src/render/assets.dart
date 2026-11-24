@@ -606,6 +606,9 @@ final ttPulledLayout = PulledLayout(
   materialMainBlock: 'S1MaterialMain',
   materialTexturePrefix: 'S1MaterialInput',
   materialTextures: ttMaterialTextures,
+  // S1's opaque draws test depth less-or-equal with no prepass: a tie goes to
+  // the last draw, so the buckets keep the plan's order.
+  keepOrder: true,
   uvTransforms: const [
     'sTexCoordTransform0',
     'sTexCoordTransform1',

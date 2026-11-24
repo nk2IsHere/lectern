@@ -33,7 +33,11 @@ String ttProgram(
           )
         : '$_samplerless\n$text';
   }
-  return vertex ? _vertexInputs(text) : text;
+  // The position is invariant: the compiler computes it alike in every
+  // program with the same expression, so the pulled form of a stage
+  // (pulled_tt_program.dart), whose inputs come from storage, places each
+  // vertex on the same bits as the stage itself.
+  return vertex ? 'invariant gl_Position;\n${_vertexInputs(text)}' : text;
 }
 
 /// The emitted programs of [emittedDir] and S1's own shaders ([sources]:

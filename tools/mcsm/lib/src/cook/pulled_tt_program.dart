@@ -29,6 +29,8 @@ const ttMaterialTextures = [
   'TEXCOORD1' => (stream: 'UV1', size: 2),
   'COLOR0' => (stream: 'COLOR_0', size: 4),
   'TANGENT0' => (stream: 'TANGENT', size: 4),
+  'BLENDINDICES0' => (stream: 'JOINTS_0', size: 4),
+  'BLENDWEIGHT0' => (stream: 'WEIGHTS_0', size: 4),
   _ => null,
 };
 
@@ -81,8 +83,9 @@ const _materialTable =
     'pulledMaterials;\n';
 
 /// [glsl], an S1 vertex stage in the effect form, in pulled form: its inputs
-/// read from the cooked pools at the cluster's vertex, `S1Object` from the
-/// object row and `MaterialParams` from the material table; the instance
+/// read from the cooked pools at the cluster's vertex (a skinned stage's
+/// joints and weights too), `S1Object` from the object row where the stage
+/// has it and `MaterialParams` from the material table; the instance
 /// goes to the pixel stage as `vPulledInstance` at [location] and the
 /// material's offsets as `vPulledMaterial` at [location] − 1. Null when an
 /// input has no pool stream.
@@ -118,16 +121,19 @@ String? pulledTtVertex(String glsl, {required int location}) {
     if (type != 'vec${s.size}') return null;
     reads.writeln('  $name = $value;');
   }
+  // A skinned stage has no S1Object: its joints and node transform stay the
+  // draw's own blocks (JointInfo, FrameInfo), so its arithmetic is as it was.
   final object = RegExp(r'uniform S1Object \{[^}]*\}\s*(\w+);');
   final om = object.firstMatch(out);
-  if (om == null) return null;
-  out = out.replaceFirst(
-    object,
-    '${ttObjectRow.glslStruct()}'
-    'layout(std430) readonly buffer RawPulledObjects { uint d[]; } pulledObjects;\n'
-    '${ttObjectRow.glslLoader('pulledObjects.d')}'
-    'ObjectRow ${om[1]};',
-  );
+  if (om != null) {
+    out = out.replaceFirst(
+      object,
+      '${ttObjectRow.glslStruct()}'
+      'layout(std430) readonly buffer RawPulledObjects { uint d[]; } pulledObjects;\n'
+      '${ttObjectRow.glslLoader('pulledObjects.d')}'
+      'ObjectRow ${om[1]};',
+    );
+  }
   final (withMaterial, copies) = _materialFromTable(
     out,
     '(Instance.materialBase / 4u)',
@@ -157,7 +163,7 @@ String? pulledTtVertex(String glsl, {required int location}) {
     ..writeln('  uint cluster = pulledClusters.d[gl_InstanceIndex * 2 + 1];')
     ..writeln('  vPulledInstance = instance;')
     ..writeln('  Instance = loadInstanceRow(instance);')
-    ..writeln('  ${om[1]} = loadObjectRow(Instance.object);')
+    ..write(om == null ? '' : '  ${om[1]} = loadObjectRow(Instance.object);\n')
     ..write(copies)
     ..writeln(
       '  vPulledMaterial = uvec4(Instance.materialBase, Instance.materialMain, '
@@ -240,7 +246,8 @@ Future<CookedPrograms> cookTtPulled(
     final name = f.uri.pathSegments.last;
     final vertex =
         name.endsWith('UnskinnedVertex.vert') ||
-        name.endsWith('UnskinnedDepthVertex.vert');
+        name.endsWith('UnskinnedDepthVertex.vert') ||
+        name.endsWith('SkinnedVertex.vert');
     final pixel = name.startsWith('TtMesh') && name.endsWith('.frag');
     if (!vertex && !pixel) continue;
     final text = f.readAsStringSync();
