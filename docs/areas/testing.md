@@ -19,7 +19,7 @@ CI is paused, so the local gate on macOS is the only automatic check.
 
 - D1 is the treehouse opening: scene open through the first choice, captured at 24 times with the footage's pick (`tool/d1_pick.json`) and the fixed time seed 1793318400.
 - A reference holds the frames, `events.jsonl`, `audio.wav`, `route_bench seed --until=40 --fingerprint` of the same scene, the slice's manifest hash and the commit; `compare` byte-compares them and gives the pixel share of differing frames.
-- The current reference is `$MCSM_DATA/reference/d1/7b958611/` (main's build 7b958611 on the treehouse slice refreshed 2026-11-23; against 9983a22b only the additive animation weights' slerp moves it, sub-pixel edge shifts from 13 s on, events and audio unchanged; byte-identical across runs); make a new one with main's build after a landing that changes D1 or a reslice; references from another slice or seed don't compare.
+- The current reference is `$MCSM_DATA/reference/d1/6ae324ff/` (main's build 6ae324ff on the treehouse slice, 2026-11-24; against 7b958611 only the texels move: S1's textures now upload their KTX2 texels, where the image codec had rounded the colour of every texel with alpha under 255, so the DXT5 lightmaps and the leaves' holes change; events, audio and fingerprint unchanged); make a new one with main's build after a landing that changes D1 or a reslice; references from another slice or seed don't compare.
 - D1 was accepted against public footage: 19 of 22 frames register at s = 1.000 ± 0.005 with the chore-aligned offset (`research/2026-10-11/sp3f/accept.py … auto`); the three others are footage artefacts, checked against frame-exact exe captures instead.
 
 ### Routes and replays
