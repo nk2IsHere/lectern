@@ -140,9 +140,10 @@ class Assets implements RenderAssets {
       _textures.containsKey('$stem|true') ||
       File('$slice/textures/$stem.ktx2').existsSync();
 
-  /// S1's textures among [stems] (a PNG and no KTX2: `textures/<stem>.png`)
-  /// loaded as S1's look loads them ([sharedFileTexture]: the shipped mip
-  /// chain when the sidecar lists one), so [texture] finds them.
+  /// S1's textures among [stems], each a PNG with its sidecar (the KTX2
+  /// beside them is the cook's input), loaded as S1's look loads them
+  /// ([sharedFileTexture]: the shipped mip chain when the sidecar lists
+  /// one), so [texture] finds them.
   @override
   Future<void> loadTextures(Iterable<String> stems) async {
     for (final stem in stems) {
@@ -152,9 +153,11 @@ class Assets implements RenderAssets {
       if (!_pngChecked.add(stem)) continue;
       final key = '$stem|false';
       if (_textures.containsKey(key)) continue;
-      if (File('$slice/textures/$stem.ktx2').existsSync()) continue;
       final png = '$slice/textures/$stem.png';
-      if (!File(png).existsSync()) continue;
+      if (!File('$slice/textures/$stem.json').existsSync() ||
+          !File(png).existsSync()) {
+        continue;
+      }
       final sw = Stopwatch()..start();
       _textures[key] = await sharedFileTexture(
         png,
