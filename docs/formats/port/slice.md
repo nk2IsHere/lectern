@@ -20,7 +20,8 @@ How the walk finds files and how to run it is in [pipeline](../../areas/pipeline
 | `rigs/<rig>.glb` | one character rig per (mesh prop, skeleton) (below) |
 | `meshes/<mesh stem>.glb` | every rigid mesh, and every mesh not used only by rigs; S2: every mesh's stored buffers too, a rig's meshes in a glb of their own (S2 meshes, below) |
 | `textures/<stem>.png`, `<stem>.json`, `<stem>.mip<k>.png` | mip 0, its sidecar (S1), and the shipped mip levels 1… |
-| `textures/<stem>.layer<k>[.mip<j>].png`, `<stem>.ktx2` | S2: each further cube face, array slice or volume slice; the texture as stored, every level and layer, with its values, in KTX 2.0 (below) |
+| `textures/<stem>.layer<k>[.mip<j>].png` | S2: each further cube face, array slice or volume slice |
+| `textures/<stem>.ktx2` | the texture as stored, every level and layer, with its values, in KTX 2.0 (below); the cook's input for the texture arrays |
 | `skeletons/<skl stem>.json` | joints with parent, rest pose, scales, resource groups and mirror index |
 | `animations/<skl stem>/<anm stem>.glb` + `.json` | a clip per (animation, skeleton) and its sidecar (Clips, below) |
 | `animations/_props/<anm stem>.json` | a prop clip: the sidecar only, for an agent without a skeleton |
@@ -180,7 +181,7 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 
 ## Textures, fonts, probes, skeletons, particles
 
-- An S2 texture's KTX2 file carries the sidecar's values as key-value data under `telltale.<key>` (each a JSON value); size, levels, layers and layout are its header's. An S1 texture sidecar holds `name`, `width`, `height`, `sourceFormat`, `type`, `colorSpace` (`srgb`/`linear`), `filter` (`nearest`/`linear`), `wrapU`, `wrapV`, `alphaMode`, `hdrLightmapScale`, `importScale`, `importSpecularPower`, `specularGlossExponent`, `toonGradientCutoff`, `uvOffset`, `uvScale`, `mipCount`, and `mipFiles` when shipped mips were written.
+- A texture's KTX2 file carries the sidecar's values as key-value data under `telltale.<key>` (each a JSON value); size, levels, layers and layout are its header's. An S1 texture sidecar holds `name`, `width`, `height`, `sourceFormat`, `type`, `colorSpace` (`srgb`/`linear`), `filter` (`nearest`/`linear`), `wrapU`, `wrapV`, `alphaMode`, `hdrLightmapScale`, `importScale`, `importSpecularPower`, `specularGlossExponent`, `toonGradientCutoff`, `uvOffset`, `uvScale`, `mipCount`, and `mipFiles` when shipped mips were written.
 - Three engine textures are sliced whatever the scene references: `random_lookup.d3dtx` (the shadow apply's sRandomLookup) and `smaa_area_lookup.d3dtx` and `smaa_search_lookup.d3dtx` (sSMAAAreaLookup and sSMAASearchLookup). [EXE 0x4763a5, 0x4764e5]
 - A font JSON holds `name`, `unicode`, `height`, `base`, `fontScale`, `distanceField`, `pages`, `pageWidth`, `pageHeight` and `glyphs`; page `i` is `fonts/<stem>/<i>.png`.
 - A probe JSON is `{source, version, tetrahedra, probes, blob, layout}`, layout `tet72 pos12 ray12 sh56` (bytes per tetrahedron, position, ray and SH record in the blob).
@@ -198,7 +199,7 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 - `basis_solve.bin` and `basis_probe.bin` are 256 float4 each, copied from the exe ([enlighten](../s2/enlighten.md) "The irradiance solve"); every scene's manifest points to them.
 - `manifest.json` also holds `probeMesh` when the scene has a light-probe file: `source` (the `.probe`), `file` (`probe_mesh.bin`), `tetrahedra`, `vertices` and `sh`, one entry per light quality level (`probe_sh<q>.bin`, or null where the file has no set); `probe_mesh.bin` is the file's TetrahedralMeshData after its block size (i32 version, i32 T, i32 V, T × 60-byte tetrahedra, V × 12-byte positions), which probe-lit meshes walk, and each `probe_sh<q>.bin` that level's SH set as shipped (V × 12 i16) ([s2/lighting](../s2/lighting.md) "Light probes", [enlighten](../s2/enlighten.md) "Probe consumers").
 - `materials.json` (`mcsm.enlighten-materials/1`) is the material table the session queues from ([enlighten](../s2/enlighten.md) "Materials"): `agents` maps every mesh agent the scene's systems name to its meshes' materials, each with `material` (the resource Symbol) and the five keys `albedoColor`, `albedoIntensity`, `emissiveColor`, `emissiveIntensity` and `transparency`, each a `value` through the material's prop chain and, where a T3MaterialData of the chain maps the key to a runtime name, that `runtime` Symbol (the agent's property under it wins at run time).
-- `mcsm slice … --only=enlighten` walks the slice as usual but writes only the `enlighten/` folders.
+- `mcsm slice … --only=enlighten` walks the slice as usual but writes only the `enlighten/` folders; `--only=textures` writes only `textures/`.
 - The meshes' `Render Scene Enlighten Data` stays in their agents' `keys` in the manifest and in the `.fscene`'s `telltale.keys` components; its mUVTransform applies to the mesh's UV set 4 (`uv4` in the GLB's `uvSets`).
 
 ## scripts/
