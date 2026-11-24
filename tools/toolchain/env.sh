@@ -7,20 +7,14 @@
 #              unattended — it never activates, takes focus or the pointer
 #              (MainFlutterWindow.swift), so test runs don't disturb a player in
 #              use; tool/play.sh clears it for the owner's own window.
-# The Flutter SDK, the pub cache and the patched engine come from
-# `prismarine env --app=apps/mcsm_player`: PATH, PUB_CACHE,
-# PRISMARINE_ENGINE_DIR, PRISMARINE_IMPELLERC (S2's shader bundles need the
-# engine's own impellerc), PRISMARINE_ENGINE_ARGS and, with a profile engine,
-# PRISMARINE_ENGINE_PROFILE_ARGS. The command is PRISMARINE_COMMAND, else the
-# `prismarine` on PATH, else `dart run prismarine_cli:prismarine` at the pin
-# in tools/mcsm (its dependency) with the Dart of ~/.prismarine/flutter.
-# The player's scripts read the old names derived from them:
-#   mcsm_engine_args, mcsm_engine_profile_args  the flags of a release and of a
-#              profile `flutter build macos`; empty on the stock engine.
-#   mcsm_engine_desc  the engine in one line, for the scripts to print.
-#   MCSM_FLUTTER, MCSM_LOCAL_ENGINE, MCSM_LOCAL_ENGINE_NAME  the SDK, the
-#              engine's src folder and its out folder.
-#   MCSM_LOCAL_ENGINE=off in .env: the stock engine.
+# The SDK, pub cache and engine come from `prismarine env --app=apps/mcsm_player`
+# (PATH, PUB_CACHE, PRISMARINE_IMPELLERC, which S2's bundles need,
+# PRISMARINE_ENGINE_ARGS, PRISMARINE_ENGINE_PROFILE_ARGS), run as
+# PRISMARINE_COMMAND, else the `prismarine` on PATH, else the pin's command
+# (`dart run prismarine_cli:prismarine` in tools/mcsm). The player's scripts read
+# the old names: mcsm_engine_args and mcsm_engine_profile_args (release and
+# profile flags, empty on the stock engine), mcsm_engine_desc, MCSM_FLUTTER,
+# MCSM_LOCAL_ENGINE and MCSM_LOCAL_ENGINE_NAME. MCSM_LOCAL_ENGINE=off: stock.
 mcsm_repo=${${(%):-%x}:A:h:h:h}
 if [[ -f $mcsm_repo/.env ]]; then
   set -a
