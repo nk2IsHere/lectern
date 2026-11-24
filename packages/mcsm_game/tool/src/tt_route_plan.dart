@@ -17,9 +17,7 @@
 /// `--warm=<s>` seconds built untimed (default 10), and prints their CPU
 /// time a frame; under `dart --verbose_gc` its collections are the
 /// builder's own allocation. With `--out` it then writes the last frame's
-/// plan. `--at` takes several times (comma-separated); `--digests` builds a
-/// frame at each and prints its digest (a `digest` line), as the S2 side
-/// does.
+/// plan. `--at=<t>,<t>…` with `--digests` prints each time's plan digest.
 library;
 
 import 'dart:collection';

@@ -128,6 +128,7 @@ final class FrameSlots {
     own.clear();
   }
 
+  // alloc: once per slots
   final _adopted = KeptList<PassPlan>();
 
   /// The plan of the frame built: each scratch pass replaced by its slot's
