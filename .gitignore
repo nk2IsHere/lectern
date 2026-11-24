@@ -12,3 +12,8 @@ pubspec_overrides.yaml
 
 # Cargo patches that tools/toolchain/prismarine.sh link writes.
 /packages/*/native/*/.cargo/
+
+# Flutter tool state of an app built in place; libraries keep no lock of their own.
+.flutter-plugins-dependencies
+/packages/mcsm_audio_out/pubspec.lock
+/packages/mcsm_slice_scene/pubspec.lock

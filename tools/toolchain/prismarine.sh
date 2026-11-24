@@ -86,7 +86,7 @@ case ${1:-} in
       # Cargo resolves the moved dependency again and keeps the other versions.
       cargo fetch -q --manifest-path "$f"
     done
-    echo "prismarine.sh: pinned $2; run dart pub get at the root and flutter pub get in packages/mcsm_look_scene" >&2
+    echo "prismarine.sh: pinned $2; run dart pub get at the root and flutter pub get in packages/mcsm_look_scene and apps/mcsm_player" >&2
     ;;
   link)
     src=$(cd "${2:?usage: prismarine.sh link <prismarine checkout>}" && pwd)
