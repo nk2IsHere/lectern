@@ -54,4 +54,19 @@ void main() {
       'events',
     );
   });
+
+  test('two spellings of one file count as one path', () async {
+    write('slices/ep1/json/chore/Idle.chore.json', 'a');
+    write('slices/ep2/json/chore/idle.chore.json', 'a');
+    write('slices/ep3/json/chore/IDLE.chore.json', 'other');
+    final game = '${tmp.path}/game';
+    final sources = [
+      for (final e in ['ep1', 'ep2', 'ep3'])
+        (season: 's1', name: e, dir: '${tmp.path}/slices/$e'),
+    ];
+    await buildGameFolder(game, sources);
+    for (final s in sources) {
+      expect(await checkGameEpisode(game, s), isEmpty, reason: s.name);
+    }
+  });
 }

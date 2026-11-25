@@ -14,8 +14,12 @@ typedef GameSource = ({String season, String name, String dir});
 /// and programs are its own whatever they hold; an audio bank or an
 /// Enlighten scene is read through its folder, so it stays whole wherever
 /// it lands (the one-game-folder spec in docs/superpowers/specs).
+///
+/// Units are keyed in lower case: Telltale's names ignore case, two
+/// episodes can spell one file two ways, and the season folder (on a volume
+/// that ignores case, as macOS's does) holds one of them.
 String unitOf(String path) {
-  final parts = path.split('/');
+  final parts = path.toLowerCase().split('/');
   if (parts.length == 1) return '<own>';
   switch (parts.first) {
     case 'scenes' || 'cooked' || 'shaders':
@@ -25,7 +29,7 @@ String unitOf(String path) {
     case 'enlighten' when parts.length > 2:
       return 'enlighten/${parts[1]}';
   }
-  return path;
+  return path.toLowerCase();
 }
 
 /// Makes the game folder [game] from [sources]: per season, each unit in
@@ -66,7 +70,7 @@ Future<Map<String, (int, int)>> buildGameFolder(
     for (final e in eps) {
       final byUnit = <String, List<String>>{};
       for (final MapEntry(key: p, value: (_, h)) in files[e.name]!.entries) {
-        (byUnit[unitOf(p)] ??= []).add('$p\t$h');
+        (byUnit[unitOf(p)] ??= []).add('${p.toLowerCase()}\t$h');
       }
       final keys = unitKey[e.name] = {};
       for (final MapEntry(key: u, value: lines) in byUnit.entries) {
@@ -103,7 +107,7 @@ Future<Map<String, (int, int)>> buildGameFolder(
       for (final MapEntry(key: p, value: (size, _)) in files[e.name]!.entries) {
         final u = unitOf(p);
         if (u != '<own>' && keys[u] == seasonKey[u]) {
-          if (placed.add(p)) {
+          if (placed.add(p.toLowerCase())) {
             link('${e.dir}/$p', '$root/$p');
             seasonBytes += size;
           }

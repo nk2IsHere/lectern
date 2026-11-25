@@ -12,6 +12,11 @@ enum LinkKind { clone, hard, copy }
 /// file under two names: neither may be written in place), else a copy.
 /// [dst] must not exist; its folder must.
 LinkKind linkFile(String src, String dst) {
+  // A copy would write over an existing file, where a link fails: refuse
+  // either way (on a volume that ignores case, two spellings are one file).
+  if (FileSystemEntity.typeSync(dst) != FileSystemEntityType.notFound) {
+    throw FileSystemException('exists', dst);
+  }
   if (_tryLink(src, dst) case final k?) return k;
   File(src).copySync(dst);
   return LinkKind.copy;
