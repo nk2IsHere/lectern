@@ -52,7 +52,8 @@ void main() {
       'animations/clip.glb',
       'audio/banks/b/bank.json',
       'audio/banks/b/events.json',
-      // The cook's symbol names, beside the slice's files.
+      // The cook's agents and symbol names, beside the slice's files.
+      'cooked/agents.json',
       'cooked/symbols.json',
       'manifest.json',
       'textures/shared.png',
@@ -86,7 +87,11 @@ void main() {
     expect(provenanceOf(meta)[1].step, contains('"again"'));
     expect(lastMade(meta), '952d20bf');
     expect(File('$game/ep1/RESLICE_COMMAND.txt').existsSync(), isFalse);
-    expect(slicePaths('$game/ep1'), ['cooked/symbols.json', 'manifest.json']);
+    expect(slicePaths('$game/ep1'), [
+      'cooked/agents.json',
+      'cooked/symbols.json',
+      'manifest.json',
+    ]);
   });
 
   test("tidy leaves the slicer's report parts to the slice report", () {
@@ -106,7 +111,9 @@ void main() {
     final reportAt = '${tmp.path}/reports/ep1.json';
     expect(tidyEpisode(ep1, reportTo: reportAt), isNotNull);
     final m = jsonDecode(File('$ep1/manifest.json').readAsStringSync()) as Map;
-    expect(m.keys, ['profile', 'agents', 'assets', 'unresolved']);
+    // The agents are cooked beside it (cooked/agents.json).
+    expect(m.keys, ['profile', 'assets', 'unresolved']);
+    expect(File('$ep1/cooked/agents.json').existsSync(), isTrue);
     expect(m['profile'], {'episodeSet': 'M'});
     expect((m['assets'] as List).map((a) => (a as Map).keys.toSet()), [
       {'source', 'kind', 'outputs'},

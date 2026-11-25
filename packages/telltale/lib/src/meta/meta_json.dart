@@ -94,6 +94,95 @@ Object? metaToJson(Object? v, {SymbolNames? names}) {
   return go(v);
 }
 
+/// The MetaValue tree [metaToJson] rendered as [j], as far as the JSON
+/// keeps it: a class's stored version, a byte blob's bytes (back at its
+/// length, zero-filled) and a record's tuple form (back as a list) are not
+/// kept, and the event-key forms come back as plain maps. Enough for what
+/// props and scenes hold (the cook reads an episode's agents from them).
+Object? metaFromJson(Object? j) {
+  int hex(Object? v) => BigInt.parse('$v', radix: 16).toSigned(64).toInt();
+  switch (j) {
+    case null || bool() || int() || double():
+      return j;
+    case 'NaN':
+      return double.nan;
+    case 'Infinity':
+      return double.infinity;
+    case '-Infinity':
+      return double.negativeInfinity;
+    case String():
+      return j;
+    case final List l:
+      return [for (final e in l) metaFromJson(e)];
+    case final Map m:
+      if (m[r'$sym'] case final s?) return MetaSymbol(hex(s));
+      if (m[r'$handle'] case final h?) {
+        final t = m['typeCrc'];
+        return t == null ? MetaHandle(hex(h)) : MetaHandleBase(hex(h), hex(t));
+      }
+      if (m[r'$f32bits'] case final b?) return MetaF32Bits(hex(b));
+      if (m[r'$rawString'] case final String r) {
+        return MetaRawString(Uint8List.fromList(latin1.encode(r)));
+      }
+      if (m[r'$u64'] case final u?) return MetaU64(hex(u));
+      if (m[r'$bytes'] case final int n) return Uint8List(n);
+      if (m[r'$map'] case final List entries) {
+        return MetaMap([
+          for (final e in entries.cast<List>())
+            (metaFromJson(e[0]), metaFromJson(e[1])),
+        ]);
+      }
+      if (m[r'$type'] == 'PropertySet') {
+        // Entries of one type in a row are one group, as written.
+        final groups = <MetaPropGroup>[];
+        for (final p in (m['props'] as List? ?? const []).cast<Map>()) {
+          final type = p['type'] as String;
+          final key = (metaFromJson(p['key']) as MetaSymbol).crc;
+          if (groups.isEmpty || groups.last.typeName != type) {
+            groups.add(MetaPropGroup(type, []));
+          }
+          groups.last.entries.add((key, metaFromJson(p['value'])));
+        }
+        return MetaPropertySet(
+          m['version'] as int,
+          m['flags'] as int,
+          [
+            for (final h in (m['parents'] as List? ?? const []))
+              switch (metaFromJson(h)) {
+                final MetaHandle x => x.crc,
+                final MetaHandleBase x => x.crc,
+                _ => 0,
+              },
+          ],
+          groups,
+          embedded: m['embedded'] == null
+              ? null
+              : metaFromJson(m['embedded']) as MetaPropertySet,
+        );
+      }
+      if (m[r'$type'] case final String type) {
+        return MetaObject(
+          type,
+          fields: {
+            for (final MapEntry(:key, :value) in m.entries)
+              if (key != r'$type' && key != r'$extra')
+                '$key': metaFromJson(value),
+          },
+          extra: {
+            for (final MapEntry(:key, :value)
+                in ((m[r'$extra'] as Map?) ?? const {}).entries)
+              '$key': metaFromJson(value),
+          },
+        );
+      }
+      return {
+        for (final MapEntry(:key, :value) in m.entries)
+          '$key': metaFromJson(value),
+      };
+  }
+  return j;
+}
+
 /// Names for one file: [base] plus the file's own debug-section strings.
 SymbolNames fileSymbolNames(MetaFile f, SymbolNames base) =>
     CompositeSymbolNames([base, MapSymbolNames(f.debugStrings ?? const [])]);

@@ -34,6 +34,7 @@ class SliceIndex {
     // The agents' entries stay bytes until read (SliceAgent._lazy); every
     // other member decodes as before.
     final m = <String, Object?>{};
+    var agentsRead = false;
     try {
       // Mapped, not read: the agents' entries stay bytes until read, and
       // the three isolates that index the slice share the file's pages.
@@ -45,10 +46,22 @@ class SliceIndex {
           m[key] = scan.decode(start, end);
           return;
         }
+        agentsRead = true;
         scan.elements(start, (s, e) => _addManifestAgent(scan, s, e));
       });
     } on FormatException catch (e) {
       throw FormatException('${f.path}: malformed JSON ($e)');
+    }
+    // An episode of the game folder has its agents cooked from its records
+    // (the cook's `cooked/agents.json`, as the manifest's `agents`).
+    final cooked = File(sliceFile(root, 'cooked/agents.json'));
+    if (!agentsRead && cooked.existsSync()) {
+      try {
+        final scan = JsonScan(mappedFile(cooked));
+        scan.elements(0, (s, e) => _addManifestAgent(scan, s, e));
+      } on FormatException catch (e) {
+        throw FormatException('${cooked.path}: malformed JSON ($e)');
+      }
     }
     sceneName = m['scene'] as String?;
     episodeSet = (m['profile'] as Map?)?['episodeSet'] as String?;

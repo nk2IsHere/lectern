@@ -58,7 +58,7 @@ Map<String, String> _rigsByMesh(String slice, String sceneFile) {
   // A one-scene slice's agents name no scene: they are the manifest's.
   final main = m['scene'] is String ? stem(m['scene']! as String) : null;
   final out = <String, String>{};
-  for (final a in (m['agents'] as List?) ?? const []) {
+  for (final a in (sliceRecord(slice, 'agents') as List?) ?? const []) {
     a as Map;
     final own = a['scene'] is String ? stem(a['scene']! as String) : main;
     if (own != scene) continue;
@@ -110,6 +110,9 @@ bool cookFresh(String slice, String out) {
   final inputs = <String, String>{
     'scenes/$sceneFile': _hash('$slice/scenes/$sceneFile'),
     'manifest.json': _hash('$slice/manifest.json'),
+    // The agents (their rigs) cooked beside it in a game folder episode.
+    if (File('$slice/cooked/agents.json').existsSync())
+      'cooked/agents.json': _hash('$slice/cooked/agents.json'),
   };
   final meshes = <String, MeshSource>{};
   final textures = <String>{};

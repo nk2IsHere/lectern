@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:prismarine_shaders/prismarine_shaders.dart';
 
+import '../cook/cook_agents.dart';
 import '../cook/cook_branches.dart';
 import '../cook/cook_programs.dart';
 import '../cook/cook_scene.dart';
@@ -42,6 +43,12 @@ class CookCommand extends Command<int> {
             '(docs/formats/port/branches.md).',
       )
       ..addFlag(
+        'agents',
+        help:
+            "Only cook the episode's scene agents from its records into "
+            '<out>/agents.json (after an edit of a prop or scene record).',
+      )
+      ..addFlag(
         'symbols',
         help:
             "Only cook the names of the episode's symbols into "
@@ -74,7 +81,9 @@ class CookCommand extends Command<int> {
     final dest = (argResults!['out'] as String?) ?? '$slice/cooked';
     // The episode's tables: derived from its own files, cooked alone.
     final tables =
-        argResults!['branches'] == true || argResults!['symbols'] == true;
+        argResults!['branches'] == true ||
+        argResults!['symbols'] == true ||
+        argResults!['agents'] == true;
     if (argResults!['branches'] == true) {
       final table = branchTable(slice);
       _writeJson('$dest/branches.json', table);
@@ -88,6 +97,11 @@ class CookCommand extends Command<int> {
       final names = cookSymbols(slice);
       _writeJson('$dest/symbols.json', names);
       out.writeln('symbols: ${names.length} named -> $dest/symbols.json');
+    }
+    if (argResults!['agents'] == true) {
+      final agents = cookAgents(slice);
+      _writeJson('$dest/agents.json', agents);
+      out.writeln('agents: ${agents.length} -> $dest/agents.json');
     }
     if (tables) return 0;
     final only = argResults!['scene'] as String?;

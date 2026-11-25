@@ -151,7 +151,7 @@ String sliceReportPath(String slice) {
 
 // alloc-cold: a tool's read, once.
 /// The record [key] of [slice]: its cooked one (`cooked/<key>.json`, the
-/// symbols' names), its manifest's, or the record file a slice made before
+/// symbols' names and the scene agents), its manifest's, or the record file a slice made before
 /// kept beside it ([manifestRecords]), or its slice report's; `unresolved`
 /// joins the manifest's and the report's. Null when none has it.
 Object? sliceRecord(String slice, String key) {
@@ -160,8 +160,10 @@ Object? sliceRecord(String slice, String key) {
     return f.existsSync() ? jsonDecode(f.readAsStringSync()) as Map : null;
   }
 
-  if (key == 'symbols') {
-    if (read(sliceFile(slice, 'cooked/symbols.json')) case final c?) return c;
+  // The cook's records: the symbols' names, the scene agents.
+  if (key == 'symbols' || key == 'agents') {
+    final f = File(sliceFile(slice, 'cooked/$key.json'));
+    if (f.existsSync()) return jsonDecode(f.readAsStringSync());
   }
 
   final m = read('$slice/manifest.json');

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:yaml/yaml.dart';
 
+import '../cook/cook_agents.dart';
 import '../cook/cook_symbols.dart';
 import '../slice/slice_records_fold.dart';
 import 'game_folder.dart' show unitOf;
@@ -112,7 +113,7 @@ String metadataText(
       'status': 'converted',
     });
   }
-  final t = trimManifest(m, cooked: const {'symbols'});
+  final t = trimManifest(m, cooked: _cookedKeys);
   return (
     text: const JsonEncoder.withIndent(' ').convert(t.manifest),
     report: t.report,
@@ -140,8 +141,8 @@ void writeSliceReport(
 }
 
 /// Brings the episode [episode]'s manifest to the game folder's form in
-/// place ([foldManifestRecords], [trimManifest]), its symbols' names cooked
-/// ([cookSymbols]) and its report at [reportTo] (default: where the tools
+/// place ([foldManifestRecords], [trimManifest]), its symbols' names and
+/// agents cooked ([cookSymbols], [cookAgents]) and its report at [reportTo] (default: where the tools
 /// read it); returns the manifest's bytes before and after, or null when it
 /// was in that form already.
 (int, int)? tidyEpisode(String episode, {String? reportTo}) {
@@ -152,20 +153,28 @@ void writeSliceReport(
     jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
     episode,
   );
-  final symbols = File('$episode/cooked/symbols.json');
-  final cookNames = folded.containsKey('symbols') || !symbols.existsSync();
-  final t = trimManifest(folded, cooked: const {'symbols'});
-  if (!cookNames &&
+  // The cook's records, made where the manifest still holds them or they
+  // are missing: from the files as they stand, manifest included.
+  final cook = {
+    for (final k in _cookedKeys)
+      if (folded.containsKey(k) ||
+          !File('$episode/cooked/$k.json').existsSync())
+        k,
+  };
+  final t = trimManifest(folded, cooked: _cookedKeys);
+  if (cook.isEmpty &&
       t.report.isEmpty &&
       !manifestRecords.keys.any((r) => File('$episode/$r').existsSync())) {
     return null;
   }
-  if (cookNames) {
-    // Cooked from the files as they stand, manifest included.
-    symbols
+  for (final k in cook) {
+    File('$episode/cooked/$k.json')
       ..parent.createSync(recursive: true)
       ..writeAsStringSync(
-        const JsonEncoder.withIndent(' ').convert(cookSymbols(episode)),
+        const JsonEncoder.withIndent(' ').convert(switch (k) {
+          'symbols' => cookSymbols(episode),
+          _ => cookAgents(episode),
+        }),
       );
   }
   writeSliceReport(episode, t.report, to: reportTo);
@@ -183,7 +192,14 @@ void writeSliceReport(
 
 /// The records the cook makes from an episode's own files beside its
 /// slice's: made again for each new version, never compared with one.
-const cookedRecords = {'cooked/symbols.json', 'cooked/branches.json'};
+const cookedRecords = {
+  'cooked/symbols.json',
+  'cooked/branches.json',
+  'cooked/agents.json',
+};
+
+/// The manifest keys the cook makes from the episode's own files instead.
+const _cookedKeys = {'symbols', 'agents'};
 
 /// The files of a slice that don't go into its episode's folder: its old
 /// record of how it was made (now `provenance:`) and the records its

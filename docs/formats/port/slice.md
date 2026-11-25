@@ -261,7 +261,8 @@ back to them (`sliceRecord` of `mcsm_paths`).
   `converter`, `references` (the strings bank's `audio/event_symbols.json` holds every event; `eventPath` reads it),
   clips' `via`, voice sample counts or `profile.enabledSets`; the slicer's `warnings`, `audit`, `references`, the
   clips' `via` and the agents' and voice lines' `unresolved` entries are the episode's slice report,
-  `$MCSM_DATA/reports/slices/<name>.json`, which the tools read through `sliceRecord`; the [pipeline](../../areas/pipeline.md) "The game folder" has the layout.
+  `$MCSM_DATA/reports/slices/<name>.json`, which the tools read through `sliceRecord`. Its `agents` and `symbols` are
+  the cook's (`cooked/agents.json`, the same entries as `agents[]` below; `cooked/symbols.json`); the [pipeline](../../areas/pipeline.md) "The game folder" has the layout.
 - A slice made by the episode check (`--reslice=<root>`) carries no record of its making; the check reports the
   `mcsm game take <slice> --episode=… --at=<commit> --step=…` that adds it to the episode's `provenance:`.
 

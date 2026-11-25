@@ -1,7 +1,7 @@
 part of 'slice_job.dart';
 
 /// The members of [families] that hold one of [meshes], less those.
-List<String> _altMeshes(Iterable<String> meshes, List<Set<String>> families) {
+List<String> altMeshes(Iterable<String> meshes, List<Set<String>> families) {
   final own = {for (final m in meshes) m.toLowerCase()};
   final out = <String>{};
   for (final f in families) {

@@ -29,61 +29,21 @@ extension _SliceManifest on SliceRun {
       'warnings': warnings,
       'agents': [
         for (final a in g.agents)
-          {
-            'name': a.name,
-            'kind': a.kind.name,
-            'scene': ?a.scene,
-            'attachAgent': a.attachAgent,
-            'attachNode': hex64(a.attachNode),
-            'rotation': a.rotation,
-            'translation': a.translation,
-            'startVisible': a.startVisible,
-            'meshes': [
-              for (final (m, v) in a.meshes) {'mesh': m, 'visible': v},
+          manifestAgent(
+            a,
+            chain: chain,
+            names: recordNames,
+            nameOf: input.nameOf,
+            rig: rigOf[agentKey(a)],
+            meshOutputs: [for (final (m, _) in a.meshes) meshFile(m)],
+            altMeshOutputs: [
+              for (final m in altMeshes(
+                a.meshes.map((m) => m.$1),
+                meshFamilies,
+              ))
+                meshFile(m),
             ],
-            'skeleton': a.skeleton,
-            'meshProp': a.meshProp,
-            'props': a.props,
-            'parents': [
-              for (final p in a.localProps.parents) input.nameOf(p) ?? hex64(p),
-            ],
-            'localKeys': {
-              for (final g in a.localProps.groups)
-                for (final (k, v) in g.entries)
-                  hex64(k): {
-                    'type': g.typeName,
-                    'value': metaToJson(v, names: recordNames),
-                  },
-            },
-            // Effective values (whole prop chain) where the .fscene needs
-            // them; every other agent carries the props its scene sets on it
-            // (the runtime reads the rest through `props`).
-            'keys': {
-              for (final MapEntry(key: crc, value: v)
-                  in (const {
-                            AgentKind.light,
-                            AgentKind.camera,
-                            AgentKind.scene,
-                          }.contains(a.kind)
-                          ? chain.flatten(a.localProps)
-                          : chain.flattenLocal(a.localProps))
-                      .entries)
-                recordNames.nameOf(crc) ?? hex64(crc): metaToJson(
-                  v.value,
-                  names: recordNames,
-                ),
-            },
-            'outputs': rigOf.containsKey(agentKey(a))
-                ? {'rig': rigOf[agentKey(a)]}
-                : {
-                    'meshes': [for (final (m, _) in a.meshes) meshFile(m)],
-                    // The other members of a mesh's Lua-built family (its
-                    // "D3D Mesh" can be set to them at run time).
-                    if (_altMeshes(a.meshes.map((m) => m.$1), meshFamilies)
-                        case final alt when alt.isNotEmpty)
-                      'altMeshes': [for (final m in alt) meshFile(m)],
-                  },
-          },
+          ),
       ],
       'scenes': [
         for (final (sc, kind) in [

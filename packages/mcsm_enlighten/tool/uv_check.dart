@@ -9,7 +9,6 @@
 // (dot > 0.7), with the mesh's z as stored and mirrored.
 //
 // dart run tool/uv_check.dart <slice> <scene stem> [<normals dir>]
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -33,8 +32,6 @@ void main(List<String> args) {
         ..begin()
         ..wait();
   final bySym = {for (final (i, sys) in s.systems.indexed) sys.name: i};
-  final manifest =
-      jsonDecode(File('$slice/manifest.json').readAsStringSync()) as Map;
   final normals = args.length > 2
       ? [
           for (var i = 0; i < s.systems.length; i++)
@@ -47,7 +44,7 @@ void main(List<String> args) {
   // agreeing mirrored.
   final agree = <String, (int, int, int)>{};
   var agents = 0;
-  for (final a in (manifest['agents'] as List).cast<Map>()) {
+  for (final a in (sliceRecord(slice, 'agents')! as List).cast<Map>()) {
     if ((a['scene'] as String? ?? '$scene.scene') != '$scene.scene') continue;
     final e = (a['keys'] as Map?)?['Render Scene Enlighten Data'] as Map?;
     if (e == null) continue;

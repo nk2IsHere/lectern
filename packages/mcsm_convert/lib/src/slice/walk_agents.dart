@@ -78,97 +78,111 @@ extension _WalkHelpers on _Walk {
     String sceneName,
     List<Unresolved> unresolved, {
     String? overlay,
-  }) {
-    final name = a['mAgentName'] as String;
-    final ps = a['mAgentSceneProps'] as MetaPropertySet;
-    String? fileOf(Object? v) {
-      final crc = switch (v) {
-        final MetaHandle h => h.crc,
-        final MetaHandleBase h => h.crc,
-        _ => 0,
-      };
-      return crc == 0 ? null : input.nameOf(crc);
-    }
+  }) => sceneAgent(
+    a,
+    chain,
+    sceneName,
+    input.nameOf,
+    unresolved,
+    overlay: overlay,
+  );
+}
 
-    double finite(Object? v, String what) {
-      if (v is num && v.isFinite) return v.toDouble();
-      unresolved.add(
-        Unresolved(name, 'transform', sceneName, 'non-finite $what'),
-      );
-      return 0;
-    }
-
-    final loc = chain.lookup(ps, 'Scene: Location Info')?.value;
-    final attach = loc is MetaObject
-        ? loc['mAttachmentAgent'] as String?
-        : null;
-    final node = loc is MetaObject ? loc['mAttachmentNode'] : null;
-    final tr = loc is MetaObject ? loc['mInitialLocalTransform'] : null;
-    final rot = tr is MetaObject
-        ? tr['mRot'] as List
-        : const [0.0, 0.0, 0.0, 1.0];
-    final trans = tr is MetaObject
-        ? tr['mTrans'] as List
-        : const [0.0, 0.0, 0.0];
-
-    final meshNames = <String>[
-      ?fileOf(chain.lookup(ps, 'D3D Mesh')?.value),
-      for (final h
-          in (chain.lookup(ps, 'D3D Mesh List')?.value as List? ?? const []))
-        ?fileOf(h),
-    ];
-    final meshes = [
-      for (final m in meshNames)
-        (
-          m,
-          chain.lookup(ps, 'Mesh ${_stem(m)} - Visible')?.value as bool? ??
-              true,
-        ),
-    ];
-    final skeleton = fileOf(chain.lookup(ps, 'Skeleton File')?.value);
-    // The rig is named after the prop that sets the meshes: the list, else the single mesh.
-    final listDef = chain.lookup(ps, 'D3D Mesh List');
-    final oneDef = chain.lookup(ps, 'D3D Mesh');
-    final meshDef = (listDef?.value as List? ?? const []).isNotEmpty
-        ? listDef
-        : fileOf(oneDef?.value) != null
-        ? oneDef
-        : null;
-    final meshProp = meshDef?.definedIn == null
-        ? null
-        : input.nameOf(meshDef!.definedIn!);
-    final props = [
-      for (final p in chain.parentsInOrder(ps)) input.nameOf(p) ?? hex64(p),
-    ];
-    final lower = props.map((p) => p.toLowerCase()).toSet();
-    final kind = name.toLowerCase() == sceneName.toLowerCase()
-        ? AgentKind.scene
-        : skeleton != null && meshes.isNotEmpty
-        ? AgentKind.character
-        : meshes.isNotEmpty
-        ? AgentKind.mesh
-        : lower.contains('module_light.prop')
-        ? AgentKind.light
-        : lower.contains('module_camera.prop')
-        ? AgentKind.camera
-        : AgentKind.other;
-    return SliceAgent(
-      name: name,
-      kind: kind,
-      attachAgent: attach == null || attach.isEmpty ? null : attach,
-      attachNode: node is MetaSymbol ? node.crc : 0,
-      rotation: [for (final (i, v) in rot.indexed) finite(v, 'rotation $i')],
-      translation: [
-        for (final (i, v) in trans.indexed) finite(v, 'translation $i'),
-      ],
-      startVisible:
-          chain.lookup(ps, 'Scene: Start Visibility')?.value as bool? ?? true,
-      meshes: meshes,
-      skeleton: skeleton,
-      meshProp: meshProp,
-      props: props,
-      localProps: ps,
-      scene: overlay,
-    );
+/// The scene agent [a] of [sceneName] with its prop chain resolved through
+/// [chain], file names by [nameOf] (the slicer's walk, and the cook reading
+/// an episode's agents from its records).
+SliceAgent sceneAgent(
+  MetaObject a,
+  PropChain chain,
+  String sceneName,
+  String? Function(int crc) nameOf,
+  List<Unresolved> unresolved, {
+  String? overlay,
+}) {
+  final name = a['mAgentName'] as String;
+  final ps = a['mAgentSceneProps'] as MetaPropertySet;
+  String? fileOf(Object? v) {
+    final crc = switch (v) {
+      final MetaHandle h => h.crc,
+      final MetaHandleBase h => h.crc,
+      _ => 0,
+    };
+    return crc == 0 ? null : nameOf(crc);
   }
+
+  double finite(Object? v, String what) {
+    if (v is num && v.isFinite) return v.toDouble();
+    unresolved.add(
+      Unresolved(name, 'transform', sceneName, 'non-finite $what'),
+    );
+    return 0;
+  }
+
+  final loc = chain.lookup(ps, 'Scene: Location Info')?.value;
+  final attach = loc is MetaObject ? loc['mAttachmentAgent'] as String? : null;
+  final node = loc is MetaObject ? loc['mAttachmentNode'] : null;
+  final tr = loc is MetaObject ? loc['mInitialLocalTransform'] : null;
+  final rot = tr is MetaObject
+      ? tr['mRot'] as List
+      : const [0.0, 0.0, 0.0, 1.0];
+  final trans = tr is MetaObject ? tr['mTrans'] as List : const [0.0, 0.0, 0.0];
+
+  final meshNames = <String>[
+    ?fileOf(chain.lookup(ps, 'D3D Mesh')?.value),
+    for (final h
+        in (chain.lookup(ps, 'D3D Mesh List')?.value as List? ?? const []))
+      ?fileOf(h),
+  ];
+  final meshes = [
+    for (final m in meshNames)
+      (
+        m,
+        chain.lookup(ps, 'Mesh ${_stem(m)} - Visible')?.value as bool? ?? true,
+      ),
+  ];
+  final skeleton = fileOf(chain.lookup(ps, 'Skeleton File')?.value);
+  // The rig is named after the prop that sets the meshes: the list, else the single mesh.
+  final listDef = chain.lookup(ps, 'D3D Mesh List');
+  final oneDef = chain.lookup(ps, 'D3D Mesh');
+  final meshDef = (listDef?.value as List? ?? const []).isNotEmpty
+      ? listDef
+      : fileOf(oneDef?.value) != null
+      ? oneDef
+      : null;
+  final meshProp = meshDef?.definedIn == null
+      ? null
+      : nameOf(meshDef!.definedIn!);
+  final props = [
+    for (final p in chain.parentsInOrder(ps)) nameOf(p) ?? hex64(p),
+  ];
+  final lower = props.map((p) => p.toLowerCase()).toSet();
+  final kind = name.toLowerCase() == sceneName.toLowerCase()
+      ? AgentKind.scene
+      : skeleton != null && meshes.isNotEmpty
+      ? AgentKind.character
+      : meshes.isNotEmpty
+      ? AgentKind.mesh
+      : lower.contains('module_light.prop')
+      ? AgentKind.light
+      : lower.contains('module_camera.prop')
+      ? AgentKind.camera
+      : AgentKind.other;
+  return SliceAgent(
+    name: name,
+    kind: kind,
+    attachAgent: attach == null || attach.isEmpty ? null : attach,
+    attachNode: node is MetaSymbol ? node.crc : 0,
+    rotation: [for (final (i, v) in rot.indexed) finite(v, 'rotation $i')],
+    translation: [
+      for (final (i, v) in trans.indexed) finite(v, 'translation $i'),
+    ],
+    startVisible:
+        chain.lookup(ps, 'Scene: Start Visibility')?.value as bool? ?? true,
+    meshes: meshes,
+    skeleton: skeleton,
+    meshProp: meshProp,
+    props: props,
+    localProps: ps,
+    scene: overlay,
+  );
 }
