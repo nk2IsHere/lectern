@@ -1,0 +1,153 @@
+import 'dart:io';
+
+import 'package:mcsm_paths/mcsm_paths.dart';
+
+import '../store/file_link.dart';
+import '../store/store.dart' show Store;
+
+/// One slice taken into the game folder: its season, its name (the episode
+/// folder's) and where it is.
+typedef GameSource = ({String season, String name, String dir});
+
+/// The unit a path belongs to: a folder that goes into one place whole, or
+/// the path itself. An episode's top-level files, scenes, cooked caches
+/// and programs are its own whatever they hold; an audio bank or an
+/// Enlighten scene is read through its folder, so it stays whole wherever
+/// it lands (the one-game-folder spec in docs/superpowers/specs).
+String unitOf(String path) {
+  final parts = path.split('/');
+  if (parts.length == 1) return '<own>';
+  switch (parts.first) {
+    case 'scenes' || 'cooked' || 'shaders':
+      return '<own>';
+    case 'audio' when parts.length > 3 && parts[1] == 'banks':
+      return 'audio/banks/${parts[2]}';
+    case 'enlighten' when parts.length > 2:
+      return 'enlighten/${parts[1]}';
+  }
+  return path;
+}
+
+/// Makes the game folder [game] from [sources]: per season, each unit in
+/// the version most of its episodes hold goes into the season folder, an
+/// episode's own units and its other versions into its folder
+/// (`episodes/<name>/`), and every episode gets `files.txt`, the paths its
+/// slice holds. Files are linked from the slices (APFS clones on macOS).
+/// Returns per season the bytes in the season folder and in the episodes'.
+Future<Map<String, (int, int)>> buildGameFolder(
+  String game,
+  List<GameSource> sources, {
+  void Function(String)? log,
+}) async {
+  final out = <String, (int, int)>{};
+  for (final season in {for (final s in sources) s.season}) {
+    final eps = [
+      for (final s in sources)
+        if (s.season == season) s,
+    ];
+    // Every episode's files with their contents.
+    final files = <String, Map<String, (int, String)>>{};
+    for (final e in eps) {
+      final paths = Store.listFiles(
+        e.dir,
+      ).where((p) => !p.endsWith('/')).toList();
+      final hashes = await Store.hashFiles([
+        for (final p in paths) '${e.dir}/$p',
+      ]);
+      files[e.name] = {
+        for (var i = 0; i < paths.length; i++)
+          paths[i]: (File('${e.dir}/${paths[i]}').lengthSync(), hashes[i]),
+      };
+      log?.call('$season/${e.name}: ${paths.length} files hashed');
+    }
+    // Each unit's version per episode: its files and their contents.
+    final versions = <String, Map<String, List<String>>>{};
+    final unitKey = <String, Map<String, String>>{};
+    for (final e in eps) {
+      final byUnit = <String, List<String>>{};
+      for (final MapEntry(key: p, value: (_, h)) in files[e.name]!.entries) {
+        (byUnit[unitOf(p)] ??= []).add('$p\t$h');
+      }
+      final keys = unitKey[e.name] = {};
+      for (final MapEntry(key: u, value: lines) in byUnit.entries) {
+        if (u == '<own>') continue;
+        final key = (lines..sort()).join('\n');
+        keys[u] = key;
+        (versions[u] ??= {}).putIfAbsent(key, () => []).add(e.name);
+      }
+    }
+    // The season takes each unit's most held version (the first episode's
+    // on a tie).
+    final seasonKey = <String, String>{
+      for (final MapEntry(key: u, value: v) in versions.entries)
+        u:
+            (v.entries.toList()
+                  ..sort((a, b) => b.value.length.compareTo(a.value.length)))
+                .first
+                .key,
+    };
+    final root = '$game/$season';
+    final made = <String>{};
+    void link(String from, String to) {
+      final dir = to.substring(0, to.lastIndexOf('/'));
+      if (made.add(dir)) Directory(dir).createSync(recursive: true);
+      linkFile(from, to);
+    }
+
+    var seasonBytes = 0, ownBytes = 0;
+    final placed = <String>{};
+    for (final e in eps) {
+      final own = '$root/episodes/${e.name}';
+      Directory(own).createSync(recursive: true);
+      final keys = unitKey[e.name]!;
+      for (final MapEntry(key: p, value: (size, _)) in files[e.name]!.entries) {
+        final u = unitOf(p);
+        if (u != '<own>' && keys[u] == seasonKey[u]) {
+          if (placed.add(p)) {
+            link('${e.dir}/$p', '$root/$p');
+            seasonBytes += size;
+          }
+          continue;
+        }
+        link('${e.dir}/$p', '$own/$p');
+        ownBytes += size;
+      }
+      // The slice's empty folders, where the episode's own units hold them.
+      for (final p in Store.listFiles(e.dir)) {
+        if (p.endsWith('/') && unitOf('${p}x') == '<own>') {
+          Directory('$own/$p').createSync(recursive: true);
+        }
+      }
+      final paths = files[e.name]!.keys.toList()..sort();
+      File('$own/files.txt').writeAsStringSync('${paths.join('\n')}\n');
+    }
+    out[season] = (seasonBytes, ownBytes);
+    log?.call(
+      '$season: ${(seasonBytes / 1e9).toStringAsFixed(2)} GB in the season, '
+      '${(ownBytes / 1e9).toStringAsFixed(2)} GB in its episodes',
+    );
+  }
+  return out;
+}
+
+/// The paths of [source] that its episode in the game folder [game] reads
+/// through the lookup ([sliceFile]) with other bytes than the slice's, or
+/// not at all.
+Future<List<String>> checkGameEpisode(String game, GameSource source) async {
+  final episode = '$game/${source.season}/episodes/${source.name}';
+  final paths = Store.listFiles(
+    source.dir,
+  ).where((p) => !p.endsWith('/')).toList();
+  final looked = [for (final p in paths) sliceFile(episode, p)];
+  final missing = <String>[
+    for (var i = 0; i < paths.length; i++)
+      if (!File(looked[i]).existsSync()) paths[i],
+  ];
+  if (missing.isNotEmpty) return missing;
+  final a = await Store.hashFiles([for (final p in paths) '${source.dir}/$p']);
+  final b = await Store.hashFiles(looked);
+  return [
+    for (var i = 0; i < paths.length; i++)
+      if (a[i] != b[i]) paths[i],
+  ];
+}

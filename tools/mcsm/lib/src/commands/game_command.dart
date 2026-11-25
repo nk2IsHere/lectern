@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import '../game/game_folder.dart';
 import '../store/store.dart';
 import '../store/store_parts.dart';
 
@@ -67,7 +68,104 @@ final List<GameSlice> gameSlices = [
   ),
 ];
 
-/// `mcsm game [--check] [--season=…] [--slice=…]`: makes the game tree's
+/// `mcsm game build|check|remake`: the one game folder
+/// (`converted/game/<season>/`, its episodes in `episodes/<name>/`; the
+/// one-game-folder spec in docs/superpowers/specs).
+class GameCommand extends Command<int> {
+  GameCommand(StringSink out, Future<int> Function(List<String>) runSlicer) {
+    addSubcommand(_Build(out));
+    addSubcommand(_CheckFolder(out));
+    addSubcommand(_Remake(out, runSlicer));
+  }
+  @override
+  final name = 'game';
+  @override
+  final description =
+      'The one game folder: build it from slices, check it, remake stale '
+      'episodes.';
+}
+
+/// `build [--season=…]`: the game folder made from the live slices
+/// (`converted/<season>/slices/`), each file linked, not copied.
+class _Build extends Command<int> {
+  _Build(this.out) {
+    argParser
+      ..addOption('season', allowed: ['s1', 's2'])
+      ..addOption('out', help: 'The game folder (default: converted/game).');
+  }
+  final StringSink out;
+  @override
+  final name = 'build';
+  @override
+  final description = 'Make the game folder from the live slices.';
+
+  @override
+  Future<int> run() async {
+    final game = (argResults!['out'] as String?) ?? gameDir();
+    final only = argResults!['season'] as String?;
+    for (final season in ['s1', 's2']) {
+      if (only != null && season != only) continue;
+      if (Directory('$game/$season').existsSync()) {
+        out.writeln('$game/$season exists; remove it first');
+        return 1;
+      }
+    }
+    await buildGameFolder(game, _liveSlices(only), log: out.writeln);
+    return 0;
+  }
+}
+
+/// `check [--season=…] [--slice=…]`: every file of the live slices read
+/// through the game folder's lookup, compared by content.
+class _CheckFolder extends Command<int> {
+  _CheckFolder(this.out) {
+    argParser
+      ..addOption('season', allowed: ['s1', 's2'])
+      ..addOption('slice', help: 'Only this slice.')
+      ..addOption('out', help: 'The game folder (default: converted/game).');
+  }
+  final StringSink out;
+  @override
+  final name = 'check';
+  @override
+  final description =
+      'Compare every file of the live slices with what the game folder reads.';
+
+  @override
+  Future<int> run() async {
+    final game = (argResults!['out'] as String?) ?? gameDir();
+    final only = argResults!['slice'] as String?;
+    var bad = 0;
+    for (final s in _liveSlices(argResults!['season'] as String?)) {
+      if (only != null && s.name != only) continue;
+      final problems = await checkGameEpisode(game, s);
+      problems
+          .take(10)
+          .forEach((p) => out.writeln('${s.season}/${s.name}: $p'));
+      out.writeln(
+        '${s.season}/${s.name}: '
+        '${problems.isEmpty ? 'same' : '${problems.length} differ'}',
+      );
+      if (problems.isNotEmpty) bad++;
+    }
+    return bad == 0 ? 0 : 1;
+  }
+}
+
+/// The live slices of [season] (both when null) with an `episodes` entry
+/// in [gameSlices].
+List<GameSource> _liveSlices(String? season) => [
+  for (final s in gameSlices)
+    if ((season == null || s.season == season) &&
+        Directory(convertedSlice(s.name, season: s.season)).existsSync())
+      (
+        season: s.season,
+        name: s.name,
+        dir: convertedSlice(s.name, season: s.season),
+      ),
+];
+
+/// `remake [--check] [--season=…] [--slice=…]`: makes the game tree's
 /// stale slices from the installs (the player-as-app spec in
 /// docs/superpowers/specs, track D): each slice whose map is missing or
 /// whose parts `store stale` lists is sliced whole into a staging folder,
@@ -75,8 +173,8 @@ final List<GameSlice> gameSlices = [
 /// (`store take`), stamped with the repository's commit. One slice at a
 /// time, each taken whole or not at all, so a stop loses only the slice in
 /// work. `--check` exits 0 when every slice with an install is current.
-class GameCommand extends Command<int> {
-  GameCommand(this.out, this.runSlicer) {
+class _Remake extends Command<int> {
+  _Remake(this.out, this.runSlicer) {
     argParser
       ..addFlag('check', help: 'Only say what is stale (exit 1 when any).')
       ..addFlag(
@@ -99,7 +197,7 @@ class GameCommand extends Command<int> {
   final Future<int> Function(List<String> args) runSlicer;
 
   @override
-  final name = 'game';
+  final name = 'remake';
   @override
   final description =
       "Make the game tree's stale slices from the installs, or --check.";
