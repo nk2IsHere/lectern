@@ -304,7 +304,16 @@ class TtFrameBuilder {
   /// Each agent's sets, bounds and draws as last made, by agent, look frame
   /// and view (tt_agent_draws.dart): a scene's render textures draw it from
   /// other cameras in the same frame.
-  final _agentMemos = <(String, LookFrame, String), _AgentMemo>{};
+  final _agentMemos = <String, HashMap<LookFrame, Map<String, _AgentMemo>>>{};
+
+  /// The agent draws' scratch, refilled for each agent (tt_agent_draws.dart).
+  final _skinnedObjects = KeptSet<LookObject>.identity();
+  final _agentLighting = KeptMap<LookObject, Map<String, Vector4>>.identity();
+  final _agentSolved = KeptMap<LookObject, ObjectLighting>.identity();
+  final _castGroups = KeptSet<String>();
+  final _cullSphere = Sphere.centerRadius(Vector3.zero(), 0);
+  final _toMid = Vector3.zero();
+  var _litScratch = Float32List(256);
 
   /// The label of the view being built (its main pass's).
   String _view = 'main';
@@ -344,14 +353,6 @@ class TtFrameBuilder {
   /// Whether [a] and [b] hold the same bits (−0 is not 0 here: what is
   /// made from them is reused only when it would come out the same).
   static bool _sameBits(Float32List a, Float32List b) => sameFloat32Bits(a, b);
-
-  static bool _sameFloats(Float32List a, Float32List b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
 
   /// Each manifest entry's meshes as its scene loads them (shown or not).
   final _loaded = Expando<Map<String, bool>>();

@@ -25,9 +25,10 @@ extension _TtAgentDraws on TtFrameBuilder {
         ? world
         : world * Matrix4.diagonal3(scale);
     // An unskinned agent whose look, textures and place are last frame's
-    // has last frame's sets and bounds (_AgentMemo).
-    final memoKey = (a.name, frame, _view);
-    final memo = _agentMemos[memoKey];
+    // has last frame's sets and bounds (_AgentMemo), by view, frame and
+    // agent.
+    final memos = _agentMemosOf(frame);
+    final memo = memos[a.name];
     final still =
         memo != null &&
         a.bones == null &&
@@ -44,7 +45,7 @@ extension _TtAgentDraws on TtFrameBuilder {
     final hulls = still ? memo.hulls : <(String, TtMaterial, _Prim, String)>[];
     final setIndex = still ? memo.setIndex : <String, int>{};
     final bounds = still ? memo.bounds : <LookObject, (Vector3, double)>{};
-    final skinnedObjects = <LookObject>{};
+    final skinnedObjects = _skinnedObjects..clear();
     // A skinned agent's meshes are its rig's (the manifest's outputs.rig:
     // one glTF mesh per Telltale mesh, with the rig's skin).
     final rig = switch (frame.entry(a.name)?.json['outputs']) {
@@ -134,9 +135,9 @@ extension _TtAgentDraws on TtFrameBuilder {
         if (rig != null) skinnedObjects.add(o);
       }
     }
-    final lighting = <LookObject, Map<String, Vector4>>{};
+    final lighting = _agentLighting..clear();
     Vector3? lightEnvPoint;
-    final solved = <LookObject, ObjectLighting>{};
+    final solved = _agentSolved..clear();
     for (final MapEntry(key: o, value: (c, r)) in bounds.entries) {
       // 1.1f for a render object with a skinned mesh (LookBinding._bound,
       // formats/telltale/visual/shading.md "The 1.1 radius factor").
@@ -181,24 +182,25 @@ extension _TtAgentDraws on TtFrameBuilder {
     // appends no view to its render-list entry, and its shadow maps hang
     // from the entry alone (formats/telltale/visual/materials.md
     // "Exclude Agents").
-    final inView =
-        !excluded &&
-        bounds.entries.any((e) {
-          final (c, r) = e.value;
-          final grow = skinnedObjects.contains(e.key) ? 1.5 : 1.0;
-          return _frustum.intersectsWithSphere(
-            Sphere.centerRadius(Vector3(c.x, c.y, -c.z), r * grow + 0.01),
-          );
-        });
-    if (!inView &&
-        !_castLights.any(
-          (l) => castsFor(look, l, {
-            for (final (_, tt, _, _, _) in sets)
-              look.groupFor(tt.diffuseTexture),
-          }),
-        )) {
+    var inView = false;
+    if (!excluded) {
+      final sphere = _cullSphere;
+      for (final o in bounds.keys) {
+        final (c, r) = bounds[o]!;
+        final grow = skinnedObjects.contains(o) ? 1.5 : 1.0;
+        sphere
+          ..center.setValues(c.x, c.y, -c.z)
+          ..radius = r * grow + 0.01;
+        if (_frustum.intersectsWithSphere(sphere)) {
+          inView = true;
+          break;
+        }
+      }
+    }
+    if (!inView && !_castsAny(look, sets)) {
       if (a.bones == null && !still) {
-        _agentMemos[memoKey] = _AgentMemo(
+        // alloc: an agent whose sets changed
+        memos[a.name] = _AgentMemo(
           look,
           a.textures,
           List.of(a.world),
@@ -213,22 +215,32 @@ extension _TtAgentDraws on TtFrameBuilder {
     }
     // The agent's view depth for the alpha sort: its bounds' centre (the
     // look's agent mid point), along the camera's forward, over 0–200.
-    final mid = bounds.values.isEmpty
-        ? Vector3(a.position[0], a.position[1], a.position[2])
-        : bounds.values.first.$1;
-    final depth = (Vector3(mid.x, mid.y, -mid.z) - camera.position)
+    final toMid = _toMid;
+    if (bounds.isEmpty) {
+      toMid.setValues(a.position[0], a.position[1], -a.position[2]);
+    } else {
+      final mid = bounds.values.first.$1;
+      toMid.setValues(mid.x, mid.y, -mid.z);
+    }
+    final depth = (toMid..sub(camera.position))
         .dot(camera.forward)
         .clamp(0.0, 200.0);
     final q = ((1 - depth * 0.005) * 4095).floor();
-    // The lighting as packed, to tell whether last frame's draws hold.
-    final lit = Float32List(lighting.length * lightingKeys.length * 4);
+    // The lighting as packed, to tell whether last frame's draws hold:
+    // into the builder's scratch, copied only where it is kept.
+    final litCount = lighting.length * lightingKeys.length * 4;
+    // alloc: once the scratch is outgrown
+    if (_litScratch.length < litCount) _litScratch = Float32List(litCount * 2);
+    final lit = _litScratch;
     var at = 0;
     for (final l in lighting.values) {
-      for (final k in lightingKeys) {
-        lit.setAll(at, l[k]!.storage);
+      for (var ki = 0; ki < lightingKeys.length; ki++) {
+        lit.setRange(at, at + 4, l[lightingKeys[ki]]!.storage);
         at += 4;
       }
     }
+    final sameLit =
+        memo != null && _TtAgentKeep._sameLit(memo.lit, lit, litCount);
     final d = still ? memo.draws : null;
     if (d != null &&
         memo!.inView == inView &&
@@ -237,19 +249,20 @@ extension _TtAgentDraws on TtFrameBuilder {
         identical(memo.scene, frame.scene) &&
         memo.exposure == exposure &&
         memo.plane == plane &&
-        memo.size == (width, height) &&
-        (TtFrameBuilder._sameFloats(memo.lit, lit) ||
+        memo.size.$1 == width &&
+        memo.size.$2 == height &&
+        (sameLit ||
             d.params.every(
               (x) => specularOn(x.spec, solved[x.object]!) == x.specOn,
             ))) {
       // The lighting moved alone: each set's block again from its
       // constants and the new lighting, in place.
-      if (!TtFrameBuilder._sameFloats(memo.lit, lit)) {
+      if (!sameLit) {
         for (final x in d.params) {
           x.params.setAll(0, x.base);
           TtFrameBuilder._put(x.params, lighting[x.object]!);
         }
-        memo.lit = lit;
+        memo.lit = _TtAgentKeep._litCopy(lit, litCount);
       }
       // The kept draws bind their blocks by role: this frame's bytes.
       for (final x in d.params) {
@@ -257,7 +270,9 @@ extension _TtAgentDraws on TtFrameBuilder {
         _frameBlocks[st.paramsRole.block] = st.paramsBytes;
         _frameBlocks[st.objectRole.block] = st.objectBytes;
       }
-      d.rtts.forEach(_wantRenderTexture);
+      for (var i = 0; i < d.rtts.length; i++) {
+        _wantRenderTexture(d.rtts[i]);
+      }
       out.addAll(d.out);
       translucent.addAll(d.translucent);
       glowSets.addAll(d.glow);
@@ -566,7 +581,7 @@ extension _TtAgentDraws on TtFrameBuilder {
     // camera).
     final camera0 =
         hulls.isNotEmpty || sets.any((x) => x.$2.localTransform != null);
-    _agentMemos[memoKey] = _AgentMemo(
+    memos[a.name] = _AgentMemo(
       look,
       a.textures,
       List.of(a.world),
@@ -582,7 +597,7 @@ extension _TtAgentDraws on TtFrameBuilder {
       exposure: exposure,
       plane: plane.clone(),
       size: (width, height),
-      lit: lit,
+      lit: _TtAgentKeep._litCopy(lit, litCount),
       draws: camera0
           ? null
           : (
@@ -595,6 +610,46 @@ extension _TtAgentDraws on TtFrameBuilder {
             ),
     );
   }
+}
+
+extension _TtAgentKeep on TtFrameBuilder {
+  /// The agent memos of [frame] in the view being built, by agent name.
+  Map<String, _AgentMemo> _agentMemosOf(LookFrame frame) {
+    // alloc: once per view and frame
+    final byFrame = _agentMemos[_view] ??= HashMap.identity();
+    // alloc: once per view and frame
+    return byFrame[frame] ??= {};
+  }
+
+  /// Whether any light that casts takes [look]'s agent: one of its sets'
+  /// groups in the light's groups ([castsFor]).
+  bool _castsAny(
+    AgentLook look,
+    List<(String, TtMaterial, int, LookObject, _Prim)> sets,
+  ) {
+    if (_castLights.isEmpty) return false;
+    final groups = _castGroups..clear();
+    for (var i = 0; i < sets.length; i++) {
+      groups.add(look.groupFor(sets[i].$2.diffuseTexture));
+    }
+    for (var i = 0; i < _castLights.length; i++) {
+      if (castsFor(look, _castLights[i], groups)) return true;
+    }
+    return false;
+  }
+
+  /// Whether [kept] holds the first [n] floats of [now].
+  static bool _sameLit(Float32List kept, Float32List now, int n) {
+    if (kept.length != n) return false;
+    for (var i = 0; i < n; i++) {
+      if (kept[i] != now[i]) return false;
+    }
+    return true;
+  }
+
+  // alloc-cold: lighting that moved, kept with its draws.
+  static Float32List _litCopy(Float32List lit, int n) =>
+      Float32List.fromList(Float32List.sublistView(lit, 0, n));
 }
 
 extension _TtSetDraws on TtFrameBuilder {
