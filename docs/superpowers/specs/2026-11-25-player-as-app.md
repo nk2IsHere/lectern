@@ -86,10 +86,11 @@ game, and after a slicer change remakes only the stale parts.
     was remade with it and taken in: its two scenes hold the same nodes in another order, the mesh the same bytes.
 - S2's slices won't remake as adds-only: their programs refresh bundled new shards after each effect's last, which
   a whole slice bundles otherwise. Their remake is checked by plan digests and captures instead.
-- The treasure room remade at main (2026-11-25) slices in 3.5 minutes but its shader stage fails ("Null check operator
-  used on a null value"), so the slice has no `shaders/` and its cook stops on `shaders/buffers.glsl`. Its plan
-  digests on the 2026-11-04 route (`runs/20261104-075436`, at 5–45 s) are taken on the live slice
-  (`evidence/onebuilder/s2tr-live.txt`) for the remake to match once the shader stage runs.
+- The treasure room remade at main (2026-11-25, under `dart run`: 23 minutes to slice, 11 to cook; a compiled `mcsm`
+  stopped in the shader stage until `f51ae332`) differs from the live slice of 2026-11-08 throughout: 1,218 meshes,
+  particles, audio and the shaders, and its plan digests on the 2026-11-04 route (`runs/20261104-075436`, 5–45 s;
+  `evidence/onebuilder/s2tr-live.txt`, `s2tr-remake.txt`) all differ. S2's slices take a remake only after captures
+  against Minecraft2.exe say which of those differences are the slicer's fixes.
 
 - A stale part is remade by slicing the whole episode, then taking only what changed: the slicer has no per-part
   entry yet. Per-part slicing is the next speed step once `game` runs.
