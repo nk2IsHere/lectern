@@ -126,7 +126,7 @@ void main() {
     // Includes the Procedural_LookAt axis clips, the clips of the chores
     // the game's Lua names, and the Lua prop-callback, style, remap,
     // crafting and credits clips.
-    expect(clips, 3379);
+    expect(clips, 3381);
     expect(tracks, greaterThan(10000));
   }, skip: skip);
 }
