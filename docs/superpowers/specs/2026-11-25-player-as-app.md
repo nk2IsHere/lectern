@@ -76,14 +76,14 @@ game, and after a slicer change remakes only the stale parts.
 - S1's slices remade at main (2026-11-25, `remake-verify` in the coordinator's folder: slice, cook, compare, take):
   the treehouse and Ep101, 102, 104, 105 and 107 only add (clips, meshes, textures; Ep101 4 meshes and 82 clips) and
   are taken in, stamped; Ep106 and Ep108 follow (below). Ep101's clip audit then names 87 of its 235 gaps runtime-only (agents the game makes while it
-  runs), and its audit test says so. Three were held, each a change of the slicer's to review before it is taken:
+  runs), and its audit test says so. Three were held, each a change of the slicer's to review before it was taken:
   - Ep106 and Ep108 leave out `skM0_idle_creeperStandA` on the bat's skeleton, a binding of the old rule for
     Lua-picked clips (`via lua-agent:skM0_bat.skl`) that `486e2a19d` replaced by the clip's best-covered skeleton: a
     wrong file gone: both remade and taken in, those two files allowed to go.
-  - Ep103 leaves out `obj_TNTSuper`'s mesh: its agent still names `obj_TNTSuper.d3dmesh` visible in Soren's valley and
-    portal room, but the remake's manifest has no asset for the mesh at all, so the scenes lose its node (their other
-    differences are block meshes renumbered). A slicer regression until found otherwise; `6e5a70c30` and
-    `10600363d` (run-time agents) are the first suspects.
+  - Ep103 lost `obj_TNTSuper`'s mesh node in Soren's valley and portal room: the walk reached the mesh first as
+    `obj_TNTsuper` and wrote it under that spelling, while the agent names `obj_TNTSuper.d3dmesh`, and the scene
+    matched the two by case. The manifest now names the file written, matched without case (`67a6d42d`), and Ep103
+    was remade with it and taken in: its two scenes hold the same nodes in another order, the mesh the same bytes.
 - S2's slices won't remake as adds-only: their programs refresh bundled new shards after each effect's last, which
   a whole slice bundles otherwise. Their remake is checked by plan digests and captures instead.
 
