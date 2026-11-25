@@ -73,10 +73,12 @@ game, and after a slicer change remakes only the stale parts.
 
 ## Open
 
-- Ep101 remade at main only adds (82 clips, 4 meshes; every earlier file byte-identical), but today's slicer's clip
-  audit lists runtime-only gaps the episode's audit test doesn't know: Mike's and Jerry's numbered clips and the
-  eyes' additive look clips. The test wants each classified (a rule fixed, or the gap listed with its reason), so
-  Ep101 went back to its earlier tree; the other S1 episodes wait for the same review.
+- S1's slices remade at main (2026-11-25, `remake-verify` in the coordinator's folder: slice, cook, compare, take):
+  the treehouse and Ep101, 102, 104, 105 and 107 only add (clips, meshes, textures; Ep101 4 meshes and 82 clips) and
+  are taken in, stamped. Ep101's clip audit then names 87 of its 235 gaps runtime-only (agents the game makes while it
+  runs), and its audit test says so. Three stay as they were, each a change of the slicer's to review before it is
+  taken: Ep103's remake changes `adv_sorenValley.fscene` and `adv_sorenPortalRoom.fscene` and leaves out
+  `obj_TNTSuper.glb`; Ep106's and Ep108's leave out `skM0_idle_creeperStandA` on the bat's skeleton.
 - S2's slices won't remake as adds-only: their programs refresh bundled new shards after each effect's last, which
   a whole slice bundles otherwise. Their remake is checked by plan digests and captures instead.
 
