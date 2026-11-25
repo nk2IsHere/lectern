@@ -86,6 +86,10 @@ game, and after a slicer change remakes only the stale parts.
     was remade with it and taken in: its two scenes hold the same nodes in another order, the mesh the same bytes.
 - S2's slices won't remake as adds-only: their programs refresh bundled new shards after each effect's last, which
   a whole slice bundles otherwise. Their remake is checked by plan digests and captures instead.
+- The treasure room remade at main (2026-11-25) slices in 3.5 minutes but its shader stage fails ("Null check operator
+  used on a null value"), so the slice has no `shaders/` and its cook stops on `shaders/buffers.glsl`. Its plan
+  digests on the 2026-11-04 route (`runs/20261104-075436`, at 5–45 s) are taken on the live slice
+  (`evidence/onebuilder/s2tr-live.txt`) for the remake to match once the shader stage runs.
 
 - A stale part is remade by slicing the whole episode, then taking only what changed: the slicer has no per-part
   entry yet. Per-part slicing is the next speed step once `game` runs.
