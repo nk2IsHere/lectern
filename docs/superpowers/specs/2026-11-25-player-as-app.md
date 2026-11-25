@@ -58,7 +58,10 @@ game, and after a slicer change remakes only the stale parts.
    no stamps, so every part of them reads stale; each is made current by a remake at main that is checked before it
    is taken: sliced whole into staging, its programs cooked, and taken in only when every file of the live slice comes
    out byte-identical (the remake only adds; its listings `manifest.json`, `symbols.json` and `audit.json` aside).
-   A slice whose files differ stays as it is, with the difference recorded.
+   A slice whose files differ stays as it is, with the difference recorded. The command makes that check itself:
+   it takes a remake in on its own only where it adds, and `--accept-changes` takes one that changes the live slice;
+   `--installs` names the installs' folder for a run from a worktree. Its first whole run remade the treehouse in 78
+   seconds (D1 identical).
 3. **D3, the step.** The player's `prismarine.yaml` gets the `game` step. Checked by `prismarine run` on the Mac with
    the tree current (the step skipped in under a second) and by a targeted change: a touched slicer file of one part
    makes that part of every episode stale, and `mcsm game` remakes it.
