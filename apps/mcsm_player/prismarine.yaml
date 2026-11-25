@@ -7,3 +7,21 @@ assets:
     out: build/snapshot-shadow
     inputs: [tool/build_shadow.dart, ../mcsm_shadow, ../../packages, ../../pubspec.lock]
     exists: [bundle/bin/snapshot_shadow]
+  # mcsm, the tool that makes the game folder, compiled once per change of
+  # its sources (a kernel file: dart starts it in a fraction of a second).
+  mcsm:
+    run: [dart, tool/build_mcsm.dart, '--out={out}']
+    out: build/mcsm-tool
+    inputs: [tool/build_mcsm.dart, ../../tools/mcsm/bin, ../../tools/mcsm/lib, ../../packages/fmod_bank/lib,
+      ../../packages/mcsm_chore/lib, ../../packages/mcsm_convert/lib, ../../packages/mcsm_flow/lib,
+      ../../packages/mcsm_look/lib, ../../packages/mcsm_math/lib, ../../packages/mcsm_particles/lib,
+      ../../packages/mcsm_paths/lib, ../../packages/telltale/lib, ../../pubspec.lock]
+  # The game folder (converted/game/ of the data folder) brought up to date
+  # from the installs (s1/, s2/ beside the repo): a season without a folder
+  # made whole, an episode whose slicer changed made again, cooked records
+  # following their records (docs/superpowers/specs/2026-11-25-player-as-app.md).
+  game:
+    run: [dart, build/mcsm-tool/mcsm.dill, game, update]
+    current: [dart, build/mcsm-tool/mcsm.dill, game, update, --check]
+    out: ../../data
+    out-env: MCSM_DATA

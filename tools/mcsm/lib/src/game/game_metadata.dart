@@ -56,8 +56,14 @@ String metadataText(
   String about, {
   List<String> dependencies = const [],
   List<MadeStep> provenance = const [],
+  String? hold,
 }) {
   final b = StringBuffer('# $about\n');
+  if (hold != null) {
+    b
+      ..writeln('# Why its remakes wait (mcsm game update skips them).')
+      ..writeln('hold: ${jsonEncode(hold)}');
+  }
   if (dependencies.isNotEmpty) {
     b
       ..writeln('# What it sits on, nearest first.')

@@ -6,10 +6,8 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import '../game/game_folder.dart';
 import '../game/game_metadata.dart';
 import '../game/game_remake.dart';
-
-/// One slice of the game tree and how the slicer makes it: the season, the
-/// slice's name, and the arguments of `mcsm slice` after the install.
-typedef GameSlice = ({String season, String name, List<String> args});
+import '../game/game_update.dart';
+import 'game_update_command.dart';
 
 /// The UI and logic scenes the treehouse slice adds (as its reslice records
 /// name them).
@@ -79,6 +77,7 @@ class GameCommand extends Command<int> {
     addSubcommand(_Copy(out));
     addSubcommand(_Take(out));
     addSubcommand(_Tidy(out));
+    addSubcommand(GameUpdateCommand(out, runSlicer));
   }
   @override
   final name = 'game';
@@ -242,67 +241,17 @@ class _Remake extends Command<int> {
     ])).stdout.toString().trim();
     var taken = 0, left = 0;
     for (final (i, s) in todo.indexed) {
-      final episode = '${gameDir()}/${s.name}';
-      final staging = mcsmPath('work/game/${s.season}');
-      final made = '$staging/slices/${s.name}';
-      if (Directory(made).existsSync()) {
-        Directory(made).deleteSync(recursive: true);
-      }
-      out.writeln('progress: ${i + 1}/${todo.length} ${s.name} slicing');
-      if (await runSlicer([
-            'slice',
-            '$installs/${s.season}',
-            ...s.args,
-            '--out=$staging',
-          ]) !=
-          0) {
-        out.writeln('${s.name}: the slice failed; the episode is as it was');
-        return 1;
-      }
-      out.writeln('progress: ${i + 1}/${todo.length} ${s.name} cooking');
-      if (await runSlicer(['cook', made, '--programs']) != 0) {
-        out.writeln('${s.name}: the cook failed; the episode is as it was');
-        return 1;
-      }
-      // The cook's pulled scene data of an S1 slice stays out of the folder
-      // until its arrays shrink (the S1 cook spec, "Open").
-      final pulled = Directory('$made/cooked/pulled');
-      if (pulled.existsSync()) {
-        for (final d in pulled.listSync().whereType<Directory>()) {
-          if (!d.path.endsWith('/shaders')) d.deleteSync(recursive: true);
-        }
-      }
-      // A remake replaces the episode on its own only where it adds: every
-      // file the episode sees comes out the same, but the listings of what
-      // was made. Anything else waits for a look (S2's slices differ from
-      // today's slicer throughout).
-      if (Directory(episode).existsSync() &&
-          !(argResults!['accept-changes'] as bool)) {
-        final changed = await remakeChanges(episode, made);
-        if (changed.isNotEmpty) {
-          changed.take(10).forEach((p) => out.writeln('${s.name}: changes $p'));
-          out.writeln(
-            '${s.name}: ${changed.length} files change; left as it was '
-            '(--accept-changes takes it)',
-          );
-          Directory(made).deleteSync(recursive: true);
-          left++;
-          continue;
-        }
-      }
-      out.writeln(
-        'progress: ${i + 1}/${todo.length} ${s.name} putting in place',
+      final ok = await remakeEpisode(
+        s,
+        game: gameDir(),
+        installs: installs,
+        commit: commit,
+        acceptChanges: argResults!['accept-changes'] as bool,
+        runSlicer: runSlicer,
+        out: out,
+        progress: (w) => out.writeln('progress: ${i + 1}/${todo.length} $w'),
       );
-      await mergeEpisode(episode, made, (
-        at: commit,
-        step:
-            '${DateTime.now().toUtc().toIso8601String().substring(0, 10)}: '
-            'made whole by mcsm game remake (mcsm slice ${s.args.join(' ')}; '
-            'mcsm cook --programs)',
-      ));
-      Directory(made).deleteSync(recursive: true);
-      out.writeln('${s.name}: made at $commit');
-      taken++;
+      ok ? taken++ : left++;
     }
     out.writeln(
       'game: $taken made${left == 0 ? '' : ', $left left as they were'}',

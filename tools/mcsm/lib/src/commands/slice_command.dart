@@ -2,12 +2,12 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:prismarine_shaders/prismarine_shaders.dart';
 
 import '../slice/episode_profile.dart';
 import '../slice/shader_bundle.dart';
 import '../slice/slice_job.dart';
 import '../util.dart';
+import 'impellerc.dart';
 import 'info_command.dart';
 
 class SliceCommand extends Command<int> {
@@ -119,7 +119,7 @@ class SliceCommand extends Command<int> {
     var failed = r.failed;
     if (Directory('${r.dir}/shaders').existsSync() &&
         argResults!['shader-bundle'] as bool) {
-      final imp = findImpellerc(engineRoots: engineRoots(mcsmData()));
+      final imp = mcsmImpellerc();
       if (imp == null) {
         out.writeln(
           "shaders: no patched engine's impellerc (PRISMARINE_IMPELLERC)",

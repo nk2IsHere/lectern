@@ -10,6 +10,7 @@ import 'package:telltale/telltale.dart';
 
 import '../slice/shader_bundle.dart';
 import '../slice/slice_shaders.dart';
+import 'impellerc.dart';
 import 'info_command.dart';
 
 /// `mcsm shaders`: S2's shader packs as a whole (areas/s2.md "How to check it").
@@ -153,7 +154,7 @@ class _Compile extends Command<int> {
   @override
   Future<int> run() async {
     final inst = openInstall(this);
-    final imp = findImpellerc(engineRoots: engineRoots(mcsmData()));
+    final imp = mcsmImpellerc();
     if (imp == null) {
       throw UsageException(
         "no patched engine's impellerc (PRISMARINE_IMPELLERC)",

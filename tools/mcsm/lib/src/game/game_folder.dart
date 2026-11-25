@@ -51,6 +51,7 @@ String unitOf(String path) {
 Future<Map<String, (int, int)>> buildGameFolder(
   String game,
   List<GameSource> sources, {
+  Map<String, List<MadeStep>> provenance = const {},
   void Function(String)? log,
 }) async {
   final out = <String, (int, int)>{};
@@ -140,7 +141,7 @@ Future<Map<String, (int, int)>> buildGameFolder(
         metadataText(
           '${e.name}: an episode of $season.',
           dependencies: [season],
-          provenance: stepsOfResliceRecord(e.dir),
+          provenance: provenance[e.name] ?? stepsOfResliceRecord(e.dir),
         ),
       );
     }

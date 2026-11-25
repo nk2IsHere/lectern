@@ -13,12 +13,17 @@ import 'package:yaml/yaml.dart';
 /// GameApp.exe mounts only the episode's sets, and a season holds every
 /// episode's files. A folder without `metadata.yml` is a slice of its own.
 final class SliceOverlays {
-  SliceOverlays._(this.own, this._layers, this._view);
+  SliceOverlays._(this.own, this._layers, {required bool viewed})
+    : _viewed = viewed;
 
   /// The slice's own folder.
   final String own;
   final List<_Layer> _layers;
-  final _EpisodeView? _view;
+  final bool _viewed;
+
+  /// What the slice holds of its dependencies, read on the first lookup
+  /// that needs it (an episode's asset list is several MB).
+  late final _EpisodeView? _view = _viewed ? _EpisodeView.read(own) : null;
 
   /// The folders of the overlays applied on top, in their order.
   List<String> get mods => [
@@ -55,7 +60,7 @@ final class SliceOverlays {
   // alloc-cold: once per slice.
   static SliceOverlays _read(String s) {
     if (!File('$s/$metadataFile').existsSync()) {
-      return SliceOverlays._(s, [_Layer(s, _Place.own)], null);
+      return SliceOverlays._(s, [_Layer(s, _Place.own)], viewed: false);
     }
     final i = s.lastIndexOf('/');
     final game = i < 0 ? '.' : s.substring(0, i);
@@ -85,7 +90,7 @@ final class SliceOverlays {
     return SliceOverlays._(s, [
       for (final m in onTop) _Layer(m.$3, _Place.onTop),
       ...layers,
-    ], layers.length > 1 ? _EpisodeView.read(s) : null);
+    ], viewed: layers.length > 1);
   }
 
   /// The overlays a `metadata.yml` names under `dependencies:`.

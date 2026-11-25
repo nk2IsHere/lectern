@@ -1,0 +1,171 @@
+import 'dart:io';
+
+import 'package:args/command_runner.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+
+import '../game/game_remake.dart';
+import '../game/game_update.dart';
+import 'game_command.dart' show gameSlices;
+
+/// `update [--check] [--season=…] [--slice=…]`: the game folder brought up
+/// to date from the installs, the player's `game` step (its
+/// prismarine.yaml): a season without a folder made whole, each episode
+/// whose slicer code changed since its `provenance:` made again, and each
+/// episode's cooked records (agents, symbols, branches) cooked again where
+/// missing or older than its records. `--check` prints what is stale and
+/// exits 0 only when nothing is.
+class GameUpdateCommand extends Command<int> {
+  GameUpdateCommand(this.out, this.runSlicer) {
+    argParser
+      ..addFlag('check', help: 'Only say what is stale (exit 1 when any).')
+      ..addFlag(
+        'accept-changes',
+        help: 'Take a remake that changes files the episode has.',
+      )
+      ..addOption('season', allowed: ['s1', 's2'])
+      ..addOption('slice', help: 'Only this episode (`ep101`, …).')
+      ..addOption('repo', help: 'The mcsm checkout (default: found from here).')
+      ..addOption(
+        'installs',
+        help:
+            'The folder with the s1/ and s2/ installs (default: '
+            r'$MCSM_INSTALLS, else the repo).',
+      );
+  }
+  final StringSink out;
+  final Slicer runSlicer;
+  @override
+  final name = 'update';
+  @override
+  final description =
+      'Bring the game folder up to date from the installs, or --check.';
+
+  @override
+  Future<int> run() async {
+    final repo =
+        (argResults!['repo'] as String?) ??
+        mcsmRepo() ??
+        (throw UsageException('not in the mcsm repository', usage));
+    final installs =
+        (argResults!['installs'] as String?) ??
+        Platform.environment['MCSM_INSTALLS'] ??
+        repo;
+    final only = argResults!['slice'] as String?;
+    final game = gameDir();
+    final seasons = [
+      for (final season in ['s1', 's2'])
+        if ((argResults!['season'] == null ||
+                argResults!['season'] == season) &&
+            Directory('$installs/$season').existsSync())
+          season,
+    ];
+    List<GameSlice> slicesOf(String season) => [
+      for (final s in gameSlices)
+        if (s.season == season && (only == null || s.name == only)) s,
+    ];
+    // The plan: seasons to make, episodes to make again, records to cook.
+    final fresh = [
+      for (final season in seasons)
+        if (!File('$game/$season/${SliceOverlays.metadataFile}').existsSync())
+          season,
+    ];
+    final stale = <GameSlice>[];
+    for (final season in seasons) {
+      if (fresh.contains(season)) continue;
+      for (final s in slicesOf(season)) {
+        final why = await episodeStale('$game/${s.name}', repo);
+        if (why.isEmpty) continue;
+        if (holdOf('$game/${s.name}') case final held?) {
+          out.writeln('${s.name}: stale, held ($held)');
+          continue;
+        }
+        stale.add(s);
+        out.writeln(
+          '${s.name}: stale (${why.length == 1 ? why.first : '${why.length} commits'})',
+        );
+      }
+    }
+    // Each season's records walked once.
+    final newest = {
+      for (final season in seasons)
+        if (!fresh.contains(season)) season: seasonNewest(game, season),
+    };
+    Map<String, List<String>> records() => {
+      for (final season in newest.keys)
+        for (final s in slicesOf(season))
+          if (staleRecords('$game/${s.name}', newest[season]!) case final r
+              when r.isNotEmpty)
+            s.name: r,
+    };
+    final cook = records();
+    for (final season in fresh) {
+      out.writeln('$season: no folder yet, to be made from the installs');
+    }
+    cook.forEach((e, r) => out.writeln('$e: cooked ${r.join(', ')} stale'));
+    final todo = fresh.length + stale.length + cook.length;
+    if (argResults!['check'] as bool) {
+      out.writeln(todo == 0 ? 'game: current' : 'game: $todo to do');
+      return todo == 0 ? 0 : 1;
+    }
+    if (todo == 0) {
+      out.writeln('game: current');
+      return 0;
+    }
+    final commit = (await Process.run('git', [
+      '-C',
+      repo,
+      'rev-parse',
+      '--short=8',
+      'HEAD',
+    ])).stdout.toString().trim();
+    var step = 0, failed = 0;
+    void progress(String what) => out.writeln('progress: $step/$todo $what');
+    for (final season in fresh) {
+      step++;
+      if (!await buildSeason(
+        season,
+        slicesOf(season),
+        game: game,
+        installs: installs,
+        commit: commit,
+        runSlicer: runSlicer,
+        out: out,
+        progress: progress,
+      )) {
+        failed++;
+      }
+    }
+    for (final s in stale) {
+      step++;
+      // A remake that changes the episode is left for a look (recorded in
+      // its provenance), not a failure of the update.
+      await remakeEpisode(
+        s,
+        game: game,
+        installs: installs,
+        commit: commit,
+        acceptChanges: argResults!['accept-changes'] as bool,
+        runSlicer: runSlicer,
+        out: out,
+        progress: progress,
+      );
+    }
+    // The records as the folder now stands (a made season or episode has
+    // its agents and symbols cooked, not yet its branches).
+    for (final season in seasons) {
+      final beneath = seasonNewest(game, season);
+      for (final s in slicesOf(season)) {
+        final episode = '$game/${s.name}';
+        if (!Directory(episode).existsSync()) continue;
+        final r = staleRecords(episode, beneath);
+        if (r.isEmpty) continue;
+        progress('${s.name} cooking ${r.join(', ')}');
+        cookRecords(episode, r);
+      }
+    }
+    out.writeln(
+      failed == 0 ? 'game: up to date at $commit' : 'game: $failed not made',
+    );
+    return failed == 0 ? 0 : 1;
+  }
+}

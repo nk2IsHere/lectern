@@ -1,0 +1,60 @@
+import 'dart:io';
+
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_tool/src/game/game_metadata.dart';
+import 'package:mcsm_tool/src/game/game_update.dart';
+import 'package:test/test.dart';
+
+void main() {
+  late Directory tmp;
+  setUp(() => tmp = Directory.systemTemp.createTempSync('game_update'));
+  tearDown(() => tmp.deleteSync(recursive: true));
+
+  void write(String rel, String text) => (File(
+    '${tmp.path}/$rel',
+  )..parent.createSync(recursive: true)).writeAsStringSync(text);
+
+  test("a season's hold holds its episodes' remakes", () {
+    write('game/s2/metadata.yml', 'hold: "captures first"\n');
+    write('game/ep201/metadata.yml', 'dependencies: [s2]\n');
+    write('game/ep201/manifest.json', '{}');
+    expect(holdOf('${tmp.path}/game/ep201'), 's2: captures first');
+  });
+
+  test('a refused remake is a step of the provenance, the hold kept', () {
+    write(
+      'game/ep201/metadata.yml',
+      'hold: "look first"\ndependencies: [s2]\n'
+          'provenance:\n  - at: aaaaaaaa\n    step: "made"\n',
+    );
+    final ep = '${tmp.path}/game/ep201';
+    recordStep(ep, (at: 'bbbbbbbb', step: 'left as it was'));
+    final m = overlayMetadata(ep);
+    expect(lastMade(m), 'bbbbbbbb');
+    expect(m!['hold'], 'look first');
+    expect(SliceOverlays.dependenciesOf(m), ['s2']);
+  });
+
+  test('cooked records are stale when missing or older than the records', () {
+    write('game/s1/metadata.yml', '# the season\n');
+    write('game/ep1/metadata.yml', 'dependencies: [s1]\n');
+    write('game/ep1/manifest.json', '{}');
+    final ep = '${tmp.path}/game/ep1';
+    for (final k in cookedNames) {
+      write('game/ep1/cooked/$k.json', '{}');
+    }
+    final old = DateTime(2020);
+    for (final f in Directory(ep).listSync(recursive: true).whereType<File>()) {
+      if (!f.path.contains('/cooked/')) f.setLastModifiedSync(old);
+    }
+    expect(staleRecords(ep, 0), isEmpty);
+    // A record edited after the cook.
+    write('game/ep1/json/prop/x.prop.json', '{}');
+    expect(staleRecords(ep, 0), cookedNames);
+    // The season's newer than the cook too.
+    expect(
+      staleRecords(ep, DateTime(2100).millisecondsSinceEpoch),
+      cookedNames,
+    );
+  });
+}

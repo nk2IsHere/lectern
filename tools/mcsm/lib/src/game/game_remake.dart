@@ -30,20 +30,45 @@ Future<List<String>> episodeStale(String episode, String repo) async {
   if (meta == null) return const ['missing'];
   final made = lastMade(meta);
   if (made == null) return const ['no commit recorded'];
-  final r = await Process.run('git', [
-    '-C',
-    repo,
-    'log',
-    '--format=%h %s',
-    '$made..HEAD',
-    '--',
-    ...slicerSources,
-  ]);
-  if (r.exitCode != 0) return ['git: ${(r.stderr as String).trim()}'];
-  return [
-    for (final l in (r.stdout as String).split('\n'))
-      if (l.trim().isNotEmpty) l,
-  ];
+  return (await _SlicerHistory.of(repo)).since(made);
+}
+
+/// The checkout's history as far as the slicer goes, read once with two git
+/// calls (the update's check runs on every `prismarine run`): every commit
+/// in order, and those that changed [slicerSources].
+final class _SlicerHistory {
+  _SlicerHistory(this._order, this._touching);
+  final List<String> _order;
+  final List<String> _touching;
+  static final _cache = <String, Future<_SlicerHistory>>{};
+
+  static Future<_SlicerHistory> of(String repo) => _cache[repo] ??= () async {
+    Future<List<String>> lines(List<String> args) async {
+      final r = await Process.run('git', ['-C', repo, ...args]);
+      return [
+        for (final l in (r.stdout as String).split('\n'))
+          if (l.trim().isNotEmpty) l,
+      ];
+    }
+
+    return _SlicerHistory(
+      await lines(['rev-list', 'HEAD']),
+      await lines(['log', '--format=%H %s', 'HEAD', '--', ...slicerSources]),
+    );
+  }();
+
+  /// The slicer's commits after [made] (`<hash> <subject>`, newest first);
+  /// a commit outside this history reads stale.
+  List<String> since(String made) {
+    final at = _order.indexWhere((h) => h.startsWith(made));
+    if (at < 0) return ['$made: not in this checkout\'s history'];
+    final newer = {for (final h in _order.take(at)) h};
+    return [
+      for (final t in _touching)
+        if (newer.contains(t.substring(0, t.indexOf(' '))))
+          t.substring(0, 8) + t.substring(t.indexOf(' ')),
+    ];
+  }
 }
 
 /// The paths [episode] sees whose content [made] (a remade slice) changes
@@ -141,6 +166,7 @@ Future<void> mergeEpisode(String episode, String made, MadeStep step) async {
       '$name: an episode of ${SliceOverlays.dependenciesOf(meta).join(', ')}.',
       dependencies: SliceOverlays.dependenciesOf(meta),
       provenance: [...provenanceOf(meta), step],
+      hold: meta['hold'] as String?,
     ),
   );
   Directory(episode).renameSync(old);

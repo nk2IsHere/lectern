@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
-import 'package:prismarine_shaders/prismarine_shaders.dart';
 
 import '../cook/cook_agents.dart';
 import '../cook/cook_branches.dart';
@@ -11,6 +10,7 @@ import '../cook/cook_scene.dart';
 import '../cook/cook_symbols.dart';
 import '../cook/pulled_tt_program.dart';
 import '../cook/tt_programs.dart';
+import 'impellerc.dart';
 
 /// `mcsm cook <slice> [--scene=<name>] [--out=<dir>] [--force]`: derives
 /// the renderer's cooked cache from an editable slice (the own-renderer
@@ -115,7 +115,7 @@ class CookCommand extends Command<int> {
     final pulledRoot = s1 ? '$dest/pulled' : dest;
     if (argResults!['programs'] == true && s1) {
       final t = Stopwatch()..start();
-      final impellerc = findImpellerc();
+      final impellerc = mcsmImpellerc();
       final repo = _repo();
       final emitted =
           (argResults!['tt-emitted'] as String?) ??
@@ -192,7 +192,7 @@ class CookCommand extends Command<int> {
       }
     } else if (argResults!['programs'] == true) {
       final t = Stopwatch()..start();
-      final impellerc = findImpellerc();
+      final impellerc = mcsmImpellerc();
       final p = await cookPrograms(slice, dest, impellerc: impellerc);
       final r = p.report;
       out.writeln(

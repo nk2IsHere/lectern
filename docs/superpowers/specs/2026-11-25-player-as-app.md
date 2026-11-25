@@ -61,7 +61,9 @@ game, and after a slicer change remakes only the stale episodes.
    it takes a remake in on its own only where it adds, and `--accept-changes` takes one that changes the live slice;
    `--installs` names the installs' folder for a run from a worktree. Its first whole run remade the treehouse in 78
    seconds (D1 identical).
-3. **D3, the step.** The player's `prismarine.yaml` gets the `game` step. Checked by `prismarine run` on the Mac with
+3. **D3, the step.** The player's `prismarine.yaml` gets the `game` step (2026-11-26: `mcsm game update`, after a step
+   `mcsm` that compiles the tool to a kernel file; the update also cooks an episode's agents, symbols and branch table
+   again when their records changed, and skips remakes an overlay's `hold:` holds, S2's for now). Checked by `prismarine run` on the Mac with
    the tree current (the step skipped in under a second) and by a targeted change: a touched slicer file makes every
    episode stale, and `mcsm game remake` remakes them.
 4. **D4, a fresh computer.** On the workstation, in a folder of its own, `prismarine run` with only the installs:
