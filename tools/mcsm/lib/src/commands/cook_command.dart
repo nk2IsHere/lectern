@@ -7,6 +7,7 @@ import 'package:prismarine_shaders/prismarine_shaders.dart';
 import '../cook/cook_branches.dart';
 import '../cook/cook_programs.dart';
 import '../cook/cook_scene.dart';
+import '../cook/cook_symbols.dart';
 import '../cook/pulled_tt_program.dart';
 import '../cook/tt_programs.dart';
 
@@ -41,6 +42,12 @@ class CookCommand extends Command<int> {
             '(docs/formats/port/branches.md).',
       )
       ..addFlag(
+        'symbols',
+        help:
+            "Only cook the names of the episode's symbols into "
+            '<out>/symbols.json.',
+      )
+      ..addFlag(
         'programs',
         help: "Also generate and compile the slice's programs in pulled form.",
       )
@@ -65,18 +72,24 @@ class CookCommand extends Command<int> {
     if (rest.isEmpty) throw UsageException('missing <slice>', usage);
     final slice = rest.first;
     final dest = (argResults!['out'] as String?) ?? '$slice/cooked';
+    // The episode's tables: derived from its own files, cooked alone.
+    final tables =
+        argResults!['branches'] == true || argResults!['symbols'] == true;
     if (argResults!['branches'] == true) {
       final table = branchTable(slice);
-      File('$dest/branches.json')
-        ..parent.createSync(recursive: true)
-        ..writeAsStringSync(const JsonEncoder.withIndent(' ').convert(table));
+      _writeJson('$dest/branches.json', table);
       out.writeln(
         'branches: ${(table['choices'] as List).length} choices, '
         '${(table['conditionals'] as List).length} conditionals on '
         '${(table['keys'] as Map).length} keys -> $dest/branches.json',
       );
-      return 0;
     }
+    if (argResults!['symbols'] == true) {
+      final names = cookSymbols(slice);
+      _writeJson('$dest/symbols.json', names);
+      out.writeln('symbols: ${names.length} named -> $dest/symbols.json');
+    }
+    if (tables) return 0;
     final only = argResults!['scene'] as String?;
     final scenes = [
       for (final f in Directory('$slice/scenes').listSync())
@@ -225,3 +238,7 @@ String _repo() {
   }
   return d.path;
 }
+
+void _writeJson(String path, Object? v) => File(path)
+  ..parent.createSync(recursive: true)
+  ..writeAsStringSync(const JsonEncoder.withIndent(' ').convert(v));

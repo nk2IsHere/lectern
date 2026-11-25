@@ -73,12 +73,17 @@ const _assetKeysDropped = {
 /// format tag, the voice sample counts and the profile's enabled sets (the
 /// resource sets hold them) go. A manifest already in this form comes back
 /// as it is, with an empty report.
+///
+/// The keys of [cooked] the cook makes from the episode's own files
+/// (`symbols`) go too.
 ({Map<String, Object?> manifest, Map<String, Object?> report}) trimManifest(
-  Map<String, Object?> manifest,
-) {
+  Map<String, Object?> manifest, {
+  Set<String> cooked = const {},
+}) {
   final report = <String, Object?>{};
   final out = <String, Object?>{};
   for (final MapEntry(:key, :value) in manifest.entries) {
+    if (cooked.contains(key)) continue;
     switch (key) {
       case 'slice' || 'converter':
         continue;

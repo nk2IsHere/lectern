@@ -52,6 +52,8 @@ void main() {
       'animations/clip.glb',
       'audio/banks/b/bank.json',
       'audio/banks/b/events.json',
+      // The cook's symbol names, beside the slice's files.
+      'cooked/symbols.json',
       'manifest.json',
       'textures/shared.png',
     ]);
@@ -84,7 +86,7 @@ void main() {
     expect(provenanceOf(meta)[1].step, contains('"again"'));
     expect(lastMade(meta), '952d20bf');
     expect(File('$game/ep1/RESLICE_COMMAND.txt').existsSync(), isFalse);
-    expect(slicePaths('$game/ep1'), ['manifest.json']);
+    expect(slicePaths('$game/ep1'), ['cooked/symbols.json', 'manifest.json']);
   });
 
   test("tidy leaves the slicer's report parts to the slice report", () {

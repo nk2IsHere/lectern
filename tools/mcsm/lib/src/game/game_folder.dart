@@ -149,6 +149,10 @@ Future<Map<String, (int, int)>> buildGameFolder(
         "$season: the season's files, each once; its episodes sit on it.",
       ),
     );
+    // Each episode's cooked records, from the season as placed.
+    for (final e in eps) {
+      tidyEpisode('$game/${e.name}');
+    }
     out[season] = (seasonBytes, ownBytes);
     log?.call(
       '$season: ${(seasonBytes / 1e9).toStringAsFixed(2)} GB in the season, '
@@ -197,8 +201,10 @@ Future<List<String>> checkGameEpisode(String game, GameSource source) async {
   final view = {for (final p in slicePaths(episode)) p.toLowerCase()};
   out
     ..addAll([
+      // The cook's records join an episode's cooked/ beside the slice's.
       for (final p in view)
-        if (!want.contains(p)) 'listed, not in the slice: $p',
+        if (!want.contains(p) && !cookedRecords.contains(p))
+          'listed, not in the slice: $p',
     ])
     ..addAll([
       for (final p in want)

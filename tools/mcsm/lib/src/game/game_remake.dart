@@ -49,7 +49,7 @@ Future<List<String>> episodeStale(String episode, String repo) async {
 /// The paths [episode] sees whose content [made] (a remade slice) changes
 /// or lacks, its listings aside: what a remake that only adds leaves alone.
 Future<List<String>> remakeChanges(String episode, String made) async {
-  const listings = {'manifest.json'};
+  const listings = {'manifest.json', ...cookedRecords};
   final sees = slicePaths(episode);
   final old = [
     for (final p in sees)
@@ -143,6 +143,8 @@ Future<void> mergeEpisode(String episode, String made, MadeStep step) async {
   Directory(next).renameSync(episode);
   Directory(old).deleteSync(recursive: true);
   SliceOverlays.forget(episode);
+  // Its cooked records, from the episode as it now stands.
+  tidyEpisode(episode);
 }
 
 /// [episode]'s whole view (every path [slicePaths] lists, from wherever

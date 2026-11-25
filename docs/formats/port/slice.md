@@ -239,7 +239,7 @@ back to them (`sliceRecord` of `mcsm_paths`).
 
 - `resourceSets` (once `resource_sets.json`) is a list, one entry per resource set description: `{name, priority, mode, location, enabled, files}`; `enabled` is true for constant sets and the sets this boot enables, and `files` lists the set's `.lua` and `.prop` files.
 - `engineApi` (once `engine_api.json`) is the sorted list of Lua C function names the exe registers through its static initialisers (the `push name; push fn; push eax; mov ecx, obj; call register` sites).
-- `symbols` (once `symbols.json`) maps each CRC (16 hex digits) found as `$sym` or `$handle` in `json/` and `flows/` to its name, where one is known; files are read in path order, so the key order does not depend on the file system. The player reads `resourceSets` and `engineApi` with the rest of the manifest; `symbols` and `audit` only the tools and the debug info read.
+- `symbols` (once `symbols.json`; in the game folder the cook's `cooked/symbols.json`, from the names the episode's own files hold: `cook_symbols.dart`) maps each CRC (16 hex digits) found as `$sym` or `$handle` in `json/` and `flows/` to its name, where one is known; files are read in path order, so the key order does not depend on the file system. The player reads `resourceSets` and `engineApi` with the rest of the manifest; `symbols` and `audit` only the tools and the debug info read.
 
 ### audit
 
