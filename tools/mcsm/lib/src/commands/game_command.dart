@@ -79,6 +79,12 @@ class GameCommand extends Command<int> {
   GameCommand(this.out, this.runSlicer) {
     argParser
       ..addFlag('check', help: 'Only say what is stale (exit 1 when any).')
+      ..addFlag(
+        'accept-changes',
+        help:
+            'Take a remake whose files differ from the live slice (else '
+            'only one that adds to it).',
+      )
       ..addOption('season', allowed: ['s1', 's2'])
       ..addOption('slice', help: 'Only this slice (`ep101`, …).')
       ..addOption(
@@ -166,6 +172,23 @@ class GameCommand extends Command<int> {
           if (!d.path.endsWith('/shaders')) d.deleteSync(recursive: true);
         }
       }
+      // A remake replaces the live slice on its own only where it adds: every
+      // file the live slice has comes out the same, but the listings of
+      // what was made. Anything else waits for a look (S2's slices differ
+      // from today's slicer throughout).
+      if (File(store.mapPath(ep)).existsSync() &&
+          !(argResults!['accept-changes'] as bool)) {
+        final changed = await _changedFiles(store, ep, made);
+        if (changed.isNotEmpty) {
+          changed.take(10).forEach((p) => out.writeln('$ep: changes $p'));
+          out.writeln(
+            '$ep: ${changed.length} live files change; left as it was '
+            '(--accept-changes takes it)',
+          );
+          Directory(made).deleteSync(recursive: true);
+          continue;
+        }
+      }
       _record(live, made, commit);
       out.writeln('progress: ${i + 1}/${todo.length} $ep taking in');
       await store.add(made, ep);
@@ -181,6 +204,42 @@ class GameCommand extends Command<int> {
     }
     out.writeln('game: ${todo.length} made');
     return 0;
+  }
+
+  /// The listings a remake writes anew whatever it holds.
+  static const _listings = {
+    'RESLICE_COMMAND.txt',
+    'manifest.json',
+    'symbols.json',
+    'audit.json',
+  };
+
+  /// The files of [ep]'s live map that [made] lacks or holds with other
+  /// bytes, its listings aside.
+  static Future<List<String>> _changedFiles(
+    Store store,
+    String ep,
+    String made,
+  ) async {
+    final live = [
+      for (final e in store.readMap(ep))
+        if (e.hash != Store.folder && !_listings.contains(e.path)) e,
+    ];
+    final present = [
+      for (final e in live)
+        if (File('$made/${e.path}').existsSync()) e,
+    ];
+    final hashes = await Store.hashFiles([
+      for (final e in present) '$made/${e.path}',
+    ]);
+    final same = <String>{
+      for (var i = 0; i < present.length; i++)
+        if (hashes[i] == present[i].hash) present[i].path,
+    };
+    return [
+      for (final e in live)
+        if (!same.contains(e.path)) e.path,
+    ];
   }
 
   /// The live slice's reslice record carried into [made], with a line for
