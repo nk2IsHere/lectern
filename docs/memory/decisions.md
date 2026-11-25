@@ -95,6 +95,8 @@ Specs live in `docs/superpowers/specs/`.
   Completing an add at a load-dependent frame, as the exe does, would need routes to record that frame; it is deferred, to be decided with the loading screen's wall clock.
 - **S2 motion blur at the player's frame rate (2026-11-09, the owner).** S2's FX_MotionBlur runs at the player's own step (about 60 fps), so fast pans blur less than in the exe's 1/30 s frames, as the exe's shader does at that rate ([frame](../formats/s2/frame.md) "Which post passes run"); the port does not emulate a 1/30 s blur.
 
+- **S2's remakes are checked against the exe (2026-11-25).** A slice of S2 remade by today's slicer (the game tree's `mcsm game`) replaces its live slice only after capture sets compare remake, live slice and Minecraft2.exe and the remake is at least as close to the exe; the treasure room first, then one episode ([player as app](../superpowers/specs/2026-11-25-player-as-app.md)).
+
 ## Process
 
 - **Main only (2026-10-20).** One long-lived branch; agents branch from it and land by cherry-pick, gate and fast-forward.
