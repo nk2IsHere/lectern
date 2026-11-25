@@ -180,6 +180,12 @@ stated in the landing.
 5. **The player reads the store.** The per-episode slices are retired once the store is checked: every episode's
    manifest resolves the same bytes, D1 and the episode checks pass. No `.prev` copy is kept.
 
+Status (2026-11-25): C1 is done ([survey](../../../research/2026-11-25/store/survey.md): 81.7 GB of slices hold
+56.0 GB of distinct content, and 23,068 paths differ by episode, so the store is addressed by content). C2 to C4 follow
+the [game tree's spec](2026-11-25-game-tree.md): `mcsm store` keeps each content once and an episode's map from its
+paths to contents, an episode's tree is links to the store (APFS clones on macOS), `store take` brings a refreshed
+copy in, and each part carries a stamp that `store stale` reads.
+
 ## Track D, the player as a prismarine app
 
 After tracks B and C, the player gets a `prismarine.yaml`, and one command does everything. Its asset steps make the

@@ -62,7 +62,9 @@ Each fold lands on its own through the gate. Each checks:
    filter, resolve, upscale and display chain's full-screen draws per slot while their programs, targets and
    textures hold, their constant blocks bound by role; the rows written in place into kept storage, the lights,
    maps and casters in kept lists. The plans stay byte-identical (digests, D1) and the release replay measures the
-   allocation per frame.
+   allocation per frame. Done (2026-11-25): the passes are slot passes, the shadow passes fill kept state (0.21 →
+   0.01 MB a frame headless), and every pass of full-screen draws keeps them through `ScreenDrawKeep` (360 of 368
+   draws a frame kept on D1's route).
 4. **The shared parts, one at a time**, each a fold of its own in this order: the camera block, the render scale's
    upscale passes, the screen overlays, the cursor (S1's drawn on the GPU as S2's, from the frame source's
    `GameCursor`), the text, the particles' draws, the views over the shown scene. Each keeps one implementation with
@@ -78,6 +80,12 @@ The generic parts of the result (kept draws, rows, the skinning batch, the targe
 in B5.
 
 ## Open
+
+- Fold 6's world normal. S1's skinned stage takes the world normal and tangent through the inverse transpose of
+  model × skin, and their sign through its determinant. A dispatch that writes skinned positions and normals
+  matches that only where the skin has no non-uniform scale; one that writes the skin matrix per vertex keeps the
+  arithmetic but writes 48 bytes a vertex. The fold measures how many of S1's palettes scale non-uniformly (the
+  rigs' binds and the chores' scale keys) before it picks, and the D1 it takes again says which it is.
 
 - S1's `LookFrame` is an input of the build today. The look pass set takes it from the frame source or keeps it as
   its own state; fold 2 decides by what reads it.

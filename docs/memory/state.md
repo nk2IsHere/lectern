@@ -4,7 +4,7 @@ description: Where mcsm is now, on one page — phase, live data, in flight, nex
 type: project
 ---
 
-# State (2026-11-23)
+# State (2026-11-25)
 
 Rewrite this page when a landing changes what is live or in flight; never append to it.
 
@@ -21,7 +21,8 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - `main` is pushed to origin after every gate.
 - S2's live slices: `$MCSM_DATA/converted/s2/slices/ep201`–`ep205` and the treasure room, native graphics throughout (Xara's house's material native since 2026-11-22); Ep203–205's clips grafted and programs refreshed 2026-11-22. Branch tables in `$MCSM_DATA/converted/s2/branches/ep201–205.json`.
 - S1's live slices in `$MCSM_DATA/converted/s1/slices/` (ep101–ep108, `adv_forestTreehouse`): the overlay files added and programs recooked at 952d20bf (2026-11-23). Each slice's `RESLICE_COMMAND.txt` names its commits; a slice from a main needs a player from that main.
-- D1 reference: `$MCSM_DATA/reference/d1/7b958611/`.
+- Every live slice is a tree made from the store (`$MCSM_DATA/converted/store`, since 2026-11-25): each content once, each episode's map of its paths, its files clones of the store's objects; a reslice or refresh goes through `mcsm store take` ([pipeline](../areas/pipeline.md) "The store").
+- D1 reference: `$MCSM_DATA/reference/d1/4da5d19f/`.
 - Regression corpus: every run has its baseline at 5a2c9fd2, after the exact additive slerp. Agents run no corpus. One big run follows the end of a phase of agents.
 - Engine release: prismarine1 (`third_party/flutter_engine/RELEASE` of the pinned prismarine): mcsm11's patches plus the Dart old-space compaction at switch holds (dart/0003, 0029, flutter_gpu G16 and G17) and the prismarine names of the exports and flutter_gpu (0030, dart/0004). The player compacts at switch holds and writes the heap figures to the run trace on it.
 - CI: paused; the local gate is the only check. The gate starts a short macOS player test, so it waits while the owner plays.
@@ -39,7 +40,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Next (in order)
 
-- prismarine, as in [goals](goals.md) "Prismarine, first after the episodes": a README per package, setup and build docs, GitHub workflows and a Sponza sample, then its first engine release; then production (the slice clean-up and merge, a launcher and common UI, streamed assets), then the later goals.
+- mcsm as a prismarine project ([plan](../superpowers/specs/2026-11-24-prismarine-project-plan.md)): track A is done; track B (one renderer) has S1's cook, its pulled passes and the one builder's folds 1–3b landed, with the shared parts, one class and the skinning in one dispatch next ([spec](../superpowers/specs/2026-11-24-one-builder.md)); track C (one game tree) has its store live with every slice made from it, the slicer's writes going through `mcsm store take`; track D follows.
 - Open items worth a later round, each in its area doc: the scene open's sim ticks (Lua, the autosave's set copies, clip loads), the end-of-episode key art's listing speed, the build isolate's per-light kept slots, S2 overlays on the wall clock (designed in [s2](../areas/s2.md)), Ep205's remaining playtest notes marked open.
 
 ## Open for the owner
