@@ -1,0 +1,75 @@
+# The player as a prismarine app
+
+Status: spec, 2026-11-25. Track D of the [prismarine project plan](2026-11-24-prismarine-project-plan.md), after
+track C's [game tree](2026-11-25-game-tree.md). The coordinator does the work itself.
+
+## Where it starts
+
+- `apps/mcsm_player/prismarine.yaml` names the engine release and the Flutter version, and has one asset step, the
+  snapshot shadow.
+- The game tree is live: every episode is a tree made from the store, each part stamped with the commit that made it
+  (`mcsm store stale`).
+- Making an episode is three commands run by hand: `mcsm slice <install> --episode=… --views` into a staging folder,
+  `mcsm store take`, `mcsm cook --programs`. Each slice's `RESLICE_COMMAND.txt` records them.
+- A prismarine asset step is a command, an output folder and input paths whose bytes make its stamp. The game's
+  inputs are the installs (13 GB for S1, more for S2): hashing them on every `prismarine run` would cost a minute or
+  more, and mcsm already knows per part what is stale.
+
+## The shape
+
+**prismarine, two keys of an asset step**, generic for any app:
+
+- `current: [command]`: run first; exit 0 means the output is current and the step is skipped. A step with it keeps
+  no stamp of its own: its command decides, as mcsm's store does by parts. Without it, the stamp works as today.
+- Progress lines: a line of the step's output that starts `progress: <done>/<total> <what>` is shown as the step's
+  progress on the terminal (one line, rewritten), and in a log as it is. Other output passes through as now.
+- A step that runs for hours must be safe to stop: prismarine runs it again from the start next time, and the step's
+  own command skips what it finished. Nothing more is needed from prismarine.
+
+**mcsm, `mcsm game`**, in `tools/mcsm`:
+
+- `mcsm game [--season=s1|s2] [--episode=…] [--check]`: for each episode whose install is present (the installs as
+  `mcsm_paths` finds them), its parts stale or missing (`store stale`, a missing map), it slices the episode into a
+  staging folder, takes it into the store (`store take` with the commit as stamp) and cooks its programs; one
+  episode at a time, each taken in whole or not at all, so a stop loses at most the episode in work.
+- `--check` exits 0 when every installed episode is current, 1 otherwise, and prints what is stale.
+- It prints `progress:` lines: the episode, then the slicer's own steps.
+
+**The player's `prismarine.yaml`** gets the step:
+
+```yaml
+assets:
+  game:
+    run: [dart, run, mcsm_tool:mcsm, game]
+    current: [dart, run, mcsm_tool:mcsm, game, --check]
+    out: ../../data/converted
+    out-env: MCSM_DATA
+```
+
+so `prismarine run --app=apps/mcsm_player` on a computer with the installs makes the game tree, cooks and starts the
+game, and after a slicer change remakes only the stale parts.
+
+## Steps
+
+1. **D1, prismarine's keys.** `current` and the progress lines in `prismarine_cook` and `prismarine_cli`, with tests,
+   and the cook page of prismarine's docs. Landed through prismarine's gate; mcsm's pin moves to it.
+2. **D2, `mcsm game`.** The command over the store, `--check` first: on today's tree every episode reads current
+   once its parts carry stamps. The slices taken in at the store's start are stamped `unknown`, which `stale` lists;
+   `mcsm game --stamp-current` stamps them with the commit their `RESLICE_COMMAND.txt` names last, once, by hand.
+3. **D3, the step.** The player's `prismarine.yaml` gets the `game` step. Checked by `prismarine run` on the Mac with
+   the tree current (the step skipped in under a second) and by a targeted change: a touched slicer file of one part
+   makes that part of every episode stale, and `mcsm game` remakes it.
+4. **D4, a fresh computer.** On the workstation, in a folder of its own, `prismarine run` with only the installs:
+   the tree is made whole, cooked and the player starts. Its D1 and the S2 digests match the Mac's.
+
+## Checks
+
+- prismarine's gate for D1; mcsm's gate and D1 for D2 and D3.
+- The trees `mcsm game` makes are byte-identical to the live ones for an episode remade with no code change
+  (`store check`, and the maps compared).
+
+## Open
+
+- A stale part is remade by slicing the whole episode, then taking only what changed: the slicer has no per-part
+  entry yet. Per-part slicing is the next speed step once `game` runs.
+- The GUI for the command comes with the launcher of the production goals.
