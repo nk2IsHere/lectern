@@ -97,6 +97,8 @@ Specs live in `docs/superpowers/specs/`.
 
 - **S2's remakes are checked against the exe (2026-11-25).** A slice of S2 remade by today's slicer (the game tree's `mcsm game`) replaces its live slice only after capture sets compare remake, live slice and Minecraft2.exe and the remake is at least as close to the exe; the treasure room first, then one episode ([player as app](../superpowers/specs/2026-11-25-player-as-app.md)).
 
+- **S1's textures are decoded by the GPU (2026-11-25).** S1's BC1 and BC3 textures go to the GPU as stored and are decoded there, as GameApp.exe's were, in place of our CPU decoder's RGBA8; D1 moved by rounding and was taken again ([S1 cook](../superpowers/specs/2026-11-24-s1-cook.md) "Open").
+
 ## Process
 
 - **Main only (2026-10-20).** One long-lived branch; agents branch from it and land by cherry-pick, gate and fast-forward.

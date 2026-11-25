@@ -27,10 +27,11 @@ class CookCommand extends Command<int> {
       ..addOption(
         'array-texels',
         allowed: ['rgba8', 'stored'],
-        defaultsTo: 'rgba8',
+        defaultsTo: 'stored',
         help:
-            "An S1 slice's array texels: decoded to RGBA8 as its PNGs, or "
-            'BC1 and BC3 as stored for the GPU to decode.',
+            "An S1 slice's array texels: BC1 and BC3 as stored for the GPU "
+            'to decode, as the plain path uploads them (the default), or '
+            'every texture decoded to RGBA8 on the CPU.',
       )
       ..addFlag(
         'programs',

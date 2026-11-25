@@ -15,7 +15,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
-import 'package:prismarine_assets/prismarine_assets.dart' show readKtx2;
+import 'package:prismarine_assets/prismarine_assets.dart'
+    show Ktx2Format, readKtx2;
 
 /// The [keep] most recently used values by key (a size), made on demand.
 class SharedBySize<K, V> {
@@ -71,9 +72,13 @@ final _mipFiles = <String, int>{};
 
 /// [path]'s PNG and its [count] shipped mip PNGs uploaded level by level,
 /// in a host-visible RGBA8 texture. A texture with a KTX2 file beside its
-/// PNG uploads that file's texels ([ktx2LevelRgba8]): the image codec reads a
-/// PNG back through premultiplied alpha, which rounds the colour of every
-/// texel whose alpha is under 255; the exe samples the stored texels.
+/// PNG uploads that file's levels instead: BC1 and BC3 as stored, under
+/// their UNORM formats, for the GPU to decode as GameApp.exe's did (S1
+/// samples its textures as stored, never through an sRGB decode; the S1
+/// cook spec, "Open"), the other formats as RGBA8 texels
+/// ([ktx2LevelRgba8]). The image codec reads a PNG
+/// back through premultiplied alpha, which rounds the colour of every texel
+/// whose alpha is under 255; the exe samples the stored texels.
 Future<gpu.Texture> _shippedChain(String path, int count) async {
   final ktx2 = File('${path.substring(0, path.lastIndexOf('.'))}.ktx2');
   if (ktx2.existsSync()) {
@@ -82,6 +87,25 @@ Future<gpu.Texture> _shippedChain(String path, int count) async {
       math.min(count + 1, k.levels.length),
       gpu.Texture.fullMipCount(k.width, k.height),
     );
+    final bc = switch (k.format) {
+      Ktx2Format.bc1 || Ktx2Format.bc1Srgb => gpu.PixelFormat.bc1RGBAUNormInt,
+      Ktx2Format.bc3 || Ktx2Format.bc3Srgb => gpu.PixelFormat.bc3RGBAUNormInt,
+      _ => null,
+    };
+    if (bc != null) {
+      final t = gpu.gpuContext.createTexture(
+        gpu.StorageMode.devicePrivate,
+        k.width,
+        k.height,
+        format: bc,
+        enableRenderTargetUsage: false,
+        mipLevelCount: n,
+      );
+      for (var l = 0; l < n; l++) {
+        t.overwrite(ByteData.sublistView(k.levels[l]), mipLevel: l);
+      }
+      return t;
+    }
     final t = gpu.gpuContext.createTexture(
       gpu.StorageMode.hostVisible,
       k.width,
