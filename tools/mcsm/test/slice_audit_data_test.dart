@@ -63,23 +63,49 @@ void main() {
     // GameApp.exe): an authoring helper, so the chore never plays. The
     // slicer guesses no rig for it; the characters' own chores bind the clip
     // anyway.
+    final runtimeOnly = [
+      for (final g in gaps)
+        if ('${g['reason']}'.contains('runtime-only')) g,
+    ];
     expect(
-      {
-        for (final g in gaps)
-          if ('${g['reason']}'.contains('runtime-only'))
-            '${g['animation']}@${g['agent']}',
-      },
-      {
+      {for (final g in runtimeOnly) '${g['animation']}@${g['agent']}'},
+      containsAll({
         'skM1_minecraftGM_handPointRight.anm@default',
         'ui_action_arrowMoveForward.anm@default',
         'ui_cubeStat_barPercentage.anm@default',
+      }),
+    );
+    // Every other runtime-only gap is a play on an agent that no scene file
+    // holds and the game makes while it runs: the dialogs' lip-sync
+    // speakers (Mike, Jerry), the spawned Endermen and the Lua's props.
+    // The slicer names such an agent runtime-only where it once said "not
+    // in its scene"; the gaps themselves are the same 235.
+    expect(
+      {for (final g in runtimeOnly) '${g['agent']}'},
+      {
+        '',
+        'Default',
+        'default',
+        'Enderman',
+        'Enderman01_episode4',
+        'Enderman02_episode4',
+        'Enderman03_episode4',
+        'Jerry',
+        'Mike',
+        'MinecraftGM',
+        'obj_bookEnchanting',
+        'obj_switchRedstone',
+        'obj_swordA',
+        'obj_swordA_minecraftgm',
+        'obj_tableEnchantingA',
+        'obj_wingsDragon_reubenSpine1',
       },
     );
     // The Lua-named adv_keyArt101's scene holds cam_ui_keyArt101, so its
     // driftSlow clip binds.
     expect(audit['byReason'], {
-      'agent not in its scene': 232,
-      'agent runtime-only': 3,
+      'agent not in its scene': 148,
+      'agent runtime-only': 87,
     });
   }, skip: skip);
 }
