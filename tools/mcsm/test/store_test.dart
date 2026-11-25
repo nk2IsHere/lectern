@@ -100,4 +100,16 @@ void main() {
     expect(stamps['audio']!['commit'], 'unknown');
     expect(partOf('manifest.json'), 'episode');
   });
+
+  test('prune removes only objects no map names', () async {
+    write('a/x.txt', 'one');
+    final store = Store('${tmp.path}/store');
+    await store.add('${tmp.path}/a', 's1/a');
+    write('a/x.txt', 'two');
+    await store.add('${tmp.path}/a', 's1/a');
+    expect(store.prune(), (1, 3));
+    expect(store.prune(dryRun: false), (1, 3));
+    expect(store.prune(), (0, 0));
+    expect(await store.checkObjects(), isEmpty);
+  });
 }

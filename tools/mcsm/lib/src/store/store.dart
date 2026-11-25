@@ -234,6 +234,26 @@ class Store {
     return problems;
   }
 
+  /// The objects no episode's map names (left by a reslice that replaced
+  /// a map), removed unless [dryRun]. Returns their count and bytes.
+  (int, int) prune({bool dryRun = true}) {
+    final named = <String>{
+      for (final ep in episodes())
+        for (final e in readMap(ep))
+          if (e.hash != folder) e.hash,
+    };
+    var count = 0, bytes = 0;
+    final dir = Directory('$root/objects');
+    if (!dir.existsSync()) return (0, 0);
+    for (final f in dir.listSync(recursive: true).whereType<File>()) {
+      if (named.contains(_name(f.path))) continue;
+      count++;
+      bytes += f.lengthSync();
+      if (!dryRun) f.deleteSync();
+    }
+    return (count, bytes);
+  }
+
   /// The store's bytes, and per episode its bytes and the bytes of its
   /// contents no other episode has.
   ({int store, Map<String, (int, int)> episodes}) stats() {

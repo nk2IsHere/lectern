@@ -21,6 +21,7 @@ class StoreCommand extends Command<int> {
     addSubcommand(_Stats(this));
     addSubcommand(_Take(this));
     addSubcommand(_Stale(this));
+    addSubcommand(_Prune(this));
   }
   final StringSink out;
   @override
@@ -255,6 +256,29 @@ class _Stale extends _Sub {
     });
     out.writeln(
       stale.isEmpty ? '$ep: nothing stale' : '$ep: ${stale.length} parts stale',
+    );
+    return 0;
+  }
+}
+
+/// `prune [--apply]`: the objects no map names, listed, and removed with
+/// `--apply`.
+class _Prune extends _Sub {
+  _Prune(super.parentCommand) {
+    argParser.addFlag('apply', help: 'Remove them (else only count them).');
+  }
+  @override
+  final name = 'prune';
+  @override
+  final description = 'Count, or remove, the objects no map names.';
+
+  @override
+  Future<int> run() async {
+    final apply = argResults!['apply'] as bool;
+    final (n, bytes) = store.prune(dryRun: !apply);
+    out.writeln(
+      '${apply ? 'removed' : 'unnamed'}: $n objects, '
+      '${(bytes / 1e9).toStringAsFixed(2)} GB',
     );
     return 0;
   }
