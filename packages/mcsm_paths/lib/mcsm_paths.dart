@@ -10,6 +10,7 @@
 /// mirror (`data/work/…`, inside the repo) all agree.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'src/slice_files.dart';
@@ -137,4 +138,39 @@ String? _fromDotEnv(File f) {
     return v.isEmpty ? null : v;
   }
   return null;
+}
+
+/// The slice report of the episode [slice] (its folder): what the game
+/// folder's manifests leave out of the slicer's record (warnings, the clip
+/// census, the agents' unresolved entries, sound-event references, the
+/// clips' `via` chains), for the tools.
+String sliceReportPath(String slice) {
+  final s = slice.endsWith('/') ? slice.substring(0, slice.length - 1) : slice;
+  return mcsmPath('reports/slices/${s.substring(s.lastIndexOf('/') + 1)}.json');
+}
+
+// alloc-cold: a tool's read, once.
+/// The record [key] of [slice]: its manifest's, or the record file a slice
+/// made before kept beside it ([manifestRecords]), or its slice report's;
+/// `unresolved` joins the manifest's and the report's. Null when none has
+/// it.
+Object? sliceRecord(String slice, String key) {
+  Map? read(String path) {
+    final f = File(path);
+    return f.existsSync() ? jsonDecode(f.readAsStringSync()) as Map : null;
+  }
+
+  final m = read('$slice/manifest.json');
+  final report = read(sliceReportPath(slice));
+  if (key == 'unresolved') {
+    final both = [...?m?[key] as List?, ...?report?[key] as List?];
+    return m?[key] == null && report?[key] == null ? null : both;
+  }
+  if (m?[key] case final v?) return v;
+  for (final MapEntry(key: file, value: k) in manifestRecords.entries) {
+    if (k != key) continue;
+    final f = File(sliceFile(slice, file));
+    if (f.existsSync()) return jsonDecode(f.readAsStringSync());
+  }
+  return report?[key];
 }

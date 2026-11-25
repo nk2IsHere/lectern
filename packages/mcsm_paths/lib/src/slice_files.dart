@@ -310,18 +310,3 @@ const manifestRecords = {
   'symbols.json': 'symbols',
   'audit.json': 'audit',
 };
-
-// alloc-cold: a tool's read, once.
-/// The record [key] (a value of [manifestRecords]) of [slice]: its
-/// manifest's, or the record file a slice made before kept beside it; null
-/// when it has neither.
-Object? sliceRecord(String slice, String key) {
-  final m = File('$slice/manifest.json');
-  if (m.existsSync()) {
-    final v = (jsonDecode(m.readAsStringSync()) as Map)[key];
-    if (v != null) return v;
-  }
-  final file = manifestRecords.entries.firstWhere((e) => e.value == key).key;
-  final f = File(sliceFile(slice, file));
-  return f.existsSync() ? jsonDecode(f.readAsStringSync()) : null;
-}

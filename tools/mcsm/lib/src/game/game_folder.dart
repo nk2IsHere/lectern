@@ -128,10 +128,13 @@ Future<Map<String, (int, int)>> buildGameFolder(
           Directory('$own/$p').createSync(recursive: true);
         }
       }
-      // The manifest holds the slice's records and every file it holds.
+      // The manifest holds the slice's records and every file it holds;
+      // what the folder leaves out goes to the slice report.
+      final manifest = episodeManifest(e.dir, files[e.name]!.keys);
       File('$own/manifest.json')
         ..deleteSync()
-        ..writeAsStringSync(episodeManifest(e.dir, files[e.name]!.keys));
+        ..writeAsStringSync(manifest.text);
+      writeSliceReport(own, manifest.report);
       File('$own/${SliceOverlays.metadataFile}').writeAsStringSync(
         metadataText(
           '${e.name}: an episode of $season.',
@@ -173,7 +176,7 @@ Future<List<String>> checkGameEpisode(String game, GameSource source) async {
   // The manifest is the slice's with its records and the files it didn't
   // record added.
   final wantManifest = File('${source.dir}/manifest.json').existsSync()
-      ? episodeManifest(source.dir, paths)
+      ? episodeManifest(source.dir, paths).text
       : null;
   out.addAll([
     for (var i = 0; i < paths.length; i++)

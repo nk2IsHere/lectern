@@ -1,17 +1,18 @@
-# Branch tables (branches/<episode>.json)
+# Branch tables (cooked/branches.json)
 
 A branch table lists an episode's choices, the logic keys they set, the conditionals that read those keys and the cutscene variants each case plays, and which recorded runs cover which key combination, on the port and on the shipped exe.
-`packages/mcsm_game/tool/branch_table.dart` writes it from a slice and a runs list; the episode check's branches step ([testing](../../areas/testing.md) "The episode check") records its coverage in it, and a later choice-flowchart view is meant to draw from it.
+The cook makes the table from the episode's own files (`mcsm cook <episode> --branches`, `tools/mcsm/lib/src/cook/cook_branches.dart`); `packages/mcsm_game/tool/branch_table.dart` adds a runs list's coverage to it beside the runs' evidence; the episode check's branches step ([testing](../../areas/testing.md) "The episode check") records its coverage there, and a later choice-flowchart view is meant to draw from it.
 
 ## Files
 
-- `$MCSM_DATA/converted/<season>/branches/<slice name>.json` (the tool's default: `<slice>/../../branches/`), one per episode slice; gitignored with the rest of `data/`, as it holds the game's line ids and key names.
+- `<episode>/cooked/branches.json` in the game folder, one per episode (S1's and S2's), derived like the rest of `cooked/`; gitignored with the rest of `data/`, as it holds the game's line ids and key names.
+- With coverage: `$MCSM_DATA/evidence/branches/<episode>.json` (the tool's default `--out`): the cooked table plus `slice` and `coverage`.
 - The runs list (`--runs`) is a JSON array of `{"name", "keys": {<key>: <value>}, "port": <events.jsonl>, "exe": <events.jsonl>?}`: a port run's runtime log (`debug_run.dart`, the player, the episode probe) and, when the exe played the same keys, the S2 harness's event log.
 - JSON with one-space indentation; `format` is 1.
 
 ## Fields
 
-- `slice`: the slice's absolute path.
+- `slice` (with coverage only): the episode's absolute path.
 - `keys`: per logic key that a branching conditional reads, by its name where the slice's Lua or props name it, else by its 16-digit symbol (dialog-only keys are stored hashed): `readBy` (`<dialog>#<conditional node id>`) and `setBy` (`<dialog>#<logic node id>` for every logic node that sets it, `<dialog>#<choices node id>/<option index>` for a choice option whose chain sets it).
   A key set by Lua (`LogicSet`) or carried from an earlier episode's save has an empty `setBy`.
 - `choices`: every choices node, `{dialog, node, options}`; an option is `{index, lineId, requires?, sets, chores, then?}`:

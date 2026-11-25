@@ -52,3 +52,72 @@ void foldSliceRecords(String dir) {
     if (r.existsSync()) r.deleteSync();
   }
 }
+
+/// An asset's keys an episode's manifest leaves out: the clips' `via`
+/// chains (the report keeps them) and the voice sample counts (the audio
+/// files hold them).
+const _assetKeysDropped = {
+  'via',
+  'numSamples',
+  'rate',
+  'channels',
+  'trailingBytes',
+};
+
+/// [manifest] as an episode of the game folder holds it, and what it
+/// leaves for the episode's slice report (the one-game-folder spec in
+/// docs/superpowers/specs, "Applying the verdicts"): the slicer's warnings,
+/// its clip census, the agents' and voice lines' unresolved entries, its
+/// sound-event references (every event repeats `audio/event_symbols.json`)
+/// and the clips' `via` chains go to the report; the slice's name, the
+/// format tag, the voice sample counts and the profile's enabled sets (the
+/// resource sets hold them) go. A manifest already in this form comes back
+/// as it is, with an empty report.
+({Map<String, Object?> manifest, Map<String, Object?> report}) trimManifest(
+  Map<String, Object?> manifest,
+) {
+  final report = <String, Object?>{};
+  final out = <String, Object?>{};
+  for (final MapEntry(:key, :value) in manifest.entries) {
+    switch (key) {
+      case 'slice' || 'converter':
+        continue;
+      case 'warnings' || 'audit' || 'references':
+        report[key] = value;
+        continue;
+      case 'profile' when value is Map:
+        out[key] = {
+          for (final MapEntry(key: k, value: v) in value.entries)
+            if (k != 'enabledSets') k: v,
+        };
+        continue;
+      case 'unresolved' when value is List:
+        final kept = <Object?>[], moved = <Object?>[];
+        for (final u in value) {
+          final kind = u is Map ? u['kind'] : null;
+          (kind == 'agent' || kind == 'voiceLine' ? moved : kept).add(u);
+        }
+        if (moved.isNotEmpty) report['unresolved'] = moved;
+        out[key] = kept;
+        continue;
+      case 'assets' when value is List:
+        final via = <String, Object?>{};
+        out[key] = [
+          for (final a in value.cast<Map>())
+            {
+              for (final MapEntry(key: k, value: v) in a.entries)
+                if (!_assetKeysDropped.contains(k)) k: v,
+            },
+        ];
+        for (final a in value.cast<Map>()) {
+          if (a['via'] case final List v) {
+            via['${a['source']}|${a['kind']}'] = v;
+          }
+        }
+        if (via.isNotEmpty) report['via'] = via;
+        continue;
+    }
+    out[key] = value;
+  }
+  return (manifest: out, report: report);
+}

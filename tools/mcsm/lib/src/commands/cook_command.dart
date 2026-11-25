@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:prismarine_shaders/prismarine_shaders.dart';
 
+import '../cook/cook_branches.dart';
 import '../cook/cook_programs.dart';
 import '../cook/cook_scene.dart';
 import '../cook/pulled_tt_program.dart';
@@ -34,6 +35,12 @@ class CookCommand extends Command<int> {
             'every texture decoded to RGBA8 on the CPU.',
       )
       ..addFlag(
+        'branches',
+        help:
+            "Only cook the episode's branch table into <out>/branches.json "
+            '(docs/formats/port/branches.md).',
+      )
+      ..addFlag(
         'programs',
         help: "Also generate and compile the slice's programs in pulled form.",
       )
@@ -58,6 +65,18 @@ class CookCommand extends Command<int> {
     if (rest.isEmpty) throw UsageException('missing <slice>', usage);
     final slice = rest.first;
     final dest = (argResults!['out'] as String?) ?? '$slice/cooked';
+    if (argResults!['branches'] == true) {
+      final table = branchTable(slice);
+      File('$dest/branches.json')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(const JsonEncoder.withIndent(' ').convert(table));
+      out.writeln(
+        'branches: ${(table['choices'] as List).length} choices, '
+        '${(table['conditionals'] as List).length} conditionals on '
+        '${(table['keys'] as Map).length} keys -> $dest/branches.json',
+      );
+      return 0;
+    }
     final only = argResults!['scene'] as String?;
     final scenes = [
       for (final f in Directory('$slice/scenes').listSync())

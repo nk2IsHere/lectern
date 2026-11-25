@@ -124,12 +124,13 @@ Future<void> mergeEpisode(String episode, String made, MadeStep step) async {
     final dir = to.substring(0, to.lastIndexOf('/'));
     if (dirs.add(dir)) Directory(dir).createSync(recursive: true);
     if (p == 'manifest.json' && manifest != null) {
-      File(to).writeAsStringSync(manifest);
+      File(to).writeAsStringSync(manifest.text);
     } else {
       linkFile('$made/$p', to);
     }
   }
   Directory(next).createSync(recursive: true);
+  if (manifest != null) writeSliceReport(episode, manifest.report);
   final name = episode.substring(episode.lastIndexOf('/') + 1);
   File('$next/${SliceOverlays.metadataFile}').writeAsStringSync(
     metadataText(

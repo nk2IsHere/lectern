@@ -56,7 +56,9 @@ extension _AudioStep on EpisodeCheck {
       used.putIfAbsent(path, () => {}).add(from);
     }
 
-    for (final r in (manifest['references'] as List).cast<Map>()) {
+    for (final r
+        in (sliceRecord(slice, 'references') as List? ?? const [])
+            .cast<Map>()) {
       if (r['event'] case final String e) use(e, '${r['from']}');
     }
     final sym = RegExp(r'"\$sym": "([0-9a-f]{16})"');

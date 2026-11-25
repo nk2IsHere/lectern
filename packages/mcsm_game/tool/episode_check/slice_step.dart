@@ -8,7 +8,8 @@ extension _SliceStep on EpisodeCheck {
     for (final a in assets) {
       byStatus.update('${a['status']}', (n) => n + 1, ifAbsent: () => 1);
     }
-    final unresolved = (manifest['unresolved'] as List).cast<Map>();
+    final unresolved = (sliceRecord(slice, 'unresolved') as List? ?? const [])
+        .cast<Map>();
     final byReason = <String, int>{};
     for (final u in unresolved) {
       final r = '${u['reason']}'.startsWith('not in scene ')
@@ -21,7 +22,9 @@ extension _SliceStep on EpisodeCheck {
       for (final a in assets)
         if (a['status'] != 'converted') '${a['source']} (${a['status']})',
     ];
-    final warnings = [for (final w in manifest['warnings'] as List) '$w'];
+    final warnings = [
+      for (final w in sliceRecord(slice, 'warnings') as List? ?? const []) '$w',
+    ];
     // Files the Lua and the dialogs name by string ("x.chore",
     // "adv_y.wbox"): the slicer must collect them, or the game finds
     // nothing at run time.

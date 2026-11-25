@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -84,6 +85,45 @@ void main() {
     expect(lastMade(meta), '952d20bf');
     expect(File('$game/ep1/RESLICE_COMMAND.txt').existsSync(), isFalse);
     expect(slicePaths('$game/ep1'), ['manifest.json']);
+  });
+
+  test("tidy leaves the slicer's report parts to the slice report", () {
+    write(
+      'game/ep1/manifest.json',
+      '{"slice": "ep1", "converter": "3g-r2", "profile": {"episodeSet": "M", '
+          '"enabledSets": ["a"]}, "warnings": ["w"], "agents": [], '
+          '"assets": [{"source": "x.anm", "kind": "animation", "outputs": '
+          '["animations/s/x.glb"], "via": ["chore:c"]}, {"source": "v.wav", '
+          '"kind": "voice", "outputs": ["audio/voice/v.mp3"], "numSamples": 9}], '
+          '"references": [{"ref": "aa", "event": "event:/e"}], "unresolved": '
+          '[{"ref": "Bob", "kind": "agent"}, {"ref": "y.anm", "kind": '
+          '"animation"}]}',
+    );
+    write('game/ep1/audit.json', '{"count": 0}');
+    final ep1 = '${tmp.path}/game/ep1';
+    final reportAt = '${tmp.path}/reports/ep1.json';
+    expect(tidyEpisode(ep1, reportTo: reportAt), isNotNull);
+    final m = jsonDecode(File('$ep1/manifest.json').readAsStringSync()) as Map;
+    expect(m.keys, ['profile', 'agents', 'assets', 'unresolved']);
+    expect(m['profile'], {'episodeSet': 'M'});
+    expect((m['assets'] as List).map((a) => (a as Map).keys.toSet()), [
+      {'source', 'kind', 'outputs'},
+      {'source', 'kind', 'outputs'},
+    ]);
+    expect(m['unresolved'], [
+      {'ref': 'y.anm', 'kind': 'animation'},
+    ]);
+    expect(File('$ep1/audit.json').existsSync(), isFalse);
+    final report = jsonDecode(File(reportAt).readAsStringSync()) as Map;
+    expect(report.keys.toSet(), {
+      'warnings',
+      'audit',
+      'references',
+      'unresolved',
+      'via',
+    });
+    // In form, it stays as it is.
+    expect(tidyEpisode(ep1, reportTo: reportAt), isNull);
   });
 
   test('a file and its sidecars stay together', () async {

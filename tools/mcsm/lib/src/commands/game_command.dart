@@ -68,7 +68,7 @@ final List<GameSlice> gameSlices = [
   ),
 ];
 
-/// `mcsm game build|check|remake|copy|take`: the one game folder
+/// `mcsm game build|check|remake|copy|take|tidy`: the one game folder
 /// (`converted/game/`, its seasons, episodes and mods side by side as
 /// overlays; the one-game-folder spec in docs/superpowers/specs).
 class GameCommand extends Command<int> {
@@ -78,6 +78,7 @@ class GameCommand extends Command<int> {
     addSubcommand(_Remake(out, runSlicer));
     addSubcommand(_Copy(out));
     addSubcommand(_Take(out));
+    addSubcommand(_Tidy(out));
   }
   @override
   final name = 'game';
@@ -376,6 +377,39 @@ class _Take extends Command<int> {
           '${argResults!['step']}',
     ));
     out.writeln('$name: taken from $dir');
+    return 0;
+  }
+}
+
+/// `tidy`: every episode's manifest of the game folder brought to the
+/// folder's form in place (the records folded in, the slicer's report
+/// parts moved to its slice report), as `build` and `take` write it.
+class _Tidy extends Command<int> {
+  _Tidy(this.out);
+  final StringSink out;
+  @override
+  final name = 'tidy';
+  @override
+  final description = "Bring the game folder's manifests to its form.";
+
+  @override
+  Future<int> run() async {
+    final game = Directory(gameDir());
+    for (final d
+        in game.listSync().whereType<Directory>().toList()
+          ..sort((a, b) => a.path.compareTo(b.path))) {
+      if (!SliceOverlays.playable(d.path)) continue;
+      final name = d.path.substring(d.path.lastIndexOf('/') + 1);
+      switch (tidyEpisode(d.path)) {
+        case (final before, final after):
+          out.writeln(
+            '$name: ${(before / 1e6).toStringAsFixed(1)} MB -> '
+            '${(after / 1e6).toStringAsFixed(1)} MB',
+          );
+        case null:
+          out.writeln('$name: in form');
+      }
+    }
     return 0;
   }
 }

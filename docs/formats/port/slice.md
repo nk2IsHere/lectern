@@ -257,7 +257,11 @@ back to them (`sliceRecord` of `mcsm_paths`).
 ## In the game folder
 
 - An episode of the game folder (`converted/game/<name>/`) holds the files above that differ from its season's, plus
-  `metadata.yml` (its dependencies and how it was made); the [pipeline](../../areas/pipeline.md) "The game folder" has the layout.
+  `metadata.yml` (its dependencies and how it was made). Its manifest is trimmed (`trimManifest`): no `slice`,
+  `converter`, `references` (the strings bank's `audio/event_symbols.json` holds every event; `eventPath` reads it),
+  clips' `via`, voice sample counts or `profile.enabledSets`; the slicer's `warnings`, `audit`, `references`, the
+  clips' `via` and the agents' and voice lines' `unresolved` entries are the episode's slice report,
+  `$MCSM_DATA/reports/slices/<name>.json`, which the tools read through `sliceRecord`; the [pipeline](../../areas/pipeline.md) "The game folder" has the layout.
 - A slice made by the episode check (`--reslice=<root>`) carries no record of its making; the check reports the
   `mcsm game take <slice> --episode=… --at=<commit> --step=…` that adds it to the episode's `provenance:`.
 

@@ -79,12 +79,16 @@ String metadataText(
   return b.toString();
 }
 
-/// The text of the slice [slice]'s manifest as its episode in the game
-/// folder holds it: its record files folded in (manifestRecords), and the
-/// files of [paths] it doesn't record added as one asset (`kind: added`).
+/// The slice [slice]'s manifest as its episode in the game folder holds it
+/// (text), and what it leaves for the episode's slice report: its record
+/// files folded in (manifestRecords), the files of [paths] it doesn't
+/// record added as one asset (`kind: added`), and trimmed ([trimManifest]).
 /// A graft or a refresh writes files the slicer's record lacks; the game
 /// folder lists an episode's files from that record.
-String episodeManifest(String slice, Iterable<String> paths) {
+({String text, Map<String, Object?> report}) episodeManifest(
+  String slice,
+  Iterable<String> paths,
+) {
   final m = foldManifestRecords(
     jsonDecode(File('$slice/manifest.json').readAsStringSync())
         as Map<String, Object?>,
@@ -107,7 +111,62 @@ String episodeManifest(String slice, Iterable<String> paths) {
       'status': 'converted',
     });
   }
-  return const JsonEncoder.withIndent(' ').convert(m);
+  final t = trimManifest(m);
+  return (
+    text: const JsonEncoder.withIndent(' ').convert(t.manifest),
+    report: t.report,
+  );
+}
+
+/// Writes [report] as the slice report of the episode [episode] (a folder
+/// of the game folder), over the keys an earlier report had; at [to], or
+/// where the tools read it ([sliceReportPath]).
+void writeSliceReport(
+  String episode,
+  Map<String, Object?> report, {
+  String? to,
+}) {
+  if (report.isEmpty) return;
+  final f = File(to ?? sliceReportPath(episode));
+  final old = f.existsSync()
+      ? jsonDecode(f.readAsStringSync()) as Map<String, Object?>
+      : <String, Object?>{};
+  f
+    ..parent.createSync(recursive: true)
+    ..writeAsStringSync(
+      const JsonEncoder.withIndent(' ').convert({...old, ...report}),
+    );
+}
+
+/// Brings the episode [episode]'s manifest to the game folder's form in
+/// place ([foldManifestRecords], [trimManifest]), its report at
+/// [reportTo] (default: where the tools read it); returns the manifest's
+/// bytes before and after, or null when it was in that form already.
+(int, int)? tidyEpisode(String episode, {String? reportTo}) {
+  final f = File('$episode/manifest.json');
+  if (!f.existsSync()) return null;
+  final before = f.lengthSync();
+  final t = trimManifest(
+    foldManifestRecords(
+      jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+      episode,
+    ),
+  );
+  if (t.report.isEmpty &&
+      !manifestRecords.keys.any((r) => File('$episode/$r').existsSync())) {
+    return null;
+  }
+  writeSliceReport(episode, t.report, to: reportTo);
+  final text = const JsonEncoder.withIndent(' ').convert(t.manifest);
+  // A new file, not written through: the manifest may be a clone or link.
+  f
+    ..deleteSync()
+    ..writeAsStringSync(text);
+  for (final r in manifestRecords.keys) {
+    if (File('$episode/$r').existsSync()) File('$episode/$r').deleteSync();
+  }
+  SliceOverlays.forget(episode);
+  return (before, text.length);
 }
 
 /// The files of a slice that don't go into its episode's folder: its old

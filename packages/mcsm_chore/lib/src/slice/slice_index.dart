@@ -671,8 +671,21 @@ class SliceIndex {
     return null;
   }
 
-  /// The FMOD event path of a SoundEventData/Snapshot resource name.
-  String? eventPath(String nameCrc) => _events[nameCrc];
+  /// The FMOD event path of a SoundEventData/Snapshot resource name: the
+  /// manifest's references where a slice still has them, else the strings
+  /// bank's table (`audio/event_symbols.json`, which holds every one).
+  String? eventPath(String nameCrc) =>
+      _events[nameCrc] ?? _eventSymbols[nameCrc.toLowerCase()];
+
+  late final Map<String, String> _eventSymbols = () {
+    final f = File(sliceFile(root, 'audio/event_symbols.json'));
+    if (!f.existsSync()) return const <String, String>{};
+    return {
+      for (final MapEntry(:key, :value)
+          in (jsonDecode(f.readAsStringSync()) as Map).entries)
+        '$key'.toLowerCase(): '$value',
+    };
+  }();
 
   /// A voice recording's file name in `audio/voice/` for its stem: S1's
   /// slices hold `<stem>.mp3`, S2's (whose voice bank remuxes to Ogg)

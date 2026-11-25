@@ -1,7 +1,6 @@
 @Tags(['gamedata'])
 library;
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -11,10 +10,6 @@ import 'package:test/test.dart';
 final episodePath =
     Platform.environment['MCSM_EP101_SLICE'] ??
     convertedSlice('ep101', season: 's1');
-
-Map<String, Object?> _json(String rel) =>
-    jsonDecode(File('$episodePath/$rel').readAsStringSync())
-        as Map<String, Object?>;
 
 void main() {
   final skip = sliceRecord(episodePath, 'audit') != null
@@ -36,7 +31,7 @@ void main() {
         );
       }
     }
-    final unresolved = (_json('manifest.json')['unresolved'] as List)
+    final unresolved = (sliceRecord(episodePath, 'unresolved')! as List)
         .cast<Map>()
         .where(
           (u) =>

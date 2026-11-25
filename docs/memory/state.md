@@ -20,7 +20,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - `main` is pushed to origin after every gate.
 - The game folder `$MCSM_DATA/converted/game/` holds every live episode: the seasons `s1` and `s2` and each episode beside them (`ep101` … `ep108`, `adv_forestTreehouse`, `ep201` … `ep205`, `adv_orderHallTreasureRoom201`), each an overlay with its `metadata.yml`; the player and every tool read it through `sliceFile` ([pipeline](../areas/pipeline.md) "The game folder"). A refresh goes through `mcsm game copy` and `mcsm game take`, a remake through `mcsm game remake`.
-- S2's episodes: Ep201–205 and the treasure room, native graphics throughout (Xara's house's material native since 2026-11-22); Ep203–205's clips grafted and programs refreshed 2026-11-22. Branch tables in `$MCSM_DATA/converted/s2/branches/ep201–205.json`.
+- S2's episodes: Ep201–205 and the treasure room, native graphics throughout (Xara's house's material native since 2026-11-22); Ep203–205's clips grafted and programs refreshed 2026-11-22. Branch tables cooked into each episode's `cooked/branches.json` (S1's too); with the runs' coverage in `$MCSM_DATA/evidence/branches/ep201–205.json`.
 - S1's episodes (ep101–ep108, `adv_forestTreehouse`): remade at main through `mcsm game remake` (2026-11-25). Each episode's `metadata.yml` lists how it was made (`provenance:`, the commit of each step); an episode from a main needs a player from that main.
 - D1 reference: `$MCSM_DATA/reference/d1/7865b992/` (S1's textures decoded by the GPU).
 - Regression corpus: every run has its baseline at 5a2c9fd2, after the exact additive slerp. Agents run no corpus. One big run follows the end of a phase of agents.
