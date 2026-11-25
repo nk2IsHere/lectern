@@ -73,6 +73,13 @@ game, and after a slicer change remakes only the stale parts.
 
 ## Open
 
+- Ep101 remade at main only adds (82 clips, 4 meshes; every earlier file byte-identical), but today's slicer's clip
+  audit lists runtime-only gaps the episode's audit test doesn't know: Mike's and Jerry's numbered clips and the
+  eyes' additive look clips. The test wants each classified (a rule fixed, or the gap listed with its reason), so
+  Ep101 went back to its earlier tree; the other S1 episodes wait for the same review.
+- S2's slices won't remake as adds-only: their programs refresh bundled new shards after each effect's last, which
+  a whole slice bundles otherwise. Their remake is checked by plan digests and captures instead.
+
 - A stale part is remade by slicing the whole episode, then taking only what changed: the slicer has no per-part
   entry yet. Per-part slicing is the next speed step once `game` runs.
 - The GUI for the command comes with the launcher of the production goals.
