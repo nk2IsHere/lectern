@@ -4,6 +4,7 @@ import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../store/store.dart';
+import '../store/store_parts.dart';
 
 /// `mcsm store add|make|check|stats`: the game tree's store, each content
 /// once and an episode's map from its paths to contents
@@ -18,6 +19,8 @@ class StoreCommand extends Command<int> {
     addSubcommand(_Make(this));
     addSubcommand(_Check(this));
     addSubcommand(_Stats(this));
+    addSubcommand(_Take(this));
+    addSubcommand(_Stale(this));
   }
   final StringSink out;
   @override
@@ -25,7 +28,7 @@ class StoreCommand extends Command<int> {
   @override
   final description =
       "The game tree's store: add a slice as an episode, make an episode's "
-      'tree, check, stats.';
+      'tree, take a refreshed copy in, check, stats.';
 
   Store get store =>
       Store((argResults!['store'] as String?) ?? mcsmPath('converted/store'));
@@ -75,6 +78,9 @@ class _Add extends _Sub {
               if (l.trim().isNotEmpty) l.trim(),
           ];
     final (files, added, bytes) = await store.add(rest.first, ep, only: only);
+    if (argResults!['stamp'] case final String c) {
+      store.stamp(ep, c, paths: only);
+    }
     out.writeln(
       '$ep: $files files, $added objects added '
       '(${(bytes / 1e9).toStringAsFixed(2)} GB)',
@@ -166,6 +172,84 @@ class _Stats extends _Sub {
       out.writeln('$ep: ${gb(v.$1)} GB, ${gb(v.$2)} GB its own');
     });
     out.writeln('store: ${gb(s.store)} GB for ${gb(total)} GB of episodes');
+    return 0;
+  }
+}
+
+/// `take <copy> --as=<episode> --replace=<live>`: a refreshed or resliced
+/// copy of an episode (an APFS clone the refresh tools wrote into) taken
+/// in: its contents added, the episode's tree made from the map and put in
+/// [live]'s place, the copy removed.
+class _Take extends _Sub {
+  _Take(super.parentCommand) {
+    argParser
+      ..addOption('as', help: 'The episode, as <season>/<episode>.')
+      ..addOption('replace', help: "The episode's live tree to replace.")
+      ..addOption(
+        'stamp',
+        help:
+            'The commit whose slicer or refresh made the copy: stamps '
+            'every part.',
+      );
+  }
+  @override
+  final name = 'take';
+  @override
+  final description =
+      "Take a refreshed copy in and put the episode's new tree in place.";
+
+  @override
+  Future<int> run() async {
+    final rest = argResults!.rest;
+    final live = argResults!['replace'] as String?;
+    if (rest.length != 1 || live == null) {
+      throw UsageException('take <copy> --as=… --replace=<live>', usage);
+    }
+    final ep = episodeArg('take');
+    final (files, added, bytes) = await store.add(rest.first, ep);
+    if (argResults!['stamp'] case final String c) store.stamp(ep, c);
+    out.writeln(
+      '$ep: $files files, $added objects added '
+      '(${(bytes / 1e9).toStringAsFixed(2)} GB)',
+    );
+    final problems = await store.replace(ep, live);
+    if (problems.isNotEmpty) {
+      problems.take(20).forEach(out.writeln);
+      out.writeln('store take: not replaced');
+      return 1;
+    }
+    Directory(rest.first).deleteSync(recursive: true);
+    out.writeln('store take: $live replaced');
+    return 0;
+  }
+}
+
+/// `stale --as=<episode> [--repo=<dir>]`: the episode's parts whose slicer
+/// code changed since their stamp, with the commits that changed it.
+class _Stale extends _Sub {
+  _Stale(super.parentCommand) {
+    argParser
+      ..addOption('as', help: 'The episode, as <season>/<episode>.')
+      ..addOption('repo', defaultsTo: '.', help: 'The mcsm checkout.');
+  }
+  @override
+  final name = 'stale';
+  @override
+  final description =
+      "List an episode's parts that changes to the slicer made stale.";
+
+  @override
+  Future<int> run() async {
+    final ep = episodeArg('stale');
+    final stale = await store.stale(ep, argResults!['repo'] as String);
+    stale.forEach((part, why) {
+      out.writeln(
+        '$part: ${why.length == 1 ? why.first : '${why.length} commits, ${why.first}'}',
+      );
+    });
+    out.writeln(
+      stale.isEmpty ? '$ep: nothing stale' : '$ep: ${stale.length} parts stale',
+    );
     return 0;
   }
 }

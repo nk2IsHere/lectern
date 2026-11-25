@@ -147,6 +147,29 @@ class Store {
     return counts;
   }
 
+  /// Puts [episode]'s tree in [live]'s place: made beside it from the map,
+  /// checked by paths and sizes (its contents are the objects'), then
+  /// swapped in; the old folder is removed. Returns the problems that kept
+  /// it from being swapped (none: swapped).
+  Future<List<String>> replace(String episode, String live) async {
+    final made = '$live.store-new', old = '$live.store-old';
+    for (final p in [made, old]) {
+      if (FileSystemEntity.typeSync(p) != FileSystemEntityType.notFound) {
+        return ['$p exists'];
+      }
+    }
+    make(episode, made);
+    final problems = await checkTree(episode, made, contents: false);
+    if (problems.isNotEmpty) {
+      Directory(made).deleteSync(recursive: true);
+      return problems;
+    }
+    if (Directory(live).existsSync()) Directory(live).renameSync(old);
+    Directory(made).renameSync(live);
+    if (Directory(old).existsSync()) Directory(old).deleteSync(recursive: true);
+    return const [];
+  }
+
   /// What does not hold in [episode]'s tree [dir]: paths missing, extra or
   /// of another size, and with [contents] another content.
   Future<List<String>> checkTree(

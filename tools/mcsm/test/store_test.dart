@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:mcsm_tool/src/store/store.dart';
+import 'package:mcsm_tool/src/store/store_parts.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -70,5 +71,33 @@ void main() {
     await store.add('${tmp.path}/a', 's1/a', only: ['y.txt']);
     final map = {for (final e in store.readMap('s1/a')) e.path: e.size};
     expect(map, {'x.txt': 3, 'y.txt': 5});
+  });
+
+  test('replace puts a new tree in the live one\'s place', () async {
+    write('live/x.txt', 'one');
+    final store = Store('${tmp.path}/store');
+    await store.add('${tmp.path}/live', 's1/e');
+    write('copy/x.txt', 'two');
+    write('copy/y.txt', 'new');
+    await store.add('${tmp.path}/copy', 's1/e');
+    expect(await store.replace('s1/e', '${tmp.path}/live'), isEmpty);
+    expect(File('${tmp.path}/live/x.txt').readAsStringSync(), 'two');
+    expect(File('${tmp.path}/live/y.txt').readAsStringSync(), 'new');
+    expect(Directory('${tmp.path}/live.store-old').existsSync(), isFalse);
+  });
+
+  test('parts are stamped by the paths an add took', () async {
+    write('a/textures/x.png', 'x');
+    write('a/audio/y.wav', 'y');
+    write('a/manifest.json', '{}');
+    final store = Store('${tmp.path}/store');
+    await store.add('${tmp.path}/a', 's1/a');
+    store.stamp('s1/a', 'unknown');
+    store.stamp('s1/a', 'abc123', paths: ['textures/x.png']);
+    final stamps = store.readStamps('s1/a');
+    expect(stamps.keys, ['audio', 'episode', 'textures']);
+    expect(stamps['textures']!['commit'], 'abc123');
+    expect(stamps['audio']!['commit'], 'unknown');
+    expect(partOf('manifest.json'), 'episode');
   });
 }
