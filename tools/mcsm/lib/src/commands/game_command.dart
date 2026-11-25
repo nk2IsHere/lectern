@@ -142,6 +142,7 @@ class GameCommand extends Command<int> {
       '--short=8',
       'HEAD',
     ])).stdout.toString().trim();
+    var taken = 0, left = 0;
     for (final (i, s) in todo.indexed) {
       final ep = '${s.season}/${s.name}';
       final staging = mcsmPath('work/game/${s.season}');
@@ -188,6 +189,7 @@ class GameCommand extends Command<int> {
             '(--accept-changes takes it)',
           );
           Directory(made).deleteSync(recursive: true);
+          left++;
           continue;
         }
       }
@@ -203,9 +205,12 @@ class GameCommand extends Command<int> {
       }
       Directory(made).deleteSync(recursive: true);
       out.writeln('$ep: made at $commit');
+      taken++;
     }
-    out.writeln('game: ${todo.length} made');
-    return 0;
+    out.writeln(
+      'game: $taken made${left == 0 ? '' : ', $left left as they were'}',
+    );
+    return left == 0 ? 0 : 1;
   }
 
   /// The listings a remake writes anew whatever it holds.
