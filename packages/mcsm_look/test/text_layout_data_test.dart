@@ -19,7 +19,7 @@ final _slice =
 /// which the game doesn't load): line 1
 /// 551 × 0.7 = 385.7 px wide, line 2 308 px; heights 50.4 and 72.
 void main() {
-  final file = File('$_slice/fonts/mojangBitmap_noFilter.json');
+  final file = File(sliceFile(_slice, 'fonts/mojangBitmap_noFilter.json'));
   test('the signpost: lines 385.7 and 308 px; first glyphs at −191.45 and '
       '−152', () {
     final font = TextFont.fromJson(

@@ -1,8 +1,6 @@
-// Resource sets as the boot sees them: the slice's
-// `resource_sets.json` (every description, its mode, priority, location,
-// files, and whether this boot enables it).
-import 'dart:convert';
-import 'dart:io';
+// Resource sets as the boot sees them: the slice manifest's `resourceSets`
+// (every description, its mode, priority, location, files, and whether this
+// boot enables it).
 
 import '../lua/objects.dart';
 
@@ -33,10 +31,9 @@ class ResourceSet {
 }
 
 class ResourceSets {
-  ResourceSets(String slicePath) {
-    final f = File('$slicePath/resource_sets.json');
-    if (!f.existsSync()) return;
-    for (final m in (jsonDecode(f.readAsStringSync()) as List).cast<Map>()) {
+  /// From the slice's resource set descriptions ([SliceIndex.resourceSets]).
+  ResourceSets(List<Object?> descriptions) {
+    for (final m in descriptions.cast<Map>()) {
       final s = ResourceSet(
         m['name'] as String,
         (m['priority'] as num).toInt(),

@@ -13,9 +13,7 @@ extension _CensusStep on EpisodeCheck {
     final call = RegExp(r'(?<![.:\w])([A-Za-z_][A-Za-z0-9_]*)\s*\(');
     final sites = <String, Set<String>>{};
     for (final dir in ['scripts/view', 'flows']) {
-      final d = Directory('$slice/$dir');
-      if (!d.existsSync()) continue;
-      for (final f in d.listSync().whereType<File>()) {
+      for (final f in sliceListing(slice, dir).whereType<File>()) {
         final name = f.uri.pathSegments.last;
         for (final m in call.allMatches(f.readAsStringSync())) {
           if (unbound.contains(m[1])) {

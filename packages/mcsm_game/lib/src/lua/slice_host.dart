@@ -1,9 +1,11 @@
-// The Lua host over a slice: script resources from `scripts/` (an edited
-// `<name>.lua` wins over the shipped `<name>.luac`), output to the log.
+// The Lua host over a slice: script resources from `scripts/` as the slice
+// sees it (an edited `<name>.lua` wins over the shipped `<name>.luac`),
+// output to the log.
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 class SliceLuaHost implements LuaHost {
   /// [time] (`os.time`, `os.date`'s default) and [clock] (`os.clock`)
@@ -13,12 +15,12 @@ class SliceLuaHost implements LuaHost {
     void Function(String)? log,
     int Function()? time,
     double Function()? clock,
-  }) : _dir = Directory('$slicePath/scripts'),
+  }) : _slice = slicePath,
        _log = log ?? ((_) {}),
        _time = time,
        _clockFn = clock;
 
-  final Directory _dir;
+  final String _slice;
   final void Function(String) _log;
   final int Function()? _time;
   final double Function()? _clockFn;
@@ -27,9 +29,8 @@ class SliceLuaHost implements LuaHost {
 
   /// Lower-cased file name → file (resource names are case-insensitive).
   Map<String, File> get _index => _files ??= {
-    if (_dir.existsSync())
-      for (final f in _dir.listSync().whereType<File>())
-        f.uri.pathSegments.last.toLowerCase(): f,
+    for (final f in sliceListing(_slice, 'scripts').whereType<File>())
+      f.uri.pathSegments.last.toLowerCase(): f,
   };
 
   @override

@@ -5,20 +5,20 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
 import 'support/slice.dart';
 
 void main() {
-  final dir = Directory('$slicePath/json/chore');
+  final dir = Directory(sliceFile(slicePath, 'json/chore'));
   final skip = dir.existsSync() ? false : 'no slice at $slicePath';
 
   test('every treehouse chore loads, with typed resources', () {
-    final files = dir
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.chore.json'))
-        .toList();
+    final files = sliceListing(
+      slicePath,
+      'json/chore',
+    ).whereType<File>().where((f) => f.path.endsWith('.chore.json')).toList();
     // Includes the chores the game's Lua names by string (dialog UI timers,
     // chores of later scenes the scripts mention), the pause menu's widget
     // template scenes, ui_struggle/ui_action, the Lua-built families
@@ -64,7 +64,10 @@ void main() {
 
   test('cs_treeHouse_1: 139 resources, 25 agents, 3 lines, 9 sounds', () {
     final c = ChoreData.load(
-      '${dir.path}/env_forestTreehouse_cs_treeHouse_1.chore.json',
+      sliceFile(
+        slicePath,
+        'json/chore/env_forestTreehouse_cs_treeHouse_1.chore.json',
+      ),
     );
     expect(c.resources, hasLength(139));
     expect(c.agents, hasLength(25));
@@ -81,7 +84,7 @@ void main() {
     () {
       final unresolved = <String>[];
       var siblings = 0;
-      for (final f in dir.listSync().whereType<File>()) {
+      for (final f in sliceListing(slicePath, 'json/chore').whereType<File>()) {
         if (!f.path.endsWith('.chore.json')) continue;
         final ChoreData c;
         try {

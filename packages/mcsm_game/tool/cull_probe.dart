@@ -19,6 +19,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 
 String? _opt(List<String> args, String name) {
@@ -79,7 +80,7 @@ void main(List<String> args) {
   );
   final meshes = <String, MeshStreams?>{};
   MeshStreams? mesh(String stem) => meshes.putIfAbsent(stem, () {
-    final f = File('$slice/meshes/$stem.glb');
+    final f = File(sliceFile(slice, 'meshes/$stem.glb'));
     return f.existsSync() ? MeshStreams.parse(f.readAsBytesSync()) : null;
   });
   for (final at in ats) {

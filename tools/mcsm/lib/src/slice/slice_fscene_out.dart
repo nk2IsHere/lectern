@@ -57,6 +57,9 @@ extension _SliceFsceneOut on SliceRun {
       exists: (rel) => File('$dir/$rel').existsSync(),
     );
     write('audit.json', utf8.encode(jsonText(audit)));
+    // The records join the manifest: an episode's folder holds its manifest
+    // and its assets.
+    foldSliceRecords(dir);
     return SliceResult(
       dir,
       assets.length - failed,

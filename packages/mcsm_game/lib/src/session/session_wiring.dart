@@ -5,10 +5,7 @@ part of 'session.dart';
 extension _GameSessionWiring on GameSession {
   void _wire(String slicePath, bool preload) {
     luaHost = SliceLuaHost(slicePath, log: log, time: time, clock: () => clock);
-    final api = File('$slicePath/engine_api.json');
-    engineNames = api.existsSync()
-        ? (jsonDecode(api.readAsStringSync()) as List).cast<String>()
-        : const [];
+    engineNames = slice.engineApi;
     runtime = Runtime(slice, nodes: _SessionNodes(this))
       ..camera.logChanges = false;
     // The season's exe's engine rules.

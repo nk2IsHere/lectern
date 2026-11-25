@@ -1,10 +1,9 @@
 @Tags(['slicedata'])
 library;
 
-import 'dart:io';
-
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
 import 'support/slice.dart';
@@ -49,7 +48,7 @@ void main() {
 
     final mats = <String, TtMaterial>{};
     for (final d in ['meshes', 'rigs']) {
-      for (final f in Directory('$slicePath/$d').listSync()) {
+      for (final f in sliceListing(slicePath, d)) {
         if (f.path.endsWith('.glb')) mats.addAll(TtMaterial.readGlb(f.path));
       }
     }

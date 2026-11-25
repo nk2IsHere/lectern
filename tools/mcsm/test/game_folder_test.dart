@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_tool/src/game/game_folder.dart';
+import 'package:mcsm_tool/src/game/game_metadata.dart';
 import 'package:mcsm_tool/src/game/game_remake.dart';
 import 'package:test/test.dart';
 
@@ -44,6 +45,15 @@ void main() {
     expect(File('$ep3/audio/banks/b/bank.json').readAsStringSync(), 'bank');
     expect(File('$game/ep1/manifest.json').existsSync(), isTrue);
     expect(File('$game/s1/manifest.json').existsSync(), isFalse);
+    // The manifests had no record of the files: the build added one, so
+    // each episode lists its own.
+    expect(slicePaths('$game/ep1'), [
+      'animations/clip.glb',
+      'audio/banks/b/bank.json',
+      'audio/banks/b/events.json',
+      'manifest.json',
+      'textures/shared.png',
+    ]);
     // Every file reads back through the lookup as the slice's.
     for (final s in sources) {
       expect(await checkGameEpisode(game, s), isEmpty, reason: s.name);
@@ -56,7 +66,55 @@ void main() {
     );
   });
 
+  test("a slice's reslice record becomes its episode's made steps", () async {
+    write('slices/ep1/manifest.json', '{}');
+    write(
+      'slices/ep1/RESLICE_COMMAND.txt',
+      'mcsm slice s1 --episode=Minecraft101\n'
+          '# 2026-11-23 (main 952d20bf): programs cooked "again"\n\n'
+          '# overlay graft (fix-s1open 961c1c75)\n',
+    );
+    final game = '${tmp.path}/game';
+    await buildGameFolder(game, [
+      (season: 's1', name: 'ep1', dir: '${tmp.path}/slices/ep1'),
+    ]);
+    final meta = overlayMetadata('$game/ep1');
+    expect(provenanceOf(meta).map((s) => s.at), [null, '952d20bf', null]);
+    expect(provenanceOf(meta)[1].step, contains('"again"'));
+    expect(lastMade(meta), '952d20bf');
+    expect(File('$game/ep1/RESLICE_COMMAND.txt').existsSync(), isFalse);
+    expect(slicePaths('$game/ep1'), ['manifest.json']);
+  });
+
+  test('a file and its sidecars stay together', () async {
+    for (final e in ['ep1', 'ep2', 'ep3']) {
+      write('slices/$e/manifest.json', '{}');
+      write('slices/$e/animations/s/clip.json', 'same sidecar');
+    }
+    write('slices/ep1/animations/s/clip.glb', 'common');
+    write('slices/ep2/animations/s/clip.glb', 'common');
+    write('slices/ep3/animations/s/clip.glb', 'ep3 clip');
+    final game = '${tmp.path}/game';
+    final sources = [
+      for (final e in ['ep1', 'ep2', 'ep3'])
+        (season: 's1', name: e, dir: '${tmp.path}/slices/$e'),
+    ];
+    await buildGameFolder(game, sources);
+    // ep3's clip differs, so its sidecar goes with it, though the same.
+    expect(
+      File('$game/ep3/animations/s/clip.json').readAsStringSync(),
+      'same sidecar',
+    );
+    for (final s in sources) {
+      expect(await checkGameEpisode(game, s), isEmpty, reason: s.name);
+    }
+  });
+
   test('two spellings of one file count as one path', () async {
+    // Each slice has its boot, so none counts as a mod on the others.
+    for (final e in ['ep1', 'ep2', 'ep3']) {
+      write('slices/$e/manifest.json', '{}');
+    }
     write('slices/ep1/json/chore/Idle.chore.json', 'a');
     write('slices/ep2/json/chore/idle.chore.json', 'a');
     write('slices/ep3/json/chore/IDLE.chore.json', 'other');
@@ -87,8 +145,9 @@ void main() {
     write('made/animations/new.glb', 'new clip');
     final made = '${tmp.path}/made';
     expect(await remakeChanges('$game/ep1', made), isEmpty);
-    await mergeEpisode('$game/ep1', made, 'abcd1234');
-    expect(episodeMetadata('$game/ep1')!['made'], 'abcd1234');
+    await mergeEpisode('$game/ep1', made, (at: 'abcd1234', step: 'remade'));
+    expect(lastMade(overlayMetadata('$game/ep1')), 'abcd1234');
+    expect(SliceOverlays.dependenciesOf(overlayMetadata('$game/ep1')), ['s1']);
     // The shared file stays the season's alone; the new one is ep1's.
     expect(File('$game/ep1/textures/shared.png').existsSync(), isFalse);
     expect(

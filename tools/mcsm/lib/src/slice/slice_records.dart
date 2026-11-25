@@ -196,7 +196,13 @@ extension _SliceRecords on SliceRun {
         unluacJar: unluacJar,
       );
       warnings.addAll(r.warnings);
-      return ['scripts/index.json'];
+      // Every file written, so the manifest says all the slice holds (the
+      // game folder lists an episode's files from it).
+      final root = Directory('$dir/scripts');
+      return [
+        for (final f in root.listSync(recursive: true).whereType<File>())
+          'scripts/${f.path.substring(root.path.length + 1).replaceAll(r'\\', '/')}',
+      ]..sort();
     });
     if (exeBytes != null) {
       final exe = exeBytes;

@@ -1,6 +1,5 @@
 // The F1 panel's live info: what the game is doing right now — scenes,
 // playing chores, agents on stage, Lua threads, dialogs, input, movement.
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
@@ -191,7 +190,7 @@ final _symbolFiles = <String, Map<int, String>>{};
 
 /// Symbol names by CRC: every string constant of the slice's Lua scripts
 /// (keys Lua names, e.g. LogicSet's), the named Symbols of its dialog flows
-/// (rule keys), then its `symbols.json`.
+/// (rule keys), then its manifest's `symbols`.
 Map<int, String> _symbols(String root) => _symbolFiles.putIfAbsent(root, () {
   final out = <int, String>{};
   int crcOf(String h) =>
@@ -224,9 +223,8 @@ Map<int, String> _symbols(String root) => _symbolFiles.putIfAbsent(root, () {
       }
     }
   }
-  final f = File(sliceFile(root, 'symbols.json'));
-  if (f.existsSync()) {
-    for (final e in (jsonDecode(f.readAsStringSync()) as Map).entries) {
+  if (sliceRecord(root, 'symbols') case final Map names) {
+    for (final e in names.entries) {
       out[crcOf(e.key as String)] = e.value as String;
     }
   }

@@ -39,6 +39,8 @@ class SliceIndex {
       // the three isolates that index the slice share the file's pages.
       final scan = JsonScan(mappedFile(f));
       scan.members(0, (key, start, end) {
+        // The symbols' names and the clip census are for tools.
+        if (key == 'symbols' || key == 'audit') return;
         if (key != 'agents') {
           m[key] = scan.decode(start, end);
           return;
@@ -50,6 +52,15 @@ class SliceIndex {
     }
     sceneName = m['scene'] as String?;
     episodeSet = (m['profile'] as Map?)?['episodeSet'] as String?;
+    resourceSets =
+        (m['resourceSets'] ?? _recordFile('resource_sets.json')) as List? ??
+        const [];
+    engineApi = [
+      for (final n
+          in (m['engineApi'] ?? _recordFile('engine_api.json')) as List? ??
+              const [])
+        '$n',
+    ];
     season = m['season'] as String? ?? 's1';
     scenes = [
       for (final sc in (m['scenes'] as List? ?? const []).cast<Map>())
@@ -169,6 +180,20 @@ class SliceIndex {
 
   /// The episode resource set the slice mounts (`profile.episodeSet`).
   late final String? episodeSet;
+
+  /// Every resource set description as this boot mounts it (the manifest's
+  /// `resourceSets`).
+  late final List<Object?> resourceSets;
+
+  /// The Lua engine names the exe registers (the manifest's `engineApi`).
+  late final List<String> engineApi;
+
+  /// A record a slice made before the manifest held it kept in its own
+  /// file ([manifestRecords]), decoded, or null.
+  Object? _recordFile(String file) {
+    final f = File(sliceFile(root, file));
+    return f.existsSync() ? jsonDecode(f.readAsStringSync()) : null;
+  }
 
   /// The season the slice was cut from (the manifest's `season`; `s1` when
   /// it has none).
@@ -665,8 +690,11 @@ class SliceIndex {
       File(sliceFile(root, 'audio/voice/$stem.ogg')).existsSync();
   final _hasVoice = <String, bool>{};
 
-  Map<String, Object?>? _json(String path) {
-    final f = File(sliceFile(root, path));
+  Map<String, Object?>? _json(String path) => _jsonAt(sliceFile(root, path));
+
+  /// The JSON object in the file at [path] (found already: [_find]), or null.
+  Map<String, Object?>? _jsonAt(String path) {
+    final f = File(path);
     if (!f.existsSync()) return null;
     try {
       return jsonDecode(f.readAsStringSync()) as Map<String, Object?>;

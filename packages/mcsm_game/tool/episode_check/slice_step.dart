@@ -16,7 +16,7 @@ extension _SliceStep on EpisodeCheck {
           : '${u['reason']}';
       byReason.update(r, (n) => n + 1, ifAbsent: () => 1);
     }
-    final audit = readJsonOr('$slice/audit.json') as Map?;
+    final audit = sliceRecord(slice, 'audit') as Map?;
     final failed = [
       for (final a in assets)
         if (a['status'] != 'converted') '${a['source']} (${a['status']})',
@@ -31,9 +31,7 @@ extension _SliceStep on EpisodeCheck {
       caseSensitive: false,
     );
     for (final dir in ['scripts/view', 'flows']) {
-      final d = Directory('$slice/$dir');
-      if (!d.existsSync()) continue;
-      for (final f in d.listSync().whereType<File>()) {
+      for (final f in sliceListing(slice, dir).whereType<File>()) {
         final src = f.uri.pathSegments.last;
         for (final m in lit.allMatches(f.readAsStringSync())) {
           named.putIfAbsent(m[1]!, () => {}).add(src);
@@ -41,7 +39,7 @@ extension _SliceStep on EpisodeCheck {
       }
     }
     final scriptsIndex = <String>{
-      for (final f in Directory('$slice/scripts').listSync().whereType<File>())
+      for (final f in sliceListing(slice, 'scripts').whereType<File>())
         f.uri.pathSegments.last.toLowerCase().replaceAll('.luac', '.lua'),
     };
     bool inSlice(String name) {
@@ -111,9 +109,7 @@ extension _SliceStep on EpisodeCheck {
       'sizeBytes': dirSize(Directory(slice)),
       'namedByString': named.length,
       'namedMissing': missing,
-      'reslice': File('$slice/RESLICE_COMMAND.txt').existsSync()
-          ? File('$slice/RESLICE_COMMAND.txt').readAsStringSync()
-          : null,
+      'provenance': _provenance(),
     };
     if (failed.isNotEmpty) {
       broken.add('${failed.length} assets failed to convert');
@@ -124,22 +120,19 @@ extension _SliceStep on EpisodeCheck {
     // The headless probes draw nothing, so data only the player reads is
     // checked here: a particle animation without samples stops the player
     // at the first emitter (Ep106's copies have no baked floats).
-    final particles = Directory('$slice/particles');
-    if (particles.existsSync()) {
-      final empty = <String>[];
-      for (final f in particles.listSync().whereType<File>()) {
-        if (!f.path.endsWith('.json')) continue;
-        final anims = (readJson(f.path) as Map)['animations'] as List? ?? [];
-        if (anims.any((a) => (a as Map)['samples'] == null)) {
-          empty.add(f.uri.pathSegments.last);
-        }
+    final empty = <String>[];
+    for (final f in sliceListing(slice, 'particles').whereType<File>()) {
+      if (!f.path.endsWith('.json')) continue;
+      final anims = (readJson(f.path) as Map)['animations'] as List? ?? [];
+      if (anims.any((a) => (a as Map)['samples'] == null)) {
+        empty.add(f.uri.pathSegments.last);
       }
-      if (empty.isNotEmpty) {
-        broken.add(
-          '${empty.length} particle files have an animation without samples '
-          '(e.g. ${(empty..sort()).first})',
-        );
-      }
+    }
+    if (empty.isNotEmpty) {
+      broken.add(
+        '${empty.length} particle files have an animation without samples '
+        '(e.g. ${(empty..sort()).first})',
+      );
     }
     for (final g in gaps) {
       broken.add(
@@ -148,8 +141,21 @@ extension _SliceStep on EpisodeCheck {
         '${g['inInstall'] == true ? ' — the install has it' : ''}',
       );
     }
-    if (!File('$slice/RESLICE_COMMAND.txt').existsSync()) {
-      broken.add('the slice has no RESLICE_COMMAND.txt');
+    // An episode of the game folder says how it was made; a fresh slice
+    // gets its step when it is taken in.
+    if (File('$slice/${SliceOverlays.metadataFile}').existsSync() &&
+        _provenance() == null) {
+      broken.add('the episode has no provenance: steps in its metadata.yml');
     }
+  }
+
+  /// The `provenance:` steps of the episode's `metadata.yml`, as written
+  /// there, or null.
+  String? _provenance() {
+    final f = File('$slice/${SliceOverlays.metadataFile}');
+    if (!f.existsSync()) return null;
+    final text = f.readAsStringSync();
+    final i = text.indexOf(RegExp(r'^provenance:', multiLine: true));
+    return i < 0 ? null : text.substring(i);
   }
 }

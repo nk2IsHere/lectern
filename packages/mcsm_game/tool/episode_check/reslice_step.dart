@@ -33,20 +33,19 @@ extension _Reslice on EpisodeCheck {
         broken.add('slicing exited ${r.exitCode} (slice.log)');
       }
       slice = '$root/slices/ep$number';
-      // How to make it again (every live slice carries one).
+      // How it goes into the game folder: its making becomes a step of the
+      // episode's `provenance:` (the one-game-folder spec in docs/superpowers).
       if (r.exitCode == 0 && Directory(slice).existsSync()) {
         final head = await Process.run('git', [
           'log',
           '-1',
           '--format=%h',
         ], workingDirectory: repo);
-        File('$slice/RESLICE_COMMAND.txt').writeAsStringSync(
-          'dart run tools/mcsm/bin/mcsm.dart slice $season --episode=$set '
-          '--out=\$MCSM_DATA/converted/$season --views\n'
-          '# ${DateTime.now().toIso8601String().substring(0, 10)} '
-          '(${'${head.stdout}'.trim()}, by tool/episode_check.dart): '
-          '${(report['reslice'] as Map)['summary']}\n',
-        );
+        (report['reslice'] as Map)['take'] =
+            'mcsm game take $slice --episode=ep$number '
+            '--at=${'${head.stdout}'.trim()} --step="mcsm slice $season '
+            '--episode=$set --views (tool/episode_check.dart): '
+            '${(report['reslice'] as Map)['summary']}"';
       }
     }
   }

@@ -44,7 +44,7 @@ void main() {
       'skeletons, 987 their own, 1,722 in symmetric pairs, none −1; '
       'Jesse 53 = 11 + 42', () {
     var joints = 0, own = 0, paired = 0;
-    for (final f in Directory('$ep101/skeletons').listSync()) {
+    for (final f in sliceListing(ep101, 'skeletons')) {
       final stem = f.uri.pathSegments.last.replaceAll('.json', '');
       final m = slice!.skeleton(stem)!.mirror!;
       for (final (i, j) in m.indexed) {
@@ -192,7 +192,7 @@ void main() {
   test('all 104 mirrored resources in 73 Ep101 chores play mirrored (no '
       '"played unmirrored" problem)', () {
     var chores = 0, resources = 0;
-    for (final f in Directory('$ep101/json/chore').listSync()) {
+    for (final f in sliceListing(ep101, 'json/chore')) {
       final text = File(f.path).readAsStringSync();
       // A cheap filter before parsing: some mFlags with 0x10000.
       if (!_flags

@@ -20,7 +20,7 @@ void main() {
   final slice =
       Platform.environment['MCSM_S2_EP201_SLICE'] ??
       convertedSlice('ep201', season: 's2');
-  final f = File('$slice/json/wbox/adv_beaconTown.wbox.json');
+  final f = File(sliceFile(slice, 'json/wbox/adv_beaconTown.wbox.json'));
   final skip = f.existsSync() ? false : 'no Beacon Town walk box at ${f.path}';
 
   WalkBoxes load({required bool single}) => WalkBoxes.load(

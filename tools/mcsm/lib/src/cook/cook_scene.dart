@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:mcsm_look/mcsm_look.dart' show ktx2LevelRgba8;
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
@@ -84,7 +85,7 @@ bool cookFresh(String slice, String out) {
   final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
   if (j['version'] != cookVersion) return false;
   for (final MapEntry(:key, :value) in (j['inputs']! as Map).entries) {
-    final p = '$slice/$key';
+    final p = sliceFile(slice, key);
     if (!File(p).existsSync() || _hash(p) != value) return false;
   }
   return true;
@@ -118,7 +119,7 @@ bool cookFresh(String slice, String out) {
   for (final stem in sceneMeshStems(fscene)) {
     final rig = rigOf[stem];
     final rel = rig ?? 'meshes/$stem.glb';
-    final p = '$slice/$rel';
+    final p = sliceFile(slice, rel);
     if (!File(p).existsSync()) continue;
     meshes[stem] = (path: p, mesh: rig == null ? null : '$stem.d3dmesh');
     if (!inputs.containsKey(rel)) {
@@ -145,7 +146,7 @@ bool cookFresh(String slice, String out) {
   texels?.deleteSync(recursive: true);
   for (final a in arrays) {
     for (final s in a.layers) {
-      inputs['textures/$s.ktx2'] = _hash('$slice/textures/$s.ktx2');
+      inputs['textures/$s.ktx2'] = _hash(sliceFile(slice, 'textures/$s.ktx2'));
     }
   }
   final scene = CookedScene(
@@ -172,7 +173,7 @@ Directory _fsceneTexels(
   final dir = Directory.systemTemp.createTempSync('texels');
   Directory('${dir.path}/textures').createSync();
   for (final stem in stems) {
-    final f = File('$slice/textures/$stem.ktx2');
+    final f = File(sliceFile(slice, 'textures/$stem.ktx2'));
     if (!f.existsSync()) continue;
     final k = readKtx2(f.readAsBytesSync());
     if (k.layers > 1 || k.faces != 1) continue;

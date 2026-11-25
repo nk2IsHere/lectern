@@ -4,7 +4,8 @@ extension _BootStep on EpisodeCheck {
   // --- boot: the set config, the recap, the choice hand-over ---
   void _bootStep() {
     say('boot: config, recap, choice hand-over');
-    final config = readJsonOr('$slice/json/prop/$set.prop.json') as Map?;
+    final config =
+        readJsonOr(sliceFile(slice, 'json/prop/$set.prop.json')) as Map?;
     final local = <String, Object?>{
       for (final p in ((config?['root'] as Map?)?['props'] as List? ?? []))
         keyName((p as Map)['key']): p['value'],
@@ -16,9 +17,8 @@ extension _BootStep on EpisodeCheck {
     ];
     // The shipped choice logs episode n reads (slice_choice_logs.dart).
     final estores = {
-      if (Directory('$slice/estores').existsSync())
-        for (final f in Directory('$slice/estores').listSync())
-          f.uri.pathSegments.last.toLowerCase(),
+      for (final f in sliceListing(slice, 'estores'))
+        f.uri.pathSegments.last.toLowerCase(),
     };
     final wantLogs = [
       for (var i = 1; i < number % 100; i++)
@@ -35,9 +35,7 @@ extension _BootStep on EpisodeCheck {
     // come back by the names the Lua knows).
     final luaNames = <BigInt, String>{};
     for (final dir in ['scripts/view', 'flows']) {
-      final d = Directory('$slice/$dir');
-      if (!d.existsSync()) continue;
-      for (final f in d.listSync().whereType<File>()) {
+      for (final f in sliceListing(slice, dir).whereType<File>()) {
         for (final m in RegExp(
           r'\\?"(Episode \d+ - [^"\\]+)\\?"',
         ).allMatches(f.readAsStringSync())) {
@@ -47,13 +45,12 @@ extension _BootStep on EpisodeCheck {
     }
     // The earlier episodes' slices name their own keys.
     for (var i = 1; i < number % 100; i++) {
-      final f = File(
-        '${convertedSlice('ep${number - number % 100 + i}', season: season)}'
-        '/symbols.json',
+      final names = sliceRecord(
+        convertedSlice('ep${number - number % 100 + i}', season: season),
+        'symbols',
       );
-      if (!f.existsSync()) continue;
-      for (final MapEntry(:key, :value)
-          in (jsonDecode(f.readAsStringSync()) as Map).entries) {
+      if (names is! Map) continue;
+      for (final MapEntry(:key, :value) in names.entries) {
         final crc = BigInt.tryParse('$key', radix: 16);
         if (crc != null) luaNames.putIfAbsent(crc, () => '$value');
       }
@@ -132,7 +129,7 @@ extension _BootStep on EpisodeCheck {
       final fs = (manifest['scenes'] as List).cast<Map>().firstWhere(
         (s) => s['name'] == r,
       )['fscene'];
-      if (fs == null || !File('$slice/$fs').existsSync()) {
+      if (fs == null || !File(sliceFile(slice, '$fs')).existsSync()) {
         broken.add('recap copy $r has no .fscene');
       }
     }

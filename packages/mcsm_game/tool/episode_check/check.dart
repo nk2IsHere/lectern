@@ -86,7 +86,7 @@ class EpisodeCheck {
     manifest = readJson('$slice/manifest.json') as Map;
     symbols = {
       for (final MapEntry(:key, :value)
-          in ((readJsonOr('$slice/symbols.json') ?? const {}) as Map).entries)
+          in ((sliceRecord(slice, 'symbols') as Map?) ?? const {}).entries)
         '$key'.toLowerCase(): '$value',
     };
     sliceFiles = <String, Set<String>>{

@@ -98,7 +98,7 @@ void main() {
   test('the Jesse rigs\' head joint is the Symbol-named node the LightEnv '
       'lookup finds', () {
     for (final rig in ['skM1_jesse', 'skM1_jesseMale']) {
-      final names = _glbNodes('$episodePath/rigs/$rig.glb');
+      final names = _glbNodes(sliceFile(episodePath, 'rigs/$rig.glb'));
       final hits = [
         for (final n in names)
           if (isLightEnvNode(n, 'head')) n,

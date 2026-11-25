@@ -20,7 +20,7 @@ final _ep103 =
 /// finished.
 void main() {
   final hasSlice = File(
-    '$_ep103/estores/generatedLog102A.estore.json',
+    sliceFile(_ep103, 'estores/generatedLog102A.estore.json'),
   ).existsSync();
   final skip = hasSlice ? false : 'no Ep103 slice with estores/';
 
@@ -41,7 +41,11 @@ void main() {
   }
 
   EventStore shipped(String name) => EventStore.fromJson(
-    jsonDecode(File('$_ep103/estores/$name.estore.json').readAsStringSync())
+    jsonDecode(
+          File(
+            sliceFile(_ep103, 'estores/$name.estore.json'),
+          ).readAsStringSync(),
+        )
         as Map,
   );
 

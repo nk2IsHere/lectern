@@ -9,9 +9,9 @@ track C's [game tree](2026-11-25-game-tree.md). The coordinator does the work it
 - `apps/mcsm_player/prismarine.yaml` names the engine release and the Flutter version, and has one asset step, the
   snapshot shadow.
 - The [game folder](2026-11-25-game-tree.md) is live: each season and episode an overlay in `converted/game/`, each
-  episode's `metadata.yml` naming the commit whose slicer made it (`made:`).
+  episode's `metadata.yml` listing the steps that made it, each with its commit (`provenance:`).
 - Making an episode is three commands run by hand: `mcsm slice <install> --episode=… --views` into a staging folder,
-  `mcsm cook --programs`, `mcsm game take`. Each slice's `RESLICE_COMMAND.txt` records them.
+  `mcsm cook --programs`, `mcsm game take`. Each episode's `provenance:` records them.
 - A prismarine asset step is a command, an output folder and input paths whose bytes make its stamp. The game's
   inputs are the installs (13 GB for S1, more for S2): hashing them on every `prismarine run` would cost a minute or
   more, and mcsm already knows per part what is stale.
@@ -30,8 +30,8 @@ track C's [game tree](2026-11-25-game-tree.md). The coordinator does the work it
 **mcsm, `mcsm game`**, in `tools/mcsm`:
 
 - `mcsm game [--season=s1|s2] [--episode=…] [--check]`: for each episode whose install is present (the installs as
-  `mcsm_paths` finds them), stale or missing (a commit since its `made:` changed the slicer code), it slices the
-  episode into a staging folder, cooks its programs and puts it in the game folder over its season, `made:` the
+  `mcsm_paths` finds them), stale or missing (a commit since the last its `provenance:` names changed the slicer code), it slices the
+  episode into a staging folder, cooks its programs and puts it in the game folder over its season, `provenance:` the
   commit; one episode at a time, each put in whole or not at all, so a stop loses at most the episode in work.
 - `--check` exits 0 when every installed episode is current, 1 otherwise, and prints what is stale.
 - It prints `progress:` lines: the episode, then the slicer's own steps.
@@ -54,7 +54,7 @@ game, and after a slicer change remakes only the stale episodes.
 
 1. **D1, prismarine's keys.** `current` and the progress lines in `prismarine_cook` and `prismarine_cli`, with tests,
    and the cook page of prismarine's docs. Landed through prismarine's gate; mcsm's pin moves to it.
-2. **D2, `mcsm game remake`.** The command over the game folder, `--check` first. An episode without a `made:`
+2. **D2, `mcsm game remake`.** The command over the game folder, `--check` first. An episode without a `provenance:`
    commit reads stale; each is made current by a remake at main that is checked before it is taken: sliced whole into staging, its programs cooked, and taken in only when every file of the live slice comes
    out byte-identical (the remake only adds; its listings `manifest.json`, `symbols.json` and `audit.json` aside).
    A slice whose files differ stays as it is, with the difference recorded. The command makes that check itself:

@@ -17,7 +17,7 @@ Map<String, Object?> _json(String rel) =>
         as Map<String, Object?>;
 
 void main() {
-  final skip = File('$episodePath/audit.json').existsSync()
+  final skip = sliceRecord(episodePath, 'audit') != null
       ? false
       : 'no audited episode slice at $episodePath';
 
@@ -30,7 +30,7 @@ void main() {
         'skM0_action_creeperDies',
       ]) {
         expect(
-          File('$episodePath/animations/$skl/$anm.glb').existsSync(),
+          File(sliceFile(episodePath, 'animations/$skl/$anm.glb')).existsSync(),
           isTrue,
           reason: '$anm for $skl',
         );
@@ -53,7 +53,7 @@ void main() {
   // The clip census (audit.json): only these known gaps. A new one means a
   // play the slicer can't bind (or a clip it lost): fix the rule or list it.
   test('the clip audit lists only the known gaps', () {
-    final audit = _json('audit.json');
+    final audit = sliceRecord(episodePath, 'audit')! as Map;
     final gaps = (audit['gaps'] as List).cast<Map>();
     // The Lua picks these agents at run time (no rule binds them yet).
     // handPointRight is the default track of skM1_action_building.chore,

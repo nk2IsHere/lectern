@@ -22,6 +22,7 @@ import 'slice_audit.dart';
 import 'slice_choice_logs.dart';
 import 'slice_drawable.dart';
 import 'slice_particles.dart';
+import 'slice_records_fold.dart';
 import 'slice_scripts.dart';
 import 'slice_season.dart';
 import 'slice_shaders.dart';

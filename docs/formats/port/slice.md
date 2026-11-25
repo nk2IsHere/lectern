@@ -39,11 +39,6 @@ How the walk finds files and how to run it is in [pipeline](../../areas/pipeline
 | `probes/<stem>.json`, `probes/<stem>.bin` | a light-probe file's header and its raw blob |
 | `enlighten/<scene stem>/` | S2: a scene's Enlighten data, its blobs as shipped and `manifest.json` (Enlighten, below) |
 | `enlighten/basis_solve.bin`, `basis_probe.bin` | S2: the two direction bases the Enlighten solvers read from the exe (Enlighten, below) |
-| `resource_sets.json` | every resource set description of the install, with this boot's state |
-| `engine_api.json` | the Lua C function names the exe registers |
-| `symbols.json` | names for the symbol CRCs that records and flows hold |
-| `audit.json` | the clip census: plays the slice has no clip for |
-| `RESLICE_COMMAND.txt` | how to make the slice again (written by the episode check) |
 
 ## manifest.json
 
@@ -235,15 +230,20 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 
 - Each material's record of named values goes under `MCSM_telltale_material` of the glTF material whose T3MeshMaterial handle matches it, or in `materials/<file>.gltf` ([materials](../s2/materials.md) "In a slice").
 
-## resource_sets.json, engine_api.json, symbols.json
+## The manifest's records
 
-- `resource_sets.json` is a list, one entry per resource set description: `{name, priority, mode, location, enabled, files}`; `enabled` is true for constant sets and the sets this boot enables, and `files` lists the set's `.lua` and `.prop` files.
-- `engine_api.json` is the sorted list of Lua C function names the exe registers through its static initialisers (the `push name; push fn; push eax; mov ecx, obj; call register` sites).
-- `symbols.json` maps each CRC (16 hex digits) found as `$sym` or `$handle` in `json/` and `flows/` to its name, where one is known; files are read in path order, so the key order does not depend on the file system.
+The slicer writes four records to their own files and, as its last step, folds them into `manifest.json` before its
+agents (`slice_records_fold.dart`), so the manifest still ends with its assets, references and unresolved names; an
+asset's output that named a record file names `manifest.json`. A slice made before keeps the files, and readers fall
+back to them (`sliceRecord` of `mcsm_paths`).
 
-## audit.json
+- `resourceSets` (once `resource_sets.json`) is a list, one entry per resource set description: `{name, priority, mode, location, enabled, files}`; `enabled` is true for constant sets and the sets this boot enables, and `files` lists the set's `.lua` and `.prop` files.
+- `engineApi` (once `engine_api.json`) is the sorted list of Lua C function names the exe registers through its static initialisers (the `push name; push fn; push eax; mov ecx, obj; call register` sites).
+- `symbols` (once `symbols.json`) maps each CRC (16 hex digits) found as `$sym` or `$handle` in `json/` and `flows/` to its name, where one is known; files are read in path order, so the key order does not depend on the file system. The player reads `resourceSets` and `engineApi` with the rest of the manifest; `symbols` and `audit` only the tools and the debug info read.
 
-The clip census: every (animation, agent or skeleton) the game can play, as far as the slice's data says, that the slice has no clip for.
+### audit
+
+`audit` (once `audit.json`) is the clip census: every (animation, agent or skeleton) the game can play, as far as the slice's data says, that the slice has no clip for.
 
 - `{count, byReason, gaps}`.
 - A gap is `{animation, agent, skeleton, reason, via}`, grouped by (animation, agent or skeleton, reason) with every via listed.
@@ -254,12 +254,12 @@ The clip census: every (animation, agent or skeleton) the game can play, as far 
   - `output missing`: a converted clip whose file is not on disk.
 - `byReason` counts gaps under `agent runtime-only`, `agent not in its scene`, `conversion failed` and `output missing`.
 
-## RESLICE_COMMAND.txt
+## In the game folder
 
-- The episode check (`packages/mcsm_game/tool/episode_check.dart --reslice=<root>`) writes it into a slice it made.
-- Line 1 is the command, `dart run tools/mcsm/bin/mcsm.dart slice <season> --episode=<set> --out=$MCSM_DATA/converted/<season> --views`.
-- Line 2 is a comment with the day, the commit and the slicer's summary line.
-- The episode check reports a slice without one as broken.
+- An episode of the game folder (`converted/game/<name>/`) holds the files above that differ from its season's, plus
+  `metadata.yml` (its dependencies and how it was made); the [pipeline](../../areas/pipeline.md) "The game folder" has the layout.
+- A slice made by the episode check (`--reslice=<root>`) carries no record of its making; the check reports the
+  `mcsm game take <slice> --episode=… --at=<commit> --step=…` that adds it to the episode's `provenance:`.
 
 ## The .fscene
 

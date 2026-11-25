@@ -47,8 +47,11 @@ void main() {
     expect(mcsmPath('converted/s1'), '${mcsmData()}/converted/s1');
   });
 
-  test('slice paths take the season, S1 by default', () {
-    expect(convertedSlice('ep101'), '${mcsmData()}/converted/s1/slices/ep101');
+  test('an episode is its game folder overlay, else a slice of the season', () {
+    // An episode with a metadata.yml in the game folder is its overlay.
+    if (File('${mcsmData()}/converted/game/ep101/metadata.yml').existsSync()) {
+      expect(convertedSlice('ep101'), '${mcsmData()}/converted/game/ep101');
+    }
     expect(convertedSlicesDir('s2'), '${mcsmData()}/converted/s2/slices');
     expect(
       convertedSlice('x', season: 's2'),

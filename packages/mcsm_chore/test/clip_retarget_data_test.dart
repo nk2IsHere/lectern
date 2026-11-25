@@ -46,7 +46,10 @@ void main() {
     final s = SliceIndex(path);
     expect(
       File(
-        '$path/animations/skM1_jack203/${attack.replaceAll('.anm', '.glb')}',
+        sliceFile(
+          path,
+          'animations/skM1_jack203/${attack.replaceAll('.anm', '.glb')}',
+        ),
       ).existsSync(),
       isFalse,
     );

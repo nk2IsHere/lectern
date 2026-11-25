@@ -4,77 +4,99 @@ import 'dart:typed_data';
 
 import 'package:yaml/yaml.dart';
 
-/// The overlays a slice is read through (the game folder's: each overlay a
-/// folder `<game>/<name>/` described by its `metadata.yml`, all side by
-/// side), first first: the enabled mods on it or on its base, the overlay itself, then
-/// the overlay it sits on (`on:`), whose files it sees only as `sees:`
-/// lists them. A folder without `metadata.yml` is a slice of its own.
+/// The overlays a slice is read through, first first (the one-game-folder
+/// spec in docs/superpowers/specs): the overlays applied on top of it (no
+/// boot of their own, depending on anything in the stack, not turned off;
+/// by `order`, then name), the overlay itself, then its `dependencies` to
+/// any depth. A playable overlay (its own `manifest.json`) reads and lists
+/// of its dependencies only the files its manifest says its slice holds:
+/// GameApp.exe mounts only the episode's sets, and a season holds every
+/// episode's files. A folder without `metadata.yml` is a slice of its own.
 final class SliceOverlays {
-  SliceOverlays._(this.mods, this.own, this.base, this._sees);
-
-  /// The enabled mods' folders over [own], in their order.
-  final List<String> mods;
+  SliceOverlays._(this.own, this._layers, this._view);
 
   /// The slice's own folder.
   final String own;
+  final List<_Layer> _layers;
+  final _EpisodeView? _view;
 
-  /// The folder of the overlay it sits on, or null.
-  final String? base;
-  final _ListedFiles? _sees;
+  /// The folders of the overlays applied on top, in their order.
+  List<String> get mods => [
+    for (final l in _layers)
+      if (l.onTop) l.dir,
+  ];
+
+  /// The folders of the overlays the slice depends on, nearest first.
+  List<String> get beneath => [
+    for (final l in _layers)
+      if (l.beneath) l.dir,
+  ];
 
   /// The file in an overlay's folder that describes it.
   static const metadataFile = 'metadata.yml';
+
+  /// Whether the overlay [dir] has a boot of its own.
+  static bool playable(String dir) => File('$dir/manifest.json').existsSync();
 
   static final _cache = <String, SliceOverlays>{};
 
   /// [slice]'s overlays, read once.
   // alloc-cold: once per slice.
-  static SliceOverlays of(String slice) {
-    final s = slice.endsWith('/')
-        ? slice.substring(0, slice.length - 1)
-        : slice;
-    return _cache[s] ??= _read(s);
-  }
+  static SliceOverlays of(String slice) =>
+      _cache[_trim(slice)] ??= _read(_trim(slice));
 
   /// Drops what was read of [slice]: its overlay was put in place anew
   /// (a remake), so the next lookup reads it again.
-  static void forget(String slice) => _cache.remove(
-    slice.endsWith('/') ? slice.substring(0, slice.length - 1) : slice,
-  );
+  static void forget(String slice) => _cache.remove(_trim(slice));
+
+  static String _trim(String s) =>
+      s.endsWith('/') ? s.substring(0, s.length - 1) : s;
 
   // alloc-cold: once per slice.
   static SliceOverlays _read(String s) {
-    final meta = _yaml('$s/$metadataFile');
-    if (meta == null) return SliceOverlays._(const [], s, null, null);
+    if (!File('$s/$metadataFile').existsSync()) {
+      return SliceOverlays._(s, [_Layer(s, _Place.own)], null);
+    }
     final i = s.lastIndexOf('/');
     final game = i < 0 ? '.' : s.substring(0, i);
-    final name = s.substring(i + 1);
-    final on = _names(meta['on']);
-    final base = on.isEmpty ? null : '$game/${on.first}';
-    final mods = <(int, String, String)>[];
-    for (final d in Directory(game).listSync().whereType<Directory>()) {
-      final m = _yaml('${d.path}/$metadataFile');
-      if (m == null || m['kind'] != 'mod' || m['enabled'] == false) continue;
-      final targets = _names(m['on']);
-      if (!targets.contains(name) &&
-          !(on.isNotEmpty && targets.contains(on.first))) {
-        continue;
+    final layers = <_Layer>[];
+    final names = <String>{};
+    void walk(String dir, _Place place) {
+      if (!names.add(_nameOf(dir))) return;
+      layers.add(_Layer(dir, place));
+      for (final d in dependenciesOf(_yaml('$dir/$metadataFile'))) {
+        walk('$game/$d', _Place.beneath);
       }
-      final modName = d.path.substring(d.path.lastIndexOf('/') + 1);
-      mods.add(((m['order'] as num?)?.toInt() ?? 0, modName, d.path));
     }
-    // The higher order first, then by name.
-    mods.sort(
+
+    walk(s, _Place.own);
+    final onTop = <(int, String, String)>[];
+    for (final d in Directory(game).listSync().whereType<Directory>()) {
+      final name = _nameOf(d.path);
+      if (names.contains(name) || playable(d.path)) continue;
+      final m = _yaml('${d.path}/$metadataFile');
+      if (m == null || m['enabled'] == false) continue;
+      if (!dependenciesOf(m).any(names.contains)) continue;
+      onTop.add(((m['order'] as num?)?.toInt() ?? 0, name, d.path));
+    }
+    onTop.sort(
       (a, b) => a.$1 != b.$1 ? b.$1.compareTo(a.$1) : a.$2.compareTo(b.$2),
     );
-    final sees = meta['sees'] as String?;
-    return SliceOverlays._(
-      [for (final m in mods) m.$3],
-      s,
-      base,
-      base == null || sees == null ? null : _ListedFiles.read('$s/$sees'),
-    );
+    return SliceOverlays._(s, [
+      for (final m in onTop) _Layer(m.$3, _Place.onTop),
+      ...layers,
+    ], layers.length > 1 ? _EpisodeView.read('$s/manifest.json') : null);
   }
+
+  /// The overlays a `metadata.yml` names under `dependencies:`.
+  static List<String> dependenciesOf(Map? meta) =>
+      switch (meta?['dependencies']) {
+        final String s => [s],
+        final List l => [for (final e in l) '$e'],
+        _ => const [],
+      };
+
+  static String _nameOf(String dir) => dir.substring(dir.lastIndexOf('/') + 1);
 
   static Map? _yaml(String path) {
     final f = File(path);
@@ -83,57 +105,111 @@ final class SliceOverlays {
     return y is Map ? y : null;
   }
 
-  static List<String> _names(Object? v) => switch (v) {
-    final String s => [s],
-    final List l => [for (final e in l) '$e'],
-    _ => const [],
-  };
+  /// Whether an entry found at [rel] in [l] is the slice's: its own and
+  /// what lies on top always, a dependency's as far as the slice holds it.
+  bool _reads(_Layer l, String rel, {required bool folder}) =>
+      !l.beneath || _view == null || _view.holds(rel, folder: folder);
 
-  /// Whether the base's [rel] (a file, or a folder with [folder]) is in
-  /// this overlay's sight: all of it without a `sees` list.
-  bool sees(String rel, {bool folder = false}) =>
-      _sees == null || _sees.has(rel, folder: folder);
+  /// Whether an entry at [rel] of [l] belongs in the slice's listings: an
+  /// overlay's description never does, a dependency's entry as the slice
+  /// holds it.
+  bool _lists(_Layer l, String rel, {required bool folder}) {
+    if (rel == metadataFile) return false;
+    return _reads(l, rel, folder: folder);
+  }
+}
+
+enum _Place { onTop, own, beneath }
+
+/// One overlay of a slice's stack.
+final class _Layer {
+  const _Layer(this.dir, this.place);
+  final String dir;
+  final _Place place;
+  bool get onTop => place == _Place.onTop;
+  bool get beneath => place == _Place.beneath;
+}
+
+/// What a playable overlay's manifest says of its view: the paths its slice
+/// holds (its assets' outputs).
+final class _EpisodeView {
+  _EpisodeView(this._held);
+  final _PathSet _held;
+
+  // alloc-cold: once per slice.
+  static _EpisodeView? read(String manifest) {
+    final f = File(manifest);
+    if (!f.existsSync()) return null;
+    final m = _tail(f.readAsBytesSync());
+    return _EpisodeView(
+      _PathSet([
+        for (final a in (m['assets'] as List? ?? const []).cast<Map>())
+          for (final o in (a['outputs'] as List? ?? const [])) '$o',
+      ]),
+    );
+  }
+
+  /// The manifest's last keys (`assets`, `references`, `unresolved`; the
+  /// slicer writes them last), decoded without the agents and scenes before
+  /// them: a third of S2's largest, 0.1 s where the whole takes 0.4 s.
+  static Map _tail(Uint8List bytes) {
+    const key = '\n "assets": ';
+    final at = _indexOf(bytes, utf8.encode(key));
+    if (at < 0) return jsonDecode(utf8.decode(bytes)) as Map;
+    return jsonDecode('{${utf8.decode(Uint8List.sublistView(bytes, at + 1))}')
+        as Map;
+  }
+
+  static int _indexOf(Uint8List hay, List<int> needle) {
+    outer:
+    for (var i = 0; i + needle.length <= hay.length; i++) {
+      for (var k = 0; k < needle.length; k++) {
+        if (hay[i + k] != needle[k]) continue outer;
+      }
+      return i;
+    }
+    return -1;
+  }
+
+  /// Whether the slice holds [rel] (a file, or with [folder] a folder of
+  /// one).
+  bool holds(String rel, {required bool folder}) =>
+      _held.has(rel, folder: folder);
 }
 
 // alloc-cold: a path looked up once per file (callers keep the answer).
 /// [rel] in [slice] (a file or a folder): the first of its overlays that
-/// has it (SliceOverlays: mods, the slice, its base as far as it sees);
-/// the slice's own path when none has it. A slice of its own is the plain
-/// path.
+/// has it for the slice (SliceOverlays); the slice's own path when none
+/// has it. A slice of its own is the plain path.
 String sliceFile(String slice, String rel) {
   final o = SliceOverlays.of(slice);
   final own = '${o.own}/$rel';
-  if (o.base == null && o.mods.isEmpty) return own;
-  for (final m in o.mods) {
-    final p = '$m/$rel';
-    if (FileSystemEntity.typeSync(p) != FileSystemEntityType.notFound) return p;
-  }
-  if (FileSystemEntity.typeSync(own) != FileSystemEntityType.notFound) {
-    return own;
-  }
-  if (o.base case final base?) {
-    if (o.sees(rel) || o.sees(rel, folder: true)) return '$base/$rel';
+  if (o._layers.length == 1) return own;
+  for (final l in o._layers) {
+    final p = l.dir == o.own ? own : '${l.dir}/$rel';
+    final t = FileSystemEntity.typeSync(p);
+    if (t == FileSystemEntityType.notFound) continue;
+    if (o._reads(l, rel, folder: t == FileSystemEntityType.directory)) {
+      return p;
+    }
   }
   return own;
 }
 
 // alloc-cold: a folder looked up once.
-/// The folders that hold [rel] in [slice]'s overlays, the first first. The
-/// base's holds other overlays' files too: [sliceListing] keeps to what the
-/// slice sees.
-List<String> sliceFolders(String slice, String rel) {
-  final o = SliceOverlays.of(slice);
-  return [
-    for (final d in [...o.mods, o.own, ?o.base])
-      if (Directory('$d/$rel').existsSync()) '$d/$rel',
-  ];
-}
+/// The folders that hold [rel] in [slice]'s overlays, the first first. A
+/// dependency's holds other overlays' files too: [sliceListing] keeps to
+/// the slice's.
+List<String> sliceFolders(String slice, String rel) => [
+  for (final l in SliceOverlays.of(slice)._layers)
+    if (Directory('${l.dir}/$rel').existsSync()) '${l.dir}/$rel',
+];
 
 // alloc-cold: a folder listed once (callers keep the listing).
 /// The entries of folder [rel] in [slice]'s overlays (recursive with
 /// [recursive]), an earlier overlay's entry hiding a later one's at the
-/// same path, the base's kept to what the slice sees. Each entry keeps its
-/// own path.
+/// same path, a dependency's kept to what the slice holds
+/// (SliceOverlays). Each entry keeps its own path.
 List<FileSystemEntity> sliceListing(
   String slice,
   String rel, {
@@ -142,46 +218,42 @@ List<FileSystemEntity> sliceListing(
   final o = SliceOverlays.of(slice);
   final seen = <String>{};
   final out = <FileSystemEntity>[];
-  for (final root in [...o.mods, o.own, ?o.base]) {
-    final d = Directory('$root/$rel');
+  for (final l in o._layers) {
+    final d = Directory('${l.dir}/$rel');
     if (!d.existsSync()) continue;
-    final isBase = identical(root, o.base);
     for (final e in d.listSync(recursive: recursive)) {
-      final path = e.path.substring(root.length + 1);
-      if (isBase && !o.sees(path, folder: e is Directory)) continue;
-      if (seen.add(path)) out.add(e);
+      final path = e.path.substring(l.dir.length + 1);
+      if (!o._lists(l, path, folder: e is Directory)) continue;
+      if (seen.add(path.toLowerCase())) out.add(e);
     }
   }
   return out;
 }
 
-/// A list of paths, one a line (an episode's `sees` list), as sorted 64-bit
-/// hashes of the paths and of their folders: about 1 MB for S2's largest
-/// episode, where the text would be several.
-final class _ListedFiles {
-  _ListedFiles(this.files, this.folders);
-  final Int64List files, folders;
-
-  // alloc-cold: once per overlay.
-  static _ListedFiles read(String path) {
-    final f = File(path);
-    if (!f.existsSync()) return _ListedFiles(Int64List(0), Int64List(0));
+/// A set of paths and their folders, compared without case, as sorted
+/// 64-bit hashes: about 1 MB for S2's largest episode, where the text
+/// would be several.
+final class _PathSet {
+  // alloc-cold: once per slice.
+  factory _PathSet(Iterable<String> paths) {
     final files = <int>[], folders = <int>{};
-    for (final line in const LineSplitter().convert(f.readAsStringSync())) {
-      if (line.isEmpty) continue;
-      files.add(_hash(line));
-      for (var i = line.indexOf('/'); i > 0; i = line.indexOf('/', i + 1)) {
-        folders.add(_hash(line.substring(0, i)));
+    for (final raw in paths) {
+      final p = raw.toLowerCase();
+      files.add(_hash(p));
+      for (var i = p.indexOf('/'); i > 0; i = p.indexOf('/', i + 1)) {
+        folders.add(_hash(p.substring(0, i)));
       }
     }
-    return _ListedFiles(
+    return _PathSet._(
       Int64List.fromList(files..sort()),
       Int64List.fromList(folders.toList()..sort()),
     );
   }
+  _PathSet._(this.files, this.folders);
+  final Int64List files, folders;
 
   bool has(String rel, {bool folder = false}) =>
-      _find(folder ? folders : files, _hash(rel));
+      _find(folder ? folders : files, _hash(rel.toLowerCase()));
 
   static bool _find(Int64List sorted, int h) {
     var lo = 0, hi = sorted.length - 1;
@@ -206,4 +278,50 @@ final class _ListedFiles {
     }
     return h;
   }
+}
+
+// alloc-cold: once per tool run.
+/// Every file [slice] holds (its whole view: [sliceListing] of every
+/// folder), as paths under it, sorted.
+List<String> slicePaths(String slice) {
+  final o = SliceOverlays.of(slice);
+  final seen = <String, String>{};
+  for (final l in o._layers) {
+    if (!Directory(l.dir).existsSync()) continue;
+    for (final e in Directory(l.dir).listSync(recursive: true)) {
+      if (e is! File) continue;
+      final path = e.path.substring(l.dir.length + 1);
+      if (!o._lists(l, path, folder: false)) continue;
+      seen.putIfAbsent(path.toLowerCase(), () => path);
+    }
+  }
+  return seen.values.toList()..sort();
+}
+
+/// The slicer's records that live in an episode's `manifest.json`, by the
+/// file the slicer first writes each to and the manifest key that holds it:
+/// the resource sets as this boot mounts them, the exe's Lua engine names,
+/// the names of the symbols the records hold, and the clip census. An
+/// episode's folder holds its manifest and its assets (the one-game-folder
+/// spec in docs/superpowers/specs).
+const manifestRecords = {
+  'resource_sets.json': 'resourceSets',
+  'engine_api.json': 'engineApi',
+  'symbols.json': 'symbols',
+  'audit.json': 'audit',
+};
+
+// alloc-cold: a tool's read, once.
+/// The record [key] (a value of [manifestRecords]) of [slice]: its
+/// manifest's, or the record file a slice made before kept beside it; null
+/// when it has neither.
+Object? sliceRecord(String slice, String key) {
+  final m = File('$slice/manifest.json');
+  if (m.existsSync()) {
+    final v = (jsonDecode(m.readAsStringSync()) as Map)[key];
+    if (v != null) return v;
+  }
+  final file = manifestRecords.entries.firstWhere((e) => e.value == key).key;
+  final f = File(sliceFile(slice, file));
+  return f.existsSync() ? jsonDecode(f.readAsStringSync()) : null;
 }

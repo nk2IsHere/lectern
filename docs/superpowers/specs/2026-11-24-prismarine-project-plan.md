@@ -185,6 +185,13 @@ the [one game folder's spec](2026-11-25-game-tree.md): `converted/game/` holds S
 episodes, the lookup in `mcsm_paths` serves every reader, and `mcsm game` builds, checks, copies, takes and remakes.
 A content store came first and was dropped as too much machinery for one folder a person manages.
 
+## Before track D: the manifest
+
+The owner asked for it (2026-11-25): what `manifest.json` holds, what has to stay and what can be derived or go,
+key by key, in the [one game folder's spec](2026-11-25-game-tree.md) "What manifest.json holds". The cook takes what
+the folder's files can give (the agents, scenes, names and symbols), so that an edit of a record takes effect; the
+manifest keeps what only the install knows. Decided with the owner before track D starts.
+
 ## Track D, the player as a prismarine app
 
 After tracks B and C, the player gets a `prismarine.yaml`, and one command does everything. Its asset steps make the

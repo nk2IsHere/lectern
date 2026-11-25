@@ -2,15 +2,17 @@
 // reslice: the files of <fresh> whose slice-relative path matches the
 // pattern are copied into <slice>, the manifest records that made them
 // (assets by source and kind, the per-extension file lists) are merged in,
-// and symbols.json takes the fresh slice's names it lacked.
+// and the manifest's symbols take the fresh slice's names it lacked.
 //
 //   dart run tool/slice_graft.dart <fresh slice> <slice> <path regex>
 //
 // For files a slicer fix adds (the closing-credits dialogs: flow, record,
-// English landb and chore). Run it on an APFS clone of a live slice
-// (cp -c -R), then swap the clone in; it never touches <fresh>.
+// English landb and chore). Run it on an episode's copy (mcsm game copy),
+// then put it back (mcsm game take); it never touches <fresh>.
 import 'dart:convert';
 import 'dart:io';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_tool/src/slice/slice_records_fold.dart';
 
 void main(List<String> args) {
   if (args.length != 3) {
@@ -62,19 +64,24 @@ void main(List<String> args) {
       }
     }
   }
-  mf.writeAsStringSync(enc.convert(m));
-  final fs = File('$fresh/symbols.json'), ss = File('$slice/symbols.json');
-  if (fs.existsSync() && ss.existsSync()) {
-    final f = jsonDecode(fs.readAsStringSync()) as Map;
-    final s = jsonDecode(ss.readAsStringSync()) as Map;
+  // The symbols' names (the manifest's record) take the fresh slice's
+  // names the slice lacked.
+  final out = foldManifestRecords(m.cast<String, Object?>(), slice);
+  if ((out['symbols'], sliceRecord(fresh, 'symbols')) case (
+    final Map s,
+    final Map f,
+  )) {
     var added = 0;
     for (final MapEntry(:key, :value) in f.entries) {
       if (s.containsKey(key)) continue;
       s[key] = value;
       added++;
     }
-    if (added > 0) ss.writeAsStringSync(enc.convert(s));
     print('symbols: +$added');
+  }
+  mf.writeAsStringSync(enc.convert(out));
+  for (final file in manifestRecords.keys) {
+    if (File('$slice/$file').existsSync()) File('$slice/$file').deleteSync();
   }
   print('grafted ${copied.length} files, ${sources.length} manifest sources');
 }

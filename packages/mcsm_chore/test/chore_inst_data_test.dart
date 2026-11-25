@@ -5,12 +5,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
 import 'support/slice.dart';
 
 void main() {
-  final dir = Directory('$slicePath/json/chore');
+  final dir = Directory(sliceFile(slicePath, 'json/chore'));
   final skip = dir.existsSync() ? false : 'no slice at $slicePath';
 
   test('every treehouse chore instantiates and updates over its length', () {
@@ -29,7 +30,7 @@ void main() {
     }
 
     ChoreData? load(String f) {
-      final p = '${dir.path}/$f.json';
+      final p = sliceFile(slicePath, 'json/chore/$f.json');
       if (File(p).existsSync()) return tryLoad(p);
       missing.add(f);
       return null;
@@ -52,7 +53,10 @@ void main() {
       }
     }
 
-    final files = dir.listSync().whereType<File>().toList();
+    final files = sliceListing(
+      slicePath,
+      'json/chore',
+    ).whereType<File>().toList();
     for (final f in files) {
       final data = tryLoad(f.path);
       if (data == null) continue;

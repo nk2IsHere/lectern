@@ -46,7 +46,7 @@ void main() {
   test('every Ep101 chore with a SkeletonPoseValue loads: 48 files, 73 '
       'values, all kind 8 on blocking resources at priority 100000', () {
     var files = 0, values = 0;
-    for (final f in Directory('$ep101/json/chore').listSync()) {
+    for (final f in sliceListing(ep101, 'json/chore')) {
       if (f is! File || !f.path.endsWith('.chore.json')) continue;
       if (!f.readAsStringSync().contains('SkeletonPoseValue')) continue;
       files++;
@@ -92,7 +92,10 @@ void main() {
 
   test('portalRoom_1\'s tentacle pose: flat, smooth and stepped bones', () {
     final c = ChoreData.load(
-      '$ep101/json/chore/env_wildernessTile_cs_portalRoom_1.chore.json',
+      sliceFile(
+        ep101,
+        'json/chore/env_wildernessTile_cs_portalRoom_1.chore.json',
+      ),
     );
     final p = c.resources[35].poses.single;
     final at = p.sample(27.6)!;

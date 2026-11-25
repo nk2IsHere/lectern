@@ -4,24 +4,24 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_flow/mcsm_flow.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../lua/objects.dart';
 
 class DialogLibrary {
-  DialogLibrary(String slicePath) : _dir = Directory('$slicePath/flows');
+  DialogLibrary(String slicePath) : _slice = slicePath;
 
-  final Directory _dir;
+  final String _slice;
   Map<int, File>? _files;
   final _docs = <int, FlowDoc?>{};
 
   /// `<stem>.dlog`'s Symbol → its flow file.
   Map<int, File> get _index => _files ??= {
-    if (_dir.existsSync())
-      for (final f in _dir.listSync().whereType<File>())
-        if (f.path.endsWith('.flow.json'))
-          symbolOfLua(
-            '${f.uri.pathSegments.last.replaceFirst(RegExp(r'\.flow\.json$'), '')}.dlog',
-          ): f,
+    for (final f in sliceListing(_slice, 'flows').whereType<File>())
+      if (f.path.endsWith('.flow.json'))
+        symbolOfLua(
+          '${f.uri.pathSegments.last.replaceFirst(RegExp(r'\.flow\.json$'), '')}.dlog',
+        ): f,
   };
 
   /// The dialog whose resource name has Symbol [crc], or null.

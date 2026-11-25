@@ -45,8 +45,7 @@ extension SliceIndexRecords on SliceIndex {
   Map<String, Object?>? _propRecord(String file) {
     final f = _find('json/prop', '$file.json');
     if (f == null) return null;
-    return (_json(f.path.substring(root.length + 1))!['root'] as Map)
-        .cast<String, Object?>();
+    return (_jsonAt(f.path)!['root'] as Map).cast<String, Object?>();
   }
 
   /// [file]'s record parsed on a worker for [propRecord], then its parents'
@@ -78,7 +77,7 @@ extension SliceIndexRecords on SliceIndex {
     if (!seen.add(lowerName(file))) return null;
     final f = _find('json/prop', '$file.json');
     if (f == null) return null;
-    final set = _json(f.path.substring(root.length + 1))!['root'] as Map;
+    final set = _jsonAt(f.path)!['root'] as Map;
     final out = <String, Object?>{};
     for (final p in (set['parents'] as List? ?? const []).cast<Map>()) {
       if (p['file'] case final String parent when parent.isNotEmpty) {

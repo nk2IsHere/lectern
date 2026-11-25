@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:test/test.dart';
 
@@ -62,7 +63,7 @@ void main() {
       e.evaluate();
     }
     final banks = [
-      for (final d in Directory('$slicePath/audio/banks').listSync())
+      for (final d in sliceListing(slicePath, 'audio/banks'))
         if (d is Directory && File('${d.path}/events.json').existsSync())
           EventBank.load(d.path),
     ];
@@ -115,7 +116,7 @@ void main() {
   test('every named event in the slice\'s banks renders 1 s; what the player '
       'lacks is a named problem, never an error', () {
     final banks = [
-      for (final d in Directory('$slicePath/audio/banks').listSync())
+      for (final d in sliceListing(slicePath, 'audio/banks'))
         if (d is Directory && File('${d.path}/events.json').existsSync())
           EventBank.load(d.path),
     ];

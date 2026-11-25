@@ -11,6 +11,7 @@ import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 void main(List<String> argv) {
   final args = [
@@ -119,10 +120,8 @@ void main(List<String> argv) {
 
 /// The logic_* property sets' local keys, by name where the slice knows it.
 String _logic(GameSession s, String slice) {
-  final f = File('$slice/symbols.json');
-  final names = f.existsSync()
-      ? (jsonDecode(f.readAsStringSync()) as Map).cast<String, String>()
-      : const <String, String>{};
+  final names = ((sliceRecord(slice, 'symbols') as Map?) ?? const {})
+      .cast<String, String>();
   final b = StringBuffer('at t ${s.runtime.time.toStringAsFixed(3)}\n');
   final sets =
       s.runtime.props.sets

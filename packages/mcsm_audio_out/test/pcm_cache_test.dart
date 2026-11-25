@@ -24,15 +24,15 @@ Float32List readAll(PcmSource s, {int chunk = 997}) {
 
 void main() {
   final skip = Directory(slice).existsSync() ? false : 'no slice';
-  final voice = '$slice/audio/voice/367345665.mp3';
+  final voice = sliceFile(slice, 'audio/voice/367345665.mp3');
   // Each test its own files: a source an earlier test made may still hold
   // its entry (it goes with a garbage collection).
   List<String> voices() => [
-    for (final f in Directory('$slice/audio/voice').listSync())
+    for (final f in sliceListing(slice, 'audio/voice'))
       if (f.path.endsWith('.mp3')) f.path,
   ]..sort();
   List<String> oggs() => [
-    for (final f in Directory('$slice/audio/banks/Common').listSync())
+    for (final f in sliceListing(slice, 'audio/banks/Common'))
       if (f.path.endsWith('.ogg')) f.path,
   ]..sort();
   String bankOgg() => oggs().first;

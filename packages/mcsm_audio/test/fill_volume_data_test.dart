@@ -38,7 +38,7 @@ class _Synth implements PcmSource {
 }
 
 List<EventBank> _banks(String slice) => [
-  for (final d in Directory('$slice/audio/banks').listSync())
+  for (final d in sliceListing(slice, 'audio/banks'))
     if (d is Directory && File('${d.path}/events.json').existsSync())
       EventBank.load(d.path),
 ];

@@ -35,7 +35,9 @@ void main() {
   test('a bank Ogg decodes to its numSamples', () {
     final bank =
         jsonDecode(
-              File('$slice/audio/banks/Common/bank.json').readAsStringSync(),
+              File(
+                sliceFile(slice, 'audio/banks/Common/bank.json'),
+              ).readAsStringSync(),
             )
             as Map;
     final sample = ((bank['samples'] as List).cast<Map>()).firstWhere(

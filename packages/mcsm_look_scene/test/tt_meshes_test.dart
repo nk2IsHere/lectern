@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_look_scene/src/render/tt_meshes.dart';
 
 final _slice =
@@ -15,7 +16,9 @@ void main() {
   test(
     "the treehouse's first mesh: a stream per primitive, its counts the glTF's",
     () {
-      final file = File('$_slice/meshes/adv_forestTreehouse_meshesA.glb');
+      final file = File(
+        sliceFile(_slice, 'meshes/adv_forestTreehouse_meshesA.glb'),
+      );
       final glb = file.readAsBytesSync();
       final n = ByteData.sublistView(glb).getUint32(12, Endian.little);
       final json =
@@ -41,7 +44,10 @@ void main() {
         expect(s.attribute('COLOR', 0)?.format, 'f32x4');
       }
     },
-    skip: File('$_slice/meshes/adv_forestTreehouse_meshesA.glb').existsSync()
+    skip:
+        File(
+          sliceFile(_slice, 'meshes/adv_forestTreehouse_meshesA.glb'),
+        ).existsSync()
         ? false
         : 'no S1 treehouse slice',
   );

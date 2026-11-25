@@ -2,6 +2,8 @@
 // mcsm-linux-player container (usage: --help).
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
+
 const _usage = '''
 corpus_ws.dart: the regression corpus (tool/corpus.dart) on the Linux
 workstation (ssh MCSM_WS_HOST, 16 threads), in the mcsm-linux-player
@@ -41,6 +43,23 @@ Future<void> main(List<String> args) async {
       config[k] ??
       (throw StateError('corpus_ws: set $k, or put it in private/config'));
   final ws = Platform.environment['CORPUS_WS'] ?? setting('MCSM_WS_HOST');
+  // Bulk copies go over the home LAN when the workstation answers there
+  // (MCSM_WS_LAN): the ssh alias's jump host is several times slower.
+  final bulk = switch (Platform.environment['MCSM_WS_LAN'] ??
+      config['MCSM_WS_LAN']) {
+    final String lan
+        when (await Process.run('ssh', [
+              '-o',
+              'ConnectTimeout=3',
+              '-o',
+              'BatchMode=yes',
+              lan,
+              'true',
+            ])).exitCode ==
+            0 =>
+      lan,
+    _ => ws,
+  };
   final r = '${setting('MCSM_WS_ROOT')}/corpus';
   final data = Platform.environment['MCSM_DATA'] ?? _dataOf(repo);
   if (data == null) {
@@ -61,19 +80,19 @@ Future<void> main(List<String> args) async {
         '--exclude=*.mp3',
         '--exclude=*.png',
         for (final d in _seasonOverlays('$data/converted/game', 's1')) d,
-        '$ws:$r/data/converted/game/',
+        '$bulk:$r/data/converted/game/',
       ]);
       await _run('rsync', [
         '-a',
         '$data/corpus/runs',
         '$data/corpus/baseline',
-        '$ws:$r/data/corpus/',
+        '$bulk:$r/data/corpus/',
       ]);
     case ['pull']:
       await _run('rsync', [
         '-a',
-        '$ws:$r/data/corpus/runs',
-        '$ws:$r/data/corpus/baseline',
+        '$bulk:$r/data/corpus/runs',
+        '$bulk:$r/data/corpus/baseline',
         '$data/corpus/',
       ]);
     case [final cmd, ...final rest]
@@ -389,14 +408,11 @@ Future<int> _run(
 }
 
 /// The overlays of [season] in the game folder [game]: the season's own and
-/// each one whose `metadata.yml` puts it `on:` the season.
+/// each one that sits on it (the lookup's own reading of `metadata.yml`).
 List<String> _seasonOverlays(String game, String season) => [
   '$game/$season',
   for (final d in Directory(game).listSync().whereType<Directory>())
-    if (File('${d.path}/metadata.yml').existsSync() &&
-        RegExp(
-          '^on: $season\$',
-          multiLine: true,
-        ).hasMatch(File('${d.path}/metadata.yml').readAsStringSync()))
+    if (File('${d.path}/${SliceOverlays.metadataFile}').existsSync() &&
+        SliceOverlays.of(d.path).beneath.contains('$game/$season'))
       d.path,
 ];

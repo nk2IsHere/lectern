@@ -15,7 +15,7 @@ final slicePath =
     convertedSlice('adv_forestTreehouse', season: 's1');
 
 Map<String, Object?> _json(String rel) =>
-    jsonDecode(File('$slicePath/$rel').readAsStringSync())
+    jsonDecode(File(sliceFile(slicePath, rel)).readAsStringSync())
         as Map<String, Object?>;
 
 /// The `.particle` samples and the treehouse torches' keys on the slice's

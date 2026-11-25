@@ -40,7 +40,12 @@ void main() {
       ? 'no references in $ref'
       : false;
   final names = manifest.existsSync()
-      ? (jsonDecode(File('$slice/audio/events.json').readAsStringSync()) as Map)
+      ? (jsonDecode(
+                  File(
+                    sliceFile(slice, 'audio/events.json'),
+                  ).readAsStringSync(),
+                )
+                as Map)
             .cast<String, String>()
       : const <String, String>{};
 

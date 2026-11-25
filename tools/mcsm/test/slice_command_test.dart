@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:args/command_runner.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_tool/mcsm_tool.dart';
 import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:scene/scene.dart';
@@ -397,10 +398,7 @@ void main() {
         File('$sliceDir/json/prop/project_unused.prop.json').existsSync(),
         isFalse,
       );
-      final sets =
-          (jsonDecode(File('$sliceDir/resource_sets.json').readAsStringSync())
-                  as List)
-              .cast<Map>();
+      final sets = (sliceRecord(sliceDir, 'resourceSets')! as List).cast<Map>();
       final s101 = sets.firstWhere((x) => x['name'] == 'Minecraft101');
       final s102 = sets.firstWhere((x) => x['name'] == 'Minecraft102');
       expect(

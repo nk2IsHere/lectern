@@ -14,8 +14,10 @@ final slice = convertedSlice('adv_forestTreehouse', season: 's1');
 /// the feeder decodes ahead; reads match the whole-file decode.
 void main() {
   final skip = Directory(slice).existsSync() ? false : 'no slice';
-  final file =
-      '$slice/audio/banks/101 Music/noMoreCreepersLinear126_01 {93b1ba5b-a2f8-44af-becb-3046b3c860eb}.ogg';
+  final file = sliceFile(
+    slice,
+    'audio/banks/101 Music/noMoreCreepersLinear126_01 {93b1ba5b-a2f8-44af-becb-3046b3c860eb}.ogg',
+  );
 
   test('the 12 MB music file opens without waiting for its decode and '
       'streams sample-exactly, including a loop back to its start', () async {
@@ -77,7 +79,7 @@ void main() {
       'then the whole-file decode', () async {
     final f =
         '$slice/audio/banks/Common/'
-        '${Directory('$slice/audio/banks/Common').listSync().map((e) => e.uri.pathSegments.last).firstWhere((n) => n.endsWith('.ogg'))}';
+        '${sliceListing(slice, 'audio/banks/Common').map((e) => e.uri.pathSegments.last).firstWhere((n) => n.endsWith('.ogg'))}';
     final whole = decodeAudioFile(f);
     final s = AsyncPcmSource.start(
       f,

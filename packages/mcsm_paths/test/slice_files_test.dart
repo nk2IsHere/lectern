@@ -24,49 +24,100 @@ void main() {
   group('the game folder', () {
     late String ep101;
     setUp(() {
-      write('game/s1/metadata.yml', 'kind: season\n');
+      write('game/s1/metadata.yml', '# the season\n');
       write('game/s1/textures/a.png', 'season a');
       write('game/s1/textures/b.png', 'season b');
-      // Another episode's file, which ep101 doesn't see.
+      // Another episode's file, which ep101's slice doesn't hold.
       write('game/s1/textures/c.png', 'ep102 only');
-      write(
-        'game/ep101/metadata.yml',
-        'kind: episode\non: s1\nsees: files.txt\n',
-      );
+      // A name ep101's boot doesn't mount.
+      write('game/s1/json/chore/x.chore.json', 'ep102 chore');
+      write('game/s1/scripts/Menu.luac', 'menu');
+      write('game/ep101/metadata.yml', 'dependencies: [s1]\n');
       write('game/ep101/textures/a.png', 'own a');
-      write('game/ep101/manifest.json', '{}');
       write(
-        'game/ep101/files.txt',
-        'manifest.json\ntextures/a.png\ntextures/b.png\n',
+        'game/ep101/manifest.json',
+        '{\n "slice": "ep101",\n "assets": [{"source": "a.d3dtx", "outputs": '
+            '["textures/a.png"]}, {"source": "b.d3dtx", "outputs": '
+            '["textures/B.png"]}, {"source": "scripts", "outputs": '
+            '["scripts/Menu.luac"]}],\n "unresolved": [{"ref": "x.chore", '
+            '"reason": "named, but not in this boot"}]\n}\n',
       );
       ep101 = '${tmp.path}/game/ep101';
     });
 
-    test("an episode reads its own file, else the season's it sees", () {
+    test("an episode reads its own file, else its season's it holds", () {
       expect(read(ep101, 'textures/a.png'), 'own a');
       expect(read(ep101, 'textures/b.png'), 'season b');
+      // Another episode's files in the season are not its to read, as
+      // GameApp.exe mounts only the episode's sets.
       expect(File(sliceFile(ep101, 'textures/c.png')).existsSync(), isFalse);
+      expect(
+        File(sliceFile(ep101, 'json/chore/x.chore.json')).existsSync(),
+        isFalse,
+      );
+      expect(read(ep101, 'scripts/Menu.luac'), 'menu');
+    });
+
+    test("an episode's listings hold what its slice holds", () {
       final names = {
         for (final e in sliceListing(ep101, 'textures'))
           e.uri.pathSegments.last,
       };
       expect(names, {'a.png', 'b.png'});
+      expect(sliceListing(ep101, 'scripts').length, 1);
+      expect(sliceListing(ep101, 'json/chore'), isEmpty);
+      expect(slicePaths(ep101), [
+        'manifest.json',
+        'scripts/Menu.luac',
+        'textures/a.png',
+        'textures/b.png',
+      ]);
     });
 
-    test('an enabled mod on the episode or its season reads first', () {
-      write('game/hd/metadata.yml', 'kind: mod\non: s1\n');
+    test('an overlay that depends on the stack goes on top', () {
+      write('game/hd/metadata.yml', 'dependencies: s1\n');
       write('game/hd/textures/b.png', 'hd b');
-      write('game/fix/metadata.yml', 'kind: mod\non: [ep101]\norder: 1\n');
+      write('game/fix/metadata.yml', 'dependencies: [ep101]\norder: 1\n');
       write('game/fix/textures/a.png', 'fixed a');
-      write('game/off/metadata.yml', 'kind: mod\non: ep101\nenabled: false\n');
+      write('game/fix/textures/new.png', 'new');
+      write('game/off/metadata.yml', 'dependencies: ep101\nenabled: false\n');
       write('game/off/textures/a.png', 'off a');
+      // Another playable overlay on the season is not applied.
+      write('game/ep102/metadata.yml', 'dependencies: [s1]\n');
+      write('game/ep102/manifest.json', '{}');
+      write('game/ep102/textures/b.png', 'ep102 b');
       expect(read(ep101, 'textures/a.png'), 'fixed a');
       expect(read(ep101, 'textures/b.png'), 'hd b');
-      expect(read(ep101, 'manifest.json'), '{}');
+      expect(SliceOverlays.of(ep101).mods, [
+        '${tmp.path}/game/fix',
+        '${tmp.path}/game/hd',
+      ]);
+      expect(
+        {
+          for (final e in sliceListing(ep101, 'textures'))
+            e.uri.pathSegments.last,
+        },
+        {'a.png', 'b.png', 'new.png'},
+      );
+    });
+
+    test('dependencies are followed to any depth', () {
+      write('game/s1/metadata.yml', 'dependencies: common\n');
+      write('game/common/metadata.yml', '# shared by both seasons\n');
+      write('game/common/fonts/f.json', 'common f');
+      write(
+        'game/ep101/manifest.json',
+        '{\n "assets": [{"source": "f.font", "outputs": ["fonts/f.json"]}]\n}\n',
+      );
+      expect(read(ep101, 'fonts/f.json'), 'common f');
+      expect(SliceOverlays.of(ep101).beneath, [
+        '${tmp.path}/game/s1',
+        '${tmp.path}/game/common',
+      ]);
     });
 
     test('an old slice path reads as its episode overlay', () {
-      write('converted/game/ep201/metadata.yml', 'kind: episode\non: s2\n');
+      write('converted/game/ep201/metadata.yml', 'dependencies: [s2]\n');
       final old = '${tmp.path}/converted/s2/slices/ep201';
       expect(resolveSlice(old), '${tmp.path}/converted/game/ep201');
       expect(resolveSlice('${tmp.path}/elsewhere'), '${tmp.path}/elsewhere');

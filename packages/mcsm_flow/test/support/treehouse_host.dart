@@ -16,7 +16,7 @@ final slicePath =
 
 /// The slice's env_forestTreehouse flow, or null without the slice.
 FlowDoc? treehouseFlow() {
-  final f = File('$slicePath/flows/env_forestTreehouse.flow.json');
+  final f = File(sliceFile(slicePath, 'flows/env_forestTreehouse.flow.json'));
   if (!f.existsSync()) return null;
   return FlowDoc.fromJson(
     jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
@@ -24,9 +24,7 @@ FlowDoc? treehouseFlow() {
 }
 
 Map<String, double> _lengths() => {
-  for (final f in Directory(
-    '$slicePath/json/chore',
-  ).listSync().whereType<File>())
+  for (final f in sliceListing(slicePath, 'json/chore').whereType<File>())
     f.uri.pathSegments.last.replaceAll(RegExp(r'\.json$'), ''):
         (((jsonDecode(f.readAsStringSync()) as Map)['root'] as Map)['mLength']
                 as num)

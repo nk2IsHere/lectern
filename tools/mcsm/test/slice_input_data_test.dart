@@ -21,13 +21,16 @@ void main() {
   test(
     'the slice carries the mount\'s input maps, ui_reticle, the pause menu and Lua-named clips',
     () {
-      final imaps = Directory(
-        '$_slice/json/imap',
-      ).listSync().where((f) => f.path.endsWith('.imap.json')).toList();
+      final imaps = sliceListing(
+        _slice,
+        'json/imap',
+      ).where((f) => f.path.endsWith('.imap.json')).toList();
       expect(imaps, hasLength(28));
       final dialog =
           jsonDecode(
-                File('$_slice/json/imap/Dialog.imap.json').readAsStringSync(),
+                File(
+                  sliceFile(_slice, 'json/imap/Dialog.imap.json'),
+                ).readAsStringSync(),
               )
               as Map;
       final events = ((dialog['root'] as Map)['mMappedEvents'] as List)
@@ -47,7 +50,7 @@ void main() {
       ];
       for (final s in ['ui_reticle', 'ui_menuPause', 'ui_bgMusic_menuPause']) {
         expect(
-          File('$_slice/json/scene/$s.scene.json').existsSync(),
+          File(sliceFile(_slice, 'json/scene/$s.scene.json')).existsSync(),
           isTrue,
           reason: s,
         );
@@ -56,7 +59,10 @@ void main() {
       final clip =
           jsonDecode(
                 File(
-                  '$_slice/animations/_props/ui_action_arrowCurved.json',
+                  sliceFile(
+                    _slice,
+                    'animations/_props/ui_action_arrowCurved.json',
+                  ),
                 ).readAsStringSync(),
               )
               as Map;

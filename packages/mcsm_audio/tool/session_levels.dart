@@ -18,6 +18,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 String? _opt(List<String> args, String name) => args
     .where((a) => a.startsWith('--$name='))
@@ -86,7 +87,7 @@ void main(List<String> args) {
   }
 
   PcmSource? voice(String file) {
-    final src = '$slice/audio/voice/$file';
+    final src = sliceFile(slice, 'audio/voice/$file');
     if (!File(src).existsSync()) return null;
     final p = Process.runSync('ffprobe', [
       '-v', 'error', '-select_streams', 'a:0', '-show_entries', //

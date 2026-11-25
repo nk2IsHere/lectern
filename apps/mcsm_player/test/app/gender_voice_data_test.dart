@@ -3,9 +3,9 @@ library;
 
 import 'dart:io';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 final _slice =

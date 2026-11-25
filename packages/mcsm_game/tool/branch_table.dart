@@ -6,6 +6,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:telltale/telltale.dart' show crc64OfName, hex64;
 
 const _usage = '''
@@ -36,26 +37,20 @@ Map<String, String> _names(String slice) {
   void add(String n) => out[hex64(crc64OfName(n))] = n;
   final quoted = RegExp(r'"([^"\n]{3,80})"');
   final logicCall = RegExp(r'Logic(?:Get|Set)\(\s*"([^"]+)"');
-  final views = Directory('$slice/scripts/view');
-  if (views.existsSync()) {
-    for (final f in views.listSync().whereType<File>()) {
-      final t = f.readAsStringSync().replaceAll(r'\"', '"');
-      for (final m in quoted.allMatches(t)) {
-        add(m.group(1)!);
-      }
-      // A key inside a quoted command (a debug button's `LogicSet( "..." )`).
-      for (final m in logicCall.allMatches(t)) {
-        add(m.group(1)!);
-      }
+  for (final f in sliceListing(slice, 'scripts/view').whereType<File>()) {
+    final t = f.readAsStringSync().replaceAll(r'\"', '"');
+    for (final m in quoted.allMatches(t)) {
+      add(m.group(1)!);
+    }
+    // A key inside a quoted command (a debug button's `LogicSet( "..." )`).
+    for (final m in logicCall.allMatches(t)) {
+      add(m.group(1)!);
     }
   }
   final named = RegExp(r'"name": "([^"]+)"');
-  final props = Directory('$slice/json/prop');
-  if (props.existsSync()) {
-    for (final f in props.listSync().whereType<File>()) {
-      for (final m in named.allMatches(f.readAsStringSync())) {
-        add(m.group(1)!);
-      }
+  for (final f in sliceListing(slice, 'json/prop').whereType<File>()) {
+    for (final m in named.allMatches(f.readAsStringSync())) {
+      add(m.group(1)!);
     }
   }
   return out;
@@ -313,7 +308,7 @@ void main(List<String> args) {
   final choices = <Map<String, Object?>>[];
   final conditionals = <Map<String, Object?>>[];
   final logic = <Map<String, Object?>>[];
-  final flows = Directory('$slice/flows').listSync().whereType<File>().toList()
+  final flows = sliceListing(slice, 'flows').whereType<File>().toList()
     ..sort((a, b) => a.path.compareTo(b.path));
   for (final f in flows) {
     if (!f.path.endsWith('.flow.json')) continue;

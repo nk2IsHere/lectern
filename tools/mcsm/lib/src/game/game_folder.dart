@@ -4,16 +4,18 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'file_link.dart';
 import 'game_files.dart';
+import 'game_metadata.dart';
 
 /// One slice taken into the game folder: its season, its name (the episode
 /// folder's) and where it is.
 typedef GameSource = ({String season, String name, String dir});
 
 /// The unit a path belongs to: a folder that goes into one place whole, or
-/// the path itself. An episode's top-level files, scenes, cooked caches
-/// and programs are its own whatever they hold; an audio bank or an
-/// Enlighten scene is read through its folder, so it stays whole wherever
-/// it lands (the one-game-folder spec in docs/superpowers/specs).
+/// a file with its sidecars. An episode's top-level files, scenes, cooked
+/// caches and programs are its own whatever they hold; an audio bank or an
+/// Enlighten scene is read through its folder, and a file's sidecars
+/// through its path, so each stays whole wherever it lands (the
+/// one-game-folder spec in docs/superpowers/specs).
 ///
 /// Units are keyed in lower case: Telltale's names ignore case, two
 /// episodes can spell one file two ways, and the season folder (on a volume
@@ -29,14 +31,22 @@ String unitOf(String path) {
     case 'enlighten' when parts.length > 2:
       return 'enlighten/${parts[1]}';
   }
-  return path.toLowerCase();
+  // A file and its sidecars (a clip's .glb and .json, a texture's .png,
+  // .ktx2, .json and mips) are found from each other's path: one unit.
+  final b = parts.last, dot = b.indexOf('.');
+  return [
+    ...parts.take(parts.length - 1),
+    dot < 0 ? b : b.substring(0, dot),
+  ].join('/');
 }
 
 /// Makes the game folder [game] from [sources], its overlays side by side:
 /// per season, each unit in the version most of its episodes hold goes into
 /// the season's folder (`<season>/`), an episode's own units and its other
 /// versions into the episode's (`<name>/`), each with its `metadata.yml`,
-/// and every episode gets `files.txt`, the paths its slice holds. Files are linked from the slices (APFS clones on macOS).
+/// and every episode's `metadata.yml` takes the steps its slice's
+/// `RESLICE_COMMAND.txt` recorded as its `provenance:`. Files are linked
+/// from the slices (APFS clones on macOS).
 /// Returns per season the bytes in the season folder and in the episodes'.
 Future<Map<String, (int, int)>> buildGameFolder(
   String game,
@@ -52,7 +62,7 @@ Future<Map<String, (int, int)>> buildGameFolder(
     // Every episode's files with their contents.
     final files = <String, Map<String, (int, String)>>{};
     for (final e in eps) {
-      final paths = listFiles(e.dir).where((p) => !p.endsWith('/')).toList();
+      final paths = _sliceFiles(e.dir);
       final hashes = await hashFiles([for (final p in paths) '${e.dir}/$p']);
       files[e.name] = {
         for (var i = 0; i < paths.length; i++)
@@ -118,23 +128,23 @@ Future<Map<String, (int, int)>> buildGameFolder(
           Directory('$own/$p').createSync(recursive: true);
         }
       }
-      final paths = files[e.name]!.keys.toList()..sort();
-      File('$own/files.txt').writeAsStringSync('${paths.join('\n')}\n');
+      // The manifest holds the slice's records and every file it holds.
+      File('$own/manifest.json')
+        ..deleteSync()
+        ..writeAsStringSync(episodeManifest(e.dir, files[e.name]!.keys));
       File('$own/${SliceOverlays.metadataFile}').writeAsStringSync(
-        '# ${e.name}: an episode of $season, over its season folder.\n'
-        'kind: episode\n'
-        'on: $season\n'
-        '# The season files it sees, one path a line.\n'
-        'sees: files.txt\n'
-        '${switch (madeBy(e.dir)) {
-          final String c => '# The commit whose slicer made it.\nmade: $c\n',
-          null => '',
-        }}',
+        metadataText(
+          '${e.name}: an episode of $season.',
+          dependencies: [season],
+          provenance: stepsOfResliceRecord(e.dir),
+        ),
       );
     }
+    Directory(root).createSync(recursive: true);
     File('$root/${SliceOverlays.metadataFile}').writeAsStringSync(
-      '# $season: the season\'s files, each once; its episodes sit on it.\n'
-      'kind: season\n',
+      metadataText(
+        "$season: the season's files, each once; its episodes sit on it.",
+      ),
     );
     out[season] = (seasonBytes, ownBytes);
     log?.call(
@@ -145,33 +155,58 @@ Future<Map<String, (int, int)>> buildGameFolder(
   return out;
 }
 
-/// The paths of [source] that its episode in the game folder [game] reads
-/// through the lookup ([sliceFile]) with other bytes than the slice's, or
-/// not at all.
+/// What of [source] its episode in the game folder [game] reads otherwise
+/// than the slice: each path the lookup ([sliceFile]) finds with other
+/// bytes or not at all, and the paths the episode's whole view
+/// ([slicePaths]) holds that the slice doesn't, or lacks that it holds.
 Future<List<String>> checkGameEpisode(String game, GameSource source) async {
   final episode = '$game/${source.name}';
-  final paths = listFiles(source.dir).where((p) => !p.endsWith('/')).toList();
+  final paths = _sliceFiles(source.dir);
   final looked = [for (final p in paths) sliceFile(episode, p)];
-  final missing = <String>[
+  final out = <String>[
     for (var i = 0; i < paths.length; i++)
-      if (!File(looked[i]).existsSync()) paths[i],
+      if (!File(looked[i]).existsSync()) 'missing: ${paths[i]}',
   ];
-  if (missing.isNotEmpty) return missing;
+  if (out.isNotEmpty) return out;
   final a = await hashFiles([for (final p in paths) '${source.dir}/$p']);
   final b = await hashFiles(looked);
-  return [
+  // The manifest is the slice's with its records and the files it didn't
+  // record added.
+  final wantManifest = File('${source.dir}/manifest.json').existsSync()
+      ? episodeManifest(source.dir, paths)
+      : null;
+  out.addAll([
     for (var i = 0; i < paths.length; i++)
-      if (a[i] != b[i]) paths[i],
-  ];
+      if (paths[i] == 'manifest.json' && wantManifest != null
+          ? File(looked[i]).readAsStringSync() != wantManifest
+          : a[i] != b[i])
+        'differs: ${paths[i]}',
+  ]);
+  // A file and its sidecars come from one overlay ([unitOf]).
+  final from = <String, String>{};
+  for (var i = 0; i < paths.length; i++) {
+    final u = unitOf(paths[i]);
+    if (u == '<own>') continue;
+    final at = looked[i].substring(0, looked[i].length - paths[i].length);
+    if ((from[u] ??= at) != at) out.add('split unit: $u');
+  }
+  final want = {for (final p in paths) p.toLowerCase()};
+  final view = {for (final p in slicePaths(episode)) p.toLowerCase()};
+  out
+    ..addAll([
+      for (final p in view)
+        if (!want.contains(p)) 'listed, not in the slice: $p',
+    ])
+    ..addAll([
+      for (final p in want)
+        if (!view.contains(p)) 'in the slice, not listed: $p',
+    ]);
+  return out;
 }
 
-/// The last commit a slice's `RESLICE_COMMAND.txt` names (`main <hash>` or
-/// `slicer <hash>`), or null.
-String? madeBy(String slice) {
-  final f = File('$slice/RESLICE_COMMAND.txt');
-  if (!f.existsSync()) return null;
-  final all = RegExp(
-    r'\((?:main|slicer) ([0-9a-f]{8})',
-  ).allMatches(f.readAsStringSync());
-  return all.isEmpty ? null : all.last[1];
-}
+/// A slice's files but those its episode's metadata and manifest take in
+/// ([foldedFile]).
+List<String> _sliceFiles(String slice) => [
+  for (final p in listFiles(slice))
+    if (!p.endsWith('/') && !foldedFile(p)) p,
+];

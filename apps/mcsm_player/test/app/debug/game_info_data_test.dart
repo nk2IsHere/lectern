@@ -5,8 +5,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_player/src/app/debug/game_info.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_player/src/app/debug/game_info.dart';
 
 final _slice =
     Platform.environment['MCSM_SLICE'] ??

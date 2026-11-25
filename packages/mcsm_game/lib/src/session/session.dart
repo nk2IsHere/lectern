@@ -606,7 +606,7 @@ class GameSession implements SceneHooks {
   /// The slice loads a file it holds for a set (its `setFiles`: the main
   /// menu's, outside an episode's boot) only while that set is enabled.
   ResourceSets get resourceSets => snapResourceSets ??= () {
-    final sets = ResourceSets(slice.root);
+    final sets = ResourceSets(slice.resourceSets);
     slice.setEnabled = (name) => sets.byName(name)?.enabled ?? false;
     return sets;
   }();

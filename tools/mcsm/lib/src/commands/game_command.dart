@@ -4,6 +4,7 @@ import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../game/game_folder.dart';
+import '../game/game_metadata.dart';
 import '../game/game_remake.dart';
 
 /// One slice of the game tree and how the slicer makes it: the season, the
@@ -170,7 +171,7 @@ List<GameSource> _liveSlices(String? season) => [
 /// `remake [--check] [--season=…] [--slice=…]`: remakes the game folder's
 /// stale episodes from the installs (the player-as-app spec in
 /// docs/superpowers/specs, track D): an episode whose slicer code changed
-/// since the commit that made it (its `metadata.yml`'s `made:`) is sliced
+/// since the last commit its `metadata.yml`'s `provenance:` names is sliced
 /// whole into staging, its programs cooked, and put in place as a new
 /// overlay holding what differs from its season. One episode at a time,
 /// each put in place whole or not at all. `--check` exits 0 when every
@@ -288,11 +289,16 @@ class _Remake extends Command<int> {
           continue;
         }
       }
-      _record(episode, made, commit);
       out.writeln(
         'progress: ${i + 1}/${todo.length} ${s.name} putting in place',
       );
-      await mergeEpisode(episode, made, commit);
+      await mergeEpisode(episode, made, (
+        at: commit,
+        step:
+            '${DateTime.now().toUtc().toIso8601String().substring(0, 10)}: '
+            'made whole by mcsm game remake (mcsm slice ${s.args.join(' ')}; '
+            'mcsm cook --programs)',
+      ));
       Directory(made).deleteSync(recursive: true);
       out.writeln('${s.name}: made at $commit');
       taken++;
@@ -301,20 +307,6 @@ class _Remake extends Command<int> {
       'game: $taken made${left == 0 ? '' : ', $left left as they were'}',
     );
     return left == 0 ? 0 : 1;
-  }
-
-  /// The episode's reslice record carried into [made], with a line for
-  /// this remake.
-  static void _record(String episode, String made, String commit) {
-    final old = File('$episode/RESLICE_COMMAND.txt');
-    final f = File('$made/RESLICE_COMMAND.txt');
-    final text = old.existsSync() ? old.readAsStringSync() : '';
-    f.writeAsStringSync(
-      '$text${text.isEmpty || text.endsWith('\n') ? '' : '\n'}'
-      '# ${DateTime.now().toUtc().toIso8601String().substring(0, 10)} '
-      '(main $commit): made whole by mcsm game remake (slice, cook '
-      '--programs, put in place over its season)\n',
-    );
   }
 }
 
@@ -336,7 +328,7 @@ class _Copy extends Command<int> {
       _ => throw UsageException('copy <episode> <dir>', usage),
     };
     final episode = '${gameDir()}/$name';
-    if (episodeMetadata(episode) == null) {
+    if (overlayMetadata(episode) == null) {
       out.writeln('$episode: no episode there');
       return 1;
     }
@@ -346,21 +338,22 @@ class _Copy extends Command<int> {
   }
 }
 
-/// `take <dir> --episode=… [--made=<commit>]`: a slice made or refreshed
-/// outside the folder put in the episode's place over its season, as a
-/// remake is; `--made` names the commit whose code made it (else the one
-/// the episode had).
+/// `take <dir> --episode=… --step=… [--at=<commit>]`: a slice made or
+/// refreshed outside the folder put in the episode's place over what it
+/// sits on, as a remake is; `--step` says what was done and `--at` names
+/// the commit of the code that did it, added to the episode's `provenance:`.
 class _Take extends Command<int> {
   _Take(this.out) {
     argParser
       ..addOption('episode', mandatory: true)
-      ..addOption('made', help: 'The commit whose code made it.');
+      ..addOption('step', mandatory: true, help: 'What was done to it.')
+      ..addOption('at', help: 'The commit of the code that did it.');
   }
   final StringSink out;
   @override
   final name = 'take';
   @override
-  final description = "Put a slice in an episode's place.";
+  final description = "Put a slice in an episode's place, with what was done.";
 
   @override
   Future<int> run() async {
@@ -370,14 +363,19 @@ class _Take extends Command<int> {
     };
     final name = argResults!['episode'] as String;
     final episode = '${gameDir()}/$name';
-    final meta = episodeMetadata(episode);
+    final meta = overlayMetadata(episode);
     if (meta == null) {
       out.writeln('$episode: no episode there');
       return 1;
     }
-    final made = (argResults!['made'] as String?) ?? meta['made'] as String?;
-    await mergeEpisode(episode, dir, made);
-    out.writeln('$name: taken from $dir (made at ${made ?? 'unknown'})');
+    final at = argResults!['at'] as String?;
+    await mergeEpisode(episode, dir, (
+      at: at,
+      step:
+          '${DateTime.now().toUtc().toIso8601String().substring(0, 10)}: '
+          '${argResults!['step']}',
+    ));
+    out.writeln('$name: taken from $dir');
     return 0;
   }
 }

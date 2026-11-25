@@ -21,7 +21,7 @@ final _ep102 =
 /// slot skipped Ep101.
 void main() {
   final hasLogs = File(
-    '$_ep102/estores/generatedLog101A.estore.json',
+    sliceFile(_ep102, 'estores/generatedLog101A.estore.json'),
   ).existsSync();
   int crc(String hex) => BigInt.parse(hex, radix: 16).toSigned(64).toInt();
   final ellieBranch = crc('fb9768eb958e8994');
@@ -73,7 +73,7 @@ void main() {
     final b = EventStore.fromJson(
       jsonDecode(
             File(
-              '$_ep102/estores/generatedLog101B.estore.json',
+              sliceFile(_ep102, 'estores/generatedLog101B.estore.json'),
             ).readAsStringSync(),
           )
           as Map,

@@ -23,7 +23,7 @@ final _ep108 =
 /// skipped and from the slot's own log for the ones it finished.
 void main() {
   final hasSlice = File(
-    '$_ep108/estores/generatedLog107A.estore.json',
+    sliceFile(_ep108, 'estores/generatedLog107A.estore.json'),
   ).existsSync();
   final skip = hasSlice ? false : 'no Ep108 slice with estores/';
 
@@ -44,7 +44,11 @@ void main() {
   }
 
   EventStore shipped(String name) => EventStore.fromJson(
-    jsonDecode(File('$_ep108/estores/$name.estore.json').readAsStringSync())
+    jsonDecode(
+          File(
+            sliceFile(_ep108, 'estores/$name.estore.json'),
+          ).readAsStringSync(),
+        )
         as Map,
   );
 

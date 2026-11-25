@@ -23,6 +23,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio/testing.dart';
 
 String? _opt(List<String> args, String name) => args
@@ -93,7 +94,7 @@ void main(List<String> args) {
     );
   }
 
-  final voiceDir = '$slice/audio/voice';
+  final voiceDir = sliceFile(slice, 'audio/voice');
   final engine = fmodEngine(
     audio.banks,
     audio.mixer(),
