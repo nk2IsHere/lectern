@@ -180,3 +180,61 @@ Object? sliceRecord(String slice, String key) {
   }
   return report?[key];
 }
+
+/// The file of an episode overlay that lists its assets: one entry a file
+/// it has (`source`), with the walk's `type` when the slicer's walk reached
+/// it as a file, the converter's `kind` and `outputs` when it was converted,
+/// and the clip's `skeleton` or the rig's `agent` (formats/port/slice.md
+/// "In the game folder").
+const assetsFile = 'assets.json';
+
+/// The asset entries of a slicer's [manifest] (its `assets` and `files`) as
+/// an episode's [assetsFile] holds them: an asset's entry without its
+/// status (a slice's assets are converted) or what only reports need, a
+/// walked file's name with its type, both in one entry for one file.
+List<Map<String, Object?>> assetEntries(Map manifest) {
+  const dropped = {
+    'status', 'via', 'numSamples', 'rate', 'channels', 'trailingBytes', //
+  };
+  final out = <Map<String, Object?>>[];
+  final first = <String, Map<String, Object?>>{};
+  for (final a in (manifest['assets'] as List? ?? const []).cast<Map>()) {
+    final e = <String, Object?>{
+      for (final MapEntry(:key, :value) in a.entries)
+        if (!dropped.contains(key)) '$key': value,
+    };
+    out.add(e);
+    first.putIfAbsent('${a['source']}'.toLowerCase(), () => e);
+  }
+  final walked = <Map<String, Object?>>[];
+  for (final MapEntry(key: type, value: names)
+      in (manifest['files'] as Map? ?? const {}).entries) {
+    for (final n in (names as List).cast<String>()) {
+      if (first[n.toLowerCase()] case final e?) {
+        e['type'] = type;
+      } else {
+        walked.add({'source': n, 'type': type});
+      }
+    }
+  }
+  return [...out, ...walked];
+}
+
+/// [entries] as the text of an [assetsFile]: one entry a line.
+String assetsJson(List<Map<String, Object?>> entries) =>
+    '[\n${entries.map(jsonEncode).join(',\n')}\n]\n';
+
+// alloc-cold: once per tool run or slice open.
+/// The asset entries of [slice]: its [assetsFile], or those of its
+/// manifest (a slice the game folder didn't take).
+List<Map<String, Object?>> sliceAssets(String slice) {
+  final f = File('$slice/$assetsFile');
+  if (f.existsSync()) {
+    return (jsonDecode(f.readAsStringSync()) as List)
+        .cast<Map<String, Object?>>();
+  }
+  final m = File('$slice/manifest.json');
+  return m.existsSync()
+      ? assetEntries(jsonDecode(m.readAsStringSync()) as Map)
+      : const [];
+}

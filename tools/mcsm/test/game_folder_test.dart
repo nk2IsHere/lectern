@@ -50,9 +50,11 @@ void main() {
     // each episode lists its own.
     expect(slicePaths('$game/ep1'), [
       'animations/clip.glb',
+      // Its asset list, and the cook's agents and symbol names, beside the
+      // slice's files.
+      'assets.json',
       'audio/banks/b/bank.json',
       'audio/banks/b/events.json',
-      // The cook's agents and symbol names, beside the slice's files.
       'cooked/agents.json',
       'cooked/symbols.json',
       'manifest.json',
@@ -88,6 +90,7 @@ void main() {
     expect(lastMade(meta), '952d20bf');
     expect(File('$game/ep1/RESLICE_COMMAND.txt').existsSync(), isFalse);
     expect(slicePaths('$game/ep1'), [
+      'assets.json',
       'cooked/agents.json',
       'cooked/symbols.json',
       'manifest.json',
@@ -102,9 +105,11 @@ void main() {
           '"assets": [{"source": "x.anm", "kind": "animation", "outputs": '
           '["animations/s/x.glb"], "via": ["chore:c"]}, {"source": "v.wav", '
           '"kind": "voice", "outputs": ["audio/voice/v.mp3"], "numSamples": 9}], '
+          '"files": {"anm": ["x.anm"], "d3dmesh": ["r.d3dmesh"]}, '
           '"references": [{"ref": "aa", "event": "event:/e"}], "unresolved": '
-          '[{"ref": "Bob", "kind": "agent"}, {"ref": "y.anm", "kind": '
-          '"animation"}]}',
+          '[{"ref": "Bob", "kind": "agent", "reason": "not in scene"}, '
+          '{"ref": "y.anm", "kind": "handle", "reason": "named, but not in '
+          'this boot"}]}',
     );
     write('game/ep1/audit.json', '{"count": 0}');
     final ep1 = '${tmp.path}/game/ep1';
@@ -112,15 +117,37 @@ void main() {
     expect(tidyEpisode(ep1, reportTo: reportAt), isNotNull);
     final m = jsonDecode(File('$ep1/manifest.json').readAsStringSync()) as Map;
     // The agents are cooked beside it (cooked/agents.json).
-    expect(m.keys, ['profile', 'assets', 'unresolved']);
+    expect(m.keys, ['profile', 'unresolved']);
     expect(File('$ep1/cooked/agents.json').existsSync(), isTrue);
     expect(m['profile'], {'episodeSet': 'M'});
-    expect((m['assets'] as List).map((a) => (a as Map).keys.toSet()), [
-      {'source', 'kind', 'outputs'},
-      {'source', 'kind', 'outputs'},
+    // Its assets and files are its assets.json, one entry a file: a walked
+    // file with its type, nothing only reports need.
+    expect(sliceAssets(ep1), [
+      {
+        'source': 'x.anm',
+        'kind': 'animation',
+        'outputs': ['animations/s/x.glb'],
+        'type': 'anm',
+      },
+      {
+        'source': 'v.wav',
+        'kind': 'voice',
+        'outputs': ['audio/voice/v.mp3'],
+      },
+      {'source': 'r.d3dmesh', 'type': 'd3dmesh'},
     ]);
+    expect(
+      File('$ep1/assets.json').readAsLinesSync().length,
+      5,
+      reason: 'one entry a line',
+    );
+    // The player's missing names stay.
     expect(m['unresolved'], [
-      {'ref': 'y.anm', 'kind': 'animation'},
+      {
+        'ref': 'y.anm',
+        'kind': 'handle',
+        'reason': 'named, but not in this boot',
+      },
     ]);
     expect(File('$ep1/audit.json').existsSync(), isFalse);
     final report = jsonDecode(File(reportAt).readAsStringSync()) as Map;

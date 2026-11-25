@@ -85,7 +85,7 @@ final class SliceOverlays {
     return SliceOverlays._(s, [
       for (final m in onTop) _Layer(m.$3, _Place.onTop),
       ...layers,
-    ], layers.length > 1 ? _EpisodeView.read('$s/manifest.json') : null);
+    ], layers.length > 1 ? _EpisodeView.read(s) : null);
   }
 
   /// The overlays a `metadata.yml` names under `dependencies:`.
@@ -137,13 +137,21 @@ final class _EpisodeView {
   final _PathSet _held;
 
   // alloc-cold: once per slice.
-  static _EpisodeView? read(String manifest) {
-    final f = File(manifest);
-    if (!f.existsSync()) return null;
-    final m = _tail(f.readAsBytesSync());
+  static _EpisodeView? read(String slice) {
+    // An episode of the game folder lists its assets in assets.json; a
+    // slice's manifest holds them (its last keys).
+    final List assets;
+    final listed = File('$slice/assets.json');
+    if (listed.existsSync()) {
+      assets = jsonDecode(listed.readAsStringSync()) as List;
+    } else {
+      final f = File('$slice/manifest.json');
+      if (!f.existsSync()) return null;
+      assets = _tail(f.readAsBytesSync())['assets'] as List? ?? const [];
+    }
     return _EpisodeView(
       _PathSet([
-        for (final a in (m['assets'] as List? ?? const []).cast<Map>())
+        for (final a in assets.cast<Map>())
           for (final o in (a['outputs'] as List? ?? const [])) '$o',
       ]),
     );

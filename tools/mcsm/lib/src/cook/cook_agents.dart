@@ -19,7 +19,6 @@ import '../util.dart' show safeFileName;
 /// The scene agents of the episode [slice], as its manifest's `agents`.
 List<Map<String, Object?>> cookAgents(String slice) {
   final m = jsonDecode(File('$slice/manifest.json').readAsStringSync()) as Map;
-  final assets = (m['assets'] as List? ?? const []).cast<Map>();
   // File names the boot resolves (the slicer's, as GameApp.exe loads only
   // what the episode's sets mount): the resource sets' props and scripts,
   // then the episode's own files as its walk found them. The records' values
@@ -30,11 +29,8 @@ List<Map<String, Object?>> cookAgents(String slice) {
   for (final set in (m['resourceSets'] as List? ?? const []).cast<Map>()) {
     (set['files'] as List? ?? const []).cast<String>().forEach(file);
   }
-  for (final a in assets) {
+  for (final a in sliceAssets(slice)) {
     file('${a['source']}');
-  }
-  for (final l in (m['files'] as Map? ?? const {}).values) {
-    (l as List).cast<String>().forEach(file);
   }
   String? nameOf(int crc) => files[crc];
 

@@ -2,7 +2,9 @@
 // reslice: the files of <fresh> whose slice-relative path matches the
 // pattern are copied into <slice>, the manifest records that made them
 // (assets by source and kind, the per-extension file lists) are merged in,
-// and the manifest's symbols take the fresh slice's names it lacked.
+// and the manifest's symbols take the fresh slice's names it lacked (an
+// episode's copy: its assets.json takes the grafted assets; its cooked
+// symbols are made again when it is taken back).
 //
 //   dart run tool/slice_graft.dart <fresh slice> <slice> <path regex>
 //
@@ -43,6 +45,24 @@ void main(List<String> args) {
   final fm = jsonDecode(File('$fresh/manifest.json').readAsStringSync()) as Map;
   final mf = File('$slice/manifest.json');
   final m = jsonDecode(mf.readAsStringSync()) as Map;
+  // A game folder episode's copy lists its assets in assets.json: the
+  // grafted ones join it there.
+  final listed = File('$slice/$assetsFile');
+  if (listed.existsSync()) {
+    final entries = sliceAssets(slice);
+    final have = {for (final a in entries) '${a['source']}|${a['kind']}'};
+    final add = [
+      for (final a in assetEntries(fm))
+        if ((a['outputs'] as List? ?? const []).cast<String>() case final outs
+            when outs.isNotEmpty &&
+                outs.every(copied.contains) &&
+                have.add('${a['source']}|${a['kind']}'))
+          a,
+    ];
+    listed.writeAsStringSync(assetsJson([...entries, ...add]));
+    print('grafted ${copied.length} files, ${add.length} assets');
+    return;
+  }
   final assets = (m['assets'] as List).cast<Map>();
   final have = {for (final a in assets) '${a['source']}|${a['kind']}'};
   final sources = <String>{};

@@ -53,29 +53,16 @@ void foldSliceRecords(String dir) {
   }
 }
 
-/// An asset's keys an episode's manifest leaves out: the clips' `via`
-/// chains (the report keeps them) and the voice sample counts (the audio
-/// files hold them).
-const _assetKeysDropped = {
-  'via',
-  'numSamples',
-  'rate',
-  'channels',
-  'trailingBytes',
-};
-
 /// [manifest] as an episode of the game folder holds it, and what it
 /// leaves for the episode's slice report (the one-game-folder spec in
 /// docs/superpowers/specs, "Applying the verdicts"): the slicer's warnings,
-/// its clip census, the agents' and voice lines' unresolved entries, its
-/// sound-event references (every event repeats `audio/event_symbols.json`)
-/// and the clips' `via` chains go to the report; the slice's name, the
-/// format tag, the voice sample counts and the profile's enabled sets (the
-/// resource sets hold them) go. A manifest already in this form comes back
-/// as it is, with an empty report.
-///
-/// The keys of [cooked] the cook makes from the episode's own files
-/// (`symbols`) go too.
+/// its clip census, its sound-event references (every event repeats
+/// `audio/event_symbols.json`), the clips' `via` chains and the unresolved
+/// names the player doesn't use go to the report; the assets and the files
+/// go to the episode's assets.json ([assetEntries]); the slice's name, the
+/// format tag and the profile's enabled sets (the resource sets hold them)
+/// go, as do the keys of [cooked] (the cook makes them). A manifest in this
+/// form comes back as it is, with an empty report.
 ({Map<String, Object?> manifest, Map<String, Object?> report}) trimManifest(
   Map<String, Object?> manifest, {
   Set<String> cooked = const {},
@@ -97,23 +84,26 @@ const _assetKeysDropped = {
         };
         continue;
       case 'unresolved' when value is List:
+        // The player's: names the exe can't load, and names the episode's
+        // boot doesn't mount (the chore engine's known-missing files).
         final kept = <Object?>[], moved = <Object?>[];
         for (final u in value) {
-          final kind = u is Map ? u['kind'] : null;
-          (kind == 'agent' || kind == 'voiceLine' ? moved : kept).add(u);
+          final why = u is Map ? '${u['reason']}' : '';
+          (why.startsWith('exe cannot load') ||
+                      why.startsWith('named, but not in this boot')
+                  ? kept
+                  : moved)
+              .add(u);
         }
         if (moved.isNotEmpty) report['unresolved'] = moved;
         out[key] = kept;
         continue;
+      case 'files':
+        // An episode's assets.json lists its files ([assetEntries]).
+        continue;
       case 'assets' when value is List:
+        // Its assets.json lists them; the clips' via chains are the report's.
         final via = <String, Object?>{};
-        out[key] = [
-          for (final a in value.cast<Map>())
-            {
-              for (final MapEntry(key: k, value: v) in a.entries)
-                if (!_assetKeysDropped.contains(k)) k: v,
-            },
-        ];
         for (final a in value.cast<Map>()) {
           if (a['via'] case final List v) {
             via['${a['source']}|${a['kind']}'] = v;

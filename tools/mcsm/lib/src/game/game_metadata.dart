@@ -87,7 +87,7 @@ String metadataText(
 /// record added as one asset (`kind: added`), and trimmed ([trimManifest]).
 /// A graft or a refresh writes files the slicer's record lacks; the game
 /// folder lists an episode's files from that record.
-({String text, Map<String, Object?> report}) episodeManifest(
+({String text, String assets, Map<String, Object?> report}) episodeManifest(
   String slice,
   Iterable<String> paths,
 ) {
@@ -96,9 +96,13 @@ String metadataText(
         as Map<String, Object?>,
     slice,
   );
-  final assets = (m['assets'] ??= <Object?>[]) as List;
+  // An episode's copy lists its assets already; a slice's manifest holds
+  // them.
+  final entries = File('$slice/$assetsFile').existsSync()
+      ? sliceAssets(slice)
+      : assetEntries(m);
   final held = {
-    for (final a in assets.cast<Map>())
+    for (final a in entries)
       for (final o in (a['outputs'] as List? ?? const [])) '$o'.toLowerCase(),
   };
   final added = [
@@ -106,16 +110,16 @@ String metadataText(
       if (unitOf(p) != '<own>' && !held.contains(p.toLowerCase())) p,
   ]..sort();
   if (added.isNotEmpty) {
-    assets.add({
+    entries.add({
       'source': 'files added to the slice after slicing',
       'kind': 'added',
       'outputs': added,
-      'status': 'converted',
     });
   }
   final t = trimManifest(m, cooked: _cookedKeys);
   return (
     text: const JsonEncoder.withIndent(' ').convert(t.manifest),
+    assets: assetsJson(entries),
     report: t.report,
   );
 }
@@ -141,8 +145,9 @@ void writeSliceReport(
 }
 
 /// Brings the episode [episode]'s manifest to the game folder's form in
-/// place ([foldManifestRecords], [trimManifest]), its symbols' names and
-/// agents cooked ([cookSymbols], [cookAgents]) and its report at [reportTo] (default: where the tools
+/// place ([foldManifestRecords], [trimManifest]), its assets and files in
+/// its assets.json ([assetEntries]), its symbols' names and agents cooked
+/// ([cookSymbols], [cookAgents]) and its report at [reportTo] (default: where the tools
 /// read it); returns the manifest's bytes before and after, or null when it
 /// was in that form already.
 (int, int)? tidyEpisode(String episode, {String? reportTo}) {
@@ -162,7 +167,9 @@ void writeSliceReport(
         k,
   };
   final t = trimManifest(folded, cooked: _cookedKeys);
+  final split = folded.containsKey('assets') || folded.containsKey('files');
   if (cook.isEmpty &&
+      !split &&
       t.report.isEmpty &&
       !manifestRecords.keys.any((r) => File('$episode/$r').existsSync())) {
     return null;
@@ -178,6 +185,11 @@ void writeSliceReport(
       );
   }
   writeSliceReport(episode, t.report, to: reportTo);
+  if (split) {
+    final a = File('$episode/$assetsFile');
+    if (a.existsSync()) a.deleteSync();
+    a.writeAsStringSync(assetsJson(assetEntries(folded)));
+  }
   final text = const JsonEncoder.withIndent(' ').convert(t.manifest);
   // A new file, not written through: the manifest may be a clone or link.
   f

@@ -134,6 +134,7 @@ Future<Map<String, (int, int)>> buildGameFolder(
       File('$own/manifest.json')
         ..deleteSync()
         ..writeAsStringSync(manifest.text);
+      File('$own/$assetsFile').writeAsStringSync(manifest.assets);
       writeSliceReport(own, manifest.report);
       File('$own/${SliceOverlays.metadataFile}').writeAsStringSync(
         metadataText(
@@ -179,9 +180,16 @@ Future<List<String>> checkGameEpisode(String game, GameSource source) async {
   final b = await hashFiles(looked);
   // The manifest is the slice's with its records and the files it didn't
   // record added.
-  final wantManifest = File('${source.dir}/manifest.json').existsSync()
-      ? episodeManifest(source.dir, paths).text
+  final want0 = File('${source.dir}/manifest.json').existsSync()
+      ? episodeManifest(source.dir, paths)
       : null;
+  final wantManifest = want0?.text;
+  final assetsAt = '$episode/$assetsFile';
+  if (want0 != null &&
+      (!File(assetsAt).existsSync() ||
+          File(assetsAt).readAsStringSync() != want0.assets)) {
+    out.add('differs: $assetsFile');
+  }
   out.addAll([
     for (var i = 0; i < paths.length; i++)
       if (paths[i] == 'manifest.json' && wantManifest != null
@@ -201,9 +209,10 @@ Future<List<String>> checkGameEpisode(String game, GameSource source) async {
   final view = {for (final p in slicePaths(episode)) p.toLowerCase()};
   out
     ..addAll([
-      // The cook's records join an episode's cooked/ beside the slice's.
+      // The cook's records join an episode's cooked/ beside the slice's,
+      // its assets.json its manifest.
       for (final p in view)
-        if (!want.contains(p) && !cookedRecords.contains(p))
+        if (!want.contains(p) && !cookedRecords.contains(p) && p != assetsFile)
           'listed, not in the slice: $p',
     ])
     ..addAll([

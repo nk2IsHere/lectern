@@ -18,11 +18,8 @@ Map<String, String> cookSymbols(String slice) {
   final names = <String, String>{};
   void add(String n) => names.putIfAbsent(hex64(crc64OfName(n)), () => n);
   final m = jsonDecode(File('$slice/manifest.json').readAsStringSync()) as Map;
-  for (final a in (m['assets'] as List? ?? const []).cast<Map>()) {
+  for (final a in sliceAssets(slice)) {
     add('${a['source']}');
-  }
-  for (final l in (m['files'] as Map? ?? const {}).values) {
-    (l as List).cast<String>().forEach(add);
   }
   for (final u in (m['unresolved'] as List? ?? const []).cast<Map>()) {
     add('${u['ref']}');

@@ -3,10 +3,19 @@ part of 'check.dart';
 extension _SliceStep on EpisodeCheck {
   void _sliceStep() {
     say('slice: counts, audit, files named by string');
-    final assets = (manifest['assets'] as List).cast<Map>();
+    // Converted assets: their outputs (an episode's assets.json keeps no
+    // status; a slice's manifest its failures too).
+    final assets = [
+      for (final a in sliceAssets(slice))
+        if (a['outputs'] != null) a,
+    ];
     final byStatus = <String, int>{};
     for (final a in assets) {
-      byStatus.update('${a['status']}', (n) => n + 1, ifAbsent: () => 1);
+      byStatus.update(
+        '${a['status'] ?? 'converted'}',
+        (n) => n + 1,
+        ifAbsent: () => 1,
+      );
     }
     final unresolved = (sliceRecord(slice, 'unresolved') as List? ?? const [])
         .cast<Map>();
@@ -20,7 +29,8 @@ extension _SliceStep on EpisodeCheck {
     final audit = sliceRecord(slice, 'audit') as Map?;
     final failed = [
       for (final a in assets)
-        if (a['status'] != 'converted') '${a['source']} (${a['status']})',
+        if ((a['status'] ?? 'converted') != 'converted')
+          '${a['source']} (${a['status']})',
     ];
     final warnings = [
       for (final w in sliceRecord(slice, 'warnings') as List? ?? const []) '$w',

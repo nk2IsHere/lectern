@@ -49,7 +49,7 @@ Future<List<String>> episodeStale(String episode, String repo) async {
 /// The paths [episode] sees whose content [made] (a remade slice) changes
 /// or lacks, its listings aside: what a remake that only adds leaves alone.
 Future<List<String>> remakeChanges(String episode, String made) async {
-  const listings = {'manifest.json', ...cookedRecords};
+  const listings = {'manifest.json', assetsFile, ...cookedRecords};
   final sees = slicePaths(episode);
   final old = [
     for (final p in sees)
@@ -81,7 +81,10 @@ Future<void> mergeEpisode(String episode, String made, MadeStep step) async {
   final beneath = SliceOverlays.of(episode).beneath;
   final paths = [
     for (final p in listFiles(made))
-      if (!p.endsWith('/') && p != SliceOverlays.metadataFile && !foldedFile(p))
+      if (!p.endsWith('/') &&
+          p != SliceOverlays.metadataFile &&
+          p != assetsFile &&
+          !foldedFile(p))
         p,
   ];
   // Each path's file beneath, the nearest that has one.
@@ -125,6 +128,7 @@ Future<void> mergeEpisode(String episode, String made, MadeStep step) async {
     if (dirs.add(dir)) Directory(dir).createSync(recursive: true);
     if (p == 'manifest.json' && manifest != null) {
       File(to).writeAsStringSync(manifest.text);
+      File('$next/$assetsFile').writeAsStringSync(manifest.assets);
     } else {
       linkFile('$made/$p', to);
     }

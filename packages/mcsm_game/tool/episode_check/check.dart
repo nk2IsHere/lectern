@@ -89,10 +89,12 @@ class EpisodeCheck {
           in ((sliceRecord(slice, 'symbols') as Map?) ?? const {}).entries)
         '$key'.toLowerCase(): '$value',
     };
-    sliceFiles = <String, Set<String>>{
-      for (final MapEntry(:key, :value) in (manifest['files'] as Map).entries)
-        '$key': {for (final f in value as List) '$f'.toLowerCase()},
-    };
+    sliceFiles = <String, Set<String>>{};
+    for (final a in sliceAssets(slice)) {
+      if (a['type'] case final String t) {
+        (sliceFiles[t] ??= {}).add('${a['source']}'.toLowerCase());
+      }
+    }
     scenes3d = [
       for (final s in manifest['scenes'] as List)
         if ((s as Map)['kind'] == '3d') '${s['name']}',

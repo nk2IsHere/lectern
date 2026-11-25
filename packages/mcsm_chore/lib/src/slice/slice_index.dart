@@ -106,6 +106,13 @@ class SliceIndex {
           if (n is String) _files[n.toLowerCase()] = n;
         }
       }
+    } else {
+      // An episode of the game folder: the files its walk reached, from
+      // its assets.json (the entries with the walk's type).
+      for (final e in sliceAssets(root)) {
+        if (e['type'] == null) continue;
+        if (e['source'] case final String n) _files[n.toLowerCase()] = n;
+      }
     }
     if (m['setFiles'] case final Map sets) {
       for (final MapEntry(:key, :value) in sets.entries) {
