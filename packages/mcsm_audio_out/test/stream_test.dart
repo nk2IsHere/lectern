@@ -77,9 +77,10 @@ void main() {
 
   test('an in-memory waveform decodes on the worker: silence until ready, '
       'then the whole-file decode', () async {
-    final f =
-        '$slice/audio/banks/Common/'
-        '${sliceListing(slice, 'audio/banks/Common').map((e) => e.uri.pathSegments.last).firstWhere((n) => n.endsWith('.ogg'))}';
+    final f = sliceListing(
+      slice,
+      'audio/banks/Common',
+    ).map((e) => e.path).firstWhere((p) => p.endsWith('.ogg'));
     final whole = decodeAudioFile(f);
     final s = AsyncPcmSource.start(
       f,

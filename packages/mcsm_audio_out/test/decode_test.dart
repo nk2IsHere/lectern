@@ -16,7 +16,7 @@ void main() {
   test(
     'a voice MP3 decodes to its padded FSB length; audio starts after the codec delay',
     () {
-      final s = decodeAudioFile('$slice/audio/voice/367345665.mp3');
+      final s = decodeAudioFile(sliceFile(slice, 'audio/voice/367345665.mp3'));
       expect((s.channels, s.sampleRate, s.frames), (1, 44100, 328320));
       var first = -1;
       for (var i = 0; i < s.frames; i++) {
@@ -43,7 +43,9 @@ void main() {
     final sample = ((bank['samples'] as List).cast<Map>()).firstWhere(
       (s) => s['file'] != null,
     );
-    final s = decodeAudioFile('$slice/audio/banks/Common/${sample['file']}');
+    final s = decodeAudioFile(
+      sliceFile(slice, 'audio/banks/Common/${sample['file']}'),
+    );
     expect(
       (s.channels, s.sampleRate, s.frames),
       (sample['channels'], sample['rate'], sample['numSamples']),
