@@ -1,0 +1,199 @@
+import 'dart:io';
+
+import 'package:args/command_runner.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+
+import '../store/store.dart';
+import '../store/store_parts.dart';
+
+/// One slice of the game tree and how the slicer makes it: the season, the
+/// slice's name, and the arguments of `mcsm slice` after the install.
+typedef GameSlice = ({String season, String name, List<String> args});
+
+/// The UI and logic scenes the treehouse slice adds (as its reslice records
+/// name them).
+const _treehouseUi = [
+  'logic', 'ui_overlay', 'ui_dialog', 'ui_inventory', 'ui_subtitle', //
+  'ui_reticle', 'ui_menuPause', 'ui_bgMusic_menuPause', 'ui_header',
+  'ui_headerBig', 'ui_listButton', 'ui_listButtonBig', 'ui_listSlider',
+  'ui_listSliderBig', 'ui_listToggle', 'ui_listToggleBig', 'ui_popup',
+  'ui_popupBig', 'ui_popupButton', 'ui_popupButtonBig', 'ui_tooltipDisplay',
+  'ui_notification', 'ui_struggle', 'ui_action',
+];
+
+/// The same for the treasure room.
+const _treasureRoomUi = [
+  'logic', 'ui_overlay', 'ui_dialog', 'ui_inventory', 'ui_subtitle', //
+  'ui_reticle', 'ui_fryingPan', 'audio', 'ui_quicktimeEvent',
+  'ui_notification',
+];
+
+String _scenes(List<String> names) =>
+    '--add-scenes=${[for (final n in names) '$n.scene'].join(',')}';
+
+/// Every slice of the game tree: the eight episodes and five of the two
+/// seasons, and the two scene slices the checks use.
+final List<GameSlice> gameSlices = [
+  for (var e = 1; e <= 8; e++)
+    (
+      season: 's1',
+      name: 'ep10$e',
+      args: ['--episode=Minecraft10$e', '--views'],
+    ),
+  (
+    season: 's1',
+    name: 'adv_forestTreehouse',
+    args: [
+      'adv_forestTreehouse.scene',
+      '--episode=Minecraft101',
+      _scenes(_treehouseUi),
+      '--views',
+    ],
+  ),
+  for (var e = 1; e <= 5; e++)
+    (
+      season: 's2',
+      name: 'ep20$e',
+      args: ['--episode=Minecraft20$e', '--views'],
+    ),
+  (
+    season: 's2',
+    name: 'adv_orderHallTreasureRoom201',
+    args: [
+      'adv_orderHallTreasureRoom201.scene',
+      _scenes(_treasureRoomUi),
+      '--views',
+    ],
+  ),
+];
+
+/// `mcsm game [--check] [--season=…] [--slice=…]`: makes the game tree's
+/// stale slices from the installs (the player-as-app spec in
+/// docs/superpowers/specs, track D): each slice whose map is missing or
+/// whose parts `store stale` lists is sliced whole into a staging folder,
+/// its programs cooked, taken into the store and put in place
+/// (`store take`), stamped with the repository's commit. One slice at a
+/// time, each taken whole or not at all, so a stop loses only the slice in
+/// work. `--check` exits 0 when every slice with an install is current.
+class GameCommand extends Command<int> {
+  GameCommand(this.out, this.runSlicer) {
+    argParser
+      ..addFlag('check', help: 'Only say what is stale (exit 1 when any).')
+      ..addOption('season', allowed: ['s1', 's2'])
+      ..addOption('slice', help: 'Only this slice (`ep101`, …).')
+      ..addOption(
+        'repo',
+        help: 'The mcsm checkout (default: found from here).',
+      );
+  }
+  final StringSink out;
+
+  /// Runs `mcsm <args>` (the slice and cook commands) and returns its code.
+  final Future<int> Function(List<String> args) runSlicer;
+
+  @override
+  final name = 'game';
+  @override
+  final description =
+      "Make the game tree's stale slices from the installs, or --check.";
+
+  @override
+  Future<int> run() async {
+    final repo =
+        (argResults!['repo'] as String?) ??
+        mcsmRepo() ??
+        (throw UsageException('not in the mcsm repository', usage));
+    final season = argResults!['season'] as String?;
+    final only = argResults!['slice'] as String?;
+    final store = Store(mcsmPath('converted/store'));
+    final todo = <GameSlice>[];
+    for (final s in gameSlices) {
+      if (season != null && s.season != season) continue;
+      if (only != null && s.name != only) continue;
+      if (!Directory('$repo/${s.season}').existsSync()) continue;
+      final ep = '${s.season}/${s.name}';
+      final why = !File(store.mapPath(ep)).existsSync()
+          ? const {
+              'map': ['none'],
+            }
+          : await store.stale(ep, repo);
+      if (why.isEmpty) continue;
+      todo.add(s);
+      out.writeln('$ep: ${why.keys.join(', ')} stale');
+    }
+    if (argResults!['check'] as bool) {
+      out.writeln(
+        todo.isEmpty ? 'game: current' : 'game: ${todo.length} stale',
+      );
+      return todo.isEmpty ? 0 : 1;
+    }
+    final commit = (await Process.run('git', [
+      '-C',
+      repo,
+      'rev-parse',
+      '--short=8',
+      'HEAD',
+    ])).stdout.toString().trim();
+    for (final (i, s) in todo.indexed) {
+      final ep = '${s.season}/${s.name}';
+      final staging = mcsmPath('work/game/${s.season}');
+      final made = '$staging/slices/${s.name}';
+      final live = convertedSlice(s.name, season: s.season);
+      if (Directory(made).existsSync()) {
+        Directory(made).deleteSync(recursive: true);
+      }
+      out.writeln('progress: ${i + 1}/${todo.length} $ep slicing');
+      if (await runSlicer([
+            'slice',
+            '$repo/${s.season}',
+            ...s.args,
+            '--out=$staging',
+          ]) !=
+          0) {
+        out.writeln('$ep: the slice failed; the live tree is as it was');
+        return 1;
+      }
+      out.writeln('progress: ${i + 1}/${todo.length} $ep cooking');
+      if (await runSlicer(['cook', made, '--programs']) != 0) {
+        out.writeln('$ep: the cook failed; the live tree is as it was');
+        return 1;
+      }
+      // The cook's pulled scene data of an S1 slice stays out of the tree
+      // until its arrays shrink (the S1 cook spec, "Open").
+      final pulled = Directory('$made/cooked/pulled');
+      if (pulled.existsSync()) {
+        for (final d in pulled.listSync().whereType<Directory>()) {
+          if (!d.path.endsWith('/shaders')) d.deleteSync(recursive: true);
+        }
+      }
+      _record(live, made, commit);
+      out.writeln('progress: ${i + 1}/${todo.length} $ep taking in');
+      await store.add(made, ep);
+      store.stamp(ep, commit);
+      final problems = await store.replace(ep, live);
+      if (problems.isNotEmpty) {
+        problems.take(10).forEach(out.writeln);
+        out.writeln('$ep: not put in place');
+        return 1;
+      }
+      Directory(made).deleteSync(recursive: true);
+      out.writeln('$ep: made at $commit');
+    }
+    out.writeln('game: ${todo.length} made');
+    return 0;
+  }
+
+  /// The live slice's reslice record carried into [made], with a line for
+  /// this remake.
+  static void _record(String live, String made, String commit) {
+    final old = File('$live/RESLICE_COMMAND.txt');
+    final f = File('$made/RESLICE_COMMAND.txt');
+    final text = old.existsSync() ? old.readAsStringSync() : '';
+    f.writeAsStringSync(
+      '$text${text.isEmpty || text.endsWith('\n') ? '' : '\n'}'
+      '# ${DateTime.now().toUtc().toIso8601String().substring(0, 10)} '
+      '(main $commit): made whole by mcsm game (slice, cook --programs, '
+      'store take)\n',
+    );
+  }
+}

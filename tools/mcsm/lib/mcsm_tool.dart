@@ -6,6 +6,7 @@ import 'src/commands/catalog_command.dart';
 import 'src/commands/convert_command.dart';
 import 'src/commands/cook_command.dart';
 import 'src/commands/extract_command.dart';
+import 'src/commands/game_command.dart';
 import 'src/commands/info_command.dart';
 import 'src/commands/json_command.dart';
 import 'src/commands/ls_command.dart';
@@ -40,4 +41,14 @@ CommandRunner<int> buildRunner({
       ..addCommand(SliceCommand(out))
       ..addCommand(CookCommand(out))
       ..addCommand(ShadersCommand(out))
-      ..addCommand(StoreCommand(out));
+      ..addCommand(StoreCommand(out))
+      // The game tree's maker runs the slice and cook commands of a runner
+      // of its own.
+      ..addCommand(
+        GameCommand(
+          out,
+          (args) async =>
+              await buildRunner(out: out, writeBytes: writeBytes).run(args) ??
+              0,
+        ),
+      );
