@@ -3,6 +3,23 @@ part of 'slice_job.dart';
 extension _SliceManifest on SliceRun {
   void _manifest() {
     final ep = this.ep, menu = this.menu;
+    // The mesh files as written, by their path in lower case: a mesh the
+    // walk reached first through another spelling (obj_TNTsuper.prop's for
+    // the agent's obj_TNTSuper.d3dmesh) is written under that one, and
+    // Telltale's names don't depend on case, so an agent's outputs name the
+    // file there is (a case-sensitive volume finds it, and the scene
+    // instances it).
+    final meshFiles = <String, String>{
+      for (final a in assets)
+        if (a['kind'] == 'mesh' && a['status'] == 'converted')
+          for (final o in (a['outputs'] as List).cast<String>())
+            o.toLowerCase(): o,
+    };
+    String meshFile(String m) {
+      final p = 'meshes/${safeFileName(_stem(m))}.glb';
+      return meshFiles[p.toLowerCase()] ?? p;
+    }
+
     manifest = <String, Object?>{
       'slice': sliceName,
       'season': inst.profile.season,
@@ -59,18 +76,12 @@ extension _SliceManifest on SliceRun {
             'outputs': rigOf.containsKey(agentKey(a))
                 ? {'rig': rigOf[agentKey(a)]}
                 : {
-                    'meshes': [
-                      for (final (m, _) in a.meshes)
-                        'meshes/${safeFileName(_stem(m))}.glb',
-                    ],
+                    'meshes': [for (final (m, _) in a.meshes) meshFile(m)],
                     // The other members of a mesh's Lua-built family (its
                     // "D3D Mesh" can be set to them at run time).
                     if (_altMeshes(a.meshes.map((m) => m.$1), meshFamilies)
                         case final alt when alt.isNotEmpty)
-                      'altMeshes': [
-                        for (final m in alt)
-                          'meshes/${safeFileName(_stem(m))}.glb',
-                      ],
+                      'altMeshes': [for (final m in alt) meshFile(m)],
                   },
           },
       ],
