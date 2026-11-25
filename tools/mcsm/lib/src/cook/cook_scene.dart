@@ -100,6 +100,7 @@ bool cookFresh(String slice, String out) {
   String sceneFile,
   String out, {
   bool fsceneFrame = false,
+  bool storedTexels = false,
 }) {
   Directory(out).createSync(recursive: true);
   final fscene =
@@ -129,8 +130,11 @@ bool cookFresh(String slice, String out) {
   final geometry = cookGeometry(meshes, out, skipped, fscene: fsceneFrame);
   // S1's arrays hold the texels its PNG path uploads: RGBA8, decoded from
   // the slice's KTX2 files as the PNGs were (the spec of S1's cook,
-  // "Texels").
-  final texels = fsceneFrame ? _rgbaTexels(slice, textures) : null;
+  // "Texels"); with [storedTexels], BC1 and BC3 as stored, for the GPU to
+  // decode.
+  final texels = fsceneFrame
+      ? _fsceneTexels(slice, textures, stored: storedTexels)
+      : null;
   final arrays = cookTextureArrays(
     texels?.path ?? slice,
     textures,
@@ -156,8 +160,15 @@ bool cookFresh(String slice, String out) {
 }
 
 /// A temporary folder with `textures/<stem>.ktx2` for each of [stems] that
-/// [slice] has: its levels decoded to RGBA8 ([ktx2LevelRgba8]).
-Directory _rgbaTexels(String slice, Iterable<String> stems) {
+/// [slice] has: its levels decoded to RGBA8 ([ktx2LevelRgba8]), or, with
+/// [stored], BC1 and BC3 levels as stored under the UNORM format: S1 samples
+/// its textures as stored, never through an sRGB decode, as its PNG path
+/// uploads them.
+Directory _fsceneTexels(
+  String slice,
+  Iterable<String> stems, {
+  bool stored = false,
+}) {
   final dir = Directory.systemTemp.createTempSync('texels');
   Directory('${dir.path}/textures').createSync();
   for (final stem in stems) {
@@ -165,15 +176,21 @@ Directory _rgbaTexels(String slice, Iterable<String> stems) {
     if (!f.existsSync()) continue;
     final k = readKtx2(f.readAsBytesSync());
     if (k.layers > 1 || k.faces != 1) continue;
-    final levels = [
-      for (var l = 0; l < k.levels.length; l++) ktx2LevelRgba8(k, l),
-    ];
+    final asStored = !stored
+        ? null
+        : switch (k.format) {
+            Ktx2Format.bc1 || Ktx2Format.bc1Srgb => Ktx2Format.bc1,
+            Ktx2Format.bc3 || Ktx2Format.bc3Srgb => Ktx2Format.bc3,
+            _ => null,
+          };
     File('${dir.path}/textures/$stem.ktx2').writeAsBytesSync(
       encodeKtx2(
-        format: Ktx2Format.rgba8,
+        format: asStored ?? Ktx2Format.rgba8,
         width: k.width,
         height: k.height,
-        levels: levels,
+        levels: asStored != null
+            ? k.levels
+            : [for (var l = 0; l < k.levels.length; l++) ktx2LevelRgba8(k, l)],
         writer: 'mcsm_convert',
       ),
     );

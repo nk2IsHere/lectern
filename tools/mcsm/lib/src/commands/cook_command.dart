@@ -24,6 +24,14 @@ class CookCommand extends Command<int> {
             'pulled data in its pulled/).',
       )
       ..addFlag('force', help: 'Cook even when the cache is fresh.')
+      ..addOption(
+        'array-texels',
+        allowed: ['rgba8', 'stored'],
+        defaultsTo: 'rgba8',
+        help:
+            "An S1 slice's array texels: decoded to RGBA8 as its PNGs, or "
+            'BC1 and BC3 as stored for the GPU to decode.',
+      )
       ..addFlag(
         'programs',
         help: "Also generate and compile the slice's programs in pulled form.",
@@ -158,7 +166,13 @@ class CookCommand extends Command<int> {
         continue;
       }
       final t = Stopwatch()..start();
-      final r = cookScene(slice, s, dir, fsceneFrame: s1);
+      final r = cookScene(
+        slice,
+        s,
+        dir,
+        fsceneFrame: s1,
+        storedTexels: argResults!['array-texels'] == 'stored',
+      );
       final c = r.scene;
       out.writeln(
         '$stem: ${c.meshes.length} meshes in ${c.pools.length} pools, '
