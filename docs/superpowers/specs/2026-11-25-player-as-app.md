@@ -1,6 +1,7 @@
 # The player as a prismarine app
 
-Status: spec, 2026-11-25. Track D of the [prismarine project plan](2026-11-24-prismarine-project-plan.md), after
+Status: spec, 2026-11-25; D1 landed (prismarine 81d7c6e), D2's command landed and the treehouse remade with it
+(D1 identical, nothing stale). Track D of the [prismarine project plan](2026-11-24-prismarine-project-plan.md), after
 track C's [game tree](2026-11-25-game-tree.md). The coordinator does the work itself.
 
 ## Where it starts
@@ -53,9 +54,11 @@ game, and after a slicer change remakes only the stale parts.
 
 1. **D1, prismarine's keys.** `current` and the progress lines in `prismarine_cook` and `prismarine_cli`, with tests,
    and the cook page of prismarine's docs. Landed through prismarine's gate; mcsm's pin moves to it.
-2. **D2, `mcsm game`.** The command over the store, `--check` first: on today's tree every episode reads current
-   once its parts carry stamps. The slices taken in at the store's start are stamped `unknown`, which `stale` lists;
-   `mcsm game --stamp-current` stamps them with the commit their `RESLICE_COMMAND.txt` names last, once, by hand.
+2. **D2, `mcsm game`.** The command over the store, `--check` first. The slices taken in at the store's start carry
+   no stamps, so every part of them reads stale; each is made current by a remake at main that is checked before it
+   is taken: sliced whole into staging, its programs cooked, and taken in only when every file of the live slice comes
+   out byte-identical (the remake only adds; its listings `manifest.json`, `symbols.json` and `audit.json` aside).
+   A slice whose files differ stays as it is, with the difference recorded.
 3. **D3, the step.** The player's `prismarine.yaml` gets the `game` step. Checked by `prismarine run` on the Mac with
    the tree current (the step skipped in under a second) and by a targeted change: a touched slicer file of one part
    makes that part of every episode stale, and `mcsm game` remakes it.
