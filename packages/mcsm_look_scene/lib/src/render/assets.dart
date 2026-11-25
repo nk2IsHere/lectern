@@ -3,9 +3,9 @@ import 'dart:typed_data';
 
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_render/prismarine_render.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'shared_targets.dart';
 import 'tt_meshes.dart';

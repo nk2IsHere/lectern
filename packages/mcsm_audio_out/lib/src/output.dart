@@ -4,8 +4,8 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
 import 'slice_render.dart';
 

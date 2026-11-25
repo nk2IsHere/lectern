@@ -1,6 +1,6 @@
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
 /// A slice's native engine with Telltale's sound rules, its voice lines in
 /// `<slice>/audio/voice/`. [realtime] streams streamed waveforms and does
