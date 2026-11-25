@@ -487,13 +487,17 @@ class SliceRun {
         'status': 'converted',
         ...extra,
       });
-    } catch (e) {
+    } catch (e, st) {
       assets.add({
         'source': source,
         'kind': kind,
         'outputs': <String>[],
         'status': 'failed',
         'error': e is TelltaleFormatError ? e.message : '$e',
+        // Where it stopped, for a failure that isn't the file's format (a
+        // stage's own error names no place).
+        if (e is! TelltaleFormatError)
+          'at': '$st'.split('\n').take(8).join('\n'),
         ...extra,
       });
     }
