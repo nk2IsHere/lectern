@@ -2,9 +2,9 @@
 // records and flows hold (`$sym`, `$handle`), named where its files name it
 // (the one-game-folder spec in docs/superpowers/specs, "Applying the
 // verdicts"; formats/port/slice.md "The manifest's records"). The slicer
-// named them from the install; the folder names all but one or two an
-// episode (install file names no episode holds), research/2026-11-25/
-// manifest/symbols_coverage.dart.
+// names them from the install; the folder names all but a few an episode
+// (install file names no episode holds; the research script
+// symbols_coverage.dart).
 
 import 'dart:convert';
 import 'dart:io';
