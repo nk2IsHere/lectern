@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:mcsm_convert/mcsm_convert.dart';
@@ -459,13 +458,7 @@ ShaderSliceSummary writeEffectShaders({
   _write(
     dir,
     'shaders/buffers.glsl',
-    utf8.encode(
-      File.fromUri(
-        Isolate.resolvePackageUriSync(
-          Uri.parse('package:mcsm_convert/effects/buffers.glsl'),
-        )!,
-      ).readAsStringSync(),
-    ),
+    utf8.encode(effectsFile('buffers.glsl').readAsStringSync()),
   );
   _write(
     dir,
@@ -491,11 +484,7 @@ String bodyOnce(String dir, String effect, String text) {
 }
 
 /// An effects file of mcsm_convert's, as text.
-String _effectFile(String path) => File.fromUri(
-  Isolate.resolvePackageUriSync(
-    Uri.parse('package:mcsm_convert/effects/$path'),
-  )!,
-).readAsStringSync();
+String _effectFile(String path) => effectsFile(path).readAsStringSync();
 
 void _write(String dir, String rel, List<int> bytes) => File('$dir/$rel')
   ..parent.createSync(recursive: true)

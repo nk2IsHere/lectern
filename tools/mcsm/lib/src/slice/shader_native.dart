@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:telltale/telltale.dart';
 
 import 'shader_material_values.dart';
@@ -35,11 +36,7 @@ class NativeMesh {
     List<FxPack> packs, {
     Iterable<Map<String, Object?>> slots = const [],
   }) {
-    String read(String path) => File.fromUri(
-      Isolate.resolvePackageUriSync(
-        Uri.parse('package:mcsm_convert/effects/$path'),
-      )!,
-    ).readAsStringSync();
+    String read(String path) => effectsFile(path).readAsStringSync();
     final references = <String, (FxPack, FxProgramKey, int)>{};
     // The reference key wherever a pack holds it, for a material whose
     // first pack has only keys the generator refuses (Xara's house:
@@ -405,4 +402,23 @@ class NativeMesh {
     if (t.contains('uvec4 o1 ')) d.add('#define HAS_O1');
     return d.toList();
   }
+}
+
+/// mcsm_convert's effects file [path]: through the package's URI where it
+/// resolves (`dart run`), else in the repository the tool runs from (a
+/// compiled `mcsm` has no package configuration).
+File effectsFile(String path) {
+  final uri = Isolate.resolvePackageUriSync(
+    Uri.parse('package:mcsm_convert/effects/$path'),
+  );
+  if (uri != null) return File.fromUri(uri);
+  final repo = mcsmRepo();
+  if (repo != null) {
+    final f = File('$repo/packages/mcsm_convert/lib/effects/$path');
+    if (f.existsSync()) return f;
+  }
+  throw StateError(
+    'no mcsm_convert effects file $path: run under dart run, or from the '
+    'mcsm repository',
+  );
 }
