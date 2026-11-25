@@ -61,12 +61,12 @@ void main() {
     // the style idles (10 blended UI quads, 1 skinned).
     // 4f re-slices: + ui_struggle/ui_action and the Lua-built mesh families
     // (QTE prompt keys, montage block sets: 43 materials).
-    expect(mats, hasLength(1569));
+    expect(mats, hasLength(1573));
     expect(mats.keys.where((k) => k.endsWith('#hull')), hasLength(5));
     expect(count((m) => m.family == Family.lightmapped), 197);
     expect(count((m) => m.family == Family.skinned), 153);
     expect(count((m) => m.alphaTest), 479);
-    expect(count((m) => m.blend), 132);
+    expect(count((m) => m.blend), 133);
     expect(count((m) => m.vertexColor), 9);
     // Only the sun glows (§3.6).
     expect(
