@@ -44,7 +44,7 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 
 ### Slicing
 
-- `mcsm slice <install> <scene>` slices one scene; `mcsm slice s1 --episode=Minecraft10<n> --views` slices a whole episode into `slices/ep10<n>` under `--out` (default `$MCSM_DATA/converted/<season>`); the live slices are `$MCSM_DATA/converted/s1/slices/ep101` … `ep108` and `adv_forestTreehouse`.
+- `mcsm slice <install> <scene>` slices one scene; `mcsm slice s1 --episode=Minecraft10<n> --views` slices a whole episode into `slices/ep10<n>` under `--out`, a slice of its own; it goes into the game folder with `mcsm game take` (or `mcsm game remake` does both), and the episodes the player reads are `$MCSM_DATA/converted/game/ep101` … ("The game folder", below).
 - The slicer mounts the episode's boot, not the global winner: the constant sets, the episode set, its config prop's resource sets and (male Jesse) the `JesseMale*` sets, in the exe's resource-set order ([resdesc](../formats/telltale/resdesc.md) "Episode boot").
 - An episode's 3D scenes come from `logic_game_locations.prop` "Script to Scene Map"; its first script from the set config; every boot `ui_*` and `logic*` scene is added; recap copies (`adv_previouslyOn*`) and Lua-named scenes the boot holds are sliced as 3D scenes.
 - Chores bind within their scene: the dialog's scene ("Dialog to Scene Map", plus every scene that plays the dialog), else `mChoreSceneFile`, else the agent's own scene; vias read `…@<agent>@<scene>` and rigs key by (agent, scene).

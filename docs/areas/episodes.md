@@ -8,7 +8,7 @@ This page holds the live table and the per-episode facts that are not format fac
 
 ## Code
 
-- Slicing: `mcsm slice s1 --episode=Minecraft10<n> --views` ([pipeline](pipeline.md)); the live slices are `$MCSM_DATA/converted/s1/slices/ep10<n>` and `adv_forestTreehouse` (single-scene tests and D1).
+- Slicing: `mcsm slice s1 --episode=Minecraft10<n> --views` ([pipeline](pipeline.md)); the episodes are `$MCSM_DATA/converted/game/ep10<n>` and `adv_forestTreehouse` (single-scene tests and D1), each over the season `game/s1`; a new slice goes in with `mcsm game take` ([pipeline](pipeline.md) "The game folder").
 - Bring-up and sweep: `packages/mcsm_game/tool/episode_check.dart`, `episode_probe.dart`, `debug_menu.dart`.
 - Choice hand-over tests: `packages/mcsm_game/test/choice_carry_ep10<n>_data_test.dart` (slicedata, `$MCSM_EP10<n>_SLICE`).
 - Routes: `apps/mcsm_player/tool/routes/` (`adv_forestTreehouse.json` is the golden free-walk route, `ep101.json`, `ep101_chase.json`, `ep103.json`); the corpus records new-game routes for every episode.
@@ -63,7 +63,7 @@ This page holds the live table and the per-episode facts that are not format fac
 
 - `dart run tool/episode_check.dart <n> --slice=<live slice>` from `packages/mcsm_game`, under the heavy lock; Broken must stay empty.
 - The corpus gate covers new games of every episode ([testing](testing.md)).
-- A real-time new game: `prismarine run --app=apps/mcsm_player -- --slice=$MCSM_DATA/converted/s1/slices/ep10<n> --start=episode --choices=A --background=on --saves=off`, one player at a time.
+- A real-time new game: `prismarine run --app=apps/mcsm_player -- --slice=$MCSM_DATA/converted/game/ep10<n> --start=episode --choices=A --background=on --saves=off`, one player at a time.
 
 ## Open items
 
