@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
-import '../store/file_link.dart';
-import '../store/store.dart' show Store;
+import 'file_link.dart';
+import 'game_files.dart';
 
 /// One slice taken into the game folder: its season, its name (the episode
 /// folder's) and where it is.
@@ -32,11 +32,11 @@ String unitOf(String path) {
   return path.toLowerCase();
 }
 
-/// Makes the game folder [game] from [sources]: per season, each unit in
-/// the version most of its episodes hold goes into the season folder, an
-/// episode's own units and its other versions into its folder
-/// (`episodes/<name>/`), and every episode gets `files.txt`, the paths its
-/// slice holds. Files are linked from the slices (APFS clones on macOS).
+/// Makes the game folder [game] from [sources], its overlays side by side:
+/// per season, each unit in the version most of its episodes hold goes into
+/// the season's folder (`<season>/`), an episode's own units and its other
+/// versions into the episode's (`<name>/`), each with its `metadata.yml`,
+/// and every episode gets `files.txt`, the paths its slice holds. Files are linked from the slices (APFS clones on macOS).
 /// Returns per season the bytes in the season folder and in the episodes'.
 Future<Map<String, (int, int)>> buildGameFolder(
   String game,
@@ -52,12 +52,8 @@ Future<Map<String, (int, int)>> buildGameFolder(
     // Every episode's files with their contents.
     final files = <String, Map<String, (int, String)>>{};
     for (final e in eps) {
-      final paths = Store.listFiles(
-        e.dir,
-      ).where((p) => !p.endsWith('/')).toList();
-      final hashes = await Store.hashFiles([
-        for (final p in paths) '${e.dir}/$p',
-      ]);
+      final paths = listFiles(e.dir).where((p) => !p.endsWith('/')).toList();
+      final hashes = await hashFiles([for (final p in paths) '${e.dir}/$p']);
       files[e.name] = {
         for (var i = 0; i < paths.length; i++)
           paths[i]: (File('${e.dir}/${paths[i]}').lengthSync(), hashes[i]),
@@ -101,7 +97,7 @@ Future<Map<String, (int, int)>> buildGameFolder(
     var seasonBytes = 0, ownBytes = 0;
     final placed = <String>{};
     for (final e in eps) {
-      final own = '$root/episodes/${e.name}';
+      final own = '$game/${e.name}';
       Directory(own).createSync(recursive: true);
       final keys = unitKey[e.name]!;
       for (final MapEntry(key: p, value: (size, _)) in files[e.name]!.entries) {
@@ -117,14 +113,29 @@ Future<Map<String, (int, int)>> buildGameFolder(
         ownBytes += size;
       }
       // The slice's empty folders, where the episode's own units hold them.
-      for (final p in Store.listFiles(e.dir)) {
+      for (final p in listFiles(e.dir)) {
         if (p.endsWith('/') && unitOf('${p}x') == '<own>') {
           Directory('$own/$p').createSync(recursive: true);
         }
       }
       final paths = files[e.name]!.keys.toList()..sort();
       File('$own/files.txt').writeAsStringSync('${paths.join('\n')}\n');
+      File('$own/${SliceOverlays.metadataFile}').writeAsStringSync(
+        '# ${e.name}: an episode of $season, over its season folder.\n'
+        'kind: episode\n'
+        'on: $season\n'
+        '# The season files it sees, one path a line.\n'
+        'sees: files.txt\n'
+        '${switch (madeBy(e.dir)) {
+          final String c => '# The commit whose slicer made it.\nmade: $c\n',
+          null => '',
+        }}',
+      );
     }
+    File('$root/${SliceOverlays.metadataFile}').writeAsStringSync(
+      '# $season: the season\'s files, each once; its episodes sit on it.\n'
+      'kind: season\n',
+    );
     out[season] = (seasonBytes, ownBytes);
     log?.call(
       '$season: ${(seasonBytes / 1e9).toStringAsFixed(2)} GB in the season, '
@@ -138,20 +149,29 @@ Future<Map<String, (int, int)>> buildGameFolder(
 /// through the lookup ([sliceFile]) with other bytes than the slice's, or
 /// not at all.
 Future<List<String>> checkGameEpisode(String game, GameSource source) async {
-  final episode = '$game/${source.season}/episodes/${source.name}';
-  final paths = Store.listFiles(
-    source.dir,
-  ).where((p) => !p.endsWith('/')).toList();
+  final episode = '$game/${source.name}';
+  final paths = listFiles(source.dir).where((p) => !p.endsWith('/')).toList();
   final looked = [for (final p in paths) sliceFile(episode, p)];
   final missing = <String>[
     for (var i = 0; i < paths.length; i++)
       if (!File(looked[i]).existsSync()) paths[i],
   ];
   if (missing.isNotEmpty) return missing;
-  final a = await Store.hashFiles([for (final p in paths) '${source.dir}/$p']);
-  final b = await Store.hashFiles(looked);
+  final a = await hashFiles([for (final p in paths) '${source.dir}/$p']);
+  final b = await hashFiles(looked);
   return [
     for (var i = 0; i < paths.length; i++)
       if (a[i] != b[i]) paths[i],
   ];
+}
+
+/// The last commit a slice's `RESLICE_COMMAND.txt` names (`main <hash>` or
+/// `slicer <hash>`), or null.
+String? madeBy(String slice) {
+  final f = File('$slice/RESLICE_COMMAND.txt');
+  if (!f.existsSync()) return null;
+  final all = RegExp(
+    r'\((?:main|slicer) ([0-9a-f]{8})',
+  ).allMatches(f.readAsStringSync());
+  return all.isEmpty ? null : all.last[1];
 }

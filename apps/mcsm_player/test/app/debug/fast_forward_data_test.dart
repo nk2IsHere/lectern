@@ -10,7 +10,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 final _slice =
     Platform.environment['MCSM_SLICE'] ??
-    mcsmPath('converted/s1/slices/adv_forestTreehouse');
+    convertedSlice('adv_forestTreehouse', season: 's1');
 
 const _walk = '''[
   {"at": 163.5, "aim": "obj_chestForestStageTreehouseB"},

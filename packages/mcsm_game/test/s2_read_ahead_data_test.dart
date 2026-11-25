@@ -15,7 +15,7 @@ import 'package:test/test.dart';
 void main() {
   final episode =
       Platform.environment['MCSM_S2_EP201_SLICE'] ??
-      mcsmPath('converted/s2/slices/ep201');
+      convertedSlice('ep201', season: 's2');
   final skip = !File('$episode/manifest.json').existsSync()
       ? 'no Ep201 slice at $episode'
       : false;
@@ -41,7 +41,7 @@ void main() {
   // "BeaconTownDamaged"): the scene that script opens is read ahead too.
   final ep202 =
       Platform.environment['MCSM_S2_EP202_SLICE'] ??
-      mcsmPath('converted/s2/slices/ep202');
+      convertedSlice('ep202', season: 's2');
   test(
     'a dialog script node names the next scene',
     () {

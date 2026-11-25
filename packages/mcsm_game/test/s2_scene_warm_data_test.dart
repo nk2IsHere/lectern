@@ -54,13 +54,13 @@ String _withoutSkinPlaces(FramePlan plan) {
 void main() {
   final slice =
       Platform.environment['MCSM_S2_SLICE'] ??
-      mcsmPath('converted/s2/slices/adv_orderHallTreasureRoom201');
+      convertedSlice('adv_orderHallTreasureRoom201', season: 's2');
   final skip = !File('$slice/manifest.json').existsSync()
       ? 'no S2 slice at $slice'
       : false;
   final episode =
       Platform.environment['MCSM_S2_EP201_SLICE'] ??
-      mcsmPath('converted/s2/slices/ep201');
+      convertedSlice('ep201', season: 's2');
   final skipEpisode = !File('$episode/manifest.json').existsSync()
       ? 'no Ep201 slice at $episode'
       : false;

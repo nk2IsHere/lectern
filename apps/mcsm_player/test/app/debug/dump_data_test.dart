@@ -11,7 +11,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 final _slice =
     Platform.environment['MCSM_SLICE'] ??
-    mcsmPath('converted/s1/slices/adv_forestTreehouse');
+    convertedSlice('adv_forestTreehouse', season: 's1');
 
 /// The debug dump: the game's state as JSON, with its route.
 void main() {

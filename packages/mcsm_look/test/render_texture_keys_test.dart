@@ -74,7 +74,7 @@ void main() {
     expect(AgentLook.read('cam_nav', (a, k) => null).excludeAgents, isEmpty);
   });
 
-  final ep102 = mcsmPath('converted/s1/slices/ep102');
+  final ep102 = convertedSlice('ep102', season: 's1');
   test(
     'Ep102 nextTimeOn: five amulet panes render the Order lineup, which '
     'the cutscene camera leaves out',

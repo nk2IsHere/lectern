@@ -27,6 +27,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:prismarine_frame/prismarine_frame.dart';
 
@@ -41,7 +42,10 @@ String? _opt(List<String> args, String name) {
 
 void frameRoutePlan(List<String> args) {
   final pos = args.where((a) => !a.startsWith('--')).toList();
-  final slice = _opt(args, 'slice');
+  final slice = switch (_opt(args, 'slice')) {
+    final String p => resolveSlice(p),
+    null => null,
+  };
   final atOpt = _opt(args, 'at');
   if (pos.isEmpty || slice == null || atOpt == null) {
     stdout.writeln(

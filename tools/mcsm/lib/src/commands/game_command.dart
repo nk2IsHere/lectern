@@ -4,8 +4,7 @@ import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../game/game_folder.dart';
-import '../store/store.dart';
-import '../store/store_parts.dart';
+import '../game/game_remake.dart';
 
 /// One slice of the game tree and how the slicer makes it: the season, the
 /// slice's name, and the arguments of `mcsm slice` after the install.
@@ -68,21 +67,23 @@ final List<GameSlice> gameSlices = [
   ),
 ];
 
-/// `mcsm game build|check|remake`: the one game folder
-/// (`converted/game/<season>/`, its episodes in `episodes/<name>/`; the
-/// one-game-folder spec in docs/superpowers/specs).
+/// `mcsm game build|check|remake|copy|take`: the one game folder
+/// (`converted/game/`, its seasons, episodes and mods side by side as
+/// overlays; the one-game-folder spec in docs/superpowers/specs).
 class GameCommand extends Command<int> {
   GameCommand(StringSink out, Future<int> Function(List<String>) runSlicer) {
     addSubcommand(_Build(out));
     addSubcommand(_CheckFolder(out));
     addSubcommand(_Remake(out, runSlicer));
+    addSubcommand(_Copy(out));
+    addSubcommand(_Take(out));
   }
   @override
   final name = 'game';
   @override
   final description =
       'The one game folder: build it from slices, check it, remake stale '
-      'episodes.';
+      'episodes, copy one out and take it back.';
 }
 
 /// `build [--season=…]`: the game folder made from the live slices
@@ -152,27 +153,28 @@ class _CheckFolder extends Command<int> {
   }
 }
 
-/// The live slices of [season] (both when null) with an `episodes` entry
-/// in [gameSlices].
+/// The slices of [season] (both when null) in their old place, one folder
+/// each (`converted/<season>/slices/<name>`), with an entry in [gameSlices]:
+/// what `build` makes the game folder from and `check` compares it with.
 List<GameSource> _liveSlices(String? season) => [
   for (final s in gameSlices)
     if ((season == null || s.season == season) &&
-        Directory(convertedSlice(s.name, season: s.season)).existsSync())
+        Directory('${convertedSlicesDir(s.season)}/${s.name}').existsSync())
       (
         season: s.season,
         name: s.name,
-        dir: convertedSlice(s.name, season: s.season),
+        dir: '${convertedSlicesDir(s.season)}/${s.name}',
       ),
 ];
 
-/// `remake [--check] [--season=…] [--slice=…]`: makes the game tree's
-/// stale slices from the installs (the player-as-app spec in
-/// docs/superpowers/specs, track D): each slice whose map is missing or
-/// whose parts `store stale` lists is sliced whole into a staging folder,
-/// its programs cooked, taken into the store and put in place
-/// (`store take`), stamped with the repository's commit. One slice at a
-/// time, each taken whole or not at all, so a stop loses only the slice in
-/// work. `--check` exits 0 when every slice with an install is current.
+/// `remake [--check] [--season=…] [--slice=…]`: remakes the game folder's
+/// stale episodes from the installs (the player-as-app spec in
+/// docs/superpowers/specs, track D): an episode whose slicer code changed
+/// since the commit that made it (its `metadata.yml`'s `made:`) is sliced
+/// whole into staging, its programs cooked, and put in place as a new
+/// overlay holding what differs from its season. One episode at a time,
+/// each put in place whole or not at all. `--check` exits 0 when every
+/// episode with an install is current.
 class _Remake extends Command<int> {
   _Remake(this.out, this.runSlicer) {
     argParser
@@ -180,11 +182,11 @@ class _Remake extends Command<int> {
       ..addFlag(
         'accept-changes',
         help:
-            'Take a remake whose files differ from the live slice (else '
-            'only one that adds to it).',
+            'Take a remake that changes files the episode has (else only one '
+            'that adds to it).',
       )
       ..addOption('season', allowed: ['s1', 's2'])
-      ..addOption('slice', help: 'Only this slice (`ep101`, …).')
+      ..addOption('slice', help: 'Only this episode (`ep101`, …).')
       ..addOption('repo', help: 'The mcsm checkout (default: found from here).')
       ..addOption(
         'installs',
@@ -200,7 +202,7 @@ class _Remake extends Command<int> {
   final name = 'remake';
   @override
   final description =
-      "Make the game tree's stale slices from the installs, or --check.";
+      "Remake the game folder's stale episodes from the installs, or --check.";
 
   @override
   Future<int> run() async {
@@ -211,21 +213,17 @@ class _Remake extends Command<int> {
     final installs = (argResults!['installs'] as String?) ?? repo;
     final season = argResults!['season'] as String?;
     final only = argResults!['slice'] as String?;
-    final store = Store(mcsmPath('converted/store'));
     final todo = <GameSlice>[];
     for (final s in gameSlices) {
       if (season != null && s.season != season) continue;
       if (only != null && s.name != only) continue;
       if (!Directory('$installs/${s.season}').existsSync()) continue;
-      final ep = '${s.season}/${s.name}';
-      final why = !File(store.mapPath(ep)).existsSync()
-          ? const {
-              'map': ['none'],
-            }
-          : await store.stale(ep, repo);
+      final why = await episodeStale('${gameDir()}/${s.name}', repo);
       if (why.isEmpty) continue;
       todo.add(s);
-      out.writeln('$ep: ${why.keys.join(', ')} stale');
+      out.writeln(
+        '${s.name}: stale (${why.length == 1 ? why.first : '${why.length} commits'})',
+      );
     }
     if (argResults!['check'] as bool) {
       out.writeln(
@@ -242,14 +240,13 @@ class _Remake extends Command<int> {
     ])).stdout.toString().trim();
     var taken = 0, left = 0;
     for (final (i, s) in todo.indexed) {
-      final ep = '${s.season}/${s.name}';
+      final episode = '${gameDir()}/${s.name}';
       final staging = mcsmPath('work/game/${s.season}');
       final made = '$staging/slices/${s.name}';
-      final live = convertedSlice(s.name, season: s.season);
       if (Directory(made).existsSync()) {
         Directory(made).deleteSync(recursive: true);
       }
-      out.writeln('progress: ${i + 1}/${todo.length} $ep slicing');
+      out.writeln('progress: ${i + 1}/${todo.length} ${s.name} slicing');
       if (await runSlicer([
             'slice',
             '$installs/${s.season}',
@@ -257,15 +254,15 @@ class _Remake extends Command<int> {
             '--out=$staging',
           ]) !=
           0) {
-        out.writeln('$ep: the slice failed; the live tree is as it was');
+        out.writeln('${s.name}: the slice failed; the episode is as it was');
         return 1;
       }
-      out.writeln('progress: ${i + 1}/${todo.length} $ep cooking');
+      out.writeln('progress: ${i + 1}/${todo.length} ${s.name} cooking');
       if (await runSlicer(['cook', made, '--programs']) != 0) {
-        out.writeln('$ep: the cook failed; the live tree is as it was');
+        out.writeln('${s.name}: the cook failed; the episode is as it was');
         return 1;
       }
-      // The cook's pulled scene data of an S1 slice stays out of the tree
+      // The cook's pulled scene data of an S1 slice stays out of the folder
       // until its arrays shrink (the S1 cook spec, "Open").
       final pulled = Directory('$made/cooked/pulled');
       if (pulled.existsSync()) {
@@ -273,17 +270,17 @@ class _Remake extends Command<int> {
           if (!d.path.endsWith('/shaders')) d.deleteSync(recursive: true);
         }
       }
-      // A remake replaces the live slice on its own only where it adds: every
-      // file the live slice has comes out the same, but the listings of
-      // what was made. Anything else waits for a look (S2's slices differ
-      // from today's slicer throughout).
-      if (File(store.mapPath(ep)).existsSync() &&
+      // A remake replaces the episode on its own only where it adds: every
+      // file the episode sees comes out the same, but the listings of what
+      // was made. Anything else waits for a look (S2's slices differ from
+      // today's slicer throughout).
+      if (Directory(episode).existsSync() &&
           !(argResults!['accept-changes'] as bool)) {
-        final changed = await _changedFiles(store, ep, made);
+        final changed = await remakeChanges(episode, made);
         if (changed.isNotEmpty) {
-          changed.take(10).forEach((p) => out.writeln('$ep: changes $p'));
+          changed.take(10).forEach((p) => out.writeln('${s.name}: changes $p'));
           out.writeln(
-            '$ep: ${changed.length} live files change; left as it was '
+            '${s.name}: ${changed.length} files change; left as it was '
             '(--accept-changes takes it)',
           );
           Directory(made).deleteSync(recursive: true);
@@ -291,18 +288,13 @@ class _Remake extends Command<int> {
           continue;
         }
       }
-      _record(live, made, commit);
-      out.writeln('progress: ${i + 1}/${todo.length} $ep taking in');
-      await store.add(made, ep);
-      store.stamp(ep, commit);
-      final problems = await store.replace(ep, live);
-      if (problems.isNotEmpty) {
-        problems.take(10).forEach(out.writeln);
-        out.writeln('$ep: not put in place');
-        return 1;
-      }
+      _record(episode, made, commit);
+      out.writeln(
+        'progress: ${i + 1}/${todo.length} ${s.name} putting in place',
+      );
+      await mergeEpisode(episode, made, commit);
       Directory(made).deleteSync(recursive: true);
-      out.writeln('$ep: made at $commit');
+      out.writeln('${s.name}: made at $commit');
       taken++;
     }
     out.writeln(
@@ -311,53 +303,81 @@ class _Remake extends Command<int> {
     return left == 0 ? 0 : 1;
   }
 
-  /// The listings a remake writes anew whatever it holds.
-  static const _listings = {
-    'RESLICE_COMMAND.txt',
-    'manifest.json',
-    'symbols.json',
-    'audit.json',
-  };
-
-  /// The files of [ep]'s live map that [made] lacks or holds with other
-  /// bytes, its listings aside.
-  static Future<List<String>> _changedFiles(
-    Store store,
-    String ep,
-    String made,
-  ) async {
-    final live = [
-      for (final e in store.readMap(ep))
-        if (e.hash != Store.folder && !_listings.contains(e.path)) e,
-    ];
-    final present = [
-      for (final e in live)
-        if (File('$made/${e.path}').existsSync()) e,
-    ];
-    final hashes = await Store.hashFiles([
-      for (final e in present) '$made/${e.path}',
-    ]);
-    final same = <String>{
-      for (var i = 0; i < present.length; i++)
-        if (hashes[i] == present[i].hash) present[i].path,
-    };
-    return [
-      for (final e in live)
-        if (!same.contains(e.path)) e.path,
-    ];
-  }
-
-  /// The live slice's reslice record carried into [made], with a line for
+  /// The episode's reslice record carried into [made], with a line for
   /// this remake.
-  static void _record(String live, String made, String commit) {
-    final old = File('$live/RESLICE_COMMAND.txt');
+  static void _record(String episode, String made, String commit) {
+    final old = File('$episode/RESLICE_COMMAND.txt');
     final f = File('$made/RESLICE_COMMAND.txt');
     final text = old.existsSync() ? old.readAsStringSync() : '';
     f.writeAsStringSync(
       '$text${text.isEmpty || text.endsWith('\n') ? '' : '\n'}'
       '# ${DateTime.now().toUtc().toIso8601String().substring(0, 10)} '
-      '(main $commit): made whole by mcsm game (slice, cook --programs, '
-      'store take)\n',
+      '(main $commit): made whole by mcsm game remake (slice, cook '
+      '--programs, put in place over its season)\n',
     );
+  }
+}
+
+/// `copy <episode> <dir>`: an episode's whole view put into a new folder,
+/// a slice of its own for a refresh tool to write into (APFS clones on
+/// macOS: no space until a file changes; copies elsewhere).
+class _Copy extends Command<int> {
+  _Copy(this.out);
+  final StringSink out;
+  @override
+  final name = 'copy';
+  @override
+  final description = "Put an episode's whole view into a new folder.";
+
+  @override
+  Future<int> run() async {
+    final [name, dir] = switch (argResults!.rest) {
+      [final a, final b] => [a, b],
+      _ => throw UsageException('copy <episode> <dir>', usage),
+    };
+    final episode = '${gameDir()}/$name';
+    if (episodeMetadata(episode) == null) {
+      out.writeln('$episode: no episode there');
+      return 1;
+    }
+    copyEpisode(episode, dir);
+    out.writeln('$name: copied to $dir');
+    return 0;
+  }
+}
+
+/// `take <dir> --episode=… [--made=<commit>]`: a slice made or refreshed
+/// outside the folder put in the episode's place over its season, as a
+/// remake is; `--made` names the commit whose code made it (else the one
+/// the episode had).
+class _Take extends Command<int> {
+  _Take(this.out) {
+    argParser
+      ..addOption('episode', mandatory: true)
+      ..addOption('made', help: 'The commit whose code made it.');
+  }
+  final StringSink out;
+  @override
+  final name = 'take';
+  @override
+  final description = "Put a slice in an episode's place.";
+
+  @override
+  Future<int> run() async {
+    final dir = switch (argResults!.rest) {
+      [final d] => d,
+      _ => throw UsageException('take <dir> --episode=…', usage),
+    };
+    final name = argResults!['episode'] as String;
+    final episode = '${gameDir()}/$name';
+    final meta = episodeMetadata(episode);
+    if (meta == null) {
+      out.writeln('$episode: no episode there');
+      return 1;
+    }
+    final made = (argResults!['made'] as String?) ?? meta['made'] as String?;
+    await mergeEpisode(episode, dir, made);
+    out.writeln('$name: taken from $dir (made at ${made ?? 'unknown'})');
+    return 0;
   }
 }

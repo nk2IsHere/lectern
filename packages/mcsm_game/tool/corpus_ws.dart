@@ -7,7 +7,7 @@ corpus_ws.dart: the regression corpus (tool/corpus.dart) on the Linux
 workstation (ssh MCSM_WS_HOST, 16 threads), in the mcsm-linux-player
 container, under MCSM_WS_ROOT/corpus. The sim is bit-identical on Mac and
 Linux, so fingerprints made on either machine compare.
-  corpus_ws.dart sync                     Mac to workstation: the live slices
+  corpus_ws.dart sync                     Mac to workstation: S1's game folder
                                           (no media) and MCSM_DATA/corpus
   corpus_ws.dart check <tree> [args…]     ship <tree>'s HEAD, build, run
                                           `corpus.dart check` there (--only,
@@ -52,18 +52,16 @@ Future<void> main(List<String> args) async {
       await _setup(ws, r, setting('MCSM_WS_ROOT'));
     case ['sync']:
       await _setup(ws, r, setting('MCSM_WS_ROOT'));
-      final slices = [
-        for (var n = 1; n <= 8; n++)
-          if (Directory('$data/converted/s1/slices/ep10$n').existsSync())
-            '$data/converted/s1/slices/ep10$n',
-      ];
+      // S1's overlays of the game folder: the season and the episodes on
+      // it, side by side as they sit here.
       await _run('rsync', [
         '-a',
         '--delete',
         '--exclude=*.ogg',
         '--exclude=*.mp3',
-        '--exclude=*.png', //
-        ...slices, '$ws:$r/data/converted/s1/slices/',
+        '--exclude=*.png',
+        for (final d in _seasonOverlays('$data/converted/game', 's1')) d,
+        '$ws:$r/data/converted/game/',
       ]);
       await _run('rsync', [
         '-a',
@@ -121,7 +119,7 @@ Future<void> _setup(String ws, String r, String wsRoot) async {
       'https://prismarine.invalid/prismarine.git';
   final script =
       '''
-mkdir -p $r/data/converted/s1/slices $r/data/corpus $r/trees $r/home $r/pub-cache
+mkdir -p $r/data/converted/game $r/data/corpus $r/trees $r/home $r/pub-cache
 [ -L $r/home/.rustup ] || ln -s /opt/rustup $r/home/.rustup
 [ -L $r/home/.cargo ] || ln -s /opt/cargo $r/home/.cargo
 cat > $r/indocker.sh <<'EOF'
@@ -389,3 +387,16 @@ Future<int> _run(
   ]);
   return p.exitCode;
 }
+
+/// The overlays of [season] in the game folder [game]: the season's own and
+/// each one whose `metadata.yml` puts it `on:` the season.
+List<String> _seasonOverlays(String game, String season) => [
+  '$game/$season',
+  for (final d in Directory(game).listSync().whereType<Directory>())
+    if (File('${d.path}/metadata.yml').existsSync() &&
+        RegExp(
+          '^on: $season\$',
+          multiLine: true,
+        ).hasMatch(File('${d.path}/metadata.yml').readAsStringSync()))
+      d.path,
+];

@@ -17,7 +17,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart' show SliceIndex;
 
 final _slice =
     Platform.environment['MCSM_SLICE'] ??
-    mcsmPath('converted/s1/slices/adv_forestTreehouse');
+    convertedSlice('adv_forestTreehouse', season: 's1');
 
 void main() {
   final skip = File('$_slice/manifest.json').existsSync()

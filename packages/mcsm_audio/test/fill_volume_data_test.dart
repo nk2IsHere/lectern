@@ -61,12 +61,12 @@ double _energy(Map<String, Float32List> out) {
 }
 
 void main() {
-  final root = mcsmPath('converted/s1/slices');
   final slices = [
     for (final n in ['ep101', 'ep102', 'ep103', 'ep104'])
-      if (File('$root/$n/manifest.json').existsSync()) '$root/$n',
+      if (File('${convertedSlice(n)}/manifest.json').existsSync())
+        convertedSlice(n),
   ];
-  final skip = slices.isEmpty ? 'no episode slices under $root' : false;
+  final skip = slices.isEmpty ? 'no S1 episodes' : false;
 
   test('a timelocked single longer than its waveform sounds through its '
       'whole box', () {

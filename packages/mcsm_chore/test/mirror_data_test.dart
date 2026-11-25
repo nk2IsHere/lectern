@@ -5,8 +5,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:test/test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
 
 /// Mirrored chore resources on the Ep101 episode slice (`$MCSM_EP101_SLICE`,
 /// or its place on the drive), which must be sliced with skeleton mirror
@@ -15,7 +15,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 /// bone's S and R from the .skl.
 final ep101 =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    mcsmPath('converted/s1/slices/ep101');
+    convertedSlice('ep101', season: 's1');
 
 void main() {
   final hasSlice = File('$ep101/manifest.json').existsSync();

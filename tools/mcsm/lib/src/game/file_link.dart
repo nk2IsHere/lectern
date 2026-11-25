@@ -10,24 +10,27 @@ enum LinkKind { clone, hard, copy }
 /// the volume allows: an APFS clone on macOS (copy on write: a write into
 /// either never reaches the other), a hard link on Linux and Windows (one
 /// file under two names: neither may be written in place), else a copy.
-/// [dst] must not exist; its folder must.
-LinkKind linkFile(String src, String dst) {
+/// [dst] must not exist; its folder must. With [writable], [dst] is a file
+/// of its own wherever no clone is made (a copy, not a hard link), so a
+/// tool may write into it in place.
+LinkKind linkFile(String src, String dst, {bool writable = false}) {
   // A copy would write over an existing file, where a link fails: refuse
   // either way (on a volume that ignores case, two spellings are one file).
   if (FileSystemEntity.typeSync(dst) != FileSystemEntityType.notFound) {
     throw FileSystemException('exists', dst);
   }
-  if (_tryLink(src, dst) case final k?) return k;
+  if (_tryLink(src, dst, writable) case final k?) return k;
   File(src).copySync(dst);
   return LinkKind.copy;
 }
 
-LinkKind? _tryLink(String src, String dst) {
+LinkKind? _tryLink(String src, String dst, bool writable) {
   if (Platform.isMacOS) {
     return _withPaths(src, dst, (a, b) => _clonefile(a, b, 0) == 0)
         ? LinkKind.clone
         : null;
   }
+  if (writable) return null;
   if (Platform.isLinux) {
     return _withPaths(src, dst, (a, b) => _link(a, b) == 0)
         ? LinkKind.hard

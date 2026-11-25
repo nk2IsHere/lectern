@@ -22,7 +22,7 @@ import 'package:test/test.dart';
 void main() {
   final slice =
       Platform.environment['MCSM_S2_SLICE'] ??
-      mcsmPath('converted/s2/slices/adv_orderHallTreasureRoom201');
+      convertedSlice('adv_orderHallTreasureRoom201', season: 's2');
   final manifest = File('$slice/manifest.json');
   final skip = !manifest.existsSync()
       ? 'no S2 slice at $slice'

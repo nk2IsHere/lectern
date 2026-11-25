@@ -137,12 +137,12 @@ void main() {
     },
   );
 
-  final rigs = Directory(mcsmPath('converted/s1/slices/ep101/rigs'));
+  final ep101 = convertedSlice('ep101');
   test('every skinned mesh of the ep101 rigs has bounds (weights sum to 1, one '
       'skin per mesh)', () {
     var meshes = 0;
     final missing = <String>[];
-    for (final f in rigs.listSync().whereType<File>()) {
+    for (final f in sliceListing(ep101, 'rigs').whereType<File>()) {
       if (!f.path.endsWith('.glb')) continue;
       final all = MeshBounds.readGlb(f.path);
       final skinned = SkinnedMeshBounds.readGlb(f.path);
@@ -155,5 +155,5 @@ void main() {
     }
     expect(meshes, greaterThan(100));
     expect(missing, isEmpty);
-  }, skip: rigs.existsSync() ? false : 'no ep101 slice');
+  }, skip: Directory(ep101).existsSync() ? false : 'no ep101 slice');
 }

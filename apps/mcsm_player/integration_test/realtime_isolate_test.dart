@@ -17,7 +17,7 @@ import 'package:mcsm_player/src/sim/isolate_sim.dart';
 
 final _slice =
     Platform.environment['MCSM_SLICE'] ??
-    mcsmPath('converted/s1/slices/adv_forestTreehouse');
+    convertedSlice('adv_forestTreehouse', season: 's1');
 
 bool gpuAvailable() {
   try {

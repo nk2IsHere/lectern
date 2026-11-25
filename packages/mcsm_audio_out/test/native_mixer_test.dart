@@ -10,7 +10,7 @@ import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
-final slice = mcsmPath('converted/s1/slices/adv_forestTreehouse');
+final slice = convertedSlice('adv_forestTreehouse', season: 's1');
 
 /// A session over the slice's events and snapshots: starts (with voice
 /// lines, resyncs and seeks), parameters, volumes, pauses, stops.

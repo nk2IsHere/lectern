@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 /// The Ep101 episode slice: `$MCSM_EP101_SLICE`, else under MCSM_DATA.
 final episodePath =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    mcsmPath('converted/s1/slices/ep101');
+    convertedSlice('ep101', season: 's1');
 
 Map<String, Object?> _json(String rel) =>
     jsonDecode(File('$episodePath/$rel').readAsStringSync())

@@ -18,20 +18,26 @@ extension CorpusRunFields on CorpusRun {
 /// recorded by the episode probe and play routes copied with their stores.
 class McsmCorpus extends Corpus {
   McsmCorpus(super.args)
-    : slices = opt(args, 'slices') ?? convertedSlicesDir(),
+    : slices = opt(args, 'slices'),
       super(
         dir: opt(args, 'corpus') ?? mcsmPath('corpus'),
         entry: '$toolDir/corpus.dart',
       );
-  final String slices;
+
+  /// The folder of the slices when given (`--slices`), else each episode
+  /// in the game folder ([convertedSlice]).
+  final String? slices;
+
+  String _episode(String name) =>
+      slices == null ? convertedSlice(name) : '$slices/$name';
   late File _empty;
   late Map _hints;
 
   @override
   String sliceOf(CorpusRun r) {
-    if (r.episode case final e?) return '$slices/ep$e';
+    if (r.episode case final e?) return _episode('ep$e');
     final h = jsonDecode(readRoute(routeOf(r)).split('\n').first) as Map;
-    return '$slices/${'${h['slice']}'.split('/').last}';
+    return _episode('${h['slice']}'.split('/').last);
   }
 
   /// The slice's identity (its manifest's size and modification time).
@@ -78,7 +84,7 @@ class McsmCorpus extends Corpus {
       final a = [
         'run',
         '$toolDir/episode_probe.dart',
-        '$slices/ep${r.episode}',
+        _episode('ep${r.episode}'),
         switch (r.json['script']) {
           final String p => '$toolDir/../../../$p',
           _ => _empty.path,

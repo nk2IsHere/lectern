@@ -4,9 +4,9 @@ library;
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// An unwrapped clip mover (an animation resource's non-additive kind-4
 /// `absoluteNode` with no kind-7 T on the resource) is absolute in the
@@ -19,7 +19,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 /// relative mover.
 final ep101 =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    mcsmPath('converted/s1/slices/ep101');
+    convertedSlice('ep101', season: 's1');
 
 /// [v] in the frame of the camera [q] at [c] (Telltale frame; the view looks
 /// along +Z): q* · (v − c) · q.

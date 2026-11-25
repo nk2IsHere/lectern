@@ -4,10 +4,9 @@
 import 'dart:math' as math;
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_chore/testing.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
-
-import 'package:mcsm_chore/testing.dart';
 
 void main() {
   _mixer();

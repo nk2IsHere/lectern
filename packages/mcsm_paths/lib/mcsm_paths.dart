@@ -12,6 +12,8 @@ library;
 
 import 'dart:io';
 
+import 'src/slice_files.dart';
+
 export 'src/slice_files.dart';
 
 /// The data root.
@@ -35,14 +37,34 @@ String convertedDir([String season = defaultSeason]) =>
 String convertedSlicesDir([String season = defaultSeason]) =>
     '${convertedDir(season)}/slices';
 
-/// The game folder: a folder per season, each holding its assets once,
-/// its episodes in `<season>/episodes/` (the one-game-folder spec in
-/// docs/superpowers/specs).
+/// The game folder: its overlays side by side, each a folder `<name>/`
+/// described by its `metadata.yml` (seasons, episodes, mods; the
+/// one-game-folder spec in docs/superpowers/specs).
 String gameDir() => mcsmPath('converted/game');
 
-/// One slice ([name]: `ep101`, `adv_forestTreehouse`) of a season.
-String convertedSlice(String name, {String season = defaultSeason}) =>
-    '${convertedSlicesDir(season)}/$name';
+/// One episode ([name]: `ep101`, `adv_forestTreehouse`): its overlay in the
+/// game folder, or its slice folder of its own where the game folder lacks
+/// it.
+String convertedSlice(String name, {String season = defaultSeason}) {
+  final episode = '${gameDir()}/$name';
+  return File('$episode/${SliceOverlays.metadataFile}').existsSync()
+      ? episode
+      : '${convertedSlicesDir(season)}/$name';
+}
+
+/// [path] as a slice to read: as it is where it exists; an old slice
+/// folder's path (`…/converted/<season>/slices/<name>`, as recordings name
+/// it) mapped to that episode's overlay in the game folder beside it.
+String resolveSlice(String path) {
+  final p = path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+  if (Directory(p).existsSync()) return p;
+  final m = RegExp(r'^(.*)/converted/s[12]/slices/([^/]+)$').firstMatch(p);
+  if (m == null) return p;
+  final episode = '${m[1]}/converted/game/${m[2]}';
+  return File('$episode/${SliceOverlays.metadataFile}').existsSync()
+      ? episode
+      : p;
+}
 
 /// The mcsm repository at or above [from] (default: the working directory),
 /// the folder whose `pubspec.yaml` is the workspace's, or null outside it.

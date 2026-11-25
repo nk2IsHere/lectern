@@ -23,7 +23,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 
 final _slice =
     Platform.environment['MCSM_S2_SLICE'] ??
-    mcsmPath('converted/s2/slices/adv_orderHallTreasureRoom201');
+    convertedSlice('adv_orderHallTreasureRoom201', season: 's2');
 final _route =
     Platform.environment['MCSM_S2_ROUTE'] ??
     mcsmPath('reference/s2c/current/branch-1/route.jsonl');

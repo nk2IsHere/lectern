@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 
 final _slice =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    mcsmPath('converted/s1/slices/ep101');
+    convertedSlice('ep101', season: 's1');
 
 /// A zombie's death function as the shipped game runs it. Combat.lua's
 /// local RunFunction does `DoString(func .. "(\"" .. AgentGetName(agent) ..

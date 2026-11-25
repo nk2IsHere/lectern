@@ -2,11 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_chore/testing.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:test/test.dart';
-
-import 'package:mcsm_chore/testing.dart';
 
 void main() {
   late Directory dir;

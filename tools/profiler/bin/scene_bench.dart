@@ -111,8 +111,13 @@ Future<void> main(List<String> args) async {
     if (only != null && !RegExp(only).hasMatch(name)) continue;
     final dir = '$out/${name.replaceAll('/', '_')}';
     Directory(dir).createSync(recursive: true);
-    // An entry's `season` (default s1) picks converted/<season>/slices.
-    final slice = '$data/converted/${e['season'] ?? 's1'}/slices/${e['slice']}';
+    // An entry's `season` (default s1) names where an old slice sits; the
+    // game folder holds the episode by its name alone.
+    final season = e['season'] ?? 's1';
+    final episode = '$data/converted/game/${e['slice']}';
+    final slice = File('$episode/metadata.yml').existsSync()
+        ? episode
+        : '$data/converted/$season/slices/${e['slice']}';
     final skip = (e['skip'] as num? ?? defSkip).toDouble();
     final seconds = (e['seconds'] as num? ?? defSeconds).toDouble();
     late final double from, until;

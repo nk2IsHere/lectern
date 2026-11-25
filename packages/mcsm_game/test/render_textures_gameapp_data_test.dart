@@ -16,7 +16,7 @@ import '../tool/src/tt_route_plan.dart';
 void main() {
   String slice(String ep) =>
       Platform.environment['MCSM_${ep.toUpperCase()}_SLICE'] ??
-      mcsmPath('converted/s1/slices/$ep');
+      convertedSlice(ep);
 
   Future<Map<String, Object?>> plan(List<String> args) async {
     final out = Directory.systemTemp.createTempSync('s1_rtt');

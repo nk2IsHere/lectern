@@ -138,10 +138,10 @@ class GameSession implements SceneHooks {
     this.store,
   }) : assert(time == null || timeSeed == null, 'time or timeSeed, not both'),
        assert(timeSeed != 0, 'time seed 0: the engine RNG sticks at 0'),
-       slice = _SessionSlice(slicePath, log ?? ((_) {})),
+       slice = _SessionSlice(resolveSlice(slicePath), log ?? ((_) {})),
        log = log ?? ((_) {}),
        _time = time {
-    _wire(slicePath, preload);
+    _wire(resolveSlice(slicePath), preload);
   }
 
   final SliceIndex slice;

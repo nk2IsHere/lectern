@@ -1,7 +1,6 @@
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:test/test.dart';
-
 import 'package:mcsm_chore/testing.dart';
+import 'package:test/test.dart';
 
 void main() {
   ChoreData data(

@@ -4,8 +4,8 @@ library;
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:test/test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
 
 /// The Ep101 trial slice (pristine):
 /// `$MCSM_EP101_SLICE`, or its place on the drive.

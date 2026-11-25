@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 
 final _ep103 =
     Platform.environment['MCSM_EP103_SLICE'] ??
-    mcsmPath('converted/s1/slices/ep103');
+    convertedSlice('ep103', season: 's1');
 
 /// The Ep102 → Ep103 choice hand-over (docs/formats/lua-and-resdesc.md
 /// "Episode boot"): Ep103's persistent.prop reads "Episode 102 - Fell into

@@ -12,7 +12,6 @@ import 'src/commands/json_command.dart';
 import 'src/commands/ls_command.dart';
 import 'src/commands/shaders_command.dart';
 import 'src/commands/slice_command.dart';
-import 'src/commands/store_command.dart';
 import 'src/commands/verify_command.dart';
 
 CommandRunner<int> buildRunner({
@@ -41,7 +40,6 @@ CommandRunner<int> buildRunner({
       ..addCommand(SliceCommand(out))
       ..addCommand(CookCommand(out))
       ..addCommand(ShadersCommand(out))
-      ..addCommand(StoreCommand(out))
       // The game tree's maker runs the slice and cook commands of a runner
       // of its own.
       ..addCommand(

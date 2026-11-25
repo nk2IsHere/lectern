@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 
 final _ep106 =
     Platform.environment['MCSM_EP106_SLICE'] ??
-    mcsmPath('converted/s1/slices/ep106');
+    convertedSlice('ep106', season: 's1');
 
 /// The Ep105 → Ep106 choice hand-over (docs/formats/lua-and-resdesc.md
 /// "Episode boot"): Ep106 starts with the PreviouslyOn recap; the boot's

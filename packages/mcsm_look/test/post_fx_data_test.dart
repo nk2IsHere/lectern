@@ -12,7 +12,7 @@ import 'package:vector_math/vector_math.dart';
 /// The converted Ep101 episode slice (dev data on the external drive).
 final episodePath =
     Platform.environment['MCSM_EPISODE_SLICE'] ??
-    mcsmPath('converted/s1/slices/ep101');
+    convertedSlice('ep101', season: 's1');
 
 void main() {
   final skip = File('$episodePath/manifest.json').existsSync()

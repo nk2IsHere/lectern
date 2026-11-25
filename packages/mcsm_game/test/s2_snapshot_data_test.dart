@@ -20,7 +20,7 @@ import '../tool/oracle_events/bridge_log.dart';
 void main() {
   final slice =
       Platform.environment['MCSM_S2_SLICE'] ??
-      mcsmPath('converted/s2/slices/adv_orderHallTreasureRoom201');
+      convertedSlice('adv_orderHallTreasureRoom201', season: 's2');
   final ref =
       Platform.environment['MCSM_S2C_REF'] ?? mcsmPath('reference/s2c/current');
   final manifest = File('$slice/manifest.json');

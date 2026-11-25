@@ -19,7 +19,7 @@ import 'package:test/test.dart';
 void main() {
   final slice =
       Platform.environment['MCSM_S2_EP201_SLICE'] ??
-      mcsmPath('converted/s2/slices/ep201');
+      convertedSlice('ep201', season: 's2');
   final f = File('$slice/json/wbox/adv_beaconTown.wbox.json');
   final skip = f.existsSync() ? false : 'no Beacon Town walk box at ${f.path}';
 

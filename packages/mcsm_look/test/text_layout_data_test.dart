@@ -12,7 +12,7 @@ import 'package:vector_math/vector_math.dart';
 
 final _slice =
     Platform.environment['MCSM_SLICE'] ??
-    mcsmPath('converted/s1/slices/adv_forestTreehouse');
+    convertedSlice('adv_forestTreehouse', season: 's1');
 
 /// The signpost's text in the slice's font, "Mojang Bitmap_72" (height 72,
 /// base 66, proportional advances; not the Unifont_74 copy of the file,

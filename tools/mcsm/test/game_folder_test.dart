@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_tool/src/game/game_folder.dart';
+import 'package:mcsm_tool/src/game/game_remake.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -38,10 +39,10 @@ void main() {
       'common clip',
     );
     // ep3 keeps its clip and its whole bank; every episode its manifest.
-    final ep3 = '$game/s1/episodes/ep3';
+    final ep3 = '$game/ep3';
     expect(File('$ep3/animations/clip.glb').readAsStringSync(), 'ep3 clip');
     expect(File('$ep3/audio/banks/b/bank.json').readAsStringSync(), 'bank');
-    expect(File('$game/s1/episodes/ep1/manifest.json').existsSync(), isTrue);
+    expect(File('$game/ep1/manifest.json').existsSync(), isTrue);
     expect(File('$game/s1/manifest.json').existsSync(), isFalse);
     // Every file reads back through the lookup as the slice's.
     for (final s in sources) {
@@ -49,7 +50,7 @@ void main() {
     }
     expect(
       File(
-        sliceFile('$game/s1/episodes/ep1', 'audio/banks/b/events.json'),
+        sliceFile('$game/ep1', 'audio/banks/b/events.json'),
       ).readAsStringSync(),
       'events',
     );
@@ -68,5 +69,47 @@ void main() {
     for (final s in sources) {
       expect(await checkGameEpisode(game, s), isEmpty, reason: s.name);
     }
+  });
+
+  test('a remake that only adds goes in over its season', () async {
+    for (final e in ['ep1', 'ep2']) {
+      write('slices/$e/manifest.json', '{"slice": "$e"}');
+      write('slices/$e/textures/shared.png', 'same');
+    }
+    final game = '${tmp.path}/game';
+    await buildGameFolder(game, [
+      for (final e in ['ep1', 'ep2'])
+        (season: 's1', name: e, dir: '${tmp.path}/slices/$e'),
+    ]);
+    // The remake keeps the shared texture and adds a clip.
+    write('made/manifest.json', '{"slice": "ep1", "again": true}');
+    write('made/textures/shared.png', 'same');
+    write('made/animations/new.glb', 'new clip');
+    final made = '${tmp.path}/made';
+    expect(await remakeChanges('$game/ep1', made), isEmpty);
+    await mergeEpisode('$game/ep1', made, 'abcd1234');
+    expect(episodeMetadata('$game/ep1')!['made'], 'abcd1234');
+    // The shared file stays the season's alone; the new one is ep1's.
+    expect(File('$game/ep1/textures/shared.png').existsSync(), isFalse);
+    expect(
+      File(sliceFile('$game/ep1', 'animations/new.glb')).readAsStringSync(),
+      'new clip',
+    );
+    expect(
+      File(sliceFile('$game/ep1', 'textures/shared.png')).readAsStringSync(),
+      'same',
+    );
+    // A copy of the episode holds its whole view.
+    copyEpisode('$game/ep1', '${tmp.path}/copy');
+    expect(
+      File('${tmp.path}/copy/textures/shared.png').readAsStringSync(),
+      'same',
+    );
+    expect(File('${tmp.path}/copy/metadata.yml').existsSync(), isFalse);
+    // A remake that changes a file the episode sees is reported.
+    write('made2/textures/shared.png', 'other');
+    expect(await remakeChanges('$game/ep2', '${tmp.path}/made2'), [
+      'textures/shared.png',
+    ]);
   });
 }

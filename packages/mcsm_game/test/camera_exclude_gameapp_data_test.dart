@@ -15,7 +15,7 @@ import '../tool/src/tt_route_plan.dart';
 void main() {
   final ep102 =
       Platform.environment['MCSM_EP102_SLICE'] ??
-      mcsmPath('converted/s1/slices/ep102');
+      convertedSlice('ep102', season: 's1');
   test(
     "Next Time On's cutscene camera leaves the Order's lineup out of the sky",
     () async {

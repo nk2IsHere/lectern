@@ -16,7 +16,7 @@ import 'package:test/test.dart';
 void main() {
   final slice =
       Platform.environment['MCSM_S2_EP201_SLICE'] ??
-      mcsmPath('converted/s2/slices/ep201');
+      convertedSlice('ep201', season: 's2');
   final skip =
       File(
         '$slice/scenes/adv_orderHallTreasureRoomNight201.fscene',

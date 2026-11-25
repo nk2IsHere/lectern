@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
-final slice = mcsmPath('converted/s1/slices/adv_forestTreehouse');
+final slice = convertedSlice('adv_forestTreehouse', season: 's1');
 
 void main() {
   final skip = Directory(slice).existsSync() ? false : 'no slice';

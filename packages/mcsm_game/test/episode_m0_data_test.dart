@@ -11,7 +11,7 @@ import 'package:test/test.dart';
 /// `$MCSM_EP101_SLICE`, or its place on the drive.
 final episodePath =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    mcsmPath('converted/s1/slices/ep101');
+    convertedSlice('ep101', season: 's1');
 
 /// From the treehouse seed, the golden route, the ForestStage route
 /// (signpost 5 by the reticle) and the autopilot play on through ForestStage

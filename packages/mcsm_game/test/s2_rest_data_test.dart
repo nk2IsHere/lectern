@@ -22,7 +22,7 @@ import '../tool/oracle_events/compare.dart';
 void main() {
   final slice =
       Platform.environment['MCSM_S2_EP201_SLICE'] ??
-      mcsmPath('converted/s2/slices/ep201');
+      convertedSlice('ep201', season: 's2');
   final ref =
       Platform.environment['MCSM_S2G_REST_REF'] ??
       mcsmPath('reference/s2g/rest');

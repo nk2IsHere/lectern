@@ -22,7 +22,7 @@ void main() {
   // the spire's whole interior.
   final ep202 =
       Platform.environment['MCSM_S2_EP202_SLICE'] ??
-      mcsmPath('converted/s2/slices/ep202');
+      convertedSlice('ep202', season: 's2');
   test(
     'the forest\'s cascades draw the moon key\'s casters',
     () {
@@ -59,7 +59,7 @@ void main() {
   // take the low layers and keep them, and the cascades come in later ones.
   final room =
       Platform.environment['MCSM_S2_SLICE'] ??
-      mcsmPath('converted/s2/slices/adv_orderHallTreasureRoom201');
+      convertedSlice('adv_orderHallTreasureRoom201', season: 's2');
   test(
     'the cascades\' blurs read their own row in any atlas layer',
     () {

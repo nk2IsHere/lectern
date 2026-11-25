@@ -16,7 +16,7 @@ import 'package:mcsm_player/src/sim/sim_host.dart';
 
 final _slice =
     Platform.environment['MCSM_SLICE'] ??
-    mcsmPath('converted/s1/slices/adv_forestTreehouse');
+    convertedSlice('adv_forestTreehouse', season: 's1');
 
 void main() {
   final skip = File('$_slice/manifest.json').existsSync()

@@ -9,7 +9,7 @@ import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
-final slice = mcsmPath('converted/s1/slices/adv_forestTreehouse');
+final slice = convertedSlice('adv_forestTreehouse', season: 's1');
 
 /// Every frame of [s], read in [chunk]-frame reads.
 Float32List readAll(PcmSource s, {int chunk = 997}) {

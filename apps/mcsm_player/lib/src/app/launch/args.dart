@@ -402,7 +402,7 @@ class PlayerArgs {
     // `prismarine run` in the repository starts it.
     final String slice;
     try {
-      slice = opts['slice'] ?? convertedSlice('ep101');
+      slice = resolveSlice(opts['slice'] ?? convertedSlice('ep101'));
     } on StateError {
       throw UsageError('--slice is required outside the mcsm repository');
     }

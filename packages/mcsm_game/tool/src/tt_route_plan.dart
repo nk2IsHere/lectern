@@ -27,6 +27,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:prismarine_frame/prismarine_frame.dart';
 
@@ -40,7 +41,10 @@ String? _opt(List<String> args, String name) {
 }
 
 Future<void> ttRoutePlan(List<String> args) async {
-  final slice = _opt(args, 'slice');
+  final slice = switch (_opt(args, 'slice')) {
+    final String p => resolveSlice(p),
+    null => null,
+  };
   final ats = [
     for (final t in (_opt(args, 'at') ?? '').split(',')) ?double.tryParse(t),
   ]..sort();

@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 
 final _slice =
     Platform.environment['MCSM_EP101_SLICE'] ??
-    mcsmPath('converted/s1/slices/ep101');
+    convertedSlice('ep101', season: 's1');
 
 /// A debug save's game save of the moment (save/load spec R4, the fallback
 /// when a route no longer replays): SaveGameToBundle into its own store,

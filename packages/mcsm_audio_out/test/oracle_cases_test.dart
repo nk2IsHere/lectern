@@ -11,7 +11,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 /// Renders our side of the FMOD oracle cases to the drive for compare.py.
 final slice =
     Platform.environment['MCSM_SLICE'] ??
-    mcsmPath('converted/s1/slices/adv_forestTreehouse');
+    convertedSlice('adv_forestTreehouse', season: 's1');
 final out = mcsmPath('reports/3d/ours');
 
 void render(

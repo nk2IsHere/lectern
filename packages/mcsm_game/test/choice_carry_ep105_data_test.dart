@@ -10,7 +10,7 @@ import 'package:test/test.dart';
 
 final _ep105 =
     Platform.environment['MCSM_EP105_SLICE'] ??
-    mcsmPath('converted/s1/slices/ep105');
+    convertedSlice('ep105', season: 's1');
 
 /// The Ep104 → Ep105 choice hand-over (docs/formats/lua-and-resdesc.md
 /// "Episode boot"): Ep105 has no recap; its first script JungleFortressNight

@@ -132,16 +132,26 @@ extension _AudioStep on EpisodeCheck {
     // event in the shipped game either. Looked up in the other episodes'
     // slices (their banks' events.json).
     final elsewhere = <String, String>{};
-    final slicesRoot = Directory(convertedSlicesDir(season));
+    // The season's episodes: the game folder's overlays on it, else the
+    // season's slice folders.
+    final game = Directory(gameDir());
+    final slicesRoot = game.existsSync()
+        ? game
+        : Directory(convertedSlicesDir(season));
     if (slicesRoot.existsSync()) {
       for (final ep in slicesRoot.listSync().whereType<Directory>()) {
+        if (identical(slicesRoot, game) &&
+            SliceOverlays.of(ep.path).base?.endsWith('/$season') != true) {
+          continue;
+        }
         final name = ep.uri.pathSegments.reversed.skip(1).first;
         if (!RegExp(r'^ep\d{3}$').hasMatch(name) || name == 'ep$number') {
           continue;
         }
-        final banks = Directory('${ep.path}/audio/banks');
-        if (!banks.existsSync()) continue;
-        for (final b in banks.listSync().whereType<Directory>()) {
+        for (final b in sliceListing(
+          ep.path,
+          'audio/banks',
+        ).whereType<Directory>()) {
           final bank = b.uri.pathSegments.reversed.skip(1).first;
           if (!other(bank)) continue;
           final f = File('${b.path}/events.json');

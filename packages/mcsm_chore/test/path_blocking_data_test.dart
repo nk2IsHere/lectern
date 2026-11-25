@@ -4,8 +4,8 @@ library;
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
-import 'package:test/test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
 
 /// Walk paths (`CompressedPathBlockingValue`) on the Ep101 trial slice
 /// (`$MCSM_EP101_SLICE`, as skeleton_pose_data_test). Expected values from

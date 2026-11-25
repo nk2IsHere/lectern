@@ -14,7 +14,7 @@ import 'package:test/test.dart';
 
 import 'support/slice.dart';
 
-final _episode = mcsmPath('converted/s1/slices/ep101');
+final _episode = convertedSlice('ep101', season: 's1');
 
 /// The hosts a player would have: the first active 3D scene (a
 /// single-scene slice's main scene) and every active UI scene.

@@ -169,22 +169,21 @@ stated in the landing.
 1. **Survey.** Hash every file of the live slices to get the real dedup, as the path and size count above is a lower
    bound. Decide case by case what a slice holds where, by consistency and the player's experience. Cook the branch
    tables of every episode, S1's included, beside the game tree. Plan the audio pools.
-2. **The store.** One game tree holds both seasons and each asset once: meshes, textures, clips, sounds and programs.
-   Each episode keeps its manifest, boot, resource sets and scenes, which point into the store. The cooked cache is
-   shared the same way.
-3. **Parts with stamps.** Each part of the tree carries a stamp of the slicer code and the install files that made it,
-   as the cook's outputs do. A slicer change then makes only the parts it touches stale. This makes the refresh of
-   track D cheap.
-4. **The slicer writes into the store.** Slicing an episode adds only content that the store lacks. The refresh tools
-   (`effects_refresh`, `programs_refresh`, the targeted refreshes) work on the store.
-5. **The player reads the store.** The per-episode slices are retired once the store is checked: every episode's
-   manifest resolves the same bytes, D1 and the episode checks pass. No `.prev` copy is kept.
+2. **One game folder.** Both seasons sit in one folder of plain, editable files, each season and each episode an
+   overlay side by side; a season holds each path once and an episode what differs from its season, as the owner
+   laid it out (2026-11-25: one folder to manage, no content store). Mods are overlays on an episode or a season.
+3. **Stamps.** Each episode names the commit whose slicer made it; a slicer change since makes it stale, which is what
+   track D's refresh reads.
+4. **The slicer and the refresh tools write into the folder.** A slice or a refresh writes into a staging slice or an
+   episode's copy, and `mcsm game take` puts it in the episode's place.
+5. **The player reads the folder.** The per-episode slices are retired once the folder is checked: every file of
+   every slice reads through the lookup as the same bytes, D1 and the data tests pass. No `.prev` copy is kept.
 
 Status (2026-11-25): C1 is done ([survey](../../../research/2026-11-25/store/survey.md): 81.7 GB of slices hold
-56.0 GB of distinct content, and 23,068 paths differ by episode, so the store is addressed by content). C2 to C4 follow
-the [game tree's spec](2026-11-25-game-tree.md): `mcsm store` keeps each content once and an episode's map from its
-paths to contents, an episode's tree is links to the store (APFS clones on macOS), `store take` brings a refreshed
-copy in, and each part carries a stamp that `store stale` reads.
+56.0 GB of distinct content, the seasons share almost nothing, and 23,068 paths differ by episode). C2 to C5 follow
+the [one game folder's spec](2026-11-25-game-tree.md): `converted/game/` holds S1 in 14.6 GB of season and 2.5 GB of
+episodes, the lookup in `mcsm_paths` serves every reader, and `mcsm game` builds, checks, copies, takes and remakes.
+A content store came first and was dropped as too much machinery for one folder a person manages.
 
 ## Track D, the player as a prismarine app
 

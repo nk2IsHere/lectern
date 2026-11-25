@@ -24,7 +24,7 @@ import 'package:test/test.dart';
 void main() {
   final slice =
       Platform.environment['MCSM_S2_ENL_SLICE'] ??
-      mcsmPath('converted/s2/slices/adv_rivalTown');
+      convertedSlice('adv_rivalTown', season: 's2');
   final oracle = mcsmPath('evidence/s2h2/oracle');
   final skip =
       !File('$slice/enlighten/adv_rivalTown/manifest.json').existsSync()
