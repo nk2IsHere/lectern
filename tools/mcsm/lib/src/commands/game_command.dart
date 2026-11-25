@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import '../game/game_balance.dart';
 import '../game/game_folder.dart';
 import '../game/game_metadata.dart';
 import '../game/game_remake.dart';
@@ -77,6 +78,7 @@ class GameCommand extends Command<int> {
     addSubcommand(_Copy(out));
     addSubcommand(_Take(out));
     addSubcommand(_Tidy(out));
+    addSubcommand(_Balance(out));
     addSubcommand(GameUpdateCommand(out, runSlicer));
   }
   @override
@@ -358,6 +360,42 @@ class _Tidy extends Command<int> {
         case null:
           out.writeln('$name: in form');
       }
+    }
+    return 0;
+  }
+}
+
+class _Balance extends Command<int> {
+  _Balance(this.out) {
+    argParser
+      ..addMultiOption('season', help: 'The seasons (default: every one).')
+      ..addFlag('dry-run', help: 'Say what would move, write nothing.');
+  }
+  final StringSink out;
+  @override
+  final name = 'balance';
+  @override
+  final description =
+      "Put each unit's most held version in its season, each episode's own "
+      'copy only where it differs (after remakes; what each episode reads '
+      'stays the same).';
+
+  @override
+  Future<int> run() async {
+    final game = gameDir();
+    final seasons = argResults!['season'] as List<String>;
+    for (final s in seasons.isEmpty ? gameSeasons(game) : seasons) {
+      final b = await balanceSeason(
+        game,
+        s,
+        dryRun: argResults!['dry-run'] as bool,
+        log: out.writeln,
+      );
+      out.writeln(
+        '$s: ${b.moved} units to the season; episodes ${b.removed} copies '
+        'fewer (${(b.removedBytes / 1e9).toStringAsFixed(2)} GB), '
+        '${b.added} more (${(b.addedBytes / 1e9).toStringAsFixed(2)} GB)',
+      );
     }
     return 0;
   }

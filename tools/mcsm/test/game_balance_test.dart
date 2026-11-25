@@ -1,0 +1,65 @@
+import 'dart:io';
+
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_tool/src/game/game_balance.dart';
+import 'package:mcsm_tool/src/game/game_folder.dart';
+import 'package:test/test.dart';
+
+void main() {
+  late Directory tmp;
+  setUp(() => tmp = Directory.systemTemp.createTempSync('game_balance'));
+  tearDown(() => tmp.deleteSync(recursive: true));
+
+  void write(String rel, String text) => (File(
+    '${tmp.path}/$rel',
+  )..parent.createSync(recursive: true)).writeAsStringSync(text);
+
+  test(
+    'the version most episodes hold goes to the season, reads unchanged',
+    () async {
+      for (final e in ['ep1', 'ep2', 'ep3']) {
+        write('slices/$e/manifest.json', '{"slice": "$e"}');
+        write('slices/$e/animations/clip.glb', 'old');
+        write('slices/$e/animations/clip.json', 'old sidecar');
+        write('slices/$e/textures/t.png', 'same');
+      }
+      final game = '${tmp.path}/game';
+      await buildGameFolder(game, [
+        for (final e in ['ep1', 'ep2', 'ep3'])
+          (season: 's1', name: e, dir: '${tmp.path}/slices/$e'),
+      ]);
+      // ep1 and ep2 remade: their new clip (both files) their own.
+      for (final e in ['ep1', 'ep2']) {
+        write('game/$e/animations/clip.glb', 'new');
+        write('game/$e/animations/clip.json', 'new sidecar');
+      }
+      String reads(String e, String p) =>
+          File(sliceFile('$game/$e', p)).readAsStringSync();
+      final before = {
+        for (final e in ['ep1', 'ep2', 'ep3'])
+          for (final p in ['animations/clip.glb', 'animations/clip.json'])
+            '$e $p': reads(e, p),
+      };
+      expect(gameSeasons(game), ['s1']);
+      expect(seasonEpisodes(game, 's1'), ['ep1', 'ep2', 'ep3']);
+      final dry = await balanceSeason(game, 's1', dryRun: true);
+      expect(File('$game/ep1/animations/clip.glb').existsSync(), isTrue);
+      expect((dry.moved, dry.removed, dry.added), (1, 4, 2));
+      final b = await balanceSeason(game, 's1');
+      expect((b.moved, b.removed, b.added), (1, 4, 2));
+      expect(File('$game/s1/animations/clip.glb').readAsStringSync(), 'new');
+      expect(File('$game/ep1/animations/clip.glb').existsSync(), isFalse);
+      expect(
+        File('$game/ep3/animations/clip.json').readAsStringSync(),
+        'old sidecar',
+      );
+      for (final MapEntry(:key, :value) in before.entries) {
+        final [e, p] = key.split(' ');
+        expect(reads(e, p), value, reason: key);
+      }
+      // Balanced, it has nothing more to do.
+      final again = await balanceSeason(game, 's1');
+      expect((again.moved, again.removed, again.added), (0, 0, 0));
+    },
+  );
+}

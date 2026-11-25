@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import '../game/game_balance.dart';
 import '../game/game_remake.dart';
 import '../game/game_update.dart';
 import 'game_command.dart' show gameSlices;
@@ -135,11 +136,12 @@ class GameUpdateCommand extends Command<int> {
         failed++;
       }
     }
+    final remade = <String>{};
     for (final s in stale) {
       step++;
       // A remake that changes the episode is left for a look (recorded in
       // its provenance), not a failure of the update.
-      await remakeEpisode(
+      if (await remakeEpisode(
         s,
         game: game,
         installs: installs,
@@ -148,6 +150,18 @@ class GameUpdateCommand extends Command<int> {
         runSlicer: runSlicer,
         out: out,
         progress: progress,
+      )) {
+        remade.add(s.season);
+      }
+    }
+    // A remake puts its changes in its episode: the season takes back the
+    // versions most of its episodes now hold.
+    for (final season in remade) {
+      progress('$season balancing');
+      final b = await balanceSeason(game, season);
+      out.writeln(
+        '$season: ${b.moved} units to the season, ${b.removed} '
+        "episodes' copies fewer, ${b.added} more",
       );
     }
     // The records as the folder now stands (a made season or episode has
