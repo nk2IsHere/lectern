@@ -8,8 +8,7 @@ import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
-const _usage =
-    '''
+const _usage = '''
 Branch table with coverage: an episode's cooked table (mcsm cook --branches)
 with the runs (port and exe event logs) that cover each key combination.
 
