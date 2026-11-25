@@ -77,8 +77,14 @@ game, and after a slicer change remakes only the stale parts.
   the treehouse and Ep101, 102, 104, 105 and 107 only add (clips, meshes, textures; Ep101 4 meshes and 82 clips) and
   are taken in, stamped. Ep101's clip audit then names 87 of its 235 gaps runtime-only (agents the game makes while it
   runs), and its audit test says so. Three stay as they were, each a change of the slicer's to review before it is
-  taken: Ep103's remake changes `adv_sorenValley.fscene` and `adv_sorenPortalRoom.fscene` and leaves out
-  `obj_TNTSuper.glb`; Ep106's and Ep108's leave out `skM0_idle_creeperStandA` on the bat's skeleton.
+  taken:
+  - Ep106 and Ep108 leave out `skM0_idle_creeperStandA` on the bat's skeleton, a binding of the old rule for
+    Lua-picked clips (`via lua-agent:skM0_bat.skl`) that `486e2a19d` replaced by the clip's best-covered skeleton: a
+    wrong file gone, so these two can be taken.
+  - Ep103 leaves out `obj_TNTSuper`'s mesh: its agent still names `obj_TNTSuper.d3dmesh` visible in Soren's valley and
+    portal room, but the remake's manifest has no asset for the mesh at all, so the scenes lose its node (their other
+    differences are block meshes renumbered). A slicer regression until found otherwise; `6e5a70c30` and
+    `10600363d` (run-time agents) are the first suspects.
 - S2's slices won't remake as adds-only: their programs refresh bundled new shards after each effect's last, which
   a whole slice bundles otherwise. Their remake is checked by plan digests and captures instead.
 
