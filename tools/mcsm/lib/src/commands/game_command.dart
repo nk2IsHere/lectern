@@ -87,9 +87,10 @@ class GameCommand extends Command<int> {
       )
       ..addOption('season', allowed: ['s1', 's2'])
       ..addOption('slice', help: 'Only this slice (`ep101`, …).')
+      ..addOption('repo', help: 'The mcsm checkout (default: found from here).')
       ..addOption(
-        'repo',
-        help: 'The mcsm checkout (default: found from here).',
+        'installs',
+        help: 'The folder with the s1/ and s2/ installs (default: the repo).',
       );
   }
   final StringSink out;
@@ -109,6 +110,7 @@ class GameCommand extends Command<int> {
         (argResults!['repo'] as String?) ??
         mcsmRepo() ??
         (throw UsageException('not in the mcsm repository', usage));
+    final installs = (argResults!['installs'] as String?) ?? repo;
     final season = argResults!['season'] as String?;
     final only = argResults!['slice'] as String?;
     final store = Store(mcsmPath('converted/store'));
@@ -116,7 +118,7 @@ class GameCommand extends Command<int> {
     for (final s in gameSlices) {
       if (season != null && s.season != season) continue;
       if (only != null && s.name != only) continue;
-      if (!Directory('$repo/${s.season}').existsSync()) continue;
+      if (!Directory('$installs/${s.season}').existsSync()) continue;
       final ep = '${s.season}/${s.name}';
       final why = !File(store.mapPath(ep)).existsSync()
           ? const {
@@ -151,7 +153,7 @@ class GameCommand extends Command<int> {
       out.writeln('progress: ${i + 1}/${todo.length} $ep slicing');
       if (await runSlicer([
             'slice',
-            '$repo/${s.season}',
+            '$installs/${s.season}',
             ...s.args,
             '--out=$staging',
           ]) !=
