@@ -58,6 +58,12 @@ class _Add extends _Sub {
         help:
             'A file listing the paths to take (one a line); the rest of '
             'the map is kept.',
+      )
+      ..addOption(
+        'stamp',
+        help:
+            'The commit whose slicer made the files: stamps the parts '
+            'they are in (`unknown` when not known).',
       );
   }
   @override
