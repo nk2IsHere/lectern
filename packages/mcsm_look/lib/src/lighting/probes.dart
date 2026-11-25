@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
@@ -43,10 +44,10 @@ class ProbeSet {
     final stem = probeFile.toLowerCase().endsWith('.probe')
         ? probeFile.substring(0, probeFile.length - 6)
         : probeFile;
-    final h = File('$slice/probes/$stem.json');
+    final h = File(sliceFile(slice, 'probes/$stem.json'));
     if (!h.existsSync()) return null;
     final j = jsonDecode(h.readAsStringSync()) as Map<String, Object?>;
-    final blob = File('$slice/${j['blob']}').readAsBytesSync();
+    final blob = File(sliceFile(slice, '${j['blob']}')).readAsBytesSync();
     return ProbeSet.fromBytes(blob, j['tetrahedra'] as int, j['probes'] as int);
   }
 

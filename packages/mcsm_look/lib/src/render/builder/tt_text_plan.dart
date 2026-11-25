@@ -274,7 +274,7 @@ extension _TtTextPlan on TtFrameBuilder {
   }
 
   TextFont? _fontOf(String file) => _textFonts.putIfAbsent('$slice|$file', () {
-    final f = File('$slice/fonts/${_stemOf(file)}.json');
+    final f = File(sliceFile(slice, 'fonts/${_stemOf(file)}.json'));
     if (!f.existsSync()) return null;
     return TextFont.fromJson(
       jsonDecode(f.readAsStringSync()) as Map<String, Object?>,

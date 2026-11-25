@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show ChoreData, LocationInfo;
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
 
 import '../lua/containers.dart';
@@ -496,13 +497,10 @@ String? _diffuseOf(
     0,
     mesh.toLowerCase().endsWith('.d3dmesh') ? mesh.length - 8 : mesh.length,
   );
-  final dir = Directory('${s.slice.root}/meshes');
-  var f = File('${dir.path}/$stem.glb');
+  var f = File(sliceFile(s.slice.root, 'meshes/$stem.glb'));
   if (!f.existsSync()) {
-    if (!dir.existsSync()) return null;
     final want = '$stem.glb'.toLowerCase();
-    final hit = dir
-        .listSync()
+    final hit = sliceListing(s.slice.root, 'meshes')
         .whereType<File>()
         .where((e) => e.uri.pathSegments.last.toLowerCase() == want)
         .firstOrNull;

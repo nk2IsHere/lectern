@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
 import 'package:mcsm_particles/minecraft2.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:vector_math/vector_math.dart';
@@ -25,7 +26,7 @@ class ParticleFile {
   final List<ConstantTexture> maps;
 
   static ParticleFile? load(String slice, String file) {
-    final f = File('$slice/particles/$file.json');
+    final f = File(sliceFile(slice, 'particles/$file.json'));
     if (!f.existsSync()) return null;
     final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
     final curves = ParticleCurves.fromJson(j);
@@ -123,7 +124,7 @@ class FrameParticles {
       _files.putIfAbsent(name, () => ParticleFile.load(slice, name));
 
   SpriteDef? sprite(String name) => _sprites.putIfAbsent(name, () {
-    final f = File('$slice/json/sprite/$name.json');
+    final f = File(sliceFile(slice, 'json/sprite/$name.json'));
     if (!f.existsSync()) return null;
     return SpriteDef.fromJson(
       jsonDecode(f.readAsStringSync()) as Map<String, Object?>,

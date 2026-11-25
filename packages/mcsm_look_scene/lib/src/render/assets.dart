@@ -5,6 +5,7 @@ import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_render/prismarine_render.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'shared_targets.dart';
 import 'tt_meshes.dart';
@@ -138,7 +139,7 @@ class Assets implements RenderAssets {
   bool hasTexture(String stem) =>
       _textures.containsKey('$stem|false') ||
       _textures.containsKey('$stem|true') ||
-      File('$slice/textures/$stem.ktx2').existsSync();
+      File(sliceFile(slice, 'textures/$stem.ktx2')).existsSync();
 
   /// S1's textures among [stems], each a PNG with its sidecar (the KTX2
   /// beside them is the cook's input), loaded as S1's look loads them
@@ -153,8 +154,8 @@ class Assets implements RenderAssets {
       if (!_pngChecked.add(stem)) continue;
       final key = '$stem|false';
       if (_textures.containsKey(key)) continue;
-      final png = '$slice/textures/$stem.png';
-      if (!File('$slice/textures/$stem.json').existsSync() ||
+      final png = sliceFile(slice, 'textures/$stem.png');
+      if (!File(sliceFile(slice, 'textures/$stem.json')).existsSync() ||
           !File(png).existsSync()) {
         continue;
       }
@@ -180,7 +181,7 @@ class Assets implements RenderAssets {
     }
     if (tag case final t?) _loaded(_textureTag, key, t);
     final sw = Stopwatch()..start();
-    final ahead = _takeAhead('$slice/textures/$stem.ktx2');
+    final ahead = _takeAhead(sliceFile(slice, 'textures/$stem.ktx2'));
     final file = ahead != null
         ? Ktx2.fromBytes(ahead)
         : Ktx2.open(slice, stem) ?? (throw StateError('no texture $stem'));
@@ -403,7 +404,9 @@ class Assets implements RenderAssets {
       final all = _ttMeshes[glb] ??= ttMeshStreams(
         glb,
         File(
-          glb.contains('/') ? '$slice/$glb.glb' : '$slice/meshes/$glb.glb',
+          glb.contains('/')
+              ? sliceFile(slice, '$glb.glb')
+              : sliceFile(slice, 'meshes/$glb.glb'),
         ).readAsBytesSync(),
       );
       final k = int.parse(stem.substring(hash + 1));
@@ -415,7 +418,7 @@ class Assets implements RenderAssets {
       if (shared != null) {
         s = shared;
       } else {
-        final f = File('$slice/meshes/$stem.glb');
+        final f = File(sliceFile(slice, 'meshes/$stem.glb'));
         final ahead = _takeAhead(f.path);
         s = MeshStreams.parse(ahead ?? f.readAsBytesSync());
         gpu.GpuMemory.tag = 'buffer.mesh';
@@ -462,7 +465,7 @@ class Assets implements RenderAssets {
       if (d.geometry case DrawMeshGeometry(
         :final mesh,
       ) when !mesh.contains('#') && !_meshes.has(mesh)) {
-        _queueAhead('$slice/meshes/$mesh.glb');
+        _queueAhead(sliceFile(slice, 'meshes/$mesh.glb'));
       }
       for (final r in [d.vertexResources, d.pixelResources]) {
         for (final t in r.textures.values) {
@@ -470,7 +473,7 @@ class Assets implements RenderAssets {
             :final stem,
             :final srgb,
           ) when !_textures.has('$stem|$srgb')) {
-            _queueAhead('$slice/textures/$stem.ktx2');
+            _queueAhead(sliceFile(slice, 'textures/$stem.ktx2'));
           }
         }
       }

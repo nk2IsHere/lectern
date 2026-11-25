@@ -11,6 +11,7 @@ import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart'
     show ChoreAgentInst, ChoreInst, Controller, FloatCurve;
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart'
     show ChoreHandle, PropSet, RuntimeBaseLayers;
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -167,10 +168,11 @@ class StyleSystem {
   /// The style guide `<name>.style` (json/style), case-insensitive.
   Map<String, Object?>? guide(String name) =>
       _guides.putIfAbsent(name.toLowerCase(), () {
-        final dir = Directory('${s.slice.root}/json/style');
-        if (!dir.existsSync()) return null;
         final want = '${name.toLowerCase()}.style.json';
-        for (final f in dir.listSync().whereType<File>()) {
+        for (final f in sliceListing(
+          s.slice.root,
+          'json/style',
+        ).whereType<File>()) {
           if (f.uri.pathSegments.last.toLowerCase() != want) continue;
           return (jsonDecode(f.readAsStringSync()) as Map)['root']
               as Map<String, Object?>;

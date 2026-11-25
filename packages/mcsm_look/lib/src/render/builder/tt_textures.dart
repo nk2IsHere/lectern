@@ -25,7 +25,7 @@ extension _TtTextures on TtFrameBuilder {
   TextureRef _diffuseOf(SceneAgent a, AgentLook look, TtMaterial tt) {
     bool inSlice(String t) => _inSlice.putIfAbsent(
       t.toLowerCase(),
-      () => File('$slice/textures/${_fileStem(t)}.png').existsSync(),
+      () => File(sliceFile(slice, 'textures/${_fileStem(t)}.png')).existsSync(),
     );
     final key =
         look.textureKey(tt.diffuseTexture) ?? look.textureKey(tt.diffuseFile);

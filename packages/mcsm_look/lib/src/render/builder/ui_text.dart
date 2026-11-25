@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:vector_math/vector_math.dart' show Vector3;
 
@@ -46,7 +47,7 @@ final _fonts = <String, TextFont?>{};
 
 TextFont? _font(String dir, String file) =>
     _fonts.putIfAbsent('$dir|$file', () {
-      final f = File('$dir/fonts/${_stem(file)}.json');
+      final f = File(sliceFile(dir, 'fonts/${_stem(file)}.json'));
       if (!f.existsSync()) return null;
       return TextFont.fromJson(
         jsonDecode(f.readAsStringSync()) as Map<String, Object?>,

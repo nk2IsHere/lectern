@@ -11,6 +11,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../lua/objects.dart' show hex64, symbolOfLua;
@@ -222,18 +223,15 @@ class EventLogger {
     final root = sliceRoot;
     EventStore? s;
     if (root != null) {
-      final f = File('$root/estores/$lower.json');
+      final f = File(sliceFile(root, 'estores/$lower.json'));
       final match = f.existsSync()
           ? f
-          : Directory('$root/estores').existsSync()
-          ? Directory('$root/estores')
-                .listSync()
+          : sliceListing(root, 'estores')
                 .whereType<File>()
                 .where(
                   (x) => x.uri.pathSegments.last.toLowerCase() == '$lower.json',
                 )
-                .firstOrNull
-          : null;
+                .firstOrNull;
       if (match != null) {
         s = loadStore(
           jsonDecode(match.readAsStringSync()) as Map<String, Object?>,

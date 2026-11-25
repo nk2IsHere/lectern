@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:mcsm_look/mcsm_look.dart' show ScreenQuad;
 import 'package:mcsm_math/ucrt.dart' as ucrt;
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 double _f(double x) => ucrt.r32(x);
@@ -99,7 +100,7 @@ class OverlaySprite {
 }
 
 Map? _record(String root, String ext, String file) {
-  final f = File('$root/json/$ext/$file.json');
+  final f = File(sliceFile(root, 'json/$ext/$file.json'));
   if (!f.existsSync()) return null;
   return (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
 }

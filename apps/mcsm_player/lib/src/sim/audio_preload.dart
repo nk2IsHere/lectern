@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_chore/mcsm_chore.dart' show ResourceData, ResourceKind;
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
 
 /// The decoded-audio cache's budget in real time (bytes): 256 MB holds what
@@ -165,7 +166,7 @@ class SimAudioPreload {
 
   void _ambience(String file) {
     final root = _ambiences.putIfAbsent(file.toLowerCase(), () {
-      final f = File('${game.slice.root}/json/ambience/$file.json');
+      final f = File(sliceFile(game.slice.root, 'json/ambience/$file.json'));
       if (!f.existsSync()) return null;
       return (jsonDecode(f.readAsStringSync()) as Map)['root'];
     });

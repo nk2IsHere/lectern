@@ -450,7 +450,7 @@ extension _TtPostPlan on TtFrameBuilder {
   static (TextureRef, TextureRef)? _smaaLookups(String slice) =>
       _lookups.putIfAbsent(slice, () {
         ConstantTexture? read(String stem) {
-          final f = File('$slice/textures/$stem.png');
+          final f = File(sliceFile(slice, 'textures/$stem.png'));
           if (!f.existsSync()) return null;
           final img = readRgbaPng(f.readAsBytesSync());
           return ConstantTexture(

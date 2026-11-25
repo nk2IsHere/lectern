@@ -5,6 +5,8 @@ environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  mcsm_paths:
+    path: ../mcsm_paths
   code_assets: ^2.1.0
   ffi: ^2.2.0
   hooks: ^2.2.0
@@ -15,8 +17,6 @@ dependencies:
       ref: 81d7c6e727abd5ab23f2dbdb19e6dda42efad54d
 dev_dependencies:
   lints: ^6.1.0
-  mcsm_paths:
-    path: ../mcsm_paths
   prismarine_assets:
     git:
       url: https://prismarine.invalid/prismarine.git

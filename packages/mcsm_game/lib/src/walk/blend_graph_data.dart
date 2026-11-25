@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// One correspondence point: a time in its entry's clip and what happens
 /// there (window flags by letter bit: A = 1, B = 2, … G = 64).
@@ -171,7 +172,7 @@ final class BlendGraphManager {
   /// directory); null when the slice lacks it.
   static BlendGraphManager? load(String root, String name) {
     Map? rec(String kind, String file) {
-      final f = File('$root/json/$kind/$file.json');
+      final f = File(sliceFile(root, 'json/$kind/$file.json'));
       if (!f.existsSync()) return null;
       return (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
     }

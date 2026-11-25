@@ -275,10 +275,11 @@ class _PlayerAppState extends State<PlayerApp>
   }
 
   late final List<String> _chores = () {
-    final d = Directory('${widget.session.view.slice.root}/json/chore');
-    if (!d.existsSync()) return <String>[];
     return [
-      for (final f in d.listSync())
+      for (final f in sliceListing(
+        widget.session.view.slice.root,
+        'json/chore',
+      ))
         if (f.path.endsWith('.chore.json'))
           f.uri.pathSegments.last.replaceAll('.chore.json', ''),
     ]..sort();

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// A slice's decoded audio, cached: bank waveforms (`<bank dir>/<file>`) and
 /// voice lines (`<slice>/audio/voice/<file>`). A file that won't decode is
@@ -112,7 +113,7 @@ class SliceSamples {
   }
 
   PcmSource? voice(String file) {
-    final path = '$slice/audio/voice/$file';
+    final path = sliceFile(slice, 'audio/voice/$file');
     if (!(streaming && cached)) return _load(path);
     // A voice line never starts half-loaded (the exe's programmer sound
     // waits on NOTREADY; see formats/telltale/sound-runtime.md, "Voice"):

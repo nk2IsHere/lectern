@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// One titled list of plain lines.
 class InfoSection {
@@ -196,17 +197,17 @@ Map<int, String> _symbols(String root) => _symbolFiles.putIfAbsent(root, () {
   int crcOf(String h) =>
       int.parse(h.substring(0, 8), radix: 16) << 32 |
       int.parse(h.substring(8), radix: 16);
-  final flows = Directory('$root/flows');
-  if (flows.existsSync()) {
+  final flows = sliceListing(root, 'flows');
+  if (flows.isNotEmpty) {
     final named = RegExp(r'"\$sym": "([0-9a-f]{16})",\s*"name": "([^"]*)"');
-    for (final f in flows.listSync().whereType<File>()) {
+    for (final f in flows.whereType<File>()) {
       for (final m in named.allMatches(f.readAsStringSync())) {
         out[crcOf(m[1]!)] = m[2]!;
       }
     }
   }
-  final dir = Directory('$root/scripts');
-  if (dir.existsSync()) {
+  final scripts = sliceListing(root, 'scripts');
+  if (scripts.isNotEmpty) {
     void walk(LuaProto p) {
       for (final k in p.constants) {
         if (k is String) out[symbolOfLua(k)] = k;
@@ -214,7 +215,7 @@ Map<int, String> _symbols(String root) => _symbolFiles.putIfAbsent(root, () {
       p.protos.forEach(walk);
     }
 
-    for (final f in dir.listSync().whereType<File>()) {
+    for (final f in scripts.whereType<File>()) {
       if (!f.path.endsWith('.luac')) continue;
       try {
         walk(undumpChunk(f.readAsBytesSync(), f.path));
@@ -223,7 +224,7 @@ Map<int, String> _symbols(String root) => _symbolFiles.putIfAbsent(root, () {
       }
     }
   }
-  final f = File('$root/symbols.json');
+  final f = File(sliceFile(root, 'symbols.json'));
   if (f.existsSync()) {
     for (final e in (jsonDecode(f.readAsStringSync()) as Map).entries) {
       out[crcOf(e.key as String)] = e.value as String;

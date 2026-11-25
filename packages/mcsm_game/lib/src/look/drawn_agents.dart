@@ -12,6 +12,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
@@ -23,12 +24,12 @@ import 'runtime_frame_source.dart';
 class DrawnAgents {
   DrawnAgents(
     this.runtime, {
-    required String meshDir,
+    required String slice,
     double Function()? aspect,
     bool Function(String agent)? hidden,
     CameraView? Function()? camera,
     String? Function()? scene,
-  }) : _meshDir = meshDir,
+  }) : _slice = slice,
        _aspect = aspect ?? (() => 16 / 9),
        _hidden = hidden ?? ((_) => false),
        _scene = scene,
@@ -42,7 +43,7 @@ class DrawnAgents {
   final String? Function()? _scene;
 
   final Runtime runtime;
-  final String _meshDir;
+  final String _slice;
   final double Function() _aspect;
 
   /// Whether the game hid an agent (AgentHide reaches no property).
@@ -252,7 +253,7 @@ class DrawnAgents {
       final part = want.sublist(at, math.min(at + 64, want.length));
       pool
           .run(
-            _boundsJob(_meshDir, part),
+            _boundsJob(_slice, part),
             priority: JobPriority.background,
             label: 'mesh bounds',
           )
@@ -274,12 +275,12 @@ class DrawnAgents {
   ) =>
       () => [for (final s in stems) _boundsOf(dir, s)];
 
-  Float64List? _readBounds(String stem) => _boundsOf(_meshDir, stem);
+  Float64List? _readBounds(String stem) => _boundsOf(_slice, stem);
 
   /// A mesh's stored bounds from its glb's head (the binary chunk is not
   /// read).
-  static Float64List? _boundsOf(String meshDir, String stem) {
-    final f = File('$meshDir/$stem.glb');
+  static Float64List? _boundsOf(String slice, String stem) {
+    final f = File(sliceFile(slice, 'meshes/$stem.glb'));
     if (!f.existsSync()) return null;
     final raf = f.openSync();
     try {

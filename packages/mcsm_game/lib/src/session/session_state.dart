@@ -305,12 +305,7 @@ extension GameSessionState on GameSession {
   /// the snapshot holds only boxes that loaded).
   WalkBoxes _snapLoadWalkBoxes(String key) {
     final files = _wboxFiles ??= {
-      for (final f
-          in Directory('${slice.root}/json/wbox').existsSync()
-              ? Directory(
-                  '${slice.root}/json/wbox',
-                ).listSync().whereType<File>()
-              : const <File>[])
+      for (final f in sliceListing(slice.root, 'json/wbox').whereType<File>())
         f.uri.pathSegments.last.toLowerCase(): f,
     };
     final f = files['$key.json'];

@@ -176,6 +176,13 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  mcsm_paths:
+    dependency: "direct main"
+    description:
+      path: "../mcsm_paths"
+      relative: true
+    source: path
+    version: "0.0.0"
   mcsm_slice_scene:
     dependency: "direct dev"
     description:

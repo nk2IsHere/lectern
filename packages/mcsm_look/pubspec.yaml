@@ -5,6 +5,8 @@ environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  mcsm_paths:
+    path: ../mcsm_paths
   mcsm_math:
     path: ../mcsm_math
   prismarine_math:
@@ -33,7 +35,5 @@ dependencies:
     path: ../mcsm_particles
   vector_math: ^2.1.4
 dev_dependencies:
-  mcsm_paths:
-    path: ../mcsm_paths
   lints: ^6.1.0
   test: ^1.33.0

@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_flow/mcsm_flow.dart' hide symbolOf;
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show Runtime;
 import 'package:prismarine_jobs/prismarine_jobs.dart';
 
@@ -261,7 +262,10 @@ class Preloader {
     bool added = false,
   }) => _defer(() {
     final f = File(
-      '${slice.root}/json/preloadpackagerts/$scene.preloadpackagerts.json',
+      sliceFile(
+        slice.root,
+        'json/preloadpackagerts/$scene.preloadpackagerts.json',
+      ),
     );
     if (!f.existsSync()) return;
     final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
@@ -812,7 +816,7 @@ class Preloader {
   };
 
   int _sizeOf(String file) {
-    final f = File('${slice.root}/json/chore/$file.json');
+    final f = File(sliceFile(slice.root, 'json/chore/$file.json'));
     return f.existsSync() ? f.lengthSync() : 0;
   }
 }

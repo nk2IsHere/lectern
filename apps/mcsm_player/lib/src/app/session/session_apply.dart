@@ -7,7 +7,7 @@ extension _SessionApply on Session {
     if (_cursorLoading.add(stem)) {
       () async {
         ui.Image? image;
-        final f = File('${_args.slice}/textures/$stem.png');
+        final f = File(sliceFile(_args.slice, 'textures/$stem.png'));
         if (f.existsSync()) {
           final codec = await ui.instantiateImageCodec(await f.readAsBytes());
           image = (await codec.getNextFrame()).image;

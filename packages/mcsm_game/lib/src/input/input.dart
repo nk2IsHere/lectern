@@ -6,6 +6,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../scenes/scenes.dart';
@@ -95,8 +96,18 @@ bool platformSupportsEvent(int c, {required bool hasJoystick}) {
 /// The input maps, the active and pending lists, and the event queue.
 class InputMappers {
   /// [dir] holds `<Name>.imap.json` records (the slice's `json/imap`).
-  InputMappers([this.dir, void Function(String)? log]) : _log = log ?? ((_) {});
+  InputMappers([this.dir, void Function(String)? log])
+    : _log = log ?? ((_) {}),
+      _slice = null;
+
+  /// The records of [slice]'s `json/imap`, an episode's and its season's
+  /// (sliceListing).
+  InputMappers.ofSlice(String slice, [void Function(String)? log])
+    : dir = null,
+      _log = log ?? ((_) {}),
+      _slice = slice;
   final String? dir;
+  final String? _slice;
   final void Function(String) _log;
 
   /// Head → tail: the dispatch order (oldest activation first).
@@ -196,9 +207,13 @@ class InputMappers {
 
   Map<String, File> _index() {
     final d = dir == null ? null : Directory(dir!);
-    if (d == null || !d.existsSync()) return {};
+    final entries = _slice != null
+        ? sliceListing(_slice, 'json/imap')
+        : d != null && d.existsSync()
+        ? d.listSync()
+        : const <FileSystemEntity>[];
     return {
-      for (final f in d.listSync().whereType<File>())
+      for (final f in entries.whereType<File>())
         if (f.path.toLowerCase().endsWith('.imap.json'))
           f.uri.pathSegments.last
                   .substring(0, f.uri.pathSegments.last.length - 5)

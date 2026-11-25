@@ -5,9 +5,7 @@ extension SliceIndexRecords on SliceIndex {
   Map<String, VoiceLine> _allLines() {
     return _lines ??= () {
       final out = <String, VoiceLine>{};
-      final dir = Directory('$root/json/landb');
-      if (!dir.existsSync()) return out;
-      for (final f in dir.listSync().whereType<File>()) {
+      for (final f in sliceListing(root, 'json/landb').whereType<File>()) {
         final r = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
         for (final e
             in ((r['mLanguageResources'] as Map)[r'$map'] as List)

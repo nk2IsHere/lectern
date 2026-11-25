@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio/prismarine_audio.dart';
 
 import '../bridge/sound_rules.dart';
@@ -11,10 +12,16 @@ import 'fmod_model.dart';
 /// A slice's converted audio (`<slice>/audio/`): its banks, the strings
 /// bank's names (GUID → path), and the Master Bank mixer.
 class SliceAudio {
-  SliceAudio.load(String slice) : dir = '$slice/audio' {
-    names = (jsonDecode(File('$dir/events.json').readAsStringSync()) as Map)
-        .cast<String, String>();
-    final sym = File('$dir/event_symbols.json');
+  SliceAudio.load(String slice) : dir = sliceFile(slice, 'audio') {
+    names =
+        (jsonDecode(
+                  File(
+                    sliceFile(slice, 'audio/events.json'),
+                  ).readAsStringSync(),
+                )
+                as Map)
+            .cast<String, String>();
+    final sym = File(sliceFile(slice, 'audio/event_symbols.json'));
     symbols = sym.existsSync()
         ? (jsonDecode(sym.readAsStringSync()) as Map).cast<String, String>()
         : const {};
@@ -25,7 +32,7 @@ class SliceAudio {
     }
 
     final dirs = [
-      for (final d in Directory('$dir/banks').listSync())
+      for (final d in sliceListing(slice, 'audio/banks'))
         if (d is Directory && File('${d.path}/events.json').existsSync()) d,
     ];
     String nameOf(Directory d) =>
@@ -53,10 +60,11 @@ class SliceAudio {
   /// formats/telltale/audio.md, "Bank maps and load order"). _Project before
   /// Menu is [INF] (both load before any episode).
   static List<String> _loadOrder(String slice) {
-    final d = Directory('$slice/json/soundeventbankmap');
-    if (!d.existsSync()) return const [];
     final maps = <(String, List<String>)>[];
-    for (final f in d.listSync().whereType<File>()) {
+    for (final f in sliceListing(
+      slice,
+      'json/soundeventbankmap',
+    ).whereType<File>()) {
       final name = f.uri.pathSegments.last.split('.').first;
       try {
         final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;

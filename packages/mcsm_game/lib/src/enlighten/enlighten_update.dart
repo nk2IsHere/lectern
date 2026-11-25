@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:mcsm_enlighten/mcsm_enlighten.dart';
 import 'package:mcsm_look/mcsm_look.dart'
     show EnlightenDusterRequest, EnlightenMap;
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
 import '../lua/objects.dart' show symbolOfLua;
@@ -220,7 +221,7 @@ class EnlightenUpdate {
     final stem = scene.endsWith('.scene')
         ? scene.substring(0, scene.length - 6)
         : scene;
-    return '${session.slice.root}/enlighten/$stem';
+    return sliceFile(session.slice.root, 'enlighten/$stem');
   }
 
   /// [scene]'s systems with this frame's solve, for the renderer

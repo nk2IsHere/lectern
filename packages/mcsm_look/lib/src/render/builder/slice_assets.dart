@@ -4,6 +4,8 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
+
 import '../constant_block.dart';
 import '../materials/mesh_streams.dart';
 import '../materials/slice_materials.dart';
@@ -122,7 +124,7 @@ class SliceAssets {
   MeshStreams? _newStreams(String stem) => _timed(() => _readStreams(stem));
 
   MeshStreams? _readStreams(String stem) {
-    final f = File('$dir/meshes/$stem.glb');
+    final f = File(sliceFile(dir, 'meshes/$stem.glb'));
     if (!f.existsSync()) return null;
     try {
       // The head alone: a scene's first frame and its warm-up's listing
@@ -194,7 +196,7 @@ class SliceAssets {
       final stem = _aheadQueue.removeAt(0);
       if (!_aheadAsked.contains(stem)) continue;
       _aheadReads++;
-      _readHead(File('$dir/meshes/$stem.glb'))
+      _readHead(File(sliceFile(dir, 'meshes/$stem.glb')))
           .then(
             (head) {
               // Asked for still and not read since: a read meanwhile read
@@ -421,7 +423,7 @@ class SliceAssets {
   List<String>? materialHandles(String stem) => _handles.containsKey(stem)
       ? _handles[stem]
       : _handles[stem] = () {
-          final f = File('$dir/meshes/$stem.glb');
+          final f = File(sliceFile(dir, 'meshes/$stem.glb'));
           if (!f.existsSync()) return null;
           final json = _timed(() => _headJson(stem, f));
           for (final m in (json['meshes'] as List? ?? const []).cast<Map>()) {
@@ -485,7 +487,7 @@ class SliceAssets {
     // Older slices padded a negative handle's signed hex with zeros in
     // front of its sign (`0-29ee…`).
     final handle = symbolHex(raw.substring(math.max(0, raw.indexOf('-'))));
-    final glb = File('$dir/meshes/$stem.glb');
+    final glb = File(sliceFile(dir, 'meshes/$stem.glb'));
     final own = _ownMaterials[stem] ??= _sliceMaterials.of(
       '$stem.d3dmesh',
       head: () => _headJson(stem, glb),
@@ -609,9 +611,7 @@ class SliceAssets {
   late final Map<String, Map> _embedded = () {
     final out = <String, Map>{};
     for (final sub in ['meshes', 'rigs']) {
-      final d = Directory('$dir/$sub');
-      if (!d.existsSync()) continue;
-      for (final f in d.listSync().whereType<File>()) {
+      for (final f in sliceListing(dir, sub).whereType<File>()) {
         if (!f.path.endsWith('.glb')) continue;
         _embeddedOf(f, out);
       }
@@ -639,9 +639,7 @@ class SliceAssets {
 
   static Map<String, Map> _scanRigs(String dir) {
     final out = <String, Map>{};
-    final d = Directory('$dir/rigs');
-    if (!d.existsSync()) return out;
-    for (final f in d.listSync().whereType<File>()) {
+    for (final f in sliceListing(dir, 'rigs').whereType<File>()) {
       if (f.path.endsWith('.glb')) _embeddedOf(f, out);
     }
     return out;
@@ -649,7 +647,7 @@ class SliceAssets {
 
   /// Mesh [stem]'s own embedded material props, by mMaterialName.
   Map<String, Map> _embeddedIn(String stem) => _ownEmbedded[stem] ??= () {
-    final f = File('$dir/meshes/$stem.glb');
+    final f = File(sliceFile(dir, 'meshes/$stem.glb'));
     return f.existsSync()
         ? _embeddedOfHead(_headJson(stem, f), {})
         : const <String, Map>{};
@@ -700,7 +698,7 @@ class SliceAssets {
   }
 
   _Prop? _readProp(String file) {
-    final f = File('$dir/json/prop/$file.json');
+    final f = File(sliceFile(dir, 'json/prop/$file.json'));
     if (!f.existsSync()) return null;
     final root =
         (jsonDecode(f.readAsStringSync()) as Map)['root']

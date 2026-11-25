@@ -238,12 +238,10 @@ extension SliceIndexCache on SliceIndex {
     Map<String, String>? listing;
     final merged = <String, Map<String, Object?>?>{};
     File? find(String file) {
-      final exact = File('$root/json/prop/$file.json');
+      final exact = File(sliceFile(root, 'json/prop/$file.json'));
       if (exact.existsSync()) return exact;
       listing ??= {
-        for (final f in Directory(
-          '$root/json/prop',
-        ).listSync().whereType<File>())
+        for (final f in sliceListing(root, 'json/prop').whereType<File>())
           f.uri.pathSegments.last.toLowerCase(): f.path,
       };
       final path = listing!['$file.json'.toLowerCase()];

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_particles/gameapp.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -41,7 +42,7 @@ class RuntimeParticles {
     ]) async {
       ParticleCurves? curves;
       if (params.properties case final f?) {
-        final path = '$slice/particles/$f.json';
+        final path = sliceFile(slice, 'particles/$f.json');
         if (File(path).existsSync()) {
           curves = await (_curves[path] ??= read(
             path,
@@ -53,7 +54,7 @@ class RuntimeParticles {
       }
       SpriteDef? sprite;
       if (params.sprite case final f?) {
-        final path = '$slice/json/sprite/$f.json';
+        final path = sliceFile(slice, 'json/sprite/$f.json');
         if (File(path).existsSync()) {
           sprite = await (_sprites[path] ??= read(path, SpriteDef.fromJson));
         } else {

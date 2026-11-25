@@ -1,3 +1,5 @@
+import 'package:mcsm_paths/mcsm_paths.dart';
+
 import 'bank.dart';
 import 'fmod_model.dart';
 
@@ -55,7 +57,7 @@ class AudioPrefetch {
   }
 
   /// Voice line [file] (`<id>.mp3`, `.ogg` on S2).
-  void voice(String file) => _ask('$slice/audio/voice/$file');
+  void voice(String file) => _ask(sliceFile(slice, 'audio/voice/$file'));
 
   /// A scene change: the next asks reach the cache again (it keeps what a
   /// scene asked for until the change after).

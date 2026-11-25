@@ -133,7 +133,7 @@ extension _TtRenderTextures on TtFrameBuilder {
       final key = file.substring(0, file.length - 4).toLowerCase();
       final glb = _glbs.containsKey(key)
           ? _glbs[key]
-          : _glbs[key] = _Glb.read('$slice/$file');
+          : _glbs[key] = _Glb.read(sliceFile(slice, file));
       if (glb != null) out.addAll(glb.materials.values);
     }
     return _materialsBy[entry] = out;

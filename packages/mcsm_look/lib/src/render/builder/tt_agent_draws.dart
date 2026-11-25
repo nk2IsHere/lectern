@@ -91,7 +91,7 @@ extension _TtAgentDraws on TtFrameBuilder {
       final key = mesh.toLowerCase();
       final glb = _glbs.containsKey(key)
           ? _glbs[key]
-          : _glbs[key] = _Glb.read('$slice/$file');
+          : _glbs[key] = _Glb.read(sliceFile(slice, file));
       if (glb == null || glb.skinned != (rig != null)) continue;
       meshBounds.addAll(glb.bounds);
       if (rig != null) binds = glb.binds;

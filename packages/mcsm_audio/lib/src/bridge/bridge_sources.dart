@@ -414,7 +414,7 @@ extension _BridgeSources on AudioBridge {
   }
 
   List<_Slot> _ambienceSlots(String file) {
-    final f = File('${rt.slice.root}/json/ambience/$file.json');
+    final f = File(sliceFile(rt.slice.root, 'json/ambience/$file.json'));
     if (!f.existsSync()) {
       problem('no ambience $file');
       return [];

@@ -1,5 +1,6 @@
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// A slice's native engine with Telltale's sound rules, its voice lines in
 /// `<slice>/audio/voice/`. [realtime] streams streamed waveforms and does
@@ -11,7 +12,7 @@ NativeAudioEngine sliceNativeEngine(
   bool realtime = false,
 }) => NativeAudioEngine.fromBlob(
   audio.blob(),
-  soundDir: '$slice/audio/voice',
+  soundDir: sliceFile(slice, 'audio/voice'),
   seed: seed,
   realtime: realtime,
   rules: telltaleRules,

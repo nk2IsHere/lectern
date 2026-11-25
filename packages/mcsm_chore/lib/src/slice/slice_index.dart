@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -26,7 +27,7 @@ part 'slice_types.dart';
 class SliceIndex {
   /// A missing or malformed manifest is a [FormatException] naming it.
   SliceIndex(this.root) {
-    final f = File('$root/manifest.json');
+    final f = File(sliceFile(root, 'manifest.json'));
     if (!f.existsSync()) {
       throw FormatException('$root/manifest.json: missing slice manifest');
     }
@@ -545,10 +546,8 @@ class SliceIndex {
     final sk = skeleton(stem);
     if (sk == null) return null;
     final dirs = _clipDirs ??= () {
-      final d = Directory('$root/animations');
-      if (!d.existsSync()) return const <String>[];
       return [
-        for (final e in d.listSync().whereType<Directory>())
+        for (final e in sliceListing(root, 'animations').whereType<Directory>())
           if (e.path.split(RegExp(r'[/\\]')).last case final n
               when n != '_props')
             n,
@@ -654,20 +653,20 @@ class SliceIndex {
   /// slices hold `<stem>.mp3`, S2's (whose voice bank remuxes to Ogg)
   /// `<stem>.ogg`; the one the slice has, `.mp3` when neither is there.
   String voiceFile(String stem) => _voiceFiles[stem] ??=
-      File('$root/audio/voice/$stem.mp3').existsSync() ||
-          !File('$root/audio/voice/$stem.ogg').existsSync()
+      File(sliceFile(root, 'audio/voice/$stem.mp3')).existsSync() ||
+          !File(sliceFile(root, 'audio/voice/$stem.ogg')).existsSync()
       ? '$stem.mp3'
       : '$stem.ogg';
   final _voiceFiles = <String, String>{};
 
   /// Whether the slice holds a recording for the voice [stem].
   bool hasVoice(String stem) => _hasVoice[stem] ??=
-      File('$root/audio/voice/$stem.mp3').existsSync() ||
-      File('$root/audio/voice/$stem.ogg').existsSync();
+      File(sliceFile(root, 'audio/voice/$stem.mp3')).existsSync() ||
+      File(sliceFile(root, 'audio/voice/$stem.ogg')).existsSync();
   final _hasVoice = <String, bool>{};
 
   Map<String, Object?>? _json(String path) {
-    final f = File('$root/$path');
+    final f = File(sliceFile(root, path));
     if (!f.existsSync()) return null;
     try {
       return jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
@@ -680,13 +679,11 @@ class SliceIndex {
   /// A miss consults the folder's listing, read once per folder (a chore or
   /// animation folder holds thousands of files on the data drive).
   File? _find(String dir, String name) {
-    final exact = File('$root/$dir/$name');
+    final exact = File(sliceFile(root, '$dir/$name'));
     if (exact.existsSync()) return exact;
     final index = _dirIndex[dir] ??= () {
-      final d = Directory('$root/$dir');
-      if (!d.existsSync()) return const <String, String>{};
       return {
-        for (final f in d.listSync().whereType<File>())
+        for (final f in sliceListing(root, dir).whereType<File>())
           lowerName(f.uri.pathSegments.last): f.path,
       };
     }();

@@ -4,6 +4,8 @@ publish_to: none
 environment:
   sdk: ^3.10.0
 dependencies:
+  mcsm_paths:
+    path: ../mcsm_paths
   mcsm_math:
     path: ../mcsm_math
   flutter:

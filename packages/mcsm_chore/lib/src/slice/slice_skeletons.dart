@@ -114,7 +114,7 @@ extension SliceIndexSkeletons on SliceIndex {
     JobPriority priority = JobPriority.preload,
   }) {
     if (_skeletons.containsKey(stem)) return;
-    final f = File('$root/skeletons/$stem.json');
+    final f = File(sliceFile(root, 'skeletons/$stem.json'));
     if (!f.existsSync()) return;
     _prefetchInto('skeleton $stem', f.path, _loadSkeleton, (r) {
       _skeletons.putIfAbsent(stem, () => r);

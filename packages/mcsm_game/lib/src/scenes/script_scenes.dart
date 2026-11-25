@@ -6,6 +6,7 @@
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// Per script of a slice's decompiled views (`scripts/view/*.lua`, by
 /// lower-case stem): the scene it owns (`local kScene = "…"`), the slice's
@@ -20,17 +21,17 @@ typedef ScriptNames =
 /// Reads [root]'s script views (on a worker: ~270 files): a pure function
 /// of the files.
 ScriptNames readScriptNames(String root) {
-  final view = Directory('$root/scripts/view');
-  final scenesDir = Directory('$root/scenes');
-  if (!view.existsSync() || !scenesDir.existsSync()) return {};
+  final views = sliceListing(root, 'scripts/view');
+  final sceneFiles = sliceListing(root, 'scenes');
+  if (views.isEmpty || sceneFiles.isEmpty) return {};
   final scenes = <String, String>{
-    for (final f in scenesDir.listSync().whereType<File>())
+    for (final f in sceneFiles.whereType<File>())
       if (f.path.endsWith('.fscene'))
         _stem(f.uri.pathSegments.last, '.fscene').toLowerCase():
             '${_stem(f.uri.pathSegments.last, '.fscene')}.scene',
   };
   final files = {
-    for (final f in view.listSync().whereType<File>())
+    for (final f in views.whereType<File>())
       if (f.path.endsWith('.lua'))
         _stem(f.uri.pathSegments.last, '.lua').toLowerCase(): f,
   };

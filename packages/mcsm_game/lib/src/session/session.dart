@@ -15,6 +15,7 @@ import 'package:mcsm_look/mcsm_look.dart'
         finalAntiAliasingFor,
         sliceTextureInfo;
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
@@ -239,8 +240,7 @@ class GameSession implements SceneHooks {
   late final DlgManager dlg;
 
   /// The input maps (`InputMapperActivate`) and the event queue.
-  InputMappers get input =>
-      snapInput ??= InputMappers('${slice.root}/json/imap', log);
+  InputMappers get input => snapInput ??= InputMappers.ofSlice(slice.root, log);
 
   /// [input] once made (snapshots read it without making it).
   InputMappers? snapInput;
@@ -385,7 +385,7 @@ class GameSession implements SceneHooks {
   DrawnAgents? get drawnAgents => runtime.engine.rules.skeletonsMixWhenDrawn
       ? _drawnAgents ??= DrawnAgents(
           runtime,
-          meshDir: '${slice.root}/meshes',
+          slice: slice.root,
           aspect: () => display.renderAspect,
           hidden: (name) => scenes.findAgent(name)?.hidden ?? false,
           camera: () => switch (scenes.bottomScene?.camera) {
@@ -408,7 +408,7 @@ class GameSession implements SceneHooks {
       _materialData ? _materialRuntime ??= MaterialRuntimeProps(runtime) : null;
   MaterialRuntimeProps? _materialRuntime;
   late final bool _materialData = Directory(
-    '${slice.root}/materials',
+    sliceFile(slice.root, 'materials'),
   ).existsSync();
 
   /// What the next tick's queued scene adds wait for in real time: a
@@ -505,7 +505,7 @@ class GameSession implements SceneHooks {
   /// prefs "Agent Map" (`_agents.amap`): its entries in key order.
   late final List<Map<Object?, Object?>> _agentMapEntries = () {
     final name = _pref('Agent Map', '_agents.amap');
-    final f = File('${slice.root}/json/amap/$name.json');
+    final f = File(sliceFile(slice.root, 'json/amap/$name.json'));
     if (!f.existsSync()) return const <Map<Object?, Object?>>[];
     final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
     final entries = ((root['maAgents'] as Map)[r'$map'] as List).cast<List>();

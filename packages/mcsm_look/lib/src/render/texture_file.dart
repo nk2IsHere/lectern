@@ -1,17 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// A slice texture's description: an S1 sidecar (`textures/<stem>.json`), or
 /// for S2 what its KTX2 file (`textures/<stem>.ktx2`) says, in the sidecar's
 /// keys: size, levels, layers, layout and stored format from the header, the
 /// rest from its `telltale.` key-value data. Only the file's head is read.
 Map<String, Object?>? sliceTextureInfo(String dir, String stem) {
-  final json = File('$dir/textures/$stem.json');
+  final json = File(sliceFile(dir, 'textures/$stem.json'));
   if (json.existsSync()) {
     return (jsonDecode(json.readAsStringSync()) as Map).cast<String, Object?>();
   }
-  final ktx = File('$dir/textures/$stem.ktx2');
+  final ktx = File(sliceFile(dir, 'textures/$stem.ktx2'));
   if (!ktx.existsSync()) return null;
   final r = ktx.openSync();
   try {
@@ -33,7 +34,7 @@ class Ktx2 {
 
   /// The whole file of texture [stem], null when the slice lacks one.
   static Ktx2? open(String dir, String stem) {
-    final f = File('$dir/textures/$stem.ktx2');
+    final f = File(sliceFile(dir, 'textures/$stem.ktx2'));
     return f.existsSync() ? _parse(f.readAsBytesSync()) : null;
   }
 

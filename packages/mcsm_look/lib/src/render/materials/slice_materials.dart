@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// The glTF extension a material's own values live under (the S2 native
 /// graphics spec, "From here to no exe tables").
@@ -70,8 +71,8 @@ class SliceMaterials {
     Map<String, Object?>? Function()? head,
   }) {
     final stem = file.replaceFirst(RegExp(r'\.d3dmesh$'), '');
-    final glb = File('$dir/meshes/$stem.glb');
-    final own = File('$dir/materials/$file.gltf');
+    final glb = File(sliceFile(dir, 'meshes/$stem.glb'));
+    final own = File(sliceFile(dir, 'materials/$file.gltf'));
     final raw = own.existsSync()
         ? (jsonDecode(own.readAsStringSync()) as Map).cast<String, Object?>()
         : stem != file && glb.existsSync()
@@ -87,9 +88,7 @@ class SliceMaterials {
   /// The material props with materials of their own (`<name>.prop`, in the
   /// materials directory only: meshes hold no props), as [files] lists them.
   Iterable<String> propFiles() sync* {
-    final own = Directory('$dir/materials');
-    if (!own.existsSync()) return;
-    for (final f in own.listSync().whereType<File>()) {
+    for (final f in sliceListing(dir, 'materials').whereType<File>()) {
       final n = f.uri.pathSegments.last;
       if (n.endsWith('.prop.gltf')) yield n.substring(0, n.length - 5);
     }
@@ -97,16 +96,11 @@ class SliceMaterials {
 
   /// Every source file with materials in the slice.
   Iterable<String> files() sync* {
-    final own = Directory('$dir/materials');
-    if (own.existsSync()) {
-      for (final f in own.listSync().whereType<File>()) {
-        final n = f.uri.pathSegments.last;
-        if (n.endsWith('.gltf')) yield n.substring(0, n.length - 5);
-      }
+    for (final f in sliceListing(dir, 'materials').whereType<File>()) {
+      final n = f.uri.pathSegments.last;
+      if (n.endsWith('.gltf')) yield n.substring(0, n.length - 5);
     }
-    final meshes = Directory('$dir/meshes');
-    if (!meshes.existsSync()) return;
-    for (final f in meshes.listSync().whereType<File>()) {
+    for (final f in sliceListing(dir, 'meshes').whereType<File>()) {
       final n = f.uri.pathSegments.last;
       if (!n.endsWith('.glb')) continue;
       final head = readGlbHead(f);

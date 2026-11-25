@@ -12,6 +12,8 @@ library;
 
 import 'dart:io';
 
+export 'src/slice_files.dart';
+
 /// The data root.
 /// On Windows with forward slashes: Dart's file APIs take them, and mcsm
 /// joins and splits paths on '/'.
@@ -32,6 +34,11 @@ String convertedDir([String season = defaultSeason]) =>
 /// The slices folder of a season: `converted/<season>/slices`.
 String convertedSlicesDir([String season = defaultSeason]) =>
     '${convertedDir(season)}/slices';
+
+/// The game folder: a folder per season, each holding its assets once,
+/// its episodes in `<season>/episodes/` (the one-game-folder spec in
+/// docs/superpowers/specs).
+String gameDir() => mcsmPath('converted/game');
 
 /// One slice ([name]: `ep101`, `adv_forestTreehouse`) of a season.
 String convertedSlice(String name, {String season = defaultSeason}) =>
