@@ -253,13 +253,13 @@ class PostColor {
     );
   }
 
-  /// The `FramePost` block of our grading program (post_color.frag, 18
-  /// vec4s) for GameApp.exe's layers: premultiplied in and
+  /// The `FramePost` block of our grading program (post_color.frag, 21
+  /// vec4s; Minecraft2.exe's stages off) for GameApp.exe's layers: premultiplied in and
   /// out, rounded to 8 bits when the glow [carry]s its colour above 1 into
   /// a float target. The filmic curve's white point is the per-channel
   /// one's (ps 4084 reads c37.w).
   Float32List framePost({required bool carry}) {
-    final f = Float32List(18 * 4);
+    final f = Float32List(21 * 4);
     var o = 0;
     void put(double x, double y, double z, double w) {
       f[o++] = x;

@@ -1,15 +1,15 @@
 #version 460 core
 // The colour grading both seasons end their 3D picture with (each exe's
 // FX_PostColor; formats/telltale/visual/post.md "FX_PostColor"), of our own
-// design over quad.vert's rectangle of the whole target: a per-channel
-// tonemap of two rational segments, then one curve for all channels
-// (linear, intensity-scaled or filmic), a vignette toward the tint times
-// the luminance taken between the two, then the levels. The arithmetic
-// follows Minecraft2.exe's order (fma where it fuses). GameApp.exe's layers
-// come premultiplied and go out premultiplied, clamped and, when the glow
-// carried its colour above 1 into a float target, rounded to 8 bits;
-// Minecraft2.exe's take the camera's buffer-to-exposed scale and keep the
-// luminance's root in alpha for the anti-aliasing's edges.
+// design over quad.vert's whole-target rectangle: a per-channel tonemap of
+// two rational segments, one curve for all channels (linear, intensity or
+// filmic), a vignette toward the tint times the luminance taken between
+// them, then the levels, in Minecraft2.exe's order (fma where it fuses).
+// GameApp.exe's layers come and go premultiplied, clamped, rounded to 8
+// bits when the glow carried its colour above 1 into a float target.
+// Minecraft2.exe's take the camera's exposure scale, composite the depth
+// of field's layers first, blend a radial blur in after the vignette and
+// keep the luminance's root in alpha for the anti-aliasing's edges.
 precision highp float;
 
 uniform FramePost {
@@ -37,12 +37,36 @@ uniform FramePost {
   vec4 vignette;
   // The levels' scalar, adder and intensity.
   vec4 levels;
+  // x the depth of field's composite: 0 none, 1 its layers as sampled, 2
+  // through a B-spline bicubic (medium quality); y the radial blur.
+  vec4 stages;
+  // The depth of field's far radius rescale, far and near maxima and the
+  // near layer's coverage boost.
+  vec4 dof;
+  // The radial blur's inner radius, one over its ramp, its intensity and
+  // its input's scale.
+  vec4 radial;
 }
 cb1;
 
 uniform texture2D source; // t0
 uniform sampler s0;
 #define source_S s0
+// The depth of field's stored circle of confusion (w), its far and near
+// layers, and the radial blur's zoom-blurred copy; the source where unused.
+uniform texture2D dofStored;
+uniform sampler s1;
+#define dofStored_S s1
+uniform texture2D dofFar;
+uniform sampler s2;
+#define dofFar_S s2
+uniform texture2D dofNear;
+uniform sampler s3;
+#define dofNear_S s3
+uniform texture2D radialInput;
+uniform sampler s4;
+#define radialInput_S s4
+#define SAMPLE(name, at) texture(sampler2D(name, name##_S), at)
 
 layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 frag_color;
@@ -59,10 +83,61 @@ vec3 rational(vec3 c, vec3 at, vec3 cutoff, vec3 t0, vec3 t1, vec3 t2,
   return fma(c, a, b) / max(fma(c, d, e), vec3(0.0001));
 }
 
+// A B-spline bicubic in four bilinear taps of a [size] texture.
+struct Bicubic {
+  vec2 near, far, nearWeight, farWeight;
+};
+Bicubic bicubic(vec2 at, vec2 size) {
+  vec2 base = floor(at * size - 0.5);
+  vec2 f = at * size - (base + 0.5);
+  vec2 f2 = f * f;
+  vec2 w0 = f2 - (f * f2 + f) * 0.5;
+  vec2 w1 = f * f2 * 1.5 - f2 * 2.5 + 1.0;
+  vec2 w3 = (f * f2 - f2) * 0.5;
+  Bicubic b;
+  b.nearWeight = w1 + w0;
+  b.farWeight = 1.0 - w0 - w1;
+  b.near = (base + w1 / b.nearWeight - 0.5) / size;
+  b.far = (base + w3 / b.farWeight + 1.5) / size;
+  return b;
+}
+#define BICUBIC(name, b) \
+  (SAMPLE(name, b.near) * (b.nearWeight.x * b.nearWeight.y) + \
+   SAMPLE(name, vec2(b.far.x, b.near.y)) * (b.farWeight.x * b.nearWeight.y) + \
+   SAMPLE(name, vec2(b.near.x, b.far.y)) * (b.nearWeight.x * b.farWeight.y) + \
+   SAMPLE(name, b.far) * (b.farWeight.x * b.farWeight.y))
+
+// The depth of field's near and far layers over [scene] by the pixel's
+// stored circle of confusion (Minecraft2.exe's composite).
+vec3 depthOfField(vec3 scene) {
+  float stored = SAMPLE(dofStored, uv).w;
+  vec3 far;
+  vec4 near;
+  if (cb1.stages.x > 1.5) {
+    Bicubic f = bicubic(uv, vec2(textureSize(sampler2D(dofFar, dofFar_S), 0)));
+    far = BICUBIC(dofFar, f).rgb;
+    Bicubic n = bicubic(uv, vec2(textureSize(sampler2D(dofNear, dofNear_S), 0)));
+    near = BICUBIC(dofNear, n);
+  } else {
+    far = SAMPLE(dofFar, uv).rgb;
+    near = SAMPLE(dofNear, uv);
+  }
+  float confusion = stored * 2.0 - 1.0;
+  float amount = confusion < 0.0
+      ? clamp(confusion * cb1.dof.x, -1.0, 1.0) * min(cb1.dof.y, 0.05) * 20.0
+      : confusion * min(cb1.dof.z, 0.05) * 20.0;
+  amount = clamp(amount + amount, -1.0, 1.0);
+  float cover = clamp(near.a * cb1.dof.w, 0.0, 1.0) * min(cb1.dof.z, 0.05);
+  vec3 layer = near.rgb * (cover * 20.0 / max(near.a, 0.001));
+  layer += (1.0 - cb1.dof.z) * max(amount, 0.0) * (scene * near.a - layer);
+  return (abs(amount) * (far - scene) + scene) * (1.0 - cover * 20.0) + layer;
+}
+
 void main() {
-  vec4 src = texture(sampler2D(source, source_S), uv);
+  vec4 src = SAMPLE(source, uv);
   bool premultiplied = cb1.modes.x > 0.5;
   vec3 c = premultiplied ? src.rgb / max(src.a, 1e-6) : src.rgb * cb1.modes.w;
+  if (cb1.stages.x > 0.5) c = depthOfField(c);
   if (cb1.flags.x > 0.5) {
     vec3 w = min(c, vec3(cb1.rgbCutoffWhite.w));
     c = rational(w, w, cb1.rgbCutoffWhite.xyz,
@@ -86,12 +161,18 @@ void main() {
     vec4 p = cb1.tonemap;
     c = fma(c, p.www, p.xyz);
   }
+  vec2 q = fma(uv, vec2(2.0), vec2(-1.0));
+  float r2 = fma(q.y, q.y, q.x * q.x);
   if (cb1.flags.z > 0.5) {
-    vec2 q = fma(uv, vec2(2.0), vec2(-1.0));
-    float r2 = fma(q.y, q.y, q.x * q.x);
     float v = min(exp2(log2(r2 * 0.5) * cb1.vignette.z), 1.0);
     float amount = fma(v, cb1.vignette.y, cb1.vignette.x) * cb1.vignetteTint.w;
     c = fma(vec3(amount), fma(cb1.vignetteTint.xyz, vec3(lum), -c), c);
+  }
+  if (cb1.stages.y > 0.5) {
+    float blur = clamp((sqrt(r2) - cb1.radial.x) * cb1.radial.y, 0.0, 1.0) *
+                 cb1.radial.z;
+    c = fma(vec3(blur),
+            fma(SAMPLE(radialInput, uv).rgb, vec3(cb1.radial.w), -c), c);
   }
   if (cb1.flags.w > 0.5) {
     c = exp2(log2(clamp(fma(c, vec3(cb1.levels.x), vec3(cb1.levels.y)), 0.0,

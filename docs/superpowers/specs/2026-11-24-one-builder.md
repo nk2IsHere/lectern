@@ -188,10 +188,14 @@ name is a season's.
   one curve (linear, intensity or filmic), the vignette and the levels in Minecraft2.exe's order and fma forms, with
   GameApp.exe's premultiplied layers and 8-bit store and Minecraft2.exe's input scale and luminance-root alpha as
   flags. S1 grades through it (2026-11-26; `tt_post_color.frag` goes): its shoulders are packed as the exe's deltas
-  over the toe; D1 identical, the town fair within one or two levels in a few pixels a frame. Then S2's FX_PostColor
-  moves onto it, its depth-of-field composite, bokeh, far tonemap and radial blur as further stages. Then the depth of
-  field's prepare and SMAA's edges, one program each; the blurs, composites, weights and blend stay per season
-  (two versions of the exe's).
+  over the toe; D1 identical, the town fair within one or two levels in a few pixels a frame. S2's FX_PostColor
+  draws through it too (2026-11-26): its block read from the BufferPost bytes the exe's fill makes
+  (`framePostOfExe`), the new depth of field's composite (bicubic at medium quality) and the radial blur as stages,
+  each input with the sampler the exe program's records give; the treasure room's set A1 within a few levels in about
+  20 pixels a frame (the worst 18 pixels by up to 16 levels). Left out: POST_TONEMAP_DOF's far curves, which blend in
+  by BufferBrush's far plane and FX_PostColor's draw binds no BufferBrush (their weight was 0 before), and the bokeh,
+  not built. Then the depth of field's prepare and SMAA's edges, one program each; the blurs, composites, weights and
+  blend stay per season (two versions of the exe's).
 
 ### G. Afterwards (not the merge itself)
 
@@ -231,6 +235,8 @@ Not checked yet (each step's checks list what was; these were left out and are o
   command, not played or captured.
 - S1's grading on our program beyond the town fair: its filmic curve (Ep106's swamp) and the levels were not
   captured.
+- S2's grading on our program beyond the treasure room's set A1: the filmic curve, the levels and the radial blur
+  were not captured; nor the far curves' missing BufferBrush, found then.
 - B2's camera beyond D1: S1's render-texture cameras (the End mansion's split screen) and the stage duplicates' depth
   offset were not captured on their own.
 

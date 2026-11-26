@@ -106,7 +106,7 @@ void main() {
   test('the FramePost block packs its vec4s in the shader\'s order', () {
     final p = post('wilderness');
     final u = p.framePost(carry: false);
-    expect(u.length, 18 * 4);
+    expect(u.length, 21 * 4);
     // The per-channel tonemap, the intensity curve, the vignette, no levels.
     expect(u.sublist(0, 4), [1, 2, 1, 0]);
     expect(u.sublist(4, 8), [1, 0, 0, 1]); // premultiplied, no 8-bit store

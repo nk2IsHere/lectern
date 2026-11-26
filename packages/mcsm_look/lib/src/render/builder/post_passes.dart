@@ -8,6 +8,7 @@ import '../shader_index.dart';
 import 'frame_builder.dart';
 import 'frame_targets.dart';
 import 'mesh_passes.dart' show alphaMeshDepth;
+import 'post_color_draws.dart';
 import 'post_draws.dart';
 import 'post_rules.dart';
 import 'ui_cursor.dart';
@@ -204,21 +205,21 @@ void addPost(BuildFrame f) {
   }
 
   final graded = d.target('postColor', w, h, 'R8G8B8A8_UNORM');
-  final postColor = d.draw(
-    'postColor',
-    d.program('FX_PostColor', features),
-    // Written through an sRGB view: SMAA's final pass and FinalResolve
-    // read the result through sRGB views and the capture's texels are
-    // encoded, while the edge pass reads them as stored. [ORACLE2 A2
-    // capture: R8G8B8A8_SRGB views of these targets in passes 81 and 85,
-    // UNORM in 79; FinalResolve's output equals its input texel for texel]
-    colors: [PostDraws.cleared(graded, srgb: true)],
-    depth: sceneDepth,
-    blocks: {'BufferCamera': camFull, 'BufferPost': postFull},
-    textures: {...dofTextures, 'Sampler_sPostInput0': PostDraws.tex(colour)},
-  );
-  if (postColor != null) {
-    final pass = c.passes.last as RenderPassPlan;
+  // Through our grading program (post_color_draws.dart), with what
+  // FX_PostColor would bind and the samplers its records give. Written
+  // through an sRGB view: SMAA's final pass and FinalResolve read the
+  // result through sRGB views and the capture's texels are encoded, while
+  // the edge pass reads them as stored. [ORACLE2 A2 capture: R8G8B8A8_SRGB
+  // views of these targets in passes 81 and 85, UNORM in 79; FinalResolve's
+  // output equals its input texel for texel]
+  final exe = d.program('FX_PostColor', features);
+  if (exe != null) {
+    final pass = c.renderPass('postColor', [
+      PostDraws.cleared(graded, srgb: true),
+    ], depth: sceneDepth);
+    pass.draws.add(
+      _gradeDraw(f, d, exe, features, colour, dofTextures, postFull),
+    );
     addWorldTexts(f, pass);
     addAfterPostMeshes(f, pass);
   }
@@ -237,9 +238,10 @@ void addPost(BuildFrame f) {
 }
 
 // alloc-cold: once per scene listing (SceneWarm).
-/// The FX_PostColor draws a scene could make, for the runner to make
-/// ready before its first frame (SceneWarm): one per distinct feature set
-/// of [f]'s camera and [cameras] (the scene's cameras' keys), over [f]'s
+/// The grading draws a scene could make, for the runner to make ready
+/// before its first frame (SceneWarm): our grading program once and the
+/// radial blur where a feature set of [f]'s camera and [cameras] (the
+/// scene's cameras' keys) has it, over [f]'s
 /// own context, with no blocks or textures (the runner makes ready only
 /// what a draw needs ahead: its shard, pipeline and states).
 List<DrawPlan> postColorDraws(BuildFrame f, List<KeyValue> cameras) {
@@ -256,12 +258,22 @@ List<DrawPlan> postColorDraws(BuildFrame f, List<KeyValue> cameras) {
       f.prefs,
     ).postColorFeatures(scene, cam);
     if (!seen.add(features.join(','))) continue;
-    final draw = d.draw(
-      'postColor',
-      d.program('FX_PostColor', features),
-      colors: [PostDraws.cleared(graded, srgb: true)],
-    );
-    if (draw != null) out.add(draw);
+    // Our grading program: one pipeline whatever the features.
+    if (seen.length == 1) {
+      final draw = postColorDraw(
+        label: 'postColor',
+        source: PostDraws.tex(graded),
+        sampler: const SamplerState(),
+        post: Uint8List(framePostVec4s * 16),
+        width: c.width,
+        height: c.height,
+      );
+      c
+          .renderPass('postColor', [PostDraws.cleared(graded, srgb: true)])
+          .draws
+          .add(draw);
+      out.add(draw);
+    }
     if (features.contains('POST_RADIAL_BLUR')) {
       final radial = d.target(
         radialTarget,
@@ -554,3 +566,119 @@ void _finalResolve(BuildFrame f, PostDraws d, String resolved) {
     viewport: [x.toDouble(), y.toDouble(), vw.toDouble(), vh.toDouble(), 0, 1],
   );
 }
+
+/// FX_PostColor's grading through our program over [colour]: last frame's
+/// draw while its block's bytes (the same object while they hold), the
+/// exposure, the program and the inputs are last frame's (perf: a block and
+/// a draw a frame), else one made anew and kept as the post's screen draws
+/// are.
+DrawPlan _gradeDraw(
+  BuildFrame f,
+  PostDraws d,
+  Program exe,
+  List<String> features,
+  String colour,
+  Map<String, TextureRef> dofTextures,
+  Uint8List post,
+) {
+  final exposedAt = f.index.members[0]!['sBufferToExposedColor']!.offset;
+  // alloc: a view of the frame's camera block, for its exposure scale
+  final exposed = Float32List.sublistView(f.camera)[exposedAt];
+  final m = _graded;
+  if (m != null &&
+      identical(m.post, post) &&
+      identical(m.exe, exe) &&
+      m.exposed == exposed &&
+      m.colour == colour &&
+      m.width == f.context.width &&
+      m.height == f.context.height &&
+      identical(m.stored, dofTextures['Sampler_NewDepthOfField']) &&
+      identical(m.far, dofTextures['Sampler_NewDofFarV1x']) &&
+      identical(m.near, dofTextures['Sampler_NewDofNearV']) &&
+      identical(m.radial, dofTextures['Sampler_sPostInput1'])) {
+    // Its roles (a block the keep binds by role) take their bytes again.
+    f.context.screens?.giveAgain(m.draw, f.context.frameBlocks);
+    return m.draw;
+  }
+  return _makeGradeDraw(
+    f,
+    d,
+    exe,
+    features,
+    colour,
+    dofTextures,
+    post,
+    exposed,
+  );
+}
+
+// alloc-cold: a grading draw whose inputs changed.
+DrawPlan _makeGradeDraw(
+  BuildFrame f,
+  PostDraws d,
+  Program exe,
+  List<String> features,
+  String colour,
+  Map<String, TextureRef> dofTextures,
+  Uint8List post,
+  double exposed,
+) {
+  final c = f.context;
+  final source = PostDraws.tex(colour);
+  final stored = dofTextures['Sampler_NewDepthOfField'];
+  final far = dofTextures['Sampler_NewDofFarV1x'];
+  final near = dofTextures['Sampler_NewDofNearV'];
+  final radial = dofTextures['Sampler_sPostInput1'];
+  SamplerState sampler(String name, TextureRef? t) =>
+      d.samplerFor(exe, name, t ?? source);
+  final made = postColorDraw(
+    label: 'postColor',
+    source: source,
+    sampler: sampler('Sampler_sPostInput0', source),
+    post: framePostOfExe(post, f.index.members[13]!, exposed, features),
+    width: c.width,
+    height: c.height,
+    dofStored: stored,
+    dofFar: far,
+    dofNear: near,
+    radialInput: radial,
+    samplers: {
+      0: sampler('Sampler_sPostInput0', source),
+      1: sampler('Sampler_NewDepthOfField', stored),
+      2: sampler('Sampler_NewDofFarV1x', far),
+      3: sampler('Sampler_NewDofNearV', near),
+      4: sampler('Sampler_sPostInput1', radial),
+    },
+  );
+  final draw = c.screens?.kept('postColor', 0, made, c.frameBlocks) ?? made;
+  _graded = (
+    post: post,
+    exe: exe,
+    exposed: exposed,
+    colour: colour,
+    width: c.width,
+    height: c.height,
+    stored: stored,
+    far: far,
+    near: near,
+    radial: radial,
+    draw: draw,
+  );
+  return draw;
+}
+
+/// The last grading draw and what it was made from ([_gradeDraw]).
+({
+  Uint8List post,
+  Program exe,
+  double exposed,
+  String colour,
+  int width,
+  int height,
+  TextureRef? stored,
+  TextureRef? far,
+  TextureRef? near,
+  TextureRef? radial,
+  DrawPlan draw,
+})?
+_graded;

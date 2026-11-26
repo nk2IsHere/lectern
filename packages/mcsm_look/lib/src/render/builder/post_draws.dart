@@ -165,6 +165,12 @@ class PostDraws {
         (byId[id] = {for (final t in index.shaders[id]!.textures) t.name});
   }
 
+  /// The sampler [prog]'s pixel stage takes for its texture [name] bound
+  /// to [t], as [draw] picks it (the target's format, the program's sampler
+  /// records): for a program of our own drawn in [prog]'s place.
+  SamplerState samplerFor(Program prog, String name, TextureRef t) =>
+      _stateFor(t, prog, _parameterOf(prog.passes[0].pixel!, name));
+
   int? _parameterOf(String id, String texture) {
     for (final t in index.shaders[id]!.textures) {
       if (t.name == texture) return t.parameter;

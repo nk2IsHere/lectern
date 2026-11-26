@@ -31,6 +31,9 @@ void main() {
       'vignetteTint',
       'vignette',
       'levels',
+      'stages',
+      'dof',
+      'radial',
     ]);
     expect(
       PostColor.of(PostKeys()).framePost(carry: false).length,
