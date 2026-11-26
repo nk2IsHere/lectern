@@ -1,12 +1,14 @@
 #version 460 core
-// A text's quad: the texel times the colour, or for a shadow the colour
-// with the texel's alpha, as Minecraft2.exe's SceneSimple_Texture and
-// _AlphaOnly compute it; scaled by params.x (1 there); premultiplied for
-// GameApp.exe's layers, its colour kept at or above zero and its alpha in
-// 0–1 as S1's text programs keep them.
+// A sprite's pixel: the texel times the colour, or for a text's shadow
+// the colour with the texel's alpha, as Minecraft2.exe's
+// SceneSimple_Texture and _AlphaOnly compute it; scaled by params.x (1
+// there); premultiplied for GameApp.exe's layers, its colour kept at or
+// above zero and its alpha in 0–1 as S1's text and particle programs keep
+// them; alpha written as 0 for S1's additive particles, which then add
+// under the premultiplied "over" blend.
 precision highp float;
 
-uniform FrameText {
+uniform FrameSprite {
   vec4 color;
   vec4 uvMatrix0;
   vec4 uvMatrix1;
@@ -33,5 +35,6 @@ void main() {
     c = vec4(max(c.rgb, vec3(0.0)), clamp(c.a, 0.0, 1.0));
     c.rgb *= c.a;
   }
+  if (cb2.params.w > 0.5) c.a = 0.0;
   frag_color = c;
 }

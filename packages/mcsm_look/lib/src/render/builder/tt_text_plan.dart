@@ -14,7 +14,6 @@ extension _TtTextPlan on TtFrameBuilder {
     FrameSource source,
     TtCamera camera,
     Uint8List frameInfo,
-    Uint8List viewInfo,
     double exposure,
   ) {
     final out = <(double, DrawPlan)>[];
@@ -97,7 +96,7 @@ extension _TtTextPlan on TtFrameBuilder {
       final cull = screen || a.keys('Text Double Sided') != false
           ? 'none'
           : 'back';
-      // Each through our text program (text_draws.dart): S1's FrameInfo
+      // Each through our sprite program (sprite_draws.dart): S1's FrameInfo
       // begins with the camera transform, our camera rows; the vertices
       // are in the world already (an identity object), in the meshes'
       // 72-byte layout; the colour scaled by the exposure, premultiplied.
@@ -110,17 +109,17 @@ extension _TtTextPlan on TtFrameBuilder {
         bool shadow = false,
         bool depthTest = true,
         String cull = 'none',
-      }) => textDraw(
+      }) => spriteDraw(
         label: label,
         geometry: InlineGeometry(
           vertices.buffer.asUint8List(),
           72,
-          _textRegisters,
+          meshVertexSprites,
           count,
         ),
         camera: frameInfo,
-        object: _identityRows,
-        text: frameTextBlock(
+        object: spriteIdentityObject,
+        sprite: frameSpriteBlock(
           color,
           shadow: shadow,
           premultiplied: true,
@@ -223,15 +222,7 @@ extension _TtTextPlan on TtFrameBuilder {
     TtCamera camera,
     bool screen,
   ) {
-    final off = _vec3(a.keys('Text Offset'));
-    // The Selectable extents snap for any vertical alignment.
-    if (p.vAlign >= 1 && p.vAlign <= 3) {
-      final lo = _vec3(a.keys('Extents Min'));
-      final hi = _vec3(a.keys('Extents Max'));
-      off.y += (lo.y + hi.y) / 2;
-      if (p.vAlign == 1) off.y += (hi.y - lo.y) / 2;
-      if (p.vAlign == 3) off.y -= (hi.y - lo.y) / 2;
-    }
+    final off = p.anchorOffset(a.keys);
     final world = Matrix4.fromFloat32List(Float32List.fromList(a.world));
     final np = p.nonProportional;
     if (!screen) {
@@ -315,21 +306,6 @@ extension _TtTextPlan on TtFrameBuilder {
       ..[k * 18 + 5] = 1;
   }
 
-  /// The meshes' 72-byte vertices as our text program reads them:
-  /// position, the first texture coordinate, the float colour.
-  static const _textRegisters = {
-    0: ('R32G32B32_FLOAT', 0),
-    1: ('R32G32_FLOAT', 24),
-    2: ('R32G32B32A32_FLOAT', 40),
-  };
-
-  /// An identity object's world rows (the vertices are in the world).
-  static final _identityRows = Float32List.fromList([
-    1, 0, 0, 0, //
-    0, 1, 0, 0,
-    0, 0, 1, 0,
-  ]).buffer.asUint8List();
-
   // Sampler word 0x11: wrap, point-sampled (the noFilter font).
   static const _textSampler = SamplerState(
     minLinear: false,
@@ -338,22 +314,6 @@ extension _TtTextPlan on TtFrameBuilder {
   );
 
   static double _num(Object? v, double d) => v is num ? v.toDouble() : d;
-
-  static Vector3 _vec3(Object? v) => switch (v) {
-    final Vector3 x => x.clone(),
-    {'x': final num x, 'y': final num y, 'z': final num z} => Vector3(
-      x.toDouble(),
-      y.toDouble(),
-      z.toDouble(),
-    ),
-    final List<Object?> l when l.length >= 3 && l.every((e) => e is num) =>
-      Vector3(
-        (l[0]! as num).toDouble(),
-        (l[1]! as num).toDouble(),
-        (l[2]! as num).toDouble(),
-      ),
-    _ => Vector3.zero(),
-  };
 
   static String _stemOf(String file) {
     final name = file.split(RegExp(r'[/\\]')).last;

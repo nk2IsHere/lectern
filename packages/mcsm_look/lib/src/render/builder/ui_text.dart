@@ -6,7 +6,6 @@ import 'dart:typed_data';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
-import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../../text/text2_params.dart';
 import '../../text/text_layout.dart';
@@ -17,7 +16,7 @@ import '../constant_block.dart';
 import '../frame_source.dart';
 import 'frame_builder.dart';
 import 'mesh_resources.dart';
-import 'text_draws.dart';
+import 'sprite_draws.dart';
 
 // A UI scene's Text2 agents as Minecraft2.exe draws them in its UI view:
 // the layout's quads (drop shadows, then glyphs) in one vertex buffer of
@@ -303,9 +302,9 @@ UiTextDraws? _textDraws(BuildFrame u, SceneAgent a, bool inScene) {
     'BufferCamera': cam,
     'BufferObject': object,
     'BufferSimple': simple,
-    // Our text program's blocks: the glyphs', the shadows' (text_draws).
-    'FrameText': _frameText(alphaMul, shadow: false),
-    'FrameText shadow': _frameText(alphaMul, shadow: true),
+    // Our text program's blocks: the glyphs', the shadows' (sprite_draws).
+    'FrameSprite': _frameSprite(alphaMul, shadow: false),
+    'FrameSprite shadow': _frameSprite(alphaMul, shadow: true),
   };
   final shadows = <DrawPlan>[], glyphs = <DrawPlan>[];
   // The pages' and images' vertices, kept with the text while its layout
@@ -461,13 +460,7 @@ DrawPlan _kept(BuildFrame u, DrawPlan d) =>
   bool biased = false,
 }) {
   final w = a.world;
-  final off = _vec3(a.keys('Text Offset'));
-  if (p.vAlign >= 1 && p.vAlign <= 3) {
-    final lo = _vec3(a.keys('Extents Min')), hi = _vec3(a.keys('Extents Max'));
-    off.y += (lo.y + hi.y) / 2;
-    if (p.vAlign == 1) off.y += (hi.y - lo.y) / 2;
-    if (p.vAlign == 3) off.y -= (hi.y - lo.y) / 2;
-  }
+  final off = p.anchorOffset(a.keys);
   final ax = off.x * w[0] + off.y * w[4] + off.z * w[8] + w[12];
   final ay = off.x * w[1] + off.y * w[5] + off.z * w[9] + w[13];
   final az = off.x * w[2] + off.y * w[6] + off.z * w[10] + w[14];
@@ -540,21 +533,6 @@ double _referenceHeight(SceneAgent a) =>
       _ => 1080,
     };
 
-Vector3 _vec3(Object? v) => switch (v) {
-  [final num x, final num y, final num z, ...] => Vector3(
-    x.toDouble(),
-    y.toDouble(),
-    z.toDouble(),
-  ),
-  {'x': final num x, 'y': final num y, 'z': final num z} => Vector3(
-    x.toDouble(),
-    y.toDouble(),
-    z.toDouble(),
-  ),
-  final Vector3 x => x,
-  _ => Vector3.zero(),
-};
-
 /// BufferCamera of the orthographic screen view over a [w] × [h] reference
 /// screen: an identity view, depth 0–100, and the exe's screen-camera
 /// values (clip planes −1, a field of view of 1 game unit, last view the
@@ -607,7 +585,7 @@ DrawPlan? _box(
     hAlign: p.hAlign,
     vAlign: p.vAlign,
   );
-  // The exe's SceneSimple in the box's colour, drawn by our text program:
+  // The exe's SceneSimple in the box's colour, drawn by our sprite program:
   // each corner white with a white texel, so the colour comes through
   // exactly.
   final n = box.vertices.length ~/ 2;
@@ -625,7 +603,7 @@ DrawPlan? _box(
     idx.setUint16(i * 2, x, Endian.little);
   }
   final c = p.backgroundColor;
-  return textDraw(
+  return spriteDraw(
     label: '${a.name} background',
     geometry: InlineGeometry(
       v.buffer.asUint8List(),
@@ -636,7 +614,7 @@ DrawPlan? _box(
     ),
     camera: blocks['BufferCamera']!,
     object: blocks['BufferObject']!,
-    text: frameTextBlock([c.x, c.y, c.z, c.w]),
+    sprite: frameSpriteBlock([c.x, c.y, c.z, c.w]),
     texture: _white,
     sampler: const SamplerState(),
     state: _textState,
@@ -758,7 +736,7 @@ DrawPlan? _drawRange(
   DrawState state,
 ) {
   // The exe's SceneSimple_Texture and its _AlphaOnly (the shadows), drawn
-  // by our text program with the same arithmetic.
+  // by our sprite program with the same arithmetic.
   final shadow = effect.endsWith('AlphaOnly');
   // alloc: a text's indices while its quads are new (kept draws after).
   final idx = ByteData(count * 12);
@@ -768,7 +746,7 @@ DrawPlan? _drawRange(
       idx.setUint16((q * 6 + k) * 2, v + i, Endian.little);
     }
   }
-  return textDraw(
+  return spriteDraw(
     label: label,
     geometry: InlineGeometry(
       vertices,
@@ -779,7 +757,7 @@ DrawPlan? _drawRange(
     ),
     camera: blocks['BufferCamera']!,
     object: blocks['BufferObject']!,
-    text: blocks[shadow ? 'FrameText shadow' : 'FrameText']!,
+    sprite: blocks[shadow ? 'FrameSprite shadow' : 'FrameSprite']!,
     texture: texture,
     sampler: sampler,
     state: state,
@@ -797,16 +775,16 @@ const _textRegisters = {
 /// Our text program's block for a text of [alpha] (Text Alpha Multiply),
 /// its glyphs' or with [shadow] its shadows', the last made kept (perf: a
 /// block a text a frame).
-Uint8List _frameText(double alpha, {required bool shadow}) {
+Uint8List _frameSprite(double alpha, {required bool shadow}) {
   final i = shadow ? 1 : 0;
-  final had = _lastFrameText[i];
+  final had = _lastFrameSprite[i];
   if (had != null && had.$1 == alpha) return had.$2;
-  final bytes = frameTextBlock([1, 1, 1, alpha], shadow: shadow);
-  _lastFrameText[i] = (alpha, bytes);
+  final bytes = frameSpriteBlock([1, 1, 1, alpha], shadow: shadow);
+  _lastFrameSprite[i] = (alpha, bytes);
   return bytes;
 }
 
-final _lastFrameText = List<(double, Uint8List)?>.filled(2, null);
+final _lastFrameSprite = List<(double, Uint8List)?>.filled(2, null);
 
 /// BufferObject of a screen draw (a text, the cursor): its world rows, an
 /// identity last world and the members' defaults, which is all the exe's

@@ -4,7 +4,7 @@
     "packages/mcsm_chore": {
       "new": 235,
       "literal": 209,
-      "string": 97,
+      "string": 96,
       "closure": 91,
       "box": 83,
       "iterate": 119,
@@ -22,23 +22,23 @@
       "sdk": 10
     },
     "packages/mcsm_game": {
-      "new": 487,
+      "new": 486,
       "literal": 592,
-      "string": 396,
+      "string": 395,
       "closure": 528,
       "box": 183,
       "iterate": 258,
       "async": 5,
       "dynamic": 2,
-      "sdk": 142
+      "sdk": 135
     },
     "packages/mcsm_look": {
-      "new": 1098,
-      "literal": 952,
+      "new": 1056,
+      "literal": 939,
       "string": 236,
-      "closure": 224,
+      "closure": 220,
       "box": 139,
-      "iterate": 207,
+      "iterate": 203,
       "sdk": 69
     },
     "packages/mcsm_particles": {

@@ -91,14 +91,21 @@ name is a season's.
   `GameCursor` (`gameCursorOf`, shared by both plan makers) at `cursorRect` with `screenQuadDraw`, as GameApp.exe
   draws it (an engine overlay); the session no longer paints it. S1's captures now hold the cursor: D1's frames 19
   and 21 show it in the top-left corner, where a capture's mouse rests.
-- **B6, world text.** `tt_text_plan.dart` into `world_text.dart` and `ui_text.dart`; S1's fonts and placement as data.
-  First (2026-11-26) our text program (`shaders/frame/Frame/text.*`, `textDraw`), with Minecraft2.exe's SceneSimple
-  arithmetic and vertex order, so S2's texts keep their bits: its camera and object blocks are the first rows of the
-  exe's BufferCamera and BufferObject, which S2 binds as they are (roles too). S2's glyphs, shadows and boxes draw
-  through it, the treasure room's set A1 pixel-identical. Then S1's: its FrameInfo begins with the camera transform,
-  our camera rows, and its 72-byte vertices are read as they are; D1 (the opening's title cards) and the town fair's
-  texts pixel-identical. What remains of B6 is the placement and layout code the two still keep apart.
-- **B7, particles' draws.** `tt_particle_plan.dart` into `particle_draws.dart`; the simulations stay per season.
+- **B6, world text.** Done (2026-11-26). Both seasons' texts draw through our sprite program
+  (`shaders/frame/Frame/sprite.*`, `spriteDraw`), which does Minecraft2.exe's SceneSimple arithmetic in its vertex
+  order, so S2's texts keep their bits. Its camera and object blocks are the first rows of the exe's BufferCamera and
+  BufferObject, which S2 binds as they are (roles too); S1's FrameInfo begins with the camera transform, our camera
+  rows, and its 72-byte vertices are read as they are (`meshVertexSprites`). The anchor (Text Offset and the Extents
+  snap) is one function, `Text2Params.anchorOffset`; playback, pages and the box were already shared
+  (`text_layout.dart`). What stays per season is a rule of its exe: S1 puts a Screen text on a plane at its anchor's
+  view depth, S2 projects the anchor into an orthographic reference screen; their memos follow their sources (S1's
+  keys version, S2's parameter objects). The treasure room's set A1, D1's title cards and the town fair are
+  pixel-identical.
+- **B7, particles' draws.** Done (2026-11-26). S1's buckets draw through the sprite program as its texts do (an
+  additive bucket writes alpha 0), no longer through flutter_scene's plain stage and `TtParticle*`. S2's particles
+  keep their own program (`mcsm_convert/lib/effects/particle/`), ours already: it builds the quads on the GPU from the
+  particle maps and lights them from the light grid, so its vertex stage is S2's simulation output, not a shared part.
+  The simulations stay per season. S1's soft particles (`Emitter - Soft Depth Test`) still draw without the fade.
 - **B8, kept draws.** `tt_kept.dart` into `mesh_draw_kept.dart`.
 - **B9, mesh draws.** `tt_agent_draws.dart` (900 lines) into `mesh_draws.dart` and its `mesh_draw_*` parts over the
   pools and arrays: S1's draw keys, render layers and material blocks as the look's data, its sort as a season rule

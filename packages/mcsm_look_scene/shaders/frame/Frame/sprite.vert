@@ -1,10 +1,10 @@
 #version 460 core
-// A text's quads (glyphs, their shadows, its background box) in both
-// seasons: the vertex through the text's world rows, then the camera's
-// view-projection rows, in the order Minecraft2.exe's SceneSimple does it
-// (formats/s2/shaders.md), so its texts keep their bits; the colour the
-// vertex's times the text's, the texture coordinate through the text's
-// texture matrix.
+// World sprites in both seasons: a text's quads (glyphs, their shadows,
+// its background box) and S1's particles. The vertex through the world
+// rows, then the camera's view-projection rows, in the order
+// Minecraft2.exe's SceneSimple does it (formats/s2/shaders.md), so S2's
+// texts keep their bits; the colour the vertex's times the sprite's, the
+// texture coordinate through the sprite's texture matrix.
 precision highp float;
 
 // The view-projection rows for row vectors, as the exe's BufferCamera
@@ -20,7 +20,7 @@ uniform FrameObject {
 }
 cb1;
 
-uniform FrameText {
+uniform FrameSprite {
   // The text's colour (its alpha the Text Alpha Multiply).
   vec4 color;
   // The texture matrix: u' = v·m0.z + u·m0.x + m1.x, v' = v·m0.w + u·m0.y + m1.y.
@@ -28,7 +28,8 @@ uniform FrameText {
   vec4 uvMatrix1;
   // x the colour scale (S1's exposure, 1 for S2), y 1 for a shadow (the
   // vertex colour with the texture's alpha), z 1 for premultiplied output
-  // (GameApp.exe's layers).
+  // (GameApp.exe's layers), w 1 for alpha written as 0 (GameApp.exe's
+  // additive particles).
   vec4 params;
 }
 cb2;

@@ -254,4 +254,36 @@ class Text2Params {
     }
     return (minX: minX * sx, minY: minY * sy, maxX: maxX * sx, maxY: maxY * sy);
   }
+
+  /// The anchor's offset from the agent's place in its own space: Text
+  /// Offset, and for any vertical alignment the snap to the middle, top or
+  /// bottom of the Selectable's Extents box (formats/telltale/visual/text.md
+  /// "Placement"), as both exes place a text. A new vector each call.
+  Vector3 anchorOffset(Text2Value keys) {
+    final off = _vec3(keys('Text Offset'));
+    if (vAlign >= 1 && vAlign <= 3) {
+      final lo = _vec3(keys('Extents Min')), hi = _vec3(keys('Extents Max'));
+      off.y += (lo.y + hi.y) / 2;
+      if (vAlign == 1) off.y += (hi.y - lo.y) / 2;
+      if (vAlign == 3) off.y -= (hi.y - lo.y) / 2;
+    }
+    return off;
+  }
+
+  /// A key's vector as the sources hold it (a Vector3, an x/y/z map or a
+  /// list), copied: the snap adds to it.
+  static Vector3 _vec3(Object? v) => switch (v) {
+    final Vector3 x => x.clone(),
+    {'x': final num x, 'y': final num y, 'z': final num z} => Vector3(
+      x.toDouble(),
+      y.toDouble(),
+      z.toDouble(),
+    ),
+    [final num x, final num y, final num z, ...] => Vector3(
+      x.toDouble(),
+      y.toDouble(),
+      z.toDouble(),
+    ),
+    _ => Vector3.zero(),
+  };
 }

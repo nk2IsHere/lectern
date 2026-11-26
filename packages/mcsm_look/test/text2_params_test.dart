@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:test/test.dart';
+import 'package:vector_math/vector_math.dart';
 
 /// Every glyph 29 × 48 at (4, 18), advance 37 (as text_layout_test).
 TextFont _font() => TextFont(
@@ -110,5 +111,27 @@ void main() {
       }).layout('ab ab ab', font, minecraft2: true).pageCount,
       greaterThan(1),
     );
+  });
+
+  test('the anchor: Text Offset, snapped to the Extents box by alignment', () {
+    final offset = Vector3(1, 2, 3);
+    Vector3 at(int align) =>
+        params({
+          'Text Alignment Vertical': {'mVal': align},
+          'Extents Min': [0, -1, 0],
+          'Extents Max': [0, 3, 0],
+        }).anchorOffset(
+          (k) => switch (k) {
+            'Text Offset' => offset,
+            'Extents Min' => [0, -1, 0],
+            'Extents Max' => [0, 3, 0],
+            _ => null,
+          },
+        );
+    expect(at(0).y, 2, reason: 'no alignment: the offset alone');
+    expect(at(1).y, 2 + 1 + 2, reason: 'top: the middle plus half');
+    expect(at(2).y, 2 + 1, reason: 'middle');
+    expect(at(3).y, 2 + 1 - 2, reason: 'bottom: the middle less half');
+    expect(offset, Vector3(1, 2, 3), reason: "the key's vector unchanged");
   });
 }

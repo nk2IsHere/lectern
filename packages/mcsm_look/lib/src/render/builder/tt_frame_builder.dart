@@ -41,7 +41,7 @@ import 'frame_context.dart';
 import 'frame_slots.dart';
 import 'screen_keep.dart';
 import 'screen_quads.dart';
-import 'text_draws.dart';
+import 'sprite_draws.dart';
 import 'tt_camera.dart';
 import 'ui_cursor.dart' show cursorRect;
 
@@ -536,16 +536,8 @@ class TtFrameBuilder {
       );
     }
     // The 3D scene's texts among the blended draws (by their render layer).
-    translucent.addAll(
-      _textDraws(source, camera, frameInfo, viewInfo, exposure),
-    );
-    final particles = _particleDraws(
-      source,
-      camera,
-      frameInfo,
-      viewInfo,
-      exposure,
-    );
+    translucent.addAll(_textDraws(source, camera, frameInfo, exposure));
+    final particles = _particleDraws(source, camera, frameInfo, exposure);
     if (view && draws.isEmpty && translucent.isEmpty && particles.isEmpty) {
       return null;
     }
