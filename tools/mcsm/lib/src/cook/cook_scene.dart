@@ -104,6 +104,10 @@ bool cookFresh(String slice, String out) {
   bool storedTexels = false,
 }) {
   Directory(out).createSync(recursive: true);
+  // Pools of an earlier cook (another count or form) go first.
+  for (final f in Directory(out).listSync().whereType<File>()) {
+    if (f.uri.pathSegments.last.startsWith('pool_')) f.deleteSync();
+  }
   final fscene =
       jsonDecode(File('$slice/scenes/$sceneFile').readAsStringSync())
           as Map<String, Object?>;

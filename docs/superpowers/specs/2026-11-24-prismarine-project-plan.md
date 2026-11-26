@@ -149,8 +149,10 @@ fixtures build through `packages/mcsm_lua/tool/fixtures.dart`. Track A is done.
    `prismarine_assets`, material records from S1's keys, and S1's programs in the effect form with pulled vertices.
    S1 then draws its pulled passes from `cooked/`, as S2 does. The slice keeps its glTF and PNG files as the editable
    source. Then the plain path goes (owner, 2026-11-26): its builder, its programs (`cooked/shaders` of S1's
-   episodes, today identical in all of them) and its fallbacks; both seasons draw pulled. S1's per-scene arrays are
-   the open item: decoded per scene with every map repeated, they are too large to keep in the game folder.
+   episodes, today identical in all of them) and its fallbacks; both seasons draw pulled. S1's pulled data is in the
+   game folder (2026-11-26: arrays as stored, pools gzipped, Ep101 under a gigabyte) and its main and occlusion passes
+   draw pulled, D1 identical; the shadow casters (a camera per tile) and the glow mask (an edge of one D1 frame) still
+   draw from the plain packing, so it stays until they pull too ([S1 cook](2026-11-24-s1-cook.md), "Open").
 3. **One builder.** The shared builder holds kept draws, rows, mesh resources, skinning, targets, UI, text and
    particles. Each season keeps a pass list and the constants of its own exe. The survey's "same function in two
    forms" items fold into one. The shadow systems and post chains stay per season where the exes differ, as passes of
