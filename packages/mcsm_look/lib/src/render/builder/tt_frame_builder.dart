@@ -42,6 +42,7 @@ import 'frame_slots.dart';
 import 'screen_keep.dart';
 import 'screen_quads.dart';
 import 'tt_camera.dart';
+import 'ui_cursor.dart' show cursorRect;
 
 part 'tt_agent_draws.dart';
 part 'tt_duplicates.dart';

@@ -2,6 +2,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import 'game_cursor.dart';
 import 'plan_maker.dart';
 
 /// S1's frame plan built from a replica [GameView] on this isolate (the
@@ -56,6 +57,7 @@ class TtPlanMaker implements PlanMaker {
       },
       // The save indicator and the other screen overlays.
       screenQuadsOf: () => view.screenQuads,
+      cursorOf: () => gameCursorOf(view),
     )..particleEmitters = particles;
     return TtPlanMaker._(view, slice, TtFrameBuilder(slice), source, particles);
   }

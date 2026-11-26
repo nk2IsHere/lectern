@@ -62,9 +62,9 @@ enum PlanKind {
   exePasses(drawsCursor: true, everyFrame: true),
 
   /// The Telltale effects over the programs the slice's cook wrote
-  /// (`mcsm cook <slice> --programs`: `cooked/`): TtPlanMaker. The session
-  /// paints the cursor over its frames, and a capture builds only its shots.
-  ttEffects(drawsCursor: false, everyFrame: false);
+  /// (`mcsm cook <slice> --programs`: `cooked/`): TtPlanMaker. Its frames
+  /// hold the game's cursor too, and a capture builds only its shots.
+  ttEffects(drawsCursor: true, everyFrame: false);
 
   const PlanKind({required this.drawsCursor, required this.everyFrame});
   final bool drawsCursor;

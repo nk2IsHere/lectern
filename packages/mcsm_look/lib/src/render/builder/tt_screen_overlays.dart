@@ -50,6 +50,37 @@ extension _TtScreenOverlays on TtFrameBuilder {
     );
   }
 
+  /// The cursor's pass into the back buffer after the overlays, as
+  /// GameApp.exe draws it (an engine overlay over the frame); null while
+  /// the source shows none.
+  PassPlan? _cursorPass(FrameSource source) {
+    if (source is! UiViews) return null;
+    final cursor = (source as UiViews).cursor;
+    if (cursor == null) return null;
+    if (_textureInfo(cursor.texture) == null) {
+      warnings.add('cursor ${cursor.texture}: not in the slice');
+      return null;
+    }
+    return _pass(
+      'cursor',
+      [const Attachment('backbuffer')],
+      null,
+      [
+        screenQuadDraw(
+          label: 'cursor',
+          rect: cursorRect(cursor, width, height),
+          targetWidth: width.toDouble(),
+          targetHeight: height.toDouble(),
+          premultiplied: true,
+          state: _overlayOver,
+          texture: TtFrameBuilder._file(cursor.texture),
+          sampler: _atlasSampler(cursor.texture),
+          color: cursor.color,
+        ),
+      ],
+    );
+  }
+
   static const _overlayOver = DrawState(
     cull: 'none',
     depthTest: false,

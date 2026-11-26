@@ -128,6 +128,7 @@ extension _TtViews on TtFrameBuilder {
     leaveWork(drawn: true);
     // The screen overlays over every scene, at the view's pixels.
     if (_screenOverlayPass(source) case final p?) passes.add(p);
+    if (_cursorPass(source) case final p?) passes.add(p);
     _keepDraws(passes, _frameBlocks);
     return _context.plan;
   }

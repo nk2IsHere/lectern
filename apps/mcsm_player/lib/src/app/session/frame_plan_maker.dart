@@ -5,6 +5,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import 'game_cursor.dart';
 import 'plan_maker.dart';
 
 /// The exe passes' frame plan (S2's slices) built from a replica
@@ -30,18 +31,7 @@ class FramePlanMaker implements PlanMaker {
           for (final s in view.active)
             (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
         ], (name) => view.cameras[name.toLowerCase()]),
-        cursorOf: () => switch (view.cursorLook) {
-          final look? when !view.cursorHidden => GameCursor(
-            x: view.cursor.x,
-            y: view.cursor.y,
-            texture: look.texture,
-            size: look.size,
-            offsetX: look.offsetX,
-            offsetY: look.offsetY,
-            color: look.color,
-          ),
-          _ => null,
-        },
+        cursorOf: () => gameCursorOf(view),
         screenQuadsOf: () => view.screenQuads,
         enlightenOf: () => view.enlightenMaps,
         dustersOf: () => view.dusterRequests,

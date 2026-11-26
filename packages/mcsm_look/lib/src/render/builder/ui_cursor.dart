@@ -28,6 +28,17 @@ const _cursorState = DrawState(
   ],
 );
 
+/// [cursor]'s quad in a back buffer of [width] × [height] pixels: its
+/// hotspot at the mouse, the quad from it by the cursor's offset, its size
+/// in pixels, as both exes draw their cursor (an engine overlay).
+/// [INF the window fraction]
+List<double> cursorRect(GameCursor cursor, int width, int height) => [
+  cursor.x * width + cursor.offsetX,
+  cursor.y * height - cursor.offsetY,
+  cursor.size,
+  cursor.size,
+];
+
 /// The cursor's draw over the back buffer, when the source shows one.
 void addCursor(BuildFrame f) {
   final src = f.source;
@@ -35,15 +46,10 @@ void addCursor(BuildFrame f) {
   final cursor = (src as UiViews).cursor;
   if (cursor == null) return;
   final b = f.builder;
-  final bw = b.backWidth, bh = b.backHeight;
-  // The hotspot in back-buffer pixels, the quad from it by the cursor's
-  // offset (the player's cursorRect). [INF the window fraction]
-  final x = cursor.x * bw + cursor.offsetX;
-  final y = cursor.y * bh - cursor.offsetY;
   final draw = backBufferQuad(
     f,
     'cursor',
-    [x, y, cursor.size, cursor.size],
+    cursorRect(cursor, b.backWidth, b.backHeight),
     texture: cursor.texture,
     color: cursor.color,
     state: _cursorState,

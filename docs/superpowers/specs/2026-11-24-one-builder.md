@@ -87,9 +87,10 @@ name is a season's.
 - **B4, screen overlays.** Done (2026-11-26) with P1: both seasons' overlays and S2's cursor draw `screenQuadDraw`,
   premultiplied for GameApp.exe's layers, straight for Minecraft2.exe's back buffer; D1, S1's save indicator and the
   treasure room's set A1 (its cursor and overlays) are pixel-identical to before.
-- **B5, the cursor.** S1's cursor drawn by `ui_cursor.dart` from the frame source's `GameCursor`, as GameApp.exe
-  draws it (an engine overlay); the session stops painting it. Captures of the cursor over D1's route compare old
-  and new.
+- **B5, the cursor.** Done (2026-11-26): S1's frame draws its cursor as S2's does, from the frame source's
+  `GameCursor` (`gameCursorOf`, shared by both plan makers) at `cursorRect` with `screenQuadDraw`, as GameApp.exe
+  draws it (an engine overlay); the session no longer paints it. S1's captures now hold the cursor: D1's frames 19
+  and 21 show it in the top-left corner, where a capture's mouse rests.
 - **B6, world text.** `tt_text_plan.dart` into `world_text.dart` and `ui_text.dart`; S1's fonts and placement as data.
 - **B7, particles' draws.** `tt_particle_plan.dart` into `particle_draws.dart`; the simulations stay per season.
 - **B8, kept draws.** `tt_kept.dart` into `mesh_draw_kept.dart`.
