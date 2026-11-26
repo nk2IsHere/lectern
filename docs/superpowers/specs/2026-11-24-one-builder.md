@@ -221,13 +221,15 @@ of work. G1 is a project of its own.
 
 Not checked yet (each step's checks list what was; these were left out and are owed):
 
-- S1's additive particles (B7): no capture holds one. All 69 of S1's sprites blend normally and no emitter key seen
-  overrides it; the alpha-zero path is the checked path's arithmetic with the alpha then written 0.
-- S2's plan digests (`route_plan --digests`, the treasure room's route and Ep201's) and S1's (`tt_route_plan`, D1's
-  route) for B4–B7: the steps were checked by captures (D1, the town fair, the treasure room's set A1), not digests.
-- S2's texts past the treasure room after B6's anchor change: no longer changing the key's own vector moves a text
-  only where a source hands its Text Offset or Extents as a Vector3 object; Ep201's subtitles and choice labels were
-  not captured.
+- S1's additive particles (B7) in pixels: 35 of S1's emitters are additive (`Emitter - Alpha Mode` 5 or 8: the
+  enchantments, the wither storm, lava bubbles, dust motes), and the plans of Ep101's Nether Station carry them with
+  the sprite block's alpha-zero flag; no build from before B7 reads today's cooked layout, so they were not compared
+  in pixels. The arithmetic is TtParticleAdd's with the alpha written 0.
+- Plan digests across B4 to F: the steps change the plans by design (programs, blocks), so they were checked by
+  captures (D1, the town fair, the treasure room's set A1), not digests.
+- S2's texts past the treasure room after B6's anchor change. S2's menus set `Text Offset` from Lua (the options,
+  the credits, the legend buttons), so the old in-place snap moved such a text each frame where its vertical
+  alignment snaps; B6's copy fixes that. Not captured against a build from before.
 - The release replay's allocation per frame for B4–B7 (the allocation lint only).
 - Our program set's Vulkan form: cooked by the player's Linux and Windows builds, drawn only on Metal so far.
 - S1's cursor beyond D1's frames 19 and 21 (a moving mouse, the hover cursors) against the exe.
@@ -236,8 +238,6 @@ Not checked yet (each step's checks list what was; these were left out and are o
 - S1 at a render scale with B3 alone: the town fair at 70 % was compared with B2's camera change in it.
 - `glow_over` in the player: no player capture reached a frame with it (the headless session at the town fair's 10 s
   has it and nine UI meshes, the player at the same time neither); it was checked by the plan replay only.
-- D2's new layout on the S1 episodes past Ep101 and the treehouse: the other seven were cooked by the same
-  command, not played or captured.
 - S1's grading on our program beyond the town fair: its filmic curve (Ep106's swamp) and the levels were not
   captured.
 - S2's grading on our program beyond the treasure room's set A1: the filmic curve, the levels and the radial blur

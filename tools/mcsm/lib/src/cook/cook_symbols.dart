@@ -27,7 +27,10 @@ Map<String, String> cookSymbols(String slice) {
   // The scripts' string literals: their views', and their compiled
   // constants' (a view can lose some).
   final quoted = RegExp(r'"([^"\n]{1,120})"');
-  for (final f in sliceListing(slice, 'scripts/view').whereType<File>()) {
+  // In path order, so the first spelling of a name (Telltale's names ignore
+  // case) is the same on every computer, whatever order its file system lists
+  // in: Linux and macOS named 19 of the treasure room's symbols apart.
+  for (final f in _sorted(sliceListing(slice, 'scripts/view'))) {
     for (final q in quoted.allMatches(
       f.readAsStringSync().replaceAll(r'\"', '"'),
     )) {
@@ -35,7 +38,7 @@ Map<String, String> cookSymbols(String slice) {
     }
   }
   final printable = RegExp(r'[\x20-\x7e]{3,120}');
-  for (final f in sliceListing(slice, 'scripts').whereType<File>()) {
+  for (final f in _sorted(sliceListing(slice, 'scripts'))) {
     if (!f.path.endsWith('.luac')) continue;
     for (final q in printable.allMatches(latin1.decode(f.readAsBytesSync()))) {
       add(q[0]!);
@@ -85,3 +88,8 @@ String _rel(String path, String dir) {
   final i = path.lastIndexOf('/$dir/');
   return i < 0 ? path : path.substring(i + 1);
 }
+
+/// The files of [listing] by path.
+List<File> _sorted(Iterable<FileSystemEntity> listing) =>
+    listing.whereType<File>().toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
