@@ -135,8 +135,8 @@ name is a season's.
 - **B10, UI views.** With B9 into G1 (2026-11-26). S1 draws each UI scene as a scene of its own (its mesh draws and
   the look's simple lighting) into a layer laid over the frame; S2 draws its UI meshes the exe's way, clustering their
   lights into the light grid and drawing over the post output against the 3D view's depth. Each rests on its season's
-  mesh draws, so the views meet when those do. The order after B is D, E, F, then C: one builder has little to hold
-  until G1 has one mesh path.
+  mesh draws, so the views meet when those do. The order after B is D, F, then C, E going with G1 too: one builder has
+  little to hold until G1 has one mesh path.
 
 ### C. One builder
 
@@ -149,19 +149,24 @@ name is a season's.
 
 - **D1.** The plain mesh path goes: `tt_meshes.dart`'s packing, the PNG and texture uploads of S1's meshes, the plain
   mesh programs, `MCSM_PULLED=off`. `tt_glb.dart` stays: it is the builder reading S1's glTFs, the editable source of
-  the materials, primitives, bounds and binds that the cooked data does not hold. First the passes that still drew meshes plainly pull too: the
-  glow mask (2026-11-26, earlier), then `glow_over` and the UI scenes' main passes (2026-11-26: S1's layout names
-  `glow_over` and the prefix `main `, prismarine's `PulledLayout.passPrefixes`, each such pass culled with its own
-  draws' camera). The town fair's plan at 10 s replayed plain and pulled (`--plan-replay`, which now takes S1's layout
-  and our program set) gives all 33 targets byte-identical, `glow_over` among them; D1 and the town fair's captures
-  are pixel-identical.
-  Then the uploads (2026-11-26, prismarine 6deb83c): a draw that draws in pulled form (its pass pulled, a pulled
-  form, its batch cooked) loads no plain programs and no files of its material textures, which the cooked arrays
-  hold; S2's pulled G-buffer draws likewise. D1, the town fair and the treasure room's set A1 pixel-identical; the
-  town fair's run peaks 74 MB lower (1,106 to 1,032 MB). What remains: the packing and the plain programs, with D2's
-  cook, and `MCSM_PULLED=off`.
-- The cooks drop the programs our set replaced: S2's slices' `mcsm/upscale_rows` and `mcsm/upscale_columns`, S1's
-  `TtUpscaleFragment`, `TtText*` and `TtParticle*` (left in place until then, so no episode goes stale for them).
+  the materials, primitives, bounds and binds that the cooked data does not hold. First the passes that still drew
+  meshes plainly pull too: the glow mask (2026-11-26, earlier), then `glow_over` and the UI scenes' main passes
+  (2026-11-26: S1's layout names `glow_over` and the prefix `main `, prismarine's `PulledLayout.passPrefixes`, each
+  such pass culled with its own draws' camera). The town fair's plan at 10 s replayed plain and pulled
+  (`--plan-replay`, which now takes S1's layout and our program set) gives all 33 targets byte-identical, `glow_over`
+  among them; D1 and the town fair's captures are pixel-identical. Then the uploads (2026-11-26, prismarine 6deb83c):
+  a draw that draws in pulled form (its pass pulled, a pulled form, its batch cooked) loads no plain programs and no
+  files of its material textures, which the cooked arrays hold; S2's pulled G-buffer draws likewise. D1, the town fair
+  and the treasure room's set A1 pixel-identical; the town fair's run peaks 74 MB lower (1,106 to 1,032 MB). What
+  remains: the render-texture views (`rtt <agent>|<stem>` passes) still draw meshes plainly; pulling them needs a plan
+  of one to replay plain and pulled, and only then can the plain packing, the plain mesh programs and
+  `MCSM_PULLED=off` go (until then the plain mesh programs cost cook time and disk only: no pulled draw loads them).
+  No headless plan has reached one yet (2026-11-27: Ep101's Next Time On at 4 to 80 s, the temple hub at night at 5 to
+  90 s built from the start, and the End mansion with "Found Soren" at 10 to 120 s built from the start hold no `rtt`
+  pass; the mansion's escape dialog does not start from its debug entry).
+- The cooks drop the programs our set replaced: S1's (`TtText*`, `TtParticle*`, `TtUpscaleFragment`,
+  `TtPostColorFragment`, `TtDofPrepareFragment`, `TtSmaaEdgesFragment`) went from its cook with D2 and F1; S2's
+  slices still carry `mcsm/upscale_rows` and `mcsm/upscale_columns`, unread, until its next remake.
 - **D2.** S1's cooked layout becomes S2's: scenes in `cooked/<scene>`, the pulled programs in `cooked/shaders`, the
   plain programs in the episode's `shaders/`, so a debug build (Flutter's own engine, which cannot parse pulled
   bundles) still parses what it loads. The S1 episodes are cooked again. First (2026-11-26) the cook writes that
@@ -175,11 +180,11 @@ name is a season's.
 
 ### E. Skinning in one dispatch
 
-- **E1.** S1's skinned draws skin in the frame's compute dispatch with an S1 skinning program of S1's arithmetic;
-  the pulled skinned stages read its output; the per-draw `JointInfo` blocks go. First a census of non-uniform scale
-  in S1's palettes (the rigs' binds, the chores' scale keys): positions and normals written per vertex keep S1's
-  inverse transpose only without it; the skin matrix per vertex keeps it always at 48 bytes a vertex. D1 is taken
-  again if float order moves it.
+- **E1.** With B9 into G1 (2026-11-27). S2's dispatch is built on its mesh draws: Minecraft2.exe's CS_ApplySkinning,
+  its mesh blocks, its signed-byte normals, the skinned streams its MeshDraws read. S1's skinned draws carry their
+  joints in a JointInfo block per draw and draw pulled that way. One dispatch for both needs one mesh path first, so
+  it goes with G1's. What G1 takes from here: a census of non-uniform scale in S1's palettes (the rigs' binds, the
+  chores' scale keys), since positions and normals written per vertex keep S1's inverse transpose only without it.
 
 ### F. Shared post programs
 
@@ -231,7 +236,6 @@ Not checked yet (each step's checks list what was; these were left out and are o
   the credits, the legend buttons), so the old in-place snap moved such a text each frame where its vertical
   alignment snaps; B6's copy fixes that. Not captured against a build from before.
 - The release replay's allocation per frame for B4–B7 (the allocation lint only).
-- Our program set's Vulkan form: cooked by the player's Linux and Windows builds, drawn only on Metal so far.
 - S1's cursor beyond D1's frames 19 and 21 (a moving mouse, the hover cursors) against the exe.
 - A debug build loads no program of the set: its texts, particles, overlays and cursor do not draw, and a render
   scale keeps the view's size (the integration tests check keys and timing).
@@ -242,6 +246,11 @@ Not checked yet (each step's checks list what was; these were left out and are o
   captured.
 - S2's grading on our program beyond the treasure room's set A1: the filmic curve, the levels and the radial blur
   were not captured; nor the far curves' missing BufferBrush, found then.
+- Our program set on Vulkan was drawn on 2026-11-27: today's main built for Linux in the fresh computer's tree
+  replayed the town fair's plan at 10 s on the workstation's RTX 4060 Ti (headless GNOME Shell, Vulkan 1.4); its back
+  buffer matches the Mac's Metal replay to the eye (5 levels on average, the most on the near characters, where the
+  depth of field's linear depth and circle of confusion differ in their low bits; the main pass's `hdr` differs in
+  0.5 % of texels). Not checked there: texts (the scratch folder lacked two font pages).
 - B2's camera beyond D1: S1's render-texture cameras (the End mansion's split screen) and the stage duplicates' depth
   offset were not captured on their own.
 
