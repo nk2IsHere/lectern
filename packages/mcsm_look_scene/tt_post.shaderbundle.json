@@ -2,9 +2,5 @@
   "TtPostColorFragment": {
     "type": "fragment",
     "file": "shaders/tt_post_color.frag"
-  },
-  "TtUpscaleFragment": {
-    "type": "fragment",
-    "file": "shaders/tt_upscale.frag"
   }
 }

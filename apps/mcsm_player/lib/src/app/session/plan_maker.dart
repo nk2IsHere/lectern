@@ -1,8 +1,8 @@
-import 'dart:io';
-
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
+
+import '../launch/season_store.dart' show sliceSeasonName;
 
 import 'frame_plan_maker.dart';
 import 'tt_plan_maker.dart';
@@ -70,14 +70,15 @@ enum PlanKind {
   final bool drawsCursor;
   final bool everyFrame;
 
-  /// [slice]'s builder: the exe passes where it carries effect shaders.
+  /// [slice]'s builder by its manifest's season: S2's the exe passes.
   static PlanKind of(String slice) =>
-      Directory('$slice/shaders').existsSync() ? exePasses : ttEffects;
+      sliceSeasonName(slice) == 's2' ? exePasses : ttEffects;
 
   /// The shaders the runner draws [slice] with; null when it has none.
   ShaderIndex? shadersOf(String slice) => switch (this) {
     exePasses => ShaderIndex.load(slice),
-    ttEffects => ShaderIndex.load('$slice/cooked') ?? ShaderIndex.load(slice),
+    // In `shaders/` as S2's; in `cooked/` of an episode cooked before that.
+    ttEffects => ShaderIndex.load(slice) ?? ShaderIndex.load('$slice/cooked'),
   };
 
   /// What the slice lacks when [shadersOf] finds nothing.

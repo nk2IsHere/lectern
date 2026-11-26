@@ -163,8 +163,13 @@ name is a season's.
 - The cooks drop the programs our set replaced: S2's slices' `mcsm/upscale_rows` and `mcsm/upscale_columns`, S1's
   `TtUpscaleFragment`, `TtText*` and `TtParticle*` (left in place until then, so no episode goes stale for them).
 - **D2.** S1's cooked layout becomes S2's: scenes in `cooked/<scene>`, the pulled programs in `cooked/shaders`, the
-  plain programs (particles, text, post, UI) in the episode's `shaders/`, so a debug build (Flutter's own engine,
-  which cannot parse pulled bundles) still parses what it loads. The S1 episodes are cooked again.
+  plain programs in the episode's `shaders/`, so a debug build (Flutter's own engine, which cannot parse pulled
+  bundles) still parses what it loads. The S1 episodes are cooked again. First (2026-11-26) the cook writes that
+  layout, moving an episode's cooked scenes up as they are (the treehouse's programs in 10 s), and the player reads it
+  and the old one, its builder chosen by the manifest's season (an S1 episode now has `shaders/` too); the programs
+  our set replaced (S1's text, particle and upscale programs, the particles' plain vertex stage) go from the cook.
+  D1 identical on the treehouse in both layouts. Then the S1 episodes are cooked into it, then the old layout's
+  reading goes.
 
 ### E. Skinning in one dispatch
 

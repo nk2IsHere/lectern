@@ -1,13 +1,12 @@
 part of 'tt_frame_builder.dart';
 
 /// S1's Text2 agents in the 3D scene on the renderer
-/// (formats/telltale/visual/text.md), as the player's world texts draw them
-/// through flutter_scene: WorldXYZ texts (orientation 2) in the world and
-/// Screen texts (0) on a plane parallel to the image plane at their
-/// anchor's depth; per font page (and inline image) their shadows, then
-/// their glyphs (TtText, TtTextScreen), over an optional background box
-/// (TtTextBox), at their `Text Render Layer` + 0.45 / 0.5 / 0.6 among the
-/// blended meshes.
+/// (formats/telltale/visual/text.md): WorldXYZ texts (orientation 2) in the
+/// world and Screen texts (0) on a plane parallel to the image plane at
+/// their anchor's depth; per font page (and inline image) their shadows,
+/// then their glyphs, over an optional background box, all through our
+/// sprite program, at their `Text Render Layer` + 0.45 / 0.5 / 0.6 among
+/// the blended meshes.
 extension _TtTextPlan on TtFrameBuilder {
   /// The texts' draws with their sort keys.
   List<(double, DrawPlan)> _textDraws(

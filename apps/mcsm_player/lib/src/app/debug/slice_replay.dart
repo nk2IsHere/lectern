@@ -8,6 +8,8 @@ import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_render/prismarine_render.dart';
 
+import '../launch/season_store.dart' show sliceSeasonName;
+
 /// `--plan-replay=<dir> --slice=<slice>`: runs a frame plan (either
 /// builder's, from mcsm_game's `route_plan`) in
 /// `<dir>/plan.json` (blobs in `<dir>/blob/`) on this GPU and writes every
@@ -15,7 +17,7 @@ import 'package:prismarine_render/prismarine_render.dart';
 /// checking the S2 frame's GPU side pass by pass against the exe's targets
 /// (the research tool replay_plan.py builds a plan from an oracle
 /// capture). With `MCSM_PULLED=<cooked dir>` the layout's passes (S2's
-/// G-buffer; S1's mesh passes, its dir `cooked/pulled`) are drawn in pulled
+/// G-buffer; S1's mesh passes) are drawn in pulled
 /// form and the targets go to `<dir>/ours_pulled/`.
 Future<void> runPlanReplay(
   String dir,
@@ -41,9 +43,8 @@ Future<void> runPlanReplay(
     'off' => null,
     final c => c,
   };
-  // An S1 slice (no `shaders/`) draws its pulled passes with S1's layout
-  // over its own pulled root (`cooked/pulled`).
-  final s1 = !Directory('$slice/shaders').existsSync();
+  // An S1 slice draws its pulled passes with S1's layout.
+  final s1 = sliceSeasonName(slice) != 's2';
   if (cooked != null) {
     runner.pulled = s1 ? ttPulledFrom(cooked) : pulledFrom(cooked);
   }

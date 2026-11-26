@@ -70,8 +70,10 @@ void main() {
     final b = r.meshes['b']!;
     expect([b[0].firstIndex, b[0].baseVertex, b[1].firstIndex], [6, 3, 9]);
     expect([b[0].material, b[1].material], [0, 1]);
+    // The pool is written gzipped (`pool_<i>.glb.gz`).
     final pool = readGlb(
-      File('${dir.path}/${r.pools.single.file}').readAsBytesSync(),
+      gzip.decode(File('${dir.path}/${r.pools.single.file}').readAsBytesSync())
+          as Uint8List,
     );
     final xs = Float32List.sublistView(pool.bin, 0, 7 * 12);
     // b's vertex 1 is the pool's vertex 4, de-interleaved.
@@ -102,8 +104,10 @@ void main() {
       [0, 3],
     );
     expect(r.meshes['a#1']!.single.startIndex, 0);
+    // The pool is written gzipped (`pool_<i>.glb.gz`).
     final pool = readGlb(
-      File('${dir.path}/${r.pools.single.file}').readAsBytesSync(),
+      gzip.decode(File('${dir.path}/${r.pools.single.file}').readAsBytesSync())
+          as Uint8List,
     );
     final doc = GltfDocument(pool.json, [pool.bin]);
     final attrs =

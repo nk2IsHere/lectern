@@ -73,9 +73,11 @@ class TtFrameBuilder {
   /// The slice directory (meshes and textures).
   final String slice;
 
-  /// The slice's cooked programs, which the frame context holds (the one
-  /// builder's spec, fold 2).
+  /// The slice's plain programs, which the frame context holds (the one
+  /// builder's spec, fold 2): in its `shaders/` as S2's, or in `cooked/` of
+  /// an episode cooked before that.
   late final ShaderIndex index =
+      ShaderIndex.load(slice) ??
       ShaderIndex.load('$slice/cooked') ??
       (throw StateError('no cooked programs in $slice'));
 
@@ -108,9 +110,9 @@ class TtFrameBuilder {
       _cooked('TtGlowEmissiveMaxFragment.frag') &&
       _cooked('TtGlowPrepareOverFragment.frag');
 
-  /// Whether the slice's cook has S1's program [file].
+  /// Whether the slice's cook has S1's program [file] (in [index]'s tree).
   bool _cooked(String file) {
-    final dir = Directory('$slice/cooked/shaders/programs/S1');
+    final dir = Directory('${index.dir}/shaders/programs/S1');
     if (!dir.existsSync()) return false;
     return dir.listSync().whereType<Directory>().any(
       (d) => File('${d.path}/$file').existsSync(),

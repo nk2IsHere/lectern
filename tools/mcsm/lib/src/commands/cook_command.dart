@@ -110,9 +110,13 @@ class CookCommand extends Command<int> {
         if (f.path.endsWith('.fscene')) f.uri.pathSegments.last,
     ]..sort();
     final s1 = _season(slice) == 's1';
-    // S1's plan draws with the programs in <dest>/shaders; its pulled
-    // programs keep their ids, so its pulled data has a root of its own.
-    final pulledRoot = s1 ? '$dest/pulled' : dest;
+    // Both seasons' layout: the plain programs in the episode's `shaders/`,
+    // the pulled programs in `<dest>/shaders` and each scene's pools and
+    // arrays in `<dest>/<scene>`. S1's were cooked into `<dest>/pulled/`
+    // before: those scenes move up as they are (fresh, not cooked again),
+    // and the rest of that root goes.
+    final pulledRoot = dest;
+    if (s1 && argResults!['programs'] == true) _moveOldScenes(dest);
     if (argResults!['programs'] == true && s1) {
       final t = Stopwatch()..start();
       final impellerc = mcsmImpellerc();
@@ -134,16 +138,12 @@ class CookCommand extends Command<int> {
       // The flat mask. The glow mask draws the sets without a glow or an
       // emissive term with it.
       sources['MaskFragment'] = '$base/flutter_scene_mask.frag';
-      // The plain unskinned stage of the particles' quads. Their materials
-      // have no vertex stage of their own.
-      sources['UnskinnedVertex'] = '$base/flutter_scene_unskinned.vert';
       // The FXAA in place of S1's final pass of level 1.
       sources['FxaaFragment'] = '$base/flutter_scene_fxaa.frag';
       final stages = <String, String>{
         'FullscreenVertex': 'vert',
         'FlutterSceneResolve': 'frag',
         'MaskFragment': 'frag',
-        'UnskinnedVertex': 'vert',
         'FxaaFragment': 'frag',
       };
       for (final f in Directory(look).listSync().whereType<File>()) {
@@ -157,7 +157,7 @@ class CookCommand extends Command<int> {
       }
       final (n, r) = await cookTtPrograms(
         emitted,
-        dest,
+        slice,
         includeDirs: [
           '$look/shaders',
           look,
@@ -178,7 +178,7 @@ class CookCommand extends Command<int> {
       }
       // Their pulled forms, beside the pulled scenes.
       final p = await cookTtPulled(
-        '$dest/shaders',
+        '$slice/shaders',
         pulledRoot,
         impellerc: impellerc,
       );
@@ -230,6 +230,21 @@ class CookCommand extends Command<int> {
     }
     return 0;
   }
+}
+
+/// S1's scenes cooked into `<dest>/pulled/<scene>` moved to `<dest>/<scene>`
+/// (one not there yet), then the rest of `<dest>/pulled` (its programs, which
+/// the cook writes again) removed.
+void _moveOldScenes(String dest) {
+  final old = Directory('$dest/pulled');
+  if (!old.existsSync()) return;
+  for (final d in old.listSync().whereType<Directory>()) {
+    final name = d.uri.pathSegments.where((p) => p.isNotEmpty).last;
+    if (!File('${d.path}/cooked.json').existsSync()) continue;
+    if (Directory('$dest/$name').existsSync()) continue;
+    d.renameSync('$dest/$name');
+  }
+  old.deleteSync(recursive: true);
 }
 
 /// The slice's season (`s1`, `s2`) from its manifest.
