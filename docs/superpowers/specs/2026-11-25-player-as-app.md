@@ -70,6 +70,20 @@ game, and after a slicer change remakes only the stale episodes.
    1.3 s. S1 needed no balancing: an add-only remake changes no version its season holds.
 4. **D4, a fresh computer.** On the workstation, in a folder of its own, `prismarine run` with only the installs:
    the tree is made whole, cooked and the player starts. Its D1 and the S2 digests match the Mac's.
+   The first run (2026-11-26) was a clean Ubuntu container with building.md's packages and Rust (the player's Linux
+   build image), its home, data folder and checkouts empty, the installs mounted. It found:
+   - `prismarine cook` ran the asset steps before fetching the engine, so the game step found no impellerc; now the
+     cook fetches the engine first and asset steps get `PRISMARINE_IMPELLERC` (prismarine `4b08d62`).
+   - rustup outside the home folder is a doctor problem with its fix (the image's), as building.md says.
+   - Without Java the slices had no script views (unluac), and the cooked symbols missed their names; the asset step
+     `unluac` now builds the jar from its pinned source, and a JDK joins the computer's requirements.
+   - The gzip header of a shader bundle or a pool held the host's OS byte, so the same bundle differed between Linux
+     and macOS; prismarine now writes it as unknown (`357a4af`).
+   - Linux makes Metal bundles as source (no Metal compiler), the Mac as compiled libraries; both draw on a Mac.
+   With those, S1 made whole from the installs on Linux (14.6 GB in the season, 2.5 GB in its episodes) held every
+   file each episode reads as the Mac's, but the views, the symbols drawn from them, the asset lists naming the views
+   and the bundles. The Vulkan bundles' contents are byte-identical. The rest of the check (a run with the JDK, S2,
+   the player started) follows the fixes' landing.
 
 ## Checks
 
