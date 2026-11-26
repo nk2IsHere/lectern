@@ -111,6 +111,13 @@ game, and after a slicer change remakes only the stale episodes.
   particles, audio and the shaders, and its plan digests on the 2026-11-04 route (`runs/20261104-075436`, 5–45 s;
   `evidence/onebuilder/s2tr-live.txt`, `s2tr-remake.txt`) all differ. S2's slices take a remake only after captures
   against Minecraft2.exe say which of those differences are the slicer's fixes. The owner chose that path (2026-11-25): capture sets of remake, live slice and exe, the treasure room first.
+  Done (2026-11-26): set A1 captured from the live slice and from a remake, scored against the exe's frames with the
+  subtitle band masked. Wherever a shot aligns with the exe's (34 of 90 frames; past the chore's end the shots drift),
+  the remake is as close or closer: a mean error of 2.02 levels against the live slice's 2.98, at 32.3 s 0.50 against
+  5.15. The live slice drew the floor unlit where the exe and the remake light it (`$MCSM_DATA/evidence/s2remake`).
+  S2 was then made whole at `1c8d0003` on the workstation (the six slices side by side, 0 failed; 29.3 GB in the
+  season, 10.6 GB in its episodes, from 43 GB) and replaced the live S2, whose `hold:` went with it; its treasure
+  room scores 2.02 as the remake did.
 
 - A stale part is remade by slicing the whole episode, then taking only what changed: the slicer has no per-part
   entry yet. Per-part slicing is the next speed step once `game` runs.
