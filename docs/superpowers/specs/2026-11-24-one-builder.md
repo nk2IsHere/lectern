@@ -52,18 +52,33 @@ Each step lands on its own through the gate and checks:
 - **M2, the baseline.** Release replays of the same scenes: CPU build time, GPU time, allocation per frame. Every
   later step is measured against it.
 
+### P. Our own programs for the shared parts (owner, 2026-11-26)
+
+The parts both exes do one way draw with programs of our own design, the same for both seasons: S2 stops using
+Minecraft2.exe's translated programs for them (`SceneSimple` for the overlays and the cursor, its text, particle and
+post programs) and S1 its hand-written `tt_*` ones. A season's picture may move by little; S1 is checked by D1, S2
+by captures against the exe, and each new reference is the owner's to approve.
+
+- **P1, the program set.** A program tree of our own (`packages/mcsm_look_scene/shaders/frame/`, effects by function)
+  cooked by the player's `prismarine.yaml` as a shader entry, shipped in the app and loaded at start; the slices'
+  assets find a program of the set by its id beside their own. A first program, the screen quad, proves the path in
+  both seasons.
+- Each step of B then moves its part onto a program of the set, as it moves the part's code.
+
 ### A. One plan maker
 
-- **A1.** `FramePlanMaker` takes what `TtPlanMaker` does on top of the shared source: the S1 particle emitters
-  stepped on each applied frame, and the look's `LookFrame` refresh. `TtPlanMaker` goes; `PlanKind` keeps only where
-  a slice's programs live and whether the session paints the cursor. Plans unchanged (D1, digests).
+Done with C (2026-11-26): the two plan makers differ by what each builder needs (S1's look per scene, its particles
+and its scene layering; S2's Enlighten, dusters, cursor, warm-up and forgetting), so one plan maker before one builder
+would only wrap the two behind an adapter that C replaces.
+
 
 ### B. The shared parts, one at a time
 
 In this order, small first, each its own landing. S1's form goes, S2's file becomes the function's, renamed if its
 name is a season's.
 
-- **B1, targets.** S1's inline `TargetSpec`s and `@w` sizes into `frame_targets.dart`'s allocation.
+- **B1, targets.** In C: S1 already declares its targets into the shared frame context; only `FrameContext.target`'s
+  check differs.
 - **B2, the camera block.** `tt_camera.dart` into one camera block maker with each exe's layout as data (S1's
   `FrameInfo` carries a depth offset per draw; S2's camera buffer view does not).
 - **B3, render scale.** S1's `@w` targets and `TtUpscaleFragment` through `upscale_pass.dart`.
@@ -120,9 +135,10 @@ name is a season's.
 
 ## Effort
 
-Coordinator time, each step with its checks and landing: M about half a day; A half a day; B about three days
-(B9 alone one); C a day; D a day with the S1 cook again; E a day; F half a day. The merge (A to F) is about a week and
-a half of work. G1 is a project of its own.
+Coordinator time, each step with its checks and landing: M half a day (done 2026-11-26); P1 a day; B about six days,
+each part moved onto our programs with its captures (B9 alone one and a half); C with A a day and a half; D a day with
+the S1 cook again; E a day; F, now part of B's post programs, a day. The merge is about two and a half to three weeks
+of work. G1 is a project of its own.
 
 ## Open
 
