@@ -35,6 +35,19 @@ void main() {
     expect(SliceOverlays.dependenciesOf(m), ['s2']);
   });
 
+  test('a commit of digits alone reads back as a commit', () {
+    write('game/ep1/metadata.yml', 'dependencies: [s1]\n');
+    final ep = '${tmp.path}/game/ep1';
+    recordStep(ep, (at: '62025268', step: 'cooked'));
+    expect(lastMade(overlayMetadata(ep)), '62025268');
+    // As an earlier writer left it, unquoted.
+    write(
+      'game/ep1/metadata.yml',
+      'dependencies: [s1]\nprovenance:\n  - at: 62025268\n    step: "x"\n',
+    );
+    expect(lastMade(overlayMetadata(ep)), '62025268');
+  });
+
   test('cooked records are stale when missing or older than the records', () {
     write('game/s1/metadata.yml', '# the season\n');
     write('game/ep1/metadata.yml', 'dependencies: [s1]\n');

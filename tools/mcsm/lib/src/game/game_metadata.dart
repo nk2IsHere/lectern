@@ -25,7 +25,9 @@ Map? overlayMetadata(String overlay) {
 List<MadeStep> provenanceOf(Map? meta) => [
   if (meta?['provenance'] case final List steps)
     for (final s in steps)
-      if (s is Map) (at: s['at'] as String?, step: '${s['step'] ?? ''}'),
+      // A commit of digits alone reads as a number, as written unquoted
+      // before metadataText quoted it.
+      if (s is Map) (at: s['at']?.toString(), step: '${s['step'] ?? ''}'),
 ];
 
 /// The commit of the last step with one: the code an episode is current
@@ -79,7 +81,7 @@ String metadataText(
     for (final s in provenance) {
       // A JSON string is a YAML double-quoted scalar.
       b.writeln(
-        '  - ${s.at == null ? '' : 'at: ${s.at}\n    '}'
+        '  - ${s.at == null ? '' : 'at: "${s.at}"\n    '}'
         'step: ${jsonEncode(s.step)}',
       );
     }
