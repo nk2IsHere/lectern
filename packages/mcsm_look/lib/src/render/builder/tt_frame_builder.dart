@@ -40,6 +40,7 @@ import '../texture_file.dart';
 import 'frame_context.dart';
 import 'frame_slots.dart';
 import 'screen_keep.dart';
+import 'screen_quads.dart';
 import 'tt_camera.dart';
 
 part 'tt_agent_draws.dart';

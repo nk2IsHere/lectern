@@ -69,6 +69,13 @@ dependencies:
       ref: 357a4af5f043b322a392fa7c6df439cbf4d35360
   mcsm_look_scene:
     path: ../../packages/mcsm_look_scene
+  # The build hook that cooks prismarine.yaml's shader entries.
+  hooks: ^2.0.0
+  prismarine_cook:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_cook
+      ref: 357a4af5f043b322a392fa7c6df439cbf4d35360
   mcsm_particles:
     path: ../../packages/mcsm_particles
   prismarine_jobs:
@@ -106,6 +113,16 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 flutter:
   uses-material-design: true
+  # Our own programs, cooked by hook/build.dart from prismarine.yaml.
+  assets:
+    - shaders_generated/records.json
+    - path: shaders_generated/bundle/metal/
+      platforms:
+        - macos
+    - path: shaders_generated/bundle/vulkan/
+      platforms:
+        - linux
+        - windows
 dependency_overrides:
   # Flutter GPU's Dart side with the patched engine's calls, from prismarine
   # (third_party/flutter_gpu/PATCHES.md there); falls back to the stock calls

@@ -62,7 +62,9 @@ by captures against the exe, and each new reference is the owner's to approve.
 - **P1, the program set.** A program tree of our own (`packages/mcsm_look_scene/shaders/frame/`, effects by function)
   cooked by the player's `prismarine.yaml` as a shader entry, shipped in the app and loaded at start; the slices'
   assets find a program of the set by its id beside their own. A first program, the screen quad, proves the path in
-  both seasons.
+  both seasons. Done (2026-11-26): `shaders/frame/Frame/quad.*`, the player's shader entry `frame` and its build hook
+  (`cookHook`), `FramePrograms` loaded by the render host from the app's assets, `Assets` finding its ids; the shared
+  draw is `screenQuadDraw` (`screen_quads.dart`).
 - Each step of B then moves its part onto a program of the set, as it moves the part's code.
 
 ### A. One plan maker
@@ -82,7 +84,9 @@ name is a season's.
 - **B2, the camera block.** `tt_camera.dart` into one camera block maker with each exe's layout as data (S1's
   `FrameInfo` carries a depth offset per draw; S2's camera buffer view does not).
 - **B3, render scale.** S1's `@w` targets and `TtUpscaleFragment` through `upscale_pass.dart`.
-- **B4, screen overlays.** `tt_screen_overlays.dart` into `ui_screen_overlays.dart`.
+- **B4, screen overlays.** Done (2026-11-26) with P1: both seasons' overlays and S2's cursor draw `screenQuadDraw`,
+  premultiplied for GameApp.exe's layers, straight for Minecraft2.exe's back buffer; D1, S1's save indicator and the
+  treasure room's set A1 (its cursor and overlays) are pixel-identical to before.
 - **B5, the cursor.** S1's cursor drawn by `ui_cursor.dart` from the frame source's `GameCursor`, as GameApp.exe
   draws it (an engine overlay); the session stops painting it. Captures of the cursor over D1's route compare old
   and new.

@@ -159,7 +159,7 @@ packages:
     source: sdk
     version: "0.0.0"
   hooks:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: hooks
       sha256: eaac480a35ec0814146c2c48d96aaa829e0e44a7662c88ae84c9edf4bc35651f
@@ -396,6 +396,15 @@ packages:
     dependency: transitive
     description:
       path: "packages/prismarine_cargo"
+      ref: "357a4af5f043b322a392fa7c6df439cbf4d35360"
+      resolved-ref: "357a4af5f043b322a392fa7c6df439cbf4d35360"
+      url: "https://prismarine.invalid/prismarine.git"
+    source: git
+    version: "0.0.0"
+  prismarine_cook:
+    dependency: "direct main"
+    description:
+      path: "packages/prismarine_cook"
       ref: "357a4af5f043b322a392fa7c6df439cbf4d35360"
       resolved-ref: "357a4af5f043b322a392fa7c6df439cbf4d35360"
       url: "https://prismarine.invalid/prismarine.git"

@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
@@ -52,6 +53,14 @@ class RenderHost {
     RenderPrefs prefs = const RenderPrefs(),
     BuildIsolate? remote,
   }) async {
+    // Our own programs (the app's assets), once per run.
+    if (FramePrograms.loaded == null) {
+      try {
+        await FramePrograms.load(rootBundle.load, rootBundle.loadString);
+      } on Object catch (e) {
+        log('renderer: our own programs not loaded: $e');
+      }
+    }
     final maker = remote == null
         ? await kind.open(view, slice, prefs: prefs, log: log)
         : null;

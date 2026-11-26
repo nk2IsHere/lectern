@@ -3,4 +3,5 @@
 library;
 
 export 'src/render/assets.dart';
+export 'src/render/frame_programs.dart';
 export 'src/render/shared_targets.dart';

@@ -1,5 +1,13 @@
 engine: engine-deb287481e3c-prismarine1
 flutter: 3.47.7
+shaders:
+  # Our own programs of the parts both seasons draw one way (the one-builder
+  # plan, step P), cooked by the build hook and shipped in the app.
+  frame:
+    package: mcsm_look_scene
+    programs: shaders/frame
+    out: shaders_generated
+    impellerc-args: [--metal-version=2.3]
 assets:
   # The snapshot shadow, a separate program that writes the snapshots of a run.
   shadow:

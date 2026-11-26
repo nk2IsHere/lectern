@@ -7,6 +7,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_render/prismarine_render.dart';
 
+import 'frame_programs.dart';
 import 'shared_targets.dart';
 import 'tt_meshes.dart';
 
@@ -17,9 +18,18 @@ import 'tt_meshes.dart';
 /// stored (`textures/<stem>.ktx2`) and the meshes' shipped streams
 /// (`meshes/<stem>.glb`).
 class Assets implements RenderAssets {
-  Assets(this.slice, this.index, {String? backend, this.streams})
-    : backend =
-          backend ?? (Platform.isMacOS || Platform.isIOS ? 'metal' : 'vulkan');
+  Assets(
+    this.slice,
+    this.index, {
+    String? backend,
+    this.streams,
+    FramePrograms? own,
+  }) : own = own ?? FramePrograms.loaded,
+       backend =
+           backend ?? (Platform.isMacOS || Platform.isIOS ? 'metal' : 'vulkan');
+
+  /// Our own programs (the app's), found beside the slice's by their ids.
+  final FramePrograms? own;
 
   /// Mesh streams already read (the frame builder's), so a mesh's GLB is
   /// read and parsed once; null, or null for a stem: read here.
@@ -29,13 +39,16 @@ class Assets implements RenderAssets {
   final ShaderIndex index;
 
   @override
-  bool hasShader(String id) => index.shaders.containsKey(id);
+  bool hasShader(String id) =>
+      index.shaders.containsKey(id) || (own?.has(id) ?? false);
 
   @override
-  ShaderRecord? shaderRecord(String id) => index.shaders[id];
+  ShaderRecord? shaderRecord(String id) =>
+      index.shaders[id] ?? own?.records[id];
 
   @override
-  Assets atDirectory(String dir) => Assets(dir, index, backend: backend);
+  Assets atDirectory(String dir) =>
+      Assets(dir, index, backend: backend, own: own);
 
   /// The bundle directory this player reads (`metal` or `vulkan`).
   final String backend;
@@ -57,6 +70,8 @@ class Assets implements RenderAssets {
   Future<void> loadShaders(Iterable<String> ids) async {
     final want = <String>{};
     for (final id in ids) {
+      // Our own programs are loaded with the app.
+      if (own?.has(id) ?? false) continue;
       final s = index.shaders[id];
       final k = s?.shard;
       if (k == null) throw StateError('S2 shader $id is not bundled');
@@ -126,6 +141,7 @@ class Assets implements RenderAssets {
   // The miss path apart: an inline closure capturing the key gave every
   // call a context, hits included (perf).
   gpu.Shader _makeShader(String id) {
+    if (own case final o? when o.has(id)) return o.shader(id);
     final s = index.shaders[id] ?? (throw StateError('no S2 shader $id'));
     final lib = _shards[s.shard] ?? (throw StateError('$id: shard not loaded'));
     return lib[s.entry!] ?? (throw StateError('$id: no entry ${s.entry}'));
