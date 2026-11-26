@@ -49,14 +49,6 @@ Future<String?> makeSlice(
   }
   progress('${s.name} cooking');
   if (await runSlicer(['cook', made, '--programs']) != 0) return null;
-  // The cook's pulled scene data of an S1 slice stays out of the folder
-  // until its arrays shrink (the S1 cook spec, "Open").
-  final pulled = Directory('$made/cooked/pulled');
-  if (pulled.existsSync()) {
-    for (final d in pulled.listSync().whereType<Directory>()) {
-      if (!d.path.endsWith('/shaders')) d.deleteSync(recursive: true);
-    }
-  }
   return made;
 }
 

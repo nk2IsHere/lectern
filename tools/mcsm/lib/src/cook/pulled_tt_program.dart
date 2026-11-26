@@ -213,21 +213,29 @@ String? pulledTtPixel(String glsl, {required int location}) {
       '  return texture(sampler2DArray($t, ${t}_S), vec3(uv, layer));\n}',
     );
   }
-  // The functions follow the last sampler's define, which they use.
-  final last = RegExp(r'#define \w+_S s\d+\n').allMatches(out).lastOrNull;
+  // The functions follow the last material sampler's define, which they
+  // use, and come before the code that calls them.
+  final last = RegExp(
+    '#define (?:${ttMaterialTextures.join('|')})_S s\\d+\\n',
+  ).allMatches(out).lastOrNull;
   if (functions.isNotEmpty && last == null) return null;
   final head =
       '$_materialTable'
       'layout(location = ${location - 1}) flat in uvec4 vPulledMaterial;\n';
   if (last != null) out = out.replaceRange(last.end, last.end, '$functions');
-  out = '$head$out';
+  // The head follows a `#version` line, which must come first.
+  final version = RegExp(r'^#version[^\n]*\n').firstMatch(out);
+  out = version == null
+      ? '$head$out'
+      : out.replaceRange(version.end, version.end, head);
   if (!out.contains('void main() {')) return null;
   return out.replaceFirst('void main() {', 'void main() {\n$copies');
 }
 
 /// The pulled forms of S1's mesh programs in [effectTree] (cookTtPrograms'
 /// `<out>/shaders`, its programs in `programs/S1/`): every unskinned vertex
-/// stage and every mesh pixel stage, with the culling stages, under
+/// stage and every pixel stage of a pass that draws meshes, with the culling
+/// stages, under
 /// `<pulledOut>/shaders/programs/`, compiled with [impellerc] into
 /// `<pulledOut>/shaders/bundle/` when given. A stage without a pulled form is
 /// listed in the result's refused; its draws keep their own records.
@@ -248,7 +256,17 @@ Future<CookedPrograms> cookTtPulled(
         name.endsWith('UnskinnedVertex.vert') ||
         name.endsWith('UnskinnedDepthVertex.vert') ||
         name.endsWith('SkinnedVertex.vert');
-    final pixel = name.startsWith('TtMesh') && name.endsWith('.frag');
+    // The pixel stages of the passes that draw meshes: the main pass's,
+    // the outlines', the shadow casters' and occlusion's, the glow mask's.
+    final pixel =
+        name.endsWith('.frag') &&
+        const [
+          'TtMesh',
+          'TtOutline',
+          'TtShadowCaster',
+          'TtShadowOcclusion',
+          'TtGlowEmissive',
+        ].any(name.startsWith);
     if (!vertex && !pixel) continue;
     final text = f.readAsStringSync();
     final pulled = vertex

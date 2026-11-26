@@ -600,7 +600,9 @@ Pulled pulledFrom(String root) => Pulled(
 final ttPulledLayout = PulledLayout(
   objectRow: ttObjectRow,
   instanceRow: instanceRow,
-  passes: const {'main'},
+  // The passes that draw meshes from the main view's camera; the shadow
+  // maps draw a camera per tile, which the pass's one cull cannot take.
+  passes: const {'main', 'occlusion'},
   mainPass: 'main',
   cameraBlock: 'FrameInfo',
   objectBlock: 'S1Object',
