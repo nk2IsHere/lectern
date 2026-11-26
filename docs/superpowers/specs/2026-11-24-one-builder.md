@@ -125,11 +125,18 @@ name is a season's.
   `tt_kept.dart` holds only those keys. S2's mesh draws keep by their inputs before they are made
   (`mesh_draw_kept.dart`), which S1's take over with B9. D1 identical; D1's route keeps 363 of 371 draws a frame as
   before, at the same build time.
-- **B9, mesh draws.** `tt_agent_draws.dart` (900 lines) into `mesh_draws.dart` and its `mesh_draw_*` parts over the
-  pools and arrays: S1's draw keys, render layers and material blocks as the look's data, its sort as a season rule
-  on `mesh_order.dart`'s sort. The largest step; it may take two landings (opaque, then blended and outlines).
-- **B10, UI views.** `tt_views.dart` into `ui_passes.dart`: S1's UI scenes as views over the shown scene with the
-  look's simple lighting (S2's views cluster their lights into the light grid).
+- **B9, mesh draws.** Folded into G1 (owner, 2026-11-26). S2's mesh draws are built around its materials and the
+  program choice over Minecraft2.exe's translated mesh programs; S1's carry their own materials, a lighting solve on
+  the CPU, program families, outline hulls, glow sets and stage duplicates. Moving S1's under S2's would rebuild S1's
+  materials in the form G1 then replaces, so the two meet once, in G1's one lit-geometry path on our own programs.
+  What they share before that is thin and stays per season: mesh visibility and texture-swap hiding are a few lines
+  over each season's material type, and the sort and culling are each exe's rule (S2's MSVC `std::sort` over a
+  64-bit key, S1's layer and view depth packed in a double).
+- **B10, UI views.** With B9 into G1 (2026-11-26). S1 draws each UI scene as a scene of its own (its mesh draws and
+  the look's simple lighting) into a layer laid over the frame; S2 draws its UI meshes the exe's way, clustering their
+  lights into the light grid and drawing over the post output against the 3D view's depth. Each rests on its season's
+  mesh draws, so the views meet when those do. The order after B is D, E, F, then C: one builder has little to hold
+  until G1 has one mesh path.
 
 ### C. One builder
 
@@ -141,8 +148,12 @@ name is a season's.
 ### D. The plain path and one cooked layout
 
 - **D1.** The plain mesh path goes: `tt_meshes.dart`'s packing, `tt_glb.dart`, the PNG and texture uploads of S1's
-  meshes, the plain mesh programs, `MCSM_PULLED=off`. First the passes that still draw meshes plainly pull too: the
-  glow mask's `MaskFragment.frag`, the `glow_over` pass and the UI scenes' main passes (the census, M1).
+  meshes, the plain mesh programs, `MCSM_PULLED=off`. First the passes that still drew meshes plainly pull too: the
+  glow mask (2026-11-26, earlier), then `glow_over` and the UI scenes' main passes (2026-11-26: S1's layout names
+  `glow_over` and the prefix `main `, prismarine's `PulledLayout.passPrefixes`, each such pass culled with its own
+  draws' camera). The town fair's plan at 10 s replayed plain and pulled (`--plan-replay`, which now takes S1's layout
+  and our program set) gives all 33 targets byte-identical, `glow_over` among them; D1 and the town fair's captures
+  are pixel-identical.
 - The cooks drop the programs our set replaced: S2's slices' `mcsm/upscale_rows` and `mcsm/upscale_columns`, S1's
   `TtUpscaleFragment`, `TtText*` and `TtParticle*` (left in place until then, so no episode goes stale for them).
 - **D2.** S1's cooked layout becomes S2's: scenes in `cooked/<scene>`, the pulled programs in `cooked/shaders`, the
@@ -195,12 +206,14 @@ Not checked yet (each step's checks list what was; these were left out and are o
 - A debug build loads no program of the set: its texts, particles, overlays and cursor do not draw, and a render
   scale keeps the view's size (the integration tests check keys and timing).
 - S1 at a render scale with B3 alone: the town fair at 70 % was compared with B2's camera change in it.
+- `glow_over` in the player: no player capture reached a frame with it (the headless session at the town fair's 10 s
+  has it and nine UI meshes, the player at the same time neither); it was checked by the plan replay only.
 - B2's camera beyond D1: S1's render-texture cameras (the End mansion's split screen) and the stage duplicates' depth
   offset were not captured on their own.
 
-- B9's sort. S1 sorts by render layer, view depth and set; S2's `mesh_order.dart` by its keys. The census (M1)
-  shows whether one sort with season keys reproduces both orders exactly; S1's depth test (less-or-equal, last draw
-  wins a tie) makes its order part of the picture.
+- G1's sort (from B9). S1 sorts by render layer, view depth and set; S2's `mesh_order.dart` by its keys. Whether one
+  sort with season keys reproduces both orders exactly; S1's depth test (less-or-equal, last draw wins a tie) makes
+  its order part of the picture.
 - E1's world normal, as above.
 - S1's `LookFrame` moves into the look passes' state or the frame source in A1, decided by what reads it.
 - A debug build draws no pulled passes. After D, S1's meshes draw only pulled, so a debug build shows no S1 meshes;
