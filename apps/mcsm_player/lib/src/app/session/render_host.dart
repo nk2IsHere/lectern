@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/scheduler.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
@@ -73,7 +74,11 @@ class RenderHost {
     }
     // Our renderer's pulled passes (the own-renderer design, R0) over the
     // slice's fresh cooked cache, or MCSM_PULLED's (`off`: none).
-    if (kind == PlanKind.exePasses) {
+    if (kDebugMode) {
+      // A debug build runs on Flutter's own engine, without prismarine's
+      // patches, which cannot parse the pulled programs' bundles (it stops
+      // in ParseShaderBundle): no pulled passes there.
+    } else if (kind == PlanKind.exePasses) {
       if (pulledDir(slice) case final cooked?) {
         runner.pulled = pulledFrom(cooked);
         log('renderer: pulled passes from $cooked');

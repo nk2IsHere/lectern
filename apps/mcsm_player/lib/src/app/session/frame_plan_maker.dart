@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
@@ -17,7 +18,7 @@ class FramePlanMaker implements PlanMaker {
     : builder = FrameBuilder(index, prefs: prefs ?? const RenderPrefs())
         // The pulled passes (pulledDir, as RenderHost decides them) take
         // their opaque batches as kept rows (the own-renderer design, R0c).
-        ..rows = pulledDir(File(index.dir).parent.path) != null,
+        ..rows = !kDebugMode && pulledDir(File(index.dir).parent.path) != null,
       source = RuntimeFrameSource(
         view.runtime,
         // A hidden shown scene (the pause menu's SceneHide) draws no 3D
