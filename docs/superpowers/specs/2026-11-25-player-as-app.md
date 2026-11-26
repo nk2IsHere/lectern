@@ -63,9 +63,11 @@ game, and after a slicer change remakes only the stale episodes.
    seconds (D1 identical).
 3. **D3, the step.** The player's `prismarine.yaml` gets the `game` step (2026-11-26: `mcsm game update`, after a step
    `mcsm` that compiles the tool to a kernel file; the update also cooks an episode's agents, symbols and branch table
-   again when their records changed, and skips remakes an overlay's `hold:` holds, S2's for now). Checked by `prismarine run` on the Mac with
-   the tree current (the step skipped in under a second) and by a targeted change: a touched slicer file makes every
-   episode stale, and `mcsm game remake` remakes them.
+   again when their records changed, skips remakes an overlay's `hold:` holds, S2's for now, and balances the seasons
+   of the remakes it takes). Done (2026-11-26): the first run on the Mac, `prismarine cook --assets`, found the nine S1
+   slices stale after the manifest's slicer changes, remade each at main (each only added, so each was taken in) and
+   cooked the records of all 15 episodes, in 48 minutes under an 8 GB cap (2.8 GB peak); the next run skips the step in
+   1.3 s. S1 needed no balancing: an add-only remake changes no version its season holds.
 4. **D4, a fresh computer.** On the workstation, in a folder of its own, `prismarine run` with only the installs:
    the tree is made whole, cooked and the player starts. Its D1 and the S2 digests match the Mac's.
 
