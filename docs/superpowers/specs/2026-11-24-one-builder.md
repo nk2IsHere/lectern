@@ -147,13 +147,19 @@ name is a season's.
 
 ### D. The plain path and one cooked layout
 
-- **D1.** The plain mesh path goes: `tt_meshes.dart`'s packing, `tt_glb.dart`, the PNG and texture uploads of S1's
-  meshes, the plain mesh programs, `MCSM_PULLED=off`. First the passes that still drew meshes plainly pull too: the
+- **D1.** The plain mesh path goes: `tt_meshes.dart`'s packing, the PNG and texture uploads of S1's meshes, the plain
+  mesh programs, `MCSM_PULLED=off`. `tt_glb.dart` stays: it is the builder reading S1's glTFs, the editable source of
+  the materials, primitives, bounds and binds that the cooked data does not hold. First the passes that still drew meshes plainly pull too: the
   glow mask (2026-11-26, earlier), then `glow_over` and the UI scenes' main passes (2026-11-26: S1's layout names
   `glow_over` and the prefix `main `, prismarine's `PulledLayout.passPrefixes`, each such pass culled with its own
   draws' camera). The town fair's plan at 10 s replayed plain and pulled (`--plan-replay`, which now takes S1's layout
   and our program set) gives all 33 targets byte-identical, `glow_over` among them; D1 and the town fair's captures
   are pixel-identical.
+  Then the uploads (2026-11-26, prismarine 6deb83c): a draw that draws in pulled form (its pass pulled, a pulled
+  form, its batch cooked) loads no plain programs and no files of its material textures, which the cooked arrays
+  hold; S2's pulled G-buffer draws likewise. D1, the town fair and the treasure room's set A1 pixel-identical; the
+  town fair's run peaks 74 MB lower (1,106 to 1,032 MB). What remains: the packing and the plain programs, with D2's
+  cook, and `MCSM_PULLED=off`.
 - The cooks drop the programs our set replaced: S2's slices' `mcsm/upscale_rows` and `mcsm/upscale_columns`, S1's
   `TtUpscaleFragment`, `TtText*` and `TtParticle*` (left in place until then, so no episode goes stale for them).
 - **D2.** S1's cooked layout becomes S2's: scenes in `cooked/<scene>`, the pulled programs in `cooked/shaders`, the
