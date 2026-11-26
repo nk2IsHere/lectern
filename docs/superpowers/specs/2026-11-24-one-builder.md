@@ -90,7 +90,8 @@ name is a season's.
 ### D. The plain path and one cooked layout
 
 - **D1.** The plain mesh path goes: `tt_meshes.dart`'s packing, `tt_glb.dart`, the PNG and texture uploads of S1's
-  meshes, the plain mesh programs, `MCSM_PULLED=off`. `MaskFragment.frag` gets its pulled form first.
+  meshes, the plain mesh programs, `MCSM_PULLED=off`. First the passes that still draw meshes plainly pull too: the
+  glow mask's `MaskFragment.frag`, the `glow_over` pass and the UI scenes' main passes (the census, M1).
 - **D2.** S1's cooked layout becomes S2's: scenes in `cooked/<scene>`, the pulled programs in `cooked/shaders`, the
   plain programs (particles, text, post, UI) in the episode's `shaders/`, so a debug build (Flutter's own engine,
   which cannot parse pulled bundles) still parses what it loads. The S1 episodes are cooked again.

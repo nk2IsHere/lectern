@@ -17,7 +17,8 @@
 /// `--warm=<s>` seconds built untimed (default 10), and prints their CPU
 /// time a frame; under `dart --verbose_gc` its collections are the
 /// builder's own allocation. With `--out` it then writes the last frame's
-/// plan. `--at=<t>,<t>…` with `--digests` prints each time's plan digest.
+/// plan. `--at=<t>,<t>…` with `--digests` prints each time's plan digest,
+/// with `--draw-census` also its draws per pass by kind.
 library;
 
 import 'dart:collection';
@@ -31,6 +32,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import 'draw_census.dart';
 import 'plan_digest.dart';
 
 String? _opt(List<String> args, String name) {
@@ -51,7 +53,8 @@ Future<void> ttRoutePlan(List<String> args) async {
   final at = ats.lastOrNull;
   final out = _opt(args, 'out');
   final from = double.tryParse(_opt(args, 'build-from') ?? '');
-  final digests = args.contains('--digests');
+  final census = args.contains('--draw-census');
+  final digests = args.contains('--digests') || census;
   if (slice == null ||
       at == null ||
       (out == null && from == null && !digests)) {
@@ -246,7 +249,10 @@ Future<void> ttRoutePlan(List<String> args) async {
     final t = g.runtime.time;
     if (digests && nextAt < ats.length && t >= ats[nextAt]) {
       final p = build(dt);
-      if (p != null) stdout.writeln('digest t=${ats[nextAt]} ${planDigest(p)}');
+      if (p != null) {
+        stdout.writeln('digest t=${ats[nextAt]} ${planDigest(p)}');
+        if (census) stdout.writeln(drawCensus(p));
+      }
       nextAt++;
     }
     if (from == null || t < from - warm) continue;

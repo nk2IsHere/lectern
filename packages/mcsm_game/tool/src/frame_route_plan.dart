@@ -31,6 +31,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import 'draw_census.dart';
 import 'plan_digest.dart';
 
 String? _opt(List<String> args, String name) {
@@ -394,6 +395,7 @@ void frameRoutePlan(List<String> args) {
     if (plan == null) continue;
     if (out != null && at == ats.last) _write(plan, out);
     if (digests) stdout.writeln('digest t=$at ${planDigest(plan)}');
+    if (args.contains('--draw-census')) stdout.writeln(drawCensus(plan));
     // The shown camera and what decides its depth of field.
     if (source.camera case final c?) {
       final k = c.keys, sk = source.sceneKeys;

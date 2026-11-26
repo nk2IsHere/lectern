@@ -91,8 +91,27 @@ They stay two programs, each with its exe's constants.
 paints S1's from Flutter over the frame. The shared builder can draw both through `ui_cursor.dart` once S1's frame
 source gives a `GameCursor`.
 
+## The draw census
+
+Taken 2026-11-26 with `route_plan.dart --draw-census` (`packages/mcsm_game/tool/src/draw_census.dart`): each pass's
+draws by kind, at three times of a route.
+
+| Frame | Passes | Draws | Meshes | Skinned (S2's streams) | Blended | Inline | Compute |
+|---|---|---|---|---|---|---|---|
+| S1, D1's treehouse, 10 / 33 / 53 s | 26 | 392 / 331 / 373 | 360 / 305 / 343 | 0 | 2 | 26–32 | 0 |
+| S1, Ep101's town fair, 10 / 30 s | 31–34 | 1,115 / 1,337 | 1,057 / 1,281 | 0 | 24–27 | 56–58 | 0 |
+| S2, the treasure room route, 10 / 30 / 60 s | 150–162 | 734 / 729 / 630 | 657 / 652 / 553 | 130–203 | 4–14 | 77 | 79–92 |
+
+- S1's frame is its shadow atlas (25–401 caster draws), the occlusion prepass (127–401), the main pass (133–456) and
+  the glow mask; S2's is the local lights' shadow maps (69–187 draws each), the G-buffer, the cascades and the main
+  pass, with 79–92 compute dispatches (skinning, culls, HBAO, the light grid, Enlighten).
+- S1 has no kept rows: every draw is planned each frame. S2's rows hold its opaque batches.
+- S1's skinned draws skin in their vertex stage (no streams); S2's in the compute dispatch.
+- Two S1 passes draw meshes outside the pulled passes: `glow_over` (the MAX pass of alpha sets, 13 draws at the town
+  fair) and the UI scenes' main passes (`main ui_dialog.scene`, 9 meshes). They need pulled forms before the plain
+  path goes.
+
 ## Still to take
 
-- The draw census of D1 and the heavy scenes of both seasons, as M0 of the 2026-11-12 merge took it.
 - S1's UI scenes against `ui_passes.dart`: S2's views cluster their own lights into the light grid; S1's UI scenes
   take the look's simple path.
