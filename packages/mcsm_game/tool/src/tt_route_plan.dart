@@ -15,10 +15,9 @@
 /// `--build-from=<f>` builds every frame from f to t as the player's build
 /// isolate does (`--codec`: with the plan codec's encode and decode), after
 /// `--warm=<s>` seconds built untimed (default 10), and prints their CPU
-/// time a frame; under `dart --verbose_gc` its collections are the
-/// builder's own allocation. With `--out` it then writes the last frame's
-/// plan. `--at=<t>,<t>…` with `--digests` prints each time's plan digest,
-/// with `--draw-census` also its draws per pass by kind.
+/// time a frame (`dart --verbose_gc`: its collections are the builder's
+/// allocation); `--out` writes the last plan. `--at=<t>,…` with `--digests`
+/// prints each time's digest, `--draw-census` its draws per pass by kind.
 library;
 
 import 'dart:collection';
