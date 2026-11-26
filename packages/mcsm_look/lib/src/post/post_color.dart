@@ -253,17 +253,13 @@ class PostColor {
     );
   }
 
-  /// The size of [uniforms] in vec4s.
-  static const uniformVec4s = 18;
-
-  /// The `PostColorInfo` uniform block of `tt_post_color.frag` (std140,
-  /// [uniformVec4s] vec4s): flags (rgb, tonemap, intensity, vignette),
-  /// (levels, filmic, 0, 0), sTonemapParams, the RGB toe c0..c3 and shoulder
-  /// c0..c3 per channel (xyz = r, g, b), (cutoffs, white), the vignette tint
-  /// and (start, range, falloff, 0), the levels (scalar, adder, intensity,
-  /// 0), then the filmic toe c0..c3, shoulder c0..c3 and (cutoff, 0, 0, 0).
-  Float32List uniforms() {
-    final f = Float32List(uniformVec4s * 4);
+  /// The `FramePost` block of our grading program (post_color.frag, 18
+  /// vec4s) for GameApp.exe's layers: premultiplied in and
+  /// out, rounded to 8 bits when the glow [carry]s its colour above 1 into
+  /// a float target. The filmic curve's white point is the per-channel
+  /// one's (ps 4084 reads c37.w).
+  Float32List framePost({required bool carry}) {
+    final f = Float32List(18 * 4);
     var o = 0;
     void put(double x, double y, double z, double w) {
       f[o++] = x;
@@ -273,32 +269,32 @@ class PostColor {
     }
 
     double b(bool v) => v ? 1 : 0;
-    put(
-      b(tonemapRgb),
-      b(tonemap && !tonemapFilmic),
-      b(tonemapIntensity),
-      b(vignette),
-    );
-    put(b(levels), b(tonemapFilmic), 0, 0);
+    final curve = tonemapFilmic
+        ? 3.0
+        : tonemapIntensity
+        ? 2.0
+        : tonemap
+        ? 1.0
+        : 0.0;
+    put(b(tonemapRgb), curve, b(vignette), b(levels));
+    put(1, b(carry), 0, 1);
     put(tonemapParams.x, tonemapParams.y, tonemapParams.z, tonemapParams.w);
     for (var i = 0; i < 4; i++) {
       put(rgb[0].toe[i], rgb[1].toe[i], rgb[2].toe[i], 0);
     }
+    // The shoulder as the program adds it to the toe above the cutoff (as
+    // Minecraft2.exe's c6 holds it); the curves keep the whole shoulder.
+    double sh(FilmicCurve c, int i) => c.shoulder[i] - c.toe[i];
     for (var i = 0; i < 4; i++) {
-      put(rgb[0].shoulder[i], rgb[1].shoulder[i], rgb[2].shoulder[i], 0);
+      put(sh(rgb[0], i), sh(rgb[1], i), sh(rgb[2], i), 0);
     }
     put(rgb[0].cutoff, rgb[1].cutoff, rgb[2].cutoff, rgbWhite);
+    put(filmic.toe.x, filmic.toe.y, filmic.toe.z, filmic.toe.w);
+    put(sh(filmic, 0), sh(filmic, 1), sh(filmic, 2), sh(filmic, 3));
+    put(filmic.cutoff, rgbWhite, 0, 0);
     put(vignetteTint.x, vignetteTint.y, vignetteTint.z, vignetteTint.w);
     put(vignetteStart, vignetteRange, vignetteFalloff, 0);
     put(levelScalar, levelAdder, levelIntensity, 0);
-    put(filmic.toe.x, filmic.toe.y, filmic.toe.z, filmic.toe.w);
-    put(
-      filmic.shoulder.x,
-      filmic.shoulder.y,
-      filmic.shoulder.z,
-      filmic.shoulder.w,
-    );
-    put(filmic.cutoff, 0, 0, 0);
     return f;
   }
 }

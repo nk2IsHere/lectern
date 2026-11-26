@@ -103,17 +103,20 @@ void main() {
     expect(post('treehouse').levels, isFalse);
   });
 
-  test('the PostColorInfo block packs its vec4s in the shader\'s order', () {
+  test('the FramePost block packs its vec4s in the shader\'s order', () {
     final p = post('wilderness');
-    final u = p.uniforms();
-    expect(u.length, PostColor.uniformVec4s * 4);
-    expect(u.sublist(0, 4), [1, 1, 1, 1]); // rgb, tonemap, intensity, vignette
-    expect(u[4], 0); // levels
+    final u = p.framePost(carry: false);
+    expect(u.length, 18 * 4);
+    // The per-channel tonemap, the intensity curve, the vignette, no levels.
+    expect(u.sublist(0, 4), [1, 2, 1, 0]);
+    expect(u.sublist(4, 8), [1, 0, 0, 1]); // premultiplied, no 8-bit store
     expect(u[8], closeTo(p.tonemapParams.x, 1e-6));
     expect(u[12 + 2], closeTo(p.rgb[2].toe.x, 1e-6)); // toe c0, blue
-    expect(u[28 + 4 + 1], closeTo(p.rgb[1].shoulder.y, 1e-6)); // sh c1, green
+    // Shoulder c1, green, as added to the toe above the cutoff.
+    expect(u[28 + 4 + 1], closeTo(p.rgb[1].shoulder.y - p.rgb[1].toe.y, 1e-6));
     expect(u[47], closeTo(0.806, 1e-6)); // the RGB clamp: Tonemap White Point
-    expect(u.sublist(52, 55), [0, 0.75, 2]);
+    expect(u.sublist(64, 67), [0, 0.75, 2]); // vignette start, range, falloff
+    expect(p.framePost(carry: true)[5], 1);
   });
 
   test('Type 2 (POST_TONEMAP_FILMIC): the Ep106 swamp\'s keys give the '
@@ -151,11 +154,11 @@ void main() {
       );
     }
     expect(p.filmic.cutoff, closeTo(0.2, 1e-7));
-    final u = p.uniforms();
-    expect(u[5], 1); // flags2.y: filmic
-    expect(u[1], 0); // no linear/intensity luminance tonemap
-    expect(u.sublist(60, 64), [for (final x in c5) closeTo(x, 1e-6)]);
-    expect(u[68], closeTo(0.2, 1e-7));
+    final u = p.framePost(carry: false);
+    expect(u[1], 3); // the filmic curve
+    expect(u.sublist(48, 52), [for (final x in c5) closeTo(x, 1e-6)]);
+    expect(u.sublist(52, 56), [for (final x in c6) closeTo(x, 1e-6)]);
+    expect(u[56], closeTo(0.2, 1e-7));
     // The middle of the screen (no vignette): each channel on its own,
     // (x·c0 + c1)/(x·c2 + c3) with the toe below 0.2 and the shoulder above.
     final r = p.apply(Vector3(0.1, 0.2, 0.3), 0.5, 0.5);

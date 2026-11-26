@@ -33,8 +33,8 @@
       "sdk": 135
     },
     "packages/mcsm_look": {
-      "new": 1044,
-      "literal": 929,
+      "new": 1043,
+      "literal": 926,
       "string": 234,
       "closure": 219,
       "box": 139,

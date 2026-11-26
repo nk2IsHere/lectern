@@ -1,6 +1,0 @@
-{
-  "TtPostColorFragment": {
-    "type": "fragment",
-    "file": "shaders/tt_post_color.frag"
-  }
-}

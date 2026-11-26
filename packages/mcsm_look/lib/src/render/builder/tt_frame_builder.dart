@@ -41,6 +41,7 @@ import 'draw_keep.dart';
 import 'frame_context.dart';
 import 'frame_slots.dart';
 import 'mirrored_camera.dart';
+import 'post_color_draws.dart' show postColorDraw;
 import 'screen_quads.dart';
 import 'sprite_draws.dart';
 import 'ui_cursor.dart' show cursorRect;

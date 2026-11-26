@@ -183,9 +183,15 @@ name is a season's.
 
 ### F. Shared post programs
 
-- **F1.** One PostColor program for both: S2's form with S1's premultiplied alpha and 8-bit store as features
-  (`fma` may move a last bit in D1). The depth of field's prepare is one program; the blurs and composites stay
-  two (two versions of the exe's). SMAA's edge pass is one program; weights and blend stay two (2.7 and later).
+- **F1.** Our own post programs for both seasons (owner, 2026-11-26), judged on the picture, not the bits. First the
+  grading, `shaders/frame/Frame/post_color.frag` (`postColorDraw`, block `FramePost`): the per-channel tonemap,
+  one curve (linear, intensity or filmic), the vignette and the levels in Minecraft2.exe's order and fma forms, with
+  GameApp.exe's premultiplied layers and 8-bit store and Minecraft2.exe's input scale and luminance-root alpha as
+  flags. S1 grades through it (2026-11-26; `tt_post_color.frag` goes): its shoulders are packed as the exe's deltas
+  over the toe; D1 identical, the town fair within one or two levels in a few pixels a frame. Then S2's FX_PostColor
+  moves onto it, its depth-of-field composite, bokeh, far tonemap and radial blur as further stages. Then the depth of
+  field's prepare and SMAA's edges, one program each; the blurs, composites, weights and blend stay per season
+  (two versions of the exe's).
 
 ### G. Afterwards (not the merge itself)
 
@@ -223,6 +229,8 @@ Not checked yet (each step's checks list what was; these were left out and are o
   has it and nine UI meshes, the player at the same time neither); it was checked by the plan replay only.
 - D2's new layout on the S1 episodes past Ep101 and the treehouse: the other seven were cooked by the same
   command, not played or captured.
+- S1's grading on our program beyond the town fair: its filmic curve (Ep106's swamp) and the levels were not
+  captured.
 - B2's camera beyond D1: S1's render-texture cameras (the End mansion's split screen) and the stage duplicates' depth
   offset were not captured on their own.
 

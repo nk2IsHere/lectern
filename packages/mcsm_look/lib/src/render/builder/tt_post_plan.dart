@@ -163,30 +163,26 @@ extension _TtPostPlan on TtFrameBuilder {
           if (!prepass && !over) _linearDepth(sets, targets, camera, far),
           ..._dofPasses(dof, i, o, targets),
         ],
+      // Through our grading program (post_color_draws.dart), as
+      // GameApp.exe's layers take it: premultiplied.
       if (post != null)
-        (i, o) {
-          final u = post.uniforms();
-          u[6] = carry ? 1 : 0;
-          return [
-            _pass(
-              'post_color',
-              [Attachment(_n(o))],
-              null,
-              [
-                _fullscreen(
-                  'post_color',
-                  'S1/TtPostColorFragment.frag',
-                  TargetSpec(width, height, 'R8G8B8A8_UNORM'),
-                  StageResources(
-                    blocks: {'PostColorInfo': u.buffer.asUint8List()},
-                    textures: {'input_color': _tex(i)},
-                    samplers: {0: _linearClamp},
-                  ),
-                ),
-              ],
-            ),
-          ];
-        },
+        (i, o) => [
+          _pass(
+            'post_color',
+            [Attachment(_n(o))],
+            null,
+            [
+              postColorDraw(
+                label: 'post_color',
+                source: _tex(i),
+                sampler: _linearClamp,
+                post: post.framePost(carry: carry).buffer.asUint8List(),
+                width: width,
+                height: height,
+              ),
+            ],
+          ),
+        ],
       if (lookups != null) (i, o) => _smaaPasses(lookups, i, o, targets),
       // S1's level-1 FXAA is not ported: flutter_scene's stands in, as in
       // the look.
