@@ -53,8 +53,10 @@ class RenderHost {
     RenderPrefs prefs = const RenderPrefs(),
     BuildIsolate? remote,
   }) async {
-    // Our own programs (the app's assets), once per run.
-    if (FramePrograms.loaded == null) {
+    // Our own programs (the app's assets), once per run; not in a debug
+    // build, whose Flutter engine (without prismarine's patches) cannot
+    // parse their bundle and stops in ParseShaderBundle.
+    if (FramePrograms.loaded == null && !kDebugMode) {
       try {
         await FramePrograms.load(rootBundle.load, rootBundle.loadString);
       } on Object catch (e) {
