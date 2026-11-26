@@ -1,24 +1,23 @@
-// Full-screen draws kept from frame to frame (perf: the post, HBAO, glow,
-// DOF, SMAA and mip passes made ~90 draws anew every frame, each decoded,
-// bound and cached again on the UI isolate though most were the same).
+// Draws kept from frame to frame (perf: the post, HBAO, glow, DOF, SMAA and
+// mip passes made ~90 draws anew every frame, each decoded, bound and cached
+// again on the UI isolate though most were the same; S1's mesh draws too).
 import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:prismarine_frame/prismarine_frame.dart';
 
-/// A frame memory's full-screen draws by pass name and position in the
-/// pass: [FrameContext.screen] gives last frame's draw object again when
-/// everything it would draw is the same (shaders, state, viewport, the
-/// bytes of its blocks, its textures and samplers), so the codec names it
-/// by id and the runner binds it from what it kept.
+/// A frame memory's draws by pass and position (or a caller's place key
+/// and 0: S1's mesh draws by label). [FrameContext.screen] and [kept] give
+/// last frame's draw object again when all it draws is the same (shaders,
+/// state, viewport, its blocks' bytes, textures and samplers), so the codec
+/// names it by id and the runner binds it from what it kept.
 ///
 /// A kept draw holds its own copy of each block's bytes, never the
-/// caller's list: a caller may fill the same list anew next frame, and a
-/// kept draw's blocks don't cross the codec again. A block whose bytes
-/// change from frame to frame (the camera, the scene clock) is bound by a
-/// frame role of the draw's slot instead, its bytes given with each plan,
-/// so the draw stays the same object.
-final class ScreenDrawKeep {
+/// caller's list, which a caller may fill anew next frame. A block whose
+/// bytes change from frame to frame (the camera, the scene clock) is bound
+/// by a frame role of the draw's slot, its bytes given with each plan, so
+/// the draw stays the same object.
+final class DrawKeep {
   final _byPass = <String, List<DrawPlan?>>{};
 
   /// The role blocks this keep gave its draws' changing blocks.
@@ -265,7 +264,18 @@ final class ScreenDrawKeep {
                 : y.indices != null && _sameBytes(x.indices!, y.indices!)),
       (final ScreenGeometry x, final ScreenGeometry y) =>
         x.vertexCount == y.vertexCount && x.instances == y.instances,
-      // A mesh draw is kept by the mesh passes, not here.
+      // S1's mesh draws (S2's keep by their inputs, mesh_draw_kept.dart):
+      // the same mesh and range, without indirect arguments or streams.
+      (final DrawMeshGeometry x, final DrawMeshGeometry y) =>
+        x.mesh == y.mesh &&
+            x.ibuffer == y.ibuffer &&
+            x.firstIndex == y.firstIndex &&
+            x.indexCount == y.indexCount &&
+            x.instances == y.instances &&
+            x.indirect == null &&
+            y.indirect == null &&
+            x.streams.isEmpty &&
+            y.streams.isEmpty,
       _ => false,
     };
   }

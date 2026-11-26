@@ -6,8 +6,8 @@ import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../constant_block.dart';
 import '../shader_index.dart';
+import 'draw_keep.dart';
 import 'frame_slots.dart';
-import 'screen_keep.dart';
 
 /// The exe's full-screen quad (position, then UV and corner index):
 /// four vertices drawn as a strip by the post and copy effects.
@@ -71,7 +71,7 @@ class FrameContext {
   final ShaderIndex index;
 
   /// Last frame's full-screen draws, given again when the same ([screen]).
-  final ScreenDrawKeep? screens;
+  final DrawKeep? screens;
 
   /// The 3D view's render size.
   final int width, height;

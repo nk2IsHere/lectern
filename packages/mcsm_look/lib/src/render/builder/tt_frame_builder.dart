@@ -37,10 +37,10 @@ import '../constant_block.dart' show RenderPrefs;
 import '../frame_source.dart';
 import '../shader_index.dart';
 import '../texture_file.dart';
+import 'draw_keep.dart';
 import 'frame_context.dart';
 import 'frame_slots.dart';
 import 'mirrored_camera.dart';
-import 'screen_keep.dart';
 import 'screen_quads.dart';
 import 'sprite_draws.dart';
 import 'ui_cursor.dart' show cursorRect;
@@ -220,20 +220,17 @@ class TtFrameBuilder {
   final _casterMemos = Expando<Map<String, List<_CasterMemo?>>>();
   int _casterRoles = 0;
 
-  /// Each place's kept draw and roles (tt_kept.dart): by pass name, the
-  /// pass's occurrence in the frame, the draw's label and its occurrence in
-  /// the pass.
-  final _keptPlaces =
-      HashMap<String, List<HashMap<String, List<_KeptPlace>>>>();
+  /// The frame's draws kept from frame to frame (tt_kept.dart), by place:
+  /// a full-screen draw by its pass and position, a mesh draw by its pass,
+  /// the pass's occurrence in the frame, its label and the label's
+  /// occurrence in the pass (each place's key made once).
+  final _keep = DrawKeep();
+  final _screenKeys = <String, List<String>>{};
+  final _placeKeys = HashMap<String, List<HashMap<String, List<String>>>>();
 
   /// This frame's count of each pass name, and of each label in the pass
   /// being kept.
   final _keptPassCount = KeptMap<String, int>();
-
-  /// The full-screen draws kept by pass and place (tt_kept.dart), and
-  /// each pass name's keys by its occurrence in the frame.
-  final _screenKeep = ScreenDrawKeep();
-  final _screenKeys = <String, List<String>>{};
   final _keptLabelCount = KeptMap<String, int>();
 
   /// Each set's constants block (defaults and ttDrawConstants) with what

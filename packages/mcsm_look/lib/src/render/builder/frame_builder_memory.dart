@@ -9,7 +9,7 @@ class FrameMemory {
   List<double>? prevView;
 
   /// The full-screen draws of this memory's frames (FrameContext.screen).
-  final screens = ScreenDrawKeep();
+  final screens = DrawKeep();
 
   /// The drawn view's frame scratch and published objects (FrameSlots).
   final slots = FrameSlots();

@@ -39,7 +39,9 @@ textures, stage duplicates). Files are named by function; no `tt_`, `s1`, `s2` (
 
 Each step lands on its own through the gate and checks:
 
-- D1 byte-identical, unless the step says why it moves (a new reference only with the owner's approval);
+- D1 byte-identical, unless the step says why it moves: an invisible move (scattered edge pixels, a level or two) takes
+  a new reference in the landing, its cause found first; one that may show goes to the owner as a before/after picture
+  (owner, 2026-11-26);
 - S2's plans byte-identical over a replay: `route_plan --digests` on the treasure room route and on Ep201's;
 - S1's plan digests on D1's route (`tt_route_plan`, fold 1) where the step touches S1's planning;
 - the allocation lint, and the release replay's allocation per frame where a hot path moves.
@@ -57,7 +59,7 @@ Each step lands on its own through the gate and checks:
 The parts both exes do one way draw with programs of our own design, the same for both seasons: S2 stops using
 Minecraft2.exe's translated programs for them (`SceneSimple` for the overlays and the cursor, its text, particle and
 post programs) and S1 its hand-written `tt_*` ones. A season's picture may move by little; S1 is checked by D1, S2
-by captures against the exe, and each new reference is the owner's to approve.
+by captures against the exe, under the rule above for new references.
 
 - **P1, the program set.** A program tree of our own (`packages/mcsm_look_scene/shaders/frame/`, effects by function)
   cooked by the player's `prismarine.yaml` as a shader entry, shipped in the app and loaded at start; the slices'
@@ -117,7 +119,12 @@ name is a season's.
   keep their own program (`mcsm_convert/lib/effects/particle/`), ours already: it builds the quads on the GPU from the
   particle maps and lights them from the light grid, so its vertex stage is S2's simulation output, not a shared part.
   The simulations stay per season. S1's soft particles (`Emitter - Soft Depth Test`) still draw without the fade.
-- **B8, kept draws.** `tt_kept.dart` into `mesh_draw_kept.dart`.
+- **B8, kept draws.** Done (2026-11-26). S1's draws keep through the keep S2's full-screen draws use
+  (`draw_keep.dart`, `DrawKeep`, formerly `ScreenDrawKeep`), which now compares mesh geometry too; S1's mesh draws take
+  a place key of their pass, its occurrence, their label and its occurrence, so a draw sorted elsewhere keeps, and
+  `tt_kept.dart` holds only those keys. S2's mesh draws keep by their inputs before they are made
+  (`mesh_draw_kept.dart`), which S1's take over with B9. D1 identical; D1's route keeps 363 of 371 draws a frame as
+  before, at the same build time.
 - **B9, mesh draws.** `tt_agent_draws.dart` (900 lines) into `mesh_draws.dart` and its `mesh_draw_*` parts over the
   pools and arrays: S1's draw keys, render layers and material blocks as the look's data, its sort as a season rule
   on `mesh_order.dart`'s sort. The largest step; it may take two landings (opaque, then blended and outlines).

@@ -4,6 +4,15 @@ part of 'tt_frame_builder.dart';
 /// the look draws them), their objects' bounds and lighting, the main
 /// pass's draws, its shadow caster and its glow sets.
 extension _TtAgentDraws on TtFrameBuilder {
+  /// Whether worlds [a] and [b] hold the same values.
+  static bool _sameWorld(List<double> a, List<double> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   void _agentDraws(
     SceneAgent a,
     bool excluded,
@@ -34,7 +43,7 @@ extension _TtAgentDraws on TtFrameBuilder {
         a.bones == null &&
         identical(memo.look, look) &&
         identical(memo.textures, a.textures) &&
-        _TtKept._sameList(memo.world, a.world);
+        _sameWorld(memo.world, a.world);
     // The draws, then their objects' bounds (one per light group and
     // family, as LookBinding groups them) and lighting.
     final sets = still
