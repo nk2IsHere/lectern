@@ -58,6 +58,7 @@ extension _TtScreenOverlays on TtFrameBuilder {
     final cursor = (source as UiViews).cursor;
     if (cursor == null) return null;
     if (_textureInfo(cursor.texture) == null) {
+      // alloc: a cursor texture the slice lacks
       warnings.add('cursor ${cursor.texture}: not in the slice');
       return null;
     }
