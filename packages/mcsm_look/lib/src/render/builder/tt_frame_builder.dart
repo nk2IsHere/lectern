@@ -41,6 +41,7 @@ import 'frame_context.dart';
 import 'frame_slots.dart';
 import 'screen_keep.dart';
 import 'screen_quads.dart';
+import 'text_draws.dart';
 import 'tt_camera.dart';
 import 'ui_cursor.dart' show cursorRect;
 

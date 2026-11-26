@@ -18,7 +18,6 @@ extension _TtTextPlan on TtFrameBuilder {
     double exposure,
   ) {
     final out = <(double, DrawPlan)>[];
-    final object = TtFrameBuilder._objectBlock(Matrix4.identity());
     for (final a in source.agents) {
       final raw = a.text;
       if (raw == null || !a.visible) continue;
@@ -98,25 +97,37 @@ extension _TtTextPlan on TtFrameBuilder {
       final cull = screen || a.keys('Text Double Sided') != false
           ? 'none'
           : 'back';
+      // Each through our text program (text_draws.dart): S1's FrameInfo
+      // begins with the camera transform, our camera rows; the vertices
+      // are in the world already (an identity object), in the meshes'
+      // 72-byte layout; the colour scaled by the exposure, premultiplied.
       DrawPlan draw(
         String label,
-        String pixel,
         Float32List vertices,
         int count,
-        Float32List params,
+        List<double> color,
         TextureRef texture, {
+        bool shadow = false,
         bool depthTest = true,
         String cull = 'none',
-      }) => DrawPlan(
+      }) => textDraw(
         label: label,
-        vertex: 'S1/UnskinnedVertex.vert',
-        pixel: pixel,
         geometry: InlineGeometry(
           vertices.buffer.asUint8List(),
           72,
-          _TtParticlePlan._registers,
+          _textRegisters,
           count,
         ),
+        camera: frameInfo,
+        object: _identityRows,
+        text: frameTextBlock(
+          color,
+          shadow: shadow,
+          premultiplied: true,
+          scale: exposure,
+        ),
+        texture: texture,
+        sampler: _textSampler,
         state: DrawState(
           cull: cull,
           frontCounterClockwise: true,
@@ -131,17 +142,6 @@ extension _TtTextPlan on TtFrameBuilder {
           ],
         ),
         viewport: [0, 0, width.toDouble(), height.toDouble(), 0, 1],
-        vertexResources: StageResources(
-          blocks: {'S1Object': object, 'FrameInfo': frameInfo},
-        ),
-        pixelResources: StageResources(
-          blocks: {
-            'ViewInfo': viewInfo,
-            'MaterialParams': params.buffer.asUint8List(),
-          },
-          textures: {'diffuse_map': texture},
-          samplers: {0: _textSampler},
-        ),
       );
       // The vertices made last frame while the layout, the quads shown and
       // the model are the same.
@@ -173,10 +173,9 @@ extension _TtTextPlan on TtFrameBuilder {
           layer + 0.45,
           draw(
             '${a.name} box',
-            'S1/TtTextBox.frag',
             v,
             n,
-            Float32List.fromList([bg.x, bg.y, bg.z, bg.w, exposure, 1, 0, 0]),
+            [bg.x, bg.y, bg.z, bg.w],
             TtFrameBuilder._white,
             depthTest: false,
           ),
@@ -198,11 +197,11 @@ extension _TtTextPlan on TtFrameBuilder {
           layer + (shadow ? 0.5 : 0.6),
           draw(
             '${a.name} ${shadow ? 'shadows' : 'glyphs'} ${image ?? 'p$pg'}',
-            screen ? 'S1/TtTextScreen.frag' : 'S1/TtText.frag',
             cached((pg, shadow, image), () => _quadVertices(quads, model)),
             quads.length * 6,
-            Float32List.fromList([exposure, alphaMul, shadow ? 1 : 0, 0]),
+            [1, 1, 1, alphaMul],
             texture,
+            shadow: shadow,
             depthTest: !screen,
             cull: cull,
           ),
@@ -315,6 +314,21 @@ extension _TtTextPlan on TtFrameBuilder {
       ..[k * 18 + 2] = -p.z
       ..[k * 18 + 5] = 1;
   }
+
+  /// The meshes' 72-byte vertices as our text program reads them:
+  /// position, the first texture coordinate, the float colour.
+  static const _textRegisters = {
+    0: ('R32G32B32_FLOAT', 0),
+    1: ('R32G32_FLOAT', 24),
+    2: ('R32G32B32A32_FLOAT', 40),
+  };
+
+  /// An identity object's world rows (the vertices are in the world).
+  static final _identityRows = Float32List.fromList([
+    1, 0, 0, 0, //
+    0, 1, 0, 0,
+    0, 0, 1, 0,
+  ]).buffer.asUint8List();
 
   // Sampler word 0x11: wrap, point-sampled (the noFilter font).
   static const _textSampler = SamplerState(

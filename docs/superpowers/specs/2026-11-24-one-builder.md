@@ -95,7 +95,9 @@ name is a season's.
   First (2026-11-26) our text program (`shaders/frame/Frame/text.*`, `textDraw`), with Minecraft2.exe's SceneSimple
   arithmetic and vertex order, so S2's texts keep their bits: its camera and object blocks are the first rows of the
   exe's BufferCamera and BufferObject, which S2 binds as they are (roles too). S2's glyphs, shadows and boxes draw
-  through it, the treasure room's set A1 pixel-identical. S1's texts follow.
+  through it, the treasure room's set A1 pixel-identical. Then S1's: its FrameInfo begins with the camera transform,
+  our camera rows, and its 72-byte vertices are read as they are; D1 (the opening's title cards) and the town fair's
+  texts pixel-identical. What remains of B6 is the placement and layout code the two still keep apart.
 - **B7, particles' draws.** `tt_particle_plan.dart` into `particle_draws.dart`; the simulations stay per season.
 - **B8, kept draws.** `tt_kept.dart` into `mesh_draw_kept.dart`.
 - **B9, mesh draws.** `tt_agent_draws.dart` (900 lines) into `mesh_draws.dart` and its `mesh_draw_*` parts over the
