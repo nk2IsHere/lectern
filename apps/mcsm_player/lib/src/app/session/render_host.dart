@@ -89,14 +89,11 @@ class RenderHost {
       // A debug build runs on Flutter's own engine, without prismarine's
       // patches, which cannot parse the pulled programs' bundles (it stops
       // in ParseShaderBundle): no pulled passes there.
-    } else if (kind == PlanKind.exePasses) {
-      if (pulledDir(slice) case final cooked?) {
-        runner.pulled = pulledFrom(cooked);
-        log('renderer: pulled passes from $cooked');
-      }
-    } else if (ttPulledDir(slice) case final cooked?) {
-      // S1's pulled main pass over its own root (the spec of S1's cook).
-      runner.pulled = ttPulledFrom(cooked);
+    } else if (pulledDir(slice) case final cooked?) {
+      // Each season's cooked cache in `cooked/`, read by its own layout.
+      runner.pulled = kind == PlanKind.exePasses
+          ? pulledFrom(cooked)
+          : ttPulledFrom(cooked);
       log('renderer: pulled passes from $cooked');
     }
     return RenderHost._(

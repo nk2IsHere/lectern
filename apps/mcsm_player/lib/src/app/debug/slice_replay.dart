@@ -30,11 +30,9 @@ Future<void> runPlanReplay(
   if (FramePrograms.loaded == null && !kDebugMode) {
     await FramePrograms.load(rootBundle.load, rootBundle.loadString);
   }
-  // S1's programs are cooked into the slice's `cooked/` (plan_maker.dart).
+  // Both seasons' plain programs are in the slice's `shaders/`.
   final index =
-      ShaderIndex.load(slice) ??
-      ShaderIndex.load('$slice/cooked') ??
-      (throw StateError('$slice has no shaders/'));
+      ShaderIndex.load(slice) ?? (throw StateError('$slice has no shaders/'));
   final runner = FrameRunner(Assets(slice, index), sliceShaders);
   // MCSM_PULLED=<cooked dir>: the G-buffer pass in our renderer's pulled
   // form (the own-renderer design, R0), its targets to `ours_pulled/`

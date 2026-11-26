@@ -75,11 +75,7 @@ enum PlanKind {
       sliceSeasonName(slice) == 's2' ? exePasses : ttEffects;
 
   /// The shaders the runner draws [slice] with; null when it has none.
-  ShaderIndex? shadersOf(String slice) => switch (this) {
-    exePasses => ShaderIndex.load(slice),
-    // In `shaders/` as S2's; in `cooked/` of an episode cooked before that.
-    ttEffects => ShaderIndex.load(slice) ?? ShaderIndex.load('$slice/cooked'),
-  };
+  ShaderIndex? shadersOf(String slice) => ShaderIndex.load(slice);
 
   /// What the slice lacks when [shadersOf] finds nothing.
   String get missing => switch (this) {

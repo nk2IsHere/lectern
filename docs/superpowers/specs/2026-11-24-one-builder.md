@@ -168,8 +168,10 @@ name is a season's.
   layout, moving an episode's cooked scenes up as they are (the treehouse's programs in 10 s), and the player reads it
   and the old one, its builder chosen by the manifest's season (an S1 episode now has `shaders/` too); the programs
   our set replaced (S1's text, particle and upscale programs, the particles' plain vertex stage) go from the cook.
-  D1 identical on the treehouse in both layouts. Then the S1 episodes are cooked into it, then the old layout's
-  reading goes.
+  D1 identical on the treehouse in both layouts. Then the nine S1 episodes were cooked into it at f404ea0d (their
+  scenes moved, their programs cooked again, eight minutes in all) and the old layout's reading went: both seasons
+  find their cooked cache with `pulledDir` and their plain programs in `shaders/`. D1 and Ep101's town fair
+  pixel-identical on the live folder. Done.
 
 ### E. Skinning in one dispatch
 
@@ -219,6 +221,8 @@ Not checked yet (each step's checks list what was; these were left out and are o
 - S1 at a render scale with B3 alone: the town fair at 70 % was compared with B2's camera change in it.
 - `glow_over` in the player: no player capture reached a frame with it (the headless session at the town fair's 10 s
   has it and nine UI meshes, the player at the same time neither); it was checked by the plan replay only.
+- D2's new layout on the S1 episodes past Ep101 and the treehouse: the other seven were cooked by the same
+  command, not played or captured.
 - B2's camera beyond D1: S1's render-texture cameras (the End mansion's split screen) and the stage duplicates' depth
   offset were not captured on their own.
 

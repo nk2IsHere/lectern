@@ -73,12 +73,10 @@ class TtFrameBuilder {
   /// The slice directory (meshes and textures).
   final String slice;
 
-  /// The slice's plain programs, which the frame context holds (the one
-  /// builder's spec, fold 2): in its `shaders/` as S2's, or in `cooked/` of
-  /// an episode cooked before that.
+  /// The slice's plain programs in its `shaders/`, which the frame context
+  /// holds (the one builder's spec, fold 2).
   late final ShaderIndex index =
       ShaderIndex.load(slice) ??
-      ShaderIndex.load('$slice/cooked') ??
       (throw StateError('no cooked programs in $slice'));
 
   /// The context the frame being built goes into: its targets, passes and

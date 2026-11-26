@@ -644,32 +644,7 @@ final ttPulledLayout = PulledLayout(
   frustumPlanes: frustumPlanes,
 );
 
-/// S1's pulled data in [slice] (`mcsm cook <slice> --programs`), when its
-/// programs are compiled and every scene is of [cookVersion]; null otherwise
-/// or with `MCSM_PULLED=off`. Its cache is `cooked/` as S2's is, its plain
-/// programs in `shaders/` ([pulledDir]); an episode cooked before that has
-/// it in `cooked/pulled/`.
-String? ttPulledDir(String slice) {
-  final env = Platform.environment;
-  if ((env['PRISMARINE_PULLED'] ?? env['MCSM_PULLED']) == 'off') return null;
-  if (Directory('$slice/shaders').existsSync()) return pulledDir(slice);
-  final dir = Directory('$slice/cooked/pulled');
-  if (!Directory('${dir.path}/shaders/bundle').existsSync()) return null;
-  var scenes = 0;
-  for (final d in dir.listSync().whereType<Directory>()) {
-    final f = File('${d.path}/cooked.json');
-    if (!f.existsSync()) continue;
-    // The cook writes the version first; only the head is read.
-    final r = f.openSync();
-    final head = String.fromCharCodes(r.readSync(32));
-    r.closeSync();
-    if (!head.startsWith('{"version":$cookVersion,')) return null;
-    scenes++;
-  }
-  return scenes == 0 ? null : dir.path;
-}
-
-/// S1's pulled passes over [root] ([ttPulledDir]).
+/// S1's pulled passes over its cooked cache [root] (`pulledDir`).
 Pulled ttPulledFrom(String root) => Pulled(
   root,
   Assets(

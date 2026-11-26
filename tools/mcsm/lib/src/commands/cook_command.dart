@@ -112,11 +112,8 @@ class CookCommand extends Command<int> {
     final s1 = _season(slice) == 's1';
     // Both seasons' layout: the plain programs in the episode's `shaders/`,
     // the pulled programs in `<dest>/shaders` and each scene's pools and
-    // arrays in `<dest>/<scene>`. S1's were cooked into `<dest>/pulled/`
-    // before: those scenes move up as they are (fresh, not cooked again),
-    // and the rest of that root goes.
+    // arrays in `<dest>/<scene>`.
     final pulledRoot = dest;
-    if (s1 && argResults!['programs'] == true) _moveOldScenes(dest);
     if (argResults!['programs'] == true && s1) {
       final t = Stopwatch()..start();
       final impellerc = mcsmImpellerc();
@@ -230,21 +227,6 @@ class CookCommand extends Command<int> {
     }
     return 0;
   }
-}
-
-/// S1's scenes cooked into `<dest>/pulled/<scene>` moved to `<dest>/<scene>`
-/// (one not there yet), then the rest of `<dest>/pulled` (its programs, which
-/// the cook writes again) removed.
-void _moveOldScenes(String dest) {
-  final old = Directory('$dest/pulled');
-  if (!old.existsSync()) return;
-  for (final d in old.listSync().whereType<Directory>()) {
-    final name = d.uri.pathSegments.where((p) => p.isNotEmpty).last;
-    if (!File('${d.path}/cooked.json').existsSync()) continue;
-    if (Directory('$dest/$name').existsSync()) continue;
-    d.renameSync('$dest/$name');
-  }
-  old.deleteSync(recursive: true);
 }
 
 /// The slice's season (`s1`, `s2`) from its manifest.
