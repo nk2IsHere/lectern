@@ -79,7 +79,7 @@ extension _TtShadowPlan on TtFrameBuilder {
   List<PassPlan> _shadowPasses(
     List<_ShadowAgent> agents,
     LookFrame frame,
-    TtCamera camera,
+    MirroredCamera camera,
     Map<String, TargetSpec> targets,
   ) {
     final keep = _shadowScratch;

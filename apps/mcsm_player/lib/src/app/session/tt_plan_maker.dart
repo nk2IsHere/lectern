@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
@@ -59,7 +60,9 @@ class TtPlanMaker implements PlanMaker {
       screenQuadsOf: () => view.screenQuads,
       cursorOf: () => gameCursorOf(view),
     )..particleEmitters = particles;
-    return TtPlanMaker._(view, slice, TtFrameBuilder(slice), source, particles);
+    // Our own programs load in a release build (RenderHost).
+    final builder = TtFrameBuilder(slice)..ownPrograms = !kDebugMode;
+    return TtPlanMaker._(view, slice, builder, source, particles);
   }
 
   final GameView view;

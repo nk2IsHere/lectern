@@ -79,7 +79,7 @@ extension _TtPostPlan on TtFrameBuilder {
     LookFrame frame,
     List<_GlowSet> sets,
     Map<String, TargetSpec> targets,
-    TtCamera camera,
+    MirroredCamera camera,
     String cameraAgent,
     double far,
     GamePrefs? prefs, {
@@ -256,7 +256,7 @@ extension _TtPostPlan on TtFrameBuilder {
     bool carry,
     bool prepass,
     // The camera when the alpha-path sets draw in their own MAX pass.
-    TtCamera? overCamera,
+    MirroredCamera? overCamera,
   ) {
     int at(int v) => v < 1 ? 1 : v;
     final w = width, h = height;
@@ -474,7 +474,7 @@ extension _TtPostPlan on TtFrameBuilder {
   RenderPassPlan _linearDepth(
     List<_GlowSet> sets,
     Map<String, TargetSpec> targets,
-    TtCamera camera,
+    MirroredCamera camera,
     double far,
   ) {
     targets[_n('linear_depth')] = TargetSpec(width, height, 'R32_FLOAT');
@@ -767,7 +767,7 @@ extension _TtPostPlan on TtFrameBuilder {
   /// two g, not their screen sum.
   RenderPassPlan _glowOver(
     List<_GlowSet> sets,
-    TtCamera camera,
+    MirroredCamera camera,
     Map<String, TargetSpec> targets,
   ) {
     targets

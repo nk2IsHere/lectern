@@ -565,18 +565,21 @@ class FrameBuilder {
   /// ordered here, for a runner that draws them in pulled form.
   bool rows = false;
 
+  /// Whether the runner has our own programs (the app's program set: a
+  /// release build's; a debug build runs Flutter's own engine, which
+  /// cannot parse them). Without them a render scale keeps the view's size.
+  bool ownPrograms = true;
+
   /// The 3D view's size in the back buffer; its passes up to SMAA work at
   /// [workSize] of it.
   int width, height;
 
   /// The size the 3D view of a frame with [prefs] is worked out at: the
-  /// view's at the prefs' render scale, which our own pass then scales up
-  /// to the view (post_passes.dart); the view's own in a slice cut before
-  /// that pass.
+  /// view's at the prefs' render scale, which our upscale program then
+  /// scales up to the view (post_passes.dart); the view's own without our
+  /// programs.
   (int, int) workSize(RenderPrefs prefs) {
-    if (prefs.renderScale >= RenderPrefs.renderScaleFull ||
-        !index.shaders.containsKey(upscaleRowsShader) ||
-        !index.shaders.containsKey(upscaleColumnsShader)) {
+    if (prefs.renderScale >= RenderPrefs.renderScaleFull || !ownPrograms) {
       return _viewSize(width, height);
     }
     return _workSize(prefs.scaled(width), prefs.scaled(height));

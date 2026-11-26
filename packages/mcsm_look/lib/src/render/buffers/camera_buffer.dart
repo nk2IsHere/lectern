@@ -159,13 +159,35 @@ List<double> projectionMatrix(CameraBufferView v) {
 final _po = Float64List(16);
 
 /// [projectionMatrix] written into [out] (zeros elsewhere).
-void projectionMatrixInto(CameraBufferView v, Float64List out) {
-  final t = ucrt.tanf(_f(_f(v.fovY) * 0.5));
-  final yScale = _f(1 / t), xScale = _f(yScale / _f(v.aspect));
-  final n = _f(v.near), f = _f(v.far);
+void projectionMatrixInto(CameraBufferView v, Float64List out) =>
+    perspectiveInto(
+      v.fovY,
+      v.aspect,
+      v.near,
+      v.far,
+      out,
+      reversedDepth: v.reversedDepth,
+    );
+
+/// Direct3D's right-handed perspective (row vectors) with a vertical angle
+/// of [fovY] radians, [aspect], clip planes [near] and [far], depth 0 to 1
+/// from the near plane, or from the far one with [reversedDepth]; in the
+/// exe's float steps, written into [out] (zeros elsewhere). Both seasons'
+/// cameras (S1's mirrored, mirrored_camera.dart).
+void perspectiveInto(
+  double fovY,
+  double aspect,
+  double near,
+  double far,
+  Float64List out, {
+  bool reversedDepth = true,
+}) {
+  final t = ucrt.tanf(_f(_f(fovY) * 0.5));
+  final yScale = _f(1 / t), xScale = _f(yScale / _f(aspect));
+  final n = _f(near), f = _f(far);
   final range = _f(f - n);
-  final a = v.reversedDepth ? _f(n / range) : _f(f / _f(n - f));
-  final b = v.reversedDepth ? _f(_f(f * n) / range) : _f(_f(f * n) / _f(n - f));
+  final a = reversedDepth ? _f(n / range) : _f(f / _f(n - f));
+  final b = reversedDepth ? _f(_f(f * n) / range) : _f(_f(f * n) / _f(n - f));
   out
     ..fillRange(0, 16, 0)
     ..[0] = xScale

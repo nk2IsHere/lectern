@@ -30,7 +30,7 @@ extension _TtOutlinePlan on TtFrameBuilder {
     required LookFrame frame,
     required double exposure,
     required Vector4 plane,
-    required TtCamera camera,
+    required MirroredCamera camera,
   }) {
     final b = outlineBuffer(
       tt.outline,

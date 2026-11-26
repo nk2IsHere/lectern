@@ -12,7 +12,7 @@ extension _TtTextPlan on TtFrameBuilder {
   /// The texts' draws with their sort keys.
   List<(double, DrawPlan)> _textDraws(
     FrameSource source,
-    TtCamera camera,
+    MirroredCamera camera,
     Uint8List frameInfo,
     double exposure,
   ) {
@@ -219,7 +219,7 @@ extension _TtTextPlan on TtFrameBuilder {
   Matrix4? _textModel(
     SceneAgent a,
     Text2Params p,
-    TtCamera camera,
+    MirroredCamera camera,
     bool screen,
   ) {
     final off = p.anchorOffset(a.keys);

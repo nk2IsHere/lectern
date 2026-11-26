@@ -39,11 +39,12 @@ import '../shader_index.dart';
 import '../texture_file.dart';
 import 'frame_context.dart';
 import 'frame_slots.dart';
+import 'mirrored_camera.dart';
 import 'screen_keep.dart';
 import 'screen_quads.dart';
 import 'sprite_draws.dart';
-import 'tt_camera.dart';
 import 'ui_cursor.dart' show cursorRect;
+import 'upscale_pass.dart' show upscaleDraws;
 
 part 'tt_agent_draws.dart';
 part 'tt_duplicates.dart';
@@ -95,12 +96,10 @@ class TtFrameBuilder {
   /// scale ("Render - Scale", over the game's prefs' own value).
   RenderPrefs prefs = const RenderPrefs();
 
-  /// S1's scaling pass among the slice's cooked programs.
-  static const upscaleProgram = 'S1/TtUpscaleFragment.frag';
-
-  /// Whether the slice's cook has [upscaleProgram] (one from before it
-  /// draws at the view's size whatever the render scale).
-  late final bool _hasUpscale = _cooked('TtUpscaleFragment.frag');
+  /// Whether the runner has our own programs (the app's program set: a
+  /// release build's; a debug build runs Flutter's own engine, which
+  /// cannot parse them). Without them a render scale keeps the view's size.
+  bool ownPrograms = true;
 
   /// Whether the slice's cook has the glow mask's MAX programs
   /// (tt_post_plan.dart `_glowOver`; one from before blends its alpha-path
@@ -463,14 +462,14 @@ class TtFrameBuilder {
     // The lights are placed: an object whose lights, place and look hold
     // keeps last frame's solved lighting (LookFrame.solve's cache).
     if (rtt == null) frame.beginSolve();
-    final TtCamera camera;
+    final MirroredCamera camera;
     if (rtt != null) {
       camera = _rttCamera(rtt, frame, agents);
     } else {
       final camAgent = agents[cam.agent.toLowerCase()];
-      final world = camAgent?.world ?? _compose(cam.position, cam.rotation);
-      camera = TtCamera(
-        world,
+      camera = MirroredCamera(
+        camAgent?.rotation ?? cam.rotation,
+        camAgent?.position ?? cam.position,
         fovDegrees: cam.fovDegrees,
         near: cam.near,
         far: cam.far,
@@ -660,7 +659,7 @@ class TtFrameBuilder {
     SceneAgent a,
     List<String> palette,
     List<Matrix4>? inverseBinds,
-    TtCamera camera,
+    MirroredCamera camera,
     Uint8List materialParams,
   ) {
     final rows = a.joints?.call(palette);
@@ -745,7 +744,7 @@ class TtFrameBuilder {
       joint
         ..multiply(posed)
         ..multiply(bind);
-      // F·M·F (TtCamera.mirrored): row 2 and column 2 negated.
+      // F·M·F (MirroredCamera.mirrored): row 2 and column 2 negated.
       final e = joint.storage;
       for (var i = 0; i < 16; i++) {
         final r = i % 4, c = i ~/ 4;
@@ -808,7 +807,7 @@ class TtFrameBuilder {
     Vector3 scale,
     String agent,
     LookFrame frame,
-    TtCamera camera,
+    MirroredCamera camera,
   ) {
     final p = world.getTranslation();
     final r = world.getRotation();
@@ -894,7 +893,7 @@ class TtFrameBuilder {
 
   static final _files = <String, FileTexture>{};
 
-  static Uint8List _frameInfo(TtCamera c) {
+  static Uint8List _frameInfo(MirroredCamera c) {
     final b = Float32List(28);
     b.setAll(0, c.transform.storage);
     b[16] = c.position.x;
@@ -916,15 +915,6 @@ class TtFrameBuilder {
     w[1] * s.x + w[5] * s.y + w[9] * s.z + w[13],
     w[2] * s.x + w[6] * s.y + w[10] * s.z + w[14],
   );
-
-  static Float32List _compose(List<double> p, List<double> q) =>
-      Float32List.fromList(
-        Matrix4.compose(
-          Vector3(p[0], p[1], p[2]),
-          Quaternion(q[0], q[1], q[2], q[3]),
-          Vector3.all(1),
-        ).storage,
-      );
 }
 
 /// An agent palette's JointInfo blocks, three in turn, and what made the

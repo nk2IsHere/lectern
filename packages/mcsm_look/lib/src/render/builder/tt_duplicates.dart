@@ -88,7 +88,7 @@ extension _TtDuplicates on TtFrameBuilder {
   /// each clip z moved by [level] × [_duplicateStep] × w, so depth grows by
   /// that much everywhere and nothing else of the draw changes. One role
   /// per view and level, its bytes set once a view.
-  Uint8List _duplicateInfo(int level, TtCamera camera) {
+  Uint8List _duplicateInfo(int level, MirroredCamera camera) {
     if (_duplicateInfos[level] case final b?) return b;
     final b = Float32List(28);
     final m = camera.transform.storage;

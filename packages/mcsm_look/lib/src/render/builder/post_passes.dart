@@ -227,10 +227,7 @@ void addPost(BuildFrame f) {
   // here, after its anti-aliasing: the UI scenes draw at the view's own
   // pixels, over a depth of that size.
   if (scaled) {
-    OwnUpscale.of(
-      f.index,
-      d.program('FX_FinalResolve'),
-    )!.draw(d, resolved, h, b.width, b.height);
+    OwnUpscale.draw(f, d, resolved, h, b.width, b.height);
     resolved = OwnUpscale.target;
   }
   addUiViews(f, resolved, depth: scaled ? OwnUpscale.depth : TargetNames.depth);

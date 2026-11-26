@@ -81,9 +81,20 @@ name is a season's.
 
 - **B1, targets.** In C: S1 already declares its targets into the shared frame context; only `FrameContext.target`'s
   check differs.
-- **B2, the camera block.** `tt_camera.dart` into one camera block maker with each exe's layout as data (S1's
-  `FrameInfo` carries a depth offset per draw; S2's camera buffer view does not).
-- **B3, render scale.** S1's `@w` targets and `TtUpscaleFragment` through `upscale_pass.dart`.
+- **B2, the camera.** Done (2026-11-26). Both seasons' cameras are the exe camera maths of `camera_buffer.dart`
+  (`viewMatrixOf`, `perspectiveInto`) from the camera agent's rotation and position; each exe's block keeps its own
+  layout (S2's BufferCamera, S1's FrameInfo and ViewInfo). S1's camera (`MirroredCamera`, which replaces `tt_camera`'s
+  flutter_scene arithmetic) is that maths in S1's mirrored frame: its depth not reversed, its z column negated, so a
+  mirrored point's clip position is the exe camera's. Its numbers agree with the old camera's to float rounding, which
+  moves D1's polygon edges by single pixels (a few hundred to a few thousand a frame); a new D1 reference is the
+  owner's to approve.
+- **B3, render scale.** Done (2026-11-26). Both seasons scale through our upscale programs
+  (`shaders/frame/Frame/upscale_rows.frag` and `upscale_columns.frag` over one body and the screen quad's vertex
+  stage, `upscaleDraws`), with S2's filter arithmetic in its order; S1's `@w` targets stay its own. Without our
+  programs (a debug build) a render scale keeps the view's size (`ownPrograms`, set by the plan makers). S2's set A1
+  at 70 % moves by one or two levels in about 700 scattered pixels a frame: the live S2 was cooked on Linux, whose
+  Metal programs are source the Mac compiles on load, while our set is compiled ahead; the two compiles round a last
+  bit apart. At 100 % the set is pixel-identical.
 - **B4, screen overlays.** Done (2026-11-26) with P1: both seasons' overlays and S2's cursor draw `screenQuadDraw`,
   premultiplied for GameApp.exe's layers, straight for Minecraft2.exe's back buffer; D1, S1's save indicator and the
   treasure room's set A1 (its cursor and overlays) are pixel-identical to before.
@@ -125,6 +136,8 @@ name is a season's.
 - **D1.** The plain mesh path goes: `tt_meshes.dart`'s packing, `tt_glb.dart`, the PNG and texture uploads of S1's
   meshes, the plain mesh programs, `MCSM_PULLED=off`. First the passes that still draw meshes plainly pull too: the
   glow mask's `MaskFragment.frag`, the `glow_over` pass and the UI scenes' main passes (the census, M1).
+- The cooks drop the programs our set replaced: S2's slices' `mcsm/upscale_rows` and `mcsm/upscale_columns`, S1's
+  `TtUpscaleFragment`, `TtText*` and `TtParticle*` (left in place until then, so no episode goes stale for them).
 - **D2.** S1's cooked layout becomes S2's: scenes in `cooked/<scene>`, the pulled programs in `cooked/shaders`, the
   plain programs (particles, text, post, UI) in the episode's `shaders/`, so a debug build (Flutter's own engine,
   which cannot parse pulled bundles) still parses what it loads. The S1 episodes are cooked again.
@@ -172,8 +185,11 @@ Not checked yet (each step's checks list what was; these were left out and are o
 - The release replay's allocation per frame for B4–B7 (the allocation lint only).
 - Our program set's Vulkan form: cooked by the player's Linux and Windows builds, drawn only on Metal so far.
 - S1's cursor beyond D1's frames 19 and 21 (a moving mouse, the hover cursors) against the exe.
-- A debug build loads no program of the set: its texts, particles, overlays and cursor do not draw (the integration
-  tests check keys and timing).
+- A debug build loads no program of the set: its texts, particles, overlays and cursor do not draw, and a render
+  scale keeps the view's size (the integration tests check keys and timing).
+- S1 at a render scale with B3 alone: the town fair at 70 % was compared with B2's camera change in it.
+- B2's camera beyond D1: S1's render-texture cameras (the End mansion's split screen) and the stage duplicates' depth
+  offset were not captured on their own.
 
 - B9's sort. S1 sorts by render layer, view depth and set; S2's `mesh_order.dart` by its keys. The census (M1)
   shows whether one sort with season keys reproduces both orders exactly; S1's depth test (less-or-equal, last draw

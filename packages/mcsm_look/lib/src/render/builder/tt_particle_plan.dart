@@ -9,7 +9,7 @@ part of 'tt_frame_builder.dart';
 extension _TtParticlePlan on TtFrameBuilder {
   List<DrawPlan> _particleDraws(
     FrameSource source,
-    TtCamera camera,
+    MirroredCamera camera,
     Uint8List frameInfo,
     double exposure,
   ) {

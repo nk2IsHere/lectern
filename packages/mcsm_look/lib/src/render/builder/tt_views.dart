@@ -146,7 +146,7 @@ extension _TtViews on TtFrameBuilder {
       {'mVal': final num n} => n.toInt(),
       _ => RenderPrefs.renderScaleFull,
     };
-    if (percent >= RenderPrefs.renderScaleFull || !_hasUpscale) {
+    if (percent >= RenderPrefs.renderScaleFull || !ownPrograms) {
       return RenderPrefs.renderScaleFull;
     }
     return percent < RenderPrefs.renderScaleLeast
@@ -155,48 +155,26 @@ extension _TtViews on TtFrameBuilder {
   }
 
   /// The 3D scenes' back buffer ([scene], [from]'s size) scaled up
-  /// into the frame's, of the view's size: S1's scaling pass
-  /// (mcsm_look_scene shaders/tt_upscale.frag) along the rows, then along
-  /// the columns.
+  /// into the frame's, of the view's size, through our upscale program
+  /// (upscale_pass.dart) along the rows, then along the columns.
   List<PassPlan> _upscalePasses(
     Map<String, TargetSpec> targets,
     String scene,
     (int, int) from,
   ) {
     const rows = 'upscale_rows', format = 'R8G8B8A8_UNORM';
-    final wide = targets[rows] = TargetSpec(width, from.$2, format);
-    final full = targets['backbuffer'] = TargetSpec(width, height, format);
-    DrawPlan pass(String input, TargetSpec target, double x, double y) =>
-        _fullscreen(
-          'upscale',
-          TtFrameBuilder.upscaleProgram,
-          target,
-          StageResources(
-            blocks: {
-              'UpscaleInfo': Float32List.fromList([
-                x,
-                y,
-                x * from.$1 / width + y * from.$2 / height,
-                0,
-              ]).buffer.asUint8List(),
-            },
-            textures: {'input_color': _tex(input)},
-            samplers: {0: _TtPostPlan._pointClamp},
-          ),
-        );
+    targets[rows] = TargetSpec(width, from.$2, format);
+    targets['backbuffer'] = TargetSpec(width, height, format);
+    final (wide, full) = upscaleDraws(
+      _tex(scene),
+      _tex(rows),
+      from.$2,
+      width,
+      height,
+    );
     return [
-      _pass(
-        'upscale rows',
-        [const Attachment(rows)],
-        null,
-        [pass(scene, wide, 1, 0)],
-      ),
-      _pass(
-        'upscale columns',
-        [const Attachment('backbuffer')],
-        null,
-        [pass(rows, full, 0, 1)],
-      ),
+      _pass('upscale rows', [const Attachment(rows)], null, [wide]),
+      _pass('upscale columns', [const Attachment('backbuffer')], null, [full]),
     ];
   }
 

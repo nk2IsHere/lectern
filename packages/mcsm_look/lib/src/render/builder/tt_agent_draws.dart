@@ -12,14 +12,14 @@ extension _TtAgentDraws on TtFrameBuilder {
     Vector4 plane,
     Uint8List frameInfo,
     Uint8List viewInfo,
-    TtCamera camera,
+    MirroredCamera camera,
     List<DrawPlan> out,
     List<(double, DrawPlan)> translucent,
     List<_ShadowAgent> shadowAgents,
     List<_GlowSet> glowSets,
   ) {
     final look = frame.agent(a.name);
-    final world = TtCamera.mirrored(a.world);
+    final world = MirroredCamera.mirrored(a.world);
     final scale = renderScale(frame.valueOf, a.name);
     final objectMatrix = scale.x == 1 && scale.y == 1 && scale.z == 1
         ? world
@@ -689,7 +689,7 @@ extension _TtSetDraws on TtFrameBuilder {
   }
 
   /// The view's skinned FrameInfo role, made once a view and frame.
-  Uint8List _skinnedInfoOf(TtCamera camera) {
+  Uint8List _skinnedInfoOf(MirroredCamera camera) {
     final had = _skinnedInfo;
     if (had != null) return had;
     // alloc: once per view and frame, the camera's block

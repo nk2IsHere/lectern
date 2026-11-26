@@ -272,7 +272,7 @@ extension _TtRenderTextures on TtFrameBuilder {
 
   /// [t]'s camera at the view's size: its agent's world, `Field of View` ×
   /// `Field of View Scale` and clip planes.
-  TtCamera _rttCamera(
+  MirroredCamera _rttCamera(
     _RenderTexture t,
     LookFrame frame,
     Map<String, SceneAgent> agents,
@@ -282,8 +282,10 @@ extension _TtRenderTextures on TtFrameBuilder {
       final num n => n.toDouble(),
       _ => d,
     };
-    return TtCamera(
-      agents[t.viewLower]!.world,
+    final agent = agents[t.viewLower]!;
+    return MirroredCamera(
+      agent.rotation,
+      agent.position,
       fovDegrees: read('Field of View', 60) * read('Field of View Scale', 1),
       near: read('Clip Plane - Near', 0.25),
       far: read('Clip Plane - Far', 600),
