@@ -160,6 +160,21 @@ of work. G1 is a project of its own.
 
 ## Open
 
+Not checked yet (each step's checks list what was; these were left out and are owed):
+
+- S1's additive particles (B7): no capture holds one. All 69 of S1's sprites blend normally and no emitter key seen
+  overrides it; the alpha-zero path is the checked path's arithmetic with the alpha then written 0.
+- S2's plan digests (`route_plan --digests`, the treasure room's route and Ep201's) and S1's (`tt_route_plan`, D1's
+  route) for B4–B7: the steps were checked by captures (D1, the town fair, the treasure room's set A1), not digests.
+- S2's texts past the treasure room after B6's anchor change: no longer changing the key's own vector moves a text
+  only where a source hands its Text Offset or Extents as a Vector3 object; Ep201's subtitles and choice labels were
+  not captured.
+- The release replay's allocation per frame for B4–B7 (the allocation lint only).
+- Our program set's Vulkan form: cooked by the player's Linux and Windows builds, drawn only on Metal so far.
+- S1's cursor beyond D1's frames 19 and 21 (a moving mouse, the hover cursors) against the exe.
+- A debug build loads no program of the set: its texts, particles, overlays and cursor do not draw (the integration
+  tests check keys and timing).
+
 - B9's sort. S1 sorts by render layer, view depth and set; S2's `mesh_order.dart` by its keys. The census (M1)
   shows whether one sort with season keys reproduces both orders exactly; S1's depth test (less-or-equal, last draw
   wins a tie) makes its order part of the picture.

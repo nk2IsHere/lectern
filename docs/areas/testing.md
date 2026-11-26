@@ -112,4 +112,5 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - CI (macOS, Linux, Windows builds, cross-arch checksums, Miri) is paused; re-enable it only on the owner's word.
 - New-game corpus routes stop where the driver loops (Ep101 Wilderness, Ep103 TheEndMansionLab, Ep104 FarlandsMaze).
 - The player doesn't replay a probe route's `probe` lines yet.
+- The autopilot stalls in three places, diagnosed and not fixed: Ep102's amulet search (it needs a camera pan), Ep108's spleef minigame and Ep201's Beacon Town free walk.
 - The code-check baselines go down with the restructure's code phases: one formatting commit (`analyze.dart --apply-format`, proven layout by same_code), `dart fix --apply` per package for the fixable lints, then splits and comment cleanup per package group; exe addresses fail outright once phase 5 has cleaned them.

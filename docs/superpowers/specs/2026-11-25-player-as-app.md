@@ -82,8 +82,9 @@ game, and after a slicer change remakes only the stale episodes.
    - Linux makes Metal bundles as source (no Metal compiler), the Mac as compiled libraries; both draw on a Mac.
    With those, S1 made whole from the installs on Linux (14.6 GB in the season, 2.5 GB in its episodes) held every
    file each episode reads as the Mac's, but the views, the symbols drawn from them, the asset lists naming the views
-   and the bundles. The Vulkan bundles' contents are byte-identical. The rest of the check (a run with the JDK, S2,
-   the player started) follows the fixes' landing.
+   and the bundles. The Vulkan bundles' contents are byte-identical. The second run (`fresh2`, with the JDK, main at
+   82aebd51) was started 2026-11-26; its comparison with the Mac's folder (S2, the views, the player started) is not
+   done yet. It predates our program set (P1), so the set's Linux cook is not in it.
 
 ## Checks
 
