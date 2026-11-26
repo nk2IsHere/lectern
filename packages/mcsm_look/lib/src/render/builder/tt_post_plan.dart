@@ -416,6 +416,7 @@ extension _TtPostPlan on TtFrameBuilder {
         'smaa_edges',
         // alloc: S1's post passes are made each frame (kept draws after)
         [
+          // alloc: as above
           Attachment(_n('smaa_edges'), clear: const [0, 0, 0, 0]),
         ],
         null,
@@ -601,7 +602,10 @@ extension _TtPostPlan on TtFrameBuilder {
       _pass(
         'dof_full',
         // alloc: S1's post passes are made each frame (kept draws after)
-        [Attachment(_n('dof_full'))],
+        [
+          // alloc: as above
+          Attachment(_n('dof_full')),
+        ],
         null,
         // alloc: as above
         [

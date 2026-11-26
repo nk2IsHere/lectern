@@ -197,8 +197,10 @@ name is a season's.
   not built. The depth of field's prepare is one program too (2026-11-26, `shaders/frame/Frame/dof_prepare.frag` over
   `fullScreenDraw`): the circle of confusion from the view depth against the four planes, the depth decoded per season
   (GameApp.exe's planar view depth, Minecraft2.exe's linear depth over its clip range), Minecraft2.exe's transparent
-  layer merged in; D1, the town fair and the set A1 pixel-identical. Then SMAA's edges; the blurs, composites, weights
-  and blend stay per season (two versions of the exe's).
+  layer merged in; D1, the town fair and the set A1 pixel-identical. SMAA's edge detection likewise
+  (`shaders/frame/Frame/smaa_edges.frag`, the 2.7 form both exes run, its offsets worked out in the pixel stage);
+  pixel-identical in all three. The blurs, composites, weights and blend stay per season (two versions of the
+  exe's).
 
 ### G. Afterwards (not the merge itself)
 
