@@ -159,6 +159,18 @@ class DofParams {
   /// scales (nearScale, farScale, maxCoc, invNearBlurRadius),
   /// mix (nearMax, farMax, farRadiusRescale, coverageBoost),
   /// steps (resolutionFraction, farResolutionFraction, 0, 0).
+  /// The `FrameDofPrepare` block of our prepare program
+  /// (dof_prepare.frag) for GameApp.exe: its planes and scales, the depth
+  /// as the planar view depth it is, the colour clamped (display-encoded).
+  Float32List framePrepare() =>
+      // alloc: S1's prepare block, made with its post passes each frame
+      Float32List.fromList([
+        nearBlurryPlaneZ, nearSharpPlaneZ, farSharpPlaneZ, farBlurryPlaneZ, //
+        nearScale, farScale, 0, 0, //
+        1, 0, 0, 0, //
+        1, 1, 0, 0,
+      ]);
+
   Float32List uniforms() => Float32List.fromList([
     nearBlurryPlaneZ, nearSharpPlaneZ, farSharpPlaneZ, farBlurryPlaneZ, //
     nearScale, farScale, maxCocRadiusPixels, invNearBlurRadiusPixels, //

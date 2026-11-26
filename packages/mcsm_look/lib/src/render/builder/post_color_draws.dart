@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 import '../constant_block.dart' show BufferMember;
-import 'frame_context.dart';
 import 'screen_quads.dart';
 
 /// The colour grading program of our own programs (the one-builder plan,
@@ -34,41 +33,25 @@ DrawPlan postColorDraw({
   TextureRef? radialInput,
   Map<int, SamplerState>? samplers,
 }) {
-  final w = width.toDouble(), h = height.toDouble();
-  // alloc: as above
-  final quad = Float32List.fromList([
-    0, 0, w, h, //
-    0, 0, 1, 1,
-    1, 1, 1, 1,
-    w, h, 0, 0,
-  ]).buffer.asUint8List();
-  return DrawPlan(
+  return fullScreenDraw(
     label: label,
-    vertex: ScreenQuadProgram.vertex,
     pixel: PostColorProgram.pixel,
-    geometry: const ScreenGeometry(4),
-    state: screenState,
     // alloc: as above
-    viewport: [0, 0, w, h, 0, 1],
+    blocks: {'FramePost': post},
     // alloc: as above
-    vertexResources: StageResources(blocks: {'FrameQuad': quad}),
-    // alloc: as above
-    pixelResources: StageResources(
-      // alloc: as above
-      blocks: {'FramePost': post},
-      // alloc: as above
-      textures: {
-        'source': source,
-        'dofStored': dofStored ?? source,
-        'dofFar': dofFar ?? source,
-        'dofNear': dofNear ?? source,
-        'radialInput': radialInput ?? source,
-      },
-      samplers:
-          samplers ??
-          // alloc: as above
-          {0: sampler, 1: sampler, 2: sampler, 3: sampler, 4: sampler},
-    ),
+    textures: {
+      'source': source,
+      'dofStored': dofStored ?? source,
+      'dofFar': dofFar ?? source,
+      'dofNear': dofNear ?? source,
+      'radialInput': radialInput ?? source,
+    },
+    samplers:
+        samplers ??
+        // alloc: as above
+        {0: sampler, 1: sampler, 2: sampler, 3: sampler, 4: sampler},
+    width: width,
+    height: height,
   );
 }
 

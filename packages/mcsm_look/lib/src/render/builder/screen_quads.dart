@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import 'frame_context.dart' show screenState;
+
 /// The screen quad of our own programs (the one-builder plan, step P:
 /// `shaders/frame/Frame/quad.*` of mcsm_look_scene, shipped with the app):
 /// the quads both exes draw over their frames, the screen overlays and the
@@ -59,3 +61,51 @@ DrawPlan screenQuadDraw({
     ),
   );
 }
+
+/// A draw of our program [pixel] over the whole of a [width] × [height]
+/// target (the screen quad's vertex stage, its `uv` 0..1 from the top
+/// left), binding [blocks], [textures] and [samplers] to its pixel stage,
+/// with blending off: the full-screen passes of our own programs (the
+/// grading, the depth of field's prepare).
+// alloc: a full-screen draw while its inputs hold (the callers keep it)
+DrawPlan fullScreenDraw({
+  required String label,
+  required String pixel,
+  required Map<String, Uint8List> blocks,
+  required Map<String, TextureRef> textures,
+  required Map<int, SamplerState> samplers,
+  required int width,
+  required int height,
+}) {
+  final w = width.toDouble(), h = height.toDouble();
+  // alloc: as above
+  final quad = Float32List.fromList([
+    0, 0, w, h, //
+    0, 0, 1, 1,
+    1, 1, 1, 1,
+    w, h, 0, 0,
+  ]).buffer.asUint8List();
+  return DrawPlan(
+    label: label,
+    vertex: ScreenQuadProgram.vertex,
+    pixel: pixel,
+    geometry: const ScreenGeometry(4),
+    state: screenState,
+    // alloc: as above
+    viewport: [0, 0, w, h, 0, 1],
+    // alloc: as above
+    vertexResources: StageResources(blocks: {'FrameQuad': quad}),
+    // alloc: as above
+    pixelResources: StageResources(
+      blocks: blocks,
+      textures: textures,
+      samplers: samplers,
+    ),
+  );
+}
+
+/// The depth of field's prepare of our own programs (dof_prepare.frag).
+const dofPrepareProgram = 'Frame/dof_prepare.frag';
+
+/// SMAA's edge detection of our own programs (smaa_edges.frag).
+const smaaEdgesProgram = 'Frame/smaa_edges.frag';

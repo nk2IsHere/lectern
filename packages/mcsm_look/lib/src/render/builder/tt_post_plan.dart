@@ -411,12 +411,28 @@ extension _TtPostPlan on TtFrameBuilder {
       ],
     );
     return [
-      step(
+      // Through our edge program (smaa_edges.frag).
+      _pass(
         'smaa_edges',
-        'smaa_edges',
-        'S1/TtSmaaEdgesFragment.frag',
-        {'input_color': _tex(input)},
-        {0: _linearClamp},
+        // alloc: S1's post passes are made each frame (kept draws after)
+        [
+          Attachment(_n('smaa_edges'), clear: const [0, 0, 0, 0]),
+        ],
+        null,
+        // alloc: as above
+        [
+          fullScreenDraw(
+            label: 'smaa_edges',
+            pixel: smaaEdgesProgram,
+            // alloc: as above
+            blocks: {'FrameSmaa': info},
+            // alloc: as above
+            textures: {'source': _tex(input)},
+            samplers: const {0: _linearClamp},
+            width: width,
+            height: height,
+          ),
+        ],
       ),
       step(
         'smaa_blend',
@@ -580,13 +596,30 @@ extension _TtPostPlan on TtFrameBuilder {
     final hx = rf / t('dof_near_h').width, vy = rf / t('dof_near_v').height;
     const blurShader = 'S1/TtDofBlurFragment.frag';
     final passes = [
-      // Pass 39: colour + coc at full size (depth read at the pixel).
-      step(
+      // Pass 39: colour + coc at full size (depth read at the pixel),
+      // through our prepare program.
+      _pass(
         'dof_full',
-        'S1/TtDofPrepareFragment.frag',
-        {'input_color': _tex(input), 'input_depth': _tex('linear_depth')},
-        {'DofInfo': info},
-        point: const {'input_depth'},
+        // alloc: S1's post passes are made each frame (kept draws after)
+        [Attachment(_n('dof_full'))],
+        null,
+        // alloc: as above
+        [
+          fullScreenDraw(
+            label: 'dof_full',
+            pixel: dofPrepareProgram,
+            // alloc: as above
+            blocks: {'FrameDofPrepare': p.framePrepare().buffer.asUint8List()},
+            textures: {
+              'source': _tex(input),
+              'linearDepth': _tex('linear_depth'),
+              'layerDepth': _tex('linear_depth'),
+            },
+            samplers: const {0: _linearClamp, 1: _pointClamp, 2: _pointClamp},
+            width: t('dof_full').width,
+            height: t('dof_full').height,
+          ),
+        ],
       ),
       // Pass 41: half size.
       step('dof_half', 'S1/TtDofCopyFragment.frag', {

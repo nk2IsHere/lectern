@@ -11,6 +11,7 @@ import 'mesh_passes.dart' show alphaMeshDepth;
 import 'post_color_draws.dart';
 import 'post_draws.dart';
 import 'post_rules.dart';
+import 'screen_quads.dart';
 import 'ui_cursor.dart';
 import 'ui_passes.dart';
 import 'ui_screen_overlays.dart';
@@ -423,20 +424,16 @@ void _depthOfField(
   final fw = (w * choice.dofFraction).floor();
   final fh = (h * choice.dofFraction).floor();
   final full = d.target('dofFull', w, h, 'R16G16B16A16_FLOAT');
-  d.draw(
-    'dofPrepare',
-    d.program('FX_NewDepthOfFieldPrepareAndMerge'),
-    colors: [PostDraws.cleared(full)],
-    blocks: {'BufferCamera': f.camera, 'BufferPost': postFull},
-    textures: {
-      'Sampler_sAlphaMeshLinearDepth': switch (alphaMeshDepth(f)) {
-        final t? => PostDraws.tex(t),
-        null => _black,
-      },
-      'Sampler_sLinearDepthMap': PostDraws.tex(TargetNames.linearDepth),
-      'Sampler_sPostInput0': PostDraws.tex(colour),
-    },
-  );
+  // Through our prepare program (dof_prepare.frag), with the merge of the
+  // transparent layer and the samplers FX_NewDepthOfFieldPrepareAndMerge's
+  // records give.
+  final exe = d.program('FX_NewDepthOfFieldPrepareAndMerge');
+  if (exe != null) {
+    c
+        .renderPass('dofPrepare', [PostDraws.cleared(full)])
+        .draws
+        .add(_prepareDraw(f, d, exe, colour, postFull));
+  }
   final half = d.target('dofHalf', fw, fh, 'R16G16B16A16_FLOAT');
   d.draw(
     'dofHalf',
@@ -506,15 +503,14 @@ String _smaa(
   final w = c.width, h = c.height;
   final cam = {'BufferCamera': camFull};
   final edges = d.target('smaaEdges', w, h, 'R8G8B8A8_UNORM');
-  d.draw(
-    'smaaEdges',
-    d.program('FX_SMAA_EdgeDetect'),
-    colors: [PostDraws.cleared(edges)],
-    depth: sceneDepth,
-    blocks: cam,
-    textures: {'Sampler_sPostInput0': PostDraws.tex(graded)},
-    stencilRef: 1,
-  );
+  // Through our edge program (smaa_edges.frag), with the sampler
+  // FX_SMAA_EdgeDetect's records give.
+  if (d.program('FX_SMAA_EdgeDetect') case final exe?) {
+    c
+        .renderPass('smaaEdges', [PostDraws.cleared(edges)], depth: sceneDepth)
+        .draws
+        .add(_edgesDraw(d, exe, graded, w, h));
+  }
   final weights = d.target('smaaWeights', w, h, 'R8G8B8A8_UNORM');
   d.draw(
     'smaaWeights',
@@ -682,3 +678,138 @@ DrawPlan _makeGradeDraw(
   DrawPlan draw,
 })?
 _graded;
+
+/// The depth of field's prepare through our program over [colour]: last
+/// frame's draw while its BufferPost bytes, exposure, program and inputs
+/// are last frame's, else one made anew and kept.
+DrawPlan _prepareDraw(
+  BuildFrame f,
+  PostDraws d,
+  Program exe,
+  String colour,
+  Uint8List post,
+) {
+  final exposedAt = f.index.members[0]!['sBufferToExposedColor']!.offset;
+  // alloc: a view of the frame's camera block, for its exposure scale
+  final exposed = Float32List.sublistView(f.camera)[exposedAt];
+  final layer = alphaMeshDepth(f);
+  final m = _prepared;
+  if (m != null &&
+      identical(m.post, post) &&
+      identical(m.exe, exe) &&
+      m.exposed == exposed &&
+      m.colour == colour &&
+      m.layer == layer &&
+      m.width == f.context.width &&
+      m.height == f.context.height) {
+    f.context.screens?.giveAgain(m.draw, f.context.frameBlocks);
+    return m.draw;
+  }
+  return _makePrepareDraw(f, d, exe, colour, post, exposed, layer);
+}
+
+// alloc-cold: a prepare draw whose inputs changed.
+DrawPlan _makePrepareDraw(
+  BuildFrame f,
+  PostDraws d,
+  Program exe,
+  String colour,
+  Uint8List post,
+  double exposed,
+  String? layer,
+) {
+  final c = f.context;
+  final p = Float32List.sublistView(post);
+  final members = f.index.members[13]!;
+  double m(String name) => switch (members[name]) {
+    final b? => p[b.offset],
+    null => 0,
+  };
+  final source = PostDraws.tex(colour);
+  final depth = PostDraws.tex(TargetNames.linearDepth);
+  final TextureRef over = layer == null ? _black : PostDraws.tex(layer);
+  final block = Float32List.fromList([
+    m('sDofNearBlurryPlaneZ'), m('sDofNearSharpPlaneZ'), //
+    m('sDofFarSharpPlaneZ'), m('sDofFarBlurryPlaneZ'),
+    m('sDofNearScale'), m('sDofFarScale'), 0, 0,
+    m('sZRange'), m('sZNearClip'), m('sForceLinearDepthOffset'), 1,
+    exposed, 0, 0, 0,
+  ]).buffer.asUint8List();
+  final made = fullScreenDraw(
+    label: 'dofPrepare',
+    pixel: dofPrepareProgram,
+    blocks: {'FrameDofPrepare': block},
+    textures: {'source': source, 'linearDepth': depth, 'layerDepth': over},
+    samplers: {
+      0: d.samplerFor(exe, 'Sampler_sPostInput0', source),
+      1: d.samplerFor(exe, 'Sampler_sLinearDepthMap', depth),
+      2: d.samplerFor(exe, 'Sampler_sAlphaMeshLinearDepth', over),
+    },
+    width: c.width,
+    height: c.height,
+  );
+  final draw = c.screens?.kept('dofPrepare', 0, made, c.frameBlocks) ?? made;
+  _prepared = (
+    post: post,
+    exe: exe,
+    exposed: exposed,
+    colour: colour,
+    layer: layer,
+    width: c.width,
+    height: c.height,
+    draw: draw,
+  );
+  return draw;
+}
+
+/// The last prepare draw and what it was made from ([_prepareDraw]).
+({
+  Uint8List post,
+  Program exe,
+  double exposed,
+  String colour,
+  String? layer,
+  int width,
+  int height,
+  DrawPlan draw,
+})?
+_prepared;
+
+/// SMAA's edge detection through our program over [graded], kept from
+/// frame to frame while the input and size hold.
+DrawPlan _edgesDraw(PostDraws d, Program exe, String graded, int w, int h) {
+  final m = _edged;
+  if (m != null &&
+      identical(m.exe, exe) &&
+      m.graded == graded &&
+      m.width == w &&
+      m.height == h) {
+    return m.draw;
+  }
+  return _makeEdgesDraw(d, exe, graded, w, h);
+}
+
+// alloc-cold: an edge draw whose input or size changed.
+DrawPlan _makeEdgesDraw(PostDraws d, Program exe, String graded, int w, int h) {
+  final source = PostDraws.tex(graded);
+  final metrics = Float32List.fromList([
+    1 / w,
+    1 / h,
+    w.toDouble(),
+    h.toDouble(),
+  ]).buffer.asUint8List();
+  final draw = fullScreenDraw(
+    label: 'smaaEdges',
+    pixel: smaaEdgesProgram,
+    blocks: {'FrameSmaa': metrics},
+    textures: {'source': source},
+    samplers: {0: d.samplerFor(exe, 'Sampler_sPostInput0', source)},
+    width: w,
+    height: h,
+  );
+  _edged = (exe: exe, graded: graded, width: w, height: h, draw: draw);
+  return draw;
+}
+
+/// The last edge draw and what it was made from ([_edgesDraw]).
+({Program exe, String graded, int width, int height, DrawPlan draw})? _edged;

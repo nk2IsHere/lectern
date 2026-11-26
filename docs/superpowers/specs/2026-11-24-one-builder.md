@@ -194,8 +194,11 @@ name is a season's.
   each input with the sampler the exe program's records give; the treasure room's set A1 within a few levels in about
   20 pixels a frame (the worst 18 pixels by up to 16 levels). Left out: POST_TONEMAP_DOF's far curves, which blend in
   by BufferBrush's far plane and FX_PostColor's draw binds no BufferBrush (their weight was 0 before), and the bokeh,
-  not built. Then the depth of field's prepare and SMAA's edges, one program each; the blurs, composites, weights and
-  blend stay per season (two versions of the exe's).
+  not built. The depth of field's prepare is one program too (2026-11-26, `shaders/frame/Frame/dof_prepare.frag` over
+  `fullScreenDraw`): the circle of confusion from the view depth against the four planes, the depth decoded per season
+  (GameApp.exe's planar view depth, Minecraft2.exe's linear depth over its clip range), Minecraft2.exe's transparent
+  layer merged in; D1, the town fair and the set A1 pixel-identical. Then SMAA's edges; the blurs, composites, weights
+  and blend stay per season (two versions of the exe's).
 
 ### G. Afterwards (not the merge itself)
 
