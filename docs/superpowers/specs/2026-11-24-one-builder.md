@@ -92,6 +92,10 @@ name is a season's.
   draws it (an engine overlay); the session no longer paints it. S1's captures now hold the cursor: D1's frames 19
   and 21 show it in the top-left corner, where a capture's mouse rests.
 - **B6, world text.** `tt_text_plan.dart` into `world_text.dart` and `ui_text.dart`; S1's fonts and placement as data.
+  First (2026-11-26) our text program (`shaders/frame/Frame/text.*`, `textDraw`), with Minecraft2.exe's SceneSimple
+  arithmetic and vertex order, so S2's texts keep their bits: its camera and object blocks are the first rows of the
+  exe's BufferCamera and BufferObject, which S2 binds as they are (roles too). S2's glyphs, shadows and boxes draw
+  through it, the treasure room's set A1 pixel-identical. S1's texts follow.
 - **B7, particles' draws.** `tt_particle_plan.dart` into `particle_draws.dart`; the simulations stay per season.
 - **B8, kept draws.** `tt_kept.dart` into `mesh_draw_kept.dart`.
 - **B9, mesh draws.** `tt_agent_draws.dart` (900 lines) into `mesh_draws.dart` and its `mesh_draw_*` parts over the

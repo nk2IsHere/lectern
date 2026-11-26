@@ -17,6 +17,7 @@ import '../constant_block.dart';
 import '../frame_source.dart';
 import 'frame_builder.dart';
 import 'mesh_resources.dart';
+import 'text_draws.dart';
 
 // A UI scene's Text2 agents as Minecraft2.exe draws them in its UI view:
 // the layout's quads (drop shadows, then glyphs) in one vertex buffer of
@@ -296,14 +297,15 @@ UiTextDraws? _textDraws(BuildFrame u, SceneAgent a, bool inScene) {
   final object = simpleObject(u.index.members[3]!, world);
   // Text Alpha Multiply in the colour's alpha. [INF: the capture's texts
   // all have 1]
-  final simple = _simpleBlock(
-    u.index.members[11]!,
-    keyFloat(a.keys, 'Text Alpha Multiply', 1),
-  );
+  final alphaMul = keyFloat(a.keys, 'Text Alpha Multiply', 1);
+  final simple = _simpleBlock(u.index.members[11]!, alphaMul);
   final blocks = {
     'BufferCamera': cam,
     'BufferObject': object,
     'BufferSimple': simple,
+    // Our text program's blocks: the glyphs', the shadows' (text_draws).
+    'FrameText': _frameText(alphaMul, shadow: false),
+    'FrameText shadow': _frameText(alphaMul, shadow: true),
   };
   final shadows = <DrawPlan>[], glyphs = <DrawPlan>[];
   // The pages' and images' vertices, kept with the text while its layout
@@ -596,9 +598,6 @@ DrawPlan? _box(
   TextLayout layout,
   Map<String, Uint8List> blocks,
 ) {
-  final prog = u.context.programOrNull('SceneSimple');
-  if (prog == null) return null;
-  final pass = prog.passes.first;
   final box = textBackgroundBox(
     layout,
     minWidth: p.minWidth,
@@ -608,47 +607,47 @@ DrawPlan? _box(
     hAlign: p.hAlign,
     vAlign: p.vAlign,
   );
-  final v = ByteData(box.vertices.length * 4);
-  for (final (i, x) in box.vertices.indexed) {
-    v.setFloat32(i * 4, x, Endian.little);
+  // The exe's SceneSimple in the box's colour, drawn by our text program:
+  // each corner white with a white texel, so the colour comes through
+  // exactly.
+  final n = box.vertices.length ~/ 2;
+  // alloc: a box's vertices while it is new (kept draws after).
+  final v = ByteData(n * 24);
+  for (var k = 0; k < n; k++) {
+    v
+      ..setFloat32(k * 24, box.vertices[k * 2], Endian.little)
+      ..setFloat32(k * 24 + 4, box.vertices[k * 2 + 1], Endian.little)
+      ..setUint32(k * 24 + 20, 0xffffffff, Endian.little);
   }
+  // alloc: a box's indices while it is new.
   final idx = ByteData(box.indices.length * 2);
   for (final (i, x) in box.indices.indexed) {
     idx.setUint16(i * 2, x, Endian.little);
   }
   final c = p.backgroundColor;
-  final own = {
-    ...blocks,
-    'BufferSimple': buildBufferSimple(
-      SimpleParams(color: [c.x, c.y, c.z, c.w]),
-      u.index.members[11]!,
-    ).bytes,
-  };
-  StageResources res(String id) {
-    final r = StageResources();
-    for (final b in u.index.shaders[id]!.blocks) {
-      if (own[b.name] case final bytes?) r.blocks[b.name] = bytes;
-    }
-    return r;
-  }
-
-  return DrawPlan(
+  return textDraw(
     label: '${a.name} background',
-    vertex: pass.vertex!,
-    pixel: pass.pixel,
     geometry: InlineGeometry(
       v.buffer.asUint8List(),
-      8,
-      const {0: ('R32G32_FLOAT', 0)},
+      24,
+      _textRegisters,
       box.indices.length,
       indices: idx.buffer.asUint8List(),
     ),
+    camera: blocks['BufferCamera']!,
+    object: blocks['BufferObject']!,
+    text: frameTextBlock([c.x, c.y, c.z, c.w]),
+    texture: _white,
+    sampler: const SamplerState(),
     state: _textState,
     viewport: [0, 0, u.view.width.toDouble(), u.view.height.toDouble(), 0, 1],
-    vertexResources: res(pass.vertex!),
-    pixelResources: pass.pixel == null ? StageResources() : res(pass.pixel!),
   );
 }
+
+final _white = ConstantTexture(
+  'R8G8B8A8_UNORM',
+  Uint8List.fromList([255, 255, 255, 255]),
+);
 
 int _byte(double c) => (c.clamp(0.0, 1.0) * 255 + 0.5).floor();
 
@@ -758,9 +757,10 @@ DrawPlan? _drawRange(
   SamplerState sampler,
   DrawState state,
 ) {
-  final prog = u.context.programOrNull(effect, const ['VERTEX_COLOR']);
-  if (prog == null) return null;
-  final pass = prog.passes.first;
+  // The exe's SceneSimple_Texture and its _AlphaOnly (the shadows), drawn
+  // by our text program with the same arithmetic.
+  final shadow = effect.endsWith('AlphaOnly');
+  // alloc: a text's indices while its quads are new (kept draws after).
   final idx = ByteData(count * 12);
   for (var q = 0; q < count; q++) {
     final v = (first + q) * 4;
@@ -768,42 +768,45 @@ DrawPlan? _drawRange(
       idx.setUint16((q * 6 + k) * 2, v + i, Endian.little);
     }
   }
-  StageResources res(String id) {
-    final s = u.index.shaders[id]!;
-    final r = StageResources();
-    for (final b in s.blocks) {
-      if (blocks[b.name] case final bytes?) r.blocks[b.name] = bytes;
-    }
-    for (final t in s.textures) {
-      r.textures[t.name] = texture;
-    }
-    for (final (slot, _) in s.samplers) {
-      r.samplers[slot] = sampler;
-    }
-    return r;
-  }
-
-  return DrawPlan(
+  return textDraw(
     label: label,
-    vertex: pass.vertex!,
-    pixel: pass.pixel,
     geometry: InlineGeometry(
       vertices,
       24,
-      const {
-        0: ('R32G32B32_FLOAT', 0),
-        1: ('R32G32_FLOAT', 12),
-        2: ('R8G8B8A8_UNORM', 20),
-      },
+      _textRegisters,
       count * 6,
       indices: idx.buffer.asUint8List(),
     ),
+    camera: blocks['BufferCamera']!,
+    object: blocks['BufferObject']!,
+    text: blocks[shadow ? 'FrameText shadow' : 'FrameText']!,
+    texture: texture,
+    sampler: sampler,
     state: state,
     viewport: [0, 0, u.view.width.toDouble(), u.view.height.toDouble(), 0, 1],
-    vertexResources: res(pass.vertex!),
-    pixelResources: pass.pixel == null ? StageResources() : res(pass.pixel!),
   );
 }
+
+/// The text vertices' registers: position, texture coordinate, RGBA8 colour.
+const _textRegisters = {
+  0: ('R32G32B32_FLOAT', 0),
+  1: ('R32G32_FLOAT', 12),
+  2: ('R8G8B8A8_UNORM', 20),
+};
+
+/// Our text program's block for a text of [alpha] (Text Alpha Multiply),
+/// its glyphs' or with [shadow] its shadows', the last made kept (perf: a
+/// block a text a frame).
+Uint8List _frameText(double alpha, {required bool shadow}) {
+  final i = shadow ? 1 : 0;
+  final had = _lastFrameText[i];
+  if (had != null && had.$1 == alpha) return had.$2;
+  final bytes = frameTextBlock([1, 1, 1, alpha], shadow: shadow);
+  _lastFrameText[i] = (alpha, bytes);
+  return bytes;
+}
+
+final _lastFrameText = List<(double, Uint8List)?>.filled(2, null);
 
 /// BufferObject of a screen draw (a text, the cursor): its world rows, an
 /// identity last world and the members' defaults, which is all the exe's
