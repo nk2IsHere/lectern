@@ -24,11 +24,7 @@
       "clippy:type_complexity": 1
     },
     "packages/mcsm_chore": {
-      "dart:close_sinks": 1,
-      "dart:directives_ordering": 9
-    },
-    "packages/mcsm_flow": {
-      "dart:directives_ordering": 4
+      "dart:close_sinks": 1
     },
     "packages/mcsm_game": {
       "dart:unintended_html_in_doc_comment": 1
@@ -49,11 +45,7 @@
     "packages/mcsm_lua_native/native": {
       "clippy:items_after_test_module": 1
     },
-    "packages/mcsm_particles": {
-      "dart:directives_ordering": 1
-    },
     "packages/mcsm_runtime": {
-      "dart:directives_ordering": 2,
       "dart:prefer_final_locals": 1,
       "dart:unawaited_futures": 3,
       "dart:use_null_aware_elements": 1

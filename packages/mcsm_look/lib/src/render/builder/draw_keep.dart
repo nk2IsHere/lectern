@@ -1,13 +1,14 @@
-// Draws kept from frame to frame (perf: the post, HBAO, glow, DOF, SMAA and
-// mip passes made ~90 draws anew every frame, each decoded, bound and cached
-// again on the UI isolate though most were the same; S1's mesh draws too).
+// Draws kept from frame to frame (perf: a frame's full-screen passes, its
+// post, ambient occlusion, glow, depth of field, anti-aliasing and mips,
+// made ~90 draws anew every frame, each decoded, bound and cached again on
+// the UI isolate though most were the same; mesh draws kept by label too).
 import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 /// A frame memory's draws by pass and position (or a caller's place key
-/// and 0: S1's mesh draws by label). [FrameContext.screen] and [kept] give
+/// and 0: mesh draws by label). A builder's screen draws and [kept] give
 /// last frame's draw object again when all it draws is the same (shaders,
 /// state, viewport, its blocks' bytes, textures and samplers), so the codec
 /// names it by id and the runner binds it from what it kept.
@@ -169,7 +170,7 @@ final class DrawKeep {
   /// [d] (just made) as the draw at [at] in pass [pass]: the slot's last
   /// draw when [d] draws the same, else [d]'s own copy kept for the slot
   /// (its changing blocks bound by the slot's roles, its inline geometry
-  /// copied). For draws made outside [FrameContext.screen].
+  /// copied). For draws made outside a builder's screen draws.
   DrawPlan kept(
     String pass,
     int at,
@@ -264,8 +265,9 @@ final class DrawKeep {
                 : y.indices != null && _sameBytes(x.indices!, y.indices!)),
       (final ScreenGeometry x, final ScreenGeometry y) =>
         x.vertexCount == y.vertexCount && x.instances == y.instances,
-      // S1's mesh draws (S2's keep by their inputs, mesh_draw_kept.dart):
-      // the same mesh and range, without indirect arguments or streams.
+      // Mesh draws kept by label (a builder may keep its own by their
+      // inputs instead): the same mesh and range, without indirect
+      // arguments or streams.
       (final DrawMeshGeometry x, final DrawMeshGeometry y) =>
         x.mesh == y.mesh &&
             x.ibuffer == y.ibuffer &&
@@ -388,7 +390,7 @@ final class DrawKeep {
 
   /// The dispatch of [name] at [occurrence] last frame when one made of
   /// these would run the same ([keptDispatch]'s comparison, without the
-  /// dispatch made: FrameContext.dispatchFrom), its role blocks given this
+  /// dispatch made: a builder's dispatch from its parts), its role blocks given this
   /// frame's bytes; else null.
   DispatchPlan? matchDispatch(
     String name,

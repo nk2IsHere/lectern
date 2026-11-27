@@ -2,15 +2,14 @@ import 'dart:typed_data';
 
 import 'package:prismarine_frame/prismarine_frame.dart';
 
-// One frame's skinned meshes in one compute dispatch: the bookkeeping both
-// seasons' batches share (the one-builder spec's E over the one path; S2's
-// `mcsm/skin_batch.comp` with CS_ApplySkinning's arithmetic, S1's
-// `Frame/skin.comp` with its skinned body's). Each mesh's source vertices
-// sit once in one source buffer, each skinned mesh has a place of its own in
-// one output buffer kept from frame to frame (so its draws keep their
-// stream offsets and stay kept), each mesh is a whole number of 64-thread
-// groups, and the dispatch stays the same object while its shape holds. A
-// season gives its program, its sources' bytes and its rows per mesh.
+// One frame's skinned meshes in one compute dispatch: the bookkeeping a
+// builder's skinning batch keeps, whatever its program. Each mesh's source
+// vertices sit once in one source buffer, each skinned mesh has a place of
+// its own in one output buffer kept from frame to frame (so its draws keep
+// their stream offsets and stay kept), each mesh is a whole number of
+// 64-thread groups, and the dispatch stays the same object while its shape
+// holds. A builder gives its program, its sources' bytes and its rows per
+// mesh.
 
 /// The source vertices of every mesh a batch has skinned, each appended
 /// once, in one buffer.
