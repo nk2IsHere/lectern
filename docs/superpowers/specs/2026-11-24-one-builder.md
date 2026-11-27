@@ -287,6 +287,10 @@ name is a season's.
       and constant textures (the gobo map, a constant object per draw; the transparent layer's depth) by object.
       By content the title shot's opaque draws make 34 keys of program and state; the rest is material arrays,
       light blocks and lightmap pages.
+    Measured again on a quiet machine (load 2–7; the replay bench, 300 records, two rounds): at 300 s GPU 5.04–5.12
+    ms by the records, 5.33–5.41 merged; the merged pixel stages without their material copies 5.29, without their
+    layers' reads 5.38; the copies one statement a row (constant indices) 5.40, so the rows' loads cost, not the
+    loop. The rest, ~0.2 ms at 300 s and ~0.5 in the title shot, is the merged programs' own (size, dispatch).
     So the main pass stays on its records by default. Next, the main pass's own data as rows: the light blocks
     in the material table with offsets in the instance row as the material blocks have, constant textures keyed
     by content, the lightmap pages as one array and the material arrays at fixed slots (G1.4); then measure again.
