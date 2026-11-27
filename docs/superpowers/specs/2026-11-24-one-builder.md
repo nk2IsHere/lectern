@@ -316,7 +316,11 @@ name is a season's.
     - **Kept draws in one form**, first, for S1's CPU: S1 plans every draw each frame (no rows; its build
       1.80 ms a frame on D1's route), where S2 keeps its opaque batches as rows. `tt_kept.dart` takes
       `mesh_draw_kept.dart`'s shape (a draw kept while its agent's inputs hold, roles for the bytes that change
-      each frame) and S1's opaque draws go to rows.
+      each frame) and S1's opaque draws go to rows. Done for the rows (2026-11-27): S1's pulled passes take their
+      draws as rows in plan order through the shared `kept_rows.dart` (S2's `keptRowSet`, moved), so the runner
+      keeps their pulled forms while the set holds. It does not speed S1 up: D1's record 1.98 ms a frame at p50
+      against 1.93 (release, unpaced, two runs), since S1's pulled preparation is ~0.12 ms a pass and its record's
+      time is in its other passes (glow, depth of field, SMAA), and ~11 pulled forms a frame are made anew.
     - **One agent walk.** Agent, meshes, batches, material and passes in one module with a season's material
       adapter: S2's T3Material, program choice and light blocks; S1's TtMaterial, families and MaterialParams.
       Outline hulls, glow sets, stage duplicates and render textures stay S1's pass procedures over its draws;

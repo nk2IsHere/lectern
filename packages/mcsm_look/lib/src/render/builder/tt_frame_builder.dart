@@ -40,6 +40,7 @@ import '../texture_file.dart';
 import 'draw_keep.dart';
 import 'frame_context.dart';
 import 'frame_slots.dart';
+import 'kept_rows.dart';
 import 'mirrored_camera.dart';
 import 'post_color_draws.dart' show postColorDraw;
 import 'screen_quads.dart';
@@ -133,13 +134,39 @@ class TtFrameBuilder {
 
   /// The frame's next render pass named [name] with [draws]: its slot's
   /// scratch pass ([FrameSlots.slotPass]), placed in the frame by the
-  /// caller.
+  /// caller. A pass the pulled layout draws (S1's, mcsm_look_scene's
+  /// `ttPulledLayout`) takes its draws as rows, in their order, kept as one
+  /// set while they hold ([keptRowSet]): the runner then reuses last
+  /// frame's pulled forms of them instead of making each again.
   RenderPassPlan _pass(
     String name,
     List<Attachment> colors,
     Attachment? depth,
     List<DrawPlan> draws,
-  ) => _slots.slotPass(name, colors, depth)..draws.addAll(draws);
+  ) {
+    final pass = _slots.slotPass(name, colors, depth);
+    if (!_rowPasses.contains(name) && !name.startsWith('main ')) {
+      return pass..draws.addAll(draws);
+    }
+    final ids = _rowIds..clear();
+    for (final d in draws) {
+      ids.add(_rowIdOf[d] ??= _nextRowId++);
+    }
+    return pass..rows = keptRowSet(name, ids, draws);
+  }
+
+  /// The passes S1's pulled layout draws (mcsm_look_scene's
+  /// `ttPulledLayout.passes`; a UI scene's own main pass by its prefix).
+  static const _rowPasses = {
+    'main',
+    'occlusion',
+    'shadow_maps',
+    'glow_mask',
+    'glow_over',
+  };
+  final _rowIds = <int>[];
+  final _rowIdOf = Expando<int>('S1 row ids');
+  var _nextRowId = 0;
 
   /// The target [name] of the scenes being built as a texture, one object
   /// per target.
