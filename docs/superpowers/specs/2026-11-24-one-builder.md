@@ -230,26 +230,29 @@ name is a season's.
     material, so the compiler keeps the arithmetic; in a merged program a read of the material's flag bits. It
     covers the surface flags (SPECULAR, DIELECTRIC, SHEEN, REFLECTS, NORMAL, UNTINTED), the varyings that change
     the result (`IN_TEXCOORD5`, `IN_COLOR0`, `IN_COLOR1`) and the interface flags `TWO_SIDED`, `NO_CLAMP` and
-    `HAS_HBAO`. `UNLIT` (no light at all), `ANIMATED` (its own vertex stage) and `HAS_O1` (a second target) stay
+    `HAS_HBAO`, and the transparent layer's depth (`ALPHA_LAYER`, a member with `Sampler_sAlphaMeshLinearDepth`).
+    `UNLIT` (no light at all), `ANIMATED` (its own vertex stage) and `HAS_O1` (a second target) stay
     compile-time: their materials get programs of their own. Checked by compiling 390 of the slices' programs
     with their bodies before and after (all 130 of the treasure room's bodies at their most and fewest
     features, Ep205's sheen, unlit and water bodies, and 209 of its programs with HBAO, vertex light,
-    two sides or no clamp): impellerc's Metal code is the same but for its value numbers. A slice takes the
+    two sides or no clamp): impellerc's Metal code is the same but for its value numbers; with `ALPHA_LAYER`, 709
+    of 716 programs that read the layer the same, 7 the same operations in another order. A slice takes the
     new form when its shaders are made again (`mcsm slice --only=shaders`).
   - **G1.3, the merged programs, cooked** (2026-11-27). `mcsm cook --programs --merged-mesh` writes per group one
     pulled program, `MeshMerged/<group>.<stage>`, and `shaders/merged.json`, which gives each slice program its
     merged program, surface index, flag bits and sampler slots (`cook/merged_mesh.dart`). A group is the key
     (features and pass), the compile-time flags, the vertex inputs (a bucket binds one pool's streams) and the
-    frame textures (`#ifdef <name>_S` picks framework code). Each member's material part comes from its slice
+    frame textures (`#ifdef <name>_S` picks framework code) but those a flag stands for (HBAO, the transparent
+    layer's depth) or that only specular materials read (the environment map). Each member's material part comes from its slice
     body (its pre-shader values, flags and functions, read up to the framework's tail or refused) and is renamed
     to `materialValues_<n>`, `surface_<n>` and so on, its material buffer registers to the merged blocks; the
     framework is the checkout's `mesh.glsl` and `mesh_vertex.glsl`; the varyings sit at canonical locations; the
     stages then take the pulled transforms in their merged mode (`mergedBegin` reads the layer block's header,
     each block copies its member's rows, the layers start one row later). The treasure room's 3,662 Mesh
-    programs make 1,543 (from its old bodies and its new alike, none refused; 5 s), Ep205's 13,106 make 2,524;
-    the treasure room's 3,194 merged stages compile for Metal and Vulkan (66.5 and 32.1 MB of bundles, 5 minutes
-    with the shard cache cold). Grouping by key and compile-time flags alone would make 567 and 630: the runner
-    then needs zero streams for a pool's missing inputs and the frame textures' presence as flags.
+    programs make 1,120 (from its old bodies and its new alike, none refused; 5 s), Ep205's 13,106 make 1,642;
+    the treasure room's merged stages compile for Metal and Vulkan (66.5 and 32.1 MB of bundles for its 1,543 then,
+    5 minutes with the shard cache cold). Grouping by key and compile-time flags alone would make 567 and 630: the
+    runner then needs zero streams for a pool's missing inputs and the remaining frame textures' presence as flags.
   - **G1.4, the texture model.** The runner binds a scene's material arrays at fixed slots for the pass; a material
     row names each input's array and layer; the program picks the array by index.
   - **G1.5, S2 draws them** (first part, 2026-11-27). prismarine's pulled runner takes merged forms

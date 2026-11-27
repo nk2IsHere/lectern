@@ -32,7 +32,17 @@ const mergedFlagBits = [
   'TWO_SIDED',
   'NO_CLAMP',
   'HAS_HBAO',
+  'ALPHA_LAYER',
 ];
+
+/// The frame textures whose presence is a member's flag or follows one, so
+/// they don't split a group: HBAO (HAS_HBAO), the transparent layer's depth
+/// (ALPHA_LAYER) and the environment map (read by specular materials only).
+const _flaggedTextures = {
+  'Sampler_HBAO',
+  'Sampler_sAlphaMeshLinearDepth',
+  'Sampler_sEnvironmentMap',
+};
 
 /// The defines a program of one material sets from its interface, which a
 /// merged program reads as flags or sets per material.
@@ -284,6 +294,8 @@ class MeshMember {
       for (final f in fragPart.flags) f.replaceFirst('SURFACE_', ''),
       for (final d in frag.defines.keys)
         if (d.startsWith('IN_') || _interfaceDefines.contains(d)) d,
+      if (frag.textures.containsKey('Sampler_sAlphaMeshLinearDepth'))
+        'ALPHA_LAYER',
     };
     for (var i = 0; i < mergedFlagBits.length; i++) {
       if (on.contains(mergedFlagBits[i])) bits |= 1 << i;
@@ -308,7 +320,11 @@ class MeshMember {
       ...(vert.inputs.keys.toList()..sort()),
       '|',
       ...(frag.textures.keys
-          .where((t) => !t.startsWith('Sampler_sMaterialInput'))
+          .where(
+            (t) =>
+                !t.startsWith('Sampler_sMaterialInput') &&
+                !_flaggedTextures.contains(t),
+          )
           .toList()
         ..sort()),
     ].join(',');

@@ -2,7 +2,8 @@
 // Flags are the exe's feature defines; the slicer gives each form its material
 // buffers (…_B), samplers (…_S) and varyings (IN_…).
 // A surface flag (SURFACE_X), varying (IN_X) or interface flag (TWO_SIDED,
-// NO_CLAMP, HAS_HBAO) says a material of the program may have it, and
+// NO_CLAMP, HAS_HBAO, the transparent layer's depth as ALPHA_LAYER) says a
+// material of the program may have it, and
 // SURF(X) inside its block whether this one does: true in a program of one
 // material, so the compiler keeps the arithmetic as written; a read of the
 // material's flag bits in a program of many (the one-builder spec, G1).
@@ -684,11 +685,13 @@ void shaderMain() {
 
 #ifdef Sampler_sAlphaMeshLinearDepth_S
   // Behind the transparent layer in front, this one fades by that layer's cover.
-  vec4 layer = texture(sampler2D(Sampler_sAlphaMeshLinearDepth, Sampler_sAlphaMeshLinearDepth_S),
-                       gl_FragCoord.xy * Camera.sBackbufferParams.xy);
-  if (IN_TEXCOORD4.w >= layer.x + layer.y * 0.003921569 - 0.000001 && 0.0 >= layer.z) {
-    m.alpha *= 1.0 - layer.w;
-    m.glowAlpha *= 1.0 - layer.w;
+  if (SURF(ALPHA_LAYER)) {
+    vec4 layer = texture(sampler2D(Sampler_sAlphaMeshLinearDepth, Sampler_sAlphaMeshLinearDepth_S),
+                         gl_FragCoord.xy * Camera.sBackbufferParams.xy);
+    if (IN_TEXCOORD4.w >= layer.x + layer.y * 0.003921569 - 0.000001 && 0.0 >= layer.z) {
+      m.alpha *= 1.0 - layer.w;
+      m.glowAlpha *= 1.0 - layer.w;
+    }
   }
 #endif
 #ifdef NO_CLAMP
