@@ -260,10 +260,13 @@ name is a season's.
     (`route_plan` at 12, 30 and 50 s of its debug start, the main pass pulled with `PRISMARINE_PULLED_MAIN=1`): the
     merged programs' targets against the programs of one material, 93, 91 and 94 of ~104 identical, the rest a few
     bytes of rounding, but at 30 s one object (the diamond blocks behind the doorway, 4,774 pixels) that the
-    programs of one material draw black and the merged ones as the plan's records do. Both pulled forms draw the
-    skinned characters black in the main pass (237,557 of the frame's pixels off the records by over a quarter
-    at 30 s): the pulled main pass's own open item, before it can be on by default. Then: the main pass pulled
-    with its skinned draws right, its buckets and record time against the records', the cook's time and size.
+    programs of one material draw black and the merged ones as the plan's records do. The pulled main pass drew
+    skinned characters black in both forms: a skinned draw's vertex stage binds no object block (its positions are
+    skinned into the world), so its object row was empty and the pixel stage's diffuse colour 0; prismarine
+    896c917 takes the pixel stage's block then. With it, the merged main pass against the records: 17, 710 and 403
+    of the frame's 921,600 pixels, the edges of the glass cases (blended draws keep their records and draw after
+    the buckets), 264 of them over 5 % at 30 s. Then: the main pass pulled by default, its buckets and record
+    time against the records', the cook's time and size.
   - **G1.6, S1 joins.** S1's surfaces as materials of the same path, its per-object lighting as a lighting key of its
     own; designed when G1.5 stands (its lighting is solved on the CPU, S2's on the GPU from the light grid).
   - **G1.7, the rest of the merge.** B9's mesh draws, B10's UI views, C's one builder and E's skinning dispatch over the
