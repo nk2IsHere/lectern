@@ -85,7 +85,7 @@ game, and after a slicer change remakes only the stale episodes.
    and the bundles. The Vulkan bundles' contents are byte-identical. The second run (`fresh2`, with the JDK image, main at
    82aebd51) made the whole game from the installs in 8.5 hours (its asset steps; the Linux player then built in a
    minute and a half). Its S2 equals the Mac's file for file through the lookup (`compare_game.dart`: the treasure
-   room and Ep201 to Ep203 checked, 55,000 to 111,000 files each, none on one side only) but for the programs' build
+   room and Ep201 to Ep205, 55,000 to 124,000 files each, none on one side only) but for the programs' build
    logs and 19 symbol names spelled with other case (`choices`, `Choices`): the symbol cook read the scripts in the
    file system's order, so the first spelling differed between Linux and macOS; it reads them sorted now. S1 was not
    compared: the Mac's S1 has moved on since (gzipped pools, S2's layout). The set predates our program set (P1).
