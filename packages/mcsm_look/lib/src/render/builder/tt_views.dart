@@ -129,6 +129,8 @@ extension _TtViews on TtFrameBuilder {
     // The screen overlays over every scene, at the view's pixels.
     if (_screenOverlayPass(source) case final p?) passes.add(p);
     if (_cursorPass(source) case final p?) passes.add(p);
+    // The skinned draws' vertices, before any pass reads them.
+    if (_skinDispatch() case final d?) passes.insert(0, d);
     _keepDraws(passes, _frameBlocks);
     return _context.plan;
   }

@@ -3,9 +3,11 @@
 // object row, `MaterialParams` from the frame's material table and the
 // material textures from arrays. The arithmetic of the programs is
 // unchanged; only where their inputs come from moves.
+import 'dart:convert';
 import 'dart:io';
 
-import 'package:mcsm_look/mcsm_look.dart' show instanceRow, ttObjectRow;
+import 'package:mcsm_look/mcsm_look.dart'
+    show instanceRow, ttFeaturesFile, ttObjectRow;
 
 import '../slice/shader_bundle.dart';
 import 'cook_programs.dart' show CookedPrograms, pulledLocation;
@@ -125,6 +127,38 @@ String? pulledTtVertex(String glsl, {required int location}) {
   // draw's own blocks (JointInfo, FrameInfo), so its arithmetic is as it was.
   final object = RegExp(r'uniform S1Object \{[^}]*\}\s*(\w+);');
   final om = object.firstMatch(out);
+  // An unskinned stage draws a skinned draw skinned once a frame too (the
+  // builder's skin_once.dart): with the instance's skin stride set, its
+  // position, normal and tangent are the skinning output's at its vertex
+  // (Frame/skin.comp's 10 floats), the rest its pool's.
+  final skinOnce = StringBuffer();
+  if (om != null) {
+    String? named(String semantic) => [
+      for (final (_, name, sem) in inputs)
+        if (sem == semantic) name,
+    ].firstOrNull;
+    final (p, n, t) = (named('POSITION0'), named('NORMAL0'), named('TANGENT0'));
+    if (p != null) {
+      blocks.writeln(
+        'layout(std430) readonly buffer RawSkinOut { float d[]; } skinOut;',
+      );
+      String read(int at, int size) =>
+          'vec$size(${[for (var i = 0; i < size; i++) 'skinOut.d[s + ${at + i}u]'].join(', ')})';
+      skinOnce
+        ..writeln(
+          '  uint skinStride = (Instance.flags >> ${skinStrideShift}u) & 0xffu;',
+        )
+        ..writeln('  if (skinStride != 0u) {')
+        ..writeln(
+          '    uint s = Instance.skinOutput + '
+          '(v - Instance.baseVertex) * skinStride;',
+        )
+        ..writeln('    $p = ${read(0, 3)};')
+        ..write(n == null ? '' : '    $n = ${read(3, 3)};\n')
+        ..write(t == null ? '' : '    $t = ${read(6, 4)};\n')
+        ..writeln('  }');
+    }
+  }
   if (om != null) {
     out = out.replaceFirst(
       object,
@@ -181,6 +215,7 @@ String? pulledTtVertex(String glsl, {required int location}) {
       'poolIndices.d[Instance.firstIndex + local];',
     )
     ..write(reads)
+    ..write(skinOnce)
     ..writeln('}');
   if (!out.contains('void main() {')) return null;
   return out.replaceFirst(
@@ -291,6 +326,11 @@ Future<CookedPrograms> cookTtPulled(
   File('$pulledOut/shaders/buffers.glsl')
     ..createSync(recursive: true)
     ..writeAsStringSync('');
+  // What these programs take, for the builder to choose by: skinned draws
+  // drawn as unskinned ones from the skinning output (pulledTtVertex).
+  File(
+    '$pulledOut/shaders/$ttFeaturesFile',
+  ).writeAsStringSync(jsonEncode({'skinOnce': true}));
   final bundle = Directory('$pulledOut/shaders/bundle');
   if (bundle.existsSync()) bundle.deleteSync(recursive: true);
   bundle.createSync(recursive: true);

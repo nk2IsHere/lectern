@@ -130,6 +130,9 @@ Future<void> ttRoutePlan(List<String> args) async {
     screenQuadsOf: () => g.screenOverlays.quads,
   );
   final builder = TtFrameBuilder(slice)
+    // As the player: skinned draws skinned once where the slice's cooked
+    // programs take it (its plans replay with them).
+    ..skinOnce = ttSkinOnce(slice)
     // --render-pref=<key>=<value> (repeatable): of the run's render
     // settings S1's frame takes "Render - Scale".
     ..prefs = RenderPrefs.fromPrefs({

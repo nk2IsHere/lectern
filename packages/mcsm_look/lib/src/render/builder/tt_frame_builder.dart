@@ -6,12 +6,14 @@ import 'dart:typed_data';
 
 import 'package:mcsm_particles/gameapp.dart' show ParticleCamera;
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:prismarine_assets/prismarine_assets.dart' show GltfDocument;
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import '../../frame/frames.dart';
+import '../../frame/fscene_vertices.dart';
 import '../../frame/glb_source.dart';
 import '../../frame/look_frame.dart';
 import '../../frame/scene_look.dart';
@@ -62,6 +64,7 @@ part 'tt_shadow_plan.dart';
 part 'tt_text_plan.dart';
 part 'tt_textures.dart';
 part 'tt_views.dart';
+part 'skin_once.dart';
 
 /// S1's frame on the renderer (the renderer merge): built from the frame
 /// source as S1's look draws it on flutter_scene, through S1's programs
@@ -85,6 +88,9 @@ class TtFrameBuilder {
   /// frame roles' bytes.
   late FrameContext _context;
 
+  /// The skinned draws skinned once a frame (skin_once.dart).
+  final _skins = _SkinOnce();
+
   /// The view's kept slots: the frame's passes published by comparison with
   /// the last frame's (the one builder's spec, fold 3).
   final _slots = FrameSlots();
@@ -102,6 +108,11 @@ class TtFrameBuilder {
   /// release build's; a debug build runs Flutter's own engine, which
   /// cannot parse them). Without them a render scale keeps the view's size.
   bool ownPrograms = true;
+
+  /// Whether the slice's pulled programs draw skinned draws skinned once a
+  /// frame (skin_once.dart, [ttSkinOnce]); without it each skins in its
+  /// vertex stage.
+  bool skinOnce = false;
 
   /// Whether the slice's cook has the glow mask's MAX programs
   /// (tt_post_plan.dart `_glowOver`; one from before blends its alpha-path
@@ -145,14 +156,19 @@ class TtFrameBuilder {
     List<DrawPlan> draws,
   ) {
     final pass = _slots.slotPass(name, colors, depth);
+    // A skinned draw's form skinned once a frame (skin_once.dart).
+    final once = _onceDraws..clear();
+    for (final d in draws) {
+      once.add(_skinnedOnce(d));
+    }
     if (!_rowPasses.contains(name) && !name.startsWith('main ')) {
-      return pass..draws.addAll(draws);
+      return pass..draws.addAll(once);
     }
     final ids = _rowIds..clear();
-    for (final d in draws) {
+    for (final d in once) {
       ids.add(_rowIdOf[d] ??= _nextRowId++);
     }
-    return pass..rows = keptRowSet(name, ids, draws);
+    return pass..rows = keptRowSet(name, ids, once);
   }
 
   /// The passes S1's pulled layout draws (mcsm_look_scene's
@@ -165,6 +181,7 @@ class TtFrameBuilder {
     'glow_over',
   };
   final _rowIds = <int>[];
+  final _onceDraws = <DrawPlan>[];
   final _rowIdOf = Expando<int>('S1 row ids');
   var _nextRowId = 0;
 

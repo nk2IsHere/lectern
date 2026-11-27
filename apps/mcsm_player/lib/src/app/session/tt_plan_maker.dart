@@ -61,7 +61,9 @@ class TtPlanMaker implements PlanMaker {
       cursorOf: () => gameCursorOf(view),
     )..particleEmitters = particles;
     // Our own programs load in a release build (RenderHost).
-    final builder = TtFrameBuilder(slice)..ownPrograms = !kDebugMode;
+    final builder = TtFrameBuilder(slice)
+      ..ownPrograms = !kDebugMode
+      ..skinOnce = !kDebugMode && ttSkinOnce(slice);
     return TtPlanMaker._(view, slice, builder, source, particles);
   }
 

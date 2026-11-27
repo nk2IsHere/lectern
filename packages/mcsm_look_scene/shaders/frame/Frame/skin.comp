@@ -1,0 +1,74 @@
+#version 460 core
+// Every skinned mesh of an S1 frame in one dispatch (the one-builder spec's
+// E), of our own design with S1's skinned body's arithmetic
+// (tt_skinned_body.glsl): weights normalised (the first joint when all are
+// zero), the four joint matrices blended in its order, the position by the
+// blend, the normal and tangent by its 3 × 3 part. Its joints hold the
+// agent's world, so what it writes is in the world; the draws then read it
+// as an unskinned draw reads its vertices, at an identity object.
+// - sSkinJoints: the frame's palettes, each joint four RGBA32F texels, its
+//   columns;
+// - RawSkinMeshes: per mesh 8 words: source and output bases (words),
+//   vertex count, palette base (texels), first group, three unused;
+// - RawSkinGroups: each 64-thread group's mesh;
+// - RawSkinSources: each mesh's vertices once, fscene_vertices.dart's 26
+//   floats (position, normal, two UV sets, colour, tangent, joints,
+//   weights);
+// - RawSkinOut: each vertex's position, normal and tangent, 10 floats.
+precision highp float;
+precision highp int;
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+uniform textureBuffer sSkinJoints;
+layout(std430) readonly buffer RawSkinMeshes { uint d[]; } meshes;
+layout(std430) readonly buffer RawSkinGroups { uint d[]; } groups;
+layout(std430) readonly buffer RawSkinSources { float d[]; } sources;
+layout(std430) buffer RawSkinOut { float d[]; } skinned;
+
+int paletteBase;
+
+mat4 joint(float index) {
+  int at = paletteBase + int(index) * 4;
+  return mat4(texelFetch(sSkinJoints, at), texelFetch(sSkinJoints, at + 1),
+              texelFetch(sSkinJoints, at + 2), texelFetch(sSkinJoints, at + 3));
+}
+
+void main() {
+  uint mesh = groups.d[gl_WorkGroupID.x] * 8u;
+  uint id = (gl_WorkGroupID.x - meshes.d[mesh + 4u]) * 64u +
+            gl_LocalInvocationID.x;
+  if (id >= meshes.d[mesh + 2u]) return;
+  uint from = meshes.d[mesh] + id * 26u;
+  uint to = meshes.d[mesh + 1u] + id * 10u;
+  paletteBase = int(meshes.d[mesh + 3u]);
+
+  vec3 position = vec3(sources.d[from], sources.d[from + 1u], sources.d[from + 2u]);
+  vec3 normal = vec3(sources.d[from + 3u], sources.d[from + 4u], sources.d[from + 5u]);
+  vec4 tangent = vec4(sources.d[from + 14u], sources.d[from + 15u],
+                      sources.d[from + 16u], sources.d[from + 17u]);
+  vec4 joints = vec4(sources.d[from + 18u], sources.d[from + 19u],
+                     sources.d[from + 20u], sources.d[from + 21u]);
+  vec4 weights = vec4(sources.d[from + 22u], sources.d[from + 23u],
+                      sources.d[from + 24u], sources.d[from + 25u]);
+
+  float weight_sum = weights.x + weights.y + weights.z + weights.w;
+  vec4 w = weight_sum > 0.0 ? weights / weight_sum : vec4(1.0, 0.0, 0.0, 0.0);
+  mat4 skin_matrix = joint(joints.x) * w.x + joint(joints.y) * w.y +
+                     joint(joints.z) * w.z + joint(joints.w) * w.w;
+
+  vec4 p = skin_matrix * vec4(position, 1.0);
+  vec3 n = mat3(skin_matrix) * normal;
+  vec3 t = mat3(skin_matrix) * tangent.xyz;
+  skinned.d[to] = p.x;
+  skinned.d[to + 1u] = p.y;
+  skinned.d[to + 2u] = p.z;
+  skinned.d[to + 3u] = n.x;
+  skinned.d[to + 4u] = n.y;
+  skinned.d[to + 5u] = n.z;
+  skinned.d[to + 6u] = t.x;
+  skinned.d[to + 7u] = t.y;
+  skinned.d[to + 8u] = t.z;
+  // The body's tangent sign follows its transform's handedness; at an
+  // identity object the draw's own never flips it.
+  skinned.d[to + 9u] =
+      determinant(mat3(skin_matrix)) < 0.0 ? -tangent.w : tangent.w;
+}

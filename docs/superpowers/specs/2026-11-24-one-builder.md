@@ -324,6 +324,17 @@ name is a season's.
       the rest. New in prismarine: a dispatch that reads a cooked pool's streams (S2's reads the meshes' plain
       buffers, which S1's pulled draws no longer load). Checks: D1 a new reference where invisible (the normal's
       8 bits, the arithmetic's order), the town fair's captures, S2's frames unchanged.
+      Done (2026-11-27): `Frame/skin.comp` in our program set (floats for the normal and tangent, 10 a vertex,
+      the tangent's sign by the skin's handedness as the body had it); the builder's `skin_once.dart` rewrites
+      each draw that skinned in its vertex stage as it enters a pass, its sources each primitive's
+      `fsceneVertices` once (the pools' packing), its FrameInfo a twin with the skinned body's depth offsets,
+      the dispatch first in the frame; the cook's unskinned pulled stages read the output where the instance
+      has a skin stride, and write `cooked/shaders/features.json` (`skinOnce`), without which a slice keeps the
+      vertex stage's skinning; prismarine f2bff86 binds a stand-in skinning output for unskinned draws. D1's
+      treehouse at 33 s: all 71 skinned draws read the dispatch's output (45 shadow tiles, 13 occlusion, 13
+      main); its pulled and record replays are byte-identical; against the vertex stage's skinning 129 pixels
+      of the back buffer differ, on silhouette edges, by 2 levels at the median and 27 at most. The replay
+      bench is the same within noise (record 0.85–0.97 ms, GPU 2.43–2.49), as the census said.
     - **Kept draws in one form**, first, for S1's CPU: S1 plans every draw each frame (no rows; its build
       1.80 ms a frame on D1's route), where S2 keeps its opaque batches as rows. `tt_kept.dart` takes
       `mesh_draw_kept.dart`'s shape (a draw kept while its agent's inputs hold, roles for the bytes that change
