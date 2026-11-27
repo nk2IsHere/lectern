@@ -161,9 +161,9 @@ name is a season's.
   remains: the render-texture views (`rtt <agent>|<stem>` passes) still draw meshes plainly; pulling them needs a plan
   of one to replay plain and pulled, and only then can the plain packing, the plain mesh programs and
   `MCSM_PULLED=off` go (until then the plain mesh programs cost cook time and disk only: no pulled draw loads them).
-  No headless plan has reached one yet (2026-11-27: Ep101's Next Time On at 4 to 80 s, the temple hub at night at 5 to
-  90 s built from the start, and the End mansion with "Found Soren" at 10 to 120 s built from the start hold no `rtt`
-  pass; the mansion's escape dialog does not start from its debug entry).
+  No headless plan has reached one yet (2026-11-27: Ep101's Next Time On at 4 to 80 s, Ep106's at 4 to 60 s and the
+  temple hub at night at 5 to 90 s built from the start, and the End mansion with "Found Soren" at 10 to 120 s built
+  from the start hold no `rtt` pass; the mansion's escape dialog does not start from its debug entry).
 - The cooks drop the programs our set replaced: S1's (`TtText*`, `TtParticle*`, `TtUpscaleFragment`,
   `TtPostColorFragment`, `TtDofPrepareFragment`, `TtSmaaEdgesFragment`) went from its cook with D2 and F1; S2's
   slices still carry `mcsm/upscale_rows` and `mcsm/upscale_columns`, unread, until its next remake.
