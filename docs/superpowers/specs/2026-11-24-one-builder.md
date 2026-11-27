@@ -312,6 +312,11 @@ name is a season's.
     (Ep201's Beacon Town 4 textures in 2 arrays, 362 in 27 cooked whole): it now links the base's for the
     arrays' cook. The pulled main pass with one material a program fails Ep201's first scene (a pixel stage's
     row varying at location 13 that its vertex stage doesn't write: the plan pairs stages of different keys).
+    Fixed (2026-11-28): the cook hands over one set of Object and Instance members per effect, the union of its
+    pixel stages' reads, as the program choice pairs a vertex stage with another file's pixel stage (Ep201's
+    Mesh pixel stages read two sets, `sObjectAlpha` in 3,424 of 9,425). Ep201 at 381 s then draws, but some
+    distant buildings black (23,028 pixels, 1.1 %, against the main pass from its records); not found yet. The
+    merged form draws them right; the pulled main pass stays off by default.
   - **G1.6, S1 joins** (design, 2026-11-27). S1's surfaces are materials as data already: a handful of program
     families (`TtMesh`, `TtMeshAdd`, `TtMeshBlend`, `TtMeshBlendDepth`, the depth, shadow and outline stages; 31
     files in `mcsm_look_scene/shaders/tt_mesh`) whose material is each set's `MaterialParams`, its CPU-solved four

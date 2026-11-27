@@ -134,8 +134,10 @@ return ""
 /// `place=x,y` (a placed neighbour's face next to the next missing block,
 /// pointed at, then clicked), `done=<agent>` (the done button) once the
 /// design stands, or when the inventory can't make it after one block was
-/// placed and removed to show it can be. MCSM_PB keeps which neighbour
-/// face each missing block was tried on and the demonstration's step.
+/// placed and removed to show it can be, or when a round over the missing
+/// blocks placed none (each tried on its every face, then left to the next
+/// round). MCSM_PB keeps which neighbour face each missing block was tried
+/// on, the blocks a round left, and the demonstration's step.
 const _personBuildLua = r'''
 if not (eModeFreeBuild and Game_ModeIsOnStack(eModeFreeBuild)) or not debug then return "" end
 local function up(f, name)
@@ -287,16 +289,30 @@ if not can then
 end
 local dirs = {{0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}}
 local cp = AgentGetWorldPos(cam)
+-- A missing block whose every face was tried waits for the next round, so
+-- one the camera can't reach (its faces hidden by others) doesn't hold up
+-- the rest.
+MCSM_PB.exhausted = MCSM_PB.exhausted or {}
 local best, bd
 for k in pairs(want) do
-  if not blocks[k] then
+  if not blocks[k] and not MCSM_PB.exhausted[k] then
     local x, y, z = string.match(k, "([^,]+),([^,]+),([^,]+)")
     local base = blocks[x .. "," .. (tonumber(y) - 1) .. "," .. z]
     local d = base and VectorDistance(AgentGetWorldPos(base), cp) or 0
     if not bd or d > bd then best, bd = k, d end
   end
 end
-if not best then return done end
+if not best then
+  -- A round again while the last one placed a block; else the design stands
+  -- as far as a person gets it, and the build is done.
+  local placed = 0
+  for _ in pairs(blocks) do placed = placed + 1 end
+  if next(MCSM_PB.exhausted) ~= nil and (MCSM_PB.round or -1) < placed then
+    MCSM_PB.round, MCSM_PB.exhausted = placed, {}
+    return ""
+  end
+  return done
+end
 if hk ~= want[best] then return icon(want[best]) or done end
 local x, y, z = string.match(best, "([^,]+),([^,]+),([^,]+)")
 x, y, z = tonumber(x), tonumber(y), tonumber(z)
@@ -312,5 +328,6 @@ for _, d in ipairs(dirs) do
   end
 end
 MCSM_PB.tries[best] = 0
+MCSM_PB.exhausted[best] = true
 return ""
 ''';
