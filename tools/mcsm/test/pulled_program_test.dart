@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:mcsm_tool/src/cook/cook_programs.dart';
 import 'package:mcsm_tool/src/cook/pulled_program.dart';
 import 'package:test/test.dart';
 
@@ -144,6 +147,35 @@ void main() {
       contains(
         'pulledObject_sObjectDiffuseColor = Object.sObjectDiffuseColor;',
       ),
+    );
+  });
+
+  test("an effect's pairs hand over the same members at the same places", () {
+    // The program choice pairs a vertex stage with another file's pixel
+    // stage, so one reading sObjectAlpha and one not must agree.
+    final src = Directory.systemTemp.createTempSync('handover');
+    addTearDown(() => src.deleteSync(recursive: true));
+    final dir = Directory('${src.path}/Mesh/0')..createSync(recursive: true);
+    File('${dir.path}/a.frag').writeAsStringSync('Object.sObjectDiffuseColor');
+    File(
+      '${dir.path}/b.frag',
+    ).writeAsStringSync('Object.sObjectAlpha * Object.sObjectDiffuseColor');
+    File('${dir.path}/a.vert').writeAsStringSync('');
+    final (location, hand) = effectHandOver(
+      src.path,
+      Directory('${src.path}/Mesh'),
+    );
+    expect(location, 15);
+    expect(
+      [for (final h in hand) h.$2],
+      ['sObjectAlpha', 'sObjectDiffuseColor'],
+    );
+    expect(
+      [for (final h in hand) h.$4],
+      [
+        [13],
+        [12],
+      ],
     );
   });
 

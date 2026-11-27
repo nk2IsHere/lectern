@@ -117,6 +117,38 @@ Future<CookedPrograms> cookPrograms(
   return CookedPrograms(written, refused, report);
 }
 
+/// The pulled varyings of [dir]'s every pair, the same in each: its top
+/// location (the lowest any vertex stage leaves free) and the Object and
+/// Instance members its pixel stages read, handed over from the vertex
+/// stage. One hand-over for all, as the program choice pairs a vertex stage
+/// with another file's pixel stage (each stage chosen on its own), whose
+/// own reads would put a member at another location in each stage (Ep201's
+/// Mesh: `sObjectAlpha` read by 3,424 of its 9,425 pixel stages, sorting
+/// first).
+(int, List<(String, String, String, List<int>)>) effectHandOver(
+  String src,
+  Directory dir,
+) {
+  var location = pulledLocation;
+  final object = <String>{}, instance = <String>{};
+  for (final f in dir.listSync(recursive: true).whereType<File>()) {
+    if (f.path.contains('/bodies/')) continue;
+    if (f.path.endsWith('.vert')) {
+      final l = pulledLocationFor(f.readAsStringSync());
+      if (l < location) location = l;
+    } else if (f.path.endsWith('.frag')) {
+      final r = _pixelReads(src, f.path);
+      object.addAll(r.object);
+      instance.addAll(r.instance);
+    }
+  }
+  final reads = (
+    object: object.toList()..sort(),
+    instance: instance.toList()..sort(),
+  );
+  return (location, rowVaryings(reads, location - 2));
+}
+
 /// The folder of the merged Mesh programs, an effect of its own to the
 /// bundler and the renderer.
 const mergedEffect = 'MeshMerged';
@@ -134,6 +166,7 @@ void _pulledTree(
 }) {
   final dir = Directory('$src/$effect');
   if (!dir.existsSync()) return;
+  final (location, varyings) = effectHandOver(src, dir);
   for (final f in dir.listSync(recursive: true).whereType<File>()) {
     final rel = f.path.substring(dir.path.length + 1);
     final parts = rel.split('/');
@@ -146,18 +179,6 @@ void _pulledTree(
     }
     final name = parts.last;
     final text = f.readAsStringSync();
-    // A pixel stage's Object and Instance reads come from its vertex
-    // stage (the pair shares the file name but for the stage).
-    final stem = name.substring(0, name.lastIndexOf('.'));
-    // Both stages of a pair take the same locations, by the vertex's.
-    final vert = File('${f.parent.path}/$stem.vert');
-    final location = vert.existsSync()
-        ? pulledLocationFor(vert.readAsStringSync())
-        : pulledLocation;
-    final varyings = rowVaryings(
-      _pixelReads(src, '${f.parent.path}/$stem.frag'),
-      location - 2,
-    );
     final String? pulled;
     if (name.endsWith('.vert')) {
       pulled = pulledVertex(
