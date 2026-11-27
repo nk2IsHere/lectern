@@ -79,11 +79,11 @@ void main() {
     void write(String rel, String text) => File('${dir.path}/Mesh/$rel')
       ..createSync(recursive: true)
       ..writeAsStringSync(text);
-    // A plain material and a specular one with a normal map, whose material
-    // buffer sits in another register.
+    // Two specular materials, one with a normal map, whose material buffer
+    // sits in another register.
     write(
       'bodies/a.glsl',
-      'framework\n$fragLast\n'
+      'framework\n$fragLast\n#define SURFACE_SPECULAR\n'
           'void surface(SurfaceIn s, inout SurfaceOut o) {\n'
           '  o.albedo = vec3(1.0);\n}\n$fragFirst\nrest\n',
     );
@@ -115,7 +115,7 @@ void main() {
     final (surface, flags, samplers, _) = p.members['bbbb.$key']!;
     expect(surface, 1);
     expect(flags & (1 << mergedFlagBits.indexOf('SPECULAR')), isNonZero);
-    expect(p.members['aaaa.$key']!.$2 & 1, 0);
+    expect(p.members['aaaa.$key']!.$2 & 1, 1);
     // The merged slot of each texture's sampler and the member's own.
     expect(samplers, {0: 1});
     expect(p.frag, contains('#define Sampler_sMaterialInput0_S s0'));
@@ -138,6 +138,35 @@ void main() {
     expect(p.vertBody, contains('case 0u: return surfaceUv_0();'));
     final index = jsonDecode(mergedIndex(r.programs)) as Map;
     expect((index['bbbb.$key'] as Map)['program'], p.name);
+  });
+
+  test('materials of other surface flags get programs of their own', () {
+    final dir = Directory.systemTemp.createTempSync('merged_mesh');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final (fragLast, fragFirst) = _around('mesh.glsl');
+    final (vertLast, vertFirst) = _around('mesh_vertex.glsl');
+    void write(String rel, String text) => File('${dir.path}/Mesh/$rel')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(text);
+    for (final (name, flag) in [('a', ''), ('b', '#define SURFACE_SHEEN\n')]) {
+      write(
+        'bodies/$name.glsl',
+        'framework\n$fragLast\n$flag'
+            'void surface(SurfaceIn s, inout SurfaceOut o) {\n}\n'
+            '$fragFirst\nrest\n',
+      );
+    }
+    write(
+      'bodies/v.glsl',
+      'framework\n$vertLast\nvec4 surfaceUv() {\n  return vec4(0.0);\n}\n'
+          '$vertFirst\nrest\n',
+    );
+    const key = 'q0.s0000000000100.d00000008.p0';
+    write('0/aaaa.$key.frag', _frag('cb2', 'a'));
+    write('0/aaaa.$key.vert', _vert('v'));
+    write('0/bbbb.$key.frag', _frag('cb2', 'b'));
+    write('0/bbbb.$key.vert', _vert('v'));
+    expect(mergeSliceMesh(dir.path).programs, hasLength(2));
   });
 
   test('a material part read short is refused', () {

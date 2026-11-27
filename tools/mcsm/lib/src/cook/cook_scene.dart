@@ -142,7 +142,7 @@ bool cookFresh(String slice, String out) {
   // decode.
   final texels = fsceneFrame
       ? _fsceneTexels(slice, textures, stored: storedTexels)
-      : null;
+      : _resolvedTextures(slice, textures);
   final arrays = cookTextureArrays(
     texels?.path ?? slice,
     textures,
@@ -165,6 +165,30 @@ bool cookFresh(String slice, String out) {
   );
   File('$out/cooked.json').writeAsStringSync(jsonEncode(scene.toJson()));
   return (scene: scene, skipped: skipped);
+}
+
+/// Null when each of [stems] that [slice] has is in its own `textures/`;
+/// else a temporary folder linking `textures/<stem>.ktx2` to where the
+/// game folder has it (sliceFile): an episode's overlay keeps its shared
+/// textures in its base, which the arrays' cook would not find.
+Directory? _resolvedTextures(String slice, Iterable<String> stems) {
+  final found = {
+    for (final stem in stems) stem: sliceFile(slice, 'textures/$stem.ktx2'),
+  };
+  final own = '${Directory(slice).absolute.path}/';
+  if (found.values.every((p) => File(p).absolute.path.startsWith(own))) {
+    return null;
+  }
+  final dir = Directory.systemTemp.createTempSync('textures');
+  Directory('${dir.path}/textures').createSync();
+  for (final MapEntry(key: stem, value: path) in found.entries) {
+    if (File(path).existsSync()) {
+      Link(
+        '${dir.path}/textures/$stem.ktx2',
+      ).createSync(File(path).absolute.path);
+    }
+  }
+  return dir;
 }
 
 /// A temporary folder with `textures/<stem>.ktx2` for each of [stems] that

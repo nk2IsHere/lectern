@@ -12,9 +12,12 @@ import '../slice/shader_native.dart' show effectsFile;
 /// flag bits a draw's material row carries. The slice's programs of one
 /// material each stay as the merged ones' reference.
 ///
-/// A group is a key (static and dynamic features, pass), the flags that
-/// stay compile-time (UNLIT, ANIMATED, HAS_O1, effects/mesh.glsl) and the
-/// vertex inputs, which a pool binds per bucket. Within it the materials'
+/// A group is a key (static and dynamic features, pass), the surface flags
+/// (UNLIT and ANIMATED stay compile-time, effects/mesh.glsl; the others too
+/// split the groups: a program's registers are its heaviest member's, and a
+/// key's merged by flags too drew its main pass at 0.88 ms against 1.28 in
+/// the treasure room's frame at 30 s, 0.79 with one material a program),
+/// HAS_O1 and the vertex inputs, which a pool binds per bucket. Within it the materials'
 /// interfaces differ in buffer, sampler and varying slots: the merged
 /// program declares each by name, its varyings at canonical locations.
 
@@ -47,9 +50,6 @@ const _flaggedTextures = {
 /// The defines a program of one material sets from its interface, which a
 /// merged program reads as flags or sets per material.
 const _interfaceDefines = {'TWO_SIDED', 'NO_CLAMP', 'HAS_HBAO', 'HAS_O1'};
-
-/// The surface flags that keep a program of their own.
-const _splitFlags = {'SURFACE_UNLIT', 'SURFACE_ANIMATED'};
 
 /// Canonical varying order: the locations a merged program's stages agree
 /// on.
@@ -307,10 +307,10 @@ class MeshMember {
   String get group {
     final p = stem.split('.');
     final split = [
-      ...({...fragPart.flags, ...vertPart.flags}
-          .intersection(_splitFlags)
-          .map((f) => f.replaceFirst('SURFACE_', '').toLowerCase())
-          .toList()
+      ...({
+          ...fragPart.flags,
+          ...vertPart.flags,
+        }.map((f) => f.replaceFirst('SURFACE_', '').toLowerCase()).toList()
         ..sort()),
       if (frag.defines.containsKey('HAS_O1')) 'o1',
     ];

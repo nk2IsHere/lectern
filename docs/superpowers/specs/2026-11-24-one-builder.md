@@ -268,8 +268,32 @@ name is a season's.
     skinned into the world), so its object row was empty and the pixel stage's diffuse colour 0; prismarine
     896c917 takes the pixel stage's block then. With it, the merged main pass against the records: 17, 710 and 403
     of the frame's 921,600 pixels, the edges of the glass cases (blended draws keep their records and draw after
-    the buckets), 264 of them over 5 % at 30 s. Then: the main pass pulled by default, its buckets and record
-    time against the records', the cook's time and size.
+    the buckets), 264 of them over 5 % at 30 s. Its cost in the treasure room (the player over its debug start to
+    60 s, release, 1920 × 1080, `--pace=display`, two runs each, the Mac at load 4–6): record 2.04–2.06 ms a frame
+    at p50 against 1.75–1.78 from the records, GPU 5.84–5.89 against 5.67–5.71, the frame gaps the same (8.33 ms,
+    every display frame): its main pass is ~47 draws, which the records draw cheaply, and the pulled pass adds its
+    cull and bucketing. In Ep201 (the owner's route 20261109-075026, plans at 300 s and in the title shot at 381 s,
+    1920 × 1080, the replay bench of 300 records, two rounds; the Mac at load 16–22): record and GPU p50 4.53 and
+    5.72 ms by the records against 5.92–6.34 and 6.27–6.29 merged at 381 s, 0.82–0.87 and 5.11–5.16 against
+    0.89–0.91 and 5.42–5.43 at 300 s. Why:
+    - The GPU: the main pass 0.75 ms by the records and 1.50 merged at 300 s (Metal System Trace), 0.16 with the
+      merged pixel stages constant, so the merged pixel programs, whose registers are their heaviest member's
+      (the treasure room's at 30 s: 0.62 records, 0.79 with one material a program, 1.28 merged by key, 0.88
+      merged by key and surface flags). Groups now split by surface flags as well (the treasure room's 1,120
+      programs → 1,416, Ep201's 1,442 → 2,060); and each block's copy has a constant bound (a bound of the
+      draw's rows kept the rows in memory, not registers).
+    - The CPU: the main pass doesn't bucket. 1,124 pulled draws make 725 buckets (the G-buffer's 1,123 make 53),
+      as the key holds each draw's own light blocks (ambient light, light environment, its high data, the rig)
+      and constant textures (the gobo map, a constant object per draw; the transparent layer's depth) by object.
+      By content the title shot's opaque draws make 34 keys of program and state; the rest is material arrays,
+      light blocks and lightmap pages.
+    So the main pass stays on its records by default. Next, the main pass's own data as rows: the light blocks
+    in the material table with offsets in the instance row as the material blocks have, constant textures keyed
+    by content, the lightmap pages as one array and the material arrays at fixed slots (G1.4); then measure again.
+    Found on the way: `mcsm cook` of an overlay in a game folder made arrays of the textures in the overlay only
+    (Ep201's Beacon Town 4 textures in 2 arrays, 362 in 27 cooked whole): it now links the base's for the
+    arrays' cook. The pulled main pass with one material a program fails Ep201's first scene (a pixel stage's
+    row varying at location 13 that its vertex stage doesn't write: the plan pairs stages of different keys).
   - **G1.6, S1 joins.** S1's surfaces as materials of the same path, its per-object lighting as a lighting key of its
     own; designed when G1.5 stands (its lighting is solved on the CPU, S2's on the GPU from the light grid).
   - **G1.7, the rest of the merge.** B9's mesh draws, B10's UI views, C's one builder and E's skinning dispatch over the

@@ -287,7 +287,8 @@ String? pulledVertex(
 /// the frame's material table at [base] and [main] (uvec4 offsets, GLSL
 /// expressions), for the start of main.
 /// [merged]: a merged Mesh program (merged_mesh.dart), whose copies take
-/// the draw's material's rows (`mergedRows<Block>`, set by `mergedBegin`).
+/// the draw's material's rows (`mergedRows<Block>`, set by `mergedBegin`)
+/// and repeat its last past them.
 (String, String) _pulledMaterialBlocks(
   String glsl, {
   required String base,
@@ -308,9 +309,12 @@ String? pulledVertex(
       re,
       'struct Pulled$block { uvec4 data[$n]; };\nPulled$block $inst;',
     );
-    final rows = merged ? 'mergedRows$block' : '${n}u';
-    copies.writeln('  for (uint i = 0u; i < $rows; i++) {');
-    copies.writeln('    $inst.data[i] = pulledMaterials.data[$at + i];');
+    // A merged program copies its largest member's rows with a constant
+    // bound, so the copy stays in registers, each row past the draw's own
+    // read again from its last.
+    final row = merged ? 'min(i, max(mergedRows$block, 1u) - 1u)' : 'i';
+    copies.writeln('  for (uint i = 0u; i < ${n}u; i++) {');
+    copies.writeln('    $inst.data[i] = pulledMaterials.data[$at + $row];');
     copies.writeln('  }');
   }
   return (out, copies.toString());
