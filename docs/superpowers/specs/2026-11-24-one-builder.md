@@ -459,7 +459,10 @@ Not checked yet (each step's checks list what was; these were left out and are o
 
 - E's run-to-run difference in the player (above): find why the frames of a skin-once run differ on a few
   silhouette pixels from run to run while its plans replay exactly; then take skinning once by default and D1's
-  reference again.
+  reference again. Narrowed (2026-11-28): with `MCSM_PULLED=off` two skin-once D1 runs are identical (the
+  skinned draws then read the dispatch's output as plain vertex streams), so the difference is in the pulled
+  path's skinned-once draws (their bindings of `skin:once`, kept across the buffer's growth as places are
+  added, are the first suspect).
 - G1's sort (from B9). S1 sorts by render layer, view depth and set; S2's `mesh_order.dart` by its keys. Whether one
   sort with season keys reproduces both orders exactly; S1's depth test (less-or-equal, last draw wins a tie) makes
   its order part of the picture.
