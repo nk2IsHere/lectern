@@ -6,8 +6,6 @@ import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../constant_block.dart';
 import '../shader_index.dart';
-import 'draw_keep.dart';
-import 'frame_slots.dart';
 
 /// The exe's full-screen quad (position, then UV and corner index):
 /// four vertices drawn as a strip by the post and copy effects.
@@ -124,7 +122,8 @@ class FrameContext {
   /// draws bind [FrameRole.block]. [scratch] can be filled again at once.
   Uint8List roleFrom(FrameRole role, ConstantBlock scratch) =>
       frameBlocks[role.block] =
-          _slots?.roleCopy(role, scratch) ?? Uint8List.fromList(scratch.bytes);
+          _slots?.roleCopy(role, scratch.bytes) ??
+          Uint8List.fromList(scratch.bytes);
 
   /// Declares target [name] (or checks its earlier declaration matches).
   String target(String name, TargetSpec spec) {

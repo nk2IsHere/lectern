@@ -114,7 +114,7 @@ class PostDraws {
     // camera moves most frames, and its blocks were new each time).
     if (context.slots case final slots?) {
       final ring = (_cameraRings[frame.source] ??= {})[key] ??= BlockRing();
-      if (ring.give(b, slots.frame, overwrite: false) case final bytes?) {
+      if (ring.give(b.bytes, slots.frame, overwrite: false) case final bytes?) {
         return bytes;
       }
     }

@@ -612,7 +612,9 @@ Uint8List _objectBlock(BuildFrame f, MeshDraw d) {
   bufferObjectInto(scratch, a.world, inputs, prevWorld: prev);
   final frame = f.context.slots?.frame;
   final bytes =
-      (frame == null ? null : st.ring.give(scratch, frame, overwrite: false)) ??
+      (frame == null
+          ? null
+          : st.ring.give(scratch.bytes, frame, overwrite: false)) ??
       Uint8List.fromList(scratch.bytes);
   if (had != null) _cachesOf(f).moved.add(a.name);
   st

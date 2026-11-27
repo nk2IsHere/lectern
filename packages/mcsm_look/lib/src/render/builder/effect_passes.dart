@@ -15,11 +15,9 @@ import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
 import '../shader_index.dart';
 import 'cascade_passes.dart';
-import 'draw_keep.dart';
 import 'enlighten_dusters.dart';
 import 'frame_builder.dart';
 import 'frame_context.dart';
-import 'frame_slots.dart';
 import 'frame_targets.dart';
 import 'mesh_draws.dart';
 import 'mesh_passes.dart';
@@ -277,7 +275,7 @@ class BuildFrame {
     final frame = context.slots?.frame;
     if (frame != null) {
       final ring = memory.sceneRings[source] ??= BlockRing();
-      if (ring.give(b, frame, overwrite: false) case final bytes?) {
+      if (ring.give(b.bytes, frame, overwrite: false) case final bytes?) {
         return bytes;
       }
     }
@@ -811,7 +809,7 @@ class EffectPasses extends PassSet {
     lastCameraViewInto(viewMatrix);
     final ring = m.cameraRings[source] ??= BlockRing();
     final bytes =
-        ring.give(scratch, frame, overwrite: false) ??
+        ring.give(scratch.bytes, frame, overwrite: false) ??
         Uint8List.fromList(scratch.bytes);
     var version = m.cameraVersions[source] ?? 0;
     if (!identical(m.cameraGiven[source], bytes)) {

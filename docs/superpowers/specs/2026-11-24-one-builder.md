@@ -396,7 +396,11 @@ name is a season's.
     palettes. Plan digests of both seasons the same (D1's route, the town fair, the treasure room's route,
     Ep201's at five moments and built frame by frame with the codec).
 - **G2, generic parts to prismarine.** Kept draws, rows, the skinning batch and target allocation into prismarine's
-  frame and render packages next to `prismarine_pbr` (plan step B5).
+  frame and render packages next to `prismarine_pbr` (plan step B5). Done (2026-11-28, prismarine 933407b):
+  `prismarine_frame`'s `lib/src/keep/` holds `DrawKeep`, `keptRowSet`, the skinning batch's books (`SkinSources`,
+  `SkinGroups`, `SkinDispatch`) and `FrameSlots` with its role rings (`BlockRing`, now over bytes: the plans are the
+  same, both seasons' digests checked), with their tests. What stays mcsm's: `FrameContext`, which holds the
+  slice's program index and the exe programs' full-screen draws (`Program`), and the target names.
 
 ## Effort
 

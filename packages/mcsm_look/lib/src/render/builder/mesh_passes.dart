@@ -11,7 +11,6 @@ import '../lighting/light_env.dart';
 import '../materials/program_choice.dart';
 import 'effect_passes.dart';
 import 'frame_targets.dart';
-import 'kept_rows.dart';
 import 'local_shadow_passes.dart';
 import 'mesh_draws.dart';
 import 'mesh_order.dart';

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
+import 'package:prismarine_frame/prismarine_frame.dart';
 
 import '../constant_block.dart';
 import '../tonemap_curve.dart';
@@ -539,7 +540,9 @@ Uint8List buildBufferPost(
   // are bound by the full-screen keep, which compares and copies them).
   if (ring != null) {
     final r = (_rings[members] ??= {})[key] ??= BlockRing();
-    if (r.give(b, ring, overwrite: false) case final bytes?) return bytes;
+    if (r.give(b.bytes, ring, overwrite: false) case final bytes?) {
+      return bytes;
+    }
   }
   final kept = _keptPost[members] ??= {};
   final had = kept[key];

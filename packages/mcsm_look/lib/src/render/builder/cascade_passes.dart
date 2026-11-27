@@ -14,7 +14,6 @@ import '../materials/program_choice.dart';
 import '../shader_index.dart';
 import 'effect_passes.dart';
 import 'frame_targets.dart';
-import 'kept_rows.dart';
 import 'mesh_draws.dart';
 import 'shadow_atlas.dart';
 import 'shadow_casters.dart';
