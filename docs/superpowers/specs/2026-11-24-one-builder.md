@@ -347,7 +347,13 @@ name is a season's.
       tables and FrameInfo roles into rings of three, as the runner keeps three frames in flight, where the first
       form wrote a role twin's one block in place. Landed 3e96d652; all nine S1 slices' programs cooked again by
       copy and take; D1's new reference 3e96d652: 0.001–0.48 % of a frame's pixels, 1 level at the median (the
-      skinned sleeves' shading), over 8 levels only on silhouette edges, at most 76 pixels a frame. The town fair at 10 s
+      skinned sleeves' shading), over 8 levels only on silhouette edges, at most 76 pixels a frame. Then (2026-11-28) the
+      next gate's D1 differed from it on frame 19, and two D1 runs of one build differ (frames 19 and 26, 21–23
+      pixels, at most 76 levels, on Jesse's hair and collar edges), where two runs with the slice's
+      `features.json` taken away are identical and equal fd398fe2. Plan replays of a skin-once plan repeat
+      exactly, and the codec, the runner's per-frame buffers and Metal's hazard tracking were read and found
+      sound for it; the cause is not found. So the player and the route tool skin once only with
+      `MCSM_SKIN_ONCE=1`, and D1's reference is fd398fe2 again. The town fair at 10 s
       (`--scene=Minecraft101:TownFair`, 145 batches drawn 575 times that skinned in their vertex stage, one
       dispatch now), skinned once against a copy of ep101 without `features.json`: 470 pixels of the back buffer,
       38 levels at most; the depth and shadow targets differ by float rounding (relative 5 × 10⁻⁷ at the median),
@@ -436,6 +442,9 @@ Not checked yet (each step's checks list what was; these were left out and are o
 - B2's camera beyond D1: S1's render-texture cameras (the End mansion's split screen) and the stage duplicates' depth
   offset were not captured on their own.
 
+- E's run-to-run difference in the player (above): find why the frames of a skin-once run differ on a few
+  silhouette pixels from run to run while its plans replay exactly; then take skinning once by default and D1's
+  reference again.
 - G1's sort (from B9). S1 sorts by render layer, view depth and set; S2's `mesh_order.dart` by its keys. Whether one
   sort with season keys reproduces both orders exactly; S1's depth test (less-or-equal, last draw wins a tie) makes
   its order part of the picture.
