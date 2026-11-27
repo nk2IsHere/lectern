@@ -400,6 +400,10 @@ name is a season's.
     arithmetic and S2's vertex layouts, S1's `Frame/skin.comp` with its skinned body's), its rows and its
     palettes. Plan digests of both seasons the same (D1's route, the town fair, the treasure room's route,
     Ep201's at five moments and built frame by frame with the codec).
+    C's one builder: done (C1 above). B9's mesh draws and B10's UI views stay each season's until the one
+    lit-geometry path, S1's materials as rows of merged programs as S2's are; that path waits for the speed of
+    S2's pulled main pass (G1.5, kept for later, the owner 2026-11-27), as both seasons' main passes would draw
+    through it.
 - **G2, generic parts to prismarine.** Kept draws, rows, the skinning batch and target allocation into prismarine's
   frame and render packages next to `prismarine_pbr` (plan step B5). Done (2026-11-28, prismarine 933407b):
   `prismarine_frame`'s `lib/src/keep/` holds `DrawKeep`, `keptRowSet`, the skinning batch's books (`SkinSources`,
