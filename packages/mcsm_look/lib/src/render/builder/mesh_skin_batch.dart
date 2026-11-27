@@ -23,12 +23,7 @@ bool _batched(BuildFrame f) =>
 final class _SkinPool {
   final sourceAt = Expando<int>('s2 batch skinning source base');
   final outAt = <String, Map<String, int>>{};
-  Uint8List sources = Uint8List(1 << 16);
-  int sourceBytes = 0;
-
-  /// The sources as bound: a new object whenever they grew, so the plan
-  /// codec sends them again.
-  Uint8List sourceView = Uint8List(0);
+  final sources = SkinSources();
   int outBytes = 0;
 
   /// Each batch's tables, dispatch and role, kept from frame to frame: the
@@ -49,17 +44,14 @@ final class _KeptBatch {
   /// lip sync) leaves the dispatch as it was and copies no table (perf:
   /// both tables copied on a quarter of the frames).
   final FrameRole meshRole, groupRole;
-  Uint32List rows = Uint32List(256), groups = Uint32List(1024);
-  int groupCount = -1;
+  Uint32List rows = Uint32List(256);
+  final groups = SkinGroups();
 
   /// The palettes and object rows, written in place each frame (a plan's
   /// role bytes are copied when it is sent, before the next frame is
   /// built): a new buffer a frame was megabytes of garbage a second.
   Float32List texels = Float32List(0);
-  DispatchPlan? plan;
-
-  /// The sources view [plan] binds.
-  Uint8List? planSources;
+  final dispatch = SkinDispatch();
 }
 
 // alloc-cold: once per scene close.
@@ -78,13 +70,14 @@ bool forgetSkinPlaces(FrameMemory memory, bool Function(String agent) gone) {
 // alloc-cold: a diagnostics line now and then.
 /// The pool's size, for the builder's census: its places, the source
 /// vertices' bytes and the output's.
-String skinPoolCensus(FrameMemory memory) =>
-    switch (memory.passMemo['skin batch']) {
-      final _SkinPool p =>
-        'skin places ${p.outAt.length} agents, sources ${p.sourceBytes >> 20} '
-            'MB, out ${p.outBytes >> 20} MB',
-      _ => 'skin places none',
-    };
+String skinPoolCensus(
+  FrameMemory memory,
+) => switch (memory.passMemo['skin batch']) {
+  final _SkinPool p =>
+    'skin places ${p.outAt.length} agents, sources ${p.sources.length >> 20} '
+        'MB, out ${p.outBytes >> 20} MB',
+  _ => 'skin places none',
+};
 
 _SkinPool _pool(BuildFrame f) =>
     (f.memory.passMemo['skin batch'] ??= _SkinPool()) as _SkinPool;
@@ -113,19 +106,7 @@ int _batchSource(_SkinPool pool, MeshDraw d) =>
 // locals gives the caller a context on every call, hits included (perf).
 int _newSource(_SkinPool pool, MeshDraw d) {
   final (_, src) = d.mesh.vertexBuffer(0);
-  final at = pool.sourceBytes;
-  final end = at + ((src.length + 3) & ~3);
-  if (end > pool.sources.length) {
-    var size = pool.sources.length;
-    while (size < end) {
-      size *= 2;
-    }
-    pool.sources = Uint8List(size)..setRange(0, at, pool.sources);
-  }
-  pool.sources.setRange(at, at + src.length, src);
-  pool.sourceBytes = end;
-  pool.sourceView = Uint8List.sublistView(pool.sources, 0, end);
-  return at;
+  return pool.sources.add(src);
 }
 
 /// The frame's one skinning dispatch over [all], or null when none poses.
@@ -161,7 +142,7 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
   final texels = keep.texels;
   if (keep.rows.length < n0 * 12) keep.rows = Uint32List(n0 * 24);
   final rows = keep.rows..fillRange(0, n0 * 12, 0);
-  var groupCount = 0;
+  final groups = keep.groups..clear();
   var at = 0;
   for (var i = 0; i < n0; i++) {
     final s = skinned[i], palette = palettes0[i];
@@ -177,13 +158,7 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
       ..[i * 12 + 4] = srcStride
       ..[i * 12 + 5] = s.stride
       ..[i * 12 + 6] = at >> 2
-      ..[i * 12 + 8] = groupCount;
-    final g = (n + 63) >> 6;
-    if (keep.groups.length < groupCount + g) {
-      keep.groups = Uint32List((groupCount + g) * 2)..setAll(0, keep.groups);
-    }
-    keep.groups.fillRange(groupCount, groupCount + g, i);
-    groupCount += g;
+      ..[i * 12 + 8] = groups.add(i, n);
     at += palette.length;
   }
   final objectFloats = _objectFloats, objectBytes = _objectBytes;
@@ -202,40 +177,48 @@ DispatchPlan? _finishBatched(BuildFrame f, List<_Skinned> all, String id) {
     keep.meshRole,
     Uint8List.sublistView(rows, 0, n0 * 12),
   );
+  final groupCount = groups.count;
   final groupTable = f.context.role(
     keep.groupRole,
-    Uint8List.sublistView(keep.groups, 0, groupCount),
+    Uint8List.sublistView(groups.table, 0, groupCount),
   );
   final palettes = f.context.role(
     keep.role,
     Uint8List.sublistView(texels, 0, floats),
   );
-  final had = keep.plan;
-  if (had != null &&
-      keep.groupCount == groupCount &&
-      identical(keep.planSources, pool.sourceView)) {
-    return had;
-  }
-  keep
-    ..groupCount = groupCount
-    ..planSources = pool.sourceView;
-  return keep.plan = DispatchPlan(
-    'skin batch',
-    id,
-    [groupCount, 1, 1],
-    StageResources(
-      textures: {
-        'sSkinningBuffer': BufferTexture(palettes, 'R32G32B32A32_FLOAT'),
-      },
-      storage: {
-        'RawSkinMeshes': InlineBuffer(meshes),
-        'RawSkinGroups': InlineBuffer(groupTable),
-        'RawSkinSources': InlineBuffer(pool.sourceView),
-        'RawSkinOut': BufferRef(skinBatchOut),
-      },
-    ),
-  );
+  final sources = pool.sources.view;
+  return keep.dispatch.kept(groupCount, sources) ??
+      keep.dispatch.keep(
+        _batchPlan(id, groupCount, palettes, meshes, groupTable, sources),
+        groupCount,
+        sources,
+      );
 }
+
+// alloc-cold: a batch whose shape changed
+DispatchPlan _batchPlan(
+  String id,
+  int groupCount,
+  Uint8List palettes,
+  Uint8List meshes,
+  Uint8List groupTable,
+  Uint8List sources,
+) => DispatchPlan(
+  'skin batch',
+  id,
+  [groupCount, 1, 1],
+  StageResources(
+    textures: {
+      'sSkinningBuffer': BufferTexture(palettes, 'R32G32B32A32_FLOAT'),
+    },
+    storage: {
+      'RawSkinMeshes': InlineBuffer(meshes),
+      'RawSkinGroups': InlineBuffer(groupTable),
+      'RawSkinSources': InlineBuffer(sources),
+      'RawSkinOut': BufferRef(skinBatchOut),
+    },
+  ),
+);
 
 /// [_finishBatched]'s scratch, kept from frame to frame.
 final _posed = KeptList<_Skinned>();

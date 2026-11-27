@@ -48,6 +48,7 @@ import 'kept_rows.dart';
 import 'mirrored_camera.dart';
 import 'post_color_draws.dart' show postColorDraw;
 import 'screen_quads.dart';
+import 'skin_batch.dart';
 import 'sprite_draws.dart';
 import 'ui_cursor.dart' show cursorRect;
 import 'upscale_pass.dart' show upscaleDraws;

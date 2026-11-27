@@ -6,6 +6,7 @@ import 'package:prismarine_kept/prismarine_kept.dart';
 import '../constant_block.dart';
 import 'effect_passes.dart';
 import 'mesh_draws.dart';
+import 'skin_batch.dart';
 
 part 'mesh_skin_batch.dart';
 

@@ -39,12 +39,9 @@ final class _SkinOnce {
   /// Each primitive's vertices once, by its mesh name: (base, count), in
   /// floats and vertices; null for one whose vertices were not found.
   final sources = <String, (int, int)?>{};
-  Float32List sourceFloats = Float32List(1 << 14);
-  int sourceCount = 0;
 
-  /// The sources as bound: a new object whenever they grew, so the plan
-  /// codec sends them again.
-  Uint8List sourceView = Uint8List(0);
+  /// Their vertices, each primitive's once (skin_batch.dart).
+  final vertices = SkinSources();
 
   /// Each (JointInfo block, mesh)'s place in the output; kept, so its
   /// draws keep their streams.
@@ -64,10 +61,12 @@ final class _SkinOnce {
   final jointsRole = FrameRole('S1 skin joints');
   final meshRole = FrameRole('S1 skin meshes');
   final groupRole = FrameRole('S1 skin groups');
-  final joints = _SkinRing(), meshes = _SkinRing(), groups = _SkinRing();
-  DispatchPlan? plan;
-  int planGroups = -1;
-  Uint8List? planSources;
+  final joints = _SkinRing(), meshes = _SkinRing();
+
+  /// The group tables, a frame's into the next of three (as _SkinRing).
+  final groups = [SkinGroups(), SkinGroups(), SkinGroups()];
+  int groupTurn = 0;
+  final dispatch = SkinDispatch();
 }
 
 /// A (JointInfo block, mesh)'s place in the output, its source and whether
@@ -288,18 +287,10 @@ extension _SkinOnceDraws on LookPasses {
     if (!v.skinned) return null;
     final b = _skins;
     final floats = v.vertexCount * _skinSourceFloats;
-    final base = b.sourceCount;
-    if (base + floats > b.sourceFloats.length) {
-      var size = b.sourceFloats.length;
-      while (size < base + floats) {
-        size *= 2;
-      }
-      b.sourceFloats = Float32List(size)..setRange(0, base, b.sourceFloats);
-    }
-    b.sourceFloats.setRange(base, base + floats, v.vertices);
-    b.sourceCount += floats;
-    b.sourceView = b.sourceFloats.buffer.asUint8List(0, b.sourceCount * 4);
-    return (base, v.vertexCount);
+    final at = b.vertices.add(
+      v.vertices.buffer.asUint8List(v.vertices.offsetInBytes, floats * 4),
+    );
+    return (at >> 2, v.vertexCount);
   }
 
   /// The frame's dispatch, or null when no draw skinned once: each
@@ -309,18 +300,15 @@ extension _SkinOnceDraws on LookPasses {
     final b = _skins;
     final n = b.frame.length;
     if (n == 0) return null;
-    var texels = 0, groupCount = 0;
+    var texels = 0;
     for (var i = 0; i < n; i++) {
-      final p = b.frame[i];
-      texels += _blockBytes(p.joints).length ~/ 16;
-      groupCount += (p.source.$2 + 63) ~/ 64;
+      texels += _blockBytes(b.frame[i].joints).length ~/ 16;
     }
     b.joints.next(texels * 16);
     b.meshes.next(n * 32);
-    b.groups.next(groupCount * 4);
-    final jointTable = b.joints.bytes;
-    final meshTable = b.meshes.words, groupTable = b.groups.words;
-    var texel = 0, group = 0;
+    final groups = b.groups[b.groupTurn = (b.groupTurn + 1) % 3]..clear();
+    final jointTable = b.joints.bytes, meshTable = b.meshes.words;
+    var texel = 0;
     for (var i = 0; i < n; i++) {
       final p = b.frame[i]..inFrame = false;
       final (base, count) = p.source;
@@ -331,39 +319,33 @@ extension _SkinOnceDraws on LookPasses {
         ..[i * 8 + 1] = p.at
         ..[i * 8 + 2] = count
         ..[i * 8 + 3] = texel
-        ..[i * 8 + 4] = group;
-      for (var g = 0; g < (count + 63) ~/ 64; g++) {
-        groupTable[group++] = i;
-      }
+        ..[i * 8 + 4] = groups.add(i, count);
       texel += bytes.length ~/ 16;
     }
     b.frame.clear();
     _context.buffer(_skinOut, b.outFloats * 4);
     final jointBytes = _context.role(b.jointsRole, b.joints.view(texel * 16));
     final meshBytes = _context.role(b.meshRole, b.meshes.view(n * 32));
-    final groupBytes = _context.role(b.groupRole, b.groups.view(group * 4));
-    final had = b.plan;
-    if (had != null &&
-        b.planGroups == group &&
-        identical(b.planSources, b.sourceView)) {
-      return had;
-    }
-    return _skinPlan(b, group, jointBytes, meshBytes, groupBytes);
+    final groupBytes = _context.role(b.groupRole, groups.bytes);
+    final group = groups.count, sources = b.vertices.view;
+    return b.dispatch.kept(group, sources) ??
+        b.dispatch.keep(
+          _skinPlan(group, jointBytes, meshBytes, groupBytes, sources),
+          group,
+          sources,
+        );
   }
 
   // alloc-cold: a batch whose shape changed
   /// The dispatch of [group] groups over these tables, kept.
-  DispatchPlan _skinPlan(
-    _SkinOnce b,
+  static DispatchPlan _skinPlan(
     int group,
     Uint8List jointBytes,
     Uint8List meshBytes,
     Uint8List groupBytes,
+    Uint8List sources,
   ) {
-    b
-      ..planGroups = group
-      ..planSources = b.sourceView;
-    return b.plan = DispatchPlan(
+    return DispatchPlan(
       'skin once',
       _skinProgram,
       [group, 1, 1],
@@ -374,7 +356,7 @@ extension _SkinOnceDraws on LookPasses {
         storage: {
           'RawSkinMeshes': InlineBuffer(meshBytes),
           'RawSkinGroups': InlineBuffer(groupBytes),
-          'RawSkinSources': InlineBuffer(b.sourceView),
+          'RawSkinSources': InlineBuffer(sources),
           'RawSkinOut': BufferRef(_skinOut),
         },
       ),

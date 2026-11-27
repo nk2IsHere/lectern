@@ -376,6 +376,13 @@ name is a season's.
       found: the materials, the light blocks or the CPU solve, the hulls, glow sets and duplicates, the sort.
   - **G1.7, the rest of the merge.** B9's mesh draws, B10's UI views, C's one builder and E's skinning dispatch over the
     one path.
+    E over the one path (2026-11-27): both seasons' skinning batches keep their books through `skin_batch.dart`:
+    the source vertices once per mesh in one buffer (`SkinSources`), each mesh's 64-thread groups (`SkinGroups`,
+    its table's bytes a view kept while its length holds), and the dispatch kept while its shape holds
+    (`SkinDispatch`); each season keeps its program (S2's `mcsm/skin_batch.comp` with CS_ApplySkinning's
+    arithmetic and S2's vertex layouts, S1's `Frame/skin.comp` with its skinned body's), its rows and its
+    palettes. Plan digests of both seasons the same (D1's route, the town fair, the treasure room's route,
+    Ep201's at five moments and built frame by frame with the codec).
 - **G2, generic parts to prismarine.** Kept draws, rows, the skinning batch and target allocation into prismarine's
   frame and render packages next to `prismarine_pbr` (plan step B5).
 
