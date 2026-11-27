@@ -47,7 +47,7 @@ String _withoutSkinPlaces(FramePlan plan) {
 }
 
 /// The scene warm-up the player runs when a scene comes on screen
-/// (FrameBuilder.sceneDraws): it lists the draws of every agent with
+/// (EffectPasses.sceneDraws): it lists the draws of every agent with
 /// meshes, hidden ones too, as the exe reads a whole scene in its blocking
 /// open, and leaves the frames it is run before unchanged; the frame after
 /// it has no agent left to prepare.
@@ -70,8 +70,8 @@ void main() {
     expect(source.camera, isNotNull, reason: 'a camera shows');
 
     final index = ShaderIndex.load(slice)!;
-    final warmed = FrameBuilder(index);
-    final plain = FrameBuilder(index);
+    final warmed = EffectPasses(index);
+    final plain = EffectPasses(index);
     final draws = warmed.sceneDraws(source);
     final agents = {for (final d in draws) d.label.split('/').first};
     final hidden = {
@@ -104,7 +104,7 @@ void main() {
     expect(keyEnum(keys, 'Render EnvLight Group', 0), -2);
 
     final index = ShaderIndex.load(episode)!;
-    final draws = FrameBuilder(index).sceneDraws(source);
+    final draws = EffectPasses(index).sceneDraws(source);
     final main = [
       for (final d in draws)
         if (d.label.startsWith('$prompt/') && d.pixel != null) d,
@@ -122,9 +122,9 @@ void main() {
     final index = ShaderIndex.load(slice)!;
     String labels(List<DrawPlan> ds) =>
         [for (final d in ds) '${d.label} ${d.vertex} ${d.pixel}'].join('\n');
-    final whole = FrameBuilder(index).sceneDraws(source);
-    final paced = FrameBuilder(index);
-    final plain = FrameBuilder(index);
+    final whole = EffectPasses(index).sceneDraws(source);
+    final paced = EffectPasses(index);
+    final plain = EffectPasses(index);
     final warm = paced.warmScene(source, own: true)!;
     final parts = <DrawPlan>[];
     var chunks = 0;

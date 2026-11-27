@@ -9,7 +9,7 @@ import '../constant_block.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'frame_targets.dart';
 
 /// The duster pass of Enlighten's shadowed point and spot lights

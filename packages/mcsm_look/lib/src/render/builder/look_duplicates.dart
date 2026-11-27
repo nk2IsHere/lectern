@@ -1,4 +1,4 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 // Stage duplicates: two agents in one place showing the same blocks, whose
 // faces lie exactly in one plane (Ep104's launch: the build animation's
@@ -14,7 +14,7 @@ part of 'tt_frame_builder.dart';
 /// same world matrix, bounds of nearly one sphere (under 60 m across), a
 /// diffuse texture in common and no mesh in common (copies of one prop
 /// share their meshes and are moved apart once spawned).
-extension _TtDuplicates on TtFrameBuilder {
+extension _TtDuplicates on LookPasses {
   /// [a]'s duplicate level in the view being built: 0, or one more than
   /// the highest level of the earlier agents it duplicates. Agents are
   /// asked in the scene's agent order; [_duplicatesSeen] holds this view's
@@ -32,7 +32,7 @@ extension _TtDuplicates on TtFrameBuilder {
     for (var i = 0; i < seen.agents.length; i++) {
       final b = seen.agents[i];
       // The translation's x first: it tells most agents apart.
-      if (b.world[12] != x || !TtFrameBuilder._sameBits(a.world, b.world)) {
+      if (b.world[12] != x || !LookPasses._sameBits(a.world, b.world)) {
         continue;
       }
       shape ??= _shapeOf(a, sets, bounds);

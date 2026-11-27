@@ -103,7 +103,7 @@ void frameRoutePlan(List<String> args) {
           a.indexOf('=', 14) + 1,
         ),
   };
-  final builder = FrameBuilder(
+  final builder = EffectPasses(
     ShaderIndex.load(slice)!,
     prefs: RenderPrefs.fromPrefs(renderPrefs),
   )..rows = args.contains('--rows');
@@ -479,7 +479,7 @@ void _write(FramePlan plan, String out) {
 final class _Forget {
   _Forget(this.g, this.builder, this.source);
   final GameSession g;
-  final FrameBuilder builder;
+  final EffectPasses builder;
   final RuntimeFrameSource source;
   int _epoch = -1;
   Set<String> _scenes = {}, _live = {};

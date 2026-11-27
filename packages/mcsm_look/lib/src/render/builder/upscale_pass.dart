@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:prismarine_frame/prismarine_frame.dart';
 
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'frame_context.dart';
 import 'post_draws.dart';
 import 'screen_quads.dart';

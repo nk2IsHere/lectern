@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
-import '../tool/src/tt_route_plan.dart';
+import '../tool/src/look_route_plan.dart';
 
 /// S1's render-to-texture views (formats/telltale/visual/materials.md
 /// "Render to texture and camera Exclude Agents"): a texture instance with
@@ -21,7 +21,7 @@ void main() {
   Future<Map<String, Object?>> plan(List<String> args) async {
     final out = Directory.systemTemp.createTempSync('s1_rtt');
     addTearDown(() => out.deleteSync(recursive: true));
-    await ttRoutePlan([...args, '--out=${out.path}']);
+    await lookRoutePlan([...args, '--out=${out.path}']);
     return jsonDecode(File('${out.path}/plan.json').readAsStringSync())
         as Map<String, Object?>;
   }

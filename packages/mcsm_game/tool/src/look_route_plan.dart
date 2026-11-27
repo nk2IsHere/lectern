@@ -1,7 +1,7 @@
 /// `route_plan.dart --slice=DIR --at=T --out=DIR [--window=WxH]
 /// [--input=SCRIPT] [--scene=SET:SCRIPT [--command=LUA]] [--route=RECORDING]
 /// [--lua=<t>:<code> …] [--aa=off|smaa|fxaa] [--render-pref=<k>=<v> …]`:
-/// S1's frame plan (TtFrameBuilder, the renderer merge's M2) off a headless
+/// S1's frame plan (LookPasses, the renderer merge's M2) off a headless
 /// session of [slice]'s seed scene (as the D1 capture boots it, with its
 /// input script when given: D1's `d1_pick.json`), or of a scene entered as
 /// the debug menu enters it (`--scene=Minecraft101:ForestStage`, with its
@@ -41,7 +41,7 @@ String? _opt(List<String> args, String name) {
   return null;
 }
 
-Future<void> ttRoutePlan(List<String> args) async {
+Future<void> lookRoutePlan(List<String> args) async {
   final slice = switch (_opt(args, 'slice')) {
     final String p => resolveSlice(p),
     null => null,
@@ -129,10 +129,10 @@ Future<void> ttRoutePlan(List<String> args) async {
     // The save indicator and the other screen overlays.
     screenQuadsOf: () => g.screenOverlays.quads,
   );
-  final builder = TtFrameBuilder(slice)
+  final look = LookPasses(slice)
     // As the player: skinned draws skinned once where the slice's cooked
     // programs take it (its plans replay with them).
-    ..skinOnce = ttSkinOnce(slice)
+    ..skinOnce = skinOnceCooked(slice)
     // --render-pref=<key>=<value> (repeatable): of the run's render
     // settings S1's frame takes "Render - Scale".
     ..prefs = RenderPrefs.fromPrefs({
@@ -148,6 +148,7 @@ Future<void> ttRoutePlan(List<String> args) async {
       'fxaa' => FinalAntiAliasing.fxaa,
       _ => null,
     };
+  final builder = FrameBuilder(look);
   if (RegExp(r'^(\d+)x(\d+)$').firstMatch(_opt(args, 'window') ?? '')
       case final m?) {
     builder
@@ -186,7 +187,7 @@ Future<void> ttRoutePlan(List<String> args) async {
   };
 
   // A scene's look (its lights, keys and probes), made when first shown and
-  // re-read per agent as its property sets move, as TtPlanMaker keeps it.
+  // re-read per agent as its property sets move, as LookPlanMaker keeps it.
   final frames = <String?, LookFrame>{};
   LookFrame frameOf(String? scene) => frames.putIfAbsent(scene, () {
     final valueOf = valuesIn(scene);
@@ -214,14 +215,13 @@ Future<void> ttRoutePlan(List<String> args) async {
       ..step = step;
     final over = layerSceneViews(sliceIndex, active(), source.scene, view);
     source.uiScenes = () => [for (final (n, c, _) in over) (n, c)];
-    return builder.build(
-      source,
-      frameOf(source.scene),
-      views: [
+    look
+      ..shown = frameOf(source.scene)
+      ..views = [
         for (final (i, v) in source.uiViews.indexed)
-          TtView(over[i].$1, v, frameOf(over[i].$1), ui: over[i].$3),
-      ],
-    );
+          LookView(over[i].$1, v, frameOf(over[i].$1), ui: over[i].$3),
+      ];
+    return builder.build(source);
   }
 
   final codec = args.contains('--codec');

@@ -12,7 +12,7 @@ import '../constant_block.dart';
 import '../lighting/light_env_model.dart';
 import '../materials/program_choice.dart';
 import '../shader_index.dart';
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'frame_targets.dart';
 import 'kept_rows.dart';
 import 'mesh_draws.dart';

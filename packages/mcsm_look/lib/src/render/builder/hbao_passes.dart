@@ -5,7 +5,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import '../buffers/hbao_buffers.dart';
 import '../constant_block.dart';
 import '../shader_index.dart' show Program;
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'frame_targets.dart';
 import 'post_draws.dart';
 

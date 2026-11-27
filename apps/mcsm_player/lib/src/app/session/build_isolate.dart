@@ -227,7 +227,7 @@ class BuildIsolate {
     return c.future;
   }
 
-  /// What every agent of [scene] could draw (FrameBuilder.sceneDraws).
+  /// What every agent of [scene] could draw (EffectPasses.sceneDraws).
   Future<List<DrawPlan>> sceneDraws(String scene) {
     if (_failed case final f?) return Future.error(StateError(f));
     final id = ++_ids;

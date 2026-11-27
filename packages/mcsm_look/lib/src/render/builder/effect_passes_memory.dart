@@ -1,4 +1,4 @@
-part of 'frame_builder.dart';
+part of 'effect_passes.dart';
 
 /// What S2's frame keeps from one frame to the next: the last view matrix
 /// (motion vectors, the previous view-projection), the scene's own clock
@@ -42,7 +42,7 @@ class FrameMemory {
 
   /// Values read from an agent's keys, kept from frame to frame while its
   /// keys' version holds (agentMemo), by slot and agent; a warm-up's own
-  /// memory may share the frames' (FrameBuilder.warmScene's [memos]).
+  /// memory may share the frames' (EffectPasses.warmScene's [memos]).
   final Map<String, Map<String, AgentMemoEntry>> agentMemo;
 
   /// Each light agent's EnvLight, kept while its keys' version, world

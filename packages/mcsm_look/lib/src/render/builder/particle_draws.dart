@@ -9,7 +9,7 @@ import '../constant_block.dart';
 import '../lighting/light_env.dart';
 import '../materials/program_choice.dart';
 import '../shader_index.dart' show Program;
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'mesh_draws.dart';
 import 'mesh_resources.dart';
 import 'particle_state.dart';

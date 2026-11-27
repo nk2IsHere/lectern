@@ -1,4 +1,4 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 // The mesh GLBs as S1's builder reads them, and TtMesh's MaterialParams
 // layout.
@@ -15,7 +15,7 @@ typedef _Prim = ({
 });
 
 /// A mesh GLB as the builder reads it: its primitives in mesh then
-/// primitive order (as tt_meshes.dart names them), the materials, and
+/// primitive order (as look_meshes.dart names them), the materials, and
 /// whether it is skinned.
 class _Glb {
   _Glb(this.primitives, this.materials, this.skinned, this.bounds, this.binds);

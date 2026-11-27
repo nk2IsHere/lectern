@@ -39,10 +39,11 @@ import '../constant_block.dart' show RenderPrefs;
 import '../frame_source.dart';
 import '../shader_index.dart';
 import '../texture_file.dart';
+import 'agent_reads.dart';
 import 'draw_keep.dart';
+import 'frame_builder.dart';
 import 'frame_context.dart';
 import 'frame_slots.dart';
-import 'agent_reads.dart';
 import 'kept_rows.dart';
 import 'mirrored_camera.dart';
 import 'post_color_draws.dart' show postColorDraw;
@@ -51,21 +52,21 @@ import 'sprite_draws.dart';
 import 'ui_cursor.dart' show cursorRect;
 import 'upscale_pass.dart' show upscaleDraws;
 
-part 'tt_agent_draws.dart';
-part 'tt_agent_sets.dart';
-part 'tt_duplicates.dart';
-part 'tt_glb.dart';
-part 'tt_kept.dart';
-part 'tt_outline_plan.dart';
-part 'tt_particle_plan.dart';
-part 'tt_post_plan.dart';
-part 'tt_render_textures.dart';
-part 'tt_screen_overlays.dart';
-part 'tt_shadow_keep.dart';
-part 'tt_shadow_plan.dart';
-part 'tt_text_plan.dart';
-part 'tt_textures.dart';
-part 'tt_views.dart';
+part 'look_agent_draws.dart';
+part 'look_agent_sets.dart';
+part 'look_duplicates.dart';
+part 'look_glb.dart';
+part 'look_kept.dart';
+part 'look_outline_plan.dart';
+part 'look_particle_plan.dart';
+part 'look_post_plan.dart';
+part 'look_render_textures.dart';
+part 'look_screen_overlays.dart';
+part 'look_shadow_keep.dart';
+part 'look_shadow_plan.dart';
+part 'look_text_plan.dart';
+part 'look_textures.dart';
+part 'look_views.dart';
 part 'skin_once.dart';
 
 /// S1's frame on the renderer (the renderer merge): built from the frame
@@ -73,9 +74,9 @@ part 'skin_once.dart';
 /// (`S1/…`, cooked from its `.fmat` materials) and the same constants
 /// (draw_constants.dart): the shown 3D scene's shadows, main pass and
 /// display chain, then each UI scene and other 3D scene drawn over it as
-/// its own layer (tt_views.dart).
-class TtFrameBuilder {
-  TtFrameBuilder(this.slice, {this.width = 1280, this.height = 720});
+/// its own layer (look_views.dart).
+class LookPasses extends PassSet {
+  LookPasses(this.slice, {super.width, super.height});
 
   /// The slice directory (meshes and textures).
   final String slice;
@@ -97,27 +98,13 @@ class TtFrameBuilder {
   /// the last frame's (the one builder's spec, fold 3).
   final _slots = FrameSlots();
 
-  /// The size of the scenes being built: the view's (the back buffer's),
-  /// or, while the 3D scenes of a frame at a render scale are built
-  /// (tt_views.dart), the size they are worked out at.
-  int width, height;
-
-  /// The run's own render settings; of them S1's frame takes the render
-  /// scale ("Render - Scale", over the game's prefs' own value).
-  RenderPrefs prefs = const RenderPrefs();
-
-  /// Whether the runner has our own programs (the app's program set: a
-  /// release build's; a debug build runs Flutter's own engine, which
-  /// cannot parse them). Without them a render scale keeps the view's size.
-  bool ownPrograms = true;
-
   /// Whether the slice's pulled programs draw skinned draws skinned once a
-  /// frame (skin_once.dart, [ttSkinOnce]); without it each skins in its
+  /// frame (skin_once.dart, [skinOnceCooked]); without it each skins in its
   /// vertex stage.
   bool skinOnce = false;
 
   /// Whether the slice's cook has the glow mask's MAX programs
-  /// (tt_post_plan.dart `_glowOver`; one from before blends its alpha-path
+  /// (look_post_plan.dart `_glowOver`; one from before blends its alpha-path
   /// sets as `g + m − g·m`).
   late final bool _hasGlowMax =
       _cooked('TtGlowEmissiveMaxFragment.frag') &&
@@ -135,7 +122,7 @@ class TtFrameBuilder {
   /// The tag on the targets of the scenes being built: none at the view's
   /// size, `@w` at a render scale's work size, so the 3D scenes and the UI
   /// scenes after them (the view's size) share no target in a frame, and
-  /// `@rtt<w>x<h>` for a render texture's view (tt_render_textures.dart).
+  /// `@rtt<w>x<h>` for a render texture's view (look_render_textures.dart).
   String _tag = '';
 
   /// The target [name] of the scenes being built.
@@ -226,7 +213,7 @@ class TtFrameBuilder {
   /// Whether the slice has a texture's PNG, by lower-case name.
   final _inSlice = <String, bool>{};
 
-  /// Each text agent's params, layouts and vertices (tt_text_plan.dart).
+  /// Each text agent's params, layouts and vertices (look_text_plan.dart).
   final _textMemos = <String, _TextMemo>{};
 
   /// Each texture's sidecar or KTX2 head (sliceTextureInfo) by stem, read
@@ -240,10 +227,10 @@ class TtFrameBuilder {
   final _objects = <String, LookObject>{};
 
   /// Each object's packed lighting, rewritten in place each frame
-  /// (tt_agent_draws.dart).
+  /// (look_agent_draws.dart).
   final _packedLighting = Expando<Map<String, Vector4>>();
 
-  /// Each set's kept state by view, agent and set (tt_agent_draws.dart).
+  /// Each set's kept state by view, agent and set (look_agent_draws.dart).
   final _setStates =
       HashMap<String, HashMap<String, HashMap<String, _SetState>>>();
 
@@ -253,7 +240,7 @@ class TtFrameBuilder {
 
   /// Each set's occlusion draw as last made, by the set's draw, and the
   /// shadow passes' blocks kept while their bytes hold
-  /// (tt_shadow_plan.dart).
+  /// (look_shadow_plan.dart).
   final _occlusionMemos = Expando<_OcclusionMemo>();
   final _shadowInfoRoles = <String, FrameRole>{},
       _prepassRoles = <String, FrameRole>{};
@@ -263,11 +250,11 @@ class TtFrameBuilder {
   final _shadowScratch = _ShadowScratch();
 
   /// Each set's caster draws by the set's params (its set state's), then
-  /// the view and the map (tt_shadow_keep.dart).
+  /// the view and the map (look_shadow_keep.dart).
   final _casterMemos = Expando<Map<String, List<_CasterMemo?>>>();
   int _casterRoles = 0;
 
-  /// The frame's draws kept from frame to frame (tt_kept.dart), by place:
+  /// The frame's draws kept from frame to frame (look_kept.dart), by place:
   /// a full-screen draw by its pass and position, a mesh draw by its pass,
   /// the pass's occurrence in the frame, its label and the label's
   /// occurrence in the pass (each place's key made once).
@@ -336,7 +323,7 @@ class TtFrameBuilder {
 
   /// A set's textures with [diffuse] (its own, a swap or a render texture),
   /// one map per target tag: the shadow passes bind each view's occlusion
-  /// buffer into it (tt_shadow_plan.dart), so views of other sizes in a
+  /// buffer into it (look_shadow_plan.dart), so views of other sizes in a
   /// frame (a render texture's, a render scale's) keep their own.
   Map<String, TextureRef> _texturesOf(TtMaterial tt, TextureRef diffuse) =>
       // alloc: once per tag
@@ -349,11 +336,11 @@ class TtFrameBuilder {
       };
 
   /// Each agent's sets, bounds and draws as last made, by agent, look frame
-  /// and view (tt_agent_draws.dart): a scene's render textures draw it from
+  /// and view (look_agent_draws.dart): a scene's render textures draw it from
   /// other cameras in the same frame.
   final _agentMemos = <String, HashMap<LookFrame, Map<String, _AgentMemo>>>{};
 
-  /// The agent draws' scratch, refilled for each agent (tt_agent_draws.dart).
+  /// The agent draws' scratch, refilled for each agent (look_agent_draws.dart).
   final _skinnedObjects = KeptSet<LookObject>.identity();
   final _agentLighting = KeptMap<LookObject, Map<String, Vector4>>.identity();
   final _agentSolved = KeptMap<LookObject, ObjectLighting>.identity();
@@ -367,13 +354,13 @@ class TtFrameBuilder {
 
   /// The view's rigid agents so far, each agent's duplicate shape by its
   /// sets, and the view's FrameInfo roles by duplicate level
-  /// (tt_duplicates.dart).
+  /// (look_duplicates.dart).
   final _duplicatesSeen = _DuplicatesSeen();
   final _duplicateShapes = Expando<_DuplicateShape>();
   final _duplicateInfos = List<Uint8List?>.filled(_maxDuplicateLevel + 1, null);
 
   /// The render texture whose view is being built, or null
-  /// (tt_render_textures.dart).
+  /// (look_render_textures.dart).
   _RenderTexture? _rtt;
 
   /// The render textures of the scene being built: those its shown draws
@@ -395,7 +382,8 @@ class TtFrameBuilder {
   double _windowAspect = 16 / 9;
 
   /// What the builder could not draw as the game asks, each message once.
-  final warnings = <String>{};
+  @override
+  final Set<String> warnings = <String>{};
 
   /// Whether [a] and [b] hold the same bits (−0 is not 0 here: what is
   /// made from them is reused only when it would come out the same).
@@ -443,17 +431,20 @@ class TtFrameBuilder {
   Frustum _frustum = Frustum();
   List<TtLight> _castLights = const [];
 
-  /// The frame's final anti-aliasing run so far (tt_views.dart).
+  /// The frame's final anti-aliasing run so far (look_views.dart).
   bool _aaOpen = true, _aaStarted = false;
 
   /// The plan for [source]'s frame lit by [frame] (S1's look: its lights,
   /// agents and scene keys over the same runtime) with [views] drawn over
   /// it in order; null when nothing draws (no camera and no view).
-  FramePlan? build(
-    FrameSource source,
-    LookFrame frame, {
-    List<TtView> views = const [],
-  }) => _framePlan(source, frame, views);
+  /// The shown 3D scene's look (its lights, agents and scene keys) and the
+  /// scenes drawn over it, set before each [build].
+  LookFrame? shown;
+  List<LookView> views = const [];
+
+  @override
+  FramePlan? build(FrameSource source) =>
+      _framePlan(source, shown ?? (throw StateError('no shown look')), views);
 
   /// [source]'s scene lit by [frame] (S1's look: its lights, agents and
   /// scene keys over the same runtime) into [output]: its shadows, main
@@ -461,7 +452,7 @@ class TtFrameBuilder {
   /// scene drawn over the frame, cleared transparent) that draws nothing.
   /// A [ui] scene takes the look's simple path: no glow and no depth of
   /// field. The scene's render textures this frame draw first
-  /// (tt_render_textures.dart).
+  /// (look_render_textures.dart).
   List<PassPlan>? _scenePasses(
     FrameSource source,
     LookFrame frame,
@@ -966,9 +957,9 @@ class TtFrameBuilder {
 final class _JointState {
   // alloc: once per agent palette, the blocks of its ring
   final ring = [
-    Float32List(TtFrameBuilder.maxJoints * 16),
-    Float32List(TtFrameBuilder.maxJoints * 16),
-    Float32List(TtFrameBuilder.maxJoints * 16),
+    Float32List(LookPasses.maxJoints * 16),
+    Float32List(LookPasses.maxJoints * 16),
+    Float32List(LookPasses.maxJoints * 16),
   ];
   late final views = [for (final r in ring) r.buffer.asUint8List()];
   final world = Float32List(16);

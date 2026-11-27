@@ -25,27 +25,27 @@ main pass, then post (glow, depth of field, PostColor, SMAA, FinalResolve) and t
 
 | Function | S1 | S2 | First verdict |
 |---|---|---|---|
-| Mesh data | `tt_glb.dart` reads each GLB of the slice | `mesh_resources.dart` over the cooked pools | gap of S1: the cook (B2) |
-| Textures | PNG per texture, `tt_textures.dart` | texture arrays from the cook | gap of S1: the cook (B2) |
-| Kept draws | `tt_kept.dart`, 240 lines | `mesh_draw_kept.dart`, 541 lines | same function, two forms |
+| Mesh data | `look_glb.dart` reads each GLB of the slice | `mesh_resources.dart` over the cooked pools | gap of S1: the cook (B2) |
+| Textures | PNG per texture, `look_textures.dart` | texture arrays from the cook | gap of S1: the cook (B2) |
+| Kept draws | `look_kept.dart`, 240 lines | `mesh_draw_kept.dart`, 541 lines | same function, two forms |
 | Skinning | per draw in the vertex stage, a JointInfo block per agent | `mesh_skinning.dart`, one compute dispatch for the frame | same function, two forms |
 | Draw order | Render Layer, view depth, set | `mesh_order.dart` | season procedure on a shared sort |
-| Agent draws | `tt_agent_draws.dart` | `mesh_draws.dart` with `mesh_draw_*.dart` | same function, two forms; S1's keys and constants stay S1's |
-| Shadows | per-caster atlas, occlusion filter (`tt_shadow_plan.dart`) | local-light maps, cascades, moment shadows | season procedure |
+| Agent draws | `look_agent_draws.dart` | `mesh_draws.dart` with `mesh_draw_*.dart` | same function, two forms; S1's keys and constants stay S1's |
+| Shadows | per-caster atlas, occlusion filter (`look_shadow_plan.dart`) | local-light maps, cascades, moment shadows | season procedure |
 | Lighting | four-light forward, LightEnv probes | light grid, Enlighten | season procedure |
 | Ambient occlusion | none | HBAO | gap of S1 by design: the exe has none |
-| Glow | `tt_post_plan.dart`, MAX pass for alpha sets | `post_passes.dart` glow | season procedure on shared targets |
+| Glow | `look_post_plan.dart`, MAX pass for alpha sets | `post_passes.dart` glow | season procedure on shared targets |
 | PostColor | `tt_post_color.frag` | `post_color.glsl` | same function, two forms: one program with S1's flags |
 | Depth of field | `tt_dof_*.frag` | `dof_*.glsl`, in `post_color.glsl` | prepare: same function; blurs and composite: two versions of the exe's |
 | Anti-aliasing | `tt_smaa_*.frag`, FXAA | `smaa_*.glsl`, `fxaa.glsl` | edges: same function; weights and blend: two SMAA versions |
-| Outlines | `tt_outline_plan.dart` | none | season procedure |
-| Particles | `tt_particle_plan.dart` | `particle_draws.dart`, `particle_state.dart` | same function, two forms; the simulations stay per season |
-| World text | `tt_text_plan.dart` | `world_text.dart`, `ui_text.dart` | same function, two forms |
-| UI scenes | `tt_views.dart` | `ui_passes.dart` | same function, two forms |
-| Screen overlays | `tt_screen_overlays.dart` | `ui_screen_overlays.dart` | same function, two forms |
+| Outlines | `look_outline_plan.dart` | none | season procedure |
+| Particles | `look_particle_plan.dart` | `particle_draws.dart`, `particle_state.dart` | same function, two forms; the simulations stay per season |
+| World text | `look_text_plan.dart` | `world_text.dart`, `ui_text.dart` | same function, two forms |
+| UI scenes | `look_views.dart` | `ui_passes.dart` | same function, two forms |
+| Screen overlays | `look_screen_overlays.dart` | `ui_screen_overlays.dart` | same function, two forms |
 | Cursor | painted by the player over the frame | `ui_cursor.dart` | same function, two forms: an engine overlay in both exes |
-| Render textures | `tt_render_textures.dart` | none | season procedure, S1 only |
-| Stage duplicates | `tt_duplicates.dart` | none | season procedure, S1 only (a quirk of the exe) |
+| Render textures | `look_render_textures.dart` | none | season procedure, S1 only |
+| Stage duplicates | `look_duplicates.dart` | none | season procedure, S1 only (a quirk of the exe) |
 | Camera | `tt_camera.dart` | `CameraBufferView` | same function, two forms |
 | Render scale | `@w` targets and `S1/TtUpscaleFragment` | `upscale_pass.dart` | same function, two forms |
 | Targets | inline `TargetSpec`s | `frame_targets.dart`, `frame_slots.dart` | same function, two forms |

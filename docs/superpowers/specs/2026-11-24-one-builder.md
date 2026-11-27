@@ -13,7 +13,7 @@ There are still two frame builders, both in `packages/mcsm_look/lib/src/render/b
   shadow atlas and occlusion, the main pass, the display chain (glow, depth of field, PostColor, SMAA or FXAA), and
   lays the UI scenes over the shown scene. Its input is the frame source and S1's `LookFrame` (lights, keys, probes).
 
-The player has a plan maker per builder (`FramePlanMaker`, `TtPlanMaker`) and picks one by the slice (`PlanKind`:
+The player has a plan maker per builder (`FramePlanMaker`, `LookPlanMaker`) and picks one by the slice (`PlanKind`:
 `shaders/` in the episode means the exe's passes). Both plan makers already read the same `RuntimeFrameSource`.
 
 What is already one:
@@ -122,7 +122,7 @@ name is a season's.
 - **B8, kept draws.** Done (2026-11-26). S1's draws keep through the keep S2's full-screen draws use
   (`draw_keep.dart`, `DrawKeep`, formerly `ScreenDrawKeep`), which now compares mesh geometry too; S1's mesh draws take
   a place key of their pass, its occurrence, their label and its occurrence, so a draw sorted elsewhere keeps, and
-  `tt_kept.dart` holds only those keys. S2's mesh draws keep by their inputs before they are made
+  `look_kept.dart` holds only those keys. S2's mesh draws keep by their inputs before they are made
   (`mesh_draw_kept.dart`), which S1's take over with B9. D1 identical; D1's route keeps 363 of 371 draws a frame as
   before, at the same build time.
 - **B9, mesh draws.** Folded into G1 (owner, 2026-11-26). S2's mesh draws are built around its materials and the
@@ -144,11 +144,18 @@ name is a season's.
   becomes the look passes: `tt_shadow_plan` and `tt_shadow_keep` (the shadow atlas and occlusion), the forward main
   pass, `tt_post_plan` (glow with its MAX pass, depth of field, PostColor, SMAA or FXAA), `tt_outline_plan`,
   `tt_render_textures`, `tt_duplicates`. `TtFrameBuilder` goes; every file is named by its function.
+  Done (2026-11-27): `FrameBuilder` (`frame_builder.dart`) is the one builder, over a `PassSet` that holds what
+  both share (the view's size, the run's render settings, whether our programs load, the warnings) and
+  builds in its exe's order: `EffectPasses` (`effect_passes.dart`, S2's groups, its index, assets, kept
+  memory and particles) or `LookPasses` (`look_passes.dart`, S1's, with the shown scene's look and the
+  scenes laid over it set before each build). The files are named by function: `tt_*.dart` are `look_*.dart`,
+  and so are the S1 plan maker, route tool, cook of programs and mesh packing; `TtView` is `LookView`. The
+  plan makers stay two (A: each feeds its pass set what it needs).
 
 ### D. The plain path and one cooked layout
 
-- **D1.** The plain mesh path goes: `tt_meshes.dart`'s packing, the PNG and texture uploads of S1's meshes, the plain
-  mesh programs, `MCSM_PULLED=off`. `tt_glb.dart` stays: it is the builder reading S1's glTFs, the editable source of
+- **D1.** The plain mesh path goes: `look_meshes.dart`'s packing, the PNG and texture uploads of S1's meshes, the plain
+  mesh programs, `MCSM_PULLED=off`. `look_glb.dart` stays: it is the builder reading S1's glTFs, the editable source of
   the materials, primitives, bounds and binds that the cooked data does not hold. First the passes that still drew
   meshes plainly pull too: the glow mask (2026-11-26, earlier), then `glow_over` and the UI scenes' main passes
   (2026-11-26: S1's layout names `glow_over` and the prefix `main `, prismarine's `PulledLayout.passPrefixes`, each
@@ -347,7 +354,7 @@ name is a season's.
       over 10⁻³ at 5 texels of the depth and 248 of the shadow atlas's 37.7 million, on silhouettes. S2's frames:
       no S2 code changed with E.
     - **Kept draws in one form**, first, for S1's CPU: S1 plans every draw each frame (no rows; its build
-      1.80 ms a frame on D1's route), where S2 keeps its opaque batches as rows. `tt_kept.dart` takes
+      1.80 ms a frame on D1's route), where S2 keeps its opaque batches as rows. `look_kept.dart` takes
       `mesh_draw_kept.dart`'s shape (a draw kept while its agent's inputs hold, roles for the bytes that change
       each frame) and S1's opaque draws go to rows. Done for the rows (2026-11-27): S1's pulled passes take their
       draws as rows in plan order through the shared `kept_rows.dart` (S2's `keptRowSet`, moved), so the runner
@@ -358,6 +365,15 @@ name is a season's.
       adapter: S2's T3Material, program choice and light blocks; S1's TtMaterial, families and MaterialParams.
       Outline hulls, glow sets, stage duplicates and render textures stay S1's pass procedures over its draws;
       the sort stays each exe's rule over one sort.
+      Done (2026-11-27) as far as the walks share a rule: S2's walk kept an agent's batches while every key it
+      read reads the same; S1's made its sets (the meshes shown, their primitives and materials, the hulls) anew
+      each frame for every skinned or moving agent. Now S1's keeps them (`look_agent_sets.dart`) while the
+      look, the swaps and their version, the mesh list, the rig, each set's texture instance epoch (its alpha
+      mode, read again with the look kept) and the Visible keys read hold, through the reads check S2's used,
+      moved to `agent_reads.dart` for both; the unmoved agent's memo holds only with the same sets. S1's plan
+      digests are the same on D1's route (20–45 s, built frame by frame) and at the town fair; its build on
+      D1's route 1.74–1.81 ms a frame against 1.80–1.82 (few agents there). What stays each season's, as B9
+      found: the materials, the light blocks or the CPU solve, the hulls, glow sets and duplicates, the sort.
   - **G1.7, the rest of the merge.** B9's mesh draws, B10's UI views, C's one builder and E's skinning dispatch over the
     one path.
 - **G2, generic parts to prismarine.** Kept draws, rows, the skinning batch and target allocation into prismarine's

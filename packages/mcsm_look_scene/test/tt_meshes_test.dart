@@ -5,7 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mcsm_look_scene/src/render/tt_meshes.dart';
+import 'package:mcsm_look_scene/src/render/look_meshes.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 final _slice =

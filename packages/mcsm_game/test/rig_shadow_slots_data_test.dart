@@ -55,7 +55,7 @@ void main() {
       g.tick();
     }
     source.scene = _shown(g);
-    final builder = FrameBuilder(ShaderIndex.load(slice)!);
+    final builder = EffectPasses(ShaderIndex.load(slice)!);
 
     // A few frames each time, so the draws are kept ones when the slots
     // move: a member standing still keeps its draws from frame to frame.

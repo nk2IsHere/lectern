@@ -1,4 +1,4 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 /// One shadow map of a frame: its light (index among the shadow lights), its
 /// cascade (−1: a type-3 caster's), fit, casters and eye (flutter_scene
@@ -99,7 +99,7 @@ final class _CasterMemo {
   int tx = -1, ty = -1;
 }
 
-extension _TtShadowKeep on TtFrameBuilder {
+extension _TtShadowKeep on LookPasses {
   /// [format]'s target spec of [w] × [h], one object per size.
   TargetSpec _spec(int w, int h, String format) =>
       // alloc: once per format and size
@@ -312,7 +312,7 @@ extension _TtShadowKeep on TtFrameBuilder {
         label: name,
         vertex: 'S1/FullscreenVertex.vert',
         pixel: 'S1/TtShadowFilter8Fragment.frag',
-        geometry: InlineGeometry(TtFrameBuilder._quad, 8, const {
+        geometry: InlineGeometry(LookPasses._quad, 8, const {
           0: ('R32G32_FLOAT', 0),
         }, 6),
         state: const DrawState(

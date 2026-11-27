@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:prismarine_frame/prismarine_frame.dart';
 
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'frame_targets.dart';
 import 'mesh_draws.dart' show textureNotRead;
 

@@ -16,7 +16,7 @@ import 'plan_maker.dart';
 /// step with the UI's (BuildIsolate).
 class FramePlanMaker implements PlanMaker {
   FramePlanMaker(this.view, ShaderIndex index, {RenderPrefs? prefs})
-    : builder = FrameBuilder(index, prefs: prefs ?? const RenderPrefs())
+    : passes = EffectPasses(index, prefs: prefs ?? const RenderPrefs())
         // The pulled passes (pulledDir, as RenderHost decides them) take
         // their opaque batches as kept rows (the own-renderer design, R0c).
         ..rows = !kDebugMode && pulledDir(File(index.dir).parent.path) != null
@@ -56,7 +56,10 @@ class FramePlanMaker implements PlanMaker {
       );
 
   final GameView view;
-  final FrameBuilder builder;
+
+  /// Minecraft2.exe's passes, and the one builder over them.
+  final EffectPasses passes;
+  late final builder = FrameBuilder(passes);
   final RuntimeFrameSource source;
 
   @override
@@ -69,16 +72,16 @@ class FramePlanMaker implements PlanMaker {
   @override
   BuiltPlan make(double step, double? aspect, [(int, int)? window]) {
     if (window != null) {
-      builder.fitWindow(window.$1, window.$2);
+      passes.fitWindow(window.$1, window.$2);
     } else if (aspect != null) {
-      builder.fitBackBuffer(aspect);
+      passes.fitBackBuffer(aspect);
     }
     if (view.slice.agentEpoch != _agentEpoch) {
       final sw = Stopwatch()..start();
       _agentsChanged();
-      builder.timings['agentsChanged'] = sw.elapsedMicroseconds / 1000;
+      passes.timings['agentsChanged'] = sw.elapsedMicroseconds / 1000;
     } else {
-      builder.timings['agentsChanged'] = 0;
+      passes.timings['agentsChanged'] = 0;
     }
     source
       ..scene = view.bottomScene
@@ -86,9 +89,9 @@ class FramePlanMaker implements PlanMaker {
     final plan = builder.build(source);
     return BuiltPlan(
       plan,
-      potential: plan == null ? const [] : builder.potentialDraws,
-      warnings: builder.warnings,
-      timings: {...builder.timings},
+      potential: plan == null ? const [] : passes.potentialDraws,
+      warnings: passes.warnings,
+      timings: {...passes.timings},
     );
   }
 
@@ -114,7 +117,7 @@ class FramePlanMaker implements PlanMaker {
     if (left.isEmpty || !GameSession.free) return;
     final stems = <String>{};
     source.meshesOf(left, stems);
-    final n = builder.forgetAgents(left);
+    final n = passes.forgetAgents(left);
     source.forgetAgents(left);
     forgotten += left.length;
     forgottenMemos += n;
@@ -137,7 +140,7 @@ class FramePlanMaker implements PlanMaker {
     for (final s in _aheadStems.values) {
       kept.addAll(s);
     }
-    forgottenMeshes += builder.assets.forgetMeshes(stems.difference(kept));
+    forgottenMeshes += passes.assets.forgetMeshes(stems.difference(kept));
   }
 
   /// The meshes of each scene listed whole ahead of its open, until it
@@ -152,7 +155,7 @@ class FramePlanMaker implements PlanMaker {
   int forgotten = 0, forgottenMemos = 0, forgottenMeshes = 0;
 
   /// What every agent of [scene] could draw, shown or hidden
-  /// (FrameBuilder.sceneDraws): what its background warm-up has not
+  /// (EffectPasses.sceneDraws): what its background warm-up has not
   /// listed yet, when one began ([warmNext]), then the agents it left out
   /// (made since it began, or found by a name the shown scene held then).
   @override
@@ -166,13 +169,13 @@ class FramePlanMaker implements PlanMaker {
     source
       ..scene = scene
       ..step = 0;
-    final rest = builder
+    final rest = passes
         .warmScene(source, skip: skip, post: _firstFrame)
         ?.next();
     return [...early, ...?rest];
   }
 
-  /// Each scene's background warm-up (FrameBuilder.warmScene) until its
+  /// Each scene's background warm-up (EffectPasses.warmScene) until its
   /// switch, by lower-case file, each over a source and a frame memory of
   /// its own (its key memos the frames', which check each agent's property
   /// set): the drawn frames' source caches the shown scene's agents for the
@@ -196,7 +199,7 @@ class FramePlanMaker implements PlanMaker {
     if (!view.active.any((s) => s.name.toLowerCase() == key)) {
       final w =
           _ahead[key] ??
-          builder.warmScene(
+          passes.warmScene(
             SliceFrameSource(view.slice, scene, prefs: () => source.prefs),
             own: true,
             post: _firstFrame,
@@ -233,7 +236,7 @@ class FramePlanMaker implements PlanMaker {
       // Its key memos in the frames' (the agents are the game's, read
       // through the same property sets): the scene's first plan finds what
       // the listing read, as a steady frame finds the last frame's.
-      final made = builder.warmScene(
+      final made = passes.warmScene(
         own,
         own: true,
         memos: true,
@@ -257,7 +260,7 @@ class FramePlanMaker implements PlanMaker {
   // alloc-cold: a diagnostics line now and then.
   /// The memory census's line (MCSM_MEM_LOG).
   String get census =>
-      '${builder.census}; warms ${_warms.length}, ahead ${_ahead.length}, '
+      '${passes.census}; warms ${_warms.length}, ahead ${_ahead.length}, '
       'active ${view.active.length}, forgotten $forgotten agents '
       '($forgottenMemos memos), $forgottenMeshes meshes';
 

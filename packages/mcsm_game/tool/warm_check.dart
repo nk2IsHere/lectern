@@ -64,12 +64,12 @@ void main(List<String> args) {
   }
   final index = ShaderIndex.load(slice)!;
   final sw = Stopwatch()..start();
-  final ahead = FrameBuilder(
+  final ahead = EffectPasses(
     index,
   ).warmScene(SliceFrameSource(g.runtime.slice, scene), own: true)!.next();
   final aheadMs = sw.elapsedMilliseconds;
   sw.reset();
-  final open = FrameBuilder(index)
+  final open = EffectPasses(index)
       .warmScene(
         RuntimeFrameSource(
           g.runtime,

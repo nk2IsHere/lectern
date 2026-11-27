@@ -1,6 +1,6 @@
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 
 double _f(double x) => ucrt.r32(x);
 

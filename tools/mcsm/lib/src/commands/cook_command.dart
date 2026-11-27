@@ -9,7 +9,7 @@ import '../cook/cook_programs.dart';
 import '../cook/cook_scene.dart';
 import '../cook/cook_symbols.dart';
 import '../cook/pulled_tt_program.dart';
-import '../cook/tt_programs.dart';
+import '../cook/look_programs.dart';
 import 'impellerc.dart';
 
 /// `mcsm cook <slice> [--scene=<name>] [--out=<dir>] [--force]`: derives

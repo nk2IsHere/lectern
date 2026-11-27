@@ -1,4 +1,4 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 /// The screen overlays over every scene of S1's frame: the quads the
 /// session's overlay manager draws this frame (the save indicator after a
@@ -9,7 +9,7 @@ part of 'tt_frame_builder.dart';
 /// back buffer's pixels: the texture times the quad's colour, in the
 /// frame's display space as S1's other layers, premultiplied; a sprite
 /// (blend 1) laid over the frame, a background (blend 0) opaque.
-extension _TtScreenOverlays on TtFrameBuilder {
+extension _TtScreenOverlays on LookPasses {
   /// The overlays' pass into the back buffer, null while none shows.
   PassPlan? _screenOverlayPass(FrameSource source) {
     if (source is! UiViews) return null;
@@ -34,7 +34,7 @@ extension _TtScreenOverlays on TtFrameBuilder {
           // GameApp.exe's layers are premultiplied.
           premultiplied: true,
           state: q.blend == 0 ? _overlayOpaque : _overlayOver,
-          texture: stem == null ? null : TtFrameBuilder._file(stem),
+          texture: stem == null ? null : LookPasses._file(stem),
           sampler: _atlasSampler(stem),
           uv: q.uv,
           color: q.color,
@@ -74,7 +74,7 @@ extension _TtScreenOverlays on TtFrameBuilder {
           targetHeight: height.toDouble(),
           premultiplied: true,
           state: _overlayOver,
-          texture: TtFrameBuilder._file(cursor.texture),
+          texture: LookPasses._file(cursor.texture),
           sampler: _atlasSampler(cursor.texture),
           color: cursor.color,
         ),

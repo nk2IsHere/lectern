@@ -47,7 +47,7 @@ typedef MeshSource = ({String path, String? mesh});
     }
     final prims = (mesh['primitives']! as List).cast<Map<String, Object?>>();
     if (fscene) {
-      // Named as S1's runner names its primitives (tt_meshes.dart): the
+      // Named as S1's runner names its primitives (look_meshes.dart): the
       // GLB's stem, or `rigs/<rig>`, then `#k` over every primitive of the
       // GLB in mesh order; one batch each over its whole index list.
       final doc = GltfDocument(j, [glb.bin]);

@@ -6,7 +6,7 @@ import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../frame_source.dart';
 import '../msvc_sort.dart';
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'mesh_draws.dart';
 
 // Each render list executes sorted: its instances in an array, std::sort

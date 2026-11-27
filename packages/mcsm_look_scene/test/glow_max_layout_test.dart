@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-// The glow mask's MAX programs (tt_post_plan.dart `_glowOver` and the
+// The glow mask's MAX programs (look_post_plan.dart `_glowOver` and the
 // prepare that reads its target) are in the glow bundle, and their samplers
 // and blocks are the ones the plan binds, samplers in its order.
 String _expanded(String file) => File(file).readAsStringSync().replaceAllMapped(

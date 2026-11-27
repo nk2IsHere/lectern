@@ -1,12 +1,12 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 /// A scene drawn over S1's frame after the shown one: a UI scene, or
 /// another 3D scene the game draws (the episode recaps' frame over
 /// their flashbacks), with its own camera, look and depth, as the look
 /// draws each as its own layer (formats/telltale/engine-api/scenes.md
 /// "Drawing"); in the game's scene order.
-class TtView {
-  const TtView(this.name, this.source, this.frame, {required this.ui});
+class LookView {
+  const LookView(this.name, this.source, this.frame, {required this.ui});
 
   /// The scene's file (`ui_dialog.scene`), for the passes' labels.
   final String name;
@@ -17,14 +17,14 @@ class TtView {
   final bool ui;
 }
 
-extension _TtViews on TtFrameBuilder {
+extension _TtViews on LookPasses {
   /// The shown scene into the back buffer, then each view drawn into its
   /// own transparent layer and laid over it; a hidden shown scene (the
   /// pause menu's SceneHide) leaves the frame cleared under its views.
   FramePlan? _framePlan(
     FrameSource source,
     LookFrame frame,
-    List<TtView> views,
+    List<LookView> views,
   ) {
     _aaOpen = true;
     _aaStarted = false;
@@ -77,7 +77,7 @@ extension _TtViews on TtFrameBuilder {
   FramePlan? _layers(
     FrameSource source,
     LookFrame frame,
-    List<TtView> views,
+    List<LookView> views,
     Map<String, TargetSpec> targets,
     List<PassPlan> passes,
     void Function({required bool drawn}) leaveWork,
@@ -210,7 +210,7 @@ extension _TtViews on TtFrameBuilder {
     vertex: 'S1/FullscreenVertex.vert',
     pixel: 'S1/FlutterSceneResolve.frag',
     // flutter_scene's full-screen quad: two triangles of vec2 positions.
-    geometry: InlineGeometry(TtFrameBuilder._quad, 8, const {
+    geometry: InlineGeometry(LookPasses._quad, 8, const {
       0: ('R32G32_FLOAT', 0),
     }, 6),
     state: DrawState(
@@ -234,10 +234,10 @@ extension _TtViews on TtFrameBuilder {
       blocks: {'ResolveInfo': _TtViews.resolveInfo},
       textures: {
         'scene_color': _tex(input),
-        'bloom_color': TtFrameBuilder._black,
+        'bloom_color': LookPasses._black,
         // The auto exposure factor's red channel: 1 (no auto exposure).
-        'exposure_factor': TtFrameBuilder._white,
-        'grading_lut': TtFrameBuilder._black,
+        'exposure_factor': LookPasses._white,
+        'grading_lut': LookPasses._black,
       },
       samplers: {
         for (var i = 0; i < 4; i++)

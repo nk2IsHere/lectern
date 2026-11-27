@@ -31,7 +31,7 @@ void main() {
       : false;
 
   test('the timer\'s fill draws after its masks, the right mask mirrored', () {
-    final builder = FrameBuilder(ShaderIndex.load(slice)!);
+    final builder = EffectPasses(ShaderIndex.load(slice)!);
     late final GameSession g;
     g = GameSession(
       slice,

@@ -1,9 +1,9 @@
 // What the builder keeps per agent let go once the agent left the game: a
 // closed scene's agents' memos go with the scene, as the exe destroys the
 // scene's agents and their render objects at its close.
-part of 'frame_builder.dart';
+part of 'effect_passes.dart';
 
-extension FrameBuilderForget on FrameBuilder {
+extension FrameBuilderForget on EffectPasses {
   // alloc-cold: once per scene close.
   /// Forgets what the builder keeps for the agents in [left] (lower-case
   /// names; agents a scene's close took out of the game): their key memos

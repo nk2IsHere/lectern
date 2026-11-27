@@ -1,4 +1,4 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 /// S1's draws kept from frame to frame through the keep S2's full-screen
 /// draws use ([DrawKeep]): a draw whose shape (programs, geometry, state,
@@ -9,7 +9,7 @@ part of 'tt_frame_builder.dart';
 /// sources (frame_runner.dart's setup cache). A mesh draw's place is its
 /// label, so a draw sorted elsewhere in its pass keeps; particles and texts
 /// in a pass of meshes change every frame and are left as made.
-extension _TtKept on TtFrameBuilder {
+extension _TtKept on LookPasses {
   void _keepDraws(
     List<PassPlan> passes,
     Map<Uint8List, Uint8List> frameBlocks,

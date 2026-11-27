@@ -1,4 +1,4 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 /// One opaque TtMesh set of the frame as S1's shadows take it: the main
 /// pass's draw and its MaterialParams (one buffer for both stages, so the
@@ -62,7 +62,7 @@ class _ShadowAgent {
 /// (Gobo Shadows) its texture into the same buffer. Not yet: the screen
 /// tiles (the maps then apply wherever they reach, as
 /// `MCSM_SHADOW_TILES=off`).
-extension _TtShadowPlan on TtFrameBuilder {
+extension _TtShadowPlan on LookPasses {
   static const _tile = 1024;
   static const _maxCasters = 64, _maxLights = 12, _maxGobos = 8;
   static const _cameraRow = _maxCasters, _goboRow = _cameraRow + 1;
@@ -74,7 +74,7 @@ extension _TtShadowPlan on TtFrameBuilder {
 
   /// The passes before the main pass; writes the receivers' constants and
   /// occlusion texture into their main draws and the targets into [targets].
-  /// What it fills is kept from frame to frame (tt_shadow_keep.dart); the
+  /// What it fills is kept from frame to frame (look_shadow_keep.dart); the
   /// list it returns holds until its next call.
   List<PassPlan> _shadowPasses(
     List<_ShadowAgent> agents,
@@ -381,9 +381,9 @@ extension _TtShadowPlan on TtFrameBuilder {
     final atlas = count > 0
         // alloc: once per atlas
         ? _texes[atlasName] ??= TargetTexture(atlasName)
-        : TtFrameBuilder._white;
+        : LookPasses._white;
     final gobo = goboTexture == null
-        ? TtFrameBuilder._white
+        ? LookPasses._white
         // alloc: once per projector texture
         : _goboTextures[goboTexture] ??= FileTexture(goboTexture);
     // The pass is also the frame's opaque depth prepass: it writes the
@@ -618,12 +618,12 @@ extension _TtShadowPlan on TtFrameBuilder {
       },
       textures: {
         'diffuse_map': set.draw.pixelResources.textures['diffuse_map']!,
-        'tt_shadow_atlas': atlas ?? TtFrameBuilder._white,
+        'tt_shadow_atlas': atlas ?? LookPasses._white,
         'random_lookup': atlas != null
             ? const FileTexture('random_lookup')
-            : TtFrameBuilder._black,
-        'tt_gobo_map': gobo ?? TtFrameBuilder._white,
-        'tt_shadow_tiles': TtFrameBuilder._black,
+            : LookPasses._black,
+        'tt_gobo_map': gobo ?? LookPasses._white,
+        'tt_shadow_tiles': LookPasses._black,
       },
       samplers: {
         0: set.draw.pixelResources.samplers[0]!,

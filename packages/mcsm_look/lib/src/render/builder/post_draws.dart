@@ -8,7 +8,7 @@ import 'package:prismarine_kept/prismarine_kept.dart';
 import '../constant_block.dart';
 import '../shader_index.dart';
 import '../texture_file.dart';
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'frame_context.dart';
 
 double _f(double x) => ucrt.r32(x);

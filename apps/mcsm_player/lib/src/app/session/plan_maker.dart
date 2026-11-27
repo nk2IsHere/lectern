@@ -5,7 +5,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import '../launch/season_store.dart' show sliceSeasonName;
 
 import 'frame_plan_maker.dart';
-import 'tt_plan_maker.dart';
+import 'look_plan_maker.dart';
 
 /// One frame's build: its plan (null when no camera shows), the draws of
 /// agents new to it for the runner to make ready first, the builder's
@@ -62,7 +62,7 @@ enum PlanKind {
   exePasses(drawsCursor: true, everyFrame: true),
 
   /// The Telltale effects over the programs the slice's cook wrote
-  /// (`mcsm cook <slice> --programs`: `cooked/`): TtPlanMaker. Its frames
+  /// (`mcsm cook <slice> --programs`: `cooked/`): LookPlanMaker. Its frames
   /// hold the game's cursor too, and a capture builds only its shots.
   ttEffects(drawsCursor: true, everyFrame: false);
 
@@ -96,8 +96,12 @@ enum PlanKind {
       // The rigs' material props, read ahead: the first scene's warm-up
       // needs them.
       return FramePlanMaker(view, index, prefs: prefs)
-        ..builder.assets.warmRigs();
+        ..passes.assets.warmRigs();
     }(),
-    ttEffects => (await TtPlanMaker.open(view, slice, log: log))..prefs = prefs,
+    ttEffects => (await LookPlanMaker.open(
+      view,
+      slice,
+      log: log,
+    ))..prefs = prefs,
   };
 }

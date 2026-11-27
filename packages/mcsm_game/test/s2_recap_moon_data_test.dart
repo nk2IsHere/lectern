@@ -26,7 +26,7 @@ void main() {
       : 'no Ep201 slice at $slice';
 
   test('the recap\'s sky draws the moon once cs_Enter_16 keys it', () {
-    final builder = FrameBuilder(ShaderIndex.load(slice)!);
+    final builder = EffectPasses(ShaderIndex.load(slice)!);
     late final GameSession g;
     g = GameSession(
       slice,

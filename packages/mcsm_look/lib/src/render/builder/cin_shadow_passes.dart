@@ -13,7 +13,7 @@ import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
 import '../shader_index.dart' show Program;
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'mesh_draws.dart';
 import 'moment_shadow.dart';
 import 'post_draws.dart';

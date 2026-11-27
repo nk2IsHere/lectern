@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
-import '../tool/src/tt_route_plan.dart';
+import '../tool/src/look_route_plan.dart';
 
 /// S1's camera `Exclude Agents` (formats/telltale/visual/materials.md
 /// "Exclude Agents"): the agents a camera names leave its view's passes,
@@ -24,7 +24,7 @@ void main() {
       // [ORACLE ep102 adv_nextTimeOnMC102 blocker 43.09 s].
       final out = Directory.systemTemp.createTempSync('s1_exclude');
       addTearDown(() => out.deleteSync(recursive: true));
-      await ttRoutePlan([
+      await lookRoutePlan([
         '--slice=$ep102',
         '--scene=Minecraft102:NextTimeOn',
         '--at=49.45',

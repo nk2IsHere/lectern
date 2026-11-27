@@ -9,10 +9,10 @@ import 'plan_maker.dart';
 /// S1's frame plan built from a replica [GameView] on this isolate (the
 /// renderer merge's M3): the runtime frame source over the replica with
 /// the slice's particle emitters, the shown scene's look ([LookFrame]: its
-/// lights, keys and probes) and S1's builder (TtFrameBuilder): the shown
+/// lights, keys and probes) and S1's builder (LookPasses): the shown
 /// 3D scene, then the UI scenes and other 3D scenes drawn over it.
-class TtPlanMaker implements PlanMaker {
-  TtPlanMaker._(this.view, this.slice, this.builder, this.source, this._fx) {
+class LookPlanMaker implements PlanMaker {
+  LookPlanMaker._(this.view, this.slice, this.builder, this.source, this._fx) {
     // The emitters step on every game frame's own dt as this replica takes
     // it, paused or not, as the look's particle binding steps them (a
     // capture builds only its shots; the same steps keep the same random
@@ -22,7 +22,7 @@ class TtPlanMaker implements PlanMaker {
     };
   }
 
-  static Future<TtPlanMaker> open(
+  static Future<LookPlanMaker> open(
     GameView view,
     String slice, {
     void Function(String)? log,
@@ -61,15 +61,17 @@ class TtPlanMaker implements PlanMaker {
       cursorOf: () => gameCursorOf(view),
     )..particleEmitters = particles;
     // Our own programs load in a release build (RenderHost).
-    final builder = TtFrameBuilder(slice)
-      ..ownPrograms = !kDebugMode
-      ..skinOnce = !kDebugMode && ttSkinOnce(slice);
-    return TtPlanMaker._(view, slice, builder, source, particles);
+    final builder = FrameBuilder(
+      LookPasses(slice)
+        ..ownPrograms = !kDebugMode
+        ..skinOnce = !kDebugMode && skinOnceCooked(slice),
+    );
+    return LookPlanMaker._(view, slice, builder, source, particles);
   }
 
   final GameView view;
   final String slice;
-  final TtFrameBuilder builder;
+  final FrameBuilder builder;
   final RuntimeFrameSource source;
   final RuntimeParticles _fx;
 
@@ -143,9 +145,12 @@ class TtPlanMaker implements PlanMaker {
       ..uiScenes = (() => [for (final (n, c, _) in over) (n, c)]);
     final views = [
       for (final (i, v) in source.uiViews.indexed)
-        TtView(over[i].$1, v, _frame(over[i].$1), ui: over[i].$3),
+        LookView(over[i].$1, v, _frame(over[i].$1), ui: over[i].$3),
     ];
-    return BuiltPlan(builder.build(source, _frame(shown), views: views));
+    builder.look
+      ..shown = _frame(shown)
+      ..views = views;
+    return BuiltPlan(builder.build(source));
   }
 
   @override

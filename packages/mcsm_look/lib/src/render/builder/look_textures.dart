@@ -1,8 +1,8 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 /// A set's diffuse texture as S1's look shows it (its texture keys and the
 /// game's Shader* calls).
-extension _TtTextures on TtFrameBuilder {
+extension _TtTextures on LookPasses {
   /// The set's texture names: its stored name and its file's, stems (the
   /// instance is named by the mesh's texture handle, which the slice
   /// doesn't record).
@@ -30,18 +30,18 @@ extension _TtTextures on TtFrameBuilder {
     final key =
         look.textureKey(tt.diffuseTexture) ?? look.textureKey(tt.diffuseFile);
     if (key != null && inSlice(key)) {
-      return TtFrameBuilder._file(key, white: true);
+      return LookPasses._file(key, white: true);
     }
     if (key == null && a.textures != null) {
       for (final n in _textureNames(tt)) {
         final want = a.textures!.textureFor(n);
         if (want.toLowerCase() != n.toLowerCase()) {
-          if (inSlice(want)) return TtFrameBuilder._file(want, white: true);
+          if (inSlice(want)) return LookPasses._file(want, white: true);
           break;
         }
       }
     }
-    return TtFrameBuilder._file(tt.diffuseFile, white: true);
+    return LookPasses._file(tt.diffuseFile, white: true);
   }
 
   /// A point sampler wrapping as [path]'s T3Texture says (its sidecar's

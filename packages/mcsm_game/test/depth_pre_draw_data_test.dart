@@ -29,7 +29,7 @@ void main() {
         'WonderlandSpire',
         'LogicSet( kAct, 3 );',
       );
-      final builder = FrameBuilder(ShaderIndex.load(ep202)!);
+      final builder = EffectPasses(ShaderIndex.load(ep202)!);
       // 3D Alpha agents of the spire with blended batches.
       const glass = {
         'adv_wonderlandSpire_meshesCCage',

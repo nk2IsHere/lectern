@@ -1,4 +1,4 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 /// S1's particles on the renderer, each emitter's bucket through our sprite
 /// program: unlit, premultiplied "over" (an additive bucket writes alpha
@@ -6,7 +6,7 @@ part of 'tt_frame_builder.dart';
 /// exposure; after the scene's blended meshes, sprite buckets before
 /// streaks. Not ported yet: `Emitter - Soft Depth Test` (the fade where a
 /// particle nears the opaque depth): those buckets draw without it.
-extension _TtParticlePlan on TtFrameBuilder {
+extension _TtParticlePlan on LookPasses {
   List<DrawPlan> _particleDraws(
     FrameSource source,
     MirroredCamera camera,
@@ -58,8 +58,8 @@ extension _TtParticlePlan on TtFrameBuilder {
               object: spriteIdentityObject,
               sprite: b.additive ? additive : sprite,
               texture: b.texture == null
-                  ? TtFrameBuilder._white
-                  : TtFrameBuilder._file(b.texture),
+                  ? LookPasses._white
+                  : LookPasses._file(b.texture),
               sampler: _atlasSampler(b.texture),
               state: const DrawState(
                 cull: 'none',

@@ -9,7 +9,7 @@ import '../constant_block.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../msvc_sort.dart';
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'frame_targets.dart';
 import 'mesh_draws.dart';
 import 'mesh_order.dart';

@@ -14,7 +14,7 @@ import '../buffers/scene_buffers.dart' show gammaToLinearChannel;
 import '../buffers/simple_buffers.dart';
 import '../constant_block.dart';
 import '../frame_source.dart';
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'mesh_resources.dart';
 import 'sprite_draws.dart';
 

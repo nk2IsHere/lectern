@@ -29,7 +29,7 @@ void main() {
       : 'no Ep201 slice with the tunnels at $slice';
 
   test('the tunnels\' dust draws as the exe\'s', () {
-    final builder = FrameBuilder(ShaderIndex.load(slice)!);
+    final builder = EffectPasses(ShaderIndex.load(slice)!);
     late final GameSession g;
     g = GameSession(
       slice,

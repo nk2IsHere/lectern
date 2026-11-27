@@ -61,7 +61,7 @@ Future<void> main(List<String> args) async {
       : RenderPrefs.fromPrefs(
           (jsonDecode(File(prefsFile).readAsStringSync()) as Map).cast(),
         );
-  final builder = FrameBuilder(index, prefs: prefs);
+  final builder = EffectPasses(index, prefs: prefs);
   late final GameSession g;
   g = GameSession(
     slice,

@@ -1,4 +1,4 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 /// S1's Text2 agents in the 3D scene on the renderer
 /// (formats/telltale/visual/text.md): WorldXYZ texts (orientation 2) in the
@@ -7,7 +7,7 @@ part of 'tt_frame_builder.dart';
 /// then their glyphs, over an optional background box, all through our
 /// sprite program, at their `Text Render Layer` + 0.45 / 0.5 / 0.6 among
 /// the blended meshes.
-extension _TtTextPlan on TtFrameBuilder {
+extension _TtTextPlan on LookPasses {
   /// The texts' draws with their sort keys.
   List<(double, DrawPlan)> _textDraws(
     FrameSource source,
@@ -174,7 +174,7 @@ extension _TtTextPlan on TtFrameBuilder {
             v,
             n,
             [bg.x, bg.y, bg.z, bg.w],
-            TtFrameBuilder._white,
+            LookPasses._white,
             depthTest: false,
           ),
         ));
@@ -353,7 +353,7 @@ final class _TextMemo {
     final same =
         identical(layout, _layout) &&
         limit == _limit &&
-        TtFrameBuilder._sameBits(m, _model);
+        LookPasses._sameBits(m, _model);
     if (!same) {
       _vertices.clear();
       _layout = layout;

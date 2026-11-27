@@ -9,7 +9,7 @@ import '../buffers/camera_buffer.dart';
 import '../exe_matrix.dart';
 import '../frame_source.dart';
 import '../lighting/light_env_model.dart';
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'mesh_draws.dart';
 import 'shadow_cells.dart';
 

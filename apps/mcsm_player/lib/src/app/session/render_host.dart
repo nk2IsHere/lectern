@@ -26,7 +26,7 @@ part 'render_host_pictures.dart';
 
 /// The renderer in the player, for either season: each applied frame, the
 /// frame plan its [PlanMaker] builds from the replica (FramePlanMaker's
-/// exe passes or TtPlanMaker's Telltale effects), run on this GPU; the
+/// exe passes or LookPlanMaker's Telltale effects), run on this GPU; the
 /// painter shows the last finished frame's back buffer, its UI scenes
 /// included. The plan is built on the build isolate ([BuildIsolate]) when
 /// there is one, else here. The scene hosts keep only the agents' nodes.
@@ -67,7 +67,7 @@ class RenderHost {
         ? await kind.open(view, slice, prefs: prefs, log: log)
         : null;
     final streams = maker is FramePlanMaker
-        ? maker.builder.assets.streams
+        ? maker.passes.assets.streams
         : null;
     final assets = Assets(slice, index, streams: streams);
     final runner = FrameRunner(assets, sliceShaders)
@@ -182,7 +182,7 @@ class RenderHost {
 
   /// The window in pixels: in real time the painted viewport's physical
   /// pixels, so the frame is drawn at the screen's resolution as the exe
-  /// draws at its window's (FrameBuilder.fitWindow; the 3D view's own work
+  /// draws at its window's (EffectPasses.fitWindow; the 3D view's own work
   /// size follows the "Render - Scale" pref there); a capture's `--size`.
   (int, int)? _window;
 
@@ -794,7 +794,7 @@ class RenderHost {
   }
 
   /// Makes ready what every agent of [scene] could draw, shown or hidden
-  /// (FrameBuilder.sceneDraws), when the scene comes on screen (still
+  /// (EffectPasses.sceneDraws), when the scene comes on screen (still
   /// hidden, maybe, behind its opening black-out):
   /// the switch's hold takes the shaders, meshes and textures the exe reads
   /// in its blocking scene open, so the scene's later frames (the first

@@ -1,4 +1,4 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 /// The outline block's members (tt_outline.fmat), in order.
 const _outlineParams = [
@@ -14,7 +14,7 @@ const _outlineParams = [
 /// Write` and `Render Toon Outline` hold and the set has bit 21; single-sided
 /// hulls cull front faces, double-sided ones (0x10) nothing; a blended set's
 /// hull draws with the translucent sets, under its set.
-extension _TtOutlinePlan on TtFrameBuilder {
+extension _TtOutlinePlan on LookPasses {
   /// The hull draw of [tt] (the hull's material) and its block: [vertex]
   /// gives its vertex stage for a block; [set] is its set's draw when the
   /// hull reads the set's diffuse alpha (ALPHA_TEST or VAR_ALPHA), whose
@@ -104,8 +104,8 @@ extension _TtOutlinePlan on TtFrameBuilder {
           textures: {
             'diffuse_map':
                 set?.pixelResources.textures['diffuse_map'] ??
-                TtFrameBuilder._white,
-            'tt_occlusion': TtFrameBuilder._black,
+                LookPasses._white,
+            'tt_occlusion': LookPasses._black,
           },
           samplers: {
             0:

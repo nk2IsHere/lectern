@@ -52,7 +52,7 @@ final instanceRow = instanceRowOf(const [
 ]);
 
 /// The object row of S1's pulled draws: the members of S1's `S1Object`
-/// block in its order (tools/mcsm tt_programs.dart: flutter_scene's
+/// block in its order (tools/mcsm look_programs.dart: flutter_scene's
 /// instance attributes as a block), so the pulled programs read them from
 /// the row unchanged; the renderer's fields follow (objectRowFields). S1's
 /// batches have no sphere, so the culling stage never reads it.

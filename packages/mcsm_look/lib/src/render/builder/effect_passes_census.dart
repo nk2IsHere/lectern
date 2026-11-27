@@ -1,8 +1,8 @@
 // The builder's memory census: what it keeps from frame to frame, counted
 // for the player's memory log (MCSM_MEM_LOG).
-part of 'frame_builder.dart';
+part of 'effect_passes.dart';
 
-extension FrameBuilderCensus on FrameBuilder {
+extension FrameBuilderCensus on EffectPasses {
   // alloc-cold: a diagnostics line now and then.
   /// The sizes of what the builder keeps by agent and by mesh.
   String get census {

@@ -1,4 +1,4 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 /// One set of the frame as S1's glow mask draws it: the main pass's draw,
 /// whether it is on the opaque path, its glow g (the material's or its
@@ -33,7 +33,7 @@ class _GlowEmissive {
 /// composite), the depth of field over the opaque prepass's linear depth,
 /// FX_PostColor, then SMAA (or FXAA: flutter_scene's stands in for S1's
 /// level-1 pass, as in the look).
-extension _TtPostPlan on TtFrameBuilder {
+extension _TtPostPlan on LookPasses {
   /// The set's glow entry as the look's glow update makes it, or null when
   /// it draws only its depth into the mask.
   static _GlowSet glowSet(
@@ -61,7 +61,7 @@ extension _TtPostPlan on TtFrameBuilder {
           ? modeAlphaTests(mode)
           : modeAlphaTests(mode) && !modeHasVarAlpha(mode);
       emissive = _GlowEmissive(
-        TtFrameBuilder._file(em, white: true),
+        LookPasses._file(em, white: true),
         em != null ? ttEmissiveIntensity * emissiveKey / 2 : 0,
         alphaTest
             ? 1
@@ -90,7 +90,7 @@ extension _TtPostPlan on TtFrameBuilder {
   }) {
     final sc = frame.scene;
     // The frame's final anti-aliasing (the prefs at render quality level 0)
-    // where this scene is in its run (tt_views.dart).
+    // where this scene is in its run (look_views.dart).
     final aa = !aaRun
         ? FinalAntiAliasing.none
         : antiAliasing ??
@@ -899,7 +899,7 @@ extension _TtPostPlan on TtFrameBuilder {
     label: label,
     vertex: 'S1/FullscreenVertex.vert',
     pixel: pixel,
-    geometry: InlineGeometry(TtFrameBuilder._quad, 8, const {
+    geometry: InlineGeometry(LookPasses._quad, 8, const {
       0: ('R32G32_FLOAT', 0),
     }, 6),
     state: const DrawState(

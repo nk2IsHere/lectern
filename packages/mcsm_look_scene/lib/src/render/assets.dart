@@ -10,7 +10,7 @@ import 'package:prismarine_render/prismarine_render.dart';
 
 import 'frame_programs.dart';
 import 'shared_targets.dart';
-import 'tt_meshes.dart';
+import 'look_meshes.dart';
 
 /// A slice's GPU assets, loaded on first use and kept: the translated
 /// shaders from the per-backend bundles
@@ -815,7 +815,7 @@ class GpuMesh implements RenderMesh {
   static gpu.VertexFormat _vertexFormat(String f) => switch (f) {
     'f32x2' => .float32x2,
     'f32x3' => .float32x3,
-    // S1's colour and tangent (the look's packed vertex, tt_meshes.dart).
+    // S1's colour and tangent (the look's packed vertex, look_meshes.dart).
     'f32x4' => .float32x4,
     'sn16x2' => .snorm16x2,
     'un16x2' => .unorm16x2,

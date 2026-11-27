@@ -73,7 +73,7 @@ A third exe (or S1's own trace of a binding S2 traced first) would need every on
 
 - Today, S1's emitters (`mcsm_particles` `ParticleEmitter`, GameApp.exe's `module_particleemitter.prop` model) are stepped by `mcsm_game`'s `RuntimeParticles` and filled by `TtFrameBuilder`.
 - S2's emitters (`mcsm_particles/src/s2/`, Minecraft2.exe's `.particle` file and key model) are stepped and filled inside `FrameBuilder` (`FrameParticles`, `particle_state.dart`).
-  - Both models already step on every game frame, built or not (`TtPlanMaker`'s `onApplied`; `FrameBuilder.advanceParticles`).
+  - Both models already step on every game frame, built or not (`LookPlanMaker`'s `onApplied`; `FrameBuilder.advanceParticles`).
 - Both exes use the same classes (ParticleEmitter, ParticleProperties, ParticleSprite) with different behaviour, so the models are named by exe.
 - **Target:**
   - `mcsm_particles` exports the shared files (`ParticleCurves`, `SpriteDef`, the stable merge sort) and one library per model: `gameapp.dart` and `minecraft2.dart`, each with the exe's own names (`Particle`, `Emitter`, `Bucket`, `Xorshift`, `CollisionPlane`).
@@ -119,7 +119,7 @@ Each phase lands through the gate. The checks are the ones that say "unchanged":
 1. **N1, rules and bindings.** `EngineRules` with its two presets replaces every `minecraft2` read and every season test in behaviour. The Lua bindings move to their domain files behind the exe's list and `tracedIn`, with a test that each season's bound-name set equals today's.
 2. **N2, game runtime parts.** Drawn agents, material runtime props, style idles, the new game: renamed and chosen by rule or data.
 3. **N3, particles.** One library per exe model over the shared particle files; the hosts stay two (above). Checked by S2's particle tests and D1.
-4. **N4, pipeline names.** Readers, converters, slicer parts and cook, identifiers only: no string a slice or a cooked file holds changes, so the analyzer and the tests check it. Two names live in data and change with the next reslice or recook: the `_S2_<SEMANTIC>` glTF attribute prefix of T3 meshes (slicer and `mesh_streams.dart`), and the `S1Object` uniform block of the cooked Telltale-effects programs (`tt_programs.dart` and the `tt_*` builder).
+4. **N4, pipeline names.** Readers, converters, slicer parts and cook, identifiers only: no string a slice or a cooked file holds changes, so the analyzer and the tests check it. Two names live in data and change with the next reslice or recook: the `_S2_<SEMANTIC>` glTF attribute prefix of T3 meshes (slicer and `mesh_streams.dart`), and the `S1Object` uniform block of the cooked Telltale-effects programs (`look_programs.dart` and the `tt_*` builder).
 5. **N5, tools, look folders and the player's plan-maker choice.** Then the docs (`docs/areas/*` code lists) and a final scan that finds no season names outside rule 4.
 
 The final scan is code_shape's ratcheted `season-name` check, which runs in the gate: `S1`/`S2`/`Season2` parts of code words and `s1`/`s2`/`season2` parts of file paths, counted per package against the baseline, which holds only what rule 4 keeps (and fdlibm's `pS1`/`qS2` constants).

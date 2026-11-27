@@ -1,9 +1,9 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 /// An agent's mesh draws: its sets (the meshes shown, their materials as
 /// the look draws them), their objects' bounds and lighting, the main
 /// pass's draws, its shadow caster and its glow sets.
-extension _TtAgentDraws on TtFrameBuilder {
+extension _TtAgentDraws on LookPasses {
   /// Whether worlds [a] and [b] hold the same values.
   static bool _sameWorld(List<double> a, List<double> b) {
     if (a.length != b.length) return false;
@@ -38,7 +38,7 @@ extension _TtAgentDraws on TtFrameBuilder {
     // agent.
     final memos = _agentMemosOf(frame);
     final memo = memos[a.name];
-    // Its sets (tt_agent_sets.dart): last frame's while what they read
+    // Its sets (look_agent_sets.dart): last frame's while what they read
     // holds, whatever moved.
     final kept = _agentSets(a, look, frame);
     final still =
@@ -65,7 +65,7 @@ extension _TtAgentDraws on TtFrameBuilder {
         // Its bound (LookBinding._bound): the material's sphere through
         // the agent's world, merged per group.
         final s = tt.sphereCenter;
-        final v = TtFrameBuilder._transform(a.world, s);
+        final v = LookPasses._transform(a.world, s);
         final (c, r) = bounds[o] ?? (Vector3.zero(), 0.0);
         bounds[o] = (c, mergeSphere(c, r, v, tt.sphereRadius));
         if (kept.rig != null) skinnedObjects.add(o);
@@ -80,9 +80,7 @@ extension _TtAgentDraws on TtFrameBuilder {
       o
         ..center = c.clone()
         ..radius = skinnedObjects.contains(o)
-            ? TtFrameBuilder._f32(
-                TtFrameBuilder._f32(r) * TtFrameBuilder._f32(1.1),
-              )
+            ? LookPasses._f32(LookPasses._f32(r) * LookPasses._f32(1.1))
             : r;
       // The LightEnv point, only where the solve samples the probes: the
       // agent's `Render LightEnv Node` joint (default the head), else its
@@ -90,10 +88,10 @@ extension _TtAgentDraws on TtFrameBuilder {
       final p =
           frame.probes == null || !frame.scene.lightEnvEnabled || !look.lightEnv
           ? null
-          : lightEnvPoint ??= TtFrameBuilder._lightEnvPoint(a, look, scale);
+          : lightEnvPoint ??= LookPasses._lightEnvPoint(a, look, scale);
       // A render texture's view takes the lighting the scene's own view
       // solved this frame: the solve steps the slot-0 hysteresis, once a
-      // frame (tt_render_textures.dart).
+      // frame (look_render_textures.dart).
       final l = solved[o] = _rtt != null
           ? o.lighting ?? frame.solve(o, lightEnvPoint: p)
           : frame.solve(o, lightEnvPoint: p);
@@ -108,7 +106,7 @@ extension _TtAgentDraws on TtFrameBuilder {
       );
     }
     // A later stage duplicate's draws a few depth steps back
-    // (tt_duplicates.dart).
+    // (look_duplicates.dart).
     final level = _duplicateLevel(a, sets, bounds);
     final info = level == 0 ? frameInfo : _duplicateInfo(level, camera);
     // Out of the view (no object's sphere, a skinned one's half again,
@@ -196,7 +194,7 @@ extension _TtAgentDraws on TtFrameBuilder {
       if (!sameLit) {
         for (final x in d.params) {
           x.params.setAll(0, x.base);
-          TtFrameBuilder._put(x.params, lighting[x.object]!);
+          LookPasses._put(x.params, lighting[x.object]!);
         }
         memo.lit = _TtAgentKeep._litCopy(lit, litCount);
       }
@@ -237,8 +235,8 @@ extension _TtAgentDraws on TtFrameBuilder {
           null => StageResources(
             blocks: {
               'S1Object': switch (tt.localTransform) {
-                final lt? => TtFrameBuilder._objectBlock(
-                  TtFrameBuilder._paletteSet(
+                final lt? => LookPasses._objectBlock(
+                  LookPasses._paletteSet(
                     lt,
                     world,
                     scale,
@@ -247,7 +245,7 @@ extension _TtAgentDraws on TtFrameBuilder {
                     camera,
                   ),
                 ),
-                null => plain ??= TtFrameBuilder._objectBlock(objectMatrix),
+                null => plain ??= LookPasses._objectBlock(objectMatrix),
               },
               'MaterialParams': params,
               'FrameInfo': info,
@@ -274,7 +272,7 @@ extension _TtAgentDraws on TtFrameBuilder {
         continue;
       }
       final skinned = prim.palette != null;
-      final (vs, ps) = TtFrameBuilder._programs(
+      final (vs, ps) = LookPasses._programs(
         kind,
         look.blendDepthWrite,
         skinned,
@@ -300,7 +298,7 @@ extension _TtAgentDraws on TtFrameBuilder {
         base = had.base;
       } else {
         base = Float32List.fromList(_defaultParams);
-        TtFrameBuilder._put(
+        LookPasses._put(
           base,
           ttDrawConstants(
             tt,
@@ -330,7 +328,7 @@ extension _TtAgentDraws on TtFrameBuilder {
       // draw stays the same object while only they change.
       final st = _setState(a.name, mesh, base.length);
       final params = st.params..setAll(0, base);
-      TtFrameBuilder._put(params, lighting[o]!);
+      LookPasses._put(params, lighting[o]!);
       _frameBlocks[st.paramsRole.block] = st.paramsBytes;
       paramsOf.add((
         params: params,
@@ -341,7 +339,7 @@ extension _TtAgentDraws on TtFrameBuilder {
         state: st,
       ));
       // A shown instance with a Render Camera samples its camera's picture
-      // this frame (tt_render_textures.dart).
+      // this frame (look_render_textures.dart).
       final rtt = inView ? _renderTextureOf(a.name, look, tt) : null;
       if (rtt != null) {
         rtts.add(rtt);
@@ -352,8 +350,8 @@ extension _TtAgentDraws on TtFrameBuilder {
       final palette = prim.palette;
       final Uint8List vertexKey;
       if (palette == null) {
-        TtFrameBuilder._objectBlockInto(st.object, switch (tt.localTransform) {
-          final lt? => TtFrameBuilder._paletteSet(
+        LookPasses._objectBlockInto(st.object, switch (tt.localTransform) {
+          final lt? => LookPasses._paletteSet(
             lt,
             world,
             scale,
@@ -548,7 +546,7 @@ extension _TtAgentDraws on TtFrameBuilder {
   }
 }
 
-extension _TtAgentKeep on TtFrameBuilder {
+extension _TtAgentKeep on LookPasses {
   /// The agent memos of [frame] in the view being built, by agent name.
   Map<String, _AgentMemo> _agentMemosOf(LookFrame frame) {
     // alloc: once per view and frame
@@ -588,7 +586,7 @@ extension _TtAgentKeep on TtFrameBuilder {
       Float32List.fromList(Float32List.sublistView(lit, 0, n));
 }
 
-extension _TtSetDraws on TtFrameBuilder {
+extension _TtSetDraws on LookPasses {
   /// The kept state of [agent]'s set [mesh] in this view (its maps and
   /// state made once per view, agent and set).
   _SetState _setState(String agent, String mesh, int floats) {
@@ -711,7 +709,7 @@ extension _TtSetDraws on TtFrameBuilder {
   );
 }
 
-extension _TtPreDepth on TtFrameBuilder {
+extension _TtPreDepth on LookPasses {
   /// `Render 3D Alpha`'s depth pre-draw of [colour] (AgentLook.predrawsDepth,
   /// formats/telltale/visual/materials.md "Render 3D Alpha's depth
   /// pre-draw"): the set once more ahead of the agent's colour sets, writing

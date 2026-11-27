@@ -1,4 +1,4 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 /// A texture instance drawn from a camera (its `<stem> - Render Camera`
 /// set, formats/telltale/visual/materials.md "Render to texture and camera
@@ -51,7 +51,7 @@ final class _RenderTexture {
 /// render texture each frame; the same pictures, drawn less: only while a
 /// shown draw samples it. A draw inside such a view samples the instance's
 /// own texture (the data's render cameras exclude what shows their own).
-extension _TtRenderTextures on TtFrameBuilder {
+extension _TtRenderTextures on LookPasses {
   /// The render texture [tt]'s diffuse instance on [agent] samples under
   /// [look], or null: none, or the view being built is a render texture's.
   _RenderTexture? _renderTextureOf(

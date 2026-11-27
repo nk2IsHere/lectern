@@ -76,7 +76,7 @@ String _withoutSkinPlaces(FramePlan plan) {
 
 /// What the builder and the frame source keep per agent is let go when a
 /// scene's close takes its agents out of the game (the player's plan maker
-/// calls FrameBuilder.forgetAgents, RuntimeFrameSource.forgetAgents and
+/// calls EffectPasses.forgetAgents, RuntimeFrameSource.forgetAgents and
 /// SliceAssets.forgetMeshes then): forgetting changes no plan, and the
 /// agents count as new again, so a scene opened again lists their draws.
 /// The batched skinning starts its places over then, so the plans compare
@@ -91,7 +91,7 @@ void main() {
 
   test('forgetting agents and their meshes changes no plan', () {
     final source = _entered(slice, 'OrderHallTreasureRoom201');
-    final builder = FrameBuilder(ShaderIndex.load(slice)!);
+    final builder = EffectPasses(ShaderIndex.load(slice)!);
     String plan() => _withoutSkinPlaces(builder.build(source)!);
     source.step = 0;
     plan();
@@ -119,7 +119,7 @@ void main() {
   test('agents that stay after a skinned one left read the places the '
       'batch writes', () {
     final source = _entered(slice, 'OrderHallTreasureRoom201');
-    final builder = FrameBuilder(ShaderIndex.load(slice)!);
+    final builder = EffectPasses(ShaderIndex.load(slice)!);
     source.step = 0;
     builder
       ..build(source)
@@ -153,7 +153,7 @@ void main() {
   test('a drawn agent that stays draws its meshes at their new places after '
       'one with a place left unseen', () {
     final (g, source) = _enteredWithSession(slice, 'OrderHallTreasureRoom201');
-    final builder = FrameBuilder(ShaderIndex.load(slice)!);
+    final builder = EffectPasses(ShaderIndex.load(slice)!);
     source.step = 0;
     // The first frame lists every agent's draws, placing all of Jesse's
     // meshes (his hidden mouths too) and agents not drawn; the second keeps

@@ -1,7 +1,7 @@
 import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../lighting/light_env_model.dart';
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'local_shadow_passes.dart';
 import 'shadow_atlas.dart';
 

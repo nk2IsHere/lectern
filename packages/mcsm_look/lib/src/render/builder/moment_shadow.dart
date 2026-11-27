@@ -5,7 +5,7 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 import '../buffers/camera_buffer.dart';
 import '../buffers/shadow_buffers.dart';
 import '../constant_block.dart';
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 
 /// A moment blur's BufferShadow (ShadowView.momentBlur: the main camera's
 /// view and far plane, the filter radius and the map's side), kept while

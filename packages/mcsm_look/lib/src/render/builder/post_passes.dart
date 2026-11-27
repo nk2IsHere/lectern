@@ -5,7 +5,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import '../buffers/post_buffers.dart';
 import '../constant_block.dart';
 import '../shader_index.dart';
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'frame_targets.dart';
 import 'mesh_passes.dart' show alphaMeshDepth;
 import 'post_color_draws.dart';
@@ -293,7 +293,7 @@ List<DrawPlan> postColorDraws(BuildFrame f, List<KeyValue> cameras) {
   return out;
 }
 
-/// A frame with no 3D view (FrameBuilder's UI-only frame): the drawn UI
+/// A frame with no 3D view (EffectPasses's UI-only frame): the drawn UI
 /// scenes over the post output cleared to black, then FinalResolve, the
 /// screen overlays and the cursor, as after a 3D frame's post.
 /// [ORACLE2 ep201 BeaconTown free walk, the pause menu: letterboxed, black

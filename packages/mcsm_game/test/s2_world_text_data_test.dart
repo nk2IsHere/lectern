@@ -26,7 +26,7 @@ void main() {
       : 'no Ep201 slice with BeaconTown at $slice';
 
   test('the credits draw after FX_PostColor, depth-tested', () {
-    final builder = FrameBuilder(ShaderIndex.load(slice)!);
+    final builder = EffectPasses(ShaderIndex.load(slice)!);
     late final GameSession g;
     g = GameSession(
       slice,

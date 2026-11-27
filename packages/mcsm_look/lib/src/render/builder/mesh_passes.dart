@@ -9,7 +9,7 @@ import '../constant_block.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../materials/program_choice.dart';
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'frame_targets.dart';
 import 'kept_rows.dart';
 import 'local_shadow_passes.dart';

@@ -7,7 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_look/mcsm_look.dart'
-    show instanceRow, ttFeaturesFile, ttObjectRow;
+    show instanceRow, cookFeaturesFile, ttObjectRow;
 
 import '../slice/shader_bundle.dart';
 import 'cook_programs.dart' show CookedPrograms, pulledLocation;
@@ -329,7 +329,7 @@ Future<CookedPrograms> cookTtPulled(
   // What these programs take, for the builder to choose by: skinned draws
   // drawn as unskinned ones from the skinning output (pulledTtVertex).
   File(
-    '$pulledOut/shaders/$ttFeaturesFile',
+    '$pulledOut/shaders/$cookFeaturesFile',
   ).writeAsStringSync(jsonEncode({'skinOnce': true}));
   final bundle = Directory('$pulledOut/shaders/bundle');
   if (bundle.existsSync()) bundle.deleteSync(recursive: true);

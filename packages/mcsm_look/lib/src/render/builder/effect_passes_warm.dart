@@ -1,4 +1,4 @@
-part of 'frame_builder.dart';
+part of 'effect_passes.dart';
 
 /// The back buffer for a window of [aspect] (width over height) around a
 /// [width] x [height] 3D view: the view grown along the window's longer
@@ -19,7 +19,7 @@ part of 'frame_builder.dart';
   return (w, (w * 9) ~/ 16);
 }
 
-/// A scene's draws for the runner to make ready (FrameBuilder.warmScene),
+/// A scene's draws for the runner to make ready (EffectPasses.warmScene),
 /// listed agent by agent over one frame of the scene: its agents as they
 /// were when it began, its light environment as then.
 class SceneWarm {
@@ -31,11 +31,11 @@ class SceneWarm {
     List<KeyValue>? cameras,
   }) : _seen = seen,
        _cameras = cameras;
-  final FrameBuilder _builder;
+  final EffectPasses _builder;
   final BuildFrame _frame;
   final List<SceneAgent> _agents;
 
-  /// Whether listed agents count as seen (FrameBuilder.warmScene's [seen]).
+  /// Whether listed agents count as seen (EffectPasses.warmScene's [seen]).
   final bool _seen;
 
   /// The scene's cameras' keys, whose FX_PostColor draws end the listing;
@@ -61,7 +61,7 @@ class SceneWarm {
 
   /// The next agents' draws: until [budgetMs] has passed (at least one
   /// agent's), or every agent left. Listed agents count as seen, so no
-  /// later frame lists them again (FrameBuilder.potentialDraws).
+  /// later frame lists them again (EffectPasses.potentialDraws).
   List<DrawPlan> next({double? budgetMs}) {
     final out = <DrawPlan>[];
     final sw = Stopwatch()..start();

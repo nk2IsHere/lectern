@@ -31,7 +31,7 @@ void main() {
         'WonderlandForest',
         'LogicSet( kAct, 2 );',
       );
-      final builder = FrameBuilder(ShaderIndex.load(ep202)!);
+      final builder = EffectPasses(ShaderIndex.load(ep202)!);
       RenderPassPlan? casters;
       for (var i = 0; i < 1800 && casters == null; i++) {
         g.tick();
@@ -64,7 +64,7 @@ void main() {
     'the cascades\' blurs read their own row in any atlas layer',
     () {
       final (g, source) = _session(room, 'OrderHallTreasureRoom201', null);
-      final builder = FrameBuilder(ShaderIndex.load(room)!);
+      final builder = EffectPasses(ShaderIndex.load(room)!);
       FramePlan? frames(bool keyOn) {
         g.lua.sm.doString(
           'AgentSetProperty("light_ENV_D_KEY", "EnvLight - Enabled", $keyOn)',

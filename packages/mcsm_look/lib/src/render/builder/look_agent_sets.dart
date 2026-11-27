@@ -1,4 +1,4 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 /// An agent's sets as its walk finds them (the meshes shown, their
 /// primitives and materials, the outline hulls), kept while what they read
@@ -69,7 +69,7 @@ final class _AgentSets {
 /// Each scene's kept sets by agent name.
 final _agentSetsBy = Expando<Map<String, _AgentSets>>('S1 agent sets');
 
-extension _TtAgentSets on TtFrameBuilder {
+extension _TtAgentSets on LookPasses {
   /// [a]'s sets in [frame] with [look]: last frame's while they hold, else
   /// made anew and kept.
   _AgentSets _agentSets(SceneAgent a, AgentLook look, LookFrame frame) {

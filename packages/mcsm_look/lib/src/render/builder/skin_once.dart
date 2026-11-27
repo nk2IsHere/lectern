@@ -1,4 +1,4 @@
-part of 'tt_frame_builder.dart';
+part of 'look_passes.dart';
 
 // S1's skinned draws skinned once a frame (the one-builder spec's E): our
 // program, `Frame/skin.comp`, writes each skinned primitive's world
@@ -10,13 +10,13 @@ part of 'tt_frame_builder.dart';
 
 /// The file S1's cook writes beside its pulled programs naming what they
 /// take (`cooked/shaders/features.json`): `skinOnce`, its unskinned vertex
-/// stages reading the skinning output ([TtFrameBuilder.skinOnce]).
-const ttFeaturesFile = 'features.json';
+/// stages reading the skinning output ([LookPasses.skinOnce]).
+const cookFeaturesFile = 'features.json';
 
 /// Whether [slice]'s cooked programs take S1's skinned draws skinned once a
-/// frame ([ttFeaturesFile]).
-bool ttSkinOnce(String slice) {
-  final f = File(sliceFile(slice, 'cooked/shaders/$ttFeaturesFile'));
+/// frame ([cookFeaturesFile]).
+bool skinOnceCooked(String slice) {
+  final f = File(sliceFile(slice, 'cooked/shaders/$cookFeaturesFile'));
   if (!f.existsSync()) return false;
   try {
     return (jsonDecode(f.readAsStringSync()) as Map)['skinOnce'] == true;
@@ -156,9 +156,9 @@ final class _FrameInfoTwin {
 }
 
 /// S1Object at the identity: the model matrix's columns and white.
-final _identityObject = TtFrameBuilder._objectBlock(Matrix4.identity());
+final _identityObject = LookPasses._objectBlock(Matrix4.identity());
 
-extension _SkinOnceDraws on TtFrameBuilder {
+extension _SkinOnceDraws on LookPasses {
   /// [d] skinned once a frame where it skins in its vertex stage, else [d].
   DrawPlan _skinnedOnce(DrawPlan d) {
     if (!ownPrograms || !skinOnce) return d;

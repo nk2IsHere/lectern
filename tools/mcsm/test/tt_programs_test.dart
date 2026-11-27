@@ -4,7 +4,7 @@
 // attributes from a block.
 import 'dart:io';
 
-import 'package:mcsm_tool/src/cook/tt_programs.dart';
+import 'package:mcsm_tool/src/cook/look_programs.dart';
 import 'package:test/test.dart';
 
 void main() {

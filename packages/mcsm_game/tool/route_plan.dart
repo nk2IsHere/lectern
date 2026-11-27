@@ -1,8 +1,8 @@
 /// One frame's plan built headless from a slice's session, as the player
 /// builds it, by the builder of the slice's season: the exe passes'
-/// (FrameBuilder, an S2 slice: src/frame_route_plan.dart, its options
-/// there) or the Telltale effects' (TtFrameBuilder, an S1 slice:
-/// src/tt_route_plan.dart). `--out=<dir>` writes the plan for the player's
+/// (EffectPasses, an S2 slice: src/frame_route_plan.dart, its options
+/// there) or the Telltale effects' (LookPasses, an S1 slice:
+/// src/look_route_plan.dart). `--out=<dir>` writes the plan for the player's
 /// `--plan-replay`.
 /// ```
 /// dart run tool/route_plan.dart --slice=<dir> …
@@ -12,7 +12,7 @@ library;
 import 'dart:io';
 
 import 'src/frame_route_plan.dart';
-import 'src/tt_route_plan.dart';
+import 'src/look_route_plan.dart';
 
 Future<void> main(List<String> args) async {
   final slice = [
@@ -30,6 +30,6 @@ Future<void> main(List<String> args) async {
   if (s2) {
     frameRoutePlan(args);
   } else {
-    await ttRoutePlan(args);
+    await lookRoutePlan(args);
   }
 }

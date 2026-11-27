@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 import '../frame_source.dart';
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 
 /// Sampler_sEnlightenMap's sampler: linear, wrapping in u and v. [ORACLE2
 /// ep204 Fred Town basement: the one sampler every draw that samples a map

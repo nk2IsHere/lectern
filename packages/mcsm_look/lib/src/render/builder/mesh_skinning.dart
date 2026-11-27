@@ -4,7 +4,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../constant_block.dart';
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'mesh_draws.dart';
 
 part 'mesh_skin_batch.dart';

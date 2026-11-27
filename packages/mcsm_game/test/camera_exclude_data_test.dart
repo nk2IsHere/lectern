@@ -28,7 +28,7 @@ void main() {
         'UnderneathAdminCabin',
         'LogicSet( kAct, 3 );',
       );
-      final builder = FrameBuilder(ShaderIndex.load(ep204)!);
+      final builder = EffectPasses(ShaderIndex.load(ep204)!);
       var placed = false, checked = 0;
       for (var i = 0; i < 3600 && checked == 0; i++) {
         g.tick();

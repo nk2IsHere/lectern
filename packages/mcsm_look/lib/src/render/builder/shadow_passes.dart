@@ -1,6 +1,6 @@
 import 'package:prismarine_frame/prismarine_frame.dart';
 
-import 'frame_builder.dart';
+import 'effect_passes.dart';
 import 'frame_targets.dart';
 import 'mesh_draws.dart';
 import 'post_draws.dart';
@@ -27,7 +27,7 @@ void addLightGrid(BuildFrame f) {
   final c = f.context;
   final d = PostDraws(f);
   // The tiles of the size the 3D view is worked out at: the grid's own
-  // size is the view's, for the UI views (FrameBuilder's render scale).
+  // size is the view's, for the UI views (EffectPasses's render scale).
   final gw = (c.width + _tile - 1) ~/ _tile;
   final gh = (c.height + _tile - 1) ~/ _tile;
   final camera = d.camera(gw, gh);
