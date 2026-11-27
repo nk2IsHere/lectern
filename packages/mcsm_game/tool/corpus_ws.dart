@@ -72,13 +72,18 @@ Future<void> main(List<String> args) async {
     case ['sync']:
       await _setup(ws, r, setting('MCSM_WS_ROOT'));
       // S1's overlays of the game folder: the season and the episodes on
-      // it, side by side as they sit here.
+      // it, side by side as they sit here, without what the sim never reads
+      // (media; the cooked scenes' pools and arrays and the programs, which
+      // a cook rewrites by the gigabyte: a sync of them over the slow route
+      // ran out of three hours).
       await _run('rsync', [
         '-a',
         '--delete',
         '--exclude=*.ogg',
         '--exclude=*.mp3',
         '--exclude=*.png',
+        '--exclude=cooked/*/',
+        '--exclude=shaders/',
         for (final d in _seasonOverlays('$data/converted/game', 's1')) d,
         '$bulk:$r/data/converted/game/',
       ]);
