@@ -276,12 +276,6 @@ String? pulledVertex(
   return out;
 }
 
-/// [glsl], a slice program's pixel stage, in pulled form: the material's
-/// offsets come from the vertex stage (`vPulledMaterial` at [location] − 1),
-/// the material blocks are copied from the frame's material table (a
-/// storage block of uvec4s) at those offsets, and
-/// each material texture input is a 2D array sampled at the material's
-/// layer (`TEX(n)` becomes `pulledTexN(0u, uv)`, see [pulledBody]).
 /// [glsl] with its material blocks (BufferMaterialBase, BufferMaterialMain)
 /// made plain values of the same name, and the code that fills them from
 /// the frame's material table at [base] and [main] (uvec4 offsets, GLSL
@@ -326,6 +320,12 @@ const _materialTable =
     'layout(std430) readonly buffer RawPulledMaterials { uvec4 data[]; } '
     'pulledMaterials;\n';
 
+/// [glsl], a slice program's pixel stage, in pulled form: the material's
+/// offsets come from the vertex stage (`vPulledMaterial` at [location] − 1),
+/// the material blocks are copied from the frame's material table (a
+/// storage block of uvec4s) at those offsets, and each material texture
+/// input is a 2D array sampled at the material's layer (`TEX(n)` becomes
+/// `pulledTexN(0u, uv)`, see [pulledBody]). [merged]: a merged Mesh program.
 String? pulledPixel(
   String glsl, {
   required int location,

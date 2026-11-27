@@ -12,14 +12,12 @@ import '../slice/shader_native.dart' show effectsFile;
 /// flag bits a draw's material row carries. The slice's programs of one
 /// material each stay as the merged ones' reference.
 ///
-/// A group is a key (static and dynamic features, pass), the surface flags
-/// (UNLIT and ANIMATED stay compile-time, effects/mesh.glsl; the others too
-/// split the groups: a program's registers are its heaviest member's, and a
-/// key's merged by flags too drew its main pass at 0.88 ms against 1.28 in
-/// the treasure room's frame at 30 s, 0.79 with one material a program),
-/// HAS_O1 and the vertex inputs, which a pool binds per bucket. Within it the materials'
-/// interfaces differ in buffer, sampler and varying slots: the merged
-/// program declares each by name, its varyings at canonical locations.
+/// A group is a key (features, pass), the surface flags (a program's
+/// registers are its heaviest member's: the treasure room's main pass at
+/// 30 s 0.88 ms merged so, 1.28 by key alone), HAS_O1 and the vertex
+/// inputs, which a pool binds per bucket. Its members' buffer, sampler and
+/// varying slots differ: the merged program declares each by name, its
+/// varyings at canonical locations.
 
 /// The flags read at run time, by bit (`SURF(X)` in effects/mesh.glsl).
 const mergedFlagBits = [
