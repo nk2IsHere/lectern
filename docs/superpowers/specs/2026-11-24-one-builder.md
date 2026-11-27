@@ -334,7 +334,18 @@ name is a season's.
       treehouse at 33 s: all 71 skinned draws read the dispatch's output (45 shadow tiles, 13 occlusion, 13
       main); its pulled and record replays are byte-identical; against the vertex stage's skinning 129 pixels
       of the back buffer differ, on silhouette edges, by 2 levels at the median and 27 at most. The replay
-      bench is the same within noise (record 0.85–0.97 ms, GPU 2.43–2.49), as the census said.
+      bench is the same within noise (record 0.85–0.97 ms, GPU 2.43–2.49), as the census said. Its first gate
+      failed the allocation lint (an `alloc-cold` mark counts above a function only): the batch now allocates
+      nothing a frame (a place object per (joints, mesh), byte copies, views kept per length) and writes its
+      tables and FrameInfo roles into rings of three, as the runner keeps three frames in flight, where the first
+      form wrote a role twin's one block in place. Landed 3e96d652; all nine S1 slices' programs cooked again by
+      copy and take; D1's new reference 3e96d652: 0.001–0.48 % of a frame's pixels, 1 level at the median (the
+      skinned sleeves' shading), over 8 levels only on silhouette edges, at most 76 pixels a frame. The town fair at 10 s
+      (`--scene=Minecraft101:TownFair`, 145 batches drawn 575 times that skinned in their vertex stage, one
+      dispatch now), skinned once against a copy of ep101 without `features.json`: 470 pixels of the back buffer,
+      38 levels at most; the depth and shadow targets differ by float rounding (relative 5 × 10⁻⁷ at the median),
+      over 10⁻³ at 5 texels of the depth and 248 of the shadow atlas's 37.7 million, on silhouettes. S2's frames:
+      no S2 code changed with E.
     - **Kept draws in one form**, first, for S1's CPU: S1 plans every draw each frame (no rows; its build
       1.80 ms a frame on D1's route), where S2 keeps its opaque batches as rows. `tt_kept.dart` takes
       `mesh_draw_kept.dart`'s shape (a draw kept while its agent's inputs hold, roles for the bytes that change
