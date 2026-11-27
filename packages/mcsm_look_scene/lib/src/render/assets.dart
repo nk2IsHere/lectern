@@ -9,8 +9,8 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_render/prismarine_render.dart';
 
 import 'frame_programs.dart';
-import 'shared_targets.dart';
 import 'look_meshes.dart';
+import 'shared_targets.dart';
 
 /// A slice's GPU assets, loaded on first use and kept: the translated
 /// shaders from the per-backend bundles
