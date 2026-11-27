@@ -235,17 +235,23 @@ Not checked yet (each step's checks list what was; these were left out and are o
 - S2's texts past the treasure room after B6's anchor change. S2's menus set `Text Offset` from Lua (the options,
   the credits, the legend buttons), so the old in-place snap moved such a text each frame where its vertical
   alignment snaps; B6's copy fixes that. Not captured against a build from before.
-- The release replay's allocation per frame for B4–B7 (the allocation lint only).
+- The build's cost after B4 to F, measured with the release replays of the baseline (M2): S1's D1 route 1.80 ms a
+  frame (363 of 371 draws kept; 1.82 before), S2's treasure room 1.54 ms (660 of 664; 1.73 before). The allocation per
+  frame was checked by the allocation lint only.
+- S1's grading was checked on 2026-11-27 against GameApp.exe's program's formula on the CPU over each frame's own
+  input (`--plan-replay` on Metal): every stage within one level (Ep102's Magnus interior: the per-channel curve and
+  the 8-bit store; Ep105's jungle fortress at night: the intensity curve and the levels; Ep106's swamp: the filmic
+  curve; the vignette in all three).
 - S1's cursor beyond D1's frames 19 and 21 (a moving mouse, the hover cursors) against the exe.
 - A debug build loads no program of the set: its texts, particles, overlays and cursor do not draw, and a render
   scale keeps the view's size (the integration tests check keys and timing).
 - S1 at a render scale with B3 alone: the town fair at 70 % was compared with B2's camera change in it.
 - `glow_over` in the player: no player capture reached a frame with it (the headless session at the town fair's 10 s
   has it and nine UI meshes, the player at the same time neither); it was checked by the plan replay only.
-- S1's grading on our program beyond the town fair: its filmic curve (Ep106's swamp) and the levels were not
-  captured.
-- S2's grading on our program beyond the treasure room's set A1: the filmic curve, the levels and the radial blur
-  were not captured; nor the far curves' missing BufferBrush, found then.
+- S2's grading on our program beyond the treasure room's set A1: the filmic curve, the levels and the radial blur.
+  S2's content rarely sets them (their keys are in 1 to 14 of its scene and prop files, the modules' defaults among
+  them; Ep202's play route at 60 and 240 s grades with the vignette and depth of field only), so no frame with them
+  was found to replay. Nor the far curves' missing BufferBrush, found then.
 - Our program set on Vulkan was drawn on 2026-11-27: today's main built for Linux in the fresh computer's tree
   replayed the town fair's plan at 10 s on the workstation's RTX 4060 Ti (headless GNOME Shell, Vulkan 1.4); its back
   buffer matches the Mac's Metal replay to the eye (5 levels on average, the most on the near characters, where the
