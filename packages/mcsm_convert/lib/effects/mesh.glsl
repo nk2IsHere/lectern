@@ -1,6 +1,14 @@
 // The Mesh effect: the lit surface of every S2 material, written once.
 // Flags are the exe's feature defines; the slicer gives each form its material
 // buffers (…_B), samplers (…_S) and varyings (IN_…).
+// A surface flag (SURFACE_X), varying (IN_X) or interface flag (TWO_SIDED,
+// NO_CLAMP, HAS_HBAO) says a material of the program may have it, and
+// SURF(X) inside its block whether this one does: true in a program of one
+// material, so the compiler keeps the arithmetic as written; a read of the
+// material's flag bits in a program of many (the one-builder spec, G1).
+// UNLIT and ANIMATED are not read at run time: they drop the light and
+// change the vertex stage, so their materials have programs of their own;
+// nor is HAS_O1, a second target.
 #define MATERIAL_BASE(i) uintBitsToFloat(BufferMaterialBase_B.data[i])
 #define MATERIAL_MAIN(i) uintBitsToFloat(BufferMaterialMain_B.data[i])
 
@@ -35,6 +43,9 @@ struct SurfaceOut {
 #define IN_FRAGCOORD vec4(gl_FragCoord.xyz, 1.0 / gl_FragCoord.w)
 #define IN_FRONT vec4(gl_FrontFacing ? 1.0 : 0.0)
 // SURFACE
+#ifndef SURF
+#define SURF(X) true
+#endif
 #ifdef SURFACE_UNLIT
 // A key may name light the shader never reads, and then doesn't declare.
 #undef ENL_TEXTURE
@@ -47,6 +58,7 @@ struct SurfaceOut {
 
 #ifdef HAS_HBAO
 float ambientOcclusion(vec2 fragCoord) {
+  if (!SURF(HAS_HBAO)) return 1.0;
   vec2 at = fragCoord * Camera.sBackbufferParams.xy * Camera.sHBAOBufferParams.xy;
   ivec2 i = ivec2(uvec2(max(at, vec2(0.0))));
   vec2 f = fract(at);
@@ -191,7 +203,7 @@ float ggx(Specular b, vec3 L) {
   float d = ndh * ndh * (b.a2 - 1.0) + 1.0;
   float fresnel = exp2(ldh * (ldh * -5.55473 - 6.98316)) * 0.96;
 #ifdef SURFACE_DIELECTRIC
-  fresnel += 0.04;
+  if (SURF(DIELECTRIC)) fresnel += 0.04;
 #endif
   return b.a2 / (d * d * 3.14159) * fresnel / (b.ndv * (1.0 - b.a2) + b.a2);
 }
@@ -206,12 +218,13 @@ float lightVisible = 0.0;
 float lobe(vec3 L) {
 #ifdef SURFACE_DIELECTRIC
   // Water takes the full lobe from direct light too.
-  float ndl = clamp(dot(L, lit.normal), 0.0, 1.0);
-  float full = ggx(lit, L) * ndl / (ndl * (1.0 - lit.a2) + lit.a2);
-  return ndl > 0.0 ? full : 0.0;
-#else
-  return exp2(lobePower * clamp(dot(L, reflection), 0.0, 1.0) - lobePower);
+  if (SURF(DIELECTRIC)) {
+    float ndl = clamp(dot(L, lit.normal), 0.0, 1.0);
+    float full = ggx(lit, L) * ndl / (ndl * (1.0 - lit.a2) + lit.a2);
+    return ndl > 0.0 ? full : 0.0;
+  }
 #endif
+  return exp2(lobePower * clamp(dot(L, reflection), 0.0, 1.0) - lobePower);
 }
 #endif
 
@@ -251,8 +264,10 @@ vec3 keyLight(vec3 position, vec3 normal, float ao, vec3 dx, vec3 dy,
   float visible = LightEnv.sKeyLightHBAOParam * (min(ao, shadow) - shadow) + shadow;
   float wrap = clamp(ndl * LightEnv.sLightEnvKeyWrap.x + LightEnv.sLightEnvKeyWrap.y, 0.0, 1.0);
 #ifdef SURFACE_SPECULAR
-  directSpecular += LightEnv.sLightEnvKeyColor * (visible * lobe(LightEnv.sLightEnvKeyDirection) * LightEnv.sLightEnvKeySpecularIntensity);
-  lightVisible += visible;
+  if (SURF(SPECULAR)) {
+    directSpecular += LightEnv.sLightEnvKeyColor * (visible * lobe(LightEnv.sLightEnvKeyDirection) * LightEnv.sLightEnvKeySpecularIntensity);
+    lightVisible += visible;
+  }
 #endif
   return wrap * LightEnv.sLightEnvKeyColor * (visible * LightEnv.sLightEnvKeyDiffuseIntensity);
 }
@@ -278,8 +293,10 @@ vec3 cinLight(vec4 colour, vec4 shape, vec4 direction, vec3 normal, float ao, fl
   float n = clamp(dot(direction.xyz, normal), 0.0, 1.0);
   float wrap = clamp(n * shape.x + shape.y, 0.0, 1.0);
 #ifdef SURFACE_SPECULAR
-  directSpecular += colour.xyz * (visible * lobe(direction.xyz) * shape.z);
-  lightVisible += visible;
+  if (SURF(SPECULAR)) {
+    directSpecular += colour.xyz * (visible * lobe(direction.xyz) * shape.z);
+    lightVisible += visible;
+  }
 #endif
   return wrap * colour.xyz * (visible * colour.w);
 }
@@ -409,8 +426,10 @@ vec3 environmentLight(uint i, vec3 position, vec3 normal, float ao,
   float ndl = clamp(dot(L, normal), 0.0, 1.0);
   float wrap = clamp(ndl * lo16(c.w) + hi16(c.w), 0.0, 1.0);
 #ifdef SURFACE_SPECULAR
-  directSpecular += (colour * colour * gobo) * (visible * attenuation * lobe(L) * hi16(c.z));
-  lightVisible += visible * attenuation;
+  if (SURF(SPECULAR)) {
+    directSpecular += (colour * colour * gobo) * (visible * attenuation * lobe(L) * hi16(c.z));
+    lightVisible += visible * attenuation;
+  }
 #endif
   return (colour * colour * gobo) * wrap * (lo16(c.z) * (visible * attenuation));
 }
@@ -422,7 +441,7 @@ float environmentSpecular(float gloss, float ndv) {
   vec3 c = gloss * vec3(1.0416666, 0.475, 0.018229166) + vec3(0.0, 0.0, -0.015625);
   float e = c.x * min(exp2(ndv * -9.28), c.y) + c.z;
 #ifdef SURFACE_DIELECTRIC
-  e += (gloss * 0.25 + 0.75 - e) * 0.04;
+  if (SURF(DIELECTRIC)) e += (gloss * 0.25 + 0.75 - e) * 0.04;
 #endif
   return max(e, 0.0);
 }
@@ -438,15 +457,17 @@ vec3 enlightenSpecular(Specular b) {
   vec3 L = l * rs;
   float ndl = clamp(dot(L, b.normal), 0.0, 1.0);
 #ifdef SURFACE_SHEEN
-  vec3 h = b.toEye + L;
-  h *= inversesqrt(dot(h, h));
-  float ldh = clamp(dot(L, h), 0.0, 1.0);
-  float fresnel = exp2(ldh * (ldh * -5.55473 - 6.98316));
-  vec3 s = (lengthSquared * rs) * enlightenBounce(uv) * (fresnel * ndl * 0.30557773);
-#else
+  if (SURF(SHEEN)) {
+    vec3 h = b.toEye + L;
+    h *= inversesqrt(dot(h, h));
+    float ldh = clamp(dot(L, h), 0.0, 1.0);
+    float fresnel = exp2(ldh * (ldh * -5.55473 - 6.98316));
+    vec3 s = (lengthSquared * rs) * enlightenBounce(uv) * (fresnel * ndl * 0.30557773);
+    return ndl > 0.0 ? s : vec3(0.0);
+  }
+#endif
   float visible = ndl / (ndl * (1.0 - b.a2) + b.a2);
   vec3 s = ggx(b, L) * visible * (lengthSquared * rs) * enlightenBounce(uv);
-#endif
   return ndl > 0.0 ? s : vec3(0.0);
 }
 #endif
@@ -487,33 +508,36 @@ void shaderMain() {
 #ifdef IN_TEXCOORD3
   s.tangent = IN_TEXCOORD3;
 #endif
+  vec3 normal = vec3(0.0);
 #ifdef IN_TEXCOORD5
-  // The shipped shaders normalise only for a surface that reflects, and then
-  // every light term shares it; the rest read the interpolated normal as is.
+  if (SURF(IN_TEXCOORD5)) {
+    // The shipped shaders normalise only for a surface that reflects, and
+    // then every light term shares it; the rest read the interpolated normal
+    // as is.
+    normal = IN_TEXCOORD5.xyz;
 #ifdef SURFACE_REFLECTS
-  vec3 normal = normalize(IN_TEXCOORD5.xyz);
-#else
-  vec3 normal = IN_TEXCOORD5.xyz;
+    if (SURF(REFLECTS)) normal = normalize(normal);
 #endif
 #ifdef TWO_SIDED
-  normal = gl_FrontFacing ? normal : -normal;
+    if (SURF(TWO_SIDED)) normal = gl_FrontFacing ? normal : -normal;
 #endif
-#else
-  vec3 normal = vec3(0.0);
+  }
 #endif
   shadowNormal = normal;
 #ifdef SURFACE_NORMAL
-  vec3 geometric = normalize(IN_TEXCOORD5.xyz);
-  shadowNormal = geometric;
-  vec3 tangent = normalize(IN_TEXCOORD3.xyz);
-  vec3 bitangent = cross(geometric, tangent) * IN_TEXCOORD3.w;
-  vec3 mapped = normalize(surfaceNormal(s));
-  normal = mapped.x * tangent + mapped.y * bitangent + mapped.z * geometric;
+  if (SURF(NORMAL)) {
+    vec3 geometric = normalize(IN_TEXCOORD5.xyz);
+    shadowNormal = geometric;
+    vec3 tangent = normalize(IN_TEXCOORD3.xyz);
+    vec3 bitangent = cross(geometric, tangent) * IN_TEXCOORD3.w;
+    vec3 mapped = normalize(surfaceNormal(s));
+    normal = mapped.x * tangent + mapped.y * bitangent + mapped.z * geometric;
+  }
 #endif
   vec3 toEye = normalize(Camera.sCameraPosition - position);
   s.normal = normal;
 #ifdef SURFACE_REFLECTS
-  s.sphere = reflect(-toEye, normal).xy * 0.5 + 0.5;
+  if (SURF(REFLECTS)) s.sphere = reflect(-toEye, normal).xy * 0.5 + 0.5;
 #endif
   SurfaceOut m;
   m.alpha = 1.0;
@@ -529,20 +553,25 @@ void shaderMain() {
   vec3 dy = dFdyCoarse(position) + position;
 
 #ifdef SURFACE_SPECULAR
-  float rough = max(1.0 - m.gloss, 0.02);
-  lit.a2 = rough * rough;
-  lit.ndv = clamp(dot(toEye, normal), 0.0, 1.0);
-  lit.toEye = toEye;
-  lit.normal = normal;
-  reflection = reflect(-toEye, normal);
+  if (SURF(SPECULAR)) {
+    float rough = max(1.0 - m.gloss, 0.02);
+    lit.a2 = rough * rough;
+    lit.ndv = clamp(dot(toEye, normal), 0.0, 1.0);
+    lit.toEye = toEye;
+    lit.normal = normal;
+    reflection = reflect(-toEye, normal);
 #ifdef SURFACE_SHEEN
+    if (SURF(SHEEN)) {
 #ifdef LOBE_POWER
-  lobePower = LOBE_POWER;
+      lobePower = LOBE_POWER;
 #endif
-#else
-  float g2 = m.gloss * m.gloss;
-  lobePower = exp2(g2 * g2 * 10.0 + 1.528766);
+    } else
 #endif
+    {
+      float g2 = m.gloss * m.gloss;
+      lobePower = exp2(g2 * g2 * 10.0 + 1.528766);
+    }
+  }
 #endif
   vec3 direct = vec3(0.0);
   float keyShadow = 1.0;
@@ -566,16 +595,21 @@ void shaderMain() {
 #endif
   vec3 light = direct * keyShadow;
 #ifdef SURFACE_SPECULAR
-  directSpecular *= keyShadow;
-  lightVisible *= keyShadow;
+  if (SURF(SPECULAR)) {
+    directSpecular *= keyShadow;
+    lightVisible *= keyShadow;
+  }
 #endif
   float bakedScale = LightEnv.sLightEnvEnlightenIntensity;
+  vec3 specular = vec3(0.0);
 #ifdef CIN_LIGHTING
   float cin = cinShadow(position);
   light *= LightCin.sLightCinLightEnvIntensity;
 #ifdef SURFACE_SPECULAR
-  directSpecular *= LightCin.sLightCinLightEnvIntensity;
-  lightVisible *= LightCin.sLightCinLightEnvIntensity;
+  if (SURF(SPECULAR)) {
+    directSpecular *= LightCin.sLightCinLightEnvIntensity;
+    lightVisible *= LightCin.sLightCinLightEnvIntensity;
+  }
 #endif
   light += cinLight(vec4(LightCin.sLightCinColor0, LightCin.sLightCinDiffuseIntensity0),
                     vec4(LightCin.sLightCinWrap0, LightCin.sLightCinSpecularIntensity0, LightCin.sLightCinShadowIntensity0),
@@ -598,46 +632,48 @@ void shaderMain() {
   light += lightmap(normal) * (ao * keyShadow);
 #endif
 #ifdef IN_COLOR0
-  light += IN_COLOR0.xyz * ao;
+  if (SURF(IN_COLOR0)) light += IN_COLOR0.xyz * ao;
 #endif
 #ifdef SURFACE_SPECULAR
-  Specular b = lit;
-  float environment = environmentSpecular(m.gloss, b.ndv);
-  vec3 specular = directSpecular;
+  if (SURF(SPECULAR)) {
+    Specular b = lit;
+    float environment = environmentSpecular(m.gloss, b.ndv);
+    specular = directSpecular;
 #ifdef ENL_TEXTURE
-  specular += enlightenSpecular(b) * (ao * bakedScale);
+    specular += enlightenSpecular(b) * (ao * bakedScale);
 #endif
 #ifdef LGT_TEXTURE
-  specular += lightmapSpecular(b, environment) * (ao * keyShadow);
+    specular += lightmapSpecular(b, environment) * (ao * keyShadow);
 #endif
 #ifdef BufferLightAmbient_B
-  specular += ambient(reflect(-toEye, normal)) * environment * (ao * bakedScale);
+    specular += ambient(reflect(-toEye, normal)) * environment * (ao * bakedScale);
 #endif
 #ifdef IN_COLOR1
-  specular += environment * ao * IN_COLOR1.xyz;
+    if (SURF(IN_COLOR1)) specular += environment * ao * IN_COLOR1.xyz;
 #endif
 #ifdef MESH_SPECULAR_ENVIRONMENT
-  // The cube map, kept down to a floor where no light reaches.
-  vec4 cube = textureLod(samplerCube(Sampler_sEnvironmentMap, Sampler_sEnvironmentMap_S), reflection,
-                         (1.0 - m.gloss) * Object.sObjectReflectionMipCount);
-  vec3 sky = cube.rgb * Object.sObjectReflectionColor * cube.w;
-  sky *= sky;
-  float floorShare = Object.sReflectionIntensityShadow;
-  specular += environment * ao * (clamp(lightVisible, 0.0, 1.0) * (sky - sky * floorShare) + sky * floorShare);
+    // The cube map, kept down to a floor where no light reaches.
+    vec4 cube = textureLod(samplerCube(Sampler_sEnvironmentMap, Sampler_sEnvironmentMap_S), reflection,
+                           (1.0 - m.gloss) * Object.sObjectReflectionMipCount);
+    vec3 sky = cube.rgb * Object.sObjectReflectionColor * cube.w;
+    sky *= sky;
+    float floorShare = Object.sReflectionIntensityShadow;
+    specular += environment * ao * (clamp(lightVisible, 0.0, 1.0) * (sky - sky * floorShare) + sky * floorShare);
 #endif
+  }
 #endif
 #endif
 
 #ifdef SURFACE_UNLIT
   vec3 colour = m.emissive;
 #else
+  vec3 tint = Object.sObjectDiffuseColor;
 #ifdef SURFACE_UNTINTED
-  vec3 colour = light * m.albedo + m.emissive;
-#else
-  vec3 colour = light * (m.albedo * Object.sObjectDiffuseColor) + m.emissive;
+  if (SURF(UNTINTED)) tint = vec3(1.0);
 #endif
+  vec3 colour = light * (m.albedo * tint) + m.emissive;
 #ifdef SURFACE_SPECULAR
-  colour += specular * m.specular;
+  if (SURF(SPECULAR)) colour += specular * m.specular;
 #endif
 #endif
   colour = fog(colour, position - Camera.sCameraPosition);
@@ -656,10 +692,11 @@ void shaderMain() {
   }
 #endif
 #ifdef NO_CLAMP
-  o0 = floatBitsToUint(vec4(colour, m.alpha));
+  if (!SURF(NO_CLAMP)) colour = min(colour, vec3(4.0));
 #else
-  o0 = floatBitsToUint(vec4(min(colour, vec3(4.0)), m.alpha));
+  colour = min(colour, vec3(4.0));
 #endif
+  o0 = floatBitsToUint(vec4(colour, m.alpha));
 #ifdef HAS_O1
   o1 = floatBitsToUint(vec4(Camera.sExposedColorToBuffer * m.glow, 0.0, 0.0, m.glowAlpha));
 #endif

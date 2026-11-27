@@ -63,10 +63,14 @@ String _replaceBlock(String glsl, String block, String replacement) {
 /// its inputs are read from the cooked pools at the cluster's vertex, and
 /// the instance goes to the pixel stage as `vPulledInstance` at [location].
 /// Null when an input has no pool stream.
+///
+/// [merged]: a merged Mesh program, which reads the draw's surface and flags
+/// from its layer block's header (`mergedBegin`) before its copies.
 String? pulledVertex(
   String glsl, {
   required int location,
   List<(String, String, String, List<int>)> toPixel = const [],
+  bool merged = false,
 }) {
   // The hand-over's varyings and ours take locations the program's own
   // don't.
@@ -147,6 +151,7 @@ String? pulledVertex(
     out,
     base: '(Instance.materialBase / 4u)',
     main: '(Instance.materialMain / 4u)',
+    merged: merged,
   );
   out = withMaterials;
   out = _replaceBlock(
@@ -165,7 +170,7 @@ String? pulledVertex(
         'InstanceRow Instance;',
   );
   final declarations = StringBuffer()
-    ..write(materialCopies.isEmpty ? '' : _materialTable)
+    ..write(materialCopies.isEmpty && !merged ? '' : _materialTable)
     ..writeln(
       'layout(std430) readonly buffer RawPulledClusters { uint d[]; } pulledClusters;',
     )
@@ -223,6 +228,11 @@ String? pulledVertex(
               '  pulled${block}_${m}_$i = $block.$m[$i];\n',
       ].join(),
     )
+    ..write(
+      merged
+          ? '  mergedBegin(pulledMaterials.data[Instance.materialTextures / 4u]);\n'
+          : '',
+    )
     ..write(materialCopies)
     ..writeln(
       '  vPulledMaterial = uvec4(Instance.materialBase, Instance.materialMain, '
@@ -276,10 +286,13 @@ String? pulledVertex(
 /// made plain values of the same name, and the code that fills them from
 /// the frame's material table at [base] and [main] (uvec4 offsets, GLSL
 /// expressions), for the start of main.
+/// [merged]: a merged Mesh program (merged_mesh.dart), whose copies take
+/// the draw's material's rows (`mergedRows<Block>`, set by `mergedBegin`).
 (String, String) _pulledMaterialBlocks(
   String glsl, {
   required String base,
   required String main,
+  bool merged = false,
 }) {
   var out = glsl;
   final copies = StringBuffer();
@@ -295,7 +308,8 @@ String? pulledVertex(
       re,
       'struct Pulled$block { uvec4 data[$n]; };\nPulled$block $inst;',
     );
-    copies.writeln('  for (uint i = 0u; i < ${n}u; i++) {');
+    final rows = merged ? 'mergedRows$block' : '${n}u';
+    copies.writeln('  for (uint i = 0u; i < $rows; i++) {');
     copies.writeln('    $inst.data[i] = pulledMaterials.data[$at + i];');
     copies.writeln('  }');
   }
@@ -312,6 +326,7 @@ String? pulledPixel(
   String glsl, {
   required int location,
   List<(String, String, String, List<int>)> fromVertex = const [],
+  bool merged = false,
 }) {
   if (_overlaps(glsl, 'in', location, fromVertex)) {
     return null;
@@ -320,6 +335,7 @@ String? pulledPixel(
     glsl,
     base: 'vPulledMaterial.x',
     main: 'vPulledMaterial.y',
+    merged: merged,
   );
   var out = out0;
   // The Object and Instance members it reads, from the vertex stage.
@@ -366,10 +382,12 @@ String? pulledPixel(
     },
   );
   final functions = StringBuffer();
+  // A merged program's layer block starts with its header (surface, flags).
+  final layers = merged ? 'vPulledMaterial.z + 1u' : 'vPulledMaterial.z';
   for (final n in textures) {
     functions.writeln(
       'vec4 pulledTex$n(uint unused, vec2 uv) {\n'
-      '  float layer = float(pulledMaterials.data[vPulledMaterial.z + ${n ~/ 4}u]'
+      '  float layer = float(pulledMaterials.data[$layers + ${n ~/ 4}u]'
       '[${n % 4}]);\n'
       '  return texture(sampler2DArray(Sampler_sMaterialInput$n, '
       'Sampler_sMaterialInput${n}_S), vec3(uv, layer));\n}',
@@ -387,7 +405,13 @@ String? pulledPixel(
   // form; its draws keep the plan's own records.
   if (include == null) return textures.isEmpty ? out : null;
   out = out.replaceRange(include.start, include.start, '$head$functions');
-  return out.replaceFirst('void main() {', 'void main() {\n$viewFill$copies');
+  final begin = merged
+      ? '  mergedBegin(pulledMaterials.data[vPulledMaterial.z]);\n'
+      : '';
+  return out.replaceFirst(
+    'void main() {',
+    'void main() {\n$viewFill$begin$copies',
+  );
 }
 
 /// A program body in pulled form: its `TEX(n)` reads a material input's

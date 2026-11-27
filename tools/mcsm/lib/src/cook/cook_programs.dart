@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:prismarine_shaders/prismarine_shaders.dart';
 
 import '../slice/shader_bundle.dart';
+import 'merged_mesh.dart';
 import 'pulled_program.dart';
 
 /// The effects whose programs the renderer draws in pulled form (R0: the
@@ -48,10 +49,16 @@ class CookedPrograms {
 /// [slice]'s editable shader tree (`shaders/programs/<effect>/…`, bodies
 /// included) into `<out>/shaders/programs/` and, with [impellerc], compiles
 /// them into `<out>/shaders/bundle/` as the slicer bundles a slice's.
+///
+/// [merged]: also the Mesh programs merged per lighting key
+/// (merged_mesh.dart) as `MeshMerged/<group>.<stage>`, their bodies with
+/// the others, and `<out>/shaders/merged.json`, which names each slice
+/// program's merged form.
 Future<CookedPrograms> cookPrograms(
   String slice,
   String out, {
   String? impellerc,
+  bool merged = false,
 }) async {
   final src = '$slice/shaders/programs';
   final dst = Directory('$out/shaders/programs');
@@ -59,50 +66,30 @@ Future<CookedPrograms> cookPrograms(
   final written = <String, int>{};
   final refused = <String>[];
   for (final effect in pulledEffects) {
-    final dir = Directory('$src/$effect');
-    if (!dir.existsSync()) continue;
-    for (final f in dir.listSync(recursive: true).whereType<File>()) {
-      final rel = f.path.substring(dir.path.length + 1);
-      final parts = rel.split('/');
-      if (parts.first == 'bodies') {
-        // Included by the programs as "<effect>/bodies/<hash>.glsl".
-        File('${dst.path}/$effect/bodies/${parts.last}')
-          ..createSync(recursive: true)
-          ..writeAsStringSync(pulledBody(f.readAsStringSync()));
-        continue;
-      }
-      final name = parts.last;
-      final text = f.readAsStringSync();
-      // A pixel stage's Object and Instance reads come from its vertex
-      // stage (the pair shares the file name but for the stage).
-      final stem = name.substring(0, name.lastIndexOf('.'));
-      // Both stages of a pair take the same locations, by the vertex's.
-      final vert = File('${f.parent.path}/$stem.vert');
-      final location = vert.existsSync()
-          ? pulledLocationFor(vert.readAsStringSync())
-          : pulledLocation;
-      final varyings = rowVaryings(
-        _pixelReads(src, '${f.parent.path}/$stem.frag'),
-        location - 2,
-      );
-      final String? pulled;
-      if (name.endsWith('.vert')) {
-        pulled = pulledVertex(text, location: location, toPixel: varyings);
-      } else if (name.endsWith('.frag')) {
-        pulled = pulledPixel(text, location: location, fromVertex: varyings);
-      } else {
-        continue;
-      }
-      if (pulled == null) {
-        refused.add('$effect/$name');
-        continue;
-      }
-      // Flat under the effect: the bundler shards it again.
-      File('${dst.path}/$effect/$name')
+    _pulledTree(src, effect, dst, written, refused);
+  }
+  final index = File('$out/shaders/merged.json');
+  if (index.existsSync()) index.deleteSync();
+  if (merged) {
+    // The merged programs in slice form, then through the same transforms.
+    final tree = '$out/shaders/merged_src';
+    final m = mergeSliceMesh(src);
+    for (final p in m.programs) {
+      File('$tree/$mergedEffect/${p.name}.frag')
         ..createSync(recursive: true)
-        ..writeAsStringSync(pulled);
-      written[effect] = (written[effect] ?? 0) + 1;
+        ..writeAsStringSync(p.frag);
+      File('$tree/$mergedEffect/${p.name}.vert').writeAsStringSync(p.vert);
+      File('$tree/Mesh/bodies/merged_${p.name}.frag.glsl')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(p.fragBody);
+      File(
+        '$tree/Mesh/bodies/merged_${p.name}.vert.glsl',
+      ).writeAsStringSync(p.vertBody);
     }
+    _pulledTree(tree, 'Mesh', dst, written, refused);
+    _pulledTree(tree, mergedEffect, dst, written, refused, merged: true);
+    Directory(tree).deleteSync(recursive: true);
+    index.writeAsStringSync(mergedIndex(m.programs));
   }
   // Our own culling stage, generated from the row layouts.
   File('${dst.path}/PulledCull/cull.comp')
@@ -124,8 +111,79 @@ Future<CookedPrograms> cookPrograms(
       : await buildEffectShaderBundle(
           out,
           impellerc: impellerc,
-          effects: {...pulledEffects, 'PulledCull'},
+          effects: {...pulledEffects, 'PulledCull', if (merged) mergedEffect},
           cacheDir: defaultShaderShardCache(),
         );
   return CookedPrograms(written, refused, report);
+}
+
+/// The folder of the merged Mesh programs, an effect of its own to the
+/// bundler and the renderer.
+const mergedEffect = 'MeshMerged';
+
+/// The programs of [effect] in the slice-form tree [src] in pulled form,
+/// written flat under [dst]/[effect], its bodies under [dst]/[effect]/bodies.
+/// [merged]: merged Mesh programs (pulledVertex, pulledPixel).
+void _pulledTree(
+  String src,
+  String effect,
+  Directory dst,
+  Map<String, int> written,
+  List<String> refused, {
+  bool merged = false,
+}) {
+  final dir = Directory('$src/$effect');
+  if (!dir.existsSync()) return;
+  for (final f in dir.listSync(recursive: true).whereType<File>()) {
+    final rel = f.path.substring(dir.path.length + 1);
+    final parts = rel.split('/');
+    if (parts.first == 'bodies') {
+      // Included by the programs as "<effect>/bodies/<hash>.glsl".
+      File('${dst.path}/$effect/bodies/${parts.last}')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(pulledBody(f.readAsStringSync()));
+      continue;
+    }
+    final name = parts.last;
+    final text = f.readAsStringSync();
+    // A pixel stage's Object and Instance reads come from its vertex
+    // stage (the pair shares the file name but for the stage).
+    final stem = name.substring(0, name.lastIndexOf('.'));
+    // Both stages of a pair take the same locations, by the vertex's.
+    final vert = File('${f.parent.path}/$stem.vert');
+    final location = vert.existsSync()
+        ? pulledLocationFor(vert.readAsStringSync())
+        : pulledLocation;
+    final varyings = rowVaryings(
+      _pixelReads(src, '${f.parent.path}/$stem.frag'),
+      location - 2,
+    );
+    final String? pulled;
+    if (name.endsWith('.vert')) {
+      pulled = pulledVertex(
+        text,
+        location: location,
+        toPixel: varyings,
+        merged: merged,
+      );
+    } else if (name.endsWith('.frag')) {
+      pulled = pulledPixel(
+        text,
+        location: location,
+        fromVertex: varyings,
+        merged: merged,
+      );
+    } else {
+      continue;
+    }
+    if (pulled == null) {
+      refused.add('$effect/$name');
+      continue;
+    }
+    // Flat under the effect: the bundler shards it again.
+    File('${dst.path}/$effect/$name')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(pulled);
+    written[effect] = (written[effect] ?? 0) + 1;
+  }
 }

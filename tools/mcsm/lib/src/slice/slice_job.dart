@@ -65,6 +65,7 @@ SliceResult runSlice({
   bool onlyEnlighten = false,
   bool onlyTextures = false,
   bool onlyLogic = false,
+  bool onlyShaders = false,
 }) => SliceRun(
   installDir: installDir,
   scene: scene,
@@ -78,6 +79,7 @@ SliceResult runSlice({
   onlyEnlighten: onlyEnlighten,
   onlyTextures: onlyTextures,
   onlyLogic: onlyLogic,
+  onlyShaders: onlyShaders,
 ).run();
 
 /// One slice: what [runSlice]'s phases share (the mounted boot, its names,
@@ -96,6 +98,7 @@ class SliceRun {
     this.onlyEnlighten = false,
     this.onlyTextures = false,
     this.onlyLogic = false,
+    this.onlyShaders = false,
   });
   final String installDir;
   final String? scene;
@@ -120,6 +123,11 @@ class SliceRun {
   /// only the look reads; an S2 episode's lightmaps would otherwise fill the
   /// disk.
   final bool onlyLogic;
+
+  /// Only the shaders (`--only=shaders`): the walk, the meshes and their
+  /// materials (which choose the programs) and [_shaders], for a change of
+  /// the effects alone; its `shaders/` replaces a slice's.
+  final bool onlyShaders;
 
   // The mount (run).
   late final GameInstall inst;
@@ -209,6 +217,20 @@ class SliceRun {
       warnings = <String>[...early];
       if (onlyEnlighten) {
         _enlighten();
+        final failed = assets.where((a) => a['status'] != 'converted').length;
+        return SliceResult(dir, assets.length - failed, failed, 0);
+      }
+      if (onlyShaders) {
+        // The programs a slice keeps follow its meshes and their materials
+        // as this run writes them (drawablePasses reads the files).
+        _skeletons();
+        _rigs();
+        _meshes();
+        _materials();
+        // The tree is written whole, and the bundle step shards it again.
+        final old = Directory('$dir/shaders');
+        if (old.existsSync()) old.deleteSync(recursive: true);
+        _shaders();
         final failed = assets.where((a) => a['status'] != 'converted').length;
         return SliceResult(dir, assets.length - failed, failed, 0);
       }

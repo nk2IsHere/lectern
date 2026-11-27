@@ -37,11 +37,12 @@ class SliceCommand extends Command<int> {
       )
       ..addOption(
         'only',
-        allowed: ['enlighten', 'textures', 'logic'],
+        allowed: ['enlighten', 'textures', 'logic', 'shaders'],
         help:
             'Write only this part: enlighten = each 3D scene\'s enlighten/ folder (blobs, manifest, material table) and the bases, for Enlighten checks; '
             'textures = each texture\'s PNGs, sidecar and KTX2 file; '
-            'logic = what a headless session reads (texture sidecars without texels; no probes, Enlighten or shaders).',
+            'logic = what a headless session reads (texture sidecars without texels; no probes, Enlighten or shaders); '
+            'shaders = S2\'s shaders/ and its bundles, with the meshes and materials that choose its programs (for a slice of its own, whose shaders/ then replaces a game folder\'s).',
       )
       ..addOption(
         'jesse',
@@ -102,6 +103,7 @@ class SliceCommand extends Command<int> {
       onlyEnlighten: argResults!['only'] == 'enlighten',
       onlyTextures: argResults!['only'] == 'textures',
       onlyLogic: argResults!['only'] == 'logic',
+      onlyShaders: argResults!['only'] == 'shaders',
       addedScenes: [
         for (final n in ((argResults!['add-scenes'] as String?) ?? '').split(
           ',',

@@ -209,9 +209,56 @@ name is a season's.
 
 ### G. Afterwards (not the merge itself)
 
-- **G1, R1: materials as data.** S2's Mesh (thousands of translated programs per episode) as one program per
-  lighting key with its materials as data, as S1's surfaces are; one lit-geometry path. The translated programs stay
-  the picture's test oracle.
+- **G1, R1: materials as data** (owner, 2026-11-27: go on with G1). The design is the own-renderer spec's "The Mesh
+  effect, one program per lighting key (R1)": per lighting key one program holding the framework once and every
+  material's `materialValues` and `surface`, chosen per instance by a surface index in the material table, the
+  `SURFACE_*` flags read at run time, and a texture model where a scene's material arrays sit at fixed slots and the
+  material row names each input's array and layer. Today (2026-11-27) Ep201 has 9,425 Mesh fragment variants over 222
+  lighting keys and 154 materials, Ep205 13,106 over 240 and 201, the treasure room 3,662 over 222 and 65. The steps:
+  - **G1.1, the census** (2026-11-27). The treasure room: 3,662 Mesh pixel stages over 176 lighting keys (feature
+    set and pass), 65 bodies, up to 62 materials and 7 surface flag sets in a key; the materials of a key differ in
+    their interface too (up to 6 sets of `TWO_SIDED`, `NO_CLAMP`, `HAS_HBAO`, `HAS_O1`, `LOBE_POWER`, up to 8 sets
+    of varyings among `IN_COLOR0..1` and `IN_TEXCOORD0..6`), and a material has up to 12 texture inputs. A stage
+    today binds at most 14 textures and 11 samplers. The scenes' material arrays: up to 29 (Ep201's previously-on
+    Beacon Town; Beacon Town 27, the treasure room 14) in three or four formats; merged across mip counts where
+    size and format agree, the largest falls to 22. Impeller's Vulkan pass takes 128 bindings; Metal's per-stage
+    texture and sampler limits on the reference Mac are measured with G1.4 (not checked yet). A merged program
+    shares a few samplers among its arrays either way, and a scene past the limit splits its materials over two
+    array sets.
+  - **G1.2, the flags at run time** (2026-11-27). `effects/mesh.glsl` keeps its `#ifdef` blocks, which now say a
+    material of the program may have the flag, and tests `SURF(X)` inside each: `true` in a program of one
+    material, so the compiler keeps the arithmetic; in a merged program a read of the material's flag bits. It
+    covers the surface flags (SPECULAR, DIELECTRIC, SHEEN, REFLECTS, NORMAL, UNTINTED), the varyings that change
+    the result (`IN_TEXCOORD5`, `IN_COLOR0`, `IN_COLOR1`) and the interface flags `TWO_SIDED`, `NO_CLAMP` and
+    `HAS_HBAO`. `UNLIT` (no light at all), `ANIMATED` (its own vertex stage) and `HAS_O1` (a second target) stay
+    compile-time: their materials get programs of their own. Checked by compiling 390 of the slices' programs
+    with their bodies before and after (all 130 of the treasure room's bodies at their most and fewest
+    features, Ep205's sheen, unlit and water bodies, and 209 of its programs with HBAO, vertex light,
+    two sides or no clamp): impellerc's Metal code is the same but for its value numbers. A slice takes the
+    new form when its shaders are made again (`mcsm slice --only=shaders`).
+  - **G1.3, the merged programs, cooked** (2026-11-27). `mcsm cook --programs --merged-mesh` writes per group one
+    pulled program, `MeshMerged/<group>.<stage>`, and `shaders/merged.json`, which gives each slice program its
+    merged program, surface index, flag bits and sampler slots (`cook/merged_mesh.dart`). A group is the key
+    (features and pass), the compile-time flags, the vertex inputs (a bucket binds one pool's streams) and the
+    frame textures (`#ifdef <name>_S` picks framework code). Each member's material part comes from its slice
+    body (its pre-shader values, flags and functions, read up to the framework's tail or refused) and is renamed
+    to `materialValues_<n>`, `surface_<n>` and so on, its material buffer registers to the merged blocks; the
+    framework is the checkout's `mesh.glsl` and `mesh_vertex.glsl`; the varyings sit at canonical locations; the
+    stages then take the pulled transforms in their merged mode (`mergedBegin` reads the layer block's header,
+    each block copies its member's rows, the layers start one row later). The treasure room's 3,662 Mesh
+    programs make 1,543 (from its old bodies and its new alike, none refused; 5 s), Ep205's 13,106 make 2,524;
+    the treasure room's 3,194 merged stages compile for Metal and Vulkan (66.5 and 32.1 MB of bundles, 5 minutes
+    with the shard cache cold). Grouping by key and compile-time flags alone would make 567 and 630: the runner
+    then needs zero streams for a pool's missing inputs and the frame textures' presence as flags.
+  - **G1.4, the texture model.** The runner binds a scene's material arrays at fixed slots for the pass; a material
+    row names each input's array and layer; the program picks the array by index.
+  - **G1.5, S2 draws them.** The pulled G-buffer (then the main pass) buckets by lighting key and state; captures
+    against the per-material programs (the treasure room's set A1, Ep201's free walk) within tolerance, the cook's
+    time and the bundles' size against today's, the passes' record time.
+  - **G1.6, S1 joins.** S1's surfaces as materials of the same path, its per-object lighting as a lighting key of its
+    own; designed when G1.5 stands (its lighting is solved on the CPU, S2's on the GPU from the light grid).
+  - **G1.7, the rest of the merge.** B9's mesh draws, B10's UI views, C's one builder and E's skinning dispatch over the
+    one path.
 - **G2, generic parts to prismarine.** Kept draws, rows, the skinning batch and target allocation into prismarine's
   frame and render packages next to `prismarine_pbr` (plan step B5).
 
@@ -226,6 +273,11 @@ of work. G1 is a project of its own.
 
 Not checked yet (each step's checks list what was; these were left out and are owed):
 
+- G1.2's `SURF(X)` form: compared by compiled Metal code (390 programs), not by captures or by the Vulkan code
+  (both come from the same SPIR-V); no slice has the new bodies yet.
+- `mcsm slice --only=shaders`: checked on the treasure room only.
+- G1.3's merged programs: compiled (the treasure room's), not drawn; their pictures against their members' are
+  G1.5's captures. Ep205's merged set was generated, not compiled.
 - S1's additive particles (B7) in pixels: 35 of S1's emitters are additive (`Emitter - Alpha Mode` 5 or 8: the
   enchantments, the wither storm, lava bubbles, dust motes), and the plans of Ep101's Nether Station carry them with
   the sprite block's alpha-zero flag; no build from before B7 reads today's cooked layout, so they were not compared
