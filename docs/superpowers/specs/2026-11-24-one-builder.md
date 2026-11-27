@@ -170,7 +170,13 @@ name is a season's.
   `MCSM_PULLED=off` go (until then the plain mesh programs cost cook time and disk only: no pulled draw loads them).
   No headless plan has reached one yet (2026-11-27: Ep101's Next Time On at 4 to 80 s, Ep106's at 4 to 60 s and the
   temple hub at night at 5 to 90 s built from the start, and the End mansion with "Found Soren" at 10 to 120 s built
-  from the start hold no `rtt` pass; the mansion's escape dialog does not start from its debug entry).
+  from the start hold no `rtt` pass; the mansion's escape dialog does not start from its debug entry). A plan
+  that has one (2026-11-28): Ep103's mansion entered as the debug menu does, with `--lua=1:LogicSet("2 - Found
+  Soren", true)` and `--lua=3:DlgRun("env_theEndMansion_escape", "cs_getOuttaHere")` (the start node above
+  `cs_gatOuttaHere_1`'s exchange); at 10.2 to 10.8 s the frame has `rtt ui_splitScreen|ui_splitScreen`. Its view
+  has no camera there (the instance's Render Camera unset, never set before), so it is a clear pass with no
+  draws, and pulling it was left undone: no plan has a view's meshes to compare plain and pulled. The look's
+  own open item on this split screen (look.md, the frame tinted where the exe darkens it) comes first.
 - The cooks drop the programs our set replaced: S1's (`TtText*`, `TtParticle*`, `TtUpscaleFragment`,
   `TtPostColorFragment`, `TtDofPrepareFragment`, `TtSmaaEdgesFragment`) went from its cook with D2 and F1; S2's
   slices still carry `mcsm/upscale_rows` and `mcsm/upscale_columns`, unread, until its next remake.
