@@ -291,15 +291,36 @@ name is a season's.
     ms by the records, 5.33–5.41 merged; the merged pixel stages without their material copies 5.29, without their
     layers' reads 5.38; the copies one statement a row (constant indices) 5.40, so the rows' loads cost, not the
     loop. The rest, ~0.2 ms at 300 s and ~0.5 in the title shot, is the merged programs' own (size, dispatch).
-    So the main pass stays on its records by default. Next, the main pass's own data as rows: the light blocks
+    So the main pass stays on its records by default; its speed is an open item of [perf](../../areas/perf.md) for
+    later (the owner, 2026-11-27), and G1 goes on with G1.6. Next, the main pass's own data as rows: the light blocks
     in the material table with offsets in the instance row as the material blocks have, constant textures keyed
     by content, the lightmap pages as one array and the material arrays at fixed slots (G1.4); then measure again.
     Found on the way: `mcsm cook` of an overlay in a game folder made arrays of the textures in the overlay only
     (Ep201's Beacon Town 4 textures in 2 arrays, 362 in 27 cooked whole): it now links the base's for the
     arrays' cook. The pulled main pass with one material a program fails Ep201's first scene (a pixel stage's
     row varying at location 13 that its vertex stage doesn't write: the plan pairs stages of different keys).
-  - **G1.6, S1 joins.** S1's surfaces as materials of the same path, its per-object lighting as a lighting key of its
-    own; designed when G1.5 stands (its lighting is solved on the CPU, S2's on the GPU from the light grid).
+  - **G1.6, S1 joins** (design, 2026-11-27). S1's surfaces are materials as data already: a handful of program
+    families (`TtMesh`, `TtMeshAdd`, `TtMeshBlend`, `TtMeshBlendDepth`, the depth, shadow and outline stages; 31
+    files in `mcsm_look_scene/shaders/tt_mesh`) whose material is each set's `MaterialParams`, its CPU-solved four
+    lights included, pulled since 2026-11-26. Its family is its lighting key. What joins is the walk that makes the
+    draws, in three steps, each through the gate with D1 (a new reference where the change is invisible), the
+    town fair's captures and S2's frames unchanged:
+    - **E, S1's skinning in the frame's compute dispatch.** Each pass that draws a skinned S1 mesh (its shadow
+      tiles, the main pass, outlines, glow) skins it again in its vertex stage from a JointInfo block of up to 192
+      matrices, and that block keeps each agent's draws in buckets of their own. One dispatch a frame writes the
+      skinned vertices as S2's CS_ApplySkinning does, and the draws read them. The census (2026-11-27,
+      `route_plan --draw-census`, which now counts the draws that skin in their vertex stage): D1's treehouse at
+      10, 33 and 53 s skins 27, 45 and 37 batches, drawn 79, 71 and ~62 times, 12,504–19,680 indices a frame, so
+      little GPU work to spare; E's worth is the one path and the skinned draws' buckets. Still to take: the
+      non-uniform scale in S1's palettes (a written skinned normal keeps S1's inverse transpose only without it).
+    - **Kept draws in one form**, first, for S1's CPU: S1 plans every draw each frame (no rows; its build
+      1.80 ms a frame on D1's route), where S2 keeps its opaque batches as rows. `tt_kept.dart` takes
+      `mesh_draw_kept.dart`'s shape (a draw kept while its agent's inputs hold, roles for the bytes that change
+      each frame) and S1's opaque draws go to rows.
+    - **One agent walk.** Agent, meshes, batches, material and passes in one module with a season's material
+      adapter: S2's T3Material, program choice and light blocks; S1's TtMaterial, families and MaterialParams.
+      Outline hulls, glow sets, stage duplicates and render textures stay S1's pass procedures over its draws;
+      the sort stays each exe's rule over one sort.
   - **G1.7, the rest of the merge.** B9's mesh draws, B10's UI views, C's one builder and E's skinning dispatch over the
     one path.
 - **G2, generic parts to prismarine.** Kept draws, rows, the skinning batch and target allocation into prismarine's
