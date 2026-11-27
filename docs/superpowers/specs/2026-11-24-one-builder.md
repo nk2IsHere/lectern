@@ -311,8 +311,19 @@ name is a season's.
       skinned vertices as S2's CS_ApplySkinning does, and the draws read them. The census (2026-11-27,
       `route_plan --draw-census`, which now counts the draws that skin in their vertex stage): D1's treehouse at
       10, 33 and 53 s skins 27, 45 and 37 batches, drawn 79, 71 and ~62 times, 12,504–19,680 indices a frame, so
-      little GPU work to spare; E's worth is the one path and the skinned draws' buckets. Still to take: the
-      non-uniform scale in S1's palettes (a written skinned normal keeps S1's inverse transpose only without it).
+      little GPU work to spare; E's worth is the one path and the skinned draws' buckets. The non-uniform scale
+      E1 asked after (a written skinned normal keeps S1's inverse transpose only without it): none. No S1 clip
+      has a scale channel (the base's 46,670 and the episodes' 9,733), no rig a scaled joint node (314 and 148),
+      and D1's 3,755 joint matrices at 33 s, their binds in them, scale evenly (column lengths equal to 0.1 %).
+      The design: our compute program (`Frame/skin.comp`, the program set) applies the skin alone, S1's
+      formula (weights normalised, the first joint when all are zero), and writes each vertex's position, normal
+      and tangent in the mesh's own space in S2's output layout (12 bytes and 4 a normal); a skinned draw then
+      draws as an unskinned one, its unskinned vertex program reading those streams where the pool has them
+      (the runner's skinning output, as S2's pulled draws read it), its model transform and normal matrix its
+      own. So S1's skinned program variants and its JointInfo blocks go, and skinned draws share buckets with
+      the rest. New in prismarine: a dispatch that reads a cooked pool's streams (S2's reads the meshes' plain
+      buffers, which S1's pulled draws no longer load). Checks: D1 a new reference where invisible (the normal's
+      8 bits, the arithmetic's order), the town fair's captures, S2's frames unchanged.
     - **Kept draws in one form**, first, for S1's CPU: S1 plans every draw each frame (no rows; its build
       1.80 ms a frame on D1's route), where S2 keeps its opaque batches as rows. `tt_kept.dart` takes
       `mesh_draw_kept.dart`'s shape (a draw kept while its agent's inputs hold, roles for the bytes that change
