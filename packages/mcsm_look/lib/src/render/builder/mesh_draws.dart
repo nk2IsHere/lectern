@@ -17,6 +17,7 @@ import '../materials/mesh_streams.dart';
 import '../materials/program_choice.dart';
 import '../materials/t3_material.dart';
 import '../shader_index.dart';
+import 'agent_reads.dart';
 import 'enlighten_maps.dart';
 import 'frame_builder.dart';
 import 'hbao_passes.dart';
@@ -912,4 +913,3 @@ void addCasterDraws(
 
 /// `Mesh <stem> - Visible` by stem, made once (perf: a string per hidden
 /// read after a refresh).
-final _visibleKey = <String, String>{};

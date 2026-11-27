@@ -42,6 +42,7 @@ import '../texture_file.dart';
 import 'draw_keep.dart';
 import 'frame_context.dart';
 import 'frame_slots.dart';
+import 'agent_reads.dart';
 import 'kept_rows.dart';
 import 'mirrored_camera.dart';
 import 'post_color_draws.dart' show postColorDraw;
@@ -51,6 +52,7 @@ import 'ui_cursor.dart' show cursorRect;
 import 'upscale_pass.dart' show upscaleDraws;
 
 part 'tt_agent_draws.dart';
+part 'tt_agent_sets.dart';
 part 'tt_duplicates.dart';
 part 'tt_glb.dart';
 part 'tt_kept.dart';

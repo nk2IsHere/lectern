@@ -1,0 +1,176 @@
+part of 'tt_frame_builder.dart';
+
+/// An agent's sets as its walk finds them (the meshes shown, their
+/// primitives and materials, the outline hulls), kept while what they read
+/// holds: the look, the texture swaps and their version, the mesh list, the
+/// rig and the `Mesh <stem> - Visible` keys read (the one-builder spec's
+/// G1.6: the walk keeps an agent's batches while its keys hold, as S2's
+/// does; perf: a skinned agent's sets were made anew each frame).
+final class _AgentSets {
+  // alloc-cold: an agent whose sets changed
+  _AgentSets(this.look, this.textures, this.meshes, this.rig);
+  final AgentLook look;
+  final TextureSwaps? textures;
+  int texturesVersion = -1;
+  final List<String> meshes;
+  final String? rig;
+
+  /// The keys read (the meshes' Visible keys), their values as read; the
+  /// agent's keys version and set they were read at, when it has them.
+  final reads = <String, Object?>{};
+  int? keysVersion;
+  Object? keysSet;
+
+  final sets = <(String, TtMaterial, int, LookObject, _Prim)>[];
+
+  /// Each set's texture instance epoch when its mode was read
+  /// (AgentLook.textureInstanceEpochOf: a texture instance's keys read
+  /// again with the look kept, its alpha mode among them).
+  final epochs = <int>[];
+  final hulls = <(String, TtMaterial, _Prim, String)>[];
+  final setIndex = <String, int>{};
+  final meshBounds = <String, MeshBounds>{};
+  Map<String, Matrix4>? binds;
+
+  /// Whether these sets hold for [a] with [look] and [rig].
+  bool holds(SceneAgent a, AgentLook look, String? rig) {
+    if (!identical(this.look, look) ||
+        this.rig != rig ||
+        !identical(textures, a.textures) ||
+        (textures != null && textures!.version != texturesVersion) ||
+        !_sameStems(meshes, a.meshes)) {
+      return false;
+    }
+    for (var i = 0; i < sets.length; i++) {
+      if (look.textureInstanceEpochOf(sets[i].$2.diffuseTexture) != epochs[i]) {
+        return false;
+      }
+    }
+    final v = a.keysVersion;
+    if (v != null && v == keysVersion && identical(keysSet, a.keysSet)) {
+      return true;
+    }
+    if (!agentReadsHold(reads, a)) return false;
+    keysVersion = v;
+    keysSet = a.keysSet;
+    return true;
+  }
+
+  static bool _sameStems(List<String> a, List<String> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+}
+
+/// Each scene's kept sets by agent name.
+final _agentSetsBy = Expando<Map<String, _AgentSets>>('S1 agent sets');
+
+extension _TtAgentSets on TtFrameBuilder {
+  /// [a]'s sets in [frame] with [look]: last frame's while they hold, else
+  /// made anew and kept.
+  _AgentSets _agentSets(SceneAgent a, AgentLook look, LookFrame frame) {
+    // A skinned agent's meshes are its rig's (the manifest's outputs.rig:
+    // one glTF mesh per Telltale mesh, with the rig's skin).
+    final entry = frame.entry(a.name);
+    final rig = switch (entry?.json['outputs']) {
+      {'rig': final String r} when a.bones != null => r,
+      _ => null,
+    };
+    // alloc: once per scene
+    final byName = _agentSetsBy[frame] ??= {};
+    final had = byName[a.name];
+    if (had != null && had.holds(a, look, rig)) return had;
+    return byName[a.name] = _makeSets(a, look, frame, rig);
+  }
+
+  // alloc-cold: an agent whose sets changed
+  _AgentSets _makeSets(
+    SceneAgent a,
+    AgentLook look,
+    LookFrame frame,
+    String? rig,
+  ) {
+    final entry = frame.entry(a.name);
+    final k = _AgentSets(look, a.textures, List.of(a.meshes), rig)
+      ..texturesVersion = a.textures?.version ?? -1
+      ..keysVersion = a.keysVersion
+      ..keysSet = a.keysSet;
+    final sets = k.sets, hulls = k.hulls, setIndex = k.setIndex;
+    // The meshes shown: each one's `Mesh <stem> - Visible` key when set
+    // (S1's Mouth.lua swaps the mouths with them; chores hide a head), else
+    // as the scene loads it (the manifest's visible flag: a rig's other
+    // mouths and helmets start hidden), as the look's binding applies them.
+    final loaded = entry == null
+        ? const <String, bool>{}
+        : _loaded[entry] ??= {
+            for (final m
+                in ((entry.json['meshes'] as List?) ?? const []).cast<Map>())
+              if (m['mesh'] case final String file)
+                file.toLowerCase().replaceFirst(_d3dmesh, ''):
+                    m['visible'] != false,
+          };
+    bool shown(String stem) {
+      final key = meshVisibleKey(stem);
+      final v = a.keys(key);
+      k.reads[key] = snapRead(v);
+      return switch (v) {
+        final bool v => v,
+        _ => loaded[stem.toLowerCase()] ?? true,
+      };
+    }
+
+    final wanted = {
+      for (final m in a.meshes)
+        if (shown(m)) m.toLowerCase(),
+    };
+    for (final stem in rig == null ? a.meshes : [rig]) {
+      final file = rig == null ? 'meshes/$stem.glb' : stem;
+      final mesh = file.substring(0, file.length - 4);
+      final key = mesh.toLowerCase();
+      final glb = _glbs.containsKey(key)
+          ? _glbs[key]
+          : _glbs[key] = _Glb.read(sliceFile(slice, file));
+      if (glb == null || glb.skinned != (rig != null)) continue;
+      k.meshBounds.addAll(glb.bounds);
+      if (rig != null) k.binds = glb.binds;
+      if (rig == null && !wanted.contains(stem.toLowerCase())) continue;
+      for (final (i, prim) in glb.primitives.indexed) {
+        if (rig != null && !wanted.contains(prim.mesh)) continue;
+        final name = prim.material;
+        final tt = name == null ? null : glb.materials[name];
+        if (tt == null) continue;
+        // An outline hull draws after its set ([_hullDraw]).
+        if (tt.outlineHull || name!.endsWith(' hull')) {
+          hulls.add((
+            rig == null ? '$stem#$i' : '$mesh#$i',
+            tt,
+            prim,
+            '${rig == null ? stem : prim.mesh}|${name!.substring(0, name.length - 5)}',
+          ));
+          continue;
+        }
+        setIndex['${rig == null ? stem : prim.mesh}|$name'] = sets.length;
+        final mode = ttDrawMode(tt, look);
+        if (!look.textureVisible(tt.diffuseTexture)) continue;
+        // A Shader* call hides the set (its texture by either name).
+        if (a.textures case final sw?
+            when _TtTextures._textureNames(tt).any(sw.hidden)) {
+          continue;
+        }
+        final group = look.groupFor(tt.diffuseTexture);
+        final lightmapped = tt.family == Family.lightmapped;
+        final o = _objects.putIfAbsent(
+          '${a.name}|$group|$lightmapped',
+          () => LookObject(a.name, group, lightmapped: lightmapped),
+        );
+        sets.add((rig == null ? '$stem#$i' : '$mesh#$i', tt, mode, o, prim));
+        k.epochs.add(look.textureInstanceEpochOf(tt.diffuseTexture));
+      }
+    }
+    return k;
+  }
+}

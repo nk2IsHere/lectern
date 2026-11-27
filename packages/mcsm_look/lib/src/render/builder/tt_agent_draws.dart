@@ -38,110 +38,37 @@ extension _TtAgentDraws on TtFrameBuilder {
     // agent.
     final memos = _agentMemosOf(frame);
     final memo = memos[a.name];
+    // Its sets (tt_agent_sets.dart): last frame's while what they read
+    // holds, whatever moved.
+    final kept = _agentSets(a, look, frame);
     final still =
         memo != null &&
         a.bones == null &&
         identical(memo.look, look) &&
         identical(memo.textures, a.textures) &&
+        identical(memo.sets, kept.sets) &&
         _sameWorld(memo.world, a.world);
     // The draws, then their objects' bounds (one per light group and
     // family, as LookBinding groups them) and lighting.
-    final sets = still
-        ? memo.sets
-        : <(String, TtMaterial, int, LookObject, _Prim)>[];
+    final sets = kept.sets;
     // The outline hulls (mesh, hull material, primitive, its set's key) and
-    // the sets by `<mesh>|<material>`.
-    final hulls = still ? memo.hulls : <(String, TtMaterial, _Prim, String)>[];
-    final setIndex = still ? memo.setIndex : <String, int>{};
+    // the sets by `<mesh>|<material>`; the agent's mesh bounds by D3DMesh
+    // name and its rig's inverse binds (the shadow casters' boxes).
+    final hulls = kept.hulls, setIndex = kept.setIndex;
+    final meshBounds = kept.meshBounds;
+    final binds = kept.binds;
     final bounds = still ? memo.bounds : <LookObject, (Vector3, double)>{};
     final skinnedObjects = _skinnedObjects..clear();
-    // A skinned agent's meshes are its rig's (the manifest's outputs.rig:
-    // one glTF mesh per Telltale mesh, with the rig's skin).
-    final rig = switch (frame.entry(a.name)?.json['outputs']) {
-      {'rig': final String r} when a.bones != null => r,
-      _ => null,
-    };
-    // The meshes shown: each one's `Mesh <stem> - Visible` key when set
-    // (S1's Mouth.lua swaps the mouths with them; chores hide a head), else
-    // as the scene loads it (the manifest's visible flag: a rig's other
-    // mouths and helmets start hidden), as the look's binding applies them.
-    final entry = frame.entry(a.name);
-    final loaded = entry == null
-        ? const <String, bool>{}
-        : _loaded[entry] ??= {
-            for (final m
-                in ((entry.json['meshes'] as List?) ?? const []).cast<Map>())
-              if (m['mesh'] case final String file)
-                file.toLowerCase().replaceFirst(_d3dmesh, ''):
-                    m['visible'] != false,
-          };
-    bool shown(String stem) => switch (a.keys('Mesh $stem - Visible')) {
-      final bool v => v,
-      _ => loaded[stem.toLowerCase()] ?? true,
-    };
-    final wanted = still
-        ? const <String>{}
-        : {
-            for (final m in a.meshes)
-              if (shown(m)) m.toLowerCase(),
-          };
-    // The agent's mesh bounds by D3DMesh name and its rig's inverse binds
-    // (the shadow casters' boxes).
-    final meshBounds = still ? memo.meshBounds : <String, MeshBounds>{};
-    Map<String, Matrix4>? binds;
-    for (final stem
-        in still
-            ? const <String>[]
-            : rig == null
-            ? a.meshes
-            : [rig]) {
-      final file = rig == null ? 'meshes/$stem.glb' : stem;
-      final mesh = file.substring(0, file.length - 4);
-      final key = mesh.toLowerCase();
-      final glb = _glbs.containsKey(key)
-          ? _glbs[key]
-          : _glbs[key] = _Glb.read(sliceFile(slice, file));
-      if (glb == null || glb.skinned != (rig != null)) continue;
-      meshBounds.addAll(glb.bounds);
-      if (rig != null) binds = glb.binds;
-      if (rig == null && !wanted.contains(stem.toLowerCase())) continue;
-      for (final (k, prim) in glb.primitives.indexed) {
-        if (rig != null && !wanted.contains(prim.mesh)) continue;
-        final name = prim.material;
-        final tt = name == null ? null : glb.materials[name];
-        if (tt == null) continue;
-        // An outline hull draws after its set ([_hullDraw]).
-        if (tt.outlineHull || name!.endsWith(' hull')) {
-          hulls.add((
-            rig == null ? '$stem#$k' : '$mesh#$k',
-            tt,
-            prim,
-            '${rig == null ? stem : prim.mesh}|${name!.substring(0, name.length - 5)}',
-          ));
-          continue;
-        }
-        setIndex['${rig == null ? stem : prim.mesh}|$name'] = sets.length;
-        final mode = ttDrawMode(tt, look);
-        if (!look.textureVisible(tt.diffuseTexture)) continue;
-        // A Shader* call hides the set (its texture by either name).
-        if (a.textures case final sw?
-            when _TtTextures._textureNames(tt).any(sw.hidden)) {
-          continue;
-        }
-        final group = look.groupFor(tt.diffuseTexture);
-        final lightmapped = tt.family == Family.lightmapped;
-        final o = _objects.putIfAbsent(
-          '${a.name}|$group|$lightmapped',
-          () => LookObject(a.name, group, lightmapped: lightmapped),
-        );
-        sets.add((rig == null ? '$stem#$k' : '$mesh#$k', tt, mode, o, prim));
+    if (!still) {
+      for (var i = 0; i < sets.length; i++) {
+        final (_, tt, _, o, _) = sets[i];
         // Its bound (LookBinding._bound): the material's sphere through
         // the agent's world, merged per group.
         final s = tt.sphereCenter;
         final v = TtFrameBuilder._transform(a.world, s);
         final (c, r) = bounds[o] ?? (Vector3.zero(), 0.0);
         bounds[o] = (c, mergeSphere(c, r, v, tt.sphereRadius));
-        if (rig != null) skinnedObjects.add(o);
+        if (kept.rig != null) skinnedObjects.add(o);
       }
     }
     final lighting = _agentLighting..clear();

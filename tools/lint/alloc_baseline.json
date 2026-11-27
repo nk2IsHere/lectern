@@ -33,12 +33,12 @@
       "sdk": 135
     },
     "packages/mcsm_look": {
-      "new": 1043,
-      "literal": 918,
-      "string": 234,
-      "closure": 219,
+      "new": 1041,
+      "literal": 909,
+      "string": 216,
+      "closure": 216,
       "box": 139,
-      "iterate": 195,
+      "iterate": 191,
       "sdk": 69
     },
     "packages/mcsm_particles": {
