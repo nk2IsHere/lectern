@@ -112,12 +112,13 @@ void main() {
     expect(r.programs, hasLength(1));
     final p = r.programs.single;
     expect(p.members.keys, ['aaaa.$key', 'bbbb.$key']);
-    final (surface, flags, samplers) = p.members['bbbb.$key']!;
+    final (surface, flags, samplers, _) = p.members['bbbb.$key']!;
     expect(surface, 1);
     expect(flags & (1 << mergedFlagBits.indexOf('SPECULAR')), isNonZero);
     expect(p.members['aaaa.$key']!.$2 & 1, 0);
-    // Each member's sampler slot under the texture's merged name.
-    expect(samplers, {'S_Sampler_sMaterialInput0': 's1'});
+    // The merged slot of each texture's sampler and the member's own.
+    expect(samplers, {0: 1});
+    expect(p.frag, contains('#define Sampler_sMaterialInput0_S s0'));
     // The material buffer by its merged name, as large as the largest.
     expect(
       p.frag,

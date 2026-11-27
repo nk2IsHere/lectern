@@ -364,8 +364,9 @@ class MergedProgram {
   final String name;
   final String frag, vert, fragBody, vertBody;
 
-  /// Member stem → (surface index, flag bits, sampler slots: merged → own).
-  final Map<String, (int, int, Map<String, String>)> members;
+  /// Member stem → (surface index, flag bits, sampler slots of the pixel
+  /// and the vertex stage: merged → own).
+  final Map<String, (int, int, Map<int, int>, Map<int, int>)> members;
 }
 
 /// The checkout's framework of a stage, split where a material's code goes:
@@ -396,15 +397,19 @@ MergedProgram mergeMesh(String name, List<MeshMember> members) {
     'mesh_vertex.glsl',
     prefix: '$common\n',
   );
-  final out = <String, (int, int, Map<String, String>)>{};
+  final fragSampled = _sampled(members.map((m) => m.frag));
+  final vertSampled = _sampled(members.map((m) => m.vert));
+  Map<int, int> slots(MeshStage s, List<String> sampled) => {
+    for (final e in s.samplers.entries)
+      sampled.indexOf(e.key): int.parse(e.value.substring(1)),
+  };
+  final out = <String, (int, int, Map<int, int>, Map<int, int>)>{};
   for (final (i, m) in members.indexed) {
     out[m.stem] = (
       i,
       m.flagBits,
-      {
-        for (final e in m.frag.samplers.entries) 'S_${e.key}': e.value,
-        for (final e in m.vert.samplers.entries) 'S_${e.key}': e.value,
-      },
+      slots(m.frag, fragSampled),
+      slots(m.vert, vertSampled),
     );
   }
   // The varyings both stages agree on.
@@ -423,6 +428,11 @@ MergedProgram mergeMesh(String name, List<MeshMember> members) {
     out,
   );
 }
+
+/// The textures the [stages] sample, sorted: a merged stage's sampler
+/// slots in order.
+List<String> _sampled(Iterable<MeshStage> stages) =>
+    {for (final s in stages) ...s.samplers.keys}.toList()..sort();
 
 /// A merged stage's declarations, defines and main in slice form.
 String _stage(
@@ -453,14 +463,15 @@ String _stage(
     o.writeln('uniform $name { uvec4 data[$n]; } ${mergedBlocks[name]};');
   });
   final textures = <String, String>{};
-  final sampled = <String>{};
   for (final s in stages) {
     textures.addAll(s.textures);
-    sampled.addAll(s.samplers.keys);
   }
   textures.forEach((n, type) => o.writeln('uniform $type $n;'));
-  for (final t in sampled) {
-    o.writeln('uniform sampler S_$t;');
+  // The samplers numbered over the textures they sample, as the shader
+  // index reads slots (`s<n>`).
+  final sampled = _sampled(stages);
+  for (var i = 0; i < sampled.length; i++) {
+    o.writeln('uniform sampler s$i;');
   }
   if (fragment) {
     for (final (l, sem) in semantics.indexed) {
@@ -508,8 +519,8 @@ String _stage(
       o.writeln('#define $k ${merged ?? s.blocks[block]?.$2 ?? block}');
     }
   }
-  for (final t in sampled) {
-    o.writeln('#define ${t}_S S_$t');
+  for (final (i, t) in sampled.indexed) {
+    o.writeln('#define ${t}_S s$i');
   }
   if (fragment) {
     for (final (l, sem) in semantics.indexed) {
@@ -723,12 +734,15 @@ String mergedIndex(List<MergedProgram> programs) {
   final out = SplayTreeMap<String, Object?>();
   for (final p in programs) {
     p.members.forEach((stem, m) {
-      final (surface, flags, samplers) = m;
+      final (surface, flags, pixel, vertex) = m;
+      Map<String, int> named(Map<int, int> s) =>
+          SplayTreeMap.of({for (final e in s.entries) '${e.key}': e.value});
       out[stem] = {
         'program': p.name,
         'surface': surface,
         'flags': flags,
-        'samplers': SplayTreeMap.of(samplers),
+        'pixelSamplers': named(pixel),
+        'vertexSamplers': named(vertex),
       };
     });
   }

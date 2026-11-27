@@ -252,9 +252,18 @@ name is a season's.
     then needs zero streams for a pool's missing inputs and the frame textures' presence as flags.
   - **G1.4, the texture model.** The runner binds a scene's material arrays at fixed slots for the pass; a material
     row names each input's array and layer; the program picks the array by index.
-  - **G1.5, S2 draws them.** The pulled G-buffer (then the main pass) buckets by lighting key and state; captures
-    against the per-material programs (the treasure room's set A1, Ep201's free walk) within tolerance, the cook's
-    time and the bundles' size against today's, the passes' record time.
+  - **G1.5, S2 draws them** (first part, 2026-11-27). prismarine's pulled runner takes merged forms
+    (`Pulled.merged`, `MergedForm` by the draw's pixel program): such a draw is keyed, loaded, warmed and drawn with
+    the merged programs, its layer block starts with the header (surface index, flags), a merged input it lacks
+    binds the zero stand-in, and the merged sampler slots take its own slots' samplers. The player reads
+    `cooked/shaders/merged.json` with `MCSM_MERGED=1` (`pulledFrom`). Checked by plan replays of the treasure room
+    (`route_plan` at 12, 30 and 50 s of its debug start, the main pass pulled with `PRISMARINE_PULLED_MAIN=1`): the
+    merged programs' targets against the programs of one material, 93, 91 and 94 of ~104 identical, the rest a few
+    bytes of rounding, but at 30 s one object (the diamond blocks behind the doorway, 4,774 pixels) that the
+    programs of one material draw black and the merged ones as the plan's records do. Both pulled forms draw the
+    skinned characters black in the main pass (237,557 of the frame's pixels off the records by over a quarter
+    at 30 s): the pulled main pass's own open item, before it can be on by default. Then: the main pass pulled
+    with its skinned draws right, its buckets and record time against the records', the cook's time and size.
   - **G1.6, S1 joins.** S1's surfaces as materials of the same path, its per-object lighting as a lighting key of its
     own; designed when G1.5 stands (its lighting is solved on the CPU, S2's on the GPU from the light grid).
   - **G1.7, the rest of the merge.** B9's mesh draws, B10's UI views, C's one builder and E's skinning dispatch over the
@@ -276,8 +285,8 @@ Not checked yet (each step's checks list what was; these were left out and are o
 - G1.2's `SURF(X)` form: compared by compiled Metal code (390 programs), not by captures or by the Vulkan code
   (both come from the same SPIR-V); no slice has the new bodies yet.
 - `mcsm slice --only=shaders`: checked on the treasure room only.
-- G1.3's merged programs: compiled (the treasure room's), not drawn; their pictures against their members' are
-  G1.5's captures. Ep205's merged set was generated, not compiled.
+- G1.3's merged programs: drawn in the treasure room's plan replays only (three moments, Metal); not in the
+  player, not on Vulkan, not in an episode. Ep205's merged set was generated, not compiled.
 - S1's additive particles (B7) in pixels: 35 of S1's emitters are additive (`Emitter - Alpha Mode` 5 or 8: the
   enchantments, the wither storm, lava bubbles, dust motes), and the plans of Ep101's Nether Station carry them with
   the sprite block's alpha-zero flag; no build from before B7 reads today's cooked layout, so they were not compared

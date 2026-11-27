@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -604,7 +605,36 @@ Pulled pulledFrom(String root) => Pulled(
     ShaderIndex.load(root) ?? (throw StateError('no cooked shaders in $root')),
   ),
   slicePulledLayout,
+  merged: _mergedForms(root),
 );
+
+/// The cooked Mesh programs' merged forms (`<root>/shaders/merged.json`, the
+/// one-builder spec's G1), keyed by the pulled pixel program they stand for;
+/// with MCSM_MERGED=1 while they are checked against the programs of one
+/// material.
+Map<String, MergedForm> _mergedForms(String root) {
+  final f = File('$root/shaders/merged.json');
+  if (Platform.environment['MCSM_MERGED'] != '1' || !f.existsSync()) {
+    return const {};
+  }
+  Map<int, int> slots(Object? m) => {
+    for (final e in (m as Map).entries)
+      int.parse(e.key as String): e.value as int,
+  };
+  return {
+    for (final MapEntry(:key, :value)
+        in (jsonDecode(f.readAsStringSync()) as Map).entries)
+      if (value case final Map v)
+        'Mesh/$key.frag': MergedForm(
+          'MeshMerged/${v['program']}.vert',
+          'MeshMerged/${v['program']}.frag',
+          v['surface'] as int,
+          v['flags'] as int,
+          slots(v['vertexSamplers']),
+          slots(v['pixelSamplers']),
+        ),
+  };
+}
 
 /// The names of S1's draws that its pulled passes read (the spec of S1's
 /// cook, "Step 3 in detail"): the main pass of the shown scene, the
