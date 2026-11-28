@@ -160,10 +160,9 @@ return tostring(a ~= nil and AgentGetName(a) == aim.remove)
 /// design stands, or when the inventory can't make it after one block was
 /// placed and removed to show it can be, or when a round over the missing
 /// blocks placed none (each tried on its every face, then left to the next
-/// round) after the camera has been turned for more (`orbit=<direction>`,
-/// a peek direction's key). MCSM_PB keeps which neighbour face each missing
-/// block was tried on, the blocks a round left, the camera's turns, the
-/// step's aim and the demonstration's step.
+/// round) after the camera has been turned (`orbit=<peek direction>`).
+/// MCSM_PB keeps the faces tried, the blocks a round left, the camera's
+/// turns, the step's aim and the demonstration's step.
 const _personBuildLua = r'''
 if not (eModeFreeBuild and Game_ModeIsOnStack(eModeFreeBuild)) or not debug then return "" end
 local function up(f, name)
