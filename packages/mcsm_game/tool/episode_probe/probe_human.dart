@@ -145,7 +145,10 @@ extension _ProbeHuman on ProbeRun {
             (n, b.substring(i + 1)),
     ];
     if (buttons.isEmpty) {
-      if (t - since > 5) {
+      // A click taken hides the buttons while the line under the choice
+      // plays to its end (Ep108's snowy village: pressed at 113.0 s, the
+      // choice at 114.9 s).
+      if (h.clicks == 0 && t - since > 5) {
         _note('CHOICE round with no button shown: ${_stateLine()}');
         h.choicesAt = t + 1e9;
       }
