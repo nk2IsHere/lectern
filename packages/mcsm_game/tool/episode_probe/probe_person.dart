@@ -38,12 +38,23 @@ class _Person {
   var walkMoved = 0.0;
   var walkBest = double.infinity;
 
+  /// When a walk was paused (a beat, a fight or a cutscene on the way),
+  /// and the scene it began in.
+  double? walkHeld;
+  String? walkScene;
+
   /// The last walk-box path's length and how far its end is from its goal
-  /// on the ground (more than a few metres when the goal is off the boxes).
+  /// on the ground and in height (more than a few metres when the goal is
+  /// off the boxes).
   var pathLeft = double.infinity;
   var pathGap = 0.0;
+  var pathDrop = 0.0;
   final walkKeys = <int>{};
   final walked = <String, int>{};
+
+  /// Walk targets found off the walk boxes, with the boxes Jesse was on.
+  /// They are passed over while he is on those boxes, until the next round.
+  final offBox = <String, String>{};
 
   /// Where the walk keys last made headway and when, and the turn tried
   /// against a wall since.
@@ -119,7 +130,9 @@ extension _ProbePerson on ProbeRun {
   void _personStep() {
     final p = person;
     _personRelease();
-    // A fight is --combat's (with _personApproach for the walking).
+    // A fight is --combat's (with _personApproach for the walking). It
+    // pauses a walk under way.
+    if (combat && combatSince >= 0 && p.walkTo != null) p.walkHeld ??= t;
     if (p.held.isNotEmpty || (combat && combatSince >= 0)) return;
     final r = lua(_personLua);
     final f = r.isEmpty ? const <String>[] : '${r.first}'.split('|');
@@ -176,15 +189,15 @@ extension _ProbePerson on ProbeRun {
     }
     p.stillSince = null;
     final free = f[8] == 'true' && f[9] != 'true';
-    if (!free || exchangePlaying() || qteShowing()) {
-      // An ambient beat in the free walk pauses a walk, which goes on after
-      // it. Ep104's maze top plays one where Jesse passes a friend, 70 m
-      // along a 275 m walk.
-      if (free && p.walkTo != null) {
+    // A beat in a play mode waits unless it shows a dot to use. Ep104's
+    // barge station gives 5 s for its flint and steel (timer_flintAndSteel).
+    if (!free || (exchangePlaying() && useables.isEmpty) || qteShowing()) {
+      // A beat, a fight or a cutscene on the way pauses a walk, which goes
+      // on after it. On Ep104's maze top the 275 m walk to the jump-down
+      // passes a friend's beat and the witch's fight.
+      if (p.walkTo != null) {
         _personReleaseWalkKeys();
-        p.walkMoved = t;
-      } else {
-        _personStopWalk();
+        p.walkHeld ??= t;
       }
       p.target = null;
       return;
@@ -210,16 +223,27 @@ extension _ProbePerson on ProbeRun {
       for (final u in useables)
         if (!onScreen.contains(u) && agentScreenPos(s, u) != null) u,
     ]..removeWhere((u) => (p.tried[u] ?? 0) >= 3 || _avoided(u));
-    // A dot that shows during a walk stops it. Ep104's vines station
-    // shows its Climb dot a second after the station opens and fails
-    // after 8 s.
+    if (p.walkTo != null && p.walkScene != s.scenes.bottomScene?.name) {
+      _personStopWalk();
+    }
     if (p.walkTo != null && cands.isEmpty) {
+      if (p.walkHeld case final held?) {
+        p
+          ..walkSince += t - held
+          ..walkMoved = t
+          ..walkBest = double.infinity
+          ..walkHeld = null;
+      }
       _personWalk();
       return;
     }
-    if (p.walkTo != null) {
-      marks.add('${t.toStringAsFixed(2)} person: a dot showed, walk stopped');
-      _personStopWalk();
+    // A dot that shows during a walk pauses it while the dot is tried.
+    // Ep104's vines station shows its Climb dot a second after the station
+    // opens and fails after 8 s.
+    if (p.walkTo != null && p.walkHeld == null) {
+      marks.add('${t.toStringAsFixed(2)} person: a dot showed, walk paused');
+      _personReleaseWalkKeys();
+      p.walkHeld = t;
     }
     if (cands.isEmpty) {
       _personStartWalk();
@@ -231,6 +255,7 @@ extension _ProbePerson on ProbeRun {
         p
           ..tried.clear()
           ..walked.clear()
+          ..offBox.clear()
           ..rounds += 1
           ..lastRound = t;
         marks.add('${t.toStringAsFixed(2)} person: everything tried, again');
@@ -556,14 +581,14 @@ extension _ProbePerson on ProbeRun {
       // on the screen, or 8 s in all.
       final on = onScreen.contains(target);
       if ((on && t - p.aimSince > 3) || t - p.aimSince > 8) {
-        _personStopWalk();
+        _personReleaseWalkKeys();
         p.tried[target] = (p.tried[target] ?? 0) + 1;
         p.target = null;
         marks.add('${t.toStringAsFixed(2)} person: gave up aiming at $target');
         return;
       }
       if (on) {
-        _personStopWalk();
+        _personReleaseWalkKeys();
         final r = lua(
           'local p = AgentGetWorldPos(Game_GetPlayer()) '
           'return string.format("Vector(%.3f, %.3f, %.3f)", p.x, p.y, p.z)',
@@ -581,7 +606,7 @@ extension _ProbePerson on ProbeRun {
       }
       return;
     }
-    _personStopWalk();
+    _personReleaseWalkKeys();
     final wantVerb = want != null && want.$1 == target ? want.$2 : null;
     if (want != null && want.$1 == target) prefer.removeAt(0);
     if (verbs.length <= 1) {
@@ -660,7 +685,7 @@ extension _ProbePerson on ProbeRun {
       _personAimAt(ix.clamp(0.04, 0.96), iy.clamp(0.08, 0.92));
       return;
     }
-    _personStopWalk();
+    _personReleaseWalkKeys();
     // The verb not reached in seven seconds: tried, the next one.
     if (t - p.aimSince > (off ? 12 : 7)) {
       p.tried[target] = (p.tried[target] ?? 0) + 1;
@@ -709,6 +734,7 @@ extension _ProbePerson on ProbeRun {
     // A dialog trigger before an agent (an agent counts double), the
     // --prefer'd agent first of all; each at most twice.
     final want = _personPrefer()?.$1;
+    final boxes = _personBoxes();
     String? best;
     var bestN = 1 << 30;
     for (final e in list.split(';')) {
@@ -717,6 +743,7 @@ extension _ProbePerson on ProbeRun {
       final n = e.substring(0, i);
       final agent = n.startsWith('@');
       if (agent && _avoided(n.substring(1))) continue;
+      if (p.offBox[n] == boxes) continue;
       final k = (p.walked[n] ?? 0) * 2 + (agent ? 1 : 0);
       if (agent && n.substring(1) == want && (p.walked[n] ?? 0) < 2) {
         best = e;
@@ -734,7 +761,9 @@ extension _ProbePerson on ProbeRun {
       ..walkTo = best
       ..walkSince = t
       ..walkMoved = t
-      ..walkBest = double.infinity;
+      ..walkBest = double.infinity
+      ..walkHeld = null
+      ..walkScene = s.scenes.bottomScene?.name;
     final name = best.substring(0, best.indexOf('='));
     p.walked[name] = bestN + 1;
     marks.add('${t.toStringAsFixed(2)} person: walk to $name');
@@ -742,7 +771,7 @@ extension _ProbePerson on ProbeRun {
 
   /// One frame of the walk into the trigger: [_personSteer] onto its box
   /// centre (a thin trigger fires only when crossed). The walk ends there,
-  /// when the centre is off the walk boxes Jesse is on (Ep104's maze
+  /// when the goal is off the walk boxes Jesse is on (Ep104's maze
   /// entrance from the maze top), after 8 s in which the path left did not
   /// fall by half a metre, after 240 s, or when Jesse can't be steered.
   void _personWalk() {
@@ -751,7 +780,8 @@ extension _ProbePerson on ProbeRun {
     final xyz = e.substring(e.indexOf('=') + 1).split(',');
     p
       ..pathLeft = double.infinity
-      ..pathGap = 0;
+      ..pathGap = 0
+      ..pathDrop = 0;
     final ok = _personSteer(
       'Vector(${xyz[0]}, ${xyz[1]}, ${xyz[2]})',
       reach: e.startsWith('@') ? 1.5 : 0.15,
@@ -761,12 +791,19 @@ extension _ProbePerson on ProbeRun {
         ..walkBest = p.pathLeft
         ..walkMoved = t;
     }
-    final away = !e.startsWith('@') && p.pathGap > 3;
+    // An agent stands a little off the boxes, on a table or by a wall. Its
+    // height counts as well, and a trigger's box centre may be above the
+    // boxes. Ep104's maze top has agents on the floor 11 m below.
+    final away = e.startsWith('@')
+        ? p.pathGap > 4 || p.pathDrop > 4
+        : p.pathGap > 3;
     if (away) {
-      marks.add(
-        '${t.toStringAsFixed(2)} person: ${e.substring(0, e.indexOf('='))} '
-        'is off the walk boxes',
-      );
+      // Not walked: the target counts again once Jesse is on other boxes
+      // (Ep104's jump-down from the maze floor, then the maze top).
+      final name = e.substring(0, e.indexOf('='));
+      p.offBox[name] = _personBoxes() ?? '';
+      p.walked[name] = (p.walked[name] ?? 1) - 1;
+      marks.add('${t.toStringAsFixed(2)} person: $name is off the walk boxes');
     }
     if (!ok || away || t - p.walkMoved > 8 || t - p.walkSince > 240) {
       _personStopWalk();
@@ -806,7 +843,7 @@ extension _ProbePerson on ProbeRun {
     // Jesse stays on it (for the golem to walk into the water) until they
     // come back or 10 s have passed.
     if (p.standOn != null && !on.containsKey(p.standOn)) {
-      _personStopWalk();
+      _personReleaseWalkKeys();
       final since = p.standSince ??= t;
       if (t - since <= 10) return true;
       p.standOn = null;
@@ -840,7 +877,7 @@ extension _ProbePerson on ProbeRun {
       reach: 0.25,
     );
     if (!away) {
-      _personStopWalk();
+      _personReleaseWalkKeys();
       final since = p.standSince ??= t;
       if (t - since > 6) p.standOn = null;
     }
@@ -860,7 +897,7 @@ extension _ProbePerson on ProbeRun {
       'return a and AgentGetWorldPos(a) end)()',
       reach: 2.2,
     );
-    if (!ok) _personStopWalk();
+    if (!ok) _personReleaseWalkKeys();
   }
 
   void _personPress(int vk, double hold) {

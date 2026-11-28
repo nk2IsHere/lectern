@@ -49,9 +49,17 @@ extension _ProbeSteer on ProbeRun {
     final gx = path.end.x - goal.x, gz = path.end.z - goal.z;
     person
       ..pathLeft = path.length
-      ..pathGap = math.sqrt(gx * gx + gz * gz);
+      ..pathGap = math.sqrt(gx * gx + gz * gz)
+      ..pathDrop = (path.end.y - goal.y).abs();
     if (path.length < 0.1) return null;
     return path.sample(math.min(1.0, path.length));
+  }
+
+  /// The name of the walk boxes Jesse is on, or null.
+  String? _personBoxes() {
+    final r = lua(_playerName);
+    final j = r.isEmpty ? null : s.lua.toAgent(r.first);
+    return j == null ? null : s.walkBoxesOf(j)?.name;
   }
 
   /// Holds the walk keys whose screen direction a step from Jesse toward
