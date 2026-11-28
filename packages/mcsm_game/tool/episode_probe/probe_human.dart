@@ -16,7 +16,9 @@ class _Pause {
 
 /// --human's choice clicks and --saves' store copies.
 class _Human {
+  /// When the round's choices came up, and when its buttons first showed.
   double? choicesAt;
+  double? shownAt;
   var round = 0;
   var clicks = 0;
   var lastClick = -1e9;
@@ -121,11 +123,12 @@ extension _ProbeHuman on ProbeRun {
     if (!choicesUp || h.round != choiceRound) {
       h.round = choiceRound;
       h.choicesAt = null;
+      h.shownAt = null;
       h.clicks = 0;
       if (!choicesUp) return;
     }
     final since = h.choicesAt ??= t;
-    if (t - since < 1.5 || t - h.lastClick < 1.0) return;
+    if (t - h.lastClick < 1.0) return;
     if (!_isTrue(lua('return tostring(Game_GetMode() == eModeDialog)'))) {
       return;
     }
@@ -144,6 +147,10 @@ extension _ProbeHuman on ProbeRun {
           if (int.tryParse(b.substring(0, i)) case final n?)
             (n, b.substring(i + 1)),
     ];
+    // A person reads the buttons once they show. GameDialog.lua enables
+    // the choice input only when ui_dialog_mouseShow has ended (0.5 s).
+    if (buttons.isNotEmpty) h.shownAt ??= t;
+    if (buttons.isNotEmpty && t - h.shownAt! < 1.5) return;
     if (buttons.isEmpty) {
       // A click taken hides the buttons while the line under the choice
       // plays to its end (Ep108's snowy village: pressed at 113.0 s, the
