@@ -14,13 +14,13 @@ part of 'look_passes.dart';
 const cookFeaturesFile = 'features.json';
 
 /// Whether S1's skinned draws are skinned once a frame in [slice]: its
-/// cooked programs take it ([cookFeaturesFile]) and the run asks for it
-/// (`MCSM_SKIN_ONCE=1`). Off by default: in the player the treehouse's
-/// frames then differ from run to run on a few silhouette pixels (D1's
-/// frames 19 and 26, up to 76 levels on 3 of 23), where plan replays and
-/// the vertex stage's skinning repeat exactly (the one-builder spec, "Open").
+/// cooked programs take it ([cookFeaturesFile]), unless the run turns it off
+/// (`MCSM_SKIN_ONCE=0`). In the player the treehouse's frames then differ
+/// from run to run on a few silhouette pixels (D1's frames 19 and 26, ~20
+/// pixels), which the owner judged unnoticeable (2026-11-28; the one-builder
+/// spec, "Open").
 bool skinOnceCooked(String slice) {
-  if (Platform.environment['MCSM_SKIN_ONCE'] != '1') return false;
+  if (Platform.environment['MCSM_SKIN_ONCE'] == '0') return false;
   final f = File(sliceFile(slice, 'cooked/shaders/$cookFeaturesFile'));
   if (!f.existsSync()) return false;
   try {

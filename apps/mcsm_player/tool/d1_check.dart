@@ -8,13 +8,19 @@
 // player, by default the one that `prismarine build` made in the repository,
 // then writes the route fingerprint from the source tree, the repository by
 // default. compare checks the events, the audio and the fingerprint byte for
-// byte and every frame, and counts the pixels of a frame that differs.
+// byte and every frame, and counts the pixels of a frame that differs; a
+// frame that differs on at most [_edgeNoise] pixels passes, reported (S1's
+// skinned draws skinned once vary on a few silhouette pixels from run to run,
+// which the owner judged unnoticeable, 2026-11-28; one-builder spec, "Open").
 // The slice is MCSM_D1_SLICE, else adv_forestTreehouse of the data folder. A
 // worktree has no data folder of its own, so export MCSM_DATA there.
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+
+/// The differing pixels a frame may have and still pass.
+const _edgeNoise = 64;
 
 const _times =
     '1,2.5,4,5.5,7,8.5,10,10.53,11.5,13,14.5,16,17.5,19,21,26,29,33,37,40,43,'
@@ -147,12 +153,26 @@ int _compare(String a, String b) {
           .where((n) => n.startsWith('frame_') && n.endsWith('.png'))
           .toList()
         ..sort();
+  var noisy = 0;
   for (final n in frames) {
     if (_sameBytes('$a/$n', '$b/$n')) continue;
+    final (line, count) = _pixels('$a/$n', '$b/$n', n);
+    if (count != null && count <= _edgeNoise) {
+      noisy++;
+      stdout.writeln('noise    ${line.substring(9)}');
+      continue;
+    }
     same = false;
-    stdout.writeln(_pixels('$a/$n', '$b/$n', n));
+    stdout.writeln(line);
   }
-  stdout.writeln(same ? 'd1_check: identical' : 'd1_check: differs');
+  stdout.writeln(
+    !same
+        ? 'd1_check: differs'
+        : noisy == 0
+        ? 'd1_check: identical'
+        : 'd1_check: identical but for edge noise in $noisy frames '
+              '(at most $_edgeNoise pixels each)',
+  );
   return same ? 0 : 1;
 }
 
@@ -168,17 +188,17 @@ bool _sameBytes(String a, String b) {
 }
 
 /// The share of differing pixels and the largest difference of the frames
-/// [a] and [b], counted by Python with numpy and PIL (MCSM_PY, else the
-/// anaconda Python of the research scripts, else python3). Without them the
-/// line only names the frame.
-String _pixels(String a, String b, String name) {
+/// [a] and [b], and their count, counted by Python with numpy and PIL
+/// (MCSM_PY, else the anaconda Python of the research scripts, else
+/// python3). Without them the line only names the frame, with no count.
+(String, int?) _pixels(String a, String b, String name) {
   const script = '''
 import sys, numpy as np
 from PIL import Image
 x = np.asarray(Image.open(sys.argv[1]).convert('RGB')).astype(int)
 y = np.asarray(Image.open(sys.argv[2]).convert('RGB')).astype(int)
 d = np.abs(x - y).max(axis=2)
-print('DIFFERS  %s: %.3f %% of pixels, max %d' % (sys.argv[3], 100 * (d > 0).mean(), d.max()))
+print('%d DIFFERS  %s: %d pixels (%.3f %%), max %d' % ((d > 0).sum(), sys.argv[3], (d > 0).sum(), 100 * (d > 0).mean(), d.max()))
 ''';
   final py = [
     ?Platform.environment['MCSM_PY'],
@@ -187,9 +207,13 @@ print('DIFFERS  %s: %.3f %% of pixels, max %d' % (sys.argv[3], 100 * (d > 0).mea
   ].firstWhere((p) => !p.startsWith('/') || File(p).existsSync());
   try {
     final r = Process.runSync(py, ['-I', '-c', script, a, b, name]);
-    if (r.exitCode == 0) return '${r.stdout}'.trim();
+    if (r.exitCode == 0) {
+      final out = '${r.stdout}'.trim();
+      final at = out.indexOf(' ');
+      return (out.substring(at + 1), int.tryParse(out.substring(0, at)));
+    }
   } on ProcessException {
     // No Python: the line names the frame only.
   }
-  return 'DIFFERS  $name';
+  return ('DIFFERS  $name', null);
 }

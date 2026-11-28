@@ -363,8 +363,9 @@ name is a season's.
       pixels, at most 76 levels, on Jesse's hair and collar edges), where two runs with the slice's
       `features.json` taken away are identical and equal fd398fe2. Plan replays of a skin-once plan repeat
       exactly, and the codec, the runner's per-frame buffers and Metal's hazard tracking were read and found
-      sound for it; the cause is not found. So the player and the route tool skin once only with
-      `MCSM_SKIN_ONCE=1`, and D1's reference is fd398fe2 again. The town fair at 10 s
+      sound for it; the cause is not found. Shown the two runs' frames, the owner could not notice it
+      (2026-11-28): skinning once stays on (`MCSM_SKIN_ONCE=0` turns it off), D1's reference is 3e96d652 and its
+      compare passes a frame of at most 64 differing pixels as noise. The town fair at 10 s
       (`--scene=Minecraft101:TownFair`, 145 batches drawn 575 times that skinned in their vertex stage, one
       dispatch now), skinned once against a copy of ep101 without `features.json`: 470 pixels of the back buffer,
       38 levels at most; the depth and shadow targets differ by float rounding (relative 5 × 10⁻⁷ at the median),
@@ -462,8 +463,8 @@ Not checked yet (each step's checks list what was; these were left out and are o
   offset were not captured on their own.
 
 - E's run-to-run difference in the player (above): find why the frames of a skin-once run differ on a few
-  silhouette pixels from run to run while its plans replay exactly; then take skinning once by default and D1's
-  reference again. Narrowed (2026-11-28): with `MCSM_PULLED=off` two skin-once D1 runs are identical (the
+  silhouette pixels from run to run while its plans replay exactly (not a blocker: on by default, D1 passing
+  such noise, the owner 2026-11-28). Narrowed (2026-11-28): with `MCSM_PULLED=off` two skin-once D1 runs are identical (the
   skinned draws then read the dispatch's output as plain vertex streams), so the difference is in the pulled
   path's skinned-once draws (their bindings of `skin:once`, kept across the buffer's growth as places are
   added, are the first suspect).
