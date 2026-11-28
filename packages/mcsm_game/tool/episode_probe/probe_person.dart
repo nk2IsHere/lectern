@@ -333,6 +333,15 @@ extension _ProbePerson on ProbeRun {
       p.pendingClick = null;
       final code = c.$2;
       final at = s.controls.cursor;
+      // A face hidden by another block puts the preview or the cursor on
+      // that block, where a click builds or removes the wrong one. The step
+      // is left for its next face, as a person looks before clicking.
+      final on = lua(_personBuildAimLua);
+      if (on.isEmpty || on.first != 'true') {
+        marks.add('${t.toStringAsFixed(2)} person: build aim missed');
+        p.lastAct = t;
+        return;
+      }
       marks.add(
         '${t.toStringAsFixed(2)} person: build ${code == 0x1081 ? 'right ' : ''}click',
       );
@@ -352,6 +361,11 @@ extension _ProbePerson on ProbeRun {
     // A build step is the game going on for the stall check. Ep201's
     // statue takes about 300 s of them with no chore or line.
     activity = t;
+    if (kind == 'orbit') {
+      // About a quarter turn at the orbit camera's top speed.
+      if (_peekKeys[arg] case final vk?) _personPress(vk, 1.7);
+      return;
+    }
     if (kind == 'icon' || kind == 'done') {
       final at = agentScreenPos(s, arg);
       if (at != null) _personClickAt(at.$1, at.$2);

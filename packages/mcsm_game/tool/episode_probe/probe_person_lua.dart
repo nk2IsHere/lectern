@@ -127,6 +127,30 @@ end
 return ""
 ''';
 
+/// True when the pointer is on what the last [_personBuildLua] step aimed
+/// at, as Build.lua sees it. For a place, the preview block of
+/// Build_OnCursorMove is at the missing block's coordinate. For a remove,
+/// the block under the cursor (Build_OnRemove's CursorGetAgent) is the
+/// wrong one. A step that aimed at nothing in particular gives true.
+const _personBuildAimLua = r'''
+local aim = MCSM_PB and MCSM_PB.aim
+if not aim or not debug then return "true" end
+local i, build = 1, nil
+while true do
+  local n, v = debug.getupvalue(Build_OnCursorMove, i)
+  if not n then break end
+  if n == "mBuildAgent" then build = v end
+  i = i + 1
+end
+if aim.place then
+  local pv = build and build.previewBlock
+  local c = pv and not AgentIsHidden(pv) and pv.coord
+  return tostring(c ~= nil and c ~= false and (c.x .. "," .. c.y .. "," .. c.z) == aim.place)
+end
+local a = CursorGetAgent()
+return tostring(a ~= nil and AgentGetName(a) == aim.remove)
+''';
+
 /// A free build's next mouse step (Build.lua, eModeFreeBuild), read from
 /// the build (its "Free Build - Completed Data" design, its blocks and the
 /// item in hand, Build.lua's upvalues): `remove=x,y` (a wrong block's top,
@@ -136,8 +160,10 @@ return ""
 /// design stands, or when the inventory can't make it after one block was
 /// placed and removed to show it can be, or when a round over the missing
 /// blocks placed none (each tried on its every face, then left to the next
-/// round). MCSM_PB keeps which neighbour face each missing block was tried
-/// on, the blocks a round left, and the demonstration's step.
+/// round) after the camera has been turned for more (`orbit=<direction>`,
+/// a peek direction's key). MCSM_PB keeps which neighbour face each missing
+/// block was tried on, the blocks a round left, the camera's turns, the
+/// step's aim and the demonstration's step.
 const _personBuildLua = r'''
 if not (eModeFreeBuild and Game_ModeIsOnStack(eModeFreeBuild)) or not debug then return "" end
 local function up(f, name)
@@ -155,6 +181,7 @@ if not build or not onSelect then return "" end
 local held = up(onSelect, "mInventoryItem")
 local hk = held and held.key
 MCSM_PB = MCSM_PB or {tries = {}, demo = 0}
+MCSM_PB.aim = nil
 local done = "done=ui_freeBuild_backOutButton"
 local cam = SceneGetCamera(AgentGetScene(build))
 local function at(world)
@@ -207,6 +234,7 @@ if next(want) ~= nil and (MCSM_PB.removes or 0) < 40 then
     local key = b.inventoryItem and b.inventoryItem.key
     if b.coord.y > 0 and key ~= want[k] then
       MCSM_PB.removes, MCSM_PB.cleared = (MCSM_PB.removes or 0) + 1, true
+      MCSM_PB.aim = {remove = AgentGetName(b)}
       return "remove=" .. at(AgentGetWorldPos(b) + Vector(0, 0.45, 0))
     end
   end
@@ -287,7 +315,7 @@ if not can then
   MCSM_PB.demo = 4
   return ""
 end
-local dirs = {{0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}}
+local dirs = {{0, -1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}}
 local cp = AgentGetWorldPos(cam)
 -- A missing block whose every face was tried waits for the next round, so
 -- one the camera can't reach (its faces hidden by others) doesn't hold up
@@ -311,6 +339,18 @@ if not best then
     MCSM_PB.round, MCSM_PB.exhausted = placed, {}
     return ""
   end
+  -- A round that placed none: the camera turned by OrbitCam.lua's keys, as
+  -- a person turns the build to see the hidden faces. The turn stops at the
+  -- scene's limits (Ep201's statue a little past two quarter turns either
+  -- way), so it goes right, then back left past the start, then up and
+  -- down.
+  local turns = {"Right", "Right", "Left", "Left", "Left", "Left", "Up", "Down"}
+  local k = (MCSM_PB.orbits or 0) + 1
+  if next(MCSM_PB.exhausted) ~= nil and turns[k] then
+    MCSM_PB.orbits = k
+    MCSM_PB.round, MCSM_PB.exhausted, MCSM_PB.tries = nil, {}, {}
+    return "orbit=" .. turns[k]
+  end
   return done
 end
 if hk ~= want[best] then return icon(want[best]) or done end
@@ -323,7 +363,18 @@ for _, d in ipairs(dirs) do
     n = n + 1
     if n > (MCSM_PB.tries[best] or 0) then
       MCSM_PB.tries[best] = n
-      return "place=" .. at(AgentGetWorldPos(nb) + Vector(-d[1] * 0.45, -d[2] * 0.45, -d[3] * 0.45))
+      -- Only a face turned to the camera and not behind another block: the
+      -- cursor's ray enters a block by a face it sees (CursorGetPointOnAgent),
+      -- and a back face's point still picks the block by its front.
+      local w = AgentGetWorldPos(nb) + Vector(-d[1] * 0.45, -d[2] * 0.45, -d[3] * 0.45)
+      local e = cp - w
+      local seen = -d[1] * e.x - d[2] * e.y - d[3] * e.z > 0
+      local q = seen and CameraGetScreenPosFromWorldPos(cam, w)
+      local a = q and AgentAtLogicalScreenPos(q, true)
+      if a and AgentGetName(a) == AgentGetName(nb) then
+        MCSM_PB.aim = {place = best}
+        return "place=" .. at(w)
+      end
     end
   end
 end
