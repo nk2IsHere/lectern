@@ -277,18 +277,25 @@ class Autopilot {
   /// Whether a QTE or struggle prompt is drawn now.
   bool get promptDrawn => _promptDrawn('');
 
-  /// Whether a shown agent of a shown scene whose lower-case name starts
-  /// with `ui_quicktimeevent` and holds [part] is drawn ([shownOnly]).
+  /// True when a prompt agent of a shown scene is drawn and its lower-case
+  /// name holds [part] ([shownOnly]). S2's prompts start with
+  /// `ui_quicktimeevent`. S1's are QuickTimeEvent_UI.lua's arrows and
+  /// buttons, `ui_action_arrow*` and `ui_action_prompt*` on the screen and
+  /// `ui_actioninworld_*_arrow` and `*_icon` in the world. Their parents
+  /// stay shown with no prompt.
   bool _promptDrawn(String part) {
     for (final sc in session.scenes.active) {
       if (sc.hidden) continue;
       for (final a in sc.agents) {
         final n = a.name.toLowerCase();
-        if (n.startsWith('ui_quicktimeevent') &&
-            n.contains(part) &&
-            _shown(a)) {
-          return true;
-        }
+        final prompt =
+            n.startsWith('ui_quicktimeevent') ||
+            (n.startsWith('ui_action_arrow') ||
+                    n.startsWith('ui_action_prompt')) &&
+                !n.endsWith('parent') ||
+            n.startsWith('ui_actioninworld_') &&
+                (n.endsWith('_arrow') || n.endsWith('_icon'));
+        if (prompt && n.contains(part) && _shown(a)) return true;
       }
     }
     return false;
