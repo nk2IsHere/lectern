@@ -17,7 +17,7 @@ const cookFeaturesFile = 'features.json';
 /// cooked programs take it ([cookFeaturesFile]), unless the run turns it off
 /// (`MCSM_SKIN_ONCE=0`). In the player the treehouse's frames then differ
 /// from run to run on a few silhouette pixels (D1's frames 19 and 26, ~20
-/// pixels), which the owner judged unnoticeable (2026-11-28; the one-builder
+/// pixels), which the owner judged unnoticeable (the one-builder
 /// spec, "Open").
 bool skinOnceCooked(String slice) {
   if (Platform.environment['MCSM_SKIN_ONCE'] == '0') return false;

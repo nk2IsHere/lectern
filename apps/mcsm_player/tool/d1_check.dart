@@ -11,7 +11,7 @@
 // byte and every frame, and counts the pixels of a frame that differs; a
 // frame that differs on at most [_edgeNoise] pixels passes, reported (S1's
 // skinned draws skinned once vary on a few silhouette pixels from run to run,
-// which the owner judged unnoticeable, 2026-11-28; one-builder spec, "Open").
+// which the owner judged unnoticeable; one-builder spec, "Open").
 // The slice is MCSM_D1_SLICE, else adv_forestTreehouse of the data folder. A
 // worktree has no data folder of its own, so export MCSM_DATA there.
 import 'dart:io';
