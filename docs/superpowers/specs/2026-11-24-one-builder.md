@@ -155,31 +155,24 @@ name is a season's.
 ### D. The plain path and one cooked layout
 
 - **D1.** The plain mesh path goes: `look_meshes.dart`'s packing, the PNG and texture uploads of S1's meshes, the plain
-  mesh programs, `MCSM_PULLED=off`. `look_glb.dart` stays: it is the builder reading S1's glTFs, the editable source of
-  the materials, primitives, bounds and binds that the cooked data does not hold. First the passes that still drew
-  meshes plainly pull too: the glow mask (2026-11-26, earlier), then `glow_over` and the UI scenes' main passes
-  (2026-11-26: S1's layout names `glow_over` and the prefix `main `, prismarine's `PulledLayout.passPrefixes`, each
-  such pass culled with its own draws' camera). The town fair's plan at 10 s replayed plain and pulled
-  (`--plan-replay`, which now takes S1's layout and our program set) gives all 33 targets byte-identical, `glow_over`
-  among them; D1 and the town fair's captures are pixel-identical. Then the uploads (2026-11-26, prismarine 6deb83c):
-  a draw that draws in pulled form (its pass pulled, a pulled form, its batch cooked) loads no plain programs and no
-  files of its material textures, which the cooked arrays hold; S2's pulled G-buffer draws likewise. D1, the town fair
-  and the treasure room's set A1 pixel-identical; the town fair's run peaks 74 MB lower (1,106 to 1,032 MB). What
-  remains: the render-texture views (`rtt <agent>|<stem>` passes) still draw meshes plainly; pulling them needs a plan
-  of one to replay plain and pulled, and only then can the plain packing, the plain mesh programs and
-  `MCSM_PULLED=off` go (until then the plain mesh programs cost cook time and disk only: no pulled draw loads them).
-  No headless plan has reached one yet (2026-11-27: Ep101's Next Time On at 4 to 80 s, Ep106's at 4 to 60 s and the
-  temple hub at night at 5 to 90 s built from the start, and the End mansion with "Found Soren" at 10 to 120 s built
-  from the start hold no `rtt` pass; the mansion's escape dialog does not start from its debug entry). A plan
-  that has one (2026-11-28): Ep103's mansion entered as the debug menu does, with `--lua=1:LogicSet("2 - Found
-  Soren", true)` and `--lua=3:DlgRun("env_theEndMansion_escape", "cs_getOuttaHere")` (the start node above
-  `cs_gatOuttaHere_1`'s exchange); at 10.2 to 10.8 s the frame has `rtt ui_splitScreen|ui_splitScreen`. Its view
-  has no camera there (the instance's Render Camera unset, never set before), so it is a clear pass with no
-  draws, and pulling it was left undone: no plan has a view's meshes to compare plain and pulled. The look's
-  own open item on this split screen (look.md, the frame tinted where the exe darkens it) comes first. Then (2026-11-28) the same plan
-  built frame by frame (`--build-from=3`, as the player builds it, so the view keeps the camera the chore set)
-  has the view's 60 draws; with the view's pass pulled (S1's layout's prefix `rtt `, its draws as rows) all
-  39 targets of the frame are byte-identical to the view drawn plainly, 57 of its draws pulled.
+  mesh programs. `look_glb.dart` stays: it is the builder reading S1's glTFs, the editable source of the materials,
+  primitives, bounds and binds that the cooked data does not hold. Done (2026-11-29). Every pass that draws S1's meshes
+  pulls: the main pass, occlusion, the shadow maps, the glow mask (its flat colour, `MaskFragment`, too), `glow_over`,
+  the UI scenes' main passes (`main <scene>`), the render-texture views (`rtt <agent>|<stem>`, a view's target
+  sampled through a material slot, prismarine 3d96434) and the depth of field's linear depth (`linear_depth`). A pulled
+  draw loads no plain programs and no files of its material textures (prismarine 6deb83c). The checks: the town fair's
+  plan at 10 s (33 targets, `glow_over` among them), Ep103's split screen built frame by frame (`--build-from=3`, with
+  `--lua=1:LogicSet("2 - Found Soren", true)` and `--lua=3:DlgRun("env_theEndMansion_escape", "cs_getOuttaHere")`: 38
+  targets, all 13 glow-mask draws pulled) and Ep102's previously-on at 40 s (33 targets, `linear_depth` among them),
+  each replayed plain and pulled, byte-identical; D1 identical but for its edge noise. A census of S1's mesh draws by
+  pass (`route_plan.dart --draw-census`) over each episode's corpus route A, every 20 s (Ep101 to 1,700 s, Ep103 to
+  4,100, Ep104 to 2,500, the others whole), found mesh draws only in those passes; `linear_depth` (Ep102 and Ep105)
+  was the one not yet pulled. Then the packing went (cbcbc6a8): an S1 primitive drawn from its records is dropped with
+  a StateError, which a debug build (Flutter's own engine, no pulled bundles) meets for every S1 mesh, so a debug build
+  draws no S1 meshes. The cook compiles S1's mesh stages in pulled form only (`ttMeshStage`; the plain bundle holds the
+  14 full-screen programs, the 36 mesh stages none), and the nine S1 episodes were cooked again with it, their pulled
+  programs byte-identical. `MCSM_PULLED=off` stays: it is prismarine's switch, and S2 still has a records form for
+  every pass, so it stays a diagnostic there; under it S1 draws no meshes.
 - The cooks drop the programs our set replaced: S1's (`TtText*`, `TtParticle*`, `TtUpscaleFragment`,
   `TtPostColorFragment`, `TtDofPrepareFragment`, `TtSmaaEdgesFragment`) went from its cook with D2 and F1; S2's
   slices still carry `mcsm/upscale_rows` and `mcsm/upscale_columns`, unread, until its next remake.
@@ -438,11 +431,14 @@ of work. G1 is a project of its own.
 
 Not checked yet (each step's checks list what was; these were left out and are owed):
 
-- G1.2's `SURF(X)` form: compared by compiled Metal code (390 programs), not by captures or by the Vulkan code
-  (both come from the same SPIR-V); no slice has the new bodies yet.
+- G1.2's `SURF(X)` form, with the flags a merged program's members share as constants (82be382d): every S2
+  slice has it (cooked again 2026-11-28); drawn in Ep201's plans at 300 and 381 s on Metal (the same as before the
+  fold) and on Vulkan (against the records, above); not captured in Ep202–205's own scenes.
 - `mcsm slice --only=shaders`: checked on the treasure room only.
-- G1.3's merged programs: drawn in the treasure room's plan replays only (three moments, Metal); not in the
-  player, not on Vulkan, not in an episode. Ep205's merged set was generated, not compiled.
+- G1.3's merged programs in the episodes' own scenes: drawn in Ep201's route in the player (to 390 s), in the
+  treasure room's and Ep201's plan replays on Metal, and on Vulkan (Ep201's plans at 300 and 381 s on the workstation's
+  RTX: the back buffers byte-identical and nine bytes one level apart against the records); not captured against the
+  records in Ep202–205.
 - S1's additive particles (B7) in pixels: 35 of S1's emitters are additive (`Emitter - Alpha Mode` 5 or 8: the
   enchantments, the wither storm, lava bubbles, dust motes), and the plans of Ep101's Nether Station carry them with
   the sprite block's alpha-zero flag; no build from before B7 reads today's cooked layout, so they were not compared
@@ -460,8 +456,10 @@ Not checked yet (each step's checks list what was; these were left out and are o
   the 8-bit store; Ep105's jungle fortress at night: the intensity curve and the levels; Ep106's swamp: the filmic
   curve; the vignette in all three).
 - S1's cursor beyond D1's frames 19 and 21 (a moving mouse, the hover cursors) against the exe.
-- A debug build loads no program of the set: its texts, particles, overlays and cursor do not draw, and a render
-  scale keeps the view's size (the integration tests check keys and timing).
+- A debug build loads no program of the set and no pulled bundle: its S1 meshes, texts, particles, overlays and
+  cursor do not draw, and a render scale keeps the view's size (the integration tests check keys and timing).
+- D1's census of S1's passes covered each episode's corpus route A only, by pass and kind; its B routes, and render
+  texture views beyond Ep103's split screen, were not censused. `linear_depth` was compared in Ep102's plan only.
 - S1 at a render scale with B3 alone: the town fair at 70 % was compared with B2's camera change in it.
 - `glow_over` in the player: no player capture reached a frame with it (the headless session at the town fair's 10 s
   has it and nine UI meshes, the player at the same time neither); it was checked by the plan replay only.
@@ -478,15 +476,15 @@ Not checked yet (each step's checks list what was; these were left out and are o
   offset were not captured on their own.
 
 - E's run-to-run difference in the player (above): find why the frames of a skin-once run differ on a few
-  silhouette pixels from run to run while its plans replay exactly (not a blocker: on by default, D1 passing
-  such noise, the owner 2026-11-28). Narrowed (2026-11-28): with `MCSM_PULLED=off` two skin-once D1 runs are identical (the
-  skinned draws then read the dispatch's output as plain vertex streams), so the difference is in the pulled
-  path's skinned-once draws (their bindings of `skin:once`, kept across the buffer's growth as places are
-  added, are the first suspect).
+  silhouette pixels from run to run while its plans replay exactly (not a blocker: on by default, D1 passing such
+  noise, the owner 2026-11-28). Narrowed (2026-11-28, while S1 still had its plain path): with `MCSM_PULLED=off` two
+  skin-once D1 runs were identical (the skinned draws then read the dispatch's output as plain vertex streams), so the
+  difference is in the pulled path's skinned-once draws (their bindings of `skin:once`, kept across the buffer's
+  growth as places are added, are the first suspect).
 - G1's sort (from B9). S1 sorts by render layer, view depth and set; S2's `mesh_order.dart` by its keys. Whether one
   sort with season keys reproduces both orders exactly; S1's depth test (less-or-equal, last draw wins a tie) makes
   its order part of the picture.
 - E1's world normal, as above.
 - S1's `LookFrame` moves into the look passes' state or the frame source in A1, decided by what reads it.
-- A debug build draws no pulled passes. After D, S1's meshes draw only pulled, so a debug build shows no S1 meshes;
-  the integration tests check keys and timing, not the picture.
+- A debug build draws no pulled passes, so it shows no S1 meshes (D1); the integration tests check keys and timing,
+  not the picture.
