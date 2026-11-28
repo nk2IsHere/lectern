@@ -116,18 +116,21 @@ CI is paused, so the local gate on macOS is the only automatic check.
   an agent and works along a wall it is held against. A walk ends when the path left stops falling for 8 s or the goal
   is off the walk boxes Jesse is on. A target off the boxes is passed over until Jesse is on other boxes. A dot, a beat,
   a fight or a cutscene on the way pauses a walk. A beat that shows a dot lets the person use it. It plays Ep102's
-  Soren interior to the next-time-on scene at 487 s and the main menu at 805 s, past the closing credits that the stall
+  Soren interior to the next-time-on scene at 489 s and the main menu at 809 s, past the closing credits that the stall
   checks count as activity. In Ep108 the spleef's in-world prompts are answered, the person presents items at the
-  inventory station and `adv_snowyVillage` opens at 637 s. In Ep104's FarlandsMaze the vines station's Climb dot is
+  inventory station and `adv_snowyVillage` opens at 652 s. In Ep104's FarlandsMaze the vines station's Climb dot is
   clicked within its 8 s, the maze top is walked to the jump-down at 517 s, the barge's flint and steel is used within
-  its 5 s and `adv_farlandsCottage` opens at 958 s with no death. Ep201's statue build runs from 216 s to 512 s with
-  no stall reported, since its steps count as activity. The free walk goes on after it. S1's keyed QTEs
-  are answered since the autopilot knows S1's prompt agents: in 600 s, Ep104's SorenCourtyard104Destroyed goes on to
-  the Witherstorm's interior and Ep106's CreepyGraveyardTrap to the next-time-on scene with no death, against 39 and
-  16 deaths with the old prompt check. The watchdog's camera-near-the-origin notes in the spleef at 58.0 s and in
-  Ep102's next-time-on at 540 s are real shots of scenes built around the origin. The spleef's is one frame of a
-  chore camera moving about 45 m/s through it. The next-time-on's is a held key of `cam_cutscene` in
-  `bg_nextTimeOn_cs_Enter_linearBlocker01.chore` (0.690, 0.371, −0.044). Not checked against the exe: in the snowy
-  village the first click at 111.7 s, made as the buttons show, does nothing in our runtime. Open: the statue build
-  places 81 of its design's 107 blocks above the ground and right-clicks some wrong blocks two or three times.
+  its 5 s and `adv_farlandsCottage` opens at 960 s with no death. A choice is clicked 1.5 s after its buttons show.
+  GameDialog.lua enables the choice input only once `ui_dialog_mouseShow` has played. A click inside the show does
+  nothing, in the exe as in the port. Ep201's statue build counts as activity for the stall check. The builder clicks
+  only where Build.lua's preview stands at the missing block, or the cursor is on the block to remove, and aims only at
+  faces turned to the camera and not behind another block. When a round places none it turns the orbit camera
+  (OrbitCam.lua's arrow keys). It places 96 of the design's 107 blocks with no wrong block and is done at 491 s. S1's
+  keyed QTEs are answered since the autopilot knows S1's prompt agents: in 600 s, Ep104's SorenCourtyard104Destroyed
+  goes on to the Witherstorm's interior and Ep106's CreepyGraveyardTrap to the next-time-on scene with no death,
+  against 39 and 16 deaths with the old prompt check. The watchdog's camera-near-the-origin notes in the spleef at
+  58.0 s and in Ep102's next-time-on at 540 s are real shots of scenes built around the origin. The spleef's is one
+  frame of a chore camera moving about 45 m/s through it. The next-time-on's is a held key of `cam_cutscene` in
+  `bg_nextTimeOn_cs_Enter_linearBlocker01.chore` (0.690, 0.371, −0.044). Open: the statue's last 11 blocks, at the
+  back row and the top, show no face the builder reaches within the orbit camera's limits.
 - The code-check baselines go down with the restructure's code phases: one formatting commit (`analyze.dart --apply-format`, proven layout by same_code), `dart fix --apply` per package for the fixable lints, then splits and comment cleanup per package group; exe addresses fail outright once phase 5 has cleaned them.
