@@ -292,7 +292,8 @@ Future<CookedPrograms> cookTtPulled(
         name.endsWith('UnskinnedDepthVertex.vert') ||
         name.endsWith('SkinnedVertex.vert');
     // The pixel stages of the passes that draw meshes: the main pass's,
-    // the outlines', the shadow casters' and occlusion's, the glow mask's.
+    // the outlines', the shadow casters' and occlusion's, the glow mask's
+    // (its emissive sets', and its flat colour, MaskFragment, for the rest).
     final pixel =
         name.endsWith('.frag') &&
         const [
@@ -301,6 +302,7 @@ Future<CookedPrograms> cookTtPulled(
           'TtShadowCaster',
           'TtShadowOcclusion',
           'TtGlowEmissive',
+          'MaskFragment',
         ].any(name.startsWith);
     if (!vertex && !pixel) continue;
     final text = f.readAsStringSync();
