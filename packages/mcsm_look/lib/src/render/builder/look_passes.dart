@@ -147,7 +147,9 @@ class LookPasses extends PassSet {
     for (final d in draws) {
       once.add(_skinnedOnce(d));
     }
-    if (!_rowPasses.contains(name) && !name.startsWith('main ')) {
+    if (!_rowPasses.contains(name) &&
+        !name.startsWith('main ') &&
+        !name.startsWith('rtt ')) {
       return pass..draws.addAll(once);
     }
     final ids = _rowIds..clear();
@@ -158,7 +160,8 @@ class LookPasses extends PassSet {
   }
 
   /// The passes S1's pulled layout draws (mcsm_look_scene's
-  /// `ttPulledLayout.passes`; a UI scene's own main pass by its prefix).
+  /// `ttPulledLayout.passes`; a UI scene's own main pass and a render
+  /// texture's view by their prefixes).
   static const _rowPasses = {
     'main',
     'occlusion',

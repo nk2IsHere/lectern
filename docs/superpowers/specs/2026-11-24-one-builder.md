@@ -176,7 +176,10 @@ name is a season's.
   `cs_gatOuttaHere_1`'s exchange); at 10.2 to 10.8 s the frame has `rtt ui_splitScreen|ui_splitScreen`. Its view
   has no camera there (the instance's Render Camera unset, never set before), so it is a clear pass with no
   draws, and pulling it was left undone: no plan has a view's meshes to compare plain and pulled. The look's
-  own open item on this split screen (look.md, the frame tinted where the exe darkens it) comes first.
+  own open item on this split screen (look.md, the frame tinted where the exe darkens it) comes first. Then (2026-11-28) the same plan
+  built frame by frame (`--build-from=3`, as the player builds it, so the view keeps the camera the chore set)
+  has the view's 60 draws; with the view's pass pulled (S1's layout's prefix `rtt `, its draws as rows) all
+  39 targets of the frame are byte-identical to the view drawn plainly, 57 of its draws pulled.
 - The cooks drop the programs our set replaced: S1's (`TtText*`, `TtParticle*`, `TtUpscaleFragment`,
   `TtPostColorFragment`, `TtDofPrepareFragment`, `TtSmaaEdgesFragment`) went from its cook with D2 and F1; S2's
   slices still carry `mcsm/upscale_rows` and `mcsm/upscale_columns`, unread, until its next remake.
