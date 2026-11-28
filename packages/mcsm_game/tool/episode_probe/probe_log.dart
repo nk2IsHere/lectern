@@ -117,7 +117,20 @@ extension _ProbeLog on ProbeRun {
     }
   }
 
+  /// The closing credits roll: one chore of about four minutes (Ep102's
+  /// ui_closingCredits) with nothing else started meanwhile. S2 has
+  /// Credits_IsPlaying. S1's Credits.lua has none and shows ui_credits.
+  bool _creditsPlaying() {
+    final r = lua(
+      'local f = rawget(_G, "Credits_IsPlaying") if f then return tostring(f()) end '
+      'return tostring(SceneIsActive("ui_credits.scene") '
+      'and not SceneIsHidden("ui_credits.scene"))',
+    );
+    return r.isNotEmpty && r.first == 'true';
+  }
+
   bool _stall() {
+    if (t - activity > 60 && _creditsPlaying()) activity = t;
     if (!stalled && t - activity > 60) {
       stalled = true;
       final r = lua(

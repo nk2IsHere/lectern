@@ -75,6 +75,7 @@ extension _ProbeWatch on ProbeRun {
     }
     final waiting = pause.step > 0 || playerMoving() || choicesUp || drawn;
     if (waiting) w.activity = t;
+    if (t - w.activity > _Watchdog.quiet && _creditsPlaying()) w.activity = t;
     // A dialog's chore running on (a long shot with no line in it) is the
     // game going on; one standing still is not.
     final clock = lua(_dialogClocks);
