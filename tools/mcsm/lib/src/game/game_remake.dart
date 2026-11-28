@@ -152,8 +152,16 @@ Future<void> mergeEpisode(String episode, String made, MadeStep step) async {
     final dir = to.substring(0, to.lastIndexOf('/'));
     if (dirs.add(dir)) Directory(dir).createSync(recursive: true);
     if (p == 'manifest.json' && manifest != null) {
-      File(to).writeAsStringSync(manifest.text);
-      File('$next/$assetsFile').writeAsStringSync(manifest.assets);
+      // Written again for what lies beneath, they list the same view as the
+      // copy's manifest, so they keep its time: the cooked records judge
+      // their freshness by it (staleRecords).
+      final time = File('$made/manifest.json').lastModifiedSync();
+      File(to)
+        ..writeAsStringSync(manifest.text)
+        ..setLastModifiedSync(time);
+      File('$next/$assetsFile')
+        ..writeAsStringSync(manifest.assets)
+        ..setLastModifiedSync(time);
     } else {
       linkFile('$made/$p', to);
     }

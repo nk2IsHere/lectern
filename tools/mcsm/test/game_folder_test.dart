@@ -5,6 +5,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_tool/src/game/game_folder.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
 import 'package:mcsm_tool/src/game/game_remake.dart';
+import 'package:mcsm_tool/src/game/game_update.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -246,5 +247,30 @@ void main() {
     expect(await remakeChanges('$game/ep2', '${tmp.path}/made2'), [
       'textures/shared.png',
     ]);
+  });
+
+  test('a take of a copy keeps its cooked records fresh', () async {
+    write('slices/ep1/manifest.json', '{"slice": "ep1"}');
+    write('slices/ep1/json/prop/x.prop.json', '{}');
+    final game = '${tmp.path}/game';
+    await buildGameFolder(game, [
+      (season: 's1', name: 'ep1', dir: '${tmp.path}/slices/ep1'),
+    ]);
+    final ep = '$game/ep1', copy = '${tmp.path}/copy';
+    final old = DateTime(2020);
+    for (final f in Directory(
+      game,
+    ).listSync(recursive: true).whereType<File>()) {
+      f.setLastModifiedSync(old);
+    }
+    for (final k in cookedNames) {
+      write('game/ep1/cooked/$k.json', '{}');
+    }
+    expect(staleRecords(ep, 0), isEmpty);
+    // A cook in the copy changes no record, so the take changes none.
+    copyEpisode(ep, copy);
+    write('copy/cooked/shaders/x.frag', 'cooked');
+    await mergeEpisode(ep, copy, (at: 'abcd1234', step: 'cooked again'));
+    expect(staleRecords(ep, 0), isEmpty);
   });
 }
