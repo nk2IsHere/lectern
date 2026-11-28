@@ -306,6 +306,14 @@ name is a season's.
     loop. The rest, ~0.2 ms at 300 s and ~0.5 in the title shot, is the merged programs' own (size, dispatch).
     So the main pass stays on its records by default; its speed is an open item of [perf](../../areas/perf.md) for
     later (the owner, 2026-11-27), and G1 goes on with G1.6. Next, the main pass's own data as rows: the light blocks
+    Then (2026-11-28) the owner chose one lit-geometry path at that price: `mcsm cook --programs` makes the merged
+    programs by default, and S2's main pass draws pulled with them wherever the slice has them (`pulledFrom`;
+    `MCSM_MERGED=0` draws it from its records). All six S2 slices were cooked again by copy and take (2,832 to
+    5,204 merged programs each, none refused). Checked by plan replays over the copies, merged against records:
+    the treasure room at 12, 30 and 50 s 12, 2,054 and 14 pixels of 2,073,600 (the glass cases' edges, at most
+    15 levels), Ep201 at 300 s identical and in the title shot 214 (at most 20 levels, by the lava and torches),
+    the distant buildings the one-material programs draw black right; the player over the treasure room route to
+    60 s without a warning. Its cost is in perf.md; taking it down is the next work.
     in the material table with offsets in the instance row as the material blocks have, constant textures keyed
     by content, the lightmap pages as one array and the material arrays at fixed slots (G1.4); then measure again.
     Found on the way: `mcsm cook` of an overlay in a game folder made arrays of the textures in the overlay only
@@ -401,10 +409,12 @@ name is a season's.
     arithmetic and S2's vertex layouts, S1's `Frame/skin.comp` with its skinned body's), its rows and its
     palettes. Plan digests of both seasons the same (D1's route, the town fair, the treasure room's route,
     Ep201's at five moments and built frame by frame with the codec).
-    C's one builder: done (C1 above). B9's mesh draws and B10's UI views stay each season's until the one
-    lit-geometry path, S1's materials as rows of merged programs as S2's are; that path waits for the speed of
-    S2's pulled main pass (G1.5, kept for later, the owner 2026-11-27), as both seasons' main passes would draw
-    through it.
+    C's one builder: done (C1 above). B9's mesh draws and B10's UI views meet in the one lit-geometry path, which
+    both seasons' main passes now take (2026-11-28): pulled, their materials rows of the material table, one
+    program per lighting key (S1's families, S2's merged Mesh programs), each UI scene's main pass pulled too.
+    What stays each season's is its exe's: the materials' arithmetic and light blocks, the walks that make the
+    draws (on the shared reads check), and how a UI view is laid over the frame (S1's scene layers, S2's UI
+    against the 3D view's depth with its lights in the light grid).
 - **G2, generic parts to prismarine.** Kept draws, rows, the skinning batch and target allocation into prismarine's
   frame and render packages next to `prismarine_pbr` (plan step B5). Done (2026-11-28, prismarine 933407b):
   `prismarine_frame`'s `lib/src/keep/` holds `DrawKeep`, `keptRowSet`, the skinning batch's books (`SkinSources`,
