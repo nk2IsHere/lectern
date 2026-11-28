@@ -15,7 +15,7 @@ typedef _Prim = ({
 });
 
 /// A mesh GLB as the builder reads it: its primitives in mesh then
-/// primitive order (as look_meshes.dart names them), the materials, and
+/// primitive order (as the cook names them, cook_geometry.dart), the materials, and
 /// whether it is skinned.
 class _Glb {
   _Glb(this.primitives, this.materials, this.skinned, this.bounds, this.binds);

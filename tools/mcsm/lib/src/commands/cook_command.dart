@@ -160,7 +160,7 @@ class CookCommand extends Command<int> {
           stages[key] = e['type'] == 'vertex' ? 'vert' : 'frag';
         }
       }
-      final (n, r) = await cookTtPrograms(
+      final (n, r, mesh) = await cookTtPrograms(
         emitted,
         slice,
         includeDirs: [
@@ -174,19 +174,15 @@ class CookCommand extends Command<int> {
         impellerc: impellerc,
       );
       out.writeln(
-        'S1 programs: $n'
+        'S1 programs: $n, ${mesh.length} mesh stages in pulled form only'
         '${r == null ? ' (no impellerc: not compiled)' : ', ${r.bundled} bundled, ${r.failed.length} failed'}'
         ', ${t.elapsedMilliseconds} ms',
       );
       for (final f in r?.failed.keys.take(5) ?? const <String>[]) {
         out.writeln('  failed: $f: ${r!.failed[f]}');
       }
-      // Their pulled forms, beside the pulled scenes.
-      final p = await cookTtPulled(
-        '$slice/shaders',
-        pulledRoot,
-        impellerc: impellerc,
-      );
+      // The mesh stages' pulled forms, beside the pulled scenes.
+      final p = await cookTtPulled(mesh, pulledRoot, impellerc: impellerc);
       final pr = p.report;
       out.writeln(
         'S1 pulled programs: ${p.written}, ${p.refused.length} refused'

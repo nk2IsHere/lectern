@@ -1,9 +1,8 @@
 // A glTF primitive's vertices as S1's old look imported them: position,
 // normal, two UV sets, colour and tangent, then joints and weights when
-// skinned, in the .fscene frame (z negated, the winding swapped). The runner
-// packs them for its draws (mcsm_look_scene's look_meshes.dart) and the cook
-// puts them into pools (tools/mcsm's cook_geometry.dart), so both read the
-// same floats.
+// skinned, in the .fscene frame (z negated, the winding swapped). The cook
+// puts them into pools (tools/mcsm's cook_geometry.dart) and skinning once
+// reads them (skin_once.dart), so both read the same floats.
 import 'dart:math' show sqrt;
 import 'dart:typed_data';
 

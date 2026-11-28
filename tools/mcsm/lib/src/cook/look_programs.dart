@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:prismarine_shaders/prismarine_shaders.dart';
 
 import '../slice/shader_bundle.dart';
+import 'pulled_tt_program.dart' show ttMeshStage;
 
 /// One of S1's programs in the effect form (the renderer merge's design,
 /// M1a): [emitted], a program of mcsm_look_scene's `shaders/tt_mesh` (S1's
@@ -42,12 +43,13 @@ String ttProgram(
 
 /// The emitted programs of [emittedDir] and S1's own shaders ([sources]:
 /// a program's name to its GLSL file, `.vert` or `.frag` by [stages]) in
-/// the effect form under
-/// `<out>/shaders/programs/S1/` (flat: the bundler shards them, each shard
-/// a folder the shader index reads), compiled with [impellerc] into
-/// `<out>/shaders/bundle/` when given. Returns the programs written and the
-/// compile report.
-Future<(int, ShaderBundleReport?)> cookTtPrograms(
+/// the effect form. The stages that draw meshes ([ttMeshStage]) draw in
+/// pulled form only: they are returned by name, for cookTtPulled. The rest
+/// go under `<out>/shaders/programs/S1/` (flat: the bundler shards them,
+/// each shard a folder the shader index reads), compiled with [impellerc]
+/// into `<out>/shaders/bundle/` when given. Returns the programs written,
+/// the compile report and the mesh stages.
+Future<(int, ShaderBundleReport?, Map<String, String>)> cookTtPrograms(
   String emittedDir,
   String out, {
   required List<String> includeDirs,
@@ -59,27 +61,28 @@ Future<(int, ShaderBundleReport?)> cookTtPrograms(
   if (dst.existsSync()) dst.deleteSync(recursive: true);
   dst.createSync(recursive: true);
   var n = 0;
+  final mesh = <String, String>{};
+  void add(String name, String glsl) {
+    final text = ttProgram(
+      glsl,
+      includeDirs: includeDirs,
+      vertex: name.endsWith('.vert'),
+    );
+    if (ttMeshStage(name)) {
+      mesh[name] = text;
+    } else {
+      File('${dst.path}/$name').writeAsStringSync(text);
+      n++;
+    }
+  }
+
   for (final f in Directory(emittedDir).listSync().whereType<File>()) {
     final name = f.uri.pathSegments.last;
     if (!name.endsWith('.vert') && !name.endsWith('.frag')) continue;
-    File('${dst.path}/$name').writeAsStringSync(
-      ttProgram(
-        f.readAsStringSync(),
-        includeDirs: includeDirs,
-        vertex: name.endsWith('.vert'),
-      ),
-    );
-    n++;
+    add(name, f.readAsStringSync());
   }
   for (final MapEntry(key: name, value: file) in sources.entries) {
-    File('${dst.path}/$name.${stages[name] ?? 'frag'}').writeAsStringSync(
-      ttProgram(
-        File(file).readAsStringSync(),
-        includeDirs: includeDirs,
-        vertex: stages[name] == 'vert',
-      ),
-    );
-    n++;
+    add('$name.${stages[name] ?? 'frag'}', File(file).readAsStringSync());
   }
   // The shader index reads the slice's buffer declarations beside the tree;
   // S1's blocks are its programs' own.
@@ -98,7 +101,7 @@ Future<(int, ShaderBundleReport?)> cookTtPrograms(
           effects: {'S1'},
           cacheDir: defaultShaderShardCache(),
         );
-  return (n, report);
+  return (n, report, mesh);
 }
 
 /// The vertex inputs by name and their semantics (the type is the

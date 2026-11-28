@@ -267,35 +267,17 @@ String? pulledTtPixel(String glsl, {required int location}) {
   return out.replaceFirst('void main() {', 'void main() {\n$copies');
 }
 
-/// The pulled forms of S1's mesh programs in [effectTree] (cookTtPrograms'
-/// `<out>/shaders`, its programs in `programs/S1/`): every unskinned vertex
-/// stage and every pixel stage of a pass that draws meshes, with the culling
-/// stages, under
-/// `<pulledOut>/shaders/programs/`, compiled with [impellerc] into
-/// `<pulledOut>/shaders/bundle/` when given. A stage without a pulled form is
-/// listed in the result's refused; its draws keep their own records.
-Future<CookedPrograms> cookTtPulled(
-  String effectTree,
-  String pulledOut, {
-  String? impellerc,
-}) async {
-  final dst = Directory('$pulledOut/shaders/programs');
-  if (dst.existsSync()) dst.deleteSync(recursive: true);
-  final written = <String, int>{};
-  final refused = <String>[];
-  for (final f in Directory(
-    '$effectTree/programs/S1',
-  ).listSync(recursive: true).whereType<File>()) {
-    final name = f.uri.pathSegments.last;
-    final vertex =
-        name.endsWith('UnskinnedVertex.vert') ||
-        name.endsWith('UnskinnedDepthVertex.vert') ||
-        name.endsWith('SkinnedVertex.vert');
-    // The pixel stages of the passes that draw meshes: the main pass's,
-    // the outlines', the shadow casters' and occlusion's, the glow mask's
-    // (its emissive sets', and its flat colour, MaskFragment, for the rest).
-    final pixel =
-        name.endsWith('.frag') &&
+/// Whether S1's stage [name] (`TtMesh.frag`, …) draws meshes: every
+/// unskinned and skinned vertex stage but the full-screen one, and every
+/// pixel stage of a pass that draws meshes (the main pass's, the outlines',
+/// the shadow casters' and occlusion's, the glow mask's: its emissive
+/// sets', and its flat colour, MaskFragment, for the rest). Such a stage
+/// draws in pulled form only.
+bool ttMeshStage(String name) =>
+    name.endsWith('UnskinnedVertex.vert') ||
+    name.endsWith('UnskinnedDepthVertex.vert') ||
+    name.endsWith('SkinnedVertex.vert') ||
+    (name.endsWith('.frag') &&
         const [
           'TtMesh',
           'TtOutline',
@@ -303,9 +285,25 @@ Future<CookedPrograms> cookTtPulled(
           'TtShadowOcclusion',
           'TtGlowEmissive',
           'MaskFragment',
-        ].any(name.startsWith);
-    if (!vertex && !pixel) continue;
-    final text = f.readAsStringSync();
+        ].any(name.startsWith));
+
+/// The pulled forms of S1's mesh stages [stages] (their names, as
+/// [ttMeshStage] knows them, to their effect form from cookTtPrograms),
+/// with the culling stages, under `<pulledOut>/shaders/programs/`, compiled
+/// with [impellerc] into `<pulledOut>/shaders/bundle/` when given. A stage
+/// without a pulled form is listed in the result's refused: its draws do
+/// not draw.
+Future<CookedPrograms> cookTtPulled(
+  Map<String, String> stages,
+  String pulledOut, {
+  String? impellerc,
+}) async {
+  final dst = Directory('$pulledOut/shaders/programs');
+  if (dst.existsSync()) dst.deleteSync(recursive: true);
+  final written = <String, int>{};
+  final refused = <String>[];
+  for (final MapEntry(key: name, value: text) in stages.entries) {
+    final vertex = name.endsWith('.vert');
     final pulled = vertex
         ? pulledTtVertex(text, location: pulledLocation)
         : pulledTtPixel(text, location: pulledLocation);

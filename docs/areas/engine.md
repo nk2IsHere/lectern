@@ -20,7 +20,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - Flutter ≥ 3.47 is required; the project uses Flutter 3.47.7 stable (Dart 3.13) from `data/flutter`.
 - The renderer (prismarine's `prismarine_render` with `mcsm_look_scene`'s assets) draws every frame from the game's state and the cooked programs. The player's scene hosts hold no nodes; a host is the lifecycle of a shown 3D scene.
 - prismarine's `prismarine_scene` (its `docs/areas/scene.md`) gives the player the screen copy of the frame history, the engine's backend and feature bits for the log line and a build hook that builds its shader bundle in the app's build. The runner's `onGpuSubmit` feeds the GPU pass log.
-- S1's meshes are packed in `mcsm_look_scene`'s `look_meshes.dart` from the GLBs as the old look's import packed them; the engine GLSL that S1's cooked programs include is in `mcsm_look_scene/shaders/scene/` (flutter_scene 0.24.3's files, MIT).
+- S1's meshes are cooked into each scene's pools from the GLBs as the old look's import packed them (`tools/mcsm`'s `cook_geometry.dart`), and they draw in pulled form only; the engine GLSL that S1's cooked programs include is in `mcsm_look_scene/shaders/scene/` (flutter_scene 0.24.3's files, MIT).
 
 ### The patched engine
 

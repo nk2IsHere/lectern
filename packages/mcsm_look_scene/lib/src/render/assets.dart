@@ -9,7 +9,6 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_render/prismarine_render.dart';
 
 import 'frame_programs.dart';
-import 'look_meshes.dart';
 import 'shared_targets.dart';
 
 /// A slice's GPU assets, loaded on first use and kept: the translated
@@ -264,9 +263,10 @@ class Assets implements RenderAssets {
     return true;
   }
 
-  /// Mesh [stem]'s shipped streams on the GPU; `<glb stem>#<k>` names an
-  /// S1 mesh's primitive k as the look packs it ([ttMeshStreams]), and
-  /// `rigs/<name>#<k>` a rig's.
+  /// Mesh [stem]'s shipped streams on the GPU. An S1 mesh's primitive
+  /// (`<glb stem>#<k>`) has none: it draws in pulled form only, from its
+  /// scene's cooked pool, and a draw of it from its records (a debug build,
+  /// on Flutter's own engine) is dropped with a StateError.
   @override
   GpuMesh mesh(String stem) {
     final have = _meshes[stem];
@@ -407,47 +407,32 @@ class Assets implements RenderAssets {
       'textures ${_textures.length} (+${_textures.looseAlive} loose alive), '
       'meshes ${_meshes.length} (+${_meshes.looseAlive}), shards '
       '${_shards.length}, shaders ${_shaders.length}, tagged '
-      '${_textureTag.length + _meshTag.length}, tt meshes ${_ttMeshes.length}';
+      '${_textureTag.length + _meshTag.length}';
 
   // The miss path apart: an inline closure capturing the key gave every
   // call a context, hits included (perf).
   GpuMesh _makeMesh(String stem) {
+    if (stem.contains('#')) {
+      throw StateError('$stem: an S1 primitive draws in pulled form only');
+    }
     final sw = Stopwatch()..start();
-    final hash = stem.indexOf('#');
     final MeshStreams s;
-    if (hash > 0) {
-      final glb = stem.substring(0, hash);
-      // `rigs/<name>` names a rig's GLB, else `meshes/<stem>.glb`.
-      final all = _ttMeshes[glb] ??= ttMeshStreams(
-        glb,
-        File(
-          glb.contains('/')
-              ? sliceFile(slice, '$glb.glb')
-              : sliceFile(slice, 'meshes/$glb.glb'),
-        ).readAsBytesSync(),
-      );
-      final k = int.parse(stem.substring(hash + 1));
-      s =
-          (k < all.length ? all[k] : null) ??
-          (throw StateError('$stem: no 16-bit primitive $k'));
+    final shared = streams?.call(stem);
+    if (shared != null) {
+      s = shared;
     } else {
-      final shared = streams?.call(stem);
-      if (shared != null) {
-        s = shared;
-      } else {
-        final f = File(sliceFile(slice, 'meshes/$stem.glb'));
-        final ahead = _takeAhead(f.path);
-        s = MeshStreams.parse(ahead ?? f.readAsBytesSync());
-        gpu.GpuMemory.tag = 'buffer.mesh';
-        final m = GpuMesh(s, droppedInputs);
-        gpu.GpuMemory.tag = null;
-        // The GPU holds the streams now: the bytes read here go, and a
-        // padded stream (GpuMesh._pad) reads the file again.
-        if (_dropMeshBytes) s.dropBytes(f.readAsBytesSync);
-        loadMs += sw.elapsedMicroseconds / 1000;
-        _slow('mesh $stem', sw, 0);
-        return m;
-      }
+      final f = File(sliceFile(slice, 'meshes/$stem.glb'));
+      final ahead = _takeAhead(f.path);
+      s = MeshStreams.parse(ahead ?? f.readAsBytesSync());
+      gpu.GpuMemory.tag = 'buffer.mesh';
+      final m = GpuMesh(s, droppedInputs);
+      gpu.GpuMemory.tag = null;
+      // The GPU holds the streams now: the bytes read here go, and a
+      // padded stream (GpuMesh._pad) reads the file again.
+      if (_dropMeshBytes) s.dropBytes(f.readAsBytesSync);
+      loadMs += sw.elapsedMicroseconds / 1000;
+      _slow('mesh $stem', sw, 0);
+      return m;
     }
     gpu.GpuMemory.tag = 'buffer.mesh';
     final m = GpuMesh(s, droppedInputs);
@@ -548,9 +533,6 @@ class Assets implements RenderAssets {
     _aheadQueue.clear();
     _aheadBytes = 0;
   }
-
-  /// S1's packed primitives by glb stem, read once per glb.
-  final _ttMeshes = <String, List<MeshStreams?>>{};
 
   /// MCSM_FREE=off keeps every mesh's bytes too (the before of the
   /// scene-swap memory stage).
@@ -662,11 +644,18 @@ final ttPulledLayout = PulledLayout(
   objectRow: ttObjectRow,
   instanceRow: instanceRow,
   // The passes that draw meshes: the shown scene's, each UI scene's own
-  // main pass (`main <scene>`) and each render texture's view (`rtt
-  // <agent>|<stem>`), each culled with its own camera. The shadow maps
-  // draw a camera per tile, which one view's cull cannot take, so their
-  // clusters are all drawn.
-  passes: const {'main', 'occlusion', 'shadow_maps', 'glow_mask', 'glow_over'},
+  // main pass (`main <scene>`), each render texture's view (`rtt
+  // <agent>|<stem>`) and the depth of field's linear depth, each culled
+  // with its own camera. The shadow maps draw a camera per tile, which one
+  // view's cull cannot take, so their clusters are all drawn.
+  passes: const {
+    'main',
+    'occlusion',
+    'shadow_maps',
+    'glow_mask',
+    'glow_over',
+    'linear_depth',
+  },
   passPrefixes: const ['main ', 'rtt '],
   unculled: const {'shadow_maps'},
   mainPass: 'main',
@@ -831,7 +820,6 @@ class GpuMesh implements RenderMesh {
   static gpu.VertexFormat _vertexFormat(String f) => switch (f) {
     'f32x2' => .float32x2,
     'f32x3' => .float32x3,
-    // S1's colour and tangent (the look's packed vertex, look_meshes.dart).
     'f32x4' => .float32x4,
     'sn16x2' => .snorm16x2,
     'un16x2' => .unorm16x2,
