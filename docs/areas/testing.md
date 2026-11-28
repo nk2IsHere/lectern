@@ -112,16 +112,19 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - CI (macOS, Linux, Windows builds, cross-arch checksums, Miri) is paused; re-enable it only on the owner's word.
 - New-game corpus routes stop where the driver loops (Ep101 Wilderness, Ep103 TheEndMansionLab, Ep104 FarlandsMaze).
 - The player doesn't replay a probe route's `probe` lines yet.
-- The person autopilot (`--human --person`) walks along the walk boxes' path to a trigger or an agent, works along a wall
-  it is held against and keeps walking while it makes headway. Ep102's Soren interior goes on with it. The passage's thin
-  trigger is about 60 m down a bending corridor, where the walk in a straight line had stopped at the first bend. The
-  library opens at 205 s and the episode reaches the next-time-on scene at 487 s. In Ep108's spleef, the arena's prompts
-  are S1's arrows and buttons of QuickTimeEvent_UI.lua (`ui_action*`, here in the world). The autopilot counts them as
-  drawn and answers them. The person presents items at the inventory station, the arena ends with no death and
-  `adv_snowyVillage` opens at 637 s. Not checked: the other S1 keyed QTEs under `--human`, which the autopilot did not
-  answer before. The watchdog's findings on these runs are open: a camera near the origin for one frame at 58.0 s in the
-  spleef, a choice round with no button at 751.6 s in `adv_snowyVillage` and a 60 s stall after Ep102's next-time-on.
-  The Ep201 Beacon Town free walk goes on past a free build once the person leaves a block it can't place for the next
-  round and finishes when a round places none. In 600 s runs, Ep101 Wilderness, Ep103 TheEndMansionLab and Ep201 Beacon
-  Town get further with the path walk than without it. The person still dies every 27 s in Ep104's maze.
+- The person autopilot (`--human --person`, with `--combat` for fights) walks along the walk boxes' path to a trigger or
+  an agent and works along a wall it is held against. A walk ends when the path left stops falling for 8 s or the
+  trigger is off the walk boxes Jesse is on. A dot that shows stops a walk. An ambient beat pauses one. It plays
+  Ep102's Soren interior to the next-time-on scene at 487 s and the main menu at 805 s, past the closing credits that
+  the stall checks count as activity. In Ep108 the spleef's in-world prompts are answered, the person presents items at
+  the inventory station and `adv_snowyVillage` opens at 637 s. In Ep104's FarlandsMaze the vines station's Climb dot is
+  clicked within its 8 s, the maze top is walked to the jump-down at 931 s and the scene goes on to the machine and
+  Olivia with no death, where the run without these changes died 38 times in 600 s. S1's keyed QTEs are answered since
+  the autopilot knows S1's prompt agents: in 600 s, Ep104's SorenCourtyard104Destroyed goes on to the Witherstorm's
+  interior and Ep106's CreepyGraveyardTrap to the next-time-on scene with no death, against 39 and 16 deaths with the
+  old prompt check. Ep102's MagnusCourtyard answers its prompts and reaches the amulet choice. Not checked against the
+  exe: in the snowy village the first click at 111.7 s, made as the buttons show, does nothing in our runtime.
+  Open: the maze takes 15 minutes, as the person also walks to agents on the floor below the maze top; the shown camera
+  is near the origin for one frame at 58.0 s in the spleef and at 536 s in Ep102's next-time-on; Ep201 Beacon Town still
+  stalls in its free walk within 600 s.
 - The code-check baselines go down with the restructure's code phases: one formatting commit (`analyze.dart --apply-format`, proven layout by same_code), `dart fix --apply` per package for the fixable lints, then splits and comment cleanup per package group; exe addresses fail outright once phase 5 has cleaned them.
