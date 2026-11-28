@@ -583,11 +583,24 @@ String _body(
   String head,
   String tail,
 ) {
+  // A flag every member has, or none, is a constant, so the compiler folds
+  // its blocks as in a program of one material; only the flags the members
+  // differ in are read at run time (perf: Ep201's merged main pass 1.10 ms
+  // against 0.78 from its records, its flagged blocks kept both ways).
+  final all = members.fold(-1, (a, m) => a & m.flagBits);
+  final any = members.fold(0, (a, m) => a | m.flagBits);
   final o = StringBuffer()
     ..writeln('uint mergedSurface, mergedFlags;')
-    ..writeln('#define SURF(X) ((mergedFlags & SURF_BIT_##X) != 0u)');
+    ..writeln('#define SURF(X) SURF_##X');
   for (final (i, f) in mergedFlagBits.indexed) {
-    o.writeln('#define SURF_BIT_$f ${1 << i}u');
+    final bit = 1 << i;
+    o.writeln(
+      '#define SURF_$f ${all & bit != 0
+          ? 'true'
+          : any & bit == 0
+          ? 'false'
+          : '((mergedFlags & ${bit}u) != 0u)'}',
+    );
   }
   final parts = members.map(partOf).toList();
   final pre = parts.fold(0, (a, p) => p.pre > a ? p.pre : a);
