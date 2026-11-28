@@ -61,6 +61,9 @@ class _Person {
   (double, int)? pendingClick;
   var inBuild = false;
 
+  /// An item station's Down was pressed and its click is next.
+  var handed = false;
+
   /// A crafting click's slot or button, aimed at again when the pointer
   /// came to rest off it (the table's camera still moving).
   String? craftTarget;
@@ -173,6 +176,18 @@ extension _ProbePerson on ProbeRun {
       return;
     }
     if (t - p.lastAct < 2 || t - progress < 2) return;
+    // A station that asks for an item (InventorySelection.lua, Ep108's
+    // arena): Down takes the next item into Jesse's hand, then a click
+    // presents it (InventorySelection.imap's Confirm).
+    if (s.input.active.contains('inventoryselection.imap')) {
+      _personStopWalk();
+      p.handed = !p.handed;
+      marks.add(
+        '${t.toStringAsFixed(2)} person: ${p.handed ? 'next item, key Down' : 'present the item'}',
+      );
+      p.handed ? _personPress(0x28, 0.1) : _personClickAt(0.5, 0.5);
+      return;
+    }
     if (p.walkTo != null) {
       _personWalk();
       return;

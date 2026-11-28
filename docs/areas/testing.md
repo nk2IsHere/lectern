@@ -112,5 +112,16 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - CI (macOS, Linux, Windows builds, cross-arch checksums, Miri) is paused; re-enable it only on the owner's word.
 - New-game corpus routes stop where the driver loops (Ep101 Wilderness, Ep103 TheEndMansionLab, Ep104 FarlandsMaze).
 - The player doesn't replay a probe route's `probe` lines yet.
-- The autopilot stalls in two places, diagnosed and not fixed: Ep102's amulet search and Ep108's spleef minigame. In Ep102's Soren interior, once the amulet is picked up, the game is in its free walk with no useable dot, and the person walks to the two enabled triggers (the library's, the passage's) without either firing; a look around (the pointer at each edge of the screen) shows no dot either (2026-11-28). In the spleef the person finds nothing to try and falls, and the arena opens again, every 25 s. Ep201's Beacon Town free walk went on (2026-11-28) once the person's free build leaves a block it can't place for the next round and finishes when a round places none (the statue at 125 blocks of its design's 142, the walk then on to the wolf puppy and Reuben's memorial).
+- The person autopilot (`--human --person`) walks along the walk boxes' path to a trigger or an agent, works along a wall
+  it is held against and keeps walking while it makes headway. Ep102's Soren interior goes on with it. The passage's thin
+  trigger is about 60 m down a bending corridor, where the walk in a straight line had stopped at the first bend. The
+  library opens at 205 s and the episode reaches the next-time-on scene at 487 s. In Ep108's spleef, the arena's prompts
+  are S1's arrows and buttons of QuickTimeEvent_UI.lua (`ui_action*`, here in the world). The autopilot counts them as
+  drawn and answers them. The person presents items at the inventory station, the arena ends with no death and
+  `adv_snowyVillage` opens at 637 s. Not checked: the other S1 keyed QTEs under `--human`, which the autopilot did not
+  answer before. The watchdog's findings on these runs are open: a camera near the origin for one frame at 58.0 s in the
+  spleef, a choice round with no button at 751.6 s in `adv_snowyVillage` and a 60 s stall after Ep102's next-time-on.
+  The Ep201 Beacon Town free walk goes on past a free build once the person leaves a block it can't place for the next
+  round and finishes when a round places none. In 600 s runs, Ep101 Wilderness, Ep103 TheEndMansionLab and Ep201 Beacon
+  Town get further with the path walk than without it. The person still dies every 27 s in Ep104's maze.
 - The code-check baselines go down with the restructure's code phases: one formatting commit (`analyze.dart --apply-format`, proven layout by same_code), `dart fix --apply` per package for the fixable lints, then splits and comment cleanup per package group; exe addresses fail outright once phase 5 has cleaned them.
