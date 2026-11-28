@@ -151,8 +151,9 @@ fixtures build through `packages/mcsm_lua/tool/fixtures.dart`. Track A is done.
    source. Then the plain path goes (owner, 2026-11-26): its builder, its programs (`cooked/shaders` of S1's
    episodes, today identical in all of them) and its fallbacks; both seasons draw pulled. S1's pulled data is in the
    game folder (2026-11-26: arrays as stored, pools gzipped: Ep101's 3.7 GB to 0.8 GB) and every pass that draws its meshes
-   pulls (main, occlusion, shadow maps, glow mask; D1 taken again for 10 invisible pixels of the glow mask), so the
-   plain packing can go ([S1 cook](2026-11-24-s1-cook.md), "Open").
+   pulls (main, occlusion, shadow maps, glow mask, the UI scenes' and render textures' views, the depth of field's
+   linear depth; D1 taken again for 10 invisible pixels of the glow mask). The plain packing and S1's plain mesh
+   programs went on 2026-11-29 (cbcbc6a8; the one-builder spec, D1).
 3. **One builder.** The shared builder holds kept draws, rows, mesh resources, skinning, targets, UI, text and
    particles. Each season keeps a pass list and the constants of its own exe. The survey's "same function in two
    forms" items fold into one. The shadow systems and post chains stay per season where the exes differ, as passes of
