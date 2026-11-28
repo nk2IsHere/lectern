@@ -60,9 +60,11 @@ class CookCommand extends Command<int> {
       )
       ..addFlag(
         'merged-mesh',
+        defaultsTo: true,
         help:
             'With --programs, S2: also the Mesh programs merged per lighting '
-            'key (MeshMerged/, shaders/merged.json).',
+            "key (MeshMerged/, shaders/merged.json), which the player's main "
+            'pass draws with.',
       )
       ..addOption(
         'tt-emitted',

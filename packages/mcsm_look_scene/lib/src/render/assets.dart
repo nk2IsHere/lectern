@@ -572,13 +572,24 @@ const sliceShaders = RunnerShaders(
 /// The names of S2's frames that the pulled passes read (the own-renderer
 /// design, R0): the opaque geometry's G-buffer pass and the key light's
 /// cascades, their rows culled per cascade on the GPU (R0d; the builder
-/// makes them rows only with the pulled G-buffer), the main pass on
-/// request, and the exe's blocks and material inputs
+/// makes them rows only with the pulled G-buffer), the main pass with the
+/// merged programs ([pulledFrom]), and the exe's blocks and material inputs
 /// (formats/s2/shaders.md "BufferObject").
-final slicePulledLayout = PulledLayout(
+final slicePulledLayout = _sliceLayout(const {'gbuffer', 'cascadeShadows'});
+
+/// [slicePulledLayout] with the main pass pulled too: both seasons' main
+/// passes on one lit-geometry path, its programs the merged ones (the
+/// one-builder spec's G1; the owner chose it over the records' speed).
+final slicePulledMainLayout = _sliceLayout(const {
+  'gbuffer',
+  'cascadeShadows',
+  'main',
+});
+
+PulledLayout _sliceLayout(Set<String> passes) => PulledLayout(
   objectRow: objectRow,
   instanceRow: instanceRow,
-  passes: const {'gbuffer', 'cascadeShadows'},
+  passes: passes,
   mainPass: 'main',
   cameraBlock: 'BufferCamera',
   objectBlock: 'BufferObject',
@@ -597,24 +608,28 @@ final slicePulledLayout = PulledLayout(
 );
 
 /// The pulled passes over the cooked cache in [root], its programs from
-/// `<root>/shaders`.
-Pulled pulledFrom(String root) => Pulled(
-  root,
-  Assets(
+/// `<root>/shaders`; the main pass among them where the cook made the
+/// merged programs.
+Pulled pulledFrom(String root) {
+  final merged = _mergedForms(root);
+  return Pulled(
     root,
-    ShaderIndex.load(root) ?? (throw StateError('no cooked shaders in $root')),
-  ),
-  slicePulledLayout,
-  merged: _mergedForms(root),
-);
+    Assets(
+      root,
+      ShaderIndex.load(root) ??
+          (throw StateError('no cooked shaders in $root')),
+    ),
+    merged.isEmpty ? slicePulledLayout : slicePulledMainLayout,
+    merged: merged,
+  );
+}
 
 /// The cooked Mesh programs' merged forms (`<root>/shaders/merged.json`, the
 /// one-builder spec's G1), keyed by the pulled pixel program they stand for;
-/// with MCSM_MERGED=1 while they are checked against the programs of one
-/// material.
+/// none with MCSM_MERGED=0 (the main pass then drawn from its records).
 Map<String, MergedForm> _mergedForms(String root) {
   final f = File('$root/shaders/merged.json');
-  if (Platform.environment['MCSM_MERGED'] != '1' || !f.existsSync()) {
+  if (Platform.environment['MCSM_MERGED'] == '0' || !f.existsSync()) {
     return const {};
   }
   Map<int, int> slots(Object? m) => {
