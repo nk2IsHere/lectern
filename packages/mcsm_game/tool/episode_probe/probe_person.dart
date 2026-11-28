@@ -349,6 +349,9 @@ extension _ProbePerson on ProbeRun {
     if (i < 0) return;
     final kind = v.substring(0, i), arg = v.substring(i + 1);
     marks.add('${t.toStringAsFixed(2)} person: build $kind $arg');
+    // A build step is the game going on for the stall check. Ep201's
+    // statue takes about 300 s of them with no chore or line.
+    activity = t;
     if (kind == 'icon' || kind == 'done') {
       final at = agentScreenPos(s, arg);
       if (at != null) _personClickAt(at.$1, at.$2);
@@ -396,6 +399,7 @@ extension _ProbePerson on ProbeRun {
     marks.add(
       '${t.toStringAsFixed(2)} person: craft ${v.substring(0, i)} $agent',
     );
+    activity = t;
     // The pointer comes to rest on the slot and the click follows 0.3 s
     // later: the mine's table camera still moves after an item is picked
     // up, so the slot under a fixed point changes (aimed at again above).
