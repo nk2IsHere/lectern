@@ -159,9 +159,10 @@ class LookPasses extends PassSet {
     return pass..rows = keptRowSet(name, ids, once);
   }
 
-  /// The passes S1's pulled layout draws (mcsm_look_scene's
+  /// The passes S1's pulled layout draws as rows (mcsm_look_scene's
   /// `ttPulledLayout.passes`; a UI scene's own main pass and a render
-  /// texture's view by their prefixes).
+  /// texture's view by their prefixes). The depth of field's linear depth
+  /// pulls too, but its draws are made each frame: it is in few shots.
   static const _rowPasses = {
     'main',
     'occlusion',
