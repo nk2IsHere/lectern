@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:mcsm_flow/mcsm_flow.dart' show DlgChoiceEntry, ExchangeNode;
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:prismarine_snap/prismarine_snap.dart';
 import 'probe_lua.dart';
 
 part 'probe_drive.dart';
@@ -12,6 +13,7 @@ part 'probe_log.dart';
 part 'probe_out.dart';
 part 'probe_person.dart';
 part 'probe_person_lua.dart';
+part 'probe_steer.dart';
 part 'probe_watch.dart';
 
 /// One probe run: the options, the game and what the driver keeps between

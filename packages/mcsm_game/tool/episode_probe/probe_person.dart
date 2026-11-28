@@ -30,12 +30,20 @@ class _Person {
   /// Uses tried: an agent (`name`) and an agent's verb (`name#Verb`).
   final tried = <String, int>{};
 
-  /// The dialog trigger being walked into, since when, and the walk keys
-  /// held for it.
+  /// The dialog trigger being walked into, since when, where Jesse last
+  /// made half a metre of headway and when, and the walk keys held for it.
   String? walkTo;
   var walkSince = 0.0;
+  var walkMoved = 0.0;
+  Vec? walkFrom;
   final walkKeys = <int>{};
   final walked = <String, int>{};
+
+  /// Where the walk keys last made headway and when, and the turn tried
+  /// against a wall since.
+  (double, double)? steerFrom;
+  var steerMoved = 0.0;
+  var wiggle = 0;
 
   /// --stand: the trigger being stood on, since when Jesse reached it, and
   /// how often each was taken.
@@ -688,23 +696,34 @@ extension _ProbePerson on ProbeRun {
     bestN = p.walked[best.substring(0, best.indexOf('='))] ?? 0;
     p
       ..walkTo = best
-      ..walkSince = t;
+      ..walkSince = t
+      ..walkMoved = t
+      ..walkFrom = null;
     final name = best.substring(0, best.indexOf('='));
     p.walked[name] = bestN + 1;
     marks.add('${t.toStringAsFixed(2)} person: walk to $name');
   }
 
-  /// One frame of the walk into the trigger: [_personSteer]; done there,
-  /// after 8 s, or when it can't be steered.
+  /// One frame of the walk into the trigger: [_personSteer] onto its box
+  /// centre (a thin trigger fires only when crossed); done there, after 8 s
+  /// with no half metre of headway, after 90 s, or when it can't be steered.
   void _personWalk() {
     final p = person;
     final e = p.walkTo!;
     final xyz = e.substring(e.indexOf('=') + 1).split(',');
     final ok = _personSteer(
       'Vector(${xyz[0]}, ${xyz[1]}, ${xyz[2]})',
-      reach: e.startsWith('@') ? 1.5 : 0.5,
+      reach: e.startsWith('@') ? 1.5 : 0.15,
     );
-    if (!ok || t - p.walkSince > 8) {
+    final r = lua(_playerName);
+    final at = r.isEmpty ? null : s.lua.toAgent(r.first)?.world.$1;
+    final from = p.walkFrom;
+    if (at != null && (from == null || (at - from).length > 0.5)) {
+      p
+        ..walkFrom = at
+        ..walkMoved = t;
+    }
+    if (!ok || t - p.walkMoved > 8 || t - p.walkSince > 90) {
       _personStopWalk();
       p.lastAct = t;
     }
@@ -797,64 +816,6 @@ extension _ProbePerson on ProbeRun {
       reach: 2.2,
     );
     if (!ok) _personStopWalk();
-  }
-
-  /// Holds the walk keys whose screen direction a step from Jesse toward
-  /// [where] (a Lua expression for a world position, or nil) takes: W up
-  /// the screen, S down, A left, D right, two at once on a diagonal.
-  /// False when there is nowhere to go or Jesse is within [reach] metres.
-  bool _personSteer(String where, {required double reach}) {
-    final p = person;
-    final r = lua(
-      'local w = $where '
-      'local p = Game_GetPlayer() local cam = SceneGetCamera(Game_GetScene()) '
-      'if not w or not p or not cam then return "" end '
-      'local pp = AgentGetWorldPos(p) '
-      'local d = Vector(w.x - pp.x, 0, w.z - pp.z) '
-      'local l = VectorLength(d) if l < $reach then return "" end '
-      'local q = Vector(pp.x + d.x * 0.6 / l, pp.y, pp.z + d.z * 0.6 / l) '
-      'local a = CameraGetScreenPosFromWorldPos(cam, pp) '
-      'local b = CameraGetScreenPosFromWorldPos(cam, q) '
-      'if not a or not b then return "" end '
-      'return string.format("%.5f,%.5f", b.x - a.x, b.y - a.y)',
-    );
-    final v = r.isEmpty ? '' : '${r.first}';
-    if (v.isEmpty) return false;
-    final d = v.split(',').map(double.parse).toList();
-    final len = d[0] * d[0] + d[1] * d[1];
-    if (len <= 0) return false;
-    final n = 0.38 * math.sqrt(len);
-    final want = {
-      if (d[1] < -n) 0x57,
-      if (d[1] > n) 0x53,
-      if (d[0] < -n) 0x41,
-      if (d[0] > n) 0x44,
-    };
-    for (final k in [...p.walkKeys]) {
-      if (!want.contains(k)) {
-        p.walkKeys.remove(k);
-        s.controls.keysDown.remove(k);
-        s.post(InputEvent(k, 1));
-      }
-    }
-    for (final k in want) {
-      if (p.walkKeys.add(k)) {
-        s.controls.keysDown.add(k);
-        s.post(InputEvent(k, 0));
-      }
-    }
-    return true;
-  }
-
-  void _personStopWalk() {
-    final p = person;
-    for (final k in p.walkKeys) {
-      s.controls.keysDown.remove(k);
-      s.post(InputEvent(k, 1));
-    }
-    p
-      ..walkKeys.clear()
-      ..walkTo = null;
   }
 
   void _personPress(int vk, double hold) {
