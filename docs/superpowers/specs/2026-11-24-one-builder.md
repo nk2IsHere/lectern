@@ -326,7 +326,7 @@ name is a season's.
     distant buildings black (23,028 pixels, 1.1 %, against the main pass from its records): found later
     (2026-11-28) to be no fault of those programs. In that mode the runner leaves the main pass to its records,
     and a pulled G-buffer under a recorded main pass draws the rival town's matte black. The
-    merged form draws them right; the pulled main pass stays off by default.
+    merged form draws them right.
   - **G1.6, S1 joins** (design, 2026-11-27). S1's surfaces are materials as data already: a handful of program
     families (`TtMesh`, `TtMeshAdd`, `TtMeshBlend`, `TtMeshBlendDepth`, the depth, shadow and outline stages; 31
     files in `mcsm_look_scene/shaders/tt_mesh`) whose material is each set's `MaterialParams`, its CPU-solved four
