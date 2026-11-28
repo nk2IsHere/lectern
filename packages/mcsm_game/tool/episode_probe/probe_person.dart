@@ -30,12 +30,18 @@ class _Person {
   /// Uses tried: an agent (`name`) and an agent's verb (`name#Verb`).
   final tried = <String, int>{};
 
-  /// The dialog trigger being walked into, since when, where Jesse last
-  /// made half a metre of headway and when, and the walk keys held for it.
+  /// The dialog trigger being walked into, since when, the shortest path
+  /// left to it so far and when it last fell by half a metre, and the walk
+  /// keys held for it.
   String? walkTo;
   var walkSince = 0.0;
   var walkMoved = 0.0;
-  Vec? walkFrom;
+  var walkBest = double.infinity;
+
+  /// The last walk-box path's length and how far its end is from its goal
+  /// on the ground (more than a few metres when the goal is off the boxes).
+  var pathLeft = double.infinity;
+  var pathGap = 0.0;
   final walkKeys = <int>{};
   final walked = <String, int>{};
 
@@ -171,7 +177,15 @@ extension _ProbePerson on ProbeRun {
     p.stillSince = null;
     final free = f[8] == 'true' && f[9] != 'true';
     if (!free || exchangePlaying() || qteShowing()) {
-      _personStopWalk();
+      // An ambient beat in the free walk pauses a walk, which goes on after
+      // it. Ep104's maze top plays one where Jesse passes a friend, 70 m
+      // along a 275 m walk.
+      if (free && p.walkTo != null) {
+        _personReleaseWalkKeys();
+        p.walkMoved = t;
+      } else {
+        _personStopWalk();
+      }
       p.target = null;
       return;
     }
@@ -188,10 +202,6 @@ extension _ProbePerson on ProbeRun {
       p.handed ? _personPress(0x28, 0.1) : _personClickAt(0.5, 0.5);
       return;
     }
-    if (p.walkTo != null) {
-      _personWalk();
-      return;
-    }
     // The dots to try: on the screen first, then those the camera has to
     // be turned to (or Jesse walked toward).
     final onScreen = _onScreen(useables);
@@ -200,6 +210,17 @@ extension _ProbePerson on ProbeRun {
       for (final u in useables)
         if (!onScreen.contains(u) && agentScreenPos(s, u) != null) u,
     ]..removeWhere((u) => (p.tried[u] ?? 0) >= 3 || _avoided(u));
+    // A dot that shows during a walk stops it. Ep104's vines station
+    // shows its Climb dot a second after the station opens and fails
+    // after 8 s.
+    if (p.walkTo != null && cands.isEmpty) {
+      _personWalk();
+      return;
+    }
+    if (p.walkTo != null) {
+      marks.add('${t.toStringAsFixed(2)} person: a dot showed, walk stopped');
+      _personStopWalk();
+    }
     if (cands.isEmpty) {
       _personStartWalk();
       // Everything tried and walked to: the game may have changed since
@@ -713,32 +734,41 @@ extension _ProbePerson on ProbeRun {
       ..walkTo = best
       ..walkSince = t
       ..walkMoved = t
-      ..walkFrom = null;
+      ..walkBest = double.infinity;
     final name = best.substring(0, best.indexOf('='));
     p.walked[name] = bestN + 1;
     marks.add('${t.toStringAsFixed(2)} person: walk to $name');
   }
 
   /// One frame of the walk into the trigger: [_personSteer] onto its box
-  /// centre (a thin trigger fires only when crossed); done there, after 8 s
-  /// with no half metre of headway, after 90 s, or when it can't be steered.
+  /// centre (a thin trigger fires only when crossed). The walk ends there,
+  /// when the centre is off the walk boxes Jesse is on (Ep104's maze
+  /// entrance from the maze top), after 8 s in which the path left did not
+  /// fall by half a metre, after 240 s, or when Jesse can't be steered.
   void _personWalk() {
     final p = person;
     final e = p.walkTo!;
     final xyz = e.substring(e.indexOf('=') + 1).split(',');
+    p
+      ..pathLeft = double.infinity
+      ..pathGap = 0;
     final ok = _personSteer(
       'Vector(${xyz[0]}, ${xyz[1]}, ${xyz[2]})',
       reach: e.startsWith('@') ? 1.5 : 0.15,
     );
-    final r = lua(_playerName);
-    final at = r.isEmpty ? null : s.lua.toAgent(r.first)?.world.$1;
-    final from = p.walkFrom;
-    if (at != null && (from == null || (at - from).length > 0.5)) {
+    if (p.pathLeft < p.walkBest - 0.5) {
       p
-        ..walkFrom = at
+        ..walkBest = p.pathLeft
         ..walkMoved = t;
     }
-    if (!ok || t - p.walkMoved > 8 || t - p.walkSince > 90) {
+    final away = !e.startsWith('@') && p.pathGap > 3;
+    if (away) {
+      marks.add(
+        '${t.toStringAsFixed(2)} person: ${e.substring(0, e.indexOf('='))} '
+        'is off the walk boxes',
+      );
+    }
+    if (!ok || away || t - p.walkMoved > 8 || t - p.walkSince > 240) {
       _personStopWalk();
       p.lastAct = t;
     }

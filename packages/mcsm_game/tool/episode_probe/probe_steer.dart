@@ -45,7 +45,12 @@ extension _ProbeSteer on ProbeRun {
     final flags = w.takeBytes();
     final path = wb.path(j.world.$1, goal, r: 0.3);
     wb.snapRead(SnapReader(_noCodecs, flags));
-    if (path == null || path.length < 0.1) return null;
+    if (path == null) return null;
+    final gx = path.end.x - goal.x, gz = path.end.z - goal.z;
+    person
+      ..pathLeft = path.length
+      ..pathGap = math.sqrt(gx * gx + gz * gz);
+    if (path.length < 0.1) return null;
     return path.sample(math.min(1.0, path.length));
   }
 
@@ -115,13 +120,16 @@ extension _ProbeSteer on ProbeRun {
   }
 
   void _personStopWalk() {
+    _personReleaseWalkKeys();
+    person.walkTo = null;
+  }
+
+  void _personReleaseWalkKeys() {
     final p = person;
     for (final k in p.walkKeys) {
       s.controls.keysDown.remove(k);
       s.post(InputEvent(k, 1));
     }
-    p
-      ..walkKeys.clear()
-      ..walkTo = null;
+    p.walkKeys.clear();
   }
 }
