@@ -84,7 +84,7 @@ class RenderHost {
       );
     }
     // Our renderer's pulled passes (the own-renderer design, R0) over the
-    // slice's fresh cooked cache, or MCSM_PULLED's (`off`: none).
+    // slice's fresh cooked cache, or MCSM_PULLED's directory.
     if (kDebugMode) {
       // A debug build runs on Flutter's own engine, without prismarine's
       // patches, which cannot parse the pulled programs' bundles (it stops

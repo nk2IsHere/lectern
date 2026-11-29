@@ -171,8 +171,8 @@ name is a season's.
   a StateError, which a debug build (Flutter's own engine, no pulled bundles) meets for every S1 mesh, so a debug build
   draws no S1 meshes. The cook compiles S1's mesh stages in pulled form only (`ttMeshStage`; the plain bundle holds the
   14 full-screen programs, the 36 mesh stages none), and the nine S1 episodes were cooked again with it, their pulled
-  programs byte-identical. `MCSM_PULLED=off` stays: it is prismarine's switch, and S2 still has a records form for
-  every pass, so it stays a diagnostic there; under it S1 draws no meshes.
+  programs byte-identical. `MCSM_PULLED=off` went too (2026-11-29, the owner; prismarine 03f7b16): no value turns the
+  pulled passes off, and one naming no folder fails loudly.
 - The cooks drop the programs our set replaced: S1's (`TtText*`, `TtParticle*`, `TtUpscaleFragment`,
   `TtPostColorFragment`, `TtDofPrepareFragment`, `TtSmaaEdgesFragment`) went from its cook with D2 and F1; S2's
   slices still carry `mcsm/upscale_rows` and `mcsm/upscale_columns`, unread, until its next remake.
