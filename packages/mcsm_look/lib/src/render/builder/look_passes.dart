@@ -37,6 +37,7 @@ import '../../text/text2_params.dart';
 import '../../text/text_layout.dart';
 import '../constant_block.dart' show RenderPrefs;
 import '../frame_source.dart';
+import '../msvc_sort.dart';
 import '../shader_index.dart';
 import '../texture_file.dart';
 import 'agent_reads.dart';
@@ -591,6 +592,11 @@ class LookPasses extends PassSet {
     // The occlusion pass draws the opaque depth prepass (into `depth`, which
     // the main pass leaves for the glow mask).
     final prepass = shadows.any((p) => p.name == 'occlusion');
+    // The alpha list sorted as both seasons' render lists are
+    // (msvc_sort.dart, as S2's mesh_order.dart sorts): equal keys end in the
+    // order MSVC's std::sort leaves them. [EXE 0x67a990] [INF GameApp.exe's
+    // STL sorts as Minecraft2.exe's]
+    msvcSort(translucent, _alphaLess);
     final main = _pass(
       label,
       [
@@ -606,9 +612,8 @@ class LookPasses extends PassSet {
       [
         ...draws,
         // Back to front by the look's sort key (Render Layer, then the
-        // agent's view depth, then the set).
-        for (final (_, d) in translucent..sort((a, b) => a.$1.compareTo(b.$1)))
-          d,
+        // agent's view depth, then the set), sorted above.
+        for (final (_, d) in translucent) d,
         ...particles,
       ],
     );
@@ -972,3 +977,6 @@ final class _JointState {
   /// The palette's JointInfo role, named once.
   FrameRole? role;
 }
+
+/// The alpha list's order: the lower sort key first.
+bool _alphaLess((double, DrawPlan) a, (double, DrawPlan) b) => a.$1 < b.$1;

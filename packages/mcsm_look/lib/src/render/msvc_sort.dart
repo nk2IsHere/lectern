@@ -2,7 +2,9 @@
 /// compare equal end in the exe's order: insertion sort up to 32
 /// elements, else quicksort around Tukey's ninther (median of three below
 /// 41 elements), falling back to heap sort after 1.5 log2 n levels
-/// (formats/s2/lighting.md "The frame's light list"). [less] is the
+/// (formats/s2/lighting.md "The frame's light list"). Both seasons' render
+/// lists sort with it: S2's by mesh_order.dart's keys, S1's alpha list by
+/// its look's (GameApp.exe is an MSVC build too [INF]). [less] is the
 /// predicate (`less(a, b)`: a goes before b).
 void msvcSort<T>(List<T> list, bool Function(T a, T b) less) =>
     _sort(list, 0, list.length, list.length, less);
