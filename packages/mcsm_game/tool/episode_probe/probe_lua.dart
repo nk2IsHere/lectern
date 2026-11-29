@@ -276,19 +276,44 @@ local function pick(key)
 end
 MCSM_DB = "running"
 local function body()
-  -- Wrong blocks first: the remove tool, the block's top aimed at.
-  for k, b in pairs(blocks) do
-    local key = b.inventoryItem and b.inventoryItem.key
-    if b.coord.y > 0 and key ~= want[k] then
-      if not pick("Inventory - Remove Block") then MCSM_DB = "fail: no remove tool" return end
-      aim(AgentGetWorldPos(b) + Vector(0, 0.45, 0))
-      if CursorGetAgent() ~= b then MCSM_DB = "fail: aim at " .. k return end
-      Build_OnCursorMove()
-      onSelect({})
-      blocks[k] = nil
-      WaitForNextFrame()
-      WaitForNextFrame()
+  -- Wrong blocks first: the remove tool, the highest first, each aimed at
+  -- on a face turned to the camera that the cursor finds it by (one under
+  -- another block waits for a later pass; Ep205's control center has one
+  -- under the block above it).
+  local function reach(b)
+    local cp = AgentGetWorldPos(cam)
+    for _, f in ipairs({{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}}) do
+      local w = AgentGetWorldPos(b) + Vector(f[1] * 0.45, f[2] * 0.45, f[3] * 0.45)
+      local e = cp - w
+      if f[1] * e.x + f[2] * e.y + f[3] * e.z > 0 then
+        aim(w)
+        if CursorGetAgent() == b then return true end
+      end
     end
+    return false
+  end
+  local removed = true
+  while removed do
+    removed = false
+    local wrong = {}
+    for k, b in pairs(blocks) do
+      local key = b.inventoryItem and b.inventoryItem.key
+      if b.coord.y > 0 and key ~= want[k] then wrong[#wrong + 1] = k end
+    end
+    table.sort(wrong, function(a, c) return blocks[a].coord.y > blocks[c].coord.y end)
+    for _, k in ipairs(wrong) do
+      local b = blocks[k]
+      if not pick("Inventory - Remove Block") then MCSM_DB = "fail: no remove tool" return end
+      if reach(b) then
+        Build_OnCursorMove()
+        onSelect({})
+        blocks[k] = nil
+        removed = true
+        WaitForNextFrame()
+        WaitForNextFrame()
+      end
+    end
+    if not removed and #wrong > 0 then MCSM_DB = "fail: aim at " .. wrong[1] return end
   end
   -- Then each missing block, when the inventory holds them all (else the
   -- items are got first: Ride A's trade with Petra wants the eleven lime
