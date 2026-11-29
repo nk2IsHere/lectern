@@ -11,6 +11,7 @@ the shipped bytecode, the converted scenes and props and our runtime's code, all
 | file | content |
 |---|---|
 | [modules-s1.md](modules-s1.md), [modules-s2.md](modules-s2.md) | every UI module: lines, globals and locals, wrap class, screen, step, entry points with their caller count, input maps, engine names our runtime does not bind |
+| [functions-s1.md](functions-s1.md), [functions-s2.md](functions-s2.md) | per module of a screen: its UI agents, scenes and chores, text ids, input map functions, registered callbacks, and per function its callers and its presentation, logic, input and wait calls |
 | [scenes.md](scenes.md) | every `ui_*` scene: episodes that hold it, screen, step, the Lua and data that mention it, agents, textures, fonts |
 | `scan.py` | the module index: functions, their engine calls, scenes, chores and callers across the season's scripts, flows, dialogs, chores, props and scenes |
 | `scenes.py` | the `ui_*` scenes of each episode and the Lua and data strings that mention them |
@@ -248,7 +249,13 @@ The table is [scenes.md](scenes.md). Notes:
 
 - Scenes no Lua mentions: S1 `ui_titleCard`, `ui_previouslyOn`, `ui_keyArt`, `ui_investigation` (the scene agent
   only); S2 `ui_locationCard`, `ui_letterbox`, `ui_creditsOpening`, `ui_choreTrackerDev`. They come in with the
-  episode's boot. A run is needed to see which of them the game opens (see "Not determined").
+  episode's boot. No chore, dialog or flow of either season mentions the agents of `ui_titleCard` (S1),
+  `ui_locationCard`, `ui_letterbox` or `ui_investigation`, and no data calls S2's `TitleCard_Show`: these look unused
+  in the shipped episodes. A run settles it (see "Not determined").
+- Cutscene chores of 3D scenes drive some presentation scenes' agents directly: S2's previously on
+  (`env_previouslyOn_cs_previouslyOn_1` in Ep201 and Ep203 to Ep205 animates `ui_previouslyOn_*`, added by
+  `PreviouslyOn.lua` at load) and S1's key art chores (`ui_keyArt_show`). No Lua function stands between them and the
+  screen, so their screens need the headless scene and a binding on its agents, or a chore observer.
 - `NextTimeOnMC201` adds `ui_nextTimeOnOverlay.scene`, which no install file holds.
 - The key art is a 3D scene (`adv_keyArt101`, `adv_keyArt201`) that the main menu shows behind its UI; `ui_keyArt` is
   its UI layer. The main menu's backdrop can stay a 3D scene drawn by our renderer.

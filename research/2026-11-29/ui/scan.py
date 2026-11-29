@@ -207,6 +207,9 @@ def analyse_module(name, text, engine, local_names):
         "scenes": sorted(scenes),
         "chores": sorted(chores),
         "uiNames": sorted(agents),
+        # Localised text ids and dialog node names: lower camel words joined by underscores.
+        "textIds": sorted(o for o in other if re.fullmatch(r"[a-z][A-Za-z0-9]*_[A-Za-z0-9_]+", o)
+                          and not re.match(r"(adv|env|obj|sk|cam|logic|audio|module|material)_", o)),
         "engine": engine_all,
         "presentationEngine": sorted(c for c in engine_all if PRESENTATION.match(c)),
         "localsWithPresentation": hidden,
