@@ -1,6 +1,9 @@
 # mcsm as a prismarine project: the plan
 
-Status: plan, decisions taken with the owner (2026-11-24). The coordinator does the work itself, without agents.
+Status: done (2026-11-29). Track A landed on 2026-11-24, track C on 2026-11-25 (the [one game folder](2026-11-25-game-tree.md)),
+track B on 2026-11-29 (the [one builder](2026-11-24-one-builder.md)) and track D on 2026-11-29, when a fresh Linux
+computer made S1 from the installs file for file as the Mac's. The corpus after the last landing: 32 runs the same
+(main e9833020). The decisions were taken with the owner (2026-11-24); the coordinator did the work itself.
 
 The work has four tracks: the toolkit, the renderer merge with S1's cook, the slices merge with dedup, and the player as
 a prismarine app. Each track ends in a state that lands through the gates on its own. The corpus runs once, after the

@@ -1,6 +1,6 @@
 ---
 name: goals
-description: Open goals for mcsm — prismarine (the generic toolkit and engine, first after the episodes, after a pause for design), production after it (the slice merge, a launcher and common UI, streamed assets at cuts and scene swaps), the slice clean-up (branch tables, audio pools, the whole renderer merge), the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons, smooth transitions, another perf run, the editor
+description: Open goals for mcsm — production next (a launcher and common UI, streamed assets at cuts and scene swaps, audio pools, one slice for the whole game), the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons (runtime and data; the renderer is one), another perf run, the editor
 type: project
 ---
 
@@ -43,25 +43,16 @@ What is in flight right now is in [state.md](state.md).
 
 - After the shadow and glow landings of 2026-10-31, run a fresh per-scene measurement against the 60 fps goal on a quiet machine, then fix structural causes in the heavy scenes, frames byte-identical.
 
-## Prismarine, first after the episodes
+## Production, next
 
-- Once every episode plays free of known issues, before anything else that waits for that point (owner, 2026-11-21): the generic parts of our Flutter work and engine, those not specific to Minecraft: Story Mode, move into their own repository, prismarine (`~/prismarine`), our game toolkit and engine.
-- What moves is decided case by case; mcsm keeps what is specific to this game and builds on prismarine.
-- Work pauses before it starts (owner, 2026-11-22): prismarine is mostly design and decisions taken with the owner, so it begins as a conversation, not as agent work.
-
-## Production, after prismarine
-
-- After prismarine (owner, 2026-11-22), everything is made production grade:
-  - the slice clean-up and the one slice for the whole game (below);
+- prismarine, the toolkit of the game's generic parts, is done (2026-11-29: the [plan](../superpowers/specs/2026-11-24-prismarine-project-plan.md)). Next everything is made production grade (owner, 2026-11-22):
+  - the audio pools and the one slice for the whole game (below);
   - a launcher and one common UI for the whole game, both seasons, plus prismarine's own UI for the debug tools;
   - cut and scene swaps without hitches, with assets streamed in ahead of the cuts and scenes that need them rather than loaded in the switch's hold.
 
-## Slice clean-up and restructure, before the merge
+## Audio pools, before the slice merge
 
-- Before the slices are merged into one (owner, 2026-11-21): clean up and restructure what a slice holds and where, decided case by case; the measures are consistency and the player's experience (UX).
-- Branch tables for every episode, S1's included: the slicer makes each episode's static table (its choices, the keys they set, the conditionals that read them and the variants each case plays; [branches](../formats/port/branches.md)) as a cooked output beside the slice, and the episode check adds the runs' coverage to it, as it does by hand today.
-- Audio pools: a slice's sounds cooked into pools, so a scene's audio loads in a few large reads.
-- One renderer, merged entirely (owner, 2026-11-21): first a survey of every difference between S1's and S2's rendering paths, then the two renderers merged in their entirety, so both seasons draw through one path; S1's cooked pools and texture arrays come with it (S1 slices cook only their programs today, its draws reading the glTF meshes and PNG textures as they are, [pipeline](../areas/pipeline.md)).
+- A slice's sounds cooked into pools, so a scene's audio loads in a few large reads. The rest of the slice clean-up is done: branch tables beside every episode, S1's included (`cooked/branches.json`), and one renderer for both seasons (2026-11-29, the [one builder](../superpowers/specs/2026-11-24-one-builder.md)).
 
 ## One slice for the whole game
 
@@ -76,7 +67,7 @@ What is in flight right now is in [state.md](state.md).
 
 ## One engine for both seasons
 
-- After S1 and S2 are both playable, unify them: one runtime, one renderer and one handling path. The renderer merge (owner, 2026-11-08): S1's flutter_scene look and S2's exe-pass renderer become one, so both seasons run and are edited in one maintainable way; it is done entirely in the slice clean-up, before the slices merge (above).
+- After S1 and S2 are both playable, unify them: one runtime and one handling path. The renderer is one since 2026-11-29: both seasons draw through one builder, our own programs and one pulled path.
 - S1's data, its UI included, is converted to S2's formats where they differ, not the other way round.
 
 ## Smooth transitions (a mod)
