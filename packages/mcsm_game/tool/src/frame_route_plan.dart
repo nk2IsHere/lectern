@@ -199,10 +199,14 @@ void frameRoutePlan(List<String> args) {
   String? lastShown;
   // --list-ahead=<scene>: before the first frame, <scene> listed as a
   // prediction lists it (FramePlanMaker.warmNext ahead of its open, the
-  // slice's agents) in steps of --list-budget ms (default 2): each step
-  // over twice its budget printed, with the agent it ended on.
+  // slice's agents) in steps of --list-budget ms (default 2), the rigs'
+  // material props read first as the player has them: each step over
+  // twice its budget printed, with the agent it ended on.
   if (_opt(args, 'list-ahead') case final ahead?) {
     final budget = double.tryParse(_opt(args, 'list-budget') ?? '') ?? 2;
+    // The player reads the rigs' material props on an isolate at its start
+    // (SliceAssets.warmRigs), long before it lists a scene ahead.
+    builder.assets.readRigs();
     final w = builder.warmScene(
       SliceFrameSource(g.runtime.slice, ahead, prefs: () => source.prefs),
       own: true,

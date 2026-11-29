@@ -637,6 +637,11 @@ class SliceAssets {
     ).then((r) => _rigs ??= r, onError: (Object _) => null);
   }
 
+  /// Reads the rigs' embedded material props here and now, as [warmRigs]
+  /// has them read by the time a player lists a scene ahead: a headless
+  /// listing's timing then leaves their read out.
+  void readRigs() => _rigs ??= _scanRigs(dir);
+
   static Map<String, Map> _scanRigs(String dir) {
     final out = <String, Map>{};
     for (final f in sliceListing(dir, 'rigs').whereType<File>()) {
