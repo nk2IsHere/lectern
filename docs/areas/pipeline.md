@@ -115,6 +115,7 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 
 ## Open items
 
+- `mcsm game update` takes any commit that touches the slicer's code paths (`game_remake.dart`) as a change, a comment included: 6da85fa4 shortened a comment of the cull shader's Dart source and made all 15 episodes stale, and `prismarine run` began to make them again (2026-11-29; marked current instead). Staleness by the sources without comments, or by a cook's outputs, would leave such commits out.
 - S2 readers: `.probe` (TetrahedralMeshData); the slicer leaves S2's `.probe` files as failed assets (`probe: not MSV5`).
 - S1 ships preload packages too; its slices don't follow them, since that would move every live S1 slice; doing so is a reslice of its own.
 - Which UI and logic scenes S2's Lua adds to the treasure room (`--add-scenes`, as the S1 treehouse slice has) is S2c's to trace.
