@@ -18,48 +18,80 @@ void _choice(UiModel m) {
   for (var i = 0; i < 4; i++) {
     final item = 'ui_dialog_mouse${i + 1}';
     final x = i.isEven ? -2.5 : 2.53, y = i < 2 ? -2.46 : -3.25;
-    for (final (k, v) in [
-      ('x', x),
-      ('y', y),
-      ('bx', x),
-      ('by', y),
-      ('w', 4.7),
-      ('h', 0.7),
-      ('alpha', 1.0),
-      ('color', 0xFFFFFFFF.toDouble()),
-      ('textScale', 0.95),
-      ('width', 4.5),
-      ('align', 2.0),
-      ('valign', 2.0),
-    ]) {
-      m.set('dialog', item, k, v);
-    }
-    m
-      ..set('dialog', item, 'visible', true)
-      ..set('dialog', item, 'rollover', i == 1)
-      ..set('dialog', item, 'text', texts[i]);
+    _item(m, 'dialog', item, {
+      'x': x,
+      'y': y,
+      'bx': x,
+      'by': y,
+      'w': 4.7,
+      'h': 0.7,
+      'alpha': 1.0,
+      'color': 0xFFFFFFFF,
+      'textScale': 0.95,
+      'width': 4.5,
+      'align': 2.0,
+      'valign': 2.0,
+      'visible': true,
+      'rollover': i == 1,
+      'text': texts[i],
+    });
   }
-  for (final (k, v) in [
-    ('x', -0.06),
-    ('y', -4.75 + 0.8),
-    ('bx', -0.06),
-    ('by', -4.75 + 0.8),
-    ('w', 8.5),
-    ('h', 0.3),
-    ('alpha', 1.0),
-  ]) {
-    m.set('dialog', 'ui_dialog_timerBackground', k, v);
-  }
+  _item(m, 'dialog', 'ui_dialog_timerBackground', {
+    'x': -0.06,
+    'y': -4.75 + 0.8,
+    'bx': -0.06,
+    'by': -4.75 + 0.8,
+    'w': 8.5,
+    'h': 0.3,
+    'alpha': 1.0,
+    'visible': true,
+  });
   m
-    ..set('dialog', 'ui_dialog_timerBackground', 'visible', true)
     ..set('dialog', 'ui_dialog_timer', 'playing', true)
     ..set('dialog', 'ui_dialog_timer', 'time', 1.0)
     ..set('dialog', 'ui_dialog_timer', 'length', 4.0);
 }
 
-/// Sets [item] of [screen] from [values].
+/// The UI scenes' view: 10.795 units high, 16:9.
+const _h = 10.795, _w = _h * 16 / 9;
+
+/// Sets [item] of [screen] from [values] given in UI units, y up and 0 at
+/// the screen's centre, as an agent binding gives them: its place in shares
+/// of the view, its unit's view height, its box about its place.
 void _item(UiModel m, String screen, String item, Map<String, Object> values) {
-  for (final MapEntry(:key, :value) in values.entries) {
+  double d(String k) => (values[k]! as num).toDouble();
+  final x = values.containsKey('x')
+      ? d('x')
+      : (values.containsKey('bx') ? d('bx') : 0.0);
+  final y = values.containsKey('y')
+      ? d('y')
+      : (values.containsKey('by') ? d('by') : 0.0);
+  final out = <String, Object>{
+    for (final MapEntry(:key, :value) in values.entries)
+      switch (key) {
+        'visible' => 'shown',
+        'color' => 'textColor',
+        _ => key,
+      }: value,
+  };
+  for (final k in ['x', 'y', 'bx', 'by', 'w', 'h']) {
+    out.remove(k);
+  }
+  out
+    ..['x'] = 0.5 + x / _w
+    ..['y'] = 0.5 - y / _h
+    ..['sx'] = 1 / _h
+    ..['sy'] = 1 / _h;
+  if (values.containsKey('w')) {
+    final cx = (values.containsKey('bx') ? d('bx') : x) - x;
+    final cy = (values.containsKey('by') ? d('by') : y) - y;
+    out
+      ..['bx0'] = cx - d('w') / 2
+      ..['bx1'] = cx + d('w') / 2
+      ..['by0'] = cy - d('h') / 2
+      ..['by1'] = cy + d('h') / 2;
+  }
+  for (final MapEntry(:key, :value) in out.entries) {
     m.set(screen, item, key, value is int ? value.toDouble() : value);
   }
 }
@@ -111,7 +143,7 @@ void main() {
 
     // A hidden button and a stopped timer draw nothing.
     model
-      ..set('dialog', 'ui_dialog_mouse4', 'visible', false)
+      ..set('dialog', 'ui_dialog_mouse4', 'shown', false)
       ..set('dialog', 'ui_dialog_timer', 'playing', false);
     ui.apply(model.takeDelta()!);
     await tester.pump();
@@ -120,14 +152,15 @@ void main() {
   });
 
   testWidgets('a subtitle shows the revealed part of its line', (tester) async {
-    final model = UiModel()
-      ..open('subtitle')
-      ..set('subtitle', 'ui_subtitle_text', 'visible', true)
-      ..set('subtitle', 'ui_subtitle_text', 'text', 'It’s all fair game.')
-      ..set('subtitle', 'ui_subtitle_text', 'reveal', 0.25)
-      ..set('subtitle', 'ui_subtitle_text', 'speed', 2.0)
-      ..set('subtitle', 'ui_subtitle_text', 'y', -5.35)
-      ..set('subtitle', 'ui_subtitle_text', 'width', 15.0);
+    final model = UiModel()..open('subtitle');
+    _item(model, 'subtitle', 'ui_subtitle_text', {
+      'visible': true,
+      'text': 'It’s all fair game.',
+      'reveal': 0.25,
+      'speed': 2.0,
+      'y': -5.35,
+      'width': 15.0,
+    });
     final ui = UiReplica()..apply(model.takeDelta()!);
     await shoot(tester, UiKit.empty(), 'subtitle', _layer(ui, UiKit.empty()));
     final t = tester.widget<UiText>(find.byType(UiText));

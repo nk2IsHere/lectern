@@ -76,7 +76,6 @@ class SceneScreenPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = screen;
     if (!s.open) return;
-    if (s.items['scene']?.values['shown'] != true) return;
     _drawn.clear();
     var order = 0;
     for (final MapEntry(:key, :value) in s.items.entries) {

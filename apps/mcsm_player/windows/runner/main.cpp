@@ -94,7 +94,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // scripts unless --background=off. The window never activates or takes
   // focus (so the game's pointer warps never fire) and sits small in the
   // work area's bottom-right corner; --window=WxH sets its size (default
-  // 480x270).
+  // 480x270; with --shot-at 1920x1080, the screenshot's full size).
   const bool env_background = EnvVar(L"MCSM_BACKGROUND") == L"1";
   const bool background =
       ArgValue(command_line_arguments, "--capture=") != nullptr ||
@@ -103,7 +103,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (background) {
-    unsigned w = 480, h = 270;
+    const bool shot = ArgValue(command_line_arguments, "--shot-at=") != nullptr;
+    unsigned w = shot ? 1920 : 480, h = shot ? 1080 : 270;
     if (const char* s = ArgValue(command_line_arguments, "--window=")) {
       unsigned sw = 0, sh = 0;
       if (sscanf_s(s, "%ux%u", &sw, &sh) == 2 && sw > 0 && sh > 0) {

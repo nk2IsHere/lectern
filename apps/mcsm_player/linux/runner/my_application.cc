@@ -133,8 +133,11 @@ static void my_application_activate(GApplication* application) {
   const bool background = is_background(self->dart_entrypoint_arguments);
   g_unattended = background;
   if (background) {
-    // --window=WxH: an unattended run at a play size (default 480x270).
-    int w = 480, h = 270;
+    // --window=WxH: an unattended run at a play size (default 480x270; with
+    // --shot-at 1920x1080, the screenshot's full size).
+    const bool shot =
+        arg_value(self->dart_entrypoint_arguments, "--shot-at=") != nullptr;
+    int w = shot ? 1920 : 480, h = shot ? 1080 : 270;
     const char* size = arg_value(self->dart_entrypoint_arguments, "--window=");
     if (size != nullptr) {
       int sw = 0, sh = 0;

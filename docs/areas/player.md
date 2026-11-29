@@ -89,7 +89,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - Without `--slice` a recorded route plays on the slice its header names, an old layout's path found in the game folder (`resolveSlice`); before, it played on Ep101 and none of the route happened.
 - `--route=<route.jsonl> --start-at=t:<s>|chore:<name>|line:<id>|scene:<name>` fast-forwards (about 8× real time, from the latest snapshot when there is one), then plays the route's own frames until it ends and the window's input takes over.
 - While a route replays in real time, the game's device is the route's recorded window and the renderer draws at that window's screen (the draw answer's `routeScreenWidth`/`Height`), scaled into whatever window the replay runs in: a replay goes through the recorded run's render-size changes (the F1 panel docking and undocking, window resizes) at their frames, as a bug that needs a resize needs. Captures keep their `--size`.
-- `--dump-at=<t>` writes an F12-like dump at the frame that reaches t; `--shot-at=<t>` writes the F12 dump itself, with its screenshot of the 3D view and the UI layer; `--until=<s>` stops.
+- `--dump-at=<t>` writes an F12-like dump at the frame that reaches t; `--shot-at=<t>` writes the F12 dump itself, with its screenshot of the 3D view and the UI layer (an unattended run takes a 1920 × 1080 window for it unless `--window` gives one); `--until=<s>` stops.
 
 ### Debug tools
 

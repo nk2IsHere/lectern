@@ -4,45 +4,22 @@
 -- here (mods/ui, the Flutter UI design's PrismUI table).
 local PrismUI = ...
 
--- One drawn agent of a screen: whether it draws, its place, size, roll and alpha, its mesh and draw order, and the
--- texture each of its listed texture instances draws with now, and its colour.
-local function Agent(screen, name, ...)
-  PrismUI.Bind(screen, name, "shown", "shown", name)
-  PrismUI.Bind(screen, name, "x", "place", name, nil, 1)
-  PrismUI.Bind(screen, name, "y", "place", name, nil, 2)
-  PrismUI.Bind(screen, name, "sx", "place", name, nil, 3)
-  PrismUI.Bind(screen, name, "sy", "place", name, nil, 4)
-  PrismUI.Bind(screen, name, "roll", "place", name, nil, 5)
-  PrismUI.Bind(screen, name, "alpha", "place", name, nil, 6)
-  PrismUI.Bind(screen, name, "mesh", "prop", name, "D3D Mesh")
-  PrismUI.Bind(screen, name, "layer", "prop", name, "Render Layer")
-  PrismUI.Bind(screen, name, "tint", "color", name, "Render Diffuse Color")
-  for i = 1, select("#", ...) do
-    local texture = select(i, ...)
-    PrismUI.Bind(screen, name, "tex." .. texture, "texture", name, texture)
-  end
-end
-
--- One text agent: its text, scale, font and colour as well.
-local function Text(screen, name, ...)
-  Agent(screen, name, ...)
-  PrismUI.Bind(screen, name, "text", "text", name)
-  PrismUI.Bind(screen, name, "textScale", "prop", name, "Text Scale")
-  PrismUI.Bind(screen, name, "font", "prop", name, "Text Font")
-  PrismUI.Bind(screen, name, "textColor", "color", name, "Text Color")
+-- One drawn agent of a screen, read whole: whether it draws, its place, size, roll and alpha, its mesh, draw order and
+-- colours, the textures its texture instances draw now and, for a text agent, its text and Text keys.
+local function Agent(screen, name)
+  PrismUI.Bind(screen, name, "", "agent", name)
 end
 
 PrismUI.Replace("ui_crafting.scene")
 PrismUI.Open("crafting")
-PrismUI.Bind("crafting", "scene", "shown", "scene", "ui_crafting.scene")
 PrismUI.Set("crafting", "scene", "season", "s1")
-Text("crafting", "ui_main_legendCrafting")
-Text("crafting", "ui_crafting_cursor", "ui_crafting_cursor", "ui_inventory_numberBackground")
-Agent("crafting", "ui_crafting_recipe", "ui_crafting_recipeBackground", "ui_crafting_recipeHolder1", "ui_crafting_recipeHolder2", "ui_crafting_recipeHolder3", "ui_crafting_recipeHolder4", "ui_crafting_recipeHolder5", "ui_crafting_recipeHolder6", "ui_crafting_recipeHolder7", "ui_crafting_recipeHolder8", "ui_crafting_recipeHolder9")
-Agent("crafting", "ui_crafting_recipeArrow_right", "ui_crafting_recipeArrow")
-Agent("crafting", "ui_crafting_recipeArrow_left", "ui_crafting_recipeArrow")
-Text("crafting", "ui_crafting_recipeHeader")
-Text("crafting", "ui_crafting_recipeButton", "ui_crafting_recipeButton")
-Text("crafting", "ui_crafting_recipeArrowTouchLeft", "ui_crafting_recipeArrowTouchLeft")
-Text("crafting", "ui_crafting_recipeArrowTouchRight", "ui_crafting_recipeArrowTouchRight")
-Text("crafting", "ui_crafting_promptConfirm", "ui_crafting_promptConfirm_touch", "ui_crafting_promptConfirm", "ui_crafting_promptIcon")
+Agent("crafting", "ui_main_legendCrafting")
+Agent("crafting", "ui_crafting_cursor")
+Agent("crafting", "ui_crafting_recipe")
+Agent("crafting", "ui_crafting_recipeArrow_right")
+Agent("crafting", "ui_crafting_recipeArrow_left")
+Agent("crafting", "ui_crafting_recipeHeader")
+Agent("crafting", "ui_crafting_recipeButton")
+Agent("crafting", "ui_crafting_recipeArrowTouchLeft")
+Agent("crafting", "ui_crafting_recipeArrowTouchRight")
+Agent("crafting", "ui_crafting_promptConfirm")

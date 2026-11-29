@@ -49,7 +49,9 @@ void main() {
       withUi.tick();
       // The player reads the bindings with each frame it extracts.
       final m = (withUi.prismUi!..update(withUi)).model;
-      if (m.get('fryingPan', 'scene', 'shown') == true) shownTicks++;
+      if (m.get('fryingPan', 'ui_fryingPan_fillBackground', 'shown') == true) {
+        shownTicks++;
+      }
       text ??= m.get('fryingPan', 'ui_fryingPan_text', 'text') as String?;
       tint ??=
           m.get('fryingPan', 'ui_fryingPan_fillBackground', 'tint') as double?;

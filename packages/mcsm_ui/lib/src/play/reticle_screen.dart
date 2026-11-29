@@ -159,7 +159,7 @@ Widget reticleScreen(UiScreenContext c) {
 /// its alignments.
 Widget _label(UiScreenContext c, BoundAgent t, UiSlice backing) {
   final u = c.units;
-  final at = u.at(t.n('x') + t.n('ox'), t.n('y') + t.n('oy'));
+  final at = t.at + Offset(t.n('ox') * t.unitX, -t.n('oy') * t.unitY);
   final fx = (t.n('align', 2) - 1) / 2;
   final fy = (t.n('valign', 2) - 1) / 2;
   return placeAt(

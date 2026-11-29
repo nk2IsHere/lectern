@@ -79,12 +79,13 @@ void main() {
     final m = g.prismUi!.model;
     expect(m.isOpen('dialog'), isTrue);
     expect(m.get('dialog', 'ui_dialog_mouse4', 'text'), '...');
-    expect(m.get('dialog', 'ui_dialog_mouse2', 'visible'), isTrue);
-    // Button 2 of S2's dialog is at x 2.53 UI units (formats/s2/frame.md).
-    expect(
-      m.get('dialog', 'ui_dialog_mouse2', 'bx')! as double,
-      closeTo(2.53, 0.005),
-    );
+    expect(m.get('dialog', 'ui_dialog_mouse2', 'shown'), isTrue);
+    // Button 2 of S2's dialog is at x 2.53 UI units (formats/s2/frame.md),
+    // in a view 10.795 units high.
+    double v(String key) => m.get('dialog', 'ui_dialog_mouse2', key)! as double;
+    final aspect = g.display.renderWidth / g.display.renderHeight;
+    final box = v('x') + (v('bx0') + v('bx1')) / 2 * v('sx') / aspect;
+    expect((box - 0.5) * aspect * 10.795, closeTo(2.53, 0.01));
     expect(m.get('dialog', 'ui_dialog_timer', 'length'), 4.0);
     expect(m.replaced, contains('ui_dialog.scene'));
     play(g, replay, 40);
@@ -103,7 +104,7 @@ void main() {
     play(b, replayB, 33);
     final ma = a.prismUi!.model, mb = b.prismUi!.model;
     for (var i = 1; i <= 4; i++) {
-      for (final key in ['visible', 'text', 'bx', 'by', 'alpha']) {
+      for (final key in ['shown', 'text', 'x', 'y', 'alpha']) {
         expect(
           mb.get('dialog', 'ui_dialog_mouse$i', key),
           ma.get('dialog', 'ui_dialog_mouse$i', key),
@@ -147,6 +148,6 @@ void main() {
     ];
     print('pause menu: $kinds $labels');
     expect(labels, everyElement(isA<String>()));
-    expect(m.get('pause', 'ui_menuPause_background', 'visible'), isTrue);
+    expect(m.get('pause', 'ui_menuPause_background', 'shown'), isTrue);
   }, skip: skip);
 }

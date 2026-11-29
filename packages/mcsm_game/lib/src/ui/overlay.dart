@@ -160,8 +160,11 @@ OverlayModel overlayOf(GameSession s) {
       a.alive && s.propsOf(a).get(_visible)?.value != false;
   final texts = <OverlayText>[];
   final marks = <OverlayMark>[];
+  // The scenes that a UI mod's screens draw in their place.
+  final replaced = s.prismUi?.model.replaced ?? const <String>{};
   for (final sc in s.scenes.active) {
     if (sc.hidden || !sc.name.toLowerCase().startsWith('ui_')) continue;
+    if (replaced.contains(sc.nameLower)) continue;
     final cam = sc.camera;
     if (cam == null) continue;
     ({double left, double top, double right, double bottom})? boxOf(

@@ -26,12 +26,6 @@ bool agentShown(GameSession s, GameAgent a) =>
     !a.scene.hidden &&
     s.propsOf(a).get(_visible)?.value != false;
 
-/// Whether the scene [name] is active and the game does not hide it.
-bool sceneShown(GameSession s, String name) {
-  final sc = s.scenes.scene(name);
-  return sc != null && sc.active && !sc.hidden;
-}
-
 /// The camera that [scene] draws with, without the dead-camera clean-up
 /// that [GameScene.camera] makes.
 GameAgent? peekCamera(GameScene scene) {
@@ -71,6 +65,7 @@ final class _Place {
   int frame = -1;
   double clock = double.nan;
   bool drawn = false;
+  // alloc: an agent's kept place, made at its first read
   final values = Float64List(6);
 }
 

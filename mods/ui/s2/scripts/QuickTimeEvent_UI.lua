@@ -9,21 +9,10 @@ local kScene = "ui_quicktimeEvent.scene"
 
 PrismUI.Replace(kScene)
 PrismUI.Open(kScreen)
-PrismUI.Bind(kScreen, "scene", "shown", "scene", kScene)
 
--- One drawn agent: whether it draws, its place, size, roll and alpha on screen, its mesh, its draw order and its
--- "Render Diffuse Color".
+-- One drawn agent, read whole: whether it draws, its place, size, roll and alpha, its mesh, draw order and colours.
 local function Agent(name)
-  PrismUI.Bind(kScreen, name, "shown", "shown", name)
-  PrismUI.Bind(kScreen, name, "x", "place", name, nil, 1)
-  PrismUI.Bind(kScreen, name, "y", "place", name, nil, 2)
-  PrismUI.Bind(kScreen, name, "sx", "place", name, nil, 3)
-  PrismUI.Bind(kScreen, name, "sy", "place", name, nil, 4)
-  PrismUI.Bind(kScreen, name, "roll", "place", name, nil, 5)
-  PrismUI.Bind(kScreen, name, "alpha", "place", name, nil, 6)
-  PrismUI.Bind(kScreen, name, "mesh", "prop", name, "D3D Mesh")
-  PrismUI.Bind(kScreen, name, "layer", "prop", name, "Render Layer")
-  PrismUI.Bind(kScreen, name, "tint", "color", name, "Render Diffuse Color")
+  PrismUI.Bind(kScreen, name, "", "agent", name)
 end
 
 local kDirections = { "Up", "Down", "Left", "Right" }
@@ -49,12 +38,12 @@ Agent("ui_quicktimeEvent_pressReleaseWindow")
 -- The fills that the logic sets by pausing a chore at a share of its length: the struggle's meter and a timed prompt's
 -- ring.
 local kMeter = "ui_quicktimeEvent_struggleMashProgressFill"
-PrismUI.Bind(kScreen, kMeter, "fill1", "share", "ui_quicktimeevent_strugglemashprogressfill.chore")
-PrismUI.Bind(kScreen, kMeter, "fill2", "share", "ui_quicktimeevent_strugglemashprogressfillkeyboard.chore")
-PrismUI.Bind(kScreen, kMeter, "fill3", "share", "ui_quicktimeevent_strugglemashprogressfilltouch.chore")
+PrismUI.Bind(kScreen, kMeter, "fill1", "chore", "ui_quicktimeevent_strugglemashprogressfill.chore")
+PrismUI.Bind(kScreen, kMeter, "fill2", "chore", "ui_quicktimeevent_strugglemashprogressfillkeyboard.chore")
+PrismUI.Bind(kScreen, kMeter, "fill3", "chore", "ui_quicktimeevent_strugglemashprogressfilltouch.chore")
 for i = 1, #kDirections do
   local prompt = "ui_quicktimeEvent_prompt" .. kDirections[i]
   local dir = string.lower(kDirections[i])
-  PrismUI.Bind(kScreen, prompt, "fill1", "share", "ui_quicktimeevent_promptshowtimedkeyboard" .. dir .. ".chore")
-  PrismUI.Bind(kScreen, prompt, "fill2", "share", "ui_quicktimeevent_promptshowtimedfacebutton" .. dir .. ".chore")
+  PrismUI.Bind(kScreen, prompt, "fill1", "chore", "ui_quicktimeevent_promptshowtimedkeyboard" .. dir .. ".chore")
+  PrismUI.Bind(kScreen, prompt, "fill2", "chore", "ui_quicktimeevent_promptshowtimedfacebutton" .. dir .. ".chore")
 end

@@ -15,7 +15,6 @@ import '../lua/lua_text.dart';
 import '../lua/objects.dart' show symbolOfLua;
 import '../session/session.dart';
 import 'ui_agent_binding.dart';
-import 'ui_place.dart';
 import 'ui_scene_mirror.dart';
 
 /// What a binding reads each frame.
@@ -33,38 +32,15 @@ enum UiBindKind {
   /// A chore controller's time as a share of its length, 0 to 1.
   progress,
 
-  /// An agent whole: its visibility, place, box, look and text under the
-  /// keys of [UiAgentBinding].
+  /// An agent whole by its name, under the keys of [UiAgentReader].
   agent,
 
-  /// A chore by its name: whether it plays, its time and length
-  /// ([UiChoreBinding]).
+  /// A chore by its name: whether it plays, its time and length, or with a
+  /// key the share of its length it has played ([UiChoreBinding]).
   chore,
 
-  /// Whether the agent draws: [agentShown].
-  shown,
-
-  /// The agent's place on screen: [agentPlace], `component` 1 to 6.
-  place,
-
-  /// Whether the scene is active and not hidden: [sceneShown].
-  scene,
-
-  /// The share of its length that the newest playing chore of a file has
-  /// played: [choreProgress].
-  share,
-
-  /// An agent's colour property `prop` (r, g, b, a from 0 to 1) as
-  /// 0xAARRGGBB in a number.
-  color,
-
-  /// The texture that an agent's texture instance `prop` draws with now
-  /// (a stem), or '' while the game hides it: the Shader* calls' and the
-  /// chores' swaps.
-  texture,
-
-  /// Every agent of a scene, each as an item of its own under the keys of
-  /// [UiSceneMirror].
+  /// Every agent of a scene that draws, each as an item of its own under
+  /// the keys of [UiAgentReader] ([UiSceneMirror]).
   mirror,
 }
 
@@ -85,7 +61,7 @@ final class UiBinding {
          // alloc: a binding's reader, made when a mod file loads
          UiBindKind.agent => UiAgentBinding(agent),
          // alloc: a binding's reader, made when a mod file loads
-         UiBindKind.chore => UiChoreBinding(agent),
+         UiBindKind.chore => UiChoreBinding(agent, key),
          // alloc: a binding's reader, made when a mod file loads
          UiBindKind.mirror => UiSceneMirror(agent),
          _ => null,
@@ -180,31 +156,6 @@ final class PrismUiState {
           (b._whole! as UiChoreBinding).read(s, model, b.screen, b.item);
         case UiBindKind.mirror:
           (b._whole! as UiSceneMirror).read(s, model, b.screen);
-        case UiBindKind.share:
-          _number(b, choreProgress(s, b.agent));
-        case UiBindKind.scene:
-          _flag(b, sceneShown(s, b.agent));
-        case UiBindKind.shown:
-          final a = s.scenes.findAgent(b.agent);
-          _flag(b, a != null && agentShown(s, a));
-        case UiBindKind.place:
-          final a = s.scenes.findAgent(b.agent);
-          _number(b, a == null ? double.nan : agentPlace(s, a, b.component));
-        case UiBindKind.color:
-          final a = s.scenes.findAgent(b.agent);
-          _number(
-            b,
-            a == null ? double.nan : _argb(s.propsOf(a).get(b._crc)?.value),
-          );
-        case UiBindKind.texture:
-          final a = s.scenes.findAgent(b.agent);
-          final o = a == null ? null : s.textureOverridesOf(a);
-          final t = o == null
-              ? b.prop
-              : (o.hidden(b.prop) ? '' : o.textureFor(b.prop));
-          if (t == b._raw) continue;
-          b._raw = t;
-          model.set(b.screen, b.item, b.key, t);
         case UiBindKind.text:
           final a = s.scenes.findAgent(b.agent);
           final raw = a == null ? null : s.textOf(a);
@@ -246,23 +197,6 @@ final class PrismUiState {
             model.set(b.screen, b.item, b.key, f);
           }
       }
-    }
-  }
-
-  /// The colour [v] as 0xAARRGGBB, NaN when it is no colour.
-  static double _argb(Object? v) {
-    if (v is! List || v.length < 4) return double.nan;
-    int byte(Object? e) => e is num ? (e * 255).round().clamp(0, 255) : 0;
-    return ((byte(v[3]) << 24) |
-            (byte(v[0]) << 16) |
-            (byte(v[1]) << 8) |
-            byte(v[2]))
-        .toDouble();
-  }
-
-  void _flag(UiBinding b, bool f) {
-    if (model.get(b.screen, b.item, b.key) != f) {
-      model.set(b.screen, b.item, b.key, f);
     }
   }
 

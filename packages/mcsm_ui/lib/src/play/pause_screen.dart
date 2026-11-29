@@ -47,7 +47,7 @@ Widget pauseScreen(UiScreenContext c) {
         final b = BoundAgent(c, 'w${n}_button');
         final l = BoundAgent(c, 'w${n}_label');
         if (!w.shown && !b.shown && !l.shown) continue;
-        if (c.value(b.name, 'w') != null) {
+        if (b.hasBox) {
           final rect = b.box(
             sx: _buttonOverBox.width,
             sy: _buttonOverBox.height,

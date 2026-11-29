@@ -198,8 +198,11 @@ class MainFlutterWindow: NSWindow {
       // After setup (restoration and the nib's own frame would otherwise
       // win).
       // --window=WxH (points): an unattended run at a play size, to profile
-      // what the GPU does at the user's resolution (default 480×270).
-      var size = NSSize(width: 480, height: 270)
+      // what the GPU does at the user's resolution (default 480×270; with
+      // --shot-at 1920×1080, the screenshot's full size).
+      var size =
+        CommandLine.arguments.contains(where: { $0.hasPrefix("--shot-at=") })
+        ? NSSize(width: 1920, height: 1080) : NSSize(width: 480, height: 270)
       if let arg = CommandLine.arguments.first(where: { $0.hasPrefix("--window=") }) {
         let parts = arg.dropFirst("--window=".count).split(separator: "x")
         if parts.count == 2, let w = Double(parts[0]), let h = Double(parts[1]) {

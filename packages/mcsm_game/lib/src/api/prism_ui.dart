@@ -56,8 +56,16 @@ void runModFile(LuaContext ctx, LuaThread? L, LuaTable t, String name) {
   final file = ctx.session.luaHost.modFileOf(name);
   if (file == null || !ui.applied.add(name.toLowerCase())) return;
   final (path, bytes) = file;
+  // A mod file's error is logged and ends the file there. The shipped
+  // module ran before it, and the game goes on as without the mod.
   ui.apart(() {
-    final chunk = ctx.vm.load(bytes, '@${path.split('/').last}');
+    final LuaFunction chunk;
+    try {
+      chunk = ctx.vm.load(bytes, '@${path.split('/').last}');
+    } on LuaError catch (e) {
+      ctx.session.log('ScriptError: ${e.message}');
+      return;
+    }
     if (L == null) {
       try {
         ctx.vm.call(chunk, [t]);
@@ -68,8 +76,10 @@ void runModFile(LuaContext ctx, LuaThread? L, LuaTable t, String name) {
       final top = L.getTop();
       L
         ..push(chunk)
-        ..push(t)
-        ..call(1, 0);
+        ..push(t);
+      if (L.pcall(1, 0, 0) != luaOk) {
+        ctx.session.log('ScriptError: ${L.toStr(-1) ?? 'an error'}');
+      }
       L.setTop(top);
     }
   });
@@ -118,12 +128,6 @@ LuaTable _table(LuaContext ctx, PrismUiState ui) {
       'progress' => UiBindKind.progress,
       'agent' => UiBindKind.agent,
       'chore' => UiBindKind.chore,
-      'shown' => UiBindKind.shown,
-      'place' => UiBindKind.place,
-      'scene' => UiBindKind.scene,
-      'share' => UiBindKind.share,
-      'texture' => UiBindKind.texture,
-      'color' => UiBindKind.color,
       'mirror' => UiBindKind.mirror,
       // alloc: the message of a wrong call
       final k => L.luaError('PrismUI.Bind: no binding kind $k'),

@@ -1,8 +1,9 @@
 // The parts that the screens of play draw from agents of the game's hidden
 // UI scenes, an agent's selection box, picture and text, each where the
-// scene shows the agent. An agent binding of PrismUI (UiAgentBinding in
-// mcsm_game) gives each agent's keys under the agent's own name. Places and
-// sizes are in UI units with y up and 0 at the screen's centre.
+// scene shows the agent. An agent binding of PrismUI (UiAgentReader in
+// mcsm_game) gives each agent's keys under the agent's own name: its place
+// in shares of the view from its top left, the view heights one of its
+// units covers, its selection box in its own units.
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -11,6 +12,10 @@ import '../game/ui_layer.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 
+/// The view height of the UI cameras at depth 0, in UI units
+/// (formats/telltale/engine-api/dialog.md).
+const viewUnits = 10.795;
+
 /// One bound agent of a screen.
 extension type const BoundAgent._((UiScreenContext, String) _a) {
   BoundAgent(UiScreenContext c, String name) : this._((c, name));
@@ -18,10 +23,13 @@ extension type const BoundAgent._((UiScreenContext, String) _a) {
   UiScreenContext get c => _a.$1;
   String get name => _a.$2;
 
-  double n(String key, [double fallback = 0]) => c.number(name, key, fallback);
+  double n(String key, [double fallback = 0]) => switch (c.value(name, key)) {
+    final double d when !d.isNaN => d,
+    _ => fallback,
+  };
 
   /// Shown and not faded out.
-  bool get shown => c.flag(name, 'visible') && alpha > 0;
+  bool get shown => c.flag(name, 'shown') && alpha > 0;
   double get alpha => n('alpha', 1).clamp(0.0, 1.0);
   bool get rollover => c.flag(name, 'rollover');
   String get text => c.text(name, 'text');
@@ -31,21 +39,34 @@ extension type const BoundAgent._((UiScreenContext, String) _a) {
   };
 
   /// The text's colour, white when unbound.
-  Color get color => Color(n('color', 0xFFFFFFFF).toInt());
+  Color get color => Color(n('textColor', 0xFFFFFFFF).toInt());
 
-  /// Its selection box in the screen's pixels, scaled by [sx] and [sy]
-  /// about its centre.
-  Rect box({double sx = 1, double sy = 1}) {
-    final u = c.units;
-    return Rect.fromCenter(
-      center: u.at(n('bx', n('x')), n('by', n('y'))),
-      width: u.px(n('w') * sx),
-      height: u.px(n('h') * sy),
-    );
-  }
+  Size get _view => c.units.screen.size;
 
   /// Its place in the screen's pixels.
-  Offset get at => c.units.at(n('x'), n('y'));
+  Offset get at =>
+      Offset(n('x', 0.5) * _view.width, n('y', 0.5) * _view.height);
+
+  /// The screen's pixels that one of its units covers along x and y.
+  double get unitX => n('sx') * _view.height;
+  double get unitY => n('sy') * _view.height;
+
+  /// Whether the agent has a selection box.
+  bool get hasBox => c.value(name, 'bx0') != null;
+
+  /// Its selection box in the screen's pixels, scaled by [sx] and [sy]
+  /// about its centre; its place without a box.
+  Rect box({double sx = 1, double sy = 1}) {
+    final p = at;
+    return Rect.fromCenter(
+      center: Offset(
+        p.dx + (n('bx0') + n('bx1')) / 2 * unitX,
+        p.dy - (n('by0') + n('by1')) / 2 * unitY,
+      ),
+      width: (n('bx1') - n('bx0')) * unitX * sx,
+      height: (n('by1') - n('by0')) * unitY * sy,
+    );
+  }
 }
 
 /// [image] drawn into [rect] at [alpha], nothing while it loads.
@@ -58,16 +79,13 @@ Widget pictureAt(Rect rect, ui.Image? image, {double alpha = 1}) =>
       ),
     );
 
-/// Reference pixels per UI unit. The 1080-line view is 10.795 units high.
-const refPerUnit = 1080 / 10.795;
-
 /// The text of [a] laid out as its Text keys say, in the S2 font [font].
-/// Its width wraps the lines, its alignment places them about its place
-/// and offset and its Text Scale sizes them. With [reveal] the first part
-/// of it shows, as the game reveals a subtitle. An agent with a selection
-/// box anchors its text to the box's middle, top or bottom by its vertical
-/// alignment, as both exes place a text (formats/telltale/visual/text.md
-/// "Placement").
+/// Its width wraps the lines at Text Width × 100 of the layout's pixels,
+/// its alignment places them about its place and offset, and its Text Scale
+/// and depth size them (formats/telltale/visual/text.md). With [reveal] the
+/// first part of it shows, as the game reveals a subtitle. An agent with a
+/// selection box anchors its text to the box's middle, top or bottom by its
+/// vertical alignment, as both exes place a text (text.md "Placement").
 Widget boundText(
   BoundAgent a, {
   String font = 'GameplayBodySmall',
@@ -76,7 +94,7 @@ Widget boundText(
   Color shadow = const Color(0xCC000000),
   double shadowHeight = 2,
 }) {
-  final u = a.c.units;
+  final view = a.c.units.screen.size;
   var text = a.text;
   if (reveal) {
     // The share of the line played times the Playback Speed, as the game's
@@ -84,29 +102,34 @@ Widget boundText(
     final r = (a.n('reveal', 1) * a.n('speed', 5)).clamp(0.0, 1.0);
     text = text.substring(0, (text.length * r).truncate());
   }
-  final scale = a.n('textScale', 1);
-  final px = u.screen.height / 1080;
-  final widthUnits = a.n('width', 0);
+  // Screen pixels per reference pixel of the 1080-line view, at the text's
+  // scale and depth.
+  final px =
+      view.height /
+      1080 *
+      a.n('textScale', 1) *
+      a.n('sy', 1 / viewUnits) *
+      viewUnits;
+  final width = a.n('width', 0) * 100;
   final align = switch (a.n('align', 2).toInt()) {
     1 => UiAlign.left,
     3 => UiAlign.right,
     _ => UiAlign.center,
   };
   final valign = a.n('valign', 2).toInt();
-  var ay = a.n('y');
-  if (a.c.value(a.name, 'by') != null) {
-    ay =
-        a.n('by') +
-        switch (valign) {
-          1 => a.n('h') / 2,
-          3 => -a.n('h') / 2,
-          _ => 0.0,
-        };
+  var anchor = a.at;
+  if (a.hasBox) {
+    final b = a.box();
+    anchor = Offset(anchor.dx, switch (valign) {
+      1 => b.top,
+      3 => b.bottom,
+      _ => b.center.dy,
+    });
   }
-  final at = u.at(a.n('x') + a.n('ox'), ay + a.n('oy'));
+  final at = anchor + Offset(a.n('ox') * a.unitX, -a.n('oy') * a.unitY);
   // The text's box has its width about the anchor by the horizontal
   // alignment and its lines about the anchor by the vertical one.
-  final w = widthUnits > 0 ? u.px(widthUnits) : u.screen.width;
+  final w = width > 0 ? width * px : view.width;
   final left = switch (align) {
     UiAlign.left => at.dx,
     UiAlign.right => at.dx - w,
@@ -121,13 +144,16 @@ Widget boundText(
     left: left,
     top: 0,
     width: w,
-    height: u.screen.height,
+    height: view.height,
     child: CustomSingleChildLayout(
       delegate: _AtY(at.dy, fy, align.index / 2),
       child: Opacity(
-        opacity: a.alpha * a.n('textAlpha', 1).clamp(0.0, 1.0),
+        opacity: (a.alpha * a.n('matAlpha', 1) * a.n('textAlpha', 1)).clamp(
+          0.0,
+          1.0,
+        ),
         child: UiScale(
-          px: px * scale,
+          px: px,
           child: UiText(
             text,
             style: UiTextStyle(
@@ -137,7 +163,7 @@ Widget boundText(
               shadowHeight: shadowHeight,
             ),
             align: align,
-            width: widthUnits > 0 ? widthUnits * refPerUnit / scale : null,
+            width: width > 0 ? width : null,
             maxLines: maxLines,
           ),
         ),

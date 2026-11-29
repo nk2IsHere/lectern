@@ -4,47 +4,24 @@
 -- here (mods/ui, the Flutter UI design's PrismUI table).
 local PrismUI = ...
 
--- One drawn agent of a screen: whether it draws, its place, size, roll and alpha, its mesh and draw order, and the
--- texture each of its listed texture instances draws with now, and its colour.
-local function Agent(screen, name, ...)
-  PrismUI.Bind(screen, name, "shown", "shown", name)
-  PrismUI.Bind(screen, name, "x", "place", name, nil, 1)
-  PrismUI.Bind(screen, name, "y", "place", name, nil, 2)
-  PrismUI.Bind(screen, name, "sx", "place", name, nil, 3)
-  PrismUI.Bind(screen, name, "sy", "place", name, nil, 4)
-  PrismUI.Bind(screen, name, "roll", "place", name, nil, 5)
-  PrismUI.Bind(screen, name, "alpha", "place", name, nil, 6)
-  PrismUI.Bind(screen, name, "mesh", "prop", name, "D3D Mesh")
-  PrismUI.Bind(screen, name, "layer", "prop", name, "Render Layer")
-  PrismUI.Bind(screen, name, "tint", "color", name, "Render Diffuse Color")
-  for i = 1, select("#", ...) do
-    local texture = select(i, ...)
-    PrismUI.Bind(screen, name, "tex." .. texture, "texture", name, texture)
-  end
-end
-
--- One text agent: its text, scale, font and colour as well.
-local function Text(screen, name, ...)
-  Agent(screen, name, ...)
-  PrismUI.Bind(screen, name, "text", "text", name)
-  PrismUI.Bind(screen, name, "textScale", "prop", name, "Text Scale")
-  PrismUI.Bind(screen, name, "font", "prop", name, "Text Font")
-  PrismUI.Bind(screen, name, "textColor", "color", name, "Text Color")
+-- One drawn agent of a screen, read whole: whether it draws, its place, size, roll and alpha, its mesh, draw order and
+-- colours, the textures its texture instances draw now and, for a text agent, its text and Text keys.
+local function Agent(screen, name)
+  PrismUI.Bind(screen, name, "", "agent", name)
 end
 
 PrismUI.Replace("ui_inventory.scene")
 PrismUI.Open("inventory")
-PrismUI.Bind("inventory", "scene", "shown", "scene", "ui_inventory.scene")
 PrismUI.Set("inventory", "scene", "season", "s1")
-Text("inventory", "ui_inventory_icon1", "ui_inventory_icon", "ui_inventory_numberBackground", "ui_inventory_cellSelected")
-Text("inventory", "ui_inventory_icon2", "ui_inventory_icon", "ui_inventory_numberBackground", "ui_inventory_cellSelected")
-Text("inventory", "ui_inventory_icon3", "ui_inventory_icon", "ui_inventory_numberBackground", "ui_inventory_cellSelected")
-Text("inventory", "ui_inventory_icon4", "ui_inventory_icon", "ui_inventory_numberBackground", "ui_inventory_cellSelected")
-Text("inventory", "ui_inventory_icon5", "ui_inventory_icon", "ui_inventory_numberBackground", "ui_inventory_cellSelected")
-Text("inventory", "ui_inventory_icon6", "ui_inventory_icon", "ui_inventory_numberBackground", "ui_inventory_cellSelected")
-Text("inventory", "ui_inventory_icon7", "ui_inventory_icon", "ui_inventory_numberBackground", "ui_inventory_cellSelected")
-Text("inventory", "ui_inventory_text")
-Agent("inventory", "ui_inventory_hintInput", "ui_inventory_hintInputConsole")
-Text("inventory", "ui_inventory_icon8", "ui_inventory_icon", "ui_inventory_numberBackground", "ui_inventory_cellSelected")
-Text("inventory", "ui_inventory_icon9", "ui_inventory_icon", "ui_inventory_numberBackground", "ui_inventory_cellSelected")
-Text("inventory", "ui_inventory_icon10", "ui_inventory_icon", "ui_inventory_numberBackground", "ui_inventory_cellSelected")
+Agent("inventory", "ui_inventory_icon1")
+Agent("inventory", "ui_inventory_icon2")
+Agent("inventory", "ui_inventory_icon3")
+Agent("inventory", "ui_inventory_icon4")
+Agent("inventory", "ui_inventory_icon5")
+Agent("inventory", "ui_inventory_icon6")
+Agent("inventory", "ui_inventory_icon7")
+Agent("inventory", "ui_inventory_text")
+Agent("inventory", "ui_inventory_hintInput")
+Agent("inventory", "ui_inventory_icon8")
+Agent("inventory", "ui_inventory_icon9")
+Agent("inventory", "ui_inventory_icon10")
