@@ -439,8 +439,7 @@ Not checked yet (each step's checks list what was; these were left out and are o
   Ep203 at 600 and 2,000, Ep204 at 900 and 2,000, Ep205 at 900 and 2,500; 0 to 612 pixels of 1,024,000 apart, none
   over 5 levels), and in the player over the owner's routes after a fast-forward (Ep202 2,000–2,200 s, Ep204
   1,500–1,700, Ep205 2,000–2,300: no draw skipped, no renderer warning). Not checked: Ep203 in the player, Vulkan
-  beyond Ep201. A route records its slice by the path of its day (`converted/s2/slices/<ep>`); the player then
-  needs `--slice` with the game folder's episode, or it opens Ep101 and plays nothing of the route.
+  beyond Ep201.
 - S1's additive particles (B7) in pixels: 35 of S1's emitters are additive (`Emitter - Alpha Mode` 5 or 8: the
   enchantments, the wither storm, lava bubbles, dust motes), and the plans of Ep101's Nether Station carry them with
   the sprite block's alpha-zero flag; no build from before B7 reads today's cooked layout, so they were not compared
