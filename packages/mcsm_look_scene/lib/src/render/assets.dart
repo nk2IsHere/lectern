@@ -170,15 +170,23 @@ class Assets implements RenderAssets {
       if (!_pngChecked.add(stem)) continue;
       final key = '$stem|false';
       if (_textures.containsKey(key)) continue;
-      final png = sliceFile(slice, 'textures/$stem.png');
-      if (!File(sliceFile(slice, 'textures/$stem.json')).existsSync() ||
-          !File(png).existsSync()) {
+      // A font page (`../fonts/<font>/<page>`, the text plan's path from
+      // textures/) is a PNG of one level under the season's fonts/, with no
+      // sidecar; the overlays are read by its path without the `..`.
+      final font = stem.startsWith('../fonts/');
+      final png = sliceFile(
+        slice,
+        font ? '${stem.substring(3)}.png' : 'textures/$stem.png',
+      );
+      if (!File(png).existsSync() ||
+          !font &&
+              !File(sliceFile(slice, 'textures/$stem.json')).existsSync()) {
         continue;
       }
       final sw = Stopwatch()..start();
       _textures[key] = await sharedFileTexture(
         png,
-        shippedMips: textureMipFiles(slice, stem),
+        shippedMips: font ? 0 : textureMipFiles(slice, stem),
       );
       loadMs += sw.elapsedMicroseconds / 1000;
     }
