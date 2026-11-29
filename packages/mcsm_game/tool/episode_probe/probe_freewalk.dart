@@ -26,13 +26,20 @@ extension _ProbeFreeWalk on ProbeRun {
     if (freewalk == null || replaying) return false;
     // A timed peek (Ep202's hiding stations: 30 s to look round and run) is
     // played at a person's pace, a step every 4 s (a view's way out shows
-    // up to 3 s into its turn), and not waited out.
+    // up to 3 s into its turn), and not waited out. A station under a timed
+    // beat (Ep203's mushroom pit gives 5 s to grab one) is played after 2 s.
     final timedPeek =
         t - progress > 4 && t - lastPick > 4 && _inPeek() && exchangePlaying();
-    final gap = timedPeek ? 4.0 : freewalk;
+    final timedStation =
+        !timedPeek &&
+        t - progress > 2 &&
+        t - lastPick > 2 &&
+        _timedBeat() &&
+        _inStation();
+    final gap = timedPeek ? 4.0 : (timedStation ? 2.0 : freewalk);
     if (t - progress > gap &&
         t - lastPick > gap &&
-        (timedPeek || !exchangePlaying()) &&
+        (timedPeek || timedStation || !exchangePlaying()) &&
         !qteShowing() &&
         (choicesUp || playMode())) {
       // An untimed dialog choice on screen: the least-tried option through
@@ -299,6 +306,28 @@ extension _ProbeFreeWalk on ProbeRun {
 
   /// A peek is open (its input map is up).
   bool _inPeek() => s.input.active.contains('peek.imap');
+
+  /// A timed beat's exchange runs: an ambient, background or timer node's
+  /// chore (the name the dialogs give them).
+  bool _timedBeat() {
+    for (final (id, _) in [...s.dlg.instances]) {
+      final n = s.dlg.currentNode(id);
+      if (n is! ExchangeNode) continue;
+      final f = '${n.chore.file}';
+      if (f.contains('_amb_') || f.contains('_bg_') || f.contains('_timer_')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool _inStation() {
+    final r = lua(
+      'return tostring(rawget(_G, "eModeStation") ~= nil '
+      'and Game_GetMode() == eModeStation)',
+    );
+    return r.isNotEmpty && r.first == 'true';
+  }
 
   /// --avoid: [agent] is not to be used (yet).
   bool _avoided(String agent) {
