@@ -1,17 +1,15 @@
 /// `route_plan.dart --slice=DIR --at=T --out=DIR [--window=WxH]
 /// [--input=SCRIPT] [--scene=SET:SCRIPT [--command=LUA]] [--route=RECORDING]
-/// [--lua=<t>:<code> …] [--aa=off|smaa|fxaa] [--render-pref=<k>=<v> …]`:
-/// S1's frame plan (LookPasses, the renderer merge's M2) off a headless
-/// session of [slice]'s seed scene (as the D1 capture boots it, with its
-/// input script when given: D1's `d1_pick.json`), or of a scene entered as
-/// the debug menu enters it (`--scene=Minecraft101:ForestStage`, with its
-/// button's `--command` when given: `LogicSet( kAct, 2 );`), or along a
-/// recorded route (its seed, window and start, as the route tools play
-/// it), at time t,
-/// written as the S2 builder's `--out` writes its plans, for the player's
-/// `--plan-replay` with S1's cooked programs.
-/// `--lua=<t>:<code>` (repeatable) runs code on the main state before the
-/// first tick at or past game time t (a chore started where no route leads).
+/// [--lua=<t>:<code> …] [--aa=off|smaa|fxaa] [--render-pref=<k>=<v> …]
+/// [--cursor]`: S1's frame plan (LookPasses) off a headless session of
+/// [slice]'s seed scene (as the D1 capture boots it, with its input script
+/// when given: D1's `d1_pick.json`), of a scene entered as the debug menu
+/// enters it (`--scene=Minecraft101:ForestStage`, with its button's
+/// `--command`: `LogicSet( kAct, 2 );`), or along a recorded route, at time
+/// t, written as the S2 builder's `--out` writes its plans for the player's
+/// `--plan-replay`. `--lua=<t>:<code>` (repeatable) runs code on the main
+/// state before the first tick at or past game time t. `--cursor` draws the
+/// game's cursor at cursor 0, which `--lua` moves with `CursorSetPos`.
 /// `--build-from=<f>` builds every frame from f to t as the player's build
 /// isolate does (`--codec`: with the plan codec's encode and decode), after
 /// `--warm=<s>` seconds built untimed (default 10), and prints their CPU
@@ -128,6 +126,8 @@ Future<void> lookRoutePlan(List<String> args) async {
     },
     // The save indicator and the other screen overlays.
     screenQuadsOf: () => g.screenOverlays.quads,
+    // --cursor: the game's cursor at cursor 0, as the player draws it.
+    cursorOf: args.contains('--cursor') ? () => _cursorOf(g) : null,
   );
   final look = LookPasses(slice)
     // As the player: skinned draws skinned once where the slice's cooked
@@ -302,3 +302,18 @@ Future<void> lookRoutePlan(List<String> args) async {
   );
   builder.warnings.forEach(stdout.writeln);
 }
+
+/// The game's cursor of [g] as the player's `gameCursorOf` gives it; null
+/// while the game hides it or has no look.
+GameCursor? _cursorOf(GameSession g) => switch (g.controls.cursorLook) {
+  final look? when !g.controls.cursorHidden => GameCursor(
+    x: g.controls.cursor.x,
+    y: g.controls.cursor.y,
+    texture: look.texture,
+    size: look.size,
+    offsetX: look.offsetX,
+    offsetY: look.offsetY,
+    color: look.color,
+  ),
+  _ => null,
+};
