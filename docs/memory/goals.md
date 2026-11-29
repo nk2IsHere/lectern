@@ -58,10 +58,9 @@ What is in flight right now is in [state.md](state.md).
 
 - The game stays one folder of overlays (owner, 2026-11-29): each season holds each path once and an episode holds what differs from its season ([one game folder](../superpowers/specs/2026-11-25-game-tree.md)). The merge of every episode into one slice is dropped for good; shared assets are deduplicated within a season by the overlays, and the seasons share almost nothing.
 
-## UI and UX, after the episodes
+## One UI in Flutter
 
-- A UI/UX phase follows once every episode is brought up (owner, 2026-11-20).
-- One S2-style menu system serves both seasons; until then new settings go in the F1 panel, stored as the game stores its prefs, so the later menus can take them over.
+- Every menu, interaction and presentation scene of both seasons drawn by Flutter in S2's look, as the game's launcher, save screen and settings too; the game's Lua keeps every rule; edits to the game live in the first mod overlay (owner, 2026-11-29: the [design](../superpowers/specs/2026-11-29-flutter-ui-design.md) and its [plan](../superpowers/specs/2026-11-29-flutter-ui-plan.md)).
 - A choice flowchart per episode in the style of Detroit: Become Human's (owner, 2026-11-20): the choices taken, the branches they open and the scene and cutscene variants each leads to, drawn from the branch tables each episode's bring-up records ([testing](../areas/testing.md) "The episode check").
 
 ## One engine for both seasons
