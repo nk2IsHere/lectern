@@ -599,19 +599,15 @@ const pulledCullGroup = 64;
 
 /// The pulled passes' culling compute stage, one thread per instance: an
 /// instance whose batch sphere (moved by its object's world, its radius by
-/// the matrix's Frobenius norm, which no axis's scale exceeds) lies outside
-/// one of the camera's planes is dropped; a kept one appends its clusters
-/// to its bucket's range (`RawPulledBuckets`: each bucket's first cluster)
-/// and counts them into the instance count of the bucket's indirect draw
-/// (`RawPulledArgs`: vertex count, instance count, first vertex, first
-/// instance per bucket, the counts zeroed by the CPU each frame). Culling
-/// only drops what draws no pixels, so the picture doesn't depend on it.
-/// In a bucket that keeps the plan's order an instance's clusters go at its
-/// `clusterBase` instead, so they draw in the same order every frame (the
-/// appends' order is the GPU's, which moved silhouette pixels from run to
-/// run where the depth test lets the last draw win a tie); a dropped one
-/// there fills its place with clusters past its last index, which draw
-/// nothing (the vertex stage clamps to that index).
+/// the matrix's Frobenius norm) lies outside one of the camera's planes is
+/// dropped; a kept one appends its clusters to its bucket's range
+/// (`RawPulledBuckets`) and counts them into the bucket's indirect draw
+/// (`RawPulledArgs`, its counts zeroed by the CPU each frame). Culling only
+/// drops what draws no pixels. In a bucket that keeps the plan's order an
+/// instance's clusters go at its `clusterBase` instead: the appends' order
+/// is the GPU's, and where the depth test lets the last draw win a tie it
+/// moved silhouette pixels from run to run. A dropped one there fills its
+/// place with clusters past its last index, which draw nothing.
 String pulledCullShader() =>
     '''
 #version 460 core
