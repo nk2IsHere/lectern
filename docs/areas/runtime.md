@@ -137,3 +137,5 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 - S2's engine names past the treasure room (S2c's successors in [s2](s2.md)); text chunks are compiled with GameApp.exe's constant folding, which differs from Minecraft2.exe's for a constant `%` or `^` (no S2 dialog text has one).
 - The Lua stack boxes every number; the heaviest sim scenes spend much of their tick there (a change to prismarine_lua, in prismarine's goals; see [perf](perf.md)).
 - The main menu's own save UI and pruning of old run snapshots.
+- A session with the UI mod refuses a snapshot taken without it, and the other way round (its Lua state's boot objects differ): once the game folder points to the mod, the corpus's chunk snapshots and older runs' S2 snapshots need taking again, while the routes' fingerprints stay the same (checked on the owner's Ep201 route to 420 s).
+- Not checked: S2 modules other than Notification, S1, a LoadScript reset with the mod (the model and bindings are cleared and the module file runs again in the new state), UI input from a real widget (no screen takes input yet; the route path is in place).

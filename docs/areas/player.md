@@ -118,6 +118,9 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 ## Open items
 
 - Restart-at reopens the slice (10–20 s); music restarts from its event start after a skip.
+- Captures (`--capture`) draw no UI layer: with the UI mod a capture leaves the replaced scenes out and shows no notification; a UI screen is seen only in real time (`--shot-at`).
+- A player that runs outside the repository finds no UI mod: the game folder's pointer is relative to the repository that runs; a packaged player needs the mod shipped with it.
+- The UI layer sits inside the game area's listener: a screen that takes the pointer (U2 on) must keep its clicks from also reaching the game.
 - A widget rebuild during a RenderDelay hold repaints the held state; the exe draws nothing while holding.
 - A physical-pad check on the owner's machines; PlayStation and Switch glyphs are a mod.
 - `realtime_mode.dart`'s tick and build are split in the restructure's code phase.
