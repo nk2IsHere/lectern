@@ -279,11 +279,13 @@ final class UiAgentBinding {
 /// controller that plays it; with one, that key holds the share of its
 /// length that the chore has played, NaN while none plays.
 final class UiChoreBinding {
-  // alloc: the chore's file name, made when a mod file loads
-  UiChoreBinding(String chore, this.key)
-    : _file = chore.toLowerCase().endsWith('.chore')
-          ? chore.toLowerCase()
-          : '${chore.toLowerCase()}.chore';
+  UiChoreBinding(String chore, this.key) : _file = _fileOf(chore);
+
+  // alloc-cold: once per binding, when a mod file loads.
+  static String _fileOf(String chore) {
+    final lower = chore.toLowerCase();
+    return lower.endsWith('.chore') ? lower : '$lower.chore';
+  }
 
   final String _file;
   final String key;
