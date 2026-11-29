@@ -143,7 +143,7 @@ class _UiSideMenuState extends State<UiSideMenu> {
             Positioned(
               left: 0,
               width: UiSideLayout.columnCentreX * 2 * px,
-              top: (UiSideLayout.headerCentreY - 20) * px,
+              top: (UiSideLayout.headerCentreY - 16) * px,
               child: Center(child: UiHeader(page.header)),
             ),
           Positioned(

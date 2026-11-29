@@ -23,18 +23,19 @@ final menuArt = [
 /// The S2 season's overlay in the game folder.
 String seasonTwoDir() => '${gameDir()}/s2';
 
-/// Loads the kit from the S2 season and starts the menu's audio over the
-/// first S2 episode's banks. A season without the files gives the plain
-/// stand-ins and no sound.
+/// Loads the kit from the S2 season and, with [sound], starts the menu's
+/// audio over the first S2 episode's banks. A season without the files
+/// gives the plain stand-ins and no sound.
 Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
   void Function(String)? log,
+  bool sound = true,
 }) async {
   final assets = await UiAssets.load(
     seasonTwoDir(),
     textures: [...UiSkin.textures, ...menuArt],
   );
   final s2 = readCatalog()[2]?.where((e) => e.isEpisode).firstOrNull;
-  final audio = s2 == null ? null : MenuAudio(s2.path, log: log);
+  final audio = s2 == null || !sound ? null : MenuAudio(s2.path, log: log);
   unawaited(audio?.resume());
   return (kit: UiKit(assets, sounds: audio), audio: audio);
 }

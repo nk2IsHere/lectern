@@ -167,7 +167,10 @@ class _PlayerHostState extends State<PlayerHost> {
     );
     if (_kit == null) {
       unawaited(
-        loadMenuKit(log: _log).then((k) {
+        loadMenuKit(
+          log: _log,
+          sound: widget.args.audio && !widget.args.audioMuted,
+        ).then((k) {
           if (!mounted) return;
           setState(() => _kit = k.kit);
           _menuAudio = k.audio;

@@ -96,6 +96,30 @@ void main() {
     expect(value, closeTo(0.4, 1e-9));
   });
 
+  testWidgets('a pad moves the selection, repeats a held direction and '
+      'presses with A', (tester) async {
+    final pressed = <String>[];
+    await shoot(
+      tester,
+      UiKit.empty(),
+      'pad',
+      _dirt(UiListMenu(_pause(pressed.add))),
+    );
+    final pad = UiPadNavigator();
+    const frame = Duration(milliseconds: 16);
+    pad.update(const UiPadButtons(down: true), frame);
+    await tester.pump();
+    // Held past the delay, the direction repeats once.
+    for (var t = 0; t < 30; t++) {
+      pad.update(const UiPadButtons(down: true), frame);
+    }
+    await tester.pump();
+    pad.update(const UiPadButtons(), frame);
+    pad.update(const UiPadButtons(accept: true), frame);
+    await tester.pump();
+    expect(pressed, ['main']);
+  });
+
   final root = seasonTwo();
   testWidgets('the pause menu in the S2 look', (tester) async {
     final kit = await loadKit(tester, root!);

@@ -108,11 +108,12 @@ class UiMenuPage {
 }
 
 /// The places of the list menu, in reference pixels from the view's top
-/// left [ORACLE ep201 pause menu at 1280x720, "Paused" at 133, the buttons
-/// from 151 every 60 lines, the settings' legend from 816, 981].
+/// left [ORACLE ep201 pause menu at 1280x720, "Paused" centred at 93, the
+/// buttons' borders from 111 every 60 lines, the settings' legend from 816,
+/// 981 in reference pixels].
 abstract final class UiListLayout {
-  static const headerCentreY = 200.0;
-  static const firstItemTop = 220.0;
+  static const headerCentreY = 140.0;
+  static const firstItemTop = 158.0;
   static const legendLeft = 816.0;
   static const legendTop = 981.0;
 
@@ -147,7 +148,7 @@ class UiListMenu extends StatelessWidget {
             Positioned(
               left: 0,
               width: centreX * 2 * px,
-              top: (UiListLayout.headerCentreY - 20) * px,
+              top: (UiListLayout.headerCentreY - 16) * px,
               child: Center(child: UiHeader(page.header)),
             ),
           Positioned(
