@@ -191,14 +191,16 @@ void bindEngineMiscApi(LuaContext ctx) {
   // sorts and lists.
   b('RenderGetDisplayResolutions', (L) {
     L.setTop(0);
-    L.push(
-      LuaTable()..setInt(
-        1,
-        LuaTable()
-          ..set('x', s.display.deviceWidth.toDouble())
-          ..set('y', s.display.deviceHeight.toDouble()),
-      ),
-    );
+    // alloc: the answer's list of modes, made per call (the menu's open)
+    final modes = LuaTable();
+    // alloc: the one mode's table
+    final mode = LuaTable();
+    // alloc: its width, a Lua number
+    mode.set('x', s.display.deviceWidth.toDouble());
+    // alloc: its height, a Lua number
+    mode.set('y', s.display.deviceHeight.toDouble());
+    modes.setInt(1, mode);
+    L.push(modes);
     return 1;
   });
   // DeviceToViewport(v): window-normalised → render-area normalised:
