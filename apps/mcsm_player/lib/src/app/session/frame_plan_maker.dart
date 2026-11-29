@@ -169,9 +169,7 @@ class FramePlanMaker implements PlanMaker {
     source
       ..scene = scene
       ..step = 0;
-    final rest = passes
-        .warmScene(source, skip: skip, post: true)
-        ?.next();
+    final rest = passes.warmScene(source, skip: skip, post: true)?.next();
     return [...early, ...?rest];
   }
 

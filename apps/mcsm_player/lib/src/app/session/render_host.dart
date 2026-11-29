@@ -280,8 +280,7 @@ class RenderHost {
   /// record, records as plans land; the title shot's ~20 ms records one a
   /// frame).
   bool get _mayRecord =>
-      _recordedMs == 0 ||
-      _recordedMs + runner.lastRecordMs <= _recordBudgetMs;
+      _recordedMs == 0 || _recordedMs + runner.lastRecordMs <= _recordBudgetMs;
 
   /// The most frames on the GPU at once: the runner keeps three copies of
   /// each frame buffer, one for the plan being recorded.
