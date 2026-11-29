@@ -439,67 +439,57 @@ of work. G1 is a project of its own.
 
 ## Open
 
-Not checked yet (each step's checks list what was; these were left out and are owed):
+The checks left out of the steps, each with its result (2026-11-29 unless dated):
 
-- `mcsm slice --only=shaders`: checked on the treasure room only.
-- G1.3's merged programs, with G1.2's `SURF(X)` form and the shared flags as constants (82be382d), are drawn in
-  Ep201's route in the player (to 390 s) and in plan replays against the records: the treasure room's and Ep201's on
-  Metal, Ep201's at 300 and 381 s on Vulkan (the workstation's RTX: byte-identical and nine bytes one level apart),
-  and two moments of each of Ep202–205 off the owner's playtest routes on Metal (2026-11-29: Ep202 at 900 and 2,400 s,
-  Ep203 at 600 and 2,000, Ep204 at 900 and 2,000, Ep205 at 900 and 2,500; 0 to 612 pixels of 1,024,000 apart, none
-  over 5 levels), and in the player over the owner's routes after a fast-forward (Ep202 2,000–2,200 s, Ep204
-  1,500–1,700, Ep205 2,000–2,300: no draw skipped, no renderer warning). Not checked: Ep203 in the player, Vulkan
-  beyond Ep201.
-- S1's additive particles (B7) in pixels: 35 of S1's emitters are additive (`Emitter - Alpha Mode` 5 or 8: the
-  enchantments, the wither storm, lava bubbles, dust motes), and the plans of Ep101's Nether Station carry them with
-  the sprite block's alpha-zero flag; no build from before B7 reads today's cooked layout, so they were not compared
-  in pixels. The arithmetic is TtParticleAdd's with the alpha written 0.
-- Plan digests across B4 to F: the steps change the plans by design (programs, blocks), so they were checked by
-  captures (D1, the town fair, the treasure room's set A1), not digests.
-- S2's texts past the treasure room after B6's anchor change, checked against Minecraft2.exe (2026-11-29,
-  `$MCSM_DATA/evidence/exechk`): the pause menu, the settings, Audio/Display (its Text Offset −5.25 labels) and the
-  credits list draw their labels on the exe's pixels; the legend buttons' labels sit about 1.5 pixels low (their
-  text's height, not the anchor) and the settings' legend button 18 pixels right (the Selectable box), both open in
-  [s2](../../areas/s2.md); Audio/Display drew nothing until `RenderGetDisplayResolutions` was bound. Episode 1's
-  closing credits were not captured: the exe drew none from the pause menu.
-- The build's cost after B4 to F, measured with the release replays of the baseline (M2): S1's D1 route 1.80 ms a
-  frame (363 of 371 draws kept; 1.82 before), S2's treasure room 1.54 ms (660 of 664; 1.73 before). The allocation per
-  frame was checked by the allocation lint only.
-- S1's grading was checked on 2026-11-27 against GameApp.exe's program's formula on the CPU over each frame's own
-  input (`--plan-replay` on Metal): every stage within one level (Ep102's Magnus interior: the per-channel curve and
-  the 8-bit store; Ep105's jungle fortress at night: the intensity curve and the levels; Ep106's swamp: the filmic
-  curve; the vignette in all three).
-- S1's cursor beyond D1's frames 19 and 21, checked against GameApp.exe (2026-11-29): at four places of a moving
-  mouse and over a choice button the port's cross is the exe's, pixel for pixel, with the highlight's colour from the
-  hover's first frame; with bars the exe's cursor coordinates span the whole window (open in
+- `mcsm slice --only=shaders`: the treasure room (2026-11-27) and Ep202, whose 28,784 programs it writes identical to
+  the live episode's. It caught a regression on the way: with `MCSM_EXACT_SHADERS` gone the slicer took the
+  translator's exact form; it takes the fast form again (8c0b4119).
+- G1.3's merged programs, with G1.2's `SURF(X)` form and the shared flags as constants: drawn in plan replays against
+  the records (the treasure room, Ep201, two moments of each of Ep202–205, 0 to 612 pixels of 1,024,000 apart, none
+  over 5 levels), in the player over the owner's routes (Ep201 to 390 s; Ep202, Ep203, Ep204 and Ep205 for 200–300 s
+  after a fast-forward: no draw skipped), and on Vulkan against Metal (the workstation's RTX, the fresh computer's
+  tree: Ep201 at 300 and 381 s byte-identical or a level apart; Ep202 at 900 s, Ep203 at 600 and Ep205 at 900 a
+  mean of 0.4–0.5 levels, at most 0.09 % of pixels over 12). Ep203's player run found one builder warning: its
+  free-build blocks' material lacks its fourth input (open in [s2](../../areas/s2.md)).
+- Texts on Vulkan: an Ep101 subtitle captured by the Linux player on the RTX matches the Mac's (its band's 40,740
+  pixels none over 12 levels). That check found S1's episodes drawing their Text2 without glyphs since 2026-11-24
+  (81d53afb: a font page has no sidecar); fixed (306ed8ae). D1's treehouse draws its texts through the overlay and
+  could not show it. The town fair's plan at 10 s differs on Vulkan by 5 levels on average, the depth of field's low
+  bits as on 2026-11-27; plan replays cannot load font pages on either backend (the player draws them).
+- D1's census of S1's mesh passes: every episode's corpus routes A and B every 20 s; `linear_depth` (Ep102 and Ep105)
+  was the one pass outside the layout, now pulled. No route reached a render-texture view or `glow_over`; both were
+  checked by plan replays (Ep103's split screen, the town fair's 10 s).
+- S1's additive particles (B7) in pixels: not checkable: no build from before B7 reads today's cooked layout. The
+  arithmetic is TtParticleAdd's with the alpha written 0.
+- Plan digests across B4 to F: not applicable, as the steps change the plans by design; checked by captures (D1, the
+  town fair, the treasure room's set A1).
+- S2's texts past the treasure room after B6's anchor change, against Minecraft2.exe (`$MCSM_DATA/evidence/exechk`):
+  the pause menu, the settings, Audio/Display and the credits list draw their labels on the exe's pixels; the legend
+  buttons' labels sit about 1.5 pixels low and the settings' legend button 18 pixels right, both open in
+  [s2](../../areas/s2.md); Audio/Display drew nothing until `RenderGetDisplayResolutions` was bound.
+- The build's cost after B4 to F (the baseline's release replays): S1's D1 route 1.80 ms a frame (1.82 before), S2's
+  treasure room 1.54 ms (1.73 before); the allocation per frame by the allocation lint.
+- S1's grading (2026-11-27) against GameApp.exe's formula on the CPU over each frame's own input: every stage within
+  one level (Ep102's Magnus interior, Ep105's jungle fortress at night, Ep106's swamp).
+- S1's cursor against GameApp.exe: at four places of a moving mouse and over a choice button the port's cross is the
+  exe's, pixel for pixel; with bars the exe's cursor coordinates span the whole window (open in
   [look](../../areas/look.md)).
-- A debug build loads no program of the set and no pulled bundle: its S1 meshes, texts, particles, overlays and
-  cursor do not draw, and a render scale keeps the view's size (the integration tests check keys and timing).
-- D1's census of S1's passes covered each episode's corpus route A only, by pass and kind; its B routes, and render
-  texture views beyond Ep103's split screen, were not censused. `linear_depth` was compared in Ep102's plan only.
-- S1 at a render scale with B3 alone: the town fair at 70 % was compared with B2's camera change in it.
-- `glow_over` in the player: no player capture reached a frame with it (the headless session at the town fair's 10 s
-  has it and nine UI meshes, the player at the same time neither); it was checked by the plan replay only.
-- S2's grading on our program beyond the treasure room's set A1: the filmic curve, the levels and the radial blur.
-  S2's content rarely sets them (their keys are in 1 to 14 of its scene and prop files, the modules' defaults among
-  them; Ep202's play route at 60 and 240 s grades with the vignette and depth of field only), so no frame with them
-  was found to replay. Nor the far curves' missing BufferBrush, found then.
-- Our program set on Vulkan was drawn on 2026-11-27: today's main built for Linux in the fresh computer's tree
-  replayed the town fair's plan at 10 s on the workstation's RTX 4060 Ti (headless GNOME Shell, Vulkan 1.4); its back
-  buffer matches the Mac's Metal replay to the eye (5 levels on average, the most on the near characters, where the
-  depth of field's linear depth and circle of confusion differ in their low bits; the main pass's `hdr` differs in
-  0.5 % of texels). Not checked there: texts (the scratch folder lacked two font pages).
-- B2's camera beyond D1, checked against GameApp.exe (2026-11-29): Ep101's night cross-fade, whose frame is
-  cam_crossFadeB's render texture alone, matches the exe's but for a shift of about a pixel (the End mansion's split
-  screen shows no camera picture in the exe); Ep104's launcher with both stage duplicates shown is byte-identical to
-  the Blocks agent alone, as in the exe ([look](../../areas/look.md)).
+- B2's camera against GameApp.exe: Ep101's night cross-fade (cam_crossFadeB's render texture alone) matches but for a
+  shift of about a pixel; Ep104's launcher with both stage duplicates is byte-identical to the Blocks agent alone,
+  as in the exe ([look](../../areas/look.md)).
+- S1 at a render scale with B3 alone: the town fair at 70 % was compared with B2's camera change in it; B3 is not
+  separable now.
+- S2's grading beyond the treasure room's set A1 (the filmic curve, the levels, the radial blur): no frame of the
+  content reaches them (their keys are in 1 to 14 of S2's scene and prop files, the modules' defaults among them).
+- A debug build loads no program of the set and no pulled bundle, by design: its S1 meshes, texts, particles,
+  overlays and cursor do not draw.
 
-- E's run-to-run difference in the player (above): find why the frames of a skin-once run differ on a few
-  silhouette pixels from run to run while its plans replay exactly (not a blocker: on by default, D1 passing such
-  noise, the owner 2026-11-28). Narrowed (2026-11-28, while S1 still had its plain path): with `MCSM_PULLED=off` two
-  skin-once D1 runs were identical (the skinned draws then read the dispatch's output as plain vertex streams), so the
-  difference is in the pulled path's skinned-once draws (their bindings of `skin:once`, kept across the buffer's
-  growth as places are added, are the first suspect).
+- E's run-to-run difference in the player, closed (2026-11-29): the culling stage appended each instance's clusters
+  with an atomic add, in the GPU's order, which moves from run to run; S1's skinned draws are never culled and keep
+  the plan's order, and the depth test lets the last of a tie win, so silhouette pixels changed between runs. In a
+  bucket that keeps the plan's order each instance now has its first cluster in the row (`clusterBase`, prismarine
+  784512b) and the stage places its clusters there (a dropped one draws nothing in its place). Two D1 runs are
+  byte-identical; D1's reference was taken again (306ed8ae) and its compare passes no difference.
 - G1's sort (from B9), closed (2026-11-29): one sort with season keys. Both seasons' render lists sort with
   `msvc_sort.dart` (MSVC's std::sort, so equal keys end as the exes leave them): S2's by `mesh_order.dart`'s keys, S1's
   alpha list by its look's key, which orders as GameApp.exe's kind · (layer + 0x8000) · depth · set does
