@@ -148,7 +148,7 @@ final class PrismUiState {
               b,
               v is List && b.component <= v.length && v[b.component - 1] is num
                   ? (v[b.component - 1] as num).toDouble()
-                  : null,
+                  : double.nan,
             );
           } else if (v is num) {
             _number(b, v.toDouble());
@@ -165,17 +165,18 @@ final class PrismUiState {
     }
   }
 
-  void _number(UiBinding b, double? n) {
+  /// Sets [b]'s value to [n], NaN for none, boxing it only when it
+  /// changed.
+  void _number(UiBinding b, double n) {
     final now = model.get(b.screen, b.item, b.key);
-    if (now is double && n != null && now == n || now == null && n == null) {
-      return;
-    }
+    if (n.isNaN ? now == null : now is double && now == n) return;
     // alloc: a changed number only
-    model.set(b.screen, b.item, b.key, n);
+    model.set(b.screen, b.item, b.key, n.isNaN ? null : n);
   }
 
-  static double? _progress(Controller? c) {
-    if (c == null || !(c.length > 0)) return null;
+  /// [c]'s time over its length from 0 to 1, NaN without a controller.
+  static double _progress(Controller? c) {
+    if (c == null || !(c.length > 0)) return double.nan;
     final p = c.time / c.length;
     return p < 0 ? 0 : (p > 1 ? 1 : p);
   }

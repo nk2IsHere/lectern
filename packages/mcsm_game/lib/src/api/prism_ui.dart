@@ -20,18 +20,23 @@ void bindPrismUiApi(LuaContext ctx) {
   final ui = ctx.session.prismUi;
   if (ui == null) return;
   ui.reset();
+  // alloc: the binding, made once per Lua state
   ui.apart(() {
     final t = _table(ctx, ui);
     final require = ctx.vm.globals.get('require');
     ctx.vm.globals.set(
       'require',
+      // alloc: the binding, made once per Lua state
       LuaNative((L) {
         final name = L.toStr(1);
-        // alloc-cold: a module's first load
+        // alloc: a module's load, not a frame's work
         final args = [for (var i = 1; i <= L.getTop(); i++) L.arg(i)];
-        L.setTop(0);
-        L.push(require);
-        args.forEach(L.push);
+        L
+          ..setTop(0)
+          ..push(require);
+        for (final a in args) {
+          L.push(a);
+        }
         L.call(args.length, luaMultRet);
         if (name != null) runModFile(ctx, L, t, name);
         return L.getTop();
@@ -75,6 +80,7 @@ LuaTable _table(LuaContext ctx, PrismUiState ui) {
   final model = ui.model;
   final t = LuaTable();
   String str(LuaThread L, int i) => luaText(L.toStr(i) ?? '');
+  // alloc: the binding, made once per Lua state
   void fn(String name, LuaCFunction f) => t.set(name, LuaNative(f, name));
 
   fn('Open', (L) {
@@ -110,6 +116,7 @@ LuaTable _table(LuaContext ctx, PrismUiState ui) {
       'text' => UiBindKind.text,
       'visible' => UiBindKind.visible,
       'progress' => UiBindKind.progress,
+      // alloc: the message of a wrong call
       final k => L.luaError('PrismUI.Bind: no binding kind $k'),
     };
     final source = L.arg(5);
@@ -121,6 +128,7 @@ LuaTable _table(LuaContext ctx, PrismUiState ui) {
     }
     _unbind(ui, screen, item, key);
     ui.bindings.add(
+      // alloc: a binding, made when a mod file loads
       UiBinding(
         screen,
         item,
@@ -139,10 +147,12 @@ LuaTable _table(LuaContext ctx, PrismUiState ui) {
     return 0;
   });
   fn('Replace', (L) {
+    // alloc: a scene's name, given when a mod file loads
     model.replace(str(L, 1).toLowerCase());
     return 0;
   });
   fn('Restore', (L) {
+    // alloc: a scene's name, given when a mod file loads
     model.restore(str(L, 1).toLowerCase());
     return 0;
   });
@@ -155,6 +165,7 @@ LuaTable _table(LuaContext ctx, PrismUiState ui) {
   return t;
 }
 
+// alloc-cold: a binding replaced when a mod file loads.
 void _unbind(PrismUiState ui, String screen, String item, String key) => ui
     .bindings
     .removeWhere((b) => b.screen == screen && b.item == item && b.key == key);

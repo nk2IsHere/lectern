@@ -38,6 +38,7 @@ class SliceLuaHost implements LuaHost {
   Map<String, File> get _modFiles => _mods ?? _split().$2;
   Map<String, File>? _mods;
 
+  // alloc-cold: once per Lua host.
   (Map<String, File>, Map<String, File>) _split() {
     final shipped = {
       for (final f in sliceListing(
@@ -65,6 +66,7 @@ class SliceLuaHost implements LuaHost {
 
   /// The mod file of the script [name] (`scripts/<Module>.lua` of a mod on
   /// top): its path and bytes, or null.
+  // alloc-cold: a script's load.
   (String, Uint8List)? modFileOf(String name) {
     final n = name.replaceAll('\\', '/').split('/').last.toLowerCase();
     final f = _modFiles[_stem(n)];

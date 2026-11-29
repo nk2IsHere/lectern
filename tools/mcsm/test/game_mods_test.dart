@@ -1,0 +1,39 @@
+import 'dart:io';
+
+import 'package:mcsm_tool/src/game/game_mods.dart';
+import 'package:test/test.dart';
+
+void main() {
+  late Directory tmp;
+  setUp(() => tmp = Directory.systemTemp.createTempSync('game_mods'));
+  tearDown(() => tmp.deleteSync(recursive: true));
+
+  void write(String rel, String text) => (File(
+    '${tmp.path}/$rel',
+  )..parent.createSync(recursive: true)).writeAsStringSync(text);
+
+  test('a mod gets its pointer and is checked against the folder', () async {
+    final repo = '${tmp.path}/repo', game = '${tmp.path}/game';
+    write('repo/mods/ui/metadata.yml', 'dependencies: [s1, s2]\n');
+    write('repo/mods/ui/s2/scripts/Notification.lua', 'local PrismUI = ...\n');
+    write('repo/mods/ui/s2/scripts/Nothing.lua', 'local PrismUI = ...\n');
+    write('repo/mods/ui/textures/a.png', 'converted');
+    write('game/s1/metadata.yml', '# s1\n');
+    write('game/s2/metadata.yml', '# s2\n');
+    write('game/s2/scripts/Notification.luac', 'bytecode');
+    expect(repoMods(repo), ['ui']);
+
+    final (checked, none) = await checkMod(repo, game, 'ui', check: true);
+    expect(none, isEmpty);
+    expect(checked, contains('no pointer ui.yml in the game folder'));
+    expect(File('$game/ui.yml').existsSync(), isFalse);
+
+    final (problems, done) = await checkMod(repo, game, 'ui', check: false);
+    expect(done, ['wrote $game/ui.yml']);
+    expect(File('$game/ui.yml').readAsStringSync(), contains('path: mods/ui'));
+    expect(problems, [
+      startsWith('textures/a.png is not a file a mod holds'),
+      's2/scripts/Nothing.lua: no shipped Nothing in s2',
+    ]);
+  });
+}

@@ -127,7 +127,11 @@ class GameView {
 
   void _setDrawn() {
     final replaced = ui.replaced;
-    if (replaced.isEmpty || !active.any((s) => _taken(s, replaced))) {
+    var any = false;
+    for (var i = 0; i < active.length && !any; i++) {
+      any = _taken(active[i], replaced);
+    }
+    if (!any) {
       drawn = active;
       return;
     }
