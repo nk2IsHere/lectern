@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
+import 'package:prismarine_frame/prismarine_frame.dart' show CookedScene;
 
 import '../cook/cook_agents.dart';
 import '../cook/cook_branches.dart';
@@ -213,15 +214,41 @@ class CookCommand extends Command<int> {
         fsceneFrame: s1,
         storedTexels: argResults!['array-texels'] == 'stored',
       );
-      final c = r.scene;
-      out.writeln(
-        '$stem: ${c.meshes.length} meshes in ${c.pools.length} pools, '
-        '${c.arrays.fold(0, (n, a) => n + a.layers.length)} textures in '
-        '${c.arrays.length} arrays, ${r.skipped.length} meshes left '
-        '(no editable form), ${t.elapsedMilliseconds} ms',
-      );
+      _report(stem, r, t);
+    }
+    // The meshes of the agents that Lua makes at run time, which no scene
+    // lists, in a set of their own.
+    if (only == null || only == runtimeSet) {
+      final dir = '$pulledRoot/$runtimeSet';
+      if (argResults!['force'] != true && cookFresh(slice, dir)) {
+        out.writeln('$runtimeSet: fresh');
+      } else {
+        final t = Stopwatch()..start();
+        final r = cookRuntimeMeshes(
+          slice,
+          scenes,
+          dir,
+          fsceneFrame: s1,
+          storedTexels: argResults!['array-texels'] == 'stored',
+        );
+        _report(runtimeSet, r, t);
+      }
     }
     return 0;
+  }
+
+  void _report(
+    String stem,
+    ({CookedScene scene, List<String> skipped}) r,
+    Stopwatch t,
+  ) {
+    final c = r.scene;
+    out.writeln(
+      '$stem: ${c.meshes.length} meshes in ${c.pools.length} pools, '
+      '${c.arrays.fold(0, (n, a) => n + a.layers.length)} textures in '
+      '${c.arrays.length} arrays, ${r.skipped.length} meshes left '
+      '(no editable form), ${t.elapsedMilliseconds} ms',
+    );
   }
 }
 

@@ -103,16 +103,89 @@ bool cookFresh(String slice, String out) {
   bool fsceneFrame = false,
   bool storedTexels = false,
 }) {
+  final fscene =
+      jsonDecode(File('$slice/scenes/$sceneFile').readAsStringSync())
+          as Map<String, Object?>;
+  return _cookMeshes(
+    slice,
+    sceneFile,
+    sceneMeshStems(fscene),
+    out,
+    {'scenes/$sceneFile': _hash('$slice/scenes/$sceneFile')},
+    rigOf: _rigsByMesh(slice, sceneFile),
+    fsceneFrame: fsceneFrame,
+    storedTexels: storedTexels,
+  );
+}
+
+/// The cooked set of the meshes that no scene lists: `cooked/runtime`.
+const runtimeSet = 'runtime';
+
+/// The meshes of [slice]'s asset list (`assets.json`, `meshes/<stem>.glb`)
+/// that none of its [scenes] lists: the meshes of the agents the game's Lua
+/// creates from a prop, such as the settings menu's legend buttons, the
+/// action prompts and the crafting items. Empty without an asset list.
+Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
+  final f = File('$slice/assets.json');
+  if (!f.existsSync()) return {};
+  final listed = <String>{
+    for (final s in scenes)
+      ...sceneMeshStems(
+        jsonDecode(File('$slice/scenes/$s').readAsStringSync())
+            as Map<String, Object?>,
+      ),
+  };
+  return {
+    for (final a in jsonDecode(f.readAsStringSync()) as List)
+      if ((a as Map)['kind'] == 'mesh')
+        for (final o in (a['outputs'] as List?) ?? const [])
+          if (o is String && o.startsWith('meshes/') && o.endsWith('.glb'))
+            o.substring(7, o.length - 4),
+  }..removeAll(listed);
+}
+
+/// Cooks [runtimeMeshStems] of [slice] into [out] ([runtimeSet]) as a
+/// scene's meshes are cooked ([cookScene]). The pulled passes find a mesh in
+/// any cooked set, so an agent made at run time draws pulled from it.
+({CookedScene scene, List<String> skipped}) cookRuntimeMeshes(
+  String slice,
+  Iterable<String> scenes,
+  String out, {
+  bool fsceneFrame = false,
+  bool storedTexels = false,
+}) => _cookMeshes(
+  slice,
+  runtimeSet,
+  runtimeMeshStems(slice, scenes),
+  out,
+  {
+    'assets.json': _hash('$slice/assets.json'),
+    for (final s in scenes) 'scenes/$s': _hash('$slice/scenes/$s'),
+  },
+  fsceneFrame: fsceneFrame,
+  storedTexels: storedTexels,
+);
+
+/// Cooks the meshes [stems] of [slice] into [out] under the name [label],
+/// with [sources] among the inputs that `cooked.json` lists. A mesh in
+/// [rigOf] is read from its rig's GLB.
+({CookedScene scene, List<String> skipped}) _cookMeshes(
+  String slice,
+  String label,
+  Set<String> stems,
+  String out,
+  Map<String, String> sources, {
+  Map<String, String> rigOf = const {},
+  bool fsceneFrame = false,
+  bool storedTexels = false,
+}) {
   Directory(out).createSync(recursive: true);
   // Pools of an earlier cook (another count or form) go first.
   for (final f in Directory(out).listSync().whereType<File>()) {
     if (f.uri.pathSegments.last.startsWith('pool_')) f.deleteSync();
   }
-  final fscene =
-      jsonDecode(File('$slice/scenes/$sceneFile').readAsStringSync())
-          as Map<String, Object?>;
   final inputs = <String, String>{
-    'scenes/$sceneFile': _hash('$slice/scenes/$sceneFile'),
+    ...sources,
     'manifest.json': _hash('$slice/manifest.json'),
     // The agents (their rigs) cooked beside it in a game folder episode.
     if (File('$slice/cooked/agents.json').existsSync())
@@ -122,8 +195,7 @@ bool cookFresh(String slice, String out) {
   final textures = <String>{};
   // A skinned agent's meshes are in its rig's GLB (the manifest's
   // outputs.rig), one glTF mesh per Telltale mesh with the rig's skin.
-  final rigOf = _rigsByMesh(slice, sceneFile);
-  for (final stem in sceneMeshStems(fscene)) {
+  for (final stem in stems) {
     final rig = rigOf[stem];
     final rel = rig ?? 'meshes/$stem.glb';
     final p = sliceFile(slice, rel);
@@ -163,7 +235,7 @@ bool cookFresh(String slice, String out) {
     }
   }
   final scene = CookedScene(
-    scene: sceneFile,
+    scene: label,
     inputs: inputs,
     arrays: arrays,
     pools: geometry.pools,
