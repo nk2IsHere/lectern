@@ -87,6 +87,9 @@ class ProbeRun {
 
   /// The views a timed peek has shown so far.
   final peekViewed = <String>{};
+
+  /// The main dialog's chore clock at the stall check's last look.
+  var stallClock = '';
   var lastPopupCheck = -1e9, lastPopupPress = -1e9;
   int? steerKey;
   var lastSteer = -1e9;

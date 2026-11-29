@@ -129,8 +129,27 @@ extension _ProbeLog on ProbeRun {
     return r.isNotEmpty && r.first == 'true';
   }
 
+  /// The running main dialog's chore moved since the last look in a
+  /// cutscene: a long shot with no line or new chore (Ep204's tower walk
+  /// plays 76 s so).
+  bool _mainChoreMoving() {
+    final r = lua(
+      'if Game_GetMode() ~= eModeCutscene then return "" end '
+      'local id = Dialog_GetCurrentID() '
+      'local c = id and DlgGetCurPlaybackController(id) '
+      'if not c or not ControllerIsPlaying(c) then return "" end '
+      'return string.format("%d:%.3f", id, ControllerGetTime(c))',
+    );
+    final v = r.isEmpty ? '' : '${r.first}';
+    final moved = v.isNotEmpty && v != stallClock;
+    stallClock = v;
+    return moved;
+  }
+
   bool _stall() {
-    if (t - activity > 60 && _creditsPlaying()) activity = t;
+    if (t - activity > 60 && (_creditsPlaying() || _mainChoreMoving())) {
+      activity = t;
+    }
     if (!stalled && t - activity > 60) {
       stalled = true;
       final r = lua(
