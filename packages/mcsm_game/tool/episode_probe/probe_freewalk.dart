@@ -225,14 +225,30 @@ extension _ProbeFreeWalk on ProbeRun {
         // --prefer: the next "agent:Verb" in the queue when it is on offer
         // (a peek's "peek:Right" names its direction; "agent@scene" only
         // while that scene is open).
+        // While the queue holds entries, the agents it names (in a scene
+        // that is open), used or still to come, are used only through it.
+        // A puzzle's pieces wait for their turn and stay as laid (Ep201's
+        // sea temple door, whose five slots each take a block the free walk
+        // would otherwise lay in any order and take back).
+        final queued = <String>{};
+        bool open(String scene) =>
+            _isTrue(lua('return tostring(SceneIsActive("$scene.scene"))'));
+        for (final (a, _)
+            in prefer.isEmpty
+                ? const <(String, String?)>[]
+                : [...preferUsed, ...prefer]) {
+          final at = a.indexOf('@');
+          final name = at < 0 ? a : a.substring(0, at);
+          if (name != 'peek' && (at < 0 || open(a.substring(at + 1)))) {
+            queued.add(name);
+          }
+        }
         if (prefer.isNotEmpty) {
           var (agent, verb) = prefer.first;
           final at = agent.indexOf('@');
           var here = true;
           if (at >= 0) {
-            final scene = agent.substring(at + 1);
-            final open = lua('return tostring(SceneIsActive("$scene.scene"))');
-            here = open.isNotEmpty && open.first == 'true';
+            here = open(agent.substring(at + 1));
             agent = agent.substring(0, at);
           }
           for (final c in here ? cands : const <String>[]) {
@@ -242,12 +258,13 @@ extension _ProbeFreeWalk on ProbeRun {
                     (verbs[c] == null && c == '$agent#$verb'))) {
               pick = c;
               bestN = tried[c] ?? 0;
-              prefer.removeAt(0);
+              preferUsed.add(prefer.removeAt(0));
               break;
             }
           }
         }
         for (final c in pick != null ? const <String>[] : cands) {
+          if (queued.contains(c.substring(0, c.lastIndexOf('#')))) continue;
           final n = tried[c] ?? 0;
           if (n < bestN) {
             bestN = n;

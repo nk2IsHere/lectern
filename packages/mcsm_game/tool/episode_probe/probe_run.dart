@@ -55,6 +55,7 @@ class ProbeRun {
   late final double? freewalk;
   final tried = <String, int>{};
   late final List<(String, String?)> prefer;
+  final preferUsed = <(String, String?)>[];
 
   /// `--stand=<trigger prefix>`: in a fight with --person, the enabled
   /// triggers whose names start so to stand on in turn (a puzzle fought on
