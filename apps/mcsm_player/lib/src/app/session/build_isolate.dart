@@ -207,6 +207,10 @@ class BuildIsolate {
   /// its loads were given back, so a later prediction lists it anew.
   void forgetAhead(String scene) => _send.send(('forgetAhead', scene));
 
+  /// Runs the first-frame reads of [scene]'s hidden agents
+  /// (FramePlanMaker.readHidden) before the next plan's build.
+  void readHidden(String scene) => _send.send(('readHidden', scene));
+
   /// Holds the UI replica's [op] until this replica applied its frame.
   void release(ReleaseOp op) {
     if (op.frame <= applied) {
@@ -323,6 +327,10 @@ class BuildIsolate {
           maker.prefs = RenderPrefs.fromPrefs(p);
         case ('forgetAhead', final String scene):
           maker.forgetAhead(scene);
+        case ('readHidden', final String scene):
+          if (maker.readHidden(scene) case final line?) {
+            reply.send(('log', line));
+          }
         case (
           'build',
           final int id,

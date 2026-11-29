@@ -152,3 +152,31 @@ class SceneWarm {
     }
   }
 }
+
+/// The hidden agents' first-frame reads, made at a scene's hold.
+extension HiddenReads on EffectPasses {
+  // alloc-cold: once per scene switch.
+  /// Reads the vertices of the skinned meshes of [source]'s hidden agents,
+  /// which the skinning of their first visible frame reads. The recap's
+  /// crowd shot shows 26 Beacon Town people at once. Returns the meshes
+  /// read and their bytes.
+  (int, int) readHidden(FrameSource source) {
+    var meshes = 0, bytes = 0;
+    for (final a in source.agents) {
+      if (a.visible) continue;
+      for (final stem in a.meshes) {
+        // A customised character's other outfits stay hidden.
+        if (a.keys(meshVisibleKey(stem)) == false) continue;
+        try {
+          final s = assets.streams(stem);
+          if (s == null || !s.skinned) continue;
+          bytes += s.vertexBuffer(0).$2.lengthInBytes;
+          meshes++;
+        } on Object {
+          // Left to the agent's first frame, which names the problem.
+        }
+      }
+    }
+    return (meshes, bytes);
+  }
+}

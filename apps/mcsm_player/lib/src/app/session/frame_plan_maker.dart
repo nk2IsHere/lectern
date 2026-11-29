@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:prismarine_jobs/prismarine_jobs.dart' show MemoryRoom;
 
 import 'game_cursor.dart';
 import 'plan_maker.dart';
@@ -246,6 +247,29 @@ class FramePlanMaker implements PlanMaker {
     }
     final draws = w.next(budgetMs: budgetMs);
     return (draws, w.done, w.takeComputes());
+  }
+
+  /// The check of free memory for [readHidden]. The reads hold the
+  /// vertices of agents that may never show.
+  final _room = MemoryRoom(minFreeMb: 512);
+
+  // alloc-cold: once per scene switch.
+  /// Reads, in [scene]'s switch's hold, the skinned vertices of its hidden
+  /// agents that their first visible frame's skinning would read, while
+  /// there is memory to spare. Returns a log line.
+  @override
+  String? readHidden(String scene) {
+    final key = scene.toLowerCase();
+    if (!view.active.any((s) => s.name.toLowerCase() == key)) return null;
+    if (!_room.deep) {
+      return 'hidden agents of $scene not read ahead: ${_room.why}';
+    }
+    final sw = Stopwatch()..start();
+    final (meshes, bytes) = passes.readHidden(
+      RuntimeFrameSource(view.runtime, cameraView: () => null, scene: scene),
+    );
+    return 'hidden agents of $scene read ahead: $meshes skinned meshes, '
+        '${bytes >> 10} KB, ${(sw.elapsedMicroseconds / 1000).toStringAsFixed(1)} ms';
   }
 
   /// Each listing of a scene the game has not opened yet ([warmNext]), by

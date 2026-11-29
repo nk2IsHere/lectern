@@ -196,6 +196,9 @@ void frameRoutePlan(List<String> args) {
   final switchWarm = args.any((a) => a.startsWith('--switch-warm'));
   // --switch-warm=shared: the listing in the frames' own memos.
   final warmShared = args.contains('--switch-warm=shared');
+  // --read-hidden: with --switch-warm, the scene's hidden agents'
+  // skinned vertices read after its listing (FramePlanMaker.readHidden).
+  final readHidden = args.contains('--read-hidden');
   String? lastShown;
   // --list-ahead=<scene>: before the first frame, <scene> listed as a
   // prediction lists it (FramePlanMaker.warmNext ahead of its open, the
@@ -275,6 +278,20 @@ void frameRoutePlan(List<String> args) {
             'switch-warm t=${g.clock.toStringAsFixed(4)} $shown: $n draws '
             'listed in ${sw.elapsedMilliseconds} ms',
           );
+          if (readHidden) {
+            sw.reset();
+            final (meshes, bytes) = builder.readHidden(
+              RuntimeFrameSource(
+                g.runtime,
+                cameraView: () => null,
+                scene: shown,
+              ),
+            );
+            stdout.writeln(
+              'read-hidden t=${g.clock.toStringAsFixed(4)} $shown: $meshes '
+              'skinned meshes, ${bytes >> 10} KB in ${sw.elapsedMilliseconds} ms',
+            );
+          }
         }
         if (shown != lastShown) {
           stdout.writeln('shown t=${g.clock.toStringAsFixed(4)} $shown');

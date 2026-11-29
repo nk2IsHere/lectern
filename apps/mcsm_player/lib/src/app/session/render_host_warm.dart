@@ -7,6 +7,13 @@ extension _SwitchWarm on RenderHost {
   Future<void> _warm(String scene) async {
     final sw = Stopwatch()..start();
     final key = scene.toLowerCase();
+    // The hidden agents' first-frame reads go in this hold, before the
+    // scene's first plan, not in the frame a cut shows them.
+    if (_remote case final r?) {
+      r.readHidden(scene);
+    } else if (_maker?.readHidden(scene) case final line?) {
+      _log(line);
+    }
     // Made ready whole before its open ([predict]), or shown before (a
     // recap's scene again): what its agents as the game set them up draw
     // beyond that is made ready after the switch, in the background, and

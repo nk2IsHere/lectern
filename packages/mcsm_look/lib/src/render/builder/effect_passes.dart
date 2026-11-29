@@ -14,6 +14,7 @@ import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
 import '../shader_index.dart';
+import 'agent_reads.dart' show meshVisibleKey;
 import 'cascade_passes.dart';
 import 'enlighten_dusters.dart';
 import 'frame_builder.dart';
