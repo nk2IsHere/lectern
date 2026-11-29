@@ -17,3 +17,4 @@ analyzer:
     - packages/mcsm_audio_out/**
     - packages/mcsm_look_scene/**
     - packages/mcsm_slice_scene/**
+    - packages/mcsm_ui/**
