@@ -103,6 +103,31 @@ final _noRigShadow = ConstantTexture(
   type: 'texture2D',
 );
 
+/// Returns the texture a mesh draw binds for the material input [name] when
+/// no texture fills it, or null for a name that is not one of
+/// `Sampler_sMaterialInput0` to `Sampler_sMaterialInput15`. The exe binds
+/// its static black texture, RGBA (0, 0, 0, 0), to every such input. An
+/// input is empty when its property holds an empty handle or when the
+/// material has no texture for it. [formats/s2/materials.md "Empty texture
+/// inputs"]
+(TextureRef, SamplerState?)? materialInputDefault(String name) =>
+    _materialInputs.contains(name) ? _materialInputBlack : null;
+
+// alloc: once
+final _materialInputs = {
+  for (var i = 0; i < 16; i++) 'Sampler_sMaterialInput$i',
+};
+
+final _materialInputBlack = (
+  ConstantTexture('R8G8B8A8_UNORM', Uint8List(4), type: 'texture2D'),
+  // The engine's default textures wrap. [formats/s2/frame.md "Samplers"]
+  const SamplerState(
+    address: ['wrap', 'wrap', 'clamp'],
+    anisotropy: 16,
+    maxLod: maxLod,
+  ),
+);
+
 Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
   'Sampler_sLightGrid': (
     const TargetTexture(TargetNames.lightGrid, layers: 0),

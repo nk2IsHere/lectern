@@ -300,7 +300,8 @@ DrawPlan _newMeshDrawPlan(
         _ => null,
       };
   // The draw's textures by name, the first that has it: [textures], the
-  // material's, the lightmap, the rig's shadow, the engine's.
+  // material's, the lightmap, the rig's shadow, the engine's, the default
+  // of an empty material input.
   (TextureRef, SamplerState?)? available(String name) {
     if (textures[name] case final t?) return t;
     if (material[name] case final t?) return t;
@@ -314,7 +315,7 @@ DrawPlan _newMeshDrawPlan(
     if (cin != null && name == 'Sampler_sEVSMShadow1') {
       return (cin, engine['Sampler_sEVSMShadow1']?.$2);
     }
-    return engine[name];
+    return engine[name] ?? materialInputDefault(name);
   }
 
   StageResources resources(String id) {
