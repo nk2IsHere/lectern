@@ -66,7 +66,10 @@ void main() {
   vertex.normal = in_normal;
   vertex.tangent = tangent;
   vertex.world_position = model_position.xyz;
-  vertex.world_normal = WorldNormalMatrix(mat3(model_transform)) * in_normal;
+  // The world matrix's 3 × 3 alone, as GameApp.exe takes a normal: no
+  // inverse-transpose (formats/telltale/visual/shading.md "Vertex-lit and
+  // skinned sets").
+  vertex.world_normal = mat3(model_transform) * in_normal;
   vec3 world_tangent = mat3(model_transform) * tangent.xyz;
   float tangent_length_squared = dot(world_tangent, world_tangent);
   float tangent_sign = determinant(mat3(model_transform)) < 0.0
