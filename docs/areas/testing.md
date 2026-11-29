@@ -122,23 +122,27 @@ CI is paused, so the local gate on macOS is the only automatic check.
   trigger's middle when its use position may fall outside it (a thin trigger across a way). The fight change leaves S1
   as it was: FarlandsMaze, SorenCourtyard104Destroyed, CreepyGraveyardTrap, Ep108's spleef and Ep101's Wilderness give
   the old driver's deaths, stalls and scenes on the same frames (S1's Jesse has no `Combat Character - Active Target`).
-  `episode_check_hints.json` gives Ep203's and Ep204's puzzles their documented `--prefer`. Ep203 plays from the
-  recap to the main menu at 6,222 s. Ep204's Romeo challenge, alone, goes on to the Admin Cabin at 465 s after one
-  death. Ep205's montage to the control center at 276 s after one death; neither episode was run again whole. Where the
-  runs stop: Ep201 at SeaTempleInterior's door from 6,091 s (it opens the scene at 4,873 s), Ep202 in Ride A from
-  3,642 s (a death every ~145 s). Ride A's item frames want spider eyes on frames 1, 3 and 5 (the conditional that
-  opens the chest compares the five frames' keys to eye, diamond, eye, diamond, eye); the free walk has no reader for
-  such a goal and the corpus's runner passes no `--avoid` or `--prefer` beyond the hints. The sea temple's door wants
-  dark prismarine, sea lantern, sea lantern, dark prismarine, dark prismarine in slots 1 to 5 (SeaTempleInterior.lua's
-  `kDoorPuzzleSolution`); the free walk crafts sea lanterns and cycles the slots' verbs, with no reader for that goal
-  either. Not compared with the exe. Ride A's script error at its first reload (build.lua:745 in UpdateProp) is the
-  shipped Lua's own path: WonderlandRideA.lua sets the statue's "Free Build - Load" on a loaded game once "2 - Completed
-  Statue" is set, the loaded blocks raise "Free Build - Number of Blocks", its OnBlocksChanged finds the design matched
-  and calls Build_OnComplete. SaveData's `agent or mBuildAgent` is then nil with no build open (the log prints an empty
-  agent name before the error). Not compared with the exe. The recaps show `cam_previouslyOn` at the origin for one
-  drawn frame at each recap scene's switch (Ep202 at 16.2, 25.0 and 66.6 s): that camera is `adv_previouslyOn.scene`'s,
-  the recap's hub between its segments, which has no mesh (none cooked either), so the frame draws only the clear
-  colour wherever its camera is.
+  While the `--prefer` queue holds entries, the agents it names are used only through it. A puzzle's pieces then wait
+  for their turn and stay as laid. `episode_check_hints.json` gives Ep201's, Ep203's and Ep204's puzzles their
+  documented `--prefer`. Ep203 plays from the recap to the main menu at 6,222 s. Ep204 plays from the recap to the main
+  menu at 5,104 s with two deaths. Ep205's montage, alone, reaches the control center at 276 s after one death; Ep205
+  was not run again whole. Where the runs stop: Ep201 in SeaTempleInteriorCenter from 6,173 s (the door opens it at
+  6,082 s; the probe ends the run at 6,569 s), Ep202 in Ride A from 3,642 s (a death every ~145 s). Ride A's item frames
+  want spider eyes on frames 1, 3 and 5 (the conditional that opens the chest compares the five frames' keys to eye,
+  diamond, eye, diamond, eye); the free walk has no reader for such a goal and the corpus's runner passes no `--avoid`
+  or `--prefer` beyond the hints. The sea temple's door wants dark prismarine, sea lantern, sea lantern, dark
+  prismarine, dark prismarine in slots 1 to 5 (SeaTempleInterior.lua's `kDoorPuzzleSolution`), the order Ep201's hint
+  lays. In SeaTempleInteriorCenter the free walk cycles the four flights' stair triggers, the runes, the terminal and
+  the artifact talk; not looked into or compared with the exe. Ride A's script error at its first reload (build.lua:745
+  in UpdateProp) is the shipped Lua's own path: WonderlandRideA.lua sets the statue's "Free Build - Load" on a loaded
+  game once "2 - Completed Statue" is set, the loaded blocks raise "Free Build - Number of Blocks", its OnBlocksChanged
+  finds the design matched and calls Build_OnComplete. SaveData's `agent or mBuildAgent` is then nil with no build open
+  (the log prints an empty agent name before the error). Not compared with the exe. The probe's camera-at-origin check
+  skips frames under an opaque `ui_overlay`: the recaps' scene switches (Ep202 at 16.2 and 25.0 s, Ep203 at 23.3 and
+  35.6 s) and Ep201's treasure room after cs_getSword_9, where `cam_cutsceneChore` glides to the origin under the
+  scene's camera idle in Minecraft2.exe as in the port, lie under the fade's black (the exe's frames black, the port's
+  overlay at alpha 1; the port's picture not rendered, Ep202's 66.6 s not checked). Still reported and not looked into:
+  Ep203's PrisonOffice at 826 s (15 frames, a cutscene) and PrisonMushRoom at 2,089–2,097 s (three times, in Navigate).
 - The person autopilot (`--human --person`, with `--combat` for fights) walks along the walk boxes' path to a trigger or
   an agent and works along a wall it is held against. A walk ends when the path left stops falling for 8 s or the goal
   is off the walk boxes Jesse is on. A target off the boxes is passed over until Jesse is on other boxes. A dot, a beat,
