@@ -69,9 +69,17 @@ Dispatch is step 6 of the frame (see [frame](frame.md) "The frame").
 - The quad is "Cursor Size"² window (device) pixels with its top-left at (mouse x + "Cursor Offset X", mouse y − "Cursor Offset Y"). [EXE 0x472bf0]
   cursor.prop has −16, +16 and 32, so the quad is centred on the mouse. [LOCAL cursor.prop]
 - It is drawn with texture "Cursor Texture" (51c25e409538692a), tinted by "Cursor Color", alpha blended, without depth, after every scene, and is not scaled by resolution or letterbox.
+- In the oracle's 1024 × 768 window, whose 16:9 picture has bars 96 pixels high, the cursor's cross covers the 28
+  pixels from the mouse − 14 to the mouse + 13 in both directions, white with cursor_default and pale yellow
+  (255, 255, 153) with cursor_highlight, which the first frame over a choice button already shows.
+  [ORACLE ep101 adv_forestTreehouse first choice; `$MCSM_DATA/evidence/exechk/oracle/cursor.log`]
 - `CursorHide` stops only the drawing.
 - S1's Lua sets cursor_default at boot. [LOCAL]
-- `CursorGetPos` is cursor 0 in render-area coordinates, resampled at dispatch.
+- `CursorGetPos` is cursor 0, resampled at dispatch, as a fraction of the whole window, bars included.
+  `CursorSetPos(Vector(0.25, 0.30, 0))` in that window puts the mouse at window pixel (256, 230), 134 rows into the
+  picture, where the cross is drawn and the rollover picks; `CursorGetPos` then reads (0.25, 230/768).
+  [ORACLE ep101 adv_forestTreehouse first choice]
+  Without bars the window and the render area are the same.
 - `CursorSetPos` and `CursorSetAtScreenCenter` set it at once and warp the pointer.
 - `CursorGetAgent` is the selectable pick under the cursor.
 - `RolloverResetStatus` drops the rollover agent without a roll-off.

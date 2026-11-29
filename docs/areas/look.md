@@ -49,7 +49,7 @@ The traced facts are in `docs/formats/telltale/visual/` ([shading](../formats/te
 - The D1 reference (`dart apps/mcsm_player/tool/d1_check.dart compare`) must stay byte-identical unless a change means to move it ([testing](testing.md)).
 - For heavier changes, capture the corpus routes' frames and compare them frame for frame against the last good build's.
 - Visual fixes are verified in real time with recorded frames (F6, `--record-frames`) and a side-by-side against the Wine oracle at the reported moment; oracle frames need the idle phases aligned first ([oracle](oracle.md)).
-- `mcsm_game`'s `tool/route_plan.dart` writes one frame's plan headless; the player replays it (`--plan-replay`) and dumps every target. `MCSM_GPU_PASS_LOG` times passes. `--build-from=<t> [--codec]` builds a stretch of frames as the player's build isolate does and prints their CPU time (with `--out`, the last one's plan; with `--forget` it lets go of a closed scene's agents as the player's plan maker does, so `--build-from=0` builds the player's state from a route's start, kept draws and skinning places included); `--scene=<set>:<script> --command=<the button's Lua>` enters a debug start, and `--lua=<t>:<code>` reaches a moment no route leads to (a chore started on its own, as the oracle's `lua` does on the exe's side).
+- `mcsm_game`'s `tool/route_plan.dart` writes one frame's plan headless; the player replays it (`--plan-replay`) and dumps every target. `MCSM_GPU_PASS_LOG` times passes. `--build-from=<t> [--codec]` builds a stretch of frames as the player's build isolate does and prints their CPU time (with `--out`, the last one's plan; with `--forget` it lets go of a closed scene's agents as the player's plan maker does, so `--build-from=0` builds the player's state from a route's start, kept draws and skinning places included); `--scene=<set>:<script> --command=<the button's Lua>` enters a debug start, and `--lua=<t>:<code>` reaches a moment no route leads to (a chore started on its own, as the oracle's `lua` does on the exe's side); `--cursor` draws the game's cursor at cursor 0, which `--lua=<t>:CursorSetPos(Vector(x, y, 0))` moves.
 
 ## Open items
 
@@ -57,6 +57,25 @@ The traced facts are in `docs/formats/telltale/visual/` ([shading](../formats/te
 - The End mansion's split screen (`cs_gatOuttaHere_1`, 7.10–7.77 s) tints the frame blue where GameApp.exe's darkens it: the port's RenderTexture holds cam_renderToFlat's view (black with a blue water plane) under the quad's 0.8 alpha, while the exe's frame keeps the main view's colours (`$MCSM_DATA/evidence/look4/sbs/ep103_mansion_split_exe_branch_rtt.png`); what the exe's texture holds then is not settled (put before the shown camera at full alpha before the chore, it draws black with and without its Render Camera, `look4/oracle/mansion_rtt3.txt`).
   The quad's place is the exe's: its local and world positions equal GameApp.exe's to 1e-4 at every frame of 7.0–7.47 s (`$MCSM_DATA/evidence/look4/oracle/mansion.log`, `$MCSM_DATA/evidence/look4/mansion_port_probe.txt`); it rises 0.6 m in the 31 ms after 7.205 s, so frames a frame apart differ by half a screen.
   A headless plan of this moment needs the frames before the chore built (`route_plan --build-from`): the chore clears the Render Camera from its first frame, and a builder that never saw the camera draws only the clear colour.
+- S1's cursor against GameApp.exe (`$MCSM_DATA/evidence/exechk`; the treehouse's first choice, the exe's
+  `oracle/cursor.txt` and the port's `route_plan --cursor` plans at 1024 × 576, replayed): at four places of a moving
+  mouse and over the first choice button the port's cross covers the exe's pixels exactly, 28 of a 32-pixel quad
+  centred on the mouse, white with cursor_default and pale yellow with cursor_highlight from the first frame of the
+  hover (`sbs/cursor_move1.png`, `cursor_hover.png`). Open: with bars the exe's cursor 0 is a fraction of the whole
+  window, the port's of the 16:9 render area ([input](../formats/telltale/engine-api/input.md) "Cursor"), so a
+  script's `CursorSetPos` and `CursorGetPos` values differ there, as S2's do ([s2](s2.md)). Not looked into: the
+  headless plans of that choice at 22–24 s draw its buttons higher than the exe's 4:3 window does and without their
+  labels, which the plan lists (`port/cur7.png`).
+- Render-texture views against GameApp.exe after the exe camera maths: Ep101 Temple Hub Night's cross-fade at
+  `cs_buildShelter_6` 19.75 s, where the frame is cam_crossFadeB's render texture alone, matches the exe's frame but
+  for a shift of about a pixel up and left of the whole picture, the overlays in place (mean difference 4.3 levels
+  unshifted, 3.1 shifted; `$MCSM_DATA/evidence/exechk/sbs/hub6_1975.png`, the exe's `rtt1/oracle/hub6`). Recorded,
+  not chased; the End mansion's split screen shows no camera picture in the exe (above).
+- Stage duplicates after the exe camera maths: Ep104's launcher at `cs_launch_4` 11.33 s with both agents shown is
+  byte-identical to the Blocks agent alone in the port (`$MCSM_DATA/evidence/exechk/sbs/dup2_both_vs_blocks.png`), as
+  the exe's launcher changes nothing on screen, and differs from the capture before the change in 4,791 of 921,600
+  pixels, the Blocks' own edge-on side faces, whose stripes change from frame to frame in the exe too
+  (`dup2_1133_zoom.png`, `dup2_1133_zoom_preB2.png`).
 - S1's loading screen: S1 sessions bind `OverlayShow` and `OverlayShowLoadingScreen` as S2's do, so `_system.lua`'s show at each Lua state's start and the scene open's hide run the loading screen's fade ([s2/overlays](../formats/s2/overlays.md) "S1").
   GameApp.exe's render thread steps that fade on the wall clock, also through the load, so after Ep107 Lab Interior's debug start it shows full black and the spinner beside the save indicator (`$MCSM_DATA/evidence/s1fix/sbs/e107_lab_saveicon_fix.png`); the port steps it at the frame's time with no load time, so at 1/30 s the black reaches 0.27 and is gone 0.4 s after the start (`$MCSM_DATA/evidence/s1open/d1/`), S2's wall-clock difference.
   Live S1 slices cut before the walk took `project_overlay.prop`'s overlays draw neither until their targeted refresh ([pipeline](pipeline.md)).

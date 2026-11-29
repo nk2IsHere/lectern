@@ -456,9 +456,12 @@ Not checked yet (each step's checks list what was; these were left out and are o
   in pixels. The arithmetic is TtParticleAdd's with the alpha written 0.
 - Plan digests across B4 to F: the steps change the plans by design (programs, blocks), so they were checked by
   captures (D1, the town fair, the treasure room's set A1), not digests.
-- S2's texts past the treasure room after B6's anchor change. S2's menus set `Text Offset` from Lua (the options,
-  the credits, the legend buttons), so the old in-place snap moved such a text each frame where its vertical
-  alignment snaps; B6's copy fixes that. Not captured against a build from before.
+- S2's texts past the treasure room after B6's anchor change, checked against Minecraft2.exe (2026-11-29,
+  `$MCSM_DATA/evidence/exechk`): the pause menu, the settings, Audio/Display (its Text Offset −5.25 labels) and the
+  credits list draw their labels on the exe's pixels; the legend buttons' labels sit about 1.5 pixels low (their
+  text's height, not the anchor) and the settings' legend button 18 pixels right (the Selectable box), both open in
+  [s2](../../areas/s2.md); Audio/Display drew nothing until `RenderGetDisplayResolutions` was bound. Episode 1's
+  closing credits were not captured: the exe drew none from the pause menu.
 - The build's cost after B4 to F, measured with the release replays of the baseline (M2): S1's D1 route 1.80 ms a
   frame (363 of 371 draws kept; 1.82 before), S2's treasure room 1.54 ms (660 of 664; 1.73 before). The allocation per
   frame was checked by the allocation lint only.
@@ -466,7 +469,10 @@ Not checked yet (each step's checks list what was; these were left out and are o
   input (`--plan-replay` on Metal): every stage within one level (Ep102's Magnus interior: the per-channel curve and
   the 8-bit store; Ep105's jungle fortress at night: the intensity curve and the levels; Ep106's swamp: the filmic
   curve; the vignette in all three).
-- S1's cursor beyond D1's frames 19 and 21 (a moving mouse, the hover cursors) against the exe.
+- S1's cursor beyond D1's frames 19 and 21, checked against GameApp.exe (2026-11-29): at four places of a moving
+  mouse and over a choice button the port's cross is the exe's, pixel for pixel, with the highlight's colour from the
+  hover's first frame; with bars the exe's cursor coordinates span the whole window (open in
+  [look](../../areas/look.md)).
 - A debug build loads no program of the set and no pulled bundle: its S1 meshes, texts, particles, overlays and
   cursor do not draw, and a render scale keeps the view's size (the integration tests check keys and timing).
 - D1's census of S1's passes covered each episode's corpus route A only, by pass and kind; its B routes, and render
@@ -483,8 +489,10 @@ Not checked yet (each step's checks list what was; these were left out and are o
   buffer matches the Mac's Metal replay to the eye (5 levels on average, the most on the near characters, where the
   depth of field's linear depth and circle of confusion differ in their low bits; the main pass's `hdr` differs in
   0.5 % of texels). Not checked there: texts (the scratch folder lacked two font pages).
-- B2's camera beyond D1: S1's render-texture cameras (the End mansion's split screen) and the stage duplicates' depth
-  offset were not captured on their own.
+- B2's camera beyond D1, checked against GameApp.exe (2026-11-29): Ep101's night cross-fade, whose frame is
+  cam_crossFadeB's render texture alone, matches the exe's but for a shift of about a pixel (the End mansion's split
+  screen shows no camera picture in the exe); Ep104's launcher with both stage duplicates shown is byte-identical to
+  the Blocks agent alone, as in the exe ([look](../../areas/look.md)).
 
 - E's run-to-run difference in the player (above): find why the frames of a skin-once run differ on a few
   silhouette pixels from run to run while its plans replay exactly (not a blocker: on by default, D1 passing such

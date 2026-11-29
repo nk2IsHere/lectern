@@ -159,6 +159,12 @@ The Lua `ChorePlay` names below come from the resolved handle's symbol, read at 
 - `AgentGetSelectionCenter(a [, world])` = (max + min) · 0.5.
   It is placed in the world (rotation and translation, no scale) only when there are exactly 2 arguments and the second is truthy.
   No box gives nil.
+- The box follows a write of `Extents Min` or `Extents Max` only when the key callbacks run: written and read in one
+  Lua call, `AgentGetSelectionCenter` answers the old box, and after `WaitForCallbacks` or a frame the new one.
+  [ORACLE2 ep201 Treasure Room Intro, the settings menu's legend button; `$MCSM_DATA/evidence/exechk/oracle/selcenter.log`]
+  LegendButton.lua's Resize sets the button's extents and then places it by its selection centre in the same call.
+  Over the pause menu the settings menu's Previous Menu button is therefore centred by its scene props' extents,
+  (0, −0.28) to (0.55, 0.28), and stands 0.275 left of the menu's centre (`legend.log` there).
 - `AgentGetCorner(a, n)`: bit 0 set picks min.x, else max.x; bit 1 picks y and bit 2 picks z the same way.
   No box gives (0, 0, 0).
 - `AgentGetSelectionScreenPos` projects the world centre, else the agent's position.
