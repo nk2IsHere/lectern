@@ -28,7 +28,13 @@ extension _ProbeLog on ProbeRun {
               ((c['index'] as num).toInt(), text),
         ];
         roundKey = roundOptions.map((o) => o.$2).join('|');
-        pickRoundAt = freewalk != null && deadly.contains(roundKey)
+        // A round that killed Jesse, or one that ran out to its default and
+        // came up again in the scene (Ep204's Binta: "I'm ready" before her
+        // timer), is answered after a second.
+        pickRoundAt =
+            freewalk != null &&
+                (deadly.contains(roundKey) ||
+                    takenSinceOpen.contains((roundKey, 'default')))
             ? t + 1.0
             : null;
         roundToPick = pickRoundAt != null;
@@ -112,7 +118,23 @@ extension _ProbeLog on ProbeRun {
       if (best != null) {
         tried['choice:${best.$2}'] = n + 1;
         marks.add('${t.toStringAsFixed(1)} retry choice ${best.$2}');
-        lua('Dialog_ActivateChoice(${best.$1 + 1})');
+        // S2's DialogChoices.lua maps the shown buttons, not the choices, to
+        // indices (as the free walk's own choice takes them): Ep204's Binta
+        // shows "I'm ready" and "Not yet" on ui_dialog_mouse2 and 3.
+        final shown = lua(
+          'local t = {} for i = 1, 4 do local b = AgentFind("ui_dialog_mouse" .. i) '
+          'if b and not AgentIsHidden(b) then t[#t + 1] = tostring(i) end end '
+          'return table.concat(t, ",")',
+        );
+        final buttons = [
+          for (final b in (shown.isEmpty ? '' : '${shown.first}').split(','))
+            ?int.tryParse(b),
+        ];
+        final k = roundOptions.indexOf(best);
+        final index = buttons.length == roundOptions.length
+            ? buttons[k]
+            : best.$1 + 1;
+        lua('Dialog_ActivateChoice($index)');
       }
     }
   }
