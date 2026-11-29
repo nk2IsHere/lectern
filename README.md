@@ -18,12 +18,12 @@ This repository holds no game content beyond its logo, a small render of one cha
   | Linux and Windows on arm64 | builds | CI only; no arm64 machine to play on yet |
 
   The game computes the same on every platform: an Ep101 replay gives the same event log and the same sound, bit for bit, on all of them. Pictures differ slightly between graphics drivers (edges, rounding), not in what they show.
-- **Season 1, Episode 1** plays from start to end. **Episode 2** runs, but hasn't been fully play-tested yet.
-- **Game version:** the GOG release of Season 1 (`GameApp.exe`, build "101 2015-RC 2016.05.17"). Other releases are untested.
+- **The whole game plays:** Season 1's eight episodes and the Order Hall treehouse, Season 2's five episodes and the treasure room, each from a new game to its end, each compared with the original game scene by scene.
+- **Game version:** the GOG releases of Season 1 (`GameApp.exe`, build "101 2015-RC 2016.05.17") and Season 2 (`Minecraft2.exe`). Other releases are untested.
 
 ## What you need
 
-- **The game:** Minecraft: Story Mode – Season One, installed from GOG. You need the install folder, the one with `Archives/` in it (about 6 GB). Install it on any computer and copy that folder to your Mac.
+- **The game:** Minecraft: Story Mode – Season One, and Season Two for its episodes, installed from GOG. You need each install folder, the one with `Archives/` in it. Install them on any computer and copy the folders over.
 - **On a Mac:** Xcode from the App Store, with its command-line tools (`xcode-select --install`).
 - **On Linux:** Flutter's Linux desktop packages and ALSA's headers, e.g. on Ubuntu:
   ```
@@ -40,17 +40,19 @@ This repository holds no game content beyond its logo, a small render of one cha
   git -C data/flutter checkout 3.47.7
   ```
   To use a Flutter you already have, set `MCSM_FLUTTER` in `.env` (see below). It must be 3.47 or newer.
-- **Disk space:** about 2 GB per converted episode, plus about 2–7 GB for the build.
-- **Optional, a faster engine:** the GitHub CLI (`gh`), logged in, to download mcsm's patched Flutter engine. See [Faster engine (optional)](#faster-engine-optional).
+- **Disk space:** the converted game takes about 62 GB for both seasons, plus about 2–7 GB for the build.
+- **The GitHub CLI** (`gh`), logged in, to download the patched Flutter engine. See [The engine](#the-engine).
 
 ## Setup
 
 1. Clone this repository and open a terminal in it.
-2. Put your game install where the commands can find it. The simplest way is a folder or link called `s1` in the repo:
+2. Put your game installs where the commands can find them. The simplest way is a folder or link called `s1` and one
+   called `s2` in the repo:
    ```
    ln -s "/path/to/Minecraft Story Mode" s1
+   ln -s "/path/to/Minecraft Story Mode Season Two" s2
    ```
-   `s1/` is ignored by git, so it is never committed.
+   `s1/` and `s2/` are ignored by git, so they are never committed.
 3. Optional: copy `.env.example` to `.env` to change where converted data goes (`MCSM_DATA`, default `data/` in the repo).
 4. Put prismarine's command on your `PATH` (prismarine's `docs/building.md`). It sets up the Flutter SDK and the
    engine. To use `dart` and `flutter` of that SDK in a terminal, load it there:
@@ -58,20 +60,17 @@ This repository holds no game content beyond its logo, a small render of one cha
    eval "$(prismarine env --app=apps/mcsm_player)"
    ```
 
-## Convert ("slice") an episode
+## Convert the game
 
-A slice is everything one episode needs, converted into mcsm's formats: scenes, characters, animations, textures, sound, scripts and dialogs.
-
+The first `prismarine run` (below) converts what the game needs from your installs into the game folder,
+`data/converted/game/`: one folder for each season and one for each episode, in mcsm's formats (scenes, characters,
+animations, textures, sound, scripts, dialogs and the cooked graphics). The first time takes long (both
+seasons are about 62 GB converted); later runs convert only what a newer mcsm changed. To check without converting:
 ```
-dart run tools/mcsm/bin/mcsm.dart slice s1 --episode=Minecraft101
-dart run tools/mcsm/bin/mcsm.dart slice s1 --episode=Minecraft102
+dart run tools/mcsm/bin/mcsm.dart game update --check
 ```
 
-- Each episode takes one or two minutes.
-- The slices go to `data/converted/s1/slices/ep101` and `.../ep102`.
-- Run the command again to redo a slice, for example after updating mcsm. The new slice replaces the old one.
-
-Before slicing, you can check that your install is complete and readable:
+Before converting, you can check that an install is complete and readable:
 ```
 dart run tools/mcsm/bin/mcsm.dart verify s1
 ```
@@ -86,16 +85,26 @@ prismarine run --app=apps/mcsm_player
 ```
 
 - The first run builds the app, which takes a few minutes. Later runs build only what changed.
-- It builds on mcsm's patched Flutter engine, which draws much faster, and fetches it the first time; `--stock` builds on Flutter's own. See [Faster engine (optional)](#faster-engine-optional).
+- It builds on the patched Flutter engine and fetches it the first time. See [The engine](#the-engine).
 - It plays Episode 1 and opens the launcher, where you can start a new game, continue from your latest checkpoint, or load a save.
 - The game saves its checkpoints as the original does, in `data/saves/default`.
 - `prismarine build` only builds. On Windows, set `MCSM_LOG_FILE=<file>` to keep the game's log, since a Windows program started from Explorer has no console. Converting ("slicing") the episodes was checked on macOS and Linux; you can also copy `data/converted` from another computer.
 
-**Episode 2:**
+**Another episode:** name its folder in the game folder with `--slice`:
 ```
-prismarine run --app=apps/mcsm_player -- --slice=$PWD/data/converted/s1/slices/ep102
+prismarine run --app=apps/mcsm_player -- --slice=$PWD/data/converted/game/ep203
 ```
-Episode 2 reads your Episode 1 choices. The launcher lets you start it with the original menu's random pick of two prepared choice sets, with set A or set B, or with the choices from your own Episode 1 save. That last option only works for an Episode 1 played with a current version of mcsm.
+
+| Folder | Episode |
+|---|---|
+| `ep101` … `ep108` | Season 1, Episodes 1 to 8 |
+| `adv_forestTreehouse` | Season 1, the Order Hall treehouse |
+| `ep201` … `ep205` | Season 2, Episodes 1 to 5 |
+| `adv_orderHallTreasureRoom201` | Season 2, the treasure room |
+
+An episode reads the choices of the one before it. The launcher starts it with the original menu's random pick of two
+prepared choice sets, with set A or set B, or with the choices from your own save of the episode before. Once the game is built, add `--no-build`
+before the `--` to start it at once.
 
 **Useful options** (add them after `--`):
 
@@ -119,27 +128,29 @@ Episode 2 reads your Episode 1 choices. The launcher lets you start it with the 
 
 If something looks or sounds wrong, press F12 at that moment. The dump it writes can replay your game exactly to that point, which makes bugs much easier to fix.
 
-## Faster engine (optional)
+## The engine
 
-mcsm draws a lot, and a patched Flutter engine makes each draw about 7× cheaper on the CPU. The game looks exactly the same; it only runs smoother in busy scenes. Without it everything still works on Flutter's own engine.
+mcsm needs prismarine's patched Flutter engine: the game's shaders and its renderer use what the patches add, and
+Flutter's own engine cannot load them, so the game refuses to start on it. The engine also makes each draw about 7×
+cheaper on the CPU. Release, profile and debug builds all run on it.
 
 **Download it once** with prismarine's command on your `PATH` (prismarine's `docs/building.md`), in the mcsm folder:
 ```
 gh auth login                                # once, if you haven't
 prismarine engine --app=apps/mcsm_player
 ```
-From then on the play scripts build on it by themselves. It's about 20 MB, unpacked into `~/.prismarine/engine/`.
+From then on `prismarine run` and `prismarine build` build on it by themselves. It's about 20 MB for each build mode,
+unpacked into `~/.prismarine/engine/`.
 
-- **To go back** to Flutter's engine: put `MCSM_LOCAL_ENGINE=off` in `.env`.
 - **The app it builds** is for your Mac's chip only. `prismarine build macos --universal --app=apps/mcsm_player` builds one that runs on both chip types.
 
-**Building the engine yourself** (macOS, Linux or Windows, arm64 or x64) is described step by step in `third_party/flutter_engine/README.md` of prismarine, the toolkit repository that holds the engine. It takes about an hour and 20–30 GB of disk.
+**Building the engine yourself** (macOS, Linux or Windows, arm64 or x64) is described step by step in `third_party/flutter_engine/README.md` of prismarine, the toolkit repository that holds the engine. It takes about an hour and 20–30 GB of disk; `prismarine engine build --mode=debug` builds the debug engine too.
 
 ## Troubleshooting
 
 - **"Couldn't resolve the package …" when building:** run `prismarine flutter pub get` in `apps/mcsm_player`, then run the game again.
 - **The build fails in a Rust step:** check that both Rust targets are installed (see "What you need").
-- **Missing scenes or silent sounds:** re-slice the episode with the current mcsm. Old slices miss what newer converters add.
+- **Missing scenes or silent sounds:** run `dart run tools/mcsm/bin/mcsm.dart game update`, which brings the game folder up to date with the current mcsm.
 - **Slow first scene after an update:** macOS compiles the game's shaders the first time each one is used after a new build. It is quick on later runs.
 
 ## Please keep converted data to yourself
