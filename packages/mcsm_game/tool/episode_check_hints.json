@@ -3,5 +3,13 @@
   "105": {
     "prefer": "obj_logical_switchEastRight:Use,obj_logical_switchNorthRight:Use,obj_logical_switchEastRight:Use,obj_logical_switchWestRight:Use",
     "why": "JungleFortressNight's lava puzzle wants levers A, B, A, then C (east, north, east, west: the dialog's notes)"
+  },
+  "203": {
+    "prefer": "obj_logicalButton1@adv_prisonMushRoom,obj_logicalButton3@adv_prisonMushRoom,peek@adv_prisonCellXara:Left,peek@adv_prisonCellXara:Select",
+    "why": "the MushRoom's slot puzzle wants Button 1, then Button 3 once the painting is looked at; Cell Xara's Nurm-or-Lluna peek, left to run out, ends where the vacant pressure plate kills Jesse (docs/areas/s2.md)"
+  },
+  "204": {
+    "prefer": "Binta@adv_underneathFredTown,Binta@adv_underneathFredTown,Binta@adv_underneathFredTown,peek@adv_underneathXaraTown:Left,peek@adv_underneathXaraTown:Select",
+    "why": "Fred Town's contest starts with Binta's timed I'm ready (the least-tried answer cycles to it on the third talk); the big choice peek takes Radar (docs/areas/s2.md)"
   }
 }
