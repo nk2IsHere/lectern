@@ -95,7 +95,6 @@ class ProbeRun {
   var lastSteer = -1e9;
   double? popupSince;
   double? buildSince, statsSince;
-  var lastApproach = -1e9;
   var mainMenu = false;
   final watchdog = _Watchdog();
   final pause = _Pause();

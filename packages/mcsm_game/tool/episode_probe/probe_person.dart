@@ -913,7 +913,7 @@ extension _ProbePerson on ProbeRun {
     return true;
   }
 
-  /// --person in a fight (with --combat): out of a sword's reach of the
+  /// A fight (with --combat): out of a sword's reach of the
   /// active target, Jesse walked toward it by [_personSteer] (S2's
   /// ranged strays keep their distance).
   void _personApproach() {
