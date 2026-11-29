@@ -53,6 +53,15 @@ String convertedSlice(String name, {String season = defaultSeason}) {
       : '${convertedSlicesDir(season)}/$name';
 }
 
+/// The overlay [season] (`s2`) of the game folder that holds the episode
+/// [slice], or null when the slice is not in a game folder that has it.
+String? seasonOverlayOf(String slice, String season) {
+  final s = slice.endsWith('/') ? slice.substring(0, slice.length - 1) : slice;
+  final i = s.lastIndexOf('/');
+  final dir = '${i < 0 ? '.' : s.substring(0, i)}/$season';
+  return File('$dir/${SliceOverlays.metadataFile}').existsSync() ? dir : null;
+}
+
 /// [path] as a slice to read: as it is where it exists; an old slice
 /// folder's path (`…/converted/<season>/slices/<name>`, as recordings name
 /// it) mapped to that episode's overlay in the game folder beside it.

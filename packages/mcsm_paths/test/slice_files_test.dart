@@ -113,6 +113,48 @@ void main() {
       );
     });
 
+    test('a pointer adds an overlay from another directory, and its '
+        "folder of an overlay's name applies on top of that one alone", () {
+      write('repo/mods/ui/metadata.yml', 'dependencies: [s1, s2]\n');
+      write('repo/mods/ui/fonts/f.json', 'mod f');
+      write('repo/mods/ui/s1/scripts/Menu.lua', 'mod menu');
+      write('repo/mods/ui/s2/scripts/Other.lua', 's2 only');
+      write('game/ui.yml', 'path: mods/ui\n');
+      write('game/gone.yml', 'path: mods/gone\n');
+      final saved = SliceOverlays.repo;
+      SliceOverlays.repo = '${tmp.path}/repo';
+      addTearDown(() => SliceOverlays.repo = saved);
+      expect(read(ep101, 'scripts/Menu.lua'), 'mod menu');
+      expect(read(ep101, 'fonts/f.json'), 'mod f');
+      expect(read(ep101, 'scripts/Menu.luac'), 'menu');
+      expect(File(sliceFile(ep101, 'scripts/Other.lua')).existsSync(), isFalse);
+      expect(
+        File(sliceFile(ep101, 's1/scripts/Menu.lua')).existsSync(),
+        isFalse,
+      );
+      expect(SliceOverlays.of(ep101).mods, [
+        '${tmp.path}/repo/mods/ui/s1',
+        '${tmp.path}/repo/mods/ui',
+      ]);
+      expect(
+        {
+          for (final e in sliceListing(ep101, 'scripts'))
+            e.uri.pathSegments.last,
+        },
+        {'Menu.lua', 'Menu.luac'},
+      );
+      expect(slicePaths(ep101), contains('scripts/Menu.lua'));
+      expect(slicePaths(ep101), isNot(contains('s1/scripts/Menu.lua')));
+      expect(slicePaths(ep101), isNot(contains('s2/scripts/Other.lua')));
+    });
+
+    test('a pointer turned off adds nothing', () {
+      write('repo/mods/ui/metadata.yml', 'dependencies: [s1]\n');
+      write('repo/mods/ui/textures/a.png', 'mod a');
+      write('game/ui.yml', 'path: ${tmp.path}/repo/mods/ui\nenabled: false\n');
+      expect(read(ep101, 'textures/a.png'), 'own a');
+    });
+
     test('dependencies are followed to any depth', () {
       write('game/s1/metadata.yml', 'dependencies: common\n');
       write('game/common/metadata.yml', '# shared by both seasons\n');

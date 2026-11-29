@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:yaml/yaml.dart';
 
+import '../mcsm_paths.dart' show mcsmRepo;
+
 /// The overlays a slice is read through, first first (the one-game-folder
 /// spec in docs/superpowers/specs): the overlays applied on top of it (no
 /// boot of their own, depending on anything in the stack, not turned off;
@@ -12,6 +14,8 @@ import 'package:yaml/yaml.dart';
 /// of its dependencies only the files its manifest says its slice holds:
 /// GameApp.exe mounts only the episode's sets, and a season holds every
 /// episode's files. A folder without `metadata.yml` is a slice of its own.
+/// An overlay on top may be in another directory ([pointedFolder]); its
+/// folder of an overlay's name applies on top of that overlay alone.
 final class SliceOverlays {
   SliceOverlays._(this.own, this._layers, {required bool viewed})
     : _viewed = viewed;
@@ -76,21 +80,67 @@ final class SliceOverlays {
 
     walk(s, _Place.own);
     final onTop = <(int, String, String)>[];
-    for (final d in Directory(game).listSync().whereType<Directory>()) {
-      final name = _nameOf(d.path);
-      if (names.contains(name) || playable(d.path)) continue;
-      final m = _yaml('${d.path}/$metadataFile');
+    // A mod's folders named after an overlay of the game folder or one of
+    // its dependencies apply to that overlay alone, and the mod's own layer
+    // does not read them.
+    final lower = {for (final n in names) n.toLowerCase()};
+    for (final (name, dir) in _candidates(game)) {
+      lower.add(name.toLowerCase());
+      if (names.contains(name) || playable(dir)) continue;
+      final m = _yaml('$dir/$metadataFile');
       if (m == null || m['enabled'] == false) continue;
       if (!dependenciesOf(m).any(names.contains)) continue;
-      onTop.add(((m['order'] as num?)?.toInt() ?? 0, name, d.path));
+      lower.addAll([for (final d in dependenciesOf(m)) d.toLowerCase()]);
+      onTop.add(((m['order'] as num?)?.toInt() ?? 0, name, dir));
     }
     onTop.sort(
       (a, b) => a.$1 != b.$1 ? b.$1.compareTo(a.$1) : a.$2.compareTo(b.$2),
     );
     return SliceOverlays._(s, [
-      for (final m in onTop) _Layer(m.$3, _Place.onTop),
+      for (final m in onTop) ...[
+        for (final n in names)
+          if (Directory('${m.$3}/$n').existsSync())
+            _Layer('${m.$3}/$n', _Place.onTop),
+        _Layer(m.$3, _Place.onTop, hidden: lower),
+      ],
       ...layers,
     ], viewed: layers.length > 1);
+  }
+
+  /// The repository that a pointer's relative `path:` starts from: the
+  /// one of the running code, found from the working directory.
+  static String? repo = mcsmRepo();
+
+  /// The overlays of the game folder [game] by name: its folders, and the
+  /// folders its pointers (`<name>.yml`) name, when they exist and are not
+  /// turned off.
+  static Iterable<(String, String)> _candidates(String game) sync* {
+    for (final e in Directory(game).listSync()) {
+      final name = _nameOf(e.path);
+      if (e is Directory) {
+        yield (name, e.path);
+      } else if (e is File && name.endsWith('.yml')) {
+        final dir = pointedFolder(e.path);
+        if (dir != null) yield (name.substring(0, name.length - 4), dir);
+      }
+    }
+  }
+
+  /// The folder that the pointer file [pointer] (`<name>.yml` in the game
+  /// folder) names with `path:`, relative to [repo] or absolute. Null when
+  /// the pointer says `enabled: false`, names none or names a missing one.
+  static String? pointedFolder(String pointer) {
+    final m = _yaml(pointer);
+    if (m == null || m['enabled'] == false) return null;
+    final p = m['path'];
+    if (p is! String || p.isEmpty) return null;
+    final base = repo;
+    final dir = p.startsWith('/') || RegExp(r'^[A-Za-z]:[/\\]').hasMatch(p)
+        ? p
+        : base == null
+        ? null
+        : '$base/$p';
+    return dir != null && Directory(dir).existsSync() ? dir : null;
   }
 
   /// The overlays a `metadata.yml` names under `dependencies:`.
@@ -112,8 +162,15 @@ final class SliceOverlays {
 
   /// Whether an entry found at [rel] in [l] is the slice's: its own and
   /// what lies on top always, a dependency's as far as the slice holds it.
-  bool _reads(_Layer l, String rel, {required bool folder}) =>
-      !l.beneath || _view == null || _view.holds(rel, folder: folder);
+  bool _reads(_Layer l, String rel, {required bool folder}) {
+    if (l.hidden case final h? when h.contains(_top(rel))) return false;
+    return !l.beneath || _view == null || _view.holds(rel, folder: folder);
+  }
+
+  static String _top(String rel) {
+    final i = rel.indexOf('/');
+    return (i < 0 ? rel : rel.substring(0, i)).toLowerCase();
+  }
 
   /// Whether an entry at [rel] of [l] belongs in the slice's listings: an
   /// overlay's description never does, a dependency's entry as the slice
@@ -128,9 +185,13 @@ enum _Place { onTop, own, beneath }
 
 /// One overlay of a slice's stack.
 final class _Layer {
-  const _Layer(this.dir, this.place);
+  const _Layer(this.dir, this.place, {this.hidden});
   final String dir;
   final _Place place;
+
+  /// The lower-cased first folders of paths this layer does not read: a
+  /// mod's folders that apply to one overlay of the stack.
+  final Set<String>? hidden;
   bool get onTop => place == _Place.onTop;
   bool get beneath => place == _Place.beneath;
 }
@@ -265,16 +326,19 @@ List<String> sliceFolders(String slice, String rel) => [
 /// The entries of folder [rel] in [slice]'s overlays (recursive with
 /// [recursive]), an earlier overlay's entry hiding a later one's at the
 /// same path, a dependency's kept to what the slice holds
-/// (SliceOverlays). Each entry keeps its own path.
+/// (SliceOverlays). Each entry keeps its own path. Without [mods] the
+/// overlays on top are left out: the files as the game shipped them.
 List<FileSystemEntity> sliceListing(
   String slice,
   String rel, {
   bool recursive = false,
+  bool mods = true,
 }) {
   final o = SliceOverlays.of(slice);
   final seen = <String>{};
   final out = <FileSystemEntity>[];
   for (final l in o._layers) {
+    if (!mods && l.onTop) continue;
     final d = Directory('${l.dir}/$rel');
     if (!d.existsSync()) continue;
     for (final e in d.listSync(recursive: recursive)) {
