@@ -70,4 +70,26 @@ void main() {
       cookedNames,
     );
   });
+
+  test('a make cooks the records before the scenes', () async {
+    final calls = <List<String>>[];
+    final made = await makeSlice(
+      (season: 's1', name: 'ep1', args: const ['--episode=1']),
+      installs: '${tmp.path}/installs',
+      staging: '${tmp.path}/staging',
+      runSlicer: (args) async {
+        calls.add(args);
+        return 0;
+      },
+      progress: (_) {},
+    );
+    expect(made, '${tmp.path}/staging/slices/ep1');
+    expect(calls.map((c) => c.take(2).join(' ')), [
+      'slice ${tmp.path}/installs/s1',
+      'cook $made',
+      'cook $made',
+    ]);
+    expect(calls[1].skip(2), ['--agents', '--symbols', '--branches']);
+    expect(calls[2].skip(2), ['--programs']);
+  });
 }

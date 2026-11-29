@@ -26,8 +26,11 @@ typedef Slicer = Future<int> Function(List<String> args);
 /// The cooked records an episode's own files make, by name in `cooked/`.
 const cookedNames = ['agents', 'symbols', 'branches'];
 
-/// [s] sliced whole from [installs] into [staging] and its programs cooked;
-/// the slice's folder, or null when either failed.
+/// [s] sliced whole from [installs] into [staging], its records cooked,
+/// then its scenes and programs; the slice's folder, or null when a step
+/// failed. The records go first: a scene's cook lists `cooked/agents.json`
+/// among its inputs, so a scene cooked before the records is stale at the
+/// next cook and its stamp differs from an episode cooked again.
 Future<String?> makeSlice(
   GameSlice s, {
   required String installs,
@@ -48,6 +51,14 @@ Future<String?> makeSlice(
     return null;
   }
   progress('${s.name} cooking');
+  if (await runSlicer([
+        'cook',
+        made,
+        ...[for (final k in cookedNames) '--$k'],
+      ]) !=
+      0) {
+    return null;
+  }
   if (await runSlicer(['cook', made, '--programs']) != 0) return null;
   return made;
 }
