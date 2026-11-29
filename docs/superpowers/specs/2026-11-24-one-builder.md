@@ -450,7 +450,8 @@ The checks left out of the steps, each with its result (2026-11-29 unless dated)
   after a fast-forward: no draw skipped), and on Vulkan against Metal (the workstation's RTX, the fresh computer's
   tree: Ep201 at 300 and 381 s byte-identical or a level apart; Ep202 at 900 s, Ep203 at 600 and Ep205 at 900 a
   mean of 0.4–0.5 levels, at most 0.09 % of pixels over 12). Ep203's player run found one builder warning: its
-  free-build blocks' material lacks its fourth input (open in [s2](../../areas/s2.md)).
+  free-build blocks' material lacks its fourth input; such an input now binds the exe's static black texture, as
+  Minecraft2.exe does (186cac86, formats/s2/materials.md "Empty texture inputs").
 - Texts on Vulkan: an Ep101 subtitle captured by the Linux player on the RTX matches the Mac's (its band's 40,740
   pixels none over 12 levels). That check found S1's episodes drawing their Text2 without glyphs since 2026-11-24
   (81d53afb: a font page has no sidecar); fixed (306ed8ae). D1's treehouse draws its texts through the overlay and
@@ -481,8 +482,8 @@ The checks left out of the steps, each with its result (2026-11-29 unless dated)
   separable now.
 - S2's grading beyond the treasure room's set A1 (the filmic curve, the levels, the radial blur): no frame of the
   content reaches them (their keys are in 1 to 14 of S2's scene and prop files, the modules' defaults among them).
-- A debug build loads no program of the set and no pulled bundle, by design: its S1 meshes, texts, particles,
-  overlays and cursor do not draw.
+- A debug build draws as a release build does since debug builds run on the patched engine's debug out folder
+  (prismarine 1d2613a): D1 taken with the debug app is identical to the reference.
 
 - E's run-to-run difference in the player, closed (2026-11-29): the culling stage appended each instance's clusters
   with an atomic add, in the GPU's order, which moves from run to run; S1's skinned draws are never culled and keep
