@@ -32,6 +32,16 @@ class ExchangeInstance extends NodeInstance {
         return 3;
       }
       inst.ctx.controller = controller;
+      final seen = m.onExchangePlayed;
+      if (seen.isNotEmpty) {
+        final last =
+            !inst.nested &&
+            identical(inst.current, this) &&
+            inst.pending.isEmpty;
+        for (var i = 0; i < seen.length; i++) {
+          seen[i](dlg, n, inst.ctx.id, controller!, last: last);
+        }
+      }
       return 2;
     }
     return controller!.finished ? 3 : 2;

@@ -449,6 +449,7 @@ class FrameExtractor {
       visibilityChanged: visibility,
       preloadRequests: preloads,
       upcoming: upcoming,
+      sceneEndsIn: game.sceneEnd.endsIn,
       cameraCurrent: rt.camera.current,
       rendered: game.render.drawn,
       sliceEnded: game.sliceEnded,

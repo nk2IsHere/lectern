@@ -69,6 +69,7 @@ import '../scenes/dialogs.dart';
 import '../scenes/episode_opening.dart';
 import '../scenes/preloader.dart';
 import '../scenes/resource_sets.dart';
+import '../scenes/scene_end_cut.dart';
 import '../scenes/scenes.dart';
 import '../scenes/script_scenes.dart';
 import '../scenes/season.dart';
@@ -238,6 +239,9 @@ class GameSession implements SceneHooks {
   late final Runtime runtime;
   late final DialogLibrary dialogs;
   late final DlgManager dlg;
+
+  /// The cut chore that ends the shown scene (FrameSnapshot.sceneEndsIn).
+  final sceneEnd = SceneEndCut();
 
   /// The input maps (`InputMapperActivate`) and the event queue.
   InputMappers get input => snapInput ??= InputMappers.ofSlice(slice.root, log);

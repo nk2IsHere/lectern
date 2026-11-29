@@ -135,6 +135,9 @@ class GameView {
   /// player last drained them.
   final upcoming = <String>[];
 
+  /// FrameSnapshot.sceneEndsIn of the last frame applied.
+  double sceneEndsIn = -1;
+
   /// Lua's cursor moves of the last frame.
   List<(double, double)> cursorSets = const [];
 
@@ -213,6 +216,7 @@ class GameView {
     visibilityChanged.addAll(f.visibilityChanged);
     preloadRequests.addAll(f.preloadRequests);
     upcoming.addAll(f.upcoming);
+    sceneEndsIn = f.sceneEndsIn;
     cursorSets = f.cursorSets;
     textureOverrideVersion = f.textureVersion;
     if (f.textures case final t?) _textures = t;

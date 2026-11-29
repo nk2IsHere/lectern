@@ -110,6 +110,26 @@ class DlgManager {
   /// dialog nodes they name).
   final onLogicRan = <void Function(FlowDoc dlg, LogicNode node)>[];
 
+  /// A Start node of [dlg] began in a normal run of top-level instance
+  /// [instance].
+  final onStartBegan =
+      <void Function(FlowDoc dlg, StartNode node, int instance)>[];
+
+  /// An Exchange node of [dlg] started its chore [controller] in a normal
+  /// run of instance [instance]. [last] is true when the node is the
+  /// current node of the top-level run and nothing waits in that run's
+  /// pending chains. The run then ends once the node's own chain ends.
+  final onExchangePlayed =
+      <
+        void Function(
+          FlowDoc dlg,
+          ExchangeNode node,
+          int instance,
+          FlowController controller, {
+          required bool last,
+        })
+      >[];
+
   /// The engine's "Executing Dialog Node" event: a
   /// visible new node of a normal run (mode 1) opens an event with the
   /// node's id before its begin callback; it ends after the node's first

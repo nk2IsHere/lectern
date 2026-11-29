@@ -61,6 +61,9 @@ extension _GameSessionWiring on GameSession {
               ..add(GameSession._executingDialogNode, LoggedValue.symbol(id));
           }
           ..onNodeEventEnd = () => events.end(frame: frame);
+    dlg
+      ..onStartBegan.add(sceneEnd.startBegan)
+      ..onExchangePlayed.add(sceneEnd.exchangePlayed);
     // Chores' enabled rules (`Chore Resource- Enabled Rule`,
     // `mAgentEnabledRule`) test as the dialog rules do (see
     // formats/telltale/chore.md, "Runtime basics", enabled rules).

@@ -237,6 +237,12 @@ class DlgInstance {
             instance: ctx.id,
             count: m.state.executions(n.id),
           );
+          if (n is StartNode && !nested) {
+            final seen = m.onStartBegan;
+            for (var i = 0; i < seen.length; i++) {
+              seen[i](cur.dlg, n, ctx.id);
+            }
+          }
         }
       }
       // The prologue's visibility (scripts run every update) gates the
