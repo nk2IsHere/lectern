@@ -16,6 +16,8 @@
 /// time a frame (`dart --verbose_gc`: its collections are the builder's
 /// allocation); `--out` writes the last plan. `--at=<t>,…` with `--digests`
 /// prints each time's digest, `--draw-census` its draws per pass by kind.
+/// `--replica` builds over a replica of the session fed each frame's
+/// snapshot, as the player's build isolate does with an isolate sim.
 library;
 
 import 'dart:collection';
@@ -30,6 +32,7 @@ import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView;
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'draw_census.dart';
+import 'look_replica.dart';
 import 'plan_digest.dart';
 
 String? _opt(List<String> args, String name) {
@@ -91,7 +94,11 @@ Future<void> lookRoutePlan(List<String> args) async {
         g.boot();
     }
   }
+  // --replica: the plans built over a replica of the session, as the
+  // player's build isolate builds them with an isolate sim.
+  final replica = args.contains('--replica') ? LookReplica(g) : null;
   CameraView? view(String name) {
+    if (replica != null) return replica.cameraOf(name);
     final cam = g.scenes.scene(name)?.camera;
     if (cam == null) return null;
     final clip = cameraClipPlanes(g, cam);
@@ -103,32 +110,36 @@ Future<void> lookRoutePlan(List<String> args) async {
     );
   }
 
-  List<({String name, bool hidden, int renderPriority})> active() => [
-    for (final s in g.scenes.active)
-      (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
-  ];
+  List<({String name, bool hidden, int renderPriority})> active() =>
+      replica?.active() ??
+      [
+        for (final s in g.scenes.active)
+          (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+      ];
   String? shown() => firstDrawn3dScene(g.runtime.slice, active());
-  final source = RuntimeFrameSource(
-    g.runtime,
-    cameraView: () => switch (shown()) {
-      final n? => view(n),
-      null => null,
-    },
-    scene: shown(),
-    // The texts as the game resolves them.
-    textOf: (name) => switch (g.scenes.findAgent(name)) {
-      final a? => g.textOf(a),
-      null => null,
-    },
-    texturesOf: (name) => switch (g.scenes.findAgent(name)) {
-      final a? => g.textureOverridesOf(a),
-      null => null,
-    },
-    // The save indicator and the other screen overlays.
-    screenQuadsOf: () => g.screenOverlays.quads,
-    // --cursor: the game's cursor at cursor 0, as the player draws it.
-    cursorOf: args.contains('--cursor') ? () => _cursorOf(g) : null,
-  );
+  final source =
+      replica?.source() ??
+      RuntimeFrameSource(
+        g.runtime,
+        cameraView: () => switch (shown()) {
+          final n? => view(n),
+          null => null,
+        },
+        scene: shown(),
+        // The texts as the game resolves them.
+        textOf: (name) => switch (g.scenes.findAgent(name)) {
+          final a? => g.textOf(a),
+          null => null,
+        },
+        texturesOf: (name) => switch (g.scenes.findAgent(name)) {
+          final a? => g.textureOverridesOf(a),
+          null => null,
+        },
+        // The save indicator and the other screen overlays.
+        screenQuadsOf: () => g.screenOverlays.quads,
+        // --cursor: the game's cursor at cursor 0, as the player draws it.
+        cursorOf: args.contains('--cursor') ? () => _cursorOf(g) : null,
+      );
   final look = LookPasses(slice)
     // As the player: skinned draws skinned once where the slice's cooked
     // programs take it (its plans replay with them).
@@ -164,9 +175,12 @@ Future<void> lookRoutePlan(List<String> args) async {
   };
   // S1's particle emitters, stepped on the session's frames as the player's
   // binding steps them.
+  final rv = replica?.view;
   final particles = await RuntimeParticles.create(
-    g.runtime,
-    (agent, entry) => entry.scene == null
+    rv?.runtime ?? g.runtime,
+    (agent, entry) => rv != null
+        ? (entry.scene == null ? rv.findAgent(agent) != null : rv.isLive(entry))
+        : entry.scene == null
         ? g.scenes.findAgent(agent)?.alive ?? false
         : g.scenes.agentOf(entry)?.alive ?? false,
     slice: slice,
@@ -174,7 +188,7 @@ Future<void> lookRoutePlan(List<String> args) async {
     agents: g.runtime.slice.allAgents,
   );
   source.particleEmitters = particles;
-  final sliceIndex = g.runtime.slice;
+  final sliceIndex = rv?.slice ?? g.runtime.slice;
 
   // The shown scene, then the UI scenes and other 3D scenes drawn over it.
   FramePlan? build(double step) {
@@ -215,6 +229,7 @@ Future<void> lookRoutePlan(List<String> args) async {
     script?.beforeTick();
     final dt = replay?.beforeTick(g) ?? 1 / 60;
     g.tick(dt);
+    replica?.mirror();
     particles.step(dt);
     final t = g.runtime.time;
     if (digests && nextAt < ats.length && t >= ats[nextAt]) {
@@ -256,6 +271,8 @@ Future<void> lookRoutePlan(List<String> args) async {
       decodeSw.start();
       p = reader.read(m).$1;
       decodeSw.stop();
+      // The plan as the player's runner gets it.
+      last = p;
     }
   }
   if (from != null) {
@@ -291,11 +308,15 @@ Future<void> lookRoutePlan(List<String> args) async {
   File(
     '$out/plan.json',
   ).writeAsStringSync(jsonEncode(planToJson(plan, put, format: planFormat)));
-  final mainDraws = plan.passes
-      .whereType<RenderPassPlan>()
-      .firstWhere((p) => p.name == 'main')
-      .draws
-      .length;
+  // A hidden shown scene (the pause menu) leaves no main pass.
+  final mainDraws =
+      plan.passes
+          .whereType<RenderPassPlan>()
+          .where((p) => p.name == 'main')
+          .firstOrNull
+          ?.allDraws
+          .length ??
+      0;
   stdout.writeln(
     't ${g.runtime.time.toStringAsFixed(3)}: ${source.camera?.agent}, '
     '$mainDraws main draws, ${builder.width}x${builder.height} → $out',

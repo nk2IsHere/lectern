@@ -1,0 +1,73 @@
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_runtime/mcsm_runtime.dart' show CameraView, SliceIndex;
+
+/// A replica of a headless session as the player's build isolate holds it
+/// with an isolate sim: a [GameView] fed each frame's snapshot and draw
+/// answer, its log a replica of the sim's. S1's plans built over it
+/// ([source]) read what the player's build isolate reads.
+class LookReplica {
+  LookReplica(this.game)
+    : _extractor = FrameExtractor(game, shareLog: false),
+      view = GameView(SliceIndex(game.slice.root)) {
+    // One isolate: the replica's touches and log lines reach the game at
+    // once.
+    view.onInput = (op) => applyInput(game, [op]);
+  }
+
+  final GameSession game;
+  final GameView view;
+  final FrameExtractor _extractor;
+
+  /// Applies the game's frame to the replica: its snapshot, then the draw
+  /// answer for the scenes the player hosts (the shown 3D scene, every
+  /// active UI scene and the other shown 3D scenes).
+  void mirror() {
+    view.apply(_extractor.extract());
+    final active = [
+      for (final s in game.scenes.active)
+        (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+    ];
+    final shown = firstDrawn3dScene(game.runtime.slice, active);
+    view.applyDraw(
+      _extractor.extractDraw(
+        DrawRequest(
+          shown,
+          {
+            for (final s in active)
+              if (s.name.toLowerCase().startsWith('ui_') || !s.hidden)
+                s.name.toLowerCase(),
+          }..remove(shown?.toLowerCase()),
+        ),
+      ),
+    );
+  }
+
+  /// The active scenes as the replica has them.
+  List<({String name, bool hidden, int renderPriority})> active() => [
+    for (final s in view.active)
+      (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
+  ];
+
+  /// The camera view of scene [name] from the draw answer.
+  CameraView? cameraOf(String name) => view.cameras[name.toLowerCase()];
+
+  /// The frame source over the replica, as the player's S1 plan maker makes
+  /// it.
+  RuntimeFrameSource source() => RuntimeFrameSource(
+    view.runtime,
+    cameraView: () => view.shownHidden ? null : view.shownCamera,
+    textOf: (name) => switch (view.findAgent(name)) {
+      final a? => view.resolveText(a),
+      null => null,
+    },
+    lineOf: (name) => switch (view.findAgent(name)) {
+      final a? => view.textLineOf(a),
+      null => null,
+    },
+    texturesOf: (name) => switch (view.findAgent(name)) {
+      final a? => view.textureOverridesOf(a),
+      null => null,
+    },
+    screenQuadsOf: () => view.screenQuads,
+  );
+}
