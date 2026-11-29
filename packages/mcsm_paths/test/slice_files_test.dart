@@ -45,6 +45,18 @@ void main() {
       ep101 = '${tmp.path}/game/ep101';
     });
 
+    test('a name that differs only in case finds its file, as the game '
+        'does (sliceFile falls back to it on a volume that keeps case)', () {
+      expect(sliceFileByCase(ep101, 'textures/A.PNG'), '$ep101/textures/a.png');
+      expect(
+        sliceFileByCase(ep101, 'textures/B.png'),
+        '${tmp.path}/game/s1/textures/b.png',
+      );
+      // Not a file ep101's slice holds, in any case.
+      expect(sliceFileByCase(ep101, 'textures/C.png'), isNull);
+      expect(sliceFileByCase(ep101, 'textures/none.png'), isNull);
+    });
+
     test("an episode reads its own file, else its season's it holds", () {
       expect(read(ep101, 'textures/a.png'), 'own a');
       expect(read(ep101, 'textures/b.png'), 'season b');

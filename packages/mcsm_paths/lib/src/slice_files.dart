@@ -206,7 +206,50 @@ String sliceFile(String slice, String rel) {
       return p;
     }
   }
+  // Telltale's resource names ignore case, and a few of the game's names
+  // spell a file otherwise (Ep103's `obj_TNTSuper` for `obj_TNTsuper.glb`,
+  // S2's `obj_bannerJesseConBig`): a volume that keeps case (Linux) finds
+  // them by the folder's listing, as macOS and Windows find them by name.
+  if (_namesKeepCase) return sliceFileByCase(slice, rel) ?? own;
   return own;
+}
+
+final _namesKeepCase = !Platform.isMacOS && !Platform.isWindows;
+
+// alloc-cold: a name that missed, on a volume that keeps case.
+/// [rel] in [slice]'s overlays by a name that differs from its file's only
+/// in case, or null; each folder listed once.
+String? sliceFileByCase(String slice, String rel) {
+  final o = SliceOverlays.of(slice);
+  final cut = rel.lastIndexOf('/');
+  final folder = cut < 0 ? '' : rel.substring(0, cut);
+  final name = rel.substring(cut + 1).toLowerCase();
+  for (final l in o._layers) {
+    final dir = folder.isEmpty ? l.dir : '${l.dir}/$folder';
+    final byLower = _folderNames[dir] ??= _namesOf(dir);
+    final found = byLower[name];
+    if (found == null) continue;
+    final actual = folder.isEmpty ? found : '$folder/$found';
+    final p = '${l.dir}/$actual';
+    final t = FileSystemEntity.typeSync(p);
+    if (o._reads(l, actual, folder: t == FileSystemEntityType.directory)) {
+      return p;
+    }
+  }
+  return null;
+}
+
+final _folderNames = <String, Map<String, String>>{};
+
+// alloc-cold: once per folder that a name missed in.
+Map<String, String> _namesOf(String dir) {
+  final d = Directory(dir);
+  if (!d.existsSync()) return const {};
+  return {
+    for (final e in d.listSync())
+      if (e.path.substring(e.path.lastIndexOf('/') + 1) case final n)
+        n.toLowerCase(): n,
+  };
 }
 
 // alloc-cold: a folder looked up once.
