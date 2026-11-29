@@ -1,0 +1,253 @@
+// Focus and input for the kit's controls. The keyboard works through
+// Flutter's shortcuts, the mouse by hover and click and a pad through
+// [UiPadNavigator]. A control is selected when it has the focus, as S2's
+// cursor selects the button under it.
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import 'ui_sounds.dart';
+import 'ui_theme.dart';
+
+/// A step left (-1) or right (+1) on a toggle or a slider.
+class UiAdjustIntent extends Intent {
+  const UiAdjustIntent(this.step);
+  final int step;
+}
+
+/// Back to the previous screen, by Escape, a pad's B or the legend's back.
+class UiBackIntent extends Intent {
+  const UiBackIntent();
+}
+
+/// The keys of the kit's screens. The arrows and W, A, S, D move, Enter and
+/// Space press, Escape and Backspace go back.
+const uiShortcuts = <ShortcutActivator, Intent>{
+  SingleActivator(LogicalKeyboardKey.arrowUp): DirectionalFocusIntent(
+    TraversalDirection.up,
+  ),
+  SingleActivator(LogicalKeyboardKey.arrowDown): DirectionalFocusIntent(
+    TraversalDirection.down,
+  ),
+  SingleActivator(LogicalKeyboardKey.keyW): DirectionalFocusIntent(
+    TraversalDirection.up,
+  ),
+  SingleActivator(LogicalKeyboardKey.keyS): DirectionalFocusIntent(
+    TraversalDirection.down,
+  ),
+  SingleActivator(LogicalKeyboardKey.arrowLeft): UiAdjustIntent(-1),
+  SingleActivator(LogicalKeyboardKey.arrowRight): UiAdjustIntent(1),
+  SingleActivator(LogicalKeyboardKey.keyA): UiAdjustIntent(-1),
+  SingleActivator(LogicalKeyboardKey.keyD): UiAdjustIntent(1),
+  SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+  SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+  SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+  SingleActivator(LogicalKeyboardKey.escape): UiBackIntent(),
+  SingleActivator(LogicalKeyboardKey.backspace): UiBackIntent(),
+};
+
+/// A screen's input root with the kit's shortcuts. [onBack] runs on
+/// [UiBackIntent]. Left and right move the focus where the focused control
+/// does not take them.
+class UiInputScope extends StatelessWidget {
+  const UiInputScope({super.key, required this.child, this.onBack});
+
+  final Widget child;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) => Shortcuts(
+    shortcuts: uiShortcuts,
+    child: Actions(
+      actions: {
+        UiBackIntent: CallbackAction<UiBackIntent>(
+          onInvoke: (_) {
+            if (onBack == null) return null;
+            UiTheme.of(context).sounds.play(UiSound.back);
+            onBack!();
+            return null;
+          },
+        ),
+        UiAdjustIntent: CallbackAction<UiAdjustIntent>(
+          onInvoke: (i) {
+            primaryFocus?.focusInDirection(
+              i.step < 0 ? TraversalDirection.left : TraversalDirection.right,
+            );
+            return null;
+          },
+        ),
+      },
+      child: FocusTraversalGroup(
+        policy: ReadingOrderTraversalPolicy(),
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// The buttons of a pad that the screens read, as the player gives them.
+class UiPadButtons {
+  const UiPadButtons({
+    this.up = false,
+    this.down = false,
+    this.left = false,
+    this.right = false,
+    this.accept = false,
+    this.back = false,
+  });
+
+  final bool up, down, left, right, accept, back;
+}
+
+/// Turns a pad's buttons into the screens' intents on the focused control.
+/// A direction moves or adjusts, accept presses and back goes back. A held
+/// direction repeats after [repeatDelay], then each [repeatEvery].
+class UiPadNavigator {
+  UiPadNavigator({
+    this.repeatDelay = const Duration(milliseconds: 400),
+    this.repeatEvery = const Duration(milliseconds: 120),
+  });
+
+  final Duration repeatDelay, repeatEvery;
+  UiPadButtons _last = const UiPadButtons();
+  Duration _held = Duration.zero;
+  Duration _next = Duration.zero;
+
+  /// Takes the buttons of a frame that is [dt] after the last.
+  void update(UiPadButtons b, Duration dt) {
+    final dir = b.up
+        ? 0
+        : b.down
+        ? 1
+        : b.left
+        ? 2
+        : b.right
+        ? 3
+        : -1;
+    final lastDir = _last.up
+        ? 0
+        : _last.down
+        ? 1
+        : _last.left
+        ? 2
+        : _last.right
+        ? 3
+        : -1;
+    var fire = false;
+    if (dir != lastDir) {
+      _held = Duration.zero;
+      _next = repeatDelay;
+      fire = dir >= 0;
+    } else if (dir >= 0) {
+      _held += dt;
+      if (_held >= _next) {
+        _next += repeatEvery;
+        fire = true;
+      }
+    }
+    if (fire) _direction(dir);
+    if (b.accept && !_last.accept) _invoke(const ActivateIntent());
+    if (b.back && !_last.back) _invoke(const UiBackIntent());
+    _last = b;
+  }
+
+  void _direction(int dir) => switch (dir) {
+    0 => _invoke(const DirectionalFocusIntent(TraversalDirection.up)),
+    1 => _invoke(const DirectionalFocusIntent(TraversalDirection.down)),
+    2 => _invoke(const UiAdjustIntent(-1)),
+    _ => _invoke(const UiAdjustIntent(1)),
+  };
+
+  void _invoke(Intent intent) {
+    final ctx = primaryFocus?.context;
+    if (ctx == null) return;
+    if (intent is DirectionalFocusIntent) {
+      primaryFocus!.focusInDirection(intent.direction);
+      return;
+    }
+    Actions.maybeInvoke(ctx, intent);
+  }
+}
+
+/// A focusable control. The builder gets whether it has the focus. The
+/// mouse over it takes the focus, a click or [ActivateIntent] calls
+/// [onPressed] and [UiAdjustIntent] calls [onAdjust]. Moving the focus here
+/// plays the select sound.
+class UiControl extends StatefulWidget {
+  const UiControl({
+    super.key,
+    required this.builder,
+    this.onPressed,
+    this.onAdjust,
+    this.autofocus = false,
+    this.enabled = true,
+    this.pressSound = UiSound.press,
+    this.onSelected,
+  });
+
+  final Widget Function(BuildContext context, bool selected) builder;
+  final VoidCallback? onPressed;
+
+  /// Called when the control takes the focus.
+  final VoidCallback? onSelected;
+  final void Function(int step)? onAdjust;
+  final bool autofocus, enabled;
+  final UiSound pressSound;
+
+  @override
+  State<UiControl> createState() => _UiControlState();
+}
+
+class _UiControlState extends State<UiControl> {
+  final _node = FocusNode();
+  bool _selected = false;
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  void _press() {
+    UiTheme.of(
+      context,
+    ).sounds.play(widget.enabled ? widget.pressSound : UiSound.locked);
+    if (widget.enabled) widget.onPressed?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) => FocusableActionDetector(
+    focusNode: _node,
+    autofocus: widget.autofocus,
+    mouseCursor: SystemMouseCursors.basic,
+    onShowHoverHighlight: (h) {
+      if (h && !_node.hasFocus) _node.requestFocus();
+    },
+    onFocusChange: (f) {
+      if (f && !_selected) {
+        UiTheme.of(context).sounds.play(UiSound.select);
+        widget.onSelected?.call();
+      }
+      setState(() => _selected = f);
+    },
+    actions: {
+      ActivateIntent: CallbackAction<ActivateIntent>(
+        onInvoke: (_) {
+          _press();
+          return null;
+        },
+      ),
+      if (widget.onAdjust case final adjust?)
+        UiAdjustIntent: CallbackAction<UiAdjustIntent>(
+          onInvoke: (i) {
+            adjust(i.step);
+            return null;
+          },
+        ),
+    },
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _press,
+      child: widget.builder(context, _selected),
+    ),
+  );
+}

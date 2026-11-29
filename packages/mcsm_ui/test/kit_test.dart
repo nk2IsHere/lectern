@@ -1,0 +1,154 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_ui/mcsm_ui.dart';
+
+import 'shots.dart';
+
+UiMenuPage _pause(void Function(String) pressed) => UiMenuPage(
+  id: 'pause',
+  header: 'Paused',
+  items: [
+    for (final (id, label) in const [
+      ('resume', 'Resume Game'),
+      ('settings', 'Settings'),
+      ('main', 'Main Menu'),
+      ('exit', 'Exit Game'),
+    ])
+      UiMenuButton(id, label, () => pressed(id)),
+  ],
+);
+
+Widget _dirt(Widget child) => UiView(
+  background: const UiImage(
+    UiSkin.dirt,
+    texelPx: UiSkin.dirtTexelPx,
+    nearest: true,
+  ),
+  child: child,
+);
+
+void main() {
+  testWidgets('a list menu moves its selection with the keys and presses '
+      'the focused button', (tester) async {
+    final pressed = <String>[];
+    await shoot(
+      tester,
+      UiKit.empty(),
+      'empty',
+      _dirt(UiListMenu(_pause(pressed.add))),
+    );
+    expect(find.text('Resume Game'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(pressed, ['settings']);
+  });
+
+  testWidgets('a toggle steps with left and right, a slider by tenths', (
+    tester,
+  ) async {
+    var index = 0;
+    var value = 0.5;
+    late StateSetter set;
+    await shoot(
+      tester,
+      UiKit.empty(),
+      'rows',
+      StatefulBuilder(
+        builder: (context, s) {
+          set = s;
+          return _dirt(
+            UiListMenu(
+              UiMenuPage(
+                id: 'audio',
+                header: 'Audio',
+                focus: 'subtitles',
+                items: [
+                  UiMenuToggle(
+                    'subtitles',
+                    'Subtitles',
+                    const ['Off', 'On'],
+                    index,
+                    (i) => set(() => index = i),
+                  ),
+                  UiMenuSlider(
+                    'music',
+                    'Music',
+                    value,
+                    (v) => set(() => value = v),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(index, 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(value, closeTo(0.4, 1e-9));
+  });
+
+  final root = seasonTwo();
+  testWidgets('the pause menu in the S2 look', (tester) async {
+    final kit = await loadKit(tester, root!);
+    await shoot(tester, kit, 'pause', _dirt(UiListMenu(_pause((_) {}))));
+    await shoot(
+      tester,
+      kit,
+      'settings_rows',
+      _dirt(
+        UiListMenu(
+          UiMenuPage(
+            id: 'audio',
+            header: 'Audio/Display',
+            items: [
+              UiMenuSlider('master', 'Master Volume', 0.8, (_) {}),
+              UiMenuSlider('music', 'Music Volume', 0.5, (_) {}),
+              UiMenuToggle(
+                'subtitles',
+                'Subtitles',
+                const ['Off', 'On'],
+                1,
+                (_) {},
+              ),
+              UiMenuToggle(
+                'size',
+                'Subtitle Size',
+                const ['Small', 'Medium', 'Large'],
+                1,
+                (_) {},
+              ),
+            ],
+            legend: [
+              UiLegendEntry(
+                'Previous Menu',
+                icon: 'ui_legend_backIcon',
+                onPressed: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await shoot(
+      tester,
+      kit,
+      'popup',
+      _dirt(
+        UiPopup(
+          header: 'Quit',
+          message: 'Are you sure you want to quit?',
+          buttons: [UiPopupButton('Yes', () {}), UiPopupButton('No', () {})],
+        ),
+      ),
+    );
+  }, skip: root == null);
+}

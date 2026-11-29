@@ -14,3 +14,4 @@ pubspec_overrides.yaml
 .flutter-plugins-dependencies
 /packages/mcsm_audio_out/pubspec.lock
 /packages/mcsm_slice_scene/pubspec.lock
+/packages/mcsm_ui/pubspec.lock

@@ -1,0 +1,122 @@
+// The S2 season's UI assets as the slicer converted them, read at run time
+// from the season's overlay in the game folder. Textures are
+// `textures/<name>.png`, bitmap fonts `fonts/<name>.json` with one PNG per
+// page in `fonts/<name>/`.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:mcsm_look/mcsm_look.dart' show TextFont;
+
+/// A bitmap font of the game and its page textures.
+final class UiFont {
+  UiFont(this.name, this.font, this.pages);
+
+  /// The font's file stem, such as `GameplayDisplaySmall`.
+  final String name;
+  final TextFont font;
+  final List<ui.Image> pages;
+}
+
+/// The UI textures and fonts of one season overlay. A texture or font that
+/// is not there reads as null, and the widgets draw a plain stand-in.
+final class UiAssets {
+  UiAssets._(this.root);
+
+  /// A set without files, in which every lookup is null.
+  UiAssets.empty() : root = null;
+
+  /// The season overlay's folder, such as `<data>/converted/game/s2`.
+  final String? root;
+
+  final _images = <String, ui.Image>{};
+  final _loading = <String, Future<ui.Image?>>{};
+  final _fonts = <String, UiFont>{};
+  final _byFont = <TextFont, UiFont>{};
+
+  /// Loads [textures] and every font of the overlay's `fonts/` folder.
+  static Future<UiAssets> load(
+    String root, {
+    Iterable<String> textures = const [],
+  }) async {
+    final a = UiAssets._(root);
+    await Future.wait([for (final t in textures) a.loadImage(t)]);
+    final dir = Directory('$root/fonts');
+    if (dir.existsSync()) {
+      for (final f in dir.listSync().whereType<File>()) {
+        final name = f.uri.pathSegments.last;
+        if (!name.endsWith('.json')) continue;
+        await a._loadFont(name.substring(0, name.length - 5));
+      }
+    }
+    return a;
+  }
+
+  /// The texture [name] (its stem, `.d3dtx` or `.png` allowed) when loaded.
+  ui.Image? image(String name) => _images[_stem(name)];
+
+  /// The texture [name], loaded on first use. Completes with null when the
+  /// overlay lacks it.
+  Future<ui.Image?> loadImage(String name) {
+    final stem = _stem(name);
+    if (_images[stem] case final i?) return Future.value(i);
+    final dir = root;
+    if (dir == null) return Future.value();
+    return _loading[stem] ??= _decode('$dir/textures/$stem.png').then((i) {
+      if (i != null) _images[stem] = i;
+      return i;
+    });
+  }
+
+  /// The font [name] (its stem, `.font` allowed).
+  UiFont? font(String name) => _fonts[_stem(name)];
+
+  /// The font that holds [f], for a text laid out with a `^font:…^` tag.
+  UiFont? fontOf(TextFont f) => _byFont[f];
+
+  Future<void> _loadFont(String name) async {
+    final dir = root!;
+    try {
+      final json =
+          jsonDecode(File('$dir/fonts/$name.json').readAsStringSync())
+              as Map<String, Object?>;
+      final pages = <ui.Image>[];
+      for (var p = 0; p < ((json['pages'] as num?)?.toInt() ?? 1); p++) {
+        final page = await _decode('$dir/fonts/$name/$p.png');
+        if (page == null) return;
+        pages.add(page);
+      }
+      final f = UiFont(name, TextFont.fromJson(json), pages);
+      _fonts[name] = f;
+      _byFont[f.font] = f;
+    } on FormatException {
+      return;
+    } on FileSystemException {
+      return;
+    }
+  }
+
+  static String _stem(String name) {
+    var s = name;
+    for (final ext in const ['.d3dtx', '.png', '.font', '.json']) {
+      if (s.toLowerCase().endsWith(ext)) {
+        s = s.substring(0, s.length - ext.length);
+      }
+    }
+    return s;
+  }
+
+  static Future<ui.Image?> _decode(String path) async {
+    final f = File(path);
+    if (!f.existsSync()) return null;
+    try {
+      final codec = await ui.instantiateImageCodec(await f.readAsBytes());
+      final frame = await codec.getNextFrame();
+      codec.dispose();
+      return frame.image;
+    } on Exception {
+      return null;
+    }
+  }
+}

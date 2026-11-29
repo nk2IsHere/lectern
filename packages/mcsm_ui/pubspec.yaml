@@ -1,0 +1,17 @@
+name: mcsm_ui
+description: "The game's UI in Flutter in S2's look: the theme kit read from the S2 season's own assets, and the screens of the main menu, saves and settings."
+publish_to: none
+environment:
+  sdk: ^3.10.0
+dependencies:
+  flutter:
+    sdk: flutter
+  mcsm_look:
+    path: ../mcsm_look
+  mcsm_paths:
+    path: ../mcsm_paths
+  vector_math: ^2.1.4
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

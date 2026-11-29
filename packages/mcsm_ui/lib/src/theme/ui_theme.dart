@@ -1,0 +1,114 @@
+// The kit a screen reads through its context. It holds the season's assets,
+// the UI sounds and the scale of the 16:9 view the UI lays out in.
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+
+import 'ui_assets.dart';
+import 'ui_sounds.dart';
+
+/// The S2 season's assets and the sounds of the UI, which every widget of
+/// the theme reads.
+final class UiKit {
+  UiKit(this.assets, {UiSounds? sounds}) : sounds = sounds ?? UiSounds.silent;
+
+  /// A kit without files and without sound.
+  UiKit.empty() : assets = UiAssets.empty(), sounds = UiSounds.silent;
+
+  final UiAssets assets;
+  final UiSounds sounds;
+}
+
+/// Provides [kit] to the widgets below.
+class UiTheme extends InheritedWidget {
+  const UiTheme({super.key, required this.kit, required super.child});
+
+  final UiKit kit;
+
+  static UiKit of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<UiTheme>()?.kit ?? _empty;
+  static final _empty = UiKit.empty();
+
+  @override
+  bool updateShouldNotify(UiTheme old) => old.kit != kit;
+}
+
+/// Logical pixels per reference pixel. The S2 UI is measured at 1080 lines
+/// of its 16:9 view.
+class UiScale extends InheritedWidget {
+  const UiScale({super.key, required this.px, required super.child});
+
+  final double px;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<UiScale>()?.px ?? 1;
+
+  @override
+  bool updateShouldNotify(UiScale old) => old.px != px;
+}
+
+/// The height of the S2 UI's reference view in pixels.
+const uiReferenceHeight = 1080.0;
+
+/// The width of the S2 UI's reference view in pixels.
+const uiReferenceWidth = 1920.0;
+
+/// Lays out [child] in the largest 16:9 view centred in the space, as the
+/// game letterboxes its view, with [UiScale] set for it. [background] fills
+/// the whole space behind it.
+class UiView extends StatelessWidget {
+  const UiView({super.key, required this.child, this.background});
+
+  final Widget child;
+  final Widget? background;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final w = c.maxWidth, h = c.maxHeight;
+      final s = math.min(w / uiReferenceWidth, h / uiReferenceHeight);
+      final vw = uiReferenceWidth * s, vh = uiReferenceHeight * s;
+      return Stack(
+        children: [
+          if (background case final b?) Positioned.fill(child: b),
+          Positioned(
+            left: (w - vw) / 2,
+            top: (h - vh) / 2,
+            width: vw,
+            height: vh,
+            child: UiScale(px: s, child: child),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+/// A child placed at [left], [top] (reference pixels) in a [UiView]'s view
+/// with its own size.
+class UiAt extends StatelessWidget {
+  const UiAt({
+    super.key,
+    this.left,
+    this.top,
+    this.right,
+    this.bottom,
+    required this.child,
+  });
+
+  final double? left, top, right, bottom;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    double? p(double? v) => v == null ? null : v * px;
+    return Positioned(
+      left: p(left),
+      top: p(top),
+      right: p(right),
+      bottom: p(bottom),
+      child: child,
+    );
+  }
+}

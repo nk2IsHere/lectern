@@ -1,0 +1,16 @@
+/// The game's UI in Flutter in S2's look. The theme kit reads the S2
+/// season's own textures, fonts and sounds at run time. The screens show
+/// the main menu, the saves and the settings from plain data, which the
+/// game's own menus can fill too.
+library;
+
+export 'src/menu/list_menu.dart';
+export 'src/menu/side_menu.dart';
+export 'src/theme/ui_assets.dart';
+export 'src/theme/ui_focus.dart';
+export 'src/theme/ui_skin.dart';
+export 'src/theme/ui_sounds.dart';
+export 'src/theme/ui_text.dart';
+export 'src/theme/ui_theme.dart';
+export 'src/widgets/legend_popup.dart';
+export 'src/widgets/list_items.dart';

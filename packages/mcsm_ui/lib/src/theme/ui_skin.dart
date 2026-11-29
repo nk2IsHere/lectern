@@ -1,0 +1,360 @@
+// S2's UI pieces as regions of its textures and their measures. A measure
+// is in reference pixels (1080 lines of the 16:9 view). The UI camera shows
+// 19.2 by 10.8 units, so a unit is 100 reference pixels
+// [SRC cam_ui.prop at 41 units, ui_letterbox.scene's 19.2 by 10.8 fills].
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+
+import 'ui_theme.dart';
+
+/// Reference pixels per unit of S2's UI scenes.
+const uiUnit = 100.0;
+
+/// A region of a season texture, drawn as a nine-slice. [src] is in
+/// texture coordinates from 0 to 1 and [border] holds the texels at each
+/// side that keep their shape. The region of state n is [src] moved by n
+/// times [stateStep], in texture coordinates. A border texel is [texelPx]
+/// reference pixels, or as many as the region's height on screen gives
+/// when null.
+@immutable
+class UiSlice {
+  const UiSlice(
+    this.texture,
+    this.src, {
+    this.border = EdgeInsets.zero,
+    this.stateStep = Offset.zero,
+    this.texelPx,
+  });
+
+  final String texture;
+  final Rect src;
+  final EdgeInsets border;
+  final Offset stateStep;
+  final double? texelPx;
+}
+
+/// The pieces, each from the mesh that draws it in the S2 UI scenes.
+abstract final class UiSkin {
+  /// `ui_listButton_background.d3dmesh`, 6.7 by 0.9 units. Its four states
+  /// are a quarter of the texture apart, in the order normal, selected,
+  /// locked, locked and selected.
+  static const listButton = UiSlice(
+    'ui_listButton_background',
+    Rect.fromLTRB(0, 0.0372, 1, 0.213),
+    border: EdgeInsets.symmetric(horizontal: 14),
+    stateStep: Offset(0, 0.25),
+  );
+  static const listButtonSize = Size(6.7 * uiUnit, 0.9 * uiUnit);
+
+  /// `ui_listButton_wideBackground.d3dmesh`, the toggles' and sliders' row
+  /// of 12 by 0.929 units.
+  static const wideButton = UiSlice(
+    'ui_listButton_wideBackground',
+    Rect.fromLTRB(0, 0.03, 1, 0.2114),
+    border: EdgeInsets.symmetric(horizontal: 14),
+    stateStep: Offset(0, 0.25),
+  );
+  static const wideButtonSize = Size(12 * uiUnit, 0.9288 * uiUnit);
+
+  /// `ui_legendButton.d3dmesh`, a three-part button with its selected state
+  /// half the texture lower.
+  static const legendButton = UiSlice(
+    'ui_legendButton',
+    Rect.fromLTRB(0.3701, 0, 0.6249, 0.5),
+    border: EdgeInsets.symmetric(horizontal: 21, vertical: 21),
+    stateStep: Offset(0, 0.5),
+  );
+
+  /// `ui_dialogBox_window.d3dmesh`, the popup window of 9.04 by 6.44 units.
+  /// It is a nine-slice of `ui_popupWindow` whose borders are a fifth of the
+  /// texture and 0.17 units on screen.
+  static const popupWindow = UiSlice(
+    'ui_popupWindow',
+    Rect.fromLTRB(0, 0, 1, 1),
+    border: EdgeInsets.all(12.8),
+    texelPx: 0.17 * uiUnit / 12.8,
+  );
+  static const popupWindowSize = Size(9.04 * uiUnit, 6.44 * uiUnit);
+
+  /// `ui_dialogBox_button.d3dmesh`, a popup's button of 5.12 by 1.09 units
+  /// with its selected state a quarter of the texture lower.
+  static const popupButton = UiSlice(
+    'ui_dialogBox_button',
+    Rect.fromLTRB(0, 0.0205, 1, 0.2338),
+    border: EdgeInsets.symmetric(horizontal: 12),
+    stateStep: Offset(0, 0.25),
+  );
+  static const popupButtonSize = Size(5.12 * uiUnit, 1.09 * uiUnit);
+
+  /// `ui_listSlider_bar.d3dmesh`, 5.42 by 0.56 units.
+  static const sliderBar = UiSlice(
+    'ui_listSlider_bar',
+    Rect.fromLTRB(0, 0, 1, 1),
+  );
+  static const sliderBarSize = Size(5.42 * uiUnit, 0.56 * uiUnit);
+  static const sliderHandleSize = 0.64 * uiUnit;
+
+  /// The pause menu's and the settings' background, the main menu's grass.
+  /// The pause menu repeats the dirt at 0.75 reference pixels a texel,
+  /// point sampled [ORACLE ep201 pause menu at 1280x720, blocks of 32
+  /// texels are 16 pixels, and the mesh's sampler is nearest].
+  static const dirt = 'ui_menuPause_background';
+  static const dirtTexelPx = 0.75;
+  static const grass = 'ui_menuMainBig_backgroundTexture';
+
+  /// The textures the kit draws, loaded with the kit.
+  static const textures = [
+    'ui_listButton_background',
+    'ui_listButton_wideBackground',
+    'ui_legendButton',
+    'ui_popupWindow',
+    'ui_popupOverlay',
+    'ui_dialogBox_button',
+    'ui_listSlider_bar',
+    'ui_listSlider_handle',
+    'ui_listSlider_handleSelected',
+    'ui_listToggle_arrow',
+    'ui_legend_backIcon',
+    'ui_legend_iconContinue',
+    'ui_legend_iconExit',
+    'ui_legend_faceButtonDown',
+    'ui_legend_faceButtonRight',
+    'ui_legend_faceButtonLeft',
+    'ui_legend_faceButtonUp',
+    'ui_listButton_lock',
+    'ui_fill',
+    dirt,
+    grass,
+  ];
+}
+
+/// Draws state [state] of [slice] into [dst] on [canvas], a border texel
+/// [borderScale] logical pixels.
+void paintUiSlice(
+  Canvas canvas,
+  ui.Image image,
+  UiSlice slice,
+  Rect dst, {
+  int state = 0,
+  double borderScale = 1,
+  Paint? paint,
+}) {
+  final p = paint ?? (Paint()..filterQuality = FilterQuality.low);
+  final w = image.width.toDouble(), h = image.height.toDouble();
+  final s = slice.src.shift(slice.stateStep * state.toDouble());
+  final src = Rect.fromLTRB(s.left * w, s.top * h, s.right * w, s.bottom * h);
+  final b = slice.border;
+  if (b == EdgeInsets.zero) {
+    canvas.drawImageRect(image, src, dst, p);
+    return;
+  }
+  final k = borderScale;
+  final xs = [src.left, src.left + b.left, src.right - b.right, src.right];
+  final ys = [src.top, src.top + b.top, src.bottom - b.bottom, src.bottom];
+  final dl = b.left * k, dr = b.right * k, dt = b.top * k, db = b.bottom * k;
+  final xd = [dst.left, dst.left + dl, dst.right - dr, dst.right];
+  final yd = [dst.top, dst.top + dt, dst.bottom - db, dst.bottom];
+  for (var j = 0; j < 3; j++) {
+    for (var i = 0; i < 3; i++) {
+      if (xs[i + 1] <= xs[i] || ys[j + 1] <= ys[j]) continue;
+      if (xd[i + 1] <= xd[i] || yd[j + 1] <= yd[j]) continue;
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTRB(xs[i], ys[j], xs[i + 1], ys[j + 1]),
+        Rect.fromLTRB(xd[i], yd[j], xd[i + 1], yd[j + 1]),
+        p,
+      );
+    }
+  }
+}
+
+/// A [UiSlice] filling its box in state [state]. Without the texture it
+/// draws [fallback].
+class UiSliceBox extends StatelessWidget {
+  const UiSliceBox(
+    this.slice, {
+    super.key,
+    this.state = 0,
+    this.opacity = 1,
+    this.fallback = const Color(0xFF555555),
+    this.tint,
+    this.child,
+  });
+
+  final UiSlice slice;
+  final int state;
+  final double opacity;
+  final Color fallback;
+
+  /// A colour the texture is multiplied with.
+  final Color? tint;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = UiTheme.of(context).assets.image(slice.texture);
+    final px = UiScale.of(context);
+    return CustomPaint(
+      painter: _SlicePainter(image, slice, state, opacity, fallback, tint, px),
+      child: child,
+    );
+  }
+}
+
+class _SlicePainter extends CustomPainter {
+  _SlicePainter(
+    this.image,
+    this.slice,
+    this.state,
+    this.opacity,
+    this.fallback,
+    this.tint,
+    this.px,
+  );
+
+  final ui.Image? image;
+  final UiSlice slice;
+  final int state;
+  final double opacity;
+  final Color fallback;
+  final Color? tint;
+  final double px;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final dst = Offset.zero & size;
+    final i = image;
+    if (i == null) {
+      canvas.drawRect(
+        dst,
+        Paint()..color = fallback.withValues(alpha: opacity),
+      );
+      return;
+    }
+    // Without its own texel size a texel of the region's height maps to
+    // the box's height.
+    final texelsHigh = slice.src.height * i.height;
+    final k = slice.texelPx != null
+        ? slice.texelPx! * px
+        : texelsHigh <= 0
+        ? px
+        : size.height / texelsHigh;
+    paintUiSlice(
+      canvas,
+      i,
+      slice,
+      dst,
+      state: state,
+      borderScale: k,
+      paint: Paint()
+        ..filterQuality = FilterQuality.low
+        ..color = Color.fromRGBO(255, 255, 255, opacity)
+        ..colorFilter = tint == null
+            ? null
+            : ColorFilter.mode(tint!, BlendMode.modulate),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SlicePainter old) =>
+      old.image != image ||
+      old.slice != slice ||
+      old.state != state ||
+      old.opacity != opacity ||
+      old.tint != tint ||
+      old.px != px;
+}
+
+/// A season texture filling its box. It is stretched, or kept in aspect and
+/// covering the box with [cover], or repeated at [texelPx] reference pixels
+/// a texel.
+class UiImage extends StatelessWidget {
+  const UiImage(
+    this.texture, {
+    super.key,
+    this.cover = false,
+    this.texelPx,
+    this.nearest = false,
+    this.opacity = 1,
+    this.fallback = const Color(0xFF000000),
+  });
+
+  final String texture;
+  final bool cover;
+  final double? texelPx;
+
+  /// Samples the nearest texel, as the game's point-sampled UI textures.
+  final bool nearest;
+  final double opacity;
+  final Color fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    final assets = UiTheme.of(context).assets;
+    final loaded = assets.image(texture);
+    if (loaded != null) return _image(context, loaded);
+    return FutureBuilder<ui.Image?>(
+      future: assets.loadImage(texture),
+      builder: (context, snap) => snap.data == null
+          ? ColoredBox(color: fallback)
+          : _image(context, snap.data!),
+    );
+  }
+
+  Widget _image(BuildContext context, ui.Image i) {
+    final quality = nearest ? FilterQuality.none : FilterQuality.low;
+    if (texelPx case final t?) {
+      return CustomPaint(
+        painter: _TilePainter(i, t * UiScale.of(context), quality, opacity),
+        size: Size.infinite,
+      );
+    }
+    return Opacity(
+      opacity: opacity,
+      child: RawImage(
+        image: i,
+        fit: cover ? BoxFit.cover : BoxFit.fill,
+        filterQuality: quality,
+      ),
+    );
+  }
+}
+
+class _TilePainter extends CustomPainter {
+  _TilePainter(this.image, this.scale, this.quality, this.opacity);
+
+  final ui.Image image;
+  final double scale;
+  final FilterQuality quality;
+  final double opacity;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Tiled from the box's centre, as a quad centred on the view.
+    final m = Matrix4.identity()
+      ..translateByDouble(
+        size.width / 2 - image.width * scale / 2,
+        size.height / 2 - image.height * scale / 2,
+        0,
+        1,
+      )
+      ..scaleByDouble(scale, scale, 1, 1);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..color = Color.fromRGBO(255, 255, 255, opacity)
+        ..shader = ImageShader(
+          image,
+          TileMode.repeated,
+          TileMode.repeated,
+          m.storage,
+          filterQuality: quality,
+        ),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TilePainter old) =>
+      old.image != image || old.scale != scale || old.opacity != opacity;
+}

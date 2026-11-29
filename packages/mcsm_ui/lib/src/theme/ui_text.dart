@@ -1,0 +1,320 @@
+// Text in one of the game's bitmap fonts, laid out by the game's own Text2
+// layout (mcsm_look's layoutText, with the game's markup) and drawn from
+// the font's page textures.
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+import 'package:mcsm_look/mcsm_look.dart'
+    show TextLayout, TextLayoutStyle, layoutText;
+import 'package:vector_math/vector_math.dart' show Vector4;
+
+import 'ui_assets.dart';
+import 'ui_theme.dart';
+
+/// A text style of the game's UI with a font of the season, its colours and
+/// the drop shadow. All sizes are in reference pixels at 1080 lines.
+@immutable
+class UiTextStyle {
+  const UiTextStyle({
+    required this.font,
+    this.color = const Color(0xFFFFFFFF),
+    this.shadowColor = const Color(0xCC000000),
+    this.shadowHeight = 0,
+    this.glyphScale = 1,
+  });
+
+  /// The font's file stem, such as `GameplayDisplaySmall`.
+  final String font;
+  final Color color, shadowColor;
+  final double shadowHeight, glyphScale;
+
+  UiTextStyle copyWith({Color? color, double? glyphScale}) => UiTextStyle(
+    font: font,
+    color: color ?? this.color,
+    shadowColor: shadowColor,
+    shadowHeight: shadowHeight,
+    glyphScale: glyphScale ?? this.glyphScale,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is UiTextStyle &&
+      other.font == font &&
+      other.color == color &&
+      other.shadowColor == shadowColor &&
+      other.shadowHeight == shadowHeight &&
+      other.glyphScale == glyphScale;
+
+  @override
+  int get hashCode =>
+      Object.hash(font, color, shadowColor, shadowHeight, glyphScale);
+}
+
+/// The horizontal alignment of a [UiText], as the game's Text Alignment
+/// Horizontal.
+enum UiAlign { left, center, right }
+
+/// A text in a bitmap font of the season. [width] in reference pixels wraps
+/// the text and sets the box the alignment works in. Without it the text
+/// takes its own width. Markup such as `^color:#2a93bc^` applies as in the
+/// game. Without the font the text draws in Flutter's default font.
+class UiText extends StatelessWidget {
+  const UiText(
+    this.text, {
+    super.key,
+    required this.style,
+    this.align = UiAlign.center,
+    this.width,
+    this.maxLines = 0,
+  });
+
+  final String text;
+  final UiTextStyle style;
+  final UiAlign align;
+  final double? width;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = UiTheme.of(context);
+    final px = UiScale.of(context);
+    final font = kit.assets.font(style.font);
+    if (font == null) {
+      return SizedBox(
+        width: width == null ? null : width! * px,
+        child: Text(
+          stripMarkup(text),
+          textAlign: switch (align) {
+            UiAlign.left => TextAlign.left,
+            UiAlign.center => TextAlign.center,
+            UiAlign.right => TextAlign.right,
+          },
+          maxLines: maxLines > 0 ? maxLines : null,
+          style: TextStyle(color: style.color, fontSize: 24 * px),
+        ),
+      );
+    }
+    return _GlyphText(
+      text: text,
+      font: font,
+      assets: kit.assets,
+      style: style,
+      align: align,
+      width: width,
+      maxLines: maxLines,
+      px: px,
+    );
+  }
+}
+
+/// [text] without the game's `^…^` tags and `<…>` images.
+String stripMarkup(String text) => text
+    .replaceAll(RegExp(r'\^[^^]*\^'), '')
+    .replaceAll(RegExp(r'<[^>]*>'), '');
+
+class _GlyphText extends LeafRenderObjectWidget {
+  const _GlyphText({
+    required this.text,
+    required this.font,
+    required this.assets,
+    required this.style,
+    required this.align,
+    required this.width,
+    required this.maxLines,
+    required this.px,
+  });
+
+  final String text;
+  final UiFont font;
+  final UiAssets assets;
+  final UiTextStyle style;
+  final UiAlign align;
+  final double? width;
+  final int maxLines;
+  final double px;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderGlyphText(text, font, assets, style, align, width, maxLines, px);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderGlyphText r) =>
+      r.set(text, font, assets, style, align, width, maxLines, px);
+}
+
+/// The quads of one font page as atlas data.
+class _Batch {
+  _Batch(this.image, int n)
+    : transforms = Float32List(n * 4),
+      rects = Float32List(n * 4),
+      colors = Int32List(n);
+  final ui.Image image;
+  final Float32List transforms, rects;
+  final Int32List colors;
+  int count = 0;
+}
+
+class _RenderGlyphText extends RenderBox {
+  _RenderGlyphText(
+    this._text,
+    this._font,
+    this._assets,
+    this._style,
+    this._align,
+    this._width,
+    this._maxLines,
+    this._px,
+  );
+
+  String _text;
+  UiFont _font;
+  UiAssets _assets;
+  UiTextStyle _style;
+  UiAlign _align;
+  double? _width;
+  int _maxLines;
+  double _px;
+
+  TextLayout? _layout;
+  List<_Batch> _batches = const [];
+  final _paint = Paint()..filterQuality = FilterQuality.low;
+
+  void set(
+    String text,
+    UiFont font,
+    UiAssets assets,
+    UiTextStyle style,
+    UiAlign align,
+    double? width,
+    int maxLines,
+    double px,
+  ) {
+    if (text == _text &&
+        font == _font &&
+        style == _style &&
+        align == _align &&
+        width == _width &&
+        maxLines == _maxLines &&
+        px == _px) {
+      return;
+    }
+    _text = text;
+    _font = font;
+    _assets = assets;
+    _style = style;
+    _align = align;
+    _width = width;
+    _maxLines = maxLines;
+    _px = px;
+    _layout = null;
+    markNeedsLayout();
+  }
+
+  static Vector4 _v(Color c) => Vector4(c.r, c.g, c.b, c.a);
+
+  TextLayout _lay() => _layout ??= layoutText(
+    _text,
+    _font.font,
+    TextLayoutStyle(
+      color: _v(_style.color),
+      shadowColor: _v(_style.shadowColor),
+      shadowHeight: _style.shadowHeight,
+      glyphScale: _style.glyphScale,
+    ),
+    width: _width ?? 0,
+    hAlign: _align.index + 1,
+    vAlign: 1,
+    maxLines: _maxLines,
+    imageSize: (t) {
+      final i = _assets.image(t);
+      return i == null ? null : (i.width.toDouble(), i.height.toDouble());
+    },
+    fontOf: (file) => _assets.font(file)?.font,
+    minecraft2: true,
+  );
+
+  @override
+  void performLayout() {
+    final l = _lay();
+    final w = _width ?? (l.boxMaxX - l.boxMinX);
+    final h = l.boxMaxY - l.boxMinY;
+    size = constraints.constrain(Size(w * _px, h * _px));
+    // The layout's x origin is the box's left edge for a left alignment,
+    // its middle or its right edge for the others.
+    final ox = _width == null
+        ? -l.boxMinX
+        : switch (_align) {
+            UiAlign.left => 0.0,
+            UiAlign.center => _width! / 2,
+            UiAlign.right => _width!,
+          };
+    _batches = _build(l, ox, l.boxMaxY);
+  }
+
+  // alloc-cold: a text is laid out again only when it or its size changes.
+  List<_Batch> _build(TextLayout l, double ox, double top) {
+    final byImage = <ui.Image, _Batch>{};
+    final counts = <ui.Image, int>{};
+    ui.Image? imageOf(int page, String? font) {
+      if (page < 0) return null;
+      final f = font == null ? _font : _assets.font(font);
+      if (f == null || page >= f.pages.length) return null;
+      return f.pages[page];
+    }
+
+    for (final q in l.quads) {
+      final i = imageOf(q.page, q.font) ?? _assets.image(q.image ?? '');
+      if (i != null) counts[i] = (counts[i] ?? 0) + 1;
+    }
+    for (final q in l.quads) {
+      final img = imageOf(q.page, q.font) ?? _assets.image(q.image ?? '');
+      if (img == null) continue;
+      final b = byImage[img] ??= _Batch(img, counts[img]!);
+      final c = q.corners;
+      final x0 = (c[0] + ox) * _px;
+      final y0 = (top - c[1]) * _px;
+      final sw = (q.u1 - q.u0) * img.width;
+      final qw = (c[4] - c[0]) * _px;
+      final s = sw == 0 ? 0.0 : qw / sw;
+      final k = b.count * 4;
+      b.transforms
+        ..[k] = s
+        ..[k + 1] = 0
+        ..[k + 2] = x0
+        ..[k + 3] = y0;
+      b.rects
+        ..[k] = q.u0 * img.width
+        ..[k + 1] = q.v0 * img.height
+        ..[k + 2] = q.u1 * img.width
+        ..[k + 3] = q.v1 * img.height;
+      b.colors[b.count] = Color.from(
+        alpha: q.color.w.clamp(0, 1),
+        red: q.color.x.clamp(0, 1),
+        green: q.color.y.clamp(0, 1),
+        blue: q.color.z.clamp(0, 1),
+      ).toARGB32();
+      b.count++;
+    }
+    return [...byImage.values];
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final canvas = context.canvas;
+    canvas.save();
+    canvas.translate(offset.dx, offset.dy);
+    for (final b in _batches) {
+      canvas.drawRawAtlas(
+        b.image,
+        b.transforms,
+        b.rects,
+        b.colors,
+        BlendMode.modulate,
+        null,
+        _paint,
+      );
+    }
+    canvas.restore();
+  }
+}
