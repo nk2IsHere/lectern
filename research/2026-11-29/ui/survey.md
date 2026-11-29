@@ -33,8 +33,8 @@ season's data with `rg` (the pattern is in `scan.py`'s doc), list the names our 
 - The game's logic depends on the state of its UI scenes in most UI modules, not only on their Lua. The dialog
   choice timer is the controller of the UI chore `ui_dialog_timer`, time-scaled to the choice's length. The
   default pick fires when that controller ends, in both seasons. A choice's result waits for the press chore of the
-  chosen button. Death reloads only after its close chore. Opening credits are agents in the 3D scenes driven by
-  cutscene chores. 56 S2 modules and 49 S1 modules read UI agents, UI chore controllers or UI scene states for values
+  chosen button. Death reloads only after its close chore. S2's opening credits and previously on are animated by
+  cutscene chores of 3D scenes. 56 S2 modules and 49 S1 modules read UI agents, UI chore controllers or UI scene states for values
   their logic uses (the "tangled" class below).
 - Function-by-function replacement after the shipped module loads reaches only globals. Of S2's 131 modules, 29 keep
   all presentation in globals, 15 keep it in locals behind thin globals, 57 mix logic and presentation in one
@@ -112,7 +112,7 @@ Wrapping is not enough where the logic reads the UI back:
   Crafting, UI), `AgentGetSelectionSize` (the choice panel moves up by the subtitle's height), `TextGetExtents`
   (Notification's background width), `AgentGetPos` and `AgentGetWorldPos` of UI agents (Crafting, Build, QTE
   connectors).
-- Random numbers from the shared generator: Menu_Stats (made-up percentages, 11 draws), ChoiceStats (images),
+- Random numbers from the shared generator: Menu_Stats (made-up percentages, 7 call sites), ChoiceStats (images),
   SeasonStats, BlockBuilding, Menu_SaveFileCreator, CrowdPlay. Lua's `math.random` is the engine's xorshift shared
   with the logic ([lua-runtime](../../../docs/formats/telltale/lua-runtime.md)). A screen that stops drawing these
   numbers changes every later random draw.
