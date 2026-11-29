@@ -138,7 +138,8 @@ end
 ''';
 
 /// Lays out the recipe to make ([pickRecipeLua]): returns what it placed,
-/// or "" when not crafting. The recipe list is a local of Crafting.lua (an
+/// "back out" when it left a table that can make nothing, or "" when not
+/// crafting. The recipe list is a local of Crafting.lua (an
 /// upvalue of Crafting_AddRecipe: the table whose entries have `recipe`).
 const craftLua =
     r'''
@@ -156,7 +157,19 @@ end
 if not recipes then return "" end
 '''
     '$pickRecipeLua'
-    r'''local prefixes = {
+    r'''-- Nothing the inventory makes: out by the table's back-out button, as its
+-- click does in Crafting.lua (S2), as a player goes off for the missing
+-- items (Ep205's heist laid sugar cane for ever).
+if not canMake and not busy and AgentExists("ui_crafting_backOutButton")
+    and not AgentIsHidden("ui_crafting_backOutButton") then
+  ThreadStart(function()
+    Crafting_LeaveSlotSelection()
+    Crafting_ClearTable()
+    Crafting_Exit()
+  end)
+  return "back out"
+end
+local prefixes = {
   {"BottomLeft", "Bottom", "BottomRight"},
   {"MiddleLeft", "Middle", "MiddleRight"},
   {"TopLeft", "Top", "TopRight"}
