@@ -79,6 +79,14 @@ class ProbeRun {
   final releaseAt = <(double, InputEvent)>[];
   late final int qteShowingKey;
   var lastPick = -1e9;
+
+  /// When the free walk first saw the open peek's directions, and the last
+  /// direction it peeked.
+  double? peekSince;
+  String? peekLast;
+
+  /// The views a timed peek has shown so far.
+  final peekViewed = <String>{};
   var lastPopupCheck = -1e9, lastPopupPress = -1e9;
   int? steerKey;
   var lastSteer = -1e9;

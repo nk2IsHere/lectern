@@ -23,11 +23,16 @@ extension _ProbeFreeWalk on ProbeRun {
 
   bool _freeWalk() {
     final freewalk = this.freewalk;
-    if (freewalk != null &&
-        !replaying &&
-        t - progress > freewalk &&
-        t - lastPick > freewalk &&
-        !exchangePlaying() &&
+    if (freewalk == null || replaying) return false;
+    // A timed peek (Ep202's hiding stations: 30 s to look round and run) is
+    // played at a person's pace, a step every 4 s (a view's way out shows
+    // up to 3 s into its turn), and not waited out.
+    final timedPeek =
+        t - progress > 4 && t - lastPick > 4 && _inPeek() && exchangePlaying();
+    final gap = timedPeek ? 4.0 : freewalk;
+    if (t - progress > gap &&
+        t - lastPick > gap &&
+        (timedPeek || !exchangePlaying()) &&
         !qteShowing() &&
         (choicesUp || playMode())) {
       // An untimed dialog choice on screen: the least-tried option through
@@ -133,11 +138,44 @@ extension _ProbeFreeWalk on ProbeRun {
           -- way out of a peek with no usable agent in it (S2's hub).
           local sel = AgentGetProperty("logic_peek", "Peek - Selected Dialog")
           if sel and sel ~= "" then table.insert(out, "Select") end
+          if Peek_IsPeeking() then table.insert(out, "Away") end
           return table.concat(out, ",")
         ''');
-        for (final d in (pk.isEmpty ? '' : pk.first.toString()).split(',')) {
-          if (d.isNotEmpty) cands.add('peek#$d');
+        // Not in the peek's first second: a key in the frame the peek opens
+        // is lost (Ep202's hiding station opened its peek and took the first
+        // Left in the same frame).
+        if (pk.isEmpty || '${pk.first}'.isEmpty) {
+          peekSince = null;
+        } else {
+          peekSince ??= t;
         }
+        final peekReady = t - (peekSince ?? t) >= 1;
+        final dirs = [
+          for (final d in (pk.isEmpty ? '' : pk.first.toString()).split(','))
+            if (d.isNotEmpty) d,
+        ];
+        final away = dirs.remove('Away');
+        // In a timed peek a side view with nothing in it is left by the
+        // opposite key, back to the middle, and the views not yet seen in
+        // this peek go next.
+        final timed = exchangePlaying();
+        if (!_inPeek()) peekViewed.clear();
+        final back = away && timed ? _opposite[peekLast] : null;
+        var fresh = [
+          for (final d in dirs)
+            if (!timed || !peekViewed.contains(d)) d,
+        ];
+        if (fresh.isEmpty) {
+          peekViewed.clear();
+          fresh = dirs;
+        }
+        final peeks = [
+          if (peekReady && back != null)
+            'peek#$back'
+          else if (peekReady)
+            for (final d in fresh) 'peek#$d',
+        ];
+        cands.addAll(peeks);
         // InventorySelection (Ep108's choose-a-weapon station): Down picks
         // the next inventory item (SelectionDown: LogicSet of the item),
         // then the select button presents it (InventorySelection.imap 0x300
@@ -159,6 +197,15 @@ extension _ProbeFreeWalk on ProbeRun {
             cands.add('${c.substring(0, i)}#$k');
             verbs['${c.substring(0, i)}#$k'] = texts[k - 1];
           }
+        }
+        // In a timed peek an agent its view shows goes before the next view
+        // (Ep202's hiding station: the left view shows the way out).
+        if (peeks.isNotEmpty &&
+            cands.length > peeks.length &&
+            exchangePlaying()) {
+          cands
+            ..removeRange(0, peeks.length)
+            ..addAll(peeks);
         }
         String? pick;
         // --prefer: the next "agent:Verb" in the queue when it is on offer
@@ -207,6 +254,8 @@ extension _ProbeFreeWalk on ProbeRun {
           } else if (name == 'peek' && k == 'Select') {
             lua('ThreadStart(function() Peek_OnSelect({}) end)');
           } else if (name == 'peek') {
+            if (k != back) peekViewed.add(k);
+            peekLast = k;
             // Peek.imap: the arrow key's begin starts the peek chore.
             final key = const {
               'Up': 38,
@@ -247,6 +296,9 @@ extension _ProbeFreeWalk on ProbeRun {
     }
     return false;
   }
+
+  /// A peek is open (its input map is up).
+  bool _inPeek() => s.input.active.contains('peek.imap');
 
   /// --avoid: [agent] is not to be used (yet).
   bool _avoided(String agent) {
