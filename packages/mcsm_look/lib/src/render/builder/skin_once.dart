@@ -163,7 +163,7 @@ final _identityObject = LookPasses._objectBlock(Matrix4.identity());
 extension _SkinOnceDraws on LookPasses {
   /// [d] skinned once a frame where it skins in its vertex stage, else [d].
   DrawPlan _skinnedOnce(DrawPlan d) {
-    if (!ownPrograms || !skinOnce) return d;
+    if (!skinOnce) return d;
     final joints = d.vertexResources.blocks['JointInfo'];
     final g = d.geometry;
     if (joints == null ||

@@ -34,7 +34,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 - `prismarine run --app=apps/mcsm_player` and `prismarine build` build on the patched engine of the player's `prismarine.yaml` on macOS, Linux and Windows, fetched or built; `--stock` builds on Flutter's own.
 - `prismarine engine --app=apps/mcsm_player` downloads the release in the pinned prismarine's `RELEASE` from `$PRISMARINE_ENGINE_REPO`, prismarine's repo (prismarine1 on; mcsm11 and older are in `$MCSM_ENGINE_REPO`), six targets with SHA-256 sums; the current release is prismarine1. The machine's Flutter SDK, pub cache and engine directory are `~/.prismarine/flutter`, `pub-cache` and `engine`; on the Mac they are links to `$MCSM_DATA/flutter`, `pub-cache` and `engine`, and the prismarine command gives their resolved paths (prismarine's `docs/areas/cli.md`).
 - An app built on the patched engine is single-architecture; `prismarine build macos --universal --app=apps/mcsm_player` makes a universal macOS app.
-- Profile and debug builds run on the stock engine (the patched engine is release-only), so VM-service profiling uses `MCSM_LOCAL_ENGINE=off`.
+- Profile and debug builds run on the patched engine's out folder of their mode (`prismarine engine build --mode=profile|debug`), so a debug run and the gate's integration test load the pulled passes and our own programs as a release build does; `prismarine env` exports their flags as `PRISMARINE_ENGINE_PROFILE_ARGS` and `PRISMARINE_ENGINE_DEBUG_ARGS`.
 - Each Flutter upgrade needs the patches re-applied and a rebuild; patch author lines are neutral.
 
 ### Backends per platform

@@ -563,10 +563,9 @@ class EffectPasses extends PassSet {
 
   /// The size the 3D view of a frame with [prefs] is worked out at: the
   /// view's at the prefs' render scale, which our upscale program then
-  /// scales up to the view (post_passes.dart); the view's own without our
-  /// programs.
+  /// scales up to the view (post_passes.dart).
   (int, int) workSize(RenderPrefs prefs) {
-    if (prefs.renderScale >= RenderPrefs.renderScaleFull || !ownPrograms) {
+    if (prefs.renderScale >= RenderPrefs.renderScaleFull) {
       return _viewSize(width, height);
     }
     return _workSize(prefs.scaled(width), prefs.scaled(height));

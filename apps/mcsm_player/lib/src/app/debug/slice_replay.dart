@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:mcsm_look/mcsm_look.dart';
@@ -25,16 +24,15 @@ Future<void> runPlanReplay(
   required void Function(String) log,
 }) async {
   // Our own programs, which both seasons' plans draw some parts with, as
-  // the render host loads them (not in a debug build, whose engine cannot
-  // parse them).
-  if (FramePrograms.loaded == null && !kDebugMode) {
+  // the render host loads them.
+  if (FramePrograms.loaded == null) {
     await FramePrograms.load(rootBundle.load, rootBundle.loadString);
   }
   // Both seasons' plain programs are in the slice's `shaders/`.
   final index =
       ShaderIndex.load(slice) ?? (throw StateError('$slice has no shaders/'));
   final runner = FrameRunner(Assets(slice, index), sliceShaders);
-  final cooked = kDebugMode ? null : pulledDir(slice);
+  final cooked = pulledDir(slice);
   // An S1 slice draws its pulled passes with S1's layout.
   final s1 = sliceSeasonName(slice) != 's2';
   if (cooked != null) {

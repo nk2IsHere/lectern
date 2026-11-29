@@ -273,8 +273,8 @@ class Assets implements RenderAssets {
 
   /// Mesh [stem]'s shipped streams on the GPU. An S1 mesh's primitive
   /// (`<glb stem>#<k>`) has none: it draws in pulled form only, from its
-  /// scene's cooked pool, and a draw of it from its records (a debug build,
-  /// on Flutter's own engine) is dropped with a StateError.
+  /// scene's cooked pool, and a draw of it from its records (a slice
+  /// without its cook) is dropped with a StateError.
   @override
   GpuMesh mesh(String stem) {
     final have = _meshes[stem];

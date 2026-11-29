@@ -21,11 +21,6 @@ abstract class PassSet {
   /// The run's own render settings, over the game's prefs.
   RenderPrefs prefs = const RenderPrefs();
 
-  /// Whether the runner has our own programs (the app's program set: a
-  /// release build's; a debug build runs Flutter's own engine, which
-  /// cannot parse them). Without them a render scale keeps the view's size.
-  bool ownPrograms = true;
-
   /// What the last built frame could not build as the exe does.
   Iterable<String> get warnings;
 

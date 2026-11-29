@@ -4,7 +4,6 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:mcsm_game/mcsm_game.dart';
@@ -53,10 +52,8 @@ class RenderHost {
     RenderPrefs prefs = const RenderPrefs(),
     BuildIsolate? remote,
   }) async {
-    // Our own programs (the app's assets), once per run; not in a debug
-    // build, whose Flutter engine (without prismarine's patches) cannot
-    // parse their bundle and stops in ParseShaderBundle.
-    if (FramePrograms.loaded == null && !kDebugMode) {
+    // Our own programs (the app's assets), once per run.
+    if (FramePrograms.loaded == null) {
       try {
         await FramePrograms.load(rootBundle.load, rootBundle.loadString);
       } on Object catch (e) {
@@ -85,11 +82,7 @@ class RenderHost {
     }
     // Our renderer's pulled passes (the own-renderer design, R0) over the
     // slice's fresh cooked cache.
-    if (kDebugMode) {
-      // A debug build runs on Flutter's own engine, without prismarine's
-      // patches, which cannot parse the pulled programs' bundles (it stops
-      // in ParseShaderBundle): no pulled passes there.
-    } else if (pulledDir(slice) case final cooked?) {
+    if (pulledDir(slice) case final cooked?) {
       // Each season's cooked cache in `cooked/`, read by its own layout.
       runner.pulled = kind == PlanKind.exePasses
           ? pulledFrom(cooked)

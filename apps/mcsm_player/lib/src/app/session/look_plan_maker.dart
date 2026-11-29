@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
@@ -60,11 +59,8 @@ class LookPlanMaker implements PlanMaker {
       screenQuadsOf: () => view.screenQuads,
       cursorOf: () => gameCursorOf(view),
     )..particleEmitters = particles;
-    // Our own programs load in a release build (RenderHost).
     final builder = FrameBuilder(
-      LookPasses(slice)
-        ..ownPrograms = !kDebugMode
-        ..skinOnce = !kDebugMode && skinOnceCooked(slice),
+      LookPasses(slice)..skinOnce = skinOnceCooked(slice),
     );
     return LookPlanMaker._(view, slice, builder, source, particles);
   }

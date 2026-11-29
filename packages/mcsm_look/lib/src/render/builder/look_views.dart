@@ -147,7 +147,7 @@ extension _TtViews on LookPasses {
       {'mVal': final num n} => n.toInt(),
       _ => RenderPrefs.renderScaleFull,
     };
-    if (percent >= RenderPrefs.renderScaleFull || !ownPrograms) {
+    if (percent >= RenderPrefs.renderScaleFull) {
       return RenderPrefs.renderScaleFull;
     }
     return percent < RenderPrefs.renderScaleLeast
