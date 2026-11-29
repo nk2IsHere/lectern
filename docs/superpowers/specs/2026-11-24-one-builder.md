@@ -431,14 +431,13 @@ of work. G1 is a project of its own.
 
 Not checked yet (each step's checks list what was; these were left out and are owed):
 
-- G1.2's `SURF(X)` form, with the flags a merged program's members share as constants (82be382d): every S2
-  slice has it (cooked again 2026-11-28); drawn in Ep201's plans at 300 and 381 s on Metal (the same as before the
-  fold) and on Vulkan (against the records, above); not captured in Ep202–205's own scenes.
 - `mcsm slice --only=shaders`: checked on the treasure room only.
-- G1.3's merged programs in the episodes' own scenes: drawn in Ep201's route in the player (to 390 s), in the
-  treasure room's and Ep201's plan replays on Metal, and on Vulkan (Ep201's plans at 300 and 381 s on the workstation's
-  RTX: the back buffers byte-identical and nine bytes one level apart against the records); not captured against the
-  records in Ep202–205.
+- G1.3's merged programs, with G1.2's `SURF(X)` form and the shared flags as constants (82be382d), are drawn in
+  Ep201's route in the player (to 390 s) and in plan replays against the records: the treasure room's and Ep201's on
+  Metal, Ep201's at 300 and 381 s on Vulkan (the workstation's RTX: byte-identical and nine bytes one level apart),
+  and two moments of each of Ep202–205 off the owner's playtest routes on Metal (2026-11-29: Ep202 at 900 and 2,400 s,
+  Ep203 at 600 and 2,000, Ep204 at 900 and 2,000, Ep205 at 900 and 2,500; 0 to 612 pixels of 1,024,000 apart, none
+  over 5 levels). Not checked: the player over Ep202–205's routes, and Vulkan beyond Ep201.
 - S1's additive particles (B7) in pixels: 35 of S1's emitters are additive (`Emitter - Alpha Mode` 5 or 8: the
   enchantments, the wither storm, lava bubbles, dust motes), and the plans of Ep101's Nether Station carry them with
   the sprite block's alpha-zero flag; no build from before B7 reads today's cooked layout, so they were not compared
