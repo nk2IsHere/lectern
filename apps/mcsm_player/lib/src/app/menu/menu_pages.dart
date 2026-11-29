@@ -337,15 +337,16 @@ UiMenuPage _settings(GameMenuState m, List<UiLegendEntry> legend) {
     header: m.text('header_settings', 'Settings'),
     focus: m.focusOf[id],
     items: [
-      UiMenuButton(
-        'audio',
-        m.text('label_audiodisplay', 'Audio/Display'),
-        () => _go(m, id, 'audio', 'settings:audio'),
-      ),
+      // The exe's order [SRC Menu_Options.lua Menu_Options].
       UiMenuButton(
         'controls',
         m.text('label_controls', 'Controls'),
         () => _go(m, id, 'controls', 'settings:controls'),
+      ),
+      UiMenuButton(
+        'audio',
+        m.text('label_audiodisplay', 'Audio/Display'),
+        () => _go(m, id, 'audio', 'settings:audio'),
       ),
       UiMenuButton(
         'graphics',
