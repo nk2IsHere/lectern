@@ -87,8 +87,23 @@ game, and after a slicer change remakes only the stale episodes.
    minute and a half). Its S2 equals the Mac's file for file through the lookup (`compare_game.dart`: the treasure
    room and Ep201 to Ep205, 55,000 to 124,000 files each, none on one side only) but for the programs' build
    logs and 19 symbol names spelled with other case (`choices`, `Choices`): the symbol cook read the scripts in the
-   file system's order, so the first spelling differed between Linux and macOS; it reads them sorted now. S1 was not
-   compared: the Mac's S1 has moved on since (gzipped pools, S2's layout). The set predates our program set (P1).
+   file system's order, so the first spelling differed between Linux and macOS; it reads them sorted now. The set
+   predates our program set (P1).
+   The third run (2026-11-29, main at cbcbc6a8 in the same image) made S1 whole again from the installs, its season
+   and episodes deleted first (`mcsm game update --season=s1`, 80 minutes), and compared it with the Mac's game folder
+   copied beside it. It found three faults, now fixed:
+   - A make cooked its scenes before its records, so every scene's stamp lacked `cooked/agents.json` and the next
+     cook would have cooked all of them again; a make cooks the records first now.
+   - Two of Ep103's scenes name `obj_TNTSuper` where the file is `obj_TNTsuper.glb`: Linux keeps case, so the cook
+     left the super TNT out of Soren's valley and portal room. A name that differs from its file only in case now
+     finds it on Linux (`sliceFileByCase`), as Telltale's names ignore case; S2 has one such name too
+     (`obj_bannerJesseConBig`).
+   - The cook then named the TNT's primitive by its file's spelling; it names S1's primitives by the GLB as the scene
+     asks for it now, as the builder does.
+   With those, all nine S1 episodes (22,015 to 50,511 files each) equal the Mac's file for file through the lookup,
+   none on one side only, but for the Metal bundles (source on Linux, as above) and the programs' build logs. Not
+   checked on that computer: the player's D1 (Vulkan against Metal differs in low bits by design) and S2 at
+   cbcbc6a8.
 
 ## Checks
 
