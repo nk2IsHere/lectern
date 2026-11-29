@@ -13,7 +13,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]] [--launcher] [--menu]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--shot-at=<t>] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]] [--launcher] [--menu]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -42,6 +42,7 @@ class PlayerArgs {
     this.catchGlitches = false,
     this.reviewAt,
     this.dumpAt,
+    this.shotAt,
     this.panel = false,
     this.sim = 'inline',
     this.planBuild = 'inline',
@@ -217,6 +218,10 @@ class PlayerArgs {
   /// to check a route's replay against a reported dump (real time).
   final double? dumpAt;
 
+  /// `--shot-at=<t>`: the player writes an F12 dump, its screenshot with the
+  /// UI layer, at the frame that reaches t (real time).
+  final double? shotAt;
+
   /// The user store on disk (`--saves`): real time
   /// defaults to `<data>/saves/default`, captures to none; `off` is none
   /// (the store lives in memory).
@@ -381,6 +386,7 @@ class PlayerArgs {
         'catch',
         'review-at',
         'dump-at',
+        'shot-at',
         'panel',
         'sim',
         'plan-build',
@@ -586,6 +592,10 @@ class PlayerArgs {
       dumpAt: switch (opts['dump-at']) {
         null => null,
         final t => num(t, '--dump-at'),
+      },
+      shotAt: switch (opts['shot-at']) {
+        null => null,
+        final t => num(t, '--shot-at'),
       },
       panel: switch (opts['panel'] ?? 'off') {
         'on' => true,

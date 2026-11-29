@@ -16,9 +16,18 @@ import 'package:flutter_gpu/gpu.dart'
         prismarineOldSpace,
         prismarineOldSpaceSupported;
 import 'package:mcsm_game/mcsm_game.dart'
-    show FocusOp, HostCursorOp, InputReplay, KeyOp, PadOp, PostOp, WindowOp;
+    show
+        FocusOp,
+        HostCursorOp,
+        InputReplay,
+        KeyOp,
+        PadOp,
+        PostOp,
+        UiOp,
+        WindowOp;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
+import 'package:mcsm_ui/mcsm_ui.dart' show UiLayer;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_pad/prismarine_pad.dart' show HostPads, PadDevice;
@@ -69,6 +78,7 @@ class PlayerApp extends StatefulWidget {
     this.historySeconds = 3,
     this.catchGlitches = false,
     this.reviewAt,
+    this.shotAt,
     this.pads,
     this.inputDevice = InputDevice.auto,
     this.gcPaced = false,
@@ -117,6 +127,9 @@ class PlayerApp extends StatefulWidget {
   /// `--review-at=<t>[:save]`: the review opens by itself at this runtime
   /// (with save: a test mark, then saved; an unattended check).
   final ({double at, bool save})? reviewAt;
+
+  /// `--shot-at`: an F12 dump at the frame that reaches this time.
+  final double? shotAt;
 
   /// An unattended run (`--background=on`): when the OS stops sending frames
   /// (an occluded or off-Space window), frames are forced so the run goes on.
@@ -375,6 +388,7 @@ class _PlayerAppState extends State<PlayerApp>
 
   /// `--review-at` fired already.
   bool _autoReviewed = false;
+  bool _shot = false;
 
   /// Pauses the game and opens the review over the kept frames.
   void _openReview({bool autoSave = false}) {

@@ -132,6 +132,11 @@ extension _PlayerTick on _PlayerAppState {
         s.runtime.time >= widget.recordFrames[_autoRecorded].at) {
       _recordFrames(seconds: widget.recordFrames[_autoRecorded++].seconds);
     }
+    if (widget.shotAt case final t? when !_shot && s.runtime.time >= t) {
+      _shot = true;
+      // After this frame paints (the screenshot is what it shows).
+      WidgetsBinding.instance.addPostFrameCallback((_) => _dump());
+    }
     if (widget.reviewAt case final r?
         when !_autoReviewed && s.runtime.time >= r.at) {
       _autoReviewed = true;

@@ -80,6 +80,11 @@ dependencies:
     path: ../../packages/mcsm_particles
   mcsm_ui:
     path: ../../packages/mcsm_ui
+  prismarine_ui:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_ui
+      ref: 898eee93f7c6a11c9b835bf28e762413f9a903da
   prismarine_jobs:
     git:
       url: https://prismarine.invalid/prismarine.git

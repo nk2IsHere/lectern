@@ -127,8 +127,10 @@ new UI only shows it and takes the player's input.
    set the screen, each calling the original first. Every table, closure and string the file needs is made at load.
 3. Input: `PrismUI.OnInput(screen, fn)` with a load-time function that calls the Lua global the shipped input map or
    button command calls.
-4. Add the screen to `uiScreens` in `packages/mcsm_ui` and draw it from `UiScreenContext` (its values, the S2
-   pictures by texture name, `UiUnits` for the scenes' places). A screen that takes the pointer handles its own hits;
+4. Add the screen to `uiScreens` (`packages/mcsm_ui/lib/src/game/ui_layer.dart`) and draw it from
+   `UiScreenContext`'s values with the theme kit: `UiAt` places in reference pixels (a scene unit is `uiUnit`, 100
+   reference pixels, from (960, 540) with y up), `UiText` in the agent's font, `UiSliceBox` and `UiImage` for its
+   textures. List the textures for the session's kit to load. A screen that takes the pointer handles its own hits;
    the rest of the layer ignores the pointer.
 5. Check: `packages/mcsm_game/tool/ui_trace.dart <route> --slice=<a game folder with the mod>` prints the model's
    changes along a route (`--snap-at=<s>` restores a snapshot on the way); the route's fingerprint

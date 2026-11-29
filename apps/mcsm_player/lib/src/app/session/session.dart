@@ -4,12 +4,14 @@ import 'dart:math' as math;
 import 'dart:ui' as ui show Image, instantiateImageCodec;
 import 'dart:ui' show Canvas, Rect;
 
-import 'package:flutter/widgets.dart' show WidgetsBinding;
+import 'package:flutter/widgets.dart' show ValueNotifier, WidgetsBinding;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:mcsm_ui/mcsm_ui.dart'
+    show UiAssets, UiKit, UiSkin, notificationTextures;
 import 'package:prismarine_debug/prismarine_debug.dart' show UiWork;
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_scene/prismarine_scene.dart'
@@ -156,6 +158,23 @@ class Session {
   );
 
   final _uiNoted = <String>{};
+
+  /// The S2 theme kit that the UI's screens draw with, from the game
+  /// folder's S2 season in both seasons. Empty until it loaded, or without
+  /// that season.
+  final uiKit = ValueNotifier(UiKit.empty());
+
+  // alloc-cold: once per session.
+  void _loadUiKit() {
+    final dir = seasonOverlayOf(view.slice.root, 's2');
+    if (dir == null) return;
+    unawaited(
+      UiAssets.load(
+        dir,
+        textures: [...UiSkin.textures, ...notificationTextures],
+      ).then((a) => uiKit.value = UiKit(a)),
+    );
+  }
 
   /// The game simulation (S1's own Lua on the slice): in this isolate or
   /// its own.
@@ -415,7 +434,8 @@ class Session {
     view.apply(await sim.snapshot());
     final s = Session._(sim, view, a, log)
       ..pipelined = !sim.inline && a.capture == null
-      .._crashed = () => crashed;
+      .._crashed = (() => crashed)
+      .._loadUiKit();
     // Before any host loads, as the hosts draw nothing.
     s.renderer =
         (await RenderHost.open(
@@ -624,6 +644,7 @@ class Session {
     }
     await sim.close();
     renderer?.close();
+    uiKit.dispose();
     await output?.dispose();
   }
 

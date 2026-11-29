@@ -58,6 +58,14 @@ extension _PlayerStack on _PlayerAppState {
                       }
                     },
                   ),
+                  // The game's UI screens over the 3D view, in the same
+                  // screen and boundary: a dump's screenshot holds them.
+                  child: UiLayer(
+                    ui: s.view.ui,
+                    kit: s.uiKit,
+                    screenOf: _screen,
+                    post: (e) => s.sim.post(UiOp(e)),
+                  ),
                 ),
               ),
             ),

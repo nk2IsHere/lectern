@@ -10,6 +10,11 @@ dependencies:
     path: ../mcsm_look
   mcsm_paths:
     path: ../mcsm_paths
+  prismarine_ui:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_ui
+      ref: 898eee93f7c6a11c9b835bf28e762413f9a903da
   vector_math: ^2.1.4
 dev_dependencies:
   flutter_test:

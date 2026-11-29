@@ -27,8 +27,9 @@ class FramePlanMaker implements PlanMaker {
         cameraView: () => view.shownHidden ? null : view.shownCamera,
         // The drawn UI scenes with the draw answers' cameras, and their
         // texts as the player lays them out (S2's UI views).
+        // The scenes the UI draws in their place are left out.
         uiScenes: () => uiSceneViews(view.slice, [
-          for (final s in view.active)
+          for (final s in view.drawn)
             (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
         ], (name) => view.cameras[name.toLowerCase()]),
         cursorOf: () => gameCursorOf(view),

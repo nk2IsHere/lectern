@@ -441,4 +441,5 @@ FrameSnapshot _slim(FrameSnapshot f) => FrameSnapshot(
   textureVersion: f.textureVersion,
   textures: f.textures,
   cursorSets: f.cursorSets,
+  ui: f.ui,
 );

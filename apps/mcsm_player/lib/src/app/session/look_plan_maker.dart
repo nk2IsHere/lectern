@@ -82,8 +82,9 @@ class LookPlanMaker implements PlanMaker {
         ..width = (720 * aspect).round()
         ..height = 720;
     }
+    // The scenes the UI draws in their place are left out.
     final active = [
-      for (final s in view.active)
+      for (final s in view.drawn)
         (name: s.name, hidden: s.hidden, renderPriority: s.renderPriority),
     ];
     // The shown 3D scene as the player picks it, then the UI scenes and the

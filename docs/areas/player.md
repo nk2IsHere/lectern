@@ -66,6 +66,12 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - A capture steps at 1/60 s (`MCSM_CAPTURE_DT`), its route was recorded at 1/30 s, and its clock runs one route frame behind: for a frame-for-frame comparison with the exe at 1/30 s, capture with `MCSM_CAPTURE_DT=0.033333335` and ask for headless frame f at `--at=(f−1)/30`. At 1/60 s steps the RenderDelay holds land a frame off the route's, so a camera cut the exe holds shows the port's next, already cut, frame; stepped at 1/30 s the rebuilt town's opening cuts and Ride C's cut at 123.5 s fall on the exe's frames (`$MCSM_DATA/evidence/ep202x/fight/dense.sh` with `DT30=1`, `sbs/rcc_cut30_00.png`).
 - Capture frames are a pure function of the game state on the mcsm9 engine and later: Impeller's text-shadow cache reuses a blurred text only for the same text, style and sub-pixel position ([engine](engine.md) patch 0019); on an older engine it found shadows by the text frame's heap address, so an overlay text could draw another line's shadow.
 
+### The UI layer
+
+- `UiLayer` (`packages/mcsm_ui`) is a layer of the real-time stack over the 3D view: it draws each open screen of the UI model (`GameView.ui`, applied from each frame's snapshot) in the game's screen, the rectangle the 3D view fills, and rebuilds only on a frame that changed the model. It lays the screens out in a `UiView` with the S2 theme kit (`Session.uiKit`, loaded from the game folder's `s2/` when the session opens, in both seasons), so they draw with S2's textures and bitmap fonts.
+- The plan makers draw `GameView.drawn`, the active scenes with the scenes the UI draws in their place hidden; the build isolate's replica gets the model's changes too. The scene hosts still load those scenes.
+- A screen's input goes to the sim as a `UiOp`; a replaying route drops the widgets' and gives its own.
+
 ### Recordings and replays
 
 - Every run writes `runs/<stamp>/route.jsonl`: per frame the dt, focus, cursor, keys, posted events, pad state and the host's changes (touches, Render Quality); the header holds the seed and the start (with a store snapshot); the format is in [route](../formats/port/route.md).
@@ -78,7 +84,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - Without `--slice` a recorded route plays on the slice its header names, an old layout's path found in the game folder (`resolveSlice`); before, it played on Ep101 and none of the route happened.
 - `--route=<route.jsonl> --start-at=t:<s>|chore:<name>|line:<id>|scene:<name>` fast-forwards (about 8× real time, from the latest snapshot when there is one), then plays the route's own frames until it ends and the window's input takes over.
 - While a route replays in real time, the game's device is the route's recorded window and the renderer draws at that window's screen (the draw answer's `routeScreenWidth`/`Height`), scaled into whatever window the replay runs in: a replay goes through the recorded run's render-size changes (the F1 panel docking and undocking, window resizes) at their frames, as a bug that needs a resize needs. Captures keep their `--size`.
-- `--dump-at=<t>` writes an F12-like dump at the frame that reaches t; `--until=<s>` stops.
+- `--dump-at=<t>` writes an F12-like dump at the frame that reaches t; `--shot-at=<t>` writes the F12 dump itself, with its screenshot of the 3D view and the UI layer; `--until=<s>` stops.
 
 ### Debug tools
 
