@@ -11,12 +11,17 @@ new UI only shows it and takes the player's input.
 
 ## Decisions (owner, 2026-11-29)
 
-1. **Everything moves.** No `ui_*` scene of either season runs any more: the menus (main, pause, settings, saves,
+1. **Everything moves.** No `ui_*` scene of either season is drawn any more: the menus (main, pause, settings, saves,
    episodes, stats and choices, credits, popups, end of episode), the interactions (dialog and subtitles, choices and
    their timer, action prompts, the reticle, notifications, QTEs and struggles, combat and health, crafting,
    inventory, free build, crowd play, S1's peek, panic meter, frying pan, investigation and diagram) and the
    presentation scenes (title and location cards, previously on, next time on, key art, opening credits, letterbox,
-   vignette).
+   vignette). The game's logic reads its UI scenes (the U0 survey, `research/2026-11-29/ui/survey.md`): the choice
+   timer is the UI chore `ui_dialog_timer` and the default pick fires when it ends, a choice is taken when its press
+   chore ends, hit tests and text extents read UI agents, and several UI modules draw from the shared random
+   generator. So the sim keeps loading and ticking the `ui_*` scenes, hidden, and Flutter draws the screens from
+   them (coordinator, 2026-11-29 night, under the owner's overnight instruction; the alternative, stand-ins with the
+   shipped answers for about 95 engine functions on UI agents and chores per season, would change logic values).
 2. **S2's own look, rebuilt.** Flutter widgets reproduce S2's UI from S2's own assets: its button, panel and frame
    textures, its fonts, its UI sounds and its layouts' proportions, resolution-independent. Both seasons use it.
 3. **One main menu.** One menu serves the whole game: Season 1 and Season 2, each episode in order with the treehouse
@@ -63,6 +68,17 @@ new UI only shows it and takes the player's input.
   slicer converted them; the mod names them, it does not copy them.
 - `mcsm game` checks the mod (its provenance, staleness by its own code paths).
 
+### Hidden UI scenes
+
+- The sim loads, ticks and snapshots the `ui_*` scenes as today; the renderer leaves them out of every frame.
+- The UI model reads what a screen shows from them through bindings: an item's text from a text agent, its
+  visibility and alpha from an agent, a timer's progress from a chore controller. The mod's Lua wraps the global entry
+  points to open and close screens and to name what binds where.
+- UI input becomes a route event that calls the same Lua global the shipped input map or button command calls, so the
+  game's own handlers run.
+- The mod's Lua makes its objects when it loads and none per tick, so Lua object ids and `pairs` order over
+  object-keyed tables stay as the shipped game's.
+
 ### PrismUI and the UI model
 
 - `PrismUI` is a small Lua API implemented in Dart on the sim isolate: open and close a screen, set its items and
@@ -96,10 +112,8 @@ new UI only shows it and takes the player's input.
 
 - The 3D renderer no longer draws UI scenes; their passes and views stay in the renderer for the scenes that are not
   UI (render textures, overlays the game draws in 3D). Text drawn in 3D scenes stays.
-- D1 is taken again once (its frames show the UI), and the corpus is baselined again once: the UI scenes' agents and
-  chores no longer run, so fingerprints move. What must not move: every dialog line, choice and its result, scene
-  change and Lua-visible value outside the UI modules. A logic-only comparison of the old and new runs checks that for
-  every corpus route before the rebaseline.
+- D1 is taken again once (its frames show the UI). The corpus should not move: the UI scenes still run hidden and the
+  mod changes no logic; a corpus run at the end checks it, and any move is a fault to find, not to rebaseline.
 - Exe comparisons of the UI end; the exe stays the reference for the logic behind it.
 
 ## Not in this design

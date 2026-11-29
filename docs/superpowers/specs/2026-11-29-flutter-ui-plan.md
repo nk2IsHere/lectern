@@ -48,9 +48,8 @@ letterbox and vignette, the video player's frame.
 
 ## U6, the whole game
 
-Every episode of both seasons from the main menu to its end and into the next with the autopilot; the logic-only
-comparison of every corpus route against the last baseline (dialog lines, choices and results, scene changes, Lua
-values outside the UI modules identical); D1 taken again; the corpus baselined again; the owner's playtest.
+Every episode of both seasons from the main menu to its end and into the next with the autopilot; the corpus against
+its baseline, unchanged (the UI scenes still run hidden); D1 taken again; the owner's playtest.
 
 ## Order and checks
 
