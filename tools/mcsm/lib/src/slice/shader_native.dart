@@ -115,12 +115,6 @@ class NativeMesh {
   final EffectBuffers _buffers;
   final MaterialValues _values;
 
-  /// MCSM_NATIVE_SKIP: effects and material CRCs to keep translated, for
-  /// finding which one a difference in the frames comes from.
-  final _skip = (Platform.environment['MCSM_NATIVE_SKIP'] ?? '')
-      .split(',')
-      .toSet();
-
   /// Effect name → its source.
   final Map<String, String> _files;
 
@@ -179,7 +173,6 @@ class NativeMesh {
     String crc,
     List<String> features,
   ) {
-    if (_skip.contains(name) || _skip.contains('vertex')) return null;
     if (effect == meshEffect) {
       final uv = generateVertexUv(translated);
       if (uv != null) {
@@ -217,7 +210,6 @@ class NativeMesh {
     int pass = 0,
     String? folder,
   }) {
-    if (_skip.contains(effect)) return null;
     // Effects that share a name (the new glow's sizes) are told apart by
     // their folder, `<name>.<id>`.
     final key = _files.containsKey(folder) ? folder! : effect;
@@ -248,7 +240,6 @@ class NativeMesh {
   /// [translated] with the effect in place of its body, or null when the
   /// material [crc] has no surface.
   String? fragment(String translated, String crc, List<String> features) {
-    if (_skip.contains(crc)) return null;
     final surface = _surface(crc);
     if (surface == null) return null;
     // A key can drop the position its material's other keys have, and the

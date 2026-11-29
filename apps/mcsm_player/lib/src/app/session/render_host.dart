@@ -84,7 +84,7 @@ class RenderHost {
       );
     }
     // Our renderer's pulled passes (the own-renderer design, R0) over the
-    // slice's fresh cooked cache, or MCSM_PULLED's directory.
+    // slice's fresh cooked cache.
     if (kDebugMode) {
       // A debug build runs on Flutter's own engine, without prismarine's
       // patches, which cannot parse the pulled programs' bundles (it stops
@@ -281,13 +281,11 @@ class RenderHost {
   /// frame).
   bool get _mayRecord =>
       _recordedMs == 0 ||
-      !_oneRecord && _recordedMs + runner.lastRecordMs <= _recordBudgetMs;
+      _recordedMs + runner.lastRecordMs <= _recordBudgetMs;
 
-  /// Experiments: MCSM_ONE_RECORD=1 records at most one plan a UI frame;
-  /// `MCSM_GPU_FRAMES=<n>` keeps at most n frames on the GPU (2).
-  static final _oneRecord = Platform.environment['MCSM_ONE_RECORD'] == '1';
-  static final _gpuFrames =
-      int.tryParse(Platform.environment['MCSM_GPU_FRAMES'] ?? '') ?? 2;
+  /// The most frames on the GPU at once: the runner keeps three copies of
+  /// each frame buffer, one for the plan being recorded.
+  static const _gpuFrames = 2;
 
   /// MCSM_FRAME_LOG runs: each plan's record and completion and each first
   /// paint of a presentation copy, on the frame log's clock.

@@ -58,14 +58,6 @@ class CookCommand extends Command<int> {
         'programs',
         help: "Also generate and compile the slice's programs in pulled form.",
       )
-      ..addFlag(
-        'merged-mesh',
-        defaultsTo: true,
-        help:
-            'With --programs, S2: also the Mesh programs merged per lighting '
-            "key (MeshMerged/, shaders/merged.json), which the player's main "
-            'pass draws with.',
-      )
       ..addOption(
         'tt-emitted',
         help:
@@ -194,12 +186,7 @@ class CookCommand extends Command<int> {
     } else if (argResults!['programs'] == true) {
       final t = Stopwatch()..start();
       final impellerc = mcsmImpellerc();
-      final p = await cookPrograms(
-        slice,
-        dest,
-        impellerc: impellerc,
-        merged: argResults!['merged-mesh'] == true,
-      );
+      final p = await cookPrograms(slice, dest, impellerc: impellerc);
       final r = p.report;
       out.writeln(
         'programs: ${p.written} pulled, ${p.refused.length} refused'

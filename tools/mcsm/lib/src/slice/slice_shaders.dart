@@ -214,8 +214,6 @@ ShaderSliceSummary writeEffectShaders({
   required String dir,
   required Set<int> materialCrcs,
   List<DrawablePass>? drawable,
-  bool exact = false,
-  bool nativeMesh = false,
 }) {
   final packs = <FxPack>[];
   final names = <String>[];
@@ -238,19 +236,16 @@ ShaderSliceSummary writeEffectShaders({
   }
   final shaders = <String, Map<String, Object?>>{};
   final failed = <String, String>{};
-  // The exact form is for comparing with the oracle, shader for shader.
   final materials = SliceMaterials(dir);
-  final native = nativeMesh && !exact
-      ? NativeMesh.load(
-          packs,
-          slots: [
-            for (final f in materials.files())
-              for (final m in materials.of(f))
-                for (final slot in (m['slots'] as Map).values)
-                  (slot as Map).cast<String, Object?>(),
-          ],
-        )
-      : null;
+  final native = NativeMesh.load(
+    packs,
+    slots: [
+      for (final f in materials.files())
+        for (final m in materials.of(f))
+          for (final slot in (m['slots'] as Map).values)
+            (slot as Map).cast<String, Object?>(),
+    ],
+  );
   final refused = <String>{};
   // The key light's cascade shadow maps draw with depth clamp on, which the
   // engine lacks: their vertex shaders clamp depth themselves
@@ -283,12 +278,7 @@ ShaderSliceSummary writeEffectShaders({
     };
     try {
       final clamp = clamped.contains((pack, index));
-      final g = translateDxbc(
-        blob.dxbc,
-        blob.bindings,
-        clampDepth: clamp,
-        exact: exact,
-      );
+      final g = translateDxbc(blob.dxbc, blob.bindings, clampDepth: clamp);
       if (clamp) rec['depthClamp'] = true;
       final rel = 'glsl/$id.${g.inputType}';
       final features = program == null
@@ -296,7 +286,7 @@ ShaderSliceSummary writeEffectShaders({
           : s2FeatureNames(program.staticFeatures, program.dynamicFeatures);
       final name = program == null ? '' : s2Effects[program.effect].name ?? '';
       final String? spliced;
-      if (program == null || native == null) {
+      if (program == null) {
         spliced = null;
       } else if (p.shaders[index].stage == FxStage.vertex) {
         spliced = native.vertex(
@@ -321,7 +311,7 @@ ShaderSliceSummary writeEffectShaders({
       }
       if (spliced != null) {
         rec['native'] = true;
-      } else if (native != null && program != null) {
+      } else if (program != null) {
         final what = program.effect == NativeMesh.meshEffect
             ? 'material ${program.crcHex}'
             : name;

@@ -50,15 +50,15 @@ class CookedPrograms {
 /// included) into `<out>/shaders/programs/` and, with [impellerc], compiles
 /// them into `<out>/shaders/bundle/` as the slicer bundles a slice's.
 ///
-/// [merged]: also the Mesh programs merged per lighting key
-/// (merged_mesh.dart) as `MeshMerged/<group>.<stage>`, their bodies with
-/// the others, and `<out>/shaders/merged.json`, which names each slice
-/// program's merged form.
+/// The Mesh programs are the main pass's, which draws them merged per
+/// lighting key (merged_mesh.dart): `MeshMerged/<group>.<stage>`, their
+/// bodies beside the Mesh bodies they include, and
+/// `<out>/shaders/merged.json`, which names each slice program's merged
+/// form. A Mesh program has no pulled form of its own.
 Future<CookedPrograms> cookPrograms(
   String slice,
   String out, {
   String? impellerc,
-  bool merged = false,
 }) async {
   final src = '$slice/shaders/programs';
   final dst = Directory('$out/shaders/programs');
@@ -66,31 +66,36 @@ Future<CookedPrograms> cookPrograms(
   final written = <String, int>{};
   final refused = <String>[];
   for (final effect in pulledEffects) {
-    _pulledTree(src, effect, dst, written, refused);
+    _pulledTree(
+      src,
+      effect,
+      dst,
+      written,
+      refused,
+      bodiesOnly: effect == 'Mesh',
+    );
   }
+  // The merged programs in slice form, then through the same transforms.
   final index = File('$out/shaders/merged.json');
   if (index.existsSync()) index.deleteSync();
-  if (merged) {
-    // The merged programs in slice form, then through the same transforms.
-    final tree = '$out/shaders/merged_src';
-    final m = mergeSliceMesh(src);
-    for (final p in m.programs) {
-      File('$tree/$mergedEffect/${p.name}.frag')
-        ..createSync(recursive: true)
-        ..writeAsStringSync(p.frag);
-      File('$tree/$mergedEffect/${p.name}.vert').writeAsStringSync(p.vert);
-      File('$tree/Mesh/bodies/merged_${p.name}.frag.glsl')
-        ..createSync(recursive: true)
-        ..writeAsStringSync(p.fragBody);
-      File(
-        '$tree/Mesh/bodies/merged_${p.name}.vert.glsl',
-      ).writeAsStringSync(p.vertBody);
-    }
-    _pulledTree(tree, 'Mesh', dst, written, refused);
-    _pulledTree(tree, mergedEffect, dst, written, refused, merged: true);
-    Directory(tree).deleteSync(recursive: true);
-    index.writeAsStringSync(mergedIndex(m.programs));
+  final tree = '$out/shaders/merged_src';
+  final m = mergeSliceMesh(src);
+  for (final p in m.programs) {
+    File('$tree/$mergedEffect/${p.name}.frag')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(p.frag);
+    File('$tree/$mergedEffect/${p.name}.vert').writeAsStringSync(p.vert);
+    File('$tree/Mesh/bodies/merged_${p.name}.frag.glsl')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(p.fragBody);
+    File(
+      '$tree/Mesh/bodies/merged_${p.name}.vert.glsl',
+    ).writeAsStringSync(p.vertBody);
   }
+  _pulledTree(tree, 'Mesh', dst, written, refused);
+  _pulledTree(tree, mergedEffect, dst, written, refused, merged: true);
+  Directory(tree).deleteSync(recursive: true);
+  index.writeAsStringSync(mergedIndex(m.programs));
   // Our own culling stage, generated from the row layouts.
   File('${dst.path}/PulledCull/cull.comp')
     ..createSync(recursive: true)
@@ -111,7 +116,7 @@ Future<CookedPrograms> cookPrograms(
       : await buildEffectShaderBundle(
           out,
           impellerc: impellerc,
-          effects: {...pulledEffects, 'PulledCull', if (merged) mergedEffect},
+          effects: {...pulledEffects, 'PulledCull', mergedEffect},
           cacheDir: defaultShaderShardCache(),
         );
   return CookedPrograms(written, refused, report);
@@ -155,7 +160,8 @@ const mergedEffect = 'MeshMerged';
 
 /// The programs of [effect] in the slice-form tree [src] in pulled form,
 /// written flat under [dst]/[effect], its bodies under [dst]/[effect]/bodies.
-/// [merged]: merged Mesh programs (pulledVertex, pulledPixel).
+/// [merged]: merged Mesh programs (pulledVertex, pulledPixel). [bodiesOnly]:
+/// the bodies alone, which other programs include.
 void _pulledTree(
   String src,
   String effect,
@@ -163,6 +169,7 @@ void _pulledTree(
   Map<String, int> written,
   List<String> refused, {
   bool merged = false,
+  bool bodiesOnly = false,
 }) {
   final dir = Directory('$src/$effect');
   if (!dir.existsSync()) return;
@@ -177,6 +184,7 @@ void _pulledTree(
         ..writeAsStringSync(pulledBody(f.readAsStringSync()));
       continue;
     }
+    if (bodiesOnly) continue;
     final name = parts.last;
     final text = f.readAsStringSync();
     final String? pulled;

@@ -140,17 +140,10 @@ extension _SliceMaterials on SliceRun {
     if (!SliceSeason.of(inst.profile).shaders) return;
     asset('shaders', 'shaders', () {
       final s = writeEffectShaders(
-        // MCSM_TRANSLATED_MESH keeps every Mesh shader translated, the
-        // oracle's form, for comparisons.
-        nativeMesh: Platform.environment['MCSM_TRANSLATED_MESH'] == null,
         vfs: vfs,
         dir: dir,
         materialCrcs: materialCrcs,
         drawable: drawablePasses(dir, lightmapped: _lightmapped()),
-        // The player's shaders take the fast form; MCSM_EXACT_SHADERS=1
-        // slices the exact one, for comparisons with the oracle
-        // (formats/s2/shaders.md "Backend settings").
-        exact: Platform.environment['MCSM_EXACT_SHADERS'] == '1',
       );
       for (final MapEntry(key: id, value: why) in s.failed.entries) {
         warnings.add('shader $id not translated: $why');

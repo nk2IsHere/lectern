@@ -14,12 +14,12 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_cargo
-      ref: 03f7b16fb76496ddd293836bd80115de69f109f2
+      ref: 616e0d7b2c12906e430f08f726aa028eb563d386
 dev_dependencies:
   lints: ^6.1.0
   prismarine_assets:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_assets
-      ref: 03f7b16fb76496ddd293836bd80115de69f109f2
+      ref: 616e0d7b2c12906e430f08f726aa028eb563d386
   test: ^1.33.0

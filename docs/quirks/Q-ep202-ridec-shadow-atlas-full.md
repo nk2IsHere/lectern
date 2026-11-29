@@ -22,7 +22,7 @@ When the allocation fails (0x1401dfd30 returns 0), the light-list walk (0x1403d7
 From the debug start with `LogicSet( "2 - Chose Lukas", true )`, Minecraft2.exe pops the same shadow between frames 306 and 307.
 That is the frame on which the port's list hands `light_ENV_P_BackRoomCeiling01`'s and `02`'s layers to `light_ENV_P_entranceDoor04` and `light_ENV_P_entranceTunnel03_dyn` (chore time 9.08 s).
 The side-by-side is `$MCSM_DATA/evidence/spire/rc_snap307.png`, with the exe frames in `oracle/rc1` and the port's in `cap/rcm2`.
-The port pops it whether or not local shadows are kept across frames (`MCSM_RETAIN=off`, `rt/d1off_run`).
+The port pops it whether or not local shadows are kept across frames (`rt/d1off_run`, every pass recorded).
 
 **Patch idea.**
 A mod could give the atlas more layers, or let the lights past the capacity take quarter cells (level 1).

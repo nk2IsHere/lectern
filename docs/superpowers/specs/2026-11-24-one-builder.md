@@ -171,8 +171,8 @@ name is a season's.
   a StateError, which a debug build (Flutter's own engine, no pulled bundles) meets for every S1 mesh, so a debug build
   draws no S1 meshes. The cook compiles S1's mesh stages in pulled form only (`ttMeshStage`; the plain bundle holds the
   14 full-screen programs, the 36 mesh stages none), and the nine S1 episodes were cooked again with it, their pulled
-  programs byte-identical. `MCSM_PULLED=off` went too (2026-11-29, the owner; prismarine 03f7b16): no value turns the
-  pulled passes off, and one naming no folder fails loudly.
+  programs byte-identical. Then the switches went (2026-11-29, the owner; prismarine 616e0d7): `MCSM_PULLED` and
+  `PRISMARINE_PULLED` in every form, so the pulled passes draw the slice's own cook and nothing turns them off.
 - The cooks drop the programs our set replaced: S1's (`TtText*`, `TtParticle*`, `TtUpscaleFragment`,
   `TtPostColorFragment`, `TtDofPrepareFragment`, `TtSmaaEdgesFragment`) went from its cook with D2 and F1; S2's
   slices still carry `mcsm/upscale_rows` and `mcsm/upscale_columns`, unread, until its next remake.
@@ -303,13 +303,19 @@ name is a season's.
     So the main pass stays on its records by default; its speed is an open item of [perf](../../areas/perf.md) for
     later (the owner, 2026-11-27), and G1 goes on with G1.6. Next, the main pass's own data as rows: the light blocks
     Then (2026-11-28) the owner chose one lit-geometry path at that price: `mcsm cook --programs` makes the merged
-    programs by default, and S2's main pass draws pulled with them wherever the slice has them (`pulledFrom`;
-    `MCSM_MERGED=0` draws it from its records). All six S2 slices were cooked again by copy and take (2,832 to
+    programs by default, and S2's main pass draws pulled with them (`pulledFrom`). All six S2 slices were cooked again by copy and take (2,832 to
     5,204 merged programs each, none refused). Checked by plan replays over the copies, merged against records:
     the treasure room at 12, 30 and 50 s 12, 2,054 and 14 pixels of 2,073,600 (the glass cases' edges, at most
     15 levels), Ep201 at 300 s identical and in the title shot 214 (at most 20 levels, by the lava and torches),
     the distant buildings the one-material programs draw black right; the player over the treasure room route to
-    60 s without a warning. Its cost is in perf.md; taking it down is the next work.
+    60 s without a warning. Its cost is in perf.md, accepted by the owner and not measured again (2026-11-29).
+    Then (2026-11-29) the merge was finished: the merged programs are the main pass's only form (a slice without
+    `merged.json` is refused), `MCSM_MERGED` and the cook's `--merged-mesh` went, and the cook writes no pulled
+    Mesh program of a material of its own (Ep201's 23,679 programs bundled fall to 4,829, its plans at 300 and
+    381 s byte-identical over both cooks). With them went the other switches of a path: prismarine's
+    `PULLED_MAIN` and the layout's `mainPass`, `PULLED_ONLY`, `RETAIN` and `FIRST_FRAME`; mcsm's
+    `MCSM_SKIN_ONCE`, `MCSM_FIRST_FRAME`, `MCSM_ONE_RECORD` and `MCSM_GPU_FRAMES`; the slicer's
+    `MCSM_TRANSLATED_MESH`, `MCSM_EXACT_SHADERS` and `MCSM_NATIVE_SKIP`.
     in the material table with offsets in the instance row as the material blocks have, constant textures keyed
     by content, the lightmap pages as one array and the material arrays at fixed slots (G1.4); then measure again.
     Found on the way: `mcsm cook` of an overlay in a game folder made arrays of the textures in the overlay only
@@ -370,7 +376,7 @@ name is a season's.
       `features.json` taken away are identical and equal fd398fe2. Plan replays of a skin-once plan repeat
       exactly, and the codec, the runner's per-frame buffers and Metal's hazard tracking were read and found
       sound for it; the cause is not found. Shown the two runs' frames, the owner could not notice it
-      (2026-11-28): skinning once stays on (`MCSM_SKIN_ONCE=0` turns it off), D1's reference is 3e96d652 and its
+      (2026-11-28): skinning once stays on, D1's reference is 3e96d652 and its
       compare passes a frame of at most 64 differing pixels as noise. The town fair at 10 s
       (`--scene=Minecraft101:TownFair`, 145 batches drawn 575 times that skinned in their vertex stage, one
       dispatch now), skinned once against a copy of ep101 without `features.json`: 470 pixels of the back buffer,

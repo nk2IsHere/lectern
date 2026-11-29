@@ -93,7 +93,7 @@ void frameRoutePlan(List<String> args) {
     bootStart(g, replay.start!);
   }
   // --rows: the G-buffer's opaque batches as kept rows (the player's form
-  // with MCSM_PULLED; the own-renderer design, R0c).
+  // over a cooked slice; the own-renderer design, R0c).
   // --render-pref=<key>=<value> (repeatable): a "Render - …" setting as
   // the game's prefs would give it (RenderPrefs.fromPrefs).
   final renderPrefs = <String, Object?>{

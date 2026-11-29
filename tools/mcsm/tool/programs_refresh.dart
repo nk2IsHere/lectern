@@ -115,7 +115,6 @@ Future<void> main(List<String> args) async {
       dir: scratch.path,
       materialCrcs: {for (final s in missing) s.program.key.materialCrc},
       drawable: drawable,
-      nativeMesh: true,
     );
     vfs.close();
     // Those programs' stages and the bodies they include, flat, in a slice

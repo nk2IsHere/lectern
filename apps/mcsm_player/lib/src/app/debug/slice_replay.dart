@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:prismarine_debug/prismarine_debug.dart';
+import 'package:prismarine_frame/prismarine_frame.dart' show pulledDir;
 import 'package:prismarine_render/prismarine_render.dart';
 
 import '../launch/season_store.dart' show sliceSeasonName;
@@ -16,9 +15,10 @@ import '../launch/season_store.dart' show sliceSeasonName;
 /// target's first mip and layer as stored to `<dir>/ours/<target>.bin`, for
 /// checking the S2 frame's GPU side pass by pass against the exe's targets
 /// (the research tool replay_plan.py builds a plan from an oracle
-/// capture). With `MCSM_PULLED=<cooked dir>` the layout's passes (S2's
-/// G-buffer; S1's mesh passes) are drawn in pulled
-/// form and the targets go to `<dir>/ours_pulled/`.
+/// capture). The layout's passes are drawn in pulled form from the slice's
+/// own cook, as the player draws them, and the targets go to
+/// `<dir>/ours_pulled/`; a slice without a cook draws the plan's records
+/// into `<dir>/ours/`.
 Future<void> runPlanReplay(
   String dir,
   String slice, {
@@ -34,13 +34,7 @@ Future<void> runPlanReplay(
   final index =
       ShaderIndex.load(slice) ?? (throw StateError('$slice has no shaders/'));
   final runner = FrameRunner(Assets(slice, index), sliceShaders);
-  // MCSM_PULLED=<cooked dir>: the G-buffer pass in our renderer's pulled
-  // form (the own-renderer design, R0), its targets to `ours_pulled/`
-  // (`off`, as the player reads it: the plan's records).
-  final cooked = switch (Platform.environment['MCSM_PULLED']) {
-    'off' => null,
-    final c => c,
-  };
+  final cooked = kDebugMode ? null : pulledDir(slice);
   // An S1 slice draws its pulled passes with S1's layout.
   final s1 = sliceSeasonName(slice) != 's2';
   if (cooked != null) {

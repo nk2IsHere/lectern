@@ -170,7 +170,7 @@ class FramePlanMaker implements PlanMaker {
       ..scene = scene
       ..step = 0;
     final rest = passes
-        .warmScene(source, skip: skip, post: _firstFrame)
+        .warmScene(source, skip: skip, post: true)
         ?.next();
     return [...early, ...?rest];
   }
@@ -202,7 +202,7 @@ class FramePlanMaker implements PlanMaker {
           passes.warmScene(
             SliceFrameSource(view.slice, scene, prefs: () => source.prefs),
             own: true,
-            post: _firstFrame,
+            post: true,
           );
       if (w == null) return (const [], true, const []);
       _ahead[key] = w;
@@ -241,7 +241,7 @@ class FramePlanMaker implements PlanMaker {
         own: true,
         memos: true,
         skip: listed,
-        post: _firstFrame,
+        post: true,
       );
       if (made == null) return (const [], true, const []);
       // Counted as listed, so the switch's last listing (sceneDraws) skips
@@ -290,8 +290,3 @@ class _OpenWarmSource extends RuntimeFrameSource {
   @override
   CameraState? get camera => super.camera ?? SliceFrameSource.camera0;
 }
-
-/// MCSM_FIRST_FRAME=off: a scene's listing ahead leaves out its
-/// FX_PostColor draws (the before, to compare; the runner's half is
-/// FrameRunner.warmSome).
-final _firstFrame = Platform.environment['MCSM_FIRST_FRAME'] != 'off';
