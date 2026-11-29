@@ -37,7 +37,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 ## Next (in order)
 
 - The owner plays the episodes again after the renderer merge; their notes and the small open items get fixed.
-- Then the production goals ([goals](goals.md)): a launcher and one common UI, cuts and scene swaps without hitches, audio pools, one slice for the whole game.
+- Then the production goals ([goals](goals.md)): a launcher and one common UI, cuts and scene swaps without hitches, audio pools. The game folder stays overlays; no single-slice merge (owner, 2026-11-29).
 - Open items worth a later round, each in its area doc: the scene open's sim ticks, the end-of-episode key art's listing speed, the build isolate's per-light kept slots, S2 overlays on the wall clock, S2's legend button labels, S1's cursor with bars, a debug player on Linux and Windows.
 
 ## Open for the owner

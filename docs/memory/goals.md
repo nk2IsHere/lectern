@@ -1,6 +1,6 @@
 ---
 name: goals
-description: Open goals for mcsm — production next (a launcher and common UI, streamed assets at cuts and scene swaps, audio pools, one slice for the whole game), the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons (runtime and data; the renderer is one), another perf run, the editor
+description: Open goals for mcsm — production next (a launcher and common UI, streamed assets at cuts and scene swaps, audio pools; the game stays a folder of overlays), the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons (runtime and data; the renderer is one), another perf run, the editor
 type: project
 ---
 
@@ -46,18 +46,17 @@ What is in flight right now is in [state.md](state.md).
 ## Production, next
 
 - prismarine, the toolkit of the game's generic parts, is done (2026-11-29: the [plan](../superpowers/specs/2026-11-24-prismarine-project-plan.md)). Next everything is made production grade (owner, 2026-11-22):
-  - the audio pools and the one slice for the whole game (below);
+  - the audio pools (below);
   - a launcher and one common UI for the whole game, both seasons, plus prismarine's own UI for the debug tools;
   - cut and scene swaps without hitches, with assets streamed in ahead of the cuts and scenes that need them rather than loaded in the switch's hold.
 
-## Audio pools, before the slice merge
+## Audio pools
 
 - A slice's sounds cooked into pools, so a scene's audio loads in a few large reads. The rest of the slice clean-up is done: branch tables beside every episode, S1's included (`cooked/branches.json`), and one renderer for both seasons (2026-11-29, the [one builder](../superpowers/specs/2026-11-24-one-builder.md)).
 
-## One slice for the whole game
+## Overlays, not one slice
 
-- Once every episode plays and is free of known issues (owner, 2026-11-20): merge the per-episode slices into one, each shared asset (meshes, textures, clips, sounds, programs) converted and stored once, the episodes' boots, resource sets and scenes kept as they are, so the game runs from one tree instead of one slice per episode.
-- Until then each episode keeps its own slice, as now.
+- The game stays one folder of overlays (owner, 2026-11-29): each season holds each path once and an episode holds what differs from its season ([one game folder](../superpowers/specs/2026-11-25-game-tree.md)). The merge of every episode into one slice is dropped for good; shared assets are deduplicated within a season by the overlays, and the seasons share almost nothing.
 
 ## UI and UX, after the episodes
 
