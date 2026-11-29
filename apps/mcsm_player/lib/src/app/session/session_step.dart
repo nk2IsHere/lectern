@@ -99,7 +99,7 @@ extension _SessionStep on Session {
       if (renderer case final s? when _args.prewarm) {
         if (hosts.current case final h?) await s.warm(h.sceneFile);
       }
-      onSwitchHold?.call();
+      _holdDue = true;
       _coming.clear();
       _presentDue = true;
       return;

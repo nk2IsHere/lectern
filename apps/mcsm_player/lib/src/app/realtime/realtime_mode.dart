@@ -274,6 +274,19 @@ class _PlayerAppState extends State<PlayerApp>
     widget.debug.openFrame?.add(section, ms);
   }
 
+  // alloc-cold: once per scene's last cut.
+  /// Starts the old space's mark for the coming switch's compaction. The cut
+  /// that ends the shown scene ends in [left] seconds.
+  void _sceneEnding(double left) {
+    final before = _gc.premarks;
+    _gc.premark();
+    widget.log?.call(
+      'early mark: the cut that ends the shown scene ends in '
+      '${left.toStringAsFixed(2)} s; '
+      '${_gc.premarks > before ? 'old-space mark started' : 'no mark started (no compaction due, or one started in the last 10 s)'}',
+    );
+  }
+
   late final List<String> _chores = () {
     return [
       for (final f in sliceListing(
@@ -442,7 +455,8 @@ class _PlayerAppState extends State<PlayerApp>
     s.renderer?.onRecorded = _gc.idlePoint;
     s
       ..onSwitchHold = _gc.switchHold
-      ..onSceneComing = _gc.premark;
+      ..onSceneComing = _gc.premark
+      ..onSceneEnding = _sceneEnding;
     widget.debug.simInline = s.sim.inline;
     widget.debug.measureLag(_panel);
     if (_trace case final t?) {
@@ -731,7 +745,8 @@ class _PlayerAppState extends State<PlayerApp>
     widget.session.onTiming = null;
     widget.session
       ..onSwitchHold = null
-      ..onSceneComing = null;
+      ..onSceneComing = null
+      ..onSceneEnding = null;
     _gameFocus.dispose();
     _windowChannel.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);

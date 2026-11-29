@@ -260,10 +260,37 @@ class Session {
   /// binding, look.
   void Function(String section, double ms)? onTiming;
 
-  /// A scene switch's hold, after the new scene's warm-up and before its
-  /// first picture is painted (the screen holds the last one): the VM's
-  /// old space may be compacted here (GcPacing.switchHold).
+  /// A scene switch's hold, after the new scene's warm-up and the scenes
+  /// added while the game holds its frames unrendered, before its first
+  /// picture is asked for. The screen holds the last picture. The VM's old
+  /// space may be compacted here (GcPacing.switchHold).
   void Function()? onSwitchHold;
+
+  /// A switch's hold whose [onSwitchHold] waits for the hold's first shown
+  /// frame.
+  bool _holdDue = false;
+
+  /// The cut chore that ends the shown scene ends within
+  /// [sceneEndLeadSeconds] of game time (GameView.sceneEndsIn), once per
+  /// cut, with the seconds left. `GcPacing.premark` starts the old space's
+  /// mark here, so the switch's compaction finds it done.
+  void Function(double left)? onSceneEnding;
+
+  /// The time before the end of a scene's last cut at which its switch's
+  /// mark starts. A held mark keeps the VM from collecting the old space,
+  /// so it starts late.
+  static const sceneEndLeadSeconds = 1.0;
+  bool _endAsked = false;
+
+  void _watchSceneEnd() {
+    final left = view.sceneEndsIn;
+    if (left < 0) {
+      _endAsked = false;
+    } else if (!_endAsked && left <= sceneEndLeadSeconds) {
+      _endAsked = true;
+      onSceneEnding?.call(left);
+    }
+  }
 
   /// A 3D scene is coming, once each until the next switch: the game
   /// preloads it, its scripts are about to open it, or it was added in the
@@ -658,6 +685,7 @@ class Session {
       return null;
     }
     final sw = Stopwatch()..start();
+    _watchSceneEnd();
     // The renderer draws from the replica and the host's nodes are never
     // rendered, so they are not posed (the retained-passes design, phase
     // 6: every agent's joints written each frame for nothing, and its
@@ -685,6 +713,14 @@ class Session {
       _shownScene = host.sceneFile;
     }
     switches.tick();
+    // A switch's compaction runs before its first shown frame is asked for.
+    // A scene the game adds while it holds its frames (Beacon Town after the
+    // treasure room's switch) then takes the old space's free pages before
+    // the compaction gives the rest back.
+    if (_holdDue && shown) {
+      _holdDue = false;
+      onSwitchHold?.call();
+    }
     // S2's frame draws its UI scenes alone when the scene is hidden. A
     // capture of S1's draws only the frames of the second before each shot
     // (its plans carry nothing from frame to frame; the shot builds the
