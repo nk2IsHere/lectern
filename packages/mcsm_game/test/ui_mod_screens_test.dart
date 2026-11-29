@@ -15,7 +15,7 @@ import 'package:test/test.dart';
 /// screen.
 void main() {
   final game = gameDir();
-  final ref = mcsmPath('reference/s2c/current');
+  final ref = mcsmPath('reference/s2c/current/branch-1');
   const episode = 'adv_orderHallTreasureRoom201';
   final repo = mcsmRepo();
   final skip = !Directory('$game/$episode').existsSync()
