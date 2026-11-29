@@ -108,8 +108,8 @@ int newestUnder(Iterable<String> dirs) {
 
 /// The cooked records of [episode] that are missing or older than what
 /// they are made from: its manifest and asset list, its records, flows and
-/// scripts, its overlays on top, and [beneathNewest] (the newest of its
-/// season's).
+/// scripts, the records and flows of its overlays on top, and
+/// [beneathNewest] (the newest of its season's).
 List<String> staleRecords(String episode, int beneathNewest) {
   final o = SliceOverlays.of(episode);
   final newest = [
@@ -118,7 +118,10 @@ List<String> staleRecords(String episode, int beneathNewest) {
       '$episode/manifest.json',
       '$episode/$assetsFile',
       for (final d in const ['json', 'flows', 'scripts']) '$episode/$d',
-      ...o.mods,
+      // A mod's records and dialogs; the cook reads shipped bytecode and
+      // script views, not a mod's Lua.
+      for (final m in o.mods)
+        for (final d in const ['json', 'flows']) '$m/$d',
     ]),
   ].reduce((a, b) => a > b ? a : b);
   return [

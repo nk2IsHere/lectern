@@ -4,6 +4,7 @@ import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../game/game_balance.dart';
+import '../game/game_mods.dart';
 import '../game/game_remake.dart';
 import '../game/game_update.dart';
 import 'game_command.dart' show gameSlices;
@@ -13,7 +14,9 @@ import 'game_command.dart' show gameSlices;
 /// prismarine.yaml): a season without a folder made whole, each episode
 /// whose slicer code changed since its `provenance:` made again, and each
 /// episode's cooked records (agents, symbols, branches) cooked again where
-/// missing or older than its records. `--check` prints what is stale and
+/// missing or older than its records. A folder made here also gets its
+/// pointers to the repository's mods (`mcsm game mods`); an existing folder
+/// gets them only from that command. `--check` prints what is stale and
 /// exits 0 only when nothing is.
 class GameUpdateCommand extends Command<int> {
   GameUpdateCommand(this.out, this.runSlicer) {
@@ -134,6 +137,16 @@ class GameUpdateCommand extends Command<int> {
         progress: progress,
       )) {
         failed++;
+      }
+    }
+    // A game folder made here points to the repository's mods, as
+    // `mcsm game mods` would.
+    if (fresh.isNotEmpty) {
+      for (final m in repoMods(repo)) {
+        final pointer = File(modPointer(game, m));
+        if (pointer.existsSync()) continue;
+        pointer.writeAsStringSync(modPointerText(m));
+        out.writeln('$m: wrote ${pointer.path}');
       }
     }
     final remade = <String>{};
