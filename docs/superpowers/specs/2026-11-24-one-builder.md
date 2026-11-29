@@ -312,7 +312,11 @@ name is a season's.
     Then (2026-11-29) the merge was finished: the merged programs are the main pass's only form (a slice without
     `merged.json` is refused), `MCSM_MERGED` and the cook's `--merged-mesh` went, and the cook writes no pulled
     Mesh program of a material of its own (Ep201's 23,679 programs bundled fall to 4,829, its plans at 300 and
-    381 s byte-identical over both cooks). With them went the other switches of a path: prismarine's
+    381 s byte-identical over both cooks). S2's blended draws, its glass and alpha, which kept their records,
+    are pulled too (prismarine 927a6ad: a pass keeps the plan's order from its first blended draw, which in S2's
+    main pass follows every opaque one): the treasure room at 12, 30 and 50 s and Ep201 at 300 s byte-identical
+    to them drawn from their records, Ep201 at 381 s 75 pixels of 2,073,600 apart (at most 20 levels); only
+    draws that are not meshes keep their records. With them went the other switches of a path: prismarine's
     `PULLED_MAIN` and the layout's `mainPass`, `PULLED_ONLY`, `RETAIN` and `FIRST_FRAME`; mcsm's
     `MCSM_SKIN_ONCE`, `MCSM_FIRST_FRAME`, `MCSM_ONE_RECORD` and `MCSM_GPU_FRAMES`; the slicer's
     `MCSM_TRANSLATED_MESH`, `MCSM_EXACT_SHADERS` and `MCSM_NATIVE_SKIP`.

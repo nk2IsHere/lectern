@@ -13,12 +13,12 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_cli
-      ref: 616e0d7b2c12906e430f08f726aa028eb563d386
+      ref: 927a6ad663c6a718294ba04af73b7ad2474cbde0
   prismarine_assets:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_assets
-      ref: 616e0d7b2c12906e430f08f726aa028eb563d386
+      ref: 927a6ad663c6a718294ba04af73b7ad2474cbde0
   mcsm_paths:
     path: ../../packages/mcsm_paths
   fmod_bank:
@@ -39,12 +39,12 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_frame
-      ref: 616e0d7b2c12906e430f08f726aa028eb563d386
+      ref: 927a6ad663c6a718294ba04af73b7ad2474cbde0
   prismarine_shaders:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_shaders
-      ref: 616e0d7b2c12906e430f08f726aa028eb563d386
+      ref: 927a6ad663c6a718294ba04af73b7ad2474cbde0
   scene: 0.4.1
 dev_dependencies:
   lints: ^6.1.0
