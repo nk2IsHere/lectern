@@ -315,14 +315,23 @@ class Session {
     String? startAt,
   }) async {
     await ScreenCopy.load();
-    // The backend Flutter GPU renders on (mcsm8 engines say: metal, vulkan
-    // or gles), in the log once. The renderer needs Metal or Vulkan (its
-    // passes bind several targets, storage and compute): a GLES device
+    // The backend Flutter GPU renders on (prismarine's engine says: metal,
+    // vulkan or gles), in the log once. The renderer needs Metal or Vulkan
+    // (its passes bind several targets, storage and compute): a GLES device
     // can't play (the renderer merge's design, "The GLES-only machines").
     log(
-      'renderer: ${gpuBackend ?? 'unknown (not an mcsm8 engine)'}, '
+      'renderer: ${gpuBackend ?? "unknown (not prismarine's engine)"}, '
       'engine features $gpuFeatures',
     );
+    // Flutter's own engine can't parse our programs' bundles: it stops the
+    // process in ParseShaderBundle, so it is refused here first.
+    if (gpuBackend == null) {
+      throw StateError(
+        "the game needs prismarine's engine; this build runs on Flutter's "
+        'own (build with prismarine build, a debug build after prismarine '
+        'engine build --mode=debug)',
+      );
+    }
     if (gpuBackend == 'gles') {
       throw StateError(
         'this device renders only with OpenGL ES: the game needs Metal or '
