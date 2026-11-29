@@ -278,7 +278,14 @@ ShaderSliceSummary writeEffectShaders({
     };
     try {
       final clamp = clamped.contains((pack, index));
-      final g = translateDxbc(blob.dxbc, blob.bindings, clampDepth: clamp);
+      // The player's form is the fast one (formats/s2/shaders.md "Backend
+      // settings"); the exact one is the translator's, for the oracle.
+      final g = translateDxbc(
+        blob.dxbc,
+        blob.bindings,
+        clampDepth: clamp,
+        exact: false,
+      );
       if (clamp) rec['depthClamp'] = true;
       final rel = 'glsl/$id.${g.inputType}';
       final features = program == null
