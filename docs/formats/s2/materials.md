@@ -153,6 +153,17 @@ How each parameter of a compiled slot gets its value; the port is `packages/mcsm
 - The same pattern serves the instance's own keys: `Material - Blend Mode`, `Material - Double Sided`, `Material - Light Rim Enable`, `Material - Shadow Cast Enable`, `Material - Shadow Receive Enable`, `Material - Visible`, `Material - Light Group Key`, the Enlighten albedo, emissive and transparency keys, the line keys, and `Material - Outline Color` when the slot has an outline parameter.
 - Textures get a callback per `T3MaterialTexture` (vtable 0x140d27ba0) the same way; a texture binds as `sMaterialInput<mTextureIndex>`.
 
+### Empty texture inputs [EXE2 0x1407b9240, 0x1407b9cb0, 0x1408ebf30, 0x1408ec3f0, 0x1408ec2b0, 0x140198750] [ORACLE2 tables dump]
+
+- The instance update (0x1407b9240) puts each of its 16 texture inputs into the instance's parameter set only when the input resolves to a texture (0x1407b9cb0: a shader override first, then the handle the material's key holds). An empty handle (`{"$handle": "0000000000000000"}`) resolves to none and leaves `sMaterialInput<n>` out.
+- At the draw, 0x1408ebf30 binds the draw's parameter groups (0x1408ec3f0, which skips a texture parameter with no texture) and then gives every parameter the program reads and still lacks its default (0x1408ec2b0).
+- A texture parameter's default is a kind in its record (`+0x20` of the 0x28-byte records at 0x14111aa20): 1 the static white texture, 2 the static black texture, 3 the default lightmap, 4 the default bone matrices, 5 the static black 3D texture, 6 the static black cube map, 0 none.
+- `Sampler_sMaterialInput0` to `15` (ids 89–104) all have kind 2, as do `Sampler_sDiffuseMap`, `Sampler_sAlphaMeshLinearDepth`, the post inputs and the particle maps; `Sampler_sEnvironmentMap` has 6, `Sampler_sLightMap0` 3, `Sampler_sBoneMatrices` 4, `Sampler_sStaticShadowVolume` 5 and `Sampler_sEnvLightShadowMap` 1.
+- The static black texture is `ttcache:static_black_texture.d3dtx`, made at start-up (0x140198750) with the colour (0, 0, 0, 0); the white one has (1, 1, 1, 1).
+- An empty material input therefore samples (0, 0, 0, 0), whatever the input's texture types. An input that the program reads but the material does not list samples the same. Ep203's MushRoom free build shows it: the blocks Build.lua makes draw `obj_blockDirtA`, whose material leaves inputs 0, 1 and 4 empty. Their Mesh program `6d31eeed94d31b31` reads input 4. The scene's own blocks draw `obj_blockDirtA201`, whose material sets those inputs to `color_000.d3dtx`. [LOCAL ep203 obj_blockDirtA.d3dmesh]
+- The port binds one transparent black texel, wrapped, for such an input (`materialInputDefault` in `packages/mcsm_look/lib/src/render/builder/mesh_resources.dart`).
+- The trace and the decoded parameter records are in `$MCSM_DATA/evidence/mat-default-texture/`.
+
 ### Runtime properties [EXE2 0x140363ea0, 0x14067e680, 0x14067e480, 0x140140cf0, 0x1401411b0] [ORACLE2 ep201 Treasure Room Intro]
 
 - A material instance's names follow its mesh and material: `mMaterialName` is `material_<mesh>_<material>` (its embedded prop is that name with `.prop`), `mRuntimePropertiesName` is `material_<mesh>_<material>_runtime.prop`, and each `T3MaterialRuntimeProperty` maps a parameter's `mName` (`Material - Diffuse Texture`) to the `mRuntimeName` `material_<mesh>_<material> - Diffuse Texture`. [LOCAL: the CRC-64 symbols of skM1_jesse201_body's material]
