@@ -116,17 +116,23 @@ CI is paused, so the local gate on macOS is the only automatic check.
   The driver plays a timed peek (a step every 4 s, the views not yet seen first, back to the middle from a side) and a
   station under an ambient, background or timer beat after 2 s, answers a choice round after a second when it ran out to
   its default before in the scene, backs out of a crafting table that can make nothing and removes a free build's wrong
-  blocks by faces it reaches. `episode_check_hints.json` gives Ep203's and Ep204's puzzles their documented `--prefer`.
-  Ep203 plays from the recap to the main menu at 6,108 s (two deaths in the maze, two in the zombie mine). Where the
-  others stop: Ep201 in CaveWondersTunnels' second spider fight (293 s into the scene, no hit lands; the run ends at
-  2,023 s), Ep202 in Ride A from 3,642 s (a death every ~145 s; the item frames want `--avoid`, which the corpus's
-  runner does not pass), Ep204 in the Romeo challenge from 3,792 s, which wants `--stand`. Ep205 stops in its final
-  fight after the control center's montage. Ride A's script error at its first reload (build.lua:745 in UpdateProp) is
-  the shipped Lua's own path: WonderlandRideA.lua sets the statue's "Free Build - Load" on a loaded game once "2 -
-  Completed Statue" is set, the loaded blocks raise "Free Build - Number of Blocks", its OnBlocksChanged finds the
-  design matched and calls Build_OnComplete. SaveData's `agent or mBuildAgent` is then nil with no build open (the log
-  prints an empty agent name before the error). Not compared with the exe. The recaps show `cam_previouslyOn` at the
-  origin for one drawn frame at each recap scene's switch (Ep202 at 16.2, 25.0 and 66.6 s).
+  blocks by faces it reaches. In a fight it closes in by the walk keys, as `--person` does. It stands on the plates the
+  scene script answers (the enabled triggers for Jesse whose Entered callback is the script's own), as `--stand` names
+  them. `episode_check_hints.json` gives Ep203's and Ep204's puzzles their documented `--prefer`. Ep203 plays from the
+  recap to the main menu at 6,108 s. Ep204's Romeo challenge, alone, goes on to the Admin Cabin at 465 s after one
+  death. Ep205's montage to the control center at 276 s after one death; neither episode was run again whole. Where the
+  runs stop: Ep201 in CaveWondersTunnels' second spider fight, Ep202 in Ride A from 3,642 s (a death every ~145 s). Ride
+  A's item frames want spider eyes on frames 1, 3 and 5 (the conditional that opens the chest compares the five frames'
+  keys to eye, diamond, eye, diamond, eye); the free walk has no reader for such a goal and the corpus's runner passes
+  no `--avoid` or `--prefer` beyond the hints. The spider fight is a fight on the run: cs_surviveSpiders calls
+  Chase_Pause(false), `qte_chase` keeps Chase_Move on and Jesse runs on at about 7.5 m/s past the spiders (one of nine
+  killed), is moved to (−5.3, −20, 527.9) 13 s into the fight and stays in Combat 120 m from his target with no death
+  and no end; not compared with the exe, where s2.md's drive dies. Ride A's script error at its first reload
+  (build.lua:745 in UpdateProp) is the shipped Lua's own path: WonderlandRideA.lua sets the statue's "Free Build - Load"
+  on a loaded game once "2 - Completed Statue" is set, the loaded blocks raise "Free Build - Number of Blocks", its
+  OnBlocksChanged finds the design matched and calls Build_OnComplete. SaveData's `agent or mBuildAgent` is then nil
+  with no build open (the log prints an empty agent name before the error). Not compared with the exe. The recaps show
+  `cam_previouslyOn` at the origin for one drawn frame at each recap scene's switch (Ep202 at 16.2, 25.0 and 66.6 s).
 - The person autopilot (`--human --person`, with `--combat` for fights) walks along the walk boxes' path to a trigger or
   an agent and works along a wall it is held against. A walk ends when the path left stops falling for 8 s or the goal
   is off the walk boxes Jesse is on. A target off the boxes is passed over until Jesse is on other boxes. A dot, a beat,
