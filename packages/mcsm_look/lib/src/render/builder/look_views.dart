@@ -6,12 +6,11 @@ part of 'look_passes.dart';
 /// draws each as its own layer (formats/telltale/engine-api/scenes.md
 /// "Drawing"); in the game's scene order.
 class LookView {
-  const LookView(this.name, this.source, this.frame, {required this.ui});
+  const LookView(this.name, this.source, {required this.ui});
 
   /// The scene's file (`ui_dialog.scene`), for the passes' labels.
   final String name;
   final FrameSource source;
-  final LookFrame frame;
 
   /// A UI scene: the look's simple path (no glow, no depth of field).
   final bool ui;
@@ -106,7 +105,7 @@ extension _TtViews on LookPasses {
       // The views draw one after another: each reuses the frame's targets.
       final p = _scenePasses(
         v.source,
-        v.frame,
+        _lookOf(v.name),
         targets,
         output: 'view',
         label: 'main ${v.name}',

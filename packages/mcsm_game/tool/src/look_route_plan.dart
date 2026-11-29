@@ -174,39 +174,7 @@ Future<void> lookRoutePlan(List<String> args) async {
     agents: g.runtime.slice.allAgents,
   );
   source.particleEmitters = particles;
-  // S1's look keys in a scene: the agent's properties, then its static
-  // values, through its entry there where the slice tags them (the
-  // player's look reads them so).
   final sliceIndex = g.runtime.slice;
-  ValueOf valuesIn(String? scene) => (agent, key) {
-    final e = scene == null ? null : sliceIndex.agent(agent, scene: scene);
-    return g.runtime.properties(agent, entry: e)[key] ??
-        (e == null
-            ? sliceIndex.agentValue(agent, key)
-            : sliceIndex.agentValueOf(e, key));
-  };
-
-  // A scene's look (its lights, keys and probes), made when first shown and
-  // re-read per agent as its property sets move, as LookPlanMaker keeps it.
-  final frames = <String?, LookFrame>{};
-  LookFrame frameOf(String? scene) => frames.putIfAbsent(scene, () {
-    final valueOf = valuesIn(scene);
-    final peek = SceneLook.read(sliceIndex, valueOf, scene: scene);
-    return LookFrame(
-      sliceIndex,
-      valueOf,
-      versionOf: (agent) => g.runtime
-          .agentSet(
-            agent,
-            entry: scene == null ? null : sliceIndex.agent(agent, scene: scene),
-          )
-          .deepVersion,
-      sceneName: scene,
-      probes: peek.probeFile == null
-          ? null
-          : ProbeSet.load(slice, peek.probeFile!),
-    );
-  });
 
   // The shown scene, then the UI scenes and other 3D scenes drawn over it.
   FramePlan? build(double step) {
@@ -216,10 +184,10 @@ Future<void> lookRoutePlan(List<String> args) async {
     final over = layerSceneViews(sliceIndex, active(), source.scene, view);
     source.uiScenes = () => [for (final (n, c, _) in over) (n, c)];
     look
-      ..shown = frameOf(source.scene)
+      ..shown = source.scene
       ..views = [
         for (final (i, v) in source.uiViews.indexed)
-          LookView(over[i].$1, v, frameOf(over[i].$1), ui: over[i].$3),
+          LookView(over[i].$1, v, ui: over[i].$3),
       ];
     return builder.build(source);
   }

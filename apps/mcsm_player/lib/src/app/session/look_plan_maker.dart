@@ -75,46 +75,6 @@ class LookPlanMaker implements PlanMaker {
   final RuntimeFrameSource source;
   final RuntimeParticles _fx;
 
-  /// Each shown scene's look, made when it is first shown.
-  final _frames = <String?, LookFrame>{};
-
-  /// S1's look keys in [scene]: the agent's properties, then its static
-  /// values, through its entry in that scene where the slice tags them (an
-  /// episode's agents share names across scenes), as the player's look
-  /// reads them.
-  ValueOf _valuesIn(String? scene) {
-    final slice = view.runtime.slice;
-    return (agent, key) {
-      final e = scene == null ? null : slice.agent(agent, scene: scene);
-      return view.runtime.properties(agent, entry: e)[key] ??
-          (e == null
-              ? slice.agentValue(agent, key)
-              : slice.agentValueOf(e, key));
-    };
-  }
-
-  LookFrame _frame(String? scene) => _frames.putIfAbsent(scene, () {
-    final valueOf = _valuesIn(scene);
-    final peek = SceneLook.read(view.runtime.slice, valueOf, scene: scene);
-    final index = view.runtime.slice;
-    return LookFrame(
-      index,
-      valueOf,
-      // An agent's look is re-read only when its property sets moved (the
-      // slice's values are fixed), as the look's hosts re-read it.
-      versionOf: (agent) => view.runtime
-          .agentSet(
-            agent,
-            entry: scene == null ? null : index.agent(agent, scene: scene),
-          )
-          .deepVersion,
-      sceneName: scene,
-      probes: peek.probeFile == null
-          ? null
-          : ProbeSet.load(slice, peek.probeFile!),
-    );
-  });
-
   @override
   BuiltPlan make(double step, double? aspect, [(int, int)? window]) {
     if (window != null) {
@@ -145,10 +105,10 @@ class LookPlanMaker implements PlanMaker {
       ..uiScenes = (() => [for (final (n, c, _) in over) (n, c)]);
     final views = [
       for (final (i, v) in source.uiViews.indexed)
-        LookView(over[i].$1, v, _frame(over[i].$1), ui: over[i].$3),
+        LookView(over[i].$1, v, ui: over[i].$3),
     ];
     builder.look
-      ..shown = _frame(shown)
+      ..shown = shown
       ..views = views;
     return BuiltPlan(builder.build(source));
   }

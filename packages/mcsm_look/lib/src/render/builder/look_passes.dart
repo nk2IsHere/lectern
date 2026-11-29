@@ -439,14 +439,31 @@ class LookPasses extends PassSet {
   /// The plan for [source]'s frame lit by [frame] (S1's look: its lights,
   /// agents and scene keys over the same runtime) with [views] drawn over
   /// it in order; null when nothing draws (no camera and no view).
-  /// The shown 3D scene's look (its lights, agents and scene keys) and the
-  /// scenes drawn over it, set before each [build].
-  LookFrame? shown;
+  /// The shown 3D scene (null: the main scene) and the scenes drawn over
+  /// it, set before each [build].
+  String? shown;
   List<LookView> views = const [];
 
+  /// Each scene's look (its lights, agents and scene keys), made from the
+  /// frame source when the scene is first drawn and kept: a look re-reads
+  /// an agent as its property sets move.
+  final _looks = <String?, LookFrame>{};
+  LookSource? _lookSource;
+
+  // alloc-cold: a scene's first frame.
+  LookFrame _newLook(String? scene) =>
+      _looks[scene] = lookFrameOf(_lookSource!, scene);
+
+  LookFrame _lookOf(String? scene) => _looks[scene] ?? _newLook(scene);
+
   @override
-  FramePlan? build(FrameSource source) =>
-      _framePlan(source, shown ?? (throw StateError('no shown look')), views);
+  FramePlan? build(FrameSource source) {
+    _lookSource = switch (source) {
+      final LookSource s => s,
+      _ => throw StateError("S1's look needs a LookSource"),
+    };
+    return _framePlan(source, _lookOf(shown), views);
+  }
 
   /// [source]'s scene lit by [frame] (S1's look: its lights, agents and
   /// scene keys over the same runtime) into [output]: its shadows, main

@@ -128,6 +128,40 @@ enum LookReadsChange { none, textureKeys, other }
 /// One frame of S1's per-object lighting over the slice: the scene's light
 /// agents (keys re-read each frame), the scene look, the agents' looks and
 /// the LightEnv probes.
+/// What S1's look reads of the frame's runtime, per scene: the look keys
+/// (an agent's properties, then its static values through its entry in that
+/// scene, where the slice tags them: an episode's agents share names across
+/// scenes) and each agent's property version. The frame source of a frame
+/// S1 draws gives it; the look passes keep each scene's [LookFrame].
+abstract interface class LookSource {
+  /// The slice the frame draws.
+  SliceIndex get lookSlice;
+
+  /// The look keys of [scene] (null: the main scene).
+  ValueOf lookValues(String? scene);
+
+  /// [agent]'s property version in [scene]: its sets' latest change.
+  int lookVersion(String agent, String? scene);
+}
+
+/// [scene]'s look over [source]: its lights, keys and probes, an agent's
+/// look re-read only when its property sets moved (the slice's values are
+/// fixed).
+LookFrame lookFrameOf(LookSource source, String? scene) {
+  final slice = source.lookSlice;
+  final valueOf = source.lookValues(scene);
+  final peek = SceneLook.read(slice, valueOf, scene: scene);
+  return LookFrame(
+    slice,
+    valueOf,
+    versionOf: (agent) => source.lookVersion(agent, scene),
+    sceneName: scene,
+    probes: peek.probeFile == null
+        ? null
+        : ProbeSet.load(slice.root, peek.probeFile!),
+  );
+}
+
 class LookFrame {
   LookFrame(
     this.slice,

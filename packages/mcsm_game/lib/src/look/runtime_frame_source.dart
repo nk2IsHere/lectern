@@ -17,7 +17,12 @@ part 'runtime_frame_rows.dart';
 /// the player's replica (the realtime player) read alike, so what the
 /// player draws is what the checks compare with the oracle.
 class RuntimeFrameSource
-    implements FrameSource, UiViews, ParticleSource, EnlightenSource {
+    implements
+        FrameSource,
+        UiViews,
+        ParticleSource,
+        EnlightenSource,
+        LookSource {
   RuntimeFrameSource(
     this.runtime, {
     required this.cameraView,
@@ -34,6 +39,30 @@ class RuntimeFrameSource
     this.dustersOf,
   });
   final Runtime runtime;
+
+  @override
+  SliceIndex get lookSlice => runtime.slice;
+
+  // alloc-cold: a scene's first look.
+  @override
+  ValueOf lookValues(String? scene) {
+    final slice = runtime.slice;
+    return (agent, key) {
+      final e = scene == null ? null : slice.agent(agent, scene: scene);
+      return runtime.properties(agent, entry: e)[key] ??
+          (e == null
+              ? slice.agentValue(agent, key)
+              : slice.agentValueOf(e, key));
+    };
+  }
+
+  @override
+  int lookVersion(String agent, String? scene) => runtime
+      .agentSet(
+        agent,
+        entry: scene == null ? null : runtime.slice.agent(agent, scene: scene),
+      )
+      .deepVersion;
 
   /// The shown scene's Enlighten maps this frame (the session's
   /// EnlightenUpdate.maps headless, the draw answers' in the player).
