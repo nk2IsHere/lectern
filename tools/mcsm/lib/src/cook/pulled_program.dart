@@ -606,6 +606,12 @@ const pulledCullGroup = 64;
 /// (`RawPulledArgs`: vertex count, instance count, first vertex, first
 /// instance per bucket, the counts zeroed by the CPU each frame). Culling
 /// only drops what draws no pixels, so the picture doesn't depend on it.
+/// In a bucket that keeps the plan's order an instance's clusters go at its
+/// `clusterBase` instead, so they draw in the same order every frame (the
+/// appends' order is the GPU's, which moved silhouette pixels from run to
+/// run where the depth test lets the last draw win a tie); a dropped one
+/// there fills its place with clusters past its last index, which draw
+/// nothing (the vertex stage clamps to that index).
 String pulledCullShader() =>
     '''
 #version 460 core
@@ -629,6 +635,8 @@ void main() {
   if (i >= cull.counts.x) return;
   InstanceRow inst = loadInstanceRow(i);
   vec4 s = inst.sphere;
+  bool ordered = inst.clusterBase != 0xffffffffu;
+  bool kept = true;
   if (s.w >= 0.0) {
     ObjectRow obj = loadObjectRow(inst.object);
     vec4 r0 = obj.sWorldMatrix[0], r1 = obj.sWorldMatrix[1], r2 = obj.sWorldMatrix[2];
@@ -637,15 +645,18 @@ void main() {
     float radius = s.w * sqrt(dot(r0.xyz, r0.xyz) + dot(r1.xyz, r1.xyz) +
                               dot(r2.xyz, r2.xyz));
     for (int k = 0; k < 6; k++) {
-      if (dot(cull.planes[k].xyz, c) + cull.planes[k].w < -radius) return;
+      if (dot(cull.planes[k].xyz, c) + cull.planes[k].w < -radius) kept = false;
     }
   }
+  if (!kept && !ordered) return;
   uint n = (inst.indexCount + ${clusterIndices - 1}u) / ${clusterIndices}u;
   uint at = atomicAdd(pulledArgs.d[inst.bucket * 4u + 1u], n);
-  uint base = pulledBuckets.d[inst.bucket] + at;
+  uint base = pulledBuckets.d[inst.bucket] + (ordered ? inst.clusterBase : at);
+  // Past the last index: a dropped instance's place in an ordered range.
+  uint past = kept ? 0u : n;
   for (uint k = 0u; k < n; k++) {
     pulledClusters.d[(base + k) * 2u] = i;
-    pulledClusters.d[(base + k) * 2u + 1u] = k;
+    pulledClusters.d[(base + k) * 2u + 1u] = k + past;
   }
 }
 ''';
