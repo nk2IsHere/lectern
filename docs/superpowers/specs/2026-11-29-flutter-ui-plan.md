@@ -21,9 +21,9 @@ calls and the screens' list. No shipped code changes.
 - A mod's Lua module loading the shipped module and replacing only its presentation functions.
 - `PrismUI` in Dart on the sim isolate, the UI model with its snapshot codec, its transport to the UI isolate in the
   frame's message, and UI input as route events.
-- The Flutter UI package with the S2 theme from the mod's assets, and its composition over the 3D view.
-- Proof: one module moved end to end (S2's `Notification`): the mod's `Notification.lua` over the shipped one, its screen, a route that
-  shows notifications replayed with the same logic events, a snapshot restore in the middle of one.
+- The Flutter UI package with the S2 theme from the S2 season's assets, and its composition over the 3D view.
+- Proof: one module moved end to end (S2's `Notification`): the mod's `Notification.lua` over the shipped one, its
+  screen, a route that shows notifications replayed with the same logic events, a snapshot restore in the middle of one.
 
 ## U2, the main menu, saves and settings
 
