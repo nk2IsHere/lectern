@@ -4,6 +4,8 @@
 // the shadow when its sources change.
 import 'dart:io';
 
+import 'workspace.dart';
+
 Future<void> main(List<String> args) async {
   final out = [
     for (final a in args)
@@ -13,9 +15,9 @@ Future<void> main(List<String> args) async {
     stderr.writeln('usage: build_shadow.dart --out=<folder>');
     exit(2);
   }
-  final shadow = Directory(
-    '${File(Platform.script.toFilePath()).parent.parent.parent.path}/mcsm_shadow',
-  );
+  final apps = File(Platform.script.toFilePath()).parent.parent.parent.path;
+  await resolveWorkspace(Directory(apps).parent.path);
+  final shadow = Directory('$apps/mcsm_shadow');
   final p = await Process.start(
     Platform.resolvedExecutable,
     ['build', 'cli', '-t', 'bin/snapshot_shadow.dart', '-o', out],

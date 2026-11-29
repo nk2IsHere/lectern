@@ -4,6 +4,8 @@
 // `game` runs the kernel file: dart starts it without compiling the tool.
 import 'dart:io';
 
+import 'workspace.dart';
+
 Future<void> main(List<String> args) async {
   final out = [
     for (final a in args)
@@ -17,6 +19,7 @@ Future<void> main(List<String> args) async {
   final repo = File(
     Platform.script.toFilePath(),
   ).parent.parent.parent.parent.path;
+  await resolveWorkspace(repo);
   final p = await Process.start(Platform.resolvedExecutable, [
     'compile',
     'kernel',

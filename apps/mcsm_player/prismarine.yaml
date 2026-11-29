@@ -13,14 +13,14 @@ assets:
   shadow:
     run: [dart, tool/build_shadow.dart, '--out={out}']
     out: build/snapshot-shadow
-    inputs: [tool/build_shadow.dart, ../mcsm_shadow, ../../packages, ../../pubspec.lock]
+    inputs: [tool/build_shadow.dart, tool/workspace.dart, ../mcsm_shadow, ../../packages, ../../pubspec.lock]
     exists: [bundle/bin/snapshot_shadow]
   # mcsm, the tool that makes the game folder, compiled once per change of
   # its sources (a kernel file: dart starts it in a fraction of a second).
   mcsm:
     run: [dart, tool/build_mcsm.dart, '--out={out}']
     out: build/mcsm-tool
-    inputs: [tool/build_mcsm.dart, ../../tools/mcsm/bin, ../../tools/mcsm/lib, ../../packages/fmod_bank/lib,
+    inputs: [tool/build_mcsm.dart, tool/workspace.dart, ../../tools/mcsm/bin, ../../tools/mcsm/lib, ../../packages/fmod_bank/lib,
       ../../packages/mcsm_chore/lib, ../../packages/mcsm_convert/lib, ../../packages/mcsm_flow/lib,
       ../../packages/mcsm_look/lib, ../../packages/mcsm_math/lib, ../../packages/mcsm_particles/lib,
       ../../packages/mcsm_paths/lib, ../../packages/telltale/lib, ../../pubspec.lock]
