@@ -425,7 +425,8 @@ class GameSession implements SceneHooks {
 
   /// [ChoreEngine.mixesFirst] under [EngineRules.skeletonsMixWhenDrawn]:
   /// a skeleton of the scene the view test looks at mixes at its first use
-  /// in the frame only when it drew last frame, and not in a frame
+  /// in the frame only when an agent drawn last frame draws with it (its
+  /// own or a sharer, [DrawnAgents.skeletonDrawnLast]), and not in a frame
   /// RenderDelay holds, whose render step (the mix) Minecraft2.exe skips
   /// (formats/s2/frame.md "Held frames"); any other agent's mixes.
   bool skeletonMixesFirst(String agent) {
@@ -433,7 +434,7 @@ class GameSession implements SceneHooks {
     if (drawn == null) return true;
     final a = scenes.findAgent(agent);
     if (a == null || a.scene.name != scenes.bottomScene?.name) return true;
-    return !render.held && drawn.drawnLast(agent);
+    return !render.held && drawn.skeletonDrawnLast(agent);
   }
 
   /// [ChoreEngine.attachedParent] with [EngineRules.skeletonsMixWhenDrawn]:

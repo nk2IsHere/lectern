@@ -532,6 +532,14 @@ class RuntimeFrameSource
     return _agents = list;
   }
 
+  /// The agent whose skeleton skins [a]'s meshes when that is another
+  /// agent (`Render Share Skeleton With Agent`, [_update]); null when [a]
+  /// draws with its own skeleton or has none. [a] is one of [agents].
+  String? skeletonSharedFrom(SceneAgent a) =>
+      a is _LiveAgent && a._skeleton != null && a._posed != a.name
+      ? a._posed
+      : null;
+
   /// Whether [list] holds [entries]' agents in order (the last frame's list
   /// is this frame's while the scene's entries hold).
   bool _sameAgents(List<SceneAgent> list, List<SliceAgent> entries) {

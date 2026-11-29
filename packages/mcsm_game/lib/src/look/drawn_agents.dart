@@ -59,6 +59,22 @@ class DrawnAgents {
   KeptSet<String> _other = KeptSet<String>();
   final mixed = KeptSet<String>();
 
+  /// The agents (lower-cased) whose skeletons [inView]'s agents draw with:
+  /// each one's own, or the one it shares by `Render Share Skeleton With
+  /// Agent`. A drawn sharer mixes its source's skeleton, an off-screen
+  /// source included: in Minecraft2.exe the recap's crowd extra
+  /// BeaconPerson24 moves with BeaconPerson12's handshake while
+  /// BeaconPerson12 is out of view (formats/s2/frame.md "Skeletons mix only
+  /// for drawn agents"). Kept sets in turn, as [inView]'s; derived from
+  /// [inView], so a snapshot does not carry them.
+  // alloc: once per session, kept from frame to frame
+  KeptSet<String> _skeletons = KeptSet<String>();
+  // alloc: once per session, kept from frame to frame
+  KeptSet<String> _otherSkeletons = KeptSet<String>();
+
+  /// [_skeletons] must be made again from [inView] (after [snapRead]).
+  bool _skeletonsStale = false;
+
   /// Names lower-cased, once each.
   final _lower = <String, String>{};
   String _low(String name) => _lower[name] ??= name.toLowerCase();
@@ -82,9 +98,20 @@ class DrawnAgents {
   /// Whether the renderer drew [agent] in the last render step (in view).
   bool drawnLast(String agent) => !ready || inView.contains(_low(agent));
 
-  /// [drawnLast] made once, for the render step's mix of held skeletons
-  /// (perf: a tear-off a frame).
+  /// [drawnLast] made once (perf: a tear-off a frame).
   late final bool Function(String agent) inViewNow = drawnLast;
+
+  /// Whether an agent the renderer drew in the last render step draws with
+  /// [agent]'s skeleton ([_skeletons]): its own or a sharer's.
+  bool skeletonDrawnLast(String agent) {
+    if (!ready) return true;
+    if (_skeletonsStale) _skeletonsFromInView();
+    return _skeletons.contains(_low(agent));
+  }
+
+  /// [skeletonDrawnLast] made once, for the render step's mix of held
+  /// skeletons (perf: a tear-off a frame).
+  late final bool Function(String agent) skeletonInViewNow = skeletonDrawnLast;
 
   /// The render step's view test: every shown agent whose render object's
   /// box, the union of its meshes' stored boxes, reaches into the camera's
@@ -96,6 +123,8 @@ class DrawnAgents {
     if (_scene case final s?) _source.scene = s();
     final cam = _source.camera;
     final now = _other..clear();
+    final skeletons = _otherSkeletons..clear();
+    if (_skeletonsStale) _skeletonsFromInView();
     final agents = _source.agents;
     _byName.clear();
     for (var i = 0; i < agents.length; i++) {
@@ -106,7 +135,10 @@ class DrawnAgents {
       for (var i = 0; i < agents.length; i++) {
         final a = agents[i];
         if (!a.visible || a.meshes.isEmpty || _hidden(a.name)) continue;
-        if (_agentInView(a, planes)) now.add(_low(a.name));
+        if (_agentInView(a, planes)) {
+          now.add(_low(a.name));
+          _addSkeletons(skeletons, a);
+        }
       }
     }
     // The first pass mixes what drew last frame, the second what this
@@ -114,8 +146,10 @@ class DrawnAgents {
     // drawn agents").
     mixed
       ..clear()
-      ..addAll(now)
-      ..addAll(inView);
+      ..addAll(skeletons)
+      ..addAll(_skeletons);
+    _otherSkeletons = _skeletons;
+    _skeletons = skeletons;
     _other = inView;
     inView = now;
     ready = true;
@@ -128,6 +162,26 @@ class DrawnAgents {
   void skip() {
     mixed.clear();
     ready = true;
+  }
+
+  /// Adds the skeletons [a] draws with to [into]: its own, and the one it
+  /// shares when it names another agent's.
+  void _addSkeletons(KeptSet<String> into, SceneAgent a) {
+    into.add(_low(a.name));
+    if (_source.skeletonSharedFrom(a) case final s?) into.add(_low(s));
+  }
+
+  // alloc-cold: once after a snapshot's restore.
+  /// [_skeletons] made again from [inView] and the agents as they are now.
+  void _skeletonsFromInView() {
+    _skeletonsStale = false;
+    _skeletons.clear();
+    if (_scene case final s?) _source.scene = s();
+    final agents = _source.agents;
+    for (var i = 0; i < agents.length; i++) {
+      final a = agents[i];
+      if (inView.contains(_low(a.name))) _addSkeletons(_skeletons, a);
+    }
   }
 
   /// The shown scene's agents by name at the last render step.
@@ -315,6 +369,7 @@ class DrawnAgents {
     mixed
       ..clear()
       ..addAll(r.list(r.str));
+    _skeletonsStale = true;
   }
 }
 

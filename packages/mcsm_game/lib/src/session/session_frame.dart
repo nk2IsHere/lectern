@@ -289,7 +289,7 @@ extension GameSessionFrame on GameSession {
       drawnAgents?.skip();
     } else if (drawnAgents case final drawn?) {
       drawn.update();
-      runtime.mixHeldPoses(drawn.inViewNow);
+      runtime.mixHeldPoses(drawn.skeletonInViewNow);
       final mixed = runtime.engine.heldMixed;
       for (var i = 0; i < mixed.length; i++) {
         scenes.findAgent(mixed[i])?.footsteps?.repend();
