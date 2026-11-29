@@ -7,8 +7,10 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 
 /// Where a mesh's editable form is: a GLB and, for a rig's GLB (several
 /// meshes and a skin), the glTF mesh's name; null takes the GLB's own
-/// editable mesh.
-typedef MeshSource = ({String path, String? mesh});
+/// editable mesh. [name] is the GLB as the scene asks for it (its stem, or
+/// `rigs/<rig>`), which S1's primitives are named by: on a volume that keeps
+/// case [path] can spell it otherwise (slice files' case lookup).
+typedef MeshSource = ({String path, String? mesh, String name});
 
 /// Concatenates the batches of [meshes] (by stem) into one pool per vertex
 /// layout (skinned meshes, with joints and weights, land in pools of their
@@ -48,19 +50,16 @@ typedef MeshSource = ({String path, String? mesh});
     final prims = (mesh['primitives']! as List).cast<Map<String, Object?>>();
     if (fscene) {
       // Named as S1's builder names its primitives (look_glb.dart): the
-      // GLB's stem, or `rigs/<rig>`, then `#k` over every primitive of the
-      // GLB in mesh order; one batch each over its whole index list.
+      // GLB's name ([MeshSource.name]), then `#k` over every primitive of
+      // the GLB in mesh order; one batch each over its whole index list.
       final doc = GltfDocument(j, [glb.bin]);
-      final file = src.path.split('/').last;
-      final glbStem = file.substring(0, file.length - 4);
       var k = 0;
       for (final m in (j['meshes'] as List?) ?? const []) {
         if (identical(m, mesh)) break;
         k += ((m as Map)['primitives']! as List).length;
       }
       for (final p in prims) {
-        final name = src.mesh == null ? glbStem : 'rigs/$glbStem';
-        batches['$name#${k++}'] = [
+        batches['${src.name}#${k++}'] = [
           _addFscene(pools, fsceneVertices(doc, p), p),
         ];
       }

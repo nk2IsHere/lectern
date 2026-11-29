@@ -128,7 +128,13 @@ bool cookFresh(String slice, String out) {
     final rel = rig ?? 'meshes/$stem.glb';
     final p = sliceFile(slice, rel);
     if (!File(p).existsSync()) continue;
-    meshes[stem] = (path: p, mesh: rig == null ? null : '$stem.d3dmesh');
+    meshes[stem] = (
+      path: p,
+      mesh: rig == null ? null : '$stem.d3dmesh',
+      name: rel.startsWith('meshes/')
+          ? stem
+          : rel.substring(0, rel.length - '.glb'.length),
+    );
     if (!inputs.containsKey(rel)) {
       inputs[rel] = _hash(p);
       textures.addAll(meshTextureStems(p, materials: fsceneFrame));

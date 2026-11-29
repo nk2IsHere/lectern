@@ -57,8 +57,8 @@ void main() {
     final skipped = <String>[];
     final r = cookGeometry(
       {
-        'a': (path: '${dir.path}/a.glb', mesh: null),
-        'b': (path: '${dir.path}/b.glb', mesh: null),
+        'a': (path: '${dir.path}/a.glb', mesh: null, name: 'a'),
+        'b': (path: '${dir.path}/b.glb', mesh: null, name: 'b'),
       },
       dir.path,
       skipped,
@@ -90,7 +90,7 @@ void main() {
       '${dir.path}/a.glb',
     ).writeAsBytesSync(_mesh([0, 0, 1, 1, 0, 1, 0, 1, 1]));
     final r = cookGeometry(
-      {'a': (path: '${dir.path}/a.glb', mesh: null)},
+      {'a': (path: '${dir.path}/a.glb', mesh: null, name: 'a')},
       dir.path,
       [],
       fscene: true,
