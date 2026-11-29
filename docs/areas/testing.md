@@ -132,7 +132,9 @@ CI is paused, so the local gate on macOS is the only automatic check.
   on a loaded game once "2 - Completed Statue" is set, the loaded blocks raise "Free Build - Number of Blocks", its
   OnBlocksChanged finds the design matched and calls Build_OnComplete. SaveData's `agent or mBuildAgent` is then nil
   with no build open (the log prints an empty agent name before the error). Not compared with the exe. The recaps show
-  `cam_previouslyOn` at the origin for one drawn frame at each recap scene's switch (Ep202 at 16.2, 25.0 and 66.6 s).
+  `cam_previouslyOn` at the origin for one drawn frame at each recap scene's switch (Ep202 at 16.2, 25.0 and 66.6 s):
+  that camera is `adv_previouslyOn.scene`'s, the recap's hub between its segments, which has no mesh (none cooked
+  either), so the frame draws only the clear colour wherever its camera is.
 - The person autopilot (`--human --person`, with `--combat` for fights) walks along the walk boxes' path to a trigger or
   an agent and works along a wall it is held against. A walk ends when the path left stops falling for 8 s or the goal
   is off the walk boxes Jesse is on. A target off the boxes is passed over until Jesse is on other boxes. A dot, a beat,
