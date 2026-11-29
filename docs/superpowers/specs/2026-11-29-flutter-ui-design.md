@@ -77,7 +77,7 @@ new UI only shows it and takes the player's input.
 ### The Flutter UI
 
 - A package of widgets, the S2 theme (textures as nine-slices, fonts, sounds, focus and highlight states), screens for
-  each module, and the composition over the 3D view and its letterbox. It reads only the UI model and the mod's assets.
+  each module, and the composition over the 3D view and its letterbox. It reads only the UI model and the S2 season's UI assets.
 - Input: keyboard and mouse, pad with focus navigation, as the game's own controls (the reticle and walk input stay
   the sim's). A widget's input becomes an input event of the route, delivered at a tick boundary.
 - The main menu, the save screen and the settings are screens of the same UI. Before an episode is loaded the menu runs
