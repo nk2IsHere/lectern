@@ -611,8 +611,9 @@ class LookPasses extends PassSet {
     final prepass = shadows.any((p) => p.name == 'occlusion');
     // The alpha list sorted as both seasons' render lists are
     // (msvc_sort.dart, as S2's mesh_order.dart sorts): equal keys end in the
-    // order MSVC's std::sort leaves them. [EXE 0x67a990] [INF GameApp.exe's
-    // STL sorts as Minecraft2.exe's]
+    // order MSVC's std::sort leaves them (formats/telltale/visual/
+    // materials.md "Alpha draw order within a mesh"). [INF GameApp.exe's STL
+    // sorts as Minecraft2.exe's]
     msvcSort(translucent, _alphaLess);
     final main = _pass(
       label,
