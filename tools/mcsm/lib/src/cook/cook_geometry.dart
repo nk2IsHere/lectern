@@ -49,19 +49,28 @@ typedef MeshSource = ({String path, String? mesh, String name});
     }
     final prims = (mesh['primitives']! as List).cast<Map<String, Object?>>();
     if (fscene) {
-      // Named as S1's builder names its primitives (look_glb.dart): the
-      // GLB's name ([MeshSource.name]), then `#k` over every primitive of
-      // the GLB in mesh order; one batch each over its whole index list.
+      // Named as S1's builder names its primitives (look_glb.dart,
+      // skin_once.dart): the GLB's name ([MeshSource.name]), then `#k` over
+      // every primitive of the GLB in mesh order; one batch each over its
+      // whole index list. Without a named mesh every mesh of the GLB is
+      // cooked: some hold two of one name (ui_action_arrowCurved's #2 and
+      // #3 are its second's), and a draw of a later one found no batch.
       final doc = GltfDocument(j, [glb.bin]);
       var k = 0;
       for (final m in (j['meshes'] as List?) ?? const []) {
-        if (identical(m, mesh)) break;
-        k += ((m as Map)['primitives']! as List).length;
-      }
-      for (final p in prims) {
-        batches['${src.name}#${k++}'] = [
-          _addFscene(pools, fsceneVertices(doc, p), p),
-        ];
+        final ps = ((m as Map)['primitives']! as List)
+            .cast<Map<String, Object?>>();
+        final name = m['name'] as String? ?? '';
+        final take = src.mesh == null
+            ? !name.endsWith(' streams')
+            : name == src.mesh;
+        for (final p in ps) {
+          final at = k++;
+          if (!take) continue;
+          batches['${src.name}#$at'] = [
+            _addFscene(pools, fsceneVertices(doc, p), p),
+          ];
+        }
       }
       continue;
     }
