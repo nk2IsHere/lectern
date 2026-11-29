@@ -57,6 +57,7 @@ Each line is the frame's input, applied before that frame's tick.
 | `pad` | the pad state (below) | once the host has reported a pad |
 | `events` | the input events the host posted before this frame (below) | when any |
 | `host` | the host's changes to the game since the last frame (below) | when any |
+| `ui` | the UI widgets' input before this frame, each `[screen, item, action, value?]` (`UiEvent`), delivered at the frame's input step | when any |
 | `probe` | the probe's calls before this frame (below) | probe routes only |
 
 - A replay sets focus, god mode, `godNoMash`, cursor and keys from each line (absent means off or none).

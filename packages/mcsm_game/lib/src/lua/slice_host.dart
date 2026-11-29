@@ -1,6 +1,8 @@
 // The Lua host over a slice: script resources from `scripts/` as the slice
 // sees it (an edited `<name>.lua` wins over the shipped `<name>.luac`),
-// output to the log.
+// output to the log. A mod's script of a shipped script's name does not
+// replace it: it is that script's mod file, which runs after it
+// ([modFileOf]).
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -27,11 +29,47 @@ class SliceLuaHost implements LuaHost {
   Map<String, File>? _files;
   final _clock = Stopwatch()..start();
 
-  /// Lower-cased file name → file (resource names are case-insensitive).
-  Map<String, File> get _index => _files ??= {
-    for (final f in sliceListing(_slice, 'scripts').whereType<File>())
-      f.uri.pathSegments.last.toLowerCase(): f,
-  };
+  /// Lower-cased file name → file (resource names are case-insensitive):
+  /// the shipped scripts, and a mod's scripts of other names.
+  Map<String, File> get _index => _files ?? _split().$1;
+
+  /// The mods' scripts of shipped scripts' names, by the lower-cased name
+  /// without its extension.
+  Map<String, File> get _modFiles => _mods ?? _split().$2;
+  Map<String, File>? _mods;
+
+  (Map<String, File>, Map<String, File>) _split() {
+    final shipped = {
+      for (final f in sliceListing(
+        _slice,
+        'scripts',
+        mods: false,
+      ).whereType<File>())
+        f.uri.pathSegments.last.toLowerCase(): f,
+    };
+    final stems = {for (final n in shipped.keys) _stem(n)};
+    final mods = <String, File>{};
+    for (final f in sliceListing(_slice, 'scripts').whereType<File>()) {
+      final n = f.uri.pathSegments.last.toLowerCase();
+      if (shipped.containsKey(n) && shipped[n]!.path == f.path) continue;
+      stems.contains(_stem(n)) ? mods[_stem(n)] = f : shipped[n] = f;
+    }
+    _mods = mods;
+    return (_files = shipped, mods);
+  }
+
+  static String _stem(String n) {
+    final dot = n.lastIndexOf('.');
+    return dot < 0 ? n : n.substring(0, dot);
+  }
+
+  /// The mod file of the script [name] (`scripts/<Module>.lua` of a mod on
+  /// top): its path and bytes, or null.
+  (String, Uint8List)? modFileOf(String name) {
+    final n = name.replaceAll('\\', '/').split('/').last.toLowerCase();
+    final f = _modFiles[_stem(n)];
+    return f == null ? null : (f.path, f.readAsBytesSync());
+  }
 
   @override
   Uint8List? readResource(String name) {

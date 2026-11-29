@@ -86,6 +86,16 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 - A new game of episode n runs the menu's steps (GenerateChoices, Menu_StartEpisode) with `--choices=random|A|B|save`; A and B are the shipped `generatedLog10<i>A/B` logs carried in the slice.
 - Saves store agents' runtime Location Info and Continue restores it as the exe does, so a save written before a fix can carry the old state; check the owner's saves when a fix changes saved state.
 
+### The UI mod and PrismUI
+
+- A session whose stack holds a mod with scripts (the repository's `mods/ui/`, [pipeline](pipeline.md) "The game folder") has a `PrismUiState` and binds PrismUI ([Flutter UI design](../superpowers/specs/2026-11-29-flutter-ui-design.md), its table of calls and its steps for moving a module); every other session is as before, S1's treehouse and D1 included.
+- A mod's `scripts/<Module>.lua` of a shipped script's name is that script's module file (`SliceLuaHost.modFileOf`): the shipped bytecode loads and runs, then the module file runs once per Lua state, from `require` (a wrapper with the same place in `_G`) or `RunScriptFile`, with the PrismUI table as its argument. A mod's script of a new name is an ordinary script.
+- PrismUI's objects and a module file's objects take Lua ids from 2^48 on (`PrismUiState.apart`), so the game's objects keep the ids they have without the mod and `pairs` over object-keyed tables keeps its order. A module file's functions that the game calls later make no Lua object.
+- The `ui_*` scenes stay loaded and ticking; the model reads them through bindings after each tick (`PrismUiState.update`, read only: it makes no view or set), and `PrismUI.Replace` names the scenes the renderer leaves out.
+- UI input (`GameSession.postUi`) waits for the next tick's input step, after the input maps' dispatch, and starts the screen's `OnInput` function on a new script thread; the route records it under `ui`.
+- A new Lua state (LoadScript) starts with an empty model, no bindings and no module files run.
+- S2's `Notification` is the first module moved: `mods/ui/s2/scripts/Notification.lua` replaces `ui_notification.scene` and binds the screen `notification` to the scene's text agent (its text, visibility, alpha, text alpha and text offset) and move icon; the shipped module keeps every rule.
+
 ### Snapshots
 
 - A snapshot is the sim's whole state between two frames: every stateful class has a codec (`snapWrite`/`snapRead` or its package's `src/snapshot.dart`) on `prismarine_snap`.
@@ -94,6 +104,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 - A real-time run's snapshots come from `apps/mcsm_shadow`, a separate process replaying the recording (prismarine_replay's `shadowMain` with `GameReplay`); captures write in process.
 - A snapshot holds the recording build's state, so a fix whose effect starts earlier is verified with `--snapshots=off`.
 - God mode's Lua functions are the session's own: a snapshot holds only S1's, and a restored session loads the chunk again for S2's without taking object ids (a restore without them let Jesse's stamina run out in the owner's Ep205 snow golem fight, where the run's stayed full).
+- A session with a UI mod writes its UI state after the roots and sets the header's UI flag; a reader without the mod refuses such a body, and one with the mod refuses a body without it ([snapshot](../formats/port/snapshot.md)).
 - S2's own state (the style system's transitions, the scenes' agent priorities, running and free walk, Footsteps2's last pose, the bridge's commands held for the next sound frame and its emitter play list) follows S1's fields only in S2 sessions, so S1's snapshot bytes stay as they were; `test/s2_snapshot_data_test.dart` restores the treasure room mid-intro, at the choice and after the click.
 
 ### The sim isolate
@@ -116,6 +127,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 - After a change to the S2 profile, rerun its probe in the exe (`mcsm_lua/test/native/s2/probe.lua` through the S2 harness's `lua` command) and compare with `dart run tool/s2_probe.dart <dir> --oracle=<the exe's output>`.
 - `packages/mcsm_game/tool/episode_probe.dart` enters any scene or plays a new game headless; `census.dart` and `unbound_census.dart` list engine names called and unbound.
 - `route_check.dart`, `route_bench.dart --fingerprint` and `route_audio.dart` replay a route headless ([testing](testing.md)).
+- `ui_trace.dart <route> --slice=<episode of a game folder with the mod>` prints the UI model's changes along a route; `--snap-at=<s>` goes on from a snapshot taken and read at that time.
 - `snap_check.dart <route> --at=… --diff --then=300`, `snap_compare.dart` and `test/snapshot_data_test.dart` show missed snapshot state; bump `gameSnapshotVersion` when the format changes.
 - `route_bench --mirror=<n>` checks the replica against the game every n frames.
 

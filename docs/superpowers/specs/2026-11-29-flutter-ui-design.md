@@ -54,46 +54,93 @@ new UI only shows it and takes the player's input.
 
 ### The mod overlay
 
-- `mods/ui/` in the repository with its `metadata.yml` like every overlay (dependencies, provenance; the
-  one-game-folder spec). It holds only our own files: nothing extracted or converted from the installs goes into git
-  (CLAUDE.md).
-- The game folder names overlays that live elsewhere by path (a mod's entry in the game folder pointing to
-  `mods/ui/`), so the player and every tool stack enabled mods above the episode and its season, and a path in the mod
-  wins over both.
-- Its Lua keeps the game's code where it is: a module file of the mod (`scripts/<Module>.lua`, which the runtime loads
-  before the shipped `.luac` of that name) loads the shipped module and replaces only its presentation functions
-  (opening `ui_*` scenes, setting texts on agents, playing UI chores, reading UI agents' input) with calls of
-  `PrismUI`. The logic runs from the shipped bytecode unchanged.
+- `mods/ui/` in the repository with its `metadata.yml` like every overlay (`dependencies: [s1, s2]`, and `code:`, the
+  Dart files its Lua calls). It holds only our own files (`.lua`, `.yml`, `.md`): nothing extracted or converted from
+  the installs goes into git (CLAUDE.md). Its history is its git history; it has no `provenance:`.
+- The game folder points to it with a file `ui.yml` (`path: mods/ui`). A relative path is read against the
+  repository of the running code, so each checkout's player and tools read their own mod, the one that matches their
+  PrismUI. `enabled: false` in the pointer turns the mod off on that computer; a pointer whose folder is missing adds
+  nothing. `mcsm game mods` writes the pointers; `mcsm game update`, the player's `game` step, writes them only into a game folder it makes.
+- A mod applies on top of every stack that holds one of its dependencies, so a path in the mod wins over the episode
+  and its season. A folder of the mod named after an overlay (`mods/ui/s2/`) applies on top of that overlay alone,
+  before the mod's own files: S1 and S2 have modules of the same name (`Notification`, the menus), so a module file
+  goes in the folder of its season.
+- A module file (`scripts/<Module>.lua`, in a season's folder) does not replace the shipped script of its name: the
+  shipped bytecode loads and runs as before, then the module file runs once in that Lua state, through `require` or
+  `RunScriptFile`, with the PrismUI table as its argument (`local PrismUI = ...`). It wraps the module's global entry
+  points where a screen opens or closes and names what binds where. No decompiled game Lua is copied into the mod.
 - The S2 UI assets the widgets read (textures, fonts, sounds) are read from the S2 season overlay at run time, as the
   slicer converted them; the mod names them, it does not copy them.
-- `mcsm game` checks the mod (its provenance, staleness by its own code paths).
+- `mcsm game mods --check` checks each mod: its pointer, its dependencies, that it holds only our own files, that
+  each module file has its shipped script, and that no `code:` file changed after the mod's last commit (that change
+  asks for a look at the mod).
 
 ### Hidden UI scenes
 
-- The sim loads, ticks and snapshots the `ui_*` scenes as today; the renderer leaves them out of every frame.
+- The sim loads, ticks and snapshots the `ui_*` scenes as today; the renderer leaves out of every frame the scenes the
+  mod names with `PrismUI.Replace`.
 - The UI model reads what a screen shows from them through bindings: an item's text from a text agent, its
   visibility and alpha from an agent, a timer's progress from a chore controller. The mod's Lua wraps the global entry
   points to open and close screens and to name what binds where.
 - UI input becomes a route event that calls the same Lua global the shipped input map or button command calls, so the
   game's own handlers run.
-- The mod's Lua makes its objects when it loads and none per tick, so Lua object ids and `pairs` order over
-  object-keyed tables stay as the shipped game's.
+- The game's Lua state and its object ids stay as the shipped game's: PrismUI adds no global (`require` keeps its
+  place in `_G` with a new value), and PrismUI's objects and every object a module file makes while it loads take Lua
+  ids from a range of their own (from 2^48). A function of a module file that the game calls later makes no Lua object
+  at all: no table, closure or coroutine, only calls with the values it has. Object ids, and with them `pairs` order
+  over object-keyed tables, stay as without the mod, and the corpus does not move.
 
 ### PrismUI and the UI model
 
-- `PrismUI` is a small Lua API implemented in Dart on the sim isolate: open and close a screen, set its items and
-  texts, show a choice set with its timer, show a prompt, a notification, a QTE, a card. Screens and items are named
-  by the game's own names where the modules have them.
-- The UI model is plain data owned by the sim: what each screen shows this tick. It is part of the sim's state, so a
-  snapshot holds it and a restore brings the UI back exactly.
-- Each frame the sim hands the model's changes to the UI isolate, as it hands frame plans to the build isolate.
-- Texts come from the game's localised strings as today; times come from the sim's clock, so a timer drawn by Flutter
-  is the game's timer.
+- The UI model (`prismarine_ui`'s `UiModel`, plain data owned by the sim): screens by name, each open or closed with
+  items by name, each item with values under keys (nil, a bool, a number, a string), and the scenes the UI draws in
+  the renderer's place. A change is stamped with the game clock. The model, the bindings, the screens' input functions
+  and the mod's id counter are in the snapshot (`PrismUiState`, behind the snapshot header's UI flag), and a restore
+  sends the whole model again.
+- Each frame the sim reads the bindings into the model and sends its changes (`FrameSnapshot.ui`, the changed screens
+  whole) to the UI isolate's replica (`GameView.ui`) and to the build isolate's, as frame plans travel.
+- The calls of the PrismUI table, implemented in Dart on the sim isolate (`api/prism_ui.dart`); the module-specific
+  calls of U0's proposal (`Notify`, `Choices`, `Prompt`, `Card`, `Popup`, `Items`) are functions of the module files
+  over these:
+
+| call | effect |
+|---|---|
+| `Open(screen)`, `Close(screen)`, `IsOpen(screen)` | a screen's open flag; its items stay |
+| `Set(screen, item, key, value)`, `Get(screen, item, key)` | one value; nil removes it |
+| `Bind(screen, item, key, kind, source, prop, component)` | a value read after each tick: `"prop"` (agent `source`'s property `prop`, a vector's `component` 1 to 4), `"text"` (the text agent `source` shows), `"visible"` (agent `source`'s "Runtime: Visible"), `"progress"` (chore controller `source`'s time over its length) |
+| `Unbind(screen, item, key)` | drops a binding |
+| `Replace(scene)`, `Restore(scene)` | the renderer leaves the scene out while the UI draws it; it still runs |
+| `OnInput(screen, fn)` | `fn(item, action, value)` receives the screen's input on a new script thread at the input step of a tick |
+
+- Input: a widget posts a `UiEvent` (`[screen, item, action, value]`), the player sends it as a `UiOp`, the route
+  records it under `ui` in the frame's line, and the sim delivers it at the next tick's input step. A replaying route
+  gives its own events and drops the widgets'.
+- Texts come from the game's localised strings through the text agents; times come from the sim's clock, so a timer
+  drawn by Flutter is the game's timer.
+
+### Moving a module (U2 to U5)
+
+1. Find the module's screen, its entry points, the UI agents it shows and the chores that animate them in the U0
+   survey (`research/2026-11-29/ui/`: `functions-s2.md`, `layout-s2.md`).
+2. Write `mods/ui/<season>/scripts/<Module>.lua`: `local PrismUI = ...`; `PrismUI.Replace` for each `ui_*` scene the
+   screen draws; at load, the bindings for what the agents show; wraps of the global entry points that open, close or
+   set the screen, each calling the original first. Every table, closure and string the file needs is made at load.
+3. Input: `PrismUI.OnInput(screen, fn)` with a load-time function that calls the Lua global the shipped input map or
+   button command calls.
+4. Add the screen to `uiScreens` in `packages/mcsm_ui` and draw it from `UiScreenContext` (its values, the S2
+   pictures by texture name, `UiUnits` for the scenes' places). A screen that takes the pointer handles its own hits;
+   the rest of the layer ignores the pointer.
+5. Check: `packages/mcsm_game/tool/ui_trace.dart <route> --slice=<a game folder with the mod>` prints the model's
+   changes along a route (`--snap-at=<s>` restores a snapshot on the way); the route's fingerprint
+   (`route_bench --fingerprint`) with and without the mod is the same bytes; the screen beside the shipped scene's
+   frame.
 
 ### The Flutter UI
 
-- A package of widgets, the S2 theme (textures as nine-slices, fonts, sounds, focus and highlight states), screens for
-  each module, and the composition over the 3D view and its letterbox. It reads only the UI model and the S2 season's UI assets.
+- A package of widgets (`packages/mcsm_ui`), the S2 theme (textures as nine-slices, fonts, sounds, focus and highlight
+  states), screens for each module, and the composition over the 3D view and its letterbox: `UiLayer`, a layer of the
+  player's stack over the 3D view, lays each open screen out in the game's screen. It reads only the UI model and the
+  S2 season's UI assets.
 - Input: keyboard and mouse, pad with focus navigation, as the game's own controls (the reticle and walk input stay
   the sim's). A widget's input becomes an input event of the route, delivered at a tick boundary.
 - The main menu, the save screen and the settings are screens of the same UI. Before an episode is loaded the menu runs

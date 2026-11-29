@@ -26,6 +26,7 @@ import '../scenes/resource_sets.dart';
 import '../scenes/scenes.dart';
 import '../session/session.dart';
 import '../session/session_flow_host.dart';
+import '../ui/prism_ui_state.dart';
 import '../ui/style.dart';
 import '../ui/subtitles.dart';
 import '../ui/text2.dart';
@@ -54,6 +55,10 @@ const realTimeLogLines = EventLog.realTimeTypes;
   return (log.base + log.lines.length, kept);
 }
 
+/// The header flag of a snapshot taken with a UI mod: its UI state follows
+/// the known objects of a session without one.
+const _uiFlag = 4;
+
 /// The format version of a snapshot body.
 const gameSnapshotVersion = 15;
 
@@ -75,6 +80,7 @@ SnapRegistry gameSnapRegistry({void Function(SnapRegistry reg)? extra}) {
   registerFlowSnap(reg);
   registerFlowHostSnap(reg);
   registerStyleSnap(reg);
+  registerPrismUiSnap(reg);
   _registerGame(reg);
   // A scene set's value that is its manifest entry's own (the same object
   // as the entry's json holds): named by the entry and key.
@@ -135,6 +141,7 @@ List<Object> _known(GameSession g, List<Object> extras) => [
   g.rng,
   g.engineRng,
   g.controls.padPoll,
+  if (g.prismUi case final ui?) ...[ui, ui.model],
   ...extras,
 ];
 
@@ -223,7 +230,7 @@ extension GameSessionSnapshots on GameSession {
     final current = _luaState(lua);
     w
       ..uint(gameSnapshotVersion)
-      ..int_(current.flags)
+      ..int_(current.flags | (prismUi != null ? _uiFlag : 0))
       ..int_(_bootSignature(current.boot));
     final known = _known(this, extras);
     for (final o in known) {
@@ -290,6 +297,14 @@ extension GameSessionSnapshots on GameSession {
       );
     }
     final flags = r.int_();
+    if ((flags & _uiFlag != 0) != (prismUi != null)) {
+      throw SnapError(
+        flags & _uiFlag != 0
+            ? 'the snapshot holds the UI mod, which this game folder lacks'
+            : 'the snapshot was taken without the UI mod, which this game '
+                  'folder has',
+      );
+    }
     lua = _luaFor(this, flags);
     if (_bootSignature(_luaState(lua).boot) != r.int_()) {
       throw SnapError('this build makes the Lua state differently');

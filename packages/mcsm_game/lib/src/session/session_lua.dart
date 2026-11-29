@@ -86,6 +86,7 @@ class LuaContext {
     bindOverlayApi(this);
     bindCursorApi(this);
     bindPlatformApi(this);
+    bindPrismUiApi(this);
     // ScriptManager_Init's five init chunks (see formats/telltale/
     // engine-api/frame.md, "Boot and resets").
     for (final chunk in _initChunks) {
@@ -134,6 +135,9 @@ class LuaContext {
   }
 
   final GameSession session;
+
+  /// The PrismUI table that a UI mod's files get; null without a UI mod.
+  LuaTable? prismUiTable;
   late final LuaVm vm;
   late final ScriptManager sm;
   late final LuaObjects objects;
@@ -389,6 +393,7 @@ class LuaContext {
     // LoadGame runs it again (see formats/telltale/engine-api/saves.md,
     // "What a save holds").
     if (ok) session.currentScript = name;
+    if (prismUiTable case final t?) runModFile(this, null, t, name);
     final setup = vm.globals.get('OnSetupAgent');
     if (setup is LuaFunction) agentSetupCallbacks.add(setup);
     final strict = vm.globals.get('ttSetErrorOnGlobalCreation');

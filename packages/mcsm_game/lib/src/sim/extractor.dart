@@ -464,6 +464,7 @@ class FrameExtractor {
       logTail: tail,
       phases: phases,
       timings: timings,
+      ui: (game.prismUi?..update(game))?.model.takeDelta(),
     );
   }
 
@@ -567,6 +568,8 @@ Map<String, bool> applyInput(GameSession game, Iterable<InputOp> ops) {
         game.hostRenderQuality(value);
       case PrefOp(:final key, :final value):
         game.hostPref(key, value);
+      case UiOp(:final event):
+        game.postUi(event);
       case FlagOp(:final name, :final value):
         if (name == 'godMode') {
           game.godMode = value;

@@ -5,6 +5,8 @@ part of 'session.dart';
 extension _GameSessionWiring on GameSession {
   void _wire(String slicePath, bool preload) {
     luaHost = SliceLuaHost(slicePath, log: log, time: time, clock: () => clock);
+    // The UI mod's state, before the first Lua state binds PrismUI to it.
+    if (PrismUiState.wanted(slicePath)) prismUi = PrismUiState();
     engineNames = slice.engineApi;
     runtime = Runtime(slice, nodes: _SessionNodes(this))
       ..camera.logChanges = false;

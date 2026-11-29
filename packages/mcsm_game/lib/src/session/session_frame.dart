@@ -96,6 +96,7 @@ extension GameSessionFrame on GameSession {
     // Past the boot frames, a synchronous load is a hitch (a frame waited).
     if (frame == 3) slice.warm = true;
     clock = f32(clock + dt);
+    prismUi?.model.clock = clock;
     if (dt > 0) {
       _frameTimes.add(dt);
       if (_frameTimes.length > 64) _frameTimes.removeAt(0);
@@ -126,6 +127,7 @@ extension GameSessionFrame on GameSession {
     if (godMode || _godWasOn) _applyGodMode();
     _step('input');
     dispatchInput(this);
+    deliverUiEvents(this);
     _step('flush2');
     flush();
     _step('scenes');

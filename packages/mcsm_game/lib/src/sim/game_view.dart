@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:mcsm_look/mcsm_look.dart'
     show EnlightenDusterRequest, EnlightenMap, FinalAntiAliasing, ScreenQuad;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:prismarine_ui/prismarine_ui.dart' show UiReplica;
 
 import '../session/session.dart' show CursorLook, TextureOverrides;
 import '../ui/overlay.dart';
@@ -29,6 +30,9 @@ final class ViewAgent {
 
 /// What the player reads of the game: [apply] each frame's snapshot.
 class GameView {
+  /// The UI model as the game's UI mod sets it (empty without one).
+  final ui = UiReplica();
+
   /// The agents' states as the player reads them: one per agent with a
   /// chore state, in the sim's order, with a mover mark while a chore moves
   /// it (no poses: they come with the world's delta). Made again only when
@@ -117,6 +121,33 @@ class GameView {
   /// The active scenes in order.
   List<SceneFrame> active = const [];
 
+  /// [active] as the renderer draws them: a scene that the UI draws in its
+  /// place ([UiReplica.replaced]) is hidden.
+  List<SceneFrame> drawn = const [];
+
+  void _setDrawn() {
+    final replaced = ui.replaced;
+    if (replaced.isEmpty || !active.any((s) => _taken(s, replaced))) {
+      drawn = active;
+      return;
+    }
+    // alloc: only when the scenes or the replaced ones change
+    drawn = [
+      for (final s in active)
+        _taken(s, replaced)
+            ? SceneFrame(
+                s.name,
+                hidden: true,
+                renderPriority: s.renderPriority,
+                runtimeAgents: s.runtimeAgents,
+              )
+            : s,
+    ];
+  }
+
+  static bool _taken(SceneFrame s, Set<String> replaced) =>
+      !s.hidden && replaced.contains(s.name.toLowerCase());
+
   /// The last draw frame's answers: the shown scene's camera view and
   /// hidden flag, the drawn UI scenes' camera views (by lower-cased file).
   CameraView? shownCamera;
@@ -161,6 +192,8 @@ class GameView {
   /// Brings the replica to [f]'s frame.
   void apply(FrameSnapshot f) {
     onApply?.call(f);
+    final replacedBefore = ui.replaced.length;
+    if (f.ui case final delta?) ui.apply(delta);
     for (final (name, json) in f.runtimeEntries) {
       slice.addRuntimeAgent(name, json);
     }
@@ -212,6 +245,10 @@ class GameView {
     renderQualityPref = f.renderQualityPref;
     antiAliasing = f.antiAliasing;
     if (f.scenes case final scenes?) active = scenes;
+    if (f.scenes != null ||
+        f.ui != null && (replacedBefore != 0 || ui.replaced.isNotEmpty)) {
+      _setDrawn();
+    }
     propertyAgents.addAll(f.propertyAgents);
     visibilityChanged.addAll(f.visibilityChanged);
     preloadRequests.addAll(f.preloadRequests);

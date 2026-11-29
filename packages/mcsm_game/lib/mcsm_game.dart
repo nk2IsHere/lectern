@@ -62,6 +62,7 @@ export 'src/sim/packed_pose.dart';
 export 'src/sim/plan_blocks.dart';
 export 'src/sim/pose_store.dart';
 export 'src/ui/overlay.dart';
+export 'src/ui/prism_ui_state.dart';
 export 'src/ui/render_area.dart';
 export 'src/ui/screen_overlays.dart';
 export 'src/ui/subtitles.dart';

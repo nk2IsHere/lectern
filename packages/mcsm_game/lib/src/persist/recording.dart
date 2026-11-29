@@ -11,6 +11,7 @@ import 'package:prismarine_replay/prismarine_replay.dart'
     as replay
     show HostChange;
 import 'package:prismarine_replay/prismarine_replay.dart' hide HostChange;
+import 'package:prismarine_ui/prismarine_ui.dart' show UiEvent;
 
 import '../enlighten/enlighten_update.dart' show enlightenOf;
 import '../input/input.dart';
@@ -169,7 +170,8 @@ class InputRecorder extends RouteRecorder {
     session
       ..onPost = _posted.add
       ..onTick = _frame
-      ..onHostChange = hostChange;
+      ..onHostChange = hostChange
+      ..onUiEvent = _ui.add;
     _window = (session.display.deviceWidth, session.display.deviceHeight);
   }
 
@@ -189,6 +191,7 @@ class InputRecorder extends RouteRecorder {
   final double t0;
   final int frame0;
   final _posted = <InputEvent>[];
+  final _ui = <UiEvent>[];
   (int, int) _window = (1920, 1080);
 
   void _frame(double dt) {
@@ -221,8 +224,10 @@ class InputRecorder extends RouteRecorder {
               if (e.targets case final t?) 'targets': t.toList(),
             },
         ],
+      if (_ui.isNotEmpty) 'ui': [for (final e in _ui) e.toJson()],
     };
     _posted.clear();
+    _ui.clear();
     // The host's changes since the last frame (touches, Render Quality)
     // follow under `host`, made before this frame.
     addFrame(dt, fields);
@@ -233,6 +238,7 @@ class InputRecorder extends RouteRecorder {
     if (identical(session.onTick, _frame)) session.onTick = null;
     session.onPost = null;
     session.onHostChange = null;
+    session.onUiEvent = null;
   }
 }
 
@@ -410,6 +416,10 @@ class InputReplay extends RouteReader {
           },
         ),
       );
+    }
+    // The UI widgets' input, delivered at this frame's input step.
+    for (final e in f['ui'] as List? ?? const []) {
+      session.postUi(UiEvent.fromJson(e));
     }
     return (f['dt'] as num).toDouble();
   }
