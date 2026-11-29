@@ -26,6 +26,8 @@ The port's bindings traced in Minecraft2.exe live in their domain files under `p
 - `FlushPerformanceMonitor()` flushes the engine's performance monitor and returns nothing. [EXE2 0x1404aaa80]
 - `IsEngineWin10()` returns false. [EXE2]
 - `AgentImportAgentPropertyKeyValues(to, from, prop)` (Minecraft2ReticleCameraControl.lua, 2 calls) is a 272-instruction property copy; the port copies `from`'s values of `prop`'s keys onto `to`. [EXE2 0x1404a0080] [INF]
+- `RenderGetDisplayResolutions()` returns the display's modes as a list of `{x, y}` tables of numbers, which Menu_Options' Audio/Display menu sorts and lists; on the oracle's 1280 × 800 display it is the one mode `{x = 1280, y = 800}`. [EXE2 0x1404e1450] [ORACLE2 ep201 Treasure Room Intro]
+  The port has no mode list and answers the device's size as the one mode.
 
 ## The boot [EXE2] [ORACLE2 boot values]
 
@@ -391,7 +393,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `RenderEffectPreloadRecordScene` | S2 | real, 41 ins. [EXE2 0x1404e27f0] | 1: Game |  | look |
 | `RenderGetDebugRenderEnabled` | S2 | constant false, 14 ins. [EXE2 0x1404e1a10] | 1: DebugMenuUtilities |  | done |
 | `RenderGetDebugRenderModes` | S2 | no-op, 11 ins. [EXE2 0x1404e1a50] | 1: DebugMenuUtilities |  | done |
-| `RenderGetDisplayResolutions` | S1 | real, 71 ins. [EXE2 0x1404e1450] | 1: Menu_Options |  | look |
+| `RenderGetDisplayResolutions` | S1 | real, 71 ins. [EXE2 0x1404e1450] | 1: Menu_Options |  | done |
 | `RenderGetScale` | S2 | real, 15 ins. [EXE2 0x1404e1ef0] | 1: BootTitle |  | look |
 | `RenderSetDebugMode` | S2 | real, 57 ins. [EXE2 0x1404e1ab0] | 1: DebugMenuUtilities |  | tools |
 | `RenderSetScale` | S2 | real, 33 ins. [EXE2 0x1404e1e10] | 5: BootTitle |  | look |

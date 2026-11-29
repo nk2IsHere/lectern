@@ -184,6 +184,23 @@ void bindEngineMiscApi(LuaContext ctx) {
     );
     return 1;
   });
+  // RenderGetDisplayResolutions(): the display's modes, a list of {x, y}
+  // tables (the oracle's 1280×800 display lists that one mode [ORACLE2
+  // ep201 Treasure Room Intro]). The port has no mode list and answers the
+  // device's size as the one mode, which Menu_Options' Audio/Display menu
+  // sorts and lists.
+  b('RenderGetDisplayResolutions', (L) {
+    L.setTop(0);
+    L.push(
+      LuaTable()..setInt(
+        1,
+        LuaTable()
+          ..set('x', s.display.deviceWidth.toDouble())
+          ..set('y', s.display.deviceHeight.toDouble()),
+      ),
+    );
+    return 1;
+  });
   // DeviceToViewport(v): window-normalised → render-area normalised:
   // p = trunc(window size · v), minus the render area's offset
   // ((device − screen) / 2), over the render area size; z 0. The window is
