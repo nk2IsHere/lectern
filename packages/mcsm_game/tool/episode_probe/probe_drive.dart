@@ -83,9 +83,10 @@ extension _ProbeDrive on ProbeRun {
         // a short click rewinds it), the sword swings on the press.
         const cycle = [(0.0, 0), (1.5, 1)];
         const period = 2.0;
-        // --stand: while walking to or standing on a plate the button stays
-        // up (a held attack roots Jesse in its swing).
-        final standing = personOn && _personStand();
+        // A fight's plates (--stand, or those the scene script answers):
+        // while walking to or standing on one the button stays up (a held
+        // attack roots Jesse in its swing).
+        final standing = _personStand();
         // nextClick counts the cycle's events played so far.
         while (true) {
           final (at, type) = cycle[nextClick % cycle.length];
@@ -114,7 +115,7 @@ extension _ProbeDrive on ProbeRun {
         // as a player closes in.
         if (personOn) {
           if (!standing) _personApproach();
-        } else if (t - lastApproach >= 1) {
+        } else if (!standing && t - lastApproach >= 1) {
           lastApproach = t;
           lua(approachLua);
         }

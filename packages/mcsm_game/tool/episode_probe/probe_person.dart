@@ -829,20 +829,31 @@ extension _ProbePerson on ProbeRun {
     }
   }
 
-  /// --stand in a fight: Jesse walked onto the --stand trigger taken least
-  /// often (the nearest of those), held there 6 s (while its triggers are off,
-  /// up to 10 s), then the next; false
-  /// when none is enabled, for the fight's own approach.
+  /// A fight's plates: Jesse walked onto the plate trigger taken least often
+  /// (the nearest of those), held there 6 s (while its triggers are off, up to
+  /// 10 s), then the next; false when none is enabled, for the fight's own
+  /// approach. The plates are the --stand triggers, or without it the ones
+  /// the scene script answers.
   bool _personStand() {
     final prefix = stand;
-    if (prefix == null) return false;
     final p = person;
+    // Without --stand, the enabled triggers for Jesse whose Entered callback
+    // is the scene script's own (Ep204's Romeo challenge creates its plates'
+    // triggers with UnderneathRomeoChallenge_PressurePlatePressed2).
+    final mine = prefix != null
+        ? 'string.sub(n, 1, ${prefix.length}) == "$prefix"'
+        : '(function() local cb = a.mProps["Trigger Entered Callback"] '
+              'local tn = a.mProps["Trigger Target Name"] '
+              'return type(cb) == "string" and scr ~= "" '
+              'and string.sub(cb, 1, #scr + 1) == scr .. "_" '
+              'and (tn == nil or tn == "" or tn == "default" or tn == AgentGetName(j)) end)()';
     final r = lua(
       'local j = Game_GetPlayer() if not j then return "" end '
+      'local scr = tostring(AgentGetProperty("logic_script", "Script - Current") or "") '
       'local jp = AgentGetWorldPos(j) local out = {} '
       'for _, a in ipairs(SceneGetAgents(Game_GetScene())) do '
       'local n = AgentGetName(a) '
-      'if string.sub(n, 1, ${prefix.length}) == "$prefix" '
+      'if $mine '
       'and AgentGetProperty(a, "Trigger Enabled") then '
       'local w = AgentGetWorldPos(a) '
       'table.insert(out, string.format("%s=%.3f,%.3f,%.3f,%.3f", n, w.x, w.y, '
