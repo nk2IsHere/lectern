@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/launch/args.dart';
@@ -101,6 +103,27 @@ void main() {
 
   test('without --slice, episode 1 of the repository', () {
     expect(PlayerArgs.parse([]).slice, convertedSlice('ep101'));
+  });
+
+  test('without --slice, a recorded route plays on the slice it names', () {
+    final dir = Directory.systemTemp.createTempSync('args_route');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final slice = Directory('${dir.path}/ep205')..createSync();
+    final route = File('${dir.path}/route.jsonl')
+      ..writeAsStringSync(
+        '{"mcsmRoute":1,"slice":"${slice.path}","seed":1}\n{"dt":0.1}\n',
+      );
+    expect(PlayerArgs.parse(['--route=${route.path}']).slice, slice.path);
+    expect(
+      PlayerArgs.parse(['--route=${route.path}', '--slice=/s']).slice,
+      '/s',
+    );
+    // An input script names no slice.
+    final script = File('${dir.path}/route.json')..writeAsStringSync('{}');
+    expect(
+      PlayerArgs.parse(['--route=${script.path}']).slice,
+      convertedSlice('ep101'),
+    );
   });
 
   test('usage errors', () {

@@ -1,4 +1,5 @@
-import 'dart:io' show Directory, Platform;
+import 'dart:convert' show jsonDecode, utf8;
+import 'dart:io' show Directory, File, Platform;
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
@@ -398,11 +399,15 @@ class PlayerArgs {
         if (opts[k] case final v?) opts[k] = v.replaceAll(r'\', '/');
       }
     }
-    // Without --slice the player plays episode 1, as a plain
-    // `prismarine run` in the repository starts it.
+    // Without --slice a recorded route plays on the slice its header names
+    // (resolveSlice finds an old layout's path in the game folder), and
+    // anything else on episode 1, as a plain `prismarine run` in the
+    // repository starts it.
     final String slice;
     try {
-      slice = resolveSlice(opts['slice'] ?? convertedSlice('ep101'));
+      slice = resolveSlice(
+        opts['slice'] ?? _routeSlice(opts['route']) ?? convertedSlice('ep101'),
+      );
     } on StateError {
       throw UsageError('--slice is required outside the mcsm repository');
     }
@@ -765,4 +770,29 @@ String? _defaultRoutes() {
   if (repo == null) return null;
   final dir = '$repo/apps/mcsm_player/tool/routes';
   return Directory(dir).existsSync() ? dir : null;
+}
+
+/// The slice that the recorded route [route] names in its header (its first
+/// line, as the player writes it), or null for none or for an input script.
+String? _routeSlice(String? route) {
+  if (route == null || !route.endsWith('.jsonl')) return null;
+  final f = File(route);
+  if (!f.existsSync()) return null;
+  final first = f.openSync();
+  try {
+    final head = <int>[];
+    for (
+      var b = first.readByteSync();
+      b >= 0 && b != 10;
+      b = first.readByteSync()
+    ) {
+      head.add(b);
+    }
+    final j = jsonDecode(utf8.decode(head));
+    return j is Map && j['slice'] is String ? j['slice'] as String : null;
+  } on FormatException {
+    return null;
+  } finally {
+    first.closeSync();
+  }
 }
