@@ -15,12 +15,12 @@ dependencies:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_audio
-      ref: 784512bad2d7b99255b70fece03f800bfd8d63c2
+      ref: 898eee93f7c6a11c9b835bf28e762413f9a903da
   prismarine_audio_out:
     git:
       url: https://prismarine.invalid/prismarine.git
       path: packages/prismarine_audio_out
-      ref: 784512bad2d7b99255b70fece03f800bfd8d63c2
+      ref: 898eee93f7c6a11c9b835bf28e762413f9a903da
 dev_dependencies:
   flutter_test:
     sdk: flutter
