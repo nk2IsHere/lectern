@@ -217,7 +217,7 @@ class Preloader {
           ?.then((values) {
             for (var i = 0; i < agents.length && i < values.length; i++) {
               for (final v in values[i]) {
-                _baseLayer(v, agents[i].skeleton, priority);
+                _baseLayer(v, agents[i].name, agents[i].skeleton, priority);
               }
             }
           })
@@ -227,10 +227,16 @@ class Preloader {
     }
   }
 
-  /// A base layer's chore or clip for an agent of skeleton [stem]: a chore
+  /// A base layer's chore or clip for [agent] of skeleton [stem]: a chore
   /// plays with `default` remapped to the agent, so its clips are the
-  /// agent's skeleton's ([_nestedStem]).
-  void _baseLayer(Object? value, String? stem, JobPriority priority) {
+  /// agent's skeleton's ([_nestedStem]), and so are those of its agent of
+  /// [agent]'s own name ([_ownStem]).
+  void _baseLayer(
+    Object? value,
+    String agent,
+    String? stem,
+    JobPriority priority,
+  ) {
     if (Runtime.baseLayerAnim(value) case final anm?) {
       _safely(
         () => stem != null
@@ -241,9 +247,43 @@ class Preloader {
       // Its `default` agent is this agent: the chain binds its clips, look-
       // at axes and nested chores to this skeleton.
       _nestedStem(file, stem, priority);
+      _ownStem(file, agent, stem, priority);
       choreFile(file, priority: priority);
     }
   }
+
+  // alloc-cold: once per base layer chore, agent and skeleton.
+  /// Base layer chore [file] plays on [agent] of skeleton [stem]: its chore
+  /// agent of that name binds this skeleton's clips. The chain resolves a
+  /// named chore agent by name, to the live agent: an agent of the same
+  /// name in a scene added behind the shown one can have another skeleton.
+  /// Ep201's treasure room's Axel, Lukas and Olivia are on their 201
+  /// skeletons behind the recap's 100 ones, and `skM1_idle_axel.chore`
+  /// names `Axel`: their idle, face mood and eye clips loaded in the
+  /// treasure room's first tick.
+  void _ownStem(String file, String agent, String? stem, JobPriority priority) {
+    final key = lowerName(file);
+    if (!((_ownStems[key] ??= {})[lowerName(agent)] ??= {}).add(stem)) return;
+    final c = slice.cachedChore(file);
+    if (c != null) _ownClips(c, agent, stem, priority);
+  }
+
+  /// [c]'s clips for its agent named [agent] on skeleton [stem].
+  void _ownClips(
+    ChoreData c,
+    String agent,
+    String? stem,
+    JobPriority priority,
+  ) {
+    final low = lowerName(agent);
+    for (final a in c.agents) {
+      if (lowerName(a.name) == low) _agentClips(c, a, stem, priority);
+    }
+  }
+
+  /// The skeletons each base layer chore (by lower-case name) plays on, by
+  /// its agent of that name (lower-case) ([_ownStem]).
+  final _ownStems = <String, Map<String, Set<String?>>>{};
 
   /// A UI scene ([scene], `ui_*.scene`) was added: its own chores (the
   /// slice's `<stem>_*.chore`, at most [limit]), which its scripts play by
@@ -660,6 +700,15 @@ class Preloader {
           : [...?_nestedStems[lowerName(c.name)]];
       for (final stem in stems) {
         _agentClips(c, a, stem, priority);
+      }
+    }
+    // A base layer's agents of their own names on the skeletons they were
+    // reached with, which the live agents of those names may not have.
+    if (_ownStems[lowerName(c.name)] case final own?) {
+      for (final MapEntry(key: agent, value: stems) in own.entries) {
+        for (final stem in stems) {
+          _ownClips(c, agent, stem, priority);
+        }
       }
     }
   }
