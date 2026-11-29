@@ -22,15 +22,22 @@ import sys
 HALF_HEIGHT = 41.0 * 0.13165249758739583  # tan(7.5 deg)
 
 
-def glb_images(path):
+def glb_info(path):
+    """Returns the texture file names a glTF file refers to and its first material's bounding box."""
     try:
         with open(path, "rb") as f:
             b = f.read()
         n = struct.unpack("<I", b[12:16])[0]
         j = json.loads(b[20:20 + n])
-        return [os.path.basename(i.get("uri", "")) for i in j.get("images", [])]
     except (OSError, ValueError, struct.error):
-        return []
+        return [], None
+    box = None
+    for m in j.get("materials", []):
+        bb = m.get("extras", {}).get("telltale", {}).get("mBoundingBox")
+        if bb:
+            box = [bb["mMin"], bb["mMax"]]
+            break
+    return [os.path.basename(i.get("uri", "")) for i in j.get("images", [])], box
 
 
 def main():
@@ -84,7 +91,8 @@ def main():
         meshes = []
         for m in a.get("outputs", {}).get("meshes", []):
             mp = mesh_path(m)
-            meshes.append({"mesh": m, "textures": glb_images(mp) if mp else []})
+            tex, box = glb_info(mp) if mp else ([], None)
+            meshes.append({"mesh": m, "textures": tex, "box": box})
         scenes.setdefault(sc[:-6] if sc.endswith(".scene") else sc, []).append({
             "name": a["name"],
             "kind": a.get("kind"),

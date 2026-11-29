@@ -12,6 +12,7 @@ the shipped bytecode, the converted scenes and props and our runtime's code, all
 |---|---|
 | [modules-s1.md](modules-s1.md), [modules-s2.md](modules-s2.md) | every UI module: lines, globals and locals, wrap class, screen, step, entry points with their caller count, input maps, engine names our runtime does not bind |
 | [functions-s1.md](functions-s1.md), [functions-s2.md](functions-s2.md) | per module of a screen: its UI agents, scenes and chores, text ids, input map functions, registered callbacks, and per function its callers and its presentation, logic, input and wait calls |
+| [layout-s2.md](layout-s2.md) | each S2 UI scene that a screen takes: its agents' parents, places, sizes, textures and text props |
 | [scenes.md](scenes.md) | every `ui_*` scene: episodes that hold it, screen, step, the Lua and data that mention it, agents, textures, fonts |
 | `scan.py` | the module index: functions, their engine calls, scenes, chores and callers across the season's scripts, flows, dialogs, chores, props and scenes |
 | `scenes.py` | the `ui_*` scenes of each episode and the Lua and data strings that mention them |
@@ -277,8 +278,8 @@ All paths are in the S2 season overlay, `$MCSM_DATA/converted/game/s2/`.
   are its size in UI units (the dialog button `ui_dialog_mouse` is 4.87 by 1.28). Highlight states are separate
   textures (`ui_dialog_mouseSelected`) or `Button - Texture Select` and `- Texture Press`. Per-scene lists are in
   `s2-layout.json`.
-- Layout: each agent's parent, local place and the Text props of its chain are in `s2-layout.json`; the layout's
-  units are the UI camera's (above). The dialog button: `Text Scale` 0.95, `Text Width` 4.5, `Text Leading` 0.9,
+- Layout: each agent's parent, local place, mesh size, textures and the Text props of its chain are in
+  [layout-s2.md](layout-s2.md), in the UI camera's units (above). The dialog button: `Text Scale` 0.95, `Text Width` 4.5, `Text Leading` 0.9,
   `Extents` ±2.35 by ±0.35, font GameplayBodySmall.
 - Sounds (`audio/events.json` and the banks in `audio/banks/`): menu UI `ui_back`, `ui_locked`, `ui_popupSplash_show`,
   `ui_popup_hide`, `ui_popup_show`, `ui_press`, `ui_rotate_cube_left`, `_right`, `ui_select`, `ui_sliderDecrease`,
