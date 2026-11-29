@@ -1,8 +1,8 @@
-// PrismUI: the Lua API of a UI mod (the Flutter UI design in
-// docs/superpowers/specs). Bound only in a session whose stack holds a UI
+// PrismUI is the Lua API of a UI mod, after the Flutter UI design in
+// docs/superpowers/specs. Bound only in a session whose stack holds a UI
 // mod. Its objects and the mod's take Lua ids from a range of their own and
-// it adds no global, so the game's Lua state and its object ids stay as
-// they are without the mod.
+// it adds no global. The game's Lua state and its object ids stay as they
+// are without the mod.
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
 import 'package:mcsm_lua/mcsm_lua.dart';
 
@@ -10,11 +10,11 @@ import '../lua/lua_text.dart';
 import '../session/session.dart';
 import '../ui/prism_ui_state.dart';
 
-/// Binds PrismUI over [ctx]'s session UI state: `require` runs a script's
+/// Binds PrismUI over [ctx]'s session UI state. `require` runs a script's
 /// mod file after the script, with the PrismUI table as its argument
 /// (`local PrismUI = ...`). The table's calls are in the Flutter UI design's
 /// table (docs/superpowers/specs). A function of a mod file that the game
-/// calls later makes no Lua object, so the game's objects keep their ids.
+/// calls later makes no Lua object. The game's objects keep their ids.
 // alloc-setup: binds once; its closures are what the scripts call.
 void bindPrismUiApi(LuaContext ctx) {
   final ui = ctx.session.prismUi;
@@ -171,7 +171,7 @@ void _unbind(PrismUiState ui, String screen, String item, String key) => ui
     .removeWhere((b) => b.screen == screen && b.item == item && b.key == key);
 
 // alloc-cold: only on a tick with UI input.
-/// Delivers the UI events the host posted before this tick, in order: each
+/// Delivers the UI events the host posted before this tick in order, each
 /// to its screen's `OnInput` function on a new script thread. An event of a
 /// screen without one is logged and dropped.
 void deliverUiEvents(GameSession s) {

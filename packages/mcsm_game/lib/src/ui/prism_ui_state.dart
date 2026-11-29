@@ -1,8 +1,8 @@
-// The game's side of the UI that the player's widgets draw (the Flutter UI
-// design in docs/superpowers/specs): the UI model that the mod's Lua fills
-// through PrismUI and its bindings to the hidden UI scenes, the Lua
-// functions that take each screen's input, and the input the host posted
-// for the next tick.
+// The game's side of the UI that the player's widgets draw, after the
+// Flutter UI design in docs/superpowers/specs. It holds the UI model that
+// the mod's Lua fills through PrismUI and its bindings to the hidden UI
+// scenes, the Lua functions that take each screen's input and the input
+// the host posted for the next tick.
 import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show Controller;
@@ -17,21 +17,21 @@ import '../session/session.dart';
 
 /// What a binding reads each frame.
 enum UiBindKind {
-  /// An agent's property: a number, a bool, a string, or one component of
-  /// a vector.
+  /// An agent's property as a number, a bool, a string or one component
+  /// of a vector.
   prop,
 
   /// The text the agent shows (its dialog text, else "Text String").
   text,
 
-  /// Whether the agent is shown: its "Runtime: Visible".
+  /// Whether the agent is shown, its "Runtime: Visible".
   visible,
 
   /// A chore controller's time as a share of its length, 0 to 1.
   progress,
 }
 
-/// A value of the UI model that the game's hidden UI scenes give: read
+/// A value of the UI model that the game's hidden UI scenes give, read
 /// after each tick.
 final class UiBinding {
   UiBinding(
@@ -51,19 +51,19 @@ final class UiBinding {
   /// The agent by name, or '' for a controller.
   final String agent;
 
-  /// The property, and the vector component (1 to 4; 0 for the value).
+  /// The property and the vector component, 1 to 4, or 0 for the value.
   final String prop;
   final int component;
   final Controller? controller;
   final int _crc;
 
-  /// The text last read, as Lua bytes: unchanged bytes are not decoded
+  /// The text last read, as Lua bytes. Unchanged bytes are not decoded
   /// again.
   String? _raw;
 }
 
-/// The UI state of a session whose stack holds a UI mod. Sim state: a
-/// snapshot holds it.
+/// The UI state of a session whose stack holds a UI mod. It is sim state
+/// and a snapshot holds it.
 final class PrismUiState {
   final model = UiModel();
 
@@ -81,15 +81,15 @@ final class PrismUiState {
   final applied = <String>{};
 
   /// The id of the next Lua object that the mod makes. The mod's objects
-  /// take ids from a range of their own, so the game's objects keep the
-  /// ids they have without the mod.
+  /// take ids from a range of their own. The game's objects keep the ids
+  /// they have without the mod.
   int nextLuaId = firstLuaId;
 
-  /// The first id of the mod's range: far above any id the game reaches.
+  /// The first id of the mod's range, far above any id the game reaches.
   static const firstLuaId = 1 << 48;
 
-  /// Whether the session at [slice] has a UI mod: an overlay on top of its
-  /// stack holds scripts.
+  /// Whether the session at [slice] has a UI mod, an overlay on top of its
+  /// stack that holds scripts.
   static bool wanted(String slice) => SliceOverlays.of(
     slice,
   ).mods.any((m) => Directory('$m/scripts').existsSync());
@@ -106,8 +106,8 @@ final class PrismUiState {
     }
   }
 
-  /// A new Lua state: the old state's screens, bindings, input functions
-  /// and mod files end with it.
+  /// Ends the old Lua state's screens, bindings, input functions and mod
+  /// files for a new Lua state.
   void reset() {
     model.clear();
     inputs.clear();
@@ -116,8 +116,8 @@ final class PrismUiState {
     applied.clear();
   }
 
-  /// Sets each binding's value from [s] as the tick left it. Reads only:
-  /// it makes no view or set and moves no state of the game. A value is
+  /// Sets each binding's value from [s] as the tick left it. It only reads,
+  /// makes no view or set and moves no state of the game. A value is
   /// boxed only when it changed.
   void update(GameSession s) {
     for (var i = 0; i < bindings.length; i++) {

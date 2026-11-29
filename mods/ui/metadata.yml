@@ -1,6 +1,6 @@
 # ui: the game's UI drawn by the player's own widgets in S2's look, for both seasons. The game folder points to it
 # with a file ui.yml (path: mods/ui). Its files are our own: the module files in scripts/ load the shipped modules and
-# send their presentation to PrismUI (docs/superpowers/specs/2026-11-29-flutter-ui-design.md). A folder named after a
+# send their presentation to PrismUI (docs/superpowers/specs/2026-11-29-flutter-ui-design.md). A folder with the name of a
 # season (s2/) holds what applies to that season alone.
 dependencies: [s1, s2]
 # The code that this mod's Lua calls: a commit that changed it after the mod's last commit asks for a look at the mod

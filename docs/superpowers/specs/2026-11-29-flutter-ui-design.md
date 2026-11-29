@@ -62,13 +62,13 @@ new UI only shows it and takes the player's input.
   PrismUI. `enabled: false` in the pointer turns the mod off on that computer; a pointer whose folder is missing adds
   nothing. `mcsm game mods` writes the pointers; `mcsm game update`, the player's `game` step, writes them only into a game folder it makes.
 - A mod applies on top of every stack that holds one of its dependencies, so a path in the mod wins over the episode
-  and its season. A folder of the mod named after an overlay (`mods/ui/s2/`) applies on top of that overlay alone,
+  and its season. A folder of the mod with the name of an overlay (`mods/ui/s2/`) applies on top of that overlay alone,
   before the mod's own files: S1 and S2 have modules of the same name (`Notification`, the menus), so a module file
   goes in the folder of its season.
 - A module file (`scripts/<Module>.lua`, in a season's folder) does not replace the shipped script of its name: the
   shipped bytecode loads and runs as before, then the module file runs once in that Lua state, through `require` or
   `RunScriptFile`, with the PrismUI table as its argument (`local PrismUI = ...`). It wraps the module's global entry
-  points where a screen opens or closes and names what binds where. No decompiled game Lua is copied into the mod.
+  points where a screen opens or closes and says what binds where. No decompiled game Lua is copied into the mod.
 - The S2 UI assets the widgets read (textures, fonts, sounds) are read from the S2 season overlay at run time, as the
   slicer converted them; the mod names them, it does not copy them.
 - `mcsm game mods --check` checks each mod: its pointer, its dependencies, that it holds only our own files, that
@@ -77,11 +77,11 @@ new UI only shows it and takes the player's input.
 
 ### Hidden UI scenes
 
-- The sim loads, ticks and snapshots the `ui_*` scenes as today; the renderer leaves out of every frame the scenes the
-  mod names with `PrismUI.Replace`.
+- The sim loads, ticks and snapshots the `ui_*` scenes as today; the renderer leaves out of every frame the scenes that the
+  mod gives to `PrismUI.Replace`.
 - The UI model reads what a screen shows from them through bindings: an item's text from a text agent, its
   visibility and alpha from an agent, a timer's progress from a chore controller. The mod's Lua wraps the global entry
-  points to open and close screens and to name what binds where.
+  points to open and close screens and to say what binds where.
 - UI input becomes a route event that calls the same Lua global the shipped input map or button command calls, so the
   game's own handlers run.
 - The game's Lua state and its object ids stay as the shipped game's: PrismUI adds no global (`require` keeps its

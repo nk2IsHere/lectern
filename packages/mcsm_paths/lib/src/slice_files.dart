@@ -80,9 +80,9 @@ final class SliceOverlays {
 
     walk(s, _Place.own);
     final onTop = <(int, String, String)>[];
-    // A mod's folders named after an overlay of the game folder or one of
-    // its dependencies apply to that overlay alone, and the mod's own layer
-    // does not read them.
+    // A mod's folders with the name of an overlay of the game folder or of
+    // one of its dependencies apply to that overlay alone. The mod's own
+    // layer does not read them.
     final lower = {for (final n in names) n.toLowerCase()};
     for (final (name, dir) in _candidates(game)) {
       lower.add(name.toLowerCase());
