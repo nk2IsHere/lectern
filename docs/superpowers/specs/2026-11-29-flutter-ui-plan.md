@@ -15,13 +15,14 @@ calls and the screens' list. No shipped code changes.
 
 ## U1, the foundation
 
-- The mod overlay: the player and every tool stack enabled mods above the episode (`converted/game/ui/` with its
-  `metadata.yml`), `sliceFile` finds a mod's path first, and `mcsm game` makes and checks the mod.
-- Lua source replacing shipped bytecode by name, from the mod.
+- The mod overlay in git (`mods/ui/` with its `metadata.yml`), the game folder pointing to overlays in other
+  directories, the player and every tool stacking enabled mods above the episode, `sliceFile` finding a mod's path
+  first, and `mcsm game` checking the mod.
+- A mod's Lua module loading the shipped module and replacing only its presentation functions.
 - `PrismUI` in Dart on the sim isolate, the UI model with its snapshot codec, its transport to the UI isolate in the
   frame's message, and UI input as route events.
 - The Flutter UI package with the S2 theme from the mod's assets, and its composition over the 3D view.
-- Proof: one module moved end to end (S2's `Notification`): the mod's `Notification.lua`, its screen, a route that
+- Proof: one module moved end to end (S2's `Notification`): the mod's `Notification.lua` over the shipped one, its screen, a route that
   shows notifications replayed with the same logic events, a snapshot restore in the middle of one.
 
 ## U2, the main menu, saves and settings

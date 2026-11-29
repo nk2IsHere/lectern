@@ -26,10 +26,11 @@ new UI only shows it and takes the player's input.
 4. **The game's rules exactly.** Choice timers and their default pick, QTE windows, notification texts, which prompts
    exist and what they do come from the game's Lua and data as today. UI input reaches the sim as recorded input, so
    routes, snapshots and replays stay deterministic.
-5. **Edits to the game go into a mod.** Where the game's Lua or data must change for the new UI (its UI modules made
-   to call ours, its UI scenes no longer opened), the changes live in one mod overlay of the game folder that applies
-   to every season and episode: `converted/game/ui/`, the game folder's first mod. The converted seasons and episodes
-   stay as the slicer makes them.
+5. **Edits to the game go into a mod, tracked in git.** Where the game's behaviour must change for the new UI (its UI
+   modules made to call ours, its UI scenes no longer opened), the changes live in one mod overlay that applies to
+   every season and episode, the game folder's first mod. It lives in the repository (`mods/ui/`), and the game folder
+   points to it, as an overlay may live in another directory. The converted seasons and episodes stay as the slicer
+   makes them.
 
 ## How it fits together
 
@@ -48,15 +49,19 @@ new UI only shows it and takes the player's input.
 
 ### The mod overlay
 
-- `converted/game/ui/` with its `metadata.yml` like every overlay (dependencies, provenance; the one-game-folder spec).
-  The player stacks enabled mods above the episode and its season, so a path in the mod wins over both.
-- It holds the replaced UI modules as readable Lua source (`scripts/<Module>.lua`, which the runtime loads before a
-  shipped `.luac` of that name), made from the decompiled views of the shipped ones: the logic kept line for line,
-  the presentation (opening `ui_*` scenes, setting texts on agents, playing UI chores, reading UI agents' input) turned
-  into calls of `PrismUI`.
-- It holds the S2 UI assets the widgets read, converted to standard formats (PNG, the fonts as the slicer writes them,
-  the sounds), so S1 draws the same look without reading S2's season folder at run time.
-- `mcsm game` makes and checks it like the other overlays; it is made from the installs of both seasons.
+- `mods/ui/` in the repository with its `metadata.yml` like every overlay (dependencies, provenance; the
+  one-game-folder spec). It holds only our own files: nothing extracted or converted from the installs goes into git
+  (CLAUDE.md).
+- The game folder names overlays that live elsewhere by path (a mod's entry in the game folder pointing to
+  `mods/ui/`), so the player and every tool stack enabled mods above the episode and its season, and a path in the mod
+  wins over both.
+- Its Lua keeps the game's code where it is: a module file of the mod (`scripts/<Module>.lua`, which the runtime loads
+  before the shipped `.luac` of that name) loads the shipped module and replaces only its presentation functions
+  (opening `ui_*` scenes, setting texts on agents, playing UI chores, reading UI agents' input) with calls of
+  `PrismUI`. The logic runs from the shipped bytecode unchanged.
+- The S2 UI assets the widgets read (textures, fonts, sounds) are read from the S2 season overlay at run time, as the
+  slicer converted them; the mod names them, it does not copy them.
+- `mcsm game` checks the mod (its provenance, staleness by its own code paths).
 
 ### PrismUI and the UI model
 
