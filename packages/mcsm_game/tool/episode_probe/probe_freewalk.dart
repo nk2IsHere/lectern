@@ -105,9 +105,16 @@ extension _ProbeFreeWalk on ProbeRun {
         // with their reticle verbs; the least-tried (agent, verb) is
         // used as the reticle does (ReticleVerbs_SetActiveVerb, then
         // Navigate_PathToAndUseAgent: Jesse walks there and uses it).
+        // Dialog triggers are walked into only by a Jesse on his own feet.
+        // One held by a chase's bounds agent meets them only in its lane
+        // (Ep201's spider run re-enables the first run's pit triggers, and
+        // a path to one from there put Jesse 135 m ahead of the bounds onto
+        // the walk boxes, out of the fight).
         final r = lua(r'''
           if not Game_IsPlayMode() then return "" end
           local out = {}
+          local pl = Game_GetPlayer()
+          local held = pl ~= nil and AgentGetParent(pl) ~= nil
           for _, a in ipairs(SceneGetAgents(Game_GetScene())) do
             if a.mProps["Game Selectable"] and not AgentIsHidden(a)
                 and Game_GetUseNodeName(a) then
@@ -119,7 +126,7 @@ extension _ProbeFreeWalk on ProbeRun {
               if table.getn(texts) > 0 then
                 table.insert(out, AgentGetName(a) .. "=" .. table.concat(texts, "|"))
               end
-            elseif a.mProps["Trigger Enabled"]
+            elseif not held and a.mProps["Trigger Enabled"]
                 and string.find(AgentGetName(a), "^trigger_dialog") then
               table.insert(out, AgentGetName(a) .. "=0")
             end
