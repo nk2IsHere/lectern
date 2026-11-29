@@ -66,6 +66,16 @@ Shadows and projector lights are in [shadows](shadows.md); glow, outline and the
 - A light's diffuse term is `diff = sat(N·L̂·1/(1+w) + w/(1+w))`, with w its Light Wrap Around.
 - Its attenuation is `att = sat(inv·d + min)²` with (min, inv) = (1 + Min/(Max−Min), −1/(Max−Min)).
   When Max − Min ≤ 0.01 the pair is (256, −256/Max), and when Max ≤ 0.01 it is (0, 0).
+- A skinned vertex's normal goes through the same 3×3 as its position, with no inverse-transpose.
+  The vertex shader first blends the bone rows by the weights, `B = Σ wᵢ·Bᵢ` (three float4 rows a bone, one bone or
+  four, through `mova` and `c[a + k]`), then forms `M = W·B` with the object's world rows W.
+  The position is `M·p` plus M's translation, and the normal is `nrm(M₃ₓ₃·n)`, by three `dp3` against M's rows.
+  A plain mesh's normal is `nrm(W₃ₓ₃·n)` the same way.
+  The G-buffer's view normal takes `M₃ₓ₃·n` times the view's 3×3 before its `nrm`.
+  None of the frame's 51 shaders (23 vertex shaders, six of them skinned) has a `crs`, a determinant or a
+  cofactor.
+  [ORACLE ep101 Town Fair Hall frame 502, apitrace; `$MCSM_DATA/evidence/exechk/skinning/hall_frame502_skinned_vs.txt`,
+  whole frame `$MCSM_DATA/evidence/s1open3/hall/trace/frame502.txt`]
 
 ### Light Wrap Around is clamped [EXE 0x6bce70, 0xc46010]
 
