@@ -126,7 +126,7 @@ The top byte of a value's `mFlags` is its kind, and the kind routes the value to
 - At weight < 1, a persistent anchor (last frame's result) moves that far toward it each frame.
 - The additive part of the mix is then composed onto the anchor and kept there: `anchor ∘ additive`.
 - When every weight is 0 the Mover keeps its anchor.
-- An additive entry alone still pulls the anchor to the identity: with only the scene's camera idle (`adv_everywhere_camDriftMoCap`, `cam_cutscene_driftMocap_add.anm`, contribution 0.23) left on `cam_cutsceneChore` after `cs_getSword_9` ends, the camera goes from (13.82, 4.70, −76.32) to within 0.1 m of the origin in 27 frames, keeping 0.77 of its distance each frame (10.6416, 3.6164, −58.7689 the first). [ORACLE2 ep201 Rival Town Treasure Room - Sneak, `data/work/agent-probe/exe_tr2`]
+- An additive entry alone still pulls the anchor to the identity: with only the scene's camera idle (`adv_everywhere_camDriftMoCap`, `cam_cutscene_driftMocap_add.anm`, contribution 0.23) left on `cam_cutsceneChore` after `cs_getSword_9` ends, the camera goes from (13.82, 4.70, −76.32) to within 0.1 m of the origin in 27 frames, keeping 0.77 of its distance each frame (10.6416, 3.6164, −58.7689 the first). [ORACLE2 ep201 Rival Town Treasure Room - Sneak, `data/evidence/camidle/exe_tr2`]
   The port does the same to 0.2 m (10.658, 3.623, −58.880 the first), behind the fade's black. [LOCAL ep201 tr2, tr3]
 - The Mover blends its anchor toward the absolute mix by its weight with a translation lerp and a shortest-arc rotation slerp, `Quaternion::Slerp` (0x675b10). [EXE 0x675b10]
 
