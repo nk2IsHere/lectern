@@ -40,6 +40,12 @@ extension _PlayerTick on _PlayerAppState {
           '${r.note == null ? '' : ' (${r.note})'}',
         );
       }
+      if (until == null && s.view.sliceEnded != null) {
+        if (widget.onFinished case final f?) {
+          final next = s.view.sliceEnded!;
+          WidgetsBinding.instance.addPostFrameCallback((_) => f(next));
+        }
+      }
       // A bounded run (--until) closes its window when done.
       if (until != null) {
         _trace?.close(s.runtime.log);

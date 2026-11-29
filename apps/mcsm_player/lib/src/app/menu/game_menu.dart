@@ -1,0 +1,221 @@
+// The game-wide main menu in S2's look, with both seasons, each episode in
+// order and the scenes sliced on their own, New Game and Continue, the
+// saves of each season's store and the settings. The menu runs before an
+// episode is loaded, and its backdrop is S2's key art as a picture. The
+// texts are the seasons' own (menu_service.dart).
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
+
+import '../launch/args.dart' show InputDevice;
+import '../launch/graphics_options.dart';
+import '../launch/launcher.dart' show inputChoices, selectedInput;
+import 'game_catalog.dart';
+import 'menu_pages.dart';
+import 'menu_service.dart';
+
+/// A start the menu asks for, [entry]'s slice booted as [start] says. The
+/// start is bootStart's map, `episode` with its `choices`, `continue` with a
+/// `save` or `treehouse`.
+typedef MenuStart = ({CatalogEntry entry, Map<String, Object?> start});
+
+/// The game menu's settings that are the player's own and not the game's
+/// prefs, the input device and the graphics options.
+final class PlayerOptions {
+  PlayerOptions({
+    required this.inputDevice,
+    required this.pads,
+    required this.renderPrefs,
+    required this.onInputDevice,
+    required this.onRenderPref,
+  });
+
+  final InputDevice inputDevice;
+  final List<PadDevice> pads;
+  final Map<String, String> renderPrefs;
+  final void Function(InputDevice) onInputDevice;
+  final void Function(String key, String? value) onRenderPref;
+}
+
+class GameMenu extends StatefulWidget {
+  const GameMenu({
+    super.key,
+    required this.catalog,
+    required this.stores,
+    required this.options,
+    required this.onStart,
+    required this.onExit,
+    this.seasons,
+  });
+
+  /// The seasons' texts, saves and prefs when already read; the menu reads
+  /// them itself when null.
+  final Map<int, MenuSeasonData>? seasons;
+
+  final Map<int, List<CatalogEntry>> catalog;
+
+  /// Each season's user store. A season without one does not write prefs.
+  final Map<int, String?> stores;
+  final PlayerOptions options;
+  final void Function(MenuStart start) onStart;
+  final VoidCallback onExit;
+
+  @override
+  State<GameMenu> createState() => GameMenuState();
+}
+
+class GameMenuState extends State<GameMenu> {
+  /// The pages open, the top one shown.
+  final pages = <String>['main'];
+
+  /// The focused button of each page left, to come back to it.
+  final focusOf = <String, String>{};
+
+  /// Each season's texts, saves and prefs, once read.
+  final seasons = <int, MenuSeasonData>{};
+
+  /// Prefs the player changed and not yet written, by key.
+  final _pending = <String, Object>{};
+  Timer? _write;
+
+  /// The quit popup shows.
+  bool quitting = false;
+
+  /// The earlier episodes' choices a new game of a later episode reads, one
+  /// of bootStart's `choices` `save`, `random`, `A` or `B`.
+  String choices = 'save';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.seasons case final given?) {
+      seasons.addAll(given);
+      return;
+    }
+    for (final MapEntry(key: season, value: list) in widget.catalog.entries) {
+      final first = list.firstOrNull;
+      if (first == null) continue;
+      readMenuSeason(first.path, widget.stores[season], menuTextNodes(season))
+          .then((d) {
+            if (mounted) setState(() => seasons[season] = d);
+          })
+          .catchError((_) {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _write?.cancel();
+    _flush();
+    super.dispose();
+  }
+
+  /// The text of [node] in the seasons' own texts (S2's first), else
+  /// [fallback].
+  String text(String node, String fallback) =>
+      seasons[2]?.texts[node] ?? seasons[1]?.texts[node] ?? fallback;
+
+  /// The pref [key], from the seasons' stores (S2's first) unless changed
+  /// here.
+  Object? pref(String key) =>
+      _pending[key] ?? seasons[2]?.prefs[key] ?? seasons[1]?.prefs[key];
+
+  /// Sets the game's pref [key] in every season's store, as its Options
+  /// menu sets it. The writes wait for the changes to stop for a moment.
+  void setPref(String key, Object value) {
+    setState(() => _pending[key] = value);
+    _write?.cancel();
+    _write = Timer(const Duration(milliseconds: 600), _flush);
+  }
+
+  void _flush() {
+    if (_pending.isEmpty) return;
+    final changes = Map<String, Object>.of(_pending);
+    for (final MapEntry(key: season, value: list) in widget.catalog.entries) {
+      final store = widget.stores[season];
+      final first = list.firstOrNull;
+      if (store == null || first == null) continue;
+      unawaited(writeMenuPrefs(first.path, store, changes).catchError((_) {}));
+      final d = seasons[season];
+      if (d != null) d.prefs.addAll(changes);
+    }
+  }
+
+  void open(String page) => setState(() {
+    pages.add(page);
+  });
+
+  void back() {
+    if (quitting) {
+      setState(() => quitting = false);
+      return;
+    }
+    if (pages.length > 1) setState(pages.removeLast);
+  }
+
+  void start(CatalogEntry entry, Map<String, Object?> start) {
+    _write?.cancel();
+    _flush();
+    widget.onStart((entry: entry, start: start));
+  }
+
+  void quit() => setState(() => quitting = true);
+
+  void setChoices(String mode) => setState(() => choices = mode);
+
+  /// The input device's choices for the controls page.
+  List<(InputDevice, String)> get inputs =>
+      inputChoices(widget.options.inputDevice, widget.options.pads);
+
+  InputDevice get input =>
+      selectedInput(widget.options.inputDevice, widget.options.pads);
+
+  List<GraphicsOption> get graphics => graphicsOptions;
+
+  @override
+  Widget build(BuildContext context) {
+    final page = buildMenuPage(this, pages.last);
+    final screen = page.side
+        ? UiSideMenu(
+            page.page,
+            key: ValueKey(page.page.id),
+            backdrop: page.backdrop,
+            logo: page.logo,
+          )
+        : UiListMenu(page.page, key: ValueKey(page.page.id));
+    return UiView(
+      background: page.side
+          ? const ColoredBox(color: Color(0xFF000000))
+          : const UiImage(
+              UiSkin.dirt,
+              texelPx: UiSkin.dirtTexelPx,
+              nearest: true,
+            ),
+      child: Stack(
+        children: [
+          Positioned.fill(child: FocusScope(autofocus: true, child: screen)),
+          if (quitting)
+            Positioned.fill(
+              child: FocusScope(
+                autofocus: true,
+                child: UiPopup(
+                  header: text('popup_quit_header', 'Quit'),
+                  message: text(
+                    'popup_quit_message',
+                    'Are you sure you want to quit?',
+                  ),
+                  buttons: [
+                    UiPopupButton(text('label_yes', 'Yes'), widget.onExit),
+                    UiPopupButton(text('label_no', 'No'), back),
+                  ],
+                  onBack: back,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

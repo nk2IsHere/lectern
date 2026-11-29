@@ -9,7 +9,9 @@ import 'package:flutter/material.dart';
 import 'package:mcsm_game/mcsm_game.dart'
     show DebugMenuEntry, FlagOp, InputReplay;
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:prismarine_pad/prismarine_pad.dart' show HostPads;
+import 'package:mcsm_ui/mcsm_ui.dart'
+    show UiKit, UiPadButtons, UiPadNavigator, UiTheme;
+import 'package:prismarine_pad/prismarine_pad.dart' show HostPads, PadButton;
 
 import 'debug/debug_state.dart';
 import 'debug/fast_forward.dart';
@@ -19,6 +21,9 @@ import 'launch/args.dart';
 import 'launch/launcher.dart';
 import 'launch/launcher_settings.dart';
 import 'launch/season_store.dart';
+import 'menu/game_catalog.dart';
+import 'menu/game_menu.dart';
+import 'menu/menu_kit.dart';
 import 'realtime/realtime_mode.dart';
 import 'session/session.dart';
 
@@ -44,8 +49,32 @@ class _PlayerHostState extends State<PlayerHost> {
   /// connecting and going away.
   Timer? _devicesTimer;
 
+  /// Reads the pad for the main menu's focus while it shows.
+  Timer? _padTimer;
+  final _padNav = UiPadNavigator();
+
+  void _readMenuPad() {
+    final pads = _pads;
+    if (!_menu || pads == null) return;
+    final r = pads.read();
+    final (x, y) = r.leftStick;
+    _padNav.update(
+      UiPadButtons(
+        up: r.pressed(PadButton.dpadUp) || y > 0.5,
+        down: r.pressed(PadButton.dpadDown) || y < -0.5,
+        left: r.pressed(PadButton.dpadLeft) || x < -0.5,
+        right: r.pressed(PadButton.dpadRight) || x > 0.5,
+        accept: r.pressed(PadButton.a),
+        back: r.pressed(PadButton.b),
+      ),
+      const Duration(milliseconds: 16),
+    );
+  }
+
   @override
   void dispose() {
+    _padTimer?.cancel();
+    unawaited(_menuAudio?.pause());
     _devicesTimer?.cancel();
     // The host going away ends its session (its sim isolate, recording and
     // audio): the app quits through exit(), but a test's teardown only
@@ -63,6 +92,15 @@ class _PlayerHostState extends State<PlayerHost> {
 
   /// The launcher shows (a plain real-time start, or the panel's way back).
   bool _launcher = false;
+
+  /// The main menu shows over [_kit], which is null while it loads, and
+  /// lists [_catalog]. With [_fromMenu] the session is one the menu
+  /// started, and its end leads to the next episode.
+  bool _menu = false;
+  UiKit? _kit;
+  Map<int, List<CatalogEntry>> _catalog = const {};
+  bool _fromMenu = false;
+  MenuAudio? _menuAudio;
   List<(String, String)> _gameSaves = const [];
   List<DebugSave> _debugSaves = const [];
   List<DebugMenuEntry>? _debugMenu;
@@ -107,12 +145,73 @@ class _PlayerHostState extends State<PlayerHost> {
     );
   }
 
-  /// Back to the launcher from a running session (the panel).
+  /// Back to the launcher from a running session by the panel, or to the
+  /// main menu for a run that opened it.
   Future<void> _backToLauncher() async {
     final old = _session;
     setState(() => _session = null);
     await old?.close();
-    _showLauncher();
+    widget.args.menu ? _showMenu() : _showLauncher();
+  }
+
+  /// Shows the main menu with the game folder's episodes at once and the S2
+  /// season's UI assets and sounds as they load.
+  void _showMenu() {
+    setState(() {
+      _menu = true;
+      _catalog = readCatalog();
+    });
+    _padTimer ??= Timer.periodic(
+      const Duration(milliseconds: 16),
+      (_) => _readMenuPad(),
+    );
+    if (_kit == null) {
+      unawaited(
+        loadMenuKit(log: _log).then((k) {
+          if (!mounted) return;
+          setState(() => _kit = k.kit);
+          _menuAudio = k.audio;
+        }),
+      );
+    } else {
+      unawaited(_menuAudio?.resume());
+    }
+  }
+
+  /// Leaves the main menu for [s], its episode's slice booted as it says.
+  void _menuStart(MenuStart s) {
+    final a = widget.args;
+    a.slice = s.entry.path;
+    a.scene = s.entry.path.split('/').last;
+    _fromMenu = true;
+    unawaited(_menuAudio?.pause());
+    _padTimer?.cancel();
+    _padTimer = null;
+    setState(() => _menu = false);
+    _open(null, start: s.start, none: true);
+  }
+
+  /// Opens the next episode when a menu-started slice ended by the game
+  /// starting one the game folder holds (the menu's Episode Select), else
+  /// the menu.
+  Future<void> _finished(String next) async {
+    if (!_fromMenu) return;
+    final set = RegExp(r'^(Minecraft\d{3})').firstMatch(next)?[1];
+    final entry = set == null ? null : episodeOf(_catalog, set);
+    _log(
+      'end of the episode: the game opens $next; '
+      '${entry == null ? 'back to the main menu' : 'starting ${entry.name}'}',
+    );
+    if (entry == null) {
+      final old = _session;
+      setState(() => _session = null);
+      await old?.close();
+      _showMenu();
+      return;
+    }
+    // The earlier episodes' choices are the slot's own event log, which the
+    // ended episode wrote.
+    _menuStart((entry: entry, start: {'kind': 'episode', 'choices': 'save'}));
   }
 
   void _log(String m) {
@@ -134,17 +233,22 @@ class _PlayerHostState extends State<PlayerHost> {
     // The launcher's saved Input choice, for launcher runs only (scripted,
     // captured and unattended runs keep the command line's, Auto by
     // default, so a saved choice never changes them).
-    if (!a.inputDeviceGiven && a.launcher) {
+    if (!a.inputDeviceGiven && a.plainStart) {
       a.inputDevice = _settings.inputDevice;
     }
     // Its graphics options likewise.
-    if (!a.renderPrefsGiven && a.launcher) {
+    if (!a.renderPrefsGiven && a.plainStart) {
       a.renderPrefs = _settings.renderPrefs;
     }
     if (a.profile case final dir?) debug.profiler = openProfiler(dir);
     _devicesTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && _launcher) setState(() {});
+      if (mounted && (_launcher || _menu)) setState(() {});
     });
+    if (a.menu) {
+      _menu = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showMenu());
+      return;
+    }
     if (a.launcher) {
       _launcher = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _showLauncher());
@@ -232,7 +336,7 @@ class _PlayerHostState extends State<PlayerHost> {
     if (!mounted) return;
     // The F1 panel's graphics choices are kept as the launcher's (a
     // launcher run's only, as the launcher's own are).
-    if (widget.args.launcher) {
+    if (widget.args.plainStart) {
       s.onRenderPrefs = (p) => _settings.renderPrefs = p;
     }
     setState(() {
@@ -241,13 +345,61 @@ class _PlayerHostState extends State<PlayerHost> {
     });
   }
 
+  /// The player's own options the menu shows, the input device and the
+  /// graphics options, kept as the launcher keeps them.
+  PlayerOptions get _options => PlayerOptions(
+    inputDevice: widget.args.inputDevice,
+    pads: _pads == null && !widget.args.pad
+        ? const []
+        : (_hostPads ??= HostPads()).devices(),
+    renderPrefs: widget.args.renderPrefs,
+    onInputDevice: (d) => setState(() {
+      widget.args.inputDevice = d;
+      _settings.inputDevice = d;
+    }),
+    onRenderPref: _setRenderPref,
+  );
+
+  void _setRenderPref(String key, String? value) => setState(() {
+    final p = {...widget.args.renderPrefs};
+    if (value == null) {
+      p.remove(key);
+    } else {
+      p[key] = value;
+    }
+    widget.args.renderPrefs = p;
+    _settings.renderPrefs = p;
+  });
+
+  Widget _menuScreen() {
+    final kit = _kit;
+    if (kit == null) return const ColoredBox(color: Colors.black);
+    final saves = widget.args.saves;
+    return UiTheme(
+      kit: kit,
+      child: GameMenu(
+        catalog: _catalog,
+        stores: {
+          for (final MapEntry(key: season, value: list) in _catalog.entries)
+            if (list.firstOrNull case final first?)
+              season: seasonStore(saves, first.path),
+        },
+        options: _options,
+        onStart: _menuStart,
+        onExit: () => exit(0),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = _session;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(useMaterial3: true),
-      home: _launcher
+      home: _menu
+          ? _menuScreen()
+          : _launcher
           ? Launcher(
               gameSaves: _gameSaves,
               debugSaves: _debugSaves,
@@ -262,16 +414,7 @@ class _PlayerHostState extends State<PlayerHost> {
                 _settings.inputDevice = d;
               }),
               renderPrefs: widget.args.renderPrefs,
-              onRenderPref: (key, value) => setState(() {
-                final p = {...widget.args.renderPrefs};
-                if (value == null) {
-                  p.remove(key);
-                } else {
-                  p[key] = value;
-                }
-                widget.args.renderPrefs = p;
-                _settings.renderPrefs = p;
-              }),
+              onRenderPref: _setRenderPref,
               onNewGame: (choices) => _launch(
                 null,
                 start: {'kind': 'episode', 'choices': ?choices},
@@ -333,6 +476,7 @@ class _PlayerHostState extends State<PlayerHost> {
                 liveAfter: true,
               ),
               onLauncher: _backToLauncher,
+              onFinished: _finished,
             ),
     );
   }

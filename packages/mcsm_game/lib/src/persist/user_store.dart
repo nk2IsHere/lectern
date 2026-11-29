@@ -87,9 +87,9 @@ class UserStore {
   // alloc-cold: a Save of a bundle, prop or event store (a checkpoint, the
   // prefs), not a steady frame
   /// `Save(resource)`: writes [name] (lower-case) — a bundle with its
-  /// entries and default.save, or a .prop resource's own keys — and the
-  /// index. False for anything else.
-  bool save(GameSession s, String name) {
+  /// entries and default.save, or a .prop resource's own keys — and, with
+  /// [index], the index. False for anything else.
+  bool save(GameSession s, String name, {bool index = true}) {
     if (!writable) return false;
     final lower = name.toLowerCase();
     if (s.resources.bundles[lower] case final entries?) {
@@ -128,6 +128,7 @@ class UserStore {
     } else {
       return false;
     }
+    if (!index) return true;
     _write('$dir/store.json', {
       'created': s.resources.createdResources.toList()..sort(),
       'locations': s.resources.resourceLocations,

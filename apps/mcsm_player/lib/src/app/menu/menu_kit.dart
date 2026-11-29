@@ -1,0 +1,103 @@
+// The main menu's kit, the S2 season's UI assets and the menu's sounds.
+// The sounds are the season's own FMOD events through an audio output over
+// an S2 episode's banks while no episode runs.
+import 'dart:async';
+
+import 'package:mcsm_audio/mcsm_audio.dart' show StartEvent;
+import 'package:mcsm_audio_out/mcsm_audio_out.dart' show AudioOutput;
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui/mcsm_ui.dart';
+
+import 'game_catalog.dart';
+
+/// The menu's pictures, loaded with the kit. They are S2's key art of each
+/// episode, the seasons' art and S2's logo.
+final menuArt = [
+  for (var i = 1; i <= 5; i++) 'ui_carouselDisplay_imageEpisode$i',
+  'ui_seasonPass_seasonOneBackground',
+  'ui_seasonPass_seasonOneImage',
+  'ui_seasonPass_seasonTwoImage',
+  'ui_imageDefaultFeed',
+];
+
+/// The S2 season's overlay in the game folder.
+String seasonTwoDir() => '${gameDir()}/s2';
+
+/// Loads the kit from the S2 season and starts the menu's audio over the
+/// first S2 episode's banks. A season without the files gives the plain
+/// stand-ins and no sound.
+Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
+  void Function(String)? log,
+}) async {
+  final assets = await UiAssets.load(
+    seasonTwoDir(),
+    textures: [...UiSkin.textures, ...menuArt],
+  );
+  final s2 = readCatalog()[2]?.where((e) => e.isEpisode).firstOrNull;
+  final audio = s2 == null ? null : MenuAudio(s2.path, log: log);
+  unawaited(audio?.resume());
+  return (kit: UiKit(assets, sounds: audio), audio: audio);
+}
+
+/// The menu's sounds and music, [UiSound]'s events of S2's Common bank and
+/// the main menu's music, through an [AudioOutput] that runs only while the
+/// menu shows.
+final class MenuAudio extends UiSounds {
+  MenuAudio(this.slice, {this.log});
+
+  /// An S2 episode whose banks hold the season's Common and Menu banks.
+  final String slice;
+  final void Function(String)? log;
+
+  /// S2's main menu music [SRC S2's audio/events.json, event:/Music/Menu/];
+  /// which of its events the shipped menu starts is not traced.
+  static const music = 'event:/Music/Menu/MUS_Boot_090_A';
+
+  AudioOutput? _out;
+  Future<AudioOutput?>? _starting;
+  int _id = 1 << 20;
+  int? _music;
+  bool _paused = false;
+
+  /// Opens the output, when it is not open, and starts the music.
+  Future<void> resume() async {
+    _paused = false;
+    final out = await (_starting ??= _start());
+    if (out == null || _paused) return;
+    if (_music == null) {
+      _music = _id++;
+      out.command(StartEvent(_music!, music));
+    }
+  }
+
+  Future<AudioOutput?> _start() async {
+    try {
+      final out = await AudioOutput.start(slice, native: true, log: log);
+      if (_paused) {
+        await out.dispose();
+        _starting = null;
+        return null;
+      }
+      return _out = out;
+    } on Object catch (e) {
+      log?.call('menu audio: no output ($e); the menu is silent');
+      return null;
+    }
+  }
+
+  /// Closes the output, for an episode's own.
+  Future<void> pause() async {
+    _paused = true;
+    final out = _out;
+    _out = null;
+    _starting = null;
+    _music = null;
+    await out?.dispose();
+  }
+
+  @override
+  void play(UiSound sound) {
+    if (_paused) return;
+    _out?.command(StartEvent(_id++, sound.event));
+  }
+}

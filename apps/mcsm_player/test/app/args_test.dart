@@ -238,6 +238,17 @@ void main() {
   // The launcher (new game, saves, the shipped debug menu) opens for a plain
   // real-time start; any explicit start, route, capture or unattended run
   // skips it.
+  test('menu: a plain start without --slice opens the main menu; '
+      '--launcher or --slice the launcher, --menu the menu again', () {
+    expect(PlayerArgs.parse([]).menu, isTrue);
+    expect(PlayerArgs.parse([]).launcher, isFalse);
+    expect(PlayerArgs.parse(['--launcher']).launcher, isTrue);
+    expect(PlayerArgs.parse(['--launcher']).menu, isFalse);
+    expect(PlayerArgs.parse(['--slice=/s']).menu, isFalse);
+    expect(PlayerArgs.parse(['--slice=/s', '--menu']).menu, isTrue);
+    expect(PlayerArgs.parse(['--background=on']).menu, isFalse);
+  });
+
   test('launcher: only a plain real-time start opens it', () {
     expect(PlayerArgs.parse(['--slice=/s']).launcher, isTrue);
     for (final extra in [

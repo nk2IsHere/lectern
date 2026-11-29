@@ -1,0 +1,192 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_player/src/app/launch/args.dart' show InputDevice;
+import 'package:mcsm_player/src/app/menu/game_catalog.dart';
+import 'package:mcsm_player/src/app/menu/game_menu.dart';
+import 'package:mcsm_player/src/app/menu/menu_kit.dart';
+import 'package:mcsm_player/src/app/menu/menu_pages.dart';
+import 'package:mcsm_player/src/app/menu/menu_service.dart';
+import 'package:mcsm_ui/mcsm_ui.dart';
+
+/// The game folder's seasons, read with their texts from read-only
+/// copies of nothing: the stores stay untouched.
+void main() {
+  final catalog = readCatalog();
+  final ready =
+      catalog[1]?.isNotEmpty == true && catalog[2]?.isNotEmpty == true;
+
+  test('the catalog lists each season\'s episodes in order, then its '
+      'scenes', () {
+    final s1 = catalog[1]!.map((e) => e.name).toList();
+    expect(s1.first, 'ep101');
+    expect(s1.indexOf('ep102'), greaterThan(s1.indexOf('ep101')));
+    expect(s1.last, 'adv_forestTreehouse');
+    expect(catalog[2]!.first.name, 'ep201');
+    expect(episodeOf(catalog, 'Minecraft202')?.name, 'ep202');
+  }, skip: !ready);
+
+  test(
+    'a season\'s texts come from its own menus; a pref write keeps the '
+    'store\'s index',
+    () async {
+      final s2 = await readMenuSeason(
+        catalog[2]!.first.path,
+        null,
+        menuTextNodes(2),
+      );
+      expect(s2.texts['label_settings'], 'Settings');
+      expect(
+        s2.texts['episodes_panelTitleEpisode1'],
+        contains('HERO IN RESIDENCE'),
+      );
+      final s1 = await readMenuSeason(
+        catalog[1]!.first.path,
+        null,
+        menuTextNodes(1),
+      );
+      expect(s1.texts['epi_title1'], contains('The Order of the Stone'));
+      final tmp = Directory.systemTemp.createTempSync('mcsm_menu');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      await writeMenuPrefs(catalog[2]!.first.path, tmp.path, {
+        'Volume Music': 0.3,
+        'Enable Subtitles': false,
+      });
+      expect(File('${tmp.path}/store.json').existsSync(), isFalse);
+      final back = await readMenuSeason(
+        catalog[2]!.first.path,
+        tmp.path,
+        const [],
+      );
+      expect(back.prefs['Volume Music'], closeTo(0.3, 1e-6));
+      expect(back.prefs['Enable Subtitles'], false);
+    },
+    skip: !ready,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  testWidgets('the menu walks from the main page to an episode\'s New Game '
+      'and back, and shows each page', (tester) async {
+    final seasons = (await tester.runAsync(
+      () async => {
+        for (final s in [1, 2])
+          s: await readMenuSeason(
+            catalog[s]!.first.path,
+            _store(s),
+            menuTextNodes(s),
+          ),
+      },
+    ))!;
+    final kit = (await tester.runAsync(
+      () async => UiKit(
+        await UiAssets.load(
+          seasonTwoDir(),
+          textures: [...UiSkin.textures, ...menuArt],
+        ),
+      ),
+    ))!;
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final started = <String>[];
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RepaintBoundary(
+          key: key,
+          child: UiTheme(
+            kit: kit,
+            child: GameMenu(
+              catalog: catalog,
+              stores: const {},
+              seasons: seasons,
+              options: PlayerOptions(
+                inputDevice: InputDevice.auto,
+                pads: const [],
+                renderPrefs: const {},
+                onInputDevice: (_) {},
+                onRenderPref: (_, _) {},
+              ),
+              onStart: (s) =>
+                  started.add('${s.entry.name} ${jsonEncode(s.start)}'),
+              onExit: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<void> shot(String name) async {
+      await tester.pump(const Duration(milliseconds: 400));
+      await _shoot(tester, key, name);
+    }
+
+    Future<void> key0(LogicalKeyboardKey k) async {
+      await tester.sendKeyEvent(k);
+      await tester.pump();
+    }
+
+    await shot('menu_main');
+    final state = tester.state<GameMenuState>(find.byType(GameMenu));
+    state.open('season:2');
+    await tester.pump();
+    await shot('menu_season2');
+    await key0(LogicalKeyboardKey.arrowDown);
+    await shot('menu_season2_ep2');
+    await key0(LogicalKeyboardKey.enter);
+    await shot('menu_episode202');
+    // New Game is the focused button when the episode has no save, else
+    // the second one.
+    final hasSave = seasons[2]!.saves.any((s) => s.project == 'Minecraft202');
+    if (hasSave) await key0(LogicalKeyboardKey.arrowDown);
+    await key0(LogicalKeyboardKey.enter);
+    expect(
+      started.single,
+      startsWith('ep202 {"kind":"episode","choices":"save"}'),
+    );
+    await key0(LogicalKeyboardKey.escape);
+    await key0(LogicalKeyboardKey.escape);
+    state.open('season:1');
+    await tester.pump();
+    await shot('menu_season1');
+    for (final p in [
+      'saves',
+      'settings',
+      'settings:audio',
+      'settings:controls',
+      'settings:graphics',
+    ]) {
+      state.open(p);
+      await tester.pump();
+      await shot('menu_${p.replaceAll(':', '_')}');
+    }
+    expect(tester.takeException(), isNull);
+  }, skip: !ready);
+}
+
+/// A season's store as the player opens it, read only here.
+String? _store(int season) {
+  final d = mcsmPath(season == 1 ? 'saves/default' : 'saves/s2');
+  return Directory(d).existsSync() ? d : null;
+}
+
+/// Writes the frame to `MCSM_UI_SHOTS/<name>.png` when that is set.
+Future<void> _shoot(WidgetTester tester, GlobalKey key, String name) async {
+  final out = Platform.environment['MCSM_UI_SHOTS'];
+  if (out == null || out.isEmpty) return;
+  await tester.runAsync(() async {
+    final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await b.toImage();
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    Directory(out).createSync(recursive: true);
+    File('$out/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+  });
+}

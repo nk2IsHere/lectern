@@ -13,7 +13,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]] [--launcher] [--menu]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -63,7 +63,20 @@ class PlayerArgs {
     this.autopilotPad = false,
     this.inputDeviceGiven = false,
     this.inputDevice = InputDevice.auto,
+    this.launcherAsked = false,
+    this.menuAsked = false,
+    this.sliceGiven = false,
   }) : renderPrefs = renderPrefs ?? {};
+
+  /// `--launcher` makes a plain start open the developer launcher on the
+  /// slice in place of the main menu.
+  final bool launcherAsked;
+
+  /// `--menu` makes a start open the main menu even with `--slice`.
+  final bool menuAsked;
+
+  /// `--slice` was on the command line.
+  final bool sliceGiven;
 
   /// `--input-device=auto|kbm|pad[:<name or number>]` (the launcher's Input
   /// choice; its saved choice when not given): `auto` as the exe (any
@@ -213,10 +226,23 @@ class PlayerArgs {
   /// start, fast-forwarded to its time along its route.
   final String? load;
 
+  /// Whether the run opens the main menu, as a plain start without
+  /// `--slice` or `--launcher` does, or any start with `--menu` that is not
+  /// a capture, a load or a replay.
+  bool get menu =>
+      !launcherAsked &&
+      (menuAsked
+          ? capture == null && load == null && route == null
+          : plainStart && !sliceGiven);
+
   /// Whether the run opens the launcher (new game, the game's saves, debug
-  /// saves, the shipped debug menu): a plain real-time start with nothing
-  /// chosen on the command line.
-  bool get launcher =>
+  /// saves, the shipped debug menu), as a plain start does that does not
+  /// open the main menu.
+  bool get launcher => plainStart && !menu;
+
+  /// A plain real-time start with nothing chosen on the command line. It
+  /// opens the main menu or the launcher and keeps their choices.
+  bool get plainStart =>
       capture == null &&
       !background &&
       start == null &&
@@ -238,7 +264,9 @@ class PlayerArgs {
   /// own event log); null: random.
   final String? choices;
 
-  final String slice, scene;
+  /// The slice played and its first scene. The main menu sets them for the
+  /// episode it starts.
+  String slice, scene;
 
   /// Capture mode's output directory; null for real time.
   final String? capture;
@@ -310,6 +338,10 @@ class PlayerArgs {
     final opts = <String, String>{};
     final renderPrefs = <String, String>{};
     for (final a in argv) {
+      if (a == '--launcher' || a == '--menu') {
+        opts[a.substring(2)] = 'on';
+        continue;
+      }
       final m = RegExp(r'^--([a-z0-9-]+)=(.*)$').firstMatch(a);
       if (m == null) throw UsageError('bad argument "$a"');
       // Repeatable: one S2 render setting each.
@@ -338,6 +370,8 @@ class PlayerArgs {
         'background',
         'pad',
         'input-device',
+        'launcher',
+        'menu',
         'start',
         'choices',
         'saves',
@@ -624,6 +658,9 @@ class PlayerArgs {
       pace: _pace(opts['pace']),
       autopilotPad: opts['autopilot'] == 'pad',
       inputDeviceGiven: opts['input-device'] != null,
+      launcherAsked: opts['launcher'] == 'on',
+      menuAsked: opts['menu'] == 'on',
+      sliceGiven: opts['slice'] != null,
       inputDevice: switch (InputDevice.parse(opts['input-device'] ?? 'auto')) {
         final d? => d,
         null => throw UsageError(

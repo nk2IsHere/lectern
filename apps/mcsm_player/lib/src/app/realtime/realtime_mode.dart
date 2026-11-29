@@ -61,6 +61,7 @@ class PlayerApp extends StatefulWidget {
     required this.debug,
     this.onRestart,
     this.onLauncher,
+    this.onFinished,
     this.golden,
     this.keepTicking = false,
     this.recordFrames = const [],
@@ -146,6 +147,10 @@ class PlayerApp extends StatefulWidget {
 
   /// Back to the launcher (closes this session).
   final VoidCallback? onLauncher;
+
+  /// Called once with what the game opens next when the slice ended
+  /// ([Session.finished]) in a run without `--until`.
+  final void Function(String next)? onFinished;
 
   @override
   State<PlayerApp> createState() => _PlayerAppState();

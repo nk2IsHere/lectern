@@ -63,42 +63,9 @@ class Launcher extends StatelessWidget {
   final void Function(DebugSave save) onDebugSave;
   final void Function(DebugMenuEntry entry) onDebugEntry;
 
-  /// The dropdown's entries: Auto, keyboard and mouse, each connected
-  /// controller, and the chosen one when it isn't connected.
-  List<(InputDevice, String)> get _choices {
-    final out = <(InputDevice, String)>[
-      (InputDevice.auto, 'Auto (any controller or keyboard & mouse)'),
-      (InputDevice.kbm, 'Keyboard & mouse'),
-    ];
-    final names = <String, int>{};
-    for (final p in pads) {
-      names[p.name] = (names[p.name] ?? 0) + 1;
-    }
-    for (final p in pads) {
-      final n = names[p.name]! > 1 ? ' (${p.nth + 1})' : '';
-      out.add((InputDevice(InputKind.pad, pad: p), '${p.name}$n'));
-    }
-    if (_selected case final s when !out.any((e) => e.$1 == s)) {
-      out.add((
-        s,
-        s.pad != null
-            ? '${s.pad!.name} (not connected)'
-            : 'Controller ${s.match ?? ''}'.trim(),
-      ));
-    }
-    return out;
-  }
+  List<(InputDevice, String)> get _choices => inputChoices(inputDevice, pads);
 
-  /// The entry for [inputDevice]: a saved pad that is connected under
-  /// another place shows as that pad.
-  InputDevice get _selected {
-    if (inputDevice.pad case final saved? when !pads.contains(saved)) {
-      for (final p in pads) {
-        if (p.name == saved.name) return InputDevice(InputKind.pad, pad: p);
-      }
-    }
-    return inputDevice;
-  }
+  InputDevice get _selected => selectedInput(inputDevice, pads);
 
   @override
   Widget build(BuildContext context) {
@@ -262,4 +229,45 @@ class Launcher extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The Input choices of Auto, keyboard and mouse, each connected
+/// controller, and [chosen] when it isn't connected.
+List<(InputDevice, String)> inputChoices(
+  InputDevice chosen,
+  List<PadDevice> pads,
+) {
+  final out = <(InputDevice, String)>[
+    (InputDevice.auto, 'Auto (any controller or keyboard & mouse)'),
+    (InputDevice.kbm, 'Keyboard & mouse'),
+  ];
+  final names = <String, int>{};
+  for (final p in pads) {
+    names[p.name] = (names[p.name] ?? 0) + 1;
+  }
+  for (final p in pads) {
+    final n = names[p.name]! > 1 ? ' (${p.nth + 1})' : '';
+    out.add((InputDevice(InputKind.pad, pad: p), '${p.name}$n'));
+  }
+  if (selectedInput(chosen, pads) case final s
+      when !out.any((e) => e.$1 == s)) {
+    out.add((
+      s,
+      s.pad != null
+          ? '${s.pad!.name} (not connected)'
+          : 'Controller ${s.match ?? ''}'.trim(),
+    ));
+  }
+  return out;
+}
+
+/// The entry for [chosen]. A saved pad that is connected under another place
+/// shows as that pad.
+InputDevice selectedInput(InputDevice chosen, List<PadDevice> pads) {
+  if (chosen.pad case final saved? when !pads.contains(saved)) {
+    for (final p in pads) {
+      if (p.name == saved.name) return InputDevice(InputKind.pad, pad: p);
+    }
+  }
+  return chosen;
 }

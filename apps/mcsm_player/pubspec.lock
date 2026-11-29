@@ -333,6 +333,13 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  mcsm_ui:
+    dependency: "direct main"
+    description:
+      path: "../../packages/mcsm_ui"
+      relative: true
+    source: path
+    version: "0.0.0"
   meta:
     dependency: transitive
     description:
