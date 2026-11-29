@@ -1,0 +1,34 @@
+# Ep101 treehouse in GameApp.exe at 1/30 s: the first timed choice (its
+# notification and timer bar), the pause menu's fade in, a close and a second
+# open, the settings menu and the main menu's first seconds. Each frame is
+# saved with the pause menu's fill alpha and the choice timer's time.
+#   OUT=<mac dir> data/work/coordinator/winelock.sh s1ui \
+#     dart private/oracle/harness.dart run research/2026-11-29/s1ui/menus.txt
+restart
+lua 'GetPreferences()["Enable Subtitles"] = true return true'
+debug-start Minecraft101 "Forest Treehouse"
+wait "#H.choices() > 0" 300
+pause
+dt 0.033333335
+capture C:\mcsm\oracle\harness\s1ui\choice 1 - "local a = AgentFind('ui_dialog_timerMask1') return a and AgentGetProperty(a, 'Render Axis Scale')"
+step 120 0.033333335
+capture-stop
+capture C:\mcsm\oracle\harness\s1ui\pause 1 - "local a = AgentFind('ui_menuPause_fillForeground') return a and AgentGetProperty(a, 'Render Constant Alpha'), a and AgentIsHidden(a)"
+thread 'Menu_Open()'
+step 60 0.033333335
+thread 'Menu_Pause_Close()'
+step 60 0.033333335
+thread 'Menu_Open()'
+step 60 0.033333335
+thread 'Menu_Options()'
+step 60 0.033333335
+capture-stop
+fetch C:\mcsm\oracle\harness\s1ui ${OUT}
+thread 'Menu_Pause_Main()'
+resume 0.033333335
+wait "SceneIsActive('ui_menuMain.scene')" 300
+pause
+capture C:\mcsm\oracle\harness\s1ui\main 1
+step 90 0.033333335
+capture-stop
+fetch C:\mcsm\oracle\harness\s1ui ${OUT}

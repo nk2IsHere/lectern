@@ -358,6 +358,9 @@ Lighting, shadows and post effects are in [shading](shading.md), [shadows](shado
   module_text2 and module_text default it to 0. [LOCAL]
   The closing credits' text (ui_credits_text, Text Render Layer 10) draws over the mine layers (Render Layer 7). [LOCAL]
   ui_popupButton_label has both keys (100 and 101: the text is 101), and ui_openingCredits' text is 500. [LOCAL]
+- The pause menu fades in under a black fill: `ui_menuPause_fillForeground` (ui_fill, Render Layer 9999 from the scene) draws over the menu's meshes and texts (layers −2 to 0), and `ui_menuPause_show.chore` keys its Render Constant Alpha from 1 to 0 over 1 s and its Visible off at the end; `ui_menuPause_hide.chore` keys it back. [LOCAL]
+  In GameApp.exe the menu's texts fade with its buttons under the fill: 0.2 s into the show chore (fill alpha 0.926) the header and the button labels are as dark as the buttons. Opened a second time, the fill draws from the open with no Constant Alpha set (−1) and covers the whole menu black until the show chore's first frame; the settings menu (`Menu_Options`) draws its header, four buttons and the Previous Menu legend button about 0.1 s after it opens. [ORACLE ep101 Forest Treehouse, pause menu at 1/30 s, `research/2026-11-29/s1ui/menus.txt`]
+- The main menu's key art (adv_keyArt101) shows its sunlit glass dome behind the castle in every frame of its first seconds. [ORACLE ep101 main menu from the pause menu, `research/2026-11-29/s1ui/menus.txt`]
 
 ### Ep105 newWorld's cloud slabs [LOCAL]
 
