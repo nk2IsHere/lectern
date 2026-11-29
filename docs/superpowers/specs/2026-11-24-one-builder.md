@@ -500,10 +500,21 @@ Not checked yet (each step's checks list what was; these were left out and are o
   skin-once D1 runs were identical (the skinned draws then read the dispatch's output as plain vertex streams), so the
   difference is in the pulled path's skinned-once draws (their bindings of `skin:once`, kept across the buffer's
   growth as places are added, are the first suspect).
-- G1's sort (from B9). S1 sorts by render layer, view depth and set; S2's `mesh_order.dart` by its keys. Whether one
-  sort with season keys reproduces both orders exactly; S1's depth test (less-or-equal, last draw wins a tie) makes
-  its order part of the picture.
-- E1's world normal, as above.
-- S1's `LookFrame` moves into the look passes' state or the frame source in A1, decided by what reads it.
+- G1's sort (from B9), closed (2026-11-29): one sort with season keys. Both seasons' render lists sort with
+  `msvc_sort.dart` (MSVC's std::sort, so equal keys end as the exes leave them): S2's by `mesh_order.dart`'s keys, S1's
+  alpha list by its look's key, which orders as GameApp.exe's kind · (layer + 0x8000) · depth · set does
+  (formats/telltale/visual/materials.md "Alpha draw order within a mesh"). A list of up to 32 draws sorts the same as
+  before (insertion sort in both); D1 identical. S1's opaque draws keep the listing's order, as before.
+- E1's world normal, closed (2026-11-29): GameApp.exe takes a skinned normal by the blended bones' 3 × 3 times the
+  world's and a plain mesh's by the world's 3 × 3, with no inverse-transpose (formats/telltale/visual/shading.md
+  "Vertex-lit and skinned sets", from an apitrace of the town fair hall), as the skinning dispatch writes it. The
+  unskinned and skinned bodies now take it so too (they took the inverse-transpose, flutter_scene's): a prop under a
+  non-uniform Render Axis Scale ((2, 1, 2) on some of S1's) lights as the exe's; D1 identical, as its treehouse has
+  none in view. Not compared in a scene that has one.
+- S1's `LookFrame`, closed (2026-11-29): the look passes keep each scene's look, made from the frame source
+  (`LookSource`, which the runtime frame source gives), as S2's builder keeps its scenes' state; the player's plan maker
+  and the route tool name the shown scene and the views only. D1 identical.
+- G1.4, the texture model, closed without doing it (2026-11-29): its gain is the merged main pass's speed, whose cost
+  the owner accepted and does not want measured again; the main pass is on one path without it.
 - A debug build draws no pulled passes, so it shows no S1 meshes (D1); the integration tests check keys and timing,
-  not the picture.
+  not the picture. This is the design: a debug build runs Flutter's own engine, which cannot load the cooked programs.
