@@ -70,21 +70,17 @@ final _matDiffuse = symbolOfLua('material_ui_base - Diffuse Color');
 final _matAlpha = symbolOfLua('material_ui_base - Alpha');
 final _matLight = symbolOfLua('material_ui_base - Light Intensity');
 
-/// One agent's values as an item of a screen. Its keys are `shown` (the
-/// agent draws: not hidden, its scene active and shown), `x` and `y` (its
-/// place on screen through its scene's camera, shares of the view from its
-/// top left), `sx` and `sy` (the view heights that one unit of the agent
-/// covers along its x and y), `roll`, `alpha`, `priority` (its scene's),
-/// `layer`, `mesh`, `tint` (Render Diffuse Color), `diffuse`, `matAlpha`
-/// and `light` (S2's UI material's Diffuse Color, Alpha and Light
-/// Intensity), `bx0`, `by0`, `bx1` and `by1` (its selection box in its own
-/// units about its place), `rollover` (the cursor over it), `texture` and
-/// `texture2` (the pictures its first two texture instances draw now) and
-/// `tex.<stem>` (each instance's, '' while hidden). A text agent adds
-/// `font`, `text`, `textScale`, `textColor`, `textAlpha`, `align`,
-/// `valign`, `width`, `ox`, `oy` (its Text keys), `speed`, `refH` and
-/// `reveal` (a subtitle's shown part). Colours have the form 0xAARRGGBB. A
-/// value is written only when it changed.
+/// One agent's values as an item of a screen: `shown` (it draws), `x` and
+/// `y` (its place through its scene's camera, shares of the view from its
+/// top left), `sx` and `sy` (the view heights one of its units covers),
+/// `roll`, `alpha`, `priority`, `layer`, `mesh`, `tint`, `diffuse`,
+/// `matAlpha` and `light` (S2's UI material's), `bx0` to `by1` (its
+/// selection box in its own units), `rollover`, `texture`, `texture2` and
+/// `tex.<stem>` (the textures its instances draw now, '' while hidden),
+/// and for a text agent `font`, `text`, `textScale`, `textColor`,
+/// `textAlpha`, `align`, `valign`, `width`, `ox`, `oy`, `speed`, `refH` and
+/// `reveal`. Colours have the form 0xAARRGGBB. A value is written only when
+/// it changed.
 final class UiAgentReader {
   // alloc: an agent's kept values, made when it is first read
   UiAgentReader(this.agent) : _values = Float64List(_Key.values.length) {
