@@ -129,8 +129,12 @@ extension _ProbeWatch on ProbeRun {
   }
 
   /// The shown scene's camera within a metre of the origin in a drawn
-  /// frame (RenderDelay's held frames show nothing): reported at its first
-  /// frame, and how many drawn frames it lasted.
+  /// frame (RenderDelay's held frames show nothing, nor do frames under
+  /// an opaque ui_overlay): reported at its first frame, and how many
+  /// drawn frames it lasted. A camera no chore covers glides to the origin
+  /// under its idle drift in the exe too, behind a fade's black (Ep201's
+  /// cs_getSword_10 after _9's fade out [ORACLE2 ep201 Rival Town Treasure
+  /// Room - Sneak, cam_cutsceneChore per frame]).
   void _cameraCheck() {
     final w = watchdog;
     if (!s.render.drawn) return;
@@ -140,7 +144,8 @@ extension _ProbeWatch on ProbeRun {
         sc != null &&
         cam != null &&
         sc.name.startsWith('adv_') &&
-        cam.world.$1.length < _Watchdog.originRadius;
+        cam.world.$1.length < _Watchdog.originRadius &&
+        !_isTrue(lua(_overlayOpaque));
     if (near) {
       if (w.camFrames++ == 0) {
         _note('CAMERA near the origin: ${_stateLine()}');
@@ -209,3 +214,10 @@ const _dialogClocks = r'''
   for _, id in ipairs(Dialog_GetBackground() or {}) do look(id) end
   return table.concat(out, ",")
 ''';
+
+/// ui_overlay shown with an opaque colour (a fade's black over the frame).
+const _overlayOpaque =
+    'local c = AgentFind("ui_overlay") '
+    'and AgentGetProperty("ui_overlay", "Text Background Color") '
+    'return tostring(c ~= nil and c.a >= 0.99 '
+    'and AgentGetProperty("ui_overlay", "Runtime: Visible") == true)';
