@@ -280,9 +280,27 @@ extension _ProbeFreeWalk on ProbeRun {
             s.post(InputEvent(key, 0));
             releaseAt.add((t + 0.5, InputEvent(key, 1)));
           } else if (k == '0') {
+            // To the trigger's use position, or to its middle when that
+            // position may fall outside it. A thin trigger across a way is
+            // walked through, and its use position half a metre in front
+            // stops Jesse short (Ep201's trigger_dialog_llama, 0.4 m deep,
+            // whose use position kept Jesse 0.3 m from it for 90 s).
             lua('''
               local a = AgentFind("$name")
-              ThreadStart(function() AgentPathToAgent(Game_GetPlayer(), a) end)
+              local p = Game_GetPlayer()
+              ThreadStart(function()
+                local u = PathAgentGetUsePosition(p, a)
+                local c = AgentGetWorldPos(a)
+                local mn = AgentGetProperty(a, "Extents Min")
+                local mx = AgentGetProperty(a, "Extents Max")
+                local half = mn and mx and math.min(mx.x - mn.x, mx.z - mn.z) / 2
+                local dx, dz = u.x - c.x, u.z - c.z
+                if half and dx * dx + dz * dz > half * half then
+                  AgentPathToPosition(p, c)
+                else
+                  AgentPathToAgent(p, a)
+                end
+              end)
             ''');
           } else {
             lua('''
