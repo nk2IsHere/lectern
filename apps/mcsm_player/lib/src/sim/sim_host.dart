@@ -268,6 +268,8 @@ class SimHost {
       replay?.bootWindow(game);
       bootRun(game, runStart);
     }
+    // A restored session runs no boot: the start's flag is set here.
+    if (runStart['mainMenu'] == true) game.endAtMainMenu = true;
     if (runStart['choices'] case final String c) {
       final asked = runStart['choicesAsked'];
       log(

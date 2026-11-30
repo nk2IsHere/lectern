@@ -11,7 +11,7 @@ import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_ui/mcsm_ui.dart'
-    show UiAssets, UiKit, UiSkin, notificationTextures;
+    show UiAssets, UiKit, UiSkin, notificationTextures, playTextures;
 import 'package:prismarine_debug/prismarine_debug.dart' show UiWork;
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_scene/prismarine_scene.dart'
@@ -175,7 +175,11 @@ class Session {
     unawaited(
       UiAssets.load(
         dir,
-        textures: [...UiSkin.textures, ...notificationTextures],
+        textures: [
+          ...UiSkin.textures,
+          ...notificationTextures,
+          ...playTextures,
+        ],
       ).then((a) {
         if (!_closed) uiKit.value = UiKit(a);
       }),

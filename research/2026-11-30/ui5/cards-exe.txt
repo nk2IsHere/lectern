@@ -1,0 +1,16 @@
+# The exe's frames of the presentation scenes for side-by-sides with the UI mod's screens: from a debug start
+# ${BUTTON} of ${PROJECT}, once ${WAIT} holds, every ${EVERY} frames ${COUNT} times at 1/30 s, each frame with its
+# game time.
+#   OUT=<local dir> VMD=<dir name> PROJECT=Minecraft203 BUTTON="Previously On"
+#   WAIT="SceneIsActive('ui_previouslyOn.scene')" EVERY=6 COUNT=40 FRAMES=250
+#   MCSM_SEASON=2 dart private/oracle/harness.dart run research/2026-11-30/ui5/cards-exe.txt
+restart
+dt 0.033333335
+debug-start ${PROJECT} "${BUTTON}"
+wait "${WAIT}" 600
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT} - "return GetTotalTime()"
+waitframes ${FRAMES} 9000
+capture-stop
+capture-flush
+pause
+fetch C:/mcsm/oracle/harness/${VMD} ${OUT}/vm

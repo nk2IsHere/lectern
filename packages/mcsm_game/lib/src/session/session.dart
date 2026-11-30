@@ -896,6 +896,12 @@ class GameSession implements SceneHooks {
   /// (the exe would load it). Null while playing.
   String? sliceEnded;
 
+  /// Whether the game's own way back to its main menu (`SubProject_Switch`
+  /// to `Menu_Main.lua`, the pause menu's Main Menu) ends the slice, for a
+  /// run that the game-wide main menu started and returns to. The host sets
+  /// it from the run's start (`mainMenu`), also for a restored session.
+  bool endAtMainMenu = false;
+
   @override
   void sceneMissing(String name, {required bool open}) {
     final file = sceneFileName(name);

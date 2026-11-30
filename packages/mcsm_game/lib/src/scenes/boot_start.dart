@@ -10,7 +10,8 @@ import '../walk/idle_pins.dart';
 /// shipped debug menu button: `script`, `command`) or the slice seed;
 /// then its `lua`, if any, on the main state; its `idlePins` set the
 /// oracle's idle phases into the run, its `drive` the steps a comparison
-/// takes.
+/// takes, and `mainMenu` ends the slice where the game returns to its main
+/// menu ([GameSession.endAtMainMenu]).
 void bootStart(GameSession g, Map<String, Object?> start) {
   // A comparison run's oracle idle phases (walk/idle_pins.dart).
   if (start['idlePins'] case final Object pins) {
@@ -22,6 +23,9 @@ void bootStart(GameSession g, Map<String, Object?> start) {
   if (start['drive'] case final Object steps) {
     g.drive = DriveScript.fromJson(steps);
   }
+  // A run of the game-wide main menu ends where the game returns to its
+  // own main menu.
+  if (start['mainMenu'] == true) g.endAtMainMenu = true;
   final set = g.bootEpisodeSet;
   switch (start['kind']) {
     case 'continue':

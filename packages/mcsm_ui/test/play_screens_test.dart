@@ -1,0 +1,299 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:prismarine_ui/prismarine_ui.dart';
+
+import 'shots.dart';
+
+/// The treasure room's first choice as the game's binding gives it at
+/// 33.0 s of its reference route: four buttons, the timer half run.
+void _choice(UiModel m) {
+  m.open('dialog');
+  const texts = [
+    'Anything for a good story.',
+    'Better to be truthful.',
+    'It’s your call, Lukas.',
+    '...',
+  ];
+  for (var i = 0; i < 4; i++) {
+    final item = 'ui_dialog_mouse${i + 1}';
+    final x = i.isEven ? -2.5 : 2.53, y = i < 2 ? -2.46 : -3.25;
+    for (final (k, v) in [
+      ('x', x),
+      ('y', y),
+      ('bx', x),
+      ('by', y),
+      ('w', 4.7),
+      ('h', 0.7),
+      ('alpha', 1.0),
+      ('color', 0xFFFFFFFF.toDouble()),
+      ('textScale', 0.95),
+      ('width', 4.5),
+      ('align', 2.0),
+      ('valign', 2.0),
+    ]) {
+      m.set('dialog', item, k, v);
+    }
+    m
+      ..set('dialog', item, 'visible', true)
+      ..set('dialog', item, 'rollover', i == 1)
+      ..set('dialog', item, 'text', texts[i]);
+  }
+  for (final (k, v) in [
+    ('x', -0.06),
+    ('y', -4.75 + 0.8),
+    ('bx', -0.06),
+    ('by', -4.75 + 0.8),
+    ('w', 8.5),
+    ('h', 0.3),
+    ('alpha', 1.0),
+  ]) {
+    m.set('dialog', 'ui_dialog_timerBackground', k, v);
+  }
+  m
+    ..set('dialog', 'ui_dialog_timerBackground', 'visible', true)
+    ..set('dialog', 'ui_dialog_timer', 'playing', true)
+    ..set('dialog', 'ui_dialog_timer', 'time', 1.0)
+    ..set('dialog', 'ui_dialog_timer', 'length', 4.0);
+}
+
+/// Sets [item] of [screen] from [values].
+void _item(UiModel m, String screen, String item, Map<String, Object> values) {
+  for (final MapEntry(:key, :value) in values.entries) {
+    m.set(screen, item, key, value is int ? value.toDouble() : value);
+  }
+}
+
+Future<UiKit> _kit(WidgetTester tester) async {
+  final root = seasonTwo();
+  if (root == null) return UiKit.empty();
+  return (await tester.runAsync(
+    () async => UiKit(
+      await UiAssets.load(
+        root,
+        textures: [...UiSkin.textures, ...playTextures],
+      ),
+    ),
+  ))!;
+}
+
+Widget _layer(UiReplica ui, UiKit kit) => UiLayer(
+  ui: ui,
+  kit: ValueNotifier(kit),
+  screenOf: (s) => Offset.zero & s,
+  post: (_) {},
+);
+
+void main() {
+  testWidgets('the dialog choices show the bound texts at their buttons and '
+      'the timer from its chore', (tester) async {
+    final root = seasonTwo();
+    final kit = root == null
+        ? UiKit.empty()
+        : (await tester.runAsync(
+            () async =>
+                UiKit(await UiAssets.load(root, textures: [...playTextures])),
+          ))!;
+    final model = UiModel();
+    _choice(model);
+    final ui = UiReplica()..apply(model.takeDelta()!);
+    await shoot(
+      tester,
+      kit,
+      'dialog_choices',
+      ColoredBox(color: const Color(0xFF203040), child: _layer(ui, kit)),
+    );
+    expect(find.byType(UiText), findsNWidgets(4));
+    // Button 2 at x 2.53 UI units: right of the centre by a quarter of
+    // the screen's height.
+    final b2 = tester.getCenter(find.byType(UiText).at(1));
+    expect(b2.dx, closeTo(640 + 2.53 * 720 / 10.795, 2));
+
+    // A hidden button and a stopped timer draw nothing.
+    model
+      ..set('dialog', 'ui_dialog_mouse4', 'visible', false)
+      ..set('dialog', 'ui_dialog_timer', 'playing', false);
+    ui.apply(model.takeDelta()!);
+    await tester.pump();
+    expect(find.byType(UiText), findsNWidgets(3));
+    expect(find.byType(UiSliceBox), findsNWidgets(3));
+  });
+
+  testWidgets('a subtitle shows the revealed part of its line', (tester) async {
+    final model = UiModel()
+      ..open('subtitle')
+      ..set('subtitle', 'ui_subtitle_text', 'visible', true)
+      ..set('subtitle', 'ui_subtitle_text', 'text', 'It’s all fair game.')
+      ..set('subtitle', 'ui_subtitle_text', 'reveal', 0.25)
+      ..set('subtitle', 'ui_subtitle_text', 'speed', 2.0)
+      ..set('subtitle', 'ui_subtitle_text', 'y', -5.35)
+      ..set('subtitle', 'ui_subtitle_text', 'width', 15.0);
+    final ui = UiReplica()..apply(model.takeDelta()!);
+    await shoot(tester, UiKit.empty(), 'subtitle', _layer(ui, UiKit.empty()));
+    final t = tester.widget<UiText>(find.byType(UiText));
+    expect(t.text, 'It’s all ');
+  });
+
+  testWidgets("S1's notification, the reticle, the fade and a dialog box", (
+    tester,
+  ) async {
+    final kit = await _kit(tester);
+    final model = UiModel()
+      ..open('ui_notification')
+      ..open('reticle')
+      ..open('hud')
+      ..open('dialogBox');
+    // Ep101's first tutorial at 133.5 s [LOCAL ep101-A route].
+    for (final (item, v) in [
+      ('ui_notification_background', {'x': -8.75, 'y': 4.5}),
+      ('ui_notification_tutorialIcon', {'x': -8.2, 'y': 4.5}),
+      (
+        'ui_notification_tutorialText',
+        {'x': -7.9, 'y': 4.5, 'text': 'You have a limited time to choose!'},
+      ),
+    ]) {
+      _item(model, 'ui_notification', item, {
+        'visible': true,
+        'alpha': 1,
+        ...v,
+      });
+    }
+    // S1's reticle on a banner with one verb [LOCAL ep101-A route, 284.6 s].
+    _item(model, 'reticle', 'ui_reticle_expandDefault', {
+      'visible': true,
+      'alpha': 1,
+      'x': 1.0,
+      'y': 0.5,
+    });
+    _item(model, 'reticle', 'ui_reticle_textNoun', {
+      'visible': true,
+      'alpha': 1,
+      'x': 1.0,
+      'y': 1.0,
+      'text': 'Banner',
+      'align': 2,
+      'valign': 3,
+      'textScale': 0.85,
+    });
+    _item(model, 'reticle', 'ui_reticle_icon4', {
+      'visible': true,
+      'alpha': 1,
+      'x': 3.35,
+      'y': 1.95,
+      'ox': 0.3,
+      'text': 'Look At',
+      'align': 1,
+      'valign': 2,
+    });
+    _item(model, 'reticle', 'ui_reticle_expandDefaultFacebutton4', {
+      'visible': true,
+      'alpha': 1,
+      'x': 3.35,
+      'y': 1.95,
+      'texture': 'ui_reticle_expandDefaultFacebuttonUp',
+    });
+    // A half faded screen.
+    _item(model, 'hud', 'ui_overlay', {'visible': true, 'alpha': 1});
+    _item(model, 'hud', 'fade', {'r': 0, 'g': 0, 'b': 0, 'a': 0.5});
+    // S2's dialog box with two buttons [LOCAL Ep201 ui_dialogBox].
+    _item(model, 'dialogBox', 'ui_dialogBox_window', {
+      'visible': true,
+      'alpha': 1,
+      'bx': 0,
+      'by': 0.1,
+      'w': 9.04,
+      'h': 6.44,
+    });
+    _item(model, 'dialogBox', 'ui_dialogbox_header', {
+      'visible': true,
+      'alpha': 1,
+      'y': 2.1,
+      'width': 7,
+      'text': 'Main Menu',
+      'color': 0xFF5D5D5D,
+    });
+    _item(model, 'dialogBox', 'ui_dialogbox_message', {
+      'visible': true,
+      'alpha': 1,
+      'y': 1.0,
+      'width': 7,
+      'text': 'Progress since the last checkpoint will be lost.',
+      'color': 0xFF5D5D5D,
+      'textScale': 1.1,
+    });
+    for (final (i, y, label) in [(1, -1.85, 'No'), (2, -0.85, 'Yes')]) {
+      _item(model, 'dialogBox', 'ui_dialogBox_button$i', {
+        'visible': true,
+        'alpha': 1,
+        'x': 0,
+        'y': y,
+        'bx': 0,
+        'by': y,
+        'w': 5,
+        'h': 0.8,
+        'text': label,
+        'textScale': 0.8,
+        'rollover': i == 2,
+      });
+    }
+    final ui = UiReplica()..apply(model.takeDelta()!);
+    await shoot(tester, kit, 'play_others', _layer(ui, kit));
+    final texts = [
+      for (final t in tester.widgetList<UiText>(find.byType(UiText))) t.text,
+    ];
+    expect(
+      texts,
+      containsAll([
+        'You have a limited time to choose!',
+        'Banner',
+        'Look At',
+        'Main Menu',
+        'Yes',
+      ]),
+    );
+  });
+
+  testWidgets('the pause menu draws its bound widgets in their order', (
+    tester,
+  ) async {
+    final kit = await _kit(tester);
+    final model = UiModel()..open('pause');
+    _item(model, 'pause', 'ui_menuPause_background', {'visible': true});
+    _item(model, 'pause', 'menu', {'count': 4});
+    _item(model, 'pause', 'w1', {
+      'kind': 'header',
+      'visible': true,
+      'x': 0,
+      'y': 2.6,
+      'text': 'Paused',
+    });
+    for (final (n, y, label) in [
+      (2, 1.2, 'Resume Game'),
+      (3, 0.2, 'Settings'),
+      (4, -0.8, 'Main Menu'),
+    ]) {
+      _item(model, 'pause', 'w$n', {'kind': 'button', 'visible': true});
+      _item(model, 'pause', 'w${n}_button', {
+        'visible': n == 2,
+        'alpha': 1,
+        'bx': 0,
+        'by': y,
+        'w': 5,
+        'h': 0.8,
+      });
+      _item(model, 'pause', 'w${n}_label', {
+        'visible': true,
+        'x': -2.5,
+        'y': y,
+        'align': 1,
+        'text': label,
+      });
+    }
+    final ui = UiReplica()..apply(model.takeDelta()!);
+    await shoot(tester, kit, 'pause', _layer(ui, kit));
+    final texts = [
+      for (final t in tester.widgetList<UiText>(find.byType(UiText))) t.text,
+    ];
+    expect(texts, ['Paused', 'Resume Game', 'Settings', 'Main Menu']);
+  });
+}

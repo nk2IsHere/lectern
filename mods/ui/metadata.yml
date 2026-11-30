@@ -8,3 +8,6 @@ dependencies: [s1, s2]
 code:
   - packages/mcsm_game/lib/src/api/prism_ui.dart
   - packages/mcsm_game/lib/src/ui/prism_ui_state.dart
+  - packages/mcsm_game/lib/src/ui/ui_agent_binding.dart
+  - packages/mcsm_game/lib/src/ui/ui_place.dart
+  - packages/mcsm_game/lib/src/ui/ui_scene_mirror.dart

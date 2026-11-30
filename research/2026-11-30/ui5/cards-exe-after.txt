@@ -1,0 +1,19 @@
+# As cards-exe.txt, with ${THEN} run as a thread once ${WAIT} holds and the frames captured once ${WAIT2} holds: the
+# next time on of Ep203 after the stats' Continue.
+#   OUT=<local dir> VMD=<dir name> PROJECT=Minecraft203 BUTTON="Next Time On"
+#   WAIT="SceneIsActive('ui_stats.scene')" THEN="Menu_Stats_EndEpisodeContinue()"
+#   WAIT2="not SceneIsHidden('ui_nextTimeOn.scene')" EVERY=6 COUNT=60 FRAMES=370
+#   MCSM_SEASON=2 dart private/oracle/harness.dart run research/2026-11-30/ui5/cards-exe-after.txt
+restart
+dt 0.033333335
+debug-start ${PROJECT} "${BUTTON}"
+wait "${WAIT}" 600
+waitframes 60 300
+thread '${THEN}'
+wait "${WAIT2}" 600
+capture C:/mcsm/oracle/harness/${VMD}/f ${EVERY} ${COUNT} - "return GetTotalTime()"
+waitframes ${FRAMES} 9000
+capture-stop
+capture-flush
+pause
+fetch C:/mcsm/oracle/harness/${VMD} ${OUT}/vm

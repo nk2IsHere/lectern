@@ -116,6 +116,15 @@ LuaTable _table(LuaContext ctx, PrismUiState ui) {
       'text' => UiBindKind.text,
       'visible' => UiBindKind.visible,
       'progress' => UiBindKind.progress,
+      'agent' => UiBindKind.agent,
+      'chore' => UiBindKind.chore,
+      'shown' => UiBindKind.shown,
+      'place' => UiBindKind.place,
+      'scene' => UiBindKind.scene,
+      'share' => UiBindKind.share,
+      'texture' => UiBindKind.texture,
+      'color' => UiBindKind.color,
+      'mirror' => UiBindKind.mirror,
       // alloc: the message of a wrong call
       final k => L.luaError('PrismUI.Bind: no binding kind $k'),
     };

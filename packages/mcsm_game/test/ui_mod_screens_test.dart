@@ -1,0 +1,152 @@
+@Tags(['slicedata'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:test/test.dart';
+
+/// The treasure room's reference route through a game folder whose stack
+/// holds the repository's UI mod: the dialog choices' screen binds the
+/// hidden ui_dialog scene at the first choice, the game plays on as it does
+/// without the mod, and a snapshot restored mid-choice shows the same
+/// screen.
+void main() {
+  final game = gameDir();
+  final ref = mcsmPath('reference/s2c/current');
+  const episode = 'adv_orderHallTreasureRoom201';
+  final repo = mcsmRepo();
+  final skip = !Directory('$game/$episode').existsSync()
+      ? 'no treasure room in $game'
+      : !File('$ref/route.jsonl').existsSync()
+      ? 'no S2c reference at $ref'
+      : repo == null
+      ? 'no repository found from the working directory'
+      : false;
+
+  late final Directory modded;
+  setUpAll(() {
+    if (skip != false) return;
+    // A game folder of links to the live overlays and a pointer to the mod.
+    modded = Directory.systemTemp.createTempSync('ui_mod_game');
+    for (final name in [episode, 'ep201', 's2']) {
+      Link('${modded.path}/$name').createSync('$game/$name');
+    }
+    File('${modded.path}/ui.yml').writeAsStringSync('path: $repo/mods/ui\n');
+  });
+  tearDownAll(() {
+    if (skip == false) modded.deleteSync(recursive: true);
+  });
+
+  (GameSession, InputReplay) start(String slice) {
+    final replay = InputReplay.parse(
+      File('$ref/route.jsonl').readAsStringSync(),
+    );
+    late final GameSession g;
+    g = GameSession(slice, time: () => replay.seed + g.clock.floor());
+    replay.bootWindow(g);
+    bootStart(g, replay.start!);
+    return (g, replay);
+  }
+
+  /// Plays to [until], reading the UI's bindings after every tick.
+  /// Returns the frames played.
+  int play(GameSession g, InputReplay replay, double until) {
+    var frames = 0;
+    while (g.clock < until) {
+      final dt = replay.beforeTick(g);
+      if (dt == null) break;
+      g.tick(dt);
+      g.prismUi?.update(g);
+      frames++;
+    }
+    return frames;
+  }
+
+  List<String> log(GameSession g) => [
+    for (final l in g.runtime.log.lines) jsonEncode(l),
+  ];
+
+  test('the first choice reads from the hidden dialog scene, and the game '
+      'plays on as without the mod', () {
+    final (plain, plainReplay) = start('$game/$episode');
+    play(plain, plainReplay, 40);
+    final (g, replay) = start('${modded.path}/$episode');
+    expect(g.prismUi, isNotNull);
+    play(g, replay, 33);
+    final m = g.prismUi!.model;
+    expect(m.isOpen('dialog'), isTrue);
+    expect(m.get('dialog', 'ui_dialog_mouse4', 'text'), '...');
+    expect(m.get('dialog', 'ui_dialog_mouse2', 'visible'), isTrue);
+    // Button 2 of S2's dialog is at x 2.53 UI units (formats/s2/frame.md).
+    expect(
+      m.get('dialog', 'ui_dialog_mouse2', 'bx')! as double,
+      closeTo(2.53, 0.005),
+    );
+    expect(m.get('dialog', 'ui_dialog_timer', 'length'), 4.0);
+    expect(m.replaced, contains('ui_dialog.scene'));
+    play(g, replay, 40);
+    expect(log(g), log(plain));
+  }, skip: skip);
+
+  test('a snapshot restored mid-choice shows the same screen', () {
+    final reg = gameSnapRegistry();
+    final (a, replayA) = start('${modded.path}/$episode');
+    final frames = play(a, replayA, 32.95);
+    final bytes = a.writeSnapshot(reg);
+    play(a, replayA, 33);
+    final (b, replayB) = start('${modded.path}/$episode');
+    b.readSnapshot(reg, bytes);
+    replayB.skipTo(frames);
+    play(b, replayB, 33);
+    final ma = a.prismUi!.model, mb = b.prismUi!.model;
+    for (var i = 1; i <= 4; i++) {
+      for (final key in ['visible', 'text', 'bx', 'by', 'alpha']) {
+        expect(
+          mb.get('dialog', 'ui_dialog_mouse$i', key),
+          ma.get('dialog', 'ui_dialog_mouse$i', key),
+          reason: 'ui_dialog_mouse$i $key',
+        );
+      }
+    }
+    for (final key in ['playing', 'time', 'length']) {
+      expect(
+        mb.get('dialog', 'ui_dialog_timer', key),
+        ma.get('dialog', 'ui_dialog_timer', key),
+        reason: 'ui_dialog_timer $key',
+      );
+    }
+  }, skip: skip);
+
+  test('the pause menu binds its widgets in the order Menu_Add adds them', () {
+    final g = GameSession('${modded.path}/ep201', timeSeed: fixedTimeSeed);
+    bootStart(g, {'kind': 'episode'});
+    for (var i = 0; i < 60; i++) {
+      g.tick(1 / 30);
+    }
+    // The pause menu opens as the game's pause key opens it, on a thread of
+    // its own: it waits for frames.
+    g.runMain('ThreadStart(Menu_Open)');
+    for (var i = 0; i < 120; i++) {
+      g.tick(1 / 30);
+      g.prismUi!.update(g);
+    }
+    final m = g.prismUi!.model;
+    expect(m.replaced, contains('ui_menupause.scene'));
+    final count = (m.get('pause', 'menu', 'count')! as double).toInt();
+    final kinds = [
+      for (var n = 1; n <= count; n++) m.get('pause', 'w$n', 'kind'),
+    ];
+    expect(kinds.first, 'header');
+    expect(kinds.where((k) => k == 'button').length, greaterThanOrEqualTo(3));
+    final labels = [
+      for (var n = 1; n <= count; n++)
+        if (kinds[n - 1] == 'button') m.get('pause', 'w${n}_label', 'text'),
+    ];
+    print('pause menu: $kinds $labels');
+    expect(labels, everyElement(isA<String>()));
+    expect(m.get('pause', 'ui_menuPause_background', 'visible'), isTrue);
+  }, skip: skip);
+}

@@ -1,0 +1,435 @@
+// A play screen that draws the agents of one hidden UI scene from the UI
+// model: each agent that the scene shows, at its place, size, roll and
+// alpha, as its mesh in S2's look. The mod's Lua binds the values per
+// agent (mods/ui, `PrismUI.Bind` of kind `shown`, `place` and `prop`).
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart';
+import 'package:prismarine_ui/prismarine_ui.dart';
+
+import 'play_assets.dart';
+import 'ui_mesh.dart';
+
+/// One screen of the UI model that mirrors a hidden UI scene.
+///
+/// An agent draws as the S2 mesh of its mesh's name, or the one that
+/// [meshes] gives for it (stems, the keys in lower case). For a scene of S1
+/// that mesh is drawn at the height of the S1 mesh it stands for, and an S1
+/// mesh without one draws as itself. A mesh of [own] (stems in lower case)
+/// draws as the session's season has it, such as a season's title logo.
+/// Only agents whose Render Layer is at least [minLayer] and below
+/// [maxLayer] draw, which lets a screen put texts between two layers.
+@immutable
+class SceneScreen {
+  const SceneScreen(
+    this.name, {
+    this.meshes = const {},
+    this.own = const {},
+    this.minLayer = double.negativeInfinity,
+    this.maxLayer = double.infinity,
+  });
+
+  /// The screen's name in the UI model, such as `qte`.
+  final String name;
+  final Map<String, String> meshes;
+  final Set<String> own;
+  final double minLayer, maxLayer;
+}
+
+/// One drawn agent: its item's values and its draw order.
+final class _Drawn {
+  Map<String, Object?> values = const {};
+  double layer = 0;
+  int order = 0;
+}
+
+/// Draws [screen], the UI model's screen that [spec] describes, over the 3D
+/// view's area.
+class SceneScreenPainter extends CustomPainter {
+  SceneScreenPainter({
+    required this.screen,
+    required this.spec,
+    required this.look,
+    required this.own,
+    super.repaint,
+  });
+
+  final UiScreen screen;
+  final SceneScreen spec;
+
+  /// S2's meshes and textures, and those of the session's own season.
+  final PlayAssets look, own;
+
+  final _drawn = <_Drawn>[];
+  final _pool = <_Drawn>[];
+  final _paint = Paint()..filterQuality = FilterQuality.low;
+  final _plain = Paint();
+  static final _tints = <int, ColorFilter>{};
+  final _ring = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.butt;
+  static final _vertices = Expando<ui.Vertices>();
+  static final _shaders = Expando<ui.ImageShader>();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = screen;
+    if (!s.open) return;
+    if (s.items['scene']?.values['shown'] != true) return;
+    _drawn.clear();
+    var order = 0;
+    for (final MapEntry(:key, :value) in s.items.entries) {
+      if (key == 'scene' || value.values['shown'] != true) continue;
+      final layer = value.values['layer'];
+      final l = layer is double ? layer : 0.0;
+      if (l < spec.minLayer || l >= spec.maxLayer) continue;
+      if (_pool.length <= order) _pool.add(_Drawn()); // alloc: a new most
+      _drawn.add(
+        _pool[order]
+          ..values = value.values
+          ..layer = l
+          ..order = order++,
+      );
+    }
+    // The renderer draws a UI scene's blended meshes by Render Layer, the
+    // scene's order within one layer.
+    _drawn.sort(
+      (a, b) => a.layer != b.layer
+          ? a.layer.compareTo(b.layer)
+          : a.order.compareTo(b.order),
+    );
+    for (final d in _drawn) {
+      drawAgent(canvas, size, d.values);
+    }
+    // Texts draw over the scene's meshes, as the renderer's text pass does.
+    for (final d in _drawn) {
+      final v = d.values;
+      final text = v['text'], x = v['x'], y = v['y'], alpha = v['alpha'];
+      if (text is! String || text.isEmpty || x is! double || y is! double) {
+        continue;
+      }
+      final a = alpha is double ? alpha.clamp(0.0, 1.0) : 1.0;
+      if (a > 0) _drawText(canvas, size, v, text, x, y, a);
+    }
+  }
+
+  /// Draws one agent's item [v] of the screen over [size].
+  void drawAgent(Canvas canvas, Size size, Map<String, Object?> v) {
+    final x = v['x'], y = v['y'], sx = v['sx'], sy = v['sy'];
+    final meshName = v['mesh'];
+    if (x is! double || y is! double || sx is! double || sy is! double) {
+      return;
+    }
+    final alpha = v['alpha'], matAlpha = v['matAlpha'];
+    final a =
+        ((alpha is double ? alpha : 1.0) *
+                (matAlpha is double ? matAlpha : 1.0))
+            .clamp(0.0, 1.0);
+    if (a <= 0) return;
+    if (meshName is! String) return;
+    final stem = PlayAssets.stemOf(meshName);
+    final lower = PlayAssets.lowerOf(stem);
+    final lookStem = spec.meshes[lower] ?? stem;
+    final ownMesh = spec.own.contains(lower);
+    final look = ownMesh ? own : this.look;
+    final shared = ownMesh || identical(look, own);
+    var mesh = look.mesh(lookStem);
+    var assets = look;
+    var fit = 1.0;
+    if (mesh == null) {
+      if (shared || !look.missing(lookStem)) return;
+      mesh = own.mesh(stem);
+      assets = own;
+      if (mesh == null) return;
+    } else if (!shared) {
+      // A mesh of S2 that stands for one of the session's season takes
+      // that mesh's height.
+      final src = own.mesh(stem);
+      if (src == null) return;
+      fit = mesh.width > 0 ? src.width / mesh.width : 1;
+    }
+    final roll = v['roll'];
+    final h = size.height;
+    canvas
+      ..save()
+      ..translate(x * size.width, y * h);
+    if (roll is double && roll != 0) canvas.rotate(-roll * math.pi / 180);
+    canvas.scale(sx * h * fit, -sy * h * fit);
+    // "Render Diffuse Color" tints the agent's materials (the black fill
+    // behind the frying pan's text), as do the UI material's own Diffuse
+    // Color and Light Intensity (the cards' black fills, the next time on
+    // logo that brightens from black). A lit S1 material that its scene
+    // leaves unlit has the colour that the mod sets as its shade.
+    final t = _tintOf(v);
+    _paint
+      ..color = Color.fromARGB(
+        ((t >>> 24) * a).round(),
+        (t >> 16) & 0xff,
+        (t >> 8) & 0xff,
+        t & 0xff,
+      )
+      // A shader takes only the paint's alpha; the filter multiplies its
+      // colour by the tint.
+      ..colorFilter = (t & 0xFFFFFF) == 0xFFFFFF
+          ? null
+          : _tints[t | 0xFF000000] ??= ColorFilter.mode(
+              Color(t | 0xFF000000),
+              BlendMode.modulate,
+            ); // alloc: a tint's first use
+    final fill = _fillOf(v);
+    if (fill != null && PlayAssets.lowerOf(lookStem).contains('progressfill')) {
+      // A struggle meter: its shader cuts the ring at the paused chore's
+      // share; the arc in its tint stands for it.
+      _arc(canvas, mesh, fill, 0.85, 0.2, t | 0xFF000000);
+      canvas.restore();
+      return;
+    }
+    if (mesh.parts.isEmpty) {
+      // S2's QTE arrows are skinned 3D arrows; a flat block arrow along the
+      // mesh's +y stands for them.
+      if (PlayAssets.lowerOf(lookStem).contains('arrow')) {
+        _blockArrow(canvas, mesh, assets.image('ui_quicktimeEvent_arrow'));
+      }
+      canvas.restore();
+      return;
+    }
+    for (final part in mesh.parts) {
+      final texture = part.texture;
+      if (texture == null) {
+        // An untextured UI material is lit white; the unlit stand-in is a
+        // light grey.
+        _plain.color = Color.fromARGB(
+          ((t >>> 24) * a).round(),
+          (0xE6 * ((t >> 16) & 0xff)) ~/ 255,
+          (0xE6 * ((t >> 8) & 0xff)) ~/ 255,
+          (0xE6 * (t & 0xff)) ~/ 255,
+        );
+        canvas.drawVertices(
+          _vertices[part] ??= _verticesOf(part),
+          BlendMode.srcOver,
+          _plain,
+        );
+        continue;
+      }
+      final now = v[part.textureKey];
+      if (now == '') continue;
+      final name = now is String ? now : texture;
+      // A swapped-in texture of S1 (an inventory item's icon) that S2
+      // lacks is S1's own.
+      final image =
+          assets.image(name) ??
+          (assets.missingImage(name) ? own.image(name) : null);
+      if (image == null) continue;
+      // The parts' texture coordinates are 0 to 1 across any texture.
+      _paint.shader = _shaders[image] ??= ui.ImageShader(
+        image,
+        TileMode.clamp,
+        TileMode.clamp,
+        Matrix4.diagonal3Values(1 / image.width, 1 / image.height, 1).storage,
+      );
+      canvas.drawVertices(
+        _vertices[part] ??= _verticesOf(part),
+        BlendMode.modulate,
+        _paint,
+      );
+    }
+    // A timed prompt's ring: the share of its window gone.
+    if (fill != null) _arc(canvas, mesh, fill, 1.15, 0.1, 0xFFFFD84A);
+    canvas.restore();
+  }
+
+  void _blockArrow(Canvas canvas, UiMesh mesh, ui.Image? stone) {
+    final w = mesh.width, h = mesh.height;
+    final x0 = mesh.minX, y0 = mesh.minY;
+    final shaft = w * 0.3, neck = y0 + h * 0.55;
+    final path = _arrowPath
+      ..reset()
+      ..moveTo(x0 + (w - shaft) / 2, y0)
+      ..lineTo(x0 + (w + shaft) / 2, y0)
+      ..lineTo(x0 + (w + shaft) / 2, neck)
+      ..lineTo(x0 + w, neck)
+      ..lineTo(x0 + w / 2, y0 + h)
+      ..lineTo(x0, neck)
+      ..lineTo(x0 + (w - shaft) / 2, neck)
+      ..close();
+    final a = _paint.color.a;
+    if (stone != null) {
+      _stone.color = Color.fromRGBO(255, 255, 255, a);
+      canvas
+        ..save()
+        ..clipPath(path)
+        ..drawRect(
+          Rect.fromLTWH(x0, y0, w, h),
+          _stone..shader = _arrowShader(stone, mesh),
+        )
+        ..restore();
+    } else {
+      canvas.drawPath(path, _plain..color = Color.fromRGBO(170, 170, 170, a));
+    }
+    canvas.drawPath(
+      path,
+      _ring
+        ..strokeWidth = w * 0.08
+        ..color = Color.fromRGBO(0, 0, 0, a),
+    );
+  }
+
+  /// The stone texture across the arrow's box.
+  ui.ImageShader _arrowShader(ui.Image stone, UiMesh mesh) =>
+      _arrowShaders[mesh] ??= ui.ImageShader(
+        stone,
+        TileMode.clamp,
+        TileMode.clamp,
+        (Matrix4.translationValues(mesh.minX, mesh.minY, 0)..scaleByDouble(
+              mesh.width / stone.width,
+              mesh.height / stone.height,
+              1,
+              1,
+            ))
+            .storage,
+      );
+
+  final _arrowPath = Path();
+  final _stone = Paint()..filterQuality = FilterQuality.none;
+  static final _arrowShaders = Expando<ui.ImageShader>();
+
+  /// The agent's colour as 0xAARRGGBB: its shade or "Render Diffuse
+  /// Color" times the UI material's Diffuse Color (`diffuse`), its rgb
+  /// times the material's Light Intensity (`light`).
+  static int _tintOf(Map<String, Object?> v) {
+    final tint = v['shade'] ?? v['tint'],
+        diffuse = v['diffuse'],
+        light = v['light'];
+    final t = tint is double ? tint.toInt() : 0xFFFFFFFF;
+    if (diffuse is! double && light is! double) return t;
+    final d = diffuse is double ? diffuse.toInt() : 0xFFFFFFFF;
+    final k = light is double ? light.clamp(0.0, 1.0) : 1.0;
+    int ch(int shift) =>
+        (((t >> shift) & 0xff) * ((d >> shift) & 0xff) / 255 * k).round();
+    return (t & 0xff000000) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
+  }
+
+  static double? _fillOf(Map<String, Object?> v) =>
+      switch ((v['fill1'], v['fill2'], v['fill3'])) {
+        (final double f, _, _) ||
+        (_, final double f, _) ||
+        (_, _, final double f) => f,
+        _ => null,
+      };
+
+  /// Draws [share] of a ring clockwise from the top around [mesh], in its
+  /// units: at [radius] times its half height, [width] times its height.
+  void _arc(
+    Canvas canvas,
+    UiMesh mesh,
+    double share,
+    double radius,
+    double width,
+    int argb,
+  ) {
+    if (share <= 0) return;
+    final r = mesh.height / 2 * radius;
+    final c = Offset((mesh.minX + mesh.maxX) / 2, (mesh.minY + mesh.maxY) / 2);
+    _ring
+      ..strokeWidth = mesh.height * width
+      ..color = Color(argb).withValues(alpha: _paint.color.a);
+    canvas.drawArc(
+      Rect.fromCircle(center: c, radius: r),
+      math.pi / 2,
+      -share.clamp(0.0, 1.0) * 2 * math.pi,
+      false,
+      _ring,
+    );
+  }
+
+  void _drawText(
+    Canvas canvas,
+    Size size,
+    Map<String, Object?> v,
+    String text,
+    double x,
+    double y,
+    double a,
+  ) {
+    final font = v['font'];
+    final scale = v['textScale'];
+    final colour = v['textColor'];
+    final c = colour is double ? colour.toInt() : 0xFFFFFFFF;
+    final px =
+        fontPixels(font is String ? font : '') *
+        (scale is double ? scale : 1) *
+        size.height /
+        1080;
+    final cache = _texts[v] ??= _TextCache(); // alloc: a text's first use
+    final tp = cache.painter;
+    final pxRound = px.round(), alpha = (a * 255).round();
+    if (!identical(cache.text, text) ||
+        cache.px != pxRound ||
+        cache.color != c ||
+        cache.alpha != alpha) {
+      cache
+        ..text = text
+        ..px = pxRound
+        ..color = c
+        ..alpha = alpha;
+      // alloc: a changed text only
+      tp
+        ..text = TextSpan(
+          text: text,
+          style: TextStyle(
+            fontFamily: textFamily,
+            fontSize: px,
+            color: Color(c).withValues(alpha: ((c >>> 24) / 255) * a),
+            shadows: const [Shadow(offset: Offset(2, 2))],
+          ),
+        )
+        ..textAlign = TextAlign.center
+        ..layout(maxWidth: size.width);
+    }
+    tp.paint(
+      canvas,
+      Offset(x * size.width - tp.width / 2, y * size.height - tp.height / 2),
+    );
+  }
+
+  /// The font family of the screens' texts; null takes the platform's.
+  static String? textFamily;
+
+  static final _texts = Expando<_TextCache>();
+
+  /// A game font's line height at 1080 lines, from its file name: S2's
+  /// Gameplay, Menu and S1's fonts in their small, medium and large sizes
+  /// [LOCAL the S2 season's fonts, fonts/<name>.json].
+  static double fontPixels(String font) {
+    final f = PlayAssets.lowerOf(font);
+    final size = f.contains('large')
+        ? 2
+        : f.contains('medium')
+        ? 1
+        : 0;
+    if (f.contains('gameplaydisplay')) return const [31.0, 48.0, 72.0][size];
+    if (f.contains('gameplaybody')) return const [30.0, 40.0, 60.0][size];
+    if (f.contains('menubody')) return const [28.0, 40.0, 60.0][size];
+    if (f.contains('menudisplay')) return const [26.0, 40.0, 60.0][size];
+    return const [30.0, 45.0, 64.0][size];
+  }
+
+  static ui.Vertices _verticesOf(UiMeshPart part) => ui.Vertices.raw(
+    VertexMode.triangles,
+    part.positions,
+    textureCoordinates: part.texture == null ? null : part.uvs,
+    indices: part.indices,
+  );
+
+  /// A replica's screen is a new object after each change.
+  @override
+  bool shouldRepaint(SceneScreenPainter old) => !identical(old.screen, screen);
+}
+
+/// A text agent's laid-out text and what it was laid out for.
+final class _TextCache {
+  final painter = TextPainter(textDirection: TextDirection.ltr);
+  String? text;
+  int px = -1, color = 0, alpha = -1;
+}

@@ -107,7 +107,7 @@ new UI only shows it and takes the player's input.
 |---|---|
 | `Open(screen)`, `Close(screen)`, `IsOpen(screen)` | a screen's open flag; its items stay |
 | `Set(screen, item, key, value)`, `Get(screen, item, key)` | one value; nil removes it |
-| `Bind(screen, item, key, kind, source, prop, component)` | a value read after each tick: `"prop"` (agent `source`'s property `prop`, a vector's `component` 1 to 4), `"text"` (the text agent `source` shows), `"visible"` (agent `source`'s "Runtime: Visible"), `"progress"` (chore controller `source`'s time over its length) |
+| `Bind(screen, item, key, kind, source, prop, component)` | a value read after each tick: `"prop"` (agent `source`'s property `prop`, a vector's `component` 1 to 4), `"text"` (the text agent `source` shows), `"visible"` (agent `source`'s "Runtime: Visible"), `"progress"` (chore controller `source`'s time over its length), `"agent"` (agent `source` whole under the item's own keys: visible, place, selection box, alpha, rollover, drawn texture, text and its layout keys), `"chore"` (the chore named `source`: playing, time, length), `"shown"` (agent `source` draws: not hidden, its scene active and shown), `"place"` (agent `source` on screen through its scene's camera: `component` 1 and 2 its x and y in shares of the view, 3 and 4 the view heights one unit of its mesh covers, 5 its roll in degrees, 6 its alpha; unset while it does not draw), `"scene"` (scene `source` is active and shown), `"share"` (the newest playing chore of file `source`, in lower case: its time over its length), `"texture"` (the texture that agent `source`'s texture instance `prop` draws with now after the Shader* calls and chores, '' while hidden), `"color"` (agent `source`'s colour property `prop` as 0xAARRGGBB); a handle property gives its file |
 | `Unbind(screen, item, key)` | drops a binding |
 | `Replace(scene)`, `Restore(scene)` | the renderer leaves the scene out while the UI draws it; it still runs |
 | `OnInput(screen, fn)` | `fn(item, action, value)` receives the screen's input on a new script thread at the input step of a tick |
@@ -136,6 +136,22 @@ new UI only shows it and takes the player's input.
    changes along a route (`--snap-at=<s>` restores a snapshot on the way); the route's fingerprint
    (`route_bench --fingerprint`) with and without the mod is the same bytes; the screen beside the shipped scene's
    frame.
+
+### Play screens (U4)
+
+The screens of play (QTEs, struggles, health, death, combat, press and hold, peek, panic meter, frying pan, station,
+inventory, crafting, free build, S1's air bubbles and Harper's VR) are animated by their scenes' chores: a prompt pops,
+shakes and fades by "Render Axis Scale" and "Render Constant Alpha", a heart swaps its texture, a meter's fill is a
+paused chore. Each such screen mirrors its scene: its module file binds every drawn agent (whether it draws; its place,
+size, roll and alpha through the scene's own camera; its mesh, Render Layer, Render Diffuse Color and texture
+instances; a text agent's text, scale, font and colour; a meter's fill) and wraps no function. The screen draws each
+agent as its UI mesh with S2's textures, an S1 agent as the S2 mesh of its mesh's name or of a table, at the S1 mesh's
+height. The logic and its Lua run as without the mod, and the screen follows every chore of the shipped scene.
+
+Not mirrored, as decided for this step: S2's in-world prompts (agents that QuickTimeEvent_UI and StruggleQTE make in
+the game's 3D scene, which the renderer still draws), crowd play (online only, off in the port), S1's archery
+crosshair (a 3D scene's agent) and InteractiveTimer's text (an agent in the HUD's `ui_overlay`). The UI meshes are
+drawn unlit: a lit material of a 3D prompt (S2's keyboard keys) draws flat.
 
 ### The Flutter UI
 

@@ -162,6 +162,16 @@ extension GameSessionBoot on GameSession {
     // sets…}): a slice holds one episode, so the slice ends there, the menu
     // state kept (as at a SceneOpen of a scene the slice lacks). Its first
     // script may share a name with this episode's (PreviouslyOn).
+    // The game going back to its own main menu, in a run that the
+    // game-wide main menu started: the slice ends there and the host shows
+    // that menu.
+    final script = r.$1.toLowerCase();
+    if (endAtMainMenu && (script == 'menu_main.lua' || script == 'menu_main')) {
+      sliceEnded ??= r.$1;
+      runtime.log.add(runtime.time, 'slice_end', {'scene': r.$1});
+      log('end of slice: the game returns to its main menu');
+      return;
+    }
     final own = slice.episodeSet?.toLowerCase();
     final project = r.$2.isEmpty ? null : resourceSets.bySymbol(r.$2.first);
     if (own != null &&

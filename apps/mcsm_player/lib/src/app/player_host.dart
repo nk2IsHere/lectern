@@ -191,7 +191,9 @@ class _PlayerHostState extends State<PlayerHost> {
     _padTimer?.cancel();
     _padTimer = null;
     setState(() => _menu = false);
-    _open(null, start: s.start, none: true);
+    // The game's own way back to its main menu ends the run, and
+    // [_finished] shows this menu.
+    _open(null, start: {...s.start, 'mainMenu': true}, none: true);
   }
 
   /// Opens the next episode when a menu-started slice ended by the game
