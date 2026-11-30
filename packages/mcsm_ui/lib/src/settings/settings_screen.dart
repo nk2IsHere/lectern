@@ -620,8 +620,11 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
       child: CompositedTransformFollower(
         link: _links[c.id]!,
         targetAnchor: Alignment.bottomLeft,
-        offset: Offset.zero,
+        // The field's stone starts a few texels into its box. The list
+        // takes the stone's edges.
+        offset: Offset(UiDropdownList.inset * px, 0),
         child: UiDropdownList(
+          width: UiMetrics.value - 2 * UiDropdownList.inset,
           values: c.values,
           index: c.index,
           onPick: (i) {

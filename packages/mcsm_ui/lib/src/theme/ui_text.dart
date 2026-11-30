@@ -388,13 +388,15 @@ class _RenderGlyphText extends RenderBox {
   }
 
   /// The face of the text's smooth font family that draws its glyphs at
-  /// least at their size on the screen, with the index of the text's own
-  /// glyphs. Null for a bitmap font or when the text's own face is that
-  /// face. The faces are the same letters rendered at 28 to 60 pixels, and
+  /// least at their size on the screen's device pixels, with the index of
+  /// the text's own glyphs. Null for a bitmap font, at one device pixel per
+  /// logical pixel, or when the text's own face is that face. The faces are the same letters rendered at 28 to 60 pixels, and
   /// a smaller face drawn larger than its texels blurs.
   (UiFont, Map<int, int>)? _sharpFace(TextLayout l) {
     final name = _font.name;
-    if (_pixelFont(name)) return null;
+    // At one device pixel per logical pixel the text's own face is the
+    // one the exe draws at that size.
+    if (_dpr <= 1 || _pixelFont(name)) return null;
     final size = _sizes.where(name.endsWith).firstOrNull;
     if (size == null) return null;
     final family = name.substring(0, name.length - size.length);
