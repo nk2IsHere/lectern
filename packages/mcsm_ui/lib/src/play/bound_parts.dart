@@ -103,11 +103,13 @@ Widget boundText(
     final r = (a.n('reveal', 1) * a.n('speed', 5)).clamp(0.0, 1.0);
     text = text.substring(0, (text.length * r).truncate());
   }
-  // Screen pixels per reference pixel of the 1080-line view, at the text's
-  // scale and depth.
+  // Screen pixels per pixel of the text's reference screen (1080 lines, or
+  // 600 for the crafting table's Create), at the text's scale and depth
+  // (formats/s2/frame.md, a Screen text).
+  final refH = a.n('refH', 1080);
   final px =
       view.height /
-      1080 *
+      (refH > 0 ? refH : 1080) *
       a.n('textScale', 1) *
       a.n('sy', 1 / viewUnits) *
       viewUnits;
