@@ -130,9 +130,12 @@ flutter:
     - shaders/brightness.frag
   # Our own programs, cooked by hook/build.dart from prismarine.yaml.
   assets:
-    # The app's icon and prismarine's chip, the logos of the main page.
+    # The logos of the main page: the app's icon, prismarine's chip and the
+    # game's makers (assets/LOGOS.md).
     - linux/runner/resources/app_icon.png
     - assets/built_with_prismarine.png
+    - assets/telltale.png
+    - assets/mojang.png
     - shaders_generated/records.json
     - path: shaders_generated/bundle/metal/
       platforms:

@@ -19,8 +19,8 @@ import 'episode_pages.dart';
 import 'game_catalog.dart';
 import 'menu_pages.dart';
 import 'menu_service.dart';
-import 'settings_tabs.dart' show brightnessPage;
 import 'playthrough.dart' show nextFreeSlot;
+import 'settings_tabs.dart' show brightnessPage;
 import 'tab_pages.dart';
 
 /// A start the menu asks for, [entry]'s slice booted as [start] says. The
@@ -467,18 +467,35 @@ class GameMenuState extends State<GameMenu> {
             ),
           ),
           // The main page's logos: mcsm's at the top left, where the other
-          // pages have their way back, and prismarine's chip at the bottom
-          // left.
+          // pages have their way back, and at the bottom left prismarine's
+          // chip and the game's makers in one row. The row's marks are
+          // centred on the chip's middle, Telltale's by its letters without
+          // the descender, and spaced evenly.
           if (shown == 'main') ...[
             const UiAt(
               left: 48,
               top: 36,
-              child: _Logo('linux/runner/resources/app_icon.png', 112, 112),
+              child: _Logo(
+                'linux/runner/resources/app_icon.png',
+                112,
+                112,
+                FilterQuality.none,
+              ),
             ),
             const UiAt(
               left: 56,
               top: 980,
               child: _Logo('assets/built_with_prismarine.png', 266, 60),
+            ),
+            const UiAt(
+              left: 362,
+              top: 994,
+              child: _Logo('assets/telltale.png', 290, 40),
+            ),
+            const UiAt(
+              left: 692,
+              top: 987,
+              child: _Logo('assets/mojang.png', 195, 46),
             ),
           ],
           // Over the page's list, which takes no room of it; it takes no
@@ -529,12 +546,19 @@ class GameMenuState extends State<GameMenu> {
   }
 }
 
-/// A logo of the app's assets, [w] by [h] reference pixels.
+/// A logo of the app's assets, [w] by [h] reference pixels, scaled with
+/// [quality].
 class _Logo extends StatelessWidget {
-  const _Logo(this.asset, this.w, this.h);
+  const _Logo(
+    this.asset,
+    this.w,
+    this.h, [
+    this.quality = FilterQuality.medium,
+  ]);
 
   final String asset;
   final double w, h;
+  final FilterQuality quality;
 
   @override
   Widget build(BuildContext context) {
@@ -544,7 +568,7 @@ class _Logo extends StatelessWidget {
         asset,
         width: w * px,
         height: h * px,
-        filterQuality: FilterQuality.none,
+        filterQuality: quality,
         fit: BoxFit.contain,
       ),
     );
