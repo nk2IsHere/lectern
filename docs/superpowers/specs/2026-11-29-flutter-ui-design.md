@@ -179,6 +179,10 @@ drawn unlit: a lit material of a 3D prompt (S2's keyboard keys) draws flat.
   S2 season's UI assets.
 - Input: keyboard and mouse, pad with focus navigation, as the game's own controls (the reticle and walk input stay
   the sim's). A widget's input becomes an input event of the route, delivered at a tick boundary.
+- A screen that draws its controls away from the hidden agents that the game hit-tests (S1's choices and dialog boxes
+  at S2's places, decision 2a) registers a pointer map (`UiPointerMaps`): the player sends the game the cursor moved
+  from a drawn control into its hidden agent and draws its own cursor at the pointer. The route records the moved
+  cursor, and the game picks, rolls over and plays its sounds as without the mod.
 - The main menu, the save screen and the settings are screens of the same UI. Before an episode is loaded the menu runs
   over a backdrop of its own; in an episode the game's menu calls (pause, end of episode) open the same screens.
 - Settings write the game's prefs as today and the player's own options (graphics, input device), so the F1 panel and
