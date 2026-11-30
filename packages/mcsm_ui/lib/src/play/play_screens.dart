@@ -41,6 +41,18 @@ const lookMeshes = {
   'ui_struggle_touchfinish': 'ui_quicktimeEvent_struggleMashFinishTouch',
 };
 
+/// The meshes that draw as the session's season has them: S1's panic
+/// meter squares carry their red in their own textures, where S2's take it
+/// from their material's colour [LOCAL S1 and S2 ui_panicMeter].
+const _ownPlay = {
+  'ui_panicmeter_squaregroup01',
+  'ui_panicmeter_squaregroup02',
+  'ui_panicmeter_squaregroup03',
+  'ui_panicmeter_squaregroup04',
+  'ui_panicmeter_squaregroup05',
+  'ui_panicmeter_squaregroup06',
+};
+
 /// The play screens by the names the UI mod opens them with. A screen's
 /// item `scene` holds `shown` (its scene draws) and `season` (`s1` for a
 /// scene of S1, drawn with S2's meshes in place of S1's).
@@ -62,7 +74,8 @@ final Map<String, UiScreenBuilder> playScreens = {
     'airBubbles',
     'harperVR',
   ])
-    name: (c) => _playScreen(c, SceneScreen(name, meshes: lookMeshes)),
+    name: (c) =>
+        _playScreen(c, SceneScreen(name, meshes: lookMeshes, own: _ownPlay)),
 };
 
 /// A play screen draws as a mirror: its meshes in S2's look and its texts
