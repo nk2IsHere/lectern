@@ -63,8 +63,8 @@ double _level(SliceAudio audio, String path) {
 
 void main() {
   final s2 = seasonOverlayOf(slicePath, 's2');
-  final s2Episode = convertedSlice('ep201');
-  final skip = s2 == null || !File('$s2Episode/manifest.json').existsSync()
+  final otherEpisode = convertedSlice('ep201');
+  final skip = s2 == null || !File('$otherEpisode/manifest.json').existsSync()
       ? 'no S2 overlay beside $slicePath'
       : false;
   List<String> extra() => [
@@ -76,7 +76,7 @@ void main() {
       "mixer at S2's level", () {
     final s1 = SliceAudio.load(slicePath, extraBanks: extra());
     expect(s1.mixer().problems, isEmpty);
-    final own = SliceAudio.load(s2Episode);
+    final own = SliceAudio.load(otherEpisode);
     for (final e in _events) {
       final host = _level(s1, e);
       final there = _level(own, e);
@@ -84,7 +84,7 @@ void main() {
     }
   }, skip: skip);
 
-  test("the extra banks add the S2 buses that their events feed and keep "
+  test('the extra banks add the S2 buses that their events feed and keep '
       "the slice's own events", () {
     final plain = SliceAudio.load(slicePath);
     final s1 = SliceAudio.load(slicePath, extraBanks: extra());

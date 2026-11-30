@@ -149,6 +149,7 @@ final class PrismUiState extends GameExtensionState {
   @override
   void afterTick(GameSession s) {
     update(s);
+    // alloc: the watch, at the session's first frame
     (_sounds ??= UiChoreSoundWatch(
       UiChoreSounds.of(s.slice.root).sounds,
     )).update(s);

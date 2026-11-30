@@ -18,6 +18,7 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 - `prismarine_cargo` (prismarine) — builds the Rust crates from package hooks.
 - `prismarine_math` (prismarine) — `libm.dart`, the Dart port of the Rust `libm` crate (its parts in `lib/src/libm/`).
 - `apps/mcsm_player/lib/src/sim/audio_preload.dart` — the scene-scoped preload of decoded audio.
+- `packages/mcsm_audio/lib/src/fmod/extra_buses.dart` — the buses of extra banks' events in the slice's mixer.
 
 ## How it works
 
@@ -61,6 +62,12 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 - mcsm creates it with `sliceNativeEngine` (the slice's `blob()`, voice lines under `<slice>/audio/voice/`, Telltale's `AudioRules`).
 - Decoded PCM, the mix and `audio.wav` are identical on macOS, Linux and Windows, arm64 and x86-64.
 - `--mixer=dart` renders the Dart engine on a render isolate and pushes its PCM into the same device.
+
+### Extra banks
+
+- `SliceAudio.load(slice, extraBanks: [...])` loads bank folders of any overlay after the slice's banks, each named by its overlay and its own name, such as `s2 Common`. The name keeps its waveforms' keys apart from those of the slice's bank of the same name. An event resolves to the first bank in load order that holds it, and the slice's own events keep their banks.
+- The buses that the extra banks' events feed and the slice's mixer lacks join the mixer from the first extra bank with a mixer, with their volumes, effects and the buses above them up to that mixer's master, in the slice's channel layout. The bus under that master feeds the slice's master, its volume raised by the one master's volume and lowered by the other's. An event then sounds at its own mixer's level. The extra mixer's master effects do not apply and the slice's master effects do.
+- The player's output and a capture's engine load the banks that the game's extensions ask for (`GameExtension.audioBanks`, [runtime](runtime.md) "Extensions"). The UI mod asks for S2's Master Bank and Common in S1 sessions: S2's `UI_SFX_Dialog_Tutorial` and `UI_SFX_Notification` in the treehouse's mixer render within 0.00001 dB of their level in Ep201's (`test/extra_banks_data_test.dart`, a sine at volume 0.8).
 
 ### Preload and streams
 

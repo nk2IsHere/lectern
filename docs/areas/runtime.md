@@ -101,6 +101,8 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 | `post(event)`, `deliverInput(s)` | a host's `ExtensionOp` (`GameSession.postExtension`), delivered at the tick's input step after the input maps | route events, recorded in the frame's line under the extension's id |
 | `afterTick(s)` | before the host takes the frame message (the extractor, `corpus.dart replay` after each tick) | reads the game, read only |
 | `takeFrame()` | the frame message | its part of `FrameSnapshot.extensions`, by id, to the UI isolate's and the build isolate's `GameView` |
+| `takeSounds(play)` | after the audio bridge's update of the frame (the player; not in a fast-forward) | the event paths and volumes of the sounds it starts at that frame, which the player sends to the session's audio as the bridge's commands are sent, on ids of their own; no state of the game, no snapshot |
+| `GameExtension.audioBanks(slice)` | before a session's audio output or a capture's engine is made (`GameExtensions.audioBanksOf`) | the bank folders, of any overlay, that the audio loads after the slice's own ([audio](audio.md) "Extra banks") |
 | `replacedScenes` | the overlay model and the views' drawn scenes | the scenes it draws in the renderer's place |
 | `snapObjects` | a snapshot | its section, written after the game's roots |
 | `dump()` | a debug dump | its state under its id in `state.json` |

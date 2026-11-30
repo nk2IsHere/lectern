@@ -141,6 +141,7 @@ String? _nameOf(Map value) {
 /// "The module play lists"). A chore that plays already when the watch
 /// starts, past its key, as after a snapshot's restore, does not sound.
 final class UiChoreSoundWatch {
+  // alloc-cold: once per session.
   UiChoreSoundWatch(this.sounds)
     : _inst = List.filled(sounds.length, null),
       _armed = List.filled(sounds.length, false),
