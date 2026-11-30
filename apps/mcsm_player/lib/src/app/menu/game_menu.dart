@@ -21,6 +21,7 @@ import 'menu_pages.dart';
 import 'menu_service.dart';
 import 'settings_tabs.dart' show brightnessPage;
 import 'playthrough.dart' show nextFreeSlot;
+import 'tab_pages.dart';
 
 /// A start the menu asks for, [entry]'s slice booted as [start] says. The
 /// start is bootStart's map, `episode` with its `choices`, `continue` with a
@@ -66,7 +67,7 @@ class GameMenu extends StatefulWidget {
   });
 
   /// The ids of the buttons to press in turn, a second apart once the
-  /// seasons' texts are read (`--menu-press`). The id `enter` presses the
+  /// seasons' texts are read (`--menu-press`). The id `wait` presses nothing, `enter` presses the
   /// focused control as Enter does, `back` goes back a page, `up` and `down` move the focus as the arrow keys do, `left` and
   /// `right` change the focused value as they do. On the
   /// episode select a card's id selects that card, `action` presses its
@@ -116,6 +117,21 @@ class GameMenuState extends State<GameMenu> {
 
   void setSettingsTab(int tab) => setState(() => settingsTab = tab);
 
+  /// The tab shown of each tab page but Settings and Save Files, by the
+  /// page's name.
+  final tabOf = <String, int>{};
+
+  void setTabOf(String page, int tab) => setState(() => tabOf[page] = tab);
+
+  final _credits = <int, List<(String, bool)>>{};
+
+  /// The credits' lines of [season], read once.
+  List<(String, bool)> credits(int season) =>
+      _credits[season] ??= creditsOf(season);
+
+  /// The licences of the player's code, once read.
+  List<MenuLicence> licences = const [];
+
   /// The Save Files page's tab shown, a season's.
   int savesTab = 0;
 
@@ -146,6 +162,11 @@ class GameMenuState extends State<GameMenu> {
   @override
   void initState() {
     super.initState();
+    unawaited(
+      readLicences().then((l) {
+        if (mounted) setState(() => licences = l);
+      }),
+    );
     // The first start opens the brightness calibration over the main page;
     // an unattended run that presses buttons starts on the main page.
     if (!brightnessSet(widget.options.renderPrefs) && widget.presses.isEmpty) {
@@ -177,6 +198,7 @@ class GameMenuState extends State<GameMenu> {
       if (!mounted) return;
       await widget.onShot?.call(i);
       if (i == presses.length || !mounted) return;
+      if (presses[i] == 'wait') continue;
       if (presses[i] == 'enter') {
         final ctx = primaryFocus?.context;
         if (ctx != null && ctx.mounted) {
@@ -313,7 +335,7 @@ class GameMenuState extends State<GameMenu> {
       case UiSettingSlider(:final value, :final step, :final onChanged):
         onChanged((value + step).clamp(0.0, 1.0));
       // A binding waits for a key that an unattended run does not press.
-      case UiSettingBinding() || UiSettingHeading():
+      case UiSettingBinding() || UiSettingHeading() || UiSettingInfo():
         break;
       case null:
         throw StateError('--menu-press: the settings have no tab or row $id');
@@ -392,11 +414,7 @@ class GameMenuState extends State<GameMenu> {
   @override
   Widget build(BuildContext context) {
     if (pages.last == brightnessPage) return _brightness();
-    // An episode's More Options shows as a dialog over the episode select.
-    final dialog = pages.length > 1 && pages.last.startsWith('episode:')
-        ? buildMenuPage(this, pages.last).page
-        : null;
-    final shown = dialog == null ? pages.last : pages[pages.length - 2];
+    final shown = pages.last;
     final page = buildMenuPage(this, shown);
     final Widget screen = page.settings != null
         ? UiSettingsScreen(page.settings!, key: const ValueKey('settings'))
@@ -444,16 +462,25 @@ class GameMenuState extends State<GameMenu> {
               },
               child: KeyedSubtree(
                 key: ValueKey(shown),
-                child: dialog == null
-                    ? FocusScope(autofocus: true, child: screen)
-                    : ExcludeFocus(child: IgnorePointer(child: screen)),
+                child: FocusScope(autofocus: true, child: screen),
               ),
             ),
           ),
-          if (dialog != null)
-            Positioned.fill(
-              child: FocusScope(autofocus: true, child: UiMenuDialog(dialog)),
+          // The main page's logos: mcsm's at the top left, where the other
+          // pages have their way back, and prismarine's chip at the bottom
+          // left.
+          if (shown == 'main') ...[
+            const UiAt(
+              left: 48,
+              top: 36,
+              child: _Logo('linux/runner/resources/app_icon.png', 112, 112),
             ),
+            const UiAt(
+              left: 56,
+              top: 980,
+              child: _Logo('assets/built_with_prismarine.png', 266, 60),
+            ),
+          ],
           // Over the page's list, which takes no room of it; it takes no
           // pointer.
           if (page.body case final body?) Positioned.fill(child: body),
@@ -497,6 +524,28 @@ class GameMenuState extends State<GameMenu> {
             back();
           },
         ),
+      ),
+    );
+  }
+}
+
+/// A logo of the app's assets, [w] by [h] reference pixels.
+class _Logo extends StatelessWidget {
+  const _Logo(this.asset, this.w, this.h);
+
+  final String asset;
+  final double w, h;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    return IgnorePointer(
+      child: Image.asset(
+        asset,
+        width: w * px,
+        height: h * px,
+        filterQuality: FilterQuality.none,
+        fit: BoxFit.contain,
       ),
     );
   }

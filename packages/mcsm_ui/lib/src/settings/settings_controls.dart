@@ -57,8 +57,12 @@ class UiStoneBox extends StatelessWidget {
   final Widget? child;
 
   @override
-  Widget build(BuildContext context) =>
-      UiSliceBox(_stone, state: state, child: child);
+  Widget build(BuildContext context) => state == UiStone.selected
+      ? UiFocusFrame(
+          on: true,
+          child: UiSliceBox(_stone, state: UiStone.normal, child: child),
+        )
+      : UiSliceBox(_stone, state: state, child: child);
 
   static const _stone = UiSlice(
     'ui_listButton_background',
@@ -340,7 +344,7 @@ class _UiSegmentsState extends State<UiSegments> {
                                 ? UiStone.darkFramed
                                 : UiStone.dark)
                           : i == widget.index
-                          ? UiStone.darkFramed
+                          ? UiStone.dark
                           : _over == i
                           ? UiStone.selected
                           : UiStone.normal,

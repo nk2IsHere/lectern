@@ -195,6 +195,20 @@ final class UiSettingBinding extends UiSetting {
   final UiBindResult? Function(int slot, UiInput? input) onBind;
 }
 
+/// A row that shows [value] beside its label and takes no change, such as
+/// a line of the credits or a package's licence.
+final class UiSettingInfo extends UiSetting {
+  const UiSettingInfo(
+    super.id,
+    super.label, {
+    this.value = '',
+    super.description,
+    super.example,
+  });
+
+  final String value;
+}
+
 /// A heading between the rows of a tab, which takes no focus.
 final class UiSettingHeading extends UiSetting {
   const UiSettingHeading(super.id, super.label);

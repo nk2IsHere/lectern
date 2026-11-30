@@ -5,13 +5,14 @@
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import '../launch/args.dart' show InputKind;
 import 'controls_diagram.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
-import '../launch/args.dart' show InputKind;
 import 'game_menu.dart';
 import 'menu_service.dart' show MenuSave;
 import 'settings_tabs.dart';
+import 'tab_pages.dart';
 
 /// The dialog nodes the menu reads of [season]'s ui_menu.dlog.
 List<String> menuTextNodes(int season) => [
@@ -95,7 +96,14 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
   return switch (parts) {
     ['main'] => _main(m),
     ['episodes'] => episodesPage(m, legend),
-    ['episode', final name] => episodePage(m, name, legend),
+    ['episode', final name] => (
+      page: UiMenuPage(id: id, onBack: m.back),
+      side: false,
+      backdrop: null,
+      body: null,
+      carousel: null,
+      settings: moreOptionsPage(m, episodePage(m, name, legend).page),
+    ),
     ['saves'] => (
       page: UiMenuPage(id: id, onBack: m.back),
       side: false,
@@ -104,7 +112,22 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
       carousel: null,
       settings: savesPage(m),
     ),
-    ['choices'] => _choices(m, legend),
+    ['choices'] => (
+      page: UiMenuPage(id: id, onBack: m.back),
+      side: false,
+      backdrop: null,
+      body: null,
+      carousel: null,
+      settings: choicesPage(m),
+    ),
+    ['credits'] => (
+      page: UiMenuPage(id: id, onBack: m.back),
+      side: false,
+      backdrop: null,
+      body: null,
+      carousel: null,
+      settings: creditsPage(m),
+    ),
     ['settings'] => (
       page: UiMenuPage(id: id, onBack: m.back),
       side: false,
@@ -180,6 +203,11 @@ MenuPage _main(GameMenuState m) {
           m.text('label_settings', 'Settings'),
           () => _go(m, 'main', 'settings', 'settings'),
         ),
+        UiMenuButton(
+          'credits',
+          m.text('label_credits', 'Credits'),
+          () => _go(m, 'main', 'credits', 'credits'),
+        ),
         UiMenuButton('exit', m.text('label_quit', 'Exit Game'), m.quit),
       ],
       onBack: m.quit,
@@ -197,72 +225,6 @@ MenuPage _main(GameMenuState m) {
 void _go(GameMenuState m, String from, String button, String page) {
   m.focusOf[from] = button;
   m.open(page);
-}
-
-/// The choices recap: each season's playthroughs with the option each
-/// choice of the season's choice data took, as the game's Stats page shows
-/// them [SRC Menu_Stats.lua, UI_StatPage.lua, ChoiceStats.lua]. A season
-/// whose store lacks the data says so, where the game locks its Stats.
-MenuPage _choices(GameMenuState m, List<UiLegendEntry> legend) {
-  final items = <UiMenuItem>[];
-  for (final season in m.seasons.keys.toList()..sort()) {
-    final d = m.seasons[season]!;
-    items.add(UiMenuText('s$season', seasonTitle(season)));
-    if (!d.hasChoiceData) {
-      items.add(
-        UiMenuButton(
-          'none$season',
-          'No choice data offline',
-          null,
-          locked: true,
-        ),
-      );
-      continue;
-    }
-    var slot = '';
-    for (final (i, c) in d.choices.indexed) {
-      if (c.slot != slot) {
-        slot = c.slot;
-        items.add(
-          UiMenuText('$season:$slot', 'Playthrough ${slotNumber(slot)}'),
-        );
-      }
-      items.add(
-        UiMenuButton(
-          '$season:$i',
-          stripMarkup(c.choice),
-          () {},
-          info: UiItemInfo(
-            image: c.image.isEmpty ? null : c.image,
-            heading: m.text(
-              'label_episode${c.episode}',
-              'Episode ${c.episode}',
-            ),
-            title: stripMarkup(c.choice),
-            body: '${stripMarkup(c.option)} (${c.percent.round()} %)',
-          ),
-        ),
-      );
-    }
-  }
-  return (
-    page: UiMenuPage(
-      id: 'choices',
-      header: m.text('label_stats', 'Choices'),
-      path: [
-        m.text('label_mainmenu', 'Main Menu'),
-        m.text('label_stats', 'Choices'),
-      ],
-      items: items,
-      legend: legend,
-      onBack: m.back,
-    ),
-    side: true,
-    backdrop: keyArt(1),
-    body: null,
-    carousel: null,
-    settings: null,
-  );
 }
 
 /// The Save Files page in the settings' layout: a tab per season, a row per

@@ -15,6 +15,15 @@ pleasing to look at and easy to use: the owner judges it by eye and by hand.
   pages where it differs. Until the 3D backdrop runs well (a hidden menu session per season, its audio and input
   kept apart, the scene's load held behind the menu's own first frame), the still key art stands in.
 
+## One tab screen for every menu
+
+Every page of the menus but the main page's list is the settings' tab screen (owner, 2026-11-30): Settings, Save
+Files (a tab per season, the save's picture and details in the panel), Your Choices (a tab per season), Credits (a tab
+per season with its own credits, read at run time, and a tab of the licences of the player's code) and an episode's
+More Options. They share one breadcrumb with the way back at the top left, one tab bar, one list with one value
+column and one panel, and one focus look: a subtle grey fill and the yellow frame, also on buttons and on a dropdown's
+values. The main page alone has the logos: mcsm's at the top left and the partners' small at the bottom left.
+
 ## Settings
 
 - A bar along the top: Back on the left, then the tabs, one per settings page (Controls, Audio, Display, Graphics,

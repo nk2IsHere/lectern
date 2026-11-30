@@ -582,19 +582,23 @@ class _ActionButton extends StatelessWidget {
       builder: (context, selected) => SizedBox(
         width: s.width * px,
         height: s.height * px,
-        child: UiSliceBox(
-          _mainButton,
-          state: (selected ? 1 : 0) + (button.locked ? 2 : 0),
-          child: Center(
-            child: UiText(
-              button.label,
-              style: _Styles.action.copyWith(
-                color: selected
-                    ? const Color(0xFFFFFFFF)
-                    : const Color.fromRGBO(204, 204, 204, 1),
+        child: UiFocusFrame(
+          on: selected,
+          locked: button.locked,
+          child: UiSliceBox(
+            _mainButton,
+            state: button.locked ? 2 : 0,
+            child: Center(
+              child: UiText(
+                button.label,
+                style: _Styles.action.copyWith(
+                  color: selected
+                      ? const Color(0xFFFFFFFF)
+                      : const Color.fromRGBO(204, 204, 204, 1),
+                ),
+                width: s.width - 40,
+                maxLines: 1,
               ),
-              width: s.width - 40,
-              maxLines: 1,
             ),
           ),
         ),

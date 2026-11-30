@@ -148,23 +148,27 @@ class UiListButtonLook extends StatelessWidget {
       height: UiSkin.listButtonSize.height * px,
       child: UiPressedLook(
         pressed: pressed,
-        child: UiSliceBox(
-          UiSkin.listButton,
-          state: (selected ? 1 : 0) + (locked ? 2 : 0),
-          child: Center(
-            child: Transform.translate(
-              offset: Offset(0, -0.05 * uiUnit * px),
-              child: UiText(
-                label,
-                style: UiStyles.buttonLabel.copyWith(
-                  color: locked
-                      ? _lockedLabel
-                      : selected
-                      ? const Color(0xFFFFFFFF)
-                      : _deselected,
+        child: UiFocusFrame(
+          on: selected,
+          locked: locked,
+          child: UiSliceBox(
+            UiSkin.listButton,
+            state: locked ? 2 : 0,
+            child: Center(
+              child: Transform.translate(
+                offset: Offset(0, -0.05 * uiUnit * px),
+                child: UiText(
+                  label,
+                  style: UiStyles.buttonLabel.copyWith(
+                    color: locked
+                        ? _lockedLabel
+                        : selected
+                        ? const Color(0xFFFFFFFF)
+                        : _deselected,
+                  ),
+                  width: math.min(5.25 * uiUnit, w - 0.6 * uiUnit),
+                  maxLines: 1,
                 ),
-                width: math.min(5.25 * uiUnit, w - 0.6 * uiUnit),
-                maxLines: 1,
               ),
             ),
           ),

@@ -433,3 +433,44 @@ class _RegionPainter extends CustomPainter {
       old.quality != quality ||
       old.opacity != opacity;
 }
+
+/// The menus' one focus look over [child] while [on]: a subtle grey fill and
+/// the selection's yellow frame, as rows, tabs, buttons and the values of a
+/// dropdown show the focus. A [locked] control's fill is dark.
+class UiFocusFrame extends StatelessWidget {
+  const UiFocusFrame({
+    super.key,
+    required this.on,
+    required this.child,
+    this.locked = false,
+  });
+
+  final bool on, locked;
+  final Widget child;
+
+  static const frame = Color(0xFFFFFF88);
+
+  @override
+  Widget build(BuildContext context) {
+    if (!on) return child;
+    final px = UiScale.of(context);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: locked
+                    ? const Color(0x40000000)
+                    : const Color(0x26FFFFFF),
+                border: Border.all(color: frame, width: 3 * px),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

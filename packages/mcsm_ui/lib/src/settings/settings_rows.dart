@@ -84,7 +84,7 @@ class UiSettingRow extends StatelessWidget {
         }
         _sound(context, UiSound.select);
         onSlot?.call(to);
-      case UiSettingButton() || UiSettingHeading():
+      case UiSettingButton() || UiSettingHeading() || UiSettingInfo():
         _sound(context, UiSound.locked);
     }
   }
@@ -119,7 +119,7 @@ class UiSettingRow extends StatelessWidget {
         s.onPressed();
       case UiSettingBinding():
         onCapture?.call(slot);
-      case UiSettingHeading():
+      case UiSettingHeading() || UiSettingInfo():
         break;
     }
   }
@@ -179,7 +179,11 @@ class UiSettingRow extends StatelessWidget {
             // A disabled row in focus is S2's locked and selected row, dark
             // with the yellow frame.
             Positioned.fill(
-              child: UiSliceBox(UiSkin.wideButton, state: s.enabled ? 1 : 3),
+              child: UiFocusFrame(
+                on: true,
+                locked: !s.enabled,
+                child: const SizedBox.expand(),
+              ),
             ),
           Positioned(
             left: UiSettingsLayout.labelLeft * px,
@@ -299,6 +303,17 @@ class UiSettingRow extends StatelessWidget {
         );
       case UiSettingHeading():
         return const SizedBox.shrink();
+      case UiSettingInfo():
+        return UiText(
+          s.value,
+          style: UiStyles.rowLabel.copyWith(
+            glyphScale: 0.85,
+            color: const Color(0xFFCCCCCC),
+          ),
+          align: UiAlign.right,
+          width: w,
+          maxLines: 1,
+        );
       case UiSettingButton() when s.action.isEmpty:
         return SizedBox(
           width: w * UiScale.of(context),
