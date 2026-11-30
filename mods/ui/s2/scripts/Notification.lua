@@ -16,6 +16,8 @@ PrismUI.Bind(kScreen, "text", "visible", "visible", kText)
 PrismUI.Bind(kScreen, "text", "alpha", "prop", kText, "Render Constant Alpha")
 PrismUI.Bind(kScreen, "text", "textAlpha", "prop", kText, "Text Alpha Multiply")
 PrismUI.Bind(kScreen, "text", "textOffsetX", "prop", kText, "Text Offset", 1)
+-- Its place, which the show and hide chores slide down from above the view and back up.
+PrismUI.Bind(kScreen, kText, "", "agent", kText)
 
 -- The move icon: its parent fades, one of its three variants shows by the input mode.
 PrismUI.Bind(kScreen, "move", "visible", "visible", "ui_notification_movementIconParent")

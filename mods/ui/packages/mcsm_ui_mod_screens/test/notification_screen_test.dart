@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:mcsm_ui_mod_screens/mcsm_ui_mod_screens.dart';
+import 'package:mcsm_ui_mod_screens/src/notification_screen.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'shots.dart';
@@ -66,5 +67,25 @@ void main() {
       'notification',
       _layer(_notification(UiModel()), kit, []),
     );
+  });
+
+  test("S2's show and hide chores, as the trace of Ep201 at 107.97 s and "
+      '115.04 s gives them', () {
+    // The ends of each key.
+    expect(notificationShow(0).y, 6);
+    expect(notificationShow(0.81).y, closeTo(4.4, 1e-9));
+    expect(notificationShow(0).alpha, closeTo(0.112, 0.001));
+    expect(notificationShow(0.802).alpha, 1);
+    expect(notificationShow(0.483).textAlpha, 1);
+    expect(notificationShow(0.809).textOffset, closeTo(0.35, 1e-9));
+    expect(notificationHide(0.5).y, 6);
+    expect(notificationHide(0.25).alpha, 1);
+    expect(notificationHide(0.5).alpha, 0);
+    // The slide eases in and out: the trace's text agent is 0.017 of the
+    // view down at 108.399 s, 0.399 s into the chore, between -0.0558 above
+    // the view and 0.0924 at rest.
+    final share = (540 - notificationShow(0.399).y * uiUnit) / 1080;
+    expect(share, closeTo(0.017, 0.001));
+    expect(notificationMiddle(4.4), closeTo(100, 1e-9));
   });
 }

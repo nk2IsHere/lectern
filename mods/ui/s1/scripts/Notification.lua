@@ -18,3 +18,7 @@ for _, agent in ipairs({
 }) do
   PrismUI.Bind(kScreen, agent, "", "agent", agent)
 end
+
+-- The hide chores' time: the screen slides and fades the bar out as S2's hide chore of the same length does.
+PrismUI.Bind(kScreen, "choiceHide", "", "chore", "ui_notification_choiceHide")
+PrismUI.Bind(kScreen, "tutorialHide", "", "chore", "ui_notification_tutorialHide")
