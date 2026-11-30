@@ -34,11 +34,21 @@ String lookFontOf(String file) {
           : 'GameplayBodySmall');
 }
 
+/// Draws the text of the agent [a] in the S2 font [font], or returns null
+/// for the mirror's own text.
+typedef MirrorText = Widget? Function(BoundAgent a, String font);
+
 /// The screen [c] that mirrors hidden UI scenes, one or more. [spec] gives
 /// the meshes that S2 draws in place of the scenes' own, and those drawn as
 /// the session's season has them. The item `scene` may hold `season`, the
-/// overlay of a scene of S1.
-Widget mirrorScreen(UiScreenContext c, SceneScreen spec) {
+/// overlay of a scene of S1. [text] may draw a text agent in its own way,
+/// and the meshes of [hide] (stems in lower case) do not draw.
+Widget mirrorScreen(
+  UiScreenContext c,
+  SceneScreen spec, {
+  MirrorText? text,
+  Set<String> hide = const {},
+}) {
   final s = c.screen;
   final s2 = c.season;
   final look = PlayAssets.of(s2 == null ? const [] : [s2]);
@@ -53,31 +63,45 @@ Widget mirrorScreen(UiScreenContext c, SceneScreen spec) {
     own: own,
   );
   double number(Object? v) => v is double && !v.isNaN ? v : 0;
-  final drawn = <(double, double, int, UiItem)>[];
+  // Each agent's mesh and text as entries of their own: (priority, draw
+  // list, Render Layer, order, the item, whether the entry is the text).
+  final drawn = <(double, double, double, int, UiItem, bool)>[];
   final names = <UiItem, String>{};
   var order = 0;
   for (final MapEntry(:key, :value) in s.items.entries) {
     final v = value.values;
     if (key == 'scene' || v['shown'] != true) continue;
+    names[value] = key;
+    final priority = number(v['priority']), layer = number(v['layer']);
+    if (v['mesh'] case final String mesh
+        when !hide.contains(PlayAssets.lowerOf(PlayAssets.stemOf(mesh)))) {
+      drawn.add((priority, number(v['list']), layer, order++, value, false));
+    }
     // Texts draw after the meshes of their layer: the credits over their
     // black fill, both in layer 0.
-    final text = v['font'] is String ? 1 << 20 : 0;
-    names[value] = key;
-    drawn.add((
-      number(v['priority']),
-      number(v['layer']),
-      text + order++,
-      value,
-    ));
+    if (v['font'] is String && v['text'] is String) {
+      drawn.add((
+        priority,
+        number(v['textList']),
+        layer,
+        (1 << 20) + order++,
+        value,
+        true,
+      ));
+    }
   }
-  // The renderer draws the UI scenes by their priority and a scene's
-  // blended agents by Render Layer, in the scene's order within one layer.
+  // The renderer draws the UI scenes by their priority, a scene's view by
+  // its draw lists (the blended list, After Post-Effects', After
+  // Anti-Aliasing's) and a list's agents by Render Layer, in the scene's
+  // order within one layer (formats/s2/frame.md "UI scene views").
   drawn.sort(
     (a, b) => a.$1 != b.$1
         ? a.$1.compareTo(b.$1)
         : a.$2 != b.$2
         ? a.$2.compareTo(b.$2)
-        : a.$3 - b.$3,
+        : a.$3 != b.$3
+        ? a.$3.compareTo(b.$3)
+        : a.$4 - b.$4,
   );
   final children = <Widget>[];
   var run = <Map<String, Object?>>[];
@@ -97,15 +121,17 @@ Widget mirrorScreen(UiScreenContext c, SceneScreen spec) {
     run = [];
   }
 
-  for (final (_, _, _, item) in drawn) {
+  for (final (_, _, _, _, item, isText) in drawn) {
     final v = item.values;
-    if (v['mesh'] is String) run.add(v);
-    if (v['font'] case final String font when v['text'] is String) {
-      flush();
-      final a = BoundAgent(c, names[item]!);
-      if (a.text.isNotEmpty && a.alpha > 0) {
-        children.add(boundText(a, font: lookFontOf(font), shadowHeight: 0));
-      }
+    if (!isText) {
+      run.add(v);
+      continue;
+    }
+    flush();
+    final a = BoundAgent(c, names[item]!);
+    if (a.text.isNotEmpty && a.alpha > 0) {
+      final f = lookFontOf(v['font']! as String);
+      children.add(text?.call(a, f) ?? boundText(a, font: f, shadowHeight: 0));
     }
   }
   flush();

@@ -8,8 +8,8 @@ import 'package:prismarine_ui/prismarine_ui.dart';
 import '../play/dialog_box_screen.dart';
 import '../play/dialog_screen.dart';
 import '../play/hud_screen.dart';
+import '../play/menu_screen.dart';
 import '../play/notification_scene_screen.dart';
-import '../play/pause_screen.dart';
 import '../play/play_screens.dart';
 import '../play/reticle_screen.dart';
 import '../play/subtitle_screen.dart';
@@ -66,14 +66,15 @@ final Map<String, UiScreenBuilder> uiScreens = {
   // By the priority of the scenes they draw: the presentation scenes below
   // the rest, ui_main 20, ui_subtitle 70, ui_menuPause 100, ui_overlay 150,
   // ui_dialogBox 300 (130 in S1) [LOCAL S2 UI.lua, Subtitle.lua,
-  // Menu_Pause.lua, DialogBox.lua].
+  // Menu_Pause.lua, DialogBox.lua]; the popups of the menus draw by
+  // their own priorities within the screen `menu`.
   'present': presentScreen,
   'reticle': reticleScreen,
   'notification': notificationScreen,
   'ui_notification': notificationScreenOfScene,
   'dialog': dialogScreen,
   'subtitle': subtitleScreen,
-  'pause': pauseScreen,
+  'menu': menuScreen,
   'hud': hudScreen,
   'dialogBox': dialogBoxScreen,
   ...playScreens,

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:mcsm_ui/src/play/menu_screen.dart' show legendEntries;
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'shots.dart';
@@ -117,6 +118,7 @@ Widget _layer(UiReplica ui, UiKit kit) => UiLayer(
 );
 
 void main() {
+  legendTests();
   testWidgets('the dialog choices show the bound texts at their buttons and '
       'the timer from its chore', (tester) async {
     final root = seasonTwo();
@@ -204,6 +206,7 @@ void main() {
       'x': 1.0,
       'y': 1.0,
       'text': 'Banner',
+      'font': 'pexico_medium.font',
       'align': 2,
       'valign': 3,
       'textScale': 0.85,
@@ -215,6 +218,7 @@ void main() {
       'y': 1.95,
       'ox': 0.3,
       'text': 'Look At',
+      'font': 'pexico_small.font',
       'align': 1,
       'valign': 2,
     });
@@ -286,40 +290,30 @@ void main() {
     );
   });
 
-  testWidgets('the pause menu draws its bound widgets in their order', (
+  testWidgets('the pause menu draws the agents its scene mirror gives', (
     tester,
   ) async {
     final kit = await _kit(tester);
-    final model = UiModel()..open('pause');
-    _item(model, 'pause', 'ui_menuPause_background', {'visible': true});
-    _item(model, 'pause', 'menu', {'count': 4});
-    _item(model, 'pause', 'w1', {
-      'kind': 'header',
+    final model = UiModel()..open('menu');
+    _item(model, 'menu', 'ui_menuPause_header', {
       'visible': true,
       'x': 0,
       'y': 2.6,
       'text': 'Paused',
+      'font': 'MenuDisplaySmall.font',
     });
     for (final (n, y, label) in [
       (2, 1.2, 'Resume Game'),
       (3, 0.2, 'Settings'),
       (4, -0.8, 'Main Menu'),
     ]) {
-      _item(model, 'pause', 'w$n', {'kind': 'button', 'visible': true});
-      _item(model, 'pause', 'w${n}_button', {
-        'visible': n == 2,
-        'alpha': 1,
-        'bx': 0,
-        'by': y,
-        'w': 5,
-        'h': 0.8,
-      });
-      _item(model, 'pause', 'w${n}_label', {
+      _item(model, 'menu', 'ui_menuPause_b${n}_label', {
         'visible': true,
         'x': -2.5,
         'y': y,
         'align': 1,
         'text': label,
+        'font': 'GameplayDisplaySmall.font',
       });
     }
     final ui = UiReplica()..apply(model.takeDelta()!);
@@ -328,5 +322,25 @@ void main() {
       for (final t in tester.widgetList<UiText>(find.byType(UiText))) t.text,
     ];
     expect(texts, ['Paused', 'Resume Game', 'Settings', 'Main Menu']);
+  });
+}
+
+void legendTests() {
+  test("a legend's text splits into an icon and a label per entry", () {
+    final e = legendEntries(
+      '^imageScale:0.5^<ui_legend_backIcon.d3dtx:-15> Previous Menu',
+    );
+    expect([for (final x in e) (x.icon, x.label)], [
+      ('ui_legend_backIcon', 'Previous Menu'),
+    ]);
+    final two = legendEntries(
+      '^shadowHeight:0^<ui_legend_faceButtonDown.d3dtx: -12>^^ Select    '
+      '^shadowHeight:0^<ui_legend_faceButtonRight.d3dtx: -12>^^ Resume Game',
+    );
+    expect([for (final x in two) (x.icon, x.label)], [
+      ('ui_legend_faceButtonDown', 'Select'),
+      ('ui_legend_faceButtonRight', 'Resume Game'),
+    ]);
+    expect(legendEntries('Paused'), isEmpty);
   });
 }

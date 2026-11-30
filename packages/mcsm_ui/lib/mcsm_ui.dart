@@ -10,6 +10,7 @@ export 'src/game/ui_layer.dart';
 export 'src/game/ui_units.dart';
 export 'src/menu/list_menu.dart';
 export 'src/menu/side_menu.dart';
+export 'src/play/menu_screen.dart' show menuScreen;
 export 'src/play/play_assets.dart';
 export 'src/play/play_screens.dart';
 export 'src/play/scene_screen.dart';

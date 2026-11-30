@@ -132,7 +132,7 @@ void main() {
     }
   }, skip: skip);
 
-  test('the pause menu binds its widgets in the order Menu_Add adds them', () {
+  test('the pause menu mirrors every widget its menu clones', () {
     final g = GameSession('${modded.path}/ep201', timeSeed: fixedTimeSeed);
     bootStart(g, {'kind': 'episode'});
     for (var i = 0; i < 60; i++) {
@@ -147,18 +147,16 @@ void main() {
     }
     final m = g.prismUi!.model;
     expect(m.replaced, contains('ui_menupause.scene'));
-    final count = (m.get('pause', 'menu', 'count')! as double).toInt();
-    final kinds = [
-      for (var n = 1; n <= count; n++) m.get('pause', 'w$n', 'kind'),
-    ];
-    expect(kinds.first, 'header');
-    expect(kinds.where((k) => k == 'button').length, greaterThanOrEqualTo(3));
+    expect(m.replaced, contains('ui_listbutton.scene'));
+    final items = m.screens['menu']!.items;
     final labels = [
-      for (var n = 1; n <= count; n++)
-        if (kinds[n - 1] == 'button') m.get('pause', 'w${n}_label', 'text'),
+      for (final MapEntry(:key, :value) in items.entries)
+        if (key.endsWith('_label') && value.values['shown'] == true)
+          value.values['text'],
     ];
-    print('pause menu: $kinds $labels');
+    print('pause menu: $labels');
+    expect(labels.length, greaterThanOrEqualTo(3));
     expect(labels, everyElement(isA<String>()));
-    expect(m.get('pause', 'ui_menuPause_background', 'shown'), isTrue);
+    expect(m.get('menu', 'ui_menuPause_background', 'shown'), isTrue);
   }, skip: skip);
 }

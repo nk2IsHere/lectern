@@ -71,7 +71,6 @@ class SceneScreenPainter extends CustomPainter {
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.butt;
   static final _vertices = Expando<ui.Vertices>();
-  static final _shaders = Expando<ui.ImageShader>();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -225,13 +224,7 @@ class SceneScreenPainter extends CustomPainter {
           assets.image(name) ??
           (assets.missingImage(name) ? own.image(name) : null);
       if (image == null) continue;
-      // The parts' texture coordinates are 0 to 1 across any texture.
-      _paint.shader = _shaders[image] ??= ui.ImageShader(
-        image,
-        TileMode.clamp,
-        TileMode.clamp,
-        Matrix4.diagonal3Values(1 / image.width, 1 / image.height, 1).storage,
-      );
+      _paint.shader = _shaderOf(image, v['uvV']);
       canvas.drawVertices(
         _vertices[part] ??= _verticesOf(part),
         BlendMode.modulate,
@@ -438,4 +431,28 @@ final class _TextCache {
   final painter = TextPainter(textDirection: TextDirection.ltr);
   String? text;
   int px = -1, color = 0, alpha = -1;
+}
+
+/// The shaders of the images by their texture offset along v.
+final _offsetShaders = <(ui.Image, double), ui.ImageShader>{};
+
+/// The shader of [image] for the parts' texture coordinates, 0 to 1 across
+/// any texture, moved along v by [offset] (S2's UI material's texture
+/// offset, which the list buttons' select chores key to the atlas's
+/// selected row).
+ui.ImageShader _shaderOf(ui.Image image, Object? offset) {
+  final v = offset is double && !offset.isNaN ? offset : 0.0;
+  // A chore that moves the offset makes a shader a frame while it plays.
+  if (_offsetShaders.length > 256) _offsetShaders.clear();
+  // alloc: an image's first shader at an offset
+  return _offsetShaders[(image, v)] ??= ui.ImageShader(
+    image,
+    TileMode.clamp,
+    TileMode.clamp,
+    (Matrix4.diagonal3Values(
+      1 / image.width,
+      1 / image.height,
+      1,
+    )..setTranslationRaw(0, -v, 0)).storage,
+  );
 }

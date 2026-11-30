@@ -9,9 +9,8 @@ import '../present/mirror_screen.dart';
 import 'dialog_box_screen.dart';
 import 'dialog_screen.dart';
 import 'hud_screen.dart';
+import 'menu_screen.dart';
 import 'notification_scene_screen.dart';
-import 'pause_screen.dart';
-import 'reticle_screen.dart';
 import 'scene_screen.dart';
 
 /// The textures the screens of play draw, for the kit to load.
@@ -19,9 +18,8 @@ const playTextures = [
   ...DialogPieces.textures,
   ...notificationTextures,
   ...dialogBoxTextures,
-  ...ReticlePieces.textures,
   ...hudTextures,
-  ...pauseTextures,
+  ...menuTextures,
 ];
 
 /// The S2 meshes that stand for S1's play meshes of another name. An S1

@@ -44,6 +44,9 @@ enum _Key {
   speed,
   refH,
   reveal,
+  list,
+  textList,
+  uvV,
 }
 
 final _keyNames = [for (final k in _Key.values) k.name];
@@ -63,6 +66,16 @@ final _width = symbolOfLua('Text Width');
 final _offset = symbolOfLua('Text Offset');
 final _speed = symbolOfLua('Text Playback Speed');
 final _reference = symbolOfLua('Text Reference Screen Size');
+final _afterPost = symbolOfLua('Render After Post-Effects');
+final _afterAa = symbolOfLua('Render After Anti-Aliasing');
+final _textAfterPost = symbolOfLua('Text Render After Post-Effects');
+
+/// The runtime key of `material_ui_base`'s texture offset along v, which
+/// the list buttons' select chores key to 0.25, the atlas's selected row
+/// [LOCAL S2 material_ui_base.prop, ui_listButton_select.chore]. S1's list
+/// buttons and toggles key their own material's key to 0.25 for the same
+/// row [LOCAL S1 ui_listButton_select.chore, ui_listToggle_select.chore].
+const _uvV = 0xfc0d83d00b18325a, _uvVOfS1 = 0x84e643798f5fcdda;
 
 /// The runtime keys of S2's UI material, `material_ui_base`, that its
 /// meshes' agents inherit (formats/s2/materials.md "Runtime properties").
@@ -80,7 +93,12 @@ final _matLight = symbolOfLua('material_ui_base - Light Intensity');
 /// and for a text agent `font`, `text`, `textScale`, `textColor`,
 /// `textAlpha`, `align`, `valign`, `width`, `ox`, `oy`, `speed`, `refH` and
 /// `reveal`. Colours have the form 0xAARRGGBB. A value is written only when
-/// it changed.
+/// it changed. `list` and `textList` are the UI view's draw lists of its
+/// mesh and its text: 0 the blended list, 1 After Post-Effects' (`Render
+/// After Post-Effects`), 2 After Anti-Aliasing's (`Render After
+/// Anti-Aliasing`, for a text `Text Render After Post-Effects`)
+/// (formats/s2/frame.md "UI scene views"). `uvV` is S2's UI material's
+/// texture offset along v.
 final class UiAgentReader {
   // alloc: an agent's kept values, made when it is first read
   UiAgentReader(this.agent) : _values = Float64List(_Key.values.length) {
@@ -111,7 +129,7 @@ final class UiAgentReader {
   /// [screen] in [m].
   void read(GameSession s, UiModel m, String screen, String item) {
     final a = agent;
-    final drawn = agentShown(s, a);
+    final drawn = agentShown(s, a) && _ancestorsShown(s, a);
     if ((drawn ? 1 : 0) != _shown) {
       _shown = drawn ? 1 : 0;
       m.set(screen, item, 'shown', drawn);
@@ -127,6 +145,24 @@ final class UiAgentReader {
     _num(m, screen, item, _Key.diffuse, _argb(props.get(_matDiffuse)?.value));
     _num(m, screen, item, _Key.matAlpha, _number(props.get(_matAlpha)?.value));
     _num(m, screen, item, _Key.light, _number(props.get(_matLight)?.value));
+    _num(
+      m,
+      screen,
+      item,
+      _Key.list,
+      props.get(_afterAa)?.value == true
+          ? 2
+          : props.get(_afterPost)?.value == true
+          ? 1
+          : 0,
+    );
+    _num(
+      m,
+      screen,
+      item,
+      _Key.uvV,
+      _number((props.get(_uvV) ?? props.get(_uvVOfS1))?.value),
+    );
     final e = _scratch;
     if (_vec2Into(props.get(_extentsMin)?.value, e, 0) &&
         _vec2Into(props.get(_extentsMax)?.value, e, 2)) {
@@ -149,6 +185,13 @@ final class UiAgentReader {
     _readTextures(s, m, screen, item);
     final font = _file(props.get(_font)?.value);
     if (font == null) return;
+    _num(
+      m,
+      screen,
+      item,
+      _Key.textList,
+      props.get(_textAfterPost)?.value == true ? 2 : 0,
+    );
     if (font != _lastFont) {
       _lastFont = font;
       m.set(screen, item, 'font', font);
@@ -325,6 +368,20 @@ final class UiChoreBinding {
       m.set(screen, item, 'length', _length = length);
     }
   }
+}
+
+final _runtimeVisible = symbolOfLua('Runtime: Visible');
+
+/// Whether every agent that [a] hangs under is shown: the renderer draws an
+/// agent's node under its parent's, so a hidden parent hides it (S1's
+/// reticle hides `ui_reticle_cursorParent` and leaves its cursor shown).
+bool _ancestorsShown(GameSession s, GameAgent a) {
+  for (var p = a.parent; p != null; p = p.parent) {
+    if (p.hidden || s.propsOf(p).get(_runtimeVisible)?.value == false) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /// [a] equals the lower-case [lower], ignoring case, without a new string.
