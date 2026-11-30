@@ -135,6 +135,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 
 ## Open items
 
+- First when the UI work resumes: the extension registry (decisions.md "Extensions register, the game doesn't grow"), moving PrismUI, its state, the bindings and the scene mirror out of `mcsm_game` into the UI mod's own package, before more UI work lands on the current layout.
 - The owner's notes on the game-wide main menu (2026-11-30, screenshots in `$MCSM_DATA/evidence/owner-menu-2026-11-30/`, 4–9 in the order below), to fix next:
   - Moving the mouse over buttons does not select them; only the arrow keys move the selection.
   - The Settings page's background is broken: the page sits shifted right and cut off at the window's edge (4.png).
