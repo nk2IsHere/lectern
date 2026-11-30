@@ -96,8 +96,9 @@ Widget dialogScreen(UiScreenContext c) {
 }
 
 /// The choice timer. The light bar shrinks to its middle as the controller
-/// of the game's chore `ui_dialog_timer` plays. The game picks the default
-/// choice when the chore ends.
+/// of the game's chore `ui_dialog_timer` plays, in the colour that the
+/// chore gives S1's bar. The game picks the default choice when the chore
+/// ends.
 Iterable<Widget> _timer(UiScreenContext c) sync* {
   final back = BoundAgent(c, 'ui_dialog_timerBackground');
   if (!back.shown || !c.flag('ui_dialog_timer', 'playing')) return;
@@ -125,6 +126,12 @@ Iterable<Widget> _timer(UiScreenContext c) sync* {
     child: UiSliceBox(
       _middle(DialogPieces.timerFill, left),
       opacity: back.alpha,
+      tint: switch (c.value('ui_dialog_timerBar', 'tint')) {
+        final double t when (t.toInt() & 0xFFFFFF) != 0xFFFFFF => Color(
+          t.toInt() | 0xFF000000,
+        ),
+        _ => null,
+      },
     ),
   );
 }

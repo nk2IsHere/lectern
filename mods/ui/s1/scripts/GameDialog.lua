@@ -17,3 +17,5 @@ end
 PrismUI.Bind(kScreen, "ui_dialog_controllerCenter", "", "agent", "ui_dialog_controllerCenter")
 PrismUI.Bind(kScreen, "ui_dialog_timerBackground", "", "agent", "ui_dialog_timerBackground")
 PrismUI.Bind(kScreen, "ui_dialog_timer", "", "chore", "ui_dialog_timer")
+-- The timer chore turns the bar from green to red as the time runs out.
+PrismUI.Bind(kScreen, "ui_dialog_timerBar", "", "agent", "ui_dialog_timerBar")
