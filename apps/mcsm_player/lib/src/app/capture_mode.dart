@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:mcsm_game/mcsm_game.dart' show WindowOp;
+import 'package:mcsm_ui/mcsm_ui.dart' show UiMotion;
 
 import 'capture_ui.dart';
 import 'debug/fast_forward.dart';
@@ -30,6 +31,7 @@ Future<void> runCapture(
   // (1280x720 and 1280x800 give the oracle's 1280 × 720 view).
   s.renderer?.fitWindow(a.width, a.height);
   final out = Directory(a.capture!)..createSync(recursive: true);
+  UiMotion.enabled = false;
   // --start-at: the game's logic headless to the target first (along
   // --route, as in real time); the capture, its audio.wav included, starts
   // there.

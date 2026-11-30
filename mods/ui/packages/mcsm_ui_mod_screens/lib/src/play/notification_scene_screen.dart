@@ -50,7 +50,7 @@ Widget notificationScreenOfScene(UiScreenContext c) {
   // out to it, as S2's show and hide chores move its notification.
   return IgnorePointer(
     child: AnimatedSwitcher(
-      duration: const Duration(milliseconds: 350),
+      duration: UiMotion.of(const Duration(milliseconds: 350)),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       layoutBuilder: (current, previous) =>

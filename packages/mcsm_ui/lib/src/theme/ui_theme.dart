@@ -112,3 +112,13 @@ class UiAt extends StatelessWidget {
     );
   }
 }
+
+/// The UI's motions in time, such as a notification flying in. Captures
+/// turn them off: a capture draws only the frames at its times, and a
+/// motion that starts at one of them would be caught at its start.
+abstract final class UiMotion {
+  static bool enabled = true;
+
+  /// [d], or no time while motions are off.
+  static Duration of(Duration d) => enabled ? d : Duration.zero;
+}
