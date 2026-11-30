@@ -16,66 +16,75 @@ extension _PlayerStack on _PlayerAppState {
               // (the F1 panel) from repainting with it.
               child: RepaintBoundary(
                 key: _sceneKey,
-                child: CustomPaint(
-                  painter: _ScenePainter(
-                    paintFrame: s.renderer!.paint,
-                    held: !s.presenting,
-                    afterRender: s.drawOverlay,
-                    viewportOf: _screen,
-                    onTiming: _section,
-                    onRendered: (paced) {
-                      if (_frames.recording) {
-                        _frames.painted(
-                          paced: paced,
-                          source: s.renderer?.runner.presented,
-                        );
-                        // The window's picture of the same frame, once its
-                        // layers are composited.
-                        WidgetsBinding.instance.addPostFrameCallback(
-                          (_) => _recordShot(),
-                        );
-                      }
-                      // A new frame for the review's history: not a repeat
-                      // (paced, held), nor while paused or reviewing.
-                      final keep =
-                          !paced &&
-                          s.presenting &&
-                          !widget.debug.paused &&
-                          !_reviewing;
-                      final meta = keep
-                          ? HistoryMeta(
-                              frame: s.view.frame,
-                              time: s.runtime.time,
-                              wall: _clock.elapsedMicroseconds / 1e6,
-                              scene: s.view.bottomScene,
-                              render: _renderFacts(s),
-                            )
-                          : null;
-                      if (_history.painted(meta)) {
-                        _history.add(s.renderer?.runner.presented, meta!);
-                      }
-                    },
-                  ),
-                  // The game's UI screens over the 3D view, in the same
-                  // screen and boundary: a dump's screenshot holds them.
-                  // The cursor over them, as the exe draws it after every
-                  // scene.
-                  child: CustomPaint(
-                    foregroundPainter: _CursorPainter(s, _screen),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        for (final (id, ui) in s.view.shownUis)
-                          UiLayer(
-                            ui: ui,
-                            kit: s.uiKit,
-                            screenOf: _screen,
-                            post: (e) => s.sim.post(ExtensionOp(id, e)),
-                            linearBlend: s.linearUiBlend,
-                          ),
-                      ],
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // The player's brightness over the 3D picture alone.
+                    UiBrightness(
+                      value: brightnessOf(s.renderPrefs),
+                      child: CustomPaint(
+                        painter: _ScenePainter(
+                          paintFrame: s.renderer!.paint,
+                          held: !s.presenting,
+                          afterRender: s.drawOverlay,
+                          viewportOf: _screen,
+                          onTiming: _section,
+                          onRendered: (paced) {
+                            if (_frames.recording) {
+                              _frames.painted(
+                                paced: paced,
+                                source: s.renderer?.runner.presented,
+                              );
+                              // The window's picture of the same frame, once its
+                              // layers are composited.
+                              WidgetsBinding.instance.addPostFrameCallback(
+                                (_) => _recordShot(),
+                              );
+                            }
+                            // A new frame for the review's history: not a repeat
+                            // (paced, held), nor while paused or reviewing.
+                            final keep =
+                                !paced &&
+                                s.presenting &&
+                                !widget.debug.paused &&
+                                !_reviewing;
+                            final meta = keep
+                                ? HistoryMeta(
+                                    frame: s.view.frame,
+                                    time: s.runtime.time,
+                                    wall: _clock.elapsedMicroseconds / 1e6,
+                                    scene: s.view.bottomScene,
+                                    render: _renderFacts(s),
+                                  )
+                                : null;
+                            if (_history.painted(meta)) {
+                              _history.add(s.renderer?.runner.presented, meta!);
+                            }
+                          },
+                        ),
+                      ),
                     ),
-                  ),
+                    // The game's UI screens over the 3D view, in the same
+                    // screen and boundary: a dump's screenshot holds them.
+                    // The cursor over them, as the exe draws it after every
+                    // scene.
+                    CustomPaint(
+                      foregroundPainter: _CursorPainter(s, _screen),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          for (final (id, ui) in s.view.shownUis)
+                            UiLayer(
+                              ui: ui,
+                              kit: s.uiKit,
+                              screenOf: _screen,
+                              post: (e) => s.sim.post(ExtensionOp(id, e)),
+                              linearBlend: s.linearUiBlend,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

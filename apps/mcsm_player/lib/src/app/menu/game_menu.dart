@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
 
+import '../brightness.dart';
 import '../launch/args.dart' show InputDevice;
 import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
@@ -16,6 +17,7 @@ import 'episode_pages.dart';
 import 'game_catalog.dart';
 import 'menu_pages.dart';
 import 'menu_service.dart';
+import 'settings_tabs.dart' show brightnessPage;
 
 /// A start the menu asks for, [entry]'s slice booted as [start] says. The
 /// start is bootStart's map, `episode` with its `choices`, `continue` with a
@@ -129,6 +131,11 @@ class GameMenuState extends State<GameMenu> {
   @override
   void initState() {
     super.initState();
+    // The first start opens the brightness calibration over the main page;
+    // an unattended run that presses buttons starts on the main page.
+    if (!brightnessSet(widget.options.renderPrefs) && widget.presses.isEmpty) {
+      pages.add(brightnessPage);
+    }
     if (widget.seasons case final given?) {
       seasons.addAll(given);
       unawaited(_press());
@@ -315,6 +322,7 @@ class GameMenuState extends State<GameMenu> {
 
   @override
   Widget build(BuildContext context) {
+    if (pages.last == brightnessPage) return _brightness();
     final page = buildMenuPage(this, pages.last);
     final screen = page.settings != null
         ? UiSettingsScreen(page.settings!, key: const ValueKey('settings'))
@@ -360,6 +368,27 @@ class GameMenuState extends State<GameMenu> {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  /// The brightness calibration, which keeps the value shown when it
+  /// closes.
+  Widget _brightness() {
+    final o = widget.options;
+    final v = brightnessOf(o.renderPrefs);
+    return UiView(
+      background: const ColoredBox(color: Color(0xFF000000)),
+      child: FocusScope(
+        autofocus: true,
+        child: BrightnessSetup(
+          value: v,
+          onChanged: (x) => o.onRenderPref(brightnessKey, brightnessValue(x)),
+          onDone: () {
+            o.onRenderPref(brightnessKey, brightnessValue(v));
+            back();
+          },
+        ),
       ),
     );
   }

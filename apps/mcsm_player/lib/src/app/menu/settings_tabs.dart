@@ -1,12 +1,13 @@
 // The main menu's settings as tabs: the game's own settings pages' items
 // with their labels and tooltips [SRC Menu_Options.lua of both seasons:
 // Menu_Controls, Menu_AudioDisplay (S1's Menu_AV), Menu_Gameplay,
-// Menu_Graphics], and the player's own options, the input device and the
+// Menu_Graphics] with the player's own options, the input device and the
 // graphics options. The game's prefs are written as its Options menus
 // write them (GameMenuState.setPref).
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import '../brightness.dart';
 import '../launch/args.dart' show InputKind;
 import 'controls_diagram.dart';
 import 'game_menu.dart';
@@ -150,6 +151,7 @@ UiSettingsTab _display(GameMenuState m) {
       disabled: on ? null : 'Subtitles are off.',
       example: (_) => _SubtitleExample(_sizes[sizeIndex]),
     ),
+    ...brightnessRows(m),
   ]);
 }
 
@@ -270,3 +272,40 @@ class _SubtitleExample extends StatelessWidget {
     },
   );
 }
+
+/// The player's brightness and its calibration, for both seasons: S2's own
+/// Adjust Brightness is locked on a PC and S1 has none there.
+List<UiSetting> brightnessRows(GameMenuState m) {
+  final o = m.widget.options;
+  final v = brightnessOf(o.renderPrefs);
+  const what =
+      'The brightness of the game\'s picture, not of its menus and texts. '
+      'Default in the middle.';
+  Widget example(BuildContext _) =>
+      UiBrightness(value: v, child: UiImage(keyArt(1), cover: true));
+  return [
+    UiSettingSlider(
+      'brightness',
+      'Brightness',
+      value: v,
+      step: 0.05,
+      text: brightnessValue(v),
+      onChanged: (x) => o.onRenderPref(brightnessKey, brightnessValue(x)),
+      description: what,
+      example: example,
+    ),
+    UiSettingButton(
+      'brightnessSetup',
+      'Brightness Setup',
+      action: 'Set up',
+      onPressed: () => m.open(brightnessPage),
+      description:
+          'Opens the calibration screen: set the slider so the logo is '
+          'barely visible.',
+      example: example,
+    ),
+  ];
+}
+
+/// The calibration screen's page of the main menu.
+const brightnessPage = 'settings:brightness';

@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_player/src/app/brightness.dart';
 import 'package:mcsm_player/src/app/launch/args.dart' show InputDevice;
 import 'package:mcsm_player/src/app/menu/game_catalog.dart';
 import 'package:mcsm_player/src/app/menu/game_menu.dart';
@@ -114,7 +115,7 @@ void main() {
               options: PlayerOptions(
                 inputDevice: InputDevice.auto,
                 pads: const [],
-                renderPrefs: const {},
+                renderPrefs: const {brightnessKey: '100'},
                 onInputDevice: (_) {},
                 onRenderPref: (_, _) {},
               ),
@@ -224,6 +225,70 @@ void main() {
     await key0(LogicalKeyboardKey.escape);
     expect(state.pages.last, under);
     expect(tester.takeException(), isNull);
+  }, skip: !ready);
+
+  testWidgets('the first start opens the brightness calibration, whose keys '
+      'set the brightness and whose Enter goes on to the main page', (
+    tester,
+  ) async {
+    final kit = (await tester.runAsync(
+      () async => UiKit(
+        await UiAssets.load(
+          seasonTwoDir(),
+          textures: [...UiSkin.textures, ...menuArt],
+        ),
+      ),
+    ))!;
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final prefs = <String, String>{};
+    final key = GlobalKey();
+    late StateSetter rebuild;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RepaintBoundary(
+          key: key,
+          child: UiTheme(
+            kit: kit,
+            child: StatefulBuilder(
+              builder: (context, set) {
+                rebuild = set;
+                return GameMenu(
+                  catalog: catalog,
+                  stores: const {},
+                  seasons: const {},
+                  options: PlayerOptions(
+                    inputDevice: InputDevice.auto,
+                    pads: const [],
+                    renderPrefs: {...prefs},
+                    onInputDevice: (_) {},
+                    onRenderPref: (k, v) => rebuild(() => prefs[k] = v!),
+                  ),
+                  onStart: (_) {},
+                  onExit: () {},
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final state = tester.state<GameMenuState>(find.byType(GameMenu));
+    expect(state.pages.last, 'settings:brightness');
+    await _shoot(tester, key, 'menu_brightness');
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+    }
+    expect(prefs[brightnessKey], '115');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(state.pages.last, 'main');
+    expect(prefs[brightnessKey], '115');
+    // The menu's presses wait a second after the seasons' texts.
+    await tester.pump(const Duration(seconds: 2));
   }, skip: !ready);
 }
 

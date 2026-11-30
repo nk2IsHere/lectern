@@ -36,6 +36,7 @@ import 'package:prismarine_pad/prismarine_pad.dart'
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../../binding/camera.dart' show ViewCamera;
+import '../brightness.dart' show UiBrightness, brightnessOf;
 import '../capture_ui.dart' show sceneTextStyle;
 import '../debug/debug_panel.dart';
 import '../debug/debug_state.dart';

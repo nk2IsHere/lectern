@@ -125,6 +125,9 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 flutter:
   uses-material-design: true
+  # The player's brightness over the 3D picture (lib/src/app/brightness.dart).
+  shaders:
+    - shaders/brightness.frag
   # Our own programs, cooked by hook/build.dart from prismarine.yaml.
   assets:
     - shaders_generated/records.json

@@ -239,6 +239,10 @@ class Session {
       (pref: view.renderQualityPref, level: view.renderQuality);
   set renderQualityPref(int value) => sim.post(RenderQualityOp(value));
 
+  /// The player's own render options of the run, its brightness among
+  /// them.
+  Map<String, String> get renderPrefs => _args.renderPrefs;
+
   /// A graphics option's value for the F1 panel ("Render - …"): the run's
   /// own choice, else the player's in the game's prefs; null: its default.
   int? graphicsPref(String key) {

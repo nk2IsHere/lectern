@@ -15,8 +15,8 @@ import 'episode_pages.dart';
 import 'game_catalog.dart';
 
 /// The menu's pictures, loaded with the kit. They are S2's key art of each
-/// episode, the seasons' art, the episode select's and the loading
-/// screen's.
+/// episode, the seasons' art, the episode select's, the loading screen's
+/// and the brightness calibration's.
 final menuArt = [
   for (var i = 1; i <= 5; i++) 'ui_carouselDisplay_imageEpisode$i',
   'ui_seasonPass_seasonOneBackground',
@@ -24,6 +24,7 @@ final menuArt = [
   'ui_seasonPass_seasonTwoImage',
   ...episodeArt,
   ...loadingTextures,
+  'ui_gamma_image',
 ];
 
 /// The S2 season's overlay in the game folder.
