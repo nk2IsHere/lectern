@@ -185,8 +185,8 @@ Future<void> mergeEpisode(String episode, String made, MadeStep step) async {
   tidyEpisode(episode);
 }
 
-/// [episode]'s whole view (every path [slicePaths] lists, from wherever
-/// the lookup finds it) put into the new folder [dir]: a slice of its own
+/// [episode]'s whole view without mods (every path [slicePaths] lists,
+/// from wherever the lookup finds it) put into the new folder [dir]: a slice of its own
 /// that a refresh tool writes into before [mergeEpisode] takes it back.
 /// Its files are APFS clones on macOS and copies elsewhere: a hard link
 /// written in place would change the season's file.
@@ -194,12 +194,23 @@ void copyEpisode(String episode, String dir) {
   if (Directory(dir).existsSync()) {
     throw FileSystemException('exists', dir);
   }
-  final dirs = <String>{};
-  for (final p in slicePaths(episode)) {
-    final to = '$dir/$p';
-    final at = to.substring(0, to.lastIndexOf('/'));
-    if (dirs.add(at)) Directory(at).createSync(recursive: true);
-    linkFile(sliceFile(episode, p), to, writable: true);
+  // The view without the mods on top: [mergeEpisode] takes every file of
+  // the copy that its season lacks as the episode's own, so a mod's file
+  // copied out would come back into the episode.
+  final had = SliceOverlays.pointers;
+  SliceOverlays.pointers = false;
+  SliceOverlays.forget(episode);
+  try {
+    final dirs = <String>{};
+    for (final p in slicePaths(episode)) {
+      final to = '$dir/$p';
+      final at = to.substring(0, to.lastIndexOf('/'));
+      if (dirs.add(at)) Directory(at).createSync(recursive: true);
+      linkFile(sliceFile(episode, p), to, writable: true);
+    }
+  } finally {
+    SliceOverlays.pointers = had;
+    SliceOverlays.forget(episode);
   }
   // The episode's empty folders, as its slice had them.
   for (final p in listFiles(episode)) {

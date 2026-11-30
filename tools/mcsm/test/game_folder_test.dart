@@ -273,4 +273,25 @@ void main() {
     await mergeEpisode(ep, copy, (at: 'abcd1234', step: 'cooked again'));
     expect(staleRecords(ep, 0), isEmpty);
   });
+
+  test("a copy and take leave a mod's files in the mod", () async {
+    write('slices/ep1/manifest.json', '{"slice": "ep1"}');
+    write('slices/ep1/scripts/Own.luac', 'own');
+    final game = '${tmp.path}/game';
+    await buildGameFolder(game, [
+      (season: 's1', name: 'ep1', dir: '${tmp.path}/slices/ep1'),
+    ]);
+    write('mod/metadata.yml', 'dependencies: [s1]');
+    write('mod/s1/scripts/Menu.lua', 'mod');
+    write('game/ui.yml', 'path: ${tmp.path}/mod');
+    final ep = '$game/ep1', copy = '${tmp.path}/copy';
+    SliceOverlays.forget(ep);
+    expect(slicePaths(ep), contains('scripts/Menu.lua'));
+    copyEpisode(ep, copy);
+    expect(File('$copy/scripts/Own.luac').existsSync(), isTrue);
+    expect(File('$copy/scripts/Menu.lua').existsSync(), isFalse);
+    await mergeEpisode(ep, copy, (at: 'abcd1234', step: 'taken'));
+    expect(File('$ep/scripts/Menu.lua').existsSync(), isFalse);
+    expect(slicePaths(ep), contains('scripts/Menu.lua'));
+  });
 }
