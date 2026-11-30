@@ -129,7 +129,7 @@ final class UiAgentReader {
   /// [screen] in [m].
   void read(GameSession s, UiModel m, String screen, String item) {
     final a = agent;
-    final drawn = agentShown(s, a) && _ancestorsShown(s, a);
+    final drawn = agentShown(s, a);
     if ((drawn ? 1 : 0) != _shown) {
       _shown = drawn ? 1 : 0;
       m.set(screen, item, 'shown', drawn);
@@ -368,20 +368,6 @@ final class UiChoreBinding {
       m.set(screen, item, 'length', _length = length);
     }
   }
-}
-
-final _runtimeVisible = symbolOfLua('Runtime: Visible');
-
-/// Whether every agent that [a] hangs under is shown: the renderer draws an
-/// agent's node under its parent's, so a hidden parent hides it (S1's
-/// reticle hides `ui_reticle_cursorParent` and leaves its cursor shown).
-bool _ancestorsShown(GameSession s, GameAgent a) {
-  for (var p = a.parent; p != null; p = p.parent) {
-    if (p.hidden || s.propsOf(p).get(_runtimeVisible)?.value == false) {
-      return false;
-    }
-  }
-  return true;
 }
 
 /// [a] equals the lower-case [lower], ignoring case, without a new string.
