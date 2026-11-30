@@ -54,21 +54,13 @@ Widget notificationScreen(UiScreenContext c) {
     for (final MapEntry(key: kind, value: name) in _kindIcons.entries) {
       if (node.isNotEmpty && c.text(kind, 'node') == node) icon = name;
     }
-    final textAlpha = c.number('text', 'textAlpha', 1).clamp(0.0, 1.0);
-    final textLeft = _textIn + c.number('text', 'textOffsetX', 0.4) * uiUnit;
     children.add(
-      UiAt(
-        left: _left,
-        top: _middle - _barHeight / 2,
-        child: Opacity(
-          opacity: alpha,
-          child: _Bar(
-            text: text,
-            icon: icon,
-            textLeft: textLeft,
-            textAlpha: textAlpha,
-          ),
-        ),
+      notificationBar(
+        text: text,
+        icon: icon,
+        alpha: alpha,
+        textAlpha: c.number('text', 'textAlpha', 1).clamp(0.0, 1.0),
+        textOffset: c.number('text', 'textOffsetX', 0.4),
       ),
     );
   }
@@ -100,6 +92,29 @@ Widget notificationScreen(UiScreenContext c) {
   }
   return IgnorePointer(child: Stack(children: children));
 }
+
+/// S2's notification bar at S2's place with [text], the picture [icon] and
+/// the text [textOffset] units right of its default place, at [alpha] and
+/// the text at [textAlpha]. S1's notifications draw the same bar.
+Widget notificationBar({
+  required String text,
+  required String? icon,
+  double alpha = 1,
+  double textAlpha = 1,
+  double textOffset = 0.4,
+}) => UiAt(
+  left: _left,
+  top: _middle - _barHeight / 2,
+  child: Opacity(
+    opacity: alpha,
+    child: _Bar(
+      text: text,
+      icon: icon,
+      textLeft: _textIn + textOffset * uiUnit,
+      textAlpha: textAlpha,
+    ),
+  ),
+);
 
 /// The bar with its icon and its text, as wide as the text needs.
 class _Bar extends StatelessWidget {
