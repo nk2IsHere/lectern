@@ -163,6 +163,22 @@ void main() {
     expect(cards.indexOf('adv_forestTreehouse'), cards.indexOf('ep108') + 1);
     expect(cards.indexOf('ep201'), cards.indexOf('adv_forestTreehouse') + 1);
     expect(cards.last, 'adv_orderHallTreasureRoom201');
+    // The arrow buttons at the row's ends: the left one takes no click at
+    // the first card, the right one moves the selection a card.
+    final arrows = find.byType(UiStripArrow);
+    expect(arrows, findsNWidgets(2));
+    await tester.tap(arrows.first, warnIfMissed: false);
+    await tester.pump();
+    expect(carousel.index, 0);
+    final mouse = await tester.createGesture(kind: ui.PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getCenter(arrows.last));
+    await tester.pump();
+    await shot('menu_episodes_arrow_hover');
+    await mouse.removePointer();
+    await tester.tap(arrows.last);
+    await tester.pump();
+    expect(carousel.index, 1);
+    await key0(LogicalKeyboardKey.arrowLeft);
     // Right moves the selection along the cards and Enter goes up to the
     // card's button.
     for (var i = 0; i < cards.indexOf('ep202'); i++) {

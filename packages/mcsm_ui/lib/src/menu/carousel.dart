@@ -13,6 +13,7 @@ import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 import '../widgets/legend_popup.dart';
 import 'list_menu.dart';
+import 'strip_arrow.dart';
 
 /// One card of a carousel. [label] is under the card, [image] its picture
 /// and [tag] the small text over its top left. [title] is the game's
@@ -96,6 +97,15 @@ abstract final class UiCarouselLayout {
   /// carousel's extents of 8 units each side.
   static const minX = left, maxX = uiReferenceWidth - left;
 }
+
+/// The arrow buttons at the row's ends, their distance from the view's
+/// edges and their size, as high as a card.
+const _arrowInset = 48.0;
+const _arrowSize = Size(88, 167);
+
+/// The row is transparent from the view's edges to this distance and fades
+/// in to the carousel's extents.
+const _rowFade = _arrowInset + 88;
 
 /// `ui_carouselDisplay_mainButton.d3dmesh`, its four states a quarter of
 /// the texture apart, the region of the selected state's frame.
@@ -338,12 +348,30 @@ class UiCarouselState extends State<UiCarousel> {
                     select(index + (e.scrollDelta.dy > 0 ? 1 : -1));
                   }
                 },
-                child: ClipRect(
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(end: _scroll),
-                    duration: const Duration(milliseconds: 260),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, at, _) => _row(page, px, at),
+                // The row fades out before the arrow buttons at its ends.
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (r) => const LinearGradient(
+                    colors: [
+                      Color(0x00FFFFFF),
+                      Color(0xFFFFFFFF),
+                      Color(0xFFFFFFFF),
+                      Color(0x00FFFFFF),
+                    ],
+                    stops: [
+                      _rowFade / uiReferenceWidth,
+                      UiCarouselLayout.minX / uiReferenceWidth,
+                      UiCarouselLayout.maxX / uiReferenceWidth,
+                      1 - _rowFade / uiReferenceWidth,
+                    ],
+                  ).createShader(r),
+                  child: ClipRect(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(end: _scroll),
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, at, _) => _row(page, px, at),
+                    ),
                   ),
                 ),
               ),
@@ -354,7 +382,6 @@ class UiCarouselState extends State<UiCarousel> {
               for (final side in const [-1, 1])
                 _arrow(
                   side,
-                  px,
                   side < 0 ? index > 0 : index < page.cards.length - 1,
                 ),
             if (page.onBack case final back?)
@@ -441,29 +468,22 @@ class UiCarouselState extends State<UiCarousel> {
     ],
   );
 
-  /// The mouse's arrows at the row's ends, which move the selection a card
-  /// along while [more] cards are on that side.
-  Widget _arrow(int side, double px, bool more) {
-    const size = 64.0;
-    return UiAt(
-      left: side < 0 ? 40 : uiReferenceWidth - 40 - size,
-      top:
-          UiCarouselLayout.cardTop +
-          (UiCarouselLayout.cardSize.height - size) / 2,
-      child: GestureDetector(
-        onTap: () => select(index + side),
-        child: SizedBox.square(
-          dimension: size * px,
-          child: UiImage(
-            side < 0
-                ? 'ui_carouselTab_shoulderButtonMouseLeft'
-                : 'ui_carouselTab_shoulderButtonMouseRight',
-            opacity: more ? 1 : 0.3,
-          ),
-        ),
+  /// The arrow button at the row's end on [side], which moves the selection
+  /// a card along while [more] cards are on that side.
+  Widget _arrow(int side, bool more) => UiAt(
+    left: side < 0
+        ? _arrowInset
+        : uiReferenceWidth - _arrowInset - _arrowSize.width,
+    top: UiCarouselLayout.cardTop,
+    child: SizedBox.fromSize(
+      size: _arrowSize * UiScale.of(context),
+      child: UiStripArrow(
+        side: side,
+        enabled: more,
+        onPressed: () => select(index + side),
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// A card with its picture in the colour holder's frame, white while selected,
