@@ -1,0 +1,52 @@
+# The menus' layout: main menu, settings, pause
+
+Status: design (owner, 2026-11-30, from their mockups in `$MCSM_DATA/evidence/owner-menu-2026-11-30/mockup-*.jpg`).
+It changes the layout of the game-wide main menu, the settings and the pause menu of the
+[one UI](2026-11-29-flutter-ui-design.md); their items, texts and commands stay the game's. The end result must be
+pleasing to look at and easy to use: the owner judges it by eye and by hand.
+
+## Main menu
+
+- One list on the left: Continue, Episodes, Save Files, Your Choices, Settings, Exit Game. Season One and Season Two
+  become one entry, Episodes, which opens the one episode menu of both seasons (S2's card strip in story order).
+- Nothing over the backdrop but the list: the season's title art and its characters, the Minecraft logo and the
+  episode panel's gradient go.
+- The backdrop is 3D: S2's main menu scene (`adv_keyArt201`) running live behind the list, S1's menu scene for S1's
+  pages where it differs. Until the 3D backdrop runs well (a hidden menu session per season, its audio and input
+  kept apart, the scene's load held behind the menu's own first frame), the still key art stands in.
+
+## Settings
+
+- A bar along the top: Back on the left, then the tabs, one per settings page (Controls, Audio, Display, Graphics,
+  Gameplay, and the pages the seasons' own settings menus have), switched with the mouse, the shoulder buttons of a
+  pad or Q and E. Back replaces the Previous Menu legend at the bottom.
+- The tab's settings as one scrollable list down the left, each row its label and its value (toggle, slider, choice),
+  aligned left.
+- A panel on the right for the setting in focus: an example of its effect (a picture or a live preview where the
+  setting has one, such as render scale or subtitles' size), its description, and for Controls the remapping of
+  keyboard, mouse and pad: each game action with its keys and buttons, changed by selecting it and pressing the new
+  one, kept in the player's settings and applied by the player's input layer before the game reads input (the game's
+  own input maps stay as they are).
+- The backdrop is the main menu's when settings open from the main menu, the game itself, dimmed, when they open in
+  play; no Minecraft dirt.
+
+## Pause menu
+
+- The same family: Resume, Settings, Main Menu, Exit Game as a list on the left over the game, dimmed, no dirt;
+  Settings opens the tabs above over the same backdrop.
+
+## The look
+
+- S2's own pieces where they fit: its fonts, its button and slider textures, its selection colours and sounds; the
+  layout is ours, sized by the view's height as S2's UI is, with clear spacing, aligned edges and a consistent
+  focus that the mouse, keys and a pad move alike.
+- Every page is checked by eye beside the mockup and by hand with mouse, keys and a pad before it lands.
+
+## Steps
+
+1. The main menu's list and backdrop rules (one Episodes entry, the art and logo gone, the still key art as stand-in).
+2. Settings as tabs, list and detail panel, from the main menu; the game's settings pages and our own options in it.
+3. Settings and the pause menu in play over the dimmed game (the mod's menu mirror gives way to these pages, driven
+   by the game's own Menu_* items and commands).
+4. Remapping of keyboard, mouse and pad.
+5. The 3D backdrop.
