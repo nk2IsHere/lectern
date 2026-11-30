@@ -42,7 +42,23 @@ const _verbMesh = 'ui_reticle_icon.d3dmesh';
 const _verbPill = 'ui_reticle_verbBackingRight';
 const _verbFont = 'GameplayBodyMedium';
 const _verbScale = 0.85, _verbTextAt = 0.75;
-const _verbColor = Color(0xFF000000);
+
+/// The texture keys of S2's verb mesh's pill and icon.
+const _pillKey = 'tex.$_verbPill', _iconKey = 'tex.ui_icon_default';
+
+/// The colour of S2's verb pill, black while the verb is not selected and
+/// white while it is, and of its text, grey and black [LOCAL S2
+/// ui_reticle_iconSelect.chore, ui_reticle_iconDeselect.chore, ui_reticle.scene].
+const _pillSelected = 4294967295.0, _pillDeselected = 4278190080.0;
+const _textSelected = Color(0xFF000000), _textDeselected = Color(0xFF9C9C9C);
+
+/// Whether S1's verb button of values [v] is selected: S1's select chore
+/// turns its text yellow and its deselect chore white [LOCAL S1
+/// ui_reticle_iconSelect.chore, ui_reticle_iconDeselect.chore].
+bool verbSelected(Map<String, Object?> v) => switch (v['textColor']) {
+  final double c => (c.toInt() & 0xFF) < 0xA0,
+  _ => false,
+};
 
 /// The textures of S1's reticle in S2's look, for the kit to load.
 const reticleVerbTextures = [
@@ -119,9 +135,11 @@ Widget reticleOfOwnVerbs(UiScreenContext c) {
             px: view.height / 1080 * _verbScale * v.n('sy') * viewUnits,
             child: UiText(
               v.text,
-              style: const UiTextStyle(
+              style: UiTextStyle(
                 font: _verbFont,
-                color: _verbColor,
+                color: verbSelected(c.screen.items[name]?.values ?? const {})
+                    ? _textSelected
+                    : _textDeselected,
                 shadowHeight: 0,
               ),
               align: right ? UiAlign.left : UiAlign.right,
@@ -169,7 +187,19 @@ class _ReticlePainter extends CustomPainter {
       final v = s.items[_verbs[i]]?.values;
       if (v == null || v['shown'] != true) continue;
       if (v['text'] is! String || (v['text']! as String).isEmpty) continue;
-      lookPainter.drawAgent(canvas, size, _asLookVerb(_verbValues[i], v, i));
+      // The pill in the colour of the verb's state, then the icon as its
+      // texture draws it.
+      final look = _asLookVerb(_verbValues[i], v, i);
+      final icon = look[_iconKey];
+      look
+        ..[_iconKey] = ''
+        ..['tint'] = verbSelected(v) ? _pillSelected : _pillDeselected;
+      lookPainter.drawAgent(canvas, size, look);
+      look
+        ..[_iconKey] = icon
+        ..[_pillKey] = ''
+        ..remove('tint');
+      lookPainter.drawAgent(canvas, size, look);
     }
     _drawOwn(canvas, size, 'ui_reticle_cursorDefault');
   }
@@ -179,9 +209,11 @@ class _ReticlePainter extends CustomPainter {
     if (v != null && v['shown'] == true) ownPainter.drawAgent(canvas, size, v);
   }
 
-  /// Fills [out] with S1's verb button [v] as S2's verb [i]: S2's mesh at
-  /// its own size, turned half round from S1's, since S2's pill runs along
-  /// its mesh's -x and S1's along +x.
+  /// Fills [out] with S1's verb button [v] as S2's verb [i], S2's mesh at
+  /// its own size. S2's pill runs along its mesh's -x and S1's along +x, so
+  /// the mesh is mirrored along x and kept upright, as S2 turns its verbs on
+  /// the left half round about y [LOCAL S2
+  /// ui_reticle_expandDefaultShowMouseQ2.chore, ui_reticle_iconParent].
   Map<String, Object?> _asLookVerb(
     Map<String, Object?> out,
     Map<String, Object?> v,
@@ -201,13 +233,17 @@ class _ReticlePainter extends CustomPainter {
       ..['uvV'] = v['uvV']
       ..['mesh'] = _verbMesh
       ..['texture'] = _verbPill
-      ..['tex.ui_icon_default'] = _icons[preset] ?? 'ui_icon_hand';
+      ..[_iconKey] = _icons[preset] ?? 'ui_icon_hand';
     if (v['xx'] is double) {
+      // The view's y grows downwards: an upright agent's y axis has a
+      // negative yy.
+      final upright = v['yy'] is double && (v['yy']! as double) <= 0;
       out
+        ..['roll'] = v['roll']
         ..['xx'] = neg(v['xx'])
         ..['xy'] = neg(v['xy'])
-        ..['yx'] = neg(v['yx'])
-        ..['yy'] = neg(v['yy']);
+        ..['yx'] = upright ? v['yx'] : neg(v['yx'])
+        ..['yy'] = upright ? v['yy'] : neg(v['yy']);
     }
     return out;
   }
