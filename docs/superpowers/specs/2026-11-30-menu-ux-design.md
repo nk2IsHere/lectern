@@ -46,6 +46,18 @@ The owner's model for the tabs and settings is the options screen of Control (Re
 - The panel on the right with the focused setting's description (and, ours, its example and remapping).
 - A calm, flat look with much space; ours keeps S2's fonts, its selection colours and its sounds in that structure.
 
+## Every action answered
+
+Every user action gets a visible answer at once, and an audible one where S2 has a sound for it (owner, 2026-11-30):
+
+- Hover highlights the row, tab or button under the pointer; pressing shows a pressed state; releasing acts.
+- Focus moves with the mouse, keys and pad alike and shows where it is at all times; the list scrolls to keep it in
+  view; a tab switch, a page change and a panel's new content ease in over a short time instead of jumping.
+- A change of value applies at once and shows its effect where it can (volume, subtitle size, render scale), with
+  the panel's example following; nothing waits for a separate Apply.
+- A disabled row says why in the panel when focused; no click or key lands without an answer.
+- S2's sounds for move, press, toggle and back; answers within the frame the input arrives in.
+
 ## Pause menu
 
 - The same family: Resume, Settings, Main Menu, Exit Game as a list on the left over the game, dimmed, no dirt;
