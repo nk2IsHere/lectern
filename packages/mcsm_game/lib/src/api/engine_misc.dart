@@ -206,23 +206,20 @@ void bindEngineMiscApi(LuaContext ctx) {
     final w = s.display.deviceWidth, h = s.display.deviceHeight;
     // alloc: the answer's list of modes, made per call (the menu's open)
     final modes = LuaTable();
-    var n = 0;
-    void add(int x, int y) {
-      // alloc: one mode's table and its two Lua numbers
-      final mode = LuaTable()
-        ..set('x', x.toDouble())
-        ..set('y', y.toDouble());
+    var n = 0, own = false;
+    for (var i = 0; i <= displayModes.length; i += 2) {
+      final last = i == displayModes.length;
+      final x = last ? w : displayModes[i], y = last ? h : displayModes[i + 1];
+      if (last ? own : x > w || y > h) continue;
+      own = own || (x == w && y == h);
+      // alloc: one mode's table
+      final mode = LuaTable();
+      // alloc: its width, a Lua number
+      mode.set('x', x.toDouble());
+      // alloc: its height, a Lua number
+      mode.set('y', y.toDouble());
       modes.setInt(++n, mode);
     }
-
-    var own = false;
-    for (var i = 0; i < displayModes.length; i += 2) {
-      final x = displayModes[i], y = displayModes[i + 1];
-      if (x > w || y > h) continue;
-      add(x, y);
-      own = own || (x == w && y == h);
-    }
-    if (!own) add(w, h);
     L.push(modes);
     return 1;
   });
