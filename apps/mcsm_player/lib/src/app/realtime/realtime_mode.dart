@@ -28,7 +28,7 @@ import 'package:mcsm_game/mcsm_game.dart'
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 import 'package:mcsm_ui/mcsm_ui.dart'
-    show UiInput, UiKey, UiKeyMaps, UiLayer, UiPointerMaps;
+    show UiInput, UiKey, UiKeyMaps, UiLayer, UiPlatformPointer, UiPointerMaps;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_pad/prismarine_pad.dart'
@@ -599,6 +599,24 @@ class _PlayerAppState extends State<PlayerApp>
     _cursorChannel.invokeMethod('setHidden', hidden).catchError((_) => null);
   });
 
+  /// The pointer is over the game area.
+  bool _overGame = false;
+
+  /// An open screen of the UI shows the platform's pointer over the game
+  /// area in place of the game's cursor ([UiPlatformPointer]).
+  bool _uiPointer = false;
+
+  void _showOsCursor() => _osCursor.over = _overGame && !_uiPointer;
+
+  /// Shows the platform's pointer while a screen of the frame shown asks
+  /// for it.
+  void _pointerOfScreens(Session s) {
+    final shown = UiPlatformPointer.shown(s.view.shownUis);
+    if (shown == _uiPointer) return;
+    _uiPointer = shown;
+    _showOsCursor();
+  }
+
   KeyEventResult _key(FocusNode _, KeyEvent e) {
     if (_debugKey(e)) return KeyEventResult.handled;
     // The review has the keyboard; nothing reaches the game meanwhile.
@@ -785,6 +803,19 @@ class _PlayerAppState extends State<PlayerApp>
     }
     _traceTick(s, prof, wall: wall, dt: dt, audible: audible);
     final camera = s.apply();
+    _pointerOfScreens(s);
+    if (_frameLog case final f?) {
+      var shown = 0;
+      for (final (_, u) in s.view.shownUis) {
+        shown += u.version;
+      }
+      f.ui(
+        s.view.frame,
+        s.renderer?.doneFrame ?? -1,
+        shown,
+        s.renderer?.shown ?? -1,
+      );
+    }
     _autoTools(s, camera, gameDt, wall);
     final tickMs = (_clock.elapsedMicroseconds - tickStart) / 1000;
     // The tick's own work: its wall time less the wait for the sim's frame

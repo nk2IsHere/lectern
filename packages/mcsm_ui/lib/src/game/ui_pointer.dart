@@ -99,3 +99,35 @@ abstract final class UiKeyMaps {
     return null;
   }
 }
+
+/// Whether the open [screen] shows the platform's pointer in place of the
+/// game's cursor.
+typedef UiPointerShown = bool Function(UiScreen screen);
+
+/// The screens that show the platform's pointer, as the main menu does,
+/// registered by the build-time mods. The player then draws no game cursor
+/// over the screens.
+abstract final class UiPlatformPointer {
+  /// The tests by the names of their screens.
+  static final screens = <String, UiPointerShown>{};
+
+  /// Adds [tests]. A screen of a name that has a test keeps it.
+  static void register(Map<String, UiPointerShown> tests) {
+    for (final MapEntry(:key, :value) in tests.entries) {
+      screens.putIfAbsent(key, () => value);
+    }
+  }
+
+  /// Whether an open screen of [uis], the models by the ids of their
+  /// extensions, shows the platform's pointer.
+  static bool shown(List<(String, UiReplica)> uis) {
+    if (screens.isEmpty) return false;
+    for (final (_, ui) in uis) {
+      for (final MapEntry(:key, :value) in screens.entries) {
+        final s = ui.screens[key];
+        if (s != null && s.open && value(s)) return true;
+      }
+    }
+    return false;
+  }
+}

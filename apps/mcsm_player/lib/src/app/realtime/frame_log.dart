@@ -4,7 +4,10 @@
 // start and finish, raster start and finish), all on the engine's
 // monotonic clock, to tell which thread held a long gap: a late vsync or a
 // long raster names the raster thread, ticks missing with timings present
-// the UI isolate, both missing the platform thread.
+// the UI isolate, both missing the platform thread. A `ui` line per tick
+// gives the game's frame, the frame of the newest picture done, the
+// versions of the UI models the screens show and the pictures painted,
+// which time a menu's answer to a key or the pointer.
 import 'dart:async';
 import 'dart:developer' show Timeline;
 import 'dart:io';
@@ -48,6 +51,10 @@ class FrameLog {
         'tick ${Timeline.now} ${vsync.inMicroseconds} '
         '${gameTime.toStringAsFixed(4)} $how\n',
       );
+
+  // alloc-cold: a diagnostic run's log only
+  void ui(int frame, int done, int shown, int painted) =>
+      _out.writeStringSync('ui ${Timeline.now} $frame $done $shown $painted\n');
 
   // alloc-cold: a diagnostic run's log only
   void timings(List<FrameTiming> ts) {

@@ -6,6 +6,7 @@ library;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import 'src/notification_screen.dart';
+import 'src/play/bound_parts.dart' show anyShown;
 import 'src/play/dialog_box_screen.dart';
 import 'src/play/dialog_screen.dart';
 import 'src/play/hud_screen.dart';
@@ -35,6 +36,7 @@ void registerUiModScreens() {
     'menu': menuPointerMap,
   });
   UiKeyMaps.register({'menu': menuKeyMap});
+  UiPlatformPointer.register({'menu': anyShown, 'dialogBox': anyShown});
   _registerScreens();
 }
 

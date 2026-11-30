@@ -10,6 +10,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:prismarine_ui/prismarine_ui.dart' show UiScreen;
 
 /// The view height of the UI cameras at depth 0, in UI units
 /// (formats/telltale/engine-api/dialog.md).
@@ -271,4 +272,14 @@ class _PlaceAt extends SingleChildLayoutDelegate {
   @override
   bool shouldRelayout(_PlaceAt old) =>
       old.at != at || old.fx != fx || old.fy != fy;
+}
+
+/// Whether an item of [screen] shows. A menu or a popup that shows takes
+/// the platform's pointer in place of the game's cursor, as the main menu
+/// does.
+bool anyShown(UiScreen screen) {
+  for (final i in screen.items.values) {
+    if (i.values['shown'] == true) return true;
+  }
+  return false;
 }

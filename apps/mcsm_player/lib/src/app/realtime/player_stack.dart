@@ -168,17 +168,19 @@ extension _PlayerStack on _PlayerAppState {
       autofocus: true,
       onKeyEvent: _key,
       child: MouseRegion(
-        cursor: SystemMouseCursors.none,
+        cursor: _uiPointer ? SystemMouseCursors.basic : SystemMouseCursors.none,
         onExit: (_) {
           _outside = true;
-          _osCursor.over = false;
+          _overGame = false;
+          _showOsCursor();
           s.sim.post(const PostOp(0x310, 1));
         },
         // Out of the game area: the next in-area event re-bases the drawn
         // cursor (PointerTravel.reenter).
         onEnter: (_) {
           _outside = true;
-          _osCursor.over = true;
+          _overGame = true;
+          _showOsCursor();
         },
         child: Listener(
           onPointerDown: (e) {

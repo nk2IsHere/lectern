@@ -205,6 +205,11 @@ class RenderHost {
   /// keeps three copies of each frame buffer. With the build isolate a
   /// third may be building meanwhile: its plan waits for room on the GPU.
   void frame(double dt) {
+    // While the plans draw no picture, the next one most likely draws none
+    // either: the screens over the kept picture show this frame at once.
+    if (_noPictures && _onGpu.isEmpty && _waiting == null) {
+      view.showFrame(view.frame);
+    }
     if (_inFlight >= (_remote == null ? 2 : 3)) {
       skipped++;
       onTiming?.call('count.render.skipped', 1);
@@ -257,7 +262,10 @@ class RenderHost {
     }
     _built = view.frame;
     final run = _run(built, seq);
-    if (run == null) return;
+    if (run == null) {
+      _noPicture(seq);
+      return;
+    }
     _inFlight++;
     _pending = run.whenComplete(() => _inFlight--);
   }
@@ -364,6 +372,7 @@ class RenderHost {
     final run = _record(w.built, w.seq);
     if (run == null) {
       w.done.complete();
+      _noPicture(w.seq);
       return;
     }
     _onGpu.add(run);
@@ -398,9 +407,25 @@ class RenderHost {
       (asked.elapsedMicroseconds - arrived) / 1000,
     );
     final run = _run(b, seq);
-    if (run == null) return;
+    if (run == null) {
+      _noPicture(seq);
+      return;
+    }
     _onGpu.add(run);
     await run.whenComplete(() => _onGpu.remove(run));
+  }
+
+  /// Whether the last plan run drew no picture.
+  bool _noPictures = false;
+
+  /// Shows the UI model of the frame of [seq], whose plan draws no picture,
+  /// when no picture is on its way. The screen keeps the last picture. Every
+  /// plan while S1's pause menu shows is one of these.
+  void _noPicture(int seq) {
+    _noPictures = true;
+    if (_onGpu.isEmpty && _waiting == null) {
+      view.showFrame(_frameOfSeq[seq & 15]);
+    }
   }
 
   /// Runs [b]'s plan, its potential draws made ready first; null when it
@@ -530,6 +555,7 @@ class RenderHost {
     }
     final plan = b.plan;
     if (plan == null) return null;
+    _noPictures = false;
     // This frame takes the preparing instead.
     _prepare(b);
     final message = b.message;

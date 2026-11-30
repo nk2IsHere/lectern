@@ -10,7 +10,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
-import 'package:mcsm_ui/mcsm_ui.dart' show UiAssets, UiKit, UiScreens, UiSkin;
+import 'package:mcsm_ui/mcsm_ui.dart'
+    show UiAssets, UiKit, UiPlatformPointer, UiScreens, UiSkin;
 import 'package:prismarine_debug/prismarine_debug.dart' show UiWork;
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_scene/prismarine_scene.dart'
@@ -722,13 +723,15 @@ class Session {
   /// Draws the game's cursor over the UI's screens in [rect], while the UI
   /// mod draws scenes in the renderer's place, as the exe draws its cursor
   /// after every scene. A [capture] draws it as the renderer would, which
-  /// draws it in a capture too.
+  /// draws it in a capture too. A screen that shows the platform's pointer
+  /// ([UiPlatformPointer]) draws no game cursor.
   void drawCursorOverUi(Canvas canvas, Rect rect, {bool capture = false}) {
     final look = view.cursorLook;
     if (!(showCursor || capture) ||
         view.cursorHidden ||
         !view.scenesReplaced ||
-        look == null) {
+        look == null ||
+        UiPlatformPointer.shown(view.shownUis)) {
       return;
     }
     if (_cursorImage(look.texture) case final image?) {
