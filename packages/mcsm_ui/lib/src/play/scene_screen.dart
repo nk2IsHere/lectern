@@ -65,6 +65,7 @@ class SceneScreenPainter extends CustomPainter {
   final _pool = <_Drawn>[];
   final _paint = Paint()..filterQuality = FilterQuality.low;
   final _plain = Paint();
+  final _layer = Paint();
   static final _tints = <int, ColorFilter>{};
   final _ring = Paint()
     ..style = PaintingStyle.stroke
@@ -168,14 +169,17 @@ class SceneScreenPainter extends CustomPainter {
         (t >> 8) & 0xff,
         t & 0xff,
       )
-      // A shader takes only the paint's alpha; the filter multiplies its
-      // colour by the tint.
-      ..colorFilter = (t & 0xFFFFFF) == 0xFFFFFF
-          ? null
-          : _tints[t | 0xFF000000] ??= ColorFilter.mode(
-              Color(t | 0xFF000000),
-              BlendMode.modulate,
-            ); // alloc: a tint's first use
+      ..colorFilter = null;
+    // A layer multiplies the parts' colour by the tint. A shader takes only
+    // the paint's alpha, and a colour filter on the vertices drew the death
+    // screen's black fill white in the player.
+    final tinted = (t & 0xFFFFFF) != 0xFFFFFF;
+    if (tinted) {
+      _layer.colorFilter = _tints[t | 0xFF000000] ??= ColorFilter.mode(
+        Color(t | 0xFF000000),
+        BlendMode.modulate,
+      ); // alloc: a tint's first use
+    }
     final fill = _fillOf(v);
     if (fill != null && PlayAssets.lowerOf(lookStem).contains('progressfill')) {
       // A struggle meter: its shader cuts the ring at the paused chore's
@@ -193,6 +197,7 @@ class SceneScreenPainter extends CustomPainter {
       canvas.restore();
       return;
     }
+    if (tinted) canvas.saveLayer(null, _layer);
     for (final part in mesh.parts) {
       final texture = part.texture;
       if (texture == null) {
@@ -233,6 +238,7 @@ class SceneScreenPainter extends CustomPainter {
         _paint,
       );
     }
+    if (tinted) canvas.restore();
     // A timed prompt's ring: the share of its window gone.
     if (fill != null) _arc(canvas, mesh, fill, 1.15, 0.1, 0xFFFFD84A);
     canvas.restore();
