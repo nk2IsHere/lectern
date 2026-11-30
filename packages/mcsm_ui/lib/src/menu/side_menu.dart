@@ -23,27 +23,17 @@ abstract final class UiSideLayout {
   static const panelLeft = 900.0;
   static const panelTop = 150.0;
   static const panelWidth = 900.0;
-
-  /// The logo panel's box and the region of `ui_imageDefaultFeed` that its
-  /// mesh draws, the texture's opaque band of 504 by 260 texels.
-  static const logoSize = Size(494, 254);
-  static const logoRegion = Rect.fromLTRB(
-    4 / 512,
-    124 / 512,
-    508 / 512,
-    384 / 512,
-  );
 }
 
 /// A side menu over [page], with the column of its rows at the left and its
 /// header over them. [backdrop] is the season texture behind everything,
-/// which the selected button's own replaces. [logo] is under the column and
-/// the selected button's [UiItemInfo] at the right.
+/// which the selected button's own replaces. The selected button's
+/// [UiItemInfo] is at the right.
 class UiSideMenu extends StatefulWidget {
-  const UiSideMenu(this.page, {super.key, this.backdrop, this.logo});
+  const UiSideMenu(this.page, {super.key, this.backdrop});
 
   final UiMenuPage page;
-  final String? backdrop, logo;
+  final String? backdrop;
 
   @override
   State<UiSideMenu> createState() => _UiSideMenuState();
@@ -109,27 +99,6 @@ class _UiSideMenuState extends State<UiSideMenu> {
           },
         ),
     ];
-    // S2's logo panel is the drawn band of its texture, left-aligned under
-    // the buttons at about three quarters of their width [ORACLE S2 main
-    // menu at 1280x800, where a unit is 74 pixels, the panel 366 by 188
-    // pixels 77 reference pixels under buttons 482 pixels wide].
-    final logo = switch (widget.logo) {
-      final logo? => Padding(
-        padding: EdgeInsets.only(top: 0.77 * uiUnit * px),
-        child: SizedBox(
-          width: UiSkin.listButtonSize.width * px,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: SizedBox(
-              width: UiSideLayout.logoSize.width * px,
-              height: UiSideLayout.logoSize.height * px,
-              child: UiImage(logo, region: UiSideLayout.logoRegion),
-            ),
-          ),
-        ),
-      ),
-      null => null,
-    };
     return UiInputScope(
       onBack: page.onBack,
       child: Stack(
@@ -170,8 +139,6 @@ class _UiSideMenuState extends State<UiSideMenu> {
             left: 0,
             width: UiSideLayout.columnCentreX * 2 * px,
             top: UiSideLayout.firstItemTop * px,
-            // A page without a legend, the main page, keeps its logo panel
-            // whole down to the view's bottom.
             bottom: page.legend.isEmpty
                 ? 0
                 : (uiReferenceHeight - UiListLayout.legendTop + 20) * px,
@@ -181,7 +148,6 @@ class _UiSideMenuState extends State<UiSideMenu> {
                 for (final i in page.items) UiListLayout.rowHeight(i) * px,
               ],
               rows: rows,
-              footer: logo,
             ),
           ),
           // The panel's texts are over the art, and S2's episode select

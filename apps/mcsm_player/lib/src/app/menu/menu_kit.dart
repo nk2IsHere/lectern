@@ -15,14 +15,13 @@ import 'episode_pages.dart';
 import 'game_catalog.dart';
 
 /// The menu's pictures, loaded with the kit. They are S2's key art of each
-/// episode, the seasons' art, S2's logo, the episode select's and the
-/// loading screen's.
+/// episode, the seasons' art, the episode select's and the loading
+/// screen's.
 final menuArt = [
   for (var i = 1; i <= 5; i++) 'ui_carouselDisplay_imageEpisode$i',
   'ui_seasonPass_seasonOneBackground',
   'ui_seasonPass_seasonOneImage',
   'ui_seasonPass_seasonTwoImage',
-  'ui_imageDefaultFeed',
   ...episodeArt,
   ...loadingTextures,
 ];

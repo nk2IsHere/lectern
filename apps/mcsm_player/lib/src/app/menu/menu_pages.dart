@@ -69,7 +69,6 @@ typedef MenuPage = ({
   UiMenuPage page,
   bool side,
   String? backdrop,
-  String? logo,
   Widget? body,
   UiCarouselPage? carousel,
 });
@@ -117,7 +116,6 @@ MenuPage _list(UiMenuPage p, {Widget? body}) => (
   page: p,
   side: false,
   backdrop: null,
-  logo: null,
   body: body,
   carousel: null,
 );
@@ -138,7 +136,6 @@ MenuPage _main(GameMenuState m) {
               'save': latest.$2.bundle,
               'slot': latest.$2.slot,
             }),
-            info: episodeInfo(m, latest.$1),
           ),
         // Both seasons' episodes in one episode select [SRC Menu_Main.lua
         // of S2, label_episodes].
@@ -168,7 +165,6 @@ MenuPage _main(GameMenuState m) {
     ),
     side: true,
     backdrop: keyArt(1),
-    logo: 'ui_imageDefaultFeed',
     body: null,
     carousel: null,
   );
@@ -237,8 +233,7 @@ MenuPage _choices(GameMenuState m, List<UiLegendEntry> legend) {
     ),
     side: true,
     backdrop: keyArt(1),
-    logo: null,
-    body: null,
+      body: null,
     carousel: null,
   );
 }

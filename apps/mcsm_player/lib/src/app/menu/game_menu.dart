@@ -277,7 +277,6 @@ class GameMenuState extends State<GameMenu> {
             page.page,
             key: ValueKey(page.page.id),
             backdrop: page.backdrop,
-            logo: page.logo,
           )
         : UiListMenu(page.page, key: ValueKey(page.page.id));
     return UiView(

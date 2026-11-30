@@ -196,8 +196,7 @@ MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
     page: UiMenuPage(id: id, legend: legend, onBack: m.back),
     side: false,
     backdrop: null,
-    logo: null,
-    body: null,
+      body: null,
     carousel: UiCarouselPage(
       id: id,
       cards: cards,
@@ -339,8 +338,7 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
     ),
     side: true,
     backdrop: info.backdrop,
-    logo: null,
-    body: null,
+      body: null,
     carousel: null,
   );
 }
