@@ -498,7 +498,7 @@ class RenderHost {
         .then(
           (_) {},
           onError: (Object e, StackTrace st) {
-            _once('frame failed on the GPU: $e\n$st');
+            _once('frame failed on the GPU: $e${_usersOf(plan, e)}\n$st');
           },
         )
         .whenComplete(() {
@@ -836,6 +836,21 @@ class RenderHost {
   Future<ui.Image?> lastDrawn() async {
     await _pending;
     return runner.presented?.asImage();
+  }
+
+  /// The passes and draws of [plan] that use the program that the error [e]
+  /// finds missing, for the log line of a failed frame.
+  // alloc-cold: a failed frame only
+  static String _usersOf(FramePlan plan, Object e) {
+    final id = RegExp(r'shader (\S+) is not bundled').firstMatch('$e')?[1];
+    if (id == null) return '';
+    final users = <String>{
+      for (final p in plan.passes)
+        if (p is RenderPassPlan)
+          for (final d in p.allDraws)
+            if (d.vertex == id || d.pixel == id) '${p.name}: ${d.label}',
+    };
+    return users.isEmpty ? '' : '; drawn by ${users.take(12).join(', ')}';
   }
 
   void _once(String m) {
