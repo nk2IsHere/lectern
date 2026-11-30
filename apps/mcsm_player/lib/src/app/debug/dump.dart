@@ -73,6 +73,19 @@ Map<String, Object?> stateDump(GameSession g, {int logTail = 300}) {
                 'attachedTo': li.agent,
             },
     ],
+    // The UI mod's model: each open screen's items with their values.
+    if (g.prismUi?.model case final m?)
+      'ui': {
+        for (final MapEntry(key: name, value: s) in m.screens.entries)
+          if (s.open)
+            name: {
+              for (final MapEntry(key: item, value: i) in s.items.entries)
+                item: {
+                  for (final MapEntry(:key, :value) in i.values.entries)
+                    key: value is double && !value.isFinite ? null : value,
+                },
+            },
+      },
     'log': [
       for (final l in lines.skip(
         lines.length > logTail ? lines.length - logTail : 0,
