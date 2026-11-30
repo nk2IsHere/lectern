@@ -674,6 +674,7 @@ class Session {
     final drawn =
         showCursor &&
         !view.cursorHidden &&
+        view.ui.replaced.isEmpty &&
         (renderer?.drawsCursor != true || view.cursorLook == null);
     // With the UI's assets the cursor is S1's own texture; the placeholder
     // ring otherwise.
@@ -702,6 +703,29 @@ class Session {
               .devicePixelRatio,
         );
       }
+    }
+  }
+
+  /// Draws the game's cursor over the UI's screens in [rect], while the UI
+  /// mod draws scenes in the renderer's place, as the exe draws its cursor
+  /// after every scene.
+  void drawCursorOverUi(Canvas canvas, Rect rect) {
+    final look = view.cursorLook;
+    if (!showCursor ||
+        view.cursorHidden ||
+        view.ui.replaced.isEmpty ||
+        look == null) {
+      return;
+    }
+    if (_cursorImage(look.texture) case final image?) {
+      paintCursor(
+        canvas,
+        rect,
+        view.cursor,
+        look,
+        image,
+        WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio,
+      );
     }
   }
 

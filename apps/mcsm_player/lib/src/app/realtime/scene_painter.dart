@@ -61,3 +61,18 @@ class _ScenePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => !held;
 }
+
+/// The game's cursor over the UI's screens, painted with every frame.
+class _CursorPainter extends CustomPainter {
+  _CursorPainter(this.session, this.viewportOf);
+
+  final Session session;
+  final Rect Function(Size size) viewportOf;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      session.drawCursorOverUi(canvas, viewportOf(size));
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}

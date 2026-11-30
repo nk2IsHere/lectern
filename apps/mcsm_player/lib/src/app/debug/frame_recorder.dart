@@ -104,6 +104,7 @@ class FrameRecorder {
     final d = Directory('${root.path}/$k')..createSync();
     _dir = d;
     lastDir = d.path;
+    _lastStem = null;
     _jsonl = File('${d.path}/frames.jsonl').openWrite();
     _n = 0;
     frames = 0;
@@ -139,11 +140,26 @@ class FrameRecorder {
     } else if (src != null) {
       _copy(src, name);
       p['png'] = name;
+      _lastStem = stem;
     }
     p['painted'] = true;
     if (paced) p['paced'] = true;
     _flushPending();
     _drain();
+  }
+
+  /// The stem of the last frame's picture, null before one.
+  String? _lastStem;
+
+  /// Keeps [image], a layer over the last recorded frame such as the UI
+  /// screens, as `<frame>.<tag>.png` with its alpha.
+  void layer(String tag, ui.Image image) {
+    final dir = _dir?.path, stem = _lastStem;
+    if (dir == null || stem == null || _queue.length >= maxImages) {
+      image.dispose();
+      return;
+    }
+    _queue.add(('$dir/$stem.$tag.png', image));
   }
 
   /// A GPU copy of [src], encoded later as [name].

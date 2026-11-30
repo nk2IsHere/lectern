@@ -29,6 +29,11 @@ extension _PlayerStack on _PlayerAppState {
                           paced: paced,
                           source: s.renderer?.runner.presented,
                         );
+                        // The window's picture of the same frame, once its
+                        // layers are composited.
+                        WidgetsBinding.instance.addPostFrameCallback(
+                          (_) => _recordShot(),
+                        );
                       }
                       // A new frame for the review's history: not a repeat
                       // (paced, held), nor while paused or reviewing.
@@ -53,11 +58,16 @@ extension _PlayerStack on _PlayerAppState {
                   ),
                   // The game's UI screens over the 3D view, in the same
                   // screen and boundary: a dump's screenshot holds them.
-                  child: UiLayer(
-                    ui: s.view.shownUi,
-                    kit: s.uiKit,
-                    screenOf: _screen,
-                    post: (e) => s.sim.post(UiOp(e)),
+                  // The cursor over them, as the exe draws it after every
+                  // scene.
+                  child: CustomPaint(
+                    foregroundPainter: _CursorPainter(s, _screen),
+                    child: UiLayer(
+                      ui: s.view.shownUi,
+                      kit: s.uiKit,
+                      screenOf: _screen,
+                      post: (e) => s.sim.post(UiOp(e)),
+                    ),
                   ),
                 ),
               ),
@@ -94,6 +104,38 @@ extension _PlayerStack on _PlayerAppState {
         ),
       ),
     );
+  }
+
+  /// Records the frame as the window shows it, the 3D view with the UI's
+  /// screens and the cursor over it, cut to the game's screen and at most
+  /// as wide as the recorder's picture of the 3D view.
+  void _recordShot() {
+    final b = _sceneKey.currentContext?.findRenderObject();
+    if (b is! RenderRepaintBoundary || !_frames.recording || b.size.isEmpty) {
+      return;
+    }
+    final vp = _screen(b.size);
+    if (vp.isEmpty) return;
+    final scale = _frames.maxWidth / vp.width;
+    final ratio = scale < 1 ? scale : 1.0;
+    final full = b.toImageSync(pixelRatio: ratio);
+    final w = (vp.width * ratio).round(), h = (vp.height * ratio).round();
+    final rec = ui.PictureRecorder();
+    Canvas(rec).drawImageRect(
+      full,
+      Rect.fromLTWH(
+        vp.left * ratio,
+        vp.top * ratio,
+        w.toDouble(),
+        h.toDouble(),
+      ),
+      Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+      Paint(),
+    );
+    final picture = rec.endRecording();
+    _frames.layer('shot', picture.toImageSync(w, h));
+    picture.dispose();
+    full.dispose();
   }
 
   Widget _gameArea(Session s, Widget scene) {
