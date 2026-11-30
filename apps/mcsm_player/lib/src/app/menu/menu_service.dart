@@ -4,9 +4,12 @@
 // save's metadata, and the prefs the settings show. Writes of prefs go
 // through such a session and the store's own save of prefs.prop.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:prismarine_ui/prismarine_ui.dart' show UiModel;
 
 /// One game save of a season's store.
 final class MenuSave {
@@ -16,9 +19,14 @@ final class MenuSave {
     required this.date,
     required this.project,
     required this.serial,
+    this.slot = 'saveslot1.bundle',
   });
 
   final String bundle;
+
+  /// The save slot of the playthrough it belongs to, such as
+  /// `saveslot2.bundle` (Saved Game Bundle).
+  final String slot;
 
   /// The episode's number in its season (Saved Game Episode).
   final int episode;
@@ -29,12 +37,34 @@ final class MenuSave {
   final int serial;
 }
 
+/// One choice of a playthrough as the game's Stats page shows it: its
+/// episode, the choice and the option the playthrough's event log holds,
+/// the share of players who took it and its picture.
+final class MenuChoice {
+  const MenuChoice({
+    required this.slot,
+    required this.episode,
+    required this.choice,
+    required this.option,
+    required this.percent,
+    required this.image,
+  });
+
+  final String slot;
+  final int episode;
+  final String choice, option, image;
+  final double percent;
+}
+
 /// A season as the menu shows it.
 final class MenuSeasonData {
   const MenuSeasonData({
     required this.texts,
     required this.saves,
     required this.prefs,
+    this.diagrams,
+    this.choices = const [],
+    this.hasChoiceData = false,
   });
 
   /// The menus' texts by dialog node name. A node the season lacks is not
@@ -46,6 +76,22 @@ final class MenuSeasonData {
 
   /// The prefs of [prefKeys] the store holds, a bool or a double each.
   final Map<String, Object> prefs;
+
+  /// The controls diagrams of the season's ui_diagram scene as a delta of a
+  /// UI model, the screen `diagram:kbm` (keyboard and mouse) and
+  /// `diagram:pad` (a controller), each agent an item of the scene mirror's
+  /// keys. Null when the season has no diagram.
+  final Uint8List? diagrams;
+
+  /// The choices of each playthrough, in the order of the season's choice
+  /// data. Empty without it.
+  final List<MenuChoice> choices;
+
+  /// The store holds the choice data (`choice.prop`) that the game's Stats
+  /// page reads. The game downloads it from its server and locks its Stats
+  /// without it, as the installs hold none [SRC Menu_Extras.lua,
+  /// Menu_Stats.lua of both seasons].
+  final bool hasChoiceData;
 
   static const empty = MenuSeasonData(texts: {}, saves: [], prefs: {});
 }
@@ -116,6 +162,7 @@ String _utf8(String s) {
 
 MenuSeasonData _read(String slice, String? store, List<String> nodes) {
   final g = _session(slice, store);
+  final slots = store == null ? const <String>[] : storeSlots(store);
   final menu = g.slice.season == 's1' ? 'Menu.lua' : 'MenuUtils.lua';
   final texts = <String, String>{};
   // One line a value, with tab-separated fields and newlines escaped.
@@ -130,17 +177,48 @@ MenuSeasonData _read(String slice, String? store, List<String> nodes) {
         table.insert(out, "t\\t" .. node .. "\\t" .. esc(text))
       end
     end
-    local ok, saves = pcall(SaveLoad_GetSaves, nil, nil, true)
-    if ok and saves then
-      for _, name in ipairs(saves) do
-        local m = BundleGetResource(name, "metadata_save.prop")
-        if m then
-          table.insert(out, "s\\t" .. name .. "\\t" ..
-            tostring(PropertyGet(m, "Saved Game Episode") or 0) .. "\\t" ..
-            esc(PropertyGet(m, "Saved Game Date") or "") .. "\\t" ..
-            tostring(PropertyGet(m, "Saved Game Project") or "") .. "\\t" ..
-            tostring(PropertyGet(m, "Saved Game Serial") or 0))
+    for _, slot in ipairs({${slots.map(_lua).join(', ')}}) do
+      local ok, saves = pcall(SaveLoad_GetSaves, slot, nil, true)
+      if ok and saves then
+        for _, name in ipairs(saves) do
+          local m = BundleGetResource(name, "metadata_save.prop")
+          if m then
+            table.insert(out, "s\\t" .. name .. "\\t" ..
+              tostring(PropertyGet(m, "Saved Game Episode") or 0) .. "\\t" ..
+              esc(PropertyGet(m, "Saved Game Date") or "") .. "\\t" ..
+              tostring(PropertyGet(m, "Saved Game Project") or "") .. "\\t" ..
+              tostring(PropertyGet(m, "Saved Game Serial") or 0) .. "\\t" ..
+              slot)
+          end
         end
+      end
+    end
+    -- The Stats page's choices of each slot: ChoiceStats over the slot's
+    -- event log, the first option the log's nodes satisfy.
+    pcall(require, "ChoiceStats.lua")
+    pcall(require, "EventLog.lua")
+    if ResourceExists("choice.prop") then
+      table.insert(out, "d\\t1")
+      for _, slot in ipairs({${slots.map(_lua).join(', ')}}) do
+        pcall(function()
+          ChoiceStats_Init(EventLog_GetLogName(slot))
+          local choices = PropertyGet("choice.prop", "Choices")
+          local i = 0
+          while PropertyExists(choices, i) do
+            local choice = PropertyGet(choices, i)
+            local template = PropertyGet(choice, "Template")
+            local option = ChoiceStats_GetFirstOption(choice)
+            if (template == nil or template == "") and option then
+              table.insert(out, "c\\t" .. slot .. "\\t" ..
+                tostring(string.sub(tostring(PropertyGet(choice, "Episode")), -1)) .. "\\t" ..
+                esc(ChoiceStats_LocalizeText(PropertyGet(choice, "description"))) .. "\\t" ..
+                esc(ChoiceStats_LocalizeText(PropertyGet(option, "Description"))) .. "\\t" ..
+                tostring(PropertyGet(option, "percent") or 0) .. "\\t" ..
+                tostring(ChoiceStats_GetImage(choice) or ""))
+            end
+            i = i + 1
+          end
+        end)
       end
     end
     for _, key in ipairs({${prefKeys.map(_lua).join(', ')}}) do
@@ -153,12 +231,22 @@ MenuSeasonData _read(String slice, String? store, List<String> nodes) {
   ''');
   final saves = <MenuSave>[];
   final prefs = <String, Object>{};
+  final choices = <MenuChoice>[];
+  var hasChoiceData = false;
   for (final line in (r.isEmpty ? '' : _utf8(r.first)).split('\n')) {
     final f = line.split('\t');
     switch (f) {
       case ['t', final node, final text]:
         texts[node] = text.replaceAll(r'\n', '\n');
-      case ['s', final b, final ep, final date, final proj, final serial]:
+      case [
+        's',
+        final b,
+        final ep,
+        final date,
+        final proj,
+        final serial,
+        final slot,
+      ]:
         saves.add(
           MenuSave(
             bundle: b,
@@ -166,6 +254,20 @@ MenuSeasonData _read(String slice, String? store, List<String> nodes) {
             date: date,
             project: proj,
             serial: num.tryParse(serial)?.toInt() ?? 0,
+            slot: slot,
+          ),
+        );
+      case ['d', _]:
+        hasChoiceData = true;
+      case ['c', final slot, final ep, final c, final o, final pc, final img]:
+        choices.add(
+          MenuChoice(
+            slot: slot,
+            episode: int.tryParse(ep) ?? 0,
+            choice: c.replaceAll(r'\n', '\n'),
+            option: o.replaceAll(r'\n', '\n'),
+            percent: double.tryParse(pc) ?? 0,
+            image: img,
           ),
         );
       case ['p', final key, final v]:
@@ -176,5 +278,74 @@ MenuSeasonData _read(String slice, String? store, List<String> nodes) {
             : double.tryParse(v) ?? 0.0;
     }
   }
-  return MenuSeasonData(texts: texts, saves: saves, prefs: prefs);
+  return MenuSeasonData(
+    texts: texts,
+    saves: saves,
+    prefs: prefs,
+    diagrams: _diagrams(g),
+    choices: choices,
+    hasChoiceData: hasChoiceData,
+  );
+}
+
+/// The save slots that [store] holds saves of, `saveslot<n>.bundle` by
+/// their number, slot 1 always (SaveLoad.lua's names of a slot's saves,
+/// `_<slot>_<save>.bundle`).
+List<String> storeSlots(String store) {
+  final numbers = {1};
+  final dir = Directory('$store/bundles');
+  if (dir.existsSync()) {
+    for (final f in dir.listSync()) {
+      final name = f.uri.pathSegments.last;
+      if (RegExp(r'^_saveslot(\d+)_').firstMatch(name) case final m?) {
+        numbers.add(int.parse(m[1]!));
+      }
+    }
+  }
+  return [for (final n in numbers.toList()..sort()) 'saveslot$n.bundle'];
+}
+
+/// The diagram parents of ui_diagram and the screens they draw into
+/// [SRC Menu_Controls.lua of both seasons].
+const _diagramParents = {
+  'diagram:kbm': 'ui_diagram_keyboardAndMouseParent',
+  'diagram:pad': 'ui_diagram_controllerParent',
+};
+
+/// Adds ui_diagram to [g], shows one diagram at a time as Menu_Controls
+/// does and mirrors the scene's shown agents into a screen each.
+Uint8List? _diagrams(GameSession g) {
+  if (g.scenes.scene('ui_diagram.scene') == null) return null;
+  g.runMain('SceneAdd("ui_diagram.scene")');
+  final scene = g.scenes.scene('ui_diagram.scene')!;
+  for (var i = 0; i < 60 && !scene.active; i++) {
+    g.tick(1 / 30);
+  }
+  final m = UiModel();
+  for (final MapEntry(key: screen, value: parent) in _diagramParents.entries) {
+    // The parent and everything under it shown, the other diagrams hidden.
+    g.runMain('''
+      for _, n in ipairs(SceneGetAgentNames("ui_diagram.scene")) do
+        local a = AgentFind(n)
+        if a and n ~= "cam_ui_diagram" then
+          local p, shown = a, false
+          while p and not shown do
+            shown = AgentGetName(p) == "$parent"
+            p = AgentGetParent(p)
+          end
+          AgentHide(a, not shown)
+        end
+      end''');
+    g.tick(1 / 30);
+    // Shown as Menu_Controls.lua's Show shows it, which this session does
+    // not run, with the dialog texts the frame's layout resolves for a
+    // shown scene.
+    scene.hidden = false;
+    for (final t in g.texts.values) {
+      if (identical(t.agent.scene, scene)) t.resolve();
+    }
+    m.open(screen);
+    UiSceneMirror('ui_diagram.scene').read(g, m, screen);
+  }
+  return m.takeDelta();
 }

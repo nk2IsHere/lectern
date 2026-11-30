@@ -236,6 +236,9 @@ class GameMenuState extends State<GameMenu> {
       child: Stack(
         children: [
           Positioned.fill(child: FocusScope(autofocus: true, child: screen)),
+          // Over the page's list, which takes no room of it; it takes no
+          // pointer.
+          if (page.body case final body?) Positioned.fill(child: body),
           if (quitting)
             Positioned.fill(
               child: FocusScope(

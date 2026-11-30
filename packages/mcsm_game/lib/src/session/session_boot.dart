@@ -277,20 +277,22 @@ extension GameSessionBoot on GameSession {
     }
 
     write(prefs, 'Current SubProject', episodeSet);
-    // A store from disk keeps the slot it already has.
-    if (!prefs.ownKeys.contains(symbolOfLua('Saved Game Bundle'))) {
-      write(prefs, 'Saved Game Bundle', 'saveslot1.bundle');
+    // A store from disk keeps the slot it already has, unless the run's
+    // start names one: a playthrough of the main menu.
+    final slot = bootSlot ?? 'saveslot1.bundle';
+    if (bootSlot != null ||
+        !prefs.ownKeys.contains(symbolOfLua('Saved Game Bundle'))) {
+      write(prefs, 'Saved Game Bundle', slot);
     }
-    if (!resources.bundles.containsKey('saveslot1.bundle')) {
-      final meta =
-          runtime.props.detached('bundle:saveslot1.bundle/metadata_slot.prop')
-            ..setLocal(
-              symbolOfLua('Player Choice'),
-              'float',
-              season.newGamePlayerChoice,
-            );
-      resources.bundles['saveslot1.bundle'] = {'metadata_slot.prop': meta};
-      resources.resourceLocations['saveslot1.bundle'] = '<user>';
+    if (!resources.bundles.containsKey(slot)) {
+      final meta = runtime.props.detached('bundle:$slot/metadata_slot.prop')
+        ..setLocal(
+          symbolOfLua('Player Choice'),
+          'float',
+          season.newGamePlayerChoice,
+        );
+      resources.bundles[slot] = {'metadata_slot.prop': meta};
+      resources.resourceLocations[slot] = '<user>';
     }
   }
 

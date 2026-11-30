@@ -66,6 +66,7 @@ export 'src/ui/prism_ui_state.dart';
 export 'src/ui/render_area.dart';
 export 'src/ui/screen_overlays.dart';
 export 'src/ui/subtitles.dart';
+export 'src/ui/ui_scene_mirror.dart';
 export 'src/util/math3d.dart';
 export 'src/walk/idle_pins.dart';
 export 'src/walk/walk_boxes.dart';

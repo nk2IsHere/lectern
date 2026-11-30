@@ -17,6 +17,7 @@ import 'package:mcsm_player/src/app/menu/menu_kit.dart';
 import 'package:mcsm_player/src/app/menu/menu_pages.dart';
 import 'package:mcsm_player/src/app/menu/menu_service.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:prismarine_ui/prismarine_ui.dart' show UiReplica;
 
 /// The game folder's seasons, read with their texts from read-only
 /// copies of nothing: the stores stay untouched.
@@ -134,6 +135,16 @@ void main() {
       await tester.pump();
     }
 
+    // Both seasons' controls diagrams come with their labels' texts.
+    for (final season in [1, 2]) {
+      final r = UiReplica()..apply(seasons[season]!.diagrams!);
+      final kbm = r.screens['diagram:kbm']!.items.values;
+      expect(
+        kbm.where((i) => i.values['shown'] == true && i.values['text'] != ''),
+        isNotEmpty,
+        reason: 'S$season',
+      );
+    }
     await shot('menu_main');
     final state = tester.state<GameMenuState>(find.byType(GameMenu));
     state.open('season:2');
@@ -143,15 +154,21 @@ void main() {
     await shot('menu_season2_ep2');
     await key0(LogicalKeyboardKey.enter);
     await shot('menu_episode202');
-    // New Game is the focused button when the episode has no save, else
-    // the second one.
-    final hasSave = seasons[2]!.saves.any((s) => s.project == 'Minecraft202');
-    if (hasSave) await key0(LogicalKeyboardKey.arrowDown);
+    // The first New Game follows a Continue for each playthrough with a
+    // save of the episode.
+    final continues = {
+      for (final s in seasons[2]!.saves)
+        if (s.project == 'Minecraft202') s.slot,
+    }.length;
+    for (var i = 0; i < continues; i++) {
+      await key0(LogicalKeyboardKey.arrowDown);
+    }
     await key0(LogicalKeyboardKey.enter);
-    expect(
-      started.single,
-      startsWith('ep202 {"kind":"episode","choices":"save"}'),
-    );
+    final start = jsonDecode(started.single.substring(6)) as Map;
+    expect(started.single, startsWith('ep202 '));
+    expect(start['kind'], 'episode');
+    expect(start['slot'], matches(RegExp(r'^saveslot\d+\.bundle$')));
+    expect(start['choices'], 'save');
     await key0(LogicalKeyboardKey.escape);
     await key0(LogicalKeyboardKey.escape);
     state.open('season:1');
@@ -163,6 +180,8 @@ void main() {
       'settings:audio',
       'settings:controls',
       'settings:graphics',
+      'settings:diagram',
+      'choices',
     ]) {
       state.open(p);
       await tester.pump();

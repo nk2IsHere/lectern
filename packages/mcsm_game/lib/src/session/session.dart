@@ -902,6 +902,11 @@ class GameSession implements SceneHooks {
   /// it from the run's start (`mainMenu`), also for a restored session.
   bool endAtMainMenu = false;
 
+  /// The save slot a boot plays in (`Saved Game Bundle`, such as
+  /// `saveslot2.bundle`), from the run's start (`slot`); null keeps the
+  /// store's own slot, or slot 1.
+  String? bootSlot;
+
   @override
   void sceneMissing(String name, {required bool open}) {
     final file = sceneFileName(name);
