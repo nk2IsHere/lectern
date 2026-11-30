@@ -49,20 +49,14 @@ final _mesh = Float64List(9);
 
 /// Component [component] of [a]'s place on screen through its scene's
 /// camera, or NaN while it does not draw, without a camera or behind it.
-///
 /// 1 and 2 are x and y in shares of the render area from its top left, 3
-/// and 4 the screen height that one unit of the agent's mesh covers along
-/// x and y (its distance, "Render Global Scale" and "Render Axis Scale"),
-/// 5 its roll in degrees and 6 its alpha ("Render Constant Alpha" times
-/// its multiply, 1 when unset). 7 and 8 are the screen offset, in view
-/// heights with y down, of one unit along the mesh's x through the
-/// camera's projection at the agent's place, 9 and 10 the same along its
-/// y. They carry a turn out of the view plane, such as a QTE key that
-/// faces away from the camera.
-///
-/// A mesh skinned to the one [joint] of the agent's skeleton, such as S2's
-/// QTE arrow, draws where the joint's pose moves it from its rest, and 1, 2
-/// and 7 to 10 follow the joint.
+/// and 4 the view heights one unit of its mesh covers along x and y, 5 its
+/// roll in degrees, 6 its alpha ("Render Constant Alpha" times its
+/// multiply, 1 when unset). 7 and 8 are the offset in view heights, y down,
+/// of one unit along the mesh's x through the projection, 9 and 10 along
+/// its y: a QTE key turned away from the camera draws narrowed. A mesh
+/// skinned to the one [joint] of the skeleton, such as S2's QTE arrow,
+/// draws where the joint's pose moves it from its rest.
 double agentPlace(
   GameSession s,
   GameAgent a,
@@ -153,6 +147,14 @@ bool _placeInto(GameSession s, GameAgent a, _Place place, String joint) {
   return true;
 }
 
+/// [joint]'s rest pose in [a]'s root space, inverted, or null without it.
+Matrix4? _restInverse(GameSession s, GameAgent a, String joint) =>
+    switch (s.runtime.world.jointLocal(a.name, joint, pose: const {})) {
+      // alloc: once per agent and joint, kept by its place
+      final rest? => Matrix4.inverted(rest),
+      null => null,
+    };
+
 /// Writes the mesh's origin and its x and y axes in [a]'s own space to
 /// [m]: those of the joint's posed · rest⁻¹ for a [joint], else the
 /// identity's.
@@ -163,20 +165,15 @@ void _meshInto(
   String joint,
   Float64List m,
 ) {
-  m
-    ..fillRange(0, 9, 0)
-    ..[3] = 1
-    ..[7] = 1;
+  for (var i = 0; i < 9; i++) {
+    m[i] = i == 3 || i == 7 ? 1 : 0;
+  }
   if (joint.isEmpty) return;
   final world = s.runtime.world;
   if (place.restOf != joint) {
     place
       ..restOf = joint
-      // alloc-cold: once per agent and joint, its rest pose.
-      ..rest = switch (world.jointLocal(a.name, joint, pose: const {})) {
-        final rest? => Matrix4.inverted(rest),
-        null => null,
-      };
+      ..rest = _restInverse(s, a, joint);
   }
   final rest = place.rest;
   if (rest == null) return;

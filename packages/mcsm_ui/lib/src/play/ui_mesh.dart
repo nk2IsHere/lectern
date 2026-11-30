@@ -78,7 +78,7 @@ final class _Reader {
     var minX = double.infinity, minY = double.infinity;
     var maxX = -double.infinity, maxY = -double.infinity;
     for (final m in json['meshes'] as List? ?? const []) {
-      final s2 = _S2Mesh.of(m as Map);
+      final streams = _StreamMesh.of(m as Map);
       for (final p in m['primitives'] as List? ?? const []) {
         final prim = p as Map;
         final material = prim['material'];
@@ -95,10 +95,10 @@ final class _Reader {
           // A batch of S2's own vertex streams (the QTE arrow) draws with
           // the texture of the mesh's own name, its shadow batches not at
           // all.
-          if (s2 == null) continue;
+          if (streams == null) continue;
           if (prim['extras'] case {'shadow': true}) continue;
-          texture = s2.textureOf(prim['extras'], textures);
-          uvs = s2.uvs(_floats(attrs['_S2_TEXCOORD_0'], 2));
+          texture = streams.textureOf(prim['extras'], textures);
+          uvs = streams.uvs(_floats(attrs['_S2_TEXCOORD_0'], 2));
           if (uvs == null) continue;
         }
         final pos = _floats(attrs['POSITION'], 3);
@@ -254,10 +254,10 @@ final class _Reader {
 
 /// The name of a mesh of S2's own vertex streams and the scale and offset of
 /// its first texture coordinates.
-final class _S2Mesh {
-  _S2Mesh(this.stem, this.scale, this.offset, this.materials);
+final class _StreamMesh {
+  _StreamMesh(this.stem, this.scale, this.offset, this.materials);
 
-  static _S2Mesh? of(Map mesh) {
+  static _StreamMesh? of(Map mesh) {
     final extras = mesh['extras'];
     if (extras is! Map || extras['name'] is! String) return null;
     final name = (extras['name'] as String).split('/').last;
@@ -266,7 +266,7 @@ final class _S2Mesh {
     final v = t is List && t.length == 4
         ? [for (final e in t) (e as num).toDouble()]
         : const [1.0, 1.0, 0.0, 0.0];
-    return _S2Mesh(
+    return _StreamMesh(
       dot < 0 ? name : name.substring(0, dot),
       v.sublist(0, 2),
       v.sublist(2),

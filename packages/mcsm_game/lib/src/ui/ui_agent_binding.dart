@@ -112,24 +112,20 @@ final _matDiffuse = symbolOfLua('material_ui_base - Diffuse Color');
 final _matAlpha = symbolOfLua('material_ui_base - Alpha');
 final _matLight = symbolOfLua('material_ui_base - Light Intensity');
 
-/// One agent's values as an item of a screen: `shown` (it draws), `x` and
-/// `y` (its place through its scene's camera, shares of the view from its
-/// top left), `sx` and `sy` (the view heights one of its units covers),
-/// `roll`, `alpha`, `xx` and `xy` (the view heights right and down that one
-/// unit along its mesh's x moves on screen), `yx` and `yy` (the same along
-/// its y), `priority`, `layer`, `mesh`, `tint`, `diffuse`,
-/// `matAlpha` and `light` (S2's UI material's), `bx0` to `by1` (its
-/// selection box in its own units), `rollover`, `texture`, `texture2` and
-/// `tex.<stem>` (the textures its instances draw now, '' while hidden),
-/// and for a text agent `font`, `text`, `textScale`, `textColor`,
+/// One agent's values as an item of a screen, each written when it
+/// changed: `shown`, [agentPlace]'s `x`, `y`, `sx`, `sy`, `roll`, `alpha`,
+/// `xx`, `xy`, `yx` and `yy`, `priority`, `layer`, `mesh`, the colours
+/// `tint`, `diffuse`, `matAlpha` and `light`, the selection box `bx0` to
+/// `by1`, `rollover`, the textures `texture`, `texture2` and `tex.<stem>`
+/// ('' while hidden), `list`, `textList`, `uvV` and `uvU` (the keys
+/// above). A text agent adds `font`, `text`, `textScale`, `textColor`,
 /// `textAlpha`, `align`, `valign`, `width`, `ox`, `oy`, `speed`, `refH`,
-/// `reveal`, with `list`, `textList`, `uvV` and `uvU` (the keys above) and,
-/// with a Text Background, `bg` (its colour times its alpha multiply),
-/// `bgMinW`, `bgMinH`, `bgExX` and `bgExY`. Colours have the form
-/// 0xAARRGGBB. A value is written only when it changed.
+/// `reveal` and, with a Text Background, `bg` (its colour times its alpha
+/// multiply), `bgMinW`, `bgMinH`, `bgExX` and `bgExY`. Colours are
+/// 0xAARRGGBB.
 final class UiAgentReader {
-  // alloc: an agent's kept values, made when it is first read
   UiAgentReader(this.agent, {this.joint = ''})
+    // alloc: an agent's kept values, made when it is first read
     : _values = Float64List(_Key.values.length) {
     // alloc: the NaN filled in once, made when the agent is first read
     _values.fillRange(0, _values.length, double.nan);
