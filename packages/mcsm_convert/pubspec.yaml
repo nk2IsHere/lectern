@@ -7,12 +7,12 @@ resolution: workspace
 dependencies:
   prismarine_assets:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   prismarine_math:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_math
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   mcsm_flow:

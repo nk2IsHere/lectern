@@ -38,7 +38,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 ## Next (in order)
 
 - Running: the menus' layout ([spec](../superpowers/specs/2026-11-30-menu-ux-design.md): main menu, settings with tabs, list and panel, pause, our own brightness with its setup); S2's notification sound in S1; the whole-game run from the main menu, on the workstation.
-- Then: prismarine's real GitHub URL in the pubspecs (the `prismarine.invalid` placeholder goes); crowd shots' draws built ahead; the engine patch that keeps an early mark through the VM's own finalize (prepared; the owner publishes); the menus' remapping and 3D backdrops; what the whole-game run finds; one corpus run; the owner's playtest.
+- Then: crowd shots' draws built ahead; the engine patch that keeps an early mark through the VM's own finalize (prepared; the owner publishes); the menus' remapping and 3D backdrops; what the whole-game run finds; one corpus run; the owner's playtest.
 - After the UI: HDR output ([goals](goals.md)), designed first; then the production goals.
 - Open items worth a later round, each in its area doc: the scene open's sim ticks, the end-of-episode key art's listing speed, the build isolate's per-light kept slots, S2 overlays on the wall clock.
 

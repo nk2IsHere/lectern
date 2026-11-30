@@ -108,14 +108,11 @@ Future<void> main(List<String> args) async {
           'record',
           'snapshots',
         }.contains(cmd):
-      // The container takes prismarine from a bare repo on the workstation,
-      // which gets the tree's pin before the tree itself.
       if (rest.isEmpty) {
         stdout.writeln(_usage);
         exit(2);
       }
       final [tree, ...more] = rest;
-      await _shipPin(tree, ws, '$r/prismarine.git');
       final name = await _shipTree(tree, ws, r);
       exit(await _remote(cmd, name, more, ws, r, '$data/corpus'));
     default:
@@ -125,22 +122,9 @@ Future<void> main(List<String> args) async {
 }
 
 /// Makes the folders, the home and the container wrapper of the corpus on
-/// the workstation. The git config in that home maps the prismarine URL to
-/// the bare repo that the ship fills.
+/// the workstation. Pub in the container fetches the pinned prismarine from
+/// its public GitHub URL.
 Future<void> _setup(String ws, String r, String wsRoot) async {
-  final url = Process.runSync('git', [
-    'config',
-    '--get-regexp',
-    r'^url\..*\.insteadof$',
-  ]);
-  final prismarineUrl =
-      '${url.stdout}'
-          .split('\n')
-          .map((l) => l.split(' '))
-          .where((p) => p.length == 2 && p[1].endsWith('/prismarine.git'))
-          .map((p) => p[1])
-          .firstOrNull ??
-      'https://prismarine.invalid/prismarine.git';
   final script =
       '''
 mkdir -p $r/data/converted/game $r/data/corpus $r/trees $r/home $r/pub-cache
@@ -156,73 +140,10 @@ exec docker run --rm -i -v $wsRoot:$wsRoot \\
   -w \$R --name "mcsm-corpus-\$\$" mcsm-linux-player bash -c "\$*"
 EOF
 chmod +x $r/indocker.sh
-git config --file $r/home/.gitconfig url.$r/prismarine.git.insteadOf $prismarineUrl
 git config --file $r/home/.gitconfig safe.directory '*'
 ''';
   final code = await _run('ssh', ['-o', 'BatchMode=yes', ws, script]);
   if (code != 0) throw StateError('corpus_ws: the setup on $ws failed');
-}
-
-/// Makes the bare repo [dir] on [ws] hold the prismarine commit that the
-/// committed head of [tree] pins, pushed from the repository that the
-/// prismarine URL maps to on this computer. Each pin gets a branch, and HEAD
-/// points to the last one shipped, as Cargo fetches the branches and HEAD.
-Future<void> _shipPin(String tree, String ws, String dir) async {
-  final pubspec = Process.runSync('git', [
-    '-C',
-    tree,
-    'show',
-    'HEAD:tools/mcsm/pubspec.yaml',
-  ]);
-  final m = RegExp(
-    r'url: (\S*prismarine\S*)\n\s+path: [^\n]+\n\s+ref: ([0-9a-f]{40})',
-  ).firstMatch('${pubspec.stdout}');
-  if (m == null) throw StateError('corpus_ws: no prismarine pin in $tree');
-  final (url, pin) = (m[1]!, m[2]!);
-  final head = "git -C '$dir' symbolic-ref HEAD refs/heads/pins/$pin";
-  if (await _run('ssh', [
-        '-o', 'BatchMode=yes', ws, //
-        "git -C '$dir' rev-parse -q --verify 'refs/heads/pins/$pin' >/dev/null 2>&1 && $head",
-      ]) ==
-      0) {
-    return;
-  }
-  final config = Process.runSync('git', [
-    'config',
-    '--get-regexp',
-    r'^url\..*\.insteadof$',
-  ]);
-  final source = '${config.stdout}'
-      .split('\n')
-      .map((l) => l.split(' '))
-      .where((p) => p.length == 2 && p[1] == url)
-      .map((p) => p[0].substring(4, p[0].length - '.insteadof'.length))
-      .firstOrNull;
-  if (source == null || !Directory(source).existsSync()) {
-    throw StateError(
-      'corpus_ws: $url maps to no local repository here (dart tools/pin.dart map <checkout>)',
-    );
-  }
-  if (await _run('ssh', [
-            '-o',
-            'BatchMode=yes',
-            ws,
-            "[ -d '$dir' ] || git init -q --bare '$dir'",
-          ]) !=
-          0 ||
-      await _run('git', [
-            '-C',
-            source,
-            'push',
-            '-q',
-            '$ws:$dir',
-            '$pin:refs/pins/$pin',
-            '$pin:refs/heads/pins/$pin',
-          ]) !=
-          0 ||
-      await _run('ssh', ['-o', 'BatchMode=yes', ws, head]) != 0) {
-    throw StateError('corpus_ws: the ship of the pin $pin to $ws:$dir failed');
-  }
 }
 
 /// The KEY=VALUE lines of the private config (MCSM_PRIVATE, else the first

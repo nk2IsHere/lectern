@@ -76,7 +76,7 @@ packages:
       path: "third_party/flutter_gpu"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   flutter_lints:
@@ -220,7 +220,7 @@ packages:
       path: "packages/prismarine_assets"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_frame:
@@ -229,7 +229,7 @@ packages:
       path: "packages/prismarine_frame"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_jobs:
@@ -238,7 +238,7 @@ packages:
       path: "packages/prismarine_jobs"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_kept:
@@ -247,7 +247,7 @@ packages:
       path: "packages/prismarine_kept"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_math:
@@ -256,7 +256,7 @@ packages:
       path: "packages/prismarine_math"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_render:
@@ -265,7 +265,7 @@ packages:
       path: "packages/prismarine_render"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_snap:
@@ -274,7 +274,7 @@ packages:
       path: "packages/prismarine_snap"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   sky_engine:

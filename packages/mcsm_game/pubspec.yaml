@@ -12,22 +12,22 @@ dependencies:
     path: ../mcsm_math
   prismarine_lua_native:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_lua_native
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   prismarine_math:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_math
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   prismarine_kept:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_kept
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   prismarine_frame:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_frame
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   mcsm_chore:
@@ -38,7 +38,7 @@ dependencies:
     path: ../mcsm_flow
   prismarine_jobs:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_jobs
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   mcsm_lua:
@@ -53,17 +53,17 @@ dependencies:
     path: ../mcsm_paths
   prismarine_replay:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_replay
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   prismarine_snap:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_snap
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   prismarine_ui:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ui
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   vector_math: ^2.1.4

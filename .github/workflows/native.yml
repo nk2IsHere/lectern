@@ -75,11 +75,6 @@ jobs:
       # The pubspecs pin prismarine by a URL without an account. The runner
       # maps it to the repository of the variable PRISMARINE_REPO with the
       # token of the secret PRISMARINE_TOKEN.
-      - name: prismarine source
-        env:
-          REPO: ${{ vars.PRISMARINE_REPO }}
-          TOKEN: ${{ secrets.PRISMARINE_TOKEN }}
-        run: git config --global url."https://x-access-token:$TOKEN@github.com/$REPO.git".insteadOf https://prismarine.invalid/prismarine.git
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |

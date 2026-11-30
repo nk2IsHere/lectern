@@ -278,7 +278,7 @@ packages:
       path: "packages/prismarine_assets"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_audio:
@@ -287,7 +287,7 @@ packages:
       path: "packages/prismarine_audio"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_cargo:
@@ -296,7 +296,7 @@ packages:
       path: "packages/prismarine_cargo"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_cli:
@@ -305,7 +305,7 @@ packages:
       path: "packages/prismarine_cli"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_cook:
@@ -314,7 +314,7 @@ packages:
       path: "packages/prismarine_cook"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_frame:
@@ -323,7 +323,7 @@ packages:
       path: "packages/prismarine_frame"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_jobs:
@@ -332,7 +332,7 @@ packages:
       path: "packages/prismarine_jobs"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_kept:
@@ -341,7 +341,7 @@ packages:
       path: "packages/prismarine_kept"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_lint:
@@ -350,7 +350,7 @@ packages:
       path: "tools/lint"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_lua:
@@ -359,7 +359,7 @@ packages:
       path: "packages/prismarine_lua"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_lua_native:
@@ -368,7 +368,7 @@ packages:
       path: "packages/prismarine_lua_native"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_math:
@@ -377,7 +377,7 @@ packages:
       path: "packages/prismarine_math"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_profiler:
@@ -386,7 +386,7 @@ packages:
       path: "tools/profiler"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_replay:
@@ -395,7 +395,7 @@ packages:
       path: "packages/prismarine_replay"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_shaders:
@@ -404,7 +404,7 @@ packages:
       path: "packages/prismarine_shaders"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_snap:
@@ -413,7 +413,7 @@ packages:
       path: "packages/prismarine_snap"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   prismarine_ui:
@@ -422,7 +422,7 @@ packages:
       path: "packages/prismarine_ui"
       ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
       resolved-ref: "67c0d06775ce31a887a3397875b8604b0833ce67"
-      url: "https://prismarine.invalid/prismarine.git"
+      url: "https://github.com/nk2IsHere/prismarine.git"
     source: git
     version: "0.0.0"
   pub_semver:

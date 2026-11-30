@@ -12,7 +12,7 @@ dependencies:
     path: ../mcsm_paths
   prismarine_ui:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ui
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   vector_math: ^2.1.4

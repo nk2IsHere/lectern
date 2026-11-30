@@ -1,14 +1,12 @@
-// The pin of prismarine in this repository: the pubspecs depend on it by git
-// at one commit, under a URL that each computer maps to a real repository
-// with git's url.<source>.insteadOf.
+// The pin of prismarine in this repository: the pubspecs depend on it by git,
+// at prismarine's public GitHub URL and one commit.
 //
-//   dart tools/pin.dart [show]          the URL, the pin, its source, the checkout in use
+//   dart tools/pin.dart [show]          the URL, the pin, the checkout in use
 //   dart tools/pin.dart <commit>        pins it everywhere, then resolves every root
-//   dart tools/pin.dart check           fails unless the pin is in main of its source and resolved
+//   dart tools/pin.dart check           fails unless the pin is in prismarine's main and resolved
 //   dart tools/pin.dart link <checkout> resolves prismarine from a local checkout
 //   dart tools/pin.dart unlink          removes the override files of link
-//   dart tools/pin.dart checkout | url | sha | source
-//   dart tools/pin.dart map <source>    maps the URL to <source> in the global git config
+//   dart tools/pin.dart checkout | url | sha
 //
 // It imports no package, so it runs before the packages are resolved.
 import 'dart:io';
@@ -22,9 +20,6 @@ void main(List<String> args) {
     case [] || ['show']:
       stdout.writeln('url      ${t.url}');
       stdout.writeln('pin      ${t.sha}');
-      stdout.writeln(
-        'source   ${t.source ?? 'none (dart tools/pin.dart map <source>)'}',
-      );
       stdout.writeln('checkout ${t.checkout ?? 'not resolved (dart pub get)'}');
       if (t.linked.isNotEmpty) {
         stdout.writeln('linked   ${t.linked.join(', ')}');
@@ -33,15 +28,10 @@ void main(List<String> args) {
       stdout.writeln(t.url);
     case ['sha']:
       stdout.writeln(t.sha);
-    case ['source']:
-      if (t.source case final s?) stdout.writeln(s);
     case ['checkout']:
       stdout.writeln(
         t.checkout ?? _stop('no resolved prismarine; run dart pub get'),
       );
-    case ['map', final source]:
-      _git(['config', '--global', 'url.$source.insteadOf', t.url]);
-      stdout.writeln('${t.url} maps to $source');
     case ['check']:
       t.check();
     case ['link', final checkout]:
@@ -52,7 +42,7 @@ void main(List<String> args) {
       t.pin(commit);
     default:
       _stop(
-        'usage: dart tools/pin.dart [show|<commit>|check|link <checkout>|unlink|checkout|url|sha|source|map <source>]',
+        'usage: dart tools/pin.dart [show|<commit>|check|link <checkout>|unlink|checkout|url|sha]',
       );
   }
 }
@@ -106,20 +96,6 @@ class _Tree {
         _dir(f),
   }.toList();
 
-  String? get source {
-    for (final line in _git([
-      'config',
-      '--get-regexp',
-      r'^url\..*\.insteadof$',
-    ], check: false)) {
-      final p = line.split(' ');
-      if (p.length == 2 && p[1] == url) {
-        return p[0].substring(4, p[0].length - '.insteadof'.length);
-      }
-    }
-    return null;
-  }
-
   List<String> get linked => [
     for (final d in roots)
       if (File('$root/${_over(d)}').existsSync() &&
@@ -143,18 +119,17 @@ class _Tree {
   }
 
   void pin(String commit) {
-    final s = source;
     var full = commit;
-    if (s != null && Directory(s).existsSync()) {
-      full = _git([
-        '-C',
-        s,
-        'rev-parse',
-        '--verify',
-        '$commit^{commit}',
-      ]).single;
-    } else if (commit.length != 40) {
-      _stop('a short commit needs a local source; give all 40 digits');
+    if (commit.length != 40) {
+      full = _withClone(
+        (git) => _git([
+          '-C',
+          git,
+          'rev-parse',
+          '--verify',
+          '$commit^{commit}',
+        ]).single,
+      );
     }
     for (final f in pubspecs) {
       File('$root/$f').writeAsStringSync(
@@ -173,18 +148,7 @@ class _Tree {
 
   void check() {
     final pin = sha;
-    final s =
-        source ??
-        _stop('no source for $url here; dart tools/pin.dart map <source>');
-    var git = s;
-    Directory? tmp;
-    if (!Directory(s).existsSync()) {
-      // A remote source is read through a bare clone without blobs.
-      tmp = Directory.systemTemp.createTempSync('pin');
-      _git(['clone', '-q', '--bare', '--filter=blob:none', s, tmp.path]);
-      git = tmp.path;
-    }
-    try {
+    _withClone((git) {
       if (Process.runSync('git', [
             '-C',
             git,
@@ -193,7 +157,7 @@ class _Tree {
             '$pin^{commit}',
           ]).exitCode !=
           0) {
-        _stop('the pin $pin is not a commit of $s');
+        _stop('the pin $pin is not a commit of $url');
       }
       if (Process.runSync('git', [
             '-C',
@@ -205,12 +169,10 @@ class _Tree {
           ]).exitCode !=
           0) {
         _stop(
-          'the pin $pin is not in the main branch of $s; land it in prismarine first',
+          'the pin $pin is not in the main branch of $url; land it in prismarine first',
         );
       }
-    } finally {
-      tmp?.deleteSync(recursive: true);
-    }
+    });
     if (linked.isNotEmpty) {
       _stop(
         '${linked.first} points to a local checkout; dart tools/pin.dart unlink',
@@ -221,7 +183,19 @@ class _Tree {
     if (!cfg.existsSync() || !cfg.readAsStringSync().contains('-$pin/')) {
       _stop('the packages are not resolved to the pin $pin; run dart pub get');
     }
-    stdout.writeln('the pin $pin is in main of $s and resolved');
+    stdout.writeln('the pin $pin is in main of $url and resolved');
+  }
+
+  /// Runs [read] on a bare clone of [url] without blobs, which holds every
+  /// commit and branch but no file contents.
+  T _withClone<T>(T Function(String git) read) {
+    final tmp = Directory.systemTemp.createTempSync('pin');
+    try {
+      _git(['clone', '-q', '--bare', '--filter=blob:none', url, tmp.path]);
+      return read(tmp.path);
+    } finally {
+      tmp.deleteSync(recursive: true);
+    }
   }
 
   void link(String checkout) {

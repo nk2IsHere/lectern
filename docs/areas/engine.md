@@ -55,9 +55,7 @@ The player builds and runs on macOS (arm64, x86-64), Linux (x64, arm64) and Wind
 
 ### prismarine
 
-- The pubspecs depend on the prismarine packages through git, at one pinned commit and with the URL `https://prismarine.invalid/prismarine.git`.
-- The URL has no account in it. Each machine maps it to a real repository in its global git config with `dart tools/pin.dart map <source>`. The script imports no package, so it runs before anything is resolved.
-- The Mac maps it to its local prismarine repository. The workstation maps it to the private GitHub repository. The corpus container maps it to the bare repo `$MCSM_WS_ROOT/corpus/prismarine.git`, which `corpus_ws.dart` fills with the pinned commit before each run.
+- The pubspecs depend on the prismarine packages through git, at one pinned commit of prismarine's public repository, `https://github.com/nk2IsHere/prismarine.git`; every machine and container fetches it from there, and pub keeps fetched commits in its cache.
 - `dart tools/pin.dart <commit>` moves the pin in every pubspec, then resolves the root, `apps/mcsm_player`, `packages/mcsm_audio_out` and `packages/mcsm_look_scene`, which updates the tracked lock files.
 - `dart tools/pin.dart link <checkout>` writes a gitignored `pubspec_overrides.yaml` into every resolution root for work across both repositories, with the pubspec's own overrides after prismarine's; a `flutter_gpu` override of the pin takes the checkout's `third_party/flutter_gpu`. It leaves out the Flutter packages of prismarine in a pure-Dart root. The tracked lock files then hold local paths; `dart tools/pin.dart unlink` and pub get restore them before a commit.
 - mcsm pins only a prismarine commit that is in prismarine's `main`. `dart tools/pin.dart check` fails unless the pin is in the `main` of the mapped source and pub resolved the tree to it, without a link. The land gate runs it.

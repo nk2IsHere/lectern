@@ -9,7 +9,7 @@ dependencies:
     path: ../mcsm_math
   prismarine_lua:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_lua
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
 dev_dependencies:
@@ -18,7 +18,7 @@ dev_dependencies:
   lints: ^6.1.0
   prismarine_lua_native:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_lua_native
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   telltale:

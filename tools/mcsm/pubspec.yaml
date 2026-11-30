@@ -11,12 +11,12 @@ dependencies:
   # where no prismarine checkout is on PATH.
   prismarine_cli:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_cli
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   prismarine_assets:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   mcsm_paths:
@@ -37,12 +37,12 @@ dependencies:
     path: ../../packages/mcsm_look
   prismarine_frame:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_frame
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   prismarine_shaders:
     git:
-      url: https://prismarine.invalid/prismarine.git
+      url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_shaders
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   scene: 0.4.1
