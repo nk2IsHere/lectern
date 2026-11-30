@@ -23,8 +23,8 @@ void main() {
       ? 'no S2 slice at $slice'
       : false;
 
-  test('a member reads its own rig\'s shadow after another rig takes its '
-      'slot', () {
+  test('a member reads its own rig\'s shadow while other rigs come and '
+      'go', () {
     late final GameSession g;
     g = GameSession(
       slice,
@@ -74,7 +74,8 @@ void main() {
       containsAll(['cinShadow0', 'cinShadow1', 'cinShadow2']),
       reason: 'three rigs draw a self-shadow in the shot: $all',
     );
-    // The second slot's rig leaves, and the third's moves up to its slot.
+    // The second slot's rig leaves; each rig keeps its slot, so the third's
+    // members go on reading their own rig's shadow in the third slot.
     final second = [
       for (final e in all.entries)
         if (e.value == 'cinShadow1') e.key,
@@ -89,11 +90,14 @@ void main() {
     hide(true);
     final without = frames();
     expect(without.keys.toSet().intersection(second.toSet()), isEmpty);
-    expect(without[third], 'cinShadow1');
-    // It comes back, and the third moves down again.
+    expect(without[third], 'cinShadow2');
+    // It comes back to its own slot, and the third keeps its.
     hide(false);
     final back = frames();
     expect(back.keys, containsAll(second));
+    for (final agent in second) {
+      expect(back[agent], 'cinShadow1', reason: agent);
+    }
     expect(back[third], 'cinShadow2');
   }, skip: skip);
 }
