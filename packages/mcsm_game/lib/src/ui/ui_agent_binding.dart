@@ -338,8 +338,11 @@ bool _sameName(String a, String lower) {
   return true;
 }
 
+/// The file of a handle property, also when Lua set it as a string (S1's
+/// Subtitle.lua sets the subtitle's Text Font by name).
 String? _file(Object? v) => switch (v) {
   {'file': final String f} => f,
+  final String f when f.isNotEmpty => f,
   _ => null,
 };
 
