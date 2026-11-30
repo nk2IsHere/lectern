@@ -162,8 +162,7 @@ class UiDirt extends StatelessWidget {
 }
 
 /// Draws state [state] of [slice] into [dst] on [canvas], a border texel
-/// [borderScale] logical pixels. The skin's pieces are pixel art and draw
-/// point sampled by default, each texel a sharp block at any scale.
+/// [borderScale] logical pixels.
 void paintUiSlice(
   Canvas canvas,
   ui.Image image,
@@ -173,7 +172,7 @@ void paintUiSlice(
   double borderScale = 1,
   Paint? paint,
 }) {
-  final p = paint ?? (Paint()..filterQuality = FilterQuality.none);
+  final p = paint ?? (Paint()..filterQuality = FilterQuality.low);
   final w = image.width.toDouble(), h = image.height.toDouble();
   final s = slice.src.shift(slice.stateStep * state.toDouble());
   final src = Rect.fromLTRB(s.left * w, s.top * h, s.right * w, s.bottom * h);
@@ -212,6 +211,7 @@ class UiSliceBox extends StatelessWidget {
     this.opacity = 1,
     this.fallback = const Color(0xFF555555),
     this.tint,
+    this.nearest = false,
     this.child,
   });
 
@@ -222,6 +222,10 @@ class UiSliceBox extends StatelessWidget {
 
   /// A colour the texture is multiplied with.
   final Color? tint;
+
+  /// The texels draw point sampled, each a sharp block at any scale, as
+  /// the menus draw their pixel art.
+  final bool nearest;
   final Widget? child;
 
   @override
@@ -229,7 +233,16 @@ class UiSliceBox extends StatelessWidget {
     final image = UiTheme.of(context).assets.image(slice.texture);
     final px = UiScale.of(context);
     return CustomPaint(
-      painter: _SlicePainter(image, slice, state, opacity, fallback, tint, px),
+      painter: _SlicePainter(
+        image,
+        slice,
+        state,
+        opacity,
+        fallback,
+        tint,
+        px,
+        nearest,
+      ),
       child: child,
     );
   }
@@ -244,6 +257,7 @@ class _SlicePainter extends CustomPainter {
     this.fallback,
     this.tint,
     this.px,
+    this.nearest,
   );
 
   final ui.Image? image;
@@ -253,6 +267,7 @@ class _SlicePainter extends CustomPainter {
   final Color fallback;
   final Color? tint;
   final double px;
+  final bool nearest;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -281,7 +296,7 @@ class _SlicePainter extends CustomPainter {
       state: state,
       borderScale: k,
       paint: Paint()
-        ..filterQuality = FilterQuality.none
+        ..filterQuality = nearest ? FilterQuality.none : FilterQuality.low
         ..color = Color.fromRGBO(255, 255, 255, opacity)
         ..colorFilter = tint == null
             ? null
@@ -295,6 +310,7 @@ class _SlicePainter extends CustomPainter {
       old.slice != slice ||
       old.state != state ||
       old.opacity != opacity ||
+      old.nearest != nearest ||
       old.tint != tint ||
       old.px != px;
 }

@@ -342,6 +342,30 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
           },
           child: Stack(
             children: [
+              // A shade under the breadcrumb, the tabs and the list keeps
+              // their text readable over a bright backdrop. It fades out
+              // towards the panel.
+              if (!page.external)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: (UiSettingsLayout.panelLeft - 20) * px,
+                  child: const IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Color(0xCC000000),
+                            Color(0xB3000000),
+                            Color(0x00000000),
+                          ],
+                          stops: [0, 0.7, 1],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               // A tab without rows keeps the keys on the screen. A child that
               // is not positioned would size the stack to itself, and the
               // stack clips the page to that size under loose constraints.

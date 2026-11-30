@@ -256,6 +256,10 @@ UiSettingsPage savesPage(GameMenuState m) {
   );
 }
 
+/// A save's date without its seconds, which some saves' dates lack.
+String _date(MenuSave s) =>
+    s.date.replaceFirst(RegExp(r'(\d\d:\d\d):\d\d$'), r'$1');
+
 UiSetting _saveRow(GameMenuState m, MenuSave s) {
   final e = episodeOf(m.widget.catalog, s.project);
   final episode = stripMarkup(
@@ -265,7 +269,7 @@ UiSetting _saveRow(GameMenuState m, MenuSave s) {
   return UiSettingButton(
     s.bundle,
     episode,
-    action: s.date,
+    action: _date(s),
     plain: true,
     onPressed: () {
       if (e != null) {
@@ -277,7 +281,7 @@ UiSetting _saveRow(GameMenuState m, MenuSave s) {
         : null,
     description: [
       if (title.isNotEmpty) title,
-      'Saved ${s.date}',
+      'Saved ${_date(s)}',
       'Playthrough ${slotNumber(s.slot)}',
     ].join('\n'),
     example: e == null ? null : (_) => UiImage(episodeBackdrop(e), cover: true),
