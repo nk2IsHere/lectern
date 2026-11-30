@@ -23,6 +23,10 @@ abstract final class UiMetrics {
   /// The height of a button on its own, such as a popup's or Done, S2's
   /// list button's.
   static const button = 90.0;
+
+  /// The room at each side of a button's label and the least width of a
+  /// button sized to its label.
+  static const buttonPad = 32.0, buttonMinWidth = 160.0;
 }
 
 /// [child], a label on a control, lifted to the control's middle. The
@@ -533,39 +537,52 @@ class UiStoneButton extends StatelessWidget {
 
   final String label;
   final bool hover, pressed, enabled;
-  final double width, height;
+
+  /// The button's width, or null for its label's width with
+  /// [UiMetrics.buttonPad] at each side and at least
+  /// [UiMetrics.buttonMinWidth].
+  final double? width;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
-    return SizedBox(
-      width: width * px,
-      height: height * px,
-      child: UiPressedLook(
-        pressed: pressed,
-        child: UiStoneBox(
-          state: !enabled
-              ? UiStone.dark
-              : hover
-              ? UiStone.selected
-              : UiStone.normal,
-          child: Center(
-            child: UiLift(
-              child: UiText(
-                label,
-                style: UiStyles.rowLabel.copyWith(
-                  glyphScale: 0.85,
-                  color: enabled
-                      ? const Color(0xFFFFFFFF)
-                      : const Color(0xFF777777),
-                ),
-                width: width - 20,
-                maxLines: 1,
-              ),
-            ),
-          ),
+    final w = width;
+    final text = UiLift(
+      child: UiText(
+        label,
+        style: UiStyles.rowLabel.copyWith(
+          glyphScale: 0.85,
+          color: enabled ? const Color(0xFFFFFFFF) : const Color(0xFF777777),
         ),
+        width: w == null ? null : w - 20,
+        maxLines: 1,
       ),
+    );
+    final stone = UiPressedLook(
+      pressed: pressed,
+      child: UiStoneBox(
+        state: !enabled
+            ? UiStone.dark
+            : hover
+            ? UiStone.selected
+            : UiStone.normal,
+        child: w == null
+            ? Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: UiMetrics.buttonPad * px,
+                ),
+                child: Center(widthFactor: 1, child: text),
+              )
+            : Center(child: text),
+      ),
+    );
+    if (w != null) {
+      return SizedBox(width: w * px, height: height * px, child: stone);
+    }
+    return ConstrainedBox(
+      constraints: BoxConstraints(minWidth: UiMetrics.buttonMinWidth * px),
+      child: SizedBox(height: height * px, child: stone),
     );
   }
 }

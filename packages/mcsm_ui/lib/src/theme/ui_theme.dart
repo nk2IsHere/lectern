@@ -143,7 +143,7 @@ class UiAt extends StatelessWidget {
 /// The menus' spacing in reference pixels: the one margin of every page
 /// from the view's left and right edges, and the steps between parts.
 abstract final class UiSpace {
-  static const margin = 96.0;
+  static const margin = 146.0;
   static const small = 8.0, medium = 16.0, large = 24.0, wide = 48.0;
 }
 

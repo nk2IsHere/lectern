@@ -642,8 +642,9 @@ class _GameTitle extends StatelessWidget {
   }
 }
 
-/// A shade from black at the view's bottom to transparent 300 reference
-/// pixels above it.
+/// A shade from black at the view's bottom to transparent 460 reference
+/// pixels above it. The logo row's line, 180 reference pixels up, is on
+/// about two thirds black over any backdrop.
 class _BottomShade extends StatelessWidget {
   const _BottomShade();
 
@@ -652,14 +653,15 @@ class _BottomShade extends StatelessWidget {
     left: 0,
     right: 0,
     bottom: 0,
-    height: 300 * UiScale.of(context),
+    height: 460 * UiScale.of(context),
     child: const IgnorePointer(
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.bottomCenter,
             end: Alignment.topCenter,
-            colors: [Color(0xC0000000), Color(0x00000000)],
+            colors: [Color(0xE6000000), Color(0xA6000000), Color(0x00000000)],
+            stops: [0, 0.5, 1],
           ),
         ),
       ),

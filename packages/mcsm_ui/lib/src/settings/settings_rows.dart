@@ -152,8 +152,9 @@ class UiSettingRow extends StatelessWidget {
 
   Widget _heading(BuildContext context) {
     final px = UiScale.of(context);
+    final width = UiSettingsLayout.listWidthIn(UiScale.widthOf(context));
     return SizedBox(
-      width: UiSettingsLayout.listWidth * px,
+      width: width * px,
       height: UiSettingsLayout.rowHeight * px,
       child: Padding(
         padding: EdgeInsets.only(left: UiSettingsLayout.labelLeft * px),
@@ -163,7 +164,7 @@ class UiSettingRow extends StatelessWidget {
             setting.label,
             style: UiStyles.header.copyWith(color: const Color(0xFFFFD866)),
             align: UiAlign.left,
-            width: UiSettingsLayout.listWidth,
+            width: width,
             maxLines: 1,
           ),
         ),
@@ -174,8 +175,10 @@ class UiSettingRow extends StatelessWidget {
   Widget _look(BuildContext context, bool selected, bool pressed) {
     final px = UiScale.of(context);
     final s = setting;
+    final viewWidth = UiScale.widthOf(context);
+    final valueLeft = UiSettingsLayout.valueLeftIn(viewWidth);
     return SizedBox(
-      width: UiSettingsLayout.listWidth * px,
+      width: UiSettingsLayout.listWidthIn(viewWidth) * px,
       height: UiSettingsLayout.rowHeight * px,
       child: Stack(
         children: [
@@ -214,7 +217,7 @@ class UiSettingRow extends StatelessWidget {
               ),
             ),
             Positioned(
-              left: UiSettingsLayout.valueLeft * px,
+              left: valueLeft * px,
               top: 0,
               bottom: 0,
               child: Align(
@@ -232,7 +235,9 @@ class UiSettingRow extends StatelessWidget {
           ],
           if (s is UiSettingBinding && s.changed && onReset != null)
             Positioned(
-              left: (UiSettingsLayout.valueLeft - _resetWidth - 12) * px,
+              right:
+                  (UiSettingsLayout.listWidthIn(viewWidth) - valueLeft + 12) *
+                  px,
               top: 0,
               bottom: 0,
               child: Center(
@@ -241,11 +246,7 @@ class UiSettingRow extends StatelessWidget {
                     _sound(context, UiSound.press);
                     onReset!();
                   },
-                  child: const UiStoneButton(
-                    label: 'Default',
-                    width: _resetWidth,
-                    height: 44,
-                  ),
+                  child: const UiStoneButton(label: 'Default', width: null),
                 ),
               ),
             ),
@@ -256,8 +257,6 @@ class UiSettingRow extends StatelessWidget {
 
   /// An info row's label and value on one line: the value at its own
   /// width at the row's right end and the label in the room left of it.
-  static const _resetWidth = 104.0;
-
   Widget _infoLine(UiSettingInfo s, bool selected, double px) => Padding(
     padding: EdgeInsets.symmetric(horizontal: UiSettingsLayout.labelLeft * px),
     child: Row(
@@ -414,7 +413,7 @@ class UiSettingRow extends StatelessWidget {
             label: s.action,
             hover: false,
             enabled: s.enabled,
-            width: w,
+            width: null,
           ),
         );
     }

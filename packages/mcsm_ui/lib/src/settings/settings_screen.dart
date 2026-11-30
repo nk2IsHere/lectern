@@ -40,7 +40,24 @@ abstract final class UiSettingsLayout {
   static const valueLeft = listWidth - labelLeft - valueWidth;
   static const sliderWidth = valueWidth - 100;
   static const scrollbarLeft = left + listWidth + 14, scrollbarWidth = 10.0;
-  static const panelLeft = 1010.0, panelRight = 1824.0;
+  static const panelLeft = scrollbarLeft + scrollbarWidth + 26;
+
+  /// The list's width in a view [viewWidth] reference pixels wide. The
+  /// constants above are the places in a 16:9 view, and a wider view gives
+  /// half its extra width to the list and half to the panel.
+  static double listWidthIn(double viewWidth) =>
+      listWidth + _extra(viewWidth) / 2;
+  static double valueLeftIn(double viewWidth) =>
+      listWidthIn(viewWidth) - labelLeft - valueWidth;
+  static double scrollbarLeftIn(double viewWidth) =>
+      scrollbarLeft + _extra(viewWidth) / 2;
+
+  /// The panel's width in a view [viewWidth] wide. It ends on the right
+  /// margin.
+  static double panelWidthIn(double viewWidth) =>
+      viewWidth - UiSpace.margin - panelLeft - _extra(viewWidth) / 2;
+  static double _extra(double viewWidth) =>
+      math.max(0, viewWidth - uiReferenceWidth);
 
   /// The row [i]'s box when the list is scrolled [scroll] reference
   /// pixels.
@@ -350,7 +367,12 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                   left: 0,
                   top: 0,
                   bottom: 0,
-                  width: (UiSettingsLayout.panelLeft - 20) * px,
+                  width:
+                      (UiSettingsLayout.scrollbarLeftIn(
+                            UiScale.widthOf(context),
+                          ) +
+                          40) *
+                      px,
                   child: const IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -413,7 +435,8 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                 left: l * px,
                 top: UiSettingsLayout.listTop * px,
                 width: tab?.body == null
-                    ? UiSettingsLayout.listWidth * px
+                    ? UiSettingsLayout.listWidthIn(UiScale.widthOf(context)) *
+                          px
                     : (UiScale.widthOf(context) - 2 * l) * px,
                 height:
                     (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) *
@@ -454,7 +477,11 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
               ),
               if (tab?.body == null)
                 Positioned(
-                  left: UiSettingsLayout.scrollbarLeft * px,
+                  left:
+                      UiSettingsLayout.scrollbarLeftIn(
+                        UiScale.widthOf(context),
+                      ) *
+                      px,
                   top: UiSettingsLayout.listTop * px,
                   width: UiSettingsLayout.scrollbarWidth * px,
                   height:
@@ -467,15 +494,10 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
               // its right margin in a view wider than 16:9.
               if (tab?.body == null && (!page.external || rows.isNotEmpty))
                 Positioned(
-                  left:
-                      (UiScale.widthOf(context) -
-                          uiReferenceWidth +
-                          UiSettingsLayout.panelLeft) *
-                      px,
+                  right: UiSpace.margin * px,
                   top: UiSettingsLayout.listTop * px,
                   width:
-                      (UiSettingsLayout.panelRight -
-                          UiSettingsLayout.panelLeft) *
+                      UiSettingsLayout.panelWidthIn(UiScale.widthOf(context)) *
                       px,
                   height:
                       (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) *
@@ -662,7 +684,7 @@ class UiSettingPanel extends StatelessWidget {
     final px = UiScale.of(context);
     final s = setting;
     const pad = 36.0;
-    const w = UiSettingsLayout.panelRight - UiSettingsLayout.panelLeft;
+    final w = UiSettingsLayout.panelWidthIn(UiScale.widthOf(context));
     return UiPanelBox(
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 140),
