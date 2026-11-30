@@ -242,6 +242,13 @@ class EventLogger {
     return _stores[lower] = s;
   }
 
+  /// Makes [s] the store named [file] until [forgetStore], such as the
+  /// previous season's slot log that a new game of S2 copies its choices
+  /// from (SaveFileImporter.lua's import of a local save).
+  void addStore(String file, EventStore s) => _stores[file.toLowerCase()] = s;
+
+  void forgetStore(String file) => _stores.remove(file.toLowerCase());
+
   // The events of every store read from a file, by origin (a snapshot's
   // reader finds a read event by its origin and index).
   final _read = <String, List<LoggedEvent>>{};

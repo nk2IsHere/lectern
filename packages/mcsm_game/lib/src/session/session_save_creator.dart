@@ -9,13 +9,17 @@ extension GameSessionSaveCreator on GameSession {
   /// script state (docs/formats/s2/new-game.md): Start Now with the
   /// season's Player Choice, then Episode Select's `Start <n>`, whose
   /// skipped-episode case copies `generatedLog<nnn>A/B` into the slot.
-  /// The menus' UI steps are left out.
   ///
   /// [choices] is `[<nn>|startnow][A|B]`: `<nn>` copies
   /// `exampleGameSave<nn>.estore` (the creator's questions' outcome), else
   /// Start Now's save; `A` or `B` sets the Generated Choices ID, else
-  /// SkipToEpisode draws it. Returns what was used, in the same form.
+  /// SkipToEpisode draws it. `import:<n>:<store>` imports the previous
+  /// season's save slot `<n>` of the user store folder `<store>`
+  /// ([_saveCreatorImport]). Returns what was used, in the same form.
   String _saveCreatorStart(String episodeSet, String choices) {
+    if (choices.startsWith('import:')) {
+      return _saveCreatorImport(episodeSet, choices);
+    }
     final n = episodeNumber(episodeSet);
     final startNow = season.need(season.newGameSave, 'the new game save');
     final m = RegExp(
@@ -96,6 +100,57 @@ extension GameSessionSaveCreator on GameSession {
       '${set.isEmpty ? '' : ', skipped episodes from set $set'}',
     );
     return '${picked == null ? 'startnow' : '$number'}$set';
+  }
+
+  /// The creator's Import of the previous season's local save slot, then
+  /// Episode Select's `Start <n>` as [_saveCreatorStart] runs it
+  /// (SaveFileImporter_ImportPreviousGameSaveData, which copies the slot's
+  /// log `_saveslot<n>_id.estore` as "Local Save"). A slot without a log
+  /// leaves the new slot without previous data, as the game's failed
+  /// import.
+  String _saveCreatorImport(String episodeSet, String choices) {
+    final m = RegExp(r'^import:(\d+):(.+)$').firstMatch(choices);
+    if (m == null) {
+      throw ArgumentError('choices "$choices": the form is import:<n>:<store>');
+    }
+    final file = '_saveslot${m[1]}_id.estore';
+    final source = File('${m[2]}/estores/$file.json');
+    const name = 'previous_game_local_save.estore';
+    final n = episodeNumber(episodeSet);
+    _init(system: true, engine: true, loaded: false);
+    _titleContentUpdate();
+    if (source.existsSync()) {
+      events.addStore(
+        name,
+        events.loadStore(
+          jsonDecode(source.readAsStringSync()) as Map,
+          origin: 'import:$file',
+        ),
+      );
+    }
+    final r = lua.sm.doString('''
+      require("SaveLoad.lua")
+      require("PlayerChoice.lua")
+      require("SaveFileImporter.lua")
+      require("Subtitle.lua")
+      Subtitle_SetDefaultValue()
+      PlayerChoice_Set(${season.newGamePlayerChoice.toInt()})
+      local imported = ResourceExists("$name") and SaveFileImporter_SavePreviousGameDataToSlot("$name", "Local Save") or false
+      CreateEventLogEvent("Episodes Menu Player Command", "Start $n", true)
+      local slot = SaveLoad_GetSlot()
+      EventLog_Start(slot)
+      EventLog_SetNonPurgable(slot, true)
+      CreateEventLogEvent("Begin Episode", $n, true)
+      EventLog_Save()
+      return tostring(imported)
+    ''');
+    events.forgetStore(name);
+    final imported = r.isNotEmpty && r[0] == 'true';
+    log(
+      'episode start: $episodeSet, previous season '
+      '${imported ? 'from ${source.path}' : 'missing: ${source.path} has no choices'}',
+    );
+    return choices;
   }
 
   /// A debug start's previous season (docs/formats/s2/new-game.md "A debug
