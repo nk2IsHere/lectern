@@ -1,4 +1,6 @@
 // Agent creation, destruction and liveness.
+import 'dart:typed_data';
+
 import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
@@ -207,6 +209,8 @@ void bindLifecycleApi(LuaContext ctx) {
   });
 }
 
+final _nodeScratch = Float64List(7);
+
 /// One agent of Scene::DuplicateAgent, then its root-attached children,
 /// newest first, under the copy's root.
 GameAgent? _duplicate(
@@ -364,7 +368,17 @@ GameAgent? _duplicate(
   if (parent != null && parentNode != 0) a.attachTo(parent, node: parentNode);
   if (children) {
     for (final c in [...src.children]) {
-      if (!c.alive || identical(c, src) || c.parentNode != 0) continue;
+      // A child on a node its parent does not have hangs at the parent's
+      // root (S1's tooltip label names `ui_listButton_reference`'s node on
+      // `ui_tooltipDisplay_reference`), and comes along with the root's.
+      // [INF the exe's Menu_AV shows its tooltip, which needs the label]
+      if (!c.alive ||
+          identical(c, src) ||
+          (c.parentNode != 0 &&
+              (src.scene.nodeInto?.call(src, c.parentNode, _nodeScratch) ??
+                  false))) {
+        continue;
+      }
       _duplicate(
         ctx,
         c,
