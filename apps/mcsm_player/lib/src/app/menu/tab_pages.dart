@@ -158,7 +158,8 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p) {
         UiMenuButton() => UiSettingButton(
           i.id,
           i.label,
-          action: 'Start',
+          // The rows that pick the earlier choices step a setting.
+          action: i.id == 'choices' || i.id == 'import' ? 'Change' : 'Start',
           onPressed: i.onPressed ?? () {},
           disabled: i.locked ? 'Not available.' : null,
           description: i.info?.body ?? '',
