@@ -1,6 +1,6 @@
 ---
 name: goals
-description: Open goals for mcsm — production next (a launcher and common UI, streamed assets at cuts and scene swaps, audio pools; the game stays a folder of overlays), the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons (runtime and data; the renderer is one), another perf run, the editor
+description: Open goals for mcsm — the UI, HDR output next, production (a launcher and common UI, streamed assets at cuts and scene swaps, audio pools; the game stays a folder of overlays), the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons (runtime and data; the renderer is one), another perf run, the editor
 type: project
 ---
 
@@ -9,18 +9,9 @@ type: project
 Open goals, roughly in the order they are expected to be worked on.
 What is in flight right now is in [state.md](state.md).
 
-## Restructure now, re-prune after S2
+## Re-prune before mods
 
-- Reconcile the project before the S2 port: curated docs and memory, private material out of the public tree, small single-purpose code files under a gate-enforced 1,000-line limit, short comments, faster landings.
-- The phases and their checks are in the [restructure design](../superpowers/specs/2026-11-02-restructure-design.md): 1 privacy, 2 docs (2a memory and areas, 2b formats, 2c quirks, specs, research), 3 lint and gate, 4 code splits, 5 comments.
-- S2 research that touches no shipped code (the Enlighten package, harness tracing, reader research) runs alongside.
-- After the S2 port, prune the docs again, before the mod and editor work; the hard limit may drop to 800 lines then.
-
-## Season 2
-
-- Port S2 as faithfully as S1, following the approved [roadmap](../superpowers/specs/2026-11-02-s2-roadmap-proposal.md): S2a readers and the treasure-room slice, S2b harness (done), S2c playback, S2d look, S2e audio, S2f menus, S2g widen, S2h Enlighten.
-- S2a code that touches shipped packages waits for the restructure's code phases.
-- See [docs/areas/s2.md](../areas/s2.md).
+- The restructure is done (2026-11-02 to 11-24); before the mod and editor work, prune the docs again; the hard limit may drop to 800 lines then.
 
 ## One set of shaders for both seasons
 
@@ -62,6 +53,10 @@ What is in flight right now is in [state.md](state.md).
 
 - Every menu, interaction and presentation scene of both seasons drawn by Flutter in S2's look, as the game's launcher, save screen and settings too; the game's Lua keeps every rule; edits to the game live in the first mod overlay (owner, 2026-11-29: the [design](../superpowers/specs/2026-11-29-flutter-ui-design.md) and its [plan](../superpowers/specs/2026-11-29-flutter-ui-plan.md)).
 - A choice flowchart per episode in the style of Detroit: Become Human's (owner, 2026-11-20): the choices taken, the branches they open and the scene and cutscene variants each leads to, drawn from the branch tables each episode's bring-up records ([testing](../areas/testing.md) "The episode check").
+
+## HDR output
+
+- The picture to HDR displays (owner, 2026-11-30): macOS EDR and HDR10 swapchains on Windows and Linux, the renderers' tone mapping made HDR-aware (S2's filmic curve, S1's look extended), the UI at paper white, a peak and brightness setup beside the brightness screen; SDR output stays as it is. Designed through brainstorm and spec before work starts.
 
 ## Mods with screens and logic
 
