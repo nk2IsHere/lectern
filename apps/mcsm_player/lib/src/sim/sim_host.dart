@@ -686,13 +686,14 @@ class SimHost {
 
   /// Plays a sound that an extension started at this frame, on ids apart
   /// from the bridge's. It is no channel of the bridge and a snapshot does
-  /// not hold it.
+  /// not hold it. An aside start leaves the seeds of the game's events as
+  /// they are without it.
   void _playExtensionSound(String event, double volume) {
     final sink = bridge!.sink;
     final at = game.runtime.time;
     final id = _extensionSoundId++;
     // alloc: an extension's sound, a few in an episode
-    sink.command(StartEvent(id, event), at: at);
+    sink.command(StartEvent(id, event, aside: true), at: at);
     sink.command(channelVolume(id, volume), at: at);
   }
 

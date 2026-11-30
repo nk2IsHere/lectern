@@ -12,6 +12,7 @@ Map<String, Object?> commandToJson(AudioCommand c) => switch (c) {
       if (seek != 0) 'seek': seek,
       'voice': ?sound,
       'resync': ?late,
+      if (c.aside) 'aside': true,
     },
   SetParameter(:final id, :final name, :final value) => {
     'op': 'param',
@@ -61,6 +62,14 @@ AudioCommand commandFromJson(Map<String, Object?> j) {
   final id = j['id']! as int;
   double d(String k) => (j[k]! as num).toDouble();
   return switch (j['op']) {
+    'start' when j['aside'] == true => StartEvent(
+      id,
+      j['path']! as String,
+      seek: (j['seek'] as num?)?.toDouble() ?? 0,
+      sound: j['voice'] as String?,
+      late: (j['resync'] as num?)?.toDouble(),
+      aside: true,
+    ),
     'start' => startChannel(
       id,
       j['path']! as String,

@@ -68,6 +68,7 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 - `SliceAudio.load(slice, extraBanks: [...])` loads bank folders of any overlay after the slice's banks, each named by its overlay and its own name, such as `s2 Common`. The name keeps its waveforms' keys apart from those of the slice's bank of the same name. An event resolves to the first bank in load order that holds it, and the slice's own events keep their banks.
 - The buses that the extra banks' events feed and the slice's mixer lacks join the mixer from the first extra bank with a mixer, with their volumes, effects and the buses above them up to that mixer's master, in the slice's channel layout. The bus under that master feeds the slice's master, its volume raised by the one master's volume and lowered by the other's. An event then sounds at its own mixer's level. The extra mixer's master effects do not apply and the slice's master effects do.
 - The player's output and a capture's engine load the banks that the game's extensions ask for (`GameExtension.audioBanks`, [runtime](runtime.md) "Extensions"). The UI mod asks for S2's Master Bank and Common in S1 sessions: S2's `UI_SFX_Dialog_Tutorial` and `UI_SFX_Notification` in the treehouse's mixer render within 0.00001 dB of their level in Ep201's (`test/extra_banks_data_test.dart`, a sine at volume 0.8).
+- A sound that an extension starts (`GameExtension.takeSounds`) plays on ids from 2^30 as an aside start (prismarine's `StartEvent.aside`). An event's random variations come from a seed that counts the starts before it, and an aside start counts apart from the game's. The game's later events draw the same variations as without the extension: D1's audio matches its audio without the UI mod's notification except the notification itself, 19.13–21.86 s.
 
 ### Preload and streams
 
@@ -87,7 +88,6 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 
 ## Open items
 
-- A sound that an extension starts (`GameExtension.takeSounds`) counts as a started event, and an event's random seed counts the events started before it (prismarine's `EventPlayer.start`, the native engine's `core.rs`): every later event of the game draws other random variations than without the mod. Extension sounds want a seed of their own that leaves the game's count alone.
 - Blends between 0 and 1 of the 3D parameters, discrete stereo in 3D, and the emitter record's agent field are inferred.
 - Stream reads still take the stream's mutex (shared only with its feeder).
 - A mixer restart after a fast-forward or snapshot resyncs playing sounds at their positions, not sample-exact.

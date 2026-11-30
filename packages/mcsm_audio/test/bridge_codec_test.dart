@@ -117,4 +117,15 @@ void main() {
       expect(commandToJson(r), commandToJson(c), reason: '$c');
     }
   });
+
+  test('a session log line keeps an aside start apart from a channel', () {
+    final aside = commandFromJson(
+      commandToJson(const StartEvent(7, 'event:/ui', aside: true)),
+    );
+    expect(aside, isA<StartEvent>().having((s) => s.aside, 'aside', isTrue));
+    final channel = commandFromJson(
+      commandToJson(const StartEvent(8, 'event:/a')),
+    );
+    expect(channel, isA<StartEvent>().having((s) => s.aside, 'aside', isFalse));
+  });
 }
