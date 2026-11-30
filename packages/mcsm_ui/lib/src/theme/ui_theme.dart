@@ -122,8 +122,14 @@ class UiAt extends StatelessWidget {
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
     final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
-    // A place on a whole device pixel keeps the texels' edges sharp.
-    double? p(double? v) => v == null ? null : (v * px * dpr).round() / dpr;
+    // A place on a whole device pixel keeps the texels' edges sharp on a
+    // screen of several device pixels per logical pixel. At one, the place
+    // stays the layout's own, as the exe places it.
+    double? p(double? v) => v == null
+        ? null
+        : dpr <= 1
+        ? v * px
+        : (v * px * dpr).round() / dpr;
     return Positioned(
       left: p(left),
       top: p(top),
