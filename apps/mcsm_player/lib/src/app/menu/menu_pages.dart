@@ -582,7 +582,7 @@ UiMenuPage _controls(GameMenuState m, List<UiLegendEntry> legend) {
         'input',
         'Input',
         // The launcher's long label of Auto takes two lines in a toggle's
-        // value; a pad's name stays whole.
+        // value. A pad's name stays whole.
         [
           for (final (device, label) in inputs)
             device.kind == InputKind.auto ? 'Auto' : label,

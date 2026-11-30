@@ -30,7 +30,7 @@ void main() {
       }
     });
     await tester.pumpWidget(list(nodes));
-    // Three whole rows fit in 350 pixels; the fourth is not cut.
+    // Three whole rows fit in 350 pixels. The fourth is not cut.
     expect(tester.getSize(find.byType(ClipRect)).height, 300);
     final top = tester.getTopLeft(find.byType(ClipRect)).dy;
     expect(tester.getTopLeft(find.text('row 0')).dy, top);

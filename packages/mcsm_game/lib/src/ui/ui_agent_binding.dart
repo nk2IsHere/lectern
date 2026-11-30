@@ -294,7 +294,7 @@ final class UiAgentReader {
           ? names[i]
           : (o.hidden(names[i]) ? '' : o.textureFor(names[i]));
       // A chore that keys the material's runtime diffuse texture (S2's
-      // slider handle, selected) draws that texture, and one that keys its
+      // slider handle, selected) draws that texture. One that keys its
       // visibility off hides it (S2's reticle cursor shows one of its three
       // pictures).
       if (runtime != null) {
@@ -320,7 +320,7 @@ final class UiAgentReader {
 
   /// The keys of the runtime properties that set each texture instance's
   /// material texture and that show its material, two a texture, 0 for
-  /// none; null when the agent has none.
+  /// none. Null when the agent has none.
   List<int>? _runtimeKeys;
   String? _runtimeFile, _runtimeStem;
 
@@ -337,9 +337,9 @@ final class UiAgentReader {
 
   /// The texture instances of [a]'s meshes. An agent whose meshes the
   /// manifest lists without textures draws its mesh's materials' diffuse
-  /// textures (S2's reticle verb icon, its backing and its icon), and one
-  /// that the game's Lua made the texture of its own [mesh]'s name, as each
-  /// S2 UI mesh does (the UI survey, "Assets for the S2 look").
+  /// textures (S2's reticle verb icon, its backing and its icon). One that
+  /// the game's Lua made draws the texture of its own [mesh]'s name, as
+  /// each S2 UI mesh does (the UI survey, "Assets for the S2 look").
   // alloc-cold: once per agent.
   List<String> _texturesOf(GameSession s, GameAgent a, String? mesh) {
     // alloc: an agent's texture names, made at its first read

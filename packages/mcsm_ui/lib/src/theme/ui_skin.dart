@@ -58,8 +58,8 @@ abstract final class UiSkin {
   static const wideButtonSize = Size(12 * uiUnit, 0.9288 * uiUnit);
 
   /// `ui_legendButton.d3dmesh`, a three-part button with its selected state
-  /// half the texture lower: the box that its texture draws in the mesh's
-  /// region, texels 36 to 92 of the region's 128 rows.
+  /// half the texture lower. The region is the box that its texture draws in
+  /// the mesh's region, texels 36 to 92 of the region's 128 rows.
   static const legendButton = UiSlice(
     'ui_legendButton',
     Rect.fromLTRB(0.3701, 36 / 256, 0.6249, 92 / 256),

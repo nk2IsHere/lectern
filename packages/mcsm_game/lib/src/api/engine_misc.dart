@@ -26,8 +26,8 @@ import 'math.dart';
 // display.renderFeatureMap). Nothing reads them yet.
 
 /// The display modes that RenderGetDisplayResolutions lists when they fit
-/// in the device, widths and heights in turn: the common modes a desktop
-/// display offers from 800 × 600 up [INF].
+/// in the device, widths and heights in turn. They are the common modes a
+/// desktop display offers from 800 × 600 up [INF].
 const displayModes = [
   800, 600, 1024, 768, 1280, 720, 1280, 800, 1280, 1024, 1366, 768, //
   1440, 900, 1600, 900, 1680, 1050, 1920, 1080, 1920, 1200, 2560, 1440, //
@@ -199,8 +199,8 @@ void bindEngineMiscApi(LuaContext ctx) {
   // [ORACLE2 ep201 Treasure Room Intro]). The port has no mode list and
   // answers the common modes that fit in the device, then the device's own
   // size [INF]. Menu_Options' resolution slider runs from the first to the
-  // last mode, and with one mode its handle's place is 0/0, a NaN box that
-  // the pick finds under every point of the Audio/Display page.
+  // last mode. With one mode its handle's place is 0/0, a NaN box that the
+  // pick finds under every point of the Audio/Display page.
   b('RenderGetDisplayResolutions', (L) {
     L.setTop(0);
     final w = s.display.deviceWidth, h = s.display.deviceHeight;

@@ -268,8 +268,8 @@ final class _Reader {
   }
 
   /// The faces of [idx] that face the UI camera (+z, counter-clockwise),
-  /// sorted far to near by their middle's z. All faces when none does, and
-  /// all of a flat part, whose faces of either winding draw (the panic
+  /// sorted far to near by their middle's z. All faces when none does. All
+  /// faces of a flat part, whose faces of either winding draw (the panic
   /// meter's squares right of the middle).
   static Uint16List _facing(Float32List pos, Uint16List idx) {
     var z0 = double.infinity, z1 = -double.infinity;
