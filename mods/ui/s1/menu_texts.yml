@@ -1,0 +1,26 @@
+# The menus' texts S1 lacks, keyed like S2's ui_menu.dlog nodes; the menu takes one where the season's own Menu_Text
+# has no node of that name. Our own words: S1's texts have no episode descriptions.
+episodes_descriptionEpisode1: >-
+  Jesse and friends set out for EnderCon to win its building contest, but a stolen relic and a dark ritual set loose
+  the Wither Storm, and only the heroes of the Order of the Stone may know how to stop it.
+episodes_descriptionEpisode2: >-
+  With the Wither Storm growing by the hour, the friends split up to find two lost members of the Order: Ellegaard,
+  the redstone engineer, and Magnus, the griefer.
+episodes_descriptionEpisode3: >-
+  The storm is closing in. Jesse follows the trail of Soren, the last of the Order, to the edge of the world, where a
+  weapon that could end it all is hidden.
+episodes_descriptionEpisode4: >-
+  The world lies in pieces. Jesse and the survivors make one last stand against the Wither Storm, and not everyone
+  will make it home.
+episodes_descriptionEpisode5: >-
+  Now famous heroes, the new Order of the Stone follows a portal to Sky City, a town in the clouds with strict laws
+  and a Founder with something to hide.
+episodes_descriptionEpisode6: >-
+  An invitation to a grand mansion turns into a deadly game: the guests vanish one by one, and every one of them is a
+  suspect.
+episodes_descriptionEpisode7: >-
+  Lost in the portal network, Jesse's team finds a world run by PAMA, a helpful computer that has everyone agree with
+  it, whether they want to or not.
+episodes_descriptionEpisode8: >-
+  The portals lead to a game of the Old Builders, and Jesse must play by their rules to find a way home for the
+  friends who followed this far.

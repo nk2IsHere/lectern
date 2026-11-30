@@ -9,7 +9,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show UiSceneMirror;
+import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show UiMenuTexts, UiSceneMirror;
 import 'package:prismarine_ui/prismarine_ui.dart' show UiModel;
 import '../../mods.dart';
 
@@ -302,6 +302,10 @@ MenuSeasonData _read(String slice, String? store, List<String> nodes) {
             ? false
             : double.tryParse(v) ?? 0.0;
     }
+  }
+  // The mod's texts stand in where the season has no node of that name.
+  for (final e in UiMenuTexts.of(slice).entries) {
+    texts.putIfAbsent(e.key, () => e.value);
   }
   return MenuSeasonData(
     texts: texts,
