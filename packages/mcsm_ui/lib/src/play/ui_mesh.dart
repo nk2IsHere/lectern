@@ -1,7 +1,7 @@
 // A UI mesh of a season overlay (`meshes/<name>.glb`) as the play screens
-// draw it: each textured primitive flattened to the mesh's x and y, its
-// faces that turn away from the UI camera left out and the rest drawn far
-// to near.
+// draw it: each textured primitive flattened to the mesh's x and y, the
+// faces of a part with depth that turn away from the UI camera left out and
+// the rest drawn far to near.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -188,8 +188,17 @@ final class _Reader {
   }
 
   /// The faces of [idx] that face the UI camera (+z, counter-clockwise),
-  /// sorted far to near by their middle's z. All faces when none does.
+  /// sorted far to near by their middle's z. All faces when none does, and
+  /// all of a flat part, whose faces of either winding draw (the panic
+  /// meter's squares right of the middle).
   static Uint16List _facing(Float32List pos, Uint16List idx) {
+    var z0 = double.infinity, z1 = -double.infinity;
+    for (final i in idx) {
+      final z = pos[i * 3 + 2];
+      if (z < z0) z0 = z;
+      if (z > z1) z1 = z;
+    }
+    if (z1 - z0 <= 1e-6) return idx;
     final faces = <(double, int)>[];
     for (var f = 0; f + 2 < idx.length; f += 3) {
       final a = idx[f] * 3, b = idx[f + 1] * 3, c = idx[f + 2] * 3;

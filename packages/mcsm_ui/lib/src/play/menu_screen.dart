@@ -19,7 +19,8 @@ import 'scene_screen.dart';
 /// keys in lower case) [LOCAL S1 and S2 ui_listButton, ui_listToggle,
 /// ui_listSlider, ui_popup, ui_popupSplash, ui_menuPause].
 /// S1's slider and toggle rows draw as S2's list button, as S1 draws them
-/// with its own [LOCAL S1 ui_listSlider, ui_listToggle].
+/// with its own, the slider's bar in the atlas's dark row that its mesh's
+/// texture coordinates take [LOCAL S1 ui_listSlider, ui_listToggle].
 const menuMeshes = {
   'ui_menu_pause_background': 'ui_menuPause_background',
   'ui_listbutton_button': 'ui_listButton_background',
@@ -61,7 +62,12 @@ const menuTextures = [
 ];
 
 /// The screen of an S1 scene, its meshes drawn as S2's, and of an S2 scene.
-const _menuMapped = SceneScreen('menu', meshes: menuMeshes, own: _ownMeshes);
+const _menuMapped = SceneScreen(
+  'menu',
+  meshes: menuMeshes,
+  own: _ownMeshes,
+  rows: {'ui_listslider_bar': 0.5},
+);
 const _menu = SceneScreen('menu');
 
 /// The legend buttons' frame meshes, which their chores size to the label.

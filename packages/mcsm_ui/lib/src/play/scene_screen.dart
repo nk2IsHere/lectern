@@ -3,6 +3,7 @@
 // alpha, as its mesh in S2's look. The mod's Lua binds the values per
 // agent (mods/ui, `PrismUI.Bind` of kind `shown`, `place` and `prop`).
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -28,6 +29,7 @@ class SceneScreen {
     this.own = const {},
     this.minLayer = double.negativeInfinity,
     this.maxLayer = double.infinity,
+    this.rows = const {},
   });
 
   /// The screen's name in the UI model, such as `qte`.
@@ -35,6 +37,12 @@ class SceneScreen {
   final Map<String, String> meshes;
   final Set<String> own;
   final double minLayer, maxLayer;
+
+  /// The shift along v, by mesh stem in lower case, of the atlas row that
+  /// an S1 mesh's own texture coordinates take in a texture that S2's mesh
+  /// of the same atlas starts at its first row (S1's slider bar, the dark
+  /// row of the list button's atlas).
+  final Map<String, double> rows;
 }
 
 /// One drawn agent: its item's values and its draw order.
@@ -63,14 +71,16 @@ class SceneScreenPainter extends CustomPainter {
 
   final _drawn = <_Drawn>[];
   final _pool = <_Drawn>[];
-  final _paint = Paint()..filterQuality = FilterQuality.low;
+  // The UI textures are point-sampled as the exe samples them.
+  final _paint = Paint()..filterQuality = FilterQuality.none;
   final _plain = Paint();
-  final _layer = Paint();
-  static final _tints = <int, ColorFilter>{};
   final _ring = Paint()
     ..style = PaintingStyle.stroke
     ..strokeCap = StrokeCap.butt;
   static final _vertices = Expando<ui.Vertices>();
+
+  /// A part's vertices with each vertex in a tint, and that tint.
+  static final _tinted = Expando<(int, ui.Vertices)>();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -161,24 +171,11 @@ class SceneScreenPainter extends CustomPainter {
     // logo that brightens from black). A lit S1 material that its scene
     // leaves unlit has the colour that the mod sets as its shade.
     final t = _tintOf(v);
-    _paint
-      ..color = Color.fromARGB(
-        ((t >>> 24) * a).round(),
-        (t >> 16) & 0xff,
-        (t >> 8) & 0xff,
-        t & 0xff,
-      )
-      ..colorFilter = null;
-    // A layer multiplies the parts' colour by the tint. A shader takes only
-    // the paint's alpha, and a colour filter on the vertices drew the death
-    // screen's black fill white in the player.
+    _paint.color = Color.fromARGB(((t >>> 24) * a).round(), 255, 255, 255);
+    // The vertices' colours multiply the texture by the tint. A shader
+    // takes only the paint's alpha, and Impeller left a layer's colour
+    // filter out from the second tinted agent of a picture on.
     final tinted = (t & 0xFFFFFF) != 0xFFFFFF;
-    if (tinted) {
-      _layer.colorFilter = _tints[t | 0xFF000000] ??= ColorFilter.mode(
-        Color(t | 0xFF000000),
-        BlendMode.modulate,
-      ); // alloc: a tint's first use
-    }
     final fill = _fillOf(v);
     if (fill != null && PlayAssets.lowerOf(lookStem).contains('progressfill')) {
       // A struggle meter: its shader cuts the ring at the paused chore's
@@ -196,7 +193,7 @@ class SceneScreenPainter extends CustomPainter {
       canvas.restore();
       return;
     }
-    if (tinted) canvas.saveLayer(null, _layer);
+    final row = spec.rows[lower] ?? 0.0;
     // A mesh of several textures whose agent draws only one of them (S2's
     // reticle cursor, its mouse and pad pictures in one, or the S1 cursor it
     // stands for) draws only that part: the agent's texture instances have
@@ -238,14 +235,15 @@ class SceneScreenPainter extends CustomPainter {
           assets.image(name) ??
           (assets.missingImage(name) ? own.image(name) : null);
       if (image == null) continue;
-      _paint.shader = _shaderOf(image, v['uvV']);
+      _paint.shader = _shaderOf(image, v['uvU'], v['uvV'], row);
       canvas.drawVertices(
-        _vertices[part] ??= _verticesOf(part),
+        tinted
+            ? _tintedOf(part, t | 0xFF000000)
+            : _vertices[part] ??= _verticesOf(part),
         BlendMode.modulate,
         _paint,
       );
     }
-    if (tinted) canvas.restore();
     // A timed prompt's ring: the share of its window gone.
     if (fill != null) _arc(canvas, mesh, fill, 1.15, 0.1, 0xFFFFD84A);
     canvas.restore();
@@ -435,6 +433,25 @@ class SceneScreenPainter extends CustomPainter {
     indices: part.indices,
   );
 
+  /// [part]'s vertices in the colour [argb], made again when the tint of
+  /// the part changes.
+  static ui.Vertices _tintedOf(UiMeshPart part, int argb) {
+    final kept = _tinted[part];
+    if (kept != null && kept.$1 == argb) return kept.$2;
+    // alloc: a part's vertices in a new tint
+    final colors = Int32List(part.positions.length ~/ 2)
+      ..fillRange(0, part.positions.length ~/ 2, argb.toSigned(32));
+    final vertices = ui.Vertices.raw(
+      VertexMode.triangles,
+      part.positions,
+      textureCoordinates: part.uvs,
+      colors: colors,
+      indices: part.indices,
+    );
+    _tinted[part] = (argb, vertices);
+    return vertices;
+  }
+
   /// A replica's screen is a new object after each change.
   @override
   bool shouldRepaint(SceneScreenPainter old) => !identical(old.screen, screen);
@@ -447,19 +464,25 @@ final class _TextCache {
   int px = -1, color = 0, alpha = -1;
 }
 
-/// The shaders of the images by their texture offset along v.
-final _offsetShaders = <(ui.Image, double), ui.ImageShader>{};
+/// The shaders of the images by their texture offsets along u and v.
+final _offsetShaders = <(ui.Image, double, double), ui.ImageShader>{};
 
 /// The shader of [image] for the parts' texture coordinates, 0 to 1 across
-/// any texture, moved along v by [offset] (S2's UI material's texture
-/// offset, which the list buttons' select chores key to the atlas's
-/// selected row).
-ui.ImageShader _shaderOf(ui.Image image, Object? offset) {
-  final v = offset is double && !offset.isNaN ? offset : 0.0;
+/// any texture, moved along u by [offsetU] (S1's slider handle, selected)
+/// and along v by [offsetV] (the UI material's texture offset, which the
+/// list buttons' select chores key to the atlas's selected row) and [row].
+ui.ImageShader _shaderOf(
+  ui.Image image,
+  Object? offsetU,
+  Object? offsetV,
+  double row,
+) {
+  final u = offsetU is double && !offsetU.isNaN ? offsetU : 0.0;
+  final v = (offsetV is double && !offsetV.isNaN ? offsetV : 0.0) + row;
   // A chore that moves the offset makes a shader a frame while it plays.
   if (_offsetShaders.length > 256) _offsetShaders.clear();
   // alloc: an image's first shader at an offset
-  return _offsetShaders[(image, v)] ??= ui.ImageShader(
+  return _offsetShaders[(image, u, v)] ??= ui.ImageShader(
     image,
     TileMode.clamp,
     TileMode.clamp,
@@ -467,6 +490,6 @@ ui.ImageShader _shaderOf(ui.Image image, Object? offset) {
       1 / image.width,
       1 / image.height,
       1,
-    )..setTranslationRaw(0, -v, 0)).storage,
+    )..setTranslationRaw(-u, -v, 0)).storage,
   );
 }
