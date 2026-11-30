@@ -87,6 +87,7 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 
 ## Open items
 
+- A sound that an extension starts (`GameExtension.takeSounds`) counts as a started event, and an event's random seed counts the events started before it (prismarine's `EventPlayer.start`, the native engine's `core.rs`): every later event of the game draws other random variations than without the mod. Extension sounds want a seed of their own that leaves the game's count alone.
 - Blends between 0 and 1 of the 3D parameters, discrete stereo in 3D, and the emitter record's agent field are inferred.
 - Stream reads still take the stream's mutex (shared only with its feeder).
 - A mixer restart after a fast-forward or snapshot resyncs playing sounds at their positions, not sample-exact.
