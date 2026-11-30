@@ -10,6 +10,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
 
 import '../brightness.dart';
+import '../debug/saves.dart' show launcherData;
 import '../launch/args.dart' show InputDevice;
 import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
@@ -18,6 +19,7 @@ import 'game_catalog.dart';
 import 'menu_pages.dart';
 import 'menu_service.dart';
 import 'settings_tabs.dart' show brightnessPage;
+import 'playthrough.dart' show nextFreeSlot;
 
 /// A start the menu asks for, [entry]'s slice booted as [start] says. The
 /// start is bootStart's map, `episode` with its `choices`, `continue` with a
@@ -176,6 +178,10 @@ class GameMenuState extends State<GameMenu> {
         }
         continue;
       }
+      if (presses[i].startsWith('debug:')) {
+        _pressDebug(presses[i].substring(6));
+        return;
+      }
       if (presses[i] case 'up' || 'down') {
         primaryFocus?.focusInDirection(
           presses[i] == 'up' ? TraversalDirection.up : TraversalDirection.down,
@@ -203,6 +209,46 @@ class GameMenuState extends State<GameMenu> {
       }
       button.onPressed?.call();
     }
+  }
+
+  /// Starts the episode selected on the episode select (or of the open
+  /// More Options) as the button of its shipped debug menu with the script
+  /// [spec] does, in a new playthrough. [spec] is `<script>` or
+  /// `<script>:<n>`, the n-th button of that script. For unattended checks
+  /// of an episode's end and the hand-over to the next.
+  void _pressDebug(String spec) {
+    final page = pages.last;
+    final c = _carousel.currentState;
+    final name = page.startsWith('episode:')
+        ? page.substring(8)
+        : c == null
+        ? null
+        : buildMenuPage(this, page).carousel?.cards[c.index].id;
+    final e = [
+      for (final l in widget.catalog.values) ...l,
+    ].where((x) => x.name == name).firstOrNull;
+    if (e == null) {
+      throw StateError('--menu-press: debug:$spec needs an episode selected');
+    }
+    final at = spec.lastIndexOf(':');
+    final n = at < 0 ? null : int.tryParse(spec.substring(at + 1));
+    final script = n == null ? spec : spec.substring(0, at);
+    final buttons = [
+      for (final d in launcherData(e.path, null).debugMenu)
+        if (d.script?.toLowerCase() == script.toLowerCase()) d,
+    ];
+    if (buttons.length < (n ?? 1)) {
+      throw StateError(
+        '--menu-press: ${e.name} has no debug menu button for $spec',
+      );
+    }
+    final d = buttons[(n ?? 1) - 1];
+    start(e, {
+      'kind': 'debug',
+      'script': d.script,
+      'command': ?d.command,
+      'slot': nextFreeSlot(widget.stores[e.season]),
+    });
   }
 
   /// Presses [id] on the episode select [c]. A card's id selects it,
