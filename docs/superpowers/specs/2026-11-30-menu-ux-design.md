@@ -44,7 +44,7 @@ The owner's model for the tabs and settings is the options screen of Control (Re
   its chevron for many choices, a slider for amounts; the row in focus brighter, a disabled row dimmed.
 - A thin scrollbar between the list and the panel; the list fading out at its last visible rows.
 - The panel on the right with the focused setting's description (and, ours, its example and remapping).
-- A calm, flat look with much space; ours keeps S2's fonts, its selection colours and its sounds in that structure.
+- Its structure and spacing only: the look on top is S2's and Minecraft's (owner, 2026-11-30), not Control's flat style (below).
 
 ## Every action answered
 
@@ -65,10 +65,15 @@ Every user action gets a visible answer at once, and an audible one where S2 has
 
 ## The look
 
-- S2's own pieces where they fit: its fonts, its button and slider textures, its selection colours and sounds; the
-  layout is ours, sized by the view's height as S2's UI is, with clear spacing, aligned edges and a consistent
+- S2's and Minecraft's look comes first (owner, 2026-11-30): Control's options give the structure and spacing, S2 and
+  Minecraft give every surface. S2's blocky bitmap fonts with their drop shadows; S2's stone button and panel
+  textures for tabs, rows, segments and dropdowns; S2's selection (the blue fill and the yellow frame) for focus;
+  Minecraft-style pixel pieces for checkboxes, chevrons, scrollbars and slider handles drawn from S2's textures or in
+  the same pixel style; S2's legend glyphs for keys and pad buttons; S2's sounds.
+- The layout is ours, sized by the view's height as S2's UI is, with clear spacing, aligned edges and a consistent
   focus that the mouse, keys and a pad move alike.
-- Every page is checked by eye beside the mockup and by hand with mouse, keys and a pad before it lands.
+- Every page is checked by eye beside the mockups and S2's own menus, and by hand with mouse, keys and a pad, before
+  it lands.
 
 ## Steps
 
