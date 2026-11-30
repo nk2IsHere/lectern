@@ -105,6 +105,15 @@ final class _Reader {
     var minX = double.infinity, minY = double.infinity;
     var maxX = -double.infinity, maxY = -double.infinity;
     var minZ = double.infinity, maxZ = -double.infinity;
+    // The materials that a primitive of the standard streams draws. A batch
+    // of S2's own streams of one of them, in the file's second mesh, is the
+    // same batch again (S2's inventory cell and reticle verb hold each batch
+    // both ways).
+    final drawn = <int>{
+      for (final m in json['meshes'] as List? ?? const [])
+        for (final p in (m as Map)['primitives'] as List? ?? const [])
+          if ((p as Map)['material'] case final int i) i,
+    };
     for (final m in json['meshes'] as List? ?? const []) {
       final streams = _StreamMesh.of(m as Map);
       for (final p in m['primitives'] as List? ?? const []) {
@@ -125,6 +134,11 @@ final class _Reader {
           // all.
           if (streams == null) continue;
           if (prim['extras'] case {'shadow': true}) continue;
+          if (prim['extras'] case {
+            'material': final int i,
+          } when drawn.contains(i)) {
+            continue;
+          }
           texture = streams.textureOf(prim['extras'], textures);
           uvs = streams.uvs(_floats(attrs['_S2_TEXCOORD_0'], 2));
           if (uvs == null) continue;

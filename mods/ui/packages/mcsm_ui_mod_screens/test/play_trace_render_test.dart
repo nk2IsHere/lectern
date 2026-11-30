@@ -90,7 +90,9 @@ void main() {
           if (season is! String) continue;
           final own =
               '${lookRoot.substring(0, lookRoot.lastIndexOf('/'))}/$season';
-          await PlayAssets.of([own]).preload(meshes: meshes);
+          await PlayAssets.of([
+            own,
+          ]).preload(meshes: meshes, textures: textures);
         }
       });
       final key = GlobalKey();

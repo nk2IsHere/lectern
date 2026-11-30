@@ -25,3 +25,12 @@ Agent("inventory", "ui_inventory_hintInput")
 Agent("inventory", "ui_inventory_icon8")
 Agent("inventory", "ui_inventory_icon9")
 Agent("inventory", "ui_inventory_icon10")
+
+-- S1 shows a cell's selected frame and its count's background by "<texture> - Visible" keys on the cell, which the select
+-- chores and the item count set. The screen draws S2's parts of those textures only while they are on.
+for i = 1, 10 do
+  local name = "ui_inventory_icon" .. i
+  for _, texture in ipairs({"ui_inventory_cellSelected", "ui_inventory_numberBackground"}) do
+    PrismUI.Bind("inventory", name, "tex." .. texture, "prop", name, texture .. " - Visible")
+  end
+end

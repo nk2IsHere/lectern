@@ -267,7 +267,9 @@ class SceneScreenPainter extends CustomPainter {
         continue;
       }
       final now = v[part.textureKey];
-      if (now == '') continue;
+      // An empty texture or a texture's visibility key that is off hides
+      // the part (S1's inventory cell, "ui_inventory_cellSelected - Visible").
+      if (now == '' || now == false) continue;
       final name = now is String ? now : texture;
       // A swapped-in texture of S1 (an inventory item's icon) that S2
       // lacks is S1's own.
