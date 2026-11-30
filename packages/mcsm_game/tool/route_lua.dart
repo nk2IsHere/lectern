@@ -14,7 +14,6 @@
 import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_game/src/ui/text2.dart' show textLineProgress;
 
 String? _opt(List<String> args, String name) {
   for (final a in args) {

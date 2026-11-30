@@ -1,21 +1,14 @@
-// The game's UI screens over the 3D view, drawn from the UI model that the
-// game's UI mod fills (the Flutter UI design in docs/superpowers/specs).
+// The game's UI screens over the 3D view, drawn from a UI model that an
+// extension of the game fills (the Flutter UI design in
+// docs/superpowers/specs). The screens are the ones that build-time mods
+// register.
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
-import '../play/dialog_box_screen.dart';
-import '../play/dialog_screen.dart';
-import '../play/hud_screen.dart';
-import '../play/menu_screen.dart';
-import '../play/notification_scene_screen.dart';
-import '../play/play_screens.dart';
-import '../play/reticle_screen.dart';
-import '../play/subtitle_screen.dart';
-import '../present/present_screens.dart';
+import '../theme/ui_assets.dart' show ReadCount;
 import '../theme/ui_theme.dart';
-import 'notification_screen.dart';
 import 'ui_units.dart';
 
 /// Makes the widget of one open screen, placed in a [UiView] with [UiAt].
@@ -65,25 +58,39 @@ final class UiScreenContext {
   };
 }
 
-/// The screens by the names the UI mod opens them with, in their drawing
-/// order where their scenes give no priority.
-final Map<String, UiScreenBuilder> uiScreens = {
-  // By the priority of the scenes they draw: the presentation scenes below
-  // the rest, ui_main 20, ui_subtitle 70, ui_menuPause 100, ui_overlay 150,
-  // ui_dialogBox 300 (130 in S1) [LOCAL S2 UI.lua, Subtitle.lua,
-  // Menu_Pause.lua, DialogBox.lua]; the popups of the menus draw by
-  // their own priorities within the screen `menu`.
-  'present': presentScreen,
-  'reticle': reticleScreen,
-  'notification': notificationScreen,
-  'ui_notification': notificationScreenOfScene,
-  'dialog': dialogScreen,
-  'subtitle': subtitleScreen,
-  'menu': menuScreen,
-  'hud': hudScreen,
-  'dialogBox': dialogBoxScreen,
-  ...playScreens,
-};
+/// The screens that a [UiLayer] draws, registered by the build-time mods
+/// in the UI isolate.
+abstract final class UiScreens {
+  /// The screens by the names the UI model opens them with, in their
+  /// drawing order where their scenes give no priority.
+  static final builders = <String, UiScreenBuilder>{};
+
+  /// The textures that the screens draw, for a session's kit to load.
+  static final textures = <String>[];
+
+  /// The reads of the screens' own assets, which a captured frame waits
+  /// for.
+  static final reads = <ReadCount>[];
+
+  /// Adds [screens] in their order, the [textures] they draw and the
+  /// [reads] of their own assets. A screen of a name that is registered
+  /// already keeps its builder and place.
+  static void register(
+    Map<String, UiScreenBuilder> screens, {
+    List<String> textures = const [],
+    List<ReadCount> reads = const [],
+  }) {
+    for (final MapEntry(:key, :value) in screens.entries) {
+      builders.putIfAbsent(key, () => value);
+    }
+    for (final t in textures) {
+      if (!UiScreens.textures.contains(t)) UiScreens.textures.add(t);
+    }
+    for (final r in reads) {
+      if (!UiScreens.reads.contains(r)) UiScreens.reads.add(r);
+    }
+  }
+}
 
 /// The game's UI over the 3D view with each open screen of [ui] that has a
 /// builder, in a [UiView] of the game's screen ([screenOf] of the layer's
@@ -136,12 +143,12 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
   /// they draw, the highest bound on any of their agents, which the game
   /// may change (Ep201's subtitles draw over the paused text, other
   /// episodes' under it). A screen without one keeps its place after the
-  /// screen before it in [uiScreens].
+  /// screen before it in [UiScreens.builders].
   List<(String, UiScreen)> _ordered() {
     final out = <(double, int, String, UiScreen)>[];
     var last = double.negativeInfinity;
     var i = 0;
-    for (final name in uiScreens.keys) {
+    for (final name in UiScreens.builders.keys) {
       final s = widget.ui.screens[name];
       i++;
       if (s == null || !s.open) continue;
@@ -180,7 +187,7 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
                           children: [
                             for (final (name, s) in _ordered())
                               Positioned.fill(
-                                child: uiScreens[name]!(
+                                child: UiScreens.builders[name]!(
                                   UiScreenContext(
                                     s,
                                     widget.post,

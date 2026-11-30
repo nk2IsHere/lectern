@@ -56,12 +56,18 @@ final class CaptureUi {
               painter: _ShotPainter(session, shot, screen),
               // The cursor over the screens, as in real time.
               foregroundPainter: _CursorPainter(session, screen),
-              child: UiLayer(
-                ui: session.view.shownUi,
-                kit: session.uiKit,
-                screenOf: (_) => screen,
-                post: (_) {},
-                linearBlend: session.linearUiBlend,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  for (final (_, ui) in session.view.shownUis)
+                    UiLayer(
+                      ui: ui,
+                      kit: session.uiKit,
+                      screenOf: (_) => screen,
+                      post: (_) {},
+                      linearBlend: session.linearUiBlend,
+                    ),
+                ],
               ),
             ),
           ),
@@ -71,12 +77,17 @@ final class CaptureUi {
     final assets = session.uiKit.value.assets;
     for (var round = 0; ; round++) {
       _pump(tree);
-      if (!assets.reads.reading && !PlayAssets.reads.reading) break;
+      if (!assets.reads.reading && !UiScreens.reads.any((r) => r.reading)) {
+        break;
+      }
       if (round == _rounds) {
         log('capture: the UI textures still load after $_rounds rounds');
         break;
       }
-      await Future.wait([assets.reads.idle(), PlayAssets.reads.idle()]);
+      await Future.wait([
+        assets.reads.idle(),
+        for (final r in UiScreens.reads) r.idle(),
+      ]);
       // The widgets that wait for a read rebuild in its callbacks.
       await Future<void>.delayed(Duration.zero);
     }

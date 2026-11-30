@@ -7,7 +7,7 @@ import 'package:mcsm_look/mcsm_look.dart';
 /// scenes in the renderer's place. The cursor then draws over the UI's
 /// screens (`Session.drawCursorOverUi`).
 GameCursor? gameCursorOf(GameView view) => switch (view.cursorLook) {
-  final look? when !view.cursorHidden && view.ui.replaced.isEmpty => GameCursor(
+  final look? when !view.cursorHidden && !view.scenesReplaced => GameCursor(
     x: view.cursor.x,
     y: view.cursor.y,
     texture: look.texture,

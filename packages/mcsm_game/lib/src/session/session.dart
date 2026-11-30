@@ -21,7 +21,6 @@ import 'package:prismarine_jobs/prismarine_jobs.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_lua_native/prismarine_lua_native.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
-import 'package:prismarine_ui/prismarine_ui.dart' show UiEvent;
 import 'package:vector_math/vector_math.dart' show Matrix3, Matrix4, Quaternion;
 
 import '../api/agents.dart';
@@ -43,7 +42,6 @@ import '../api/overlays.dart';
 import '../api/pathing.dart';
 import '../api/platform.dart';
 import '../api/playback.dart';
-import '../api/prism_ui.dart';
 import '../api/properties.dart';
 import '../api/registry.dart';
 import '../api/resources.dart';
@@ -55,6 +53,7 @@ import '../api/subtitles.dart';
 import '../api/threads.dart';
 import '../api/transforms.dart';
 import '../enlighten/enlighten_update.dart';
+import '../ext/session_extensions.dart';
 import '../input/drive_script.dart';
 import '../input/input.dart';
 import '../input/input_dispatch.dart';
@@ -77,7 +76,6 @@ import '../scenes/script_scenes.dart';
 import '../scenes/season.dart';
 import '../sim/frame.dart' show isHosted3d;
 import '../ui/overlay.dart';
-import '../ui/prism_ui_state.dart';
 import '../ui/render_area.dart';
 import '../ui/screen_overlays.dart';
 import '../ui/style.dart';
@@ -234,20 +232,23 @@ class GameSession implements SceneHooks {
   final void Function(LuaContext)? onNewLua;
   late final SliceLuaHost luaHost;
 
-  /// The UI that a UI mod's Lua shows through PrismUI and the player's
-  /// widgets draw; null without a UI mod in the slice's stack.
-  PrismUiState? prismUi;
+  /// The extensions that the game folder enables
+  /// (docs/areas/runtime.md "Extensions").
+  late final SessionExtensions extensions;
 
-  /// Every UI event the host posts (the input recorder).
-  void Function(UiEvent e)? onUiEvent;
+  /// Every extension event that the host posts, by the extension's id and
+  /// as route JSON (the input recorder).
+  void Function(String id, Object? json)? onExtensionEvent;
 
-  /// Posts [e] from the player's widgets: delivered at the next tick's
-  /// input step. Dropped without a UI mod.
-  void postUi(UiEvent e) {
-    final ui = prismUi;
-    if (ui == null) return;
-    onUiEvent?.call(e);
-    ui.pending.add(e);
+  /// Posts [event] of the extension [id] from the host, delivered at the
+  /// next tick's input step. Dropped when the extension is not attached.
+  void postExtension(String id, Object event) {
+    final st = extensions.stateOf(id);
+    if (st == null) return;
+    if (onExtensionEvent case final f?) {
+      f(id, extensions.extensionOf(id)!.eventToJson(event));
+    }
+    st.post(event);
   }
 
   /// The engine's registered Lua names (the slice's `engine_api.json`).

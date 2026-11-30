@@ -9,7 +9,9 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_ui_mod/mcsm_ui_mod.dart' show UiSceneMirror;
 import 'package:prismarine_ui/prismarine_ui.dart' show UiModel;
+import '../../mods.dart';
 
 /// One game save of a season's store.
 final class MenuSave {
@@ -138,6 +140,7 @@ Future<void> writeMenuPrefs(
 });
 
 GameSession _session(String slice, String? store, {bool system = true}) {
+  registerBuildMods();
   final g = GameSession(
     slice,
     timeSeed: fixedTimeSeed,

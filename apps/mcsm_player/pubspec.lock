@@ -340,6 +340,20 @@ packages:
       relative: true
     source: path
     version: "0.0.0"
+  mcsm_ui_mod:
+    dependency: "direct main"
+    description:
+      path: "../../mods/ui/packages/mcsm_ui_mod"
+      relative: true
+    source: path
+    version: "0.0.0"
+  mcsm_ui_mod_screens:
+    dependency: "direct main"
+    description:
+      path: "../../mods/ui/packages/mcsm_ui_mod_screens"
+      relative: true
+    source: path
+    version: "0.0.0"
   meta:
     dependency: transitive
     description:

@@ -9,6 +9,7 @@ import 'src/app/capture_mode.dart';
 import 'src/app/debug/slice_replay.dart';
 import 'src/app/launch/args.dart';
 import 'src/app/player_host.dart';
+import 'src/mods.dart';
 
 // print, not debugPrint: throttled lines are lost at exit().
 void log(String message) {
@@ -39,6 +40,7 @@ final RandomAccessFile? _logFile = () {
 
 Future<void> main(List<String> argv) async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerBuildMods(screens: true);
   // MCSM_GPU_PASS_LOG=<file>: which pass submitted each command buffer
   // (debug/gpu_pass_log.dart), for reading a Metal System Trace.
   if (_opt(argv, 'plan-replay') case final dir?) {

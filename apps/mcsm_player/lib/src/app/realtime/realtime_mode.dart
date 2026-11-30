@@ -17,13 +17,13 @@ import 'package:flutter_gpu/gpu.dart'
         prismarineOldSpaceSupported;
 import 'package:mcsm_game/mcsm_game.dart'
     show
+        ExtensionOp,
         FocusOp,
         HostCursorOp,
         InputReplay,
         KeyOp,
         PadOp,
         PostOp,
-        UiOp,
         WindowOp;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;

@@ -6,7 +6,6 @@ import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart' show FinalAntiAliasing, ScreenQuad;
 import 'package:mcsm_runtime/mcsm_runtime.dart';
-import 'package:prismarine_ui/prismarine_ui.dart' show UiEvent;
 
 import '../input/input.dart';
 import '../input/pad.dart';
@@ -137,12 +136,12 @@ final class FrameSnapshot {
     this.logTail,
     this.phases = const [],
     this.timings = const [],
-    this.ui,
+    this.extensions,
   });
 
-  /// The UI model's changes since the last frame (UiModel.takeDelta), or
-  /// null when it did not change or the game has no UI mod.
-  final Uint8List? ui;
+  /// The extensions' parts of the frame by id, or null when none changed
+  /// (GameExtensionState.takeFrame).
+  final Map<String, Uint8List>? extensions;
 
   /// Runtime time, the frame number and the game clock (Σ dt).
   final double time;
@@ -460,10 +459,12 @@ final class PrefOp extends InputOp {
   final num? value;
 }
 
-/// An input from the player's UI widgets ([GameSession.postUi]).
-final class UiOp extends InputOp {
-  const UiOp(this.event);
-  final UiEvent event;
+/// An event of the extension [id] from the host, such as an input of the
+/// player's UI widgets ([GameSession.postExtension]).
+final class ExtensionOp extends InputOp {
+  const ExtensionOp(this.id, this.event);
+  final String id;
+  final Object event;
 }
 
 final class FlagOp extends InputOp {

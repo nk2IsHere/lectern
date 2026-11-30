@@ -17,6 +17,7 @@ import 'package:prismarine_jobs/prismarine_jobs.dart' show raiseThreadQos;
 import '../app/debug/fast_forward.dart';
 import '../app/debug/game_info.dart';
 import '../app/launch/args.dart';
+import '../mods.dart';
 import 'sim_client.dart';
 import 'sim_host.dart';
 
@@ -259,6 +260,7 @@ class IsolateSim implements SimClient {
   /// The sim isolate: opens the game, then serves requests in order.
   static Future<void> _main((SendPort, PlayerArgs, SimStart?) args) async {
     final (reply, a, start) = args;
+    registerBuildMods();
     final host = SimHost.open(
       a,
       log: (m) => reply.send(('log', m)),

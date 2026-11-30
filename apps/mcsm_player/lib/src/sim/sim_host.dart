@@ -481,7 +481,7 @@ class SimHost {
               RenderQualityOp() ||
               PrefOp() ||
               // The route's frames give the recorded UI input.
-              UiOp() => false,
+              ExtensionOp() => false,
               // A route that recorded its duster results gives them at
               // their frames; this run's renderer's would come again.
               DusterOp() => !(route?.recordsDust ?? false),

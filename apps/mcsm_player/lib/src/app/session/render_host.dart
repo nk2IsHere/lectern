@@ -871,7 +871,7 @@ class RenderHost {
       shown++;
       onPainted?.call(_doneSeq);
       // The screens over the picture show its frame's UI model.
-      view.showUiOf(doneFrame);
+      view.showFrame(doneFrame);
       _image?.dispose();
       _image = t.asImage();
       _shown = t;

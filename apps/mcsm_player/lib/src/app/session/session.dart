@@ -10,8 +10,7 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
-import 'package:mcsm_ui/mcsm_ui.dart'
-    show UiAssets, UiKit, UiSkin, notificationTextures, playTextures;
+import 'package:mcsm_ui/mcsm_ui.dart' show UiAssets, UiKit, UiScreens, UiSkin;
 import 'package:prismarine_debug/prismarine_debug.dart' show UiWork;
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_scene/prismarine_scene.dart'
@@ -189,11 +188,7 @@ class Session {
         UiAssets.load(
           dir,
           fallbacks: [?s1],
-          textures: [
-            ...UiSkin.textures,
-            ...notificationTextures,
-            ...playTextures,
-          ],
+          textures: [...UiSkin.textures, ...UiScreens.textures],
         ).then((a) {
           if (!_closed) uiKit.value = UiKit(a);
         });
@@ -681,7 +676,7 @@ class Session {
     final drawn =
         showCursor &&
         !view.cursorHidden &&
-        view.ui.replaced.isEmpty &&
+        !view.scenesReplaced &&
         (renderer?.drawsCursor != true || view.cursorLook == null);
     // With the UI's assets the cursor is S1's own texture; the placeholder
     // ring otherwise.
@@ -727,7 +722,7 @@ class Session {
     final look = view.cursorLook;
     if (!(showCursor || capture) ||
         view.cursorHidden ||
-        view.ui.replaced.isEmpty ||
+        !view.scenesReplaced ||
         look == null) {
       return;
     }

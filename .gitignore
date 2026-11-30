@@ -15,3 +15,4 @@ pubspec_overrides.yaml
 /packages/mcsm_audio_out/pubspec.lock
 /packages/mcsm_slice_scene/pubspec.lock
 /packages/mcsm_ui/pubspec.lock
+/mods/ui/packages/mcsm_ui_mod_screens/pubspec.lock

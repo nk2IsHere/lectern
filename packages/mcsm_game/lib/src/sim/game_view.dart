@@ -3,7 +3,6 @@
 // is a replica Runtime over the player's own SliceIndex: properties, agent
 // states, placement and the event log; the rest (scenes, cameras, texts,
 // cursor, overlay) is the snapshot's.
-import 'dart:collection';
 import 'dart:ffi';
 import 'dart:typed_data';
 
@@ -12,6 +11,7 @@ import 'package:mcsm_look/mcsm_look.dart'
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:prismarine_ui/prismarine_ui.dart' show UiReplica;
 
+import '../ext/extension.dart';
 import '../session/session.dart' show CursorLook, TextureOverrides;
 import '../ui/overlay.dart';
 import 'frame.dart';
@@ -31,28 +31,40 @@ final class ViewAgent {
 
 /// What the player reads of the game: [apply] each frame's snapshot.
 class GameView {
-  /// The UI model as the game's UI mod sets it (empty without one).
-  final ui = UiReplica();
+  /// The registered extensions' views of their frame parts, by id.
+  final List<(String, ExtensionView)> extensionViews = [
+    for (final e in GameExtensions.all)
+      if (e.newView() case final v?) (e.id, v),
+  ];
 
-  /// The UI model of the frame whose picture shows: [ui] held back until
-  /// the renderer paints that frame ([showUiOf]), so the screens over the
-  /// 3D view change with it and not a few frames before it.
-  final shownUi = UiReplica();
+  /// The UI models of the painted frame that the player's UI layer draws,
+  /// one per extension with screens, by the extension's id.
+  late final List<(String, UiReplica)> shownUis = [
+    for (final (id, v) in extensionViews)
+      if (v.shownUi case final ui?) (id, ui),
+  ];
 
-  /// [ui]'s deltas that [shownUi] has not applied, with their frames.
-  final _uiQueue = ListQueue<(int, Uint8List)>();
-
-  /// The deltas [shownUi] holds back at most, and the frames it lags at
-  /// most, for a renderer that paints nothing new: while Ep201's pause menu
-  /// shows, no new picture is painted, and the screens kept the model of 16
-  /// deltas back (the menu's selection did not draw).
-  static const _uiLag = 16, _uiLagFrames = 8;
-
-  /// Brings [shownUi] to the frame [frame], whose picture is painted now.
-  void showUiOf(int frame) {
-    while (_uiQueue.isNotEmpty && _uiQueue.first.$1 <= frame) {
-      shownUi.apply(_uiQueue.removeFirst().$2);
+  /// Brings what the extensions show to the frame [frame], whose picture
+  /// the renderer paints now.
+  void showFrame(int frame) {
+    for (var i = 0; i < extensionViews.length; i++) {
+      extensionViews[i].$2.show(frame);
     }
+  }
+
+  /// True while an extension draws scenes in the renderer's place.
+  bool get scenesReplaced {
+    for (var i = 0; i < extensionViews.length; i++) {
+      if (extensionViews[i].$2.replacedScenes.isNotEmpty) return true;
+    }
+    return false;
+  }
+
+  bool _replaces(String nameLower) {
+    for (var i = 0; i < extensionViews.length; i++) {
+      if (extensionViews[i].$2.replacedScenes.contains(nameLower)) return true;
+    }
+    return false;
   }
 
   /// The agents' states as the player reads them: one per agent with a
@@ -148,10 +160,9 @@ class GameView {
   List<SceneFrame> drawn = const [];
 
   void _setDrawn() {
-    final replaced = ui.replaced;
     var any = false;
     for (var i = 0; i < active.length && !any; i++) {
-      any = _taken(active[i], replaced);
+      any = _taken(active[i]);
     }
     if (!any) {
       drawn = active;
@@ -160,7 +171,7 @@ class GameView {
     // alloc: only when the scenes or the replaced ones change
     drawn = [
       for (final s in active)
-        _taken(s, replaced)
+        _taken(s)
             ? SceneFrame(
                 s.name,
                 hidden: true,
@@ -171,8 +182,7 @@ class GameView {
     ];
   }
 
-  static bool _taken(SceneFrame s, Set<String> replaced) =>
-      !s.hidden && replaced.contains(s.name.toLowerCase());
+  bool _taken(SceneFrame s) => !s.hidden && _replaces(s.name.toLowerCase());
 
   /// The last draw frame's answers: the shown scene's camera view and
   /// hidden flag, the drawn UI scenes' camera views (by lower-cased file).
@@ -218,17 +228,11 @@ class GameView {
   /// Brings the replica to [f]'s frame.
   void apply(FrameSnapshot f) {
     onApply?.call(f);
-    final replacedBefore = ui.replaced.length;
-    if (f.ui case final delta?) {
-      ui.apply(delta);
-      // alloc: a frame whose UI model changed
-      _uiQueue.add((f.frame, delta));
-      while (_uiQueue.length > _uiLag) {
-        shownUi.apply(_uiQueue.removeFirst().$2);
-      }
-    }
-    while (_uiQueue.isNotEmpty && _uiQueue.first.$1 <= f.frame - _uiLagFrames) {
-      shownUi.apply(_uiQueue.removeFirst().$2);
+    final replacedBefore = scenesReplaced;
+    final parts = f.extensions;
+    for (var i = 0; i < extensionViews.length; i++) {
+      final (id, v) = extensionViews[i];
+      v.apply(parts?[id], f.frame);
     }
     for (final (name, json) in f.runtimeEntries) {
       slice.addRuntimeAgent(name, json);
@@ -282,7 +286,7 @@ class GameView {
     antiAliasing = f.antiAliasing;
     if (f.scenes case final scenes?) active = scenes;
     if (f.scenes != null ||
-        f.ui != null && (replacedBefore != 0 || ui.replaced.isNotEmpty)) {
+        parts != null && (replacedBefore || scenesReplaced)) {
       _setDrawn();
     }
     propertyAgents.addAll(f.propertyAgents);

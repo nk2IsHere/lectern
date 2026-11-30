@@ -18,3 +18,4 @@ analyzer:
     - packages/mcsm_look_scene/**
     - packages/mcsm_slice_scene/**
     - packages/mcsm_ui/**
+    - mods/ui/packages/mcsm_ui_mod_screens/**

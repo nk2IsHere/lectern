@@ -4,6 +4,7 @@ import 'dart:io';
 import 'corpus/diff.dart';
 import 'corpus/replay.dart';
 import 'corpus/runner.dart';
+import 'src/build_mods.dart';
 
 const _usage = r'''
 The regression corpus: headless runs whose behaviour is fingerprinted per
@@ -79,6 +80,7 @@ dialog, audio, poses, scene; none: any). A divergence not listed fails the check
 ''';
 
 Future<void> main(List<String> args) async {
+  registerBuildMods();
   if (args.isEmpty) {
     stderr.write(_usage);
     exit(2);

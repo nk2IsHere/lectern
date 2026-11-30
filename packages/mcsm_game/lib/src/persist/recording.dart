@@ -11,7 +11,6 @@ import 'package:prismarine_replay/prismarine_replay.dart'
     as replay
     show HostChange;
 import 'package:prismarine_replay/prismarine_replay.dart' hide HostChange;
-import 'package:prismarine_ui/prismarine_ui.dart' show UiEvent;
 
 import '../enlighten/enlighten_update.dart' show enlightenOf;
 import '../input/input.dart';
@@ -171,7 +170,7 @@ class InputRecorder extends RouteRecorder {
       ..onPost = _posted.add
       ..onTick = _frame
       ..onHostChange = hostChange
-      ..onUiEvent = _ui.add;
+      ..onExtensionEvent = _extensionEvent;
     _window = (session.display.deviceWidth, session.display.deviceHeight);
   }
 
@@ -191,7 +190,12 @@ class InputRecorder extends RouteRecorder {
   final double t0;
   final int frame0;
   final _posted = <InputEvent>[];
-  final _ui = <UiEvent>[];
+
+  /// The extensions' events of the frame as route JSON, by id.
+  final _events = <String, List<Object?>>{};
+
+  void _extensionEvent(String id, Object? json) =>
+      (_events[id] ??= []).add(json);
   (int, int) _window = (1920, 1080);
 
   void _frame(double dt) {
@@ -224,10 +228,13 @@ class InputRecorder extends RouteRecorder {
               if (e.targets case final t?) 'targets': t.toList(),
             },
         ],
-      if (_ui.isNotEmpty) 'ui': [for (final e in _ui) e.toJson()],
+      for (final MapEntry(:key, :value) in _events.entries)
+        if (value.isNotEmpty) key: [...value],
     };
     _posted.clear();
-    _ui.clear();
+    for (final l in _events.values) {
+      l.clear();
+    }
     // The host's changes since the last frame (touches, Render Quality)
     // follow under `host`, made before this frame.
     addFrame(dt, fields);
@@ -238,7 +245,7 @@ class InputRecorder extends RouteRecorder {
     if (identical(session.onTick, _frame)) session.onTick = null;
     session.onPost = null;
     session.onHostChange = null;
-    session.onUiEvent = null;
+    session.onExtensionEvent = null;
   }
 }
 
@@ -417,9 +424,12 @@ class InputReplay extends RouteReader {
         ),
       );
     }
-    // The UI widgets' input, delivered at this frame's input step.
-    for (final e in f['ui'] as List? ?? const []) {
-      session.postUi(UiEvent.fromJson(e));
+    // The extensions' events, such as the UI widgets' input, delivered at
+    // this frame's input step.
+    for (final e in session.extensions.extensions) {
+      for (final json in f[e.id] as List? ?? const []) {
+        session.postExtension(e.id, e.eventFromJson(json));
+      }
     }
     return (f['dt'] as num).toDouble();
   }

@@ -13,6 +13,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart' show raiseThreadQos;
 import 'package:prismarine_loop/prismarine_loop.dart';
 
+import '../../mods.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
 import 'plan_trace.dart';
@@ -270,6 +271,7 @@ class BuildIsolate {
     (SendPort, String, RenderPrefs, PlanKind) args,
   ) async {
     final (reply, slice, prefs, kind) = args;
+    registerBuildMods();
     final ops = <InputOp>[];
     final view = GameView(SliceIndex(slice))
       ..onInput = (op) {
@@ -441,5 +443,5 @@ FrameSnapshot _slim(FrameSnapshot f) => FrameSnapshot(
   textureVersion: f.textureVersion,
   textures: f.textures,
   cursorSets: f.cursorSets,
-  ui: f.ui,
+  extensions: f.extensions,
 );

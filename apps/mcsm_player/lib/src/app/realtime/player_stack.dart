@@ -62,12 +62,18 @@ extension _PlayerStack on _PlayerAppState {
                   // scene.
                   child: CustomPaint(
                     foregroundPainter: _CursorPainter(s, _screen),
-                    child: UiLayer(
-                      ui: s.view.shownUi,
-                      kit: s.uiKit,
-                      screenOf: _screen,
-                      post: (e) => s.sim.post(UiOp(e)),
-                      linearBlend: s.linearUiBlend,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        for (final (id, ui) in s.view.shownUis)
+                          UiLayer(
+                            ui: ui,
+                            kit: s.uiKit,
+                            screenOf: _screen,
+                            post: (e) => s.sim.post(ExtensionOp(id, e)),
+                            linearBlend: s.linearUiBlend,
+                          ),
+                      ],
                     ),
                   ),
                 ),

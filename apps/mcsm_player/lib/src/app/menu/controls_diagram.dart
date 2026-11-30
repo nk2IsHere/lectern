@@ -4,6 +4,7 @@
 // the keyboard and mouse or for a controller by the input device.
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:mcsm_ui_mod_screens/mcsm_ui_mod_screens.dart' show menuScreen;
 import 'package:prismarine_ui/prismarine_ui.dart' show UiReplica;
 
 import '../launch/args.dart' show InputKind;

@@ -5,6 +5,7 @@ packages/mcsm_game/lib/src/session/session_frame.dart#GameSessionFrame.tick  the
 packages/mcsm_game/lib/src/sim/extractor.dart#FrameExtractor.extract  the sim isolate, after the tick
 packages/mcsm_game/lib/src/sim/extractor.dart#FrameExtractor.extractDraw  the sim isolate, after the tick
 packages/mcsm_game/lib/src/api/*.dart  the game's Lua scripts, through the API table
+mods/ui/packages/mcsm_ui_mod/lib/src/prism_ui.dart  the UI mod's Lua, through the PrismUI table
 packages/mcsm_look/lib/src/render/builder/frame_builder.dart#FrameBuilder.build  the build isolate, once a plan
 packages/mcsm_look/lib/src/render/builder/effect_passes.dart#EffectPasses.build  the build isolate, once an S2 plan
 packages/mcsm_look/lib/src/render/builder/effect_passes.dart#EffectPasses.advanceParticles  the build isolate

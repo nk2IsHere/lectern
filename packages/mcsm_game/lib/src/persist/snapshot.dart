@@ -16,6 +16,7 @@ import '../api/combat.dart';
 import '../api/dialog.dart' show DlgWait;
 import '../api/idle.dart' show IdleSlotRef;
 import '../api/saveload.dart' show SaveGame, SavedLocation;
+import '../ext/session_extensions.dart';
 import '../input/input.dart';
 import '../input/pad.dart';
 import '../lua/containers.dart';
@@ -26,7 +27,6 @@ import '../scenes/resource_sets.dart';
 import '../scenes/scenes.dart';
 import '../session/session.dart';
 import '../session/session_flow_host.dart';
-import '../ui/prism_ui_state.dart';
 import '../ui/style.dart';
 import '../ui/subtitles.dart';
 import '../ui/text2.dart';
@@ -55,9 +55,13 @@ const realTimeLogLines = EventLog.realTimeTypes;
   return (log.base + log.lines.length, kept);
 }
 
-/// The header flag of a snapshot taken with a UI mod: its UI state follows
-/// the known objects of a session without one.
-const _uiFlag = 4;
+/// The header flag of a snapshot with a UI mod's state in the format before
+/// extensions. This build refuses it.
+const _oldUiFlag = 4;
+
+/// The header flag of a snapshot taken with extensions. The header lists
+/// them. Their sections follow the known objects of a session without them.
+const _extensionsFlag = 8;
 
 /// The format version of a snapshot body.
 const gameSnapshotVersion = 15;
@@ -80,7 +84,7 @@ SnapRegistry gameSnapRegistry({void Function(SnapRegistry reg)? extra}) {
   registerFlowSnap(reg);
   registerFlowHostSnap(reg);
   registerStyleSnap(reg);
-  registerPrismUiSnap(reg);
+  registerExtensionSnap(reg);
   _registerGame(reg);
   // A scene set's value that is its manifest entry's own (the same object
   // as the entry's json holds): named by the entry and key.
@@ -141,7 +145,7 @@ List<Object> _known(GameSession g, List<Object> extras) => [
   g.rng,
   g.engineRng,
   g.controls.padPoll,
-  if (g.prismUi case final ui?) ...[ui, ui.model],
+  ...g.extensions.snapObjects,
   ...extras,
 ];
 
@@ -230,8 +234,9 @@ extension GameSessionSnapshots on GameSession {
     final current = _luaState(lua);
     w
       ..uint(gameSnapshotVersion)
-      ..int_(current.flags | (prismUi != null ? _uiFlag : 0))
-      ..int_(_bootSignature(current.boot));
+      ..int_(current.flags | (extensions.isEmpty ? 0 : _extensionsFlag));
+    if (!extensions.isEmpty) extensions.writeHeader(w);
+    w.int_(_bootSignature(current.boot));
     final known = _known(this, extras);
     for (final o in known) {
       w.known(o);
@@ -297,12 +302,19 @@ extension GameSessionSnapshots on GameSession {
       );
     }
     final flags = r.int_();
-    if ((flags & _uiFlag != 0) != (prismUi != null)) {
+    if (flags & _oldUiFlag != 0) {
       throw SnapError(
-        flags & _uiFlag != 0
-            ? 'the snapshot holds the UI mod, which this game folder lacks'
-            : 'the snapshot was taken without the UI mod, which this game '
-                  'folder has',
+        'the snapshot holds a UI mod in the format before extensions: '
+        'take it again with this build',
+      );
+    }
+    if (flags & _extensionsFlag != 0) {
+      extensions.checkHeader(r);
+    } else if (!extensions.isEmpty) {
+      throw SnapError(
+        'the snapshot was taken without the extensions '
+        '${extensions.extensions.map((e) => e.id).join(', ')}, which this '
+        'game folder has',
       );
     }
     lua = _luaFor(this, flags);

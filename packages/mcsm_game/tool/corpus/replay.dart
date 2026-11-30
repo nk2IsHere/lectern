@@ -175,9 +175,9 @@ Future<int> replayMain(List<String> args) async {
     final dt = replay.beforeTick(g);
     if (dt == null) break;
     g.tick(dt);
-    // A UI mod's bindings are read after each tick, as the player reads
-    // them for each frame it extracts.
-    g.prismUi?.update(g);
+    // The extensions read the game after each tick, as the player has
+    // them read for each frame it extracts.
+    g.extensions.afterTick(g);
     n++;
     if (audio != null) {
       bridge ??= makeBridge();

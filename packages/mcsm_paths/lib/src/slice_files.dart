@@ -44,6 +44,10 @@ final class SliceOverlays {
   /// The file in an overlay's folder that describes it.
   static const metadataFile = 'metadata.yml';
 
+  /// The folder of a mod that holds its Dart packages, which are not files
+  /// of the game.
+  static const modPackages = 'packages';
+
   /// Whether the overlay [dir] has a boot of its own.
   static bool playable(String dir) => File('$dir/manifest.json').existsSync();
 
@@ -82,8 +86,8 @@ final class SliceOverlays {
     final onTop = <(int, String, String)>[];
     // A mod's folders with the name of an overlay of the game folder or of
     // one of its dependencies apply to that overlay alone. The mod's own
-    // layer does not read them.
-    final lower = {for (final n in names) n.toLowerCase()};
+    // layer does not read them, nor its Dart packages.
+    final lower = {modPackages, for (final n in names) n.toLowerCase()};
     for (final (name, dir) in _candidates(game)) {
       lower.add(name.toLowerCase());
       if (names.contains(name) || playable(dir)) continue;

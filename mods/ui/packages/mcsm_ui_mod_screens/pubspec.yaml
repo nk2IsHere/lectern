@@ -1,0 +1,24 @@
+name: mcsm_ui_mod_screens
+description: "The UI mod's screens: the dialog, the reticle, the notifications, the HUD, the menus, the play screens and the presentation scenes, drawn from the UI model that the mod fills with the theme kit of mcsm_ui."
+publish_to: none
+environment:
+  sdk: ^3.10.0
+dependencies:
+  flutter:
+    sdk: flutter
+  mcsm_look:
+    path: ../../../../packages/mcsm_look
+  mcsm_paths:
+    path: ../../../../packages/mcsm_paths
+  mcsm_ui:
+    path: ../../../../packages/mcsm_ui
+  prismarine_ui:
+    git:
+      url: https://prismarine.invalid/prismarine.git
+      path: packages/prismarine_ui
+      ref: 67c0d06775ce31a887a3397875b8604b0833ce67
+  vector_math: ^2.1.4
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

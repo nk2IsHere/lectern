@@ -1,7 +1,7 @@
 # The settings of prismarine's lints for this repository. tools/lint/lint.dart
 # runs the lints of the pinned prismarine checkout with this file. Paths are
 # relative to the repository root.
-code_roots: [packages/, apps/, tools/]
+code_roots: [packages/, apps/, tools/, mods/ui/packages/]
 vendored_files:
   # The engine GLSL of S1's programs, flutter_scene 0.24.3's files (shaders/scene/LICENSE).
   - packages/mcsm_look_scene/shaders/scene/depth_bias.glsl

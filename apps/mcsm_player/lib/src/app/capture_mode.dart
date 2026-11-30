@@ -79,7 +79,7 @@ Future<void> runCapture(
           : await s.renderer!.finish(dt);
       // The screens over the picture show its frame's UI model, as in real
       // time (RenderHost.paint).
-      s.view.showUiOf(s.renderer!.doneFrame);
+      s.view.showFrame(s.renderer!.doneFrame);
       final image = await frames.compose(shot, screen());
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();

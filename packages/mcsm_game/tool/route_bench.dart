@@ -8,6 +8,7 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'src/build_mods.dart';
 
 const _usage = r'''
 Headless route bench: replays a recorded route (`route.jsonl`, a
@@ -138,6 +139,7 @@ String _states(Map<String, AgentState> states) {
 }
 
 Future<void> main(List<String> args) async {
+  registerBuildMods();
   if (args.contains('--help') || args.contains('-h')) {
     stdout.write(_usage);
     exit(0);

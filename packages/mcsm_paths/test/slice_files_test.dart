@@ -119,6 +119,7 @@ void main() {
       write('repo/mods/ui/fonts/f.json', 'mod f');
       write('repo/mods/ui/s1/scripts/Menu.lua', 'mod menu');
       write('repo/mods/ui/s2/scripts/Other.lua', 's2 only');
+      write('repo/mods/ui/packages/mod/lib/mod.dart', 'code');
       write('game/ui.yml', 'path: mods/ui\n');
       write('game/gone.yml', 'path: mods/gone\n');
       final saved = SliceOverlays.repo;
@@ -146,6 +147,7 @@ void main() {
       expect(slicePaths(ep101), contains('scripts/Menu.lua'));
       expect(slicePaths(ep101), isNot(contains('s1/scripts/Menu.lua')));
       expect(slicePaths(ep101), isNot(contains('s2/scripts/Other.lua')));
+      expect(slicePaths(ep101), isNot(contains('packages/mod/lib/mod.dart')));
     });
 
     test('a pointer turned off adds nothing', () {
