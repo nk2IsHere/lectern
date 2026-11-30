@@ -25,8 +25,16 @@ export 'src/play/scene_screen.dart';
 export 'src/play/ui_mesh.dart';
 
 /// Registers the UI mod's screens, their textures and their assets' reads
-/// with the UI layer in this isolate.
-void registerUiModScreens() => UiScreens.register(
+/// with the UI layer in this isolate, and the screens' pointer maps.
+void registerUiModScreens() {
+  UiPointerMaps.register({
+    'dialog': dialogPointerMap,
+    'dialogBox': dialogBoxPointerMap,
+  });
+  _registerScreens();
+}
+
+void _registerScreens() => UiScreens.register(
   {
     // By the priority of the scenes they draw: the presentation scenes below
     // the rest, ui_main 20, ui_subtitle 70, ui_menuPause 100, ui_overlay 150,

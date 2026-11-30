@@ -8,6 +8,7 @@ local kScreen = "dialogBox"
 
 PrismUI.Replace("ui_dialogBox.scene")
 PrismUI.Open(kScreen)
+PrismUI.Set(kScreen, "scene", "season", "s1")
 
 for _, agent in ipairs({
   "ui_dialogBox_overlay",

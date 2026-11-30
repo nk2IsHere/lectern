@@ -108,7 +108,26 @@ extension _PlayerInput on _PlayerAppState {
     }
     if (!_travel.sample() || _outside || _size == Size.zero) return;
     final c = _travel.cursor(_travelArea(), _pixelRatio);
-    if (c != null) widget.session.sim.post(HostCursorOp(c.$1, c.$2));
+    if (c == null) return;
+    final (x, y) = _toGame(c);
+    widget.session.sim.post(HostCursorOp(x, y));
+  }
+
+  /// The cursor [c] as the game receives it under the UI's screens
+  /// ([UiPointerMaps]): a screen that draws a control away from its hidden
+  /// agent moves the cursor into that agent. The player draws the cursor at
+  /// [c].
+  (double, double) _toGame((double, double) c) {
+    final s = widget.session;
+    if (UiPointerMaps.maps.isEmpty || _size == Size.zero) return c;
+    final q = UiPointerMaps.map(
+      s.view.shownUis,
+      _screen(_size).size,
+      Offset(c.$1, c.$2),
+    );
+    final moved = q.dx != c.$1 || q.dy != c.$2;
+    s.uiCursor = moved ? (x: c.$1, y: c.$2) : null;
+    return moved ? (q.dx, q.dy) : c;
   }
 
   /// After a frame the game stepped, before its cursor moves are applied:
@@ -224,8 +243,9 @@ extension _PlayerInput on _PlayerAppState {
       // pointer, as the exe's warped pointer would be.
       _travel.free();
     }
-    final c = _travel.cursor(_travelArea(), _pixelRatio);
-    if (c == null) return null;
+    final t = _travel.cursor(_travelArea(), _pixelRatio);
+    if (t == null) return null;
+    final c = _toGame(t);
     widget.session.sim.post(HostCursorOp(c.$1, c.$2));
     return c;
   }

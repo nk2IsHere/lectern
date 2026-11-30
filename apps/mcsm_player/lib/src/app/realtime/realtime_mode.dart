@@ -27,7 +27,7 @@ import 'package:mcsm_game/mcsm_game.dart'
         WindowOp;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
-import 'package:mcsm_ui/mcsm_ui.dart' show UiLayer;
+import 'package:mcsm_ui/mcsm_ui.dart' show UiLayer, UiPointerMaps;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_pad/prismarine_pad.dart' show HostPads, PadDevice;

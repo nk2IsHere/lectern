@@ -112,6 +112,9 @@ Future<UiKit> _kit(WidgetTester tester) async {
   ))!;
 }
 
+Finder _uiText(String text) =>
+    find.byWidgetPredicate((w) => w is UiText && w.text == text);
+
 Widget _layer(UiReplica ui, UiKit kit) => UiLayer(
   ui: ui,
   kit: ValueNotifier(kit),
@@ -154,6 +157,67 @@ void main() {
     await tester.pump();
     expect(find.byType(UiText), findsNWidgets(3));
     expect(find.byType(UiSliceBox), findsNWidgets(3));
+  });
+
+  testWidgets("S1's choices draw at S2's places and the cursor follows", (
+    tester,
+  ) async {
+    final model = UiModel()..open('dialog');
+    model.set('dialog', 'scene', 'season', 's1');
+    // S1's list of rows in the middle of the screen [LOCAL ep101-A, 136 s].
+    for (var i = 0; i < 4; i++) {
+      final y = -2.3 - 0.4 * i;
+      _item(model, 'dialog', 'ui_dialog_mouse${i + 1}', {
+        'visible': true,
+        'alpha': 1,
+        'x': 0,
+        'y': y,
+        'bx': 0,
+        'by': y,
+        'w': 4,
+        'h': 0.36,
+        'text': 'Choice ${i + 1}',
+      });
+    }
+    final ui = UiReplica()..apply(model.takeDelta()!);
+    await shoot(tester, UiKit.empty(), 's1_choices', _layer(ui, UiKit.empty()));
+    // Button 2 at S2's top right: x 2.53 and y -2.46 UI units.
+    final b2 = tester.getCenter(_uiText('Choice 2'));
+    expect(b2.dx, closeTo(640 + 2.53 * 720 / 10.795, 2));
+    expect(b2.dy, closeTo(360 + 2.46 * 720 / 10.795, 4));
+    // A cursor on the drawn button 2 goes into the hidden row 2.
+    const view = Size(1280, 720);
+    final p = UiPointerMaps.map(
+      [('ui', ui)],
+      view,
+      Offset(b2.dx / view.width, b2.dy / view.height),
+    );
+    expect(p.dx, closeTo(0.5, 0.01));
+    expect(p.dy, closeTo(0.5 + 2.7 / 10.795, 0.01));
+  });
+
+  testWidgets("S1's verb draws as S2's verb with its preset's icon", (
+    tester,
+  ) async {
+    final model = UiModel()..open('reticle');
+    model
+      ..set('reticle', 'scene', 'season', 's1')
+      ..set('reticle', 'verbs', 'ui_reticle_icon1', 'Open');
+    _item(model, 'reticle', 'ui_reticle_icon1', {
+      'visible': true,
+      'alpha': 1,
+      'x': -2.0,
+      'y': 0.5,
+      'roll': 180,
+      'text': 'Open',
+      'font': 'pexico_small.font',
+      'mesh': 'ui_reticle_verbBacking.d3dmesh',
+    });
+    final ui = UiReplica()..apply(model.takeDelta()!);
+    await shoot(tester, UiKit.empty(), 's1_verb', _layer(ui, UiKit.empty()));
+    // The text ends left of the button, along the pill that runs left.
+    final r = tester.getRect(_uiText('Open'));
+    expect(r.right, lessThan(640 - 2.0 * 720 / 10.795));
   });
 
   testWidgets('a subtitle shows the revealed part of its line', (tester) async {

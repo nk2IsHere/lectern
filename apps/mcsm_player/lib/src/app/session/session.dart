@@ -730,7 +730,7 @@ class Session {
       paintCursor(
         canvas,
         rect,
-        view.cursor,
+        uiCursor ?? view.cursor,
         look,
         image,
         // A capture's canvas is the frame's pixels, which the renderer's
@@ -754,6 +754,10 @@ class Session {
 
   /// Draw the session cursor (real time; the OS pointer is hidden).
   bool showCursor = false;
+
+  /// The cursor that the player draws where a screen's pointer map gave
+  /// the game another one (`UiPointerMaps`), null while both are the same.
+  ({double x, double y})? uiCursor;
 
   /// Presents the frame applied last (the renderer draws it from the
   /// replica) and returns the camera it is drawn with (null before any

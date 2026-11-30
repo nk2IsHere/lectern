@@ -9,6 +9,7 @@ local kScreen = "dialog"
 
 PrismUI.Replace("ui_dialog.scene")
 PrismUI.Open(kScreen)
+PrismUI.Set(kScreen, "scene", "season", "s1")
 
 for i = 1, 4 do
   PrismUI.Bind(kScreen, "ui_dialog_mouse" .. i, "", "agent", "ui_dialog_mouse" .. i)

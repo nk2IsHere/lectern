@@ -1,13 +1,15 @@
 // The dialog choices of both seasons in S2's look, drawn from the hidden
 // ui_dialog scene. The game's own DialogChoices.lua (S2) and GameDialog.lua
 // (S1) set the choices' texts, show and hide the button sets, fade them and
-// play the timer. The screen draws what the scene shows. The cursor's
-// clicks and the keys reach the game as before and hit the hidden buttons,
-// which are where the screen draws them.
+// play the timer. The screen draws what the scene shows, S1's buttons and
+// timer at S2's places (look_places.dart). The cursor's clicks and the keys
+// reach the game as before and hit the hidden buttons: S2's are where the
+// screen draws them, and the pointer map moves the cursor into S1's.
 import 'package:flutter/widgets.dart';
 
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'bound_parts.dart';
+import 'look_places.dart';
 
 /// S2's dialog pieces, each the region of its texture that its mesh maps
 /// [LOCAL S2 meshes ui_dialog_mouse, ui_dialog_timer].
@@ -47,28 +49,58 @@ abstract final class DialogPieces {
   ];
 }
 
+/// The mouse buttons of the dialog in their order.
+const _buttons = [
+  'ui_dialog_mouse1',
+  'ui_dialog_mouse2',
+  'ui_dialog_mouse3',
+  'ui_dialog_mouse4',
+];
+
+/// The pointer map of the screen `dialog`: S1's buttons draw at S2's
+/// places.
+final dialogPointerMap = lookPointerMap(_buttons, lookChoices);
+
 /// The widget of the screen `dialog`.
 Widget dialogScreen(UiScreenContext c) {
   final children = <Widget>[];
-  for (var i = 1; i <= 4; i++) {
-    final b = BoundAgent(c, 'ui_dialog_mouse$i');
+  final s1 = inLookPlaces(c);
+  for (var i = 0; i < _buttons.length; i++) {
+    final b = BoundAgent(c, _buttons[i]);
     if (!b.shown) continue;
     final selected =
         b.rollover || (b.texture?.toLowerCase().endsWith('selected') ?? false);
+    final over = DialogPieces.buttonOverBox;
     children
       ..add(
         Positioned.fromRect(
-          rect: b.box(
-            sx: DialogPieces.buttonOverBox.width,
-            sy: DialogPieces.buttonOverBox.height,
-          ),
+          rect: s1
+              ? lookRect(
+                  c.units,
+                  lookChoices[i],
+                  sx: over.width,
+                  sy: over.height,
+                )
+              : b.box(sx: over.width, sy: over.height),
           child: UiSliceBox(
             selected ? DialogPieces.buttonSelected : DialogPieces.button,
             opacity: b.alpha,
           ),
         ),
       )
-      ..add(boundText(b, maxLines: 2));
+      // S2's button text: GameplayBodySmall at 0.95, 4.5 units wide
+      // [LOCAL S2 ui_dialog.scene].
+      ..add(
+        s1
+            ? lookTextIn(
+                b,
+                lookRect(c.units, lookChoices[i]),
+                font: 'GameplayBodySmall',
+                scale: 0.95,
+                width: 4.5,
+              )
+            : boundText(b, maxLines: 2),
+      );
   }
   final center = BoundAgent(c, 'ui_dialog_controllerCenter');
   if (center.shown) {
@@ -107,10 +139,10 @@ Iterable<Widget> _timer(UiScreenContext c) sync* {
     0.0,
     1.0,
   );
-  final rect = back.box(
-    sx: DialogPieces.timerOverBox.width,
-    sy: DialogPieces.timerOverBox.height,
-  );
+  final over = DialogPieces.timerOverBox;
+  final rect = inLookPlaces(c)
+      ? lookRect(c.units, lookTimer, sx: over.width, sy: over.height)
+      : back.box(sx: over.width, sy: over.height);
   yield Positioned.fromRect(
     rect: rect,
     child: UiSliceBox(DialogPieces.timerBack, opacity: back.alpha),
