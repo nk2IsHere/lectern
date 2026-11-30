@@ -271,7 +271,7 @@ OverlayModel overlayOf(GameSession s) {
     if (c.length > 0) timer = (1 - c.time / c.length).clamp(0.0, 1.0);
   }
   final fadeAgent = s.scenes.findAgent('ui_overlay');
-  final fade = fadeAgent != null && shown(fadeAgent)
+  final fade = _kept(s, fadeAgent, replaced)
       ? _colorOf(s.agentProps('ui_overlay').get(_background)?.value)
       : null;
   final paused = s.scenes.findAgent('ui_overlay_textPaused');
@@ -281,6 +281,15 @@ OverlayModel overlayOf(GameSession s) {
     marks: marks,
     timer: timer,
     fade: fade,
-    paused: paused != null && shown(paused) && !paused.scene.hidden,
+    paused: _kept(s, paused, replaced) && !paused!.scene.hidden,
   );
 }
+
+/// Whether [a] is shown by the plain overlay. A scene that a mod's screen
+/// draws in its place ([replaced]) leaves its fade and paused text to that
+/// screen: drawn here too, they cover the frame twice.
+bool _kept(GameSession s, GameAgent? a, Set<String> replaced) =>
+    a != null &&
+    a.alive &&
+    s.propsOf(a).get(_visible)?.value != false &&
+    !replaced.contains(a.scene.nameLower);
