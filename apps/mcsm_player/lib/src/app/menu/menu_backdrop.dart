@@ -6,12 +6,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
-import 'package:prismarine_jobs/prismarine_jobs.dart' show MemoryRoom;
+import 'package:prismarine_jobs/prismarine_jobs.dart' show readMemory;
 
 import '../debug/debug_state.dart';
 import '../launch/args.dart';
 import '../realtime/frame_log.dart';
 import '../realtime/realtime_mode.dart';
+import '../run_trace.dart' show memoryNow;
 import '../session/session.dart';
 import 'game_catalog.dart';
 
@@ -24,25 +25,57 @@ final class MenuBackdrop {
   final VoidCallback onChange;
 
   /// `MCSM_MENU_BACKDROP=on` opens the backdrop whatever the memory,
-  /// `off` keeps the still key art. By default the backdrop opens while the
-  /// machine has memory to spare.
+  /// `off` keeps the still key art. By default the backdrop opens unless
+  /// the memory is critically short ([_short]).
   static final _mode = Platform.environment['MCSM_MENU_BACKDROP'] ?? 'auto';
 
   /// The backdrop's own debug state, apart from the game's.
   final _debug = DebugState();
 
-  /// The check of free memory before a backdrop opens.
-  final _room = MemoryRoom(minFreeMb: 3072);
+  /// The memory the backdrop adds to the player, measured on the Mac
+  /// in swap: its footprint 2.74–2.84 GB half a minute after
+  /// the menu's start against 0.41–0.43 GB with the still key art, of it
+  /// 0.75–0.80 GB of GPU textures and buffers at the menu's show.
+  static const _needMb = 2560;
+
+  /// Why the backdrop stays off now, or null when it may open. A macOS at
+  /// the warning pressure level, as a 16 GB Mac in swap mostly is, still
+  /// opens it. It stays off at the OS's critical level (macOS's critical
+  /// pressure, Windows's low-memory notification) and where the OS gives
+  /// the memory available (Linux, Windows), the room under a cgroup's
+  /// limit or the commit limit, with less than [_needMb] in it. Unreadable
+  /// readings open it.
+  static String? _short() {
+    try {
+      final r = readMemory();
+      if (r.critical) return 'memory critically short ($r)';
+      for (final (what, mb) in [
+        ('available', r.availableMb),
+        ('cgroup room', r.cgroupRoomMb),
+        ('commit room', r.commitRoomMb),
+      ]) {
+        if (mb != null && mb < _needMb) {
+          return '$what $mb MB, under the $_needMb MB it takes ($r)';
+        }
+      }
+    } on Object catch (_) {}
+    return null;
+  }
 
   Session? _session;
   PlayerArgs? _args;
   int? _season;
   int _generation = 0;
   bool _shown = false;
+  bool _opening = false;
   final _clock = Stopwatch();
 
   /// The backdrop's session draws its pictures.
   bool get shown => _shown;
+
+  /// A backdrop is opening, or open without its first picture yet. It is
+  /// set from [open]'s call on, so a caller sees it at once.
+  bool get waiting => _opening || (_session != null && !_shown);
 
   /// Opens the backdrop of [entry]'s season, an episode of it, as [host]
   /// runs, unless that season's backdrop is open or opening. A backdrop of
@@ -50,11 +83,12 @@ final class MenuBackdrop {
   Future<void> open(PlayerArgs host, CatalogEntry entry) async {
     if (_season == entry.season) return;
     if (_mode == 'off') return;
-    if (_mode != 'on' && !_room.deep) {
-      log('menu backdrop: the still key art stays (${_room.why})');
+    if ((_mode == 'on' ? null : _short()) case final why?) {
+      log('menu backdrop: the still key art stays ($why)');
       return;
     }
-    await close();
+    _opening = true;
+    await _close();
     final generation = ++_generation;
     _season = entry.season;
     final args = _args = PlayerArgs.parse([
@@ -92,10 +126,14 @@ final class MenuBackdrop {
       // background.
       s.renderer?.firstFrameFirst = true;
       FrameLog.shared?.note('backdrop session ${_clock.elapsedMilliseconds}');
-      onChange();
     } on Object catch (e) {
       log('menu backdrop: no session ($e); the still key art stays');
       _season = null;
+    } finally {
+      if (generation == _generation) {
+        _opening = false;
+        onChange();
+      }
     }
   }
 
@@ -106,7 +144,12 @@ final class MenuBackdrop {
   }
 
   /// Closes the backdrop's session. The still key art shows again.
-  Future<void> close() async {
+  Future<void> close() {
+    _opening = false;
+    return _close();
+  }
+
+  Future<void> _close() async {
     _generation++;
     final s = _session;
     _session = null;
@@ -135,7 +178,7 @@ final class MenuBackdrop {
         FrameLog.shared?.note('backdrop picture ${_clock.elapsedMilliseconds}');
         log(
           'menu backdrop: first picture '
-          '${_clock.elapsedMilliseconds} ms after its open',
+          '${_clock.elapsedMilliseconds} ms after its open (${memoryNow()})',
         );
         onChange();
       },

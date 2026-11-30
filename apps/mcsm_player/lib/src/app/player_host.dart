@@ -16,6 +16,7 @@ import 'package:mcsm_ui/mcsm_ui.dart'
     show UiKit, UiLoadingScreen, UiPadButtons, UiPadNavigator, UiTheme;
 import 'package:prismarine_pad/prismarine_pad.dart' show HostPads, PadButton;
 
+import 'brightness.dart' show brightnessSet;
 import 'debug/debug_state.dart';
 import 'debug/fast_forward.dart';
 import 'debug/profiling.dart';
@@ -33,6 +34,7 @@ import 'platform/bindings.dart';
 import 'platform/input_map.dart' show padButtonsOf;
 import 'realtime/frame_log.dart';
 import 'realtime/realtime_mode.dart';
+import 'run_trace.dart' show memoryNow;
 import 'session/session.dart';
 
 class PlayerHost extends StatefulWidget {
@@ -63,7 +65,7 @@ class _PlayerHostState extends State<PlayerHost> {
 
   void _readMenuPad() {
     final pads = _pads;
-    if (!_menu || pads == null) return;
+    if (!_menu || pads == null || _covered) return;
     final r = pads.read();
     final (x, y) = r.leftStick;
     _padNav.update(
@@ -87,8 +89,125 @@ class _PlayerHostState extends State<PlayerHost> {
     log: _log,
     onChange: () {
       if (mounted) setState(() {});
+      _checkCover();
     },
   );
+
+  /// S2's loading screen covers the main menu while the menu's kit and its
+  /// live backdrop's first picture get ready, so the menu shows once whole,
+  /// the backdrop already moving. With no backdrop to wait for (off, the
+  /// memory short, the brightness calibration's first page over the menu)
+  /// it lifts as soon as the kit is up; it never stays longer than
+  /// [_coverMost].
+  bool _covered = false;
+  bool _backdropAsked = false;
+  Timer? _coverTimer;
+  final _coverClock = Stopwatch();
+  static const _coverMost = Duration(seconds: 30);
+
+  /// The still key art's fade-out under the cover, which the menu's
+  /// backdrop starts with its first picture.
+  static const _keyArtFade = Duration(milliseconds: 600);
+
+  void _cover() {
+    _covered = true;
+    _coverUp = true;
+    _backdropAsked = false;
+    _coverClock
+      ..reset()
+      ..start();
+    _coverTimer?.cancel();
+    _coverTimer = Timer(_coverMost, () => _uncover('its longest wait'));
+  }
+
+  void _checkCover() {
+    if (!_covered || _kit == null) return;
+    final a = widget.args;
+    // The calibration's page replaces the menu's pages, so the backdrop is
+    // not mounted and draws nothing until it closes.
+    final calibrating = !brightnessSet(a.renderPrefs) && a.menuPress.isEmpty;
+    if (!calibrating && _catalog.isNotEmpty) {
+      if (!_backdropAsked || _backdrop.waiting) return;
+      if (_backdrop.shown) {
+        _coverTimer?.cancel();
+        _coverTimer = Timer(_keyArtFade, () => _uncover('the backdrop'));
+        return;
+      }
+    }
+    _uncover('the menu');
+  }
+
+  void _uncover(String by) {
+    if (!_covered || !mounted) return;
+    _coverTimer?.cancel();
+    _coverTimer = null;
+    FrameLog.shared?.note('menu shown ${_coverClock.elapsedMilliseconds}');
+    final art = by == 'the backdrop' ? 'its live backdrop' : 'the key art';
+    _log(
+      'main menu: shown with $art '
+      '${_coverClock.elapsedMilliseconds} ms after its loading screen '
+      '(${DateTime.now().millisecondsSinceEpoch} ms; lifted by $by; '
+      '${memoryNow()})',
+    );
+    setState(() => _covered = false);
+    // The menu's keys come back to where its pages put them.
+    if (_coverFocus.hasFocus) _menuFocus.requestFocus();
+  }
+
+  /// While the cover shows it holds the keys, so a key pressed on the
+  /// loading screen does not act on the menu under it. A run pressing the
+  /// menu's buttons by script drives the menu under the cover.
+  final _menuFocus = FocusScopeNode(debugLabel: 'main menu');
+  late final _coverFocus = FocusNode(
+    debugLabel: 'main menu cover',
+    onKeyEvent: (_, _) => KeyEventResult.handled,
+  )..addListener(_holdKeys);
+
+  /// Takes the keys after the frame, also back from the menu's pages'
+  /// own autofocus as they mount under the cover.
+  void _holdKeys() {
+    if (!_covered || widget.args.menuPress.isNotEmpty) return;
+    if (_coverFocus.hasFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_covered && mounted && !_coverFocus.hasFocus) {
+        _coverFocus.requestFocus();
+      }
+    });
+  }
+
+  /// The cover stays in the tree to the end of its fade.
+  bool _coverUp = false;
+
+  Widget _coveredMenu() {
+    final kit = _kit;
+    _holdKeys();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        FocusScope(
+          node: _menuFocus,
+          child: IgnorePointer(ignoring: _covered, child: _menuScreen()),
+        ),
+        if (_coverUp)
+          IgnorePointer(
+            ignoring: !_covered,
+            child: Focus(
+              focusNode: _coverFocus,
+              child: AnimatedOpacity(
+                opacity: _covered ? 1 : 0,
+                duration: const Duration(milliseconds: 500),
+                onEnd: () {
+                  if (!_covered && mounted) setState(() => _coverUp = false);
+                },
+                child: kit == null
+                    ? const ColoredBox(color: Colors.black)
+                    : UiTheme(kit: kit, child: const UiLoadingScreen()),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 
   /// The menu's frames in MCSM_FRAME_LOG while no session logs them.
   void _menuTimings(List<ui.FrameTiming> ts) {
@@ -97,6 +216,9 @@ class _PlayerHostState extends State<PlayerHost> {
 
   @override
   void dispose() {
+    _coverTimer?.cancel();
+    _menuFocus.dispose();
+    _coverFocus.dispose();
     unawaited(_backdrop.close());
     SchedulerBinding.instance.removeTimingsCallback(_menuTimings);
     _padTimer?.cancel();
@@ -189,6 +311,7 @@ class _PlayerHostState extends State<PlayerHost> {
     setState(() {
       _menu = true;
       _catalog = readCatalog();
+      _cover();
     });
     _padTimer ??= Timer.periodic(
       const Duration(milliseconds: 16),
@@ -204,10 +327,12 @@ class _PlayerHostState extends State<PlayerHost> {
           if (!mounted) return;
           setState(() => _kit = k.kit);
           _menuAudio = k.audio;
+          _checkCover();
         }),
       );
     } else {
       unawaited(_menuAudio?.resume());
+      _checkCover();
     }
   }
 
@@ -221,6 +346,8 @@ class _PlayerHostState extends State<PlayerHost> {
     unawaited(_menuAudio?.pause());
     _padTimer?.cancel();
     _padTimer = null;
+    _coverTimer?.cancel();
+    _covered = _coverUp = false;
     setState(() => _menu = false);
     // The episode's session takes the backdrop's memory.
     unawaited(_backdrop.close());
@@ -485,6 +612,9 @@ class _PlayerHostState extends State<PlayerHost> {
             if (entry != null && _menu) {
               unawaited(_backdrop.open(widget.args, entry));
             }
+            _backdropAsked = true;
+            // Called from the menu's own build or setup.
+            Future.microtask(_checkCover);
           },
           onStart: _menuStart,
           onExit: () => exit(0),
@@ -521,7 +651,7 @@ class _PlayerHostState extends State<PlayerHost> {
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(useMaterial3: true),
       home: _menu
-          ? _menuScreen()
+          ? _coveredMenu()
           : _launcher
           ? Launcher(
               gameSaves: _gameSaves,

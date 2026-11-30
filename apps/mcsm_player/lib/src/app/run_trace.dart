@@ -269,3 +269,10 @@ GameScene? _shownScene(GameSession g) => switch (firstDrawn3dScene(g.slice, [
   final name? => g.scenes.scene(name),
   null => null,
 };
+
+/// The process's footprint (macOS: swapped and compressed pages and the GPU's
+/// allocations in it) and its Flutter GPU textures and buffers now, in MB,
+/// for a log line.
+String memoryNow() =>
+    'footprint ${(processFootprint() ?? 0) >> 20} MB, '
+    'GPU ${GpuMemory.totalBytes >> 20} MB';
