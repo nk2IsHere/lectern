@@ -214,9 +214,10 @@ MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
 /// on. Null opens it on the first.
 String? _defaultCard(GameMenuState m) => latestSave(m)?.$1.name;
 
-/// The start of the scene slice [e]: its season's seed, else the scene's
-/// own button of the shipped debug menu (`adv_orderHallTreasureRoom201` as
-/// `OrderHallTreasureRoom201.lua`); S2 has no seed script.
+/// Returns the start of the scene slice [e]. A season with a seed script
+/// boots into it. Any other scene starts as its own button of the shipped
+/// debug menu does, `adv_orderHallTreasureRoom201` as
+/// `OrderHallTreasureRoom201.lua`.
 Map<String, Object?> sceneStart(CatalogEntry e) {
   if (GameSeason.byName('s${e.season}').sliceSeedScript != null) {
     return {'kind': 'treehouse'};

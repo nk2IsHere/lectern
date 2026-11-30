@@ -66,7 +66,7 @@ extension GameSessionBoot on GameSession {
     _closed = true;
   }
 
-  /// Whether the session property Menu holds `play`, the game's request
+  /// True when the session property Menu holds `play`, the game's request
   /// that its main menu go on to the next episode.
   bool get _menuPlays =>
       runtime.props.resource('session.prop')?.get(symbolOfLua('Menu'))?.value ==
@@ -175,7 +175,7 @@ extension GameSessionBoot on GameSession {
     if (endAtMainMenu && (script == 'menu_main.lua' || script == 'menu_main')) {
       // Menu_EndEpisode sets the session property Menu to `play` when the
       // next episode is installed, and Menu_Main then opens its episode
-      // select on it [SRC Menu_EndEpisode.lua, Menu_Main.lua]: the slice's
+      // select on it [SRC Menu_EndEpisode.lua, Menu_Main.lua]. The slice's
       // end carries that request as `(play)`.
       final play = _menuPlays;
       sliceEnded ??= play ? '${r.$1} (play)' : r.$1;
