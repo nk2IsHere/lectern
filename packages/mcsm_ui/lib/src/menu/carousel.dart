@@ -98,14 +98,12 @@ abstract final class UiCarouselLayout {
   static const minX = left, maxX = uiReferenceWidth - left;
 }
 
-/// The arrow buttons at the row's ends, their distance from the view's
-/// edges and their size, as high as a card.
-const _arrowInset = 48.0;
-const _arrowSize = Size(88, 167);
-
-/// The row is transparent from the view's edges to this distance and fades
-/// in to the carousel's extents.
-const _rowFade = _arrowInset + 88;
+/// The shades with the arrows at the row's ends, their width and their
+/// top and height in reference pixels.
+const _endWidth = 200.0;
+const _endTop = UiCarouselLayout.cardTop - 60;
+const _endHeight =
+    UiCarouselLayout.labelTop - UiCarouselLayout.cardTop + 60 + 80;
 
 /// `ui_carouselDisplay_mainButton.d3dmesh`, its four states a quarter of
 /// the texture apart, the region of the selected state's frame.
@@ -348,30 +346,12 @@ class UiCarouselState extends State<UiCarousel> {
                     select(index + (e.scrollDelta.dy > 0 ? 1 : -1));
                   }
                 },
-                // The row fades out before the arrow buttons at its ends.
-                child: ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (r) => const LinearGradient(
-                    colors: [
-                      Color(0x00FFFFFF),
-                      Color(0xFFFFFFFF),
-                      Color(0xFFFFFFFF),
-                      Color(0x00FFFFFF),
-                    ],
-                    stops: [
-                      _rowFade / uiReferenceWidth,
-                      UiCarouselLayout.minX / uiReferenceWidth,
-                      UiCarouselLayout.maxX / uiReferenceWidth,
-                      1 - _rowFade / uiReferenceWidth,
-                    ],
-                  ).createShader(r),
-                  child: ClipRect(
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(end: _scroll),
-                      duration: const Duration(milliseconds: 260),
-                      curve: Curves.easeOutCubic,
-                      builder: (context, at, _) => _row(page, px, at),
-                    ),
+                child: ClipRect(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: _scroll),
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, at, _) => _row(page, px, at),
                   ),
                 ),
               ),
@@ -468,20 +448,21 @@ class UiCarouselState extends State<UiCarousel> {
     ],
   );
 
-  /// The arrow button at the row's end on [side], which moves the selection
-  /// a card along while [more] cards are on that side.
+  /// The row's end on [side], whose arrow moves the selection a card along
+  /// while [more] cards are on that side.
   Widget _arrow(int side, bool more) => UiAt(
-    left: side < 0
-        ? _arrowInset
-        : uiReferenceWidth - _arrowInset - _arrowSize.width,
-    top: UiCarouselLayout.cardTop,
-    child: SizedBox.fromSize(
-      size: _arrowSize * UiScale.of(context),
-      child: UiStripArrow(
-        side: side,
-        enabled: more,
-        onPressed: () => select(index + side),
-      ),
+    left: side < 0 ? 0 : uiReferenceWidth - _endWidth,
+    top: _endTop,
+    child: UiStripArrow(
+      side: side,
+      enabled: more,
+      onPressed: () => select(index + side),
+      width: _endWidth,
+      height: _endHeight,
+      chevronY:
+          UiCarouselLayout.cardTop +
+          UiCarouselLayout.cardSize.height / 2 -
+          _endTop,
     ),
   );
 }

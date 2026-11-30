@@ -15,8 +15,8 @@ import 'episode_pages.dart';
 import 'game_catalog.dart';
 
 /// The menu's pictures, loaded with the kit. They are S2's key art of each
-/// episode, the seasons' art, the episode select's, the loading screen's
-/// and the brightness calibration's.
+/// episode, the seasons' art, the episode select's, the loading screen's,
+/// the brightness calibration's and S1's title, the game's logo.
 final menuArt = [
   for (var i = 1; i <= 5; i++) 'ui_carouselDisplay_imageEpisode$i',
   'ui_seasonPass_seasonOneBackground',
@@ -25,10 +25,14 @@ final menuArt = [
   ...episodeArt,
   ...loadingTextures,
   'ui_gamma_image',
+  'ui_menu_title',
 ];
 
 /// The S2 season's overlay in the game folder.
 String seasonTwoDir() => '${gameDir()}/s2';
+
+/// The S1 season's overlay, which holds the textures S2 lacks.
+String seasonOneDir() => '${gameDir()}/s1';
 
 /// Loads the kit from the S2 season and, with [sound], starts the menu's
 /// audio over the first S2 episode's banks, rendered and not heard when
@@ -42,6 +46,7 @@ Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
   final assets = await UiAssets.load(
     seasonTwoDir(),
     textures: [...UiSkin.textures, ...menuArt],
+    fallbacks: [seasonOneDir()],
   );
   final s2 = readCatalog()[2]?.where((e) => e.isEpisode).firstOrNull;
   final audio = s2 == null || !sound

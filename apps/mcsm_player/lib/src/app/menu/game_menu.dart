@@ -466,34 +466,44 @@ class GameMenuState extends State<GameMenu> {
               ),
             ),
           ),
-          // The main page's logos: mcsm's at the top left, where the other
-          // pages have their way back, and at the bottom left prismarine's
-          // chip and the game's makers in one row. The row's marks are
-          // centred on the chip's middle, Telltale's by its letters without
-          // the descender, and spaced evenly.
+          // The main page's logos: the game's at the top left, where the
+          // other pages have their way back, and at the bottom left prismarine's
+          // logo and the game's makers' in one row. The row's marks are
+          // centred on one line, Telltale's by its letters without the
+          // descender, and spaced evenly.
           if (shown == 'main') ...[
+            // The game's own Minecraft: Story Mode logo, the drawn part of
+            // S1's title texture, over the list's left edge.
             const UiAt(
-              left: 48,
-              top: 36,
-              child: _Logo(
-                'linux/runner/resources/app_icon.png',
-                112,
-                112,
-                FilterQuality.none,
+              left: 146,
+              top: 26,
+              child: SizedBox(
+                width: 256,
+                height: 140,
+                child: UiImage(
+                  'ui_menu_title',
+                  region: Rect.fromLTRB(
+                    2 / 512,
+                    117 / 512,
+                    510 / 512,
+                    395 / 512,
+                  ),
+                  fallback: Color(0x00000000),
+                ),
               ),
             ),
             const UiAt(
               left: 56,
-              top: 980,
-              child: _Logo('assets/built_with_prismarine.png', 266, 60),
+              top: 985,
+              child: _Logo('assets/prismarine.png', 251, 50),
             ),
             const UiAt(
-              left: 362,
+              left: 347,
               top: 994,
               child: _Logo('assets/telltale.png', 290, 40),
             ),
             const UiAt(
-              left: 692,
+              left: 677,
               top: 987,
               child: _Logo('assets/mojang.png', 195, 46),
             ),
@@ -546,19 +556,12 @@ class GameMenuState extends State<GameMenu> {
   }
 }
 
-/// A logo of the app's assets, [w] by [h] reference pixels, scaled with
-/// [quality].
+/// A logo of the app's assets, [w] by [h] reference pixels.
 class _Logo extends StatelessWidget {
-  const _Logo(
-    this.asset,
-    this.w,
-    this.h, [
-    this.quality = FilterQuality.medium,
-  ]);
+  const _Logo(this.asset, this.w, this.h);
 
   final String asset;
   final double w, h;
-  final FilterQuality quality;
 
   @override
   Widget build(BuildContext context) {
@@ -568,7 +571,8 @@ class _Logo extends StatelessWidget {
         asset,
         width: w * px,
         height: h * px,
-        filterQuality: quality,
+        // The logos are pictures of a higher resolution than drawn.
+        filterQuality: FilterQuality.medium,
         fit: BoxFit.contain,
       ),
     );

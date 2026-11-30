@@ -10,7 +10,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_player/src/app/platform/bindings.dart';
 import 'package:mcsm_player/src/app/brightness.dart';
 import 'package:mcsm_player/src/app/launch/args.dart' show InputDevice;
 import 'package:mcsm_player/src/app/menu/game_catalog.dart';
@@ -19,6 +18,7 @@ import 'package:mcsm_player/src/app/menu/menu_kit.dart';
 import 'package:mcsm_player/src/app/menu/menu_pages.dart';
 import 'package:mcsm_player/src/app/menu/menu_service.dart';
 import 'package:mcsm_player/src/app/menu/settings_tabs.dart';
+import 'package:mcsm_player/src/app/platform/bindings.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_ui/prismarine_ui.dart' show UiReplica;
 
@@ -95,6 +95,7 @@ void main() {
         await UiAssets.load(
           seasonTwoDir(),
           textures: [...UiSkin.textures, ...menuArt],
+          fallbacks: [seasonOneDir()],
         ),
       ),
     ))!;
