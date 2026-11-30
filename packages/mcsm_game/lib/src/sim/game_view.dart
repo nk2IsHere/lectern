@@ -42,9 +42,11 @@ class GameView {
   /// [ui]'s deltas that [shownUi] has not applied, with their frames.
   final _uiQueue = ListQueue<(int, Uint8List)>();
 
-  /// The deltas [shownUi] holds back at most, for a renderer that paints
-  /// nothing.
-  static const _uiLag = 16;
+  /// The deltas [shownUi] holds back at most, and the frames it lags at
+  /// most, for a renderer that paints nothing new: while Ep201's pause menu
+  /// shows, no new picture is painted, and the screens kept the model of 16
+  /// deltas back (the menu's selection did not draw).
+  static const _uiLag = 16, _uiLagFrames = 8;
 
   /// Brings [shownUi] to the frame [frame], whose picture is painted now.
   void showUiOf(int frame) {
@@ -224,6 +226,9 @@ class GameView {
       while (_uiQueue.length > _uiLag) {
         shownUi.apply(_uiQueue.removeFirst().$2);
       }
+    }
+    while (_uiQueue.isNotEmpty && _uiQueue.first.$1 <= f.frame - _uiLagFrames) {
+      shownUi.apply(_uiQueue.removeFirst().$2);
     }
     for (final (name, json) in f.runtimeEntries) {
       slice.addRuntimeAgent(name, json);
