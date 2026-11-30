@@ -39,9 +39,13 @@ class CinRig {
     this.fill,
     this.rim, {
     this.stamp,
+    this.name,
     double? envIntensity,
   }) : _envIntensity = envIntensity;
   final KeyValue keys;
+
+  /// The rig agent's name, when known.
+  final String? name;
   final CinLight? key, fill, rim;
 
   /// What the rig's and its lights' keys are as of (their property sets

@@ -330,6 +330,12 @@ Map<String, (TextureRef, SamplerState?)> _textures(
   List<List<int>> records,
 ) {
   final out = <String, (TextureRef, SamplerState?)>{...meshEngineTextures(f)};
+  // The frame's first rig's map in the rig shadow's place, as the meshes
+  // outside a drawn rig bind it.
+  final rig = f.cinShadow, zeros = out[_rigShadow];
+  if (rig != null && zeros != null) {
+    out[_rigShadow] = _rigShadows[rig] ??= _rigShadowOf(rig, zeros.$2);
+  }
   // Without the meshes' mark for a texture left unbound on purpose.
   if (identical(out[_cascades]?.$1, textureNotRead.$1)) out.remove(_cascades);
   if (e.sprite?.texture case final png?) {
@@ -378,3 +384,12 @@ const _pointClamp = SamplerState(
   address: ['clamp', 'clamp', 'clamp'],
   maxLod: maxLod,
 );
+
+const _rigShadow = 'Sampler_sEVSMShadow1';
+
+/// The rig shadow entry of each rig's map, made once.
+final _rigShadows = Expando<(TextureRef, SamplerState?)>('particle rig shadow');
+
+// alloc-cold: once per rig slot's map.
+(TextureRef, SamplerState?) _rigShadowOf(TextureRef rig, SamplerState? s) =>
+    (rig, s);

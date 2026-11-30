@@ -85,7 +85,7 @@ DrawPlan? meshDrawPlan(
     return null;
   }
   final engine = meshEngineTextures(f);
-  final cin = f.cinShadows[d.agent.name];
+  final cin = _rigShadow(f, d, pass);
   // The material's textures are the same in every pass and frame while the
   // agent's keys hold; an agent's texture swaps change them in between, so
   // a kept draw compares them.
@@ -178,6 +178,33 @@ DrawPlan? meshDrawPlan(
   return made;
 }
 
+/// The rig shadow that [d]'s draw in [pass] binds (Sampler_sEVSMShadow1).
+/// It is its rig's map this frame. A program that reads one without its rig
+/// drawn binds the frame's first rig's map. Null leaves the engine
+/// textures' zeros.
+TextureRef? _rigShadow(BuildFrame f, MeshDraw d, ProgramPass pass) {
+  if (f.cinShadows[d.agent.name] case final own?) return own;
+  final first = f.cinShadow;
+  if (first == null) return null;
+  final reads = _readsRigShadow[pass] ??= _reads(f, pass);
+  return reads ? first : null;
+}
+
+// alloc-cold: once per program pass.
+bool _reads(BuildFrame f, ProgramPass pass) {
+  for (final id in [pass.vertex, pass.pixel]) {
+    final shader = id == null ? null : f.index.shaders[id];
+    if (shader == null) continue;
+    for (final (name, _) in textureBindings(shader)) {
+      if (name == 'Sampler_sEVSMShadow1') return true;
+    }
+  }
+  return false;
+}
+
+/// [_rigShadow]'s answer by program pass.
+final _readsRigShadow = Expando<bool>('reads the rig shadow');
+
 /// [meshDrawPlan]'s draw made anew (no kept draw holds): apart, so the
 /// kept draws' path makes none of its closures.
 DrawPlan _newMeshDrawPlan(
@@ -226,10 +253,15 @@ DrawPlan _newMeshDrawPlan(
         'BufferScene' => f.scene,
         // An agent that moves binds it by role, so its kept draws stay kept
         // (a role, once taken, stays: its bytes are the block either way).
-        'BufferObject' when keep != null && _objectMoved(f, d) => () {
-          roles |= _objectRole;
-          return _objectRoleOf(f, d);
-        }(),
+        // An agent not drawn before takes the role too, as its next frame
+        // gives the block its last world.
+        'BufferObject'
+            when keep != null &&
+                (f.memory.lastWorld(d.agent) == null || _objectMoved(f, d)) =>
+          () {
+            roles |= _objectRole;
+            return _objectRoleOf(f, d);
+          }(),
         'BufferObject' => () {
           final b = drawObjectBlock(f, d);
           objectVersion = drawObjectVersion(f, d);

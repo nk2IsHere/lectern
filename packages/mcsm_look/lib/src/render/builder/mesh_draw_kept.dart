@@ -335,6 +335,7 @@ final class _AgentFrame {
     this.lightBits,
     this.rig,
     this.cin,
+    this.firstRig,
     this.engine,
     this.hbao,
     this.width,
@@ -347,6 +348,10 @@ final class _AgentFrame {
   final int lightBits;
   final bool rig;
   final TextureRef? cin;
+
+  /// The frame's first rig's map, which a draw outside a drawn rig may bind
+  /// in its rig's place (meshDrawPlan's rig shadow).
+  final TextureRef? firstRig;
   final Map<String, (TextureRef, SamplerState?)> engine;
   final bool hbao;
   final int width, height;
@@ -367,6 +372,7 @@ _AgentFrame _agentFrame(BuildFrame f, MeshDraw d) {
   final last = f.memory.lastWorld(d.agent);
   final bits = drawLightBits(f, d.group, rig: d.cinRig);
   final cin = f.cinShadows[d.agent.name];
+  final firstRig = f.cinShadow;
   final engine = meshEngineTextures(f);
   final hbao = hbaoOn(f);
   final w = f.context.width, h = f.context.height;
@@ -385,6 +391,7 @@ _AgentFrame _agentFrame(BuildFrame f, MeshDraw d) {
           prev.lightBits == bits &&
           prev.rig == (d.cinRig != null) &&
           identical(prev.cin, cin) &&
+          identical(prev.firstRig, firstRig) &&
           identical(prev.engine, engine) &&
           prev.hbao == hbao &&
           prev.width == w &&
@@ -398,6 +405,7 @@ _AgentFrame _agentFrame(BuildFrame f, MeshDraw d) {
           bits,
           d.cinRig != null,
           cin,
+          firstRig,
           engine,
           hbao,
           w,

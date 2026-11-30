@@ -48,21 +48,18 @@ SamplerState textureSampler(int state, {int anisotropy = 16}) {
 Map<String, (TextureRef, SamplerState?)> meshEngineTextures(BuildFrame f) {
   final had = f.engineTextures as _EngineTextures?;
   if (had != null &&
-      identical(had.cin, f.cinShadow) &&
       identical(had.depth, f.lightDepthParameters) &&
       identical(had.cascades, f.shadowCascades)) {
     return had.map;
   }
   final m =
       (_engineMaps[f.memory] ??= {})[(
-        f.cinShadow,
         f.lightDepthParameters,
         f.shadowCascades,
       )] ??= _engineTextures(
         f,
       );
   f.engineTextures = _EngineTextures(
-    f.cinShadow,
     f.lightDepthParameters,
     f.shadowCascades,
     m,
@@ -72,17 +69,14 @@ Map<String, (TextureRef, SamplerState?)> meshEngineTextures(BuildFrame f) {
 
 /// The frame's engine textures with the handed-over textures they hold.
 final class _EngineTextures {
-  _EngineTextures(this.cin, this.depth, this.cascades, this.map);
-  final TextureRef? cin, depth, cascades;
+  _EngineTextures(this.depth, this.cascades, this.map);
+  final TextureRef? depth, cascades;
   final Map<String, (TextureRef, SamplerState?)> map;
 }
 
 final _engineMaps =
     Expando<
-      Map<
-        (TextureRef?, TextureRef?, TextureRef?),
-        Map<String, (TextureRef, SamplerState?)>
-      >
+      Map<(TextureRef?, TextureRef?), Map<String, (TextureRef, SamplerState?)>>
     >('s2 engine textures by input');
 
 /// The gobo array's and the line depth's stand-in texels, one object each
@@ -150,14 +144,15 @@ Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
     ),
   ),
   'Sampler_HBAO': (const TargetTexture(TargetNames.hbao), null),
-  // A frame where no rig draws its self-shadow still draws programs that
-  // name the texture (BeaconTown's crowd beyond `CinRig - Shadow Max
-  // Distance`): every pixel of such a rig is past the fade's end, where
-  // cinShadow gives the sample no weight (mesh.glsl), so what is bound
-  // does not reach the picture; zeros, as an unbound Direct3D 11 view
-  // reads. [formats/s2/lighting.md "Cinematic rig shadows"] [INF]
+  // A draw of a program that names the texture outside a drawn rig binds
+  // the frame's first rig's map in its place (meshDrawPlan, particles), as
+  // BeaconTown's crowd beyond `CinRig - Shadow Max Distance` does. Every
+  // pixel of such a rig is past the fade's end, where cinShadow gives the
+  // sample no weight (mesh.glsl), so what is bound does not reach the
+  // picture. These zeros go when no rig draws, as an unbound Direct3D 11
+  // view reads. [formats/s2/lighting.md "Cinematic rig shadows"] [INF]
   'Sampler_sEVSMShadow1': (
-    f.cinShadow ?? _noRigShadow,
+    _noRigShadow,
     const SamplerState(
       address: ['clamp', 'clamp', 'clamp'],
       anisotropy: 16,

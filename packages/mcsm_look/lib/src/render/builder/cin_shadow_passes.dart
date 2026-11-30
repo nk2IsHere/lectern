@@ -54,11 +54,15 @@ void addCinShadows(BuildFrame f) {
     }
     list.add(d);
   }
-  var k = 0;
+  final taken = _taken..clear();
+  _rigFrame++;
   for (final rig in rigs.keys) {
     final draws = rigs[rig]!;
+    final k = _slotOf(rig, taken);
     final slot = _slotAt(k);
     if (!_rigView(f, rig, draws, slot)) continue;
+    taken.add(k);
+    _keepSlot(rig, k);
     // The members' shadow texture and rows, before any draw of theirs is
     // planned: a draw's kept state takes the agent's rig shadow when the
     // agent is first asked for in a frame, which is in this rig's own pass.
@@ -76,9 +80,56 @@ void addCinShadows(BuildFrame f) {
       f.cinShadows[name] = slot.texture;
     }
     _rigPasses(f, rig, draws, slot);
-    k++;
   }
 }
+
+/// The slot of [rig] this frame: the one it had while no other rig took it,
+/// so its members' draws read the same texture from frame to frame and are
+/// kept; else the first slot of no rig, or past [_rigSlots] slots the one
+/// drawn longest ago. [taken]: the slots of this frame's rigs so far.
+int _slotOf(CinRig rig, KeptSet<int> taken) {
+  final name = rig.name;
+  if (name != null) {
+    final had = _slotOfRig[name];
+    if (had != null && !taken.contains(had) && _rigOfSlot[had] == name) {
+      return had;
+    }
+  }
+  var k = -1;
+  for (var i = 0; i < _rigOfSlot.length; i++) {
+    if (taken.contains(i)) continue;
+    if (_rigOfSlot[i] == null) return i;
+    if (k < 0 || _drawnAt[i] < _drawnAt[k]) k = i;
+  }
+  if (_rigOfSlot.length < _rigSlots) return _rigOfSlot.length;
+  return k >= 0 ? k : _rigOfSlot.length;
+}
+
+/// Gives slot [k] to [rig], which draws in it this frame.
+void _keepSlot(CinRig rig, int k) {
+  while (_rigOfSlot.length <= k) {
+    _rigOfSlot.add(null);
+    _drawnAt.add(-1);
+  }
+  _drawnAt[k] = _rigFrame;
+  final name = rig.name;
+  if (_rigOfSlot[k] == name) return;
+  if (_rigOfSlot[k] case final old?) _slotOfRig.remove(old);
+  _rigOfSlot[k] = name;
+  if (name != null) _slotOfRig[name] = k;
+}
+
+/// The most rig slots kept for their rigs. A rig past them takes the slot
+/// drawn longest ago.
+const _rigSlots = 16;
+
+/// Each rig's slot by its agent's name, each slot's rig and the frame each
+/// slot last drew in.
+final _slotOfRig = <String, int>{};
+final _rigOfSlot = <String?>[];
+final _drawnAt = <int>[];
+final _taken = KeptSet<int>();
+var _rigFrame = 0;
 
 final _rigs = KeptMap<CinRig, KeptList<MeshDraw>>.identity();
 final _rigLists = <KeptList<MeshDraw>>[];

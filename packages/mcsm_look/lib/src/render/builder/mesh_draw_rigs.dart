@@ -109,6 +109,7 @@ final class _RigFinder {
       fill,
       rim,
       stamp: stamp,
+      name: rig.name,
       // Read again only when the rig's keys change.
       envIntensity: agentMemo(
         f,
