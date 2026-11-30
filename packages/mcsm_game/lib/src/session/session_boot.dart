@@ -178,10 +178,12 @@ extension GameSessionBoot on GameSession {
       // select on it [SRC Menu_EndEpisode.lua, Menu_Main.lua]. The slice's
       // end carries that request as `(play)`.
       final play = _menuPlays;
+      // alloc: once, at the slice's end
       sliceEnded ??= play ? '${r.$1} (play)' : r.$1;
       runtime.log.add(runtime.time, 'slice_end', {'scene': r.$1});
       log(
         'end of slice: the game returns to its main menu'
+        // alloc: once, at the slice's end
         '${play ? ' to play the next episode' : ''}',
       );
       return;
