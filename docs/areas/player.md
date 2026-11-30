@@ -141,7 +141,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
   - Button labels draw blue-grey where S2's are white (5.png).
   - The Previous Menu legend button's selected frame draws as two bars at its sides (6.png).
   - A disabled entry takes the selection (Season One's "No choice data offline", 7.png).
-  - The episode page is a plain list: it should be S2's own episode menu with the episode cards along the bottom, and one made the same way for S1 (8.png).
+  - The episode page is a plain list per season: it should be one episode menu for both seasons, S2's own with the episode cards along the bottom, all episodes in story order (design spec decision 2c, 8.png).
   - The Minecraft logo on the main menu is cut off at its top and bottom (9.png).
   - No sound plays when a button is clicked or selected: the menu's click and move sounds are missing completely.
   - Subtitles draw without their dark box in the owner's S1 run on main (10.png); U6b's Text Background box (on g1, not landed) draws it: check this frame once it lands.

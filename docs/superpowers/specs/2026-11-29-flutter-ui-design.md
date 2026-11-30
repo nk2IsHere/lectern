@@ -29,6 +29,10 @@ new UI only shows it and takes the player's input.
 2b. **The pause and settings menus redesigned** (owner, 2026-11-30): tabs with scrollable lists, aligned to the
    left, over a transparent backdrop that leaves the game visible, in place of the centred list on Minecraft dirt.
    The menus keep the game's own items, texts and commands; only their layout changes.
+2c. **One episode menu for both seasons** (owner, 2026-11-30): S2's episode menu with the episode cards along the
+   bottom, all episodes in story order (S1 Ep1–8, then S2 Ep1–5), each card naming its season, the treehouse and the
+   treasure room after their season's episodes; a playthrough runs across the seasons, Ep108's end leading into
+   Ep201 with the S1 choices that S2 imports. No separate season sections.
 3. **One main menu.** One menu serves the whole game: Season 1 and Season 2, each episode in order with the treehouse
    and the treasure room, New Game and Continue per playthrough, the saves, the settings (the game's audio, display
    and controls, our graphics options, the input device), the choices recap. An episode's end leads to the next. It
