@@ -48,7 +48,18 @@ class GameMenu extends StatefulWidget {
     required this.onStart,
     required this.onExit,
     this.seasons,
+    this.presses = const [],
+    this.onShot,
   });
+
+  /// The ids of the buttons to press in turn, a second apart once the
+  /// seasons' texts are read (`--menu-press`). The id `back` goes back a
+  /// page.
+  final List<String> presses;
+
+  /// Saves the picture of the menu as the [n]th shot, before each press and
+  /// after the last.
+  final Future<void> Function(int n)? onShot;
 
   /// The seasons' texts, saves and prefs when already read; the menu reads
   /// them itself when null.
@@ -92,6 +103,7 @@ class GameMenuState extends State<GameMenu> {
     super.initState();
     if (widget.seasons case final given?) {
       seasons.addAll(given);
+      unawaited(_press());
       return;
     }
     for (final MapEntry(key: season, value: list) in widget.catalog.entries) {
@@ -99,9 +111,37 @@ class GameMenuState extends State<GameMenu> {
       if (first == null) continue;
       readMenuSeason(first.path, widget.stores[season], menuTextNodes(season))
           .then((d) {
-            if (mounted) setState(() => seasons[season] = d);
+            if (!mounted) return;
+            setState(() => seasons[season] = d);
+            if (seasons.length == widget.catalog.length) unawaited(_press());
           })
           .catchError((_) {});
+    }
+  }
+
+  /// Presses [GameMenu.presses] on the pages they open, each after a shot.
+  Future<void> _press() async {
+    final presses = widget.presses;
+    for (var i = 0; i <= presses.length; i++) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (!mounted) return;
+      await widget.onShot?.call(i);
+      if (i == presses.length || !mounted) return;
+      if (presses[i] == 'back') {
+        back();
+        continue;
+      }
+      final items = buildMenuPage(this, pages.last).page.items;
+      final button = items
+          .whereType<UiMenuButton>()
+          .where((b) => b.id == presses[i])
+          .firstOrNull;
+      if (button == null) {
+        throw StateError(
+          '--menu-press: page ${pages.last} has no button ${presses[i]}',
+        );
+      }
+      button.onPressed?.call();
     }
   }
 

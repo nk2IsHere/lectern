@@ -41,6 +41,24 @@ extension _PlayerDebugActions on _PlayerAppState {
     };
   }
 
+  /// Writes the window's picture with the UI layer to
+  /// `<run>/shots/<time>.png`.
+  // alloc-cold: a shot asked for on the command line, a few per run.
+  Future<void> _shot(double time) async {
+    final dir = _trace?.dir;
+    final boundary =
+        _sceneKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (dir == null || boundary == null) return;
+    final image = await boundary.toImage();
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    if (bytes == null) return;
+    final out = File('${dir.path}/shots/${time.toStringAsFixed(3)}.png');
+    await out.parent.create(recursive: true);
+    await out.writeAsBytes(bytes.buffer.asUint8List());
+    widget.log?.call('shot: ${out.path}');
+  }
+
   Future<void> _dump() async {
     final s = widget.session;
     final dir = _trace?.dir;

@@ -132,10 +132,24 @@ extension _PlayerTick on _PlayerAppState {
         s.runtime.time >= widget.recordFrames[_autoRecorded].at) {
       _recordFrames(seconds: widget.recordFrames[_autoRecorded++].seconds);
     }
-    if (widget.shotAt case final t? when !_shot && s.runtime.time >= t) {
-      _shot = true;
+    if (_shots < widget.shotAt.length &&
+        s.runtime.time >= widget.shotAt[_shots]) {
+      final first = _shots == 0;
+      // Every time this frame reaches counts as taken: one frame, one shot.
+      while (_shots < widget.shotAt.length &&
+          s.runtime.time >= widget.shotAt[_shots]) {
+        _shots++;
+      }
+      final time = s.runtime.time;
       // After this frame paints (the screenshot is what it shows).
-      WidgetsBinding.instance.addPostFrameCallback((_) => _dump());
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          if (first) _dump();
+          _shot(time);
+        })
+        // A tick without a frame after it, as in a replay's catch-up, would
+        // keep the shot until the next frame.
+        ..scheduleFrame();
     }
     if (widget.reviewAt case final r?
         when !_autoReviewed && s.runtime.time >= r.at) {

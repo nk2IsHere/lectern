@@ -78,7 +78,7 @@ class PlayerApp extends StatefulWidget {
     this.historySeconds = 3,
     this.catchGlitches = false,
     this.reviewAt,
-    this.shotAt,
+    this.shotAt = const [],
     this.pads,
     this.inputDevice = InputDevice.auto,
     this.gcPaced = false,
@@ -128,8 +128,9 @@ class PlayerApp extends StatefulWidget {
   /// (with save: a test mark, then saved; an unattended check).
   final ({double at, bool save})? reviewAt;
 
-  /// `--shot-at`: an F12 dump at the frame that reaches this time.
-  final double? shotAt;
+  /// `--shot-at`: an F12 dump at the frame that reaches the first time, a
+  /// screenshot at the frame that reaches each.
+  final List<double> shotAt;
 
   /// An unattended run (`--background=on`): when the OS stops sending frames
   /// (an occluded or off-Space window), frames are forced so the run goes on.
@@ -388,7 +389,9 @@ class _PlayerAppState extends State<PlayerApp>
 
   /// `--review-at` fired already.
   bool _autoReviewed = false;
-  bool _shot = false;
+
+  /// The shots of [PlayerApp.shotAt] taken.
+  int _shots = 0;
 
   /// Pauses the game and opens the review over the kept frames.
   void _openReview({bool autoSave = false}) {

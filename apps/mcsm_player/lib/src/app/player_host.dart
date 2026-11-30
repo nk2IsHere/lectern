@@ -4,8 +4,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:mcsm_game/mcsm_game.dart'
     show DebugMenuEntry, FlagOp, InputReplay;
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -380,20 +382,46 @@ class _PlayerHostState extends State<PlayerHost> {
     final kit = _kit;
     if (kit == null) return const ColoredBox(color: Colors.black);
     final saves = widget.args.saves;
-    return UiTheme(
-      kit: kit,
-      child: GameMenu(
-        catalog: _catalog,
-        stores: {
-          for (final MapEntry(key: season, value: list) in _catalog.entries)
-            if (list.firstOrNull case final first?)
-              season: seasonStore(saves, first.path),
-        },
-        options: _options,
-        onStart: _menuStart,
-        onExit: () => exit(0),
+    return RepaintBoundary(
+      key: _menuKey,
+      child: UiTheme(
+        kit: kit,
+        child: GameMenu(
+          presses: widget.args.menuPress,
+          onShot: widget.args.menuPress.isEmpty ? null : _menuShot,
+          catalog: _catalog,
+          stores: {
+            for (final MapEntry(key: season, value: list) in _catalog.entries)
+              if (list.firstOrNull case final first?)
+                season: seasonStore(saves, first.path),
+          },
+          options: _options,
+          onStart: _menuStart,
+          onExit: () => exit(0),
+        ),
       ),
     );
+  }
+
+  final _menuKey = GlobalKey();
+  late final _menuShots = mcsmPath(
+    'runs/menu-${DateTime.now().toIso8601String().replaceAll(':', '')}',
+  );
+
+  /// Writes the menu's picture as `<n>.png` under the run's menu folder.
+  // alloc-cold: an unattended check's few pictures of the menu.
+  Future<void> _menuShot(int n) async {
+    final boundary =
+        _menuKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (boundary == null) return;
+    final image = await boundary.toImage();
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    if (bytes == null) return;
+    final out = File('$_menuShots/$n.png');
+    await out.parent.create(recursive: true);
+    await out.writeAsBytes(bytes.buffer.asUint8List());
+    _log('menu shot: ${out.path}');
   }
 
   @override
