@@ -5,12 +5,13 @@
 import 'package:flutter/widgets.dart';
 
 import 'package:mcsm_ui/mcsm_ui.dart';
+import '../notification_screen.dart' show notificationTextures;
 import '../present/mirror_screen.dart';
 import 'dialog_box_screen.dart';
 import 'dialog_screen.dart';
 import 'hud_screen.dart';
 import 'menu_screen.dart';
-import 'notification_scene_screen.dart';
+import 'reticle_verbs.dart';
 import 'scene_screen.dart';
 
 /// The textures the screens of play draw, for the kit to load.
@@ -20,6 +21,7 @@ const playTextures = [
   ...dialogBoxTextures,
   ...hudTextures,
   ...menuTextures,
+  ...reticleVerbTextures,
 ];
 
 /// The S2 meshes that stand for S1's play meshes of another name. An S1
