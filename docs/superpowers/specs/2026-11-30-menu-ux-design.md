@@ -30,6 +30,22 @@ pleasing to look at and easy to use: the owner judges it by eye and by hand.
 - The backdrop is the main menu's when settings open from the main menu, the game itself, dimmed, when they open in
   play; no Minecraft dirt.
 
+## The reference: Control's options
+
+The owner's model for the tabs and settings is the options screen of Control (Remedy;
+`$MCSM_DATA/evidence/owner-menu-2026-11-30/reference-control-options.png`). From it:
+
+- A breadcrumb at the top left: the back glyph (key and pad button) and the path, `Main Menu / Options`, the last part
+  bright.
+- The tabs in a row under it, the pad's LB and RB glyphs at the ends; the current tab filled light with dark text,
+  the others plain text with thin separators.
+- Each row a label in a fixed left column and its value in a fixed second column: a checkbox for on and off, a row
+  of segments for a few choices (Small, Normal, Large, the current one outlined in the accent colour), a dropdown with
+  its chevron for many choices, a slider for amounts; the row in focus brighter, a disabled row dimmed.
+- A thin scrollbar between the list and the panel; the list fading out at its last visible rows.
+- The panel on the right with the focused setting's description (and, ours, its example and remapping).
+- A calm, flat look with much space; ours keeps S2's fonts, its selection colours and its sounds in that structure.
+
 ## Pause menu
 
 - The same family: Resume, Settings, Main Menu, Exit Game as a list on the left over the game, dimmed, no dirt;
