@@ -58,7 +58,7 @@ List<UiCredits> seasonCredits(int season, String Function(int) label) {
     try {
       final d = _Dialog(
         jsonDecode(flow.readAsStringSync()) as Map,
-        _texts(jsonDecode(landb.readAsStringSync()) as Map),
+        landbTexts(jsonDecode(landb.readAsStringSync()) as Map),
       );
       out.add(season == 1 ? _seasonOne(d, label(e)) : _seasonTwo(d, label(e)));
     } on Object {
@@ -108,7 +108,8 @@ UiCredits _seasonTwo(_Dialog d, String label) {
   );
 }
 
-Map<int, String> _texts(Map landb) {
+/// The texts of a language database by their ids.
+Map<int, String> landbTexts(Map landb) {
   final out = <int, String>{};
   final map = ((landb['root'] as Map)['mLanguageResources'] as Map)[r'$map'];
   for (final e in (map as List).cast<List>()) {

@@ -5,6 +5,7 @@
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../launch/args.dart' show InputKind;
+import 'choice_record.dart';
 import 'episode_pages.dart';
 import 'game_menu.dart';
 
@@ -25,18 +26,26 @@ UiSettingsPage _page(
   );
 }
 
-/// Your Choices: a tab per season, the season's playthroughs as headings
-/// and each choice of the season's choice data with the option the
-/// playthrough took [SRC Menu_Stats.lua, ChoiceStats.lua]. A season whose
-/// store lacks the data says so, where the game locks its Stats.
+/// Your Choices: a tab per season with the menu's own record of each
+/// playthrough's consequential choices, by episode: the option taken and
+/// the game's notification of it. With the season's choice data in the
+/// store, the game's own Stats rows follow [SRC Menu_Stats.lua,
+/// ChoiceStats.lua].
 UiSettingsPage choicesPage(GameMenuState m) {
   final tabs = <UiSettingsTab>[];
   for (final season in m.seasons.keys.toList()..sort()) {
     final d = m.seasons[season]!;
-    final rows = <UiSetting>[];
-    if (!d.hasChoiceData) {
-      rows.add(UiSettingHeading('none$season', 'No choice data offline'));
-    }
+    final marks = m.marks[season];
+    final rows = <UiSetting>[
+      if (marks == null)
+        UiSettingHeading('reading$season', 'Reading the playthroughs')
+      else if (marks.isEmpty && d.choices.isEmpty)
+        UiSettingHeading(
+          'none$season',
+          'No choices of ${seasonTitle(season)} yet',
+        ),
+      ..._markRows(m, season, marks ?? const []),
+    ];
     var slot = '';
     for (final (i, c) in d.choices.indexed) {
       if (c.slot != slot) {
@@ -63,6 +72,66 @@ UiSettingsPage choicesPage(GameMenuState m) {
     tabs.add(UiSettingsTab('choices$season', seasonTitle(season), rows));
   }
   return _page(m, m.text('label_stats', 'Your Choices'), tabs);
+}
+
+const _sharesNote =
+    'The shipped game also showed the share of players who chose the same. '
+    'It downloaded those shares from Telltale\'s servers, and this record '
+    'has none.';
+
+/// The rows of [marks]: a heading per playthrough when the season has
+/// more than one, a heading per episode and a row per choice.
+List<UiSetting> _markRows(GameMenuState m, int season, List<MenuMark> marks) {
+  final rows = <UiSetting>[];
+  final slots = {for (final k in marks) k.slot};
+  var slot = '';
+  var episode = 0;
+  for (final (i, k) in marks.indexed) {
+    if (k.slot != slot) {
+      slot = k.slot;
+      episode = 0;
+      if (slots.length > 1) {
+        rows.add(
+          UiSettingHeading('m$season:$slot', 'Playthrough ${slotNumber(slot)}'),
+        );
+      }
+    }
+    final e = m.widget.catalog[season]
+        ?.where((x) => x.isEpisode && x.number == k.episode)
+        .firstOrNull;
+    final (label, title) = e == null
+        ? ('Episode ${k.episode}', '')
+        : episodeTitles(m, e);
+    final name = [
+      stripMarkup(label),
+      if (stripMarkup(title).isNotEmpty) stripMarkup(title),
+    ].join(': ');
+    if (k.episode != episode) {
+      episode = k.episode;
+      rows.add(UiSettingHeading('m$season:$slot:$episode', name));
+    }
+    rows.add(
+      UiSettingInfo(
+        'm$season:$i',
+        k.option.isEmpty ? 'Silence' : stripMarkup(k.option),
+        value: stripMarkup(k.note),
+        description: [
+          name,
+          k.option.isEmpty
+              ? 'You said nothing.'
+              : 'You chose: ${stripMarkup(k.option)}',
+          stripMarkup(k.note),
+          '',
+          _sharesNote,
+        ].join('\n'),
+        // S1 has no art of its own per episode.
+        example: e == null || season == 1
+            ? null
+            : (_) => UiImage(episodeBackdrop(e), cover: true),
+      ),
+    );
+  }
+  return rows;
 }
 
 /// Credits and Licences: a tab per season with the roll of its episodes'

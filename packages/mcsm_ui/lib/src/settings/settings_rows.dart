@@ -185,44 +185,87 @@ class UiSettingRow extends StatelessWidget {
                 child: const SizedBox.expand(),
               ),
             ),
-          Positioned(
-            left: UiSettingsLayout.labelLeft * px,
-            top: 0,
-            bottom: 0,
+          if (s is UiSettingInfo && s.value.isNotEmpty)
+            Positioned.fill(child: _infoLine(s, selected, px))
+          else ...[
+            Positioned(
+              left: UiSettingsLayout.labelLeft * px,
+              top: 0,
+              bottom: 0,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: UiText(
+                  s.label,
+                  style: UiStyles.rowLabel.copyWith(
+                    color: !s.enabled
+                        ? const Color(0xFF777777)
+                        : selected
+                        ? const Color(0xFFFFFFFF)
+                        : const Color(0xFFCCCCCC),
+                  ),
+                  align: UiAlign.left,
+                  width: UiSettingsLayout.labelWidth,
+                  maxLines: 1,
+                ),
+              ),
+            ),
+            Positioned(
+              left: UiSettingsLayout.valueLeft * px,
+              top: 0,
+              bottom: 0,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: UiPressedLook(
+                  pressed:
+                      pressed &&
+                      s is! UiSettingSlider &&
+                      s is! UiSettingBinding,
+                  child: _value(context, selected),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// An info row's label and value on one line: the value at its own
+  /// width at the row's right end and the label in the room left of it.
+  Widget _infoLine(UiSettingInfo s, bool selected, double px) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: UiSettingsLayout.labelLeft * px),
+    child: Row(
+      children: [
+        Expanded(
+          child: ClipRect(
             child: Align(
               alignment: Alignment.centerLeft,
               child: UiText(
                 s.label,
                 style: UiStyles.rowLabel.copyWith(
-                  color: !s.enabled
-                      ? const Color(0xFF777777)
-                      : selected
+                  color: selected
                       ? const Color(0xFFFFFFFF)
                       : const Color(0xFFCCCCCC),
                 ),
                 align: UiAlign.left,
-                width: UiSettingsLayout.labelWidth,
                 maxLines: 1,
               ),
             ),
           ),
-          Positioned(
-            left: UiSettingsLayout.valueLeft * px,
-            top: 0,
-            bottom: 0,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: UiPressedLook(
-                pressed:
-                    pressed && s is! UiSettingSlider && s is! UiSettingBinding,
-                child: _value(context, selected),
-              ),
-            ),
+        ),
+        SizedBox(width: 24 * px),
+        UiText(
+          s.value,
+          style: UiStyles.rowLabel.copyWith(
+            glyphScale: 0.85,
+            color: const Color(0xFFCCCCCC),
           ),
-        ],
-      ),
-    );
-  }
+          align: UiAlign.right,
+          maxLines: 1,
+        ),
+      ],
+    ),
+  );
 
   Widget _value(BuildContext context, bool selected) {
     final s = setting;

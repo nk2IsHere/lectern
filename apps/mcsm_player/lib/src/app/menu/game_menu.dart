@@ -15,6 +15,7 @@ import '../launch/args.dart' show InputDevice;
 import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
 import '../platform/bindings.dart' show InputBindings;
+import 'choice_record.dart';
 import 'credits_data.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
@@ -120,6 +121,10 @@ class GameMenuState extends State<GameMenu> {
   /// Each season's texts, saves and prefs, once read.
   final seasons = <int, MenuSeasonData>{};
 
+  /// Each season's record of its playthroughs' consequential choices, once
+  /// read.
+  final marks = <int, List<MenuMark>>{};
+
   /// Prefs the player changed and not yet written, by key.
   final _pending = <String, Object>{};
   Timer? _write;
@@ -212,6 +217,13 @@ class GameMenuState extends State<GameMenu> {
             if (!mounted) return;
             setState(() => seasons[season] = d);
             read();
+            readChoiceMarks(widget.stores[season], [
+              for (final e in list)
+                if (e.isEpisode)
+                  (number: e.number, path: e.path, set: e.episodeSet),
+            ]).then((m) {
+              if (mounted) setState(() => marks[season] = m);
+            }, onError: (Object _) {});
           })
           .catchError((Object _) => read());
     }

@@ -294,7 +294,9 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
     final page = widget.page;
     final tab = _tab;
     final rows = tab?.rows ?? const <UiSetting>[];
-    final focused = rows.where((r) => r.id == _focus).firstOrNull;
+    final focused = rows
+        .where((r) => r.id == _focus && r is! UiSettingHeading)
+        .firstOrNull;
     const l = UiSettingsLayout.left;
     final capture = _capture;
     return UiInputScope(
