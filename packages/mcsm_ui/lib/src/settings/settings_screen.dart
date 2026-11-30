@@ -314,14 +314,20 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
           },
           child: Stack(
             children: [
-              // A tab without rows keeps the keys on the screen.
+              // A tab without rows keeps the keys on the screen. A child that
+              // is not positioned would size the stack to itself, and the
+              // stack clips the page to that size under loose constraints.
               if (!page.external &&
                   tab?.body == null &&
                   !rows.any((r) => r.enabled))
-                Focus(
-                  focusNode: _empty,
-                  autofocus: true,
-                  child: const SizedBox.shrink(),
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  child: Focus(
+                    focusNode: _empty,
+                    autofocus: true,
+                    child: const SizedBox.shrink(),
+                  ),
                 ),
               UiAt(
                 left: l,

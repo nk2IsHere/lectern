@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -201,4 +204,73 @@ void main() {
     expect(h.tab, 1);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'a tab of headings alone draws its page under loose constraints',
+    (tester) async {
+      final root = seasonTwo();
+      final kit = root == null ? UiKit.empty() : await loadKit(tester, root);
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final key = GlobalKey();
+      // The menu's page switcher lays out its pages in a stack with loose
+      // constraints.
+      await tester.pumpWidget(
+        WidgetsApp(
+          color: const Color(0xFF000000),
+          builder: (_, _) => RepaintBoundary(
+            key: key,
+            child: UiTheme(
+              kit: kit,
+              child: UiView(
+                background: const ColoredBox(color: Color(0xFF000000)),
+                child: Center(
+                  child: UiSettingsScreen(
+                    UiSettingsPage(
+                      path: const ['Main Menu', 'Your Choices'],
+                      tab: 0,
+                      onTab: (_) {},
+                      onBack: () {},
+                      tabs: const [
+                        UiSettingsTab('choices', 'Season One', [
+                          UiSettingHeading('none', 'No choice data offline'),
+                        ]),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        tester.getSize(find.byType(UiSettingsScreen)),
+        const Size(1280, 720),
+      );
+      if (root == null) return;
+      // The breadcrumb and the tab bar draw at the top left.
+      final lit = await tester.runAsync(() async {
+        final b =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final image = await b.toImage();
+        final px = (await image.toByteData())!;
+        var n = 0;
+        for (var y = 0; y < 120; y++) {
+          for (var x = 0; x < 400; x++) {
+            final o = (y * image.width + x) * 4;
+            if (px.getUint8(o) + px.getUint8(o + 1) + px.getUint8(o + 2) >
+                120) {
+              n++;
+            }
+          }
+        }
+        image.dispose();
+        return n;
+      });
+      expect(lit, greaterThan(200));
+    },
+  );
 }
