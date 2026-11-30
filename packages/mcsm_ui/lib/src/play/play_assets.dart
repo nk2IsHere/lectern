@@ -1,6 +1,7 @@
 // The meshes and textures that the play screens draw, read at run time from
 // season overlays of the game folder as the slicer converted them: meshes as
-// `meshes/<name>.glb`, textures as `textures/<name>.png`.
+// `meshes/<name>.glb` (or a skinned one as `rigs/<name>.glb`), textures as
+// `textures/<name>.png`.
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -93,7 +94,8 @@ final class PlayAssets {
   }
 
   Future<void> _readMesh(String stem) async {
-    final f = _find('meshes/$stem.glb');
+    // A skinned mesh of S1 (the QTE's curved arrow) is in rigs/.
+    final f = _find('meshes/$stem.glb') ?? _find('rigs/$stem.glb');
     _meshes[stem] = f == null ? null : UiMesh.parse(await f.readAsBytes());
     changed.value++;
   }
