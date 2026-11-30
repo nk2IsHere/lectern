@@ -140,6 +140,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 
 ## Open items
 
+- S1's notifications play S2's notification sound (design decision 2a2): S2's Common bank in the S1 session's audio output, played by the UI layer when a notification shows.
 - The owner's notes on the game-wide main menu (2026-11-30, screenshots in `$MCSM_DATA/evidence/owner-menu-2026-11-30/`), with the side-by-sides of the fixes in `$MCSM_DATA/evidence/menu/`:
   - The Settings page sits shifted right and cut off at the window's edge in 4.png. Not reproduced in unattended runs at 480 by 270, 1280 by 688 and 1920 by 1048: the page is centred. The dark seams of its tiled dirt in 4.png put the view's centre about 1,365 pixels from the picture's left edge, so that window reached past the screen's right edge, or 4.png is a crop of a wider window. The seams themselves are gone: the dirt is drawn once over the view as the exe draws it.
   - Subtitles draw without their dark box in the owner's S1 run on main (10.png); U6b's Text Background box (on g1, not landed) draws it: check this frame once it lands.

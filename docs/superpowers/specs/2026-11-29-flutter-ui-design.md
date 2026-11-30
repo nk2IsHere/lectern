@@ -26,6 +26,9 @@ new UI only shows it and takes the player's input.
    textures, its fonts, its UI sounds and its layouts' proportions, resolution-independent. Both seasons use it.
 2a. **One layout for both seasons: S2's** (owner, 2026-11-30). Dialog boxes, choices with their timer and subtitles
    take S2's layout in S1 too (S2's places, sizes and order, such as the timer bar's place), not S1's scene places.
+2a2. **S2's notification sound in S1** (owner, 2026-11-30): S1, which has no notification sound in its data, plays S2's
+   (`UI_SFX_Notification` and its kinds' events from S2's Common bank) when a notification shows, through the UI
+   layer's sound path with S2's bank loaded in the S1 session's audio output.
 2b. **The menus' layout redesigned** (owner, 2026-11-30): the main menu, settings and pause menu as the
    [menus' layout design](2026-11-30-menu-ux-design.md) describes (tabs, a list on the left, a detail panel, the
    menu's or the game's backdrop, no dirt). The menus keep the game's own items, texts and commands.
