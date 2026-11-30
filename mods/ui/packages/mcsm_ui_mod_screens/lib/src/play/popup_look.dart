@@ -69,13 +69,19 @@ final class PopupLook {
     ];
   }
 
-  /// The popup over the whole screen.
+  /// The window's padding at its top and bottom, the space between the
+  /// header and the message and the space between the message and the
+  /// buttons, in UI units.
+  static const _pad = 0.45, _headerGap = 0.15, _step = 0.4;
+
+  /// The popup over the whole screen. The buttons keep S2's places and the
+  /// window grows up from them to hold the header and the message.
   Widget build() {
     final u = c.units;
     final window = lookRect(u, lookBoxWindow);
-    // Texts from the window's centre, as the kit's popup places them.
-    double above(double units) => window.center.dy - u.px(units);
-    const textWidth = 7.0;
+    final shown = buttons.take(_places.length).length;
+    final first = buttonRect(0), last = buttonRect(shown == 0 ? 0 : shown - 1);
+    final pad = u.px(_pad);
     return UiScale(
       px: u.screen.height / 1080,
       child: Stack(
@@ -90,31 +96,37 @@ final class PopupLook {
                 ),
               ),
             ),
-          Positioned.fromRect(
-            rect: window,
+          Positioned(
+            left: window.left,
+            width: window.width,
+            bottom:
+                u.screen.height - (shown == 0 ? first.top : last.bottom + pad),
             child: IgnorePointer(
-              child: UiSliceBox(UiSkin.popupWindow, opacity: alpha),
+              child: Opacity(
+                opacity: alpha,
+                child: UiSliceBox(
+                  UiSkin.popupWindow,
+                  child: Padding(
+                    padding: EdgeInsets.only(top: pad, bottom: pad),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (header.isNotEmpty) ...[
+                          _label(header, 'GameplayDisplayMedium', 1, 1),
+                          SizedBox(height: u.px(_headerGap)),
+                        ],
+                        if (message.isNotEmpty)
+                          _label(message, 'GameplayBodySmall', 1.1, 4),
+                        if (shown > 0) ...[
+                          SizedBox(height: u.px(_step)),
+                          SizedBox(height: last.bottom - first.top),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-          _label(
-            header,
-            Rect.fromLTRB(
-              window.left,
-              above(2.1 + 0.3),
-              window.right,
-              above(1.6),
-            ),
-            'GameplayDisplayMedium',
-            1,
-            textWidth,
-          ),
-          _label(
-            message,
-            Rect.fromLTRB(window.left, above(1.55), window.right, above(-0.3)),
-            'GameplayBodySmall',
-            1.1,
-            textWidth,
-            top: true,
           ),
           for (final (i, b) in buttons.take(_places.length).indexed)
             Positioned.fromRect(
@@ -135,29 +147,11 @@ final class PopupLook {
     );
   }
 
-  Widget _label(
-    String text,
-    Rect rect,
-    String font,
-    double scale,
-    double width, {
-    bool top = false,
-  }) => Positioned.fromRect(
-    rect: rect,
-    child: IgnorePointer(
-      child: Opacity(
-        opacity: alpha,
-        child: Align(
-          alignment: top ? Alignment.topCenter : Alignment.center,
-          child: UiText(
-            text,
-            style: UiTextStyle(font: font, color: _text, glyphScale: scale),
-            width: width * uiUnit,
-            maxLines: top ? 4 : 1,
-          ),
-        ),
-      ),
-    ),
+  Widget _label(String text, String font, double scale, int lines) => UiText(
+    text,
+    style: UiTextStyle(font: font, color: _text, glyphScale: scale),
+    width: 7 * uiUnit,
+    maxLines: lines,
   );
 }
 

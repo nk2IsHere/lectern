@@ -111,7 +111,7 @@ Offset _share(Rect r) => Offset(r.center.dx / 1920, r.center.dy / 1080);
 
 /// S1's popup of the pause menu's Main Menu over the pause menu, its OK
 /// button selected [LOCAL ep101 UI_Popup, the s1pop route at 36 s].
-UiModel _menuPopup() {
+UiModel _menuPopup([String message = 'Are you sure?']) {
   final m = UiModel()..open('menu');
   m.set('menu', 'scene', 'season', 's1');
   _item(m, 'ui_menuPause_header_header', y: 4.2, more: {'text': 'Paused'});
@@ -119,13 +119,7 @@ UiModel _menuPopup() {
   _item(m, 'ui_menuPause_resume_label', y: 3.5, more: {'text': 'Resume'});
   _item(m, 'ui_popup_window', w: 9.6, h: 5.6);
   _item(m, 'ui_popup_header', x: -3.8, y: 2.1, more: {'text': 'Main Menu'});
-  _item(
-    m,
-    'ui_popup_message',
-    x: -3.8,
-    y: 1.7,
-    more: {'text': 'Are you sure?'},
-  );
+  _item(m, 'ui_popup_message', x: -3.8, y: 1.7, more: {'text': message});
   for (final (i, y, label) in [(1, -0.74, 'OK'), (2, -1.77, 'Cancel')]) {
     _item(m, 'ui_popup_button${i}_button', y: y, w: 6.95, h: 0.8);
     _item(
@@ -242,42 +236,62 @@ void main() {
     expect(posted.single.toJson().last, 'Options_ExitSettings|Menu_Gameplay');
   });
 
-  testWidgets("S1's popup draws in the popup look over the pause menu", (
-    tester,
-  ) async {
-    final root = seasonTwo();
-    final kit = root == null ? UiKit.empty() : await loadKit(tester, root);
-    final ui = UiReplica()..apply(_menuPopup().takeDelta()!);
-    await shoot(
-      tester,
-      kit,
-      'popup_in_play',
-      UiLayer(
-        ui: ui,
-        kit: ValueNotifier(kit),
-        screenOf: (s) => Offset.zero & s,
-        post: (_) {},
-      ),
-      size: const Size(1920, 1080),
-    );
-    final looks = tester
-        .widgetList<UiPopupButtonLook>(find.byType(UiPopupButtonLook))
-        .toList();
-    expect([for (final b in looks) b.label], ['OK', 'Cancel']);
-    expect([for (final b in looks) b.selected], [true, false]);
-    // The buttons are the menus' height, not S1's popup buttons.
-    final ok = tester.getSize(find.byWidget(looks.first));
-    expect(ok.height, closeTo(90, 1));
-    expect(ok.width, closeTo(512, 1));
-    // The drawn Cancel takes the cursor into S1's hidden Cancel.
-    final cancel = tester.getCenter(find.byWidget(looks.last));
-    final q = menuPointerMap(
-      ui.screens['menu']!,
-      const Size(1920, 1080),
-      Offset(cancel.dx / 1920, cancel.dy / 1080),
-    )!;
-    expect(q.dy, closeTo(0.5 + 1.77 / _h, 0.01));
-    // The game's cursor does not draw over the popup.
-    expect(UiPlatformPointer.shown([('ui', ui)]), isTrue);
-  });
+  for (final (name, message) in [
+    ('popup_in_play', 'Are you sure?'),
+    (
+      'popup_in_play_two_lines',
+      'Are you sure you want return to the Main Menu? All unsaved progress '
+          'will be lost!',
+    ),
+  ]) {
+    testWidgets("S1's popup draws in the popup look ($name)", (tester) async {
+      final root = seasonTwo();
+      final kit = root == null ? UiKit.empty() : await loadKit(tester, root);
+      final ui = UiReplica()..apply(_menuPopup(message).takeDelta()!);
+      await shoot(
+        tester,
+        kit,
+        name,
+        UiLayer(
+          ui: ui,
+          kit: ValueNotifier(kit),
+          screenOf: (s) => Offset.zero & s,
+          post: (_) {},
+        ),
+        size: const Size(1920, 1080),
+      );
+      final looks = tester
+          .widgetList<UiPopupButtonLook>(find.byType(UiPopupButtonLook))
+          .toList();
+      expect([for (final b in looks) b.label], ['OK', 'Cancel']);
+      expect([for (final b in looks) b.selected], [true, false]);
+      // The buttons are the menus' height, not S1's popup buttons.
+      final ok = tester.getRect(find.byWidget(looks.first));
+      expect(ok.height, closeTo(90, 1));
+      expect(ok.width, closeTo(512, 1));
+      // The drawn Cancel takes the cursor into S1's hidden Cancel.
+      final cancel = tester.getRect(find.byWidget(looks.last));
+      final q = menuPointerMap(
+        ui.screens['menu']!,
+        const Size(1920, 1080),
+        Offset(cancel.center.dx / 1920, cancel.center.dy / 1080),
+      )!;
+      expect(q.dy, closeTo(0.5 + 1.77 / _h, 0.01));
+      // The game's cursor does not draw over the popup.
+      expect(UiPlatformPointer.shown([('ui', ui)]), isTrue);
+      // The window holds its content with even padding over the header
+      // and under the last button, and one step over the buttons.
+      final window = tester.getRect(
+        find.byWidgetPredicate(
+          (w) => w is UiSliceBox && w.slice == UiSkin.popupWindow,
+        ),
+      );
+      Rect text(String t) => tester.getRect(
+        find.byWidgetPredicate((w) => w is UiText && w.text == t),
+      );
+      expect(window.bottom - cancel.bottom, closeTo(45, 1));
+      expect(text('Main Menu').top - window.top, closeTo(45, 1));
+      expect(ok.top - text(message).bottom, closeTo(40, 1));
+    });
+  }
 }
