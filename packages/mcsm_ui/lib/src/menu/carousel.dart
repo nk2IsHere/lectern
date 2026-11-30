@@ -85,7 +85,10 @@ abstract final class UiCarouselLayout {
   static const statusTop = 221.0;
   static const bodyTop = 254.0;
   static const bodyWidth = 700.0;
-  static const actionTop = 443.0;
+
+  /// The gap between the texts' last line and the action button, which
+  /// follows the texts as the exe's does a four-line description.
+  static const actionGap = 24.0;
 
   /// The action button's box, its selected frame included.
   static const actionSize = Size(503, 92);
@@ -95,14 +98,29 @@ abstract final class UiCarouselLayout {
   static const labelTop = 886.0;
   static const legendTop = 960.0;
 
-  /// The cards between [left] and the view's width less [left] show whole
-  /// once selected, the carousel's extents of 8 units each side.
-  static const minX = left;
+  /// The number of cards that fit whole between the margins of a view
+  /// [viewWidth] wide, at least one.
+  static int shownIn(double viewWidth) => math.max(
+    1,
+    ((viewWidth - 2 * left + cardPitch - cardSize.width) / cardPitch).floor(),
+  );
+
+  /// The right end's band in a view [viewWidth] wide starts this far from
+  /// the view's right edge, a gap after the last whole card.
+  static double rightEndIn(double viewWidth) => math.max(
+    left,
+    viewWidth -
+        left -
+        shownIn(viewWidth) * cardPitch +
+        cardPitch -
+        cardSize.width -
+        10,
+  );
 }
 
-/// The shades with the arrows at the row's ends, their width and their
-/// top and height in reference pixels.
-const _endWidth = 200.0;
+/// The shades with the arrows at the row's ends, their top and height in
+/// reference pixels. The left one fills the left margin and the right one
+/// the room after the last whole card ([UiCarouselLayout.rightEndIn]).
 const _endTop = UiCarouselLayout.cardTop - 60;
 const _endHeight =
     UiCarouselLayout.labelTop - UiCarouselLayout.cardTop + 60 + 80;
@@ -180,8 +198,9 @@ class UiCarouselState extends State<UiCarousel> {
   /// The selected card.
   int index = 0;
 
-  /// How far the cards moved left, in reference pixels.
-  double _scroll = 0;
+  /// How many cards moved off the row to the left.
+  int _first = 0;
+  double get _scroll => _first * UiCarouselLayout.cardPitch;
 
   /// The side the selection last moved to, 1 right and -1 left.
   int _moved = 1;
@@ -228,16 +247,15 @@ class UiCarouselState extends State<UiCarousel> {
   double _cardLeft(int i) =>
       UiCarouselLayout.left + i * UiCarouselLayout.cardPitch - _scroll;
 
-  /// Moves the cards when the selected one is wholly off the row, as
-  /// Menu_Carousel.lua's MoveToSelectedElement does.
+  /// The cards that fit whole between the margins.
+  int get _shown => UiCarouselLayout.shownIn(UiScale.widthOf(context));
+
+  /// Moves the cards a whole card at a time when the selected one is off
+  /// the row, as Menu_Carousel.lua's MoveToSelectedElement does. The first
+  /// card shown starts on the left margin.
   void _follow() {
-    final l = _cardLeft(index), r = l + UiCarouselLayout.cardSize.width;
-    final maxX = UiScale.widthOf(context) - UiCarouselLayout.left;
-    if (l >= maxX) {
-      _scroll += r - maxX;
-    } else if (r <= UiCarouselLayout.minX) {
-      _scroll -= UiCarouselLayout.minX - l;
-    }
+    if (index >= _first + _shown) _first = index - _shown + 1;
+    if (index < _first) _first = index;
   }
 
   /// Selects card [i], keeping the focus on the action button when it is
@@ -334,19 +352,27 @@ class UiCarouselState extends State<UiCarousel> {
             UiAt(
               left: UiCarouselLayout.left,
               top: UiCarouselLayout.titleTop,
-              child: IgnorePointer(child: _texts(card, px)),
-            ),
-            if (card.action case final a?)
-              UiAt(
-                left: UiCarouselLayout.left - 4,
-                top: UiCarouselLayout.actionTop,
-                child: _ActionButton(
-                  key: ValueKey('${page.id}/${card.id}/action'),
-                  button: a,
-                  node: _action,
-                  onAdjust: (s) => select(index + s),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  IgnorePointer(child: _texts(card, px)),
+                  if (card.action case final a?) ...[
+                    SizedBox(height: UiCarouselLayout.actionGap * px),
+                    // The button's box holds its selected frame, 4
+                    // reference pixels round its stone.
+                    Transform.translate(
+                      offset: Offset(-4 * px, 0),
+                      child: _ActionButton(
+                        key: ValueKey('${page.id}/${card.id}/action'),
+                        button: a,
+                        node: _action,
+                        onAdjust: (s) => select(index + s),
+                      ),
+                    ),
+                  ],
+                ],
               ),
+            ),
             Positioned(
               left: 0,
               right: 0,
@@ -428,13 +454,14 @@ class UiCarouselState extends State<UiCarousel> {
           ),
         ),
       ),
-      UiText(
-        card.body,
-        style: _Styles.body,
-        align: UiAlign.left,
-        width: UiCarouselLayout.bodyWidth,
-        maxLines: 5,
-      ),
+      if (card.body.isNotEmpty)
+        UiText(
+          card.body,
+          style: _Styles.body,
+          align: UiAlign.left,
+          width: UiCarouselLayout.bodyWidth,
+          maxLines: 5,
+        ),
     ],
   );
 
@@ -468,21 +495,27 @@ class UiCarouselState extends State<UiCarousel> {
 
   /// The row's end on [side], whose arrow moves the selection a card along
   /// while [more] cards are on that side.
-  Widget _arrow(int side, bool more) => UiAt(
-    left: side < 0 ? 0 : UiScale.widthOf(context) - _endWidth,
-    top: _endTop,
-    child: UiStripArrow(
-      side: side,
-      enabled: more,
-      onPressed: () => select(index + side),
-      width: _endWidth,
-      height: _endHeight,
-      chevronY:
-          UiCarouselLayout.cardTop +
-          UiCarouselLayout.cardSize.height / 2 -
-          _endTop,
-    ),
-  );
+  Widget _arrow(int side, bool more) {
+    final w = UiScale.widthOf(context);
+    final width = side < 0
+        ? UiCarouselLayout.left
+        : UiCarouselLayout.rightEndIn(w);
+    return UiAt(
+      left: side < 0 ? 0 : w - width,
+      top: _endTop,
+      child: UiStripArrow(
+        side: side,
+        enabled: more,
+        onPressed: () => select(index + side),
+        width: width,
+        height: _endHeight,
+        chevronY:
+            UiCarouselLayout.cardTop +
+            UiCarouselLayout.cardSize.height / 2 -
+            _endTop,
+      ),
+    );
+  }
 }
 
 /// A card with its picture in the colour holder's frame, white while selected,

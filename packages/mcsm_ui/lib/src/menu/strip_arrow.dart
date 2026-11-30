@@ -1,5 +1,4 @@
 // The arrows at the ends of the episode select's card row.
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -7,8 +6,8 @@ import 'package:flutter/widgets.dart';
 import '../theme/ui_theme.dart';
 import '../widgets/list_items.dart' show UiPressable;
 
-/// One end of the card row, [side] -1 left and 1 right: a shade from black
-/// at the view's edge to transparent over the cards, with a pixel chevron
+/// One end of the card row, [side] -1 left and 1 right: a band of black at
+/// the view's edge that fades out towards the cards, with a pixel chevron
 /// on it that points to [side]. The chevron brightens under the mouse and
 /// moves a little to [side] while pressed. While [enabled] is false it is
 /// dim and takes no clicks. [width] and [height] are in reference pixels
@@ -56,11 +55,7 @@ class _UiStripArrowState extends State<UiStripArrow> {
           Positioned.fill(
             child: IgnorePointer(
               child: CustomPaint(
-                painter: _Shade(
-                  right: right,
-                  y: w.chevronY * px,
-                  alpha: lit ? 0.92 : 0.8,
-                ),
+                painter: _Shade(right: right, alpha: lit ? 0.95 : 0.9),
               ),
             ),
           ),
@@ -99,47 +94,53 @@ class _UiStripArrowState extends State<UiStripArrow> {
   }
 }
 
-/// A shade of black at [alpha] on the view's edge at [y], fading out in an
-/// ellipse as wide as the box and as high as the box.
+/// A band of black at [alpha] from the view's edge, even over the outer
+/// three fifths of the box and fading out over the rest towards the cards,
+/// its top and bottom fading out too. A card under it fades into the band.
 class _Shade extends CustomPainter {
-  _Shade({required this.right, required this.y, required this.alpha});
+  _Shade({required this.right, required this.alpha});
 
   final bool right;
-  final double y, alpha;
+  final double alpha;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rx = size.width, ry = size.height / 2;
-    final cx = right ? size.width : 0.0;
-    // The gradient's own matrix makes its circle an ellipse about its
-    // centre.
-    final m = Float64List(16)
-      ..[0] = 1
-      ..[5] = ry / rx
-      ..[10] = 1
-      ..[13] = y - y * ry / rx
-      ..[15] = 1;
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = ui.Gradient.radial(
-          Offset(cx, y),
-          rx,
-          [
-            Color.fromRGBO(0, 0, 0, alpha),
-            Color.fromRGBO(0, 0, 0, alpha * 0.5),
-            const Color(0x00000000),
-          ],
-          const [0, 0.5, 1],
-          TileMode.clamp,
-          m,
-        ),
-    );
+    final box = Offset.zero & size;
+    final edge = right ? size.width : 0.0, inner = size.width - edge;
+    final dark = Color.fromRGBO(0, 0, 0, alpha);
+    canvas
+      ..saveLayer(box, Paint())
+      ..drawRect(
+        box,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            Offset(edge, 0),
+            Offset(inner, 0),
+            [dark, dark, const Color(0x00000000)],
+            const [0, 0.6, 1],
+          ),
+      )
+      ..drawRect(
+        box,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = ui.Gradient.linear(
+            Offset.zero,
+            Offset(0, size.height),
+            const [
+              Color(0x00000000),
+              Color(0xFF000000),
+              Color(0xFF000000),
+              Color(0x00000000),
+            ],
+            const [0, 0.3, 0.7, 1],
+          ),
+      )
+      ..restore();
   }
 
   @override
-  bool shouldRepaint(_Shade old) =>
-      old.right != right || old.y != y || old.alpha != alpha;
+  bool shouldRepaint(_Shade old) => old.right != right || old.alpha != alpha;
 }
 
 /// The strip's pixel chevron on its own, pointing to [side], [block]
