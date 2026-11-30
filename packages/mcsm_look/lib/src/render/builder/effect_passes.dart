@@ -879,6 +879,15 @@ class EffectPasses extends PassSet {
       if (a.meshes.isEmpty && a.keys('Field of View') != null) a.keys,
   ];
 
+  // alloc-cold: once per scene switch.
+  /// Counts [source]'s agents as seen: no later frame lists the draws they
+  /// could make ([potentialDraws]), as after a scene's listing.
+  void markSeen(FrameSource source) {
+    for (final a in source.agents) {
+      if (a.meshes.isNotEmpty) _seen.add(a.name);
+    }
+  }
+
   /// [framePotentialDraws] of the agents [f] draws that no frame drew before,
   /// on a frame of its own, so [f]'s plan is untouched.
   List<DrawPlan> _potential(BuildFrame f) {

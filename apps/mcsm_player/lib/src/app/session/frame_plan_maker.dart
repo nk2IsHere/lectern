@@ -287,6 +287,16 @@ class FramePlanMaker implements PlanMaker {
   // alloc-cold: once per prediction given back.
   /// A prediction given back: its listing, if any, goes, so a later one
   /// lists the scene anew, and so do the reads of the meshes only it drew.
+  // alloc-cold: once per scene switch.
+  @override
+  void markSeen(String scene) {
+    final key = scene.toLowerCase();
+    if (!view.active.any((s) => s.name.toLowerCase() == key)) return;
+    passes.markSeen(
+      RuntimeFrameSource(view.runtime, cameraView: () => null, scene: scene),
+    );
+  }
+
   @override
   void forgetAhead(String scene) {
     final key = scene.toLowerCase();

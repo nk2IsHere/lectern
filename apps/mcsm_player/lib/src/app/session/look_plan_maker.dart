@@ -121,6 +121,9 @@ class LookPlanMaker implements PlanMaker {
   void forgetAhead(String scene) {}
 
   @override
+  void markSeen(String scene) {}
+
+  @override
   String? readHidden(String scene) => null;
 
   // Of the run's render settings S1's frame takes the render scale.

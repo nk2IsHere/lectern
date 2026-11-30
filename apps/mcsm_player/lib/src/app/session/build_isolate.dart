@@ -208,6 +208,10 @@ class BuildIsolate {
   /// its loads were given back, so a later prediction lists it anew.
   void forgetAhead(String scene) => _send.send(('forgetAhead', scene));
 
+  /// Counts [scene]'s agents as seen (FramePlanMaker.markSeen) before the
+  /// next plan's build.
+  void markSeen(String scene) => _send.send(('seen', scene));
+
   /// Runs the first-frame reads of [scene]'s hidden agents
   /// (FramePlanMaker.readHidden) before the next plan's build.
   void readHidden(String scene) => _send.send(('readHidden', scene));
@@ -329,6 +333,8 @@ class BuildIsolate {
           maker.prefs = RenderPrefs.fromPrefs(p);
         case ('forgetAhead', final String scene):
           maker.forgetAhead(scene);
+        case ('seen', final String scene):
+          maker.markSeen(scene);
         case ('readHidden', final String scene):
           if (maker.readHidden(scene) case final line?) {
             reply.send(('log', line));

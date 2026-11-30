@@ -452,6 +452,51 @@ class RenderHost {
 
   late final _timing_ = _timing;
 
+  /// The UI isolate's time of each step of [_readyFirst]'s prepare before it
+  /// returns to the event loop (FrameRunner.prepare's stepMs), in ms. A hold
+  /// behind black makes its draws ready without steps, which there only
+  /// lengthen it.
+  static const _prepareStepMs = 4.0;
+
+  /// Whether a switch makes its scene's first plan ready before recording
+  /// it and leaves the rest of the scene to the background warm-up, in place
+  /// of a hold that lists every draw of the scene, such as the main menu's
+  /// backdrop under the menu's own frames.
+  bool firstFrameFirst = false;
+
+  /// A switch of [firstFrameFirst] waits for its first plan.
+  bool _firstPending = false;
+
+  /// The making ready of a first plan of [firstFrameFirst] while it runs:
+  /// the plans after it wait for it too.
+  Future<void>? _firstReady;
+
+  // alloc-cold: once per switch of firstFrameFirst.
+  /// [plan]'s draws made ready in steps before its record, when it is the
+  /// first plan after a switch of [firstFrameFirst], or the making ready
+  /// that a later plan waits for; else null.
+  Future<void>? _readyFirst(FramePlan plan) {
+    if (!_firstPending) return _firstReady;
+    _firstPending = false;
+    final draws = [
+      for (final p in plan.passes)
+        if (p is RenderPassPlan) ...p.allDraws,
+    ];
+    final sw = Stopwatch()..start();
+    assets.readAhead(draws);
+    return _firstReady = runner
+        .prepare(draws, stepMs: _prepareStepMs)
+        .whenComplete(() => _firstReady = null)
+        .then((_) {
+          _log(
+            'first plan made ready: ${draws.length} draws, '
+            '${(sw.elapsedMicroseconds / 1000).toStringAsFixed(1)} ms (its own '
+            '${runner.lastPrepareMs.toStringAsFixed(1)} ms, loads '
+            '${runner.lastPrepareLoadMs.toStringAsFixed(1)})',
+          );
+        });
+  }
+
   /// What agents new to [b]'s frame could draw, made ready, so a cut to
   /// them later does not stall.
   void _prepare(BuiltPlan b) {
@@ -493,8 +538,12 @@ class RenderHost {
       if (message > _started) _started = message;
     }
     final asked = _trace ? Timeline.now : 0;
-    return runner
-        .run(plan, present: TargetNames.backbuffer)
+    final first = _readyFirst(plan);
+    return (first == null
+            ? runner.run(plan, present: TargetNames.backbuffer)
+            : first.then(
+                (_) => runner.run(plan, present: TargetNames.backbuffer),
+              ))
         .then(
           (_) {},
           onError: (Object e, StackTrace st) {

@@ -49,6 +49,10 @@ abstract interface class PlanMaker {
   /// Drops [scene]'s listing ahead of its open (FramePlanMaker.forgetAhead).
   void forgetAhead(String scene);
 
+  /// Counts [scene]'s agents as seen, so frames list no draws of theirs to
+  /// make ready (a background warm-up lists them).
+  void markSeen(String scene);
+
   /// Runs the first-frame reads of [scene]'s hidden agents at its switch
   /// (FramePlanMaker.readHidden). Returns a log line, or null when none ran.
   String? readHidden(String scene);

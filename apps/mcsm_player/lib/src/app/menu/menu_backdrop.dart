@@ -87,6 +87,10 @@ final class MenuBackdrop {
         return;
       }
       _session = s;
+      // Its picture shows once its first frame is made ready, while the
+      // menu's frames go on; the rest of its scene follows in the
+      // background.
+      s.renderer?.firstFrameFirst = true;
       FrameLog.shared?.note('backdrop session ${_clock.elapsedMilliseconds}');
       onChange();
     } on Object catch (e) {

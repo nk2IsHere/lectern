@@ -7,6 +7,21 @@ extension _SwitchWarm on RenderHost {
   Future<void> _warm(String scene) async {
     final sw = Stopwatch()..start();
     final key = scene.toLowerCase();
+    if (firstFrameFirst) {
+      // The scene's first plan alone is made ready before its record
+      // ([_readyFirst]); every draw of its agents follows in the background
+      // warm-up, which the first plans then need not list.
+      _firstPending = true;
+      if (_remote case final r?) {
+        r.markSeen(scene);
+      } else {
+        _maker?.markSeen(scene);
+      }
+      _queue(scene, first: true);
+      onTiming?.call('load.warm', sw.elapsedMicroseconds / 1000);
+      _log('warm-up $scene: its first plan first; the rest after its switch');
+      return;
+    }
     // The hidden agents' first-frame reads go in this hold, before the
     // scene's first plan, not in the frame a cut shows them.
     if (_remote case final r?) {
