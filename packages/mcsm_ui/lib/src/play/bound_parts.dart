@@ -4,6 +4,7 @@
 // mcsm_game) gives each agent's keys under the agent's own name: its place
 // in shares of the view from its top left, the view heights one of its
 // units covers, its selection box in its own units.
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -126,7 +127,16 @@ Widget boundText(
       _ => b.center.dy,
     });
   }
-  final at = anchor + Offset(a.n('ox') * a.unitX, -a.n('oy') * a.unitY);
+  // The offset turns with the agent's roll, the glyphs do not (S2's verb
+  // label, turned half round, sits right of its icon).
+  final roll = a.n('roll') * math.pi / 180;
+  final ox = a.n('ox') * a.unitX, oy = -a.n('oy') * a.unitY;
+  final at =
+      anchor +
+      Offset(
+        ox * math.cos(roll) + oy * math.sin(roll),
+        -ox * math.sin(roll) + oy * math.cos(roll),
+      );
   // The text's box has its width about the anchor by the horizontal
   // alignment and its lines about the anchor by the vertical one.
   final w = width > 0 ? width * px : view.width;

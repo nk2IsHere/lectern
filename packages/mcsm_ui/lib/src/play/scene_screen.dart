@@ -197,19 +197,22 @@ class SceneScreenPainter extends CustomPainter {
       return;
     }
     if (tinted) canvas.saveLayer(null, _layer);
-    // An S2 mesh of several textures that stands for an S1 mesh (S2's
-    // reticle cursor, its mouse and pad pictures in one) draws only the part
-    // of the S1 agent's texture.
+    // A mesh of several textures whose agent draws only one of them (S2's
+    // reticle cursor, its mouse and pad pictures in one, or the S1 cursor it
+    // stands for) draws only that part: the agent's texture instances have
+    // no other.
     final ownTexture = v['texture'];
     var onlyOwn = false;
-    if (!shared && mesh.parts.length > 1) {
+    if (mesh.parts.length > 1) {
       for (final p in mesh.parts) {
         if (p.texture == ownTexture) onlyOwn = true;
       }
     }
     for (final part in mesh.parts) {
       final texture = part.texture;
-      if (onlyOwn && texture != ownTexture) continue;
+      if (onlyOwn && texture != ownTexture && v[part.textureKey] == null) {
+        continue;
+      }
       if (texture == null) {
         // An untextured UI material is lit white; the unlit stand-in is a
         // light grey.
