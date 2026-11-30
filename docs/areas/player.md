@@ -139,7 +139,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - The owner's notes on the game-wide main menu (2026-11-30, screenshots in `$MCSM_DATA/evidence/owner-menu-2026-11-30/`, 4–9 in the order below), to fix next:
   - Moving the mouse over buttons does not select them; only the arrow keys move the selection.
   - The Settings page's background is broken: the page sits shifted right and cut off at the window's edge (4.png).
-  - Button labels draw blue-grey where S2's are white (5.png).
+  - Button labels draw blue-grey where S2's are white (5.png), and without the dark drop shadow S2's white labels have.
   - The Previous Menu legend button's selected frame draws as two bars at its sides (6.png).
   - A disabled entry takes the selection (Season One's "No choice data offline", 7.png).
   - The episode page is a plain list per season: it should be one episode menu for both seasons, S2's own with the episode cards along the bottom, all episodes in story order (design spec decision 2c, 8.png).
