@@ -3,6 +3,7 @@
 // season's scenes sliced on their own after its episodes. The More Options
 // list shows an episode's playthroughs [SRC Menu_Episodes.lua,
 // UI_CarouselElementEpisode.lua of S2].
+import 'package:mcsm_game/mcsm_game.dart' show GameSeason;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import 'game_catalog.dart';
@@ -213,16 +214,28 @@ MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
 /// on. Null opens it on the first.
 String? _defaultCard(GameMenuState m) => latestSave(m)?.$1.name;
 
+/// The start of the scene slice [e]: its season's seed, else the scene's
+/// own button of the shipped debug menu (`adv_orderHallTreasureRoom201` as
+/// `OrderHallTreasureRoom201.lua`); S2 has no seed script.
+Map<String, Object?> sceneStart(CatalogEntry e) {
+  if (GameSeason.byName('s${e.season}').sliceSeedScript != null) {
+    return {'kind': 'treehouse'};
+  }
+  final stem = e.scene
+      .replaceAll('.scene', '')
+      .replaceFirst(RegExp(r'^adv_'), '');
+  return {
+    'kind': 'debug',
+    'script': '${stem[0].toUpperCase()}${stem.substring(1)}.lua',
+  };
+}
+
 /// The card's button. It continues the season's current playthrough when
 /// that has a save of the episode, else starts the episode there. A
 /// scene's button is Play.
 UiMenuButton _mainAction(GameMenuState m, CatalogEntry e, String label) {
   if (!e.isEpisode) {
-    return UiMenuButton(
-      'action',
-      'Play',
-      () => m.start(e, {'kind': 'treehouse'}),
-    );
+    return UiMenuButton('action', 'Play', () => m.start(e, sceneStart(e)));
   }
   final slot = currentSlot(m, e.season);
   MenuSave? last;

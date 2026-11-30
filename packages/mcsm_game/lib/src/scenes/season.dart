@@ -19,6 +19,7 @@ class GameSeason {
     this.beginEpisodePrefix,
     required this.newGamePlayerChoice,
     this.newGameSave,
+    this.sliceSeedScript,
     this.markupFonts = false,
     this.linearUiBlend = false,
   });
@@ -56,6 +57,11 @@ class GameSeason {
   /// own logs (S1's menu, [beginEpisodePrefix]).
   final int? newGameSave;
 
+  /// The script that a slice of one scene boots into from the prologue's
+  /// state ([GameSession.boot], S1's treehouse). Null where a scene slice
+  /// starts as its own button of the shipped debug menu does.
+  final String? sliceSeedScript;
+
   /// Text layouts for Lua's queries take `^font:<name>^` markup's fonts, as
   /// the season's renderer draws them (S2's; S1's UI text draw, and so its
   /// menus' marked-up texts, keeps the text's own font).
@@ -74,6 +80,7 @@ class GameSeason {
     firstEpisodeSet: 'Minecraft101',
     beginEpisodePrefix: 'Minecraft10',
     newGamePlayerChoice: 4,
+    sliceSeedScript: 'ForestTreehouse.lua',
   );
   static const s2 = GameSeason._(
     's2',
