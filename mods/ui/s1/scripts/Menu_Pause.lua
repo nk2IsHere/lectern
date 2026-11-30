@@ -19,3 +19,36 @@ PrismUI.Replace("ui_bgMusic_menuPause.scene")
 PrismUI.Open("menu")
 PrismUI.Set("menu", "scene", "season", "s1")
 PrismUI.Bind("menu", "ui_menuPause", "", "mirror", "ui_menuPause.scene")
+
+-- The settings' tabs (the screen's tab bar, Q and E, a pad's shoulder buttons) switch pages by the game's own commands:
+-- the value of a "tab" input lists the globals to call in order, the page's way back and then the tab's button command,
+-- such as "Options_ExitSettings|Menu_Gameplay". A way back that opens the game's confirm popup ends the switch there.
+-- Only the menus' globals run.
+local find, sub = string.find, string.sub
+local function OnMenuInput(item, action, value)
+  if action ~= "tab" or type(value) ~= "string" then
+    return
+  end
+  local at = 1
+  while at <= #value do
+    local stop = find(value, "|", at, true)
+    local name = sub(value, at, (stop or #value + 1) - 1)
+    if not (find(name, "^Menu_") or name == "Options_ExitSettings") then
+      return
+    end
+    local f = rawget(_G, name)
+    if type(f) ~= "function" then
+      return
+    end
+    f()
+    local popup = rawget(_G, "Options_PopupShowing")
+    if popup and popup() then
+      return
+    end
+    if not stop then
+      return
+    end
+    at = stop + 1
+  end
+end
+PrismUI.OnInput("menu", OnMenuInput)

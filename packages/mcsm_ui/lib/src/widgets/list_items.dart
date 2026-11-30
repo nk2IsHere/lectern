@@ -108,37 +108,63 @@ class UiListButton extends StatelessWidget {
   final VoidCallback? onSelected;
 
   @override
+  Widget build(BuildContext context) => UiControl(
+    autofocus: autofocus,
+    enabled: !locked,
+    onPressed: onPressed,
+    onSelected: onSelected,
+    stateBuilder: (context, selected, pressed) => UiListButtonLook(
+      label: label,
+      selected: selected,
+      locked: locked,
+      pressed: pressed,
+      width: width,
+    ),
+  );
+}
+
+/// The look of a [UiListButton] in a given state, for a button whose state
+/// the game owns.
+class UiListButtonLook extends StatelessWidget {
+  const UiListButtonLook({
+    super.key,
+    required this.label,
+    this.selected = false,
+    this.locked = false,
+    this.pressed = false,
+    this.width,
+  });
+
+  final String label;
+  final bool selected, locked, pressed;
+  final double? width;
+
+  @override
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
     final w = width ?? UiSkin.listButtonSize.width;
-    return UiControl(
-      autofocus: autofocus,
-      enabled: !locked,
-      onPressed: onPressed,
-      onSelected: onSelected,
-      stateBuilder: (context, selected, pressed) => SizedBox(
-        width: w * px,
-        height: UiSkin.listButtonSize.height * px,
-        child: UiPressedLook(
-          pressed: pressed,
-          child: UiSliceBox(
-            UiSkin.listButton,
-            state: (selected ? 1 : 0) + (locked ? 2 : 0),
-            child: Center(
-              child: Transform.translate(
-                offset: Offset(0, -0.05 * uiUnit * px),
-                child: UiText(
-                  label,
-                  style: UiStyles.buttonLabel.copyWith(
-                    color: locked
-                        ? _lockedLabel
-                        : selected
-                        ? const Color(0xFFFFFFFF)
-                        : _deselected,
-                  ),
-                  width: math.min(5.25 * uiUnit, w - 0.6 * uiUnit),
-                  maxLines: 1,
+    return SizedBox(
+      width: w * px,
+      height: UiSkin.listButtonSize.height * px,
+      child: UiPressedLook(
+        pressed: pressed,
+        child: UiSliceBox(
+          UiSkin.listButton,
+          state: (selected ? 1 : 0) + (locked ? 2 : 0),
+          child: Center(
+            child: Transform.translate(
+              offset: Offset(0, -0.05 * uiUnit * px),
+              child: UiText(
+                label,
+                style: UiStyles.buttonLabel.copyWith(
+                  color: locked
+                      ? _lockedLabel
+                      : selected
+                      ? const Color(0xFFFFFFFF)
+                      : _deselected,
                 ),
+                width: math.min(5.25 * uiUnit, w - 0.6 * uiUnit),
+                maxLines: 1,
               ),
             ),
           ),

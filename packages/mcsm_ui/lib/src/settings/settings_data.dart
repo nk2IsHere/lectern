@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 
 /// One row of a settings tab with its [label], the [description] that the
 /// panel shows while the row has the focus and an [example] for the panel.
-/// A row with a [disabled] reason takes the focus but no change, and the
+/// A row with a [disabled] reason takes the focus but no change. The
 /// panel gives the reason.
 sealed class UiSetting {
   const UiSetting(
@@ -74,8 +74,8 @@ final class UiSettingChoice extends UiSetting {
       values.any((v) => v.length > _segmentChars[values.length]);
 }
 
-/// An amount from 0 to 1 in steps of [step], drawn as a slider with its
-/// value as a percentage.
+/// An amount from 0 to 1 in steps of [step], drawn as a slider with
+/// [text] beside it, or the value as a percentage when null.
 final class UiSettingSlider extends UiSetting {
   const UiSettingSlider(
     super.id,
@@ -83,6 +83,7 @@ final class UiSettingSlider extends UiSetting {
     required this.value,
     required this.onChanged,
     this.step = 0.1,
+    this.text,
     super.description,
     super.disabled,
     super.example,
@@ -90,11 +91,30 @@ final class UiSettingSlider extends UiSetting {
 
   final double value;
   final double step;
+  final String? text;
   final ValueChanged<double> onChanged;
 }
 
+/// A value that steps through choices the screen does not list, drawn as
+/// the value between two chevrons, such as a game's toggle in play.
+/// [onStep] takes -1 or 1.
+final class UiSettingCycle extends UiSetting {
+  const UiSettingCycle(
+    super.id,
+    super.label, {
+    required this.value,
+    required this.onStep,
+    super.description,
+    super.disabled,
+    super.example,
+  });
+
+  final String value;
+  final ValueChanged<int> onStep;
+}
+
 /// A row that opens a page or a screen, drawn as a button with [action] as
-/// its text.
+/// its text, or as a chevron pointing on when [action] is empty.
 final class UiSettingButton extends UiSetting {
   const UiSettingButton(
     super.id,

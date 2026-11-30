@@ -29,9 +29,15 @@ void main() {
     final out = Directory(env['PLAY_OUT'] ?? 'play_out')
       ..createSync(recursive: true);
     final lookRoot = env['PLAY_LOOK']!;
-    // The kit's bitmap fonts draw the screens' texts.
+    // The kit's bitmap fonts draw the screens' texts, its textures the
+    // menus' controls.
     final kit = await tester.runAsync(
-      () async => UiKit(await UiAssets.load(lookRoot)),
+      () async => UiKit(
+        await UiAssets.load(
+          lookRoot,
+          textures: [...UiSkin.textures, ...UiScreens.textures],
+        ),
+      ),
     );
     final dims = (env['PLAY_SIZE'] ?? '1920x1080').split('x');
     final size = Size(double.parse(dims[0]), double.parse(dims[1]));

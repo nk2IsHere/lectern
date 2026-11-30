@@ -55,7 +55,8 @@ class GameMenu extends StatefulWidget {
 
   /// The ids of the buttons to press in turn, a second apart once the
   /// seasons' texts are read (`--menu-press`). The id `back` goes back a
-  /// page, and `up` and `down` move the focus as the arrow keys do. On the
+  /// page, `up` and `down` move the focus as the arrow keys do, `left` and
+  /// `right` change the focused value as they do. On the
   /// episode select a card's id selects that card, `action` presses its
   /// button and `more` opens its More Options. On the settings a tab's id
   /// shows that tab and a row's id presses that row.
@@ -158,6 +159,16 @@ class GameMenuState extends State<GameMenu> {
         back();
         continue;
       }
+      if (presses[i] case 'left' || 'right') {
+        final ctx = primaryFocus?.context;
+        if (ctx != null && ctx.mounted) {
+          Actions.maybeInvoke(
+            ctx,
+            UiAdjustIntent(presses[i] == 'left' ? -1 : 1),
+          );
+        }
+        continue;
+      }
       if (presses[i] case 'up' || 'down') {
         primaryFocus?.focusInDirection(
           presses[i] == 'up' ? TraversalDirection.up : TraversalDirection.down,
@@ -224,6 +235,8 @@ class GameMenuState extends State<GameMenu> {
         onChanged((index + 1) % values.length);
       case UiSettingButton(:final onPressed):
         onPressed();
+      case UiSettingCycle(:final onStep):
+        onStep(1);
       case UiSettingSlider(:final value, :final step, :final onChanged):
         onChanged((value + step).clamp(0.0, 1.0));
       case null:

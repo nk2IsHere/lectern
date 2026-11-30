@@ -489,3 +489,77 @@ class UiStoneButton extends StatelessWidget {
     );
   }
 }
+
+/// A value between two chevrons on S2's stone, [width] reference pixels
+/// wide. A click on a chevron calls [onStep] with -1 or 1, a click on the
+/// value with 1.
+class UiCycleBox extends StatelessWidget {
+  const UiCycleBox({
+    super.key,
+    required this.value,
+    required this.onStep,
+    this.enabled = true,
+    this.width = 420,
+    this.height = 52,
+  });
+
+  final String value;
+  final ValueChanged<int> onStep;
+  final bool enabled;
+  final double width, height;
+
+  /// The width of each chevron's end of the box, in reference pixels.
+  static const end = 56.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    Widget chevron(int step) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onStep(step),
+      child: SizedBox(
+        width: end * px,
+        height: height * px,
+        child: Center(
+          child: UiChevron(
+            quarterTurns: step < 0 ? 3 : 1,
+            size: 26,
+            opacity: enabled ? 1 : 0.4,
+          ),
+        ),
+      ),
+    );
+    return SizedBox(
+      width: width * px,
+      height: height * px,
+      child: UiStoneBox(
+        state: enabled ? UiStone.normal : UiStone.dark,
+        child: Row(
+          children: [
+            chevron(-1),
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onStep(1),
+                child: Center(
+                  child: UiText(
+                    value,
+                    style: UiStyles.rowLabel.copyWith(
+                      glyphScale: 0.85,
+                      color: enabled
+                          ? const Color(0xFFFFFFFF)
+                          : const Color(0xFF777777),
+                    ),
+                    width: width - 2 * end,
+                    maxLines: 1,
+                  ),
+                ),
+              ),
+            ),
+            chevron(1),
+          ],
+        ),
+      ),
+    );
+  }
+}

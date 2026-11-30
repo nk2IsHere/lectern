@@ -41,12 +41,14 @@ typedef MirrorText = Widget? Function(BoundAgent a, String font);
 /// the meshes that S2 draws in place of the scenes' own, and those drawn as
 /// the session's season has them. The item `scene` may hold `season`, the
 /// overlay of a scene of S1. [text] may draw a text agent in its own way,
-/// and the meshes of [hide] (stems in lower case) do not draw.
+/// and the meshes of [hide] (stems in lower case) do not draw, nor the
+/// items that [skip] gives true for.
 Widget mirrorScreen(
   UiScreenContext c,
   SceneScreen spec, {
   MirrorText? text,
   Set<String> hide = const {},
+  bool Function(String item, Map<String, Object?> v)? skip,
 }) {
   final s = c.screen;
   final s2 = c.season;
@@ -70,6 +72,7 @@ Widget mirrorScreen(
   for (final MapEntry(:key, :value) in s.items.entries) {
     final v = value.values;
     if (key == 'scene' || v['shown'] != true) continue;
+    if (skip != null && skip(key, v)) continue;
     names[value] = key;
     final priority = number(v['priority']), layer = number(v['layer']);
     if (v['mesh'] case final String mesh

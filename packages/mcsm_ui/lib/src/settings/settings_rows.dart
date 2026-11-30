@@ -64,6 +64,9 @@ class UiSettingRow extends StatelessWidget {
         s.onChanged(to);
       case UiSettingSlider():
         _setSlider(context, s, s.value + step * s.step);
+      case UiSettingCycle():
+        _sound(context, UiSound.select);
+        s.onStep(step);
       case UiSettingButton():
         _sound(context, UiSound.locked);
     }
@@ -91,6 +94,8 @@ class UiSettingRow extends StatelessWidget {
         s.onChanged((s.index + 1) % s.values.length);
       case UiSettingSlider():
         break;
+      case UiSettingCycle():
+        s.onStep(1);
       case UiSettingButton():
         s.onPressed();
     }
@@ -215,19 +220,28 @@ class UiSettingRow extends StatelessWidget {
               value: s.value,
               selected: selected,
               enabled: s.enabled,
-              width: 300,
+              width: UiSettingsLayout.sliderWidth,
               onSet: (v) => _setSlider(context, s, v),
             ),
             SizedBox(width: 16 * px),
             UiText(
-              '${(s.value * 100).round()} %',
+              s.text ?? '${(s.value * 100).round()} %',
               style: UiStyles.rowLabel.copyWith(glyphScale: 0.85),
               align: UiAlign.left,
-              width: w - 316,
+              width: w - UiSettingsLayout.sliderWidth - 16,
               maxLines: 1,
             ),
           ],
         );
+      case UiSettingCycle():
+        return UiCycleBox(
+          value: s.value,
+          enabled: s.enabled,
+          width: w,
+          onStep: (step) => _adjust(context, step),
+        );
+      case UiSettingButton() when s.action.isEmpty:
+        return const UiChevron(quarterTurns: 1, size: 30);
       case UiSettingButton():
         return GestureDetector(
           onTap: s.enabled

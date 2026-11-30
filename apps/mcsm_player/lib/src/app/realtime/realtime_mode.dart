@@ -27,10 +27,12 @@ import 'package:mcsm_game/mcsm_game.dart'
         WindowOp;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
-import 'package:mcsm_ui/mcsm_ui.dart' show UiLayer, UiPointerMaps;
+import 'package:mcsm_ui/mcsm_ui.dart'
+    show UiKey, UiKeyMaps, UiLayer, UiPointerMaps;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_loop/prismarine_loop.dart';
-import 'package:prismarine_pad/prismarine_pad.dart' show HostPads, PadDevice;
+import 'package:prismarine_pad/prismarine_pad.dart'
+    show HostPads, PadButton, PadDevice;
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../../binding/camera.dart' show ViewCamera;
@@ -595,6 +597,7 @@ class _PlayerAppState extends State<PlayerApp>
       }
       return KeyEventResult.handled;
     }
+    if (_uiKey(e)) return KeyEventResult.handled;
     final vk = vkOf(e.logicalKey);
     _trace?.note({
       'key': e.logicalKey.keyLabel,
@@ -614,6 +617,39 @@ class _PlayerAppState extends State<PlayerApp>
     }
     return KeyEventResult.handled;
   }
+
+  /// The keys a screen of the UI took on their way down, whose way up the
+  /// game does not receive either.
+  final _uiKeys = <LogicalKeyboardKey>{};
+
+  /// Q and E go to a screen of the UI that takes them ([UiKeyMaps]), such
+  /// as the settings' tabs in play, before the game.
+  bool _uiKey(KeyEvent e) {
+    if (e is KeyUpEvent) return _uiKeys.remove(e.logicalKey);
+    if (e is! KeyDownEvent) return _uiKeys.contains(e.logicalKey);
+    final key = switch (e.logicalKey) {
+      LogicalKeyboardKey.keyQ => UiKey.tabLeft,
+      LogicalKeyboardKey.keyE => UiKey.tabRight,
+      _ => null,
+    };
+    if (key == null || !_postUiKey(key)) return false;
+    _uiKeys.add(e.logicalKey);
+    return true;
+  }
+
+  /// Posts the input that an open screen gives for [key]. Returns whether
+  /// one took it.
+  bool _postUiKey(UiKey key) {
+    if (UiKeyMaps.maps.isEmpty) return false;
+    final s = widget.session;
+    final hit = UiKeyMaps.map(s.view.shownUis, key);
+    if (hit == null) return false;
+    s.sim.post(ExtensionOp(hit.$1, hit.$2));
+    return true;
+  }
+
+  /// The pad's shoulder buttons of the last read, for their presses.
+  bool _padLeft = false, _padRight = false;
 
   final _padFeed = PadFeed();
   String? _padName;

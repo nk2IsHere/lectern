@@ -1,6 +1,6 @@
 // The settings screen: a breadcrumb with the way back at the top left, the
 // tabs under it, the shown tab's rows as a list down the left with each
-// row's label and value, and a panel at the right with the focused row's
+// row's label and value. A panel at the right shows the focused row's
 // example and description, as docs/superpowers/specs' menus' layout design
 // lays it out after Control's options. The surfaces are S2's: its stone
 // button, its selection's blue fill and yellow frame, its fonts and sounds.
@@ -25,7 +25,7 @@ abstract final class UiSettingsLayout {
   static const listTop = 236.0, listBottom = 1000.0, listWidth = 864.0;
   static const rowHeight = 64.0, rowPitch = 72.0;
   static const labelLeft = 24.0, labelWidth = 370.0;
-  static const valueLeft = 410.0, valueWidth = 420.0;
+  static const valueLeft = 410.0, valueWidth = 420.0, sliderWidth = 250.0;
   static const scrollbarLeft = left + listWidth + 14, scrollbarWidth = 10.0;
   static const panelLeft = 1010.0, panelRight = 1824.0;
 
@@ -279,18 +279,22 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                   (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) * px,
               child: UiScrollbar(_scroll, metrics: _metrics),
             ),
-            Positioned(
-              left: UiSettingsLayout.panelLeft * px,
-              top: UiSettingsLayout.listTop * px,
-              width:
-                  (UiSettingsLayout.panelRight - UiSettingsLayout.panelLeft) *
-                  px,
-              height:
-                  (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) * px,
-              child: IgnorePointer(
-                child: UiSettingPanel(focused, key: const ValueKey('panel')),
+            // A page of the game's without rows, such as its controls
+            // diagram, keeps the room for its own picture.
+            if (!page.external || rows.isNotEmpty)
+              Positioned(
+                left: UiSettingsLayout.panelLeft * px,
+                top: UiSettingsLayout.listTop * px,
+                width:
+                    (UiSettingsLayout.panelRight - UiSettingsLayout.panelLeft) *
+                    px,
+                height:
+                    (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) *
+                    px,
+                child: IgnorePointer(
+                  child: UiSettingPanel(focused, key: const ValueKey('panel')),
+                ),
               ),
-            ),
             if (rows.where((r) => r.id == _open).firstOrNull
                 case final UiSettingChoice c?)
               ..._dropdown(c, px),
@@ -309,7 +313,8 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
         final below = p != null && p.pixels < p.maxScrollExtent - 1;
         final above = p != null && p.pixels > 1;
         // The list fades out at its last visible rows while rows are
-        // hidden past them, and at its first while rows are hidden above.
+        // hidden past them. It fades at its first rows while rows are
+        // hidden above.
         return ShaderMask(
           blendMode: BlendMode.dstIn,
           shaderCallback: (r) => LinearGradient(
@@ -399,7 +404,7 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
 }
 
 /// The panel beside the list for the focused [setting]: its label, its
-/// example and its description, and the reason a disabled row takes no
+/// example, its description and the reason a disabled row takes no
 /// change. A new setting's content fades in.
 class UiSettingPanel extends StatelessWidget {
   const UiSettingPanel(this.setting, {super.key});

@@ -1,0 +1,212 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:mcsm_ui_mod_screens/mcsm_ui_mod_screens.dart';
+import 'package:mcsm_ui_mod_screens/src/play/menu_layout.dart';
+import 'package:prismarine_ui/prismarine_ui.dart';
+
+import 'shots.dart';
+
+/// The UI scenes' view: 10.795 units high, 16:9.
+const _h = 10.795, _w = _h * 16 / 9;
+
+/// Sets [item] of the screen `menu` at [x], [y] in UI units from the
+/// view's centre, y up, with a box [w] by [h] about its place when [w] is
+/// given, as the mirror binding gives an agent.
+void _item(
+  UiModel m,
+  String item, {
+  double x = 0,
+  double y = 0,
+  double? w,
+  double h = 0.8,
+  bool shown = true,
+  Map<String, Object> more = const {},
+}) {
+  final values = <String, Object>{
+    'shown': shown,
+    'alpha': 1.0,
+    'priority': 300.0,
+    'x': 0.5 + x / _w,
+    'y': 0.5 - y / _h,
+    'sx': 1 / _h,
+    'sy': 1 / _h,
+    if (w != null) ...{
+      'bx0': -w / 2,
+      'bx1': w / 2,
+      'by0': -h / 2,
+      'by1': h / 2,
+    },
+    ...more,
+  };
+  for (final MapEntry(:key, :value) in values.entries) {
+    m.set('menu', item, key, value);
+  }
+}
+
+/// S2's pause menu, its settings page and its Audio/Display page as the
+/// mirror gives them with Audio/Display shown, its second row selected.
+UiModel _audioPage() {
+  final m = UiModel()..open('menu');
+  _item(m, 'ui_menuPause_header', more: {'text': 'Paused'}, shown: false);
+  _item(m, 'ui_menuSettings_header', more: {'text': 'Settings'}, shown: false);
+  for (final (i, (id, label)) in const [
+    ('controls', 'Controls'),
+    ('audioDisplay', 'Audio/Display'),
+    ('gameplay', 'Gameplay'),
+  ].indexed) {
+    final y = 3.0 - i;
+    _item(m, 'ui_menuSettings_${id}_button', y: y, w: 6.7, shown: false);
+    _item(
+      m,
+      'ui_menuSettings_${id}_label',
+      y: y,
+      shown: false,
+      more: {'text': label},
+    );
+  }
+  const p = 'ui_menuSettingsAudioDisplay';
+  _item(m, '${p}_header', y: 4.5, more: {'text': 'Audio/Display Settings'});
+  _item(
+    m,
+    '${p}_master_button',
+    y: 3,
+    w: 11,
+    more: {'uvV': 0.0, 'mesh': 'ui_listButton_wideBackground.d3dmesh'},
+  );
+  _item(m, '${p}_master_label', x: -3, y: 3, more: {'text': 'Volume : 7'});
+  _item(m, '${p}_master_background', x: 2.5, y: 3, w: 5.4, h: 0.5);
+  _item(m, '${p}_master_handle', x: 2.5, y: 3, w: 0.6, h: 0.6);
+  _item(m, '${p}_subtitles_button', y: 2, w: 11, more: {'uvV': 0.25});
+  _item(m, '${p}_subtitles_label', x: -3, y: 2, more: {'text': 'Subtitles'});
+  _item(m, '${p}_subtitles_value', x: 2, y: 2, more: {'text': 'On'});
+  _item(m, '${p}_subtitles_arrowLeft', x: 0, y: 2, w: 0.5, h: 0.5);
+  _item(m, '${p}_subtitles_arrowRight', x: 4.6, y: 2, w: 0.5, h: 0.5);
+  _item(m, '${p}_size_button', y: 1, w: 11, more: {'uvV': 0.0});
+  _item(m, '${p}_size_label', x: -3, y: 1, more: {'text': 'Size'});
+  _item(m, '${p}_size_value', x: 2, y: 1, more: {'text': 'Small'});
+  _item(m, '${p}_size_arrowLeft', x: 0, y: 1, w: 0.5, h: 0.5);
+  _item(m, '${p}_size_arrowRight', x: 4.6, y: 1, w: 0.5, h: 0.5);
+  _item(m, '${p}_tooltipDisplay', y: -3.5, more: {'text': 'Shows the lines.'});
+  _item(
+    m,
+    '${p}_legendButton_back',
+    y: -4.5,
+    w: 2.4,
+    h: 0.56,
+    more: {'text': 'Previous Menu'},
+  );
+  _item(
+    m,
+    'ui_menuPause_background',
+    w: 19.6,
+    h: 11,
+    more: {'mesh': 'ui_menuPause_background.d3dmesh'},
+  );
+  return m;
+}
+
+/// Shares of the view of [r]'s centre.
+Offset _share(Rect r) => Offset(r.center.dx / 1920, r.center.dy / 1080);
+
+void main() {
+  registerUiModScreens();
+
+  test('the page, its tabs and rows come from the hidden menu', () {
+    final ui = UiReplica()..apply(_audioPage().takeDelta()!);
+    final c = UiScreenContext(ui.screens['menu']!, (_) {});
+    final layout = MenuLayout.of(c)!;
+    expect(layout.page.prefix, 'ui_menuSettingsAudioDisplay');
+    expect(layout.path, ['Paused', 'Settings', 'Audio/Display Settings']);
+    expect(
+      [for (final t in layout.tabs) t.$1],
+      ['controls', 'audioDisplay', 'gameplay'],
+    );
+    expect(layout.tab, 1);
+    final rows = layout.page.rows;
+    expect([for (final r in rows) r.id], ['master', 'subtitles', 'size']);
+    expect(rows[0].label, 'Volume');
+    expect(rows[0].value, '7');
+    expect(rows[0].amount, closeTo(0.5, 0.01));
+    expect(layout.page.selected, 'subtitles');
+    expect(layout.page.tooltip, 'Shows the lines.');
+    // A tab switch is the page's way back, then the tab's command.
+    expect(layout.switchTo(2), 'Options_ExitSettings|Menu_Gameplay');
+    expect(layout.switchTo(1), isNull);
+    final e = menuKeyMap(ui.screens['menu']!, UiKey.tabRight)!;
+    expect(e.toJson(), [
+      'menu',
+      'gameplay',
+      'tab',
+      'Options_ExitSettings|Menu_Gameplay',
+    ]);
+  });
+
+  test('a drawn row and its value take the cursor into the hidden agents', () {
+    final ui = UiReplica()..apply(_audioPage().takeDelta()!);
+    const view = Size(1920, 1080);
+    final screen = ui.screens['menu']!;
+    // The second row's label: the hidden subtitles button.
+    final row = UiSettingsLayout.rowRect(1, 0);
+    final onLabel = Offset((row.left + 100) / 1920, row.center.dy / 1080);
+    final q = menuPointerMap(screen, view, onLabel)!;
+    expect(q.dy, closeTo(0.5 - 2 / _h, 0.01));
+    // Its checkbox: the hidden right arrow, which steps the toggle.
+    final box = Rect.fromLTWH(
+      UiSettingsLayout.left + UiSettingsLayout.valueLeft,
+      row.top,
+      44,
+      row.height,
+    );
+    final a = menuPointerMap(screen, view, _share(box))!;
+    expect(a.dx, closeTo(0.5 + 4.6 / _w, 0.02));
+    // The cycle's left chevron of the third row: the hidden left arrow.
+    final row3 = UiSettingsLayout.rowRect(2, 0);
+    final left = Rect.fromLTWH(
+      UiSettingsLayout.left + UiSettingsLayout.valueLeft,
+      row3.top,
+      UiCycleBox.end,
+      row3.height,
+    );
+    final l = menuPointerMap(screen, view, _share(left))!;
+    expect(l.dx, closeTo(0.5, 0.02));
+    expect(l.dy, closeTo(0.5 - 1 / _h, 0.01));
+  });
+
+  testWidgets('the screen draws the page in the settings layout', (
+    tester,
+  ) async {
+    final root = seasonTwo();
+    final kit = root == null
+        ? UiKit.empty()
+        : (await tester.runAsync(
+            () async => UiKit(
+              await UiAssets.load(
+                root,
+                textures: [...UiSkin.textures, ...playTextures],
+              ),
+            ),
+          ))!;
+    final ui = UiReplica()..apply(_audioPage().takeDelta()!);
+    final posted = <UiEvent>[];
+    await shoot(
+      tester,
+      kit,
+      'menu_in_play',
+      UiLayer(
+        ui: ui,
+        kit: ValueNotifier(kit),
+        screenOf: (s) => Offset.zero & s,
+        post: posted.add,
+      ),
+      size: const Size(1920, 1080),
+    );
+    expect(find.byType(UiSettingsScreen), findsOneWidget);
+    // A click on a tab runs the game's commands for it.
+    await tester.tap(
+      find.byWidgetPredicate((w) => w is UiText && w.text == 'Gameplay'),
+    );
+    await tester.pump();
+    expect(posted.single.toJson().last, 'Options_ExitSettings|Menu_Gameplay');
+  });
+}

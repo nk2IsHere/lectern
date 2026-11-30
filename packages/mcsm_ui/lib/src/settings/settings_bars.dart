@@ -16,7 +16,7 @@ const _dim = Color(0xFF9A9A9A);
 
 /// The way back at the top left: S2's back icon, the key or pad button that
 /// goes back and the [path] from the root, its last part bright. The mouse
-/// over it shows S2's legend frame, and a click goes back unless the game
+/// over it shows S2's legend frame. A click goes back unless the game
 /// receives the pointer ([external]).
 class UiBreadcrumb extends StatefulWidget {
   const UiBreadcrumb(

@@ -2,7 +2,8 @@
 // hidden agents that the game hit-tests. The player moves the cursor that it
 // sends to the game from a drawn control into its hidden agent, and the game
 // picks and rolls over as without the mod. The route records the cursor the
-// game received.
+// game received. The UI's own keys of a screen in play, such as the tab
+// keys of the settings, go to the screen before the game.
 import 'package:flutter/widgets.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
@@ -62,4 +63,39 @@ Offset? pointerByRects(Iterable<(Rect, Rect)> pairs, Offset p) {
   const gap = 0.005;
   final below = hiddenAll.bottom + gap;
   return Offset(p.dx, below < 1 ? below : hiddenAll.top - gap);
+}
+
+/// A key of the UI's own that a screen in play may take before the game:
+/// the previous or next tab (Q and E, a pad's shoulder buttons).
+enum UiKey { tabLeft, tabRight }
+
+/// Gives the input that the open [screen] sends for [key], or null to leave
+/// the key to the game.
+typedef UiKeyMap = UiEvent? Function(UiScreen screen, UiKey key);
+
+/// The key maps of the screens, registered by the build-time mods.
+abstract final class UiKeyMaps {
+  /// The maps by the names of their screens.
+  static final maps = <String, UiKeyMap>{};
+
+  /// Adds [screens]. A screen of a name that has a map keeps it.
+  static void register(Map<String, UiKeyMap> screens) {
+    for (final MapEntry(:key, :value) in screens.entries) {
+      maps.putIfAbsent(key, () => value);
+    }
+  }
+
+  /// Returns the input for [key] under the open screens of [uis], the
+  /// models by the ids of their extensions, with the id of the extension it
+  /// goes to: the first map that takes the key decides.
+  static (String, UiEvent)? map(List<(String, UiReplica)> uis, UiKey key) {
+    for (final (id, ui) in uis) {
+      for (final MapEntry(key: name, :value) in maps.entries) {
+        final s = ui.screens[name];
+        if (s == null || !s.open) continue;
+        if (value(s, key) case final e?) return (id, e);
+      }
+    }
+    return null;
+  }
 }

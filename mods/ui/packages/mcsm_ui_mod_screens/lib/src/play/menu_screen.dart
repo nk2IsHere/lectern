@@ -2,14 +2,15 @@
 // settings it opens, the controls diagram, the brightness popup and the
 // popups of the menu framework, each the mirror of its hidden UI scene.
 // The game's menus clone their widgets from template scenes into these
-// scenes, so the mirror holds every widget a menu adds. The cursor's
-// clicks and the keys reach the hidden buttons, where the screen draws
-// them.
+// scenes, so the mirror holds every widget a menu adds. The pause and
+// settings menus draw in the layout of menu_layout.dart. The cursor's
+// clicks and the keys reach the hidden buttons.
 import 'package:flutter/widgets.dart';
 
 import 'package:mcsm_ui/mcsm_ui.dart';
 import '../present/mirror_screen.dart';
 import 'bound_parts.dart';
+import 'menu_layout.dart';
 import 'play_assets.dart';
 import 'scene_screen.dart';
 
@@ -72,13 +73,37 @@ const _menu = SceneScreen('menu');
 /// The screen draws S2's legend button in their place.
 const _legendMeshes = {'ui_legendbutton', 'ui_legendbuttonbig'};
 
-/// The widget of the screen `menu`.
-Widget menuScreen(UiScreenContext c) => mirrorScreen(
-  c,
-  c.text('scene', 'season').isEmpty ? _menu : _menuMapped,
-  text: _legendText,
-  hide: _legendMeshes,
-);
+/// The widget of the screen `menu`: the pause and settings menus in the
+/// menus' layout over the dimmed game. The rest of its scenes (the
+/// controls diagram, the popups) draw mirrored over them.
+Widget menuScreen(UiScreenContext c) {
+  final layout = MenuLayout.of(c);
+  // Between two pages no page shows its header: the menu's own agents wait
+  // for the next page, and the popups draw.
+  final up = layout == null ? menuUp(c) : null;
+  final mirror = mirrorScreen(
+    c,
+    c.text('scene', 'season').isEmpty ? _menu : _menuMapped,
+    text: _legendText,
+    hide: _legendMeshes,
+    skip: layout?.skip ?? (_, v) => v['priority'] == up || isMenuBackdrop(v),
+  );
+  if (layout == null && up == null) return mirror;
+  return Stack(
+    children: [
+      const Positioned.fill(child: IgnorePointer(child: menuShade)),
+      if (layout != null)
+        Positioned.fill(
+          child: UiView(
+            child: layout.pause
+                ? layout.pauseList()
+                : UiSettingsScreen(layout.settings()),
+          ),
+        ),
+      Positioned.fill(child: mirror),
+    ],
+  );
+}
 
 /// An icon of the game's text markup, `<ui_legend_backIcon.d3dtx:-15>`.
 final _icon = RegExp(r'<([^>.:]+)(?:\.d3dtx)?(?::[^>]*)?>');

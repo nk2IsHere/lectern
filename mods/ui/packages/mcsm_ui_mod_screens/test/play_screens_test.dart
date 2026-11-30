@@ -357,7 +357,7 @@ void main() {
     );
   });
 
-  testWidgets('the pause menu draws the agents its scene mirror gives', (
+  testWidgets('the pause menu draws its buttons in the menus\' layout', (
     tester,
   ) async {
     final kit = await _kit(tester);
@@ -374,6 +374,14 @@ void main() {
       (3, 0.2, 'Settings'),
       (4, -0.8, 'Main Menu'),
     ]) {
+      _item(model, 'menu', 'ui_menuPause_b${n}_button', {
+        'visible': true,
+        'x': 0,
+        'y': y,
+        'w': 6.7,
+        'h': 0.8,
+        'uvV': n == 3 ? 0.25 : 0.0,
+      });
       _item(model, 'menu', 'ui_menuPause_b${n}_label', {
         'visible': true,
         'x': -2.5,
@@ -389,6 +397,11 @@ void main() {
       for (final t in tester.widgetList<UiText>(find.byType(UiText))) t.text,
     ];
     expect(texts, ['Paused', 'Resume Game', 'Settings', 'Main Menu']);
+    // The game's selection draws as the list button's selected state.
+    final looks = tester.widgetList<UiListButtonLook>(
+      find.byType(UiListButtonLook),
+    );
+    expect([for (final l in looks) l.selected], [false, true, false]);
   });
 }
 

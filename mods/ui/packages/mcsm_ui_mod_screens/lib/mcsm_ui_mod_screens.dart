@@ -9,6 +9,7 @@ import 'src/notification_screen.dart';
 import 'src/play/dialog_box_screen.dart';
 import 'src/play/dialog_screen.dart';
 import 'src/play/hud_screen.dart';
+import 'src/play/menu_layout.dart';
 import 'src/play/menu_screen.dart';
 import 'src/play/notification_scene_screen.dart' show notificationScreenOfScene;
 import 'src/play/play_assets.dart';
@@ -25,12 +26,15 @@ export 'src/play/scene_screen.dart';
 export 'src/play/ui_mesh.dart';
 
 /// Registers the UI mod's screens, their textures and their assets' reads
-/// with the UI layer in this isolate, and the screens' pointer maps.
+/// with the UI layer in this isolate, and the screens' pointer and key
+/// maps.
 void registerUiModScreens() {
   UiPointerMaps.register({
     'dialog': dialogPointerMap,
     'dialogBox': dialogBoxPointerMap,
+    'menu': menuPointerMap,
   });
+  UiKeyMaps.register({'menu': menuKeyMap});
   _registerScreens();
 }
 
