@@ -4,7 +4,7 @@ description: Where mcsm is now, on one page — phase, live data, in flight, nex
 type: project
 ---
 
-# State (2026-11-29)
+# State (2026-11-30)
 
 Rewrite this page when a landing changes what is live or in flight; never append to it.
 
@@ -16,6 +16,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
   - both seasons draw through one builder over a season's pass set, our own programs and one pulled path for every mesh pass ([one builder](../superpowers/specs/2026-11-24-one-builder.md));
   - one game folder holds both seasons;
   - the player is a prismarine app that a fresh computer with the installs makes and runs with one command.
+- The game's UI is moving to Flutter in S2's look ([design](../superpowers/specs/2026-11-29-flutter-ui-design.md), [plan](../superpowers/specs/2026-11-29-flutter-ui-plan.md)): the `ui_*` scenes keep running hidden in the sim and Flutter draws the screens from them through PrismUI's bindings; the mod `mods/ui/` (in git, our files only) is live through the game folder's `ui.yml`. Landed: the foundation, the S2 theme kit, the game-wide main menu (it replaces the launcher for players; `--launcher` keeps the developer one), dialog and choices, subtitles, notifications, the pause menu, the play screens, the presentation scenes. Fingerprints are the same with and without the mod. In progress (U6): real-time checks of both seasons and the screens still drawn from their scenes.
 - The owner's playtest of S2's Ep203–205 (2026-11-21/22) and its fix phase are closed; every note is fixed, proven faithful (a quirk in [docs/quirks](../quirks/README.md)) or an open item in its area doc.
 
 ## Live data
@@ -23,7 +24,7 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - `main` is pushed to origin after every gate.
 - The game folder `$MCSM_DATA/converted/game/` holds every live episode: the seasons `s1` and `s2` and each episode beside them (`ep101` … `ep108`, `adv_forestTreehouse`, `ep201` … `ep205`, `adv_orderHallTreasureRoom201`), each an overlay with its `metadata.yml`, its cooked data in `cooked/`; the player and every tool read it through `sliceFile` ([pipeline](../areas/pipeline.md) "The game folder"). `mcsm game update --check` says whether a slicer change made any part stale; a refresh goes through `mcsm game copy` and `mcsm game take`, a remake through `mcsm game remake`.
 - D1 reference: `$MCSM_DATA/reference/d1/306ed8ae/` (the game folder's treehouse; two runs give the same bytes, and a debug build gives them too).
-- Regression corpus: baseline acbc355c (2026-11-27); main e9833020 checked against it on 2026-11-29, 32 runs the same. Two runs' slices are newer than the baseline records (same sizes and fingerprints): a rebaseline brings back the replays from snapshots. One big run follows the end of a phase of work.
+- Regression corpus: baseline acbc355c (2026-11-27); main e9833020 checked against it on 2026-11-29, 32 runs the same. With the UI mod live a session refuses snapshots taken without it, so the corpus replays from the start until it is baselined again; the UI's plan ends with one corpus run (U6). One big run follows the end of a phase of work.
 - Engine release: prismarine1, its release archives and since 2026-11-29 a debug archive for each of the six targets, so debug builds and the gate's integration test run on the patched engine ([engine](../areas/engine.md)); Flutter's own engine is refused by the player.
 - CI: paused; the local gate is the only check. The gate starts a short macOS player test, so it waits while the owner plays.
 
@@ -36,8 +37,8 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 ## Next (in order)
 
-- The owner plays the episodes again after the renderer merge; their notes and the small open items get fixed.
-- Then the production goals ([goals](goals.md)): a launcher and one common UI, cuts and scene swaps without hitches, audio pools. The game folder stays overlays; no single-slice merge (owner, 2026-11-29).
+- The UI's last step (U6): every episode from the main menu to its end in real time, the remaining screens, D1 and one corpus run; then the owner's playtest.
+- Then the production goals ([goals](goals.md)): cuts and scene swaps without hitches, audio pools. The game folder stays overlays; no single-slice merge (owner, 2026-11-29).
 - Open items worth a later round, each in its area doc: the scene open's sim ticks, the end-of-episode key art's listing speed, the build isolate's per-light kept slots, S2 overlays on the wall clock, S2's legend button labels, S1's cursor with bars, a debug player on Linux and Windows.
 
 ## Open for the owner
