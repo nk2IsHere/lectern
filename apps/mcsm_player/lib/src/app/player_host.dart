@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:mcsm_game/mcsm_game.dart'
     show DebugMenuEntry, FlagOp, InputReplay;
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -25,10 +26,12 @@ import 'launch/launcher_settings.dart';
 import 'launch/season_store.dart';
 import 'menu/game_catalog.dart';
 import 'menu/game_menu.dart';
+import 'menu/menu_backdrop.dart';
 import 'menu/menu_kit.dart';
 import 'menu/playthrough.dart';
 import 'platform/bindings.dart';
 import 'platform/input_map.dart' show padButtonsOf;
+import 'realtime/frame_log.dart';
 import 'realtime/realtime_mode.dart';
 import 'session/session.dart';
 
@@ -79,8 +82,23 @@ class _PlayerHostState extends State<PlayerHost> {
     );
   }
 
+  /// The main menu's live 3D backdrop.
+  late final _backdrop = MenuBackdrop(
+    log: _log,
+    onChange: () {
+      if (mounted) setState(() {});
+    },
+  );
+
+  /// The menu's frames in MCSM_FRAME_LOG while no session logs them.
+  void _menuTimings(List<ui.FrameTiming> ts) {
+    if (_menu) FrameLog.shared?.timings(ts);
+  }
+
   @override
   void dispose() {
+    unawaited(_backdrop.close());
+    SchedulerBinding.instance.removeTimingsCallback(_menuTimings);
     _padTimer?.cancel();
     unawaited(_menuAudio?.pause());
     _devicesTimer?.cancel();
@@ -204,6 +222,8 @@ class _PlayerHostState extends State<PlayerHost> {
     _padTimer?.cancel();
     _padTimer = null;
     setState(() => _menu = false);
+    // The episode's session takes the backdrop's memory.
+    unawaited(_backdrop.close());
     // The game's own way back to its main menu ends the run, and
     // [_finished] shows this menu.
     _open(null, start: {...s.start, 'mainMenu': true}, none: true);
@@ -290,6 +310,7 @@ class _PlayerHostState extends State<PlayerHost> {
       a.renderPrefs = _settings.renderPrefs;
     }
     if (a.profile case final dir?) debug.profiler = openProfiler(dir);
+    SchedulerBinding.instance.addTimingsCallback(_menuTimings);
     _devicesTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && (_launcher || _menu)) setState(() {});
     });
@@ -437,6 +458,7 @@ class _PlayerHostState extends State<PlayerHost> {
     }
     widget.args.renderPrefs = p;
     _settings.renderPrefs = p;
+    _backdrop.setRenderPrefs(p);
   });
 
   Widget _menuScreen() {
@@ -453,6 +475,17 @@ class _PlayerHostState extends State<PlayerHost> {
           catalog: _catalog,
           stores: menuStores(saves, _catalog),
           options: _options,
+          backdrop: _backdrop.view(),
+          backdropShown: _backdrop.shown,
+          onBackdropSeason: (season) {
+            final entry = _catalog[season]
+                ?.where((e) => e.isEpisode)
+                .firstOrNull;
+            // Opened after the menu's own first frame while the menu shows.
+            if (entry != null && _menu) {
+              unawaited(_backdrop.open(widget.args, entry));
+            }
+          },
           onStart: _menuStart,
           onExit: () => exit(0),
         ),

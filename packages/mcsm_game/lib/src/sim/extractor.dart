@@ -141,6 +141,16 @@ class FrameExtractor {
   /// The active scenes as last sent ([extract]).
   List<SceneFrame>? _sentScenes;
 
+  /// A scene drawn hidden, as the game hides it or as one of the game's UI
+  /// (`ui_*`) in a session of scenery only ([GameSession.sceneryOnly]).
+  bool _hidden(bool hidden, String name) =>
+      hidden ||
+      (game.sceneryOnly &&
+          name.length > 3 &&
+          name.codeUnitAt(0) | 0x20 == 0x75 &&
+          name.codeUnitAt(1) | 0x20 == 0x69 &&
+          name.codeUnitAt(2) == 0x5f);
+
   /// Whether the active scenes differ from [_sentScenes]: names, hidden,
   /// render priorities and their run-time agents in order.
   bool _scenesChanged() {
@@ -149,7 +159,7 @@ class FrameExtractor {
     for (var i = 0; i < active.length; i++) {
       final s = active[i], f = sent[i];
       if (f.name != s.name ||
-          f.hidden != s.hidden ||
+          f.hidden != _hidden(s.hidden, s.name) ||
           f.renderPriority != s.renderPriority) {
         return true;
       }
@@ -296,7 +306,7 @@ class FrameExtractor {
             for (final s in game.scenes.active)
               SceneFrame(
                 s.name,
-                hidden: s.hidden,
+                hidden: _hidden(s.hidden, s.name),
                 renderPriority: s.renderPriority,
                 runtimeAgents: [
                   for (final a in s.agents)

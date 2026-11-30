@@ -7,7 +7,8 @@ import '../walk/idle_pins.dart';
 /// Boots [g] as a run's start says (spec R2–R3): `continue` (the store's
 /// latest checkpoint, or its `save`), `episode` (a new game; `choices`
 /// for a later episode, replaced by the set the game read), `debug` (a
-/// shipped debug menu button: `script`, `command`) or the slice seed;
+/// shipped debug menu button: `script`, `command`), `menu` (the season's
+/// own main menu with its key art) or the slice seed;
 /// then its `lua`, if any, on the main state; its `idlePins` set the
 /// oracle's idle phases into the run, its `drive` the steps a comparison
 /// takes, `mainMenu` ends the slice where the game returns to its main
@@ -41,6 +42,8 @@ void bootStart(GameSession g, Map<String, Object?> start) {
         start['script']! as String,
         start['command'] as String?,
       );
+    case 'menu':
+      g.bootMainMenu(set);
     case 'episode':
       // A later episode reads the earlier ones' choices (`choices`: random,
       // A, B or save); the start records what the game read, so a replay

@@ -638,6 +638,23 @@ extension GameSessionBoot on GameSession {
     preloader?.warm();
   }
 
+  /// Boots the season's own main menu as the title screen's Press Start
+  /// opens it. The menu's state and the title's content update run in a
+  /// system script state, then `SubProject_Switch("Menu", "Menu_Main.lua")`
+  /// requests the reset that boots Menu_Main.lua with its key art scene at
+  /// frame step 10. Only the key art and the other scenery are drawn.
+  void bootMainMenu(String episodeSet) {
+    sceneryOnly = true;
+    initEngine();
+    _seedMenuState(episodeSet);
+    _init(system: true, engine: true, loaded: false);
+    _titleContentUpdate();
+    lua.sm.doString(
+      'require("SubProject.lua") SubProject_Switch("Menu", "Menu_Main.lua")',
+    );
+    preloader?.warm();
+  }
+
   static String _luaQuote(String s) =>
       '"${s.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
 

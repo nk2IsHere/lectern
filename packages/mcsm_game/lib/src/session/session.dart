@@ -903,6 +903,10 @@ class GameSession implements SceneHooks {
   /// it from the run's start (`mainMenu`), also for a restored session.
   bool endAtMainMenu = false;
 
+  /// Only the scenes that are not the game's UI (`ui_*`) are drawn, as for
+  /// the game-wide main menu's backdrop of the season's key art.
+  bool sceneryOnly = false;
+
   /// The save slot a boot plays in (`Saved Game Bundle`, such as
   /// `saveslot2.bundle`), from the run's start (`slot`); null keeps the
   /// store's own slot, or slot 1.

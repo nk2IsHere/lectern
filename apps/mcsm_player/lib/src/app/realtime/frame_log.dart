@@ -24,6 +24,14 @@ class FrameLog {
     });
   }
 
+  /// The process's one log, which the main menu and every session write.
+  static final FrameLog? shared = open();
+
+  /// A line of [what] happening now, such as a backdrop's first picture.
+  // alloc-cold: a diagnostic run's log only
+  void note(String what) =>
+      _out.writeStringSync('note ${Timeline.now} $what\n');
+
   /// The log, when MCSM_FRAME_LOG names a file; null otherwise.
   static FrameLog? open() => switch (Platform.environment['MCSM_FRAME_LOG']) {
     final String path when path.isNotEmpty => FrameLog._(

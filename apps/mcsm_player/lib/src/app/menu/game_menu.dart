@@ -64,7 +64,21 @@ class GameMenu extends StatefulWidget {
     this.seasons,
     this.presses = const [],
     this.onShot,
+    this.backdrop,
+    this.backdropShown = false,
+    this.onBackdropSeason,
   });
+
+  /// The live 3D backdrop of the main page, the list pages and the
+  /// settings, which shows once [backdropShown]. The still key art stands
+  /// in until then.
+  final Widget? backdrop;
+  final bool backdropShown;
+
+  /// Called once the seasons are read, with the season whose main menu
+  /// scene the backdrop shows. It is the season of the newest save, S2
+  /// without saves.
+  final ValueChanged<int>? onBackdropSeason;
 
   /// The ids of the buttons to press in turn, a second apart once the
   /// seasons' texts are read (`--menu-press`). The id `wait` presses nothing, `enter` presses the
@@ -177,16 +191,26 @@ class GameMenuState extends State<GameMenu> {
       unawaited(_press());
       return;
     }
+    var reads = 0;
+    void read() {
+      if (++reads < widget.catalog.length || !mounted) return;
+      widget.onBackdropSeason?.call(latestSave(this)?.$1.season ?? 2);
+      if (seasons.length == widget.catalog.length) unawaited(_press());
+    }
+
     for (final MapEntry(key: season, value: list) in widget.catalog.entries) {
       final first = list.firstOrNull;
-      if (first == null) continue;
+      if (first == null) {
+        read();
+        continue;
+      }
       readMenuSeason(first.path, widget.stores[season], menuTextNodes(season))
           .then((d) {
             if (!mounted) return;
             setState(() => seasons[season] = d);
-            if (seasons.length == widget.catalog.length) unawaited(_press());
+            read();
           })
-          .catchError((_) {});
+          .catchError((Object _) => read());
     }
   }
 
@@ -416,6 +440,9 @@ class GameMenuState extends State<GameMenu> {
     if (pages.last == brightnessPage) return _brightness();
     final shown = pages.last;
     final page = buildMenuPage(this, shown);
+    final keyArtShown = page.side
+        ? page.backdrop == keyArt(1)
+        : page.carousel == null;
     final Widget screen = page.settings != null
         ? UiSettingsScreen(page.settings!, key: const ValueKey('settings'))
         : page.carousel != null
@@ -424,7 +451,7 @@ class GameMenuState extends State<GameMenu> {
         ? UiSideMenu(
             page.page,
             key: ValueKey(page.page.id),
-            backdrop: page.backdrop,
+            backdrop: page.backdrop == keyArt(1) ? null : page.backdrop,
             firstItemTop: shown == 'main'
                 ? _mainListTop
                 : UiSideLayout.firstItemTop,
@@ -437,11 +464,31 @@ class GameMenuState extends State<GameMenu> {
       background: const ColoredBox(color: Color(0xFF000000)),
       child: Stack(
         children: [
-          // The list pages and the settings show the main menu's key art,
-          // dimmed, where S2 draws its dirt.
-          if (!page.side && page.carousel == null) ...[
-            Positioned.fill(child: UiImage(keyArt(1), cover: true)),
-            const Positioned.fill(child: ColoredBox(color: Color(0xA6000000))),
+          // The main page shows the main menu's key art. The list pages and
+          // the settings show it dimmed where S2 draws its dirt. The still
+          // picture fades out once the live backdrop draws.
+          // The live backdrop stays mounted under the pages that cover it,
+          // paused while hidden.
+          if (widget.backdrop case final live?)
+            Positioned.fill(
+              child: Visibility(
+                visible: keyArtShown,
+                maintainState: true,
+                child: _Cover(live),
+              ),
+            ),
+          if (keyArtShown) ...[
+            Positioned.fill(
+              child: AnimatedOpacity(
+                opacity: widget.backdropShown ? 0 : 1,
+                duration: const Duration(milliseconds: 600),
+                child: UiImage(keyArt(1), cover: true),
+              ),
+            ),
+            if (!page.side)
+              const Positioned.fill(
+                child: ColoredBox(color: Color(0xA6000000)),
+              ),
           ],
           // A new page fades in with a short slide while the old one fades
           // out.
@@ -660,4 +707,30 @@ class _Logo extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [child] at 16:9, scaled to cover the menu's view and cut to it, as the
+/// still key art covers it.
+class _Cover extends StatelessWidget {
+  const _Cover(this.child);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final w = c.maxWidth > c.maxHeight * 16 / 9
+          ? c.maxWidth
+          : c.maxHeight * 16 / 9;
+      return ClipRect(
+        child: OverflowBox(
+          minWidth: w,
+          maxWidth: w,
+          minHeight: w * 9 / 16,
+          maxHeight: w * 9 / 16,
+          child: child,
+        ),
+      );
+    },
+  );
 }

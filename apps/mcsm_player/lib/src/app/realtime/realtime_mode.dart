@@ -91,6 +91,8 @@ class PlayerApp extends StatefulWidget {
     this.gcIdle,
     this.gcCompact,
     this.pace,
+    this.backdrop = false,
+    this.onFirstPicture,
   });
   final Session session;
 
@@ -109,6 +111,14 @@ class PlayerApp extends StatefulWidget {
   /// `--pace`: null picks the rate (FramePace), 1 steps every display
   /// frame, 2 to 4 every n-th.
   final int? pace;
+
+  /// The session draws a backdrop under other widgets, such as the main
+  /// menu's key art. It takes no input, draws neither the game's UI nor its
+  /// cursor, moves no pointer and records no run.
+  final bool backdrop;
+
+  /// Called once, when the first picture of the session is painted.
+  final VoidCallback? onFirstPicture;
 
   /// The host's game pads (`--pad=on`), read once a frame.
   final HostPads? pads;
@@ -262,8 +272,13 @@ class _PlayerAppState extends State<PlayerApp>
   bool _busy = false;
   bool _reported = false;
 
+  /// The first picture was painted ([PlayerApp.onFirstPicture]).
+  bool _pictured = false;
+
   /// The run's diagnosis record (trace.jsonl + events.jsonl).
-  late final RunTrace? _trace = RunTrace.open(log: widget.log);
+  late final RunTrace? _trace = widget.backdrop
+      ? null
+      : RunTrace.open(log: widget.log);
 
   /// Heap snapshots at chosen game times (MCSM_HEAP_SNAPSHOT).
   final HeapSnapshots? _heapSnapshots = HeapSnapshots.fromEnvironment();
@@ -332,7 +347,8 @@ class _PlayerAppState extends State<PlayerApp>
   final _sceneKey = GlobalKey();
 
   void _timings(List<FrameTiming> ts) {
-    _frameLog?.timings(ts);
+    // A backdrop's host logs the frames' timings itself.
+    if (!widget.backdrop) _frameLog?.timings(ts);
     if (ts.isNotEmpty) _raster = ts.last.rasterDuration.inMicroseconds / 1000;
     widget.debug.profiler?.timings(ts);
   }
@@ -495,8 +511,10 @@ class _PlayerAppState extends State<PlayerApp>
       s.sim.recordTo('${t.dir.path}/route.jsonl');
     }
     widget.session.output?.setPaused(widget.debug.paused);
-    widget.session.showCursor = true;
+    widget.session.showCursor = !widget.backdrop;
     _focus.lifecycle(WidgetsBinding.instance.lifecycleState);
+    // A backdrop leaves the key window's channel to the game's session.
+    if (widget.backdrop) return;
     _windowChannel.setMethodCallHandler((call) async {
       if (call.method == 'key' && call.arguments is bool) {
         _keyWindow(call.arguments as bool);
@@ -674,7 +692,7 @@ class _PlayerAppState extends State<PlayerApp>
   final _gaps = <double>[];
 
   /// MCSM_FRAME_LOG's ticks and engine frame timings (frame_log.dart).
-  final _frameLog = FrameLog.open();
+  final _frameLog = FrameLog.shared;
 
   Future<void> _tick(Duration now) async {
     // Should the OS call an unattended app hidden (its window covered, off
@@ -758,9 +776,11 @@ class _PlayerAppState extends State<PlayerApp>
       // The view went away while the sim stepped (back to the launcher, a
       // restart): its session and trace are closed.
       if (!mounted) return;
-      _holdPointer();
-      for (final (x, y) in s.view.cursorSets) {
-        _cursorSet(x, y);
+      if (!widget.backdrop) {
+        _holdPointer();
+        for (final (x, y) in s.view.cursorSets) {
+          _cursorSet(x, y);
+        }
       }
     }
     _traceTick(s, prof, wall: wall, dt: dt, audible: audible);
@@ -819,7 +839,7 @@ class _PlayerAppState extends State<PlayerApp>
       ..onSceneComing = null
       ..onSceneEnding = null;
     _gameFocus.dispose();
-    _windowChannel.setMethodCallHandler(null);
+    if (!widget.backdrop) _windowChannel.setMethodCallHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     _gc.stop();
@@ -831,6 +851,19 @@ class _PlayerAppState extends State<PlayerApp>
   @override
   Widget build(BuildContext context) {
     final s = widget.session;
+    if (widget.backdrop) {
+      return ExcludeFocus(
+        child: IgnorePointer(
+          child: LayoutBuilder(
+            builder: (context, c) {
+              _size = c.biggest;
+              _windowSize(_size);
+              return _sceneLayer(s);
+            },
+          ),
+        ),
+      );
+    }
     final scene = _sceneLayer(s);
     final game = _gameArea(s, scene);
     final session = widget.session;

@@ -30,6 +30,13 @@ extension _PlayerStack on _PlayerAppState {
                           viewportOf: _screen,
                           onTiming: _section,
                           onRendered: (paced) {
+                            if (!_pictured && s.presenting) {
+                              _pictured = true;
+                              // Called after the paint, which builds nothing.
+                              WidgetsBinding.instance.addPostFrameCallback(
+                                (_) => widget.onFirstPicture?.call(),
+                              );
+                            }
                             if (_frames.recording) {
                               _frames.painted(
                                 paced: paced,
@@ -68,22 +75,23 @@ extension _PlayerStack on _PlayerAppState {
                     // screen and boundary: a dump's screenshot holds them.
                     // The cursor over them, as the exe draws it after every
                     // scene.
-                    CustomPaint(
-                      foregroundPainter: _CursorPainter(s, _screen),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          for (final (id, ui) in s.view.shownUis)
-                            UiLayer(
-                              ui: ui,
-                              kit: s.uiKit,
-                              screenOf: _screen,
-                              post: (e) => s.sim.post(ExtensionOp(id, e)),
-                              linearBlend: s.linearUiBlend,
-                            ),
-                        ],
+                    if (!widget.backdrop)
+                      CustomPaint(
+                        foregroundPainter: _CursorPainter(s, _screen),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            for (final (id, ui) in s.view.shownUis)
+                              UiLayer(
+                                ui: ui,
+                                kit: s.uiKit,
+                                screenOf: _screen,
+                                post: (e) => s.sim.post(ExtensionOp(id, e)),
+                                linearBlend: s.linearUiBlend,
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -101,7 +109,7 @@ extension _PlayerStack on _PlayerAppState {
                   ),
                 ),
               ),
-            if (s.view.sliceEnded case final scene?)
+            if (s.view.sliceEnded case final scene? when !widget.backdrop)
               Positioned.fill(
                 child: Center(
                   child: Text(
