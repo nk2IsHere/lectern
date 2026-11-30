@@ -706,12 +706,19 @@ class Session {
     }
   }
 
+  /// Reads the texture of the cursor the frame shows, for a capture that
+  /// draws its frame at once.
+  Future<void> cursorRead() async {
+    if (view.cursorLook case final look?) await _cursorLoad(look.texture);
+  }
+
   /// Draws the game's cursor over the UI's screens in [rect], while the UI
   /// mod draws scenes in the renderer's place, as the exe draws its cursor
-  /// after every scene.
-  void drawCursorOverUi(Canvas canvas, Rect rect) {
+  /// after every scene. A [capture] draws it as the renderer would, which
+  /// draws it in a capture too.
+  void drawCursorOverUi(Canvas canvas, Rect rect, {bool capture = false}) {
     final look = view.cursorLook;
-    if (!showCursor ||
+    if (!(showCursor || capture) ||
         view.cursorHidden ||
         view.ui.replaced.isEmpty ||
         look == null) {
@@ -732,7 +739,7 @@ class Session {
   /// The cursor textures by stem, decoded from the slice's PNGs on first
   /// use (null: missing).
   final _cursorImages = <String, ui.Image?>{};
-  final _cursorLoading = <String>{};
+  final _cursorLoading = <String, Future<void>>{};
 
   /// Draw the session cursor (real time; the OS pointer is hidden).
   bool showCursor = false;

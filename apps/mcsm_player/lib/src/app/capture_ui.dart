@@ -43,6 +43,7 @@ final class CaptureUi {
   /// depend on the time a read takes.
   // alloc-cold: a captured frame, a few per run.
   Future<ui.Image> compose(ui.Image? shot, ui.Rect screen) async {
+    await session.cursorRead();
     final tree = Directionality(
       textDirection: TextDirection.ltr,
       child: DefaultTextStyle(
@@ -53,6 +54,8 @@ final class CaptureUi {
           child: RepaintBoundary(
             child: CustomPaint(
               painter: _ShotPainter(session, shot, screen),
+              // The cursor over the screens, as in real time.
+              foregroundPainter: _CursorPainter(session, screen),
               child: UiLayer(
                 ui: session.view.shownUi,
                 kit: session.uiKit,
@@ -151,4 +154,20 @@ class _ShotPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ShotPainter old) => true;
+}
+
+/// The game's cursor over the UI layer while the UI mod draws scenes in the
+/// renderer's place (`Session.drawCursorOverUi`).
+class _CursorPainter extends CustomPainter {
+  _CursorPainter(this.session, this.screen);
+
+  final Session session;
+  final ui.Rect screen;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      session.drawCursorOverUi(canvas, screen, capture: true);
+
+  @override
+  bool shouldRepaint(_CursorPainter old) => true;
 }
