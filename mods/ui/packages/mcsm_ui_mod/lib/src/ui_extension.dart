@@ -9,6 +9,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'prism_ui_state.dart';
+import 'ui_chore_sounds.dart';
 
 /// Registers the UI mod's extension in this isolate.
 void registerUiMod() => GameExtensions.register(const UiModExtension());
@@ -30,6 +31,10 @@ final class UiModExtension extends GameExtension {
 
   @override
   void registerSnap(SnapRegistry reg) => registerPrismUiSnap(reg);
+
+  @override
+  List<String> audioBanks(String slice) =>
+      PrismUiState.wanted(slice) ? UiChoreSounds.of(slice).banks : const [];
 
   @override
   ExtensionView newView() => UiModView();

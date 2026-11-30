@@ -7,12 +7,16 @@ import 'package:prismarine_audio/prismarine_audio.dart';
 
 import '../bridge/sound_rules.dart';
 import 'bank.dart';
+import 'extra_buses.dart';
 import 'fmod_model.dart';
 
 /// A slice's converted audio (`<slice>/audio/`): its banks, the strings
-/// bank's names (GUID → path), and the Master Bank mixer.
+/// bank's names (GUID → path), and the Master Bank mixer. The bank folders
+/// [extraBanks], of any overlay, load after the slice's banks, and the
+/// buses that their events feed join the mixer ([extraBuses]).
 class SliceAudio {
-  SliceAudio.load(String slice) : dir = sliceFile(slice, 'audio') {
+  SliceAudio.load(String slice, {List<String> extraBanks = const []})
+    : dir = sliceFile(slice, 'audio') {
     names =
         (jsonDecode(
                   File(
@@ -25,6 +29,37 @@ class SliceAudio {
     symbols = sym.existsSync()
         ? (jsonDecode(sym.readAsStringSync()) as Map).cast<String, String>()
         : const {};
+    banks = [for (final d in _bankDirs(slice)) EventBank.load(d.path)];
+    addLowLevelVoice(
+      banks,
+      [
+        for (final MapEntry(:key, :value) in names.entries)
+          if (value == 'bus:/Voice') key,
+      ].firstOrNull,
+    );
+    final extra = [
+      for (final d in extraBanks) EventBank.load(d, name: _extraName(d)),
+    ];
+    banks.addAll(extra);
+    for (final b in extraBuses(mixerBank?.mixer, extra)) {
+      _joined.add(b);
+      if (b['path'] case final String path) names[b['guid']! as String] = path;
+    }
+  }
+
+  /// The name of the extra bank [dir], its overlay's and its own for a
+  /// bank of an overlay's `audio/banks/`. Its waveforms' keys then differ
+  /// from those of the slice's bank of the same name.
+  static String _extraName(String dir) {
+    final s = dir.split(RegExp(r'[/\\]')).where((s) => s.isNotEmpty).toList();
+    final n = s.length;
+    return n >= 4 && s[n - 3] == 'audio' && s[n - 2] == 'banks'
+        ? '${s[n - 4]} ${s[n - 1]}'
+        : dir;
+  }
+
+  /// [slice]'s bank folders in load order.
+  static List<Directory> _bankDirs(String slice) {
     final order = _loadOrder(slice);
     int rank(String name) {
       final i = order.indexOf(name.toLowerCase());
@@ -41,15 +76,11 @@ class SliceAudio {
       final k = rank(nameOf(a)).compareTo(rank(nameOf(b)));
       return k != 0 ? k : a.path.compareTo(b.path);
     });
-    banks = [for (final d in dirs) EventBank.load(d.path)];
-    addLowLevelVoice(
-      banks,
-      [
-        for (final MapEntry(:key, :value) in names.entries)
-          if (value == 'bus:/Voice') key,
-      ].firstOrNull,
-    );
+    return dirs;
   }
+
+  /// The buses that the extra banks' events feed, added to the mixer.
+  final _joined = <Json>[];
 
   /// The banks in the order GameApp.exe loads them: its `.soundeventbankmap`s
   /// (all loaded globally), `_Project`'s at boot (Master Bank, its strings,
@@ -111,8 +142,15 @@ class SliceAudio {
       dir: m?.dir,
       v109: m?.fmod109 ?? false,
       problem: problem,
-    ).mixer(m?.mixer ?? const {}, names);
+    ).mixer(_withJoined(m?.mixer), names);
   }
+
+  Json _withJoined(Json? mixer) => _joined.isEmpty
+      ? mixer ?? const {}
+      : {
+          ...?mixer,
+          'buses': [...?(mixer?['buses'] as List?), ..._joined],
+        };
 
   /// The snapshots by path, the first bank in load order holding each.
   Map<String, EventDef> get snapshots => {

@@ -31,6 +31,11 @@ abstract class GameExtension {
   /// Adds the codecs of the objects that its state puts in a snapshot.
   void registerSnap(SnapRegistry reg) {}
 
+  /// The bank folders, of any overlay, that the audio of a session at
+  /// [slice] loads beside the slice's own banks, for the sounds of its
+  /// state's [GameExtensionState.takeSounds].
+  List<String> audioBanks(String slice) => const [];
+
   /// A new replica of its frame parts for a view of the game, or null for
   /// an extension that sends none.
   ExtensionView? newView() => null;
@@ -71,6 +76,12 @@ abstract class GameExtensionState {
   /// Its part of the frame message since the last take, or null when it
   /// did not change.
   Uint8List? takeFrame() => null;
+
+  /// Calls [play] with the event path and the volume of each sound that it
+  /// starts at the frame that [afterTick] read last. The host plays them
+  /// after the audio bridge's update of that frame and drops them in a
+  /// fast-forward. A sound is no state of the game.
+  void takeSounds(void Function(String event, double volume) play) {}
 
   /// The scenes that the extension draws in the renderer's place, by their
   /// lower-cased names. They keep running.
@@ -118,6 +129,13 @@ abstract final class GameExtensions {
     }
     _all.add(e);
   }
+
+  /// The bank folders that the registered extensions ask the audio of a
+  /// session at [slice] to load beside the slice's own banks.
+  // alloc-cold: once per audio output.
+  static List<String> audioBanksOf(String slice) => [
+    for (final e in _all) ...e.audioBanks(slice),
+  ];
 
   /// Removes every extension, for a test that runs the game without them.
   static void clear() => _all.clear();

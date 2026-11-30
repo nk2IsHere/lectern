@@ -381,7 +381,14 @@ class SimHost {
         log('warning at ${runtime.time.toStringAsFixed(2)} s: $m');
       }
 
-      final audio = SliceAudio.load(a.slice);
+      // A capture renders the banks that the extensions ask for, as the
+      // real-time output plays them.
+      final audio = SliceAudio.load(
+        a.slice,
+        extraBanks: a.capture == null
+            ? const []
+            : GameExtensions.audioBanksOf(a.slice),
+      );
       AudioSink? sink = output;
       if (a.capture != null) {
         final AudioRenderer engine;
@@ -670,10 +677,26 @@ class SimHost {
   void updateBridge() {
     final sw = Stopwatch()..start();
     bridge?.update();
+    if (bridge != null) game.extensions.takeSounds(_extensionSound);
     _time('bridge', sw.elapsedMicroseconds / 1000);
     // The frame is complete (game and bridge): a snapshot, when one is due.
     snapshotIfDue();
   }
+
+  /// Plays a sound that an extension started at this frame, on ids apart
+  /// from the bridge's. It is no channel of the bridge and a snapshot does
+  /// not hold it.
+  void _playExtensionSound(String event, double volume) {
+    final sink = bridge!.sink;
+    final at = game.runtime.time;
+    final id = _extensionSoundId++;
+    // alloc: an extension's sound, a few in an episode
+    sink.command(StartEvent(id, event), at: at);
+    sink.command(channelVolume(id, volume), at: at);
+  }
+
+  late final _extensionSound = _playExtensionSound;
+  int _extensionSoundId = 1 << 30;
 
   // State snapshots: the registry with
   // the bridge's codecs, a restored game's unread tail (the bridge's

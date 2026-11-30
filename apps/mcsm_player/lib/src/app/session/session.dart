@@ -500,6 +500,7 @@ class Session {
       try {
         s.output = await AudioOutput.start(
           a.slice,
+          extraBanks: GameExtensions.audioBanksOf(a.slice),
           log: warn,
           // The render isolate's trace with the profile (FrameProfiler).
           trace: a.profile == null ? null : '${a.profile}/audio.jsonl',

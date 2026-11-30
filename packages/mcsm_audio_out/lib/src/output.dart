@@ -52,8 +52,11 @@ class AudioOutput implements AudioSink {
   /// The frame a command issued at audio position [at] (seconds) applies at.
   static int commandFrame(double at) => (at * 48000).round() + ring;
 
+  /// Starts the output over [slice]'s banks and [extraBanks]
+  /// ([SliceAudio.load]).
   static Future<AudioOutput> start(
     String slice, {
+    List<String> extraBanks = const [],
     double lead = defaultLead,
     int block = defaultBlock,
     void Function(String)? log,
@@ -63,7 +66,7 @@ class AudioOutput implements AudioSink {
     bool native = false,
   }) async {
     if (native) {
-      final (blob, problems) = await _nativeModel(slice);
+      final (blob, problems) = await _nativeModel(slice, extraBanks);
       final e = NativeAudioEngine.fromBlob(
         blob.materialize().asUint8List(),
         soundDir: sliceFile(slice, 'audio/voice'),
@@ -91,6 +94,7 @@ class AudioOutput implements AudioSink {
       // UI-isolate hitch longer than the lead no longer underruns it).
       final r = await SliceRenderIsolate.spawn(
         slice,
+        extraBanks: extraBanks,
         stream: push.address,
         lead: lead,
         block: block,
@@ -109,8 +113,9 @@ class AudioOutput implements AudioSink {
   /// the closure sent must not capture [start]'s context).
   static Future<(TransferableTypedData, Set<String>)> _nativeModel(
     String slice,
+    List<String> extraBanks,
   ) => Isolate.run(() {
-    final audio = SliceAudio.load(slice);
+    final audio = SliceAudio.load(slice, extraBanks: extraBanks);
     return (
       TransferableTypedData.fromList([audio.blob()]),
       audio.mixer().problems,

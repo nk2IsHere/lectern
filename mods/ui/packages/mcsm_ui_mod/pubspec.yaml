@@ -29,6 +29,7 @@ dependencies:
       path: packages/prismarine_ui
       ref: 67c0d06775ce31a887a3397875b8604b0833ce67
   vector_math: ^2.1.4
+  yaml: ^3.1.2
 dev_dependencies:
   lints: ^6.1.0
   test: ^1.33.0

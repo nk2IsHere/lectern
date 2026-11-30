@@ -1,0 +1,9 @@
+# S1's notifications play S2's notification sounds (the Flutter UI design, decision 2a2). S1's data has no sound for
+# them. Each chore below plays the sound that the chore of the same name in the overlay `from` keys on its emitter,
+# with that chore's volume and one frame after that chore's Play key. The audio loads the banks below from the
+# overlay: the one that holds the events and the one whose mixer holds their buses.
+from: s2
+banks: [Master Bank, Common]
+chores:
+  - ui_notification_choiceShow.chore
+  - ui_notification_tutorialShow.chore

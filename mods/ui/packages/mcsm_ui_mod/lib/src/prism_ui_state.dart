@@ -15,6 +15,7 @@ import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'prism_ui.dart';
 import 'ui_agent_binding.dart';
+import 'ui_chore_sounds.dart';
 import 'ui_scene_mirror.dart';
 
 /// What a binding reads each frame.
@@ -146,7 +147,20 @@ final class PrismUiState extends GameExtensionState {
   void deliverInput(GameSession s) => deliverUiEvents(s, this);
 
   @override
-  void afterTick(GameSession s) => update(s);
+  void afterTick(GameSession s) {
+    update(s);
+    (_sounds ??= UiChoreSoundWatch(
+      UiChoreSounds.of(s.slice.root).sounds,
+    )).update(s);
+  }
+
+  /// The chore sounds of the session's slice. They are no state of the game
+  /// and a snapshot does not hold them.
+  UiChoreSoundWatch? _sounds;
+
+  @override
+  void takeSounds(void Function(String event, double volume) play) =>
+      _sounds?.take(play);
 
   @override
   Uint8List? takeFrame() => model.takeDelta();

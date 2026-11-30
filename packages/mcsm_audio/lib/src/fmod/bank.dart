@@ -32,23 +32,33 @@ class EventBank {
   }
 
   /// Loads `<dir>/events.json`, and the bank's format version from
-  /// `<dir>/bank.json` when there is one.
-  factory EventBank.load(String dir, {void Function(String)? problem}) {
+  /// `<dir>/bank.json` when there is one. The bank's [name] is its
+  /// folder's by default.
+  factory EventBank.load(
+    String dir, {
+    String? name,
+    void Function(String)? problem,
+  }) {
     final json =
         jsonDecode(File('$dir/events.json').readAsStringSync()) as Json;
-    var version = 0x3F;
+    return EventBank.fromJson(
+      json,
+      name: name ?? dir.split(RegExp(r'[/\\]')).where((s) => s.isNotEmpty).last,
+      dir: dir,
+      formatVersion: formatVersionOf(dir),
+      problem: problem,
+    );
+  }
+
+  /// The format version of the bank in [dir], from its `bank.json`, or
+  /// 0x3F when it has none.
+  static int formatVersionOf(String dir) {
     final info = File('$dir/bank.json');
     if (info.existsSync()) {
       final v = (jsonDecode(info.readAsStringSync()) as Json)['formatVersion'];
-      if (v is List && v.isNotEmpty) version = (v.first as num).toInt();
+      if (v is List && v.isNotEmpty) return (v.first as num).toInt();
     }
-    return EventBank.fromJson(
-      json,
-      name: dir.split(RegExp(r'[/\\]')).where((s) => s.isNotEmpty).last,
-      dir: dir,
-      formatVersion: version,
-      problem: problem,
-    );
+    return 0x3F;
   }
 
   /// The bank's FileVersion: 0x3F for S1's FMOD 1.06 banks, 0x58 for S2's

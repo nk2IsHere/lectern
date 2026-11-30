@@ -114,6 +114,12 @@ final class SessionExtensions {
     }
   }
 
+  void takeSounds(void Function(String event, double volume) play) {
+    for (var i = 0; i < states.length; i++) {
+      states[i].takeSounds(play);
+    }
+  }
+
   /// The extensions' parts of the frame message by id, or null when none
   /// changed.
   Map<String, Uint8List>? takeFrame() {

@@ -13,8 +13,10 @@ abstract final class SliceRenderIsolate {
   /// Spawns the isolate for [slice]. With a `stream` the isolate keeps it
   /// `lead` seconds ahead. `trace` is the file of the audio trace, `cached`
   /// plays bank waveforms and voice lines from the decoded-audio cache.
+  /// `extraBanks` load after the slice's banks ([SliceAudio.load]).
   static Future<RenderIsolate> spawn(
     String slice, {
+    List<String> extraBanks = const [],
     int seed = 0,
     int? stream,
     double lead = 0,
@@ -22,7 +24,7 @@ abstract final class SliceRenderIsolate {
     String? trace,
     bool cached = false,
   }) => RenderIsolate.spawn(
-    (host) => _SliceRenderer(host, slice, seed, trace, cached),
+    (host) => _SliceRenderer(host, slice, extraBanks, seed, trace, cached),
     stream: stream,
     lead: lead,
     block: block,
@@ -43,11 +45,12 @@ class _SliceRenderer implements IsolateRenderer {
   _SliceRenderer(
     this.host,
     String slice,
+    List<String> extraBanks,
     int seed,
     String? tracePath,
     bool cached,
   ) {
-    final audio = SliceAudio.load(slice);
+    final audio = SliceAudio.load(slice, extraBanks: extraBanks);
     final streaming = host.stream != null;
     // Real time (self-filling) streams FMOD's streamed waveforms; requested
     // blocks (tests, offline) decode them whole.
