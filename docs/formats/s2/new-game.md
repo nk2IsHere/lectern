@@ -34,7 +34,8 @@ The port runs the steps that write state (`session_save_creator.dart`); the area
 ## The previous season's choices [LOCAL SaveFileImporter.lua, CrossTitleSaveManager.lua, PersistentLogic.lua, ChoiceStats.lua] [ORACLE2 ep201 Order Hall Treasure Room]
 
 - The slot's event log carries them: "Previous Game Data Begin" (the source's name), every S1 "Executing Dialog Node", "Previous Game Data End".
-- They come from one of three places: Start Now's `exampleGameSave39.estore`, the creator's questions' `exampleGameSave<nn>`, or Import, which mounts S1's user space through `cross_title_saves.prop` (`CrossTitleSaveManager_Open`, the PC directory "Minecraft Story Mode", encrypted) and copies its `_saveslot<n>_id.estore` as "Local Save".
+- They come from one of three places: Start Now's `exampleGameSave39.estore`, the creator's questions' `exampleGameSave<nn>`, or Import, which mounts S1's user space through `cross_title_saves.prop` (`CrossTitleSaveManager_Open`, the PC directory "Minecraft Story Mode", encrypted) and copies its `_saveslot<n>_id.estore` as "Local Save" (`SaveFileImporter_ImportPreviousGameSaveData`, after the character select, for slots 1 to 4 whose log holds the required nodes of `ui_outcomeSaves.prop`).
+- The port's Import is the new game's `choices` `import:<n>:<store>`: S1's slot log of the user store folder goes to `SaveFileImporter_SavePreviousGameDataToSlot` as "Local Save", without the creator's UI steps and without its check of the required nodes.
 - `PersistentLogic_SetGameLogic` (the episode's first script calls it) evaluates each key of `persistent.prop` up to the current episode with ChoiceStats against the slot's log and sets `logic_game_persistent.prop`: for Ep201 "Episode 101 - Build Choice String", "Episode 103 - Chose Magnus" and "Episode 105 - Demolished Ivor's House".
 - A slot without previous data gives every key its false or nil.
 
