@@ -109,6 +109,38 @@ UiModel _audioPage() {
 /// Shares of the view of [r]'s centre.
 Offset _share(Rect r) => Offset(r.center.dx / 1920, r.center.dy / 1080);
 
+/// S1's popup of the pause menu's Main Menu over the pause menu, its OK
+/// button selected [LOCAL ep101 UI_Popup, the s1pop route at 36 s].
+UiModel _menuPopup() {
+  final m = UiModel()..open('menu');
+  m.set('menu', 'scene', 'season', 's1');
+  _item(m, 'ui_menuPause_header_header', y: 4.2, more: {'text': 'Paused'});
+  _item(m, 'ui_menuPause_resume_button', y: 3.5, w: 7, h: 0.8);
+  _item(m, 'ui_menuPause_resume_label', y: 3.5, more: {'text': 'Resume'});
+  _item(m, 'ui_popup_window', w: 9.6, h: 5.6);
+  _item(m, 'ui_popup_header', x: -3.8, y: 2.1, more: {'text': 'Main Menu'});
+  _item(
+    m,
+    'ui_popup_message',
+    x: -3.8,
+    y: 1.7,
+    more: {'text': 'Are you sure?'},
+  );
+  for (final (i, y, label) in [(1, -0.74, 'OK'), (2, -1.77, 'Cancel')]) {
+    _item(m, 'ui_popup_button${i}_button', y: y, w: 6.95, h: 0.8);
+    _item(
+      m,
+      'ui_popup_button${i}_label',
+      y: y,
+      more: {
+        'text': label,
+        'textColor': (i == 1 ? 0xFFFFFF00 : 0xFFDEDEE0).toDouble(),
+      },
+    );
+  }
+  return m;
+}
+
 void main() {
   registerUiModScreens();
 
@@ -208,5 +240,44 @@ void main() {
     );
     await tester.pump();
     expect(posted.single.toJson().last, 'Options_ExitSettings|Menu_Gameplay');
+  });
+
+  testWidgets("S1's popup draws in the popup look over the pause menu", (
+    tester,
+  ) async {
+    final root = seasonTwo();
+    final kit = root == null ? UiKit.empty() : await loadKit(tester, root);
+    final ui = UiReplica()..apply(_menuPopup().takeDelta()!);
+    await shoot(
+      tester,
+      kit,
+      'popup_in_play',
+      UiLayer(
+        ui: ui,
+        kit: ValueNotifier(kit),
+        screenOf: (s) => Offset.zero & s,
+        post: (_) {},
+      ),
+      size: const Size(1920, 1080),
+    );
+    final looks = tester
+        .widgetList<UiPopupButtonLook>(find.byType(UiPopupButtonLook))
+        .toList();
+    expect([for (final b in looks) b.label], ['OK', 'Cancel']);
+    expect([for (final b in looks) b.selected], [true, false]);
+    // The buttons are the menus' height, not S1's popup buttons.
+    final ok = tester.getSize(find.byWidget(looks.first));
+    expect(ok.height, closeTo(90, 1));
+    expect(ok.width, closeTo(512, 1));
+    // The drawn Cancel takes the cursor into S1's hidden Cancel.
+    final cancel = tester.getCenter(find.byWidget(looks.last));
+    final q = menuPointerMap(
+      ui.screens['menu']!,
+      const Size(1920, 1080),
+      Offset(cancel.dx / 1920, cancel.dy / 1080),
+    )!;
+    expect(q.dy, closeTo(0.5 + 1.77 / _h, 0.01));
+    // The game's cursor does not draw over the popup.
+    expect(UiPlatformPointer.shown([('ui', ui)]), isTrue);
   });
 }

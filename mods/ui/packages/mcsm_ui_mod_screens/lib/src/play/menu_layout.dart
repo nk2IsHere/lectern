@@ -14,6 +14,7 @@ import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'bound_parts.dart';
 import 'menu_page.dart';
+import 'popup_look.dart';
 
 /// The settings page of each season, whose buttons are the tabs.
 const _homes = ['ui_menuSettings', 'ui_menu_options'];
@@ -397,6 +398,8 @@ const menuShade = DecoratedBox(
 /// reads.
 Offset? menuPointerMap(UiScreen screen, Size view, Offset p) {
   final c = UiScreenContext(screen, (_) {}, units: UiUnits(Offset.zero & view));
+  // A popup takes the cursor over the page under it.
+  if (menuPopupOf(c) case final popup?) return pointerByRects(popup.pairs(), p);
   final layout = MenuLayout.of(c);
   if (layout == null) return null;
   Rect shares(Rect r) => Rect.fromLTRB(

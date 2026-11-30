@@ -204,7 +204,7 @@ class UiPopup extends StatelessWidget {
                         left: (w - UiSkin.popupButtonSize.width) / 2 * px,
                         top:
                             top(-0.85 - i) -
-                            UiSkin.popupButtonSize.height / 2 * px,
+                            UiPopupButtonLook.size.height / 2 * px,
                         child: _PopupButton(b, autofocus: i == 0),
                       ),
                   ],
@@ -225,32 +225,39 @@ class _PopupButton extends StatelessWidget {
   final bool autofocus;
 
   @override
-  Widget build(BuildContext context) {
-    final px = UiScale.of(context);
-    return UiControl(
-      autofocus: autofocus,
-      onPressed: button.onPressed,
-      builder: (context, selected) => SizedBox(
-        width: UiSkin.popupButtonSize.width * px,
-        height: UiSkin.popupButtonSize.height * px,
-        child: UiSliceBox(
-          UiSkin.popupButton,
-          state: selected ? 1 : 0,
-          child: Center(
-            child: UiText(
-              button.label,
-              style: const UiTextStyle(
-                font: 'GameplayDisplayMedium',
-                glyphScale: 0.8,
-                shadowHeight: 3,
-                shadowColor: Color(0xFF000000),
-              ),
-              width: 5.75 * uiUnit,
-              maxLines: 1,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => UiControl(
+    autofocus: autofocus,
+    onPressed: button.onPressed,
+    stateBuilder: (context, selected, pressed) => UiPopupButtonLook(
+      label: button.label,
+      selected: selected,
+      pressed: pressed,
+    ),
+  );
+}
+
+/// A popup's button: a list button of the menus at the width of S2's popup
+/// button, with the menus' focus look.
+class UiPopupButtonLook extends StatelessWidget {
+  const UiPopupButtonLook({
+    super.key,
+    required this.label,
+    this.selected = false,
+    this.pressed = false,
+  });
+
+  final String label;
+  final bool selected, pressed;
+
+  /// The button's size, S2's popup button's width and a list button's
+  /// height.
+  static const size = Size(5.12 * uiUnit, 0.9 * uiUnit);
+
+  @override
+  Widget build(BuildContext context) => UiListButtonLook(
+    label: label,
+    selected: selected,
+    pressed: pressed,
+    width: size.width,
+  );
 }

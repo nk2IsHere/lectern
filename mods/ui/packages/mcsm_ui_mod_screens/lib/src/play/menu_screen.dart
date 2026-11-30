@@ -12,6 +12,7 @@ import '../present/mirror_screen.dart';
 import 'bound_parts.dart';
 import 'menu_layout.dart';
 import 'play_assets.dart';
+import 'popup_look.dart';
 import 'scene_screen.dart';
 
 /// The S2 meshes that draw S1's menu meshes (stems, the
@@ -81,17 +82,23 @@ Widget menuScreen(UiScreenContext c) {
   // Between two pages no page shows its header: the menu's own agents wait
   // for the next page, and the popups draw.
   final up = layout == null ? menuUp(c) : null;
+  final popup = menuPopupOf(c);
+  final skip =
+      layout?.skip ?? (_, v) => v['priority'] == up || isMenuBackdrop(v);
   final mirror = mirrorScreen(
     c,
     c.text('scene', 'season').isEmpty ? _menu : _menuMapped,
     text: _legendText,
     hide: _legendMeshes,
-    skip: layout?.skip ?? (_, v) => v['priority'] == up || isMenuBackdrop(v),
+    skip: popup == null
+        ? skip
+        : (name, v) => isMenuPopupItem(name) || skip(name, v),
   );
-  if (layout == null && up == null) return mirror;
+  if (layout == null && up == null && popup == null) return mirror;
   return Stack(
     children: [
-      const Positioned.fill(child: IgnorePointer(child: menuShade)),
+      if (layout != null || up != null)
+        const Positioned.fill(child: IgnorePointer(child: menuShade)),
       if (layout != null)
         Positioned.fill(
           child: UiView(
@@ -101,6 +108,7 @@ Widget menuScreen(UiScreenContext c) {
           ),
         ),
       Positioned.fill(child: mirror),
+      if (popup != null) Positioned.fill(child: popup.build()),
     ],
   );
 }
