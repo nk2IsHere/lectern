@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 /// A glTF binary of one quad with a textured part and a part that only
@@ -93,6 +95,31 @@ void main() {
     expect(m.parts.single.indices, hasLength(6));
     expect((m.width, m.height), (2.0, 1.0));
   });
+
+  // S2's QTE arrow is a mesh of S2's own vertex streams. Its outline and
+  // its stone draw with the textures of their materials.
+  final s2 = mcsmPath('converted/game/s2');
+  final arrow = File('$s2/meshes/ui_quicktimeEvent_arrow.glb');
+  test(
+    "the QTE arrow's batches draw with their materials' textures",
+    skip: arrow.existsSync() ? false : 'no S2 season in the game folder',
+    () {
+      final m = UiMesh.parse(
+        arrow.readAsBytesSync(),
+        materials: File(
+          '$s2/materials/ui_quicktimeEvent_arrow.d3dmesh.gltf',
+        ).readAsStringSync(),
+      )!;
+      expect(
+        [for (final p in m.parts) p.texture],
+        ['ui_quicktimeEvent_arrowStroke', 'ui_quicktimeEvent_arrow'],
+      );
+      for (final p in m.parts) {
+        expect(p.uvs.every((v) => v >= 0 && v <= 1), isTrue);
+      }
+      expect(m.height, closeTo(0.74, 0.01));
+    },
+  );
 
   test('bytes of another form are no mesh', () {
     expect(UiMesh.parse(Uint8List(32)), isNull);

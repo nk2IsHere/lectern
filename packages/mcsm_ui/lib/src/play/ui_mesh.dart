@@ -39,7 +39,10 @@ final class UiMesh {
   double get height => maxY - minY;
 
   /// Reads the glTF binary [bytes]. Returns null for bytes of another form.
-  static UiMesh? parse(Uint8List bytes) {
+  /// [materials] is the text of the mesh's material file
+  /// (`materials/<name>.d3dmesh.gltf`), which gives the textures of a batch
+  /// of S2's own vertex streams.
+  static UiMesh? parse(Uint8List bytes, {String? materials}) {
     final data = ByteData.sublistView(bytes);
     if (bytes.length < 20 || data.getUint32(0, Endian.little) != 0x46546c67) {
       return null;
@@ -55,13 +58,16 @@ final class UiMesh {
     final binAt = 20 + jsonLength + 8;
     if (binAt > bytes.length) return null;
     final bin = ByteData.sublistView(bytes, binAt);
-    return _Reader(json, bin).mesh();
+    return _Reader(json, bin, _texturesOf(materials)).mesh();
   }
 }
 
 final class _Reader {
-  _Reader(this.json, this.bin);
+  _Reader(this.json, this.bin, this.textures);
   final Map json;
+
+  /// The diffuse texture of each material by its resource handle.
+  final Map<String, String> textures;
   final ByteData bin;
 
   List get _accessors => json['accessors'] as List? ?? const [];
@@ -72,18 +78,33 @@ final class _Reader {
     var minX = double.infinity, minY = double.infinity;
     var maxX = -double.infinity, maxY = -double.infinity;
     for (final m in json['meshes'] as List? ?? const []) {
-      for (final p in (m as Map)['primitives'] as List? ?? const []) {
+      final s2 = _S2Mesh.of(m as Map);
+      for (final p in m['primitives'] as List? ?? const []) {
         final prim = p as Map;
         final material = prim['material'];
-        // A material without a texture is a plain colour, unless it only
-        // masks (an alpha-tested one with nothing to test).
-        if (material is! int || _masksOnly(material)) continue;
-        final texture = _textureOf(material);
         final attrs = prim['attributes'] as Map? ?? const {};
+        final String? texture;
+        final Float32List? uvs;
+        if (material is int) {
+          // A material without a texture is a plain colour, unless it only
+          // masks (an alpha-tested one with nothing to test).
+          if (_masksOnly(material)) continue;
+          texture = _textureOf(material);
+          uvs = _floats(attrs['TEXCOORD_0'], 2);
+        } else {
+          // A batch of S2's own vertex streams (the QTE arrow) draws with
+          // the texture of the mesh's own name, its shadow batches not at
+          // all.
+          if (s2 == null) continue;
+          if (prim['extras'] case {'shadow': true}) continue;
+          texture = s2.textureOf(prim['extras'], textures);
+          uvs = s2.uvs(_floats(attrs['_S2_TEXCOORD_0'], 2));
+          if (uvs == null) continue;
+        }
         final pos = _floats(attrs['POSITION'], 3);
         if (pos == null) continue;
         final n = pos.length ~/ 3;
-        final uv = _floats(attrs['TEXCOORD_0'], 2) ?? Float32List(n * 2);
+        final uv = uvs ?? Float32List(n * 2);
         final idx = _indices(prim['indices'], n);
         for (final i in idx) {
           final x = pos[i * 3], y = pos[i * 3 + 1];
@@ -147,22 +168,32 @@ final class _Reader {
     return dot < 0 ? file : file.substring(0, dot);
   }
 
+  /// The values of [accessor], [width] a vertex: floats as they are,
+  /// normalized 16-bit integers mapped to 0 to 1 or -1 to 1.
   Float32List? _floats(Object? accessor, int width) {
     if (accessor is! int || accessor >= _accessors.length) return null;
     final a = _accessors[accessor] as Map;
-    if (a['componentType'] != 5126) return null;
+    final type = a['componentType'];
+    final size = switch (type) {
+      5126 => 4,
+      5122 || 5123 when a['normalized'] == true => 2,
+      _ => 0,
+    };
+    if (size == 0) return null;
     final count = a['count'] as int;
     final view = _views[a['bufferView'] as int] as Map;
     final at =
         (view['byteOffset'] as int? ?? 0) + (a['byteOffset'] as int? ?? 0);
-    final stride = view['byteStride'] as int? ?? width * 4;
+    final stride = view['byteStride'] as int? ?? width * size;
     final out = Float32List(count * width);
     for (var i = 0; i < count; i++) {
       for (var c = 0; c < width; c++) {
-        out[i * width + c] = bin.getFloat32(
-          at + i * stride + c * 4,
-          Endian.little,
-        );
+        final o = at + i * stride + c * size;
+        out[i * width + c] = switch (type) {
+          5126 => bin.getFloat32(o, Endian.little),
+          5123 => bin.getUint16(o, Endian.little) / 65535,
+          _ => (bin.getInt16(o, Endian.little) / 32767).clamp(-1.0, 1.0),
+        };
       }
     }
     return out;
@@ -219,4 +250,94 @@ final class _Reader {
     }
     return out;
   }
+}
+
+/// The name of a mesh of S2's own vertex streams and the scale and offset of
+/// its first texture coordinates.
+final class _S2Mesh {
+  _S2Mesh(this.stem, this.scale, this.offset, this.materials);
+
+  static _S2Mesh? of(Map mesh) {
+    final extras = mesh['extras'];
+    if (extras is! Map || extras['name'] is! String) return null;
+    final name = (extras['name'] as String).split('/').last;
+    final dot = name.lastIndexOf('.');
+    final t = (extras['uvTransforms'] as Map?)?['0'];
+    final v = t is List && t.length == 4
+        ? [for (final e in t) (e as num).toDouble()]
+        : const [1.0, 1.0, 0.0, 0.0];
+    return _S2Mesh(
+      dot < 0 ? name : name.substring(0, dot),
+      v.sublist(0, 2),
+      v.sublist(2),
+      [
+        for (final m in extras['materials'] as List? ?? const [])
+          if (m case {'handle': final String h}) h else '',
+      ],
+    );
+  }
+
+  final String stem;
+  final List<double> scale, offset;
+
+  /// The resource handle of each material of the mesh, by its index.
+  final List<String> materials;
+
+  /// The texture of the batch with [extras]: its material's diffuse texture
+  /// in [textures], else the texture of the mesh's own name.
+  String textureOf(Object? extras, Map<String, String> textures) {
+    if (extras case {'material': final int m} when m < materials.length) {
+      if (textures[materials[m]] case final t?) return t;
+    }
+    return stem;
+  }
+
+  /// [raw] texture coordinates scaled and offset in place.
+  Float32List? uvs(Float32List? raw) {
+    if (raw == null) return null;
+    for (var i = 0; i + 1 < raw.length; i += 2) {
+      raw[i] = raw[i] * scale[0] + offset[0];
+      raw[i + 1] = raw[i + 1] * scale[1] + offset[1];
+    }
+    return raw;
+  }
+}
+
+/// The diffuse texture's stem of each material in the material file [text]
+/// by its resource handle. The diffuse texture is the one of the key
+/// `8648fa82d1dbee1a`, else the first [LOCAL S2 materials of
+/// ui_quicktimeEvent_arrow and ui_dialog_timer].
+Map<String, String> _texturesOf(String? text) {
+  if (text == null) return const {};
+  final Object? json;
+  try {
+    json = jsonDecode(text);
+  } on FormatException {
+    return const {};
+  }
+  final out = <String, String>{};
+  for (final m
+      in (json is Map ? json['materials'] as List? : null) ?? const []) {
+    if (m case {
+      'extensions': {
+        'MCSM_telltale_material': {
+          'resource': final String handle,
+          'slots': {'0': {'textures': final List textures}},
+        },
+      },
+    }) {
+      String? file;
+      for (final t in textures) {
+        if (t case {'file': final String f, 'key': final String k}) {
+          file ??= f;
+          if (k == '8648fa82d1dbee1a') file = f;
+        }
+      }
+      if (file != null) {
+        final dot = file.lastIndexOf('.');
+        out[handle] = dot < 0 ? file : file.substring(0, dot);
+      }
+    }
+  }
+  return out;
 }

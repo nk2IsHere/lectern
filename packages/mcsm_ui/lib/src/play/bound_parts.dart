@@ -34,6 +34,13 @@ extension type const BoundAgent._((UiScreenContext, String) _a) {
   double get alpha => n('alpha', 1).clamp(0.0, 1.0);
   bool get rollover => c.flag(name, 'rollover');
   String get text => c.text(name, 'text');
+
+  /// The text's font file, such as `GameplayDisplaySmall.font`, or
+  /// [fallback] while none is bound.
+  String font(String fallback) => switch (c.value(name, 'font')) {
+    final String f when f.isNotEmpty => f,
+    _ => fallback,
+  };
   String? get texture => switch (c.value(name, 'texture')) {
     final String t => t,
     _ => null,
@@ -69,6 +76,14 @@ extension type const BoundAgent._((UiScreenContext, String) _a) {
     );
   }
 }
+
+/// The alpha of a black fill that darkens a picture in Flutter as much as a
+/// black fill of [alpha] darkens it in the renderer. The renderer blends in
+/// linear light, and a value c becomes c (1 - alpha)^(1/2.2) in sRGB.
+/// Flutter blends the sRGB values. [LOCAL Ep201 paused text at 164.2 s,
+/// the shipped frame against the same frame without its fill]
+double darkenAlpha(double alpha) =>
+    1 - math.pow(1 - alpha.clamp(0.0, 1.0), 1 / 2.2).toDouble();
 
 /// [image] drawn into [rect] at [alpha], nothing while it loads.
 Widget pictureAt(Rect rect, ui.Image? image, {double alpha = 1}) =>

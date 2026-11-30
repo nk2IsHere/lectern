@@ -46,9 +46,13 @@ final class PlayAssets {
   // alloc-cold: a mesh's first use
   void _readMeshNow(String stem) {
     final f = _find('meshes/$stem.glb') ?? _find('rigs/$stem.glb');
+    final materials = _find('materials/$stem.d3dmesh.gltf');
     final m = _meshes[stem] = f == null
         ? null
-        : UiMesh.parse(f.readAsBytesSync());
+        : UiMesh.parse(
+            f.readAsBytesSync(),
+            materials: materials?.readAsStringSync(),
+          );
     for (final p in m?.parts ?? const <UiMeshPart>[]) {
       if (p.texture case final t?) image(t);
     }

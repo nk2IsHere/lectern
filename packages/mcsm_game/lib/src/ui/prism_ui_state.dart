@@ -32,7 +32,8 @@ enum UiBindKind {
   /// A chore controller's time as a share of its length, 0 to 1.
   progress,
 
-  /// An agent whole by its name, under the keys of [UiAgentReader].
+  /// An agent whole by its name, under the keys of [UiAgentReader]. Its
+  /// property, when given, is the joint that the agent's mesh is skinned to.
   agent,
 
   /// A chore by its name: whether it plays, its time and length, or with a
@@ -56,10 +57,10 @@ final class UiBinding {
     this.prop = '',
     this.component = 0,
     this.controller,
-  }) : _crc = symbolOfLua(prop),
+  }) : _crc = _symbolOf(prop),
        _whole = switch (kind) {
          // alloc: a binding's reader, made when a mod file loads
-         UiBindKind.agent => UiAgentBinding(agent),
+         UiBindKind.agent => UiAgentBinding(agent, joint: prop),
          // alloc: a binding's reader, made when a mod file loads
          UiBindKind.chore => UiChoreBinding(agent, key),
          // alloc: a binding's reader, made when a mod file loads
@@ -74,6 +75,9 @@ final class UiBinding {
   final String agent;
 
   /// The property and the vector component, 1 to 4, or 0 for the value.
+  /// A property of the form `#` and 16 hex digits is that symbol, for a key
+  /// whose name the game's data does not hold, such as a material's runtime
+  /// key.
   final String prop;
   final int component;
   final Controller? controller;
@@ -81,6 +85,16 @@ final class UiBinding {
 
   /// The reader of an agent or chore binding.
   final Object? _whole;
+
+  // alloc-cold: once per binding, when a mod file loads.
+  static int _symbolOf(String prop) {
+    if (prop.length == 17 && prop.startsWith('#')) {
+      final hi = int.tryParse(prop.substring(1, 9), radix: 16);
+      final lo = int.tryParse(prop.substring(9), radix: 16);
+      if (hi != null && lo != null) return hi << 32 | lo;
+    }
+    return symbolOfLua(prop);
+  }
 
   /// The text last read, as Lua bytes. Unchanged bytes are not decoded
   /// again.

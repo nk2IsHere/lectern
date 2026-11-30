@@ -14,9 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -29,17 +27,7 @@ void main() {
     final out = Directory(env['PLAY_OUT'] ?? 'play_out')
       ..createSync(recursive: true);
     final lookRoot = env['PLAY_LOOK']!;
-    // The test's own font draws boxes; a system font shows the texts.
-    final font = File('/System/Library/Fonts/Supplemental/Arial.ttf');
-    if (font.existsSync()) {
-      await tester.runAsync(() async {
-        final loader = FontLoader('PlayText')
-          ..addFont(Future.value(ByteData.sublistView(font.readAsBytesSync())));
-        await loader.load();
-      });
-      SceneScreenPainter.textFamily = 'PlayText';
-    }
-    // The kit's bitmap fonts draw the mirrored screens' texts.
+    // The kit's bitmap fonts draw the screens' texts.
     final kit = await tester.runAsync(
       () async => UiKit(await UiAssets.load(lookRoot)),
     );

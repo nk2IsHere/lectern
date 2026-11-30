@@ -15,7 +15,8 @@ import 'text2.dart' show textLineProgress;
 import 'ui_place.dart';
 
 /// The numbers an agent publishes, by index into its kept values:
-/// [agentPlace]'s components 1 to 6, its scene's priority, then its own.
+/// [agentPlace]'s components in their order, its scene's priority, then its
+/// own.
 enum _Key {
   x,
   y,
@@ -23,6 +24,10 @@ enum _Key {
   sy,
   roll,
   alpha,
+  xx,
+  xy,
+  yx,
+  yy,
   priority,
   layer,
   tint,
@@ -98,7 +103,9 @@ final _matLight = symbolOfLua('material_ui_base - Light Intensity');
 /// One agent's values as an item of a screen: `shown` (it draws), `x` and
 /// `y` (its place through its scene's camera, shares of the view from its
 /// top left), `sx` and `sy` (the view heights one of its units covers),
-/// `roll`, `alpha`, `priority`, `layer`, `mesh`, `tint`, `diffuse`,
+/// `roll`, `alpha`, `xx` and `xy` (the view heights right and down that one
+/// unit along its mesh's x moves on screen), `yx` and `yy` (the same along
+/// its y), `priority`, `layer`, `mesh`, `tint`, `diffuse`,
 /// `matAlpha` and `light` (S2's UI material's), `bx0` to `by1` (its
 /// selection box in its own units), `rollover`, `texture`, `texture2` and
 /// `tex.<stem>` (the textures its instances draw now, '' while hidden),
@@ -108,12 +115,17 @@ final _matLight = symbolOfLua('material_ui_base - Light Intensity');
 /// have the form 0xAARRGGBB. A value is written only when it changed.
 final class UiAgentReader {
   // alloc: an agent's kept values, made when it is first read
-  UiAgentReader(this.agent) : _values = Float64List(_Key.values.length) {
+  UiAgentReader(this.agent, {this.joint = ''})
+    : _values = Float64List(_Key.values.length) {
     // alloc: the NaN filled in once, made when the agent is first read
     _values.fillRange(0, _values.length, double.nan);
   }
 
   final GameAgent agent;
+
+  /// The one joint of the agent's skeleton that its mesh is skinned to, or
+  /// '' ([agentPlace]).
+  final String joint;
   final Float64List _values;
   int _shown = -1, _rollover = -1;
   String? _lastMesh, _lastFont, _rawText, _texture, _texture2;
@@ -142,8 +154,8 @@ final class UiAgentReader {
       m.set(screen, item, 'shown', drawn);
     }
     if (!drawn) return;
-    for (var c = 1; c <= 6; c++) {
-      _num(m, screen, item, _Key.values[c - 1], agentPlace(s, a, c));
+    for (var c = 1; c <= placeComponents; c++) {
+      _num(m, screen, item, _Key.values[c - 1], agentPlace(s, a, c, joint));
     }
     final props = s.propsOf(a);
     _num(m, screen, item, _Key.priority, a.scene.renderPriority.toDouble());
@@ -359,9 +371,12 @@ final class UiAgentReader {
 /// One agent bound by its name to an item, read by a [UiAgentReader] while
 /// the name finds it.
 final class UiAgentBinding {
-  UiAgentBinding(this.name);
+  UiAgentBinding(this.name, {this.joint = ''});
 
   final String name;
+
+  /// [UiAgentReader.joint].
+  final String joint;
   UiAgentReader? _reader;
   int _liveVersion = -1;
 
@@ -374,7 +389,7 @@ final class UiAgentBinding {
       final a = s.scenes.findAgent(name);
       if (!identical(a, _reader?.agent)) {
         // alloc: a reader for an agent found anew, at a scene's open or close
-        _reader = a == null ? null : UiAgentReader(a);
+        _reader = a == null ? null : UiAgentReader(a, joint: joint);
         if (a == null) m.set(screen, item, 'shown', false);
       }
     }

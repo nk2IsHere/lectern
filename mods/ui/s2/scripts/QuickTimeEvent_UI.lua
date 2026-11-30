@@ -15,10 +15,15 @@ local function Agent(name)
   PrismUI.Bind(kScreen, name, "", "agent", name)
 end
 
+-- The arrows' mesh is skinned to the one bone of ui_quicktimeEvent_arrow.skl, which the arrow chores move, bend and
+-- turn: the screen draws the mesh where that bone puts it.
+local kArrowBone = "89afd37b60d6fc5b"
+
 local kDirections = { "Up", "Down", "Left", "Right" }
 for i = 1, #kDirections do
   Agent("ui_quicktimeEvent_prompt" .. kDirections[i])
-  Agent("ui_quicktimeEvent_arrow" .. kDirections[i])
+  local arrow = "ui_quicktimeEvent_arrow" .. kDirections[i]
+  PrismUI.Bind(kScreen, arrow, "", "agent", arrow, kArrowBone)
 end
 Agent("ui_quicktimeEvent_promptTriggerLeft")
 Agent("ui_quicktimeEvent_promptTriggerRight")

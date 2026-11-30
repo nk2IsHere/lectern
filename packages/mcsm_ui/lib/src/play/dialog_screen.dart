@@ -122,15 +122,26 @@ Iterable<Widget> _timer(UiScreenContext c) sync* {
       width: rect.width * left,
       height: rect.height,
     ),
-    // The middle part of the bar, cut and not squeezed.
+    // The middle part of the bar, cut and not squeezed, in the colour that
+    // the timer chore moves from green to red.
     child: UiSliceBox(
       _middle(DialogPieces.timerFill, left),
       opacity: back.alpha,
+      // S1's bar takes the tint its chore keys, S2's fill the colour its
+      // chore keys from green to red.
       tint: switch (c.value('ui_dialog_timerBar', 'tint')) {
         final double t when (t.toInt() & 0xFFFFFF) != 0xFFFFFF => Color(
           t.toInt() | 0xFF000000,
         ),
-        _ => null,
+        _ =>
+          c.value('timerFill', 'r') == null
+              ? null
+              : Color.from(
+                  alpha: 1,
+                  red: c.number('timerFill', 'r').clamp(0.0, 1.0),
+                  green: c.number('timerFill', 'g').clamp(0.0, 1.0),
+                  blue: c.number('timerFill', 'b').clamp(0.0, 1.0),
+                ),
       },
     ),
   );

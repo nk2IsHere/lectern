@@ -158,13 +158,29 @@ class SceneScreenPainter extends CustomPainter {
       if (src == null) return;
       fit = mesh.width > 0 ? src.width / mesh.width : 1;
     }
-    final roll = v['roll'];
     final h = size.height;
     canvas
       ..save()
       ..translate(x * size.width, y * h);
-    if (roll is double && roll != 0) canvas.rotate(-roll * math.pi / 180);
-    canvas.scale(sx * h * fit, -sy * h * fit);
+    if (v case {
+      'xx': final double xx,
+      'xy': final double xy,
+      'yx': final double yx,
+      'yy': final double yy,
+    }) {
+      // The mesh's x and y through the camera, also when the agent turns
+      // out of the view plane.
+      final m = _axes, k = h * fit;
+      m[0] = xx * k;
+      m[1] = xy * k;
+      m[4] = yx * k;
+      m[5] = yy * k;
+      canvas.transform(m);
+    } else {
+      final roll = v['roll'];
+      if (roll is double && roll != 0) canvas.rotate(-roll * math.pi / 180);
+      canvas.scale(sx * h * fit, -sy * h * fit);
+    }
     // "Render Diffuse Color" tints the agent's materials (the black fill
     // behind the frying pan's text), as do the UI material's own Diffuse
     // Color and Light Intensity (the cards' black fills, the next time on
@@ -301,6 +317,11 @@ class SceneScreenPainter extends CustomPainter {
       );
 
   final _arrowPath = Path();
+
+  /// The mesh-to-screen matrix of [drawAgent], column-major.
+  static final _axes = Float64List(16)
+    ..[10] = 1
+    ..[15] = 1;
   final _stone = Paint()..filterQuality = FilterQuality.none;
   static final _arrowShaders = Expando<ui.ImageShader>();
 

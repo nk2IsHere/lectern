@@ -5,11 +5,13 @@ import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show ChoreInst;
 import 'package:prismarine_math/libm.dart' as libm;
+import 'package:vector_math/vector_math.dart' show Matrix4;
 
-import '../api/rest.dart' show cameraFov, worldToScreenInto;
+import '../api/rest.dart' show cameraFov, screenFocal, worldToScreenInto;
 import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/scenes.dart';
 import '../session/session.dart';
+import '../util/math3d.dart' show Quat;
 
 final _visible = symbolOfLua('Runtime: Visible');
 final _globalScale = symbolOfLua('Render Global Scale');
@@ -38,6 +40,12 @@ GameAgent? peekCamera(GameScene scene) {
 }
 
 final _screen = Float64List(3), _world = Float64List(7);
+final _cam = Float64List(7), _local = Float64List(6);
+
+/// The mesh's origin and its x and y axes in the agent's own space, before
+/// its render scale: (0, 0, 0), (1, 0, 0) and (0, 1, 0) unless a joint
+/// moves the mesh.
+final _mesh = Float64List(9);
 
 /// Component [component] of [a]'s place on screen through its scene's
 /// camera, or NaN while it does not draw, without a camera or behind it.
@@ -46,19 +54,35 @@ final _screen = Float64List(3), _world = Float64List(7);
 /// and 4 the screen height that one unit of the agent's mesh covers along
 /// x and y (its distance, "Render Global Scale" and "Render Axis Scale"),
 /// 5 its roll in degrees and 6 its alpha ("Render Constant Alpha" times
-/// its multiply, 1 when unset).
-double agentPlace(GameSession s, GameAgent a, int component) {
+/// its multiply, 1 when unset). 7 and 8 are the screen offset, in view
+/// heights with y down, of one unit along the mesh's x through the
+/// camera's projection at the agent's place, 9 and 10 the same along its
+/// y. They carry a turn out of the view plane, such as a QTE key that
+/// faces away from the camera.
+///
+/// A mesh skinned to the one [joint] of the agent's skeleton, such as S2's
+/// QTE arrow, draws where the joint's pose moves it from its rest, and 1, 2
+/// and 7 to 10 follow the joint.
+double agentPlace(
+  GameSession s,
+  GameAgent a,
+  int component, [
+  String joint = '',
+]) {
   final p = _places[a] ??= _Place(); // alloc: an agent's first place
   if (p.frame != s.frame || p.clock != s.clock) {
     p
       ..frame = s.frame
       ..clock = s.clock
-      ..drawn = _placeInto(s, a, p.values);
+      ..drawn = _placeInto(s, a, p, joint);
   }
-  return p.drawn && component >= 1 && component <= 6
+  return p.drawn && component >= 1 && component <= placeComponents
       ? p.values[component - 1]
       : double.nan;
 }
+
+/// The number of components of [agentPlace].
+const placeComponents = 10;
 
 /// An agent's place as of one tick: the components of [agentPlace].
 final class _Place {
@@ -66,20 +90,30 @@ final class _Place {
   double clock = double.nan;
   bool drawn = false;
   // alloc: an agent's kept place, made at its first read
-  final values = Float64List(6);
+  final values = Float64List(placeComponents);
+
+  /// The joint's rest pose inverted, read once, and its pose now.
+  Matrix4? rest;
+  String restOf = '';
+  final posed = Matrix4.zero(); // alloc: an agent's kept place
 }
 
 final _places = Expando<_Place>();
 
-bool _placeInto(GameSession s, GameAgent a, Float64List out) {
+bool _placeInto(GameSession s, GameAgent a, _Place place, String joint) {
   if (!agentShown(s, a)) return false;
   final cam = peekCamera(a.scene);
   if (cam == null) return false;
-  a.worldInto(_world, 0);
+  final out = place.values, w = _world, m = _mesh, l = _local;
+  a.worldInto(w, 0);
+  _meshInto(s, a, place, joint, m);
+  final kx = _scale(s, a, 0), ky = _scale(s, a, 1), kz = _scale(s, a, 2);
+  // The mesh's origin in the world: the agent's place plus its rotated,
+  // scaled offset.
+  Quat.rotateOf(w[3], w[4], w[5], w[6], m[0] * kx, m[1] * ky, m[2] * kz, l, 0);
+  final ox = w[0] + l[0], oy = w[1] + l[1], oz = w[2] + l[2];
   final p = _screen;
-  if (!worldToScreenInto(s, cam, _world[0], _world[1], _world[2], p)) {
-    return false;
-  }
+  if (!worldToScreenInto(s, cam, ox, oy, oz, p)) return false;
   final depth = p[2];
   if (!(depth < 0 || depth > 0)) return false;
   final fov = cameraFov(s, cam) * 0.75 * 3.141592653589793 / 180;
@@ -87,11 +121,75 @@ bool _placeInto(GameSession s, GameAgent a, Float64List out) {
   out
     ..[0] = p[0]
     ..[1] = p[1]
-    ..[2] = perUnit * _scale(s, a, 0)
-    ..[3] = perUnit * _scale(s, a, 1)
-    ..[4] = _roll(_world)
+    ..[2] = perUnit * kx
+    ..[3] = perUnit * ky
+    ..[4] = _roll(w)
     ..[5] = _alphaOf(s, a);
+  final c = _cam;
+  cam.worldInto(c, 0);
+  Quat.toLocalOf(c[3], c[4], c[5], c[6], c[0], c[1], c[2], ox, oy, oz, l, 0);
+  final x = l[0], y = l[1], z = l[2] == 0 ? -1e-6 : l[2];
+  final f = screenFocal(s, cam) / s.display.renderHeight;
+  for (var axis = 0; axis < 2; axis++) {
+    final at = 3 + axis * 3;
+    Quat.rotateOf(
+      w[3],
+      w[4],
+      w[5],
+      w[6],
+      m[at] * kx,
+      m[at + 1] * ky,
+      m[at + 2] * kz,
+      l,
+      3,
+    );
+    Quat.toLocalOf(c[3], c[4], c[5], c[6], 0, 0, 0, l[3], l[4], l[5], l, 3);
+    // worldToScreenInto puts a point at (w/2 - x f/z, h/2 - y f/z), and a
+    // step d along an axis moves it by -f (d z - p d.z) / z^2.
+    out
+      ..[6 + axis * 2] = -f * (l[3] * z - x * l[5]) / (z * z)
+      ..[7 + axis * 2] = -f * (l[4] * z - y * l[5]) / (z * z);
+  }
   return true;
+}
+
+/// Writes the mesh's origin and its x and y axes in [a]'s own space to
+/// [m]: those of the joint's posed · rest⁻¹ for a [joint], else the
+/// identity's.
+void _meshInto(
+  GameSession s,
+  GameAgent a,
+  _Place place,
+  String joint,
+  Float64List m,
+) {
+  m
+    ..fillRange(0, 9, 0)
+    ..[3] = 1
+    ..[7] = 1;
+  if (joint.isEmpty) return;
+  final world = s.runtime.world;
+  if (place.restOf != joint) {
+    place
+      ..restOf = joint
+      // alloc-cold: once per agent and joint, its rest pose.
+      ..rest = switch (world.jointLocal(a.name, joint, pose: const {})) {
+        final rest? => Matrix4.inverted(rest),
+        null => null,
+      };
+  }
+  final rest = place.rest;
+  if (rest == null) return;
+  final posed = world.jointLocal(a.name, joint, into: place.posed);
+  if (posed == null) return;
+  posed.multiply(rest);
+  final e = posed.storage;
+  for (var i = 0; i < 3; i++) {
+    m
+      ..[i] = e[12 + i]
+      ..[3 + i] = e[i]
+      ..[6 + i] = e[4 + i];
+  }
 }
 
 double _scale(GameSession s, GameAgent a, int axis) {

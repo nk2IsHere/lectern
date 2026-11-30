@@ -16,3 +16,8 @@ end
 PrismUI.Bind(kScreen, "ui_dialog_controllerCenter", "", "agent", "ui_dialog_controllerCenter")
 PrismUI.Bind(kScreen, "ui_dialog_timerBackground", "", "agent", "ui_dialog_timerBackground")
 PrismUI.Bind(kScreen, "ui_dialog_timer", "", "chore", "ui_dialog_timer")
+-- The fill's colour: ui_dialog_timer.chore keys it from green to red on the runtime key of the fill material's colour,
+-- a key whose name the data does not hold.
+for i, key in ipairs({"r", "g", "b", "a"}) do
+  PrismUI.Bind(kScreen, "timerFill", key, "prop", "ui_dialog_timerFill", "#d1937ad4596f4862", i)
+end
