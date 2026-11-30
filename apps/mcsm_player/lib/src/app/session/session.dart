@@ -164,6 +164,10 @@ class Session {
   /// that season.
   final uiKit = ValueNotifier(UiKit.empty());
 
+  /// Set by [close]: a session can close twice (a crashed sim's own close,
+  /// then the host's), and the kit's load can finish after it.
+  bool _closed = false;
+
   // alloc-cold: once per session.
   void _loadUiKit() {
     final dir = seasonOverlayOf(view.slice.root, 's2');
@@ -172,7 +176,9 @@ class Session {
       UiAssets.load(
         dir,
         textures: [...UiSkin.textures, ...notificationTextures],
-      ).then((a) => uiKit.value = UiKit(a)),
+      ).then((a) {
+        if (!_closed) uiKit.value = UiKit(a);
+      }),
     );
   }
 
@@ -637,6 +643,8 @@ class Session {
   double? get audioTime => output?.clock.now();
 
   Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
     try {
       await _drain();
     } catch (_) {
