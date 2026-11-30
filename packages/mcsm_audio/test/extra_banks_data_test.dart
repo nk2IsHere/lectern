@@ -99,4 +99,18 @@ void main() {
     }
     expect(s1.banks.last.name, 's2 Common');
   }, skip: skip);
+
+  test("a joined bus never takes a path of the slice's own buses", () {
+    final plain = SliceAudio.load(slicePath);
+    final s1 = SliceAudio.load(slicePath, extraBanks: extra());
+    final seen = <String>{};
+    for (final b in s1.mixerDef().buses) {
+      if (s1.names[b.guid] case final p?) {
+        expect(seen.add(p), isTrue, reason: p);
+      }
+    }
+    for (final MapEntry(:key, :value) in plain.names.entries) {
+      expect(s1.names[key], value, reason: key);
+    }
+  }, skip: skip);
 }

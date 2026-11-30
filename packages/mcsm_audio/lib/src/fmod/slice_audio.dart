@@ -41,9 +41,16 @@ class SliceAudio {
       for (final d in extraBanks) EventBank.load(d, name: _extraName(d)),
     ];
     banks.addAll(extra);
+    // A joined bus whose path the slice's mixer already has stays nameless:
+    // the mixer finds buses by path for the game's bus volumes and
+    // snapshots, and the last bus of a path wins there, so S2's `bus:/Voice`
+    // would take over S1's.
+    final own = {...names.values};
     for (final b in extraBuses(mixerBank?.mixer, extra)) {
       _joined.add(b);
-      if (b['path'] case final String path) names[b['guid']! as String] = path;
+      if (b['path'] case final String path when !own.contains(path)) {
+        names[b['guid']! as String] = path;
+      }
     }
   }
 
