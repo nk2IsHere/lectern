@@ -108,10 +108,56 @@ class MaterialRuntimeProps {
             if (chain(name) case final v?) (runtimeName, v),
         ],
         hasRuntime: m.runtime.isNotEmpty,
+        diffuse: _diffuseOf(m.runtime, chain),
       ));
     }
     _assets.forgetMaterials(stem, handles.length);
     return _meshes[stem] = out;
+  }
+
+  static final _diffuseKey = symbolOfLua('Material - Diffuse Texture');
+  static final _visibleKey = symbolOfLua('Material - Visible');
+
+  /// The stem of the texture that [runtime]'s material draws as its diffuse
+  /// texture in [chain], with the keys of its runtime properties for that
+  /// texture and for the material's visibility, null for none.
+  // alloc-cold: a mesh's first ask.
+  static _Diffuse? _diffuseOf(
+    Map<String, String> runtime,
+    Object? Function(String) chain,
+  ) {
+    String? texture;
+    int? textureKey, visibleKey;
+    for (final MapEntry(key: name, value: runtimeName) in runtime.entries) {
+      final key = PropertyStore.parseKey(name);
+      if (key == _visibleKey) visibleKey = PropertyStore.parseKey(runtimeName);
+      if (key != _diffuseKey) continue;
+      texture = _stemOf(chain(name));
+      textureKey = PropertyStore.parseKey(runtimeName);
+    }
+    return texture == null ? null : (texture, textureKey, visibleKey);
+  }
+
+  static String? _stemOf(Object? v) {
+    final f = switch (v) {
+      {'file': final String f} => f,
+      _ => null,
+    };
+    if (f == null) return null;
+    final dot = f.lastIndexOf('.');
+    return dot < 0 ? f : f.substring(0, dot);
+  }
+
+  /// The diffuse texture of each material of mesh [stem], by its stem,
+  /// with the keys of the runtime properties that set it and that show or
+  /// hide the material (null without one). Null when the slice has no
+  /// material records for the mesh.
+  // alloc-cold: a mesh's first ask, the list made once per agent read.
+  List<(String, int?, int?)>? diffuseTextures(String stem) {
+    final materials = _runtimeOf(stem);
+    if (materials == null) return null;
+    // alloc: the list, once per agent read
+    return [for (final m in materials) ?m?.diffuse];
   }
 
   // alloc-cold: once per scene preloaded or read ahead.
@@ -324,4 +370,9 @@ typedef _MaterialRuntime = ({
   String name,
   List<(String, Object)> values,
   bool hasRuntime,
+  _Diffuse? diffuse,
 });
+
+/// A material's diffuse texture by its stem, with the keys of the runtime
+/// properties that set it and that show or hide the material.
+typedef _Diffuse = (String, int?, int?);
