@@ -15,15 +15,17 @@ import 'bound_parts.dart';
 import 'play_assets.dart';
 import 'scene_screen.dart';
 
-/// The S2 meshes that draw S1's menu meshes of another name (stems, the
+/// The S2 meshes that draw S1's menu meshes (stems, the
 /// keys in lower case) [LOCAL S1 and S2 ui_listButton, ui_listToggle,
 /// ui_listSlider, ui_popup, ui_popupSplash, ui_menuPause].
+/// S1's slider and toggle rows draw as S2's list button, as S1 draws them
+/// with its own [LOCAL S1 ui_listSlider, ui_listToggle].
 const menuMeshes = {
   'ui_menu_pause_background': 'ui_menuPause_background',
   'ui_listbutton_button': 'ui_listButton_background',
   'ui_listbuttonbig_button': 'ui_listButtonBig_background',
-  'ui_listtoggle_button': 'ui_listButton_wideBackground',
-  'ui_listslider_slider': 'ui_listSlider_handle',
+  'ui_listtoggle_button': 'ui_listButton_background',
+  'ui_listslider_bar': 'ui_listButton_background',
   'ui_popup_button': 'ui_popupSplash_button',
   'ui_popupsplash_background': 'ui_popupSplash_imageBackground',
 };
@@ -39,6 +41,7 @@ const _ownMeshes = {
   'ui_menupause_vignette',
   'ui_popupsplash_image',
   'ui_popup_window',
+  'ui_listslider_slider',
   'ui_popuprewind_window',
   'ui_popuprewind_chapter',
 };
@@ -57,15 +60,21 @@ const menuTextures = [
   'ui_legend_triggerButtonRight',
 ];
 
-const _menu = SceneScreen('menu', meshes: menuMeshes, own: _ownMeshes);
+/// The screen of an S1 scene, its meshes drawn as S2's, and of an S2 scene.
+const _menuMapped = SceneScreen('menu', meshes: menuMeshes, own: _ownMeshes);
+const _menu = SceneScreen('menu');
 
 /// The legend buttons' frame meshes, which their chores size to the label.
 /// The screen draws S2's legend button in their place.
 const _legendMeshes = {'ui_legendbutton', 'ui_legendbuttonbig'};
 
 /// The widget of the screen `menu`.
-Widget menuScreen(UiScreenContext c) =>
-    mirrorScreen(c, _menu, text: _legendText, hide: _legendMeshes);
+Widget menuScreen(UiScreenContext c) => mirrorScreen(
+  c,
+  c.text('scene', 'season').isEmpty ? _menu : _menuMapped,
+  text: _legendText,
+  hide: _legendMeshes,
+);
 
 /// An icon of the game's text markup, `<ui_legend_backIcon.d3dtx:-15>`.
 final _icon = RegExp(r'<([^>.:]+)(?:\.d3dtx)?(?::[^>]*)?>');
