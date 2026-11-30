@@ -29,12 +29,16 @@ String modPointerText(String name) =>
 /// file of the installs, extracted or converted, does not go into git.
 const modFileKinds = {'.lua', '.yml', '.md'};
 
+/// The extensions of the files in a mod's Dart packages.
+const modPackageFileKinds = {'.dart', '.yaml', '.md'};
+
 /// What is wrong with the repository's mod [name] for the game folder
 /// [game]: a missing pointer (made unless [check]), a dependency the folder
 /// lacks, a file of a kind a mod does not hold, a module file whose shipped
-/// script no overlay it applies to has, and code that changed after the
-/// mod's last commit (the `code:` paths of its metadata). Each entry is a
-/// line to print; the second list says what was done.
+/// script no overlay it applies to has, a package of its metadata's
+/// `packages:` that the repository lacks and a package that changed after
+/// the mod's last commit outside its packages. Each entry is a line to
+/// print; the second list says what was done.
 Future<(List<String>, List<String>)> checkMod(
   String repo,
   String game,
@@ -63,11 +67,20 @@ Future<(List<String>, List<String>)> checkMod(
   }
   for (final f in Directory(dir).listSync(recursive: true).whereType<File>()) {
     final rel = f.path.substring(dir.length + 1);
+    final inPackages = rel.startsWith('${SliceOverlays.modPackages}/');
+    // A package's resolution and build output are the tools' own files.
+    if (inPackages &&
+        rel
+            .split('/')
+            .any(
+              (p) => p.startsWith('.') || p == 'build' || p == 'pubspec.lock',
+            )) {
+      continue;
+    }
+    final kinds = inPackages ? modPackageFileKinds : modFileKinds;
     final dot = rel.lastIndexOf('.');
-    if (dot < 0 || !modFileKinds.contains(rel.substring(dot).toLowerCase())) {
-      problems.add(
-        '$rel is not a file a mod holds (${modFileKinds.join(', ')})',
-      );
+    if (dot < 0 || !kinds.contains(rel.substring(dot).toLowerCase())) {
+      problems.add('$rel is not a file a mod holds (${kinds.join(', ')})');
     }
   }
   // A module file runs after the shipped script of its name: one of the
@@ -94,18 +107,53 @@ Future<(List<String>, List<String>)> checkMod(
       }
     }
   }
-  final code = [for (final c in meta?['code'] as List? ?? const []) '$c'];
-  if (code.isNotEmpty) {
-    final own = await _lastCommit(repo, ['mods/$name']);
-    final theirs = await _lastCommit(repo, code);
+  final names = [for (final p in meta?['packages'] as List? ?? const []) '$p'];
+  if (names.isNotEmpty) {
+    final dirs = repoPackages(repo);
+    final paths = <String>[];
+    for (final n in names) {
+      if (dirs[n] case final d?) {
+        paths.add(d);
+      } else {
+        problems.add('names the package $n, which the repository lacks');
+      }
+    }
+    final own = await _lastCommit(repo, [
+      'mods/$name',
+      ':(exclude)mods/$name/${SliceOverlays.modPackages}',
+    ]);
+    final theirs = paths.isEmpty ? null : await _lastCommit(repo, paths);
     if (own != null && theirs != null && theirs.$2 > own.$2) {
       problems.add(
-        'its code changed after it (${theirs.$1} after ${own.$1}): look at '
-        'the mod against ${code.join(', ')}',
+        'its packages changed after it (${theirs.$1} after ${own.$1}): look '
+        'at the mod against ${names.join(', ')}',
       );
     }
   }
   return (problems, done);
+}
+
+/// Returns the Dart packages of [repo] by name, each as its folder relative
+/// to the repository. It looks in packages/, apps/, tools/ and the mods'
+/// packages/ folders.
+Map<String, String> repoPackages(String repo) {
+  final out = <String, String>{};
+  for (final parent in [
+    'packages',
+    'apps',
+    'tools',
+    for (final m in repoMods(repo)) 'mods/$m/${SliceOverlays.modPackages}',
+  ]) {
+    final d = Directory('$repo/$parent');
+    if (!d.existsSync()) continue;
+    for (final p in d.listSync().whereType<Directory>()) {
+      final spec = File('${p.path}/pubspec.yaml');
+      if (!spec.existsSync()) continue;
+      final name = (loadYaml(spec.readAsStringSync()) as Map?)?['name'];
+      if (name is String) out[name] = p.path.substring(repo.length + 1);
+    }
+  }
+  return out;
 }
 
 /// The last commit that touched [paths]: its short hash and commit time.

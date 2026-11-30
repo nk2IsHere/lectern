@@ -36,4 +36,25 @@ void main() {
       's2/scripts/Nothing.lua: no shipped Nothing in s2',
     ]);
   });
+
+  test('a mod names the packages of its code', () async {
+    final repo = '${tmp.path}/repo', game = '${tmp.path}/game';
+    write(
+      'repo/mods/ui/metadata.yml',
+      'dependencies: [s1]\npackages: [ui_mod, game, gone]\n',
+    );
+    write('repo/mods/ui/packages/ui_mod/pubspec.yaml', 'name: ui_mod\n');
+    write('repo/mods/ui/packages/ui_mod/lib/ui_mod.dart', '// code\n');
+    write('repo/mods/ui/packages/ui_mod/.dart_tool/x.json', '{}');
+    write('repo/mods/ui/packages/ui_mod/pubspec.lock', 'lock');
+    write('repo/packages/game/pubspec.yaml', 'name: game\n');
+    write('game/s1/metadata.yml', '# s1\n');
+    write('game/ui.yml', 'path: mods/ui\n');
+    expect(repoPackages(repo), {
+      'game': 'packages/game',
+      'ui_mod': 'mods/ui/packages/ui_mod',
+    });
+    final (problems, _) = await checkMod(repo, game, 'ui', check: true);
+    expect(problems, ['names the package gone, which the repository lacks']);
+  });
 }

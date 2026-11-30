@@ -1,13 +1,9 @@
 # ui: the game's UI drawn by the player's own widgets in S2's look, for both seasons. The game folder points to it
 # with a file ui.yml (path: mods/ui). Its files are our own: the module files in scripts/ load the shipped modules and
 # send their presentation to PrismUI (docs/superpowers/specs/2026-11-29-flutter-ui-design.md). A folder with the name of a
-# season (s2/) holds what applies to that season alone.
+# season (s2/) holds what applies to that season alone. Its Dart, in packages/, is compiled into the player: the
+# extension that gives the Lua PrismUI (mcsm_ui_mod) and the screens (mcsm_ui_mod_screens).
 dependencies: [s1, s2]
-# The code that this mod's Lua calls: a commit that changed it after the mod's last commit asks for a look at the mod
-# (mcsm game mods --check).
-code:
-  - packages/mcsm_game/lib/src/api/prism_ui.dart
-  - packages/mcsm_game/lib/src/ui/prism_ui_state.dart
-  - packages/mcsm_game/lib/src/ui/ui_agent_binding.dart
-  - packages/mcsm_game/lib/src/ui/ui_place.dart
-  - packages/mcsm_game/lib/src/ui/ui_scene_mirror.dart
+# The packages of the mod's code and the packages whose extension points and kit they use: a commit that changed one
+# of them after the mod's last commit outside packages/ asks for a look at the mod (mcsm game mods --check).
+packages: [mcsm_ui_mod, mcsm_ui_mod_screens, mcsm_game, mcsm_ui]
