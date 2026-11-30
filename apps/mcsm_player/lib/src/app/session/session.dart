@@ -172,9 +172,12 @@ class Session {
   void _loadUiKit() {
     final dir = seasonOverlayOf(view.slice.root, 's2');
     if (dir == null) return;
+    // The images in S1's texts (a notification's mouse button) are S1's.
+    final s1 = seasonOverlayOf(view.slice.root, 's1');
     unawaited(
       UiAssets.load(
         dir,
+        fallbacks: [?s1],
         textures: [
           ...UiSkin.textures,
           ...notificationTextures,

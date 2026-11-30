@@ -1,6 +1,7 @@
 // Text in one of the game's bitmap fonts, laid out by the game's own Text2
 // layout (mcsm_look's layoutText, with the game's markup) and drawn from
 // the font's page textures.
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -228,6 +229,18 @@ class _RenderGlyphText extends RenderBox {
     maxLines: _maxLines,
     imageSize: (t) {
       final i = _assets.image(t);
+      if (i == null) {
+        // An image of the text that the kit has not loaded yet: the text
+        // lays out again once it is there.
+        // alloc: a text's image that is not loaded, once per image
+        unawaited(
+          _assets.loadImage(t).then((loaded) {
+            if (loaded == null || !attached) return;
+            _layout = null;
+            markNeedsLayout();
+          }),
+        );
+      }
       return i == null ? null : (i.width.toDouble(), i.height.toDouble());
     },
     fontOf: (file) => _assets.font(file)?.font,

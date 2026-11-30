@@ -22,13 +22,17 @@ final class UiFont {
 /// The UI textures and fonts of one season overlay. A texture or font that
 /// is not there reads as null, and the widgets draw a plain stand-in.
 final class UiAssets {
-  UiAssets._(this.root);
+  UiAssets._(this.root, [this.fallbacks = const []]);
 
   /// A set without files, in which every lookup is null.
-  UiAssets.empty() : root = null;
+  UiAssets.empty() : root = null, fallbacks = const [];
 
   /// The season overlay's folder, such as `<data>/converted/game/s2`.
   final String? root;
+
+  /// The overlay folders that [loadImage] reads a texture from when [root]
+  /// lacks it, such as S1's for the images in S1's texts.
+  final List<String> fallbacks;
 
   final _images = <String, ui.Image>{};
   final _loading = <String, Future<ui.Image?>>{};
@@ -39,8 +43,9 @@ final class UiAssets {
   static Future<UiAssets> load(
     String root, {
     Iterable<String> textures = const [],
+    List<String> fallbacks = const [],
   }) async {
-    final a = UiAssets._(root);
+    final a = UiAssets._(root, fallbacks);
     await Future.wait([for (final t in textures) a.loadImage(t)]);
     final dir = Directory('$root/fonts');
     if (dir.existsSync()) {
@@ -63,10 +68,21 @@ final class UiAssets {
     if (_images[stem] case final i?) return Future.value(i);
     final dir = root;
     if (dir == null) return Future.value();
-    return _loading[stem] ??= _decode('$dir/textures/$stem.png').then((i) {
-      if (i != null) _images[stem] = i;
-      return i;
-    });
+    return _loading[stem] ??=
+        _decodeFirst([
+          '$dir/textures/$stem.png',
+          for (final f in fallbacks) '$f/textures/$stem.png',
+        ]).then((i) {
+          if (i != null) _images[stem] = i;
+          return i;
+        });
+  }
+
+  static Future<ui.Image?> _decodeFirst(List<String> paths) async {
+    for (final p in paths) {
+      if (await _decode(p) case final i?) return i;
+    }
+    return null;
   }
 
   /// The font [name] (its stem, `.font` allowed).
