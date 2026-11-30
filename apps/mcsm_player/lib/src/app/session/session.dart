@@ -178,13 +178,18 @@ class Session {
     if (dir == null) return;
     // The images in S1's texts (a notification's mouse button) are S1's.
     final s1 = seasonOverlayOf(view.slice.root, 's1');
-    _uiKitLoad = UiAssets.load(
-      dir,
-      fallbacks: [?s1],
-      textures: [...UiSkin.textures, ...notificationTextures, ...playTextures],
-    ).then((a) {
-      if (!_closed) uiKit.value = UiKit(a);
-    });
+    _uiKitLoad =
+        UiAssets.load(
+          dir,
+          fallbacks: [?s1],
+          textures: [
+            ...UiSkin.textures,
+            ...notificationTextures,
+            ...playTextures,
+          ],
+        ).then((a) {
+          if (!_closed) uiKit.value = UiKit(a);
+        });
   }
 
   /// The game simulation (S1's own Lua on the slice): in this isolate or
