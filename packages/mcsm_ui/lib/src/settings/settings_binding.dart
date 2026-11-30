@@ -167,17 +167,19 @@ class UiBindingCells extends StatelessWidget {
       children: [
         for (var i = 0; i < n; i++) ...[
           if (i > 0) SizedBox(width: _gap * px),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          UiPressable(
             onTap: () => onTap(i),
             child: SizedBox(
               width: w * px,
               height: _height * px,
+              // The slot in focus has the focus look. The slot that waits
+              // for its input is dark with the frame, under its pulsing
+              // text.
               child: UiStoneBox(
                 state: i == capturing
                     ? UiStone.darkFramed
                     : selected && i == slot
-                    ? UiStone.darkFramed
+                    ? UiStone.selected
                     : UiStone.normal,
                 child: Center(
                   child: i == capturing

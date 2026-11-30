@@ -22,9 +22,14 @@ import 'settings_rows.dart';
 /// The places of the settings screen in reference pixels from the view's
 /// top left.
 abstract final class UiSettingsLayout {
-  static const left = 96.0;
+  static const left = UiSpace.margin;
   static const crumbTop = 52.0;
-  static const tabsLeft = 60.0, tabsTop = 128.0, tabsHeight = 60.0;
+  // The back icon's and the tab arrow's art start a few texels into their
+  // boxes. Their circles sit on the margin with the list's frame.
+  static const crumbLeft = UiSpace.margin - 6;
+  static const tabsLeft = UiSpace.margin - 4,
+      tabsTop = 128.0,
+      tabsHeight = 60.0;
   static const listTop = 236.0, listBottom = 1000.0, listWidth = 864.0;
   static const rowHeight = 64.0, rowPitch = 72.0;
   static const labelLeft = 24.0, labelWidth = 370.0;
@@ -213,13 +218,26 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
     final b = _binding(at.row);
     _endCapture();
     if (b == null) return setState(() => _capture = null);
-    final r = b.onBind(at.slot, input);
+    _answer(at.row, b.onBind(at.slot, input));
+  }
+
+  /// Gives the action of binding row [id] its default inputs again.
+  void _reset(String id) {
+    final b = _binding(id);
+    if (b == null || !b.changed || !mounted) return;
+    _endCapture();
+    _answer(id, b.onReset!());
+  }
+
+  /// Shows [r], the answer to a change of [row]'s inputs, in the panel and
+  /// lights the row whose binding it moved.
+  void _answer(String row, UiBindResult? r) {
     UiTheme.of(
       context,
     ).sounds.play(r == null || r.refused ? UiSound.locked : UiSound.press);
     setState(() {
       _capture = null;
-      _note = r == null ? null : (row: at.row, result: r);
+      _note = r == null ? null : (row: row, result: r);
       _flash = r?.moved;
     });
     _flashEnd?.cancel();
@@ -231,7 +249,8 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
   }
 
   /// Takes the keys while a slot waits. Escape cancels and any other key is
-  /// the new input. Delete clears the focused slot of a binding row.
+  /// the new input. Delete clears the focused slot of a binding row and R
+  /// gives its action its default inputs again.
   KeyEventResult _captureKey(FocusNode _, KeyEvent e) {
     if (_capture case final c?) {
       if (e is! KeyDownEvent) return KeyEventResult.handled;
@@ -242,6 +261,13 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
       } else {
         _bind(UiInput.key(e.logicalKey.keyId));
       }
+      return KeyEventResult.handled;
+    }
+    if (e is KeyDownEvent &&
+        e.logicalKey == LogicalKeyboardKey.keyR &&
+        _focus != null &&
+        (_binding(_focus!)?.changed ?? false)) {
+      _reset(_focus!);
       return KeyEventResult.handled;
     }
     if (e is KeyDownEvent &&
@@ -332,12 +358,11 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                   ),
                 ),
               UiAt(
-                left: l,
+                left: UiSettingsLayout.crumbLeft,
                 top: UiSettingsLayout.crumbTop,
                 child: UiBreadcrumb(
                   page.path,
                   external: page.external,
-                  padGlyphs: page.padGlyphs,
                   onBack: () {
                     UiTheme.of(context).sounds.play(UiSound.back);
                     page.onBack();
@@ -529,6 +554,7 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                         capturing: _capture?.row == r.id ? _capture!.slot : -1,
                         onSlot: (i) => setState(() => _slots[r.id] = i),
                         onCapture: (i) => _startCapture(r.id, i),
+                        onReset: () => _reset(r.id),
                       ),
                     ),
                   ),

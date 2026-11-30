@@ -30,12 +30,23 @@ class _HarnessState extends State<_Harness> {
     return UiBindResult('bound', moved: id == 'run' ? 'jump' : null);
   }
 
+  static final own = <String, List<UiInput?>>{
+    'run': [UiInput.key(LogicalKeyboardKey.shiftLeft.keyId), null],
+    'jump': [UiInput.key(LogicalKeyboardKey.space.keyId), null],
+    'a': [const UiInput.pad(0)],
+  };
+
   UiSettingBinding row(String id, {bool pad = false}) => UiSettingBinding(
     id,
     id,
     slots: slots[id]!,
     pad: pad,
     onBind: (s, i) => bind(id, s, i),
+    defaults: own[id],
+    onReset: () {
+      setState(() => slots[id] = [...own[id]!]);
+      return UiBindResult('$id has its default again.');
+    },
     description: 'The $id action.',
     example: (_) => UiBindingsOverview([
       for (final r in ['run', 'jump']) row(r),
@@ -125,6 +136,38 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(h.slots['a']![0], const UiInput.pad(3));
     expect(UiPadNavigator.capture, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a changed binding row offers its default, by a click or R', (
+    tester,
+  ) async {
+    final root = seasonTwo();
+    final kit = root == null ? UiKit.empty() : await loadKit(tester, root);
+    await shoot(tester, kit, 'binding_reset', const _Harness());
+    final h = tester.state<_HarnessState>(find.byType(_Harness));
+    Future<void> key(LogicalKeyboardKey k) async {
+      await tester.sendKeyEvent(k);
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    final reset = find.byWidgetPredicate(
+      (w) => w is UiStoneButton && w.label == 'Default',
+    );
+    expect(reset, findsNothing);
+    // Delete clears the first slot of run, which shows the control.
+    await key(LogicalKeyboardKey.delete);
+    expect(h.slots['run']![0], isNull);
+    expect(reset, findsOneWidget);
+    await shootAgain(tester, 'binding_reset_offered');
+    await tester.tap(reset);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(h.slots['run']![0], _HarnessState.own['run']![0]);
+    expect(reset, findsNothing);
+    // R gives the focused row its default.
+    await key(LogicalKeyboardKey.delete);
+    await key(LogicalKeyboardKey.keyR);
+    expect(h.slots['run']![0], _HarnessState.own['run']![0]);
     expect(tester.takeException(), isNull);
   });
 }

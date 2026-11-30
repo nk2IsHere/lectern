@@ -624,6 +624,11 @@ class _PlayerHostState extends State<PlayerHost> {
   }
 
   final _menuKey = GlobalKey();
+
+  /// The platform draws no scrollbars. The menus draw their own.
+  static final _noScrollbars = const MaterialScrollBehavior().copyWith(
+    scrollbars: false,
+  );
   late final _menuShots = mcsmPath(
     'runs/menu-${DateTime.now().toIso8601String().replaceAll(':', '')}',
   );
@@ -653,6 +658,7 @@ class _PlayerHostState extends State<PlayerHost> {
     final s = _session;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      scrollBehavior: _noScrollbars,
       theme: ThemeData.dark(useMaterial3: true),
       home: _menu
           ? _coveredMenu()

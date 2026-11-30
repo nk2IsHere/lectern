@@ -307,7 +307,7 @@ class UiSegments extends StatefulWidget {
 }
 
 class _UiSegmentsState extends State<UiSegments> {
-  int _over = -1, _down = -1;
+  int _over = -1;
 
   @override
   Widget build(BuildContext context) {
@@ -325,43 +325,36 @@ class _UiSegmentsState extends State<UiSegments> {
             MouseRegion(
               onEnter: (_) => setState(() => _over = i),
               onExit: (_) => setState(() => _over = -1),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: (_) => setState(() => _down = i),
-                onTapCancel: () => setState(() => _down = -1),
-                onTapUp: (_) => setState(() => _down = -1),
+              child: UiPressable(
                 onTap: widget.enabled && widget.onTap != null
                     ? () => widget.onTap!(i)
                     : null,
                 child: SizedBox(
                   width: w * px,
                   height: widget.height * px,
-                  child: UiPressedLook(
-                    pressed: _down == i,
-                    child: UiStoneBox(
-                      state: !widget.enabled
-                          ? (i == widget.index
-                                ? UiStone.darkFramed
-                                : UiStone.dark)
-                          : i == widget.index
-                          ? UiStone.dark
-                          : _over == i
-                          ? UiStone.selected
-                          : UiStone.normal,
-                      child: Center(
-                        child: UiLift(
-                          child: UiText(
-                            v,
-                            style: UiStyles.rowLabel.copyWith(
-                              glyphScale: 0.85,
-                              color: _valueColour(
-                                set: i == widget.index,
-                                enabled: widget.enabled,
-                              ),
+                  child: UiStoneBox(
+                    state: !widget.enabled
+                        ? (i == widget.index
+                              ? UiStone.darkFramed
+                              : UiStone.dark)
+                        : i == widget.index
+                        ? UiStone.dark
+                        : _over == i
+                        ? UiStone.selected
+                        : UiStone.normal,
+                    child: Center(
+                      child: UiLift(
+                        child: UiText(
+                          v,
+                          style: UiStyles.rowLabel.copyWith(
+                            glyphScale: 0.85,
+                            color: _valueColour(
+                              set: i == widget.index,
+                              enabled: widget.enabled,
                             ),
-                            width: w - 12,
-                            maxLines: 1,
                           ),
+                          width: w - 12,
+                          maxLines: 1,
                         ),
                       ),
                     ),

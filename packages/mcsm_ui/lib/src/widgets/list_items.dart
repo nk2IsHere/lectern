@@ -62,29 +62,107 @@ abstract final class UiStyles {
 const _deselected = Color.fromRGBO(204, 204, 204, 1);
 const _lockedLabel = Color.fromRGBO(128, 128, 128, 1);
 
-/// Moves and darkens [child] while [pressed], the look of a stone button
-/// held down.
-class UiPressedLook extends StatelessWidget {
+/// [child] in its pressed look while [pressed]: two reference pixels lower
+/// and darker. It eases in over 80 ms and back out over 120 ms, and a press
+/// shorter than its ease in still shows it whole.
+class UiPressedLook extends StatefulWidget {
   const UiPressedLook({super.key, required this.pressed, required this.child});
 
   final bool pressed;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    if (!pressed) return child;
-    final px = UiScale.of(context);
-    return Transform.translate(
-      offset: Offset(0, 2 * px),
-      child: ColorFiltered(
-        colorFilter: const ColorFilter.mode(
-          Color(0xFFBBBBBB),
-          BlendMode.modulate,
-        ),
-        child: child,
-      ),
-    );
+  State<UiPressedLook> createState() => _UiPressedLookState();
+}
+
+class _UiPressedLookState extends State<UiPressedLook>
+    with SingleTickerProviderStateMixin {
+  late final _t = AnimationController(
+    vsync: this,
+    duration: UiMotion.of(const Duration(milliseconds: 80)),
+    reverseDuration: UiMotion.of(const Duration(milliseconds: 120)),
+    value: widget.pressed ? 1 : 0,
+  );
+
+  @override
+  void didUpdateWidget(UiPressedLook old) {
+    super.didUpdateWidget(old);
+    if (widget.pressed == old.pressed) return;
+    if (widget.pressed) {
+      _t.forward();
+    } else {
+      // A release before the press shows whole goes back out after it.
+      _t.forward().whenCompleteOrCancel(() {
+        if (mounted && !widget.pressed) _t.reverse();
+      });
+    }
   }
+
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _t,
+    child: widget.child,
+    builder: (context, child) {
+      final t = Curves.easeOut.transform(_t.value);
+      if (t == 0) return child!;
+      final px = UiScale.of(context);
+      final c = (255 - 0x44 * t).round();
+      return Transform.translate(
+        offset: Offset(0, 2 * px * t),
+        child: ColorFiltered(
+          colorFilter: ColorFilter.mode(
+            Color.fromARGB(255, c, c, c),
+            BlendMode.modulate,
+          ),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+/// [child] with its pressed look from the pointer's own down and up, at
+/// once on the press, where a tap's down comes only with its up.
+class UiPressable extends StatefulWidget {
+  const UiPressable({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.enabled = true,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final bool enabled;
+
+  @override
+  State<UiPressable> createState() => _UiPressableState();
+}
+
+class _UiPressableState extends State<UiPressable> {
+  bool _down = false;
+
+  void _set(bool down) {
+    if (_down != down) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: widget.enabled ? (_) => _set(true) : null,
+    onPointerUp: (_) => _set(false),
+    onPointerCancel: (_) => _set(false),
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.enabled ? widget.onTap : null,
+      child: UiPressedLook(pressed: _down, child: widget.child),
+    ),
+  );
 }
 
 /// S2's ListButton, the list button texture in its four states with a

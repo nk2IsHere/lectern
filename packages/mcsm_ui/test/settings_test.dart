@@ -138,6 +138,10 @@ void main() {
     await shootAgain(tester, 'settings_dropdown');
     await key(LogicalKeyboardKey.arrowDown);
     await key(LogicalKeyboardKey.enter);
+    // The list folds back before the pick takes effect.
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(h.values['scale'], 1);
     // The disabled row takes the focus and gives its reason.
     await key(LogicalKeyboardKey.arrowDown);

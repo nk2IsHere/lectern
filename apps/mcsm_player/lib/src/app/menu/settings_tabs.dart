@@ -321,6 +321,19 @@ List<UiSetting> bindingRows(GameMenuState m) {
     return r;
   }
 
+  final own = InputBindings.defaults();
+  String named(List<UiInput?> inputs) {
+    final set = [for (final i in inputs) ?i];
+    return set.isEmpty ? 'nothing' : set.map(uiInputLabel).join(' and ');
+  }
+
+  // A reset says what the action has again and lights the row whose input
+  // it took back.
+  UiBindResult reset(String label, List<UiInput?> to, UiBindResult? last) {
+    o.onBindings(b);
+    return UiBindResult('$label has ${named(to)} again.', moved: last?.moved);
+  }
+
   final keys = <UiSettingBinding>[];
   final pads = <UiSettingBinding>[];
   Widget overview(List<UiSettingBinding> rows, String id) =>
@@ -332,7 +345,16 @@ List<UiSetting> bindingRows(GameMenuState m) {
         a.label,
         slots: b.keys[a.id]!,
         onBind: (slot, input) => answer(b.bindKey(a.id, slot, input)),
-        description: a.description,
+        defaults: own.keys[a.id],
+        onReset: () {
+          final to = own.keys[a.id]!;
+          UiBindResult? last;
+          for (var i = 0; i < to.length; i++) {
+            if (b.keys[a.id]![i] != to[i]) last = b.bindKey(a.id, i, to[i]);
+          }
+          return reset(a.label, to, last);
+        },
+        description: '${a.description}\nDefault: ${named(own.keys[a.id]!)}.',
         example: (_) => overview(keys, 'key:${a.id}'),
       ),
     );
@@ -345,7 +367,14 @@ List<UiSetting> bindingRows(GameMenuState m) {
         slots: [UiInput.pad(b.pad[a.game.code])],
         pad: true,
         onBind: (_, input) => answer(b.bindPad(a.id, input)),
-        description: a.description,
+        defaults: [UiInput.pad(own.pad[a.game.code])],
+        onReset: () {
+          final to = UiInput.pad(own.pad[a.game.code]);
+          return reset(a.label, [to], b.bindPad(a.id, to));
+        },
+        description:
+            '${a.description}\nDefault: '
+            '${uiInputLabel(UiInput.pad(own.pad[a.game.code]))}.',
         example: (_) => overview(pads, 'pad:${a.id}'),
       ),
     );

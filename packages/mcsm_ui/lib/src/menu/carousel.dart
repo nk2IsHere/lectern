@@ -78,7 +78,7 @@ class UiCarouselPage {
 /// [ORACLE S2 episode select at 1280x800, cards 3 by 1.67 units every 3.25
 /// units, description lines 0.39 units apart].
 abstract final class UiCarouselLayout {
-  static const left = 160.0;
+  static const left = UiSpace.margin;
   static const titleTop = 100.0;
   static const titleBottom = 214.0;
   static const titleWidth = 800.0;

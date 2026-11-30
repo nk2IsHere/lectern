@@ -612,7 +612,7 @@ class GameMenuState extends State<GameMenu> {
 /// logo row keep [_mainMargin] from the view's left and right edges. The
 /// game's logo starts at [_mainTop], [_mainLogoGap] above the first button,
 /// and the logo row keeps [_mainMargin] from the view's bottom.
-const _mainMargin = 146.0;
+const _mainMargin = UiSpace.margin;
 const _mainTop = 124.0;
 const _mainLogoHeight = 136.0;
 const _mainLogoGap = 64.0;

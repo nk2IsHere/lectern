@@ -335,17 +335,21 @@ class _UiControlState extends State<UiControl> {
           },
         ),
     },
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _setDown(widget.enabled),
-      onTapCancel: () => _setDown(false),
-      onTapUp: (_) => _setDown(false),
-      onTap: _press,
-      child: UiHover(
-        hover: _hover,
-        child:
-            widget.stateBuilder?.call(context, _selected, _down) ??
-            widget.builder!(context, _selected),
+    // The pointer's own down shows the press at once, where a tap's down in
+    // a scrolling list comes only with its up.
+    child: Listener(
+      onPointerDown: (_) => _setDown(widget.enabled),
+      onPointerUp: (_) => _setDown(false),
+      onPointerCancel: (_) => _setDown(false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _press,
+        child: UiHover(
+          hover: _hover,
+          child:
+              widget.stateBuilder?.call(context, _selected, _down) ??
+              widget.builder!(context, _selected),
+        ),
       ),
     ),
   );

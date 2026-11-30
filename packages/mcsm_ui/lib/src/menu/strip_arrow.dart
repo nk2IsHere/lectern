@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../theme/ui_theme.dart';
+import '../widgets/list_items.dart' show UiPressable;
 
 /// One end of the card row, [side] -1 left and 1 right: a shade from black
 /// at the view's edge to transparent over the cards, with a pixel chevron
@@ -39,7 +40,7 @@ class UiStripArrow extends StatefulWidget {
 }
 
 class _UiStripArrowState extends State<UiStripArrow> {
-  bool _hover = false, _down = false;
+  bool _hover = false;
 
   @override
   Widget build(BuildContext context) {
@@ -70,18 +71,10 @@ class _UiStripArrowState extends State<UiStripArrow> {
             bottom: 0,
             child: MouseRegion(
               onEnter: (_) => setState(() => _hover = true),
-              onExit: (_) => setState(() {
-                _hover = false;
-                _down = false;
-              }),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapDown: w.enabled
-                    ? (_) => setState(() => _down = true)
-                    : null,
-                onTapCancel: () => setState(() => _down = false),
-                onTapUp: (_) => setState(() => _down = false),
-                onTap: w.enabled ? w.onPressed : null,
+              onExit: (_) => setState(() => _hover = false),
+              child: UiPressable(
+                enabled: w.enabled,
+                onTap: w.onPressed,
                 child: CustomPaint(
                   painter: _Chevron(
                     side: w.side,
@@ -90,7 +83,6 @@ class _UiStripArrowState extends State<UiStripArrow> {
                         ? UiStripArrow.hitWidth - UiStripArrow.chevronX
                         : UiStripArrow.chevronX,
                     y: w.chevronY,
-                    nudge: _down ? 4 : 0,
                     alpha: !w.enabled
                         ? 0.25
                         : lit
@@ -194,7 +186,7 @@ class _Chevron extends CustomPainter {
     required this.px,
     required this.x,
     required this.y,
-    required this.nudge,
+    this.nudge = 0,
     required this.alpha,
     this.block = 7,
   });

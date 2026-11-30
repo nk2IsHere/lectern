@@ -37,11 +37,15 @@ class UiSettingRow extends StatelessWidget {
     this.capturing = -1,
     this.onSlot,
     this.onCapture,
+    this.onReset,
   });
 
   final FocusNode? focusNode;
   final int slot, capturing;
   final ValueChanged<int>? onSlot, onCapture;
+
+  /// Gives a binding row's action its default inputs again.
+  final VoidCallback? onReset;
 
   final UiSetting setting;
   final VoidCallback onSelected;
@@ -219,12 +223,32 @@ class UiSettingRow extends StatelessWidget {
                   pressed:
                       pressed &&
                       s is! UiSettingSlider &&
-                      s is! UiSettingBinding,
+                      s is! UiSettingBinding &&
+                      !(s is UiSettingChoice && !s.dropdown),
                   child: _value(context, selected),
                 ),
               ),
             ),
           ],
+          if (s is UiSettingBinding && s.changed && onReset != null)
+            Positioned(
+              left: (UiSettingsLayout.valueLeft - _resetWidth - 12) * px,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: UiPressable(
+                  onTap: () {
+                    _sound(context, UiSound.press);
+                    onReset!();
+                  },
+                  child: const UiStoneButton(
+                    label: 'Default',
+                    width: _resetWidth,
+                    height: 44,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -232,6 +256,8 @@ class UiSettingRow extends StatelessWidget {
 
   /// An info row's label and value on one line: the value at its own
   /// width at the row's right end and the label in the room left of it.
+  static const _resetWidth = 104.0;
+
   Widget _infoLine(UiSettingInfo s, bool selected, double px) => Padding(
     padding: EdgeInsets.symmetric(horizontal: UiSettingsLayout.labelLeft * px),
     child: Row(
@@ -352,6 +378,17 @@ class UiSettingRow extends StatelessWidget {
           style: UiStyles.rowLabel.copyWith(
             glyphScale: 0.85,
             color: const Color(0xFFCCCCCC),
+          ),
+          align: UiAlign.right,
+          width: w,
+          maxLines: 1,
+        );
+      case UiSettingButton() when s.plain:
+        return UiText(
+          s.action,
+          style: UiStyles.rowLabel.copyWith(
+            glyphScale: 0.85,
+            color: selected ? const Color(0xFFFFFFFF) : const Color(0xFFCCCCCC),
           ),
           align: UiAlign.right,
           width: w,

@@ -122,7 +122,7 @@ class UiAt extends StatelessWidget {
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
     final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
-    // On a whole device pixel: a texel edge between two pixels blurs.
+    // A place on a whole device pixel keeps the texels' edges sharp.
     double? p(double? v) => v == null ? null : (v * px * dpr).round() / dpr;
     return Positioned(
       left: p(left),
@@ -132,6 +132,13 @@ class UiAt extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// The menus' spacing in reference pixels: the one margin of every page
+/// from the view's left and right edges, and the steps between parts.
+abstract final class UiSpace {
+  static const margin = 96.0;
+  static const small = 8.0, medium = 16.0, large = 24.0, wide = 48.0;
 }
 
 /// The UI's motions in time, such as a notification flying in. Captures

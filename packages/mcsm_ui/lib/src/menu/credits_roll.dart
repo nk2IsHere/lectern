@@ -12,6 +12,7 @@ import '../theme/ui_focus.dart';
 import '../theme/ui_sounds.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
+import '../widgets/list_items.dart' show UiPressable;
 import 'strip_arrow.dart' show UiPixelChevron;
 
 /// One episode's credits: the picker's [label], the [title] and the roll's
@@ -330,7 +331,7 @@ class _Arrow extends StatefulWidget {
 }
 
 class _ArrowState extends State<_Arrow> {
-  bool _hover = false, _down = false;
+  bool _hover = false;
 
   @override
   Widget build(BuildContext context) {
@@ -338,16 +339,10 @@ class _ArrowState extends State<_Arrow> {
     return MouseRegion(
       cursor: widget.enabled ? SystemMouseCursors.click : MouseCursor.defer,
       onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() {
-        _hover = false;
-        _down = false;
-      }),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: widget.enabled ? (_) => setState(() => _down = true) : null,
-        onTapCancel: () => setState(() => _down = false),
-        onTapUp: (_) => setState(() => _down = false),
-        onTap: widget.enabled ? widget.onPressed : null,
+      onExit: (_) => setState(() => _hover = false),
+      child: UiPressable(
+        enabled: widget.enabled,
+        onTap: widget.onPressed,
         child: SizedBox(
           width: 64 * px,
           height: 64 * px,
@@ -355,7 +350,6 @@ class _ArrowState extends State<_Arrow> {
             child: UiPixelChevron(
               side: widget.side,
               block: 5,
-              nudge: _down ? 3 : 0,
               alpha: !widget.enabled
                   ? 0.25
                   : _hover

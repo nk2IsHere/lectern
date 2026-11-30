@@ -16,22 +16,19 @@ import 'settings_screen.dart' show UiSettingsLayout;
 const _bright = Color(0xFFFFFFFF);
 const _dim = Color(0xFF9A9A9A);
 
-/// The way back at the top left: S2's back icon, the key or pad button that
-/// goes back and the [path] from the root, its last part bright. The mouse
-/// over it shows S2's legend frame. A click goes back unless the game
-/// receives the pointer ([external]).
+/// The way back at the top left: S2's back icon and the [path] from the
+/// root, its last part bright. The mouse over it shows the focus look. A
+/// click goes back unless the game receives the pointer ([external]).
 class UiBreadcrumb extends StatefulWidget {
   const UiBreadcrumb(
     this.path, {
     super.key,
     required this.onBack,
-    this.padGlyphs = false,
     this.external = false,
   });
 
   final List<String> path;
   final VoidCallback onBack;
-  final bool padGlyphs;
 
   /// The game receives the pointer: the crumb draws its hover from the
   /// mouse but leaves the click to the game.
@@ -42,7 +39,7 @@ class UiBreadcrumb extends StatefulWidget {
 }
 
 class _UiBreadcrumbState extends State<UiBreadcrumb> {
-  bool _over = false, _down = false;
+  bool _over = false;
 
   @override
   Widget build(BuildContext context) {
@@ -51,69 +48,59 @@ class _UiBreadcrumbState extends State<UiBreadcrumb> {
     return MouseRegion(
       onEnter: (_) => setState(() => _over = true),
       onExit: (_) => setState(() => _over = false),
-      child: GestureDetector(
-        onTapDown: (_) => setState(() => _down = true),
-        onTapCancel: () => setState(() => _down = false),
-        onTapUp: (_) => setState(() => _down = false),
+      child: UiPressable(
         onTap: widget.external ? null : widget.onBack,
-        child: UiPressedLook(
-          pressed: _down,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              if (_over)
-                Positioned.fill(
-                  left: -12 * px,
-                  right: -12 * px,
-                  top: -8 * px,
-                  bottom: -8 * px,
-                  child: const UiSliceBox(UiSkin.legendButton, state: 1),
-                ),
-              SizedBox(
-                height: 56 * px,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const UiGlyph('ui_legend_backIcon', size: 40),
-                    SizedBox(width: 10 * px),
-                    if (widget.padGlyphs)
-                      const UiGlyph('ui_legend_faceButtonRight', size: 36)
-                    else
-                      const UiKeyCap('Esc', height: 36),
-                    SizedBox(width: 18 * px),
-                    for (final (i, part) in path.indexed) ...[
-                      if (i > 0) ...[
-                        SizedBox(width: 12 * px),
-                        UiText(
-                          '/',
-                          style: UiStyles.rowLabel.copyWith(color: _dim),
-                          maxLines: 1,
-                        ),
-                        SizedBox(width: 12 * px),
-                      ],
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            // The focus look, as far from the arrow as from the path's end.
+            if (_over)
+              Positioned.fill(
+                left: -_pad * px,
+                right: -_pad * px,
+                child: const UiFocusFrame(on: true, child: SizedBox.expand()),
+              ),
+            SizedBox(
+              height: 56 * px,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const UiGlyph('ui_legend_backIcon', size: 40),
+                  SizedBox(width: 18 * px),
+                  for (final (i, part) in path.indexed) ...[
+                    if (i > 0) ...[
+                      SizedBox(width: 12 * px),
                       UiText(
-                        part,
-                        style: UiStyles.rowLabel.copyWith(
-                          color: i == path.length - 1 || _over ? _bright : _dim,
-                        ),
+                        '/',
+                        style: UiStyles.rowLabel.copyWith(color: _dim),
                         maxLines: 1,
                       ),
+                      SizedBox(width: 12 * px),
                     ],
+                    UiText(
+                      part,
+                      style: UiStyles.rowLabel.copyWith(
+                        color: i == path.length - 1 || _over ? _bright : _dim,
+                      ),
+                      maxLines: 1,
+                    ),
                   ],
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
+
+  static const _pad = 14.0;
 }
 
 /// The tabs in a row between the glyphs of the keys or the pad's shoulder
-/// buttons that switch them. The shown tab is S2's stone button, the one
-/// under the mouse its selection, the others plain text between thin
-/// separators. A click on a glyph calls [onStep].
+/// buttons that switch them, as plain text between thin separators. The
+/// shown tab is bright with a yellow line under it and the one under the
+/// mouse has the focus look. A click on a glyph calls [onStep].
 class UiTabBar extends StatefulWidget {
   const UiTabBar({
     super.key,
@@ -137,7 +124,7 @@ class UiTabBar extends StatefulWidget {
 }
 
 class _UiTabBarState extends State<UiTabBar> {
-  int _over = -1, _down = -1;
+  int _over = -1;
 
   Widget _glyph(int step) {
     final glyph = widget.padGlyphs
@@ -155,11 +142,7 @@ class _UiTabBarState extends State<UiTabBar> {
             size: 52,
             region: const Rect.fromLTRB(8 / 64, 8 / 64, 56 / 64, 56 / 64),
           );
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => widget.onStep(step),
-      child: glyph,
-    );
+    return UiPressable(onTap: () => widget.onStep(step), child: glyph);
   }
 
   @override
@@ -195,38 +178,35 @@ class _UiTabBarState extends State<UiTabBar> {
         ),
         maxLines: 1,
       );
+      final cell = Padding(
+        padding: EdgeInsets.symmetric(horizontal: UiTabBar.pad * px),
+        child: Center(widthFactor: 1, child: text),
+      );
       children.add(
         MouseRegion(
           onEnter: (_) => setState(() => _over = i),
           onExit: (_) => setState(() => _over = -1),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (_) => setState(() => _down = i),
-            onTapCancel: () => setState(() => _down = -1),
-            onTapUp: (_) => setState(() => _down = -1),
+          child: UiPressable(
             onTap: () => widget.onTab(i),
-            child: UiPressedLook(
-              pressed: _down == i,
-              child: SizedBox(
-                height: h,
-                child: shown || over
-                    ? UiStoneBox(
-                        state: over && !shown
-                            ? UiStone.selected
-                            : UiStone.normal,
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: UiTabBar.pad * px,
+            child: SizedBox(
+              height: h,
+              child: UiFocusFrame(
+                on: over,
+                // The shown tab's line under its text.
+                child: shown
+                    ? Stack(
+                        children: [
+                          cell,
+                          Positioned(
+                            left: UiTabBar.pad * px,
+                            right: UiTabBar.pad * px,
+                            bottom: 8 * px,
+                            height: 4 * px,
+                            child: const ColoredBox(color: UiFocusFrame.frame),
                           ),
-                          child: Center(widthFactor: 1, child: text),
-                        ),
+                        ],
                       )
-                    : Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: UiTabBar.pad * px,
-                        ),
-                        child: Center(widthFactor: 1, child: text),
-                      ),
+                    : cell,
               ),
             ),
           ),
@@ -395,12 +375,12 @@ class _FramePainter extends CustomPainter {
   bool shouldRepaint(_FramePainter old) => old.w != w || old.raised != raised;
 }
 
-/// The list of an open dropdown, one plain dark grey panel under the field
-/// and as wide as it, which hides the rows under it. Each value is plain
-/// text, and the focused one has the selection's yellow frame. The keys
-/// move the focus over the values, Enter picks one and Escape closes the
-/// list.
-class UiDropdownList extends StatelessWidget {
+/// The list of a dropdown's [values] under its field, as wide as the
+/// field: plain values on a dark grey panel, the value set bright and the
+/// focused one with the focus look. It unfolds downward from the field and
+/// folds back before a pick or a close takes effect. The keys move the
+/// focus over the values, Enter picks one and Escape closes the list.
+class UiDropdownList extends StatefulWidget {
   const UiDropdownList({
     super.key,
     required this.values,
@@ -422,55 +402,97 @@ class UiDropdownList extends StatelessWidget {
   static const grey = Color(0xFF2E2E2E), edge = Color(0xFF000000);
 
   @override
+  State<UiDropdownList> createState() => _UiDropdownListState();
+}
+
+class _UiDropdownListState extends State<UiDropdownList>
+    with SingleTickerProviderStateMixin {
+  late final _open = AnimationController(
+    vsync: this,
+    duration: UiMotion.of(const Duration(milliseconds: 140)),
+    reverseDuration: UiMotion.of(const Duration(milliseconds: 110)),
+  )..forward();
+  bool _closing = false;
+
+  @override
+  void dispose() {
+    _open.dispose();
+    super.dispose();
+  }
+
+  void _fold(VoidCallback then) {
+    if (_closing) return;
+    _closing = true;
+    _open.reverse().whenCompleteOrCancel(then);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
+    final w = widget.width;
     return FocusScope(
       autofocus: true,
       child: UiInputScope(
-        onBack: onClose,
-        child: Container(
-          width: width * px,
-          padding: EdgeInsets.all(4 * px),
-          decoration: BoxDecoration(
-            color: grey,
-            border: Border.all(color: edge, width: 3 * px),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (i, v) in values.indexed)
-                UiControl(
-                  autofocus: i == index,
-                  pressSound: UiSound.select,
-                  onPressed: () => onPick(i),
-                  builder: (context, selected) => Container(
-                    width: (width - 14) * px,
-                    height: rowHeight * px,
-                    padding: EdgeInsets.only(left: 14 * px),
-                    alignment: Alignment.centerLeft,
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: selected
-                            ? const Color(0xFFFFFF88)
-                            : const Color(0x00000000),
-                        width: 3 * px,
-                      ),
-                    ),
-                    child: UiLift(
-                      child: UiText(
-                        v,
-                        style: UiStyles.rowLabel.copyWith(
-                          glyphScale: 0.85,
-                          color: selected ? _bright : const Color(0xFFBBBBBB),
+        onBack: () => _fold(widget.onClose),
+        child: AnimatedBuilder(
+          animation: _open,
+          builder: (context, child) {
+            final t = Curves.easeOut.transform(_open.value);
+            return Opacity(
+              opacity: t,
+              child: ClipRect(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  heightFactor: t,
+                  child: child,
+                ),
+              ),
+            );
+          },
+          child: Container(
+            width: w * px,
+            padding: EdgeInsets.all(4 * px),
+            decoration: BoxDecoration(
+              color: UiDropdownList.grey,
+              border: Border.all(color: UiDropdownList.edge, width: 3 * px),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (i, v) in widget.values.indexed)
+                  UiControl(
+                    autofocus: i == widget.index,
+                    pressSound: UiSound.select,
+                    onPressed: () => _fold(() => widget.onPick(i)),
+                    stateBuilder: (context, selected, pressed) => UiPressedLook(
+                      pressed: pressed,
+                      child: UiFocusFrame(
+                        on: selected,
+                        child: Container(
+                          width: (w - 14) * px,
+                          height: UiDropdownList.rowHeight * px,
+                          padding: EdgeInsets.only(left: 14 * px),
+                          alignment: Alignment.centerLeft,
+                          child: UiLift(
+                            child: UiText(
+                              v,
+                              style: UiStyles.rowLabel.copyWith(
+                                glyphScale: 0.85,
+                                color: i == widget.index || selected
+                                    ? _bright
+                                    : const Color(0xFFAAAAAA),
+                              ),
+                              align: UiAlign.left,
+                              width: w - 50,
+                              maxLines: 1,
+                            ),
+                          ),
                         ),
-                        align: UiAlign.left,
-                        width: width - 50,
-                        maxLines: 1,
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -498,11 +520,10 @@ class UiBackBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => UiAt(
-    left: UiSettingsLayout.left,
+    left: UiSettingsLayout.crumbLeft,
     top: UiSettingsLayout.crumbTop,
     child: UiBreadcrumb(
       path,
-      padGlyphs: padGlyphs,
       onBack: () {
         UiTheme.of(context).sounds.play(UiSound.back);
         onBack();

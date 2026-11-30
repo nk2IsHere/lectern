@@ -121,6 +121,7 @@ final class UiSettingButton extends UiSetting {
     super.label, {
     required this.action,
     required this.onPressed,
+    this.plain = false,
     super.description,
     super.disabled,
     super.example,
@@ -128,6 +129,10 @@ final class UiSettingButton extends UiSetting {
 
   final String action;
   final VoidCallback onPressed;
+
+  /// The row is the button and [action] is its plain value, such as a
+  /// save's date.
+  final bool plain;
 }
 
 /// The device of a [UiInput].
@@ -185,6 +190,8 @@ final class UiSettingBinding extends UiSetting {
     required this.slots,
     required this.onBind,
     this.pad = false,
+    this.defaults,
+    this.onReset,
     super.description,
     super.disabled,
     super.example,
@@ -193,6 +200,21 @@ final class UiSettingBinding extends UiSetting {
   final List<UiInput?> slots;
   final bool pad;
   final UiBindResult? Function(int slot, UiInput? input) onBind;
+
+  /// The action's own inputs, which [onReset] gives it again.
+  final List<UiInput?>? defaults;
+  final UiBindResult? Function()? onReset;
+
+  /// The action's inputs differ from its [defaults].
+  bool get changed {
+    final d = defaults;
+    if (d == null || onReset == null) return false;
+    if (d.length != slots.length) return true;
+    for (var i = 0; i < d.length; i++) {
+      if (d[i] != slots[i]) return true;
+    }
+    return false;
+  }
 }
 
 /// A row that shows [value] beside its label and takes no change, such as

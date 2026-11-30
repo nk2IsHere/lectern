@@ -266,6 +266,7 @@ UiSetting _saveRow(GameMenuState m, MenuSave s) {
     s.bundle,
     episode,
     action: s.date,
+    plain: true,
     onPressed: () {
       if (e != null) {
         m.start(e, {'kind': 'continue', 'save': s.bundle, 'slot': s.slot});

@@ -17,7 +17,7 @@ import 'row_list.dart';
 /// The places of the side menu, in reference pixels from the view's top
 /// left.
 abstract final class UiSideLayout {
-  static const columnCentreX = 470.0;
+  static const columnCentreX = UiSpace.margin + 6.7 * uiUnit / 2;
   static const headerCentreY = 150.0;
   static const firstItemTop = 190.0;
   static const panelLeft = 900.0;
