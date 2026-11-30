@@ -399,7 +399,7 @@ class UiDropdownList extends StatefulWidget {
   static const rowHeight = 48.0;
 
   /// The room in reference pixels between a field's box and its stone's
-  /// edge on each side.
+  /// edge on every side.
   static const inset = 8.0;
 
   /// The panel's grey and its frame.
