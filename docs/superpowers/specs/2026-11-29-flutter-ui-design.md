@@ -24,6 +24,8 @@ new UI only shows it and takes the player's input.
    shipped answers for about 95 engine functions on UI agents and chores per season, would change logic values).
 2. **S2's own look, rebuilt.** Flutter widgets reproduce S2's UI from S2's own assets: its button, panel and frame
    textures, its fonts, its UI sounds and its layouts' proportions, resolution-independent. Both seasons use it.
+2a. **One layout for both seasons: S2's** (owner, 2026-11-30). Dialog boxes, choices with their timer and subtitles
+   take S2's layout in S1 too (S2's places, sizes and order, such as the timer bar's place), not S1's scene places.
 3. **One main menu.** One menu serves the whole game: Season 1 and Season 2, each episode in order with the treehouse
    and the treasure room, New Game and Continue per playthrough, the saves, the settings (the game's audio, display
    and controls, our graphics options, the input device), the choices recap. An episode's end leads to the next. It
