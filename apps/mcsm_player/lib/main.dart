@@ -69,8 +69,8 @@ Future<void> main(List<String> argv) async {
           exit(0);
         }
         runApp(PlayerHost(args, log: log));
-      } catch (e) {
-        log('error: $e');
+      } catch (e, st) {
+        log('error: $e\n$st');
         exit(1);
       }
     },

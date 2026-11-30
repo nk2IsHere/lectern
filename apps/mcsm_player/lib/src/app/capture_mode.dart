@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:mcsm_game/mcsm_game.dart' show WindowOp;
 
+import 'capture_ui.dart';
 import 'debug/fast_forward.dart';
 import 'launch/args.dart';
 import 'platform/viewport.dart';
@@ -47,6 +48,9 @@ Future<void> runCapture(
   // frames, for side-by-sides at its frame rate).
   final dt =
       double.tryParse(Platform.environment['MCSM_CAPTURE_DT'] ?? '') ?? 1 / 60;
+  // The UI layer draws with the kit from the first frame on.
+  await s.uiKitLoaded;
+  final frames = CaptureUi(s, a.width, a.height, log: log);
   await captureLoop(
     at: a.at,
     end: a.until ?? double.infinity,
@@ -70,16 +74,15 @@ Future<void> runCapture(
       }
       final shotHeld =
           held && Platform.environment['MCSM_CAPTURE_HELD'] != 'state';
-      final vp = screen();
-      final image = await _planShot(
-        s,
-        vp,
-        a.width,
-        a.height,
-        dt,
-        held: shotHeld,
-      );
+      final shot = shotHeld
+          ? await s.renderer!.lastDrawn()
+          : await s.renderer!.finish(dt);
+      // The screens over the picture show its frame's UI model, as in real
+      // time (RenderHost.paint).
+      s.view.showUiOf(s.renderer!.doneFrame);
+      final image = await frames.compose(shot, screen());
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
       final f = File('${out.path}/frame_${t.toStringAsFixed(2)}.png')
         ..writeAsBytesSync(png!.buffer.asUint8List());
       log('frame ${f.path} (camera ${s.runtime.camera.current?.agent})');
@@ -91,6 +94,7 @@ Future<void> runCapture(
   }
   final events = await s.sim.eventsJson();
   final problems = await s.sim.engineProblems();
+  frames.dispose();
   await s.close();
   File('${out.path}/events.jsonl').writeAsStringSync(events);
   log(
@@ -98,37 +102,6 @@ Future<void> runCapture(
     '${s.runtime.log.lines.length} events, '
     'engine problems: $problems',
   );
-}
-
-/// The renderer's picture of this frame in [vp] of a [w]×[h] frame, the UI overlay
-/// over it; with [held], the last frame drawn.
-Future<ui.Image> _planShot(
-  Session s,
-  ui.Rect vp,
-  int w,
-  int h,
-  double dt, {
-  bool held = false,
-}) async {
-  final shot = held
-      ? await s.renderer!.lastDrawn()
-      : await s.renderer!.finish(dt);
-  final rec = ui.PictureRecorder();
-  final canvas = ui.Canvas(rec)
-    ..drawRect(
-      ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
-      ui.Paint()..color = const ui.Color(0xFF000000),
-    );
-  if (shot != null) {
-    canvas.drawImageRect(
-      shot,
-      ui.Rect.fromLTWH(0, 0, shot.width.toDouble(), shot.height.toDouble()),
-      ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
-      ui.Paint(),
-    );
-  }
-  s.drawOverlay(canvas, vp);
-  return rec.endRecording().toImage(w, h);
 }
 
 /// The capture loop. The binding is applied after every step, as in real-time

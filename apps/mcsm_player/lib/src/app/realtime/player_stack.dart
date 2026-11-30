@@ -7,15 +7,8 @@ extension _PlayerStack on _PlayerAppState {
   Widget _sceneLayer(Session s) {
     return Directionality(
       textDirection: TextDirection.ltr,
-      // The debug texts (the F3 event strip, the hints) sit under no Material:
-      // without a default style Flutter draws them with its fallback style,
-      // the yellow double underline.
       child: DefaultTextStyle(
-        style: const TextStyle(
-          color: Color(0xFFFFFFFF),
-          fontSize: 12,
-          decoration: TextDecoration.none,
-        ),
+        style: sceneTextStyle,
         child: Stack(
           children: [
             Positioned.fill(

@@ -150,6 +150,9 @@ class RenderHost {
   /// a ring longer than the frames that can be on their way.
   final _frameOfSeq = Int64List(16);
 
+  /// The replica frame of the newest picture done on the GPU.
+  int get doneFrame => _frameOfSeq[_doneSeq & 15];
+
   /// What the next picture waits for now, for the run trace: room on the
   /// GPU (two runs on it), a recording (a plan arrived), the plan (asked of
   /// the builder), or null when no frame is on its way. A trace whose
@@ -868,7 +871,7 @@ class RenderHost {
       shown++;
       onPainted?.call(_doneSeq);
       // The screens over the picture show its frame's UI model.
-      view.showUiOf(_frameOfSeq[_doneSeq & 15]);
+      view.showUiOf(doneFrame);
       _image?.dispose();
       _image = t.asImage();
       _shown = t;

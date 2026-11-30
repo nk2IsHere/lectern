@@ -34,6 +34,7 @@ import 'package:prismarine_pad/prismarine_pad.dart' show HostPads, PadDevice;
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../../binding/camera.dart' show ViewCamera;
+import '../capture_ui.dart' show sceneTextStyle;
 import '../debug/debug_panel.dart';
 import '../debug/debug_state.dart';
 import '../debug/fast_forward.dart';

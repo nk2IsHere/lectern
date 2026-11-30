@@ -164,6 +164,10 @@ class Session {
   /// that season.
   final uiKit = ValueNotifier(UiKit.empty());
 
+  /// Completes when [uiKit] holds the loaded kit, at once without one.
+  Future<void> get uiKitLoaded => _uiKitLoad ?? Future.value();
+  Future<void>? _uiKitLoad;
+
   /// Set by [close]: a session can close twice (a crashed sim's own close,
   /// then the host's), and the kit's load can finish after it.
   bool _closed = false;
@@ -174,19 +178,13 @@ class Session {
     if (dir == null) return;
     // The images in S1's texts (a notification's mouse button) are S1's.
     final s1 = seasonOverlayOf(view.slice.root, 's1');
-    unawaited(
-      UiAssets.load(
-        dir,
-        fallbacks: [?s1],
-        textures: [
-          ...UiSkin.textures,
-          ...notificationTextures,
-          ...playTextures,
-        ],
-      ).then((a) {
-        if (!_closed) uiKit.value = UiKit(a);
-      }),
-    );
+    _uiKitLoad = UiAssets.load(
+      dir,
+      fallbacks: [?s1],
+      textures: [...UiSkin.textures, ...notificationTextures, ...playTextures],
+    ).then((a) {
+      if (!_closed) uiKit.value = UiKit(a);
+    });
   }
 
   /// The game simulation (S1's own Lua on the slice): in this isolate or
