@@ -5,12 +5,12 @@
 import 'package:flutter/widgets.dart';
 
 import '../game/ui_layer.dart';
+import '../present/mirror_screen.dart';
 import 'dialog_box_screen.dart';
 import 'dialog_screen.dart';
 import 'hud_screen.dart';
 import 'notification_scene_screen.dart';
 import 'pause_screen.dart';
-import 'play_assets.dart';
 import 'reticle_screen.dart';
 import 'scene_screen.dart';
 
@@ -67,23 +67,7 @@ final Map<String, UiScreenBuilder> playScreens = {
     name: (c) => _playScreen(c, SceneScreen(name, meshes: lookMeshes)),
 };
 
-Widget _playScreen(UiScreenContext c, SceneScreen screen) {
-  final s2 = c.season;
-  final look = PlayAssets.of(s2 == null ? const [] : [s2]);
-  final season = c.text('scene', 'season');
-  final own = season.isEmpty || s2 == null
-      ? look
-      : PlayAssets.of(['${s2.substring(0, s2.lastIndexOf('/'))}/$season']);
-  return IgnorePointer(
-    child: CustomPaint(
-      size: Size.infinite,
-      painter: SceneScreenPainter(
-        screen: c.screen,
-        spec: screen,
-        look: look,
-        own: own,
-        repaint: Listenable.merge([look.changed, own.changed]),
-      ),
-    ),
-  );
-}
+/// A play screen draws as a mirror: its meshes in S2's look and its texts
+/// (the death screen's title) in S2's bitmap fonts.
+Widget _playScreen(UiScreenContext c, SceneScreen screen) =>
+    mirrorScreen(c, screen);

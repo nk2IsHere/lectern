@@ -402,7 +402,8 @@ class SceneScreenPainter extends CustomPainter {
   /// [LOCAL the S2 season's fonts, fonts/<name>.json].
   static double fontPixels(String font) {
     final f = PlayAssets.lowerOf(font);
-    final size = f.contains('large')
+    // S1's largest Mojang font is `mojangBitmap_big`.
+    final size = f.contains('large') || f.contains('big')
         ? 2
         : f.contains('medium')
         ? 1

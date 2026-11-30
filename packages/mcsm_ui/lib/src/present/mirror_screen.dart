@@ -18,6 +18,7 @@ const _lookFonts = {
   'mojangbitmap_small': 'GameplayDisplaySmall',
   'mojangbitmap_medium': 'GameplayDisplayMedium',
   'mojangbitmap_large': 'GameplayDisplayLarge',
+  'mojangbitmap_big': 'GameplayDisplayLarge',
   'pexico_small': 'GameplayBodySmall',
   'pexico_medium': 'GameplayBodyMedium',
   'pexico_large': 'GameplayBodyLarge',
