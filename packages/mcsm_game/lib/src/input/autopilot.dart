@@ -12,7 +12,7 @@ import '../lua/objects.dart' show symbolOfLua;
 import '../scenes/scenes.dart';
 import '../session/session.dart';
 import 'input.dart';
-import 'input_script.dart' show aimCursorAt;
+import 'input_script.dart' show agentScreenPos, aimCursorAt;
 import 'pad.dart';
 
 /// Windows virtual keys.
@@ -343,6 +343,69 @@ class Autopilot {
   /// the input script's aim).
   ({double x, double y})? _placed;
 
+  /// Clicks through an episode's end too ([_end]): the player's live
+  /// autopilot, so that a run of the main menu goes on unattended from one
+  /// episode into the next. The episode probe clicks these itself.
+  bool episodeEnds = false;
+
+  /// [episodeEnds]: the seconds an end's button is up before its click, as
+  /// a player reads it first, and the seconds between two looks for one.
+  static const endWait = 1.5, endLook = 0.5;
+
+  /// When the end's button was first seen up (negative: none), last looked
+  /// for and last clicked.
+  double _endSince = -1, _endLooked = -1e9, _endClicked = -1e9;
+
+  late final _command = symbolOfLua('Button - Command');
+
+  /// [episodeEnds]: an episode's end waits for a click on a button. S1's
+  /// shows the splash popup of the offline stats notice, as
+  /// PlatformIsConnectedToInternet is false, and takes its first button,
+  /// which the keyboard has no key for [SRC Menu_EndEpisode.lua,
+  /// WidgetInputHandler.imap]. S2's end stats take their call-to-action
+  /// button once it continues and the closing credits have ended [SRC
+  /// Menu_Stats.lua Menu_Stats_UpdateActionButtons,
+  /// Menu_Stats_EndEpisodeContinue]. Returns whether it clicked.
+  bool _end(double t) {
+    if (t - _endLooked < endLook) return false;
+    _endLooked = t;
+    final button = _endButton();
+    if (button == null) {
+      _endSince = -1;
+      return false;
+    }
+    if (_endSince < 0) _endSince = t;
+    if (t - _endSince < endWait || t - _endClicked < 3) return false;
+    final p = agentScreenPos(session, button.name);
+    if (p == null) return false;
+    _endClicked = t;
+    session.controls.hostCursor = _placed = (x: p.$1, y: p.$2);
+    _press(_lmb, agent: session.pick(p.$1, p.$2), x: p.$1, y: p.$2);
+    return true;
+  }
+
+  /// The button an episode's end waits on (see [_end]), if one is up.
+  GameAgent? _endButton() {
+    final s = session;
+    final popup = s.scenes.findAgent('ui_popupSplash_popupOption1_button');
+    if (_shown(popup) && !popup!.scene.hidden) return popup;
+    final cta = s.scenes.findAgent('ui_stats_buttonCTA');
+    if (!_shown(cta) || cta!.scene.hidden) return null;
+    if (_value(cta, _command) != 'Menu_Stats_EndEpisodeContinue()') {
+      return null;
+    }
+    return _creditsPlaying() ? null : cta;
+  }
+
+  /// S2's `Credits_IsPlaying`.
+  bool _creditsPlaying() => _quiet(() {
+    final lua = session.lua;
+    final fn = lua.vm.globals.get('Credits_IsPlaying');
+    if (fn is! LuaFunction) return false;
+    final r = lua.sm.pcallMain(fn, const []);
+    return r.isNotEmpty && r.first == true;
+  });
+
   /// Whether QuickTimeEvent.lua has locked [a]'s actions (a won prompt).
   bool _locked(GameAgent a) =>
       // An agent without its table yet has no lock; making the table here
@@ -403,6 +466,7 @@ class Autopilot {
     }
     _placed = null;
     final t = s.runtime.time;
+    if (episodeEnds && _end(t)) return;
     // A struggle in progress: S1's (Struggle_Enter … Finish/Exit), S2's
     // (StruggleQTE_Enter … Finish; only its button kind takes keys).
     var struggling = false, struggling2 = false, full2 = false;

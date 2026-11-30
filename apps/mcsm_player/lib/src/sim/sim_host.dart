@@ -583,6 +583,7 @@ class SimHost {
       if (autopilotLive) {
         autopilot
           ..patient = true
+          ..episodeEnds = true
           ..beforeTick();
       } else {
         game.godNoMash = false;
@@ -807,7 +808,9 @@ class SimHost {
     final b = bridge;
     final out = b?.sink;
     if (b != null) b.sink = const _DropSink();
-    autopilot.patient = false;
+    autopilot
+      ..patient = false
+      ..episodeEnds = false;
     final f = fastForwardGame(
       game,
       target,
