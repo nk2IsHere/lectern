@@ -101,7 +101,11 @@ void main(List<String> args) {
           'open': s.open,
           'items': {
             for (final MapEntry(:key, :value) in s.items.entries)
-              key: value.values,
+              key: {
+                // JSON has no NaN. A value the game left unset prints as null.
+                for (final MapEntry(key: k, value: v) in value.values.entries)
+                  k: v is double && v.isNaN ? null : v,
+              },
           },
         }),
       );
