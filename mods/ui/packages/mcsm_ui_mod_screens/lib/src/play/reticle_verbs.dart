@@ -41,24 +41,43 @@ const _ownMeshes = {'ui_reticle_cursordefault', 'ui_reticle_expand'};
 const _verbMesh = 'ui_reticle_icon.d3dmesh';
 const _verbPill = 'ui_reticle_verbBackingRight';
 const _verbFont = 'GameplayBodyMedium';
-const _verbScale = 0.85, _verbTextAt = 0.75;
+const _verbScale = 0.85, _verbTextAt = 0.7;
 
 /// The texture keys of S2's verb mesh's pill and icon.
 const _pillKey = 'tex.$_verbPill', _iconKey = 'tex.ui_icon_default';
 
 /// The colour of S2's verb pill, black while the verb is not selected and
-/// white while it is, and of its text, grey and black [LOCAL S2
-/// ui_reticle_iconSelect.chore, ui_reticle_iconDeselect.chore, ui_reticle.scene].
+/// white while it is [LOCAL S2 ui_reticle_iconSelect.chore,
+/// ui_reticle_iconDeselect.chore, ui_reticle.scene].
 const _pillSelected = 4294967295.0, _pillDeselected = 4278190080.0;
-const _textSelected = Color(0xFF000000), _textDeselected = Color(0xFF9C9C9C);
 
-/// Whether S1's verb button of values [v] is selected: S1's select chore
-/// turns its text yellow and its deselect chore white [LOCAL S1
-/// ui_reticle_iconSelect.chore, ui_reticle_iconDeselect.chore].
-bool verbSelected(Map<String, Object?> v) => switch (v['textColor']) {
-  final double c => (c.toInt() & 0xFF) < 0xA0,
-  _ => false,
+/// The three looks of S2's verb text, its colour and its shadow's colour.
+/// A verb not yet selected keeps the scene's white text, a selected one
+/// takes black on a white shadow and a deselected one grey on a black
+/// shadow [LOCAL S2 ui_reticle_iconSelect.chore,
+/// ui_reticle_iconDeselect.chore, Ep202 at 157.87 s]. The shadow is the
+/// font's drop shadow at 204 of 255 (formats/s2/frame.md).
+enum _VerbText {
+  initial(Color(0xFFFFFFFF), Color(0xCC000000)),
+  selected(Color(0xFF000000), Color(0xCCFFFFFF)),
+  deselected(Color(0xFF9C9C9C), Color(0xCC000000));
+
+  const _VerbText(this.color, this.shadow);
+  final Color color, shadow;
+}
+
+/// The look of S1's verb button of values [v] in S2's states: S1's select
+/// chore turns its text yellow and its deselect chore white, where the
+/// scene starts it at 0xFFDEDEE0 [LOCAL S1 ui_reticle_iconSelect.chore,
+/// ui_reticle_iconDeselect.chore].
+_VerbText _verbText(Map<String, Object?> v) => switch (v['textColor']) {
+  final double c when (c.toInt() & 0xFF) < 0xA0 => _VerbText.selected,
+  final double c when c.toInt() == 0xFFFFFFFF => _VerbText.deselected,
+  _ => _VerbText.initial,
 };
+
+/// Whether S1's verb button of values [v] is selected.
+bool verbSelected(Map<String, Object?> v) => _verbText(v) == _VerbText.selected;
 
 /// The textures of S1's reticle in S2's look, for the kit to load.
 const reticleVerbTextures = [
@@ -133,15 +152,9 @@ Widget reticleOfOwnVerbs(UiScreenContext c) {
           ),
           child: UiScale(
             px: view.height / 1080 * _verbScale * v.n('sy') * viewUnits,
-            child: UiText(
+            child: _InkCentred(
               v.text,
-              style: UiTextStyle(
-                font: _verbFont,
-                color: verbSelected(c.screen.items[name]?.values ?? const {})
-                    ? _textSelected
-                    : _textDeselected,
-                shadowHeight: 0,
-              ),
+              _verbText(c.screen.items[name]?.values ?? const {}),
               align: right ? UiAlign.left : UiAlign.right,
             ),
           ),
@@ -250,4 +263,44 @@ class _ReticlePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ReticlePainter old) => !identical(old.c.screen, c.screen);
+}
+
+/// A verb's text in S2's font and look, moved so that its glyphs' ink and
+/// not its line box is centred where it is placed. The game centres the
+/// text on its pill by its glyphs.
+class _InkCentred extends StatelessWidget {
+  const _InkCentred(this.text, this.look, {required this.align});
+
+  final String text;
+  final _VerbText look;
+  final UiAlign align;
+
+  @override
+  Widget build(BuildContext context) {
+    final font = UiTheme.of(context).assets.font(_verbFont)?.font;
+    var dy = 0.0;
+    if (font != null) {
+      var top = double.infinity, bottom = -double.infinity;
+      for (final r in text.runes) {
+        final g = font.glyph(r);
+        if (g == null || g.height <= 0) continue;
+        if (g.yOffset < top) top = g.yOffset;
+        if (g.yOffset + g.height > bottom) bottom = g.yOffset + g.height;
+      }
+      if (top.isFinite) dy = font.height / 2 - (top + bottom) / 2;
+    }
+    return Transform.translate(
+      offset: Offset(0, dy * UiScale.of(context)),
+      child: UiText(
+        text,
+        style: UiTextStyle(
+          font: _verbFont,
+          color: look.color,
+          shadowColor: look.shadow,
+          shadowHeight: 2,
+        ),
+        align: align,
+      ),
+    );
+  }
 }

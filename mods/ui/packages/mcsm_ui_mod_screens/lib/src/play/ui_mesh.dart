@@ -5,6 +5,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+/// The texture of S2's reticle verb's pill, and the units it draws nearer
+/// the icon than the mesh at rest. The shipped S2 verb draws its pill half
+/// an icon's width from the icon, the mesh at rest a whole one [LOCAL Ep202
+/// shipped frame at 157.97 s]. The length chore that moves it
+/// (ui_reticle_verbBackingLength) holds no keys in the converted data.
+const _verbBacking = 'ui_reticle_verbBacking';
+const _verbBackingNearer = 0.18;
+
 /// One textured part of a [UiMesh].
 final class UiMeshPart {
   UiMeshPart(
@@ -156,8 +164,11 @@ final class _Reader {
           if (y > maxY) maxY = y;
         }
         final xy = Float32List(n * 2);
+        final dx = texture != null && texture.startsWith(_verbBacking)
+            ? _verbBackingNearer
+            : 0.0;
         for (var i = 0; i < n; i++) {
-          xy[i * 2] = pos[i * 3];
+          xy[i * 2] = pos[i * 3] + dx;
           xy[i * 2 + 1] = pos[i * 3 + 1];
         }
         parts.add(
