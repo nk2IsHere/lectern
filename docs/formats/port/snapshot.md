@@ -46,13 +46,14 @@ The decompressed body is one `prismarine_snap` stream: unsigned integers as LEB1
 
 In order:
 1. `gameSnapshotVersion` (uint); a body of another version is refused.
-2. The Lua state's flags (int): bit 0, its container metatable was made; bit 1, it is the session's first Lua state (built over stubs of every engine name); bit 2, the session has a UI mod in its stack, whose state follows the roots (a reader with and without one refuses the other's body).
-3. A boot signature (int): FNV-1a over the count, kinds and native names of the Lua state's boot objects; a reader whose build makes the state differently refuses the body.
-4. The state of the known roots, which the fresh session already has and both sides register in the same order: the slice, the session, the runtime with its properties, chore engine, world, idle manager and camera director, the dialog manager and its host, the Lua context, VM, script manager, objects and object cache, the scenes, the subtitles, the RNG, the pad poll, with a UI mod the UI state (the UI model, the bindings, the screens' input functions, the pending UI events, the module files run and the mod's next Lua id), then the host's extras.
-5. The weak tables, for the keys the stream holds.
-6. The event log's tail: the index of its first line (uint), the kept lines before it (uint), then the count and the lines, at most the last 400.
-7. The process counters: the next Lua object id, `math.random`'s seed and the next agent serial (ints).
-8. A boolean, then, when true, the host's tail object (the audio bridge) as its own section, read once the reader's host has made it.
+2. The Lua state's flags (int): bit 0, its container metatable was made; bit 1, it is the session's first Lua state (built over stubs of every engine name); bit 2, a UI mod's state of the format before extensions, which this build refuses; bit 3, the session has extensions, whose list follows.
+3. With bit 3, the extensions in their order: their count (uint), then each extension's id (str) and version (uint); a reader whose session's list differs refuses the body.
+4. A boot signature (int): FNV-1a over the count, kinds and native names of the Lua state's boot objects; a reader whose build makes the state differently refuses the body.
+5. The state of the known roots, which the fresh session already has and both sides register in the same order: the slice, the session, the runtime with its properties, chore engine, world, idle manager and camera director, the dialog manager and its host, the Lua context, VM, script manager, objects and object cache, the scenes, the subtitles, the RNG, the pad poll, with extensions the extensions' host (their next Lua id) and each extension's section (the UI mod's: its state with the bindings, the screens' input functions, the pending UI events and the module files run, then the UI model), then the host's extras.
+6. The weak tables, for the keys the stream holds.
+7. The event log's tail: the index of its first line (uint), the kept lines before it (uint), then the count and the lines, at most the last 400.
+8. The process counters: the next Lua object id, `math.random`'s seed and the next agent serial (ints).
+9. A boolean, then, when true, the host's tail object (the audio bridge) as its own section, read once the reader's host has made it.
 
 - Values the slice holds (a manifest agent's property values, a dialog's rule values) are written by their origin and found again in the reader's own slice data.
 - A Lua object of a state the session has closed may not appear in a snapshot; writing one fails.
