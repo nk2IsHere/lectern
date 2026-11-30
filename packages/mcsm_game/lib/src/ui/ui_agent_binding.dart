@@ -66,16 +66,22 @@ final _width = symbolOfLua('Text Width');
 final _offset = symbolOfLua('Text Offset');
 final _speed = symbolOfLua('Text Playback Speed');
 final _reference = symbolOfLua('Text Reference Screen Size');
+
+/// The keys of the UI view's draw lists that the items' `list` (a mesh's)
+/// and `textList` (a text's) give: 0 the blended list, 1 After
+/// Post-Effects', 2 After Anti-Aliasing's (formats/s2/frame.md "UI scene
+/// views").
 final _afterPost = symbolOfLua('Render After Post-Effects');
 final _afterAa = symbolOfLua('Render After Anti-Aliasing');
 final _textAfterPost = symbolOfLua('Text Render After Post-Effects');
 
-/// The runtime key of `material_ui_base`'s texture offset along v, which
+/// The runtime key of `material_ui_base`'s texture offset along v (the
+/// items' `uvV`), which
 /// the list buttons' select chores key to 0.25, the atlas's selected row
 /// [LOCAL S2 material_ui_base.prop, ui_listButton_select.chore]. S1's list
 /// buttons and toggles key their own material's key to 0.25 for the same
 /// row [LOCAL S1 ui_listButton_select.chore, ui_listToggle_select.chore].
-const _uvV = 0xfc0d83d00b18325a, _uvVOfS1 = 0x84e643798f5fcdda;
+const _uvV = 0xfc0d83d00b18325a, _uvVLegacy = 0x84e643798f5fcdda;
 
 /// The runtime keys of S2's UI material, `material_ui_base`, that its
 /// meshes' agents inherit (formats/s2/materials.md "Runtime properties").
@@ -92,13 +98,8 @@ final _matLight = symbolOfLua('material_ui_base - Light Intensity');
 /// `tex.<stem>` (the textures its instances draw now, '' while hidden),
 /// and for a text agent `font`, `text`, `textScale`, `textColor`,
 /// `textAlpha`, `align`, `valign`, `width`, `ox`, `oy`, `speed`, `refH` and
-/// `reveal`. Colours have the form 0xAARRGGBB. A value is written only when
-/// it changed. `list` and `textList` are the UI view's draw lists of its
-/// mesh and its text: 0 the blended list, 1 After Post-Effects' (`Render
-/// After Post-Effects`), 2 After Anti-Aliasing's (`Render After
-/// Anti-Aliasing`, for a text `Text Render After Post-Effects`)
-/// (formats/s2/frame.md "UI scene views"). `uvV` is S2's UI material's
-/// texture offset along v.
+/// `reveal`, with `list`, `textList` and `uvV` (the keys above). Colours
+/// have the form 0xAARRGGBB. A value is written only when it changed.
 final class UiAgentReader {
   // alloc: an agent's kept values, made when it is first read
   UiAgentReader(this.agent) : _values = Float64List(_Key.values.length) {
@@ -161,7 +162,7 @@ final class UiAgentReader {
       screen,
       item,
       _Key.uvV,
-      _number((props.get(_uvV) ?? props.get(_uvVOfS1))?.value),
+      _number((props.get(_uvV) ?? props.get(_uvVLegacy))?.value),
     );
     final e = _scratch;
     if (_vec2Into(props.get(_extentsMin)?.value, e, 0) &&

@@ -330,17 +330,21 @@ void legendTests() {
     final e = legendEntries(
       '^imageScale:0.5^<ui_legend_backIcon.d3dtx:-15> Previous Menu',
     );
-    expect([for (final x in e) (x.icon, x.label)], [
-      ('ui_legend_backIcon', 'Previous Menu'),
-    ]);
+    expect(
+      [for (final x in e) (x.icon, x.label)],
+      [('ui_legend_backIcon', 'Previous Menu')],
+    );
     final two = legendEntries(
       '^shadowHeight:0^<ui_legend_faceButtonDown.d3dtx: -12>^^ Select    '
       '^shadowHeight:0^<ui_legend_faceButtonRight.d3dtx: -12>^^ Resume Game',
     );
-    expect([for (final x in two) (x.icon, x.label)], [
-      ('ui_legend_faceButtonDown', 'Select'),
-      ('ui_legend_faceButtonRight', 'Resume Game'),
-    ]);
+    expect(
+      [for (final x in two) (x.icon, x.label)],
+      [
+        ('ui_legend_faceButtonDown', 'Select'),
+        ('ui_legend_faceButtonRight', 'Resume Game'),
+      ],
+    );
     expect(legendEntries('Paused'), isEmpty);
   });
 }
