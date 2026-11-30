@@ -27,7 +27,7 @@ void main() {
   late final Directory modded;
   setUpAll(() {
     if (skip != false) return;
-    modded = Directory.systemTemp.createTempSync('ui_mod_s1_game');
+    modded = Directory.systemTemp.createTempSync('ui_mod_subtitle_timer_game');
     for (final name in [episode, 's1', 's2']) {
       Link('${modded.path}/$name').createSync('$game/$name');
     }
