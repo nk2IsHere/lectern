@@ -135,6 +135,14 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 
 ## Open items
 
+- The owner's notes on the game-wide main menu (2026-11-30, screenshots in `$MCSM_DATA/evidence/owner-menu-2026-11-30/`, 4–9 in the order below), to fix next:
+  - Moving the mouse over buttons does not select them; only the arrow keys move the selection.
+  - The Settings page's background is broken: the page sits shifted right and cut off at the window's edge (4.png).
+  - Button labels draw blue-grey where S2's are white (5.png).
+  - The Previous Menu legend button's selected frame draws as two bars at its sides (6.png).
+  - A disabled entry takes the selection (Season One's "No choice data offline", 7.png).
+  - The episode page is a plain list: it should be S2's own episode menu with the episode cards along the bottom, and one made the same way for S1 (8.png).
+  - The Minecraft logo on the main menu is cut off at its top and bottom (9.png).
 - The screens of play beside the shipped UI's frames (`$MCSM_DATA/evidence/ui3/`): S1's first choice in Ep101 at 136 s matches in places, text sizes and the timer's share; in the treasure room at 32.95 s S2's subtitle line is still drawn by the renderer under the screen's although `ui_subtitle.scene` is replaced (the choices' scene is left out as it should be), and the renderer draws S2's choice texts in a smooth face on dark boxes where the screen draws S2's bitmap font on the stone button texture. Not looked at in a run: the dialog box, the HUD's fade and paused text, S2's pause menu, a pad's selection in the pause menu, the subtitle's typing after the playback speed fix.
 - Play screens, not matched to the shipped frames: S2's QTE arrow draws about 0.8 times as large as the shipped one (Ep202 at 182.55 s); a solid mesh's faces draw in the mesh's order without a depth sort; lit materials draw unlit. S1's struggle meter draws as S2's ring, not S1's square. S1's curved QTE arrow draws in its bind pose at its agent's place, where the shipped one moves along its curve by its skeleton (Ep102 A at 160.73 s, about 0.05 of the view's width apart).
 - S1's screens seen in real time beside the shipped UI's frames on the corpus routes (`$MCSM_DATA/evidence/u6a/`): the first choice with its notification, timer bar and subtitle (Ep101 A, 133–140 s), struggles and QTE arrows (Ep101 A, 536–558 s), combat, health, the curved QTE arrow, notifications with their inline images and death (Ep102 A, 150–226 s), inventory (Ep103 A, 604 s) and peek (Ep107 A, 1850–1868 s). The corpus routes replay at about four times real time in the player, so the two frames of a side-by-side are a frame or two of game time apart. Not seen in a real-time run: dialog boxes, press and hold, panic meter, station, crafting, air bubbles, Harper's VR, the frying pan card, next time on and the end of episode (checked headless only), and the HUD's fade since the layer shows the painted frame's model.
