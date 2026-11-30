@@ -51,11 +51,20 @@ Widget hudScreen(UiScreenContext c) {
       Positioned.fill(child: ColoredBox(color: _background(c, 'fade'))),
     );
   }
-  // The paused text's Text Background is its Min Width and Height, larger
-  // than the screen, which it darkens.
+  // The paused text's Text Background darkens the whole game, as S2's
+  // background larger than the screen does. S1's is a band across the top.
   final paused = BoundAgent(c, 'ui_overlay_textPaused');
   if (paused.shown) {
-    children.add(boundText(paused, font: 'GameplayDisplayLarge'));
+    final dark = boundBackground(paused);
+    children
+      ..add(
+        Positioned.fill(
+          child: ColoredBox(
+            color: dark.withValues(alpha: dark.a * paused.alpha),
+          ),
+        ),
+      )
+      ..add(boundText(paused, font: 'GameplayDisplayLarge', background: false));
   }
   return playStack(c, children);
 }

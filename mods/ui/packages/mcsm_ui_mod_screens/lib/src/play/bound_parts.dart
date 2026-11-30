@@ -113,6 +113,7 @@ Widget boundText(
   bool reveal = false,
   Color shadow = const Color(0xCC000000),
   double shadowHeight = 2,
+  bool background = true,
 }) {
   final view = a.c.units.screen.size;
   var text = a.text;
@@ -192,7 +193,7 @@ Widget boundText(
               color: a.color,
               shadowColor: shadow,
               shadowHeight: shadowHeight,
-              background: _background(a),
+              background: background ? _background(a) : const Color(0x00000000),
               // Min Width and Height are in units of 100 reference pixels.
               backgroundMin: Size(a.n('bgMinW') * 100, a.n('bgMinH') * 100),
               backgroundExtrude: Offset(a.n('bgExX', 2), a.n('bgExY', 2)),
@@ -209,6 +210,9 @@ Widget boundText(
 
 /// The colour of [a]'s Text Background, transparent without one. The
 /// backgrounds are black fills ([fillAlpha]).
+/// The colour of [a]'s Text Background, clear without one.
+Color boundBackground(BoundAgent a) => _background(a);
+
 Color _background(BoundAgent a) {
   final bg = a.n('bg', -1);
   if (bg < 0) return const Color(0x00000000);

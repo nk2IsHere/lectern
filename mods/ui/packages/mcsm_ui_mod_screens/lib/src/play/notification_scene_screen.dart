@@ -27,19 +27,45 @@ const _kinds = [
 /// The widget of the screen `ui_notification`.
 Widget notificationScreenOfScene(UiScreenContext c) {
   final back = BoundAgent(c, 'ui_notification_background');
-  final children = <Widget>[];
+  Widget? bar;
   for (final k in _kinds) {
     final t = BoundAgent(c, k.text);
     if (!t.shown || t.text.isEmpty) continue;
     final alpha = back.shown ? back.alpha : t.alpha;
-    children.add(
-      notificationBar(
-        text: t.text,
-        icon: BoundAgent(c, k.icon).shown ? k.picture : null,
-        alpha: alpha,
-        textAlpha: alpha > 0 ? (t.alpha / alpha).clamp(0.0, 1.0) : 0,
-      ),
+    bar = Stack(
+      key: ValueKey(t.text),
+      fit: StackFit.expand,
+      children: [
+        notificationBar(
+          text: t.text,
+          icon: BoundAgent(c, k.icon).shown ? k.picture : null,
+          alpha: alpha,
+          textAlpha: alpha > 0 ? (t.alpha / alpha).clamp(0.0, 1.0) : 0,
+        ),
+      ],
     );
+    break;
   }
-  return IgnorePointer(child: Stack(children: children));
+  // S1 shows its notification at once. The bar flies in from the left and
+  // out to it, as S2's show and hide chores move its notification.
+  return IgnorePointer(
+    child: AnimatedSwitcher(
+      duration: const Duration(milliseconds: 350),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (current, previous) =>
+          Stack(fit: StackFit.expand, children: [...previous, ?current]),
+      transitionBuilder: (child, a) => FadeTransition(
+        opacity: a,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(-0.12, 0),
+            end: Offset.zero,
+          ).animate(a),
+          child: child,
+        ),
+      ),
+      child: bar ?? const SizedBox.shrink(key: ValueKey('')),
+    ),
+  );
 }

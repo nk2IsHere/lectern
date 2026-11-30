@@ -333,8 +333,9 @@ final class MenuLayout {
   /// buttons in the main menu's place, selected as the game selects them.
   Widget pauseList() => Stack(
     children: [
+      // The title's left edge is the buttons' left edge.
       UiAt(
-        left: UiSettingsLayout.left,
+        left: _pauseLeft + 6,
         top: UiSettingsLayout.crumbTop,
         child: UiText(page.header, style: UiStyles.title, maxLines: 1),
       ),
