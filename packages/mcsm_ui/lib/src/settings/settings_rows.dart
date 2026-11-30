@@ -1,0 +1,248 @@
+// One row of the settings list: its label in a fixed column and its value
+// control in a second one, on S2's selection while it has the focus.
+import 'package:flutter/widgets.dart';
+
+import '../theme/ui_focus.dart';
+import '../theme/ui_skin.dart';
+import '../theme/ui_sounds.dart';
+import '../theme/ui_text.dart';
+import '../theme/ui_theme.dart';
+import '../widgets/list_items.dart';
+import 'settings_controls.dart';
+import 'settings_data.dart';
+import 'settings_screen.dart' show UiSettingsLayout;
+
+/// The row of [setting]. The mouse over it or the keys give it the focus,
+/// which calls [onSelected]; left and right change its value, a press
+/// toggles, steps, opens its dropdown ([onOpen]) or presses its button. A
+/// disabled row answers each change with the locked sound. [link] places
+/// the dropdown's list under the row's box while [open].
+class UiSettingRow extends StatelessWidget {
+  const UiSettingRow(
+    this.setting, {
+    super.key,
+    required this.onSelected,
+    required this.onOpen,
+    required this.link,
+    this.autofocus = false,
+    this.open = false,
+    this.external = false,
+    this.selected = false,
+    this.focusNode,
+  });
+
+  final FocusNode? focusNode;
+
+  final UiSetting setting;
+  final VoidCallback onSelected;
+  final VoidCallback onOpen;
+  final LayerLink link;
+  final bool autofocus, open;
+
+  /// The game owns the row: it draws [selected] as the game selects it and
+  /// takes no input, the game receiving the pointer and the keys.
+  final bool external, selected;
+
+  void _sound(BuildContext context, UiSound s) =>
+      UiTheme.of(context).sounds.play(s);
+
+  /// Changes the value by [step], or answers a disabled row or a value at
+  /// its end with the locked sound.
+  void _adjust(BuildContext context, int step) {
+    final s = setting;
+    if (!s.enabled) return _sound(context, UiSound.locked);
+    switch (s) {
+      case UiSettingCheck():
+        _sound(context, UiSound.select);
+        s.onChanged(!s.value);
+      case UiSettingChoice():
+        final to = s.index + step;
+        if (to < 0 || to >= s.values.length) {
+          return _sound(context, UiSound.locked);
+        }
+        _sound(context, UiSound.select);
+        s.onChanged(to);
+      case UiSettingSlider():
+        _setSlider(context, s, s.value + step * s.step);
+      case UiSettingButton():
+        _sound(context, UiSound.locked);
+    }
+  }
+
+  void _setSlider(BuildContext context, UiSettingSlider s, double v) {
+    final c = ((v / s.step).round() * s.step).clamp(0.0, 1.0);
+    if ((c - s.value).abs() < 1e-9) {
+      if (v < 0 || v > 1) _sound(context, UiSound.locked);
+      return;
+    }
+    _sound(context, c > s.value ? UiSound.sliderUp : UiSound.sliderDown);
+    s.onChanged(c);
+  }
+
+  void _press() {
+    final s = setting;
+    if (!s.enabled) return;
+    switch (s) {
+      case UiSettingCheck():
+        s.onChanged(!s.value);
+      case UiSettingChoice() when s.dropdown:
+        onOpen();
+      case UiSettingChoice():
+        s.onChanged((s.index + 1) % s.values.length);
+      case UiSettingSlider():
+        break;
+      case UiSettingButton():
+        s.onPressed();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = setting;
+    if (external) {
+      return IgnorePointer(child: _look(context, selected, false));
+    }
+    return UiControl(
+      autofocus: autofocus,
+      focusNode: focusNode,
+      onSelected: onSelected,
+      onPressed: _press,
+      onAdjust: (step) => _adjust(context, step),
+      pressSound: !s.enabled
+          ? UiSound.locked
+          : s is UiSettingButton
+          ? UiSound.press
+          : UiSound.select,
+      stateBuilder: _look,
+    );
+  }
+
+  Widget _look(BuildContext context, bool selected, bool pressed) {
+    final px = UiScale.of(context);
+    final s = setting;
+    return SizedBox(
+      width: UiSettingsLayout.listWidth * px,
+      height: UiSettingsLayout.rowHeight * px,
+      child: Stack(
+        children: [
+          if (selected)
+            // A disabled row in focus is S2's locked and selected row, dark
+            // with the yellow frame.
+            Positioned.fill(
+              child: UiSliceBox(UiSkin.wideButton, state: s.enabled ? 1 : 3),
+            ),
+          Positioned(
+            left: UiSettingsLayout.labelLeft * px,
+            top: 0,
+            bottom: 0,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: UiText(
+                s.label,
+                style: UiStyles.rowLabel.copyWith(
+                  color: !s.enabled
+                      ? const Color(0xFF777777)
+                      : selected
+                      ? const Color(0xFFFFFFFF)
+                      : const Color(0xFFCCCCCC),
+                ),
+                align: UiAlign.left,
+                width: UiSettingsLayout.labelWidth,
+                maxLines: 1,
+              ),
+            ),
+          ),
+          Positioned(
+            left: UiSettingsLayout.valueLeft * px,
+            top: 0,
+            bottom: 0,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: UiPressedLook(
+                pressed: pressed && s is! UiSettingSlider,
+                child: _value(context, selected),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _value(BuildContext context, bool selected) {
+    final s = setting;
+    const w = UiSettingsLayout.valueWidth;
+    switch (s) {
+      case UiSettingCheck():
+        return GestureDetector(
+          onTap: () => _adjust(context, 1),
+          child: UiCheckBox(value: s.value, enabled: s.enabled),
+        );
+      case UiSettingChoice() when s.dropdown:
+        return CompositedTransformTarget(
+          link: link,
+          child: GestureDetector(
+            onTap: s.enabled ? onOpen : () => _adjust(context, 0),
+            child: UiDropdownBox(
+              value: s.index >= 0 && s.index < s.values.length
+                  ? s.values[s.index]
+                  : '',
+              open: open,
+              enabled: s.enabled,
+              width: w,
+            ),
+          ),
+        );
+      case UiSettingChoice():
+        return UiSegments(
+          values: s.values,
+          index: s.index,
+          enabled: s.enabled,
+          width: w,
+          onTap: (i) {
+            if (!s.enabled) return _sound(context, UiSound.locked);
+            if (i == s.index) return;
+            _sound(context, UiSound.select);
+            s.onChanged(i);
+          },
+        );
+      case UiSettingSlider():
+        final px = UiScale.of(context);
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            UiSliderBar(
+              value: s.value,
+              selected: selected,
+              enabled: s.enabled,
+              width: 300,
+              onSet: (v) => _setSlider(context, s, v),
+            ),
+            SizedBox(width: 16 * px),
+            UiText(
+              '${(s.value * 100).round()} %',
+              style: UiStyles.rowLabel.copyWith(glyphScale: 0.85),
+              align: UiAlign.left,
+              width: w - 316,
+              maxLines: 1,
+            ),
+          ],
+        );
+      case UiSettingButton():
+        return GestureDetector(
+          onTap: s.enabled
+              ? () {
+                  _sound(context, UiSound.press);
+                  s.onPressed();
+                }
+              : () => _adjust(context, 0),
+          child: UiStoneButton(
+            label: s.action,
+            hover: false,
+            enabled: s.enabled,
+            width: 300,
+          ),
+        );
+    }
+  }
+}

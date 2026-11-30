@@ -1,6 +1,6 @@
 # The menus' layout: main menu, settings, pause
 
-Status: design (owner, 2026-11-30, from their mockups in `$MCSM_DATA/evidence/owner-menu-2026-11-30/mockup-*.jpg`); step 1 built.
+Status: design (owner, 2026-11-30, from their mockups in `$MCSM_DATA/evidence/owner-menu-2026-11-30/mockup-*.jpg`); steps 1 and 2 built.
 It changes the layout of the game-wide main menu, the settings and the pause menu of the
 [one UI](2026-11-29-flutter-ui-design.md); their items, texts and commands stay the game's. The end result must be
 pleasing to look at and easy to use: the owner judges it by eye and by hand.

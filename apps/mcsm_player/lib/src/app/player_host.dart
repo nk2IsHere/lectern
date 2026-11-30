@@ -69,6 +69,8 @@ class _PlayerHostState extends State<PlayerHost> {
         right: r.pressed(PadButton.dpadRight) || x > 0.5,
         accept: r.pressed(PadButton.a),
         back: r.pressed(PadButton.b),
+        tabLeft: r.pressed(PadButton.leftShoulder),
+        tabRight: r.pressed(PadButton.rightShoulder),
       ),
       const Duration(milliseconds: 16),
     );

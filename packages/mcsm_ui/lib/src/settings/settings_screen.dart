@@ -1,0 +1,477 @@
+// The settings screen: a breadcrumb with the way back at the top left, the
+// tabs under it, the shown tab's rows as a list down the left with each
+// row's label and value, and a panel at the right with the focused row's
+// example and description, as docs/superpowers/specs' menus' layout design
+// lays it out after Control's options. The surfaces are S2's: its stone
+// button, its selection's blue fill and yellow frame, its fonts and sounds.
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+
+import '../theme/ui_focus.dart';
+import '../theme/ui_sounds.dart';
+import '../theme/ui_text.dart';
+import '../theme/ui_theme.dart';
+import 'settings_bars.dart';
+import 'settings_data.dart';
+import 'settings_rows.dart';
+
+/// The places of the settings screen in reference pixels from the view's
+/// top left.
+abstract final class UiSettingsLayout {
+  static const left = 96.0;
+  static const crumbTop = 52.0;
+  static const tabsLeft = 60.0, tabsTop = 128.0, tabsHeight = 60.0;
+  static const listTop = 236.0, listBottom = 1000.0, listWidth = 864.0;
+  static const rowHeight = 64.0, rowPitch = 72.0;
+  static const labelLeft = 24.0, labelWidth = 370.0;
+  static const valueLeft = 410.0, valueWidth = 420.0;
+  static const scrollbarLeft = left + listWidth + 14, scrollbarWidth = 10.0;
+  static const panelLeft = 1010.0, panelRight = 1824.0;
+
+  /// The row [i]'s box when the list is scrolled [scroll] reference
+  /// pixels.
+  static Rect rowRect(int i, double scroll) => Rect.fromLTWH(
+    left,
+    listTop + i * rowPitch - scroll,
+    listWidth,
+    rowHeight,
+  );
+}
+
+/// The settings screen of [page]. The keys move the focus over the rows,
+/// left and right change the focused row's value, Q and E (a pad's
+/// shoulder buttons) switch tabs and Escape goes back.
+class UiSettingsScreen extends StatefulWidget {
+  const UiSettingsScreen(this.page, {super.key});
+
+  final UiSettingsPage page;
+
+  @override
+  State<UiSettingsScreen> createState() => _UiSettingsScreenState();
+}
+
+class _UiSettingsScreenState extends State<UiSettingsScreen> {
+  /// A controller per tab: a switch shows the old tab's list beside the
+  /// new one while it fades.
+  final _scrolls = <String, ScrollController>{};
+  ScrollController get _scroll =>
+      _scrolls.putIfAbsent(_tab?.id ?? '', ScrollController.new);
+  String? _focus;
+  String? _open;
+
+  /// Bumped when a list's size changes, for the scrollbar and the fades.
+  final _metrics = ValueNotifier(0);
+  int _lastTab = 0;
+  int _direction = 1;
+  final _links = <String, LayerLink>{};
+
+  /// The rows' focus nodes by tab and row. A tab switch gives the new tab's
+  /// row the focus itself: the old tab's row still has it while it fades,
+  /// and a focused scope takes no autofocus.
+  final _nodes = <String, FocusNode>{};
+
+  FocusNode _node(String row) =>
+      _nodes.putIfAbsent('${_tab?.id}/$row', () => FocusNode(debugLabel: row));
+
+  /// The focus of a tab without enabled rows, which keeps the keys on the
+  /// screen.
+  final _empty = FocusNode(debugLabel: 'no rows', skipTraversal: true);
+
+  void _focusLater() {
+    if (widget.page.external) return;
+    final f = _focus;
+    final node = f == null || !(_tab?.rows.any((r) => r.enabled) ?? false)
+        ? _empty
+        : _node(f);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && node.context != null) node.requestFocus();
+    });
+  }
+
+  UiSettingsTab? get _tab => widget.page.shown;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastTab = widget.page.tab;
+    _focus = _initialFocus();
+  }
+
+  @override
+  void didUpdateWidget(UiSettingsScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.page.external && widget.page.focus != _focus) {
+      _focus = widget.page.focus;
+      final i = _tab?.rows.indexWhere((r) => r.id == _focus) ?? -1;
+      if (i >= 0) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _reveal(i, UiScale.of(context)),
+        );
+      }
+    }
+    if (widget.page.tab != _lastTab ||
+        (widget.page.external && old.page.shown?.id != widget.page.shown?.id)) {
+      _direction = widget.page.tab > _lastTab ? 1 : -1;
+      _lastTab = widget.page.tab;
+      _focus = _initialFocus();
+      _open = null;
+      _focusLater();
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in _scrolls.values) {
+      c.dispose();
+    }
+    _metrics.dispose();
+    _empty.dispose();
+    for (final n in _nodes.values) {
+      n.dispose();
+    }
+    super.dispose();
+  }
+
+  String? _initialFocus() {
+    final rows = _tab?.rows ?? const <UiSetting>[];
+    final f = widget.page.focus;
+    if (widget.page.external) return f;
+    if (f != null && rows.any((r) => r.id == f)) return f;
+    return rows.where((r) => r.enabled).firstOrNull?.id ?? rows.firstOrNull?.id;
+  }
+
+  void _step(int step) {
+    final n = widget.page.tabs.length;
+    if (n < 2) return;
+    final to = (widget.page.tab + step) % n;
+    UiTheme.of(context).sounds.play(UiSound.select);
+    widget.page.onTab(to < 0 ? to + n : to);
+  }
+
+  void _back() {
+    if (_open != null) {
+      setState(() => _open = null);
+      return;
+    }
+    widget.page.onBack();
+  }
+
+  /// Scrolls row [i] into the list's room.
+  void _reveal(int i, double px) {
+    final p = _scroll.positions.lastOrNull;
+    if (p == null) return;
+    final room = p.viewportDimension;
+    final top = i * UiSettingsLayout.rowPitch * px;
+    final bottom = top + UiSettingsLayout.rowPitch * px;
+    final at = p.pixels;
+    final to = top < at
+        ? top
+        : bottom > at + room
+        ? bottom - room
+        : at;
+    if (to == at) return;
+    p.animateTo(
+      to.clamp(0, p.maxScrollExtent),
+      duration: const Duration(milliseconds: 120),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    final page = widget.page;
+    final tab = _tab;
+    final rows = tab?.rows ?? const <UiSetting>[];
+    final focused = rows.where((r) => r.id == _focus).firstOrNull;
+    const l = UiSettingsLayout.left;
+    return UiInputScope(
+      onBack: _back,
+      child: Actions(
+        actions: {
+          UiTabIntent: CallbackAction<UiTabIntent>(
+            onInvoke: (i) {
+              _step(i.step);
+              return null;
+            },
+          ),
+        },
+        child: Stack(
+          children: [
+            // A tab without rows keeps the keys on the screen.
+            if (!page.external && !rows.any((r) => r.enabled))
+              Focus(
+                focusNode: _empty,
+                autofocus: true,
+                child: const SizedBox.shrink(),
+              ),
+            UiAt(
+              left: l,
+              top: UiSettingsLayout.crumbTop,
+              child: UiBreadcrumb(
+                page.path,
+                external: page.external,
+                padGlyphs: page.padGlyphs,
+                onBack: () {
+                  UiTheme.of(context).sounds.play(UiSound.back);
+                  page.onBack();
+                },
+              ),
+            ),
+            UiAt(
+              left: UiSettingsLayout.tabsLeft,
+              top: UiSettingsLayout.tabsTop,
+              child: UiTabBar(
+                labels: [for (final t in page.tabs) t.label],
+                index: page.tab,
+                padGlyphs: page.padGlyphs,
+                onTab: (i) {
+                  if (i == page.tab) return;
+                  UiTheme.of(context).sounds.play(UiSound.select);
+                  page.onTab(i);
+                },
+                onStep: _step,
+              ),
+            ),
+            Positioned(
+              left: l * px,
+              top: UiSettingsLayout.listTop * px,
+              width: UiSettingsLayout.listWidth * px,
+              height:
+                  (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) * px,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 160),
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.topLeft,
+                  children: [...previous, ?current],
+                ),
+                transitionBuilder: (child, a) {
+                  final current = child.key == ValueKey(tab?.id);
+                  if (page.external) {
+                    return FadeTransition(opacity: a, child: child);
+                  }
+                  final slide = Tween(
+                    begin: Offset(0.04 * _direction, 0),
+                    end: Offset.zero,
+                  ).animate(CurvedAnimation(parent: a, curve: Curves.easeOut));
+                  final shown = FadeTransition(
+                    opacity: a,
+                    child: current
+                        ? SlideTransition(position: slide, child: child)
+                        : child,
+                  );
+                  return current
+                      ? shown
+                      : IgnorePointer(child: ExcludeFocus(child: shown));
+                },
+                child: KeyedSubtree(
+                  key: ValueKey(tab?.id),
+                  child: _list(rows, px),
+                ),
+              ),
+            ),
+            Positioned(
+              left: UiSettingsLayout.scrollbarLeft * px,
+              top: UiSettingsLayout.listTop * px,
+              width: UiSettingsLayout.scrollbarWidth * px,
+              height:
+                  (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) * px,
+              child: UiScrollbar(_scroll, metrics: _metrics),
+            ),
+            Positioned(
+              left: UiSettingsLayout.panelLeft * px,
+              top: UiSettingsLayout.listTop * px,
+              width:
+                  (UiSettingsLayout.panelRight - UiSettingsLayout.panelLeft) *
+                  px,
+              height:
+                  (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) * px,
+              child: IgnorePointer(
+                child: UiSettingPanel(focused, key: const ValueKey('panel')),
+              ),
+            ),
+            if (rows.where((r) => r.id == _open).firstOrNull
+                case final UiSettingChoice c?)
+              ..._dropdown(c, px),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _list(List<UiSetting> rows, double px) => FocusTraversalGroup(
+    policy: OrderedTraversalPolicy(),
+    child: ListenableBuilder(
+      listenable: Listenable.merge([_scroll, _metrics]),
+      builder: (context, child) {
+        final p = _scroll.positions.lastOrNull;
+        final below = p != null && p.pixels < p.maxScrollExtent - 1;
+        final above = p != null && p.pixels > 1;
+        // The list fades out at its last visible rows while rows are
+        // hidden past them, and at its first while rows are hidden above.
+        return ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (r) => LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: const [
+              Color(0x00FFFFFF),
+              Color(0xFFFFFFFF),
+              Color(0xFFFFFFFF),
+              Color(0x00FFFFFF),
+            ],
+            stops: [0, above ? 0.08 : 0, below ? 0.88 : 1, 1],
+          ).createShader(r),
+          child: child,
+        );
+      },
+      child: NotificationListener<ScrollMetricsNotification>(
+        onNotification: (_) {
+          _metrics.value++;
+          return false;
+        },
+        child: SingleChildScrollView(
+          controller: _scroll,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (i, r) in rows.indexed)
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom:
+                        (UiSettingsLayout.rowPitch -
+                            UiSettingsLayout.rowHeight) *
+                        px,
+                  ),
+                  child: FocusTraversalOrder(
+                    order: NumericFocusOrder(i.toDouble()),
+                    child: UiSettingRow(
+                      r,
+                      external: widget.page.external,
+                      selected: widget.page.external && r.id == _focus,
+                      key: ValueKey('${_tab?.id}/${r.id}'),
+                      autofocus: r.id == _focus,
+                      focusNode: widget.page.external ? null : _node(r.id),
+                      link: _links.putIfAbsent(r.id, LayerLink.new),
+                      open: _open == r.id,
+                      onSelected: () {
+                        _reveal(i, px);
+                        if (_focus != r.id) setState(() => _focus = r.id);
+                      },
+                      onOpen: () => setState(() => _open = r.id),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  List<Widget> _dropdown(UiSettingChoice c, double px) => [
+    Positioned.fill(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _open = null),
+      ),
+    ),
+    Positioned(
+      left: 0,
+      top: 0,
+      child: CompositedTransformFollower(
+        link: _links[c.id]!,
+        targetAnchor: Alignment.bottomLeft,
+        offset: Offset(0, 4 * px),
+        child: UiDropdownList(
+          values: c.values,
+          index: c.index,
+          onPick: (i) {
+            setState(() => _open = null);
+            if (i != c.index) c.onChanged(i);
+          },
+          onClose: () => setState(() => _open = null),
+        ),
+      ),
+    ),
+  ];
+}
+
+/// The panel beside the list for the focused [setting]: its label, its
+/// example and its description, and the reason a disabled row takes no
+/// change. A new setting's content fades in.
+class UiSettingPanel extends StatelessWidget {
+  const UiSettingPanel(this.setting, {super.key});
+
+  final UiSetting? setting;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    final s = setting;
+    const pad = 36.0;
+    const w = UiSettingsLayout.panelRight - UiSettingsLayout.panelLeft;
+    return UiPanelBox(
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 140),
+        child: s == null
+            ? const SizedBox.expand()
+            : Padding(
+                key: ValueKey(s.id),
+                padding: EdgeInsets.all(pad * px),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    UiText(
+                      s.label,
+                      style: const UiTextStyle(
+                        font: 'GameplayDisplayMedium',
+                        shadowHeight: 4,
+                        shadowColor: Color(0xFF000000),
+                      ),
+                      align: UiAlign.left,
+                      width: w - 2 * pad,
+                      maxLines: 2,
+                    ),
+                    SizedBox(height: 20 * px),
+                    if (s.example case final e?) ...[
+                      SizedBox(
+                        width: (w - 2 * pad) * px,
+                        height: math.min(380, (w - 2 * pad) * 9 / 16) * px,
+                        child: UiInsetBox(child: Builder(builder: e)),
+                      ),
+                      SizedBox(height: 24 * px),
+                    ],
+                    if (s.description.isNotEmpty)
+                      UiText(
+                        s.description,
+                        style: _description,
+                        align: UiAlign.left,
+                        width: w - 2 * pad,
+                      ),
+                    if (s.disabled case final why?) ...[
+                      SizedBox(height: 16 * px),
+                      UiText(
+                        why,
+                        style: _description.copyWith(
+                          color: const Color(0xFFFFD866),
+                        ),
+                        align: UiAlign.left,
+                        width: w - 2 * pad,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+
+  static const _description = UiTextStyle(
+    font: 'GameplayBodySmall',
+    color: Color(0xFFDDDDDD),
+    shadowHeight: 2,
+    shadowColor: Color(0xFF000000),
+  );
+}

@@ -57,7 +57,8 @@ class GameMenu extends StatefulWidget {
   /// seasons' texts are read (`--menu-press`). The id `back` goes back a
   /// page, and `up` and `down` move the focus as the arrow keys do. On the
   /// episode select a card's id selects that card, `action` presses its
-  /// button and `more` opens its More Options.
+  /// button and `more` opens its More Options. On the settings a tab's id
+  /// shows that tab and a row's id presses that row.
   final List<String> presses;
 
   /// Saves the picture of the menu as the [n]th shot, before each press and
@@ -96,6 +97,11 @@ class GameMenuState extends State<GameMenu> {
 
   /// The quit popup shows.
   bool quitting = false;
+
+  /// The settings' tab shown, an index of [settingsTabIds].
+  int settingsTab = 0;
+
+  void setSettingsTab(int tab) => setState(() => settingsTab = tab);
 
   /// The earlier episodes' choices a new game of a later episode reads, one
   /// of bootStart's `choices` `save`, `random`, `A` or `B`.
@@ -163,6 +169,10 @@ class GameMenuState extends State<GameMenu> {
         _carouselPress(c, presses[i]);
         continue;
       }
+      if (page.settings case final p?) {
+        _settingsPress(p, presses[i]);
+        continue;
+      }
       final items = page.page.items;
       final button = items
           .whereType<UiMenuButton>()
@@ -195,6 +205,29 @@ class GameMenuState extends State<GameMenu> {
         card!.legend.last.onPressed?.call();
       default:
         throw StateError('--menu-press: the episode select has no $id');
+    }
+  }
+
+  /// Presses [id] on the settings [p]: a tab's id shows that tab and a
+  /// row's id presses the row as Enter does, toggling a checkbox, stepping a
+  /// choice or pressing a button.
+  void _settingsPress(UiSettingsPage p, String id) {
+    final tab = p.tabs.indexWhere((t) => t.id == id);
+    if (tab >= 0) {
+      setSettingsTab(tab);
+      return;
+    }
+    switch (p.shown?.rows.where((r) => r.id == id).firstOrNull) {
+      case UiSettingCheck(:final value, :final onChanged):
+        onChanged(!value);
+      case UiSettingChoice(:final values, :final index, :final onChanged):
+        onChanged((index + 1) % values.length);
+      case UiSettingButton(:final onPressed):
+        onPressed();
+      case UiSettingSlider(:final value, :final step, :final onChanged):
+        onChanged((value + step).clamp(0.0, 1.0));
+      case null:
+        throw StateError('--menu-press: the settings have no tab or row $id');
     }
   }
 
@@ -270,7 +303,9 @@ class GameMenuState extends State<GameMenu> {
   @override
   Widget build(BuildContext context) {
     final page = buildMenuPage(this, pages.last);
-    final screen = page.carousel != null
+    final screen = page.settings != null
+        ? UiSettingsScreen(page.settings!, key: const ValueKey('settings'))
+        : page.carousel != null
         ? UiCarousel(page.carousel!, key: _carousel)
         : page.side
         ? UiSideMenu(
@@ -283,8 +318,12 @@ class GameMenuState extends State<GameMenu> {
       background: const ColoredBox(color: Color(0xFF000000)),
       child: Stack(
         children: [
-          if (!page.side && page.carousel == null)
-            const Positioned.fill(child: UiDirt()),
+          // The list pages and the settings show the main menu's key art,
+          // dimmed, where S2 draws its dirt.
+          if (!page.side && page.carousel == null) ...[
+            Positioned.fill(child: UiImage(keyArt(1), cover: true)),
+            const Positioned.fill(child: ColoredBox(color: Color(0xA6000000))),
+          ],
           Positioned.fill(child: FocusScope(autofocus: true, child: screen)),
           // Over the page's list, which takes no room of it; it takes no
           // pointer.

@@ -1,0 +1,272 @@
+// The main menu's settings as tabs: the game's own settings pages' items
+// with their labels and tooltips [SRC Menu_Options.lua of both seasons:
+// Menu_Controls, Menu_AudioDisplay (S1's Menu_AV), Menu_Gameplay,
+// Menu_Graphics], and the player's own options, the input device and the
+// graphics options. The game's prefs are written as its Options menus
+// write them (GameMenuState.setPref).
+import 'package:flutter/widgets.dart';
+import 'package:mcsm_ui/mcsm_ui.dart';
+
+import '../launch/args.dart' show InputKind;
+import 'controls_diagram.dart';
+import 'game_menu.dart';
+import 'menu_pages.dart' show keyArt;
+
+/// The text nodes of the settings beside the main menu's, the tooltips the
+/// game's settings rows show and the labels of its pages.
+const settingsTextNodes = [
+  'label_gameplay',
+  'label_mainmenu',
+  'label_hbaoQuality',
+  'label_dofQuality',
+  'label_bokehQuality',
+  'tooltip_volumeMaster',
+  'tooltip_volumeMusic',
+  'tooltip_subtitles',
+  'tooltip_subtitleSize',
+  'tooltip_invertY',
+  'tooltip_displayStyle',
+  'tooltip_antialiasing',
+  'tooltip_hbaoQuality',
+  'tooltip_dofQuality',
+  'tooltip_bokehQuality',
+];
+
+/// The tab ids in their order, which `--menu-press` also takes.
+const settingsTabIds = ['controls', 'audio', 'display', 'graphics', 'gameplay'];
+
+/// The settings screen of [m] with the tab [m.settingsTab] shown.
+UiSettingsPage settingsPage(GameMenuState m) => UiSettingsPage(
+  path: [
+    m.text('label_mainmenu', 'Main Menu'),
+    m.text('label_settings', 'Settings'),
+  ],
+  tabs: [_controls(m), _audio(m), _display(m), _graphics(m), _gameplay(m)],
+  tab: m.settingsTab,
+  onTab: m.setSettingsTab,
+  onBack: m.back,
+  padGlyphs: m.input.kind == InputKind.pad,
+);
+
+double _num(Object? v, double fallback) => v is num ? v.toDouble() : fallback;
+
+bool _flag(GameMenuState m, String key, bool fallback) =>
+    m.pref(key) is bool ? m.pref(key)! as bool : fallback;
+
+UiSettingCheck _check(
+  GameMenuState m,
+  String id,
+  String label,
+  String key,
+  bool fallback, {
+  String tooltip = '',
+}) => UiSettingCheck(
+  id,
+  label,
+  value: _flag(m, key, fallback),
+  onChanged: (v) => m.setPref(key, v),
+  description: tooltip.isEmpty ? '' : m.text(tooltip, ''),
+);
+
+UiSettingsTab _controls(GameMenuState m) {
+  final inputs = m.inputs;
+  final index = inputs.indexWhere((e) => e.$1 == m.input);
+  return UiSettingsTab('controls', m.text('label_controls', 'Controls'), [
+    UiSettingChoice(
+      'input',
+      'Input',
+      values: [
+        for (final (device, label) in inputs)
+          device.kind == InputKind.auto ? 'Auto' : label,
+      ],
+      index: index < 0 ? 0 : index,
+      onChanged: (i) => m.widget.options.onInputDevice(inputs[i].$1),
+      description:
+          'The device the game reads and shows its prompts for. Auto takes '
+          'the pad while one is connected and the keyboard and mouse '
+          'otherwise.',
+      example: (_) => controlsDiagram(m),
+    ),
+    // The controls diagram of S2's Controls page [SRC Menu_Controls.lua].
+    UiSettingButton(
+      'diagram',
+      m.text('label_controls', 'Controls'),
+      action: 'Show',
+      onPressed: () => m.open('settings:diagram'),
+      description:
+          'Shows the game\'s diagram of the controls for the input device.',
+      example: (_) => controlsDiagram(m),
+    ),
+  ]);
+}
+
+UiSettingsTab _audio(GameMenuState m) => UiSettingsTab('audio', 'Audio', [
+  for (final (id, label, key, tooltip) in const [
+    ('master', 'label_volume_master', 'Volume Master', 'tooltip_volumeMaster'),
+    ('music', 'label_volume_music', 'Volume Music', 'tooltip_volumeMusic'),
+  ])
+    UiSettingSlider(
+      id,
+      m.text(label, key),
+      value: _num(m.pref(key), 1),
+      onChanged: (v) => m.setPref(key, v),
+      description: m.text(tooltip, ''),
+    ),
+]);
+
+/// Subtitle Size's values [SRC Menu_Options.lua Menu_AudioDisplay: {0, 0.5,
+/// 1}, small, medium, large].
+const _sizes = [0.0, 0.5, 1.0];
+
+UiSettingsTab _display(GameMenuState m) {
+  final size = _num(m.pref('Subtitle Size'), 0);
+  var sizeIndex = 0;
+  for (var i = 1; i < _sizes.length; i++) {
+    if ((_sizes[i] - size).abs() < (_sizes[sizeIndex] - size).abs()) {
+      sizeIndex = i;
+    }
+  }
+  final on = _flag(m, 'Enable Subtitles', true);
+  return UiSettingsTab('display', 'Display', [
+    _check(
+      m,
+      'subtitles',
+      m.text('label_subtitles', 'Subtitles'),
+      'Enable Subtitles',
+      true,
+      tooltip: 'tooltip_subtitles',
+    ),
+    UiSettingChoice(
+      'subtitleSize',
+      m.text('label_subtitleSize', 'Subtitle Size'),
+      values: [
+        m.text('label_small', 'Small'),
+        m.text('label_medium', 'Medium'),
+        m.text('label_large', 'Large'),
+      ],
+      index: sizeIndex,
+      onChanged: (i) => m.setPref('Subtitle Size', _sizes[i]),
+      description: m.text('tooltip_subtitleSize', ''),
+      disabled: on ? null : 'Subtitles are off.',
+      example: (_) => _SubtitleExample(_sizes[sizeIndex]),
+    ),
+  ]);
+}
+
+UiSettingsTab _gameplay(GameMenuState m) =>
+    UiSettingsTab('gameplay', m.text('label_gameplay', 'Gameplay'), [
+      _check(
+        m,
+        'invertY',
+        m.text('label_inverty', 'Invert Y Axis'),
+        'Invert Joystick',
+        false,
+        tooltip: 'tooltip_invertY',
+      ),
+      UiSettingChoice(
+        'showDots',
+        m.text('label_displayStyle', 'Reticle Hint Dots'),
+        values: [
+          m.text('label_standard', 'Standard'),
+          m.text('label_minimal', 'Minimal'),
+        ],
+        index: m.pref('Enable Reticle Hint Dots') == false ? 1 : 0,
+        onChanged: (i) => m.setPref('Enable Reticle Hint Dots', i == 0),
+        description: m.text('tooltip_displayStyle', ''),
+      ),
+    ]);
+
+/// The game's tooltips and labels of the graphics options that its own
+/// Graphics page has, by pref key.
+const _graphicsTexts = {
+  'Render - HBAO Platform Preset': ('label_hbaoQuality', 'tooltip_hbaoQuality'),
+  'Render - DOF Quality': ('label_dofQuality', 'tooltip_dofQuality'),
+  'Render - Bokeh Quality': ('label_bokehQuality', 'tooltip_bokehQuality'),
+};
+
+/// The player's own graphics options, which the game has no text for.
+const _ownDescriptions = {
+  'Render - HBAO Work Size':
+      'The size the ambient occlusion is worked out at. Default works at '
+      'half the view\'s size from 1800 lines up.',
+  'Render - Scale':
+      'The share of the view\'s size the 3D picture is worked out at, '
+      'scaled up under the menus and texts. Default 100 %.',
+};
+
+UiSettingsTab _graphics(GameMenuState m) {
+  final o = m.widget.options;
+  // The game's label of its Graphics page is Advanced Display, which reads
+  // as a part of Display beside it.
+  return UiSettingsTab('graphics', 'Graphics', [
+    for (final g in m.graphics)
+      UiSettingChoice(
+        g.key,
+        m.text(_graphicsTexts[g.key]?.$1 ?? '', g.label),
+        values: [for (final (_, label) in g.choices) label],
+        index: switch (g.choices.indexWhere(
+          (c) => '${c.$1}' == '${int.tryParse(o.renderPrefs[g.key] ?? '')}',
+        )) {
+          final i when i >= 0 => i,
+          _ => 0,
+        },
+        onChanged: (i) => o.onRenderPref(g.key, g.choices[i].$1?.toString()),
+        description: switch (_graphicsTexts[g.key]) {
+          (_, final tooltip) => m.text(tooltip, ''),
+          null => _ownDescriptions[g.key] ?? '',
+        },
+      ),
+    _check(
+      m,
+      'antialiasing',
+      m.text('label_antialiasing', 'Anti-Aliasing'),
+      'FX anti-aliasing',
+      true,
+      tooltip: 'tooltip_antialiasing',
+    ),
+  ]);
+}
+
+/// A sample subtitle line over S2's first key art at the glyph scale of [size].
+/// The scale of the game's `ui_subtitle_textScale` chore is not traced; the
+/// sizes run from the font's own size to one and a half times it.
+class _SubtitleExample extends StatelessWidget {
+  const _SubtitleExample(this.size);
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      // The example box shows the view at its own width over 1920.
+      final s = c.maxWidth / uiReferenceWidth;
+      return Stack(
+        children: [
+          Positioned.fill(child: UiImage(keyArt(1), cover: true)),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: c.maxHeight * 0.06,
+            child: Center(
+              child: UiScale(
+                px: s,
+                child: UiText(
+                  'This is how subtitles look at this size.',
+                  style: UiTextStyle(
+                    font: 'GameplayBodyMedium',
+                    shadowHeight: 3,
+                    shadowColor: const Color(0xFF000000),
+                    glyphScale: 1 + 0.5 * size,
+                    background: const Color(0x99000000),
+                  ),
+                  width: 1500,
+                  maxLines: 2,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}

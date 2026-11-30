@@ -62,6 +62,31 @@ abstract final class UiStyles {
 const _deselected = Color.fromRGBO(204, 204, 204, 1);
 const _lockedLabel = Color.fromRGBO(128, 128, 128, 1);
 
+/// Moves and darkens [child] while [pressed], the look of a stone button
+/// held down.
+class UiPressedLook extends StatelessWidget {
+  const UiPressedLook({super.key, required this.pressed, required this.child});
+
+  final bool pressed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!pressed) return child;
+    final px = UiScale.of(context);
+    return Transform.translate(
+      offset: Offset(0, 2 * px),
+      child: ColorFiltered(
+        colorFilter: const ColorFilter.mode(
+          Color(0xFFBBBBBB),
+          BlendMode.modulate,
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
 /// S2's ListButton, the list button texture in its four states with a
 /// centred label. It is 6.7 by 0.9 units unless [width] in reference pixels
 /// is given.
@@ -91,26 +116,29 @@ class UiListButton extends StatelessWidget {
       enabled: !locked,
       onPressed: onPressed,
       onSelected: onSelected,
-      builder: (context, selected) => SizedBox(
+      stateBuilder: (context, selected, pressed) => SizedBox(
         width: w * px,
         height: UiSkin.listButtonSize.height * px,
-        child: UiSliceBox(
-          UiSkin.listButton,
-          state: (selected ? 1 : 0) + (locked ? 2 : 0),
-          child: Center(
-            child: Transform.translate(
-              offset: Offset(0, -0.05 * uiUnit * px),
-              child: UiText(
-                label,
-                style: UiStyles.buttonLabel.copyWith(
-                  color: locked
-                      ? _lockedLabel
-                      : selected
-                      ? const Color(0xFFFFFFFF)
-                      : _deselected,
+        child: UiPressedLook(
+          pressed: pressed,
+          child: UiSliceBox(
+            UiSkin.listButton,
+            state: (selected ? 1 : 0) + (locked ? 2 : 0),
+            child: Center(
+              child: Transform.translate(
+                offset: Offset(0, -0.05 * uiUnit * px),
+                child: UiText(
+                  label,
+                  style: UiStyles.buttonLabel.copyWith(
+                    color: locked
+                        ? _lockedLabel
+                        : selected
+                        ? const Color(0xFFFFFFFF)
+                        : _deselected,
+                  ),
+                  width: math.min(5.25 * uiUnit, w - 0.6 * uiUnit),
+                  maxLines: 1,
                 ),
-                width: math.min(5.25 * uiUnit, w - 0.6 * uiUnit),
-                maxLines: 1,
               ),
             ),
           ),

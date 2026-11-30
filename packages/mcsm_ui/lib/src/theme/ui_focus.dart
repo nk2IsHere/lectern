@@ -2,6 +2,8 @@
 // Flutter's shortcuts, the mouse by hover and click and a pad through
 // [UiPadNavigator]. A control is selected when it has the focus, as S2's
 // cursor selects the button under it.
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -19,8 +21,15 @@ class UiBackIntent extends Intent {
   const UiBackIntent();
 }
 
+/// The previous (-1) or next (+1) tab, by Q and E, Page Up and Page Down or
+/// a pad's shoulder buttons.
+class UiTabIntent extends Intent {
+  const UiTabIntent(this.step);
+  final int step;
+}
+
 /// The keys of the kit's screens. The arrows and W, A, S, D move, Enter and
-/// Space press, Escape and Backspace go back.
+/// Space press, Escape and Backspace go back, Q and E switch tabs.
 const uiShortcuts = <ShortcutActivator, Intent>{
   SingleActivator(LogicalKeyboardKey.arrowUp): DirectionalFocusIntent(
     TraversalDirection.up,
@@ -43,6 +52,10 @@ const uiShortcuts = <ShortcutActivator, Intent>{
   SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
   SingleActivator(LogicalKeyboardKey.escape): UiBackIntent(),
   SingleActivator(LogicalKeyboardKey.backspace): UiBackIntent(),
+  SingleActivator(LogicalKeyboardKey.keyQ): UiTabIntent(-1),
+  SingleActivator(LogicalKeyboardKey.keyE): UiTabIntent(1),
+  SingleActivator(LogicalKeyboardKey.pageUp): UiTabIntent(-1),
+  SingleActivator(LogicalKeyboardKey.pageDown): UiTabIntent(1),
 };
 
 /// A screen's input root with the kit's shortcuts. [onBack] runs on
@@ -93,9 +106,14 @@ class UiPadButtons {
     this.right = false,
     this.accept = false,
     this.back = false,
+    this.tabLeft = false,
+    this.tabRight = false,
   });
 
   final bool up, down, left, right, accept, back;
+
+  /// The shoulder buttons, which switch tabs.
+  final bool tabLeft, tabRight;
 }
 
 /// Turns a pad's buttons into the screens' intents on the focused control.
@@ -147,6 +165,8 @@ class UiPadNavigator {
     if (fire) _direction(dir);
     if (b.accept && !_last.accept) _invoke(const ActivateIntent());
     if (b.back && !_last.back) _invoke(const UiBackIntent());
+    if (b.tabLeft && !_last.tabLeft) _invoke(const UiTabIntent(-1));
+    if (b.tabRight && !_last.tabRight) _invoke(const UiTabIntent(1));
     _last = b;
   }
 
@@ -168,16 +188,19 @@ class UiPadNavigator {
   }
 }
 
-/// A focusable control. The builder gets whether it has the focus. The
-/// mouse over it takes the focus, a click or [ActivateIntent] calls
-/// [onPressed] and [UiAdjustIntent] calls [onAdjust]. Moving the focus here
+/// A focusable control. The builder gets whether it has the focus, and
+/// [stateBuilder] in its place also whether it is held down by the mouse or
+/// was pressed by a key a moment ago. The mouse over it takes the focus, a
+/// click or [ActivateIntent] calls [onPressed] and [UiAdjustIntent] calls
+/// [onAdjust]. Moving the focus here
 /// plays the select sound. A control that is not [enabled] takes no focus,
 /// neither by the keys nor by the mouse. A click on it plays the locked
 /// sound.
 class UiControl extends StatefulWidget {
   const UiControl({
     super.key,
-    required this.builder,
+    this.builder,
+    this.stateBuilder,
     this.onPressed,
     this.onAdjust,
     this.autofocus = false,
@@ -191,7 +214,9 @@ class UiControl extends StatefulWidget {
   /// control makes its own when null.
   final FocusNode? focusNode;
 
-  final Widget Function(BuildContext context, bool selected) builder;
+  final Widget Function(BuildContext context, bool selected)? builder;
+  final Widget Function(BuildContext context, bool selected, bool pressed)?
+  stateBuilder;
   final VoidCallback? onPressed;
 
   /// Called when the control takes the focus.
@@ -208,6 +233,8 @@ class _UiControlState extends State<UiControl> {
   late final _own = widget.focusNode == null ? FocusNode() : null;
   FocusNode get _node => widget.focusNode ?? _own!;
   bool _selected = false;
+  bool _down = false;
+  Timer? _flash;
 
   @override
   void initState() {
@@ -227,8 +254,20 @@ class _UiControlState extends State<UiControl> {
 
   @override
   void dispose() {
+    _flash?.cancel();
     _own?.dispose();
     super.dispose();
+  }
+
+  void _setDown(bool down) {
+    if (_down != down && mounted) setState(() => _down = down);
+  }
+
+  /// Shows the pressed look for a moment after a key's press.
+  void _flashDown() {
+    _setDown(true);
+    _flash?.cancel();
+    _flash = Timer(const Duration(milliseconds: 110), () => _setDown(false));
   }
 
   void _press() {
@@ -256,6 +295,7 @@ class _UiControlState extends State<UiControl> {
     actions: {
       ActivateIntent: CallbackAction<ActivateIntent>(
         onInvoke: (_) {
+          if (widget.enabled) _flashDown();
           _press();
           return null;
         },
@@ -270,8 +310,13 @@ class _UiControlState extends State<UiControl> {
     },
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _setDown(widget.enabled),
+      onTapCancel: () => _setDown(false),
+      onTapUp: (_) => _setDown(false),
       onTap: _press,
-      child: widget.builder(context, _selected),
+      child:
+          widget.stateBuilder?.call(context, _selected, _down) ??
+          widget.builder!(context, _selected),
     ),
   );
 }

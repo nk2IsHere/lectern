@@ -41,7 +41,7 @@ Future<void> shoot(
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
-  final key = GlobalKey();
+  final key = _last = GlobalKey();
   await tester.pumpWidget(
     WidgetsApp(
       color: const Color(0xFF000000),
@@ -53,6 +53,15 @@ Future<void> shoot(
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 50));
+  await shootAgain(tester, name);
+}
+
+GlobalKey? _last;
+
+/// Writes the frame of the last [shoot] as it shows now, as [shoot] does.
+Future<void> shootAgain(WidgetTester tester, String name) async {
+  final key = _last!;
+  await tester.pump(const Duration(milliseconds: 300));
   final out = Platform.environment['MCSM_UI_SHOTS'];
   if (out == null || out.isEmpty) return;
   await tester.runAsync(() async {

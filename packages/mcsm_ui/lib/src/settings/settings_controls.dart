@@ -1,0 +1,491 @@
+// The value controls of the settings rows in S2's and Minecraft's look: a
+// pixel checkbox, segments and a dropdown on S2's stone list button, S2's
+// slider bar and handle, the pixel chevron of S2's list toggle and the
+// glyphs of keys and pad buttons.
+import 'dart:math' as math;
+
+import 'package:flutter/widgets.dart';
+
+import '../theme/ui_skin.dart';
+import '../theme/ui_text.dart';
+import '../theme/ui_theme.dart';
+import '../widgets/list_items.dart';
+
+/// The states of S2's list button texture that the controls draw: the
+/// stone, the selection's blue fill with its yellow frame, the dark fill and
+/// the dark fill with the yellow frame.
+abstract final class UiStone {
+  static const normal = 0, selected = 1, dark = 2, darkFramed = 3;
+}
+
+/// A stone surface of S2's list button texture in [state] filling its box,
+/// with [child] over it. A texel of the texture's border is a reference
+/// pixel at any size, as on the shipped 90 pixel high button.
+class UiStoneBox extends StatelessWidget {
+  const UiStoneBox({super.key, this.state = UiStone.normal, this.child});
+
+  final int state;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) =>
+      UiSliceBox(_stone, state: state, child: child);
+
+  static const _stone = UiSlice(
+    'ui_listButton_background',
+    Rect.fromLTRB(0, 0.0372, 1, 0.213),
+    border: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    stateStep: Offset(0, 0.25),
+    texelPx: 1,
+  );
+}
+
+/// S2's list toggle arrow, a pixel chevron, turned [quarterTurns] from
+/// pointing up, [size] reference pixels across.
+class UiChevron extends StatelessWidget {
+  const UiChevron({
+    super.key,
+    this.quarterTurns = 0,
+    this.size = 28,
+    this.opacity = 1,
+  });
+
+  final int quarterTurns;
+  final double size, opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    // The arrow's opaque texels, 44 by 24 of 64 by 64.
+    return RotatedBox(
+      quarterTurns: quarterTurns,
+      child: SizedBox(
+        width: size * px,
+        height: size * 24 / 44 * px,
+        child: UiImage(
+          'ui_listToggle_arrow',
+          region: const Rect.fromLTRB(10 / 64, 20 / 64, 54 / 64, 44 / 64),
+          nearest: true,
+          opacity: opacity,
+        ),
+      ),
+    );
+  }
+}
+
+/// A key of the keyboard as a small stone key with its [label].
+class UiKeyCap extends StatelessWidget {
+  const UiKeyCap(this.label, {super.key, this.height = 48});
+
+  final String label;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(minWidth: height * px),
+      child: SizedBox(
+        height: height * px,
+        child: UiStoneBox(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 8 * px),
+            child: Center(
+              widthFactor: 1,
+              child: UiText(
+                label,
+                style: UiStyles.rowLabel.copyWith(glyphScale: 0.85),
+                maxLines: 1,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A season texture of a glyph, [size] reference pixels square.
+class UiGlyph extends StatelessWidget {
+  const UiGlyph(this.texture, {super.key, this.size = 40, this.region});
+
+  final String texture;
+  final double size;
+  final Rect? region;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    return SizedBox.square(
+      dimension: size * px,
+      child: UiImage(texture, region: region),
+    );
+  }
+}
+
+/// Minecraft's pixel checkbox, a dark box with a 4 pixel frame and a green
+/// check when [value]. [framed] draws the frame in the selection's yellow.
+class UiCheckBox extends StatelessWidget {
+  const UiCheckBox({
+    super.key,
+    required this.value,
+    this.framed = false,
+    this.enabled = true,
+    this.size = 44,
+  });
+
+  final bool value, framed, enabled;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    return SizedBox.square(
+      dimension: size * px,
+      child: CustomPaint(painter: _CheckPainter(value, framed, enabled)),
+    );
+  }
+}
+
+class _CheckPainter extends CustomPainter {
+  _CheckPainter(this.value, this.framed, this.enabled);
+
+  final bool value, framed, enabled;
+
+  /// The check on a grid of 11 by 11 cells, the box's frame the outer cell.
+  static const _check = [
+    '...........',
+    '...........',
+    '........##.',
+    '.......##..',
+    '......##...',
+    '.##..##....',
+    '..####.....',
+    '...##......',
+    '...........',
+    '...........',
+    '...........',
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.width / 11;
+    final frame = framed
+        ? const Color(0xFFFFFF88)
+        : enabled
+        ? const Color(0xFF8B8B8B)
+        : const Color(0xFF4A4A4A);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF000000),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(c * 0.5, c * 0.5, size.width - c, size.height - c),
+      Paint()..color = frame,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(c, c, size.width - 2 * c, size.height - 2 * c),
+      Paint()..color = const Color(0xFF1B1B1B),
+    );
+    if (!value) return;
+    final green = Paint()
+      ..color = enabled ? const Color(0xFF5CD43C) : const Color(0xFF4F6F47);
+    final shade = Paint()..color = const Color(0xFF1F4F12);
+    for (var y = 0; y < 11; y++) {
+      for (var x = 0; x < 11; x++) {
+        if (_check[y][x] != '#') continue;
+        canvas
+          ..drawRect(Rect.fromLTWH((x + 0.35) * c, (y + 0.35) * c, c, c), shade)
+          ..drawRect(Rect.fromLTWH(x * c, y * c, c, c), green);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CheckPainter old) =>
+      old.value != value || old.framed != framed || old.enabled != enabled;
+}
+
+/// A row of stone segments over [values], [index] the one set: the set
+/// segment dark with the yellow frame, the one under the mouse in the
+/// selection's blue. A tap on a segment sets it.
+class UiSegments extends StatefulWidget {
+  const UiSegments({
+    super.key,
+    required this.values,
+    required this.index,
+    required this.onTap,
+    this.enabled = true,
+    this.width = 420,
+    this.height = 52,
+  });
+
+  final List<String> values;
+  final int index;
+  final ValueChanged<int>? onTap;
+  final bool enabled;
+  final double width, height;
+
+  @override
+  State<UiSegments> createState() => _UiSegmentsState();
+}
+
+class _UiSegmentsState extends State<UiSegments> {
+  int _over = -1, _down = -1;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    final n = math.max(1, widget.values.length);
+    const gap = 8.0;
+    final w = (widget.width - gap * (n - 1)) / n;
+    return SizedBox(
+      width: widget.width * px,
+      height: widget.height * px,
+      child: Row(
+        children: [
+          for (final (i, v) in widget.values.indexed) ...[
+            if (i > 0) SizedBox(width: gap * px),
+            MouseRegion(
+              onEnter: (_) => setState(() => _over = i),
+              onExit: (_) => setState(() => _over = -1),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (_) => setState(() => _down = i),
+                onTapCancel: () => setState(() => _down = -1),
+                onTapUp: (_) => setState(() => _down = -1),
+                onTap: widget.enabled && widget.onTap != null
+                    ? () => widget.onTap!(i)
+                    : null,
+                child: SizedBox(
+                  width: w * px,
+                  height: widget.height * px,
+                  child: UiPressedLook(
+                    pressed: _down == i,
+                    child: UiStoneBox(
+                      state: !widget.enabled
+                          ? (i == widget.index
+                                ? UiStone.darkFramed
+                                : UiStone.dark)
+                          : i == widget.index
+                          ? UiStone.darkFramed
+                          : _over == i
+                          ? UiStone.selected
+                          : UiStone.normal,
+                      child: Center(
+                        child: UiText(
+                          v,
+                          style: UiStyles.rowLabel.copyWith(
+                            glyphScale: 0.85,
+                            color: _valueColour(
+                              set: i == widget.index,
+                              enabled: widget.enabled,
+                            ),
+                          ),
+                          width: w - 12,
+                          maxLines: 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+Color _valueColour({required bool set, required bool enabled}) => !enabled
+    ? const Color(0xFF777777)
+    : set
+    ? const Color(0xFFFFFF88)
+    : const Color(0xFFCCCCCC);
+
+/// A stone dropdown showing [value] with a chevron at its right; it is
+/// open while [open].
+class UiDropdownBox extends StatelessWidget {
+  const UiDropdownBox({
+    super.key,
+    required this.value,
+    this.open = false,
+    this.hover = false,
+    this.enabled = true,
+    this.width = 420,
+    this.height = 52,
+  });
+
+  final String value;
+  final bool open, hover, enabled;
+  final double width, height;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    return SizedBox(
+      width: width * px,
+      height: height * px,
+      child: UiStoneBox(
+        state: !enabled
+            ? UiStone.dark
+            : hover || open
+            ? UiStone.selected
+            : UiStone.normal,
+        child: Row(
+          children: [
+            SizedBox(width: 18 * px),
+            Expanded(
+              child: UiText(
+                value,
+                style: UiStyles.rowLabel.copyWith(
+                  glyphScale: 0.85,
+                  color: enabled
+                      ? const Color(0xFFFFFFFF)
+                      : const Color(0xFF777777),
+                ),
+                align: UiAlign.left,
+                width: width - 80,
+                maxLines: 1,
+              ),
+            ),
+            UiChevron(quarterTurns: open ? 0 : 2, opacity: enabled ? 1 : 0.4),
+            SizedBox(width: 16 * px),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// S2's slider bar with its fill and handle at [value] from 0 to 1, [width]
+/// reference pixels long. A tap or a drag along it calls [onSet] with the
+/// value under the pointer.
+class UiSliderBar extends StatelessWidget {
+  const UiSliderBar({
+    super.key,
+    required this.value,
+    required this.onSet,
+    this.selected = false,
+    this.enabled = true,
+    this.width = 340,
+  });
+
+  final double value;
+  final ValueChanged<double>? onSet;
+  final bool selected, enabled;
+  final double width;
+
+  static const height = 40.0, handle = 44.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    final v = value.clamp(0.0, 1.0);
+    final run = width - handle;
+    double at(double x) => ((x / px - handle / 2) / run).clamp(0.0, 1.0);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: !enabled || onSet == null
+          ? null
+          : (d) => onSet!(at(d.localPosition.dx)),
+      onHorizontalDragUpdate: !enabled || onSet == null
+          ? null
+          : (d) => onSet!(at(d.localPosition.dx)),
+      child: SizedBox(
+        width: width * px,
+        height: handle * px,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: (handle - height) / 2 * px,
+              height: height * px,
+              child: UiSliceBox(
+                UiSkin.sliderBar,
+                opacity: enabled ? 0.95 : 0.5,
+              ),
+            ),
+            Positioned(
+              left: 5 * px,
+              top: (handle - height) / 2 * px + 5 * px,
+              height: (height - 10) * px,
+              width: (handle / 2 + run * v) * px,
+              child: ColoredBox(
+                color: enabled
+                    ? const Color(0xC06E6EDC)
+                    : const Color(0x80555555),
+              ),
+            ),
+            Positioned(
+              left: run * v * px,
+              top: 0,
+              width: handle * px,
+              height: handle * px,
+              child: UiImage(
+                selected
+                    ? 'ui_listSlider_handleSelected'
+                    : 'ui_listSlider_handle',
+                nearest: true,
+                opacity: enabled ? 1 : 0.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A stone button with [label], in the selection's look while [hover] and
+/// pressed in while [pressed].
+class UiStoneButton extends StatelessWidget {
+  const UiStoneButton({
+    super.key,
+    required this.label,
+    this.hover = false,
+    this.pressed = false,
+    this.enabled = true,
+    this.width = 300,
+    this.height = 52,
+  });
+
+  final String label;
+  final bool hover, pressed, enabled;
+  final double width, height;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    return SizedBox(
+      width: width * px,
+      height: height * px,
+      child: UiPressedLook(
+        pressed: pressed,
+        child: UiStoneBox(
+          state: !enabled
+              ? UiStone.dark
+              : hover
+              ? UiStone.selected
+              : UiStone.normal,
+          child: Center(
+            child: UiText(
+              label,
+              style: UiStyles.rowLabel.copyWith(
+                glyphScale: 0.85,
+                color: enabled
+                    ? const Color(0xFFFFFFFF)
+                    : const Color(0xFF777777),
+              ),
+              width: width - 20,
+              maxLines: 1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

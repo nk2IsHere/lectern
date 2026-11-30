@@ -16,6 +16,7 @@ import 'package:mcsm_player/src/app/menu/game_menu.dart';
 import 'package:mcsm_player/src/app/menu/menu_kit.dart';
 import 'package:mcsm_player/src/app/menu/menu_pages.dart';
 import 'package:mcsm_player/src/app/menu/menu_service.dart';
+import 'package:mcsm_player/src/app/menu/settings_tabs.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_ui/prismarine_ui.dart' show UiReplica;
 
@@ -189,20 +190,39 @@ void main() {
     expect(start['choices'], 'save');
     await key0(LogicalKeyboardKey.escape);
     await key0(LogicalKeyboardKey.escape);
-    for (final p in [
-      'episode:ep201',
-      'saves',
-      'settings',
-      'settings:audio',
-      'settings:controls',
-      'settings:graphics',
-      'settings:diagram',
-      'choices',
-    ]) {
+    for (final p in ['episode:ep201', 'saves', 'settings:diagram', 'choices']) {
       state.open(p);
       await tester.pump();
       await shot('menu_${p.replaceAll(':', '_')}');
     }
+    // The settings: each tab, its rows moved over by the keys, a value
+    // changed by a key and the tabs switched by E.
+    final under = state.pages.last;
+    state.open('settings');
+    await tester.pump();
+    for (final id in settingsTabIds) {
+      expect(state.settingsTab, settingsTabIds.indexOf(id));
+      await shot('menu_settings_$id');
+      await key0(LogicalKeyboardKey.arrowDown);
+      await shot('menu_settings_${id}_down');
+      await key0(LogicalKeyboardKey.keyE);
+    }
+    expect(state.settingsTab, 0);
+    state.setSettingsTab(settingsTabIds.indexOf('display'));
+    await tester.pump(const Duration(milliseconds: 300));
+    final size = (state.pref('Subtitle Size') as num?)?.toDouble() ?? 0;
+    final subtitles = state.pref('Enable Subtitles') != false;
+    if (!subtitles) {
+      await key0(LogicalKeyboardKey.enter);
+    }
+    await key0(LogicalKeyboardKey.arrowDown);
+    await key0(LogicalKeyboardKey.arrowRight);
+    expect(state.pref('Subtitle Size'), size >= 0.75 ? size : size + 0.5);
+    await key0(LogicalKeyboardKey.arrowUp);
+    await key0(LogicalKeyboardKey.enter);
+    expect(state.pref('Enable Subtitles'), false);
+    await key0(LogicalKeyboardKey.escape);
+    expect(state.pages.last, under);
     expect(tester.takeException(), isNull);
   }, skip: !ready);
 }

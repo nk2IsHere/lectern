@@ -130,6 +130,9 @@ abstract final class UiSkin {
     'ui_legend_faceButtonUp',
     'ui_listButton_lock',
     'ui_fill',
+    'ui_stats_tabBackground',
+    'ui_carouselTab_shoulderButtonLeft',
+    'ui_carouselTab_shoulderButtonRight',
     dirt,
     grass,
   ];
