@@ -30,14 +30,27 @@ final class PlayAssets {
 
   final _meshes = <String, UiMesh?>{};
   final _images = <String, ui.Image?>{};
-  final _pendingMeshes = <String>{}, _pendingImages = <String>{};
+  final _pendingImages = <String>{};
 
   /// The mesh [name] (its stem; `.d3dmesh` or `.glb` allowed).
   UiMesh? mesh(String name) {
     final stem = stemOf(name);
     if (_meshes.containsKey(stem)) return _meshes[stem];
-    if (_pendingMeshes.add(stem)) unawaited(_readMesh(stem));
-    return null;
+    // A prompt shows for a few frames only (S1's curved QTE arrow): the
+    // mesh is read at once and its textures start to load with it.
+    _readMeshNow(stem);
+    return _meshes[stem];
+  }
+
+  // alloc-cold: a mesh's first use
+  void _readMeshNow(String stem) {
+    final f = _find('meshes/$stem.glb') ?? _find('rigs/$stem.glb');
+    final m = _meshes[stem] = f == null
+        ? null
+        : UiMesh.parse(f.readAsBytesSync());
+    for (final p in m?.parts ?? const <UiMeshPart>[]) {
+      if (p.texture case final t?) image(t);
+    }
   }
 
   /// Whether the mesh [name] was looked for and none of the roots holds it.
@@ -93,13 +106,6 @@ final class PlayAssets {
     return null;
   }
 
-  Future<void> _readMesh(String stem) async {
-    // A skinned mesh of S1 (the QTE's curved arrow) is in rigs/.
-    final f = _find('meshes/$stem.glb') ?? _find('rigs/$stem.glb');
-    _meshes[stem] = f == null ? null : UiMesh.parse(await f.readAsBytes());
-    changed.value++;
-  }
-
   Future<void> _readImage(String stem) async {
     final f = _find('textures/$stem.png');
     ui.Image? image;
@@ -124,7 +130,7 @@ final class PlayAssets {
   }) async {
     for (final m in meshes) {
       final stem = stemOf(m);
-      if (!_meshes.containsKey(stem)) await _readMesh(stem);
+      if (!_meshes.containsKey(stem)) _readMeshNow(stem);
       for (final p in _meshes[stem]?.parts ?? const <UiMeshPart>[]) {
         final t = p.texture;
         if (t != null && !_images.containsKey(t)) await _readImage(t);
