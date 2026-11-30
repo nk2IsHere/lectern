@@ -9,7 +9,6 @@ extension GameSessionSaveCreator on GameSession {
   /// script state (docs/formats/s2/new-game.md): Start Now with the
   /// season's Player Choice, then Episode Select's `Start <n>`, whose
   /// skipped-episode case copies `generatedLog<nnn>A/B` into the slot.
-  ///
   /// [choices] is `[<nn>|startnow|save][A|B]`: `<nn>` copies
   /// `exampleGameSave<nn>.estore` (the creator's questions' outcome), else
   /// Start Now's save; `A` or `B` sets the Generated Choices ID, else
