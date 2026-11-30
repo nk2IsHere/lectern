@@ -4,8 +4,10 @@
 // example and description, as docs/superpowers/specs' menus' layout design
 // lays it out after Control's options. The surfaces are S2's: its stone
 // button, its selection's blue fill and yellow frame, its fonts and sounds.
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/ui_focus.dart';
@@ -59,6 +61,14 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
       _scrolls.putIfAbsent(_tab?.id ?? '', ScrollController.new);
   String? _focus;
   String? _open;
+
+  /// The focused slot of each binding row, the slot that waits for its new
+  /// input, the panel's note of the last binding and the row it moved.
+  final _slots = <String, int>{};
+  ({String row, int slot})? _capture;
+  ({String row, UiBindResult result})? _note;
+  String? _flash;
+  Timer? _captureEnd, _flashEnd;
 
   /// Bumped when a list's size changes, for the scrollbar and the fades.
   final _metrics = ValueNotifier(0);
@@ -122,6 +132,9 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
 
   @override
   void dispose() {
+    _captureEnd?.cancel();
+    _flashEnd?.cancel();
+    if (_capture != null) UiPadNavigator.capture = null;
     for (final c in _scrolls.values) {
       c.dispose();
     }
@@ -149,7 +162,94 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
     widget.page.onTab(to < 0 ? to + n : to);
   }
 
+  UiSettingBinding? _binding(String id) =>
+      switch (_tab?.rows.where((r) => r.id == id).firstOrNull) {
+        final UiSettingBinding b => b,
+        _ => null,
+      };
+
+  /// Waits for the new input of [row]'s [slot], the next key or mouse
+  /// button or a pad's button for a pad row. Escape and a few seconds
+  /// without input cancel.
+  void _startCapture(String row, int slot) {
+    final b = _binding(row);
+    if (b == null || !b.enabled) return;
+    setState(() {
+      _slots[row] = slot;
+      _capture = (row: row, slot: slot);
+      _note = null;
+    });
+    UiPadNavigator.capture = (code) =>
+        b.pad ? _bind(UiInput.pad(code)) : _cancelCapture();
+    _captureEnd?.cancel();
+    _captureEnd = Timer(const Duration(seconds: 8), _cancelCapture);
+  }
+
+  void _endCapture() {
+    _captureEnd?.cancel();
+    UiPadNavigator.capture = null;
+  }
+
+  void _cancelCapture() {
+    if (_capture == null || !mounted) return;
+    _endCapture();
+    UiTheme.of(context).sounds.play(UiSound.back);
+    setState(() => _capture = null);
+  }
+
+  /// Binds [input] to the slot that waits, or clears the focused slot of
+  /// the focused row for a null [input].
+  void _bind(UiInput? input) {
+    final at =
+        _capture ??
+        (_focus == null ? null : (row: _focus!, slot: _slots[_focus] ?? 0));
+    if (at == null || !mounted) return;
+    final b = _binding(at.row);
+    _endCapture();
+    if (b == null) return setState(() => _capture = null);
+    final r = b.onBind(at.slot, input);
+    UiTheme.of(
+      context,
+    ).sounds.play(r == null || r.refused ? UiSound.locked : UiSound.press);
+    setState(() {
+      _capture = null;
+      _note = r == null ? null : (row: at.row, result: r);
+      _flash = r?.moved;
+    });
+    _flashEnd?.cancel();
+    if (r?.moved != null) {
+      _flashEnd = Timer(const Duration(milliseconds: 900), () {
+        if (mounted) setState(() => _flash = null);
+      });
+    }
+  }
+
+  /// Takes the keys while a slot waits. Escape cancels and any other key is
+  /// the new input. Delete clears the focused slot of a binding row.
+  KeyEventResult _captureKey(FocusNode _, KeyEvent e) {
+    if (_capture case final c?) {
+      if (e is! KeyDownEvent) return KeyEventResult.handled;
+      if (e.logicalKey == LogicalKeyboardKey.escape) {
+        _cancelCapture();
+      } else if (_binding(c.row)?.pad ?? false) {
+        UiTheme.of(context).sounds.play(UiSound.locked);
+      } else {
+        _bind(UiInput.key(e.logicalKey.keyId));
+      }
+      return KeyEventResult.handled;
+    }
+    if (e is KeyDownEvent &&
+        e.logicalKey == LogicalKeyboardKey.delete &&
+        _focus != null &&
+        _binding(_focus!) != null) {
+      _bind(null);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   void _back() {
+    if (_capture != null) return _cancelCapture();
     if (_open != null) {
       setState(() => _open = null);
       return;
@@ -162,8 +262,12 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
     final p = _scroll.positions.lastOrNull;
     if (p == null) return;
     final room = p.viewportDimension;
-    final top = i * UiSettingsLayout.rowPitch * px;
-    final bottom = top + UiSettingsLayout.rowPitch * px;
+    // A row past the first or the last keeps a row's room to the list's
+    // edge, which fades while rows are hidden past it.
+    final rows = _tab?.rows.length ?? 0;
+    final pitch = UiSettingsLayout.rowPitch * px;
+    final top = i * pitch - (i > 0 ? pitch : 0);
+    final bottom = (i + 1) * pitch + (i < rows - 1 ? pitch : 0);
     final at = p.pixels;
     final to = top < at
         ? top
@@ -186,119 +290,147 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
     final rows = tab?.rows ?? const <UiSetting>[];
     final focused = rows.where((r) => r.id == _focus).firstOrNull;
     const l = UiSettingsLayout.left;
+    final capture = _capture;
     return UiInputScope(
       onBack: _back,
-      child: Actions(
-        actions: {
-          UiTabIntent: CallbackAction<UiTabIntent>(
-            onInvoke: (i) {
-              _step(i.step);
-              return null;
-            },
-          ),
-        },
-        child: Stack(
-          children: [
-            // A tab without rows keeps the keys on the screen.
-            if (!page.external && !rows.any((r) => r.enabled))
-              Focus(
-                focusNode: _empty,
-                autofocus: true,
-                child: const SizedBox.shrink(),
-              ),
-            UiAt(
-              left: l,
-              top: UiSettingsLayout.crumbTop,
-              child: UiBreadcrumb(
-                page.path,
-                external: page.external,
-                padGlyphs: page.padGlyphs,
-                onBack: () {
-                  UiTheme.of(context).sounds.play(UiSound.back);
-                  page.onBack();
-                },
-              ),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: _captureKey,
+        child: Actions(
+          actions: {
+            UiTabIntent: CallbackAction<UiTabIntent>(
+              onInvoke: (i) {
+                _step(i.step);
+                return null;
+              },
             ),
-            UiAt(
-              left: UiSettingsLayout.tabsLeft,
-              top: UiSettingsLayout.tabsTop,
-              child: UiTabBar(
-                labels: [for (final t in page.tabs) t.label],
-                index: page.tab,
-                padGlyphs: page.padGlyphs,
-                onTab: (i) {
-                  if (i == page.tab) return;
-                  UiTheme.of(context).sounds.play(UiSound.select);
-                  page.onTab(i);
-                },
-                onStep: _step,
-              ),
-            ),
-            Positioned(
-              left: l * px,
-              top: UiSettingsLayout.listTop * px,
-              width: UiSettingsLayout.listWidth * px,
-              height:
-                  (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) * px,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 160),
-                layoutBuilder: (current, previous) => Stack(
-                  alignment: Alignment.topLeft,
-                  children: [...previous, ?current],
+          },
+          child: Stack(
+            children: [
+              // A tab without rows keeps the keys on the screen.
+              if (!page.external && !rows.any((r) => r.enabled))
+                Focus(
+                  focusNode: _empty,
+                  autofocus: true,
+                  child: const SizedBox.shrink(),
                 ),
-                transitionBuilder: (child, a) {
-                  final current = child.key == ValueKey(tab?.id);
-                  if (page.external) {
-                    return FadeTransition(opacity: a, child: child);
-                  }
-                  final slide = Tween(
-                    begin: Offset(0.04 * _direction, 0),
-                    end: Offset.zero,
-                  ).animate(CurvedAnimation(parent: a, curve: Curves.easeOut));
-                  final shown = FadeTransition(
-                    opacity: a,
-                    child: current
-                        ? SlideTransition(position: slide, child: child)
-                        : child,
-                  );
-                  return current
-                      ? shown
-                      : IgnorePointer(child: ExcludeFocus(child: shown));
-                },
-                child: KeyedSubtree(
-                  key: ValueKey(tab?.id),
-                  child: _list(rows, px),
+              UiAt(
+                left: l,
+                top: UiSettingsLayout.crumbTop,
+                child: UiBreadcrumb(
+                  page.path,
+                  external: page.external,
+                  padGlyphs: page.padGlyphs,
+                  onBack: () {
+                    UiTheme.of(context).sounds.play(UiSound.back);
+                    page.onBack();
+                  },
                 ),
               ),
-            ),
-            Positioned(
-              left: UiSettingsLayout.scrollbarLeft * px,
-              top: UiSettingsLayout.listTop * px,
-              width: UiSettingsLayout.scrollbarWidth * px,
-              height:
-                  (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) * px,
-              child: UiScrollbar(_scroll, metrics: _metrics),
-            ),
-            // A page of the game's without rows, such as its controls
-            // diagram, keeps the room for its own picture.
-            if (!page.external || rows.isNotEmpty)
+              UiAt(
+                left: UiSettingsLayout.tabsLeft,
+                top: UiSettingsLayout.tabsTop,
+                child: UiTabBar(
+                  labels: [for (final t in page.tabs) t.label],
+                  index: page.tab,
+                  padGlyphs: page.padGlyphs,
+                  onTab: (i) {
+                    if (i == page.tab) return;
+                    UiTheme.of(context).sounds.play(UiSound.select);
+                    page.onTab(i);
+                  },
+                  onStep: _step,
+                ),
+              ),
               Positioned(
-                left: UiSettingsLayout.panelLeft * px,
+                left: l * px,
                 top: UiSettingsLayout.listTop * px,
-                width:
-                    (UiSettingsLayout.panelRight - UiSettingsLayout.panelLeft) *
-                    px,
+                width: UiSettingsLayout.listWidth * px,
                 height:
                     (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) *
                     px,
-                child: IgnorePointer(
-                  child: UiSettingPanel(focused, key: const ValueKey('panel')),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 160),
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.topLeft,
+                    children: [...previous, ?current],
+                  ),
+                  transitionBuilder: (child, a) {
+                    final current = child.key == ValueKey(tab?.id);
+                    if (page.external) {
+                      return FadeTransition(opacity: a, child: child);
+                    }
+                    final slide =
+                        Tween(
+                          begin: Offset(0.04 * _direction, 0),
+                          end: Offset.zero,
+                        ).animate(
+                          CurvedAnimation(parent: a, curve: Curves.easeOut),
+                        );
+                    final shown = FadeTransition(
+                      opacity: a,
+                      child: current
+                          ? SlideTransition(position: slide, child: child)
+                          : child,
+                    );
+                    return current
+                        ? shown
+                        : IgnorePointer(child: ExcludeFocus(child: shown));
+                  },
+                  child: KeyedSubtree(
+                    key: ValueKey(tab?.id),
+                    child: _list(rows, px),
+                  ),
                 ),
               ),
-            if (rows.where((r) => r.id == _open).firstOrNull
-                case final UiSettingChoice c?)
-              ..._dropdown(c, px),
-          ],
+              Positioned(
+                left: UiSettingsLayout.scrollbarLeft * px,
+                top: UiSettingsLayout.listTop * px,
+                width: UiSettingsLayout.scrollbarWidth * px,
+                height:
+                    (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) *
+                    px,
+                child: UiScrollbar(_scroll, metrics: _metrics),
+              ),
+              // A page of the game's without rows, such as its controls
+              // diagram, keeps the room for its own picture.
+              if (!page.external || rows.isNotEmpty)
+                Positioned(
+                  left: UiSettingsLayout.panelLeft * px,
+                  top: UiSettingsLayout.listTop * px,
+                  width:
+                      (UiSettingsLayout.panelRight -
+                          UiSettingsLayout.panelLeft) *
+                      px,
+                  height:
+                      (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) *
+                      px,
+                  child: IgnorePointer(
+                    child: UiSettingPanel(
+                      focused,
+                      key: const ValueKey('panel'),
+                      capturing: capture != null && capture.row == focused?.id,
+                      note: _note?.row == focused?.id ? _note?.result : null,
+                    ),
+                  ),
+                ),
+              if (rows.where((r) => r.id == _open).firstOrNull
+                  case final UiSettingChoice c?)
+                ..._dropdown(c, px),
+              // A slot that waits takes the next mouse button, which a pad
+              // row answers by cancelling.
+              if (capture != null)
+                Positioned.fill(
+                  child: Listener(
+                    behavior: HitTestBehavior.opaque,
+                    onPointerDown: (e) => (_binding(capture.row)?.pad ?? true)
+                        ? _cancelCapture()
+                        : _bind(UiInput.mouse(e.buttons & -e.buttons)),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -351,20 +483,28 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                   ),
                   child: FocusTraversalOrder(
                     order: NumericFocusOrder(i.toDouble()),
-                    child: UiSettingRow(
-                      r,
-                      external: widget.page.external,
-                      selected: widget.page.external && r.id == _focus,
-                      key: ValueKey('${_tab?.id}/${r.id}'),
-                      autofocus: r.id == _focus,
-                      focusNode: widget.page.external ? null : _node(r.id),
-                      link: _links.putIfAbsent(r.id, LayerLink.new),
-                      open: _open == r.id,
-                      onSelected: () {
-                        _reveal(i, px);
-                        if (_focus != r.id) setState(() => _focus = r.id);
-                      },
-                      onOpen: () => setState(() => _open = r.id),
+                    child: _flashed(
+                      r.id == _flash,
+                      px,
+                      UiSettingRow(
+                        r,
+                        external: widget.page.external,
+                        selected: widget.page.external && r.id == _focus,
+                        key: ValueKey('${_tab?.id}/${r.id}'),
+                        autofocus: r.id == _focus,
+                        focusNode: widget.page.external ? null : _node(r.id),
+                        link: _links.putIfAbsent(r.id, LayerLink.new),
+                        open: _open == r.id,
+                        onSelected: () {
+                          _reveal(i, px);
+                          if (_focus != r.id) setState(() => _focus = r.id);
+                        },
+                        onOpen: () => setState(() => _open = r.id),
+                        slot: _slots[r.id] ?? 0,
+                        capturing: _capture?.row == r.id ? _capture!.slot : -1,
+                        onSlot: (i) => setState(() => _slots[r.id] = i),
+                        onCapture: (i) => _startCapture(r.id, i),
+                      ),
                     ),
                   ),
                 ),
@@ -373,6 +513,23 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
         ),
       ),
     ),
+  );
+
+  /// [row] under a yellow light that fades while [on], the answer of a
+  /// row whose binding another row's new input moved.
+  Widget _flashed(bool on, double px, Widget row) => Stack(
+    children: [
+      row,
+      Positioned.fill(
+        child: IgnorePointer(
+          child: AnimatedOpacity(
+            opacity: on ? 1 : 0,
+            duration: Duration(milliseconds: on ? 80 : 600),
+            child: const ColoredBox(color: Color(0x40FFD866)),
+          ),
+        ),
+      ),
+    ],
   );
 
   List<Widget> _dropdown(UiSettingChoice c, double px) => [
@@ -407,9 +564,20 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
 /// example, its description and the reason a disabled row takes no
 /// change. A new setting's content fades in.
 class UiSettingPanel extends StatelessWidget {
-  const UiSettingPanel(this.setting, {super.key});
+  const UiSettingPanel(
+    this.setting, {
+    super.key,
+    this.capturing = false,
+    this.note,
+  });
 
   final UiSetting? setting;
+
+  /// The setting waits for its new input.
+  final bool capturing;
+
+  /// The answer to the setting's last new input.
+  final UiBindResult? note;
 
   @override
   Widget build(BuildContext context) {
@@ -455,6 +623,31 @@ class UiSettingPanel extends StatelessWidget {
                         align: UiAlign.left,
                         width: w - 2 * pad,
                       ),
+                    if (s is UiSettingBinding) ...[
+                      SizedBox(height: 16 * px),
+                      UiText(
+                        capturing
+                            ? s.pad
+                                  ? 'Press the new button on the pad. '
+                                        'Escape cancels.'
+                                  : 'Press the new key or mouse button. '
+                                        'Escape cancels.'
+                            : note?.note ??
+                                  (s.pad
+                                      ? 'Press A or click a slot, then the '
+                                            'new button.'
+                                      : 'Press Enter or click a slot, then '
+                                            'the new key or mouse button. '
+                                            'Delete clears a slot.'),
+                        style: _description.copyWith(
+                          color: capturing || note != null
+                              ? const Color(0xFFFFD866)
+                              : const Color(0xFFAAAAAA),
+                        ),
+                        align: UiAlign.left,
+                        width: w - 2 * pad,
+                      ),
+                    ],
                     if (s.disabled case final why?) ...[
                       SizedBox(height: 16 * px),
                       UiText(

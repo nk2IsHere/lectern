@@ -14,6 +14,7 @@ import '../debug/saves.dart' show launcherData;
 import '../launch/args.dart' show InputDevice;
 import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
+import '../platform/bindings.dart' show InputBindings;
 import 'episode_pages.dart';
 import 'game_catalog.dart';
 import 'menu_pages.dart';
@@ -35,6 +36,8 @@ final class PlayerOptions {
     required this.renderPrefs,
     required this.onInputDevice,
     required this.onRenderPref,
+    required this.bindings,
+    required this.onBindings,
   });
 
   final InputDevice inputDevice;
@@ -42,6 +45,11 @@ final class PlayerOptions {
   final Map<String, String> renderPrefs;
   final void Function(InputDevice) onInputDevice;
   final void Function(String key, String? value) onRenderPref;
+
+  /// The player's remapping of the keyboard, the mouse and a pad, which
+  /// [onBindings] keeps after each change.
+  final InputBindings bindings;
+  final void Function(InputBindings) onBindings;
 }
 
 class GameMenu extends StatefulWidget {
@@ -292,6 +300,9 @@ class GameMenuState extends State<GameMenu> {
         onStep(1);
       case UiSettingSlider(:final value, :final step, :final onChanged):
         onChanged((value + step).clamp(0.0, 1.0));
+      // A binding waits for a key that an unattended run does not press.
+      case UiSettingBinding() || UiSettingHeading():
+        break;
       case null:
         throw StateError('--menu-press: the settings have no tab or row $id');
     }

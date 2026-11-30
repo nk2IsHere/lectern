@@ -251,6 +251,7 @@ extension _PlayerInput on _PlayerAppState {
   }
 
   void _pointer(PointerEvent e) {
+    if (widget.bindings case final b?) return _boundPointer(e, b);
     final sim = widget.session.sim;
     final at = _cursorAt(e);
     // Button state follows every event (held VKs too); events are posted
@@ -285,5 +286,77 @@ extension _PlayerInput on _PlayerAppState {
     for (final c in changes) {
       sim.post(PostOp(c.code, c.type, x: x, y: y, pick: true));
     }
+  }
+
+  /// [_pointer] with the buttons as the game's inputs that [b] binds to
+  /// them. A bound key's VK goes at once, a mouse button's code inside the
+  /// render area as the plain path posts it.
+  void _boundPointer(PointerEvent e, InputBindings b) {
+    final sim = widget.session.sim;
+    final at = _cursorAt(e);
+    final changes = e is PointerDownEvent || e is PointerUpEvent
+        ? _buttons.updateButtons(e.buttons)
+        : const <({UiInput input, bool down})>[];
+    final posts = <({int vk, int code, bool mouse, bool down})>[];
+    for (final c in changes) {
+      final game = b.gameInput(c.input);
+      if (game == null) continue;
+      if (postedOf(game) case final p?) {
+        posts.add((vk: p.vk, code: p.code, mouse: p.mouse, down: c.down));
+        sim.post(KeyOp(p.vk, c.down));
+        if (!p.mouse) sim.post(PostOp(p.code, c.down ? 0 : 1));
+      }
+    }
+    if (at == null) return;
+    final (x, y) = at;
+    if (e is PointerMoveEvent || e is PointerHoverEvent) {
+      sim.post(PostOp(0x310, 0, x: x, y: y));
+    }
+    if (e is PointerScrollEvent) {
+      final code = wheelCode(e.scrollDelta.dy);
+      if (code != null) sim.post(PostOp(code, 1, x: x, y: y, pick: true));
+    }
+    if (e is PointerPanZoomStartEvent || e is PointerPanZoomEndEvent) {
+      _trackpad.reset();
+    }
+    if (e is PointerPanZoomUpdateEvent) {
+      for (final code in _trackpad.update(e.localPanDelta.dy)) {
+        sim.post(PostOp(code, 1, x: x, y: y, pick: true));
+      }
+    }
+    for (final p in posts) {
+      if (p.mouse) {
+        sim.post(PostOp(p.code, p.down ? 0 : 1, x: x, y: y, pick: true));
+      }
+    }
+  }
+
+  /// Posts [e] as the game's input that [b] binds to it, a key's VK or a
+  /// mouse button's press at the game's cursor.
+  KeyEventResult _boundKey(KeyEvent e, InputBindings b) {
+    final id = e.logicalKey.keyId;
+    final game = switch (e) {
+      KeyDownEvent() => _keyInputs[id] = b.gameInput(UiInput.key(id)),
+      KeyUpEvent() => _keyInputs.remove(id),
+      _ => _keyInputs[id],
+    };
+    final p = game == null ? null : postedOf(game);
+    _trace?.note({
+      'key': e.logicalKey.keyLabel,
+      'vk': p?.vk,
+      'kind': e.runtimeType.toString(),
+    });
+    if (p == null) return KeyEventResult.ignored;
+    if (e is KeyRepeatEvent) return KeyEventResult.handled;
+    final down = e is KeyDownEvent;
+    final c = widget.session.view.cursor;
+    widget.session.sim
+      ..post(KeyOp(p.vk, down))
+      ..post(
+        p.mouse
+            ? PostOp(p.code, down ? 0 : 1, x: c.x, y: c.y, pick: true)
+            : PostOp(p.code, down ? 0 : 1),
+      );
+    return KeyEventResult.handled;
   }
 }

@@ -8,6 +8,7 @@ import '../theme/ui_sounds.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 import '../widgets/list_items.dart';
+import 'settings_binding.dart';
 import 'settings_controls.dart';
 import 'settings_data.dart';
 import 'settings_screen.dart' show UiSettingsLayout;
@@ -16,7 +17,10 @@ import 'settings_screen.dart' show UiSettingsLayout;
 /// which calls [onSelected]; left and right change its value, a press
 /// toggles, steps, opens its dropdown ([onOpen]) or presses its button. A
 /// disabled row answers each change with the locked sound. [link] places
-/// the dropdown's list under the row's box while [open].
+/// the dropdown's list under the row's box while [open]. A binding row's
+/// left and right move the focused [slot] ([onSlot]), a press or a click on
+/// a slot waits for its new input ([onCapture]) and [capturing] is the slot
+/// that waits, or -1.
 class UiSettingRow extends StatelessWidget {
   const UiSettingRow(
     this.setting, {
@@ -29,9 +33,15 @@ class UiSettingRow extends StatelessWidget {
     this.external = false,
     this.selected = false,
     this.focusNode,
+    this.slot = 0,
+    this.capturing = -1,
+    this.onSlot,
+    this.onCapture,
   });
 
   final FocusNode? focusNode;
+  final int slot, capturing;
+  final ValueChanged<int>? onSlot, onCapture;
 
   final UiSetting setting;
   final VoidCallback onSelected;
@@ -67,7 +77,14 @@ class UiSettingRow extends StatelessWidget {
       case UiSettingCycle():
         _sound(context, UiSound.select);
         s.onStep(step);
-      case UiSettingButton():
+      case UiSettingBinding():
+        final to = slot + step;
+        if (to < 0 || to >= s.slots.length) {
+          return _sound(context, UiSound.locked);
+        }
+        _sound(context, UiSound.select);
+        onSlot?.call(to);
+      case UiSettingButton() || UiSettingHeading():
         _sound(context, UiSound.locked);
     }
   }
@@ -98,12 +115,17 @@ class UiSettingRow extends StatelessWidget {
         s.onStep(1);
       case UiSettingButton():
         s.onPressed();
+      case UiSettingBinding():
+        onCapture?.call(slot);
+      case UiSettingHeading():
+        break;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final s = setting;
+    if (s is UiSettingHeading) return _heading(context);
     if (external) {
       return IgnorePointer(child: _look(context, selected, false));
     }
@@ -115,10 +137,31 @@ class UiSettingRow extends StatelessWidget {
       onAdjust: (step) => _adjust(context, step),
       pressSound: !s.enabled
           ? UiSound.locked
-          : s is UiSettingButton
+          : s is UiSettingButton || s is UiSettingBinding
           ? UiSound.press
           : UiSound.select,
       stateBuilder: _look,
+    );
+  }
+
+  Widget _heading(BuildContext context) {
+    final px = UiScale.of(context);
+    return SizedBox(
+      width: UiSettingsLayout.listWidth * px,
+      height: UiSettingsLayout.rowHeight * px,
+      child: Padding(
+        padding: EdgeInsets.only(left: UiSettingsLayout.labelLeft * px),
+        child: Align(
+          alignment: Alignment.bottomLeft,
+          child: UiText(
+            setting.label,
+            style: UiStyles.header.copyWith(color: const Color(0xFFFFD866)),
+            align: UiAlign.left,
+            width: UiSettingsLayout.listWidth,
+            maxLines: 1,
+          ),
+        ),
+      ),
     );
   }
 
@@ -164,7 +207,8 @@ class UiSettingRow extends StatelessWidget {
             child: Align(
               alignment: Alignment.centerLeft,
               child: UiPressedLook(
-                pressed: pressed && s is! UiSettingSlider,
+                pressed:
+                    pressed && s is! UiSettingSlider && s is! UiSettingBinding,
                 child: _value(context, selected),
               ),
             ),
@@ -240,6 +284,21 @@ class UiSettingRow extends StatelessWidget {
           width: w,
           onStep: (step) => _adjust(context, step),
         );
+      case UiSettingBinding():
+        return UiBindingCells(
+          s,
+          selected: selected,
+          slot: slot,
+          capturing: capturing,
+          width: w,
+          onTap: (i) {
+            if (!s.enabled) return _sound(context, UiSound.locked);
+            _sound(context, UiSound.press);
+            onCapture?.call(i);
+          },
+        );
+      case UiSettingHeading():
+        return const SizedBox.shrink();
       case UiSettingButton() when s.action.isEmpty:
         return const UiChevron(quarterTurns: 1, size: 30);
       case UiSettingButton():

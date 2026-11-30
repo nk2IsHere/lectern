@@ -1,0 +1,99 @@
+import 'package:flutter/gestures.dart' show kBackMouseButton, kPrimaryButton;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_game/mcsm_game.dart' show PadState;
+import 'package:mcsm_player/src/app/platform/bindings.dart';
+import 'package:mcsm_player/src/app/platform/input_map.dart';
+import 'package:mcsm_ui/mcsm_ui.dart' show UiInput;
+import 'package:prismarine_pad/prismarine_pad.dart' hide PadState;
+
+UiInput _k(LogicalKeyboardKey k) => UiInput.key(k.keyId);
+
+void main() {
+  test('the defaults post what the game expects for every input', () {
+    final b = InputBindings.defaults();
+    for (final k in [
+      LogicalKeyboardKey.keyW,
+      LogicalKeyboardKey.shiftRight,
+      LogicalKeyboardKey.tab,
+      LogicalKeyboardKey.f2,
+      LogicalKeyboardKey.period,
+      LogicalKeyboardKey.escape,
+    ]) {
+      expect(postedOf(b.gameInput(_k(k))!)?.vk, vkOf(k), reason: '$k');
+    }
+    expect(postedOf(b.gameInput(const UiInput.mouse(kPrimaryButton))!), (
+      vk: 1,
+      code: 0x1080,
+      mouse: true,
+    ));
+    expect(b.gameInput(const UiInput.mouse(kBackMouseButton)), isNotNull);
+    expect(postedOf(const UiInput.mouse(kBackMouseButton)), isNull);
+    expect(b.padIdentity, isTrue);
+  });
+
+  test('a new key swaps with the action that had it', () {
+    final b = InputBindings.defaults();
+    // Q for Move Forward: Q Action takes W, the forward key's old place.
+    final r = b.bindKey('forward', 0, _k(LogicalKeyboardKey.keyQ));
+    expect(r.moved, 'actionQ');
+    expect(r.note, contains('Q Action'));
+    expect(
+      b.gameInput(_k(LogicalKeyboardKey.keyQ)),
+      _k(LogicalKeyboardKey.keyW),
+    );
+    expect(
+      b.gameInput(_k(LogicalKeyboardKey.keyW)),
+      _k(LogicalKeyboardKey.keyQ),
+    );
+    // A key of no action, bound to Run.
+    b.bindKey('run', 1, _k(LogicalKeyboardKey.controlLeft));
+    expect(
+      postedOf(b.gameInput(_k(LogicalKeyboardKey.controlLeft))!)?.vk,
+      0x10,
+    );
+    // The right Shift, moved out of Run, no longer runs.
+    expect(b.gameInput(_k(LogicalKeyboardKey.shiftRight)), isNull);
+    // The side button of the mouse clicks.
+    b.bindKey('select', 1, const UiInput.mouse(kBackMouseButton));
+    expect(
+      b.gameInput(const UiInput.mouse(kBackMouseButton)),
+      const UiInput.mouse(kPrimaryButton),
+    );
+    // A cleared slot: the key does nothing.
+    b.bindKey('pause', 0, null);
+    expect(b.gameInput(_k(LogicalKeyboardKey.space)), isNull);
+    // The player's keys and a pad's buttons are refused.
+    expect(b.bindKey('menu', 1, _k(LogicalKeyboardKey.f1)).refused, isTrue);
+    expect(b.bindKey('menu', 1, const UiInput.pad(0)).refused, isTrue);
+    // Kept and read back.
+    final again = InputBindings.fromJson(b.toJson());
+    expect(again.keys, b.keys);
+  });
+
+  test('a pad binding swaps two buttons and drives the game\'s pad', () {
+    final b = InputBindings.defaults();
+    // The physical Y is the game's A; the physical A becomes its Y.
+    final r = b.bindPad('a', const UiInput.pad(3));
+    expect(r.moved, 'y');
+    expect(b.padIdentity, isFalse);
+    final y = padStateOf(const PadReading(connected: true, buttons: 1 << 3), b);
+    expect(y.pressed(PadState.buttonA), isTrue);
+    // The right trigger as the game's B: pressed past half way.
+    b.bindPad('b', const UiInput.pad(UiInput.padRightTrigger));
+    final rt = padStateOf(
+      const PadReading(connected: true, rightTrigger: 0.8),
+      b,
+    );
+    expect(rt.pressed(PadState.buttonB), isTrue);
+    expect(rt.z, padStateOf(const PadReading(connected: true)).z);
+    expect(InputBindings.fromJson(b.toJson()).pad, b.pad);
+    // A broken pad entry gives the default pad.
+    expect(
+      InputBindings.fromJson({
+        'pad': {'a': 'pad:1'},
+      }).padIdentity,
+      isTrue,
+    );
+  });
+}

@@ -41,4 +41,9 @@ class LauncherSettings {
       '$key': '$value',
   };
   set renderPrefs(Map<String, String> p) => _write('renderPrefs', p);
+
+  /// The player's remapping as `InputBindings.toJson` gives it, null when
+  /// never changed.
+  Object? get bindings => _read()['bindings'];
+  set bindings(Object? b) => _write('bindings', b);
 }

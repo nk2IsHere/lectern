@@ -27,6 +27,8 @@ import 'menu/game_catalog.dart';
 import 'menu/game_menu.dart';
 import 'menu/menu_kit.dart';
 import 'menu/playthrough.dart';
+import 'platform/bindings.dart';
+import 'platform/input_map.dart' show padButtonsOf;
 import 'realtime/realtime_mode.dart';
 import 'session/session.dart';
 
@@ -71,6 +73,7 @@ class _PlayerHostState extends State<PlayerHost> {
         back: r.pressed(PadButton.b),
         tabLeft: r.pressed(PadButton.leftShoulder),
         tabRight: r.pressed(PadButton.rightShoulder),
+        raw: padButtonsOf(r),
       ),
       const Duration(milliseconds: 16),
     );
@@ -415,7 +418,15 @@ class _PlayerHostState extends State<PlayerHost> {
       _settings.inputDevice = d;
     }),
     onRenderPref: _setRenderPref,
+    bindings: _bindings,
+    onBindings: (b) => setState(() {
+      _bindings = b;
+      _settings.bindings = b.toJson();
+    }),
   );
+
+  /// The player's remapping, kept as the launcher keeps its settings.
+  late InputBindings _bindings = InputBindings.fromJson(_settings.bindings);
 
   void _setRenderPref(String key, String? value) => setState(() {
     final p = {...widget.args.renderPrefs};
@@ -541,6 +552,10 @@ class _PlayerHostState extends State<PlayerHost> {
               keepTicking: widget.args.background,
               pads: _pads,
               inputDevice: widget.args.inputDevice,
+              // The player's remapping is for its own starts only.
+              // Scripted, captured and unattended runs keep the game's
+              // inputs.
+              bindings: widget.args.plainStart ? _bindings : null,
               gcPaced: widget.args.gcPaced,
               gcIdle: widget.args.gcIdle,
               gcCompact: widget.args.gcCompact,

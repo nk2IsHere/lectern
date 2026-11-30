@@ -1,7 +1,10 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:mcsm_game/mcsm_game.dart' show PadState;
+import 'package:mcsm_ui/mcsm_ui.dart' show UiInput, UiInputKind;
 import 'package:prismarine_pad/prismarine_pad.dart' hide PadState;
+
+import 'bindings.dart';
 
 /// A Flutter key as the Windows virtual-key code the exe posts (the engine
 /// code is the VK): letters and digits as ASCII upper case,
@@ -91,6 +94,43 @@ class ButtonTracker {
     _buttons = buttons;
     return c;
   }
+
+  /// The changes of the mouse's five buttons from the last state to
+  /// [buttons], each a [UiInput.mouse] of its Flutter mask. Keeps
+  /// [buttons].
+  List<({UiInput input, bool down})> updateButtons(int buttons) {
+    final before = _buttons;
+    _buttons = buttons;
+    return [
+      for (var mask = 1; mask <= 16; mask <<= 1)
+        if ((before & mask) != (buttons & mask))
+          (input: UiInput.mouse(mask), down: buttons & mask != 0),
+    ];
+  }
+}
+
+/// A game input as the player posts it, the VK that the host's key state
+/// holds and the input code, a mouse button's code with [mouse]. Null for
+/// an input that the game does not receive.
+({int vk, int code, bool mouse})? postedOf(UiInput game) {
+  switch (game.kind) {
+    case UiInputKind.key:
+      final k = LogicalKeyboardKey.findKeyByKeyId(game.code);
+      final vk = k == null ? null : vkOf(k);
+      return vk == null ? null : (vk: vk, code: vk, mouse: false);
+    case UiInputKind.mouse:
+      final code = switch (game.code) {
+        kPrimaryButton => 0x1080,
+        kSecondaryButton => 0x1081,
+        kMiddleMouseButton => 0x302,
+        _ => null,
+      };
+      return code == null
+          ? null
+          : (vk: vkOfButton(code), code: code, mouse: true);
+    case UiInputKind.pad:
+      return null;
+  }
 }
 
 /// The VK a button code stands for (see formats/telltale/engine-api/input.md,
@@ -151,23 +191,59 @@ double frameDt(double wall) => wall > 5 ? 0 : (wall > 0.1 ? 0.1 : wall);
 /// buttons are in that order already. The pad always counts as an Xbox pad
 /// (`IsJoystickXbox`): the PC game ships only Xbox button art, and the
 /// other path ("Button - Texture Other") has none.
-PadState padStateOf(PadReading r) => PadState.of(
-  buttons: r.buttons & 0x3ff,
-  up: r.pressed(PadButton.dpadUp),
-  down: r.pressed(PadButton.dpadDown),
-  left: r.pressed(PadButton.dpadLeft),
-  right: r.pressed(PadButton.dpadRight),
-  leftStick: r.leftStick,
-  rightStick: r.rightStick,
-  lt: r.leftTrigger,
-  rt: r.rightTrigger,
-);
+/// With [bindings] that move a button, each of the game's buttons and
+/// triggers is the physical one bound to it. A trigger bound to a button
+/// is full while pressed, a button bound to a trigger is pressed past half
+/// way.
+PadState padStateOf(PadReading r, [InputBindings? bindings]) {
+  if (bindings == null || bindings.padIdentity) {
+    return PadState.of(
+      buttons: r.buttons & 0x3ff,
+      up: r.pressed(PadButton.dpadUp),
+      down: r.pressed(PadButton.dpadDown),
+      left: r.pressed(PadButton.dpadLeft),
+      right: r.pressed(PadButton.dpadRight),
+      leftStick: r.leftStick,
+      rightStick: r.rightStick,
+      lt: r.leftTrigger,
+      rt: r.rightTrigger,
+    );
+  }
+  final raw = padButtonsOf(r);
+  final g = bindings.padButtons(raw);
+  double trigger(int game) => switch (bindings.pad[game]) {
+    UiInput.padLeftTrigger => r.leftTrigger,
+    UiInput.padRightTrigger => r.rightTrigger,
+    final b => (raw >> b) & 1 != 0 ? 1 : 0,
+  };
+  return PadState.of(
+    buttons: g & 0x3ff,
+    up: (g >> 10) & 1 != 0,
+    down: (g >> 11) & 1 != 0,
+    left: (g >> 12) & 1 != 0,
+    right: (g >> 13) & 1 != 0,
+    leftStick: r.leftStick,
+    rightStick: r.rightStick,
+    lt: trigger(UiInput.padLeftTrigger),
+    rt: trigger(UiInput.padRightTrigger),
+  );
+}
+
+/// The buttons of [r], bit n for the pad code n of [UiInput.pad], the
+/// triggers pressed past half way.
+int padButtonsOf(PadReading r) =>
+    (r.buttons & 0x3fff) |
+    (r.leftTrigger > 0.5 ? 1 << UiInput.padLeftTrigger : 0) |
+    (r.rightTrigger > 0.5 ? 1 << UiInput.padRightTrigger : 0);
 
 /// What the player hands the game from each frame's pad reading: a new pad
 /// state when it changed, the idle pad once when the pad went away (its
 /// held buttons let go), nothing before the first pad.
 class PadFeed {
   PadState? _last;
+
+  /// The player's pad bindings, none for the game's own buttons.
+  InputBindings? bindings;
 
   /// The pad's name when it last connected (for the log).
   String? name;
@@ -180,7 +256,7 @@ class PadFeed {
       return _last = PadState.idle;
     }
     name ??= r.name;
-    final p = padStateOf(r);
+    final p = padStateOf(r, bindings);
     if (p == _last) return null;
     return _last = p;
   }

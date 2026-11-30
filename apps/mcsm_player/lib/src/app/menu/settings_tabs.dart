@@ -9,6 +9,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../brightness.dart';
 import '../launch/args.dart' show InputKind;
+import '../platform/bindings.dart';
 import 'controls_diagram.dart';
 import 'game_menu.dart';
 import 'menu_pages.dart' show keyArt;
@@ -98,6 +99,7 @@ UiSettingsTab _controls(GameMenuState m) {
           'Shows the game\'s diagram of the controls for the input device.',
       example: (_) => controlsDiagram(m),
     ),
+    ...bindingRows(m),
   ]);
 }
 
@@ -309,3 +311,62 @@ List<UiSetting> brightnessRows(GameMenuState m) {
 
 /// The calibration screen's page of the main menu.
 const brightnessPage = 'settings:brightness';
+
+/// The remapping rows of the Controls tab. Reset to Defaults comes first,
+/// then each action of the keyboard and mouse with its two inputs and each
+/// of the game's pad buttons with the physical button bound to it. The panel's
+/// example is the overview of the focused row's device.
+List<UiSetting> bindingRows(GameMenuState m) {
+  final o = m.widget.options;
+  final b = o.bindings;
+  UiBindResult answer(UiBindResult r) {
+    if (!r.refused) o.onBindings(b);
+    return r;
+  }
+
+  final keys = <UiSettingBinding>[];
+  final pads = <UiSettingBinding>[];
+  Widget overview(List<UiSettingBinding> rows, String id) =>
+      UiBindingsOverview(rows, focus: id);
+  for (final a in keyActions) {
+    keys.add(
+      UiSettingBinding(
+        'key:${a.id}',
+        a.label,
+        slots: b.keys[a.id]!,
+        onBind: (slot, input) => answer(b.bindKey(a.id, slot, input)),
+        description: a.description,
+        example: (_) => overview(keys, 'key:${a.id}'),
+      ),
+    );
+  }
+  for (final a in padActions) {
+    pads.add(
+      UiSettingBinding(
+        'pad:${a.id}',
+        a.label,
+        slots: [UiInput.pad(b.pad[a.game.code])],
+        pad: true,
+        onBind: (_, input) => answer(b.bindPad(a.id, input)),
+        description: a.description,
+        example: (_) => overview(pads, 'pad:${a.id}'),
+      ),
+    );
+  }
+  return [
+    UiSettingButton(
+      'resetBindings',
+      'Key Bindings',
+      action: 'Reset to Defaults',
+      onPressed: () => o.onBindings(InputBindings.defaults()),
+      description:
+          'Gives every action the game\'s own keys, mouse buttons and pad '
+          'buttons again.',
+      example: (_) => overview(keys, ''),
+    ),
+    const UiSettingHeading('keysHeading', 'Keyboard and Mouse'),
+    ...keys,
+    const UiSettingHeading('padHeading', 'Controller'),
+    ...pads,
+  ];
+}

@@ -130,6 +130,79 @@ final class UiSettingButton extends UiSetting {
   final VoidCallback onPressed;
 }
 
+/// The device of a [UiInput].
+enum UiInputKind { key, mouse, pad }
+
+/// A key of the keyboard by its Flutter key id, a button of the mouse by
+/// its Flutter button mask or a button of a pad by its index in the Xbox
+/// layout, a trigger as [padLeftTrigger] or [padRightTrigger].
+@immutable
+final class UiInput {
+  const UiInput(this.kind, this.code);
+  const UiInput.key(this.code) : kind = UiInputKind.key;
+  const UiInput.mouse(this.code) : kind = UiInputKind.mouse;
+  const UiInput.pad(this.code) : kind = UiInputKind.pad;
+
+  /// The pad's buttons A, B, X, Y, the bumpers, View, Menu, the stick
+  /// presses and the d-pad's four directions take 0 to 13.
+  static const padLeftTrigger = 14, padRightTrigger = 15;
+
+  final UiInputKind kind;
+  final int code;
+
+  @override
+  bool operator ==(Object other) =>
+      other is UiInput && other.kind == kind && other.code == code;
+
+  @override
+  int get hashCode => Object.hash(kind, code);
+
+  @override
+  String toString() => '${kind.name}:$code';
+}
+
+/// The answer to a new binding. The panel shows [note], such as the
+/// action that gave the input up, and the row [moved] changed with it.
+@immutable
+final class UiBindResult {
+  const UiBindResult(this.note, {this.moved, this.refused = false});
+
+  final String note;
+  final String? moved;
+
+  /// The input was not bound, and [note] gives the reason.
+  final bool refused;
+}
+
+/// An action and the inputs bound to it, one per slot. [pad] slots take a
+/// pad's buttons, the others the keys and the mouse's buttons. A press
+/// selects the focused slot for its next input, which [onBind] binds. A
+/// null input clears the slot.
+final class UiSettingBinding extends UiSetting {
+  const UiSettingBinding(
+    super.id,
+    super.label, {
+    required this.slots,
+    required this.onBind,
+    this.pad = false,
+    super.description,
+    super.disabled,
+    super.example,
+  });
+
+  final List<UiInput?> slots;
+  final bool pad;
+  final UiBindResult? Function(int slot, UiInput? input) onBind;
+}
+
+/// A heading between the rows of a tab, which takes no focus.
+final class UiSettingHeading extends UiSetting {
+  const UiSettingHeading(super.id, super.label);
+
+  @override
+  bool get enabled => false;
+}
+
 /// One tab with its [label] and [rows].
 @immutable
 class UiSettingsTab {

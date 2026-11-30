@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_player/src/app/platform/bindings.dart';
 import 'package:mcsm_player/src/app/brightness.dart';
 import 'package:mcsm_player/src/app/launch/args.dart' show InputDevice;
 import 'package:mcsm_player/src/app/menu/game_catalog.dart';
@@ -118,6 +119,8 @@ void main() {
                 renderPrefs: const {brightnessKey: '100'},
                 onInputDevice: (_) {},
                 onRenderPref: (_, _) {},
+                bindings: InputBindings.defaults(),
+                onBindings: (_) {},
               ),
               onStart: (s) =>
                   started.add('${s.entry.name} ${jsonEncode(s.start)}'),
@@ -264,6 +267,8 @@ void main() {
                     renderPrefs: {...prefs},
                     onInputDevice: (_) {},
                     onRenderPref: (k, v) => rebuild(() => prefs[k] = v!),
+                    bindings: InputBindings.defaults(),
+                    onBindings: (_) {},
                   ),
                   onStart: (_) {},
                   onExit: () {},

@@ -108,9 +108,13 @@ class UiPadButtons {
     this.back = false,
     this.tabLeft = false,
     this.tabRight = false,
+    this.raw = 0,
   });
 
   final bool up, down, left, right, accept, back;
+
+  /// Every button pressed, bit n for the button whose pad code is n.
+  final int raw;
 
   /// The shoulder buttons, which switch tabs.
   final bool tabLeft, tabRight;
@@ -127,11 +131,22 @@ class UiPadNavigator {
 
   final Duration repeatDelay, repeatEvery;
   UiPadButtons _last = const UiPadButtons();
+
+  /// Takes the code of each button newly pressed in place of the screens'
+  /// intents while it is set, such as a remapping row that waits for its
+  /// new button.
+  static void Function(int code)? capture;
   Duration _held = Duration.zero;
   Duration _next = Duration.zero;
 
   /// Takes the buttons of a frame that is [dt] after the last.
   void update(UiPadButtons b, Duration dt) {
+    if (capture case final c?) {
+      final pressed = b.raw & ~_last.raw;
+      _last = b;
+      if (pressed != 0) c(pressed.bitLength - 1);
+      return;
+    }
     final dir = b.up
         ? 0
         : b.down

@@ -28,7 +28,7 @@ import 'package:mcsm_game/mcsm_game.dart'
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 import 'package:mcsm_ui/mcsm_ui.dart'
-    show UiKey, UiKeyMaps, UiLayer, UiPointerMaps;
+    show UiInput, UiKey, UiKeyMaps, UiLayer, UiPointerMaps;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_pad/prismarine_pad.dart'
@@ -48,6 +48,7 @@ import '../debug/profiling.dart' show closeProfiler;
 import '../debug/saves.dart' show DebugSave, debugSaves;
 import '../debug/scene_copy.dart';
 import '../launch/args.dart' show InputDevice;
+import '../platform/bindings.dart' show InputBindings;
 import '../platform/input_map.dart';
 import '../platform/pointer_travel.dart';
 import '../platform/viewport.dart';
@@ -85,6 +86,7 @@ class PlayerApp extends StatefulWidget {
     this.shotAt = const [],
     this.pads,
     this.inputDevice = InputDevice.auto,
+    this.bindings,
     this.gcPaced = false,
     this.gcIdle,
     this.gcCompact,
@@ -113,6 +115,10 @@ class PlayerApp extends StatefulWidget {
 
   /// The launcher's Input choice: a chosen controller is the only one read.
   final InputDevice inputDevice;
+
+  /// The player's remapping, applied before the game receives an input.
+  /// Null keeps the game's own inputs, as scripted and unattended runs do.
+  final InputBindings? bindings;
 
   /// `--panel=on`: the F1 panel starts open.
   final bool panel;
@@ -599,6 +605,7 @@ class _PlayerAppState extends State<PlayerApp>
       return KeyEventResult.handled;
     }
     if (_uiKey(e)) return KeyEventResult.handled;
+    if (widget.bindings case final b?) return _boundKey(e, b);
     final vk = vkOf(e.logicalKey);
     _trace?.note({
       'key': e.logicalKey.keyLabel,
@@ -618,6 +625,10 @@ class _PlayerAppState extends State<PlayerApp>
     }
     return KeyEventResult.handled;
   }
+
+  /// The game's input of each key held down, as the bindings gave it at
+  /// its press.
+  final _keyInputs = <int, UiInput?>{};
 
   /// The keys a screen of the UI took on their way down, whose way up the
   /// game does not receive either.
@@ -652,7 +663,7 @@ class _PlayerAppState extends State<PlayerApp>
   /// The pad's shoulder buttons of the last read, for their presses.
   bool _padLeft = false, _padRight = false;
 
-  final _padFeed = PadFeed();
+  late final _padFeed = PadFeed()..bindings = widget.bindings;
   String? _padName;
   int _padChoiceAge = 0;
 
