@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:developer' show Timeline;
 import 'dart:io' show Platform;
 import 'dart:math' as math;
+import 'dart:typed_data' show Int64List;
 import 'dart:ui' as ui;
 
 import 'package:flutter/scheduler.dart';
@@ -145,6 +146,10 @@ class RenderHost {
   int asked = 0, _doneSeq = 0;
   void Function(int seq)? onPainted;
 
+  /// The replica frame of each plan asked for, by its sequence number in
+  /// a ring longer than the frames that can be on their way.
+  final _frameOfSeq = Int64List(16);
+
   /// What the next picture waits for now, for the run trace: room on the
   /// GPU (two runs on it), a recording (a plan arrived), the plan (asked of
   /// the builder), or null when no frame is on its way. A trace whose
@@ -207,6 +212,7 @@ class RenderHost {
     final step = dt + _carried;
     _carried = 0;
     final seq = ++asked;
+    _frameOfSeq[seq & 15] = view.frame;
     if (_remote case final r?) {
       _built = view.frame;
       onTiming?.call('render.forward', r.forwardMs);
@@ -861,6 +867,8 @@ class RenderHost {
       if (_trace) _log('paint ${Timeline.now} copy ${identityHashCode(t)}');
       shown++;
       onPainted?.call(_doneSeq);
+      // The screens over the picture show its frame's UI model.
+      view.showUiOf(_frameOfSeq[_doneSeq & 15]);
       _image?.dispose();
       _image = t.asImage();
       _shown = t;

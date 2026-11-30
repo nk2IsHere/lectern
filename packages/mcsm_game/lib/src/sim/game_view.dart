@@ -3,6 +3,7 @@
 // is a replica Runtime over the player's own SliceIndex: properties, agent
 // states, placement and the event log; the rest (scenes, cameras, texts,
 // cursor, overlay) is the snapshot's.
+import 'dart:collection';
 import 'dart:ffi';
 import 'dart:typed_data';
 
@@ -32,6 +33,25 @@ final class ViewAgent {
 class GameView {
   /// The UI model as the game's UI mod sets it (empty without one).
   final ui = UiReplica();
+
+  /// The UI model of the frame whose picture shows: [ui] held back until
+  /// the renderer paints that frame ([showUiOf]), so the screens over the
+  /// 3D view change with it and not a few frames before it.
+  final shownUi = UiReplica();
+
+  /// [ui]'s deltas that [shownUi] has not applied, with their frames.
+  final _uiQueue = ListQueue<(int, Uint8List)>();
+
+  /// The deltas [shownUi] holds back at most, for a renderer that paints
+  /// nothing.
+  static const _uiLag = 16;
+
+  /// Brings [shownUi] to the frame [frame], whose picture is painted now.
+  void showUiOf(int frame) {
+    while (_uiQueue.isNotEmpty && _uiQueue.first.$1 <= frame) {
+      shownUi.apply(_uiQueue.removeFirst().$2);
+    }
+  }
 
   /// The agents' states as the player reads them: one per agent with a
   /// chore state, in the sim's order, with a mover mark while a chore moves
@@ -197,7 +217,14 @@ class GameView {
   void apply(FrameSnapshot f) {
     onApply?.call(f);
     final replacedBefore = ui.replaced.length;
-    if (f.ui case final delta?) ui.apply(delta);
+    if (f.ui case final delta?) {
+      ui.apply(delta);
+      // alloc: a frame whose UI model changed
+      _uiQueue.add((f.frame, delta));
+      while (_uiQueue.length > _uiLag) {
+        shownUi.apply(_uiQueue.removeFirst().$2);
+      }
+    }
     for (final (name, json) in f.runtimeEntries) {
       slice.addRuntimeAgent(name, json);
     }
