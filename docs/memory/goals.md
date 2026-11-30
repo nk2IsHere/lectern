@@ -63,6 +63,10 @@ What is in flight right now is in [state.md](state.md).
 - Every menu, interaction and presentation scene of both seasons drawn by Flutter in S2's look, as the game's launcher, save screen and settings too; the game's Lua keeps every rule; edits to the game live in the first mod overlay (owner, 2026-11-29: the [design](../superpowers/specs/2026-11-29-flutter-ui-design.md) and its [plan](../superpowers/specs/2026-11-29-flutter-ui-plan.md)).
 - A choice flowchart per episode in the style of Detroit: Become Human's (owner, 2026-11-20): the choices taken, the branches they open and the scene and cutscene variants each leads to, drawn from the branch tables each episode's bring-up records ([testing](../areas/testing.md) "The episode check").
 
+## Mods with screens and logic
+
+- After the UI: runtime mods as decided (decisions.md "Code in mods, two tiers"): a mod's Lua over PrismUI and the game's API, its screens as `rfw` files bound to the UI model, its assets and precompiled shader bundles as overlay files, all working in the shipped app; build-time mods for Dart packages compiled into the app.
+
 ## One engine for both seasons
 
 - After S1 and S2 are both playable, unify them: one runtime and one handling path. The renderer is one since 2026-11-29: both seasons draw through one builder, our own programs and one pulled path.
