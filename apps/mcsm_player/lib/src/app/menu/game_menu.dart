@@ -18,11 +18,11 @@ import '../platform/bindings.dart' show InputBindings;
 import 'credits_data.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
+import 'licences.dart';
 import 'menu_pages.dart';
 import 'menu_service.dart';
 import 'playthrough.dart' show nextFreeSlot;
 import 'settings_tabs.dart' show brightnessPage;
-import 'tab_pages.dart';
 
 /// A start the menu asks for, [entry]'s slice booted as [start] says. The
 /// start is bootStart's map, `episode` with its `choices`, `continue` with a

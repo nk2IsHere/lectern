@@ -8,11 +8,11 @@ import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
 
-import '../settings/settings_controls.dart' show UiGlyph;
 import '../theme/ui_focus.dart';
 import '../theme/ui_sounds.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
+import 'strip_arrow.dart' show UiPixelChevron;
 
 /// One episode's credits: the picker's [label], the [title] and the roll's
 /// [blocks] in the game's text markup, each block after [gaps] empty lines.
@@ -306,30 +306,22 @@ class _Picker extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
-      _Arrow(
-        'ui_carouselTab_shoulderButtonMouseLeft',
-        enabled: canBack,
-        onPressed: () => onStep(-1),
-      ),
+      _Arrow(-1, enabled: canBack, onPressed: () => onStep(-1)),
       SizedBox(
         width: 560 * UiScale.of(context),
         child: UiText(label, style: _style, width: 560),
       ),
-      _Arrow(
-        'ui_carouselTab_shoulderButtonMouseRight',
-        enabled: canNext,
-        onPressed: () => onStep(1),
-      ),
+      _Arrow(1, enabled: canNext, onPressed: () => onStep(1)),
     ],
   );
 }
 
-/// An arrow of the picker, S2's glyph of the tab bar's ends, bright under
-/// the pointer and dim with nothing further.
+/// An arrow of the picker, the episode strip's pixel chevron, bright under
+/// the pointer, nudged while pressed and dim with nothing further.
 class _Arrow extends StatefulWidget {
-  const _Arrow(this.glyph, {required this.enabled, required this.onPressed});
+  const _Arrow(this.side, {required this.enabled, required this.onPressed});
 
-  final String glyph;
+  final int side;
   final bool enabled;
   final VoidCallback onPressed;
 
@@ -338,7 +330,7 @@ class _Arrow extends StatefulWidget {
 }
 
 class _ArrowState extends State<_Arrow> {
-  bool _hover = false;
+  bool _hover = false, _down = false;
 
   @override
   Widget build(BuildContext context) {
@@ -346,25 +338,29 @@ class _ArrowState extends State<_Arrow> {
     return MouseRegion(
       cursor: widget.enabled ? SystemMouseCursors.click : MouseCursor.defer,
       onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
+      onExit: (_) => setState(() {
+        _hover = false;
+        _down = false;
+      }),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        onTapDown: widget.enabled ? (_) => setState(() => _down = true) : null,
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
         onTap: widget.enabled ? widget.onPressed : null,
         child: SizedBox(
           width: 64 * px,
           height: 64 * px,
           child: Center(
-            child: Opacity(
-              opacity: !widget.enabled
+            child: UiPixelChevron(
+              side: widget.side,
+              block: 5,
+              nudge: _down ? 3 : 0,
+              alpha: !widget.enabled
                   ? 0.25
                   : _hover
                   ? 1
-                  : 0.75,
-              child: UiGlyph(
-                widget.glyph,
-                size: 52,
-                region: const Rect.fromLTRB(8 / 64, 8 / 64, 56 / 64, 56 / 64),
-              ),
+                  : 0.8,
             ),
           ),
         ),

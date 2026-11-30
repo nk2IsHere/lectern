@@ -2,9 +2,6 @@
 // Files: Your Choices, Credits and Licences, and an episode's More Options.
 // Every page of the menu but the main page's list has the one breadcrumb,
 // tab bar, list and panel.
-import 'package:flutter/foundation.dart'
-    show LicenseEntry, LicenseEntryWithLineBreaks, LicenseRegistry;
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../launch/args.dart' show InputKind;
@@ -87,62 +84,6 @@ UiSettingsPage creditsPage(GameMenuState m) {
     ]),
   ];
   return _page(m, m.text('label_credits', 'Credits'), tabs);
-}
-
-/// A package's licences for the Licences tab.
-typedef MenuLicence = ({String package, String text});
-
-/// Reads the licences Flutter's [LicenseRegistry] holds into one entry per
-/// package in alphabetical order, the package's distinct licences joined.
-Future<List<MenuLicence>> readLicences() async {
-  if (!_noticesAdded) {
-    _noticesAdded = true;
-    LicenseRegistry.addLicense(_vendoredNotices);
-  }
-  final byPackage = <String, Set<String>>{};
-  await for (final l in LicenseRegistry.licenses) {
-    final text = StringBuffer();
-    for (final p in l.paragraphs) {
-      // A line that a licence file wraps inside a sentence comes as its
-      // own paragraph; it joins the sentence again.
-      final joins =
-          text.isNotEmpty &&
-          !RegExp(r'[.:;!?)]$').hasMatch(text.toString()) &&
-          RegExp(r'^[a-z(]').hasMatch(p.text);
-      text.write(
-        joins
-            ? ' ${p.text}'
-            : '${text.isEmpty ? '' : '\n\n'}${'  ' * p.indent}${p.text}',
-      );
-    }
-    for (final p in l.packages) {
-      (byPackage[p] ??= <String>{}).add(text.toString());
-    }
-  }
-  final names = byPackage.keys.toList()
-    ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-  return [
-    for (final n in names)
-      (package: n, text: byPackage[n]!.join('\n\n* * *\n\n')),
-  ];
-}
-
-var _noticesAdded = false;
-
-/// The notices of the code that the packages vendor or port, by the name
-/// the Licences tab lists them under, in the app's assets.
-const _notices = {
-  'Lua 5.2.3': 'lua',
-  'minimp3': 'minimp3',
-  'stb_vorbis': 'stb_vorbis',
-  'flutter_scene shaders': 'flutter_scene',
-};
-
-Stream<LicenseEntry> _vendoredNotices() async* {
-  for (final MapEntry(key: name, value: file) in _notices.entries) {
-    final text = await rootBundle.loadString('assets/notices/$file.txt');
-    yield LicenseEntryWithLineBreaks([name], text);
-  }
 }
 
 /// An episode's More Options on the tab screen, its items as rows: a button

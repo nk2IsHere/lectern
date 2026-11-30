@@ -150,6 +150,41 @@ class _Shade extends CustomPainter {
       old.right != right || old.y != y || old.alpha != alpha;
 }
 
+/// The strip's pixel chevron on its own, pointing to [side], [block]
+/// reference pixels a block, at [alpha] and moved [nudge] to [side].
+class UiPixelChevron extends StatelessWidget {
+  const UiPixelChevron({
+    super.key,
+    required this.side,
+    this.block = 7,
+    this.alpha = 1,
+    this.nudge = 0,
+  });
+
+  final int side;
+  final double block, alpha, nudge;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    return SizedBox(
+      width: (5 * block + 6) * px,
+      height: (7 * block + 6) * px,
+      child: CustomPaint(
+        painter: _Chevron(
+          side: side,
+          px: px,
+          x: (5 * block + 6) / 2,
+          y: (7 * block + 6) / 2,
+          nudge: nudge,
+          alpha: alpha,
+          block: block,
+        ),
+      ),
+    );
+  }
+}
+
 /// A chevron of square pixels, 7 blocks high, with its middle at ([x], [y])
 /// reference pixels moved [nudge] to [side], and a soft shadow as the menus'
 /// bitmap text has.
@@ -161,17 +196,18 @@ class _Chevron extends CustomPainter {
     required this.y,
     required this.nudge,
     required this.alpha,
+    this.block = 7,
   });
 
   final int side;
-  final double px, x, y, nudge, alpha;
+  final double px, x, y, nudge, alpha, block;
 
   /// The chevron's columns by row, pointing right.
   static const _rows = [0, 1, 2, 3, 2, 1, 0];
 
   @override
   void paint(Canvas canvas, Size size) {
-    final b = 7 * px;
+    final b = block * px;
     final w = 5 * b, h = _rows.length * b;
     final x0 = (x + nudge * side) * px - w / 2, y0 = y * px - h / 2;
     void draw(Offset at, Color c) {
@@ -197,5 +233,6 @@ class _Chevron extends CustomPainter {
       old.x != x ||
       old.y != y ||
       old.nudge != nudge ||
-      old.alpha != alpha;
+      old.alpha != alpha ||
+      old.block != block;
 }
