@@ -258,7 +258,7 @@ UiSettingsPage savesPage(GameMenuState m) {
 
 /// A save's date without its seconds, which some saves' dates lack.
 String _date(MenuSave s) =>
-    s.date.replaceFirst(RegExp(r'(\d\d:\d\d):\d\d$'), r'$1');
+    s.date.replaceFirstMapped(RegExp(r'(\d\d:\d\d):\d\d$'), (m) => m[1]!);
 
 UiSetting _saveRow(GameMenuState m, MenuSave s) {
   final e = episodeOf(m.widget.catalog, s.project);
