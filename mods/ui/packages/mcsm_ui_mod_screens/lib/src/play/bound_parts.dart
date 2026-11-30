@@ -107,6 +107,7 @@ Widget pictureAt(Rect rect, ui.Image? image, {double alpha = 1}) =>
 /// first part of it shows, as the game reveals a subtitle. An agent with a
 /// selection box anchors its text to the box's middle, top or bottom by its
 /// vertical alignment, as both exes place a text (text.md "Placement").
+/// A [textScale] sizes the text in place of its Text Scale.
 Widget boundText(
   BoundAgent a, {
   String font = 'GameplayBodySmall',
@@ -115,6 +116,7 @@ Widget boundText(
   Color shadow = const Color(0xCC000000),
   double shadowHeight = 2,
   bool background = true,
+  double? textScale,
 }) {
   final view = a.c.units.screen.size;
   var text = a.text;
@@ -131,7 +133,7 @@ Widget boundText(
   final px =
       view.height /
       (refH > 0 ? refH : 1080) *
-      a.n('textScale', 1) *
+      (textScale ?? a.n('textScale', 1)) *
       a.n('sy', 1 / viewUnits) *
       viewUnits;
   final width = a.n('width', 0) * 100;

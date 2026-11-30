@@ -15,6 +15,10 @@ const _buttonSize = 1.28;
 /// The textures of the screen, loaded with the kit.
 const hudTextures = ['ui_main_pauseButton'];
 
+/// The paused text's Text Scale in S2, which S1's paused text takes too
+/// [LOCAL S2 ui_overlay_textPaused 1.1, S1's 2 in its own font].
+const _pausedScale = 1.1;
+
 /// The colour of the bound background [item], from its `r`, `g`, `b` and
 /// `a` of 0 to 1. The backgrounds are black fills ([fillAlpha]).
 Color _background(UiScreenContext c, String item) => Color.from(
@@ -64,7 +68,14 @@ Widget hudScreen(UiScreenContext c) {
           ),
         ),
       )
-      ..add(boundText(paused, font: 'GameplayDisplayLarge', background: false));
+      ..add(
+        boundText(
+          paused,
+          font: 'GameplayDisplayLarge',
+          background: false,
+          textScale: _pausedScale,
+        ),
+      );
   }
   return playStack(c, children);
 }
