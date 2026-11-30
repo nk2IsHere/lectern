@@ -2,11 +2,9 @@
 // Files: Your Choices, Credits and Licences, and an episode's More Options.
 // Every page of the menu but the main page's list has the one breadcrumb,
 // tab bar, list and panel.
-import 'dart:convert';
-import 'dart:io';
-
-import 'package:flutter/foundation.dart' show LicenseRegistry;
-import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:flutter/foundation.dart'
+    show LicenseEntry, LicenseEntryWithLineBreaks, LicenseRegistry;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../launch/args.dart' show InputKind;
@@ -70,84 +68,82 @@ UiSettingsPage choicesPage(GameMenuState m) {
   return _page(m, m.text('label_stats', 'Your Choices'), tabs);
 }
 
-/// The credits' lines of [season], read from the largest landb of its
-/// episodes' credits in the order of its entries. Roles and section titles
-/// are the lines in the credits' title fonts and colour.
-List<(String, bool)> creditsOf(int season) {
-  final dir = Directory('${gameDir()}/s$season/json/landb');
-  final files =
-      (dir.existsSync() ? dir.listSync() : const <FileSystemEntity>[])
-          .map((f) => f.path)
-          .where(
-            (p) => RegExp(r'ui_credits\d+_english\.landb\.json$').hasMatch(p),
-          )
-          .toList()
-        // The credits of the episode that holds the most of them, the
-        // season's whole roll where it has one.
-        ..sort((a, b) => File(a).lengthSync().compareTo(File(b).lengthSync()));
-  if (files.isEmpty) return const [];
-  try {
-    final root =
-        (jsonDecode(File(files.last).readAsStringSync()) as Map)['root'] as Map;
-    final out = <(String, bool)>[];
-    void walk(Object? v) {
-      if (v is Map) {
-        if (v['mText'] case final String t when t.trim().isNotEmpty) {
-          final title = t.contains('GameplayDisplay') || t.contains('#FFFF9E');
-          out.add((stripMarkup(t).trim(), title));
-          return;
-        }
-        v.values.forEach(walk);
-      } else if (v is List) {
-        v.forEach(walk);
-      }
-    }
-
-    walk(root['mLanguageResources']);
-    return out;
-  } on Object {
-    return const [];
-  }
-}
-
-/// Credits and Licences: a tab per season with the season's own credits
-/// and a tab of the licences of the code the player is built from
-/// ([LicenseRegistry]).
+/// Credits and Licences: a tab per season with the roll of its episodes'
+/// credits, the last episode's first, and a tab of the licences of the code
+/// the player is built from, a row per package.
 UiSettingsPage creditsPage(GameMenuState m) {
   final tabs = <UiSettingsTab>[
     for (final season in m.seasons.keys.toList()..sort())
-      UiSettingsTab('credits$season', seasonTitle(season), [
-        for (final (i, (line, title)) in m.credits(season).indexed)
-          title
-              ? UiSettingHeading('c$season:$i', line)
-              : UiSettingInfo('c$season:$i', line),
-      ]),
+      if (m.credits(season) case final c when c.isNotEmpty)
+        UiSettingsTab(
+          'credits$season',
+          seasonTitle(season),
+          const [],
+          body: (_) => UiCreditsRoll(c, initial: c.length - 1),
+        ),
     UiSettingsTab('licences', 'Licences', [
       for (final (i, l) in m.licences.indexed)
-        UiSettingInfo(
-          'l$i',
-          l.packages.join(', '),
-          description: l.text.length > 1400
-              ? '${l.text.substring(0, 1400)}...'
-              : l.text,
-        ),
+        UiSettingInfo('l$i', l.package, description: l.text),
     ]),
   ];
-  return _page(m, 'Credits', tabs);
+  return _page(m, m.text('label_credits', 'Credits'), tabs);
 }
 
-/// A package's licence for the Licences tab.
-typedef MenuLicence = ({List<String> packages, String text});
+/// A package's licences for the Licences tab.
+typedef MenuLicence = ({String package, String text});
 
-/// Reads the licences Flutter's [LicenseRegistry] holds, a package's
-/// paragraphs joined.
-Future<List<MenuLicence>> readLicences() async => [
-  await for (final l in LicenseRegistry.licenses)
-    (
-      packages: l.packages.toList(),
-      text: [for (final p in l.paragraphs) p.text].join('\n\n'),
-    ),
-];
+/// Reads the licences Flutter's [LicenseRegistry] holds into one entry per
+/// package in alphabetical order, the package's distinct licences joined.
+Future<List<MenuLicence>> readLicences() async {
+  if (!_noticesAdded) {
+    _noticesAdded = true;
+    LicenseRegistry.addLicense(_vendoredNotices);
+  }
+  final byPackage = <String, Set<String>>{};
+  await for (final l in LicenseRegistry.licenses) {
+    final text = StringBuffer();
+    for (final p in l.paragraphs) {
+      // A line that a licence file wraps inside a sentence comes as its
+      // own paragraph; it joins the sentence again.
+      final joins =
+          text.isNotEmpty &&
+          !RegExp(r'[.:;!?)]$').hasMatch(text.toString()) &&
+          RegExp(r'^[a-z(]').hasMatch(p.text);
+      text.write(
+        joins
+            ? ' ${p.text}'
+            : '${text.isEmpty ? '' : '\n\n'}${'  ' * p.indent}${p.text}',
+      );
+    }
+    for (final p in l.packages) {
+      (byPackage[p] ??= <String>{}).add(text.toString());
+    }
+  }
+  final names = byPackage.keys.toList()
+    ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  return [
+    for (final n in names)
+      (package: n, text: byPackage[n]!.join('\n\n* * *\n\n')),
+  ];
+}
+
+var _noticesAdded = false;
+
+/// The notices of the code that the packages vendor or port, by the name
+/// the Licences tab lists them under, in the app's assets.
+const _notices = {
+  'Lua 5.2.3': 'lua',
+  'minimp3': 'minimp3',
+  'stb_vorbis': 'stb_vorbis',
+  'flutter_scene shaders': 'flutter_scene',
+};
+
+Stream<LicenseEntry> _vendoredNotices() async* {
+  for (final MapEntry(key: name, value: file) in _notices.entries) {
+    final text = await rootBundle.loadString('assets/notices/$file.txt');
+    yield LicenseEntryWithLineBreaks([name], text);
+  }
+}
 
 /// An episode's More Options on the tab screen, its items as rows: a button
 /// for each start and a heading for each group.

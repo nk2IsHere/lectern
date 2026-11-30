@@ -15,6 +15,7 @@ import '../launch/args.dart' show InputDevice;
 import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
 import '../platform/bindings.dart' show InputBindings;
+import 'credits_data.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
 import 'menu_pages.dart';
@@ -82,7 +83,7 @@ class GameMenu extends StatefulWidget {
 
   /// The ids of the buttons to press in turn, a second apart once the
   /// seasons' texts are read (`--menu-press`). The id `wait` presses nothing, `enter` presses the
-  /// focused control as Enter does, `back` goes back a page, `up` and `down` move the focus as the arrow keys do, `left` and
+  /// focused control as Enter does, `back` goes back a page, `up` and `down` move the focus as the arrow keys do, `page`, `home` and `end` scroll a credits roll, `left` and
   /// `right` change the focused value as they do. On the
   /// episode select a card's id selects that card, `action` presses its
   /// button and `more` opens its More Options. On the settings a tab's id
@@ -137,11 +138,13 @@ class GameMenuState extends State<GameMenu> {
 
   void setTabOf(String page, int tab) => setState(() => tabOf[page] = tab);
 
-  final _credits = <int, List<(String, bool)>>{};
+  final _credits = <int, List<UiCredits>>{};
 
-  /// The credits' lines of [season], read once.
-  List<(String, bool)> credits(int season) =>
-      _credits[season] ??= creditsOf(season);
+  /// The credits of [season]'s episodes, read once.
+  List<UiCredits> credits(int season) => _credits[season] ??= seasonCredits(
+    season,
+    (e) => text('label_episode$e', 'Episode $e'),
+  );
 
   /// The licences of the player's code, once read.
   List<MenuLicence> licences = const [];
@@ -248,10 +251,19 @@ class GameMenuState extends State<GameMenu> {
         _pressDebug(presses[i].substring(6));
         return;
       }
-      if (presses[i] case 'up' || 'down') {
-        primaryFocus?.focusInDirection(
-          presses[i] == 'up' ? TraversalDirection.up : TraversalDirection.down,
-        );
+      if (presses[i] case 'up' || 'down' || 'page' || 'home' || 'end') {
+        final ctx = primaryFocus?.context;
+        if (ctx != null && ctx.mounted) {
+          Actions.maybeInvoke(ctx, switch (presses[i]) {
+            'up' => const DirectionalFocusIntent(TraversalDirection.up),
+            'down' => const DirectionalFocusIntent(TraversalDirection.down),
+            'page' => const ScrollIntent(
+              direction: AxisDirection.down,
+              type: ScrollIncrementType.page,
+            ),
+            _ => ScrollToDocumentBoundaryIntent(forward: presses[i] == 'end'),
+          });
+        }
         continue;
       }
       final page = buildMenuPage(this, pages.last);
@@ -344,7 +356,7 @@ class GameMenuState extends State<GameMenu> {
   void _settingsPress(UiSettingsPage p, String id) {
     final tab = p.tabs.indexWhere((t) => t.id == id);
     if (tab >= 0) {
-      setSettingsTab(tab);
+      p.onTab(tab);
       return;
     }
     switch (p.shown?.rows.where((r) => r.id == id).firstOrNull) {

@@ -10,6 +10,7 @@ export 'src/game/ui_layer.dart';
 export 'src/game/ui_pointer.dart';
 export 'src/game/ui_units.dart';
 export 'src/menu/carousel.dart';
+export 'src/menu/credits_roll.dart';
 export 'src/menu/list_menu.dart';
 export 'src/menu/loading_screen.dart';
 export 'src/menu/side_menu.dart';

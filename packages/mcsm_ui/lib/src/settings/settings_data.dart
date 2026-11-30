@@ -217,14 +217,16 @@ final class UiSettingHeading extends UiSetting {
   bool get enabled => false;
 }
 
-/// One tab with its [label] and [rows].
+/// One tab with its [label] and [rows]. A tab with a [body] shows it in
+/// place of the list and the panel, and the body takes the keys itself.
 @immutable
 class UiSettingsTab {
-  const UiSettingsTab(this.id, this.label, this.rows);
+  const UiSettingsTab(this.id, this.label, this.rows, {this.body});
 
   final String id;
   final String label;
   final List<UiSetting> rows;
+  final WidgetBuilder? body;
 }
 
 /// The settings screen: the breadcrumb's [path] from the root (its last

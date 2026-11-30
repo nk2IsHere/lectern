@@ -136,6 +136,9 @@ flutter:
     - assets/prismarine.png
     - assets/telltale.png
     - assets/mojang.png
+    # The notices of the code vendored into the packages, which the
+    # Licences tab shows beside Flutter's own.
+    - assets/notices/
     - shaders_generated/records.json
     - path: shaders_generated/bundle/metal/
       platforms:

@@ -315,7 +315,9 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
           child: Stack(
             children: [
               // A tab without rows keeps the keys on the screen.
-              if (!page.external && !rows.any((r) => r.enabled))
+              if (!page.external &&
+                  tab?.body == null &&
+                  !rows.any((r) => r.enabled))
                 Focus(
                   focusNode: _empty,
                   autofocus: true,
@@ -349,10 +351,13 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                   onStep: _step,
                 ),
               ),
+              // A tab's body spans the list and the panel.
               Positioned(
                 left: l * px,
                 top: UiSettingsLayout.listTop * px,
-                width: UiSettingsLayout.listWidth * px,
+                width: tab?.body == null
+                    ? UiSettingsLayout.listWidth * px
+                    : (UiScale.widthOf(context) - 2 * l) * px,
                 height:
                     (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) *
                     px,
@@ -386,23 +391,24 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                   },
                   child: KeyedSubtree(
                     key: ValueKey(tab?.id),
-                    child: _list(rows, px),
+                    child: tab?.body?.call(context) ?? _list(rows, px),
                   ),
                 ),
               ),
-              Positioned(
-                left: UiSettingsLayout.scrollbarLeft * px,
-                top: UiSettingsLayout.listTop * px,
-                width: UiSettingsLayout.scrollbarWidth * px,
-                height:
-                    (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) *
-                    px,
-                child: UiScrollbar(_scroll, metrics: _metrics),
-              ),
+              if (tab?.body == null)
+                Positioned(
+                  left: UiSettingsLayout.scrollbarLeft * px,
+                  top: UiSettingsLayout.listTop * px,
+                  width: UiSettingsLayout.scrollbarWidth * px,
+                  height:
+                      (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) *
+                      px,
+                  child: UiScrollbar(_scroll, metrics: _metrics),
+                ),
               // A page of the game's without rows, such as its controls
               // diagram, keeps the room for its own picture. The panel keeps
               // its right margin in a view wider than 16:9.
-              if (!page.external || rows.isNotEmpty)
+              if (tab?.body == null && (!page.external || rows.isNotEmpty))
                 Positioned(
                   left:
                       (UiScale.widthOf(context) -
@@ -417,7 +423,7 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                   height:
                       (UiSettingsLayout.listBottom - UiSettingsLayout.listTop) *
                       px,
-                  child: IgnorePointer(
+                  child: ExcludeFocus(
                     child: UiSettingPanel(
                       focused,
                       key: const ValueKey('panel'),
@@ -628,11 +634,8 @@ class UiSettingPanel extends StatelessWidget {
                       SizedBox(height: 24 * px),
                     ],
                     if (s.description.isNotEmpty)
-                      UiText(
-                        s.description,
-                        style: _description,
-                        align: UiAlign.left,
-                        width: w - 2 * pad,
+                      Flexible(
+                        child: _PanelText(s.description, width: w - 2 * pad),
                       ),
                     if (s is UiSettingBinding) ...[
                       SizedBox(height: 16 * px),
@@ -683,4 +686,51 @@ class UiSettingPanel extends StatelessWidget {
     shadowHeight: 2,
     shadowColor: Color(0xFF000000),
   );
+}
+
+/// A description that scrolls with the wheel where it is longer
+/// than the panel, such as a licence.
+class _PanelText extends StatefulWidget {
+  const _PanelText(this.text, {required this.width});
+
+  final String text;
+  final double width;
+
+  @override
+  State<_PanelText> createState() => _PanelTextState();
+}
+
+class _PanelTextState extends State<_PanelText> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    return Stack(
+      children: [
+        SingleChildScrollView(
+          controller: _scroll,
+          child: UiText(
+            widget.text,
+            style: UiSettingPanel._description,
+            align: UiAlign.left,
+            width: widget.width - 24,
+          ),
+        ),
+        Positioned(
+          right: 0,
+          top: 0,
+          bottom: 0,
+          width: UiSettingsLayout.scrollbarWidth * px,
+          child: UiScrollbar(_scroll),
+        ),
+      ],
+    );
+  }
 }
