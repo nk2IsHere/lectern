@@ -34,17 +34,28 @@ class UiTheme extends InheritedWidget {
 }
 
 /// Logical pixels per reference pixel. The S2 UI is measured at 1080 lines
-/// of its 16:9 view.
+/// of its 16:9 view. [width] is the view's width in reference pixels.
 class UiScale extends InheritedWidget {
-  const UiScale({super.key, required this.px, required super.child});
+  const UiScale({
+    super.key,
+    required this.px,
+    this.width = uiReferenceWidth,
+    required super.child,
+  });
 
   final double px;
+  final double width;
 
   static double of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<UiScale>()?.px ?? 1;
 
+  /// The width of the view in reference pixels.
+  static double widthOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<UiScale>()?.width ??
+      uiReferenceWidth;
+
   @override
-  bool updateShouldNotify(UiScale old) => old.px != px;
+  bool updateShouldNotify(UiScale old) => old.px != px || old.width != width;
 }
 
 /// The height of the S2 UI's reference view in pixels.
@@ -55,19 +66,27 @@ const uiReferenceWidth = 1920.0;
 
 /// Lays out [child] in the largest 16:9 view centred in the space, as the
 /// game letterboxes its view, with [UiScale] set for it. [background] fills
-/// the whole space behind it.
+/// the whole space behind it. With [fill] the view is the whole space at the
+/// same scale, as wide or as high as the space is.
 class UiView extends StatelessWidget {
-  const UiView({super.key, required this.child, this.background});
+  const UiView({
+    super.key,
+    required this.child,
+    this.background,
+    this.fill = false,
+  });
 
   final Widget child;
   final Widget? background;
+  final bool fill;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
       final w = c.maxWidth, h = c.maxHeight;
       final s = math.min(w / uiReferenceWidth, h / uiReferenceHeight);
-      final vw = uiReferenceWidth * s, vh = uiReferenceHeight * s;
+      final vw = fill ? w : uiReferenceWidth * s;
+      final vh = fill ? h : uiReferenceHeight * s;
       return Stack(
         children: [
           if (background case final b?) Positioned.fill(child: b),
@@ -76,7 +95,7 @@ class UiView extends StatelessWidget {
             top: (h - vh) / 2,
             width: vw,
             height: vh,
-            child: UiScale(px: s, child: child),
+            child: UiScale(px: s, width: vw / s, child: child),
           ),
         ],
       );

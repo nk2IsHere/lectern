@@ -433,6 +433,7 @@ class GameMenuState extends State<GameMenu> {
           )
         : UiListMenu(page.page, key: ValueKey(page.page.id));
     return UiView(
+      fill: true,
       background: const ColoredBox(color: Color(0xFF000000)),
       child: Stack(
         children: [
@@ -485,21 +486,7 @@ class GameMenuState extends State<GameMenu> {
               top: _mainTop,
               child: _GameTitle(),
             ),
-            const UiAt(
-              right: _mainMargin + 290 + 40 + 195 + 40,
-              top: _rowMiddle - 25,
-              child: _Logo('assets/prismarine.png', 251, 50),
-            ),
-            const UiAt(
-              right: _mainMargin + 195 + 40,
-              top: _rowMiddle - 16,
-              child: _Logo('assets/telltale.png', 290, 40),
-            ),
-            const UiAt(
-              right: _mainMargin,
-              top: _rowMiddle - 23,
-              child: _Logo('assets/mojang.png', 195, 46),
-            ),
+            ..._logoRow(),
           ],
           // Over the page's list, which takes no room of it; it takes no
           // pointer.
@@ -533,6 +520,7 @@ class GameMenuState extends State<GameMenu> {
     final o = widget.options;
     final v = brightnessOf(o.renderPrefs);
     return UiView(
+      fill: true,
       background: const ColoredBox(color: Color(0xFF000000)),
       child: FocusScope(
         autofocus: true,
@@ -561,7 +549,6 @@ const _mainLogoGap = 64.0;
 /// The first row's top: the list button's stone starts 13 reference pixels
 /// into its row.
 const _mainListTop = _mainTop + _mainLogoHeight + _mainLogoGap - 13;
-const _rowMiddle = uiReferenceHeight - _mainMargin - 25;
 
 /// The game's Minecraft: Story Mode logo, [_mainLogoHeight] reference
 /// pixels high. S1's title mesh is 5.12 by 1.65 units over the texture's
@@ -607,6 +594,49 @@ class _BottomShade extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// A logo of the logo row: its asset, its picture's size in pixels and the
+/// rows of its main word in the picture, which set its size and its height
+/// in the row.
+typedef _RowLogo = ({String asset, Size size, double top, double bottom});
+
+/// The logo row's marks from the left [LOCAL the assets' pixels]:
+/// prismarine's x-height, Telltale's x-height and Mojang's capitals without
+/// the STUDIOS line.
+const _rowLogos = <_RowLogo>[
+  (asset: 'assets/prismarine.png', size: Size(1115, 222), top: 60, bottom: 164),
+  (asset: 'assets/telltale.png', size: Size(1868, 258), top: 65, bottom: 198),
+  (asset: 'assets/mojang.png', size: Size(1353, 320), top: 0, bottom: 208),
+];
+
+/// The height of each logo's main word in reference pixels, the gap between
+/// the logos, and the line through the main words' middles, up from the
+/// view's bottom at the middle of the list's last button.
+const _rowWordHeights = [20.6, 22.7, 32.0];
+const _rowGap = 44.0;
+const _rowLine = _mainMargin + 33.5;
+
+/// The logo row at the view's bottom right, its last logo [_mainMargin]
+/// from the right edge, the logos' main words centred on one line.
+List<Widget> _logoRow() {
+  final out = <Widget>[];
+  var right = _mainMargin;
+  for (var i = _rowLogos.length - 1; i >= 0; i--) {
+    final l = _rowLogos[i];
+    final k = _rowWordHeights[i] / (l.bottom - l.top);
+    final w = l.size.width * k, h = l.size.height * k;
+    final middle = (l.top + l.bottom) / 2 * k;
+    out.add(
+      UiAt(
+        right: right,
+        bottom: _rowLine - (h - middle),
+        child: _Logo(l.asset, w, h),
+      ),
+    );
+    right += w + _rowGap;
+  }
+  return out;
 }
 
 /// A logo of the app's assets, [w] by [h] reference pixels.

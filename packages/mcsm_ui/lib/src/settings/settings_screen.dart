@@ -400,10 +400,15 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                 child: UiScrollbar(_scroll, metrics: _metrics),
               ),
               // A page of the game's without rows, such as its controls
-              // diagram, keeps the room for its own picture.
+              // diagram, keeps the room for its own picture. The panel keeps
+              // its right margin in a view wider than 16:9.
               if (!page.external || rows.isNotEmpty)
                 Positioned(
-                  left: UiSettingsLayout.panelLeft * px,
+                  left:
+                      (UiScale.widthOf(context) -
+                          uiReferenceWidth +
+                          UiSettingsLayout.panelLeft) *
+                      px,
                   top: UiSettingsLayout.listTop * px,
                   width:
                       (UiSettingsLayout.panelRight -

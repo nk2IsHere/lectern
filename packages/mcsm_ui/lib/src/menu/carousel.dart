@@ -3,6 +3,8 @@
 // button at the left [SRC ui_carouselDisplay.scene, Menu_Carousel.lua,
 // UI_CarouselElementEpisode.lua] [ORACLE S2 episode select at 1280x800,
 // Episode 1 and Episode 5 selected].
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/widgets.dart';
 
@@ -93,9 +95,9 @@ abstract final class UiCarouselLayout {
   static const labelTop = 886.0;
   static const legendTop = 960.0;
 
-  /// The cards between these edges show whole once selected, the
-  /// carousel's extents of 8 units each side.
-  static const minX = left, maxX = uiReferenceWidth - left;
+  /// The cards between [left] and the view's width less [left] show whole
+  /// once selected, the carousel's extents of 8 units each side.
+  static const minX = left;
 }
 
 /// The shades with the arrows at the row's ends, their width and their
@@ -218,8 +220,9 @@ class UiCarouselState extends State<UiCarousel> {
   /// Menu_Carousel.lua's MoveToSelectedElement does.
   void _follow() {
     final l = _cardLeft(index), r = l + UiCarouselLayout.cardSize.width;
-    if (l >= UiCarouselLayout.maxX) {
-      _scroll += r - UiCarouselLayout.maxX;
+    final maxX = UiScale.widthOf(context) - UiCarouselLayout.left;
+    if (l >= maxX) {
+      _scroll += r - maxX;
     } else if (r <= UiCarouselLayout.minX) {
       _scroll -= UiCarouselLayout.minX - l;
     }
@@ -305,11 +308,12 @@ class UiCarouselState extends State<UiCarousel> {
               ),
             ),
             // ui_carouselDisplay_backgroundGradient, 20.5 by 11.8 units
-            // centred, darkens the art's bottom under the cards.
+            // centred, darkens the art's bottom under the cards. A view
+            // wider than the texture stretches it to its width.
             Positioned(
-              left: (uiReferenceWidth - 2050) / 2 * px,
+              left: (UiScale.widthOf(context) - _gradientWidth) / 2 * px,
               top: (uiReferenceHeight - 1180) / 2 * px,
-              width: 2050 * px,
+              width: _gradientWidth * px,
               height: 1180 * px,
               child: const IgnorePointer(
                 child: UiImage('ui_carouselDisplay_backgroundGradient'),
@@ -448,10 +452,12 @@ class UiCarouselState extends State<UiCarousel> {
     ],
   );
 
+  double get _gradientWidth => math.max(2050, UiScale.widthOf(context));
+
   /// The row's end on [side], whose arrow moves the selection a card along
   /// while [more] cards are on that side.
   Widget _arrow(int side, bool more) => UiAt(
-    left: side < 0 ? 0 : uiReferenceWidth - _endWidth,
+    left: side < 0 ? 0 : UiScale.widthOf(context) - _endWidth,
     top: _endTop,
     child: UiStripArrow(
       side: side,
