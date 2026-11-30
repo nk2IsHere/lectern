@@ -30,6 +30,15 @@ pleasing to look at and easy to use: the owner judges it by eye and by hand.
 - The backdrop is the main menu's when settings open from the main menu, the game itself, dimmed, when they open in
   play; no Minecraft dirt.
 
+## Brightness, ours
+
+- A brightness setting of our own in the Display tab for both seasons (owner, 2026-11-30): S2's Adjust Brightness is
+  greyed out on PC and S1 has none. It applies to the 3D picture, not to the UI, in the renderer's last pass (our own
+  programs), as a gamma curve, saved with the player's settings.
+- With a setup: the first start and a "Set up" button open a calibration screen in the menus' look: a picture of
+  dark and light patches (S2's own gamma screen, `Menu_Gamma` and `ui_popupGamma`, gives the layout: an image that
+  should be barely visible), a slider, and Done; the panel's example shows the effect live.
+
 ## The reference: Control's options
 
 The owner's model for the tabs and settings is the options screen of Control (Remedy;
