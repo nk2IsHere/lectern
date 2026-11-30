@@ -466,45 +466,34 @@ class GameMenuState extends State<GameMenu> {
               ),
             ),
           ),
-          // The main page's logos: the game's at the top left, where the
-          // other pages have their way back, and at the bottom left prismarine's
-          // logo and the game's makers' in one row. The row's marks are
+          // The main page's logos: the game's at the top left over the
+          // list, at the list's left edge, and prismarine's and the game's
+          // makers' in one row at the bottom right, as far from the right
+          // edge as the list is from the left one. The row's marks are
           // centred on one line, Telltale's by its letters without the
           // descender, and spaced evenly.
           if (shown == 'main') ...[
-            // The game's own Minecraft: Story Mode logo, the drawn part of
-            // S1's title texture, over the list's left edge.
-            const UiAt(
-              left: 146,
-              top: 26,
-              child: SizedBox(
-                width: 256,
-                height: 140,
-                child: UiImage(
-                  'ui_menu_title',
-                  region: Rect.fromLTRB(
-                    2 / 512,
-                    117 / 512,
-                    510 / 512,
-                    395 / 512,
-                  ),
-                  fallback: Color(0x00000000),
-                ),
-              ),
+            // The bottom of the page darkens under the logo row.
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(child: _BottomShade()),
             ),
+            const UiAt(left: _mainMargin, top: _mainTop, child: _GameTitle()),
             const UiAt(
-              left: 56,
-              top: 985,
+              right: _mainMargin + 290 + 40 + 195 + 40,
+              top: _rowMiddle - 25,
               child: _Logo('assets/prismarine.png', 251, 50),
             ),
             const UiAt(
-              left: 347,
-              top: 994,
+              right: _mainMargin + 195 + 40,
+              top: _rowMiddle - 16,
               child: _Logo('assets/telltale.png', 290, 40),
             ),
             const UiAt(
-              left: 677,
-              top: 987,
+              right: _mainMargin,
+              top: _rowMiddle - 23,
               child: _Logo('assets/mojang.png', 195, 46),
             ),
           ],
@@ -554,6 +543,54 @@ class GameMenuState extends State<GameMenu> {
       ),
     );
   }
+}
+
+/// The main page's margin from the view's left and right edges, the list's
+/// left edge, its top margin and the middle of the logo row at the bottom,
+/// in reference pixels.
+const _mainMargin = 146.0;
+const _mainTop = 48.0;
+const _rowMiddle = uiReferenceHeight - _mainTop - 25;
+
+/// The game's Minecraft: Story Mode logo, 112 reference pixels high. S1's
+/// title mesh is 5.12 by 1.65 units over the texture's rows from 0.206 to
+/// 0.767 [SRC S1 ui_menu_title.d3dmesh].
+class _GameTitle extends StatelessWidget {
+  const _GameTitle();
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    return SizedBox(
+      width: 112 * 5.12 / 1.651 * px,
+      height: 112 * px,
+      child: const UiImage(
+        'ui_menu_title',
+        region: Rect.fromLTRB(0, 0.2059, 1, 0.7666),
+        fallback: Color(0x00000000),
+      ),
+    );
+  }
+}
+
+/// A shade from black at the view's bottom to transparent 300 reference
+/// pixels above it.
+class _BottomShade extends StatelessWidget {
+  const _BottomShade();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 300 * UiScale.of(context),
+    child: const DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [Color(0xC0000000), Color(0x00000000)],
+        ),
+      ),
+    ),
+  );
 }
 
 /// A logo of the app's assets, [w] by [h] reference pixels.
