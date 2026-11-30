@@ -7,7 +7,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_look/mcsm_look.dart'
-    show TextLayout, TextLayoutStyle, layoutText;
+    show TextLayout, TextLayoutStyle, layoutText, textBackgroundBox;
 import 'package:vector_math/vector_math.dart' show Vector4;
 
 import 'ui_assets.dart';
@@ -23,6 +23,9 @@ class UiTextStyle {
     this.shadowColor = const Color(0xCC000000),
     this.shadowHeight = 0,
     this.glyphScale = 1,
+    this.background = const Color(0x00000000),
+    this.backgroundMin = Size.zero,
+    this.backgroundExtrude = const Offset(2, 2),
   });
 
   /// The font's file stem, such as `GameplayDisplaySmall`.
@@ -30,12 +33,23 @@ class UiTextStyle {
   final Color color, shadowColor;
   final double shadowHeight, glyphScale;
 
+  /// The colour of the box behind the text, as the game's Text Background
+  /// draws it, transparent for none. [backgroundMin] is its least size and
+  /// [backgroundExtrude] how far its chamfered edges reach out, in
+  /// reference pixels.
+  final Color background;
+  final Size backgroundMin;
+  final Offset backgroundExtrude;
+
   UiTextStyle copyWith({Color? color, double? glyphScale}) => UiTextStyle(
     font: font,
     color: color ?? this.color,
     shadowColor: shadowColor,
     shadowHeight: shadowHeight,
     glyphScale: glyphScale ?? this.glyphScale,
+    background: background,
+    backgroundMin: backgroundMin,
+    backgroundExtrude: backgroundExtrude,
   );
 
   @override
@@ -45,11 +59,22 @@ class UiTextStyle {
       other.color == color &&
       other.shadowColor == shadowColor &&
       other.shadowHeight == shadowHeight &&
-      other.glyphScale == glyphScale;
+      other.glyphScale == glyphScale &&
+      other.background == background &&
+      other.backgroundMin == backgroundMin &&
+      other.backgroundExtrude == backgroundExtrude;
 
   @override
-  int get hashCode =>
-      Object.hash(font, color, shadowColor, shadowHeight, glyphScale);
+  int get hashCode => Object.hash(
+    font,
+    color,
+    shadowColor,
+    shadowHeight,
+    glyphScale,
+    background,
+    backgroundMin,
+    backgroundExtrude,
+  );
 }
 
 /// The horizontal alignment of a [UiText], as the game's Text Alignment
@@ -263,6 +288,32 @@ class _RenderGlyphText extends RenderBox {
             UiAlign.right => _width!,
           };
     _batches = _build(l, ox, l.boxMaxY);
+    _box = _style.background.a > 0 ? _boxOf(l, ox, l.boxMaxY) : null;
+  }
+
+  /// The Text Background box, null without one.
+  Path? _box;
+  final _boxPaint = Paint();
+
+  // alloc-cold: a text is laid out again only when it or its size changes.
+  Path _boxOf(TextLayout l, double ox, double top) {
+    final b = textBackgroundBox(
+      l,
+      minWidth: _style.backgroundMin.width,
+      minHeight: _style.backgroundMin.height,
+      extrudeX: _style.backgroundExtrude.dx,
+      extrudeY: _style.backgroundExtrude.dy,
+      hAlign: _align.index + 1,
+      vAlign: 1,
+    );
+    final v = b.vertices;
+    Offset at(int i) =>
+        Offset((v[i * 2] + ox) * _px, (top - v[i * 2 + 1]) * _px);
+    // The mesh's outline, its chamfered octagon: the top edge's two
+    // vertices, the right side's two, the bottom's two, the left side's two.
+    return Path()..addPolygon([
+      for (final i in const [2, 6, 10, 11, 9, 5, 1, 0]) at(i),
+    ], true);
   }
 
   // alloc-cold: a text is laid out again only when it or its size changes.
@@ -317,6 +368,9 @@ class _RenderGlyphText extends RenderBox {
     final canvas = context.canvas;
     canvas.save();
     canvas.translate(offset.dx, offset.dy);
+    if (_box case final box?) {
+      canvas.drawPath(box, _boxPaint..color = _style.background);
+    }
     for (final b in _batches) {
       canvas.drawRawAtlas(
         b.image,

@@ -14,5 +14,4 @@ PrismUI.Bind(kScreen, "ui_overlay_textPaused", "", "agent", "ui_overlay_textPaus
 PrismUI.Bind(kScreen, "ui_main_buttonMenu", "", "agent", "ui_main_buttonMenu")
 for i, key in ipairs({"r", "g", "b", "a"}) do
   PrismUI.Bind(kScreen, "fade", key, "prop", "ui_overlay", "Text Background Color", i)
-  PrismUI.Bind(kScreen, "pausedBackground", key, "prop", "ui_overlay_textPaused", "Text Background Color", i)
 end

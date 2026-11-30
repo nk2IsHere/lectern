@@ -53,6 +53,11 @@ enum _Key {
   textList,
   uvV,
   uvU,
+  bg,
+  bgMinW,
+  bgMinH,
+  bgExX,
+  bgExY,
 }
 
 final _keyNames = [for (final k in _Key.values) k.name];
@@ -72,6 +77,13 @@ final _width = symbolOfLua('Text Width');
 final _offset = symbolOfLua('Text Offset');
 final _speed = symbolOfLua('Text Playback Speed');
 final _reference = symbolOfLua('Text Reference Screen Size');
+final _background = symbolOfLua('Text Background');
+final _backgroundColor = symbolOfLua('Text Background Color');
+final _backgroundAlpha = symbolOfLua('Text Background Alpha Multiply');
+final _minWidth = symbolOfLua('Text Min Width');
+final _minHeight = symbolOfLua('Text Min Height');
+final _extrudeX = symbolOfLua('Text Extrude X');
+final _extrudeY = symbolOfLua('Text Extrude Y');
 
 /// The keys of the UI view's draw lists that the items' `list` (a mesh's)
 /// and `textList` (a text's) give: 0 the blended list, 1 After
@@ -110,9 +122,11 @@ final _matLight = symbolOfLua('material_ui_base - Light Intensity');
 /// selection box in its own units), `rollover`, `texture`, `texture2` and
 /// `tex.<stem>` (the textures its instances draw now, '' while hidden),
 /// and for a text agent `font`, `text`, `textScale`, `textColor`,
-/// `textAlpha`, `align`, `valign`, `width`, `ox`, `oy`, `speed`, `refH` and
-/// `reveal`, with `list`, `textList`, `uvV` and `uvU` (the keys above). Colours
-/// have the form 0xAARRGGBB. A value is written only when it changed.
+/// `textAlpha`, `align`, `valign`, `width`, `ox`, `oy`, `speed`, `refH`,
+/// `reveal`, with `list`, `textList`, `uvV` and `uvU` (the keys above) and,
+/// with a Text Background, `bg` (its colour times its alpha multiply),
+/// `bgMinW`, `bgMinH`, `bgExX` and `bgExY`. Colours have the form
+/// 0xAARRGGBB. A value is written only when it changed.
 final class UiAgentReader {
   // alloc: an agent's kept values, made when it is first read
   UiAgentReader(this.agent, {this.joint = ''})
@@ -247,6 +261,22 @@ final class UiAgentReader {
     if (textLineProgress(a) case final r?) {
       _num(m, screen, item, _Key.reveal, r);
     }
+    final bg = props.get(_background)?.value == true;
+    var colour = double.nan;
+    if (bg) {
+      colour = _argb(props.get(_backgroundColor)?.value);
+      final k = _number(props.get(_backgroundAlpha)?.value);
+      if (!colour.isNaN && !k.isNaN) {
+        final c = colour.toInt();
+        final a = ((c >>> 24) * k).round().clamp(0, 255);
+        colour = ((a << 24) | (c & 0xFFFFFF)).toDouble();
+      }
+      _num(m, screen, item, _Key.bgMinW, _number(props.get(_minWidth)?.value));
+      _num(m, screen, item, _Key.bgMinH, _number(props.get(_minHeight)?.value));
+      _num(m, screen, item, _Key.bgExX, _number(props.get(_extrudeX)?.value));
+      _num(m, screen, item, _Key.bgExY, _number(props.get(_extrudeY)?.value));
+    }
+    _num(m, screen, item, _Key.bg, colour);
   }
 
   /// Writes the texture each texture instance of the agent's meshes draws

@@ -188,6 +188,10 @@ Widget boundText(
               color: a.color,
               shadowColor: shadow,
               shadowHeight: shadowHeight,
+              background: _background(a),
+              // Min Width and Height are in units of 100 reference pixels.
+              backgroundMin: Size(a.n('bgMinW') * 100, a.n('bgMinH') * 100),
+              backgroundExtrude: Offset(a.n('bgExX', 2), a.n('bgExY', 2)),
             ),
             align: align,
             width: width > 0 ? width : null,
@@ -197,6 +201,15 @@ Widget boundText(
       ),
     ),
   );
+}
+
+/// The colour of [a]'s Text Background, transparent without one. The
+/// backgrounds are black and darken as the renderer's do ([darkenAlpha]).
+Color _background(BoundAgent a) {
+  final bg = a.n('bg', -1);
+  if (bg < 0) return const Color(0x00000000);
+  final c = Color(bg.toInt());
+  return c.withValues(alpha: darkenAlpha(c.a));
 }
 
 /// Places its child with the fraction [f] of its height at [y]. The

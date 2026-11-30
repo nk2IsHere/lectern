@@ -52,15 +52,11 @@ Widget hudScreen(UiScreenContext c) {
       Positioned.fill(child: ColoredBox(color: _background(c, 'fade'))),
     );
   }
+  // The paused text's Text Background is its Min Width and Height, larger
+  // than the screen, which it darkens.
   final paused = BoundAgent(c, 'ui_overlay_textPaused');
   if (paused.shown) {
-    children
-      ..add(
-        Positioned.fill(
-          child: ColoredBox(color: _background(c, 'pausedBackground')),
-        ),
-      )
-      ..add(boundText(paused, font: 'GameplayDisplayLarge'));
+    children.add(boundText(paused, font: 'GameplayDisplayLarge'));
   }
   return playStack(c, children);
 }

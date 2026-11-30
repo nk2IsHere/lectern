@@ -61,7 +61,7 @@ final class UiScreenContext {
 }
 
 /// The screens by the names the UI mod opens them with, in their drawing
-/// order.
+/// order where their scenes give no priority.
 final Map<String, UiScreenBuilder> uiScreens = {
   // By the priority of the scenes they draw: the presentation scenes below
   // the rest, ui_main 20, ui_subtitle 70, ui_menuPause 100, ui_overlay 150,
@@ -122,6 +122,31 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
+  /// The open screens in their drawing order: by the priority of the scene
+  /// they draw, the highest bound on any of their agents, which the game
+  /// may change (Ep201's subtitles draw over the paused text, other
+  /// episodes' under it). A screen without one keeps its place after the
+  /// screen before it in [uiScreens].
+  List<(String, UiScreen)> _ordered() {
+    final out = <(double, int, String, UiScreen)>[];
+    var last = double.negativeInfinity;
+    var i = 0;
+    for (final name in uiScreens.keys) {
+      final s = widget.ui.screens[name];
+      i++;
+      if (s == null || !s.open) continue;
+      var p = double.negativeInfinity;
+      for (final item in s.items.values) {
+        if (item.values['priority'] case final double v when v > p) p = v;
+      }
+      if (p == double.negativeInfinity) p = last;
+      last = p;
+      out.add((p, i, name, s));
+    }
+    out.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2 - b.$2);
+    return [for (final (_, _, name, s) in out) (name, s)];
+  }
+
   @override
   Widget build(BuildContext context) {
     _seen = widget.ui.version;
@@ -143,22 +168,17 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
                         final units = UiUnits(Offset.zero & view.biggest);
                         return Stack(
                           children: [
-                            // In the order of [uiScreens]: a later screen
-                            // draws over an earlier one.
-                            for (final MapEntry(key: name, value: build)
-                                in uiScreens.entries)
-                              if (widget.ui.screens[name] case final s?
-                                  when s.open)
-                                Positioned.fill(
-                                  child: build(
-                                    UiScreenContext(
-                                      s,
-                                      widget.post,
-                                      units: units,
-                                      season: kit.assets.root,
-                                    ),
+                            for (final (name, s) in _ordered())
+                              Positioned.fill(
+                                child: uiScreens[name]!(
+                                  UiScreenContext(
+                                    s,
+                                    widget.post,
+                                    units: units,
+                                    season: kit.assets.root,
                                   ),
                                 ),
+                              ),
                           ],
                         );
                       },
