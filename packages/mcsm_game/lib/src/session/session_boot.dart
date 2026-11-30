@@ -66,6 +66,12 @@ extension GameSessionBoot on GameSession {
     _closed = true;
   }
 
+  /// Whether the session property Menu holds `play`, the game's request
+  /// that its main menu go on to the next episode.
+  bool get _menuPlays =>
+      runtime.props.resource('session.prop')?.get(symbolOfLua('Menu'))?.value ==
+      'play';
+
   /// A pref's string value, else [fallback] (project_general's data value).
   String _pref(String key, String fallback) {
     final v = prefs.get(symbolOfLua(key))?.value;
@@ -167,9 +173,17 @@ extension GameSessionBoot on GameSession {
     // that menu.
     final script = r.$1.toLowerCase();
     if (endAtMainMenu && (script == 'menu_main.lua' || script == 'menu_main')) {
-      sliceEnded ??= r.$1;
+      // Menu_EndEpisode sets the session property Menu to `play` when the
+      // next episode is installed, and Menu_Main then opens its episode
+      // select on it [SRC Menu_EndEpisode.lua, Menu_Main.lua]: the slice's
+      // end carries that request as `(play)`.
+      final play = _menuPlays;
+      sliceEnded ??= play ? '${r.$1} (play)' : r.$1;
       runtime.log.add(runtime.time, 'slice_end', {'scene': r.$1});
-      log('end of slice: the game returns to its main menu');
+      log(
+        'end of slice: the game returns to its main menu'
+        '${play ? ' to play the next episode' : ''}',
+      );
       return;
     }
     final own = slice.episodeSet?.toLowerCase();

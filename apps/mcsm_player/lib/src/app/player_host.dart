@@ -212,7 +212,13 @@ class _PlayerHostState extends State<PlayerHost> {
   Future<void> _finished(String next) async {
     if (!_fromMenu) return;
     final set = RegExp(r'^(Minecraft\d{3})').firstMatch(next)?[1];
-    final entry = set == null ? null : episodeOf(_catalog, set);
+    // The game's main menu asked to go on to the next episode
+    // (`Menu_Main.lua (play)`), as its episode select then offers it.
+    final entry = set != null
+        ? episodeOf(_catalog, set)
+        : next.endsWith(' (play)')
+        ? _nextEpisode(_menuRun?.entry)
+        : null;
     _log(
       'end of the episode: the game opens $next; '
       '${entry == null ? 'back to the main menu' : 'starting ${entry.name}'}',
@@ -244,6 +250,14 @@ class _PlayerHostState extends State<PlayerHost> {
       entry: entry,
       start: {'kind': 'episode', 'choices': 'save', 'slot': slot},
     ));
+  }
+
+  /// The episode after [e] in its season, or null after the last.
+  CatalogEntry? _nextEpisode(CatalogEntry? e) {
+    if (e == null || !e.isEpisode) return null;
+    final list = [...?_catalog[e.season]?.where((x) => x.isEpisode)];
+    final i = list.indexWhere((x) => x.name == e.name);
+    return i < 0 || i + 1 >= list.length ? null : list[i + 1];
   }
 
   void _log(String m) {
@@ -301,6 +315,17 @@ class _PlayerHostState extends State<PlayerHost> {
     final golden = a.startAt != null && a.route == null && a.input == null
         ? _golden
         : null;
+    // A replay of a run that the main menu started goes on as the menu
+    // does at its end.
+    if (routeHeader(a.route)?['start']
+        case {'mainMenu': true} && final Map<String, Object?> st) {
+      _catalog = readCatalog();
+      _fromMenu = true;
+      final entry = [
+        for (final l in _catalog.values) ...l,
+      ].where((e) => e.path == a.slice).firstOrNull;
+      if (entry != null) _menuRun = (entry: entry, start: st);
+    }
     _open(a.startAt, script: golden);
   }
 

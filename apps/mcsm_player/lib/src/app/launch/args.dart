@@ -81,7 +81,10 @@ class PlayerArgs {
   /// id in turn, a second apart once the seasons' texts are read, and saves
   /// the picture of each page before its press under `runs/menu-<stamp>/`.
   /// The id `back` goes back a page, and `up` and `down` move the focus as
-  /// the arrow keys do. For unattended checks of the menu.
+  /// the arrow keys do. `debug:<script>[:<n>]` on the episode select starts
+  /// the selected episode as the n-th button of its shipped debug menu with
+  /// that script does, in a new playthrough. For unattended checks of the
+  /// menu.
   final List<String> menuPress;
 
   /// `--slice` was on the command line.
@@ -836,7 +839,14 @@ String? _defaultRoutes() {
 
 /// The slice that the recorded route [route] names in its header (its first
 /// line, as the player writes it), or null for none or for an input script.
-String? _routeSlice(String? route) {
+String? _routeSlice(String? route) => switch (routeHeader(route)?['slice']) {
+  final String s => s,
+  _ => null,
+};
+
+/// The header of the recorded route [route] (its first line, as the player
+/// writes it), or null for none, a missing file or an input script.
+Map<String, Object?>? routeHeader(String? route) {
   if (route == null || !route.endsWith('.jsonl')) return null;
   final f = File(route);
   if (!f.existsSync()) return null;
@@ -851,7 +861,7 @@ String? _routeSlice(String? route) {
       head.add(b);
     }
     final j = jsonDecode(utf8.decode(head));
-    return j is Map && j['slice'] is String ? j['slice'] as String : null;
+    return j is Map<String, Object?> ? j : null;
   } on FormatException {
     return null;
   } finally {
