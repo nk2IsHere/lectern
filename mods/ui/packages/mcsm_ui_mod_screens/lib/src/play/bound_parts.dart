@@ -117,6 +117,7 @@ Widget boundText(
   double shadowHeight = 2,
   bool background = true,
   double? textScale,
+  bool inkCentred = false,
 }) {
   final view = a.c.units.screen.size;
   var text = a.text;
@@ -189,26 +190,70 @@ Widget boundText(
         ),
         child: UiScale(
           px: px,
-          child: UiText(
-            text,
-            style: UiTextStyle(
-              font: font,
-              color: a.color,
-              shadowColor: shadow,
-              shadowHeight: shadowHeight,
-              background: background ? _background(a) : const Color(0x00000000),
-              // Min Width and Height are in units of 100 reference pixels.
-              backgroundMin: Size(a.n('bgMinW') * 100, a.n('bgMinH') * 100),
-              backgroundExtrude: Offset(a.n('bgExX', 2), a.n('bgExY', 2)),
+          child: InkCentred(
+            text: text,
+            font: font,
+            on: inkCentred,
+            child: UiText(
+              text,
+              style: UiTextStyle(
+                font: font,
+                color: a.color,
+                shadowColor: shadow,
+                shadowHeight: shadowHeight,
+                background: background
+                    ? _background(a)
+                    : const Color(0x00000000),
+                // Min Width and Height are in units of 100 reference pixels.
+                backgroundMin: Size(a.n('bgMinW') * 100, a.n('bgMinH') * 100),
+                backgroundExtrude: Offset(a.n('bgExX', 2), a.n('bgExY', 2)),
+              ),
+              align: align,
+              width: width > 0 ? width : null,
+              maxLines: maxLines,
             ),
-            align: align,
-            width: width > 0 ? width : null,
-            maxLines: maxLines,
           ),
         ),
       ),
     ),
   );
+}
+
+/// [child], the one line [text] in [font], moved so that its glyphs' ink
+/// and not its line box is centred where it is placed, when [on]. The game
+/// centres a verb's label on its pill by its glyphs (the shipped S2 frames).
+class InkCentred extends StatelessWidget {
+  const InkCentred({
+    super.key,
+    required this.text,
+    required this.font,
+    required this.child,
+    this.on = true,
+  });
+
+  final String text, font;
+  final bool on;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!on) return child;
+    final f = UiTheme.of(context).assets.font(font)?.font;
+    if (f == null) return child;
+    var top = double.infinity, bottom = -double.infinity;
+    for (final r in text.runes) {
+      final g = f.glyph(r);
+      if (g == null || g.height <= 0) continue;
+      if (g.yOffset < top) top = g.yOffset;
+      if (g.yOffset + g.height > bottom) bottom = g.yOffset + g.height;
+    }
+    if (!top.isFinite) return child;
+    final dy = f.height / 2 - (top + bottom) / 2;
+    return Transform.translate(
+      offset: Offset(0, dy * UiScale.of(context)),
+      child: child,
+    );
+  }
 }
 
 /// The colour of [a]'s Text Background, transparent without one. The

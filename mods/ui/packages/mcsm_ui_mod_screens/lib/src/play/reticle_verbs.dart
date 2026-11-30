@@ -55,12 +55,11 @@ const _pillSelected = 4294967295.0, _pillDeselected = 4278190080.0;
 /// A verb not yet selected keeps the scene's white text, a selected one
 /// takes black on a white shadow and a deselected one grey on a black
 /// shadow [LOCAL S2 ui_reticle_iconSelect.chore,
-/// ui_reticle_iconDeselect.chore, Ep202 at 157.87 s]. The shadow is the
-/// font's drop shadow at 204 of 255 (formats/s2/frame.md).
+/// ui_reticle_iconDeselect.chore, ui_reticle_icon.prop, Ep202 at 157.87 s].
 enum _VerbText {
-  initial(Color(0xFFFFFFFF), Color(0xCC000000)),
-  selected(Color(0xFF000000), Color(0xCCFFFFFF)),
-  deselected(Color(0xFF9C9C9C), Color(0xCC000000));
+  initial(Color(0xFFFFFFFF), Color(0xB3000000)),
+  selected(Color(0xFF000000), Color(0xFFFFFFFF)),
+  deselected(Color(0xFF9C9C9C), Color(0xFF000000));
 
   const _VerbText(this.color, this.shadow);
   final Color color, shadow;
@@ -152,10 +151,10 @@ Widget reticleOfOwnVerbs(UiScreenContext c) {
           ),
           child: UiScale(
             px: view.height / 1080 * _verbScale * v.n('sy') * viewUnits,
-            child: _InkCentred(
+            child: _verbLabel(
               v.text,
               _verbText(c.screen.items[name]?.values ?? const {}),
-              align: right ? UiAlign.left : UiAlign.right,
+              right ? UiAlign.left : UiAlign.right,
             ),
           ),
         ),
@@ -265,42 +264,38 @@ class _ReticlePainter extends CustomPainter {
   bool shouldRepaint(_ReticlePainter old) => !identical(old.c.screen, c.screen);
 }
 
-/// A verb's text in S2's font and look, moved so that its glyphs' ink and
-/// not its line box is centred where it is placed. The game centres the
-/// text on its pill by its glyphs.
-class _InkCentred extends StatelessWidget {
-  const _InkCentred(this.text, this.look, {required this.align});
+/// The verb's Text Shadow Height in font pixels [LOCAL S2
+/// ui_reticle_icon.prop].
+const _verbShadowHeight = 6.0;
 
-  final String text;
-  final _VerbText look;
-  final UiAlign align;
+/// A verb's text in S2's font and [look], centred on its pill by its ink.
+Widget _verbLabel(String text, _VerbText look, UiAlign align) => InkCentred(
+  text: text,
+  font: _verbFont,
+  child: UiText(
+    text,
+    style: UiTextStyle(
+      font: _verbFont,
+      color: look.color,
+      shadowColor: look.shadow,
+      shadowHeight: _verbShadowHeight,
+    ),
+    align: align,
+  ),
+);
 
-  @override
-  Widget build(BuildContext context) {
-    final font = UiTheme.of(context).assets.font(_verbFont)?.font;
-    var dy = 0.0;
-    if (font != null) {
-      var top = double.infinity, bottom = -double.infinity;
-      for (final r in text.runes) {
-        final g = font.glyph(r);
-        if (g == null || g.height <= 0) continue;
-        if (g.yOffset < top) top = g.yOffset;
-        if (g.yOffset + g.height > bottom) bottom = g.yOffset + g.height;
-      }
-      if (top.isFinite) dy = font.height / 2 - (top + bottom) / 2;
-    }
-    return Transform.translate(
-      offset: Offset(0, dy * UiScale.of(context)),
-      child: UiText(
-        text,
-        style: UiTextStyle(
-          font: _verbFont,
-          color: look.color,
-          shadowColor: look.shadow,
-          shadowHeight: 2,
-        ),
-        align: align,
-      ),
-    );
-  }
+/// The label of S2's own verb [a] in [font], its text with the game's drop
+/// shadow in its Text Shadow Color and Height, centred on its pill by its
+/// ink. Null
+/// for another text of the reticle.
+Widget? verbLabelOf(BoundAgent a, String font) {
+  if (!_verbs.contains(a.name)) return null;
+  final shadow = a.c.value(a.name, 'textShadow');
+  return boundText(
+    a,
+    font: font,
+    shadow: shadow is double ? Color(shadow.toInt()) : _VerbText.initial.shadow,
+    shadowHeight: _verbShadowHeight,
+    inkCentred: true,
+  );
 }

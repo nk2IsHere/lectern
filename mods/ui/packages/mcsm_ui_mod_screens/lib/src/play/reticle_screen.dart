@@ -16,4 +16,4 @@ const _reticle = SceneScreen('reticle');
 /// The widget of the screen `reticle`.
 Widget reticleScreen(UiScreenContext c) => c.text('scene', 'season').isNotEmpty
     ? reticleOfOwnVerbs(c)
-    : mirrorScreen(c, _reticle);
+    : mirrorScreen(c, _reticle, text: verbLabelOf);

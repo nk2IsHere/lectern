@@ -38,6 +38,7 @@ enum _Key {
   by1,
   textScale,
   textColor,
+  textShadow,
   textAlpha,
   align,
   valign,
@@ -68,6 +69,7 @@ final _extentsMax = symbolOfLua('Extents Max');
 final _font = symbolOfLua('Text Font');
 final _scale = symbolOfLua('Text Scale');
 final _color = symbolOfLua('Text Color');
+final _shadowColor = symbolOfLua('Text Shadow Color');
 final _textAlpha = symbolOfLua('Text Alpha Multiply');
 final _hAlign = symbolOfLua('Text Alignment Horizontal');
 final _vAlign = symbolOfLua('Text Alignment Vertical');
@@ -117,7 +119,7 @@ final _matLight = symbolOfLua('material_ui_base - Light Intensity');
 /// `by1`, `rollover`, the textures `texture`, `texture2` and `tex.<stem>`
 /// ('' while hidden), `list`, `textList`, `uvV` and `uvU` (the keys
 /// above). A text agent adds `font`, `text`, `textScale`, `textColor`,
-/// `textAlpha`, `align`, `valign`, `width`, `ox`, `oy`, `speed`, `refH`,
+/// `textShadow`, `textAlpha`, `align`, `valign`, `width`, `ox`, `oy`, `speed`, `refH`,
 /// `reveal` and, with a Text Background, `bg` (its colour times its alpha
 /// multiply), `bgMinW`, `bgMinH`, `bgExX` and `bgExY`. Colours are
 /// 0xAARRGGBB.
@@ -233,6 +235,13 @@ final class UiAgentReader {
     }
     _num(m, screen, item, _Key.textScale, _number(props.get(_scale)?.value));
     _num(m, screen, item, _Key.textColor, _argb(props.get(_color)?.value));
+    _num(
+      m,
+      screen,
+      item,
+      _Key.textShadow,
+      _argb(props.get(_shadowColor)?.value),
+    );
     _num(
       m,
       screen,

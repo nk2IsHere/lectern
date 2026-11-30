@@ -280,15 +280,19 @@ class SceneScreenPainter extends CustomPainter {
       _paint
         ..shader = _shaderOf(image, v['uvU'], v['uvV'], row)
         ..color = coloured ? const Color(0xFFFFFFFF) : _paint.color;
-      canvas.drawVertices(
-        turned
-            ? _turnedVertices(part, coloured ? argb : null)
-            : coloured
-            ? _tintedOf(part, argb)
-            : _vertices[part] ??= _verticesOf(part),
-        BlendMode.modulate,
-        _paint,
-      );
+      final vertices = turned
+          ? _turnedVertices(part, coloured ? argb : null)
+          : coloured
+          ? _tintedOf(part, argb)
+          : _vertices[part] ??= _verticesOf(part);
+      canvas.drawVertices(vertices, BlendMode.modulate, _paint);
+      // S2 blends its UI in linear light, where a light pill of alpha a
+      // over a dark scene shows about as opaque as two of them blended in
+      // display values (0.6 shows as 0.8, two give 0.84) [LOCAL Ep202
+      // shipped frame at 157.97 s].
+      if (name.startsWith('ui_reticle_verbBacking') && (t & 0xFF) > 0x80) {
+        canvas.drawVertices(vertices, BlendMode.modulate, _paint);
+      }
     }
     _paint.color = Color.fromARGB(alpha8, 255, 255, 255);
     // A timed prompt's ring: the share of its window gone.
