@@ -54,7 +54,7 @@ class GameMenu extends StatefulWidget {
 
   /// The ids of the buttons to press in turn, a second apart once the
   /// seasons' texts are read (`--menu-press`). The id `back` goes back a
-  /// page.
+  /// page, and `up` and `down` move the focus as the arrow keys do.
   final List<String> presses;
 
   /// Saves the picture of the menu as the [n]th shot, before each press and
@@ -129,6 +129,12 @@ class GameMenuState extends State<GameMenu> {
       if (i == presses.length || !mounted) return;
       if (presses[i] == 'back') {
         back();
+        continue;
+      }
+      if (presses[i] case 'up' || 'down') {
+        primaryFocus?.focusInDirection(
+          presses[i] == 'up' ? TraversalDirection.up : TraversalDirection.down,
+        );
         continue;
       }
       final items = buildMenuPage(this, pages.last).page.items;

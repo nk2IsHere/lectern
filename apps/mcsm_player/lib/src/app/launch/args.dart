@@ -80,7 +80,8 @@ class PlayerArgs {
   /// `--menu-press=<id>[,<id>…]`: the main menu presses the button of each
   /// id in turn, a second apart once the seasons' texts are read, and saves
   /// the picture of each page before its press under `runs/menu-<stamp>/`.
-  /// The id `back` goes back a page. For unattended checks of the menu.
+  /// The id `back` goes back a page, and `up` and `down` move the focus as
+  /// the arrow keys do. For unattended checks of the menu.
   final List<String> menuPress;
 
   /// `--slice` was on the command line.
