@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 
+import '../theme/ui_assets.dart' show ReadCount;
 import 'ui_mesh.dart';
 
 /// The play screens' meshes and textures. A lookup of one not yet read
@@ -70,9 +71,15 @@ final class PlayAssets {
   ui.Image? image(String name) {
     final stem = stemOf(name);
     if (_images.containsKey(stem)) return _images[stem];
-    if (_pendingImages.add(stem)) unawaited(_readImage(stem));
+    if (_pendingImages.add(stem)) {
+      reads.start();
+      unawaited(_readImage(stem).whenComplete(reads.end));
+    }
     return null;
   }
+
+  /// The texture reads of [image] in every set that have not ended.
+  static final reads = ReadCount();
 
   /// [name] without its folder and a mesh or texture extension.
   static String stemOf(String name) =>

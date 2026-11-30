@@ -68,15 +68,22 @@ final class UiAssets {
     if (_images[stem] case final i?) return Future.value(i);
     final dir = root;
     if (dir == null) return Future.value();
-    return _loading[stem] ??=
+    if (_loading[stem] case final f?) return f;
+    _reads.start();
+    return _loading[stem] =
         _decodeFirst([
           '$dir/textures/$stem.png',
           for (final f in fallbacks) '$f/textures/$stem.png',
         ]).then((i) {
           if (i != null) _images[stem] = i;
+          _reads.end();
           return i;
         });
   }
+
+  /// The texture reads of [loadImage] that have not ended.
+  ReadCount get reads => _reads;
+  final _reads = ReadCount();
 
   static Future<ui.Image?> _decodeFirst(List<String> paths) async {
     for (final p in paths) {
@@ -135,4 +142,25 @@ final class UiAssets {
       return null;
     }
   }
+}
+
+/// Counts reads in flight, for a caller that waits until none is left.
+final class ReadCount {
+  int _open = 0;
+  Completer<void>? _none;
+
+  /// Whether a read has not ended.
+  bool get reading => _open > 0;
+
+  void start() => _open++;
+
+  void end() {
+    if (--_open > 0) return;
+    _none?.complete();
+    _none = null;
+  }
+
+  /// Completes when no read is in flight.
+  Future<void> idle() =>
+      _open == 0 ? Future.value() : (_none ??= Completer<void>()).future;
 }

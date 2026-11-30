@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -175,4 +177,20 @@ void main() {
       ),
     );
   }, skip: root == null);
+
+  test('a read count is idle once every read ended', () async {
+    final reads = ReadCount();
+    await reads.idle();
+    reads
+      ..start()
+      ..start();
+    var idle = false;
+    unawaited(reads.idle().then((_) => idle = true));
+    reads.end();
+    await Future<void>.delayed(Duration.zero);
+    expect((reads.reading, idle), (true, false));
+    reads.end();
+    await Future<void>.delayed(Duration.zero);
+    expect((reads.reading, idle), (false, true));
+  });
 }
