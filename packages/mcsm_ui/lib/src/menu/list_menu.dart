@@ -10,6 +10,7 @@ import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 import '../widgets/legend_popup.dart';
 import '../widgets/list_items.dart';
+import 'row_list.dart';
 
 /// One row of a list menu, named by [id] as the game's menus name theirs.
 sealed class UiMenuItem {
@@ -126,7 +127,8 @@ abstract final class UiListLayout {
 }
 
 /// A [UiMenuPage] in S2's list layout, the header centred over a column of
-/// rows that scrolls when the rows do not fit above the legend.
+/// rows that scrolls a row at a time when the rows do not fit above the
+/// legend.
 class UiListMenu extends StatelessWidget {
   const UiListMenu(this.page, {super.key, this.centreX = 960});
 
@@ -156,19 +158,15 @@ class UiListMenu extends StatelessWidget {
             width: centreX * 2 * px,
             top: UiListLayout.firstItemTop * px,
             bottom: (uiReferenceHeight - UiListLayout.legendTop + 20) * px,
-            child: SingleChildScrollView(
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final i in page.items)
-                      SizedBox(
-                        height: UiListLayout.rowHeight(i) * px,
-                        child: Center(child: _row(i, autofocus: i.id == focus)),
-                      ),
-                  ],
-                ),
-              ),
+            child: UiRowList(
+              key: ValueKey(page.id),
+              heights: [
+                for (final i in page.items) UiListLayout.rowHeight(i) * px,
+              ],
+              rows: [
+                for (final i in page.items)
+                  Center(child: _row(i, autofocus: i.id == focus)),
+              ],
             ),
           ),
           if (page.legend.isNotEmpty)

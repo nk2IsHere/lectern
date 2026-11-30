@@ -12,6 +12,7 @@ import '../theme/ui_theme.dart';
 import '../widgets/legend_popup.dart';
 import '../widgets/list_items.dart';
 import 'list_menu.dart';
+import 'row_list.dart';
 
 /// The places of the side menu, in reference pixels from the view's top
 /// left.
@@ -72,46 +73,45 @@ class _UiSideMenuState extends State<UiSideMenu> {
     final backdrop = _info?.backdrop ?? widget.backdrop;
     final rows = <Widget>[
       for (final i in page.items)
-        SizedBox(
-          height: UiListLayout.rowHeight(i) * px,
-          child: Center(
-            child: switch (i) {
-              UiMenuButton() => UiListButton(
-                key: ValueKey('${page.id}/${i.id}'),
-                label: i.label,
-                onPressed: i.onPressed,
-                locked: i.locked,
-                autofocus: i.id == focus,
-                onSelected: () => setState(() => _info = i.info),
-              ),
-              UiMenuToggle() => UiListToggle(
-                key: ValueKey('${page.id}/${i.id}'),
-                label: i.label,
-                values: i.values,
-                index: i.index,
-                onChanged: i.onChanged,
-                autofocus: i.id == focus,
-              ),
-              UiMenuSlider() => UiListSlider(
-                key: ValueKey('${page.id}/${i.id}'),
-                label: i.label,
-                value: i.value,
-                onChanged: i.onChanged,
-              ),
-              UiMenuText() => UiText(i.text, style: i.style, maxLines: 1),
-            },
-          ),
-        ),
-      if (widget.logo case final logo?)
-        Padding(
-          padding: EdgeInsets.only(top: 0.4 * uiUnit * px),
-          child: SizedBox(
-            width: UiSkin.listButtonSize.width * px,
-            height: UiSkin.listButtonSize.width / 2 * px,
-            child: UiImage(logo, cover: true),
-          ),
+        Center(
+          child: switch (i) {
+            UiMenuButton() => UiListButton(
+              key: ValueKey('${page.id}/${i.id}'),
+              label: i.label,
+              onPressed: i.onPressed,
+              locked: i.locked,
+              autofocus: i.id == focus,
+              onSelected: () => setState(() => _info = i.info),
+            ),
+            UiMenuToggle() => UiListToggle(
+              key: ValueKey('${page.id}/${i.id}'),
+              label: i.label,
+              values: i.values,
+              index: i.index,
+              onChanged: i.onChanged,
+              autofocus: i.id == focus,
+            ),
+            UiMenuSlider() => UiListSlider(
+              key: ValueKey('${page.id}/${i.id}'),
+              label: i.label,
+              value: i.value,
+              onChanged: i.onChanged,
+            ),
+            UiMenuText() => UiText(i.text, style: i.style, maxLines: 1),
+          },
         ),
     ];
+    final logo = switch (widget.logo) {
+      final logo? => Padding(
+        padding: EdgeInsets.only(top: 0.4 * uiUnit * px),
+        child: SizedBox(
+          width: UiSkin.listButtonSize.width * px,
+          height: UiSkin.listButtonSize.width / 2 * px,
+          child: UiImage(logo, cover: true),
+        ),
+      ),
+      null => null,
+    };
     return UiInputScope(
       onBack: page.onBack,
       child: Stack(
@@ -151,10 +151,13 @@ class _UiSideMenuState extends State<UiSideMenu> {
             width: UiSideLayout.columnCentreX * 2 * px,
             top: UiSideLayout.firstItemTop * px,
             bottom: (uiReferenceHeight - UiListLayout.legendTop + 20) * px,
-            child: SingleChildScrollView(
-              child: Center(
-                child: Column(mainAxisSize: MainAxisSize.min, children: rows),
-              ),
+            child: UiRowList(
+              key: ValueKey(page.id),
+              heights: [
+                for (final i in page.items) UiListLayout.rowHeight(i) * px,
+              ],
+              rows: rows,
+              footer: logo,
             ),
           ),
           // The panel's texts are over the art, and S2's episode select

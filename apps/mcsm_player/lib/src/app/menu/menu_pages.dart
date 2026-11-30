@@ -5,6 +5,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import '../launch/args.dart' show InputKind;
 import 'controls_diagram.dart';
 import 'game_catalog.dart';
 import 'game_menu.dart';
@@ -580,7 +581,12 @@ UiMenuPage _controls(GameMenuState m, List<UiLegendEntry> legend) {
       UiMenuToggle(
         'input',
         'Input',
-        [for (final (_, label) in inputs) label],
+        // The launcher's long label of Auto takes two lines in a toggle's
+        // value; a pad's name stays whole.
+        [
+          for (final (device, label) in inputs)
+            device.kind == InputKind.auto ? 'Auto' : label,
+        ],
         index < 0 ? 0 : index,
         (i) => m.widget.options.onInputDevice(inputs[i].$1),
       ),
