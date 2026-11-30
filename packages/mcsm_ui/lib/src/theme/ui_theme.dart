@@ -121,7 +121,9 @@ class UiAt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
-    double? p(double? v) => v == null ? null : v * px;
+    final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
+    // On a whole device pixel: a texel edge between two pixels blurs.
+    double? p(double? v) => v == null ? null : (v * px * dpr).round() / dpr;
     return Positioned(
       left: p(left),
       top: p(top),

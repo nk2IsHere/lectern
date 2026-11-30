@@ -7,7 +7,14 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_look/mcsm_look.dart'
-    show TextLayout, TextLayoutStyle, layoutText, textBackgroundBox;
+    show
+        FontGlyph,
+        TextFont,
+        TextLayout,
+        TextLayoutStyle,
+        TextQuad,
+        layoutText,
+        textBackgroundBox;
 import 'package:vector_math/vector_math.dart' show Vector4;
 
 import 'ui_assets.dart';
@@ -137,6 +144,7 @@ class UiText extends StatelessWidget {
       width: width,
       maxLines: maxLines,
       px: px,
+      dpr: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
     );
   }
 }
@@ -156,6 +164,7 @@ class _GlyphText extends LeafRenderObjectWidget {
     required this.width,
     required this.maxLines,
     required this.px,
+    required this.dpr,
   });
 
   final String text;
@@ -165,16 +174,51 @@ class _GlyphText extends LeafRenderObjectWidget {
   final UiAlign align;
   final double? width;
   final int maxLines;
-  final double px;
+  final double px, dpr;
 
   @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderGlyphText(text, font, assets, style, align, width, maxLines, px);
+  RenderObject createRenderObject(BuildContext context) => _RenderGlyphText(
+    text,
+    font,
+    assets,
+    style,
+    align,
+    width,
+    maxLines,
+    px,
+    dpr,
+  );
 
   @override
   void updateRenderObject(BuildContext context, _RenderGlyphText r) =>
-      r.set(text, font, assets, style, align, width, maxLines, px);
+      r.set(text, font, assets, style, align, width, maxLines, px, dpr);
 }
+
+/// A glyph quad drawn from a larger face, in layout pixels.
+typedef _Drawn = ({
+  ui.Image image,
+  double left,
+  double top,
+  double width,
+  FontGlyph glyph,
+});
+
+/// The faces of each smooth font family, smallest first.
+const _sizes = ['Small', 'Medium', 'Large'];
+
+/// A glyph's key by its page and the texel of its UV rect's corner.
+int _uvKey(int page, double u, double v, TextFont f) =>
+    (page << 40) |
+    ((u * f.pageWidth).round() << 20) |
+    (v * f.pageHeight).round();
+
+/// The glyphs of a font by [_uvKey].
+final _uvIndex = Expando<Map<int, int>>('glyphs by UV');
+
+Map<int, int> _glyphsByUv(TextFont f) => _uvIndex[f] ??= {
+  for (final MapEntry(key: cp, value: g) in f.glyphs.entries)
+    _uvKey(g.page, g.left, g.top, f): cp,
+};
 
 /// The quads of one font page as atlas data.
 class _Batch {
@@ -198,6 +242,7 @@ class _RenderGlyphText extends RenderBox {
     this._width,
     this._maxLines,
     this._px,
+    this._dpr,
   ) {
     _paint.filterQuality = _pixelFont(_font.name)
         ? FilterQuality.none
@@ -211,7 +256,7 @@ class _RenderGlyphText extends RenderBox {
   UiAlign _align;
   double? _width;
   int _maxLines;
-  double _px;
+  double _px, _dpr;
 
   TextLayout? _layout;
   List<_Batch> _batches = const [];
@@ -234,6 +279,7 @@ class _RenderGlyphText extends RenderBox {
     double? width,
     int maxLines,
     double px,
+    double dpr,
   ) {
     if (text == _text &&
         font == _font &&
@@ -241,9 +287,11 @@ class _RenderGlyphText extends RenderBox {
         align == _align &&
         width == _width &&
         maxLines == _maxLines &&
-        px == _px) {
+        px == _px &&
+        dpr == _dpr) {
       return;
     }
+    _dpr = dpr;
     _text = text;
     _font = font;
     _assets = assets;
@@ -339,6 +387,29 @@ class _RenderGlyphText extends RenderBox {
     ], true);
   }
 
+  /// The face of the text's smooth font family that draws its glyphs at
+  /// least at their size on the screen, with the index of the text's own
+  /// glyphs. Null for a bitmap font or when the text's own face is that
+  /// face. The faces are the same letters rendered at 28 to 60 pixels, and
+  /// a smaller face drawn larger than its texels blurs.
+  (UiFont, Map<int, int>)? _sharpFace(TextLayout l) {
+    final name = _font.name;
+    if (_pixelFont(name)) return null;
+    final size = _sizes.where(name.endsWith).firstOrNull;
+    if (size == null) return null;
+    final family = name.substring(0, name.length - size.length);
+    final shown = _font.font.height * _style.glyphScale * _px * _dpr;
+    UiFont? pick;
+    for (final s in _sizes) {
+      final f = _assets.font('$family$s');
+      if (f == null) continue;
+      pick = f;
+      if (f.font.height >= shown * 0.98) break;
+    }
+    if (pick == null || pick.font.height <= _font.font.height) return null;
+    return (pick, _glyphsByUv(_font.font));
+  }
+
   // alloc-cold: a text is laid out again only when it or its size changes.
   List<_Batch> _build(TextLayout l, double ox, double top) {
     final byImage = <ui.Image, _Batch>{};
@@ -350,19 +421,52 @@ class _RenderGlyphText extends RenderBox {
       return f.pages[page];
     }
 
+    final sharp = _sharpFace(l);
+    // A glyph of the text's own font draws from [sharp]'s page when there
+    // is one: its quad is the layout's, the glyph's picture the larger
+    // face's at the same size.
+    _Drawn? drawn(TextQuad q) {
+      if (sharp == null || q.page < 0 || q.font != null) return null;
+      final (face, index) = sharp;
+      final f = _font.font;
+      final cp = index[_uvKey(q.page, q.u0, q.v0, f)];
+      final g = cp == null ? null : f.glyphs[cp];
+      final big = cp == null ? null : face.font.glyphs[cp];
+      if (g == null || big == null || g.width == 0) return null;
+      if (big.page >= face.pages.length) return null;
+      final c = q.corners;
+      final gs = (c[4] - c[0]) / g.width;
+      final r = f.height / face.font.height;
+      return (
+        image: face.pages[big.page],
+        left: c[0] + (big.xOffset * r - g.xOffset) * gs,
+        top: c[1] - (big.yOffset * r - g.yOffset) * gs,
+        width: big.width * r * gs,
+        glyph: big,
+      );
+    }
+
     for (final q in l.quads) {
-      final i = imageOf(q.page, q.font) ?? _assets.image(q.image ?? '');
+      final i =
+          drawn(q)?.image ??
+          imageOf(q.page, q.font) ??
+          _assets.image(q.image ?? '');
       if (i != null) counts[i] = (counts[i] ?? 0) + 1;
     }
     for (final q in l.quads) {
-      final img = imageOf(q.page, q.font) ?? _assets.image(q.image ?? '');
+      final d = drawn(q);
+      final img =
+          d?.image ?? imageOf(q.page, q.font) ?? _assets.image(q.image ?? '');
       if (img == null) continue;
       final b = byImage[img] ??= _Batch(img, counts[img]!);
       final c = q.corners;
-      final x0 = (c[0] + ox) * _px;
-      final y0 = (top - c[1]) * _px;
-      final sw = (q.u1 - q.u0) * img.width;
-      final qw = (c[4] - c[0]) * _px;
+      final g = d?.glyph;
+      final u0 = g?.left ?? q.u0, v0 = g?.top ?? q.v0;
+      final u1 = g?.right ?? q.u1, v1 = g?.bottom ?? q.v1;
+      final x0 = ((d?.left ?? c[0]) + ox) * _px;
+      final y0 = (top - (d?.top ?? c[1])) * _px;
+      final sw = (u1 - u0) * img.width;
+      final qw = (d?.width ?? (c[4] - c[0])) * _px;
       final s = sw == 0 ? 0.0 : qw / sw;
       final k = b.count * 4;
       b.transforms
@@ -371,10 +475,10 @@ class _RenderGlyphText extends RenderBox {
         ..[k + 2] = x0
         ..[k + 3] = y0;
       b.rects
-        ..[k] = q.u0 * img.width
-        ..[k + 1] = q.v0 * img.height
-        ..[k + 2] = q.u1 * img.width
-        ..[k + 3] = q.v1 * img.height;
+        ..[k] = u0 * img.width
+        ..[k + 1] = v0 * img.height
+        ..[k + 2] = u1 * img.width
+        ..[k + 3] = v1 * img.height;
       b.colors[b.count] = Color.from(
         alpha: q.color.w.clamp(0, 1),
         red: q.color.x.clamp(0, 1),

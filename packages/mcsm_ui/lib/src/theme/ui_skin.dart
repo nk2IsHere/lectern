@@ -162,7 +162,8 @@ class UiDirt extends StatelessWidget {
 }
 
 /// Draws state [state] of [slice] into [dst] on [canvas], a border texel
-/// [borderScale] logical pixels.
+/// [borderScale] logical pixels. The skin's pieces are pixel art and draw
+/// point sampled by default, each texel a sharp block at any scale.
 void paintUiSlice(
   Canvas canvas,
   ui.Image image,
@@ -172,7 +173,7 @@ void paintUiSlice(
   double borderScale = 1,
   Paint? paint,
 }) {
-  final p = paint ?? (Paint()..filterQuality = FilterQuality.low);
+  final p = paint ?? (Paint()..filterQuality = FilterQuality.none);
   final w = image.width.toDouble(), h = image.height.toDouble();
   final s = slice.src.shift(slice.stateStep * state.toDouble());
   final src = Rect.fromLTRB(s.left * w, s.top * h, s.right * w, s.bottom * h);
@@ -280,7 +281,7 @@ class _SlicePainter extends CustomPainter {
       state: state,
       borderScale: k,
       paint: Paint()
-        ..filterQuality = FilterQuality.low
+        ..filterQuality = FilterQuality.none
         ..color = Color.fromRGBO(255, 255, 255, opacity)
         ..colorFilter = tint == null
             ? null

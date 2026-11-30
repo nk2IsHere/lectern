@@ -628,13 +628,17 @@ class _PlayerHostState extends State<PlayerHost> {
     'runs/menu-${DateTime.now().toIso8601String().replaceAll(':', '')}',
   );
 
-  /// Writes the menu's picture as `<n>.png` under the run's menu folder.
+  /// Writes the menu's picture as `<n>.png` under the run's menu folder, at
+  /// the window's device pixels.
   // alloc-cold: an unattended check's few pictures of the menu.
   Future<void> _menuShot(int n) async {
     final boundary =
         _menuKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) return;
-    final image = await boundary.toImage();
+    // At the window's own pixels, as the screen shows the menu.
+    final image = await boundary.toImage(
+      pixelRatio: View.of(context).devicePixelRatio,
+    );
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     if (bytes == null) return;
