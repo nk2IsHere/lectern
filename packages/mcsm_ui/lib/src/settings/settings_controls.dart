@@ -11,6 +11,35 @@ import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 import '../widgets/list_items.dart';
 
+/// The sizes that every value control and button of the menus share, in
+/// reference pixels.
+abstract final class UiMetrics {
+  /// The height of a value control in a row and of the cells of a binding.
+  static const control = 52.0;
+
+  /// The width of the value column that every control fills.
+  static const value = 420.0;
+
+  /// The height of a button on its own, such as a popup's or Done, S2's
+  /// list button's.
+  static const button = 90.0;
+}
+
+/// [child], a label on a control, lifted to the control's middle. The
+/// bitmap fonts' boxes hold room under the glyphs.
+class UiLift extends StatelessWidget {
+  const UiLift({super.key, required this.child, this.by = 3});
+
+  final Widget child;
+  final double by;
+
+  @override
+  Widget build(BuildContext context) => Transform.translate(
+    offset: Offset(0, -by * UiScale.of(context)),
+    child: child,
+  );
+}
+
 /// The states of S2's list button texture that the controls draw: the
 /// stone, the selection's blue fill with its yellow frame, the dark fill and
 /// the dark fill with the yellow frame.
@@ -73,7 +102,8 @@ class UiChevron extends StatelessWidget {
   }
 }
 
-/// A key of the keyboard as a small stone key with its [label].
+/// A key of the keyboard as a pixel key with its [label], light grey with
+/// a darker lower edge as the game's controls diagram draws its keys.
 class UiKeyCap extends StatelessWidget {
   const UiKeyCap(this.label, {super.key, this.height = 48});
 
@@ -87,14 +117,24 @@ class UiKeyCap extends StatelessWidget {
       constraints: BoxConstraints(minWidth: height * px),
       child: SizedBox(
         height: height * px,
-        child: UiStoneBox(
+        child: CustomPaint(
+          painter: _KeyPainter(height * px / 12),
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 8 * px),
+            padding: EdgeInsets.fromLTRB(
+              height * 0.22 * px,
+              0,
+              height * 0.22 * px,
+              height * 0.16 * px,
+            ),
             child: Center(
               widthFactor: 1,
               child: UiText(
                 label,
-                style: UiStyles.rowLabel.copyWith(glyphScale: 0.85),
+                style: UiTextStyle(
+                  font: UiStyles.rowLabel.font,
+                  glyphScale: (height / 48 * 0.8).clamp(0.5, 1.0),
+                  color: const Color(0xFF2A2A2A),
+                ),
                 maxLines: 1,
               ),
             ),
@@ -103,6 +143,38 @@ class UiKeyCap extends StatelessWidget {
       ),
     );
   }
+}
+
+class _KeyPainter extends CustomPainter {
+  _KeyPainter(this.c);
+
+  /// One pixel of the key's grid.
+  final double c;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    canvas
+      ..drawRect(
+        Rect.fromLTWH(c, 0, w - 2 * c, h),
+        Paint()..color = const Color(0xFF6E6E6E),
+      )
+      ..drawRect(
+        Rect.fromLTWH(0, c, w, h - 2 * c),
+        Paint()..color = const Color(0xFF6E6E6E),
+      )
+      ..drawRect(
+        Rect.fromLTWH(c, c, w - 2 * c, h - 3 * c),
+        Paint()..color = const Color(0xFFE4E4E4),
+      )
+      ..drawRect(
+        Rect.fromLTWH(c, h - 3 * c, w - 2 * c, 2 * c),
+        Paint()..color = const Color(0xFFA9A9A9),
+      );
+  }
+
+  @override
+  bool shouldRepaint(_KeyPainter old) => old.c != c;
 }
 
 /// A season texture of a glyph, [size] reference pixels square.
@@ -273,17 +345,19 @@ class _UiSegmentsState extends State<UiSegments> {
                           ? UiStone.selected
                           : UiStone.normal,
                       child: Center(
-                        child: UiText(
-                          v,
-                          style: UiStyles.rowLabel.copyWith(
-                            glyphScale: 0.85,
-                            color: _valueColour(
-                              set: i == widget.index,
-                              enabled: widget.enabled,
+                        child: UiLift(
+                          child: UiText(
+                            v,
+                            style: UiStyles.rowLabel.copyWith(
+                              glyphScale: 0.85,
+                              color: _valueColour(
+                                set: i == widget.index,
+                                enabled: widget.enabled,
+                              ),
                             ),
+                            width: w - 12,
+                            maxLines: 1,
                           ),
-                          width: w - 12,
-                          maxLines: 1,
                         ),
                       ),
                     ),
@@ -330,24 +404,26 @@ class UiDropdownBox extends StatelessWidget {
       child: UiStoneBox(
         state: !enabled
             ? UiStone.dark
-            : hover || open
+            : hover && !open
             ? UiStone.selected
             : UiStone.normal,
         child: Row(
           children: [
             SizedBox(width: 18 * px),
             Expanded(
-              child: UiText(
-                value,
-                style: UiStyles.rowLabel.copyWith(
-                  glyphScale: 0.85,
-                  color: enabled
-                      ? const Color(0xFFFFFFFF)
-                      : const Color(0xFF777777),
+              child: UiLift(
+                child: UiText(
+                  value,
+                  style: UiStyles.rowLabel.copyWith(
+                    glyphScale: 0.85,
+                    color: enabled
+                        ? const Color(0xFFFFFFFF)
+                        : const Color(0xFF777777),
+                  ),
+                  align: UiAlign.left,
+                  width: width - 80,
+                  maxLines: 1,
                 ),
-                align: UiAlign.left,
-                width: width - 80,
-                maxLines: 1,
               ),
             ),
             UiChevron(quarterTurns: open ? 0 : 2, opacity: enabled ? 1 : 0.4),
@@ -449,8 +525,8 @@ class UiStoneButton extends StatelessWidget {
     this.hover = false,
     this.pressed = false,
     this.enabled = true,
-    this.width = 300,
-    this.height = 52,
+    this.width = UiMetrics.value,
+    this.height = UiMetrics.control,
   });
 
   final String label;
@@ -472,16 +548,18 @@ class UiStoneButton extends StatelessWidget {
               ? UiStone.selected
               : UiStone.normal,
           child: Center(
-            child: UiText(
-              label,
-              style: UiStyles.rowLabel.copyWith(
-                glyphScale: 0.85,
-                color: enabled
-                    ? const Color(0xFFFFFFFF)
-                    : const Color(0xFF777777),
+            child: UiLift(
+              child: UiText(
+                label,
+                style: UiStyles.rowLabel.copyWith(
+                  glyphScale: 0.85,
+                  color: enabled
+                      ? const Color(0xFFFFFFFF)
+                      : const Color(0xFF777777),
+                ),
+                width: width - 20,
+                maxLines: 1,
               ),
-              width: width - 20,
-              maxLines: 1,
             ),
           ),
         ),
@@ -542,16 +620,18 @@ class UiCycleBox extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => onStep(1),
                 child: Center(
-                  child: UiText(
-                    value,
-                    style: UiStyles.rowLabel.copyWith(
-                      glyphScale: 0.85,
-                      color: enabled
-                          ? const Color(0xFFFFFFFF)
-                          : const Color(0xFF777777),
+                  child: UiLift(
+                    child: UiText(
+                      value,
+                      style: UiStyles.rowLabel.copyWith(
+                        glyphScale: 0.85,
+                        color: enabled
+                            ? const Color(0xFFFFFFFF)
+                            : const Color(0xFF777777),
+                      ),
+                      width: width - 2 * end,
+                      maxLines: 1,
                     ),
-                    width: width - 2 * end,
-                    maxLines: 1,
                   ),
                 ),
               ),

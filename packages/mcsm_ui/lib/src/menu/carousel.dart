@@ -3,8 +3,10 @@
 // button at the left [SRC ui_carouselDisplay.scene, Menu_Carousel.lua,
 // UI_CarouselElementEpisode.lua] [ORACLE S2 episode select at 1280x800,
 // Episode 1 and Episode 5 selected].
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/widgets.dart';
 
+import '../settings/settings_bars.dart' show UiBackBar;
 import '../theme/ui_focus.dart';
 import '../theme/ui_skin.dart';
 import '../theme/ui_text.dart';
@@ -52,9 +54,13 @@ class UiCarouselPage {
     this.legend = const [],
     this.onBack,
     this.onSelected,
+    this.path = const [],
   });
 
   final String id;
+
+  /// The breadcrumb of the way back at the top left.
+  final List<String> path;
   final List<UiCarouselCard> cards;
   final String? focus;
   final List<UiLegendEntry> legend;
@@ -167,6 +173,9 @@ class UiCarouselState extends State<UiCarousel> {
   /// How far the cards moved left, in reference pixels.
   double _scroll = 0;
 
+  /// The side the selection last moved to, 1 right and -1 left.
+  int _moved = 1;
+
   final _action = FocusNode();
   final _cards = <FocusNode>[];
 
@@ -216,6 +225,7 @@ class UiCarouselState extends State<UiCarousel> {
     final n = i.clamp(0, cards.length - 1);
     if (n != index) {
       setState(() {
+        _moved = n > index ? 1 : -1;
         index = n;
         _follow();
       });
@@ -260,8 +270,23 @@ class UiCarouselState extends State<UiCarousel> {
           children: [
             Positioned.fill(
               child: IgnorePointer(
+                // The new art slides in from the side the selection moved
+                // to while the old one fades, as S2's transition chore
+                // moves its two image agents [SRC Menu_Carousel.lua
+                // PopulateElement].
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
+                  duration: const Duration(milliseconds: 300),
+                  switchInCurve: Curves.easeOutCubic,
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(
+                      position: Tween(
+                        begin: Offset(0.04 * _moved, 0),
+                        end: Offset.zero,
+                      ).animate(a),
+                      child: child,
+                    ),
+                  ),
                   child: SizedBox.expand(
                     key: ValueKey(card.backdrop),
                     child: card.backdrop == null
@@ -305,22 +330,42 @@ class UiCarouselState extends State<UiCarousel> {
               height:
                   (UiCarouselLayout.labelTop - UiCarouselLayout.cardTop + 56) *
                   px,
-              child: ClipRect(child: _row(page, px)),
-            ),
-            for (final (side, show) in [
-              (-1, _scroll > 0.5),
-              (
-                1,
-                _cardLeft(page.cards.length - 1) +
-                        UiCarouselLayout.cardSize.width >
-                    uiReferenceWidth,
+              // The wheel moves the selection a card. The row eases to its
+              // place.
+              child: Listener(
+                onPointerSignal: (e) {
+                  if (e is PointerScrollEvent && e.scrollDelta.dy != 0) {
+                    select(index + (e.scrollDelta.dy > 0 ? 1 : -1));
+                  }
+                },
+                child: ClipRect(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: _scroll),
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, at, _) => _row(page, px, at),
+                  ),
+                ),
               ),
-            ])
-              if (show) _arrow(side, px),
+            ),
+            // The arrows show while there is more than one card, dim at
+            // the row's ends.
+            if (page.cards.length > 1)
+              for (final side in const [-1, 1])
+                _arrow(
+                  side,
+                  px,
+                  side < 0 ? index > 0 : index < page.cards.length - 1,
+                ),
+            if (page.onBack case final back?)
+              UiBackBar(path: page.path, onBack: back),
             UiAt(
               left: UiCarouselLayout.left,
               top: UiCarouselLayout.legendTop,
-              child: UiLegend([...page.legend, ...card.legend]),
+              child: UiLegend([
+                for (final e in [...page.legend, ...card.legend])
+                  if (!UiBackBar.isBack(e)) e,
+              ]),
             ),
           ],
         ),
@@ -370,12 +415,12 @@ class UiCarouselState extends State<UiCarousel> {
     ],
   );
 
-  Widget _row(UiCarouselPage page, double px) => Stack(
+  Widget _row(UiCarouselPage page, double px, double scroll) => Stack(
     clipBehavior: Clip.none,
     children: [
       for (final (i, c) in page.cards.indexed)
         Positioned(
-          left: _cardLeft(i) * px,
+          left: (_cardLeft(i) + _scroll - scroll) * px,
           top: 8 * px,
           width: UiCarouselLayout.cardSize.width * px,
           height:
@@ -397,8 +442,8 @@ class UiCarouselState extends State<UiCarousel> {
   );
 
   /// The mouse's arrows at the row's ends, which move the selection a card
-  /// along when cards are off the row on that side.
-  Widget _arrow(int side, double px) {
+  /// along while [more] cards are on that side.
+  Widget _arrow(int side, double px, bool more) {
     const size = 64.0;
     return UiAt(
       left: side < 0 ? 40 : uiReferenceWidth - 40 - size,
@@ -413,6 +458,7 @@ class UiCarouselState extends State<UiCarousel> {
             side < 0
                 ? 'ui_carouselTab_shoulderButtonMouseLeft'
                 : 'ui_carouselTab_shoulderButtonMouseRight',
+            opacity: more ? 1 : 0.3,
           ),
         ),
       ),
@@ -446,6 +492,7 @@ class _Card extends StatelessWidget {
     return UiControl(
       focusNode: node,
       autofocus: autofocus,
+      hoverFocus: false,
       onSelected: onSelected,
       onAdjust: onAdjust,
       onPressed: onPressed,
@@ -472,6 +519,8 @@ class _Card extends StatelessWidget {
                   ),
                   tint: selected
                       ? const Color(0xFFFFFFFF)
+                      : UiHover.of(context)
+                      ? const Color(0xFF9A9A9A)
                       : const Color(0xFF000000),
                 ),
               ],
@@ -493,6 +542,8 @@ class _Card extends StatelessWidget {
                 style: _Styles.label.copyWith(
                   color: selected
                       ? const Color(0xFFFFFFFF)
+                      : UiHover.of(context)
+                      ? const Color.fromRGBO(255, 255, 255, 0.7)
                       : const Color.fromRGBO(255, 255, 255, 0.35),
                 ),
                 width: s.width + 40,

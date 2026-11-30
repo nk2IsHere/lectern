@@ -12,6 +12,7 @@ export 'src/game/ui_units.dart';
 export 'src/menu/carousel.dart';
 export 'src/menu/list_menu.dart';
 export 'src/menu/loading_screen.dart';
+export 'src/menu/menu_dialog.dart';
 export 'src/menu/side_menu.dart';
 export 'src/settings/settings_bars.dart';
 export 'src/settings/settings_binding.dart';

@@ -223,7 +223,12 @@ class UiControl extends StatefulWidget {
     this.pressSound = UiSound.press,
     this.onSelected,
     this.focusNode,
+    this.hoverFocus = true,
   });
+
+  /// The mouse over the control gives it the focus. Without it the mouse
+  /// only highlights the control and a click selects it.
+  final bool hoverFocus;
 
   /// The control's node, for a screen that moves the focus itself. The
   /// control makes its own when null.
@@ -249,6 +254,9 @@ class _UiControlState extends State<UiControl> {
   FocusNode get _node => widget.focusNode ?? _own!;
   bool _selected = false;
   bool _down = false;
+
+  /// The mouse is over a control that takes no focus by hover.
+  bool _hover = false;
   Timer? _flash;
 
   @override
@@ -298,6 +306,10 @@ class _UiControlState extends State<UiControl> {
     autofocus: widget.autofocus && widget.enabled,
     mouseCursor: SystemMouseCursors.basic,
     onShowHoverHighlight: (h) {
+      if (!widget.hoverFocus) {
+        if (h != _hover) setState(() => _hover = h);
+        return;
+      }
       if (h && widget.enabled && !_node.hasFocus) _node.requestFocus();
     },
     onFocusChange: (f) {
@@ -329,9 +341,26 @@ class _UiControlState extends State<UiControl> {
       onTapCancel: () => _setDown(false),
       onTapUp: (_) => _setDown(false),
       onTap: _press,
-      child:
-          widget.stateBuilder?.call(context, _selected, _down) ??
-          widget.builder!(context, _selected),
+      child: UiHover(
+        hover: _hover,
+        child:
+            widget.stateBuilder?.call(context, _selected, _down) ??
+            widget.builder!(context, _selected),
+      ),
     ),
   );
+}
+
+/// Tells a control's look that the mouse is over it while the control takes
+/// no focus by hover.
+class UiHover extends InheritedWidget {
+  const UiHover({super.key, required this.hover, required super.child});
+
+  final bool hover;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<UiHover>()?.hover ?? false;
+
+  @override
+  bool updateShouldNotify(UiHover old) => old.hover != hover;
 }

@@ -95,7 +95,9 @@ class UiSettingRow extends StatelessWidget {
       if (v < 0 || v > 1) _sound(context, UiSound.locked);
       return;
     }
-    _sound(context, c > s.value ? UiSound.sliderUp : UiSound.sliderDown);
+    if (UiSliderPace.due()) {
+      _sound(context, c > s.value ? UiSound.sliderUp : UiSound.sliderDown);
+    }
     s.onChanged(c);
   }
 
@@ -256,7 +258,6 @@ class UiSettingRow extends StatelessWidget {
           },
         );
       case UiSettingSlider():
-        final px = UiScale.of(context);
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -267,12 +268,11 @@ class UiSettingRow extends StatelessWidget {
               width: UiSettingsLayout.sliderWidth,
               onSet: (v) => _setSlider(context, s, v),
             ),
-            SizedBox(width: 16 * px),
             UiText(
               s.text ?? '${(s.value * 100).round()} %',
               style: UiStyles.rowLabel.copyWith(glyphScale: 0.85),
-              align: UiAlign.left,
-              width: w - UiSettingsLayout.sliderWidth - 16,
+              align: UiAlign.right,
+              width: w - UiSettingsLayout.sliderWidth,
               maxLines: 1,
             ),
           ],
@@ -300,7 +300,13 @@ class UiSettingRow extends StatelessWidget {
       case UiSettingHeading():
         return const SizedBox.shrink();
       case UiSettingButton() when s.action.isEmpty:
-        return const UiChevron(quarterTurns: 1, size: 30);
+        return SizedBox(
+          width: w * UiScale.of(context),
+          child: const Align(
+            alignment: Alignment.centerRight,
+            child: UiChevron(quarterTurns: 1, size: 30),
+          ),
+        );
       case UiSettingButton():
         return GestureDetector(
           onTap: s.enabled
@@ -313,7 +319,7 @@ class UiSettingRow extends StatelessWidget {
             label: s.action,
             hover: false,
             enabled: s.enabled,
-            width: 300,
+            width: w,
           ),
         );
     }

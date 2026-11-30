@@ -8,7 +8,9 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 import 'controls_diagram.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
+import '../launch/args.dart' show InputKind;
 import 'game_menu.dart';
+import 'menu_service.dart' show MenuSave;
 import 'settings_tabs.dart';
 
 /// The dialog nodes the menu reads of [season]'s ui_menu.dlog.
@@ -94,7 +96,14 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
     ['main'] => _main(m),
     ['episodes'] => episodesPage(m, legend),
     ['episode', final name] => episodePage(m, name, legend),
-    ['saves'] => _list(_saves(m, legend)),
+    ['saves'] => (
+      page: UiMenuPage(id: id, onBack: m.back),
+      side: false,
+      backdrop: null,
+      body: null,
+      carousel: null,
+      settings: savesPage(m),
+    ),
     ['choices'] => _choices(m, legend),
     ['settings'] => (
       page: UiMenuPage(id: id, onBack: m.back),
@@ -108,6 +117,11 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
       UiMenuPage(
         id: id,
         header: m.text('label_controls', 'Controls'),
+        path: [
+          m.text('label_mainmenu', 'Main Menu'),
+          m.text('label_settings', 'Settings'),
+          m.text('label_controls', 'Controls'),
+        ],
         items: const [],
         legend: legend,
         onBack: m.back,
@@ -235,6 +249,10 @@ MenuPage _choices(GameMenuState m, List<UiLegendEntry> legend) {
     page: UiMenuPage(
       id: 'choices',
       header: m.text('label_stats', 'Choices'),
+      path: [
+        m.text('label_mainmenu', 'Main Menu'),
+        m.text('label_stats', 'Choices'),
+      ],
       items: items,
       legend: legend,
       onBack: m.back,
@@ -247,38 +265,58 @@ MenuPage _choices(GameMenuState m, List<UiLegendEntry> legend) {
   );
 }
 
-UiMenuPage _saves(GameMenuState m, List<UiLegendEntry> legend) {
-  final items = <UiMenuItem>[];
+/// The Save Files page in the settings' layout: a tab per season, a row per
+/// save, newest first, and the panel with the save's episode art and its
+/// details. A press loads the save.
+UiSettingsPage savesPage(GameMenuState m) {
+  final tabs = <UiSettingsTab>[];
   for (final season in m.seasons.keys.toList()..sort()) {
     final saves = [...m.seasons[season]!.saves]
       ..sort((a, b) => b.date.compareTo(a.date));
-    if (saves.isEmpty) continue;
-    items.add(UiMenuText('s$season', seasonTitle(season)));
-    for (final s in saves) {
-      final e = episodeOf(m.widget.catalog, s.project);
-      final label =
-          '${m.text('label_episode${s.episode}', 'Episode ${s.episode}')}  ${s.date}';
-      items.add(
-        UiMenuButton(
-          s.bundle,
-          stripMarkup(label),
-          e == null
-              ? null
-              : () => m.start(e, {
-                  'kind': 'continue',
-                  'save': s.bundle,
-                  'slot': s.slot,
-                }),
-          locked: e == null,
-        ),
-      );
-    }
+    tabs.add(
+      UiSettingsTab('saves$season', seasonTitle(season), [
+        if (saves.isEmpty)
+          UiSettingHeading('none$season', 'No saves of ${seasonTitle(season)}'),
+        for (final s in saves) _saveRow(m, s),
+      ]),
+    );
   }
-  return UiMenuPage(
-    id: 'saves',
-    header: m.text('header_saveFiles', 'Save Files'),
-    items: items,
-    legend: legend,
+  return UiSettingsPage(
+    path: [
+      m.text('label_mainmenu', 'Main Menu'),
+      m.text('label_saveFiles', 'Save Files'),
+    ],
+    tabs: tabs,
+    tab: m.savesTab.clamp(0, tabs.isEmpty ? 0 : tabs.length - 1),
+    onTab: m.setSavesTab,
     onBack: m.back,
+    padGlyphs: m.input.kind == InputKind.pad,
+  );
+}
+
+UiSetting _saveRow(GameMenuState m, MenuSave s) {
+  final e = episodeOf(m.widget.catalog, s.project);
+  final episode = stripMarkup(
+    m.text('label_episode${s.episode}', 'Episode ${s.episode}'),
+  );
+  final title = e == null ? '' : stripMarkup(episodeTitles(m, e).$2);
+  return UiSettingButton(
+    s.bundle,
+    episode,
+    action: s.date,
+    onPressed: () {
+      if (e != null) {
+        m.start(e, {'kind': 'continue', 'save': s.bundle, 'slot': s.slot});
+      }
+    },
+    disabled: e == null
+        ? 'The game folder has no slice of this episode.'
+        : null,
+    description: [
+      if (title.isNotEmpty) title,
+      'Saved ${s.date}',
+      'Playthrough ${slotNumber(s.slot)}',
+    ].join('\n'),
+    example: e == null ? null : (_) => UiImage(episodeBackdrop(e), cover: true),
   );
 }

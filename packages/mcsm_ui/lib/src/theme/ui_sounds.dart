@@ -48,3 +48,21 @@ class _Silent extends UiSounds {
   @override
   void play(UiSound sound) {}
 }
+
+/// The pace of a slider's sounds. A drag changes the value many times a
+/// second, and each change would start its sound again.
+abstract final class UiSliderPace {
+  static final _clock = Stopwatch()..start();
+  static int _last = -1000;
+
+  /// The shortest time between two slider sounds.
+  static const gapMs = 110;
+
+  /// True when a slider's sound may play now. Notes the play.
+  static bool due() {
+    final now = _clock.elapsedMilliseconds;
+    if (now - _last < gapMs) return false;
+    _last = now;
+    return true;
+  }
+}

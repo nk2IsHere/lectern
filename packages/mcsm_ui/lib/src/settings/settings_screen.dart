@@ -15,6 +15,7 @@ import '../theme/ui_sounds.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 import 'settings_bars.dart';
+import 'settings_controls.dart' show UiMetrics;
 import 'settings_data.dart';
 import 'settings_rows.dart';
 
@@ -27,7 +28,12 @@ abstract final class UiSettingsLayout {
   static const listTop = 236.0, listBottom = 1000.0, listWidth = 864.0;
   static const rowHeight = 64.0, rowPitch = 72.0;
   static const labelLeft = 24.0, labelWidth = 370.0;
-  static const valueLeft = 410.0, valueWidth = 420.0, sliderWidth = 250.0;
+
+  /// Every row's value control fills the value column, which ends at the
+  /// label's inset from the row's right edge.
+  static const valueWidth = UiMetrics.value;
+  static const valueLeft = listWidth - labelLeft - valueWidth;
+  static const sliderWidth = valueWidth - 100;
   static const scrollbarLeft = left + listWidth + 14, scrollbarWidth = 10.0;
   static const panelLeft = 1010.0, panelRight = 1824.0;
 
@@ -545,7 +551,7 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
       child: CompositedTransformFollower(
         link: _links[c.id]!,
         targetAnchor: Alignment.bottomLeft,
-        offset: Offset(0, 4 * px),
+        offset: Offset.zero,
         child: UiDropdownList(
           values: c.values,
           index: c.index,

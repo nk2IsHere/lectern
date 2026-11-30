@@ -10,7 +10,6 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 import '../brightness.dart';
 import '../launch/args.dart' show InputKind;
 import '../platform/bindings.dart';
-import 'controls_diagram.dart';
 import 'game_menu.dart';
 import 'menu_pages.dart' show keyArt;
 
@@ -87,7 +86,6 @@ UiSettingsTab _controls(GameMenuState m) {
           'The device the game reads and shows its prompts for. Auto takes '
           'the pad while one is connected and the keyboard and mouse '
           'otherwise.',
-      example: (_) => controlsDiagram(m),
     ),
     // The controls diagram of S2's Controls page [SRC Menu_Controls.lua].
     UiSettingButton(
@@ -97,7 +95,6 @@ UiSettingsTab _controls(GameMenuState m) {
       onPressed: () => m.open('settings:diagram'),
       description:
           'Shows the game\'s diagram of the controls for the input device.',
-      example: (_) => controlsDiagram(m),
     ),
     ...bindingRows(m),
   ]);

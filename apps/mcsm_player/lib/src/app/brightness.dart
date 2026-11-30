@@ -2,7 +2,6 @@
 // the UI, kept with the player's options, and its calibration screen in
 // the menus' look after S2's own (Menu_Gamma.lua and ui_popupGamma.scene:
 // a logo that should be barely visible, a slider and the way out).
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
@@ -109,12 +108,18 @@ class _BrightnessSetupState extends State<BrightnessSetup> {
   void _set(double v) {
     final c = ((v / _step).round() * _step).clamp(0.0, 1.0);
     if ((c - widget.value).abs() < 1e-9) {
-      UiTheme.of(context).sounds.play(UiSound.locked);
+      // A step past an end is refused. A drag that stays on the value is
+      // silent.
+      if ((v < 0 || v > 1) && UiSliderPace.due()) {
+        UiTheme.of(context).sounds.play(UiSound.locked);
+      }
       return;
     }
-    UiTheme.of(
-      context,
-    ).sounds.play(c > widget.value ? UiSound.sliderUp : UiSound.sliderDown);
+    if (UiSliderPace.due()) {
+      UiTheme.of(
+        context,
+      ).sounds.play(c > widget.value ? UiSound.sliderUp : UiSound.sliderDown);
+    }
     widget.onChanged(c);
   }
 
@@ -217,7 +222,7 @@ class _DoneButton extends StatelessWidget {
       label: label,
       hover: selected,
       pressed: pressed,
-      width: math.max(240, label.length * 22.0),
+      height: UiMetrics.button,
     ),
   );
 }

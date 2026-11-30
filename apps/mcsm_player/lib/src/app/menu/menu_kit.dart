@@ -64,9 +64,9 @@ final class MenuAudio extends UiSounds {
   /// Renders the sounds without playing them, as `--audio=mute`.
   final bool muted;
 
-  /// S2's main menu music [SRC S2's audio/events.json, event:/Music/Menu/];
-  /// which of its events the shipped menu starts is not traced.
-  static const music = 'event:/Music/Menu/MUS_Boot_090_A';
+  /// S2's main menu music, which the key art's chore plays and which loops
+  /// in its event [SRC S2's ui_keyArt.chore, events.json].
+  static const music = 'event:/Music/Menu/MUS_MakeIt_105_Main';
 
   AudioOutput? _out;
   Future<AudioOutput?>? _starting;

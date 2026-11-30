@@ -4,6 +4,7 @@
 // [ORACLE ep201 pause and settings menus at 1280x720].
 import 'package:flutter/widgets.dart';
 
+import '../settings/settings_bars.dart' show UiBackBar;
 import '../theme/ui_focus.dart';
 import '../theme/ui_skin.dart';
 import '../theme/ui_text.dart';
@@ -95,10 +96,18 @@ class UiMenuPage {
     this.legend = const [],
     this.onBack,
     this.focus,
+    this.path = const [],
   });
 
   final String id;
   final String header;
+
+  /// The breadcrumb of the page's way back at the top left, its last part
+  /// the page's own name. The [header] stands for it when empty.
+  final List<String> path;
+
+  /// The breadcrumb of the way back.
+  List<String> get crumbs => path.isEmpty ? [header] : path;
   final List<UiMenuItem> items;
   final List<UiLegendEntry> legend;
   final VoidCallback? onBack;
@@ -173,11 +182,14 @@ class UiListMenu extends StatelessWidget {
               ],
             ),
           ),
-          if (page.legend.isNotEmpty)
+          if (page.onBack case final back?)
+            UiBackBar(path: page.crumbs, onBack: back),
+          if (page.legend.where((e) => !UiBackBar.isBack(e)).toList()
+              case final rest when rest.isNotEmpty)
             UiAt(
               left: UiListLayout.legendLeft,
               top: UiListLayout.legendTop,
-              child: UiLegend(page.legend),
+              child: UiLegend(rest),
             ),
         ],
       ),

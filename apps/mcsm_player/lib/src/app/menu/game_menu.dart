@@ -66,8 +66,8 @@ class GameMenu extends StatefulWidget {
   });
 
   /// The ids of the buttons to press in turn, a second apart once the
-  /// seasons' texts are read (`--menu-press`). The id `back` goes back a
-  /// page, `up` and `down` move the focus as the arrow keys do, `left` and
+  /// seasons' texts are read (`--menu-press`). The id `enter` presses the
+  /// focused control as Enter does, `back` goes back a page, `up` and `down` move the focus as the arrow keys do, `left` and
   /// `right` change the focused value as they do. On the
   /// episode select a card's id selects that card, `action` presses its
   /// button and `more` opens its More Options. On the settings a tab's id
@@ -115,6 +115,11 @@ class GameMenuState extends State<GameMenu> {
   int settingsTab = 0;
 
   void setSettingsTab(int tab) => setState(() => settingsTab = tab);
+
+  /// The Save Files page's tab shown, a season's.
+  int savesTab = 0;
+
+  void setSavesTab(int tab) => setState(() => savesTab = tab);
 
   /// The earlier episodes' choices a new game of a later episode reads, one
   /// of bootStart's `choices` `save`, `random`, `A` or `B`.
@@ -172,6 +177,13 @@ class GameMenuState extends State<GameMenu> {
       if (!mounted) return;
       await widget.onShot?.call(i);
       if (i == presses.length || !mounted) return;
+      if (presses[i] == 'enter') {
+        final ctx = primaryFocus?.context;
+        if (ctx != null && ctx.mounted) {
+          Actions.maybeInvoke(ctx, const ActivateIntent());
+        }
+        continue;
+      }
       if (presses[i] == 'back') {
         back();
         continue;
@@ -380,8 +392,13 @@ class GameMenuState extends State<GameMenu> {
   @override
   Widget build(BuildContext context) {
     if (pages.last == brightnessPage) return _brightness();
-    final page = buildMenuPage(this, pages.last);
-    final screen = page.settings != null
+    // An episode's More Options shows as a dialog over the episode select.
+    final dialog = pages.length > 1 && pages.last.startsWith('episode:')
+        ? buildMenuPage(this, pages.last).page
+        : null;
+    final shown = dialog == null ? pages.last : pages[pages.length - 2];
+    final page = buildMenuPage(this, shown);
+    final Widget screen = page.settings != null
         ? UiSettingsScreen(page.settings!, key: const ValueKey('settings'))
         : page.carousel != null
         ? UiCarousel(page.carousel!, key: _carousel)
@@ -402,7 +419,41 @@ class GameMenuState extends State<GameMenu> {
             Positioned.fill(child: UiImage(keyArt(1), cover: true)),
             const Positioned.fill(child: ColoredBox(color: Color(0xA6000000))),
           ],
-          Positioned.fill(child: FocusScope(autofocus: true, child: screen)),
+          // A new page fades in with a short slide while the old one fades
+          // out.
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOut,
+              switchOutCurve: Curves.easeIn,
+              transitionBuilder: (child, a) {
+                final shownNow = FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(
+                    position: Tween(
+                      begin: const Offset(0.03, 0),
+                      end: Offset.zero,
+                    ).animate(a),
+                    child: child,
+                  ),
+                );
+                // The page going out takes no pointer and no keys.
+                return child.key == ValueKey(shown)
+                    ? shownNow
+                    : IgnorePointer(child: ExcludeFocus(child: shownNow));
+              },
+              child: KeyedSubtree(
+                key: ValueKey(shown),
+                child: dialog == null
+                    ? FocusScope(autofocus: true, child: screen)
+                    : ExcludeFocus(child: IgnorePointer(child: screen)),
+              ),
+            ),
+          ),
+          if (dialog != null)
+            Positioned.fill(
+              child: FocusScope(autofocus: true, child: UiMenuDialog(dialog)),
+            ),
           // Over the page's list, which takes no room of it; it takes no
           // pointer.
           if (page.body case final body?) Positioned.fill(child: body),

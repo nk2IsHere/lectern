@@ -8,8 +8,10 @@ import '../theme/ui_skin.dart';
 import '../theme/ui_sounds.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
+import '../widgets/legend_popup.dart';
 import '../widgets/list_items.dart';
 import 'settings_controls.dart';
+import 'settings_screen.dart' show UiSettingsLayout;
 
 const _bright = Color(0xFFFFFFFF);
 const _dim = Color(0xFF9A9A9A);
@@ -146,7 +148,13 @@ class _UiTabBarState extends State<UiTabBar> {
             size: 52,
             region: const Rect.fromLTRB(8 / 64, 8 / 64, 56 / 64, 56 / 64),
           )
-        : UiKeyCap(step < 0 ? 'Q' : 'E');
+        : UiGlyph(
+            step < 0
+                ? 'ui_carouselTab_shoulderButtonMouseLeft'
+                : 'ui_carouselTab_shoulderButtonMouseRight',
+            size: 52,
+            region: const Rect.fromLTRB(8 / 64, 8 / 64, 56 / 64, 56 / 64),
+          );
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => widget.onStep(step),
@@ -306,9 +314,12 @@ class _ScrollbarPainter extends CustomPainter {
 /// The panel's box: S2's dark backing of its stats tabs under a black
 /// frame with a light inner edge, Minecraft's raised panel.
 class UiPanelBox extends StatelessWidget {
-  const UiPanelBox({super.key, required this.child});
+  const UiPanelBox({super.key, required this.child, this.opaque = false});
 
   final Widget child;
+
+  /// The backing is black and hides what is under the box.
+  final bool opaque;
 
   @override
   Widget build(BuildContext context) {
@@ -317,13 +328,16 @@ class UiPanelBox extends StatelessWidget {
       foregroundPainter: _FramePainter(4 * px, raised: true),
       child: Stack(
         children: [
-          // S2's stats tab backing, black at 0.7 alpha.
-          const Positioned.fill(
-            child: UiImage(
-              'ui_stats_tabBackground',
-              fallback: Color(0xB3000000),
+          if (opaque)
+            const Positioned.fill(child: ColoredBox(color: Color(0xFF000000)))
+          else
+            // S2's stats tab backing, black at 0.7 alpha.
+            const Positioned.fill(
+              child: UiImage(
+                'ui_stats_tabBackground',
+                fallback: Color(0xB3000000),
+              ),
             ),
-          ),
           Positioned.fill(child: child),
         ],
       ),
@@ -349,6 +363,8 @@ class UiInsetBox extends StatelessWidget {
   }
 }
 
+/// A black frame [w] wide with a thin light line inside it on every side,
+/// lighter for a [raised] box.
 class _FramePainter extends CustomPainter {
   _FramePainter(this.w, {required this.raised});
 
@@ -358,25 +374,20 @@ class _FramePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final r = Offset.zero & size;
-    final light = Paint()
-      ..color = raised ? const Color(0x80FFFFFF) : const Color(0x40000000);
-    final dark = Paint()
-      ..color = raised ? const Color(0x80000000) : const Color(0x60FFFFFF);
-    final outline = Paint()
-      ..color = const Color(0xFF000000)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w;
     canvas
-      ..drawRect(r.deflate(w / 2), outline)
-      ..drawRect(Rect.fromLTWH(w, w, size.width - 2 * w, w / 2), light)
-      ..drawRect(Rect.fromLTWH(w, w, w / 2, size.height - 2 * w), light)
       ..drawRect(
-        Rect.fromLTWH(w, size.height - 1.5 * w, size.width - 2 * w, w / 2),
-        dark,
+        r.deflate(w / 2),
+        Paint()
+          ..color = const Color(0xFF000000)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w,
       )
       ..drawRect(
-        Rect.fromLTWH(size.width - 1.5 * w, w, w / 2, size.height - 2 * w),
-        dark,
+        r.deflate(w * 1.25),
+        Paint()
+          ..color = raised ? const Color(0x50FFFFFF) : const Color(0x30FFFFFF)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w / 2,
       );
   }
 
@@ -384,9 +395,11 @@ class _FramePainter extends CustomPainter {
   bool shouldRepaint(_FramePainter old) => old.w != w || old.raised != raised;
 }
 
-/// The list of an open dropdown: one stone row per value under the box,
-/// the set value framed. The keys move the focus over the values, Enter
-/// picks one and Escape closes the list.
+/// The list of an open dropdown, one plain dark grey panel under the field
+/// and as wide as it, which hides the rows under it. Each value is plain
+/// text, and the focused one has the selection's yellow frame. The keys
+/// move the focus over the values, Enter picks one and Escape closes the
+/// list.
 class UiDropdownList extends StatelessWidget {
   const UiDropdownList({
     super.key,
@@ -394,7 +407,7 @@ class UiDropdownList extends StatelessWidget {
     required this.index,
     required this.onPick,
     required this.onClose,
-    this.width = 420,
+    this.width = UiMetrics.value,
   });
 
   final List<String> values;
@@ -405,6 +418,9 @@ class UiDropdownList extends StatelessWidget {
 
   static const rowHeight = 48.0;
 
+  /// The panel's grey and its frame.
+  static const grey = Color(0xFF2E2E2E), edge = Color(0xFF000000);
+
   @override
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
@@ -412,59 +428,85 @@ class UiDropdownList extends StatelessWidget {
       autofocus: true,
       child: UiInputScope(
         onBack: onClose,
-        child: SizedBox(
+        child: Container(
           width: width * px,
-          height: (values.length * rowHeight + 12) * px,
-          child: UiPanelBox(
-            child: Padding(
-              padding: EdgeInsets.all(6 * px),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (i, v) in values.indexed)
-                    UiControl(
-                      autofocus: i == index,
-                      pressSound: UiSound.select,
-                      onPressed: () => onPick(i),
-                      stateBuilder: (context, selected, pressed) => SizedBox(
-                        width: (width - 12) * px,
-                        height: rowHeight * px,
-                        child: UiPressedLook(
-                          pressed: pressed,
-                          child: UiStoneBox(
-                            state: selected
-                                ? UiStone.selected
-                                : i == index
-                                ? UiStone.darkFramed
-                                : UiStone.normal,
-                            child: Padding(
-                              padding: EdgeInsets.only(left: 18 * px),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: UiText(
-                                  v,
-                                  style: UiStyles.rowLabel.copyWith(
-                                    glyphScale: 0.85,
-                                    color: selected || i == index
-                                        ? _bright
-                                        : const Color(0xFFCCCCCC),
-                                  ),
-                                  align: UiAlign.left,
-                                  width: width - 60,
-                                  maxLines: 1,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+          padding: EdgeInsets.all(4 * px),
+          decoration: BoxDecoration(
+            color: grey,
+            border: Border.all(color: edge, width: 3 * px),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, v) in values.indexed)
+                UiControl(
+                  autofocus: i == index,
+                  pressSound: UiSound.select,
+                  onPressed: () => onPick(i),
+                  builder: (context, selected) => Container(
+                    width: (width - 14) * px,
+                    height: rowHeight * px,
+                    padding: EdgeInsets.only(left: 14 * px),
+                    alignment: Alignment.centerLeft,
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: selected
+                            ? const Color(0xFFFFFF88)
+                            : const Color(0x00000000),
+                        width: 3 * px,
                       ),
                     ),
-                ],
-              ),
-            ),
+                    child: UiLift(
+                      child: UiText(
+                        v,
+                        style: UiStyles.rowLabel.copyWith(
+                          glyphScale: 0.85,
+                          color: selected ? _bright : const Color(0xFFBBBBBB),
+                        ),
+                        align: UiAlign.left,
+                        width: width - 50,
+                        maxLines: 1,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+/// The way back of a page at the top left, where every page of the menus
+/// has it: the back glyphs and the breadcrumb of [path], answered by
+/// [onBack] with S2's back sound.
+class UiBackBar extends StatelessWidget {
+  const UiBackBar({
+    super.key,
+    required this.path,
+    required this.onBack,
+    this.padGlyphs = false,
+  });
+
+  final List<String> path;
+  final VoidCallback onBack;
+  final bool padGlyphs;
+
+  /// True for the legend entry of the way back, which the bar replaces.
+  static bool isBack(UiLegendEntry e) => e.icon == 'ui_legend_backIcon';
+
+  @override
+  Widget build(BuildContext context) => UiAt(
+    left: UiSettingsLayout.left,
+    top: UiSettingsLayout.crumbTop,
+    child: UiBreadcrumb(
+      path,
+      padGlyphs: padGlyphs,
+      onBack: () {
+        UiTheme.of(context).sounds.play(UiSound.back);
+        onBack();
+      },
+    ),
+  );
 }

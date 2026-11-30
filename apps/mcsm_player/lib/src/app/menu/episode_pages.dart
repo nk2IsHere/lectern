@@ -11,10 +11,10 @@ import 'game_menu.dart';
 import 'menu_pages.dart';
 import 'menu_service.dart';
 
-/// The textures of the episode menu beside the kit's, S2's cards of its
-/// episodes and the carousel's own.
+/// The textures of the episode menu beside the kit's, S2's display art of
+/// its episodes with a Jesse and the carousel's own.
 final episodeArt = [
-  for (var i = 1; i <= 5; i++) 'ui_carouselElementEpisode_imageEpisode$i',
+  for (final i in _jesseArt) displayArt(i),
   ...carouselTextures,
 ];
 
@@ -82,13 +82,22 @@ UiItemInfo episodeInfo(GameMenuState m, CatalogEntry e) {
 /// The full view's art behind [e], S2's key art of its episode or Season
 /// One's background for S1.
 String episodeBackdrop(CatalogEntry e) => e.season == 2
-    ? keyArt(e.isEpisode ? e.number : 1)
+    ? displayArt(e.isEpisode ? e.number : 1)
     : 'ui_seasonPass_seasonOneBackground';
+
+/// S2's episodes whose display art has a picture per Jesse.
+const _jesseArt = {1, 3, 4};
+
+/// S2's display art of [episode] with the first Jesse, as the episode
+/// select shows it for the player's Jesse when the season has that picture
+/// [SRC UI_CarouselElementEpisode.lua GetDisplayImage].
+String displayArt(int episode) =>
+    _jesseArt.contains(episode) ? '${keyArt(episode)}_jesse1' : keyArt(episode);
 
 /// The card picture of [e], S2's card of its episode. S1 has no episode
 /// pictures of its own. Its cards show Season One's art.
 String episodeCard(CatalogEntry e) => e.season == 2
-    ? 'ui_carouselElementEpisode_imageEpisode${e.isEpisode ? e.number : 1}'
+    ? displayArt(e.isEpisode ? e.number : 1)
     : 'ui_seasonPass_seasonOneImage';
 
 /// The newest save of either season with an episode to load it in.
@@ -200,6 +209,10 @@ MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
     body: null,
     carousel: UiCarouselPage(
       id: id,
+      path: [
+        m.text('label_mainmenu', 'Main Menu'),
+        m.text('label_episodes', 'Episodes'),
+      ],
       cards: cards,
       focus: m.focusOf[id] ?? _defaultCard(m),
       legend: legend,
