@@ -10,12 +10,14 @@ extension GameSessionSaveCreator on GameSession {
   /// season's Player Choice, then Episode Select's `Start <n>`, whose
   /// skipped-episode case copies `generatedLog<nnn>A/B` into the slot.
   ///
-  /// [choices] is `[<nn>|startnow][A|B]`: `<nn>` copies
+  /// [choices] is `[<nn>|startnow|save][A|B]`: `<nn>` copies
   /// `exampleGameSave<nn>.estore` (the creator's questions' outcome), else
   /// Start Now's save; `A` or `B` sets the Generated Choices ID, else
-  /// SkipToEpisode draws it. `import:<n>:<store>` imports the previous
-  /// season's save slot `<n>` of the user store folder `<store>`
-  /// ([_saveCreatorImport]). Returns what was used, in the same form.
+  /// SkipToEpisode draws it. With `save` a slot that holds the previous
+  /// season's data skips the creator, as Play does. `import:<n>:<store>`
+  /// imports the previous season's save slot `<n>` of the user store
+  /// folder `<store>` ([_saveCreatorImport]). Returns what was used, in
+  /// the same form.
   String _saveCreatorStart(String episodeSet, String choices) {
     if (choices.startsWith('import:')) {
       return _saveCreatorImport(episodeSet, choices);
@@ -23,8 +25,9 @@ extension GameSessionSaveCreator on GameSession {
     final n = episodeNumber(episodeSet);
     final startNow = season.need(season.newGameSave, 'the new game save');
     final m = RegExp(
-      r'^(startnow|\d+)?([ab])?$',
+      r'^(startnow|save|\d+)?([ab])?$',
     ).firstMatch(choices.toLowerCase());
+    final own = m?[1] == 'save';
     final picked = int.tryParse(m?[1] ?? '');
     final playset = switch (m?[2]) {
       'a' => 1,
@@ -44,14 +47,19 @@ extension GameSessionSaveCreator on GameSession {
       require("Subtitle.lua")
       Subtitle_SetDefaultValue()
       local n, save, number = $n, "$save", $number
-      CreateEventLogEvent("Save File Creator Button Executed", "label_startNow", true)
-      PlayerChoice_Set(${season.newGamePlayerChoice.toInt()})
-      if ${picked == null} then
-        SaveFileImporter_SavePreviousGameDataToSlot(save)
-        CreateEventLogEvent("Save File Start Story", number, true)
-      else
-        SaveFileImporter_SavePreviousGameDataToSlot(save, save)
-        CreateEventLogEvent("Save File Creator Success", "Customize", true)
+      -- Play opens the creator only for a slot without the previous
+      -- season's data (Menu_Main_Episodes).
+      local own = $own and SaveFileImporter_SlotContainsPreviousGameData(SaveLoad_GetSlot())
+      if not own then
+        CreateEventLogEvent("Save File Creator Button Executed", "label_startNow", true)
+        PlayerChoice_Set(${season.newGamePlayerChoice.toInt()})
+        if ${picked == null} then
+          SaveFileImporter_SavePreviousGameDataToSlot(save)
+          CreateEventLogEvent("Save File Start Story", number, true)
+        else
+          SaveFileImporter_SavePreviousGameDataToSlot(save, save)
+          CreateEventLogEvent("Save File Creator Success", "Customize", true)
+        end
       end
       CreateEventLogEvent("Episodes Menu Player Command", "Start " .. n, true)
       -- Menu_Episodes_Start(n, true): CheckSkipped, then the popup's
@@ -87,19 +95,25 @@ extension GameSessionSaveCreator on GameSession {
       EventLog_SetNonPurgable(slot, true)
       CreateEventLogEvent("Begin Episode", n, true)
       EventLog_Save()
-      return skipped and tostring(SaveLoad_GetSlotValue("Generated Choices ID")) or ""
+      return skipped and tostring(SaveLoad_GetSlotValue("Generated Choices ID")) or "", tostring(own)
     ''');
     final id = double.tryParse(r.isEmpty ? '' : r[0])?.toInt() ?? 0;
+    final fromSlot = r.length > 1 && r[1] == 'true';
     final set = id == 1
         ? 'A'
         : id == 2
         ? 'B'
         : '';
     log(
-      'episode start: $episodeSet, previous season from $save'
+      'episode start: $episodeSet, previous season from '
+      '${fromSlot ? "the slot's own log" : save}'
       '${set.isEmpty ? '' : ', skipped episodes from set $set'}',
     );
-    return '${picked == null ? 'startnow' : '$number'}$set';
+    return '${fromSlot
+        ? 'save'
+        : picked == null
+        ? 'startnow'
+        : '$number'}$set';
   }
 
   /// The creator's Import of the previous season's local save slot, then
