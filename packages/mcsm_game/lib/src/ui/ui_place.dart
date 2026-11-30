@@ -42,10 +42,9 @@ GameAgent? peekCamera(GameScene scene) {
 final _screen = Float64List(3), _world = Float64List(7);
 final _cam = Float64List(7), _local = Float64List(6);
 
-/// The mesh's origin and its x and y axes in the agent's own space, before
-/// its render scale: (0, 0, 0), (1, 0, 0) and (0, 1, 0) unless a joint
-/// moves the mesh.
-final _mesh = Float64List(9);
+/// The mesh's origin and its x, y and z axes in the agent's own space,
+/// before its render scale: the identity's unless a joint moves the mesh.
+final _mesh = Float64List(12);
 
 /// Component [component] of [a]'s place on screen through its scene's
 /// camera, or NaN while it does not draw, without a camera or behind it.
@@ -54,7 +53,8 @@ final _mesh = Float64List(9);
 /// roll in degrees, 6 its alpha ("Render Constant Alpha" times its
 /// multiply, 1 when unset). 7 and 8 are the offset in view heights, y down,
 /// of one unit along the mesh's x through the projection, 9 and 10 along
-/// its y: a QTE key turned away from the camera draws narrowed. A mesh
+/// its y, 11 and 12 along its z: a QTE key turned away from the camera
+/// draws narrowed and shows its sides. A mesh
 /// skinned to the one [joint] of the skeleton, such as S2's QTE arrow,
 /// draws where the joint's pose moves it from its rest.
 double agentPlace(
@@ -76,7 +76,7 @@ double agentPlace(
 }
 
 /// The number of components of [agentPlace].
-const placeComponents = 10;
+const placeComponents = 12;
 
 /// An agent's place as of one tick: the components of [agentPlace].
 final class _Place {
@@ -124,7 +124,7 @@ bool _placeInto(GameSession s, GameAgent a, _Place place, String joint) {
   Quat.toLocalOf(c[3], c[4], c[5], c[6], c[0], c[1], c[2], ox, oy, oz, l, 0);
   final x = l[0], y = l[1], z = l[2] == 0 ? -1e-6 : l[2];
   final f = screenFocal(s, cam) / s.display.renderHeight;
-  for (var axis = 0; axis < 2; axis++) {
+  for (var axis = 0; axis < 3; axis++) {
     final at = 3 + axis * 3;
     Quat.rotateOf(
       w[3],
@@ -155,7 +155,7 @@ Matrix4? _restInverse(GameSession s, GameAgent a, String joint) =>
       null => null,
     };
 
-/// Writes the mesh's origin and its x and y axes in [a]'s own space to
+/// Writes the mesh's origin and its x, y and z axes in [a]'s own space to
 /// [m]: those of the joint's posed · rest⁻¹ for a [joint], else the
 /// identity's.
 void _meshInto(
@@ -165,8 +165,8 @@ void _meshInto(
   String joint,
   Float64List m,
 ) {
-  for (var i = 0; i < 9; i++) {
-    m[i] = i == 3 || i == 7 ? 1 : 0;
+  for (var i = 0; i < 12; i++) {
+    m[i] = i == 3 || i == 7 || i == 11 ? 1 : 0;
   }
   if (joint.isEmpty) return;
   final world = s.runtime.world;
@@ -185,7 +185,8 @@ void _meshInto(
     m
       ..[i] = e[12 + i]
       ..[3 + i] = e[i]
-      ..[6 + i] = e[4 + i];
+      ..[6 + i] = e[4 + i]
+      ..[9 + i] = e[8 + i];
   }
 }
 

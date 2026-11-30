@@ -162,20 +162,34 @@ class SceneScreenPainter extends CustomPainter {
     canvas
       ..save()
       ..translate(x * size.width, y * h);
+    var turned = false;
     if (v case {
       'xx': final double xx,
       'xy': final double xy,
       'yx': final double yx,
       'yy': final double yy,
     }) {
-      // The mesh's x and y through the camera, also when the agent turns
-      // out of the view plane.
-      final m = _axes, k = h * fit;
-      m[0] = xx * k;
-      m[1] = xy * k;
-      m[4] = yx * k;
-      m[5] = yy * k;
-      canvas.transform(m);
+      // The mesh's axes through the camera, also when the agent turns out
+      // of the view plane. A mesh with a body along z draws its vertices
+      // projected with the z axis too, its faces that turn to the camera.
+      final k = h * fit, zx = v['zx'], zy = v['zy'];
+      if (mesh.solid && zx is double && zy is double) {
+        turned = true;
+        _proj
+          ..[0] = xx * k
+          ..[1] = xy * k
+          ..[2] = yx * k
+          ..[3] = yy * k
+          ..[4] = zx * k
+          ..[5] = zy * k;
+      } else {
+        final m = _axes;
+        m[0] = xx * k;
+        m[1] = xy * k;
+        m[4] = yx * k;
+        m[5] = yy * k;
+        canvas.transform(m);
+      }
     } else {
       final roll = v['roll'];
       if (roll is double && roll != 0) canvas.rotate(-roll * math.pi / 180);
@@ -187,11 +201,14 @@ class SceneScreenPainter extends CustomPainter {
     // logo that brightens from black). A lit S1 material that its scene
     // leaves unlit has the colour that the mod sets as its shade.
     final t = _tintOf(v);
-    _paint.color = Color.fromARGB(((t >>> 24) * a).round(), 255, 255, 255);
-    // The vertices' colours multiply the texture by the tint. A shader
-    // takes only the paint's alpha, and Impeller left a layer's colour
-    // filter out from the second tinted agent of a picture on.
-    final tinted = (t & 0xFFFFFF) != 0xFFFFFF;
+    final alpha8 = ((t >>> 24) * a).round();
+    _paint.color = Color.fromARGB(alpha8, 255, 255, 255);
+    // The vertices' colours multiply the texture by the tint and its alpha.
+    // Impeller left a layer's colour filter out from the second tinted
+    // agent of a picture on, and the paint's alpha did not fade a textured
+    // mesh (Ep202's death screen drew its red opaque).
+    final coloured = (t & 0xFFFFFF) != 0xFFFFFF || alpha8 < 255;
+    final argb = alpha8 << 24 | (t & 0xFFFFFF);
     final fill = _fillOf(v);
     if (fill != null && PlayAssets.lowerOf(lookStem).contains('progressfill')) {
       // A struggle meter: its shader cuts the ring at the paused chore's
@@ -230,13 +247,15 @@ class SceneScreenPainter extends CustomPainter {
         // An untextured UI material is lit white; the unlit stand-in is a
         // light grey.
         _plain.color = Color.fromARGB(
-          ((t >>> 24) * a).round(),
+          alpha8,
           (0xE6 * ((t >> 16) & 0xff)) ~/ 255,
           (0xE6 * ((t >> 8) & 0xff)) ~/ 255,
           (0xE6 * (t & 0xff)) ~/ 255,
         );
         canvas.drawVertices(
-          _vertices[part] ??= _verticesOf(part),
+          turned
+              ? _turnedVertices(part, null)
+              : _vertices[part] ??= _verticesOf(part),
           BlendMode.srcOver,
           _plain,
         );
@@ -251,15 +270,20 @@ class SceneScreenPainter extends CustomPainter {
           assets.image(name) ??
           (assets.missingImage(name) ? own.image(name) : null);
       if (image == null) continue;
-      _paint.shader = _shaderOf(image, v['uvU'], v['uvV'], row);
+      _paint
+        ..shader = _shaderOf(image, v['uvU'], v['uvV'], row)
+        ..color = coloured ? const Color(0xFFFFFFFF) : _paint.color;
       canvas.drawVertices(
-        tinted
-            ? _tintedOf(part, t | 0xFF000000)
+        turned
+            ? _turnedVertices(part, coloured ? argb : null)
+            : coloured
+            ? _tintedOf(part, argb)
             : _vertices[part] ??= _verticesOf(part),
         BlendMode.modulate,
         _paint,
       );
     }
+    _paint.color = Color.fromARGB(alpha8, 255, 255, 255);
     // A timed prompt's ring: the share of its window gone.
     if (fill != null) _arc(canvas, mesh, fill, 1.15, 0.1, 0xFFFFD84A);
     canvas.restore();
@@ -317,6 +341,52 @@ class SceneScreenPainter extends CustomPainter {
       );
 
   final _arrowPath = Path();
+
+  /// The projection of a turned mesh's x, y and z ([drawAgent]): the
+  /// screen's x and y of one unit along each.
+  static final _proj = Float64List(6);
+
+  /// [part]'s faces that turn to the camera through [_proj], their vertices
+  /// projected into kept storage.
+  ui.Vertices _turnedVertices(UiMeshPart part, int? argb) {
+    final src = part.solid, n = src.length ~/ 3, p = _proj;
+    final xy = _turnedXy[part] ??= Float32List(n * 2); // alloc: a part's first
+    for (var i = 0; i < n; i++) {
+      final x = src[i * 3], y = src[i * 3 + 1], z = src[i * 3 + 2];
+      xy[i * 2] = x * p[0] + y * p[2] + z * p[4];
+      xy[i * 2 + 1] = x * p[1] + y * p[3] + z * p[5];
+    }
+    final faces = part.faces;
+    final kept = _turnedFaces[part] ??= Uint16List(
+      faces.length,
+    ); // alloc: a part's first
+    var count = 0;
+    for (var f = 0; f + 2 < faces.length; f += 3) {
+      final a = faces[f] * 2, b = faces[f + 1] * 2, c = faces[f + 2] * 2;
+      // A face toward the camera winds clockwise on the screen, y down.
+      final area =
+          (xy[b] - xy[a]) * (xy[c + 1] - xy[a + 1]) -
+          (xy[b + 1] - xy[a + 1]) * (xy[c] - xy[a]);
+      if (area >= 0) continue;
+      kept
+        ..[count++] = faces[f]
+        ..[count++] = faces[f + 1]
+        ..[count++] = faces[f + 2];
+    }
+    // alloc: a turned mesh's vertices, each paint that moves it
+    return ui.Vertices.raw(
+      VertexMode.triangles,
+      xy,
+      textureCoordinates: part.texture == null ? null : part.uvs,
+      colors: argb == null
+          ? null
+          : (Int32List(n)..fillRange(0, n, argb.toSigned(32))),
+      indices: Uint16List.sublistView(kept, 0, count),
+    );
+  }
+
+  static final _turnedXy = Expando<Float32List>();
+  static final _turnedFaces = Expando<Uint16List>();
 
   /// The mesh-to-screen matrix of [drawAgent], column-major.
   static final _axes = Float64List(16)

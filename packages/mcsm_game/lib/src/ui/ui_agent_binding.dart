@@ -28,6 +28,8 @@ enum _Key {
   xy,
   yx,
   yy,
+  zx,
+  zy,
   priority,
   layer,
   tint,
@@ -114,7 +116,7 @@ final _matLight = symbolOfLua('material_ui_base - Light Intensity');
 
 /// One agent's values as an item of a screen, each written when it
 /// changed: `shown`, [agentPlace]'s `x`, `y`, `sx`, `sy`, `roll`, `alpha`,
-/// `xx`, `xy`, `yx` and `yy`, `priority`, `layer`, `mesh`, the colours
+/// `xx`, `xy`, `yx`, `yy`, `zx` and `zy`, `priority`, `layer`, `mesh`, the colours
 /// `tint`, `diffuse`, `matAlpha` and `light`, the selection box `bx0` to
 /// `by1`, `rollover`, the textures `texture`, `texture2` and `tex.<stem>`
 /// ('' while hidden), `list`, `textList`, `uvV` and `uvU` (the keys

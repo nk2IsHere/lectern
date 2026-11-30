@@ -7,8 +7,14 @@ import 'dart:typed_data';
 
 /// One textured part of a [UiMesh].
 final class UiMeshPart {
-  UiMeshPart(this.texture, this.positions, this.uvs, this.indices)
-    : textureKey = texture == null ? null : 'tex.$texture';
+  UiMeshPart(
+    this.texture,
+    this.positions,
+    this.uvs,
+    this.indices, {
+    required this.solid,
+    required this.faces,
+  }) : textureKey = texture == null ? null : 'tex.$texture';
 
   /// The texture's file stem, such as `ui_heartFull`, or null for a part
   /// drawn in a plain colour.
@@ -26,15 +32,36 @@ final class UiMeshPart {
 
   /// Three vertices a face, far faces first.
   final Uint16List indices;
+
+  /// x, y and z of each vertex, for a mesh drawn turned out of the view
+  /// plane.
+  final Float32List solid;
+
+  /// Every face, three vertices each, in the mesh's order.
+  final Uint16List faces;
 }
 
 /// A UI mesh: its textured parts and their bounds in its own units. A mesh
 /// without parts that the play screens can draw has only its bounds.
 final class UiMesh {
-  UiMesh(this.parts, this.minX, this.minY, this.maxX, this.maxY);
+  UiMesh(
+    this.parts,
+    this.minX,
+    this.minY,
+    this.maxX,
+    this.maxY, {
+    this.depth = 0,
+  });
 
   final List<UiMeshPart> parts;
   final double minX, minY, maxX, maxY;
+
+  /// The extent of its parts along z, 0 for a flat mesh.
+  final double depth;
+
+  /// Whether it has a body along z (a key, an arrow, a crafted item) more
+  /// than a twentieth of its larger side.
+  bool get solid => depth > 0.05 * (width > height ? width : height);
   double get width => maxX - minX;
   double get height => maxY - minY;
 
@@ -77,6 +104,7 @@ final class _Reader {
     final parts = <UiMeshPart>[];
     var minX = double.infinity, minY = double.infinity;
     var maxX = -double.infinity, maxY = -double.infinity;
+    var minZ = double.infinity, maxZ = -double.infinity;
     for (final m in json['meshes'] as List? ?? const []) {
       final streams = _StreamMesh.of(m as Map);
       for (final p in m['primitives'] as List? ?? const []) {
@@ -118,7 +146,21 @@ final class _Reader {
           xy[i * 2] = pos[i * 3];
           xy[i * 2 + 1] = pos[i * 3 + 1];
         }
-        parts.add(UiMeshPart(texture, xy, uv, _facing(pos, idx)));
+        parts.add(
+          UiMeshPart(
+            texture,
+            xy,
+            uv,
+            _facing(pos, idx),
+            solid: pos,
+            faces: idx,
+          ),
+        );
+        for (var i = 0; i < n; i++) {
+          final z = pos[i * 3 + 2];
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
       }
     }
     if (minX > maxX && parts.isEmpty) {
@@ -139,7 +181,14 @@ final class _Reader {
       }
     }
     if (minX > maxX) return null;
-    return UiMesh(parts, minX, minY, maxX, maxY);
+    return UiMesh(
+      parts,
+      minX,
+      minY,
+      maxX,
+      maxY,
+      depth: maxZ > minZ ? maxZ - minZ : 0,
+    );
   }
 
   Map? _material(int material) {
