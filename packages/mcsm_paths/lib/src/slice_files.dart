@@ -111,6 +111,11 @@ final class SliceOverlays {
   /// one of the running code, found from the working directory.
   static String? repo = mcsmRepo();
 
+  /// Whether the game folder's pointers (`<name>.yml`, mods such as `ui`)
+  /// apply. A test of the game as the slicer made it, without its mods,
+  /// turns them off before it opens a slice.
+  static bool pointers = true;
+
   /// The overlays of the game folder [game] by name: its folders, and the
   /// folders its pointers (`<name>.yml`) name, when they exist and are not
   /// turned off.
@@ -119,7 +124,7 @@ final class SliceOverlays {
       final name = _nameOf(e.path);
       if (e is Directory) {
         yield (name, e.path);
-      } else if (e is File && name.endsWith('.yml')) {
+      } else if (pointers && e is File && name.endsWith('.yml')) {
         final dir = pointedFolder(e.path);
         if (dir != null) yield (name.substring(0, name.length - 4), dir);
       }

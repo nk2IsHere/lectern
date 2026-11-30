@@ -8,6 +8,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
+import 'plain_game.dart';
+
 /// The treasure room's reference route through a game folder whose stack
 /// holds the repository's UI mod: the dialog choices' screen binds the
 /// hidden ui_dialog scene at the first choice, the game plays on as it does
@@ -71,7 +73,9 @@ void main() {
 
   test('the first choice reads from the hidden dialog scene, and the game '
       'plays on as without the mod', () {
-    final (plain, plainReplay) = start('$game/$episode');
+    final (plain, plainReplay) = start(
+      '${plainGame(game, addTearDown).path}/$episode',
+    );
     play(plain, plainReplay, 40);
     final (g, replay) = start('${modded.path}/$episode');
     expect(g.prismUi, isNotNull);

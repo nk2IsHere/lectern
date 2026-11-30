@@ -2,11 +2,14 @@
 library;
 
 import 'package:mcsm_game/mcsm_game.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show SliceOverlays;
 import 'package:test/test.dart';
 
 import 'support/slice.dart';
 
 void main() {
+  // The game as the slicer made it: the live folder's mods (ui.yml) left out.
+  setUpAll(() => SliceOverlays.pointers = false);
   test(
     'the overlay at the first choices: four buttons, the timer; a subtitle at a line',
     () {

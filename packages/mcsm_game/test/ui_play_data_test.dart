@@ -7,6 +7,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
+import 'plain_game.dart';
+
 /// The play screens' bindings read the hidden UI scenes and change nothing:
 /// Ep201's opening frying pan card (ui_fryingPan, shown from 0.1 s to
 /// 11.2 s of a new game) is in the UI model with its text and its black
@@ -36,7 +38,7 @@ void main() {
       return g..bootEpisode(g.bootEpisodeSet, choices: 'A');
     }
 
-    final plain = start('$game/ep201');
+    final plain = start('${plainGame(game, addTearDown).path}/ep201');
     final withUi = start('${modded.path}/ep201');
     expect(plain.prismUi, isNull);
     expect(withUi.prismUi, isNotNull);

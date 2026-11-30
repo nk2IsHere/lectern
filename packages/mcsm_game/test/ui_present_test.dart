@@ -8,6 +8,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
+import 'plain_game.dart';
+
 /// Ep203's recap through a game folder whose stack holds the repository's
 /// UI mod: the screen `present` mirrors ui_previouslyOn agent by agent
 /// while the recap's cutscene fades it, the game plays on as it does
@@ -58,7 +60,7 @@ void main() {
 
   test('the recap card is mirrored while its cutscene fades it, and the '
       'game plays as without the mod', () {
-    final plain = start('$game/$episode');
+    final plain = start('${plainGame(game, addTearDown).path}/$episode');
     play(plain, 8);
     final g = start('${modded.path}/$episode');
     expect(g.prismUi, isNotNull);

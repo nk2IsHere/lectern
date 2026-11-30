@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show SliceOverlays;
 import 'package:test/test.dart';
 
 import '../tool/snap_diff.dart';
@@ -16,6 +17,8 @@ import 'support/slice.dart';
 /// from. A field a codec misses shows here as a different log, placement or
 /// re-snapshot.
 void main() {
+  // The game as the slicer made it: the live folder's mods (ui.yml) left out.
+  setUpAll(() => SliceOverlays.pointers = false);
   const script = '''[
     {"at": 163.5, "aim": "obj_chestForestStageTreehouseB"},
     {"at": 164.0, "aim": "ui_reticle_icon1"},
