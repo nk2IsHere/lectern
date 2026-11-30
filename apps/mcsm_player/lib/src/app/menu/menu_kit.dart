@@ -5,7 +5,13 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:mcsm_audio/mcsm_audio.dart'
-    show AudioPrefetch, SliceAudio, StartEvent;
+    show
+        AudioPrefetch,
+        PlayerVolume,
+        PlayerVolumes,
+        SliceAudio,
+        StartEvent,
+        stopChannel;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart' show AudioOutput;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -78,12 +84,23 @@ final class MenuAudio extends UiSounds {
   int _id = 1 << 20;
   int? _music;
   bool _paused = false;
+  final _volumes = PlayerVolumes(1 << 28);
+  final _volume = [for (final _ in PlayerVolume.values) 1.0];
+
+  /// Sets the game's volume pref [v] to [value], at once on the output.
+  void setVolume(PlayerVolume v, double value) {
+    _volume[v.index] = value;
+    if (_out case final out?) _volumes.set(out, v, value);
+  }
 
   /// Opens the output, when it is not open, and starts the music.
   Future<void> resume() async {
     _paused = false;
     final out = await (_starting ??= _start());
     if (out == null || _paused) return;
+    for (final v in PlayerVolume.values) {
+      _volumes.set(out, v, _volume[v.index]);
+    }
     if (_music == null) {
       _music = _id++;
       out.command(StartEvent(_music!, music));
@@ -125,6 +142,27 @@ final class MenuAudio extends UiSounds {
       prefetch.event(s.event);
     }
   });
+
+  /// The time the music's ending takes at most: its stop waits for the
+  /// end of up to 3 bars at 105 beats a minute and its End section is 13.1 s
+  /// long [LOCAL S2 Common bank, MUS_MakeIt_105_Main's Stop Trigger
+  /// transition and End marker].
+  static const _ending = Duration(seconds: 21);
+
+  /// Ends the music as the game ends it when an episode starts from its
+  /// menu, through its Stop Trigger into its ending, and closes the output
+  /// once the ending has played. The episode's own output plays beside it
+  /// meanwhile.
+  void finish() {
+    final out = _out, music = _music;
+    _paused = true;
+    _out = null;
+    _starting = null;
+    _music = null;
+    if (out == null) return;
+    if (music != null) out.command(stopChannel(music));
+    Timer(_ending, () => unawaited(out.dispose()));
+  }
 
   /// Closes the output, for an episode's own.
   Future<void> pause() async {

@@ -26,6 +26,7 @@ import '../app/launch/season_store.dart';
 import '../app/run_trace.dart' show traceFields;
 import 'audio_preload.dart';
 import 'isolate_sim.dart' show threadCounts, threadCpuNanos;
+import 'pref_volumes.dart';
 import 'snapshot_shadow.dart';
 
 /// The sim's answer after the bridge: sections timed, the run trace's game
@@ -679,6 +680,10 @@ class SimHost {
     final sw = Stopwatch()..start();
     bridge?.update();
     if (bridge != null) game.extensions.takeSounds(_extensionSound);
+    // A fast-forward's sink takes nothing, and the output keeps its volumes.
+    if (bridge?.sink case final sink? when sink is! _DropSink) {
+      _volumes.apply(game, sink);
+    }
     _time('bridge', sw.elapsedMicroseconds / 1000);
     // The frame is complete (game and bridge): a snapshot, when one is due.
     snapshotIfDue();
@@ -699,6 +704,7 @@ class SimHost {
 
   late final _extensionSound = _playExtensionSound;
   int _extensionSoundId = 1 << 30;
+  final _volumes = PrefVolumes();
 
   // State snapshots: the registry with
   // the bridge's codecs, a restored game's unread tail (the bridge's

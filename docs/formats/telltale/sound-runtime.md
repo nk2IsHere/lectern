@@ -131,6 +131,13 @@ The files and event symbols are in [audio.md](audio.md); FMOD's own behaviour is
 - The sound volume is `ControllerSetSoundVolume`'s value × every parent's (see [engine-api/scenes.md](engine-api/scenes.md) "Controllers").
 - A muted chore still starts its channels, at volume 0.
 
+### The volume prefs [EXE 0x402e80, 0x402ee0, 0x78d800, 0x78d99c] [EXE2 0x140044a00, 0x14004cde0, 0x14004cdf0, 0x14056c850, 0x14055f700]
+
+- Both exes register a change callback on each of the prefs `Volume Master`, `Volume Music`, `Volume Sound`, `Volume Voice` and `Volume Ambient` (the Options menus' sliders write the first two); each callback only stores the float in a global.
+- Every frame S2's sound system works out a gain per category from those globals (0x14056c850) and sends it to the category's bus when it moved by more than 1e-6 (0x14055f700, five buses); S1 reads the same globals per category (0x78d800, 0x78d99c).
+- Category 0 is the master: its gain is a product with `Volume Master`; category 1 is the music: a product with `Volume Music`. The gains are linear.
+- The five categories are the mixer's five top buses, `bus:/` and `bus:/Music`, `bus:/SFX`, `bus:/Voice`, `bus:/Ambience` [INF: one category per pref and per top bus in both seasons' Master Banks]. The port scales `bus:/` by `Volume Master` and `bus:/Music` by `Volume Music` with a mix state applied after the game's snapshots (`mcsm_audio` `player_volume.dart`): at 50 % a capture's audio is exactly half of D1's [LOCAL D1 capture with a store at Volume Master 0.5].
+
 ## Parameters [EXE]
 
 - Every resource curve except Time, contribution, LangRes Volume, Stop Trigger and LangRes Trigger is a parameter of the same Symbol, at chore time.

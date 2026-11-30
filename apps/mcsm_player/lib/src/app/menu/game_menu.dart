@@ -6,6 +6,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:mcsm_audio/mcsm_audio.dart' show PlayerVolume;
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
 
@@ -20,6 +21,7 @@ import 'credits_data.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
 import 'licences.dart';
+import 'menu_kit.dart' show MenuAudio;
 import 'menu_pages.dart';
 import 'menu_service.dart';
 import 'playthrough.dart' show nextFreeSlot;
@@ -459,8 +461,20 @@ class GameMenuState extends State<GameMenu> {
 
   List<GraphicsOption> get graphics => graphicsOptions;
 
+  /// Gives the menu's sounds the volume prefs, as the game's output takes
+  /// them in an episode.
+  void _syncVolumes(BuildContext context) {
+    if (UiTheme.of(context).sounds case final MenuAudio audio) {
+      for (final v in PlayerVolume.values) {
+        final x = pref(v.pref);
+        audio.setVolume(v, x is num ? x.toDouble() : 1);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    _syncVolumes(context);
     if (pages.last == brightnessPage) return _brightness();
     final shown = pages.last;
     final page = buildMenuPage(this, shown);

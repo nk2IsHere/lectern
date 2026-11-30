@@ -9,5 +9,6 @@ export 'src/bridge/session.dart';
 export 'src/bridge/sound_rules.dart';
 export 'src/fmod/bank.dart';
 export 'src/fmod/fmod_model.dart';
+export 'src/fmod/player_volume.dart';
 export 'src/fmod/prefetch.dart';
 export 'src/fmod/slice_audio.dart';

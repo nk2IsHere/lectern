@@ -9,6 +9,7 @@ import '../bridge/sound_rules.dart';
 import 'bank.dart';
 import 'extra_buses.dart';
 import 'fmod_model.dart';
+import 'player_volume.dart';
 
 /// A slice's converted audio (`<slice>/audio/`): its banks, the strings
 /// bank's names (GUID → path), and the Master Bank mixer. The bank folders
@@ -181,6 +182,7 @@ class SliceAudio {
     for (final b in banks) {
       g.addMixStates(b.byPath.values);
     }
+    g.addMixStates(_playerVolumes.values);
     return g;
   }
 
@@ -193,8 +195,14 @@ class SliceAudio {
     return null;
   }
 
-  /// The events by path, the first bank in load order holding each.
-  late final Map<String, EventDef> events = eventsOf(banks);
+  /// The events by path, the first bank in load order holding each, and
+  /// the mix states of the player's volumes.
+  late final Map<String, EventDef> events = {
+    ...eventsOf(banks),
+    ..._playerVolumes,
+  };
+
+  late final _playerVolumes = playerVolumeStates(mixerDef());
 
   EventPlayer player(
     SampleLoader loader, {

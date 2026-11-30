@@ -343,7 +343,7 @@ class _PlayerHostState extends State<PlayerHost> {
     a.scene = s.entry.path.split('/').last;
     _fromMenu = true;
     _menuRun = s;
-    unawaited(_menuAudio?.pause());
+    _menuAudio?.finish();
     _padTimer?.cancel();
     _padTimer = null;
     _coverTimer?.cancel();
