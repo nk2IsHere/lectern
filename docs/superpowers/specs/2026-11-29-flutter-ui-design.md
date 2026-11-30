@@ -26,6 +26,9 @@ new UI only shows it and takes the player's input.
    textures, its fonts, its UI sounds and its layouts' proportions, resolution-independent. Both seasons use it.
 2a. **One layout for both seasons: S2's** (owner, 2026-11-30). Dialog boxes, choices with their timer and subtitles
    take S2's layout in S1 too (S2's places, sizes and order, such as the timer bar's place), not S1's scene places.
+2b. **The pause and settings menus redesigned** (owner, 2026-11-30): tabs with scrollable lists, aligned to the
+   left, over a transparent backdrop that leaves the game visible, in place of the centred list on Minecraft dirt.
+   The menus keep the game's own items, texts and commands; only their layout changes.
 3. **One main menu.** One menu serves the whole game: Season 1 and Season 2, each episode in order with the treehouse
    and the treasure room, New Game and Continue per playthrough, the saves, the settings (the game's audio, display
    and controls, our graphics options, the input device), the choices recap. An episode's end leads to the next. It
