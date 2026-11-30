@@ -104,8 +104,13 @@ class UiMenuPage {
   final VoidCallback? onBack;
 
   /// The item that takes the focus when the page opens, or the first button
-  /// when null.
+  /// that is not locked when null.
   final String? focus;
+
+  /// The id of the item that takes the focus when the page opens.
+  String? get initialFocus =>
+      focus ??
+      items.whereType<UiMenuButton>().where((b) => !b.locked).firstOrNull?.id;
 }
 
 /// The places of the list menu, in reference pixels from the view's top
@@ -140,8 +145,7 @@ class UiListMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
-    final focus =
-        page.focus ?? page.items.whereType<UiMenuButton>().firstOrNull?.id;
+    final focus = page.initialFocus;
     return UiInputScope(
       onBack: page.onBack,
       child: Stack(

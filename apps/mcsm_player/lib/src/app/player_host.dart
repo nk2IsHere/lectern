@@ -12,7 +12,7 @@ import 'package:mcsm_game/mcsm_game.dart'
     show DebugMenuEntry, FlagOp, InputReplay;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart'
-    show UiKit, UiPadButtons, UiPadNavigator, UiTheme;
+    show UiKit, UiLoadingScreen, UiPadButtons, UiPadNavigator, UiTheme;
 import 'package:prismarine_pad/prismarine_pad.dart' show HostPads, PadButton;
 
 import 'debug/debug_state.dart';
@@ -26,6 +26,7 @@ import 'launch/season_store.dart';
 import 'menu/game_catalog.dart';
 import 'menu/game_menu.dart';
 import 'menu/menu_kit.dart';
+import 'menu/playthrough.dart';
 import 'realtime/realtime_mode.dart';
 import 'session/session.dart';
 
@@ -102,6 +103,9 @@ class _PlayerHostState extends State<PlayerHost> {
   UiKit? _kit;
   Map<int, List<CatalogEntry>> _catalog = const {};
   bool _fromMenu = false;
+
+  /// The menu's last start, whose end may lead into the next season.
+  MenuStart? _menuRun;
   MenuAudio? _menuAudio;
   List<(String, String)> _gameSaves = const [];
   List<DebugSave> _debugSaves = const [];
@@ -171,7 +175,8 @@ class _PlayerHostState extends State<PlayerHost> {
       unawaited(
         loadMenuKit(
           log: _log,
-          sound: widget.args.audio && !widget.args.audioMuted,
+          sound: widget.args.audio,
+          muted: widget.args.audioMuted,
         ).then((k) {
           if (!mounted) return;
           setState(() => _kit = k.kit);
@@ -189,6 +194,7 @@ class _PlayerHostState extends State<PlayerHost> {
     a.slice = s.entry.path;
     a.scene = s.entry.path.split('/').last;
     _fromMenu = true;
+    _menuRun = s;
     unawaited(_menuAudio?.pause());
     _padTimer?.cancel();
     _padTimer = null;
@@ -209,16 +215,33 @@ class _PlayerHostState extends State<PlayerHost> {
       'end of the episode: the game opens $next; '
       '${entry == null ? 'back to the main menu' : 'starting ${entry.name}'}',
     );
+    final slot = _menuRun?.start['slot'] as String? ?? 'saveslot1.bundle';
     if (entry == null) {
       final old = _session;
       setState(() => _session = null);
       await old?.close();
+      final run = _menuRun;
+      final across = run == null
+          ? null
+          : await nextSeasonStart(
+              _catalog,
+              menuStores(widget.args.saves, _catalog),
+              run.entry,
+              slot,
+            );
+      if (across != null && mounted) {
+        _log('end of the season: starting ${across.entry.name}');
+        return _menuStart(across);
+      }
       _showMenu();
       return;
     }
     // The earlier episodes' choices are the slot's own event log, which the
     // ended episode wrote.
-    _menuStart((entry: entry, start: {'kind': 'episode', 'choices': 'save'}));
+    _menuStart((
+      entry: entry,
+      start: {'kind': 'episode', 'choices': 'save', 'slot': slot},
+    ));
   }
 
   void _log(String m) {
@@ -390,11 +413,7 @@ class _PlayerHostState extends State<PlayerHost> {
           presses: widget.args.menuPress,
           onShot: widget.args.menuPress.isEmpty ? null : _menuShot,
           catalog: _catalog,
-          stores: {
-            for (final MapEntry(key: season, value: list) in _catalog.entries)
-              if (list.firstOrNull case final first?)
-                season: seasonStore(saves, first.path),
-          },
+          stores: menuStores(saves, _catalog),
           options: _options,
           onStart: _menuStart,
           onExit: () => exit(0),
@@ -468,6 +487,8 @@ class _PlayerHostState extends State<PlayerHost> {
                 },
               ),
             )
+          : s == null && _fromMenu && _kit != null
+          ? UiTheme(kit: _kit!, child: const UiLoadingScreen())
           : s == null
           // Material: text without it draws Flutter's yellow "missing
           // Material" underline.

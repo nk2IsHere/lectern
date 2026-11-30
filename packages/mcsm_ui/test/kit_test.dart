@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,12 +23,13 @@ UiMenuPage _pause(void Function(String) pressed) => UiMenuPage(
 );
 
 Widget _dirt(Widget child) => UiView(
-  background: const UiImage(
-    UiSkin.dirt,
-    texelPx: UiSkin.dirtTexelPx,
-    nearest: true,
+  background: const ColoredBox(color: Color(0xFF000000)),
+  child: Stack(
+    children: [
+      const Positioned.fill(child: UiDirt()),
+      Positioned.fill(child: child),
+    ],
   ),
-  child: child,
 );
 
 void main() {
@@ -47,6 +49,81 @@ void main() {
     await tester.pump();
     expect(pressed, ['settings']);
   });
+
+  testWidgets('the mouse over a side menu\'s button selects it, also under '
+      'the panel\'s shade', (tester) async {
+    final pressed = <String>[];
+    await shoot(
+      tester,
+      UiKit.empty(),
+      'hover',
+      UiView(
+        child: UiSideMenu(
+          UiMenuPage(
+            id: 'p',
+            items: [
+              for (final id in ['a', 'b', 'c'])
+                UiMenuButton(
+                  id,
+                  id,
+                  () => pressed.add(id),
+                  info: UiItemInfo(title: id),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byType(UiListButton).last));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(pressed, ['c']);
+    await mouse.removePointer();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('a locked button takes no selection, by the keys or the '
+      'mouse', (tester) async {
+    final pressed = <String>[];
+    await shoot(
+      tester,
+      UiKit.empty(),
+      'locked',
+      _dirt(
+        UiListMenu(
+          UiMenuPage(
+            id: 'p',
+            items: [
+              const UiMenuText('s1', 'Season One'),
+              UiMenuButton(
+                'none',
+                'No choice data offline',
+                null,
+                locked: true,
+              ),
+              const UiMenuText('s2', 'Season Two'),
+              UiMenuButton('b', 'b', () => pressed.add('b')),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(pressed, ['b']);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    await mouse.moveTo(tester.getCenter(find.byType(UiListButton).first));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(pressed, ['b', 'b']);
+    await mouse.removePointer();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('a toggle steps with left and right, a slider by tenths', (
     tester,

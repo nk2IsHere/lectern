@@ -58,14 +58,17 @@ abstract final class UiSkin {
   static const wideButtonSize = Size(12 * uiUnit, 0.9288 * uiUnit);
 
   /// `ui_legendButton.d3dmesh`, a three-part button with its selected state
-  /// half the texture lower. The region is the box that its texture draws in
-  /// the mesh's region, texels 36 to 92 of the region's 128 rows.
+  /// half the texture lower. The button's box is texels 99 to 157 across
+  /// and 36 to 92 down. The selected state's yellow frame reaches 4 texels
+  /// further on each side. The region holds the frame, which a legend
+  /// button draws [legendFrame] texels outside its box.
   static const legendButton = UiSlice(
     'ui_legendButton',
-    Rect.fromLTRB(0.3701, 36 / 256, 0.6249, 92 / 256),
-    border: EdgeInsets.symmetric(horizontal: 21),
+    Rect.fromLTRB(95 / 256, 32 / 256, 161 / 256, 96 / 256),
+    border: EdgeInsets.all(12),
     stateStep: Offset(0, 0.5),
   );
+  static const legendFrame = 4.0;
 
   /// `ui_dialogBox_window.d3dmesh`, the popup window of 9.04 by 6.44 units.
   /// It is a nine-slice of `ui_popupWindow` whose borders are a fifth of the
@@ -97,11 +100,13 @@ abstract final class UiSkin {
   static const sliderHandleSize = 0.64 * uiUnit;
 
   /// The pause menu's and the settings' background, the main menu's grass.
-  /// The pause menu repeats the dirt at 0.75 reference pixels a texel,
-  /// point sampled [ORACLE ep201 pause menu at 1280x720, blocks of 32
-  /// texels are 16 pixels, and the mesh's sampler is nearest].
+  /// The dirt texture with its dark edges is drawn once over its mesh of
+  /// 19.7 by 11.1 units centred on the view, point sampled [ORACLE ep201
+  /// main menu settings at 1280x800, one dark edge at each side of the view
+  /// and blocks of 16 pixels, 80 blocks across the texture's width and 44.5
+  /// down its height].
   static const dirt = 'ui_menuPause_background';
-  static const dirtTexelPx = 0.75;
+  static const dirtSize = Size(19.7 * uiUnit, 11.1 * uiUnit);
   static const grass = 'ui_menuMainBig_backgroundTexture';
 
   /// The textures the kit draws, loaded with the kit.
@@ -128,6 +133,29 @@ abstract final class UiSkin {
     dirt,
     grass,
   ];
+}
+
+/// S2's dirt background of the pause and settings menus, the texture over
+/// [UiSkin.dirtSize] centred on the view of a [UiView].
+class UiDirt extends StatelessWidget {
+  const UiDirt({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    const s = UiSkin.dirtSize;
+    return Stack(
+      children: [
+        Positioned(
+          left: (uiReferenceWidth - s.width) / 2 * px,
+          top: (uiReferenceHeight - s.height) / 2 * px,
+          width: s.width * px,
+          height: s.height * px,
+          child: const UiImage(UiSkin.dirt, nearest: true),
+        ),
+      ],
+    );
+  }
 }
 
 /// Draws state [state] of [slice] into [dst] on [canvas], a border texel
@@ -269,13 +297,15 @@ class _SlicePainter extends CustomPainter {
 
 /// A season texture filling its box. It is stretched, or kept in aspect and
 /// covering the box with [cover], or repeated at [texelPx] reference pixels
-/// a texel.
+/// a texel. With [region], in texture coordinates from 0 to 1, that part of
+/// the texture is stretched over the box.
 class UiImage extends StatelessWidget {
   const UiImage(
     this.texture, {
     super.key,
     this.cover = false,
     this.texelPx,
+    this.region,
     this.nearest = false,
     this.opacity = 1,
     this.fallback = const Color(0xFF000000),
@@ -284,6 +314,7 @@ class UiImage extends StatelessWidget {
   final String texture;
   final bool cover;
   final double? texelPx;
+  final Rect? region;
 
   /// Samples the nearest texel, as the game's point-sampled UI textures.
   final bool nearest;
@@ -308,6 +339,12 @@ class UiImage extends StatelessWidget {
     if (texelPx case final t?) {
       return CustomPaint(
         painter: _TilePainter(i, t * UiScale.of(context), quality, opacity),
+        size: Size.infinite,
+      );
+    }
+    if (region case final r?) {
+      return CustomPaint(
+        painter: _RegionPainter(i, r, quality, opacity),
         size: Size.infinite,
       );
     }
@@ -358,4 +395,38 @@ class _TilePainter extends CustomPainter {
   @override
   bool shouldRepaint(_TilePainter old) =>
       old.image != image || old.scale != scale || old.opacity != opacity;
+}
+
+class _RegionPainter extends CustomPainter {
+  _RegionPainter(this.image, this.region, this.quality, this.opacity);
+
+  final ui.Image image;
+  final Rect region;
+  final FilterQuality quality;
+  final double opacity;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = image.width.toDouble(), h = image.height.toDouble();
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTRB(
+        region.left * w,
+        region.top * h,
+        region.right * w,
+        region.bottom * h,
+      ),
+      Offset.zero & size,
+      Paint()
+        ..filterQuality = quality
+        ..color = Color.fromRGBO(255, 255, 255, opacity),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_RegionPainter old) =>
+      old.image != image ||
+      old.region != region ||
+      old.quality != quality ||
+      old.opacity != opacity;
 }

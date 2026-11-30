@@ -1,0 +1,355 @@
+// The episode menu of both seasons. S2's episode select shows every episode
+// of the game folder in story order, Season One's then Season Two's, each
+// season's scenes sliced on their own after its episodes. The More Options
+// list shows an episode's playthroughs [SRC Menu_Episodes.lua,
+// UI_CarouselElementEpisode.lua of S2].
+import 'package:mcsm_ui/mcsm_ui.dart';
+
+import 'game_catalog.dart';
+import 'game_menu.dart';
+import 'menu_pages.dart';
+import 'menu_service.dart';
+
+/// The textures of the episode menu beside the kit's, S2's cards of its
+/// episodes and the carousel's own.
+final episodeArt = [
+  for (var i = 1; i <= 5; i++) 'ui_carouselElementEpisode_imageEpisode$i',
+  ...carouselTextures,
+];
+
+/// The heading colour of S1's titles, which S2's panel titles give each of
+/// its episodes in their markup. S1's cards take its season art's orange.
+const _seasonOneColour = '#f2a33a';
+
+String seasonTitle(int n) => n == 1 ? 'Season One' : 'Season Two';
+
+/// Every playable overlay of [m]'s catalog in story order.
+List<CatalogEntry> storyOrder(GameMenuState m) => [
+  for (final s in m.widget.catalog.keys.toList()..sort())
+    ...m.widget.catalog[s]!,
+];
+
+/// The heading and title of [e] from its season's texts. S2's panel title
+/// holds both with the heading as its first line. S1 has its episode
+/// titles.
+(String, String) episodeTitles(GameMenuState m, CatalogEntry e) {
+  final t = m.seasons[e.season]?.texts ?? const {};
+  final label = t['label_episode${e.number}'] ?? 'Episode ${e.number}';
+  if (t['episodes_panelTitleEpisode${e.number}'] case final p?) {
+    final nl = p.indexOf('\n');
+    if (nl > 0) {
+      // The heading's colour tag carries over to the title's line.
+      final colour = RegExp(r'\^color:[^^]*\^').firstMatch(p)?[0] ?? '';
+      return (p.substring(0, nl), '$colour${p.substring(nl + 1)}');
+    }
+    return (label, p);
+  }
+  return (label, t['epi_title${e.number}'] ?? '');
+}
+
+/// The panel title of [e] in S2's markup, its heading in a smaller face
+/// over its title (S2's `episodes_panelTitleEpisode<n>`), made the same way
+/// for S1's episodes and for the scenes.
+String episodePanelTitle(GameMenuState m, CatalogEntry e) {
+  final t = m.seasons[e.season]?.texts ?? const {};
+  if (e.isEpisode) {
+    if (t['episodes_panelTitleEpisode${e.number}'] case final p?) return p;
+  }
+  final (heading, title) = episodeTitles(m, e);
+  final top = e.isEpisode ? stripMarkup(heading) : seasonTitle(e.season);
+  // S1's titles are quoted, which S2's panel titles are not.
+  final name = e.isEpisode
+      ? stripMarkup(title).replaceAll(RegExp('[“”"]'), '')
+      : e.sceneWords;
+  const c = '^color:$_seasonOneColour^';
+  return '$c^font:MenuBodyMedium.font^^glyphScale:.8^$top\n^^$c'
+      '${name.toUpperCase()}';
+}
+
+UiItemInfo episodeInfo(GameMenuState m, CatalogEntry e) {
+  final (heading, title) = episodeTitles(m, e);
+  final t = m.seasons[e.season]?.texts ?? const {};
+  return UiItemInfo(
+    backdrop: episodeBackdrop(e),
+    image: e.season == 1 ? 'ui_seasonPass_seasonOneImage' : null,
+    heading: e.isEpisode ? heading : '$heading · ${e.sceneWords}',
+    title: e.isEpisode ? title : e.sceneWords,
+    body: e.isEpisode ? t['episodes_descriptionEpisode${e.number}'] ?? '' : '',
+  );
+}
+
+/// The full view's art behind [e], S2's key art of its episode or Season
+/// One's background for S1.
+String episodeBackdrop(CatalogEntry e) => e.season == 2
+    ? keyArt(e.isEpisode ? e.number : 1)
+    : 'ui_seasonPass_seasonOneBackground';
+
+/// The card picture of [e], S2's card of its episode. S1 has no episode
+/// pictures of its own. Its cards show Season One's art.
+String episodeCard(CatalogEntry e) => e.season == 2
+    ? 'ui_carouselElementEpisode_imageEpisode${e.isEpisode ? e.number : 1}'
+    : 'ui_seasonPass_seasonOneImage';
+
+/// The newest save of either season with an episode to load it in.
+(CatalogEntry, MenuSave)? latestSave(GameMenuState m) {
+  (CatalogEntry, MenuSave)? best;
+  for (final MapEntry(key: season, value: d) in m.seasons.entries) {
+    for (final s in d.saves) {
+      final e = episodeOf(m.widget.catalog, s.project);
+      if (e == null || e.season != season) continue;
+      if (best == null || s.date.compareTo(best.$2.date) > 0) best = (e, s);
+    }
+  }
+  return best;
+}
+
+/// The save slot of [season]'s newest save, its current playthrough. It is
+/// slot 1 for a season without saves.
+String currentSlot(GameMenuState m, int season) {
+  final saves = m.seasons[season]?.saves ?? const <MenuSave>[];
+  MenuSave? newest;
+  for (final s in saves) {
+    if (newest == null || s.date.compareTo(newest.date) > 0) newest = s;
+  }
+  return newest?.slot ?? 'saveslot1.bundle';
+}
+
+/// The number of a save slot `saveslot<n>.bundle`, 1 when it has none.
+int slotNumber(String slot) =>
+    int.tryParse(RegExp(r'\d+').firstMatch(slot)?[0] ?? '') ?? 1;
+
+int bySlot(String a, String b) => slotNumber(a) - slotNumber(b);
+
+/// The `choices` of a new game of S2's first episode that imports Season
+/// One's playthrough [slot] of its store, `import:<n>:<store>`, as S2's
+/// save file creator imports a local save. Null without such a
+/// playthrough, for Start Now's premade save.
+String? importChoices(GameMenuState m, String? slot) {
+  final store = m.widget.stores[1];
+  if (store == null || slot == null) return null;
+  return 'import:${slotNumber(slot)}:$store';
+}
+
+/// S1's playthroughs a new game of S2 can take its choices from, those
+/// with a save, by slot.
+List<String> seasonOneSlots(GameMenuState m) =>
+    {for (final s in m.seasons[1]?.saves ?? const <MenuSave>[]) s.slot}.toList()
+      ..sort(bySlot);
+
+/// A new game of [e] in [slot] with the earlier episodes' choices. A later
+/// episode takes the menu's choice, S2's first Season One's playthrough.
+Map<String, Object?> newGameStart(
+  GameMenuState m,
+  CatalogEntry e,
+  String slot,
+) {
+  final importsSeasonOne =
+      e.season == 2 && e.number == 1 && m.widget.catalog.containsKey(1);
+  final import = importsSeasonOne ? importChoices(m, m.importSlot) : null;
+  return {
+    'kind': 'episode',
+    'slot': slot,
+    if (import != null)
+      'choices': import
+    else if (e.number > 1)
+      'choices': m.choices,
+  };
+}
+
+/// The episode select of every card in story order.
+MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
+  const id = 'episodes';
+  final cards = <UiCarouselCard>[];
+  for (final e in storyOrder(m)) {
+    final t = m.seasons[e.season]?.texts ?? const {};
+    final label = e.isEpisode
+        ? stripMarkup(episodeTitles(m, e).$1)
+        : e.sceneWords;
+    cards.add(
+      UiCarouselCard(
+        id: e.name,
+        label: label,
+        image: episodeCard(e),
+        tag: seasonTitle(e.season).toUpperCase(),
+        backdrop: episodeBackdrop(e),
+        title: episodePanelTitle(m, e),
+        status: seasonTitle(e.season).toUpperCase(),
+        body: e.isEpisode
+            ? t['episodes_descriptionEpisode${e.number}'] ?? ''
+            : '',
+        action: _mainAction(m, e, label),
+        legend: [
+          if (e.isEpisode)
+            UiLegendEntry(
+              stripMarkup(m.text('legend_moreOptions', 'More Options')).trim(),
+              icon: 'ui_legend_moreIcon',
+              onPressed: () {
+                m.focusOf[id] = e.name;
+                m.open('episode:${e.name}');
+              },
+            ),
+        ],
+      ),
+    );
+  }
+  return (
+    page: UiMenuPage(id: id, legend: legend, onBack: m.back),
+    side: false,
+    backdrop: null,
+    logo: null,
+    body: null,
+    carousel: UiCarouselPage(
+      id: id,
+      cards: cards,
+      focus: m.focusOf[id] ?? _defaultCard(m),
+      legend: legend,
+      onBack: m.back,
+      onSelected: (c) => m.focusOf[id] = c,
+    ),
+  );
+}
+
+/// The card of the newest save's episode, which the episode select opens
+/// on. Null opens it on the first.
+String? _defaultCard(GameMenuState m) => latestSave(m)?.$1.name;
+
+/// The card's button. It continues the season's current playthrough when
+/// that has a save of the episode, else starts the episode there. A
+/// scene's button is Play.
+UiMenuButton _mainAction(GameMenuState m, CatalogEntry e, String label) {
+  if (!e.isEpisode) {
+    return UiMenuButton(
+      'action',
+      'Play',
+      () => m.start(e, {'kind': 'treehouse'}),
+    );
+  }
+  final slot = currentSlot(m, e.season);
+  MenuSave? last;
+  for (final s in m.seasons[e.season]?.saves ?? const <MenuSave>[]) {
+    if (s.slot != slot ||
+        s.project.toLowerCase() != e.episodeSet.toLowerCase()) {
+      continue;
+    }
+    if (last == null || s.date.compareTo(last.date) > 0) last = s;
+  }
+  // The texts of S2's actions [SRC ui_menu_english.landb]. Their dialog
+  // nodes read in the menu's session give the Crowd Play variants.
+  String text(String s) => s.replaceAll('{EPISODE NUMBER}', label);
+  if (last case final save?) {
+    return UiMenuButton(
+      'action',
+      text('Continue {EPISODE NUMBER}'),
+      () => m.start(e, {'kind': 'continue', 'save': save.bundle, 'slot': slot}),
+    );
+  }
+  return UiMenuButton(
+    'action',
+    text('Start {EPISODE NUMBER}'),
+    () => m.start(e, newGameStart(m, e, slot)),
+  );
+}
+
+/// An episode's More Options. It offers Continue for each playthrough with
+/// a save of the episode, New Game in each playthrough and in a new one,
+/// the earlier episodes' choices for a later episode and Season One's
+/// playthrough to import for S2's first episode.
+MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
+  final e = storyOrder(m).where((x) => x.name == name).firstOrNull;
+  if (e == null) return episodesPage(m, legend);
+  final id = 'episode:$name';
+  final all = m.seasons[e.season]?.saves ?? const <MenuSave>[];
+  final saves = [
+    for (final s in all)
+      if (s.project.toLowerCase() == e.episodeSet.toLowerCase()) s,
+  ]..sort((a, b) => a.date.compareTo(b.date));
+  // The season's playthroughs, one save slot each, then the next free slot
+  // for a new one.
+  final slots = {for (final s in all) s.slot}.toList()..sort(bySlot);
+  final fresh =
+      'saveslot${slots.isEmpty ? 1 : slotNumber(slots.last) + 1}.bundle';
+  final info = episodeInfo(m, e);
+  // A later episode's new game reads the earlier episodes' choices from
+  // the slot's own event log, from the menu's random pick or from the
+  // shipped generated logs A and B (bootStart's `choices`).
+  const choiceModes = ['save', 'random', 'A', 'B'];
+  const choiceLabels = ['Mine', 'Random', 'Set A', 'Set B'];
+  String playthrough(String slot) => 'Playthrough ${slotNumber(slot)}';
+  final imports = e.season == 2 && e.number == 1 ? seasonOneSlots(m) : null;
+  return (
+    page: UiMenuPage(
+      id: id,
+      header: stripMarkup(episodeTitles(m, e).$1),
+      items: [
+        // The newest save of each playthrough in this episode.
+        for (final slot in slots)
+          if (saves.lastWhere((s) => s.slot == slot, orElse: () => _none)
+              case final last when !identical(last, _none))
+            UiMenuButton(
+              'continue:$slot',
+              '${m.text('label_continue', 'Continue')} · ${playthrough(slot)}',
+              () => m.start(e, {
+                'kind': 'continue',
+                'save': last.bundle,
+                'slot': slot,
+              }),
+              info: info,
+            ),
+        for (final slot in slots)
+          UiMenuButton(
+            'new:$slot',
+            'New Game · ${playthrough(slot)}',
+            () => m.start(e, newGameStart(m, e, slot)),
+            info: info,
+          ),
+        UiMenuButton(
+          'new',
+          slots.isEmpty ? 'New Game' : 'New Game · New Playthrough',
+          () => m.start(e, newGameStart(m, e, fresh)),
+          info: info,
+        ),
+        if (e.number > 1)
+          UiMenuButton(
+            'choices',
+            'Earlier choices: ${choiceLabels[choiceModes.indexOf(m.choices)]}',
+            () => m.setChoices(
+              choiceModes[(choiceModes.indexOf(m.choices) + 1) %
+                  choiceModes.length],
+            ),
+            info: info,
+          ),
+        if (imports != null)
+          UiMenuButton(
+            'import',
+            'Season One choices: ${switch (m.importSlot) {
+              final s? => playthrough(s),
+              null => 'Start Now',
+            }}',
+            () {
+              // Each of S1's playthroughs, then Start Now's premade save.
+              final options = [...imports, null];
+              final at = options.indexOf(m.importSlot);
+              m.setImportSlot(options[(at + 1) % options.length]);
+            },
+            info: info,
+          ),
+      ],
+      legend: legend,
+      onBack: m.back,
+    ),
+    side: true,
+    backdrop: info.backdrop,
+    logo: null,
+    body: null,
+    carousel: null,
+  );
+}
+
+/// A save of no slot, for the lookups that find none.
+const _none = MenuSave(
+  bundle: '',
+  episode: 0,
+  date: '',
+  project: '',
+  serial: 0,
+);

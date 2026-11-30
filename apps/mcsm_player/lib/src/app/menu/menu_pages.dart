@@ -1,15 +1,15 @@
-// The game menu's pages as list menus, the main page, a season's episodes,
-// an episode's New Game and Continue, the saves and the settings. Labels
-// are the seasons' own texts where they have one [SRC Menu_Main.lua,
+// The game menu's pages, the main page, the saves, the choices recap and
+// the settings, with the episode select of episode_pages.dart. Labels are
+// the seasons' own texts where they have one [SRC Menu_Main.lua,
 // Menu_Options.lua, Menu_Episodes.lua of S2, Menu_EpisodeSelect.lua of S1].
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../launch/args.dart' show InputKind;
 import 'controls_diagram.dart';
+import 'episode_pages.dart';
 import 'game_catalog.dart';
 import 'game_menu.dart';
-import 'menu_service.dart';
 
 /// The dialog nodes the menu reads of [season]'s ui_menu.dlog.
 List<String> menuTextNodes(int season) => [
@@ -52,6 +52,7 @@ List<String> menuTextNodes(int season) => [
     'epi_continue',
     'epi_start',
     'epi_restart',
+    'legend_moreOptions',
   ])
     n,
   for (var i = 1; i <= 8; i++) ...[
@@ -70,14 +71,15 @@ typedef MenuPage = ({
   String? backdrop,
   String? logo,
   Widget? body,
+  UiCarouselPage? carousel,
 });
 
 /// S2's key art of [episode] (1 to 5), the picture its episode select shows.
 String keyArt(int episode) => 'ui_carouselDisplay_imageEpisode$episode';
 
-/// The page [id] of [m], one of `main`, `season:<n>`, `episode:<overlay>`,
-/// `saves`, `settings`, `settings:audio`, `settings:controls` and
-/// `settings:graphics`.
+/// The page [id] of [m], one of `main`, `episodes`, `episode:<overlay>`,
+/// `saves`, `choices`, `settings`, `settings:audio`, `settings:controls`,
+/// `settings:graphics` and `settings:diagram`.
 MenuPage buildMenuPage(GameMenuState m, String id) {
   final legend = [
     UiLegendEntry(
@@ -89,8 +91,8 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
   final parts = id.split(':');
   return switch (parts) {
     ['main'] => _main(m),
-    ['season', final n] => _season(m, int.parse(n), legend),
-    ['episode', final name] => _episode(m, name, legend),
+    ['episodes'] => episodesPage(m, legend),
+    ['episode', final name] => episodePage(m, name, legend),
     ['saves'] => _list(_saves(m, legend)),
     ['choices'] => _choices(m, legend),
     ['settings'] => _list(_settings(m, legend)),
@@ -111,13 +113,17 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
   };
 }
 
-MenuPage _list(UiMenuPage p, {Widget? body}) =>
-    (page: p, side: false, backdrop: null, logo: null, body: body);
-
-String _seasonTitle(int n) => n == 1 ? 'Season One' : 'Season Two';
+MenuPage _list(UiMenuPage p, {Widget? body}) => (
+  page: p,
+  side: false,
+  backdrop: null,
+  logo: null,
+  body: body,
+  carousel: null,
+);
 
 MenuPage _main(GameMenuState m) {
-  final latest = _latestSave(m);
+  final latest = latestSave(m);
   return (
     page: UiMenuPage(
       id: 'main',
@@ -132,22 +138,15 @@ MenuPage _main(GameMenuState m) {
               'save': latest.$2.bundle,
               'slot': latest.$2.slot,
             }),
-            info: _episodeInfo(m, latest.$1),
+            info: episodeInfo(m, latest.$1),
           ),
-        for (final season in m.widget.catalog.keys.toList()..sort())
-          UiMenuButton(
-            'season$season',
-            _seasonTitle(season),
-            () => _go(m, 'main', 'season$season', 'season:$season'),
-            info: UiItemInfo(
-              backdrop: season == 1
-                  ? 'ui_seasonPass_seasonOneBackground'
-                  : keyArt(1),
-              image: season == 1
-                  ? 'ui_seasonPass_seasonOneImage'
-                  : 'ui_seasonPass_seasonTwoImage',
-            ),
-          ),
+        // Both seasons' episodes in one episode select [SRC Menu_Main.lua
+        // of S2, label_episodes].
+        UiMenuButton(
+          'episodes',
+          m.text('label_episodes', 'Episodes'),
+          () => _go(m, 'main', 'episodes', 'episodes'),
+        ),
         UiMenuButton(
           'saves',
           m.text('label_saveFiles', 'Save Files'),
@@ -171,6 +170,7 @@ MenuPage _main(GameMenuState m) {
     backdrop: keyArt(1),
     logo: 'ui_imageDefaultFeed',
     body: null,
+    carousel: null,
   );
 }
 
@@ -181,171 +181,6 @@ void _go(GameMenuState m, String from, String button, String page) {
   m.open(page);
 }
 
-/// The newest save of either season with an episode to load it in.
-(CatalogEntry, MenuSave)? _latestSave(GameMenuState m) {
-  (CatalogEntry, MenuSave)? best;
-  for (final MapEntry(key: season, value: d) in m.seasons.entries) {
-    for (final s in d.saves) {
-      final e = episodeOf(m.widget.catalog, s.project);
-      if (e == null || e.season != season) continue;
-      if (best == null || s.date.compareTo(best.$2.date) > 0) best = (e, s);
-    }
-  }
-  return best;
-}
-
-/// The heading and title of [e] from its season's texts. S2's panel title
-/// holds both with the heading as its first line, and S1 has its episode
-/// titles.
-(String, String) _titles(GameMenuState m, CatalogEntry e) {
-  final t = m.seasons[e.season]?.texts ?? const {};
-  final label = t['label_episode${e.number}'] ?? 'Episode ${e.number}';
-  if (t['episodes_panelTitleEpisode${e.number}'] case final p?) {
-    final nl = p.indexOf('\n');
-    if (nl > 0) {
-      // The heading's colour tag carries over to the title's line.
-      final colour = RegExp(r'\^color:[^^]*\^').firstMatch(p)?[0] ?? '';
-      return (p.substring(0, nl), '$colour${p.substring(nl + 1)}');
-    }
-    return (label, p);
-  }
-  return (label, t['epi_title${e.number}'] ?? '');
-}
-
-UiItemInfo _episodeInfo(GameMenuState m, CatalogEntry e) {
-  final (heading, title) = _titles(m, e);
-  final t = m.seasons[e.season]?.texts ?? const {};
-  return UiItemInfo(
-    backdrop: e.season == 2
-        ? keyArt(e.number)
-        : 'ui_seasonPass_seasonOneBackground',
-    image: e.season == 1 ? 'ui_seasonPass_seasonOneImage' : null,
-    heading: e.isEpisode ? heading : '$heading · ${e.sceneWords}',
-    title: e.isEpisode ? title : e.sceneWords,
-    body: e.isEpisode ? t['episodes_descriptionEpisode${e.number}'] ?? '' : '',
-  );
-}
-
-String _entryLabel(GameMenuState m, CatalogEntry e) =>
-    e.isEpisode ? stripMarkup(_titles(m, e).$1) : e.sceneWords;
-
-MenuPage _season(GameMenuState m, int season, List<UiLegendEntry> legend) {
-  final id = 'season:$season';
-  final list = m.widget.catalog[season] ?? const [];
-  return (
-    page: UiMenuPage(
-      id: id,
-      header: _seasonTitle(season),
-      focus: m.focusOf[id],
-      items: [
-        for (final e in list)
-          UiMenuButton(
-            e.name,
-            _entryLabel(m, e),
-            () => _go(m, id, e.name, 'episode:${e.name}'),
-            info: _episodeInfo(m, e),
-          ),
-      ],
-      legend: legend,
-      onBack: m.back,
-    ),
-    side: true,
-    backdrop: season == 1 ? 'ui_seasonPass_seasonOneBackground' : keyArt(1),
-    logo: null,
-    body: null,
-  );
-}
-
-MenuPage _episode(GameMenuState m, String name, List<UiLegendEntry> legend) {
-  final e = [
-    for (final l in m.widget.catalog.values) ...l,
-  ].where((x) => x.name == name).firstOrNull;
-  if (e == null) return _main(m);
-  final id = 'episode:$name';
-  final all = m.seasons[e.season]?.saves ?? const <MenuSave>[];
-  final saves = [
-    for (final s in all)
-      if (s.project.toLowerCase() == e.episodeSet.toLowerCase()) s,
-  ]..sort((a, b) => a.date.compareTo(b.date));
-  // The season's playthroughs, one save slot each, and the next free slot
-  // for a new one.
-  final slots = {for (final s in all) s.slot}.toList()..sort(_bySlot);
-  final fresh =
-      'saveslot${slots.isEmpty ? 1 : _slotNumber(slots.last) + 1}.bundle';
-  final info = _episodeInfo(m, e);
-  // A later episode's new game reads the earlier episodes' choices from
-  // the slot's own event log, or as the menu randomises them, or from the
-  // shipped generated logs A and B (bootStart's `choices`).
-  const choiceModes = ['save', 'random', 'A', 'B'];
-  const choiceLabels = ['Mine', 'Random', 'Set A', 'Set B'];
-  String playthrough(String slot) => 'Playthrough ${_slotNumber(slot)}';
-  Map<String, Object?> newGame(String slot) => {
-    'kind': 'episode',
-    'slot': slot,
-    if (e.number > 1) 'choices': m.choices,
-  };
-  return (
-    page: UiMenuPage(
-      id: id,
-      header: stripMarkup(_titles(m, e).$1),
-      items: [
-        if (!e.isEpisode)
-          UiMenuButton(
-            'play',
-            'Play',
-            () => m.start(e, {'kind': 'treehouse'}),
-            info: info,
-          )
-        else ...[
-          // The newest save of each playthrough in this episode.
-          for (final slot in slots)
-            if (saves.lastWhere((s) => s.slot == slot, orElse: () => _none)
-                case final last when !identical(last, _none))
-              UiMenuButton(
-                'continue:$slot',
-                '${m.text('label_continue', 'Continue')} · ${playthrough(slot)}',
-                () => m.start(e, {
-                  'kind': 'continue',
-                  'save': last.bundle,
-                  'slot': slot,
-                }),
-                info: info,
-              ),
-          for (final slot in slots)
-            UiMenuButton(
-              'new:$slot',
-              'New Game · ${playthrough(slot)}',
-              () => m.start(e, newGame(slot)),
-              info: info,
-            ),
-          UiMenuButton(
-            'new',
-            slots.isEmpty ? 'New Game' : 'New Game · New Playthrough',
-            () => m.start(e, newGame(fresh)),
-            info: info,
-          ),
-          if (e.number > 1)
-            UiMenuButton(
-              'choices',
-              'Earlier choices: ${choiceLabels[choiceModes.indexOf(m.choices)]}',
-              () => m.setChoices(
-                choiceModes[(choiceModes.indexOf(m.choices) + 1) %
-                    choiceModes.length],
-              ),
-              info: info,
-            ),
-        ],
-      ],
-      legend: legend,
-      onBack: m.back,
-    ),
-    side: true,
-    backdrop: info.backdrop,
-    logo: null,
-    body: null,
-  );
-}
-
 /// The choices recap: each season's playthroughs with the option each
 /// choice of the season's choice data took, as the game's Stats page shows
 /// them [SRC Menu_Stats.lua, UI_StatPage.lua, ChoiceStats.lua]. A season
@@ -354,7 +189,7 @@ MenuPage _choices(GameMenuState m, List<UiLegendEntry> legend) {
   final items = <UiMenuItem>[];
   for (final season in m.seasons.keys.toList()..sort()) {
     final d = m.seasons[season]!;
-    items.add(UiMenuText('s$season', _seasonTitle(season)));
+    items.add(UiMenuText('s$season', seasonTitle(season)));
     if (!d.hasChoiceData) {
       items.add(
         UiMenuButton(
@@ -371,7 +206,7 @@ MenuPage _choices(GameMenuState m, List<UiLegendEntry> legend) {
       if (c.slot != slot) {
         slot = c.slot;
         items.add(
-          UiMenuText('$season:$slot', 'Playthrough ${_slotNumber(slot)}'),
+          UiMenuText('$season:$slot', 'Playthrough ${slotNumber(slot)}'),
         );
       }
       items.add(
@@ -397,7 +232,6 @@ MenuPage _choices(GameMenuState m, List<UiLegendEntry> legend) {
       id: 'choices',
       header: m.text('label_stats', 'Choices'),
       items: items,
-      focus: items.whereType<UiMenuButton>().firstOrNull?.id,
       legend: legend,
       onBack: m.back,
     ),
@@ -405,23 +239,9 @@ MenuPage _choices(GameMenuState m, List<UiLegendEntry> legend) {
     backdrop: keyArt(1),
     logo: null,
     body: null,
+    carousel: null,
   );
 }
-
-/// A save of no slot, for the lookups that find none.
-const _none = MenuSave(
-  bundle: '',
-  episode: 0,
-  date: '',
-  project: '',
-  serial: 0,
-);
-
-/// The number of a save slot `saveslot<n>.bundle`, 1 when it has none.
-int _slotNumber(String slot) =>
-    int.tryParse(RegExp(r'\d+').firstMatch(slot)?[0] ?? '') ?? 1;
-
-int _bySlot(String a, String b) => _slotNumber(a) - _slotNumber(b);
 
 UiMenuPage _saves(GameMenuState m, List<UiLegendEntry> legend) {
   final items = <UiMenuItem>[];
@@ -429,7 +249,7 @@ UiMenuPage _saves(GameMenuState m, List<UiLegendEntry> legend) {
     final saves = [...m.seasons[season]!.saves]
       ..sort((a, b) => b.date.compareTo(a.date));
     if (saves.isEmpty) continue;
-    items.add(UiMenuText('s$season', _seasonTitle(season)));
+    items.add(UiMenuText('s$season', seasonTitle(season)));
     for (final s in saves) {
       final e = episodeOf(m.widget.catalog, s.project);
       final label =
@@ -454,7 +274,6 @@ UiMenuPage _saves(GameMenuState m, List<UiLegendEntry> legend) {
     id: 'saves',
     header: m.text('header_saveFiles', 'Save Files'),
     items: items,
-    focus: items.whereType<UiMenuButton>().firstOrNull?.id,
     legend: legend,
     onBack: m.back,
   );

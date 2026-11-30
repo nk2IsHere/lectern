@@ -53,31 +53,41 @@ class _UiLegendButtonState extends State<UiLegendButton> {
               },
         child: SizedBox(
           height: h * px,
-          child: UiSliceBox(
-            UiSkin.legendButton,
-            state: _over ? 1 : 0,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: pad * px),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (e.icon case final i?) ...[
-                    SizedBox.square(dimension: icon * px, child: UiImage(i)),
-                    SizedBox(width: 0.08 * uiUnit * px),
-                  ],
-                  UiText(
-                    e.label,
-                    style: UiStyles.legend.copyWith(
-                      color: _over
-                          ? const Color(0xFFFFFFFF)
-                          : const Color.fromRGBO(255, 255, 255, 0.9),
-                    ),
-                    align: UiAlign.left,
-                    maxLines: 1,
-                  ),
-                ],
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.centerLeft,
+            children: [
+              // A texel of the button's 56 rows is a reference pixel.
+              Positioned.fill(
+                left: -UiSkin.legendFrame * px,
+                right: -UiSkin.legendFrame * px,
+                top: -UiSkin.legendFrame * px,
+                bottom: -UiSkin.legendFrame * px,
+                child: UiSliceBox(UiSkin.legendButton, state: _over ? 1 : 0),
               ),
-            ),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: pad * px),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (e.icon case final i?) ...[
+                      SizedBox.square(dimension: icon * px, child: UiImage(i)),
+                      SizedBox(width: 0.08 * uiUnit * px),
+                    ],
+                    UiText(
+                      e.label,
+                      style: UiStyles.legend.copyWith(
+                        color: _over
+                            ? const Color(0xFFFFFFFF)
+                            : const Color.fromRGBO(255, 255, 255, 0.9),
+                      ),
+                      align: UiAlign.left,
+                      maxLines: 1,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

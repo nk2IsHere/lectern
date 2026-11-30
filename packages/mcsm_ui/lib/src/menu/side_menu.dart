@@ -23,6 +23,16 @@ abstract final class UiSideLayout {
   static const panelLeft = 900.0;
   static const panelTop = 150.0;
   static const panelWidth = 900.0;
+
+  /// The logo panel's box and the region of `ui_imageDefaultFeed` that its
+  /// mesh draws, the texture's opaque band of 504 by 260 texels.
+  static const logoSize = Size(494, 254);
+  static const logoRegion = Rect.fromLTRB(
+    4 / 512,
+    124 / 512,
+    508 / 512,
+    384 / 512,
+  );
 }
 
 /// A side menu over [page], with the column of its rows at the left and its
@@ -55,12 +65,11 @@ class _UiSideMenuState extends State<UiSideMenu> {
   }
 
   UiItemInfo? _initial() {
-    final buttons = widget.page.items.whereType<UiMenuButton>();
-    final f = widget.page.focus;
-    return (f == null
-            ? buttons.firstOrNull
-            : buttons.where((b) => b.id == f).firstOrNull ??
-                  buttons.firstOrNull)
+    final f = widget.page.initialFocus;
+    return widget.page.items
+        .whereType<UiMenuButton>()
+        .where((b) => b.id == f)
+        .firstOrNull
         ?.info;
   }
 
@@ -68,8 +77,7 @@ class _UiSideMenuState extends State<UiSideMenu> {
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
     final page = widget.page;
-    final focus =
-        page.focus ?? page.items.whereType<UiMenuButton>().firstOrNull?.id;
+    final focus = page.initialFocus;
     final backdrop = _info?.backdrop ?? widget.backdrop;
     final rows = <Widget>[
       for (final i in page.items)
@@ -101,13 +109,23 @@ class _UiSideMenuState extends State<UiSideMenu> {
           },
         ),
     ];
+    // S2's logo panel is the drawn band of its texture, left-aligned under
+    // the buttons at about three quarters of their width [ORACLE S2 main
+    // menu at 1280x800, where a unit is 74 pixels, the panel 366 by 188
+    // pixels 77 reference pixels under buttons 482 pixels wide].
     final logo = switch (widget.logo) {
       final logo? => Padding(
-        padding: EdgeInsets.only(top: 0.4 * uiUnit * px),
+        padding: EdgeInsets.only(top: 0.77 * uiUnit * px),
         child: SizedBox(
           width: UiSkin.listButtonSize.width * px,
-          height: UiSkin.listButtonSize.width / 2 * px,
-          child: UiImage(logo, cover: true),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: UiSideLayout.logoSize.width * px,
+              height: UiSideLayout.logoSize.height * px,
+              child: UiImage(logo, region: UiSideLayout.logoRegion),
+            ),
+          ),
         ),
       ),
       null => null,
@@ -130,11 +148,13 @@ class _UiSideMenuState extends State<UiSideMenu> {
           // ui_menuMain_alphaGradient, and a gradient stands in for its
           // texture.
           const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xCC000000), Color(0x00000000)],
-                  stops: [0.25, 0.6],
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xCC000000), Color(0x00000000)],
+                    stops: [0.25, 0.6],
+                  ),
                 ),
               ),
             ),
@@ -150,7 +170,11 @@ class _UiSideMenuState extends State<UiSideMenu> {
             left: 0,
             width: UiSideLayout.columnCentreX * 2 * px,
             top: UiSideLayout.firstItemTop * px,
-            bottom: (uiReferenceHeight - UiListLayout.legendTop + 20) * px,
+            // A page without a legend, the main page, keeps its logo panel
+            // whole down to the view's bottom.
+            bottom: page.legend.isEmpty
+                ? 0
+                : (uiReferenceHeight - UiListLayout.legendTop + 20) * px,
             child: UiRowList(
               key: ValueKey(page.id),
               heights: [
@@ -161,15 +185,18 @@ class _UiSideMenuState extends State<UiSideMenu> {
             ),
           ),
           // The panel's texts are over the art, and S2's episode select
-          // darkens the art behind them.
+          // darkens the art behind them. A box decoration takes the pointer
+          // in its whole box. The list under it must keep the mouse.
           if (_info case final info? when info.title.isNotEmpty)
             const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment(0.45, -0.55),
-                    radius: 0.9,
-                    colors: [Color(0x99000000), Color(0x00000000)],
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: Alignment(0.45, -0.55),
+                      radius: 0.9,
+                      colors: [Color(0x99000000), Color(0x00000000)],
+                    ),
                   ),
                 ),
               ),
@@ -178,7 +205,7 @@ class _UiSideMenuState extends State<UiSideMenu> {
             UiAt(
               left: UiSideLayout.panelLeft,
               top: UiSideLayout.panelTop,
-              child: _Panel(info),
+              child: IgnorePointer(child: _Panel(info)),
             ),
           if (page.legend.isNotEmpty)
             UiAt(

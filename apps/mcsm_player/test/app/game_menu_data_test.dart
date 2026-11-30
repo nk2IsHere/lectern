@@ -147,15 +147,33 @@ void main() {
     }
     await shot('menu_main');
     final state = tester.state<GameMenuState>(find.byType(GameMenu));
-    state.open('season:2');
+    // The episode select lists both seasons' episodes in story order, S1's
+    // treehouse after its episodes and S2's treasure room after its own.
+    state.open('episodes');
     await tester.pump();
-    await shot('menu_season2');
-    await key0(LogicalKeyboardKey.arrowDown);
-    await shot('menu_season2_ep2');
+    await shot('menu_episodes');
+    final carousel = tester.state<UiCarouselState>(find.byType(UiCarousel));
+    final cards = [for (final c in carousel.widget.page.cards) c.id];
+    expect(cards.first, 'ep101');
+    expect(cards.indexOf('adv_forestTreehouse'), cards.indexOf('ep108') + 1);
+    expect(cards.indexOf('ep201'), cards.indexOf('adv_forestTreehouse') + 1);
+    expect(cards.last, 'adv_orderHallTreasureRoom201');
+    // Right moves the selection along the cards and Enter goes up to the
+    // card's button.
+    for (var i = 0; i < cards.indexOf('ep202'); i++) {
+      await key0(LogicalKeyboardKey.arrowRight);
+    }
+    expect(cards[carousel.index], 'ep202');
+    await shot('menu_episodes_ep202');
     await key0(LogicalKeyboardKey.enter);
+    await key0(LogicalKeyboardKey.enter);
+    expect(started.single, startsWith('ep202 '));
+    started.clear();
+    // More Options: a Continue for each playthrough with a save of the
+    // episode, then the first New Game.
+    state.open('episode:ep202');
+    await tester.pump();
     await shot('menu_episode202');
-    // The first New Game follows a Continue for each playthrough with a
-    // save of the episode.
     final continues = {
       for (final s in seasons[2]!.saves)
         if (s.project == 'Minecraft202') s.slot,
@@ -171,10 +189,8 @@ void main() {
     expect(start['choices'], 'save');
     await key0(LogicalKeyboardKey.escape);
     await key0(LogicalKeyboardKey.escape);
-    state.open('season:1');
-    await tester.pump();
-    await shot('menu_season1');
     for (final p in [
+      'episode:ep201',
       'saves',
       'settings',
       'settings:audio',

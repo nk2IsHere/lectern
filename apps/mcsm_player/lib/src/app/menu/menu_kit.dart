@@ -2,40 +2,51 @@
 // The sounds are the season's own FMOD events through an audio output over
 // an S2 episode's banks while no episode runs.
 import 'dart:async';
+import 'dart:isolate';
 
-import 'package:mcsm_audio/mcsm_audio.dart' show StartEvent;
+import 'package:mcsm_audio/mcsm_audio.dart'
+    show AudioPrefetch, SliceAudio, StartEvent;
 import 'package:mcsm_audio_out/mcsm_audio_out.dart' show AudioOutput;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
 
+import 'episode_pages.dart';
 import 'game_catalog.dart';
 
 /// The menu's pictures, loaded with the kit. They are S2's key art of each
-/// episode, the seasons' art and S2's logo.
+/// episode, the seasons' art, S2's logo, the episode select's and the
+/// loading screen's.
 final menuArt = [
   for (var i = 1; i <= 5; i++) 'ui_carouselDisplay_imageEpisode$i',
   'ui_seasonPass_seasonOneBackground',
   'ui_seasonPass_seasonOneImage',
   'ui_seasonPass_seasonTwoImage',
   'ui_imageDefaultFeed',
+  ...episodeArt,
+  ...loadingTextures,
 ];
 
 /// The S2 season's overlay in the game folder.
 String seasonTwoDir() => '${gameDir()}/s2';
 
 /// Loads the kit from the S2 season and, with [sound], starts the menu's
-/// audio over the first S2 episode's banks. A season without the files
-/// gives the plain stand-ins and no sound.
+/// audio over the first S2 episode's banks, rendered and not heard when
+/// [muted]. A season without the files gives the plain stand-ins and no
+/// sound.
 Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
   void Function(String)? log,
   bool sound = true,
+  bool muted = false,
 }) async {
   final assets = await UiAssets.load(
     seasonTwoDir(),
     textures: [...UiSkin.textures, ...menuArt],
   );
   final s2 = readCatalog()[2]?.where((e) => e.isEpisode).firstOrNull;
-  final audio = s2 == null || !sound ? null : MenuAudio(s2.path, log: log);
+  final audio = s2 == null || !sound
+      ? null
+      : MenuAudio(s2.path, log: log, muted: muted);
   unawaited(audio?.resume());
   return (kit: UiKit(assets, sounds: audio), audio: audio);
 }
@@ -44,11 +55,14 @@ Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
 /// the main menu's music, through an [AudioOutput] that runs only while the
 /// menu shows.
 final class MenuAudio extends UiSounds {
-  MenuAudio(this.slice, {this.log});
+  MenuAudio(this.slice, {this.log, this.muted = false});
 
   /// An S2 episode whose banks hold the season's Common and Menu banks.
   final String slice;
   final void Function(String)? log;
+
+  /// Renders the sounds without playing them, as `--audio=mute`.
+  final bool muted;
 
   /// S2's main menu music [SRC S2's audio/events.json, event:/Music/Menu/];
   /// which of its events the shipped menu starts is not traced.
@@ -73,18 +87,39 @@ final class MenuAudio extends UiSounds {
 
   Future<AudioOutput?> _start() async {
     try {
-      final out = await AudioOutput.start(slice, native: true, log: log);
+      final out = await AudioOutput.start(
+        slice,
+        native: true,
+        log: log,
+        muted: muted,
+      );
       if (_paused) {
         await out.dispose();
         _starting = null;
         return null;
       }
+      unawaited(_decodeAhead(slice));
       return _out = out;
     } on Object catch (e) {
       log?.call('menu audio: no output ($e); the menu is silent');
       return null;
     }
   }
+
+  /// Asks the decoded-audio cache for the UI sounds' waveforms, on a worker
+  /// isolate. A click then finds its short sound decoded. The real-time mixer
+  /// plays a sound that is not decoded yet from the moment it is.
+  static Future<void> _decodeAhead(String slice) => Isolate.run(() {
+    final audio = SliceAudio.load(slice);
+    final prefetch = AudioPrefetch(
+      audio.banks,
+      slice: slice,
+      want: (p) => PcmCache.want(p),
+    );
+    for (final s in UiSound.values) {
+      prefetch.event(s.event);
+    }
+  });
 
   /// Closes the output, for an episode's own.
   Future<void> pause() async {

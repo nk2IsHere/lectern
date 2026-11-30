@@ -20,10 +20,11 @@ abstract final class UiStyles {
     shadowColor: Color(0xCC000000),
   );
 
-  /// A toggle's or slider's label and value.
+  /// A toggle's or slider's label and value. The scene's text colour is a
+  /// light blue. The shipped rows draw white [ORACLE ep201 Audio/Display
+  /// settings at 1280x720, labels and values at 246 to 255].
   static const rowLabel = UiTextStyle(
     font: 'GameplayDisplaySmall',
-    color: Color.fromRGBO(153, 165, 229, 1),
     shadowHeight: 3,
     shadowColor: Color(0xFF000000),
   );

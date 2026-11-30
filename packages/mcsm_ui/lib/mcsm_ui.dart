@@ -8,7 +8,9 @@ library;
 
 export 'src/game/ui_layer.dart';
 export 'src/game/ui_units.dart';
+export 'src/menu/carousel.dart';
 export 'src/menu/list_menu.dart';
+export 'src/menu/loading_screen.dart';
 export 'src/menu/side_menu.dart';
 export 'src/theme/ui_assets.dart';
 export 'src/theme/ui_focus.dart';

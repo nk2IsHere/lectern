@@ -171,7 +171,9 @@ class UiPadNavigator {
 /// A focusable control. The builder gets whether it has the focus. The
 /// mouse over it takes the focus, a click or [ActivateIntent] calls
 /// [onPressed] and [UiAdjustIntent] calls [onAdjust]. Moving the focus here
-/// plays the select sound.
+/// plays the select sound. A control that is not [enabled] takes no focus,
+/// neither by the keys nor by the mouse. A click on it plays the locked
+/// sound.
 class UiControl extends StatefulWidget {
   const UiControl({
     super.key,
@@ -182,7 +184,12 @@ class UiControl extends StatefulWidget {
     this.enabled = true,
     this.pressSound = UiSound.press,
     this.onSelected,
+    this.focusNode,
   });
+
+  /// The control's node, for a screen that moves the focus itself. The
+  /// control makes its own when null.
+  final FocusNode? focusNode;
 
   final Widget Function(BuildContext context, bool selected) builder;
   final VoidCallback? onPressed;
@@ -198,12 +205,29 @@ class UiControl extends StatefulWidget {
 }
 
 class _UiControlState extends State<UiControl> {
-  final _node = FocusNode();
+  late final _own = widget.focusNode == null ? FocusNode() : null;
+  FocusNode get _node => widget.focusNode ?? _own!;
   bool _selected = false;
 
   @override
+  void initState() {
+    super.initState();
+    _node
+      ..canRequestFocus = widget.enabled
+      ..skipTraversal = !widget.enabled;
+  }
+
+  @override
+  void didUpdateWidget(UiControl old) {
+    super.didUpdateWidget(old);
+    _node
+      ..canRequestFocus = widget.enabled
+      ..skipTraversal = !widget.enabled;
+  }
+
+  @override
   void dispose() {
-    _node.dispose();
+    _own?.dispose();
     super.dispose();
   }
 
@@ -217,10 +241,10 @@ class _UiControlState extends State<UiControl> {
   @override
   Widget build(BuildContext context) => FocusableActionDetector(
     focusNode: _node,
-    autofocus: widget.autofocus,
+    autofocus: widget.autofocus && widget.enabled,
     mouseCursor: SystemMouseCursors.basic,
     onShowHoverHighlight: (h) {
-      if (h && !_node.hasFocus) _node.requestFocus();
+      if (h && widget.enabled && !_node.hasFocus) _node.requestFocus();
     },
     onFocusChange: (f) {
       if (f && !_selected) {

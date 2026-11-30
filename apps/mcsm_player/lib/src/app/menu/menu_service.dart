@@ -67,6 +67,7 @@ final class MenuSeasonData {
     this.diagrams,
     this.choices = const [],
     this.hasChoiceData = false,
+    this.finished = const {},
   });
 
   /// The menus' texts by dialog node name. A node the season lacks is not
@@ -94,6 +95,10 @@ final class MenuSeasonData {
   /// without it, as the installs hold none [SRC Menu_Extras.lua,
   /// Menu_Stats.lua of both seasons].
   final bool hasChoiceData;
+
+  /// The episodes each playthrough finished by save slot, the numbers that
+  /// its event log's "End Episode" events hold.
+  final Map<String, Set<int>> finished;
 
   static const empty = MenuSeasonData(texts: {}, saves: [], prefs: {});
 }
@@ -196,6 +201,16 @@ MenuSeasonData _read(String slice, String? store, List<String> nodes) {
         end
       end
     end
+    -- The episodes each slot finished, as Episode Select reads them.
+    pcall(require, "EventLog.lua")
+    for _, slot in ipairs({${slots.map(_lua).join(', ')}}) do
+      pcall(function()
+        local ended = QueryEventLog(EventLog_GetLogName(slot), {{tag = "End Episode"}})
+        for _, v in ipairs(ended or {}) do
+          table.insert(out, "f\\t" .. slot .. "\\t" .. tostring(v.data))
+        end
+      end)
+    end
     -- The Stats page's choices of each slot: ChoiceStats over the slot's
     -- event log, the first option the log's nodes satisfy.
     pcall(require, "ChoiceStats.lua")
@@ -235,6 +250,7 @@ MenuSeasonData _read(String slice, String? store, List<String> nodes) {
   final saves = <MenuSave>[];
   final prefs = <String, Object>{};
   final choices = <MenuChoice>[];
+  final finished = <String, Set<int>>{};
   var hasChoiceData = false;
   for (final line in (r.isEmpty ? '' : _utf8(r.first)).split('\n')) {
     final f = line.split('\t');
@@ -262,6 +278,12 @@ MenuSeasonData _read(String slice, String? store, List<String> nodes) {
         );
       case ['d', _]:
         hasChoiceData = true;
+      case ['f', final slot, final ep]:
+        // A number, or a set's name such as Minecraft108.
+        final n =
+            num.tryParse(ep)?.toInt() ??
+            int.tryParse(RegExp(r'(\d)$').firstMatch(ep)?[1] ?? '');
+        if (n != null) (finished[slot] ??= {}).add(n);
       case ['c', final slot, final ep, final c, final o, final pc, final img]:
         choices.add(
           MenuChoice(
@@ -288,6 +310,7 @@ MenuSeasonData _read(String slice, String? store, List<String> nodes) {
     diagrams: _diagrams(g),
     choices: choices,
     hasChoiceData: hasChoiceData,
+    finished: finished,
   );
 }
 

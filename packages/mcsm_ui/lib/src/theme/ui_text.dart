@@ -23,6 +23,7 @@ class UiTextStyle {
     this.shadowColor = const Color(0xCC000000),
     this.shadowHeight = 0,
     this.glyphScale = 1,
+    this.leading = 1,
     this.background = const Color(0x00000000),
     this.backgroundMin = Size.zero,
     this.backgroundExtrude = const Offset(2, 2),
@@ -32,6 +33,9 @@ class UiTextStyle {
   final String font;
   final Color color, shadowColor;
   final double shadowHeight, glyphScale;
+
+  /// The line pitch as a share of the font's height (Text Leading).
+  final double leading;
 
   /// The colour of the box behind the text, as the game's Text Background
   /// draws it, transparent for none. [backgroundMin] is its least size and
@@ -47,6 +51,7 @@ class UiTextStyle {
     shadowColor: shadowColor,
     shadowHeight: shadowHeight,
     glyphScale: glyphScale ?? this.glyphScale,
+    leading: leading,
     background: background,
     backgroundMin: backgroundMin,
     backgroundExtrude: backgroundExtrude,
@@ -60,6 +65,7 @@ class UiTextStyle {
       other.shadowColor == shadowColor &&
       other.shadowHeight == shadowHeight &&
       other.glyphScale == glyphScale &&
+      other.leading == leading &&
       other.background == background &&
       other.backgroundMin == backgroundMin &&
       other.backgroundExtrude == backgroundExtrude;
@@ -71,6 +77,7 @@ class UiTextStyle {
     shadowColor,
     shadowHeight,
     glyphScale,
+    leading,
     background,
     backgroundMin,
     backgroundExtrude,
@@ -191,7 +198,11 @@ class _RenderGlyphText extends RenderBox {
     this._width,
     this._maxLines,
     this._px,
-  );
+  ) {
+    _paint.filterQuality = _pixelFont(_font.name)
+        ? FilterQuality.none
+        : FilterQuality.low;
+  }
 
   String _text;
   UiFont _font;
@@ -205,6 +216,14 @@ class _RenderGlyphText extends RenderBox {
   TextLayout? _layout;
   List<_Batch> _batches = const [];
   final _paint = Paint()..filterQuality = FilterQuality.low;
+
+  /// The Mojang Bitmap fonts, S2's `GameplayDisplay` faces, draw their
+  /// texels as square blocks, point sampled as the exe draws them. A
+  /// filtered page blurs the glyph's edge into its drop shadow at sizes over
+  /// the page's own [ORACLE S2 main menu at 1280x800, sharp glyph and
+  /// shadow edges].
+  static bool _pixelFont(String name) =>
+      name.startsWith('GameplayDisplay') || name.startsWith('mojangBitmap');
 
   void set(
     String text,
@@ -234,6 +253,9 @@ class _RenderGlyphText extends RenderBox {
     _maxLines = maxLines;
     _px = px;
     _layout = null;
+    _paint.filterQuality = _pixelFont(font.name)
+        ? FilterQuality.none
+        : FilterQuality.low;
     markNeedsLayout();
   }
 
@@ -247,6 +269,7 @@ class _RenderGlyphText extends RenderBox {
       shadowColor: _v(_style.shadowColor),
       shadowHeight: _style.shadowHeight,
       glyphScale: _style.glyphScale,
+      leading: _style.leading,
     ),
     width: _width ?? 0,
     hAlign: _align.index + 1,

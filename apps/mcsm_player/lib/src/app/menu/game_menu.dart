@@ -1,8 +1,8 @@
-// The game-wide main menu in S2's look, with both seasons, each episode in
-// order and the scenes sliced on their own, New Game and Continue, the
-// saves of each season's store and the settings. The menu runs before an
-// episode is loaded, and its backdrop is S2's key art as a picture. The
-// texts are the seasons' own (menu_service.dart).
+// The game-wide main menu in S2's look, with one episode select of both
+// seasons' episodes in story order and the scenes sliced on their own, New
+// Game and Continue, the saves of each season's store and the settings.
+// The menu runs before an episode is loaded. Its backdrop is S2's key
+// art as a picture. The texts are the seasons' own (menu_service.dart).
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -12,6 +12,7 @@ import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
 import '../launch/args.dart' show InputDevice;
 import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
+import 'episode_pages.dart';
 import 'game_catalog.dart';
 import 'menu_pages.dart';
 import 'menu_service.dart';
@@ -54,7 +55,9 @@ class GameMenu extends StatefulWidget {
 
   /// The ids of the buttons to press in turn, a second apart once the
   /// seasons' texts are read (`--menu-press`). The id `back` goes back a
-  /// page, and `up` and `down` move the focus as the arrow keys do.
+  /// page, and `up` and `down` move the focus as the arrow keys do. On the
+  /// episode select a card's id selects that card, `action` presses its
+  /// button and `more` opens its More Options.
   final List<String> presses;
 
   /// Saves the picture of the menu as the [n]th shot, before each press and
@@ -98,6 +101,24 @@ class GameMenuState extends State<GameMenu> {
   /// of bootStart's `choices` `save`, `random`, `A` or `B`.
   String choices = 'save';
 
+  /// The Season One playthrough whose choices a new game of S2's first
+  /// episode imports, its save slot, null for Start Now's premade save.
+  /// Until chosen, S1's current playthrough.
+  String? get importSlot => _importChosen
+      ? _importSlot
+      : (seasons[1]?.saves.isEmpty ?? true)
+      ? null
+      : currentSlot(this, 1);
+  String? _importSlot;
+  bool _importChosen = false;
+
+  void setImportSlot(String? slot) => setState(() {
+    _importSlot = slot;
+    _importChosen = true;
+  });
+
+  final _carousel = GlobalKey<UiCarouselState>();
+
   @override
   void initState() {
     super.initState();
@@ -137,7 +158,12 @@ class GameMenuState extends State<GameMenu> {
         );
         continue;
       }
-      final items = buildMenuPage(this, pages.last).page.items;
+      final page = buildMenuPage(this, pages.last);
+      if (page.carousel case final c?) {
+        _carouselPress(c, presses[i]);
+        continue;
+      }
+      final items = page.page.items;
       final button = items
           .whereType<UiMenuButton>()
           .where((b) => b.id == presses[i])
@@ -148,6 +174,27 @@ class GameMenuState extends State<GameMenu> {
         );
       }
       button.onPressed?.call();
+    }
+  }
+
+  /// Presses [id] on the episode select [c]. A card's id selects it,
+  /// `action` presses the selected card's button and `more` its More
+  /// Options.
+  void _carouselPress(UiCarouselPage c, String id) {
+    final state = _carousel.currentState;
+    final at = c.cards.indexWhere((x) => x.id == id);
+    if (state != null && at >= 0) {
+      state.select(at);
+      return;
+    }
+    final card = state == null ? null : c.cards[state.index];
+    switch (id) {
+      case 'action' when card?.action != null:
+        card!.action!.onPressed?.call();
+      case 'more' when card?.legend.isNotEmpty ?? false:
+        card!.legend.last.onPressed?.call();
+      default:
+        throw StateError('--menu-press: the episode select has no $id');
     }
   }
 
@@ -223,7 +270,9 @@ class GameMenuState extends State<GameMenu> {
   @override
   Widget build(BuildContext context) {
     final page = buildMenuPage(this, pages.last);
-    final screen = page.side
+    final screen = page.carousel != null
+        ? UiCarousel(page.carousel!, key: _carousel)
+        : page.side
         ? UiSideMenu(
             page.page,
             key: ValueKey(page.page.id),
@@ -232,15 +281,11 @@ class GameMenuState extends State<GameMenu> {
           )
         : UiListMenu(page.page, key: ValueKey(page.page.id));
     return UiView(
-      background: page.side
-          ? const ColoredBox(color: Color(0xFF000000))
-          : const UiImage(
-              UiSkin.dirt,
-              texelPx: UiSkin.dirtTexelPx,
-              nearest: true,
-            ),
+      background: const ColoredBox(color: Color(0xFF000000)),
       child: Stack(
         children: [
+          if (!page.side && page.carousel == null)
+            const Positioned.fill(child: UiDirt()),
           Positioned.fill(child: FocusScope(autofocus: true, child: screen)),
           // Over the page's list, which takes no room of it; it takes no
           // pointer.
