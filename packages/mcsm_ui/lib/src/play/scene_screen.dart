@@ -235,7 +235,12 @@ class SceneScreenPainter extends CustomPainter {
     var onlyOwn = false;
     if (mesh.parts.length > 1) {
       for (final p in mesh.parts) {
-        if (p.texture == ownTexture) onlyOwn = true;
+        // A texture the season does not have draws nothing in its place
+        // (Ep202's crafted hoe names its second material, and its stone
+        // part drew nothing).
+        if (p.texture case final t? when t == ownTexture) {
+          onlyOwn = !assets.missingImage(t);
+        }
       }
     }
     for (final part in mesh.parts) {
