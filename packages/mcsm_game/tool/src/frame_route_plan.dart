@@ -176,7 +176,7 @@ void frameRoutePlan(List<String> args) {
   // --warm=<s>: frames built untimed before --build-from (default 10 s).
   final warm = double.tryParse(_opt(args, 'warm') ?? '') ?? 10;
   // --slow=<ms>: each built frame that took longer, with its game time (a
-  // first-use read that holds the build).
+  // first-use read that holds the build) and its draws made anew per pass.
   final slowMs = double.tryParse(_opt(args, 'slow') ?? '');
   // --native: role bytes through native blocks, as the player's build
   // isolate sends them (released once the next message is read).
@@ -354,6 +354,18 @@ void frameRoutePlan(List<String> args) {
             if (again) counts?[1]++;
             now.add(d);
           }
+        }
+        if (slowMs != null && ms > slowMs) {
+          final anew = <String, int>{};
+          for (final p in plan?.passes ?? const <PassPlan>[]) {
+            if (p is! RenderPassPlan) continue;
+            for (final d in p.draws) {
+              if (lastDraws.contains(d)) continue;
+              final k = p.name.replaceAll(RegExp(r'\d+'), '#');
+              anew[k] = (anew[k] ?? 0) + 1;
+            }
+          }
+          stdout.writeln('anew t=${g.clock.toStringAsFixed(4)} $anew');
         }
         lastDraws = now;
         if (codec) {
