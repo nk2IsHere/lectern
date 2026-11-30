@@ -425,6 +425,11 @@ class GameMenuState extends State<GameMenu> {
             page.page,
             key: ValueKey(page.page.id),
             backdrop: page.backdrop,
+            firstItemTop: shown == 'main'
+                ? _mainListTop
+                : UiSideLayout.firstItemTop,
+            // The bottom of the main page darkens under the logo row.
+            shade: shown == 'main' ? const _BottomShade() : null,
           )
         : UiListMenu(page.page, key: ValueKey(page.page.id));
     return UiView(
@@ -473,14 +478,13 @@ class GameMenuState extends State<GameMenu> {
           // centred on one line, Telltale's by its letters without the
           // descender, and spaced evenly.
           if (shown == 'main') ...[
-            // The bottom of the page darkens under the logo row.
-            const Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: IgnorePointer(child: _BottomShade()),
+            // The logo's art leans right, and its lowest letter's edge is 6
+            // reference pixels into the picture.
+            const UiAt(
+              left: _mainMargin - 6,
+              top: _mainTop,
+              child: _GameTitle(),
             ),
-            const UiAt(left: _mainMargin, top: _mainTop, child: _GameTitle()),
             const UiAt(
               right: _mainMargin + 290 + 40 + 195 + 40,
               top: _rowMiddle - 25,
@@ -545,16 +549,23 @@ class GameMenuState extends State<GameMenu> {
   }
 }
 
-/// The main page's margin from the view's left and right edges, the list's
-/// left edge, its top margin and the middle of the logo row at the bottom,
-/// in reference pixels.
+/// The main page's places in reference pixels. The list's buttons and the
+/// logo row keep [_mainMargin] from the view's left and right edges. The
+/// game's logo starts at [_mainTop], [_mainLogoGap] above the first button,
+/// and the logo row keeps [_mainMargin] from the view's bottom.
 const _mainMargin = 146.0;
-const _mainTop = 48.0;
-const _rowMiddle = uiReferenceHeight - _mainTop - 25;
+const _mainTop = 124.0;
+const _mainLogoHeight = 136.0;
+const _mainLogoGap = 64.0;
 
-/// The game's Minecraft: Story Mode logo, 112 reference pixels high. S1's
-/// title mesh is 5.12 by 1.65 units over the texture's rows from 0.206 to
-/// 0.767 [SRC S1 ui_menu_title.d3dmesh].
+/// The first row's top: the list button's stone starts 13 reference pixels
+/// into its row.
+const _mainListTop = _mainTop + _mainLogoHeight + _mainLogoGap - 13;
+const _rowMiddle = uiReferenceHeight - _mainMargin - 25;
+
+/// The game's Minecraft: Story Mode logo, [_mainLogoHeight] reference
+/// pixels high. S1's title mesh is 5.12 by 1.65 units over the texture's
+/// rows from 0.206 to 0.767 [SRC S1 ui_menu_title.d3dmesh].
 class _GameTitle extends StatelessWidget {
   const _GameTitle();
 
@@ -562,8 +573,8 @@ class _GameTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
     return SizedBox(
-      width: 112 * 5.12 / 1.651 * px,
-      height: 112 * px,
+      width: _mainLogoHeight * 5.12 / 1.651 * px,
+      height: _mainLogoHeight * px,
       child: const UiImage(
         'ui_menu_title',
         region: Rect.fromLTRB(0, 0.2059, 1, 0.7666),
@@ -579,14 +590,19 @@ class _BottomShade extends StatelessWidget {
   const _BottomShade();
 
   @override
-  Widget build(BuildContext context) => SizedBox(
+  Widget build(BuildContext context) => Positioned(
+    left: 0,
+    right: 0,
+    bottom: 0,
     height: 300 * UiScale.of(context),
-    child: const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [Color(0xC0000000), Color(0x00000000)],
+    child: const IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [Color(0xC0000000), Color(0x00000000)],
+          ),
         ),
       ),
     ),

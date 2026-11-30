@@ -28,12 +28,22 @@ abstract final class UiSideLayout {
 /// A side menu over [page], with the column of its rows at the left and its
 /// header over them. [backdrop] is the season texture behind everything,
 /// which the selected button's own replaces. The selected button's
-/// [UiItemInfo] is at the right.
+/// [UiItemInfo] is at the right. [firstItemTop] is the top of the first
+/// row in reference pixels. [shade] is drawn over the backdrop and under
+/// the rows and the panel.
 class UiSideMenu extends StatefulWidget {
-  const UiSideMenu(this.page, {super.key, this.backdrop});
+  const UiSideMenu(
+    this.page, {
+    super.key,
+    this.backdrop,
+    this.firstItemTop = UiSideLayout.firstItemTop,
+    this.shade,
+  });
 
   final UiMenuPage page;
   final String? backdrop;
+  final double firstItemTop;
+  final Widget? shade;
 
   @override
   State<UiSideMenu> createState() => _UiSideMenuState();
@@ -128,31 +138,10 @@ class _UiSideMenuState extends State<UiSideMenu> {
               ),
             ),
           ),
-          if (page.header.isNotEmpty)
-            Positioned(
-              left: 0,
-              width: UiSideLayout.columnCentreX * 2 * px,
-              top: (UiSideLayout.headerCentreY - 16) * px,
-              child: Center(child: UiHeader(page.header)),
-            ),
-          Positioned(
-            left: 0,
-            width: UiSideLayout.columnCentreX * 2 * px,
-            top: UiSideLayout.firstItemTop * px,
-            bottom: page.legend.isEmpty
-                ? 0
-                : (uiReferenceHeight - UiListLayout.legendTop + 20) * px,
-            child: UiRowList(
-              key: ValueKey(page.id),
-              heights: [
-                for (final i in page.items) UiListLayout.rowHeight(i) * px,
-              ],
-              rows: rows,
-            ),
-          ),
+          ?widget.shade,
           // The panel's texts are over the art, and S2's episode select
-          // darkens the art behind them. A box decoration takes the pointer
-          // in its whole box. The list under it must keep the mouse.
+          // darkens the art behind them. The shades are under the rows and
+          // the panel.
           if (_info case final info? when info.title.isNotEmpty)
             const Positioned.fill(
               child: IgnorePointer(
@@ -167,6 +156,28 @@ class _UiSideMenuState extends State<UiSideMenu> {
                 ),
               ),
             ),
+          if (page.header.isNotEmpty)
+            Positioned(
+              left: 0,
+              width: UiSideLayout.columnCentreX * 2 * px,
+              top: (UiSideLayout.headerCentreY - 16) * px,
+              child: Center(child: UiHeader(page.header)),
+            ),
+          Positioned(
+            left: 0,
+            width: UiSideLayout.columnCentreX * 2 * px,
+            top: widget.firstItemTop * px,
+            bottom: page.legend.isEmpty
+                ? 0
+                : (uiReferenceHeight - UiListLayout.legendTop + 20) * px,
+            child: UiRowList(
+              key: ValueKey(page.id),
+              heights: [
+                for (final i in page.items) UiListLayout.rowHeight(i) * px,
+              ],
+              rows: rows,
+            ),
+          ),
           if (_info case final info?)
             UiAt(
               left: UiSideLayout.panelLeft,
