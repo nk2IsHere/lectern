@@ -85,6 +85,12 @@ extension type const BoundAgent._((UiScreenContext, String) _a) {
 double darkenAlpha(double alpha) =>
     1 - math.pow(1 - alpha.clamp(0.0, 1.0), 1 / 2.2).toDouble();
 
+/// The alpha a black fill of [alpha] draws with in [c]: [darkenAlpha]
+/// where the game's renderer blends its UI in linear light, else [alpha]
+/// itself, as S1's renderer blends display values.
+double fillAlpha(UiScreenContext c, double alpha) =>
+    c.linearBlend ? darkenAlpha(alpha) : alpha.clamp(0.0, 1.0);
+
 /// [image] drawn into [rect] at [alpha], nothing while it loads.
 Widget pictureAt(Rect rect, ui.Image? image, {double alpha = 1}) =>
     Positioned.fromRect(
@@ -204,12 +210,12 @@ Widget boundText(
 }
 
 /// The colour of [a]'s Text Background, transparent without one. The
-/// backgrounds are black and darken as the renderer's do ([darkenAlpha]).
+/// backgrounds are black fills ([fillAlpha]).
 Color _background(BoundAgent a) {
   final bg = a.n('bg', -1);
   if (bg < 0) return const Color(0x00000000);
   final c = Color(bg.toInt());
-  return c.withValues(alpha: darkenAlpha(c.a));
+  return c.withValues(alpha: fillAlpha(a.c, c.a));
 }
 
 /// Places its child with the fraction [f] of its height at [y]. The

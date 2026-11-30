@@ -30,6 +30,7 @@ final class UiScreenContext {
     this.post, {
     this.units = const UiUnits(Rect.fromLTWH(0, 0, 1920, 1080)),
     this.season,
+    this.linearBlend = false,
   });
 
   final UiScreen screen;
@@ -39,6 +40,10 @@ final class UiScreenContext {
 
   /// The S2 season's overlay folder that the kit reads, null without one.
   final String? season;
+
+  /// Whether the game's renderer blends the UI in linear light
+  /// ([UiLayer.linearBlend]).
+  final bool linearBlend;
 
   /// Sends an input of the screen to the game ([UiEvent]).
   final void Function(UiEvent e) post;
@@ -91,9 +96,14 @@ class UiLayer extends StatefulWidget {
     required this.kit,
     required this.screenOf,
     required this.post,
+    this.linearBlend = false,
   });
 
   final UiReplica ui;
+
+  /// Whether the game's renderer blends its UI scenes in linear light, so
+  /// that a screen's black fills darken as they do there (`darkenAlpha`).
+  final bool linearBlend;
   final ValueListenable<UiKit> kit;
   final Rect Function(Size size) screenOf;
   final void Function(UiEvent e) post;
@@ -176,6 +186,7 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
                                     widget.post,
                                     units: units,
                                     season: kit.assets.root,
+                                    linearBlend: widget.linearBlend,
                                   ),
                                 ),
                               ),

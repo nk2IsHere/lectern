@@ -67,6 +67,7 @@ extension _PlayerStack on _PlayerAppState {
                       kit: s.uiKit,
                       screenOf: _screen,
                       post: (e) => s.sim.post(UiOp(e)),
+                      linearBlend: s.linearUiBlend,
                     ),
                   ),
                 ),

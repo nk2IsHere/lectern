@@ -25,6 +25,7 @@ import '../../sim/sim_client.dart';
 import '../../sim/sim_host.dart';
 import '../debug/fast_forward.dart';
 import '../launch/args.dart';
+import '../launch/season_store.dart' show sliceSeasonName;
 import 'build_isolate.dart';
 import 'plan_maker.dart';
 import 'render_host.dart';
@@ -163,6 +164,12 @@ class Session {
   /// folder's S2 season in both seasons. Empty until it loaded, or without
   /// that season.
   final uiKit = ValueNotifier(UiKit.empty());
+
+  /// Whether the slice's renderer blends the UI scenes in linear light
+  /// ([GameSeason.linearUiBlend]), for the UI layer's black fills.
+  late final bool linearUiBlend = GameSeason.byName(
+    sliceSeasonName(view.slice.root),
+  ).linearUiBlend;
 
   /// Completes when [uiKit] holds the loaded kit, at once without one.
   Future<void> get uiKitLoaded => _uiKitLoad ?? Future.value();
@@ -731,7 +738,16 @@ class Session {
         view.cursor,
         look,
         image,
-        WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio,
+        // A capture's canvas is the frame's pixels, which the renderer's
+        // cursor sizes itself by.
+        capture
+            ? 1
+            : WidgetsBinding
+                  .instance
+                  .platformDispatcher
+                  .views
+                  .first
+                  .devicePixelRatio,
       );
     }
   }

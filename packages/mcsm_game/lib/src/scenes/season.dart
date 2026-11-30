@@ -20,6 +20,7 @@ class GameSeason {
     required this.newGamePlayerChoice,
     this.newGameSave,
     this.markupFonts = false,
+    this.linearUiBlend = false,
   });
 
   /// `s1`, `s2`: the manifest's and the install folder's name.
@@ -60,6 +61,11 @@ class GameSeason {
   /// menus' marked-up texts, keeps the text's own font).
   final bool markupFonts;
 
+  /// The UI scenes blend in linear light through the sRGB view, so a black
+  /// fill of alpha a darkens less than a blend of display values does
+  /// (formats/s2/frame.md). S1's renderer blends display values.
+  final bool linearUiBlend;
+
   static const s1 = GameSeason._(
     's1',
     exe: GameExe.gameApp,
@@ -78,6 +84,7 @@ class GameSeason {
     newGamePlayerChoice: 7,
     newGameSave: 39,
     markupFonts: true,
+    linearUiBlend: true,
   );
   static const all = [s1, s2];
 

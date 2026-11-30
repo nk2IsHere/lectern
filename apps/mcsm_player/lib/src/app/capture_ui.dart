@@ -61,6 +61,7 @@ final class CaptureUi {
                 kit: session.uiKit,
                 screenOf: (_) => screen,
                 post: (_) {},
+                linearBlend: session.linearUiBlend,
               ),
             ),
           ),

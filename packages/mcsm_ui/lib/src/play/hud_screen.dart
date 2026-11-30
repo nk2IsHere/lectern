@@ -17,9 +17,9 @@ const _buttonSize = 1.28;
 const hudTextures = ['ui_main_pauseButton'];
 
 /// The colour of the bound background [item], from its `r`, `g`, `b` and
-/// `a` of 0 to 1. The backgrounds are black fills.
+/// `a` of 0 to 1. The backgrounds are black fills ([fillAlpha]).
 Color _background(UiScreenContext c, String item) => Color.from(
-  alpha: darkenAlpha(c.number(item, 'a')),
+  alpha: fillAlpha(c, c.number(item, 'a')),
   red: c.number(item, 'r').clamp(0.0, 1.0),
   green: c.number(item, 'g').clamp(0.0, 1.0),
   blue: c.number(item, 'b').clamp(0.0, 1.0),
