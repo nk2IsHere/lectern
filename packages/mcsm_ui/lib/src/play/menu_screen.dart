@@ -12,6 +12,7 @@ import '../present/mirror_screen.dart';
 import '../theme/ui_text.dart';
 import '../widgets/legend_popup.dart';
 import 'bound_parts.dart';
+import 'play_assets.dart';
 import 'scene_screen.dart';
 
 /// The S2 meshes that draw S1's menu meshes of another name (stems, the
@@ -23,20 +24,21 @@ const menuMeshes = {
   'ui_listbuttonbig_button': 'ui_listButtonBig_background',
   'ui_listtoggle_button': 'ui_listButton_wideBackground',
   'ui_listslider_slider': 'ui_listSlider_handle',
-  'ui_popup_window': 'ui_popupWindow_imageBackground',
   'ui_popup_button': 'ui_popupSplash_button',
   'ui_popupsplash_background': 'ui_popupSplash_imageBackground',
 };
 
 /// The meshes that draw as the session's season has them: the controls
-/// diagrams, whose labels the scene places on its own picture, and the
-/// pictures S2 has no counterpart of.
+/// diagrams, whose labels the scene places on its own picture, S1's popup
+/// window, whose light panel S2's popups share, and the pictures S2 has no
+/// counterpart of.
 const _ownMeshes = {
   'ui_diagram_controller',
   'ui_diagram_keyboardandmouse',
   'ui_diagram_touch',
   'ui_menupause_vignette',
   'ui_popupsplash_image',
+  'ui_popup_window',
   'ui_popuprewind_window',
   'ui_popuprewind_chapter',
 };
@@ -91,8 +93,16 @@ List<UiLegendEntry> legendEntries(String text) {
 /// its alignment. The game's hidden legend button takes the cursor's
 /// clicks there.
 Widget? _legendText(BoundAgent a, String font) {
-  final entries = legendEntries(a.text);
-  if (entries.isEmpty) return null;
+  var entries = legendEntries(a.text);
+  if (entries.isEmpty) {
+    // A legend button's plain label, S1's Previous Menu, on its button.
+    final mesh = a.c.value(a.name, 'mesh');
+    if (mesh is! String ||
+        !_legendMeshes.contains(PlayAssets.lowerOf(PlayAssets.stemOf(mesh)))) {
+      return null;
+    }
+    entries = [UiLegendEntry(stripMarkup(a.text).trim())];
+  }
   final fx = switch (a.n('align', 2).toInt()) {
     1 => 0.0,
     3 => 1.0,
