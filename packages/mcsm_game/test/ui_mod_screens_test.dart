@@ -88,6 +88,13 @@ void main() {
     expect((box - 0.5) * aspect * 10.795, closeTo(2.53, 0.01));
     expect(m.get('dialog', 'ui_dialog_timer', 'length'), 4.0);
     expect(m.replaced, contains('ui_dialog.scene'));
+    // The overlay of a slice without UI scene files draws no text of a
+    // scene that a screen draws in its place (S2's subtitle was drawn
+    // twice).
+    expect([
+      for (final t in g.overlay().texts)
+        if (m.replaced.contains(t.scene.toLowerCase())) t.agent,
+    ], isEmpty);
     play(g, replay, 40);
     expect(log(g), log(plain));
   }, skip: skip);
