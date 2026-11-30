@@ -194,7 +194,19 @@ class UiCarouselState extends State<UiCarousel> {
     super.initState();
     final i = widget.page.cards.indexWhere((c) => c.id == widget.page.focus);
     index = i < 0 ? 0 : i;
-    _follow();
+  }
+
+  /// Whether the row has scrolled to the first selection, which needs the
+  /// view's width from the context.
+  bool _placed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_placed) {
+      _placed = true;
+      _follow();
+    }
   }
 
   @override
