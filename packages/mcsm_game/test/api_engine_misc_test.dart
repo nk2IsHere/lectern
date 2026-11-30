@@ -188,11 +188,11 @@ void main() {
       local q = RenderGetQualityLevels()
       rec(#q, q[1], q[9])
       local d = RenderGetDeviceResolution(); rec(d.x, d.y)
-      local m = RenderGetDisplayResolutions(); rec(#m, m[1].x, m[1].y)
+      local m = RenderGetDisplayResolutions(); rec(#m, m[1].x, m[1].y, m[#m].x, m[#m].y)
       RenderSetFeatureEnabled("Shadows", false); RenderSetFeatureEnabled("nope", true)
       local v = DeviceToViewport(Vector(0.5004, 0.25, 9)); rec(v.x, v.y, v.z)
     ''');
-    expect(f.out, ['9 1 9', '1280 720', '1 1280 720', '0.5 0.25 0']);
+    expect(f.out, ['9 1 9', '1280 720', '2 800 600 1280 720', '0.5 0.25 0']);
     expect(renderFeatures(f.session), {'shadows': false});
   });
 

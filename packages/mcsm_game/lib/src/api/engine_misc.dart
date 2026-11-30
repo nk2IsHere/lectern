@@ -25,6 +25,15 @@ import 'math.dart';
 // `RenderSetFeatureEnabled`'s explicit settings (GameSession's
 // display.renderFeatureMap). Nothing reads them yet.
 
+/// The display modes that RenderGetDisplayResolutions lists when they fit
+/// in the device, widths and heights in turn: the common modes a desktop
+/// display offers from 800 × 600 up [INF].
+const displayModes = [
+  800, 600, 1024, 768, 1280, 720, 1280, 800, 1280, 1024, 1366, 768, //
+  1440, 900, 1600, 900, 1680, 1050, 1920, 1080, 1920, 1200, 2560, 1440, //
+  2560, 1600, 3840, 2160, //
+];
+
 /// The render feature names in index order (see formats/telltale/visual/
 /// post.md, "Lua API").
 const renderFeatureNames = [
@@ -185,21 +194,35 @@ void bindEngineMiscApi(LuaContext ctx) {
     return 1;
   });
   // RenderGetDisplayResolutions(): the display's modes, a list of {x, y}
-  // tables (the oracle's 1280×800 display lists that one mode [ORACLE2
-  // ep201 Treasure Room Intro]). The port has no mode list and answers the
-  // device's size as the one mode, which Menu_Options' Audio/Display menu
-  // sorts and lists.
+  // tables. The exe lists the adapter's modes, which on a desktop display
+  // are many (the oracle's 1280×800 display under Wine lists that one mode
+  // [ORACLE2 ep201 Treasure Room Intro]). The port has no mode list and
+  // answers the common modes that fit in the device, then the device's own
+  // size [INF]. Menu_Options' resolution slider runs from the first to the
+  // last mode, and with one mode its handle's place is 0/0, a NaN box that
+  // the pick finds under every point of the Audio/Display page.
   b('RenderGetDisplayResolutions', (L) {
     L.setTop(0);
+    final w = s.display.deviceWidth, h = s.display.deviceHeight;
     // alloc: the answer's list of modes, made per call (the menu's open)
     final modes = LuaTable();
-    // alloc: the one mode's table
-    final mode = LuaTable();
-    // alloc: its width, a Lua number
-    mode.set('x', s.display.deviceWidth.toDouble());
-    // alloc: its height, a Lua number
-    mode.set('y', s.display.deviceHeight.toDouble());
-    modes.setInt(1, mode);
+    var n = 0;
+    void add(int x, int y) {
+      // alloc: one mode's table and its two Lua numbers
+      final mode = LuaTable()
+        ..set('x', x.toDouble())
+        ..set('y', y.toDouble());
+      modes.setInt(++n, mode);
+    }
+
+    var own = false;
+    for (var i = 0; i < displayModes.length; i += 2) {
+      final x = displayModes[i], y = displayModes[i + 1];
+      if (x > w || y > h) continue;
+      add(x, y);
+      own = own || (x == w && y == h);
+    }
+    if (!own) add(w, h);
     L.push(modes);
     return 1;
   });
