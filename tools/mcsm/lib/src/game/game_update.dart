@@ -11,6 +11,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../cook/cook_agents.dart';
 import '../cook/cook_branches.dart';
+import '../cook/cook_schedule.dart';
 import '../cook/cook_symbols.dart';
 import 'game_folder.dart';
 import 'game_metadata.dart';
@@ -24,7 +25,7 @@ typedef GameSlice = ({String season, String name, List<String> args});
 typedef Slicer = Future<int> Function(List<String> args);
 
 /// The cooked records an episode's own files make, by name in `cooked/`.
-const cookedNames = ['agents', 'symbols', 'branches'];
+const cookedNames = ['agents', 'symbols', 'branches', 'schedule'];
 
 /// [s] sliced whole from [installs] into [staging], its records cooked,
 /// then its scenes and programs; the slice's folder, or null when a step
@@ -145,11 +146,16 @@ void cookRecords(String episode, Iterable<String> which) {
     final Object v = switch (k) {
       'agents' => cookAgents(episode),
       'symbols' => cookSymbols(episode),
+      'schedule' => cookSchedule(episode),
       _ => branchTable(episode),
     };
+    // The schedule is read whole at an episode's start: no indent.
+    final encoder = k == 'schedule'
+        ? const JsonEncoder()
+        : const JsonEncoder.withIndent(' ');
     File('$episode/cooked/$k.json')
       ..parent.createSync(recursive: true)
-      ..writeAsStringSync(const JsonEncoder.withIndent(' ').convert(v));
+      ..writeAsStringSync(encoder.convert(v));
   }
 }
 

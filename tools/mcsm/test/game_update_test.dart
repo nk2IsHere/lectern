@@ -89,7 +89,12 @@ void main() {
       'cook $made',
       'cook $made',
     ]);
-    expect(calls[1].skip(2), ['--agents', '--symbols', '--branches']);
+    expect(calls[1].skip(2), [
+      '--agents',
+      '--symbols',
+      '--branches',
+      '--schedule',
+    ]);
     expect(calls[2].skip(2), ['--programs']);
   });
 }

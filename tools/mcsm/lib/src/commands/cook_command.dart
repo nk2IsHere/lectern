@@ -8,6 +8,7 @@ import '../cook/cook_agents.dart';
 import '../cook/cook_branches.dart';
 import '../cook/cook_programs.dart';
 import '../cook/cook_scene.dart';
+import '../cook/cook_schedule.dart';
 import '../cook/cook_symbols.dart';
 import '../cook/look_programs.dart';
 import '../cook/pulled_tt_program.dart';
@@ -56,6 +57,12 @@ class CookCommand extends Command<int> {
             '<out>/symbols.json.',
       )
       ..addFlag(
+        'schedule',
+        help:
+            "Only cook the episode's preload schedule from the game's preload "
+            'packages into <out>/schedule.json.',
+      )
+      ..addFlag(
         'programs',
         help: "Also generate and compile the slice's programs in pulled form.",
       )
@@ -84,7 +91,8 @@ class CookCommand extends Command<int> {
     final tables =
         argResults!['branches'] == true ||
         argResults!['symbols'] == true ||
-        argResults!['agents'] == true;
+        argResults!['agents'] == true ||
+        argResults!['schedule'] == true;
     if (argResults!['branches'] == true) {
       final table = branchTable(slice);
       _writeJson('$dest/branches.json', table);
@@ -103,6 +111,18 @@ class CookCommand extends Command<int> {
       final agents = cookAgents(slice);
       _writeJson('$dest/agents.json', agents);
       out.writeln('agents: ${agents.length} -> $dest/agents.json');
+    }
+    if (argResults!['schedule'] == true) {
+      final schedule = cookSchedule(slice);
+      File('$dest/schedule.json')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(jsonEncode(schedule));
+      out.writeln(
+        'schedule: ${(schedule['files'] as List).length} files, '
+        '${(schedule['scenes'] as Map).length} scenes, '
+        '${(schedule['dialogs'] as Map).length} dialogs -> '
+        '$dest/schedule.json',
+      );
     }
     if (tables) return 0;
     final only = argResults!['scene'] as String?;
