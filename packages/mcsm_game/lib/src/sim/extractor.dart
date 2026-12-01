@@ -9,6 +9,7 @@ import 'package:prismarine_kept/prismarine_kept.dart';
 import '../api/rest.dart' show cameraClipPlanes, cameraFov;
 import '../enlighten/enlighten_update.dart' show enlightenOf;
 import '../lua/objects.dart' show symbolOfLua;
+import '../persist/user_store.dart' show UserStore;
 import '../scenes/scenes.dart';
 import '../session/session.dart';
 import '../ui/overlay.dart' show OverlayModel;
@@ -43,6 +44,11 @@ class FrameExtractor {
            : null {
     game.runtime.props.startTracking();
     game.onCursorSet = (x, y) => _cursorSets.add((x, y));
+    game.onGameSaved = (bundle) {
+      if (game.store case final store? when store.writable) {
+        _savePreviews.add(UserStore.previewPath(store.dir, bundle));
+      }
+    };
     // The player's release of a frame (ReleaseOp): its poses' blocks that
     // later frames replaced come back.
     game.onPoseRelease = (frame) => _packer?.store?.release(frame);
@@ -134,6 +140,7 @@ class FrameExtractor {
   Map<String, Map<String, JointValue>?>? _otherPoses, _otherAbsolute;
 
   final _cursorSets = <(double, double)>[];
+  final _savePreviews = <String>[];
   int _liveVersion = -1, _textureVersion = -1;
   int _propertyAgentsSent = 0, _logSent = 0, _entriesSent = -1;
   List<String> _order = const [];
@@ -399,6 +406,11 @@ class FrameExtractor {
         ? const <(double, double)>[]
         : [..._cursorSets];
     _cursorSets.clear();
+    final savePreviews = _savePreviews.isEmpty
+        ? const <String>[]
+        // alloc: the frame of a game save, a few per scene
+        : [..._savePreviews];
+    _savePreviews.clear();
 
     // Placement: anchors of every live agent (the first of a name), only
     // the changed ones as values.
@@ -471,6 +483,7 @@ class FrameExtractor {
       textureVersion: game.textureOverrideVersion,
       textures: textures,
       cursorSets: cursorSets,
+      savePreviews: savePreviews,
       logTail: tail,
       phases: phases,
       timings: timings,

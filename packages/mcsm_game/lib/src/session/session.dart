@@ -272,6 +272,9 @@ class GameSession implements SceneHooks {
   /// Called when Lua moves the cursor (`CursorSetPos`, …): the host warps.
   void Function(double x, double y)? onCursorSet;
 
+  /// Called when the game saves into a bundle (`SaveGameToBundle`).
+  void Function(String bundle)? onGameSaved;
+
   /// Every host post, before the remap (the input recorder).
   void Function(InputEvent e)? onPost;
 

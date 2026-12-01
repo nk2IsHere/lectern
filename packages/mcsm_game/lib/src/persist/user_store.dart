@@ -93,7 +93,7 @@ class UserStore {
     if (!writable) return false;
     final lower = name.toLowerCase();
     if (s.resources.bundles[lower] case final entries?) {
-      _write('$dir/bundles/${_file(lower)}.json', {
+      _write(bundlePath(dir, lower), {
         'name': lower,
         'entries': {
           for (final e in entries.entries)
@@ -139,6 +139,15 @@ class UserStore {
     });
     return true;
   }
+
+  /// The file of [bundle]'s preview in the store [dir], a 480 by 270 PNG of
+  /// the game's picture at its save.
+  static String previewPath(String dir, String bundle) =>
+      '$dir/previews/${_file(bundle.toLowerCase())}.png';
+
+  /// The file of [bundle] in the store [dir].
+  static String bundlePath(String dir, String bundle) =>
+      '$dir/bundles/${_file(bundle.toLowerCase())}.json';
 
   static String _file(String name) =>
       name.replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '_');

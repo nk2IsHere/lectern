@@ -220,6 +220,9 @@ class GameView {
   /// Lua's cursor moves of the last frame.
   List<(double, double)> cursorSets = const [];
 
+  /// FrameSnapshot.savePreviews since the player last drained them.
+  final savePreviews = <String>[];
+
   final _byName = <String, List<ViewAgent>>{};
   final _poses = PoseBinder();
   final _byEntry = <int, ViewAgent>{};
@@ -309,6 +312,7 @@ class GameView {
     upcoming.addAll(f.upcoming);
     sceneEndsIn = f.sceneEndsIn;
     cursorSets = f.cursorSets;
+    if (f.savePreviews.isNotEmpty) savePreviews.addAll(f.savePreviews);
     textureOverrideVersion = f.textureVersion;
     if (f.textures case final t?) _textures = t;
     // The replica no longer names what this snapshot replaced: those pose

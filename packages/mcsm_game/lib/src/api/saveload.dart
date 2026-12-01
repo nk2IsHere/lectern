@@ -232,6 +232,7 @@ bool _excluded(GameSession s, GameScene scene) {
 /// `default.save` and copies the runtime sets into the bundle.
 void saveGameToBundle(LuaContext ctx, String bundle) {
   final s = ctx.session..beginSave();
+  s.onGameSaved?.call(bundle);
   final entries = s.resources.bundles[bundle]!;
   final save = s.resources.saveGames.putIfAbsent(bundle, SaveGame.new)
     ..snapFromStore = null

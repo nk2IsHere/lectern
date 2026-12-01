@@ -133,6 +133,7 @@ final class FrameSnapshot {
     this.textureVersion = 0,
     this.textures,
     this.cursorSets = const [],
+    this.savePreviews = const [],
     this.logTail,
     this.phases = const [],
     this.timings = const [],
@@ -217,6 +218,11 @@ final class FrameSnapshot {
 
   /// Lua's cursor moves this frame (the player warps the pointer).
   final List<(double, double)> cursorSets;
+
+  /// The preview files of the bundles the game saved this frame into a
+  /// store on disk (`UserStore.previewPath`). The player writes the
+  /// frame's picture into them.
+  final List<String> savePreviews;
 
   /// The event log's lines since the last frame (null: the player shares
   /// the sim's log, one isolate).

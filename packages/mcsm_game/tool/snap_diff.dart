@@ -311,7 +311,8 @@ String _show(Object? v) {
 const snapDiffIgnore = [
   // Wiring a fresh session makes (closures, hooks) and replication toward a
   // replica, which starts fresh.
-  'GameSession.onCursorSet', 'GameSession.onPost', 'GameSession.onTick',
+  'GameSession.onCursorSet', 'GameSession.onGameSaved',
+  'GameSession.onPost', 'GameSession.onTick',
   'GameSession.onHostChange', 'GameSession.onFrameTime',
   'GameSession.onPhase', 'GameSession.onPoseRelease',
   'GameSession.onJobStats', 'GameSession.log', 'GameSession.time',

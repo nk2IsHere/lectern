@@ -86,4 +86,28 @@ void main() {
     }
     expect(s.resources.saveGames.keys, contains('_saveslot1_autosave.bundle'));
   }, skip: File('$_slice/manifest.json').existsSync() ? false : 'no slice');
+
+  test('a save into a store on disk sends its preview file to the player, '
+      'a read-only store none', () {
+    final dir = Directory.systemTemp.createTempSync('mcsm_store');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    List<String> previews(UserStore store) {
+      final s = GameSession(_slice, timeSeed: fixedTimeSeed, store: store)
+        ..bootEpisode('Minecraft101')
+        ..controls.focused = true;
+      final x = FrameExtractor(s);
+      final got = <String>[];
+      x.extract();
+      while (s.runtime.time < 5) {
+        s.tick(1 / 30);
+        got.addAll(x.extract().savePreviews);
+      }
+      return got;
+    }
+
+    expect(previews(UserStore(dir.path)), [
+      UserStore.previewPath(dir.path, '_saveslot1_autosave.bundle'),
+    ]);
+    expect(previews(UserStore(dir.path, writable: false)), isEmpty);
+  }, skip: File('$_slice/manifest.json').existsSync() ? false : 'no slice');
 }
