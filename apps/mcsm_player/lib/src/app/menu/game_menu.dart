@@ -5,7 +5,9 @@
 // art as a picture. The texts are the seasons' own (menu_service.dart).
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_audio/mcsm_audio.dart' show PlayerVolume;
 import 'package:mcsm_ui/mcsm_ui.dart';
@@ -29,6 +31,7 @@ import 'playthrough.dart' show nextFreeSlot;
 import 'save_preview_render.dart' show SavePreviewRenderer;
 import 'settings_tabs.dart' show brightnessPage;
 
+part 'menu_pointer_presses.dart';
 part 'menu_presses.dart';
 
 /// A start the menu asks for, [entry]'s slice booted as [start] says. The
@@ -108,7 +111,9 @@ class GameMenu extends StatefulWidget {
   /// `right` change the focused value as they do. On the
   /// episode select a card's id selects that card, `action` presses its
   /// button and `more` opens its More Options. On the settings a tab's id
-  /// shows that tab and a row's id presses that row.
+  /// shows that tab and a row's id presses that row. `move:<x>:<y>`,
+  /// `click`, `wheel:<dy>` and `pan:<dx>:<dy>` work a mouse and a trackpad
+  /// (menu_pointer_presses.dart).
   final List<String> presses;
 
   /// Saves the picture of the menu as the [n]th shot, before each press and

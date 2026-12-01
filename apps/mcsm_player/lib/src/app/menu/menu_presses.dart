@@ -35,6 +35,7 @@ extension _MenuPresses on GameMenuState {
         await Future<void>.delayed(Duration(milliseconds: ms));
         continue;
       }
+      if (await _pointerPress(presses[i])) continue;
       if (presses[i] == 'enter') {
         final ctx = await _pressFocus();
         if (ctx != null && ctx.mounted) {

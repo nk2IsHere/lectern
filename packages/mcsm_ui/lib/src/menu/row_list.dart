@@ -1,9 +1,10 @@
 // The column of a list menu's rows. Rows that fit show as one column. A list
 // longer than its room shows the whole rows that fit, from a first row that
-// follows the focus and the mouse wheel a row at a time, as S2's
-// JumpScrollList does [SRC Menu_JumpScrollList.lua].
-import 'package:flutter/gestures.dart';
+// follows the focus, the mouse wheel and a trackpad's pan a row at a time,
+// as S2's JumpScrollList does [SRC Menu_JumpScrollList.lua].
 import 'package:flutter/widgets.dart';
+
+import '../theme/ui_scroll.dart';
 
 /// A column of [rows], each [heights] logical pixels high, centred across
 /// the width, with [footer] after the rows that show.
@@ -123,12 +124,9 @@ class _UiRowListState extends State<UiRowList> {
           _scroll.jumpTo(offset);
         }
       });
-      return Listener(
-        onPointerSignal: (e) {
-          if (e is PointerScrollEvent && e.scrollDelta.dy != 0) {
-            _show(_first + (e.scrollDelta.dy > 0 ? 1 : -1));
-          }
-        },
+      return UiStepScroll(
+        pitch: () => widget.heights[_first],
+        onStep: (step) => _show(_first + step),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

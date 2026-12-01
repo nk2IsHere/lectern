@@ -5,11 +5,11 @@
 // Episode 1 and Episode 5 selected].
 import 'dart:math' as math;
 
-import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/widgets.dart';
 
 import '../settings/settings_bars.dart' show UiBackBar;
 import '../theme/ui_focus.dart';
+import '../theme/ui_scroll.dart';
 import '../theme/ui_skin.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
@@ -184,7 +184,11 @@ abstract final class _Styles {
 
 /// S2's episode select over [page]. Left and right move the selection
 /// along the cards, up and down between the cards and the action button,
-/// which a card's press selects.
+/// which a card's press selects. The mouse moving over a card selects it,
+/// as the exe's cursor selects the button under it [SRC Menu_Carousel.lua
+/// ui_carouselElement_horizontalHolder.prop, a kPropsUIButton]. The wheel,
+/// a trackpad's pan and a drag move the row a card at a time and keep the
+/// selection.
 class UiCarousel extends StatefulWidget {
   const UiCarousel(this.page, {super.key});
 
@@ -258,6 +262,13 @@ class UiCarouselState extends State<UiCarousel> {
     if (index < _first) _first = index;
   }
 
+  /// Moves the row [step] cards along, the selection staying where it is.
+  void scrollBy(int step) {
+    final last = math.max(0, widget.page.cards.length - _shown);
+    final f = (_first + step).clamp(0, last);
+    if (f != _first) setState(() => _first = f);
+  }
+
   /// Selects card [i], keeping the focus on the action button when it is
   /// there.
   void select(int i) {
@@ -268,7 +279,8 @@ class UiCarouselState extends State<UiCarousel> {
       setState(() {
         _moved = n > index ? 1 : -1;
         index = n;
-        _follow();
+        // A card the pointer selected is under it already; the row stays.
+        if (!UiControl.focusedByPointer) _follow();
       });
       widget.page.onSelected?.call(cards[n].id);
     }
@@ -380,14 +392,12 @@ class UiCarouselState extends State<UiCarousel> {
               height:
                   (UiCarouselLayout.labelTop - UiCarouselLayout.cardTop + 56) *
                   px,
-              // The wheel moves the selection a card. The row eases to its
-              // place.
-              child: Listener(
-                onPointerSignal: (e) {
-                  if (e is PointerScrollEvent && e.scrollDelta.dy != 0) {
-                    select(index + (e.scrollDelta.dy > 0 ? 1 : -1));
-                  }
-                },
+              // The wheel and a pan move the row a card a step. The row
+              // eases to its place.
+              child: UiStepScroll(
+                axis: Axis.horizontal,
+                pitch: () => UiCarouselLayout.cardPitch * UiScale.of(context),
+                onStep: scrollBy,
                 child: ClipRect(
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(end: _scroll),
@@ -544,7 +554,6 @@ class _Card extends StatelessWidget {
     return UiControl(
       focusNode: node,
       autofocus: autofocus,
-      hoverFocus: false,
       onSelected: onSelected,
       onAdjust: onAdjust,
       onPressed: onPressed,
@@ -571,8 +580,6 @@ class _Card extends StatelessWidget {
                   ),
                   tint: selected
                       ? const Color(0xFFFFFFFF)
-                      : UiHover.of(context)
-                      ? const Color(0xFF9A9A9A)
                       : const Color(0xFF000000),
                 ),
               ],
@@ -594,8 +601,6 @@ class _Card extends StatelessWidget {
                 style: _Styles.label.copyWith(
                   color: selected
                       ? const Color(0xFFFFFFFF)
-                      : UiHover.of(context)
-                      ? const Color.fromRGBO(255, 255, 255, 0.7)
                       : const Color.fromRGBO(255, 255, 255, 0.35),
                 ),
                 width: s.width + 40,
