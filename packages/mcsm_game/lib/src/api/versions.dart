@@ -9,6 +9,7 @@ const playerBuildVersion = '0.1.0';
 
 /// S2's About text (`about_text` of ui_menu) with its version fields filled
 /// as the exe's Menu_About.lua fills them [LOCAL S2 Menu_About.lua].
+// alloc: once, when a page with the About text is built.
 String aboutText(String template) => template
     .replaceAll('{BUILD_VERSION}', playerBuildVersion)
     .replaceAll('{ENGINE_VERSION}', engineVersionText);
