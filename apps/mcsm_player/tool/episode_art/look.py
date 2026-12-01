@@ -33,10 +33,10 @@ EDGE = 0.5
 # edge, the characters between the left edge of the title's column and the
 # right edge, and the lowest visible part above the bottom edge. A narrow
 # group stands with its middle at MIDDLE. The page draws the episode's title
-# and its text in the left 40 %.
+# and its text in the left 43 %.
 HEAD_ROOM = 0.14
-LEFT = 0.42
-MIDDLE = 0.66
+LEFT = 0.47
+MIDDLE = 0.7
 RIGHT = 0.97
 FOOT = 0.97
 
