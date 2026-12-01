@@ -12,6 +12,11 @@
 /// `--census=<file>` writes every shader they draw or dispatch (frames, id);
 /// `--clock=<file>` each frame's game time; `--window=<w>x<h>` sizes the
 /// frame as the player does; `--forget` lets closed scenes' agents go too.
+/// `--schedule[=<file>]` follows the episode's preload schedule over the
+/// replay and prints, for each switch and cut, the share of its first plan's
+/// meshes and textures that the schedule listed before it (`--verbose`: the
+/// files it missed; `--preload`: the session preloads as the player's does,
+/// predictions included).
 /// ```
 /// dart run tool/route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
@@ -33,6 +38,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'draw_census.dart';
 import 'plan_digest.dart';
+import 'schedule_check.dart';
 
 String? _opt(List<String> args, String name) {
   for (final a in args) {
@@ -73,7 +79,27 @@ void frameRoutePlan(List<String> args) {
         : null,
     dt: 1 / 60,
     log: (_) {},
+    // --preload: the session preloads as the player's does, which also
+    // gives the scheduler the player's predictions.
+    preload: args.contains('--preload'),
   );
+  // --schedule[=<file>]: the episode's preload schedule (default: its
+  // cooked/schedule.json) followed over the replay, its coverage of each
+  // switch's and cut's first plan printed (ScheduleCheck).
+  final scheduleArg = args.where((a) => a.startsWith('--schedule')).firstOrNull;
+  final check = switch (scheduleArg) {
+    null => null,
+    final a => ScheduleCheck(
+      PreloadScheduler(
+        (a.startsWith('--schedule=')
+                ? PreloadSchedule.readFile(a.substring(11))
+                : PreloadSchedule.read(slice)) ??
+            (throw ArgumentError('no preload schedule')),
+      ),
+      verbose: args.contains('--verbose'),
+    ),
+  };
+  g.scheduler = check?.scheduler;
   // --snapshot=<file>: the replay starts from that snapshot of the route,
   // as route_bench's does (no boot).
   final snap = switch (_opt(args, 'snapshot')) {
@@ -246,6 +272,15 @@ void frameRoutePlan(List<String> args) {
       if (dt == null) g.controls.focused = true;
       g.tick(dt ?? 1 / 30);
       source.step = dt ?? 1 / 30;
+      if (check != null) {
+        final shown = shownName();
+        check.frame(
+          g.clock,
+          shown,
+          g.scenes.scene(shown ?? '')?.camera?.name,
+          () => builder.build(source..scene = shown),
+        );
+      }
       clock
         ?..writeStringSync('{"t":${g.clock}}\n')
         ..flushSync();
@@ -473,6 +508,7 @@ void frameRoutePlan(List<String> args) {
       stdout.writeln('warning: $w');
     }
   }
+  check?.summary();
   if (censusFile != null) {
     File(censusFile).writeAsStringSync(
       (census!.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
