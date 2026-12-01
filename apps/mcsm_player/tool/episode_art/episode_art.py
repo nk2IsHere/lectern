@@ -40,14 +40,14 @@ import look  # noqa: E402
 
 # Per episode, the camera's wider view and the framing where the automatic
 # one reads badly (look.frame). A wider view leaves room left of the
-# characters for the page's title. Ep5's own view has that room.
-FRAMING = {1: {'fov': 1.3}, 4: {'fov': 1.45}, 6: {'fov': 1.3}, 7: {'fov': 1.45}, 8: {'fov': 1.45},
+# characters for the page's title.
+FRAMING = {1: {'fov': 1.45}, 4: {'fov': 1.6}, 5: {'fov': 1.15}, 6: {'fov': 1.3}, 7: {'fov': 1.45}, 8: {'fov': 1.45},
            # The camera looks at Magnus and Ellie in the middle of its view,
            # tall from head to foot. The crop leaves their feet out.
-           2: {'fov': 1.75, 'frame': {'zoom': 1.35, 'x': 0.4, 'y': 0.6}},
+           2: {'fov': 1.75, 'frame': {'zoom': 1.35, 'x': 0.38, 'y': 0.6}},
            # The Endermen fill the frame's sides. The crop frames Jesse and
            # Lukas between them.
-           3: {'fov': 1.4, 'frame': {'zoom': 1.35, 'x': 0.39, 'y': 0.39}}}
+           3: {'fov': 1.4, 'frame': {'zoom': 1.4, 'x': 0.37, 'y': 0.38}}}
 
 # Seconds after the Hold chore for the camera to come to rest.
 SETTLE = float(os.environ.get('EPISODE_ART_SETTLE', '3'))
