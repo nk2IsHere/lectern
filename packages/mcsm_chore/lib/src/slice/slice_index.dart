@@ -235,8 +235,7 @@ class SliceIndex {
   /// drawn (offline renders of menu art from S1's `ui_diorama`). Never set
   /// in play.
   static final _artScenes = {
-    for (final n
-        in (Platform.environment['MCSM_ART_SCENES'] ?? '').split(','))
+    for (final n in (Platform.environment['MCSM_ART_SCENES'] ?? '').split(','))
       if (n.trim().isNotEmpty) lowerName(n.trim()),
   };
 
