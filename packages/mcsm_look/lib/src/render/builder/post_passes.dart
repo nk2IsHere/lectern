@@ -32,6 +32,11 @@ const radialTarget = 'hdrRadial';
 // alloc: once
 final _radialColors = [PostDraws.cleared(radialTarget)];
 // alloc: once
+final _finalColors = [PostDraws.cleared(TargetNames.backbuffer, srgb: true)];
+
+/// The extended final resolve's depth, kept while its target is the same.
+Attachment? _finalDepth;
+// alloc: once
 final _radialBlocks = <String, Uint8List>{};
 // alloc: once
 final _radialTextures = <String, TextureRef>{};
@@ -574,10 +579,12 @@ void _finalResolve(BuildFrame f, PostDraws d, String resolved) {
   if (f.prefs.extendedRange) {
     final exe = d.program('FX_FinalResolve');
     final source = PostDraws.tex(resolved, srgb: true);
+    if (_finalDepth?.target != depth) {
+      // alloc: once per depth target
+      _finalDepth = Attachment(depth, clearDepth: 1, clearStencil: 0);
+    }
     c
-        .renderPass('finalResolve', [
-          PostDraws.cleared(TargetNames.backbuffer, srgb: true),
-        ], depth: Attachment(depth, clearDepth: 1, clearStencil: 0))
+        .renderPass('finalResolve', _finalColors, depth: _finalDepth)
         .draws
         .add(
           extendedResolveDraw(
