@@ -19,6 +19,11 @@ for _, agent in ipairs({
   PrismUI.Bind(kScreen, agent, "", "agent", agent)
 end
 
+-- The show chores' time moves the bar on the game's clock from the start of S1's show chore, as S2's show chore moves
+-- S2's bar from its start.
+PrismUI.Bind(kScreen, "choiceShow", "", "chore", "ui_notification_choiceShow")
+PrismUI.Bind(kScreen, "tutorialShow", "", "chore", "ui_notification_tutorialShow")
+
 -- The hide chores' time: the screen slides and fades the bar out as S2's hide chore of the same length does.
 PrismUI.Bind(kScreen, "choiceHide", "", "chore", "ui_notification_choiceHide")
 PrismUI.Bind(kScreen, "tutorialHide", "", "chore", "ui_notification_tutorialHide")
