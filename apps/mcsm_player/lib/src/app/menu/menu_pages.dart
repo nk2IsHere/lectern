@@ -2,10 +2,14 @@
 // the settings, with the episode select of episode_pages.dart. Labels are
 // the seasons' own texts where they have one [SRC Menu_Main.lua,
 // Menu_Options.lua, Menu_Episodes.lua of S2, Menu_EpisodeSelect.lua of S1].
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
+import 'package:mcsm_game/mcsm_game.dart' show UserStore;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../launch/args.dart' show InputKind;
+import '../session/save_preview.dart' show previewFresh;
 import 'controls_diagram.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
@@ -239,7 +243,7 @@ UiSettingsPage savesPage(GameMenuState m) {
       UiSettingsTab('saves$season', seasonTitle(season), [
         if (saves.isEmpty)
           UiSettingHeading('none$season', 'No saves of ${seasonTitle(season)}'),
-        for (final s in saves) _saveRow(m, s),
+        for (final s in saves) _saveRow(m, s, m.widget.stores[season]),
       ]),
     );
   }
@@ -260,7 +264,7 @@ UiSettingsPage savesPage(GameMenuState m) {
 String _date(MenuSave s) =>
     s.date.replaceFirstMapped(RegExp(r'(\d\d:\d\d):\d\d$'), (m) => m[1]!);
 
-UiSetting _saveRow(GameMenuState m, MenuSave s) {
+UiSetting _saveRow(GameMenuState m, MenuSave s, String? store) {
   final e = episodeOf(m.widget.catalog, s.project);
   final episode = stripMarkup(
     m.text('label_episode${s.episode}', 'Episode ${s.episode}'),
@@ -284,6 +288,24 @@ UiSetting _saveRow(GameMenuState m, MenuSave s) {
       'Saved ${_date(s)}',
       'Playthrough ${slotNumber(s.slot)}',
     ].join('\n'),
-    example: e == null ? null : (_) => UiImage(episodeBackdrop(e), cover: true),
+    example: e == null ? null : (_) => _preview(m, e, s, store),
+  );
+}
+
+/// The save's preview when its store holds a fresh one, else the episode's
+/// art while the preview is asked for.
+Widget _preview(GameMenuState m, CatalogEntry e, MenuSave s, String? store) {
+  final art = UiImage(episodeBackdrop(e), cover: true);
+  if (store == null) return art;
+  if (!previewFresh(store, s.bundle)) {
+    m.widget.previews?.want(e, store, s);
+    return art;
+  }
+  return Image.file(
+    File(UserStore.previewPath(store, s.bundle)),
+    fit: BoxFit.cover,
+    filterQuality: FilterQuality.medium,
+    gaplessPlayback: true,
+    errorBuilder: (_, _, _) => art,
   );
 }

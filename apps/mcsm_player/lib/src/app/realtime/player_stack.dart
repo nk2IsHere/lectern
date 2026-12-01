@@ -37,6 +37,14 @@ extension _PlayerStack on _PlayerAppState {
                                 (_) => widget.onFirstPicture?.call(),
                               );
                             }
+                            // The previews of the game's saves sample the
+                            // painted picture.
+                            if (s.view.savePreviews.isNotEmpty ||
+                                _savePreviews.waiting) {
+                              WidgetsBinding.instance.addPostFrameCallback(
+                                (_) => _savePreviews.painted(s),
+                              );
+                            }
                             if (_frames.recording) {
                               _frames.painted(
                                 paced: paced,

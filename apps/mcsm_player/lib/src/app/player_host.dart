@@ -30,6 +30,7 @@ import 'menu/game_menu.dart';
 import 'menu/menu_backdrop.dart';
 import 'menu/menu_kit.dart';
 import 'menu/playthrough.dart';
+import 'menu/save_preview_render.dart';
 import 'platform/bindings.dart';
 import 'platform/input_map.dart' show padButtonsOf;
 import 'realtime/frame_log.dart';
@@ -90,6 +91,15 @@ class _PlayerHostState extends State<PlayerHost> {
     onChange: () {
       if (mounted) setState(() {});
       _checkCover();
+    },
+  );
+
+  /// The previews of older saves that Save Files asks for.
+  late final _previews = SavePreviewRenderer(
+    host: widget.args,
+    log: _log,
+    onPreview: () {
+      if (mounted) setState(() {});
     },
   );
 
@@ -220,6 +230,7 @@ class _PlayerHostState extends State<PlayerHost> {
     _menuFocus.dispose();
     _coverFocus.dispose();
     unawaited(_backdrop.close());
+    unawaited(_previews.close());
     SchedulerBinding.instance.removeTimingsCallback(_menuTimings);
     _padTimer?.cancel();
     unawaited(_menuAudio?.pause());
@@ -308,6 +319,7 @@ class _PlayerHostState extends State<PlayerHost> {
   /// Shows the main menu with the game folder's episodes at once and the S2
   /// season's UI assets and sounds as they load.
   void _showMenu() {
+    _previews.reopen();
     setState(() {
       _menu = true;
       _catalog = readCatalog();
@@ -351,6 +363,7 @@ class _PlayerHostState extends State<PlayerHost> {
     setState(() => _menu = false);
     // The episode's session takes the backdrop's memory.
     unawaited(_backdrop.close());
+    unawaited(_previews.close());
     // The game's own way back to its main menu ends the run, and
     // [_finished] shows this menu.
     _open(null, start: {...s.start, 'mainMenu': true}, none: true);
@@ -604,6 +617,7 @@ class _PlayerHostState extends State<PlayerHost> {
           options: _options,
           backdrop: _backdrop.view(),
           backdropShown: _backdrop.shown,
+          previews: _previews,
           onBackdropSeason: (season) {
             final entry = _catalog[season]
                 ?.where((e) => e.isEpisode)

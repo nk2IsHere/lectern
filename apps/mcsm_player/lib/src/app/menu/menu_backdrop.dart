@@ -26,7 +26,7 @@ final class MenuBackdrop {
 
   /// `MCSM_MENU_BACKDROP=on` opens the backdrop whatever the memory,
   /// `off` keeps the still key art. By default the backdrop opens unless
-  /// the memory is critically short ([_short]).
+  /// the memory is critically short ([menuMemoryShort]).
   static final _mode = Platform.environment['MCSM_MENU_BACKDROP'] ?? 'auto';
 
   /// The backdrop's own debug state, apart from the game's.
@@ -37,30 +37,6 @@ final class MenuBackdrop {
   /// the menu's start against 0.41–0.43 GB with the still key art, of it
   /// 0.75–0.80 GB of GPU textures and buffers at the menu's show.
   static const _needMb = 2560;
-
-  /// Why the backdrop stays off now, or null when it may open. A macOS at
-  /// the warning pressure level, as a 16 GB Mac in swap mostly is, still
-  /// opens it. It stays off at the OS's critical level (macOS's critical
-  /// pressure, Windows's low-memory notification) and where the OS gives
-  /// the memory available (Linux, Windows), the room under a cgroup's
-  /// limit or the commit limit, with less than [_needMb] in it. Unreadable
-  /// readings open it.
-  static String? _short() {
-    try {
-      final r = readMemory();
-      if (r.critical) return 'memory critically short ($r)';
-      for (final (what, mb) in [
-        ('available', r.availableMb),
-        ('cgroup room', r.cgroupRoomMb),
-        ('commit room', r.commitRoomMb),
-      ]) {
-        if (mb != null && mb < _needMb) {
-          return '$what $mb MB, under the $_needMb MB it takes ($r)';
-        }
-      }
-    } on Object catch (_) {}
-    return null;
-  }
 
   Session? _session;
   PlayerArgs? _args;
@@ -83,7 +59,7 @@ final class MenuBackdrop {
   Future<void> open(PlayerArgs host, CatalogEntry entry) async {
     if (_season == entry.season) return;
     if (_mode == 'off') return;
-    if ((_mode == 'on' ? null : _short()) case final why?) {
+    if ((_mode == 'on' ? null : menuMemoryShort(_needMb)) case final why?) {
       log('menu backdrop: the still key art stays ($why)');
       return;
     }
@@ -184,4 +160,28 @@ final class MenuBackdrop {
       },
     );
   }
+}
+
+/// Returns why a hidden session of the menu that takes [needMb] stays off
+/// now, or null when it may open. A macOS at the warning pressure level, as
+/// a 16 GB Mac in swap mostly is, still opens it. It stays off at the OS's
+/// critical level (macOS's critical pressure, Windows's low-memory
+/// notification) and where the OS gives the memory available (Linux,
+/// Windows), the room under a cgroup's limit or the commit limit, with less
+/// than [needMb] in it. Unreadable readings open it.
+String? menuMemoryShort(int needMb) {
+  try {
+    final r = readMemory();
+    if (r.critical) return 'memory critically short ($r)';
+    for (final (what, mb) in [
+      ('available', r.availableMb),
+      ('cgroup room', r.cgroupRoomMb),
+      ('commit room', r.commitRoomMb),
+    ]) {
+      if (mb != null && mb < needMb) {
+        return '$what $mb MB, under the $needMb MB it takes ($r)';
+      }
+    }
+  } on Object catch (_) {}
+  return null;
 }

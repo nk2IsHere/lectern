@@ -53,6 +53,7 @@ import '../platform/input_map.dart';
 import '../platform/pointer_travel.dart';
 import '../platform/viewport.dart';
 import '../run_trace.dart';
+import '../session/save_preview.dart' show SavePreviewShots;
 import '../session/session.dart';
 import 'frame_log.dart';
 
@@ -418,6 +419,8 @@ class _PlayerAppState extends State<PlayerApp>
 
   /// The shots of [PlayerApp.shotAt] taken.
   int _shots = 0;
+
+  late final _savePreviews = SavePreviewShots(log: widget.log);
 
   /// Pauses the game and opens the review over the kept frames.
   void _openReview({bool autoSave = false}) {
@@ -859,6 +862,7 @@ class _PlayerAppState extends State<PlayerApp>
 
   @override
   void dispose() {
+    _savePreviews.dispose();
     _letGo();
     _osCursor.dispose();
     _watchdog?.cancel();

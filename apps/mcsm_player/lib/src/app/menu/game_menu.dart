@@ -25,6 +25,7 @@ import 'menu_kit.dart' show MenuAudio;
 import 'menu_pages.dart';
 import 'menu_service.dart';
 import 'playthrough.dart' show nextFreeSlot;
+import 'save_preview_render.dart' show SavePreviewRenderer;
 import 'settings_tabs.dart' show brightnessPage;
 
 /// A start the menu asks for, [entry]'s slice booted as [start] says. The
@@ -71,7 +72,12 @@ class GameMenu extends StatefulWidget {
     this.backdrop,
     this.backdropShown = false,
     this.onBackdropSeason,
+    this.previews,
   });
+
+  /// The renderer of the previews that Save Files asks for. Without it Save
+  /// Files shows the previews the saves have.
+  final SavePreviewRenderer? previews;
 
   /// The live 3D backdrop of the main page, the list pages and the
   /// settings, which shows once [backdropShown]. The still key art stands
