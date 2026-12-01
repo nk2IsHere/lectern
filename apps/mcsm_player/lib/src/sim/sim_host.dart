@@ -185,6 +185,7 @@ class SimHost {
         'kind': ?runStart?['kind'] ?? a.start,
         if (runStart?['choices'] == null && a.choices != null)
           'choices': a.choices,
+        if (runStart?['jesse'] == null && a.jesse != null) 'jesse': a.jesse,
         if (live != null)
           'store': snapshotStore(
             live,

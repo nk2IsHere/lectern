@@ -200,6 +200,17 @@ void main() {
     );
   });
 
+  test('jesse: a Player Choice from 1; unset is null', () {
+    expect(PlayerArgs.parse(['--slice=/s']).jesse, isNull);
+    expect(PlayerArgs.parse(['--slice=/s', '--jesse=3']).jesse, 3);
+    for (final v in ['0', 'female']) {
+      expect(
+        () => PlayerArgs.parse(['--slice=/s', '--jesse=$v']),
+        throwsA(isA<UsageError>()),
+      );
+    }
+  });
+
   test('--render-quality: 1 to 9, else a usage error; none by default', () {
     expect(PlayerArgs.parse(['--slice=/s']).renderQuality, isNull);
     expect(

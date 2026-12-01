@@ -13,7 +13,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--shot-at=<t>[,<t>…]] [--shot-scale=<n>|display] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]] [--launcher] [--menu] [--menu-press=<id>[,<id>…]] [--gc-rounds=<MB>:<percent>|off]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--jesse=<n>] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--shot-at=<t>[,<t>…]] [--shot-scale=<n>|display] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]] [--launcher] [--menu] [--menu-press=<id>[,<id>…]] [--gc-rounds=<MB>:<percent>|off]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -35,6 +35,7 @@ class PlayerArgs {
     this.background = false,
     this.start,
     this.choices,
+    this.jesse,
     this.saves,
     this.load,
     this.recordFrames = const [],
@@ -298,6 +299,11 @@ class PlayerArgs {
   /// own event log); null: random.
   final String? choices;
 
+  /// A new game's Jesse (`--jesse`), the new playthrough's Player Choice:
+  /// 1 to 6 in S1 and 1 to 12 in S2, the female looks first. Null keeps the
+  /// save slot's own.
+  final int? jesse;
+
   /// The slice played and its first scene. The main menu sets them for the
   /// episode it starts.
   String slice, scene;
@@ -409,6 +415,7 @@ class PlayerArgs {
         'menu-press',
         'start',
         'choices',
+        'jesse',
         'saves',
         'load',
         'record-frames',
@@ -584,6 +591,13 @@ class PlayerArgs {
           v.length == 1 ? v.toUpperCase() : v.toLowerCase(),
         final v => throw UsageError(
           '--choices wants random, A, B or save, got "$v"',
+        ),
+      },
+      jesse: switch (opts['jesse']) {
+        null => null,
+        final v when (int.tryParse(v) ?? 0) > 0 => int.parse(v),
+        final v => throw UsageError(
+          '--jesse wants a Player Choice from 1 to 12, got "$v"',
         ),
       },
       saves: switch (opts['saves']) {
