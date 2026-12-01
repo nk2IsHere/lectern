@@ -90,6 +90,25 @@ double darkenAlpha(double alpha) =>
 double fillAlpha(UiScreenContext c, double alpha) =>
     c.linearBlend ? darkenAlpha(alpha) : alpha.clamp(0.0, 1.0);
 
+/// The alpha of a light picture, a white text or icon, that shows in
+/// Flutter as bright over a dark scene as a picture of [alpha] shows in the
+/// renderer. The renderer blends in linear light, where a value c at
+/// [alpha] over black becomes c alpha^(1/2.2) in sRGB. A verb's label at
+/// 0.19 shows as 0.47 [LOCAL Ep205 captures at 177.87 s without and with
+/// the mod].
+double lightenAlpha(double alpha) =>
+    math.pow(alpha.clamp(0.0, 1.0), 1 / 2.2).toDouble();
+
+/// The alpha a picture of [alpha] in the colour [argb] draws with. Where
+/// the game's renderer blends its UI in [linear] light it is [lightenAlpha]
+/// for a light colour and [darkenAlpha] for a dark one, else [alpha]
+/// itself.
+double blendAlpha(bool linear, double alpha, int argb) {
+  if (!linear) return alpha.clamp(0.0, 1.0);
+  final sum = (argb >> 16 & 0xff) + (argb >> 8 & 0xff) + (argb & 0xff);
+  return sum >= 3 * 0x80 ? lightenAlpha(alpha) : darkenAlpha(alpha);
+}
+
 /// [image] drawn into [rect] at [alpha], nothing while it loads.
 Widget pictureAt(Rect rect, ui.Image? image, {double alpha = 1}) =>
     Positioned.fromRect(
@@ -107,7 +126,10 @@ Widget pictureAt(Rect rect, ui.Image? image, {double alpha = 1}) =>
 /// first part of it shows, as the game reveals a subtitle. An agent with a
 /// selection box anchors its text to the box's middle, top or bottom by its
 /// vertical alignment, as both exes place a text (text.md "Placement").
-/// A [textScale] sizes the text in place of its Text Scale.
+/// A [textScale] sizes the text in place of its Text Scale. The text fades
+/// by its Text Alpha Multiply and its colour's alpha alone. Render Constant
+/// Alpha and the material's alpha fade the agent's mesh
+/// (formats/telltale/visual/text.md "Visibility").
 Widget boundText(
   BoundAgent a, {
   String font = 'GameplayBodySmall',
@@ -165,9 +187,10 @@ Widget boundText(
     child: CustomSingleChildLayout(
       delegate: _AtY(at.dy, fy, align.index / 2),
       child: Opacity(
-        opacity: (a.alpha * a.n('matAlpha', 1) * a.n('textAlpha', 1)).clamp(
-          0.0,
-          1.0,
+        opacity: blendAlpha(
+          a.c.linearBlend,
+          a.n('textAlpha', 1),
+          a.color.toARGB32(),
         ),
         child: UiScale(
           px: px,

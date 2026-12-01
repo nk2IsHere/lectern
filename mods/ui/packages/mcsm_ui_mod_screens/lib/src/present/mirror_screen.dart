@@ -62,6 +62,7 @@ Widget mirrorScreen(
     spec: spec,
     look: look,
     own: own,
+    linearBlend: c.linearBlend,
   );
   double number(Object? v) => v is double && !v.isNaN ? v : 0;
   // Each agent's mesh and text as entries of their own: (priority, draw
@@ -131,7 +132,7 @@ Widget mirrorScreen(
     }
     flush();
     final a = BoundAgent(c, names[item]!);
-    if (a.text.isNotEmpty && a.alpha > 0) {
+    if (a.text.isNotEmpty && a.n('textAlpha', 1) > 0) {
       final f = lookFontOf(v['font']! as String);
       children.add(text?.call(a, f) ?? boundText(a, font: f, shadowHeight: 0));
     }

@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import 'play/bound_parts.dart' show lightenAlpha;
+
 // S2's notification at the top left, as the ui_notification scene draws it
 // [LOCAL Ep201 frame of the shipped scene at 145 s]. Measures are reference
 // pixels. A bar goes from the text agent's place (-8.6, 4.4) to the text's
@@ -65,6 +67,7 @@ Widget notificationScreen(UiScreenContext c) {
         textAlpha: c.number('text', 'textAlpha', 1).clamp(0.0, 1.0),
         textOffset: c.number('text', 'textOffsetX', 0.4),
         middle: y is double ? y * 1080 : _middle,
+        linear: c.linearBlend,
       ),
     );
   }
@@ -87,7 +90,7 @@ Widget notificationScreen(UiScreenContext c) {
           height: size,
           child: UiImage(
             move,
-            opacity: moveAlpha,
+            opacity: c.linearBlend ? lightenAlpha(moveAlpha) : moveAlpha,
             fallback: const Color(0x00000000),
           ),
         ),
@@ -100,7 +103,9 @@ Widget notificationScreen(UiScreenContext c) {
 /// S2's notification bar with [text], the picture [icon] and the text
 /// [textOffset] units right of its default place, at [alpha] and the text
 /// at [textAlpha], its middle [middle] reference pixels from the view's top.
-/// S1's notifications draw the same bar.
+/// S1's notifications draw the same bar. Where the game's renderer blends
+/// its UI in [linear] light, the light bar, icon and text fade by
+/// [lightenAlpha].
 Widget notificationBar({
   required String text,
   required String? icon,
@@ -108,15 +113,16 @@ Widget notificationBar({
   double textAlpha = 1,
   double textOffset = 0.4,
   double middle = _middle,
+  bool linear = false,
 }) => UiAt(
   left: _left,
   top: middle - _barHeight / 2,
   child: _Bar(
     text: text,
     icon: icon,
-    alpha: alpha,
+    alpha: linear ? lightenAlpha(alpha) : alpha,
     textLeft: _textIn + textOffset * uiUnit,
-    textAlpha: textAlpha,
+    textAlpha: linear ? lightenAlpha(textAlpha) : textAlpha,
   ),
 );
 

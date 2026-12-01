@@ -9,6 +9,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 import 'package:prismarine_ui/prismarine_ui.dart';
 
+import 'bound_parts.dart' show blendAlpha;
 import 'play_assets.dart';
 import 'ui_mesh.dart';
 
@@ -60,11 +61,16 @@ class SceneScreenPainter extends CustomPainter {
     required this.spec,
     required this.look,
     required this.own,
+    this.linearBlend = false,
     super.repaint,
   });
 
   final UiScreen screen;
   final SceneScreen spec;
+
+  /// Whether the game's renderer blends the screen's scene in linear light
+  /// ([blendAlpha]).
+  final bool linearBlend;
 
   /// S2's meshes and textures, and those of the session's own season.
   final PlayAssets look, own;
@@ -254,7 +260,7 @@ class SceneScreenPainter extends CustomPainter {
         // An untextured UI material is lit white; the unlit stand-in is a
         // light grey.
         _plain.color = Color.fromARGB(
-          alpha8,
+          _blended(alpha8, t),
           (0xE6 * ((t >> 16) & 0xff)) ~/ 255,
           (0xE6 * ((t >> 8) & 0xff)) ~/ 255,
           (0xE6 * (t & 0xff)) ~/ 255,
@@ -286,6 +292,7 @@ class SceneScreenPainter extends CustomPainter {
         pt = _times(t, c.toInt());
         pa = (alpha8 * ((c.toInt() >>> 24) / 255)).round();
       }
+      pa = _blended(pa, pt);
       final pc = coloured || pt != t;
       final pargb = pa << 24 | (pt & 0xFFFFFF);
       _paint
@@ -306,13 +313,6 @@ class SceneScreenPainter extends CustomPainter {
           ..scale(-1, 1);
       }
       canvas.drawVertices(vertices, BlendMode.modulate, _paint);
-      // S2 blends its UI in linear light, where a light pill of alpha a
-      // over a dark scene shows about as opaque as two of them blended in
-      // display values (0.6 shows as 0.8, two give 0.84) [LOCAL Ep202
-      // shipped frame at 157.97 s].
-      if (name.startsWith('ui_reticle_verbBacking') && (pt & 0xFF) > 0x80) {
-        canvas.drawVertices(vertices, BlendMode.modulate, _paint);
-      }
       if (flip) canvas.restore();
     }
     _paint.color = Color.fromARGB(alpha8, 255, 255, 255);
@@ -320,6 +320,13 @@ class SceneScreenPainter extends CustomPainter {
     if (fill != null) _arc(canvas, mesh, fill, 1.15, 0.1, 0xFFFFD84A);
     canvas.restore();
   }
+
+  /// The alpha [alpha8] of a part in the tint [argb] as it draws over the
+  /// scene ([blendAlpha]). A light pill of 0.6 shows as 0.79, as the
+  /// shipped frame shows it [LOCAL Ep202 shipped frame at 157.97 s].
+  int _blended(int alpha8, int argb) => alpha8 >= 255 || !linearBlend
+      ? alpha8
+      : (255 * blendAlpha(true, alpha8 / 255, argb)).round();
 
   void _blockArrow(Canvas canvas, UiMesh mesh, ui.Image? stone) {
     final w = mesh.width, h = mesh.height;
