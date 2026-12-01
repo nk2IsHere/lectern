@@ -107,10 +107,16 @@ final class UiSettingCycle extends UiSetting {
     super.description,
     super.disabled,
     super.example,
+    this.ownClicks = false,
   });
 
   final String value;
   final ValueChanged<int> onStep;
+
+  /// The box takes its own clicks on a page whose game receives the
+  /// pointer ([UiSettingsPage.external]), for a value that the game has no
+  /// hidden arrows of.
+  final bool ownClicks;
 }
 
 /// A second action of a row, such as the deletion of a save, which the
@@ -273,7 +279,9 @@ class UiSettingsTab {
 /// null. [padGlyphs] shows a pad's shoulder buttons at the tab bar's ends,
 /// else the keys. With [external] the game owns the focus and the values:
 /// [focus] is the row it selects, the rows take no input of their own and
-/// the game receives the pointer and the keys.
+/// the game receives the pointer and the keys. [marked] is the tab that
+/// the tab bar marks when it is not the [tab] whose rows show, such as the
+/// tab of a game's page on its way while the rows of the page before stay.
 @immutable
 class UiSettingsPage {
   const UiSettingsPage({
@@ -286,11 +294,12 @@ class UiSettingsPage {
     this.focus,
     this.padGlyphs = false,
     this.external = false,
-  });
+    int? marked,
+  }) : marked = marked ?? tab;
 
   final List<String> path;
   final List<UiSettingsTab> tabs;
-  final int tab;
+  final int tab, marked;
   final ValueChanged<int> onTab;
   final VoidCallback onBack;
   final UiSettingsTab? home;

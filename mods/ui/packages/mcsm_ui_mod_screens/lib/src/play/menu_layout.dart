@@ -165,38 +165,96 @@ final class MenuLayout {
     _pendingSince
       ..reset()
       ..start();
+    _arrived
+      ..stop()
+      ..reset();
     return UiEvent('menu', tabs[i].$1, 'tab', calls);
   }
 
-  /// The tab of the last switch, until its page shows or a moment passed. The game's way back shows the settings page for about
-  /// half a second before it opens the tab's page.
+  /// The tab of the last switch, until its page shows with its rows or
+  /// [_pendingFor] passed. The game's way back passes through the settings
+  /// page, and a page between two pages shows no header.
   static String? _pending;
   static final _pendingSince = Stopwatch();
-  static const _pendingFor = Duration(milliseconds: 1500);
+  static const _pendingFor = Duration(seconds: 2);
 
-  /// The tab shown: the page's, or the tab of a switch on its way.
-  int get _shownTab {
-    if (tab >= 0) {
-      if (tabs[tab].$1 == _pending) _pending = null;
-      return tab;
-    }
-    if (_pending == null || _pendingSince.elapsed > _pendingFor) return -1;
-    return tabs.indexWhere((t) => t.$1 == _pending);
+  /// The time the page of the pending tab has shown without rows.
+  static final _arrived = Stopwatch();
+
+  /// A page of the game's without rows, such as the controls diagram, ends
+  /// the switch once it has shown this long.
+  static const _arriving = Duration(milliseconds: 100);
+
+  /// The page shown last with its rows, which stays while a switch is on
+  /// its way.
+  static UiSettingsPage? _kept;
+
+  /// Whether a tab switch is on its way: the game runs its hidden menu
+  /// faster meanwhile ([UiHurry]).
+  static bool get switching =>
+      _pending != null && _pendingSince.elapsed <= _pendingFor;
+
+  /// Ends the switch under way, as the menu closing does.
+  static void endSwitch() {
+    _pending = null;
+    _arrived
+      ..stop()
+      ..reset();
   }
+
+  /// The page shown before the switch under way, with its tab bar marking
+  /// the tab on its way, or null while none is.
+  static UiSettingsPage? get keptPage {
+    final kept = _kept;
+    if (!switching || kept == null) return null;
+    return _marked(kept, kept.tabs.indexWhere((t) => t.id == _pending));
+  }
+
+  /// The tab on its way, or -1.
+  int get _pendingTab =>
+      switching ? tabs.indexWhere((t) => t.$1 == _pending) : -1;
 
   /// The page as the settings screen draws it.
   UiSettingsPage settings() {
-    final shown = _shownTab;
-    // The settings page's own rows wait while a switch passes through it.
-    final rows = [
-      if (shown == tab)
-        for (final r in page.rows) _setting(r),
-    ];
+    final pending = _pendingTab;
+    if (pending >= 0 && pending == tab) {
+      // The page of the switch has come. Its rows show once they are there.
+      if (!_arrived.isRunning) _arrived.start();
+      if (page.rows.isNotEmpty || _arrived.elapsed >= _arriving) {
+        _pending = null;
+        _arrived
+          ..stop()
+          ..reset();
+      }
+    }
+    // The page as it showed when the switch began, its row selected: the
+    // game deselects the page's rows as it hides them.
+    if (switching && _kept != null) return _marked(_kept!, pending);
+    final shown = _page(tab);
+    if (page.rows.isNotEmpty || tab >= 0) _kept = shown;
+    return shown;
+  }
+
+  /// [kept] with its tab bar marking [tab].
+  static UiSettingsPage _marked(UiSettingsPage kept, int tab) => UiSettingsPage(
+    path: kept.path,
+    tabs: kept.tabs,
+    tab: kept.tab,
+    marked: tab,
+    home: kept.home,
+    focus: kept.focus,
+    external: true,
+    onTab: kept.onTab,
+    onBack: kept.onBack,
+  );
+
+  UiSettingsPage _page(int shown) {
+    final rows = [for (final r in page.rows) _setting(r)];
     return UiSettingsPage(
       path: path,
       tabs: [
         for (final (i, (id, label)) in tabs.indexed)
-          UiSettingsTab(id, label, i == tab ? rows : const []),
+          UiSettingsTab(id, label, i == shown ? rows : const []),
       ],
       tab: shown,
       home: UiSettingsTab(page.prefix, page.header, rows),
@@ -219,6 +277,21 @@ final class MenuLayout {
         r.label,
         action: '',
         onPressed: () {},
+        description: description,
+        disabled: disabled,
+      ),
+      // A slider whose value is no number, such as Resolution, steps
+      // through its values: a box with arrows whose clicks step the game's
+      // slider [LOCAL S1 and S2 Menu_Options.lua, the resolution's
+      // ListSlider with its DisplayValue].
+      GameRowKind.slider when !_isNumber(r.value) => UiSettingCycle(
+        r.id,
+        r.label,
+        value: r.value,
+        ownClicks: true,
+        onStep: (step) => c.post(
+          UiEvent('menu', r.id, 'step', '${page.prefix}_${r.id}:$step'),
+        ),
         description: description,
         disabled: disabled,
       ),
@@ -252,6 +325,10 @@ final class MenuLayout {
 
   /// The values of a toggle that draws as a checkbox, on first.
   static const _onOff = ['On', 'Off'];
+
+  /// A slider's value that is a number, as the volumes show it, or none.
+  static final _number = RegExp(r'^-?\d+([.,]\d+)?\s*%?$');
+  static bool _isNumber(String v) => v.isEmpty || _number.hasMatch(v);
 
   /// The pairs of a drawn control's rectangle and its hidden agent's, in
   /// the reference pixels of the view.
@@ -292,7 +369,8 @@ final class MenuLayout {
         row.height,
       );
       switch (r) {
-        case GameMenuRow(kind: GameRowKind.slider, bar: final bar?):
+        case GameMenuRow(kind: GameRowKind.slider, bar: final bar?)
+            when _isNumber(r.value):
           final barRect = Rect.fromLTWH(
             vl,
             row.center.dy - UiSliderBar.handle / 2,
@@ -300,6 +378,15 @@ final class MenuLayout {
             UiSliderBar.handle,
           );
           out.add((barRect, hidden(bar)));
+        case GameMenuRow(kind: GameRowKind.slider):
+          // The box steps the slider by its own clicks. The cursor goes to
+          // the hidden row's label, left of its bar, which a click selects
+          // and does not move.
+          final h = hidden(r.hit);
+          out.add((
+            value,
+            Rect.fromLTWH(h.left, h.top, h.width * 0.3, h.height),
+          ));
         case GameMenuRow(kind: GameRowKind.toggle, :final left?, :final right?)
             when !_onOff.contains(r.value):
           const e = UiCycleBox.end;
@@ -414,6 +501,10 @@ Offset? menuPointerMap(UiScreen screen, Size view, Offset p) {
   ], p);
 }
 
+/// Whether the screen `menu` asks the game to step faster: a tab switch is
+/// on its way through pages that the screen does not show.
+bool menuSwitching(UiScreen _) => MenuLayout.switching;
+
 /// The key map of the screen `menu`: the tab keys switch the settings'
 /// tabs by the game's own commands.
 UiEvent? menuKeyMap(UiScreen screen, UiKey key) {
@@ -421,7 +512,8 @@ UiEvent? menuKeyMap(UiScreen screen, UiKey key) {
   final layout = MenuLayout.of(c);
   if (layout == null || layout.pause || layout.tabs.isEmpty) return null;
   final n = layout.tabs.length;
-  final from = layout.tab < 0 ? (key == UiKey.tabRight ? -1 : 0) : layout.tab;
+  final at = layout._pendingTab >= 0 ? layout._pendingTab : layout.tab;
+  final from = at < 0 ? (key == UiKey.tabRight ? -1 : 0) : at;
   final to = ((from + (key == UiKey.tabRight ? 1 : -1)) % n + n) % n;
   return layout.tabEvent(to);
 }

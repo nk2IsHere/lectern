@@ -27,8 +27,8 @@ export 'src/play/scene_screen.dart';
 export 'src/play/ui_mesh.dart';
 
 /// Registers the UI mod's screens, their textures and their assets' reads
-/// with the UI layer in this isolate, and the screens' pointer and key
-/// maps.
+/// with the UI layer in this isolate, the screens' pointer and key maps
+/// and the menu's faster steps through a tab switch.
 void registerUiModScreens() {
   UiPointerMaps.register({
     'dialog': dialogPointerMap,
@@ -37,6 +37,7 @@ void registerUiModScreens() {
   });
   UiKeyMaps.register({'menu': menuKeyMap});
   UiPlatformPointer.register({'menu': anyShown, 'dialogBox': anyShown});
+  UiHurry.register({'menu': menuSwitching});
   _registerScreens();
 }
 

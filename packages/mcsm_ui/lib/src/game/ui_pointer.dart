@@ -131,3 +131,45 @@ abstract final class UiPlatformPointer {
     return false;
   }
 }
+
+/// Whether the open [screen] asks the game to step faster for a moment.
+typedef UiHurryTest = bool Function(UiScreen screen);
+
+/// The screens that ask the game to step faster while the game's hidden UI
+/// passes through states that no screen shows, such as the pages between
+/// two tabs of the settings in play, registered by the build-time mods.
+abstract final class UiHurry {
+  /// The names of the screens and their tests, in the order of their
+  /// registration.
+  static final _names = <String>[];
+  static final _tests = <UiHurryTest>[];
+
+  /// The game's frames a display frame steps while a screen asks, each of
+  /// the display frame's time: the game's menus wait whole frames between
+  /// their pages.
+  static const steps = 3;
+
+  /// Adds [tests]. A screen of a name that has a test keeps it.
+  static void register(Map<String, UiHurryTest> tests) {
+    for (final MapEntry(:key, :value) in tests.entries) {
+      if (_names.contains(key)) continue;
+      _names.add(key);
+      _tests.add(value);
+    }
+  }
+
+  /// Whether an open screen of [uis], the models by the ids of their
+  /// extensions, asks the game to step faster. Runs every frame: index
+  /// loops, no iterators.
+  static bool wanted(List<(String, UiReplica)> uis) {
+    if (_names.isEmpty) return false;
+    for (var i = 0; i < uis.length; i++) {
+      final screens = uis[i].$2.screens;
+      for (var j = 0; j < _names.length; j++) {
+        final s = screens[_names[j]];
+        if (s != null && s.open && _tests[j](s)) return true;
+      }
+    }
+    return false;
+  }
+}

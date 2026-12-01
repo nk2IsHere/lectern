@@ -209,7 +209,7 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
   void _step(int step) {
     final n = widget.page.tabs.length;
     if (n < 2) return;
-    final to = (widget.page.tab + step) % n;
+    final to = (widget.page.marked + step) % n;
     UiTheme.of(context).sounds.play(UiSound.select);
     widget.page.onTab(to < 0 ? to + n : to);
   }
@@ -461,10 +461,10 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                 top: UiSettingsLayout.tabsTop,
                 child: UiTabBar(
                   labels: [for (final t in page.tabs) t.label],
-                  index: page.tab,
+                  index: page.marked,
                   padGlyphs: page.padGlyphs,
                   onTab: (i) {
-                    if (i == page.tab) return;
+                    if (i == page.marked) return;
                     UiTheme.of(context).sounds.play(UiSound.select);
                     page.onTab(i);
                   },

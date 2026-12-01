@@ -133,7 +133,10 @@ class UiSettingRow extends StatelessWidget {
     final s = setting;
     if (s is UiSettingHeading) return _heading(context);
     if (external) {
-      return IgnorePointer(child: _look(context, selected, false));
+      final look = _look(context, selected, false);
+      return s is UiSettingCycle && s.ownClicks
+          ? look
+          : IgnorePointer(child: look);
     }
     return UiControl(
       autofocus: autofocus,
@@ -340,12 +343,19 @@ class UiSettingRow extends StatelessWidget {
               width: UiSettingsLayout.sliderWidth,
               onSet: (v) => _setSlider(context, s, v),
             ),
-            UiText(
-              s.text ?? '${(s.value * 100).round()} %',
-              style: UiStyles.rowLabel.copyWith(glyphScale: 0.85),
-              align: UiAlign.right,
-              width: w - UiSettingsLayout.sliderWidth,
-              maxLines: 1,
+            // A longer value than the room shrinks to fit it.
+            SizedBox(
+              width: (w - UiSettingsLayout.sliderWidth) * UiScale.of(context),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: UiText(
+                  s.text ?? '${(s.value * 100).round()} %',
+                  style: UiStyles.rowLabel.copyWith(glyphScale: 0.85),
+                  align: UiAlign.right,
+                  maxLines: 1,
+                ),
+              ),
             ),
           ],
         );

@@ -31,7 +31,14 @@ import 'package:mcsm_game/mcsm_game.dart'
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 import 'package:mcsm_ui/mcsm_ui.dart'
-    show UiInput, UiKey, UiKeyMaps, UiLayer, UiPlatformPointer, UiPointerMaps;
+    show
+        UiHurry,
+        UiInput,
+        UiKey,
+        UiKeyMaps,
+        UiLayer,
+        UiPlatformPointer,
+        UiPointerMaps;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_pad/prismarine_pad.dart'
@@ -50,6 +57,7 @@ import '../debug/issue_replay.dart';
 import '../debug/profiling.dart' show closeProfiler;
 import '../debug/saves.dart' show DebugSave, debugSaves;
 import '../debug/scene_copy.dart';
+import '../debug/ui_key_script.dart';
 import '../launch/args.dart' show InputDevice;
 import '../platform/bindings.dart' show InputBindings;
 import '../platform/input_map.dart';
@@ -720,8 +728,16 @@ class _PlayerAppState extends State<PlayerApp>
     final hit = UiKeyMaps.map(s.view.shownUis, key);
     if (hit == null) return false;
     s.sim.post(ExtensionOp(hit.$1, hit.$2));
+    _frameLog?.note('ui key ${key.name}');
     return true;
   }
+
+  /// Whether the last tick stepped faster for a screen (UiHurry).
+  bool _hurried = false;
+
+  /// MCSM_UI_KEYS: the UI's own keys pressed at game times.
+  final _uiKeyScript = UiKeyScript.fromEnvironment();
+  late final bool Function(UiKey key) _pressUiKey = _postUiKey;
 
   /// The pad's shoulder buttons of the last read, for their presses.
   bool _padLeft = false, _padRight = false;
@@ -810,6 +826,18 @@ class _PlayerAppState extends State<PlayerApp>
       _sampleCursor();
       try {
         await s.step(gameDt);
+        // A screen over the game's hidden UI that passes through states no
+        // screen shows, such as the pages between two settings tabs, asks
+        // for more of the game's frames a display frame (UiHurry).
+        final hurry = UiHurry.wanted(s.view.shownUis);
+        if (hurry != _hurried) {
+          _hurried = hurry;
+          _frameLog?.note(hurry ? 'ui hurry' : 'ui hurry end');
+        }
+        for (var k = 1; hurry && k < UiHurry.steps && mounted; k++) {
+          await s.step(gameDt);
+        }
+        _uiKeyScript?.tick(s.runtime.time, _pressUiKey);
       } catch (e) {
         if (!mounted) return;
         // The sim died: its error shows, the panel stays

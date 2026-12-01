@@ -638,18 +638,21 @@ class UiCycleBox extends StatelessWidget {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => onStep(1),
+                // A longer value than the room shrinks to fit it.
                 child: Center(
-                  child: UiLift(
-                    child: UiText(
-                      value,
-                      style: UiStyles.rowLabel.copyWith(
-                        glyphScale: 0.85,
-                        color: enabled
-                            ? const Color(0xFFFFFFFF)
-                            : const Color(0xFF777777),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: UiLift(
+                      child: UiText(
+                        value,
+                        style: UiStyles.rowLabel.copyWith(
+                          glyphScale: 0.85,
+                          color: enabled
+                              ? const Color(0xFFFFFFFF)
+                              : const Color(0xFF777777),
+                        ),
+                        maxLines: 1,
                       ),
-                      width: width - 2 * end,
-                      maxLines: 1,
                     ),
                   ),
                 ),

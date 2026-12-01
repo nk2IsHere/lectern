@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:prismarine_ui/prismarine_ui.dart';
 
 void main() {
   // S1's first choice row drawn at S2's top left button: the drawn rect
@@ -22,5 +23,20 @@ void main() {
 
   test('a point elsewhere is not moved', () {
     expect(pointerByRects([(drawn, hidden)], const Offset(0.1, 0.1)), isNull);
+  });
+
+  test('an open screen that asks hurries the game, a closed one does not', () {
+    var asks = true;
+    UiHurry.register({'hurryTest': (_) => asks});
+    final m = UiModel()..open('hurryTest');
+    final ui = UiReplica()..apply(m.takeDelta()!);
+    expect(UiHurry.wanted([('ui', ui)]), isTrue);
+    asks = false;
+    expect(UiHurry.wanted([('ui', ui)]), isFalse);
+    asks = true;
+    m.close('hurryTest');
+    ui.apply(m.takeDelta()!);
+    expect(UiHurry.wanted([('ui', ui)]), isFalse);
+    expect(UiHurry.wanted(const []), isFalse);
   });
 }

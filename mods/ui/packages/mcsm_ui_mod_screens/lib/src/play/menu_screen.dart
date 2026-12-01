@@ -82,6 +82,8 @@ Widget menuScreen(UiScreenContext c) {
   // Between two pages no page shows its header: the menu's own agents wait
   // for the next page, and the popups draw.
   final up = layout == null ? menuUp(c) : null;
+  // Between two pages of a tab switch the page before stays.
+  final kept = up != null ? MenuLayout.keptPage : null;
   final popup = menuPopupOf(c);
   final skip =
       layout?.skip ?? (_, v) => v['priority'] == up || isMenuBackdrop(v);
@@ -94,7 +96,11 @@ Widget menuScreen(UiScreenContext c) {
         ? skip
         : (name, v) => isMenuPopupItem(name) || skip(name, v),
   );
-  if (layout == null && up == null && popup == null) return mirror;
+  if (layout == null && up == null && popup == null) {
+    // The menu closed: a switch on its way ends with it.
+    MenuLayout.endSwitch();
+    return mirror;
+  }
   return Stack(
     children: [
       if (layout != null || up != null)
@@ -106,7 +112,9 @@ Widget menuScreen(UiScreenContext c) {
                 ? layout.pauseList()
                 : UiSettingsScreen(layout.settings()),
           ),
-        ),
+        )
+      else if (kept != null)
+        Positioned.fill(child: UiView(child: UiSettingsScreen(kept))),
       Positioned.fill(child: mirror),
       if (popup != null) Positioned.fill(child: popup.build()),
     ],

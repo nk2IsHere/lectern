@@ -135,8 +135,50 @@ UiModel _menuPopup([String message = 'Are you sure?']) {
   return m;
 }
 
+/// [m] with S2's Resolution row under the Audio/Display page's rows, a
+/// slider whose value is a resolution [LOCAL S2 Menu_Options.lua].
+UiModel _withResolution(UiModel m) {
+  const p = 'ui_menuSettingsAudioDisplay';
+  _item(m, '${p}_resolution_button', y: 0, w: 11, more: {'uvV': 0.0});
+  _item(
+    m,
+    '${p}_resolution_label',
+    x: -3,
+    y: 0,
+    more: {'text': 'Resolution : 3600x2025'},
+  );
+  _item(m, '${p}_resolution_background', x: 2.5, y: 0, w: 5.4, h: 0.5);
+  _item(m, '${p}_resolution_handle', x: 5, y: 0, w: 0.6, h: 0.6);
+  return m;
+}
+
+/// The game passing through its settings page in a tab switch: the
+/// settings page's buttons shown with its header, no page's rows.
+UiModel _settingsPage() {
+  final m = UiModel()..open('menu');
+  _item(m, 'ui_menuPause_header', more: {'text': 'Paused'}, shown: false);
+  _item(m, 'ui_menuSettings_header', y: 4.5, more: {'text': 'Settings'});
+  for (final (i, (id, label)) in const [
+    ('controls', 'Controls'),
+    ('audioDisplay', 'Audio/Display'),
+    ('gameplay', 'Gameplay'),
+  ].indexed) {
+    final y = 3.0 - i;
+    _item(m, 'ui_menuSettings_${id}_button', y: y, w: 6.7, more: {'uvV': 0.0});
+    _item(m, 'ui_menuSettings_${id}_label', y: y, more: {'text': label});
+  }
+  return m;
+}
+
+/// The model of [m] in a new replica's screen context, posting to [post].
+UiScreenContext _context(UiModel m, [void Function(UiEvent)? post]) {
+  final ui = UiReplica()..apply(m.takeDelta()!);
+  return UiScreenContext(ui.screens['menu']!, post ?? (_) {});
+}
+
 void main() {
   registerUiModScreens();
+  setUp(MenuLayout.endSwitch);
 
   test('the page, its tabs and rows come from the hidden menu', () {
     final ui = UiReplica()..apply(_audioPage().takeDelta()!);
@@ -234,6 +276,127 @@ void main() {
     );
     await tester.pump();
     expect(posted.single.toJson().last, 'Options_ExitSettings|Menu_Gameplay');
+  });
+
+  test('a tab switch keeps the page before, with the tab on its way '
+      'marked, until the next page shows its rows; the game steps faster '
+      'meanwhile', () {
+    final before = MenuLayout.of(_context(_audioPage()))!;
+    expect(before.settings().tab, 1);
+    final e = before.tabEvent(2)!;
+    expect(e.toJson().last, 'Options_ExitSettings|Menu_Gameplay');
+    expect(menuSwitching(_context(_audioPage()).screen), isTrue);
+    // The game passes through its settings page.
+    final through = MenuLayout.of(_context(_settingsPage()))!.settings();
+    expect(through.tab, 1);
+    expect(through.marked, 2);
+    expect(
+      [for (final r in through.shown!.rows) r.id],
+      ['master', 'subtitles', 'size'],
+    );
+    // Between two pages no page shows its header: the page before stays.
+    final between = MenuLayout.keptPage!;
+    expect(between.tab, 1);
+    expect(between.marked, 2);
+    // The next page with its rows ends the switch.
+    final next = UiModel()..open('menu');
+    _item(
+      next,
+      'ui_menuSettings_header',
+      more: {'text': 'Settings'},
+      shown: false,
+    );
+    for (final (i, (id, label)) in const [
+      ('controls', 'Controls'),
+      ('audioDisplay', 'Audio/Display'),
+      ('gameplay', 'Gameplay'),
+    ].indexed) {
+      _item(
+        next,
+        'ui_menuSettings_${id}_button',
+        y: 3.0 - i,
+        w: 6.7,
+        shown: false,
+      );
+      _item(
+        next,
+        'ui_menuSettings_${id}_label',
+        y: 3.0 - i,
+        shown: false,
+        more: {'text': label},
+      );
+    }
+    const g = 'ui_menuSettingsGameplay';
+    _item(next, '${g}_header', y: 4.5, more: {'text': 'Gameplay'});
+    _item(next, '${g}_hints_button', y: 3, w: 11, more: {'uvV': 0.25});
+    _item(next, '${g}_hints_label', x: -3, y: 3, more: {'text': 'Hints'});
+    _item(next, '${g}_hints_value', x: 2, y: 3, more: {'text': 'On'});
+    final shown = MenuLayout.of(_context(next))!.settings();
+    expect(shown.tab, 2);
+    expect(shown.marked, 2);
+    expect(shown.shown!.rows.single.id, 'hints');
+    expect(MenuLayout.switching, isFalse);
+    expect(MenuLayout.keptPage, isNull);
+  });
+
+  testWidgets('a slider whose value is no number draws as a box with '
+      'arrows that steps the game\'s slider', (tester) async {
+    final posted = <UiEvent>[];
+    final ui = UiReplica()..apply(_withResolution(_audioPage()).takeDelta()!);
+    final c = UiScreenContext(ui.screens['menu']!, posted.add);
+    final rows = MenuLayout.of(c)!.settings().shown!.rows;
+    final res = rows.last as UiSettingCycle;
+    expect(res.value, '3600x2025');
+    expect(res.ownClicks, isTrue);
+    expect(rows.first, isA<UiSettingSlider>());
+    // The box takes the cursor to the hidden row's label, left of its bar.
+    final row = UiSettingsLayout.rowRect(3, 0);
+    final box = Rect.fromLTWH(
+      UiSettingsLayout.left + UiSettingsLayout.valueLeft,
+      row.top,
+      UiCycleBox.end,
+      row.height,
+    );
+    final q = menuPointerMap(
+      ui.screens['menu']!,
+      const Size(1920, 1080),
+      _share(box),
+    )!;
+    expect(q.dx, lessThan(0.5 - 2 / _w));
+    await shoot(
+      tester,
+      UiKit.empty(),
+      'menu_resolution',
+      UiLayer(
+        ui: ui,
+        kit: ValueNotifier(UiKit.empty()),
+        screenOf: (s) => Offset.zero & s,
+        post: posted.add,
+      ),
+      size: const Size(1920, 1080),
+    );
+    final r = tester.getRect(find.byType(UiCycleBox).last);
+    await tester.tapAt(Offset(r.right - 10, r.center.dy));
+    await tester.pump();
+    await tester.tapAt(Offset(r.left + 10, r.center.dy));
+    await tester.pump();
+    expect(
+      [for (final e in posted) e.toJson()],
+      [
+        [
+          'menu',
+          'resolution',
+          'step',
+          'ui_menuSettingsAudioDisplay_resolution:1',
+        ],
+        [
+          'menu',
+          'resolution',
+          'step',
+          'ui_menuSettingsAudioDisplay_resolution:-1',
+        ],
+      ],
+    );
   });
 
   for (final (name, message) in [

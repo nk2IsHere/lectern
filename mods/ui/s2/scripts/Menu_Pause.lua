@@ -20,8 +20,35 @@ PrismUI.Bind("menu", "ui_menuPause", "", "mirror", "ui_menuPause.scene")
 -- such as "Options_ExitSettings|Menu_Gameplay". A way back that opens the game's confirm popup ends the switch there.
 -- Only the menus' globals run.
 local find, sub = string.find, string.sub
+
+-- A "step" input moves a slider of the page a step, as the game's left and right keys do: its value is the slider's
+-- agent and the direction, such as "ui_menuSettingsAudioDisplay_resolution:-1". The screen draws a slider whose value
+-- is no number, such as Resolution, as a box with arrows whose clicks send it.
+local function StepSlider(value)
+  local colon = find(value, ":", 1, true)
+  if not colon then
+    return
+  end
+  local name = sub(value, 1, colon - 1)
+  local step = tonumber(sub(value, colon + 1))
+  if not step or not find(name, "^ui_menu") or not AgentExists(name) then
+    return
+  end
+  local widget = AgentFind(name).widget
+  if widget and widget.Increment then
+    widget:Increment(step * (widget.incrementStep or 1))
+  end
+end
+
 local function OnMenuInput(item, action, value)
-  if action ~= "tab" or type(value) ~= "string" then
+  if type(value) ~= "string" then
+    return
+  end
+  if action == "step" then
+    StepSlider(value)
+    return
+  end
+  if action ~= "tab" then
     return
   end
   local at = 1
