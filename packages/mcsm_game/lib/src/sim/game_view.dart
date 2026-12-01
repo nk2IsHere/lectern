@@ -47,10 +47,22 @@ class GameView {
   /// Brings what the extensions show to the frame [frame], whose picture
   /// the renderer paints now.
   void showFrame(int frame) {
+    final i = frame & (_ring - 1);
+    shownClock = _frameAt[i] == frame ? _clockAt[i] : clock;
     for (var i = 0; i < extensionViews.length; i++) {
       extensionViews[i].$2.show(frame);
     }
   }
+
+  /// The game clock of the frame that [showFrame] showed last, the clock
+  /// that the screens over the picture move by.
+  double shownClock = 0;
+
+  /// The clock of each recent frame by its number, in a ring longer than
+  /// the frames that a picture lags.
+  static const _ring = 32;
+  final _clockAt = Float64List(_ring);
+  final _frameAt = Int64List(_ring)..fillRange(0, _ring, -1);
 
   /// True while an extension draws scenes in the renderer's place.
   bool get scenesReplaced {
@@ -277,6 +289,8 @@ class GameView {
     if (f.logTail case final tail?) runtime.log.append(tail);
     frame = f.frame;
     clock = f.clock;
+    _frameAt[frame & (_ring - 1)] = frame;
+    _clockAt[frame & (_ring - 1)] = clock;
     rendered = f.rendered;
     sliceEnded = f.sliceEnded;
     focused = f.focused;

@@ -11,6 +11,9 @@ import '../theme/ui_assets.dart' show ReadCount;
 import '../theme/ui_theme.dart';
 import 'ui_units.dart';
 
+/// Gives NaN, the clock of a host without a game clock.
+double noGameClock() => double.nan;
+
 /// Makes the widget of one open screen, placed in a [UiView] with [UiAt].
 typedef UiScreenBuilder = Widget Function(UiScreenContext c);
 
@@ -24,6 +27,7 @@ final class UiScreenContext {
     this.units = const UiUnits(Rect.fromLTWH(0, 0, 1920, 1080)),
     this.season,
     this.linearBlend = false,
+    this.clock = noGameClock,
   });
 
   final UiScreen screen;
@@ -40,6 +44,10 @@ final class UiScreenContext {
 
   /// Sends an input of the screen to the game ([UiEvent]).
   final void Function(UiEvent e) post;
+
+  /// Gives the game clock in seconds of the frame whose model the screen
+  /// shows, NaN where the host gives none ([UiLayer.clock]).
+  final double Function() clock;
 
   /// The value of [key] of [item], or null.
   Object? value(String item, String key) => screen.items[item]?.values[key];
@@ -104,9 +112,15 @@ class UiLayer extends StatefulWidget {
     required this.screenOf,
     required this.post,
     this.linearBlend = false,
+    this.clock = noGameClock,
   });
 
   final UiReplica ui;
+
+  /// Gives the game clock in seconds of the frame whose model [ui] holds,
+  /// for a screen that moves on the game's clock between the model's
+  /// changes.
+  final double Function() clock;
 
   /// Whether the game's renderer blends its UI scenes in linear light, so
   /// that a screen's black fills darken as they do there (`darkenAlpha`).
@@ -194,6 +208,7 @@ class _UiLayerState extends State<UiLayer> with SingleTickerProviderStateMixin {
                                     units: units,
                                     season: kit.assets.root,
                                     linearBlend: widget.linearBlend,
+                                    clock: widget.clock,
                                   ),
                                 ),
                               ),

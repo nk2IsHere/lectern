@@ -88,6 +88,7 @@ extension _PlayerStack on _PlayerAppState {
                                 screenOf: _screen,
                                 post: (e) => s.sim.post(ExtensionOp(id, e)),
                                 linearBlend: s.linearUiBlend,
+                                clock: _shownClock,
                               ),
                           ],
                         ),

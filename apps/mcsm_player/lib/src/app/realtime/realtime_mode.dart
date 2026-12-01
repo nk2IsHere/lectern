@@ -700,6 +700,10 @@ class _PlayerAppState extends State<PlayerApp>
   bool _padLeft = false, _padRight = false;
 
   late final _padFeed = PadFeed()..bindings = widget.bindings;
+
+  /// The game clock of the frame whose UI model the screens show.
+  double _shownClockOf() => widget.session.view.shownClock;
+  late final double Function() _shownClock = _shownClockOf;
   String? _padName;
   int _padChoiceAge = 0;
 
@@ -728,12 +732,11 @@ class _PlayerAppState extends State<PlayerApp>
     // the window's frames, not the game's).
     _windowReader?.take();
     final s = widget.session;
-    // At a slower pace a finished picture shows on the first display frame
-    // after it, whichever tick that is.
-    if (_pace.divisor > 1 &&
-        s.presenting &&
-        mounted &&
-        (s.renderer?.fresh ?? false)) {
+    // The picture that this display frame paints, taken before the screens
+    // over it build (their tickers run after this one), so they show its
+    // frame's UI model in the same frame. A finished picture shows on the
+    // first display frame after it, whichever tick that is.
+    if (s.presenting && (s.renderer?.latch() ?? false) && mounted) {
       setState(() {});
     }
     _frameLog?.tick(now, s.runtime.time, _busy ? 'busy' : 'run');

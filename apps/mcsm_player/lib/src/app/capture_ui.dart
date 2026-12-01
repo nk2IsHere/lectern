@@ -66,6 +66,7 @@ final class CaptureUi {
                       screenOf: (_) => screen,
                       post: (_) {},
                       linearBlend: session.linearUiBlend,
+                      clock: () => session.view.shownClock,
                     ),
                 ],
               ),

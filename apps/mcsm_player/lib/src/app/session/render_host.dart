@@ -456,10 +456,29 @@ class RenderHost {
   double get lastRecordMs => runner.lastRecordMs;
   double get lastGpuOwnMs => runner.lastGpuOwnMs;
 
-  /// Whether a finished picture waits for its first paint.
-  bool get fresh {
+  /// Takes the newest finished picture before the screens over it build,
+  /// so they show its frame's UI model in the frame that paints it, and
+  /// returns whether it is new. [paint] then draws the picture taken last.
+  bool latch() {
+    _latching = true;
+    return _takeNewest();
+  }
+
+  /// Whether the frames take their pictures at their start, and whether
+  /// the picture taken last waits for its first paint.
+  bool _latching = false, _taken = false;
+
+  bool _takeNewest() {
     final t = runner.presented;
-    return t != null && !identical(t, _shown);
+    if (t == null || identical(t, _shown)) return false;
+    if (_trace) _log('paint ${Timeline.now} copy ${identityHashCode(t)}');
+    shown++;
+    onPainted?.call(_doneSeq);
+    view.showFrame(doneFrame);
+    _image?.dispose();
+    _image = t.asImage();
+    _shown = t;
+    return _taken = true;
   }
 
   final _rendererWarned = <String>{};
@@ -953,20 +972,11 @@ class RenderHost {
         _setWindow((viewport.width * r).round(), (viewport.height * r).round());
       }
     }
-    final t = runner.presented;
-    if (t == null) return null;
-    final fresh = !identical(t, _shown);
-    if (fresh) {
-      if (_trace) _log('paint ${Timeline.now} copy ${identityHashCode(t)}');
-      shown++;
-      onPainted?.call(_doneSeq);
-      // The screens over the picture show its frame's UI model.
-      view.showFrame(doneFrame);
-      _image?.dispose();
-      _image = t.asImage();
-      _shown = t;
-    }
-    final img = _image!;
+    if (!_latching) _takeNewest();
+    final img = _image;
+    if (img == null) return null;
+    final fresh = _taken;
+    _taken = false;
     canvas.drawImageRect(
       img,
       ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
