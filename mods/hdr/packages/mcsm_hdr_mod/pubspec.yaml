@@ -6,6 +6,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_gpu:
+    sdk: flutter
   mcsm_look:
     path: ../../../../packages/mcsm_look
   mcsm_look_scene:

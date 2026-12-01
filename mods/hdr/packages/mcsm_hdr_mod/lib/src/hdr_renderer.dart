@@ -17,9 +17,9 @@ class HdrRenderer extends FrameOutputRenderer {
   final HdrDisplay _display;
 
   /// The block `FrameOutput`: the brightness's exponent, the back buffer's
-  /// kind, the peak over paper white and the switch that leaves out the
-  /// curve.
-  final _values = Float32List(4);
+  /// kind, the peak over paper white, the switch that leaves out the curve
+  /// and the black level.
+  final _values = Float32List(8);
   late final _program = PresentProgram(
     vertex: 'Frame/output.vert',
     pixel: 'Frame/output.frag',
@@ -44,7 +44,8 @@ class HdrRenderer extends FrameOutputRenderer {
     _values
       ..[0] = brightness
       ..[2] = _peak
-      ..[3] = _peak <= 0 ? 1 : 0;
+      ..[3] = _peak <= 0 ? 1 : 0
+      ..[4] = _display.capturePeak != null ? 0 : _display.black;
     return _program;
   }
 }

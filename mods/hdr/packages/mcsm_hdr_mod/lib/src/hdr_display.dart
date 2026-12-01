@@ -29,6 +29,10 @@ const hdrPeakKey = 'Player - HDR Peak';
 /// default the system's SDR content brightness.
 const paperWhiteKey = 'Player - Paper White';
 
+/// The black level setting from -100 to 100, 0 by default: the output
+/// pass's exponent near black (hdr_curve.dart blackLevel).
+const blackKey = 'Player - HDR Black';
+
 /// The display's dynamic range as the runner reports it and the HDR output
 /// that follows from it and the settings.
 class HdrDisplay extends ChangeNotifier implements FrameOutput {
@@ -95,6 +99,10 @@ class HdrDisplay extends ChangeNotifier implements FrameOutput {
         : (v ?? systemPeak).clamp(400, 10000);
   }
 
+  /// The black level from -1 to 1.
+  double get black =>
+      (double.tryParse(_settings[blackKey] ?? '') ?? 0).clamp(-100, 100) / 100;
+
   /// The paper white in nits on Windows and Linux.
   double get paperWhite =>
       (double.tryParse(_settings[paperWhiteKey] ?? '') ?? systemPaperWhite)
@@ -151,6 +159,23 @@ class HdrDisplay extends ChangeNotifier implements FrameOutput {
       'hdr: $exr at peak $peak, ${(range.share * 100).toStringAsFixed(2)} % '
       'of pixels above paper white, largest ${range.largest.toStringAsFixed(3)}',
     );
+  }
+
+  /// Returns, at each of [points] in the view's logical pixels, each window
+  /// surface's width, bytes a pixel and RGBA there, for checks of what
+  /// reaches the compositor. Empty where the runner has no such call.
+  Future<List<List<double>>> samples(List<Offset> points) async {
+    try {
+      final r = await _channel.invokeMethod<List<Object?>>('samples', [
+        for (final p in points) [p.dx, p.dy],
+      ]);
+      return [
+        for (final v in r ?? const <Object?>[])
+          [for (final x in v as List) (x as num).toDouble()],
+      ];
+    } on Object {
+      return const [];
+    }
   }
 
   Future<Object?> _heard(MethodCall call) async {

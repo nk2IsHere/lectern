@@ -13,6 +13,10 @@ uniform FrameOutput {
   // holds display values, 0 where it holds linear light. z the peak P over
   // paper white. w 1 to leave out the curve.
   vec4 curve;
+  // x the black level, from -1 to 1: the exponent of the encoded values
+  // near black, 1 - x / 2 at black and near 1 from mid-grey up. 0 leaves
+  // the values as they are.
+  vec4 foot;
 }
 cb1;
 
@@ -52,7 +56,12 @@ void main() {
     if (cb1.curve.x != 1.0) d = pow(d, cb1.curve.x);
     float l = decode(d);
     if (cb1.curve.w < 0.5) l = highlight(l, cb1.curve.z);
-    o[i] = encode(l);
+    float e = encode(l);
+    if (cb1.foot.x != 0.0 && e > 0.0) {
+      float near = pow(1.0 - min(e, 1.0), 4.0);
+      e = pow(e, 1.0 - 0.5 * cb1.foot.x * near);
+    }
+    o[i] = e;
   }
   frag_color = vec4(o, c.a);
 }

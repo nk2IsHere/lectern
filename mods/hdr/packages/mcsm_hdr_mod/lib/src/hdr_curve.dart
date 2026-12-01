@@ -32,6 +32,16 @@ double srgbDecode(double x) {
   return (x < 0 ? -d : d).toDouble();
 }
 
+/// Returns the encoded value [e] with the black level [black], from -1 to 1,
+/// as the output pass applies it: an exponent of 1 - black / 2 at black that
+/// fades to 1 toward white. 0 returns [e] as it is.
+double blackLevel(double e, double black) {
+  if (black == 0 || e <= 0) return e;
+  final c = 1 - math.min(e, 1.0);
+  final near = c * c * c * c;
+  return math.pow(e, 1 - 0.5 * black * near).toDouble();
+}
+
 /// Returns the share of the pixels of [rgba] with a colour channel above
 /// paper white and the largest channel value.
 ({double share, double largest}) rangeAbove(Float32List rgba) {

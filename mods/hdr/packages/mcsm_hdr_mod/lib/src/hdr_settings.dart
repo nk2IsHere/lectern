@@ -72,14 +72,28 @@ class HdrSettings extends UiSettingsExtension {
                 'The brightness of white in the menus and of the picture up '
                 'to white. Default the system\'s SDR content brightness.',
           ),
+        UiSettingSlider(
+          'hdrBlack',
+          'Black Level',
+          value: (display.black + 1) / 2,
+          step: 0.02,
+          text: '${(display.black * 100).round()}',
+          onChanged: (v) {
+            final b = ((v * 2 - 1) * 100).round();
+            options.setPref(blackKey, b == 0 ? null : '$b');
+          },
+          description:
+              'Lifts or sinks the darkest parts of the picture. Default 0, '
+              'the picture as it is.',
+        ),
         UiSettingButton(
           'hdrSetup',
           'HDR Setup',
           action: 'Set up',
           onPressed: () => options.open(hdrSetupPage),
           description:
-              'Opens the setup screen: set the slider so the logo just '
-              'disappears.',
+              'Opens the setup in three steps: the peak, paper white and the '
+              'black level.',
         ),
       ],
     ];

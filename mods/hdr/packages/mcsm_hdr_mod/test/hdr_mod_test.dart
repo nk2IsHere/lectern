@@ -55,6 +55,16 @@ void main() {
     expect(srgbEncode(2), greaterThan(1));
   });
 
+  test('the black level keeps black and white and moves the foot', () {
+    expect(blackLevel(0.3, 0), 0.3);
+    expect(blackLevel(0, 1), 0);
+    expect(blackLevel(1, 1), 1);
+    expect(blackLevel(2, -1), 2);
+    expect(blackLevel(3 / 255, 1), greaterThan(0.09));
+    expect(blackLevel(3 / 255, -1), lessThan(0.002));
+    expect(blackLevel(0.8, 1), closeTo(0.8, 0.001));
+  });
+
   test('half floats round to the nearest even', () {
     expect(halfBits(1), 0x3c00);
     expect(halfBits(2), 0x4000);

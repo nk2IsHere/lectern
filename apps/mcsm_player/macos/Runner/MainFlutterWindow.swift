@@ -386,6 +386,9 @@ func warpPoint(view: NSView, window: NSWindow, x: Double, y: Double) -> CGPoint 
 /// The channel "mcsm/display" with the dynamic range of the window's display
 /// for the build-time mods and the switch of the view's surfaces.
 ///
+/// `samples` answers, at each point [x, y] of a list, each content
+/// surface's width, bytes a pixel and RGBA there, for checks of what reaches
+/// the compositor.
 /// `range` answers `supported`, `potential` and `current`, the display's
 /// potential and current headroom over SDR white from NSScreen's EDR values.
 /// `setRange` with `hdr` and `headroom` gives the view's surfaces that
@@ -407,6 +410,9 @@ final class DisplayBridge {
       switch call.method {
       case "range":
         result(self.range())
+      case "samples":
+        let points = call.arguments as? [[Double]] ?? []
+        result(points.map { self.sample(x: $0.first ?? 0, y: $0.last ?? 0) })
       case "setRange":
         let a = call.arguments as? [String: Any] ?? [:]
         let hdr = a["hdr"] as? Bool ?? false
@@ -448,6 +454,45 @@ final class DisplayBridge {
     }
   }
 
+  /// Each content surface's width, bytes a pixel and RGBA at (x, y) in the
+  /// view's points from its top left, as the compositor receives them:
+  /// extended sRGB in half floats on HDR surfaces, 8-bit values over 255 on
+  /// SDR ones.
+  private func sample(x: Double, y: Double) -> [Double] {
+    guard let root = controller?.view.layer else { return [] }
+    var out: [Double] = []
+    func walk(_ l: CALayer, _ origin: CGPoint) {
+      let o = CGPoint(x: origin.x + l.frame.origin.x, y: origin.y + l.frame.origin.y)
+      if let c = l.contents, CFGetTypeID(c as CFTypeRef) == IOSurfaceGetTypeID(),
+        l.frame.width > 0
+      {
+        let surface = c as! IOSurfaceRef
+        let scale = Double(IOSurfaceGetWidth(surface)) / Double(l.frame.width)
+        let px = Int((x - o.x) * scale), py = Int((y - o.y) * scale)
+        if px >= 0, py >= 0, px < IOSurfaceGetWidth(surface), py < IOSurfaceGetHeight(surface) {
+          out += [Double(IOSurfaceGetWidth(surface)), Double(IOSurfaceGetBytesPerElement(surface))]
+          out += read(surface, px, py)
+        }
+      }
+      for s in l.sublayers ?? [] { walk(s, o) }
+    }
+    walk(root, .zero)
+    return out
+  }
+
+  private func read(_ surface: IOSurfaceRef, _ px: Int, _ py: Int) -> [Double] {
+    IOSurfaceLock(surface, .readOnly, nil)
+    defer { IOSurfaceUnlock(surface, .readOnly, nil) }
+    let row = IOSurfaceGetBaseAddress(surface) + py * IOSurfaceGetBytesPerRow(surface)
+    if IOSurfaceGetBytesPerElement(surface) == 8 {
+      let p = (row + px * 8).assumingMemoryBound(to: UInt16.self)
+      return (0..<4).map { halfValue(p[$0]) }
+    }
+    let p = (row + px * 4).assumingMemoryBound(to: UInt8.self)
+    // BGRA as macOS's 8-bit surfaces hold it.
+    return [p[2], p[1], p[0], p[3]].map { Double($0) / 255 }
+  }
+
   private func set(headroom: Double) -> Int {
     // The engine's call, on engines that have it (feature bit 65536).
     let sel = Selector(("setPrismarineHeadroom:"))
@@ -457,4 +502,13 @@ final class DisplayBridge {
     f(c, sel, CGFloat(headroom))
     return headroom > 0 ? 1 : 0
   }
+}
+
+/// The value of the half float bits [h]; Float16 is missing on x86_64.
+func halfValue(_ h: UInt16) -> Double {
+  let sign: Double = h & 0x8000 != 0 ? -1 : 1
+  let exp = Int((h >> 10) & 0x1f), mant = Double(h & 0x3ff)
+  if exp == 0 { return sign * mant / 1024 / 16384 }
+  if exp == 0x1f { return mant == 0 ? sign * .infinity : .nan }
+  return sign * (1 + mant / 1024) * pow(2, Double(exp - 15))
 }

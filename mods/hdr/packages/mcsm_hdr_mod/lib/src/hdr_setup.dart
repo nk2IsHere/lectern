@@ -1,18 +1,25 @@
-// The HDR setup screen in the layout of the brightness's calibration. Its
-// first page shows S2's logo at the candidate peak over a field at 0.9 of
-// it, and the slider moves the peak until the logo just disappears. Its
-// second page, on Windows and Linux, shows S2's key art beside a menu panel,
-// and the slider moves paper white.
-import 'dart:ui' show ColorSpace;
+// The HDR setup in three steps, in the layout of the brightness's
+// calibration. The peak step shows S2's logo at the candidate peak over a
+// field at the display's top, and the slider rises until the logo just
+// disappears. The paper white step shows S2's key art beside a menu panel
+// with a slider on Windows and Linux, and on macOS says that white follows
+// the system. The black step shows the logo near black on black, and the
+// slider moves the black level until the logo is barely visible. The patterns
+// of the first and last steps go through the window's surface as the
+// renderer's picture does.
+import 'dart:async';
+import 'dart:io' show Platform;
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import 'hdr_curve.dart';
 import 'hdr_display.dart';
+import 'hdr_pattern.dart';
 
-/// The setup screen of [display]. Left and right move the slider. Enter,
-/// Escape and Done keep the value shown.
+/// The setup of [display]. Left and right move the slider, Enter and Next go
+/// to the next step, Escape and Back to the step before, Done closes it.
 class HdrSetup extends StatefulWidget {
   const HdrSetup({super.key, required this.display, required this.options});
 
@@ -23,19 +30,67 @@ class HdrSetup extends StatefulWidget {
   State<HdrSetup> createState() => _HdrSetupState();
 }
 
+/// The texture of S2's gamma screen, whose logo is near black on black, and
+/// the band of it that the logo fills [LOCAL S2 ui_gamma_image.d3dtx].
+const _logo = 'ui_gamma_image';
+const _logoBand = Rect.fromLTRB(0, 0.36, 1, 0.64);
+
+/// The encoded value of the black step's logo before the black level.
+const _blackLogo = 3 / 255;
+
 class _HdrSetupState extends State<HdrSetup> {
   static const _step = 0.02;
 
-  /// The page shown: 0 the peak, 1 paper white.
+  /// The step shown: 0 the peak, 1 paper white, 2 the black level.
   int _page = 0;
+  PatternMask? _mask;
+  ui.Image? _picture;
+  (int, double, double)? _drawn;
+  final _patternKey = GlobalKey();
+  static final _probe = Platform.environment['MCSM_HDR_PROBE'] != null;
 
   HdrDisplay get _d => widget.display;
+  bool get _relative => HdrDisplay.relative;
+  bool get _hasSlider => _page != 1 || !_relative;
 
-  double get _value => _page == 0
-      ? (HdrDisplay.relative
-            ? (_d.peakSetting - 0.25) / 0.75
-            : (_d.peakSetting - 400) / 9600)
-      : (_d.paperWhite - 80) / 420;
+  double get _value => switch (_page) {
+    0 =>
+      _relative
+          ? (_d.peakSetting - 0.25) / 0.75
+          : (_d.peakSetting - 400) / 9600,
+    1 => (_d.paperWhite - 80) / 420,
+    _ => (_d.black + 1) / 2,
+  };
+
+  /// The pattern's logo and field as encoded values.
+  (double, double) get _levels {
+    if (_page == 2) {
+      return (blackLevel(_blackLogo, _d.black), blackLevel(0, _d.black));
+    }
+    final top = _relative ? _d.potential : 10000 / _d.paperWhite;
+    final peak = _relative
+        ? 1 + (_d.potential - 1) * _d.peakSetting
+        : _d.peakSetting / _d.paperWhite;
+    return (srgbEncode(peak), srgbEncode(top));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_mask == null) {
+      UiTheme.of(context).assets.loadImage(_logo).then((i) async {
+        if (i == null) return;
+        final m = await PatternMask.of(i, _logoBand);
+        if (mounted) setState(() => _mask = m);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _picture?.dispose();
+    super.dispose();
+  }
 
   void _set(double v) {
     final c = ((v / _step).round() * _step).clamp(0.0, 1.0);
@@ -51,100 +106,153 @@ class _HdrSetupState extends State<HdrSetup> {
       ).sounds.play(c > _value ? UiSound.sliderUp : UiSound.sliderDown);
     }
     final o = widget.options;
-    if (_page == 1) {
-      o.setPref(paperWhiteKey, '${(80 + c * 420).round()}');
-    } else if (HdrDisplay.relative) {
-      o.setPref(hdrPeakKey, '${(25 + c * 75).round()}');
-    } else {
-      o.setPref(hdrPeakKey, '${(400 + c * 9600).round()}');
+    switch (_page) {
+      case 0:
+        o.setPref(
+          hdrPeakKey,
+          _relative
+              ? '${(25 + c * 75).round()}'
+              : '${(400 + c * 9600).round()}',
+        );
+      case 1:
+        o.setPref(paperWhiteKey, '${(80 + c * 420).round()}');
+      default:
+        final b = ((c * 2 - 1) * 100).round();
+        o.setPref(blackKey, b == 0 ? null : '$b');
     }
     setState(() {});
   }
 
-  void _done() {
-    if (_page == 0 && !HdrDisplay.relative) {
-      setState(() => _page = 1);
+  void _next() {
+    if (_page == 2) {
+      widget.options.back();
       return;
     }
-    widget.options.back();
+    setState(() => _page++);
   }
 
-  /// The candidate peak as a linear value over paper white.
-  double get _peakLinear => HdrDisplay.relative
-      ? 1 + (_d.potential - 1) * _d.peakSetting
-      : _d.peakSetting / _d.paperWhite;
+  void _back() {
+    if (_page == 0) {
+      widget.options.back();
+      return;
+    }
+    setState(() => _page--);
+  }
+
+  /// The pattern of the step shown, made again when its levels change.
+  ui.Image? _pattern() {
+    final m = _mask;
+    if (m == null || _page == 1) return null;
+    final (logo, field) = _levels;
+    final key = (_page, logo, field);
+    if (_drawn != key) {
+      _drawn = key;
+      _picture?.dispose();
+      _picture = m.picture(logo, field);
+      if (_probe) _probeLater(m, logo, field);
+    }
+    return _picture;
+  }
+
+  /// Logs the window surface's values at the logo and the field once the
+  /// pattern is on screen (MCSM_HDR_PROBE).
+  void _probeLater(PatternMask m, double logo, double field) {
+    final page = _page, value = _value;
+    Timer(const Duration(milliseconds: 400), () async {
+      final box = _patternKey.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) return;
+      final (inLogo, inField) = m.probes();
+      Offset at(Offset share) => box.localToGlobal(
+        Offset(share.dx * box.size.width, share.dy * box.size.height),
+      );
+      final s = await _d.samples([at(inLogo), at(inField)]);
+      String f(List<double> v) => v.map((x) => x.toStringAsFixed(4)).join(' ');
+      debugPrint(
+        'hdr probe: step $page slider ${value.toStringAsFixed(2)} '
+        'drawn logo ${logo.toStringAsFixed(4)} field ${field.toStringAsFixed(4)}; '
+        'surface logo ${s.isEmpty ? '-' : f(s[0])} '
+        'field ${s.length < 2 ? '-' : f(s[1])}',
+      );
+    });
+  }
+
+  String get _text => switch (_page) {
+    0 => 'Raise the slider until the logo just disappears into the field.',
+    1 when _relative =>
+      'On this Mac, white follows the display\'s brightness in System '
+          'Settings.',
+    1 =>
+      'Set the slider so the white of the menu looks like the white of other '
+          'windows, bright but not glaring.',
+    _ => 'Lower the slider until the logo is barely visible.',
+  };
 
   @override
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
-    final peakPage = _page == 0;
+    final picture = _pattern();
     return UiInputScope(
-      onBack: widget.options.back,
+      onBack: _back,
       child: Stack(
         children: [
           const Positioned.fill(child: ColoredBox(color: Color(0xFF000000))),
-          if (peakPage)
-            Positioned(
-              left: 460 * px,
-              top: 280 * px,
-              width: 1000 * px,
-              height: 280 * px,
-              child: _PeakField(peak: _peakLinear),
-            )
-          else
+          if (_page == 1)
             Positioned(
               left: 260 * px,
               top: 180 * px,
               width: 1400 * px,
               height: 520 * px,
               child: const _PaperWhiteExample(),
+            )
+          else
+            Positioned(
+              left: 460 * px,
+              top: 280 * px,
+              width: 1000 * px,
+              height: 280 * px,
+              child: PatternView(key: _patternKey, image: picture),
             ),
-          UiAt(
-            left: 0,
-            right: 0,
-            top: 760,
-            child: Center(
-              child: Actions(
-                actions: {
-                  UiAdjustIntent: CallbackAction<UiAdjustIntent>(
-                    onInvoke: (i) {
-                      _set(_value + i.step * _step);
-                      return null;
-                    },
-                  ),
-                  ActivateIntent: CallbackAction<ActivateIntent>(
-                    onInvoke: (_) {
-                      UiTheme.of(context).sounds.play(UiSound.press);
-                      _done();
-                      return null;
-                    },
-                  ),
-                },
-                child: Focus(
-                  autofocus: true,
-                  child: UiSliderBar(
-                    value: _value,
-                    selected: true,
-                    width: 540,
-                    onSet: _set,
+          if (_hasSlider)
+            UiAt(
+              left: 0,
+              right: 0,
+              top: 760,
+              child: Center(
+                child: Actions(
+                  actions: {
+                    UiAdjustIntent: CallbackAction<UiAdjustIntent>(
+                      onInvoke: (i) {
+                        _set(_value + i.step * _step);
+                        return null;
+                      },
+                    ),
+                    ActivateIntent: CallbackAction<ActivateIntent>(
+                      onInvoke: (_) {
+                        UiTheme.of(context).sounds.play(UiSound.press);
+                        _next();
+                        return null;
+                      },
+                    ),
+                  },
+                  child: Focus(
+                    key: ValueKey(_page),
+                    autofocus: true,
+                    child: UiSliderBar(
+                      value: _value,
+                      selected: true,
+                      width: 540,
+                      onSet: _set,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
           UiAt(
             left: 0,
             right: 0,
             top: 830,
             child: Center(
-              child: UiText(
-                peakPage
-                    ? 'Adjust the slider so the logo just disappears.'
-                    : 'Adjust the slider so the white of the menu looks '
-                          'like the white of other windows.',
-                style: UiStyles.rowLabel,
-                width: 1200,
-              ),
+              child: UiText(_text, style: UiStyles.rowLabel, width: 1200),
             ),
           ),
           UiAt(
@@ -152,14 +260,17 @@ class _HdrSetupState extends State<HdrSetup> {
             right: 0,
             top: 940,
             child: Center(
-              child: UiControl(
-                onPressed: _done,
-                stateBuilder: (context, selected, pressed) => UiStoneButton(
-                  label: peakPage && !HdrDisplay.relative ? 'Next' : 'Done',
-                  hover: selected,
-                  pressed: pressed,
-                  height: UiMetrics.button,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _Button(label: 'Back', onPressed: _back),
+                  SizedBox(width: 40 * px),
+                  _Button(
+                    label: _page == 2 ? 'Done' : 'Next',
+                    onPressed: _next,
+                    autofocus: !_hasSlider,
+                  ),
+                ],
               ),
             ),
           ),
@@ -169,51 +280,32 @@ class _HdrSetupState extends State<HdrSetup> {
   }
 }
 
-/// Returns the colour of the linear value [v] over paper white in extended
-/// sRGB, the space of the window's surfaces while HDR is on.
-Color extendedGrey(double v) {
-  final e = srgbEncode(v);
-  return Color.from(
-    alpha: 1,
-    red: e,
-    green: e,
-    blue: e,
-    colorSpace: ColorSpace.extendedSRGB,
-  );
-}
+class _Button extends StatelessWidget {
+  const _Button({
+    required this.label,
+    required this.onPressed,
+    this.autofocus = false,
+  });
 
-/// S2's logo of its gamma screen at [peak] over a field at 0.9 of it. The
-/// logo's dark texels become its mask.
-class _PeakField extends StatelessWidget {
-  const _PeakField({required this.peak});
-
-  final double peak;
+  final String label;
+  final VoidCallback onPressed;
+  final bool autofocus;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: extendedGrey(peak * 0.9),
-    child: ColorFiltered(
-      colorFilter: ColorFilter.mode(extendedGrey(peak), BlendMode.srcIn),
-      child: const ColorFiltered(
-        // The logo is near black (5, 7, 5) on black: its green, scaled up,
-        // becomes the alpha of the mask [LOCAL S2 ui_gamma_image.d3dtx].
-        colorFilter: ColorFilter.matrix([
-          0, 0, 0, 0, 0, //
-          0, 0, 0, 0, 0,
-          0, 0, 0, 0, 0,
-          0, 40, 0, 0, 0,
-        ]),
-        child: UiImage(
-          'ui_gamma_image',
-          region: Rect.fromLTRB(0, 0.36, 1, 0.64),
-          fallback: Color(0x00000000),
-        ),
-      ),
+  Widget build(BuildContext context) => UiControl(
+    onPressed: onPressed,
+    autofocus: autofocus,
+    stateBuilder: (context, selected, pressed) => UiStoneButton(
+      label: label,
+      hover: selected,
+      pressed: pressed,
+      height: UiMetrics.button,
     ),
   );
 }
 
-/// S2's key art beside a panel of the menus, in the SDR range.
+/// S2's key art beside a panel of the menus with its greys and white text,
+/// in the range up to paper white.
 class _PaperWhiteExample extends StatelessWidget {
   const _PaperWhiteExample();
 
@@ -229,8 +321,23 @@ class _PaperWhiteExample extends StatelessWidget {
         flex: 2,
         child: ColoredBox(
           color: const Color(0xE0101010),
-          child: Center(
-            child: UiText('Paper White', style: UiStyles.rowLabel, width: 500),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              UiText('Paper White', style: UiStyles.rowLabel, width: 500),
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final g in const [0x40, 0x80, 0xC0, 0xFF])
+                    Container(
+                      width: 60,
+                      height: 60,
+                      color: Color.fromARGB(255, g, g, g),
+                    ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
