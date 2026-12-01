@@ -539,7 +539,7 @@ class GameMenuState extends State<GameMenu> {
           // A page that covers it hides it once that page has faded in.
           if (widget.backdrop case final live?)
             Positioned.fill(
-              key: const ValueKey('live'),
+              key: const ValueKey('menu-live'),
               child: Visibility(
                 visible: !_artCovered,
                 maintainState: true,
@@ -548,7 +548,7 @@ class GameMenuState extends State<GameMenu> {
             ),
           if (!_artCovered)
             Positioned.fill(
-              key: const ValueKey('still'),
+              key: const ValueKey('menu-still'),
               child: AnimatedOpacity(
                 opacity: widget.backdropShown ? 0 : 1,
                 duration: const Duration(milliseconds: 600),
@@ -559,7 +559,7 @@ class GameMenuState extends State<GameMenu> {
           // The layers carry keys: the still art goes once covered, and the
           // pages' layer keeps its state.
           Positioned.fill(
-            key: const ValueKey('dim'),
+            key: const ValueKey('menu-dim'),
             child: IgnorePointer(
               child: AnimatedOpacity(
                 opacity: keyArtShown && !page.side ? 1 : 0,
@@ -571,7 +571,7 @@ class GameMenuState extends State<GameMenu> {
           // A new page fades in with a short slide while the old one fades
           // out.
           Positioned.fill(
-            key: const ValueKey('pages'),
+            key: const ValueKey('menu-pages'),
             child: AnimatedSwitcher(
               duration: _pageFade,
               switchInCurve: Curves.easeOut,
@@ -615,10 +615,10 @@ class GameMenuState extends State<GameMenu> {
           // Over the page's list, which takes no room of it; it takes no
           // pointer.
           if (page.body case final body?)
-            Positioned.fill(key: const ValueKey('body'), child: body),
+            Positioned.fill(key: const ValueKey('menu-body'), child: body),
           if (popup case final p?)
             Positioned.fill(
-              key: const ValueKey('popup'),
+              key: const ValueKey('menu-popup'),
               child: FocusScope(
                 key: ObjectKey(p),
                 autofocus: true,
