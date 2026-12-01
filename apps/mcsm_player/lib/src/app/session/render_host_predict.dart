@@ -5,8 +5,19 @@
 part of 'render_host.dart';
 
 extension _Predict on RenderHost {
-  /// Two slots with memory to spare, else one.
-  int get _slots => _room.deep ? 2 : 1;
+  /// Two slots once memory has been to spare for [RenderHost._roomSettledMs],
+  /// else one. A machine whose readings flip between room and short each
+  /// second (the Mac in swap) keeps one slot.
+  int get _slots {
+    if (!_room.deep) {
+      _roomFor
+        ..stop()
+        ..reset();
+      return 1;
+    }
+    if (!_roomFor.isRunning) _roomFor.start();
+    return _roomFor.elapsedMilliseconds >= RenderHost._roomSettledMs ? 2 : 1;
+  }
 
   /// The seconds of game time ahead within which a scheduled scene is
   /// predicted: 60 with memory to spare, 15 when short, none when the OS

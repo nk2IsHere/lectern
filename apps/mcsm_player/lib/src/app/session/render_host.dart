@@ -770,6 +770,11 @@ class RenderHost {
   late final _room = MemoryRoom(read: () => _memory = readMemory());
   MemoryReadings? _memory;
 
+  /// Since the memory readings first found room, and how long they must
+  /// before a second slot opens.
+  final _roomFor = Stopwatch();
+  static const _roomSettledMs = 10000;
+
   /// Scenes whose listing ahead of their open began (a [Prediction] taken)
   /// and was not given back: the build isolate's warm-up at the switch
   /// goes on past what it listed (lower-case).
