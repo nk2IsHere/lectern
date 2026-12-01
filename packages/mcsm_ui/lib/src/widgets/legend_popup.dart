@@ -129,8 +129,10 @@ class UiPopupButton {
 /// header, message and up to two buttons. The first button is 0.85 units
 /// under the view's centre and the second one a unit lower. The window
 /// grows up from the buttons to hold the header and the message. [onBack]
-/// closes it like the game's cancel.
-class UiPopup extends StatelessWidget {
+/// closes it like the game's cancel. The first button has the focus. It
+/// plays S2's popup sounds when it shows and when it goes
+/// [SRC UI_PopupWindow.lua "Widget - Sound Show"].
+class UiPopup extends StatefulWidget {
   const UiPopup({
     super.key,
     required this.header,
@@ -143,21 +145,42 @@ class UiPopup extends StatelessWidget {
   final List<UiPopupButton> buttons;
   final VoidCallback? onBack;
 
-  static const _text = Color.fromRGBO(93, 93, 93, 1);
+  @override
+  State<UiPopup> createState() => _UiPopupState();
+}
+
+class _UiPopupState extends State<UiPopup> {
+  UiSounds? _sounds;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_sounds == null) {
+      _sounds = UiTheme.of(context).sounds;
+      _sounds!.play(UiSound.popupShow);
+    }
+  }
+
+  @override
+  void dispose() {
+    _sounds?.play(UiSound.popupHide);
+    super.dispose();
+  }
 
   /// The window's padding at its top and bottom, the space between the
   /// header and the message and the space between the message and the
   /// buttons, in units, as the popups in play have them.
   static const _pad = 0.45, _headerGap = 0.15, _step = 0.4;
+  static const _text = Color.fromRGBO(93, 93, 93, 1);
 
   @override
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
     final w = UiSkin.popupWindowSize.width * px;
     final button = UiPopupButtonLook.size * px;
-    final shown = buttons.take(2).toList();
+    final shown = widget.buttons.take(2).toList();
     return UiInputScope(
-      onBack: onBack,
+      onBack: widget.onBack,
       child: LayoutBuilder(
         builder: (context, box) {
           final mid = box.biggest.center(Offset.zero);
@@ -186,9 +209,9 @@ class UiPopup extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (header.isNotEmpty) ...[
+                        if (widget.header.isNotEmpty) ...[
                           UiText(
-                            header,
+                            widget.header,
                             style: const UiTextStyle(
                               font: 'GameplayDisplayMedium',
                               color: _text,
@@ -198,9 +221,9 @@ class UiPopup extends StatelessWidget {
                           ),
                           SizedBox(height: _headerGap * uiUnit * px),
                         ],
-                        if (message.isNotEmpty)
+                        if (widget.message.isNotEmpty)
                           UiText(
-                            message,
+                            widget.message,
                             style: const UiTextStyle(
                               font: 'GameplayBodySmall',
                               color: _text,

@@ -13,11 +13,11 @@ import 'package:flutter/widgets.dart';
 import '../theme/ui_focus.dart';
 import '../theme/ui_scroll.dart';
 import '../theme/ui_sounds.dart';
-import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 import 'settings_bars.dart';
 import 'settings_controls.dart' show UiMetrics;
 import 'settings_data.dart';
+import 'settings_panel.dart';
 import 'settings_rows.dart';
 
 /// The places of the settings screen in reference pixels from the view's
@@ -156,6 +156,21 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
           (_) => _reveal(i, UiScale.of(context)),
         );
       }
+    }
+    if (!widget.page.external &&
+        widget.page.tab == _lastTab &&
+        _focus != null &&
+        !(_tab?.rows.any((r) => r.id == _focus) ?? true)) {
+      // The focused row went, such as a deleted save. The row now at its
+      // place takes the focus.
+      final at = old.page.shown?.rows.indexWhere((r) => r.id == _focus) ?? -1;
+      final rows = _tab?.rows ?? const <UiSetting>[];
+      final next = [
+        ...rows.skip(math.max(0, at)),
+        ...rows.take(math.max(0, at)).toList().reversed,
+      ].where((r) => r.enabled).firstOrNull;
+      _focus = next?.id ?? rows.firstOrNull?.id;
+      _focusLater();
     }
     if (widget.page.tab != _lastTab ||
         (widget.page.external && old.page.shown?.id != widget.page.shown?.id)) {
@@ -306,6 +321,18 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
     return KeyEventResult.ignored;
   }
 
+  /// Runs the second action [index] of [row], or answers a row without it
+  /// with the locked sound.
+  void _rowAction(UiSetting? row, int index) {
+    final sounds = UiTheme.of(context).sounds;
+    if (row case UiSettingButton(:final actions) when index < actions.length) {
+      sounds.play(UiSound.press);
+      actions[index].onPressed();
+      return;
+    }
+    sounds.play(UiSound.locked);
+  }
+
   void _back() {
     if (_capture != null) return _cancelCapture();
     if (_open != null) {
@@ -362,6 +389,12 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
             UiTabIntent: CallbackAction<UiTabIntent>(
               onInvoke: (i) {
                 _step(i.step);
+                return null;
+              },
+            ),
+            UiRowActionIntent: CallbackAction<UiRowActionIntent>(
+              onInvoke: (i) {
+                _rowAction(focused, i.index);
                 return null;
               },
             ),
@@ -524,6 +557,7 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                       key: const ValueKey('panel'),
                       capturing: capture != null && capture.row == focused?.id,
                       note: _note?.row == focused?.id ? _note?.result : null,
+                      padGlyphs: page.padGlyphs,
                     ),
                   ),
                 ),
@@ -684,164 +718,4 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
       ),
     ),
   ];
-}
-
-/// The panel beside the list for the focused [setting]: its label, its
-/// example, its description and the reason a disabled row takes no
-/// change. A new setting's content fades in.
-class UiSettingPanel extends StatelessWidget {
-  const UiSettingPanel(
-    this.setting, {
-    super.key,
-    this.capturing = false,
-    this.note,
-  });
-
-  final UiSetting? setting;
-
-  /// The setting waits for its new input.
-  final bool capturing;
-
-  /// The answer to the setting's last new input.
-  final UiBindResult? note;
-
-  @override
-  Widget build(BuildContext context) {
-    final px = UiScale.of(context);
-    final s = setting;
-    const pad = 36.0;
-    final w = UiSettingsLayout.panelWidthIn(UiScale.widthOf(context));
-    return UiPanelBox(
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 140),
-        child: s == null
-            ? const SizedBox.expand()
-            : Padding(
-                key: ValueKey(s.id),
-                padding: EdgeInsets.all(pad * px),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    UiText(
-                      s.label,
-                      style: const UiTextStyle(
-                        font: 'GameplayDisplayMedium',
-                        shadowHeight: 4,
-                        shadowColor: Color(0xFF000000),
-                      ),
-                      align: UiAlign.left,
-                      width: w - 2 * pad,
-                      maxLines: 2,
-                    ),
-                    SizedBox(height: 20 * px),
-                    if (s.example case final e?) ...[
-                      SizedBox(
-                        width: (w - 2 * pad) * px,
-                        height: math.min(380, (w - 2 * pad) * 9 / 16) * px,
-                        child: UiInsetBox(child: Builder(builder: e)),
-                      ),
-                      SizedBox(height: 24 * px),
-                    ],
-                    if (s.description.isNotEmpty)
-                      Flexible(
-                        child: _PanelText(s.description, width: w - 2 * pad),
-                      ),
-                    if (s is UiSettingBinding) ...[
-                      SizedBox(height: 16 * px),
-                      UiText(
-                        capturing
-                            ? s.pad
-                                  ? 'Press the new button on the pad. '
-                                        'Escape cancels.'
-                                  : 'Press the new key or mouse button. '
-                                        'Escape cancels.'
-                            : note?.note ??
-                                  (s.pad
-                                      ? 'Press A or click a slot, then the '
-                                            'new button.'
-                                      : 'Press Enter or click a slot, then '
-                                            'the new key or mouse button. '
-                                            'Delete clears a slot.'),
-                        style: _description.copyWith(
-                          color: capturing || note != null
-                              ? const Color(0xFFFFD866)
-                              : const Color(0xFFAAAAAA),
-                        ),
-                        align: UiAlign.left,
-                        width: w - 2 * pad,
-                      ),
-                    ],
-                    if (s.disabled case final why?) ...[
-                      SizedBox(height: 16 * px),
-                      UiText(
-                        why,
-                        style: _description.copyWith(
-                          color: const Color(0xFFFFD866),
-                        ),
-                        align: UiAlign.left,
-                        width: w - 2 * pad,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-      ),
-    );
-  }
-
-  static const _description = UiTextStyle(
-    font: 'GameplayBodySmall',
-    color: Color(0xFFDDDDDD),
-    shadowHeight: 2,
-    shadowColor: Color(0xFF000000),
-  );
-}
-
-/// A description that scrolls with the wheel where it is longer
-/// than the panel, such as a licence.
-class _PanelText extends StatefulWidget {
-  const _PanelText(this.text, {required this.width});
-
-  final String text;
-  final double width;
-
-  @override
-  State<_PanelText> createState() => _PanelTextState();
-}
-
-class _PanelTextState extends State<_PanelText> {
-  late final _scroll = UiScrollController(
-    step: () => 3 * 30 * UiScale.of(context),
-  );
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final px = UiScale.of(context);
-    return Stack(
-      children: [
-        SingleChildScrollView(
-          controller: _scroll,
-          child: UiText(
-            widget.text,
-            style: UiSettingPanel._description,
-            align: UiAlign.left,
-            width: widget.width - 24,
-          ),
-        ),
-        Positioned(
-          right: 0,
-          top: 0,
-          bottom: 0,
-          width: UiSettingsLayout.scrollbarWidth * px,
-          child: UiScrollbar(_scroll),
-        ),
-      ],
-    );
-  }
 }

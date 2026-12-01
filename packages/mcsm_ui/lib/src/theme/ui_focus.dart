@@ -21,6 +21,13 @@ class UiBackIntent extends Intent {
   const UiBackIntent();
 }
 
+/// The focused row's second action [index], such as the deletion of a
+/// save, by Delete and Shift with Delete or a pad's Y and X.
+class UiRowActionIntent extends Intent {
+  const UiRowActionIntent(this.index);
+  final int index;
+}
+
 /// The previous (-1) or next (+1) tab, by Q and E, Page Up and Page Down or
 /// a pad's shoulder buttons.
 class UiTabIntent extends Intent {
@@ -56,6 +63,8 @@ const uiShortcuts = <ShortcutActivator, Intent>{
   SingleActivator(LogicalKeyboardKey.keyE): UiTabIntent(1),
   SingleActivator(LogicalKeyboardKey.pageUp): UiTabIntent(-1),
   SingleActivator(LogicalKeyboardKey.pageDown): UiTabIntent(1),
+  SingleActivator(LogicalKeyboardKey.delete): UiRowActionIntent(0),
+  SingleActivator(LogicalKeyboardKey.delete, shift: true): UiRowActionIntent(1),
 };
 
 /// A screen's input root with the kit's shortcuts. [onBack] runs on
@@ -130,6 +139,9 @@ class UiPadNavigator {
   });
 
   final Duration repeatDelay, repeatEvery;
+
+  /// The pad codes of X and Y in [UiPadButtons.raw].
+  static const padX = 2, padY = 3;
   UiPadButtons _last = const UiPadButtons();
 
   /// Takes the code of each button newly pressed in place of the screens'
@@ -182,6 +194,9 @@ class UiPadNavigator {
     if (b.back && !_last.back) _invoke(const UiBackIntent());
     if (b.tabLeft && !_last.tabLeft) _invoke(const UiTabIntent(-1));
     if (b.tabRight && !_last.tabRight) _invoke(const UiTabIntent(1));
+    final pressed = b.raw & ~_last.raw;
+    if (pressed & 1 << padY != 0) _invoke(const UiRowActionIntent(0));
+    if (pressed & 1 << padX != 0) _invoke(const UiRowActionIntent(1));
     _last = b;
   }
 

@@ -113,8 +113,20 @@ final class UiSettingCycle extends UiSetting {
   final ValueChanged<int> onStep;
 }
 
+/// A second action of a row, such as the deletion of a save, which the
+/// panel shows as a button under the row's description.
+@immutable
+final class UiRowAction {
+  const UiRowAction(this.label, this.onPressed);
+
+  final String label;
+  final VoidCallback onPressed;
+}
+
 /// A row that opens a page or a screen, drawn as a button with [action] as
-/// its text, or as a chevron pointing on when [action] is empty.
+/// its text, or as a chevron pointing on when [action] is empty. Delete or
+/// a pad's Y runs the first of its [actions], Shift and Delete or a pad's X
+/// the second.
 final class UiSettingButton extends UiSetting {
   const UiSettingButton(
     super.id,
@@ -122,6 +134,7 @@ final class UiSettingButton extends UiSetting {
     required this.action,
     required this.onPressed,
     this.plain = false,
+    this.actions = const [],
     super.description,
     super.disabled,
     super.example,
@@ -129,6 +142,7 @@ final class UiSettingButton extends UiSetting {
 
   final String action;
   final VoidCallback onPressed;
+  final List<UiRowAction> actions;
 
   /// The row is the button and [action] is its plain value, such as a
   /// save's date.
