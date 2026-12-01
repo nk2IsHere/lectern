@@ -15,12 +15,14 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_render/prismarine_render.dart';
 
+import '../brightness.dart' show brightnessExponent, brightnessOf;
 import 'build_isolate.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
 import 'prediction.dart';
 
 part 'render_host_ahead.dart';
+part 'render_host_output.dart';
 part 'render_host_warm.dart';
 part 'render_host_pictures.dart';
 
@@ -99,7 +101,7 @@ class RenderHost {
       remote,
       drawsCursor: kind.drawsCursor,
       everyFrame: kind.everyFrame,
-    );
+    ).._output.open(kind, prefs.given);
   }
 
   final GameView view;
@@ -120,9 +122,13 @@ class RenderHost {
   /// The run's own render settings anew (`--render-pref`'s keys, changed by
   /// the F1 panel), over the game's prefs from the next frame built.
   void setPrefs(Map<String, String> prefs) {
-    _remote?.setPrefs(prefs);
-    _maker?.prefs = RenderPrefs.fromPrefs(prefs);
+    final p = _output.prefsOf(prefs);
+    _remote?.setPrefs(p);
+    _maker?.prefs = RenderPrefs.fromPrefs(p);
   }
+
+  /// The last pass of a registered FrameOutput.
+  late final _output = _Output(this);
 
   /// Frames asked for and not yet done on the GPU (a build isolate's from
   /// the request on).
@@ -584,15 +590,11 @@ class RenderHost {
     }
     final asked = _trace ? Timeline.now : 0;
     final first = _readyFirst(plan);
-    return (first == null
-            ? runner.run(plan, present: TargetNames.backbuffer)
-            : first.then(
-                (_) => runner.run(plan, present: TargetNames.backbuffer),
-              ))
+    return (first == null ? _runPlan(plan) : first.then((_) => _runPlan(plan)))
         .then(
           (_) {},
           onError: (Object e, StackTrace st) {
-            _once('frame failed on the GPU: $e${_usersOf(plan, e)}\n$st');
+            _once('frame failed on the GPU: $e${_users(plan, e)}\n$st');
           },
         )
         .whenComplete(() {
@@ -932,21 +934,6 @@ class RenderHost {
     return runner.presented?.asImage();
   }
 
-  /// The passes and draws of [plan] that use the program that the error [e]
-  /// finds missing, for the log line of a failed frame.
-  // alloc-cold: a failed frame only
-  static String _usersOf(FramePlan plan, Object e) {
-    final id = RegExp(r'shader (\S+) is not bundled').firstMatch('$e')?[1];
-    if (id == null) return '';
-    final users = <String>{
-      for (final p in plan.passes)
-        if (p is RenderPassPlan)
-          for (final d in p.allDraws)
-            if (d.vertex == id || d.pixel == id) '${p.name}: ${d.label}',
-    };
-    return users.isEmpty ? '' : '; drawn by ${users.take(12).join(', ')}';
-  }
-
   void _once(String m) {
     if (_warned.add(m)) _log(m);
   }
@@ -994,6 +981,7 @@ class RenderHost {
   /// Ends the build isolate, if any (the session closes).
   void close() {
     _closed = true;
+    _output.close();
     _remote?.close();
   }
 }

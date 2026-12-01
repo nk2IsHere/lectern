@@ -66,6 +66,8 @@ bool FlutterWindow::OnCreate() {
         result->Success();
       });
 
+  display_bridge_ = std::make_unique<DisplayBridge>(flutter_controller_.get());
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
@@ -80,6 +82,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
   cursor_channel_ = nullptr;
+  display_bridge_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

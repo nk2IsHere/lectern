@@ -28,6 +28,7 @@ import 'package:mcsm_game/mcsm_game.dart'
         PadOp,
         PostOp,
         WindowOp;
+import 'package:mcsm_look_scene/mcsm_look_scene.dart' show FrameOutputs;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
 import 'package:mcsm_ui/mcsm_ui.dart'

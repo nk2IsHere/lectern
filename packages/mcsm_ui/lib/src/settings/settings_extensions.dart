@@ -1,0 +1,69 @@
+// The extension point of the player's settings. A build-time mod registers a
+// UiSettingsExtension, which adds rows to the settings' tabs and pages of its
+// own to the main menu, and receives the player's options as they change.
+import 'package:flutter/widgets.dart';
+
+import 'settings_data.dart';
+
+/// The player's own options as a mod's rows and pages read and set them.
+abstract class UiOptions {
+  /// The player's render options, such as `Player - Brightness`.
+  Map<String, String> get prefs;
+
+  /// Sets the option [key] to [value], or removes it for null.
+  void setPref(String key, String? value);
+
+  /// Opens the menu's page [page], which [UiSettingsExtension.page] builds.
+  void open(String page);
+
+  /// Closes the page shown.
+  void back();
+}
+
+/// A build-time mod's part of the player's settings.
+abstract class UiSettingsExtension {
+  /// Returns the rows that the mod adds at the end of the tab [tab], such as
+  /// `display`.
+  List<UiSetting> rows(String tab, UiOptions options) => const [];
+
+  /// Returns the page [page] of the mod, or null for a page it does not own.
+  Widget? page(String page, UiOptions options) => null;
+
+  /// Takes the player's render options at the start of the player and after
+  /// each change.
+  void optionsChanged(Map<String, String> prefs) {}
+}
+
+/// The settings extensions registered in this isolate, in their order of
+/// registration.
+abstract final class UiSettingsExtensions {
+  static final _all = <UiSettingsExtension>[];
+
+  /// Registers [e] once in this isolate.
+  static void register(UiSettingsExtension e) {
+    if (!_all.contains(e)) _all.add(e);
+  }
+
+  /// Returns the rows of every extension for the tab [tab].
+  static List<UiSetting> rowsOf(String tab, UiOptions options) => [
+    for (final e in _all) ...e.rows(tab, options),
+  ];
+
+  /// Returns the page [page] of the extension that owns it, or null.
+  static Widget? pageOf(String page, UiOptions options) {
+    for (final e in _all) {
+      if (e.page(page, options) case final w?) return w;
+    }
+    return null;
+  }
+
+  /// Gives every extension the player's render options [prefs].
+  static void optionsChanged(Map<String, String> prefs) {
+    for (final e in _all) {
+      e.optionsChanged(prefs);
+    }
+  }
+
+  /// Removes every extension, for a test that runs without them.
+  static void clear() => _all.clear();
+}

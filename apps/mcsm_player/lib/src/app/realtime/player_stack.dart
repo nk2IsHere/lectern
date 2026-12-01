@@ -19,9 +19,12 @@ extension _PlayerStack on _PlayerAppState {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    // The player's brightness over the 3D picture alone.
+                    // The player's brightness over the 3D picture alone. A
+                    // registered output applies it in its own pass.
                     UiBrightness(
-                      value: brightnessOf(s.renderPrefs),
+                      value: FrameOutputs.active
+                          ? 0.5
+                          : brightnessOf(s.renderPrefs),
                       child: CustomPaint(
                         painter: _ScenePainter(
                           paintFrame: s.renderer!.paint,

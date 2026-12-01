@@ -163,6 +163,7 @@ class MainFlutterWindow: NSWindow {
       }
       result(window.isKeyWindow)
     }
+    displayBridge = DisplayBridge(window: self, controller: flutterViewController)
     let center = NotificationCenter.default
     if !unattended {
       MouseLook.install(window: self, view: flutterViewController.view, hider: hider)
@@ -229,6 +230,9 @@ class MainFlutterWindow: NSWindow {
 
   /// The OS cursor's hiding over the game area ("mcsm/cursor" setHidden).
   let cursorHider = CursorHider()
+
+  /// The display's dynamic range for the build-time mods ("mcsm/display").
+  private var displayBridge: DisplayBridge?
 
   /// Unattended runs never become the key window (no keyboard focus).
   private var background = false
@@ -376,5 +380,81 @@ func warpPoint(view: NSView, window: NSWindow, x: Double, y: Double) -> CGPoint 
     CGAssociateMouseAndMouseCursorPosition(1)
     held = false
     hider?.held = false
+  }
+}
+
+/// The channel "mcsm/display" with the dynamic range of the window's display
+/// for the build-time mods and the switch of the view's surfaces.
+///
+/// `range` answers `supported`, `potential` and `current`, the display's
+/// potential and current headroom over SDR white from NSScreen's EDR values.
+/// `setRange` with `hdr` and `headroom` gives the view's surfaces that
+/// headroom through the engine's `setPrismarineHeadroom:`, or 0 for SDR, and
+/// answers 1 for HDR surfaces and 0 for SDR ones. Once a second, and when
+/// the window moves to another display, `changed` sends the range again when
+/// a value moved by more than 2 %.
+final class DisplayBridge {
+  init(window: NSWindow, controller: FlutterViewController) {
+    self.window = window
+    self.controller = controller
+    channel = FlutterMethodChannel(
+      name: "mcsm/display", binaryMessenger: controller.engine.binaryMessenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else {
+        result(nil)
+        return
+      }
+      switch call.method {
+      case "range":
+        result(self.range())
+      case "setRange":
+        let a = call.arguments as? [String: Any] ?? [:]
+        let hdr = a["hdr"] as? Bool ?? false
+        result(self.set(headroom: hdr ? (a["headroom"] as? Double ?? 0) : 0))
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    NotificationCenter.default.addObserver(
+      forName: NSWindow.didChangeScreenNotification, object: window, queue: .main
+    ) { [weak self] _ in self?.send(force: true) }
+    timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+      self?.send(force: false)
+    }
+  }
+
+  private weak var window: NSWindow?
+  private weak var controller: FlutterViewController?
+  private let channel: FlutterMethodChannel
+  private var timer: Timer?
+  private var sent: (Double, Double) = (1, 1)
+
+  private func range() -> [String: Any] {
+    let screen = window?.screen ?? NSScreen.main
+    let potential = Double(screen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1)
+    let current = Double(screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1)
+    sent = (potential, current)
+    return ["supported": potential > 1, "potential": potential, "current": current]
+  }
+
+  private func send(force: Bool) {
+    let was = sent
+    let now = range()
+    let moved = { (a: Double, b: Double) in abs(a - b) > 0.02 * max(a, b) }
+    if force || moved(was.0, sent.0) || moved(was.1, sent.1) {
+      channel.invokeMethod("changed", arguments: now)
+    } else {
+      sent = was
+    }
+  }
+
+  private func set(headroom: Double) -> Int {
+    // The engine's call, on engines that have it (feature bit 65536).
+    let sel = Selector(("setPrismarineHeadroom:"))
+    guard let c = controller, c.responds(to: sel) else { return 0 }
+    typealias SetHeadroom = @convention(c) (AnyObject, Selector, CGFloat) -> Void
+    let f = unsafeBitCast(c.method(for: sel), to: SetHeadroom.self)
+    f(c, sel, CGFloat(headroom))
+    return headroom > 0 ? 1 : 0
   }
 }

@@ -8,6 +8,7 @@
 
 #include <memory>
 
+#include "display_bridge.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -34,6 +35,9 @@ class FlutterWindow : public Win32Window {
   // "mcsm/cursor" (warp): the game's pointer warps.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       cursor_channel_;
+
+  // "mcsm/display": the display's dynamic range for the build-time mods.
+  std::unique_ptr<DisplayBridge> display_bridge_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

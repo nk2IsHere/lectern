@@ -14,7 +14,13 @@ import 'package:mcsm_game/mcsm_game.dart'
     show DebugMenuEntry, FlagOp, InputReplay;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart'
-    show UiKit, UiLoadingScreen, UiPadButtons, UiPadNavigator, UiTheme;
+    show
+        UiKit,
+        UiLoadingScreen,
+        UiPadButtons,
+        UiPadNavigator,
+        UiSettingsExtensions,
+        UiTheme;
 import 'package:prismarine_pad/prismarine_pad.dart'
     show HostPads, PadButton, PadDevice;
 
@@ -452,6 +458,7 @@ class _PlayerHostState extends State<PlayerHost> {
     if (!a.renderPrefsGiven && a.plainStart) {
       a.renderPrefs = _settings.renderPrefs;
     }
+    UiSettingsExtensions.optionsChanged(a.renderPrefs);
     if (a.profile case final dir?) debug.profiler = openProfiler(dir);
     SchedulerBinding.instance.addTimingsCallback(_menuTimings);
     // The launcher and the menu list the pads. They rebuild only when the
@@ -607,6 +614,7 @@ class _PlayerHostState extends State<PlayerHost> {
     }
     widget.args.renderPrefs = p;
     _settings.renderPrefs = p;
+    UiSettingsExtensions.optionsChanged(p);
     _backdrop.setRenderPrefs(p);
   });
 

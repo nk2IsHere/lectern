@@ -29,7 +29,7 @@ import 'menu_pages.dart';
 import 'menu_service.dart';
 import 'playthrough.dart' show nextFreeSlot;
 import 'save_preview_render.dart' show SavePreviewRenderer;
-import 'settings_tabs.dart' show brightnessPage;
+import 'settings_tabs.dart' show MenuOptions, brightnessPage;
 
 part 'menu_pointer_presses.dart';
 part 'menu_presses.dart';
@@ -455,6 +455,10 @@ class GameMenuState extends State<GameMenu> {
   Widget build(BuildContext context) {
     _syncVolumes(context);
     if (pages.last == brightnessPage) return _brightness();
+    if (UiSettingsExtensions.pageOf(pages.last, MenuOptions(this))
+        case final page?) {
+      return page;
+    }
     final shown = pages.last;
     final page = buildMenuPage(this, shown);
     final keyArtShown = page.side

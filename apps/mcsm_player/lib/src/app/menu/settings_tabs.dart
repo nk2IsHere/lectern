@@ -151,6 +151,7 @@ UiSettingsTab _display(GameMenuState m) {
       example: (_) => _SubtitleExample(_sizes[sizeIndex]),
     ),
     ...brightnessRows(m),
+    ...UiSettingsExtensions.rowsOf('display', MenuOptions(m)),
   ]);
 }
 
@@ -308,6 +309,27 @@ List<UiSetting> brightnessRows(GameMenuState m) {
 
 /// The calibration screen's page of the main menu.
 const brightnessPage = 'settings:brightness';
+
+/// The player's options as the settings extensions' rows and pages read and
+/// set them.
+class MenuOptions implements UiOptions {
+  MenuOptions(this._m);
+
+  final GameMenuState _m;
+
+  @override
+  Map<String, String> get prefs => _m.widget.options.renderPrefs;
+
+  @override
+  void setPref(String key, String? value) =>
+      _m.widget.options.onRenderPref(key, value);
+
+  @override
+  void open(String page) => _m.open(page);
+
+  @override
+  void back() => _m.back();
+}
 
 /// The remapping rows of the Controls tab. Reset to Defaults comes first,
 /// then each action of the keyboard and mouse with its two inputs and each

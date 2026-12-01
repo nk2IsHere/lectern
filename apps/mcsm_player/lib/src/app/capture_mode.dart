@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:mcsm_game/mcsm_game.dart' show WindowOp;
+import 'package:mcsm_look_scene/mcsm_look_scene.dart' show FrameOutputs;
 import 'package:mcsm_ui/mcsm_ui.dart' show UiMotion;
 
 import 'capture_ui.dart';
@@ -16,6 +17,9 @@ Future<void> runCapture(
   PlayerArgs a, {
   required void Function(String) log,
 }) async {
+  // A registered output draws captures only when the run asks for its own
+  // pictures.
+  FrameOutputs.offscreen = true;
   final s = await Session.open(a, log: log, startAt: a.startAt);
   // The capture's size is the game's device (the window, WindowOp); the
   // screen inside it follows the game's aspect (screenRect).
@@ -82,11 +86,14 @@ Future<void> runCapture(
       // The screens over the picture show its frame's UI model, as in real
       // time (RenderHost.paint).
       s.view.showFrame(s.renderer!.doneFrame);
+      final path = '${out.path}/frame_${t.toStringAsFixed(2)}.png';
+      if (shot != null && FrameOutputs.active) {
+        await FrameOutputs.output!.captured(shot, path);
+      }
       final image = await frames.compose(shot, screen());
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
-      final f = File('${out.path}/frame_${t.toStringAsFixed(2)}.png')
-        ..writeAsBytesSync(png!.buffer.asUint8List());
+      final f = File(path)..writeAsBytesSync(png!.buffer.asUint8List());
       log('frame ${f.path} (camera ${s.runtime.camera.current?.agent})');
     },
   );

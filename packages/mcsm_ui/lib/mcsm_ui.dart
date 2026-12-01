@@ -19,6 +19,7 @@ export 'src/settings/settings_bars.dart';
 export 'src/settings/settings_binding.dart';
 export 'src/settings/settings_controls.dart';
 export 'src/settings/settings_data.dart';
+export 'src/settings/settings_extensions.dart';
 export 'src/settings/settings_panel.dart';
 export 'src/settings/settings_rows.dart';
 export 'src/settings/settings_screen.dart';

@@ -8,12 +8,14 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "display_bridge.h"
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
   FlMethodChannel* cursor_channel;
+  FlMethodChannel* display_channel;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -205,6 +207,7 @@ static void my_application_activate(GApplication* application) {
       FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->cursor_channel,
                                             cursor_call_cb, view, nullptr);
+  self->display_channel = display_bridge_new(view);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -253,6 +256,7 @@ static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->cursor_channel);
+  g_clear_object(&self->display_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
