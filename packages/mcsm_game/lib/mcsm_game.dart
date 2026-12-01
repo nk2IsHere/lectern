@@ -52,6 +52,7 @@ export 'src/scenes/dialogs.dart';
 export 'src/scenes/episode_opening.dart';
 export 'src/scenes/preloader.dart';
 export 'src/scenes/scenes.dart';
+export 'src/scenes/schedule.dart';
 export 'src/scenes/script_scenes.dart';
 export 'src/scenes/season.dart';
 export 'src/session/session.dart';

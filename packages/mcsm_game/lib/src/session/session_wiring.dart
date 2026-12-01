@@ -43,6 +43,15 @@ extension _GameSessionWiring on GameSession {
       // S1's own preload signals cover what play needs (measured: far fewer
       // gaps over 33 ms). The warm is for a future loading screen.
       final p = preloader = Preloader(slice, () => dialogs.all, budgetBytes: 0);
+      // The upcoming needs from the episode's preload schedule.
+      final sw = Stopwatch()..start();
+      if (PreloadSchedule.read(slice.root) case final s?) {
+        scheduler = PreloadScheduler(s);
+        log(
+          'preload schedule: ${s.files.length} files read in '
+          '${sw.elapsedMilliseconds} ms',
+        );
+      }
       materialRuntime?.warmRigs();
       // Children keep their parent's priority: a warm stays background.
       slice.onPrefetched = (kind, name, chore, priority) {
@@ -65,7 +74,15 @@ extension _GameSessionWiring on GameSession {
           ..onNodeEventEnd = () => events.end(frame: frame);
     dlg
       ..onStartBegan.add(sceneEnd.startBegan)
-      ..onExchangePlayed.add(sceneEnd.exchangePlayed);
+      ..onExchangePlayed.add(sceneEnd.exchangePlayed)
+      // The run's files that are still to come (the preload schedule).
+      ..onStartBegan.add(
+        (d, n, _) => scheduler?.node(d.dlog, n.id, clock, NeedSource.dialog),
+      )
+      ..onExchangePlayed.add(
+        (d, n, _, _, {required last}) =>
+            scheduler?.node(d.dlog, n.id, clock, NeedSource.dialog),
+      );
     // Chores' enabled rules (`Chore Resource- Enabled Rule`,
     // `mAgentEnabledRule`) test as the dialog rules do (see
     // formats/telltale/chore.md, "Runtime basics", enabled rules).
@@ -325,6 +342,7 @@ extension GameSessionReadAhead on GameSession {
         if (led.isNotEmpty) scriptChoresOf(names, led).forEach(p.choreFile);
         for (final next in led) {
           upcoming.addAll([next, scene, 'script']);
+          scheduler?.scene(next, clock, double.infinity, NeedSource.prediction);
           // Its mesh heads and bounds (its open's tick waits for heads its
           // own late ScenePreload asks for) and its agents' props,
           // skeletons and base layers (the menu's characters' idle clips
@@ -353,6 +371,7 @@ extension GameSessionReadAhead on GameSession {
         for (final next in ep.opening) {
           if (next.toLowerCase() == scene.toLowerCase()) continue;
           upcoming.addAll([next, scene, 'script']);
+          scheduler?.scene(next, clock, double.infinity, NeedSource.prediction);
           if (_readAhead.add(next.toLowerCase())) {
             m.readAhead(next, pool, p.defer);
             readBoundsAhead(next);
@@ -369,6 +388,7 @@ extension GameSessionReadAhead on GameSession {
       }
       for (final next in scenesLoadedFrom(slice, dialogs, scene)) {
         upcoming.addAll([next, scene, 'dialog']);
+        scheduler?.scene(next, clock, double.infinity, NeedSource.prediction);
         // Its heads, materials and bounds once (those caches stay).
         final first = _readAhead.add(next.toLowerCase());
         if (first) {

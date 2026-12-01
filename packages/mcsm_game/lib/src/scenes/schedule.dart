@@ -1,0 +1,187 @@
+// The preload schedule of an episode and the list of upcoming needs the sim
+// keeps from it (the streaming spec in docs/superpowers/specs, "The
+// schedule"). Nothing here is game state: no snapshot holds it and the game
+// never reads it.
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:mcsm_flow/mcsm_flow.dart' show parseHex64;
+import 'package:mcsm_paths/mcsm_paths.dart';
+
+/// The schedule's version that this reader takes (tools/mcsm cook_schedule).
+const _version = 1;
+
+/// One run of a dialog: the files that a start node's run needs, with the
+/// second of the run each is first and last needed.
+typedef ScheduleRun = ({Int32List files, Float32List first, Float32List last});
+
+/// A node's place in a run: the run's start node and the node's second in
+/// it.
+typedef ScheduleNode = ({int run, double at});
+
+/// An episode's preload schedule, cooked from the game's preload packages
+/// into `cooked/schedule.json` (formats/s2/data-files.md "Preload
+/// packages").
+class PreloadSchedule {
+  PreloadSchedule._(this.files, this.scenes, this.runs, this.nodes);
+
+  /// The slice-relative paths of the scheduled files, by index.
+  final List<String> files;
+
+  /// Each scene's files, by lower-case scene name.
+  final Map<String, Int32List> scenes;
+
+  /// Each dialog's runs by start node id, by lower-case dialog name.
+  final Map<String, Map<int, ScheduleRun>> runs;
+
+  /// Each dialog's node places by node id, by lower-case dialog name.
+  final Map<String, Map<int, ScheduleNode>> nodes;
+
+  // alloc-cold: once per episode.
+  /// The schedule of the episode [slice], or null when it has none or one
+  /// of another version.
+  static PreloadSchedule? read(String slice) =>
+      readFile(sliceFile(slice, 'cooked/schedule.json'));
+
+  // alloc-cold: once per episode.
+  /// The schedule in file [path], or null when it is missing or of another
+  /// version.
+  static PreloadSchedule? readFile(String path) {
+    final f = File(path);
+    if (!f.existsSync()) return null;
+    final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+    if (j['version'] != _version) return null;
+    final runs = <String, Map<int, ScheduleRun>>{};
+    final nodes = <String, Map<int, ScheduleNode>>{};
+    for (final MapEntry(:key, :value)
+        in (j['dialogs']! as Map<String, Object?>).entries) {
+      final d = value! as Map<String, Object?>;
+      runs[key] = {
+        for (final MapEntry(key: id, value: v)
+            in (d['runs']! as Map<String, Object?>).entries)
+          parseHex64(id): _run(v! as List),
+      };
+      final places = nodes[key] = {};
+      for (final MapEntry(key: id, value: v)
+          in (d['nodes']! as Map<String, Object?>).entries) {
+        final place = v! as List;
+        places[parseHex64(id)] = (
+          run: parseHex64(place[0] as String),
+          at: (place[1] as num).toDouble(),
+        );
+      }
+    }
+    return PreloadSchedule._(
+      (j['files']! as List).cast<String>(),
+      {
+        for (final MapEntry(:key, :value)
+            in (j['scenes']! as Map<String, Object?>).entries)
+          key: Int32List.fromList((value! as List).cast<int>()),
+      },
+      runs,
+      nodes,
+    );
+  }
+
+  static ScheduleRun _run(List flat) {
+    final n = flat.length ~/ 3;
+    final files = Int32List(n);
+    final first = Float32List(n), last = Float32List(n);
+    for (var i = 0; i < n; i++) {
+      files[i] = flat[3 * i] as int;
+      first[i] = (flat[3 * i + 1] as num).toDouble();
+      last[i] = (flat[3 * i + 2] as num).toDouble();
+    }
+    return (files: files, first: first, last: last);
+  }
+}
+
+/// The source of an upcoming need, best first.
+enum NeedSource {
+  /// A dialog node that runs now, from its run's package.
+  dialog,
+
+  /// The game's `DlgPreload` or `ScenePreload`.
+  preload,
+
+  /// A scene's open, from its package.
+  open,
+
+  /// A scene that the player predicts, with no time.
+  prediction,
+}
+
+/// The upcoming needs of the schedule's files: for each file the game time
+/// at which it was first listed and the earliest time at which it is
+/// needed. A prediction lists a file with no time (infinity).
+class PreloadScheduler {
+  PreloadScheduler(this.schedule)
+    : listedAt = Float64List(schedule.files.length)
+        ..fillRange(0, schedule.files.length, double.nan),
+      needAt = Float64List(schedule.files.length)
+        ..fillRange(0, schedule.files.length, double.infinity),
+      sources = Uint8List(schedule.files.length);
+
+  final PreloadSchedule schedule;
+
+  /// The game time at which each file was first listed (NaN: never).
+  final Float64List listedAt;
+
+  /// The earliest time at which each file is needed.
+  final Float64List needAt;
+
+  /// The [NeedSource] index of each file's earliest need.
+  final Uint8List sources;
+
+  /// Files listed by each source, the first time only.
+  final listedBy = List<int>.filled(NeedSource.values.length, 0);
+
+  void _need(int file, double now, double at, NeedSource source) {
+    if (listedAt[file].isNaN) {
+      listedAt[file] = now;
+      listedBy[source.index]++;
+    }
+    if (at < needAt[file] ||
+        (at == needAt[file] && source.index < sources[file])) {
+      needAt[file] = at;
+      sources[file] = source.index;
+    }
+  }
+
+  // alloc-cold: a scene's open, preload or prediction.
+  /// Scene [name]'s package, needed at [at].
+  void scene(String name, double now, double at, NeedSource source) {
+    final files = schedule.scenes[name.toLowerCase()];
+    if (files == null) return;
+    for (final f in files) {
+      _need(f, now, at, source);
+    }
+  }
+
+  // alloc-cold: a dialog node's start.
+  /// Node [node] of dialog [dlog] starts at [now] + [lead]: the files of its
+  /// run that are still to come, each needed at its second in the run.
+  void node(
+    String dlog,
+    int node,
+    double now,
+    NeedSource source, {
+    double lead = 0,
+  }) {
+    final d = dlog.toLowerCase();
+    final runs = schedule.runs[d];
+    if (runs == null) return;
+    final place = schedule.nodes[d]?[node];
+    final run = runs[place?.run ?? node];
+    if (run == null) return;
+    final at = place?.at ?? 0;
+    final start = now + lead - at;
+    for (var i = 0; i < run.files.length; i++) {
+      if (run.last[i] < at) continue;
+      final first = run.first[i] < at ? at : run.first[i].toDouble();
+      _need(run.files[i], now, start + first, source);
+    }
+  }
+}

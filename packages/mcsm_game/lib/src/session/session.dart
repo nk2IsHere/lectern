@@ -72,6 +72,7 @@ import '../scenes/preloader.dart';
 import '../scenes/resource_sets.dart';
 import '../scenes/scene_end_cut.dart';
 import '../scenes/scenes.dart';
+import '../scenes/schedule.dart';
 import '../scenes/script_scenes.dart';
 import '../scenes/season.dart';
 import '../sim/frame.dart' show isHosted3d;
@@ -381,6 +382,10 @@ class GameSession implements SceneHooks {
 
   /// The preloader (null unless the session preloads).
   Preloader? preloader;
+
+  /// The upcoming needs from the episode's preload schedule (null unless
+  /// the host sets one).
+  PreloadScheduler? scheduler;
 
   /// Each dialog instance's leaf node at its last lookahead.
   final _lookedAt = <int, FlowNode>{};
@@ -893,6 +898,7 @@ class GameSession implements SceneHooks {
   void sceneOpenFinished(GameScene s) {
     runtime.log.add(runtime.time, 'scene_open', {'scene': s.name});
     preloader?.scenePackage(s.name);
+    scheduler?.scene(s.name, clock, clock, NeedSource.open);
     _hook('EngineOnSceneOpenFinished', s);
   }
 
@@ -933,6 +939,7 @@ class GameSession implements SceneHooks {
   void sceneAddFinished(GameScene s) {
     runtime.log.add(runtime.time, 'scene_open', {'scene': s.name, 'add': true});
     preloader?.uiScene(s.name);
+    scheduler?.scene(s.name, clock, clock, NeedSource.open);
     _hook('EngineOnSceneAddFinished', s);
   }
 }

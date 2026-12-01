@@ -7,6 +7,7 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import '../lua/objects.dart';
 import '../lua/script_manager.dart';
 import '../lua/script_thread.dart';
+import '../scenes/schedule.dart';
 import '../scenes/season.dart';
 import '../session/session.dart';
 import '../session/session_flow_host.dart';
@@ -126,8 +127,8 @@ void bindDialogApi(LuaContext ctx) {
   // Preload.lua's Preload_Dialog: the node chain's chores are parsed ahead
   // on the job pool; unknown dialogs or nodes do nothing.
   b('DlgPreload', (L) {
-    final p = s.preloader;
-    if (p == null) {
+    final p = s.preloader, schedule = s.scheduler;
+    if (p == null && schedule == null) {
       L.setTop(0);
       return 0;
     }
@@ -136,7 +137,10 @@ void bindDialogApi(LuaContext ctx) {
     L.setTop(0);
     if (d == null || start == null) return 0;
     final (node, child) = m.resolve(d, start);
-    p.dialog(d, node, child);
+    p?.dialog(d, node, child);
+    if ((node?.id ?? child?.link.id) case final id?) {
+      schedule?.node(d.dlog, id, s.clock, NeedSource.preload);
+    }
     return 0;
   });
   b('DlgSelectChoice', (L) {

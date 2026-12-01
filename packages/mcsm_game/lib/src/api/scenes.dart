@@ -6,6 +6,7 @@ import 'package:mcsm_lua/mcsm_lua.dart';
 
 import '../lua/objects.dart';
 import '../scenes/scenes.dart';
+import '../scenes/schedule.dart';
 import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
 
@@ -44,11 +45,18 @@ void bindSceneApi(LuaContext ctx) {
     // the reference makes the end of the call's frame (s2/bindings.md
     // "Scene swaps").
     final done = L.arg(5);
+    // Preload.lua's timeNeeded: the seconds until the scene shows.
+    final needed = switch (L.arg(2)) {
+      final num t => t.toDouble(),
+      _ => 0.0,
+    };
     L.setTop(0);
     if (done is LuaFunction && s.runtime.engine.rules.preloadEndCallbacks) {
       s.preloadCallbacks.add(done);
     }
     if (name == null) return 0;
+    // A scene not added yet is scheduled by its name.
+    s.scheduler?.scene(name, s.clock, s.clock + needed, NeedSource.preload);
     final scene = s.scenes.scene(name);
     if (scene == null) return 0;
     if (!s.preloadRequests.any(
@@ -67,7 +75,7 @@ void bindSceneApi(LuaContext ctx) {
       ..readAheadFrom(scene.name)
       ..readBoundsAhead(scene.name);
     final entry = s.slice.agent(scene.name, scene: scene.name);
-    if (p == null || entry == null) return 0;
+    if ((p == null && s.scheduler == null) || entry == null) return 0;
     final dlg = s.slice.agentValueOf(entry, 'Scene - Dialog');
     final node = s.slice.agentValueOf(entry, 'Scene - Dialog Node');
     final d = ctx.dlgOf(dlg is Map ? dlg['file'] : dlg);
@@ -75,7 +83,10 @@ void bindSceneApi(LuaContext ctx) {
     if (d == null || start == null) return 0;
     final (n, child) = s.dlg.resolve(d, start);
     // Its agents are the scene's, not live before its add.
-    p.dialog(d, n, child, scene: scene.name);
+    p?.dialog(d, n, child, scene: scene.name);
+    if ((n?.id ?? child?.link.id) case final id?) {
+      s.scheduler?.node(d.dlog, id, s.clock, NeedSource.preload, lead: needed);
+    }
     return 0;
   });
   // SoundStartMusicDriftForSceneChange(scene): the scene's music track
