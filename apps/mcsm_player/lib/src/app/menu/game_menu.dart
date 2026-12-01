@@ -489,12 +489,29 @@ class GameMenuState extends State<GameMenu> {
     }
     final shown = pages.last;
     final page = buildMenuPage(this, shown);
+    // A settings page of an episode draws over that episode's art.
+    final ownArt = page.settings != null ? page.backdrop : null;
     final keyArtShown = page.side
         ? page.backdrop == keyArt(1)
-        : page.carousel == null;
+        : page.carousel == null && ownArt == null;
     _coverArt(!keyArtShown);
     final Widget screen = page.settings != null
-        ? UiSettingsScreen(page.settings!, key: const ValueKey('settings'))
+        ? ownArt != null
+              ? Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    UiImage(ownArt, cover: true),
+                    const ColoredBox(color: _dim),
+                    UiSettingsScreen(
+                      page.settings!,
+                      key: const ValueKey('settings'),
+                    ),
+                  ],
+                )
+              : UiSettingsScreen(
+                  page.settings!,
+                  key: const ValueKey('settings'),
+                )
         : page.carousel != null
         ? UiCarousel(page.carousel!, key: _carousel)
         : page.side
@@ -522,6 +539,7 @@ class GameMenuState extends State<GameMenu> {
           // A page that covers it hides it once that page has faded in.
           if (widget.backdrop case final live?)
             Positioned.fill(
+              key: const ValueKey('live'),
               child: Visibility(
                 visible: !_artCovered,
                 maintainState: true,
@@ -530,6 +548,7 @@ class GameMenuState extends State<GameMenu> {
             ),
           if (!_artCovered)
             Positioned.fill(
+              key: const ValueKey('still'),
               child: AnimatedOpacity(
                 opacity: widget.backdropShown ? 0 : 1,
                 duration: const Duration(milliseconds: 600),
@@ -537,18 +556,22 @@ class GameMenuState extends State<GameMenu> {
               ),
             ),
           // The list pages and the settings dim it, fading with the page.
+          // The layers carry keys: the still art goes once covered, and the
+          // pages' layer keeps its state.
           Positioned.fill(
+            key: const ValueKey('dim'),
             child: IgnorePointer(
               child: AnimatedOpacity(
                 opacity: keyArtShown && !page.side ? 1 : 0,
                 duration: _pageFade,
-                child: const ColoredBox(color: Color(0xA6000000)),
+                child: const ColoredBox(color: _dim),
               ),
             ),
           ),
           // A new page fades in with a short slide while the old one fades
           // out.
           Positioned.fill(
+            key: const ValueKey('pages'),
             child: AnimatedSwitcher(
               duration: _pageFade,
               switchInCurve: Curves.easeOut,
@@ -591,9 +614,11 @@ class GameMenuState extends State<GameMenu> {
           ),
           // Over the page's list, which takes no room of it; it takes no
           // pointer.
-          if (page.body case final body?) Positioned.fill(child: body),
+          if (page.body case final body?)
+            Positioned.fill(key: const ValueKey('body'), child: body),
           if (popup case final p?)
             Positioned.fill(
+              key: const ValueKey('popup'),
               child: FocusScope(
                 key: ObjectKey(p),
                 autofocus: true,
@@ -609,6 +634,9 @@ class GameMenuState extends State<GameMenu> {
       ),
     );
   }
+
+  /// The dimming of the art under the list pages and the settings.
+  static const _dim = Color(0xA6000000);
 
   /// The time a page fades and slides in.
   static const _pageFade = Duration(milliseconds: 220);

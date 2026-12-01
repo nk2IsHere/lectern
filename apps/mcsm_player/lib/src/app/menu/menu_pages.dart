@@ -105,7 +105,13 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
     ['episode', final name] => (
       page: UiMenuPage(id: id, onBack: m.back),
       side: false,
-      backdrop: null,
+      // The episode's own art, as the episode select shows it.
+      backdrop: switch (storyOrder(
+        m,
+      ).where((e) => e.name == name).firstOrNull) {
+        final e? => episodeBackdrop(e),
+        null => null,
+      },
       body: null,
       carousel: null,
       settings: moreOptionsPage(

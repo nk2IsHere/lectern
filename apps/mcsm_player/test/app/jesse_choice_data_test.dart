@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/brightness.dart';
 import 'package:mcsm_player/src/app/launch/args.dart' show InputDevice;
+import 'package:mcsm_player/src/app/menu/episode_pages.dart';
 import 'package:mcsm_player/src/app/menu/game_catalog.dart';
 import 'package:mcsm_player/src/app/menu/game_menu.dart';
 import 'package:mcsm_player/src/app/menu/jesse_choice.dart';
@@ -125,6 +126,9 @@ void main() {
       expect(jesse.values.length, 2 * jesseLooks(season));
       expect(jesse.values[jesse.index], 'Male 1');
       expect(jesse.dropdown, isTrue);
+      // The page draws over the episode's own art.
+      final e = catalog[season]!.firstWhere((x) => x.name == name);
+      expect(showsImage(episodeBackdrop(e)), isTrue, reason: name);
       // The New Game row's panel shows the Jesse it starts with.
       expect(showsImage(jessePortrait(season, defaultJesse(season))), isTrue);
       // Down to the row, Enter opens the list, Up focuses the last female
@@ -132,7 +136,7 @@ void main() {
       // the episode it takes no pick and the panel says why.
       await press(LogicalKeyboardKey.arrowDown);
       await press(LogicalKeyboardKey.enter);
-      expect(find.byType(UiDropdownList), findsOneWidget);
+      expect(find.byType(UiDropdownList), findsOneWidget, reason: name);
       await press(LogicalKeyboardKey.arrowUp);
       final female = jesseLooks(season);
       expect(showsImage(jessePortrait(season, female)), isTrue, reason: name);
@@ -141,7 +145,9 @@ void main() {
       if (!entry.holds('female')) {
         expect(
           find.byWidgetPredicate(
-            (w) => w is UiText && w.text.contains('with the male Jesse only'),
+            (w) =>
+                w is UiText &&
+                w.text == 'Female Jesse is not available for this episode yet.',
           ),
           findsOneWidget,
         );

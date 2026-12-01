@@ -180,11 +180,13 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
     m,
   ).where((e) => 'episode:${e.name}' == p.id).firstOrNull;
   // A Jesse whose overlay the game folder lacks for this episode.
-  String? missing(int choice) =>
-      entry == null || entry.holds(jesseVoice(season, choice))
-      ? null
-      : 'This episode is in the game folder with the '
-            '${entry.jesse} Jesse only.';
+  String? missing(int choice) {
+    final voice = jesseVoice(season, choice);
+    if (entry == null || entry.holds(voice)) return null;
+    final who = '${voice[0].toUpperCase()}${voice.substring(1)} Jesse';
+    return '$who is not available for this episode yet.';
+  }
+
   final imports = importOptions(m);
   final rows = <UiSetting>[
     for (final i in p.items)
@@ -238,7 +240,11 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
               : i.id == 'new'
               ? missing(m.jesseOf(season))
               : null,
-          description: i.info?.body ?? '',
+          description: [
+            i.info?.body ?? '',
+            if (_rowJesse(m, season, i.id) case final j?)
+              'Jesse: ${jesseLabel(season, j)}',
+          ].where((t) => t.isNotEmpty).join('\n\n'),
           example: switch (_rowJesse(m, season, i.id)) {
             final j? => (_) => jesseExample(season, j),
             null => null,
