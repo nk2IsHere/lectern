@@ -25,6 +25,7 @@ import 'choice_record.dart';
 import 'credits_data.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
+import 'jesse_choice.dart';
 import 'licences.dart';
 import 'menu_kit.dart' show MenuAudio;
 import 'menu_pages.dart';
@@ -197,6 +198,15 @@ class GameMenuState extends State<GameMenu> {
   /// The earlier episodes' choices a new game of a later episode reads, one
   /// of bootStart's `choices` `save`, `random`, `A` or `B`.
   String choices = 'save';
+
+  /// The Jesse a new playthrough of each season starts with, its Player
+  /// Choice. Until picked, the season's default.
+  final _jesse = <int, int>{};
+
+  int jesseOf(int season) => _jesse[season] ?? defaultJesse(season);
+
+  void setJesse(int season, int choice) =>
+      setState(() => _jesse[season] = choice);
 
   /// The Season One playthrough whose choices a new game of S2's first
   /// episode imports, its save slot, null for Start Now's premade save.
@@ -421,7 +431,15 @@ class GameMenuState extends State<GameMenu> {
     setState(pages.removeLast);
   }
 
+  /// Starts [entry] as [start] says, in the overlay of the playthrough's
+  /// Jesse: a new playthrough's `jesse`, else its save slot's.
   void start(CatalogEntry entry, Map<String, Object?> start) {
+    final choice =
+        (start['jesse'] as num?)?.toInt() ??
+        seasons[entry.season]?.jesse[start['slot']];
+    if (choice != null) {
+      entry = entry.withJesse(jesseVoice(entry.season, choice));
+    }
     _write?.cancel();
     _flush();
     // A deletion under way ends before the episode reads the store.

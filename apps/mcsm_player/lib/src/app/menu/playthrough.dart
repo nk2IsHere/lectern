@@ -7,6 +7,7 @@ import 'dart:io';
 import '../launch/season_store.dart';
 import 'game_catalog.dart';
 import 'game_menu.dart';
+import 'jesse_choice.dart';
 import 'menu_service.dart';
 
 /// Each season's user store for the menu, from the run's saves folder.
@@ -19,7 +20,8 @@ Map<int, String?> menuStores(String? saves, Map<int, List<CatalogEntry>> c) => {
 /// The start of S2's first episode after [ended], a run of [catalog]'s
 /// last S1 episode in save slot [slot], when that slot's event log holds
 /// the episode's end, else null. The S2 game is a new playthrough in its
-/// next free save slot that imports the S1 slot's choices.
+/// next free save slot that imports the S1 slot's choices and takes its
+/// Jesse.
 Future<MenuStart?> nextSeasonStart(
   Map<int, List<CatalogEntry>> catalog,
   Map<int, String?> stores,
@@ -33,12 +35,16 @@ Future<MenuStart?> nextSeasonStart(
   if (ended.name != last.name) return null;
   final read = await readMenuSeason(last.path, s1, const []);
   if (!(read.finished[slot]?.contains(last.number) ?? false)) return null;
+  final jesse = read.jesse[slot] == null
+      ? null
+      : seasonTwoJesse(read.jesse[slot]!);
   return (
-    entry: first,
+    entry: jesse == null ? first : first.withJesse(jesseVoice(2, jesse)),
     start: {
       'kind': 'episode',
       'slot': nextFreeSlot(stores[2]),
       'choices': 'import:${RegExp(r'\d+').firstMatch(slot)?[0] ?? 1}:$s1',
+      'jesse': ?jesse,
     },
   );
 }

@@ -11,6 +11,7 @@ import '../launch/args.dart' show InputKind;
 import 'choice_record.dart';
 import 'episode_pages.dart';
 import 'game_menu.dart';
+import 'jesse_choice.dart';
 import 'save_delete.dart';
 
 UiSettingsPage _page(
@@ -18,11 +19,13 @@ UiSettingsPage _page(
   String name,
   List<UiSettingsTab> tabs, {
   List<String> parents = const [],
+  String? focus,
 }) {
   final tab = m.tabOf[name] ?? 0;
   return UiSettingsPage(
     path: [m.text('label_mainmenu', 'Main Menu'), ...parents, name],
     tabs: tabs,
+    focus: focus,
     tab: tabs.isEmpty ? 0 : tab.clamp(0, tabs.length - 1),
     onTab: (i) => m.setTabOf(name, i),
     onBack: m.back,
@@ -173,6 +176,15 @@ UiSettingsPage creditsPage(GameMenuState m) {
 /// second action.
 UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
   final store = m.widget.stores[season];
+  final entry = storyOrder(
+    m,
+  ).where((e) => 'episode:${e.name}' == p.id).firstOrNull;
+  // A Jesse whose overlay the game folder lacks for this episode.
+  String? missing(int choice) =>
+      entry == null || entry.holds(jesseVoice(season, choice))
+      ? null
+      : 'This episode is in the game folder with the '
+            '${entry.jesse} Jesse only.';
   final imports = importOptions(m);
   final rows = <UiSetting>[
     for (final i in p.items)
@@ -189,6 +201,19 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
               'The choices of the earlier episodes that a new game of this '
               'episode starts from: your playthrough\'s own, a random set or '
               'one of the game\'s two sets.',
+        ),
+        UiMenuButton(id: 'jesse') => UiSettingChoice(
+          i.id,
+          'Jesse',
+          values: [for (final c in jesseChoices(season)) jesseLabel(season, c)],
+          index: jesseChoices(season).indexOf(m.jesseOf(season)),
+          onChanged: (x) => m.setJesse(season, jesseChoices(season)[x]),
+          valueExample: (_, x) => jesseExample(season, jesseChoices(season)[x]),
+          valueDisabled: (x) => missing(jesseChoices(season)[x]),
+          description:
+              'The Jesse of a new playthrough. Every episode of the '
+              'playthrough keeps this Jesse, and a playthrough you have '
+              'started keeps its own.',
         ),
         UiMenuButton(id: 'import') => UiSettingChoice(
           i.id,
@@ -208,8 +233,16 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
           i.label,
           action: 'Start',
           onPressed: i.onPressed ?? () {},
-          disabled: i.locked ? 'Not available.' : null,
+          disabled: i.locked
+              ? 'Not available.'
+              : i.id == 'new'
+              ? missing(m.jesseOf(season))
+              : null,
           description: i.info?.body ?? '',
+          example: switch (_rowJesse(m, season, i.id)) {
+            final j? => (_) => jesseExample(season, j),
+            null => null,
+          },
           actions: [
             if (RegExp(r'^(?:continue|new):(.+)$').firstMatch(i.id)
                 case final slot? when store != null)
@@ -228,6 +261,7 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
     p.header,
     [UiSettingsTab('more', m.text('legend_moreOptions', 'More Options'), rows)],
     parents: [m.text('label_episodes', 'Episodes')],
+    focus: m.focusOf[p.id],
   );
 }
 
@@ -277,4 +311,13 @@ List<UiSetting> aboutRows(GameMenuState m, String about) {
             : o.note[0].toUpperCase() + o.note.substring(1),
       ),
   ];
+}
+
+/// The Jesse that the More Options row [id] plays: its playthrough's own
+/// for `continue:<slot>` and `new:<slot>`, the menu's pick for a new
+/// playthrough's `new`.
+int? _rowJesse(GameMenuState m, int season, String id) {
+  if (id == 'new') return m.jesseOf(season);
+  final slot = RegExp(r'^(?:continue|new):(.+)$').firstMatch(id)?[1];
+  return slot == null ? null : m.seasons[season]?.jesse[slot];
 }

@@ -9,6 +9,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 import 'episode_art.dart';
 import 'game_catalog.dart';
 import 'game_menu.dart';
+import 'jesse_choice.dart';
 import 'menu_pages.dart';
 import 'menu_service.dart';
 import 'save_delete.dart';
@@ -150,8 +151,18 @@ List<String> seasonOneSlots(GameMenuState m) =>
     {for (final s in m.seasons[1]?.saves ?? const <MenuSave>[]) s.slot}.toList()
       ..sort(bySlot);
 
+/// The save slot [slot] of [season] is a playthrough the store holds: it
+/// has saves or a Jesse of its own.
+bool isPlaythrough(GameMenuState m, int season, String slot) {
+  final d = m.seasons[season];
+  if (d == null) return false;
+  return d.jesse.containsKey(slot) || d.saves.any((s) => s.slot == slot);
+}
+
 /// A new game of [e] in [slot] with the earlier episodes' choices. A later
-/// episode takes the menu's choice, S2's first Season One's playthrough.
+/// episode takes the menu's choice, S2's first Season One's playthrough. A
+/// new playthrough takes the menu's Jesse; a playthrough of the store keeps
+/// its own.
 Map<String, Object?> newGameStart(
   GameMenuState m,
   CatalogEntry e,
@@ -163,6 +174,7 @@ Map<String, Object?> newGameStart(
   return {
     'kind': 'episode',
     'slot': slot,
+    if (!isPlaythrough(m, e.season, slot)) 'jesse': m.jesseOf(e.season),
     if (import != null)
       'choices': import
     else if (e.number > 1)
@@ -210,6 +222,7 @@ MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
               icon: 'ui_legend_moreIcon',
               onPressed: () {
                 m.focusOf[id] = e.name;
+                m.focusOf.remove('episode:${e.name}');
                 m.open('episode:${e.name}');
               },
             ),
@@ -285,6 +298,15 @@ UiMenuButton _mainAction(GameMenuState m, CatalogEntry e, String label) {
       () => m.start(e, {'kind': 'continue', 'save': save.bundle, 'slot': slot}),
     );
   }
+  // A first playthrough asks for its Jesse first, as both games ask a new
+  // player: More Options with its Jesse row in focus.
+  if (!isPlaythrough(m, e.season, slot)) {
+    return UiMenuButton('action', text('Start {EPISODE NUMBER}'), () {
+      m.focusOf['episodes'] = e.name;
+      m.focusOf['episode:${e.name}'] = 'jesse';
+      m.open('episode:${e.name}');
+    });
+  }
   return UiMenuButton(
     'action',
     text('Start {EPISODE NUMBER}'),
@@ -350,6 +372,14 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
           'new',
           slots.isEmpty ? 'New Game' : 'New Game · New Playthrough',
           () => m.start(e, newGameStart(m, e, fresh)),
+          info: info,
+        ),
+        // The Jesse of the new playthrough, as each season's character
+        // select asks for it once a playthrough.
+        UiMenuButton(
+          'jesse',
+          'Jesse: ${jesseLabel(e.season, m.jesseOf(e.season))}',
+          () {},
           info: info,
         ),
         if (e.number > 1)

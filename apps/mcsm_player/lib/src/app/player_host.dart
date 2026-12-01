@@ -386,11 +386,14 @@ class _PlayerHostState extends State<PlayerHost> {
     final set = RegExp(r'^(Minecraft\d{3})').firstMatch(next)?[1];
     // The game's main menu asked to go on to the next episode
     // (`Menu_Main.lua (play)`), as its episode select then offers it.
-    final entry = set != null
-        ? episodeOf(_catalog, set)
-        : next.endsWith(' (play)')
-        ? _nextEpisode(_menuRun?.entry)
-        : null;
+    // The next episode plays the same Jesse's overlay.
+    final entry =
+        (set != null
+                ? episodeOf(_catalog, set)
+                : next.endsWith(' (play)')
+                ? _nextEpisode(_menuRun?.entry)
+                : null)
+            ?.withJesse(_menuRun?.entry.jesse ?? 'male');
     _log(
       'end of the episode: the game opens $next; '
       '${entry == null ? 'back to the main menu' : 'starting ${entry.name}'}',
@@ -422,6 +425,19 @@ class _PlayerHostState extends State<PlayerHost> {
       entry: entry,
       start: {'kind': 'episode', 'choices': 'save', 'slot': slot},
     ));
+  }
+
+  /// The Jesse whose voice sets the slice [slice] mounts.
+  String _jesseOf(String slice) {
+    for (final l in _catalog.values) {
+      for (final e in l) {
+        if (e.path == slice) return e.jesse;
+        for (final MapEntry(key: j, value: p) in e.overlays.entries) {
+          if (p == slice) return j;
+        }
+      }
+    }
+    return 'male';
   }
 
   /// The episode after [e] in its season, or null after the last.
@@ -503,8 +519,10 @@ class _PlayerHostState extends State<PlayerHost> {
       _fromMenu = true;
       final entry = [
         for (final l in _catalog.values) ...l,
-      ].where((e) => e.path == a.slice).firstOrNull;
-      if (entry != null) _menuRun = (entry: entry, start: st);
+      ].where((e) => e.plays(a.slice)).firstOrNull;
+      if (entry != null) {
+        _menuRun = (entry: entry.withJesse(_jesseOf(a.slice)), start: st);
+      }
     }
     _open(a.startAt, script: golden);
   }

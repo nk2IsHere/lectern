@@ -14,6 +14,8 @@ final class CatalogEntry {
     required this.season,
     required this.episodeSet,
     required this.scene,
+    this.jesse = 'male',
+    this.overlays = const {},
   });
 
   /// The overlay's folder name, such as `ep201` or `adv_forestTreehouse`.
@@ -28,6 +30,39 @@ final class CatalogEntry {
 
   /// The overlay's first scene, for a scene slice the one it plays.
   final String scene;
+
+  /// The Jesse whose voice sets the slice mounts, `male` or `female`
+  /// (its profile's `jesse`). The other Jesse's meshes, chores and lines
+  /// are not in it.
+  final String jesse;
+
+  /// The overlays of the other Jesse that play the same episode, by
+  /// [jesse]'s values, such as `ep101_female` beside `ep101`.
+  final Map<String, String> overlays;
+
+  /// The episode holds [voice]'s Jesse, `male` or `female`, in its own
+  /// overlay or in one beside it.
+  bool holds(String voice) => voice == jesse || overlays.containsKey(voice);
+
+  /// The entry that plays [voice]'s Jesse: this one, or the same episode
+  /// with the overlay of that Jesse. This one when the game folder holds
+  /// none.
+  CatalogEntry withJesse(String voice) {
+    final path = overlays[voice];
+    if (voice == jesse || path == null) return this;
+    return CatalogEntry(
+      name: name,
+      path: path,
+      season: season,
+      episodeSet: episodeSet,
+      scene: scene,
+      jesse: voice,
+      overlays: {...overlays, jesse: this.path}..remove(voice),
+    );
+  }
+
+  /// [path] is the overlay of this entry or of one of its other Jesses.
+  bool plays(String path) => path == this.path || overlays.containsValue(path);
 
   /// The episode's number within its season, from its set's last digits.
   int get number =>
@@ -48,7 +83,10 @@ final class CatalogEntry {
 }
 
 /// The playable overlays of [root], by default the game folder, by season.
-/// The episodes come first in order, then the scene slices by episode.
+/// The episodes come first in order, then the scene slices by episode. An
+/// overlay sliced for the other Jesse is one of its episode's [overlays],
+/// not an entry of its own: the male Jesse's overlay is the entry where the
+/// folder holds one.
 Map<int, List<CatalogEntry>> readCatalog([String? root]) {
   final dir = Directory(root ?? gameDir());
   final out = <int, List<CatalogEntry>>{};
@@ -60,6 +98,7 @@ Map<int, List<CatalogEntry>> readCatalog([String? root]) {
     final season = RegExp(r'"season"\s*:\s*"s(\d)"').firstMatch(head)?[1];
     final set = RegExp(r'"episodeSet"\s*:\s*"([^"]+)"').firstMatch(head)?[1];
     final scene = RegExp(r'"scene"\s*:\s*"([^"]+)"').firstMatch(head)?[1];
+    final jesse = RegExp(r'"jesse"\s*:\s*"([^"]+)"').firstMatch(head)?[1];
     if (season == null || set == null) continue;
     final e = CatalogEntry(
       name: name,
@@ -67,8 +106,19 @@ Map<int, List<CatalogEntry>> readCatalog([String? root]) {
       season: int.parse(season),
       episodeSet: set,
       scene: scene ?? '',
+      jesse: jesse ?? 'male',
     );
     (out[e.season] ??= []).add(e);
+  }
+  for (final MapEntry(key: season, value: list) in out.entries) {
+    final byPlay = <String, List<CatalogEntry>>{};
+    for (final e in list) {
+      (byPlay['${e.episodeSet}|${e.scene}'.toLowerCase()] ??= []).add(e);
+    }
+    out[season] = [
+      for (final same in byPlay.values)
+        if (same.length == 1) same.single else _grouped(same),
+    ];
   }
   for (final list in out.values) {
     list.sort((a, b) {
@@ -78,6 +128,32 @@ Map<int, List<CatalogEntry>> readCatalog([String? root]) {
     });
   }
   return out;
+}
+
+/// The entry of [same], the overlays of one episode, with the male Jesse's
+/// overlay first and the others as its [CatalogEntry.overlays].
+CatalogEntry _grouped(List<CatalogEntry> same) {
+  same.sort((a, b) {
+    if ((a.jesse == 'male') != (b.jesse == 'male')) {
+      return a.jesse == 'male' ? -1 : 1;
+    }
+    return a.name.length != b.name.length
+        ? a.name.length - b.name.length
+        : a.name.compareTo(b.name);
+  });
+  final top = same.first;
+  return CatalogEntry(
+    name: top.name,
+    path: top.path,
+    season: top.season,
+    episodeSet: top.episodeSet,
+    scene: top.scene,
+    jesse: top.jesse,
+    overlays: {
+      for (final e in same.skip(1))
+        if (e.jesse != top.jesse) e.jesse: e.path,
+    },
+  );
 }
 
 /// The episode slice of [catalog] that plays [episodeSet], or null.

@@ -68,6 +68,7 @@ final class MenuSeasonData {
     this.choices = const [],
     this.hasChoiceData = false,
     this.finished = const {},
+    this.jesse = const {},
   });
 
   /// The menus' texts by dialog node name. A node the season lacks is not
@@ -100,6 +101,10 @@ final class MenuSeasonData {
   /// its event log's "End Episode" events hold.
   final Map<String, Set<int>> finished;
 
+  /// The Jesse of each playthrough by save slot, its slot's Player Choice
+  /// (`PlayerChoice_Get`, [JesseChoice]).
+  final Map<String, int> jesse;
+
   static const empty = MenuSeasonData(texts: {}, saves: [], prefs: {});
 
   /// The season without the save [bundle], or without the playthrough
@@ -119,6 +124,10 @@ final class MenuSeasonData {
     hasChoiceData: hasChoiceData,
     finished: {
       for (final e in finished.entries)
+        if (bundle != null || e.key != slot) e.key: e.value,
+    },
+    jesse: {
+      for (final e in jesse.entries)
         if (bundle != null || e.key != slot) e.key: e.value,
     },
   );
@@ -309,6 +318,13 @@ MenuSeasonData _read(
         end
       end)
     end
+    -- The Jesse of each slot, as PlayerChoice_Get reads it.
+    for _, slot in ipairs({${slots.map(_lua).join(', ')}}) do
+      local ok, choice = pcall(SaveLoad_GetSlotValue, "Player Choice", slot)
+      if ok and choice then
+        table.insert(out, "j\\t" .. slot .. "\\t" .. tostring(choice))
+      end
+    end
     -- The Stats page's choices of each slot: ChoiceStats over the slot's
     -- event log, the first option the log's nodes satisfy.
     pcall(require, "ChoiceStats.lua")
@@ -349,6 +365,7 @@ MenuSeasonData _read(
   final prefs = <String, Object>{};
   final choices = <MenuChoice>[];
   final finished = <String, Set<int>>{};
+  final jesse = <String, int>{};
   var hasChoiceData = false;
   for (final line in (r.isEmpty ? '' : _utf8(r.first)).split('\n')) {
     final f = line.split('\t');
@@ -383,6 +400,8 @@ MenuSeasonData _read(
             num.tryParse(ep)?.toInt() ??
             int.tryParse(RegExp(r'(\d)$').firstMatch(ep)?[1] ?? '');
         if (n != null) (finished[slot] ??= {}).add(n);
+      case ['j', final slot, final choice]:
+        if (num.tryParse(choice) case final n?) jesse[slot] = n.toInt();
       case ['c', final slot, final ep, final c, final o, final pc, final img]:
         choices.add(
           MenuChoice(
@@ -414,6 +433,7 @@ MenuSeasonData _read(
     choices: choices,
     hasChoiceData: hasChoiceData,
     finished: finished,
+    jesse: jesse,
   );
 }
 

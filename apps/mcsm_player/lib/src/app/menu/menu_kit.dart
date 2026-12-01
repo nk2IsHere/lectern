@@ -20,10 +20,12 @@ import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
 import 'episode_art.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
+import 'jesse_choice.dart';
 
 /// The menu's pictures, loaded with the kit. They are S2's key art of each
 /// episode, the seasons' art, the episode select's, the loading screen's,
-/// the brightness calibration's and S1's title, the game's logo.
+/// the brightness calibration's, S1's title, the game's logo and each
+/// season's portraits of its Jesses.
 final menuArt = [
   for (var i = 1; i <= 5; i++) 'ui_carouselDisplay_imageEpisode$i',
   'ui_seasonPass_seasonOneBackground',
@@ -33,6 +35,7 @@ final menuArt = [
   ...loadingTextures,
   'ui_gamma_image',
   'ui_menu_title',
+  ...jessePortraits,
 ];
 
 /// The S2 season's overlay in the game folder.
