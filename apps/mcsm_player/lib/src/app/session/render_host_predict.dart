@@ -78,11 +78,16 @@ extension _Predict on RenderHost {
       _take(p);
       return;
     }
-    // The weakest held one stays when it ranks higher, as high and made
-    // ready already or needed sooner, or when the new one follows from a
-    // held one (a new game's first scenes from the menu, which its preload
-    // names while the menu is still being made ready: they open after it).
-    final weak = _held.last;
+    // A prediction kept past its reason keeps its slot while another is
+    // held for a reason: the new one competes with the weakest of those.
+    // That one stays when it ranks higher, as high and made ready already
+    // or needed sooner, or when the new one follows from a held one (a new
+    // game's first scenes from the menu, which its preload names while the
+    // menu is still being made ready: they open after it).
+    var weak = _held.last;
+    for (final h in _held) {
+      if (!h.kept) weak = h;
+    }
     if (!weak.kept &&
         (weak.rank > rank ||
             weak.rank == rank &&
