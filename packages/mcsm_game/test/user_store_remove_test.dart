@@ -1,0 +1,66 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_game/mcsm_game.dart';
+import 'package:test/test.dart';
+
+void main() {
+  test('remove deletes the files of the named resources and their entries '
+      'in the index, and keeps the rest', () {
+    final dir = Directory.systemTemp.createTempSync('mcsm_store_remove');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final d = dir.path;
+    void write(String path, Object json) => (File(
+      '$d/$path',
+    )..parent.createSync(recursive: true)).writeAsStringSync(jsonEncode(json));
+    for (final b in ['saveslot2.bundle', '_saveslot2_autosave.bundle']) {
+      write('bundles/$b.json', {'name': b, 'entries': {}});
+    }
+    write('bundles/saveslot1.bundle.json', {'name': 'saveslot1.bundle'});
+    write('estores/_saveslot2_id.estore.json', {});
+    write('estores/_saveslot1_id.estore.json', {});
+    File('$d/previews/_saveslot2_autosave.bundle.png')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync([0]);
+    write('store.json', {
+      'created': ['_saveslot1_id.estore', '_saveslot2_id.estore'],
+      'locations': {
+        'saveslot1.bundle': '<user>',
+        'saveslot2.bundle': '<user>',
+        '_saveslot2_autosave.bundle': '<user>',
+        '_saveslot2_id.estore': '<user>',
+      },
+      'children': {
+        'saveslot1.bundle': ['a.bundle'],
+        'saveslot2.bundle': ['b.bundle'],
+      },
+    });
+    UserStore(d).remove({
+      'saveslot2.bundle',
+      '_saveslot2_autosave.bundle',
+      '_saveslot2_id.estore',
+    });
+    List<String> names(String sub) => [
+      for (final f in Directory('$d/$sub').listSync()) f.uri.pathSegments.last,
+    ]..sort();
+    expect(names('bundles'), ['saveslot1.bundle.json']);
+    expect(names('estores'), ['_saveslot1_id.estore.json']);
+    expect(names('previews'), isEmpty);
+    final index = jsonDecode(File('$d/store.json').readAsStringSync()) as Map;
+    expect(index['created'], ['_saveslot1_id.estore']);
+    expect((index['locations'] as Map).keys, ['saveslot1.bundle']);
+    expect(index['children'], {
+      'saveslot1.bundle': ['a.bundle'],
+    });
+  });
+
+  test('a store that is not writable removes nothing', () {
+    final dir = Directory.systemTemp.createTempSync('mcsm_store_remove');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final f = File('${dir.path}/bundles/a.bundle.json')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('{}');
+    UserStore(dir.path, writable: false).remove({'a.bundle'});
+    expect(f.existsSync(), isTrue);
+  });
+}

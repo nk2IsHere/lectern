@@ -140,6 +140,44 @@ class UserStore {
     return true;
   }
 
+  // alloc-cold: a deletion of saves from the menu, not a steady frame
+  /// Removes the files of the resources [names] in lower case, each a bundle
+  /// with its preview or an event store, and their entries in the index.
+  /// The other resources stay as they are on disk.
+  void remove(Set<String> names) {
+    if (!writable || names.isEmpty) return;
+    for (final name in names) {
+      for (final path in [
+        bundlePath(dir, name),
+        previewPath(dir, name),
+        '$dir/estores/${_file(name)}.json',
+      ]) {
+        final f = File(path);
+        if (f.existsSync()) f.deleteSync();
+      }
+    }
+    final index = _read('$dir/store.json');
+    if (index == null) return;
+    _write('$dir/store.json', {
+      'created': [
+        for (final n in (index['created'] as List).cast<String>())
+          if (!names.contains(n)) n,
+      ],
+      'locations': {
+        for (final e in (index['locations'] as Map).entries)
+          if (!names.contains(e.key)) e.key: e.value,
+      },
+      'children': {
+        for (final e in (index['children'] as Map).entries)
+          if (!names.contains(e.key))
+            e.key: [
+              for (final c in (e.value as List).cast<String>())
+                if (!names.contains(c)) c,
+            ],
+      },
+    });
+  }
+
   /// The file of [bundle]'s preview in the store [dir], a 480 by 270 PNG of
   /// the game's picture at its save.
   static String previewPath(String dir, String bundle) =>
