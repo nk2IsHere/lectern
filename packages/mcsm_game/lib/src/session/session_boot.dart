@@ -335,18 +335,15 @@ extension GameSessionBoot on GameSession {
   /// A new game of [episodeSet] as the menu starts it: `Menu_StartEpisode`
   /// → `SubProject_StartEpisode` → `SubProject_Switch` with the set's
   /// "Episode - First Script" → `ResetGame` of that script. Only the menu's
-  /// state is seeded; the episode's own Lua makes the rest.
-  ///
-  /// Before the reset, the menu's own steps run in a system script state
+  /// state is seeded; the episode's own Lua makes the rest. Before the
+  /// reset, the menu's own steps run in a system script state
   /// ([_menuStartEpisode]): the save slot's event log starts and logs
   /// "Begin Episode", and for a later episode [choices] picks the earlier
   /// episodes' choices: `random` (the menu's Generated Choices ID), `A` or
   /// `B` (generatedLog10<n>A/B.estore), or `save` (the slot's own log).
-  /// [jesse] is the Player Choice of a new playthrough, which the menu's
-  /// character select sets with `PlayerChoice_Set` before the episode
-  /// starts. Without it the slot keeps its own.
-  /// Returns what the game will read: `A`, `B`, `save`, or null for Ep101.
-  /// The save file creator's steps are [_saveCreatorStart]'s.
+  /// [jesse] is a new playthrough's Player Choice, set as the character
+  /// select sets it. Returns what the game will read: `A`, `B`, `save`, or
+  /// null for Ep101. The save file creator's steps are [_saveCreatorStart]'s.
   String? bootEpisode(
     String episodeSet, {
     String choices = 'random',

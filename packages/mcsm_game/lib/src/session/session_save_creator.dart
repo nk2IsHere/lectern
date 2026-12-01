@@ -7,7 +7,7 @@ part of 'session.dart';
 extension GameSessionSaveCreator on GameSession {
   /// The menu's steps between Play and the episode's reset, in a system
   /// script state (docs/formats/s2/new-game.md): Start Now with the
-  /// season's Player Choice, then Episode Select's `Start <n>`, whose
+  /// Player Choice, then Episode Select's `Start <n>`, whose
   /// skipped-episode case copies `generatedLog<nnn>A/B` into the slot.
   /// [choices] is `[<nn>|startnow|save][A|B]`: `<nn>` copies
   /// `exampleGameSave<nn>.estore` (the creator's questions' outcome), else
@@ -15,10 +15,8 @@ extension GameSessionSaveCreator on GameSession {
   /// SkipToEpisode draws it. With `save` a slot that holds the previous
   /// season's data skips the creator, as Play does. `import:<n>:<store>`
   /// imports the previous season's save slot `<n>` of the user store
-  /// folder `<store>` ([_saveCreatorImport]). Returns what was used, in
-  /// the same form. [jesse] is the character select's pick
-  /// (`Menu_CharacterSelect_Complete`); without it the slot's own Player
-  /// Choice stays.
+  /// folder `<store>` ([_saveCreatorImport]). [jesse] is the character
+  /// select's pick, else the slot's own. Returns what was used.
   String _saveCreatorStart(String episodeSet, String choices, int? jesse) {
     if (choices.startsWith('import:')) {
       return _saveCreatorImport(episodeSet, choices, jesse);
