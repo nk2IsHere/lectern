@@ -117,9 +117,10 @@ final _matLight = symbolOfLua('material_ui_base - Light Intensity');
 /// `xx`, `xy`, `yx`, `yy`, `zx` and `zy`, `priority`, `layer`, `mesh`, the colours
 /// `tint`, `diffuse`, `matAlpha` and `light`, the selection box `bx0` to
 /// `by1`, `rollover`, the textures `texture`, `texture2` and `tex.<stem>`
-/// ('' while hidden), `list`, `textList`, `uvV` and `uvU` (the keys
-/// above). A text agent adds `font`, `text`, `textScale`, `textColor`,
-/// `textShadow`, `textAlpha`, `align`, `valign`, `width`, `ox`, `oy`, `speed`, `refH`,
+/// ('' while hidden), the runtime Diffuse Color of each texture's material
+/// `col.<stem>`, `list`, `textList`, `uvV` and `uvU` (the keys above). A
+/// text agent adds `font`, `text`, `textScale`, `textColor`, `textShadow`,
+/// `textAlpha`, `align`, `valign`, `width`, `ox`, `oy`, `speed`, `refH`,
 /// `reveal` and, with a Text Background, `bg` (its colour times its alpha
 /// multiply), `bgMinW`, `bgMinH`, `bgExX` and `bgExY`. Colours are
 /// 0xAARRGGBB.
@@ -140,10 +141,14 @@ final class UiAgentReader {
   int _shown = -1, _rollover = -1;
   String? _lastMesh, _lastFont, _rawText, _texture, _texture2;
 
-  /// The texture instances of the agent's meshes, their item keys and the
-  /// texture each drew with last.
-  List<String>? _textures, _textureKeys;
+  /// The texture instances of the agent's meshes, their item keys, the
+  /// item keys of their materials' colours and the texture each drew with
+  /// last.
+  List<String>? _textures, _textureKeys, _colorKeys;
   List<String?>? _drawn;
+
+  /// The colour each texture's material drew with last.
+  Float64List? _colors;
 
   static final _scratch = Float64List(4);
 
@@ -209,8 +214,9 @@ final class UiAgentReader {
     final mesh = _file(props.get(_mesh)?.value);
     if (mesh != _lastMesh) {
       _lastMesh = mesh;
-      _textures = _textureKeys = _drawn = null;
+      _textures = _textureKeys = _colorKeys = _drawn = null;
       _runtimeKeys = null;
+      _colors = null;
       m.set(screen, item, 'mesh', mesh);
     }
     _readTextures(s, m, screen, item);
@@ -304,14 +310,28 @@ final class UiAgentReader {
       // pictures).
       if (runtime != null) {
         final props = s.propsOf(agent);
-        if (identical(t, names[i]) && runtime[2 * i] != 0) {
-          if (_file(props.get(runtime[2 * i])?.value) case final f?) {
+        if (identical(t, names[i]) && runtime[3 * i] != 0) {
+          if (_file(props.get(runtime[3 * i])?.value) case final f?) {
             t = _stemCached(f, names[i]);
           }
         }
-        if (runtime[2 * i + 1] != 0 &&
-            props.get(runtime[2 * i + 1])?.value == false) {
+        if (runtime[3 * i + 1] != 0 &&
+            props.get(runtime[3 * i + 1])?.value == false) {
           t = '';
+        }
+        // The material's runtime Diffuse Color, which S2's verb select and
+        // deselect chores key white and black on the verb's pill.
+        if (runtime[3 * i + 2] != 0) {
+          final c = _argb(props.get(runtime[3 * i + 2])?.value);
+          // alloc: an agent's colour keys, made at its first read
+          final colors = _colors ??= Float64List(names.length)
+            ..fillRange(0, names.length, double.nan);
+          if (!c.isNaN && c != colors[i]) {
+            colors[i] = c;
+            // alloc: an agent's colour keys, made at its first read
+            final ck = _colorKeys ??= [for (final n in names) 'col.$n'];
+            m.set(screen, item, ck[i], c);
+          }
         }
       }
       if (t == last[i]) continue;
@@ -324,8 +344,8 @@ final class UiAgentReader {
   }
 
   /// The keys of the runtime properties that set each texture instance's
-  /// material texture and that show its material, two a texture, 0 for
-  /// none. Null when the agent has none.
+  /// material texture, that show its material and that set its colour,
+  /// three a texture, 0 for none. Null when the agent has none.
   List<int>? _runtimeKeys;
   String? _runtimeFile, _runtimeStem;
 
@@ -361,22 +381,24 @@ final class UiAgentReader {
     if (listed.isEmpty && mesh != null) {
       names = own != null && own.isNotEmpty
           // alloc: an agent's texture names, made at its first read
-          ? [for (final (t, _, _) in own) t]
+          ? [for (final (t, _, _, _) in own) t]
           // alloc: an agent's texture name, made at its first read
           : [_stem(mesh)];
     }
     // alloc: a closure, at an agent's first read
-    if (own != null && own.any((d) => d.$2 != null || d.$3 != null)) {
+    if (own != null &&
+        own.any((d) => d.$2 != null || d.$3 != null || d.$4 != null)) {
       // alloc: an agent's runtime keys, made at its first read
-      final keys = List<int>.filled(names.length * 2, 0);
+      final keys = List<int>.filled(names.length * 3, 0);
       for (var i = 0; i < names.length; i++) {
         // alloc: a name in lower case, at an agent's first read
         final lower = names[i].toLowerCase();
-        for (final (t, texture, visible) in own) {
+        for (final (t, texture, visible, color) in own) {
           // alloc: a name in lower case, at an agent's first read
           if (t.toLowerCase() != lower) continue;
-          keys[2 * i] = texture ?? 0;
-          keys[2 * i + 1] = visible ?? 0;
+          keys[3 * i] = texture ?? 0;
+          keys[3 * i + 1] = visible ?? 0;
+          keys[3 * i + 2] = color ?? 0;
           break;
         }
       }

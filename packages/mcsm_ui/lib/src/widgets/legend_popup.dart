@@ -127,7 +127,8 @@ class UiPopupButton {
 
 /// S2's popup, the overlay over the whole view and the window with its
 /// header, message and up to two buttons. The first button is 0.85 units
-/// under the window's centre and the second one a unit lower. [onBack]
+/// under the view's centre and the second one a unit lower. The window
+/// grows up from the buttons to hold the header and the message. [onBack]
 /// closes it like the game's cancel.
 class UiPopup extends StatelessWidget {
   const UiPopup({
@@ -144,75 +145,87 @@ class UiPopup extends StatelessWidget {
 
   static const _text = Color.fromRGBO(93, 93, 93, 1);
 
+  /// The window's padding at its top and bottom, the space between the
+  /// header and the message and the space between the message and the
+  /// buttons, in units, as the popups in play have them.
+  static const _pad = 0.45, _headerGap = 0.15, _step = 0.4;
+
   @override
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
-    final w = UiSkin.popupWindowSize.width, h = UiSkin.popupWindowSize.height;
-    // Places in units from the window's centre, y up.
-    double top(double y) => (h / 2 - y * uiUnit) * px;
+    final w = UiSkin.popupWindowSize.width * px;
+    final button = UiPopupButtonLook.size * px;
+    final shown = buttons.take(2).toList();
     return UiInputScope(
       onBack: onBack,
-      child: Stack(
-        children: [
-          const Positioned.fill(
-            child: UiImage('ui_popupOverlay', fallback: Color(0x99000000)),
-          ),
-          Center(
-            child: SizedBox(
-              width: w * px,
-              height: h * px,
-              child: UiSliceBox(
-                UiSkin.popupWindow,
-                fallback: const Color(0xFFDDDDDD),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: top(2.1) - 0.3 * uiUnit * px,
-                      child: Center(
-                        child: UiText(
-                          header,
-                          style: const UiTextStyle(
-                            font: 'GameplayDisplayMedium',
-                            color: _text,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final mid = box.biggest.center(Offset.zero);
+          // The top of button [i], y down.
+          double top(int i) =>
+              mid.dy + (0.85 + i) * uiUnit * px - button.height / 2;
+          final first = top(0);
+          final last = shown.isEmpty ? first : top(shown.length - 1);
+          final pad = _pad * uiUnit * px;
+          return Stack(
+            children: [
+              const Positioned.fill(
+                child: UiImage('ui_popupOverlay', fallback: Color(0x99000000)),
+              ),
+              Positioned(
+                left: mid.dx - w / 2,
+                width: w,
+                bottom:
+                    box.maxHeight -
+                    (shown.isEmpty ? first : last + button.height + pad),
+                child: UiSliceBox(
+                  UiSkin.popupWindow,
+                  fallback: const Color(0xFFDDDDDD),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: pad),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (header.isNotEmpty) ...[
+                          UiText(
+                            header,
+                            style: const UiTextStyle(
+                              font: 'GameplayDisplayMedium',
+                              color: _text,
+                            ),
+                            width: 7 * uiUnit,
+                            maxLines: 1,
                           ),
-                          width: 7 * uiUnit,
-                          maxLines: 1,
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: top(1.55),
-                      child: Center(
-                        child: UiText(
-                          message,
-                          style: const UiTextStyle(
-                            font: 'GameplayBodySmall',
-                            color: _text,
-                            glyphScale: 1.1,
+                          SizedBox(height: _headerGap * uiUnit * px),
+                        ],
+                        if (message.isNotEmpty)
+                          UiText(
+                            message,
+                            style: const UiTextStyle(
+                              font: 'GameplayBodySmall',
+                              color: _text,
+                              glyphScale: 1.1,
+                            ),
+                            width: 7 * uiUnit,
                           ),
-                          width: 7 * uiUnit,
-                        ),
-                      ),
+                        if (shown.isNotEmpty) ...[
+                          SizedBox(height: _step * uiUnit * px),
+                          SizedBox(height: last + button.height - first),
+                        ],
+                      ],
                     ),
-                    for (final (i, b) in buttons.take(2).indexed)
-                      Positioned(
-                        left: (w - UiSkin.popupButtonSize.width) / 2 * px,
-                        top:
-                            top(-0.85 - i) -
-                            UiPopupButtonLook.size.height / 2 * px,
-                        child: _PopupButton(b, autofocus: i == 0),
-                      ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
-        ],
+              for (final (i, b) in shown.indexed)
+                Positioned(
+                  left: mid.dx - button.width / 2,
+                  top: top(i),
+                  child: _PopupButton(b, autofocus: i == 0),
+                ),
+            ],
+          );
+        },
       ),
     );
   }

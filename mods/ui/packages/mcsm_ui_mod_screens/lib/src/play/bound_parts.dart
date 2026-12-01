@@ -117,7 +117,6 @@ Widget boundText(
   double shadowHeight = 2,
   bool background = true,
   double? textScale,
-  bool inkCentred = false,
 }) {
   final view = a.c.units.screen.size;
   var text = a.text;
@@ -144,25 +143,7 @@ Widget boundText(
     _ => UiAlign.center,
   };
   final valign = a.n('valign', 2).toInt();
-  var anchor = a.at;
-  if (a.hasBox) {
-    final b = a.box();
-    anchor = Offset(anchor.dx, switch (valign) {
-      1 => b.top,
-      3 => b.bottom,
-      _ => b.center.dy,
-    });
-  }
-  // The offset turns with the agent's roll, the glyphs do not (S2's verb
-  // label, turned half round, sits right of its icon).
-  final roll = a.n('roll') * math.pi / 180;
-  final ox = a.n('ox') * a.unitX, oy = -a.n('oy') * a.unitY;
-  final at =
-      anchor +
-      Offset(
-        ox * math.cos(roll) + oy * math.sin(roll),
-        -ox * math.sin(roll) + oy * math.cos(roll),
-      );
+  final at = _textAnchor(a, valign);
   // The text's box has its width about the anchor by the horizontal
   // alignment and its lines about the anchor by the vertical one.
   final w = width > 0 ? width * px : view.width;
@@ -190,28 +171,21 @@ Widget boundText(
         ),
         child: UiScale(
           px: px,
-          child: InkCentred(
-            text: text,
-            font: font,
-            on: inkCentred,
-            child: UiText(
-              text,
-              style: UiTextStyle(
-                font: font,
-                color: a.color,
-                shadowColor: shadow,
-                shadowHeight: shadowHeight,
-                background: background
-                    ? _background(a)
-                    : const Color(0x00000000),
-                // Min Width and Height are in units of 100 reference pixels.
-                backgroundMin: Size(a.n('bgMinW') * 100, a.n('bgMinH') * 100),
-                backgroundExtrude: Offset(a.n('bgExX', 2), a.n('bgExY', 2)),
-              ),
-              align: align,
-              width: width > 0 ? width : null,
-              maxLines: maxLines,
+          child: UiText(
+            text,
+            style: UiTextStyle(
+              font: font,
+              color: a.color,
+              shadowColor: shadow,
+              shadowHeight: shadowHeight,
+              background: background ? _background(a) : const Color(0x00000000),
+              // Min Width and Height are in units of 100 reference pixels.
+              backgroundMin: Size(a.n('bgMinW') * 100, a.n('bgMinH') * 100),
+              backgroundExtrude: Offset(a.n('bgExX', 2), a.n('bgExY', 2)),
             ),
+            align: align,
+            width: width > 0 ? width : null,
+            maxLines: maxLines,
           ),
         ),
       ),
@@ -219,46 +193,41 @@ Widget boundText(
   );
 }
 
-/// [child], the one line [text] in [font], moved so that its glyphs' ink
-/// and not its line box is centred where it is placed, when [on]. The game
-/// centres a verb's label on its pill by its glyphs (the shipped S2 frames).
-class InkCentred extends StatelessWidget {
-  const InkCentred({
-    super.key,
-    required this.text,
-    required this.font,
-    required this.child,
-    this.on = true,
-  });
-
-  final String text, font;
-  final bool on;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!on) return child;
-    final f = UiTheme.of(context).assets.font(font)?.font;
-    if (f == null) return child;
-    var top = double.infinity, bottom = -double.infinity;
-    for (final r in text.runes) {
-      final g = f.glyph(r);
-      if (g == null || g.height <= 0) continue;
-      if (g.yOffset < top) top = g.yOffset;
-      if (g.yOffset + g.height > bottom) bottom = g.yOffset + g.height;
-    }
-    if (!top.isFinite) return child;
-    final dy = f.height / 2 - (top + bottom) / 2;
-    return Transform.translate(
-      offset: Offset(0, dy * UiScale.of(context)),
-      child: child,
-    );
+/// The anchor of [a]'s text in the screen's pixels. The anchor is the
+/// agent's place plus its Text Offset and, for a vertical alignment, the
+/// snap to the middle, top or bottom of its selection box, both in the
+/// agent's units through its axes, as both exes place a text
+/// (formats/telltale/visual/text.md "Placement"). The glyphs do not turn
+/// or mirror with the agent. S2's verb label, its agent turned half round
+/// about y, is right of its icon and 0.03 units above its middle.
+Offset _textAnchor(BoundAgent a, int valign) {
+  final half = (a.n('by1') - a.n('by0')) / 2;
+  final ox = a.n('ox');
+  final oy =
+      a.n('oy') +
+      (a.n('by0') + a.n('by1')) / 2 +
+      switch (valign) {
+        1 => half,
+        3 => -half,
+        _ => 0.0,
+      };
+  final c = a.c, h = c.units.screen.size.height;
+  if (c.value(a.name, 'xx') case final double xx) {
+    return a.at +
+        Offset(ox * xx + oy * a.n('yx'), ox * a.n('xy') + oy * a.n('yy')) * h;
   }
+  // An agent without its axes turns its offset with its roll.
+  final roll = a.n('roll') * math.pi / 180;
+  final x = ox * a.unitX, y = -oy * a.unitY;
+  return a.at +
+      Offset(
+        x * math.cos(roll) + y * math.sin(roll),
+        -x * math.sin(roll) + y * math.cos(roll),
+      );
 }
 
 /// The colour of [a]'s Text Background, transparent without one. The
 /// backgrounds are black fills ([fillAlpha]).
-/// The colour of [a]'s Text Background, clear without one.
 Color boundBackground(BoundAgent a) => _background(a);
 
 Color _background(BoundAgent a) {

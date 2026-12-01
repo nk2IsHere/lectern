@@ -5,13 +5,13 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// The texture of S2's reticle verb's pill, and the units it draws nearer
-/// the icon than the mesh at rest. The shipped S2 verb draws its pill half
-/// an icon's width from the icon, the mesh at rest a whole one [LOCAL Ep202
-/// shipped frame at 157.97 s]. The length chore that moves it
-/// (ui_reticle_verbBackingLength) holds no keys in the converted data.
-const _verbBacking = 'ui_reticle_verbBacking';
-const _verbBackingNearer = 0.18;
+/// The texture of S2's reticle verb's icon, and the units it draws nearer
+/// the pill than the mesh at rest. The shipped S2 verb draws its pill and
+/// its text where the mesh at rest and the Text Offset have them, and its
+/// icon 0.15 units towards the pill [LOCAL Ep202 shipped frames at
+/// 157.98 s, 393.9 s and 682.4 s].
+const _verbIcon = 'ui_icon_default';
+const _verbIconNearer = -0.15;
 
 /// One textured part of a [UiMesh].
 final class UiMeshPart {
@@ -22,7 +22,21 @@ final class UiMeshPart {
     this.indices, {
     required this.solid,
     required this.faces,
-  }) : textureKey = texture == null ? null : 'tex.$texture';
+  }) : textureKey = texture == null ? null : 'tex.$texture',
+       colorKey = texture == null ? null : 'col.$texture',
+       keepsSide = texture == _verbIcon,
+       middleX = _middleX(positions, indices);
+
+  /// The middle of the x extent of the vertices that [faces] draw.
+  static double _middleX(Float32List xy, Uint16List faces) {
+    var lo = double.infinity, hi = -double.infinity;
+    for (final i in faces) {
+      final x = xy[i * 2];
+      if (x < lo) lo = x;
+      if (x > hi) hi = x;
+    }
+    return lo.isFinite ? (lo + hi) / 2 : 0;
+  }
 
   /// The texture's file stem, such as `ui_heartFull`, or null for a part
   /// drawn in a plain colour.
@@ -31,6 +45,18 @@ final class UiMeshPart {
   /// The key of an item that gives the texture this part draws with now
   /// (a `texture` binding), '' while the game hides it.
   final String? textureKey;
+
+  /// The key of an item that gives the runtime Diffuse Color of this
+  /// part's material (a `texture` binding).
+  final String? colorKey;
+
+  /// The part shows its picture unmirrored on a mirrored agent, as S2's
+  /// verb icon does on a verb turned half round about y [LOCAL Ep202
+  /// shipped frames at 157.97 s and 682.4 s].
+  final bool keepsSide;
+
+  /// The middle of its x extent, in the mesh's units.
+  final double middleX;
 
   /// x and y of each vertex in the mesh's units, y up.
   final Float32List positions;
@@ -164,9 +190,7 @@ final class _Reader {
           if (y > maxY) maxY = y;
         }
         final xy = Float32List(n * 2);
-        final dx = texture != null && texture.startsWith(_verbBacking)
-            ? _verbBackingNearer
-            : 0.0;
+        final dx = texture == _verbIcon ? _verbIconNearer : 0.0;
         for (var i = 0; i < n; i++) {
           xy[i * 2] = pos[i * 3] + dx;
           xy[i * 2 + 1] = pos[i * 3 + 1];

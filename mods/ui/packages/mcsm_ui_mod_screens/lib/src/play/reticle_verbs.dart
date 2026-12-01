@@ -35,34 +35,33 @@ const _icons = {
 /// the line from it to the verbs.
 const _ownMeshes = {'ui_reticle_cursordefault', 'ui_reticle_expand'};
 
-/// S2's verb: the mesh of its pill and icon, its text's font, scale and
-/// colour and the text's start from the icon along the pill, in units
-/// [LOCAL S2 ui_reticle.scene, ui_reticle_icon1 to 4].
+/// The mesh of S2's verb pill and icon, the verb text's font and scale,
+/// the text's start from the icon along the pill and its middle above the
+/// icon's, in units [LOCAL S2 ui_reticle.scene, ui_reticle_icon.prop].
 const _verbMesh = 'ui_reticle_icon.d3dmesh';
 const _verbPill = 'ui_reticle_verbBackingRight';
 const _verbFont = 'GameplayBodyMedium';
-const _verbScale = 0.85, _verbTextAt = 0.7;
+const _verbScale = 0.85, _verbTextAt = 0.75, _verbTextUp = 0.03;
 
 /// The texture keys of S2's verb mesh's pill and icon.
 const _pillKey = 'tex.$_verbPill', _iconKey = 'tex.ui_icon_default';
 
-/// The colour of S2's verb pill, black while the verb is not selected and
-/// white while it is [LOCAL S2 ui_reticle_iconSelect.chore,
-/// ui_reticle_iconDeselect.chore, ui_reticle.scene].
-const _pillSelected = 4294967295.0, _pillDeselected = 4278190080.0;
-
-/// The three looks of S2's verb text, its colour and its shadow's colour.
-/// A verb not yet selected keeps the scene's white text, a selected one
-/// takes black on a white shadow and a deselected one grey on a black
-/// shadow [LOCAL S2 ui_reticle_iconSelect.chore,
-/// ui_reticle_iconDeselect.chore, ui_reticle_icon.prop, Ep202 at 157.87 s].
+/// The three looks of S2's verb, its text's colour, its shadow's colour
+/// and its pill's colour (the pill material's runtime Diffuse Color). A
+/// verb not yet selected keeps the scene's white text on a pill of black
+/// at 0.7, a selected one takes black text on a white shadow and a white
+/// pill and a deselected one grey text on a black shadow and a black pill
+/// [LOCAL S2 ui_reticle_expandDefaultShowMouse.chore,
+/// ui_reticle_iconSelect.chore, ui_reticle_iconDeselect.chore,
+/// ui_reticle_icon.prop, Ep202 at 157.87 s].
 enum _VerbText {
-  initial(Color(0xFFFFFFFF), Color(0xB3000000)),
-  selected(Color(0xFF000000), Color(0xFFFFFFFF)),
-  deselected(Color(0xFF9C9C9C), Color(0xFF000000));
+  initial(Color(0xFFFFFFFF), Color(0xB3000000), 0xB3000000),
+  selected(Color(0xFF000000), Color(0xFFFFFFFF), 0xFFFFFFFF),
+  deselected(Color(0xFF9C9C9C), Color(0xFF000000), 0xFF000000);
 
-  const _VerbText(this.color, this.shadow);
+  const _VerbText(this.color, this.shadow, this.pill);
   final Color color, shadow;
+  final int pill;
 }
 
 /// The look of S1's verb button of values [v] in S2's states: S1's select
@@ -74,9 +73,6 @@ _VerbText _verbText(Map<String, Object?> v) => switch (v['textColor']) {
   final double c when c.toInt() == 0xFFFFFFFF => _VerbText.deselected,
   _ => _VerbText.initial,
 };
-
-/// Whether S1's verb button of values [v] is selected.
-bool verbSelected(Map<String, Object?> v) => _verbText(v) == _VerbText.selected;
 
 /// The textures of S1's reticle in S2's look, for the kit to load.
 const reticleVerbTextures = [
@@ -137,7 +133,10 @@ Widget reticleOfOwnVerbs(UiScreenContext c) {
     if (!v.shown || v.text.isEmpty) continue;
     final (dx, dy) = _pillAxis(c, name);
     final view = c.units.screen.size;
-    final at = v.at + Offset(dx * view.height, dy * view.height) * _verbTextAt;
+    final at =
+        v.at +
+        Offset(dx, dy) * (_verbTextAt * view.height) -
+        Offset(0, _verbTextUp * v.n('sy') * view.height);
     final right = dx >= 0;
     children.add(
       placeAt(
@@ -205,7 +204,7 @@ class _ReticlePainter extends CustomPainter {
       final icon = look[_iconKey];
       look
         ..[_iconKey] = ''
-        ..['tint'] = verbSelected(v) ? _pillSelected : _pillDeselected;
+        ..['tint'] = _verbText(v).pill.toDouble();
       lookPainter.drawAgent(canvas, size, look);
       look
         ..[_iconKey] = icon
@@ -268,26 +267,21 @@ class _ReticlePainter extends CustomPainter {
 /// ui_reticle_icon.prop].
 const _verbShadowHeight = 6.0;
 
-/// A verb's text in S2's font and [look], centred on its pill by its ink.
-Widget _verbLabel(String text, _VerbText look, UiAlign align) => InkCentred(
-  text: text,
-  font: _verbFont,
-  child: UiText(
-    text,
-    style: UiTextStyle(
-      font: _verbFont,
-      color: look.color,
-      shadowColor: look.shadow,
-      shadowHeight: _verbShadowHeight,
-    ),
-    align: align,
+/// A verb's text in S2's font and [look].
+Widget _verbLabel(String text, _VerbText look, UiAlign align) => UiText(
+  text,
+  style: UiTextStyle(
+    font: _verbFont,
+    color: look.color,
+    shadowColor: look.shadow,
+    shadowHeight: _verbShadowHeight,
   ),
+  align: align,
 );
 
 /// The label of S2's own verb [a] in [font], its text with the game's drop
-/// shadow in its Text Shadow Color and Height, centred on its pill by its
-/// ink. Null
-/// for another text of the reticle.
+/// shadow in its Text Shadow Color and Height. Null for another text of the
+/// reticle.
 Widget? verbLabelOf(BoundAgent a, String font) {
   if (!_verbs.contains(a.name)) return null;
   final shadow = a.c.value(a.name, 'textShadow');
@@ -296,6 +290,5 @@ Widget? verbLabelOf(BoundAgent a, String font) {
     font: font,
     shadow: shadow is double ? Color(shadow.toInt()) : _VerbText.initial.shadow,
     shadowHeight: _verbShadowHeight,
-    inkCentred: true,
   );
 }

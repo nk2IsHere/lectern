@@ -117,25 +117,28 @@ class MaterialRuntimeProps {
 
   static final _diffuseKey = symbolOfLua('Material - Diffuse Texture');
   static final _visibleKey = symbolOfLua('Material - Visible');
+  static final _colorKey = symbolOfLua('Material - Diffuse Color');
 
   /// The stem of the texture that [runtime]'s material draws as its diffuse
   /// texture in [chain], with the keys of its runtime properties for that
-  /// texture and for the material's visibility, null for none.
+  /// texture, for the material's visibility and for its diffuse colour, null
+  /// for none.
   // alloc-cold: a mesh's first ask.
   static _Diffuse? _diffuseOf(
     Map<String, String> runtime,
     Object? Function(String) chain,
   ) {
     String? texture;
-    int? textureKey, visibleKey;
+    int? textureKey, visibleKey, colorKey;
     for (final MapEntry(key: name, value: runtimeName) in runtime.entries) {
       final key = PropertyStore.parseKey(name);
       if (key == _visibleKey) visibleKey = PropertyStore.parseKey(runtimeName);
+      if (key == _colorKey) colorKey = PropertyStore.parseKey(runtimeName);
       if (key != _diffuseKey) continue;
       texture = _stemOf(chain(name));
       textureKey = PropertyStore.parseKey(runtimeName);
     }
-    return texture == null ? null : (texture, textureKey, visibleKey);
+    return texture == null ? null : (texture, textureKey, visibleKey, colorKey);
   }
 
   static String? _stemOf(Object? v) {
@@ -149,11 +152,11 @@ class MaterialRuntimeProps {
   }
 
   /// The diffuse texture of each material of mesh [stem], by its stem,
-  /// with the keys of the runtime properties that set it and that show or
-  /// hide the material (null without one). Null when the slice has no
+  /// with the keys of the runtime properties that set it, that show or
+  /// hide the material and that set its diffuse colour (null without one). Null when the slice has no
   /// material records for the mesh.
   // alloc-cold: a mesh's first ask, the list made once per agent read.
-  List<(String, int?, int?)>? diffuseTextures(String stem) {
+  List<(String, int?, int?, int?)>? diffuseTextures(String stem) {
     final materials = _runtimeOf(stem);
     if (materials == null) return null;
     // alloc: the list, once per agent read
@@ -374,5 +377,6 @@ typedef _MaterialRuntime = ({
 });
 
 /// A material's diffuse texture by its stem, with the keys of the runtime
-/// properties that set it and that show or hide the material.
-typedef _Diffuse = (String, int?, int?);
+/// properties that set it, that show or hide the material and that set its
+/// diffuse colour.
+typedef _Diffuse = (String, int?, int?, int?);

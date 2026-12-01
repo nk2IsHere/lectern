@@ -162,7 +162,7 @@ class SceneScreenPainter extends CustomPainter {
     canvas
       ..save()
       ..translate(x * size.width, y * h);
-    var turned = false;
+    var turned = false, mirrored = false;
     if (v case {
       'xx': final double xx,
       'xy': final double xy,
@@ -173,6 +173,9 @@ class SceneScreenPainter extends CustomPainter {
       // of the view plane. A mesh with a body along z draws its vertices
       // projected with the z axis too, its faces that turn to the camera.
       final k = h * fit, zx = v['zx'], zy = v['zy'];
+      // The view's y grows downwards. An unmirrored agent's axes have a
+      // negative determinant there.
+      mirrored = xx * yy - xy * yx > 0;
       if (mesh.solid && zx is double && zy is double) {
         turned = true;
         _proj
@@ -208,7 +211,6 @@ class SceneScreenPainter extends CustomPainter {
     // agent of a picture on, and the paint's alpha did not fade a textured
     // mesh (Ep202's death screen drew its red opaque).
     final coloured = (t & 0xFFFFFF) != 0xFFFFFF || alpha8 < 255;
-    final argb = alpha8 << 24 | (t & 0xFFFFFF);
     final fill = _fillOf(v);
     if (fill != null && PlayAssets.lowerOf(lookStem).contains('progressfill')) {
       // A struggle meter: its shader cuts the ring at the paused chore's
@@ -277,22 +279,41 @@ class SceneScreenPainter extends CustomPainter {
           assets.image(name) ??
           (assets.missingImage(name) ? own.image(name) : null);
       if (image == null) continue;
+      // The material's runtime Diffuse Color multiplies the agent's tint
+      // (S2's verb pill, white while selected and black after a deselect).
+      var pt = t, pa = alpha8;
+      if (v[part.colorKey] case final double c when c != 0xFFFFFFFF) {
+        pt = _times(t, c.toInt());
+        pa = (alpha8 * ((c.toInt() >>> 24) / 255)).round();
+      }
+      final pc = coloured || pt != t;
+      final pargb = pa << 24 | (pt & 0xFFFFFF);
       _paint
         ..shader = _shaderOf(image, v['uvU'], v['uvV'], row)
-        ..color = coloured ? const Color(0xFFFFFFFF) : _paint.color;
+        ..color = pc ? const Color(0xFFFFFFFF) : _paint.color;
       final vertices = turned
-          ? _turnedVertices(part, coloured ? argb : null)
-          : coloured
-          ? _tintedOf(part, argb)
+          ? _turnedVertices(part, pc ? pargb : null)
+          : pc
+          ? _tintedOf(part, pargb)
           : _vertices[part] ??= _verticesOf(part);
+      // A part that keeps its picture's side shows it unmirrored on a
+      // mirrored agent, about its own middle.
+      final flip = mirrored && !turned && part.keepsSide;
+      if (flip) {
+        canvas
+          ..save()
+          ..translate(2 * part.middleX, 0)
+          ..scale(-1, 1);
+      }
       canvas.drawVertices(vertices, BlendMode.modulate, _paint);
       // S2 blends its UI in linear light, where a light pill of alpha a
       // over a dark scene shows about as opaque as two of them blended in
       // display values (0.6 shows as 0.8, two give 0.84) [LOCAL Ep202
       // shipped frame at 157.97 s].
-      if (name.startsWith('ui_reticle_verbBacking') && (t & 0xFF) > 0x80) {
+      if (name.startsWith('ui_reticle_verbBacking') && (pt & 0xFF) > 0x80) {
         canvas.drawVertices(vertices, BlendMode.modulate, _paint);
       }
+      if (flip) canvas.restore();
     }
     _paint.color = Color.fromARGB(alpha8, 255, 255, 255);
     // A timed prompt's ring: the share of its window gone.
@@ -420,6 +441,14 @@ class SceneScreenPainter extends CustomPainter {
     int ch(int shift) =>
         (((t >> shift) & 0xff) * ((d >> shift) & 0xff) / 255 * k).round();
     return (t & 0xff000000) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
+  }
+
+  /// The colours [a] and [b], 0xAARRGGBB, multiplied channel by channel
+  /// but for alpha, which stays [a]'s.
+  static int _times(int a, int b) {
+    int ch(int shift) =>
+        (((a >> shift) & 0xff) * ((b >> shift) & 0xff) / 255).round();
+    return (a & 0xff000000) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
   }
 
   static double? _fillOf(Map<String, Object?> v) =>
