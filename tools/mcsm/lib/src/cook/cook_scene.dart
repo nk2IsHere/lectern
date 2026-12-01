@@ -74,6 +74,11 @@ Map<String, String> _rigsByMesh(String slice, String sceneFile) {
   return out;
 }
 
+/// The file that holds [slice]'s asset list: an episode of the game folder
+/// has its [assetsFile], a fresh slice (a remake's) only its manifest.
+String _assetList(String slice) =>
+    File('$slice/$assetsFile').existsSync() ? assetsFile : 'manifest.json';
+
 String _hash(String path) =>
     sha1.convert(File(path).readAsBytesSync()).toString();
 
@@ -121,13 +126,13 @@ bool cookFresh(String slice, String out) {
 /// The cooked set of the meshes that no scene lists: `cooked/runtime`.
 const runtimeSet = 'runtime';
 
-/// The meshes of [slice]'s asset list (`assets.json`, `meshes/<stem>.glb`)
+/// The meshes of [slice]'s asset list ([sliceAssets], `meshes/<stem>.glb`)
 /// that none of its [scenes] lists: the meshes of the agents the game's Lua
 /// creates from a prop, such as the settings menu's legend buttons, the
 /// action prompts and the crafting items. Empty without an asset list.
 Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
-  final f = File('$slice/assets.json');
-  if (!f.existsSync()) return {};
+  final assets = sliceAssets(slice);
+  if (assets.isEmpty) return {};
   final listed = <String>{
     for (final s in scenes)
       ...sceneMeshStems(
@@ -136,8 +141,8 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
       ),
   };
   return {
-    for (final a in jsonDecode(f.readAsStringSync()) as List)
-      if ((a as Map)['kind'] == 'mesh')
+    for (final a in assets)
+      if (a['kind'] == 'mesh')
         for (final o in (a['outputs'] as List?) ?? const [])
           if (o is String && o.startsWith('meshes/') && o.endsWith('.glb'))
             o.substring(7, o.length - 4),
@@ -159,7 +164,7 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
   runtimeMeshStems(slice, scenes),
   out,
   {
-    'assets.json': _hash('$slice/assets.json'),
+    _assetList(slice): _hash('$slice/${_assetList(slice)}'),
     for (final s in scenes) 'scenes/$s': _hash('$slice/scenes/$s'),
   },
   fsceneFrame: fsceneFrame,

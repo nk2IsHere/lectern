@@ -53,6 +53,35 @@ void main() {
     });
   });
 
+  test('a fresh slice lists its runtime meshes from its manifest', () {
+    final slice = Directory.systemTemp.createTempSync('runtime_meshes');
+    addTearDown(() => slice.deleteSync(recursive: true));
+    Directory('${slice.path}/scenes').createSync();
+    File('${slice.path}/scenes/ui_menuPause.fscene').writeAsStringSync('{}');
+    // A remake's slice has no assets.json: its manifest's last keys list
+    // the assets.
+    File('${slice.path}/manifest.json').writeAsStringSync(
+      jsonEncode({
+        'assets': [
+          {
+            'kind': 'mesh',
+            'outputs': ['meshes/ui_legendButton.glb'],
+          },
+        ],
+      }),
+    );
+    expect(runtimeMeshStems(slice.path, ['ui_menuPause.fscene']), {
+      'ui_legendButton',
+    });
+    // Its cook reads the asset list from the manifest, and lists it among
+    // the inputs.
+    final out = '${slice.path}/cooked/runtime';
+    cookRuntimeMeshes(slice.path, ['ui_menuPause.fscene'], out);
+    final cooked =
+        jsonDecode(File('$out/cooked.json').readAsStringSync()) as Map;
+    expect((cooked['inputs'] as Map).keys, contains('manifest.json'));
+  });
+
   test('a slice without an asset list has no runtime set', () {
     final slice = Directory.systemTemp.createTempSync('runtime_meshes');
     addTearDown(() => slice.deleteSync(recursive: true));
