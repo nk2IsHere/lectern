@@ -725,11 +725,12 @@ class RenderHost {
   /// (FramePlanMaker.warmNext), so its switch holds no warm-up ([warm]).
   /// Two predicted scenes are held beyond the open ones while memory is to
   /// spare, one when short (their textures and meshes given back when they
-  /// lapse). A higher [rank] (4: a scene's scripts while it shows,
-  /// [shown]: the menu while the pause menu is up; 3: the game's own
-  /// preload; 1: a scene some dialog loads) replaces the weakest held one,
-  /// which waits to be made ready again after it, as does an equal one not
-  /// made ready yet. [at] is the game time the game needs the scene.
+  /// lapse). A higher [rank] replaces the weakest held one, which waits to
+  /// be made ready again after it, as does an equal one not made ready yet.
+  /// Rank 4 is a scene's scripts while it shows, with [shown], such as the
+  /// menu while the pause menu is up. Rank 3 is the game's own preload and
+  /// rank 1 a scene some dialog loads. [at] is the game time the game needs
+  /// the scene.
   void predict(
     String named, {
     int rank = 3,
@@ -738,8 +739,8 @@ class RenderHost {
     double at = double.infinity,
   }) => _predict(named, rank, source?.toLowerCase(), shown, at);
 
-  /// The game needs [named] at game time [at] (its `ScenePreload`): a held
-  /// or waiting prediction of it takes the time, else the scene is
+  /// The game needs [named] at game time [at], from its `ScenePreload`. A
+  /// held or waiting prediction of it takes the time, else the scene is
   /// [predict]ed with [source] once [at] is within the horizon of the memory
   /// to spare (60 s, 15 s when short, none when critical).
   void schedule(String named, double at, {String? source}) =>
@@ -786,8 +787,9 @@ class RenderHost {
   /// (a switch closes the pause menu a frame before the menu opens; the
   /// end of an episode closes its last scene a frame before the key art
   /// opens, which on a loaded machine took seconds of wall time, while the
-  /// game held, and gave the key art's listing back at its open). A
-  /// prediction with a need time lapses [_unusedS] of game time after it.
+  /// game held, and gave the key art's listing back at its open). A scene
+  /// scheduled beyond the horizon and not opened [_unusedS] of game time
+  /// after its need time is dropped.
   static const _forgetMs = 120000;
   static const _sourceGoneS = 1.5, _unusedS = 30.0;
 

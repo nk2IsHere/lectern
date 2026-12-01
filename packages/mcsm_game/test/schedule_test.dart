@@ -63,21 +63,20 @@ void main() {
     expect(s.listedBy[NeedSource.prediction.index], 2);
   });
 
-  test(
-    'a preload records its scene\'s need, again once the last one passed',
-    () {
-      final s = PreloadScheduler(schedule)
-        ..scene('adv_x.scene', 10, double.infinity, NeedSource.prediction)
-        ..scene('adv_X.scene', 20, 50, NeedSource.preload)
-        ..scene('adv_x.scene', 30, 60, NeedSource.preload);
-      expect(s.sceneNeeds, {'adv_x.scene': 50});
-      expect(s.scenesChanged, {'adv_X.scene'});
-      s
-        ..scenesChanged.clear()
-        ..scene('adv_y.scene', 40, 45, NeedSource.preload)
-        ..scene('adv_x.scene', 70, 90, NeedSource.preload);
-      expect(s.sceneNeeds, {'adv_x.scene': 90, 'adv_y.scene': 45});
-      expect(s.scenesChanged, {'adv_y.scene', 'adv_x.scene'});
-    },
-  );
+  test('a preload with a time ahead records its scene\'s need, again once '
+      'the last one passed', () {
+    final s = PreloadScheduler(schedule)
+      ..scene('adv_x.scene', 10, double.infinity, NeedSource.prediction)
+      ..scene('adv_X.scene', 20, 50, NeedSource.preload)
+      ..scene('adv_x.scene', 30, 60, NeedSource.preload);
+    expect(s.sceneNeeds, {'adv_x.scene': 50});
+    expect(s.scenesChanged, {'adv_X.scene'});
+    s
+      ..scenesChanged.clear()
+      ..scene('adv_y.scene', 40, 45, NeedSource.preload)
+      ..scene('adv_x.scene', 70, 90, NeedSource.preload)
+      ..scene('adv_z.scene', 80, 80, NeedSource.preload);
+    expect(s.sceneNeeds, {'adv_x.scene': 90, 'adv_y.scene': 45});
+    expect(s.scenesChanged, {'adv_y.scene', 'adv_x.scene'});
+  });
 }

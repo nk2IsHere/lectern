@@ -150,8 +150,8 @@ class PreloadScheduler {
     }
   }
 
-  /// The earliest time at which each scene that `ScenePreload` asked for is
-  /// needed, by lower-case name.
+  /// The earliest time at which each scene that `ScenePreload` asked for
+  /// with a time ahead is needed, by lower-case name.
   final sceneNeeds = <String, double>{};
 
   /// The scenes whose [sceneNeeds] time came earlier since the player took
@@ -171,12 +171,14 @@ class PreloadScheduler {
   }
 
   // alloc-cold: a scene's open, preload or prediction.
-  /// Scene [name]'s package, needed at [at]. A `ScenePreload` also records
-  /// the scene's own need, with or without a package.
+  /// Scene [name]'s package, needed at [at]. A `ScenePreload` with a time
+  /// ahead also records the scene's own need, with or without a package.
   void scene(String name, double now, double at, NeedSource source) {
     final key = name.toLowerCase();
-    if (source == NeedSource.preload) {
-      // A need already past is a visit before; the scene comes again.
+    // A ScenePreload without a time ahead (Game.lua's preloads pass 0) says
+    // nothing of when the scene shows.
+    if (source == NeedSource.preload && at > now) {
+      // A need already past is a visit before, and the scene comes again.
       final was = sceneNeeds[key];
       if (was == null || at < was || was < now) {
         sceneNeeds[key] = at;

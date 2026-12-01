@@ -24,8 +24,8 @@ class Prediction {
   Stopwatch? readyAt;
   double? goneAt;
 
-  /// Orders [a] before [b] for a slot: one whose reason holds first, then
-  /// the higher rank, then the sooner need.
+  /// Orders [a] before [b] for a slot. One whose reason holds goes first,
+  /// then the higher rank, then the sooner need.
   static int order(Prediction a, Prediction b) {
     if (a.kept != b.kept) return a.kept ? 1 : -1;
     if (a.rank != b.rank) return b.rank.compareTo(a.rank);

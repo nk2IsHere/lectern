@@ -1,4 +1,4 @@
-// The render host's prediction slots: a prediction taken, given back or
+// The render host's prediction slots, with a prediction taken, given back or
 // kept past its reason, the next one, the scheduled scenes beyond the
 // horizon and the memory that sets the slots and the horizon (the streaming
 // spec in docs/superpowers/specs, "Memory budget").
@@ -20,15 +20,15 @@ extension _Predict on RenderHost {
   }
 
   /// The seconds of game time ahead within which a scheduled scene is
-  /// predicted: 60 with memory to spare, 15 when short, none when the OS
-  /// reports memory critically short.
+  /// predicted. They are 60 with memory to spare, 15 when short and none
+  /// when the OS reports memory critically short.
   double get _horizon {
     if (_room.deep) return 60;
     return _memory?.critical ?? false ? double.negativeInfinity : 15;
   }
 
-  /// A menu's prediction held: the menu shows (a new game's first scene),
-  /// or the pause menu is up.
+  /// True while a menu's prediction is held, such as a new game's first
+  /// scene while the menu shows or the menu while the pause menu is up.
   bool get _menuHeld {
     for (final p in _held) {
       if (!p.kept && p.rank >= 4) return true;
@@ -54,8 +54,8 @@ extension _Predict on RenderHost {
     if (_aheadDone.contains(key) || _open.contains(key)) return;
     if (_heldOf(key) case final h?) {
       if (at < h.at) h.at = at;
-      // Held past its reason and named again (the key art from the pause
-      // menu, then from the episode's end): the new reason holds it.
+      // Held past its reason and named again, as the key art from the pause
+      // menu and then from the episode's end. The new reason holds it.
       if (h.kept) {
         h
           ..kept = false
@@ -79,7 +79,7 @@ extension _Predict on RenderHost {
       return;
     }
     // A prediction kept past its reason keeps its slot while another is
-    // held for a reason: the new one competes with the weakest of those.
+    // held for a reason, and the new one competes with the weakest of those.
     // That one stays when it ranks higher, as high and made ready already
     // or needed sooner, or when the new one follows from a held one (a new
     // game's first scenes from the menu, which its preload names while the
@@ -107,7 +107,7 @@ extension _Predict on RenderHost {
     final scene = view.slice.sceneEntry(named)?.name ?? named;
     final key = scene.toLowerCase();
     if (!_paced || _remote == null || _open.contains(key)) return;
-    // A need already past is a visit before: the scene comes again.
+    // A need already past is a visit before, and the scene comes again.
     bool sooner(Prediction p) => at < p.at || p.at < view.clock;
     if (_heldOf(key) case final h?) {
       if (sooner(h)) h.at = at;
@@ -128,11 +128,11 @@ extension _Predict on RenderHost {
     _predict(scene, 3, source, false, at);
   }
 
-  /// The held predictions against the scenes [active] now: one opened is
-  /// kept, one whose time passed unused or whose reason went lapses (kept
-  /// past its reason while memory is to spare), past the slots the weakest
-  /// lapse; then scheduled scenes come within the horizon and the free
-  /// slots take the best waiting ones.
+  /// Checks the held predictions against the scenes [active] now. One that
+  /// opened is kept, one whose reason went lapses and is kept past its
+  /// reason while memory is to spare, and past the slots the weakest lapse.
+  /// Then scheduled scenes come within the horizon and the free slots take
+  /// the best waiting ones.
   void _dropPredictions(Set<String> active) {
     final slots = _slots;
     var resort = false;
@@ -176,12 +176,11 @@ extension _Predict on RenderHost {
     _next();
   }
 
-  /// Why [p] lapsed: its time passed unused by [RenderHost._unusedS] or its
-  /// source has been gone [RenderHost._sourceGoneS]. Null while it holds.
+  /// Returns why [p] lapsed, its source gone for [RenderHost._sourceGoneS],
+  /// or null while it holds. A need time that passed is no reason. It is
+  /// the rest of the dialog that ran at the `ScenePreload`, and Ep202's
+  /// wonderland forest opened 32 s after its time.
   String? _lapsed(Prediction p) {
-    if (p.at.isFinite && view.clock - p.at > RenderHost._unusedS) {
-      return 'its time passed unused';
-    }
     if (_holds(p)) {
       p.goneAt = null;
       return null;

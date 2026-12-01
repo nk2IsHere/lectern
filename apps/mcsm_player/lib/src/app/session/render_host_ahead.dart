@@ -1,6 +1,6 @@
-// The render host's background warm-ups: their order, the listing and the
-// making ready of a frame, the first-frame work and cooked data ahead, and
-// the release of what closed scenes alone held.
+// The render host's background warm-ups, with their order, the listing and
+// the making ready of a frame, the first-frame work and cooked data ahead,
+// and the release of what closed scenes alone held.
 part of 'render_host.dart';
 
 /// How many listed draws may wait to be made ready before a background

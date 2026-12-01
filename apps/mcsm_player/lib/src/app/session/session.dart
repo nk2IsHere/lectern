@@ -114,9 +114,9 @@ class Session {
       );
     }
     up.clear();
-    // The game times the game needs scenes at (GameView.scheduled, from
-    // its ScenePreload): a held or waiting prediction takes the time, a
-    // scene not added yet is predicted once its time is near.
+    // The game time at which the game needs a scene, from its ScenePreload
+    // (GameView.scheduled). A held or waiting prediction takes the time, and
+    // a scene not added yet is predicted once its time is near.
     for (final (:scene, :at) in view.scheduled) {
       if (_args.capture != null || !_args.prewarm) continue;
       final name = view.slice.sceneEntry(scene)?.name ?? scene;
