@@ -735,6 +735,7 @@ class _PlayerHostState extends State<PlayerHost> {
               catchGlitches: widget.args.catchGlitches,
               reviewAt: widget.args.reviewAt,
               shotAt: widget.args.shotAt,
+              shotScale: widget.args.shotScale,
               panel: widget.args.panel,
               keepTicking: widget.args.background,
               pads: _pads,

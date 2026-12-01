@@ -13,7 +13,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--shot-at=<t>[,<t>…]] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]] [--launcher] [--menu] [--menu-press=<id>[,<id>…]]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--shot-at=<t>[,<t>…]] [--shot-scale=<n>|display] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]] [--launcher] [--menu] [--menu-press=<id>[,<id>…]]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -43,6 +43,7 @@ class PlayerArgs {
     this.reviewAt,
     this.dumpAt,
     this.shotAt = const [],
+    this.shotScale = 1,
     this.panel = false,
     this.sim = 'inline',
     this.planBuild = 'inline',
@@ -235,6 +236,11 @@ class PlayerArgs {
   /// the run (real time).
   final List<double> shotAt;
 
+  /// `--shot-scale=<n>|display`: the shots' pixels per logical pixel, 1 by
+  /// default. `display` takes the window's own pixel ratio, which gives the
+  /// 3D view at the size it renders. Null is `display`.
+  final double? shotScale;
+
   /// The user store on disk (`--saves`): real time
   /// defaults to `<data>/saves/default`, captures to none; `off` is none
   /// (the store lives in memory).
@@ -401,6 +407,7 @@ class PlayerArgs {
         'review-at',
         'dump-at',
         'shot-at',
+        'shot-scale',
         'panel',
         'sim',
         'plan-build',
@@ -611,6 +618,10 @@ class PlayerArgs {
         for (final t in (opts['shot-at'] ?? '').split(','))
           if (t.isNotEmpty) num(t, '--shot-at'),
       ]..sort(),
+      shotScale: switch (opts['shot-scale'] ?? '1') {
+        'display' => null,
+        final v => num(v, '--shot-scale'),
+      },
       panel: switch (opts['panel'] ?? 'off') {
         'on' => true,
         'off' => false,

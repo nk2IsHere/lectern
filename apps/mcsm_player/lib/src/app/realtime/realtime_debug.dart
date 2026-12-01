@@ -49,7 +49,9 @@ extension _PlayerDebugActions on _PlayerAppState {
     final boundary =
         _sceneKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (dir == null || boundary == null) return;
-    final image = await boundary.toImage();
+    final image = await boundary.toImage(
+      pixelRatio: widget.shotScale ?? MediaQuery.devicePixelRatioOf(context),
+    );
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     if (bytes == null) return;

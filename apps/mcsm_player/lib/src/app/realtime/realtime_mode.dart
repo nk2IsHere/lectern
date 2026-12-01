@@ -85,6 +85,7 @@ class PlayerApp extends StatefulWidget {
     this.catchGlitches = false,
     this.reviewAt,
     this.shotAt = const [],
+    this.shotScale = 1,
     this.pads,
     this.inputDevice = InputDevice.auto,
     this.bindings,
@@ -152,6 +153,9 @@ class PlayerApp extends StatefulWidget {
   /// `--shot-at`: an F12 dump at the frame that reaches the first time, a
   /// screenshot at the frame that reaches each.
   final List<double> shotAt;
+
+  /// The shots' pixels per logical pixel, the window's own when null.
+  final double? shotScale;
 
   /// An unattended run (`--background=on`): when the OS stops sending frames
   /// (an occluded or off-Space window), frames are forced so the run goes on.
