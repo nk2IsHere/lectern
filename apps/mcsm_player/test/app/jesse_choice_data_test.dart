@@ -253,8 +253,21 @@ void main() {
       'new',
       'jesse',
     ]);
-    // Continue's panel shows the playthrough's Jesse, Female 3.
-    expect(showsImage(jessePortrait(2, 3)), isTrue);
+    // Continue's panel shows the playthrough's Jesse, Female 3. Without
+    // Ep201's female overlay the playthrough's rows take no start, and the
+    // focus starts on the new playthrough's row with the default Jesse.
+    final ep201 = catalog[2]!.firstWhere((e) => e.name == 'ep201');
+    expect(
+      showsImage(jessePortrait(2, ep201.holds('female') ? 3 : defaultJesse(2))),
+      isTrue,
+    );
+    for (final r in rows.take(2)) {
+      expect(
+        (r as UiSettingButton).disabled,
+        ep201.holds('female') ? isNull : isNotNull,
+        reason: r.id,
+      );
+    }
     (rows[1] as UiSettingButton).onPressed();
     await tester.pump(const Duration(milliseconds: 300));
     // New Game in a playthrough with saves asks first; OK is the second

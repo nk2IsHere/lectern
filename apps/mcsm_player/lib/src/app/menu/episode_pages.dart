@@ -291,11 +291,15 @@ UiMenuButton _mainAction(GameMenuState m, CatalogEntry e, String label) {
   // The texts of S2's actions [SRC ui_menu_english.landb]. Their dialog
   // nodes read in the menu's session give the Crowd Play variants.
   String text(String s) => s.replaceAll('{EPISODE NUMBER}', label);
+  // A playthrough whose Jesse the episode lacks takes no start here.
+  final jesse = m.seasons[e.season]?.jesse[slot];
+  final locked = jesse != null && !e.holds(jesseVoice(e.season, jesse));
   if (last case final save?) {
     return UiMenuButton(
       'action',
       text('Continue {EPISODE NUMBER}'),
       () => m.start(e, {'kind': 'continue', 'save': save.bundle, 'slot': slot}),
+      locked: locked,
     );
   }
   // A first playthrough asks for its Jesse first, as both games ask a new
@@ -311,6 +315,7 @@ UiMenuButton _mainAction(GameMenuState m, CatalogEntry e, String label) {
     'action',
     text('Start {EPISODE NUMBER}'),
     () => m.start(e, newGameStart(m, e, slot)),
+    locked: locked,
   );
 }
 

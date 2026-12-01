@@ -237,9 +237,10 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
           onPressed: i.onPressed ?? () {},
           disabled: i.locked
               ? 'Not available.'
-              : i.id == 'new'
-              ? missing(m.jesseOf(season))
-              : null,
+              : switch (_rowJesse(m, season, i.id)) {
+                  final j? => missing(j),
+                  null => null,
+                },
           description: [
             i.info?.body ?? '',
             if (_rowJesse(m, season, i.id) case final j?)
