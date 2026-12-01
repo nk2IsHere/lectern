@@ -45,6 +45,8 @@ The shared serialization rules and the version-CRC rule are in [archives](../tel
   - A resource vector is a node id with `DialogResourceInfo{ResourceKey; ResourceSeenTimes{f32 mfEarliest; f32 mfLatest; Set<Symbol> mAdditionalScenes}}`: when in the node's run each resource is first and last needed, in seconds.
   - A start-node offset is `{DlgObjID mID; StartNodeOffset{DlgObjID mStartNodeChain; f32 fStartTimeSeconds; f32 mfMinDurationToPreload}}`.
   - The 165 dialog packages hold 7,382 vectors and 23,458 start-node offsets; no resource lists additional scenes.
+  - The packages of the game folder's `s2` overlay without the `_lowend` copies list 404,315 resources: clips 124,553, chores 109,301, meshes 63,764, property sets 36,691, textures 20,340 and sounds 12,707.
+    A mesh's or texture's earliest time is 3–4 s into its node at the median and 88–92 s at p90. A start-node offset's `mfMinDurationToPreload` is 0 at the median, 13.2 s at p90 and at most 240 s. [LOCAL game folder s2/json/preloadpackagertd]
 - The exe's strings and RTTI tie them to scene and dialog preloading (`PreloadSceneAsQueuedAction`, `PreloadDialogAsQueuedAction`, "%s Low End Preload Packs", "%s Preloading Scene %s with %s"), and S2's Lua calls `ScenePreload`, `DlgPreload`, `PreloadAsync` and `ResourceEnableLowQualityPreload`; how the runtime schedules from them is not traced. [INF]
 
 ## `.bgh` (`BlendGraph`) [LOCAL]
