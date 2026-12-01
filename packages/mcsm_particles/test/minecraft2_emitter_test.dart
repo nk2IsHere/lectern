@@ -156,6 +156,36 @@ void main() {
     ]);
   });
 
+  test('a wide colour keeps the byte steps up to 1 and the range above', () {
+    final e = Emitter(_keys({}), null, null, clockSeed: 1);
+    final b = Bucket('k', localSpace: false);
+    b.particles.add(
+      Particle(e)
+        ..position.setValues(0, 0, 5)
+        ..life = 2
+        ..r = 1.5
+        ..g = 0.5
+        ..b = 0
+        ..a = 0.5,
+    );
+    const wide = ParticleLayout(wideColour: true);
+    expect(wide.stride, 76);
+    expect(wide.attributes[('COLOR', 0)], ('R32G32B32A32_FLOAT', 60));
+    final (bytes, _) = fillBucket(
+      b,
+      wide,
+      FillView(Vector3.zero(), Vector3(0, 0, 1)),
+      run: (_) => 1,
+    );
+    final f = ByteData.sublistView(bytes);
+    double at(int i) => f.getFloat32(60 + i * 4, Endian.little);
+    expect(bytes.sublist(48, 52), [255, 127, 0, 127]);
+    expect(at(0), 1.5);
+    expect(at(1), closeTo(127 / 255, 1e-7));
+    expect(at(2), 0);
+    expect(at(3), closeTo(127 / 255, 1e-7));
+  });
+
   test('a VFX group\'s set keys replace its emitters\'', () {
     final group = <String, Object?>{
       'Emitters - Local Rotation': [-0.7071068, 0.0, 0.0, 0.7071068],

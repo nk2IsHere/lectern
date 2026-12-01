@@ -64,10 +64,12 @@ ParticleBucketDraw? _draw(
   }
   final facing = k.geometry == 3 || k.geometry == 5 || k.faceDirection;
   final lit = k.lighting && k.envLightGroup != -2;
+  final wide = f.prefs.extendedRange;
   final layout = ParticleLayout(
     facing: facing,
     rotation3d: k.rotation3d,
     lighting: k.lighting,
+    wideColour: wide,
   );
   final runs = e.sprite?.animations ?? const <SpriteAnimation>[];
   final (bytes, count) = fillBucket(
@@ -92,6 +94,7 @@ ParticleBucketDraw? _draw(
       !identical(memo.file, file) ||
       memo.mode != mode ||
       memo.lit != lit ||
+      memo.wide != wide ||
       memo.prog == null) {
     final prog = _program(f, k, file, alphaTest, lit);
     if (prog == null) return null;
@@ -102,6 +105,7 @@ ParticleBucketDraw? _draw(
       ..file = file
       ..mode = mode
       ..lit = lit
+      ..wide = wide
       ..prog = prog
       ..registers = <int, (String, int)>{
         for (final a in vs.attributes)
@@ -236,7 +240,7 @@ Program? _program(
 final class _BucketMemo {
   Object? keys, file;
   int mode = -1;
-  bool lit = false;
+  bool lit = false, wide = false;
   Program? prog;
   Map<int, (String, int)>? registers;
   DrawState? state;

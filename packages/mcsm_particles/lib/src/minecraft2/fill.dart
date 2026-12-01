@@ -13,17 +13,28 @@ import 'particle.dart';
 /// NORMAL1 (the 3D rotation path), TEXCOORD2 (lighting) and TEXCOORD0
 /// (the corner), four vertices a particle (formats/s2/particles.md "The
 /// vertex fill").
+///
+/// With [wideColour] the draw reads COLOR0 as four floats after TEXCOORD0,
+/// with the channels above 1 that the byte clamps. Values up to 1 keep the
+/// byte's steps.
 class ParticleLayout {
   const ParticleLayout({
     this.facing = false,
     this.rotation3d = false,
     this.lighting = false,
+    this.wideColour = false,
   });
-  final bool facing, rotation3d, lighting;
+  final bool facing, rotation3d, lighting, wideColour;
 
   int get stride =>
-      52 + (facing ? 16 : 0) + (rotation3d ? 16 : 0) + (lighting ? 4 : 0) + 8;
+      52 +
+      (facing ? 16 : 0) +
+      (rotation3d ? 16 : 0) +
+      (lighting ? 4 : 0) +
+      8 +
+      (wideColour ? 16 : 0);
 
+  // alloc-cold: read when a bucket's keys or the range change.
   /// Each attribute's (semantic, index) → (DXGI format, byte offset).
   Map<(String, int), (String, int)> get attributes {
     var o = 52;
@@ -46,6 +57,7 @@ class ParticleLayout {
       o += 4;
     }
     out[('TEXCOORD', 0)] = ('R32G32_FLOAT', o);
+    if (wideColour) out[('COLOR', 0)] = ('R32G32B32A32_FLOAT', o + 8);
     return out;
   }
 }
@@ -132,6 +144,13 @@ const _cornerX = [-1.0, 1.0, 1.0, -1.0], _cornerY = [-1.0, -1.0, 1.0, 1.0];
 /// A colour channel as the fill packs it.
 int _byte(double v) => (ucrt.r32(v).clamp(0.0, 1.0) * 255).truncate();
 
+/// A colour channel of a wide colour. Up to 1 it is the byte's value and
+/// above 1 the channel itself.
+double _wide(double v, int byte) {
+  final r = ucrt.r32(v);
+  return r > 1 ? r : byte / 255;
+}
+
 void _f4(ByteData out, int off, double x, double y, double z, double w) {
   out
     ..setFloat32(off, x, Endian.little)
@@ -215,6 +234,16 @@ void _vertex(
     out
       ..setFloat32(p, _cornerX[v], Endian.little)
       ..setFloat32(p + 4, _cornerY[v], Endian.little);
+    if (layout.wideColour) {
+      _f4(
+        out,
+        p + 8,
+        _wide(q.r * (gi * tint.x), c0),
+        _wide(q.g * (gi * tint.y), c1),
+        _wide(q.b * (gi * tint.z), c2),
+        c3 / 255,
+      );
+    }
   }
 }
 
