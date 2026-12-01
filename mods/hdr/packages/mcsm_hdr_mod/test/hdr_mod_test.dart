@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' show Size;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_hdr_mod/mcsm_hdr_mod.dart';
@@ -135,5 +136,16 @@ void main() {
     final setup = s.rows('display', o).last as UiSettingButton;
     setup.onPressed();
     expect(o.opened, [hdrSetupPage]);
+  });
+
+  test('the pattern keeps whole device pixels a texel', () {
+    // The setup's box at a scale of 0.9375 on a display of two device
+    // pixels a pixel takes one device pixel a texel in its middle.
+    final r = patternRect(const Size(937.5, 262.5), 2, 992, 300);
+    expect(r.width * 2, 992);
+    expect(r.height * 2, 300);
+    expect(r.left * 2, 442);
+    // A box smaller than the image scales it down to fit.
+    expect(patternRect(const Size(496, 300), 1, 992, 300).width, 496);
   });
 }

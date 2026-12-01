@@ -12,6 +12,7 @@ import 'src/hdr_settings.dart';
 export 'src/exr.dart';
 export 'src/hdr_curve.dart';
 export 'src/hdr_display.dart';
+export 'src/hdr_pattern.dart' show patternRect;
 export 'src/hdr_settings.dart';
 
 /// Registers the mod in the UI isolate. The game folder turns it on with its

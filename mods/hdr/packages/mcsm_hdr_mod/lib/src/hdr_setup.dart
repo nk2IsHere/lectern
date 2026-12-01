@@ -30,10 +30,11 @@ class HdrSetup extends StatefulWidget {
   State<HdrSetup> createState() => _HdrSetupState();
 }
 
-/// The texture of S2's gamma screen, whose logo is near black on black, and
-/// the band of it that the logo fills [LOCAL S2 ui_gamma_image.d3dtx].
-const _logo = 'ui_gamma_image';
-const _logoBand = Rect.fromLTRB(0, 0.36, 1, 0.64);
+/// S2's logo of its recaps, 1024 texels square with an alpha of 8 bits, and
+/// the band of it that the logo fills, its alpha above 8 from texel 21 to
+/// 1002 and from row 367 to 657 [LOCAL S2 ui_previouslyOn_titleLogo.d3dtx].
+const _logo = 'ui_previouslyOn_titleLogo';
+const _logoBand = Rect.fromLTRB(16 / 1024, 362 / 1024, 1008 / 1024, 662 / 1024);
 
 /// The encoded value of the black step's logo before the black level.
 const _blackLogo = 3 / 255;
@@ -44,7 +45,7 @@ class _HdrSetupState extends State<HdrSetup> {
   /// The step shown: 0 the peak, 1 paper white, 2 the black level.
   int _page = 0;
   PatternMask? _mask;
-  ui.Image? _picture;
+  ui.Image? _picture, _field;
   (int, double, double)? _drawn;
   final _patternKey = GlobalKey();
   static final _probe = Platform.environment['MCSM_HDR_PROBE'] != null;
@@ -89,6 +90,7 @@ class _HdrSetupState extends State<HdrSetup> {
   @override
   void dispose() {
     _picture?.dispose();
+    _field?.dispose();
     super.dispose();
   }
 
@@ -148,7 +150,9 @@ class _HdrSetupState extends State<HdrSetup> {
     if (_drawn != key) {
       _drawn = key;
       _picture?.dispose();
+      _field?.dispose();
       _picture = m.picture(logo, field);
+      _field = solidPicture(field);
       if (_probe) _probeLater(m, logo, field);
     }
     return _picture;
@@ -159,11 +163,18 @@ class _HdrSetupState extends State<HdrSetup> {
   void _probeLater(PatternMask m, double logo, double field) {
     final page = _page, value = _value;
     Timer(const Duration(milliseconds: 400), () async {
+      if (!mounted) return;
       final box = _patternKey.currentContext?.findRenderObject() as RenderBox?;
       if (box == null || !box.hasSize) return;
       final (inLogo, inField) = m.probes();
+      final r = patternRect(
+        box.size,
+        MediaQuery.devicePixelRatioOf(context),
+        m.width,
+        m.height,
+      );
       Offset at(Offset share) => box.localToGlobal(
-        Offset(share.dx * box.size.width, share.dy * box.size.height),
+        r.topLeft + Offset(share.dx * r.width, share.dy * r.height),
       );
       final s = await _d.samples([at(inLogo), at(inField)]);
       String f(List<double> v) => v.map((x) => x.toStringAsFixed(4)).join(' ');
@@ -210,7 +221,11 @@ class _HdrSetupState extends State<HdrSetup> {
               top: 280 * px,
               width: 1000 * px,
               height: 280 * px,
-              child: PatternView(key: _patternKey, image: picture),
+              child: PatternView(
+                key: _patternKey,
+                image: picture,
+                field: picture == null ? null : _field,
+              ),
             ),
           if (_hasSlider)
             UiAt(

@@ -204,10 +204,15 @@ The Display tab, beside the brightness rows. The keys are kept with the player's
 | Paper White | `Player - Paper White` | With HDR on, on Windows and Linux | In nits, from 80 to 500, by default the system's SDR content brightness |
 | HDR Setup | – | With HDR on | Opens the setup screen |
 
-The setup screen follows the brightness screen's layout. Its first page shows S2's logo at the candidate peak over
-a field at 0.9 of it. The slider moves the peak until the logo just disappears. Its second page, on Windows and
-Linux only, shows S2's key art beside a menu panel. The slider moves paper white. Left and right move the slider;
-Enter, Escape and Done keep the value shown.
+The setup screen follows the brightness screen's layout in three steps. The first shows S2's logo at the candidate
+peak over a field at the display's top. Its slider raises the peak until the logo just disappears. The second, on
+Windows and Linux, shows S2's key art beside a menu panel with a slider for paper white. On macOS it says that white
+follows the system. The third shows the logo near black on black. Its slider moves the black level
+(`Player - HDR Black`, the output pass's exponent near black) until the logo is barely visible. The logo is the
+recap's title (`ui_previouslyOn_titleLogo`, 1024 texels square): its alpha times its brightest channel is the mask,
+which keeps the letters' faces and drops their dark outlines. The pattern is a texture of half floats in extended
+sRGB, drawn at a whole number of device pixels a texel. Left and right move the slider; Enter, Escape and Done keep
+the value shown.
 
 ## The mod
 
