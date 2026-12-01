@@ -12,11 +12,6 @@
 /// `--census=<file>` writes every shader they draw or dispatch (frames, id);
 /// `--clock=<file>` each frame's game time; `--window=<w>x<h>` sizes the
 /// frame as the player does; `--forget` lets closed scenes' agents go too.
-/// `--schedule[=<file>]` follows the episode's preload schedule over the
-/// replay and prints, for each switch and cut, the share of its first plan's
-/// meshes and textures that the schedule listed before it (`--verbose`: the
-/// files it missed; `--preload`: the session preloads as the player's does,
-/// predictions included).
 /// ```
 /// dart run tool/route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
