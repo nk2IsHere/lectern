@@ -4,7 +4,6 @@
 // cursor selects the button under it.
 import 'dart:async';
 
-import 'package:flutter/gestures.dart' show PointerHoverEvent;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 

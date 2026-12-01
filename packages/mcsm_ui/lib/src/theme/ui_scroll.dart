@@ -1,5 +1,4 @@
 // A scroll controller whose list glides to where the mouse wheel sends it.
-import 'package:flutter/animation.dart';
 import 'package:flutter/widgets.dart';
 
 /// A [ScrollController] whose positions answer the mouse wheel with a short
