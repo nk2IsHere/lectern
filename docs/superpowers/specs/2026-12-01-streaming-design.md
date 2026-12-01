@@ -166,7 +166,9 @@ runs wherever it saves time, and `MemoryRoom` limits how far ahead it goes, not 
   next two switches and the files of the next 60 s of every scheduled node.
 - Short of room, the horizon is the next switch and the next 15 s, the exe's own `Preload - Seconds of Content`.
 - Critical, the work ahead stops and the switch makes ready in its hold, as today.
-- An entry ahead is let go when its scene closes without being shown or when its time passed unused by 30 s, with
+- An entry ahead lapses when its source scene closes without the scene being shown or when its time passed unused
+  by 30 s. With room a lapsed scene keeps its place while the other place serves the scenes coming: the main menu's
+  key art, which only the pause menu's script names ahead, stays ready for the end of the episode. Short of room it is let go with
   `Assets.forget` and `FramePlanMaker.forgetAhead`. The run trace's `mem` line gets the bytes held ahead, by kind.
 
 ## Continue and restore
@@ -194,9 +196,11 @@ The steps that need no worker group go first.
 1. The schedule file and the scheduler, with no consumer. Check: for every switch and cut of the replays, the share
    of the meshes and textures of its first plan that the schedule listed before it, and the seconds ahead.
    The work goes on only if the schedule covers most of them; otherwise the listing stays the source.
-2. Render data and listing from the schedule. Check: no mesh, texture or shard loads in any in-episode hold or at
-   the key art; the listing in the hold under 50 ms; the footprint's median and peak over the Ep205 route on the Mac
-   against today's.
+2. The schedule drives the predictions. The scenes that `ScenePreload` asks for reach the player with their need
+   times, the render host holds two predicted scenes while memory is to spare, and a prediction whose reason went
+   stays held then. The in-episode switches already find their render data ready from the predictions; the key art
+   was the one switch that made its render data in its hold. Check: no mesh, texture or shard loads in any in-episode
+   hold or at the key art; the footprint's median and peak over the Ep205 route on the Mac against today's.
 3. Vulkan pipeline states ahead (`RenderPipeline.prewarm`). Check: the first record at the tower, the tower prison and
    the continues on the RTX under 50 ms, against 0.4–1.2 s.
 4. Continue and restore schedules. Check: the continue's and the restore's holds against the targets.
@@ -205,7 +209,8 @@ The steps that need no worker group go first.
    footprint over the Ep205 route within 0.3 GB of today's.
 6. The worker group, with the parsing of GLB, KTX2 and shards on it. Check: the UI's making ready per mesh and per
    texture, the scavenges in the holds, the frame gaps while a scene is made ready ahead.
-7. The first plan's frame memory ahead. Check: the first plan under twice a steady plan in every switch.
+7. The first plan's frame memory ahead, and the listing of an opened scene that its listing ahead already made.
+   Check: the listing in the hold under 50 ms; the first plan under twice a steady plan in every switch.
 8. Chores and clips from the dialog packages, parsed on the worker group and paced by the schedule. Check: the open's
    lazy loads 0; the worker job time inside holds.
 
