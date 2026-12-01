@@ -49,6 +49,10 @@ What is in flight right now is in [state.md](state.md).
 
 - The game stays one folder of overlays (owner, 2026-11-29): each season holds each path once and an episode holds what differs from its season ([one game folder](../superpowers/specs/2026-11-25-game-tree.md)). The merge of every episode into one slice is dropped for good; shared assets are deduplicated within a season by the overlays, and the seasons share almost nothing.
 
+## Overlays packed into archives
+
+- Each overlay can be packed into one archive (zip), and packed is the default for a shipped game, as CryEngine's `.pak` files are (owner, 2026-12-01; after streaming and HDR output): the game folder then holds a season's and each episode's archive beside their `metadata.yml`, and the lookup reads through them as it reads folders today; an unpacked folder stays usable for development and mods. Open for its design: compression per file type (meshes and textures stored, text compressed), how streaming reads from it (offsets for direct reads, memory mapping), how a remake and a mod update an archive, and the size and load-time gains measured on both machines.
+
 ## One UI in Flutter
 
 - Every menu, interaction and presentation scene of both seasons drawn by Flutter in S2's look, as the game's launcher, save screen and settings too; the game's Lua keeps every rule; edits to the game live in the first mod overlay (owner, 2026-11-29: the [design](../superpowers/specs/2026-11-29-flutter-ui-design.md) and its [plan](../superpowers/specs/2026-11-29-flutter-ui-plan.md)).
