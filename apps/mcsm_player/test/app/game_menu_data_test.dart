@@ -44,15 +44,17 @@ void main() {
     'from the shared one holds',
     () async {
       final store = _store(2)!;
-      final s1Sets = {for (final e in catalog[1]!) e.episodeSet.toLowerCase()};
+      final otherSets = {
+        for (final e in catalog[1]!) e.episodeSet.toLowerCase(),
+      };
       final own = await readMenuSeason(
         catalog[2]!.first.path,
         store,
         const [],
-        otherSeasons: s1Sets,
+        otherSeasons: otherSets,
       );
       expect(
-        own.saves.where((s) => s1Sets.contains(s.project.toLowerCase())),
+        own.saves.where((s) => otherSets.contains(s.project.toLowerCase())),
         isEmpty,
       );
       final all = await readMenuSeason(catalog[2]!.first.path, store, const []);
