@@ -325,37 +325,44 @@ class _PaperWhiteExample extends StatelessWidget {
   const _PaperWhiteExample();
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const Expanded(
-        flex: 3,
-        child: UiImage('ui_carouselDisplay_imageEpisode1', cover: true),
-      ),
-      Expanded(
-        flex: 2,
-        child: ColoredBox(
-          color: const Color(0xE0101010),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              UiText('Paper White', style: UiStyles.rowLabel, width: 500),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final g in const [0x40, 0x80, 0xC0, 0xFF])
-                    Container(
-                      width: 60,
-                      height: 60,
-                      color: Color.fromARGB(255, g, g, g),
-                    ),
-                ],
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Expanded(
+          flex: 3,
+          child: UiImage('ui_carouselDisplay_imageEpisode1', cover: true),
+        ),
+        Expanded(
+          flex: 2,
+          child: ColoredBox(
+            color: const Color(0xE0101010),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                UiText('Paper White', style: UiStyles.rowLabel, width: 500),
+                const SizedBox(height: 24),
+                // The swatches keep inside the panel at any window size.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final g in const [0x40, 0x80, 0xC0, 0xFF])
+                        Container(
+                          width: 60 * px,
+                          height: 60 * px,
+                          color: Color.fromARGB(255, g, g, g),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
