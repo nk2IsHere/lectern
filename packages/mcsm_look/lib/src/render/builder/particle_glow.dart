@@ -29,11 +29,13 @@ const _dullWords = ['smoke', 'puff', 'dust'];
 /// those of `fx_fireTorchEmitter.sprite` or `fx_embersEmitter` do and those
 /// of `fx_torchSmokeMobile` do not.
 bool glowingParticle(String? name) =>
-    name != null && (_glowing[name] ??= _glows(name.toLowerCase()));
+    name != null && (_glowing[name] ??= _glows(name));
 
 // alloc: once per sprite name
 final _glowing = <String, bool>{};
 
 // alloc-cold: once per sprite name.
-bool _glows(String n) =>
-    _glowWords.any(n.contains) && !_dullWords.any(n.contains);
+bool _glows(String name) {
+  final n = name.toLowerCase();
+  return _glowWords.any(n.contains) && !_dullWords.any(n.contains);
+}
