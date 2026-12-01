@@ -220,7 +220,16 @@ class GameMenuState extends State<GameMenu> {
         read();
         continue;
       }
-      readMenuSeason(first.path, widget.stores[season], menuTextNodes(season))
+      readMenuSeason(
+            first.path,
+            widget.stores[season],
+            menuTextNodes(season),
+            otherSeasons: {
+              for (final MapEntry(key: s, value: l) in widget.catalog.entries)
+                if (s != season)
+                  for (final e in l) e.episodeSet.toLowerCase(),
+            },
+          )
           .then((d) {
             if (!mounted) return;
             setState(() => seasons[season] = d);
@@ -237,9 +246,32 @@ class GameMenuState extends State<GameMenu> {
     }
   }
 
+  /// The last focused node in the tree, for the presses' keys. While the
+  /// window is not active Flutter parks the focus on its root scope outside
+  /// the tree until the window returns. An unattended run's window loses its
+  /// activation whenever another window takes it.
+  FocusNode? _lastFocus;
+
+  void _keepFocus() {
+    if (primaryFocus?.context != null) _lastFocus = primaryFocus;
+  }
+
+  /// Returns the context that a press's key acts on. Gives a parked focus
+  /// back to the last focused node first.
+  Future<BuildContext?> _pressFocus() async {
+    final last = _lastFocus;
+    if (primaryFocus?.context == null && last?.context != null) {
+      last!.requestFocus();
+      await Future<void>.delayed(Duration.zero);
+    }
+    return primaryFocus?.context;
+  }
+
   /// Presses [GameMenu.presses] on the pages they open, each after a shot.
   Future<void> _press() async {
     final presses = widget.presses;
+    FocusManager.instance.addListener(_keepFocus);
+    _keepFocus();
     for (var i = 0; i <= presses.length; i++) {
       await Future<void>.delayed(const Duration(seconds: 1));
       if (!mounted) return;
@@ -247,7 +279,7 @@ class GameMenuState extends State<GameMenu> {
       if (i == presses.length || !mounted) return;
       if (presses[i] == 'wait') continue;
       if (presses[i] == 'enter') {
-        final ctx = primaryFocus?.context;
+        final ctx = await _pressFocus();
         if (ctx != null && ctx.mounted) {
           Actions.maybeInvoke(ctx, const ActivateIntent());
         }
@@ -258,7 +290,7 @@ class GameMenuState extends State<GameMenu> {
         continue;
       }
       if (presses[i] case 'left' || 'right') {
-        final ctx = primaryFocus?.context;
+        final ctx = await _pressFocus();
         if (ctx != null && ctx.mounted) {
           Actions.maybeInvoke(
             ctx,
@@ -272,7 +304,7 @@ class GameMenuState extends State<GameMenu> {
         return;
       }
       if (presses[i] case 'up' || 'down' || 'page' || 'home' || 'end') {
-        final ctx = primaryFocus?.context;
+        final ctx = await _pressFocus();
         if (ctx != null && ctx.mounted) {
           Actions.maybeInvoke(ctx, switch (presses[i]) {
             'up' => const DirectionalFocusIntent(TraversalDirection.up),
@@ -400,6 +432,7 @@ class GameMenuState extends State<GameMenu> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_keepFocus);
     _write?.cancel();
     _flush();
     super.dispose();
