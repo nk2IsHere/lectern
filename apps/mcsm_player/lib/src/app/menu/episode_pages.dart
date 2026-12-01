@@ -11,6 +11,7 @@ import 'game_catalog.dart';
 import 'game_menu.dart';
 import 'menu_pages.dart';
 import 'menu_service.dart';
+import 'save_delete.dart';
 
 /// The textures of the episode menu beside the kit's, S2's display art of
 /// its episodes with a Jesse and the carousel's own.
@@ -325,11 +326,18 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
               }),
               info: info,
             ),
+        // A playthrough of the list has saves, which the new game's
+        // saves follow.
         for (final slot in slots)
           UiMenuButton(
             'new:$slot',
             'New Game · ${playthrough(slot)}',
-            () => m.start(e, newGameStart(m, e, slot)),
+            () => confirmNewGame(
+              m,
+              stripMarkup(episodeTitles(m, e).$1),
+              slot,
+              () => m.start(e, newGameStart(m, e, slot)),
+            ),
             info: info,
           ),
         UiMenuButton(

@@ -101,6 +101,27 @@ final class MenuSeasonData {
   final Map<String, Set<int>> finished;
 
   static const empty = MenuSeasonData(texts: {}, saves: [], prefs: {});
+
+  /// The season without the save [bundle], or without the playthrough
+  /// [slot] when [bundle] is null.
+  MenuSeasonData without(String slot, {String? bundle}) => MenuSeasonData(
+    texts: texts,
+    saves: [
+      for (final s in saves)
+        if (bundle == null ? s.slot != slot : s.bundle != bundle) s,
+    ],
+    prefs: prefs,
+    diagrams: diagrams,
+    choices: [
+      for (final c in choices)
+        if (bundle != null || c.slot != slot) c,
+    ],
+    hasChoiceData: hasChoiceData,
+    finished: {
+      for (final e in finished.entries)
+        if (bundle != null || e.key != slot) e.key: e.value,
+    },
+  );
 }
 
 /// The prefs the settings show, as both seasons' Options menus name them
@@ -147,12 +168,81 @@ Future<void> writeMenuPrefs(
   UserStore(store).save(g, 'prefs.prop', index: false);
 });
 
-GameSession _session(String slice, String? store, {bool system = true}) {
+/// Deletes the save bundle [save] of the save slot [slot] from [store], or
+/// the whole slot with its saves and event log when [save] is null, by the
+/// season's own SaveLoad_Delete and SaveLoad_DeleteSlot [SRC SaveLoad.lua,
+/// Menu_Saves.lua of both seasons]. The files of the resources they delete
+/// go. The bundles they save are written. Runs on a worker isolate.
+Future<void> deleteMenuSaves(
+  String slice,
+  String store, {
+  required String slot,
+  String? save,
+}) => Isolate.run(() {
+  final held = _HeldStore(store);
+  final g = _session(slice, store, user: held);
+  Set<String> names() => {
+    ...g.resources.bundles.keys,
+    ...g.resources.createdResources,
+    ...g.resources.resourceLocations.keys,
+  };
+  final before = names();
+  held.saved.clear();
+  final call = save == null
+      ? 'SaveLoad_DeleteSlot(${_lua(slot)})'
+      : 'SaveLoad_Delete(${_lua(save)}, ${_lua(slot)})';
+  // SaveLoad_DeleteSlot and EventLog_Delete yield between their deletes,
+  // which only a thread may do.
+  g.lua.sm.doString('''
+    pcall(require, "SaveLoad.lua")
+    pcall(require, "EventLog.lua")
+    mcsmMenuDeleted = false
+    ThreadStart(function() $call; mcsmMenuDeleted = true end)
+  ''');
+  for (var i = 0; i < 300; i++) {
+    final r = g.lua.sm.doString('return tostring(mcsmMenuDeleted)');
+    if (r.firstOrNull == 'true') break;
+    g.tick(1 / 30);
+  }
+  final r = g.lua.sm.doString('return tostring(mcsmMenuDeleted)');
+  if (r.firstOrNull != 'true') {
+    throw StateError('menu: the deletion of $call did not end');
+  }
+  final gone = before.difference(names());
+  final out = UserStore(store);
+  for (final name in held.saved) {
+    if (before.contains(name) && g.resources.bundles.containsKey(name)) {
+      out.save(g, name, index: false);
+    }
+  }
+  out.remove(gone);
+});
+
+/// A store that reads [dir] and notes the resources the game saves in place
+/// of writing them.
+final class _HeldStore extends UserStore {
+  _HeldStore(super.dir) : super(writable: false);
+
+  final saved = <String>{};
+
+  @override
+  bool save(GameSession s, String name, {bool index = true}) {
+    saved.add(name.toLowerCase());
+    return false;
+  }
+}
+
+GameSession _session(
+  String slice,
+  String? store, {
+  bool system = true,
+  UserStore? user,
+}) {
   registerBuildMods();
   final g = GameSession(
     slice,
     timeSeed: fixedTimeSeed,
-    store: store == null ? null : UserStore(store, writable: false),
+    store: user ?? (store == null ? null : UserStore(store, writable: false)),
   );
   // The engine's scripts, and for reading the system file as the menu's
   // script state has it (Callback, the SaveLoad and Menu modules' needs).

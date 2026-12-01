@@ -217,7 +217,8 @@ void main() {
     expect(started.single, startsWith('ep202 '));
     started.clear();
     // More Options: a Continue for each playthrough with a save of the
-    // episode, then the first New Game.
+    // episode, then the first New Game, which asks first in a playthrough
+    // with saves. Cancel has the focus.
     state.open('episode:ep202');
     await tester.pump();
     await shot('menu_episode202');
@@ -229,6 +230,16 @@ void main() {
       await key0(LogicalKeyboardKey.arrowDown);
     }
     await key0(LogicalKeyboardKey.enter);
+    if (seasons[2]!.saves.isNotEmpty) {
+      expect(state.popup, isNotNull);
+      await shot('menu_episode202_new_game_popup');
+      await key0(LogicalKeyboardKey.enter);
+      expect(state.popup, isNull);
+      expect(started, isEmpty);
+      await key0(LogicalKeyboardKey.enter);
+      await key0(LogicalKeyboardKey.arrowDown);
+      await key0(LogicalKeyboardKey.enter);
+    }
     final start = jsonDecode(started.single.substring(6)) as Map;
     expect(started.single, startsWith('ep202 '));
     expect(start['kind'], 'episode');

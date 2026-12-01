@@ -8,6 +8,7 @@ import '../launch/args.dart' show InputKind;
 import 'choice_record.dart';
 import 'episode_pages.dart';
 import 'game_menu.dart';
+import 'save_delete.dart';
 
 UiSettingsPage _page(
   GameMenuState m,
@@ -156,8 +157,10 @@ UiSettingsPage creditsPage(GameMenuState m) {
 }
 
 /// An episode's More Options on the tab screen, its items as rows: a button
-/// for each start and a heading for each group.
-UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p) {
+/// for each start and a heading for each group. The rows of a playthrough,
+/// `continue:<slot>` and `new:<slot>`, delete it as their second action.
+UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
+  final store = m.widget.stores[season];
   final rows = <UiSetting>[
     for (final i in p.items)
       switch (i) {
@@ -169,6 +172,14 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p) {
           onPressed: i.onPressed ?? () {},
           disabled: i.locked ? 'Not available.' : null,
           description: i.info?.body ?? '',
+          actions: [
+            if (RegExp(r'^(?:continue|new):(.+)$').firstMatch(i.id)
+                case final slot? when store != null)
+              UiRowAction(
+                'Delete ${playthroughName(slot[1]!)}',
+                () => confirmDeletePlaythrough(m, season, slot[1]!),
+              ),
+          ],
         ),
         UiMenuText() => UiSettingHeading(i.id, stripMarkup(i.text)),
         _ => UiSettingHeading(i.id, ''),

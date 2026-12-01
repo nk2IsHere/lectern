@@ -1,0 +1,191 @@
+part of 'game_menu.dart';
+
+// The presses of an unattended run of the menu (`--menu-press`), each on
+// the page it opens.
+extension _MenuPresses on GameMenuState {
+  /// Returns the context that a press's key acts on. Gives a parked focus
+  /// back to the last focused node first.
+  Future<BuildContext?> _pressFocus() async {
+    final last = _lastFocus;
+    if (primaryFocus?.context == null && last?.context != null) {
+      last!.requestFocus();
+      await Future<void>.delayed(Duration.zero);
+    }
+    return primaryFocus?.context;
+  }
+
+  /// Presses [GameMenu.presses] on the pages they open, each after a shot.
+  Future<void> _press() async {
+    final presses = widget.presses;
+    final env = Platform.environment;
+    final every = int.tryParse(env['MCSM_MENU_PRESS_MS'] ?? '') ?? 1000;
+    final shots = int.tryParse(env['MCSM_MENU_SHOTS'] ?? '') ?? 1;
+    FocusManager.instance.addListener(_keepFocus);
+    _keepFocus();
+    for (var i = 0; i <= presses.length; i++) {
+      await Future<void>.delayed(Duration(milliseconds: every));
+      if (!mounted) return;
+      if (shots > 0 && (i % shots == 0 || i == presses.length)) {
+        await widget.onShot?.call(i);
+      }
+      if (i == presses.length || !mounted) return;
+      if (presses[i] == 'wait') continue;
+      if (presses[i].startsWith('wait:')) {
+        final ms = int.tryParse(presses[i].substring(5)) ?? 0;
+        await Future<void>.delayed(Duration(milliseconds: ms));
+        continue;
+      }
+      if (presses[i] == 'enter') {
+        final ctx = await _pressFocus();
+        if (ctx != null && ctx.mounted) {
+          Actions.maybeInvoke(ctx, const ActivateIntent());
+        }
+        continue;
+      }
+      if (presses[i] == 'back') {
+        back();
+        continue;
+      }
+      if (presses[i] case 'left' || 'right' || 'delete' || 'delete2') {
+        final ctx = await _pressFocus();
+        if (ctx != null && ctx.mounted) {
+          Actions.maybeInvoke(ctx, switch (presses[i]) {
+            'left' => const UiAdjustIntent(-1),
+            'right' => const UiAdjustIntent(1),
+            'delete' => const UiRowActionIntent(0),
+            _ => const UiRowActionIntent(1),
+          });
+        }
+        continue;
+      }
+      if (presses[i].startsWith('debug:')) {
+        _pressDebug(presses[i].substring(6));
+        return;
+      }
+      if (presses[i] case 'up' || 'down' || 'page' || 'home' || 'end') {
+        final ctx = await _pressFocus();
+        if (ctx != null && ctx.mounted) {
+          Actions.maybeInvoke(ctx, switch (presses[i]) {
+            'up' => const DirectionalFocusIntent(TraversalDirection.up),
+            'down' => const DirectionalFocusIntent(TraversalDirection.down),
+            'page' => const ScrollIntent(
+              direction: AxisDirection.down,
+              type: ScrollIncrementType.page,
+            ),
+            _ => ScrollToDocumentBoundaryIntent(forward: presses[i] == 'end'),
+          });
+        }
+        continue;
+      }
+      final page = buildMenuPage(this, pages.last);
+      if (page.carousel case final c?) {
+        _carouselPress(c, presses[i]);
+        continue;
+      }
+      if (page.settings case final p?) {
+        _settingsPress(p, presses[i]);
+        continue;
+      }
+      final items = page.page.items;
+      final button = items
+          .whereType<UiMenuButton>()
+          .where((b) => b.id == presses[i])
+          .firstOrNull;
+      if (button == null) {
+        throw StateError(
+          '--menu-press: page ${pages.last} has no button ${presses[i]}',
+        );
+      }
+      button.onPressed?.call();
+    }
+  }
+
+  /// Starts the episode selected on the episode select (or of the open
+  /// More Options) as the button of its shipped debug menu with the script
+  /// [spec] does, in a new playthrough. [spec] is `<script>` or
+  /// `<script>:<n>`, the n-th button of that script. For unattended checks
+  /// of an episode's end and the hand-over to the next.
+  void _pressDebug(String spec) {
+    final page = pages.last;
+    final c = _carousel.currentState;
+    final name = page.startsWith('episode:')
+        ? page.substring(8)
+        : c == null
+        ? null
+        : buildMenuPage(this, page).carousel?.cards[c.index].id;
+    final e = [
+      for (final l in widget.catalog.values) ...l,
+    ].where((x) => x.name == name).firstOrNull;
+    if (e == null) {
+      throw StateError('--menu-press: debug:$spec needs an episode selected');
+    }
+    final at = spec.lastIndexOf(':');
+    final n = at < 0 ? null : int.tryParse(spec.substring(at + 1));
+    final script = n == null ? spec : spec.substring(0, at);
+    final buttons = [
+      for (final d in launcherData(e.path, null).debugMenu)
+        if (d.script?.toLowerCase() == script.toLowerCase()) d,
+    ];
+    if (buttons.length < (n ?? 1)) {
+      throw StateError(
+        '--menu-press: ${e.name} has no debug menu button for $spec',
+      );
+    }
+    final d = buttons[(n ?? 1) - 1];
+    start(e, {
+      'kind': 'debug',
+      'script': d.script,
+      'command': ?d.command,
+      'slot': nextFreeSlot(widget.stores[e.season]),
+    });
+  }
+
+  /// Presses [id] on the episode select [c]. A card's id selects it,
+  /// `action` presses the selected card's button and `more` its More
+  /// Options.
+  void _carouselPress(UiCarouselPage c, String id) {
+    final state = _carousel.currentState;
+    final at = c.cards.indexWhere((x) => x.id == id);
+    if (state != null && at >= 0) {
+      state.select(at);
+      return;
+    }
+    final card = state == null ? null : c.cards[state.index];
+    switch (id) {
+      case 'action' when card?.action != null:
+        card!.action!.onPressed?.call();
+      case 'more' when card?.legend.isNotEmpty ?? false:
+        card!.legend.last.onPressed?.call();
+      default:
+        throw StateError('--menu-press: the episode select has no $id');
+    }
+  }
+
+  /// Presses [id] on the settings [p]: a tab's id shows that tab and a
+  /// row's id presses the row as Enter does, toggling a checkbox, stepping a
+  /// choice or pressing a button.
+  void _settingsPress(UiSettingsPage p, String id) {
+    final tab = p.tabs.indexWhere((t) => t.id == id);
+    if (tab >= 0) {
+      p.onTab(tab);
+      return;
+    }
+    switch (p.shown?.rows.where((r) => r.id == id).firstOrNull) {
+      case UiSettingCheck(:final value, :final onChanged):
+        onChanged(!value);
+      case UiSettingChoice(:final values, :final index, :final onChanged):
+        onChanged((index + 1) % values.length);
+      case UiSettingButton(:final onPressed):
+        onPressed();
+      case UiSettingCycle(:final onStep):
+        onStep(1);
+      case UiSettingSlider(:final value, :final step, :final onChanged):
+        onChanged((value + step).clamp(0.0, 1.0));
+      // A binding waits for a key that an unattended run does not press.
+      case UiSettingBinding() || UiSettingHeading() || UiSettingInfo():
+        break;
+      case null:
+        throw StateError('--menu-press: the settings have no tab or row $id');
+    }
+  }
+}

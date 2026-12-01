@@ -15,6 +15,7 @@ import 'episode_pages.dart';
 import 'game_catalog.dart';
 import 'game_menu.dart';
 import 'menu_service.dart' show MenuSave;
+import 'save_delete.dart';
 import 'settings_tabs.dart';
 import 'tab_pages.dart';
 
@@ -61,6 +62,7 @@ List<String> menuTextNodes(int season) => [
     'epi_restart',
     'legend_moreOptions',
     ...settingsTextNodes,
+    ...deleteTextNodes,
   ])
     n,
   for (var i = 1; i <= 8; i++) ...[
@@ -106,7 +108,11 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
       backdrop: null,
       body: null,
       carousel: null,
-      settings: moreOptionsPage(m, episodePage(m, name, legend).page),
+      settings: moreOptionsPage(
+        m,
+        episodePage(m, name, legend).page,
+        storyOrder(m).where((e) => e.name == name).firstOrNull?.season ?? 0,
+      ),
     ),
     ['saves'] => (
       page: UiMenuPage(id: id, onBack: m.back),
@@ -231,19 +237,25 @@ void _go(GameMenuState m, String from, String button, String page) {
   m.open(page);
 }
 
-/// The Save Files page in the settings' layout: a tab per season, a row per
-/// save, newest first, and the panel with the save's episode art and its
-/// details. A press loads the save.
+/// The Save Files page in the settings' layout. A tab per season holds a
+/// heading per playthrough with its saves under it, newest first. The panel
+/// shows the save's episode art and its details. A press loads the save.
 UiSettingsPage savesPage(GameMenuState m) {
   final tabs = <UiSettingsTab>[];
   for (final season in m.seasons.keys.toList()..sort()) {
     final saves = [...m.seasons[season]!.saves]
       ..sort((a, b) => b.date.compareTo(a.date));
+    // The playthroughs in the order of their newest saves.
+    final slots = {for (final s in saves) s.slot};
     tabs.add(
       UiSettingsTab('saves$season', seasonTitle(season), [
         if (saves.isEmpty)
           UiSettingHeading('none$season', 'No saves of ${seasonTitle(season)}'),
-        for (final s in saves) _saveRow(m, s, m.widget.stores[season]),
+        for (final slot in slots) ...[
+          UiSettingHeading('$season:$slot', playthroughName(slot)),
+          for (final s in saves)
+            if (s.slot == slot) _saveRow(m, season, s),
+        ],
       ]),
     );
   }
@@ -264,7 +276,8 @@ UiSettingsPage savesPage(GameMenuState m) {
 String _date(MenuSave s) =>
     s.date.replaceFirstMapped(RegExp(r'(\d\d:\d\d):\d\d$'), (m) => m[1]!);
 
-UiSetting _saveRow(GameMenuState m, MenuSave s, String? store) {
+UiSetting _saveRow(GameMenuState m, int season, MenuSave s) {
+  final store = m.widget.stores[season];
   final e = episodeOf(m.widget.catalog, s.project);
   final episode = stripMarkup(
     m.text('label_episode${s.episode}', 'Episode ${s.episode}'),
@@ -283,6 +296,10 @@ UiSetting _saveRow(GameMenuState m, MenuSave s, String? store) {
     disabled: e == null
         ? 'The game folder has no slice of this episode.'
         : null,
+    // A season without a store on disk has nothing to delete.
+    actions: store == null
+        ? const []
+        : saveActions(m, season, s, '$episode (${_date(s)})'),
     description: [
       if (title.isNotEmpty) title,
       'Saved ${_date(s)}',

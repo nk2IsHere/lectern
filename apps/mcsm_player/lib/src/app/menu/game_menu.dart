@@ -29,10 +29,19 @@ import 'playthrough.dart' show nextFreeSlot;
 import 'save_preview_render.dart' show SavePreviewRenderer;
 import 'settings_tabs.dart' show brightnessPage;
 
+part 'menu_presses.dart';
+
 /// A start the menu asks for, [entry]'s slice booted as [start] says. The
 /// start is bootStart's map, `episode` with its `choices`, `continue` with a
 /// `save` or `treehouse`.
 typedef MenuStart = ({CatalogEntry entry, Map<String, Object?> start});
+
+/// A popup of the menu with its header, its message and its buttons.
+typedef MenuPopup = ({
+  String header,
+  String message,
+  List<UiPopupButton> buttons,
+});
 
 /// The game menu's settings that are the player's own and not the game's
 /// prefs, the input device and the graphics options.
@@ -93,7 +102,9 @@ class GameMenu extends StatefulWidget {
 
   /// The ids of the buttons to press in turn, a second apart once the
   /// seasons' texts are read (`--menu-press`). The id `wait` presses nothing, `wait:<ms>` waits that long more, `enter` presses the
-  /// focused control as Enter does, `back` goes back a page, `up` and `down` move the focus as the arrow keys do, `page`, `home` and `end` scroll a credits roll, `left` and
+  /// focused control as Enter does, `delete` and `delete2` run the focused
+  /// row's first and second actions as Delete and Shift with Delete do,
+  /// `back` goes back a page, `up` and `down` move the focus as the arrow keys do, `page`, `home` and `end` scroll a credits roll, `left` and
   /// `right` change the focused value as they do. On the
   /// episode select a card's id selects that card, `action` presses its
   /// button and `more` opens its More Options. On the settings a tab's id
@@ -138,8 +149,13 @@ class GameMenuState extends State<GameMenu> {
   final _pending = <String, Object>{};
   Timer? _write;
 
-  /// The quit popup shows.
-  bool quitting = false;
+  /// The popup shown over the page, which asks before a step.
+  MenuPopup? popup;
+
+  /// The deletions of saves under way, each with the season's read after
+  /// it. Null when none is.
+  Future<void>? get deleting => _deleting;
+  Future<void>? _deleting;
 
   /// The settings' tab shown, an index of [settingsTabIds].
   int settingsTab = 0;
@@ -215,37 +231,115 @@ class GameMenuState extends State<GameMenu> {
       if (seasons.length == widget.catalog.length) unawaited(_press());
     }
 
-    for (final MapEntry(key: season, value: list) in widget.catalog.entries) {
-      final first = list.firstOrNull;
-      if (first == null) {
-        read();
-        continue;
-      }
-      readMenuSeason(
-            first.path,
-            widget.stores[season],
-            menuTextNodes(season),
-            otherSeasons: {
-              for (final MapEntry(key: s, value: l) in widget.catalog.entries)
-                if (s != season)
-                  for (final e in l) e.episodeSet.toLowerCase(),
-            },
-          )
-          .then((d) {
-            if (!mounted) return;
-            setState(() => seasons[season] = d);
-            read();
-            readChoiceMarks(widget.stores[season], [
-              for (final e in list)
-                if (e.isEpisode)
-                  (number: e.number, path: e.path, set: e.episodeSet),
-            ]).then((m) {
-              if (mounted) setState(() => marks[season] = m);
-            }, onError: (Object _) {});
-          })
-          .catchError((Object _) => read());
+    for (final season in widget.catalog.keys) {
+      _readSeason(season).then((_) => read(), onError: (Object _) => read());
     }
   }
+
+  /// Reads [season]'s texts, saves and prefs, then its record of choices.
+  /// Completes once the first are read.
+  Future<void> _readSeason(int season) async {
+    final list = widget.catalog[season] ?? const <CatalogEntry>[];
+    final first = list.firstOrNull;
+    if (first == null) return;
+    final d = await readMenuSeason(
+      first.path,
+      widget.stores[season],
+      menuTextNodes(season),
+      otherSeasons: {
+        for (final MapEntry(key: s, value: l) in widget.catalog.entries)
+          if (s != season)
+            for (final e in l) e.episodeSet.toLowerCase(),
+      },
+    );
+    if (!mounted) return;
+    setState(() => seasons[season] = d);
+    final marking = readChoiceMarks(widget.stores[season], [
+      for (final e in list)
+        if (e.isEpisode) (number: e.number, path: e.path, set: e.episodeSet),
+    ]);
+    unawaited(
+      marking.then((m) {
+        if (mounted) setState(() => marks[season] = m);
+      }, onError: (Object _) {}),
+    );
+  }
+
+  /// Deletes [season]'s save [bundle] of the playthrough [slot], or the
+  /// whole playthrough when [bundle] is null, as the game deletes them.
+  /// The lists leave them out at once and show the store as read again
+  /// after the deletion.
+  void deleteSaves(int season, String slot, {String? bundle}) {
+    final store = widget.stores[season];
+    final first = widget.catalog[season]?.firstOrNull;
+    if (store == null || first == null) return;
+    // A preview under way would write the deleted save's picture.
+    widget.previews?.drop();
+    setState(() {
+      if (seasons[season] case final d?) {
+        seasons[season] = d.without(slot, bundle: bundle);
+      }
+      if (bundle == null) {
+        if (marks[season] case final m?) {
+          marks[season] = [
+            for (final k in m)
+              if (k.slot != slot) k,
+          ];
+        }
+        if (season == 1 && _importSlot == slot) _importChosen = false;
+      }
+    });
+    Future<void> run() async {
+      try {
+        await deleteMenuSaves(first.path, store, slot: slot, save: bundle);
+      } on Object catch (e) {
+        // ignore: avoid_print
+        print(
+          'mcsm_player: menu: the deletion of ${bundle ?? slot} failed '
+          '($e); the lists show the store as it is',
+        );
+      }
+      try {
+        await _readSeason(season);
+      } on Object catch (e) {
+        // ignore: avoid_print
+        print(
+          'mcsm_player: menu: the read of season $season after a deletion '
+          'failed ($e); the lists leave the deleted saves out',
+        );
+      }
+    }
+
+    final next = (_deleting ?? Future<void>.value()).then((_) => run());
+    _deleting = next;
+    unawaited(
+      next.whenComplete(() {
+        if (identical(_deleting, next)) _deleting = null;
+      }),
+    );
+  }
+
+  /// Asks with the menus' popup before [onOk], with Cancel first and
+  /// focused and [ok] second, as the game's UI_Confirm asks
+  /// [SRC UI_Popup.lua, DialogBox.lua].
+  void confirm(
+    String header,
+    String message,
+    VoidCallback onOk, {
+    String? ok,
+  }) => setState(
+    () => popup = (
+      header: header,
+      message: message,
+      buttons: [
+        UiPopupButton(text('label_cancel', 'Cancel'), back),
+        UiPopupButton(ok ?? text('label_ok', 'OK'), () {
+          setState(() => popup = null);
+          onOk();
+        }),
+      ],
+    ),
+  );
 
   /// The last focused node in the tree, for the presses' keys. While the
   /// window is not active Flutter parks the focus on its root scope outside
@@ -255,190 +349,6 @@ class GameMenuState extends State<GameMenu> {
 
   void _keepFocus() {
     if (primaryFocus?.context != null) _lastFocus = primaryFocus;
-  }
-
-  /// Returns the context that a press's key acts on. Gives a parked focus
-  /// back to the last focused node first.
-  Future<BuildContext?> _pressFocus() async {
-    final last = _lastFocus;
-    if (primaryFocus?.context == null && last?.context != null) {
-      last!.requestFocus();
-      await Future<void>.delayed(Duration.zero);
-    }
-    return primaryFocus?.context;
-  }
-
-  /// Presses [GameMenu.presses] on the pages they open, each after a shot.
-  Future<void> _press() async {
-    final presses = widget.presses;
-    final env = Platform.environment;
-    final every = int.tryParse(env['MCSM_MENU_PRESS_MS'] ?? '') ?? 1000;
-    final shots = int.tryParse(env['MCSM_MENU_SHOTS'] ?? '') ?? 1;
-    FocusManager.instance.addListener(_keepFocus);
-    _keepFocus();
-    for (var i = 0; i <= presses.length; i++) {
-      await Future<void>.delayed(Duration(milliseconds: every));
-      if (!mounted) return;
-      if (shots > 0 && (i % shots == 0 || i == presses.length)) {
-        await widget.onShot?.call(i);
-      }
-      if (i == presses.length || !mounted) return;
-      if (presses[i] == 'wait') continue;
-      if (presses[i].startsWith('wait:')) {
-        final ms = int.tryParse(presses[i].substring(5)) ?? 0;
-        await Future<void>.delayed(Duration(milliseconds: ms));
-        continue;
-      }
-      if (presses[i] == 'enter') {
-        final ctx = await _pressFocus();
-        if (ctx != null && ctx.mounted) {
-          Actions.maybeInvoke(ctx, const ActivateIntent());
-        }
-        continue;
-      }
-      if (presses[i] == 'back') {
-        back();
-        continue;
-      }
-      if (presses[i] case 'left' || 'right') {
-        final ctx = await _pressFocus();
-        if (ctx != null && ctx.mounted) {
-          Actions.maybeInvoke(
-            ctx,
-            UiAdjustIntent(presses[i] == 'left' ? -1 : 1),
-          );
-        }
-        continue;
-      }
-      if (presses[i].startsWith('debug:')) {
-        _pressDebug(presses[i].substring(6));
-        return;
-      }
-      if (presses[i] case 'up' || 'down' || 'page' || 'home' || 'end') {
-        final ctx = await _pressFocus();
-        if (ctx != null && ctx.mounted) {
-          Actions.maybeInvoke(ctx, switch (presses[i]) {
-            'up' => const DirectionalFocusIntent(TraversalDirection.up),
-            'down' => const DirectionalFocusIntent(TraversalDirection.down),
-            'page' => const ScrollIntent(
-              direction: AxisDirection.down,
-              type: ScrollIncrementType.page,
-            ),
-            _ => ScrollToDocumentBoundaryIntent(forward: presses[i] == 'end'),
-          });
-        }
-        continue;
-      }
-      final page = buildMenuPage(this, pages.last);
-      if (page.carousel case final c?) {
-        _carouselPress(c, presses[i]);
-        continue;
-      }
-      if (page.settings case final p?) {
-        _settingsPress(p, presses[i]);
-        continue;
-      }
-      final items = page.page.items;
-      final button = items
-          .whereType<UiMenuButton>()
-          .where((b) => b.id == presses[i])
-          .firstOrNull;
-      if (button == null) {
-        throw StateError(
-          '--menu-press: page ${pages.last} has no button ${presses[i]}',
-        );
-      }
-      button.onPressed?.call();
-    }
-  }
-
-  /// Starts the episode selected on the episode select (or of the open
-  /// More Options) as the button of its shipped debug menu with the script
-  /// [spec] does, in a new playthrough. [spec] is `<script>` or
-  /// `<script>:<n>`, the n-th button of that script. For unattended checks
-  /// of an episode's end and the hand-over to the next.
-  void _pressDebug(String spec) {
-    final page = pages.last;
-    final c = _carousel.currentState;
-    final name = page.startsWith('episode:')
-        ? page.substring(8)
-        : c == null
-        ? null
-        : buildMenuPage(this, page).carousel?.cards[c.index].id;
-    final e = [
-      for (final l in widget.catalog.values) ...l,
-    ].where((x) => x.name == name).firstOrNull;
-    if (e == null) {
-      throw StateError('--menu-press: debug:$spec needs an episode selected');
-    }
-    final at = spec.lastIndexOf(':');
-    final n = at < 0 ? null : int.tryParse(spec.substring(at + 1));
-    final script = n == null ? spec : spec.substring(0, at);
-    final buttons = [
-      for (final d in launcherData(e.path, null).debugMenu)
-        if (d.script?.toLowerCase() == script.toLowerCase()) d,
-    ];
-    if (buttons.length < (n ?? 1)) {
-      throw StateError(
-        '--menu-press: ${e.name} has no debug menu button for $spec',
-      );
-    }
-    final d = buttons[(n ?? 1) - 1];
-    start(e, {
-      'kind': 'debug',
-      'script': d.script,
-      'command': ?d.command,
-      'slot': nextFreeSlot(widget.stores[e.season]),
-    });
-  }
-
-  /// Presses [id] on the episode select [c]. A card's id selects it,
-  /// `action` presses the selected card's button and `more` its More
-  /// Options.
-  void _carouselPress(UiCarouselPage c, String id) {
-    final state = _carousel.currentState;
-    final at = c.cards.indexWhere((x) => x.id == id);
-    if (state != null && at >= 0) {
-      state.select(at);
-      return;
-    }
-    final card = state == null ? null : c.cards[state.index];
-    switch (id) {
-      case 'action' when card?.action != null:
-        card!.action!.onPressed?.call();
-      case 'more' when card?.legend.isNotEmpty ?? false:
-        card!.legend.last.onPressed?.call();
-      default:
-        throw StateError('--menu-press: the episode select has no $id');
-    }
-  }
-
-  /// Presses [id] on the settings [p]: a tab's id shows that tab and a
-  /// row's id presses the row as Enter does, toggling a checkbox, stepping a
-  /// choice or pressing a button.
-  void _settingsPress(UiSettingsPage p, String id) {
-    final tab = p.tabs.indexWhere((t) => t.id == id);
-    if (tab >= 0) {
-      p.onTab(tab);
-      return;
-    }
-    switch (p.shown?.rows.where((r) => r.id == id).firstOrNull) {
-      case UiSettingCheck(:final value, :final onChanged):
-        onChanged(!value);
-      case UiSettingChoice(:final values, :final index, :final onChanged):
-        onChanged((index + 1) % values.length);
-      case UiSettingButton(:final onPressed):
-        onPressed();
-      case UiSettingCycle(:final onStep):
-        onStep(1);
-      case UiSettingSlider(:final value, :final step, :final onChanged):
-        onChanged((value + step).clamp(0.0, 1.0));
-      // A binding waits for a key that an unattended run does not press.
-      case UiSettingBinding() || UiSettingHeading() || UiSettingInfo():
-        break;
-      case null:
-        throw StateError('--menu-press: the settings have no tab or row $id');
-    }
   }
 
   @override
@@ -486,8 +396,8 @@ class GameMenuState extends State<GameMenu> {
   });
 
   void back() {
-    if (quitting) {
-      setState(() => quitting = false);
+    if (popup != null) {
+      setState(() => popup = null);
       return;
     }
     if (pages.length < 2) return;
@@ -499,10 +409,24 @@ class GameMenuState extends State<GameMenu> {
   void start(CatalogEntry entry, Map<String, Object?> start) {
     _write?.cancel();
     _flush();
+    // A deletion under way ends before the episode reads the store.
+    if (_deleting case final d?) {
+      unawaited(d.then((_) => widget.onStart((entry: entry, start: start))));
+      return;
+    }
     widget.onStart((entry: entry, start: start));
   }
 
-  void quit() => setState(() => quitting = true);
+  void quit() => setState(
+    () => popup = (
+      header: text('popup_quit_header', 'Quit'),
+      message: text('popup_quit_message', 'Are you sure you want to quit?'),
+      buttons: [
+        UiPopupButton(text('label_yes', 'Yes'), widget.onExit),
+        UiPopupButton(text('label_no', 'No'), back),
+      ],
+    ),
+  );
 
   void setChoices(String mode) => setState(() => choices = mode);
 
@@ -635,20 +559,15 @@ class GameMenuState extends State<GameMenu> {
           // Over the page's list, which takes no room of it; it takes no
           // pointer.
           if (page.body case final body?) Positioned.fill(child: body),
-          if (quitting)
+          if (popup case final p?)
             Positioned.fill(
               child: FocusScope(
+                key: ObjectKey(p),
                 autofocus: true,
                 child: UiPopup(
-                  header: text('popup_quit_header', 'Quit'),
-                  message: text(
-                    'popup_quit_message',
-                    'Are you sure you want to quit?',
-                  ),
-                  buttons: [
-                    UiPopupButton(text('label_yes', 'Yes'), widget.onExit),
-                    UiPopupButton(text('label_no', 'No'), back),
-                  ],
+                  header: p.header,
+                  message: p.message,
+                  buttons: p.buttons,
                   onBack: back,
                 ),
               ),
