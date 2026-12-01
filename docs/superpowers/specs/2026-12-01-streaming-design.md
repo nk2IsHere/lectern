@@ -110,9 +110,16 @@ scavenges do not stop the UI, the build isolate or the sim, and the parsers stay
 - Flutter's AOT runtime makes a new isolate group for `Isolate.spawnUri` with a `file:` URI. The group comes from the
   app's own AOT snapshot, and the VM runs the root library's `main` with the spawn's message. The URI only has to
   start with `file:`. No engine patch is needed. prismarine's `tools/gpu_smoke` checks it (`lib/worker_group.dart`).
-  On the RTX under Vulkan the UI's 1 ms timer kept a worst gap of 2.5–2.7 ms while the worker group made and kept
-  half a million small maps for 3 s (idle 2.5–3.0 ms), against p99 10.9 ms and a worst gap of 15.7–17.4 ms with the
-  same job under `Isolate.run`. The group started in 13 ms, and 64 MB came back as `TransferableTypedData`.
+  The check's worker makes and keeps half a million small maps for 3 s while the UI's 1 ms timer measures its gaps,
+  two runs on each machine (the Windows tablet's own-group outlier of 8.2 ms is one gap on its 4 cores):
+
+  | Machine | Idle p99 · worst | Own group p99 · worst | `Isolate.run` p99 · worst | Group start |
+  |---|---|---|---|---|
+  | Workstation, Linux, RTX 4060 Ti, Vulkan | 2.1 · 2.5–3.0 ms | 2.1 · 2.5–2.7 ms | 10.8–10.9 · 15.7–17.4 ms | 13 ms |
+  | Mac, M2 Pro, Metal | 1.3 · 2.7–3.5 ms | 1.2 · 2.5–2.6 ms | 6.8–7.9 · 9.3–9.5 ms | 11 ms |
+  | Windows tablet, Vulkan | 2.0–2.1 · 2.5–2.7 ms | 2.1 · 2.9–8.2 ms | 11.8–12.8 · 18.7–20.8 ms | 15 ms |
+
+  64 MB came back as `TransferableTypedData` on each.
 - A worker group starts from `main`: the player's `main(args, [message])` runs the worker when the message starts
   with the worker mark, and the UI side spawns it once per process. The group shares the read-only snapshot pages
   with the UI's group. It deserializes its own copy of the program objects, a few to tens of MB of old space.
