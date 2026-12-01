@@ -271,7 +271,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `EffectEnableDevFeatures` | S2 | no-op, 14 ins. [EXE2 0x14050fca0] | 2: DebugMenuUtilities |  | done |
 | `EffectGetDevFeatures` | S2 | no-op, 11 ins. [EXE2 0x14050fdd0] | 1: DebugMenuUtilities |  | done |
 | `EffectHasDeveloperOptions` | S2 | constant false, 14 ins. [EXE2 0x14050fc60] | 1: DebugMenuUtilities |  | done |
-| `EngineGetVersion` | S2 | real, 37 ins. [EXE2 0x1404edce0] | 1: Menu_About |  | menus |
+| `EngineGetVersion` | S2 | real, 37 ins.: the fixed string "v27 - 03/2017" [EXE2 0x1404edce0, text at 0x140cc53b8] | 1: Menu_About |  | done |
 | `EventLogIsPaused` | S2 | real, 73 ins. [EXE2 0x1404aa800] | 1: SaveLoad |  | saves |
 | `EventLogSetPaused` | S2 | real, 72 ins. [EXE2 0x1404aa940] | 4: SaveLoad |  | saves |
 | `FacebookGetAccessToken` | S2 | real, 51 ins. [EXE2 0x140510330] | 1: Social |  | offline |
@@ -360,7 +360,7 @@ scenes (S2's scene options and agent priorities), walk (S2's locomotion state, w
 | `PhysicsMoveAgent` | S2 | real, 208 ins. [EXE2 0x1404ee7a0] | 1: CombatMagmaCubeAI |  | done |
 | `PlatformCanUserMakePurchases` | S1 | constant false, 14 ins. [EXE2 0x1404f0c60] | 1: UserManager |  | done |
 | `PlatformGetAchievements` | S1 | real, 175 ins. [EXE2 0x1404f02e0] | 1: AchievementManager |  | offline |
-| `PlatformGetBuildVersion` | S2 | real, 38 ins. [EXE2 0x1404f26d0] | 1: Menu_About |  | menus |
+| `PlatformGetBuildVersion` | S2 | real, 38 ins.: Platform_PC's slot 0xd0 [EXE2 0x1404f26d0, 0x14013aed0]; its answer is not traced, the port answers the player's version | 1: Menu_About |  | done |
 | `PlatformGetGPUMemory` | S2 | real, 23 ins. [EXE2 0x1404f2320] | 1: Game | 1 | done |
 | `PlatformGetGPUMemoryQuality` | S2 | real, 15 ins. [EXE2 0x1404f2380] | 1: _project |  | done |
 | `PlatformGetGPUQuality` | S2 | returns engine state integer, 35 ins. [EXE2 0x1404f22a0] | 2: Utilities, _project |  | done |

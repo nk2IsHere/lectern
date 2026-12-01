@@ -6,6 +6,7 @@ import '../lua/objects.dart';
 import '../scenes/resource_sets.dart';
 import '../scenes/season.dart' show GameExe;
 import '../session/session.dart';
+import 'versions.dart';
 
 /// A `*`/`?` file mask as a case-insensitive pattern.
 RegExp fileMask(String mask) => RegExp(
@@ -302,6 +303,18 @@ void bindBootApi(LuaContext ctx) {
       return 1;
     });
   }
+  // The About page's versions (Menu_About.lua); without them its gsub
+  // throws and the page never opens.
+  mc2('EngineGetVersion', (L) {
+    L.setTop(0);
+    L.push(engineVersionText);
+    return 1;
+  });
+  mc2('PlatformGetBuildVersion', (L) {
+    L.setTop(0);
+    L.push(playerBuildVersion);
+    return 1;
+  });
   // Sets the preloader's low-quality flag, which only the exe's preload
   // packages read.
   mc2('ResourceEnableLowQualityPreload', (L) {

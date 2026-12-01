@@ -23,6 +23,8 @@ import 'tab_pages.dart';
 List<String> menuTextNodes(int season) => [
   for (final n in const [
     'label_continue',
+    'header_about',
+    'about_text',
     'label_episodes',
     'label_settings',
     'label_saveFiles',

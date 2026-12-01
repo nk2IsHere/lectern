@@ -2,6 +2,7 @@
 // Files: Your Choices, Credits and Licences, and an episode's More Options.
 // Every page of the menu but the main page's list has the one breadcrumb,
 // tab bar, list and panel.
+import 'package:mcsm_game/mcsm_game.dart' show aboutText;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../launch/args.dart' show InputKind;
@@ -135,11 +136,26 @@ List<UiSetting> _markRows(GameMenuState m, int season, List<MenuMark> marks) {
   return rows;
 }
 
-/// Credits and Licences: a tab per season with the roll of its episodes'
-/// credits, the last episode's first, and a tab of the licences of the code
-/// the player is built from, a row per package.
+/// Credits and Licences: S2's About page (a row per line of its text, a
+/// label and its value where the line has one), a tab per season with the
+/// roll of its episodes' credits, the last episode's first, and a tab of
+/// the licences of the code the player is built from, a row per package.
 UiSettingsPage creditsPage(GameMenuState m) {
+  final about = aboutText(m.text('about_text', ''));
   final tabs = <UiSettingsTab>[
+    if (about.isNotEmpty)
+      UiSettingsTab('about', m.text('header_about', 'About'), [
+        for (final (i, line) in about.split('\n').indexed)
+          if (line.trim().isNotEmpty)
+            switch (line.indexOf(': ')) {
+              final at when at > 0 => UiSettingInfo(
+                'about$i',
+                line.substring(0, at),
+                value: line.substring(at + 2),
+              ),
+              _ => UiSettingInfo('about$i', line),
+            },
+      ]),
     for (final season in m.seasons.keys.toList()..sort())
       if (m.credits(season) case final c when c.isNotEmpty)
         UiSettingsTab(
