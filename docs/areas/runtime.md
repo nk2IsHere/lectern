@@ -82,7 +82,7 @@ The frame order, bindings and rules are traced from the exe; the facts live in `
 
 ### Saves and choices across episodes
 
-- `UserStore(dir)` holds what the game's own `Save` writes (bundles and prefs as JSON); `--saves=off` and captures keep it in memory.
+- `UserStore(dir)` holds what the game's own `Save` writes (bundles and prefs as JSON); `--saves=off` and captures keep it in memory. Its `previews/` holds the player's pictures of the saves ([player](player.md), Save Files); the game does not read them.
 - Each season keeps its own store, as each exe has its own user directory: S1's `$MCSM_DATA/saves/default/`, S2's `$MCSM_DATA/saves/s2/` (the player's `season_store.dart`). A shared one gave S2's episode select S1's Episode6–8 DLC prefs as three more tiles, which show "." (an episode past `ui_episode_info.prop`'s Episode Count), and both seasons wrote the same save slots. S2's store is first made from the default one when that holds S2's slots: its bundles and event logs, and its prefs without their DLC map, which DLCStatus.lua makes again at the boot.
 - The event log (`event_log.dart`) records what EventLog.lua logs into the save slot's estore; the next episode reads the previous episode's choices from it.
 - A new game of episode n runs the menu's steps (GenerateChoices, Menu_StartEpisode) with `--choices=random|A|B|save`; A and B are the shipped `generatedLog10<i>A/B` logs carried in the slice.
