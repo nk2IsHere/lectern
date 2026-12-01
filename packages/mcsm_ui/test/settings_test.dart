@@ -347,4 +347,62 @@ void main() {
     expect(_text('example 2'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a dropdown longer than its room scrolls and keeps the '
+      'focused value in view', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var value = 0;
+    final values = [for (var i = 0; i < 20; i++) 'Value $i'];
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xFF000000),
+        builder: (_, _) => UiTheme(
+          kit: UiKit.empty(),
+          child: StatefulBuilder(
+            builder: (context, setState) => UiView(
+              background: const ColoredBox(color: Color(0xFF000000)),
+              child: UiSettingsScreen(
+                UiSettingsPage(
+                  path: const ['Main Menu', 'Episode'],
+                  tab: 0,
+                  onTab: (_) {},
+                  onBack: () {},
+                  tabs: [
+                    UiSettingsTab('more', 'More Options', [
+                      UiSettingChoice(
+                        'long',
+                        'Long',
+                        values: values,
+                        index: value,
+                        onChanged: (i) => setState(() => value = i),
+                      ),
+                    ]),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<void> key(LogicalKeyboardKey k) async {
+      await tester.sendKeyEvent(k);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    // The list opens past the view's bottom without its cap. With it, the
+    // last value is out of view at first and in view once focused.
+    await key(LogicalKeyboardKey.enter);
+    expect(tester.getRect(_text('Value 19')).bottom, greaterThan(720));
+    for (var i = 0; i < 19; i++) {
+      await key(LogicalKeyboardKey.arrowDown);
+    }
+    expect(tester.getRect(_text('Value 19')).bottom, lessThanOrEqualTo(720));
+    await key(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(value, 19);
+    expect(tester.takeException(), isNull);
+  });
 }

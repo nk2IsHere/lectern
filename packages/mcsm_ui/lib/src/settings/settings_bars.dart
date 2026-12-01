@@ -1,6 +1,8 @@
 // The parts of the settings screen around its rows: the breadcrumb, the tab
 // bar with the shoulder buttons' glyphs, the pixel scrollbar, the panel's
 // stone box and the open dropdown's list.
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../menu/strip_arrow.dart' show UiArrowButton;
@@ -402,6 +404,8 @@ class UiDropdownList extends StatefulWidget {
     required this.onClose,
     this.onFocus,
     this.disabled = const [],
+    this.upward = false,
+    this.maxHeight,
     this.width = UiMetrics.value,
   });
 
@@ -416,6 +420,13 @@ class UiDropdownList extends StatefulWidget {
 
   /// Receives the index of the value that takes the focus.
   final ValueChanged<int>? onFocus;
+
+  /// The list unfolds upward from above its field.
+  final bool upward;
+
+  /// The most room in reference pixels the list may take. A longer list
+  /// scrolls, fades at its hidden ends and keeps the focused value in view.
+  final double? maxHeight;
   final double width;
 
   static const rowHeight = 48.0;
@@ -423,6 +434,16 @@ class UiDropdownList extends StatefulWidget {
   /// The room in reference pixels between a field's box and its stone's
   /// edge on every side.
   static const inset = 8.0;
+
+  /// The room in reference pixels between a field's box and the start of
+  /// its value, the same as the list's values below it have: the list's
+  /// inset, frame, padding and text padding.
+  static const textLeft = inset + _frame + _padding + _textPadding;
+  static const _frame = 3.0, _padding = 4.0, _textPadding = 14.0;
+
+  /// The height in reference pixels of a list of [count] values.
+  static double heightOf(int count) =>
+      count * rowHeight + 2 * (_frame + _padding);
 
   /// The panel's grey and its frame.
   static const grey = Color(0xFF2E2E2E), edge = Color(0xFF000000);
@@ -439,11 +460,50 @@ class _UiDropdownListState extends State<UiDropdownList>
     reverseDuration: UiMotion.of(const Duration(milliseconds: 110)),
   )..forward();
   bool _closing = false;
+  ScrollController? _scroll;
 
   @override
   void dispose() {
     _open.dispose();
+    _scroll?.dispose();
     super.dispose();
+  }
+
+  /// The values in a box of [room] reference pixels that scrolls, opened
+  /// with the set value in view and faded where values are hidden.
+  Widget _scrolled(Widget values, double room, double px) {
+    final rows = UiDropdownList.rowHeight;
+    final scroll = _scroll ??= ScrollController(
+      initialScrollOffset: math.max(0.0, (widget.index + 1) * rows - room) * px,
+    );
+    return SizedBox(
+      height: room * px,
+      child: ListenableBuilder(
+        listenable: scroll,
+        builder: (context, child) {
+          final p = scroll.positions.lastOrNull;
+          final sized = p != null && p.hasContentDimensions;
+          final above = sized && p.pixels > 1;
+          final below = sized && p.pixels < p.maxScrollExtent - 1;
+          return ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (r) => LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: const [
+                Color(0x00FFFFFF),
+                Color(0xFFFFFFFF),
+                Color(0xFFFFFFFF),
+                Color(0x00FFFFFF),
+              ],
+              stops: [0, above ? 0.12 : 0, below ? 0.88 : 1, 1],
+            ).createShader(r),
+            child: child,
+          );
+        },
+        child: SingleChildScrollView(controller: scroll, child: values),
+      ),
+    );
   }
 
   bool _off(int i) => i < widget.disabled.length && widget.disabled[i];
@@ -470,7 +530,9 @@ class _UiDropdownListState extends State<UiDropdownList>
               opacity: t,
               child: ClipRect(
                 child: Align(
-                  alignment: Alignment.topCenter,
+                  alignment: widget.upward
+                      ? Alignment.bottomCenter
+                      : Alignment.topCenter,
                   heightFactor: t,
                   child: child,
                 ),
@@ -479,60 +541,81 @@ class _UiDropdownListState extends State<UiDropdownList>
           },
           child: Container(
             width: w * px,
-            padding: EdgeInsets.all(4 * px),
+            padding: EdgeInsets.all(UiDropdownList._padding * px),
             decoration: BoxDecoration(
               color: UiDropdownList.grey,
-              border: Border.all(color: UiDropdownList.edge, width: 3 * px),
+              border: Border.all(
+                color: UiDropdownList.edge,
+                width: UiDropdownList._frame * px,
+              ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final (i, v) in widget.values.indexed)
-                  UiControl(
-                    autofocus: i == widget.index,
-                    pressSound: _off(i) ? UiSound.locked : UiSound.select,
-                    onSelected: widget.onFocus == null
-                        ? null
-                        : () => widget.onFocus!(i),
-                    onPressed: _off(i)
-                        ? null
-                        : () => _fold(() => widget.onPick(i)),
-                    stateBuilder: (context, selected, pressed) => UiPressedLook(
-                      pressed: pressed && !_off(i),
-                      child: UiFocusFrame(
-                        on: selected,
-                        locked: _off(i),
-                        child: Container(
-                          width: (w - 14) * px,
-                          height: UiDropdownList.rowHeight * px,
-                          padding: EdgeInsets.only(left: 14 * px),
-                          alignment: Alignment.centerLeft,
-                          child: UiLift(
-                            child: UiText(
-                              v,
-                              style: UiStyles.rowLabel.copyWith(
-                                glyphScale: 0.85,
-                                color: _off(i)
-                                    ? const Color(0xFF666666)
-                                    : i == widget.index || selected
-                                    ? _bright
-                                    : const Color(0xFFAAAAAA),
+            child: _fit(
+              px,
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, v) in widget.values.indexed)
+                    UiControl(
+                      autofocus: i == widget.index,
+                      pressSound: _off(i) ? UiSound.locked : UiSound.select,
+                      onSelected: widget.onFocus == null
+                          ? null
+                          : () => widget.onFocus!(i),
+                      onPressed: _off(i)
+                          ? null
+                          : () => _fold(() => widget.onPick(i)),
+                      stateBuilder: (context, selected, pressed) =>
+                          UiPressedLook(
+                            pressed: pressed && !_off(i),
+                            child: UiFocusFrame(
+                              on: selected,
+                              locked: _off(i),
+                              child: Container(
+                                width: (w - 14) * px,
+                                height: UiDropdownList.rowHeight * px,
+                                padding: EdgeInsets.only(
+                                  left: UiDropdownList._textPadding * px,
+                                ),
+                                alignment: Alignment.centerLeft,
+                                child: UiLift(
+                                  child: UiText(
+                                    v,
+                                    style: UiStyles.rowLabel.copyWith(
+                                      glyphScale: 0.85,
+                                      color: _off(i)
+                                          ? const Color(0xFF666666)
+                                          : i == widget.index || selected
+                                          ? _bright
+                                          : const Color(0xFFAAAAAA),
+                                    ),
+                                    align: UiAlign.left,
+                                    width: w - 50,
+                                    maxLines: 1,
+                                  ),
+                                ),
                               ),
-                              align: UiAlign.left,
-                              width: w - 50,
-                              maxLines: 1,
                             ),
                           ),
-                        ),
-                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  Widget _fit(double px, Widget values) {
+    final room = widget.maxHeight;
+    final inside = room == null
+        ? null
+        : room - 2 * (UiDropdownList._frame + UiDropdownList._padding);
+    if (inside == null ||
+        UiDropdownList.heightOf(widget.values.length) <= room!) {
+      return values;
+    }
+    return _scrolled(values, inside, px);
   }
 }
 

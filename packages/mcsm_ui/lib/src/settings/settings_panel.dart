@@ -49,6 +49,12 @@ class UiSettingPanel extends StatelessWidget {
     _ => null,
   };
 
+  String _title(UiSetting s) => switch (s) {
+    UiSettingChoice(valueExample: _?, :final values, :final index) =>
+      values[peek ?? index],
+    _ => s.label,
+  };
+
   WidgetBuilder? _example(UiSetting s) {
     if (s case UiSettingChoice(:final valueExample?, :final index)) {
       final i = peek ?? index;
@@ -76,7 +82,7 @@ class UiSettingPanel extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     UiText(
-                      s.label,
+                      _title(s),
                       style: const UiTextStyle(
                         font: 'GameplayDisplayMedium',
                         shadowHeight: 4,

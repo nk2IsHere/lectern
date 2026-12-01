@@ -699,39 +699,69 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
     ],
   );
 
-  List<Widget> _dropdown(UiSettingChoice c, double px) => [
-    Positioned.fill(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => _open = null),
-      ),
-    ),
-    Positioned(
-      left: 0,
-      top: 0,
-      child: CompositedTransformFollower(
-        link: _links[c.id]!,
-        targetAnchor: Alignment.bottomLeft,
-        // The field's stone is a few texels inside its box on every side.
-        // The list starts at the stone's bottom edge and takes its width.
-        offset: Offset(UiDropdownList.inset * px, -UiDropdownList.inset * px),
-        child: UiDropdownList(
-          width: UiMetrics.value - 2 * UiDropdownList.inset,
-          values: c.values,
-          index: c.index,
-          onPick: (i) {
-            setState(() => _open = null);
-            if (i != c.index) c.onChanged(i);
-          },
-          onClose: () => setState(() => _open = null),
-          disabled: [
-            for (var i = 0; i < c.values.length; i++) !c.valueEnabled(i),
-          ],
-          onFocus: (i) {
-            if (_peek != i) setState(() => _peek = i);
-          },
+  /// The place of the open list of [c]: under its row while it fits there,
+  /// else above it while it fits there, else on the side with more room,
+  /// capped to that room in reference pixels. A view not yet laid out puts
+  /// it under its row.
+  ({bool up, double? room}) _listPlace(UiSettingChoice c, double px) {
+    final row = _nodes['${_tab?.id}/${c.id}']?.rect;
+    final box = context.findRenderObject();
+    if (row == null || box is! RenderBox || !box.hasSize) {
+      return (up: false, room: null);
+    }
+    final above = box.globalToLocal(row.topLeft).dy / px - UiSpace.medium;
+    final below =
+        (box.size.height - box.globalToLocal(row.bottomLeft).dy) / px -
+        UiSpace.medium;
+    final need = UiDropdownList.heightOf(c.values.length);
+    if (need <= below) return (up: false, room: null);
+    if (need <= above) return (up: true, room: null);
+    return above > below ? (up: true, room: above) : (up: false, room: below);
+  }
+
+  List<Widget> _dropdown(UiSettingChoice c, double px) {
+    final (:up, :room) = _listPlace(c, px);
+    return [
+      Positioned.fill(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _open = null),
         ),
       ),
-    ),
-  ];
+      Positioned(
+        left: 0,
+        top: 0,
+        child: CompositedTransformFollower(
+          link: _links[c.id]!,
+          targetAnchor: up ? Alignment.topLeft : Alignment.bottomLeft,
+          followerAnchor: up ? Alignment.bottomLeft : Alignment.topLeft,
+          // The field's stone is a few texels inside its box on every side.
+          // The list starts at the stone's bottom edge, or ends at its top
+          // edge above it, and takes its width.
+          offset: Offset(
+            UiDropdownList.inset * px,
+            (up ? 1 : -1) * UiDropdownList.inset * px,
+          ),
+          child: UiDropdownList(
+            width: UiMetrics.value - 2 * UiDropdownList.inset,
+            values: c.values,
+            index: c.index,
+            onPick: (i) {
+              setState(() => _open = null);
+              if (i != c.index) c.onChanged(i);
+            },
+            onClose: () => setState(() => _open = null),
+            upward: up,
+            maxHeight: room,
+            disabled: [
+              for (var i = 0; i < c.values.length; i++) !c.valueEnabled(i),
+            ],
+            onFocus: (i) {
+              if (_peek != i) setState(() => _peek = i);
+            },
+          ),
+        ),
+      ),
+    ];
+  }
 }

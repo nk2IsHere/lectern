@@ -10,6 +10,7 @@ import '../theme/ui_skin.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 import '../widgets/list_items.dart';
+import 'settings_bars.dart' show UiDropdownList;
 
 /// The sizes that every value control and button of the menus share, in
 /// reference pixels.
@@ -415,7 +416,7 @@ class UiDropdownBox extends StatelessWidget {
             : UiStone.normal,
         child: Row(
           children: [
-            SizedBox(width: 18 * px),
+            SizedBox(width: UiDropdownList.textLeft * px),
             Expanded(
               child: UiLift(
                 child: UiText(
@@ -427,7 +428,7 @@ class UiDropdownBox extends StatelessWidget {
                         : const Color(0xFF777777),
                   ),
                   align: UiAlign.left,
-                  width: width - 80,
+                  width: width - UiDropdownList.textLeft - 62,
                   maxLines: 1,
                 ),
               ),

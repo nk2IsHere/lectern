@@ -68,7 +68,8 @@ final class UiSettingChoice extends UiSetting {
   final ValueChanged<int> onChanged;
 
   /// Builds the panel's example of the value at an index. The panel shows
-  /// the set value's, and the focused value's while the dropdown is open.
+  /// the set value's, and the focused value's while the dropdown is open,
+  /// with that value as its title.
   final Widget Function(BuildContext context, int index)? valueExample;
 
   /// Gives the reason the value at an index takes no pick, or null for a
