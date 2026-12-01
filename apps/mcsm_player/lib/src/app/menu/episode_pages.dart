@@ -6,6 +6,7 @@
 import 'package:mcsm_game/mcsm_game.dart' show GameSeason;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
+import 'episode_art.dart';
 import 'game_catalog.dart';
 import 'game_menu.dart';
 import 'menu_pages.dart';
@@ -58,14 +59,15 @@ String episodePanelTitle(GameMenuState m, CatalogEntry e) {
   }
   final (heading, title) = episodeTitles(m, e);
   final top = e.isEpisode ? stripMarkup(heading) : seasonTitle(e.season);
-  // S1's titles are quoted, which S2's panel titles are not.
-  final name = e.isEpisode
-      ? stripMarkup(title).replaceAll(RegExp('[“”"]'), '')
-      : e.sceneWords;
+  final name = e.isEpisode ? plainTitle(title) : e.sceneWords.toUpperCase();
   const c = '^color:$_seasonOneColour^';
-  return '$c^font:MenuBodyMedium.font^^glyphScale:.8^$top\n^^$c'
-      '${name.toUpperCase()}';
+  return '$c^font:MenuBodyMedium.font^^glyphScale:.8^$top\n^^$c$name';
 }
+
+/// An episode's [title] in the form of S2's panel titles: in capitals and
+/// without the quotes S1's titles have.
+String plainTitle(String title) =>
+    stripMarkup(title).replaceAll(RegExp('[“”"]'), '').trim().toUpperCase();
 
 UiItemInfo episodeInfo(GameMenuState m, CatalogEntry e) {
   final (heading, title) = episodeTitles(m, e);
@@ -79,11 +81,12 @@ UiItemInfo episodeInfo(GameMenuState m, CatalogEntry e) {
   );
 }
 
-/// The full view's art behind [e], S2's key art of its episode or Season
-/// One's background for S1.
+/// The full view's art behind [e]: S2's key art of its episode, else the
+/// episode art made from its season's episode menu, else Season One's
+/// background.
 String episodeBackdrop(CatalogEntry e) => e.season == 2
     ? displayArt(e.isEpisode ? e.number : 1)
-    : 'ui_seasonPass_seasonOneBackground';
+    : (e.isEpisode ? madeArt(e) : null) ?? 'ui_seasonPass_seasonOneBackground';
 
 /// S2's episodes whose display art has a picture per Jesse.
 const _jesseArt = {1, 3, 4};
@@ -94,11 +97,11 @@ const _jesseArt = {1, 3, 4};
 String displayArt(int episode) =>
     _jesseArt.contains(episode) ? '${keyArt(episode)}_jesse1' : keyArt(episode);
 
-/// The card picture of [e], S2's card of its episode. S1 has no episode
-/// pictures of its own. Its cards show Season One's art.
+/// The card picture of [e]: S2's card of its episode, else the episode art's
+/// card, else Season One's art.
 String episodeCard(CatalogEntry e) => e.season == 2
     ? displayArt(e.isEpisode ? e.number : 1)
-    : 'ui_seasonPass_seasonOneImage';
+    : (e.isEpisode ? madeCard(e) : null) ?? 'ui_seasonPass_seasonOneImage';
 
 /// The newest save of either season with an episode to load it in.
 (CatalogEntry, MenuSave)? latestSave(GameMenuState m) {

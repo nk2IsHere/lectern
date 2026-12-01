@@ -17,6 +17,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart' show PcmCache;
 
+import 'episode_art.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
 
@@ -49,12 +50,13 @@ Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
   bool sound = true,
   bool muted = false,
 }) async {
+  final catalog = readCatalog();
   final assets = await UiAssets.load(
     seasonTwoDir(),
-    textures: [...UiSkin.textures, ...menuArt],
-    fallbacks: [seasonOneDir()],
+    textures: [...UiSkin.textures, ...menuArt, ...madeArtOf(catalog)],
+    fallbacks: [seasonOneDir(), episodeArtDir()],
   );
-  final s2 = readCatalog()[2]?.where((e) => e.isEpisode).firstOrNull;
+  final s2 = catalog[2]?.where((e) => e.isEpisode).firstOrNull;
   final audio = s2 == null || !sound
       ? null
       : MenuAudio(s2.path, log: log, muted: muted);

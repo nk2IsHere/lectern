@@ -269,7 +269,7 @@ UiSetting _saveRow(GameMenuState m, MenuSave s, String? store) {
   final episode = stripMarkup(
     m.text('label_episode${s.episode}', 'Episode ${s.episode}'),
   );
-  final title = e == null ? '' : stripMarkup(episodeTitles(m, e).$2);
+  final title = e == null ? '' : plainTitle(episodeTitles(m, e).$2);
   return UiSettingButton(
     s.bundle,
     episode,
