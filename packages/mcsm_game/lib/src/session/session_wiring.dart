@@ -44,13 +44,8 @@ extension _GameSessionWiring on GameSession {
       // gaps over 33 ms). The warm is for a future loading screen.
       final p = preloader = Preloader(slice, () => dialogs.all, budgetBytes: 0);
       // The upcoming needs from the episode's preload schedule.
-      final sw = Stopwatch()..start();
       if (PreloadSchedule.read(slice.root) case final s?) {
         scheduler = PreloadScheduler(s);
-        log(
-          'preload schedule: ${s.files.length} files read in '
-          '${sw.elapsedMilliseconds} ms',
-        );
       }
       materialRuntime?.warmRigs();
       // Children keep their parent's priority: a warm stays background.
