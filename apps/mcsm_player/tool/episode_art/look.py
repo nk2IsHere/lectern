@@ -23,10 +23,14 @@ Y = np.array([0.2126, 0.7152, 0.0722], np.float32)
 LOOK = dict(ratio=2.2, gain_min=0.65, edge=0.5, mono=0.3, tint=0.12, sat=1.12, contrast=1.12,
             sharpen=0.7, rim=0.15, line_s=0.55, line_v=1.0, line_luma=0.6)
 
-# The framing: the top of the heads at this share of the height, the
-# characters' middle at this share of the width.
-HEAD_ROOM = 0.16
-MIDDLE_X = 0.64
+# The framing, as shares of the picture: the top of the heads under the top
+# edge, the characters between the left edge of the title's column and the
+# right edge, and the lowest visible part above the bottom edge. The page
+# draws the episode's title in the left third.
+HEAD_ROOM = 0.14
+LEFT = 0.36
+RIGHT = 0.97
+FOOT = 0.97
 
 
 def view_box(path):
@@ -146,32 +150,29 @@ def grade(full, whole, vis, line):
     return bg * (1 - alpha) + ch * alpha
 
 
-def frame(whole, vis, fov_scale=1.0, override=None):
+def frame(whole, vis, override=None):
     """Returns the crop (x, y, width, height) of the frame in S2's framing.
 
-    The characters' heads come HEAD_ROOM under the top, their middle at
-    MIDDLE_X of the width, and their visible height fills the rest down to
-    the bottom. The crop stays inside the frame and is not smaller than
-    1080 lines' worth at 1920 by 1080. [override] sets the zoom and the
-    middle (`zoom`, `x`, `y` as shares of the frame) where the automatic
-    choice reads badly.
+    The crop is the smallest 16 by 9 one that holds the characters between
+    LEFT and RIGHT across and from HEAD_ROOM down to FOOT, inside the frame
+    and not smaller than 1080 lines' worth. [override] sets the zoom and the
+    middle (`zoom`, `x`, `y`, the middle as shares of the frame) where the
+    automatic choice reads badly.
     """
     h, w = vis.shape
+    cols = np.where(vis.sum(0) > 0)[0]
     rows = np.where(whole.any(1))[0]
-    cols = np.where(vis.any(0))[0]
+    left, right = np.percentile(cols, [0.5, 99.5])
     top, bottom = rows[0], np.where(vis.any(1))[0][-1]
-    weights = vis.sum(0).astype(np.float64)
-    mid_x = float((np.arange(w) * weights).sum() / weights.sum())
-    zmax = max(1.0, h / 1080)
-    zoom = h / max((bottom - top) / (1 - HEAD_ROOM - 0.03), 1)
-    zoom = min(max(zoom, 1.0), zmax)
+    cw = max((right - left) / (RIGHT - LEFT), (bottom - top) / (FOOT - HEAD_ROOM) * 16 / 9)
+    zoom = min(max(w / cw, 1.0), max(1.0, h / 1080))
     if override and 'zoom' in override:
         zoom = override['zoom']
-    ch = h / zoom
-    cw = ch * 16 / 9
-    if cw > w:
-        cw, ch = w, w * 9 / 16
-    x = mid_x - MIDDLE_X * cw
+    cw = w / zoom
+    ch = cw * 9 / 16
+    if ch > h:
+        ch, cw = h, h * 16 / 9
+    x = left - LEFT * cw
     y = top - HEAD_ROOM * ch
     if override and 'x' in override:
         x = override['x'] * w - cw / 2
@@ -255,7 +256,7 @@ def save(a, path):
     Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(path)
 
 
-def make(L, fov_scale=1.0, override=None):
+def make(L, override=None):
     """Returns the page (1920 by 1080), the card (320 by 180) and facts of
     the layer frames [L]. The card's line is 1 pixel at its own size, so it
     reads as S2's line does on the page.
@@ -263,7 +264,7 @@ def make(L, fov_scale=1.0, override=None):
     whole, front, vis = masks(L)
     line = line_colour(L['full'], whole)
     graded = grade(L['full'], whole, vis, line)
-    crop = frame(whole, vis, fov_scale, override)
+    crop = frame(whole, vis, override)
     page = picture(graded, whole, front, vis, crop, line, (1920, 1080), width=1.5)
     card = picture(graded, whole, front, vis, crop, line, (320, 180))
     facts = {'line': '#%02X%02X%02X' % tuple(int(c * 255 + 0.5) for c in line),

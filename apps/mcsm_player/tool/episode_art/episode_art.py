@@ -97,7 +97,7 @@ def compose(frames_dir, n):
     box = look.view_box(os.path.join(frames_dir, 'full.png'))
     L = {k: look.load(os.path.join(frames_dir, f'{k}.png'), box) for k in diorama.LAYERS}
     f = FRAMING.get(n, {})
-    return look.make(L, f.get('fov', 1.0), f.get('frame'))
+    return look.make(L, f.get('frame'))
 
 
 def sheet(made, path):
