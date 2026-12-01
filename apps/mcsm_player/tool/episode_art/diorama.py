@@ -7,14 +7,18 @@ to the next with the scene's transition chores [SRC Menu_EpisodeSelect.lua].
 """
 import json
 
-# The layer frames of a run, in the order the route shows them: everything,
-# the characters drawn black, the characters drawn four times as bright,
-# everything again, the sky alone, the characters alone over the sky.
-LAYERS = ('full', 'dark', 'bright', 'again', 'empty', 'solo')
+# The layer frames of a run in the order the route shows them, all of one
+# still moment. They are everything, everything again a second later to show
+# that the scene holds still, the set with the characters drawn as depth only
+# to keep their shadows, the set without the characters, the characters with
+# the set drawn as depth only to cut them where a prop is in front, and the
+# characters alone. The window keeps the alpha of what a layer does not draw.
+LAYERS = ('full', 'still', 'env', 'bare', 'chars', 'whole')
 
-# The scene's sky, which the empty and solo frames keep as a plain light
-# background.
+# The scene, its sky and its cameras.
+SCENE = 'ui_diorama.scene'
 SKY = ('obj_skydomeMC',)
+CAMERAS = ('cam_ui_diorama', 'cam_ui_diorama_child')
 
 # The game time of the first step, after the menu's boot and the scene's
 # load. A step waits for the scene as well.
@@ -100,8 +104,18 @@ def _hide(names, hidden):
     return ' '.join(f'AgentHide("{a}", {flag})' for a in names)
 
 
-def _diffuse(names, v):
-    return ' '.join(f'AgentSetProperty("{a}", "Render Diffuse Color", Color({v}, {v}, {v}, 1))' for a in names)
+def _colour(names, on):
+    flag = 'true' if on else 'false'
+    return ' '.join(f'AgentSetProperty("{a}", "Render Color Write", {flag})' for a in names)
+
+
+def _dof(on):
+    """Sets the depth of field of the cameras and the scene. A layer with
+    alpha takes none, which would blur the empty parts into its edges.
+    """
+    flag = 'true' if on else 'false'
+    cams = ' '.join(f'AgentSetProperty("{c}", "Depth Of Field Enabled", {flag})' for c in CAMERAS)
+    return f'{cams} AgentSetProperty("{SCENE}", "FX DOF Enabled", {flag})'
 
 
 def route(diorama, n, slice_dir, settle=3.0, fov_scale=1.0):
@@ -130,18 +144,21 @@ def route(diorama, n, slice_dir, settle=3.0, fov_scale=1.0):
     t += settle
     if fov_scale != 1.0:
         steps.append((at(t - 1.0), f'AgentSetProperty("cam_ui_diorama_child", "Field of View Scale", {fov_scale})'))
-    chars, others = diorama.characters(n), diorama.others(n)
+    # The scene's time stops before the first layer, which holds the poses,
+    # the camera and the clouds still for all of them.
+    steps.append((at(t - 0.5), f'AgentSetProperty("{SCENE}", "Scene Time Scale", 0)'))
+    chars, others = diorama.characters(n), diorama.others(n) + list(SKY)
+    fx = [a for a in others if a.startswith('fx_')]
     shots = {'full': t + SHOT_AT}
-    # The dark frame differs from the full one exactly where a character
-    # shows, both with the same light, shadows and props in front. The full
-    # frame again shows what still moves.
-    for name, code in (('dark', _diffuse(chars, 0)),
-                       ('bright', _diffuse(chars, 4)),
-                       ('again', _diffuse(chars, 1)),
-                       ('empty', _hide(chars + others, True)),
-                       ('solo', _hide(chars, False))):
+    for name, code in (('still', ''),
+                       ('env', _colour(chars, False)),
+                       ('bare', _colour(chars, True) + ' ' + _hide(chars, True)),
+                       ('chars', ' '.join([_hide(chars, False), _colour(others, False), _hide(fx, True),
+                                           _dof(False)])),
+                       ('whole', _colour(others, True) + ' ' + _hide(others, True))):
         t += LAYER_TIME
-        steps.append((at(t), code))
+        if code:
+            steps.append((at(t), code))
         shots[name] = t + SHOT_AT
     head = {'mcsmRoute': 1, 'slice': slice_dir, 'seed': 1,
             'start': {'kind': 'menu', 'drive': [{'at': a, 'do': d} for a, d in steps]},

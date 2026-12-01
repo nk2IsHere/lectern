@@ -4,8 +4,10 @@
 S1 ships no picture per episode. Its episode menu is the 3D scene
 ui_diorama, with each episode's characters posed in a set of their own. For
 each episode this tool runs the player on S1's main menu, walks the diorama
-to the episode as the episode menu does and shoots four layer frames at the
-display's pixel ratio. It then makes the episode's page picture (1920 by
+to the episode as the episode menu does, stops the scene's time and shoots
+layer frames with alpha at the display's pixel ratio. The layers hold the
+set, the characters cut by the props in front of them and the characters
+whole (diorama.LAYERS). It then makes the episode's page picture (1920 by
 1080) and card (320 by 180) in S2's key art look (look.py) and writes them
 where the main menu reads them:
 
@@ -38,8 +40,14 @@ import look  # noqa: E402
 
 # Per episode, the camera's wider view and the framing where the automatic
 # one reads badly (look.frame). A wider view leaves room left of the
-# characters for the page's title.
-FRAMING = {}
+# characters for the page's title. Ep5's own view has that room.
+FRAMING = {1: {'fov': 1.3}, 4: {'fov': 1.45}, 6: {'fov': 1.3}, 7: {'fov': 1.45}, 8: {'fov': 1.45},
+           # The camera looks at Magnus and Ellie in the middle of its view,
+           # tall from head to foot. The crop leaves their feet out.
+           2: {'fov': 1.75, 'frame': {'zoom': 1.35, 'x': 0.4, 'y': 0.6}},
+           # The Endermen fill the frame's sides. The crop frames Jesse and
+           # Lukas between them.
+           3: {'fov': 1.4, 'frame': {'zoom': 1.35, 'x': 0.39, 'y': 0.39}}}
 
 # Seconds after the Hold chore for the camera to come to rest.
 SETTLE = float(os.environ.get('EPISODE_ART_SETTLE', '3'))
@@ -97,7 +105,14 @@ def compose(frames_dir, n):
     box = look.view_box(os.path.join(frames_dir, 'full.png'))
     L = {k: look.load(os.path.join(frames_dir, f'{k}.png'), box) for k in diorama.LAYERS}
     f = FRAMING.get(n, {})
-    return look.make(L, f.get('frame'))
+    page, card, masks, fact = look.make(L, f.get('frame'))
+    # The layers fit together only when the characters held still between
+    # them. Particles go on moving.
+    near = L['whole'][..., 3] > look.EDGE
+    fact['moved'] = round(float(abs(L['full'] - L['still']).max(2)[near].max()), 3)
+    if fact['moved'] > 0.02:
+        print(f'Ep{n}: the scene moved between the layers by {fact["moved"]}. The layers may not fit.', flush=True)
+    return page, card, masks, fact
 
 
 def sheet(made, path):
