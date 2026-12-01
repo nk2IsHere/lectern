@@ -1,5 +1,6 @@
-// The render host's predictions: the held one taken, given back, the next
-// one, whether its reason holds, and the order of the background warm-ups.
+// The render host's background warm-ups: their order, the listing and the
+// making ready of a frame, the first-frame work and cooked data ahead, and
+// the release of what closed scenes alone held.
 part of 'render_host.dart';
 
 /// How many listed draws may wait to be made ready before a background
@@ -18,82 +19,6 @@ String _pcmFigures() {
 }
 
 extension _Ahead on RenderHost {
-  /// The held prediction waiting behind a background warm-up of an open
-  /// scene (the menu's own 17,209 draws listed again after its switch)
-  /// goes first: the open scene's draws are made ready by its frames
-  /// meanwhile, the coming scene's by nothing else.
-  void _letPredictionFirst() {
-    final p = _slot, a = _ahead;
-    if (p == null || a == null || _aheadListing || _aheadPreparing) return;
-    final key = a.toLowerCase();
-    if (key == p.key || !_aheadWaiting.contains(p.key)) return;
-    _setAside[key] = (List.of(_aheadDraws), _aheadListed, _aheadCount);
-    _ahead = null;
-    _aheadDraws.clear();
-    _aheadWaiting
-      ..remove(p.key)
-      ..insert(0, key);
-    _queue(p.scene);
-  }
-
-  void _take(Prediction p) {
-    _slot = p;
-    _predictedOnce.add(p.key);
-    // Its draws' loads are its own (Assets.tag).
-    _bit(p.key);
-    onPredicted?.call(p.scene);
-    _queue(p.scene);
-  }
-
-  /// [p]'s loads given back (Assets.forget) and its warm-up stopped.
-  void _giveBack(Prediction p, String why) {
-    final key = p.key;
-    var where = '';
-    if (_ahead?.toLowerCase() == key) {
-      where =
-          ' after ${_aheadClock.elapsedMilliseconds} ms, $_aheadCount draws '
-          'listed${_aheadListed ? ' whole' : ''}, ${_aheadDraws.length} not '
-          'made ready';
-      _ahead = null;
-      _aheadListing = _aheadPreparing = false;
-      _aheadDraws.clear();
-      assets.forgetAhead();
-    }
-    _aheadWaiting.remove(key);
-    _predictReady.remove(key);
-    _predictedOnce.remove(key);
-    _remote?.forgetAhead(key);
-    final n = assets.forget(key);
-    runner.forgetStates();
-    final pipelines = runner.forgetCooked(p.scene);
-    if (identical(_slot, p)) _slot = null;
-    _log(
-      'ahead ${p.scene} given back ($why$where): $n textures and meshes, '
-      '$pipelines pipelines',
-    );
-    if (_ahead == null && _aheadWaiting.isNotEmpty) {
-      _queue(_aheadWaiting.removeAt(0));
-    }
-  }
-
-  /// The next wanted prediction whose reason holds, into the empty slot.
-  void _next() {
-    while (_slot == null && _wanted.isNotEmpty) {
-      final p = _wanted.removeAt(0);
-      if (_holds(p) && !_open.contains(p.key)) _take(p);
-    }
-  }
-
-  /// Whether [p]'s source is still open (and shown, for a script's).
-  bool _holds(Prediction p) {
-    final src = p.source;
-    if (src == null) return true;
-    for (final s in view.active) {
-      if (s.name.toLowerCase() == src) return !p.shown || !s.hidden;
-    }
-    return false;
-  }
-
   /// One frame's background warm-up: the next agents listed on the build
   /// isolate when few draws wait, and some of the waiting draws made ready.
   void _aheadStep() {
@@ -147,7 +72,7 @@ extension _Ahead on RenderHost {
     final sw = Stopwatch()..start();
     // A copy: the list changes while the prepare awaits its shaders.
     final key = scene.toLowerCase();
-    final predicted = _slot?.key == key && !_open.contains(key);
+    final predicted = _heldOf(key) != null && !_open.contains(key);
     // An open scene never shown yet has no bit until a release asks
     // (Assets.warmFor finds none and its loads would be the shown one's).
     if (!predicted) _bit(key);
@@ -205,19 +130,35 @@ extension _Ahead on RenderHost {
 
   /// A step a frame of reading the held prediction's cooked data ahead
   /// (FrameRunner.cookedAhead: its pools and arrays, a scene's first
-  /// frame's largest reads), else the background warm-up's scene's,
+  /// frame's largest reads), the next held one's once it is read whole,
+  /// else the background warm-up's scene's,
   /// alongside its listing and after the same quiet after a switch.
   void _cookedStep() {
     if (!_switchedAt.isRunning ||
         _switchedAt.elapsedMilliseconds < RenderHost._quietMs) {
       return;
     }
-    final scene = _slot?.scene ?? _ahead;
+    String? scene;
+    for (final p in _held) {
+      if (!_cookedDone.contains(p.key)) {
+        scene = p.scene;
+        break;
+      }
+    }
+    scene ??= _ahead;
     if (scene == null) return;
-    runner.cookedAhead(scene).catchError((Object e) {
-      _once('cooked data ahead failed: $e');
-      return true;
-    });
+    final key = scene.toLowerCase();
+    runner
+        .cookedAhead(scene)
+        .then(
+          (done) {
+            if (done && _heldOf(key) != null) _cookedDone.add(key);
+          },
+          onError: (Object e) {
+            _once('cooked data ahead failed: $e');
+            _cookedDone.add(key);
+          },
+        );
   }
 
   /// The UI isolate's memory census line, when one is due (MCSM_MEM_LOG).
@@ -226,7 +167,7 @@ extension _Ahead on RenderHost {
     _log(
       _mem.line(
         '${_mem.process}; ${runner.census}; open '
-        '$_open, held ${_slot?.key}, named ${_named.length}, aheadDone '
+        '$_open, held ${[for (final p in _held) '${p.key}${p.kept ? ' kept' : ''}']}, named ${_named.length}, aheadDone '
         '${_aheadDone.length}, switched ${_switched.length}',
       ),
     );
@@ -248,7 +189,13 @@ extension _Ahead on RenderHost {
       ..reset();
     final sw = Stopwatch()..start();
     final keep = _keptScenes();
-    final line = runner.release(since, held: _slot?.key, keepOwners: keep);
+    final line = runner.release(
+      since,
+      held: _held.firstOrNull?.key,
+      keepOwners: keep,
+    );
+    // A cooked scene let go is read again.
+    _cookedDone.clear();
     // A scene whose loads went is a new scene again: opened again, its
     // switch's hold makes it ready whole, as its first open did (the
     // builder lists its agents anew, FramePlanMaker._agentsChanged).
@@ -271,7 +218,9 @@ extension _Ahead on RenderHost {
     for (final s in _open) {
       m |= _bit(s);
     }
-    if (_slot case final p?) m |= _bit(p.key);
+    for (final p in _held) {
+      m |= _bit(p.key);
+    }
     for (final w in _wanted) {
       m |= _bit(w.key);
     }

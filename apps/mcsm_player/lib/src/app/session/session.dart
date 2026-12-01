@@ -114,6 +114,15 @@ class Session {
       );
     }
     up.clear();
+    // The game times the game needs scenes at (GameView.scheduled, from
+    // its ScenePreload): a held or waiting prediction takes the time, a
+    // scene not added yet is predicted once its time is near.
+    for (final (:scene, :at) in view.scheduled) {
+      if (_args.capture != null || !_args.prewarm) continue;
+      final name = view.slice.sceneEntry(scene)?.name ?? scene;
+      if (_is3d(name)) renderer?.schedule(name, at, source: _target());
+    }
+    view.scheduled.clear();
     final target = _target();
     final shown = hosts.current;
     final sw = Stopwatch()..start();
@@ -136,7 +145,7 @@ class Session {
         if (_is3d(s.name)) s.name,
       // The predicted scene's host, loaded with its draws, stays for its
       // open however many scenes show before it.
-      ?renderer?.heldScene,
+      ...?renderer?.heldScenes,
     });
     // A 3D scene added and not shown (the next location, added in the
     // background): S2's renderer makes it ready over the frames before
