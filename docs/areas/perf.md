@@ -167,6 +167,43 @@ Findings for a streaming design:
 - The game's own look-ahead ([s2/exe](../formats/s2/exe.md) "Background loads", [s2/data-files](../formats/s2/data-files.md) "Preload packages"): `ScenePreload` gives the next location the rest of the running dialog as its time budget (32.2 s at the treasure room) and the exe adds it about 18 s after the ask; each scene's open preloads its first dialog node with 15 s of content; each dialog node's preload package lists the meshes, textures, clips, chores and sounds it needs with the second each is first needed (a mesh or texture 3–4 s into its node at the median).
   The port reads only the chores of these lists (`Preloader.scenePackage`, `DlgPreload`); their meshes and textures with their times are an exact schedule for reading render data ahead of the cut or switch that needs it.
 
+The preload schedule ([spec](../superpowers/specs/2026-12-01-streaming-design.md) step 1) lists ahead what the switches and cuts of these routes draw.
+`route_plan --schedule` follows the episode's cooked schedule over a route headless, the sources being the game's own calls (a dialog's start and exchanges, `DlgPreload`, `ScenePreload`, a scene's open or add; the player's predictions do not run headless), and builds the first plan at each switch of the shown scene and each cut of its camera.
+On the Mac's game folder, over the same routes from their starts:
+
+| Route | In-episode switches: meshes · textures listed 1 s or more ahead | The route's first scene (boot or continue) | Cuts: meshes · textures listed | Listed 15 s or more ahead |
+|---|---|---|---|---|
+| Ep201 0–475 s | 100 % · 97–99 % (treasure room three times, Beacon Town, the pause menu's scene) | listed in its own frame | 100 % · 96 % of 30 cuts | 98 % |
+| Ep201 key art | 79 of 135 meshes, 242 of 267 textures; the rest is listed in the key art's own open | – | – | – |
+| Ep202 0–1,760 s | 100 % · 96–98 % (Beacon Town rebuilt, the wonderland forest) | listed in its own frame | 98 % · 97 % of 99 cuts | 97 % |
+| Ep205 0–1,000 s | 100 % · 94–97 % (the tower, the tower prison, the tower office) | listed in its own frame | 100 % · 96 % of 111 cuts | 98 % |
+
+The textures not listed are the renderer's own lookups (SMAA's area and search tables) and UI icons, which no package names. The first scene of a boot or continue has no time ahead until the continue and restore schedules (the spec's step 4). The key art's own scenes come from the main menu's script, which only the prediction reaches. The seconds ahead count from a file's first listing; a file that an earlier scene's package listed counts from then (the median at a switch is 18–302 s).
+
+The same replays on main c6f49133 (the prismarine2 engine, the old space compacted in rounds at idle points) against the schedule's branch with its scheduler running and no consumer, on the RTX at load 3–4, main replayed a second time after the branch so that both read a warm page cache (the first pass read the spinning disk cold: its boot 8.4 s, its continues 17.7–18.0 s), in ms as main · branch:
+
+| Switch | Hold | Sim ticks | List + first plan | Ready + record | Scavenges | Compaction |
+|---|---|---|---|---|---|---|
+| Ep201 recap from the boot | 3,250 · 3,067 | 588 · 585 | 1,079 · 1,085 | 549 · 529 | 273 · 237 | 34 · 88 |
+| Ep201 treasure room | 983 · 871 | 717 · 625 | 87 · 41 | 34 · 28 | 253 · 167 | 0 · 11 |
+| Ep201 treasure room after the pause menu (twice) | 50–82 · 66–92 | 42–58 · 54–64 | 20–55 · 40–70 | 27–34 · 22–32 | 3–20 · 12–24 | 0 · 0–9 |
+| Ep201 Beacon Town | 517 · 467 | 395 · 327 | 202 · 172 | 82 · 75 | 151 · 133 | 0 · 0 |
+| Ep201 key art | 2,876 · 2,800 | 776 · 738 | 1,129 · 1,091 | 1,779 · 1,770 | 335 · 292 | 4 · 38 |
+| Ep202 continue | 4,250 · 4,033 | 972 · 980 | 1,389 · 1,449 | 908 · 958 | 341 · 232 | 200 · 220 |
+| Ep202 restore at 620 s | 3,483 · 3,450 | 212 · 296 | 1,356 · 1,365 | 647 · 671 | 386 · 400 | 102 · 19 |
+| Ep202 Beacon Town rebuilt | 766 · 700 | 454 · 434 | 186 · 144 | 95 · 83 | 122 · 95 | 0 · 0 |
+| Ep202 restore at 1,690 s | 4,167 · 4,133 | 736 · 688 | 2,087 · 2,078 | 939 · 890 | 298 · 367 | 120 · 90 |
+| Ep202 wonderland forest | 416 · 512 | 263 · 337 | 222 · 258 | 40 · 48 | 63 · 71 | 0 · 4 |
+| Ep205 continue | 3,731 · 3,567 | 774 · 715 | 1,310 · 1,294 | 917 · 932 | 272 · 206 | 234 · 210 |
+| Ep205 restore at 570 s (main's first pass) | 3,433 · 2,967 | 349 · 265 | 1,437 · 1,153 | 684 · 753 | 393 · 303 | 54 · 11 |
+| Ep205 tower (main's first pass) | 1,150 · 600 | 533 · 294 | 663 · 256 | 138 · 112 | 88 · 75 | 0 · 0 |
+| Ep205 tower prison (main's first pass) | 1,000 · 570 | 536 · 313 | 736 · 299 | 64 · 58 | 108 · 105 | 4 · 8 |
+| Ep205 restore at 940 s (main's first pass) | 2,333 · 2,117 | 482 · 483 | 1,031 · 949 | 297 · 333 | 165 · 330 | 19 · 61 |
+| Ep205 tower office (main's first pass) | 1,600 · 1,550 | 529 · 481 | 504 · 409 | 881 · 956 | 198 · 188 | 6 · 9 |
+
+The Ep205 rows past the continue compare main's first pass (cold page cache) with the branch: main's second pass and two alternating passes ran while a Windows build VM took 24 GB of the workstation's memory and its load rose to 9, and their holds (up to 26 s) say nothing about either build.
+The scheduler changes no hold beyond the run-to-run spread: the episode's schedule reads in 17 ms at its start, and the dialog starts and exchanges that add to it cost nothing the sim ticks show. With the rounds the compaction is gone from the in-episode holds (0–38 ms) and stays in the boot, the continues and the restores (19–234 ms). Against the measurement above on main 401035fa, Beacon Town rebuilt fell from 1,550 to 700–766 ms and the continues from 6.8–11.4 s to 3.6–4.3 s; the warm page cache of this pass accounts for part of that.
+
 Not measured here: the split of a mesh's or texture's load into its file read, its decode and its upload (the runner's tally times them together); the exe's wall-clock hold at a switch (its frame time is clamped at 0.1 s); the exe's file reads; a cold Vulkan pipeline cache against a warm one; a memory-capped scope on the workstation; S1; Windows; Ep203 and Ep204.
 
 ### Where it stands (late October measurements, loaded machine)
@@ -230,6 +267,7 @@ Not measured here: the split of a mesh's or texture's load into its file read, i
 - What holds the Dart heap on every isolate of the running player: a profile build on the self-built profile engine (`$MCSM_DATA/engine/flutter/engine/src/out/host_profile_arm64`, mcsm10 and the profile shell patch: it draws S2, which the stock profile engine can't) with `MCSM_HEAP_SNAPSHOT=<dir>:<t>,…` ([player](player.md)), replayed through the route; then `dart tools/profiler/profiler.dart heap_diff <a> <b>…` compares them by retaining path (prismarine's `docs/areas/profiler.md`). In the player's snapshots `#14`, `#15` and `#16` are the roots of the UI, the sim and the build isolate. For snapshots of 1 GB, compile the tool for the workstation: `dart compile exe --target-os=linux --target-arch=x64 --packages=.dart_tool/package_config.json $(dart tools/profiler/profiler.dart --path heap_diff)`. The diffs and scripts of the Ep205 measurement: `$MCSM_DATA/evidence/memeat` (`d6.txt`; the snapshots, ~1 GB each, are not kept).
 - `dart tools/profiler/profiler.dart heap_report` sums a heap snapshot's classes by retaining path; `sample <pid>` gives native stacks (symbols from the engine's dSYMs or `--split-debug-info`).
 - A cut's or scene switch's hold to its first picture: the run trace's `switch` events and `tool/switches.py` ([player](player.md)); `tool/holdsplit.py` splits each hold of a replay by stage and isolate ("S2 switch holds by stage"); on a machine with memory to spare, a replay in a memory-capped scope stands in for one in swap.
+- The preload schedule's coverage of each switch's and cut's first plan, headless: `route_plan <route> --slice=<episode> --at=<end> --passes=@none --draws=@none --schedule[=<schedule.json>] [--verbose]` (`--verbose` lists the files that it missed).
   A slice on a spinning disk makes every cold read a seek: the workstation's shared slices are on one, where Ep205's key art hold took 47 s (89 meshes 10.2 s, the listing's mesh heads most of its 33 s) against about a second on the owner's Mac. Read the slice once before such runs (`$MCSM_DATA/evidence/swload/scripts/warm.sh`): its pages count against the reading shell, not a capped run's scope, which then pages its own memory only, as a Mac in swap does.
 - Memory over an episode: a playtest's `trace.jsonl` carries `mem` once a second (resident set, macOS footprint, Flutter GPU's bytes, the decoded-audio cache; [player](player.md)).
 - A replay of the run with `PRISMARINE_MEM_LOG=15` logs each isolate's census, and `MCSM_DART_FLAGS=--verbose_gc` gives the Dart heap: old space after each mark-sweep is the live heap, which the release engine has no call to read.
@@ -266,6 +304,7 @@ Not measured here: the split of a mesh's or texture's load into its file read, i
 
 ## Open items
 
+- The preload schedule ([spec](../superpowers/specs/2026-12-01-streaming-design.md) step 1) is not checked yet: on the Mac in real time (its holds with the scheduler running), Ep205's in-episode holds of main against the branch on a quiet workstation, the player's predictions as a source (they do not run headless), Ep203 and Ep204, and captures with it (a capture makes no scheduler, so its path is main's).
 - The main menu's live backdrop (S2's `adv_keyArt201` in a hidden session under the menu, `MenuBackdrop`) takes 15–17 s from its open to its first picture, measured on 2026-11-30 (`MCSM_MENU_BACKDROP=on`, `--menu --menu-press=wait,…`; an unattended menu without presses opens the brightness calibration and never mounts the backdrop). On the Mac in swap (load 9.6, 0.06 GB free, 4.1 GB in the compressor) it took 15.6 s, and on the workstation's RTX 4060 Ti over Vulkan with 43 GB available it took 17.0 s, so memory pressure is not the cause. The first run there, with a cold Vulkan pipeline cache and cold file cache, took 30.2 s (warm-up 11.4 s, first record 1.7 s). The parts, Mac and then workstation:
   1. The session opens in 1.9 and 2.1 s.
   2. The sim boots Menu_Main and adds the key art scene in about 6.2 s on both. The tick that adds the scene takes 3.3 s headless, and the sim waits 1.4–1.7 s for preload jobs. A snapshot of the booted menu (12 MB, written in 0.19 s) restores in about 1 s headless (session 0.25 s, read 0.3 s, first tick 0.39 s). Tried in the player (a snapshot of the menu written 1 s after its boot, restored at the next open in place of the boot; three runs on the Mac, the first writing it): the picture showed 6.4 and 4.6 s after the open against 11.4–12.2 s, the snapshot read in 0.41–0.46 s. It was not kept (the owner, 2026-11-30: a loading screen covers the start instead); it is an input to the streaming spec.
