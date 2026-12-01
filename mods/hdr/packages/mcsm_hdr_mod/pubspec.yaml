@@ -1,0 +1,33 @@
+name: mcsm_hdr_mod
+description: "The HDR mod's part of the player: the output pass for a display of a high dynamic range, its settings in the Display tab, its setup screen and the calls to the runner's display bridge, registered with the player's extension points."
+publish_to: none
+environment:
+  sdk: ^3.10.0
+dependencies:
+  flutter:
+    sdk: flutter
+  mcsm_look:
+    path: ../../../../packages/mcsm_look
+  mcsm_look_scene:
+    path: ../../../../packages/mcsm_look_scene
+  mcsm_paths:
+    path: ../../../../packages/mcsm_paths
+  mcsm_ui:
+    path: ../../../../packages/mcsm_ui
+  prismarine_render:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_render
+      ref: 724b6910a8df99c772225a2fe8a73a926e1c7130
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+dependency_overrides:
+  # Flutter GPU's Dart side with the patched engine's calls, from prismarine
+  # (third_party/flutter_gpu/PATCHES.md there).
+  flutter_gpu:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: third_party/flutter_gpu
+      ref: 724b6910a8df99c772225a2fe8a73a926e1c7130

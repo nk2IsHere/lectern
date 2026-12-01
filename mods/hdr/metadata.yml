@@ -1,0 +1,8 @@
+# hdr: the game's picture on a display of a high dynamic range, for both seasons. The game folder points to it with a
+# file hdr.yml (path: mods/hdr). Its Dart, in packages/, is compiled into the player: the output pass's settings and
+# curve, the Display tab's rows, the setup screen and the calls to the runner's display bridge (mcsm_hdr_mod)
+# (the HDR output's design in docs/superpowers/specs). It holds no game data and lies on top of no overlay.
+dependencies: []
+# The packages of the mod's code and the packages whose extension points it uses: a commit that changed one of them
+# after the mod's last commit outside packages/ asks for a look at the mod (mcsm game mods --check).
+packages: [mcsm_hdr_mod, mcsm_look_scene, mcsm_ui, mcsm_look]

@@ -209,6 +209,32 @@ a field at 0.9 of it. The slider moves the peak until the logo just disappears. 
 Linux only, shows S2's key art beside a menu panel. The slider moves paper white. Left and right move the slider;
 Enter, Escape and Done keep the value shown.
 
+## The mod
+
+HDR output is a build-time mod, `mods/hdr/`, after the UI mod's model. The game folder turns it on with its pointer
+`hdr.yml` (`path: mods/hdr`). Without the pointer the mod registers nothing, and with it and the HDR setting off the
+player draws as without it, byte for byte. The mod's Dart package `mods/hdr/packages/mcsm_hdr_mod` holds the display
+state and its calls to the runner, the output pass's block and the curve, the Display tab's rows, the setup screen and
+the HDR captures. It registers with two extension points of the core that do nothing without a mod:
+
+- `FrameOutputs` in mcsm_look_scene, the renderer's last pass. A registered `FrameOutput` gives the render options of
+  the plan makers (`Render - Extended Range`), one `FrameOutputRenderer` per renderer with the `PresentProgram` of
+  each frame, and the files of a captured frame. The player's brightness filter is off while the output draws.
+- `UiSettingsExtensions` in mcsm_ui, the player's settings. A registered `UiSettingsExtension` adds rows to a tab of
+  the settings, pages of its own to the main menu and receives the player's render options as they change.
+
+The renderer's part is generic: `RenderPrefs.extendedRange` keeps the range above 1 after the grading in half floats
+(S2's FinalResolve then draws through our `Frame/final_resolve.frag`, which keeps the levels' range above 1), and
+prismarine_render's `PresentProgram` draws a program into the presentation copy in place of the copy. The output
+program `Frame/output.frag` is in our frame programs, as the player's build cooks one program set. The runners hold a
+display bridge, the channel `mcsm/display`, which any mod may use: `range` answers the display's range (macOS: the
+potential and current EDR headroom; Windows: HDR on in the system, the SDR white level and the peak; Linux: a
+Wayland session on an engine with the call) and `setRange` switches the view's surfaces through the engine's calls.
+
+An offscreen run keeps SDR unless `MCSM_HDR_CAPTURE` gives a peak over paper white. Each captured frame then also
+goes into an OpenEXR file of half floats beside its PNG, linear light after the curve, and the log names its share of
+pixels above paper white and its largest value. `MCSM_HDR_CAPTURE=0` leaves out the curve, for the census.
+
 ## Checks
 
 - **SDR unchanged.** With HDR off, D1 is byte-identical to its reference and the gate passes. Every capture and check

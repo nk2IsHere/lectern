@@ -32,6 +32,8 @@ dependencies:
   mcsm_game:
     path: ../../packages/mcsm_game
   # The build-time mods (lib/src/mods.dart).
+  mcsm_hdr_mod:
+    path: ../../mods/hdr/packages/mcsm_hdr_mod
   mcsm_ui_mod:
     path: ../../mods/ui/packages/mcsm_ui_mod
   mcsm_ui_mod_screens:
