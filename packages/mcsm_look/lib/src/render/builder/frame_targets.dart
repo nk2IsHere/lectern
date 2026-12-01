@@ -39,15 +39,22 @@ abstract final class TargetNames {
   /// The back buffer FinalResolve presents (the window's size).
   static const backbuffer = 'backbuffer';
 
+  /// The format of the colour targets after the grading: half floats for
+  /// the [extended] range, else 8 bits.
+  static String colour({required bool extended}) =>
+      extended ? 'R16G16B16A16_FLOAT' : 'R8G8B8A8_UNORM';
+
   /// Declares the shared targets for [c] at its render size; the light
   /// grid for a view of [viewWidth] x [viewHeight] (the render size when
-  /// not given), the larger of the sizes clustered into it.
+  /// not given), the larger of the sizes clustered into it; the back buffer
+  /// in half floats for the [extendedRange].
   static void declare(
     FrameContext c, {
     int backWidth = 1280,
     int backHeight = 800,
     int? viewWidth,
     int? viewHeight,
+    bool extendedRange = false,
   }) {
     final w = c.width, h = c.height;
     final gw = viewWidth ?? w, gh = viewHeight ?? h;
@@ -79,6 +86,9 @@ abstract final class TargetNames {
         ),
       )
       ..target(hdr, TargetSpec(w, h, 'R11G11B10_FLOAT'))
-      ..target(backbuffer, TargetSpec(backWidth, backHeight, 'R8G8B8A8_UNORM'));
+      ..target(
+        backbuffer,
+        TargetSpec(backWidth, backHeight, colour(extended: extendedRange)),
+      );
   }
 }

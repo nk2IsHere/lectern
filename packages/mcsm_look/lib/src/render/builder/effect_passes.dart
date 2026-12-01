@@ -746,6 +746,7 @@ class EffectPasses extends PassSet {
     backHeight: backHeight,
     viewWidth: width,
     viewHeight: height,
+    extendedRange: prefs.extendedRange,
   );
 
   /// A frame of [source]'s current camera on a context of its own, with

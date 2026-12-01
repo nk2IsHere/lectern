@@ -5,6 +5,7 @@ import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
 import '../frame/scene_look.dart';
+import 'extended_range.dart';
 import 'post_keys.dart';
 
 /// One filmic curve of the RGB tonemap: a toe segment below
@@ -297,6 +298,23 @@ class PostColor {
     put(levelScalar, levelAdder, levelIntensity, 0);
     return f;
   }
+
+  // alloc-cold: a grading block of the extended range, made with its draw.
+  /// The `FramePost` block of [framePost] for the extended range, with the
+  /// colour carried as floats and kept above 1.
+  Uint8List framePostExtended() =>
+      extendedFramePost(framePost(carry: true).buffer.asUint8List());
+
+  /// The `FramePost` block that copies GameApp.exe's premultiplied layers
+  /// as they are, for the extended range. It stands in for the resolve that
+  /// clamps at 1.
+  static final extendedCopy =
+      (Float32List(21 * 4)
+            ..[4] = 1
+            ..[7] = 1
+            ..[18 * 4 + 2] = 1)
+          .buffer
+          .asUint8List();
 }
 
 /// The pass for [scene] this frame, or null when it doesn't run: no After

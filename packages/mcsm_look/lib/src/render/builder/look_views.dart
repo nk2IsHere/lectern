@@ -17,6 +17,11 @@ class LookView {
 }
 
 extension _TtViews on LookPasses {
+  /// The format of the back buffer and the scenes' outputs: half floats for
+  /// the extended range.
+  String get _outputFormat =>
+      prefs.extendedRange ? 'R16G16B16A16_FLOAT' : 'R8G8B8A8_UNORM';
+
   /// The shown scene into the back buffer, then each view drawn into its
   /// own transparent layer and laid over it; a hidden shown scene (the
   /// pause menu's SceneHide) leaves the frame cleared under its views.
@@ -86,7 +91,7 @@ extension _TtViews on LookPasses {
       if (views.isEmpty) return null;
       // Nothing to scale under UI scenes alone.
       if (views.first.ui) leaveWork(drawn: false);
-      targets[_n('backbuffer')] = TargetSpec(width, height, 'R8G8B8A8_UNORM');
+      targets[_n('backbuffer')] = TargetSpec(width, height, _outputFormat);
       passes.add(
         _pass(
           'clear',
@@ -163,7 +168,8 @@ extension _TtViews on LookPasses {
     String scene,
     (int, int) from,
   ) {
-    const rows = 'upscale_rows', format = 'R8G8B8A8_UNORM';
+    const rows = 'upscale_rows';
+    final format = _outputFormat;
     targets[rows] = TargetSpec(width, from.$2, format);
     targets['backbuffer'] = TargetSpec(width, height, format);
     final (wide, full) = upscaleDraws(

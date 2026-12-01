@@ -590,7 +590,7 @@ class LookPasses extends PassSet {
         'D32_FLOAT_S8X24_UINT',
       );
     if (rtt == null) {
-      targets[_n(output)] ??= TargetSpec(width, height, 'R8G8B8A8_UNORM');
+      targets[_n(output)] ??= TargetSpec(width, height, _outputFormat);
     }
     final shadows = _shadowPasses(shadowAgents, frame, camera, targets);
     // The occlusion pass draws the opaque depth prepass (into `depth`, which

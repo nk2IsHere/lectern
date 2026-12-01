@@ -139,7 +139,8 @@ extension _TtPostPlan on LookPasses {
     // The glow combine hands FX_PostColor its unclamped colour when both
     // run (S1's RGBM target holds up to 16; PostColor saturates last): the
     // display steps go float for the frame and PostColor rounds to 8 bits.
-    final carry = post != null && glow;
+    final extended = this.prefs.extendedRange;
+    final carry = extended || post != null && glow;
     // The mask's alpha-path sets MAX over the opaque linear depth
     // (`_glowOver`), which the occlusion pass writes with its prepass.
     final over = glow && _hasGlowMax && sets.any((s) => s.over);
@@ -176,14 +177,17 @@ extension _TtPostPlan on LookPasses {
                 label: 'post_color',
                 source: _tex(i),
                 sampler: _linearClamp,
-                post: post.framePost(carry: carry).buffer.asUint8List(),
+                post: extended
+                    ? post.framePostExtended()
+                    : post.framePost(carry: carry).buffer.asUint8List(),
                 width: width,
                 height: height,
               ),
             ],
           ),
         ],
-      if (lookups != null) (i, o) => _smaaPasses(lookups, i, o, targets),
+      if (lookups != null)
+        (i, o) => _smaaPasses(lookups, i, o, targets, extended: extended),
       // S1's level-1 FXAA is not ported: flutter_scene's stands in, as in
       // the look.
       if (aa == FinalAntiAliasing.fxaa)
@@ -225,7 +229,22 @@ extension _TtPostPlan on LookPasses {
           Attachment(_n(current), clear: const [0, 0, 0, 1]),
         ],
         null,
-        [_resolve()],
+        [
+          // The extended range copies the layer without the resolve's clamp
+          // at 1. The glow's composite takes its input at 1 and below, as
+          // the exe's does, and keeps the glow above 1 itself.
+          if (extended && !glow)
+            postColorDraw(
+              label: 'resolve',
+              source: _tex('hdr'),
+              sampler: _linearClamp,
+              post: PostColor.extendedCopy,
+              width: width,
+              height: height,
+            )
+          else
+            _resolve(),
+        ],
       ),
     ];
     for (final (k, step) in steps.indexed) {
@@ -373,16 +392,21 @@ extension _TtPostPlan on LookPasses {
     (TextureRef, TextureRef) lookups,
     String input,
     String output,
-    Map<String, TargetSpec> targets,
-  ) {
+    Map<String, TargetSpec> targets, {
+    required bool extended,
+  }) {
     for (final n in ['smaa_edges', 'smaa_blend']) {
       targets[_n(n)] = TargetSpec(width, height, 'R8G8B8A8_UNORM');
     }
+    // In the extended range the edges come from the display values clamped
+    // and rounded to 8 bits, as the SDR picture holds them.
     final info = Float32List.fromList([
       1 / width,
       1 / height,
       width.toDouble(),
       height.toDouble(),
+      // alloc: S1's post passes are made each frame
+      if (extended) ...[1, 0, 0, 0],
     ]).buffer.asUint8List();
     RenderPassPlan step(
       String name,

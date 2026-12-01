@@ -221,6 +221,7 @@ class RenderPrefs {
     this.levelBlack = 0,
     this.levelWhite = 1,
     this.levelIntensity = 1,
+    this.extendedRange = false,
     this.given = const {},
   });
 
@@ -270,6 +271,15 @@ class RenderPrefs {
 
   /// "Render - Level Black Point", "… White Point", "… Intensity".
   final double levelBlack, levelWhite, levelIntensity;
+
+  /// [extendedRangeKey], set by the player for an output pass that shows
+  /// the range above 1 (FrameOutput). The targets after the grading then
+  /// hold half floats, the grading keeps the range above 1 and the back
+  /// buffer holds linear light in S2 and display values in S1.
+  final bool extendedRange;
+
+  /// [extendedRange]'s pref.
+  static const extendedRangeKey = 'Render - Extended Range';
 
   /// A setting the player leaves to the render size ([atHeight]).
   static const auto = -1;
@@ -328,6 +338,7 @@ class RenderPrefs {
     levelBlack: levelBlack,
     levelWhite: levelWhite,
     levelIntensity: levelIntensity,
+    extendedRange: extendedRange,
   );
 
   /// The view height from which the AO left to the size works at half of
@@ -402,6 +413,7 @@ class RenderPrefs {
       levelBlack: f('Render - Level Black Point', 0),
       levelWhite: f('Render - Level White Point', 1),
       levelIntensity: f('Render - Level Intensity', 1),
+      extendedRange: i(extendedRangeKey, 0) != 0,
       given: given,
     );
   }

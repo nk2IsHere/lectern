@@ -4,6 +4,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'effect_passes.dart';
 import 'frame_context.dart';
+import 'frame_targets.dart';
 import 'post_draws.dart';
 import 'screen_quads.dart';
 
@@ -88,16 +89,18 @@ abstract final class OwnUpscale {
 
   /// Scales [source] ([sourceHeight] high) up into [target] at [width] x
   /// [height] and declares [depth] beside it; the draws kept while the
-  /// source and sizes hold (perf: two draws and their blocks a frame).
+  /// source and sizes hold (perf: two draws and their blocks a frame). The
+  /// targets hold half floats for the [extended] range.
   static void draw(
     BuildFrame f,
     PostDraws d,
     String source,
     int sourceHeight,
     int width,
-    int height,
-  ) {
-    const format = 'R8G8B8A8_UNORM';
+    int height, {
+    required bool extended,
+  }) {
+    final format = TargetNames.colour(extended: extended);
     d
       ..target(_wide, width, sourceHeight, format)
       ..target(target, width, height, format)

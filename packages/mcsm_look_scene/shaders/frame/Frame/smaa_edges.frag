@@ -13,6 +13,11 @@ precision highp float;
 uniform FrameSmaa {
   // 1 / width, 1 / height, width, height.
   vec4 metrics;
+  // x the reading of a picture of the extended range as the SDR picture's
+  // 8-bit texels. 0 reads the texels as stored, 1 clamps
+  // the display values and rounds them to 8 bits, 2 also encodes linear
+  // light to sRGB first.
+  vec4 mode;
 }
 cb1;
 
@@ -23,8 +28,19 @@ uniform sampler s0;
 layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 frag_color;
 
+vec3 read(vec2 at) {
+  vec3 c = texture(sampler2D(source, source_S), at).rgb;
+  if (cb1.mode.x < 0.5) return c;
+  c = clamp(c, 0.0, 1.0);
+  if (cb1.mode.x > 1.5) {
+    c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055,
+            vec3(greaterThan(c, vec3(0.0031308))));
+  }
+  return floor(c * 255.0 + 0.5) / 255.0;
+}
+
 float delta(vec3 c, vec2 at) {
-  vec3 d = abs(c - texture(sampler2D(source, source_S), at).rgb);
+  vec3 d = abs(c - read(at));
   return max(d.z, max(d.y, d.x));
 }
 
@@ -33,7 +49,7 @@ void main() {
   vec4 o1 = fma(px.xyxy, vec4(-1.0, 0.0, 0.0, -1.0), uv.xyxy);
   vec4 o2 = fma(px.xyxy, vec4(1.0, 0.0, 0.0, 1.0), uv.xyxy);
   vec4 o3 = fma(px.xyxy, vec4(-2.0, 0.0, 0.0, -2.0), uv.xyxy);
-  vec3 c = texture(sampler2D(source, source_S), uv).rgb;
+  vec3 c = read(uv);
   vec2 d = vec2(delta(c, o1.xy), delta(c, o1.zw));
   vec2 edges = vec2(greaterThanEqual(d, vec2(0.1)));
   if (edges.x + edges.y == 0.0) discard;

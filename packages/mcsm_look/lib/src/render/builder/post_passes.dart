@@ -2,10 +2,12 @@ import 'dart:typed_data';
 
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import '../../post/extended_range.dart' show extendedFramePost;
 import '../buffers/post_buffers.dart';
 import '../constant_block.dart';
 import '../shader_index.dart';
 import 'effect_passes.dart';
+import 'extended_resolve.dart';
 import 'frame_targets.dart';
 import 'mesh_passes.dart' show alphaMeshDepth;
 import 'post_color_draws.dart';
@@ -205,7 +207,13 @@ void addPost(BuildFrame f) {
     dofTextures['Sampler_sPostInput1'] = _radialInput;
   }
 
-  final graded = d.target('postColor', w, h, 'R8G8B8A8_UNORM');
+  final extended = f.prefs.extendedRange;
+  final graded = d.target(
+    'postColor',
+    w,
+    h,
+    TargetNames.colour(extended: extended),
+  );
   // Through our grading program (post_color_draws.dart), with what
   // FX_PostColor would bind and the samplers its records give. Written
   // through an sRGB view: SMAA's final pass and FinalResolve read the
@@ -224,12 +232,12 @@ void addPost(BuildFrame f) {
     addWorldTexts(f, pass);
     addAfterPostMeshes(f, pass);
   }
-  var resolved = _smaa(d, graded, camFull, sceneDepth);
+  var resolved = _smaa(d, graded, camFull, sceneDepth, extended: extended);
   // At a render scale under 100 % the picture is scaled up to the view
   // here, after its anti-aliasing: the UI scenes draw at the view's own
   // pixels, over a depth of that size.
   if (scaled) {
-    OwnUpscale.draw(f, d, resolved, h, b.width, b.height);
+    OwnUpscale.draw(f, d, resolved, h, b.width, b.height, extended: extended);
     resolved = OwnUpscale.target;
   }
   addUiViews(f, resolved, depth: scaled ? OwnUpscale.depth : TargetNames.depth);
@@ -248,7 +256,12 @@ void addPost(BuildFrame f) {
 List<DrawPlan> postColorDraws(BuildFrame f, List<KeyValue> cameras) {
   final d = PostDraws(f);
   final c = f.context;
-  final graded = d.target('postColor', c.width, c.height, 'R8G8B8A8_UNORM');
+  final graded = d.target(
+    'postColor',
+    c.width,
+    c.height,
+    TargetNames.colour(extended: f.prefs.extendedRange),
+  );
   final scene = f.source.sceneKeys;
   final seen = <String>{};
   final out = <DrawPlan>[];
@@ -302,7 +315,12 @@ List<DrawPlan> postColorDraws(BuildFrame f, List<KeyValue> cameras) {
 void addUiOnlyPost(BuildFrame f) {
   final d = PostDraws(f);
   final c = f.context;
-  final out = d.target('smaaOut', c.width, c.height, 'R8G8B8A8_UNORM');
+  final out = d.target(
+    'smaaOut',
+    c.width,
+    c.height,
+    TargetNames.colour(extended: f.prefs.extendedRange),
+  );
   c.renderPass('uiClear', [
     Attachment(out, clear: const [0, 0, 0, 1], srgb: true),
   ]);
@@ -497,8 +515,9 @@ String _smaa(
   PostDraws d,
   String graded,
   Uint8List camFull,
-  Attachment sceneDepth,
-) {
+  Attachment sceneDepth, {
+  required bool extended,
+}) {
   final c = d.context;
   final w = c.width, h = c.height;
   final cam = {'BufferCamera': camFull};
@@ -509,7 +528,7 @@ String _smaa(
     c
         .renderPass('smaaEdges', [PostDraws.cleared(edges)], depth: sceneDepth)
         .draws
-        .add(_edgesDraw(d, exe, graded, w, h));
+        .add(_edgesDraw(d, exe, graded, w, h, extended));
   }
   final weights = d.target('smaaWeights', w, h, 'R8G8B8A8_UNORM');
   d.draw(
@@ -525,7 +544,7 @@ String _smaa(
     },
     stencilRef: 1,
   );
-  final out = d.target('smaaOut', w, h, 'R8G8B8A8_UNORM');
+  final out = d.target('smaaOut', w, h, TargetNames.colour(extended: extended));
   d.draw(
     'smaaFinal',
     d.program('FX_SMAA_Final'),
@@ -552,6 +571,29 @@ void _finalResolve(BuildFrame f, PostDraws d, String resolved) {
   final vw = f.builder.width, vh = f.builder.height;
   final x = (bw - vw - 1) ~/ 2, y = (bh - vh - 1) ~/ 2;
   final depth = c.target('backbufferDepth', TargetSpec(bw, bh, 'D24S8'));
+  if (f.prefs.extendedRange) {
+    final exe = d.program('FX_FinalResolve');
+    final source = PostDraws.tex(resolved, srgb: true);
+    c
+        .renderPass('finalResolve', [
+          PostDraws.cleared(TargetNames.backbuffer, srgb: true),
+        ], depth: Attachment(depth, clearDepth: 1, clearStencil: 0))
+        .draws
+        .add(
+          extendedResolveDraw(
+            source: source,
+            sampler: exe == null
+                ? const SamplerState()
+                : d.samplerFor(exe, 'Sampler_sPostInput0', source),
+            scene: f.scene,
+            x: x,
+            y: y,
+            width: vw,
+            height: vh,
+          ),
+        );
+    return;
+  }
   d.draw(
     'finalResolve',
     d.program('FX_FinalResolve'),
@@ -581,7 +623,9 @@ DrawPlan _gradeDraw(
   // alloc: a view of the frame's camera block, for its exposure scale
   final exposed = Float32List.sublistView(f.camera)[exposedAt];
   final m = _graded;
+  final extended = f.prefs.extendedRange;
   if (m != null &&
+      m.extended == extended &&
       identical(m.post, post) &&
       identical(m.exe, exe) &&
       m.exposed == exposed &&
@@ -605,6 +649,7 @@ DrawPlan _gradeDraw(
     dofTextures,
     post,
     exposed,
+    extended,
   );
 }
 
@@ -618,6 +663,7 @@ DrawPlan _makeGradeDraw(
   Map<String, TextureRef> dofTextures,
   Uint8List post,
   double exposed,
+  bool extended,
 ) {
   final c = f.context;
   final source = PostDraws.tex(colour);
@@ -631,7 +677,15 @@ DrawPlan _makeGradeDraw(
     label: 'postColor',
     source: source,
     sampler: sampler('Sampler_sPostInput0', source),
-    post: framePostOfExe(post, f.index.members[13]!, exposed, features),
+    post: switch (framePostOfExe(
+      post,
+      f.index.members[13]!,
+      exposed,
+      features,
+    )) {
+      final sdr when extended => extendedFramePost(sdr),
+      final sdr => sdr,
+    },
     width: c.width,
     height: c.height,
     dofStored: stored,
@@ -648,6 +702,7 @@ DrawPlan _makeGradeDraw(
   );
   final draw = c.screens?.kept('postColor', 0, made, c.frameBlocks) ?? made;
   _graded = (
+    extended: extended,
     post: post,
     exe: exe,
     exposed: exposed,
@@ -665,6 +720,7 @@ DrawPlan _makeGradeDraw(
 
 /// The last grading draw and what it was made from ([_gradeDraw]).
 ({
+  bool extended,
   Uint8List post,
   Program exe,
   double exposed,
@@ -777,26 +833,44 @@ _prepared;
 
 /// SMAA's edge detection through our program over [graded], kept from
 /// frame to frame while the input and size hold.
-DrawPlan _edgesDraw(PostDraws d, Program exe, String graded, int w, int h) {
+DrawPlan _edgesDraw(
+  PostDraws d,
+  Program exe,
+  String graded,
+  int w,
+  int h,
+  bool extended,
+) {
   final m = _edged;
   if (m != null &&
+      m.extended == extended &&
       identical(m.exe, exe) &&
       m.graded == graded &&
       m.width == w &&
       m.height == h) {
     return m.draw;
   }
-  return _makeEdgesDraw(d, exe, graded, w, h);
+  return _makeEdgesDraw(d, exe, graded, w, h, extended);
 }
 
 // alloc-cold: an edge draw whose input or size changed.
-DrawPlan _makeEdgesDraw(PostDraws d, Program exe, String graded, int w, int h) {
+DrawPlan _makeEdgesDraw(
+  PostDraws d,
+  Program exe,
+  String graded,
+  int w,
+  int h,
+  bool extended,
+) {
   final source = PostDraws.tex(graded);
+  // In the extended range the edges come from linear light encoded to sRGB,
+  // clamped and rounded to 8 bits, as the SDR picture's texels hold it.
   final metrics = Float32List.fromList([
     1 / w,
     1 / h,
     w.toDouble(),
     h.toDouble(),
+    if (extended) ...[2, 0, 0, 0],
   ]).buffer.asUint8List();
   final draw = fullScreenDraw(
     label: 'smaaEdges',
@@ -807,9 +881,24 @@ DrawPlan _makeEdgesDraw(PostDraws d, Program exe, String graded, int w, int h) {
     width: w,
     height: h,
   );
-  _edged = (exe: exe, graded: graded, width: w, height: h, draw: draw);
+  _edged = (
+    extended: extended,
+    exe: exe,
+    graded: graded,
+    width: w,
+    height: h,
+    draw: draw,
+  );
   return draw;
 }
 
 /// The last edge draw and what it was made from ([_edgesDraw]).
-({Program exe, String graded, int width, int height, DrawPlan draw})? _edged;
+({
+  bool extended,
+  Program exe,
+  String graded,
+  int width,
+  int height,
+  DrawPlan draw,
+})?
+_edged;

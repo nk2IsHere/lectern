@@ -22,12 +22,13 @@ uniform FramePost {
   // sTonemapParams: linear (x, y, z) + c·w; intensity (c·x + y) / (l + w).
   vec4 tonemap;
   // The per-channel curve: toe and shoulder coefficients c0..c3 (xyz the
-  // channels), its cutoffs (xyz) and white point (w).
+  // channels), its cutoffs (xyz) and white point (w). With stages.z the w of
+  // rgbToe[0..2] is each channel's slope at the white point.
   vec4 rgbToe[4];
   vec4 rgbShoulder[4];
   vec4 rgbCutoffWhite;
   // The filmic curve, one for all channels: toe and shoulder c0..c3, its
-  // cutoff (x) and white point (y).
+  // cutoff (x), white point (y) and, with stages.z, its slope there (z).
   vec4 filmicToe;
   vec4 filmicShoulder;
   vec4 filmicCutoffWhite;
@@ -38,7 +39,8 @@ uniform FramePost {
   // The levels' scalar, adder and intensity.
   vec4 levels;
   // x the depth of field's composite: 0 none, 1 its layers as sampled, 2
-  // through a B-spline bicubic (medium quality); y the radial blur.
+  // through a B-spline bicubic (medium quality); y the radial blur; z the
+  // extended range, without the clip at 1.
   vec4 stages;
   // The depth of field's far radius rescale, far and near maxima and the
   // near layer's coverage boost.
@@ -135,25 +137,34 @@ vec3 depthOfField(vec3 scene) {
 
 void main() {
   vec4 src = SAMPLE(source, uv);
+  // Without the clip the curves go on above their white point on a straight
+  // line with their slope there, and the levels lose their upper clamp.
+  bool hdr = cb1.stages.z > 0.5;
   bool premultiplied = cb1.modes.x > 0.5;
   vec3 c = premultiplied ? src.rgb / max(src.a, 1e-6) : src.rgb * cb1.modes.w;
   if (cb1.stages.x > 0.5) c = depthOfField(c);
   if (cb1.flags.x > 0.5) {
     vec3 w = min(c, vec3(cb1.rgbCutoffWhite.w));
+    vec3 above = c - w;
     c = rational(w, w, cb1.rgbCutoffWhite.xyz,
                  cb1.rgbToe[0].xyz, cb1.rgbToe[1].xyz, cb1.rgbToe[2].xyz,
                  cb1.rgbToe[3].xyz, cb1.rgbShoulder[0].xyz,
                  cb1.rgbShoulder[1].xyz, cb1.rgbShoulder[2].xyz,
                  cb1.rgbShoulder[3].xyz);
+    if (hdr) {
+      c += above * vec3(cb1.rgbToe[0].w, cb1.rgbToe[1].w, cb1.rgbToe[2].w);
+    }
   }
   float lum = luminance(c);
   int curve = int(cb1.flags.y + 0.5);
   if (curve == 3) {
     vec3 w = min(c, vec3(cb1.filmicCutoffWhite.y));
+    vec3 above = c - w;
     vec4 t = cb1.filmicToe, s = cb1.filmicShoulder;
     c = rational(w, w, vec3(cb1.filmicCutoffWhite.x), vec3(t.x), vec3(t.y),
                  vec3(t.z), vec3(t.w), vec3(s.x), vec3(s.y), vec3(s.z),
                  vec3(s.w));
+    if (hdr) c += above * cb1.filmicCutoffWhite.z;
   } else if (curve == 2) {
     vec4 p = cb1.tonemap;
     c = (1.0 / (luminance(c) + p.w)) * fma(c, p.xxx, p.yyy);
@@ -175,11 +186,17 @@ void main() {
             fma(SAMPLE(radialInput, uv).rgb, vec3(cb1.radial.w), -c), c);
   }
   if (cb1.flags.w > 0.5) {
-    c = exp2(log2(clamp(fma(c, vec3(cb1.levels.x), vec3(cb1.levels.y)), 0.0,
-                        1.0)) *
-             cb1.levels.z);
+    vec3 l = max(fma(c, vec3(cb1.levels.x), vec3(cb1.levels.y)), 0.0);
+    c = exp2(log2(hdr ? l : min(l, 1.0)) * cb1.levels.z);
   }
-  if (premultiplied) {
+  if (hdr) {
+    // The edges of the anti-aliasing come from the picture as SDR shows it.
+    vec3 sdr = clamp(c, 0.0, 1.0);
+    float root = floor(sqrt(luminance(sdr)) * 255.0 + 0.5) / 255.0;
+    c = max(c, 0.0);
+    frag_color = premultiplied ? vec4(c * src.a, src.a)
+                               : vec4(c, cb1.modes.z > 0.5 ? root : 1.0);
+  } else if (premultiplied) {
     vec3 o = clamp(c, 0.0, 1.0) * src.a;
     if (cb1.modes.y > 0.5) o = floor(o * 255.0 + 0.5) / 255.0;
     frag_color = vec4(o, src.a);
