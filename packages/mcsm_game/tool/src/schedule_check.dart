@@ -115,10 +115,13 @@ class ScheduleCheck {
         for (final r in rows) ...r.meshes.ahead,
         for (final r in rows) ...r.textures.ahead,
       ]..sort();
+      int lead(double s) => ahead.where((a) => a >= s).length;
       stdout.writeln(
-        'schedule over ${rows.length} ${kind == 'cut' ? 'cuts' : 'switches'}: meshes $ml of $m listed '
-        '(${_pct(ml, m)}), textures $tl of $t (${_pct(tl, t)}), '
-        'seconds ahead p10 ${_at(ahead, 0.1)} median ${_at(ahead, 0.5)}',
+        'schedule over ${rows.length} ${kind == 'cut' ? 'cuts' : 'switches'}: '
+        'meshes $ml of $m listed (${_pct(ml, m)}), textures $tl of $t '
+        '(${_pct(tl, t)}); of the files, ${_pct(lead(1), m + t)} listed 1 s '
+        'or more ahead and ${_pct(lead(15), m + t)} 15 s or more; seconds '
+        'ahead p10 ${_at(ahead, 0.1)} median ${_at(ahead, 0.5)}',
       );
     }
     stdout.writeln(
@@ -147,7 +150,8 @@ class _Cover {
   @override
   String toString() =>
       '$listed/$total listed (${_pct(listed, total)}; $files in the schedule), '
-      'ahead median ${_at(ahead, 0.5)} s, by '
+      'ahead median ${_at(ahead, 0.5)} s, '
+      '${ahead.where((a) => a >= 1).length} 1 s or more, by '
       '${[for (final s in NeedSource.values)
         if (bySource[s.index] > 0) '${s.name} ${bySource[s.index]}'].join(' ')}';
 }
