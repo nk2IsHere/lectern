@@ -747,6 +747,7 @@ class _PlayerHostState extends State<PlayerHost> {
               gcPaced: widget.args.gcPaced,
               gcIdle: widget.args.gcIdle,
               gcCompact: widget.args.gcCompact,
+              gcRounds: widget.args.gcRounds,
               pace: widget.args.pace,
               log: _log,
               debug: debug,

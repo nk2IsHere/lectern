@@ -13,7 +13,7 @@ class UsageError implements Exception {
 }
 
 /// The command line:
-/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--shot-at=<t>[,<t>…]] [--shot-scale=<n>|display] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]] [--launcher] [--menu] [--menu-press=<id>[,<id>…]]`.
+/// `mcsm_player --slice=<dir> [--scene=<name>] [--input=<script.json>] [--seed=<n>] [--capture=<out> --at=t1,t2,…] [--size=WxH] [--until=<s>] [--audio=on|off|mute] [--camera=<ex,ey,ez>:<tx,ty,tz>:<fovY°>] [--start-at=chore:<name>|line:<text>|scene:<adv_x>|t:<s>] [--route=<recording.jsonl|script.json>] [--routes=<dir>] [--autopilot=on|off|pad] [--profile=<dir>] [--background=on] [--start=episode|continue|treehouse] [--choices=random|A|B|save] [--saves=<dir>|off] [--load=<debug save>] [--record-frames=<t>[:<seconds>][,…]] [--history=<seconds>] [--catch=on|off] [--review-at=<t>[:save]] [--dump-at=<t>] [--shot-at=<t>[,<t>…]] [--shot-scale=<n>|display] [--panel=on|off] [--sim=inline|isolate] [--plan-build=isolate|inline] [--preload=on|off] [--mixer=native|dart] [--prewarm=on|off] [--window=WxH] [--render-quality=<1-9>] [--gc=paced|vm] [--gc-idle=<min MB>:<max MB>|off] [--gc-compact=<MB>|off] [--pace=auto|display|<2-4>] [--snapshots=on|off|read|write] [--new-gen=<MB>] [--pad=on|off] [--input-device=auto|kbm|pad[:<name or number>]] [--launcher] [--menu] [--menu-press=<id>[,<id>…]] [--gc-rounds=<MB>:<percent>|off]`.
 class PlayerArgs {
   PlayerArgs._(
     this.slice,
@@ -55,6 +55,7 @@ class PlayerArgs {
     this.gcPaced = true,
     this.gcIdle = (16, 64),
     this.gcCompact = 256,
+    this.gcRounds = (64, 95),
     this.pace,
     this.audioMuted = false,
     this.mixer = 'native',
@@ -165,6 +166,13 @@ class PlayerArgs {
   /// this much past what the last compaction left (gc_pacing.dart
   /// `switchHold`). Null: never.
   final int? gcCompact;
+
+  /// `--gc-rounds=<MB>:<percent>|off` (default 64:95): on an engine with
+  /// the evacuation call, the old space is compacted in rounds at the idle
+  /// points in place of the switch's hold. Each round moves up to this many
+  /// MB out of pages at most this full, once the capacity grew by
+  /// `--gc-compact` (gc_pacing.dart). Null: the hold compacts.
+  final (int, int)? gcRounds;
 
   /// `--pace=auto|display|<2-4>`: the game steps on every display frame
   /// (`display`, 1), on every n-th, or (`auto`, the default, null) at the
@@ -418,6 +426,7 @@ class PlayerArgs {
         'gc',
         'gc-idle',
         'gc-compact',
+        'gc-rounds',
         'pace',
         'render-scale',
         'render-quality',
@@ -690,6 +699,7 @@ class PlayerArgs {
           _ => throw UsageError('--gc-compact wants <MB> or off, got "$v"'),
         },
       },
+      gcRounds: _gcRounds(opts['gc-rounds']),
       pace: _pace(opts['pace']),
       autopilotPad: opts['autopilot'] == 'pad',
       inputDeviceGiven: opts['input-device'] != null,
@@ -837,6 +847,17 @@ int? _pace(String? v) => switch (v) {
     throw UsageError('--gc-idle wants <min MB>:<max MB> or off, got "$v"');
   }
   return (lo, hi);
+}
+
+(int, int)? _gcRounds(String? v) {
+  if (v == null) return (64, 95);
+  if (v == 'off') return null;
+  final m = RegExp(r'^(\d+):(\d+)$').firstMatch(v);
+  final mb = int.tryParse(m?[1] ?? ''), pc = int.tryParse(m?[2] ?? '');
+  if (mb == null || pc == null || mb == 0 || pc > 100) {
+    throw UsageError('--gc-rounds wants <MB>:<percent> or off, got "$v"');
+  }
+  return (mb, pc);
 }
 
 /// The player's recorded routes in the repository, which the launcher lists

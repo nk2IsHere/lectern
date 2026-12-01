@@ -13,6 +13,8 @@ import 'package:flutter_gpu/gpu.dart'
         prismarineGcIdle,
         prismarineGcIdleSupported,
         prismarineHeap,
+        prismarineEvacuate,
+        prismarineEvacuateSupported,
         prismarineOldSpace,
         prismarineOldSpaceSupported;
 import 'package:mcsm_chore/mcsm_chore.dart' show SliceIndex;
@@ -93,6 +95,7 @@ class PlayerApp extends StatefulWidget {
     this.gcPaced = false,
     this.gcIdle,
     this.gcCompact,
+    this.gcRounds,
     this.pace,
     this.backdrop = false,
     this.onFirstPicture,
@@ -110,6 +113,10 @@ class PlayerApp extends StatefulWidget {
   /// capacity grew this much (MB) past what the last compaction left;
   /// null: never.
   final int? gcCompact;
+
+  /// `--gc-rounds`: the most MB a round of compaction moves and the fullest
+  /// page it takes, in percent; null: the hold compacts.
+  final (int, int)? gcRounds;
 
   /// `--pace`: null picks the rate (FramePace), 1 steps every display
   /// frame, 2 to 4 every n-th.
@@ -224,6 +231,18 @@ class _PlayerAppState extends State<PlayerApp>
     compactGrowthBytes: switch (widget.gcCompact) {
       final mb? => mb << 20,
       null => null,
+    },
+    evacuate: widget.gcRounds != null && prismarineEvacuateSupported
+        ? prismarineEvacuate
+        : null,
+    roundBytes: (widget.gcRounds?.$1 ?? 64) << 20,
+    roundLivePercent: widget.gcRounds?.$2 ?? 95,
+    onRound: (moved, freed, ms) {
+      _section('gc.round', ms);
+      widget.log?.call(
+        'old space round: moved ${moved >> 20} MB, gave back '
+        '${freed >> 20} MB, its idle point ${ms.toStringAsFixed(1)} ms',
+      );
     },
     onCompact: (ms, before, after) {
       _section('gc.compact', ms);
