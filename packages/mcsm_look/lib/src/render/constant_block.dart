@@ -222,6 +222,7 @@ class RenderPrefs {
     this.levelWhite = 1,
     this.levelIntensity = 1,
     this.extendedRange = false,
+    this.particleGain = 1,
     this.given = const {},
   });
 
@@ -281,6 +282,13 @@ class RenderPrefs {
   /// [extendedRange]'s pref.
   static const extendedRangeKey = 'Render - Extended Range';
 
+  /// [particleGainKey], the factor on the colour of glowing particles in
+  /// the [extendedRange] (particle_glow.dart). 1 leaves them as they are.
+  final double particleGain;
+
+  /// [particleGain]'s pref.
+  static const particleGainKey = 'Render - Particle Gain';
+
   /// A setting the player leaves to the render size ([atHeight]).
   static const auto = -1;
 
@@ -339,6 +347,7 @@ class RenderPrefs {
     levelWhite: levelWhite,
     levelIntensity: levelIntensity,
     extendedRange: extendedRange,
+    particleGain: particleGain,
   );
 
   /// The view height from which the AO left to the size works at half of
@@ -414,6 +423,7 @@ class RenderPrefs {
       levelWhite: f('Render - Level White Point', 1),
       levelIntensity: f('Render - Level Intensity', 1),
       extendedRange: i(extendedRangeKey, 0) != 0,
+      particleGain: f(particleGainKey, 1),
       given: given,
     );
   }

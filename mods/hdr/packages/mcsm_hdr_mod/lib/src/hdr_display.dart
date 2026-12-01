@@ -33,6 +33,14 @@ const paperWhiteKey = 'Player - Paper White';
 /// pass's exponent near black (hdr_curve.dart blackLevel).
 const blackKey = 'Player - HDR Black';
 
+/// The glowing particles' setting in percent, from 100 to 800. It is the
+/// factor on the colour of S2's flames, sparks and glows
+/// (RenderPrefs.particleGain).
+const particlesKey = 'Player - HDR Particles';
+
+/// The glowing particles' factor in percent by default.
+const particlesDefault = 400;
+
 /// The display's dynamic range as the runner reports it and the HDR output
 /// that follows from it and the settings.
 class HdrDisplay extends ChangeNotifier implements FrameOutput {
@@ -103,6 +111,12 @@ class HdrDisplay extends ChangeNotifier implements FrameOutput {
   double get black =>
       (double.tryParse(_settings[blackKey] ?? '') ?? 0).clamp(-100, 100) / 100;
 
+  /// The factor on the colour of glowing particles, from 1 to 8.
+  double get particleGain =>
+      (double.tryParse(_settings[particlesKey] ?? '') ?? particlesDefault)
+          .clamp(100, 800) /
+      100;
+
   /// The paper white in nits on Windows and Linux.
   double get paperWhite =>
       (double.tryParse(_settings[paperWhiteKey] ?? '') ?? systemPaperWhite)
@@ -134,8 +148,13 @@ class HdrDisplay extends ChangeNotifier implements FrameOutput {
   }
 
   @override
-  Map<String, String> renderPrefs(Map<String, String> prefs) =>
-      active ? {...prefs, RenderPrefs.extendedRangeKey: '1'} : prefs;
+  Map<String, String> renderPrefs(Map<String, String> prefs) => active
+      ? {
+          ...prefs,
+          RenderPrefs.extendedRangeKey: '1',
+          RenderPrefs.particleGainKey: '$particleGain',
+        }
+      : prefs;
 
   @override
   FrameOutputRenderer open({required bool displayValues}) =>

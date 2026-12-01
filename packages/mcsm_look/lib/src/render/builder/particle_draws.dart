@@ -12,6 +12,7 @@ import '../shader_index.dart' show Program;
 import 'effect_passes.dart';
 import 'mesh_draws.dart';
 import 'mesh_resources.dart';
+import 'particle_glow.dart';
 import 'particle_state.dart';
 
 /// A particle bucket's draw in the main pass and its key in the blended
@@ -81,6 +82,7 @@ ParticleBucketDraw? _draw(
     run: (p) => p.frameIndex >= 0 && p.frameIndex < runs.length
         ? runs[p.frameIndex].start * 65536 + runs[p.frameIndex].count
         : 1,
+    gain: wide && _glows(k, e) ? f.prefs.particleGain : 1,
   );
   if (count == 0) return null;
   final file = k.properties == null ? null : ps.file(k.properties!);
@@ -166,6 +168,14 @@ ParticleBucketDraw? _draw(
     pixelResources: res(pass.pixel),
   );
   return ((layer << 10 | 0x3ff) << 10, plan);
+}
+
+/// Returns true for a bucket of glowing particles that lights its
+/// surroundings: a glowing sprite (particle_glow.dart) drawn over the picture
+/// or added to it, not multiplied or subtracted.
+bool _glows(EmitterKeys k, Emitter e) {
+  final mode = k.alphaMode == -1 ? (e.sprite?.blendMode ?? 1) : k.alphaMode;
+  return !const {6, 7, 9, 13, 14}.contains(mode) && glowingParticle(k.sprite);
 }
 
 /// The shared quad indices, grown as a draw needs (one object per size

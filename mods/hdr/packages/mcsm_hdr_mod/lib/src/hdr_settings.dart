@@ -86,6 +86,21 @@ class HdrSettings extends UiSettingsExtension {
               'Lifts or sinks the darkest parts of the picture. Default 0, '
               'the picture as it is.',
         ),
+        UiSettingSlider(
+          'hdrParticles',
+          'Glowing Particles',
+          value: (display.particleGain - 1) / 7,
+          step: 0.25 / 7,
+          text: '${(display.particleGain * 100).round()} %',
+          onChanged: (v) {
+            final p = (100 + v * 700).round();
+            options.setPref(particlesKey, p == particlesDefault ? null : '$p');
+          },
+          description:
+              'Brightens flames, sparks and glows beside the light around '
+              'them, beyond the game\'s own picture. Default '
+              '$particlesDefault %.',
+        ),
         UiSettingButton(
           'hdrSetup',
           'HDR Setup',

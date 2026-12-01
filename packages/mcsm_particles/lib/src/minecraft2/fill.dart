@@ -73,7 +73,8 @@ class FillView {
 /// emitter's Sort Mode, those inside the near and far fade ends written as
 /// four vertices each, the colour faded and packed as the exe's fill does.
 /// [run] gives a particle's sprite run for an animation index as start ×
-/// 65536 + count. Returns the vertex bytes and the particle count.
+/// 65536 + count. A layout's wide colour is multiplied by [gain]. Returns
+/// the vertex bytes and the particle count.
 ///
 /// In typed scratch and scalars, each step rounded where the vectors'
 /// float32 storage rounded it (perf: per particle a vector, a record and
@@ -83,6 +84,7 @@ class FillView {
   ParticleLayout layout,
   FillView view, {
   required int Function(Particle q) run,
+  double gain = 1,
 }) {
   final ps = bucket.particles;
   final n = ps.length;
@@ -128,7 +130,7 @@ class FillView {
   for (var j = 0; j < idx.length; j++) {
     final pi = order[idx[j]];
     final q = ps[pi];
-    _vertex(out, at, stride, layout, q, depths[pi], view, run(q));
+    _vertex(out, at, stride, layout, q, depths[pi], view, run(q), gain);
     at += 4 * stride;
   }
   return (out.buffer.asUint8List(), idx.length);
@@ -168,6 +170,7 @@ void _vertex(
   double d,
   FillView view,
   int run,
+  double gain,
 ) {
   final k = q.emitter.keys;
   final ps = q.position.storage;
@@ -238,9 +241,9 @@ void _vertex(
       _f4(
         out,
         p + 8,
-        _wide(q.r * (gi * tint.x), c0),
-        _wide(q.g * (gi * tint.y), c1),
-        _wide(q.b * (gi * tint.z), c2),
+        _wide(q.r * (gi * tint.x), c0) * gain,
+        _wide(q.g * (gi * tint.y), c1) * gain,
+        _wide(q.b * (gi * tint.z), c2) * gain,
         c3 / 255,
       );
     }

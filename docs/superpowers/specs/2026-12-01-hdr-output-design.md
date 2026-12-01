@@ -202,6 +202,7 @@ The Display tab, beside the brightness rows. The keys are kept with the player's
 | HDR | `Player - HDR` | When the display reports headroom above SDR: on macOS a potential headroom above 1, on Windows HDR on in the system | On or off. Off by default |
 | Peak Brightness | `Player - HDR Peak` | With HDR on | On Windows in nits, from 400 to 10,000, by default the display's peak. On macOS in percent of the display's headroom, from 25 to 100, by default 100 |
 | Paper White | `Player - Paper White` | With HDR on, on Windows and Linux | In nits, from 80 to 500, by default the system's SDR content brightness |
+| Glowing Particles | `Player - HDR Particles` | With HDR on | The factor on the colour of S2's glowing particles, from 100 to 800 %, by default 400 % ([look](../../areas/look.md)) |
 | HDR Setup | – | With HDR on | Opens the setup screen |
 
 The setup screen follows the brightness screen's layout in three steps. The first shows S2's logo at the candidate

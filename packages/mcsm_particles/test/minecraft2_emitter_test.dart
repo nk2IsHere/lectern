@@ -184,6 +184,18 @@ void main() {
     expect(at(1), closeTo(127 / 255, 1e-7));
     expect(at(2), 0);
     expect(at(3), closeTo(127 / 255, 1e-7));
+    // A gain lifts the colour and leaves the alpha and the bytes.
+    final (lifted, _) = fillBucket(
+      b,
+      wide,
+      FillView(Vector3.zero(), Vector3(0, 0, 1)),
+      run: (_) => 1,
+      gain: 4,
+    );
+    final l = ByteData.sublistView(lifted);
+    expect(l.getFloat32(60, Endian.little), 6);
+    expect(l.getFloat32(72, Endian.little), closeTo(127 / 255, 1e-7));
+    expect(lifted.sublist(48, 52), [255, 127, 0, 127]);
   });
 
   test('a VFX group\'s set keys replace its emitters\'', () {
