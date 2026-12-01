@@ -275,4 +275,76 @@ void main() {
       expect(lit, greaterThan(200));
     },
   );
+
+  testWidgets('a dropdown shows the focused value\'s example and skips the '
+      'values that take no pick', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var value = 0;
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xFF000000),
+        builder: (_, _) => UiTheme(
+          kit: UiKit.empty(),
+          child: StatefulBuilder(
+            builder: (context, setState) => UiView(
+              background: const ColoredBox(color: Color(0xFF000000)),
+              child: UiSettingsScreen(
+                UiSettingsPage(
+                  path: const ['Main Menu', 'Episode'],
+                  tab: 0,
+                  onTab: (_) {},
+                  onBack: () {},
+                  tabs: [
+                    UiSettingsTab('more', 'More Options', [
+                      UiSettingChoice(
+                        'look',
+                        'Look',
+                        values: const ['A', 'B', 'C', 'D'],
+                        index: value,
+                        onChanged: (i) => setState(() => value = i),
+                        valueExample: (_, i) =>
+                            UiText('example $i', style: UiStyles.rowLabel),
+                        valueDisabled: (i) => i == 1 ? 'Not here.' : null,
+                      ),
+                    ]),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<void> key(LogicalKeyboardKey k) async {
+      await tester.sendKeyEvent(k);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
+    expect(_text('example 0'), findsOneWidget);
+    // Right on the row passes over the value that takes no pick.
+    await key(LogicalKeyboardKey.arrowRight);
+    expect(value, 2);
+    await key(LogicalKeyboardKey.arrowLeft);
+    expect(value, 0);
+    // In the open list the panel follows the focus and gives the reason
+    // of a value that takes no pick. Enter on it keeps the list open.
+    await key(LogicalKeyboardKey.enter);
+    await key(LogicalKeyboardKey.arrowDown);
+    expect(_text('example 1'), findsOneWidget);
+    expect(_text('Not here.'), findsOneWidget);
+    await key(LogicalKeyboardKey.enter);
+    expect(find.byType(UiDropdownList), findsOneWidget);
+    expect(value, 0);
+    await key(LogicalKeyboardKey.arrowDown);
+    expect(_text('example 2'), findsOneWidget);
+    expect(_text('Not here.'), findsNothing);
+    await key(LogicalKeyboardKey.enter);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(value, 2);
+    expect(find.byType(UiDropdownList), findsNothing);
+    expect(_text('example 2'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

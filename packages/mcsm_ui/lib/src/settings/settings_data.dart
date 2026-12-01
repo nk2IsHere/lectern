@@ -57,6 +57,8 @@ final class UiSettingChoice extends UiSetting {
     super.description,
     super.disabled,
     super.example,
+    this.valueExample,
+    this.valueDisabled,
   });
 
   static const segmentsUpTo = 3;
@@ -64,6 +66,17 @@ final class UiSettingChoice extends UiSetting {
   final List<String> values;
   final int index;
   final ValueChanged<int> onChanged;
+
+  /// Builds the panel's example of the value at an index. The panel shows
+  /// the set value's, and the focused value's while the dropdown is open.
+  final Widget Function(BuildContext context, int index)? valueExample;
+
+  /// Gives the reason the value at an index takes no pick, or null for a
+  /// value that does. The dropdown shows such a value in the disabled look
+  /// and the panel gives the reason while it has the focus.
+  final String? Function(int index)? valueDisabled;
+
+  bool valueEnabled(int index) => valueDisabled?.call(index) == null;
 
   /// The longest value in characters that a segment holds, by the number of
   /// segments.

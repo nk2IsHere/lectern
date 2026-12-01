@@ -23,9 +23,14 @@ class UiSettingPanel extends StatelessWidget {
     this.capturing = false,
     this.note,
     this.padGlyphs = false,
+    this.peek,
   });
 
   final UiSetting? setting;
+
+  /// The index of the value that the open dropdown of a choice focuses.
+  /// The example shows that value in place of the set one.
+  final int? peek;
 
   /// The hints of a row's second actions give a pad's buttons, else the
   /// keys.
@@ -36,6 +41,22 @@ class UiSettingPanel extends StatelessWidget {
 
   /// The answer to the setting's last new input.
   final UiBindResult? note;
+
+  String? _peekDisabled(UiSetting s) => switch (s) {
+    UiSettingChoice(:final valueDisabled?) when peek != null => valueDisabled(
+      peek!,
+    ),
+    _ => null,
+  };
+
+  WidgetBuilder? _example(UiSetting s) {
+    if (s case UiSettingChoice(:final valueExample?, :final index)) {
+      final i = peek ?? index;
+      return (context) =>
+          KeyedSubtree(key: ValueKey(i), child: valueExample(context, i));
+    }
+    return s.example;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +87,7 @@ class UiSettingPanel extends StatelessWidget {
                       maxLines: 2,
                     ),
                     SizedBox(height: 20 * px),
-                    if (s.example case final e?) ...[
+                    if (_example(s) case final e?) ...[
                       SizedBox(
                         width: (w - 2 * pad) * px,
                         height: math.min(380, (w - 2 * pad) * 9 / 16) * px,
@@ -123,7 +144,7 @@ class UiSettingPanel extends StatelessWidget {
                         ],
                       ),
                     ],
-                    if (s.disabled case final why?) ...[
+                    if (s.disabled ?? _peekDisabled(s) case final why?) ...[
                       SizedBox(height: 16 * px),
                       UiText(
                         why,

@@ -400,13 +400,22 @@ class UiDropdownList extends StatefulWidget {
     required this.index,
     required this.onPick,
     required this.onClose,
+    this.onFocus,
+    this.disabled = const [],
     this.width = UiMetrics.value,
   });
 
   final List<String> values;
+
+  /// The values that take no pick, by index: they show the disabled look
+  /// and answer a press with the locked sound. Missing ones take a pick.
+  final List<bool> disabled;
   final int index;
   final ValueChanged<int> onPick;
   final VoidCallback onClose;
+
+  /// Receives the index of the value that takes the focus.
+  final ValueChanged<int>? onFocus;
   final double width;
 
   static const rowHeight = 48.0;
@@ -436,6 +445,8 @@ class _UiDropdownListState extends State<UiDropdownList>
     _open.dispose();
     super.dispose();
   }
+
+  bool _off(int i) => i < widget.disabled.length && widget.disabled[i];
 
   void _fold(VoidCallback then) {
     if (_closing) return;
@@ -479,12 +490,18 @@ class _UiDropdownListState extends State<UiDropdownList>
                 for (final (i, v) in widget.values.indexed)
                   UiControl(
                     autofocus: i == widget.index,
-                    pressSound: UiSound.select,
-                    onPressed: () => _fold(() => widget.onPick(i)),
+                    pressSound: _off(i) ? UiSound.locked : UiSound.select,
+                    onSelected: widget.onFocus == null
+                        ? null
+                        : () => widget.onFocus!(i),
+                    onPressed: _off(i)
+                        ? null
+                        : () => _fold(() => widget.onPick(i)),
                     stateBuilder: (context, selected, pressed) => UiPressedLook(
-                      pressed: pressed,
+                      pressed: pressed && !_off(i),
                       child: UiFocusFrame(
                         on: selected,
+                        locked: _off(i),
                         child: Container(
                           width: (w - 14) * px,
                           height: UiDropdownList.rowHeight * px,
@@ -495,7 +512,9 @@ class _UiDropdownListState extends State<UiDropdownList>
                               v,
                               style: UiStyles.rowLabel.copyWith(
                                 glyphScale: 0.85,
-                                color: i == widget.index || selected
+                                color: _off(i)
+                                    ? const Color(0xFF666666)
+                                    : i == widget.index || selected
                                     ? _bright
                                     : const Color(0xFFAAAAAA),
                               ),

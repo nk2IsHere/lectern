@@ -95,6 +95,10 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
   String? _focus;
   String? _open;
 
+  /// The value that the open dropdown focuses, which the panel's example
+  /// shows.
+  int? _peek;
+
   /// The focused slot of each binding row, the slot that waits for its new
   /// input, the panel's note of the last binding and the row it moved.
   final _slots = <String, int>{};
@@ -558,6 +562,9 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                       capturing: capture != null && capture.row == focused?.id,
                       note: _note?.row == focused?.id ? _note?.result : null,
                       padGlyphs: page.padGlyphs,
+                      peek: _open != null && _open == focused?.id
+                          ? _peek
+                          : null,
                     ),
                   ),
                 ),
@@ -652,7 +659,10 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                             if (!UiControl.focusedByPointer) _reveal(i, px);
                             if (_focus != r.id) setState(() => _focus = r.id);
                           },
-                          onOpen: () => setState(() => _open = r.id),
+                          onOpen: () => setState(() {
+                            _open = r.id;
+                            _peek = null;
+                          }),
                           slot: _slots[r.id] ?? 0,
                           capturing: _capture?.row == r.id
                               ? _capture!.slot
@@ -714,6 +724,12 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
             if (i != c.index) c.onChanged(i);
           },
           onClose: () => setState(() => _open = null),
+          disabled: [
+            for (var i = 0; i < c.values.length; i++) !c.valueEnabled(i),
+          ],
+          onFocus: (i) {
+            if (_peek != i) setState(() => _peek = i);
+          },
         ),
       ),
     ),

@@ -70,8 +70,11 @@ class UiSettingRow extends StatelessWidget {
         _sound(context, UiSound.select);
         s.onChanged(!s.value);
       case UiSettingChoice():
-        final to = s.index + step;
-        if (to < 0 || to >= s.values.length) {
+        var to = s.index + step;
+        while (to >= 0 && to < s.values.length && !s.valueEnabled(to)) {
+          to += step.sign;
+        }
+        if (step == 0 || to < 0 || to >= s.values.length) {
           return _sound(context, UiSound.locked);
         }
         _sound(context, UiSound.select);
