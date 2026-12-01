@@ -18,6 +18,7 @@ class GameSeason {
     this.firstEpisodeSet,
     this.beginEpisodePrefix,
     required this.newGamePlayerChoice,
+    required this.jesseLooks,
     this.newGameSave,
     this.sliceSeedScript,
     this.markupFonts = false,
@@ -51,6 +52,11 @@ class GameSeason {
   /// `choice > kChoicesPerGender` is male).
   final double newGamePlayerChoice;
 
+  /// The looks of each Jesse the character select offers. Player Choice 1
+  /// to [jesseLooks] are the female Jesse's, the next as many the male's
+  /// [SRC PlayerChoice.lua, Menu_CharacterSelect.lua of both seasons].
+  final int jesseLooks;
+
   /// The previous season's outcome a new game's slot starts from: S2's
   /// save file creator copies `exampleGameSave<n>.estore` (Start Now: 39,
   /// Menu_SaveFileCreator.lua); null where a new game reads the season's
@@ -80,6 +86,7 @@ class GameSeason {
     firstEpisodeSet: 'Minecraft101',
     beginEpisodePrefix: 'Minecraft10',
     newGamePlayerChoice: 4,
+    jesseLooks: 3,
     sliceSeedScript: 'ForestTreehouse.lua',
   );
   static const s2 = GameSeason._(
@@ -89,6 +96,7 @@ class GameSeason {
     engineRules: EngineRules.minecraft2,
     firstEpisodeSet: 'Minecraft201',
     newGamePlayerChoice: 7,
+    jesseLooks: 6,
     newGameSave: 39,
     markupFonts: true,
     linearUiBlend: true,

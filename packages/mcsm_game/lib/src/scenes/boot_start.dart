@@ -12,8 +12,9 @@ import '../walk/idle_pins.dart';
 /// then its `lua`, if any, on the main state; its `idlePins` set the
 /// oracle's idle phases into the run, its `drive` the steps a comparison
 /// takes, `mainMenu` ends the slice where the game returns to its main
-/// menu ([GameSession.endAtMainMenu]) and `slot` plays in that save slot
-/// ([GameSession.bootSlot]).
+/// menu ([GameSession.endAtMainMenu]), `slot` plays in that save slot
+/// ([GameSession.bootSlot]) and an `episode`'s `jesse` is the new
+/// playthrough's Player Choice ([GameSession.bootEpisode]).
 void bootStart(GameSession g, Map<String, Object?> start) {
   // A comparison run's oracle idle phases (walk/idle_pins.dart).
   if (start['idlePins'] case final Object pins) {
@@ -49,7 +50,11 @@ void bootStart(GameSession g, Map<String, Object?> start) {
       // A, B or save); the start records what the game read, so a replay
       // takes the same set.
       final asked = start['choices'] as String? ?? 'random';
-      final used = g.bootEpisode(set, choices: asked);
+      final used = g.bootEpisode(
+        set,
+        choices: asked,
+        jesse: (start['jesse'] as num?)?.toInt(),
+      );
       if (used != null) {
         start['choicesAsked'] ??= asked;
         start['choices'] = used;

@@ -342,14 +342,21 @@ extension GameSessionBoot on GameSession {
   /// "Begin Episode", and for a later episode [choices] picks the earlier
   /// episodes' choices: `random` (the menu's Generated Choices ID), `A` or
   /// `B` (generatedLog10<n>A/B.estore), or `save` (the slot's own log).
+  /// [jesse] is the Player Choice of a new playthrough, which the menu's
+  /// character select sets with `PlayerChoice_Set` before the episode
+  /// starts. Without it the slot keeps its own.
   /// Returns what the game will read: `A`, `B`, `save`, or null for Ep101.
   /// The save file creator's steps are [_saveCreatorStart]'s.
-  String? bootEpisode(String episodeSet, {String choices = 'random'}) {
+  String? bootEpisode(
+    String episodeSet, {
+    String choices = 'random',
+    int? jesse,
+  }) {
     initEngine();
     _seedMenuState(episodeSet);
     final used = season.newGameSave != null
-        ? _saveCreatorStart(episodeSet, choices)
-        : _menuStartEpisode(episodeSet, choices);
+        ? _saveCreatorStart(episodeSet, choices, jesse)
+        : _menuStartEpisode(episodeSet, choices, jesse);
     // The menu's frames would have merged the input maps its scripts
     // activated (frame step 6), so its ResetGame finds them active and
     // InputMapperDeactivateAll turns them off; the episode's state
@@ -385,7 +392,9 @@ extension GameSessionBoot on GameSession {
   /// Menu_EpisodeSelect_StartEpisode(n)'s CheckSkipped and SetEpisode, and
   /// Menu_StartEpisode(n)'s EventLog_Start and "Begin Episode" (Menu_Main
   /// .lua). The UI steps (diorama chores, scene hides) are left out.
-  String? _menuStartEpisode(String episodeSet, String choices) {
+  /// A [jesse] runs Menu_CharacterSelect_Complete's `PlayerChoice_Set`
+  /// first, as Play's character select does for a slot without a choice.
+  String? _menuStartEpisode(String episodeSet, String choices, int? jesse) {
     final n = episodeNumber(episodeSet);
     final mode = switch (choices.toLowerCase()) {
       'a' => 'A',
@@ -401,7 +410,11 @@ extension GameSessionBoot on GameSession {
     _titleContentUpdate();
     final r = lua.sm.doString('''
       require("SaveLoad.lua")
-      local n, mode = $n, "$mode"
+      local n, mode, jesse = $n, "$mode", ${jesse ?? 'nil'}
+      if jesse then
+        require("PlayerChoice.lua")
+        PlayerChoice_Set(jesse)
+      end
       if n > 1 and mode ~= "save" then
         if mode == "A" then SaveLoad_SetSlotValue("Generated Choices ID", 1) end
         if mode == "B" then SaveLoad_SetSlotValue("Generated Choices ID", 2) end

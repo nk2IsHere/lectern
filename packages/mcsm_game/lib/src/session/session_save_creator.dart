@@ -16,10 +16,12 @@ extension GameSessionSaveCreator on GameSession {
   /// season's data skips the creator, as Play does. `import:<n>:<store>`
   /// imports the previous season's save slot `<n>` of the user store
   /// folder `<store>` ([_saveCreatorImport]). Returns what was used, in
-  /// the same form.
-  String _saveCreatorStart(String episodeSet, String choices) {
+  /// the same form. [jesse] is the character select's pick
+  /// (`Menu_CharacterSelect_Complete`); without it the slot's own Player
+  /// Choice stays.
+  String _saveCreatorStart(String episodeSet, String choices, int? jesse) {
     if (choices.startsWith('import:')) {
-      return _saveCreatorImport(episodeSet, choices);
+      return _saveCreatorImport(episodeSet, choices, jesse);
     }
     final n = episodeNumber(episodeSet);
     final startNow = season.need(season.newGameSave, 'the new game save');
@@ -51,7 +53,7 @@ extension GameSessionSaveCreator on GameSession {
       local own = $own and SaveFileImporter_SlotContainsPreviousGameData(SaveLoad_GetSlot())
       if not own then
         CreateEventLogEvent("Save File Creator Button Executed", "label_startNow", true)
-        PlayerChoice_Set(${season.newGamePlayerChoice.toInt()})
+        PlayerChoice_Set(${jesse ?? 'PlayerChoice_Get()'})
         if ${picked == null} then
           SaveFileImporter_SavePreviousGameDataToSlot(save)
           CreateEventLogEvent("Save File Start Story", number, true)
@@ -121,7 +123,7 @@ extension GameSessionSaveCreator on GameSession {
   /// log `_saveslot<n>_id.estore` as "Local Save"). A slot without a log
   /// leaves the new slot without previous data, as the game's failed
   /// import.
-  String _saveCreatorImport(String episodeSet, String choices) {
+  String _saveCreatorImport(String episodeSet, String choices, int? jesse) {
     final m = RegExp(r'^import:(\d+):(.+)$').firstMatch(choices);
     if (m == null) {
       throw ArgumentError('choices "$choices": the form is import:<n>:<store>');
@@ -147,7 +149,7 @@ extension GameSessionSaveCreator on GameSession {
       require("SaveFileImporter.lua")
       require("Subtitle.lua")
       Subtitle_SetDefaultValue()
-      PlayerChoice_Set(${season.newGamePlayerChoice.toInt()})
+      PlayerChoice_Set(${jesse ?? 'PlayerChoice_Get()'})
       local imported = ResourceExists("$name") and SaveFileImporter_SavePreviousGameDataToSlot("$name", "Local Save") or false
       CreateEventLogEvent("Episodes Menu Player Command", "Start $n", true)
       local slot = SaveLoad_GetSlot()
