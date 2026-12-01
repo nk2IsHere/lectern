@@ -206,6 +206,57 @@ The scheduler changes no hold beyond the run-to-run spread: the episode's schedu
 
 Not measured here: the split of a mesh's or texture's load into its file read, its decode and its upload (the runner's tally times them together); the exe's wall-clock hold at a switch (its frame time is clamped at 0.1 s); the exe's file reads; a cold Vulkan pipeline cache against a warm one; a memory-capped scope on the workstation; S1; Windows; Ep203 and Ep204.
 
+### Linux on a real display
+
+The owner's TV on the workstation runs 3840 × 2160 at 119.88 Hz with variable refresh, under GNOME 50 on Wayland at a
+fractional scale of 1.25. GTK 3 knows only integer scales: mutter gives the player's window scale 2 and scales its
+buffers down. A full-screen view rendered 6144 × 3456 pixels, 2.56 times the screen's. Before patches 0036 to 0038
+of prismarine's engine, GTK also drew every frame on its main thread: a new cairo surface of the window's size,
+zeroed, two fills of it and an upload of it under the frame, since the frame's GL texture had alpha. At 3840 × 2160 that was 13.5 ms of the main thread a frame. perf of the menu (headless, scale 1) put 49 % of the
+main thread in NVIDIA's texture upload, 27 % in pixman's fills, 14 % in zeroing the new surface and the rest in page
+faults. At 6144 × 3456 each draw is 85 MB. The main thread ran at 97–99 % of a core on the TV, with the GPU at
+97–100 %. The engine's raster thread waited on that draw through the compositor's frame mutex. HDR made no
+difference: with HDR on, GTK still drew a black window under the HDR subsurface every frame.
+
+With the patches, every frame on Wayland goes from the raster thread to a swapchain on a subsurface over the view, in
+SDR or HDR. GTK draws nothing for it. The view renders at the compositor's scale (1.25 on the TV) through
+`wp_viewport` and `wp_fractional_scale_v1`. The subsurface presents in MAILBOX mode. The engine paces its frames by
+its own timer at the monitor's refresh rate. On mutter's headless monitor a FIFO present of a subsurface waited up to
+21 s. Numbers of the same runs on the workstation (Ryzen 7 5800X, RTX 4060 Ti, headless GNOME Shell at 3840 × 2160 and
+60 Hz, the window maximized, release prismarine3 against the patched engine; menu 25–68 s with the live backdrop,
+whose own rate is 30 pictures a second; Ep201 from a new game with `--seed=1`, 20–120 s, warm page cache):
+
+| Run | Flutter frames/s | 3D pictures/s | Frame gap p99, ms | GTK thread | UI thread | Dart workers | GPU p50 |
+|---|---|---|---|---|---|---|---|
+| Menu, scale 1.25, before | 48.0 | 25.0 | 94.5 | 97 % | 40 % | 95 % | 100 % |
+| Menu, scale 1.25, after | 59.4 | 29.8 | 26.2 | < 1 % | 28 % | 67 % | 65 % |
+| Ep201, scale 1.25, before | 55.2 | 28.8 | 47.2 | 99 % | 36 % | 70 % | 97 % |
+| Ep201, scale 1.25, after | 59.3 | 53.9 | 25.5 | < 1 % | 43 % | 94 % | 67 % |
+| Ep201, scale 1, before | 58.3–58.5 | 47.0–49.5 | 33.2–35.0 | 79 % | 51–57 % | 103–107 % | 87–88 % |
+| Ep201, scale 1, after | 59.4 | 54.4 | 25.0 | < 1 % | 42 % | 94 % | 67 % |
+
+The TV itself, before the patches (one run each, the owner's GNOME session): the menu at 54 Flutter frames and 25
+backdrop pictures a second, frame gap p90 33 ms and p99 69 ms; Ep201 at 57 Flutter frames and 28.5 pictures a second,
+with the pacer at every fourth display frame of 120 Hz for most of the run. The pictures that reached the screen were
+fewer than those numbers, since each needed one of GTK's draws at 97–99 % of a core. With patch 0036 alone (FIFO, GTK
+scale 2) the menu ran 44.5 Flutter frames a second with an even 22–25 ms gap, bound by the GPU at 100 %.
+
+A headless shell at scale 1 and 60 Hz does not show the TV's case: there the GTK draw is 2.56 times smaller and the
+GPU has room. Measure such changes at the TV's scale (`scale.py 1.25` in "How to check it").
+
+At 4K with the patches the UI isolate and the Dart workers (the sim, the build isolate, loads) take about 0.4 and 0.9
+of a core in Ep201. The 3D pictures stay near 54 a second, with the pacer stepping down at loads and cuts.
+
+The game folder on the workstation is on a spinning disk. A cold page cache makes the switches wait for seeks.
+Ep201 from a new game on the patched engine at scale 1, with the game folder's pages dropped (`cache.py drop`) and
+then again right after: the recap's switch held 16.9 s against 2.95 s (its warm-up 6.9 s against 1.1 s, the hidden
+agents' 377 skinned meshes, 4.2 MB, read in 1.3 s against 0.23 s), the first cut 1.17 s against 0.28 s and the
+treasure room's switch 4.6 s against 1.08 s. The cold run read 1.35 GB at about 100 reads a second with 12.5 ms of
+wait each. It showed 31 pictures a second over its 120 s against 50. The owner's run on the TV held the recap 60 s,
+cold and beside an rsync to the same disk. A game folder on an SSD, or packed into one archive per overlay
+([goals](../memory/goals.md) "Overlays packed into archives"), turns the 45,000 small files of an episode into
+sequential reads.
+
 ### Where it stands (late October measurements, loaded machine)
 
 - Most scenes hold 60 fps at p95; frames over 16.7 ms remain in a few percent of frames in the heavy scenes.
@@ -288,7 +339,7 @@ Not measured here: the split of a mesh's or texture's load into its file read, i
   - The render scale ("Render - Scale", [s2](s2.md), [design](../superpowers/specs/2026-11-19-render-scale-design.md); the replay bench's GPU p50 of whole plans at 3600 × 2070 on a slice copy with the scaling passes, loads 15–30 with 13–14 GB of swap in use, so the values are high and the ratios are what counts): the recap's temple (45 s) 11.5 ms at 100 %, 10.0 at 85 %, 8.5 at 75 %, 7.9 at 67 %, 6.9 at 50 %; the damaged town (125 s) 12.7, 9.1 at 75 %, 8.2 at 50 %. What does not scale is the shadow maps and their blurs (a replayed plan draws them all; play retains most) and the UI. The two scaling passes take 0.17 and 0.22 ms; the filter over 4 × 4 texels in one pass took 1.19. At 100 % the plan is byte-identical with the one built before the option (4,432 files of the temple's frame).
   - The render scale in play (release replays of the run paced at 60, `--pace=2`, loads 10–30; `render.gpuOwn`, which reads high in paced play): from 60 s on, the recap's second town and the damaged town, 14.3–15.6 ms at the median with 23–36 % of the frames over a step at 100 %, 9.3–10.1 ms with 3–8 % over at 75 % (the last stretch, 140–165 s, replayed twice each way: 15.6 and 16.1 → 9.4 and 9.6, 24 and 36 % → 5 %). Not checked: the scaling passes at run time on Vulkan (they compile for it).
 - `MCSM_GPU_PASS_LOG` plus `dart run tools/profiler/bin/gpu_trace.dart` time GPU passes; per-pass times inflate when the GPU has slack. Its naming of traced frames by the pass log was made for flutter_scene's command buffers and names no frame of the current runner's traces (0 of 22 on `$MCSM_DATA/evidence/s2r/gpuq_qm`), so it reports that until the naming is redone.
-- Real-GPU Linux A/B runs on the workstation (headless compositor at 60 Hz, cores pinned for headless benches) compare pairs on that machine only.
+- Real-GPU Linux A/B runs on the workstation compare pairs on that machine only. The scripts in `$MCSM_DATA/evidence/perfws/scripts` run the player under a headless GNOME Shell at 3840 × 2160 (`shell.sh`) and sample each run (`run.sh`: the frame log, each thread's CPU and run-queue wait, iostat, pressure, nvidia-smi); `frames.py` and `threads.py` sum a run, `commits.py` counts the Wayland commits of a run with `WAYLAND_DEBUG=client`, `scale.py 1.25` sets the headless monitor's scale for its session, `key.py ff1b` leaves the overview that the shell starts in (mutter redraws every frame there), `sshot.py` takes the compositor's picture through its ScreenCast API, `cache.py` drops or warms a folder's page cache and `prof.sh` records perf of a window of a run (`kernel.perf_event_paranoid` at most 2).
 - The NVIDIA baseline (2026-11-12, the workstation's RTX 4060 Ti on Vulkan, mcsm10): the free walk's plan at 425 s and 3600 × 2074 replays at a GPU p50 of 4.9–5.7 ms (the M2 Pro's: 12.1), its back buffer within rounding of the Mac's (0.17 % of pixels more than 8 levels apart). HBAO off saves 0.9 ms there (3.4 on the Mac), Ultra adds 0.7. The replay needs only the plan's textures and meshes, the shaders without the Metal bundles, the manifest, materials, rigs and skeletons (~0.9 GB of the slice). Per-pass times there wait for GPU timestamps ([engine](engine.md) "Open items").
 
 ### Diagnosing a long frame gap
@@ -304,6 +355,8 @@ Not measured here: the split of a mesh's or texture's load into its file read, i
 
 ## Open items
 
+- Linux on the owner's TV ("Linux on a real display") is not checked with the patched engine: its 120 Hz with variable refresh, the pictures that reach the screen (count the subsurface's commits), HDR on and off, MAILBOX against FIFO for judder, the menu and Ep201 against the headless numbers at scale 1.25. Nor checked: X11 (the GL path's opaque texture), the arm64 and debug builds (built only), pointer positions at a fractional scale by hand, a window moved between monitors of different scales, the pacer at 120 Hz (its slowest rate is every fourth display frame, 30 a second) and the Linux GPU's time per pass at 4K (Ep201's GPU p50 is 67 % at 54 pictures a second with the patches).
+- The workstation's game folders are on its spinning disk: a cold Ep201 start holds its first switch 17 s against 3 s warm. Not decided: an SSD for the game folder there (the SSDs are the owner's), or the packed overlays of the goals; not tried: reading an episode's files in disk order ahead of its start.
 - The preload schedule ([spec](../superpowers/specs/2026-12-01-streaming-design.md) step 1) is not checked yet: on the Mac in real time (its holds with the scheduler running), Ep205's in-episode holds of main against the branch on a quiet workstation, the player's predictions as a source (they do not run headless), Ep203 and Ep204, and captures with it (a capture makes no scheduler, so its path is main's).
 - The main menu's live backdrop (S2's `adv_keyArt201` in a hidden session under the menu, `MenuBackdrop`) takes 15–17 s from its open to its first picture, measured on 2026-11-30 (`MCSM_MENU_BACKDROP=on`, `--menu --menu-press=wait,…`; an unattended menu without presses opens the brightness calibration and never mounts the backdrop). On the Mac in swap (load 9.6, 0.06 GB free, 4.1 GB in the compressor) it took 15.6 s, and on the workstation's RTX 4060 Ti over Vulkan with 43 GB available it took 17.0 s, so memory pressure is not the cause. The first run there, with a cold Vulkan pipeline cache and cold file cache, took 30.2 s (warm-up 11.4 s, first record 1.7 s). The parts, Mac and then workstation:
   1. The session opens in 1.9 and 2.1 s.
