@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
@@ -14,7 +15,8 @@ import 'package:mcsm_game/mcsm_game.dart'
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart'
     show UiKit, UiLoadingScreen, UiPadButtons, UiPadNavigator, UiTheme;
-import 'package:prismarine_pad/prismarine_pad.dart' show HostPads, PadButton;
+import 'package:prismarine_pad/prismarine_pad.dart'
+    show HostPads, PadButton, PadDevice;
 
 import 'brightness.dart' show brightnessSet;
 import 'debug/debug_state.dart';
@@ -59,6 +61,7 @@ class _PlayerHostState extends State<PlayerHost> {
   /// Redraws the launcher each second, so its controller list follows pads
   /// connecting and going away.
   Timer? _devicesTimer;
+  List<PadDevice> _shownPads = const [];
 
   /// Reads the pad for the main menu's focus while it shows.
   Timer? _padTimer;
@@ -451,8 +454,14 @@ class _PlayerHostState extends State<PlayerHost> {
     }
     if (a.profile case final dir?) debug.profiler = openProfiler(dir);
     SchedulerBinding.instance.addTimingsCallback(_menuTimings);
+    // The launcher and the menu list the pads. They rebuild only when the
+    // pads plugged in change, as a rebuild of the menu rebuilds its live
+    // backdrop.
     _devicesTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && (_launcher || _menu)) setState(() {});
+      if (!mounted || !(_launcher || _menu)) return;
+      final pads = _options.pads;
+      if (listEquals(pads, _shownPads)) return;
+      setState(() => _shownPads = pads);
     });
     if (a.menu) {
       _menu = true;
@@ -647,8 +656,9 @@ class _PlayerHostState extends State<PlayerHost> {
     'runs/menu-${DateTime.now().toIso8601String().replaceAll(':', '')}',
   );
 
-  /// Writes the menu's picture as `<n>.png` under the run's menu folder, at
-  /// the window's device pixels.
+  /// Takes the menu's picture as `<n>.png` under the run's menu folder, at
+  /// the window's device pixels. Returns once the picture is taken, while
+  /// its file is written after.
   // alloc-cold: an unattended check's few pictures of the menu.
   Future<void> _menuShot(int n) async {
     final boundary =
@@ -658,10 +668,14 @@ class _PlayerHostState extends State<PlayerHost> {
     final image = await boundary.toImage(
       pixelRatio: View.of(context).devicePixelRatio,
     );
+    unawaited(_writeShot(image, File('$_menuShots/$n.png')));
+  }
+
+  // alloc-cold: an unattended check's few pictures of the menu.
+  Future<void> _writeShot(ui.Image image, File out) async {
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
     if (bytes == null) return;
-    final out = File('$_menuShots/$n.png');
     await out.parent.create(recursive: true);
     await out.writeAsBytes(bytes.buffer.asUint8List());
     _log('menu shot: ${out.path}');

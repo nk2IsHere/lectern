@@ -7,11 +7,15 @@
 // the UI isolate, both missing the platform thread. A `ui` line per tick
 // gives the game's frame, the frame of the newest picture done, the
 // versions of the UI models the screens show and the pictures painted,
-// which time a menu's answer to a key or the pointer.
+// which time a menu's answer to a key or the pointer. A `mem` line a
+// second counts the resources that a long menu session could leak
+// (resource_log.dart).
 import 'dart:async';
 import 'dart:developer' show Timeline;
 import 'dart:io';
 import 'dart:ui' show FramePhase, FrameTiming;
+
+import 'resource_log.dart';
 
 class FrameLog {
   FrameLog._(this._out) {
@@ -25,6 +29,7 @@ class FrameLog {
       }
       last = now;
     });
+    startResourceLog(_out);
   }
 
   /// The process's one log, which the main menu and every session write.

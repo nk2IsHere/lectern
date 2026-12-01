@@ -86,7 +86,9 @@ class PlayerArgs {
   /// the arrow keys do. `debug:<script>[:<n>]` on the episode select starts
   /// the selected episode as the n-th button of its shipped debug menu with
   /// that script does, in a new playthrough. For unattended checks of the
-  /// menu.
+  /// menu. `MCSM_MENU_PRESS_MS` sets the time between presses in
+  /// milliseconds, 1000 by default. `MCSM_MENU_SHOTS=<n>` saves the picture
+  /// before every n-th press only, and 0 saves none.
   final List<String> menuPress;
 
   /// `--slice` was on the command line.

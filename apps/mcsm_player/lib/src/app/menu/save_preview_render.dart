@@ -15,8 +15,11 @@ import 'game_catalog.dart';
 import 'menu_backdrop.dart' show menuMemoryShort;
 import 'menu_service.dart' show MenuSave;
 
-/// Renders the previews that Save Files asks for, one at a time, the last
-/// asked first. [onPreview] is called after each preview written.
+/// Renders the preview that Save Files asks for, one save at a time, of the
+/// save whose panel has shown for [_settle]. An ask for another save
+/// replaces the one that waits and stops a render under way once it has
+/// stood as long. [drop] stops both. [onPreview] is called after each
+/// preview written.
 final class SavePreviewRenderer {
   SavePreviewRenderer({
     required this.host,
@@ -29,7 +32,15 @@ final class SavePreviewRenderer {
   final void Function(String) log;
   final void Function() onPreview;
 
-  final _queue = <({CatalogEntry entry, String store, MenuSave save})>[];
+  /// The ask that waits.
+  ({CatalogEntry entry, String store, MenuSave save})? _next;
+  Timer? _wait;
+
+  /// The preview being rendered, by its path.
+  String? _rendering;
+
+  /// The render under way stops at its next step.
+  var _stop = false;
 
   /// The previews tried in this run. A save whose render showed only dark
   /// frames or failed keeps the episode's art.
@@ -44,27 +55,50 @@ final class SavePreviewRenderer {
   static const _width = previewWidth * 2, _height = previewHeight * 2;
 
   /// The game's step. A render that picks no picture in [_longest] seconds
-  /// of game time stops.
+  /// of game time or [_longestWall] of the wall clock stops.
   static const _dt = 1 / 30;
   static const _longest = 30.0;
+  static const _longestWall = Duration(seconds: 15);
+
+  /// The time a save's panel shows before its preview renders. Moving
+  /// over the list asks for each save on the way for a moment only.
+  static const _settle = Duration(milliseconds: 700);
 
   /// Asks for the preview of [save] of the store [store], an episode of
   /// [entry]. Nothing happens when it is fresh, tried or rendering.
   void want(CatalogEntry entry, String store, MenuSave save) {
     final path = UserStore.previewPath(store, save.bundle);
-    if (_closed || _tried.contains(path)) return;
-    _queue.removeWhere((j) => j.save.bundle == save.bundle && j.store == store);
-    _queue.add((entry: entry, store: store, save: save));
-    if (_running) return;
-    // The renders start after the build of the panel that asks.
-    _running = true;
-    unawaited(Future(_pump));
+    if (_closed || _tried.contains(path) || _rendering == path) return;
+    final next = _next;
+    if (next != null &&
+        next.save.bundle == save.bundle &&
+        next.store == store) {
+      return;
+    }
+    _next = (entry: entry, store: store, save: save);
+    _wait?.cancel();
+    _wait = Timer(_settle, () {
+      // The render under way is for a save no longer shown.
+      if (_running) _stop = true;
+      if (!_running) {
+        _running = true;
+        unawaited(_pump());
+      }
+    });
+  }
+
+  /// Forgets the ask that waits and stops the render under way, as Save
+  /// Files closes.
+  void drop() {
+    _wait?.cancel();
+    _next = null;
+    if (_running) _stop = true;
   }
 
   /// Stops rendering, the render going on included, and forgets the asks.
   Future<void> close() async {
     _closed = true;
-    _queue.clear();
+    drop();
     while (_running) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
@@ -75,30 +109,41 @@ final class SavePreviewRenderer {
 
   Future<void> _pump() async {
     try {
-      while (_queue.isNotEmpty && !_closed) {
-        final job = _queue.removeLast();
+      while (!_closed) {
+        final job = _next;
+        if (job == null) break;
+        _next = null;
+        _stop = false;
         final path = UserStore.previewPath(job.store, job.save.bundle);
         if (previewFresh(job.store, job.save.bundle)) continue;
         if (menuMemoryShort(_needMb) case final why?) {
           log('save preview: ${job.save.bundle} not rendered ($why)');
-          _queue.clear();
           break;
         }
-        _tried.add(path);
+        _rendering = path;
         final sw = Stopwatch()..start();
         try {
           final done = await _render(job.entry, job.store, job.save, path);
+          // A stopped render may be asked again.
+          if (done != null) _tried.add(path);
           log(
             'save preview: ${job.save.bundle} of ${job.entry.name} '
-            '${done ? 'rendered into $path' : 'not rendered, only dark frames'}'
+            '${switch (done) {
+              true => 'rendered into $path',
+              false => 'not rendered, only dark frames',
+              null => 'stopped, its save no longer shown',
+            }}'
             ' in ${sw.elapsedMilliseconds} ms',
           );
-          if (done) {
+          if (done ?? false) {
             await FileImage(File(path)).evict();
             onPreview();
           }
         } on Object catch (e) {
+          _tried.add(path);
           log('save preview: ${job.save.bundle} not rendered ($e)');
+        } finally {
+          _rendering = null;
         }
       }
     } finally {
@@ -108,8 +153,8 @@ final class SavePreviewRenderer {
 
   /// Boots [entry] from [save] in a hidden session, plays it until
   /// [PreviewPick] picks a picture and writes that to [path]. Returns false
-  /// when no picture was picked.
-  Future<bool> _render(
+  /// when no picture was picked and null when the render was stopped.
+  Future<bool?> _render(
     CatalogEntry entry,
     String store,
     MenuSave save,
@@ -141,8 +186,10 @@ final class SavePreviewRenderer {
       s.sim.post(WindowOp(_width, _height));
       s.renderer?.fitWindow(_width, _height);
       final pick = PreviewPick();
+      final wall = Stopwatch()..start();
       var played = 0.0, next = 0.0;
-      while (!_closed && !s.finished && played < _longest) {
+      while (!s.finished && played < _longest && wall.elapsed < _longestWall) {
+        if (_closed || _stop) return null;
         await s.renderer?.settle();
         await s.step(_dt);
         s.apply();

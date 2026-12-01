@@ -138,9 +138,20 @@ final class MenuBackdrop {
   }
 
   /// The backdrop's view under the menu, or null while no session is open.
+  /// It is one widget per session, which a rebuild of the menu around it
+  /// leaves as it is.
   Widget? view() {
     final s = _session;
     if (s == null) return null;
+    if (_view case (final at, final w) when at == _generation) return w;
+    final w = _newView(s);
+    _view = (_generation, w);
+    return w;
+  }
+
+  (int, Widget)? _view;
+
+  Widget _newView(Session s) {
     return PlayerApp(
       s,
       key: ValueKey(('backdrop', _generation)),
