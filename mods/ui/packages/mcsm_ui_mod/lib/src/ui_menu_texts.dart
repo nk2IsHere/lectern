@@ -1,6 +1,6 @@
 // The menus' texts that the UI mod gives a season whose data has none, such
-// as S1's episode descriptions under S2's node names (the owner's menu notes
-// of 2026-11-30, note 3).
+// as S1's episode descriptions under S2's node names: the one episode menu
+// shows S2's cards for both seasons.
 import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
