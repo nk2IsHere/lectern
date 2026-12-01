@@ -54,7 +54,9 @@ Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
   final assets = await UiAssets.load(
     seasonTwoDir(),
     textures: [...UiSkin.textures, ...menuArt, ...madeArtOf(catalog)],
-    fallbacks: [seasonOneDir(), episodeArtDir()],
+    // The S1 overlay's mods ahead of its own textures. The UI mod holds the
+    // episode art.
+    fallbacks: [...SliceOverlays.of(seasonOneDir()).mods, seasonOneDir()],
   );
   final s2 = catalog[2]?.where((e) => e.isEpisode).firstOrNull;
   final audio = s2 == null || !sound

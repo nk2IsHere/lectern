@@ -22,6 +22,8 @@ Specs live in `docs/superpowers/specs/`.
 - **Offline (2026-10-27, 2026-11-02).** `PlatformIsConnectedToInternet` is false: the offline popup shows at episode ends, with no DNS check.
   S2's online features (Crowd Play/TellNet, streamed Extras videos, accounts) are left out and their menu entries hidden.
   Our own stats and cross-play servers are a possible later mod.
+- **S1's episode art (2026-12-01).** S1's episodes show pictures that `apps/mcsm_player/tool/episode_art/` renders in layers from S1's episode menu scene, `ui_diorama`, and grades in S2's key art look: dark surroundings in the scene's hue, bright sharp characters, a vignette, a smooth line of 1.5 pixels at 1080 lines (1 pixel on the cards) outside the characters and their mobs in a light colour of each scene's hue, props in front drawn over the characters and the line, no parallax.
+  The characters stand right of the page's title and text with head room for a 2560 by 1048 window; the pictures are in git in the UI mod (`mods/ui/s1/textures/`).
 - **Male Jesse by default.** Slices mount the male-Jesse sets unless `--jesse` says otherwise; the shipped debug menu's default is female.
 - **S2 roadmap (2026-11-02, [roadmap](../superpowers/specs/2026-11-02-s2-roadmap-proposal.md)).** Enlighten's runtime GI is reimplemented from Minecraft2.exe, not baked.
   S1 → S2 choices follow both exe paths: Continue imports our own S1 save store, New uses the shipped `generatedLog20x` presets.

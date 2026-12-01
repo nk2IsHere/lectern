@@ -43,8 +43,9 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - Commit by pathspec only (`git commit -- <paths>`); check `git status --short` first and never include a file you did not change.
 - The owner stages their own edits in the main checkout: never sweep them into a commit; if one slips in after a push, revert it in a new commit and restore their state.
 - Never rewrite pushed history.
-- Game data never enters git: not `s1/`, `s2/`, nor anything extracted, decrypted, converted, captured or recorded from them.
-  The one exception is the logo (the owner, 2026-11-18): the app's icon and `docs/logo.png`, a prismarine warrior's head rendered from the game's meshes and skin by `apps/mcsm_player/tool/make_icon.py`. Nothing else follows from it.
+- Raw game data never enters git: not `s1/`, `s2/`, nor anything extracted, decrypted, captured or recorded from them, nor anything only converted to another format (slices, converted meshes, textures and audio, frames of the game as it renders).
+- Works made by us from game data may enter git (the owner, 2026-12-01): renders composed and graded in our own style, edited or composed art, logos.
+  The app's icon and `docs/logo.png` (a prismarine warrior's head rendered by `apps/mcsm_player/tool/make_icon.py`) and S1's episode art in `mods/ui/s1/textures/` (`apps/mcsm_player/tool/episode_art/`) are such works.
 - `data/` (or `$MCSM_DATA`) is gitignored; footage, oracle captures and evidence stay there.
 - Personal and machine material (hosts, accounts, paths, the owner's own words and wishes) lives in the private repo at `private/`; `dart tools/lint/lint.dart privacy_check` must pass for the public tree.
 

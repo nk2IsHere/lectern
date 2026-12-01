@@ -33,8 +33,9 @@ EDGE = 0.5
 # edge, the characters between the left edge of the title's column and the
 # right edge, and the lowest visible part above the bottom edge. A narrow
 # group stands with its middle at MIDDLE. The page draws the episode's title
-# and its text in the left 43 %.
-HEAD_ROOM = 0.14
+# and its text in the left 43 %. A window of 2560 by 1048 shows the middle
+# 73 % of the picture's height, which the head room keeps the heads in.
+HEAD_ROOM = 0.2
 LEFT = 0.47
 MIDDLE = 0.7
 RIGHT = 0.97
@@ -280,7 +281,7 @@ def picture(g, crop, size, width, s_out):
 
 
 def save(a, path):
-    Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(path)
+    Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(path, optimize=True)
 
 
 def make(L, override=None):

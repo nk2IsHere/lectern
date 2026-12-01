@@ -9,12 +9,13 @@ layer frames with alpha at the display's pixel ratio. The layers hold the
 set, the characters cut by the props in front of them and the characters
 whole (diorama.LAYERS). It then makes the episode's page picture (1920 by
 1080) and card (320 by 180) in S2's key art look (look.py) and writes them
-where the main menu reads them:
+into the UI mod's S1 folder, which the main menu reads through the S1
+overlay:
 
     python3 apps/mcsm_player/tool/episode_art/episode_art.py --player=<mcsm_player binary>
 
-writes `<game folder>/episode_art/textures/episode_art_<overlay>.png` and
-`…_card.png` for each episode, `ep101` to `ep108`. The game folder is
+writes `mods/ui/s1/textures/episode_art_<overlay>.png` and `…_card.png` for
+each episode, `ep101` to `ep108`. The player runs on the game folder,
 `$MCSM_DATA/converted/game`. `--episodes=1,5` makes some, `--work=<dir>`
 keeps the layer frames there and `--compose` makes the pictures again from
 kept frames without running the player. `--sheet=<png>` also writes every
@@ -24,7 +25,6 @@ about a minute long, one after another.
 Needs Pillow, numpy and scipy.
 """
 import argparse
-import json
 import os
 import shutil
 import subprocess
@@ -34,6 +34,7 @@ import tempfile
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(HERE))))
 sys.path.insert(0, HERE)
 import diorama  # noqa: E402
 import look  # noqa: E402
@@ -44,7 +45,7 @@ import look  # noqa: E402
 FRAMING = {1: {'fov': 1.65}, 4: {'fov': 1.6}, 5: {'fov': 1.3}, 6: {'fov': 1.5}, 7: {'fov': 1.6}, 8: {'fov': 1.6},
            # The camera looks at Magnus and Ellie in the middle of its view,
            # tall from head to foot. The crop leaves their feet out.
-           2: {'fov': 1.75, 'frame': {'zoom': 1.45, 'x': 0.36, 'y': 0.62}},
+           2: {'fov': 1.75, 'frame': {'zoom': 1.45, 'x': 0.36, 'y': 0.54}},
            # The Endermen fill the frame's sides. The crop frames Jesse and
            # Lukas between them.
            3: {'fov': 1.4, 'frame': {'zoom': 1.5, 'x': 0.35, 'y': 0.36}}}
@@ -54,8 +55,7 @@ SETTLE = float(os.environ.get('EPISODE_ART_SETTLE', '3'))
 
 
 def game_dir():
-    data = os.environ.get('MCSM_DATA') or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), '..',
-                                                      'data')
+    data = os.environ.get('MCSM_DATA') or os.path.join(REPO, 'data')
     return os.path.join(data, 'converted', 'game')
 
 
@@ -132,11 +132,11 @@ def main():
     p.add_argument('--game', default=None, help='The game folder. $MCSM_DATA/converted/game by default.')
     p.add_argument('--work', default=None, help='Keeps the layer frames in this folder. A temporary one by default.')
     p.add_argument('--compose', action='store_true', help='Makes the pictures from the kept layer frames only.')
-    p.add_argument('--out', default=None, help='The art folder. <game folder>/episode_art by default.')
+    p.add_argument('--out', default=None, help='The art folder. The UI mod\'s mods/ui/s1 by default.')
     p.add_argument('--sheet', default=None, help='Also writes every page and card on one sheet to this file.')
     a = p.parse_args()
     game = a.game or game_dir()
-    out = os.path.join(a.out or os.path.join(game, 'episode_art'), 'textures')
+    out = os.path.join(a.out or os.path.join(REPO, 'mods', 'ui', 's1'), 'textures')
     episodes = [int(x) for x in a.episodes.split(',') if x]
     if a.compose and not a.work:
         raise SystemExit('--compose reads the layer frames of --work; give the folder.')
@@ -145,7 +145,7 @@ def main():
     work = a.work or tempfile.mkdtemp(prefix='episode_art_')
     os.makedirs(out, exist_ok=True)
     slice_dir = None if a.compose else link_game(game, work)
-    made, facts = [], {}
+    made = []
     for n in episodes:
         frames = os.path.join(work, f'ep{100 + n}')
         if not a.compose:
@@ -156,14 +156,7 @@ def main():
         look.save(page, stem + '.png')
         look.save(card, stem + '_card.png')
         made.append((stem + '.png', stem + '_card.png'))
-        facts[f'ep{100 + n}'] = fact
         print(f'Ep{n}: {stem}.png, line {fact["line"]}, crop {fact["crop"]} of {fact["frame"]}', flush=True)
-    made_by = subprocess.run(['git', '-C', HERE, 'rev-parse', '--short', 'HEAD'], capture_output=True,
-                             text=True).stdout.strip()
-    old = os.path.join(os.path.dirname(out), 'made.json')
-    record = json.load(open(old)) if os.path.exists(old) else {}
-    record.update({k: dict(v, commit=made_by) for k, v in facts.items()})
-    json.dump(record, open(old, 'w'), indent=1, sort_keys=True)
     if a.sheet:
         sheet(made, a.sheet)
     if not a.work:
