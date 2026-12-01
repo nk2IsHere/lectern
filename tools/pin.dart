@@ -221,7 +221,9 @@ class _Tree {
             ).readAsStringSync().contains('sdk: flutter')) {
           continue;
         }
-        b.writeln('  ${p.split('/').last}:\n    path: $p');
+        // A Windows listing separates with backslashes.
+        final path = p.replaceAll(r'\', '/');
+        b.writeln('  ${path.split('/').last}:\n    path: $path');
       }
       for (final t in ['lint', 'profiler']) {
         if (Directory('$checkout/tools/$t').existsSync()) {
