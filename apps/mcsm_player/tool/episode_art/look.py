@@ -285,8 +285,8 @@ def save(a, path):
 
 
 def make(L, override=None):
-    """Returns the page (1920 by 1080), the card (320 by 180) and facts of
-    the layer frames [L]. The card's line is 1 pixel at its own size, so it
+    """Returns the page (1920 by 1080), the card (640 by 360) and facts of
+    the layer frames [L]. The card's line is 2 pixels at its own size, so it
     reads as S2's line does on the page.
     """
     env, chars, whole, vis, front = layers(L)
@@ -296,7 +296,7 @@ def make(L, override=None):
              whole=whole, vis=vis, front=front, line=line)
     crop = frame(whole_m, vis_m, override)
     page = picture(g, crop, (1920, 1080), 1.5, 1.0)
-    card = picture(g, crop, (320, 180), 1.0, 0.5)
+    card = picture(g, crop, (640, 360), 2.0, 0.5)
     facts = {'line': '#%02X%02X%02X' % tuple(int(c * 255 + 0.5) for c in line),
              'crop': crop, 'frame': [vis.shape[1], vis.shape[0]]}
     return page, card, (whole, vis, front), facts

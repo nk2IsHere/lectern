@@ -8,7 +8,7 @@ to the episode as the episode menu does, stops the scene's time and shoots
 layer frames with alpha at the display's pixel ratio. The layers hold the
 set, the characters cut by the props in front of them and the characters
 whole (diorama.LAYERS). It then makes the episode's page picture (1920 by
-1080) and card (320 by 180) in S2's key art look (look.py) and writes them
+1080) and card (640 by 360) in S2's key art look (look.py) and writes them
 into the UI mod's S1 folder, which the main menu reads through the S1
 overlay:
 
@@ -118,7 +118,8 @@ def compose(frames_dir, n):
 def sheet(made, path):
     """Writes every page at half size with its card at its size beside it."""
     tw, th = 960, 540
-    im = Image.new('RGB', (tw + 340, len(made) * (th + 10)), (18, 18, 18))
+    cw = max(Image.open(card).size[0] for _, card in made)
+    im = Image.new('RGB', (tw + 20 + cw, len(made) * (th + 10)), (18, 18, 18))
     for i, (page, card) in enumerate(made):
         im.paste(Image.open(page).convert('RGB').resize((tw, th), Image.LANCZOS), (0, i * (th + 10)))
         im.paste(Image.open(card).convert('RGB'), (tw + 10, i * (th + 10)))
