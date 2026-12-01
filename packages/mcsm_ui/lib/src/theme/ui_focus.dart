@@ -373,11 +373,15 @@ class _UiControlState extends State<UiControl> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _press,
+        // The builders get a context under the hover, which UiHover.of
+        // reads.
         child: UiHover(
           hover: _hover,
-          child:
-              widget.stateBuilder?.call(context, _selected, _down) ??
-              widget.builder!(context, _selected),
+          child: Builder(
+            builder: (context) =>
+                widget.stateBuilder?.call(context, _selected, _down) ??
+                widget.builder!(context, _selected),
+          ),
         ),
       ),
     ),

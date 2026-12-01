@@ -2,7 +2,9 @@ part of 'game_menu.dart';
 
 // The pointer's presses of an unattended run of the menu (`--menu-press`).
 // The run's own mouse and trackpad send their events through the binding,
-// the way the window sends the platform's events.
+// the way the window sends the platform's events. The mouse's events name
+// their kind: an event's default kind is touch, which turns the focus
+// manager to touch and hides every hover look.
 
 /// The press pointer's place in logical pixels, null before its first move.
 Offset? _pointerAt;
@@ -35,7 +37,11 @@ extension _PointerPresses on GameMenuState {
     final at = _pointerAt ?? Offset.zero;
     if (_pointerAt == null) {
       binding.handlePointerEvent(
-        PointerAddedEvent(viewId: viewId, device: _pointerDevice),
+        PointerAddedEvent(
+          viewId: viewId,
+          kind: PointerDeviceKind.mouse,
+          device: _pointerDevice,
+        ),
       );
     }
     switch (name) {
@@ -53,6 +59,7 @@ extension _PointerPresses on GameMenuState {
           binding.handlePointerEvent(
             PointerHoverEvent(
               viewId: viewId,
+              kind: PointerDeviceKind.mouse,
               device: _pointerDevice,
               position: p,
               delta: p - from,
@@ -67,6 +74,7 @@ extension _PointerPresses on GameMenuState {
         binding.handlePointerEvent(
           PointerDownEvent(
             viewId: viewId,
+            kind: PointerDeviceKind.mouse,
             device: _pointerDevice,
             pointer: contact,
             position: at,
@@ -76,6 +84,7 @@ extension _PointerPresses on GameMenuState {
         binding.handlePointerEvent(
           PointerUpEvent(
             viewId: viewId,
+            kind: PointerDeviceKind.mouse,
             device: _pointerDevice,
             pointer: contact,
             position: at,
@@ -86,6 +95,7 @@ extension _PointerPresses on GameMenuState {
         binding.handlePointerEvent(
           PointerScrollEvent(
             viewId: viewId,
+            kind: PointerDeviceKind.mouse,
             device: _pointerDevice,
             position: at,
             scrollDelta: args.length == 1

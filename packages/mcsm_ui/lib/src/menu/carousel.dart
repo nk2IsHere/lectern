@@ -184,11 +184,10 @@ abstract final class _Styles {
 
 /// S2's episode select over [page]. Left and right move the selection
 /// along the cards, up and down between the cards and the action button,
-/// which a card's press selects. The mouse moving over a card selects it,
-/// as the exe's cursor selects the button under it [SRC Menu_Carousel.lua
-/// ui_carouselElement_horizontalHolder.prop, a kPropsUIButton]. The wheel,
-/// a trackpad's pan and a drag move the row a card at a time and keep the
-/// selection.
+/// which a card's press selects. The mouse over a card shows the focus
+/// look on it and a click selects it [owner's note 3: a card selected by
+/// the hover alone could not be kept]. The wheel, a trackpad's pan and a
+/// drag move the row a card at a time and keep the selection.
 class UiCarousel extends StatefulWidget {
   const UiCarousel(this.page, {super.key});
 
@@ -279,8 +278,7 @@ class UiCarouselState extends State<UiCarousel> {
       setState(() {
         _moved = n > index ? 1 : -1;
         index = n;
-        // A card the pointer selected is under it already; the row stays.
-        if (!UiControl.focusedByPointer) _follow();
+        _follow();
       });
       widget.page.onSelected?.call(cards[n].id);
     }
@@ -554,62 +552,74 @@ class _Card extends StatelessWidget {
     return UiControl(
       focusNode: node,
       autofocus: autofocus,
+      hoverFocus: false,
       onSelected: onSelected,
       onAdjust: onAdjust,
       onPressed: onPressed,
-      builder: (context, selected) => Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            left: 0,
-            top: 0,
-            width: s.width * px,
-            height: s.height * px,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (card.image case final i?)
-                  UiImage(i, cover: true)
-                else
-                  const ColoredBox(color: Color(0xFF202020)),
-                UiSliceBox(
-                  const UiSlice(
-                    'ui_carouselElement_colorHolder',
-                    Rect.fromLTRB(0, 0, 1, 1),
-                    border: EdgeInsets.all(4),
-                  ),
-                  tint: selected
-                      ? const Color(0xFFFFFFFF)
-                      : const Color(0xFF000000),
-                ),
-              ],
-            ),
-          ),
-          if (card.tag.isNotEmpty)
+      builder: (context, selected) {
+        final hovered = UiHover.of(context);
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
             Positioned(
-              left: 12 * px,
-              top: 10 * px,
-              child: UiText(card.tag, style: _Styles.tag, maxLines: 1),
-            ),
-          Positioned(
-            left: -20 * px,
-            right: -20 * px,
-            top: (UiCarouselLayout.labelTop - UiCarouselLayout.cardTop) * px,
-            child: Center(
-              child: UiText(
-                card.label,
-                style: _Styles.label.copyWith(
-                  color: selected
-                      ? const Color(0xFFFFFFFF)
-                      : const Color.fromRGBO(255, 255, 255, 0.35),
-                ),
-                width: s.width + 40,
-                maxLines: 1,
+              left: 0,
+              top: 0,
+              width: s.width * px,
+              height: s.height * px,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (card.image case final i?)
+                    UiImage(i, cover: true)
+                  else
+                    const ColoredBox(color: Color(0xFF202020)),
+                  UiSliceBox(
+                    const UiSlice(
+                      'ui_carouselElement_colorHolder',
+                      Rect.fromLTRB(0, 0, 1, 1),
+                      border: EdgeInsets.all(4),
+                    ),
+                    tint: selected
+                        ? const Color(0xFFFFFFFF)
+                        : const Color(0xFF000000),
+                  ),
+                  // A card under the mouse that is not selected has the menus'
+                  // focus look, which a click turns into the selection.
+                  UiFocusFrame(
+                    on: hovered && !selected,
+                    child: const SizedBox.expand(),
+                  ),
+                ],
               ),
             ),
-          ),
-        ],
-      ),
+            if (card.tag.isNotEmpty)
+              Positioned(
+                left: 12 * px,
+                top: 10 * px,
+                child: UiText(card.tag, style: _Styles.tag, maxLines: 1),
+              ),
+            Positioned(
+              left: -20 * px,
+              right: -20 * px,
+              top: (UiCarouselLayout.labelTop - UiCarouselLayout.cardTop) * px,
+              child: Center(
+                child: UiText(
+                  card.label,
+                  style: _Styles.label.copyWith(
+                    color: selected
+                        ? const Color(0xFFFFFFFF)
+                        : hovered
+                        ? const Color.fromRGBO(255, 255, 255, 0.85)
+                        : const Color.fromRGBO(255, 255, 255, 0.35),
+                  ),
+                  width: s.width + 40,
+                  maxLines: 1,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

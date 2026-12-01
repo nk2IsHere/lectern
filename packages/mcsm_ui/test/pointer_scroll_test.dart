@@ -53,9 +53,9 @@ Future<void> _pan(WidgetTester tester, Offset at, Offset pan) async {
 }
 
 void main() {
-  testWidgets('the episode strip: the mouse moving over a card selects it, '
-      'the wheel and a trackpad\'s pan move the row a card at a time and a '
-      'click goes up to the card\'s button', (tester) async {
+  testWidgets('the episode strip: the mouse over a card shows the focus '
+      'look and a click selects it and goes up to its button; the wheel and '
+      'a trackpad\'s pan move the row a card at a time', (tester) async {
     final selected = <String>[];
     await shoot(
       tester,
@@ -66,11 +66,17 @@ void main() {
     final carousel = tester.state<UiCarouselState>(find.byType(UiCarousel));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
+    // A click selects Episode 3 and goes up to its button.
     await mouse.moveTo(_card(tester, 'Episode 3'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(carousel.index, 0);
+    expect(selected, isEmpty);
+    await mouse.down(_card(tester, 'Episode 3'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await mouse.up();
     await tester.pump(const Duration(milliseconds: 100));
     expect(carousel.index, 2);
     expect(selected, ['c3']);
-    await shootAgain(tester, 'strip_hover');
 
     // The wheel moves the row a card; the card under the still pointer is
     // not selected by the move.
@@ -98,15 +104,28 @@ void main() {
     expect(tester.getTopLeft(_label('Episode 1')).dx, closeTo(first, 1));
     expect(carousel.index, 2);
 
-    // A move over another card selects it and a click goes up to its
-    // button.
+    // The mouse over another card shows the focus look on it alone and
+    // selects nothing; a click selects it and goes up to its button.
     await mouse.moveTo(_card(tester, 'Episode 2'));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(carousel.index, 1);
+    expect(carousel.index, 2);
+    final frames = tester
+        .widgetList<UiFocusFrame>(find.byType(UiFocusFrame))
+        .where((f) => f.on)
+        .toList();
+    expect(frames, hasLength(1));
+    expect(
+      tester
+          .getRect(find.byWidget(frames.single))
+          .contains(_card(tester, 'Episode 2')),
+      isTrue,
+    );
+    await shootAgain(tester, 'strip_hover');
     await mouse.down(_card(tester, 'Episode 2'));
     await tester.pump(const Duration(milliseconds: 50));
     await mouse.up();
     await tester.pump(const Duration(milliseconds: 100));
+    expect(carousel.index, 1);
     expect(Focus.of(tester.element(_label('Play'))).hasPrimaryFocus, isTrue);
     await mouse.removePointer();
     expect(tester.takeException(), isNull);
