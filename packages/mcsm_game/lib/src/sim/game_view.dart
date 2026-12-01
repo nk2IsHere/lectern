@@ -214,6 +214,10 @@ class GameView {
   /// player last drained them.
   final upcoming = <String>[];
 
+  /// Scenes with the game time the game needs them (FrameSnapshot
+  /// .scheduled), since the player last drained them.
+  final scheduled = <({String scene, double at})>[];
+
   /// FrameSnapshot.sceneEndsIn of the last frame applied.
   double sceneEndsIn = -1;
 
@@ -310,6 +314,7 @@ class GameView {
     visibilityChanged.addAll(f.visibilityChanged);
     preloadRequests.addAll(f.preloadRequests);
     upcoming.addAll(f.upcoming);
+    if (f.scheduled.isNotEmpty) scheduled.addAll(f.scheduled);
     sceneEndsIn = f.sceneEndsIn;
     cursorSets = f.cursorSets;
     if (f.savePreviews.isNotEmpty) savePreviews.addAll(f.savePreviews);

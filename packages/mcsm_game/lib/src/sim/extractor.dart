@@ -402,6 +402,10 @@ class FrameExtractor {
         ? const <String>[]
         : [...game.upcoming];
     game.upcoming.clear();
+    final scheduler = game.scheduler;
+    final scheduled = scheduler == null || scheduler.scenesChanged.isEmpty
+        ? const <({String scene, double at})>[]
+        : scheduler.takeChanged();
     final cursorSets = _cursorSets.isEmpty
         ? const <(double, double)>[]
         : [..._cursorSets];
@@ -471,6 +475,7 @@ class FrameExtractor {
       visibilityChanged: visibility,
       preloadRequests: preloads,
       upcoming: upcoming,
+      scheduled: scheduled,
       sceneEndsIn: game.sceneEnd.endsIn,
       cameraCurrent: rt.camera.current,
       rendered: game.render.drawn,

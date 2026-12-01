@@ -150,10 +150,40 @@ class PreloadScheduler {
     }
   }
 
+  /// The earliest time at which each scene that `ScenePreload` asked for is
+  /// needed, by lower-case name.
+  final sceneNeeds = <String, double>{};
+
+  /// The scenes whose [sceneNeeds] time came earlier since the player took
+  /// the last changes, as the game gave their names.
+  final scenesChanged = <String>{};
+
+  // alloc-cold: a frame after a ScenePreload.
+  /// Returns the scenes of [scenesChanged] with their need times and
+  /// clears it.
+  List<({String scene, double at})> takeChanged() {
+    final out = [
+      for (final n in scenesChanged)
+        (scene: n, at: sceneNeeds[n.toLowerCase()]!),
+    ];
+    scenesChanged.clear();
+    return out;
+  }
+
   // alloc-cold: a scene's open, preload or prediction.
-  /// Scene [name]'s package, needed at [at].
+  /// Scene [name]'s package, needed at [at]. A `ScenePreload` also records
+  /// the scene's own need, with or without a package.
   void scene(String name, double now, double at, NeedSource source) {
-    final files = schedule.scenes[name.toLowerCase()];
+    final key = name.toLowerCase();
+    if (source == NeedSource.preload) {
+      // A need already past is a visit before; the scene comes again.
+      final was = sceneNeeds[key];
+      if (was == null || at < was || was < now) {
+        sceneNeeds[key] = at;
+        scenesChanged.add(name);
+      }
+    }
+    final files = schedule.scenes[key];
     if (files == null) return;
     for (final f in files) {
       _need(f, now, at, source);

@@ -121,6 +121,7 @@ final class FrameSnapshot {
     this.visibilityChanged = const [],
     this.preloadRequests = const [],
     this.upcoming = const [],
+    this.scheduled = const [],
     this.sceneEndsIn = -1,
     this.cameraCurrent,
     this.rendered = true,
@@ -192,6 +193,11 @@ final class FrameSnapshot {
   /// Scenes the game is about to open (GameSession.upcoming): the player
   /// loads them ahead. Not game state.
   final List<String> upcoming;
+
+  /// Scenes whose need time the game's `ScenePreload` set or brought
+  /// earlier since the last frame (PreloadScheduler.sceneNeeds), with that
+  /// game time. Not game state.
+  final List<({String scene, double at})> scheduled;
 
   /// Seconds of game time until the cut chore that ends the shown scene
   /// ends, or -1. Not game state.
