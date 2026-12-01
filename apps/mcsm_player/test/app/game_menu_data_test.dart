@@ -40,6 +40,29 @@ void main() {
   }, skip: !ready);
 
   test(
+    'a season\'s saves leave out the other season\'s, which a store made '
+    'from the shared one holds',
+    () async {
+      final store = _store(2)!;
+      final s1Sets = {for (final e in catalog[1]!) e.episodeSet.toLowerCase()};
+      final own = await readMenuSeason(
+        catalog[2]!.first.path,
+        store,
+        const [],
+        otherSeasons: s1Sets,
+      );
+      expect(
+        own.saves.where((s) => s1Sets.contains(s.project.toLowerCase())),
+        isEmpty,
+      );
+      final all = await readMenuSeason(catalog[2]!.first.path, store, const []);
+      expect(all.saves.length, greaterThanOrEqualTo(own.saves.length));
+    },
+    skip: !ready || _store(2) == null,
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
+
+  test(
     'a season\'s texts come from its own menus; a pref write keeps the '
     'store\'s index',
     () async {

@@ -117,13 +117,16 @@ const prefKeys = [
 ];
 
 /// Reads [nodes] of the menus' texts, the saves and the prefs of the
-/// season whose episode [slice] is, with [store] read-only. Runs on a
-/// worker isolate.
+/// season whose episode [slice] is, with [store] read-only. A save of an
+/// episode set in [otherSeasons] is left out. A store made from the one that
+/// both seasons shared holds the other season's saves. Runs on a worker
+/// isolate.
 Future<MenuSeasonData> readMenuSeason(
   String slice,
   String? store,
-  List<String> nodes,
-) => Isolate.run(() => _read(slice, store, nodes));
+  List<String> nodes, {
+  Set<String> otherSeasons = const {},
+}) => Isolate.run(() => _read(slice, store, nodes, otherSeasons));
 
 /// Sets [prefs], a bool or a number by key, in [store]'s prefs of the
 /// season whose episode [slice] is, as the season's Options menu sets them
@@ -168,7 +171,12 @@ String _utf8(String s) {
   return utf8.decode(latin1.encode(s), allowMalformed: true);
 }
 
-MenuSeasonData _read(String slice, String? store, List<String> nodes) {
+MenuSeasonData _read(
+  String slice,
+  String? store,
+  List<String> nodes,
+  Set<String> otherSeasons,
+) {
   final g = _session(slice, store);
   final slots = store == null ? const <String>[] : storeSlots(store);
   final menu = g.slice.season == 's1' ? 'Menu.lua' : 'MenuUtils.lua';
@@ -258,14 +266,15 @@ MenuSeasonData _read(String slice, String? store, List<String> nodes) {
       case ['t', final node, final text]:
         texts[node] = text.replaceAll(r'\n', '\n');
       case [
-        's',
-        final b,
-        final ep,
-        final date,
-        final proj,
-        final serial,
-        final slot,
-      ]:
+            's',
+            final b,
+            final ep,
+            final date,
+            final proj,
+            final serial,
+            final slot,
+          ]
+          when !otherSeasons.contains(proj.toLowerCase()):
         saves.add(
           MenuSave(
             bundle: b,
