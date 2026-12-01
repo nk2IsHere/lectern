@@ -323,7 +323,7 @@ const snapDiffIgnore = [
   'GameSession._lookedAt', 'GameSession.agentMap', 'GameSession.preloader',
   'GameSession.apiBound',
   // The loads ahead of coming scenes: when they run, not game state.
-  'GameSession.upcoming', 'GameSession.scriptNames',
+  'GameSession.upcoming', 'GameSession.scheduler', 'GameSession.scriptNames',
   'GameSession.aheadOpensAt', 'GameSession._aheadLater',
   'GameSession._aheadOpened', 'GameSession._readAhead',
   'GameSession._opening',
