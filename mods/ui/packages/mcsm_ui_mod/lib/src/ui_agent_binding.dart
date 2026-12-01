@@ -323,13 +323,19 @@ final class UiAgentReader {
         // deselect chores key white and black on the verb's pill.
         if (runtime[3 * i + 2] != 0) {
           final c = _argb(props.get(runtime[3 * i + 2])?.value);
-          // alloc: an agent's colour keys, made at its first read
-          final colors = _colors ??= Float64List(names.length)
-            ..fillRange(0, names.length, double.nan);
+          var colors = _colors;
+          if (colors == null) {
+            // alloc: an agent's colours, made at its first read
+            colors = _colors = Float64List(names.length);
+            for (var j = 0; j < names.length; j++) {
+              colors[j] = double.nan;
+            }
+          }
           if (!c.isNaN && c != colors[i]) {
             colors[i] = c;
             // alloc: an agent's colour keys, made at its first read
             final ck = _colorKeys ??= [for (final n in names) 'col.$n'];
+            // alloc: a model value, once per change of the colour
             m.set(screen, item, ck[i], c);
           }
         }
@@ -385,8 +391,8 @@ final class UiAgentReader {
           // alloc: an agent's texture name, made at its first read
           : [_stem(mesh)];
     }
-    // alloc: a closure, at an agent's first read
     if (own != null &&
+        // alloc: a closure, at an agent's first read
         own.any((d) => d.$2 != null || d.$3 != null || d.$4 != null)) {
       // alloc: an agent's runtime keys, made at its first read
       final keys = List<int>.filled(names.length * 3, 0);
