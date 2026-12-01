@@ -157,18 +157,46 @@ UiSettingsPage creditsPage(GameMenuState m) {
 }
 
 /// An episode's More Options on the tab screen, its items as rows: a button
-/// for each start and a heading for each group. The rows of a playthrough,
-/// `continue:<slot>` and `new:<slot>`, delete it as their second action.
+/// for each start, a choice of the earlier choices and of Season One's
+/// playthrough to import, and a heading for each group. The rows of a
+/// playthrough, `continue:<slot>` and `new:<slot>`, delete it as their
+/// second action.
 UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
   final store = m.widget.stores[season];
+  final imports = importOptions(m);
   final rows = <UiSetting>[
     for (final i in p.items)
       switch (i) {
+        UiMenuButton(id: 'choices') => UiSettingChoice(
+          i.id,
+          'Earlier choices',
+          values: choiceLabels,
+          index: choiceModes
+              .indexOf(m.choices)
+              .clamp(0, choiceModes.length - 1),
+          onChanged: (x) => m.setChoices(choiceModes[x]),
+          description:
+              'The choices of the earlier episodes that a new game of this '
+              'episode starts from: your playthrough\'s own, a random set or '
+              'one of the game\'s two sets.',
+        ),
+        UiMenuButton(id: 'import') => UiSettingChoice(
+          i.id,
+          'Season One choices',
+          values: [
+            for (final o in imports)
+              o == null ? 'Start Now' : playthroughName(o),
+          ],
+          index: imports.indexOf(m.importSlot).clamp(0, imports.length - 1),
+          onChanged: (x) => m.setImportSlot(imports[x]),
+          description:
+              'The Season One playthrough whose choices a new game of Season '
+              'Two imports, or the premade choices of Start Now.',
+        ),
         UiMenuButton() => UiSettingButton(
           i.id,
           i.label,
-          // The rows that pick the earlier choices step a setting.
-          action: i.id == 'choices' || i.id == 'import' ? 'Change' : 'Start',
+          action: 'Start',
           onPressed: i.onPressed ?? () {},
           disabled: i.locked ? 'Not available.' : null,
           description: i.info?.body ?? '',

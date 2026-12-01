@@ -128,6 +128,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final started = <String>[];
+    var exits = 0;
     final key = GlobalKey();
     await tester.pumpWidget(
       MaterialApp(
@@ -150,7 +151,7 @@ void main() {
               ),
               onStart: (s) =>
                   started.add('${s.entry.name} ${jsonEncode(s.start)}'),
-              onExit: () {},
+              onExit: () => exits++,
             ),
           ),
         ),
@@ -280,6 +281,36 @@ void main() {
     expect(state.pref('Enable Subtitles'), false);
     await key0(LogicalKeyboardKey.escape);
     expect(state.pages.last, under);
+    // More Options of S2's first episode picks Season One's playthrough to
+    // import in a choice row whose value shows beside its label.
+    state.open('episode:ep201');
+    await tester.pump(const Duration(milliseconds: 300));
+    await shot('menu_episode_ep201_import');
+    final more = buildMenuPage(state, state.pages.last).settings!;
+    final import = more.shown!.rows.whereType<UiSettingChoice>().singleWhere(
+      (r) => r.id == 'import',
+    );
+    expect(import.label, 'Season One choices');
+    expect(import.values.last, 'Start Now');
+    expect(import.index, inInclusiveRange(0, import.values.length - 1));
+    await key0(LogicalKeyboardKey.escape);
+    // Exit Game asks with Cancel first and focused. Enter on Cancel keeps
+    // the menu.
+    state.quit();
+    await tester.pump(const Duration(milliseconds: 300));
+    final cancel = state.text('label_cancel', 'Cancel');
+    expect(
+      [for (final b in state.popup!.buttons) b.label],
+      [cancel, state.text('label_ok', 'OK')],
+    );
+    await shot('menu_quit_popup');
+    final cancelText = find.byWidgetPredicate(
+      (w) => w is UiText && w.text == cancel,
+    );
+    expect(Focus.of(tester.element(cancelText)).hasFocus, isTrue);
+    await key0(LogicalKeyboardKey.enter);
+    expect(state.popup, isNull);
+    expect(exits, 0);
     expect(tester.takeException(), isNull);
   }, skip: !ready);
 

@@ -170,6 +170,17 @@ Map<String, Object?> newGameStart(
   };
 }
 
+/// The modes of bootStart's `choices` for a later episode's new game, which
+/// reads the earlier episodes' choices from the slot's own event log, the
+/// menu's random pick or the shipped generated logs A and B. [choiceLabels]
+/// holds their names.
+const choiceModes = ['save', 'random', 'A', 'B'];
+const choiceLabels = ['Mine', 'Random', 'Set A', 'Set B'];
+
+/// The Season One playthroughs a new game of S2's first episode can import,
+/// then null for Start Now's premade save.
+List<String?> importOptions(GameMenuState m) => [...seasonOneSlots(m), null];
+
 /// The episode select of every card in story order.
 MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
   const id = 'episodes';
@@ -300,11 +311,6 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
   final fresh =
       'saveslot${slots.isEmpty ? 1 : slotNumber(slots.last) + 1}.bundle';
   final info = episodeInfo(m, e);
-  // A later episode's new game reads the earlier episodes' choices from
-  // the slot's own event log, from the menu's random pick or from the
-  // shipped generated logs A and B (bootStart's `choices`).
-  const choiceModes = ['save', 'random', 'A', 'B'];
-  const choiceLabels = ['Mine', 'Random', 'Set A', 'Set B'];
   String playthrough(String slot) => 'Playthrough ${slotNumber(slot)}';
   final imports = e.season == 2 && e.number == 1 ? seasonOneSlots(m) : null;
   return (
@@ -364,8 +370,7 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
               null => 'Start Now',
             }}',
             () {
-              // Each of S1's playthroughs, then Start Now's premade save.
-              final options = [...imports, null];
+              final options = importOptions(m);
               final at = options.indexOf(m.importSlot);
               m.setImportSlot(options[(at + 1) % options.length]);
             },

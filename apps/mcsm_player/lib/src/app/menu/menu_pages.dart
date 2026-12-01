@@ -54,8 +54,6 @@ List<String> menuTextNodes(int season) => [
     'legend_previousMenu',
     'popup_quit_header',
     'popup_quit_message',
-    'label_yes',
-    'label_no',
     'label_episode',
     'epi_continue',
     'epi_start',

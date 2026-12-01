@@ -417,15 +417,11 @@ class GameMenuState extends State<GameMenu> {
     widget.onStart((entry: entry, start: start));
   }
 
-  void quit() => setState(
-    () => popup = (
-      header: text('popup_quit_header', 'Quit'),
-      message: text('popup_quit_message', 'Are you sure you want to quit?'),
-      buttons: [
-        UiPopupButton(text('label_yes', 'Yes'), widget.onExit),
-        UiPopupButton(text('label_no', 'No'), back),
-      ],
-    ),
+  /// Asks before the game quits, as S2's main menu asks [SRC Menu_Main.lua].
+  void quit() => confirm(
+    text('popup_quit_header', 'Quit'),
+    text('popup_quit_message', 'Are you sure you want to quit?'),
+    widget.onExit,
   );
 
   void setChoices(String mode) => setState(() => choices = mode);
