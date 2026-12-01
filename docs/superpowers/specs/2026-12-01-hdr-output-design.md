@@ -3,7 +3,7 @@
 ## Goal
 
 The player shows the game's picture on HDR displays, as the goal "HDR output" in [goals](../../memory/goals.md) asks:
-macOS EDR first, then HDR on Windows over Vulkan, Linux later. With HDR off and on every SDR display the picture
+macOS EDR, HDR on Windows over Vulkan and on Linux under Wayland. With HDR off and on every SDR display the picture
 stays as it is today, byte for byte. With HDR on, everything up to paper white looks as in SDR. Only the parts
 that the exe clips at white gain range, up to the display's peak. The Flutter UI stays at paper white.
 
@@ -179,8 +179,15 @@ engine changes, such as the streaming design's compaction patch.
    decodes extended sRGB, scales by paper white over 80 and for HDR10 converts to BT.2020 primaries and the PQ curve.
    It sends `VK_EXT_hdr_metadata` with the peak where the device has it. The Windows embedder gains a C call for the
    runner with the mode, the paper white and the peak in nits.
-3. **Linux, later.** A Vulkan swapchain of our own on a Wayland subsurface of the GTK window, on a compositor with the
-   colour management protocol. X11 stays SDR.
+3. **Linux.** On Wayland the GTK embedder's Vulkan compositor presents through the same swapchain class as Windows,
+   on a `wl_subsurface` of the toplevel's `wl_surface` (`gdk_wayland_window_get_wl_surface`). The subsurface is
+   desynchronized, takes the view's allocation as its position and size and has an empty input region, so GTK keeps
+   the input. The instance enables `VK_KHR_wayland_surface` and `VK_EXT_swapchain_colorspace` where the loader lists
+   them. Mesa and NVIDIA list the HDR colour spaces on a compositor with the colour management protocol
+   (`wp_color_manager_v1`). In HDR mode the backing stores are R16G16B16A16_SFLOAT, the swapchain draws them as on
+   Windows and the GL area under the subsurface is not drawn. `fl_view_set_prismarine_hdr(view, hdr, paper white,
+   peak)` in `fl_view.h` is the runner's call. X11, a compositor without the protocol or a swapchain without an HDR
+   colour space keep the SDR path, with a log line that names the reason.
 
 flutter_gpu needs no patch. prismarine_render gains the present draw: a program that the runner draws into the
 presentation copy in place of the blit.
@@ -238,7 +245,8 @@ Each step is merged on its own with the gate and D1.
 4. The HDR setup screen. Check: widget tests and an unattended run of the menu.
 5. Windows: the engine patch, the runner's DXGI and DisplayConfig queries, paper white. Check: on the device at the
    workstation.
-6. Linux, after the owner's answer below.
+6. Linux: the engine patch, the runner's call. Check: on the workstation under a Wayland compositor with colour
+   management.
 
 ## Open questions for the owner
 
@@ -249,7 +257,5 @@ Each step is merged on its own with the gate and D1.
 - Large bright areas reach the peak over the whole screen in HDR, such as Ep204's recap white-out or S1's
   command-block flash. Recommendation: no limit in the first version. The on-device check at those moments decides,
   and a limit on the frame's average light follows only if they hurt.
-- Linux gets HDR only on Wayland with a compositor's colour management, through a present path of its own and a larger
-  engine patch. Recommendation: defer until Windows is done and the owner asks for it.
 - The on-device checks need an EDR display for the Mac and an HDR display at the workstation. Recommendation: the
   owner picks the displays; without a Windows HDR display, step 5 stops after its automatic checks.
