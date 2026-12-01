@@ -29,6 +29,12 @@ String modPointerText(String name) =>
 /// file of the installs, extracted or converted, does not go into git.
 const modFileKinds = {'.lua', '.yml', '.md'};
 
+/// The extensions of the works we made that a mod may hold in a folder its
+/// `metadata.yml` names under `made:` with the tool that made them (S1's
+/// episode art, rendered and graded in our own style; CLAUDE.md "Hard
+/// rules").
+const modMadeKinds = {'.png'};
+
 /// The extensions of the files in a mod's Dart packages.
 const modPackageFileKinds = {'.dart', '.yaml', '.md'};
 
@@ -60,6 +66,10 @@ Future<(List<String>, List<String>)> checkMod(
     }
   }
   final deps = SliceOverlays.dependenciesOf(meta);
+  final made = [
+    if (meta?['made'] case final Map m)
+      for (final k in m.keys) '$k',
+  ];
   for (final d in deps) {
     if (!File('$game/$d/${SliceOverlays.metadataFile}').existsSync()) {
       problems.add('depends on $d, which the game folder lacks');
@@ -79,7 +89,11 @@ Future<(List<String>, List<String>)> checkMod(
     }
     final kinds = inPackages ? modPackageFileKinds : modFileKinds;
     final dot = rel.lastIndexOf('.');
-    if (dot < 0 || !kinds.contains(rel.substring(dot).toLowerCase())) {
+    final ext = dot < 0 ? '' : rel.substring(dot).toLowerCase();
+    if (modMadeKinds.contains(ext) && made.any((m) => rel.startsWith('$m/'))) {
+      continue;
+    }
+    if (!kinds.contains(ext)) {
       problems.add('$rel is not a file a mod holds (${kinds.join(', ')})');
     }
   }

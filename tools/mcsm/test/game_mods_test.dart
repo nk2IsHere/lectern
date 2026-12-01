@@ -14,7 +14,12 @@ void main() {
 
   test('a mod gets its pointer and is checked against the folder', () async {
     final repo = '${tmp.path}/repo', game = '${tmp.path}/game';
-    write('repo/mods/ui/metadata.yml', 'dependencies: [s1, s2]\n');
+    write(
+      'repo/mods/ui/metadata.yml',
+      'dependencies: [s1, s2]\nmade: {s1/art: tool/art.py}\n',
+    );
+    // Our own art in a folder the metadata names as made by a tool.
+    write('repo/mods/ui/s1/art/ep101.png', 'ours');
     write('repo/mods/ui/s2/scripts/Notification.lua', 'local PrismUI = ...\n');
     write('repo/mods/ui/s2/scripts/Nothing.lua', 'local PrismUI = ...\n');
     write('repo/mods/ui/textures/a.png', 'converted');
