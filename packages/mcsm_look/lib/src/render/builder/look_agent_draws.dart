@@ -28,6 +28,9 @@ extension _TtAgentDraws on LookPasses {
     List<_GlowSet> glowSets,
   ) {
     final look = frame.agent(a.name);
+    // An art render draws an agent without Render Color Write as depth
+    // only. Play keeps drawing its colour.
+    final colorWrite = look.renderColorWrite || !SliceIndex.artRender;
     final world = MirroredCamera.mirrored(a.world);
     final scale = renderScale(frame.valueOf, a.name);
     final objectMatrix = scale.x == 1 && scale.y == 1 && scale.z == 1
@@ -375,6 +378,7 @@ extension _TtAgentDraws on LookPasses {
         kind == DrawBlend.opaque ||
             (kind == DrawBlend.blend && look.blendDepthWrite),
         kind,
+        colorWrite,
       );
       final textures = _texturesOf(tt, rtt?.texture ?? _diffuseOf(a, look, tt));
       final samplers = _samplers[tt] ??= _setSamplers(tt);
@@ -418,7 +422,7 @@ extension _TtAgentDraws on LookPasses {
           ..samplers = samplers;
       }
       final plan = (draw,);
-      if (inView) {
+      if (inView && colorWrite) {
         glowSets.add(
           _TtPostPlan.glowSet(
             plan.$1,
@@ -587,6 +591,28 @@ extension _TtAgentKeep on LookPasses {
 }
 
 extension _TtSetDraws on LookPasses {
+  bool _depthOnly(DrawPlan d) =>
+      d.state.blends.isNotEmpty && d.state.blends.first.writeMask == 0;
+
+  /// The draw state of a set. A set without [colorWrite] writes depth only.
+  DrawState _stateOf(
+    bool doubleSided,
+    bool depthTest,
+    bool depthWrite,
+    DrawBlend kind,
+    bool colorWrite,
+  ) => _states[(doubleSided, depthTest, depthWrite, kind, colorWrite)] ??=
+      DrawState(
+        cull: doubleSided ? 'none' : 'back',
+        frontCounterClockwise: true,
+        depthTest: depthTest,
+        depthWrite: depthWrite,
+        depthFunc: 'lessEqual',
+        blends: [
+          colorWrite ? LookPasses._blend(kind) : const Blend(writeMask: 0),
+        ],
+      );
+
   /// The kept state of [agent]'s set [mesh] in this view (its maps and
   /// state made once per view, agent and set).
   _SetState _setState(String agent, String mesh, int floats) {

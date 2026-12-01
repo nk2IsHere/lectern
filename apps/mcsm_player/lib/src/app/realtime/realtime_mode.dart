@@ -15,6 +15,7 @@ import 'package:flutter_gpu/gpu.dart'
         prismarineHeap,
         prismarineOldSpace,
         prismarineOldSpaceSupported;
+import 'package:mcsm_chore/mcsm_chore.dart' show SliceIndex;
 import 'package:mcsm_game/mcsm_game.dart'
     show
         ExtensionOp,

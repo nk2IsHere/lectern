@@ -39,12 +39,15 @@ class _ScenePainter extends CustomPainter {
       sw.reset();
     }
 
-    // The game's screen, with black bars around it.
+    // The game's screen, with black bars around it. An art render keeps the
+    // picture's alpha for its layers.
     final vp = viewportOf(size);
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFF000000),
-    );
+    if (!SliceIndex.artRender) {
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()..color = const Color(0xFF000000),
+      );
+    }
     sw.reset();
     final fresh = paintFrame(canvas, vp);
     lap('paint.frame');

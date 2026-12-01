@@ -239,6 +239,12 @@ class SliceIndex {
       if (n.trim().isNotEmpty) lowerName(n.trim()),
   };
 
+  /// True in a run of `MCSM_ART_SCENES`, which renders layers of menu art.
+  /// The shown 3D scene then leaves what it does not draw transparent, an
+  /// agent whose `Render Color Write` is false draws depth only, and the
+  /// window's picture keeps that alpha.
+  static bool get artRender => _artScenes.isNotEmpty;
+
   /// The manifest's scenes with their kind (`3d`, `ui`, `logic`; null in
   /// older slices) and `.fscene`.
   late final List<SliceScene> sceneList;

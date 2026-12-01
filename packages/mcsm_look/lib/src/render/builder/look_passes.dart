@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_chore/mcsm_chore.dart' show SliceIndex;
 import 'package:mcsm_particles/gameapp.dart' show ParticleCamera;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_assets/prismarine_assets.dart' show GltfDocument;
@@ -294,7 +295,7 @@ class LookPasses extends PassSet {
 
   /// The mesh draws' pieces that hold from frame to frame, one object each
   /// (allocated once; the kept draws compare them by identity first).
-  final _states = <(bool, bool, bool, DrawBlend), DrawState>{};
+  final _states = <(bool, bool, bool, DrawBlend, bool), DrawState>{};
   final _preDepthStates = <(bool, bool), DrawState>{};
   final _samplers = Expando<Map<int, SamplerState>>();
   final _textureMapsBy =
@@ -308,20 +309,6 @@ class LookPasses extends PassSet {
           [0, 0, width.toDouble(), height.toDouble(), 0, 1],
         )).$3;
   (int, int, List<double>) _viewportOf = (0, 0, const []);
-
-  DrawState _stateOf(
-    bool doubleSided,
-    bool depthTest,
-    bool depthWrite,
-    DrawBlend kind,
-  ) => _states[(doubleSided, depthTest, depthWrite, kind)] ??= DrawState(
-    cull: doubleSided ? 'none' : 'back',
-    frontCounterClockwise: true,
-    depthTest: depthTest,
-    depthWrite: depthWrite,
-    depthFunc: 'lessEqual',
-    blends: [_blend(kind)],
-  );
 
   /// A set's textures with [diffuse] (its own, a swap or a render texture),
   /// one map per target tag: the shadow passes bind each view's occlusion
@@ -619,16 +606,27 @@ class LookPasses extends PassSet {
       label,
       [
         // A view keeps what it leaves undrawn transparent: the frame shows
-        // through (premultiplied, as the look's layers composite); a render
-        // texture's starts from its Render Clear Color.
+        // through (premultiplied, as the look's layers composite). The shown
+        // scene of an art render does too, for the layers of menu art. A
+        // render texture's starts from its Render Clear Color.
         Attachment(
           _n('hdr'),
-          clear: rtt?.clear ?? (view ? const [0, 0, 0, 0] : const [0, 0, 0, 1]),
+          clear:
+              rtt?.clear ??
+              (view || SliceIndex.artRender
+                  ? const [0, 0, 0, 0]
+                  : const [0, 0, 0, 1]),
         ),
       ],
       _on(const Attachment('scene_depth', clearDepth: 1, clearStencil: 0)),
       [
-        ...draws,
+        // An art render draws the depth-only sets first, which hide what
+        // is behind them.
+        if (SliceIndex.artRender)
+          for (final d in draws)
+            if (_depthOnly(d)) d,
+        for (final d in draws)
+          if (!SliceIndex.artRender || !_depthOnly(d)) d,
         // Back to front by the look's sort key (Render Layer, then the
         // agent's view depth, then the set), sorted above.
         for (final (_, d) in translucent) d,
