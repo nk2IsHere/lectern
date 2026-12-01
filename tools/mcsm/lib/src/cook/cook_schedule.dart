@@ -137,17 +137,29 @@ class _Files {
     for (final e in sliceListing(slice, kind.folder, recursive: kind.deep)) {
       if (e is! File) continue;
       final n = e.uri.pathSegments.last;
-      if (!n.toLowerCase().endsWith(kind.suffix)) continue;
-      final stem = n.substring(0, n.length - kind.suffix.length).toLowerCase();
-      // A clip's folder is its skeleton's; the first spelling found is kept.
+      final suffix = kind.suffixes
+          .where((x) => n.toLowerCase().endsWith(x))
+          .firstOrNull;
+      if (suffix == null) continue;
+      final stem = n.substring(0, n.length - suffix.length).toLowerCase();
+      // A clip's folder is its skeleton's. The first skeleton's form is kept.
       final abs = e.absolute.path;
       final under = abs.startsWith('$base/')
           ? abs.substring(base.length + 1)
           : _tail(abs, kind.folder);
-      out.putIfAbsent(stem, () => '${kind.folder}/$under');
+      final path = '${kind.folder}/$under';
+      // A clip's mesh form wins over its sidecar; a prop's clip has only
+      // its JSON form (`animations/_props`).
+      final had = out[stem];
+      if (had == null || _rank(kind, path) < _rank(kind, had)) {
+        out[stem] = path;
+      }
     }
     return out;
   }
+
+  static int _rank(_Kind kind, String path) =>
+      kind.suffixes.indexWhere((x) => path.toLowerCase().endsWith(x));
 
   /// [path]'s part after its folder [folder], for a file of another overlay.
   static String _tail(String path, String folder) {
@@ -156,13 +168,13 @@ class _Files {
   }
 }
 
-typedef _Kind = ({String folder, String suffix, bool deep});
+typedef _Kind = ({String folder, List<String> suffixes, bool deep});
 
 /// The kinds of resource the schedule keeps, by the extension of the name.
 const _kinds = <String, _Kind>{
-  'd3dmesh': (folder: 'meshes', suffix: '.glb', deep: false),
-  'd3dtx': (folder: 'textures', suffix: '.ktx2', deep: false),
-  'chore': (folder: 'json/chore', suffix: '.chore.json', deep: false),
-  'anm': (folder: 'animations', suffix: '.glb', deep: true),
-  'skl': (folder: 'skeletons', suffix: '.json', deep: false),
+  'd3dmesh': (folder: 'meshes', suffixes: ['.glb'], deep: false),
+  'd3dtx': (folder: 'textures', suffixes: ['.ktx2'], deep: false),
+  'chore': (folder: 'json/chore', suffixes: ['.chore.json'], deep: false),
+  'anm': (folder: 'animations', suffixes: ['.glb', '.json'], deep: true),
+  'skl': (folder: 'skeletons', suffixes: ['.json'], deep: false),
 };
