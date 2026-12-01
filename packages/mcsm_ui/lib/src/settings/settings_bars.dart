@@ -3,6 +3,7 @@
 // stone box and the open dropdown's list.
 import 'package:flutter/widgets.dart';
 
+import '../menu/strip_arrow.dart' show UiArrowButton;
 import '../theme/ui_focus.dart';
 import '../theme/ui_skin.dart';
 import '../theme/ui_sounds.dart';
@@ -97,10 +98,11 @@ class _UiBreadcrumbState extends State<UiBreadcrumb> {
   static const _pad = 14.0;
 }
 
-/// The tabs in a row between the glyphs of the keys or the pad's shoulder
-/// buttons that switch them, as plain text between thin separators. The
-/// shown tab is bright with a yellow line under it and the one under the
-/// mouse has the focus look. A click on a glyph calls [onStep].
+/// The tabs in a row between the arrows, or the pad's shoulder buttons,
+/// that switch them, as plain text between thin separators. The shown tab
+/// is bright with a yellow line under it. The one under the mouse is
+/// bright on the focus look's grey with a faint line. A click on an arrow
+/// calls [onStep].
 class UiTabBar extends StatefulWidget {
   const UiTabBar({
     super.key,
@@ -126,24 +128,25 @@ class UiTabBar extends StatefulWidget {
 class _UiTabBarState extends State<UiTabBar> {
   int _over = -1;
 
-  Widget _glyph(int step) {
-    final glyph = widget.padGlyphs
-        ? UiGlyph(
+  /// The arrow that switches to the tab on [step]'s side, the pad's
+  /// shoulder button's glyph while a pad plays.
+  Widget _glyph(int step) => widget.padGlyphs
+      ? UiPressable(
+          onTap: () => widget.onStep(step),
+          child: UiGlyph(
             step < 0
                 ? 'ui_carouselTab_shoulderButtonLeft'
                 : 'ui_carouselTab_shoulderButtonRight',
             size: 52,
             region: const Rect.fromLTRB(8 / 64, 8 / 64, 56 / 64, 56 / 64),
-          )
-        : UiGlyph(
-            step < 0
-                ? 'ui_carouselTab_shoulderButtonMouseLeft'
-                : 'ui_carouselTab_shoulderButtonMouseRight',
-            size: 52,
-            region: const Rect.fromLTRB(8 / 64, 8 / 64, 56 / 64, 56 / 64),
-          );
-    return UiPressable(onTap: () => widget.onStep(step), child: glyph);
-  }
+          ),
+        )
+      : UiArrowButton(
+          side: step,
+          onPressed: () => widget.onStep(step),
+          width: 52,
+          height: UiTabBar.height,
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -190,23 +193,33 @@ class _UiTabBarState extends State<UiTabBar> {
             onTap: () => widget.onTab(i),
             child: SizedBox(
               height: h,
-              child: UiFocusFrame(
-                on: over,
-                // The shown tab's line under its text.
-                child: shown
-                    ? Stack(
-                        children: [
-                          cell,
-                          Positioned(
-                            left: UiTabBar.pad * px,
-                            right: UiTabBar.pad * px,
-                            bottom: 8 * px,
-                            height: 4 * px,
-                            child: const ColoredBox(color: UiFocusFrame.frame),
-                          ),
-                        ],
-                      )
-                    : cell,
+              // The tab under the mouse takes the focus look's grey fill and
+              // a faint line, which the shown tab has in yellow.
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: AnimatedOpacity(
+                      opacity: over ? 1 : 0,
+                      duration: UiMotion.of(const Duration(milliseconds: 90)),
+                      child: const ColoredBox(color: UiFocusFrame.fill),
+                    ),
+                  ),
+                  cell,
+                  Positioned(
+                    left: UiTabBar.pad * px,
+                    right: UiTabBar.pad * px,
+                    bottom: 8 * px,
+                    height: 4 * px,
+                    child: AnimatedContainer(
+                      duration: UiMotion.of(const Duration(milliseconds: 120)),
+                      color: shown
+                          ? UiFocusFrame.frame
+                          : over
+                          ? const Color(0x66FFFFFF)
+                          : const Color(0x00FFFFFF),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

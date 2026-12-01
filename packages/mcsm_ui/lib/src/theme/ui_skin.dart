@@ -467,6 +467,9 @@ class UiFocusFrame extends StatelessWidget {
 
   static const frame = Color(0xFFFFFF88);
 
+  /// The grey that the focus look lays over a control.
+  static const fill = Color(0x26FFFFFF);
+
   @override
   Widget build(BuildContext context) {
     if (!on) return child;
@@ -479,9 +482,7 @@ class UiFocusFrame extends StatelessWidget {
           child: IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: locked
-                    ? const Color(0x40000000)
-                    : const Color(0x26FFFFFF),
+                color: locked ? const Color(0x40000000) : fill,
                 border: Border.all(color: frame, width: 3 * px),
               ),
             ),

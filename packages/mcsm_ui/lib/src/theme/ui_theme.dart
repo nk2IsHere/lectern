@@ -147,6 +147,31 @@ abstract final class UiSpace {
   static const small = 8.0, medium = 16.0, large = 24.0, wide = 48.0;
 }
 
+/// The menus' shades, each a fade from a dark colour to clear along a
+/// smooth curve with soft ends, which shows no edge where the shade ends.
+abstract final class UiShade {
+  /// The steps of the curve between two stops.
+  static const _steps = 10;
+
+  /// The colours of a fade from [dark] to clear, [dark] up to [hold] of the
+  /// way. Pair them with [stops] of the same [hold].
+  static List<Color> colors(Color dark, {double hold = 0}) => [
+    if (hold > 0) dark,
+    for (var i = 0; i <= _steps; i++)
+      dark.withValues(alpha: dark.a * _falloff(i / _steps)),
+  ];
+
+  /// The stops of [colors] from 0 to 1.
+  static List<double> stops({double hold = 0}) => [
+    if (hold > 0) 0,
+    for (var i = 0; i <= _steps; i++) hold + (1 - hold) * i / _steps,
+  ];
+
+  /// The share of the dark colour left at [u] of the fade, 1 at its start
+  /// and 0 at its end, with no slope at either end.
+  static double _falloff(double u) => 1 - u * u * (3 - 2 * u);
+}
+
 /// The UI's motions in time, such as a notification flying in. Captures
 /// turn them off: a capture draws only the frames at its times, and a
 /// motion that starts at one of them would be caught at its start.

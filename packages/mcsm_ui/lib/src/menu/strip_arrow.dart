@@ -1,10 +1,10 @@
-// The arrows at the ends of the episode select's card row.
+// The menus' one arrow, a pixel chevron, and the episode select's card row
+// ends with it.
 import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
 import '../theme/ui_theme.dart';
-import '../widgets/list_items.dart' show UiPressable;
 
 /// One end of the card row, [side] -1 left and 1 right: a band of black at
 /// the view's edge that fades out towards the cards, with a pixel chevron
@@ -41,6 +41,8 @@ class UiStripArrow extends StatefulWidget {
 class _UiStripArrowState extends State<UiStripArrow> {
   bool _hover = false;
 
+  static const _chevronBox = 7 * 7 + 6.0;
+
   @override
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
@@ -64,28 +66,19 @@ class _UiStripArrowState extends State<UiStripArrow> {
             width: UiStripArrow.hitWidth * px,
             top: 0,
             bottom: 0,
-            child: MouseRegion(
-              onEnter: (_) => setState(() => _hover = true),
-              onExit: (_) => setState(() => _hover = false),
-              child: UiPressable(
-                enabled: w.enabled,
-                onTap: w.onPressed,
-                child: CustomPaint(
-                  painter: _Chevron(
-                    side: w.side,
-                    px: px,
-                    x: right
-                        ? UiStripArrow.hitWidth - UiStripArrow.chevronX
-                        : UiStripArrow.chevronX,
-                    y: w.chevronY,
-                    alpha: !w.enabled
-                        ? 0.25
-                        : lit
-                        ? 1
-                        : 0.8,
-                  ),
-                ),
+            child: UiArrowButton(
+              side: w.side,
+              enabled: w.enabled,
+              onPressed: w.onPressed,
+              block: 7,
+              width: UiStripArrow.hitWidth,
+              height: w.height,
+              // The chevron's box is 7 blocks and its shadow high.
+              alignment: Alignment(
+                0,
+                (2 * w.chevronY - _chevronBox) / (w.height - _chevronBox) - 1,
               ),
+              onHover: (h) => setState(() => _hover = h),
             ),
           ),
         ],
@@ -94,11 +87,108 @@ class _UiStripArrowState extends State<UiStripArrow> {
   }
 }
 
+/// The menus' one arrow, the pixel chevron pointing to [side] in a box of
+/// [width] by [height] reference pixels that takes the clicks. It is
+/// bright under the mouse, eases into the pressed look and a step to
+/// [side] while pressed. It is dim with no clicks while [enabled] is
+/// false. [block] sets its size, 7 reference pixels for the episode
+/// strip's.
+class UiArrowButton extends StatefulWidget {
+  const UiArrowButton({
+    super.key,
+    required this.side,
+    required this.onPressed,
+    this.enabled = true,
+    this.block = 4,
+    this.width = 56,
+    this.height = 56,
+    this.alignment = Alignment.center,
+    this.onHover,
+  });
+
+  final int side;
+  final VoidCallback onPressed;
+  final bool enabled;
+  final double block, width, height;
+
+  /// The chevron's place in the box.
+  final Alignment alignment;
+
+  /// Called when the mouse comes over the box and leaves it.
+  final ValueChanged<bool>? onHover;
+
+  @override
+  State<UiArrowButton> createState() => _UiArrowButtonState();
+}
+
+class _UiArrowButtonState extends State<UiArrowButton> {
+  bool _hover = false;
+  bool _down = false;
+
+  void _setDown(bool down) {
+    if (_down != down) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final px = UiScale.of(context);
+    final w = widget;
+    return MouseRegion(
+      cursor: w.enabled ? SystemMouseCursors.click : MouseCursor.defer,
+      onEnter: (_) {
+        setState(() => _hover = true);
+        w.onHover?.call(true);
+      },
+      onExit: (_) {
+        setState(() => _hover = false);
+        w.onHover?.call(false);
+      },
+      child: Listener(
+        onPointerDown: w.enabled ? (_) => _setDown(true) : null,
+        onPointerUp: (_) => _setDown(false),
+        onPointerCancel: (_) => _setDown(false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: w.enabled ? w.onPressed : null,
+          child: SizedBox(
+            width: w.width * px,
+            height: w.height * px,
+            child: Align(
+              alignment: w.alignment,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(end: _down ? 1 : 0),
+                duration: UiMotion.of(Duration(milliseconds: _down ? 80 : 120)),
+                curve: Curves.easeOut,
+                builder: (context, t, _) => UiPixelChevron(
+                  side: w.side,
+                  block: w.block,
+                  nudge: w.block * t,
+                  alpha: !w.enabled
+                      ? 0.25
+                      : _hover
+                      ? 1 - 0.25 * t
+                      : 0.8,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A band of black at [alpha] from the view's edge, even over the outer
-/// three fifths of the box and fading out over the rest towards the cards,
-/// its top and bottom fading out too. A card under it fades into the band.
+/// three tenths of the box and fading out along the menus' smooth falloff
+/// over the rest towards the cards, its top and bottom fading out too. A
+/// card under it fades into the band.
 class _Shade extends CustomPainter {
   _Shade({required this.right, required this.alpha});
+
+  /// The band's mask from its middle out to its top, mirrored to its
+  /// bottom.
+  static final _ends = UiShade.colors(const Color(0xFF000000), hold: 0.25);
+  static final _endStops = UiShade.stops(hold: 0.25);
 
   final bool right;
   final double alpha;
@@ -116,8 +206,8 @@ class _Shade extends CustomPainter {
           ..shader = ui.Gradient.linear(
             Offset(edge, 0),
             Offset(inner, 0),
-            [dark, dark, const Color(0x00000000)],
-            const [0, 0.6, 1],
+            UiShade.colors(dark, hold: 0.3),
+            UiShade.stops(hold: 0.3),
           ),
       )
       ..drawRect(
@@ -125,15 +215,11 @@ class _Shade extends CustomPainter {
         Paint()
           ..blendMode = BlendMode.dstIn
           ..shader = ui.Gradient.linear(
+            Offset(0, size.height / 2),
             Offset.zero,
-            Offset(0, size.height),
-            const [
-              Color(0x00000000),
-              Color(0xFF000000),
-              Color(0xFF000000),
-              Color(0x00000000),
-            ],
-            const [0, 0.3, 0.7, 1],
+            _ends,
+            _endStops,
+            TileMode.mirror,
           ),
       )
       ..restore();

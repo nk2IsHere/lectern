@@ -4,6 +4,7 @@
 // The menu runs before an episode is loaded. Its backdrop is S2's key
 // art as a picture. The texts are the seasons' own (menu_service.dart).
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_audio/mcsm_audio.dart' show PlayerVolume;
@@ -91,7 +92,7 @@ class GameMenu extends StatefulWidget {
   final ValueChanged<int>? onBackdropSeason;
 
   /// The ids of the buttons to press in turn, a second apart once the
-  /// seasons' texts are read (`--menu-press`). The id `wait` presses nothing, `enter` presses the
+  /// seasons' texts are read (`--menu-press`). The id `wait` presses nothing, `wait:<ms>` waits that long more, `enter` presses the
   /// focused control as Enter does, `back` goes back a page, `up` and `down` move the focus as the arrow keys do, `page`, `home` and `end` scroll a credits roll, `left` and
   /// `right` change the focused value as they do. On the
   /// episode select a card's id selects that card, `action` presses its
@@ -270,14 +271,24 @@ class GameMenuState extends State<GameMenu> {
   /// Presses [GameMenu.presses] on the pages they open, each after a shot.
   Future<void> _press() async {
     final presses = widget.presses;
+    final env = Platform.environment;
+    final every = int.tryParse(env['MCSM_MENU_PRESS_MS'] ?? '') ?? 1000;
+    final shots = int.tryParse(env['MCSM_MENU_SHOTS'] ?? '') ?? 1;
     FocusManager.instance.addListener(_keepFocus);
     _keepFocus();
     for (var i = 0; i <= presses.length; i++) {
-      await Future<void>.delayed(const Duration(seconds: 1));
+      await Future<void>.delayed(Duration(milliseconds: every));
       if (!mounted) return;
-      await widget.onShot?.call(i);
+      if (shots > 0 && (i % shots == 0 || i == presses.length)) {
+        await widget.onShot?.call(i);
+      }
       if (i == presses.length || !mounted) return;
       if (presses[i] == 'wait') continue;
+      if (presses[i].startsWith('wait:')) {
+        final ms = int.tryParse(presses[i].substring(5)) ?? 0;
+        await Future<void>.delayed(Duration(milliseconds: ms));
+        continue;
+      }
       if (presses[i] == 'enter') {
         final ctx = await _pressFocus();
         if (ctx != null && ctx.mounted) {
@@ -432,6 +443,7 @@ class GameMenuState extends State<GameMenu> {
 
   @override
   void dispose() {
+    _artTimer?.cancel();
     FocusManager.instance.removeListener(_keepFocus);
     _write?.cancel();
     _flush();
@@ -478,7 +490,10 @@ class GameMenuState extends State<GameMenu> {
       setState(() => quitting = false);
       return;
     }
-    if (pages.length > 1) setState(pages.removeLast);
+    if (pages.length < 2) return;
+    // Save Files' previews render only while it shows.
+    if (pages.last == 'saves') widget.previews?.drop();
+    setState(pages.removeLast);
   }
 
   void start(CatalogEntry entry, Map<String, Object?> start) {
@@ -520,6 +535,7 @@ class GameMenuState extends State<GameMenu> {
     final keyArtShown = page.side
         ? page.backdrop == keyArt(1)
         : page.carousel == null;
+    _coverArt(!keyArtShown);
     final Widget screen = page.settings != null
         ? UiSettingsScreen(page.settings!, key: const ValueKey('settings'))
         : page.carousel != null
@@ -546,15 +562,16 @@ class GameMenuState extends State<GameMenu> {
           // picture fades out once the live backdrop draws.
           // The live backdrop stays mounted under the pages that cover it,
           // paused while hidden.
+          // A page that covers it hides it once that page has faded in.
           if (widget.backdrop case final live?)
             Positioned.fill(
               child: Visibility(
-                visible: keyArtShown,
+                visible: !_artCovered,
                 maintainState: true,
                 child: _Cover(live),
               ),
             ),
-          if (keyArtShown) ...[
+          if (!_artCovered)
             Positioned.fill(
               child: AnimatedOpacity(
                 opacity: widget.backdropShown ? 0 : 1,
@@ -562,56 +579,59 @@ class GameMenuState extends State<GameMenu> {
                 child: UiImage(keyArt(1), cover: true),
               ),
             ),
-            if (!page.side)
-              const Positioned.fill(
-                child: ColoredBox(color: Color(0xA6000000)),
+          // The list pages and the settings dim it, fading with the page.
+          Positioned.fill(
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: keyArtShown && !page.side ? 1 : 0,
+                duration: _pageFade,
+                child: const ColoredBox(color: Color(0xA6000000)),
               ),
-          ],
+            ),
+          ),
           // A new page fades in with a short slide while the old one fades
           // out.
           Positioned.fill(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
+              duration: _pageFade,
               switchInCurve: Curves.easeOut,
               switchOutCurve: Curves.easeIn,
               transitionBuilder: (child, a) {
-                final shownNow = FadeTransition(
-                  opacity: a,
-                  child: SlideTransition(
-                    position: Tween(
-                      begin: const Offset(0.03, 0),
-                      end: Offset.zero,
-                    ).animate(a),
-                    child: child,
+                // The page going out takes no pointer and no keys. Its
+                // widgets keep their places in the tree and their state
+                // while it fades.
+                final out = child.key != ValueKey(shown);
+                return IgnorePointer(
+                  ignoring: out,
+                  child: ExcludeFocus(
+                    excluding: out,
+                    child: FadeTransition(
+                      opacity: a,
+                      child: SlideTransition(
+                        position: Tween(
+                          begin: const Offset(0.03, 0),
+                          end: Offset.zero,
+                        ).animate(a),
+                        child: child,
+                      ),
+                    ),
                   ),
                 );
-                // The page going out takes no pointer and no keys.
-                return child.key == ValueKey(shown)
-                    ? shownNow
-                    : IgnorePointer(child: ExcludeFocus(child: shownNow));
               },
               child: KeyedSubtree(
                 key: ValueKey(shown),
-                child: FocusScope(autofocus: true, child: screen),
+                child: FocusScope(
+                  autofocus: true,
+                  child: shown == 'main'
+                      ? Stack(
+                          fit: StackFit.expand,
+                          children: [screen, ..._mainLogos()],
+                        )
+                      : screen,
+                ),
               ),
             ),
           ),
-          // The main page's logos: the game's at the top left over the
-          // list, at the list's left edge, and prismarine's and the game's
-          // makers' in one row at the bottom right, as far from the right
-          // edge as the list is from the left one. The row's marks are
-          // centred on one line, Telltale's by its letters without the
-          // descender, and spaced evenly.
-          if (shown == 'main') ...[
-            // The logo's art leans right, and its lowest letter's edge is 6
-            // reference pixels into the picture.
-            const UiAt(
-              left: _mainMargin - 6,
-              top: _mainTop,
-              child: _GameTitle(),
-            ),
-            ..._logoRow(),
-          ],
           // Over the page's list, which takes no room of it; it takes no
           // pointer.
           if (page.body case final body?) Positioned.fill(child: body),
@@ -637,6 +657,40 @@ class GameMenuState extends State<GameMenu> {
       ),
     );
   }
+
+  /// The time a page fades and slides in.
+  static const _pageFade = Duration(milliseconds: 220);
+
+  /// The page shown covers the backdrop and the still key art, which stop
+  /// drawing once that page has faded in.
+  bool _artCovered = false;
+  Timer? _artTimer;
+
+  void _coverArt(bool covered) {
+    if (!covered) {
+      _artTimer?.cancel();
+      _artTimer = null;
+      _artCovered = false;
+      return;
+    }
+    if (_artCovered || _artTimer != null) return;
+    _artTimer = Timer(_pageFade, () {
+      _artTimer = null;
+      if (mounted) setState(() => _artCovered = true);
+    });
+  }
+
+  /// The main page's logos. The game's is at the top left over the list,
+  /// at the list's left edge. Prismarine's and the game's makers' are in one
+  /// row at the bottom right, as far from the right edge as the list is
+  /// from the left one, centred on one line by their main words and spaced
+  /// evenly. They fade and slide with the page.
+  List<Widget> _mainLogos() => [
+    // The logo's art leans right, and its lowest letter's edge is 6
+    // reference pixels into the picture.
+    const UiAt(left: _mainMargin - 6, top: _mainTop, child: _GameTitle()),
+    ..._logoRow(),
+  ];
 
   /// The brightness calibration, which keeps the value shown when it
   /// closes.
@@ -695,9 +749,10 @@ class _GameTitle extends StatelessWidget {
   }
 }
 
-/// A shade from black at the view's bottom to transparent 460 reference
-/// pixels above it. The logo row's line, 180 reference pixels up, is on
-/// about two thirds black over any backdrop.
+/// A shade from black at the view's bottom to transparent 640 reference
+/// pixels above it, along the menus' smooth falloff. The logo row's line,
+/// 180 reference pixels up, is on about two thirds black over any
+/// backdrop.
 class _BottomShade extends StatelessWidget {
   const _BottomShade();
 
@@ -706,15 +761,15 @@ class _BottomShade extends StatelessWidget {
     left: 0,
     right: 0,
     bottom: 0,
-    height: 460 * UiScale.of(context),
-    child: const IgnorePointer(
+    height: 640 * UiScale.of(context),
+    child: IgnorePointer(
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.bottomCenter,
             end: Alignment.topCenter,
-            colors: [Color(0xE6000000), Color(0xA6000000), Color(0x00000000)],
-            stops: [0, 0.5, 1],
+            colors: UiShade.colors(const Color(0xE6000000), hold: 0.06),
+            stops: UiShade.stops(hold: 0.06),
           ),
         ),
       ),

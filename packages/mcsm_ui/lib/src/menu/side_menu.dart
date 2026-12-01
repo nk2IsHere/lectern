@@ -126,13 +126,14 @@ class _UiSideMenuState extends State<UiSideMenu> {
           // S2 darkens the left of the key art under its buttons with
           // ui_menuMain_alphaGradient, and a gradient stands in for its
           // texture.
-          const Positioned.fill(
+          Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Color(0xCC000000), Color(0x00000000)],
-                    stops: [0.25, 0.6],
+                    colors: UiShade.colors(const Color(0xCC000000), hold: 0.18),
+                    stops: UiShade.stops(hold: 0.18),
+                    end: const Alignment(0.6, 0),
                   ),
                 ),
               ),

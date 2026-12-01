@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/ui_focus.dart';
+import '../theme/ui_scroll.dart';
 import '../theme/ui_sounds.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
@@ -85,8 +86,12 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
   /// A controller per tab: a switch shows the old tab's list beside the
   /// new one while it fades.
   final _scrolls = <String, ScrollController>{};
-  ScrollController get _scroll =>
-      _scrolls.putIfAbsent(_tab?.id ?? '', ScrollController.new);
+  ScrollController get _scroll => _scrolls.putIfAbsent(
+    _tab?.id ?? '',
+    () => UiScrollController(
+      step: () => UiSettingsLayout.rowPitch * UiScale.of(context),
+    ),
+  );
   String? _focus;
   String? _open;
 
@@ -128,6 +133,10 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
   }
 
   UiSettingsTab? get _tab => widget.page.shown;
+
+  /// The reference pixels that the left shade reaches past the scrollbar,
+  /// under the panel.
+  static const _shadeTail = 420.0;
 
   @override
   void initState() {
@@ -371,18 +380,17 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                       (UiSettingsLayout.scrollbarLeftIn(
                             UiScale.widthOf(context),
                           ) +
-                          40) *
+                          _shadeTail) *
                       px,
-                  child: const IgnorePointer(
+                  child: IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [
-                            Color(0xCC000000),
-                            Color(0xB3000000),
-                            Color(0x00000000),
-                          ],
-                          stops: [0, 0.7, 1],
+                          colors: UiShade.colors(
+                            const Color(0xC0000000),
+                            hold: 0.45,
+                          ),
+                          stops: UiShade.stops(hold: 0.45),
                         ),
                       ),
                     ),
@@ -459,15 +467,23 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                         ).animate(
                           CurvedAnimation(parent: a, curve: Curves.easeOut),
                         );
-                    final shown = FadeTransition(
-                      opacity: a,
-                      child: current
-                          ? SlideTransition(position: slide, child: child)
-                          : child,
+                    // The tab going out keeps its place in the tree, which
+                    // keeps its state while it fades.
+                    return IgnorePointer(
+                      ignoring: !current,
+                      child: ExcludeFocus(
+                        excluding: !current,
+                        child: FadeTransition(
+                          opacity: a,
+                          child: SlideTransition(
+                            position: current
+                                ? slide
+                                : const AlwaysStoppedAnimation(Offset.zero),
+                            child: child,
+                          ),
+                        ),
+                      ),
                     );
-                    return current
-                        ? shown
-                        : IgnorePointer(child: ExcludeFocus(child: shown));
                   },
                   child: KeyedSubtree(
                     key: ValueKey(tab?.id),
@@ -532,85 +548,95 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
     );
   }
 
-  Widget _list(List<UiSetting> rows, double px) => FocusTraversalGroup(
-    policy: OrderedTraversalPolicy(),
-    child: ListenableBuilder(
-      listenable: Listenable.merge([_scroll, _metrics]),
-      builder: (context, child) {
-        final p = _scroll.positions.lastOrNull;
-        final below = p != null && p.pixels < p.maxScrollExtent - 1;
-        final above = p != null && p.pixels > 1;
-        // The list fades out at its last visible rows while rows are
-        // hidden past them. It fades at its first rows while rows are
-        // hidden above.
-        return ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (r) => LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: const [
-              Color(0x00FFFFFF),
-              Color(0xFFFFFFFF),
-              Color(0xFFFFFFFF),
-              Color(0x00FFFFFF),
-            ],
-            stops: [0, above ? 0.08 : 0, below ? 0.88 : 1, 1],
-          ).createShader(r),
-          child: child,
-        );
-      },
-      child: NotificationListener<ScrollMetricsNotification>(
-        onNotification: (_) {
-          _metrics.value++;
-          return false;
+  Widget _list(List<UiSetting> rows, double px) {
+    // A tab's list keeps its own controller while it fades out beside the
+    // next tab's.
+    final scroll = _scroll;
+    return FocusTraversalGroup(
+      policy: OrderedTraversalPolicy(),
+      child: ListenableBuilder(
+        listenable: Listenable.merge([scroll, _metrics]),
+        builder: (context, child) {
+          final p = scroll.positions.lastOrNull;
+          final sized = p != null && p.hasContentDimensions;
+          final below = sized && p.pixels < p.maxScrollExtent - 1;
+          final above = sized && p.pixels > 1;
+          // The list fades out at its last visible rows while rows are
+          // hidden past them. It fades at its first rows while rows are
+          // hidden above.
+          return ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (r) => LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: const [
+                Color(0x00FFFFFF),
+                Color(0xFFFFFFFF),
+                Color(0xFFFFFFFF),
+                Color(0x00FFFFFF),
+              ],
+              stops: [0, above ? 0.08 : 0, below ? 0.88 : 1, 1],
+            ).createShader(r),
+            child: child,
+          );
         },
-        child: SingleChildScrollView(
-          controller: _scroll,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final (i, r) in rows.indexed)
-                Padding(
-                  padding: EdgeInsets.only(
-                    bottom:
-                        (UiSettingsLayout.rowPitch -
-                            UiSettingsLayout.rowHeight) *
+        child: NotificationListener<ScrollMetricsNotification>(
+          onNotification: (_) {
+            _metrics.value++;
+            return false;
+          },
+          child: SingleChildScrollView(
+            controller: scroll,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (i, r) in rows.indexed)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom:
+                          (UiSettingsLayout.rowPitch -
+                              UiSettingsLayout.rowHeight) *
+                          px,
+                    ),
+                    child: FocusTraversalOrder(
+                      order: NumericFocusOrder(i.toDouble()),
+                      child: _flashed(
+                        r.id == _flash,
                         px,
-                  ),
-                  child: FocusTraversalOrder(
-                    order: NumericFocusOrder(i.toDouble()),
-                    child: _flashed(
-                      r.id == _flash,
-                      px,
-                      UiSettingRow(
-                        r,
-                        external: widget.page.external,
-                        selected: widget.page.external && r.id == _focus,
-                        key: ValueKey('${_tab?.id}/${r.id}'),
-                        autofocus: r.id == _focus,
-                        focusNode: widget.page.external ? null : _node(r.id),
-                        link: _links.putIfAbsent(r.id, LayerLink.new),
-                        open: _open == r.id,
-                        onSelected: () {
-                          _reveal(i, px);
-                          if (_focus != r.id) setState(() => _focus = r.id);
-                        },
-                        onOpen: () => setState(() => _open = r.id),
-                        slot: _slots[r.id] ?? 0,
-                        capturing: _capture?.row == r.id ? _capture!.slot : -1,
-                        onSlot: (i) => setState(() => _slots[r.id] = i),
-                        onCapture: (i) => _startCapture(r.id, i),
-                        onReset: () => _reset(r.id),
+                        UiSettingRow(
+                          r,
+                          external: widget.page.external,
+                          selected: widget.page.external && r.id == _focus,
+                          key: ValueKey('${_tab?.id}/${r.id}'),
+                          autofocus: r.id == _focus,
+                          focusNode: widget.page.external ? null : _node(r.id),
+                          link: _links.putIfAbsent(r.id, LayerLink.new),
+                          open: _open == r.id,
+                          onSelected: () {
+                            // A row the pointer moved to is in view. A scroll
+                            // there would move the list under it.
+                            if (!UiControl.focusedByPointer) _reveal(i, px);
+                            if (_focus != r.id) setState(() => _focus = r.id);
+                          },
+                          onOpen: () => setState(() => _open = r.id),
+                          slot: _slots[r.id] ?? 0,
+                          capturing: _capture?.row == r.id
+                              ? _capture!.slot
+                              : -1,
+                          onSlot: (i) => setState(() => _slots[r.id] = i),
+                          onCapture: (i) => _startCapture(r.id, i),
+                          onReset: () => _reset(r.id),
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   /// [row] under a yellow light that fades while [on], the answer of a
   /// row whose binding another row's new input moved.
@@ -784,7 +810,9 @@ class _PanelText extends StatefulWidget {
 }
 
 class _PanelTextState extends State<_PanelText> {
-  final _scroll = ScrollController();
+  late final _scroll = UiScrollController(
+    step: () => 3 * 30 * UiScale.of(context),
+  );
 
   @override
   void dispose() {

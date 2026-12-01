@@ -23,6 +23,7 @@ export 'src/settings/settings_rows.dart';
 export 'src/settings/settings_screen.dart';
 export 'src/theme/ui_assets.dart';
 export 'src/theme/ui_focus.dart';
+export 'src/theme/ui_scroll.dart';
 export 'src/theme/ui_skin.dart';
 export 'src/theme/ui_sounds.dart';
 export 'src/theme/ui_text.dart';

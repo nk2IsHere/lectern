@@ -4,6 +4,7 @@
 // cursor selects the button under it.
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show PointerHoverEvent;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -245,6 +246,11 @@ class UiControl extends StatefulWidget {
   final bool autofocus, enabled;
   final UiSound pressSound;
 
+  /// True while [onSelected] runs for a focus that the pointer moved. A
+  /// list scrolls a control into view only for the keys and a pad.
+  static bool focusedByPointer = false;
+  static bool _byPointer = false;
+
   @override
   State<UiControl> createState() => _UiControlState();
 }
@@ -300,22 +306,30 @@ class _UiControlState extends State<UiControl> {
     if (widget.enabled) widget.onPressed?.call();
   }
 
+  /// Gives the control the focus when the pointer moves over it. A list
+  /// that scrolls under a still pointer moves no focus.
+  void _pointerMoved(PointerHoverEvent _) {
+    if (!widget.hoverFocus || !widget.enabled || _node.hasFocus) return;
+    UiControl._byPointer = true;
+    _node.requestFocus();
+    // The focus changes in the next focus update, after this event.
+    scheduleMicrotask(() => UiControl._byPointer = false);
+  }
+
   @override
   Widget build(BuildContext context) => FocusableActionDetector(
     focusNode: _node,
     autofocus: widget.autofocus && widget.enabled,
     mouseCursor: SystemMouseCursors.basic,
     onShowHoverHighlight: (h) {
-      if (!widget.hoverFocus) {
-        if (h != _hover) setState(() => _hover = h);
-        return;
-      }
-      if (h && widget.enabled && !_node.hasFocus) _node.requestFocus();
+      if (!widget.hoverFocus && h != _hover) setState(() => _hover = h);
     },
     onFocusChange: (f) {
       if (f && !_selected) {
         UiTheme.of(context).sounds.play(UiSound.select);
+        UiControl.focusedByPointer = UiControl._byPointer;
         widget.onSelected?.call();
+        UiControl.focusedByPointer = false;
       }
       setState(() => _selected = f);
     },
@@ -338,6 +352,7 @@ class _UiControlState extends State<UiControl> {
     // The pointer's own down shows the press at once, where a tap's down in
     // a scrolling list comes only with its up.
     child: Listener(
+      onPointerHover: _pointerMoved,
       onPointerDown: (_) => _setDown(widget.enabled),
       onPointerUp: (_) => _setDown(false),
       onPointerCancel: (_) => _setDown(false),
