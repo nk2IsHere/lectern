@@ -486,6 +486,7 @@ class UiCarouselState extends State<UiCarousel> {
           child: _Card(
             key: ValueKey('${page.id}/${c.id}'),
             card: c,
+            current: i == index,
             node: _card(i),
             autofocus: i == index,
             onSelected: () => select(i),
@@ -526,12 +527,16 @@ class UiCarouselState extends State<UiCarousel> {
   }
 }
 
-/// A card with its picture in the colour holder's frame, white while selected,
-/// its season's tag and its label under it, dim while not selected.
+/// A card with its picture in the colour holder's frame, its season's tag
+/// and its label under it. The [current] card, the selection, has a white
+/// frame and a bright label whether or not it has the focus; the card under
+/// the mouse has the menus' focus look in its place, its label bright too,
+/// and the current card keeps its own look while the mouse is on another.
 class _Card extends StatelessWidget {
   const _Card({
     super.key,
     required this.card,
+    required this.current,
     required this.node,
     required this.autofocus,
     required this.onSelected,
@@ -540,6 +545,7 @@ class _Card extends StatelessWidget {
   });
 
   final UiCarouselCard card;
+  final bool current;
   final FocusNode node;
   final bool autofocus;
   final VoidCallback onSelected, onPressed;
@@ -556,7 +562,7 @@ class _Card extends StatelessWidget {
       onSelected: onSelected,
       onAdjust: onAdjust,
       onPressed: onPressed,
-      builder: (context, selected) {
+      builder: (context, _) {
         final hovered = UiHover.of(context);
         return Stack(
           clipBehavior: Clip.none,
@@ -579,16 +585,13 @@ class _Card extends StatelessWidget {
                       Rect.fromLTRB(0, 0, 1, 1),
                       border: EdgeInsets.all(4),
                     ),
-                    tint: selected
+                    tint: current && !hovered
                         ? const Color(0xFFFFFFFF)
                         : const Color(0xFF000000),
                   ),
-                  // A card under the mouse that is not selected has the menus'
-                  // focus look, which a click turns into the selection.
-                  UiFocusFrame(
-                    on: hovered && !selected,
-                    child: const SizedBox.expand(),
-                  ),
+                  // The card under the mouse has the menus' focus look,
+                  // which a click turns into the selection.
+                  UiFocusFrame(on: hovered, child: const SizedBox.expand()),
                 ],
               ),
             ),
@@ -606,7 +609,7 @@ class _Card extends StatelessWidget {
                 child: UiText(
                   card.label,
                   style: _Styles.label.copyWith(
-                    color: selected
+                    color: current
                         ? const Color(0xFFFFFFFF)
                         : hovered
                         ? const Color.fromRGBO(255, 255, 255, 0.85)

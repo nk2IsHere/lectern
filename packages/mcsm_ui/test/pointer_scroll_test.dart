@@ -120,7 +120,45 @@ void main() {
           .contains(_card(tester, 'Episode 2')),
       isTrue,
     );
+    // The selected Episode 3 keeps its white frame and bright label beside
+    // the hover's focus look.
+    final white = tester
+        .widgetList<UiSliceBox>(find.byType(UiSliceBox))
+        .where((b) => b.tint == const Color(0xFFFFFFFF))
+        .toList();
+    expect(white, hasLength(1));
+    expect(
+      tester
+          .getRect(find.byWidget(white.single))
+          .contains(_card(tester, 'Episode 3')),
+      isTrue,
+    );
+    Color labelColor(String t) => tester.widget<UiText>(_label(t)).style.color;
+    expect(labelColor('Episode 3'), const Color(0xFFFFFFFF));
+    expect(labelColor('Episode 2').a, greaterThan(0.8));
+    expect(labelColor('Episode 1').a, lessThan(0.5));
     await shootAgain(tester, 'strip_hover');
+    // On the selected card the pointer shows the hover's look alone.
+    await mouse.moveTo(_card(tester, 'Episode 3'));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      tester
+          .widgetList<UiSliceBox>(find.byType(UiSliceBox))
+          .where((b) => b.tint == const Color(0xFFFFFFFF)),
+      isEmpty,
+    );
+    final onSelected = tester
+        .widgetList<UiFocusFrame>(find.byType(UiFocusFrame))
+        .where((f) => f.on)
+        .single;
+    expect(
+      tester
+          .getRect(find.byWidget(onSelected))
+          .contains(_card(tester, 'Episode 3')),
+      isTrue,
+    );
+    await mouse.moveTo(_card(tester, 'Episode 2'));
+    await tester.pump(const Duration(milliseconds: 100));
     await mouse.down(_card(tester, 'Episode 2'));
     await tester.pump(const Duration(milliseconds: 50));
     await mouse.up();
