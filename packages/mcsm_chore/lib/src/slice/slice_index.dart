@@ -83,7 +83,9 @@ class SliceIndex {
       for (final sc in (m['scenes'] as List? ?? const []).cast<Map>())
         SliceScene(
           sc['name'] as String,
-          sc['kind'] as String?,
+          _artScenes.contains(lowerName(sc['name'] as String))
+              ? '3d'
+              : sc['kind'] as String?,
           sc['fscene'] as String?,
           (sc['renderPriority'] as num?)?.toInt(),
         ),
@@ -227,6 +229,16 @@ class SliceIndex {
   /// The main scene and the added ones, with their `Scene Render Priority`
   /// (null when unset): the manifest's `scenes`.
   late final List<(String, int?)> scenes;
+
+  /// `MCSM_ART_SCENES=<scene>[,<scene>…]`: UI scenes read as 3D scenes, so
+  /// a run shows one with its own camera when the game makes it the first
+  /// drawn (offline renders of menu art from S1's `ui_diorama`). Never set
+  /// in play.
+  static final _artScenes = {
+    for (final n
+        in (Platform.environment['MCSM_ART_SCENES'] ?? '').split(','))
+      if (n.trim().isNotEmpty) lowerName(n.trim()),
+  };
 
   /// The manifest's scenes with their kind (`3d`, `ui`, `logic`; null in
   /// older slices) and `.fscene`.
