@@ -102,36 +102,52 @@ below.
 
 ## Work off the UI isolate
 
-Two ways exist to take the files' parsing off the UI isolate and out of the isolate group's collections.
+The parsing of render files (GLB meshes, KTX2 textures, shader shards) and of the sim's chores and clips moves to a
+separate Dart isolate group (the owner, 2026-12-01). The group has its own heap and its own collections, so its
+scavenges do not stop the UI, the build isolate or the sim, and the parsers stay the same Dart code.
+`Isolate.run` shares the UI's isolate group, and a young collection stops every isolate of a group.
 
-- A separate isolate group. Its own heap and collections would not stop the UI. Flutter's AOT runtime has no
-  `Isolate.spawnUri`, so it needs an engine patch that loads a second AOT snapshot and runs its own Dart entry
-  point, with its results crossing as transferable data or native memory. The work in it stays Dart: GLB and KTX2
-  parsing as today, the sim's chore and clip parsing too.
-- Native code. The GLB, KTX2 and shard reads and decodes are general formats with established Rust crates (`gltf`,
-  `ktx2`), and the rules ask for new native code in Rust through `prismarine_cargo`. A native worker pool reads the
-  file, lays out the vertex, index and texel bytes as the runner uploads them and returns a native block that the
-  UI wraps without a copy for its `DeviceBuffer` or texture upload. No Dart object is made per file.
-
-Recommendation: native code, in a prismarine package (`prismarine_assets`). It needs no engine change beyond the
-upload from a native block, it allocates nothing on the Dart heap and it runs on every platform the player builds for.
-The isolate group stays an option for the sim's chore and clip parsing, which build Dart objects that native code
-cannot make. For those the first step is the schedule: parses that start ahead of their time, outside holds and
-outside crowd shots, and no new preload job starting in a hold unless the hold waits for it. A flat cooked form of
-clips with fewer objects is a later step, taken only if their scavenges still show in holds.
+- Flutter's AOT runtime makes a new isolate group for `Isolate.spawnUri` with a `file:` URI. The group comes from the
+  app's own AOT snapshot, and the VM runs the root library's `main` with the spawn's message. The URI only has to
+  start with `file:`. No engine patch is needed. prismarine's `tools/gpu_smoke` checks it (`lib/worker_group.dart`).
+  On the RTX under Vulkan the UI's 1 ms timer kept a worst gap of 2.5–2.7 ms while the worker group made and kept
+  half a million small maps for 3 s (idle 2.5–3.0 ms), against p99 10.9 ms and a worst gap of 15.7–17.4 ms with the
+  same job under `Isolate.run`. The group started in 13 ms, and 64 MB came back as `TransferableTypedData`.
+- A worker group starts from `main`: the player's `main(args, [message])` runs the worker when the message starts
+  with the worker mark, and the UI side spawns it once per process. The group shares the read-only snapshot pages
+  with the UI's group. It deserializes its own copy of the program objects, a few to tens of MB of old space.
+- Only core types cross between groups: numbers, strings, lists, maps, typed data, `SendPort` and
+  `TransferableTypedData`. App classes do not. Render data comes back as `TransferableTypedData` or as native memory
+  by address, laid out as the runner uploads it. The sim's parsed chores and clips are Dart objects and cannot cross
+  as they are: they come back in a flat byte form that the sim reads in place or turns into its objects in
+  bounded steps.
+- The worker group's heap sizes are the process's flags. A size per group needs a small Dart patch, made only if a
+  measurement shows the need.
+- An engine export that starts a group at a named `@pragma('vm:entry-point')` function is the cleaner form for later.
+  It needs an engine release, and nothing above depends on it.
 
 The upload itself stays on the engine's thread. A mesh's upload is ~0.2 ms of the 0.5 ms it costs today.
 
+## File access
+
+The streaming reads go through one reader: a path in the game folder gives bytes or a byte range of a file. No
+consumer calls `File` for a scheduled file. The reader resolves the path across the overlays as `sliceFile` does.
+
+An overlay packed into one archive ([goals](../../memory/goals.md) "Overlays packed into archives") slots in behind
+the same reader. The archive's central directory maps each path to its offset and size. Meshes, textures and
+shards are stored uncompressed, so a read is a range of the archive file, and the archive can be memory-mapped.
+The schedule's file indices then map to archive offsets, and the worker group reads them directly.
+
 ## Collections
 
-- The compaction at the switch's hold slides the whole live heap (1.0–2.4 GB). It moves to the time before the
-  switch as a bounded incremental compaction: the incremental compactor's evacuation, started with the premark at
-  the schedule's switch time minus a margin, with a budget of bytes moved per idle point and a higher live-fraction
-  threshold (the change to dart/0003 in [engine](../../areas/engine.md) "Open items").
-  Until that patch is in a release, the hold compacts only when `MemoryRoom` reports the machine short of memory; on a
-  machine with room the hold compacts nothing.
-- The preload jobs' garbage comes down with native parsing of render files and with the schedule's pacing of the
-  sim's parses. Each step reports the scavenges inside the holds.
+- The compaction at the switch's hold slid the whole live heap (1.0–2.4 GB). The engine's rounds of incremental
+  compaction replace it: on an engine with the evacuation call the old space is compacted in rounds at the idle
+  points (`--gc-rounds`, [perf](../../areas/perf.md) "GC pacing"), and the hold compacts nothing. What the step
+  still needs is the check: the compaction inside the holds on both machines, and the rounds' frame cost while a
+  scene is made ready ahead. The hold compacts on its own again only when `MemoryRoom` reports the machine short of
+  memory and the rounds cannot keep up.
+- The preload jobs' garbage leaves the UI's isolate group with the worker group and comes down with the schedule's
+  pacing of the sim's parses. Each step reports the scavenges inside the holds.
 
 ## Memory budget
 
@@ -166,32 +182,32 @@ Both give their schedule before the game boots.
 Each step lands on its own with the gate, plans and fingerprints byte-identical, and measures with
 `tool/holdsplit.py` over the replays of [perf](../../areas/perf.md) "S2 switch holds by stage" (Ep201 0–475 s, Ep202
 620–700 and 1,690–1,760 s, Ep205 570–700 and 940–1,000 s, the Ep202 and Ep205 continues) on both machines.
+The steps that need no worker group go first.
 
 1. The schedule file and the scheduler, with no consumer. Check: for every switch and cut of the replays, the share
    of the meshes and textures of its first plan that the schedule listed before it, and the seconds ahead.
    The work goes on only if the schedule covers most of them; otherwise the listing stays the source.
-2. Vulkan pipeline states ahead (`RenderPipeline.prewarm`). Check: the first record at the tower, the tower prison and
-   the continues on the RTX under 50 ms, against 0.4–1.2 s.
-3. Render data and listing from the schedule. Check: no mesh, texture or shard loads in any in-episode hold or at
+2. Render data and listing from the schedule. Check: no mesh, texture or shard loads in any in-episode hold or at
    the key art; the listing in the hold under 50 ms; the footprint's median and peak over the Ep205 route on the Mac
    against today's.
-4. The adaptive compaction now, the incremental compaction once its engine patch is released. Check: the compaction
-   in the holds 0 on the RTX; on the Mac the footprint over the Ep205 route within 0.3 GB of today's.
-5. Native parsing of GLB, KTX2 and shards. Check: the UI's making ready per mesh and per texture, the scavenges in
-   the holds, the frame gaps while a scene is made ready ahead.
-6. The first plan's frame memory ahead. Check: the first plan under twice a steady plan in every switch.
-7. Chores and clips from the dialog packages, with parses paced by the schedule. Check: the open's lazy loads 0; the
-   worker job time inside holds.
-8. Continue and restore schedules. Check: the continue's and the restore's holds against the targets.
+3. Vulkan pipeline states ahead (`RenderPipeline.prewarm`). Check: the first record at the tower, the tower prison and
+   the continues on the RTX under 50 ms, against 0.4–1.2 s.
+4. Continue and restore schedules. Check: the continue's and the restore's holds against the targets.
+5. The adaptive compaction. The engine's rounds of incremental compaction are released; the hold compacts only when
+   `MemoryRoom` reports the machine short of memory. Check: the compaction in the holds 0 on the RTX; on the Mac the
+   footprint over the Ep205 route within 0.3 GB of today's.
+6. The worker group, with the parsing of GLB, KTX2 and shards on it. Check: the UI's making ready per mesh and per
+   texture, the scavenges in the holds, the frame gaps while a scene is made ready ahead.
+7. The first plan's frame memory ahead. Check: the first plan under twice a steady plan in every switch.
+8. Chores and clips from the dialog packages, parsed on the worker group and paced by the schedule. Check: the open's
+   lazy loads 0; the worker job time inside holds.
 
-## Open questions for the owner
+## The owner's decisions
 
-- Continue, restore and the episode's start keep the loading screen with the targets above (1–2 s), and only
-  in-episode switches and the end of an episode aim at no visible hold. Recommendation: yes. The work ahead of a continue
-  starts only when the menu knows the save. A save loaded at once has no time ahead.
-- On the 16 GB Mac, the work ahead may hold up to ~1 GB more footprint while `MemoryRoom` reports room, and
-  nothing more when it does not. Recommendation: yes. The switch holds today are 2.0–2.4 times longer in the owner's
-  sessions than in fresh replays, from paging of the footprint and not from the loads.
-- Until the incremental compaction is released, the hold compacts only on a machine short of memory. On the Mac
-  that keeps 0.4–0.6 s in most switches. Recommendation: accept it for now and release the engine patch with
-  step 4.
+- Continue, restore and the episode's start keep S2's loading screen with the targets above (1–2 s). Only in-episode
+  switches and the end of an episode aim at no visible hold. The work ahead of a continue starts only when the menu
+  knows the save. A save loaded at once has no time ahead.
+- The work ahead may hold up to ~1 GB more footprint while `MemoryRoom` reports room: 60 s ahead with room, 15 s when
+  short, none at critical.
+- The engine's rounds of incremental compaction replace the hold's compaction.
+- The parsing off the UI isolate runs in a separate Dart isolate group, not in native code (2026-12-01).
