@@ -135,6 +135,44 @@ final class SliceOverlays {
     }
   }
 
+  // alloc-cold: once, when the About page reads the game folder.
+  /// The overlays of the game folder [game] as the About page lists them:
+  /// each one's name, whether a pointer names it (a mod of the repository),
+  /// the commit of its last provenance step (an episode's) and the first
+  /// line of its `metadata.yml`'s description, by name.
+  static List<({String name, bool mod, String? at, String note})> listed(
+    String game,
+  ) {
+    if (!Directory(game).existsSync()) return const [];
+    final out = [
+      for (final (name, dir) in _candidates(game))
+        if (File('$dir/$metadataFile').existsSync())
+          _listed(name, dir, mod: !dir.startsWith('$game/')),
+    ];
+    return out..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  static ({String name, bool mod, String? at, String note}) _listed(
+    String name,
+    String dir, {
+    required bool mod,
+  }) {
+    final f = File('$dir/$metadataFile');
+    final steps = _yaml(f.path)?['provenance'];
+    final at = steps is List && steps.isNotEmpty && steps.last is Map
+        ? '${(steps.last as Map)['at'] ?? ''}'
+        : null;
+    // The description's first sentence, over the comment lines it takes,
+    // without the name it starts with.
+    final text = [
+      for (final l in f.readAsLinesSync().takeWhile((l) => l.startsWith('#')))
+        l.substring(1).trim(),
+    ].join(' ').replaceFirst(RegExp(r'^[\w-]+:\s*'), '');
+    final end = text.indexOf('. ');
+    final note = end < 0 ? text : text.substring(0, end + 1);
+    return (name: name, mod: mod, at: at == '' ? null : at, note: note);
+  }
+
   /// The folder that the pointer file [pointer] (`<name>.yml` in the game
   /// folder) names with `path:`, relative to [repo] or absolute. Null when
   /// the pointer says `enabled: false`, names none or names a missing one.

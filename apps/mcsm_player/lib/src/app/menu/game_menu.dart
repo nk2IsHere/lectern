@@ -5,11 +5,13 @@
 // art as a picture. The texts are the seasons' own (menu_service.dart).
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_audio/mcsm_audio.dart' show PlayerVolume;
+import 'package:mcsm_paths/mcsm_paths.dart' show SliceOverlays, gameDir;
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
 
@@ -184,6 +186,9 @@ class GameMenuState extends State<GameMenu> {
   /// The licences of the player's code, once read.
   List<MenuLicence> licences = const [];
 
+  /// The game folder's overlays as the About page lists them, once read.
+  List<({String name, bool mod, String? at, String note})> overlays = const [];
+
   /// The Save Files page's tab shown, a season's.
   int savesTab = 0;
 
@@ -217,6 +222,11 @@ class GameMenuState extends State<GameMenu> {
     unawaited(
       readLicences().then((l) {
         if (mounted) setState(() => licences = l);
+      }),
+    );
+    unawaited(
+      Isolate.run(() => SliceOverlays.listed(gameDir())).then((o) {
+        if (mounted) setState(() => overlays = o);
       }),
     );
     // The first start opens the brightness calibration over the main page;

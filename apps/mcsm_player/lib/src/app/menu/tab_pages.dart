@@ -4,6 +4,8 @@
 // tab bar, list and panel.
 import 'package:mcsm_game/mcsm_game.dart' show aboutText;
 import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:prismarine_scene/prismarine_scene.dart'
+    show prismarineEngineRelease;
 
 import '../launch/args.dart' show InputKind;
 import 'choice_record.dart';
@@ -136,26 +138,18 @@ List<UiSetting> _markRows(GameMenuState m, int season, List<MenuMark> marks) {
   return rows;
 }
 
-/// Credits and Licences: S2's About page (a row per line of its text, a
-/// label and its value where the line has one), a tab per season with the
+/// Credits and Licences: the About page ([aboutRows]), a tab per season with the
 /// roll of its episodes' credits, the last episode's first, and a tab of
 /// the licences of the code the player is built from, a row per package.
 UiSettingsPage creditsPage(GameMenuState m) {
   final about = aboutText(m.text('about_text', ''));
   final tabs = <UiSettingsTab>[
     if (about.isNotEmpty)
-      UiSettingsTab('about', m.text('header_about', 'About'), [
-        for (final (i, line) in about.split('\n').indexed)
-          if (line.trim().isNotEmpty)
-            switch (line.indexOf(': ')) {
-              final at when at > 0 => UiSettingInfo(
-                'about$i',
-                line.substring(0, at),
-                value: line.substring(at + 2),
-              ),
-              _ => UiSettingInfo('about$i', line),
-            },
-      ]),
+      UiSettingsTab(
+        'about',
+        m.text('header_about', 'About'),
+        aboutRows(m, about),
+      ),
     for (final season in m.seasons.keys.toList()..sort())
       if (m.credits(season) case final c when c.isNotEmpty)
         UiSettingsTab(
@@ -235,4 +229,52 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
     [UiSettingsTab('more', m.text('legend_moreOptions', 'More Options'), rows)],
     parents: [m.text('label_episodes', 'Episodes')],
   );
+}
+
+/// The About page: S2's `about_text` a row a line (a label and its value
+/// where the line has one, each copyright apart), then prismarine's engine
+/// release and the game folder's overlays: the seasons, the episodes with
+/// the commit each is current at, and the mods the folder points to.
+List<UiSetting> aboutRows(GameMenuState m, String about) {
+  final lines = [
+    for (final l in about.split('\n'))
+      ...l.split(RegExp(r'(?<=\.) (?=©)')).where((s) => s.trim().isNotEmpty),
+  ];
+  int rank(({String name, bool mod, String? at, String note}) o) =>
+      o.mod ? 2 : (o.at == null ? 0 : 1);
+  final overlays = [...m.overlays]
+    ..sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : 0);
+  return [
+    for (final (i, line) in lines.indexed)
+      switch (line.indexOf(': ')) {
+        final at when at > 0 => UiSettingInfo(
+          'about$i',
+          line.substring(0, at),
+          value: line.substring(at + 2),
+        ),
+        _ => UiSettingInfo('about$i', line),
+      },
+    const UiSettingHeading('aboutEngine', 'prismarine'),
+    UiSettingInfo(
+      'aboutRelease',
+      'Engine Release',
+      value: prismarineEngineRelease.substring(
+        prismarineEngineRelease.lastIndexOf('-') + 1,
+      ),
+      description:
+          'The patched Flutter engine the player runs on, '
+          '$prismarineEngineRelease.',
+    ),
+    if (overlays.isNotEmpty)
+      const UiSettingHeading('aboutOverlays', 'Overlays'),
+    for (final o in overlays)
+      UiSettingInfo(
+        'overlay:${o.name}',
+        o.name,
+        value: o.mod ? 'Mod' : (o.at ?? 'Season'),
+        description: o.note.isEmpty
+            ? ''
+            : o.note[0].toUpperCase() + o.note.substring(1),
+      ),
+  ];
 }
