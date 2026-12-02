@@ -18,6 +18,10 @@ extension _PlayerInput on _PlayerAppState {
     final k = debugKeyOf(e.logicalKey);
     if (k == null) return false;
     if (e is! KeyDownEvent) return true;
+    if (!widget.session.developerKeys &&
+        (k == DebugKey.panel || k == DebugKey.review)) {
+      return true;
+    }
     switch (k) {
       case DebugKey.panel:
         _panelSet(() => _panel = !_panel);

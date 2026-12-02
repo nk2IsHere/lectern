@@ -659,7 +659,7 @@ class _PlayerAppState extends State<PlayerApp>
     if (_reviewing) return KeyEventResult.handled;
     final sim = widget.session.sim;
     if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.f3) {
-      setState(() => _showLog = !_showLog);
+      if (widget.session.developerKeys) setState(() => _showLog = !_showLog);
       return KeyEventResult.handled;
     }
     // P, [ and 1–8 are the player's (no S1 input map binds them). Speed keys

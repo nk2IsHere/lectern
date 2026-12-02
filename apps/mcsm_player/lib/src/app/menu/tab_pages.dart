@@ -7,6 +7,7 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_scene/prismarine_scene.dart'
     show prismarineEngineRelease;
 
+import '../developer_options.dart';
 import '../launch/args.dart' show InputKind;
 import 'choice_record.dart';
 import 'debug_scenes.dart';
@@ -269,7 +270,8 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
     p.header,
     [
       UiSettingsTab('more', m.text('legend_moreOptions', 'More Options'), rows),
-      if (entry != null) debugScenesTab(m, entry),
+      if (entry != null && developerOptionsOn(m.widget.options.renderPrefs))
+        debugScenesTab(m, entry),
     ],
     parents: [m.text('label_episodes', 'Episodes')],
     focus: m.focusOf[p.id],

@@ -9,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/brightness.dart';
+import 'package:mcsm_player/src/app/developer_options.dart';
 import 'package:mcsm_player/src/app/launch/args.dart' show InputDevice;
 import 'package:mcsm_player/src/app/menu/game_catalog.dart';
 import 'package:mcsm_player/src/app/menu/game_menu.dart';
@@ -18,7 +19,8 @@ import 'package:mcsm_player/src/app/menu/settings_tabs.dart';
 import 'package:mcsm_player/src/app/platform/bindings.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
-/// The Debug tab of an episode's More Options over the game folder.
+/// The Debug tab of an episode's More Options over the game folder, with
+/// the developer option on.
 void main() {
   final catalog = readCatalog();
   final ready =
@@ -54,7 +56,7 @@ void main() {
               options: PlayerOptions(
                 inputDevice: InputDevice.auto,
                 pads: const [],
-                renderPrefs: const {brightnessKey: '100'},
+                renderPrefs: const {brightnessKey: '100', developerKey: '1'},
                 onInputDevice: (_) {},
                 onRenderPref: (_, _) {},
                 bindings: InputBindings.defaults(),

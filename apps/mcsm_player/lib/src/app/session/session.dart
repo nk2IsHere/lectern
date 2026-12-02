@@ -24,6 +24,7 @@ import '../../sim/isolate_sim.dart';
 import '../../sim/sim_client.dart';
 import '../../sim/sim_host.dart';
 import '../debug/fast_forward.dart';
+import '../developer_options.dart';
 import '../launch/args.dart';
 import '../launch/season_store.dart' show sliceSeasonName;
 import 'build_isolate.dart';
@@ -252,6 +253,11 @@ class Session {
   /// The player's own render options of the run, its brightness among
   /// them.
   Map<String, String> get renderPrefs => _args.renderPrefs;
+
+  /// Whether F1, F3 and F7 act: in a run the main menu started, while the
+  /// player's developer option is on; always in a developer's run.
+  bool get developerKeys =>
+      !_args.menu || developerOptionsOn(_args.renderPrefs);
 
   /// A graphics option's value for the F1 panel ("Render - …"): the run's
   /// own choice, else the player's in the game's prefs; null: its default.

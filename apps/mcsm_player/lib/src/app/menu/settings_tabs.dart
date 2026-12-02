@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../brightness.dart';
+import '../developer_options.dart';
 import '../launch/args.dart' show InputKind;
 import '../platform/bindings.dart';
 import 'game_menu.dart';
@@ -175,6 +176,18 @@ UiSettingsTab _gameplay(GameMenuState m) =>
         index: m.pref('Enable Reticle Hint Dots') == false ? 1 : 0,
         onChanged: (i) => m.setPref('Enable Reticle Hint Dots', i == 0),
         description: m.text('tooltip_displayStyle', ''),
+      ),
+      UiSettingChoice(
+        'developer',
+        'Enable Developer Options',
+        values: const ['Off', 'On'],
+        index: developerOptionsOn(m.widget.options.renderPrefs) ? 1 : 0,
+        onChanged: (i) =>
+            m.widget.options.onRenderPref(developerKey, i == 1 ? '1' : null),
+        description:
+            'Shows the Debug tab of an episode\'s More Options and lets F1, '
+            'F3 and F7 open the panel, the log and the review in play. '
+            'Default off.',
       ),
     ]);
 
