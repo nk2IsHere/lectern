@@ -1,5 +1,5 @@
-// The inputs of a menu page shown beside what they do: the keys or a pad's
-// buttons beside the tab bar's arrows, and a line of the page's inputs at
+// The inputs of a menu page shown beside what they do. The keys or a pad's
+// buttons are beside the tab bar's arrows. A line of the page's inputs is at
 // the bottom right.
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
@@ -14,8 +14,8 @@ import 'settings_data.dart';
 /// A glyph's height in reference pixels.
 const _glyph = 38.0;
 
-/// [input] at the hints' size: a key as a key cap, a pad's button as S2's
-/// legend picture.
+/// [input] at the hints' size. A key draws as a key cap and a pad's button
+/// as S2's legend picture.
 class UiHintGlyph extends StatelessWidget {
   const UiHintGlyph(this.input, {super.key});
 
@@ -27,7 +27,7 @@ class UiHintGlyph extends StatelessWidget {
       : UiInputGlyph(input, height: _glyph);
 }
 
-/// One entry of a hint line: the inputs and what they do.
+/// One entry of a hint line with the inputs and what they do.
 @immutable
 class UiHint {
   const UiHint(this.label, this.inputs);
@@ -38,10 +38,10 @@ class UiHint {
 
 UiInput _key(LogicalKeyboardKey k) => UiInput.key(k.keyId);
 
-/// The hints of a settings page for its focused [row]: what a press, the
-/// left and right keys and the row's second action do, the way back and,
-/// with more than one tab, the tab keys. [pad] gives a pad's buttons in
-/// place of the keys.
+/// The hints of a settings page for its focused [row]. They give what a
+/// press, the left and right keys and the row's second action do, the way
+/// back and the tab keys with more than one tab. [pad] gives a pad's buttons
+/// in place of the keys.
 List<UiHint> uiSettingsHints(
   UiSetting? row, {
   required bool pad,
@@ -90,9 +90,9 @@ List<UiHint> uiSettingsHints(
   ];
 }
 
-/// The hints of a list page or the episode select: a press selects, the
-/// left and right keys move along the [cards] and, but on the [main] page,
-/// the way back.
+/// The hints of a list page or the episode select. A press selects, the
+/// left and right keys move along the [cards] and every page but the [main]
+/// one has the way back.
 List<UiHint> uiListHints({
   required bool pad,
   bool main = false,

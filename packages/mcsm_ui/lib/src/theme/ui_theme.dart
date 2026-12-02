@@ -176,8 +176,8 @@ abstract final class UiShade {
   ];
 
   /// The colours of a shade that darkens the backdrop under a menu's
-  /// texts: lighter than [colors] of [dark], at [dimPeak] of its alpha, held
-  /// over a fifth of [hold] and fading along a long tail. Pair them with
+  /// texts. It is lighter than [colors] of [dark], at [dimPeak] of its alpha,
+  /// held over a fifth of [hold] and fading along a long tail. Pair them with
   /// [dimStops] of the same [hold].
   static List<Color> dim(Color dark, {double hold = 0}) => [
     if (hold > 0) dark.withValues(alpha: dark.a * dimPeak),

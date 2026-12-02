@@ -1,7 +1,7 @@
 part of 'realtime_mode.dart';
 
-// The developer page that the pause menu's Developer entry opens: the F1
-// panel's tools that fit a paused game, in the menus' look, over the
+// The developer page that the pause menu's Developer entry opens. It holds
+// the F1 panel's tools that fit a paused game in the menus' look over the
 // dimmed game. The keys, a pad and the mouse move its focus.
 
 /// The developer page's state.
@@ -18,7 +18,7 @@ final class _DeveloperMenu {
   /// The pad's buttons of the last read, for the entry's presses.
   bool down = false, up = false, press = false;
 
-  /// The pad as it is, and as the game received it last.
+  /// The pad as it is and as the game received it last.
   PadState base = PadState.idle, posted = PadState.idle;
 }
 
@@ -40,8 +40,8 @@ extension _DeveloperPage on _PlayerAppState {
     _gameFocus.requestFocus();
   }
 
-  /// Answers an event of the Developer entry. Returns true: the event is
-  /// the player's.
+  /// Answers an event of the Developer entry, which the game never
+  /// receives. Returns true.
   bool _developerEvent(String action) {
     switch (action) {
       case 'focus':
@@ -54,8 +54,8 @@ extension _DeveloperPage on _PlayerAppState {
     return true;
   }
 
-  /// The UI's own key of [key]: Q and E switch tabs, and with the Developer
-  /// entry shown the game's up, down and confirm keys go to it first.
+  /// The UI's own key of [key]. Q and E switch tabs. With the Developer entry
+  /// shown the game's up, down and confirm keys go to it first.
   UiKey? _uiKeyOf(LogicalKeyboardKey key) {
     if (key == LogicalKeyboardKey.keyQ) return UiKey.tabLeft;
     if (key == LogicalKeyboardKey.keyE) return UiKey.tabRight;
@@ -70,8 +70,8 @@ extension _DeveloperPage on _PlayerAppState {
   }
 
   /// The pad of the frame for the Developer entry and its page. Returns the
-  /// state that the game receives: idle while the page shows, and without
-  /// the buttons that the entry took.
+  /// state that the game receives. It is idle while the page shows and
+  /// lacks the buttons that the entry took.
   PadState _developerPad(PadReading r, PadState p) {
     final (_, y) = r.leftStick;
     final up = r.pressed(PadButton.dpadUp),
@@ -196,7 +196,7 @@ extension _DeveloperPage on _PlayerAppState {
         value: d.paused,
         onChanged: _setPaused,
         description:
-            'Stops the game\'s time once the menu closes, and lets it run '
+            'Stops the game\'s time once the menu closes and lets it run '
             'again.',
       ),
       UiSettingButton(
@@ -225,8 +225,8 @@ extension _DeveloperPage on _PlayerAppState {
         value: s.autopilotLive,
         onChanged: (on) => _panelSet(() => s.autopilotLive = on),
         description:
-            'Plays the quick time events and struggles, to be watched, and '
-            'goes on through an episode\'s end.',
+            'Plays the quick time events and struggles for you to watch. It '
+            'also goes on through an episode\'s end.',
       ),
       UiSettingCheck(
         'god',
@@ -234,7 +234,7 @@ extension _DeveloperPage on _PlayerAppState {
         value: s.godMode,
         onChanged: (on) => _panelSet(() {
           s.godMode = on;
-          // A failed QTE kills too: the autopilot takes them.
+          // A failed QTE kills too. The autopilot plays them.
           if (on) s.autopilotLive = true;
         }),
         description:

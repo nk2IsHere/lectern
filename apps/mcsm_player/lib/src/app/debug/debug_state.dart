@@ -9,8 +9,8 @@ import 'package:prismarine_debug/prismarine_debug.dart';
 import '../platform/bindings.dart' show InputBindings;
 
 /// The speed that a digit key sets while the F1 panel is open, 1× to 8×,
-/// or null. The digits act only while the panel is open, so a finger
-/// slipping from W, A, S or D onto a digit cannot change the speed in play.
+/// or null. The digits act only while the panel is open. A finger slipping
+/// from W, A, S or D onto a digit cannot change the speed in play then.
 /// With the panel closed the digits go to the game, which binds none.
 double? speedKeyOf(LogicalKeyboardKey key, {bool panelOpen = true}) {
   const digits = [

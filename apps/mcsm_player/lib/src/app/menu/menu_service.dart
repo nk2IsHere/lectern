@@ -134,7 +134,7 @@ final class MenuSeasonData {
 }
 
 /// The prefs the settings show, as both seasons' Options menus name them
-/// [SRC Menu_Options.lua of both seasons], and the player's own reticle
+/// [SRC Menu_Options.lua of both seasons] and the player's own reticle
 /// option.
 const prefKeys = [
   'Volume Master',

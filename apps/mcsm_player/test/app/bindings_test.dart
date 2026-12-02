@@ -73,7 +73,7 @@ void main() {
   test('a developer key swaps with a game action as the game\'s keys do, '
       'and gives itself up while the developer group is hidden', () {
     final b = InputBindings.defaults();
-    // F1 for the Pause Menu's second slot: the panel takes its empty slot.
+    // F1 for the Pause Menu's second slot leaves the panel without a key.
     final r = b.bindKey('menu', 1, _k(LogicalKeyboardKey.f1));
     expect(r.moved, 'panel');
     expect(b.developer['panel'], [null, null]);
@@ -82,7 +82,7 @@ void main() {
       b.gameInput(_k(LogicalKeyboardKey.f1)),
       _k(LogicalKeyboardKey.escape),
     );
-    // T for the review: Show Selectables takes F7.
+    // T for the review gives Show Selectables the review's F7.
     b.bindKey('review', 0, _k(LogicalKeyboardKey.keyT));
     expect(b.developerAction(LogicalKeyboardKey.keyT.keyId), 'review');
     expect(b.keys['selectables']!.first, _k(LogicalKeyboardKey.f7));

@@ -5,9 +5,9 @@ import 'dart:io';
 
 import 'package:mcsm_ui/mcsm_ui.dart' show UiKey;
 
-/// The keys of `MCSM_UI_KEYS`, `<seconds>:<key>` joined by commas, the key
-/// `Q` (the previous tab), `E` (the next tab), `U` (up), `D` (down) or `P`
-/// (press), such as `35:E,37.5:Q`.
+/// The keys of `MCSM_UI_KEYS` in the form `35:E,37.5:Q`, a time in seconds
+/// and a key joined by commas. The key is `Q` for the previous tab, `E` for
+/// the next tab, `U` for up, `D` for down or `P` for press.
 final class UiKeyScript {
   UiKeyScript(this._keys);
 

@@ -16,7 +16,7 @@ import 'settings_screen.dart' show UiSettingsLayout;
 /// The panel beside the list for the focused [setting]: its label, its
 /// example, its description and the reason a disabled row takes no
 /// change. A new setting's content fades in. The panel fades out for a
-/// setting that has nothing to show but its label, and the list keeps its
+/// setting that has nothing to show but its label. The list keeps its
 /// place.
 class UiSettingPanel extends StatelessWidget {
   const UiSettingPanel(

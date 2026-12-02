@@ -482,7 +482,7 @@ final class MenuLayout {
     );
   }
 
-  /// The Developer entry's answer to [key] on the pause menu: Down from the
+  /// The Developer entry's answer to [key] on the pause menu. Down from the
   /// game's last button gives it the focus, Up gives the focus back and
   /// press opens the page. Null leaves the key to the game.
   UiEvent? _developerKey(UiKey key) {

@@ -189,8 +189,8 @@ UiSettingsTab _gameplay(GameMenuState m) =>
         onChanged: (v) => m.setPref(keepVerbGapsPref, v ? 1 : 0),
         description:
             'Keeps the reticle\'s selection while it is between two stacked '
-            'verbs, where the game drops it, and a click there chooses the '
-            'nearer verb. Default off.',
+            'verbs, where the game drops it. A click there chooses the nearer '
+            'verb. Default off.',
       ),
       UiSettingCheck(
         'developer',
@@ -200,7 +200,7 @@ UiSettingsTab _gameplay(GameMenuState m) =>
             m.widget.options.onRenderPref(developerKey, v ? '1' : null),
         description:
             'Shows the Developer entry of the pause menu and the Debug tab '
-            'of an episode\'s More Options, and lets the debug keys act in '
+            'of an episode\'s More Options and lets the debug keys act in '
             'play (F1 the panel, F3 the log, F7 the review, F5, F6, F12, P '
             'and [). Default off.',
       ),
@@ -457,7 +457,7 @@ List<UiSetting> bindingRows(GameMenuState m) {
       onPressed: () => o.onBindings(InputBindings.defaults()),
       description:
           'Gives every action the game\'s own keys, mouse buttons and pad '
-          'buttons again, and every developer tool its own key.',
+          'buttons again and every developer tool its own key.',
       example: (_) => overview(keys, ''),
     ),
     const UiSettingHeading('keysHeading', 'Keyboard and Mouse'),

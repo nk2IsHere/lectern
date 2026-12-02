@@ -66,8 +66,8 @@ Offset? pointerByRects(Iterable<(Rect, Rect)> pairs, Offset p) {
 }
 
 /// A key of the UI's own that a screen in play may take before the game:
-/// the previous or next tab (Q and E, a pad's shoulder buttons), and up,
-/// down and press, which the pause menu's Developer entry takes.
+/// the previous or next tab (Q and E, a pad's shoulder buttons). Up, down
+/// and press go to the pause menu's Developer entry.
 enum UiKey { tabLeft, tabRight, up, down, press }
 
 /// The pause menu's Developer entry, which opens the player's developer
@@ -84,7 +84,7 @@ abstract final class UiDeveloperEntry {
   /// sets.
   static String header = 'Paused';
 
-  /// The developer options are on, and the pause menu shows the entry.
+  /// The developer options are on and the pause menu shows the entry.
   static bool shown = false;
 
   /// The entry has the focus of the keys, a pad and the pointer.

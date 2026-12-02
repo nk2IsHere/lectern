@@ -447,7 +447,7 @@ void _hintsAndEmptyPanel() {
         )
         .opacity;
     expect(opacity(), 1);
-    // One tab: no tab keys; an info row: only the way back.
+    // One tab shows no tab keys, and an info row shows only the way back.
     expect(_text('Tabs'), findsNothing);
     expect(_text('Back'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);

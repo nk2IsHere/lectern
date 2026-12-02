@@ -250,7 +250,7 @@ void main() {
     });
     final ui = UiReplica()..apply(_pauseMenu().takeDelta()!);
     final screen = ui.screens['menu']!;
-    // Off: the keys are the game's.
+    // With the options off the keys are the game's.
     expect(menuKeyMap(screen, UiKey.down), isNull);
     UiDeveloperEntry.shown = true;
     List<Object?>? key(UiKey k) => menuKeyMap(screen, k)?.toJson();

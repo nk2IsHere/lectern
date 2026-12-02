@@ -135,8 +135,8 @@ class _UiTabBarState extends State<UiTabBar> {
   int _over = -1;
 
   /// The arrow that switches to the tab on [step]'s side with the input
-  /// that does it beside it, outside: Q and E, or a pad's shoulder buttons
-  /// while a pad plays.
+  /// that does it outside it. The input is Q or E, or a pad's shoulder
+  /// button while a pad plays.
   Widget _glyph(int step) {
     final px = UiScale.of(context);
     final arrow = UiArrowButton(
