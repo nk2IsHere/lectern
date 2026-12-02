@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:mcsm_look/mcsm_look.dart' show TextFont;
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// A bitmap font of the game and its page textures.
 final class UiFont {
@@ -47,13 +48,10 @@ final class UiAssets {
   }) async {
     final a = UiAssets._(root, fallbacks);
     await Future.wait([for (final t in textures) a.loadImage(t)]);
-    final dir = Directory('$root/fonts');
-    if (dir.existsSync()) {
-      for (final f in dir.listSync().whereType<File>()) {
-        final name = f.uri.pathSegments.last;
-        if (!name.endsWith('.json')) continue;
-        await a._loadFont(name.substring(0, name.length - 5));
-      }
+    for (final e in overlayEntries(root, 'fonts')) {
+      final name = e.file?.baseName;
+      if (name == null || !name.endsWith('.json')) continue;
+      await a._loadFont(name.substring(0, name.length - 5));
     }
     return a;
   }
@@ -72,8 +70,8 @@ final class UiAssets {
     _reads.start();
     return _loading[stem] =
         _decodeFirst([
-          '$dir/textures/$stem.png',
-          for (final f in fallbacks) '$f/textures/$stem.png',
+          ?overlayGameFile(dir, 'textures/$stem.png'),
+          for (final f in fallbacks) ?overlayGameFile(f, 'textures/$stem.png'),
         ]).then((i) {
           if (i != null) _images[stem] = i;
           _reads.end();
@@ -85,9 +83,9 @@ final class UiAssets {
   ReadCount get reads => _reads;
   final _reads = ReadCount();
 
-  static Future<ui.Image?> _decodeFirst(List<String> paths) async {
-    for (final p in paths) {
-      if (await _decode(p) case final i?) return i;
+  static Future<ui.Image?> _decodeFirst(List<GameFile> files) async {
+    for (final f in files) {
+      if (await _decode(f) case final i?) return i;
     }
     return null;
   }
@@ -101,12 +99,13 @@ final class UiAssets {
   Future<void> _loadFont(String name) async {
     final dir = root!;
     try {
-      final json =
-          jsonDecode(File('$dir/fonts/$name.json').readAsStringSync())
-              as Map<String, Object?>;
+      final file = overlayGameFile(dir, 'fonts/$name.json');
+      if (file == null) return;
+      final json = jsonDecode(file.readAsString()) as Map<String, Object?>;
       final pages = <ui.Image>[];
       for (var p = 0; p < ((json['pages'] as num?)?.toInt() ?? 1); p++) {
-        final page = await _decode('$dir/fonts/$name/$p.png');
+        final png = overlayGameFile(dir, 'fonts/$name/$p.png');
+        final page = png == null ? null : await _decode(png);
         if (page == null) return;
         pages.add(page);
       }
@@ -130,11 +129,9 @@ final class UiAssets {
     return s;
   }
 
-  static Future<ui.Image?> _decode(String path) async {
-    final f = File(path);
-    if (!f.existsSync()) return null;
+  static Future<ui.Image?> _decode(GameFile f) async {
     try {
-      final codec = await ui.instantiateImageCodec(await f.readAsBytes());
+      final codec = await ui.instantiateImageCodec(await f.bytesAsync());
       final frame = await codec.getNextFrame();
       codec.dispose();
       return frame.image;

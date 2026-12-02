@@ -3,11 +3,11 @@
 // `meshes/<name>.glb` (or a skinned one as `rigs/<name>.glb`), textures as
 // `textures/<name>.png`.
 import 'dart:async';
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'ui_mesh.dart';
 
@@ -49,10 +49,7 @@ final class PlayAssets {
     final materials = _find('materials/$stem.d3dmesh.gltf');
     final m = _meshes[stem] = f == null
         ? null
-        : UiMesh.parse(
-            f.readAsBytesSync(),
-            materials: materials?.readAsStringSync(),
-          );
+        : UiMesh.parse(f.bytes(), materials: materials?.readAsString());
     for (final p in m?.parts ?? const <UiMeshPart>[]) {
       if (p.texture case final t?) image(t);
     }
@@ -109,10 +106,9 @@ final class PlayAssets {
     return s;
   }
 
-  File? _find(String rel) {
+  GameFile? _find(String rel) {
     for (final r in roots) {
-      final f = File('$r/$rel');
-      if (f.existsSync()) return f;
+      if (overlayGameFile(r, rel) case final f?) return f;
     }
     // The game's names ignore case (S1's alternate QTE key meshes
     // `ui_action_promptKeyboardq`), which a volume that keeps case does
@@ -120,28 +116,31 @@ final class PlayAssets {
     final cut = rel.lastIndexOf('/');
     final name = rel.substring(cut + 1).toLowerCase();
     for (final r in roots) {
-      final dir = '$r/${rel.substring(0, cut)}';
-      final byLower = _listed[dir] ??= {
-        for (final e
-            in Directory(dir).existsSync()
-                ? Directory(dir).listSync()
-                : const <FileSystemEntity>[])
-          e.path.substring(e.path.lastIndexOf('/') + 1).toLowerCase(): e.path,
-      };
-      if (byLower[name] case final p?) return File(p);
+      final folder = rel.substring(0, cut);
+      final byLower = _listed['$r/$folder'] ??= _byLower(r, folder);
+      if (byLower[name] case final f?) return f;
     }
     return null;
   }
 
   /// Each folder's files by their names in lower case, listed once.
-  static final _listed = <String, Map<String, String>>{};
+  static final _listed = <String, Map<String, GameFile>>{};
+
+  static Map<String, GameFile> _byLower(String root, String folder) {
+    final out = <String, GameFile>{};
+    for (final e in overlayEntries(root, folder)) {
+      final f = e.file;
+      if (f != null) out[f.baseName.toLowerCase()] = f;
+    }
+    return out;
+  }
 
   Future<void> _readImage(String stem) async {
     final f = _find('textures/$stem.png');
     ui.Image? image;
     if (f != null) {
       try {
-        final codec = await ui.instantiateImageCodec(await f.readAsBytes());
+        final codec = await ui.instantiateImageCodec(await f.bytesAsync());
         image = (await codec.getNextFrame()).image;
         codec.dispose();
       } on Exception {
