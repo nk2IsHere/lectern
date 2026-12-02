@@ -4,15 +4,22 @@
 #   P  adv_caveWonders (Ep201 "Cave Wonders", 5 s in): 3 frames as loaded,
 #      then every Moveable light's EnvLight - Enlighten Intensity 0 -> 1, 4 frames
 #   D  adv_rivalTown: light_SKY_horizonSpot (Moveable spot) Enlighten 0 -> 1, 3 frames
-# Run from the Mac: data/work/coordinator/winelock.sh --s2 <name> <this script>; needs $MCSM_WS_HOST and $MCSM_WS_ROOT
+# Run from the Mac: data/work/coordinator/winelock.sh --s2 <name> <this script>,
+# with dart on the PATH. The dumps are added to the archive
+# $MCSM_DATA/evidence/s2h2/oracle.zip (Python 3.14).
 D=${0:A:h}
 REPO=${D:h:h:h:h}
+PRIV=${MCSM_PRIVATE:-$REPO/private}
+. $PRIV/oracle/private_env.sh
+mcsm_need MCSM_WS_HOST MCSM_WS_ROOT
 cd $REPO
-source tools/toolchain/env.sh >/dev/null 2>&1
-H=(dart tools/oracle/harness.dart)
+H=(dart $PRIV/oracle/harness.dart)
 W=$MCSM_WS_ROOT/agents/${S2GDB_AGENT:-s2h2}
-O=${MCSM_DATA:-$REPO/data}/evidence/s2h2/oracle
+ZIP=${MCSM_DATA:-$REPO/data}/evidence/s2h2/oracle.zip
+O=$(mktemp -d)/oracle
 mkdir -p $O
+WD=$MCSM_WS_ROOT/agents/winecle-s2
+stop() { ssh $MCSM_WS_HOST "MCSM_WINE_INSTANCE=1 MCSM_WINE_S2_DIR=$WD $WD/bin/wine-oracle-s2.sh stop"; }
 scp -q $D/s2gdb.sh $D/state2.gdb $MCSM_WS_HOST:$W/ || exit 1
 run() {
   local name=$1 frames=$2 lua=$3
@@ -36,7 +43,7 @@ for _, a in pairs(SceneGetAgents("adv_caveWonders.scene") or {}) do
   end
 end
 return n'
-tools/oracle/wine/season2/start.sh || exit 1
+$H restart || exit 1
 $H dt 0.0333333
 if $H debug-start Minecraft201 "Cave Wonders"; then
   $H wait "SceneIsActive('adv_caveWonders.scene')" 180
@@ -55,5 +62,6 @@ if $H debug-start Minecraft201 "Rival Town"; then
   run D 3 'AgentSetProperty("light_SKY_horizonSpot", "EnvLight - Enlighten Intensity", 1) return "spot on"'
 fi
 }
-tools/oracle/wine/season2/stop.sh
+stop
+python3.14 -I $REPO/research/2026-12-02/evidence/evidence_zip.py pack $O $ZIP
 echo done

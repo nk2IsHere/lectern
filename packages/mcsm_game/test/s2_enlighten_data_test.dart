@@ -1,6 +1,7 @@
 @Tags(['slicedata'])
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -10,27 +11,29 @@ import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:test/test.dart';
 
 /// Rival Town from its debug start with S2's Enlighten update, against the
-/// S2 oracle's dump sessions (the scene active, 150 frames, then runs A–D,
-/// each a Lua call between frames followed by its frames; the stage tests'
-/// dumps, formats/s2/enlighten.md "The per-frame maths"). Each light toggled from Lua at frame k
-/// must give the oracle's gathered lights and output textures for the
-/// following frames within one RGBM step (directional ±1; formats/s2/
-/// enlighten.md "Acceptance in plain float maths"). The material buffers
-/// are the session's own (the mesh materials' queued values, formats/s2/
-/// enlighten.md "Materials"): their colours must equal the dump's byte for
-/// byte; the w lanes and transparency, which the outputs don't read, differ
-/// where the exe never drew a mesh (the session counts every shown agent as
-/// drawn until the S2 renderer reports its draws).
+/// S2 oracle's dump sessions in `test/fixtures/s2_enlighten_oracle.json`
+/// [ORACLE2 ep201 Rival Town] (formats/s2/enlighten.md "The per-frame
+/// maths"). Each light toggled from Lua must give the oracle's gathered
+/// lights and, at the fixture's texels, output textures within one RGBM step
+/// (directional ±1; "Acceptance in plain float maths"). The material
+/// buffers' colours must equal the dump's byte for byte, compared by hash
+/// ("Materials"); their w lanes and transparency differ where the exe never
+/// drew a mesh.
 void main() {
   final slice =
       Platform.environment['MCSM_S2_ENL_SLICE'] ??
-      convertedSlice('adv_rivalTown', season: 's2');
-  final oracle = mcsmPath('evidence/s2h2/oracle');
+      convertedSlice('ep201', season: 's2');
+  final oracle =
+      jsonDecode(
+            File('test/fixtures/s2_enlighten_oracle.json').readAsStringSync(),
+          )
+          as Map<String, Object?>;
+  final materials = oracle['materials'] as Map;
+  final lights = oracle['lights'] as Map;
+  final outputs = oracle['outputs'] as Map;
   final skip =
-      !(overlayGameFile(slice, 'enlighten/adv_rivalTown/manifest.json') != null)
+      sliceGameFile(slice, 'enlighten/adv_rivalTown/manifest.json') == null
       ? 'no slice with adv_rivalTown\'s Enlighten data at $slice'
-      : !File('$oracle/B/out_f8_0.bin').existsSync()
-      ? 'no S2 oracle dumps at $oracle'
       : false;
 
   // One oracle session: (run, frames, Lua run before them) in order.
@@ -48,11 +51,11 @@ void main() {
       }
     }
     expect(sc, isNotNull);
-    final solver = e.solverOf(sc!)!;
     final first = runs.first.$1;
     for (var i = 0; i < 150; i++) {
       g.tick(dt);
     }
+    final solver = e.solverOf(sc!)!;
     for (var k = 0; k < 3; k++) {
       // (buffer, dump, bytes per cluster, colour bytes)
       for (final (w, name, per, colour) in [
@@ -60,23 +63,16 @@ void main() {
         (1, 'emi', 8, 6),
         (2, 'tra', 1, 0),
       ]) {
-        final f = File('$oracle/$first/${name}_f1_$k.bin');
-        if (!f.existsSync()) continue;
+        final want = materials['$first/$name/$k'] as Map?;
+        if (want == null) continue;
         final ours = solver.materialBuffer(k, w);
-        final want = _body(f.readAsBytesSync());
-        expect(ours.length, want.length);
-        var rest = 0;
-        for (var c = 0; c < want.length ~/ per; c++) {
-          for (var i = 0; i < per; i++) {
-            final (a, b) = (ours[per * c + i], want[per * c + i]);
-            if (i < colour) {
-              expect(a, b, reason: '$name sys$k cluster $c byte $i');
-            } else if (a != b) {
-              rest++;
-            }
-          }
-        }
-        report.writeln('$name sys$k: colours equal, $rest other bytes differ');
+        expect(ours.length, want['bytes'], reason: '$name sys$k size');
+        final colours = [
+          for (var c = 0; c < ours.length ~/ per; c++)
+            ...ours.sublist(per * c, per * c + colour),
+        ];
+        expect(_fnv1a64(colours), want['colours'], reason: '$name sys$k');
+        report.writeln('$name sys$k: colours equal');
       }
     }
     for (final (run, steps, lua) in runs) {
@@ -84,19 +80,30 @@ void main() {
       for (var f = 1; f <= steps; f++) {
         g.tick(dt);
         solver.wait();
-        _checkLights(solver.lightWords(), oracle, run, f, report);
+        _checkLights(
+          solver.lightWords(),
+          lights['$run/$f'] as List?,
+          '$run f$f',
+          report,
+        );
         for (var k = 0; k < 3; k++) {
-          final want = File('$oracle/$run/out_f${f}_$k.bin');
-          if (!want.existsSync()) continue;
-          final w = want.readAsBytesSync();
-          final n = w.length ~/ 2;
-          // The dump sometimes caught the biggest system's job still
-          // running (its directional slice still clear): not comparable.
-          if (w.sublist(n).every((b) => b == 0)) continue;
-          final ours = solver.output(k);
-          final (bad, worst) = _rgbm(ours.sublist(0, n), w.sublist(0, n));
+          // Missing where the dump caught the system's job still running.
+          final want = outputs['$run/$f/$k'] as Map?;
+          if (want == null) continue;
+          final full = solver.output(k);
+          expect(full.length, want['bytes'], reason: '$run f$f sys$k size');
+          final n = full.length ~/ 2;
+          final at = (want['at'] as List).cast<int>();
+          final w = base64Decode(want['data'] as String);
+          final ours = Uint8List(w.length);
+          for (final (j, i) in at.indexed) {
+            ours.setRange(8 * j, 8 * j + 4, full, 4 * i);
+            ours.setRange(8 * j + 4, 8 * j + 8, full, n + 4 * i);
+          }
+          final (bad, worst) = _rgbm(ours, w, stride: 8);
           var dmax = 0;
-          for (var i = n; i < w.length; i++) {
+          for (var i = 0; i < w.length; i++) {
+            if (i % 8 < 4) continue;
             final d = (ours[i] - w[i]).abs();
             if (d > dmax) dmax = d;
           }
@@ -168,6 +175,7 @@ void main() {
         if (f == 5) g.lua.sm.doString(_pointOn);
         g.tick(dt);
         for (final l in e.live) {
+          if (l.scene.name != 'adv_rivalTown.scene') continue;
           final s = l.solver..wait();
           for (var k = 0; k < s.systems.length; k++) {
             outs.add(Uint8List.fromList(s.output(k)));
@@ -216,72 +224,63 @@ const _pointOn =
 const _spotOn =
     'AgentSetProperty("light_SKY_horizonSpot", "EnvLight - Enlighten Intensity", 1)';
 
-/// A dumped buffer without its 0x20-byte header.
-Uint8List _body(Uint8List b) => Uint8List.sublistView(b, 0x20);
-
-/// The gathered lights of frame [f] against the structs the exe's update
-/// handed system 0's input job (same lights for every job): type, then the
-/// position or direction and the colour within a float32 step or two.
-void _checkLights(
-  Uint32List ours,
-  String oracle,
-  String run,
-  int f,
-  StringBuffer report,
-) {
-  final want = <ByteData>[
-    for (var l = 0; File('$oracle/$run/light_f${f}_0_$l.bin').existsSync(); l++)
-      ByteData.sublistView(
-        File('$oracle/$run/light_f${f}_0_$l.bin').readAsBytesSync(),
-      ),
-  ];
-  if (want.isEmpty) return;
+/// The gathered lights of a frame against the oracle's, the structs the
+/// exe's update handed system 0's input job (same lights for every job):
+/// type, then the position or direction and the colour within a float32
+/// step or two. [want] is null for a frame with no dumped lights.
+void _checkLights(Uint32List ours, List? want, String at, StringBuffer report) {
+  if (want == null) return;
   final fl = Float32List.view(ours.buffer);
-  expect(ours.length ~/ 17, want.length, reason: '$run f$f light count');
+  expect(ours.length ~/ 17, want.length, reason: '$at light count');
   // The exe's list and ours may differ in order; match by type.
-  for (final w in want) {
-    final kind = w.getUint32(0, Endian.little);
+  for (final w in want.cast<Map>()) {
+    final kind = w['kind'] as int;
     final l = [
       for (var i = 0; i < ours.length ~/ 17; i++)
         if (ours[17 * i] == kind) i,
     ];
-    expect(l, isNotEmpty, reason: '$run f$f light kind $kind');
+    expect(l, isNotEmpty, reason: '$at light kind $kind');
     final o = 17 * l.first;
-    // Struct layout per type (formats/s2/enlighten.md "Lights as the input
-    // job takes them"): spot +0x10 position, +0x20 direction, +0x30
-    // colour; point +0x10 position, +0x20 colour; directional +0x10
-    // direction, +0x20 colour.
-    final (posAt, colAt) = switch (kind) {
-      0 => (0x10, 0x30),
-      _ => (0x10, 0x20),
-    };
+    final pos = (w['pos'] as List).cast<num>();
+    final col = (w['col'] as List).cast<num>();
     for (var c = 0; c < 3; c++) {
-      final p = w.getFloat32(posAt + 4 * c, Endian.little);
-      final q = w.getFloat32(colAt + 4 * c, Endian.little);
-      expect(fl[o + 2 + c], closeTo(p, 1e-6 * (1 + p.abs())));
-      expect(fl[o + 5 + c], closeTo(q, 1e-6 * (1 + q.abs())));
+      expect(fl[o + 2 + c], closeTo(pos[c], 1e-6 * (1 + pos[c].abs())));
+      expect(fl[o + 5 + c], closeTo(col[c], 1e-6 * (1 + col[c].abs())));
     }
     if (kind == 0) {
+      final dir = (w['dir'] as List).cast<num>();
+      final spot = (w['spot'] as List).cast<num>();
       for (var c = 0; c < 3; c++) {
-        final d = w.getFloat32(0x20 + 4 * c, Endian.little);
-        expect(fl[o + 12 + c], closeTo(d, 1e-6), reason: 'spot direction');
+        expect(fl[o + 12 + c], closeTo(dir[c], 1e-6), reason: 'spot direction');
       }
-      expect(fl[o + 10], closeTo(w.getFloat32(0x44, Endian.little), 1e-4));
-      expect(fl[o + 15], closeTo(w.getFloat32(0x48, Endian.little), 1e-6));
-      expect(fl[o + 16], closeTo(w.getFloat32(0x4c, Endian.little), 1e-6));
+      expect(fl[o + 10], closeTo(spot[0], 1e-4));
+      expect(fl[o + 15], closeTo(spot[1], 1e-6));
+      expect(fl[o + 16], closeTo(spot[2], 1e-6));
     } else if (kind == 1) {
-      expect(fl[o + 10], closeTo(w.getFloat32(0x34, Endian.little), 1e-4));
+      expect(fl[o + 10], closeTo(w['radius'] as num, 1e-4));
     }
   }
-  report.writeln('$run f$f: ${want.length} lights as the exe gathered them');
+  report.writeln('$at: ${want.length} lights as the exe gathered them');
+}
+
+/// The 64-bit FNV-1a hash of [bytes] as 16 hex digits. The product wraps at
+/// 64 bits, as the hash wants.
+String _fnv1a64(List<int> bytes) {
+  var h = 0xcbf29ce484222325;
+  for (final b in bytes) {
+    h = (h ^ b) * 0x100000001b3;
+  }
+  String half(int v) => (v & 0xFFFFFFFF).toRadixString(16).padLeft(8, '0');
+  return half(h >> 32) + half(h);
 }
 
 /// RGBM ×8 texels compared in decoded light: (texels over 3 steps of the
 /// coarser encoding, worst difference in steps), as the stage tests do.
-(int, double) _rgbm(Uint8List a, Uint8List b) {
+/// Texels are [stride] bytes apart.
+(int, double) _rgbm(Uint8List a, Uint8List b, {int stride = 4}) {
   var bad = 0;
   var worst = 0.0;
-  for (var i = 0; i < a.length; i += 4) {
+  for (var i = 0; i < a.length; i += stride) {
     final step = [a[i + 3], b[i + 3], 1].reduce((x, y) => x > y ? x : y);
     var t = 0.0;
     for (var c = 0; c < 3; c++) {

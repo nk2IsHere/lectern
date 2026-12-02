@@ -10,7 +10,8 @@ it, sorted by path. An entry is compressed with zstd at level 9 (zip method
 93) and stored when zstd saves less than a tenth, as the game folder's
 archives are. Every entry is read back and compared with its file, then the
 folder is deleted unless --keep is given. Adding to an existing zip keeps its
-entries and replaces those of the same path.
+entries, except those of the same path and those in a folder that the packed
+folder holds too, which its files replace whole.
 
 Needs Python 3.14 (zipfile's zstd).
 """
@@ -36,10 +37,12 @@ def pack(folder, zip_path=None, keep=False):
     folder = folder.rstrip("/")
     zip_path = zip_path or folder + ".zip"
     entries = {}
+    tops = {e.name for e in os.scandir(folder) if e.is_dir()}
     if os.path.exists(zip_path):
         with zipfile.ZipFile(zip_path) as old:
             for info in old.infolist():
-                entries[info.filename] = (old.read(info), info.date_time)
+                if info.filename.split("/")[0] not in tops:
+                    entries[info.filename] = (old.read(info), info.date_time)
     for rel, p in _files(folder):
         with open(p, "rb") as f:
             data = f.read()
