@@ -283,16 +283,8 @@ public key and refuses a file whose signature fails.
 ### Hosting
 
 Releases are GitHub Releases of the mcsm repository (the owner, 2026-12-03), published by the owner with the private
-tools. While the repository is private, its releases and their assets answer only a request with a GitHub token of an
-account that can read the repository. A tester then is a collaborator with read access, which also opens the source,
-and the browser URL `releases/latest/download/<file>` does not work without a browser session.
-
-The recommendation is a token now, not a wait for the public repository: the updater reads through the REST API
-(`/repos/<owner>/mcsm/releases/latest` and each asset's API URL with `Accept: application/octet-stream`), with the
-tester's token when one is set and without one once the repository is public. The token comes from Settings, Game,
-GitHub Token (kept in the system's credential store: Keychain, Windows Credential Manager, libsecret), else from
-`GH_TOKEN` or `gh auth token`. A fine-grained token with read access to the repository's contents is enough. The
-first bundle a tester gets comes from the release page in their browser. Plan step U0 builds this.
+tools. The repository becomes public as part of this production work (the owner, 2026-12-03), so the first release
+that testers get is public: the updater reads `/repos/<owner>/mcsm/releases/latest` and each asset without a token.
 
 ### Checks
 
@@ -457,8 +449,8 @@ The owner decided these on 2026-12-03.
 6. **Female Jesse at setup** is offered and on by default, with its space and time on the Game folder tab.
 7. **Signing:** unsigned bundles for testers; notarized and signed before a public release.
 8. **The update check** is on by default, at most once a day and off in Settings.
-9. **The releases' home** is GitHub Releases of the mcsm repository from now on. While it is private, the updater
-   reads with a tester's token ("Hosting").
+9. **The releases' home** is GitHub Releases of the mcsm repository, which becomes public with this production work, so
+   the updater needs no token ("Hosting").
 10. **Java:** unluac is replaced by a port of its decompile step ("Script views without Java").
 11. **The version scheme** is `0.MINOR.PATCH`, with the game folder's format as its own number.
 12. **Linux** gets an AppImage and a tarball.

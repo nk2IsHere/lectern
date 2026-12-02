@@ -118,12 +118,10 @@ live ones file for file (the views by J3's list); `prismarine run` on a computer
 
 ## U: the updater
 
-**U0. Releases of the private repository.** The updater reads the mcsm repository's releases through the REST API
-(the latest release, then each asset's API URL with `Accept: application/octet-stream`), with a token when one is
-set: Settings, Game, GitHub Token in the system's credential store (Keychain, Windows Credential Manager,
-libsecret), else `GH_TOKEN` or `gh auth token`. Without a token it reads the public repository the same way. Check:
-tests against a local HTTP server that asks for a token; a read of a real release of the private repository with a
-fine-grained read-only token.
+**U0. The repository made public.** The mcsm repository becomes public before the first release for testers (the
+owner, 2026-12-03): history and docs checked for private material (`privacy_check --strict` over the whole tree),
+then the owner switches it. The updater reads the public releases without a token. Check: an unauthenticated read of
+the latest release and one asset.
 
 **U1. `release.json` and its signature.** The private release script writes it from the registry
 (`mcsm game migrations --json`) and the bundles and signs it with the owner's Ed25519 key; the player checks it with
