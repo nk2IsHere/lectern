@@ -33,12 +33,10 @@ bool _dependsOn(String dir, String name) =>
 // alloc-cold: once per episode that a tool packs.
 /// The order of first need of the episode overlay [dir]: its boot and its
 /// cooked records, then each scene of its schedule in the schedule's order
-/// with its cooked folder and its scheduled files, then its programs.
+/// with its cooked folder and its scheduled files, then its programs. The
+/// files of a folder come by path.
 List<String> episodeOrder(String dir) {
-  final out = [..._boot];
-  for (final e in overlayEntries(dir, 'cooked')) {
-    if (e.file != null) out.add(e.rel);
-  }
+  final out = [..._boot, ..._files(dir, 'cooked')];
   final cooked = {
     for (final e in overlayEntries(dir, 'cooked'))
       if (e.file == null) e.rel.toLowerCase(): e.rel,
@@ -49,9 +47,7 @@ List<String> episodeOrder(String dir) {
     for (final MapEntry(:key, :value) in (schedule['scenes'] as Map).entries) {
       final stem = '$key'.toLowerCase().replaceFirst(RegExp(r'\.scene$'), '');
       if (cooked['cooked/$stem'] case final folder?) {
-        for (final e in overlayEntries(dir, folder, recursive: true)) {
-          if (e.file != null) out.add(e.rel);
-        }
+        out.addAll(_files(dir, folder, recursive: true));
       }
       for (final i in (value as List).cast<int>()) {
         out.add(files[i]);
@@ -59,12 +55,17 @@ List<String> episodeOrder(String dir) {
     }
   }
   for (final programs in ['cooked/shaders', 'shaders']) {
-    for (final e in overlayEntries(dir, programs, recursive: true)) {
-      if (e.file != null) out.add(e.rel);
-    }
+    out.addAll(_files(dir, programs, recursive: true));
   }
   return out;
 }
+
+/// The files of the folder [rel] of the overlay [dir] by path, the same in
+/// either form and on every file system.
+List<String> _files(String dir, String rel, {bool recursive = false}) => [
+  for (final e in overlayEntries(dir, rel, recursive: recursive))
+    if (e.file != null) e.rel,
+]..sort();
 
 /// The scheduled files of the episode [dir] in the order of its scenes.
 List<String> _scheduled(String dir) {
