@@ -272,14 +272,26 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
   );
 }
 
+/// What the About page's first rows are, by line of `about_text`.
+const _aboutNotes = {
+  0: 'The version of this player.',
+  1: "The version of the Telltale Tool that Season Two's exe reports.",
+};
+
 /// The About page: S2's `about_text` a row a line (a label and its value
-/// where the line has one, each copyright apart), then prismarine's engine
+/// where the line has one), the copyrights in one row, then prismarine's engine
 /// release and the game folder's overlays: the seasons, the episodes with
 /// the commit each is current at, and the mods the folder points to.
 List<UiSetting> aboutRows(GameMenuState m, String about) {
   final lines = [
     for (final l in about.split('\n'))
-      ...l.split(RegExp(r'(?<=\.) (?=©)')).where((s) => s.trim().isNotEmpty),
+      if (l.trim().isNotEmpty && !l.startsWith('©')) l,
+  ];
+  // The copyrights are longer than a row: one row, the whole text in the
+  // panel, each holder on a line.
+  final copyright = [
+    for (final l in about.split('\n'))
+      if (l.startsWith('©')) ...l.split(RegExp(r'(?<=\.) (?=©)')),
   ];
   int rank(({String name, bool mod, String? at, String note}) o) =>
       o.mod ? 2 : (o.at == null ? 0 : 1);
@@ -292,9 +304,16 @@ List<UiSetting> aboutRows(GameMenuState m, String about) {
           'about$i',
           line.substring(0, at),
           value: line.substring(at + 2),
+          description: _aboutNotes[i] ?? '',
         ),
         _ => UiSettingInfo('about$i', line),
       },
+    if (copyright.isNotEmpty)
+      UiSettingInfo(
+        'aboutCopyright',
+        'Copyright',
+        description: copyright.join('\n'),
+      ),
     const UiSettingHeading('aboutEngine', 'prismarine'),
     UiSettingInfo(
       'aboutRelease',
