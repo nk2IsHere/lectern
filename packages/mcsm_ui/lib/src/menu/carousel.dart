@@ -342,7 +342,7 @@ class UiCarouselState extends State<UiCarousel> {
                     key: ValueKey(card.backdrop),
                     child: card.backdrop == null
                         ? const ColoredBox(color: Color(0xFF000000))
-                        : UiImage(card.backdrop!, cover: true),
+                        : _art(card.backdrop!, px),
                   ),
                 ),
               ),
@@ -354,7 +354,7 @@ class UiCarouselState extends State<UiCarousel> {
               left: (UiScale.widthOf(context) - _gradientWidth) / 2 * px,
               top: (uiReferenceHeight - 1180) / 2 * px,
               width: _gradientWidth * px,
-              height: 1180 * px,
+              height: (1180 + _dy) * px,
               child: const IgnorePointer(
                 child: UiImage('ui_carouselDisplay_backgroundGradient'),
               ),
@@ -386,7 +386,7 @@ class UiCarouselState extends State<UiCarousel> {
             Positioned(
               left: 0,
               right: 0,
-              top: UiCarouselLayout.cardTop * px - 8 * px,
+              top: (UiCarouselLayout.cardTop + _dy - 8) * px,
               height:
                   (UiCarouselLayout.labelTop - UiCarouselLayout.cardTop + 56) *
                   px,
@@ -397,11 +397,13 @@ class UiCarouselState extends State<UiCarousel> {
                 pitch: () => UiCarouselLayout.cardPitch * UiScale.of(context),
                 onStep: scrollBy,
                 child: ClipRect(
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(end: _scroll),
-                    duration: const Duration(milliseconds: 260),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, at, _) => _row(page, px, at),
+                  child: _fadedEnds(
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(end: _scroll),
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, at, _) => _row(page, px, at),
+                    ),
                   ),
                 ),
               ),
@@ -418,7 +420,7 @@ class UiCarouselState extends State<UiCarousel> {
               UiBackBar(path: page.path, onBack: back),
             UiAt(
               left: UiCarouselLayout.left,
-              top: UiCarouselLayout.legendTop,
+              top: UiCarouselLayout.legendTop + _dy,
               child: UiLegend([
                 for (final e in [...page.legend, ...card.legend])
                   if (!UiBackBar.isBack(e)) e,
@@ -502,6 +504,78 @@ class UiCarouselState extends State<UiCarousel> {
 
   double get _gradientWidth => math.max(2050, UiScale.widthOf(context));
 
+  /// The height that a view narrower than 16:9 has over its 16:9 width's
+  /// share, in reference pixels. The cards, the arrows and the legend keep
+  /// their distance from the view's bottom, the texts theirs from its top.
+  double get _dy => math.max(0, UiScale.heightOf(context) - uiReferenceHeight);
+
+  /// The key art [image] over the view. A view narrower than 16:9 shows it
+  /// whole across its width at the top, fading to black over its lower
+  /// third into the room under it; a wider one is covered by it.
+  Widget _art(String image, double px) {
+    if (_dy <= 0) return UiImage(image, cover: true);
+    return ColoredBox(
+      color: const Color(0xFF000000),
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: uiReferenceHeight * px,
+            child: UiImage(image, key: const ValueKey('carousel-art')),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: (uiReferenceHeight - _artFade) * px,
+            height: _artFade * px,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: UiShade.colors(const Color(0xFF000000)),
+                  stops: UiShade.stops(),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The art's fade into the room under it, in reference pixels.
+  static const _artFade = 360.0;
+
+  /// [row] faded out past the whole cards on either side, under the arrows'
+  /// bands, so a card cut by the view's edge does not show.
+  Widget _fadedEnds(Widget row) {
+    final w = UiScale.widthOf(context);
+    final start = UiCarouselLayout.left - 8;
+    final end = w - UiCarouselLayout.rightEndIn(w) - 2;
+    const fade = 16.0;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) => LinearGradient(
+        colors: const [
+          Color(0x00000000),
+          Color(0xFF000000),
+          Color(0xFF000000),
+          Color(0x00000000),
+        ],
+        stops: [
+          ((start - fade) / w).clamp(0.0, 1.0),
+          (start / w).clamp(0.0, 1.0),
+          (end / w).clamp(0.0, 1.0),
+          ((end + fade) / w).clamp(0.0, 1.0),
+        ],
+      ).createShader(r),
+      child: row,
+    );
+  }
+
   /// The row's end on [side], whose arrow moves the selection a card along
   /// while [more] cards are on that side.
   Widget _arrow(int side, bool more) {
@@ -511,7 +585,7 @@ class UiCarouselState extends State<UiCarousel> {
         : UiCarouselLayout.rightEndIn(w);
     return UiAt(
       left: side < 0 ? 0 : w - width,
-      top: _endTop,
+      top: _endTop + _dy,
       child: UiStripArrow(
         side: side,
         enabled: more,

@@ -34,17 +34,19 @@ class UiTheme extends InheritedWidget {
 }
 
 /// Logical pixels per reference pixel. The S2 UI is measured at 1080 lines
-/// of its 16:9 view. [width] is the view's width in reference pixels.
+/// of its 16:9 view. [width] and [height] are the view's size in reference
+/// pixels.
 class UiScale extends InheritedWidget {
   const UiScale({
     super.key,
     required this.px,
     this.width = uiReferenceWidth,
+    this.height = uiReferenceHeight,
     required super.child,
   });
 
   final double px;
-  final double width;
+  final double width, height;
 
   static double of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<UiScale>()?.px ?? 1;
@@ -54,8 +56,14 @@ class UiScale extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<UiScale>()?.width ??
       uiReferenceWidth;
 
+  /// The height of the view in reference pixels.
+  static double heightOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<UiScale>()?.height ??
+      uiReferenceHeight;
+
   @override
-  bool updateShouldNotify(UiScale old) => old.px != px || old.width != width;
+  bool updateShouldNotify(UiScale old) =>
+      old.px != px || old.width != width || old.height != height;
 }
 
 /// The height of the S2 UI's reference view in pixels.
@@ -95,7 +103,7 @@ class UiView extends StatelessWidget {
             top: (h - vh) / 2,
             width: vw,
             height: vh,
-            child: UiScale(px: s, width: vw / s, child: child),
+            child: UiScale(px: s, width: vw / s, height: vh / s, child: child),
           ),
         ],
       );
