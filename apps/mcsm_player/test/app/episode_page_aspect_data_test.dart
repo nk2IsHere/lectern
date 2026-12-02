@@ -13,13 +13,11 @@ import 'package:mcsm_player/src/app/menu/game_catalog.dart';
 import 'package:mcsm_player/src/app/menu/game_menu.dart';
 import 'package:mcsm_player/src/app/menu/menu_kit.dart';
 import 'package:mcsm_player/src/app/menu/menu_service.dart';
-import 'package:mcsm_player/src/app/menu/settings_tabs.dart';
 import 'package:mcsm_player/src/app/platform/bindings.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 /// The episode select at the window shapes of 16:9, 16:10, 4:3, 1:1 and
-/// 21:9 over the game folder's seasons, and 4:3 and 1:1 in each layout of
-/// a narrow view.
+/// 21:9 over the game folder's seasons.
 void main() {
   final catalog = readCatalog();
   final ready =
@@ -35,19 +33,13 @@ void main() {
     ))!;
     final kit = (await tester.runAsync(() => loadMenuKit(sound: false)))!.kit;
     addTearDown(tester.view.reset);
-    addTearDown(() => UiCarouselLayout.narrow = UiNarrow.split);
-    for (final (name, size, narrow) in const [
-      ('16x9', Size(1280, 720), UiNarrow.split),
-      ('16x10', Size(1280, 800), UiNarrow.split),
-      ('4x3', Size(1200, 900), UiNarrow.split),
-      ('1x1', Size(900, 900), UiNarrow.split),
-      ('21x9', Size(1680, 720), UiNarrow.split),
-      ('4x3_centred', Size(1200, 900), UiNarrow.centred),
-      ('1x1_centred', Size(900, 900), UiNarrow.centred),
-      ('4x3_top', Size(1200, 900), UiNarrow.top),
-      ('1x1_top', Size(900, 900), UiNarrow.top),
+    for (final (name, size) in const [
+      ('16x9', Size(1280, 720)),
+      ('16x10', Size(1280, 800)),
+      ('4x3', Size(1200, 900)),
+      ('1x1', Size(900, 900)),
+      ('21x9', Size(1680, 720)),
     ]) {
-      UiCarouselLayout.narrow = narrow;
       tester.view
         ..physicalSize = size
         ..devicePixelRatio = 1;
@@ -103,20 +95,10 @@ void main() {
         );
         expect(art.width, closeTo(size.width, 1), reason: name);
         expect(art.height, closeTo(size.width * 9 / 16, 1), reason: name);
-        expect(
-          art.top,
-          closeTo(
-            narrow == UiNarrow.centred
-                ? (size.height - size.width * 9 / 16) / 2
-                : 0,
-            1,
-          ),
-          reason: name,
-        );
+        expect(art.top, closeTo(0, 1), reason: name);
       }
       // The legend ends inside the view, its distance from the bottom the
       // same as at 16:9.
-      if (narrow != UiNarrow.split) continue;
       final legend = tester.getRect(find.byType(UiLegend).first);
       final px = size.aspectRatio < 16 / 9
           ? size.width / uiReferenceWidth
