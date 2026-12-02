@@ -9,6 +9,7 @@ import 'package:prismarine_scene/prismarine_scene.dart'
 
 import '../launch/args.dart' show InputKind;
 import 'choice_record.dart';
+import 'debug_scenes.dart';
 import 'episode_pages.dart';
 import 'game_menu.dart';
 import 'jesse_choice.dart';
@@ -266,7 +267,10 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
   return _page(
     m,
     p.header,
-    [UiSettingsTab('more', m.text('legend_moreOptions', 'More Options'), rows)],
+    [
+      UiSettingsTab('more', m.text('legend_moreOptions', 'More Options'), rows),
+      if (entry != null) debugScenesTab(m, entry),
+    ],
     parents: [m.text('label_episodes', 'Episodes')],
     focus: m.focusOf[p.id],
   );

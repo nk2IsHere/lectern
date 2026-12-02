@@ -11,6 +11,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_audio/mcsm_audio.dart' show PlayerVolume;
+import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry;
 import 'package:mcsm_paths/mcsm_paths.dart' show SliceOverlays, gameDir;
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
@@ -175,6 +176,12 @@ class GameMenuState extends State<GameMenu> {
   final tabOf = <String, int>{};
 
   void setTabOf(String page, int tab) => setState(() => tabOf[page] = tab);
+
+  /// The episodes' shipped debug menus by slice, once read.
+  final debugMenus = <String, List<DebugMenuEntry>>{};
+
+  void setDebugMenu(String slice, List<DebugMenuEntry> entries) =>
+      setState(() => debugMenus[slice] = entries);
 
   final _credits = <int, List<UiCredits>>{};
 
