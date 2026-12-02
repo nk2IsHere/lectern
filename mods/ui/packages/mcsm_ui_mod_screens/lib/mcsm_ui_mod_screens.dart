@@ -15,6 +15,7 @@ import 'src/play/menu_screen.dart';
 import 'src/play/notification_scene_screen.dart' show notificationScreenOfScene;
 import 'src/play/play_assets.dart';
 import 'src/play/play_screens.dart';
+import 'src/play/prompt_art.dart';
 import 'src/play/reticle_screen.dart';
 import 'src/play/subtitle_screen.dart';
 import 'src/present/present_screens.dart';
@@ -38,6 +39,7 @@ void registerUiModScreens() {
   UiKeyMaps.register({'menu': menuKeyMap});
   UiPlatformPointer.register({'menu': anyShown, 'dialogBox': anyShown});
   UiHurry.register({'menu': menuSwitching});
+  UiAssets.swap = PromptArt.swap;
   _registerScreens();
 }
 

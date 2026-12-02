@@ -3,7 +3,8 @@
 // pad's A, B, X and Y [LOCAL GameDialog.lua, DialogChoices.lua
 // Dialog_OnButtonA to Dialog_OnButtonY]. They draw as S2's choice buttons at
 // the places of the mouse layout, each with the glyph of its pad button in
-// the style of the pad in use, a disc half over the button's left end.
+// the style of the pad in use, a disc half over the button's left end. A
+// button that the player bound to another shows that one's glyph.
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
@@ -104,7 +105,10 @@ Iterable<Widget> padChoices(
         child: FittedBox(
           child: UiScale(
             px: 1,
-            child: UiInputGlyph(padChoiceInputs[i], height: 64),
+            child: UiInputGlyph(
+              UiActiveInput.bound.value.shown(padChoiceInputs[i]),
+              height: 64,
+            ),
           ),
         ),
       ),

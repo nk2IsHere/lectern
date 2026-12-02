@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import 'play/bound_parts.dart' show lightenAlpha;
+import 'play/prompt_art.dart';
 
 // S2's notification at the top left, as the ui_notification scene draws it
 // [LOCAL Ep201 frame of the shipped scene at 145 s]. Measures are reference
@@ -47,6 +48,7 @@ const notificationTextures = [
 /// The widget of the screen `notification` with the shared text, its bar
 /// and its kind's icon and with the move icon.
 Widget notificationScreen(UiScreenContext c) {
+  PromptArt.use(c);
   final children = <Widget>[];
   final text = c.text('text', 'text');
   final alpha = c.number('text', 'alpha', 1).clamp(0.0, 1.0);

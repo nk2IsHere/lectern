@@ -22,6 +22,7 @@ final class UiMeshPart {
     this.indices, {
     required this.solid,
     required this.faces,
+    this.image,
   }) : textureKey = texture == null ? null : 'tex.$texture',
        colorKey = texture == null ? null : 'col.$texture',
        moveKeys = texture == null
@@ -44,6 +45,11 @@ final class UiMeshPart {
   /// The texture's file stem, such as `ui_heartFull`, or null for a part
   /// drawn in a plain colour.
   final String? texture;
+
+  /// The picture that the part draws while the game shows [texture], for a
+  /// prompt that shows another input than the game's own. Null draws
+  /// [texture].
+  final String? image;
 
   /// The key of an item that gives the texture this part draws with now
   /// (a `texture` binding), '' while the game hides it.
@@ -208,7 +214,7 @@ final class _Reader {
             texture,
             xy,
             uv,
-            _facing(pos, idx),
+            uiMeshFacing(pos, idx),
             solid: pos,
             faces: idx,
           ),
@@ -323,39 +329,40 @@ final class _Reader {
     }
     return out;
   }
+}
 
-  /// The faces of [idx] that face the UI camera (+z, counter-clockwise),
-  /// sorted far to near by their middle's z. All faces when none does. All
-  /// faces of a flat part, whose faces of either winding draw (the panic
-  /// meter's squares right of the middle).
-  static Uint16List _facing(Float32List pos, Uint16List idx) {
-    var z0 = double.infinity, z1 = -double.infinity;
-    for (final i in idx) {
-      final z = pos[i * 3 + 2];
-      if (z < z0) z0 = z;
-      if (z > z1) z1 = z;
-    }
-    if (z1 - z0 <= 1e-6) return idx;
-    final faces = <(double, int)>[];
-    for (var f = 0; f + 2 < idx.length; f += 3) {
-      final a = idx[f] * 3, b = idx[f + 1] * 3, c = idx[f + 2] * 3;
-      final nz =
-          (pos[b] - pos[a]) * (pos[c + 1] - pos[a + 1]) -
-          (pos[b + 1] - pos[a + 1]) * (pos[c] - pos[a]);
-      if (nz < 0) continue;
-      faces.add(((pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3, f));
-    }
-    if (faces.isEmpty) return idx;
-    faces.sort((x, y) => x.$1.compareTo(y.$1));
-    final out = Uint16List(faces.length * 3);
-    for (var i = 0; i < faces.length; i++) {
-      final f = faces[i].$2;
-      out[i * 3] = idx[f];
-      out[i * 3 + 1] = idx[f + 1];
-      out[i * 3 + 2] = idx[f + 2];
-    }
-    return out;
+/// The faces of [idx] that face the UI camera (+z, counter-clockwise),
+/// sorted far to near by their middle's z. All faces when none does. All
+/// faces of a flat part, whose faces of either winding draw (the panic
+/// meter's squares right of the middle). [pos] holds x, y and z of each
+/// vertex.
+Uint16List uiMeshFacing(Float32List pos, Uint16List idx) {
+  var z0 = double.infinity, z1 = -double.infinity;
+  for (final i in idx) {
+    final z = pos[i * 3 + 2];
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
   }
+  if (z1 - z0 <= 1e-6) return idx;
+  final faces = <(double, int)>[];
+  for (var f = 0; f + 2 < idx.length; f += 3) {
+    final a = idx[f] * 3, b = idx[f + 1] * 3, c = idx[f + 2] * 3;
+    final nz =
+        (pos[b] - pos[a]) * (pos[c + 1] - pos[a + 1]) -
+        (pos[b + 1] - pos[a + 1]) * (pos[c] - pos[a]);
+    if (nz < 0) continue;
+    faces.add(((pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3, f));
+  }
+  if (faces.isEmpty) return idx;
+  faces.sort((x, y) => x.$1.compareTo(y.$1));
+  final out = Uint16List(faces.length * 3);
+  for (var i = 0; i < faces.length; i++) {
+    final f = faces[i].$2;
+    out[i * 3] = idx[f];
+    out[i * 3 + 1] = idx[f + 1];
+    out[i * 3 + 2] = idx[f + 2];
+  }
+  return out;
 }
 
 /// The name of a mesh of S2's own vertex streams and the scale and offset of

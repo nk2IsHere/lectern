@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 import '../notification_screen.dart';
 import 'bound_parts.dart';
+import 'prompt_art.dart';
 
 /// S1's notification kinds, each with its icon and text agents, its show
 /// and hide chores' items and the S2 picture of the icon.
@@ -38,6 +39,7 @@ const _showFor = 0.81;
 
 /// The widget of the screen `ui_notification`.
 Widget notificationScreenOfScene(UiScreenContext c) {
+  PromptArt.use(c);
   final back = BoundAgent(c, 'ui_notification_background');
   for (final k in _kinds) {
     final t = BoundAgent(c, k.text);

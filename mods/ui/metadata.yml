@@ -5,8 +5,8 @@
 # extension that gives the Lua PrismUI (mcsm_ui_mod) and the screens (mcsm_ui_mod_screens).
 dependencies: [s1, s2]
 # The folders of works we made, each with the tool that made it: S1's episode art, rendered from S1's ui_diorama and
-# graded in S2's look, and the PlayStation, Nintendo and further Xbox glyphs of a pad's buttons, drawn from S2's legend
-# glyphs (docs/areas/player.md).
+# graded in S2's look, the PlayStation, Nintendo and further Xbox glyphs of a pad's buttons, drawn from S2's legend
+# glyphs, and the stones of the QTE prompts' shapes (docs/areas/player.md).
 made: {s1/textures: apps/mcsm_player/tool/episode_art/episode_art.py, s2/textures: apps/mcsm_player/tool/pad_glyphs/pad_glyphs.py}
 # The packages of the mod's code and the packages whose extension points and kit they use: a commit that changed one
 # of them after the mod's last commit outside packages/ asks for a look at the mod (mcsm game mods --check).

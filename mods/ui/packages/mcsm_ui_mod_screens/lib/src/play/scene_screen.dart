@@ -11,6 +11,7 @@ import 'package:prismarine_ui/prismarine_ui.dart';
 
 import 'bound_parts.dart' show blendAlpha;
 import 'play_assets.dart';
+import 'prompt_art.dart';
 import 'ui_mesh.dart';
 
 /// One screen of the UI model that mirrors a hidden UI scene.
@@ -86,6 +87,9 @@ class SceneScreenPainter extends CustomPainter {
 
   /// S2's meshes and textures, and those of the session's own season.
   final PlayAssets look, own;
+
+  /// The prompts in the look of the inputs that the player bound.
+  late final _art = PromptArt.of(look);
 
   final _drawn = <_Drawn>[];
   final _pool = <_Drawn>[];
@@ -175,6 +179,9 @@ class SceneScreenPainter extends CustomPainter {
       final src = own.mesh(stem);
       if (src == null) return;
       fit = mesh.width > 0 ? src.width / mesh.width : 1;
+    }
+    if (identical(assets, look)) {
+      mesh = _art.mesh(PlayAssets.lowerOf(lookStem), mesh) ?? mesh;
     }
     final h = size.height;
     canvas
@@ -292,11 +299,15 @@ class SceneScreenPainter extends CustomPainter {
       if (now == '' || now == false) continue;
       final name = now is String && now != alias ? now : texture;
       // A swapped-in texture of S1 (an inventory item's icon) that S2
-      // lacks is S1's own.
-      final image =
-          assets.image(name) ??
-          (assets.missingImage(name) ? own.image(name) : null);
+      // lacks is S1's own. A prompt in the look of another input draws its
+      // part's own picture while the game shows the part's texture.
+      final drawn = part.image;
+      var image = drawn != null && name == texture
+          ? _art.image(drawn)
+          : assets.image(name) ??
+                (assets.missingImage(name) ? own.image(name) : null);
       if (image == null) continue;
+      image = _art.flat(name, image) ?? image;
       // The material's runtime Diffuse Color multiplies the agent's tint
       // (S2's verb pill, white while selected and black after a deselect).
       var pt = t, pa = alpha8;

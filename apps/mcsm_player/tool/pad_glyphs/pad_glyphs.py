@@ -17,6 +17,12 @@ reads `$MCSM_DATA/converted/game/s2/textures` and writes
 overlay. `--sheet=<png>` also writes every set at four times 32 texels and
 at the hint line's 38 pixels.
 
+It also writes the stones of the QTE prompts' shapes,
+`prompt_stone_*.png`: 16 by 16 blocks in three shades of the PlayStation
+symbols' colours and of Nintendo's light grey, as S2's letters are made of
+blocks of their colour (ui_quicktimeEvent_PromptFacebuttonDownInner). The
+UI mod extrudes the shapes and draws them with these.
+
 Needs Python 3 and nothing else.
 """
 import argparse
@@ -190,6 +196,28 @@ def make(src):
     return out
 
 
+# The stones' colours: the PlayStation symbols' and Nintendo's light grey.
+STONES = {'ps_cross': PIXEL_PS['cross'][1], 'ps_circle': PIXEL_PS['circle'][1],
+          'ps_square': PIXEL_PS['square'][1], 'ps_triangle': PIXEL_PS['triangle'][1],
+          'light': (0xd8, 0xd8, 0xd8, 255)}
+
+
+def stone(colour, seed):
+    """16 by 16 blocks in runs of one to four along a row, each run one of
+    three shades of [colour], the shades of S2's letters' stones."""
+    import random
+    r = random.Random(seed)
+    rows = []
+    for _ in range(16):
+        row = []
+        while len(row) < 16:
+            k = r.choice((0.86, 1.0, 1.08))
+            px = tuple(min(255, round(c * k)) for c in colour[:3]) + (255,)
+            row += [px] * r.choice((1, 2, 2, 3, 4))
+        rows.append(row[:16])
+    return rows
+
+
 def sheet(src, made, path):
     """Writes the sets in rows, each glyph at 128 pixels and at the hint
     line's 38 pixels, Xbox, PlayStation and Nintendo."""
@@ -248,6 +276,9 @@ def main():
     for name, g in made.items():
         write_png(os.path.join(a.out, f'pad_{name}.png'), g)
     print(f'{len(made)} glyphs in {a.out}')
+    for i, (name, colour) in enumerate(STONES.items()):
+        write_png(os.path.join(a.out, f'prompt_stone_{name}.png'), stone(colour, i + 1))
+    print(f'{len(STONES)} stones in {a.out}')
     if a.sheet:
         sheet(src, made, a.sheet)
         print(f'sheet: {a.sheet}')
