@@ -7,7 +7,6 @@
 // symbols_coverage.dart).
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:telltale/telltale.dart' show crc64OfName, hex64;
@@ -17,7 +16,9 @@ import 'package:telltale/telltale.dart' show crc64OfName, hex64;
 Map<String, String> cookSymbols(String slice) {
   final names = <String, String>{};
   void add(String n) => names.putIfAbsent(hex64(crc64OfName(n)), () => n);
-  final m = jsonDecode(File('$slice/manifest.json').readAsStringSync()) as Map;
+  final m =
+      jsonDecode(overlayGameFile(slice, 'manifest.json')!.readAsString())
+          as Map;
   for (final a in sliceAssets(slice)) {
     add('${a['source']}');
   }
@@ -30,17 +31,17 @@ Map<String, String> cookSymbols(String slice) {
   // In path order, so the first spelling of a name (Telltale's names ignore
   // case) is the same on every computer, whatever order its file system lists
   // in: Linux and macOS named 19 of the treasure room's symbols apart.
-  for (final f in _sorted(sliceListing(slice, 'scripts/view'))) {
+  for (final f in _sorted(sliceFiles(slice, 'scripts/view'))) {
     for (final q in quoted.allMatches(
-      f.readAsStringSync().replaceAll(r'\"', '"'),
+      f.readAsString().replaceAll(r'\"', '"'),
     )) {
       add(q[1]!);
     }
   }
   final printable = RegExp(r'[\x20-\x7e]{3,120}');
-  for (final f in _sorted(sliceListing(slice, 'scripts'))) {
-    if (!f.path.endsWith('.luac')) continue;
-    for (final q in printable.allMatches(latin1.decode(f.readAsBytesSync()))) {
+  for (final f in _sorted(sliceFiles(slice, 'scripts'))) {
+    if (!f.baseName.endsWith('.luac')) continue;
+    for (final q in printable.allMatches(latin1.decode(f.bytes()))) {
       add(q[0]!);
     }
   }
@@ -52,14 +53,14 @@ Map<String, String> cookSymbols(String slice) {
   final held = <String>{};
   for (final d in const ['json', 'flows']) {
     final files =
-        sliceListing(
+        sliceFiles(
             slice,
             d,
             recursive: true,
-          ).whereType<File>().map((f) => (_rel(f.path, d), f)).toList()
+          ).map((f) => (_rel(f.diskPath, d), f)).toList()
           ..sort((a, b) => a.$1.compareTo(b.$1));
     for (final (_, f) in files) {
-      final t = f.readAsStringSync();
+      final t = f.readAsString();
       for (final q in named.allMatches(t)) {
         add(q[1]!);
       }
@@ -90,6 +91,5 @@ String _rel(String path, String dir) {
 }
 
 /// The files of [listing] by path.
-List<File> _sorted(Iterable<FileSystemEntity> listing) =>
-    listing.whereType<File>().toList()
-      ..sort((a, b) => a.path.compareTo(b.path));
+List<GameFile> _sorted(Iterable<GameFile> listing) =>
+    listing.toList()..sort((a, b) => a.diskPath.compareTo(b.diskPath));

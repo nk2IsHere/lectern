@@ -5,7 +5,6 @@
 // branch table tool in mcsm_game adds them beside a run.
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:telltale/telltale.dart' show crc64OfName, hex64;
@@ -17,16 +16,14 @@ Map<String, Object?> branchTable(String slice) {
   final conditionals = <Map<String, Object?>>[];
   final logic = <Map<String, Object?>>[];
   // By file name: an episode's flows come from its folder and its season's.
-  final flows = sliceListing(slice, 'flows').whereType<File>().toList()
-    ..sort(
-      (a, b) => a.uri.pathSegments.last.compareTo(b.uri.pathSegments.last),
-    );
+  final flows = sliceFiles(slice, 'flows')
+    ..sort((a, b) => a.baseName.compareTo(b.baseName));
   for (final f in flows) {
-    if (!f.path.endsWith('.flow.json')) continue;
-    final name = f.uri.pathSegments.last.replaceAll('.flow.json', '');
+    if (!f.baseName.endsWith('.flow.json')) continue;
+    final name = f.baseName.replaceAll('.flow.json', '');
     final flow = _Flow(
       name,
-      (jsonDecode(f.readAsStringSync()) as Map).cast(),
+      (jsonDecode(f.readAsString()) as Map).cast(),
       names,
     );
     choices.addAll(flow.choices());
@@ -91,8 +88,8 @@ Map<String, String> _names(String slice) {
   void add(String n) => out[hex64(crc64OfName(n))] = n;
   final quoted = RegExp(r'"([^"\n]{3,80})"');
   final logicCall = RegExp(r'Logic(?:Get|Set)\(\s*"([^"]+)"');
-  for (final f in sliceListing(slice, 'scripts/view').whereType<File>()) {
-    final t = f.readAsStringSync().replaceAll(r'\"', '"');
+  for (final f in sliceFiles(slice, 'scripts/view')) {
+    final t = f.readAsString().replaceAll(r'\"', '"');
     for (final m in quoted.allMatches(t)) {
       add(m.group(1)!);
     }
@@ -102,8 +99,8 @@ Map<String, String> _names(String slice) {
     }
   }
   final named = RegExp(r'"name": "([^"]+)"');
-  for (final f in sliceListing(slice, 'json/prop').whereType<File>()) {
-    for (final m in named.allMatches(f.readAsStringSync())) {
+  for (final f in sliceFiles(slice, 'json/prop')) {
+    for (final m in named.allMatches(f.readAsString())) {
       add(m.group(1)!);
     }
   }

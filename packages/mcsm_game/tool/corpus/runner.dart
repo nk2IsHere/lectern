@@ -43,9 +43,9 @@ class McsmCorpus extends Corpus {
   /// The slice's identity (its manifest's size and modification time).
   @override
   String sliceId(String slice) {
-    final m = File('$slice/manifest.json');
-    if (!m.existsSync()) return 'missing';
-    return '${m.lengthSync()}@${m.lastModifiedSync().toUtc().toIso8601String()}';
+    final m = overlayGameFile(slice, 'manifest.json');
+    if (m == null) return 'missing';
+    return '${m.length}@${m.modified.toUtc().toIso8601String()}';
   }
 
   @override

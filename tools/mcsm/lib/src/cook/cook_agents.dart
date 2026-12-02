@@ -6,7 +6,6 @@
 // reaches the agents.
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -18,7 +17,9 @@ import '../util.dart' show safeFileName;
 
 /// The scene agents of the episode [slice], as its manifest's `agents`.
 List<Map<String, Object?>> cookAgents(String slice) {
-  final m = jsonDecode(File('$slice/manifest.json').readAsStringSync()) as Map;
+  final m =
+      jsonDecode(overlayGameFile(slice, 'manifest.json')!.readAsString())
+          as Map;
   // File names the boot resolves (the slicer's, as GameApp.exe loads only
   // what the episode's sets mount): the resource sets' props and scripts,
   // then the episode's own files as its walk found them. The records' values
@@ -115,9 +116,8 @@ List<Map<String, Object?>> cookAgents(String slice) {
   // A mesh's file as the folder spells it (a name the boot spells otherwise
   // still finds it on a volume that keeps case).
   final meshFiles = <String, String>{
-    for (final f in sliceListing(slice, 'meshes').whereType<File>())
-      'meshes/${f.uri.pathSegments.last}'.toLowerCase():
-          'meshes/${f.uri.pathSegments.last}',
+    for (final f in sliceFiles(slice, 'meshes'))
+      'meshes/${f.baseName}'.toLowerCase(): 'meshes/${f.baseName}',
   };
   String meshFile(String mesh) {
     final dot = mesh.lastIndexOf('.');
@@ -165,11 +165,11 @@ final class _Records {
   _Records(this.slice);
   final String slice;
   final _roots = <String, Object?>{};
-  late final _index = <String, Map<String, File>>{};
+  late final _index = <String, Map<String, GameFile>>{};
 
-  Map<String, File> _kind(String kind) => _index[kind] ??= {
-    for (final f in sliceListing(slice, 'json/$kind').whereType<File>())
-      f.uri.pathSegments.last.toLowerCase(): f,
+  Map<String, GameFile> _kind(String kind) => _index[kind] ??= {
+    for (final f in sliceFiles(slice, 'json/$kind'))
+      f.baseName.toLowerCase(): f,
   };
 
   bool has(String kind, String name) =>
@@ -179,7 +179,7 @@ final class _Records {
       _roots.putIfAbsent('$kind/${name.toLowerCase()}', () {
         final f = _kind(kind)['${name.toLowerCase()}.json'];
         if (f == null) return null;
-        final j = jsonDecode(f.readAsStringSync()) as Map;
+        final j = jsonDecode(f.readAsString()) as Map;
         return metaFromJson(j.containsKey('root') ? j['root'] : j);
       });
 
@@ -204,7 +204,7 @@ final class _Records {
 
     for (final kind in const ['prop', 'scene']) {
       for (final f in _kind(kind).values) {
-        walk(jsonDecode(f.readAsStringSync()));
+        walk(jsonDecode(f.readAsString()));
       }
     }
     return (syms, handles);
@@ -215,11 +215,11 @@ final class _Records {
 
   /// Every string constant of the episode's compiled scripts.
   Iterable<String> luaConstants() sync* {
-    for (final f in sliceListing(slice, 'scripts').whereType<File>()) {
-      if (!f.path.endsWith('.luac')) continue;
+    for (final f in sliceFiles(slice, 'scripts')) {
+      if (!f.baseName.endsWith('.luac')) continue;
       final LuaChunk chunk;
       try {
-        chunk = LuaChunk.parse(f.readAsBytesSync(), source: f.path);
+        chunk = LuaChunk.parse(f.bytes(), source: f.diskPath);
       } on TelltaleFormatError {
         continue;
       }

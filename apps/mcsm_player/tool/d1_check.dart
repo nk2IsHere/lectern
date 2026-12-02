@@ -42,7 +42,8 @@ Future<int> _make(String outArg, String? player, String? source) async {
   final slice =
       Platform.environment['MCSM_D1_SLICE'] ??
       convertedSlice('adv_forestTreehouse');
-  if (!File('$slice/manifest.json').existsSync()) {
+  final manifest = overlayGameFile(slice, 'manifest.json');
+  if (manifest == null) {
     stderr.writeln(
       'd1_check: no slice at $slice (set MCSM_DATA or MCSM_D1_SLICE)',
     );
@@ -89,7 +90,7 @@ Future<int> _make(String outArg, String? player, String? source) async {
     stdout.writeln('d1_check: the player exited with $code; see capture.log');
     return code;
   }
-  final sum = sha256.convert(File('$slice/manifest.json').readAsBytesSync());
+  final sum = sha256.convert(manifest.bytes());
   File(
     '${out.path}/slice.txt',
   ).writeAsStringSync('${sum.toString().substring(0, 16)}\n');

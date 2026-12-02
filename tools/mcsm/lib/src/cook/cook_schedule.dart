@@ -6,7 +6,6 @@
 // per episode (the streaming spec in docs/superpowers/specs, "The schedule").
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
@@ -73,18 +72,15 @@ Map<String, Object?> cookSchedule(String slice) {
 
 /// The packages of [slice] in folder [rel] for resources of [kind]
 /// (`.scene` or `.dlog`), by file name, the low-end copies left out.
-List<File> _packages(String slice, String rel, String kind) =>
-    sliceListing(slice, rel).whereType<File>().where((f) {
-      final n = f.uri.pathSegments.last;
-      return n.contains('$kind.preloadpackage');
-    }).toList()..sort(
-      (a, b) => a.uri.pathSegments.last.compareTo(b.uri.pathSegments.last),
-    );
+List<GameFile> _packages(String slice, String rel, String kind) =>
+    sliceFiles(slice, rel).where((f) {
+      return f.baseName.contains('$kind.preloadpackage');
+    }).toList()..sort((a, b) => a.baseName.compareTo(b.baseName));
 
-Map _root(File f) => (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+Map _root(GameFile f) => (jsonDecode(f.readAsString()) as Map)['root'] as Map;
 
-String _stem(File f, String suffix) {
-  final n = f.uri.pathSegments.last;
+String _stem(GameFile f, String suffix) {
+  final n = f.baseName;
   return n.substring(0, n.length - suffix.length).toLowerCase();
 }
 
@@ -133,21 +129,17 @@ class _Files {
   /// The files of [kind] by lower-case stem, the slice-relative path each.
   Map<String, String> _list(_Kind kind) {
     final out = <String, String>{};
-    final base = Directory(sliceFile(slice, kind.folder)).absolute.path;
-    for (final e in sliceListing(slice, kind.folder, recursive: kind.deep)) {
-      if (e is! File) continue;
-      final n = e.uri.pathSegments.last;
+    for (final e in sliceEntries(slice, kind.folder, recursive: kind.deep)) {
+      final f = e.file;
+      if (f == null) continue;
+      final n = f.baseName;
       final suffix = kind.suffixes
           .where((x) => n.toLowerCase().endsWith(x))
           .firstOrNull;
       if (suffix == null) continue;
       final stem = n.substring(0, n.length - suffix.length).toLowerCase();
       // A clip's folder is its skeleton's. The first skeleton's form is kept.
-      final abs = e.absolute.path;
-      final under = abs.startsWith('$base/')
-          ? abs.substring(base.length + 1)
-          : _tail(abs, kind.folder);
-      final path = '${kind.folder}/$under';
+      final path = e.rel;
       // A clip's mesh form wins over its sidecar; a prop's clip has only
       // its JSON form (`animations/_props`).
       final had = out[stem];
@@ -162,10 +154,6 @@ class _Files {
       kind.suffixes.indexWhere((x) => path.toLowerCase().endsWith(x));
 
   /// [path]'s part after its folder [folder], for a file of another overlay.
-  static String _tail(String path, String folder) {
-    final i = path.lastIndexOf('/$folder/');
-    return path.substring(i + folder.length + 2);
-  }
 }
 
 typedef _Kind = ({String folder, List<String> suffixes, bool deep});
