@@ -12,8 +12,8 @@ import '../session/session.dart';
 import '../util/math3d.dart';
 import 'selectable.dart' show selectableBox;
 
-/// The prefs key the option is stored under (an int: 1 on; absent or 0 off),
-/// as the F1 panel's other settings, so the later menus can take it over.
+/// The prefs key of the option, an int that is 1 while it is on. The
+/// settings' Gameplay tab sets it.
 const keepVerbGapsPref = 'Reticle - Keep Selection In Verb Gaps';
 
 final _key = symbolOfLua(keepVerbGapsPref);

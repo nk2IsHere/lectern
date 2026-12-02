@@ -274,42 +274,6 @@ void main() {
     expect(god, isTrue);
   });
 
-  testWidgets('the verb-gap switch shows the option and reaches its callback', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(380, 2400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    bool? keep;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData.dark(useMaterial3: true),
-        home: DebugPanel(
-          state: DebugState(),
-          status: const DebugStatus(time: 1, frame: 30),
-          chores: const [],
-          onPause: (_) {},
-          onStep: () {},
-          onSpeed: (_) {},
-          onDump: () {},
-          onSkip: (_) {},
-          onRestart: (_, _) {},
-          keepVerbGaps: true,
-          onKeepVerbGaps: (on) => keep = on,
-        ),
-      ),
-    );
-    final sw = find.byKey(const Key('keepVerbGaps'));
-    await tester.scrollUntilVisible(
-      sw,
-      100,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(tester.widget<Switch>(sw).value, isTrue);
-    await tester.tap(sw);
-    expect(keep, isFalse);
-  });
-
   testWidgets('the Render Quality control shows the prefs value and level '
       'and reaches its callback', (tester) async {
     tester.view.physicalSize = const Size(380, 2400);

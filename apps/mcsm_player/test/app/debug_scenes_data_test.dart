@@ -15,7 +15,6 @@ import 'package:mcsm_player/src/app/menu/game_catalog.dart';
 import 'package:mcsm_player/src/app/menu/game_menu.dart';
 import 'package:mcsm_player/src/app/menu/menu_kit.dart';
 import 'package:mcsm_player/src/app/menu/menu_service.dart';
-import 'package:mcsm_player/src/app/menu/settings_tabs.dart';
 import 'package:mcsm_player/src/app/platform/bindings.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 

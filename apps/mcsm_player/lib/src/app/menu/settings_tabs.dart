@@ -5,6 +5,7 @@
 // graphics options. The game's prefs are written as its Options menus
 // write them (GameMenuState.setPref).
 import 'package:flutter/widgets.dart';
+import 'package:mcsm_game/mcsm_game.dart' show keepVerbGapsPref;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../brightness.dart';
@@ -177,17 +178,31 @@ UiSettingsTab _gameplay(GameMenuState m) =>
         onChanged: (i) => m.setPref('Enable Reticle Hint Dots', i == 0),
         description: m.text('tooltip_displayStyle', ''),
       ),
-      UiSettingChoice(
+      UiSettingCheck(
+        'verbGaps',
+        'Keep Selection Between Verbs',
+        value: switch (m.pref(keepVerbGapsPref)) {
+          final num v => v != 0,
+          final bool b => b,
+          _ => false,
+        },
+        onChanged: (v) => m.setPref(keepVerbGapsPref, v ? 1 : 0),
+        description:
+            'Keeps the reticle\'s selection while it is between two stacked '
+            'verbs, where the game drops it, and a click there chooses the '
+            'nearer verb. Default off.',
+      ),
+      UiSettingCheck(
         'developer',
         'Enable Developer Options',
-        values: const ['Off', 'On'],
-        index: developerOptionsOn(m.widget.options.renderPrefs) ? 1 : 0,
-        onChanged: (i) =>
-            m.widget.options.onRenderPref(developerKey, i == 1 ? '1' : null),
+        value: developerOptionsOn(m.widget.options.renderPrefs),
+        onChanged: (v) =>
+            m.widget.options.onRenderPref(developerKey, v ? '1' : null),
         description:
-            'Shows the Debug tab of an episode\'s More Options and lets the '
-            'debug keys act in play (F1 the panel, F3 the log, F7 the '
-            'review, F5, F6, F12, P and [). Default off.',
+            'Shows the Developer entry of the pause menu and the Debug tab '
+            'of an episode\'s More Options, and lets the debug keys act in '
+            'play (F1 the panel, F3 the log, F7 the review, F5, F6, F12, P '
+            'and [). Default off.',
       ),
     ]);
 

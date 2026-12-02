@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_game/mcsm_game.dart' show keepVerbGapsPref;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/brightness.dart';
 import 'package:mcsm_player/src/app/launch/args.dart' show InputDevice;
@@ -66,7 +67,7 @@ void main() {
 
   test(
     'a season\'s texts come from its own menus; a pref write keeps the '
-    'store\'s index',
+    'store\'s index and creates a key the prefs lack',
     () async {
       final s2 = await readMenuSeason(
         catalog[2]!.first.path,
@@ -89,6 +90,7 @@ void main() {
       await writeMenuPrefs(catalog[2]!.first.path, tmp.path, {
         'Volume Music': 0.3,
         'Enable Subtitles': false,
+        keepVerbGapsPref: 1,
       });
       expect(File('${tmp.path}/store.json').existsSync(), isFalse);
       final back = await readMenuSeason(
@@ -98,6 +100,9 @@ void main() {
       );
       expect(back.prefs['Volume Music'], closeTo(0.3, 1e-6));
       expect(back.prefs['Enable Subtitles'], false);
+      // The prefs lack the player's own reticle option until a write
+      // creates it.
+      expect(back.prefs[keepVerbGapsPref], 1);
     },
     skip: !ready,
     timeout: const Timeout(Duration(minutes: 3)),

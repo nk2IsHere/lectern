@@ -294,23 +294,6 @@ class Session {
   /// The run's own render settings changed (the launcher keeps them).
   void Function(Map<String, String> prefs)? onRenderPrefs;
 
-  /// The player option "keep the selection in verb gaps" (off by default,
-  /// the exe's behaviour; docs/quirks/Q-ui-s2-reticle-verb-gap.md), as the
-  /// game's prefs hold it.
-  bool get keepVerbGaps {
-    final prefs = view.runtime.props.byStoreKey('prefs.prop');
-    return switch (prefs?.own(symbolOfLua(keepVerbGapsPref))?.value) {
-      final num v => v != 0,
-      final bool b => b,
-      _ => false,
-    };
-  }
-
-  /// Sets it into the game's prefs, saved and recorded as the other F1
-  /// settings are; off removes the key, so the prefs are as before.
-  set keepVerbGaps(bool on) =>
-      sim.post(PrefOp(keepVerbGapsPref, on ? 1 : null));
-
   /// The game's phases of the last tick (ms), for the frame graph.
   void Function(List<(String, double)> phases)? onPhases;
 

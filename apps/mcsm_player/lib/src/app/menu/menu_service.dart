@@ -134,7 +134,8 @@ final class MenuSeasonData {
 }
 
 /// The prefs the settings show, as both seasons' Options menus name them
-/// [SRC Menu_Options.lua of both seasons].
+/// [SRC Menu_Options.lua of both seasons], and the player's own reticle
+/// option.
 const prefKeys = [
   'Volume Master',
   'Volume Music',
@@ -144,6 +145,7 @@ const prefKeys = [
   'Enable Reticle Hint Dots',
   'Brightness',
   'FX anti-aliasing',
+  keepVerbGapsPref,
 ];
 
 /// Reads [nodes] of the menus' texts, the saves and the prefs of the
@@ -160,8 +162,9 @@ Future<MenuSeasonData> readMenuSeason(
 
 /// Sets [prefs], a bool or a number by key, in [store]'s prefs of the
 /// season whose episode [slice] is, as the season's Options menu sets them
-/// with PropertySet on the prefs and the store's save of prefs.prop. Runs
-/// on a worker isolate.
+/// with PropertySet on the prefs and the store's save of prefs.prop. A key
+/// the prefs lack, such as the player's own reticle option, is created with
+/// the value's type. Runs on a worker isolate.
 Future<void> writeMenuPrefs(
   String slice,
   String store,
@@ -172,7 +175,19 @@ Future<void> writeMenuPrefs(
   // after the changes.
   final g = _session(slice, store, system: false);
   for (final MapEntry(:key, :value) in prefs.entries) {
-    g.lua.sm.doString('PropertySet(GetPreferences(), ${_lua(key)}, $value)');
+    final type = switch (value) {
+      bool() => 'bool',
+      int() => 'int',
+      _ => 'float',
+    };
+    g.lua.sm.doString('''
+      local p, k = GetPreferences(), ${_lua(key)}
+      if PropertyExists(p, k) then
+        PropertySet(p, k, $value)
+      else
+        PropertyCreate(p, k, "$type", $value)
+      end
+    ''');
   }
   UserStore(store).save(g, 'prefs.prop', index: false);
 });

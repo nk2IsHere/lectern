@@ -323,8 +323,6 @@ extension _PlayerDebugActions on _PlayerAppState {
         graphicsPref: session.renderer == null ? null : session.graphicsPref,
         onGraphicsPref: (k, v) =>
             _panelSet(() => session.setGraphicsPref(k, v)),
-        keepVerbGaps: session.keepVerbGaps,
-        onKeepVerbGaps: (on) => _panelSet(() => session.keepVerbGaps = on),
         onRestart: _restart,
         onLauncher: widget.onLauncher,
         info: _gameInfo(),
