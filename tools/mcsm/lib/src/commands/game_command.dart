@@ -196,6 +196,13 @@ class _Remake extends Command<int> {
       )
       ..addOption('season', allowed: ['s1', 's2'])
       ..addOption('slice', help: 'Only this episode (`ep101`, …).')
+      ..addOption(
+        'into',
+        allowed: ['archive', 'folder'],
+        help:
+            'The form of a remade episode: archive packs it, folder writes '
+            'files. By default it keeps its form.',
+      )
       ..addOption('repo', help: 'The mcsm checkout (default: found from here).')
       ..addOption(
         'installs',
@@ -258,6 +265,10 @@ class _Remake extends Command<int> {
         runSlicer: runSlicer,
         out: out,
         progress: (w) => out.writeln('progress: ${i + 1}/${todo.length} $w'),
+        intoArchive: switch (argResults!['into']) {
+          null => null,
+          final v => v == 'archive',
+        },
       );
       ok ? taken++ : left++;
     }
@@ -305,7 +316,15 @@ class _Take extends Command<int> {
     argParser
       ..addOption('episode', mandatory: true)
       ..addOption('step', mandatory: true, help: 'What was done to it.')
-      ..addOption('at', help: 'The commit of the code that did it.');
+      ..addOption('at', help: 'The commit of the code that did it.')
+      ..addOption(
+        'into',
+        allowed: ['archive', 'folder'],
+        help:
+            'The form of the episode: archive packs it with the entries of a '
+            'packed slice copied raw, folder writes files. By default it '
+            'keeps its form.',
+      );
   }
   final StringSink out;
   @override
@@ -327,12 +346,20 @@ class _Take extends Command<int> {
       return 1;
     }
     final at = argResults!['at'] as String?;
-    await mergeEpisode(episode, dir, (
-      at: at,
-      step:
-          '${DateTime.now().toUtc().toIso8601String().substring(0, 10)}: '
-          '${argResults!['step']}',
-    ));
+    await mergeEpisode(
+      episode,
+      dir,
+      (
+        at: at,
+        step:
+            '${DateTime.now().toUtc().toIso8601String().substring(0, 10)}: '
+            '${argResults!['step']}',
+      ),
+      intoArchive: switch (argResults!['into']) {
+        null => null,
+        final v => v == 'archive',
+      },
+    );
     out.writeln('$name: taken from $dir');
     return 0;
   }

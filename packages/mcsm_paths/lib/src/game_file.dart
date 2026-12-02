@@ -143,6 +143,9 @@ final class GameFile {
     return p.substring(p.lastIndexOf('/') + 1);
   }
 
+  /// The CRC-32 of an archive's entry, null for a file on disk.
+  int? get crc => packed ? _archive.entry(entry).crc : null;
+
   // alloc-cold: once per file that a reader sizes.
   int get length =>
       packed ? _archive.entry(entry).size : File(path).lengthSync();

@@ -165,36 +165,37 @@ Future<Map<String, (int, int)>> buildGameFolder(
 }
 
 /// What of [source] its episode in the game folder [game] reads otherwise
-/// than the slice: each path the lookup ([sliceFile]) finds with other
+/// than the slice: each path the lookup ([sliceGameFile]) finds with other
 /// bytes or not at all, and the paths the episode's whole view
-/// ([slicePaths]) holds that the slice doesn't, or lacks that it holds.
+/// ([slicePaths]) holds that the slice doesn't, or lacks that it holds. The
+/// game folder's overlays may be of either form.
 Future<List<String>> checkGameEpisode(String game, GameSource source) async {
   final episode = '$game/${source.name}';
   final paths = _sliceFiles(source.dir);
-  final looked = [for (final p in paths) sliceFile(episode, p)];
+  final looked = [for (final p in paths) sliceGameFile(episode, p)];
   final out = <String>[
     for (var i = 0; i < paths.length; i++)
-      if (!File(looked[i]).existsSync()) 'missing: ${paths[i]}',
+      if (looked[i] == null) 'missing: ${paths[i]}',
   ];
   if (out.isNotEmpty) return out;
+  final found = [for (final f in looked) f!];
   final a = await hashFiles([for (final p in paths) '${source.dir}/$p']);
-  final b = await hashFiles(looked);
+  final b = await hashGameFiles(found);
   // The manifest is the slice's with its records and the files it didn't
   // record added.
   final want0 = File('${source.dir}/manifest.json').existsSync()
       ? episodeManifest(source.dir, paths)
       : null;
   final wantManifest = want0?.text;
-  final assetsAt = '$episode/$assetsFile';
+  final assets = overlayGameFile(episode, assetsFile);
   if (want0 != null &&
-      (!File(assetsAt).existsSync() ||
-          File(assetsAt).readAsStringSync() != want0.assets)) {
+      (assets == null || assets.readAsString() != want0.assets)) {
     out.add('differs: $assetsFile');
   }
   out.addAll([
     for (var i = 0; i < paths.length; i++)
       if (paths[i] == 'manifest.json' && wantManifest != null
-          ? File(looked[i]).readAsStringSync() != wantManifest
+          ? found[i].readAsString() != wantManifest
           : a[i] != b[i])
         'differs: ${paths[i]}',
   ]);
@@ -203,8 +204,9 @@ Future<List<String>> checkGameEpisode(String game, GameSource source) async {
   for (var i = 0; i < paths.length; i++) {
     final u = unitOf(paths[i]);
     if (u == '<own>') continue;
-    final at = looked[i].substring(0, looked[i].length - paths[i].length);
-    if ((from[u] ??= at) != at) out.add('split unit: $u');
+    final at = found[i].diskPath;
+    final overlay = at.substring(0, at.length - paths[i].length);
+    if ((from[u] ??= overlay) != overlay) out.add('split unit: $u');
   }
   final want = {for (final p in paths) p.toLowerCase()};
   final view = {for (final p in slicePaths(episode)) p.toLowerCase()};

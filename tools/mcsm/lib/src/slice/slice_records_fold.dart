@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mcsm_paths/mcsm_paths.dart' show manifestRecords;
+import 'package:mcsm_paths/mcsm_paths.dart'
+    show manifestRecords, overlayGameFile;
 
 export 'package:mcsm_paths/mcsm_paths.dart' show manifestRecords;
 
@@ -16,8 +17,9 @@ Map<String, Object?> foldManifestRecords(
 ) {
   final records = <String, Object?>{
     for (final MapEntry(key: file, value: key) in manifestRecords.entries)
-      if (!manifest.containsKey(key) && File('$dir/$file').existsSync())
-        key: jsonDecode(File('$dir/$file').readAsStringSync()),
+      if (!manifest.containsKey(key))
+        if (overlayGameFile(dir, file) case final f?)
+          key: jsonDecode(f.readAsString()),
   };
   final out = <String, Object?>{};
   for (final MapEntry(:key, :value) in manifest.entries) {

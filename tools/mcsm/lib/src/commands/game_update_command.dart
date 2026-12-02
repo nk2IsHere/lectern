@@ -28,6 +28,14 @@ class GameUpdateCommand extends Command<int> {
       )
       ..addOption('season', allowed: ['s1', 's2'])
       ..addOption('slice', help: 'Only this episode (`ep101`, …).')
+      ..addOption(
+        'into',
+        allowed: ['archive', 'folder'],
+        help:
+            'The form of what it makes: archive packs each overlay into its '
+            'archives, folder writes files. By default a remade episode '
+            'keeps its form and a new season is packed.',
+      )
       ..addOption('repo', help: 'The mcsm checkout (default: found from here).')
       ..addOption(
         'installs',
@@ -55,6 +63,7 @@ class GameUpdateCommand extends Command<int> {
         Platform.environment['MCSM_INSTALLS'] ??
         repo;
     final only = argResults!['slice'] as String?;
+    final into = argResults!['into'] as String?;
     final game = gameDir();
     final seasons = [
       for (final season in ['s1', 's2'])
@@ -135,6 +144,7 @@ class GameUpdateCommand extends Command<int> {
         runSlicer: runSlicer,
         out: out,
         progress: progress,
+        intoArchive: into != 'folder',
       )) {
         failed++;
       }
@@ -163,6 +173,7 @@ class GameUpdateCommand extends Command<int> {
         runSlicer: runSlicer,
         out: out,
         progress: progress,
+        intoArchive: into == null ? null : into == 'archive',
       )) {
         remade.add(s.season);
       }

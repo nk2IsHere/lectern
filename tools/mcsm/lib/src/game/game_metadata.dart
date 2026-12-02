@@ -8,6 +8,7 @@ import '../cook/cook_agents.dart';
 import '../cook/cook_symbols.dart';
 import '../slice/slice_records_fold.dart';
 import 'game_folder.dart' show unitOf;
+import 'game_pack.dart' show episodeOrder;
 
 /// One step of an overlay's making: the commit of the code that did it,
 /// when known, and what it did.
@@ -100,13 +101,13 @@ String metadataText(
   Iterable<String> paths,
 ) {
   final m = foldManifestRecords(
-    jsonDecode(File('$slice/manifest.json').readAsStringSync())
+    jsonDecode(overlayGameFile(slice, 'manifest.json')!.readAsString())
         as Map<String, Object?>,
     slice,
   );
   // An episode's copy lists its assets already; a slice's manifest holds
   // them.
-  final entries = File('$slice/$assetsFile').existsSync()
+  final entries = overlayGameFile(slice, assetsFile) != null
       ? sliceAssets(slice)
       : assetEntries(m);
   final held = {
@@ -157,13 +158,14 @@ void writeSliceReport(
 /// its assets.json ([assetEntries]), its symbols' names and agents cooked
 /// ([cookSymbols], [cookAgents]) and its report at [reportTo] (default: where the tools
 /// read it); returns the manifest's bytes before and after, or null when it
-/// was in that form already.
+/// was in that form already. A packed episode gets its new files into its
+/// archives.
 (int, int)? tidyEpisode(String episode, {String? reportTo}) {
-  final f = File('$episode/manifest.json');
-  if (!f.existsSync()) return null;
-  final before = f.lengthSync();
+  final f = overlayGameFile(episode, 'manifest.json');
+  if (f == null) return null;
+  final before = f.length;
   final folded = foldManifestRecords(
-    jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+    jsonDecode(f.readAsString()) as Map<String, Object?>,
     episode,
   );
   // The cook's records, made where the manifest still holds them or they
@@ -171,15 +173,16 @@ void writeSliceReport(
   final cook = {
     for (final k in _cookedKeys)
       if (folded.containsKey(k) ||
-          !File('$episode/cooked/$k.json').existsSync())
+          overlayGameFile(episode, 'cooked/$k.json') == null)
         k,
   };
   final t = trimManifest(folded, cooked: _cookedKeys);
   final split = folded.containsKey('assets') || folded.containsKey('files');
-  if (cook.isEmpty &&
-      !split &&
-      t.report.isEmpty &&
-      !manifestRecords.keys.any((r) => File('$episode/$r').existsSync())) {
+  final records = [
+    for (final r in manifestRecords.keys)
+      if (overlayGameFile(episode, r) != null) r,
+  ];
+  if (cook.isEmpty && !split && t.report.isEmpty && records.isEmpty) {
     return null;
   }
   for (final k in cook) {
@@ -193,18 +196,27 @@ void writeSliceReport(
       );
   }
   writeSliceReport(episode, t.report, to: reportTo);
-  if (split) {
-    final a = File('$episode/$assetsFile');
-    if (a.existsSync()) a.deleteSync();
-    a.writeAsStringSync(assetsJson(assetEntries(folded)));
+  // New files, not written through: a file may be a clone or link.
+  void put(String rel, String text) {
+    final at = File('$episode/$rel');
+    if (at.existsSync()) at.deleteSync();
+    at.writeAsStringSync(text);
   }
+
+  if (split) put(assetsFile, assetsJson(assetEntries(folded)));
   final text = const JsonEncoder.withIndent(' ').convert(t.manifest);
-  // A new file, not written through: the manifest may be a clone or link.
-  f
-    ..deleteSync()
-    ..writeAsStringSync(text);
-  for (final r in manifestRecords.keys) {
+  put('manifest.json', text);
+  for (final r in records) {
     if (File('$episode/$r').existsSync()) File('$episode/$r').deleteSync();
+  }
+  if (PackedLayer.packedAt(episode)) {
+    SliceOverlays.forget(episode);
+    packOverlay(
+      episode,
+      order: episodeOrder(episode),
+      remove: {...records},
+      reorder: false,
+    );
   }
   SliceOverlays.forget(episode);
   return (before, text.length);
@@ -216,6 +228,7 @@ const cookedRecords = {
   'cooked/symbols.json',
   'cooked/branches.json',
   'cooked/agents.json',
+  'cooked/schedule.json',
 };
 
 /// The manifest keys the cook makes from the episode's own files instead.

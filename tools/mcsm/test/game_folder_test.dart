@@ -294,4 +294,79 @@ void main() {
     expect(File('$ep/scripts/Menu.lua').existsSync(), isFalse);
     expect(slicePaths(ep), contains('scripts/Menu.lua'));
   });
+
+  test('a remake into an archive goes in over a packed season', () async {
+    for (final e in ['ep1', 'ep2']) {
+      write('slices/$e/manifest.json', '{"slice": "$e"}');
+      write('slices/$e/textures/shared.png', 'same');
+    }
+    final game = '${tmp.path}/game';
+    final sources = [
+      for (final e in ['ep1', 'ep2'])
+        (season: 's1', name: e, dir: '${tmp.path}/slices/$e'),
+    ];
+    await buildGameFolder(game, sources);
+    final old = DateTime(2020);
+    for (final f in Directory(
+      game,
+    ).listSync(recursive: true).whereType<File>()) {
+      f.setLastModifiedSync(old);
+    }
+    for (final k in cookedNames) {
+      write('game/ep1/cooked/$k.json', '{}');
+    }
+    for (final o in ['s1', 'ep1', 'ep2']) {
+      packOverlay('$game/$o');
+    }
+    for (final s in sources) {
+      expect(await checkGameEpisode(game, s), isEmpty, reason: s.name);
+    }
+    final ep = '$game/ep1';
+    expect(staleRecords(ep, 0), isEmpty);
+    // A packed remake that keeps the shared texture and adds a clip.
+    write('made/manifest.json', '{"slice": "ep1", "again": true}');
+    write('made/textures/shared.png', 'same');
+    write('made/animations/new.glb', 'new clip ' * 100);
+    final made = '${tmp.path}/made';
+    packOverlay(made);
+    expect(await remakeChanges(ep, made), isEmpty);
+    await mergeEpisode(ep, made, (at: 'abcd1234', step: 'remade'));
+    expect(
+      [for (final e in Directory(ep).listSync()) e.path.split('/').last]
+        ..sort(),
+      ['cooked.zip', 'ep1.zip', 'metadata.yml'],
+    );
+    final layer = PackedLayer.at(ep)!;
+    expect(layer.archive!.names(), [
+      'manifest.json',
+      'assets.json',
+      'animations/new.glb',
+    ]);
+    final clip = sliceGameFile(ep, 'animations/new.glb')!;
+    expect(clip.crc, overlayGameFile(made, 'animations/new.glb')!.crc);
+    expect(clip.readAsString(), 'new clip ' * 100);
+    expect(sliceGameFile(ep, 'textures/shared.png')!.readAsString(), 'same');
+    // The take cooks the agents and the symbols where the slice has none.
+    expect(staleRecords(ep, 0), ['branches', 'schedule']);
+    write('game/ep1/json/prop/x.prop.json', '{}');
+    SliceOverlays.forget(ep);
+    expect(staleRecords(ep, 0), cookedNames);
+    File('$ep/json/prop/x.prop.json').deleteSync();
+    // A copy holds the packed view, and a take of it into a folder makes
+    // the episode a folder again.
+    final copy = '${tmp.path}/copy';
+    copyEpisode(ep, copy);
+    expect(File('$copy/textures/shared.png').readAsStringSync(), 'same');
+    expect(File('$copy/animations/new.glb').lengthSync(), 900);
+    await mergeEpisode(ep, copy, (
+      at: 'abcd1234',
+      step: 'taken',
+    ), intoArchive: false);
+    expect(PackedLayer.packedAt(ep), isFalse);
+    expect(
+      File('$ep/animations/new.glb').readAsStringSync(),
+      'new clip ' * 100,
+    );
+    expect(File('$ep/textures/shared.png').existsSync(), isFalse);
+  });
 }

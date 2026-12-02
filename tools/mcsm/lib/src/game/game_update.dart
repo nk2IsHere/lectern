@@ -11,10 +11,12 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../cook/cook_agents.dart';
 import '../cook/cook_branches.dart';
+import '../cook/cook_into.dart';
 import '../cook/cook_schedule.dart';
 import '../cook/cook_symbols.dart';
 import 'game_folder.dart';
 import 'game_metadata.dart';
+import 'game_pack.dart';
 import 'game_remake.dart';
 
 /// One slice of the game folder and how the slicer makes it: the season,
@@ -28,8 +30,8 @@ typedef Slicer = Future<int> Function(List<String> args);
 const cookedNames = ['agents', 'symbols', 'branches', 'schedule'];
 
 /// [s] sliced whole from [installs] into [staging], its records cooked,
-/// then its scenes and programs; the slice's folder, or null when a step
-/// failed. The records go first: a scene's cook lists `cooked/agents.json`
+/// then its scenes and programs, packed with [intoArchive] or a folder;
+/// the slice's folder, or null when a step failed. The records go first: a scene's cook lists `cooked/agents.json`
 /// among its inputs, so a scene cooked before the records is stale at the
 /// next cook and its stamp differs from an episode cooked again.
 Future<String?> makeSlice(
@@ -38,6 +40,7 @@ Future<String?> makeSlice(
   required String staging,
   required Slicer runSlicer,
   required void Function(String) progress,
+  bool intoArchive = true,
 }) async {
   final made = '$staging/slices/${s.name}';
   if (Directory(made).existsSync()) Directory(made).deleteSync(recursive: true);
@@ -47,6 +50,7 @@ Future<String?> makeSlice(
         '$installs/${s.season}',
         ...s.args,
         '--out=$staging',
+        '--into=${intoArchive ? 'archive' : 'folder'}',
       ]) !=
       0) {
     return null;
@@ -84,24 +88,23 @@ MadeStep madeStep(GameSlice s, String commit, String how) => (
       '(mcsm slice ${s.args.join(' ')}; mcsm cook --programs)',
 );
 
-/// The newest modification time of the files under [dirs] (folders or
-/// files; missing ones skipped), in milliseconds.
-int newestUnder(Iterable<String> dirs) {
+/// The newest modification time of the files [rels] of the overlay [dir]
+/// itself (files or folders; missing ones skipped), in milliseconds. An
+/// archive's entries have their times in steps of two seconds.
+int newestUnder(String dir, Iterable<String> rels) {
   var newest = 0;
-  void take(FileSystemEntity e) {
-    final t = e.statSync().modified.millisecondsSinceEpoch;
+  void take(GameFile f) {
+    final t = f.modified.millisecondsSinceEpoch;
     if (t > newest) newest = t;
   }
 
-  for (final d in dirs) {
-    switch (FileSystemEntity.typeSync(d)) {
-      case FileSystemEntityType.file:
-        take(File(d));
-      case FileSystemEntityType.directory:
-        for (final e in Directory(d).listSync(recursive: true)) {
-          if (e is File) take(e);
-        }
-      default:
+  for (final rel in rels) {
+    if (overlayGameFile(dir, rel) case final f?) {
+      take(f);
+      continue;
+    }
+    for (final e in overlayEntries(dir, rel, recursive: true)) {
+      if (e.file case final f?) take(f);
     }
   }
   return newest;
@@ -115,32 +118,30 @@ List<String> staleRecords(String episode, int beneathNewest) {
   final o = SliceOverlays.of(episode);
   final newest = [
     beneathNewest,
-    newestUnder([
-      '$episode/manifest.json',
-      '$episode/$assetsFile',
-      for (final d in const ['json', 'flows', 'scripts']) '$episode/$d',
-      // A mod's records and dialogs; the cook reads shipped bytecode and
-      // script views, not a mod's Lua.
-      for (final m in o.mods)
-        for (final d in const ['json', 'flows']) '$m/$d',
+    newestUnder(episode, [
+      'manifest.json',
+      assetsFile,
+      ...const ['json', 'flows', 'scripts'],
     ]),
+    // A mod's records and dialogs; the cook reads shipped bytecode and
+    // script views, not a mod's Lua.
+    for (final m in o.mods) newestUnder(m, const ['json', 'flows']),
   ].reduce((a, b) => a > b ? a : b);
   return [
     for (final k in cookedNames)
-      if (File('$episode/cooked/$k.json') case final f
-          when !f.existsSync() ||
-              f.statSync().modified.millisecondsSinceEpoch < newest)
+      if (overlayGameFile(episode, 'cooked/$k.json') case final f
+          when f == null || f.modified.millisecondsSinceEpoch < newest)
         k,
   ];
 }
 
 /// The newest of the files the cooked records of [season]'s episodes read
 /// from the season's folder.
-int seasonNewest(String game, String season) => newestUnder([
-  for (final d in const ['json', 'flows', 'scripts']) '$game/$season/$d',
-]);
+int seasonNewest(String game, String season) =>
+    newestUnder('$game/$season', const ['json', 'flows', 'scripts']);
 
-/// Cooks [which] of [episode]'s records into its `cooked/`.
+/// Cooks [which] of [episode]'s records into its `cooked/`, of a packed
+/// episode into its cooked archive.
 void cookRecords(String episode, Iterable<String> which) {
   for (final k in which) {
     final Object v = switch (k) {
@@ -157,11 +158,13 @@ void cookRecords(String episode, Iterable<String> which) {
       ..parent.createSync(recursive: true)
       ..writeAsStringSync(encoder.convert(v));
   }
+  if (PackedLayer.packedAt(episode)) foldCook(episode, const {});
 }
 
 /// [s] made again and put in place of its episode in [game]: taken on its
 /// own only where it adds to what the episode had, else with
-/// [acceptChanges]. Returns whether it was taken.
+/// [acceptChanges]. It is made packed with [intoArchive], by default in the
+/// episode's form, packed for a new one. Returns whether it was taken.
 Future<bool> remakeEpisode(
   GameSlice s, {
   required String game,
@@ -171,8 +174,12 @@ Future<bool> remakeEpisode(
   required Slicer runSlicer,
   required StringSink out,
   required void Function(String) progress,
+  bool? intoArchive,
 }) async {
   final episode = '$game/${s.name}';
+  final packed =
+      intoArchive ??
+      (!Directory(episode).existsSync() || PackedLayer.packedAt(episode));
   final staging = mcsmPath('work/game/${s.season}');
   final made = await makeSlice(
     s,
@@ -180,6 +187,7 @@ Future<bool> remakeEpisode(
     staging: staging,
     runSlicer: runSlicer,
     progress: progress,
+    intoArchive: packed,
   );
   if (made == null) {
     out.writeln('${s.name}: the slice or its cook failed; as it was');
@@ -212,6 +220,7 @@ Future<bool> remakeEpisode(
     episode,
     made,
     madeStep(s, commit, 'made whole by mcsm game'),
+    intoArchive: packed,
   );
   Directory(made).deleteSync(recursive: true);
   out.writeln('${s.name}: made at $commit');
@@ -219,8 +228,9 @@ Future<bool> remakeEpisode(
 }
 
 /// [season]'s folder of [game] made whole from [installs]: each of
-/// [slices] sliced and cooked into staging, then the folder built from them
-/// ([buildGameFolder]). Returns whether it was made.
+/// [slices] sliced and cooked into staging as a folder, then the folder
+/// built from them ([buildGameFolder]) and with [intoArchive] each of its
+/// overlays packed in the order of first need. Returns whether it was made.
 Future<bool> buildSeason(
   String season,
   List<GameSlice> slices, {
@@ -230,6 +240,7 @@ Future<bool> buildSeason(
   required Slicer runSlicer,
   required StringSink out,
   required void Function(String) progress,
+  bool intoArchive = true,
 }) async {
   final staging = mcsmPath('work/game/$season');
   final sources = <GameSource>[];
@@ -240,6 +251,7 @@ Future<bool> buildSeason(
       staging: staging,
       runSlicer: runSlicer,
       progress: progress,
+      intoArchive: false,
     );
     if (made == null) {
       out.writeln('${s.name}: the slice or its cook failed; $season not made');
@@ -257,6 +269,12 @@ Future<bool> buildSeason(
     },
     log: out.writeln,
   );
+  if (intoArchive) {
+    for (final name in [season, for (final s in slices) s.name]) {
+      progress('$name packing');
+      packOverlay('$game/$name', order: needOrder(game, name));
+    }
+  }
   Directory(staging).deleteSync(recursive: true);
   return true;
 }

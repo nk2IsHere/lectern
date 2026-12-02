@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -6,6 +7,7 @@ import 'file_link.dart';
 import 'game_files.dart';
 import 'game_folder.dart' show unitOf;
 import 'game_metadata.dart';
+import 'game_pack.dart' show episodeOrder;
 
 /// The code that makes an episode: a change under any of these since the
 /// last commit its `metadata.yml`'s `provenance:` steps name makes it stale. Wide
@@ -71,63 +73,79 @@ final class _SlicerHistory {
   }
 }
 
-/// The paths [episode] sees whose content [made] (a remade slice) changes
-/// or lacks, its listings aside: what a remake that only adds leaves alone.
+/// The paths [episode] sees whose content [made] (a remade slice of either
+/// form) changes or lacks, its listings aside: what a remake that only adds
+/// leaves alone.
 Future<List<String>> remakeChanges(String episode, String made) async {
   const listings = {'manifest.json', assetsFile, ...cookedRecords};
-  final sees = slicePaths(episode);
   final old = [
-    for (final p in sees)
+    for (final p in slicePaths(episode))
       if (p.isNotEmpty && !listings.contains(p)) p,
   ];
-  final present = [
+  final pairs = [
     for (final p in old)
-      if (File('$made/$p').existsSync()) p,
+      if (overlayGameFile(made, p) case final f?)
+        (p, sliceGameFile(episode, p)!, f),
   ];
-  final a = await hashFiles([for (final p in present) sliceFile(episode, p)]);
-  final b = await hashFiles([for (final p in present) '$made/$p']);
-  final same = {
-    for (var i = 0; i < present.length; i++)
-      if (a[i] == b[i]) present[i],
-  };
+  final same = await samePaths(pairs);
   return [
     for (final p in old)
       if (!same.contains(p)) p,
   ];
 }
 
-/// [made] (a remade slice of [episode]) put in [episode]'s place: a new
-/// overlay beside it holds the slice's own units and every file the
-/// overlays beneath lack or hold otherwise, with its `metadata.yml`
-/// ([step] added to its `provenance:`); then it replaces the old
-/// one. Nothing beneath is written.
-Future<void> mergeEpisode(String episode, String made, MadeStep step) async {
-  final meta = overlayMetadata(episode)!;
-  final beneath = SliceOverlays.of(episode).beneath;
-  final paths = [
-    for (final p in listFiles(made))
-      if (!p.endsWith('/') &&
-          p != SliceOverlays.metadataFile &&
-          p != assetsFile &&
-          !foldedFile(p))
-        p,
+/// The paths of [pairs] whose two files hold the same bytes: the lengths
+/// and the CRCs of two entries compared first, the rest hashed on several
+/// isolates.
+Future<Set<String>> samePaths(List<(String, GameFile, GameFile)> pairs) async {
+  final open = [
+    for (final pair in pairs)
+      if (pair.$2.length == pair.$3.length &&
+          (!pair.$2.packed || !pair.$3.packed || pair.$2.crc == pair.$3.crc))
+        pair,
   ];
+  final a = await hashGameFiles([for (final p in open) p.$2]);
+  final b = await hashGameFiles([for (final p in open) p.$3]);
+  return {
+    for (var i = 0; i < open.length; i++)
+      if (a[i] == b[i]) open[i].$1,
+  };
+}
+
+/// The own files of the overlay or slice [dir] of either form, as paths in
+/// it, without its `metadata.yml`.
+Map<String, GameFile> ownFiles(String dir) => {
+  for (final e in overlayEntries(dir, '', recursive: true))
+    if (e.file case final f? when e.rel != SliceOverlays.metadataFile) e.rel: f,
+};
+
+/// [made] (a remade slice of [episode], of either form) put in [episode]'s
+/// place: a new overlay beside it holds the slice's own units and every
+/// file the overlays beneath lack or hold otherwise, with its
+/// `metadata.yml` ([step] added to its `provenance:`); then it replaces the
+/// old one. Nothing beneath is written. [intoArchive] packs the new
+/// overlay, in the order of first need with the entries of a packed slice
+/// copied raw, or writes a folder; by default it keeps the episode's form.
+Future<void> mergeEpisode(
+  String episode,
+  String made,
+  MadeStep step, {
+  bool? intoArchive,
+}) async {
+  final meta = overlayMetadata(episode)!;
+  final packed = intoArchive ?? PackedLayer.packedAt(episode);
+  final beneath = SliceOverlays.of(episode).beneath;
+  final files = ownFiles(made)
+    ..removeWhere((p, _) => p == assetsFile || foldedFile(p));
+  final paths = files.keys.toList()..sort();
   // Each path's file beneath, the nearest that has one.
-  String? below(String p) => beneath
-      .map((b) => '$b/$p')
-      .where((f) => File(f).existsSync())
-      .firstOrNull;
-  final under = <String, String>{
+  GameFile? below(String p) =>
+      beneath.map((b) => overlayGameFile(b, p)).nonNulls.firstOrNull;
+  final same = await samePaths([
     for (final p in paths)
-      if (unitOf(p) != '<own>') p: ?below(p),
-  };
-  final inBase = under.keys.toList();
-  final a = await hashFiles([for (final p in inBase) '$made/$p']);
-  final b = await hashFiles([for (final p in inBase) under[p]!]);
-  final same = {
-    for (var i = 0; i < inBase.length; i++)
-      if (a[i] == b[i]) inBase[i],
-  };
+      if (unitOf(p) != '<own>')
+        if (below(p) case final b?) (p, files[p]!, b),
+  ]);
   // A unit is left to what lies beneath only whole: a file and its
   // sidecars are found from each other's path.
   final units = <String, List<String>>{};
@@ -135,40 +153,59 @@ Future<void> mergeEpisode(String episode, String made, MadeStep step) async {
     (units[unitOf(p)] ??= []).add(p);
   }
   final shared = {
-    for (final MapEntry(key: u, value: files) in units.entries)
-      if (u != '<own>' && files.every(same.contains)) ...files,
+    for (final MapEntry(key: u, value: members) in units.entries)
+      if (u != '<own>' && members.every(same.contains)) ...members,
   };
+  final name = episode.substring(episode.lastIndexOf('/') + 1);
   final next = '$episode.next', old = '$episode.old';
   for (final d in [next, old]) {
     if (Directory(d).existsSync()) Directory(d).deleteSync(recursive: true);
   }
-  final manifest = File('$made/manifest.json').existsSync()
+  final manifest = files.containsKey('manifest.json')
       ? episodeManifest(made, paths)
       : null;
-  final dirs = <String>{};
-  for (final p in paths) {
-    if (shared.contains(p)) continue;
-    final to = '$next/$p';
-    final dir = to.substring(0, to.lastIndexOf('/'));
-    if (dirs.add(dir)) Directory(dir).createSync(recursive: true);
-    if (p == 'manifest.json' && manifest != null) {
-      // Written again for what lies beneath, they list the same view as the
-      // copy's manifest, so they keep its time: the cooked records judge
-      // their freshness by it (staleRecords).
-      final time = File('$made/manifest.json').lastModifiedSync();
-      File(to)
-        ..writeAsStringSync(manifest.text)
-        ..setLastModifiedSync(time);
-      File('$next/$assetsFile')
-        ..writeAsStringSync(manifest.assets)
-        ..setLastModifiedSync(time);
-    } else {
-      linkFile('$made/$p', to);
+  // Written again for what lies beneath, the manifest and the asset list
+  // list the same view as the slice's manifest, so they keep its time: the
+  // cooked records judge their freshness by it (staleRecords).
+  final time = files['manifest.json']?.modified;
+  final kept = [
+    for (final p in paths)
+      if (!shared.contains(p)) p,
+  ];
+  Directory(next).createSync(recursive: true);
+  if (packed) {
+    final seconds = (time ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
+    writeOverlayArchives(next, name: name, [
+      for (final p in inNeedOrder([
+        ...kept,
+        if (manifest != null) assetsFile,
+      ], episodeOrder(made)))
+        if (p == 'manifest.json' && manifest != null)
+          (p, EntryBytes(utf8.encode(manifest.text), seconds))
+        else if (p == assetsFile)
+          (p, EntryBytes(utf8.encode(manifest!.assets), seconds))
+        else
+          (p, EntrySource.of(files[p]!)),
+    ]);
+  } else {
+    final dirs = <String>{};
+    for (final p in kept) {
+      final to = '$next/$p';
+      final dir = to.substring(0, to.lastIndexOf('/'));
+      if (dirs.add(dir)) Directory(dir).createSync(recursive: true);
+      if (p == 'manifest.json' && manifest != null) {
+        File(to)
+          ..writeAsStringSync(manifest.text)
+          ..setLastModifiedSync(time!);
+        File('$next/$assetsFile')
+          ..writeAsStringSync(manifest.assets)
+          ..setLastModifiedSync(time);
+      } else {
+        placeGameFile(files[p]!, to);
+      }
     }
   }
-  Directory(next).createSync(recursive: true);
   if (manifest != null) writeSliceReport(episode, manifest.report);
-  final name = episode.substring(episode.lastIndexOf('/') + 1);
   File('$next/${SliceOverlays.metadataFile}').writeAsStringSync(
     metadataText(
       '$name: an episode of ${SliceOverlays.dependenciesOf(meta).join(', ')}.',
@@ -185,11 +222,24 @@ Future<void> mergeEpisode(String episode, String made, MadeStep step) async {
   tidyEpisode(episode);
 }
 
+/// Puts [f] at the new path [to]: a file on disk linked ([linkFile]), an
+/// archive's entry written out with its time.
+void placeGameFile(GameFile f, String to, {bool writable = false}) {
+  if (!f.packed) {
+    linkFile(f.path, to, writable: writable);
+    return;
+  }
+  File(to)
+    ..writeAsBytesSync(f.bytes())
+    ..setLastModifiedSync(f.modified);
+}
+
 /// [episode]'s whole view without mods (every path [slicePaths] lists,
-/// from wherever the lookup finds it) put into the new folder [dir]: a slice of its own
-/// that a refresh tool writes into before [mergeEpisode] takes it back.
-/// Its files are APFS clones on macOS and copies elsewhere: a hard link
-/// written in place would change the season's file.
+/// from wherever the lookup finds it) put into the new folder [dir]: a
+/// slice of its own that a refresh tool writes into before [mergeEpisode]
+/// takes it back. Its files are APFS clones on macOS, copies elsewhere and
+/// written out from a packed overlay's archive: a hard link written in
+/// place would change the season's file.
 void copyEpisode(String episode, String dir) {
   if (Directory(dir).existsSync()) {
     throw FileSystemException('exists', dir);
@@ -206,7 +256,7 @@ void copyEpisode(String episode, String dir) {
       final to = '$dir/$p';
       final at = to.substring(0, to.lastIndexOf('/'));
       if (dirs.add(at)) Directory(at).createSync(recursive: true);
-      linkFile(sliceFile(episode, p), to, writable: true);
+      placeGameFile(sliceGameFile(episode, p)!, to, writable: true);
     }
   } finally {
     SliceOverlays.pointers = had;

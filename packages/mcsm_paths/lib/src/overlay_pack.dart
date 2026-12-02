@@ -64,16 +64,21 @@ List<String> inNeedOrder(Iterable<String> paths, List<String> order) {
 // alloc-cold: a tool's write of one overlay.
 /// Writes the archives of the overlay folder [dir] from [entries] in their
 /// order: the paths under `cooked/` into `cooked.zip` and the rest into
-/// `<name>.zip`. An archive that gets no entries is deleted. With [check]
-/// every entry is read back and compared with its source.
+/// `<name>.zip`, [name] the folder's own by default. An archive that gets
+/// no entries is deleted. With [check] every entry is read back and
+/// compared with its source.
 void writeOverlayArchives(
   String dir,
   List<(String, EntrySource)> entries, {
+  String? name,
   int level = 9,
   bool check = false,
   bool Function(String rel) store = storedEntry,
 }) {
-  final zips = [PackedLayer.archivePath(dir), PackedLayer.cookedPath(dir)];
+  final zips = [
+    name == null ? PackedLayer.archivePath(dir) : '$dir/$name.zip',
+    PackedLayer.cookedPath(dir),
+  ];
   for (var z = 0; z < 2; z++) {
     final part = [
       for (final e in entries)

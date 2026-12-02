@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// [dir]'s files, as paths under it with `/`, sorted, and its empty
 /// folders as `<path>/`. Links are not followed.
@@ -22,14 +23,19 @@ List<String> listFiles(String dir) {
   return out..sort();
 }
 
-/// The SHA-256 (hex) of each of [paths], hashed on several isolates:
-/// the files dealt out largest first, so each isolate gets a like share
-/// of the bytes (a slice's big files sit together by path).
-Future<List<String>> hashFiles(List<String> paths) async {
-  if (paths.isEmpty) return const [];
+/// The SHA-256 (hex) of each of [paths], hashed on several isolates.
+Future<List<String>> hashFiles(List<String> paths) =>
+    hashGameFiles([for (final p in paths) GameFile.file(p)]);
+
+/// The SHA-256 (hex) of each of [files], files on disk or entries of
+/// archives, hashed on several isolates: the files dealt out largest
+/// first, so each isolate gets a like share of the bytes (a slice's big
+/// files sit together by path).
+Future<List<String>> hashGameFiles(List<GameFile> files) async {
+  if (files.isEmpty) return const [];
   final workers = (Platform.numberOfProcessors - 2).clamp(1, 8);
-  final sizes = [for (final p in paths) File(p).lengthSync()];
-  final order = List.generate(paths.length, (i) => i)
+  final sizes = [for (final f in files) f.length];
+  final order = List.generate(files.length, (i) => i)
     ..sort((a, b) => sizes[b].compareTo(sizes[a]));
   final parts = List.generate(workers, (_) => <int>[]);
   final load = List.filled(workers, 0);
@@ -44,9 +50,9 @@ Future<List<String>> hashFiles(List<String> paths) async {
   final results = await Future.wait([
     for (final part in parts)
       if (part.isNotEmpty)
-        Isolate.run(() => [for (final i in part) hashFile(paths[i])]),
+        Isolate.run(() => [for (final i in part) hashGameFile(files[i])]),
   ]);
-  final out = List.filled(paths.length, '');
+  final out = List.filled(files.length, '');
   var r = 0;
   for (final part in parts) {
     if (part.isEmpty) continue;
@@ -56,6 +62,25 @@ Future<List<String>> hashFiles(List<String> paths) async {
     }
   }
   return out;
+}
+
+/// The SHA-256 (hex) of [f]: a file on disk read in 4 MB pieces, an
+/// archive's entry read whole.
+String hashGameFile(GameFile f) =>
+    f.packed ? sha256.convert(f.bytes()).toString() : hashFile(f.path);
+
+/// Returns true when [a] and [b] hold the same bytes: their lengths first,
+/// the CRCs of two archives' entries next, then the bytes.
+bool sameGameFile(GameFile a, GameFile b) {
+  if (a.length != b.length) return false;
+  if (a.packed && b.packed && a.crc != b.crc) {
+    return false;
+  }
+  final x = a.bytes(), y = b.bytes();
+  for (var i = 0; i < x.length; i++) {
+    if (x[i] != y[i]) return false;
+  }
+  return true;
 }
 
 /// The SHA-256 (hex) of the file at [path], read in 4 MB pieces.
