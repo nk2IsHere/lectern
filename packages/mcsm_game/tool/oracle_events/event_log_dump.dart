@@ -75,7 +75,9 @@ Map<String, Object?>? exeEventLog(Iterable<Map<String, Object?>> oracleLines) {
 /// same order of id, tag by tag, with the same data (a number to the 14
 /// significant digits of Lua's `tostring`). The ids themselves are left
 /// out: the exe numbers engine-side events the port does not make, so its
-/// ids run ahead of the port's ([eventLogIdOffsets]).
+/// ids run ahead of the port's ([eventLogIdOffsets]). An exe log whose dialog
+/// nodes come in runs ([compactNodes], a fixture's) is compared with the
+/// session's in the same form.
 List<String> compareEventLogs(
   Map<String, Object?> exe,
   Map<String, Object?> port,
@@ -83,17 +85,23 @@ List<String> compareEventLogs(
   final logs = (port['logs'] as List).cast<Map>();
   if (logs.length != 1) return ['the session has ${logs.length} event logs'];
   if (exe['active'] != true) return ['the exe\'s slot log is not active'];
-  final (a, b) = _byId(exe, logs.single);
+  var (a, b) = _byId(exe, logs.single);
+  if (a.any((e) => e.containsKey('run'))) b = compactNodes(b);
   final out = <String>[];
+  String show(Map e) => e.containsKey('run')
+      ? '${e['tag']} x${e['run']} ${e['hash']}'
+      : '${e['tag']} ${e['data']}';
   for (var i = 0; i < a.length || i < b.length; i++) {
     final x = i < a.length ? a[i] : null;
     final y = i < b.length ? b[i] : null;
     if (x == null || y == null) {
-      out.add(
-        x == null
-            ? 'port only ${y!['tag']} ${y['data']}'
-            : 'exe only ${x['tag']} ${x['data']}',
-      );
+      out.add(x == null ? 'port only ${show(y!)}' : 'exe only ${show(x)}');
+      continue;
+    }
+    if (x.containsKey('run') || y.containsKey('run')) {
+      if (x['run'] != y['run'] || x['hash'] != y['hash']) {
+        out.add('exe ${show(x)} | port ${show(y)}');
+      }
       continue;
     }
     if (x['tag'] != y['tag'] ||
@@ -120,10 +128,54 @@ List<int> eventLogIdOffsets(
   ];
 }
 
+const _node = 'Executing Dialog Node';
+
+/// The session's [events] in id order with each run of up to 256 dialog node
+/// events as one entry `{tag, run, hash}`, the run's length and the 64-bit
+/// FNV-1a hash of its symbols as 16 hex digits joined by commas
+/// (research/2026-12-02/references/reference_fixture.py).
+List<Map> compactNodes(List<Map> events) {
+  final out = <Map>[];
+  final nodes = <String>[];
+  void flush() {
+    if (nodes.isEmpty) return;
+    var h = 0xcbf29ce484222325;
+    for (final c in utf8.encode(nodes.join(','))) {
+      h = (h ^ c) * 0x100000001b3;
+    }
+    out.add({
+      'tag': _node,
+      'run': nodes.length,
+      'hash': BigInt.from(h).toUnsigned(64).toRadixString(16).padLeft(16, '0'),
+    });
+    nodes.clear();
+  }
+
+  for (final e in events) {
+    if (e['tag'] != _node) {
+      flush();
+      out.add(e);
+      continue;
+    }
+    nodes.add(
+      BigInt.parse(
+        '${e['data']}',
+        radix: 16,
+      ).toRadixString(16).padLeft(16, '0'),
+    );
+    if (nodes.length == 256) flush();
+  }
+  flush();
+  return out;
+}
+
 (List<Map>, List<Map>) _byId(Map<String, Object?> exe, Map port) {
   int id(Map e) => (e['id'] as num).toInt();
-  final a = [for (final e in (exe['events'] as List).cast<Map>()) e]
-    ..sort((x, y) => id(x).compareTo(id(y)));
+  // A fixture's exe log is in id order already and its node runs have no id.
+  final exeEvents = (exe['events'] as List).cast<Map>();
+  final a = exeEvents.any((e) => e.containsKey('run'))
+      ? exeEvents
+      : ([...exeEvents]..sort((x, y) => id(x).compareTo(id(y))));
   final b = [for (final e in (port['events'] as List).cast<Map>()) e]
     ..sort((x, y) => id(x).compareTo(id(y)));
   return (a, b);

@@ -1,0 +1,7 @@
+treasure room	voice_start	late event:/Langs/Character 2D exe 10.000 port 9.967
+treasure room	voice_start	late event:/Langs/Character 2D exe 12.067 port 12.033
+treasure room	voice_start	late event:/Langs/Character 2D exe 17.700 port 17.667
+treasure room	voice_start	late event:/Langs/Character 2D exe 24.533 port 24.500
+treasure room	voice_start	late event:/Langs/Character 2D exe 32.400 port 32.333
+treasure room	voice_start	late event:/Langs/Character 2D exe 167.267 port 167.233
+treasure room	sound_start	late event:/201/110_beaconTown/SFX/sfx_idle_chicken_multi_1_3d exe 0.333 port 0.300

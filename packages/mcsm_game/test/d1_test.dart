@@ -5,30 +5,36 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
 import 'support/slice.dart';
 
-/// The accepted D1 run (the baseline event log).
-final _baseline =
-    Platform.environment['MCSM_D1_BASELINE'] ??
-    mcsmPath('reports/3g/accept/events.jsonl');
+/// The accepted D1 run's events that the tests compare with, a fixture whose
+/// choice texts are hashes ([_textHash]).
+List<Map<String, Object?>> _baseline() => [
+  for (final e
+      in (jsonDecode(File('test/fixtures/d1_baseline.json').readAsStringSync())
+              as Map)['events']
+          as List)
+    (e as Map).cast<String, Object?>(),
+];
+
+/// The 64-bit FNV-1a hash of [text]'s UTF-8 bytes as 16 hex digits.
+String _textHash(Object? text) {
+  var h = 0xcbf29ce484222325;
+  for (final c in utf8.encode('$text')) {
+    h = (h ^ c) * 0x100000001b3;
+  }
+  return BigInt.from(h).toUnsigned(64).toRadixString(16).padLeft(16, '0');
+}
 
 void main() {
-  final skip = sliceSkip != false
-      ? sliceSkip
-      : File(_baseline).existsSync()
-      ? false
-      : 'no D1 baseline at $_baseline';
+  final skip = sliceSkip;
 
   test(
     'the D1 opening on the game\'s own Lua: lines, the first choice, the default',
     () {
-      final base = [
-        for (final l in File(_baseline).readAsLinesSync())
-          jsonDecode(l) as Map<String, Object?>,
-      ];
+      final base = _baseline();
       final s = GameSession(
         slicePath,
         log: (_) {},
@@ -55,11 +61,15 @@ void main() {
       final baseChoices = base.firstWhere((l) => l['type'] == 'choices');
       // The input choices' texts; the default (no display text; D1 wrote
       // "...") is the last.
-      List<Object?> texts(Map<String, Object?> e) => [
+      List<Object?> texts(Map<String, Object?> e, {bool hash = false}) => [
         for (final c in e['choices']! as List)
-          (c as Map)['default'] == true ? 'default' : c['text'],
+          (c as Map)['default'] == true
+              ? 'default'
+              : hash
+              ? _textHash(c['text'])
+              : c['text'],
       ];
-      expect(texts(choices), texts(baseChoices));
+      expect(texts(choices, hash: true), texts(baseChoices));
       expect(
         (choices['t']! as double) - t0,
         closeTo((baseChoices['t']! as double) - b0, 1 / 60 + 1e-6),
@@ -108,10 +118,7 @@ void main() {
   test(
     'the picked D1: a click on "Chicken-sized zombies." at D1\'s pick time; lines through cs_treeHouse_7',
     () {
-      final base = [
-        for (final l in File(_baseline).readAsLinesSync())
-          jsonDecode(l) as Map<String, Object?>,
-      ];
+      final base = _baseline();
       final s =
           GameSession(
               slicePath,

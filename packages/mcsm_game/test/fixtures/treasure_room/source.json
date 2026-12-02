@@ -1,0 +1,9 @@
+{
+ "source": "[ORACLE2 ep201 Order Hall Treasure Room, its four branches: research/2026-11-03/s2c4/run_branch.sh, treasure-branch.txt] research/2026-12-02/references/reference_fixture.py",
+ "runs": [
+  "branch-1",
+  "branch-2",
+  "branch-3",
+  "branch-timeout"
+ ]
+}

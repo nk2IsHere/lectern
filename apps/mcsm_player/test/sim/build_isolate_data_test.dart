@@ -24,9 +24,20 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 final _slice =
     Platform.environment['MCSM_S2_SLICE'] ??
     convertedSlice('adv_orderHallTreasureRoom201', season: 's2');
-final _route =
-    Platform.environment['MCSM_S2_ROUTE'] ??
-    mcsmPath('reference/s2c/current/branch-1/route.jsonl');
+
+/// `$MCSM_S2_ROUTE`, else the treasure room's first reference branch,
+/// mcsm_game's fixture `test/fixtures/treasure_room`, unzipped into [tmp] for
+/// the player's `--route`.
+String _routeIn(Directory tmp) {
+  if (Platform.environment['MCSM_S2_ROUTE'] case final r?) return r;
+  final gz = File(
+    '${mcsmRepo()}/packages/mcsm_game/test/fixtures/treasure_room/'
+    'branch-1_route.jsonl.gz',
+  );
+  return (File(
+    '${tmp.path}/route.jsonl',
+  )..writeAsBytesSync(gzip.decode(gz.readAsBytesSync()))).path;
+}
 
 String _json(FramePlan? p) =>
     p == null ? 'null' : jsonEncode(planToJson(p, base64Encode));
@@ -34,16 +45,17 @@ String _json(FramePlan? p) =>
 void main() {
   final skip = !(overlayGameFile(_slice, 'manifest.json') != null)
       ? 'no S2 slice at $_slice'
-      : !File(_route).existsSync()
-      ? 'no S2c branch route at $_route'
       : false;
+  final tmp = Directory.systemTemp.createTempSync('mcsm_route');
+  tearDownAll(() => tmp.deleteSync(recursive: true));
+  final route = _routeIn(tmp);
 
   test(
     'plans from the build isolate equal plans built on the UI isolate',
     () async {
       final a = PlayerArgs.parse([
         '--slice=$_slice',
-        '--route=$_route',
+        '--route=$route',
         '--audio=off',
         '--saves=off',
       ]);

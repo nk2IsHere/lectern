@@ -1,0 +1,6 @@
+treasure room	voice_start	late event:/Langs/Character 2D exe 0.067 port 0.033
+treasure room	voice_start	late event:/Langs/Character 2D exe 10.000 port 9.967
+treasure room	voice_start	late event:/Langs/Character 2D exe 12.067 port 12.033
+treasure room	voice_start	late event:/Langs/Character 2D exe 17.700 port 17.667
+treasure room	voice_start	late event:/Langs/Character 2D exe 24.533 port 24.500
+treasure room	voice_start	late event:/Langs/Character 2D exe 32.400 port 32.333

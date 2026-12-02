@@ -1,0 +1,23 @@
+{"source": "[LOCAL D1 accepted run, reports/3g/accept/events.jsonl] research/2026-12-02/references/d1_fixture.py",
+"events": [
+ {"t": 0.0, "type": "chore_start", "file": "env_forestTreehouse_cs_treeHouse_1.chore"},
+ {"t": 2.3833333333333298, "type": "line_start", "id": 367346032},
+ {"t": 10.550000000000104, "type": "line_start", "id": 367345665},
+ {"t": 18.00000000000026, "type": "choices", "choices": [{"text": "ab763cd81356d58f"}, {"text": "41754f10f2a04fe9"}, {"text": "15e53dea1336ea2b"}, {"default": true}]},
+ {"t": 18.766666666666882, "type": "line_start", "id": 367345666},
+ {"t": 22.616666666666664, "type": "line_start", "id": 367345667},
+ {"t": 24.599999999999884, "type": "choice", "index": 1},
+ {"t": 24.633333333333216, "type": "line_start", "id": 367345718},
+ {"t": 29.21666666666629, "type": "line_start", "id": 367345719},
+ {"t": 35.41666666666594, "type": "line_start", "id": 367345720},
+ {"t": 40.766666666665635, "type": "line_start", "id": 367345668},
+ {"t": 43.683333333332136, "type": "line_start", "id": 367345669},
+ {"t": 45.06666666666539, "type": "line_start", "id": 367345670},
+ {"t": 48.3666666666652, "type": "line_start", "id": 367345671},
+ {"t": 50.06666666666511, "type": "line_start", "id": 367345675},
+ {"t": 53.59999999999824, "type": "line_start", "id": 367345676},
+ {"t": 55.31666666666481, "type": "line_start", "id": 367345677},
+ {"t": 57.1666666666647, "type": "line_start", "id": 367345678},
+ {"t": 59.149999999997924, "type": "line_start", "id": 367345679},
+ {"t": 66.88333333333082, "type": "d1_end"}
+]}

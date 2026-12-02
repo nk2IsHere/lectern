@@ -11,29 +11,26 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
 import '../tool/oracle_events/bridge_log.dart';
+import '../tool/oracle_events/compare.dart' show readText;
+import 'support/references.dart';
 
 /// An S2 session restored from a snapshot plays on exactly as the one it was
 /// taken from, with the audio bridge: the treasure room's recorded route of
-/// its reference run, restored mid-intro while style transitions run, at the
-/// first choice and after the click. A field S2 adds that a codec misses
-/// shows here as a different log or re-snapshot.
+/// its first reference branch (test/fixtures/treasure_room), restored
+/// mid-intro while style transitions run, at the first choice and after the
+/// click. A field S2 adds that a codec misses shows here as a different log
+/// or re-snapshot.
 void main() {
   final slice =
       Platform.environment['MCSM_S2_SLICE'] ??
       convertedSlice('adv_orderHallTreasureRoom201', season: 's2');
-  final ref =
-      Platform.environment['MCSM_S2C_REF'] ?? mcsmPath('reference/s2c/current');
   final manifest = overlayGameFile(slice, 'manifest.json');
-  final skip = manifest == null
-      ? 'no S2 slice at $slice'
-      : !File('$ref/route.jsonl').existsSync()
-      ? 'no S2c reference at $ref'
-      : false;
+  final skip = manifest == null ? 'no S2 slice at $slice' : false;
 
   test('a restored treasure room plays on as the original', () {
     final audio = SliceAudio.load(slice);
     final reg = gameSnapRegistry(extra: registerBridgeSnap);
-    final lines = File('$ref/route.jsonl').readAsStringSync();
+    final lines = readText(References('treasure_room').route('branch-1'));
 
     (GameSession, AudioBridge, BridgeLog) make(InputReplay replay) {
       late final GameSession g;

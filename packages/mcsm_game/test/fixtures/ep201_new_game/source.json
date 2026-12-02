@@ -1,0 +1,10 @@
+{
+ "source": "[ORACLE2 ep201 new game through the treasure room's four branches and BeaconTown to the caves: research/2026-11-04/s2g1/run_newgame.sh, newgame-branch.txt] research/2026-12-02/references/reference_fixture.py",
+ "runs": [
+  "beacontown-1",
+  "branch-1",
+  "branch-2",
+  "branch-3",
+  "branch-timeout"
+ ]
+}

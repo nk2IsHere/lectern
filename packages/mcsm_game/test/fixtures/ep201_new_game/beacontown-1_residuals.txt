@@ -1,0 +1,225 @@
+# Load-dependent (as in the new-game branches): the treasure room's voices after the swap.
+treasure room	voice_start	late event:/Langs/Character 2D exe 0.067 port 0.033
+treasure room	voice_start	late event:/Langs/Character 2D exe 10.000 port 9.967
+treasure room	voice_start	late event:/Langs/Character 2D exe 12.067 port 12.033
+treasure room	voice_start	late event:/Langs/Character 2D exe 17.700 port 17.667
+treasure room	voice_start	late event:/Langs/Character 2D exe 24.533 port 24.500
+treasure room	voice_start	late event:/Langs/Character 2D exe 32.400 port 32.333
+treasure room	sound_start	late event:/201/110_beaconTown/SFX/sfx_idle_chicken_multi_1_3d exe 0.367 port 0.300
+# Open (areas/s2.md "Episode 201"): the swap's frame (BeaconTown's first camera chores), the reticle's selections (the NavCam's position), style idle transitions, the struggle's sounds, tutorial notification waits, a frame either way in UI chores.
+beacon town	chore_start	exe only 151.567 ui_reticle_expandactionhide.chore
+beacon town	chore_start	exe only 151.567 ui_reticle_expanddefaulthide.chore
+beacon town	chore_start	exe only 151.567 ui_reticle_expanddefaulthide.chore
+beacon town	chore_start	exe only 151.567 ui_reticle_texthide.chore
+beacon town	chore_start	exe only 152.867 ui_reticle_expanddefaultshowmouse.chore
+beacon town	chore_start	exe only 152.867 ui_reticle_expanddefaultshowmouseq2.chore
+beacon town	chore_start	exe only 152.867 ui_reticle_expanddefaultv1.chore
+beacon town	chore_start	exe only 152.867 ui_reticle_textnounshow.chore
+beacon town	chore_start	exe only 152.900 ui_reticle_nounbackingscale.chore
+beacon town	chore_start	exe only 216.067 bg_beacontown_buildingintro_blocker1.chore
+beacon town	chore_start	exe only 222.500 skm1_idle_jesseworrya.chore
+beacon town	chore_start	exe only 249.767 bg_beacontown_radartooctopus.chore
+beacon town	chore_start	exe only 282.867 ui_dot_idle.chore
+beacon town	chore_start	port only 0.000 cam_nav_behindbeacon_beacontown_depth.chore
+beacon town	chore_start	port only 0.000 cam_nav_behindbeacon_beacontown_width.chore
+beacon town	chore_start	port only 216.067 bg_beacontown_buildingintro_blocker1.chore
+beacon town	chore_start	port only 222.500 skm1_idle_jesseworrya.chore
+beacon town	chore_start	port only 227.500 skm1_idle_nellhappyx.chore
+beacon town	chore_start	port only 249.733 bg_beacontown_radartooctopus.chore
+beacon town	chore_start	port only 259.400 skm1_idle_stampycathappya.chore
+beacon town	chore_start	port only 350.367 ui_reticle_expanddefaultshowmouse.chore
+beacon town	chore_start	port only 350.367 ui_reticle_expanddefaultshowmouseq2.chore
+beacon town	chore_start	port only 350.367 ui_reticle_expanddefaultv1.chore
+beacon town	chore_start	port only 350.367 ui_reticle_textnounshow.chore
+beacon town	chore_start	port only 350.400 ui_reticle_nounbackingscale.chore
+beacon town	chore_start	port only 350.900 ui_reticle_expandactionhide.chore
+beacon town	chore_start	port only 350.900 ui_reticle_expanddefaulthide.chore
+beacon town	chore_start	port only 350.900 ui_reticle_texthide.chore
+beacon town	chore_start	port only 352.833 ui_reticle_expanddefaultshowmouse.chore
+beacon town	chore_start	port only 352.833 ui_reticle_expanddefaultshowmouseq4.chore
+beacon town	chore_start	port only 352.833 ui_reticle_expanddefaultv1.chore
+beacon town	chore_start	port only 352.833 ui_reticle_textnounshow.chore
+beacon town	chore_start	port only 352.867 ui_reticle_nounbackingscale.chore
+beacon town	chore_start	port only 354.400 ui_reticle_expandactionhide.chore
+beacon town	chore_start	port only 354.400 ui_reticle_expanddefaulthide.chore
+beacon town	chore_start	port only 354.400 ui_reticle_expanddefaulthide.chore
+beacon town	chore_start	port only 354.400 ui_reticle_texthide.chore
+beacon town	chore_start	port only 397.400 skm1_idle_radarhappya.chore
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 0.333 port 0.367
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 4.933 port 4.967
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 7.000 port 7.033
+beacon town	chore_start	late skm1_idle_minecraftgmangrya.chore exe 17.100 port 17.133
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 18.733 port 18.767
+beacon town	chore_start	late skm1_idle_minecraftgmnervousa.chore exe 22.767 port 22.800
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 25.800 port 25.833
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 28.300 port 28.333
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 32.900 port 32.933
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 34.967 port 35.000
+beacon town	chore_start	late skm1_idle_minecraftgmangrya.chore exe 45.067 port 45.100
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 46.667 port 46.700
+beacon town	chore_start	late skm1_idle_minecraftgmnervousa.chore exe 50.733 port 50.767
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 53.767 port 53.800
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 56.233 port 56.267
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 60.833 port 60.867
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 62.933 port 62.967
+beacon town	chore_start	late skm1_idle_minecraftgmangrya.chore exe 73.033 port 73.067
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 74.633 port 74.667
+beacon town	chore_start	late skm1_idle_minecraftgmnervousa.chore exe 78.700 port 78.733
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 81.700 port 81.733
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 84.200 port 84.233
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 88.800 port 88.833
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 90.867 port 90.900
+beacon town	chore_start	late skm1_idle_minecraftgmangrya.chore exe 100.967 port 101.000
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 102.600 port 102.633
+beacon town	chore_start	late skm1_idle_minecraftgmnervousa.chore exe 106.633 port 106.667
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 109.667 port 109.700
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 112.167 port 112.200
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 116.767 port 116.800
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 118.833 port 118.867
+beacon town	chore_start	late skm1_idle_minecraftgmangrya.chore exe 128.933 port 128.967
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 130.533 port 130.567
+beacon town	chore_start	late skm1_idle_minecraftgmnervousa.chore exe 134.600 port 134.633
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 137.633 port 137.667
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 140.100 port 140.133
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 144.700 port 144.733
+beacon town	chore_start	late ui_notification_backgroundwidth.chore exe 146.500 port 146.467
+beacon town	chore_start	late ui_notification_tutorialshow.chore exe 146.500 port 146.467
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 146.800 port 146.833
+beacon town	chore_start	late ui_dot_idle.chore exe 147.767 port 147.733
+beacon town	chore_start	late ui_notification_tutorialhide.chore exe 152.533 port 152.500
+beacon town	chore_start	late skm1_idle_minecraftgmangrya.chore exe 156.900 port 156.933
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 158.500 port 158.533
+beacon town	chore_start	late skm1_idle_minecraftgmnervousa.chore exe 162.567 port 162.600
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 165.567 port 165.600
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 168.067 port 168.100
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 172.667 port 172.700
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 174.733 port 174.767
+beacon town	chore_start	late skm1_idle_minecraftgmangrya.chore exe 184.833 port 184.867
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 186.467 port 186.500
+beacon town	chore_start	late skm1_idle_minecraftgmnervousa.chore exe 190.500 port 190.533
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 193.533 port 193.567
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 196.033 port 196.067
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 200.633 port 200.667
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 202.700 port 202.733
+beacon town	chore_start	late skm1_idle_minecraftgmangrya.chore exe 212.800 port 212.833
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 214.400 port 214.433
+beacon town	chore_start	late ui_notification_backgroundwidth.chore exe 215.267 port 215.233
+beacon town	chore_start	late ui_notification_tutorialshow.chore exe 215.267 port 215.233
+beacon town	chore_start	late ui_inventory_deselect.chore exe 216.033 port 216.067
+beacon town	chore_start	late ui_inventory_hide.chore exe 216.033 port 216.067
+beacon town	chore_start	late skm1_idle_minecraftgmnervousa.chore exe 218.467 port 218.500
+beacon town	chore_start	late ui_notification_tutorialhide.chore exe 221.300 port 221.267
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 221.500 port 221.533
+beacon town	chore_start	late ui_notification_backgroundwidth.chore exe 222.500 port 222.467
+beacon town	chore_start	late ui_notification_tutorialshow.chore exe 222.500 port 222.467
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 223.967 port 224.000
+beacon town	chore_start	late ui_notification_tutorialhide.chore exe 228.533 port 228.500
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 228.567 port 228.600
+beacon town	chore_start	late ui_notification_backgroundwidth.chore exe 229.733 port 229.700
+beacon town	chore_start	late ui_notification_tutorialshow.chore exe 229.733 port 229.700
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 230.667 port 230.700
+beacon town	chore_start	late ui_notification_tutorialhide.chore exe 235.767 port 235.733
+beacon town	chore_start	late skm1_idle_minecraftgmangrya.chore exe 240.767 port 240.800
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 242.367 port 242.400
+beacon town	chore_start	late skm1_idle_minecraftgmnervousa.chore exe 246.433 port 246.467
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 249.433 port 249.467
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 251.933 port 251.967
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 256.533 port 256.567
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 258.600 port 258.633
+beacon town	chore_start	late skm1_idle_minecraftgmangrya.chore exe 268.733 port 268.767
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 270.333 port 270.367
+beacon town	chore_start	late skm1_idle_minecraftgmnervousa.chore exe 274.367 port 274.400
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 277.400 port 277.433
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 279.900 port 279.933
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 284.500 port 284.533
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 286.567 port 286.600
+beacon town	chore_start	late skm1_idle_minecraftgmangrya.chore exe 296.667 port 296.700
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 298.267 port 298.300
+beacon town	chore_start	late skm1_idle_minecraftgmnervousa.chore exe 302.333 port 302.367
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 305.367 port 305.400
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 307.833 port 307.867
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 312.433 port 312.467
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 314.533 port 314.567
+beacon town	chore_start	late ui_dot_idle.chore exe 318.367 port 318.433
+beacon town	chore_start	late ui_dot_idle.chore exe 318.367 port 318.433
+beacon town	chore_start	late ui_dot_idle.chore exe 318.367 port 318.433
+beacon town	chore_start	late ui_dot_idle.chore exe 320.033 port 320.067
+beacon town	chore_start	late ui_reticle_expandactionhide.chore exe 320.933 port 320.900
+beacon town	chore_start	late ui_reticle_expanddefaulthide.chore exe 320.933 port 320.900
+beacon town	chore_start	late ui_reticle_texthide.chore exe 320.933 port 320.900
+beacon town	chore_start	late skm1_idle_minecraftgmangrya.chore exe 324.633 port 324.667
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 326.233 port 326.267
+beacon town	chore_start	late skm1_idle_minecraftgmnervousa.chore exe 330.300 port 330.333
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 333.300 port 333.333
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 335.800 port 335.833
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 340.400 port 340.433
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 342.467 port 342.500
+beacon town	chore_start	late skm1_idle_minecraftgmangrya.chore exe 352.600 port 352.633
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 354.200 port 354.233
+beacon town	chore_start	late skm1_idle_minecraftgmnervousa.chore exe 358.233 port 358.267
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 361.267 port 361.300
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 363.767 port 363.800
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 368.367 port 368.400
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 370.433 port 370.467
+beacon town	chore_start	late skm1_idle_minecraftgmangrya.chore exe 380.533 port 380.567
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 382.133 port 382.167
+beacon town	chore_start	late skm1_idle_minecraftgmnervousa.chore exe 386.200 port 386.233
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 389.233 port 389.267
+beacon town	chore_start	late skm1_idle_minecraftgmsurprisea.chore exe 391.700 port 391.733
+beacon town	chore_start	late skm1_idle_minecraftgmconfuseda.chore exe 396.300 port 396.333
+beacon town	chore_start	late skm1_idle_minecraftgmsterna.chore exe 398.400 port 398.433
+beacon town	voice_start	late event:/Langs/Character 2D exe 9.433 port 9.400
+beacon town	voice_start	late event:/Langs/Character 2D exe 13.700 port 13.633
+beacon town	voice_start	late event:/Langs/Character 2D exe 178.500 port 178.467
+beacon town	sound_start	exe only 153.000 event:/Common/100+201 Common/Com SFX/Telltale custom SFX/UI/UI_SFX_Reticle_Show 
+beacon town	sound_start	exe only 208.833 event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/build_rock_multi
+beacon town	sound_start	exe only 210.100 event:/201/110_beaconTown/SFX/sfx_slime_bounce_1_3d
+beacon town	sound_start	exe only 288.867 event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Mobs/WolfPuppy/sfx_wolf_puppy_breathe_1
+beacon town	sound_start	port only 208.833 event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/build_rock_multi
+beacon town	sound_start	port only 209.400 event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi
+beacon town	sound_start	port only 209.433 event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/build_rock_multi
+beacon town	sound_start	port only 209.933 event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi
+beacon town	sound_start	port only 210.067 event:/201/110_beaconTown/SFX/sfx_slime_bounce_1_3d
+beacon town	sound_start	port only 210.500 event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/build_rock_multi
+beacon town	sound_start	port only 210.567 event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi
+beacon town	sound_start	port only 210.600 event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/build_rock_multi
+beacon town	sound_start	port only 210.700 event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi
+beacon town	sound_start	port only 350.500 event:/Common/100+201 Common/Com SFX/Telltale custom SFX/UI/UI_SFX_Reticle_Show 
+beacon town	sound_start	port only 352.933 event:/Common/100+201 Common/Com SFX/Telltale custom SFX/UI/UI_SFX_Reticle_Show 
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/UI/UI_SFX_Dialog_Tutorial exe 146.600 port 146.567
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi exe 208.467 port 208.433
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi exe 208.867 port 208.800
+beacon town	sound_start	late event:/201/110_beaconTown/SFX/sfx_slime_bounce_1_3d exe 208.900 port 208.867
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi exe 209.300 port 209.267
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/build_rock_multi exe 209.333 port 209.300
+beacon town	sound_start	late event:/201/110_beaconTown/SFX/sfx_slime_bounce_1_3d exe 209.533 port 209.467
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi exe 209.633 port 209.500
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/build_rock_multi exe 209.733 port 209.567
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi exe 209.800 port 209.633
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/build_rock_multi exe 209.867 port 209.733
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi exe 209.967 port 209.800
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/build_rock_multi exe 210.167 port 209.867
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/build_rock_multi exe 210.233 port 210.033
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi exe 210.333 port 210.100
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/build_rock_multi exe 210.367 port 210.133
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/build_rock_multi exe 210.500 port 210.233
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi exe 210.567 port 210.300
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/build_rock_multi exe 210.633 port 210.333
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi exe 210.667 port 210.433
+beacon town	sound_start	late event:/201/110_beaconTown/SFX/sfx_slime_bounce_1_3d exe 210.700 port 210.667
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi exe 210.833 port 210.800
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi exe 210.967 port 210.933
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi exe 211.100 port 211.067
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/build_rock_multi exe 211.133 port 211.100
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/Build SFX/sfx_build_stone_multi exe 211.733 port 211.700
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/UI/UI_SFX_Dialog_Tutorial exe 215.367 port 215.333
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Mojang source SFX/menu UI/ui_select exe 215.433 port 215.400
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/UI/UI_SFX_Dialog_Tutorial exe 222.600 port 222.567
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/UI/UI_SFX_Dialog_Tutorial exe 229.833 port 229.800
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/UI/UI_SFX_Dialog_Tutorial exe 237.067 port 237.033
+beacon town	sound_start	late event:/201/110_beaconTown/SFX/sfx_slime_bounce_1_3d exe 237.100 port 237.067
+# NavCam fixes (ep201-navcam): the dots after the blend to the mine entrance a frame later than before (cam_nav_180 still differs), the first reticle-show sound a frame before the exe's load-dependent start.
+beacon town	chore_start	late ui_dot_idle.chore exe 318.367 port 318.467
+beacon town	chore_start	late ui_dot_idle.chore exe 318.367 port 318.467
+beacon town	chore_start	late ui_dot_idle.chore exe 318.367 port 318.467
+beacon town	sound_start	late event:/Common/100+201 Common/Com SFX/Telltale custom SFX/UI/UI_SFX_Reticle_Show  exe 153.000 port 152.967

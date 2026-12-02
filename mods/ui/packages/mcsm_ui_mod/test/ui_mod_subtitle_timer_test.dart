@@ -11,17 +11,17 @@ import 'package:test/test.dart';
 
 /// Ep101's corpus route A through a game folder whose stack holds the
 /// repository's UI mod, at its first choice: S1's subtitle and the choice
-/// timer's bar read from their hidden scenes, as Lua set them.
+/// timer's bar read from their hidden scenes, as Lua set them. The route's
+/// first 140 s are the fixture `test/fixtures/ep101_a_route.jsonl.gz`
+/// (research/2026-12-02/references/route_fixture.py).
 void main() {
   registerUiMod();
   final game = gameDir();
-  final route = mcsmPath('corpus/runs/ep101-A/route.jsonl.gz');
+  const route = 'test/fixtures/ep101_a_route.jsonl.gz';
   const episode = 'ep101';
   final repo = mcsmRepo();
   final skip = !Directory('$game/$episode').existsSync()
       ? 'no Ep101 in $game'
-      : !File(route).existsSync()
-      ? 'no corpus route at $route'
       : repo == null
       ? 'no repository found from the working directory'
       : false;

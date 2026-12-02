@@ -12,7 +12,8 @@ import 'package:test/test.dart';
 
 import 'plain_game.dart';
 
-/// The treasure room's reference route through a game folder whose stack
+/// The treasure room's first reference route (mcsm_game's fixture
+/// `test/fixtures/treasure_room`) through a game folder whose stack
 /// holds the repository's UI mod: the dialog choices' screen binds the
 /// hidden ui_dialog scene at the first choice, the game plays on as it does
 /// without the mod, and a snapshot restored mid-choice shows the same
@@ -20,13 +21,10 @@ import 'plain_game.dart';
 void main() {
   registerUiMod();
   final game = gameDir();
-  final ref = mcsmPath('reference/s2c/current/branch-1');
   const episode = 'adv_orderHallTreasureRoom201';
   final repo = mcsmRepo();
   final skip = !Directory('$game/$episode').existsSync()
       ? 'no treasure room in $game'
-      : !File('$ref/route.jsonl').existsSync()
-      ? 'no S2c reference at $ref'
       : repo == null
       ? 'no repository found from the working directory'
       : false;
@@ -47,7 +45,14 @@ void main() {
 
   (GameSession, InputReplay) start(String slice) {
     final replay = InputReplay.parse(
-      File('$ref/route.jsonl').readAsStringSync(),
+      utf8.decode(
+        gzip.decode(
+          File(
+            '$repo/packages/mcsm_game/test/fixtures/treasure_room/'
+            'branch-1_route.jsonl.gz',
+          ).readAsBytesSync(),
+        ),
+      ),
     );
     late final GameSession g;
     g = GameSession(slice, time: () => replay.seed + g.clock.floor());

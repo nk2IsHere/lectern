@@ -9,6 +9,7 @@ import 'package:test/test.dart';
 
 import '../tool/oracle_events/branch_replay.dart';
 import '../tool/oracle_events/compare.dart';
+import 'support/references.dart';
 
 /// Ep201 past CaveWonders from the shipped debug menu's starts: each
 /// reference run's recorded route (debug_run.dart from a debug start with
@@ -16,29 +17,17 @@ import '../tool/oracle_events/compare.dart';
 /// the exe's event log of the same drive, segment by segment from each
 /// segment's anchor chore: every line starts and ends on the exe's frame
 /// and in its order, and the segment's cutscene and dialog chores start on
-/// it (areas/s2.md "Past CaveWonders"). A reference is a folder of
-/// `$MCSM_DATA/reference/s2g/rest` with route.jsonl, oracle_events.jsonl and
-/// segments.json (`[{"anchor": <chore>, "until": <s after it>}, …]`).
+/// it (areas/s2.md "Past CaveWonders"). The references are the fixture
+/// `test/fixtures/ep201_rest/`: per run its route, the exe's events and
+/// segments.json (`[{"anchor": <chore>, "until": <s after it>}, …]`), with
+/// the oracle run in `source.json`.
 void main() {
   final slice =
       Platform.environment['MCSM_S2_EP201_SLICE'] ??
       convertedSlice('ep201', season: 's2');
-  final ref =
-      Platform.environment['MCSM_S2G_REST_REF'] ??
-      mcsmPath('reference/s2g/rest');
+  final refs = References('ep201_rest');
   final manifest = overlayGameFile(slice, 'manifest.json');
-  final runs = Directory(ref).existsSync()
-      ? [
-          for (final d in Directory(ref).listSync().whereType<Directory>())
-            if (File('${d.path}/segments.json').existsSync()) d.path,
-        ]
-      : <String>[];
-  runs.sort();
-  final skip = manifest == null
-      ? 'no Ep201 slice at $slice'
-      : runs.isEmpty
-      ? 'no references in $ref'
-      : false;
+  final skip = manifest == null ? 'no Ep201 slice at $slice' : false;
   final names = manifest != null
       ? (jsonDecode(sliceGameFile(slice, 'audio/events.json')!.readAsString())
                 as Map)
@@ -47,15 +36,15 @@ void main() {
 
   // Every reference's replay starts with the first test, side by side.
   late final replays = replayRoutes(slice, [
-    for (final d in runs) '$d/route.jsonl',
+    for (final r in refs.runs) refs.route(r),
   ]);
-  for (final dir in runs.isEmpty ? [''] : runs) {
-    test('${dir.split('/').last}: lines and cutscene chores on the exe\'s '
-        'frames', () async {
-      final run = await replays['$dir/route.jsonl']!;
-      final oracleLines = readJsonLines('$dir/oracle_events.jsonl');
+  for (final name in refs.runs) {
+    test('$name: lines and cutscene chores on the exe\'s frames', () async {
+      final run = await replays[refs.route(name)]!;
+      final oracleLines = readJsonLines(refs.oracle(name));
       final segments =
-          (jsonDecode(File('$dir/segments.json').readAsStringSync()) as List)
+          (jsonDecode(refs.file(name, 'segments.json')!.readAsStringSync())
+                  as List)
               .cast<Map>();
       for (final s in segments) {
         final anchor = s['anchor'] as String;

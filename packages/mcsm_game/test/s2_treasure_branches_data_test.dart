@@ -10,6 +10,7 @@ import 'package:test/test.dart';
 import '../tool/oracle_events/branch_replay.dart';
 import '../tool/oracle_events/compare.dart';
 import '../tool/oracle_events/event_log_dump.dart';
+import 'support/references.dart';
 
 /// The treasure room from its debug start to the scene's end on every
 /// branch: each reference branch's recorded route (debug_run.dart
@@ -17,29 +18,18 @@ import '../tool/oracle_events/event_log_dump.dart';
 /// exe's event log of the same choices (the harness's branch script,
 /// areas/s2.md "How to check it"): every kind on the exe's frames, the scene's end on
 /// its frame and the save slot's event log as the exe wrote it
-/// (areas/s2.md "Playback").
+/// (areas/s2.md "Playback"). The routes and the exe's events are the fixture
+/// `test/fixtures/treasure_room/`, whose `source.json` gives the oracle run.
 void main() {
   final slice =
       Platform.environment['MCSM_S2_SLICE'] ??
       convertedSlice('adv_orderHallTreasureRoom201', season: 's2');
-  final ref =
-      Platform.environment['MCSM_S2C_REF'] ?? mcsmPath('reference/s2c/current');
+  final refs = References('treasure_room');
   final manifest = overlayGameFile(slice, 'manifest.json');
-  final branches = Directory(ref).existsSync()
-      ? [
-          for (final d in Directory(ref).listSync().whereType<Directory>())
-            if (File('${d.path}/route.jsonl').existsSync() &&
-                File('${d.path}/oracle_events.jsonl').existsSync())
-              d.path,
-        ]
-      : <String>[];
-  branches.sort();
   final skip = manifest == null
       ? 'no S2 slice at $slice'
       : !manifest.readAsString().contains('ui_dialog.scene')
       ? 'the S2 slice lacks the added scenes (--add-scenes)'
-      : branches.isEmpty
-      ? 'no S2c branch references in $ref'
       : false;
   final names = manifest != null
       ? (jsonDecode(sliceGameFile(slice, 'audio/events.json')!.readAsString())
@@ -48,13 +38,12 @@ void main() {
       : const <String, String>{};
   const anchor = 'env_orderHallTreasureRoom_intro_cs_Enter_1.chore';
 
-  for (final dir in branches.isEmpty ? [''] : branches) {
-    final name = dir.split('/').last;
+  for (final name in refs.runs) {
     test('$name: every kind on the exe\'s frames to the scene\'s end, and '
         'the slot\'s event log', () {
-      final run = replayRoute(slice, '$dir/route.jsonl');
+      final run = replayRoute(slice, refs.route(name));
       expect(run.sliceEnded, isNotNull, reason: 'the scene ends');
-      final oracleLines = readJsonLines('$dir/oracle_events.jsonl');
+      final oracleLines = readJsonLines(refs.oracle(name));
       final oracle = oracleEvents(oracleLines, anchor, names);
       final port = portEvents(run.lines, anchor);
       // Every kind but those reported apart (chore ends, stops, footsteps

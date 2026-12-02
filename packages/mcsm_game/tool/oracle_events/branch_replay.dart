@@ -8,6 +8,7 @@ import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 
 import 'bridge_log.dart';
+import 'compare.dart' show readText;
 import 'event_log_dump.dart';
 
 /// The replay's runtime log lines, its event logs ([eventLogDump]) and
@@ -19,7 +20,7 @@ typedef BranchReplay = ({
 });
 
 BranchReplay replayRoute(String slice, String route) {
-  final replay = InputReplay.file(route);
+  final replay = InputReplay.parse(readText(route), path: route);
   late final GameSession g;
   g = GameSession(slice, time: () => replay.seed + g.clock.floor());
   replay.bootWindow(g);

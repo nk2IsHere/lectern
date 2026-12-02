@@ -305,6 +305,11 @@ List<KindReport> compareLogs(
 }
 
 List<Map<String, Object?>> readJsonLines(String path) => [
-  for (final l in File(path).readAsLinesSync())
+  for (final l in const LineSplitter().convert(readText(path)))
     if (l.trim().isNotEmpty) (jsonDecode(l) as Map).cast<String, Object?>(),
 ];
+
+/// The text of [path], gunzipped when its name ends in `.gz`.
+String readText(String path) => path.endsWith('.gz')
+    ? utf8.decode(gzip.decode(File(path).readAsBytesSync()))
+    : File(path).readAsStringSync();
