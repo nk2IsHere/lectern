@@ -271,31 +271,20 @@ Float32List _cells(
   return Float32List.fromList(out);
 }
 
-/// The [cells] extruded from the base [letter]'s lowest z to its highest,
-/// their tops and the sides that no neighbour covers.
+/// The tops of the [cells] at the base [letter]'s highest z. S2's letters
+/// show no sides to the camera, which sees the body's cast shadow between
+/// them as a turned prompt shows it [LOCAL Ep202 shipped frame at 239.3 s,
+/// the turned X prompt].
 UiMeshPart _blocks(
   Float32List cells,
   UiMeshPart letter,
   String name,
   String stone,
 ) {
-  final (zb, zt) = _zRange(letter);
+  final (_, zt) = _zRange(letter);
   final pos = <double>[], uv = <double>[];
   final idx = <int>[];
-  final on = <(int, int)>{};
   final n = cells.length ~/ 4;
-  final cell = n == 0 ? 1.0 : cells[2] - cells[0];
-  int key(double v) => (v / cell).round();
-  for (var c = 0; c < n; c++) {
-    on.add((key(cells[c * 4]), key(cells[c * 4 + 1])));
-  }
-  void quad(List<double> q, List<double> t) {
-    final b = pos.length ~/ 3;
-    pos.addAll(q);
-    uv.addAll(t);
-    idx.addAll([b, b + 1, b + 2, b, b + 2, b + 3]);
-  }
-
   // The stone spans the shape's larger side once, its 16 blocks across a
   // letter's height as S2's letters take theirs [LOCAL S2
   // ui_quicktimeEvent_promptFacebuttonDown, its Inner part's coordinates].
@@ -312,46 +301,14 @@ UiMeshPart _blocks(
   final k = span > 0 ? 1 / span : 1.0;
   double u(double x) => (x - gx0) * k;
   double v(double y) => (gy1 - y) * k;
+  // The faces wind counter-clockwise seen from +z, the UI camera's side.
   for (var c = 0; c < n; c++) {
     final x0 = cells[c * 4], y0 = cells[c * 4 + 1];
     final x1 = cells[c * 4 + 2], y1 = cells[c * 4 + 3];
-    final (i, j) = (key(x0), key(y0));
-    final d = (zt - zb) * k;
-    if (!on.contains((i, j - 1))) {
-      quad(
-        [x0, y0, zb, x1, y0, zb, x1, y0, zt, x0, y0, zt],
-        [u(x0), d, u(x1), d, u(x1), 0, u(x0), 0],
-      );
-    }
-    if (!on.contains((i + 1, j))) {
-      quad(
-        [x1, y0, zb, x1, y1, zb, x1, y1, zt, x1, y0, zt],
-        [v(y0), d, v(y1), d, v(y1), 0, v(y0), 0],
-      );
-    }
-    if (!on.contains((i, j + 1))) {
-      quad(
-        [x1, y1, zb, x0, y1, zb, x0, y1, zt, x1, y1, zt],
-        [u(x1), d, u(x0), d, u(x0), 0, u(x1), 0],
-      );
-    }
-    if (!on.contains((i - 1, j))) {
-      quad(
-        [x0, y1, zb, x0, y0, zb, x0, y0, zt, x0, y1, zt],
-        [v(y1), d, v(y0), d, v(y0), 0, v(y1), 0],
-      );
-    }
-  }
-  // Every top comes after every side. A turned prompt draws the faces in
-  // this order, and no side then covers a top. The faces wind
-  // counter-clockwise seen from +z, the UI camera's side.
-  for (var c = 0; c < n; c++) {
-    final x0 = cells[c * 4], y0 = cells[c * 4 + 1];
-    final x1 = cells[c * 4 + 2], y1 = cells[c * 4 + 3];
-    quad(
-      [x0, y0, zt, x1, y0, zt, x1, y1, zt, x0, y1, zt],
-      [u(x0), v(y0), u(x1), v(y0), u(x1), v(y1), u(x0), v(y1)],
-    );
+    final b = pos.length ~/ 3;
+    pos.addAll([x0, y0, zt, x1, y0, zt, x1, y1, zt, x0, y1, zt]);
+    uv.addAll([u(x0), v(y0), u(x1), v(y0), u(x1), v(y1), u(x0), v(y1)]);
+    idx.addAll([b, b + 1, b + 2, b, b + 2, b + 3]);
   }
   final solid = Float32List.fromList(pos);
   final faces = Uint16List.fromList(idx);
