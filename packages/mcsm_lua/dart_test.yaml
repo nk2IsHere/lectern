@@ -3,3 +3,5 @@ tags:
     timeout: 10m
   gamedata:
     timeout: 10m
+  slicedata:
+    timeout: 10m

@@ -1,6 +1,7 @@
-@Tags(['oracle', 'gamedata'])
+@Tags(['oracle', 'slicedata'])
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_lua/mcsm_lua.dart';
@@ -8,20 +9,39 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
 /// Shipped game bytecode run under a recording stub API, in the reference
-/// oracle and in mcsm_lua: the traces must be identical. Inputs (decrypted
-/// chunks, the exe's registration table) and the traces stay off-repo.
+/// oracle and in mcsm_lua: the traces must be identical. The chunks are the
+/// scripts of Ep101's overlay stack in the game folder and the stub API the
+/// exe's engine names its manifest holds, both written into a folder of the
+/// test's own for the run.
 void main() {
   final oracle =
       Platform.environment['MCSM_LUA52F'] ?? mcsmPath('tools/lua52f');
-  final sp4 = mcsmPath('research/2026-10-12/sp4');
-  final regTable = '$sp4/s1_lua_reg_table.tsv';
-  final bootDir = '$sp4/lua101';
-  final eachDir = mcsmPath('research/2026-10-10/narrative/lua-s1');
+  final ep101 =
+      Platform.environment['MCSM_EP101_SLICE'] ?? convertedSlice('ep101');
+  final manifest = overlayGameFile(ep101, 'manifest.json');
   final skip = !File('$oracle/lua52f').existsSync()
       ? 'no oracle at $oracle'
-      : !File(regTable).existsSync() || !Directory(bootDir).existsSync()
-      ? 'no game chunks'
+      : manifest == null
+      ? 'no Ep101 slice at $ep101'
       : false;
+
+  // The chunks as `<name>.lua` and the engine names one per line, as the
+  // harness reads them.
+  final input = Directory.systemTemp.createTempSync('mcsm_trace_in');
+  tearDownAll(() => input.deleteSync(recursive: true));
+  final chunkDir = '${input.path}/scripts';
+  final regTable = '${input.path}/engine_api.tsv';
+  setUpAll(() {
+    if (skip != false) return;
+    Directory(chunkDir).createSync();
+    for (final f in sliceFiles(ep101, 'scripts')) {
+      if (!f.baseName.endsWith('.luac')) continue;
+      final name = f.baseName.substring(0, f.baseName.length - 1);
+      File('$chunkDir/$name').writeAsBytesSync(f.bytes());
+    }
+    final api = (jsonDecode(manifest!.readAsString()) as Map)['engineApi'];
+    File(regTable).writeAsStringSync('${(api as List).join('\n')}\n');
+  });
 
   /// Addresses differ between builds (ids here, pointers there).
   String norm(String s) => s.replaceAll(
@@ -150,17 +170,17 @@ void main() {
       'Project.lua',
       'EpisodeSystem.lua',
     ];
-    final (want, tw) = runOracle(bootDir, 'boot', roots, tmp);
-    final (got, tg) = runOurs(bootDir, 'boot', roots);
+    final (want, tw) = runOracle(chunkDir, 'boot', roots, tmp);
+    final (got, tg) = runOurs(chunkDir, 'boot', roots);
     print(
       'boot: ${want.length} lines; oracle ${tw.inMilliseconds} ms (process), ours ${tg.inMilliseconds} ms',
     );
     compare(want, got, 'boot trace');
   }, skip: skip);
 
-  test('every S1 winner main chunk traces identically', () {
-    final (want, tw) = runOracle(eachDir, 'each', const [], tmp);
-    final (got, tg) = runOurs(eachDir, 'each', const []);
+  test('every S1 main chunk of the game folder traces identically', () {
+    final (want, tw) = runOracle(chunkDir, 'each', const [], tmp);
+    final (got, tg) = runOurs(chunkDir, 'each', const []);
     print(
       'each: ${want.length} lines; oracle ${tw.inMilliseconds} ms (process), ours ${tg.inMilliseconds} ms',
     );
