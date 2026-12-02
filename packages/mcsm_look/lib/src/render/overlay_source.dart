@@ -1,4 +1,3 @@
-import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -39,15 +38,8 @@ final class OverlaySource implements FileSource {
   Uint8List read(String rel) => _need(rel).bytes();
 
   // alloc-cold: a file read once by its reader.
-  /// Reads a file on disk on dart:io's threads and an archive's entry on a
-  /// worker isolate.
   @override
-  Future<Uint8List> readAsync(String rel) {
-    final f = _need(rel);
-    return f.packed
-        ? Isolate.run(f.bytes, debugName: 'overlay read')
-        : f.bytesAsync();
-  }
+  Future<Uint8List> readAsync(String rel) => _need(rel).bytesAsync();
 
   @override
   Uint8List Function() reader(String rel) => _need(rel).bytes;

@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -486,7 +485,7 @@ class Assets implements RenderAssets {
   /// (Ep205's key art menu: 105 meshes 1.3 s, 92 textures 3.2 s of reads
   /// and uploads on a machine whose disk was cold). A file on disk is read
   /// by dart:io's own threads. The entries of an overlay's archive are read
-  /// on a worker isolate in batches of one archive, with neighbours in the
+  /// on the archive library's threads in batches of one archive, with neighbours in the
   /// file in one read. A scene's entries lie together in the archive's order
   /// of first need. Within [_aheadMaxBytes]; a file never taken goes with
   /// [forgetAhead].
@@ -562,8 +561,8 @@ class Assets implements RenderAssets {
   static const _aheadBatchBytes = 32 << 20;
 
   /// [first] and the queued entries of its archive after it, within
-  /// [_aheadBatchBytes] and the room left in [_aheadMaxBytes], read on a
-  /// worker isolate.
+  /// [_aheadBatchBytes] and the room left in [_aheadMaxBytes], read on the
+  /// archive library's threads.
   (List<String>, Future<List<Uint8List>>) _packedBatch(
     String path,
     GameFile first,
@@ -583,16 +582,8 @@ class Assets implements RenderAssets {
       files.add(f);
       bytes += f.length;
     }
-    return (
-      paths,
-      Isolate.run(_readMany(files), debugName: 'archive read ahead'),
-    );
+    return (paths, GameFile.readManyAsync(files));
   }
-
-  /// The worker's half of [_packedBatch]. It is static and captures no
-  /// [Assets].
-  static List<Uint8List> Function() _readMany(List<GameFile> files) =>
-      () => GameFile.readMany(files);
 
   /// [path]'s bytes read ahead, if they landed; a read still running is
   /// dropped when it lands (the load reads the file itself).

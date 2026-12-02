@@ -235,6 +235,20 @@ void main() {
     );
   });
 
+  test('a name of another case finds the file\'s spelling in both forms', () {
+    String? name(String? p) => p?.substring(p.lastIndexOf('/') + 1);
+    for (final (rel, want) in [
+      ('TEXTURES/A.PNG', 'a.png'),
+      ('textures/B.PNG', 'b.png'),
+      ('textures/C.png', null),
+      ('meshes/M.GLB', 'm.glb'),
+      ('textures/none.png', null),
+    ]) {
+      expect(name(sliceSpelling('$folder/ep101', rel)), want, reason: rel);
+      expect(name(sliceSpelling('$packed/ep101', rel)), want, reason: rel);
+    }
+  });
+
   test('a file finds its sibling in its own overlay', () {
     final f = sliceGameFile('$packed/ep101', 'textures/a.png')!;
     expect(f.sibling('B.png'), isNull);

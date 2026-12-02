@@ -211,7 +211,12 @@ class SliceAssets {
   /// file.
   static Future<Uint8List?> _readHead(GameFile? file) async {
     if (file == null) return null;
-    if (file.packed) return _glbHead(file);
+    if (file.packed) {
+      if (file.length < 20) return null;
+      final top = await file.rangeAsync(0, 20);
+      final n = ByteData.sublistView(top).getUint32(12, Endian.little);
+      return file.rangeAsync(0, 20 + n);
+    }
     final f = File(file.path);
     if (!await f.exists()) return null;
     final r = await f.open();

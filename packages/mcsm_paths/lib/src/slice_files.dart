@@ -416,9 +416,6 @@ String? _byCaseIn(SliceOverlays o, _Layer l, String rel) {
 /// which may differ from [rel] in case, or null when none holds it.
 String? sliceSpelling(String slice, String rel) {
   final o = SliceOverlays.of(slice);
-  final cut = rel.lastIndexOf('/');
-  final folder = cut < 0 ? '' : rel.substring(0, cut);
-  final lower = rel.toLowerCase();
   for (final l in o._layers) {
     final pk = l.packed;
     if (pk == null) {
@@ -426,10 +423,8 @@ String? sliceSpelling(String slice, String rel) {
       if (p != null) return p.substring(l.dir.length + 1);
       continue;
     }
-    for (final (path, file) in pk.list(folder)) {
-      if (file == null || path.toLowerCase() != lower) continue;
-      if (o._reads(l, path, folder: false)) return path;
-    }
+    final path = pk.spelling(rel);
+    if (path != null && o._reads(l, path, folder: false)) return path;
   }
   return null;
 }

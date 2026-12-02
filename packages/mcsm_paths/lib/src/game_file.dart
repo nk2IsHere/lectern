@@ -44,10 +44,58 @@ final class GameFile {
   String readAsString() => utf8.decode(bytes());
 
   // alloc-cold: a file read once by its reader.
-  /// Reads the whole file into the Dart heap, a file on disk off this
-  /// isolate and an archive's entry on it.
+  /// Reads the whole file off this isolate, a file on disk on dart:io's
+  /// threads and an archive's entry on the archive library's.
   Future<Uint8List> bytesAsync() =>
-      packed ? Future.sync(bytes) : File(path).readAsBytes();
+      packed ? _archive.readAsync(entry) : File(path).readAsBytes();
+
+  // alloc-cold: a part of a file read once by its reader.
+  /// Reads [length] bytes from byte [start] off this isolate.
+  Future<Uint8List> rangeAsync(int start, int length) async {
+    if (packed) return _archive.readAsync(entry, start, length);
+    final f = await File(path).open();
+    try {
+      await f.setPosition(start);
+      final out = await f.read(length);
+      if (out.length != length) {
+        throw FileSystemException('read past the end', path);
+      }
+      return out;
+    } finally {
+      await f.close();
+    }
+  }
+
+  // alloc-cold: a batch of files read once by their reader.
+  /// Reads [files] off this isolate in their order, as [readMany] reads
+  /// them.
+  static Future<List<Uint8List>> readManyAsync(List<GameFile> files) async {
+    final out = List<Uint8List?>.filled(files.length, null);
+    final byArchive = <int, List<int>>{};
+    final reads = <Future<void>>[];
+    for (var i = 0; i < files.length; i++) {
+      final f = files[i];
+      if (f.packed) {
+        (byArchive[f.handle] ??= []).add(i);
+      } else {
+        reads.add(f.bytesAsync().then((b) => out[i] = b));
+      }
+    }
+    for (final at in byArchive.values) {
+      final first = files[at.first];
+      reads.add(
+        first._archive.readManyAsync([for (final i in at) files[i].entry]).then(
+          (read) {
+            for (var k = 0; k < at.length; k++) {
+              out[at[k]] = read[k];
+            }
+          },
+        ),
+      );
+    }
+    await Future.wait(reads);
+    return [for (final b in out) b!];
+  }
 
   // alloc-cold: a batch of files read once by their reader.
   /// Reads [files] into the Dart heap in their order. The entries of one
@@ -147,8 +195,7 @@ final class GameFile {
   int? get crc => packed ? _archive.entry(entry).crc : null;
 
   // alloc-cold: once per file that a reader sizes.
-  int get length =>
-      packed ? _archive.entry(entry).size : File(path).lengthSync();
+  int get length => packed ? _archive.size(entry) : File(path).lengthSync();
 
   /// The time of the last change, in steps of two seconds for an entry.
   DateTime get modified => packed

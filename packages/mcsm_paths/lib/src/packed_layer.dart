@@ -70,20 +70,15 @@ final class PackedLayer {
 
   // alloc-cold: once per overlay that a stack considers.
   /// Whether the overlay folder [dir] holds [rel], loose or in its archive.
-  /// An archive not open yet is opened for the look and closed again.
+  /// An archive this isolate has not opened answers through the process's
+  /// kept answers.
   static bool holds(String dir, String rel) {
     if (_open[dir] case final pk?) return pk.file(rel) != null;
     if (File('$dir/$rel').existsSync()) return true;
-    for (final zip in [archivePath(dir), cookedPath(dir)]) {
-      if (!File(zip).existsSync()) continue;
-      final a = Archive.open(zip);
-      try {
-        if (a.find(rel) != null) return true;
-      } finally {
-        a.close();
-      }
-    }
-    return false;
+    return [
+      if (isCooked(rel)) cookedPath(dir),
+      archivePath(dir),
+    ].any((z) => File(z).existsSync() && Archive.holds(z, rel));
   }
 
   /// Drops what was read of [dir] after its archive was written again.
@@ -101,33 +96,86 @@ final class PackedLayer {
     return null;
   }
 
-  late final _tree = _Tree.of(this);
+  // alloc-cold: a path looked up once.
+  /// The path [rel] as the layer spells it, a loose file's first, or null.
+  String? spelling(String rel) {
+    final loose = _loose[rel.toLowerCase()];
+    if (loose != null) return loose;
+    for (final a in [if (isCooked(rel)) cooked, archive]) {
+      final i = a?.find(rel);
+      if (i != null) return a!.name(i);
+    }
+    return null;
+  }
+
+  late final _tree = _Tree.of(_loose.values);
 
   /// Whether a file of the layer is in the folder [rel].
-  bool hasFolder(String rel) =>
-      _tree.files.containsKey(_key(rel)) ||
-      _tree.folders.containsKey(_key(rel));
+  bool hasFolder(String rel) {
+    final key = _key(rel);
+    if (_tree.files.containsKey(key) || _tree.folders.containsKey(key)) {
+      return true;
+    }
+    return _archives(key).any((a) => a.hasFolder(key));
+  }
+
+  /// The archives that may hold the folder of lower-cased path [key].
+  Iterable<Archive> _archives(String key) sync* {
+    final c = cooked;
+    if (c != null && (key.isEmpty || key == 'cooked' || isCooked(key))) {
+      yield c;
+    }
+    if (archive case final a?) yield a;
+  }
 
   // alloc-cold: a folder listed once.
   /// The entries of the folder [rel] as paths in the overlay, a folder with
   /// a null file. With [recursive] every file below it and its folders.
+  /// Loose files come first, then the cooked archive's, then the other
+  /// archive's, each path once without case.
   Iterable<(String, GameFile?)> list(
     String rel, {
     bool recursive = false,
   }) sync* {
     final key = _key(rel);
+    final folders = <String>[], seen = <String>{};
+    final files = <(String, GameFile?)>[];
     for (final f in _tree.folders[key] ?? const <String>[]) {
+      if (seen.add('${f.toLowerCase()}/')) folders.add(f);
+    }
+    for (final f in _tree.files[key] ?? const <String>[]) {
+      if (seen.add(f.toLowerCase())) files.add((f, GameFile.file('$dir/$f')));
+    }
+    for (final a in _archives(key)) {
+      for (final (:path, :entry) in a.list(key)) {
+        final low = path.toLowerCase();
+        if (!seen.add(entry == null ? '$low/' : low)) continue;
+        if (entry == null) {
+          folders.add(path);
+        } else {
+          files.add((path, GameFile.packed(a.path, a.handle, entry, path)));
+        }
+      }
+    }
+    for (final f in folders) {
       yield (f, null);
       if (recursive) yield* list(f, recursive: true);
     }
-    for (final f in _tree.files[key] ?? const <String>[]) {
-      yield (f, file(f));
-    }
+    yield* files;
   }
 
   // alloc-cold: once per tool run.
   /// Every file of the layer as a path in the overlay.
-  Iterable<String> paths() => _tree.files.values.expand((f) => f);
+  Iterable<String> paths() sync* {
+    final seen = <String>{};
+    for (final p in [
+      ..._loose.values,
+      ...?cooked?.names(),
+      ...?archive?.names(),
+    ]) {
+      if (seen.add(p.toLowerCase())) yield p;
+    }
+  }
 
   static String _key(String rel) {
     final r = rel.endsWith('/') ? rel.substring(0, rel.length - 1) : rel;
@@ -135,19 +183,20 @@ final class PackedLayer {
   }
 }
 
-/// The folders of a packed layer, each folder's files and subfolders as
-/// paths in the overlay, by the folder's lower-cased path. The root is ''.
+/// The folders of a packed layer's loose files, each folder's files and
+/// subfolders as paths in the overlay, by the folder's lower-cased path.
+/// The root is ''.
 final class _Tree {
   _Tree(this.files, this.folders);
   final Map<String, List<String>> files;
   final Map<String, List<String>> folders;
 
   // alloc-cold: once per packed layer that is listed.
-  static _Tree of(PackedLayer l) {
+  static _Tree of(Iterable<String> paths) {
     final files = <String, List<String>>{};
     final folders = <String, List<String>>{};
     final seen = <String>{};
-    void add(String rel) {
+    for (final rel in paths) {
       final cut = rel.lastIndexOf('/');
       final parent = cut < 0 ? '' : rel.substring(0, cut);
       final list = files.putIfAbsent(parent.toLowerCase(), () => []);
@@ -162,10 +211,6 @@ final class _Tree {
         folder = above;
       }
     }
-
-    l._loose.values.forEach(add);
-    l.cooked?.names().forEach(add);
-    l.archive?.names().forEach(add);
     return _Tree(files, folders);
   }
 }
