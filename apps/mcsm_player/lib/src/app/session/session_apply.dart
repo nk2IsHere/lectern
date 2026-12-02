@@ -11,9 +11,9 @@ extension _SessionApply on Session {
   /// Reads the cursor texture [stem] once; completes when it is read.
   Future<void> _cursorLoad(String stem) => _cursorLoading[stem] ??= () async {
     ui.Image? image;
-    final f = File(sliceFile(_args.slice, 'textures/$stem.png'));
-    if (f.existsSync()) {
-      final codec = await ui.instantiateImageCodec(await f.readAsBytes());
+    final f = sliceGameFile(_args.slice, 'textures/$stem.png');
+    if (f != null) {
+      final codec = await ui.instantiateImageCodec(await f.bytesAsync());
       image = (await codec.getNextFrame()).image;
     } else {
       _uiNote('cursor texture $stem: not in the slice');

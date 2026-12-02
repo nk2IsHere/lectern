@@ -51,27 +51,24 @@ final class UiChoreSounds {
 
   // alloc-cold: once per slice.
   static UiChoreSounds _read(String slice) {
-    final f = File(sliceFile(slice, file));
-    if (!f.existsSync()) return UiChoreSounds._(const [], const []);
-    final y = loadYaml(f.readAsStringSync()) as YamlMap;
+    final f = sliceGameFile(slice, file);
+    if (f == null) return UiChoreSounds._(const [], const []);
+    final y = loadYaml(f.readAsString()) as YamlMap;
     final from = seasonOverlayOf(slice, '${y['from']}');
     if (from == null) return UiChoreSounds._(const [], const []);
-    final symbols =
-        (jsonDecode(
-                  File(
-                    sliceFile(from, 'audio/event_symbols.json'),
-                  ).readAsStringSync(),
-                )
-                as Map)
-            .cast<String, String>();
+    final names =
+        sliceGameFile(from, 'audio/event_symbols.json') ??
+        (throw FileSystemException('no symbols', '$from/audio'));
+    final symbols = (jsonDecode(names.readAsString()) as Map)
+        .cast<String, String>();
     return UiChoreSounds._(
       [
         for (final b in (y['banks'] as YamlList).cast<String>())
-          sliceFile(from, 'audio/banks/$b'),
+          sliceDiskPath(from, 'audio/banks/$b'),
       ],
       [
         for (final c in (y['chores'] as YamlList).cast<String>())
-          ?emitterSound(c, sliceFile(from, 'json/chore/$c.json'), symbols),
+          ?emitterSound(c, sliceDiskPath(from, 'json/chore/$c.json'), symbols),
       ],
     );
   }
@@ -88,9 +85,9 @@ UiChoreSound? emitterSound(
   String path,
   Map<String, String> symbols,
 ) {
-  final f = File(path);
-  if (!f.existsSync()) return null;
-  final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+  final f = diskGameFile(path);
+  if (f == null) return null;
+  final root = (jsonDecode(f.readAsString()) as Map)['root'] as Map;
   String hex(String name) {
     final v = symbolOfLua(name);
     String half(int h) => h.toRadixString(16).padLeft(8, '0');

@@ -366,12 +366,9 @@ class _PlayerAppState extends State<PlayerApp>
 
   late final List<String> _chores = () {
     return [
-      for (final f in sliceListing(
-        widget.session.view.slice.root,
-        'json/chore',
-      ))
-        if (f.path.endsWith('.chore.json'))
-          f.uri.pathSegments.last.replaceAll('.chore.json', ''),
+      for (final f in sliceFiles(widget.session.view.slice.root, 'json/chore'))
+        if (f.baseName.endsWith('.chore.json'))
+          f.baseName.replaceAll('.chore.json', ''),
     ]..sort();
   }();
   final _gameFocus = FocusNode();

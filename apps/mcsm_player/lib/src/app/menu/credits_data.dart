@@ -8,7 +8,6 @@
 // agent [SRC S2 Credits.lua, PopulateCreditText; Dialog.lua,
 // Dialog_GetTextInChain].
 import 'dart:convert';
-import 'dart:io';
 import 'dart:ui' show Color;
 
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -52,13 +51,16 @@ List<UiCredits> seasonCredits(int season, String Function(int) label) {
   final out = <UiCredits>[];
   for (var e = 1; e <= 9; e++) {
     final ep = season * 100 + e;
-    final flow = File('$dir/flows/ui_credits$ep.flow.json');
-    final landb = File('$dir/json/landb/ui_credits${ep}_english.landb.json');
-    if (!flow.existsSync() || !landb.existsSync()) continue;
+    final flow = overlayGameFile(dir, 'flows/ui_credits$ep.flow.json');
+    final landb = overlayGameFile(
+      dir,
+      'json/landb/ui_credits${ep}_english.landb.json',
+    );
+    if (flow == null || landb == null) continue;
     try {
       final d = _Dialog(
-        jsonDecode(flow.readAsStringSync()) as Map,
-        landbTexts(jsonDecode(landb.readAsStringSync()) as Map),
+        jsonDecode(flow.readAsString()) as Map,
+        landbTexts(jsonDecode(landb.readAsString()) as Map),
       );
       out.add(season == 1 ? _seasonOne(d, label(e)) : _seasonTwo(d, label(e)));
     } on Object {

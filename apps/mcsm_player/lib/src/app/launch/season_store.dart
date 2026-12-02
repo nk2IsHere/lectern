@@ -8,6 +8,7 @@
 // save slot names. A --saves directory is used as given.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:mcsm_game/mcsm_game.dart' show hex64, symbolOfLua;
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -34,15 +35,13 @@ String? seasonStore(String? saves, String slice) {
 /// manifest's head (it is first among the manifest's keys after the name;
 /// the whole file is megabytes).
 String sliceSeasonName(String slice) {
-  final f = File('$slice/manifest.json');
-  if (!f.existsSync()) return 's1';
-  final raf = f.openSync();
-  try {
-    final head = utf8.decode(raf.readSync(4096), allowMalformed: true);
-    return RegExp(r'"season"\s*:\s*"([a-z0-9]+)"').firstMatch(head)?[1] ?? 's1';
-  } finally {
-    raf.closeSync();
-  }
+  final f = overlayGameFile(slice, 'manifest.json');
+  if (f == null) return 's1';
+  final head = utf8.decode(
+    f.range(0, math.min(4096, f.length)),
+    allowMalformed: true,
+  );
+  return RegExp(r'"season"\s*:\s*"([a-z0-9]+)"').firstMatch(head)?[1] ?? 's1';
 }
 
 /// Makes the season's store [dir] from the shared store [from] once, when

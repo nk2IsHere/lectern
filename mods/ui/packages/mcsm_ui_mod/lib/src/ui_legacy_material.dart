@@ -8,11 +8,10 @@
 // properties of its materials, Diffuse Move U to Diffuse Scale V, the same
 // way [LOCAL S2 ui_quicktimeEvent_promptShowTimedKeyboardLeft.chore].
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_paths/mcsm_paths.dart' show sliceFile;
+import 'package:mcsm_paths/mcsm_paths.dart' show GameFile, sliceGameFile;
 import 'package:prismarine_ui/prismarine_ui.dart' show UiModel;
 
 /// The runtime properties of the materials of one mesh, read into an
@@ -153,9 +152,8 @@ final class UiLegacyMaterials {
         : mesh;
     for (final dir in const ['meshes', 'rigs']) {
       // alloc: the mesh's file, looked for when its mesh is first read
-      final f = File(sliceFile(root, '$dir/$stem.glb'));
-      // alloc: a file system call, when its mesh is first read
-      if (!f.existsSync()) continue;
+      final f = sliceGameFile(root, '$dir/$stem.glb');
+      if (f == null) continue;
       final images = _head(f)['images'];
       if (images is! List) return const [];
       // alloc: the mesh's textures, made when its mesh is first read
@@ -187,20 +185,13 @@ final class UiLegacyMaterials {
 
   /// The JSON chunk of the glTF binary [f].
   // alloc-cold: once per agent and mesh.
-  static Map<String, Object?> _head(File f) {
-    // alloc: the file opened when its mesh is first read
-    final r = f.openSync();
-    try {
-      // alloc: the file's header, read when its mesh is first read
-      final head = ByteData.sublistView(r.readSync(20));
-      if (head.lengthInBytes < 20) return const {};
-      final length = head.getUint32(12, Endian.little);
-      // alloc: the file's JSON, read when its mesh is first read
-      final json = jsonDecode(utf8.decode(r.readSync(length)));
-      return json is Map<String, Object?> ? json : const {};
-    } finally {
-      // alloc: the file closed when its mesh is first read
-      r.closeSync();
-    }
+  static Map<String, Object?> _head(GameFile f) {
+    if (f.length < 20) return const {};
+    // alloc: the file's header, read when its mesh is first read
+    final head = ByteData.sublistView(f.range(0, 20));
+    final length = head.getUint32(12, Endian.little);
+    // alloc: the file's JSON, read when its mesh is first read
+    final json = jsonDecode(utf8.decode(f.range(20, length)));
+    return json is Map<String, Object?> ? json : const {};
   }
 }

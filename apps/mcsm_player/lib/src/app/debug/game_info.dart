@@ -1,6 +1,5 @@
 // The F1 panel's live info: what the game is doing right now — scenes,
 // playing chores, agents on stage, Lua threads, dialogs, input, movement.
-import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
@@ -196,16 +195,16 @@ Map<int, String> _symbols(String root) => _symbolFiles.putIfAbsent(root, () {
   int crcOf(String h) =>
       int.parse(h.substring(0, 8), radix: 16) << 32 |
       int.parse(h.substring(8), radix: 16);
-  final flows = sliceListing(root, 'flows');
+  final flows = sliceFiles(root, 'flows');
   if (flows.isNotEmpty) {
     final named = RegExp(r'"\$sym": "([0-9a-f]{16})",\s*"name": "([^"]*)"');
-    for (final f in flows.whereType<File>()) {
-      for (final m in named.allMatches(f.readAsStringSync())) {
+    for (final f in flows) {
+      for (final m in named.allMatches(f.readAsString())) {
         out[crcOf(m[1]!)] = m[2]!;
       }
     }
   }
-  final scripts = sliceListing(root, 'scripts');
+  final scripts = sliceFiles(root, 'scripts');
   if (scripts.isNotEmpty) {
     void walk(LuaProto p) {
       for (final k in p.constants) {
@@ -214,10 +213,10 @@ Map<int, String> _symbols(String root) => _symbolFiles.putIfAbsent(root, () {
       p.protos.forEach(walk);
     }
 
-    for (final f in scripts.whereType<File>()) {
-      if (!f.path.endsWith('.luac')) continue;
+    for (final f in scripts) {
+      if (!f.baseName.endsWith('.luac')) continue;
       try {
-        walk(undumpChunk(f.readAsBytesSync(), f.path));
+        walk(undumpChunk(f.bytes(), f.diskPath));
       } on Object {
         // Not a binary chunk: no names from it.
       }

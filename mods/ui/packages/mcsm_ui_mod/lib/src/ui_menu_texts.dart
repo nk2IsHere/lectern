@@ -1,7 +1,6 @@
 // The menus' texts that the UI mod gives a season whose data has none, such
 // as S1's episode descriptions under S2's node names: the one episode menu
 // shows S2's cards for both seasons.
-import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:yaml/yaml.dart';
@@ -19,9 +18,9 @@ final class UiMenuTexts {
 
   // alloc-cold: once per slice.
   static Map<String, String> _read(String slice) {
-    final f = File(sliceFile(slice, file));
-    if (!f.existsSync()) return const {};
-    final y = loadYaml(f.readAsStringSync());
+    final f = sliceGameFile(slice, file);
+    if (f == null) return const {};
+    final y = loadYaml(f.readAsString());
     if (y is! YamlMap) return const {};
     return {for (final e in y.entries) '${e.key}': '${e.value}'.trim()};
   }

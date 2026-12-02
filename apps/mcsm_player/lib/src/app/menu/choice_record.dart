@@ -71,12 +71,12 @@ List<MenuMark> choiceMarks(String store, List<MarkEpisode> episodes) {
   final notes = <String, _Note>{};
   final held = <String, Set<int>>{};
   for (final e in episodes) {
-    for (final f in sliceListing(e.path, 'flows').whereType<File>()) {
-      final eps = held[f.path];
+    for (final f in sliceFiles(e.path, 'flows')) {
+      final eps = held[f.diskPath];
       if (eps != null) {
         eps.add(e.number);
       } else {
-        _readNotes(f, held[f.path] = {e.number}, notes);
+        _readNotes(f, held[f.diskPath] = {e.number}, notes);
       }
     }
   }
@@ -130,8 +130,8 @@ final _displayText = hex64(symbolOfLua('Choice Display Text'));
 
 /// Adds the notification nodes of the dialog [f] that follow an option.
 /// [episodes] grows with each episode that holds [f].
-void _readNotes(File f, Set<int> episodes, Map<String, _Note> notes) {
-  final raw = f.readAsStringSync();
+void _readNotes(GameFile f, Set<int> episodes, Map<String, _Note> notes) {
+  final raw = f.readAsString();
   if (!raw.contains('Notification_ShowChoice')) return;
   final Map d;
   try {
@@ -139,7 +139,7 @@ void _readNotes(File f, Set<int> episodes, Map<String, _Note> notes) {
   } on Object {
     return;
   }
-  final flow = f.uri.pathSegments.last.replaceAll('.flow.json', '');
+  final flow = f.baseName.replaceAll('.flow.json', '');
   final nodes = <String, Map>{};
   // The option or case a link points to, and the node that holds it.
   final options = <String, (Map, Map)>{};
@@ -264,10 +264,10 @@ final class _Texts {
   final _notes = <String, Map<String, int>>{};
 
   Map<int, String> _landb(String path) => _landbs.putIfAbsent(path, () {
-    final f = File(path);
-    if (!f.existsSync()) return const {};
+    final f = diskGameFile(path);
+    if (f == null) return const {};
     try {
-      return landbTexts(jsonDecode(f.readAsStringSync()) as Map);
+      return landbTexts(jsonDecode(f.readAsString()) as Map);
     } on Object {
       return const {};
     }
@@ -280,7 +280,7 @@ final class _Texts {
   /// The text of option [id] of dialog [flow] in [episode].
   String option(int episode, String flow, int id) =>
       _landb(
-        sliceFile(
+        sliceDiskPath(
           _path(episode),
           'json/landb/${flow.toLowerCase()}_english.landb.json',
         ),
@@ -293,11 +293,11 @@ final class _Texts {
     final order = [_path(episode), for (final e in episodes.reversed) e.path];
     final sym = hex64(symbolOfLua(name));
     for (final p in order) {
-      final flow = sliceFile(p, 'flows/ui_episode.flow.json');
+      final flow = sliceDiskPath(p, 'flows/ui_episode.flow.json');
       final id = _noteIds(flow)[sym];
       if (id == null) continue;
       final t = _landb(
-        sliceFile(p, 'json/landb/ui_episode_english.landb.json'),
+        sliceDiskPath(p, 'json/landb/ui_episode_english.landb.json'),
       );
       if (t[id] case final text?) return text;
     }
@@ -307,11 +307,11 @@ final class _Texts {
   /// The language id of the first text after each start node of the dialog
   /// at [path], by the start's name symbol.
   Map<String, int> _noteIds(String path) => _notes.putIfAbsent(path, () {
-    final f = File(path);
-    if (!f.existsSync()) return const {};
+    final f = diskGameFile(path);
+    if (f == null) return const {};
     final Map d;
     try {
-      d = jsonDecode(f.readAsStringSync()) as Map;
+      d = jsonDecode(f.readAsString()) as Map;
     } on Object {
       return const {};
     }
