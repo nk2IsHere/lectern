@@ -1,6 +1,6 @@
 ---
 name: goals
-description: Open goals for mcsm — the UI, HDR output next, production (a launcher and common UI, streamed assets at cuts and scene swaps, audio pools; the game stays a folder of overlays), the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons (runtime and data; the renderer is one), another perf run, the editor
+description: Open goals for mcsm — the UI, HDR output next, mods not compiled into the player, production (a launcher and common UI, streamed assets at cuts and scene swaps, audio pools; the game stays a folder of overlays), the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons (runtime and data; the renderer is one), another perf run, the editor
 type: project
 ---
 
@@ -65,6 +65,11 @@ What is in flight right now is in [state.md](state.md).
 ## Mods with screens and logic
 
 - After the UI: runtime mods as decided (decisions.md "Code in mods, two tiers"): a mod's Lua over PrismUI and the game's API, its screens as `rfw` files bound to the UI model, its assets and precompiled shader bundles as overlay files, all working in the shipped app; build-time mods for Dart packages compiled into the app.
+
+## Mods not compiled into the player
+
+- Build-time mods (today `mods/ui` and `mods/hdr`, decisions.md "Code in mods, two tiers") are Dart packages compiled into the player and registered statically when it starts: every build carries every such mod's code, and adding or removing one means building the player again; the game folder's pointer only turns a compiled-in mod on or off (owner, 2026-12-02: "definitely a problem", with no good solution known yet).
+- Later: a way for such mods to come and go without a player build (candidates to weigh then: more of a mod's work in the runtime tier, a mod compiled against a stable player API and loaded as a separate isolate group's kernel, a plugin boundary in prismarine), designed through brainstorm → spec.
 
 ## One engine for both seasons
 
