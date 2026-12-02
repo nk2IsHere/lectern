@@ -224,6 +224,7 @@ final class UiSettingBinding extends UiSetting {
     required this.slots,
     required this.onBind,
     this.pad = false,
+    this.keysOnly = false,
     this.defaults,
     this.onReset,
     super.description,
@@ -233,6 +234,9 @@ final class UiSettingBinding extends UiSetting {
 
   final List<UiInput?> slots;
   final bool pad;
+
+  /// The slots take keys of the keyboard and no mouse button.
+  final bool keysOnly;
   final UiBindResult? Function(int slot, UiInput? input) onBind;
 
   /// The action's own inputs, which [onReset] gives it again.

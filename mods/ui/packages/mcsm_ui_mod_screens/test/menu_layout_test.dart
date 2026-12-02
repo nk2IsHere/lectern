@@ -247,6 +247,7 @@ void main() {
       UiDeveloperEntry.shown = false;
       UiDeveloperEntry.focused = false;
       UiDeveloperEntry.open = null;
+      UiActiveInput.pad = false;
     });
     final ui = UiReplica()..apply(_pauseMenu().takeDelta()!);
     final screen = ui.screens['menu']!;
@@ -281,6 +282,8 @@ void main() {
           ))!;
     var opened = 0;
     UiDeveloperEntry.open = () => opened++;
+    // A pad plays, and the hint line shows its buttons.
+    UiActiveInput.pad = true;
     await shoot(
       tester,
       kit,
@@ -297,6 +300,11 @@ void main() {
       (w) => w is UiListButtonLook && w.label == UiDeveloperEntry.label,
     );
     expect(tester.widget<UiListButtonLook>(drawn).selected, isTrue);
+    expect(find.byType(UiHintGlyph), findsNWidgets(2));
+    expect(
+      find.byWidgetPredicate((w) => w is UiText && w.text == 'Enter'),
+      findsNothing,
+    );
     await tester.tap(drawn);
     expect(opened, 1);
   });

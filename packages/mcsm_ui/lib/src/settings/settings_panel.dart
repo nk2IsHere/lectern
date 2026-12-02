@@ -132,12 +132,18 @@ class UiSettingPanel extends StatelessWidget {
                             ? s.pad
                                   ? 'Press the new button on the pad. '
                                         'Escape cancels.'
+                                  : s.keysOnly
+                                  ? 'Press the new key. Escape cancels.'
                                   : 'Press the new key or mouse button. '
                                         'Escape cancels.'
                             : note?.note ??
                                   (s.pad
                                       ? 'Press A or click a slot, then the '
                                             'new button.'
+                                      : s.keysOnly
+                                      ? 'Press Enter or click a slot, then '
+                                            'the new key. Delete clears a '
+                                            'slot.'
                                       : 'Press Enter or click a slot, then '
                                             'the new key or mouse button. '
                                             'Delete clears a slot.'),
@@ -269,13 +275,16 @@ class _ActionButton extends StatelessWidget {
         ),
       ),
       SizedBox(width: 16 * UiScale.of(context)),
-      UiText(
-        hint,
-        style: UiSettingPanel._description.copyWith(
-          color: const Color(0xFFAAAAAA),
+      // The key's text gives way where the panel is narrow.
+      Flexible(
+        child: UiText(
+          hint,
+          style: UiSettingPanel._description.copyWith(
+            color: const Color(0xFFAAAAAA),
+          ),
+          align: UiAlign.left,
+          maxLines: 1,
         ),
-        align: UiAlign.left,
-        maxLines: 1,
       ),
     ],
   );

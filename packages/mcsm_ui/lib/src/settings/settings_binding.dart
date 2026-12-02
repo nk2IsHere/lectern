@@ -120,17 +120,51 @@ class UiInputGlyph extends StatelessWidget {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            UiGlyph('ui_notification_controllerDPad', size: height),
-            UiChevron(
-              quarterTurns: const [0, 2, 3, 1][i.code - 10],
-              size: height * 0.45,
+            // The picture marks the vertical axis. A left or right turns
+            // it a quarter to mark the horizontal one.
+            RotatedBox(
+              quarterTurns: i.code >= 12 ? 1 : 0,
+              child: UiGlyph('ui_notification_controllerDPad', size: height),
             ),
+            Positioned.fill(child: CustomPaint(painter: _DPadArm(i.code - 10))),
           ],
         ),
       );
     }
     return UiText(uiInputLabel(i), style: style, width: width, maxLines: 1);
   }
+}
+
+/// The lit arm of S2's d-pad picture for the direction [dir] (0 up,
+/// 1 down, 2 left, 3 right), light grey as S1's legend lights the arms of
+/// its d-pad. The picture is 46 texels square with an arrow on each
+/// vertical arm [LOCAL S1 ui_legend_dPadVertical, S2
+/// ui_notification_controllerDPad].
+class _DPadArm extends CustomPainter {
+  const _DPadArm(this.dir);
+
+  final int dir;
+
+  /// The up arm's lit cells in texels of the picture, inside its frame.
+  static const _up = Rect.fromLTWH(18, 5, 10, 10);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = size.width / 46;
+    final r = switch (dir) {
+      0 => _up,
+      1 => Rect.fromLTWH(_up.left, 46 - _up.bottom, _up.width, _up.height),
+      2 => Rect.fromLTWH(_up.top, _up.left, _up.height, _up.width),
+      _ => Rect.fromLTWH(46 - _up.bottom, _up.left, _up.height, _up.width),
+    };
+    canvas.drawRect(
+      Rect.fromLTWH(r.left * t, r.top * t, r.width * t, r.height * t),
+      Paint()..color = const Color(0xFFC8C8C8),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DPadArm old) => old.dir != dir;
 }
 
 /// The cells of [setting]'s slots, [width] reference pixels in all. The

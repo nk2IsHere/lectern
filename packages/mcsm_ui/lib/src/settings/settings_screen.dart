@@ -32,7 +32,8 @@ abstract final class UiSettingsLayout {
   static const tabsLeft = UiSpace.margin - 4,
       tabsTop = 128.0,
       tabsHeight = 60.0;
-  static const listTop = 236.0, listBottom = 1000.0, listWidth = 864.0;
+  // The list and the panel end the theme's large step above the hint line.
+  static const listTop = 236.0, listBottom = 978.0, listWidth = 864.0;
   static const rowHeight = 64.0, rowPitch = 72.0;
   static const labelLeft = 24.0, labelWidth = 370.0;
 

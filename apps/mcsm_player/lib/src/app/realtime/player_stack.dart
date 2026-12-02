@@ -236,6 +236,7 @@ extension _PlayerStack on _PlayerAppState {
   Widget _playerStack(Widget game) {
     final s = widget.session;
     UiDeveloperEntry.shown = s.developerKeys;
+    UiActiveInput.pad = widget.inputDevice.kind == InputKind.pad;
     UiDeveloperEntry.open = _openDeveloper;
     return Stack(
       children: [

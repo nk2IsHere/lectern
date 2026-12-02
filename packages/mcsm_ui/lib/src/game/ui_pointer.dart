@@ -70,6 +70,12 @@ Offset? pointerByRects(Iterable<(Rect, Rect)> pairs, Offset p) {
 /// and press go to the pause menu's Developer entry.
 enum UiKey { tabLeft, tabRight, up, down, press }
 
+/// The input device of the run as the player chose it. The screens in play
+/// show a pad's buttons in their hints while [pad] is set.
+abstract final class UiActiveInput {
+  static bool pad = false;
+}
+
 /// The pause menu's Developer entry, which opens the player's developer
 /// tools. The player sets [shown] and [open]. The menu's screen sets
 /// [focused] while the entry has the focus. Events of the screen `menu`

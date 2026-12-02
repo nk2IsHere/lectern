@@ -714,8 +714,7 @@ class GameMenuState extends State<GameMenu> {
 
 /// The main page's places in reference pixels. The list's buttons and the
 /// logo row keep [_mainMargin] from the view's left and right edges. The
-/// game's logo starts at [_mainTop], [_mainLogoGap] above the first button,
-/// and the logo row keeps [_mainMargin] from the view's bottom.
+/// game's logo starts at [_mainTop], [_mainLogoGap] above the first button.
 const _mainMargin = UiSpace.margin;
 const _mainTop = 124.0;
 const _mainLogoHeight = 136.0;
@@ -788,10 +787,12 @@ const _rowLogos = <_RowLogo>[
 
 /// The height of each logo's main word in reference pixels, the gap between
 /// the logos, and the line through the main words' middles, up from the
-/// view's bottom at the middle of the list's last button.
-const _rowWordHeights = [20.6, 22.7, 32.0];
-const _rowGap = 44.0;
-const _rowLine = _mainMargin + 33.5;
+/// view's bottom. The row takes about 28 % of the width at 16:9, and its
+/// lowest edge, Mojang's STUDIOS line, is the theme's large step above the
+/// hint line under it.
+const _rowWordHeights = [13.4, 14.8, 20.8];
+const _rowGap = 29.0;
+const _rowLine = 124.0;
 
 /// The logo row at the view's bottom right, its last logo [_mainMargin]
 /// from the right edge, the logos' main words centred on one line.

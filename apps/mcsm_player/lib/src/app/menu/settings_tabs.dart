@@ -441,6 +441,7 @@ List<UiSetting> bindingRows(GameMenuState m) {
         'dev:${a.id}',
         a.label,
         slots: b.developer[a.id]!,
+        keysOnly: true,
         onBind: (slot, input) => answer(b.bindKey(a.id, slot, input)),
         defaults: [a.game, null],
         onReset: () => reset(a.label, [a.game, null], b.resetDeveloper(a.id)),
