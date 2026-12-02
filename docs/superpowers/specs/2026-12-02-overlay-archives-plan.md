@@ -1,6 +1,6 @@
 # Overlays packed into archives: the plan
 
-Status: plan (2026-12-02), for the [design](2026-12-02-overlay-archives-design.md). Each step is landed on its own
+Status: A1 to A6 done, A7 to A9 next (2026-12-02), for the [design](2026-12-02-overlay-archives-design.md). Each step is landed on its own
 through the gate of its repository and leaves the game playable from folders. The steps that change prismarine are
 landed there first. mcsm then moves its pin to them (`dart tools/pin.dart`). An agent works across both repositories
 with `dart tools/pin.dart link <checkout>` until then.
@@ -107,9 +107,8 @@ on packed fixtures.
    names banks and voices by `sliceDiskPath`, the path a file has in its overlay's folder; `diskGameFile` reads by
    such a path in either form. `mcsm_audio_out`'s `mapSliceAudio` maps a packed overlay's stored audio entries to
    their paths before the engine, the samples or the sim's prefetch read them.
-6. Done for the player, the UI mod, D1's check and the record cooks (agents, symbols, branches, schedule; the
-   treehouse's come out byte-identical). Next: the scene and program cooks (`cook_scene.dart`, the cook command's
-   own joins) with A5, and the game folder tools (remake, balance, copy, check) with A6.
+6. Done: the player, the UI mod, D1's check and the record cooks (agents, symbols, branches, schedule; the
+   treehouse's come out byte-identical), the scene and program cooks with A5 and the game folder tools with A6.
 
 A path that bypasses the lookup is found by running on a packed copy whose overlay folders hold only `metadata.yml`
 and the archive: such a read fails. The check of each commit is the package's tests and the D1 seed fingerprint
@@ -145,40 +144,59 @@ plan digests; an unpack of one file read over the archive; a pack of that loose 
 
 ## A5, the slicer and the cook write either form
 
-`--into=archive|folder` on `mcsm slice` and `mcsm cook`, the archive by default. A cook of an existing overlay keeps
-its form unless `--into` is given. Into an archive:
+Done. `--into=archive|folder` on `mcsm slice` and `mcsm cook`, the archive by default for the slicer. A cook keeps the
+slice's form unless `--into` is given.
 
+- The slicer's one write (`SliceRun.write`) adds each file to `OverlayWriter` of `mcsm_paths`, the slice's archive
+  `<out>/slices/<name>/<name>.zip`, compressed on the slicer's thread and appended at once, audio stored. The files a
+  later phase reads or writes again stay loose until the slice command finishes the archive (`sliceStaged`): the
+  meshes, rigs and materials (the streams, the materials and the drawable passes read them), `shaders/` (impellerc
+  reads it and writes the bundles), `scripts/` (unluac reads the bytecode) and the top-level records. They go in at
+  the end, the manifest last. A file written again after it went in stays loose and is folded in by a raw copy of
+  the archive. The symbols' names come from the records and flows as they are written, in the path order that the
+  listing gave. `--only` writes a folder.
+- The cook reads its inputs through `GameFile`. A step that reads a folder by path gets one on disk: the arrays' cook
+  a folder of the textures written from the archive, the programs' cook the four pulled effects of `shaders/programs`
+  (`ownFolderOnDisk`). It writes its files loose into the slice, then `foldCook` puts them into the archives once:
+  `cooked.zip` written again in the order of first need with the entries that stay copied raw, the old programs,
+  bundles and pools of a step that writes them anew left out. The data archive is written again only when the cook
+  wrote into it, S1's plain programs.
+- `--into=folder` writes as before. The tests' fixtures stay folders, and a test slices and cooks a fake install
+  both ways and compares every file.
 
-- The slicer's one write (`SliceJob.write`), the convert jobs' writes, the scripts' bytecode and decompiled views and
-  the Enlighten outputs add entries to the slice's archive writer, `<out>/slices/<name>/<name>.zip`, from the
-  isolates that make them. The manifest is the last entry.
-- impellerc keeps a temporary folder per compile (`slice_shaders.dart`, `cook_programs.dart`, `look_programs.dart`):
-  its outputs are added to the archive and the folder is deleted.
-- A cook run collects its new records and programs, then rewrites the overlay's `cooked.zip` once: the schedule
-  first when the run cooks it (it needs only the preload packages and the manifest), then the order of first need
-  from that schedule or from the one the archive holds. S1's plain programs go into the data archive.
-- `--into=folder` writes as today. The tests' fixtures stay folders.
-
-Checks: the treehouse and Ep201 sliced and cooked into archives in a staging folder; every entry equal in bytes to the
-folder outputs of the same commit (`--into=folder`); the archive's order equal to `game pack`'s for the same overlay.
+On the treehouse, at e834d8a6 (`--views`, cooked with `--agents --symbols --branches --schedule`, then
+`--programs`): the folder form is byte-identical to the base commit's (`diff -r`, 22,051 files, 1.5 GB). The
+archive form is 584 MB of data and 26 MB of cooked data; `game unpack` of it equals the folder form file by file. Its
+two archives hold the entries in the order that `game pack` gives a packed copy of the folder form. The order of
+first need takes a folder's files by path, where it took the listing's order.
 
 ## A6, take, balance, update and the other game tools on both forms
 
-`--into=archive|folder` on `take`, `update` and `remake`, the archive by default; `take` of an episode that exists keeps
-its form unless `--into` is given. `take`, `balance`, `update`, `remake`, `copy`, `check`, `mods` and the About page.
+Done. `--into=archive|folder` on `take`, `update` and `remake`. An episode keeps its form unless `--into` is given; a
+new season is sliced into folders, built and packed.
 
-- `take` reads a slice of either form. Into an archive it writes the episode's overlay as an archive of the entries that
-  differ from the season's (size and CRC first, the bytes when those match), by raw copy, with a new `metadata.yml`.
-- `balance` writes the season's archive again with the versions most of its episodes hold and each episode's archive
-  without them, by raw copies. The check that every episode reads the same bytes before and after stays.
-- `update` and `remake` run slice, cook, take and balance in the overlay's form. `update --check` reads a packed
-  overlay's times from its index, in two-second steps.
-- `copy` extracts an episode's whole view. `check` reads every file through the lookup. `mods` checks a packed mod by
-  its archive's paths. The About page lists a packed overlay with its count of loose files.
+- `take` reads a slice of either form. Into an archive it writes the episode's overlay with `writeOverlayArchives` in
+  the order of first need: the entries that differ from what lies beneath (sizes and CRCs compared first, then the
+  bytes) copied raw from a packed slice, a folder slice's files compressed, the manifest and asset list as bytes with
+  the manifest's time. Into a folder, a packed slice's entries are written out with their times.
+- `balance` gives a packed season its new versions as loose files. Its archive is written again only when a version
+  leaves a path out. A packed episode's archive is written again without the copies it drops and with those it keeps.
+  The check that every episode reads the same bytes before and after stays.
+- `update` and `remake` slice and cook in the episode's form. `update --check` reads a packed overlay's times from its
+  index, in two-second steps. The records' cook and `tidy` fold their files into a packed episode.
+- `copy` writes a packed view out. `check` reads every file through `GameFile`. `mods` checks a packed mod by its
+  archives' paths and finds a module's shipped script in a packed season. The About page lists a packed overlay with
+  its count of loose files.
 
-Checks: in an agent's copy, Ep201 remade from its install into an archive and into a folder and taken, each view equal
-to the live folder's; a change that makes an episode stale and `update` making it again; `balance --dry-run` and a
-balance with its byte check; `check` over both forms.
+Checks: the tools' tests on packed and folder fixtures (take into an archive over a packed season and back into a
+folder, copy, staleness, balance, mods); on a game folder of the treehouse in an agent's copy: a game folder built
+from the treehouse's folder slice (`build`, `check` the same), then `pack s1 adv_forestTreehouse --check` (`check`
+the same), a `take` of the packed slice (the episode stays packed), of the folder slice `--into=folder` and again
+`--into=archive` (`check` the same after each), `copy` (22,052 files), `balance --dry-run` and `balance` (nothing to
+move with one episode), `update --check` current, then marked at an older commit, stale, and `update` making it again
+from the install into its packed form (slice, cook, take and balance), `check` the same and `update --check`
+current. Ep201 was not remade: the treehouse covers every path of these tools but S2's shader bundles and the
+preload schedule's scenes.
 
 ## A7, the player's measurements
 
