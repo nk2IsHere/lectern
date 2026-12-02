@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
 /// Evaluates the small GLSL the printer writes: vec4 values, floats and bools.
@@ -204,82 +205,165 @@ void main() {
     }
   });
 
-  final data = Platform.environment['MCSM_DATA'] ?? 'data';
-  final cases = File('$data/evidence/s2r/preshader/cases.json');
+  // The exe's interpreter on the game's programs and random ones, mcsm_look's
+  // fixture test/fixtures/preshader_cases.json with its source.
+  final repo = mcsmRepo()!;
+  final cases =
+      ((jsonDecode(
+                    File(
+                      '$repo/packages/mcsm_look/test/fixtures/'
+                      'preshader_cases.json',
+                    ).readAsStringSync(),
+                  )
+                  as Map)['cases']
+              as List)
+          .cast<Map>();
+
+  test('printed GLSL of random programs gives what the exe gave', () {
+    final (checked, refused, wrong) = _evaluate([
+      for (final c in cases)
+        if (c['code'] != null) c,
+    ], (c) => bytesOf(c['code'] as String));
+    File(
+      Platform.environment['WRONG_OUT'] ?? '/dev/null',
+    ).writeAsStringSync(wrong.join('\n'));
+    // Random programs feed huge values through tan, sin and pow, where float
+    // rounding swings the result. About one case in a hundred, spread over
+    // the opcodes.
+    final wrongCases = wrong.map((w) => w.split(' ').first).toSet();
+    expect(wrongCases.length, lessThan(checked * 0.02 + 1));
+    expect(checked, greaterThan(refused));
+  });
+
+  final s2 = [
+    for (final name in ['adv_orderHallTreasureRoom201', 'ep201', 's2'])
+      convertedSlice(name, season: 's2'),
+  ];
   test(
-    'printed GLSL gives what the exe gave',
+    'printed GLSL of the game\'s programs gives what the exe gave',
     () {
-      final doc = jsonDecode(cases.readAsStringSync()) as Map;
-      var checked = 0, sliceRefused = 0;
-      final wrong = <String>[];
-      for (final c in (doc['cases'] as List).cast<Map>()) {
-        final name = c['name'] as String;
-        final shaders = (c['shaders'] as List).cast<List>();
-        final inputs = floats(c['inputs'] as List);
-        final g = preShaderGlsl(
-          bytesOf(c['code'] as String),
-          [for (final s in shaders) s[2] as int],
-          (i) => 'in$i',
-          time: 'time',
-        );
-        if (g == null) {
-          if (!name.startsWith('random')) sliceRefused++;
-          continue;
-        }
-        final vars = <String, Object>{
-          for (var i = 0; i < 300; i++)
-            'in$i': i < inputs.length ? inputs[i].toDouble() : 0.0,
-          'time': floats([c['time']])[0],
-        };
-        // Random bytes make constants no float text holds.
-        if (g.lines.any((l) => l.contains('BitsToFloat'))) continue;
-        final e = Eval(vars);
-        for (final l in g.lines) {
-          final m = RegExp(r'^vec4 (\w+) = (.*);$').firstMatch(l)!;
-          vars[m[1]!] = Eval.vec(e.run(m[2]!));
-        }
-        checked++;
-        final want = [
-          for (final b in (c['buffers'] as List).cast<List>()) floats(b),
-        ];
-        final have = [
-          for (final b in (c['init'] as List).cast<List>())
-            List<double>.of(floats(b)),
-        ];
-        for (var k = 0; k < shaders.length; k++) {
-          final s = shaders[k];
-          final at = s[3] as int;
-          if (at < 0) continue;
-          final type = s[0] as int;
-          final width = type < 4 ? type + 1 : 4;
-          final buffer = have[(s[1] as int) & 2 != 0 ? 0 : 1];
-          final got = vars[g.results[k]] as List<double>;
-          for (var i = 0; i < width && at + i < buffer.length; i++) {
-            buffer[at + i] = got[i];
-          }
-        }
-        for (var b = 0; b < 2; b++) {
-          for (var i = 0; i < have[b].length; i++) {
-            final w = want[b][i].toDouble(), v = have[b][i];
-            if (w.isNaN || v.isNaN || w.isInfinite || v.isInfinite) continue;
-            if ((w - v).abs() > 1e-3 * math.max(1.0, w.abs())) {
-              wrong.add('$name $b.$i: $v, wanted $w');
-            }
-          }
+      final programs = _gamePrograms(s2);
+      final (checked, refused, wrong) = _evaluate([
+        for (final c in cases)
+          if (programs.containsKey(c['program'])) c,
+      ], (c) => programs[c['program']]!);
+      expect(refused, 0);
+      expect(wrong, isEmpty);
+      expect(checked, greaterThan(200));
+    },
+    skip: overlayGameFile(s2.first, 'manifest.json') == null
+        ? 'no S2 slice at ${s2.first}'
+        : false,
+    tags: 'slicedata',
+  );
+}
+
+/// Prints each case's programs as GLSL, evaluates them and compares the
+/// buffers with the exe's within 1e-3 relative. Returns the cases checked,
+/// those the printer refused and the values that differ.
+(int, int, List<String>) _evaluate(
+  List<Map> cases,
+  Uint8List Function(Map) codeOf,
+) {
+  var checked = 0, refused = 0;
+  final wrong = <String>[];
+  for (final c in cases) {
+    final name = c['name'] as String;
+    final shaders = (c['shaders'] as List).cast<List>();
+    final inputs = floats(c['inputs'] as List);
+    final g = preShaderGlsl(
+      codeOf(c),
+      [for (final s in shaders) s[2] as int],
+      (i) => 'in$i',
+      time: 'time',
+    );
+    if (g == null) {
+      refused++;
+      continue;
+    }
+    final vars = <String, Object>{
+      for (var i = 0; i < 300; i++)
+        'in$i': i < inputs.length ? inputs[i].toDouble() : 0.0,
+      'time': floats([c['time']])[0],
+    };
+    // Random bytes make constants no float text holds.
+    if (g.lines.any((l) => l.contains('BitsToFloat'))) continue;
+    final e = Eval(vars);
+    for (final l in g.lines) {
+      final m = RegExp(r'^vec4 (\w+) = (.*);$').firstMatch(l)!;
+      vars[m[1]!] = Eval.vec(e.run(m[2]!));
+    }
+    checked++;
+    List<List<double>> init() => [
+      for (final (k, n) in (c['init'] as List).cast<int>().indexed)
+        List<double>.filled(n, k == 0 ? 12345.0 : -6789.0),
+    ];
+    final want = init();
+    for (final (k, changed) in (c['buffers'] as List).indexed) {
+      for (final iv in (changed as List).cast<List>()) {
+        want[k][iv[0] as int] = floats([iv[1]])[0];
+      }
+    }
+    final have = init();
+    for (var k = 0; k < shaders.length; k++) {
+      final s = shaders[k];
+      final at = s[3] as int;
+      if (at < 0) continue;
+      final type = s[0] as int;
+      final width = type < 4 ? type + 1 : 4;
+      final buffer = have[(s[1] as int) & 2 != 0 ? 0 : 1];
+      final got = vars[g.results[k]] as List<double>;
+      for (var i = 0; i < width && at + i < buffer.length; i++) {
+        buffer[at + i] = got[i];
+      }
+    }
+    for (var b = 0; b < 2; b++) {
+      for (var i = 0; i < have[b].length; i++) {
+        final w = want[b][i], v = have[b][i];
+        if (w.isNaN || v.isNaN || w.isInfinite || v.isInfinite) continue;
+        if ((w - v).abs() > 1e-3 * math.max(1.0, w.abs())) {
+          wrong.add('$name $b.$i: $v, wanted $w');
         }
       }
-      File(
-        Platform.environment['WRONG_OUT'] ?? '/dev/null',
-      ).writeAsStringSync(wrong.join('\n'));
-      expect(sliceRefused, 0);
-      // The game's own programs all match. Random ones feed huge values through
-      // tan, sin and pow, where float rounding swings the result; about one in a
-      // hundred, spread over the opcodes.
-      expect(wrong.where((w) => !w.startsWith('random')), isEmpty);
-      final randomCases = wrong.map((w) => w.split(' ').first).toSet();
-      expect(randomCases.length, lessThan(checked * 0.02));
-    },
-    skip: cases.existsSync() ? false : 'no cases at ${cases.path}',
-    tags: 'gamedata',
-  );
+    }
+  }
+  return (checked, refused, wrong);
+}
+
+/// The pre-shader code of every material in [slices]' overlays, by the key of
+/// mcsm_look's preshader_test (`programKey`).
+Map<String, Uint8List> _gamePrograms(List<String> slices) {
+  final out = <String, Uint8List>{};
+  for (final f in [for (final s in slices) ...sliceFiles(s, 'materials')]) {
+    if (!f.baseName.endsWith('.gltf')) continue;
+    final doc = jsonDecode(f.readAsString()) as Map;
+    for (final m in (doc['materials'] as List? ?? const []).cast<Map>()) {
+      final r = (m['extensions'] as Map?)?['MCSM_telltale_material'] as Map?;
+      for (final slot
+          in ((r?['slots'] as Map?)?.values ?? const []).cast<Map>()) {
+        final code = slot['preShaderCode'] as String?;
+        if (code == null) continue;
+        final b = BytesBuilder()..add(base64Decode(code));
+        final word = ByteData(4);
+        void add(int v) {
+          word.setInt32(0, v, Endian.little);
+          b.add(word.buffer.asUint8List());
+        }
+
+        for (final p in (slot['preShaders'] as List).cast<Map>()) {
+          for (final k in ['value', 'flags', 'at', 'row']) {
+            add(p[k] as int);
+          }
+        }
+        add(math.max((slot['inputs'] as int?) ?? 0, 1));
+        var h = 0xcbf29ce484222325;
+        for (final c in b.toBytes()) {
+          h = (h ^ c) * 0x100000001b3;
+        }
+        final key = BigInt.from(h).toUnsigned(64).toRadixString(16);
+        out[key.padLeft(16, '0')] = base64Decode(code);
+      }
+    }
+  }
+  return out;
 }
