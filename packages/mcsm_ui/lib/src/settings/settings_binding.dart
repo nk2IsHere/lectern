@@ -159,6 +159,10 @@ const _padGlyphs = {
   },
 };
 
+/// The glyph texture of the pad's button [code] in [style], null for a
+/// button drawn without one (the sticks and the d-pad).
+String? uiPadGlyph(UiPadStyle style, int code) => _padGlyphs[style]![code];
+
 /// Every texture of the pads' glyphs, for a kit to load ahead.
 final uiPadGlyphTextures = {
   for (final m in _padGlyphs.values) ...m.values,

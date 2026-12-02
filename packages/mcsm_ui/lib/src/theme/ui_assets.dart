@@ -56,8 +56,19 @@ final class UiAssets {
     return a;
   }
 
-  /// The texture [name] (its stem, `.d3dtx` or `.png` allowed) when loaded.
-  ui.Image? image(String name) => _images[_stem(name)];
+  /// The texture [name] (its stem, `.d3dtx` or `.png` allowed) when loaded,
+  /// or the picture that [swap] gives in its place.
+  ui.Image? image(String name) {
+    final stem = _stem(name);
+    final i = _images[stem];
+    if (i == null) return null;
+    return swap?.call(stem, i) ?? i;
+  }
+
+  /// Gives a picture in place of the loaded texture of a stem, or null to
+  /// keep it. The UI mod gives its pictures of the buttons that the player
+  /// bound, in the pad style in use.
+  static ui.Image? Function(String stem, ui.Image image)? swap;
 
   /// The texture [name], loaded on first use. Completes with null when the
   /// overlay lacks it.

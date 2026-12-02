@@ -3,11 +3,13 @@ import 'dart:ui' as ui;
 
 import 'package:mcsm_game/mcsm_game.dart' show WindowOp;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart' show FrameOutputs;
+import 'package:mcsm_paths/mcsm_paths.dart' show mcsmPath;
 import 'package:mcsm_ui/mcsm_ui.dart' show UiMotion, UiSettingsExtensions;
 
 import 'capture_ui.dart';
 import 'debug/fast_forward.dart';
 import 'launch/args.dart';
+import 'launch/launcher_settings.dart';
 import 'platform/viewport.dart';
 import 'session/session.dart';
 
@@ -22,6 +24,7 @@ Future<void> runCapture(
   FrameOutputs.offscreen = true;
   // The mods take the run's own render options (--render-pref).
   UiSettingsExtensions.optionsChanged(a.renderPrefs);
+  showLauncherPrompts(LauncherSettings(mcsmPath('launcher.json')));
   final s = await Session.open(a, log: log, startAt: a.startAt);
   // The capture's size is the game's device (the window, WindowOp); the
   // screen inside it follows the game's aspect (screenRect).

@@ -486,6 +486,8 @@ class _PlayerAppState extends State<PlayerApp>
     // The replica's event log keeps a window too: the run's events.jsonl
     // has every line (RunTrace).
     widget.session.runtime.log.window = EventLog.realTimeWindow;
+    // The prompts show the inputs that the run applies.
+    if (widget.bindings case final b?) UiActiveInput.bound.value = b.shown;
     _ticker = createTicker(_tick)..start();
     if (_catcher case final c?) {
       WindowSurfaceReader.start(c.windowFrame).then((r) {
@@ -901,6 +903,9 @@ class _PlayerAppState extends State<PlayerApp>
 
   @override
   void dispose() {
+    if (widget.bindings != null) {
+      UiActiveInput.bound.value = UiBoundInputs.none;
+    }
     _savePreviews.dispose();
     _letGo();
     _osCursor.dispose();

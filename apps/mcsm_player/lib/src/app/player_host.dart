@@ -494,6 +494,7 @@ class _PlayerHostState extends State<PlayerHost> {
     // device the player touches.
     UiActiveInput.prompts = _settings.prompts;
     UiActiveInput.use(pad: a.inputDevice.kind == InputKind.pad);
+    showLauncherPrompts(_settings);
     ActiveInputWatch.shared.start();
     if (a.profile case final dir?) debug.profiler = openProfiler(dir);
     SchedulerBinding.instance.addTimingsCallback(_menuTimings);

@@ -3,9 +3,21 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mcsm_ui/mcsm_ui.dart' show UiPadStyle;
+import 'package:mcsm_ui/mcsm_ui.dart' show UiActiveInput, UiPadStyle;
 
+import '../platform/bindings.dart' show InputBindings;
 import 'args.dart' show InputDevice;
+
+/// Shows the launcher's Button Prompts and bindings in the prompts of a run
+/// that keeps the game's inputs (a capture or a replay) when
+/// MCSM_PROMPT_BINDINGS is `launcher`, for a look at the prompts' pictures.
+/// Returns whether it did.
+bool showLauncherPrompts(LauncherSettings s) {
+  if (Platform.environment['MCSM_PROMPT_BINDINGS'] != 'launcher') return false;
+  UiActiveInput.prompts = s.prompts;
+  UiActiveInput.bound.value = InputBindings.fromJson(s.bindings).shown;
+  return true;
+}
 
 class LauncherSettings {
   LauncherSettings(this.path);

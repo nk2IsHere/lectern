@@ -49,9 +49,43 @@ UiCarouselPage _episodes(List<String> opened) => UiCarouselPage(
 
 void main() {
   tearDown(() {
+    UiActiveInput.bound.value = UiBoundInputs.none;
     UiActiveInput.prompts = null;
     UiActiveInput.padType = UiPadStyle.xbox;
     UiActiveInput.use(pad: false);
+  });
+
+  testWidgets('a hint shows the input that the player bound in play', (
+    tester,
+  ) async {
+    UiActiveInput.bound.value = UiBoundInputs(
+      {
+        UiInput.key(LogicalKeyboardKey.keyQ.keyId): [
+          UiInput.key(LogicalKeyboardKey.keyF.keyId),
+          null,
+        ],
+      },
+      [for (var i = 0; i < 16; i++) i == 4 ? 5 : (i == 5 ? 4 : i)],
+    );
+    await tester.pumpWidget(
+      UiTheme(
+        kit: UiKit.empty(),
+        child: const Directionality(
+          textDirection: TextDirection.ltr,
+          child: Row(
+            children: [
+              UiHintGlyph(UiInput.key(0x00000000071)),
+              UiHintGlyph(UiInput.pad(4)),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.byWidgetPredicate((w) => w is UiKeyCap && w.label == 'F'),
+      findsOneWidget,
+    );
+    expect(_glyphs(tester), ['ui_legend_shoulderButtonRight']);
   });
 
   testWidgets('the hint line, the tab bar and the panel switch between the '

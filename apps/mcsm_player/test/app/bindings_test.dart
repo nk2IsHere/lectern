@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_game/mcsm_game.dart' show PadState;
 import 'package:mcsm_player/src/app/platform/bindings.dart';
 import 'package:mcsm_player/src/app/platform/input_map.dart';
-import 'package:mcsm_ui/mcsm_ui.dart' show UiInput;
+import 'package:mcsm_ui/mcsm_ui.dart' show UiBoundInputs, UiInput;
 import 'package:prismarine_pad/prismarine_pad.dart' hide PadState;
 
 UiInput _k(LogicalKeyboardKey k) => UiInput.key(k.keyId);
@@ -131,5 +131,24 @@ void main() {
       }).padIdentity,
       isTrue,
     );
+  });
+
+  test('the prompts show the first bound slot and the bound pad button', () {
+    final b = InputBindings.defaults();
+    expect(b.shown, same(UiBoundInputs.none));
+    b.bindKey('actionQ', 0, _k(LogicalKeyboardKey.keyF));
+    b.bindKey('actionE', 0, null);
+    b.bindKey('actionE', 1, _k(LogicalKeyboardKey.keyG));
+    b.bindPad('a', const UiInput.pad(2));
+    final s = b.shown;
+    expect(s.shown(_k(LogicalKeyboardKey.keyQ)), _k(LogicalKeyboardKey.keyF));
+    expect(s.shown(_k(LogicalKeyboardKey.keyE)), _k(LogicalKeyboardKey.keyG));
+    // Run keeps Shift in its first slot.
+    expect(
+      s.shown(_k(LogicalKeyboardKey.shiftLeft)),
+      _k(LogicalKeyboardKey.shiftLeft),
+    );
+    expect(s.shown(const UiInput.pad(0)), const UiInput.pad(2));
+    expect(s.shown(const UiInput.pad(2)), const UiInput.pad(0));
   });
 }

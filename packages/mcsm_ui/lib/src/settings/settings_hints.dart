@@ -15,17 +15,21 @@ import 'settings_data.dart';
 /// A glyph's height in reference pixels.
 const _glyph = 38.0;
 
-/// [input] at the hints' size. A key draws as a key cap and a pad's button
-/// as S2's legend picture.
+/// [input] at the hints' size, or the input that the player bound in its
+/// place in play ([UiActiveInput.bound]). A key draws as a key cap and a
+/// pad's button as S2's legend picture.
 class UiHintGlyph extends StatelessWidget {
   const UiHintGlyph(this.input, {super.key});
 
   final UiInput input;
 
   @override
-  Widget build(BuildContext context) => input.kind == UiInputKind.key
-      ? UiKeyCap(uiInputLabel(input), height: _glyph)
-      : UiInputGlyph(input, height: _glyph);
+  Widget build(BuildContext context) {
+    final shown = UiActiveInput.bound.value.shown(input);
+    return shown != null && shown.kind == UiInputKind.key
+        ? UiKeyCap(uiInputLabel(shown), height: _glyph)
+        : UiInputGlyph(shown, height: _glyph);
+  }
 }
 
 /// One entry of a hint line with what it does and its inputs on the keys

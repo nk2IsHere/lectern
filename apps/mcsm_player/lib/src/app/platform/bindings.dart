@@ -8,7 +8,7 @@ import 'package:flutter/gestures.dart'
     show kMiddleMouseButton, kPrimaryButton, kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:mcsm_ui/mcsm_ui.dart'
-    show UiBindResult, UiInput, UiInputKind, uiInputLabel;
+    show UiBindResult, UiBoundInputs, UiInput, UiInputKind, uiInputLabel;
 
 /// A game action, the input the game expects for it and its text.
 final class GameAction {
@@ -106,14 +106,14 @@ final keyActions = [
     'Q Action',
     _k(LogicalKeyboardKey.keyQ),
     'The Q of quick time events and struggles, and the target at the left '
-        'in combat. The game\'s prompts keep showing Q.',
+        'in combat. The prompts show the key bound here.',
   ),
   GameAction(
     'actionE',
     'E Action',
     _k(LogicalKeyboardKey.keyE),
     'The E of quick time events and death blows, and the target at the '
-        'right in combat. The game\'s prompts keep showing E.',
+        'right in combat. The prompts show the key bound here.',
   ),
   GameAction(
     'pause',
@@ -374,6 +374,10 @@ final class InputBindings {
 
   /// The developer action of each bound key, by key id.
   final _developerKeys = <int, String>{};
+
+  /// The inputs that the prompts in play show for the game's inputs.
+  UiBoundInputs get shown =>
+      UiBoundInputs({for (final a in keyActions) a.game: keys[a.id]!}, pad);
 
   /// The developer action that the key [keyId] is bound to, or null.
   String? developerAction(int keyId) => _developerKeys[keyId];

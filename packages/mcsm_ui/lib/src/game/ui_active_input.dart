@@ -2,6 +2,8 @@
 // the player last touched.
 import 'package:flutter/widgets.dart';
 
+import '../settings/settings_data.dart' show UiInput, UiInputKind;
+
 /// The look of a pad's buttons in the menus.
 enum UiPadStyle { xbox, playStation, nintendo }
 
@@ -38,6 +40,11 @@ abstract final class UiActiveInput {
   /// The style of the pad in use, from its name and maker.
   static UiPadStyle padType = UiPadStyle.xbox;
 
+  /// The inputs that the player bound to the game's inputs, which the
+  /// prompts in play show. A run without the player's bindings keeps
+  /// [UiBoundInputs.none].
+  static final bound = ValueNotifier(UiBoundInputs.none);
+
   /// The pad was used last.
   static bool get pad => glyphs.value.pad;
 
@@ -54,6 +61,59 @@ abstract final class UiActiveInput {
   static UiGlyphs of(BuildContext context) {
     context.dependOnInheritedWidgetOfExactType<UiActiveInputScope>();
     return glyphs.value;
+  }
+}
+
+/// The input that the player bound to each of the game's inputs. A key or
+/// mouse button of the game shows the input of its action's first slot,
+/// else its second, and null when both are empty. A pad button of the game
+/// shows the physical button that drives it.
+@immutable
+final class UiBoundInputs {
+  const UiBoundInputs._(this._keys, this._pad, this.revision);
+
+  /// The game's own inputs.
+  static const none = UiBoundInputs._({}, null, 0);
+
+  /// [keys] gives each moved input of the game's keyboard and mouse the
+  /// player's slots. [pad] gives the physical button of each of the game's
+  /// pad buttons by its code.
+  factory UiBoundInputs(Map<UiInput, List<UiInput?>> keys, List<int> pad) {
+    final shown = <UiInput, UiInput?>{};
+    for (final MapEntry(:key, :value) in keys.entries) {
+      final s = value.firstWhere((i) => i != null, orElse: () => null);
+      if (s != key) shown[key] = s;
+    }
+    var identity = true;
+    for (var i = 0; i < pad.length; i++) {
+      if (pad[i] != i) identity = false;
+    }
+    if (shown.isEmpty && identity) return none;
+    return UiBoundInputs._(
+      shown,
+      identity ? null : List.unmodifiable(pad),
+      ++_revisions,
+    );
+  }
+
+  static var _revisions = 0;
+
+  final Map<UiInput, UiInput?> _keys;
+  final List<int>? _pad;
+
+  /// Counts the sets of bindings made, 0 for [none]. Caches of the prompts'
+  /// pictures key on it.
+  final int revision;
+
+  /// The input that the prompts show for the game's [input].
+  UiInput? shown(UiInput input) {
+    if (input.kind == UiInputKind.pad) {
+      final p = _pad;
+      return p == null || input.code >= p.length
+          ? input
+          : UiInput.pad(p[input.code]);
+    }
+    return _keys.containsKey(input) ? _keys[input] : input;
   }
 }
 
