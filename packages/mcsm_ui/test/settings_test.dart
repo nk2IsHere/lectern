@@ -104,6 +104,7 @@ String? _panel(WidgetTester tester) =>
     tester.widget<UiSettingPanel>(find.byType(UiSettingPanel)).setting?.id;
 
 void main() {
+  _hintsAndEmptyPanel();
   testWidgets('the settings screen takes keys, the mouse and a pad', (
     tester,
   ) async {
@@ -404,5 +405,54 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(value, 19);
     expect(tester.takeException(), isNull);
+  });
+}
+
+void _hintsAndEmptyPanel() {
+  testWidgets('the panel fades out for a row with nothing but its label, '
+      'and the hint line follows the focused row', (tester) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xFF000000),
+        builder: (_, _) => UiView(
+          child: UiSettingsScreen(
+            UiSettingsPage(
+              path: const ['Main Menu', 'Credits'],
+              tab: 0,
+              onTab: (_) {},
+              onBack: () {},
+              tabs: const [
+                UiSettingsTab('about', 'About', [
+                  UiSettingInfo('a', 'Build', description: 'The version.'),
+                  UiSettingInfo('b', 'Telltale Games'),
+                ]),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    double opacity() => tester
+        .widget<AnimatedOpacity>(
+          find
+              .ancestor(
+                of: find.byType(UiPanelBox),
+                matching: find.byType(AnimatedOpacity),
+              )
+              .first,
+        )
+        .opacity;
+    expect(opacity(), 1);
+    // One tab: no tab keys; an info row: only the way back.
+    expect(_text('Tabs'), findsNothing);
+    expect(_text('Back'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(_panel(tester), 'b');
+    expect(opacity(), 0);
   });
 }

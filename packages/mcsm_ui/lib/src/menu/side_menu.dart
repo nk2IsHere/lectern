@@ -131,8 +131,8 @@ class _UiSideMenuState extends State<UiSideMenu> {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: UiShade.colors(const Color(0xCC000000), hold: 0.18),
-                    stops: UiShade.stops(hold: 0.18),
+                    colors: UiShade.dim(const Color(0xCC000000), hold: 0.18),
+                    stops: UiShade.dimStops(hold: 0.18),
                     end: const Alignment(0.6, 0),
                   ),
                 ),
@@ -151,7 +151,7 @@ class _UiSideMenuState extends State<UiSideMenu> {
                     gradient: RadialGradient(
                       center: Alignment(0.45, -0.55),
                       radius: 0.9,
-                      colors: [Color(0x99000000), Color(0x00000000)],
+                      colors: [Color(0x63000000), Color(0x00000000)],
                     ),
                   ),
                 ),

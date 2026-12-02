@@ -116,7 +116,8 @@ void main() {
     }
 
     expect(_panel(tester), 'a1');
-    expect(_text('Delete Save'), findsOneWidget);
+    // The panel's button and the hint line.
+    expect(_text('Delete Save'), findsNWidgets(2));
     expect(_text('Delete Playthrough a'), findsOneWidget);
     // Delete asks, with the focus on Cancel. Enter cancels.
     await key(LogicalKeyboardKey.delete);
@@ -162,7 +163,12 @@ void main() {
     expect(_panel(tester), 'b1');
     // The panel's button by the mouse, which leaves the focus on the row.
     await tester.pump(const Duration(milliseconds: 600));
-    final button = tester.getCenter(_text('Delete Save'));
+    final button = tester.getCenter(
+      find.descendant(
+        of: find.byType(UiSettingPanel),
+        matching: _text('Delete Save'),
+      ),
+    );
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: button);
     await tester.pump(const Duration(milliseconds: 100));

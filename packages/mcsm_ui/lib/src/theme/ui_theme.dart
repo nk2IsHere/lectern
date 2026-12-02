@@ -175,9 +175,31 @@ abstract final class UiShade {
     for (var i = 0; i <= _steps; i++) hold + (1 - hold) * i / _steps,
   ];
 
+  /// The colours of a shade that darkens the backdrop under a menu's
+  /// texts: lighter than [colors] of [dark], at [dimPeak] of its alpha, held
+  /// over a fifth of [hold] and fading along a long tail. Pair them with
+  /// [dimStops] of the same [hold].
+  static List<Color> dim(Color dark, {double hold = 0}) => [
+    if (hold > 0) dark.withValues(alpha: dark.a * dimPeak),
+    for (var i = 0; i <= _steps; i++)
+      dark.withValues(alpha: dark.a * dimPeak * _tail(i / _steps)),
+  ];
+
+  /// The stops of [dim] from 0 to 1.
+  static List<double> dimStops({double hold = 0}) =>
+      stops(hold: hold * _dimHold);
+
+  /// The share of a shade's alpha that [dim] keeps.
+  static const dimPeak = 0.65;
+  static const _dimHold = 0.2;
+
   /// The share of the dark colour left at [u] of the fade, 1 at its start
   /// and 0 at its end, with no slope at either end.
   static double _falloff(double u) => 1 - u * u * (3 - 2 * u);
+
+  /// A falloff that leaves the start at once and fades out over a long
+  /// tail, with no slope at its end.
+  static double _tail(double u) => (1 - u) * (1 - u) * (1 - u * 0.4);
 }
 
 /// The UI's motions in time, such as a notification flying in. Captures

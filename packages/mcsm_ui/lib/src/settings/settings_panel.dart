@@ -15,7 +15,9 @@ import 'settings_screen.dart' show UiSettingsLayout;
 
 /// The panel beside the list for the focused [setting]: its label, its
 /// example, its description and the reason a disabled row takes no
-/// change. A new setting's content fades in.
+/// change. A new setting's content fades in. The panel fades out for a
+/// setting that has nothing to show but its label, and the list keeps its
+/// place.
 class UiSettingPanel extends StatelessWidget {
   const UiSettingPanel(
     this.setting, {
@@ -64,10 +66,28 @@ class UiSettingPanel extends StatelessWidget {
     return s.example;
   }
 
+  /// Whether [s] has more to show than its label.
+  bool _shows(UiSetting s) =>
+      _example(s) != null ||
+      s.description.isNotEmpty ||
+      s.disabled != null ||
+      _peekDisabled(s) != null ||
+      s is UiSettingBinding ||
+      (s is UiSettingButton && s.actions.isNotEmpty);
+
   @override
   Widget build(BuildContext context) {
-    final px = UiScale.of(context);
     final s = setting;
+    return AnimatedOpacity(
+      opacity: s != null && _shows(s) ? 1 : 0,
+      duration: UiMotion.of(const Duration(milliseconds: 220)),
+      curve: Curves.easeOut,
+      child: _box(context, s),
+    );
+  }
+
+  Widget _box(BuildContext context, UiSetting? s) {
+    final px = UiScale.of(context);
     const pad = 36.0;
     final w = UiSettingsLayout.panelWidthIn(UiScale.widthOf(context));
     return UiPanelBox(

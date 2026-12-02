@@ -18,7 +18,7 @@ import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
 
 import '../brightness.dart';
 import '../debug/saves.dart' show launcherData;
-import '../launch/args.dart' show InputDevice;
+import '../launch/args.dart' show InputDevice, InputKind;
 import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
 import '../platform/bindings.dart' show InputBindings;
@@ -609,12 +609,22 @@ class GameMenuState extends State<GameMenu> {
                 key: ValueKey(shown),
                 child: FocusScope(
                   autofocus: true,
-                  child: shown == 'main'
-                      ? Stack(
+                  child: page.settings != null
+                      ? screen
+                      : Stack(
                           fit: StackFit.expand,
-                          children: [screen, ..._mainLogos()],
-                        )
-                      : screen,
+                          children: [
+                            screen,
+                            if (shown == 'main') ..._mainLogos(),
+                            UiHintLine(
+                              uiListHints(
+                                pad: input.kind == InputKind.pad,
+                                main: shown == 'main',
+                                cards: page.carousel != null,
+                              ),
+                            ),
+                          ],
+                        ),
                 ),
               ),
             ),
@@ -736,10 +746,8 @@ class _GameTitle extends StatelessWidget {
   }
 }
 
-/// A shade from black at the view's bottom to transparent 640 reference
-/// pixels above it, along the menus' smooth falloff. The logo row's line,
-/// 180 reference pixels up, is on about two thirds black over any
-/// backdrop.
+/// A light shade from black at the view's bottom to transparent 1024
+/// reference pixels above it, the menus' dimming shade under the logo row.
 class _BottomShade extends StatelessWidget {
   const _BottomShade();
 
@@ -748,15 +756,15 @@ class _BottomShade extends StatelessWidget {
     left: 0,
     right: 0,
     bottom: 0,
-    height: 640 * UiScale.of(context),
+    height: 1024 * UiScale.of(context),
     child: IgnorePointer(
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.bottomCenter,
             end: Alignment.topCenter,
-            colors: UiShade.colors(const Color(0xE6000000), hold: 0.06),
-            stops: UiShade.stops(hold: 0.06),
+            colors: UiShade.dim(const Color(0xE6000000), hold: 0.06),
+            stops: UiShade.dimStops(hold: 0.06),
           ),
         ),
       ),

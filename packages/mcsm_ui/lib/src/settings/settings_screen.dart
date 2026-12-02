@@ -17,6 +17,7 @@ import '../theme/ui_theme.dart';
 import 'settings_bars.dart';
 import 'settings_controls.dart' show UiMetrics;
 import 'settings_data.dart';
+import 'settings_hints.dart';
 import 'settings_panel.dart';
 import 'settings_rows.dart';
 
@@ -423,11 +424,11 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: UiShade.colors(
+                          colors: UiShade.dim(
                             const Color(0xC0000000),
                             hold: 0.45,
                           ),
-                          stops: UiShade.stops(hold: 0.45),
+                          stops: UiShade.dimStops(hold: 0.45),
                         ),
                       ),
                     ),
@@ -568,6 +569,13 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                     ),
                   ),
                 ),
+              UiHintLine(
+                uiSettingsHints(
+                  focused,
+                  pad: page.padGlyphs,
+                  tabs: page.tabs.length > 1,
+                ),
+              ),
               if (rows.where((r) => r.id == _open).firstOrNull
                   case final UiSettingChoice c?)
                 ..._dropdown(c, px),

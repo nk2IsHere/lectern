@@ -3,6 +3,7 @@
 // stone box and the open dropdown's list.
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 
 import '../menu/strip_arrow.dart' show UiArrowButton;
@@ -14,6 +15,8 @@ import '../theme/ui_theme.dart';
 import '../widgets/legend_popup.dart';
 import '../widgets/list_items.dart';
 import 'settings_controls.dart';
+import 'settings_data.dart';
+import 'settings_hints.dart';
 import 'settings_screen.dart' show UiSettingsLayout;
 
 const _bright = Color(0xFFFFFFFF);
@@ -131,26 +134,35 @@ class UiTabBar extends StatefulWidget {
 class _UiTabBarState extends State<UiTabBar> {
   int _over = -1;
 
-  /// The arrow that switches to the tab on [step]'s side, the pad's
-  /// shoulder button's glyph while a pad plays.
-  Widget _glyph(int step) => widget.padGlyphs
-      ? UiPressable(
-          onTap: () => widget.onStep(step),
-          child: UiGlyph(
-            step < 0
-                ? 'ui_carouselTab_shoulderButtonLeft'
-                : 'ui_carouselTab_shoulderButtonRight',
-            size: 52,
-            region: const Rect.fromLTRB(8 / 64, 8 / 64, 56 / 64, 56 / 64),
-          ),
-        )
-      : UiArrowButton(
-          side: step,
-          onPressed: () => widget.onStep(step),
-          block: 3,
-          width: 40,
-          height: UiTabBar.height,
-        );
+  /// The arrow that switches to the tab on [step]'s side with the input
+  /// that does it beside it, outside: Q and E, or a pad's shoulder buttons
+  /// while a pad plays.
+  Widget _glyph(int step) {
+    final px = UiScale.of(context);
+    final arrow = UiArrowButton(
+      side: step,
+      onPressed: () => widget.onStep(step),
+      block: 3,
+      width: 40,
+      height: UiTabBar.height,
+    );
+    final hint = UiPressable(
+      onTap: () => widget.onStep(step),
+      child: UiHintGlyph(
+        widget.padGlyphs
+            ? UiInput.pad(step < 0 ? 4 : 5)
+            : UiInput.key(
+                (step < 0 ? LogicalKeyboardKey.keyQ : LogicalKeyboardKey.keyE)
+                    .keyId,
+              ),
+      ),
+    );
+    final gap = SizedBox(width: 6 * px);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: step < 0 ? [hint, gap, arrow] : [arrow, gap, hint],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
