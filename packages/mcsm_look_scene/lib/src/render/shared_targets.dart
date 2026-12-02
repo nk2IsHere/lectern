@@ -15,6 +15,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_assets/prismarine_assets.dart'
     show Ktx2Format, readKtx2;
 
@@ -43,14 +44,14 @@ class SharedBySize<K, V> {
 /// (`<stem>.mip<k>.png` beside it, from the slicer) make the chain, as many
 /// as the GPU allocator takes for the size.
 Future<gpu.Texture> sharedFileTexture(
-  String path, {
+  GameFile png, {
   int shippedMips = 0,
 }) async {
-  final key = shippedMips > 0 ? '$path|shipped' : path;
+  final key = shippedMips > 0 ? '$png|shipped' : '$png';
   if (_liveFiles[key]?.target case final t?) return t;
   final pending = _filesInFlight.putIfAbsent(
     key,
-    () => _shippedChain(path, shippedMips),
+    () => _shippedChain(png, shippedMips),
   );
   try {
     final t = await pending;
@@ -79,10 +80,13 @@ final _mipFiles = <String, int>{};
 /// ([ktx2LevelRgba8]). The image codec reads a PNG
 /// back through premultiplied alpha, which rounds the colour of every texel
 /// whose alpha is under 255; the exe samples the stored texels.
-Future<gpu.Texture> _shippedChain(String path, int count) async {
-  final ktx2 = File('${path.substring(0, path.lastIndexOf('.'))}.ktx2');
-  if (ktx2.existsSync()) {
-    final k = readKtx2(await ktx2.readAsBytes());
+Future<gpu.Texture> _shippedChain(GameFile png, int count) async {
+  final base = png.baseName;
+  final dot = base.lastIndexOf('.');
+  final stem = dot < 0 ? base : base.substring(0, dot);
+  final ktx2 = png.sibling('$stem.ktx2');
+  if (ktx2 != null) {
+    final k = readKtx2(await ktx2.bytesAsync());
     final n = math.min(
       math.min(count + 1, k.levels.length),
       gpu.Texture.fullMipCount(k.width, k.height),
@@ -117,8 +121,8 @@ Future<gpu.Texture> _shippedChain(String path, int count) async {
     }
     return t;
   }
-  Future<(int, int, Uint8List)> rgba(String p) async {
-    final codec = await ui.instantiateImageCodec(await File(p).readAsBytes());
+  Future<(int, int, Uint8List)> rgba(GameFile f) async {
+    final codec = await ui.instantiateImageCodec(await f.bytesAsync());
     final image = (await codec.getNextFrame()).image;
     codec.dispose();
     try {
@@ -131,14 +135,19 @@ Future<gpu.Texture> _shippedChain(String path, int count) async {
     }
   }
 
-  final dot = path.lastIndexOf('.');
-  final stem = dot < 0 ? path : path.substring(0, dot);
-  final base = await rgba(path);
-  final (w, h, _) = base;
+  final first = await rgba(png);
+  final (w, h, _) = first;
   final n = math.min(count + 1, gpu.Texture.fullMipCount(w, h));
   final levels = [
-    base,
-    for (var k = 1; k < n; k++) await rgba('$stem.mip$k.png'),
+    first,
+    for (var k = 1; k < n; k++)
+      await rgba(
+        png.sibling('$stem.mip$k.png') ??
+            (throw PathNotFoundException(
+              '${png.diskPath}: no $stem.mip$k.png',
+              const OSError(),
+            )),
+      ),
   ];
   final t = gpu.gpuContext.createTexture(
     gpu.StorageMode.hostVisible,

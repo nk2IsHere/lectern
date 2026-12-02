@@ -263,10 +263,10 @@ extension _TtTextPlan on LookPasses {
   }
 
   TextFont? _fontOf(String file) => _textFonts.putIfAbsent('$slice|$file', () {
-    final f = File(sliceFile(slice, 'fonts/${_stemOf(file)}.json'));
-    if (!f.existsSync()) return null;
+    final f = sliceGameFile(slice, 'fonts/${_stemOf(file)}.json');
+    if (f == null) return null;
     return TextFont.fromJson(
-      jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+      jsonDecode(f.readAsString()) as Map<String, Object?>,
     );
   });
 

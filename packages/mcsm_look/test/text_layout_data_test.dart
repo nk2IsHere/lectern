@@ -19,11 +19,11 @@ final _slice =
 /// which the game doesn't load): line 1
 /// 551 × 0.7 = 385.7 px wide, line 2 308 px; heights 50.4 and 72.
 void main() {
-  final file = File(sliceFile(_slice, 'fonts/mojangBitmap_noFilter.json'));
+  final file = sliceGameFile(_slice, 'fonts/mojangBitmap_noFilter.json');
   test('the signpost: lines 385.7 and 308 px; first glyphs at −191.45 and '
       '−152', () {
     final font = TextFont.fromJson(
-      jsonDecode(file.readAsStringSync()) as Map<String, Object?>,
+      jsonDecode(file!.readAsString()) as Map<String, Object?>,
     );
     final l = layoutText(
       '^glyphScale:0.7^Gabriel Keynote!\n^glyphScale:1^^color:red^SOLD OUT',
@@ -55,5 +55,5 @@ void main() {
     expect(ink[15].topY, closeTo(-7.2, 1e-4));
     expect(ink[15].color, Vector4(1, 0, 0, 1));
     expect(ink.map((q) => q.bottomY).reduce(math.min), closeTo(-55.2, 1e-4));
-  }, skip: file.existsSync() ? false : 'no slice fonts');
+  }, skip: file != null ? false : 'no slice fonts');
 }

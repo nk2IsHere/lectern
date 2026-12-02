@@ -19,10 +19,10 @@ const cookFeaturesFile = 'features.json';
 /// pixels (D1's frames 19 and 26, ~20 pixels), which the owner judged
 /// unnoticeable (the one-builder spec, "Open").
 bool skinOnceCooked(String slice) {
-  final f = File(sliceFile(slice, 'cooked/shaders/$cookFeaturesFile'));
-  if (!f.existsSync()) return false;
+  final f = sliceGameFile(slice, 'cooked/shaders/$cookFeaturesFile');
+  if (f == null) return false;
   try {
-    return (jsonDecode(f.readAsStringSync()) as Map)['skinOnce'] == true;
+    return (jsonDecode(f.readAsString()) as Map)['skinOnce'] == true;
   } on FormatException {
     return false;
   }
@@ -278,9 +278,10 @@ extension _SkinOnceDraws on LookPasses {
     final hash = mesh.lastIndexOf('#');
     if (hash < 0) return null;
     final k = int.tryParse(mesh.substring(hash + 1));
-    final file = File(sliceFile(slice, '${mesh.substring(0, hash)}.glb'));
-    if (k == null || !file.existsSync()) return null;
-    final doc = GltfDocument.open(file.path);
+    final file = sliceGameFile(slice, '${mesh.substring(0, hash)}.glb');
+    if (k == null || file == null) return null;
+    final glb = readGlb(file.bytes());
+    final doc = GltfDocument(glb.json, [glb.bin]);
     final primitives = [
       for (final m in ((doc.json['meshes'] as List?) ?? const []).cast<Map>())
         ...(m['primitives'] as List).cast<Map<String, Object?>>(),

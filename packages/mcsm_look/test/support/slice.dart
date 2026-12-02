@@ -7,6 +7,6 @@ final slicePath =
     convertedSlice('adv_forestTreehouse', season: 's1');
 
 /// A `skip:` reason when the slice isn't mounted.
-Object get sliceSkip => File('$slicePath/manifest.json').existsSync()
+Object get sliceSkip => (overlayGameFile(slicePath, 'manifest.json') != null)
     ? false
     : 'no slice at $slicePath';

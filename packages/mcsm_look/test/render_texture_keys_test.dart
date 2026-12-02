@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -111,7 +109,7 @@ void main() {
       expect(excluded.any((e) => namesAgent(e, 'Jesse')), isFalse);
     },
     tags: ['slicedata'],
-    skip: File('$ep102/manifest.json').existsSync()
+    skip: (overlayGameFile(ep102, 'manifest.json') != null)
         ? false
         : 'no slice at $ep102',
   );

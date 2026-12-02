@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
@@ -8,21 +7,15 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 /// keys: size, levels, layers, layout and stored format from the header, the
 /// rest from its `telltale.` key-value data. Only the file's head is read.
 Map<String, Object?>? sliceTextureInfo(String dir, String stem) {
-  final json = File(sliceFile(dir, 'textures/$stem.json'));
-  if (json.existsSync()) {
-    return (jsonDecode(json.readAsStringSync()) as Map).cast<String, Object?>();
+  final json = sliceGameFile(dir, 'textures/$stem.json');
+  if (json != null) {
+    return (jsonDecode(json.readAsString()) as Map).cast<String, Object?>();
   }
-  final ktx = File(sliceFile(dir, 'textures/$stem.ktx2'));
-  if (!ktx.existsSync()) return null;
-  final r = ktx.openSync();
-  try {
-    final head = r.readSync(80);
-    final kvdEnd = _u32(head, 56) + _u32(head, 60);
-    r.setPositionSync(0);
-    return Ktx2._parse(r.readSync(kvdEnd)).info;
-  } finally {
-    r.closeSync();
-  }
+  final ktx = sliceGameFile(dir, 'textures/$stem.ktx2');
+  if (ktx == null) return null;
+  final head = ktx.range(0, 80);
+  final kvdEnd = _u32(head, 56) + _u32(head, 60);
+  return Ktx2._parse(ktx.range(0, kvdEnd)).info;
 }
 
 int _u32(Uint8List b, int at) =>
@@ -34,8 +27,8 @@ class Ktx2 {
 
   /// The whole file of texture [stem], null when the slice lacks one.
   static Ktx2? open(String dir, String stem) {
-    final f = File(sliceFile(dir, 'textures/$stem.ktx2'));
-    return f.existsSync() ? _parse(f.readAsBytesSync()) : null;
+    final f = sliceGameFile(dir, 'textures/$stem.ktx2');
+    return f != null ? _parse(f.bytes()) : null;
   }
 
   /// A texture file's bytes read elsewhere (a read ahead off the isolate).

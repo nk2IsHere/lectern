@@ -59,7 +59,7 @@ class SliceAssets {
       _handles.containsKey(stem) || _seeded.containsKey(stem);
 
   /// Mesh [stem]'s glb head JSON, [_lastHead]'s when it is [stem]'s.
-  Map<String, Object?> _headJson(String stem, File f) {
+  Map<String, Object?> _headJson(String stem, GameFile f) {
     if (_seeded.remove(stem) case final json?) {
       _lastHead = (stem, json);
       return json;
@@ -123,9 +123,10 @@ class SliceAssets {
 
   MeshStreams? _newStreams(String stem) => _timed(() => _readStreams(stem));
 
+  // alloc-cold: a mesh's first read.
   MeshStreams? _readStreams(String stem) {
-    final f = File(sliceFile(dir, 'meshes/$stem.glb'));
-    if (!f.existsSync()) return null;
+    final f = sliceGameFile(dir, 'meshes/$stem.glb');
+    if (f == null) return null;
     try {
       // The head alone: a scene's first frame and its warm-up's listing
       // read every mesh's batches and materials, and only skinned meshes'
@@ -135,11 +136,7 @@ class SliceAssets {
       if (head == null) return null;
       final json = readGlbJson(head);
       _lastHead = (stem, json);
-      return MeshStreams.parse(
-        head,
-        json: json,
-        rest: () => _timed(f.readAsBytesSync),
-      );
+      return MeshStreams.parse(head, json: json, rest: () => _timed(f.bytes));
     } on FormatException {
       return null;
     }
@@ -147,19 +144,11 @@ class SliceAssets {
 
   /// A glb's first chunk (its header and JSON, without the binary); null
   /// for a file too short to hold one.
-  static Uint8List? _glbHead(File f) {
-    final r = f.openSync();
-    try {
-      final top = r.readSync(20);
-      if (top.length < 20) return null;
-      final n = ByteData.sublistView(top).getUint32(12, Endian.little);
-      final head = Uint8List(20 + n)
-        ..setRange(0, 20, top)
-        ..setRange(20, 20 + n, r.readSync(n));
-      return head;
-    } finally {
-      r.closeSync();
-    }
+  static Uint8List? _glbHead(GameFile f) {
+    if (f.length < 20) return null;
+    final top = f.range(0, 20);
+    final n = ByteData.sublistView(top).getUint32(12, Endian.little);
+    return f.range(0, 20 + n);
   }
 
   /// Mesh heads read ahead ([readAhead]) until a read of the mesh takes
@@ -196,7 +185,7 @@ class SliceAssets {
       final stem = _aheadQueue.removeAt(0);
       if (!_aheadAsked.contains(stem)) continue;
       _aheadReads++;
-      _readHead(File(sliceFile(dir, 'meshes/$stem.glb')))
+      _readHead(sliceGameFile(dir, 'meshes/$stem.glb'))
           .then(
             (head) {
               // Asked for still and not read since: a read meanwhile read
@@ -220,7 +209,10 @@ class SliceAssets {
 
   /// A glb's first chunk read asynchronously; null for a missing or short
   /// file.
-  static Future<Uint8List?> _readHead(File f) async {
+  static Future<Uint8List?> _readHead(GameFile? file) async {
+    if (file == null) return null;
+    if (file.packed) return _glbHead(file);
+    final f = File(file.path);
     if (!await f.exists()) return null;
     final r = await f.open();
     try {
@@ -423,8 +415,8 @@ class SliceAssets {
   List<String>? materialHandles(String stem) => _handles.containsKey(stem)
       ? _handles[stem]
       : _handles[stem] = () {
-          final f = File(sliceFile(dir, 'meshes/$stem.glb'));
-          if (!f.existsSync()) return null;
+          final f = sliceGameFile(dir, 'meshes/$stem.glb');
+          if (f == null) return null;
           final json = _timed(() => _headJson(stem, f));
           for (final m in (json['meshes'] as List? ?? const []).cast<Map>()) {
             if (!(m['name'] as String? ?? '').endsWith(' streams')) continue;
@@ -487,10 +479,10 @@ class SliceAssets {
     // Older slices padded a negative handle's signed hex with zeros in
     // front of its sign (`0-29ee…`).
     final handle = symbolHex(raw.substring(math.max(0, raw.indexOf('-'))));
-    final glb = File(sliceFile(dir, 'meshes/$stem.glb'));
+    final glb = sliceGameFile(dir, 'meshes/$stem.glb');
     final own = _ownMaterials[stem] ??= _sliceMaterials.of(
       '$stem.d3dmesh',
-      head: () => _headJson(stem, glb),
+      head: () => _headJson(stem, glb!),
     );
     if (own.isEmpty) return _propMaterial(handle);
     for (final e in own) {
@@ -611,8 +603,8 @@ class SliceAssets {
   late final Map<String, Map> _embedded = () {
     final out = <String, Map>{};
     for (final sub in ['meshes', 'rigs']) {
-      for (final f in sliceListing(dir, sub).whereType<File>()) {
-        if (!f.path.endsWith('.glb')) continue;
+      for (final f in sliceFiles(dir, sub)) {
+        if (!f.baseName.endsWith('.glb')) continue;
         _embeddedOf(f, out);
       }
     }
@@ -644,16 +636,16 @@ class SliceAssets {
 
   static Map<String, Map> _scanRigs(String dir) {
     final out = <String, Map>{};
-    for (final f in sliceListing(dir, 'rigs').whereType<File>()) {
-      if (f.path.endsWith('.glb')) _embeddedOf(f, out);
+    for (final f in sliceFiles(dir, 'rigs')) {
+      if (f.baseName.endsWith('.glb')) _embeddedOf(f, out);
     }
     return out;
   }
 
   /// Mesh [stem]'s own embedded material props, by mMaterialName.
   Map<String, Map> _embeddedIn(String stem) => _ownEmbedded[stem] ??= () {
-    final f = File(sliceFile(dir, 'meshes/$stem.glb'));
-    return f.existsSync()
+    final f = sliceGameFile(dir, 'meshes/$stem.glb');
+    return f != null
         ? _embeddedOfHead(_headJson(stem, f), {})
         : const <String, Map>{};
   }();
@@ -663,7 +655,7 @@ class SliceAssets {
 
   /// Adds glb [f]'s embedded material props to [out] (the first of a name
   /// kept); its JSON chunk only: the binary is the mesh's streams.
-  static Map<String, Map> _embeddedOf(File f, Map<String, Map> out) =>
+  static Map<String, Map> _embeddedOf(GameFile f, Map<String, Map> out) =>
       _embeddedOfHead(readGlbHead(f), out);
 
   /// Adds the embedded material props of a glb's head JSON [gltf] to [out].
@@ -703,11 +695,10 @@ class SliceAssets {
   }
 
   _Prop? _readProp(String file) {
-    final f = File(sliceFile(dir, 'json/prop/$file.json'));
-    if (!f.existsSync()) return null;
+    final f = sliceGameFile(dir, 'json/prop/$file.json');
+    if (f == null) return null;
     final root =
-        (jsonDecode(f.readAsStringSync()) as Map)['root']
-            as Map<String, Object?>;
+        (jsonDecode(f.readAsString()) as Map)['root'] as Map<String, Object?>;
     final own = <String, Object?>{};
     for (final e in (root['props'] as List).cast<Map>()) {
       own.putIfAbsent(

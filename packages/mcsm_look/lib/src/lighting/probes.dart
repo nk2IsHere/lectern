@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -44,10 +43,10 @@ class ProbeSet {
     final stem = probeFile.toLowerCase().endsWith('.probe')
         ? probeFile.substring(0, probeFile.length - 6)
         : probeFile;
-    final h = File(sliceFile(slice, 'probes/$stem.json'));
-    if (!h.existsSync()) return null;
-    final j = jsonDecode(h.readAsStringSync()) as Map<String, Object?>;
-    final blob = File(sliceFile(slice, '${j['blob']}')).readAsBytesSync();
+    final h = sliceGameFile(slice, 'probes/$stem.json');
+    if (h == null) return null;
+    final j = jsonDecode(h.readAsString()) as Map<String, Object?>;
+    final blob = sliceGameFile(slice, '${j['blob']}')!.bytes();
     return ProbeSet.fromBytes(blob, j['tetrahedra'] as int, j['probes'] as int);
   }
 

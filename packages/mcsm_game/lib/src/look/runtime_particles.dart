@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:mcsm_particles/gameapp.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -26,7 +25,7 @@ class RuntimeParticles {
     required String slice,
     void Function(String message)? log,
     Iterable<SliceAgent>? agents,
-    Future<T> Function<T>(String path, T Function(Map<String, Object?>) parse)?
+    Future<T> Function<T>(GameFile f, T Function(Map<String, Object?>) parse)?
     load,
   }) async {
     final read = load ?? _read;
@@ -42,10 +41,10 @@ class RuntimeParticles {
     ]) async {
       ParticleCurves? curves;
       if (params.properties case final f?) {
-        final path = sliceFile(slice, 'particles/$f.json');
-        if (File(path).existsSync()) {
-          curves = await (_curves[path] ??= read(
-            path,
+        final file = sliceGameFile(slice, 'particles/$f.json');
+        if (file != null) {
+          curves = await (_curves['$file'] ??= read(
+            file,
             ParticleCurves.fromJson,
           ));
         } else {
@@ -54,9 +53,9 @@ class RuntimeParticles {
       }
       SpriteDef? sprite;
       if (params.sprite case final f?) {
-        final path = sliceFile(slice, 'json/sprite/$f.json');
-        if (File(path).existsSync()) {
-          sprite = await (_sprites[path] ??= read(path, SpriteDef.fromJson));
+        final file = sliceGameFile(slice, 'json/sprite/$f.json');
+        if (file != null) {
+          sprite = await (_sprites['$file'] ??= read(file, SpriteDef.fromJson));
         } else {
           log?.call('particles: $name: no $f in the slice');
         }
@@ -129,10 +128,9 @@ class RuntimeParticles {
   }
 
   static Future<T> _read<T>(
-    String path,
+    GameFile f,
     T Function(Map<String, Object?>) parse,
-  ) async =>
-      parse(jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>);
+  ) async => parse(jsonDecode(f.readAsString()) as Map<String, Object?>);
 
   // Each particle and sprite file parsed once per process (they're
   // immutable; the recap's Ep101 copies and the UI scenes share them).

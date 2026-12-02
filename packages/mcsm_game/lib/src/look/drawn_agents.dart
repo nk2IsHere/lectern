@@ -6,7 +6,6 @@
 // agents"). The same rule runs headless and in the player's sim, from the
 // session's own state, so both agree with each other frame for frame.
 import 'dart:collection';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -334,22 +333,18 @@ class DrawnAgents {
   /// A mesh's stored bounds from its glb's head (the binary chunk is not
   /// read).
   static Float64List? _boundsOf(String slice, String stem) {
-    final f = File(sliceFile(slice, 'meshes/$stem.glb'));
-    if (!f.existsSync()) return null;
-    final raf = f.openSync();
+    final f = sliceGameFile(slice, 'meshes/$stem.glb');
+    if (f == null) return null;
     try {
-      final head = raf.readSync(20);
-      if (head.length < 20) return null;
+      if (f.length < 20) return null;
+      final head = f.range(0, 20);
       final n = ByteData.sublistView(head).getUint32(12, Endian.little);
-      raf.setPositionSync(0);
-      final s = MeshStreams.parse(raf.readSync(20 + n));
+      final s = MeshStreams.parse(f.range(0, 20 + n));
       final box = s.boundingBox, sphere = s.boundingSphere;
       if (box == null || sphere == null) return null;
       return Float64List.fromList([...box, ...sphere]);
     } on FormatException {
       return null;
-    } finally {
-      raf.closeSync();
     }
   }
 

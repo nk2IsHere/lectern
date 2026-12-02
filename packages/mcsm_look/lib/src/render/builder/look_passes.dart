@@ -7,7 +7,8 @@ import 'dart:typed_data';
 import 'package:mcsm_chore/mcsm_chore.dart' show SliceIndex;
 import 'package:mcsm_particles/gameapp.dart' show ParticleCamera;
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:prismarine_assets/prismarine_assets.dart' show GltfDocument;
+import 'package:prismarine_assets/prismarine_assets.dart'
+    show GltfDocument, readGlb;
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_math/libm.dart' as libm;

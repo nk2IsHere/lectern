@@ -15,7 +15,7 @@ final episodePath =
     convertedSlice('ep101', season: 's1');
 
 void main() {
-  final skip = File('$episodePath/manifest.json').existsSync()
+  final skip = (overlayGameFile(episodePath, 'manifest.json') != null)
       ? false
       : 'no slice at $episodePath';
 

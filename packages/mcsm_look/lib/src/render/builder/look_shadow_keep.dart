@@ -144,9 +144,7 @@ extension _TtShadowKeep on LookPasses {
   // alloc-cold: once per projector texture.
   String? _goboStemOf(String tex) {
     final stem = tex.replaceAll(RegExp(r'\.d3dtx$', caseSensitive: false), '');
-    return File(sliceFile(slice, 'textures/$stem.png')).existsSync()
-        ? stem
-        : null;
+    return sliceGameFile(slice, 'textures/$stem.png') != null ? stem : null;
   }
 
   /// The atlas's colour and depth target names for a grid of [cols] ×

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
@@ -71,11 +70,11 @@ class SliceMaterials {
     Map<String, Object?>? Function()? head,
   }) {
     final stem = file.replaceFirst(RegExp(r'\.d3dmesh$'), '');
-    final glb = File(sliceFile(dir, 'meshes/$stem.glb'));
-    final own = File(sliceFile(dir, 'materials/$file.gltf'));
-    final raw = own.existsSync()
-        ? (jsonDecode(own.readAsStringSync()) as Map).cast<String, Object?>()
-        : stem != file && glb.existsSync()
+    final glb = sliceGameFile(dir, 'meshes/$stem.glb');
+    final own = sliceGameFile(dir, 'materials/$file.gltf');
+    final raw = own != null
+        ? (jsonDecode(own.readAsString()) as Map).cast<String, Object?>()
+        : stem != file && glb != null
         ? head?.call() ?? readGlbHead(glb)
         : const <String, Object?>{};
     return [
@@ -88,20 +87,20 @@ class SliceMaterials {
   /// The material props with materials of their own (`<name>.prop`, in the
   /// materials directory only: meshes hold no props), as [files] lists them.
   Iterable<String> propFiles() sync* {
-    for (final f in sliceListing(dir, 'materials').whereType<File>()) {
-      final n = f.uri.pathSegments.last;
+    for (final f in sliceFiles(dir, 'materials')) {
+      final n = f.baseName;
       if (n.endsWith('.prop.gltf')) yield n.substring(0, n.length - 5);
     }
   }
 
   /// Every source file with materials in the slice.
   Iterable<String> files() sync* {
-    for (final f in sliceListing(dir, 'materials').whereType<File>()) {
-      final n = f.uri.pathSegments.last;
+    for (final f in sliceFiles(dir, 'materials')) {
+      final n = f.baseName;
       if (n.endsWith('.gltf')) yield n.substring(0, n.length - 5);
     }
-    for (final f in sliceListing(dir, 'meshes').whereType<File>()) {
-      final n = f.uri.pathSegments.last;
+    for (final f in sliceFiles(dir, 'meshes')) {
+      final n = f.baseName;
       if (!n.endsWith('.glb')) continue;
       final head = readGlbHead(f);
       final used = head['extensionsUsed'] as List?;
@@ -113,14 +112,9 @@ class SliceMaterials {
 }
 
 /// A glb's JSON chunk, read without its binary.
-Map<String, Object?> readGlbHead(File f) {
-  final r = f.openSync();
-  try {
-    final head = r.readSync(20);
-    final n = ByteData.sublistView(head).getUint32(12, Endian.little);
-    return (jsonDecode(utf8.decode(r.readSync(n))) as Map)
-        .cast<String, Object?>();
-  } finally {
-    r.closeSync();
-  }
+Map<String, Object?> readGlbHead(GameFile f) {
+  final head = f.range(0, 20);
+  final n = ByteData.sublistView(head).getUint32(12, Endian.little);
+  return (jsonDecode(utf8.decode(f.range(20, n))) as Map)
+      .cast<String, Object?>();
 }

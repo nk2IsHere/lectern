@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../frame/glb_source.dart';
@@ -185,7 +186,7 @@ class TtMaterial {
   /// [readGlb] of a GLB already open.
   static Map<String, TtMaterial> fromGlb(GlbSource glb) {
     final j = glb.json;
-    final dir = File(glb.path).parent.path;
+    final dir = File(glb.file.diskPath).parent.path;
     final images = (j['images'] as List?) ?? const [];
     final textures = (j['textures'] as List?) ?? const [];
     final materials = (j['materials'] as List?) ?? const [];
@@ -202,7 +203,16 @@ class TtMaterial {
         final name = m['name'] as String;
         if (out.containsKey(name)) continue;
         final attrs = (p['attributes'] as Map).keys.toSet();
-        out[name] = _read(m, attrs, uvSets, images, textures, dir, palettes);
+        out[name] = _read(
+          m,
+          attrs,
+          uvSets,
+          images,
+          textures,
+          dir,
+          palettes,
+          glb.file,
+        );
       }
     }
     return out;
@@ -216,6 +226,7 @@ class TtMaterial {
     List textures,
     String dir,
     List palettes,
+    GameFile glb,
   ) {
     final ex = (m['extras'] as Map?) ?? const {};
     final tt = (ex['telltale'] as Map?) ?? const {};
@@ -223,10 +234,12 @@ class TtMaterial {
     String? abs(Object? rel) => rel is String ? _join(dir, rel) : null;
     Map<String, Object?>? sidecar(String? png) {
       if (png == null) return null;
-      final f = File('${png.substring(0, png.length - 4)}.json');
-      return f.existsSync()
-          ? jsonDecode(f.readAsStringSync()) as Map<String, Object?>
-          : null;
+      final side = '${png.substring(0, png.length - 4)}.json';
+      final f = File(side);
+      if (f.existsSync()) {
+        return jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+      }
+      return glb.packed ? _packedSidecar(glb, side) : null;
     }
 
     final lightmapUvSet = (uvSets['lightmap'] as num?)?.toInt();
@@ -440,6 +453,21 @@ String _stem(String path) {
   final f = path.split(RegExp(r'[/\\]')).last;
   final dot = f.lastIndexOf('.');
   return dot < 0 ? f : f.substring(0, dot);
+}
+
+// alloc-cold: a packed GLB's texture sidecar, read once with its material.
+/// The sidecar at [side], a path in the overlay's folder, as an entry of the
+/// archive that holds [glb], or null.
+Map<String, Object?>? _packedSidecar(GameFile glb, String side) {
+  final overlay = glb.diskPath.substring(
+    0,
+    glb.diskPath.length - glb.name.length,
+  );
+  if (!side.startsWith(overlay)) return null;
+  final e = glb.entryAt(side.substring(overlay.length));
+  return e == null
+      ? null
+      : jsonDecode(e.readAsString()) as Map<String, Object?>;
 }
 
 /// [rel] against [dir], with `..` collapsed.

@@ -487,9 +487,9 @@ extension _TtPostPlan on LookPasses {
   static (TextureRef, TextureRef)? _smaaLookups(String slice) =>
       _lookups.putIfAbsent(slice, () {
         ConstantTexture? read(String stem) {
-          final f = File(sliceFile(slice, 'textures/$stem.png'));
-          if (!f.existsSync()) return null;
-          final img = readRgbaPng(f.readAsBytesSync());
+          final f = sliceGameFile(slice, 'textures/$stem.png');
+          if (f == null) return null;
+          final img = readRgbaPng(f.bytes());
           return ConstantTexture(
             'R8G8B8A8_UNORM',
             img.rgba,

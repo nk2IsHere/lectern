@@ -142,14 +142,15 @@ void main() {
       'skin per mesh)', () {
     var meshes = 0;
     final missing = <String>[];
-    for (final f in sliceListing(ep101, 'rigs').whereType<File>()) {
-      if (!f.path.endsWith('.glb')) continue;
-      final all = MeshBounds.readGlb(f.path);
-      final skinned = SkinnedMeshBounds.readGlb(f.path);
+    for (final f in sliceFiles(ep101, 'rigs')) {
+      if (!f.baseName.endsWith('.glb')) continue;
+      final glb = GlbSource.of(f);
+      final all = MeshBounds.fromGlb(glb);
+      final skinned = SkinnedMeshBounds.fromGlb(glb);
       meshes += skinned.length;
       for (final MapEntry(:key, :value) in all.entries) {
         if (value.palettes.isNotEmpty && !skinned.containsKey(key)) {
-          missing.add('${f.uri.pathSegments.last}: $key');
+          missing.add('${f.baseName}: $key');
         }
       }
     }

@@ -1,6 +1,5 @@
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -47,10 +46,10 @@ final _fonts = <String, TextFont?>{};
 
 TextFont? _font(String dir, String file) =>
     _fonts.putIfAbsent('$dir|$file', () {
-      final f = File(sliceFile(dir, 'fonts/${_stem(file)}.json'));
-      if (!f.existsSync()) return null;
+      final f = sliceGameFile(dir, 'fonts/${_stem(file)}.json');
+      if (f == null) return null;
       return TextFont.fromJson(
-        jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+        jsonDecode(f.readAsString()) as Map<String, Object?>,
       );
     });
 

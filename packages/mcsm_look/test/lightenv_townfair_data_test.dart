@@ -17,15 +17,15 @@ final episodePath =
     convertedSlice('ep101', season: 's1');
 
 /// A GLB's node names.
-List<String> _glbNodes(String path) {
-  final b = File(path).readAsBytesSync();
+List<String> _glbNodes(GameFile f) {
+  final b = f.bytes();
   final len = ByteData.sublistView(b).getUint32(12, Endian.little);
   final j = jsonDecode(utf8.decode(b.sublist(20, 20 + len))) as Map;
   return [for (final n in j['nodes'] as List) (n as Map)['name'] as String];
 }
 
 void main() {
-  final skip = File('$episodePath/manifest.json').existsSync()
+  final skip = overlayGameFile(episodePath, 'manifest.json') != null
       ? false
       : 'no slice at $episodePath';
 
@@ -98,7 +98,7 @@ void main() {
   test('the Jesse rigs\' head joint is the Symbol-named node the LightEnv '
       'lookup finds', () {
     for (final rig in ['skM1_jesse', 'skM1_jesseMale']) {
-      final names = _glbNodes(sliceFile(episodePath, 'rigs/$rig.glb'));
+      final names = _glbNodes(sliceGameFile(episodePath, 'rigs/$rig.glb')!);
       final hits = [
         for (final n in names)
           if (isLightEnvNode(n, 'head')) n,

@@ -48,8 +48,10 @@ void main() {
 
     final mats = <String, TtMaterial>{};
     for (final d in ['meshes', 'rigs']) {
-      for (final f in sliceListing(slicePath, d)) {
-        if (f.path.endsWith('.glb')) mats.addAll(TtMaterial.readGlb(f.path));
+      for (final f in sliceFiles(slicePath, d)) {
+        if (f.baseName.endsWith('.glb')) {
+          mats.addAll(TtMaterial.fromGlb(GlbSource.of(f)));
+        }
       }
     }
     int count(bool Function(TtMaterial) p) => mats.values.where(p).length;

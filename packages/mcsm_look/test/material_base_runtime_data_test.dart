@@ -32,7 +32,7 @@ void main() {
       ];
       expect(runtimes, contains('1b07e61e8a1be71c'));
     },
-    skip: File('$ep204/manifest.json').existsSync()
+    skip: (overlayGameFile(ep204, 'manifest.json') != null)
         ? false
         : 'no Ep204 slice at $ep204',
   );

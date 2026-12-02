@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_gpu/gpu.dart' as gpu;
@@ -155,7 +157,7 @@ class Assets implements RenderAssets {
   bool hasTexture(String stem) =>
       _textures.containsKey('$stem|false') ||
       _textures.containsKey('$stem|true') ||
-      File(sliceFile(slice, 'textures/$stem.ktx2')).existsSync();
+      sliceGameFile(slice, 'textures/$stem.ktx2') != null;
 
   /// S1's textures among [stems], each a PNG with its sidecar (the KTX2
   /// beside them is the cook's input), loaded as S1's look loads them
@@ -174,13 +176,12 @@ class Assets implements RenderAssets {
       // textures/) is a PNG of one level under the season's fonts/, with no
       // sidecar; the overlays are read by its path without the `..`.
       final font = stem.startsWith('../fonts/');
-      final png = sliceFile(
+      final png = sliceGameFile(
         slice,
         font ? '${stem.substring(3)}.png' : 'textures/$stem.png',
       );
-      if (!File(png).existsSync() ||
-          !font &&
-              !File(sliceFile(slice, 'textures/$stem.json')).existsSync()) {
+      if (png == null ||
+          !font && sliceGameFile(slice, 'textures/$stem.json') == null) {
         continue;
       }
       final sw = Stopwatch()..start();
@@ -205,7 +206,7 @@ class Assets implements RenderAssets {
     }
     if (tag case final t?) _loaded(_textureTag, key, t);
     final sw = Stopwatch()..start();
-    final ahead = _takeAhead(sliceFile(slice, 'textures/$stem.ktx2'));
+    final ahead = _takeAhead('textures/$stem.ktx2');
     final file = ahead != null
         ? Ktx2.fromBytes(ahead)
         : Ktx2.open(slice, stem) ?? (throw StateError('no texture $stem'));
@@ -429,15 +430,17 @@ class Assets implements RenderAssets {
     if (shared != null) {
       s = shared;
     } else {
-      final f = File(sliceFile(slice, 'meshes/$stem.glb'));
-      final ahead = _takeAhead(f.path);
-      s = MeshStreams.parse(ahead ?? f.readAsBytesSync());
+      final rel = 'meshes/$stem.glb';
+      final ahead = _takeAhead(rel);
+      final f =
+          sliceGameFile(slice, rel) ?? (throw StateError('no mesh $stem'));
+      s = MeshStreams.parse(ahead ?? f.bytes());
       gpu.GpuMemory.tag = 'buffer.mesh';
       final m = GpuMesh(s, droppedInputs);
       gpu.GpuMemory.tag = null;
       // The GPU holds the streams now: the bytes read here go, and a
       // padded stream (GpuMesh._pad) reads the file again.
-      if (_dropMeshBytes) s.dropBytes(f.readAsBytesSync);
+      if (_dropMeshBytes) s.dropBytes(f.bytes);
       loadMs += sw.elapsedMicroseconds / 1000;
       _slow('mesh $stem', sw, 0);
       return m;
@@ -451,8 +454,8 @@ class Assets implements RenderAssets {
   }
 
   /// The files of slice meshes and textures read ahead ([readAhead]) and
-  /// not taken yet, by path; the paths being read and waiting to be; their
-  /// bytes in all.
+  /// not taken yet, by their path in the slice; the paths being read and
+  /// waiting to be; their bytes in all.
   final _bytesAhead = <String, Uint8List>{};
   final _readingAhead = <String>{};
   final _aheadQueue = <String>[];
@@ -463,19 +466,23 @@ class Assets implements RenderAssets {
   static const _aheadMaxBytes = 192 << 20, _aheadReads = 8, _aheadWaitMax = 512;
 
   /// The mesh and texture files [draws] will load and that are not loaded,
-  /// read off this isolate (dart:io's own threads) so their making ready
+  /// read off this isolate so their making ready
   /// (a switch's hold, a background warm-up) finds the bytes read: a hold
   /// made ready a scene's hundreds of files one read after the other
   /// (Ep205's key art menu: 105 meshes 1.3 s, 92 textures 3.2 s of reads
-  /// and uploads on a machine whose disk was cold). Within
-  /// [_aheadMaxBytes]; a file never taken goes with [forgetAhead].
+  /// and uploads on a machine whose disk was cold). A file on disk is read
+  /// by dart:io's own threads. The entries of an overlay's archive are read
+  /// on a worker isolate in batches of one archive, with neighbours in the
+  /// file in one read. A scene's entries lie together in the archive's order
+  /// of first need. Within [_aheadMaxBytes]; a file never taken goes with
+  /// [forgetAhead].
   void readAhead(Iterable<DrawPlan> draws) {
     for (final d in draws) {
       if (_aheadQueue.length >= _aheadWaitMax) break;
       if (d.geometry case DrawMeshGeometry(
         :final mesh,
       ) when !mesh.contains('#') && !_meshes.has(mesh)) {
-        _queueAhead(sliceFile(slice, 'meshes/$mesh.glb'));
+        _queueAhead('meshes/$mesh.glb');
       }
       for (final r in [d.vertexResources, d.pixelResources]) {
         for (final t in r.textures.values) {
@@ -483,7 +490,7 @@ class Assets implements RenderAssets {
             :final stem,
             :final srgb,
           ) when !_textures.has('$stem|$srgb')) {
-            _queueAhead(sliceFile(slice, 'textures/$stem.ktx2'));
+            _queueAhead('textures/$stem.ktx2');
           }
         }
       }
@@ -503,17 +510,31 @@ class Assets implements RenderAssets {
       final path = _aheadQueue.removeAt(0);
       // Loaded meanwhile ([_takeAhead]), or let go.
       if (!_readingAhead.contains(path)) continue;
+      final file = sliceGameFile(slice, path);
+      if (file == null) {
+        _readingAhead.remove(path);
+        continue;
+      }
       _aheadRunning++;
-      File(path)
-          .readAsBytes()
+      final Future<List<Uint8List>> read;
+      final List<String> paths;
+      if (file.packed) {
+        (paths, read) = _packedBatch(path, file);
+      } else {
+        paths = [path];
+        read = file.bytesAsync().then((b) => [b]);
+      }
+      read
           .then(
-            (b) {
-              if (!_readingAhead.remove(path)) return;
-              _bytesAhead[path] = b;
-              _aheadBytes += b.length;
+            (all) {
+              for (var i = 0; i < paths.length; i++) {
+                if (!_readingAhead.remove(paths[i])) continue;
+                _bytesAhead[paths[i]] = all[i];
+                _aheadBytes += all[i].length;
+              }
             },
             onError: (Object _) {
-              _readingAhead.remove(path);
+              paths.forEach(_readingAhead.remove);
             },
           )
           .whenComplete(() {
@@ -522,6 +543,42 @@ class Assets implements RenderAssets {
           });
     }
   }
+
+  /// The bytes one worker reads in a batch of an archive's entries.
+  static const _aheadBatchBytes = 32 << 20;
+
+  /// [first] and the queued entries of its archive after it, within
+  /// [_aheadBatchBytes] and the room left in [_aheadMaxBytes], read on a
+  /// worker isolate.
+  (List<String>, Future<List<Uint8List>>) _packedBatch(
+    String path,
+    GameFile first,
+  ) {
+    final paths = [path], files = [first];
+    var bytes = first.length;
+    final room = math.min(_aheadBatchBytes, _aheadMaxBytes - _aheadBytes);
+    for (var i = 0; i < _aheadQueue.length && bytes < room;) {
+      final p = _aheadQueue[i];
+      final f = _readingAhead.contains(p) ? sliceGameFile(slice, p) : null;
+      if (f == null || !f.packed || f.handle != first.handle) {
+        i++;
+        continue;
+      }
+      _aheadQueue.removeAt(i);
+      paths.add(p);
+      files.add(f);
+      bytes += f.length;
+    }
+    return (
+      paths,
+      Isolate.run(_readMany(files), debugName: 'archive read ahead'),
+    );
+  }
+
+  /// The worker's half of [_packedBatch]. It is static and captures no
+  /// [Assets].
+  static List<Uint8List> Function() _readMany(List<GameFile> files) =>
+      () => GameFile.readMany(files);
 
   /// [path]'s bytes read ahead, if they landed; a read still running is
   /// dropped when it lands (the load reads the file itself).

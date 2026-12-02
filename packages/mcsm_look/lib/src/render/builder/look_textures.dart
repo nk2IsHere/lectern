@@ -25,7 +25,7 @@ extension _TtTextures on LookPasses {
   TextureRef _diffuseOf(SceneAgent a, AgentLook look, TtMaterial tt) {
     bool inSlice(String t) => _inSlice.putIfAbsent(
       t.toLowerCase(),
-      () => File(sliceFile(slice, 'textures/${_fileStem(t)}.png')).existsSync(),
+      () => sliceGameFile(slice, 'textures/${_fileStem(t)}.png') != null,
     );
     final key =
         look.textureKey(tt.diffuseTexture) ?? look.textureKey(tt.diffuseFile);

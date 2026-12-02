@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:mcsm_look/mcsm_look.dart';
@@ -345,8 +344,8 @@ class MaterialRuntimeProps {
       () => [
         for (final stem in stems)
           () {
-            final f = File(sliceFile(root, 'meshes/$stem.glb'));
-            if (!f.existsSync()) return null;
+            final f = sliceGameFile(root, 'meshes/$stem.glb');
+            if (f == null) return null;
             final json = readGlbHead(f);
             return <String, Object?>{
               'meshes': [

@@ -28,10 +28,11 @@ class _Glb {
   final Map<String, MeshBounds> bounds;
   final Map<String, Matrix4> binds;
 
-  static _Glb? read(String path) {
+  static _Glb? read(GameFile? file) {
+    if (file == null) return null;
     final GlbSource g;
     try {
-      g = GlbSource.read(path);
+      g = GlbSource.of(file);
     } on Object {
       return null;
     }

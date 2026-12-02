@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show symbolOf;
@@ -26,9 +25,9 @@ class ParticleFile {
   final List<ConstantTexture> maps;
 
   static ParticleFile? load(String slice, String file) {
-    final f = File(sliceFile(slice, 'particles/$file.json'));
-    if (!f.existsSync()) return null;
-    final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+    final f = sliceGameFile(slice, 'particles/$file.json');
+    if (f == null) return null;
+    final j = jsonDecode(f.readAsString()) as Map<String, Object?>;
     final curves = ParticleCurves.fromJson(j);
     // A slice cut before the maps were listed: three 8-bit maps.
     final formats = [for (final m in (j['maps'] as List? ?? const [])) '$m'];
@@ -124,10 +123,10 @@ class FrameParticles {
       _files.putIfAbsent(name, () => ParticleFile.load(slice, name));
 
   SpriteDef? sprite(String name) => _sprites.putIfAbsent(name, () {
-    final f = File(sliceFile(slice, 'json/sprite/$name.json'));
-    if (!f.existsSync()) return null;
+    final f = sliceGameFile(slice, 'json/sprite/$name.json');
+    if (f == null) return null;
     return SpriteDef.fromJson(
-      jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+      jsonDecode(f.readAsString()) as Map<String, Object?>,
     );
   });
 
