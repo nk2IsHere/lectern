@@ -275,15 +275,15 @@ The coordinator packs the live folders once the packed form's warm holds are wit
    (0.6 GB) and these settings run the tool there, from a checkout of the landed tree:
 
    ```sh
-   R=/mnt/storagelinux/mcsm/agents/<name>
+   R=$MCSM_WS_ROOT/agents/<name>   # the workstation's root, from the private config
    mkdir -p $R/rust $R/home $R/tmp
    docker run --rm -v $R/rust:/out mcsm-linux-player cp -a /opt/cargo /opt/rustup /out/
    ln -s $R/rust/cargo $R/home/.cargo && ln -s $R/rust/rustup $R/home/.rustup
-   export HOME=$R/home TMPDIR=$R/tmp PATH=$R/rust/cargo/bin:/mnt/storagelinux/mcsm/engine/sdk/bin:$PATH
-   export PUB_CACHE=/mnt/storagelinux/mcsm/engine/pub-cache
+   export HOME=$R/home TMPDIR=$R/tmp PATH=$R/rust/cargo/bin:$MCSM_WS_ROOT/engine/sdk/bin:$PATH
+   export PUB_CACHE=$MCSM_WS_ROOT/engine/pub-cache
    ```
 
-   The game folder there is `/mnt/storagelinux/mcsm/shared/game`. `pack`, `mark` and `check` take it as `--out`
+   The game folder there is `$MCSM_WS_ROOT/shared/game`. `pack`, `mark` and `check` take it as `--out`
    and the cook each overlay's path in it. `update --check` reads `$MCSM_DATA/converted/game`: give it a data folder
    of its own whose `converted/game` links to the live folder.
 5. Check: each overlay holds `metadata.yml` and its archives alone (`find <overlay> -type f -not -name '*.zip'
