@@ -116,9 +116,26 @@ Widget menuScreen(UiScreenContext c) {
       else if (kept != null)
         Positioned.fill(child: UiView(child: UiSettingsScreen(kept))),
       Positioned.fill(child: mirror),
+      if (_foreground(c) case final a? when a > 0)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ColoredBox(
+              color: const Color(0xFF000000).withValues(alpha: fillAlpha(c, a)),
+            ),
+          ),
+        ),
       if (popup != null) Positioned.fill(child: popup.build()),
     ],
   );
+}
+
+/// The alpha of the pause menu's black foreground fill, which its show
+/// chore fades out and its hide chore fades in, or null while it does not
+/// draw [LOCAL S1 and S2 ui_menuPause_show.chore, ui_menuPause_hide.chore].
+/// The game takes no input of the menu while it fades.
+double? _foreground(UiScreenContext c) {
+  final a = BoundAgent(c, 'ui_menuPause_fillForeground');
+  return a.shown ? a.alpha.clamp(0.0, 1.0) : null;
 }
 
 /// An icon of the game's text markup, `<ui_legend_backIcon.d3dtx:-15>`.

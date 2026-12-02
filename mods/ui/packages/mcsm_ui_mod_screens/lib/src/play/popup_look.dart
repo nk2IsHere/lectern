@@ -172,6 +172,8 @@ PopupLook? menuPopupOf(UiScreenContext c) {
       hit: b.name,
     ));
   }
+  // A popup whose buttons have gone is closing.
+  if (buttons.isEmpty) return null;
   final fill = BoundAgent(c, 'ui_popup_fillBackground');
   return PopupLook(
     c,
