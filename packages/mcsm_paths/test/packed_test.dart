@@ -1,0 +1,149 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:prismarine_archive/prismarine_archive.dart';
+import 'package:test/test.dart';
+
+/// A season, an episode that holds part of it and a mod on top, written into
+/// [game].
+void _stack(String game) {
+  void write(String rel, String text) => (File(
+    '$game/$rel',
+  )..parent.createSync(recursive: true)).writeAsStringSync(text);
+  write('s1/metadata.yml', '# the season\n');
+  write('s1/textures/a.png', 'season a');
+  write('s1/textures/b.png', 'season b');
+  write('s1/textures/c.png', 'ep102 only');
+  write('s1/scripts/Menu.luac', 'menu');
+  write('s1/json/chore/x.chore.json', 'ep102 chore');
+  write('ep101/metadata.yml', 'dependencies: [s1]\n');
+  write('ep101/textures/a.png', 'own a');
+  write('ep101/meshes/m.glb', 'mesh ' * 1000);
+  write(
+    'ep101/manifest.json',
+    '{\n "slice": "ep101",\n "assets": [{"source": "a.d3dtx", "outputs": '
+        '["textures/a.png"]}, {"source": "b.d3dtx", "outputs": '
+        '["textures/B.png"]}, {"source": "scripts", "outputs": '
+        '["scripts/Menu.luac"]}]\n}\n',
+  );
+  write('mod/metadata.yml', 'dependencies: [ep101]\n');
+  write('mod/scripts/Menu.luac', 'mod menu');
+}
+
+/// Packs every file of the overlay folder [dir] but its metadata.yml into
+/// `<name>.zip` and deletes the files.
+void _pack(String dir) {
+  final files = [
+    for (final e in Directory(dir).listSync(recursive: true))
+      if (e is File && !e.path.endsWith('/metadata.yml')) e.path,
+  ];
+  final w = ArchiveWriter(PackedLayer.archivePath(dir));
+  for (final f in files) {
+    w.addFile(f.substring(dir.length + 1), f);
+  }
+  w.finish();
+  for (final e in Directory(dir).listSync()) {
+    if (e is Directory) e.deleteSync(recursive: true);
+    if (e is File && e.path.endsWith('.json')) e.deleteSync();
+  }
+}
+
+void main() {
+  late String folder, packed;
+  setUpAll(() {
+    final tmp = Directory.systemTemp.createTempSync('packed').path;
+    addTearDown(() => Directory(tmp).deleteSync(recursive: true));
+    folder = '$tmp/folder';
+    packed = '$tmp/packed';
+    _stack(folder);
+    _stack(packed);
+    _pack('$packed/s1');
+    _pack('$packed/ep101');
+  });
+
+  const paths = [
+    'textures/a.png',
+    'textures/b.png',
+    'textures/c.png',
+    'TEXTURES/B.PNG',
+    'scripts/Menu.luac',
+    'json/chore/x.chore.json',
+    'meshes/m.glb',
+    'manifest.json',
+  ];
+
+  test('every file reads the same bytes in both forms', () {
+    for (final rel in paths) {
+      final f = sliceGameFile('$folder/ep101', rel);
+      final p = sliceGameFile('$packed/ep101', rel);
+      expect(p?.bytes(), f?.bytes(), reason: rel);
+    }
+    final p = sliceGameFile('$packed/ep101', 'textures/a.png')!;
+    expect(p.packed, isTrue);
+    expect(utf8.decode(p.range(4, 1)), 'a');
+    expect(p.length, 5);
+    expect(
+      utf8.decode(sliceGameFile('$packed/ep101', 'scripts/Menu.luac')!.bytes()),
+      'mod menu',
+    );
+  });
+
+  test('listings and paths hold the same entries in both forms', () {
+    Set<String> names(String slice, String rel, {bool recursive = false}) => {
+      for (final e in sliceEntries(slice, rel, recursive: recursive))
+        '${e.rel}${e.file == null ? '/' : ''}',
+    };
+    for (final rel in ['textures', 'scripts', 'json', 'meshes', '']) {
+      expect(
+        names('$packed/ep101', rel),
+        names('$folder/ep101', rel),
+        reason: rel,
+      );
+      expect(
+        names('$packed/ep101', rel, recursive: true),
+        names('$folder/ep101', rel, recursive: true),
+        reason: rel,
+      );
+    }
+    expect(slicePaths('$packed/ep101'), slicePaths('$folder/ep101'));
+  });
+
+  test('a loose file is read over the archive', () {
+    final dir = Directory.systemTemp.createTempSync('loose').path;
+    addTearDown(() => Directory(dir).deleteSync(recursive: true));
+    _stack(dir);
+    _pack('$dir/ep101');
+    File('$dir/ep101/textures/a.png')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('loose a');
+    final f = sliceGameFile('$dir/ep101', 'textures/a.png')!;
+    expect((f.packed, f.readAsString()), (false, 'loose a'));
+    expect(sliceFile('$dir/ep101', 'textures/a.png'), f.path);
+  });
+
+  test('sliceFile, sliceListing and sliceFolders fail on a packed path', () {
+    expect(
+      () => sliceFile('$packed/ep101', 'meshes/m.glb'),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      () => sliceListing('$packed/ep101', 'meshes'),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      () => sliceFolders('$packed/ep101', 'textures'),
+      throwsA(isA<StateError>()),
+    );
+    // A path that no overlay holds stays the slice's own path.
+    expect(
+      sliceFile('$packed/ep101', 'textures/none.png'),
+      '$packed/ep101/textures/none.png',
+    );
+  });
+
+  test('a packed episode is playable', () {
+    expect(SliceOverlays.playable('$packed/ep101'), isTrue);
+    expect(SliceOverlays.playable('$packed/s1'), isFalse);
+  });
+}

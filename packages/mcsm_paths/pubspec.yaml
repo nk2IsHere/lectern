@@ -5,6 +5,11 @@ environment:
   sdk: ^3.10.0
 resolution: workspace
 dependencies:
+  prismarine_archive:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_archive
+      ref: 9295027d889f476c4b81a58dc923720deda57011
   yaml: ^3.1.2
 dev_dependencies:
   test: ^1.25.0

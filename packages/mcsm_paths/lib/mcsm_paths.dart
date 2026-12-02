@@ -15,6 +15,8 @@ import 'dart:io';
 
 import 'src/slice_files.dart';
 
+export 'src/game_file.dart';
+export 'src/packed_layer.dart' show PackedLayer;
 export 'src/slice_files.dart';
 
 /// The data root.

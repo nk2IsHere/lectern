@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:yaml/yaml.dart';
 
 import '../mcsm_paths.dart' show mcsmRepo;
+import 'game_file.dart';
+import 'packed_layer.dart';
 
 /// The overlays a slice is read through, first first (the one-game-folder
 /// spec in docs/superpowers/specs): the overlays applied on top of it (no
@@ -49,7 +51,9 @@ final class SliceOverlays {
   static const modPackages = 'packages';
 
   /// Whether the overlay [dir] has a boot of its own.
-  static bool playable(String dir) => File('$dir/manifest.json').existsSync();
+  static bool playable(String dir) =>
+      File('$dir/manifest.json').existsSync() ||
+      PackedLayer.holds(dir, 'manifest.json');
 
   static final _cache = <String, SliceOverlays>{};
 
@@ -60,7 +64,10 @@ final class SliceOverlays {
 
   /// Drops what was read of [slice]: its overlay was put in place anew
   /// (a remake), so the next lookup reads it again.
-  static void forget(String slice) => _cache.remove(_trim(slice));
+  static void forget(String slice) {
+    _cache.remove(_trim(slice));
+    PackedLayer.forget(_trim(slice));
+  }
 
   static String _trim(String s) =>
       s.endsWith('/') ? s.substring(0, s.length - 1) : s;
@@ -240,6 +247,7 @@ final class _Layer {
   /// mod's folders that apply to one overlay of the stack.
   final Set<String>? hidden;
   bool get onTop => place == _Place.onTop;
+  PackedLayer? get packed => PackedLayer.at(dir);
   bool get beneath => place == _Place.beneath;
 }
 
@@ -254,13 +262,13 @@ final class _EpisodeView {
     // An episode of the game folder lists its assets in assets.json; a
     // slice's manifest holds them (its last keys).
     final List assets;
-    final listed = File('$slice/assets.json');
-    if (listed.existsSync()) {
-      assets = jsonDecode(listed.readAsStringSync()) as List;
+    final listed = _ownFile(slice, 'assets.json');
+    if (listed != null) {
+      assets = jsonDecode(listed.readAsString()) as List;
     } else {
-      final f = File('$slice/manifest.json');
-      if (!f.existsSync()) return null;
-      assets = _tail(f.readAsBytesSync())['assets'] as List? ?? const [];
+      final f = _ownFile(slice, 'manifest.json');
+      if (f == null) return null;
+      assets = _tail(f.bytes())['assets'] as List? ?? const [];
     }
     return _EpisodeView(
       _PathSet([
@@ -307,6 +315,18 @@ String sliceFile(String slice, String rel) {
   final own = '${o.own}/$rel';
   if (o._layers.length == 1) return own;
   for (final l in o._layers) {
+    if (l.packed case final pk?) {
+      final f = pk.file(rel);
+      if (f != null) {
+        if (!o._reads(l, rel, folder: false)) continue;
+        if (!f.packed) return f.path;
+        throw _packedError(rel, l.dir);
+      }
+      if (pk.hasFolder(rel) && o._reads(l, rel, folder: true)) {
+        throw _packedError(rel, l.dir);
+      }
+      continue;
+    }
     final p = l.dir == o.own ? own : '${l.dir}/$rel';
     final t = FileSystemEntity.typeSync(p);
     if (t == FileSystemEntityType.notFound) continue;
@@ -360,13 +380,88 @@ Map<String, String> _namesOf(String dir) {
   };
 }
 
+StateError _packedError(String rel, String dir) => StateError(
+  '$rel is in the archive of $dir and has no path of its own. Read it with '
+  'sliceGameFile or list it with sliceEntries.',
+);
+
+/// [rel] in the overlay [dir] itself, or null.
+GameFile? _ownFile(String dir, String rel) {
+  if (PackedLayer.at(dir) case final pk?) return pk.file(rel);
+  final f = File('$dir/$rel');
+  return f.existsSync() ? GameFile.file(f.path) : null;
+}
+
+// alloc-cold: a path looked up once per file (callers keep the answer).
+/// The file [rel] of [slice] in the first of its overlays that has it for
+/// the slice (SliceOverlays), a loose file of a packed overlay before its
+/// archive's entry. Null when none has it.
+GameFile? sliceGameFile(String slice, String rel) {
+  final o = SliceOverlays.of(slice);
+  for (final l in o._layers) {
+    if (l.packed case final pk?) {
+      final f = pk.file(rel);
+      if (f != null && o._reads(l, rel, folder: false)) return f;
+      continue;
+    }
+    final p = '${l.dir}/$rel';
+    if (FileSystemEntity.typeSync(p) != FileSystemEntityType.file) continue;
+    if (o._reads(l, rel, folder: false)) return GameFile.file(p);
+  }
+  if (_namesKeepCase) {
+    final p = sliceFileByCase(slice, rel);
+    if (p != null && File(p).existsSync()) return GameFile.file(p);
+  }
+  return null;
+}
+
+// alloc-cold: a folder listed once (callers keep the listing).
+/// The entries of folder [rel] in [slice]'s overlays of either form, as
+/// [sliceListing] gives them. Each has its path in the overlay and its
+/// file, a folder a null file.
+List<({String rel, GameFile? file})> sliceEntries(
+  String slice,
+  String rel, {
+  bool recursive = false,
+  bool mods = true,
+}) {
+  final o = SliceOverlays.of(slice);
+  final seen = <String>{};
+  final out = <({String rel, GameFile? file})>[];
+  for (final l in o._layers) {
+    if (!mods && l.onTop) continue;
+    final Iterable<(String, GameFile?)> found;
+    if (l.packed case final pk?) {
+      found = pk.list(rel, recursive: recursive);
+    } else {
+      final d = Directory('${l.dir}/$rel');
+      if (!d.existsSync()) continue;
+      found = [
+        for (final e in d.listSync(recursive: recursive))
+          (
+            e.path.substring(l.dir.length + 1),
+            e is File ? GameFile.file(e.path) : null,
+          ),
+      ];
+    }
+    for (final (path, file) in found) {
+      if (!o._lists(l, path, folder: file == null)) continue;
+      if (seen.add(path.toLowerCase())) out.add((rel: path, file: file));
+    }
+  }
+  return out;
+}
+
 // alloc-cold: a folder looked up once.
 /// The folders that hold [rel] in [slice]'s overlays, the first first. A
 /// dependency's holds other overlays' files too: [sliceListing] keeps to
 /// the slice's.
 List<String> sliceFolders(String slice, String rel) => [
   for (final l in SliceOverlays.of(slice)._layers)
-    if (Directory('${l.dir}/$rel').existsSync()) '${l.dir}/$rel',
+    if (l.packed?.hasFolder(rel) ?? false)
+      throw _packedError(rel, l.dir)
+    else if (Directory('${l.dir}/$rel').existsSync())
+      '${l.dir}/$rel',
 ];
 
 // alloc-cold: a folder listed once (callers keep the listing).
@@ -386,6 +481,7 @@ List<FileSystemEntity> sliceListing(
   final out = <FileSystemEntity>[];
   for (final l in o._layers) {
     if (!mods && l.onTop) continue;
+    if (l.packed?.hasFolder(rel) ?? false) throw _packedError(rel, l.dir);
     final d = Directory('${l.dir}/$rel');
     if (!d.existsSync()) continue;
     for (final e in d.listSync(recursive: recursive)) {
@@ -454,6 +550,13 @@ List<String> slicePaths(String slice) {
   final o = SliceOverlays.of(slice);
   final seen = <String, String>{};
   for (final l in o._layers) {
+    if (l.packed case final pk?) {
+      for (final path in pk.paths()) {
+        if (!o._lists(l, path, folder: false)) continue;
+        seen.putIfAbsent(path.toLowerCase(), () => path);
+      }
+      continue;
+    }
     if (!Directory(l.dir).existsSync()) continue;
     for (final e in Directory(l.dir).listSync(recursive: true)) {
       if (e is! File) continue;
