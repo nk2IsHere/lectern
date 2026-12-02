@@ -124,6 +124,24 @@ void main() {
     );
   });
 
+  test('a path in either form leads to the same file', () {
+    for (final rel in ['meshes/m.glb', 'textures/b.png', 'textures']) {
+      final p = sliceDiskPath('$packed/ep101', rel);
+      expect(
+        p.substring(packed.length),
+        sliceFile('$folder/ep101', rel).substring(folder.length),
+        reason: rel,
+      );
+      if (rel == 'textures') continue;
+      expect(
+        diskGameFile(p)!.bytes(),
+        File(sliceFile('$folder/ep101', rel)).readAsBytesSync(),
+      );
+    }
+    expect(diskGameFile('$packed/ep101/meshes/none.glb'), isNull);
+    expect(diskGameFile('$folder/ep101/meshes/none.glb'), isNull);
+  });
+
   test('a packed episode is playable', () {
     expect(SliceOverlays.playable('$packed/ep101'), isTrue);
     expect(SliceOverlays.playable('$packed/s1'), isFalse);

@@ -310,7 +310,16 @@ final class _EpisodeView {
 /// [rel] in [slice] (a file or a folder): the first of its overlays that
 /// has it for the slice (SliceOverlays); the slice's own path when none
 /// has it. A slice of its own is the plain path.
-String sliceFile(String slice, String rel) {
+String sliceFile(String slice, String rel) => _slicePath(slice, rel, false);
+
+// alloc-cold: a path looked up once per file (callers keep the answer).
+/// [rel] in [slice] as [sliceFile] finds it, of either form: the path that
+/// a file or a folder of a packed overlay would have in the overlay's
+/// folder. A reader that reads by path finds an archive's entry at that
+/// path through [diskGameFile].
+String sliceDiskPath(String slice, String rel) => _slicePath(slice, rel, true);
+
+String _slicePath(String slice, String rel, bool packed) {
   final o = SliceOverlays.of(slice);
   final own = '${o.own}/$rel';
   if (o._layers.length == 1) return own;
@@ -320,9 +329,11 @@ String sliceFile(String slice, String rel) {
       if (f != null) {
         if (!o._reads(l, rel, folder: false)) continue;
         if (!f.packed) return f.path;
+        if (packed) return f.diskPath;
         throw _packedError(rel, l.dir);
       }
       if (pk.hasFolder(rel) && o._reads(l, rel, folder: true)) {
+        if (packed) return '${l.dir}/$rel';
         throw _packedError(rel, l.dir);
       }
       continue;
@@ -422,6 +433,25 @@ GameFile? overlayGameFile(String dir, String rel) {
   if (PackedLayer.at(dir) case final pk?) return pk.file(rel);
   final f = File('$dir/$rel');
   return f.existsSync() ? GameFile.file(f.path) : null;
+}
+
+// alloc-cold: a path looked up once.
+/// The file at [path] on disk, or the entry of a packed overlay's archive
+/// at the path it would have in the overlay's folder ([GameFile.diskPath]),
+/// or null.
+GameFile? diskGameFile(String path) {
+  if (FileSystemEntity.typeSync(path) == FileSystemEntityType.file) {
+    return GameFile.file(path);
+  }
+  for (var cut = path.lastIndexOf('/'); cut > 0;) {
+    final dir = path.substring(0, cut);
+    if (PackedLayer.at(dir) case final pk?) {
+      return pk.file(path.substring(cut + 1));
+    }
+    if (File('$dir/${SliceOverlays.metadataFile}').existsSync()) return null;
+    cut = path.lastIndexOf('/', cut - 1);
+  }
+  return null;
 }
 
 // alloc-cold: a folder listed once (callers keep the listing).

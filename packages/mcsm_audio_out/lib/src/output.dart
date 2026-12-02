@@ -7,6 +7,7 @@ import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
+import 'packed_audio.dart';
 import 'slice_render.dart';
 
 /// Real-time output: a [RenderIsolate] kept [lead] seconds ahead of a
@@ -65,11 +66,12 @@ class AudioOutput implements AudioSink {
     bool muted = false,
     bool native = false,
   }) async {
+    mapSliceAudio(slice);
     if (native) {
       final (blob, problems) = await _nativeModel(slice, extraBanks);
       final e = NativeAudioEngine.fromBlob(
         blob.materialize().asUint8List(),
-        soundDir: sliceFile(slice, 'audio/voice'),
+        soundDir: sliceDiskPath(slice, 'audio/voice'),
         realtime: true,
         rules: telltaleRules,
         problems: problems,

@@ -5,9 +5,9 @@
 // isolate then finds them decoded. A change of the shown 3D scene is the
 // cache's scene change.
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_audio_out/mcsm_audio_out.dart' show mapSliceAudio;
 import 'package:mcsm_chore/mcsm_chore.dart' show ResourceData, ResourceKind;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -26,7 +26,9 @@ class SimAudioPreload {
         audio.banks,
         slice: game.slice.root,
         want: (p) => PcmCache.want(p),
-      );
+      ) {
+    mapSliceAudio(game.slice.root);
+  }
 
   final GameSession game;
   final AudioPrefetch prefetch;
@@ -166,9 +168,9 @@ class SimAudioPreload {
 
   void _ambience(String file) {
     final root = _ambiences.putIfAbsent(file.toLowerCase(), () {
-      final f = File(sliceFile(game.slice.root, 'json/ambience/$file.json'));
-      if (!f.existsSync()) return null;
-      return (jsonDecode(f.readAsStringSync()) as Map)['root'];
+      final f = sliceGameFile(game.slice.root, 'json/ambience/$file.json');
+      if (f == null) return null;
+      return (jsonDecode(f.readAsString()) as Map)['root'];
     });
     _walk(root);
   }

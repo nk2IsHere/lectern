@@ -414,12 +414,12 @@ extension _BridgeSources on AudioBridge {
   }
 
   List<_Slot> _ambienceSlots(String file) {
-    final f = File(sliceFile(rt.slice.root, 'json/ambience/$file.json'));
-    if (!f.existsSync()) {
+    final f = sliceGameFile(rt.slice.root, 'json/ambience/$file.json');
+    if (f == null) {
       problem('no ambience $file');
       return [];
     }
-    final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+    final root = (jsonDecode(f.readAsString()) as Map)['root'] as Map;
     (double, double) range(Object? r) => switch (r) {
       {'min': final num lo, 'max': final num hi} => (
         lo.toDouble(),

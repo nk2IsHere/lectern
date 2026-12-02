@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio/prismarine_audio.dart';
+
 import 'fmod_model.dart';
 
 /// One bank's `events.json` (fmod_bank `resolveEvents`) as the engine's
@@ -39,8 +41,10 @@ class EventBank {
     String? name,
     void Function(String)? problem,
   }) {
-    final json =
-        jsonDecode(File('$dir/events.json').readAsStringSync()) as Json;
+    final events =
+        diskGameFile('$dir/events.json') ??
+        (throw FileSystemException('no bank', '$dir/events.json'));
+    final json = jsonDecode(events.readAsString()) as Json;
     return EventBank.fromJson(
       json,
       name: name ?? dir.split(RegExp(r'[/\\]')).where((s) => s.isNotEmpty).last,
@@ -53,9 +57,8 @@ class EventBank {
   /// The format version of the bank in [dir], from its `bank.json`, or
   /// 0x3F when it has none.
   static int formatVersionOf(String dir) {
-    final info = File('$dir/bank.json');
-    if (info.existsSync()) {
-      final v = (jsonDecode(info.readAsStringSync()) as Json)['formatVersion'];
+    if (diskGameFile('$dir/bank.json') case final info?) {
+      final v = (jsonDecode(info.readAsString()) as Json)['formatVersion'];
       if (v is List && v.isNotEmpty) return (v.first as num).toInt();
     }
     return 0x3F;

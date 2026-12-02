@@ -59,7 +59,7 @@ Format and behaviour facts are in [audio](../formats/telltale/audio.md), [sound-
 ### The native render
 
 - prismarine's native engine renders in the `cpal` callback (48 kHz stereo, 1024-frame periods when the device allows), without allocation; its limits, threads and maths are in prismarine's `docs/areas/audio_out.md`.
-- mcsm creates it with `sliceNativeEngine` (the slice's `blob()`, voice lines under `<slice>/audio/voice/`, Telltale's `AudioRules`).
+- mcsm creates it with `sliceNativeEngine` (the slice's `blob()`, voice lines under `<slice>/audio/voice/`, Telltale's `AudioRules`). Banks and voice lines are named by the paths they have in their overlays' folders (`sliceDiskPath`); for a packed overlay `mapSliceAudio` maps each of its stored audio entries to that path (prismarine's `mapSoundRange`), and the decoders, the cache, the streams and the native engine read the entry's bytes in the archive.
 - Decoded PCM, the mix and `audio.wav` are identical on macOS, Linux and Windows, arm64 and x86-64.
 - `--mixer=dart` renders the Dart engine on a render isolate and pushes its PCM into the same device.
 

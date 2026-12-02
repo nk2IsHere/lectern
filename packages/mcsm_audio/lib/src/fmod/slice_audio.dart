@@ -17,20 +17,16 @@ import 'player_volume.dart';
 /// buses that their events feed join the mixer ([extraBuses]).
 class SliceAudio {
   SliceAudio.load(String slice, {List<String> extraBanks = const []})
-    : dir = sliceFile(slice, 'audio') {
-    names =
-        (jsonDecode(
-                  File(
-                    sliceFile(slice, 'audio/events.json'),
-                  ).readAsStringSync(),
-                )
-                as Map)
-            .cast<String, String>();
-    final sym = File(sliceFile(slice, 'audio/event_symbols.json'));
-    symbols = sym.existsSync()
-        ? (jsonDecode(sym.readAsStringSync()) as Map).cast<String, String>()
+    : dir = sliceDiskPath(slice, 'audio') {
+    final events =
+        sliceGameFile(slice, 'audio/events.json') ??
+        (throw FileSystemException('no audio', '$slice/audio/events.json'));
+    names = (jsonDecode(events.readAsString()) as Map).cast<String, String>();
+    final sym = sliceGameFile(slice, 'audio/event_symbols.json');
+    symbols = sym != null
+        ? (jsonDecode(sym.readAsString()) as Map).cast<String, String>()
         : const {};
-    banks = [for (final d in _bankDirs(slice)) EventBank.load(d.path)];
+    banks = [for (final d in _bankDirs(slice)) EventBank.load(d)];
     addLowLevelVoice(
       banks,
       [
@@ -66,8 +62,9 @@ class SliceAudio {
         : dir;
   }
 
-  /// [slice]'s bank folders in load order.
-  static List<Directory> _bankDirs(String slice) {
+  /// [slice]'s bank folders in load order, as paths in their overlays'
+  /// folders.
+  static List<String> _bankDirs(String slice) {
     final order = _loadOrder(slice);
     int rank(String name) {
       final i = order.indexOf(name.toLowerCase());
@@ -75,14 +72,17 @@ class SliceAudio {
     }
 
     final dirs = [
-      for (final d in sliceListing(slice, 'audio/banks'))
-        if (d is Directory && File('${d.path}/events.json').existsSync()) d,
+      for (final e in sliceEntries(slice, 'audio/banks'))
+        if (e.file == null)
+          if (sliceDiskPath(slice, e.rel) case final d
+              when diskGameFile('$d/events.json') != null)
+            d,
     ];
-    String nameOf(Directory d) =>
-        d.path.split(RegExp(r'[/\\]')).where((s) => s.isNotEmpty).last;
+    String nameOf(String d) =>
+        d.split(RegExp(r'[/\\]')).where((s) => s.isNotEmpty).last;
     dirs.sort((a, b) {
       final k = rank(nameOf(a)).compareTo(rank(nameOf(b)));
-      return k != 0 ? k : a.path.compareTo(b.path);
+      return k != 0 ? k : a.compareTo(b);
     });
     return dirs;
   }
@@ -100,13 +100,10 @@ class SliceAudio {
   /// Menu is [INF] (both load before any episode).
   static List<String> _loadOrder(String slice) {
     final maps = <(String, List<String>)>[];
-    for (final f in sliceListing(
-      slice,
-      'json/soundeventbankmap',
-    ).whereType<File>()) {
-      final name = f.uri.pathSegments.last.split('.').first;
+    for (final f in sliceFiles(slice, 'json/soundeventbankmap')) {
+      final name = f.baseName.split('.').first;
       try {
-        final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+        final root = (jsonDecode(f.readAsString()) as Map)['root'] as Map;
         final banks = <String>[];
         for (final e in ((root['mBankMap'] as Map)[r'$map'] as List)) {
           for (final b in ((e as List)[1] as List)) {

@@ -100,10 +100,13 @@ on packed fixtures.
    `OverlaySource`, an overlay's own files of either form through `overlayGameFile` and `overlayEntries`:
    `ShaderIndex.load` (an episode's `shaders/` and `cooked/shaders/`), `Assets`' shards, merged forms and texture
    arrays, the S1 programs of `LookPasses` and the player's `slicePulledSource`.
-5. Audio: `mcsm_audio` reads banks and events through `GameFile`. prismarine's `prismarine_audio_out` gets a source
-   with a range: its decoder and its stream feeder read `(path, offset, length)` with a read at a position in place of
-   `std::fs::read(path)`, with a test against a stored entry of a real archive. That change is landed in prismarine
-   first. `mcsm_audio_out` passes each voice file's `storedRange`.
+5. Done: audio. `prismarine_audio_out` keeps one table of the process that maps a sound's path to a range of another
+   file (`mapSoundRange`): its decoders, cache, stream feeder and native engine read every sound through it, at a
+   position of the file, and `soundExists` looks in it; a test decodes stored entries of a real archive. That change
+   is landed in prismarine first. `mcsm_audio` reads the events, symbols, banks and ambiences through `GameFile` and
+   names banks and voices by `sliceDiskPath`, the path a file has in its overlay's folder; `diskGameFile` reads by
+   such a path in either form. `mcsm_audio_out`'s `mapSliceAudio` maps a packed overlay's stored audio entries to
+   their paths before the engine, the samples or the sim's prefetch read them.
 6. The player and `tools/mcsm`'s readers (cook, verify, catalog, the game folder tools).
 
 A path that bypasses the lookup is found by running on a packed copy whose overlay folders hold only `metadata.yml`
