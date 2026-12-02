@@ -166,10 +166,12 @@ runs wherever it saves time, and `MemoryRoom` limits how far ahead it goes, not 
   next two switches and the files of the next 60 s of every scheduled node.
 - Short of room, the horizon is the next switch and the next 15 s, the exe's own `Preload - Seconds of Content`.
 - Critical, the work ahead stops and the switch makes ready in its hold, as today.
-- An entry ahead lapses when its source scene closes without the scene being shown or when its time passed unused
-  by 30 s. With room a lapsed scene keeps its place while the other place serves the scenes coming: the main menu's
-  key art, which only the pause menu's script names ahead, stays ready for the end of the episode. Short of room it is let go with
-  `Assets.forget` and `FramePlanMaker.forgetAhead`. The run trace's `mem` line gets the bytes held ahead, by kind.
+- An entry ahead lapses when its source scene closes without the scene being shown. A need time that passed is no
+  reason: `ScenePreload`'s time is the rest of the dialog that runs, and Ep202's wonderland forest opened 32 s after it.
+  A scheduled scene not predicted yet is dropped 30 s after its time. With room a lapsed scene keeps its place while the
+  other place serves the scenes coming: the main menu's key art, which only the pause menu's script names ahead, stays
+  ready for the end of the episode. Short of room it is let go with `Assets.forget` and `FramePlanMaker.forgetAhead`.
+  The run trace's `mem` line gets the bytes held ahead, by kind.
 
 ## Continue and restore
 
