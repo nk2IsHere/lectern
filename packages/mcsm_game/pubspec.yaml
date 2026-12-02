@@ -14,22 +14,22 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_lua_native
-      ref: f09f1fc6820db52332ad7737a39759c2655adab0
+      ref: 9295027d889f476c4b81a58dc923720deda57011
   prismarine_math:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_math
-      ref: f09f1fc6820db52332ad7737a39759c2655adab0
+      ref: 9295027d889f476c4b81a58dc923720deda57011
   prismarine_kept:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_kept
-      ref: f09f1fc6820db52332ad7737a39759c2655adab0
+      ref: 9295027d889f476c4b81a58dc923720deda57011
   prismarine_frame:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_frame
-      ref: f09f1fc6820db52332ad7737a39759c2655adab0
+      ref: 9295027d889f476c4b81a58dc923720deda57011
   mcsm_chore:
     path: ../mcsm_chore
   mcsm_enlighten:
@@ -40,7 +40,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_jobs
-      ref: f09f1fc6820db52332ad7737a39759c2655adab0
+      ref: 9295027d889f476c4b81a58dc923720deda57011
   mcsm_lua:
     path: ../mcsm_lua
   mcsm_look:
@@ -55,17 +55,17 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_replay
-      ref: f09f1fc6820db52332ad7737a39759c2655adab0
+      ref: 9295027d889f476c4b81a58dc923720deda57011
   prismarine_snap:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_snap
-      ref: f09f1fc6820db52332ad7737a39759c2655adab0
+      ref: 9295027d889f476c4b81a58dc923720deda57011
   prismarine_ui:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ui
-      ref: f09f1fc6820db52332ad7737a39759c2655adab0
+      ref: 9295027d889f476c4b81a58dc923720deda57011
   vector_math: ^2.1.4
 dev_dependencies:
   # The build-time mods that the tools register (tool/src/build_mods.dart).
