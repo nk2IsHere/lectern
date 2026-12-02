@@ -50,6 +50,29 @@ void main() {
     expect(pressed, ['settings']);
   });
 
+  testWidgets('a list page without rows, such as the controls diagram, '
+      'goes back on Escape', (tester) async {
+    var back = 0;
+    await shoot(
+      tester,
+      UiKit.empty(),
+      'empty',
+      _dirt(
+        UiListMenu(
+          UiMenuPage(
+            id: 'diagram',
+            header: 'Controls',
+            items: const [],
+            onBack: () => back++,
+          ),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(back, 1);
+  });
+
   testWidgets('the mouse over a side menu\'s button selects it, also under '
       'the panel\'s shade', (tester) async {
     final pressed = <String>[];

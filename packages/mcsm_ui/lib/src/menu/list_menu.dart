@@ -155,44 +155,48 @@ class UiListMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
     final focus = page.initialFocus;
-    return UiInputScope(
-      onBack: page.onBack,
-      child: Stack(
-        children: [
-          if (page.header.isNotEmpty)
-            Positioned(
-              left: 0,
-              width: centreX * 2 * px,
-              top: (UiListLayout.headerCentreY - 16) * px,
-              child: Center(child: UiHeader(page.header)),
-            ),
+    final body = Stack(
+      children: [
+        if (page.header.isNotEmpty)
           Positioned(
             left: 0,
             width: centreX * 2 * px,
-            top: UiListLayout.firstItemTop * px,
-            bottom: (uiReferenceHeight - UiListLayout.legendTop + 20) * px,
-            child: UiRowList(
-              key: ValueKey(page.id),
-              heights: [
-                for (final i in page.items) UiListLayout.rowHeight(i) * px,
-              ],
-              rows: [
-                for (final i in page.items)
-                  Center(child: _row(i, autofocus: i.id == focus)),
-              ],
-            ),
+            top: (UiListLayout.headerCentreY - 16) * px,
+            child: Center(child: UiHeader(page.header)),
           ),
-          if (page.onBack case final back?)
-            UiBackBar(path: page.crumbs, onBack: back),
-          if (page.legend.where((e) => !UiBackBar.isBack(e)).toList()
-              case final rest when rest.isNotEmpty)
-            UiAt(
-              left: UiListLayout.legendLeft,
-              top: UiListLayout.legendTop,
-              child: UiLegend(rest),
-            ),
-        ],
-      ),
+        Positioned(
+          left: 0,
+          width: centreX * 2 * px,
+          top: UiListLayout.firstItemTop * px,
+          bottom: (uiReferenceHeight - UiListLayout.legendTop + 20) * px,
+          child: UiRowList(
+            key: ValueKey(page.id),
+            heights: [
+              for (final i in page.items) UiListLayout.rowHeight(i) * px,
+            ],
+            rows: [
+              for (final i in page.items)
+                Center(child: _row(i, autofocus: i.id == focus)),
+            ],
+          ),
+        ),
+        if (page.onBack case final back?)
+          UiBackBar(path: page.crumbs, onBack: back),
+        if (page.legend.where((e) => !UiBackBar.isBack(e)).toList()
+            case final rest when rest.isNotEmpty)
+          UiAt(
+            left: UiListLayout.legendLeft,
+            top: UiListLayout.legendTop,
+            child: UiLegend(rest),
+          ),
+      ],
+    );
+    return UiInputScope(
+      onBack: page.onBack,
+      // A page without rows, such as the controls diagram, takes the focus
+      // itself: the scope's keys and the pad's Back reach only a focused
+      // page.
+      child: page.items.isEmpty ? Focus(autofocus: true, child: body) : body,
     );
   }
 
