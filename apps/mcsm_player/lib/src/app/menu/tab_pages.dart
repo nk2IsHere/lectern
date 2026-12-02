@@ -285,7 +285,8 @@ const _aboutNotes = {
 /// The About page: S2's `about_text` a row a line (a label and its value
 /// where the line has one), the copyrights in one row, then prismarine's engine
 /// release and the game folder's overlays: the seasons, the episodes with
-/// the commit each is current at, and the mods the folder points to.
+/// the commit each is current at, and the mods the folder points to, a
+/// packed one with its count of loose files.
 List<UiSetting> aboutRows(GameMenuState m, String about) {
   final lines = [
     for (final l in about.split('\n'))
@@ -297,7 +298,7 @@ List<UiSetting> aboutRows(GameMenuState m, String about) {
     for (final l in about.split('\n'))
       if (l.startsWith('©')) ...l.split(RegExp(r'(?<=\.) (?=©)')),
   ];
-  int rank(({String name, bool mod, String? at, String note}) o) =>
+  int rank(({String name, bool mod, String? at, String note, int? loose}) o) =>
       o.mod ? 2 : (o.at == null ? 0 : 1);
   final overlays = [...m.overlays]
     ..sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : 0);
@@ -336,9 +337,11 @@ List<UiSetting> aboutRows(GameMenuState m, String about) {
         'overlay:${o.name}',
         o.name,
         value: o.mod ? 'Mod' : (o.at ?? 'Season'),
-        description: o.note.isEmpty
-            ? ''
-            : o.note[0].toUpperCase() + o.note.substring(1),
+        description: [
+          if (o.note.isNotEmpty) o.note[0].toUpperCase() + o.note.substring(1),
+          if (o.loose case final n?)
+            'Packed, with $n loose ${n == 1 ? 'file' : 'files'}.',
+        ].join(' '),
       ),
   ];
 }

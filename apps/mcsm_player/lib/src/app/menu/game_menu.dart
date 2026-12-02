@@ -208,7 +208,8 @@ class GameMenuState extends State<GameMenu> {
   List<MenuLicence> licences = const [];
 
   /// The game folder's overlays as the About page lists them, once read.
-  List<({String name, bool mod, String? at, String note})> overlays = const [];
+  List<({String name, bool mod, String? at, String note, int? loose})>
+  overlays = const [];
 
   /// The Save Files page's tab shown, a season's.
   int savesTab = 0;

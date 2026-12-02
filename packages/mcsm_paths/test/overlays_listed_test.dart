@@ -25,5 +25,11 @@ void main() {
     expect(listed.first.note, 'an episode of s2.');
     expect(listed.last.at, isNull);
     expect(listed.last.mod, isFalse);
+    expect(listed.first.loose, isNull);
+    write('s2/textures/a.png', 'a');
+    write('s2/textures/b.png', 'b');
+    packOverlay('${game.path}/s2');
+    write('s2/textures/b.png', 'edited b');
+    expect(SliceOverlays.listed(game.path).last.loose, 1);
   });
 }

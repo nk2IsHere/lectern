@@ -146,10 +146,10 @@ final class SliceOverlays {
   /// The overlays of the game folder [game] as the About page lists them:
   /// each one's name, whether a pointer names it (a mod of the repository),
   /// the commit of its last provenance step (an episode's) and the first
-  /// line of its `metadata.yml`'s description, by name.
-  static List<({String name, bool mod, String? at, String note})> listed(
-    String game,
-  ) {
+  /// line of its `metadata.yml`'s description and, for a packed overlay,
+  /// the count of its loose files, by name.
+  static List<({String name, bool mod, String? at, String note, int? loose})>
+  listed(String game) {
     if (!Directory(game).existsSync()) return const [];
     final out = [
       for (final (name, dir) in _candidates(game))
@@ -159,7 +159,7 @@ final class SliceOverlays {
     return out..sort((a, b) => a.name.compareTo(b.name));
   }
 
-  static ({String name, bool mod, String? at, String note}) _listed(
+  static ({String name, bool mod, String? at, String note, int? loose}) _listed(
     String name,
     String dir, {
     required bool mod,
@@ -177,7 +177,33 @@ final class SliceOverlays {
     ].join(' ').replaceFirst(RegExp(r'^[\w-]+:\s*'), '');
     final end = text.indexOf('. ');
     final note = end < 0 ? text : text.substring(0, end + 1);
-    return (name: name, mod: mod, at: at == '' ? null : at, note: note);
+    return (
+      name: name,
+      mod: mod,
+      at: at == '' ? null : at,
+      note: note,
+      loose: _looseCount(dir),
+    );
+  }
+
+  /// The count of loose files of the packed overlay [dir], null for a
+  /// folder overlay. The archives are not opened.
+  static int? _looseCount(String dir) {
+    if (!PackedLayer.packedAt(dir)) return null;
+    final own = {
+      metadataFile,
+      for (final z in [
+        PackedLayer.archivePath(dir),
+        PackedLayer.cookedPath(dir),
+      ])
+        z.substring(dir.length + 1),
+    };
+    return Directory(dir)
+        .listSync(recursive: true)
+        .where(
+          (e) => e is File && !own.contains(e.path.substring(dir.length + 1)),
+        )
+        .length;
   }
 
   /// The folder that the pointer file [pointer] (`<name>.yml` in the game

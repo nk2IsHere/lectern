@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart' show packOverlay;
 import 'package:mcsm_tool/src/game/game_mods.dart';
 import 'package:test/test.dart';
 
@@ -36,6 +37,24 @@ void main() {
     final (problems, done) = await checkMod(repo, game, 'ui', check: false);
     expect(done, ['wrote $game/ui.yml']);
     expect(File('$game/ui.yml').readAsStringSync(), contains('path: mods/ui'));
+    expect(problems, [
+      startsWith('textures/a.png is not a file a mod holds'),
+      's2/scripts/Nothing.lua: no shipped Nothing in s2',
+    ]);
+  });
+
+  test('a packed season and a packed mod are checked by their paths', () async {
+    final repo = '${tmp.path}/repo', game = '${tmp.path}/game';
+    write('repo/mods/ui/metadata.yml', 'dependencies: [s2]\n');
+    write('repo/mods/ui/s2/scripts/Notification.lua', 'local PrismUI = ...\n');
+    write('repo/mods/ui/s2/scripts/Nothing.lua', 'local PrismUI = ...\n');
+    write('repo/mods/ui/textures/a.png', 'converted');
+    write('game/s2/metadata.yml', '# s2\n');
+    write('game/s2/scripts/Notification.luac', 'bytecode');
+    write('game/ui.yml', 'path: mods/ui\n');
+    packOverlay('$game/s2');
+    packOverlay('$repo/mods/ui');
+    final (problems, _) = await checkMod(repo, game, 'ui', check: true);
     expect(problems, [
       startsWith('textures/a.png is not a file a mod holds'),
       's2/scripts/Nothing.lua: no shipped Nothing in s2',

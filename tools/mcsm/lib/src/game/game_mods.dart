@@ -75,8 +75,10 @@ Future<(List<String>, List<String>)> checkMod(
       problems.add('depends on $d, which the game folder lacks');
     }
   }
-  for (final f in Directory(dir).listSync(recursive: true).whereType<File>()) {
-    final rel = f.path.substring(dir.length + 1);
+  // A packed mod is checked by its archives' paths and its loose files.
+  for (final e in overlayEntries(dir, '', recursive: true)) {
+    if (e.file == null || e.rel == SliceOverlays.metadataFile) continue;
+    final rel = e.rel;
     final inPackages = rel.startsWith('${SliceOverlays.modPackages}/');
     // A package's resolution and build output are the tools' own files.
     if (inPackages &&
@@ -100,24 +102,20 @@ Future<(List<String>, List<String>)> checkMod(
   // A module file runs after the shipped script of its name: one of the
   // overlays it applies to must have that script.
   for (final (scripts, overlays) in [
-    ('$dir/scripts', deps),
-    for (final d in deps) ('$dir/$d/scripts', [d]),
+    ('scripts', deps),
+    for (final d in deps) ('$d/scripts', [d]),
   ]) {
-    final folder = Directory(scripts);
-    if (!folder.existsSync()) continue;
-    for (final f in folder.listSync().whereType<File>()) {
-      final stem = f.path.substring(f.path.lastIndexOf('/') + 1);
+    for (final e in overlayEntries(dir, scripts)) {
+      if (e.file == null) continue;
+      final stem = e.rel.substring(e.rel.lastIndexOf('/') + 1);
       final base = stem.substring(0, stem.lastIndexOf('.'));
       final shipped = overlays.any(
         (o) =>
-            File('$game/$o/scripts/$base.luac').existsSync() ||
-            File('$game/$o/scripts/$base.lua').existsSync(),
+            overlayGameFile('$game/$o', 'scripts/$base.luac') != null ||
+            overlayGameFile('$game/$o', 'scripts/$base.lua') != null,
       );
       if (!shipped) {
-        problems.add(
-          '${f.path.substring(dir.length + 1)}: no shipped $base in '
-          '${overlays.join(', ')}',
-        );
+        problems.add('${e.rel}: no shipped $base in ${overlays.join(', ')}');
       }
     }
   }
