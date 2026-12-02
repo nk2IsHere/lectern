@@ -37,12 +37,13 @@ class SliceCommand extends Command<int> {
       )
       ..addOption(
         'only',
-        allowed: ['enlighten', 'textures', 'logic', 'shaders'],
+        allowed: ['enlighten', 'textures', 'logic', 'shaders', 'preload'],
         help:
             'Write only this part: enlighten = each 3D scene\'s enlighten/ folder (blobs, manifest, material table) and the bases, for Enlighten checks; '
             'textures = each texture\'s PNGs, sidecar and KTX2 file; '
             'logic = what a headless session reads (texture sidecars without texels; no probes, Enlighten or shaders); '
-            'shaders = S2\'s shaders/ and its bundles, with the meshes and materials that choose its programs (for a slice of its own, whose shaders/ then replaces a game folder\'s).',
+            'shaders = S2\'s shaders/ and its bundles, with the meshes and materials that choose its programs (for a slice of its own, whose shaders/ then replaces a game folder\'s); '
+            'preload = the records of the preload packages of its scenes and dialogs (json/preloadpackagerts, json/preloadpackagertd), the source of cook --schedule.',
       )
       ..addOption(
         'jesse',
@@ -121,6 +122,7 @@ class SliceCommand extends Command<int> {
       onlyTextures: argResults!['only'] == 'textures',
       onlyLogic: argResults!['only'] == 'logic',
       onlyShaders: argResults!['only'] == 'shaders',
+      onlyPreload: argResults!['only'] == 'preload',
       intoArchive: into == 'archive',
       addedScenes: [
         for (final n in ((argResults!['add-scenes'] as String?) ?? '').split(

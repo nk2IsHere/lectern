@@ -9,6 +9,7 @@ class SliceSeason {
     this.extraRoots = _none,
     this.previousGameSaves = _none,
     this.preloadPackages = false,
+    this.preloadPackageRecords = false,
     this.shaders = false,
     this.overlays = false,
   });
@@ -36,6 +37,12 @@ class SliceSeason {
   /// (what the exe preloads with them). S1 ships them too, but its slices
   /// predate this and following them would move every live S1 slice.
   final bool preloadPackages;
+
+  /// Whether the slice records the preload packages of the scenes and
+  /// dialogs it holds without walking the files they list, as the source
+  /// of the episode's schedule (`mcsm cook --schedule`). A season whose
+  /// walk follows them records them with the walk.
+  final bool preloadPackageRecords;
 
   /// Whether the slice carries the season's translated shaders (`shaders/`,
   /// areas/s2.md "The look"): S2 draws with its own SM5 shaders, S1 with our look's.
@@ -117,6 +124,7 @@ class SliceSeason {
   static const s1 = SliceSeason._(
     jesseMaleSets: _s1Jesse,
     choiceLogPrefix: 'generatedLog10',
+    preloadPackageRecords: true,
   );
 
   static const s2 = SliceSeason._(

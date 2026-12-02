@@ -71,6 +71,7 @@ SliceResult runSlice({
   bool onlyTextures = false,
   bool onlyLogic = false,
   bool onlyShaders = false,
+  bool onlyPreload = false,
   bool intoArchive = false,
 }) => SliceRun(
   installDir: installDir,
@@ -86,6 +87,7 @@ SliceResult runSlice({
   onlyTextures: onlyTextures,
   onlyLogic: onlyLogic,
   onlyShaders: onlyShaders,
+  onlyPreload: onlyPreload,
   intoArchive: intoArchive,
 ).run();
 
@@ -106,6 +108,7 @@ class SliceRun {
     this.onlyTextures = false,
     this.onlyLogic = false,
     this.onlyShaders = false,
+    this.onlyPreload = false,
     this.intoArchive = false,
   });
   final String installDir;
@@ -136,6 +139,10 @@ class SliceRun {
   /// materials (which choose the programs) and [_shaders], for a change of
   /// the effects alone; its `shaders/` replaces a slice's.
   final bool onlyShaders;
+
+  /// Only the preload packages' records (`--only=preload`), the walk and then
+  /// the records of [_records] that the schedule's cook reads.
+  final bool onlyPreload;
 
   /// Whether the slice is written into its archive ([runSlice]).
   final bool intoArchive;
@@ -250,6 +257,11 @@ class SliceRun {
         final old = Directory('$dir/shaders');
         if (old.existsSync()) old.deleteSync(recursive: true);
         _shaders();
+        final failed = assets.where((a) => a['status'] != 'converted').length;
+        return SliceResult(dir, assets.length - failed, failed, 0);
+      }
+      if (onlyPreload) {
+        _records(preloadOnly: true);
         final failed = assets.where((a) => a['status'] != 'converted').length;
         return SliceResult(dir, assets.length - failed, failed, 0);
       }

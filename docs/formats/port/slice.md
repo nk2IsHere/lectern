@@ -169,7 +169,7 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 
 ## Records and choice logs
 
-- `json/<ext>/` holds typed-JSON records ([pipeline](../../areas/pipeline.md)) of the closure's `scene`, `prop`, `chore`, `dlog`, `landb`, `wbox`, `ambience`, `amap`, `imap`, `style`, `particle` and `sprite` files, plus `soundeventbankmap`, `estore` and `epage`, and in S2 slices `preloadpackagerts`, `preloadpackagertd`, `dss`, `llm`, `bgh` and `overlay` (the overlays Lua names, [s2/overlays](../s2/overlays.md)).
+- `json/<ext>/` holds typed-JSON records ([pipeline](../../areas/pipeline.md)) of the closure's `scene`, `prop`, `chore`, `dlog`, `landb`, `wbox`, `ambience`, `amap`, `imap`, `style`, `particle` and `sprite` files, plus `soundeventbankmap`, `estore` and `epage` with the scenes' and dialogs' `preloadpackagerts` and `preloadpackagertd`, and in S2 slices `dss`, `llm`, `bgh` and `overlay` (the overlays Lua names, [s2/overlays](../s2/overlays.md)).
 - A record's symbols carry names where the archive entries, exe strings, Lua constants or flow candidates know one.
 - `materials/<file>.json` (S2) is `{source, materials}`; each material is `{key, material}`, plus `resource` (16 hex digits) and `resourceName` when it sits in a mesh's embedded material, `material` being the typed mirror that rebuilds the exact bytes ([materials](../s2/materials.md)).
 - `estores/<file>.json` (episode slices of a season whose choice-log names are known) is `{name, lastEventId, pageSize, events}`; each event is `{id, data: [{key, values}]}`, a key or a Symbol value is `{sym: <16 hex>, name?}`, an integer `{int: n}`, a float `{num: x}`.

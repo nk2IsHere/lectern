@@ -291,7 +291,7 @@ class Preloader {
   /// A scene's runtime preload package (`<scene>.preloadpackagerts`, which
   /// lists the chores and clips its open loads: the recap's has the
   /// beacon beams' idle, which starts when they show at 50.5 s), its
-  /// chores parsed ahead (their clips follow); S2 slices only have them.
+  /// chores parsed ahead (their clips follow).
   /// [added]: added next, or read far ahead with memory to spare: its
   /// chores' agents are its own ([choreFile]'s scene), their clips read
   /// too; else they wait for the open (held long, they cost paging).

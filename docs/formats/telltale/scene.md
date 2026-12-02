@@ -140,10 +140,25 @@ LocationInfo{String mAttachmentAgent[b]; Symbol mAttachmentNode;
 The agents `obj_lookAt<name>` and `obj_lookAt<name>Eyes` are created at run time by Lua `GenerateLookAtTargets` (ProceduralLookAt.lua), attached to each character with `Eye Look-At Properties` (callback 0x6df620); chores move them.
 The look-at itself is in [chore mixing](chore-mixing.md) "Procedural_LookAt".
 
-## Preload package (`.scene.preloadpackagerts`) [LOCAL]
+## Preload packages (`.scene.preloadpackagerts`, `.dlog.preloadpackagertd`) [LOCAL]
 
 - `<scene>.scene.preloadpackagerts` is MSV5 `PreloadPackage::RuntimeDataScene`, laid out as `u32 block, u32 n, n × (u64 name crc, u64 type crc)`.
 - It is the engine's own asset list for the scene; the treehouse's has 634 entries.
+- S1 also ships `<dlog>.dlog.preloadpackagertd` (`PreloadPackage::RuntimeDataDialog`), with the classes and members of S2's
+  ([s2/data-files](../s2/data-files.md) "Preload packages") but without `mRenderQualities`. S1 has no `_lowend` copies.
+  The install holds 468 scene and 162 dialog packages, 207 and 118 of them winners.
+- The winning scene packages list 103,068 keys: meshes 42,256, textures 23,366, property sets 18,483, chores 7,635, clips
+  7,010, skeletons 1,420. A character's part meshes are listed one by one (`skM1_axel_armLeft.d3dmesh`) beside its
+  property set (`skM1_axel.prop`), which the slicer turns into the character's rig.
+- The dialog packages hold 3,378 resource vectors, 19,279 start-node offsets and 727,567 resources (clips 333,491,
+  chores 206,561, meshes 46,900, sounds 30,019, textures 15,892). A mesh's or texture's earliest time is 14.2 s into its
+  run at the median and 114.1 s at p90. No resource lists additional scenes.
+- A latest time of 10,000 s marks a resource needed until the dialog ends, in both seasons: 438,027 of S1's dialog
+  resources and 68,732 of Ep201's.
+- S1's Lua preloads through them as S2's does. Preload.lua's `Preload_Scene` and `Preload_Dialog` call `ScenePreload`
+  and `DlgPreload`. Game.lua's `OnStartNode` preloads a start node's `Game - Load Script On End` scene with the rest of
+  the dialog as its budget (`Game_PreloadScene`). A scene's open preloads its dialog node blocking. Menu_Main.lua
+  preloads the key art, the diorama and the menu's music scene. [LOCAL S1 script views]
 
 ## Other reference-bearing files [LOCAL byte-exact round trip]
 
