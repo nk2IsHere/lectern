@@ -10,6 +10,7 @@ import '../lua/objects.dart' show symbolOfLua;
 import '../sim/frame.dart' show isHosted3d, sceneDrawOrder;
 import '../util/math3d.dart';
 import 'runtime_particles.dart';
+import 'sliced_mesh_stem.dart';
 
 part 'runtime_frame_rows.dart';
 
@@ -653,7 +654,7 @@ class RuntimeFrameSource
       if (!memo.read ||
           !identical(list, memo.listKey) ||
           !identical(one, memo.oneKey)) {
-        final made = meshStems(keys, a);
+        final made = meshStems(keys, a, _slice.root);
         // The last list again while it names the same meshes: the builder
         // keeps its boxes, rig shapes and palettes by the list (perf).
         final had = memo.meshes;
@@ -711,8 +712,8 @@ class RuntimeFrameSource
 
   /// The meshes agent [a] draws with [keys]: [_meshes], else its manifest
   /// entry's.
-  static List<String> meshStems(KeyValue keys, SliceAgent a) =>
-      _meshes(keys) ??
+  static List<String> meshStems(KeyValue keys, SliceAgent a, String root) =>
+      _meshes(keys, root) ??
       <String>[
         for (final m in (a.json['meshes'] as List?) ?? const [])
           if (m is Map && m['mesh'] is String) _stem(m['mesh'] as String),
@@ -725,10 +726,10 @@ class RuntimeFrameSource
   /// armour sets both (the armour as its mesh, a side piece as its list),
   /// and the exe draws both. [ORACLE2 ep201 Order Hall Treasure Room
   /// Night, the armour station: formats/s2/frame.md "Which batches draw"]
-  static List<String>? _meshes(KeyValue keys) {
+  static List<String>? _meshes(KeyValue keys, String root) {
     String? file(Object? v) => switch (v) {
-      {'file': final String f} => _stem(f),
-      final String f when f.contains('.') => _stem(f),
+      {'file': final String f} => slicedMeshStem(root, _stem(f)),
+      final String f when f.contains('.') => slicedMeshStem(root, _stem(f)),
       _ => null,
     };
     final list = keys('D3D Mesh List'), one = keys('D3D Mesh');

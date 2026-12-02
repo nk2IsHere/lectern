@@ -114,8 +114,27 @@ final class PlayAssets {
       final f = File('$r/$rel');
       if (f.existsSync()) return f;
     }
+    // The game's names ignore case (S1's alternate QTE key meshes
+    // `ui_action_promptKeyboardq`), which a volume that keeps case does
+    // not.
+    final cut = rel.lastIndexOf('/');
+    final name = rel.substring(cut + 1).toLowerCase();
+    for (final r in roots) {
+      final dir = '$r/${rel.substring(0, cut)}';
+      final byLower = _listed[dir] ??= {
+        for (final e
+            in Directory(dir).existsSync()
+                ? Directory(dir).listSync()
+                : const <FileSystemEntity>[])
+          e.path.substring(e.path.lastIndexOf('/') + 1).toLowerCase(): e.path,
+      };
+      if (byLower[name] case final p?) return File(p);
+    }
     return null;
   }
+
+  /// Each folder's files by their names in lower case, listed once.
+  static final _listed = <String, Map<String, String>>{};
 
   Future<void> _readImage(String stem) async {
     final f = _find('textures/$stem.png');
