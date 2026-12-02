@@ -45,8 +45,9 @@ String unitOf(String path) {
 /// the season's folder (`<season>/`), an episode's own units and its other
 /// versions into the episode's (`<name>/`), each with its `metadata.yml`,
 /// and every episode's `metadata.yml` takes the steps its slice's
-/// `RESLICE_COMMAND.txt` recorded as its `provenance:`. Files are linked
-/// from the slices (APFS clones on macOS).
+/// `RESLICE_COMMAND.txt` recorded as its `provenance:` and the `format` its
+/// slice's manifest records (0 without one), the season the lowest of its
+/// episodes'. Files are linked from the slices (APFS clones on macOS).
 /// Returns per season the bytes in the season folder and in the episodes'.
 Future<Map<String, (int, int)>> buildGameFolder(
   String game,
@@ -107,6 +108,7 @@ Future<Map<String, (int, int)>> buildGameFolder(
 
     var seasonBytes = 0, ownBytes = 0;
     final placed = <String>{};
+    final formats = <int>[];
     for (final e in eps) {
       final own = '$game/${e.name}';
       Directory(own).createSync(recursive: true);
@@ -137,18 +139,23 @@ Future<Map<String, (int, int)>> buildGameFolder(
         ..writeAsStringSync(manifest.text);
       File('$own/$assetsFile').writeAsStringSync(manifest.assets);
       writeSliceReport(own, manifest.report);
+      final format = manifest.format ?? 0;
+      formats.add(format);
       File('$own/${SliceOverlays.metadataFile}').writeAsStringSync(
         metadataText(
           '${e.name}: an episode of $season.',
           dependencies: [season],
           provenance: provenance[e.name] ?? stepsOfResliceRecord(e.dir),
+          format: format,
         ),
       );
     }
     Directory(root).createSync(recursive: true);
+    // The season's files are its episodes'. It holds the lowest format.
     File('$root/${SliceOverlays.metadataFile}').writeAsStringSync(
       metadataText(
         "$season: the season's files, each once; its episodes sit on it.",
+        format: formats.reduce((a, b) => a < b ? a : b),
       ),
     );
     // Each episode's cooked records, from the season as placed.

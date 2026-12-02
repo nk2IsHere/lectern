@@ -53,13 +53,16 @@ List<MadeStep> stepsOfResliceRecord(String slice) {
 }
 
 /// The text of a `metadata.yml`: what the overlay is ([about], a comment),
-/// what it depends on ([dependencies], nearest first) and how it was made
-/// ([provenance]).
+/// what it depends on ([dependencies], nearest first), the [format] of its
+/// files, the format an unfinished migration takes it to ([migrating]) and
+/// how it was made ([provenance]).
 String metadataText(
   String about, {
   List<String> dependencies = const [],
   List<MadeStep> provenance = const [],
   String? hold,
+  int? format,
+  int? migrating,
 }) {
   final b = StringBuffer('# $about\n');
   if (hold != null) {
@@ -71,6 +74,22 @@ String metadataText(
     b
       ..writeln('# What it sits on, nearest first.')
       ..writeln('dependencies: [${dependencies.join(', ')}]');
+  }
+  if (format != null) {
+    b
+      ..writeln(
+        "# The format of its files: the game folder's format version of the "
+        'tools that made it (written by the tools).',
+      )
+      ..writeln('format: $format');
+  }
+  if (migrating != null) {
+    b
+      ..writeln(
+        '# A migration to this format did not finish (mcsm game update runs '
+        'it again).',
+      )
+      ..writeln('migrating: $migrating');
   }
   if (provenance.isNotEmpty) {
     b
@@ -91,15 +110,15 @@ String metadataText(
 }
 
 /// The slice [slice]'s manifest as its episode in the game folder holds it
-/// (text), and what it leaves for the episode's slice report: its record
-/// files folded in (manifestRecords), the files of [paths] it doesn't
-/// record added as one asset (`kind: added`), and trimmed ([trimManifest]).
+/// (text), the format that the slicer recorded in it (null for none, such as
+/// a copy of an episode) and what it leaves for the episode's slice report:
+/// its record files folded in (manifestRecords), the files of [paths] it
+/// doesn't record added as one asset (`kind: added`), and trimmed
+/// ([trimManifest]).
 /// A graft or a refresh writes files the slicer's record lacks; the game
 /// folder lists an episode's files from that record.
-({String text, String assets, Map<String, Object?> report}) episodeManifest(
-  String slice,
-  Iterable<String> paths,
-) {
+({String text, String assets, Map<String, Object?> report, int? format})
+episodeManifest(String slice, Iterable<String> paths) {
   final m = foldManifestRecords(
     jsonDecode(overlayGameFile(slice, 'manifest.json')!.readAsString())
         as Map<String, Object?>,
@@ -130,6 +149,10 @@ String metadataText(
     text: const JsonEncoder.withIndent(' ').convert(t.manifest),
     assets: assetsJson(entries),
     report: t.report,
+    format: switch (m['format']) {
+      final int f => f,
+      _ => null,
+    },
   );
 }
 

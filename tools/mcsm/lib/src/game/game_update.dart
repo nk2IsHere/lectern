@@ -301,6 +301,8 @@ void recordStep(String episode, MadeStep step) {
       dependencies: SliceOverlays.dependenciesOf(meta),
       provenance: [...provenanceOf(meta), step],
       hold: meta['hold'] as String?,
+      format: overlayFormat(meta),
+      migrating: migratingTo(meta),
     ),
   );
 }
