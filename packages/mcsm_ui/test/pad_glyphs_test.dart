@@ -8,9 +8,6 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 
 import 'shots.dart';
 
-Finder _text(String t) =>
-    find.byWidgetPredicate((w) => w is UiText && w.text == t);
-
 /// The textures of the glyphs drawn now, in their order on screen.
 List<String> _glyphs(WidgetTester tester) => [
   for (final e in find.byType(UiGlyph).evaluate())
