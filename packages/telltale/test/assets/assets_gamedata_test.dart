@@ -10,8 +10,16 @@ void main() {
   final dir = gameDir('s1');
   final reg = MetaTypeRegistry.s1;
   late GameVfs vfs;
-  setUpAll(() => vfs = GameVfs.mount(GameInstall.open(dir!)));
-  tearDownAll(() => vfs.close());
+  setUpAll(() {
+    // Without an install the tests skip and this does nothing.
+    if (dir == null) return;
+    vfs = GameVfs.mount(GameInstall.open(dir));
+  });
+  tearDownAll(() {
+    // Without an install the tests skip and this does nothing.
+    if (dir == null) return;
+    vfs.close();
+  });
   MetaFile load(String n) => MetaFile.parse(vfs.resolve(n)!.open(), reg);
 
   test('Jesse skeleton and head mesh decode sensibly', () {

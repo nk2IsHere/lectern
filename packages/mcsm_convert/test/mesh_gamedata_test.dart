@@ -14,10 +14,16 @@ void main() {
   late GameVfs vfs;
   late Directory out;
   setUpAll(() {
-    vfs = GameVfs.mount(GameInstall.open(dir!));
+    // Without an install the tests skip and this does nothing.
+    if (dir == null) return;
+    vfs = GameVfs.mount(GameInstall.open(dir));
     out = Directory.systemTemp.createTempSync('glb');
   });
-  tearDownAll(() => vfs.close());
+  tearDownAll(() {
+    // Without an install the tests skip and this does nothing.
+    if (dir == null) return;
+    vfs.close();
+  });
   MetaFile load(String n) => MetaFile.parse(vfs.resolve(n)!.open(), reg);
 
   test('Jesse (skinned) and the treehouse (static) convert to valid glb', () {

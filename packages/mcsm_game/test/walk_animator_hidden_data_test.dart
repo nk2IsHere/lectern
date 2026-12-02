@@ -24,30 +24,36 @@ bool _plays(GameSession g, String chore) => g.runtime.engine.playing.any(
 /// idle keys the mobs-falling emitter (a mob-death poof each time its Play
 /// turns on) [ORACLE ep105 New World].
 void main() {
-  test('a hidden agent plays no WalkAnimator idle until shown', () {
-    final log = <String>[];
-    final g = GameSession(_slice, timeSeed: fixedTimeSeed, log: log.add)
-      ..bootDebugEntry('Minecraft105', 'NewWorld', 'LogicSet( kAct, 3 );')
-      ..controls.focused = true;
-    for (var i = 0; i < 150; i++) {
-      g.tick(1 / 30);
-    }
-    expect(g.currentScript, 'NewWorld.lua');
-    final mobs = g.scenes.findAgent('group_mobs')!;
-    expect(mobs.hidden, isTrue);
-    expect(_plays(g, 'adv_newWorld_mobsFall.chore'), isFalse);
+  test(
+    'a hidden agent plays no WalkAnimator idle until shown',
+    () {
+      final log = <String>[];
+      final g = GameSession(_slice, timeSeed: fixedTimeSeed, log: log.add)
+        ..bootDebugEntry('Minecraft105', 'NewWorld', 'LogicSet( kAct, 3 );')
+        ..controls.focused = true;
+      for (var i = 0; i < 150; i++) {
+        g.tick(1 / 30);
+      }
+      expect(g.currentScript, 'NewWorld.lua');
+      final mobs = g.scenes.findAgent('group_mobs')!;
+      expect(mobs.hidden, isTrue);
+      expect(_plays(g, 'adv_newWorld_mobsFall.chore'), isFalse);
 
-    g.lua.sm.doString('AgentHide(AgentFind("group_mobs"), false)');
-    for (var i = 0; i < 5; i++) {
-      g.tick(1 / 30);
-    }
-    expect(mobs.hidden, isFalse);
-    expect(_plays(g, 'adv_newWorld_mobsFall.chore'), isTrue);
+      g.lua.sm.doString('AgentHide(AgentFind("group_mobs"), false)');
+      for (var i = 0; i < 5; i++) {
+        g.tick(1 / 30);
+      }
+      expect(mobs.hidden, isFalse);
+      expect(_plays(g, 'adv_newWorld_mobsFall.chore'), isTrue);
 
-    g.lua.sm.doString('AgentHide(AgentFind("group_mobs"), true)');
-    for (var i = 0; i < 5; i++) {
-      g.tick(1 / 30);
-    }
-    expect(_plays(g, 'adv_newWorld_mobsFall.chore'), isFalse);
-  });
+      g.lua.sm.doString('AgentHide(AgentFind("group_mobs"), true)');
+      for (var i = 0; i < 5; i++) {
+        g.tick(1 / 30);
+      }
+      expect(_plays(g, 'adv_newWorld_mobsFall.chore'), isFalse);
+    },
+    skip: overlayGameFile(_slice, 'manifest.json') == null
+        ? 'no Ep105 slice at $_slice'
+        : false,
+  );
 }

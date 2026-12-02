@@ -14,8 +14,16 @@ void main() {
   final dir = gameDir('s2');
   final reg = MetaTypeRegistry.s2;
   late GameVfs vfs;
-  setUpAll(() => vfs = GameVfs.mount(GameInstall.open(dir!)));
-  tearDownAll(() => vfs.close());
+  setUpAll(() {
+    // Without an install the tests skip and this does nothing.
+    if (dir == null) return;
+    vfs = GameVfs.mount(GameInstall.open(dir));
+  });
+  tearDownAll(() {
+    // Without an install the tests skip and this does nothing.
+    if (dir == null) return;
+    vfs.close();
+  });
 
   for (final (ext, every) in [
     ('prop', 5),

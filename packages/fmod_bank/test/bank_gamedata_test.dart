@@ -10,8 +10,13 @@ import 'support/gamedata.dart';
 void main() {
   final dir = gameDir('s1');
   late GameVfs vfs;
-  setUpAll(() => vfs = GameVfs.mount(GameInstall.open(dir!)));
-  tearDownAll(() => vfs.close());
+  // Without an install the tests skip and these do nothing.
+  setUpAll(() {
+    if (dir != null) vfs = GameVfs.mount(GameInstall.open(dir));
+  });
+  tearDownAll(() {
+    if (dir != null) vfs.close();
+  });
   FevBank bank(String name) {
     final e = vfs.resolve(name)!;
     return FevBank.parse(e.open().read(0, e.entry.size));

@@ -102,44 +102,52 @@ void main() {
     expect(q(s, 'SaveLoad_GetSlotValue("Episodes Skipped")'), '');
   }, skip: hasLogs ? false : 'the Ep102 slice has no estores/ (reslice)');
 
-  test('Ep101 play logs into the slot, saved with the store', () {
-    final dir = Directory.systemTemp.createTempSync('mcsm_store');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    final a = GameSession(
-      _ep101,
-      timeSeed: fixedTimeSeed,
-      store: UserStore(dir.path),
-    );
-    expect(a.bootEpisode('Minecraft101'), isNull);
-    a.controls.focused = true;
-    while (a.runtime.time < 5) {
-      a.tick(1 / 30);
-    }
-    // The prologue's checkpoint saved the slot's log (OnSave: "Save
-    // Serial", EventLog_Save).
-    final f = File('${dir.path}/estores/_saveslot1_id.estore.json');
-    expect(f.existsSync(), isTrue);
-    final saved = EventStore.fromJson(jsonDecode(f.readAsStringSync()) as Map);
-    final keys = [for (final e in saved.events) e.data.first.$1];
-    expect(keys.first, symbolOfLua('Begin Episode'));
-    expect(
-      saved.events.first.data.first.$2.single.value,
-      symbolOfLua('Minecraft101'),
-    );
-    expect(keys, contains(edn));
-    expect(keys, contains(symbolOfLua('Save Serial')));
-    // TheEnd's first nodes, as generatedLog101A/B log them.
-    final first = [
-      for (final e in saved.events)
-        if (e.valuesOf(edn) case final v?) v.single.value as int,
-    ].take(3);
-    expect(first, [
-      for (final h in [
-        '74d47db52dd9d10b',
-        '29d825585e7e3c46',
-        '9c366bd4300a97d6',
-      ])
-        crc(h),
-    ]);
-  });
+  test(
+    'Ep101 play logs into the slot, saved with the store',
+    () {
+      final dir = Directory.systemTemp.createTempSync('mcsm_store');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final a = GameSession(
+        _ep101,
+        timeSeed: fixedTimeSeed,
+        store: UserStore(dir.path),
+      );
+      expect(a.bootEpisode('Minecraft101'), isNull);
+      a.controls.focused = true;
+      while (a.runtime.time < 5) {
+        a.tick(1 / 30);
+      }
+      // The prologue's checkpoint saved the slot's log (OnSave: "Save
+      // Serial", EventLog_Save).
+      final f = File('${dir.path}/estores/_saveslot1_id.estore.json');
+      expect(f.existsSync(), isTrue);
+      final saved = EventStore.fromJson(
+        jsonDecode(f.readAsStringSync()) as Map,
+      );
+      final keys = [for (final e in saved.events) e.data.first.$1];
+      expect(keys.first, symbolOfLua('Begin Episode'));
+      expect(
+        saved.events.first.data.first.$2.single.value,
+        symbolOfLua('Minecraft101'),
+      );
+      expect(keys, contains(edn));
+      expect(keys, contains(symbolOfLua('Save Serial')));
+      // TheEnd's first nodes, as generatedLog101A/B log them.
+      final first = [
+        for (final e in saved.events)
+          if (e.valuesOf(edn) case final v?) v.single.value as int,
+      ].take(3);
+      expect(first, [
+        for (final h in [
+          '74d47db52dd9d10b',
+          '29d825585e7e3c46',
+          '9c366bd4300a97d6',
+        ])
+          crc(h),
+      ]);
+    },
+    skip: overlayGameFile(_ep101, 'manifest.json') == null
+        ? 'no Ep101 slice at $_ep101'
+        : false,
+  );
 }

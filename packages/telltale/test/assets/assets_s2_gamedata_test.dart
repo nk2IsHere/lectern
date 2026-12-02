@@ -14,7 +14,9 @@ void main() {
   final reg = MetaTypeRegistry.s2;
   late GameVfs all, ep201;
   setUpAll(() {
-    final inst = GameInstall.open(dir!);
+    // Without an install the tests skip and this does nothing.
+    if (dir == null) return;
+    final inst = GameInstall.open(dir);
     all = GameVfs.mount(inst);
     // Ep201's own copies win in its scenes (later episodes re-bake meshes).
     ep201 = GameVfs.mount(
@@ -28,6 +30,8 @@ void main() {
     );
   });
   tearDownAll(() {
+    // Without an install the tests skip and this does nothing.
+    if (dir == null) return;
     all.close();
     ep201.close();
   });

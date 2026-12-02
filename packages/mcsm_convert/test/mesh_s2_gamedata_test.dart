@@ -15,10 +15,16 @@ void main() {
   late GameVfs vfs;
   late SymbolNames names;
   setUpAll(() {
-    vfs = GameVfs.mount(GameInstall.open(dir!));
+    // Without an install the tests skip and this does nothing.
+    if (dir == null) return;
+    vfs = GameVfs.mount(GameInstall.open(dir));
     names = MapSymbolNames(vfs.allCopies().map((c) => c.first.name));
   });
-  tearDownAll(() => vfs.close());
+  tearDownAll(() {
+    // Without an install the tests skip and this does nothing.
+    if (dir == null) return;
+    vfs.close();
+  });
   MetaFile load(String n) => MetaFile.parse(vfs.resolve(n)!.open(), reg);
 
   test('a Jesse 201 rig converts with one skin over the skeleton', () {

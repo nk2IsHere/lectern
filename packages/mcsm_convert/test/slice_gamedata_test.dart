@@ -37,10 +37,16 @@ void main() {
   late GameVfs vfs;
   late SliceGraph g;
   setUpAll(() {
-    vfs = GameVfs.mount(GameInstall.open(dir!));
+    // Without an install the tests skip and this does nothing.
+    if (dir == null) return;
+    vfs = GameVfs.mount(GameInstall.open(dir));
     g = SliceWalk(_VfsInput(vfs)).walk('adv_forestTreehouse.scene');
   });
-  tearDownAll(() => vfs.close());
+  tearDownAll(() {
+    // Without an install the tests skip and this does nothing.
+    if (dir == null) return;
+    vfs.close();
+  });
 
   Set<(String, String)> pairs() => {
     for (final b in g.animations)
