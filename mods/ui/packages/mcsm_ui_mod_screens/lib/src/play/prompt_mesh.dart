@@ -316,11 +316,6 @@ UiMeshPart _blocks(
     final x0 = cells[c * 4], y0 = cells[c * 4 + 1];
     final x1 = cells[c * 4 + 2], y1 = cells[c * 4 + 3];
     final (i, j) = (key(x0), key(y0));
-    // Counter-clockwise seen from +z, the UI camera's side.
-    quad(
-      [x0, y0, zt, x1, y0, zt, x1, y1, zt, x0, y1, zt],
-      [u(x0), v(y0), u(x1), v(y0), u(x1), v(y1), u(x0), v(y1)],
-    );
     final d = (zt - zb) * k;
     if (!on.contains((i, j - 1))) {
       quad(
@@ -346,6 +341,17 @@ UiMeshPart _blocks(
         [v(y1), d, v(y0), d, v(y0), 0, v(y1), 0],
       );
     }
+  }
+  // Every top comes after every side. A turned prompt draws the faces in
+  // this order, and no side then covers a top. The faces wind
+  // counter-clockwise seen from +z, the UI camera's side.
+  for (var c = 0; c < n; c++) {
+    final x0 = cells[c * 4], y0 = cells[c * 4 + 1];
+    final x1 = cells[c * 4 + 2], y1 = cells[c * 4 + 3];
+    quad(
+      [x0, y0, zt, x1, y0, zt, x1, y1, zt, x0, y1, zt],
+      [u(x0), v(y0), u(x1), v(y0), u(x1), v(y1), u(x0), v(y1)],
+    );
   }
   final solid = Float32List.fromList(pos);
   final faces = Uint16List.fromList(idx);
