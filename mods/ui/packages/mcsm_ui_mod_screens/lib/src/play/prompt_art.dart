@@ -455,9 +455,9 @@ final class PromptArt {
       }
     }
     promptRecolour(p, colour, _ringGreen);
-    // The game's A is about as high as half the ring's width, and the
-    // shapes' cells are thinner than its strokes.
-    final half = (r * 0.56).round();
+    // The game's A is 28 texels high in a ring of 51 [LOCAL S2
+    // ui_pressAndHold_actionPrompt].
+    final half = (r * 0.55).round();
     promptStamp(p, promptPadRows(code, style), (
       cx.round() - half,
       cy.round() - half,

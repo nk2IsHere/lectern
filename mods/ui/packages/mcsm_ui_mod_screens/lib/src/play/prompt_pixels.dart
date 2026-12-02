@@ -187,8 +187,8 @@ void promptPut(PromptPixels p, int x, int y, int argb) {
   return x1 < 0 ? null : (x0, y0, x1, y1);
 }
 
-/// Draws the '#' cells of [rows] in [p] into the box x0, y0, x1, y1 (the
-/// largest whole cells that fit, centred) in [argb]. Returns the drawn
+/// Draws the '#' cells of [rows] in [p] in [argb], as large as the box x0,
+/// y0, x1, y1 allows with the shape kept, centred. Returns the drawn
 /// texels.
 PromptMask promptStamp(
   PromptPixels p,
@@ -196,7 +196,7 @@ PromptMask promptStamp(
   (int, int, int, int) box,
   int argb,
 ) {
-  final m = promptCells(p.w, p.h, rows, box);
+  final m = promptCells(p.w, p.h, rows, box, whole: false);
   for (var i = 0; i < m.on.length; i++) {
     if (m.on[i] != 0) promptPut(p, i % p.w, i ~/ p.w, argb);
   }
@@ -204,30 +204,29 @@ PromptMask promptStamp(
 }
 
 /// The texels of the '#' cells of [rows] in the box x0, y0, x1, y1 of a
-/// [w] by [h] picture, in the largest whole cells that fit, centred.
+/// [w] by [h] picture, centred. The cells are the largest [whole] ones that
+/// fit, or else as large as the box allows, some a texel wider than others.
 PromptMask promptCells(
   int w,
   int h,
   List<String> rows,
-  (int, int, int, int) box,
-) {
+  (int, int, int, int) box, {
+  bool whole = true,
+}) {
   final (x0, y0, x1, y1) = box;
   final cols = rows.fold(0, (n, r) => r.length > n ? r.length : n);
-  final cell = math.max(
-    1,
-    math.min((x1 - x0 + 1) ~/ cols, (y1 - y0 + 1) ~/ rows.length),
-  );
-  final ox = (x0 + x1 + 1 - cols * cell) ~/ 2;
-  final oy = (y0 + y1 + 1 - rows.length * cell) ~/ 2;
+  final n = rows.length;
+  final bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+  var cell = math.min(bw / cols, bh / n);
+  if (whole) cell = math.max(1, cell.floor()).toDouble();
+  final gw = (cols * cell).round(), gh = (n * cell).round();
+  final ox = x0 + (bw - gw) ~/ 2, oy = y0 + (bh - gh) ~/ 2;
   final m = PromptMask(w, h);
-  for (var j = 0; j < rows.length; j++) {
-    for (var i = 0; i < rows[j].length; i++) {
-      if (rows[j][i] != '#') continue;
-      for (var b = 0; b < cell; b++) {
-        for (var a = 0; a < cell; a++) {
-          m.set(ox + i * cell + a, oy + j * cell + b);
-        }
-      }
+  for (var y = 0; y < gh; y++) {
+    final row = rows[y * n ~/ gh];
+    for (var x = 0; x < gw; x++) {
+      final i = x * cols ~/ gw;
+      if (i < row.length && row[i] == '#') m.set(ox + x, oy + y);
     }
   }
   return m;
