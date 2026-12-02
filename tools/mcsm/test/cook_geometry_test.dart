@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:mcsm_paths/mcsm_paths.dart' show GameFile;
 import 'package:mcsm_tool/src/cook/cook_geometry.dart';
 import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:test/test.dart';
@@ -57,8 +58,8 @@ void main() {
     final skipped = <String>[];
     final r = cookGeometry(
       {
-        'a': (path: '${dir.path}/a.glb', mesh: null, name: 'a'),
-        'b': (path: '${dir.path}/b.glb', mesh: null, name: 'b'),
+        'a': (file: GameFile.file('${dir.path}/a.glb'), mesh: null, name: 'a'),
+        'b': (file: GameFile.file('${dir.path}/b.glb'), mesh: null, name: 'b'),
       },
       dir.path,
       skipped,
@@ -90,7 +91,7 @@ void main() {
       '${dir.path}/a.glb',
     ).writeAsBytesSync(_mesh([0, 0, 1, 1, 0, 1, 0, 1, 1]));
     final r = cookGeometry(
-      {'a': (path: '${dir.path}/a.glb', mesh: null, name: 'a')},
+      {'a': (file: GameFile.file('${dir.path}/a.glb'), mesh: null, name: 'a')},
       dir.path,
       [],
       fscene: true,

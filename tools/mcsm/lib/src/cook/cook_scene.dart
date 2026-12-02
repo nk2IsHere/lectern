@@ -28,11 +28,11 @@ Set<String> sceneMeshStems(Map<String, Object?> fscene) {
   return out;
 }
 
-/// The texture stems [glbPath]'s glTF images name (`../textures/<stem>.…`),
+/// The texture stems [glb]'s glTF images name (`../textures/<stem>.…`),
 /// and with [materials] those its materials' `extras.textures` name (S1's
 /// lightmap, emissive, normal, environment and detail maps).
-Set<String> meshTextureStems(String glbPath, {bool materials = false}) {
-  final j = readGlb(File(glbPath).readAsBytesSync()).json;
+Set<String> meshTextureStems(GameFile glb, {bool materials = false}) {
+  final j = readGlb(glb.bytes()).json;
   String stem(String uri) => uri.split('/').last.split('.').first;
   return {
     for (final img in (j['images'] as List?) ?? const [])
@@ -51,7 +51,7 @@ Set<String> meshTextureStems(String glbPath, {bool materials = false}) {
 /// scene that have one (manifest.json's agents, `outputs.rig`).
 Map<String, String> _rigsByMesh(String slice, String sceneFile) {
   final m =
-      jsonDecode(File('$slice/manifest.json').readAsStringSync())
+      jsonDecode(_file(slice, 'manifest.json').readAsString())
           as Map<String, Object?>;
   String stem(String s) => s.toLowerCase().replaceAll(RegExp(r'\.scene$'), '');
   final scene = stem(sceneFile.substring(0, sceneFile.length - 7));
@@ -77,21 +77,26 @@ Map<String, String> _rigsByMesh(String slice, String sceneFile) {
 /// The file that holds [slice]'s asset list: an episode of the game folder
 /// has its [assetsFile], a fresh slice (a remake's) only its manifest.
 String _assetList(String slice) =>
-    File('$slice/$assetsFile').existsSync() ? assetsFile : 'manifest.json';
+    overlayGameFile(slice, assetsFile) != null ? assetsFile : 'manifest.json';
 
-String _hash(String path) =>
-    sha1.convert(File(path).readAsBytesSync()).toString();
+String _hash(GameFile f) => sha1.convert(f.bytes()).toString();
+
+/// The file [rel] of the overlay [slice] itself, which must hold it.
+GameFile _file(String slice, String rel) =>
+    overlayGameFile(slice, rel) ??
+    (throw FileSystemException('the slice has no such file', '$slice/$rel'));
 
 /// Whether `<out>/cooked.json` was cooked from exactly the inputs it lists
-/// as they are now.
+/// as they are now. [out] may be a folder of a packed overlay's cooked
+/// archive.
 bool cookFresh(String slice, String out) {
-  final f = File('$out/cooked.json');
-  if (!f.existsSync()) return false;
-  final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+  final f = diskGameFile('$out/cooked.json');
+  if (f == null) return false;
+  final j = jsonDecode(f.readAsString()) as Map<String, Object?>;
   if (j['version'] != cookVersion) return false;
   for (final MapEntry(:key, :value) in (j['inputs']! as Map).entries) {
-    final p = sliceFile(slice, key);
-    if (!File(p).existsSync() || _hash(p) != value) return false;
+    final input = sliceGameFile(slice, key);
+    if (input == null || _hash(input) != value) return false;
   }
   return true;
 }
@@ -108,15 +113,14 @@ bool cookFresh(String slice, String out) {
   bool fsceneFrame = false,
   bool storedTexels = false,
 }) {
-  final fscene =
-      jsonDecode(File('$slice/scenes/$sceneFile').readAsStringSync())
-          as Map<String, Object?>;
+  final file = _file(slice, 'scenes/$sceneFile');
+  final fscene = jsonDecode(file.readAsString()) as Map<String, Object?>;
   return _cookMeshes(
     slice,
     sceneFile,
     sceneMeshStems(fscene),
     out,
-    {'scenes/$sceneFile': _hash('$slice/scenes/$sceneFile')},
+    {'scenes/$sceneFile': _hash(file)},
     rigOf: _rigsByMesh(slice, sceneFile),
     fsceneFrame: fsceneFrame,
     storedTexels: storedTexels,
@@ -136,7 +140,7 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
   final listed = <String>{
     for (final s in scenes)
       ...sceneMeshStems(
-        jsonDecode(File('$slice/scenes/$s').readAsStringSync())
+        jsonDecode(_file(slice, 'scenes/$s').readAsString())
             as Map<String, Object?>,
       ),
   };
@@ -164,8 +168,8 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
   runtimeMeshStems(slice, scenes),
   out,
   {
-    _assetList(slice): _hash('$slice/${_assetList(slice)}'),
-    for (final s in scenes) 'scenes/$s': _hash('$slice/scenes/$s'),
+    _assetList(slice): _hash(_file(slice, _assetList(slice))),
+    for (final s in scenes) 'scenes/$s': _hash(_file(slice, 'scenes/$s')),
   },
   fsceneFrame: fsceneFrame,
   storedTexels: storedTexels,
@@ -189,12 +193,12 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
   for (final f in Directory(out).listSync().whereType<File>()) {
     if (f.uri.pathSegments.last.startsWith('pool_')) f.deleteSync();
   }
+  final agents = overlayGameFile(slice, 'cooked/agents.json');
   final inputs = <String, String>{
     ...sources,
-    'manifest.json': _hash('$slice/manifest.json'),
+    'manifest.json': _hash(_file(slice, 'manifest.json')),
     // The agents (their rigs) cooked beside it in a game folder episode.
-    if (File('$slice/cooked/agents.json').existsSync())
-      'cooked/agents.json': _hash('$slice/cooked/agents.json'),
+    if (agents != null) 'cooked/agents.json': _hash(agents),
   };
   final meshes = <String, MeshSource>{};
   final textures = <String>{};
@@ -203,10 +207,10 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
   for (final stem in stems) {
     final rig = rigOf[stem];
     final rel = rig ?? 'meshes/$stem.glb';
-    final p = sliceFile(slice, rel);
-    if (!File(p).existsSync()) continue;
+    final p = sliceGameFile(slice, rel);
+    if (p == null) continue;
     meshes[stem] = (
-      path: p,
+      file: p,
       mesh: rig == null ? null : '$stem.d3dmesh',
       name: rel.startsWith('meshes/')
           ? stem
@@ -236,7 +240,9 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
   texels?.deleteSync(recursive: true);
   for (final a in arrays) {
     for (final s in a.layers) {
-      inputs['textures/$s.ktx2'] = _hash(sliceFile(slice, 'textures/$s.ktx2'));
+      inputs['textures/$s.ktx2'] = _hash(
+        sliceGameFile(slice, 'textures/$s.ktx2')!,
+      );
     }
   }
   final scene = CookedScene(
@@ -250,25 +256,31 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
   return (scene: scene, skipped: skipped);
 }
 
-/// Null when each of [stems] that [slice] has is in its own `textures/`;
-/// else a temporary folder linking `textures/<stem>.ktx2` to where the
-/// game folder has it (sliceFile): an episode's overlay keeps its shared
-/// textures in its base, which the arrays' cook would not find.
+/// Null when each of [stems] that [slice] has is a file in its own
+/// `textures/`; else a temporary folder with `textures/<stem>.ktx2` linked
+/// to where the game folder has it, or written from its archive: an
+/// episode's overlay keeps its shared textures in its base, which the
+/// arrays' cook would not find.
 Directory? _resolvedTextures(String slice, Iterable<String> stems) {
   final found = {
-    for (final stem in stems) stem: sliceFile(slice, 'textures/$stem.ktx2'),
+    for (final stem in stems) stem: sliceGameFile(slice, 'textures/$stem.ktx2'),
   };
   final own = '${Directory(slice).absolute.path}/';
-  if (found.values.every((p) => File(p).absolute.path.startsWith(own))) {
+  if (found.values.every(
+    (f) =>
+        f == null || (!f.packed && File(f.path).absolute.path.startsWith(own)),
+  )) {
     return null;
   }
   final dir = Directory.systemTemp.createTempSync('textures');
   Directory('${dir.path}/textures').createSync();
-  for (final MapEntry(key: stem, value: path) in found.entries) {
-    if (File(path).existsSync()) {
-      Link(
-        '${dir.path}/textures/$stem.ktx2',
-      ).createSync(File(path).absolute.path);
+  for (final MapEntry(key: stem, value: f) in found.entries) {
+    final to = '${dir.path}/textures/$stem.ktx2';
+    if (f == null) continue;
+    if (f.packed) {
+      File(to).writeAsBytesSync(f.bytes());
+    } else {
+      Link(to).createSync(File(f.path).absolute.path);
     }
   }
   return dir;
@@ -287,9 +299,9 @@ Directory _fsceneTexels(
   final dir = Directory.systemTemp.createTempSync('texels');
   Directory('${dir.path}/textures').createSync();
   for (final stem in stems) {
-    final f = File(sliceFile(slice, 'textures/$stem.ktx2'));
-    if (!f.existsSync()) continue;
-    final k = readKtx2(f.readAsBytesSync());
+    final f = sliceGameFile(slice, 'textures/$stem.ktx2');
+    if (f == null) continue;
+    final k = readKtx2(f.bytes());
     if (k.layers > 1 || k.faces != 1) continue;
     final asStored = !stored
         ? null

@@ -1,8 +1,10 @@
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_shaders/prismarine_shaders.dart';
 
 import '../slice/shader_bundle.dart';
+import 'cook_into.dart';
 import 'merged_mesh.dart';
 import 'pulled_program.dart';
 
@@ -60,7 +62,20 @@ Future<CookedPrograms> cookPrograms(
   String out, {
   String? impellerc,
 }) async {
-  final src = '$slice/shaders/programs';
+  final tree = ownFolderOnDisk(slice, 'shaders/programs', only: pulledEffects);
+  try {
+    return await _cookPrograms(slice, tree.path, out, impellerc: impellerc);
+  } finally {
+    tree.done();
+  }
+}
+
+Future<CookedPrograms> _cookPrograms(
+  String slice,
+  String src,
+  String out, {
+  String? impellerc,
+}) async {
   final dst = Directory('$out/shaders/programs');
   if (dst.existsSync()) dst.deleteSync(recursive: true);
   final written = <String, int>{};
@@ -105,7 +120,9 @@ Future<CookedPrograms> cookPrograms(
     ..writeAsStringSync(pulledCascadeCullShader());
   written['PulledCull'] = 2;
   // The shader index reads the slice's buffer declarations beside the tree.
-  File('$slice/shaders/buffers.glsl').copySync('$out/shaders/buffers.glsl');
+  File(
+    '$out/shaders/buffers.glsl',
+  ).writeAsBytesSync(overlayGameFile(slice, 'shaders/buffers.glsl')!.bytes());
   // Every pulled program is generated again, so its bundles start afresh
   // (a cook stopped half way leaves partial files).
   final bundle = Directory('$out/shaders/bundle');

@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_frame/prismarine_frame.dart' show CookedScene;
 
 import '../cook/cook_agents.dart';
 import '../cook/cook_branches.dart';
+import '../cook/cook_into.dart';
 import '../cook/cook_programs.dart';
 import '../cook/cook_scene.dart';
 import '../cook/cook_schedule.dart';
@@ -14,10 +16,11 @@ import '../cook/look_programs.dart';
 import '../cook/pulled_tt_program.dart';
 import 'impellerc.dart';
 
-/// `mcsm cook <slice> [--scene=<name>] [--out=<dir>] [--force]`: derives
-/// the renderer's cooked cache from an editable slice (the own-renderer
-/// design in docs/superpowers/specs, "Data"). The slice itself is
-/// only read.
+/// `mcsm cook <slice>`: derives the renderer's cooked cache from an
+/// editable slice (the own-renderer design in docs/superpowers/specs,
+/// "Data"). A packed slice gets its cooked files in its cooked archive,
+/// written again once at the end in the order of first need (the overlay
+/// archives design).
 class CookCommand extends Command<int> {
   CookCommand(this.out) {
     argParser
@@ -67,6 +70,14 @@ class CookCommand extends Command<int> {
         help: "Also generate and compile the slice's programs in pulled form.",
       )
       ..addOption(
+        'into',
+        allowed: ['archive', 'folder'],
+        help:
+            "The slice's form after the cook: archive puts the cooked files "
+            'into its archives, folder unpacks a packed slice first. The '
+            'default keeps its form. Leave it out with --out.',
+      )
+      ..addOption(
         'tt-emitted',
         help:
             "An S1 slice's mesh, outline, particle and text programs "
@@ -85,7 +96,33 @@ class CookCommand extends Command<int> {
   Future<int> run() async {
     final rest = argResults!.rest;
     if (rest.isEmpty) throw UsageException('missing <slice>', usage);
-    final slice = rest.first;
+    final slice = rest.first.endsWith('/')
+        ? rest.first.substring(0, rest.first.length - 1)
+        : rest.first;
+    SliceOverlays.forget(slice);
+    final into = argResults!['into'] as String?;
+    if (into != null && argResults!['out'] != null) {
+      throw UsageException(
+        '--into writes the slice itself: leave out --out',
+        usage,
+      );
+    }
+    if (into == 'folder' && PackedLayer.packedAt(slice)) {
+      out.writeln('unpacked: ${unpackOverlay(slice)} files');
+    }
+    // The cooked files go loose into the slice, then into its archives.
+    final fold =
+        argResults!['out'] == null &&
+        (into == 'archive' || (into == null && PackedLayer.packedAt(slice)));
+    final replaced = <String>{};
+    await _cook(slice, replaced);
+    if (fold) out.writeln('archives: ${foldCook(slice, replaced)} entries');
+    return 0;
+  }
+
+  /// Cooks [slice]. Adds to [replaced] the paths of its archives that a step
+  /// writes anew.
+  Future<void> _cook(String slice, Set<String> replaced) async {
     final dest = (argResults!['out'] as String?) ?? '$slice/cooked';
     // The episode's tables: derived from its own files, cooked alone.
     final tables =
@@ -124,11 +161,12 @@ class CookCommand extends Command<int> {
         '$dest/schedule.json',
       );
     }
-    if (tables) return 0;
+    if (tables) return;
     final only = argResults!['scene'] as String?;
     final scenes = [
-      for (final f in Directory('$slice/scenes').listSync())
-        if (f.path.endsWith('.fscene')) f.uri.pathSegments.last,
+      for (final e in overlayEntries(slice, 'scenes'))
+        if (e.file != null && e.rel.endsWith('.fscene'))
+          e.rel.substring(e.rel.lastIndexOf('/') + 1),
     ]..sort();
     final s1 = _season(slice) == 's1';
     // Both seasons' layout: the plain programs in the episode's `shaders/`,
@@ -173,6 +211,11 @@ class CookCommand extends Command<int> {
           stages[key] = e['type'] == 'vertex' ? 'vert' : 'frag';
         }
       }
+      replaced
+        ..addAll(packedUnder(slice, 'shaders/programs/S1'))
+        ..addAll(packedUnder(slice, 'shaders/bundle'))
+        ..addAll(packedUnder(slice, 'cooked/shaders/programs'))
+        ..addAll(packedUnder(slice, 'cooked/shaders/bundle'));
       final (n, r, mesh) = await cookTtPrograms(
         emitted,
         slice,
@@ -207,6 +250,12 @@ class CookCommand extends Command<int> {
     } else if (argResults!['programs'] == true) {
       final t = Stopwatch()..start();
       final impellerc = mcsmImpellerc();
+      replaced
+        ..addAll(packedUnder(slice, 'cooked/shaders/programs'))
+        ..addAll(packedUnder(slice, 'cooked/shaders/bundle'))
+        ..addAll(
+          packedUnder(slice, 'cooked/shaders', name: (n) => n == 'merged.json'),
+        );
       final p = await cookPrograms(slice, dest, impellerc: impellerc);
       final r = p.report;
       out.writeln(
@@ -226,6 +275,7 @@ class CookCommand extends Command<int> {
         out.writeln('$stem: fresh');
         continue;
       }
+      replaced.addAll(_pools(slice, stem));
       final t = Stopwatch()..start();
       final r = cookScene(
         slice,
@@ -243,6 +293,7 @@ class CookCommand extends Command<int> {
       if (argResults!['force'] != true && cookFresh(slice, dir)) {
         out.writeln('$runtimeSet: fresh');
       } else {
+        replaced.addAll(_pools(slice, runtimeSet));
         final t = Stopwatch()..start();
         final r = cookRuntimeMeshes(
           slice,
@@ -254,8 +305,12 @@ class CookCommand extends Command<int> {
         _report(runtimeSet, r, t);
       }
     }
-    return 0;
   }
+
+  /// The pools of the cooked set [set] in [slice]'s archive, which its cook
+  /// writes anew.
+  static List<String> _pools(String slice, String set) =>
+      packedUnder(slice, 'cooked/$set', name: (n) => n.startsWith('pool_'));
 
   void _report(
     String stem,
@@ -276,7 +331,7 @@ class CookCommand extends Command<int> {
 String? _season(String slice) {
   final m = RegExp(
     r'"season"\s*:\s*"(\w+)"',
-  ).firstMatch(File('$slice/manifest.json').readAsStringSync());
+  ).firstMatch(overlayGameFile(slice, 'manifest.json')!.readAsString());
   return m?[1];
 }
 

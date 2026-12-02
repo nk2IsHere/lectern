@@ -719,6 +719,43 @@ void main() {
     }
     final names = PackedLayer.at(packed)!.archive!.names();
     expect(names.last, 'manifest.json');
+    // The cook puts the packed slice's cooked files into its cooked
+    // archive, the same files as the folder's.
+    for (final args in [
+      ['--agents', '--symbols', '--branches', '--schedule'],
+      <String>[],
+    ]) {
+      for (final s in [folder, packed]) {
+        final out = StringBuffer();
+        final code = await buildRunner(
+          out: out,
+          writeBytes: (_) {},
+        ).run(['cook', s, ...args]);
+        expect(code, 0, reason: out.toString());
+      }
+    }
+    expect(
+      [for (final e in Directory(packed).listSync()) e.path.split('/').last]
+        ..sort(),
+      ['a.zip', 'cooked.zip'],
+    );
+    final cooked = [
+      for (final e in Directory(folder).listSync(recursive: true))
+        if (e is File) e.path.substring(folder.length + 1),
+    ]..sort();
+    expect(cooked, contains('cooked/agents.json'));
+    expect(slicePaths(packed), cooked);
+    for (final rel in cooked) {
+      expect(
+        overlayGameFile(packed, rel)!.bytes(),
+        File('$folder/$rel').readAsBytesSync(),
+        reason: rel,
+      );
+    }
+    expect(PackedLayer.at(packed)!.cooked!.names().take(2), [
+      'cooked/schedule.json',
+      'cooked/agents.json',
+    ]);
     final out = StringBuffer();
     await expectLater(
       buildRunner(out: out, writeBytes: (_) {}).run([

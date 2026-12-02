@@ -1,7 +1,7 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart' show FsceneVertices, fsceneVertices;
+import 'package:mcsm_paths/mcsm_paths.dart' show GameFile;
 import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
@@ -9,8 +9,8 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 /// meshes and a skin), the glTF mesh's name; null takes the GLB's own
 /// editable mesh. [name] is the GLB as the scene asks for it (its stem, or
 /// `rigs/<rig>`), which S1's primitives are named by: on a volume that keeps
-/// case [path] can spell it otherwise (slice files' case lookup).
-typedef MeshSource = ({String path, String? mesh, String name});
+/// case [file] can spell it otherwise (slice files' case lookup).
+typedef MeshSource = ({GameFile file, String? mesh, String name});
 
 /// Concatenates the batches of [meshes] (by stem) into one pool per vertex
 /// layout (skinned meshes, with joints and weights, land in pools of their
@@ -30,11 +30,11 @@ typedef MeshSource = ({String path, String? mesh, String name});
 }) {
   final pools = GeometryPools(generator: 'mcsm_convert');
   final batches = <String, List<CookedBatch>>{};
-  final read = <String, ({Map<String, Object?> json, Uint8List bin})>{};
+  final read = <GameFile, ({Map<String, Object?> json, Uint8List bin})>{};
   final stems = meshes.keys.toList()..sort();
   for (final stem in stems) {
     final src = meshes[stem]!;
-    final glb = read[src.path] ??= readGlb(File(src.path).readAsBytesSync());
+    final glb = read[src.file] ??= readGlb(src.file.bytes());
     final j = glb.json;
     final mesh = [
       for (final m in (j['meshes'] as List?) ?? const [])
