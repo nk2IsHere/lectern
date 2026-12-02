@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
-import '../game/game_metadata.dart';
 import '../game/game_pack.dart';
 
 /// `pack <overlay>… [--check] [--level=<n>]`: each overlay of the game
@@ -33,7 +32,7 @@ class GamePackCommand extends Command<int> {
         (throw UsageException('--level takes a number', usage));
     for (final name in names) {
       final dir = '$game/$name';
-      if (overlayMetadata(dir) == null) {
+      if (!File('$dir/${SliceOverlays.metadataFile}').existsSync()) {
         out.writeln('$dir: no overlay there (no metadata.yml)');
         return 1;
       }
