@@ -50,7 +50,8 @@ hold. The hold is made of these parts, in ms on the Mac · the RTX:
 A switch needs a schedule: which files, which draws and which chores are needed, by which scene, and how many seconds
 from now. Three sources give it, best first.
 
-1. The game's own preload packages ([s2/data-files](../../formats/s2/data-files.md) "Preload packages").
+1. The game's own preload packages ([s2/data-files](../../formats/s2/data-files.md) "Preload packages"; S1 ships them
+   too, [telltale/scene](../../formats/telltale/scene.md) "Preload packages").
    Each dialog node's package (`<dlog>.dlog.preloadpackagertd`) lists the meshes, textures, clips, chores, property
    sets and sounds that its run needs, with the second each one is first and last needed and the start-node offsets
    with their minimum preload time; 404,315 entries in S2's season overlay.
@@ -67,8 +68,9 @@ from now. Three sources give it, best first.
 
 The slicer cooks the packages into one schedule file per overlay, `cooked/schedule.json`: for each scene its files,
 and for each dialog node its files with their first-use seconds, each name resolved to the slice's own file (a mesh's
-GLB, a texture's KTX2, a chore or clip file) and each mesh to the draws that the listing makes for it. The player
-reads it once per episode.
+GLB, a texture's KTX2, a chore or clip file, a character's property set to its rig) and each mesh to the draws that the
+listing makes for it. The cook adds the part that it derives from the episode's flow (below). The player reads the file
+once per episode.
 
 At run time a scheduler on the sim keeps one list of upcoming needs: each entry is a file or a scene's listing, the
 game time when it is needed, and its source. A dialog node that starts adds its package's entries at the node's start
@@ -76,6 +78,59 @@ time plus their first-use seconds. Its start-node offsets add the nodes that can
 scene's package at the time of its budget; a prediction adds its scene with no time, after the timed entries.
 The snapshot that the sim sends each frame carries the changes to the list (`FrameSnapshot.upcoming` grows into it),
 not game state.
+
+### S1's packages
+
+S1's slices did not hold the packages. The walk of S1 does not follow them, as following them would add the files they
+list to every S1 slice. The slicer records them without the walk (`SliceSeason.preloadPackageRecords`): the scene
+package and the dialog package of each scene and dialog that the walk holds, as `json/preloadpackagerts` and
+`json/preloadpackagertd` beside S2's. `mcsm slice … --only=preload` writes these records alone for an episode of the
+game folder that was sliced before. S1's Lua calls `ScenePreload` and `DlgPreload` from the places where S2's does.
+The scheduler, `route_plan --schedule` and the archives' need order therefore take S1's schedule with no change. The
+runtime's `Preloader.scenePackage` reads the chores of S1's scene packages from then on, as it reads S2's.
+
+### The schedule derived from the flow
+
+The packages leave gaps in both seasons. No package lists the engine's own textures or the font pages. A scene's
+package leaves out some of its agents (Ep101's dragon heads, the beacon blocks of the forest stage, S2's UI icons). A
+script reaches some scenes without a `ScenePreload` (the key art from the pause menu and at an episode's end). Lists
+come late where `ScenePreload` gives the next scene the rest of the running dialog and no more (most of Ep101's forest
+stage was listed 0.1 s before its switch). The cook derives a second part from the episode's own files and merges it
+into the same schedule. The packages' entries keep their times. The derived part adds the files that are missing and
+the needs that come earlier.
+
+- `common` holds the engine's textures (`random_lookup`, `smaa_area_lookup`, `smaa_search_lookup`), the font pages
+  and the textures that the scripts give as strings (S1's inventory icons in Episode.lua's `InitItem`). The
+  scheduler lists them at its first call.
+- Each scene's list gets the meshes, rigs and textures that the cook of its draws read (the inputs of
+  `cooked/<scene>/cooked.json`) after the package's own, with the textures that its dialogs' script nodes give as
+  strings. The schedule is therefore cooked after the scenes. It is stale when a scene's cook is newer.
+- `next` holds the scenes that can follow each scene with the seconds from its open, from Game.lua's rules.
+  A start node of the scene's dialog (`Dialog to Scene Map`) whose `Game - Load Script On End` gives a script of the
+  `Script to Scene Map` leads to that script's scene when the start node's run ends. The run's length comes from the
+  dialog's package, where a last second of 10,000 marks a file needed to the dialog's end.
+  A script node whose text holds such a script (`Game_EndScene("BeaconTownDamaged")`) leads to its scene at the node's
+  second in its run. The same holds for a script file whose view mentions 3D scenes (Menu_Main.lua's
+  `kKeyArtScene`).
+  A script that owns a scene (`local kScene = "ui_menuPause"`) leads to the 3D scenes that it and the scripts it
+  mentions refer to, with no seconds.
+  A scene's open or preload adds each follower's files at its time plus the seconds (`NeedSource.flow`). A follower's
+  need does not reach `sceneNeeds`. The predictions of step 2 stay as the game's calls make them.
+- The order of `scenes` starts with the scene of the episode's first script (`Episode - First Script`). The scenes
+  that `next` reaches from it follow, the nearest first, then the rest. The archives' need order follows it, after
+  `common`.
+
+The seconds of `next` are an estimate from the packages' runs of the default path. A start node's run that the player
+leaves early or stretches (a free walk, a choice) moves the switch. A script node outside every run counts from the
+open. On Ep101's route A the End leads to the treehouse at 114.1 s against 114.3 s seen, the forest stage to the
+Wilderness at 186.8 s against 442.5 s (a free walk between) and the treehouse to the forest stage at 0 s (its loading
+node lies outside every run) against 490.0 s. None came later than estimated. The schedule lists ahead. A consumer decides
+by the memory budget how far ahead it acts.
+
+Not covered: the first scene of a boot or a continue (step 4); agents that the Lua creates at run time and no cook
+lists (S1's `ui_dot` reticle, S2's crafting grid); textures that the Lua builds by concatenation (Jesse's looks and
+armour in PlayerChoice.lua); textures that a chore swaps in, which only the package of another dialog lists; scenes
+that only a choice's branch reaches when its script node lies outside the scene's dialogs.
 
 ## The work moved ahead of the switch
 
@@ -199,6 +254,8 @@ The steps that need no worker group go first.
 1. The schedule file and the scheduler, with no consumer. Check: for every switch and cut of the replays, the share
    of the meshes and textures of its first plan that the schedule listed before it, and the seconds ahead.
    The work goes on only if the schedule covers most of them; otherwise the listing stays the source.
+   S1's packages and the part derived from the flow belong to this step. Check: the same shares on Ep101's route A,
+   S1's corpus routes and S2's replays, S2's against its packages alone; an S1 replay's holds with and without them.
 2. The schedule drives the predictions. The scenes that `ScenePreload` asks for reach the player with their need
    times, the render host holds two predicted scenes while memory is to spare, and a prediction whose reason went
    stays held then. The in-episode switches already find their render data ready from the predictions; the key art

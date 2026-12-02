@@ -168,17 +168,22 @@ Findings for a streaming design:
   The port reads only the chores of these lists (`Preloader.scenePackage`, `DlgPreload`); their meshes and textures with their times are an exact schedule for reading render data ahead of the cut or switch that needs it.
 
 The preload schedule ([spec](../superpowers/specs/2026-12-01-streaming-design.md) step 1) lists ahead what the switches and cuts of these routes draw.
-`route_plan --schedule` follows the episode's cooked schedule over a route headless, the sources being the game's own calls (a dialog's start and exchanges, `DlgPreload`, `ScenePreload`, a scene's open or add; the player's predictions do not run headless), and builds the first plan at each switch of the shown scene and each cut of its camera.
-On the Mac's game folder, over the same routes from their starts:
+`route_plan --schedule` follows the episode's cooked schedule over a route headless. Its sources are the game's own calls (a dialog's start and exchanges, `DlgPreload`, `ScenePreload`, a scene's open or add) with the followers that the schedule's flow lists at an open or a preload. The player's predictions do not run headless. It builds the first plan at each switch of the shown scene and each cut of its camera.
+On copies of the Mac's game folder, over the same routes from their starts, with the schedule of the packages alone (main's) and with the part derived from the episode's own files (the spec's "The schedule derived from the flow"):
 
-| Route | In-episode switches: meshes · textures listed 1 s or more ahead | The route's first scene (boot or continue) | Cuts: meshes · textures listed | Listed 15 s or more ahead |
+| Route | Schedule | In-episode switches: meshes · textures listed 1 s or more ahead | Cuts: meshes · textures listed | Listed 15 s or more ahead |
 |---|---|---|---|---|
-| Ep201 0–475 s | 100 % · 97–99 % (treasure room three times, Beacon Town, the pause menu's scene) | listed in its own frame | 100 % · 96 % of 30 cuts | 98 % |
-| Ep201 key art | 79 of 135 meshes, 242 of 267 textures; the rest is listed in the key art's own open | – | – | – |
-| Ep202 0–1,760 s | 100 % · 96–98 % (Beacon Town rebuilt, the wonderland forest) | listed in its own frame | 98 % · 97 % of 99 cuts | 97 % |
-| Ep205 0–1,000 s | 100 % · 94–97 % (the tower, the tower prison, the tower office) | listed in its own frame | 100 % · 96 % of 111 cuts | 98 % |
+| Ep201 0–475 s | packages | 90 % · 96 %; the key art 79 of 135 meshes, 242 of 267 textures | 100 % · 96 % of 30 cuts | 92 % |
+| | with the flow | 99 % · 100 %; the key art 134 of 135, 266 of 267 | 100 % · 99 % | 95 % |
+| Ep202 0–1,760 s | packages | 100 % · 97 % (Beacon Town rebuilt, the wonderland forest) | 98 % · 97 % of 99 cuts | 96 % |
+| | with the flow | 100 % · 99 % | 98 % · 99 % | 97 % |
+| Ep205 0–1,000 s | packages | 100 % · 96 % (the tower, the tower prison, the tower office) | 100 % · 96 % of 111 cuts | 97 % |
+| | with the flow | 100 % · 100 % | 100 % · 98 % | 98 % |
 
-The textures not listed are the renderer's own lookups (SMAA's area and search tables) and UI icons, which no package names. The first scene of a boot or continue has no time ahead until the continue and restore schedules (the spec's step 4). The key art's own scenes come from the main menu's script, which only the prediction reaches. The seconds ahead count from a file's first listing; a file that an earlier scene's package listed counts from then (the median at a switch is 18–302 s).
+The first scene of a boot or continue is listed in its own frame in every case, until the continue and restore schedules (the spec's step 4).
+The derived part lists the engine's lookups (SMAA's area and search tables), the font pages and the UI's icons, which no package lists. It lists each next scene at the open of the scene before it: the median lead over a route's switches went from 18–302 s to 377–655 s (the tower prison's meshes from 38 to 97 s). The key art is listed whenever a menu's scene opens (the main menu's, the pause menu's or the end of the episode's, whose scripts lead to Menu_Main.lua's `kKeyArtScene`), on the Ep201 route from its start.
+It still misses the textures of Jesse's looks and armour, which PlayerChoice.lua builds by concatenation (`skM1_jesse201_skinAdmin_glow`, `skM1_jesse201MagnusArmor_clothes`). It misses the crafting grid's blocks, which the Lua makes as agents, with textures that a chore swaps in, which only the package of another dialog lists.
+The seconds ahead count from a file's first listing; a file that an earlier scene's package listed counts from then.
 
 The same replays on main c6f49133 (the prismarine2 engine, the old space compacted in rounds at idle points) against the schedule's branch with its scheduler running and no consumer, on the RTX at load 3–4, main replayed a second time after the branch so that both read a warm page cache (the first pass read the spinning disk cold: its boot 8.4 s, its continues 17.7–18.0 s), in ms as main · branch:
 
@@ -221,6 +226,51 @@ The boot, the continues and the restores are left out: in each pair main ran fir
 On the 16 GB Mac in swap (load 7–22, 11.9–15 GB of swap in use, the measure lock) `MemoryRoom` reads short, now and then room for a second. The branch keeps one slot there and gives the key art back when the pause menu closes, as main does: the key art's hold 6,440 ms on main and 5,005–5,127 ms on the branch, 2,801–2,858 meshes made ready in it on both. Before the second slot waited for 10 s of room, one reading of room gave the tower prison's prediction a second slot and took it back 336 ms later. The footprint over the same replays, median and peak in MB, main · branch: Ep201 0–475 s 4,694 and 6,280 · 4,784–4,839 and 6,014–6,182; Ep205 570–1,000 s 4,700–4,838 and 5,691–6,170 · 4,715–4,997 and 5,987–6,251; the differences are within the run-to-run spread. The replays and their splits are in `$MCSM_DATA/evidence/stream3`.
 
 Not measured here: the split of a mesh's or texture's load into its file read, its decode and its upload (the runner's tally times them together); the exe's wall-clock hold at a switch (its frame time is clamped at 0.1 s); the exe's file reads; a cold Vulkan pipeline cache against a warm one; a memory-capped scope on the workstation; S1; Windows; Ep203 and Ep204.
+
+### S1 switches and the preload schedule
+
+S1's schedule comes from GameApp.exe's own preload packages, which S1's slices record since the schedule needs them,
+and from the part derived from the episode's files, as S2's does ([pipeline](pipeline.md), the
+[spec](../superpowers/specs/2026-12-01-streaming-design.md) "S1's packages"). Its coverage, measured as S2's above over
+the corpus's new-game routes (`route_plan --route=<route> --slice=<episode copy> --at=<end> --schedule`):
+
+| Route | Schedule | In-episode switches: meshes · textures listed 1 s or more ahead | Cuts: meshes · textures listed | Listed 15 s or more ahead |
+|---|---|---|---|---|
+| Ep101 A, 0–1,700 s | packages | 61 % · 64 % of 3 switches | 94 % · 97 % of 217 cuts | 94 % |
+| | with the flow | 100 % · 100 % | 100 % · 100 % | 100 % |
+| Ep102 A, 0–3,499 s | with the flow | 100 % · 100 % of 8 | 100 % · 99 % of 137 | 90 % |
+| Ep103 A, 0–4,100 s | with the flow | 100 % · 100 % of 11 | 100 % · 100 % of 841 | 100 % |
+| Ep104 A, 0–2,500 s | with the flow | 100 % · 100 % of 9 | 100 % · 100 % of 112 | 95 % |
+| Ep105 A, 0–6,548 s | with the flow | 100 % · 100 % of 8 | 100 % · 100 % of 968 | 100 % |
+| Ep106 A, 0–6,519 s | with the flow | 100 % · 100 % of 9 | 100 % · 100 % of 1,055 | 99 % |
+| Ep107 A, 0–5,937 s | with the flow | 100 % · 100 % of 10 | 100 % · 100 % of 709 | 100 % |
+| Ep108 A, 0–5,985 s | with the flow | 100 % · 100 % of 9 | 100 % · 100 % of 512 | 100 % |
+
+Main's S1 schedules are empty and list nothing ahead. Ep101's forest stage shows what the packages alone leave: they
+list most of its files at its open, 0.1 s before its switch (6 of its 45 meshes earlier). The flow lists them as the
+treehouse's follower when the End's dialog preloads the treehouse at the episode's start, 604 s ahead. The files still
+missed are S1's `ui_dot` reticle, which the Lua makes at run time, a backdrop's tree texture that the Wilderness's
+recap scene draws and neither its package nor its cook lists, with textures that a chore swaps in, which only the
+package of another dialog lists (Petra's sick skin in Ep103's mansion, the End and Soren's portal room).
+The recaps' own scenes follow each other within 5–30 s, which lowers the 15 s share of Ep102 and Ep104.
+
+The holds of Ep101's route A, release replays of the branch's player on the Mac under the measure lock (load 4–15,
+14.8–16.8 GB of swap in use), the episode's copy without S1's packages and schedule against the copy with them,
+alternating, two pairs, in ms as without · with:
+
+| Switch | Hold | Sim ticks | The open's lazy loads | List + first plan |
+|---|---|---|---|---|
+| The boot's first scene, the End | 1,154–1,439 · 881–1,278 | – | – | – |
+| The treehouse, 114 s | 614–725 · 529–616 | – | – | – |
+| The forest stage, 604 s | 1,211–1,475 · 1,242–1,312 | 728–935 · 776–827 | 342–365 · 352–383 | 298–387 · 301–358 |
+| The Wilderness, 1,047 s | 501–644 · 517–835 | 223–259 · 186–339 | 7–11 · 7–12 | 214–269 · 202–431 |
+
+The schedule changes no hold beyond the run-to-run spread, as on S2 at step 1: the predictions already make each
+scene's render data ready before its switch (0–1 mesh and texture loads in the holds either way). The forest stage's
+open still loads its chores and clips on the sim in its ticks (the spec's step 8). The route's fingerprints are
+byte-identical with the session's preloading on (`route_bench --preload --fingerprint`, Ep101's route A to 1,100 s and
+Ep201's 0–475 s with main's schedule against the new one). The replays, their splits and the coverage outputs are in
+`$MCSM_DATA/evidence/s1sched`.
 
 ### Linux on a real display
 
@@ -386,7 +436,7 @@ Packing with `--check` took 26 s for `ep201`, 31 s for `ep205` and 158 s for `s2
 - What holds the Dart heap on every isolate of the running player: a profile build on the self-built profile engine (`$MCSM_DATA/engine/flutter/engine/src/out/host_profile_arm64`, mcsm10 and the profile shell patch: it draws S2, which the stock profile engine can't) with `MCSM_HEAP_SNAPSHOT=<dir>:<t>,…` ([player](player.md)), replayed through the route; then `dart tools/profiler/profiler.dart heap_diff <a> <b>…` compares them by retaining path (prismarine's `docs/areas/profiler.md`). In the player's snapshots `#14`, `#15` and `#16` are the roots of the UI, the sim and the build isolate. For snapshots of 1 GB, compile the tool for the workstation: `dart compile exe --target-os=linux --target-arch=x64 --packages=.dart_tool/package_config.json $(dart tools/profiler/profiler.dart --path heap_diff)`. The diffs and scripts of the Ep205 measurement: `$MCSM_DATA/evidence/memeat` (`d6.txt`; the snapshots, ~1 GB each, are not kept).
 - `dart tools/profiler/profiler.dart heap_report` sums a heap snapshot's classes by retaining path; `sample <pid>` gives native stacks (symbols from the engine's dSYMs or `--split-debug-info`).
 - A cut's or scene switch's hold to its first picture: the run trace's `switch` events and `tool/switches.py` ([player](player.md)); `tool/holdsplit.py` splits each hold of a replay by stage and isolate ("S2 switch holds by stage"); on a machine with memory to spare, a replay in a memory-capped scope stands in for one in swap.
-- The preload schedule's coverage of each switch's and cut's first plan, headless: `route_plan <route> --slice=<episode> --at=<end> --passes=@none --draws=@none --schedule[=<schedule.json>] [--verbose]` (`--verbose` lists the files that it missed).
+- The preload schedule's coverage of each switch's and cut's first plan, headless: `route_plan <route> --slice=<episode> --at=<end> --passes=@none --draws=@none --schedule[=<schedule.json>] [--verbose]` on an S2 episode, `route_plan --route=<route> --slice=<episode> --at=<end> --schedule[=<schedule.json>] [--verbose]` on an S1 one (`--verbose` lists the files that it missed). The route's end is its last game second: a replay past it runs on without input.
   A slice on a spinning disk makes every cold read a seek: the workstation's shared slices are on one, where Ep205's key art hold took 47 s (89 meshes 10.2 s, the listing's mesh heads most of its 33 s) against about a second on the owner's Mac. Read the slice once before such runs (`$MCSM_DATA/evidence/swload/scripts/warm.sh`): its pages count against the reading shell, not a capped run's scope, which then pages its own memory only, as a Mac in swap does.
 - Memory over an episode: a playtest's `trace.jsonl` carries `mem` once a second (resident set, macOS footprint, Flutter GPU's bytes, the decoded-audio cache; [player](player.md)).
 - A replay of the run with `PRISMARINE_MEM_LOG=15` logs each isolate's census, and `MCSM_DART_FLAGS=--verbose_gc` gives the Dart heap: old space after each mark-sweep is the live heap, which the release engine has no call to read.
@@ -426,7 +476,7 @@ Packing with `--check` took 26 s for `ep201`, 31 s for `ep205` and 158 s for `s2
 - Linux on the owner's TV ("Linux on a real display") is not checked with the patched engine: its 120 Hz with variable refresh, the pictures that reach the screen (count the subsurface's commits), HDR on and off, MAILBOX against FIFO for judder, the menu and Ep201 against the headless numbers at scale 1.25. Nor checked: X11 (the GL path's opaque texture), the arm64 and debug builds (built only), pointer positions at a fractional scale by hand, a window moved between monitors of different scales, the pacer at 120 Hz (its slowest rate is every fourth display frame, 30 a second) and the Linux GPU's time per pass at 4K (Ep201's GPU p50 is 67 % at 54 pictures a second with the patches).
 - The workstation's game folders are on its spinning disk: a cold Ep201 start holds its first switch 17 s against 3 s warm and 9.8 s packed ("Overlays packed into archives"). Not decided: an SSD for the game folder there (the SSDs are the owner's).
 - Packed overlays hold the warm recap of Ep201 3.8 s longer on the workstation and about 2.7 s longer on the Mac (medians of three runs). They stalled the cut at 79.9 s for 2.4–4.5 s in four runs of five ("Overlays packed into archives"). Not traced: the wait behind it. Candidates from the profile and the headless reads: the archive's `find` with its two new strings a call, the 2.8 times as many read calls, a new isolate's mount of a 140,859-entry layer (66–72 ms) and its first listing, which looks every listed entry up again through `find`.
-- The preload schedule and the predictions it drives ([spec](../superpowers/specs/2026-12-01-streaming-design.md) steps 1 and 2) are not checked yet: Ep203 and Ep204; captures (a capture makes no scheduler and predicts nothing, so its path is main's); S1, whose schedules are empty (S1's data has no preload packages), so the schedule adds nothing there, while S1's predictions get the second slot as S2's do, unmeasured; the Mac with memory to spare (the 16 GB Mac in swap reads short, now and then room for a second, and keeps one slot as main does); the end of an episode whose pause menu was not shown (only the pause menu's script names the key art ahead, and at the end the episode's last scene names it about 4 s before its switch, so that key art is still made ready in its hold); a scene that `ScenePreload` asks for before the game added it, predicted from the horizon (no log line shows it in the replays); the run trace's bytes held ahead by kind.
+- The preload schedule and the predictions it drives ([spec](../superpowers/specs/2026-12-01-streaming-design.md) steps 1 and 2) are not checked yet: Ep203 and Ep204; captures (a capture makes no scheduler and predicts nothing, so its path is main's); S1's predictions, which get the second slot as S2's do, and S1's holds on the RTX; the Mac with memory to spare (the 16 GB Mac in swap reads short, now and then room for a second, and keeps one slot as main does); the end of an episode whose pause menu was not shown (only the pause menu's script names the key art ahead, and at the end the episode's last scene names it about 4 s before its switch, so that key art is still made ready in its hold); a scene that `ScenePreload` asks for before the game added it, predicted from the horizon (no log line shows it in the replays); the run trace's bytes held ahead by kind.
 - The main menu's live backdrop (S2's `adv_keyArt201` in a hidden session under the menu, `MenuBackdrop`) takes 15–17 s from its open to its first picture, measured on 2026-11-30 (`MCSM_MENU_BACKDROP=on`, `--menu --menu-press=wait,…`; an unattended menu without presses opens the brightness calibration and never mounts the backdrop). On the Mac in swap (load 9.6, 0.06 GB free, 4.1 GB in the compressor) it took 15.6 s, and on the workstation's RTX 4060 Ti over Vulkan with 43 GB available it took 17.0 s, so memory pressure is not the cause. The first run there, with a cold Vulkan pipeline cache and cold file cache, took 30.2 s (warm-up 11.4 s, first record 1.7 s). The parts, Mac and then workstation:
   1. The session opens in 1.9 and 2.1 s.
   2. The sim boots Menu_Main and adds the key art scene in about 6.2 s on both. The tick that adds the scene takes 3.3 s headless, and the sim waits 1.4–1.7 s for preload jobs. A snapshot of the booted menu (12 MB, written in 0.19 s) restores in about 1 s headless (session 0.25 s, read 0.3 s, first tick 0.39 s). Tried in the player (a snapshot of the menu written 1 s after its boot, restored at the next open in place of the boot; three runs on the Mac, the first writing it): the picture showed 6.4 and 4.6 s after the open against 11.4–12.2 s, the snapshot read in 0.41–0.46 s. It was not kept (the owner, 2026-11-30: a loading screen covers the start instead); it is an input to the streaming spec.
