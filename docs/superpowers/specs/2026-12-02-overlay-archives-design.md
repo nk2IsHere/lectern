@@ -12,8 +12,23 @@ The work changes how files are stored and read, not what they hold. Every file r
 unpacked. Routes, fingerprints, plans and D1 stay byte-identical between the two forms.
 
 The streaming design ([spec](2026-12-01-streaming-design.md) "File access") already reads through one reader that
-gives bytes or a byte range of a game path. This design is that reader's archive side. It replaces that spec's
-assumption that meshes and textures are stored uncompressed: the measurements below compress them.
+gives bytes or a byte range of a game path. This design is that reader's archive side. The plan is in
+[the archives plan](2026-12-02-overlay-archives-plan.md).
+
+## Decisions
+
+The owner decided these on 2026-12-02.
+
+- The container is zip with zstd compression (zip's method 93). An entry that zstd does not shrink by at least a
+  tenth is stored.
+- Each overlay has one archive. The overlay stays a folder that holds `metadata.yml`, `<overlay>.zip` and loose files
+  that override the archive's entries.
+- The extension is `.zip`. Loose files are read over the archive in every build.
+- Mods stay folders. The reader accepts a packed mod.
+- The live game folders on the Mac and the workstation are packed. The gate and D1 then run on the packed form.
+- No zip container code of our own. The Rust crates `zip` and `zstd` do the format and the compression behind a
+  prismarine package, built like the other Rust packages for the six targets. A part of the first design that these
+  crates do not give is dropped or made simpler (below, "Libraries").
 
 ## The game folder today
 
@@ -59,9 +74,10 @@ converted/game/
   a new file is a loose file. `mcsm game pack` folds them into the archive.
 - Packed and folder overlays mix freely in one stack: a folder mod over a packed episode over a packed season.
 - Mods stay folders. The repository's mods (`mods/ui`, `mods/hdr`) are in git as our own files. The reader accepts a
-  packed mod in the same form as any overlay, for the runtime mods that a player adds later.
-- One archive per overlay. A season's archive is large (`s2` about 10 GB packed) and needs zip64, which APFS, NTFS,
-  ext4 and exFAT hold; FAT32 does not hold a file over 4 GB. A split into parts is left out until a target needs it.
+  packed mod in the same form as any overlay, for the runtime mods that a player adds later. A player's zip tool
+  writes deflated entries, which the reader reads too.
+- A season's archive is large (`s2` about 14.6 GB packed) and needs zip64, which APFS, NTFS, ext4 and exFAT hold;
+  FAT32 does not hold a file over 4 GB. A split into parts is left out until a target needs it.
 
 CryEngine reads paks the same way ([CryPak][crypak]). Its paks are zip files. A loose file is preferred over a pak's
 in development. A patch pak added later is preferred over older ones. Its shipped builds prefer the pak against
@@ -71,34 +87,66 @@ resource lists, were dropped from packaged builds in 3.6.7: they were made for o
 ([LevelCache][levelcache], [resource lists][reslists]).
 Archives per kind are left out here for the same reason: a scene's meshes, textures and records are read together.
 
+## Libraries
+
+The archive code is the Rust crates `zip` 9.7.3 ([zip2](https://github.com/zip-rs/zip2), MIT) and `zstd` 0.14.5
+(BSD-3 or MIT, the bindings of the C library `libzstd`, built from the source that the `zstd-sys` crate ships). They
+go into a new prismarine package, `prismarine_archive`, whose build hook builds them through `prismarine_cargo` with
+the Dart binding beside them. `zip` 9.7.3 is the last release that builds with the project's Rust 1.88. Its default
+features are turned off: the package enables `zstd` and `deflate-flate2-zlib-rs` (a Rust port of zlib) for the
+deflated entries of a player's zip. Encryption, bzip2, LZMA and the other methods are left out.
+
+The crate gives what the first design wanted, with these exceptions.
+
+| Need | From the crate | Glue of ours |
+|---|---|---|
+| The central directory read once | `ZipArchive::new`, its metadata shared by `Arc` (`metadata`, `unsafe_new_with_metadata`) | One open archive per path per process |
+| A lookup without case | `index_for_name` matches the exact name | A sorted table of lower-cased name hashes to entry numbers |
+| An entry's bytes, a range of them | `by_index` (decodes and checks the CRC), `by_index_seek` (a stored entry) | A reader that reads at a position, with no shared cursor |
+| Entries read in runs | An archive over any reader that seeks | A reader over a buffer that holds a run of the archive |
+| zstd, stored, deflate | Methods 93, 0 and 8 | The choice to store an entry that saves under a tenth |
+| Raw copy of an unchanged entry | `raw_copy_file`, which keeps its timestamp field | – |
+| Entries in a chosen order | Entries are written in the order they are added | – |
+| Packing on several cores | `ZipFileBuilder` compresses on any thread, `add_prepared_file` appends | A pool of threads and a window that keeps the order |
+| zip64 | Written when the entries pass 65,535 or the offsets 4 GB | – |
+| Times | The central directory's date and time, two-second steps; the extended timestamp field on write | – |
+
+Two parts of the first design are dropped.
+
+- **Alignment.** The first design padded the local header to start each stored entry's data at a multiple of 64
+  bytes. `with_alignment` pads entries written anew, but `raw_copy_file` does not. An archive rewritten from
+  copies would lose it. The reader reads entries into buffers. A mapping starts at the page below an entry's
+  data. Nothing reads a typed view of more than one byte over an archive's pages. Entries are not aligned.
+- **Times in seconds.** The crate reads the central directory's extended timestamp fields but exposes them only on
+  an entry opened through its local header, which is a read per entry. The index takes the central directory's
+  date and time, which zip stores in two-second steps. The packer writes them in UTC with the extended timestamp
+  for other tools. The cook's staleness check compares times of packed entries in two-second steps: a source
+  changed within two seconds after its record was cooked reads as current. A slice and its cook are minutes apart.
+
+The index costs more than the first design's 32 bytes an entry: the crate keeps about 250 bytes an entry with its
+name. A test archive of 196,004 entries, the count of `s1`, took 48 MB and opened in 185 ms on the Mac. Ep201's
+stack (`s2` and `ep201`) needs about 50 MB. The index is native memory, one per process: the isolates and the
+streaming design's worker group use the same open archive by its handle.
+
+Few zip tools extract zstd entries. Python 3.14's `zipfile` reads and tests them. macOS's `unzip` (Info-ZIP 6.0)
+and its `bsdtar` (libarchive 3.7.4, built without zstd) list them but do not extract them. The port's own
+`mcsm game unpack` extracts any entry.
+
 ## The archive format
 
-The archive is a standard zip file ([APPNOTE](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT)) that
-every zip tool opens.
+The archive is a standard zip file ([APPNOTE](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT)).
 
-- **Compression per entry.** The packer deflates each file at level 6 and keeps the deflated form when it saves at
-  least 10 %. Otherwise the entry is stored. By the measurements below this stores Ogg and mp3 audio, PNG images and
-  the `.gz` pools and bundles. It deflates KTX2 textures, GLB meshes and clips, JSON records, scenes, GLSL and
-  Enlighten data. No table of kinds is kept. Two kinds are always stored: audio, which the mixer streams by range, and
-  the entries that the reader maps (below).
-- **zip64** for every archive: `s1` has 196,004 entries, over zip's 65,535. `s2` is over 4 GB.
-- **Alignment.** The data of every stored entry starts at a multiple of 64 bytes, for typed views of any element
-  size. The local header's extra field carries the padding, as Android's `zipalign` does. Zip tools skip an extra
-  field they do not know. A mapping starts at the page below an entry's data.
-- **Times.** Each entry keeps its file's modification time in the extended timestamp field (`0x5455`, seconds). The
-  cook's staleness check reads the times from the index.
+- **Compression per entry.** The packer compresses each file with zstd at level 9 and keeps the compressed form when
+  it saves at least 10 %. Otherwise the entry is stored. By the measurements below this stores Ogg and mp3 audio,
+  PNG images and the `.gz` pools and bundles. It compresses KTX2 textures, GLB meshes and clips, JSON records,
+  scenes, GLSL and Enlighten data. No table of kinds is kept. The packer's caller stores two kinds always: the
+  audio that the mixer reads by range and the records that `mappedFile` maps.
+- **zip64** for every archive that needs it: `s1` has 196,004 entries, over zip's 65,535. `s2` is over 4 GB.
+- **Times** as above: the central directory's date and time in UTC with the extended timestamp field.
 - **Names** are UTF-8 paths with `/`, unique without case. The packer refuses two paths that differ only in case, as
   Telltale's names ignore case.
 - **Order.** The packer writes the entries in the order of first need (below). The central directory is at the end,
   as in every zip.
-- **Deflate, not zstd.** Zip's method 93 (zstd) packs our files about as small as deflate (24.6 GB against 25.3 GB
-  for the whole folder) and decodes about 1.2 to 1.8 times faster. It would need a native zstd library. Older zip tools cannot
-  open its entries. `dart:io` inflates deflate in the Dart SDK's own zlib at 0.85–2.1 GB/s a core.
-
-The zip container is a few hundred lines of format code: the central directory, local headers, zip64 records, the
-alignment and the copy of an entry's packed bytes from one archive to another. It goes into prismarine as a generic
-package, with `dart:io`'s zlib for the compression. The tests open our archives with independent readers (Python's
-`zipfile`, `unzip -t` and pub's `archive` package).
 
 ## The reader
 
@@ -109,19 +157,9 @@ are found by one recursive listing of the folder, which holds only `metadata.yml
 packed. The layer then answers lookups from memory, with no `stat` per lookup. A folder overlay keeps today's
 lookup by path. The episode view (`_EpisodeView`, what an episode holds of its season) applies to both forms.
 
-The archive's index is read once per process from its central directory: the lower-cased path's 64-bit hash, the
-entry's data offset, its packed and full sizes, its method and its time, 32 bytes an entry, sorted by hash. A lookup
-is a binary search, as `_PathSet` does today. The names stay in one byte array for listings. A lookup without case
-also serves Linux, where today a missed name lists the folder.
-
-| Overlay | Entries | Central directory | Hash index | Names |
-|---|---|---|---|---|
-| `s1` | 196,004 | 21.5 MB | 6.3 MB | 10.1 MB |
-| `s2` | 140,860 | 15.3 MB | 4.5 MB | 7.2 MB |
-| `ep201` | 45,440 | 6.3 MB | 1.5 MB | 3.7 MB |
-
-Ep201's stack needs about 17 MB for its two indices and names. The index of 13,313 entries parsed in 4–7 ms in Dart,
-with each name decoded into a map; the hash form for `s1` is expected well under 100 ms.
+The archive opens once per process. A lookup is a binary search over the lower-cased name hashes, as `_PathSet` does
+today. The names come once from the crate as one byte array for listings. A lookup without case also serves Linux,
+where today a missed name lists the folder.
 
 ### Files and ranges
 
@@ -129,30 +167,28 @@ with each name decoded into a map; the hash form for `s1` is expected well under
 open it with `File`. A path into an archive cannot be opened so. The lookup gains a file handle, `GameFile`, which
 the folder and the archive forms both give:
 
-- `bytes()` reads the whole file, inflating a deflated entry;
-- `range(start, length)` reads a part, which a stored entry reads in place and a deflated one by inflating from its
-  start (the mesh head reader reads only a GLB's first chunk);
+- `bytes()` reads the whole file, decoding a compressed entry;
+- `range(start, length)` reads a part, which a stored entry reads in place and a compressed one by decoding from its
+  start up to the range's end (the mesh head reader reads only a GLB's first chunk);
 - `length`, `exists` and its time;
 - for a stored entry, the archive's path, the data offset and the length, which a native reader takes.
 
-Listings give paths with their `GameFile`. Every caller moves to the handle in one step. `sliceFile` keeps working on
-a folder overlay and fails loudly on a packed one, with the path asked for and the fix. A packed stack has no hidden
+Listings give paths with their `GameFile`. Every caller moves to the handle. `sliceFile` keeps working on a folder
+overlay and fails loudly on a packed one, with the path asked for and the fix. A packed stack has no hidden
 extraction.
 
 Native readers take ranges. The audio mixer's voice folder (`soundDir`) and the stream feeder read a whole file by
 path in Rust today (`std::fs::read`). They get the archive's path with the entry's offset and length and read that
 range. Audio is always stored. `mappedFile` (the 45 MB manifests that the sim, the UI and the build isolate share) maps a
-stored entry's range of the archive in place of the whole file.
+stored entry's range of the archive in place of the whole file, from the page below the entry's data.
 
 ### Workers
 
-The index is built once per process into native memory (`dart:ffi`'s `malloc`, no native code of ours). Its address
-goes to every isolate and to the streaming design's worker group, which read it in place as typed views; the index is
-not copied per isolate group. Each isolate opens its own handle on each archive and reads with a position and a read
-into its buffer. Dart's file API has no `pread`. A handle's position is per handle. A deflated entry is read
-whole and inflated on the worker that reads it.
+Each read is a read at a position of the archive's one handle in the process (`pread` on macOS and Linux, a read
+with an offset on Windows, through Rust's `FileExt`). The handle keeps no cursor that two isolates could share. A
+compressed entry is decoded on the thread that reads it, in the isolate or worker that asked for it.
 
-An entry that a consumer drops and reads again (`MeshStreams.dropBytes`) pays its inflate again. The run trace
+An entry that a consumer drops and reads again (`MeshStreams.dropBytes`) pays its decoding again. The run trace
 counts these reads.
 
 ### Reads, not mappings
@@ -166,8 +202,8 @@ it needs itself, on all three systems alike.
 ### Read runs
 
 A batch of needed entries (a scene's files from the schedule) is sorted by offset. Neighbours with gaps under 256 KB
-are read in one read, which the worker then splits into its entries. The streaming design's memory budget limits how
-far ahead the worker reads, not how it reads.
+are read in one read. The crate then reads each entry from that buffer, through an archive view over it. The
+streaming design's memory budget limits how far ahead the worker reads, not how it reads.
 
 ## Order of first need
 
@@ -197,66 +233,89 @@ packer's order by first-use time is expected to do no worse.
 
 ## Cold reads
 
-The workstation's game folder is on a spinning disk. Cold, Ep201's first switch held 16.9 s against 2.95 s warm,
-reading 1.35 GB at about 100 reads a second
-([perf](../../areas/perf.md) "Linux on a real display"). An archive turns
-the small files into a few long reads in order. Deflate cuts the bytes to about a sixth: Ep201's scheduled 6.28 GB
-are about 0.95 GB deflated.
+Two sets of Ep201 were copied out and read in the schedule's order: the start set (the recap's and the treasure
+room's scheduled files and cooked folders, 1,431 files, 481 MB) and the small set (all 13,313 scheduled files under
+64 KB, 296 MB). Each was read from a folder and from a zip of the set. The zip was read entry by entry and in runs,
+and cold from a zip of the entries in shuffled order.
 
-On the Mac's SSD, two sets of Ep201 were copied out and each read with Dart in the schedule's order: the start set
-(the recap's and the treasure room's scheduled files and cooked folders, 1,431 files, 481 MB) and the small set (all
-13,313 scheduled files under 64 KB, 296 MB). Each was read from a folder, from a stored zip by position and read, from
-the same zip through a mapping and from a zip of the entries in shuffled order. The copies were written with
-`F_NOCACHE`, which leaves them out of the page cache: a 256 MB file written so read at 2.8 GB/s the first time and 8.7–11 GB/s
-after. Times are of two runs each, in ms, while another agent loaded the Mac (load 10–15):
+On the workstation's spinning disk the zips were packed with zstd at level 9: the start set to 61 MB, the small set
+to 51 MB. A cold read follows a drop of the copies' pages from the page cache (`posix_fadvise`). The reads were made
+by the measurement tool in Rust with the two crates, two runs each, in ms, with the machine otherwise idle (load
+1.1):
+
+| Set | Folder cold · warm | Zip cold · warm | Zip in runs cold · warm | Zip shuffled cold |
+|---|---|---|---|---|
+| Start, 1,431 files, 481 MB | 6,474–6,754 · 80–82 | 615–630 · 197 | 747–748 · 228–232 | 921–924 |
+| Small, 13,313 files, 296 MB | 3,652–3,668 · 91 | 461–481 · 205–206 | 558–559 · 211–212 | 1,454–1,490 |
+
+- Cold, the zip reads the start set 10 to 11 times as fast as the folder and the small set 8 times. It reads an
+  eighth of the bytes and few long ranges.
+- Warm, the zip takes 0.2 s for 0.3 to 0.5 GB on one core: the time is the decoding. The streaming design's worker
+  group decodes on several threads.
+- In runs, the one read of the set comes before the decoding, which then waits. Entry by entry, the kernel's
+  read-ahead runs during the decoding. The worker overlaps the next run's read with this run's decoding.
+- Shuffled, the zip is 1.5 to 3 times slower cold than in order.
+- The folder's cold numbers are a lower bound: the copies' folder entries and inodes stayed cached. The drop needs no
+  privileges and covers only file pages.
+
+On the Mac's SSD the same sets were read with Dart from a folder, from a stored zip by position and read, from the
+same zip through a mapping and from a zip of the entries in shuffled order. The copies were written with
+`F_NOCACHE`, which leaves them out of the page cache: a 256 MB file written so read at 2.8 GB/s the first time and
+8.7–11 GB/s after. Times are of two runs each, in ms, while another agent loaded the Mac (load 10–15):
 
 | Set | Folder cold · warm | Zip cold · warm | Zip mapped cold · warm | Zip shuffled cold |
 |---|---|---|---|---|
 | Start, 1,431 files, 481 MB | 332–427 · 109–156 | 153–155 · 86–102 | 1,080–2,346 · 110–128 | 462–746 |
 | Small, 13,313 files, 296 MB | 1,640–2,382 · 343–561 | 101–119 · 87–105 | 555–748 · 48–59 | 2,053–2,274 |
 
-- In order, the zip reads the small files 16 to 20 times as fast as the folder cold and 4 to 5 times warm. Each
-  folder file costs an open, a read and a close; cold, each one waits for the SSD on its own.
+- In order, the stored zip reads the small files 16 to 20 times as fast as the folder cold and 4 to 5 times warm.
+  Each folder file costs an open, a read and a close; cold, each one waits for the SSD on its own.
 - Shuffled, the zip is as slow cold as the folder. The gain comes from the order, not from one file.
-- The folder's cold numbers are a lower bound: the copies' folder entries and metadata stayed cached.
 
 ## Size
 
-Each kind was sampled at random over the live folder (up to 400 files and 80 MB a kind) and packed file by file, as
-zip packs entries. Packed size as a share of the full size:
+Each kind was sampled at random over the workstation's copy of the game folder (636,763 files, 64.2 GB; up to 400
+files and 80 MB a kind) and packed file by file with the `zstd` crate, as zip packs entries. The share is the packed
+size against the full size, with the entries that save under 10 % stored. Decoding is in MB of output a second on one
+core of the workstation's Ryzen 7 5800X:
 
-| Kind | GB | Deflate | zstd 3 | Inflate in Dart |
-|---|---|---|---|---|
-| S2 textures (KTX2) | 13.75 | 0.14 | 0.13 | 1,283 MB/s |
-| S2 texture arrays (cooked KTX2) | 3.14 | 0.26 | 0.26 | |
-| S1 texture arrays (cooked KTX2) | 4.46 | 0.16 | 0.17 | |
-| S1 textures (KTX2) | 1.41 | 0.24 | 0.26 | |
-| S1 and S2 records (JSON) | 9.26 | 0.05 | 0.04–0.05 | 2,127 MB/s |
-| S2 meshes (GLB) | 3.45 | 0.21 | 0.18 | 846 MB/s |
-| S1 meshes (GLB) | 0.85 | 0.21 | 0.25 | |
-| S1 and S2 clips (GLB) | 5.30 | 0.22–0.35 | 0.21–0.35 | 953 MB/s |
-| Scenes (`.fscene`) | 0.72 | 0.04 | 0.03 | |
-| Programs (GLSL sources) | 1.78 | 0.23–0.33 | 0.25–0.35 | |
-| Enlighten and probes (`.bin`) | 1.04 | 0.40–0.52 | 0.41–0.53 | |
-| Audio (Ogg, mp3) | 6.35 | 0.95–0.99 | 0.95–1.00 | stored |
-| PNG images | 4.03 | 0.97–0.98 | 0.98–0.99 | stored |
-| Shader bundles (`.gz`) | 4.05 | 0.99 | 1.00 | stored |
-| Geometry pools (`.glb.gz`) | 3.08 | 0.90–0.97 | 0.78–0.98 | stored |
+| Kind | GB | Deflate 6 | zstd 3 | zstd 9 | Packing at 9 | Decoding |
+|---|---|---|---|---|---|---|
+| S2 textures (KTX2) | 13.75 | 0.14 | 0.14 | 0.13 | 215 MB/s | 3,555 MB/s |
+| S1 texture arrays (cooked KTX2) | 4.46 | 0.16 | 0.21 | 0.20 | 138 MB/s | 2,174 MB/s |
+| S2 texture arrays (cooked KTX2) | 3.13 | 0.26 | 0.19 | 0.16 | 109 MB/s | 2,043 MB/s |
+| S1 textures (KTX2) | 1.41 | 0.24 | 0.25 | 0.23 | 128 MB/s | 2,035 MB/s |
+| S1 and S2 records (JSON) | 9.26 | 0.05 | 0.04–0.05 | 0.03–0.04 | 280–300 MB/s | 6,738–7,485 MB/s |
+| S2 meshes (GLB) | 3.45 | 0.21 | 0.18 | 0.16 | 135 MB/s | 2,120 MB/s |
+| S1 meshes (GLB) | 0.85 | 0.21 | 0.24 | 0.22 | 103 MB/s | 1,501 MB/s |
+| S1 and S2 clips (GLB) | 5.30 | 0.22–0.35 | 0.21–0.37 | 0.20–0.36 | 112–141 MB/s | 1,725–2,267 MB/s |
+| Scenes (`.fscene`) | 0.72 | 0.04 | 0.03 | 0.02 | 315–351 MB/s | 8,296–9,514 MB/s |
+| Programs (GLSL sources) | 1.59 | 0.23–0.33 | 0.25–0.35 | 0.23–0.34 | 58–79 MB/s | 917–1,348 MB/s |
+| Enlighten and probes (`.bin`) | 1.04 | 0.40–0.52 | 0.41–0.50 | 0.38–0.47 | 69–74 MB/s | 1,226–1,240 MB/s |
+| Audio (Ogg, mp3) | 6.35 | 0.95–0.99 | 0.98–1.00 | 0.98–1.00 | | stored |
+| PNG images | 4.03 | 0.97–0.98 | 1.00 | 1.00 | | stored |
+| Shader bundles (`.gz`) | 3.46 | 0.99 | 1.00 | 1.00 | | stored |
+| Geometry pools (`.glb.gz`) | 3.08 | 0.90–0.97 | 0.83–1.00 | 0.83–1.00 | 162 MB/s | 2,356 MB/s |
 
-The decoded BC blocks of S2's textures pack to a seventh. The JSON records pack to a twentieth.
+The deflate column is the first design's sample on the Mac. The decoded BC blocks of S2's textures pack to an eighth.
+The JSON records pack to a twenty-fifth. zstd decodes the textures, meshes and clips at 1.5 to 3.6 GB/s a core, where
+Dart's zlib inflated them at 0.85 to 1.3 GB/s on the Mac.
 
 | Policy | S1 | S2 | All |
 |---|---|---|---|
-| Folder | 24.0 GB | 41.0 GB | 65.0 GB |
-| Deflate, stored where it saves under 10 % | 9.3 GB | 16.0 GB | 25.3 GB |
-| zstd level 3 for every entry | 8.8 GB | 15.8 GB | 24.6 GB |
-| Deflate with textures and arrays stored | 14.2 GB | 30.2 GB | 44.4 GB |
+| Folder (the workstation's copy) | 24.0 GB | 40.1 GB | 64.2 GB |
+| zstd 1, stored where it saves under 10 % | 9.6 GB | 15.4 GB | 24.9 GB |
+| zstd 3, the same | 9.1 GB | 15.0 GB | 24.1 GB |
+| zstd 9, the same | 8.9 GB | 14.6 GB | 23.5 GB |
+| Deflate 6, the same (the Mac's folder) | 9.3 GB | 16.0 GB | 25.3 GB |
 
-Packing at level 6 runs at 48–220 MB/s a core (meshes slowest, records fastest). The whole folder is about 47 GB to
-deflate, a few minutes on the Mac's cores.
+Level 9 is the packer's level. Levels 6 to 12 packed the large kinds within 1 % of each other on equal samples of
+40 MB (the S2 textures 0.108, 0.106 and 0.106). Level 15 packed at most 3 % smaller at a fifth of level 9's speed.
+Decoding does not depend on the level. Level 9 packs at 100 to 300 MB/s a core: the compressed kinds, about 47 GB,
+are about 5 minutes of one core's work, under a minute on the workstation's 8 cores.
 
-The pools are gzip files of their own at a low level: zstd packs S1's pools to 0.78 of their gzip size. Pools
-written plain and deflated by the archive would leave one layer of compression. That is a change of the cook's
+The pools are gzip files of their own at a low level: zstd packs S1's pools to 0.83 of their gzip size. Pools
+written plain and compressed by the archive would leave one layer of compression. That is a change of the cook's
 output, left for later.
 
 ## The tools
@@ -265,10 +324,11 @@ output, left for later.
 its command line.
 
 - **pack** writes `<overlay>.zip.new` from the archive's entries and the loose files: a loose file replaces the entry
-  at its path, a removed path is left out. An entry that stays is copied in its packed form, with no inflate and
-  no deflate. It orders the entries by first need, renames the new archive over the old one and deletes the folded
-  loose files. A folder overlay is packed whole the same way. `--check` reads every entry through the index, checks
-  its CRC and compares its bytes with those of its source file.
+  at its path, a removed path is left out. An entry that stays is copied in its packed form (`raw_copy_file`), with
+  no decoding and no compression. New entries are compressed on every core. It orders the entries by first need,
+  renames the new archive over the old one and deletes the folded loose files. A folder overlay is packed whole the
+  same way. `--check` reads every entry through the index, checks its CRC and compares its bytes with those of its
+  source file.
 - **unpack** writes the archive's entries as loose files (all of them or the paths given). Unpacked whole, it
   deletes the archive. The overlay is then a folder overlay.
 - **take** writes the new overlay as a folder, as today, then packs it when the overlay it replaces was packed.
@@ -277,7 +337,7 @@ its command line.
   The season's pack folds its loose files at the end of `update`. Every episode reads the same bytes before and
   after, as today's check proves.
 - **update** and **remake** work through take and balance. `update --check` reads `metadata.yml` and the times. For
-  a packed overlay the times come from the index; the cooked records' staleness compares entry times in seconds.
+  a packed overlay the times come from the index, in two-second steps.
 - **mark** (`mcsm game mark <episode>… --at=<commit> --step=<text>`) adds a provenance step to `metadata.yml` and
   touches no file. It replaces the coordinator's `game-mark.sh` round trip of `copy` and `take`, which would unpack
   and pack each episode.
@@ -291,8 +351,7 @@ Windows the rename fails while a player has the archive open. The tool then stop
 
 ## Editing
 
-All assets stay editable, as the goals ask. A packed file is one whole entry of a standard zip at its usual path. Any
-zip tool opens it.
+All assets stay editable, as the goals ask. A packed file is one whole entry of a standard zip at its usual path.
 
 - To edit one file, `mcsm game unpack ep201 meshes/obj_x.glb` writes it loose into `ep201/`, where it is read over
   the archive's. Editing a loose file needs no tool.
@@ -303,6 +362,8 @@ zip tool opens it.
 
 ## Checks
 
+- The package's tests write archives with the crate, read them back and open them with Python 3.14's `zipfile`
+  as an independent reader.
 - The reader's tests read a small overlay in both forms and compare every file's bytes, listing and time.
 - `mcsm game pack --check` on every overlay of the live folder after it is packed.
 - The gate's D1 runs on the treehouse packed. D1 stays byte-identical to the folder form. Route fingerprints and
@@ -313,9 +374,9 @@ zip tool opens it.
 
 ## Steps
 
-1. The zip package in prismarine: reading the central directory into the hash index in native memory, entry reads
-   and ranges, the writer with deflate, alignment, zip64, times and raw entry copies. Check: archives open and test
-   in Python's `zipfile`, `unzip -t` and pub's `archive`; an index of 196,004 entries.
+1. `prismarine_archive` in prismarine: the crates behind a Dart binding, the index, entry reads and ranges, reads in
+   runs, the writer with zstd, stored entries, raw copies, the order and the times. Check: archives open and test in
+   Python's `zipfile`; an index of 196,004 entries; the native library built for the six targets.
 2. `mcsm_paths`: packed layers in `SliceOverlays`, `GameFile`, listings, `sliceFile` failing on packed layers.
    Check: the reader's tests in both forms.
 3. Every caller moved to `GameFile`, the mixer's native reads by range, `mappedFile` by range. Check: the gate on
@@ -324,48 +385,23 @@ zip tool opens it.
    route replay byte-identical against the folder form; `pack --check`.
 5. The tools on packed overlays: take, balance, update, remake, mark, copy, check. Check: `update` on a packed copy
    after a change that makes an episode stale; balance reads the same bytes before and after.
-6. Measure on both machines. On the workstation with the page cache dropped (`cache.py drop`), Ep201 from a new game,
-   folder against packed: the first switch's hold and the bytes read. On the Mac, the same start and the footprint over
-   the Ep205 route. The streaming design's holds stay within their spread.
+6. Measure the player on both machines. On the workstation with the page cache dropped (`cache.py drop`), Ep201 from
+   a new game, folder against packed: the first switch's hold and the bytes read. On the Mac, the same start and the
+   footprint over the Ep205 route. The streaming design's holds stay within their spread.
 7. Pack the live folders, then the gate and D1. The corpus runs once at the end.
 
 ## Not measured
 
-- The spinning disk itself: the main case, measured in step 6. The Mac's SSD numbers above show the effect of order
-  and of the count of files, not the disk's seeks.
-- Cold folder metadata on macOS: the copies' folder entries stayed cached.
+- The player on archives: the numbers above are of the reads alone, by a Rust tool and a Dart benchmark.
+- Ep201's whole schedule on the spinning disk. A set read out of a season's archive of 14.6 GB, where the runs
+  are farther apart than in a set's own zip.
+- Cold folder metadata: on both machines the copies' folder entries stayed cached.
+- zstd's decoding on the Mac's cores. The decoding of a set on several threads.
 - Windows, where every file opened costs more (the file system's filters, the virus scanner), the gain is expected to
   be larger.
-- The player on archives: the numbers above are a Dart benchmark of the reads alone.
-- zstd in Dart: the SDK has no zstd, the numbers are from Python's binding of the C library.
 - Mappings with read-ahead advice (`madvise`).
 - The time to pack the whole folder and to rewrite `s2`'s archive on each machine.
-
-## Decisions for the owner
-
-- **The container.** Zip with stored and deflated entries; zip with zstd; or a pack format of our own (an index file
-  and one data file). Recommendation: zip with deflate. Every zip tool opens it and the Dart SDK inflates it. zstd
-  saves 3 % more.
-- **Compression of textures and meshes.** Deflate every entry that saves at least 10 % (65 GB to 25 GB, cold reads
-  of a sixth of the bytes, an inflate of about 1.3 GB/s a worker core), or store textures and meshes for reads in
-  place and mappings (65 GB to 44 GB). Recommendation: deflate. The streaming design's line that stores them changes
-  with this decision.
-- **One archive per overlay**, per season with its episodes in one file, or per kind as CryEngine's old level caches.
-  Recommendation: per overlay. The overlay stays the unit that tools take, remake and turn off.
-- **The layout.** The overlay's folder holds `metadata.yml`, `<overlay>.zip` and loose files read over the archive;
-  or one zip per overlay in the game folder with `metadata.yml` inside. Recommendation: the folder. A provenance step
-  then rewrites one small file. A loose file is the way to edit.
-- **The extension.** `.zip` or `.pak`. Recommendation: `.zip`, which a person's system opens with a double click.
-- **Loose files over the archive in every build**, or the archive first in shipped builds as CryEngine does against
-  cheating. Recommendation: loose files first in every build. The game is offline.
-- **Mods.** Folders, with the packed form accepted by the reader; a single zip that a player drops in comes with the
-  runtime mods. Recommendation: as stated.
-- **The live folders packed** on the Mac and the workstation after step 6, with the gate and D1 on the packed form.
-  Agents' copies become extractions (Ep201's whole view is 11.9 GB). Recommendation: pack them.
-- **Our own zip code in prismarine** with `dart:io`'s zlib, or pub's `archive` package as the container. Our rules
-  take infrastructure from established libraries. `archive` decodes its directory into objects and has no aligned
-  writing, no raw entry copy and no index in native memory. Recommendation: our own container code of a few hundred
-  lines with the compression from `dart:io`. The tests use `archive` and Python's `zipfile` as independent readers.
+- Zip tools other than Python's `zipfile`, `unzip` and `bsdtar` on zstd entries (7-Zip, Windows' Explorer).
 
 [crypak]: https://www.cryengine.com/docs/static/engines/cryengine-3/categories/1638401/pages/15010579
 [levelcache]: https://www.cryengine.com/docs/static/engines/cryengine-3/categories/1638401/pages/6193444

@@ -140,10 +140,11 @@ The upload itself stays on the engine's thread. A mesh's upload is ~0.2 ms of th
 The streaming reads go through one reader: a path in the game folder gives bytes or a byte range of a file. No
 consumer calls `File` for a scheduled file. The reader resolves the path across the overlays as `sliceFile` does.
 
-An overlay packed into one archive ([goals](../../memory/goals.md) "Overlays packed into archives") slots in behind
-the same reader. The archive's central directory maps each path to its offset and size. Meshes, textures and
-shards are stored uncompressed, so a read is a range of the archive file, and the archive can be memory-mapped.
-The schedule's file indices then map to archive offsets, and the worker group reads them directly.
+An overlay packed into one zip archive ([overlay archives](2026-12-02-overlay-archives-design.md)) is read through
+the same reader. The archive's central directory maps each path to its entry. Meshes, textures, records and shards
+are compressed with zstd. The worker reads a scene's entries in runs of the archive file and decodes each entry on its
+own thread, at 1.5 to 3.6 GB/s a core. Audio and the records that `mappedFile` maps are stored. The schedule's file
+indices map to archive entries.
 
 ## Collections
 
