@@ -1,6 +1,6 @@
 ---
 name: goals
-description: Open goals for mcsm in the owner's order — archives and schedules in flight; then production grade (tests without private data, Windows, female overlays, docs and README, a setup GUI and self-contained releases with an updater); then the engine (one set of shaders, one engine, S1's glow check); then performance (60 fps, audio pools); then mods (runtime mods, mods not compiled in, the choice flowchart, smooth transitions, Vibrant Visuals); the editor far off
+description: Open goals for mcsm in the owner's order — archives and schedules in flight; then production grade (tests without private data, Windows, female overlays, docs and README, a setup GUI, self-contained releases with an updater, game folder migrations); then the engine (one set of shaders, one engine, S1's glow check); then performance (60 fps, audio pools); then mods (runtime mods, mods not compiled in, the choice flowchart, smooth transitions, Vibrant Visuals); the editor far off
 type: project
 ---
 
@@ -44,7 +44,10 @@ Done goals leave this page: their results live in the area docs and their choice
 - A proper name, title and description for the player.
 - A setup app with a GUI for the first run: point it at one's Season One and Season Two installs, it slices and cooks them into the game folder with progress, checks and plain errors, so the first setup is easy (the `mcsm game` tools behind it).
 - Self-contained releases of the player for macOS, Windows and Linux that one points at the installs and gets a game from, with an updater (the player and its engine, and the game folder remade or marked when a new version needs it).
-- When this is done, mcsm counts as production grade; the engine work comes next (owner, 2026-12-02).
+### Game folder migrations
+
+- A player version whose slicer or cook output changes brings a player's existing game folder forward without slicing it all again: each overlay records the format it was made with (its provenance and a format version), a release names the migrations it needs (a recook of one record, a marked step, a remake of only what changed), and the updater runs them with progress, in place or by remaking an overlay beside the old one and swapping it in; a folder too old to migrate is remade from the installs (owner, 2026-12-02: worked out within the production work, before releases ship). The tools today (`game update`, `mark`, `take`, `remake`) are the start of it.
+- When this and the items above are done, mcsm counts as production grade; the engine work comes next (owner, 2026-12-02).
 
 ## The engine
 
