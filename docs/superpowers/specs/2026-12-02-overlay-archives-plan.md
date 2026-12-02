@@ -13,9 +13,9 @@ coordinator packs them. Every step until then proves itself on packed copies in 
 ## A1, the archive package in prismarine
 
 `packages/prismarine_archive`: a Rust crate in `native/` built by the package's hook through `prismarine_cargo`,
-and its Dart binding. Dependencies, pinned in `Cargo.toml` with their licences in its comments and in the package's
-README: `zip` `=9.7.3` (MIT; default features off, `zstd` and `deflate-flate2-zlib-rs` on) and `zstd` `=0.14.5`
-(BSD-3 or MIT, the zip crate's own version).
+and its Dart binding. Dependencies, pinned in `Cargo.toml` and `Cargo.lock` with their licences in its comments and in
+the package's README: `zip` `=9.7.3` (MIT; default features off, `zstd`, `deflate-flate2-zlib-rs` and `time` on), the
+`zstd` 0.14.5 that it uses (BSD-3, building libzstd from source) and `time` 0.3 for the entries' times in UTC.
 
 - The open archives are a process-wide table in the library. An archive opens once per path. Its handle is a
   number, valid in every isolate and isolate group of the process. Opening reads the central directory through

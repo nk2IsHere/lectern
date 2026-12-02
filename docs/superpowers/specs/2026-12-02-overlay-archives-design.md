@@ -93,7 +93,7 @@ Archives per kind are left out here for the same reason: a scene's meshes, textu
 ## Libraries
 
 The archive code is the Rust crates `zip` 9.7.3 ([zip2](https://github.com/zip-rs/zip2), MIT) and `zstd` 0.14.5
-(BSD-3 or MIT, the bindings of the C library `libzstd`, built from the source that the `zstd-sys` crate ships). They
+(BSD-3, the bindings of the C library `libzstd`, built from the source that the `zstd-sys` crate ships). They
 go into a new prismarine package, `prismarine_archive`, whose build hook builds them through `prismarine_cargo` with
 the Dart binding beside them. `zip` 9.7.3 is the last release that builds with the project's Rust 1.88. Its default
 features are turned off: the package enables `zstd` and `deflate-flate2-zlib-rs` (a Rust port of zlib) for the
