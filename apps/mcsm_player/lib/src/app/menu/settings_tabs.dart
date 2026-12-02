@@ -180,7 +180,7 @@ UiSettingsTab _gameplay(GameMenuState m) =>
       ),
       UiSettingCheck(
         'verbGaps',
-        'Keep Selection Between Verbs',
+        'Keep Verb Selection',
         value: switch (m.pref(keepVerbGapsPref)) {
           final num v => v != 0,
           final bool b => b,
