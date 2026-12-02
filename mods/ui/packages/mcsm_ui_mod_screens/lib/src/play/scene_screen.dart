@@ -293,8 +293,16 @@ class SceneScreenPainter extends CustomPainter {
       pa = _blended(pa, pt);
       final pc = coloured || pt != t;
       final pargb = pa << 24 | (pt & 0xFFFFFF);
+      final mk = part.moveKeys!;
       _paint
-        ..shader = _shaderOf(image, v['uvU'], v['uvV'], row)
+        ..shader = _shaderOf(
+          image,
+          v[mk[0]] ?? v['uvU'],
+          v[mk[1]] ?? v['uvV'],
+          row,
+          scaleU: v[mk[2]],
+          scaleV: v[mk[3]],
+        )
         ..color = pc ? const Color(0xFFFFFFFF) : _paint.color;
       final vertices = turned
           ? _turnedVertices(part, pc ? pargb : null)
@@ -659,32 +667,40 @@ final class _TextCache {
   int px = -1, color = 0, alpha = -1;
 }
 
-/// The shaders of the images by their texture offsets along u and v.
-final _offsetShaders = <(ui.Image, double, double), ui.ImageShader>{};
+/// The shaders of the images by their texture offsets and scales along u
+/// and v.
+final _offsetShaders =
+    <(ui.Image, double, double, double, double), ui.ImageShader>{};
 
 /// The shader of [image] for the parts' texture coordinates, 0 to 1 across
 /// any texture, moved along u by [offsetU] (S1's slider handle, selected)
 /// and along v by [offsetV] (the UI material's texture offset, which the
-/// list buttons' select chores key to the atlas's selected row) and [row].
+/// list buttons' select chores key to the atlas's selected row) and [row],
+/// and scaled by [scaleU] and [scaleV] (a frame of S1's heart flipbook is a
+/// quarter of its texture).
 ui.ImageShader _shaderOf(
   ui.Image image,
   Object? offsetU,
   Object? offsetV,
-  double row,
-) {
+  double row, {
+  Object? scaleU,
+  Object? scaleV,
+}) {
   final u = offsetU is double && !offsetU.isNaN ? offsetU : 0.0;
   final v = (offsetV is double && !offsetV.isNaN ? offsetV : 0.0) + row;
+  final su = scaleU is double && scaleU > 0 ? scaleU : 1.0;
+  final sv = scaleV is double && scaleV > 0 ? scaleV : 1.0;
   // A chore that moves the offset makes a shader a frame while it plays.
   if (_offsetShaders.length > 256) _offsetShaders.clear();
   // alloc: an image's first shader at an offset
-  return _offsetShaders[(image, u, v)] ??= ui.ImageShader(
+  return _offsetShaders[(image, u, v, su, sv)] ??= ui.ImageShader(
     image,
     TileMode.clamp,
     TileMode.clamp,
     (Matrix4.diagonal3Values(
-      1 / image.width,
-      1 / image.height,
+      1 / (image.width * su),
+      1 / (image.height * sv),
       1,
-    )..setTranslationRaw(-u, -v, 0)).storage,
+    )..setTranslationRaw(-u / su, -v / sv, 0)).storage,
   );
 }

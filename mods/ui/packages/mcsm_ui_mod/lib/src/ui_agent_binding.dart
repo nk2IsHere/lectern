@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:prismarine_ui/prismarine_ui.dart' show UiModel;
 
+import 'ui_legacy_material.dart';
 import 'ui_place.dart';
 
 /// The numbers an agent publishes, by index into its kept values:
@@ -216,6 +217,8 @@ final class UiAgentReader {
       _lastMesh = mesh;
       _textures = _textureKeys = _colorKeys = _drawn = null;
       _runtimeKeys = null;
+      _legacy = null;
+      _legacyRead = false;
       _colors = null;
       m.set(screen, item, 'mesh', mesh);
     }
@@ -344,6 +347,14 @@ final class UiAgentReader {
       last[i] = t;
       m.set(screen, item, keys[i], t);
     }
+    // An S1 mesh's materials, which its chores key by their textures' names.
+    if (!_legacyRead) {
+      _legacyRead = true;
+      if (s.materialRuntime == null && _lastMesh != null) {
+        _legacy = UiLegacyMaterials.of(s, _lastMesh!, names);
+      }
+    }
+    _legacy?.read(s, agent, m, screen, item);
     final t1 = last[0], t2 = names.length > 1 ? last[1] : null;
     if (t1 != _texture) m.set(screen, item, 'texture', _texture = t1);
     if (t2 != _texture2) m.set(screen, item, 'texture2', _texture2 = t2);
@@ -354,6 +365,11 @@ final class UiAgentReader {
   /// three a texture, 0 for none. Null when the agent has none.
   List<int>? _runtimeKeys;
   String? _runtimeFile, _runtimeStem;
+
+  /// The runtime properties of an S1 mesh's materials, null for an S2
+  /// mesh or one without materials of its own.
+  UiLegacyMaterials? _legacy;
+  bool _legacyRead = false;
 
   /// The stem of [file], or [same] when it names that texture.
   // alloc-cold: a texture that a chore sets, once per change.

@@ -24,6 +24,9 @@ final class UiMeshPart {
     required this.faces,
   }) : textureKey = texture == null ? null : 'tex.$texture',
        colorKey = texture == null ? null : 'col.$texture',
+       moveKeys = texture == null
+           ? null
+           : ['mu.$texture', 'mv.$texture', 'su.$texture', 'sv.$texture'],
        keepsSide = texture == _verbIcon,
        middleX = _middleX(positions, indices);
 
@@ -49,6 +52,11 @@ final class UiMeshPart {
   /// The key of an item that gives the runtime Diffuse Color of this
   /// part's material (a `texture` binding).
   final String? colorKey;
+
+  /// The keys of an item that give the moves along u and v and the scales
+  /// along u and v of this part's texture coordinates, which S1's chores
+  /// key on its material (S1's heart losing its fill).
+  final List<String>? moveKeys;
 
   /// The part shows its picture unmirrored on a mirrored agent, as S2's
   /// verb icon does on a verb turned half round about y [LOCAL Ep202

@@ -41,26 +41,6 @@ GameSession _session(String slice, InputReplay replay) {
   );
 }
 
-void _boot(GameSession g, Map<String, Object?> start) {
-  final set = g.bootEpisodeSet;
-  switch (start['kind']) {
-    case 'continue':
-      g.bootContinue(set, save: start['save'] as String?);
-    case 'load':
-      g.bootLoadGame(set, start['bundle']! as String);
-    case 'debug':
-      g.bootDebugEntry(
-        set,
-        start['script']! as String,
-        start['command'] as String?,
-      );
-    case 'episode':
-      g.bootEpisode(set, choices: start['choices'] as String? ?? 'random');
-    default:
-      g.boot();
-  }
-}
-
 void main(List<String> args) {
   registerUiMod();
   if (args.contains('--help') || args.isEmpty) {
@@ -83,7 +63,8 @@ void main(List<String> args) {
     exit(1);
   }
   replay.bootWindow(g);
-  _boot(g, replay.start!);
+  // The route's start as the player boots it, its drive script too.
+  bootStart(g, replay.start!);
   final view = UiReplica();
   var restored = false;
   void show() {
