@@ -7,11 +7,9 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
-/// The Ep101 trial slice (pristine):
-/// `$MCSM_EP101_SLICE`, or its place on the drive.
+/// Ep101's overlay in the game folder, or `$MCSM_EP101_SLICE`.
 final ep101 =
-    Platform.environment['MCSM_EP101_SLICE'] ??
-    mcsmPath('research/2026-10-13/episode/ep101/slices/adv_forestTreehouse');
+    Platform.environment['MCSM_EP101_SLICE'] ?? convertedSlice('ep101');
 
 void main() {
   final skip = sliceGameFile(ep101, 'manifest.json') != null

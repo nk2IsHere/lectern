@@ -7,12 +7,11 @@ import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
-/// Walk paths (`CompressedPathBlockingValue`) on the Ep101 trial slice
-/// (`$MCSM_EP101_SLICE`, as skeleton_pose_data_test). Expected values from
-/// an independent Python reference.
+/// Walk paths (`CompressedPathBlockingValue`) on Ep101's overlay in the game
+/// folder (`$MCSM_EP101_SLICE`, as skeleton_pose_data_test). Expected values
+/// from an independent Python reference.
 final ep101 =
-    Platform.environment['MCSM_EP101_SLICE'] ??
-    mcsmPath('research/2026-10-13/episode/ep101/slices/adv_forestTreehouse');
+    Platform.environment['MCSM_EP101_SLICE'] ?? convertedSlice('ep101');
 
 void main() {
   final skip = sliceGameFile(ep101, 'manifest.json') != null
