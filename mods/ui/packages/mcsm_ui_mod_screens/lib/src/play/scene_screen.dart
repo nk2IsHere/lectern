@@ -219,9 +219,7 @@ class SceneScreenPainter extends CustomPainter {
     final coloured = (t & 0xFFFFFF) != 0xFFFFFF || alpha8 < 255;
     final fill = _fillOf(v);
     if (fill != null && PlayAssets.lowerOf(lookStem).contains('progressfill')) {
-      // A struggle meter: its shader cuts the ring at the paused chore's
-      // share; the arc in its tint stands for it.
-      _arc(canvas, mesh, fill, 0.85, 0.2, t | 0xFF000000);
+      _meter(canvas, mesh, assets, v, fill, alpha8, turned);
       canvas.restore();
       return;
     }
@@ -320,6 +318,65 @@ class SceneScreenPainter extends CustomPainter {
     if (fill != null) _arc(canvas, mesh, fill, 1.15, 0.1, 0xFFFFD84A);
     canvas.restore();
   }
+
+  /// Draws a struggle meter [mesh] filled to [share]. Its first part is the
+  /// ring round a pad button, its second the band round a key, which the
+  /// keyboard's fill chore shows. The fill chore moves the texture along u
+  /// from 0 to 0.5 over its length, and the texture is opaque over its first
+  /// half [LOCAL S1 ui_struggle_mashProgressFillKeyboard.chore, S2
+  /// ui_quicktimeEvent_struggleMashProgressFillKeyboard.chore,
+  /// ui_quicktimeEvent_struggleMashProgressMeter.d3dtx]. An S1 meter takes
+  /// S2's green, which S2's fill chores key.
+  void _meter(
+    Canvas canvas,
+    UiMesh mesh,
+    PlayAssets assets,
+    Map<String, Object?> v,
+    double share,
+    int alpha8,
+    bool turned,
+  ) {
+    final parts = mesh.parts;
+    if (parts.isEmpty) return;
+    final part = parts.length > 1 && v['fill2'] is double ? parts[1] : parts[0];
+    final texture = part.texture;
+    final image = texture == null ? null : assets.image(texture);
+    if (image == null) return;
+    final s1 = screen.items['scene']?.values['season'] == 's1';
+    final tint = s1 ? meterGreen : _tintOf(v);
+    final argb = _blended(alpha8, tint) << 24 | (tint & 0xFFFFFF);
+    _paint
+      ..shader = _meterShader(image, share.clamp(0.0, 1.0) * 0.5)
+      ..color = const Color(0xFFFFFFFF);
+    canvas.drawVertices(
+      turned ? _turnedVertices(part, argb) : _tintedOf(part, argb),
+      BlendMode.modulate,
+      _paint,
+    );
+  }
+
+  /// S2's struggle meter green [LOCAL S2
+  /// ui_quicktimeEvent_struggleMashProgressFill.chore].
+  static const meterGreen = 0xFF24C108;
+
+  /// The shader of a meter's texture moved [offset] along u, repeated.
+  static ui.ImageShader _meterShader(ui.Image image, double offset) {
+    final key = (image, (offset * 512).round());
+    if (_meterShaders.length > 64) _meterShaders.clear();
+    // alloc: a meter's shader at a new share, a 512th of the fill apart
+    return _meterShaders[key] ??= ui.ImageShader(
+      image,
+      TileMode.repeated,
+      TileMode.clamp,
+      (Matrix4.diagonal3Values(
+        1 / image.width,
+        1 / image.height,
+        1,
+      )..setTranslationRaw(-key.$2 / 512, 0, 0)).storage,
+    );
+  }
+
+  static final _meterShaders = <(ui.Image, int), ui.ImageShader>{};
 
   /// The alpha [alpha8] of a part in the tint [argb] as it draws over the
   /// scene ([blendAlpha]). A light pill of 0.6 shows as 0.79, as the
