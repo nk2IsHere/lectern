@@ -51,7 +51,7 @@ What is in flight right now is in [state.md](state.md).
 
 ## Overlays packed into archives
 
-- Each overlay can be packed into one archive (zip), and packed is the default for a shipped game, as CryEngine's `.pak` files are (owner, 2026-12-01; after streaming and HDR output): the game folder then holds a season's and each episode's archive beside their `metadata.yml`, and the lookup reads through them as it reads folders today; an unpacked folder stays usable for development and mods. Open for its design: compression per file type (meshes and textures stored, text compressed), how streaming reads from it (offsets for direct reads, memory mapping), how a remake and a mod update an archive, and the size and load-time gains measured on both machines.
+- Each overlay can be packed into one archive (zip), and packed is the default for a shipped game, as CryEngine's `.pak` files are (owner, 2026-12-01; after streaming and HDR output): the game folder then holds a season's and each episode's archive beside their `metadata.yml`, and the lookup reads through them as it reads folders today; an unpacked folder stays usable for development and mods. Designed in the [overlay archives spec](../superpowers/specs/2026-12-02-overlay-archives-design.md): one zip per overlay beside its `metadata.yml`, deflated where it saves (65 GB to about 25 GB), entries in order of first need, loose files read over the archive; its decisions wait for the owner, and the load-time gain on the workstation's spinning disk is its step 6.
 
 ## One UI in Flutter
 
