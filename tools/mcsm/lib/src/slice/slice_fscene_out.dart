@@ -51,11 +51,7 @@ extension _SliceFsceneOut on SliceRun {
     final failed = assets.where((a) => a['status'] != 'converted').length;
     write('manifest.json', utf8.encode(jsonText(manifest)));
     // The clip census: what the game can play that the slice lacks.
-    final audit = sliceClipAudit(
-      gaps: g.gaps,
-      assets: assets,
-      exists: (rel) => File('$dir/$rel').existsSync(),
-    );
+    final audit = sliceClipAudit(gaps: g.gaps, assets: assets, exists: written);
     write('audit.json', utf8.encode(jsonText(audit)));
     // The records join the manifest: an episode's folder holds its manifest
     // and its assets.
@@ -66,6 +62,7 @@ extension _SliceFsceneOut on SliceRun {
       failed,
       g.unresolved.length,
       clipGaps: audit['count'] as int,
+      archive: archive,
     );
   }
 }

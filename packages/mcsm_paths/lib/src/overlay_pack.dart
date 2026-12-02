@@ -330,3 +330,113 @@ int unpackOverlay(String dir, {List<String> paths = const []}) {
   }
   return n;
 }
+
+/// A new packed overlay in the folder [dir], written entry by entry: each
+/// file goes into `<name>.zip` as it comes and is compressed on the calling
+/// thread. A path that [staged] accepts is written as a loose file of the
+/// folder, for a later step that reads it or writes it again, and goes into
+/// the archives at [finish]. A path written again after it went into the
+/// archive is kept as a loose file and folded in at [finish] too.
+final class OverlayWriter {
+  OverlayWriter._(this.dir, this.staged, this._store, this._w);
+
+  // alloc-cold: once per overlay that a tool writes.
+  /// Starts the overlay in [dir], which must hold no files yet.
+  factory OverlayWriter(
+    String dir, {
+    bool Function(String rel) staged = _none,
+    int level = 9,
+    bool Function(String rel) store = storedEntry,
+  }) {
+    final d = Directory(dir)..createSync(recursive: true);
+    if (d.listSync().isNotEmpty) {
+      throw StateError(
+        'write $dir: the folder is not empty. Delete it first or write a '
+        'folder with --into=folder.',
+      );
+    }
+    return OverlayWriter._(
+      dir,
+      staged,
+      store,
+      ArchiveWriter(PackedLayer.archivePath(dir), level: level),
+    );
+  }
+
+  final String dir;
+
+  /// Whether the path [rel] is written as a loose file until [finish].
+  final bool Function(String rel) staged;
+  final bool Function(String rel) _store;
+  final ArchiveWriter _w;
+
+  /// The entries in the archive, lower-cased to their names.
+  final _names = <String, String>{};
+
+  /// The lower-cased paths written again after they went into the archive.
+  final _again = <String>{};
+
+  static bool _none(String rel) => false;
+
+  // alloc-cold: a tool's write of one file.
+  /// Writes [bytes] as the file [rel] of the overlay.
+  void write(String rel, List<int> bytes) {
+    final key = rel.toLowerCase();
+    final had = _names[key];
+    if (had == null && !staged(rel)) {
+      _names[key] = rel;
+      _w.addBytes(
+        rel,
+        bytes,
+        time: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        store: _store(rel),
+      );
+      return;
+    }
+    if (had != null) _again.add(key);
+    File('$dir/${had ?? rel}')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(bytes);
+  }
+
+  /// Whether the overlay holds the file [rel] so far.
+  bool exists(String rel) =>
+      _names.containsKey(rel.toLowerCase()) || File('$dir/$rel').existsSync();
+
+  // alloc-cold: once per overlay that a tool writes.
+  /// Puts the loose files into the archives, `manifest.json` last, and
+  /// finishes them.
+  void finish() {
+    final own = {
+      PackedLayer.metadataFile,
+      '${PackedLayer.archivePath(dir).substring(dir.length + 1)}.new',
+    };
+    final loose = [
+      for (final e in Directory(dir).listSync(recursive: true))
+        if (e is File && !own.contains(e.path.substring(dir.length + 1)))
+          e.path.substring(dir.length + 1),
+    ]..sort();
+    final last = loose.indexWhere((r) => r.toLowerCase() == 'manifest.json');
+    if (last >= 0) loose.add(loose.removeAt(last));
+    var later = false;
+    for (final rel in loose) {
+      final key = rel.toLowerCase();
+      if (_again.contains(key) || PackedLayer.isCooked(rel)) {
+        later = true;
+        continue;
+      }
+      _w.addFile(rel, '$dir/$rel', store: _store(rel));
+      _names[key] = rel;
+      File('$dir/$rel').deleteSync();
+    }
+    _w.finish();
+    _dropEmptyFolders(Directory(dir));
+    PackedLayer.forget(dir);
+    if (later) {
+      packOverlay(dir, order: [..._names.values], reorder: false);
+    }
+  }
+
+  /// Deletes the archive written so far. The loose files stay.
+  void abort() => _w.abort();
+}

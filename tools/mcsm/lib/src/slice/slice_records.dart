@@ -252,19 +252,16 @@ extension _SliceRecords on SliceRun {
 
   void _symbols() {
     asset('symbols', 'symbols', () {
+      // The records before the flows, each in path order, which decides
+      // the order of symbols.json's keys.
       final crcs = <int>{};
-      final re = RegExp(r'"\$(?:sym|handle)": "([0-9a-f]{16})"');
-      for (final d in const ['json', 'flows']) {
-        final dd = Directory('$dir/$d');
-        if (!dd.existsSync()) continue;
-        // In path order: a listing's order is the file system's (ext4 and
-        // APFS differ), and it decided the order of symbols.json's keys.
-        final files = dd.listSync(recursive: true).whereType<File>().toList()
-          ..sort((a, b) => a.path.compareTo(b.path));
-        for (final f in files) {
-          for (final m in re.allMatches(f.readAsStringSync())) {
-            crcs.add(_hexToInt(m[1]!));
-          }
+      for (final top in const ['json/', 'flows/']) {
+        final files = [
+          for (final f in _symbolsOf.values)
+            if (f.$1.toLowerCase().startsWith(top)) f,
+        ]..sort((a, b) => a.$1.compareTo(b.$1));
+        for (final (_, found) in files) {
+          crcs.addAll(found);
         }
       }
       final names = CompositeSymbolNames([

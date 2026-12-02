@@ -91,6 +91,7 @@ void main() {
       final out = StringBuffer();
       final code = await buildRunner(out: out, writeBytes: (_) {}).run([
         'slice',
+        '--into=folder',
         '${dir.path}/game',
         'a.scene',
         '--out',
@@ -130,10 +131,14 @@ void main() {
     'slice converts a scene closure: rig, rigid mesh, texture, records, manifest',
     () async {
       final out = StringBuffer();
-      final code = await buildRunner(
-        out: out,
-        writeBytes: (_) {},
-      ).run(['slice', '${dir.path}/game', 'a.scene', '--out', '${dir.path}/o']);
+      final code = await buildRunner(out: out, writeBytes: (_) {}).run([
+        'slice',
+        '--into=folder',
+        '${dir.path}/game',
+        'a.scene',
+        '--out',
+        '${dir.path}/o',
+      ]);
       expect(code, 0, reason: out.toString());
       final s = '${dir.path}/o/slices/a';
       final rig = readGlb(File('$s/rigs/hero.glb').readAsBytesSync());
@@ -294,6 +299,7 @@ void main() {
       final out = StringBuffer();
       final code = await buildRunner(out: out, writeBytes: (_) {}).run([
         'slice',
+        '--into=folder',
         '${dir.path}/bm',
         'a.scene',
         '--out',
@@ -364,6 +370,7 @@ void main() {
       final out = StringBuffer();
       final code = await buildRunner(out: out, writeBytes: (_) {}).run([
         'slice',
+        '--into=folder',
         '${dir.path}/eps',
         'ep.scene',
         '--jesse=female',
@@ -415,6 +422,7 @@ void main() {
       await expectLater(
         buildRunner(out: StringBuffer(), writeBytes: (_) {}).run([
           'slice',
+          '--into=folder',
           '${dir.path}/eps',
           'ep.scene',
           '--episode=Minecraft102',
@@ -459,6 +467,7 @@ void main() {
     final out = StringBuffer();
     final code = await buildRunner(out: out, writeBytes: (_) {}).run([
       'slice',
+      '--into=folder',
       '${dir.path}/$name',
       'a.scene',
       '--out',
@@ -646,10 +655,14 @@ void main() {
         },
       );
       final out = StringBuffer();
-      final code = await buildRunner(
-        out: out,
-        writeBytes: (_) {},
-      ).run(['slice', '${dir.path}/bad', 'a.scene', '--out', '${dir.path}/o2']);
+      final code = await buildRunner(out: out, writeBytes: (_) {}).run([
+        'slice',
+        '--into=folder',
+        '${dir.path}/bad',
+        'a.scene',
+        '--out',
+        '${dir.path}/o2',
+      ]);
       expect(code, 1);
       expect(out.toString(), contains('1 failed'));
       final m =
@@ -666,4 +679,58 @@ void main() {
       expect(bank['sampleErrors'], 1);
     },
   );
+
+  test('a slice into its archive holds the files of the folder form', () async {
+    Future<void> slice(String into, String to) async {
+      final out = StringBuffer();
+      final code = await buildRunner(out: out, writeBytes: (_) {}).run([
+        'slice',
+        '--into=$into',
+        '${dir.path}/game',
+        'a.scene',
+        '--out',
+        '${dir.path}/$to',
+        '--add-scenes',
+        'b.scene',
+      ]);
+      expect(code, 0, reason: out.toString());
+    }
+
+    await slice('folder', 'f');
+    await slice('archive', 'a');
+    final folder = '${dir.path}/f/slices/a';
+    final packed = '${dir.path}/a/slices/a';
+    expect(
+      [for (final e in Directory(packed).listSync()) e.path.split('/').last],
+      ['a.zip'],
+    );
+    final files = [
+      for (final e in Directory(folder).listSync(recursive: true))
+        if (e is File) e.path.substring(folder.length + 1),
+    ]..sort();
+    expect(files, contains('manifest.json'));
+    expect(slicePaths(packed), files);
+    for (final rel in files) {
+      expect(
+        overlayGameFile(packed, rel)!.bytes(),
+        File('$folder/$rel').readAsBytesSync(),
+        reason: rel,
+      );
+    }
+    final names = PackedLayer.at(packed)!.archive!.names();
+    expect(names.last, 'manifest.json');
+    final out = StringBuffer();
+    await expectLater(
+      buildRunner(out: out, writeBytes: (_) {}).run([
+        'slice',
+        '--into=archive',
+        '${dir.path}/game',
+        'a.scene',
+        '--out',
+        '${dir.path}/o',
+        '--only=textures',
+      ]),
+      throwsA(isA<UsageException>()),
+    );
+  });
 }

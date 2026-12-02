@@ -82,9 +82,14 @@ class SliceResult {
     this.failed,
     this.unresolved, {
     this.clipGaps = 0,
+    this.archive,
   });
   final String dir;
   final int converted, failed, unresolved;
+
+  /// The slice's archive, which the caller finishes after the steps that
+  /// write its loose files (the shader bundles), or null for a folder.
+  final OverlayWriter? archive;
 
   /// `audit.json`'s count: clips the game can play that the slice lacks.
   final int clipGaps;

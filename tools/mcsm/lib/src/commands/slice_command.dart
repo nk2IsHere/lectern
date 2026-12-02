@@ -60,6 +60,14 @@ class SliceCommand extends Command<int> {
         'jobs',
         defaultsTo: '4',
         help: 'impellerc processes run at once for the shader bundle.',
+      )
+      ..addOption(
+        'into',
+        allowed: ['archive', 'folder'],
+        help:
+            "The slice's form: archive writes its files into "
+            '<out>/slices/<name>/<name>.zip, folder writes them as files. The '
+            'default is archive, and folder with --only.',
       );
   }
   final StringSink out;
@@ -92,6 +100,15 @@ class SliceCommand extends Command<int> {
         usage,
       );
     }
+    final only = argResults!['only'] as String?;
+    final into =
+        argResults!['into'] as String? ?? (only == null ? 'archive' : 'folder');
+    if (into == 'archive' && only != null) {
+      throw UsageException(
+        '--only=$only writes a folder: leave out --into=archive',
+        usage,
+      );
+    }
     final r = runSlice(
       installDir: dir,
       season: inst.profile,
@@ -104,6 +121,7 @@ class SliceCommand extends Command<int> {
       onlyTextures: argResults!['only'] == 'textures',
       onlyLogic: argResults!['only'] == 'logic',
       onlyShaders: argResults!['only'] == 'shaders',
+      intoArchive: into == 'archive',
       addedScenes: [
         for (final n in ((argResults!['add-scenes'] as String?) ?? '').split(
           ',',
@@ -119,6 +137,23 @@ class SliceCommand extends Command<int> {
       '${r.clipGaps} clip gaps (audit.json) -> ${r.dir}',
     );
     var failed = r.failed;
+    try {
+      failed += await _bundle(r);
+    } on Object {
+      r.archive?.abort();
+      rethrow;
+    }
+    if (r.archive case final a?) {
+      a.finish();
+      out.writeln('archive: ${PackedLayer.archivePath(r.dir)}');
+    }
+    return failed == 0 ? 0 : 1;
+  }
+
+  /// Builds the bundles of the slice's shaders. Returns the count of
+  /// failures.
+  Future<int> _bundle(SliceResult r) async {
+    var failed = 0;
     if (Directory('${r.dir}/shaders').existsSync() &&
         argResults!['shader-bundle'] as bool) {
       final imp = mcsmImpellerc();
@@ -146,6 +181,6 @@ class SliceCommand extends Command<int> {
         }
       }
     }
-    return failed == 0 ? 0 : 1;
+    return failed;
   }
 }

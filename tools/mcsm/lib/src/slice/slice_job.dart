@@ -7,6 +7,7 @@ import 'package:fmod_bank/fmod_bank.dart' show FevBank, StringTable;
 import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_look/mcsm_look.dart'
     show materialExtension, materialRecord, withSliceMaterials;
+import 'package:mcsm_paths/mcsm_paths.dart' show OverlayWriter;
 import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:scene/scene.dart';
 import 'package:telltale/telltale.dart';
@@ -52,6 +53,10 @@ String _stem(String n) =>
 /// every 3D scene walked like the main one, its agents tagged with their
 /// scene, one `.fscene` per 3D scene, and every `ui_*`/`logic*` scene of the
 /// boot added, into `slices/<[episodeSliceName]>/`.
+///
+/// With [intoArchive] the slice is a packed overlay in that folder: its
+/// files go into `<name>.zip` as they are made ([sliceStaged] aside), and
+/// [SliceResult.archive] finishes it.
 SliceResult runSlice({
   required String installDir,
   String? scene,
@@ -66,6 +71,7 @@ SliceResult runSlice({
   bool onlyTextures = false,
   bool onlyLogic = false,
   bool onlyShaders = false,
+  bool intoArchive = false,
 }) => SliceRun(
   installDir: installDir,
   scene: scene,
@@ -80,6 +86,7 @@ SliceResult runSlice({
   onlyTextures: onlyTextures,
   onlyLogic: onlyLogic,
   onlyShaders: onlyShaders,
+  intoArchive: intoArchive,
 ).run();
 
 /// One slice: what [runSlice]'s phases share (the mounted boot, its names,
@@ -99,6 +106,7 @@ class SliceRun {
     this.onlyTextures = false,
     this.onlyLogic = false,
     this.onlyShaders = false,
+    this.intoArchive = false,
   });
   final String installDir;
   final String? scene;
@@ -128,6 +136,9 @@ class SliceRun {
   /// materials (which choose the programs) and [_shaders], for a change of
   /// the effects alone; its `shaders/` replaces a slice's.
   final bool onlyShaders;
+
+  /// Whether the slice is written into its archive ([runSlice]).
+  final bool intoArchive;
 
   // The mount (run).
   late final GameInstall inst;
@@ -172,9 +183,17 @@ class SliceRun {
   final materialCrcs = <int>{};
   late final Map<String, Object?> manifest;
 
+  /// The slice's archive when it is written into one.
+  OverlayWriter? archive;
+
+  /// The symbols of each record and flow written, by lower-cased path: its
+  /// path and the symbols' CRCs in the order of the text.
+  final _symbolsOf = <String, (String, List<int>)>{};
+
   SliceResult run() {
     _mount();
     _roots();
+    if (intoArchive) archive = OverlayWriter(dir, staged: sliceStaged);
     try {
       g =
           SliceWalk(
@@ -261,6 +280,9 @@ class SliceRun {
       _symbols();
       _manifest();
       return _fscenes();
+    } on Object {
+      archive?.abort();
+      rethrow;
     } finally {
       vfs.close();
       menu?.vfs.close();
@@ -491,9 +513,31 @@ class SliceRun {
     this.dir = dir;
   }
 
-  void write(String rel, List<int> bytes) => File('$dir/$rel')
-    ..parent.createSync(recursive: true)
-    ..writeAsBytesSync(bytes);
+  void write(String rel, List<int> bytes) {
+    final low = rel.toLowerCase();
+    if (low.startsWith('json/') || low.startsWith('flows/')) {
+      final at = _symbolsOf[low]?.$1 ?? rel;
+      _symbolsOf[low] = (
+        at,
+        [
+          for (final m in _symbolPattern.allMatches(latin1.decode(bytes)))
+            _hexToInt(m[1]!),
+        ],
+      );
+    }
+    if (archive case final a?) {
+      a.write(rel, bytes);
+    } else {
+      File('$dir/$rel')
+        ..parent.createSync(recursive: true)
+        ..writeAsBytesSync(bytes);
+    }
+  }
+
+  /// Whether the slice holds the file [rel] so far.
+  bool written(String rel) =>
+      archive?.exists(rel) ?? File('$dir/$rel').existsSync();
+
   String jsonText(Object? v) => const JsonEncoder.withIndent(' ').convert(v);
 
   /// Runs [convert] for one asset; records it as converted or failed, never throws.
@@ -571,6 +615,25 @@ class SliceRun {
       input.bytesOf(name) ??
       (throw TelltaleFormatError('missing entry', source: name));
 }
+
+/// Whether a slice written into its archive keeps the file [rel] loose
+/// until it is finished: a later phase reads it or writes it again (the
+/// meshes and rigs, the materials, the shaders and their bundles, the
+/// scripts and their views, and the top-level records and manifest).
+bool sliceStaged(String rel) {
+  final cut = rel.indexOf('/');
+  return cut < 0 ||
+      const {
+        'meshes',
+        'rigs',
+        'materials',
+        'shaders',
+        'scripts',
+      }.contains(rel.substring(0, cut).toLowerCase());
+}
+
+/// A symbol or handle of a typed-JSON record, as the records write it.
+final _symbolPattern = RegExp(r'"\$(?:sym|handle)": "([0-9a-f]{16})"');
 
 String _fscenePath(String scene) =>
     'scenes/${safeFileName(_stem(scene))}.fscene';

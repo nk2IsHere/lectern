@@ -306,4 +306,47 @@ void main() {
     addTearDown(a.close);
     expect(a.names().first, 'meshes/m.glb');
   });
+
+  test('a writer appends entries, stages some and folds writes again', () {
+    final dir = Directory.systemTemp.createTempSync('writer').path;
+    addTearDown(() => Directory(dir).deleteSync(recursive: true));
+    final w = OverlayWriter(
+      '$dir/ep',
+      staged: (rel) => rel.startsWith('meshes/') || !rel.contains('/'),
+    );
+    w.write('textures/a.png', utf8.encode('a'));
+    w.write('meshes/m.glb', utf8.encode('m1'));
+    w.write('manifest.json', utf8.encode('{}'));
+    w.write('audio/v.ogg', utf8.encode('ogg'));
+    expect(File('$dir/ep/meshes/m.glb').readAsStringSync(), 'm1');
+    w.write('meshes/m.glb', utf8.encode('m2'));
+    w.write('Textures/A.png', utf8.encode('a2'));
+    w.write('cooked/x.json', utf8.encode('x'));
+    expect(w.exists('TEXTURES/a.png'), isTrue);
+    expect(w.exists('meshes/m.glb'), isTrue);
+    expect(w.exists('flows/f.json'), isFalse);
+    w.finish();
+    expect(
+      [for (final e in Directory('$dir/ep').listSync()) e.path.split('/').last]
+        ..sort(),
+      ['cooked.zip', 'ep.zip'],
+    );
+    final a = Archive.open(PackedLayer.archivePath('$dir/ep'));
+    addTearDown(a.close);
+    expect(a.names(), [
+      'textures/a.png',
+      'audio/v.ogg',
+      'meshes/m.glb',
+      'manifest.json',
+    ]);
+    expect(a.entry(1).stored, isTrue);
+    expect(
+      [
+        for (final rel in ['textures/a.png', 'meshes/m.glb', 'cooked/x.json'])
+          overlayGameFile('$dir/ep', rel)!.readAsString(),
+      ],
+      ['a2', 'm2', 'x'],
+    );
+    expect(() => OverlayWriter('$dir/ep'), throwsStateError);
+  });
 }

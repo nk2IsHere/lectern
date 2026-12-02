@@ -67,6 +67,7 @@ void main() {
       final out = StringBuffer();
       final code = await buildRunner(out: out, writeBytes: (_) {}).run([
         'slice',
+        '--into=folder',
         '${dir.path}/game',
         '--episode=Minecraft101',
         '--jesse=female',
