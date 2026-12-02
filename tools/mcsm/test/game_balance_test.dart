@@ -62,4 +62,59 @@ void main() {
       expect((again.moved, again.removed, again.added), (0, 0, 0));
     },
   );
+
+  test('a packed season takes new versions loose, packed episodes drop '
+      'theirs from their archives', () async {
+    for (final e in ['ep1', 'ep2', 'ep3']) {
+      write('slices/$e/manifest.json', '{"slice": "$e"}');
+      write('slices/$e/animations/clip.glb', 'old');
+      write('slices/$e/animations/clip.json', 'old sidecar');
+      write('slices/$e/textures/t.png', 'same');
+    }
+    final game = '${tmp.path}/game';
+    await buildGameFolder(game, [
+      for (final e in ['ep1', 'ep2', 'ep3'])
+        (season: 's1', name: e, dir: '${tmp.path}/slices/$e'),
+    ]);
+    // ep1 and ep2 remade into their archives.
+    for (final e in ['ep1', 'ep2']) {
+      write('game/$e/animations/clip.glb', 'new');
+      write('game/$e/animations/clip.json', 'new sidecar');
+    }
+    for (final o in ['s1', 'ep1', 'ep2', 'ep3']) {
+      packOverlay('$game/$o');
+    }
+    String reads(String e, String p) =>
+        sliceGameFile('$game/$e', p)!.readAsString();
+    final before = {
+      for (final e in ['ep1', 'ep2', 'ep3'])
+        for (final p in ['animations/clip.glb', 'animations/clip.json'])
+          '$e $p': reads(e, p),
+    };
+    final b = await balanceSeason(game, 's1');
+    expect((b.moved, b.removed, b.added), (1, 4, 2));
+    // The season's new versions are loose over its archive's old ones.
+    expect(File('$game/s1/animations/clip.glb').readAsStringSync(), 'new');
+    expect(
+      PackedLayer.at('$game/s1')!.archive!.names(),
+      contains('animations/clip.glb'),
+    );
+    for (final e in ['ep1', 'ep2', 'ep3']) {
+      expect(Directory('$game/$e/animations').existsSync(), isFalse);
+    }
+    expect(
+      PackedLayer.at('$game/ep1')!.archive!.names(),
+      isNot(contains('animations/clip.glb')),
+    );
+    expect(
+      PackedLayer.at('$game/ep3')!.archive!.names(),
+      containsAll(['animations/clip.glb', 'animations/clip.json']),
+    );
+    for (final MapEntry(:key, :value) in before.entries) {
+      final [e, p] = key.split(' ');
+      expect(reads(e, p), value, reason: key);
+    }
+    final again = await balanceSeason(game, 's1');
+    expect((again.moved, again.removed, again.added), (0, 0, 0));
+  });
 }
