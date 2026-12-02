@@ -23,3 +23,4 @@ Design: `docs/superpowers/specs/2026-11-03-s2d-look-design.md`; facts: `docs/for
 - Oracle sessions: `data/work/coordinator/winelock.sh --s2 <name> research/2026-11-03/s2d1/oracle/look.sh` (or `look2.sh`, `look3.sh`); they write to `data/evidence/s2d1/`.
 - qrenderdoc on the workstation needs a display (the oracle's Xvfb) and a `HOME` whose `.local/share/qrenderdoc/UI.config` reads `{"rdocConfigData": 1, "Analytics_TotalOptOut": true, "CheckUpdate_AllowChecks": false, "Tips_HasSeenFirst": true}`, or its first-run dialog blocks the script.
 - `python3 -I exe_tables.py <Minecraft2.exe> <fx_tables.bin> <param_tables.bin> <out.json>`; `python3 -I probe_s2.py <files>`.
+  The table dumps and the decoded `exe_tables.json` are kept in `$MCSM_DATA/evidence/s2d1/oracle/tables.zip`; `research/2026-12-02/evidence/evidence_zip.py extract` gives them as files.

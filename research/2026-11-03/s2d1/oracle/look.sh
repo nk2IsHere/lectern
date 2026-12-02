@@ -8,7 +8,8 @@
 #   frames   debug start, hide Ellie's banner (as treasure-frames.txt), align on cs_Enter_1 = 1 s,
 #            a RenderDoc capture of that held frame, then 2,700 frames at 1/30 s saving every 30th
 #            and a second RenderDoc capture at the end
-#   tables   gdb dumps of the effect, feature and parameter tables the exe builds at start
+#   tables   gdb dumps of the effect, feature and parameter tables the exe builds at start, added
+#            to data/evidence/s2d1/oracle/tables.zip (Python 3.14)
 #   fetch    copy the frames, prefs and shader dumps to data/evidence/s2d1/oracle, the captures to
 #            data/evidence/s2d1/raw (delete after reading), then stop the game so the next session
 #            starts it plain
@@ -20,8 +21,8 @@ R=$(pwd)
 # none): $MCSM_MAIN_DATA, else ../.. of the worktree (data/work/src-<name>).
 DATA=${MCSM_MAIN_DATA:-$(cd "$R/../.." && pwd)}
 export PATH=$DATA/flutter/bin:$PATH PUB_CACHE=$DATA/pub-cache
-. tools/oracle/wine/season2/_s2.sh
-H=(dart tools/oracle/harness.dart)
+. ${MCSM_PRIVATE:-private}/oracle/wine/season2/_s2.sh
+H=(dart ${MCSM_PRIVATE:-private}/oracle/harness.dart)
 S=research/2026-11-03/s2d1/oracle
 WSA=$MCSM_WS_ROOT/agents/s2d1
 WC=$MCSM_WS_ROOT/agents/winecle
@@ -77,6 +78,7 @@ for ph in "${phases[@]}"; do
     ws "cd $WSA && MCSM_WS_ROOT=$MCSM_WS_ROOT ./s2gdb.sh tables.gdb 60 $WSA/out"
     mkdir -p "$OUT/tables"
     scp -q "$WH:$WSA/out/*.bin" "$OUT/tables/"
+    python3.14 -I research/2026-12-02/evidence/evidence_zip.py pack "$OUT/tables" "$OUT/tables.zip"
     ;;
   fetch)
     "${H[@]}" fetch "$CW" "$OUT"

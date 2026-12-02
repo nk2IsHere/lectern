@@ -30,4 +30,4 @@ Rules:
 | [2026-11-09/rigvol](2026-11-09/rigvol/README.md) | the volume a cinematic rig's self-shadow camera fits: posed bone spheres | formats/s2/lighting.md |
 | [2026-11-10/walkin](2026-11-10/walkin/README.md) | S2's direct control and new walk animator against the exe: drives, records, comparisons | formats/s2/walk-animator.md |
 | [2026-11-11/look201](2026-11-11/look201/README.md) | S2's crafting items and result preview against the exe | quirks/Q-ui-s2-crafting-item-sizes.md |
-| [2026-12-02/evidence](2026-12-02/evidence/README.md) | the archive form of captures that tests and scripts read | areas/testing.md |
+| [2026-12-02/evidence](2026-12-02/evidence/README.md) | the archive form of the captures that research scripts read | areas/testing.md |

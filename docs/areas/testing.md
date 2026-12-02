@@ -98,6 +98,14 @@ CI is paused, so the local gate on macOS is the only automatic check.
 - `same_code <base> [<head>] [--each]` proves a range changes only comments, whitespace and docs in Dart, Rust and C-like files, by comparing token streams; layout from `dart format`, `cargo fmt` and `dart fix` for directive order and quotes passes, any other change (or a file of another type) fails; such a landing skips the corpus.
 - The gate runs `dart pub get` and `dart tools/pin.dart check`, which fails unless the pinned commit is in prismarine's `main` and pub resolved the tree to it. Then it runs privacy (`--strict`), links, the docs index, code_shape, alloc and analyze (Dart and format), then the Dart suites, clippy and the Flutter analysis in the land tree in place of the player-only `flutter analyze`. The tests of the lints run in prismarine's gate.
 
+### Test data
+
+- A pure test runs on any checkout: it reads the repository alone, its sources and the fixtures in its package's `test/fixtures/`.
+- An install test reads the player's own game installs (`MCSM_S1`, `MCSM_S2`, tag `gamedata`) or the game folder converted from them (tag `slicedata`), and skips with the reason when they are absent.
+- No test reads `$MCSM_DATA/evidence`. A value measured on the oracle is a committed fixture beside its test, our own numbers with a source tag that gives the oracle run and the research script that derives the fixture from the private capture (`dsp109_test`, `s2_enlighten_data_test`, `idles_move_nothing_data_test`).
+- A capture that a research script reads is one archive, `evidence/<capture>.zip` with the folder's paths inside ([research/2026-12-02/evidence](../../research/2026-12-02/evidence/README.md)), and the script that makes the capture writes the archive.
+- A prune of `$MCSM_DATA/evidence` keeps every folder and archive that code, a research script or a doc gives by path, whole.
+
 ### Known differences
 
 - Residuals found only by frame comparison are recorded in `docs/known-differences/` (scene, moment, size, evidence), not sent to a new agent.
@@ -110,6 +118,8 @@ CI is paused, so the local gate on macOS is the only automatic check.
 ## Open items
 
 - CI (macOS, Linux, Windows builds, cross-arch checksums, Miri) is paused; re-enable it only on the owner's word.
+- Tests that still read `$MCSM_DATA/evidence`, against the rule of "Test data": `mcsm_convert`'s `test/shader/preshader_glsl_test.dart` and `mcsm_look`'s `test/render/preshader_test.dart` (`evidence/s2r/preshader/cases.json`), and the oracle tests of `mcsm_enlighten`'s crate (`native/src/testdata.rs` reads `evidence/s2h2/oracle/`, now the archive `oracle.zip`, so `solve_oracle`, `bounce_oracle`, `chain_oracle`, `input_oracle`, `vis_oracle` and `probes_oracle` skip; `duster_oracle`, `materials_emu`, `probe_lookup_oracle`, `probes_emu`, `sweep_emu` and `sweep_oracle` read `evidence/s2h4/`).
+  Tests that read `$MCSM_DATA/research` or `$MCSM_DATA/reference`, also private: the player's `build_isolate_data_test` and `s2_sim_host_data_test`, `mcsm_ui_mod`'s `ui_mod_screens_test`, `mcsm_chore`'s `path_blocking_data_test` and `skeleton_pose_data_test`, `mcsm_game`'s `s2_newgame_data_test`, `s2_rest_data_test`, `s2_snapshot_data_test` and `s2_treasure_branches_data_test`, `mcsm_lua`'s `boot_trace_test`, `codec_gamedata_test` and `native/large_corpus_test`.
 - New-game corpus routes stop where the driver loops (Ep101 Wilderness, Ep103 TheEndMansionLab, Ep104 FarlandsMaze).
 - The player doesn't replay a probe route's `probe` lines yet.
 - S2's new games with the free-walk driver (`--choices=A --freewalk --combat`, the corpus's 7,200 s), Ep201 to Ep205.
