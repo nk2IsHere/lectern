@@ -97,7 +97,13 @@ const _frames = 8;
 
 /// The prompts' looks and pictures for one set of S2's meshes and textures.
 final class PromptArt {
-  PromptArt._(this.look, this.mod);
+  PromptArt._(this.look, this.mod) {
+    // A change of the style or the bindings changes the texts' pictures.
+    UiActiveInput.glyphs.addListener(_swapped);
+    UiActiveInput.bound.addListener(_swapped);
+  }
+
+  static void _swapped() => UiAssets.swapped.value++;
 
   /// The one [PromptArt] of [look], whose first root is S2's overlay.
   static PromptArt of(PlayAssets look) => _sets[look] ??= current = PromptArt._(
@@ -239,6 +245,7 @@ final class PromptArt {
     );
     _pictures[key] = await c.future;
     look.changed.value++;
+    _swapped();
   }
 
   static Future<PromptPixels?> _pixels(ui.Image? i) async {

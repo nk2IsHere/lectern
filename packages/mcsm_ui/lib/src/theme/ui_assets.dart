@@ -7,6 +7,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
 import 'package:mcsm_look/mcsm_look.dart' show TextFont;
 import 'package:mcsm_paths/mcsm_paths.dart';
 
@@ -69,6 +71,10 @@ final class UiAssets {
   /// keep it. The UI mod gives its pictures of the buttons that the player
   /// bound, in the pad style in use.
   static ui.Image? Function(String stem, ui.Image image)? swap;
+
+  /// Counts the changes of the pictures that [swap] gives. The texts lay
+  /// their pictures out again on each.
+  static final swapped = ValueNotifier(0);
 
   /// The texture [name], loaded on first use. Completes with null when the
   /// overlay lacks it.

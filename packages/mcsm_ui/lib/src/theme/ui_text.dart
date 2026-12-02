@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart' show PipelineOwner;
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_look/mcsm_look.dart'
     show
@@ -247,6 +248,25 @@ class _RenderGlyphText extends RenderBox {
     _paint.filterQuality = _pixelFont(_font.name)
         ? FilterQuality.none
         : FilterQuality.low;
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    UiAssets.swapped.addListener(_relayout);
+  }
+
+  @override
+  void detach() {
+    UiAssets.swapped.removeListener(_relayout);
+    super.detach();
+  }
+
+  /// Lays the text out again with the pictures that [UiAssets.swap] gives
+  /// now.
+  void _relayout() {
+    _layout = null;
+    markNeedsLayout();
   }
 
   String _text;
