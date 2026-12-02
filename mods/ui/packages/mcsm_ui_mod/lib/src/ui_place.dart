@@ -43,18 +43,15 @@ final _mesh = Float64List(12);
 
 /// Component [component] of [a]'s place on screen through its scene's
 /// camera, or NaN while it does not draw, without a camera or behind it.
-/// 1 and 2 are x and y in shares of the render area from its top left, 3
-/// and 4 the view heights one unit of its mesh covers along x and y, 5 its
-/// roll in degrees, 6 its alpha ("Render Constant Alpha" times its
-/// multiply, 1 when unset). 7 and 8 are the offset in view heights, y down,
-/// of one unit along the mesh's x through the projection, 9 and 10 along
-/// its y, 11 and 12 along its z: a QTE key turned away from the camera
-/// draws narrowed and shows its sides. 13 to 15 are the mesh's origin in
-/// the camera's space, 16 to 24 its x, y and z axes there, one unit each
-/// with the agent's scale, and 25 the camera's focal length in view
-/// heights, for a mesh projected through the camera point by point. A mesh
-/// skinned to the one [joint] of the skeleton, such as S2's QTE arrow,
-/// draws where the joint's pose moves it from its rest.
+/// 1 and 2 are x and y in shares of the render area, 3 and 4 the view
+/// heights of one unit of its mesh along x and y, 5 its roll in degrees, 6
+/// its alpha ("Render Constant Alpha" times its multiply). 7 to 12 are the
+/// offsets in view heights, y down, of one unit along the mesh's x, y and
+/// z through the projection. 13 to 15 are the mesh's origin in the
+/// camera's space, 16 to 24 its scaled x, y and z axes there and 25 the
+/// focal length in view heights, for a projection point by point. A mesh
+/// skinned to the one [joint], such as S2's QTE arrow, draws where the
+/// joint's pose moves it from its rest.
 double agentPlace(
   GameSession s,
   GameAgent a,

@@ -127,18 +127,16 @@ final _matAlpha = symbolOfLua('material_ui_base - Alpha');
 final _matLight = symbolOfLua('material_ui_base - Light Intensity');
 
 /// One agent's values as an item of a screen, each written when it
-/// changed: `shown`, [agentPlace]'s `x`, `y`, `sx`, `sy`, `roll`, `alpha`,
-/// `xx`, `xy`, `yx`, `yy`, `zx` and `zy`, the camera's view of the mesh
-/// `cx` to `cf`, `priority`, `layer`, `mesh`, the colours
-/// `tint`, `diffuse`, `matAlpha` and `light`, the selection box `bx0` to
-/// `by1`, `rollover`, the textures `texture`, `texture2` and `tex.<stem>`
-/// ('' while hidden), the runtime Diffuse Color of each texture's material
-/// `col.<stem>`, `list`, `textList`, `uvV` and `uvU` (the keys above). A
-/// text agent adds `font`, `text`, `textScale`, `textColor`, `textShadow`,
-/// `textAlpha`, `align`, `valign`, `width`, `ox`, `oy`, `speed`, `refH`,
-/// `reveal` and, with a Text Background, `bg` (its colour times its alpha
-/// multiply), `bgMinW`, `bgMinH`, `bgExX` and `bgExY`. Colours are
-/// 0xAARRGGBB.
+/// changed: `shown`, [agentPlace]'s components `x` to `cf`, `priority`,
+/// `layer`, `mesh`, the colours `tint`, `diffuse`, `matAlpha` and `light`,
+/// the selection box `bx0` to `by1`, `rollover`, the textures `texture`,
+/// `texture2` and `tex.<stem>` ('' while hidden), the runtime Diffuse Color
+/// of each texture's material `col.<stem>`, `list`, `textList`, `uvV` and
+/// `uvU` (the keys above). A text agent adds `font`, `text`, `textScale`,
+/// `textColor`, `textShadow`, `textAlpha`, `align`, `valign`, `width`,
+/// `ox`, `oy`, `speed`, `refH`, `reveal` and, with a Text Background, `bg`
+/// (its colour times its alpha multiply), `bgMinW`, `bgMinH`, `bgExX` and
+/// `bgExY`. Colours are 0xAARRGGBB.
 final class UiAgentReader {
   UiAgentReader(this.agent, {this.joint = ''})
     // alloc: an agent's kept values, made when it is first read
