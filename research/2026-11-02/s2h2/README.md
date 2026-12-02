@@ -12,7 +12,8 @@
 - `oracle/s2gdb.sh`: runs such a script through winedbg's gdb proxy on the workstation (`$MCSM_WS_ROOT`, the work dir as `$S2GDB_WORK` or the current one).
 - `oracle/session1.sh`, `oracle/session2.sh`: the dump sessions (runs A–D in adv_rivalTown, P0/P1 in adv_caveWonders), run in this order from the Mac under the coordinator's `winelock.sh --s2`; their dumps are added to the archive `$MCSM_DATA/evidence/s2h2/oracle.zip`, session 2's D replacing session 1's.
 - `oracle/enlighten_fixture.py <oracle.zip> <out.json>`: the values that `mcsm_game`'s `test/s2_enlighten_data_test.dart` compares with, into its `test/fixtures/s2_enlighten_oracle.json`.
+- `oracle/crate_fixture.py <oracle.zip> <out.json>`: Rival Town's lights, visibility, incident and input lighting, bounce and materials at picked clusters, which the crate's `vis_oracle` and `input_oracle` tests compare with, into `packages/mcsm_enlighten/test/fixtures/enlighten_oracle.json`.
 
-**Run.** `python3 -I enl_emu.py <scene.enl>`; the sessions as their headers say; the crate's stage tests in `packages/mcsm_enlighten/native` read the dumps from a folder, `evidence/s2h2/oracle/`, which `research/2026-12-02/evidence/evidence_zip.py extract` makes from the archive.
+**Run.** `python3 -I enl_emu.py <scene.enl>`; the sessions as their headers say; the two fixture scripts with Python 3.14, which reads the archive's zstd entries.
 
 **Pitfall.** A run's gdb counts its frames by the update breakpoint and can wait for one more frame after the session's steps (P0 in adv_caveWonders): one more harness `step 1` lets it write its last dump and detach.

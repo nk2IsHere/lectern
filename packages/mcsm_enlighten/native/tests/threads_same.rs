@@ -68,6 +68,7 @@ fn run(threads: usize) -> Option<Scene> {
 #[test]
 fn threads_give_the_same_bits() {
     let (Some(one), Some(four)) = (run(1), run(4)) else {
+        eprintln!("skipped: no game folder with adv_rivalTown's Enlighten data");
         return;
     };
     for (k, (a, b)) in one.state.iter().zip(&four.state).enumerate() {

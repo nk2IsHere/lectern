@@ -1,33 +1,42 @@
 //! Every scene's whole chain against Minecraft2.exe's own code over a light
 //! change (research `sweep_vectors.py`: a point light at system 0's centre
-//! for three frames, then halved for two; vectors in
-//! `$MCSM_DATA/evidence/s2h4/sweep/<scene>/`), from the scene's slice with
-//! the materials RenderEnlightenSystem builds: every frame's irradiance
-//! within one RGBM step and its directional slice within one level.
+//! for three frames, then halved for two), from the scene's slice in the
+//! game folder with the materials RenderEnlightenSystem builds: every
+//! frame's irradiance within one RGBM step and its directional slice within
+//! one level at the texels test/fixtures/enlighten_emu.json keeps.
 use mcsm_enlighten::input::{falloff_table, Light, LitLight, Materials};
 use mcsm_enlighten::materials::DynamicMaterials;
 use mcsm_enlighten::scene::{Scene, SystemFrame};
-use mcsm_enlighten::testdata::{data_dir, slice};
+use mcsm_enlighten::testdata::slice;
 mod common;
 
 #[test]
 fn every_scene_follows_the_exe_over_a_light_change() {
-    let Ok(rd) = std::fs::read_dir(data_dir().join("evidence/s2h4/sweep")) else {
-        return;
-    };
-    let mut dirs: Vec<_> = rd.flatten().map(|e| e.path()).collect();
-    dirs.sort();
+    let fixture = common::fixture("enlighten_emu.json");
     let mut scenes = 0;
-    for dir in dirs {
-        let scene = dir.file_name().unwrap().to_string_lossy().into_owned();
-        let Some(sl) = slice(&scene) else {
-            eprintln!("{scene}: no slice, skipped");
+    for (scene, want) in fixture["sweep"].as_object().unwrap() {
+        let Some(sl) = slice(scene) else {
+            eprintln!("{scene}: no game folder with its Enlighten data, skipped");
             continue;
         };
-        let Ok(l) = std::fs::read_to_string(dir.join("light.txt")) else {
-            continue;
-        };
-        let v: Vec<f32> = l.split_whitespace().map(|x| x.parse().unwrap()).collect();
+        let v: Vec<f32> = want["light"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_f64().unwrap() as f32)
+            .collect();
+        let texels: Vec<Vec<usize>> = want["texels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| {
+                t.as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_u64().unwrap() as usize)
+                    .collect()
+            })
+            .collect();
         let mut sc = Scene::with_threads(sl.data, sl.dirs, 2);
         let mats: Vec<DynamicMaterials> = sc
             .data
@@ -58,14 +67,24 @@ fn every_scene_follows_the_exe_over_a_light_change() {
                 })
                 .collect();
             sc.frame(&frames);
-            for (i, s) in sc.data.systems.iter().enumerate() {
-                let n = (s.core.width() * s.core.height()) as usize * 4;
-                let want = std::fs::read(dir.join(format!("f{k}_sys{i}.bin"))).unwrap();
+            for (i, t) in texels.iter().enumerate() {
+                let w = common::base64(want["frames"][k][i].as_str().unwrap());
                 let ours = sc.state[i].output();
-                let (bad, worst) = common::rgbm_compare(&ours[..n], &want[..n], 1.0);
-                let (_, dm) = common::byte_compare(&ours[n..], &want[n..]);
+                let half = ours.len() / 2;
+                let (mut irr_o, mut irr_w, mut dm) = (Vec::new(), Vec::new(), 0u8);
+                for (j, &p) in t.iter().enumerate() {
+                    irr_o.extend_from_slice(&ours[4 * p..4 * p + 4]);
+                    irr_w.extend_from_slice(&w[8 * j..8 * j + 4]);
+                    for c in 0..4 {
+                        dm = dm.max(ours[half + 4 * p + c].abs_diff(w[8 * j + 4 + c]));
+                    }
+                }
+                let (bad, worst) = common::rgbm_compare(&irr_o, &irr_w, 1.0);
                 worst_all = (worst_all.0.max(worst), worst_all.1.max(dm));
-                assert!(bad == 0 && dm <= 1, "{scene} frame {k} system {i}: {bad} texels over 1 step (worst {worst}), directional {dm}");
+                assert!(
+                    bad == 0 && dm <= 1,
+                    "{scene} frame {k} system {i}: {bad} texels over 1 step (worst {worst}), directional {dm}"
+                );
             }
         }
         eprintln!(

@@ -1,7 +1,7 @@
-//! Paths of the local data the tests and tools use (never in git): the
-//! slices holding Enlighten scenes, the S2 oracle dumps and, for the check
-//! that a slice solves as its `.enl` file does, the extracted `.enl` files.
-//! Tests skip when they are absent.
+//! Paths of the local data the tests and tools use (never in git): the game
+//! folder's overlays holding Enlighten scenes and, for the check that a
+//! slice solves as its `.enl` file does, the extracted `.enl` files. Tests
+//! skip when they are absent.
 use crate::slice::{scene_dir, SliceScene};
 use std::path::PathBuf;
 
@@ -21,11 +21,11 @@ pub fn data_dir() -> PathBuf {
 
 /// The slice directories searched for a scene's Enlighten data:
 /// $MCSM_ENL_SLICES (slice directories, ':'-separated, or directories of
-/// slices), else the live S2 slices.
+/// slices), else the game folder's overlays.
 fn slice_roots() -> Vec<PathBuf> {
     match std::env::var("MCSM_ENL_SLICES") {
         Ok(v) if !v.is_empty() => v.split(':').map(PathBuf::from).collect(),
-        _ => vec![data_dir().join("converted/s2/slices")],
+        _ => vec![data_dir().join("converted/game")],
     }
 }
 
@@ -61,6 +61,9 @@ pub fn enl(scene: &str) -> Option<Vec<u8>> {
     std::fs::read(data_dir().join("s2enl").join(format!("{scene}.enl"))).ok()
 }
 
+/// A file of an oracle run's dumps for the examples, from the folder that
+/// `evidence_zip.py extract` makes of `$MCSM_DATA/evidence/s2h2/oracle.zip`.
+/// The tests read their fixtures.
 pub fn oracle(run: &str, file: &str) -> Option<Vec<u8>> {
     std::fs::read(data_dir().join("evidence/s2h2/oracle").join(run).join(file)).ok()
 }

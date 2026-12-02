@@ -32,6 +32,7 @@ fn point() -> EnlLight {
 #[test]
 fn runtime_frames_match_the_plain_chain() {
     let (Some(a), Some(b)) = (slice("adv_rivalTown"), slice("adv_rivalTown")) else {
+        eprintln!("skipped: no game folder with adv_rivalTown's Enlighten data");
         return;
     };
     let rt = Runtime::new(Scene::with_threads(a.data, a.dirs, 2));

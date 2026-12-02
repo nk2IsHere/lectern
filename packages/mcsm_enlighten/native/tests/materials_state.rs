@@ -47,6 +47,7 @@ fn changes(rt: &Runtime, i: usize, seed: u32) -> Vec<MaterialChange> {
 #[test]
 fn a_restore_keeps_the_material_history() {
     let (Some(a), Some(b)) = (slice("adv_rivalTown"), slice("adv_rivalTown")) else {
+        eprintln!("skipped: no game folder with adv_rivalTown's Enlighten data");
         return;
     };
     let ra = Runtime::new(Scene::with_threads(a.data, a.dirs, 2));

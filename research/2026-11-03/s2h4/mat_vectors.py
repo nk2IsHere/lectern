@@ -10,13 +10,14 @@ is the system as built).
 usage: python3 -I mat_vectors.py <scene.enl> <out dir> [rounds] [mat.log]
 needs unicorn, pefile (enl_emu.py)."""
 import os
-import random
 import re
 import struct
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../2026-11-02/s2h2'))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import enl_emu  # noqa: E402
+from portable_rng import Rng  # noqa: E402
 
 
 
@@ -41,7 +42,7 @@ def main():
                     c = [struct.unpack('<f', struct.pack('<I', int(m.group(i), 16)))[0] for i in range(4, 8)]
                     v = [struct.unpack('<f', struct.pack('<f', c[i] * c[3]))[0] for i in range(3)] + [1.0]
                 captured.append((k, int(m.group(2), 16), int(m.group(3), 16), v))
-    rng = random.Random(7)
+    rng = Rng(7)
     ALL = enl_emu.ALL_GUID
     for s in systems:
         mg_ptr = e.r64(s.cawm + 0x20)
@@ -66,17 +67,21 @@ def main():
                 cmds = list(captured)
             else:
                 cmds = []
-                for _ in range(rng.randint(1, 40)):
-                    k = rng.randint(0, 2)
-                    inst = rng.choice(insts) if rng.random() < 0.9 else rng.getrandbits(64)
-                    mat = rng.choice(mats) if rng.random() < 0.9 else rng.getrandbits(64)
+                for _ in range(rng.below(40) + 1):
+                    k = rng.below(3)
+                    inst = insts[rng.below(len(insts))] if rng.unit() < 0.9 else rng.u64()
+                    mat = mats[rng.below(len(mats))] if rng.unit() < 0.9 else rng.u64()
                     if k == 2:
-                        v = [rng.choice([0.0, 1.0, rng.random(), rng.uniform(-0.5, 1.5)]), 0, 0, 0]
+                        pick = rng.below(4)
+                        x = [0.0, 1.0][pick] if pick < 2 else (
+                            rng.unit() if pick == 2 else -0.5 + 2.0 * rng.unit())
+                        v = [x, 0, 0, 0]
                     elif k == 0:
-                        v = [rng.choice([rng.random(), rng.uniform(-0.2, 1.3)]) for _ in range(3)] + [1.0]
+                        v = [rng.unit() if rng.below(2) == 0 else -0.2 + 1.5 * rng.unit()
+                             for _ in range(3)] + [1.0]
                     else:
-                        sc = rng.choice([1e-6, 1e-3, 1.0, 50.0, 1e5])
-                        v = [rng.random() * sc for _ in range(3)] + [1.0]
+                        sc = [1e-6, 1e-3, 1.0, 50.0, 1e5][rng.below(5)]
+                        v = [rng.unit() * sc for _ in range(3)] + [1.0]
                     v = [struct.unpack('<f', struct.pack('<f', x))[0] for x in v]
                     cmds.append((k, inst, mat, v))
             for k, inst, mat, v in cmds:
