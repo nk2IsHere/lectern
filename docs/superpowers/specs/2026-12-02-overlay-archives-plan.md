@@ -182,6 +182,11 @@ balance with its byte check; `check` over both forms.
 
 ## A7, the player's measurements
 
+A first warm check on the Mac (load 5–19), Ep201's route replayed to 200 s with its own overlay packed over `s2` as a
+folder, two runs each: the recap's first hold 2,728–3,156 ms on the folder and 2,739–2,908 packed, the treasure room's
+830–872 and 884–929, the later two 4,428–4,586 and 4,261–4,632, then 2,664–2,754 and 2,644–2,680. The holds are within
+their spread. Cold reads and the spinning disk are not measured yet.
+
 As the design's step 6. On the workstation: Ep201 from a new game with the page cache of the copies dropped, folder
 against packed: the first switch's hold and the bytes read. On the Mac: the same start and the footprint over the
 Ep205 route. The streaming design's holds stay within their spread. The results go to the design's "Cold reads" and

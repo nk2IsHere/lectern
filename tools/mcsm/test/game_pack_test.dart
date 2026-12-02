@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
 import 'package:mcsm_tool/src/game/game_pack.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
 /// A season and an episode with a schedule of two scenes, written into
