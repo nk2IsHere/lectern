@@ -143,10 +143,7 @@ class SliceCommand extends Command<int> {
       r.archive?.abort();
       rethrow;
     }
-    if (r.archive case final a?) {
-      a.finish();
-      out.writeln('archive: ${PackedLayer.archivePath(r.dir)}');
-    }
+    r.archive?.finish();
     return failed == 0 ? 0 : 1;
   }
 
