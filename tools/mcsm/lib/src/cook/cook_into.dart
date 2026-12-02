@@ -4,10 +4,10 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../game/game_pack.dart' show episodeOrder;
 
-/// The folder [rel] of the overlay [dir] itself as a folder on disk, for a
-/// step that reads files by path: the overlay's own folder when it holds
-/// every file there loose, else a temporary copy of those files, [only]
-/// the subfolders named when given. [done] deletes a copy.
+/// Returns the folder [rel] of the overlay [dir] itself as a folder on disk,
+/// for a step that reads files by path. It is the overlay's own folder when
+/// that holds every file loose, else a temporary copy of those files, with
+/// [only] the given subfolders. [done] deletes a copy.
 ({String path, void Function() done}) ownFolderOnDisk(
   String dir,
   String rel, {
@@ -49,9 +49,9 @@ List<String> packedUnder(
 ];
 
 // alloc-cold: once per cook of a packed overlay.
-/// Folds the files that a cook wrote loose into the packed overlay [dir]:
-/// its cooked archive written again in the order of first need, the
-/// entries that stay copied with their packed bytes, the paths of
+/// Folds the files that a cook wrote loose into the packed overlay [dir].
+/// Its cooked archive is written again in the order of first need, the
+/// entries that stay copied with their packed bytes and the paths of
 /// [replaced] that the cook did not write again left out. The data archive
 /// is written again only when the cook wrote into it. Returns the count of
 /// entries.

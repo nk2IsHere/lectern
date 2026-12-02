@@ -7,7 +7,7 @@
 // episode and the season keeps the old one; this moves them back. Every
 // episode reads the same bytes before and after. A packed season gets its
 // new versions as loose files, and its archive is written again only when a
-// version leaves a path out; a packed episode's archive is written again
+// version leaves a path out. A packed episode's archive is written again
 // without the copies it drops.
 
 import 'dart:io';
@@ -56,7 +56,7 @@ Future<Balance> balanceSeason(
 }) async {
   final root = '$game/$season';
   final eps = seasonEpisodes(game, season);
-  // Each file by its place: '<episode folder>/<path>' or '<season>/<path>'.
+  // Each file by its place, `<episode folder>/<path>` or `<season>/<path>`.
   final at = <String, GameFile>{};
   // Per episode, the units it reads from the season's paths: each path with
   // whether the episode holds its own copy.

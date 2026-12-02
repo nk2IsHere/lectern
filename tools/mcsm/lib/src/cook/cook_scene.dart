@@ -258,7 +258,7 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
 
 /// Null when each of [stems] that [slice] has is a file in its own
 /// `textures/`; else a temporary folder with `textures/<stem>.ktx2` linked
-/// to where the game folder has it, or written from its archive: an
+/// to where the game folder has it, or written from its archive. An
 /// episode's overlay keeps its shared textures in its base, which the
 /// arrays' cook would not find.
 Directory? _resolvedTextures(String slice, Iterable<String> stems) {

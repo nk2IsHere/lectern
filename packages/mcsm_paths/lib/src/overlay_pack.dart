@@ -19,8 +19,8 @@ bool storedEntry(String rel) {
 sealed class EntrySource {
   const EntrySource();
 
-  /// The source of the game file [f]: its entry copied with its packed
-  /// bytes, or its file on disk.
+  /// Returns the source of the game file [f], its entry copied with its
+  /// packed bytes or its file on disk.
   factory EntrySource.of(GameFile f) => f.packed
       ? EntryCopy(Archive.ofHandle(f.path, f.handle), f.entry)
       : EntryFile(f.path);
@@ -63,8 +63,8 @@ List<String> inNeedOrder(Iterable<String> paths, List<String> order) {
 
 // alloc-cold: a tool's write of one overlay.
 /// Writes the archives of the overlay folder [dir] from [entries] in their
-/// order: the paths under `cooked/` into `cooked.zip` and the rest into
-/// `<name>.zip`, [name] the folder's own by default. An archive that gets
+/// order. The paths under `cooked/` go into `cooked.zip` and the rest into
+/// `<name>.zip`, with [name] the folder's own by default. An archive that gets
 /// no entries is deleted. With [check] every entry is read back and
 /// compared with its source.
 void writeOverlayArchives(
@@ -166,8 +166,8 @@ int packOverlay(
       }
     }
     final removed = {for (final r in remove) r.toLowerCase()};
-    // Each path once, lower-cased, to its name and source: a loose file or
-    // an entry of an old archive.
+    // Each path once, lower-cased, to its name and its source, a loose file
+    // or an entry of an old archive.
     final sources = <String, (String, EntrySource)>{};
     for (final old in olds) {
       final names = old?.names() ?? const <String>[];
@@ -336,7 +336,7 @@ int unpackOverlay(String dir, {List<String> paths = const []}) {
   return n;
 }
 
-/// A new packed overlay in the folder [dir], written entry by entry: each
+/// A new packed overlay in the folder [dir], written entry by entry. Each
 /// file goes into `<name>.zip` as it comes and is compressed on the calling
 /// thread. A path that [staged] accepts is written as a loose file of the
 /// folder, for a later step that reads it or writes it again, and goes into

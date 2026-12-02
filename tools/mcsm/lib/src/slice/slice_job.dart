@@ -616,10 +616,10 @@ class SliceRun {
       (throw TelltaleFormatError('missing entry', source: name));
 }
 
-/// Whether a slice written into its archive keeps the file [rel] loose
-/// until it is finished: a later phase reads it or writes it again (the
-/// meshes and rigs, the materials, the shaders and their bundles, the
-/// scripts and their views, and the top-level records and manifest).
+/// Returns true for a file [rel] that a slice written into its archive
+/// keeps loose until it is finished, as a later phase reads it or writes it
+/// again. These are the meshes and rigs, the materials, the shaders and
+/// their bundles, the scripts and their views, and the top-level records.
 bool sliceStaged(String rel) {
   final cut = rel.indexOf('/');
   return cut < 0 ||
