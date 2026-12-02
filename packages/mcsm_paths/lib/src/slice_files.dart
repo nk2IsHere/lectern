@@ -262,11 +262,11 @@ final class _EpisodeView {
     // An episode of the game folder lists its assets in assets.json; a
     // slice's manifest holds them (its last keys).
     final List assets;
-    final listed = _ownFile(slice, 'assets.json');
+    final listed = overlayGameFile(slice, 'assets.json');
     if (listed != null) {
       assets = jsonDecode(listed.readAsString()) as List;
     } else {
-      final f = _ownFile(slice, 'manifest.json');
+      final f = overlayGameFile(slice, 'manifest.json');
       if (f == null) return null;
       assets = _tail(f.bytes())['assets'] as List? ?? const [];
     }
@@ -385,8 +385,10 @@ StateError _packedError(String rel, String dir) => StateError(
   'sliceGameFile or list it with sliceEntries.',
 );
 
-/// [rel] in the overlay [dir] itself, or null.
-GameFile? _ownFile(String dir, String rel) {
+// alloc-cold: a path looked up once.
+/// The file [rel] of the overlay folder [dir] itself, of either form, or
+/// null.
+GameFile? overlayGameFile(String dir, String rel) {
   if (PackedLayer.at(dir) case final pk?) return pk.file(rel);
   final f = File('$dir/$rel');
   return f.existsSync() ? GameFile.file(f.path) : null;
@@ -451,6 +453,19 @@ List<({String rel, GameFile? file})> sliceEntries(
   }
   return out;
 }
+
+// alloc-cold: a folder listed once (callers keep the listing).
+/// The files of folder [rel] in [slice]'s overlays as [sliceEntries] gives
+/// them, without the folders.
+List<GameFile> sliceFiles(
+  String slice,
+  String rel, {
+  bool recursive = false,
+  bool mods = true,
+}) => [
+  for (final e in sliceEntries(slice, rel, recursive: recursive, mods: mods))
+    ?e.file,
+];
 
 // alloc-cold: a folder looked up once.
 /// The folders that hold [rel] in [slice]'s overlays, the first first. A

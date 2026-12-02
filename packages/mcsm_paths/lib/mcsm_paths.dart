@@ -13,9 +13,11 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'src/game_file.dart';
 import 'src/slice_files.dart';
 
 export 'src/game_file.dart';
+export 'src/overlay_pack.dart';
 export 'src/packed_layer.dart' show PackedLayer;
 export 'src/slice_files.dart';
 
@@ -166,19 +168,20 @@ String sliceReportPath(String slice) {
 /// kept beside it ([manifestRecords]), or its slice report's; `unresolved`
 /// joins the manifest's and the report's. Null when none has it.
 Object? sliceRecord(String slice, String key) {
-  Map? read(String path) {
-    final f = File(path);
-    return f.existsSync() ? jsonDecode(f.readAsStringSync()) as Map : null;
-  }
+  Map? read(GameFile? f) =>
+      f == null ? null : jsonDecode(f.readAsString()) as Map;
 
   // The cook's records: the symbols' names, the scene agents.
   if (key == 'symbols' || key == 'agents') {
-    final f = File(sliceFile(slice, 'cooked/$key.json'));
-    if (f.existsSync()) return jsonDecode(f.readAsStringSync());
+    final f = sliceGameFile(slice, 'cooked/$key.json');
+    if (f != null) return jsonDecode(f.readAsString());
   }
 
-  final m = read('$slice/manifest.json');
-  final report = read(sliceReportPath(slice));
+  final m = read(overlayGameFile(slice, 'manifest.json'));
+  final reportFile = File(sliceReportPath(slice));
+  final report = reportFile.existsSync()
+      ? read(GameFile.file(reportFile.path))
+      : null;
   if (key == 'unresolved') {
     final both = [...?m?[key] as List?, ...?report?[key] as List?];
     return m?[key] == null && report?[key] == null ? null : both;
@@ -186,8 +189,8 @@ Object? sliceRecord(String slice, String key) {
   if (m?[key] case final v?) return v;
   for (final MapEntry(key: file, value: k) in manifestRecords.entries) {
     if (k != key) continue;
-    final f = File(sliceFile(slice, file));
-    if (f.existsSync()) return jsonDecode(f.readAsStringSync());
+    final f = sliceGameFile(slice, file);
+    if (f != null) return jsonDecode(f.readAsString());
   }
   return report?[key];
 }
@@ -239,13 +242,11 @@ String assetsJson(List<Map<String, Object?>> entries) =>
 /// The asset entries of [slice]: its [assetsFile], or those of its
 /// manifest (a slice the game folder didn't take).
 List<Map<String, Object?>> sliceAssets(String slice) {
-  final f = File('$slice/$assetsFile');
-  if (f.existsSync()) {
-    return (jsonDecode(f.readAsStringSync()) as List)
-        .cast<Map<String, Object?>>();
+  if (overlayGameFile(slice, assetsFile) case final f?) {
+    return (jsonDecode(f.readAsString()) as List).cast<Map<String, Object?>>();
   }
-  final m = File('$slice/manifest.json');
-  return m.existsSync()
-      ? assetEntries(jsonDecode(m.readAsStringSync()) as Map)
+  final m = overlayGameFile(slice, 'manifest.json');
+  return m != null
+      ? assetEntries(jsonDecode(m.readAsString()) as Map)
       : const [];
 }

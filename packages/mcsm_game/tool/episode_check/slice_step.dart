@@ -58,7 +58,7 @@ extension _SliceStep on EpisodeCheck {
     bool inSlice(String name) {
       final ext = name.substring(name.lastIndexOf('.') + 1).toLowerCase();
       if (ext == 'lua') return scriptsIndex.contains(name.toLowerCase());
-      return sliceFiles[ext]?.contains(name.toLowerCase()) ?? false;
+      return this.sliceFiles[ext]?.contains(name.toLowerCase()) ?? false;
     }
 
     final notInBoot = {

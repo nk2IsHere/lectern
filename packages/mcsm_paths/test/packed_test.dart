@@ -31,24 +31,6 @@ void _stack(String game) {
   write('mod/scripts/Menu.luac', 'mod menu');
 }
 
-/// Packs every file of the overlay folder [dir] but its metadata.yml into
-/// `<name>.zip` and deletes the files.
-void _pack(String dir) {
-  final files = [
-    for (final e in Directory(dir).listSync(recursive: true))
-      if (e is File && !e.path.endsWith('/metadata.yml')) e.path,
-  ];
-  final w = ArchiveWriter(PackedLayer.archivePath(dir));
-  for (final f in files) {
-    w.addFile(f.substring(dir.length + 1), f);
-  }
-  w.finish();
-  for (final e in Directory(dir).listSync()) {
-    if (e is Directory) e.deleteSync(recursive: true);
-    if (e is File && e.path.endsWith('.json')) e.deleteSync();
-  }
-}
-
 void main() {
   late String folder, packed;
   setUpAll(() {
@@ -58,8 +40,8 @@ void main() {
     packed = '$tmp/packed';
     _stack(folder);
     _stack(packed);
-    _pack('$packed/s1');
-    _pack('$packed/ep101');
+    packOverlay('$packed/s1');
+    packOverlay('$packed/ep101');
   });
 
   const paths = [
@@ -113,7 +95,7 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('loose').path;
     addTearDown(() => Directory(dir).deleteSync(recursive: true));
     _stack(dir);
-    _pack('$dir/ep101');
+    packOverlay('$dir/ep101');
     File('$dir/ep101/textures/a.png')
       ..createSync(recursive: true)
       ..writeAsStringSync('loose a');
@@ -145,5 +127,61 @@ void main() {
   test('a packed episode is playable', () {
     expect(SliceOverlays.playable('$packed/ep101'), isTrue);
     expect(SliceOverlays.playable('$packed/s1'), isFalse);
+  });
+
+  test('pack folds loose files, leaves removed paths out and keeps order', () {
+    final dir = Directory.systemTemp.createTempSync('fold').path;
+    addTearDown(() => Directory(dir).deleteSync(recursive: true));
+    _stack(dir);
+    packOverlay('$dir/ep101', order: ['meshes/m.glb', 'manifest.json']);
+    File('$dir/ep101/textures/a.png')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('edited a');
+    File('$dir/ep101/textures/new.png').writeAsStringSync('new');
+    final n = packOverlay(
+      '$dir/ep101',
+      order: ['manifest.json'],
+      remove: {'MESHES/M.GLB'},
+      check: true,
+    );
+    expect(n, 3);
+    expect(Directory('$dir/ep101/textures').existsSync(), isFalse);
+    final a = Archive.open(PackedLayer.archivePath('$dir/ep101'));
+    addTearDown(a.close);
+    expect(a.names(), ['manifest.json', 'textures/a.png', 'textures/new.png']);
+    expect(a.entry(0).stored, isTrue);
+    expect(
+      sliceGameFile('$dir/ep101', 'textures/a.png')!.readAsString(),
+      'edited a',
+    );
+  });
+
+  test('unpack writes entries as loose files and a whole unpack a folder', () {
+    final dir = Directory.systemTemp.createTempSync('unpack').path;
+    addTearDown(() => Directory(dir).deleteSync(recursive: true));
+    _stack(dir);
+    packOverlay('$dir/ep101');
+    expect(unpackOverlay('$dir/ep101', paths: ['MESHES/m.glb']), 1);
+    final f = sliceGameFile('$dir/ep101', 'meshes/m.glb')!;
+    expect((f.packed, f.readAsString()), (false, 'mesh ' * 1000));
+    File(f.path).deleteSync();
+    expect(unpackOverlay('$dir/ep101'), 3);
+    expect(File(PackedLayer.archivePath('$dir/ep101')).existsSync(), isFalse);
+    expect(
+      sliceGameFile('$dir/ep101', 'textures/a.png')!.readAsString(),
+      'own a',
+    );
+  });
+
+  test('a file finds its sibling in its own overlay', () {
+    final f = sliceGameFile('$packed/ep101', 'textures/a.png')!;
+    expect(f.sibling('B.png'), isNull);
+    expect(f.sibling('../meshes/m.glb'), isNull);
+    final m = sliceGameFile('$packed/ep101', 'manifest.json')!;
+    expect(m.sibling('textures/a.png')!.readAsString(), 'own a');
+    expect(m.baseName, 'manifest.json');
+    final s = sliceGameFile('$folder/ep101', 'textures/a.png')!;
+    expect(s.sibling('a.png')!.readAsString(), 'own a');
+    expect(s.baseName, 'a.png');
   });
 }
