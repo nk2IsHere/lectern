@@ -1,0 +1,22 @@
+# Jack's cutscene gap in the Map Shop (Ep201 debug start 16): cs_hiJack_10 sought
+# to 19.9 s with Jack shown, 24 frames at 1/30 s captured with his place and
+# controllers (priority/contribution/length) per frame. OUT is the local folder.
+# idles_fixture.py derives the fixture of idles_move_nothing_data_test from it.
+restart
+dt 0.033333335
+debug-start Minecraft201 16
+wait "AgentFind('Jack') ~= nil" 600
+waitframes 90 60
+pause
+lua 'AgentSetProperty("Jack", "Runtime: Visible", true) return AgentIsHidden("Jack")'
+step 3 0.033333335
+lua 'local s = {} for _, c in pairs(AgentGetControllers("Jack") or {}) do s[#s + 1] = tostring(ControllerGetPriority(c)) .. "/" .. tostring(ControllerGetLength(c)) end return AgentIsHidden("Jack"), s, tostring(AgentGetProperty("Jack", "Walk Animation - Idle"))'
+lua 'JN_C = ChorePlay("env_beaconTownMapShop_cs_hiJack_10.chore", 9900) return ControllerGetTime(JN_C)'
+step 2 0.033333335
+lua 'ControllerSetTime(JN_C, 19.9) return ControllerGetTime(JN_C)'
+step 1 0.033333335
+capture C:/mcsm/oracle/harness/evid/b2 1 24 "local p = AgentGetWorldPos('Jack') local s = {} for _, c in pairs(AgentGetControllers('Jack') or {}) do s[#s + 1] = tostring(ControllerGetPriority(c)) .. '/' .. string.format('%.3f', ControllerGetContribution(c)) .. '/' .. string.format('%.3f', ControllerGetLength(c)) end return GetFrameNumber(), ControllerGetTime(JN_C), p.x, p.y, p.z, AgentIsHidden('Jack'), table.concat(s, ' ')"
+step 24 0.033333335
+capture-stop
+capture-flush
+fetch C:/mcsm/oracle/harness/evid/b2 ${OUT}

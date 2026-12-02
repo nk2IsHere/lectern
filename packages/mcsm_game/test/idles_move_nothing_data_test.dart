@@ -1,6 +1,7 @@
 @Tags(['slicedata'])
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
@@ -12,8 +13,9 @@ import 'package:test/test.dart';
 /// from his turn's end (20.2202 s) to his blocking's return (20.5044 s), and
 /// his ArmsOut idles (the style idle chore at −600 and the walk animator's
 /// `.anm` at −1000) both key an `absoluteNode` at the origin. The exe keeps
-/// him at his place (8.979, 0.029, −9.136) through the gap with both idles
-/// playing [ORACLE2 ep201 Map Shop: data/evidence/jacknurm/oracle/b2].
+/// him at his place through the gap with both idles playing, frame by frame
+/// as `test/fixtures/idles_move_nothing_oracle.json` holds [ORACLE2 ep201
+/// Map Shop: research/2026-12-02/idles/jack_gap.txt, idles_fixture.py].
 void main() {
   final slice =
       Platform.environment['MCSM_S2_EP201_SLICE'] ??
@@ -23,6 +25,14 @@ void main() {
       : false;
 
   test('Jack keeps his place where his cutscene drives nothing', () {
+    final oracle =
+        (jsonDecode(
+                  File(
+                    'test/fixtures/idles_move_nothing_oracle.json',
+                  ).readAsStringSync(),
+                )
+                as Map)['frames']
+            as List;
     final g = GameSession(
       slice,
       log: (_) {},
@@ -42,12 +52,21 @@ void main() {
     g.tick();
     lua('ControllerSetTime(S2T_C, 19.9)');
     final idles = <String>{};
-    final places = <(double, double)>[];
+    var compared = 0;
     for (var i = 0; i < 24; i++) {
       g.tick();
       final t = double.parse(lua('return ControllerGetTime(S2T_C)'));
       if (t > 20.22 && t < 20.5) {
-        places.add((t, g.scenes.findAgent('Jack')!.world.$1.x));
+        final at = g.scenes.findAgent('Jack')!.world.$1;
+        final want = oracle.cast<Map>().firstWhere(
+          (f) => ((f['t'] as num) - t).abs() < 1e-3,
+        );
+        final pos = (want['pos'] as List).cast<num>();
+        expect(want['hidden'], isFalse);
+        expect(at.x, closeTo(pos[0], 0.001), reason: 'Jack x at $t');
+        expect(at.y, closeTo(pos[1], 0.001), reason: 'Jack y at $t');
+        expect(at.z, closeTo(pos[2], 0.001), reason: 'Jack z at $t');
+        compared++;
         for (final l in g.runtime.engine.clipLayers) {
           if (l.agent == 'Jack' && l.controller.contribution > 0) {
             idles.add(l.anm);
@@ -61,9 +80,6 @@ void main() {
       }
     }
     expect(idles, {'skM1_idle_jackArmsOut.anm', 'skM1_idle_jackArmsOut.chore'});
-    expect(places, hasLength(greaterThan(5)));
-    for (final (t, x) in places) {
-      expect(x, closeTo(8.979, 0.001), reason: 'Jack at $t');
-    }
+    expect(compared, greaterThan(5));
   }, skip: skip);
 }
