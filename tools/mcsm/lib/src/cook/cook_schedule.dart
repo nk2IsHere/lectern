@@ -129,7 +129,9 @@ class _Files {
   /// The files of [kind] by lower-case stem, the slice-relative path each.
   Map<String, String> _list(_Kind kind) {
     final out = <String, String>{};
-    for (final e in sliceEntries(slice, kind.folder, recursive: kind.deep)) {
+    final entries = sliceEntries(slice, kind.folder, recursive: kind.deep)
+      ..sort((a, b) => a.rel.compareTo(b.rel));
+    for (final e in entries) {
       final f = e.file;
       if (f == null) continue;
       final n = f.baseName;
@@ -138,7 +140,8 @@ class _Files {
           .firstOrNull;
       if (suffix == null) continue;
       final stem = n.substring(0, n.length - suffix.length).toLowerCase();
-      // A clip's folder is its skeleton's. The first skeleton's form is kept.
+      // A clip's folder is its skeleton's. The first skeleton by path is kept,
+      // the same in either form and on every file system.
       final path = e.rel;
       // A clip's mesh form wins over its sidecar; a prop's clip has only
       // its JSON form (`animations/_props`).
