@@ -186,7 +186,7 @@ The port is `packages/mcsm_look/lib/src/render/buffers/draw_buffers.dart`.
 
 ## Translating DXBC: what the oracle runs [LOCAL DXVK shader dumps] [ORACLE2 ep201 Treasure Room Intro]
 
-The oracle runs the exe's DXBC through DXVK 3.1.1's translator (dxbc-spirv), and its SPIR-V dumps (`data/evidence/s2d1/oracle/s2d1/dxvk/`) say what each instruction becomes on the RTX:
+The oracle runs the exe's DXBC through DXVK 3.1.1's translator (dxbc-spirv), and its SPIR-V dumps (`data/evidence/s2d1/oracle/s2d1.zip`, folder `dxvk/`) say what each instruction becomes on the RTX:
 - `mad` is GLSL.std.450 `Fma`; `mul`, `add` and `div` are plain `OpFMul`, `OpFAdd`/`OpFSub` and `OpFDiv`, not marked `NoContraction`, so the driver may fuse a `mul` with a following `add`.
 - `dp2`–`dp4` are helper functions `x0·y0` then `Fma` lane by lane in order (`fma(a.z, b.z, fma(a.y, b.y, a.x·b.x))`), all marked `NoContraction`.
 - `min`/`max` are `NMin`/`NMax` (the non-NaN operand wins) and `_sat` is `NClamp(x, 0, 1)`; `ne` is `FUnordNotEqual`, `eq`, `lt` and `ge` the ordered comparisons.

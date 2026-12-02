@@ -4,7 +4,7 @@
 
 **Answer.** See docs/areas/s2.md (the owner's Ep203 and Ep204 playtests, animation and placement) and docs/formats/s2/chores.md ("Style idles", "Mirrored movers").
 
-Outputs are game-derived and stay under `$MCSM_DATA/evidence/anim7`.
+Outputs are game-derived and stay under `$MCSM_DATA/evidence/anim7`. A capture is kept as one archive, packed after its run with `python3.14 -I research/2026-12-02/evidence/evidence_zip.py pack <out dir>`.
 
 **Files.**
 

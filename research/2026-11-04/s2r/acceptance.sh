@@ -10,7 +10,15 @@
 set -u
 app=$1 slice=$2 out=$3
 data=${MCSM_DATA:?set MCSM_DATA to the data root}
-acc=${4:-$data/evidence/s2d1/oracle/s2d1/acc/frames.jsonl}
+# The default set is look.sh's, kept in the archive s2d1/oracle/s2d1.zip. Its acc/ is
+# extracted into <out>/exe_acc, the exe dir that acceptance.py then takes. Run from the repo root.
+if [[ -z ${4:-} ]]; then
+  mkdir -p $out
+  python3.14 -I research/2026-12-02/evidence/evidence_zip.py extract \
+    $data/evidence/s2d1/oracle/s2d1.zip $out/exe_zip
+  rm -rf $out/exe_acc && mv $out/exe_zip/acc $out/exe_acc && rm -rf $out/exe_zip
+fi
+acc=${4:-$out/exe_acc/frames.jsonl}
 route=${MCSM_S2_ROUTE:-$data/reference/s2c/current/branch-1/route.jsonl}
 # The chore's start in our runtime minus a small epsilon, so the shot lands on the frame whose
 # time first reaches it.

@@ -13,7 +13,7 @@ A frame whose chore time falls in those 0.3 ms draws the three at their new plac
 Minecraft2.exe draws the same when its frame lands there: stepped to 16.8996, 16.89975 and 16.8999 s, its frames show them moved under the close-up, and its frame at 16.9332 s still shows it; at 1/30 s from the chore's start its frames fall at 16.8667 and 16.9000 s and miss the window.
 
 **Evidence.**
-The exe's frames stepped into the window (`$MCSM_DATA/evidence/anim8/oracle/x41`, `research/2026-11-22/anim8/seek.sh`) beside the owner's Ep203 dump 41 (run 20261121-184732, 4456.422 and 4456.464 s; at its 1/120 s steps one of the port's frames fell inside the window, and its picture shows until 4456.47 s): `$MCSM_DATA/evidence/anim8/sbs/d41_snap_exe_owner.png`.
+The exe's frames stepped into the window (`$MCSM_DATA/evidence/anim8/oracle/x41.zip`, `research/2026-11-22/anim8/seek.sh`) beside the owner's Ep203 dump 41 (run 20261121-184732, 4456.422 and 4456.464 s; at its 1/120 s steps one of the port's frames fell inside the window, and its picture shows until 4456.47 s): `$MCSM_DATA/evidence/anim8/sbs/d41_snap_exe_owner.png`.
 
 **Patch idea.**
 Take the camera's cut a step earlier, at the first agent mover key within a millisecond before it.

@@ -153,7 +153,7 @@ L2 to L6 are one piece of work, built in this order and checked as below.
 1. Live slice: reslice the treasure room with the current slicer (`mcsm slice … --views`, `tools/toolchain/env.sh` sourced so impellerc is found); then recapture A1 and the first-choice frame with main's S2 harness (deployed) and the idle pins, and rerun the acceptance.
 2. The face's program (`mem_7578`, CRC d7ce24312bea55a8): the exe draws Jesse's head and eyes with a material of that CRC, which no copy of his meshes holds; the install's other holders are the Ep203 ghast's and Ep201's elder guardian's meshes. Find with the oracle which material the exe binds there, then make the slicer reach it.
 3. The armour stands' `Sampler_sMaterialInput3` (mem_3798) is unbound at some views: the material's fourth input is not resolved.
-4. Motion blur against a capture (the oracle's frame at cs_Enter_1 1.0 s is dumped in `data/evidence/s2r/oracle/mb`, not yet compared), Bokeh where a camera uses it, the HBAO 1× and 2× paths.
+4. Motion blur against a capture (the oracle's frame at cs_Enter_1 1.0 s is dumped in `data/evidence/s2r/oracle/mb.zip`, not yet compared), Bokeh where a camera uses it, the HBAO 1× and 2× paths.
 5. The local shadow atlas's placements from earlier frames (the exe's allocator is ported; its history before the capture is not).
 6. Enlighten E6 in adv_rivalTown and Cave Wonders ([enlighten](../../formats/s2/enlighten.md) "The renderer's contract"; slices in `data/work/slice-s2h3`, `slice-s2h4`).
 7. The UI thread's remaining cost (p95 frame gap about 18.6 ms: the sim tick plus about 4 ms of command recording, mostly per-draw binds), the tablet preset from measurement, Vulkan on the workstation.
