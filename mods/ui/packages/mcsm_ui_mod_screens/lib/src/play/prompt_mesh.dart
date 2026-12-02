@@ -89,10 +89,12 @@ UiMesh promptMesh(
   for (final p in base.parts) {
     final role = promptRoleOf(p.texture);
     var name = nameOf(role);
-    if (name == null) {
-      if (role == PromptRole.letter) name = nameOf(PromptRole.fill);
-      if (name == null) continue;
+    // A part that the game's mesh lacks shows and hides with the body, as
+    // the mouse's wheel on a key's prompt.
+    if (name == null && role != PromptRole.progress) {
+      name = nameOf(PromptRole.fill);
     }
+    if (name == null) continue;
     if (role == PromptRole.extra && cells != null) continue;
     if (role == PromptRole.letter) {
       parts.add(
