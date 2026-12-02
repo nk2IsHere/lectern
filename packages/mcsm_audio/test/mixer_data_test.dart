@@ -1,11 +1,11 @@
 @Tags(['slicedata'])
 library;
 
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
 import 'support/slice.dart';
@@ -27,7 +27,7 @@ class _Noise implements PcmSource {
 }
 
 void main() {
-  final skip = File('$slicePath/manifest.json').existsSync()
+  final skip = (overlayGameFile(slicePath, 'manifest.json') != null)
       ? false
       : 'no slice at $slicePath';
 

@@ -30,7 +30,7 @@ const _walk = '''[
 
 /// Fast-forward to a target along the slice's own logic.
 void main() {
-  final skip = File('$_slice/manifest.json').existsSync()
+  final skip = (overlayGameFile(_slice, 'manifest.json') != null)
       ? false
       : 'no slice at $_slice';
 

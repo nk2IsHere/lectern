@@ -33,7 +33,7 @@ class _Synth implements PcmSource {
 }
 
 void main() {
-  final skip = File('$slicePath/manifest.json').existsSync()
+  final skip = (overlayGameFile(slicePath, 'manifest.json') != null)
       ? false
       : 'no slice at $slicePath';
 

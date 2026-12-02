@@ -22,7 +22,7 @@ class _Recorder implements AudioSink {
 /// treehouse music pauses under it (time scale 0, hidden), the menu's own
 /// music plays, and closing resumes the treehouse music in place.
 void main() {
-  final skip = File('$_slice/manifest.json').existsSync()
+  final skip = (overlayGameFile(_slice, 'manifest.json') != null)
       ? false
       : 'no slice at $_slice';
 

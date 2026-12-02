@@ -23,7 +23,7 @@ class _Recorder implements AudioSink {
 /// PlayerChoice.lua sets from `Player Choice` (4 = male → 1). At 1 the
 /// NV_Jesse_* events play their NV_Jesse_* group and silence NV_JesseF_*.
 void main() {
-  final skip = File('$_slice/manifest.json').existsSync()
+  final skip = (overlayGameFile(_slice, 'manifest.json') != null)
       ? false
       : 'no slice at $_slice';
 

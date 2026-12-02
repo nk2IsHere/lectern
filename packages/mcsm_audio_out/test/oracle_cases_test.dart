@@ -51,7 +51,7 @@ void render(
 
 void main() {
   final skip =
-      !File('$slice/manifest.json').existsSync() ||
+      !(overlayGameFile(slice, 'manifest.json') != null) ||
       !Directory(out).existsSync();
 
   test('oracle cases', () {

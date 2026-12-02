@@ -1,9 +1,8 @@
 @Tags(['slicedata'])
 library;
 
-import 'dart:io';
-
 import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/d1.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:test/test.dart';
@@ -17,7 +16,7 @@ class Recorder implements AudioSink {
 }
 
 void main() {
-  final skip = File('$slicePath/manifest.json').existsSync()
+  final skip = (overlayGameFile(slicePath, 'manifest.json') != null)
       ? false
       : 'no slice at $slicePath';
 

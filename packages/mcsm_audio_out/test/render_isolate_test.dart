@@ -13,7 +13,7 @@ final slice =
     convertedSlice('adv_forestTreehouse', season: 's1');
 
 void main() {
-  final skip = !File('$slice/manifest.json').existsSync();
+  final skip = !(overlayGameFile(slice, 'manifest.json') != null);
 
   test('the render isolate plays a slice event and a voice line through the '
       'mixer', () async {

@@ -32,7 +32,7 @@ String _json(FramePlan? p) =>
     p == null ? 'null' : jsonEncode(planToJson(p, base64Encode));
 
 void main() {
-  final skip = !File('$_slice/manifest.json').existsSync()
+  final skip = !(overlayGameFile(_slice, 'manifest.json') != null)
       ? 'no S2 slice at $_slice'
       : !File(_route).existsSync()
       ? 'no S2c branch route at $_route'

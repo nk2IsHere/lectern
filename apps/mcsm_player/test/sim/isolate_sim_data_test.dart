@@ -19,7 +19,7 @@ final _slice =
     convertedSlice('adv_forestTreehouse', season: 's1');
 
 void main() {
-  final skip = File('$_slice/manifest.json').existsSync()
+  final skip = (overlayGameFile(_slice, 'manifest.json') != null)
       ? false
       : 'no slice at $_slice';
 
