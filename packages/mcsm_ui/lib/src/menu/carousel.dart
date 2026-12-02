@@ -123,7 +123,7 @@ abstract final class UiCarouselLayout {
 
 /// The layouts of the episode select in a view narrower than 16:9, where
 /// the key art shows whole across the view's width and the room it leaves
-/// is black: [split] keeps the texts at the top and the cards, their arrows
+/// is black. [split] keeps the texts at the top and the cards, their arrows
 /// and the legend at their 16:9 distance from the bottom, [centred] keeps
 /// the 16:9 composition whole in the middle and [top] keeps it whole at the
 /// top.
@@ -538,7 +538,7 @@ class UiCarouselState extends State<UiCarousel> {
 
   /// The key art [image] over the view. A view narrower than 16:9 shows it
   /// whole across its width at [_artTop], fading to black over its lower
-  /// third, and its top too away from the view's top. A wider view is
+  /// third and its top too away from the view's top. A wider view is
   /// covered by it.
   Widget _art(String image, double px) {
     if (_dy <= 0) return UiImage(image, cover: true);
@@ -587,7 +587,7 @@ class UiCarouselState extends State<UiCarousel> {
   );
 
   /// [row] faded out past the whole cards on either side, under the arrows'
-  /// bands, so a card cut by the view's edge does not show.
+  /// bands. A card that the view's edge cuts does not show.
   Widget _fadedEnds(Widget row) {
     final w = UiScale.widthOf(context);
     final start = UiCarouselLayout.left - 8;

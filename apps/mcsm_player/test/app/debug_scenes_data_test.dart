@@ -88,7 +88,7 @@ void main() {
     expect(scenes, isNotEmpty);
     await tester.pump(const Duration(milliseconds: 400));
     await _shoot(tester, key, 'more_options_debug_ep101');
-    // The first scene has the focus: Enter starts it.
+    // Enter starts the first scene, which has the focus.
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     expect(started.single['kind'], 'debug');

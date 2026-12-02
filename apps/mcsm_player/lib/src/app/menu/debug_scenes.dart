@@ -1,7 +1,7 @@
-// The Debug tab of an episode's More Options: the buttons of the episode's
-// shipped debug menu (DebugMenu_AddButton), each a scene of the episode
-// that a press starts in a new playthrough, as the launcher's debug menu
-// and `--menu-press=debug:<script>` start it.
+// The Debug tab of an episode's More Options, which lists the buttons of
+// the episode's shipped debug menu (DebugMenu_AddButton). Each is a scene of
+// the episode that a press starts in a new playthrough, as the launcher's
+// debug menu and `--menu-press=debug:<script>` start it.
 import 'dart:isolate';
 
 import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry;

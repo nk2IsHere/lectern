@@ -90,7 +90,7 @@ void main() {
       }
       await _shoot(tester, key, 'episodes_$name');
       final view = Offset.zero & size;
-      // Every card that shows ends inside the view, and the right arrow's
+      // Every card that shows ends inside the view and the right arrow's
       // band starts after the last one.
       final arrows = find.byType(UiStripArrow);
       final right = tester.getRect(arrows.last);

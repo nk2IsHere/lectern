@@ -27,7 +27,7 @@ const lookTimer = (x: -0.06, y: -3.95, w: 8.5, h: 0.3);
 /// button. Three choices put the lone one of the lower row in its middle,
 /// as S2's odd show chore places it [LOCAL S2 ui_dialog_mouseOddShow.chore].
 /// Two choices, which both games give the second and third buttons, sit
-/// side by side in the lower row, the third button's on the left: S2's show
+/// side by side in the lower row, the third button's on the left. S2's show
 /// chore leaves them on two rows [LOCAL S2 ui_dialog_mouseShow.chore], and
 /// S1 shows them one under the other at one width [LOCAL S1 ui_dialog.scene,
 /// GameDialog.lua SetChoices].

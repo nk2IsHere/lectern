@@ -1,8 +1,9 @@
 // S1's material properties at run time. S1's UI chores key a mesh's
-// material by its texture's name: "ui_heartFull - Texture" swaps the
-// texture, "- Visible" hides the material, "- Move U", "- Move V",
-// "- Scale U" and "- Scale V" move and scale its texture coordinates
-// [LOCAL S1 ui_health_heartLoseFull.chore, ui_action_arrowCurvedSucceed.chore,
+// material by its texture's name. "ui_heartFull - Texture" swaps the
+// texture and "ui_heartFull - Visible" hides the material, while the keys
+// Move U, Move V, Scale U and Scale V move and scale its texture
+// coordinates [LOCAL S1 ui_health_heartLoseFull.chore,
+// ui_action_arrowCurvedSucceed.chore,
 // ui_struggle_mashProgressFillKeyboard.chore].
 import 'dart:convert';
 import 'dart:io';
@@ -13,9 +14,9 @@ import 'package:mcsm_paths/mcsm_paths.dart' show sliceFile;
 import 'package:prismarine_ui/prismarine_ui.dart' show UiModel;
 
 /// The runtime properties of the materials of one S1 mesh, read into an
-/// item: `tex.<texture>` the texture a chore swaps in or '' while the
-/// material is hidden, `mu.`, `mv.`, `su.` and `sv.<texture>` its moves
-/// and scales. A value that no chore has set is not written.
+/// item. `tex.<texture>` holds the texture a chore swaps in, or '' while
+/// the material is hidden, and `mu.`, `mv.`, `su.` and `sv.<texture>` hold
+/// its moves and scales. A value that no chore has set is not written.
 final class UiLegacyMaterials {
   UiLegacyMaterials._(this._textures, this._keys)
     // alloc: an agent's kept values, made when its mesh is first read
@@ -26,16 +27,8 @@ final class UiLegacyMaterials {
       _files = List<String?>.filled(_textures.length, null),
       // alloc: an agent's kept texture stems, made when its mesh is first read
       _stems = List<String?>.filled(_textures.length, null),
-      // alloc: an agent's item keys, made when its mesh is first read
-      _itemKeys = [
-        for (final t in _textures) ...[
-          'tex.$t',
-          'mu.$t',
-          'mv.$t',
-          'su.$t',
-          'sv.$t',
-        ],
-      ] {
+      _itemKeys = _itemKeysOf(_textures) {
+    // alloc: the NaN filled in once, made when its mesh is first read
     _values.fillRange(0, _values.length, double.nan);
   }
 
@@ -44,15 +37,34 @@ final class UiLegacyMaterials {
   /// writes itself.
   // alloc-cold: once per agent and mesh.
   static UiLegacyMaterials? of(GameSession s, String mesh, List<String> own) {
-    final textures = [
-      for (final t in _texturesOf(s.runtime.slice.root, mesh))
-        if (!own.contains(t)) t,
-    ];
-    if (textures.isEmpty) return null;
-    return UiLegacyMaterials._(textures, [
-      for (final t in textures)
-        for (final p in _props) symbolOfLua('$t - $p'),
-    ]);
+    // alloc: an agent's material textures, made when its mesh is first read
+    final textures = <String>[];
+    // alloc: an agent's material keys, made when its mesh is first read
+    final keys = <int>[];
+    for (final t in _texturesOf(s.runtime.slice.root, mesh)) {
+      if (own.contains(t)) continue;
+      textures.add(t);
+      for (final p in _props) {
+        // alloc: a key's name, made when its mesh is first read
+        keys.add(symbolOfLua('$t - $p'));
+      }
+    }
+    // alloc: an agent's materials, made when its mesh is first read
+    return textures.isEmpty ? null : UiLegacyMaterials._(textures, keys);
+  }
+
+  /// The item keys of [textures], five a texture.
+  // alloc-cold: once per agent and mesh.
+  static List<String> _itemKeysOf(List<String> textures) {
+    // alloc: an agent's item keys, made when its mesh is first read
+    final keys = <String>[];
+    for (final t in textures) {
+      for (final p in const ['tex.', 'mu.', 'mv.', 'su.', 'sv.']) {
+        // alloc: an item key, made when its mesh is first read
+        keys.add('$p$t');
+      }
+    }
+    return keys;
   }
 
   static const _props = [
@@ -108,18 +120,22 @@ final class UiLegacyMaterials {
   }
 
   /// The textures of the materials of the mesh [mesh] in the slice at
-  /// [root], from its glTF's images: a UI mesh in `meshes/`, a skinned one
-  /// in `rigs/`.
+  /// [root], from the images of its glTF in `meshes/` or, for a skinned
+  /// one, in `rigs/`.
   // alloc-cold: once per agent and mesh.
   static List<String> _texturesOf(String root, String mesh) {
     final stem = mesh.endsWith('.d3dmesh')
+        // alloc: the mesh's stem, made when its mesh is first read
         ? mesh.substring(0, mesh.length - 8)
         : mesh;
     for (final dir in const ['meshes', 'rigs']) {
+      // alloc: the mesh's file, looked for when its mesh is first read
       final f = File(sliceFile(root, '$dir/$stem.glb'));
+      // alloc: a file system call, when its mesh is first read
       if (!f.existsSync()) continue;
       final images = _head(f)['images'];
       if (images is! List) return const [];
+      // alloc: the mesh's textures, made when its mesh is first read
       return {
         for (final i in images)
           if (i case {'uri': final String uri}) _stem(uri),
@@ -137,22 +153,30 @@ final class UiLegacyMaterials {
     return _stems[i] = _stem(f);
   }
 
+  // alloc-cold: once per texture name.
   static String _stem(String uri) {
+    // alloc: a texture's name, made once per change
     final name = uri.split('/').last;
     final dot = name.lastIndexOf('.');
+    // alloc: a texture's stem, made once per change
     return dot < 0 ? name : name.substring(0, dot);
   }
 
   /// The JSON chunk of the glTF binary [f].
+  // alloc-cold: once per agent and mesh.
   static Map<String, Object?> _head(File f) {
+    // alloc: the file opened when its mesh is first read
     final r = f.openSync();
     try {
+      // alloc: the file's header, read when its mesh is first read
       final head = ByteData.sublistView(r.readSync(20));
       if (head.lengthInBytes < 20) return const {};
       final length = head.getUint32(12, Endian.little);
+      // alloc: the file's JSON, read when its mesh is first read
       final json = jsonDecode(utf8.decode(r.readSync(length)));
       return json is Map<String, Object?> ? json : const {};
     } finally {
+      // alloc: the file closed when its mesh is first read
       r.closeSync();
     }
   }

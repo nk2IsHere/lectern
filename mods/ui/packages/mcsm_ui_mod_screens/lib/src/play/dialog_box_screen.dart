@@ -31,7 +31,7 @@ PopupLook? _boxOf(UiScreenContext c) {
     if (w.shown) window = w;
   }
   // Every dialog box of both seasons has a button. A box whose buttons have
-  // gone is closing, and its window would draw alone at a new size.
+  // gone is closing and its window would draw alone at a new size.
   if (window == null || !_buttons.any((b) => BoundAgent(c, b).shown)) {
     return null;
   }

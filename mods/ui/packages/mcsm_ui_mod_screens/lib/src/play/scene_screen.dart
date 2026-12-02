@@ -330,7 +330,7 @@ class SceneScreenPainter extends CustomPainter {
   /// Draws a struggle meter [mesh] filled to [share]. Its first part is the
   /// ring round a pad button, its second the band round a key, which the
   /// keyboard's fill chore shows. The fill chore moves the texture along u
-  /// from 0 to 0.5 over its length, and the texture is opaque over its first
+  /// from 0 to 0.5 over its length and the texture is opaque over its first
   /// half [LOCAL S1 ui_struggle_mashProgressFillKeyboard.chore, S2
   /// ui_quicktimeEvent_struggleMashProgressFillKeyboard.chore,
   /// ui_quicktimeEvent_struggleMashProgressMeter.d3dtx]. An S1 meter takes
