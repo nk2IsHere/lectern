@@ -161,8 +161,9 @@ class SceneScreenPainter extends CustomPainter {
     if (meshName is! String) return;
     final stem = PlayAssets.stemOf(meshName);
     final lower = PlayAssets.lowerOf(stem);
-    final lookStem = spec.meshes[lower] ?? stem;
     final ownMesh = spec.own.contains(lower);
+    // A mesh that draws as its own season has it keeps its own name.
+    final lookStem = ownMesh ? stem : spec.meshes[lower] ?? stem;
     final look = ownMesh ? own : this.look;
     final shared = ownMesh || identical(look, own);
     var mesh = look.mesh(lookStem);
@@ -238,7 +239,7 @@ class SceneScreenPainter extends CustomPainter {
     final coloured = (t & 0xFFFFFF) != 0xFFFFFF || alpha8 < 255;
     final fill = _fillOf(v);
     if (fill != null && PlayAssets.lowerOf(lookStem).contains('progressfill')) {
-      _meter(canvas, mesh, assets, v, fill, alpha8, turned);
+      _meter(canvas, mesh, assets, v, fill, alpha8, turned, own: ownMesh);
       canvas.restore();
       return;
     }
@@ -419,9 +420,11 @@ class SceneScreenPainter extends CustomPainter {
   /// from 0 to 0.5 over its length and the texture is opaque over its first
   /// half [LOCAL S1 ui_struggle_mashProgressFillKeyboard.chore, S2
   /// ui_quicktimeEvent_struggleMashProgressFillKeyboard.chore,
-  /// ui_quicktimeEvent_struggleMashProgressMeter.d3dtx]. A meter of either
-  /// season takes the green that S2's fill chores key on the material,
-  /// which the ring and the band share with one texture name.
+  /// ui_quicktimeEvent_struggleMashProgressMeter.d3dtx]. S2's meter takes
+  /// the green that its fill chores key on the material, which the ring and
+  /// the band share with one texture name. The season's [own] meter (S1's)
+  /// takes the agent's colour, which its fill chores key [LOCAL S1
+  /// ui_struggle_mashProgressFillKeyboard.chore, Render Diffuse Color].
   void _meter(
     Canvas canvas,
     UiMesh mesh,
@@ -429,15 +432,16 @@ class SceneScreenPainter extends CustomPainter {
     Map<String, Object?> v,
     double share,
     int alpha8,
-    bool turned,
-  ) {
+    bool turned, {
+    required bool own,
+  }) {
     final parts = mesh.parts;
     if (parts.isEmpty) return;
     final part = parts.length > 1 && v['fill2'] is double ? parts[1] : parts[0];
     final texture = part.texture;
     final image = texture == null ? null : assets.image(texture);
     if (image == null) return;
-    final tint = _times(meterGreen, _tintOf(v));
+    final tint = own ? _tintOf(v) : _times(meterGreen, _tintOf(v));
     final argb = _blended(alpha8, tint) << 24 | (tint & 0xFFFFFF);
     _paint
       ..shader = _meterShader(image, share.clamp(0.0, 1.0) * 0.5)

@@ -68,8 +68,13 @@ final lookTextures = {
 
 /// The meshes that draw as the session's season has them: S1's panic
 /// meter squares carry their red in their own textures, where S2's take it
-/// from their material's colour [LOCAL S1 and S2 ui_panicMeter].
+/// from their material's colour [LOCAL S1 and S2 ui_panicMeter]. S1's
+/// struggle meter is a thin band that follows S1's key and starts under
+/// the pointer, where S2's is a wider ring [LOCAL S1
+/// ui_struggle_mashProgressFill, Ep101 route A's shipped frames at 536.5 to
+/// 556 s].
 const _ownPlay = {
+  'ui_struggle_mashprogressfill',
   'ui_panicmeter_squaregroup01',
   'ui_panicmeter_squaregroup02',
   'ui_panicmeter_squaregroup03',
