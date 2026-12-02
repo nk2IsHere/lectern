@@ -48,7 +48,6 @@ UiSettingsPage settingsPage(GameMenuState m) => UiSettingsPage(
   tab: m.settingsTab,
   onTab: m.setSettingsTab,
   onBack: m.back,
-  padGlyphs: m.input.kind == InputKind.pad,
 );
 
 double _num(Object? v, double fallback) => v is num ? v.toDouble() : fallback;
@@ -88,6 +87,24 @@ UiSettingsTab _controls(GameMenuState m) {
           'The device the game reads and shows its prompts for. Auto takes '
           'the pad while one is connected and the keyboard and mouse '
           'otherwise.',
+    ),
+    UiSettingChoice(
+      'prompts',
+      'Button Prompts',
+      values: const ['Auto', 'Xbox', 'PlayStation', 'Nintendo'],
+      index: switch (m.widget.options.prompts) {
+        null => 0,
+        UiPadStyle.xbox => 1,
+        UiPadStyle.playStation => 2,
+        UiPadStyle.nintendo => 3,
+      },
+      onChanged: (i) => m.widget.options.onPrompts?.call(
+        i == 0 ? null : UiPadStyle.values[i - 1],
+      ),
+      description:
+          'The look of a pad\'s buttons in the menus\' hints. Auto takes the '
+          'look of the pad in use: PlayStation for Sony\'s pads, Nintendo for '
+          'Nintendo\'s and Xbox for every other pad.',
     ),
     // The controls diagram of S2's Controls page [SRC Menu_Controls.lua].
     UiSettingButton(

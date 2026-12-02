@@ -4,6 +4,7 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 
+import '../game/ui_active_input.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 import '../widgets/list_items.dart';
@@ -27,95 +28,84 @@ class UiHintGlyph extends StatelessWidget {
       : UiInputGlyph(input, height: _glyph);
 }
 
-/// One entry of a hint line with the inputs and what they do.
+/// One entry of a hint line with what it does and its inputs on the keys
+/// and on a pad. A hint without inputs on the device in use does not show.
 @immutable
 class UiHint {
-  const UiHint(this.label, this.inputs);
+  const UiHint(this.label, {required this.keys, required this.pad});
 
   final String label;
-  final List<UiInput> inputs;
+  final List<UiInput> keys, pad;
 }
 
 UiInput _key(LogicalKeyboardKey k) => UiInput.key(k.keyId);
 
+final _enter = _key(LogicalKeyboardKey.enter);
+final _escape = _key(LogicalKeyboardKey.escape);
+final _sides = [
+  _key(LogicalKeyboardKey.arrowLeft),
+  _key(LogicalKeyboardKey.arrowRight),
+];
+const _a = UiInput.pad(0), _b = UiInput.pad(1);
+const _x = UiInput.pad(2), _y = UiInput.pad(3);
+const _padSides = [UiInput.pad(UiInput.padDpadSides)];
+
 /// The hints of a settings page for its focused [row]. They give what a
 /// press, the left and right keys and the row's second action do, the way
-/// back and the tab keys with more than one tab. [pad] gives a pad's buttons
-/// in place of the keys.
-List<UiHint> uiSettingsHints(
-  UiSetting? row, {
-  required bool pad,
-  required bool tabs,
-}) {
-  final press = pad ? const UiInput.pad(0) : _key(LogicalKeyboardKey.enter);
-  final sides = pad
-      ? const [UiInput.pad(12), UiInput.pad(13)]
-      : [
-          _key(LogicalKeyboardKey.arrowLeft),
-          _key(LogicalKeyboardKey.arrowRight),
-        ];
-  final clear = pad ? const UiInput.pad(3) : _key(LogicalKeyboardKey.delete);
+/// back and the tab keys with more than one tab.
+List<UiHint> uiSettingsHints(UiSetting? row, {required bool tabs}) {
+  final clear = _key(LogicalKeyboardKey.delete);
   return [
     if (row != null && row.enabled)
       ...switch (row) {
         UiSettingBinding() => [
-          UiHint('Change', [press]),
-          UiHint('Clear', [clear]),
+          UiHint('Change', keys: [_enter], pad: const [_a]),
+          UiHint('Clear', keys: [clear], pad: const [_y]),
         ],
         UiSettingButton(:final actions) => [
-          UiHint('Select', [press]),
-          if (actions.isNotEmpty) UiHint(actions.first.label, [clear]),
+          UiHint('Select', keys: [_enter], pad: const [_a]),
+          if (actions.isNotEmpty)
+            UiHint(actions.first.label, keys: [clear], pad: const [_y]),
         ],
         UiSettingCheck() => [
-          UiHint('Toggle', [press]),
+          UiHint('Toggle', keys: [_enter], pad: const [_a]),
         ],
         UiSettingChoice(dropdown: true) => [
-          UiHint('Open', [press]),
+          UiHint('Open', keys: [_enter], pad: const [_a]),
         ],
         UiSettingChoice() ||
         UiSettingSlider() ||
-        UiSettingCycle() => [UiHint('Change', sides)],
+        UiSettingCycle() => [UiHint('Change', keys: _sides, pad: _padSides)],
         _ => const <UiHint>[],
       },
-    UiHint('Back', [
-      pad ? const UiInput.pad(1) : _key(LogicalKeyboardKey.escape),
-    ]),
+    UiHint('Back', keys: [_escape], pad: const [_b]),
     if (tabs)
       UiHint(
         'Tabs',
-        pad
-            ? const [UiInput.pad(4), UiInput.pad(5)]
-            : [_key(LogicalKeyboardKey.keyQ), _key(LogicalKeyboardKey.keyE)],
+        keys: [_key(LogicalKeyboardKey.keyQ), _key(LogicalKeyboardKey.keyE)],
+        pad: const [UiInput.pad(4), UiInput.pad(5)],
       ),
   ];
 }
 
 /// The hints of a list page or the episode select. A press selects, the
-/// left and right keys move along the [cards] and every page but the [main]
-/// one has the way back.
+/// left and right keys move along the [cards], a pad's top button opens
+/// the selected card's [more] options and every page but the [main] one
+/// has the way back.
 List<UiHint> uiListHints({
-  required bool pad,
   bool main = false,
   bool cards = false,
+  String? more,
 }) => [
-  UiHint('Select', [
-    pad ? const UiInput.pad(0) : _key(LogicalKeyboardKey.enter),
-  ]),
-  if (cards)
-    UiHint(
-      'Episodes',
-      pad
-          ? const [UiInput.pad(12), UiInput.pad(13)]
-          : [
-              _key(LogicalKeyboardKey.arrowLeft),
-              _key(LogicalKeyboardKey.arrowRight),
-            ],
-    ),
-  if (!main)
-    UiHint('Back', [
-      pad ? const UiInput.pad(1) : _key(LogicalKeyboardKey.escape),
-    ]),
+  UiHint('Select', keys: [_enter], pad: const [_a]),
+  if (cards) UiHint('Episodes', keys: _sides, pad: _padSides),
+  if (more != null) UiHint(more, keys: const [], pad: const [_y]),
+  if (!main) UiHint('Back', keys: [_escape], pad: const [_b]),
 ];
+
+/// The pad's buttons of a row's second actions in their order, the top
+/// button and the left one.
+const uiRowActionButtons = [_y, _x];
 
 /// A line of [hints] at the view's bottom right, inside its right margin.
 /// Put it in a [Stack] over the view.
@@ -130,6 +120,11 @@ class UiHintLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final px = UiScale.of(context);
+    final pad = UiActiveInput.of(context).pad;
+    final shown = [
+      for (final h in hints)
+        if ((pad ? h.pad : h.keys).isNotEmpty) (h.label, pad ? h.pad : h.keys),
+    ];
     final style = UiStyles.rowLabel.copyWith(
       glyphScale: 0.8,
       color: const Color(0xDDFFFFFF),
@@ -141,14 +136,14 @@ class UiHintLine extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final (i, h) in hints.indexed) ...[
+            for (final (i, (label, inputs)) in shown.indexed) ...[
               if (i > 0) SizedBox(width: 36 * px),
-              for (final (j, input) in h.inputs.indexed) ...[
+              for (final (j, input) in inputs.indexed) ...[
                 if (j > 0) SizedBox(width: 4 * px),
                 UiHintGlyph(input),
               ],
               SizedBox(width: 10 * px),
-              UiText(h.label, style: style, maxLines: 1),
+              UiText(label, style: style, maxLines: 1),
             ],
           ],
         ),

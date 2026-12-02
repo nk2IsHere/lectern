@@ -4,13 +4,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../game/ui_active_input.dart';
 import '../theme/ui_focus.dart';
 import '../theme/ui_scroll.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 import 'settings_bars.dart';
+import 'settings_binding.dart' show uiPadLabel;
 import 'settings_controls.dart' show UiStoneButton;
 import 'settings_data.dart';
+import 'settings_hints.dart' show uiRowActionButtons;
 import 'settings_screen.dart' show UiSettingsLayout;
 
 /// The panel beside the list for the focused [setting]: its label, its
@@ -24,7 +27,6 @@ class UiSettingPanel extends StatelessWidget {
     super.key,
     this.capturing = false,
     this.note,
-    this.padGlyphs = false,
     this.peek,
   });
 
@@ -33,10 +35,6 @@ class UiSettingPanel extends StatelessWidget {
   /// The index of the value that the open dropdown of a choice focuses.
   /// The example shows that value in place of the set one.
   final int? peek;
-
-  /// The hints of a row's second actions give a pad's buttons, else the
-  /// keys.
-  final bool padGlyphs;
 
   /// The setting waits for its new input.
   final bool capturing;
@@ -74,6 +72,13 @@ class UiSettingPanel extends StatelessWidget {
       _peekDisabled(s) != null ||
       s is UiSettingBinding ||
       (s is UiSettingButton && s.actions.isNotEmpty);
+
+  /// The input of the row's second action [i] on the device in use.
+  static String _actionHint(BuildContext context, int i) {
+    final input = UiActiveInput.of(context);
+    if (!input.pad) return const ['Del', 'Shift+Del'][i];
+    return uiPadLabel(uiRowActionButtons[i].code, input.style);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -167,12 +172,7 @@ class UiSettingPanel extends StatelessWidget {
                         runSpacing: 12 * px,
                         children: [
                           for (final (i, a) in actions.take(2).indexed)
-                            _ActionButton(
-                              a,
-                              hint: padGlyphs
-                                  ? const ['Y', 'X'][i]
-                                  : const ['Del', 'Shift+Del'][i],
-                            ),
+                            _ActionButton(a, hint: _actionHint(context, i)),
                         ],
                       ),
                     ],

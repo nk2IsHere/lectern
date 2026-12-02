@@ -15,6 +15,8 @@ import 'package:mcsm_game/mcsm_game.dart'
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart'
     show
+        UiActiveInput,
+        UiActiveInputScope,
         UiKit,
         UiLoadingScreen,
         UiPadButtons,
@@ -39,6 +41,7 @@ import 'menu/menu_backdrop.dart';
 import 'menu/menu_kit.dart';
 import 'menu/playthrough.dart';
 import 'menu/save_preview_render.dart';
+import 'platform/active_input.dart';
 import 'platform/bindings.dart';
 import 'platform/input_map.dart' show padButtonsOf;
 import 'realtime/frame_log.dart';
@@ -77,6 +80,7 @@ class _PlayerHostState extends State<PlayerHost> {
     final pads = _pads;
     if (!_menu || pads == null || _covered) return;
     final r = pads.read();
+    ActiveInputWatch.shared.pad(r, pads);
     final (x, y) = r.leftStick;
     _padNav.update(
       UiPadButtons(
@@ -242,6 +246,7 @@ class _PlayerHostState extends State<PlayerHost> {
     unawaited(_previews.close());
     SchedulerBinding.instance.removeTimingsCallback(_menuTimings);
     _padTimer?.cancel();
+    ActiveInputWatch.shared.stop();
     unawaited(_menuAudio?.pause());
     _devicesTimer?.cancel();
     // The host going away ends its session (its sim isolate, recording and
@@ -475,6 +480,11 @@ class _PlayerHostState extends State<PlayerHost> {
       a.renderPrefs = _settings.renderPrefs;
     }
     UiSettingsExtensions.optionsChanged(a.renderPrefs);
+    // The menus' glyphs start on the chosen device and then follow the
+    // device the player touches.
+    UiActiveInput.prompts = _settings.prompts;
+    UiActiveInput.use(pad: a.inputDevice.kind == InputKind.pad);
+    ActiveInputWatch.shared.start();
     if (a.profile case final dir?) debug.profiler = openProfiler(dir);
     SchedulerBinding.instance.addTimingsCallback(_menuTimings);
     // The launcher and the menu list the pads. They rebuild only when the
@@ -611,6 +621,15 @@ class _PlayerHostState extends State<PlayerHost> {
     onInputDevice: (d) => setState(() {
       widget.args.inputDevice = d;
       _settings.inputDevice = d;
+      if (d.kind != InputKind.auto) {
+        UiActiveInput.use(pad: d.kind == InputKind.pad);
+      }
+    }),
+    prompts: UiActiveInput.prompts,
+    onPrompts: (p) => setState(() {
+      _settings.prompts = p;
+      UiActiveInput.prompts = p;
+      UiActiveInput.use(pad: UiActiveInput.pad);
     }),
     onRenderPref: _setRenderPref,
     bindings: _bindings,
@@ -714,6 +733,7 @@ class _PlayerHostState extends State<PlayerHost> {
       debugShowCheckedModeBanner: false,
       scrollBehavior: _noScrollbars,
       theme: ThemeData.dark(useMaterial3: true),
+      builder: (context, child) => UiActiveInputScope(child: child!),
       home: _menu
           ? _coveredMenu()
           : _launcher

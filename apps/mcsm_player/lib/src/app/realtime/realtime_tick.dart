@@ -73,6 +73,7 @@ extension _PlayerTick on _PlayerAppState {
             : null;
       }
       final r = pads.read();
+      ActiveInputWatch.shared.pad(r, pads);
       // The shoulder buttons also switch a screen's tabs ([UiKeyMaps]); the
       // game receives the pad as it is.
       final left = r.pressed(PadButton.leftShoulder);

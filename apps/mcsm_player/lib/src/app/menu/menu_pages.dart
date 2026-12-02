@@ -8,7 +8,6 @@ import 'package:flutter/widgets.dart';
 import 'package:mcsm_game/mcsm_game.dart' show UserStore;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
-import '../launch/args.dart' show InputKind;
 import '../session/save_preview.dart' show previewFresh;
 import 'controls_diagram.dart';
 import 'episode_pages.dart';
@@ -274,7 +273,6 @@ UiSettingsPage savesPage(GameMenuState m) {
     tab: m.savesTab.clamp(0, tabs.isEmpty ? 0 : tabs.length - 1),
     onTab: m.setSavesTab,
     onBack: m.back,
-    padGlyphs: m.input.kind == InputKind.pad,
   );
 }
 

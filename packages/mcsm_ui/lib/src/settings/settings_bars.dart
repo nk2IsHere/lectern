@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 
+import '../game/ui_active_input.dart';
 import '../menu/strip_arrow.dart' show UiArrowButton;
 import '../theme/ui_focus.dart';
 import '../theme/ui_skin.dart';
@@ -116,14 +117,12 @@ class UiTabBar extends StatefulWidget {
     required this.index,
     required this.onTab,
     required this.onStep,
-    this.padGlyphs = false,
   });
 
   final List<String> labels;
   final int index;
   final ValueChanged<int> onTab;
   final ValueChanged<int> onStep;
-  final bool padGlyphs;
 
   static const height = 60.0, pad = 28.0;
 
@@ -149,7 +148,7 @@ class _UiTabBarState extends State<UiTabBar> {
     final hint = UiPressable(
       onTap: () => widget.onStep(step),
       child: UiHintGlyph(
-        widget.padGlyphs
+        UiActiveInput.of(context).pad
             ? UiInput.pad(step < 0 ? 4 : 5)
             : UiInput.key(
                 (step < 0 ? LogicalKeyboardKey.keyQ : LogicalKeyboardKey.keyE)
@@ -634,16 +633,10 @@ class _UiDropdownListState extends State<UiDropdownList>
 /// has it: the back glyphs and the breadcrumb of [path], answered by
 /// [onBack] with S2's back sound.
 class UiBackBar extends StatelessWidget {
-  const UiBackBar({
-    super.key,
-    required this.path,
-    required this.onBack,
-    this.padGlyphs = false,
-  });
+  const UiBackBar({super.key, required this.path, required this.onBack});
 
   final List<String> path;
   final VoidCallback onBack;
-  final bool padGlyphs;
 
   /// True for the legend entry of the way back, which the bar replaces.
   static bool isBack(UiLegendEntry e) => e.icon == 'ui_legend_backIcon';

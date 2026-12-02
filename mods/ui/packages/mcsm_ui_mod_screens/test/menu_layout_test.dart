@@ -247,7 +247,7 @@ void main() {
       UiDeveloperEntry.shown = false;
       UiDeveloperEntry.focused = false;
       UiDeveloperEntry.open = null;
-      UiActiveInput.pad = false;
+      UiActiveInput.use(pad: false);
     });
     final ui = UiReplica()..apply(_pauseMenu().takeDelta()!);
     final screen = ui.screens['menu']!;
@@ -276,14 +276,19 @@ void main() {
             () async => UiKit(
               await UiAssets.load(
                 root,
-                textures: [...UiSkin.textures, ...playTextures],
+                textures: [
+                  ...UiSkin.textures,
+                  ...uiPadGlyphTextures,
+                  ...playTextures,
+                ],
+                fallbacks: ['../../s2'],
               ),
             ),
           ))!;
     var opened = 0;
     UiDeveloperEntry.open = () => opened++;
     // A pad plays, and the hint line shows its buttons.
-    UiActiveInput.pad = true;
+    UiActiveInput.use(pad: true);
     await shoot(
       tester,
       kit,

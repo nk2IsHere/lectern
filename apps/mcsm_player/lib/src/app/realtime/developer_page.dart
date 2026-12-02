@@ -143,7 +143,6 @@ extension _DeveloperPage on _PlayerAppState {
               tab: _dev.tab,
               onTab: (i) => _panelSet(() => _dev.tab = i),
               onBack: _closeDeveloper,
-              padGlyphs: widget.inputDevice.kind == InputKind.pad,
             ),
           ),
         ),

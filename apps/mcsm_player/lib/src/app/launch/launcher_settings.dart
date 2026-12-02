@@ -3,6 +3,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_ui/mcsm_ui.dart' show UiPadStyle;
+
 import 'args.dart' show InputDevice;
 
 class LauncherSettings {
@@ -32,6 +34,12 @@ class LauncherSettings {
   /// The Input device (Auto when never chosen).
   InputDevice get inputDevice => InputDevice.fromJson(_read()['input']);
   set inputDevice(InputDevice d) => _write('input', d.toJson());
+
+  /// The style of a pad's glyphs that the player chose, null for the pad in
+  /// use.
+  UiPadStyle? get prompts =>
+      UiPadStyle.values.where((s) => s.name == _read()['prompts']).firstOrNull;
+  set prompts(UiPadStyle? s) => _write('prompts', s?.name);
 
   /// The graphics options: S2's render settings by the game's pref names
   /// (none chosen: each follows the render size).

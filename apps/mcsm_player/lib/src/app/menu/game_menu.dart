@@ -18,7 +18,7 @@ import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
 
 import '../brightness.dart';
 import '../debug/saves.dart' show launcherData;
-import '../launch/args.dart' show InputDevice, InputKind;
+import '../launch/args.dart' show InputDevice;
 import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
 import '../platform/bindings.dart' show InputBindings;
@@ -58,6 +58,8 @@ final class PlayerOptions {
     required this.pads,
     required this.renderPrefs,
     required this.onInputDevice,
+    this.prompts,
+    this.onPrompts,
     required this.onRenderPref,
     required this.bindings,
     required this.onBindings,
@@ -67,6 +69,11 @@ final class PlayerOptions {
   final List<PadDevice> pads;
   final Map<String, String> renderPrefs;
   final void Function(InputDevice) onInputDevice;
+
+  /// The style of a pad's glyphs that the player chose, null for the pad
+  /// in use, which [onPrompts] keeps.
+  final UiPadStyle? prompts;
+  final void Function(UiPadStyle?)? onPrompts;
   final void Function(String key, String? value) onRenderPref;
 
   /// The player's remapping of the keyboard, the mouse and a pad, which
@@ -475,6 +482,13 @@ class GameMenuState extends State<GameMenu> {
 
   List<GraphicsOption> get graphics => graphicsOptions;
 
+  /// The hint of a pad's top button on an episode select whose cards have
+  /// More Options.
+  String? _moreHint(UiCarouselPage? c) =>
+      c != null && c.cards.any((e) => e.legend.any((l) => l.onPressed != null))
+      ? stripMarkup(text('legend_moreOptions', 'More Options')).trim()
+      : null;
+
   /// Gives the menu's sounds the volume prefs, as the game's output takes
   /// them in an episode.
   void _syncVolumes(BuildContext context) {
@@ -618,9 +632,9 @@ class GameMenuState extends State<GameMenu> {
                             if (shown == 'main') ..._mainLogos(),
                             UiHintLine(
                               uiListHints(
-                                pad: input.kind == InputKind.pad,
                                 main: shown == 'main',
                                 cards: page.carousel != null,
+                                more: _moreHint(page.carousel),
                               ),
                             ),
                           ],

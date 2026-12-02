@@ -25,7 +25,13 @@ Future<UiKit> loadKit(WidgetTester tester, String root) async =>
       () async => UiKit(
         await UiAssets.load(
           root,
-          textures: [...UiSkin.textures, 'ui_carouselDisplay_imageEpisode1'],
+          textures: [
+            ...UiSkin.textures,
+            ...uiPadGlyphTextures,
+            'ui_carouselDisplay_imageEpisode1',
+          ],
+          // The UI mod's glyphs that S2 lacks.
+          fallbacks: ['../../s2'],
         ),
       ),
     ))!;
@@ -47,7 +53,9 @@ Future<void> shoot(
       color: const Color(0xFF000000),
       builder: (_, _) => RepaintBoundary(
         key: key,
-        child: UiTheme(kit: kit, child: child),
+        child: UiActiveInputScope(
+          child: UiTheme(kit: kit, child: child),
+        ),
       ),
     ),
   );

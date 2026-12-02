@@ -186,6 +186,9 @@ final class UiInput {
   /// presses and the d-pad's four directions take 0 to 13.
   static const padLeftTrigger = 14, padRightTrigger = 15;
 
+  /// The d-pad's left and right as one, for a hint. No binding takes it.
+  static const padDpadSides = 16;
+
   final UiInputKind kind;
   final int code;
 
@@ -294,8 +297,7 @@ class UiSettingsTab {
 /// to switch and [onBack] to leave. [home] holds the rows shown while no
 /// tab is, such as the game's own settings page of buttons. [focus] is the
 /// row that takes the focus when a tab opens, its first enabled row when
-/// null. [padGlyphs] shows a pad's shoulder buttons at the tab bar's ends,
-/// else the keys. With [external] the game owns the focus and the values:
+/// null. With [external] the game owns the focus and the values:
 /// [focus] is the row it selects, the rows take no input of their own and
 /// the game receives the pointer and the keys. [marked] is the tab that
 /// the tab bar marks when it is not the [tab] whose rows show, such as the
@@ -310,7 +312,6 @@ class UiSettingsPage {
     required this.onBack,
     this.home,
     this.focus,
-    this.padGlyphs = false,
     this.external = false,
     int? marked,
   }) : marked = marked ?? tab;
@@ -322,7 +323,7 @@ class UiSettingsPage {
   final VoidCallback onBack;
   final UiSettingsTab? home;
   final String? focus;
-  final bool padGlyphs, external;
+  final bool external;
 
   UiSettingsTab? get shown => tab >= 0 && tab < tabs.length ? tabs[tab] : home;
 }

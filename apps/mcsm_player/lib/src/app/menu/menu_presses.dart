@@ -35,6 +35,19 @@ extension _MenuPresses on GameMenuState {
         await Future<void>.delayed(Duration(milliseconds: ms));
         continue;
       }
+      // The device in use and the pads' style, as a touch of a pad or a key
+      // and the Button Prompts setting set them.
+      if (presses[i].startsWith('device:')) {
+        UiActiveInput.use(pad: presses[i] == 'device:pad');
+        continue;
+      }
+      if (presses[i].startsWith('prompts:')) {
+        UiActiveInput.prompts = UiPadStyle.values
+            .where((s) => s.name == presses[i].substring(8))
+            .firstOrNull;
+        UiActiveInput.use(pad: UiActiveInput.pad);
+        continue;
+      }
       if (await _pointerPress(presses[i])) continue;
       if (presses[i] == 'enter') {
         final ctx = await _pressFocus();

@@ -468,7 +468,6 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                 child: UiTabBar(
                   labels: [for (final t in page.tabs) t.label],
                   index: page.marked,
-                  padGlyphs: page.padGlyphs,
                   onTab: (i) {
                     if (i == page.marked) return;
                     UiTheme.of(context).sounds.play(UiSound.select);
@@ -563,20 +562,13 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
                       key: const ValueKey('panel'),
                       capturing: capture != null && capture.row == focused?.id,
                       note: _note?.row == focused?.id ? _note?.result : null,
-                      padGlyphs: page.padGlyphs,
                       peek: _open != null && _open == focused?.id
                           ? _peek
                           : null,
                     ),
                   ),
                 ),
-              UiHintLine(
-                uiSettingsHints(
-                  focused,
-                  pad: page.padGlyphs,
-                  tabs: page.tabs.length > 1,
-                ),
-              ),
+              UiHintLine(uiSettingsHints(focused, tabs: page.tabs.length > 1)),
               if (rows.where((r) => r.id == _open).firstOrNull
                   case final UiSettingChoice c?)
                 ..._dropdown(c, px),

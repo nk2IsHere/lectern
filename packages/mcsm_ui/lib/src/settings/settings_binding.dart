@@ -4,6 +4,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../game/ui_active_input.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 import '../widgets/list_items.dart';
@@ -55,30 +56,114 @@ const uiPadLabels = [
   'RT',
 ];
 
-/// The text of [input] for the panel's notes.
-String uiInputLabel(UiInput input) => switch (input.kind) {
-  UiInputKind.key => uiKeyLabel(input.code),
-  UiInputKind.mouse => switch (input.code) {
-    1 => 'Left Click',
-    2 => 'Right Click',
-    4 => 'Middle Click',
-    _ => 'Mouse ${input.code.bitLength}',
+/// The labels of a PlayStation pad's buttons in the order of [uiPadLabels].
+const _playStationLabels = [
+  'Cross',
+  'Circle',
+  'Square',
+  'Triangle',
+  'L1',
+  'R1',
+  'Share',
+  'Options',
+  'L3',
+  'R3',
+];
+
+/// The labels of a Nintendo pad's buttons by their place, in the order of
+/// [uiPadLabels]. The bottom button is B and the right one A.
+const _nintendoLabels = [
+  'B',
+  'A',
+  'Y',
+  'X',
+  'L',
+  'R',
+  'Minus',
+  'Plus',
+  'L Stick',
+  'R Stick',
+];
+
+/// The label of the pad's button [code] in [style].
+String uiPadLabel(int code, [UiPadStyle style = UiPadStyle.xbox]) {
+  if (code == UiInput.padLeftTrigger || code == UiInput.padRightTrigger) {
+    final left = code == UiInput.padLeftTrigger;
+    return switch (style) {
+      UiPadStyle.xbox => left ? 'LT' : 'RT',
+      UiPadStyle.playStation => left ? 'L2' : 'R2',
+      UiPadStyle.nintendo => left ? 'ZL' : 'ZR',
+    };
+  }
+  if (code == UiInput.padDpadSides) return 'D-pad';
+  final own = switch (style) {
+    UiPadStyle.xbox => uiPadLabels,
+    UiPadStyle.playStation => _playStationLabels,
+    UiPadStyle.nintendo => _nintendoLabels,
+  };
+  if (code < own.length) return own[code];
+  return code < uiPadLabels.length ? uiPadLabels[code] : '?';
+}
+
+/// The text of [input] for the panel's notes, a pad's button in [style].
+String uiInputLabel(UiInput input, [UiPadStyle style = UiPadStyle.xbox]) =>
+    switch (input.kind) {
+      UiInputKind.key => uiKeyLabel(input.code),
+      UiInputKind.mouse => switch (input.code) {
+        1 => 'Left Click',
+        2 => 'Right Click',
+        4 => 'Middle Click',
+        _ => 'Mouse ${input.code.bitLength}',
+      },
+      UiInputKind.pad => uiPadLabel(input.code, style),
+    };
+
+/// The glyph textures of the pad's buttons in each style, S2's own and the
+/// UI mod's drawn in their look by apps/mcsm_player/tool/pad_glyphs.
+const _padGlyphs = {
+  UiPadStyle.xbox: {
+    0: 'ui_legend_faceButtonDown',
+    1: 'ui_legend_faceButtonRight',
+    2: 'ui_legend_faceButtonLeft',
+    3: 'ui_legend_faceButtonUp',
+    4: 'ui_legend_shoulderButtonLeft',
+    5: 'ui_legend_shoulderButtonRight',
+    6: 'pad_xbox_view',
+    7: 'pad_xbox_menu',
+    UiInput.padLeftTrigger: 'pad_xbox_lt',
+    UiInput.padRightTrigger: 'pad_xbox_rt',
   },
-  UiInputKind.pad =>
-    input.code < uiPadLabels.length ? uiPadLabels[input.code] : '?',
+  UiPadStyle.playStation: {
+    0: 'pad_ps_cross',
+    1: 'pad_ps_circle',
+    2: 'pad_ps_square',
+    3: 'pad_ps_triangle',
+    4: 'pad_ps_l1',
+    5: 'pad_ps_r1',
+    6: 'pad_ps_share',
+    7: 'pad_ps_options',
+    UiInput.padLeftTrigger: 'pad_ps_l2',
+    UiInput.padRightTrigger: 'pad_ps_r2',
+  },
+  UiPadStyle.nintendo: {
+    0: 'pad_switch_b',
+    1: 'pad_switch_a',
+    2: 'pad_switch_y',
+    3: 'pad_switch_x',
+    4: 'pad_switch_l',
+    5: 'pad_switch_r',
+    6: 'pad_switch_minus',
+    7: 'pad_switch_plus',
+    UiInput.padLeftTrigger: 'pad_switch_zl',
+    UiInput.padRightTrigger: 'pad_switch_zr',
+  },
 };
 
-/// S2's glyph textures of the pad's buttons and the mouse's clicks.
-const _padGlyphs = {
-  0: 'ui_legend_faceButtonDown',
-  1: 'ui_legend_faceButtonRight',
-  2: 'ui_legend_faceButtonLeft',
-  3: 'ui_legend_faceButtonUp',
-  4: 'ui_legend_shoulderButtonLeft',
-  5: 'ui_legend_shoulderButtonRight',
-  UiInput.padLeftTrigger: 'ui_legend_triggerButtonLeft',
-  UiInput.padRightTrigger: 'ui_legend_triggerButtonRight',
-};
+/// Every texture of the pads' glyphs, for a kit to load ahead.
+final uiPadGlyphTextures = {
+  for (final m in _padGlyphs.values) ...m.values,
+}.toList();
+
 const _mouseGlyphs = {
   1: 'ui_notification_mouseLeftClick',
   2: 'ui_notification_mouseRightClick',
@@ -108,20 +193,29 @@ class UiInputGlyph extends StatelessWidget {
         maxLines: 1,
       );
     }
+    final pad = i.kind == UiInputKind.pad
+        ? UiActiveInput.of(context).style
+        : null;
     final glyph = switch (i.kind) {
-      UiInputKind.pad => _padGlyphs[i.code],
+      UiInputKind.pad => _padGlyphs[pad]![i.code],
       UiInputKind.mouse => _mouseGlyphs[i.code],
       UiInputKind.key => null,
     };
     if (glyph != null) return UiGlyph(glyph, size: height);
+    // S2's d-pad marks the vertical axis with its arrows. A quarter turn
+    // marks the horizontal one.
+    if (i.kind == UiInputKind.pad && i.code == UiInput.padDpadSides) {
+      return RotatedBox(
+        quarterTurns: 1,
+        child: UiGlyph('ui_notification_controllerDPad', size: height),
+      );
+    }
     if (i.kind == UiInputKind.pad && i.code >= 10 && i.code <= 13) {
       return SizedBox.square(
         dimension: height * UiScale.of(context),
         child: Stack(
           alignment: Alignment.center,
           children: [
-            // The picture marks the vertical axis. A left or right turns
-            // it a quarter to mark the horizontal one.
             RotatedBox(
               quarterTurns: i.code >= 12 ? 1 : 0,
               child: UiGlyph('ui_notification_controllerDPad', size: height),
@@ -131,7 +225,12 @@ class UiInputGlyph extends StatelessWidget {
         ),
       );
     }
-    return UiText(uiInputLabel(i), style: style, width: width, maxLines: 1);
+    return UiText(
+      uiInputLabel(i, pad ?? UiPadStyle.xbox),
+      style: style,
+      width: width,
+      maxLines: 1,
+    );
   }
 }
 

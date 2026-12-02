@@ -8,7 +8,6 @@ import 'package:prismarine_scene/prismarine_scene.dart'
     show prismarineEngineRelease;
 
 import '../developer_options.dart';
-import '../launch/args.dart' show InputKind;
 import 'choice_record.dart';
 import 'debug_scenes.dart';
 import 'episode_pages.dart';
@@ -31,7 +30,6 @@ UiSettingsPage _page(
     tab: tabs.isEmpty ? 0 : tab.clamp(0, tabs.length - 1),
     onTab: (i) => m.setTabOf(name, i),
     onBack: m.back,
-    padGlyphs: m.input.kind == InputKind.pad,
   );
 }
 

@@ -243,7 +243,6 @@ final class MenuLayout {
     marked: tab,
     home: kept.home,
     focus: kept.focus,
-    padGlyphs: kept.padGlyphs,
     external: true,
     onTab: kept.onTab,
     onBack: kept.onBack,
@@ -260,7 +259,6 @@ final class MenuLayout {
       tab: shown,
       home: UiSettingsTab(page.prefix, page.header, rows),
       focus: page.selected,
-      padGlyphs: UiActiveInput.pad,
       external: true,
       onTab: (i) {
         if (tabEvent(i) case final e?) c.post(e);
@@ -463,7 +461,7 @@ final class MenuLayout {
               ),
             ),
           ),
-        UiHintLine(uiListHints(pad: UiActiveInput.pad)),
+        UiHintLine(uiListHints()),
         if (UiDeveloperEntry.shown)
           UiAt(
             left: _pauseLeft,

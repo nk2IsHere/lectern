@@ -11,7 +11,13 @@ import 'package:mcsm_look/mcsm_look.dart' show RenderPrefs;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:mcsm_ui/mcsm_ui.dart'
-    show UiAssets, UiKit, UiPlatformPointer, UiScreens, UiSkin;
+    show
+        UiAssets,
+        UiKit,
+        UiPlatformPointer,
+        UiScreens,
+        UiSkin,
+        uiPadGlyphTextures;
 import 'package:prismarine_debug/prismarine_debug.dart' show UiWork;
 import 'package:prismarine_kept/prismarine_kept.dart';
 import 'package:prismarine_scene/prismarine_scene.dart'
@@ -198,8 +204,13 @@ class Session {
     _uiKitLoad =
         UiAssets.load(
           dir,
-          fallbacks: [?s1],
-          textures: [...UiSkin.textures, ...UiScreens.textures],
+          // The UI mod holds the pads' glyphs that S2 lacks.
+          fallbacks: [...SliceOverlays.of(dir).mods, ?s1],
+          textures: [
+            ...UiSkin.textures,
+            ...uiPadGlyphTextures,
+            ...UiScreens.textures,
+          ],
         ).then((a) {
           if (!_closed) uiKit.value = UiKit(a);
         });
