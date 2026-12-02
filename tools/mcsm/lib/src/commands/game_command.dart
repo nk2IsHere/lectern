@@ -9,6 +9,7 @@ import '../game/game_metadata.dart';
 import '../game/game_remake.dart';
 import '../game/game_update.dart';
 import 'game_mods_command.dart';
+import 'game_pack_command.dart';
 import 'game_update_command.dart';
 
 /// The UI and logic scenes the treehouse slice adds (as its reslice records
@@ -68,7 +69,7 @@ final List<GameSlice> gameSlices = [
   ),
 ];
 
-/// `mcsm game build|check|remake|copy|take|tidy|balance|update|mods`: the one game folder
+/// `mcsm game build|check|remake|copy|take|tidy|balance|update|mods|pack|unpack|mark`: the one game folder
 /// (`converted/game/`, its seasons, episodes and mods side by side as
 /// overlays; the one-game-folder spec in docs/superpowers/specs).
 class GameCommand extends Command<int> {
@@ -82,13 +83,16 @@ class GameCommand extends Command<int> {
     addSubcommand(_Balance(out));
     addSubcommand(GameUpdateCommand(out, runSlicer));
     addSubcommand(GameModsCommand(out));
+    addSubcommand(GamePackCommand(out));
+    addSubcommand(GameUnpackCommand(out));
+    addSubcommand(GameMarkCommand(out));
   }
   @override
   final name = 'game';
   @override
   final description =
       'The one game folder: build it from slices, check it, remake stale '
-      'episodes, copy one out and take it back.';
+      'episodes, copy one out and take it back, pack and unpack overlays.';
 }
 
 /// `build [--season=…]`: the game folder made from the live slices
