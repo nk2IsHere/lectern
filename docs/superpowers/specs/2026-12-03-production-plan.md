@@ -2,8 +2,8 @@
 
 The design is in [the production design](2026-12-03-production-design.md). Each step below fits one agent and ends
 with its check. The steps of a letter run in order; the letters run side by side where their inputs allow. Step M1
-needs no owner decision and is done with the design. The others wait for the owner's answers to the design's
-decisions and for the approval of the setup's mockups (`$MCSM_DATA/evidence/prod/mockups/`).
+needs no owner decision and is done with the design. The owner decided the design's product questions on 2026-12-03
+(the design's "Decisions"); the setup's pages follow the mockups in `$MCSM_DATA/evidence/prod/mockups/`.
 
 ## M: migrations
 
@@ -72,12 +72,13 @@ Check: tests on a synthetic folder with each fault; the live folder's copy passe
 
 ## R: releases
 
-**R1. The name.** The owner's name in the window title, the macOS product name and bundle id, the Windows resources,
-the Linux application id and the About page; the old macOS preferences and Linux settings read once and copied.
+**R1. The name.** Lectern in the window title, the macOS product name, the Windows resources and the About page; the
+bundle id `tools.kot.nik.lectern` on macOS and as the Linux application id; the description of the design in each
+place that shows one; the old macOS preferences and Linux settings read once and copied.
 Check: a build per OS shows the name; a player of the old id keeps its options.
 
-**R2. The tools in the bundle.** `dart build cli` of `tools/mcsm` with its native assets, impellerc of the engine
-release, a jlink Java runtime with `unluac.jar`, each built by the private release script and listed under
+**R2. The tools in the bundle (after J4).** `dart build cli` of `tools/mcsm` with its native assets, impellerc of the engine
+release, each built by the private release script and listed under
 `bundle:` of `prismarine.yaml`. Sizes measured and written into the design. Check: the bundled `mcsm` slices the
 treehouse from the installs on each OS, byte-identical to a checkout's slice.
 
@@ -93,7 +94,36 @@ against the Mac's game folder.
 program measured. Check: frame times of the first minute against compiled libraries; above a visible hitch, the
 setup's offer of Apple's Metal toolchain.
 
+## J: script views without Java
+
+**J1. The symbols from the bytecode.** The symbol cook takes the scripts' string literals from the constants of the
+Lua 5.2 bytecode, read by `packages/telltale`'s loader, in place of the views' quoted strings. Small: one reader of
+the constant tables and the cook's change. Check: `cooked/symbols.json` of every episode of both seasons
+byte-identical to the live one (a cook into copies of the records only).
+
+**J2. The decompiler's reader and its control flow.** A Dart decompiler in `packages/telltale` for the Lua 5.2 that
+the shipped scripts use: the function tree, the registers and the blocks of the control flow (loops, branches, gotos
+and breaks), after unluac's `parse` and `decompile` packages (MIT, about 1,500 and 6,200 lines of Java). Large: the
+largest step of the plan, it may split into two agents at the boundary of the blocks. Check: the block trees of every
+script of both seasons against unluac's, through a debug dump that the port and a patched unluac both print.
+
+**J3. The decompiler's expressions and text.** Expressions, assignments, tables, closures, upvalues and varargs, then
+the text in unluac's layout. Check: every script of both seasons decompiled by both. Equal texts, or each difference
+listed with its reason and the port's view compiled back by `prismarine_lua_native` to bytecode equal to the
+shipped one; the cooked symbols unchanged.
+
+**J4. Java gone.** The slicer writes the views with the port; the `unluac` asset step, `tool/build_unluac.dart` and
+the JDK in building.md, doctor and the Linux image go. Check: a slice of the treehouse and of Ep201 equal to the
+live ones file for file (the views by J3's list); `prismarine run` on a computer without a JDK.
+
 ## U: the updater
+
+**U0. Releases of the private repository.** The updater reads the mcsm repository's releases through the REST API
+(the latest release, then each asset's API URL with `Accept: application/octet-stream`), with a token when one is
+set: Settings, Game, GitHub Token in the system's credential store (Keychain, Windows Credential Manager,
+libsecret), else `GH_TOKEN` or `gh auth token`. Without a token it reads the public repository the same way. Check:
+tests against a local HTTP server that asks for a token; a read of a real release of the private repository with a
+fine-grained read-only token.
 
 **U1. `release.json` and its signature.** The private release script writes it from the registry
 (`mcsm game migrations --json`) and the bundles and signs it with the owner's Ed25519 key; the player checks it with

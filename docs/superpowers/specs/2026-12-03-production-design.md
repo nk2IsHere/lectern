@@ -17,8 +17,8 @@ published by the owner too: the repository holds the packaging and the scripts t
 publishes them with the private tools.
 
 The parts that need no product decision, the format version of an overlay and the migration registry with its
-runner, are built with this design ("Migrations", below). The rest waits for the owner's answers to the decisions at
-the end and for the approval of the setup's mockups.
+runner, are built with this design ("Migrations", below). The owner decided the product questions on 2026-12-03
+("Decisions", at the end); the rest follows the plan.
 
 ## The player today
 
@@ -29,6 +29,7 @@ the end and for the approval of the setup's mockups.
   beside the repository or in `$MCSM_INSTALLS`. It runs from a checkout: the tool is compiled to a kernel file and
   run by the SDK's `dart`. The S2 shader stage needs the patched engine's `impellerc` and Metal libraries need
   Apple's Metal compiler. The script views need a JDK for unluac and the symbol cook draws names from those views.
+  A release carries no Java: the decompile step is ported (below, "Script views without Java").
 - Making the whole game took 8.5 hours on the workstation's Ryzen 7 5800X in a container (the player-as-app spec,
   D4), most of it S2's shader bundles. S1 alone took 80 minutes there. The game folder holds 17.1 GB for S1 and
   45.6 GB for S2 as files, about 25 GB packed.
@@ -53,19 +54,20 @@ warrior's head of decisions.md, a work of ours.
 | Prismarine Stories | Ties the app to its engine and to its icon, the prismarine warrior. | Blurs the app with the toolkit. Prismarine is also a block of Minecraft and the name of an unrelated open source project (PrismarineJS). |
 | mcsm | Keeps the name that the repository, the commands and the docs use. No rename anywhere. | Reads as an abbreviation of the trademarked title. Lower case is unusual for an app's title. |
 
-The recommendation is Retold, after the register search. The description, the same in every place that shows one:
+The name is Lectern (the owner, 2026-12-03). The window title is "Lectern". The description names the original game
+once, as the fact a player needs to know what Lectern plays. It is the same in every place that shows one:
 
-> Retold plays Minecraft: Story Mode Season One and Season Two from your own copies of the games, on a new engine
-> for macOS, Windows and Linux. It contains no game data: the setup converts the files of your installs on your
-> computer. Retold is a fan project. It is not affiliated with or endorsed by Mojang Studios, Microsoft or the
-> makers of the original game.
+> Lectern plays the two seasons of Minecraft: Story Mode from your own copies of the games, on a new engine for
+> macOS, Windows and Linux. It contains no game data: its setup converts the files of your installs on your computer.
+> Lectern is a fan project, not affiliated with or endorsed by Mojang Studios, Microsoft or the makers of the original
+> game.
 
-The short form, for a store listing or a window's tooltip: "Plays Minecraft: Story Mode from your own installs, on a
+The short form, for a release page or a window's tooltip: "Plays Minecraft: Story Mode from your own installs, on a
 new engine."
 
-The bundle id has the reverse-DNS form of a domain that the project controls. `dev.mcsm.mcsmPlayer` stays until the
-owner chooses one. A change of the bundle id moves the macOS preferences and the Linux application id: the player
-reads the old places once and copies them.
+The bundle id is `tools.kot.nik.lectern` (the owner, 2026-12-03): the macOS bundle identifier and the Linux
+application id. The change from `dev.mcsm.mcsmPlayer` moves the macOS preferences and the Linux application id: the
+player reads the old places once and copies them.
 
 ## The setup
 
@@ -104,7 +106,7 @@ The setup has four tabs. A tab that needs the one before it is marked and opens 
    "Not found" and stays optional: one season is enough to play.
 2. **Game folder.** The place of the game folder (default: the data folder), with the free space of its disk and the
    space needed, during the making and after. Rows: the folder, its form (Packed; Files only with Enable Developer
-   Options), the seasons to make (both by default), female Jesse (off by default, the space and time it adds) and
+   Options), the seasons to make (both by default), female Jesse (on by default, with the space and time it adds) and
    the number of slicer jobs (by default from the computer's cores and free memory).
 3. **Making.** One row per episode with its state: waiting, slicing, cooking the records, cooking the programs,
    packing, done or failed. The focused row's panel shows its step, the step's own progress and the last line of its
@@ -150,7 +152,23 @@ corpus route.
 Before the making starts, the Game folder tab compares the free space of the folder's disk with the peak need: the
 packed result of each season chosen, the staging of the largest episode in work, the shard cache and 2 GB to spare.
 The numbers come from a table of measured sizes per season and form, updated by the release script from the last
-made folder. The making checks the space again before each episode. Below the need, it pauses with "The disk of
+made folder. The making checks the space again before each episode.
+
+The first numbers, from the measured folders, are below. A female overlay is about 1.5 to 2.4 GB of files an episode
+(Ep101's 1.5 GB with its programs), packed at the game's ratio (64.2 GB of files to 24.9 GB of archives) to about
+0.8 GB. The female overlays are on by default, which makes the default need about 35 GB:
+
+| Choice | Game folder, packed | Peak while making |
+|---|---|---|
+| S1 and S2, male Jesse | about 25 GB | about 40 GB |
+| S1 and S2, both Jesses (default) | about 35 GB | about 50 GB |
+| S1 alone, both Jesses | about 13 GB | about 20 GB |
+| S2 alone, both Jesses | about 22 GB | about 37 GB |
+
+A female overlay is a whole slice and cook of its episode. Its shader shards are mostly the male episode's, which the
+shard cache gives without a compile. The shards were most of the 8.5 hours of the whole game on the workstation.
+The female overlays then add between a third and the whole of the male episodes' time, to be measured in plan step
+R4. The Game folder tab shows the estimate for the computer from the release's table of step times. Below the need, it pauses with "The disk of
 <folder> has <n> GB free. The next episode needs <m> GB. Free some space, then Continue." Staging goes on the game
 folder's disk. A rename then puts a made episode in place.
 
@@ -194,7 +212,6 @@ A release is one bundle per target with the player, its engine and the tools the
 | The player and its engine | `prismarine build <os> --release` on the release of `prismarine.yaml` | 44 MB on macOS arm64 |
 | The `mcsm` tool | `dart build cli` of `tools/mcsm`, with its native assets (the archive library) | about 30 MB, to be measured |
 | impellerc | the engine release's host build | 12 MB |
-| A Java runtime for unluac | `jlink` of an OpenJDK with `java.base` only, beside `unluac.jar` built from its pinned source | about 45 MB, to be measured |
 | The build-time mods | compiled into the player | – |
 | Licences | the player's licence page, the engine's and each package's | – |
 
@@ -202,16 +219,16 @@ The macOS bundle is universal (`prismarine build macos --universal`), which doub
 unpacked, 80 MB compressed. Windows and Linux are x64, about 140 MB unpacked each. Linux arm64 and Windows arm64
 follow when a tester has the hardware.
 
-- **macOS:** `Retold.app` with the tools in `Contents/Helpers/`, in a `.dmg`. Without a Developer ID, the app has an
+- **macOS:** `Lectern.app` with the tools in `Contents/Helpers/`, in a `.dmg`. Without a Developer ID, the app has an
   ad hoc signature and macOS refuses it on first open until the player allows it in System Settings, Privacy &
-  Security. Notarization needs the Apple Developer Program (a decision below).
-- **Windows:** a zip of the folder with `Retold.exe`, the engine's DLLs, `data/` and `tools/`. Unpacked anywhere; no
+  Security. Notarization needs the Apple Developer Program. It comes before a public release.
+- **Windows:** a zip of the folder with `Lectern.exe`, the engine's DLLs, `data/` and `tools/`. Unpacked anywhere; no
   installer and no administrator rights. Without a code signing certificate, SmartScreen warns on first start.
 - **Linux:** an AppImage with the static runtime (no libfuse2 needed) and a tarball of the same folder. Built in the
   container of `tool/linux/Dockerfile` on the oldest Ubuntu LTS the engine builds on, for the widest glibc.
 
-The data folder of a release is `~/Library/Application Support/Retold/` on macOS, `%LOCALAPPDATA%\Retold\` on
-Windows and `$XDG_DATA_HOME/retold/` (by default `~/.local/share/retold/`) on Linux. `$MCSM_DATA` still wins and a
+The data folder of a release is `~/Library/Application Support/Lectern/` on macOS, `%LOCALAPPDATA%\Lectern\` on
+Windows and `$XDG_DATA_HOME/lectern/` (by default `~/.local/share/lectern/`) on Linux. `$MCSM_DATA` still wins and a
 checkout's `data/` still serves a developer's run. The game folder may be elsewhere: `settings.json` of the data
 folder records its path.
 
@@ -250,9 +267,9 @@ Each release has an asset `release.json`, signed:
   "remakeBelow": 2,
   "notes": "...",
   "assets": {
-    "macos-universal": {"file": "Retold-0.4.0-macos.dmg", "size": 83000000, "sha256": "..."},
-    "windows-x64": {"file": "Retold-0.4.0-windows-x64.zip", "size": 61000000, "sha256": "..."},
-    "linux-x64": {"file": "Retold-0.4.0-linux-x64.AppImage", "size": 64000000, "sha256": "..."}
+    "macos-universal": {"file": "Lectern-0.4.0-macos.dmg", "size": 83000000, "sha256": "..."},
+    "windows-x64": {"file": "Lectern-0.4.0-windows-x64.zip", "size": 61000000, "sha256": "..."},
+    "linux-x64": {"file": "Lectern-0.4.0-linux-x64.AppImage", "size": 64000000, "sha256": "..."}
   },
   "signature": "<Ed25519 over the canonical JSON without this key>"
 }
@@ -263,12 +280,26 @@ player shows them before the download: "Updating changes your game folder: 13 ep
 release script signs the file with the owner's Ed25519 key, kept in the private repository. The player holds the
 public key and refuses a file whose signature fails.
 
+### Hosting
+
+Releases are GitHub Releases of the mcsm repository (the owner, 2026-12-03), published by the owner with the private
+tools. While the repository is private, its releases and their assets answer only a request with a GitHub token of an
+account that can read the repository. A tester then is a collaborator with read access, which also opens the source,
+and the browser URL `releases/latest/download/<file>` does not work without a browser session.
+
+The recommendation is a token now, not a wait for the public repository: the updater reads through the REST API
+(`/repos/<owner>/mcsm/releases/latest` and each asset's API URL with `Accept: application/octet-stream`), with the
+tester's token when one is set and without one once the repository is public. The token comes from Settings, Game,
+GitHub Token (kept in the system's credential store: Keychain, Windows Credential Manager, libsecret), else from
+`GH_TOKEN` or `gh auth token`. A fine-grained token with read access to the repository's contents is enough. The
+first bundle a tester gets comes from the release page in their browser. Plan step U0 builds this.
+
 ### Checks
 
-The player asks for `releases/latest/download/release.json` of the releases' repository over HTTPS, once when the
-main menu opens and at most once a day. The request carries no data of the player beyond the standard headers. No
+The player asks for the latest release's `release.json` over HTTPS, once when the main menu opens and at most once a
+day (the owner, 2026-12-03). The request carries no data of the player beyond the standard headers. No
 network, a timeout or a refusal ends the check without a message. Settings, Game, Check for Updates turns the check
-off (on by default, a decision below). A newer version shows one line on the main page under the list ("Version 0.4.0
+off (on by default). A newer version shows one line on the main page under the list ("Version 0.4.0
 is available") and a row on the Game tab with Download.
 
 ### Applying an update
@@ -297,6 +328,20 @@ below) and otherwise offers to make the folder again from the installs.
 
 The player and the setup need no network. An update can come from a bundle downloaded elsewhere: the Game tab's
 Update from File takes the bundle and its `release.json` and checks both as a download.
+
+## Script views without Java
+
+The slices carry each script's decompiled view beside its bytecode, made by unluac (Java, MIT licence, about 8,600
+lines in 109 files at the pinned commit: 6,200 of them the decompiler, 1,500 the bytecode reader). The symbol cook
+reads the string literals of the views and of the bytecode's constants. The owner chose to replace unluac
+(2026-12-03): the decompile step the slicer needs is ported to Dart, in `packages/telltale` beside its Lua loader. The
+JDK requirement and the `unluac` asset step go. The scripts of both seasons are Lua 5.2 bytecode (decisions.md).
+The port covers 5.2 and the forms the shipped scripts use.
+
+The port is checked against unluac: every script of both seasons is decompiled by both. The texts are equal, or a
+difference is listed with its reason and the view compiles back to bytecode equal to the shipped one. The views'
+literals feed the cooked symbols, which stay byte-identical. Plan steps J1 to J4 size it: the symbols from the
+bytecode alone first, then the decompiler in three steps.
 
 ## Migrations
 
@@ -398,28 +443,23 @@ migrations are marks: `compatible` comes with the player's check in the plan.
   reference matches (the player-as-app spec's D4, from a bundle in place of a checkout).
 - An update from the release before on each OS: the bundle swapped, the migrations run, the game plays.
 
-## Decisions for the owner
+## Decisions
 
-1. **The name.** Retold, Lectern, Prismarine Stories or mcsm. Recommended: Retold, after a trademark register search.
-2. **The bundle id's domain.** Recommended: a domain the project registers for the app; until then
-   `dev.mcsm.mcsmPlayer` stays.
-3. **The setup in the player.** Recommended: in the player, as the first-run page and Settings' Game tab, with the
-   work in the `mcsm` child process.
-4. **Players with only S1.** The menu's look needs S2's fonts and textures. Recommended: S1's font with the UI mod's
-   own textures, the layout unchanged.
-5. **Unknown builds of the game.** Recommended: a build outside the table that passes the slicer's probes is used
-   with a warning; one that fails them is refused.
-6. **Female Jesse at setup.** Recommended: offered on the Game folder tab, off by default, with its space and time.
-7. **Signing.** Apple's Developer Program for notarization and a Windows code signing certificate both cost money
-   every year. Recommended: unsigned bundles for the first testers, with the steps to open them on the download page;
-   notarization before a public release.
-8. **The update check.** Recommended: on by default, once a day at most, with nothing sent but the request; off in
-   Settings.
-9. **The releases' home.** The repository is private. Recommended: GitHub Releases of the public repository once it
-   exists; until then a release is a bundle the owner hands to testers and the check stays off.
-10. **The Java runtime.** unluac needs Java and the symbol cook reads its views. Recommended: a jlink runtime in the
-    bundle (about 45 MB); a later port of the views' needed part to Dart removes it.
-11. **The version scheme.** Recommended: `0.MINOR.PATCH` with the game folder's format as its own number.
-12. **Linux's form.** Recommended: an AppImage for players and a tarball for packagers.
-13. **Playing while the rest is made.** Recommended: a season becomes playable when its first episode is made, the
-    others added as they finish (plan step S6), in place of waiting for the whole season.
+The owner decided these on 2026-12-03.
+
+1. **The name** is Lectern.
+2. **The bundle id** is `tools.kot.nik.lectern`.
+3. **The setup is inside the player**, as the first-run page and Settings' Game tab, with the work in the `mcsm`
+   child process.
+4. **Players with only S1** get S1's font with the UI mod's own textures, the layout unchanged.
+5. **Unknown builds of the game** are probed: one that passes the slicer's probes is used with a warning, one that
+   fails them is refused.
+6. **Female Jesse at setup** is offered and on by default, with its space and time on the Game folder tab.
+7. **Signing:** unsigned bundles for testers; notarized and signed before a public release.
+8. **The update check** is on by default, at most once a day and off in Settings.
+9. **The releases' home** is GitHub Releases of the mcsm repository from now on. While it is private, the updater
+   reads with a tester's token ("Hosting").
+10. **Java:** unluac is replaced by a port of its decompile step ("Script views without Java").
+11. **The version scheme** is `0.MINOR.PATCH`, with the game folder's format as its own number.
+12. **Linux** gets an AppImage and a tarball.
+13. **A season is playable when its first episode is made**, the others added as they finish (plan step S6).
