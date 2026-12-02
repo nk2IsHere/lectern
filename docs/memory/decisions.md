@@ -48,9 +48,11 @@ Specs live in `docs/superpowers/specs/`.
 - **Anti-aliasing is standard SMAA 1x (2026-10-19).** Picked by the game's `FX anti-aliasing` pref and Render Quality, after tone mapping and glow, before UI; not frame-matched to the exe.
   This covers anti-aliasing only.
 - **Render Quality stays a hidden pref (2026-10-18).** S1 has no menu entry for it; the F1 panel and `--render-quality` set it, it persists with the game's prefs, and only its DOF switches are applied; the level-1 frame is not ported.
-- **Controllers (2026-10-24).** Only the game-facing side is ported (the exe's pad poll and joystick bindings, pad mode by S1's own Lua).
-  Devices are read through SDL3, every pad by position and treated as an Xbox pad (PlayStation/Switch glyphs are a mod).
-  The launcher has an input-device dropdown.
+- **Controllers (2026-10-24, glyphs 2026-12-02).** Only the game-facing side is ported (the exe's pad poll and joystick bindings, pad mode by S1's own Lua).
+  Devices are read through SDL3, every pad by position in the Xbox layout. The input device is chosen in Settings > Controls and the launcher.
+  The menus' glyphs follow the device touched last, a pad or the keyboard and mouse, and switch live both ways.
+  A pad's glyphs are Xbox, PlayStation or Nintendo by the pad in use (its maker's USB vendor, else its name), which Settings > Controls > Button Prompts overrides.
+  The PlayStation and Nintendo glyphs and the triggers of all three are our own art drawn from S2's Xbox legend glyphs; the face buttons are pixel-crisp in S2's letter grid, Nintendo's by position (B bottom, A right).
 
 - **Menus' details and the developer options (2026-12-02, owner).** The episode page narrower than 16:9 keeps its texts at the top and its cards at their 16:9 distance from the bottom (layout A). Two choices sit level side by side in both seasons. The QTE meter is the game's own band in S2's green, and S1's "press now" pointer above a timed key stays; S1's empty inventory cells do not. An "Enable Developer Options" setting (off by default) shows the Debug tab of More Options, the pause menu's Developer page (run, skip, saves, graphics) and the debug keys, which Controls' remapping binds; live-play tools (dump, frame recording, review, the log) stay on their keys and panels, not in the pause menu; player options that were in the F1 panel moved to Settings. Every menu page shows a hint line of its inputs and the tab bar's keys, with the active device's glyphs, at the more visible of the two levels; the menus' black shades are the lightest of the three tried; a side panel with nothing to show fades out.
 

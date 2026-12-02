@@ -86,8 +86,12 @@ Every user action gets a visible answer at once, and an audible one where S2 has
 
 ## Hints and shades
 
-- Every menu page has a line of its inputs at the bottom right, key caps or a pad's legend glyphs by the input
-  device. The tab bar's arrows have their keys beside them (owner, 2026-12-02, the brighter of two levels).
+- Every menu page has a line of its inputs at the bottom right, key caps or a pad's glyphs by the device touched
+  last, switching live both ways. The tab bar's arrows have their keys beside them (owner, 2026-12-02, the brighter
+  of two levels).
+- A pad's glyphs are Xbox, PlayStation or Nintendo by the pad in use, which Settings > Controls > Button Prompts
+  overrides (owner, 2026-12-02). The PlayStation and Nintendo face buttons are pixel-crisp in the grid of S2's
+  letters; the triggers of all three sets share one shape; the middle buttons are pills.
 - A row with nothing to show but its label fades the panel out; the list never moves.
 - The shades that darken the backdrop under the menus' texts are light, at about 65 % of their old peak with a long
   tail (owner, 2026-12-02).
