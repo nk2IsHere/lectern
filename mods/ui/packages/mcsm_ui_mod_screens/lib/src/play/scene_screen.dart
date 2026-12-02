@@ -189,6 +189,9 @@ class SceneScreenPainter extends CustomPainter {
       ..save()
       ..translate(x * size.width, y * h);
     var turned = false, mirrored = false;
+    final fill = _fillOf(v);
+    final meter =
+        fill != null && PlayAssets.lowerOf(lookStem).contains('progressfill');
     if (v case {
       'xx': final double xx,
       'xy': final double xy,
@@ -202,8 +205,15 @@ class SceneScreenPainter extends CustomPainter {
       // The view's y grows downwards. An unmirrored agent's axes have a
       // negative determinant there.
       mirrored = xx * yy - xy * yx > 0;
-      if (mesh.solid && zx is double && zy is double) {
+      // A struggle meter turned out of the view plane goes through the
+      // camera as its button does, both in one tilted plane.
+      final out =
+          zx is double &&
+          zy is double &&
+          zx.abs() + zy.abs() > 0.02 * (xx.abs() + yy.abs());
+      if ((mesh.solid || meter && out) && zx is double && zy is double) {
         turned = true;
+        _perspective = _perspectiveOf(v, h, fit);
         _proj
           ..[0] = xx * k
           ..[1] = xy * k
@@ -237,8 +247,7 @@ class SceneScreenPainter extends CustomPainter {
     // agent of a picture on, and the paint's alpha did not fade a textured
     // mesh (Ep202's death screen drew its red opaque).
     final coloured = (t & 0xFFFFFF) != 0xFFFFFF || alpha8 < 255;
-    final fill = _fillOf(v);
-    if (fill != null && PlayAssets.lowerOf(lookStem).contains('progressfill')) {
+    if (meter) {
       _meter(canvas, mesh, assets, v, fill, alpha8, turned, own: ownMesh);
       canvas.restore();
       return;
@@ -382,6 +391,7 @@ class SceneScreenPainter extends CustomPainter {
           for (var i = 0; i < _proj.length; i++) {
             _proj[i] /= fit;
           }
+          _persp[13] /= fit;
         } else {
           canvas.scale(1 / fit);
         }
@@ -540,15 +550,67 @@ class SceneScreenPainter extends CustomPainter {
   /// screen's x and y of one unit along each.
   static final _proj = Float64List(6);
 
+  /// The camera's view of a turned mesh ([drawAgent]): its origin and its
+  /// x, y and z axes in the camera's space, the focal length in pixels and
+  /// the mesh's scale. A turned mesh with it draws each vertex through the
+  /// camera, as the renderer does.
+  static final _persp = Float64List(14);
+  static var _perspective = false;
+
+  /// Sets [_persp] from the item [v] for a view [h] pixels high and a mesh
+  /// at [fit] times its size. Returns whether [v] holds the camera's view.
+  static bool _perspectiveOf(Map<String, Object?> v, double h, double fit) {
+    const keys = [
+      'cx',
+      'cy',
+      'cz',
+      'cxx',
+      'cxy',
+      'cxz',
+      'cyx',
+      'cyy',
+      'cyz',
+      'czx',
+      'czy',
+      'czz',
+    ];
+    for (var i = 0; i < keys.length; i++) {
+      final e = v[keys[i]];
+      if (e is! double || !e.isFinite) return false;
+      _persp[i] = e;
+    }
+    final f = v['cf'];
+    if (f is! double || _persp[2] == 0) return false;
+    _persp
+      ..[12] = f * h
+      ..[13] = fit;
+    return true;
+  }
+
   /// [part]'s faces that turn to the camera through [_proj], their vertices
   /// projected into kept storage.
   ui.Vertices _turnedVertices(UiMeshPart part, int? argb) {
     final src = part.solid, n = src.length ~/ 3, p = _proj;
     final xy = _turnedXy[part] ??= Float32List(n * 2); // alloc: a part's first
+    final c = _persp;
+    // The point that the camera puts at the mesh's origin, which the canvas
+    // is moved to.
+    final ox = c[0] / c[2], oy = c[1] / c[2], fh = c[12], k = c[13];
+    var flat = true;
     for (var i = 0; i < n; i++) {
       final x = src[i * 3], y = src[i * 3 + 1], z = src[i * 3 + 2];
-      xy[i * 2] = x * p[0] + y * p[2] + z * p[4];
-      xy[i * 2 + 1] = x * p[1] + y * p[3] + z * p[5];
+      if (z != src[2]) flat = false;
+      if (_perspective) {
+        // worldToScreenInto puts a point at (w/2 - x f/z, h/2 - y f/z).
+        final px = c[0] + k * (x * c[3] + y * c[6] + z * c[9]);
+        final py = c[1] + k * (x * c[4] + y * c[7] + z * c[10]);
+        final pz = c[2] + k * (x * c[5] + y * c[8] + z * c[11]);
+        xy[i * 2] = -fh * (px / pz - ox);
+        xy[i * 2 + 1] = -fh * (py / pz - oy);
+      } else {
+        xy[i * 2] = x * p[0] + y * p[2] + z * p[4];
+        xy[i * 2 + 1] = x * p[1] + y * p[3] + z * p[5];
+      }
     }
     final faces = part.faces;
     final kept = _turnedFaces[part] ??= Uint16List(
@@ -561,7 +623,8 @@ class SceneScreenPainter extends CustomPainter {
       final area =
           (xy[b] - xy[a]) * (xy[c + 1] - xy[a + 1]) -
           (xy[b + 1] - xy[a + 1]) * (xy[c] - xy[a]);
-      if (area >= 0) continue;
+      // A flat part draws its faces of either winding.
+      if (area >= 0 && !flat) continue;
       kept
         ..[count++] = faces[f]
         ..[count++] = faces[f + 1]

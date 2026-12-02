@@ -49,7 +49,10 @@ final _mesh = Float64List(12);
 /// multiply, 1 when unset). 7 and 8 are the offset in view heights, y down,
 /// of one unit along the mesh's x through the projection, 9 and 10 along
 /// its y, 11 and 12 along its z: a QTE key turned away from the camera
-/// draws narrowed and shows its sides. A mesh
+/// draws narrowed and shows its sides. 13 to 15 are the mesh's origin in
+/// the camera's space, 16 to 24 its x, y and z axes there, one unit each
+/// with the agent's scale, and 25 the camera's focal length in view
+/// heights, for a mesh projected through the camera point by point. A mesh
 /// skinned to the one [joint] of the skeleton, such as S2's QTE arrow,
 /// draws where the joint's pose moves it from its rest.
 double agentPlace(
@@ -71,7 +74,7 @@ double agentPlace(
 }
 
 /// The number of components of [agentPlace].
-const placeComponents = 12;
+const placeComponents = 25;
 
 /// An agent's place as of one tick: the components of [agentPlace].
 final class _Place {
@@ -137,8 +140,16 @@ bool _placeInto(GameSession s, GameAgent a, _Place place, String joint) {
     // step d along an axis moves it by -f (d z - p d.z) / z^2.
     out
       ..[6 + axis * 2] = -f * (l[3] * z - x * l[5]) / (z * z)
-      ..[7 + axis * 2] = -f * (l[4] * z - y * l[5]) / (z * z);
+      ..[7 + axis * 2] = -f * (l[4] * z - y * l[5]) / (z * z)
+      ..[15 + axis * 3] = l[3]
+      ..[16 + axis * 3] = l[4]
+      ..[17 + axis * 3] = l[5];
   }
+  out
+    ..[12] = x
+    ..[13] = y
+    ..[14] = z
+    ..[24] = f;
   return true;
 }
 
