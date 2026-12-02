@@ -78,6 +78,9 @@ class UiCarouselPage {
 /// [ORACLE S2 episode select at 1280x800, cards 3 by 1.67 units every 3.25
 /// units, description lines 0.39 units apart].
 abstract final class UiCarouselLayout {
+  /// The layout of a view narrower than 16:9, which the owner picks.
+  static UiNarrow narrow = UiNarrow.split;
+
   static const left = UiSpace.margin;
   static const titleTop = 100.0;
   static const titleBottom = 214.0;
@@ -117,6 +120,14 @@ abstract final class UiCarouselLayout {
         10,
   );
 }
+
+/// The layouts of the episode select in a view narrower than 16:9, where
+/// the key art shows whole across the view's width and the room it leaves
+/// is black: [split] keeps the texts at the top and the cards, their arrows
+/// and the legend at their 16:9 distance from the bottom, [centred] keeps
+/// the 16:9 composition whole in the middle and [top] keeps it whole at the
+/// top.
+enum UiNarrow { split, centred, top }
 
 /// The shades with the arrows at the row's ends, their top and height in
 /// reference pixels. The left one fills the left margin and the right one
@@ -352,16 +363,19 @@ class UiCarouselState extends State<UiCarousel> {
             // wider than the texture stretches it to its width.
             Positioned(
               left: (UiScale.widthOf(context) - _gradientWidth) / 2 * px,
-              top: (uiReferenceHeight - 1180) / 2 * px,
+              top: ((uiReferenceHeight - 1180) / 2 + _artTop) * px,
               width: _gradientWidth * px,
-              height: (1180 + _dy) * px,
+              height:
+                  (1180 +
+                      (UiCarouselLayout.narrow == UiNarrow.split ? _dy : 0)) *
+                  px,
               child: const IgnorePointer(
                 child: UiImage('ui_carouselDisplay_backgroundGradient'),
               ),
             ),
             UiAt(
               left: UiCarouselLayout.left,
-              top: UiCarouselLayout.titleTop,
+              top: UiCarouselLayout.titleTop + _artTop,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -386,7 +400,7 @@ class UiCarouselState extends State<UiCarousel> {
             Positioned(
               left: 0,
               right: 0,
-              top: (UiCarouselLayout.cardTop + _dy - 8) * px,
+              top: (UiCarouselLayout.cardTop + _stripDy - 8) * px,
               height:
                   (UiCarouselLayout.labelTop - UiCarouselLayout.cardTop + 56) *
                   px,
@@ -420,7 +434,7 @@ class UiCarouselState extends State<UiCarousel> {
               UiBackBar(path: page.path, onBack: back),
             UiAt(
               left: UiCarouselLayout.left,
-              top: UiCarouselLayout.legendTop + _dy,
+              top: UiCarouselLayout.legendTop + _stripDy,
               child: UiLegend([
                 for (final e in [...page.legend, ...card.legend])
                   if (!UiBackBar.isBack(e)) e,
@@ -505,13 +519,27 @@ class UiCarouselState extends State<UiCarousel> {
   double get _gradientWidth => math.max(2050, UiScale.widthOf(context));
 
   /// The height that a view narrower than 16:9 has over its 16:9 width's
-  /// share, in reference pixels. The cards, the arrows and the legend keep
-  /// their distance from the view's bottom, the texts theirs from its top.
+  /// share, in reference pixels, which [UiCarouselLayout.narrow] shares out.
   double get _dy => math.max(0, UiScale.heightOf(context) - uiReferenceHeight);
 
+  /// The art's and the texts' distance from the view's top.
+  double get _artTop => switch (UiCarouselLayout.narrow) {
+    UiNarrow.centred => _dy / 2,
+    UiNarrow.split || UiNarrow.top => 0,
+  };
+
+  /// The distance of the cards, their arrows and the legend from their
+  /// 16:9 places.
+  double get _stripDy => switch (UiCarouselLayout.narrow) {
+    UiNarrow.split => _dy,
+    UiNarrow.centred => _dy / 2,
+    UiNarrow.top => 0,
+  };
+
   /// The key art [image] over the view. A view narrower than 16:9 shows it
-  /// whole across its width at the top, fading to black over its lower
-  /// third into the room under it; a wider one is covered by it.
+  /// whole across its width at [_artTop], fading to black over its lower
+  /// third, and its top too away from the view's top. A wider view is
+  /// covered by it.
   Widget _art(String image, double px) {
     if (_dy <= 0) return UiImage(image, cover: true);
     return ColoredBox(
@@ -521,26 +549,16 @@ class UiCarouselState extends State<UiCarousel> {
           Positioned(
             left: 0,
             right: 0,
-            top: 0,
+            top: _artTop * px,
             height: uiReferenceHeight * px,
             child: UiImage(image, key: const ValueKey('carousel-art')),
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: (uiReferenceHeight - _artFade) * px,
-            height: _artFade * px,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: UiShade.colors(const Color(0xFF000000)),
-                  stops: UiShade.stops(),
-                ),
-              ),
-            ),
+          _fade(
+            px,
+            _artTop + uiReferenceHeight - _artFade,
+            Alignment.bottomCenter,
           ),
+          if (_artTop > 0) _fade(px, _artTop, Alignment.topCenter),
         ],
       ),
     );
@@ -548,6 +566,25 @@ class UiCarouselState extends State<UiCarousel> {
 
   /// The art's fade into the room under it, in reference pixels.
   static const _artFade = 360.0;
+
+  /// A fade to black from [from], the dark side, over [_artFade] reference
+  /// pixels from [top].
+  Widget _fade(double px, double top, Alignment from) => Positioned(
+    left: 0,
+    right: 0,
+    top: top * px,
+    height: _artFade * px,
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: from,
+          end: -from,
+          colors: UiShade.colors(const Color(0xFF000000)),
+          stops: UiShade.stops(),
+        ),
+      ),
+    ),
+  );
 
   /// [row] faded out past the whole cards on either side, under the arrows'
   /// bands, so a card cut by the view's edge does not show.
@@ -585,7 +622,7 @@ class UiCarouselState extends State<UiCarousel> {
         : UiCarouselLayout.rightEndIn(w);
     return UiAt(
       left: side < 0 ? 0 : w - width,
-      top: _endTop + _dy,
+      top: _endTop + _stripDy,
       child: UiStripArrow(
         side: side,
         enabled: more,
