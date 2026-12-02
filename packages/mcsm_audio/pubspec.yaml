@@ -11,19 +11,19 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_math
-      ref: 9295027d889f476c4b81a58dc923720deda57011
+      ref: bb10325e46239926a2c2c4394071efe1c62d10f7
   mcsm_runtime:
     path: ../mcsm_runtime
   prismarine_audio:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_audio
-      ref: 9295027d889f476c4b81a58dc923720deda57011
+      ref: bb10325e46239926a2c2c4394071efe1c62d10f7
   prismarine_snap:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_snap
-      ref: 9295027d889f476c4b81a58dc923720deda57011
+      ref: bb10325e46239926a2c2c4394071efe1c62d10f7
 dev_dependencies:
   lints: ^6.1.0
   mcsm_chore:
