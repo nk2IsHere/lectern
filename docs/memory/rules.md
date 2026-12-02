@@ -103,7 +103,7 @@ Machine-specific values (hosts, paths, lock scripts) are in the private brief, n
 - Performance work targets the heavy (crowd and mesh) scenes, makes structural changes first and keeps frames byte-identical; no chasing microseconds once those land.
 - Whatever can be instanced is instanced where it measures faster, with frames byte-identical.
 - 3D renders at native resolution by default; the render scale is the player's own option (decisions, 2026-11-19), never a default under 100 % without the owner's word.
-- New settings go in the F1 panel, stored the way the game stores its prefs, not in S1's own menus.
+- A player's setting goes in the main menu's Settings tabs, saved with the player's options or the game's prefs; debugging tools go in the F1 panel and the pause menu's Developer page, behind Enable Developer Options.
 - Keep formats editable and round-trippable (typed JSON, flow, glTF, Lua source or bytecode with a decompiled view).
 
 ## Docs and memory

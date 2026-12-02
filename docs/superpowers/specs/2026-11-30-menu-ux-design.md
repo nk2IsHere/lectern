@@ -80,6 +80,17 @@ Every user action gets a visible answer at once, and an audible one where S2 has
 
 - The same family: Resume, Settings, Main Menu, Exit Game as a list on the left over the game, dimmed, no dirt;
   Settings opens the tabs above over the same backdrop.
+- With Enable Developer Options on, a Developer entry in line under Exit Game opens the developer page, a screen of
+  the same family (Run, Skip, Saves, Graphics) over the game (owner, 2026-12-02). Tools that serve a running game
+  (dumps, frame recording, the review, the log) stay with their keys, which Controls' remapping binds.
+
+## Hints and shades
+
+- Every menu page has a line of its inputs at the bottom right, key caps or a pad's legend glyphs by the input
+  device. The tab bar's arrows have their keys beside them (owner, 2026-12-02, the brighter of two levels).
+- A row with nothing to show but its label fades the panel out; the list never moves.
+- The shades that darken the backdrop under the menus' texts are light, at about 65 % of their old peak with a long
+  tail (owner, 2026-12-02).
 
 ## The look
 
