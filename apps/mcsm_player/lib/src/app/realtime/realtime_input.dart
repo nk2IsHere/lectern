@@ -12,16 +12,13 @@ const _cursorChannel = MethodChannel('mcsm/cursor');
 const _windowChannel = MethodChannel('mcsm/window');
 
 extension _PlayerInput on _PlayerAppState {
-  /// F1 (panel), F5 (debug save), F6 (frame recorder) and F12 (dump)
-  /// belong to the player.
+  /// F1 (panel), F5 (debug save), F6 (frame recorder), F7 (review) and
+  /// F12 (dump) belong to the player and act only with developer keys.
   bool _debugKey(KeyEvent e) {
     final k = debugKeyOf(e.logicalKey);
     if (k == null) return false;
     if (e is! KeyDownEvent) return true;
-    if (!widget.session.developerKeys &&
-        (k == DebugKey.panel || k == DebugKey.review)) {
-      return true;
-    }
+    if (!widget.session.developerKeys) return true;
     switch (k) {
       case DebugKey.panel:
         _panelSet(() => _panel = !_panel);

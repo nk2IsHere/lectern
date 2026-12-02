@@ -665,6 +665,7 @@ class _PlayerAppState extends State<PlayerApp>
     // P, [ and 1–8 are the player's (no S1 input map binds them). Speed keys
     // work only while the panel is open, so a stray digit can't change speed.
     if (playerKeyOf(e.logicalKey, panelOpen: _panel) case final k?) {
+      if (!widget.session.developerKeys) return KeyEventResult.handled;
       if (e is KeyDownEvent || (k.step && e is KeyRepeatEvent)) {
         if (k.speed case final v?) {
           _panelSet(() => widget.debug.speed = v);

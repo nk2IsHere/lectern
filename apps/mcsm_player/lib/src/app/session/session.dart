@@ -254,8 +254,9 @@ class Session {
   /// them.
   Map<String, String> get renderPrefs => _args.renderPrefs;
 
-  /// Whether F1, F3 and F7 act: in a run the main menu started, while the
-  /// player's developer option is on; always in a developer's run.
+  /// Whether the debug keys act (F1, F3, F5, F6, F7, F12, P, [ and the
+  /// speed keys): in a run the main menu started, while the player's
+  /// developer option is on; always in a developer's run.
   bool get developerKeys =>
       !_args.menu || developerOptionsOn(_args.renderPrefs);
 

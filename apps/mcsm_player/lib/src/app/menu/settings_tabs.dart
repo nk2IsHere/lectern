@@ -185,9 +185,9 @@ UiSettingsTab _gameplay(GameMenuState m) =>
         onChanged: (i) =>
             m.widget.options.onRenderPref(developerKey, i == 1 ? '1' : null),
         description:
-            'Shows the Debug tab of an episode\'s More Options and lets F1, '
-            'F3 and F7 open the panel, the log and the review in play. '
-            'Default off.',
+            'Shows the Debug tab of an episode\'s More Options and lets the '
+            'debug keys act in play (F1 the panel, F3 the log, F7 the '
+            'review, F5, F6, F12, P and [). Default off.',
       ),
     ]);
 
