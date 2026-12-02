@@ -10,12 +10,13 @@
 #   unbank <name>…         delete banks from the workstation (its disk is small)
 #   in <file>…             copy input WAVs up (C:\mcsm\fmod109\in\<base name>)
 #   run <py> <args>        run a script there (output paths: C:\mcsm\fmod109\out\…)
-#   pull <dir>             move everything in C:\mcsm\fmod109\out into <dir>
+#   pull <dir|zip>         move everything in C:\mcsm\fmod109\out into <dir>, or
+#                          add it to the archive <zip> (Python 3.14)
 #   du
 set -e
 here=${0:A:h}
 repo=${here:h:h:h}
-. $repo/tools/toolchain/private_env.sh
+. ${MCSM_PRIVATE:-$repo/private}/oracle/private_env.sh
 mcsm_need MCSM_WS_HOST MCSM_WS_ROOT
 name=${MCSM_AGENT:-s2e1}
 W=$MCSM_WS_ROOT/agents/$name/fmod109
@@ -52,9 +53,12 @@ run)
   wo run "${(q)@}"
   ;;
 pull)
-  mkdir -p $1
-  ws "cd '$O/out' && ls | grep -q . && tar cf - . && rm -f ./*" | tar xf - -C $1
+  to=$1
+  [[ $to == *.zip ]] && to=$(mktemp -d)/${1:t:r}
+  mkdir -p $to
+  ws "cd '$O/out' && ls | grep -q . && tar cf - . && rm -f ./*" | tar xf - -C $to
+  [[ $1 == *.zip ]] && python3.14 -I $repo/research/2026-12-02/evidence/evidence_zip.py pack $to $1
   ;;
 du) wo du ;;
-*) sed -n 2,15p $0 ;;
+*) sed -n 2,16p $0 ;;
 esac

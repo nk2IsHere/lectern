@@ -1,16 +1,17 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
 /// FMOD 1.09's DSPs that S2's banks add (multiband EQ, channel mix) and the
 /// 5.1 forms of the others, against S2's fmod64.dll: the rules below are the
 /// oracle's measurements (formats/telltale/fmod-runtime.md); the render group
-/// compares with the oracle's own renders when they are on the drive
-/// (`$MCSM_DATA/evidence/s2e1/oracle/dsp`).
+/// compares with the oracle's own renders, kept in `test/fixtures/
+/// dsp109_oracle.json` [ORACLE fmod109 research/2026-11-03/s2e1/lists.py
+/// mbeq, research/2026-11-03/s2e1/dsp109_fixture.py].
 const fs = 48000;
 
 Dsp eq(List<(int, double, double, double)> bands) {
@@ -46,26 +47,6 @@ double responseDb(Float32List h, double f) {
     im -= h[i] * math.sin(w);
   }
   return 10 * math.log(re * re + im * im) / math.ln10;
-}
-
-Float32List? wav(String path) {
-  final f = File(path);
-  if (!f.existsSync()) return null;
-  final b = f.readAsBytesSync();
-  final d = ByteData.sublistView(b);
-  var i = 12;
-  while (i < b.length) {
-    final id = String.fromCharCodes(b.sublist(i, i + 4));
-    final size = d.getUint32(i + 4, Endian.little);
-    if (id == 'data') {
-      return Float32List.fromList([
-        for (var k = 0; k < size ~/ 4; k++)
-          d.getFloat32(i + 8 + k * 4, Endian.little),
-      ]);
-    }
-    i += 8 + size + (size & 1);
-  }
-  return null;
 }
 
 void main() {
@@ -198,25 +179,44 @@ void main() {
     });
   });
 
-  final dir = mcsmPath('evidence/s2e1/oracle/dsp');
-  final skip = Directory(dir).existsSync() ? false : 'no oracle renders';
   group('against the oracle renders', () {
-    double worst(Dsp d, String name, {int ch = 2}) {
-      final x = wav('$dir/$name.in.wav')!, o = wav('$dir/$name.out.wav')!;
-      final n = math.min(x.length ~/ ch, o.length ~/ 2);
-      final buf = Float32List.fromList(x.sublist(0, n * ch));
-      for (var at = 0; at < n; at += 1024) {
-        final m = math.min(1024, n - at);
-        final b = Float32List.sublistView(buf, at * ch, (at + m) * ch);
-        if (ch == 6) {
-          d.process51(b, m);
-        } else {
-          d.process(b, m);
+    final renders =
+        (jsonDecode(File('test/fixtures/dsp109_oracle.json').readAsStringSync())
+                as Map)['renders']
+            as Map;
+
+    /// The worst difference from the oracle's output of render [name] at
+    /// the frames the fixture keeps, its input made as the oracle's was.
+    double worst(Dsp d, String name) {
+      final r = renders[name] as Map;
+      final n = r['frames'] as int;
+      final buf = Float32List(n * 2);
+      if (r['signal'] == 'impulse') {
+        buf
+          ..[0] = 1
+          ..[1] = 1;
+      } else {
+        // render_dsp.py's noise: channel c from the LCG seeded seed + c.
+        final seed = int.parse((r['signal'] as String).split(':')[1]);
+        for (var c = 0; c < 2; c++) {
+          var s = seed + c;
+          for (var i = 0; i < n; i++) {
+            s = (s * 1664525 + 1013904223) & 0xFFFFFFFF;
+            buf[i * 2 + c] = s / 4294967296.0 - 0.5;
+          }
         }
       }
+      for (var at = 0; at < n; at += 1024) {
+        final m = math.min(1024, n - at);
+        d.process(Float32List.sublistView(buf, at * 2, (at + m) * 2), m);
+      }
+      final at = (r['at'] as List).cast<int>();
+      final left = (r['left'] as List).cast<num>();
+      final right = ((r['right'] ?? r['left']) as List).cast<num>();
       var e = 0.0;
-      for (var i = 0; i < n * 2 && ch == 2; i++) {
-        e = math.max(e, (buf[i] - o[i]).abs());
+      for (var k = 0; k < at.length; k++) {
+        e = math.max(e, (buf[at[k] * 2] - left[k]).abs());
+        e = math.max(e, (buf[at[k] * 2 + 1] - right[k]).abs());
       }
       return e;
     }
@@ -259,5 +259,5 @@ void main() {
         lessThan(1e-4),
       );
     });
-  }, skip: skip);
+  });
 }

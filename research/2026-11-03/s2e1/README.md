@@ -13,6 +13,7 @@ The facts it measured are in `docs/formats/telltale/fmod-runtime.md` ("FMOD 1.09
 - `render_event.py`: a Studio event (parameters, timed changes, 3D position, repeats, snapshots, mix events, a programmer sound); `--realtime` paces the first seconds for streamed waveforms.
 - `event_info.py`: isOneshot, length, 3D and parameters as FMOD reports them. `dsp_info.py`: every built-in DSP's parameter table from the DLL.
 - `batch.py` runs a list of renders in one Wine process; `lists.py` writes the lists of each study.
+- `dsp109_fixture.py`: the test's fixture from the renders' archive.
 - `fit_mbeq.py`, `fit_matrix.py`, `channels.py`, `compare.py`: the analyses (biquad fits, static mix matrices, 5.1 channel levels, ours against the oracle).
 
 **Run.**
@@ -23,8 +24,10 @@ research/2026-11-03/s2e1/fmod109.sh bank "Master Bank" "Master Bank.strings" Com
 python3 research/2026-11-03/s2e1/lists.py mbeq > /tmp/mbeq.txt
 research/2026-11-03/s2e1/fmod109.sh in /tmp/mbeq.txt
 $L s2e1 research/2026-11-03/s2e1/fmod109.sh run batch.py mbeq.txt
-research/2026-11-03/s2e1/fmod109.sh pull "$MCSM_DATA/evidence/s2e1/oracle/dsp"
+research/2026-11-03/s2e1/fmod109.sh pull "$MCSM_DATA/evidence/s2e1/oracle/dsp.zip"
 ```
+The renders are kept as one archive, `dsp.zip`; the analyses read a folder, made with `python3.14 -I research/2026-12-02/evidence/evidence_zip.py extract <zip> <folder>`.
+`python3.14 -I dsp109_fixture.py <dsp.zip> packages/mcsm_audio/test/fixtures/dsp109_oracle.json` writes the multiband EQ renders' outputs that `mcsm_audio`'s `test/dsp109_test.dart` compares with, after checking each input against the signal the test makes.
 Our side of an event comparison: `dart run packages/mcsm_audio/tool/render_event.dart <slice> out.wav <seconds> <event> [--also=<mix event>] [--voice=<file>]`, then `python3 compare.py <oracle dir> <our dir>`.
 
 **Pitfalls.**
