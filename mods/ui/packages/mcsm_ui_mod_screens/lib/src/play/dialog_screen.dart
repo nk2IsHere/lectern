@@ -59,12 +59,15 @@ const _buttons = [
 
 /// The pointer map of the screen `dialog`: S1's buttons draw at S2's
 /// places.
-final dialogPointerMap = lookPointerMap(_buttons, lookChoices);
+final dialogPointerMap = lookPointerMap(_buttons, lookChoicesFor);
 
 /// The widget of the screen `dialog`.
 Widget dialogScreen(UiScreenContext c) {
   final children = <Widget>[];
   final s1 = inLookPlaces(c);
+  final places = lookChoicesFor([
+    for (final b in _buttons) BoundAgent(c, b).shown,
+  ]);
   for (var i = 0; i < _buttons.length; i++) {
     final b = BoundAgent(c, _buttons[i]);
     if (!b.shown) continue;
@@ -75,12 +78,7 @@ Widget dialogScreen(UiScreenContext c) {
       ..add(
         Positioned.fromRect(
           rect: s1
-              ? lookRect(
-                  c.units,
-                  lookChoices[i],
-                  sx: over.width,
-                  sy: over.height,
-                )
+              ? lookRect(c.units, places[i], sx: over.width, sy: over.height)
               : b.box(sx: over.width, sy: over.height),
           child: UiSliceBox(
             selected ? DialogPieces.buttonSelected : DialogPieces.button,
@@ -94,7 +92,7 @@ Widget dialogScreen(UiScreenContext c) {
         s1
             ? lookTextIn(
                 b,
-                lookRect(c.units, lookChoices[i]),
+                lookRect(c.units, places[i]),
                 font: 'GameplayBodySmall',
                 scale: 0.95,
                 width: 4.5,

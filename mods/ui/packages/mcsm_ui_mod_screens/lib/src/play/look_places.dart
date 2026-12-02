@@ -23,6 +23,31 @@ const lookChoices = <LookPlace>[
 ];
 const lookTimer = (x: -0.06, y: -3.95, w: 8.5, h: 0.3);
 
+/// The places of S1's choice buttons by the buttons that show, [shown] by
+/// button. Three choices put the lone one of the lower row in its middle,
+/// as S2's odd show chore places it [LOCAL S2 ui_dialog_mouseOddShow.chore].
+/// Two choices, which both games give the second and third buttons, sit
+/// side by side in the lower row, the third button's on the left: S2's show
+/// chore leaves them on two rows [LOCAL S2 ui_dialog_mouseShow.chore], and
+/// S1 shows them one under the other at one width [LOCAL S1 ui_dialog.scene,
+/// GameDialog.lua SetChoices].
+List<LookPlace> lookChoicesFor(List<bool> shown) {
+  final n = shown.where((s) => s).length;
+  if (n == 2 && shown[1] && shown[2]) {
+    return [lookChoices[0], lookChoices[3], lookChoices[2], lookChoices[1]];
+  }
+  if (n == 3 && shown[0] && shown[1] && (shown[2] != shown[3])) {
+    final lone = (
+      x: -0.06,
+      y: lookChoices[2].y,
+      w: lookChoices[2].w,
+      h: lookChoices[2].h,
+    );
+    return [lookChoices[0], lookChoices[1], lone, lone];
+  }
+  return lookChoices;
+}
+
 /// S2's dialog box: its window, its message and its two buttons, the
 /// second above the first [LOCAL S2 ui_dialogBox.scene].
 const lookBoxWindow = (x: 0.0, y: 0.1, w: 9.04, h: 6.44);
@@ -54,26 +79,26 @@ Rect _shares(Rect r, Size view) => Rect.fromLTRB(
 );
 
 /// A pointer map ([UiPointerMap]) of an S1 screen whose hidden buttons
-/// [buttons] draw at [places], for the buttons that show.
-UiPointerMap lookPointerMap(List<String> buttons, List<LookPlace> places) =>
-    (UiScreen screen, Size view, Offset p) {
-      final c = UiScreenContext(
-        screen,
-        (_) {},
-        units: UiUnits(Offset.zero & view),
-      );
-      if (!inLookPlaces(c)) return null;
-      final pairs = <(Rect, Rect)>[];
-      for (var i = 0; i < buttons.length && i < places.length; i++) {
-        final b = BoundAgent(c, buttons[i]);
-        if (!b.shown || !b.hasBox) continue;
-        pairs.add((
-          _shares(lookRect(c.units, places[i]), view),
-          _shares(b.box(), view),
-        ));
-      }
-      return pointerByRects(pairs, p);
-    };
+/// [buttons] draw at the places that [places] gives for the buttons that
+/// show.
+UiPointerMap lookPointerMap(
+  List<String> buttons,
+  List<LookPlace> Function(List<bool> shown) places,
+) => (UiScreen screen, Size view, Offset p) {
+  final c = UiScreenContext(screen, (_) {}, units: UiUnits(Offset.zero & view));
+  if (!inLookPlaces(c)) return null;
+  final placed = places([for (final b in buttons) BoundAgent(c, b).shown]);
+  final pairs = <(Rect, Rect)>[];
+  for (var i = 0; i < buttons.length && i < placed.length; i++) {
+    final b = BoundAgent(c, buttons[i]);
+    if (!b.shown || !b.hasBox) continue;
+    pairs.add((
+      _shares(lookRect(c.units, placed[i]), view),
+      _shares(b.box(), view),
+    ));
+  }
+  return pointerByRects(pairs, p);
+};
 
 /// [a]'s text in the S2 font [font] at [scale], centred in [rect] and
 /// wrapped at [width] units, as S2's button draws its text.
