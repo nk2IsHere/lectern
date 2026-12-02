@@ -32,9 +32,9 @@ bool _dependsOn(String dir, String name) =>
 
 // alloc-cold: once per episode that a tool packs.
 /// The order of first need of the episode overlay [dir]: its boot and its
-/// cooked records, then each scene of its schedule in the schedule's order
-/// with its cooked folder and its scheduled files, then its programs. The
-/// files of a folder come by path.
+/// cooked records, the files that every scene reads, then each scene of its
+/// schedule in the schedule's order with its cooked folder and its
+/// scheduled files, then its programs. The files of a folder come by path.
 List<String> episodeOrder(String dir) {
   final out = [..._boot, ..._files(dir, 'cooked')];
   final cooked = {
@@ -44,6 +44,9 @@ List<String> episodeOrder(String dir) {
   final schedule = _schedule(dir);
   if (schedule != null) {
     final files = (schedule['files'] as List).cast<String>();
+    for (final i in _common(schedule)) {
+      out.add(files[i]);
+    }
     for (final MapEntry(:key, :value) in (schedule['scenes'] as Map).entries) {
       final stem = '$key'.toLowerCase().replaceFirst(RegExp(r'\.scene$'), '');
       if (cooked['cooked/$stem'] case final folder?) {
@@ -67,16 +70,23 @@ List<String> _files(String dir, String rel, {bool recursive = false}) => [
     if (e.file != null) e.rel,
 ]..sort();
 
-/// The scheduled files of the episode [dir] in the order of its scenes.
+/// The scheduled files of the episode [dir], those that every scene reads
+/// and then each scene's in the order of its scenes.
 List<String> _scheduled(String dir) {
   final schedule = _schedule(dir);
   if (schedule == null) return const [];
   final files = (schedule['files'] as List).cast<String>();
   return [
+    for (final i in _common(schedule)) files[i],
     for (final ids in (schedule['scenes'] as Map).values)
       for (final i in (ids as List).cast<int>()) files[i],
   ];
 }
+
+/// The schedule's files that every scene reads (none in a schedule cooked
+/// before them).
+List<int> _common(Map schedule) =>
+    (schedule['common'] as List? ?? const []).cast<int>();
 
 Map? _schedule(String dir) {
   final f = overlayGameFile(dir, 'cooked/schedule.json');

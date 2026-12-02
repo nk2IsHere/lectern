@@ -25,13 +25,28 @@ typedef ScheduleNode = ({int run, double at});
 /// into `cooked/schedule.json` (formats/s2/data-files.md "Preload
 /// packages").
 class PreloadSchedule {
-  PreloadSchedule._(this.files, this.scenes, this.runs, this.nodes);
+  PreloadSchedule._(
+    this.files,
+    this.scenes,
+    this.runs,
+    this.nodes, {
+    required this.common,
+    required this.next,
+  });
 
   /// The slice-relative paths of the scheduled files, by index.
   final List<String> files;
 
   /// Each scene's files, by lower-case scene name.
   final Map<String, Int32List> scenes;
+
+  /// The files that every scene reads, the engine's textures and the font
+  /// pages.
+  final Int32List common;
+
+  /// The scenes that can follow each scene with the seconds from its open,
+  /// by lower-case scene name, from the episode's flow.
+  final Map<String, List<({String scene, double after})>> next;
 
   /// Each dialog's runs by start node id, by lower-case dialog name.
   final Map<String, Map<int, ScheduleRun>> runs;
@@ -89,6 +104,18 @@ class PreloadSchedule {
       },
       runs,
       nodes,
+      common: Int32List.fromList(
+        (j['common'] as List? ?? const []).cast<int>(),
+      ),
+      next: {
+        for (final MapEntry(:key, :value)
+            in (j['next'] as Map<String, Object?>? ?? const {}).entries)
+          key: [
+            for (final MapEntry(key: scene, value: after)
+                in (value! as Map<String, Object?>).entries)
+              (scene: scene, after: (after! as num).toDouble()),
+          ],
+      },
     );
   }
 
@@ -115,6 +142,10 @@ enum NeedSource {
 
   /// A scene's open, from its package.
   open,
+
+  /// The episode's flow, which lists the scenes that can follow a scene
+  /// that opens or is preloaded and the files that every scene reads.
+  flow,
 
   /// A scene that the player predicts, with no time.
   prediction,
@@ -177,11 +208,27 @@ class PreloadScheduler {
     return out;
   }
 
+  var _commonListed = false;
+
   // alloc-cold: a scene's open, preload or prediction.
   /// Scene [name]'s package, needed at [at]. A `ScenePreload` with a time
   /// ahead also records the scene's own need, with or without a package.
+  /// An open or a preload also lists the scenes that can follow it, each
+  /// needed at [at] plus its seconds. The first call lists the files that
+  /// every scene reads.
   void scene(String name, double now, double at, NeedSource source) {
+    if (!_commonListed) {
+      _commonListed = true;
+      for (final f in schedule.common) {
+        _need(f, now, now, NeedSource.flow);
+      }
+    }
     final key = name.toLowerCase();
+    if (source == NeedSource.open || source == NeedSource.preload) {
+      for (final n in schedule.next[key] ?? const []) {
+        _files(n.scene.toLowerCase(), now, at + n.after, NeedSource.flow);
+      }
+    }
     // A ScenePreload without a time ahead (Game.lua's preloads pass 0) says
     // nothing of when the scene shows.
     if (source == NeedSource.preload && at > now) {
@@ -192,7 +239,11 @@ class PreloadScheduler {
         scenesChanged.add(name);
       }
     }
-    final files = schedule.scenes[key];
+    _files(key, now, at, source);
+  }
+
+  void _files(String scene, double now, double at, NeedSource source) {
+    final files = schedule.scenes[scene];
     if (files == null) return;
     for (final f in files) {
       _need(f, now, at, source);

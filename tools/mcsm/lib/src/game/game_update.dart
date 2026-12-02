@@ -33,7 +33,8 @@ const cookedNames = ['agents', 'symbols', 'branches', 'schedule'];
 /// then its scenes and programs, packed with [intoArchive] or a folder;
 /// the slice's folder, or null when a step failed. The records go first: a scene's cook lists `cooked/agents.json`
 /// among its inputs, so a scene cooked before the records is stale at the
-/// next cook and its stamp differs from an episode cooked again.
+/// next cook and its stamp differs from an episode cooked again. The
+/// schedule goes last, as it reads the scenes' cooked inputs.
 Future<String?> makeSlice(
   GameSlice s, {
   required String installs,
@@ -59,12 +60,16 @@ Future<String?> makeSlice(
   if (await runSlicer([
         'cook',
         made,
-        ...[for (final k in cookedNames) '--$k'],
+        ...[
+          for (final k in cookedNames)
+            if (k != 'schedule') '--$k',
+        ],
       ]) !=
       0) {
     return null;
   }
   if (await runSlicer(['cook', made, '--programs']) != 0) return null;
+  if (await runSlicer(['cook', made, '--schedule']) != 0) return null;
   return made;
 }
 
@@ -113,7 +118,8 @@ int newestUnder(String dir, Iterable<String> rels) {
 /// The cooked records of [episode] that are missing or older than what
 /// they are made from: its manifest and asset list, its records, flows and
 /// scripts, the records and flows of its overlays on top, and
-/// [beneathNewest] (the newest of its season's).
+/// [beneathNewest] (the newest of its season's). The schedule is also
+/// stale when older than its scenes' cooks (`cooked/<scene>/cooked.json`).
 List<String> staleRecords(String episode, int beneathNewest) {
   final o = SliceOverlays.of(episode);
   final newest = [
@@ -127,10 +133,16 @@ List<String> staleRecords(String episode, int beneathNewest) {
     // script views, not a mod's Lua.
     for (final m in o.mods) newestUnder(m, const ['json', 'flows']),
   ].reduce((a, b) => a > b ? a : b);
+  final scenes = newestUnder(episode, [
+    for (final e in overlayEntries(episode, 'cooked'))
+      if (e.file == null) '${e.rel}/cooked.json',
+  ]);
   return [
     for (final k in cookedNames)
       if (overlayGameFile(episode, 'cooked/$k.json') case final f
-          when f == null || f.modified.millisecondsSinceEpoch < newest)
+          when f == null ||
+              f.modified.millisecondsSinceEpoch <
+                  (k == 'schedule' && scenes > newest ? scenes : newest))
         k,
   ];
 }

@@ -81,19 +81,7 @@ void frameRoutePlan(List<String> args) {
   // --schedule[=<file>]: the episode's preload schedule (default: its
   // cooked/schedule.json) followed over the replay, its coverage of each
   // switch's and cut's first plan printed (ScheduleCheck).
-  final scheduleArg = args.where((a) => a.startsWith('--schedule')).firstOrNull;
-  final check = switch (scheduleArg) {
-    null => null,
-    final a => ScheduleCheck(
-      PreloadScheduler(
-        (a.startsWith('--schedule=')
-                ? PreloadSchedule.readFile(a.substring(11))
-                : PreloadSchedule.read(slice)) ??
-            (throw ArgumentError('no preload schedule')),
-      ),
-      verbose: args.contains('--verbose'),
-    ),
-  };
+  final check = ScheduleCheck.fromArgs(args, slice);
   g.scheduler = check?.scheduler;
   // --snapshot=<file>: the replay starts from that snapshot of the route,
   // as route_bench's does (no boot).

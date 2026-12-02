@@ -12,11 +12,30 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 class ScheduleCheck {
   ScheduleCheck(this.scheduler, {this.verbose = false}) {
     for (final (i, f) in scheduler.schedule.files.indexed) {
-      _index[f.toLowerCase()] = i;
+      _index[_key(f)] = i;
     }
   }
 
   final PreloadScheduler scheduler;
+
+  /// The check that `--schedule[=<schedule.json>]` in [args] asks for over
+  /// the episode [slice] (default its `cooked/schedule.json`), or null
+  /// without it. It follows the schedule over the route and prints its
+  /// coverage of each switch's and cut's first plan. `--verbose` lists the
+  /// files not listed.
+  static ScheduleCheck? fromArgs(List<String> args, String slice) {
+    final a = args.where((a) => a.startsWith('--schedule')).firstOrNull;
+    if (a == null) return null;
+    final schedule =
+        (a.startsWith('--schedule=')
+            ? PreloadSchedule.readFile(a.substring(11))
+            : PreloadSchedule.read(slice)) ??
+        (throw ArgumentError('no preload schedule'));
+    return ScheduleCheck(
+      PreloadScheduler(schedule),
+      verbose: args.contains('--verbose'),
+    );
+  }
 
   /// Whether each line lists the files the schedule had not listed.
   final bool verbose;
@@ -62,8 +81,12 @@ class ScheduleCheck {
     if (meshes.length < 3) return;
     _scene = scene;
     _camera = camera;
-    final m = _cover(now, [for (final s in meshes) 'meshes/$s.glb']);
-    final t = _cover(now, [for (final s in textures) 'textures/$s.ktx2']);
+    final m = _cover(now, [
+      ...{for (final s in meshes) _meshPath(s)},
+    ]);
+    final t = _cover(now, [
+      ...{for (final s in textures) _texturePath(s)},
+    ]);
     final row = _Row(kind, now, scene, camera, m, t);
     _rows.add(row);
     stdout.writeln(row);
@@ -82,7 +105,7 @@ class ScheduleCheck {
     final bySource = List<int>.filled(NeedSource.values.length, 0);
     var files = 0;
     for (final p in paths) {
-      final i = _index[p];
+      final i = _index[_key(p)];
       // A file outside the schedule's files: the slice has it under no
       // package name (a target, a lookup, a font page) or not at all.
       if (i == null) {
@@ -129,6 +152,28 @@ class ScheduleCheck {
     );
   }
 }
+
+/// A file's path without its extension, the form in which a plan's names
+/// and the schedule's files are compared.
+String _key(String path) {
+  final slash = path.lastIndexOf('/'), dot = path.lastIndexOf('.');
+  return (dot > slash ? path.substring(0, dot) : path).toLowerCase();
+}
+
+/// The file of a draw's mesh. An agent's skinned part is drawn from its
+/// rig's file (S1's `rigs/skM1_jesse#12`) and a primitive from its mesh's
+/// (`adv_forestTreehouse_meshesA#3`).
+String _meshPath(String mesh) {
+  final hash = mesh.indexOf('#');
+  final stem = hash < 0 ? mesh : mesh.substring(0, hash);
+  return stem.startsWith('rigs/') ? '$stem.glb' : 'meshes/$stem.glb';
+}
+
+/// The file of a texture's stem, a texture's own file or a font's page
+/// (`../fonts/pexico_small/0`).
+String _texturePath(String stem) => stem.startsWith('../')
+    ? '${stem.substring(3)}.ktx2'
+    : 'textures/$stem.ktx2';
 
 String _pct(int a, int b) => b == 0 ? '-' : '${(100 * a / b).round()} %';
 

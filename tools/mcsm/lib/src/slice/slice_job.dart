@@ -13,6 +13,7 @@ import 'package:scene/scene.dart';
 import 'package:telltale/telltale.dart';
 
 import '../convert/glb_check.dart';
+import '../cook/cook_schedule_flow.dart' show engineTextures;
 import '../util.dart';
 import 'bank_map.dart';
 import 'episode_profile.dart';

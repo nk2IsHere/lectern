@@ -1,7 +1,7 @@
 /// `route_plan.dart --slice=DIR --at=T --out=DIR [--window=WxH]
 /// [--input=SCRIPT] [--scene=SET:SCRIPT [--command=LUA]] [--route=RECORDING]
 /// [--lua=<t>:<code> …] [--aa=off|smaa|fxaa] [--render-pref=<k>=<v> …]
-/// [--cursor]`: S1's frame plan (LookPasses) off a headless session of
+/// [--cursor] [--schedule[=FILE]]` (ScheduleCheck.fromArgs): S1's frame plan (LookPasses) off a headless session of
 /// [slice]'s seed scene (as the D1 capture boots it, with its input script
 /// when given: D1's `d1_pick.json`), of a scene entered as the debug menu
 /// enters it (`--scene=Minecraft101:ForestStage`, with its button's
@@ -34,6 +34,7 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'draw_census.dart';
 import 'look_replica.dart';
 import 'plan_digest.dart';
+import 'schedule_check.dart';
 
 String? _opt(List<String> args, String name) {
   for (final a in args) {
@@ -55,12 +56,14 @@ Future<void> lookRoutePlan(List<String> args) async {
   final from = double.tryParse(_opt(args, 'build-from') ?? '');
   final census = args.contains('--draw-census');
   final digests = args.contains('--digests') || census;
+  final check = slice == null ? null : ScheduleCheck.fromArgs(args, slice);
   if (slice == null ||
       at == null ||
-      (out == null && from == null && !digests)) {
+      (out == null && from == null && !digests && check == null)) {
     stdout.writeln(
       'usage: route_plan.dart --slice=<dir> --at=<t>[,<t>…] --out=<dir> '
-      '[--window=WxH] [--build-from=<t> [--codec] [--warm=<s>]] [--digests]',
+      '[--window=WxH] [--build-from=<t> [--codec] [--warm=<s>]] [--digests] '
+      '[--schedule[=<file>] [--verbose]]',
     );
     return;
   }
@@ -78,6 +81,7 @@ Future<void> lookRoutePlan(List<String> args) async {
           dt: 1 / 60,
           log: (_) {},
         );
+  g.scheduler = check?.scheduler;
   if (replay != null) {
     replay.bootWindow(g);
     bootStart(g, replay.start!);
@@ -232,6 +236,15 @@ Future<void> lookRoutePlan(List<String> args) async {
     replica?.mirror();
     particles.step(dt);
     final t = g.runtime.time;
+    if (check != null) {
+      final scene = shown();
+      check.frame(
+        t,
+        scene,
+        g.scenes.scene(scene ?? '')?.camera?.name,
+        () => build(dt),
+      );
+    }
     if (digests && nextAt < ats.length && t >= ats[nextAt]) {
       final p = build(dt);
       if (p != null) {
@@ -275,6 +288,7 @@ Future<void> lookRoutePlan(List<String> args) async {
       last = p;
     }
   }
+  check?.summary();
   if (from != null) {
     String ms(Stopwatch w) =>
         (w.elapsedMicroseconds / 1000 / (builds == 0 ? 1 : builds))

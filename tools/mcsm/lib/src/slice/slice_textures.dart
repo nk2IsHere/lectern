@@ -3,16 +3,10 @@ part of 'slice_job.dart';
 extension _SliceTextures on SliceRun {
   void _textures() {
     // Textures (also gives meshes their sampler state).
-    // Engine textures the look samples whatever the scene references: the
-    // shadow apply's sRandomLookup and the SMAA lookups (sSMAAAreaLookup,
-    // sSMAASearchLookup; see formats/port/slice.md "Textures, fonts, probes,
-    // skeletons, particles").
+    // The engine's textures, which the look samples whatever the scene
+    // references.
     final textures = {...?g.files['d3dtx']};
-    for (final t in const [
-      'random_lookup.d3dtx',
-      'smaa_area_lookup.d3dtx',
-      'smaa_search_lookup.d3dtx',
-    ]) {
+    for (final t in engineTextures) {
       if (input.vfs.resolve(t) != null) textures.add(t);
     }
     for (final t in textures.toList()..sort()) {
