@@ -349,19 +349,49 @@ final _namesKeepCase = !Platform.isMacOS && !Platform.isWindows;
 /// in case, or null; each folder listed once.
 String? sliceFileByCase(String slice, String rel) {
   final o = SliceOverlays.of(slice);
+  for (final l in o._layers) {
+    if (l.packed != null) continue;
+    if (_byCaseIn(o, l, rel) case final p?) return p;
+  }
+  return null;
+}
+
+/// [rel] in the folder layer [l] by a name that differs only in case, or
+/// null.
+String? _byCaseIn(SliceOverlays o, _Layer l, String rel) {
   final cut = rel.lastIndexOf('/');
   final folder = cut < 0 ? '' : rel.substring(0, cut);
   final name = rel.substring(cut + 1).toLowerCase();
+  final dir = folder.isEmpty ? l.dir : '${l.dir}/$folder';
+  final byLower = _folderNames[dir] ??= _namesOf(dir);
+  final found = byLower[name];
+  if (found == null) return null;
+  final actual = folder.isEmpty ? found : '$folder/$found';
+  final p = '${l.dir}/$actual';
+  final t = FileSystemEntity.typeSync(p);
+  return o._reads(l, actual, folder: t == FileSystemEntityType.directory)
+      ? p
+      : null;
+}
+
+// alloc-cold: once per name that a caller keeps.
+/// The path [rel] of a file in [slice]'s overlays as its overlay spells it,
+/// which may differ from [rel] in case, or null when none holds it.
+String? sliceSpelling(String slice, String rel) {
+  final o = SliceOverlays.of(slice);
+  final cut = rel.lastIndexOf('/');
+  final folder = cut < 0 ? '' : rel.substring(0, cut);
+  final lower = rel.toLowerCase();
   for (final l in o._layers) {
-    final dir = folder.isEmpty ? l.dir : '${l.dir}/$folder';
-    final byLower = _folderNames[dir] ??= _namesOf(dir);
-    final found = byLower[name];
-    if (found == null) continue;
-    final actual = folder.isEmpty ? found : '$folder/$found';
-    final p = '${l.dir}/$actual';
-    final t = FileSystemEntity.typeSync(p);
-    if (o._reads(l, actual, folder: t == FileSystemEntityType.directory)) {
-      return p;
+    final pk = l.packed;
+    if (pk == null) {
+      final p = _byCaseIn(o, l, rel);
+      if (p != null) return p.substring(l.dir.length + 1);
+      continue;
+    }
+    for (final (path, file) in pk.list(folder)) {
+      if (file == null || path.toLowerCase() != lower) continue;
+      if (o._reads(l, path, folder: false)) return path;
     }
   }
   return null;
@@ -452,6 +482,19 @@ List<({String rel, GameFile? file})> sliceEntries(
     }
   }
   return out;
+}
+
+// alloc-cold: a folder looked up once.
+/// Returns true when a folder [rel] of one of [slice]'s overlays holds a
+/// file of the slice.
+bool sliceHasFolder(String slice, String rel) {
+  final o = SliceOverlays.of(slice);
+  for (final l in o._layers) {
+    final has =
+        l.packed?.hasFolder(rel) ?? Directory('${l.dir}/$rel').existsSync();
+    if (has && o._reads(l, rel, folder: true)) return true;
+  }
+  return false;
 }
 
 // alloc-cold: a folder listed once (callers keep the listing).

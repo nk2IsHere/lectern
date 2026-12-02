@@ -4,8 +4,9 @@ import 'package:prismarine_archive/prismarine_archive.dart';
 
 import 'packed_layer.dart';
 
-/// Whether the entry [rel] of an overlay is stored without compression: the
-/// audio that the mixer reads by range and the records that are mapped.
+/// Returns true for an entry [rel] that is stored without compression. The
+/// mixer reads the audio by range and the manifest and the cooked agents
+/// are mapped.
 bool storedEntry(String rel) {
   final r = rel.toLowerCase();
   return r.startsWith('audio/') ||

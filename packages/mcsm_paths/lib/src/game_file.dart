@@ -41,6 +41,39 @@ final class GameFile {
   // alloc-cold: a file read once by its reader.
   String readAsString() => utf8.decode(bytes());
 
+  // alloc-cold: a file read once by its reader.
+  /// Reads the whole file into the Dart heap, a file on disk off this
+  /// isolate and an archive's entry on it.
+  Future<Uint8List> bytesAsync() =>
+      packed ? Future.sync(bytes) : File(path).readAsBytes();
+
+  // alloc-cold: a batch of files read once by their reader.
+  /// Reads [files] into the Dart heap in their order. The entries of one
+  /// archive are read together, neighbours in the file in one read. The
+  /// lists may go to another isolate.
+  static List<Uint8List> readMany(List<GameFile> files) {
+    final out = List<Uint8List?>.filled(files.length, null);
+    final byArchive = <int, List<int>>{};
+    for (var i = 0; i < files.length; i++) {
+      final f = files[i];
+      if (f.packed) {
+        (byArchive[f.handle] ??= []).add(i);
+      } else {
+        out[i] = File(f.path).readAsBytesSync();
+      }
+    }
+    for (final at in byArchive.values) {
+      final first = files[at.first];
+      final read = first._archive.readMany([
+        for (final i in at) files[i].entry,
+      ]);
+      for (var k = 0; k < at.length; k++) {
+        out[at[k]] = Uint8List.fromList(read[k]);
+      }
+    }
+    return [for (final b in out) b!];
+  }
+
   // alloc-cold: a part of a file read once by its reader.
   /// Reads [length] bytes from byte [start] into the Dart heap.
   Uint8List range(int start, int length) {
@@ -59,15 +92,45 @@ final class GameFile {
   }
 
   // alloc-cold: a file looked up once beside another.
-  /// The file [name] in the same folder of the same overlay, or null. A
-  /// packed file's sibling is the archive's entry.
-  GameFile? sibling(String name) {
-    if (!packed) {
-      final f = File('${path.substring(0, path.lastIndexOf('/') + 1)}$name');
-      return f.existsSync() ? GameFile.file(f.path) : null;
+  /// The file at [rel] from this file's folder in the same overlay, or
+  /// null. [rel] may hold `..` parts. A packed file's sibling is an entry
+  /// of its archive.
+  GameFile? sibling(String rel) {
+    final base = packed ? name : path;
+    final at = _normalize(
+      '${base.substring(0, base.lastIndexOf('/') + 1)}$rel',
+    );
+    if (!packed) return File(at).existsSync() ? GameFile.file(at) : null;
+    if (at.startsWith('../')) return null;
+    final i = _archive.find(at);
+    return i == null ? null : GameFile.packed(path, handle, i, at);
+  }
+
+  static String _normalize(String p) {
+    if (!p.contains('./')) return p;
+    final out = <String>[];
+    for (final part in p.split('/')) {
+      if (part == '.') continue;
+      if (part == '..' && out.isNotEmpty && out.last != '..') {
+        out.removeLast();
+      } else {
+        out.add(part);
+      }
     }
-    final rel =
-        '${this.name.substring(0, this.name.lastIndexOf('/') + 1)}$name';
+    return out.join('/');
+  }
+
+  // alloc-cold: once per file that a reader resolves a path from.
+  /// The path the file has in its overlay's folder, or would have there
+  /// for an entry of the overlay's archive.
+  String get diskPath =>
+      packed ? '${path.substring(0, path.lastIndexOf('/'))}/$name' : path;
+
+  // alloc-cold: a file looked up once beside another.
+  /// The entry [rel] of this entry's archive, or null. A file on disk gives
+  /// null.
+  GameFile? entryAt(String rel) {
+    if (!packed) return null;
     final i = _archive.find(rel);
     return i == null ? null : GameFile.packed(path, handle, i, rel);
   }

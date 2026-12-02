@@ -176,12 +176,25 @@ void main() {
   test('a file finds its sibling in its own overlay', () {
     final f = sliceGameFile('$packed/ep101', 'textures/a.png')!;
     expect(f.sibling('B.png'), isNull);
-    expect(f.sibling('../meshes/m.glb'), isNull);
+    expect(f.sibling('../meshes/m.glb')!.readAsString(), 'mesh ' * 1000);
+    expect(f.sibling('../../x'), isNull);
     final m = sliceGameFile('$packed/ep101', 'manifest.json')!;
     expect(m.sibling('textures/a.png')!.readAsString(), 'own a');
     expect(m.baseName, 'manifest.json');
     final s = sliceGameFile('$folder/ep101', 'textures/a.png')!;
     expect(s.sibling('a.png')!.readAsString(), 'own a');
     expect(s.baseName, 'a.png');
+  });
+
+  test('readMany reads files of both forms in their order', () async {
+    final files = [
+      for (final rel in paths) ?sliceGameFile('$packed/ep101', rel),
+      sliceGameFile('$folder/ep101', 'meshes/m.glb')!,
+    ];
+    final got = GameFile.readMany(files);
+    for (var i = 0; i < files.length; i++) {
+      expect(got[i], files[i].bytes(), reason: '${files[i]}');
+      expect(await files[i].bytesAsync(), files[i].bytes());
+    }
   });
 }
