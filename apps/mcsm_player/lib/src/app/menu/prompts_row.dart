@@ -14,6 +14,17 @@ const _styleLabels = {
 
 const _makers = {0x054c: 'Sony', 0x057e: 'Nintendo'};
 
+/// Makers of pads that take Xbox glyphs, named in the panel.
+const _otherMakers = {
+  0x045e: 'Microsoft',
+  0x046d: 'Logitech',
+  0x0e6f: 'PDP',
+  0x0f0d: 'Hori',
+  0x24c6: 'PowerA',
+  0x2dc8: '8BitDo',
+  0x28de: 'Valve',
+};
+
 /// The pad in use among [pads], the one of the name [inUse] or else the
 /// first. Null without pads.
 PadDevice? padInUse(List<PadDevice> pads, String inUse) =>
@@ -43,9 +54,11 @@ String padsText(List<PadDevice> pads, String inUse) {
     UiPadStyleBy.other when vendor == 0 =>
       '$glyphs. Its name is not Sony\'s or Nintendo\'s and SDL gives no '
           'USB vendor id for it.',
+    UiPadStyleBy.other when _otherMakers[vendor] != null =>
+      '$glyphs: a ${_otherMakers[vendor]} pad (USB vendor id $hex).',
     UiPadStyleBy.other =>
-      '$glyphs. Neither its USB vendor id ($hex) nor its name is Sony\'s '
-          'or Nintendo\'s.',
+      '$glyphs: its USB vendor id ($hex) and its name are not Sony\'s or '
+          'Nintendo\'s.',
   };
   final others = [
     for (final o in pads)

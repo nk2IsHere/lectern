@@ -69,9 +69,8 @@ void main() {
     );
     expect(
       padsText(const [_xbox], ''),
-      'In use: Xbox Wireless Controller. Auto shows Xbox glyphs for it. '
-      'Neither its USB vendor id (045E) nor its name is Sony\'s or '
-      'Nintendo\'s.',
+      'In use: Xbox Wireless Controller. Auto shows Xbox glyphs for it: a '
+      'Microsoft pad (USB vendor id 045E).',
     );
   });
 
