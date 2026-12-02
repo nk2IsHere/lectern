@@ -229,7 +229,7 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
   // decode.
   final texels = fsceneFrame
       ? _fsceneTexels(slice, textures, stored: storedTexels)
-      : _resolvedTextures(slice, textures);
+      : resolvedTextures(slice, textures);
   final arrays = cookTextureArrays(
     texels?.path ?? slice,
     textures,
@@ -257,18 +257,23 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
 }
 
 /// Null when each of [stems] that [slice] has is a file in its own
-/// `textures/`; else a temporary folder with `textures/<stem>.ktx2` linked
-/// to where the game folder has it, or written from its archive. An
-/// episode's overlay keeps its shared textures in its base, which the
-/// arrays' cook would not find.
-Directory? _resolvedTextures(String slice, Iterable<String> stems) {
+/// `textures/` with the stem's spelling; else a temporary folder with
+/// `textures/<stem>.ktx2` linked to where the game folder has it, or
+/// written from its archive. An episode's overlay keeps its shared textures
+/// in its base, and a file system that keeps the case of names finds a
+/// file of another spelling only through the lookup.
+Directory? resolvedTextures(String slice, Iterable<String> stems) {
   final found = {
     for (final stem in stems) stem: sliceGameFile(slice, 'textures/$stem.ktx2'),
   };
-  final own = '${Directory(slice).absolute.path}/';
-  if (found.values.every(
-    (f) =>
-        f == null || (!f.packed && File(f.path).absolute.path.startsWith(own)),
+  final own = Directory(slice).absolute.path;
+  if (found.entries.every(
+    (e) => switch (e.value) {
+      null => true,
+      final f =>
+        !f.packed &&
+            File(f.path).absolute.path == '$own/textures/${e.key}.ktx2',
+    },
   )) {
     return null;
   }

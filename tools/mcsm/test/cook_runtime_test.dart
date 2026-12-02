@@ -87,4 +87,20 @@ void main() {
     addTearDown(() => slice.deleteSync(recursive: true));
     expect(runtimeMeshStems(slice.path, const []), isEmpty);
   });
+
+  test("a texture of another spelling is read under its material's", () {
+    final slice = Directory.systemTemp.createTempSync('runtime_textures');
+    addTearDown(() => slice.deleteSync(recursive: true));
+    // S2's episode art: the material asks for `_episode1`, the slice holds
+    // `_Episode1`.
+    File('${slice.path}/textures/ui_episodeSelectBig_Episode1.ktx2')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync([1, 2, 3]);
+    final dir = resolvedTextures(slice.path, ['ui_episodeSelectBig_episode1']);
+    addTearDown(() => dir?.deleteSync(recursive: true));
+    final read = File(
+      '${dir?.path ?? slice.path}/textures/ui_episodeSelectBig_episode1.ktx2',
+    );
+    expect(read.readAsBytesSync(), [1, 2, 3]);
+  });
 }
