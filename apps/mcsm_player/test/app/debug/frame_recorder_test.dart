@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_player/src/app/debug/debug_state.dart';
 import 'package:mcsm_player/src/app/debug/frame_recorder.dart';
+import 'package:mcsm_player/src/app/platform/bindings.dart';
+import 'package:mcsm_ui/mcsm_ui.dart' show UiInput;
 import 'package:vector_math/vector_math.dart';
 
 TtLight _light(String name) => TtLight(
@@ -28,13 +30,23 @@ TtLight _light(String name) => TtLight(
 )..position = Vector3(1, 2, 3);
 
 void main() {
-  test('F6 is the frame recorder; F1, F5 and F12 keep their keys', () {
-    expect(debugKeyOf(LogicalKeyboardKey.f6), DebugKey.recordFrames);
-    expect(debugKeyOf(LogicalKeyboardKey.f1), DebugKey.panel);
-    expect(debugKeyOf(LogicalKeyboardKey.f5), DebugKey.save);
-    expect(debugKeyOf(LogicalKeyboardKey.f12), DebugKey.dump);
-    expect(debugKeyOf(LogicalKeyboardKey.f2), isNull);
-    expect(debugKeyOf(LogicalKeyboardKey.keyP), isNull);
+  test('the developer keys follow the bindings, F6 the frame recorder by '
+      'default', () {
+    final b = InputBindings.defaults();
+    expect(debugKeyOf(b, LogicalKeyboardKey.f6), DebugKey.recordFrames);
+    expect(debugKeyOf(b, LogicalKeyboardKey.f1), DebugKey.panel);
+    expect(debugKeyOf(b, LogicalKeyboardKey.f3), DebugKey.log);
+    expect(debugKeyOf(b, LogicalKeyboardKey.f5), DebugKey.save);
+    expect(debugKeyOf(b, LogicalKeyboardKey.f12), DebugKey.dump);
+    expect(debugKeyOf(b, LogicalKeyboardKey.keyP), DebugKey.hold);
+    expect(debugKeyOf(b, LogicalKeyboardKey.bracketLeft), DebugKey.step);
+    expect(debugKeyOf(b, LogicalKeyboardKey.f2), isNull);
+    b.bindKey('record', 0, UiInput.key(LogicalKeyboardKey.f8.keyId));
+    expect(debugKeyOf(b, LogicalKeyboardKey.f8), DebugKey.recordFrames);
+    expect(debugKeyOf(b, LogicalKeyboardKey.f6), isNull);
+    // A key that types a character is left to a field of the panel.
+    expect(typesCharacter(LogicalKeyboardKey.keyP), isTrue);
+    expect(typesCharacter(LogicalKeyboardKey.f1), isFalse);
   });
 
   test('the recorder builds nothing while off, then writes one json line '

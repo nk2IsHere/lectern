@@ -268,6 +268,18 @@ extension _PlayerDebugActions on _PlayerAppState {
     return out;
   }
 
+  /// The developer keys as the player bound them, for the panel's controls.
+  // alloc-cold: built with the panel, a few times a second while it shows.
+  String _keysLine() {
+    String key(String id) => switch (_bindings.developer[id]?.nonNulls) {
+      final keys? when keys.isNotEmpty => keys.map(uiInputLabel).join('/'),
+      _ => 'no key',
+    };
+    return '${key('hold')} hold · ${key('step')} step · 1–8 speed n× · '
+        '${key('dump')} dump · ${key('record')} record frames · '
+        '${key('panel')} panel';
+  }
+
   /// The panel's widget, rebuilt at most every [_PlayerAppState._panelPeriodMs] while the
   /// game runs (each frame while paused, and at once after a panel action):
   /// the same instance otherwise, so Flutter skips its build, layout and
@@ -332,6 +344,7 @@ extension _PlayerDebugActions on _PlayerAppState {
         onSaveHere: _saveHere,
         onLoadDebug: _loadDebug,
         onContinue: _continue,
+        keys: _keysLine(),
       ),
     );
   }

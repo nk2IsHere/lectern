@@ -221,45 +221,104 @@ const padActions = [
   ),
 ];
 
-/// The player's keys, which no action takes [player.md "Debug tools"].
-final _reserved = {
-  for (final k in [
-    LogicalKeyboardKey.f1,
-    LogicalKeyboardKey.f3,
-    LogicalKeyboardKey.f5,
-    LogicalKeyboardKey.f6,
-    LogicalKeyboardKey.f7,
-    LogicalKeyboardKey.f12,
-    LogicalKeyboardKey.keyP,
-    LogicalKeyboardKey.bracketLeft,
-  ])
-    k.keyId,
-};
+/// The developer tools' actions, which act while the player's developer
+/// options are on [player.md "Debug tools"]. [GameAction.game] is the
+/// action's default key. The speed keys 1 to 8 are fixed.
+final developerActions = [
+  GameAction(
+    'panel',
+    'F1 Panel',
+    _k(LogicalKeyboardKey.f1),
+    'Opens and closes the F1 panel: the tracer, the frame graph, skip and '
+        'restart, the saves and the game state.',
+  ),
+  GameAction(
+    'log',
+    'Log',
+    _k(LogicalKeyboardKey.f3),
+    'Shows and hides the log over the game.',
+  ),
+  GameAction(
+    'debugSave',
+    'Debug Save',
+    _k(LogicalKeyboardKey.f5),
+    'Saves this run\'s route to now and the moment\'s game save.',
+  ),
+  GameAction(
+    'record',
+    'Record Frames',
+    _k(LogicalKeyboardKey.f6),
+    'Records the next 2 s of frames with their look inputs.',
+  ),
+  GameAction(
+    'review',
+    'Review',
+    _k(LogicalKeyboardKey.f7),
+    'Opens and closes the review of the last 3 s of frames.',
+  ),
+  GameAction(
+    'dump',
+    'Dump',
+    _k(LogicalKeyboardKey.f12),
+    'Writes the screenshot, the game state, the route and the last frames.',
+  ),
+  GameAction(
+    'hold',
+    'Hold the Game',
+    _k(LogicalKeyboardKey.keyP),
+    'Stops the game\'s time and lets it run again.',
+  ),
+  GameAction(
+    'step',
+    'Step',
+    _k(LogicalKeyboardKey.bracketLeft),
+    'Runs one frame of the game while it is held.',
+  ),
+];
+
+GameAction _action(String id) => keyActions.firstWhere(
+  (a) => a.id == id,
+  orElse: () => developerActions.firstWhere((a) => a.id == id),
+);
 
 /// The inputs bound to each action. An action of the keyboard and mouse
 /// has two slots, each of the game's pad buttons the physical button that
 /// drives it. The pad's bindings are a permutation of its buttons.
 final class InputBindings {
-  InputBindings._(this.keys, this.pad) {
+  InputBindings._(this.keys, this.pad, this.developer) {
     _index();
   }
 
   /// The game's own inputs. Each action has its default input and Run has
   /// both Shift keys.
-  factory InputBindings.defaults() => InputBindings._({
-    for (final a in keyActions)
-      a.id: [a.game, a.id == 'run' ? _k(LogicalKeyboardKey.shiftRight) : null],
-  }, Int8List.fromList([for (var i = 0; i < 16; i++) i]));
+  factory InputBindings.defaults() => InputBindings._(
+    {
+      for (final a in keyActions)
+        a.id: [
+          a.game,
+          a.id == 'run' ? _k(LogicalKeyboardKey.shiftRight) : null,
+        ],
+    },
+    Int8List.fromList([for (var i = 0; i < 16; i++) i]),
+    {
+      for (final a in developerActions) a.id: [a.game, null],
+    },
+  );
 
   /// The bindings that [json] keeps, the defaults for any action it lacks
   /// or holds badly.
   factory InputBindings.fromJson(Object? json) {
     final b = InputBindings.defaults();
     if (json is! Map) return b;
-    if (json['keys'] case final Map keys) {
-      for (final a in keyActions) {
-        if (keys[a.id] case [final Object? s0, final Object? s1]) {
-          b.keys[a.id] = [_input(s0), _input(s1)];
+    for (final (field, actions, into) in [
+      ('keys', keyActions, b.keys),
+      ('developer', developerActions, b.developer),
+    ]) {
+      if (json[field] case final Map keys) {
+        for (final a in actions) {
+          if (keys[a.id] case [final Object? s0, final Object? s1]) {
+            into[a.id] = [_input(s0), _input(s1)];
+          }
         }
       }
     }
@@ -269,13 +328,13 @@ final class InputBindings {
       for (final a in padActions) {
         final v = _input(pad[a.id]);
         if (v == null || v.kind != UiInputKind.pad || !used.add(v.code)) {
-          return InputBindings._(b.keys, b.pad);
+          return InputBindings._(b.keys, b.pad, b.developer);
         }
         source[a.game.code] = v.code;
       }
-      return InputBindings._(b.keys, source);
+      return InputBindings._(b.keys, source, b.developer);
     }
-    return InputBindings._(b.keys, b.pad);
+    return InputBindings._(b.keys, b.pad, b.developer);
   }
 
   static UiInput? _input(Object? v) {
@@ -297,6 +356,10 @@ final class InputBindings {
       for (final a in padActions)
         a.id: UiInput.pad(pad[a.game.code]).toString(),
     },
+    'developer': {
+      for (final MapEntry(:key, :value) in developer.entries)
+        key: [for (final i in value) i?.toString()],
+    },
   };
 
   /// Each action's two inputs by action id.
@@ -306,6 +369,15 @@ final class InputBindings {
   /// its code.
   final Int8List pad;
 
+  /// Each developer action's two keys by action id.
+  final Map<String, List<UiInput?>> developer;
+
+  /// The developer action of each bound key, by key id.
+  final _developerKeys = <int, String>{};
+
+  /// The developer action that the key [keyId] is bound to, or null.
+  String? developerAction(int keyId) => _developerKeys[keyId];
+
   /// The game's input for each bound input of the keyboard and mouse.
   final _bound = <UiInput, UiInput>{};
 
@@ -313,6 +385,12 @@ final class InputBindings {
   bool padIdentity = true;
 
   void _index() {
+    _developerKeys.clear();
+    for (final MapEntry(:key, :value) in developer.entries) {
+      for (final i in value) {
+        if (i != null) _developerKeys[i.code] = key;
+      }
+    }
     _bound.clear();
     for (final a in keyActions) {
       for (final i in keys[a.id]!) {
@@ -338,12 +416,19 @@ final class InputBindings {
     return input;
   }
 
-  /// Binds [input] to [action]'s [slot], or clears the slot for null. An
-  /// input of another slot moves there the slot's old input. Returns the
-  /// note for the panel.
-  UiBindResult bindKey(String action, int slot, UiInput? input) {
-    final slots = keys[action]!;
-    final label = keyActions.firstWhere((a) => a.id == action).label;
+  /// Binds [input] to [action]'s [slot], or clears the slot for null. The
+  /// action is a game action or a developer action. An input of another
+  /// slot moves there the slot's old input. A developer action that is not
+  /// [developerShown] gives its input up and keeps an empty slot. Returns
+  /// the note for the panel.
+  UiBindResult bindKey(
+    String action,
+    int slot,
+    UiInput? input, {
+    bool developerShown = true,
+  }) {
+    final slots = keys[action] ?? developer[action]!;
+    final label = _action(action).label;
     if (input == null) {
       final old = slots[slot];
       if (old == null) return const UiBindResult('The slot is empty.');
@@ -357,9 +442,9 @@ final class InputBindings {
         refused: true,
       );
     }
-    if (input.kind == UiInputKind.key && _reserved.contains(input.code)) {
-      return UiBindResult(
-        '${uiInputLabel(input)} belongs to the player\'s debug tools.',
+    if (input.kind != UiInputKind.key && developer.containsKey(action)) {
+      return const UiBindResult(
+        'The developer tools take keys of the keyboard.',
         refused: true,
       );
     }
@@ -369,21 +454,40 @@ final class InputBindings {
     }
     String? moved;
     var note = '${uiInputLabel(input)} now does $label.';
-    for (final a in keyActions) {
-      final other = keys[a.id]!;
-      final at = other.indexOf(input);
-      if (at < 0 || (a.id == action && at == slot)) continue;
-      other[at] = old;
-      moved = a.id == action ? null : a.id;
-      if (a.id != action) {
-        note =
-            '${uiInputLabel(input)} did ${a.label}, which now has '
-            '${old == null ? 'no input in that slot' : uiInputLabel(old)}.';
+    for (final (group, actions, shown) in [
+      (keys, keyActions, true),
+      (developer, developerActions, developerShown),
+    ]) {
+      for (final a in actions) {
+        final other = group[a.id]!;
+        final at = other.indexOf(input);
+        if (at < 0 || (a.id == action && at == slot)) continue;
+        // A mouse button goes to no developer action.
+        final swap = shown && (old?.kind == UiInputKind.key || group == keys);
+        other[at] = swap ? old : null;
+        if (a.id == action) continue;
+        moved = shown ? a.id : null;
+        note = swap
+            ? '${uiInputLabel(input)} did ${a.label}, which now has '
+                  '${old == null ? 'no input in that slot' : uiInputLabel(old)}.'
+            : '${uiInputLabel(input)} did ${a.label}, which now has no input '
+                  'in that slot.';
       }
     }
     slots[slot] = input;
     _index();
     return UiBindResult(note, moved: moved);
+  }
+
+  /// Gives the developer action [action] its default keys again.
+  UiBindResult? resetDeveloper(String action) {
+    final a = developerActions.firstWhere((a) => a.id == action);
+    UiBindResult? last;
+    final to = [a.game, null];
+    for (var i = 0; i < to.length; i++) {
+      if (developer[action]![i] != to[i]) last = bindKey(action, i, to[i]);
+    }
+    return last;
   }
 
   /// Binds the physical pad [button] to the game's pad button of [action].

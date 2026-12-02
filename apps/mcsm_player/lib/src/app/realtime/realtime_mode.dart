@@ -39,7 +39,8 @@ import 'package:mcsm_ui/mcsm_ui.dart'
         UiKeyMaps,
         UiLayer,
         UiPlatformPointer,
-        UiPointerMaps;
+        UiPointerMaps,
+        uiInputLabel;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_pad/prismarine_pad.dart'
@@ -148,6 +149,9 @@ class PlayerApp extends StatefulWidget {
   /// The player's remapping, applied before the game receives an input.
   /// Null keeps the game's own inputs, as scripted and unattended runs do.
   final InputBindings? bindings;
+
+  /// The developer keys of a run without the player's bindings.
+  static final _defaultBindings = InputBindings.defaults();
 
   /// `--panel=on`: the F1 panel starts open.
   final bool panel;
@@ -654,26 +658,13 @@ class _PlayerAppState extends State<PlayerApp>
   }
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
-    if (_debugKey(e)) return KeyEventResult.handled;
+    if (_debugKey(e, game: true)) return KeyEventResult.handled;
     // The review has the keyboard; nothing reaches the game meanwhile.
     if (_reviewing) return KeyEventResult.handled;
     final sim = widget.session.sim;
-    if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.f3) {
-      if (widget.session.developerKeys) setState(() => _showLog = !_showLog);
-      return KeyEventResult.handled;
-    }
-    // P, [ and 1–8 are the player's (no S1 input map binds them). Speed keys
-    // work only while the panel is open, so a stray digit can't change speed.
-    if (playerKeyOf(e.logicalKey, panelOpen: _panel) case final k?) {
-      if (!widget.session.developerKeys) return KeyEventResult.handled;
-      if (e is KeyDownEvent || (k.step && e is KeyRepeatEvent)) {
-        if (k.speed case final v?) {
-          _panelSet(() => widget.debug.speed = v);
-        } else if (k.step) {
-          if (widget.debug.paused) _panelSet(widget.debug.step);
-        } else {
-          _setPaused(!widget.debug.paused);
-        }
+    if (speedKeyOf(e.logicalKey, panelOpen: _panel) case final v?) {
+      if (widget.session.developerKeys && e is KeyDownEvent) {
+        _panelSet(() => widget.debug.speed = v);
       }
       return KeyEventResult.handled;
     }
@@ -960,9 +951,10 @@ class _PlayerAppState extends State<PlayerApp>
     final game = _gameArea(s, scene);
     final session = widget.session;
     return Focus(
-      // F1/F12 also while a panel field has the keyboard.
-      onKeyEvent: (_, e) =>
-          _debugKey(e) ? KeyEventResult.handled : KeyEventResult.ignored,
+      // The developer keys also while a panel field has the keyboard.
+      onKeyEvent: (_, e) => _debugKey(e, game: false)
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored,
       child: Row(
         children: [
           Expanded(child: _playerStack(game)),

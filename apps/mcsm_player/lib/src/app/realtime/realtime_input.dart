@@ -12,18 +12,27 @@ const _cursorChannel = MethodChannel('mcsm/cursor');
 const _windowChannel = MethodChannel('mcsm/window');
 
 extension _PlayerInput on _PlayerAppState {
-  /// F1 (panel), F5 (debug save), F6 (frame recorder), F7 (review) and
-  /// F12 (dump) belong to the player and act only with developer keys.
-  bool _debugKey(KeyEvent e) {
-    final k = debugKeyOf(e.logicalKey);
-    if (k == null) return false;
-    if (e is! KeyDownEvent) return true;
+  InputBindings get _bindings => widget.bindings ?? PlayerApp._defaultBindings;
+
+  /// The developer tools' keys as the player bound them (F1 the panel, F3
+  /// the log, F5 a debug save, F6 the frame recorder, F7 the review, F12 a
+  /// dump, P holds the game and [ steps it). They act only with developer
+  /// keys and never reach the game. Outside the game's focus, as while a
+  /// field of the panel has the keyboard, a key that types a character is
+  /// left to the field.
+  bool _debugKey(KeyEvent e, {required bool game}) {
+    final k = debugKeyOf(_bindings, e.logicalKey);
+    if (k == null || (!game && typesCharacter(e.logicalKey))) return false;
+    final repeat = k == DebugKey.step && e is KeyRepeatEvent;
+    if (e is! KeyDownEvent && !repeat) return true;
     if (!widget.session.developerKeys) return true;
     switch (k) {
       case DebugKey.panel:
         _panelSet(() => _panel = !_panel);
         if (_panel) _letGo();
         widget.debug.measureLag(_panel);
+      case DebugKey.log:
+        _panelSet(() => _showLog = !_showLog);
       case DebugKey.dump:
         _dump();
       case DebugKey.save:
@@ -32,6 +41,10 @@ extension _PlayerInput on _PlayerAppState {
         _recordFrames();
       case DebugKey.review:
         _reviewing ? _closeReview() : _openReview();
+      case DebugKey.hold:
+        _setPaused(!widget.debug.paused);
+      case DebugKey.step:
+        if (widget.debug.paused) _panelSet(widget.debug.step);
     }
     return true;
   }

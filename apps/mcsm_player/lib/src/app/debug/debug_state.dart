@@ -6,29 +6,13 @@ import 'dart:collection';
 import 'package:flutter/services.dart';
 import 'package:prismarine_debug/prismarine_debug.dart';
 
-/// A player key while the game has the keyboard: P toggles pause, [ steps
-/// one frame (while paused), 1–8 set the speed to n×. No S1 input map binds
-/// them.
-class PlayerKey {
-  const PlayerKey.pause() : speed = null, step = false;
-  const PlayerKey.step() : speed = null, step = true;
-  const PlayerKey.speed(double this.speed) : step = false;
+import '../platform/bindings.dart' show InputBindings;
 
-  /// The speed to set, or null for pause or step.
-  final double? speed;
-  final bool step;
-
-  @override
-  bool operator ==(Object other) =>
-      other is PlayerKey && other.speed == speed && other.step == step;
-
-  @override
-  int get hashCode => Object.hash(speed, step);
-}
-
-PlayerKey? playerKeyOf(LogicalKeyboardKey key, {bool panelOpen = true}) {
-  if (key == LogicalKeyboardKey.keyP) return const PlayerKey.pause();
-  if (key == LogicalKeyboardKey.bracketLeft) return const PlayerKey.step();
+/// The speed that a digit key sets while the F1 panel is open, 1× to 8×,
+/// or null. The digits act only while the panel is open, so a finger
+/// slipping from W, A, S or D onto a digit cannot change the speed in play.
+/// With the panel closed the digits go to the game, which binds none.
+double? speedKeyOf(LogicalKeyboardKey key, {bool panelOpen = true}) {
   const digits = [
     LogicalKeyboardKey.digit1,
     LogicalKeyboardKey.digit2,
@@ -39,27 +23,30 @@ PlayerKey? playerKeyOf(LogicalKeyboardKey key, {bool panelOpen = true}) {
     LogicalKeyboardKey.digit7,
     LogicalKeyboardKey.digit8,
   ];
-  // The speed keys only while the panel is open, so a finger slipping from
-  // W/A/S/D onto a digit can't change speed in play; with the panel closed
-  // digits go to the game, which binds none (as the exe).
   final i = panelOpen ? digits.indexOf(key) : -1;
-  return i < 0 ? null : PlayerKey.speed(i + 1.0);
+  return i < 0 ? null : i + 1.0;
 }
 
-/// The player's function keys, handled even while a panel field has the
-/// keyboard (no S1 input map binds them: Debug.imap and UI.imap bind F1/F2,
-/// which the player takes over): F1 the panel, F5 a debug save, F6 the
-/// frame recorder, F7 the review of the last frames, F12 a dump.
-enum DebugKey { panel, save, recordFrames, review, dump }
+/// The developer tools' keys, bound by the player ([developerActions]).
+enum DebugKey { panel, log, save, recordFrames, review, dump, hold, step }
 
-DebugKey? debugKeyOf(LogicalKeyboardKey key) => switch (key) {
-  LogicalKeyboardKey.f1 => DebugKey.panel,
-  LogicalKeyboardKey.f5 => DebugKey.save,
-  LogicalKeyboardKey.f6 => DebugKey.recordFrames,
-  LogicalKeyboardKey.f7 => DebugKey.review,
-  LogicalKeyboardKey.f12 => DebugKey.dump,
-  _ => null,
-};
+/// The developer key that [key] is bound to in [bindings], or null.
+DebugKey? debugKeyOf(InputBindings bindings, LogicalKeyboardKey key) =>
+    switch (bindings.developerAction(key.keyId)) {
+      'panel' => DebugKey.panel,
+      'log' => DebugKey.log,
+      'debugSave' => DebugKey.save,
+      'record' => DebugKey.recordFrames,
+      'review' => DebugKey.review,
+      'dump' => DebugKey.dump,
+      'hold' => DebugKey.hold,
+      'step' => DebugKey.step,
+      _ => null,
+    };
+
+/// Whether [key] types a character, as a text field of the panel takes it.
+bool typesCharacter(LogicalKeyboardKey key) =>
+    key.keyId & LogicalKeyboardKey.planeMask == LogicalKeyboardKey.unicodePlane;
 
 /// The frame graph's stacked groups, bottom to top: the game's phases (on
 /// the sim isolate in real time), then the UI isolate's tick, its paint,

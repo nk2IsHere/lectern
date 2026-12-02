@@ -360,12 +360,14 @@ class MenuOptions implements UiOptions {
 }
 
 /// The remapping rows of the Controls tab. Reset to Defaults comes first,
-/// then each action of the keyboard and mouse with its two inputs and each
-/// of the game's pad buttons with the physical button bound to it. The panel's
-/// example is the overview of the focused row's device.
+/// then each action of the keyboard and mouse with its two inputs, each of
+/// the game's pad buttons with the physical button bound to it and, with
+/// the developer options on, each developer tool with its two keys. The
+/// panel's example is the overview of the focused row's group.
 List<UiSetting> bindingRows(GameMenuState m) {
   final o = m.widget.options;
   final b = o.bindings;
+  final developer = developerOptionsOn(o.renderPrefs);
   UiBindResult answer(UiBindResult r) {
     if (!r.refused) o.onBindings(b);
     return r;
@@ -394,13 +396,16 @@ List<UiSetting> bindingRows(GameMenuState m) {
         'key:${a.id}',
         a.label,
         slots: b.keys[a.id]!,
-        onBind: (slot, input) => answer(b.bindKey(a.id, slot, input)),
+        onBind: (slot, input) =>
+            answer(b.bindKey(a.id, slot, input, developerShown: developer)),
         defaults: own.keys[a.id],
         onReset: () {
           final to = own.keys[a.id]!;
           UiBindResult? last;
           for (var i = 0; i < to.length; i++) {
-            if (b.keys[a.id]![i] != to[i]) last = b.bindKey(a.id, i, to[i]);
+            if (b.keys[a.id]![i] != to[i]) {
+              last = b.bindKey(a.id, i, to[i], developerShown: developer);
+            }
           }
           return reset(a.label, to, last);
         },
@@ -429,6 +434,21 @@ List<UiSetting> bindingRows(GameMenuState m) {
       ),
     );
   }
+  final tools = <UiSettingBinding>[];
+  for (final a in developer ? developerActions : const <GameAction>[]) {
+    tools.add(
+      UiSettingBinding(
+        'dev:${a.id}',
+        a.label,
+        slots: b.developer[a.id]!,
+        onBind: (slot, input) => answer(b.bindKey(a.id, slot, input)),
+        defaults: [a.game, null],
+        onReset: () => reset(a.label, [a.game, null], b.resetDeveloper(a.id)),
+        description: '${a.description}\nDefault: ${uiInputLabel(a.game)}.',
+        example: (_) => overview(tools, 'dev:${a.id}'),
+      ),
+    );
+  }
   return [
     UiSettingButton(
       'resetBindings',
@@ -437,12 +457,24 @@ List<UiSetting> bindingRows(GameMenuState m) {
       onPressed: () => o.onBindings(InputBindings.defaults()),
       description:
           'Gives every action the game\'s own keys, mouse buttons and pad '
-          'buttons again.',
+          'buttons again, and every developer tool its own key.',
       example: (_) => overview(keys, ''),
     ),
     const UiSettingHeading('keysHeading', 'Keyboard and Mouse'),
     ...keys,
     const UiSettingHeading('padHeading', 'Controller'),
     ...pads,
+    if (developer) ...[
+      const UiSettingHeading('developerHeading', 'Developer'),
+      ...tools,
+      const UiSettingInfo(
+        'speedKeys',
+        'Speed',
+        value: '1 to 8',
+        description:
+            'The digit keys set the game\'s speed from 1× to 8× while the F1 '
+            'panel is open. These keys cannot be changed.',
+      ),
+    ],
   ];
 }

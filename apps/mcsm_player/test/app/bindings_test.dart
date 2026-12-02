@@ -63,12 +63,48 @@ void main() {
     // A cleared slot: the key does nothing.
     b.bindKey('pause', 0, null);
     expect(b.gameInput(_k(LogicalKeyboardKey.space)), isNull);
-    // The player's keys and a pad's buttons are refused.
-    expect(b.bindKey('menu', 1, _k(LogicalKeyboardKey.f1)).refused, isTrue);
+    // A pad's buttons are refused.
     expect(b.bindKey('menu', 1, const UiInput.pad(0)).refused, isTrue);
     // Kept and read back.
     final again = InputBindings.fromJson(b.toJson());
     expect(again.keys, b.keys);
+  });
+
+  test('a developer key swaps with a game action as the game\'s keys do, '
+      'and gives itself up while the developer group is hidden', () {
+    final b = InputBindings.defaults();
+    // F1 for the Pause Menu's second slot: the panel takes its empty slot.
+    final r = b.bindKey('menu', 1, _k(LogicalKeyboardKey.f1));
+    expect(r.moved, 'panel');
+    expect(b.developer['panel'], [null, null]);
+    expect(b.developerAction(LogicalKeyboardKey.f1.keyId), isNull);
+    expect(
+      b.gameInput(_k(LogicalKeyboardKey.f1)),
+      _k(LogicalKeyboardKey.escape),
+    );
+    // T for the review: Show Selectables takes F7.
+    b.bindKey('review', 0, _k(LogicalKeyboardKey.keyT));
+    expect(b.developerAction(LogicalKeyboardKey.keyT.keyId), 'review');
+    expect(b.keys['selectables']!.first, _k(LogicalKeyboardKey.f7));
+    // The developer tools take no mouse button.
+    expect(
+      b.bindKey('dump', 1, const UiInput.mouse(kPrimaryButton)).refused,
+      isTrue,
+    );
+    // Hidden, the dump's F12 goes to the Pause Menu and the dump keeps none.
+    final hidden = b.bindKey(
+      'menu',
+      0,
+      _k(LogicalKeyboardKey.f12),
+      developerShown: false,
+    );
+    expect(hidden.moved, isNull);
+    expect(b.developer['dump'], [null, null]);
+    // Its default again.
+    b.resetDeveloper('panel');
+    expect(b.developerAction(LogicalKeyboardKey.f1.keyId), 'panel');
+    final again = InputBindings.fromJson(b.toJson());
+    expect(again.developer, b.developer);
   });
 
   test('a pad binding swaps two buttons and drives the game\'s pad', () {

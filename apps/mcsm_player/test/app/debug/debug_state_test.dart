@@ -121,21 +121,13 @@ void main() {
     },
   );
 
-  test('player keys while the game has the keyboard: P pauses, [ steps, '
-      '1–8 set the speed to n× (no S1 input map binds them)', () {
-    expect(playerKeyOf(LogicalKeyboardKey.keyP), const PlayerKey.pause());
-    expect(playerKeyOf(LogicalKeyboardKey.bracketLeft), const PlayerKey.step());
-    expect(const PlayerKey.step(), isNot(const PlayerKey.pause()));
-    expect(playerKeyOf(LogicalKeyboardKey.digit1), const PlayerKey.speed(1));
-    expect(playerKeyOf(LogicalKeyboardKey.digit8), const PlayerKey.speed(8));
-    expect(playerKeyOf(LogicalKeyboardKey.digit9), isNull);
-    expect(playerKeyOf(LogicalKeyboardKey.digit0), isNull);
-    expect(playerKeyOf(LogicalKeyboardKey.keyW), isNull);
-    // With the panel closed, digits are the game's (no speed change).
-    expect(playerKeyOf(LogicalKeyboardKey.digit3, panelOpen: false), isNull);
-    expect(
-      playerKeyOf(LogicalKeyboardKey.keyP, panelOpen: false),
-      const PlayerKey.pause(),
-    );
+  test('the digits 1 to 8 set the speed to n× while the panel is open', () {
+    expect(speedKeyOf(LogicalKeyboardKey.digit1), 1);
+    expect(speedKeyOf(LogicalKeyboardKey.digit8), 8);
+    expect(speedKeyOf(LogicalKeyboardKey.digit9), isNull);
+    expect(speedKeyOf(LogicalKeyboardKey.digit0), isNull);
+    expect(speedKeyOf(LogicalKeyboardKey.keyW), isNull);
+    // With the panel closed, digits are the game's.
+    expect(speedKeyOf(LogicalKeyboardKey.digit3, panelOpen: false), isNull);
   });
 }

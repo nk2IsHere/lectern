@@ -61,7 +61,13 @@ class DebugPanel extends StatefulWidget {
     this.onLoadDebug,
     this.onContinue,
     this.onLauncher,
+    this.keys =
+        'P hold · [ step · 1–8 speed n× · F12 dump · F6 record frames · '
+        'F1 panel',
   });
+
+  /// The line of the developer keys as the player bound them.
+  final String keys;
 
   /// Back to the launcher (new game, saves, the game's debug menu).
   final VoidCallback? onLauncher;
@@ -377,11 +383,7 @@ class _DebugPanelState extends State<DebugPanel> {
         'Controls',
         open: panel.open,
         children: [
-          Text(
-            'P pause · [ step · 1–8 speed n× · F12 dump · F6 record '
-            'frames · F1 panel',
-            style: small,
-          ),
+          Text(widget.keys, style: small),
           const SizedBox(height: 4),
           Wrap(
             spacing: 6,
