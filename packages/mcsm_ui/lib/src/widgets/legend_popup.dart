@@ -21,21 +21,53 @@ class UiLegendEntry {
 }
 
 /// A legend button, 0.56 units high, its text 0.15 units in
-/// (`ui_legendButton.prop`'s extents and text offset).
+/// (`ui_legendButton.prop`'s extents and text offset). The keys and a pad
+/// reach a button with a [focusNode]. A press while it has the focus
+/// presses it.
 class UiLegendButton extends StatefulWidget {
-  const UiLegendButton(this.entry, {super.key});
+  const UiLegendButton(this.entry, {super.key, this.focusNode});
 
   final UiLegendEntry entry;
+  final FocusNode? focusNode;
 
   @override
   State<UiLegendButton> createState() => _UiLegendButtonState();
 }
 
 class _UiLegendButtonState extends State<UiLegendButton> {
-  bool _over = false;
+  bool _over = false, _focused = false;
+
+  void _press() {
+    UiTheme.of(context).sounds.play(UiSound.back);
+    widget.entry.onPressed!();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final node = widget.focusNode;
+    final button = _button(context, lit: _over || _focused);
+    if (node == null || widget.entry.onPressed == null) return button;
+    return Actions(
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            _press();
+            return null;
+          },
+        ),
+      },
+      child: Focus(
+        focusNode: node,
+        onFocusChange: (f) {
+          if (f) UiTheme.of(context).sounds.play(UiSound.select);
+          setState(() => _focused = f);
+        },
+        child: button,
+      ),
+    );
+  }
+
+  Widget _button(BuildContext context, {required bool lit}) {
     final px = UiScale.of(context);
     final e = widget.entry;
     final h = 0.56 * uiUnit;
@@ -45,12 +77,7 @@ class _UiLegendButtonState extends State<UiLegendButton> {
       onEnter: (_) => setState(() => _over = true),
       onExit: (_) => setState(() => _over = false),
       child: GestureDetector(
-        onTap: e.onPressed == null
-            ? null
-            : () {
-                UiTheme.of(context).sounds.play(UiSound.back);
-                e.onPressed!();
-              },
+        onTap: e.onPressed == null ? null : _press,
         child: SizedBox(
           height: h * px,
           child: Stack(
@@ -63,7 +90,7 @@ class _UiLegendButtonState extends State<UiLegendButton> {
                 right: -UiSkin.legendFrame * px,
                 top: -UiSkin.legendFrame * px,
                 bottom: -UiSkin.legendFrame * px,
-                child: UiSliceBox(UiSkin.legendButton, state: _over ? 1 : 0),
+                child: UiSliceBox(UiSkin.legendButton, state: lit ? 1 : 0),
               ),
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: pad * px),
@@ -77,7 +104,7 @@ class _UiLegendButtonState extends State<UiLegendButton> {
                     UiText(
                       e.label,
                       style: UiStyles.legend.copyWith(
-                        color: _over
+                        color: lit
                             ? const Color(0xFFFFFFFF)
                             : const Color.fromRGBO(255, 255, 255, 0.9),
                       ),
@@ -97,9 +124,13 @@ class _UiLegendButtonState extends State<UiLegendButton> {
 
 /// A row of legend buttons, 0.1 units apart.
 class UiLegend extends StatelessWidget {
-  const UiLegend(this.entries, {super.key});
+  const UiLegend(this.entries, {super.key, this.focused, this.focusNode});
 
   final List<UiLegendEntry> entries;
+
+  /// The entry that the keys and a pad reach, with [focusNode].
+  final UiLegendEntry? focused;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +140,10 @@ class UiLegend extends StatelessWidget {
       children: [
         for (final (i, e) in entries.indexed) ...[
           if (i > 0) SizedBox(width: gap),
-          UiLegendButton(e),
+          UiLegendButton(
+            e,
+            focusNode: identical(e, focused) ? focusNode : null,
+          ),
         ],
       ],
     );

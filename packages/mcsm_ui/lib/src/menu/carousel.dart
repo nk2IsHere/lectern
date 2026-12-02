@@ -11,6 +11,7 @@ import '../settings/settings_bars.dart' show UiBackBar;
 import '../theme/ui_focus.dart';
 import '../theme/ui_scroll.dart';
 import '../theme/ui_skin.dart';
+import '../theme/ui_sounds.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 import '../widgets/legend_popup.dart';
@@ -211,6 +212,9 @@ class UiCarouselState extends State<UiCarousel> {
   final _action = FocusNode();
   final _cards = <FocusNode>[];
 
+  /// The selected card's first legend button, such as More Options.
+  final _more = FocusNode();
+
   @override
   void initState() {
     super.initState();
@@ -234,6 +238,7 @@ class UiCarouselState extends State<UiCarousel> {
   @override
   void dispose() {
     _action.dispose();
+    _more.dispose();
     for (final n in _cards) {
       n.dispose();
     }
@@ -285,6 +290,11 @@ class UiCarouselState extends State<UiCarousel> {
     if (!_action.hasFocus) _card(n).requestFocus();
   }
 
+  /// The selected card's first legend entry that does something.
+  UiLegendEntry? get _cardMore => widget.page.cards[index].legend
+      .where((e) => e.onPressed != null)
+      .firstOrNull;
+
   /// The action button of the selected card, as a card's press or up from
   /// the cards selects it.
   void focusAction() {
@@ -305,13 +315,28 @@ class UiCarouselState extends State<UiCarousel> {
             onInvoke: (i) {
               switch (i.direction) {
                 case TraversalDirection.up:
-                  focusAction();
+                  _more.hasFocus ? _card(index).requestFocus() : focusAction();
                 case TraversalDirection.down:
-                  _card(index).requestFocus();
+                  _card(index).hasFocus && _cardMore != null
+                      ? _more.requestFocus()
+                      : _card(index).requestFocus();
                 case TraversalDirection.left:
                   select(index - 1);
                 case TraversalDirection.right:
                   select(index + 1);
+              }
+              return null;
+            },
+          ),
+          // A pad's top button opens the selected card's first legend
+          // entry, as S2's episode select gives More Options that button
+          // [SRC Menu_Episodes.lua Menu_Episodes_UpdateLegend].
+          UiRowActionIntent: CallbackAction<UiRowActionIntent>(
+            onInvoke: (i) {
+              if (i.index != 0) return null;
+              if (_cardMore?.onPressed case final press?) {
+                UiTheme.of(context).sounds.play(UiSound.back);
+                press();
               }
               return null;
             },
@@ -421,10 +446,14 @@ class UiCarouselState extends State<UiCarousel> {
             UiAt(
               left: UiCarouselLayout.left,
               top: UiCarouselLayout.legendTop + _dy,
-              child: UiLegend([
-                for (final e in [...page.legend, ...card.legend])
-                  if (!UiBackBar.isBack(e)) e,
-              ]),
+              child: UiLegend(
+                [
+                  for (final e in [...page.legend, ...card.legend])
+                    if (!UiBackBar.isBack(e)) e,
+                ],
+                focused: _cardMore,
+                focusNode: _more,
+              ),
             ),
           ],
         ),

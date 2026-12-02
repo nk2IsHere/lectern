@@ -210,7 +210,9 @@ class UiPadNavigator {
   void _invoke(Intent intent) {
     final ctx = primaryFocus?.context;
     if (ctx == null) return;
-    if (intent is DirectionalFocusIntent) {
+    // A screen's own action for a direction comes first, as for the keys.
+    if (intent is DirectionalFocusIntent &&
+        Actions.maybeFind<DirectionalFocusIntent>(ctx) == null) {
       primaryFocus!.focusInDirection(intent.direction);
       return;
     }
