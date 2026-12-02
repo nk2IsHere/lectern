@@ -107,7 +107,9 @@ on packed fixtures.
    names banks and voices by `sliceDiskPath`, the path a file has in its overlay's folder; `diskGameFile` reads by
    such a path in either form. `mcsm_audio_out`'s `mapSliceAudio` maps a packed overlay's stored audio entries to
    their paths before the engine, the samples or the sim's prefetch read them.
-6. The player and `tools/mcsm`'s readers (cook, verify, catalog, the game folder tools).
+6. Done for the player, the UI mod, D1's check and the record cooks (agents, symbols, branches, schedule; the
+   treehouse's come out byte-identical). Next: the scene and program cooks (`cook_scene.dart`, the cook command's
+   own joins) with A5, and the game folder tools (remake, balance, copy, check) with A6.
 
 A path that bypasses the lookup is found by running on a packed copy whose overlay folders hold only `metadata.yml`
 and the archive: such a read fails. The check of each commit is the package's tests and the D1 seed fingerprint
@@ -117,6 +119,10 @@ the route fingerprints unchanged on the folder form, then the same on a packed c
 The alloc lint stays: a read of a file is cold work (`// alloc-cold:`), as the reads it replaces are.
 
 ## A4, pack, unpack and mark
+
+Done: `game_pack.dart` and `game_pack_command.dart`; the order of first need is `needOrder`, and an episode's
+scenes take its schedule's scene order. On a copy of the treehouse with the part of `s1` that it reads (21,224 files,
+1.43 GB, packed to 581 MB in 18 s), `pack --check` and D1's seed fingerprint equal to the folder's.
 
 `tools/mcsm`'s `game pack <overlay>… [--check] [--level=<n>]`, `game unpack <overlay>… [<path>…]` and
 `game mark <episode>… --at=<commit> --step=<text>`, in a new `game_pack.dart` beside the other game commands.
