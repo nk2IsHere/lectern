@@ -1,0 +1,425 @@
+# The player made production grade
+
+## Goal
+
+The last items of the goal "Production grade" in [goals](../../memory/goals.md) belong together. A player of the
+game downloads one release for macOS, Windows or Linux, points it at their own installs of Season One and Season Two
+and gets a game, with a first-run setup that is easy to follow. Later releases update the player and bring the
+existing game folder forward without slicing it all again. This design covers the player's name and description,
+the setup inside the player, the release bundles, the updater and the migrations of the game folder. The plan is in
+[the production plan](2026-12-03-production-plan.md).
+
+Decided before this design (decisions.md): the main menu is the in-app launcher with the saves and the settings, in
+S2's look; one game folder `converted/game/<overlay>/` holds the seasons and episodes as overlays with their
+`metadata.yml`, packed into `<overlay>.zip` and `cooked.zip` by default with loose files over them; mods come in two
+tiers; `prismarine build` makes the player; only the owner names and publishes engine releases. Player releases are
+published by the owner too: the repository holds the packaging and the scripts that build the bundles and the owner
+publishes them with the private tools.
+
+The parts that need no product decision, the format version of an overlay and the migration registry with its
+runner, are built with this design ("Migrations", below). The rest waits for the owner's answers to the decisions at
+the end and for the approval of the setup's mockups.
+
+## The player today
+
+- The app is `apps/mcsm_player`, built by `prismarine build` or `prismarine run`. Its macOS product name is
+  `mcsm_player`, its bundle id `dev.mcsm.mcsmPlayer`, its pubspec version 0.1.0. The macOS release app is 44 MB:
+  the engine framework 23 MB, the AOT snapshot 15 MB, the native libraries 6 MB.
+- The game folder is made by `mcsm game update`, the player's `game` asset step, from installs in `s1/` and `s2/`
+  beside the repository or in `$MCSM_INSTALLS`. It runs from a checkout: the tool is compiled to a kernel file and
+  run by the SDK's `dart`. The S2 shader stage needs the patched engine's `impellerc` and Metal libraries need
+  Apple's Metal compiler. The script views need a JDK for unluac and the symbol cook draws names from those views.
+- Making the whole game took 8.5 hours on the workstation's Ryzen 7 5800X in a container (the player-as-app spec,
+  D4), most of it S2's shader bundles. S1 alone took 80 minutes there. The game folder holds 17.1 GB for S1 and
+  45.6 GB for S2 as files, about 25 GB packed.
+- The data folder is `$MCSM_DATA`, else `data/` of the repository. A release has no repository.
+- An overlay's `metadata.yml` records its provenance: the steps that made it, each with the commit of its code.
+  `mcsm game update --check` calls an episode stale when a commit since its last step touched the slicer's sources
+  (`game_remake.dart`'s list). Commits that change no output make every episode stale: the live `ep101` carries 15
+  steps that only say "current at <commit> without a remake" (pipeline.md, open items). A release has no git history
+  to compare against.
+
+## Name, title and description
+
+The window title, the macOS product name, the Windows file description, the Linux application id and the About page
+take one name. The repository, its packages, its commands and its variables stay `mcsm`. The app's own title holds
+no trademark beyond the factual reference to the original game in its description. The icon stays the prismarine
+warrior's head of decisions.md, a work of ours.
+
+| Name | Reasons | Risks |
+|---|---|---|
+| Retold | Says what the project is: the same story again, on a new engine. Short, easy to say in any language. | A common word: other products use it. Needs a search of the US and EU trademark registers before use. |
+| Lectern | The stand that holds a book while one reads it: a player of stories. A plain English noun. | Also a block of Minecraft, which may read as a claim of affiliation. |
+| Prismarine Stories | Ties the app to its engine and to its icon, the prismarine warrior. | Blurs the app with the toolkit. Prismarine is also a block of Minecraft and the name of an unrelated open source project (PrismarineJS). |
+| mcsm | Keeps the name that the repository, the commands and the docs use. No rename anywhere. | Reads as an abbreviation of the trademarked title. Lower case is unusual for an app's title. |
+
+The recommendation is Retold, after the register search. The description, the same in every place that shows one:
+
+> Retold plays Minecraft: Story Mode Season One and Season Two from your own copies of the games, on a new engine
+> for macOS, Windows and Linux. It contains no game data: the setup converts the files of your installs on your
+> computer. Retold is a fan project. It is not affiliated with or endorsed by Mojang Studios, Microsoft or the
+> makers of the original game.
+
+The short form, for a store listing or a window's tooltip: "Plays Minecraft: Story Mode from your own installs, on a
+new engine."
+
+The bundle id has the reverse-DNS form of a domain that the project controls. `dev.mcsm.mcsmPlayer` stays until the
+owner chooses one. A change of the bundle id moves the macOS preferences and the Linux application id: the player
+reads the old places once and copies them.
+
+## The setup
+
+### Part of the player
+
+The setup is part of the player, not a separate app. The main menu is the launcher, the saves and the settings. The
+setup is one more page of it:
+
+- A first start without a game folder opens the setup in place of the main page.
+- The main menu's Settings gets a tab Game with the same rows afterwards: the installs, the game folder, a check of
+  the folder, a season added later, the female Jesse overlays and the updates.
+- The heavy work runs in a child process, the release's `mcsm` tool, as it runs today from `prismarine run`. A crash
+  of the slicer or a memory cap ends that process and not the player. The player reads its `progress:` lines and its
+  log. A separate app would add a second window, a second build and a second update for the same rows.
+
+The setup's screens use the settings screen of `mcsm_ui` (`UiSettingsScreen`): the breadcrumb Game Setup, a tab per
+step, rows on the left, the panel on the right with the focused row's description and example and the hint line at
+the bottom. Keys, mouse and pads work as on every other page of the menu.
+
+### The look before a game exists
+
+The UI kit reads S2's fonts, textures and sounds from the game folder, which a first start lacks. Once the S2 install
+is found, the setup reads those few files straight from the install: the fonts, the menu skin's textures and the menu
+sounds, the same list as `UiAssets.load` takes, through the telltale reader into a small folder `setup/ui/` of the
+data folder (a few MB, a few seconds). With only S1 installed, the setup takes S1's font (Mojang Bitmap) and the UI
+mod's own textures (`mods/ui/s2`, our works). Before any install is found, the first screen shows the icon and the
+layout in the system's font. The mockups show the setup in S2's look.
+
+### Flow
+
+The setup has four tabs. A tab that needs the one before it is marked and opens once that one is done.
+
+1. **Games.** One row per season. The setup searches the places of the stores at its start (below) and shows each
+   season's install with its store, its path and the result of its checks. Each row has Choose Folder (the system's
+   folder picker) and, where several installs are found, a list to pick from. A season without an install shows
+   "Not found" and stays optional: one season is enough to play.
+2. **Game folder.** The place of the game folder (default: the data folder), with the free space of its disk and the
+   space needed, during the making and after. Rows: the folder, its form (Packed; Files only with Enable Developer
+   Options), the seasons to make (both by default), female Jesse (off by default, the space and time it adds) and
+   the number of slicer jobs (by default from the computer's cores and free memory).
+3. **Making.** One row per episode with its state: waiting, slicing, cooking the records, cooking the programs,
+   packing, done or failed. The focused row's panel shows its step, the step's own progress and the last line of its
+   log. A bar at the top shows the whole making, the time spent and the estimated time left. Buttons: Pause (ends the
+   tool after the step in work), Stop and Show Log. The menu's main page opens with Continue and Episodes once a
+   season is whole, while the other season goes on being made.
+4. **Ready.** The checks of the made folder (below) and one row per season with its episodes and its size, then Play.
+
+### Finding the installs
+
+The slicer reads the Windows build of each game: the archives in `Archives/` and the exe, whose symbol table, Lua
+registration table and Enlighten bases the slicer takes (`exeBytes` of `slice_job.dart`). The setup looks for a
+folder that holds `GameApp.exe` (S1) or `Minecraft2.exe` (S2) beside `Archives/`:
+
+- Steam: every library folder that `steamapps/libraryfolders.vdf` lists, under `steamapps/common/`. The Steam folder
+  is `C:\Program Files (x86)\Steam` or the registry's `SteamPath` on Windows, `~/.steam/steam` and
+  `~/.local/share/Steam` on Linux (Proton's Windows builds), `~/Library/Application Support/Steam` on macOS.
+- GOG: the registry's `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games` on Windows, the default `C:\GOG Games` and
+  `C:\Program Files (x86)\GOG Galaxy\Games`; on Linux the default prefixes of Heroic and Lutris.
+- Wine and CrossOver: `drive_c` of the default Wine prefix and of each CrossOver bottle on macOS and Linux, searched
+  with the Steam and GOG paths inside them.
+- The folders `s1/` and `s2/` beside a checkout and `$MCSM_INSTALLS`, as today.
+- Any folder the player chooses.
+
+Each candidate is checked in this order and the first check that fails gives the row its message:
+
+| Check | Message on failure |
+|---|---|
+| The folder holds the exe of a season | "This folder holds no Minecraft: Story Mode game. Choose the folder with GameApp.exe (Season One) or Minecraft2.exe (Season Two)." |
+| The exe is the Windows build (a PE file) | "This is the Mac version of the game. The setup needs the files of the Windows version: install it through Steam's or GOG's Windows download." |
+| `Archives/` holds the archives the season's boot names | "The game's archives are incomplete: <n> of <m> are missing, such as <name>. Let your store verify the game's files." |
+| The exe's SHA-256 is one of the builds the slicer is traced on | "This build of the game is unknown. The setup checked it and found what it needs" (a warning, below) |
+| The slicer's exe probes find the registration table, the symbol table and the Enlighten bases | "This build of the game differs from the ones the port supports: <probe> was not found. The port cannot use it." |
+| Each archive opens and its index decrypts (`mcsm verify`, the indexes only) | "<archive> is damaged. Let your store verify the game's files." |
+
+The builds the slicer is traced on are a table in `GameProfile`: a season, a store, the exe's SHA-256 and the
+traced version, from the installs we have. A build outside the table that passes the probes is used with the
+warning. A store whose build differs from ours joins the table once an episode made from it plays through its
+corpus route.
+
+### Space
+
+Before the making starts, the Game folder tab compares the free space of the folder's disk with the peak need: the
+packed result of each season chosen, the staging of the largest episode in work, the shard cache and 2 GB to spare.
+The numbers come from a table of measured sizes per season and form, updated by the release script from the last
+made folder. The making checks the space again before each episode. Below the need, it pauses with "The disk of
+<folder> has <n> GB free. The next episode needs <m> GB. Free some space, then Continue." Staging goes on the game
+folder's disk. A rename then puts a made episode in place.
+
+### Resume after a crash
+
+The making is a list of episode steps, each one put in place whole or not at all, as `mcsm game update` does today.
+The setup writes its choices and the list to `setup.json` in the data folder. A start that finds `setup.json`
+unfinished opens the Making tab with Resume. The episode that was in work starts again from its slice. A staged
+slice whose cook finished is kept and taken without slicing it again: the stage writes `made.ok` beside it after its
+last cook.
+
+### Checks of the made folder
+
+The Ready tab runs the fast checks: each episode's overlay reads through the lookup (its manifest, its asset list,
+its cooked records), each cooked scene has the current cook version, the format of every overlay is the player's,
+and a headless open of each season's first scene runs a few seconds of the sim with no error. `mcsm game check`,
+which reads every file, is a row with its own button: it takes minutes.
+
+### Errors in plain words
+
+Each failure gets its own message, given where the code knows the cause, with the step and the fix ([writing
+rules](../../memory/writing.md) "Error messages and log lines"). Examples:
+
+- "Slicing Episode 3 stopped: the disk is full. Free <n> GB on <disk>, then Continue."
+- "Slicing Episode 3 stopped: the tool ran out of memory. Close other programs or lower Slicer Jobs to 2, then
+  Continue."
+- "Cooking the programs of Episode 201 failed: impellerc could not start (<reason>). Reinstall the player."
+- "The S2 install moved. Choose its folder again on the Games tab."
+
+A failure the code does not know shows the tool's last lines and Show Log, which opens the log in the system's
+viewer. Logs go to `logs/setup-<date>.log` of the data folder.
+
+## Releases
+
+### Contents
+
+A release is one bundle per target with the player, its engine and the tools the setup runs. It holds no game data.
+
+| Part | Source | Size |
+|---|---|---|
+| The player and its engine | `prismarine build <os> --release` on the release of `prismarine.yaml` | 44 MB on macOS arm64 |
+| The `mcsm` tool | `dart build cli` of `tools/mcsm`, with its native assets (the archive library) | about 30 MB, to be measured |
+| impellerc | the engine release's host build | 12 MB |
+| A Java runtime for unluac | `jlink` of an OpenJDK with `java.base` only, beside `unluac.jar` built from its pinned source | about 45 MB, to be measured |
+| The build-time mods | compiled into the player | – |
+| Licences | the player's licence page, the engine's and each package's | – |
+
+The macOS bundle is universal (`prismarine build macos --universal`), which doubles the native parts: about 200 MB
+unpacked, 80 MB compressed. Windows and Linux are x64, about 140 MB unpacked each. Linux arm64 and Windows arm64
+follow when a tester has the hardware.
+
+- **macOS:** `Retold.app` with the tools in `Contents/Helpers/`, in a `.dmg`. Without a Developer ID, the app has an
+  ad hoc signature and macOS refuses it on first open until the player allows it in System Settings, Privacy &
+  Security. Notarization needs the Apple Developer Program (a decision below).
+- **Windows:** a zip of the folder with `Retold.exe`, the engine's DLLs, `data/` and `tools/`. Unpacked anywhere; no
+  installer and no administrator rights. Without a code signing certificate, SmartScreen warns on first start.
+- **Linux:** an AppImage with the static runtime (no libfuse2 needed) and a tarball of the same folder. Built in the
+  container of `tool/linux/Dockerfile` on the oldest Ubuntu LTS the engine builds on, for the widest glibc.
+
+The data folder of a release is `~/Library/Application Support/Retold/` on macOS, `%LOCALAPPDATA%\Retold\` on
+Windows and `$XDG_DATA_HOME/retold/` (by default `~/.local/share/retold/`) on Linux. `$MCSM_DATA` still wins and a
+checkout's `data/` still serves a developer's run. The game folder may be elsewhere: `settings.json` of the data
+folder records its path.
+
+Apple's Metal compiler is part of Xcode, which most players lack. Without it the setup writes S2's Metal bundles as
+source, as Linux does today and the engine compiles each program at its first use. The plan measures that first use
+on Ep201. A cost that shows in play makes the setup offer Apple's Metal toolchain download (`xcodebuild
+-downloadComponent MetalToolchain`) on the Game folder tab.
+
+### Building and the version
+
+A release is built by a private script per machine: `prismarine build` for the target, the tools built and copied
+into the bundle, the bundle packed and its SHA-256 written. The generic part, a bundle of an app with extra files that
+`prismarine.yaml` lists under a key `bundle:`, is a candidate for a `prismarine package` command (decided case by case
+for that command, decisions.md). Each release is built from a commit of `main` that passed the gate, with the engine
+release of its `prismarine.yaml`. CI is paused: the Mac builds macOS, the workstation's container builds Linux and
+the Windows build VM builds Windows. The owner publishes.
+
+The player's version has the form `MAJOR.MINOR.PATCH` (0.x until the owner calls a release 1.0). MINOR grows with a
+release that changes the game folder's format or adds a feature, PATCH with a fix that does not. The version is the
+pubspec's `version:`, shown on the About page with the engine release and the game folder's format. The format of
+the game folder is a separate whole number ("Migrations", below).
+
+## The updater
+
+### Source of truth
+
+Each release has an asset `release.json`, signed:
+
+```json
+{
+  "version": "0.4.0",
+  "date": "2027-01-10",
+  "engine": "engine-<revision>-prismarine5",
+  "gameFormat": 7,
+  "migrations": [{"from": 6, "to": 7, "kind": "recook", "cook": ["schedule"], "why": "..."}],
+  "remakeBelow": 2,
+  "notes": "...",
+  "assets": {
+    "macos-universal": {"file": "Retold-0.4.0-macos.dmg", "size": 83000000, "sha256": "..."},
+    "windows-x64": {"file": "Retold-0.4.0-windows-x64.zip", "size": 61000000, "sha256": "..."},
+    "linux-x64": {"file": "Retold-0.4.0-linux-x64.AppImage", "size": 64000000, "sha256": "..."}
+  },
+  "signature": "<Ed25519 over the canonical JSON without this key>"
+}
+```
+
+`migrations` and `remakeBelow` come from the registry of that release's code (`mcsm game migrations --json`) and the
+player shows them before the download: "Updating changes your game folder: 13 episodes' records cooked again". The
+release script signs the file with the owner's Ed25519 key, kept in the private repository. The player holds the
+public key and refuses a file whose signature fails.
+
+### Checks
+
+The player asks for `releases/latest/download/release.json` of the releases' repository over HTTPS, once when the
+main menu opens and at most once a day. The request carries no data of the player beyond the standard headers. No
+network, a timeout or a refusal ends the check without a message. Settings, Game, Check for Updates turns the check
+off (on by default, a decision below). A newer version shows one line on the main page under the list ("Version 0.4.0
+is available") and a row on the Game tab with Download.
+
+### Applying an update
+
+1. The player downloads the bundle into `updates/<version>/` of the data folder, with progress on the Game tab and
+   checks its size and SHA-256 against the signed `release.json`.
+2. Restart to Update starts the new bundle's own `mcsm self-update --into=<installed bundle>
+   --keep=<data>/versions/<old version> --relaunch --wait=<pid>` and quits. The helper waits for the player's
+   process to end, moves the installed bundle to `versions/` (one version kept), moves the new one in its place and
+   starts it. On Windows a running exe cannot be replaced, which the wait covers; on Linux the AppImage is one file
+   replaced by a rename.
+3. The new player finds the game folder below its format and opens the Game tab's Update Game Folder, which runs
+   `mcsm game update` with its migrations and shows their progress as the Making tab does. Play waits for it.
+
+Files that our own code downloads carry no quarantine attribute on macOS, which the plan checks: an updated app then
+opens without the first-start refusal.
+
+### Rollback
+
+Settings, Game, Go Back to <version> restores the bundle from `versions/`. The game folder does not go back: a
+migration is forward only and the old overlays are deleted once the new ones are in place. An older player that
+finds a folder of a newer format reads it when every migration in between keeps old readers working (`compatible`,
+below) and otherwise offers to make the folder again from the installs.
+
+### Offline
+
+The player and the setup need no network. An update can come from a bundle downloaded elsewhere: the Game tab's
+Update from File takes the bundle and its `release.json` and checks both as a download.
+
+## Migrations
+
+### The format version
+
+Each overlay's `metadata.yml` records the format of its files as a whole number:
+
+```yaml
+# The format of its files: the game folder's format version of the tools that made it (written by the tools).
+format: 1
+```
+
+`gameFormat` (in `mcsm_paths`) is the format that the current slicer and cook write. A tool that makes an overlay
+whole writes it: the slicer puts `format` into the slice's manifest and `mcsm game build`, `take`, `remake` and
+`update` carry it from the slice into the overlay's `metadata.yml` (the game folder's manifests leave the key out). A
+refresh of a copy (`game copy`, a tool, `game take`) keeps the episode's format, as the copy's manifest has none. A
+season takes the lowest format of its episodes. Only the migration runner moves an existing overlay's format forward.
+
+An overlay without `format:` reads as format 0. The provenance commit would be the other choice and it is the worse
+one: a release has no git history to place a commit in, a commit says nothing about output (the 15 "current without a
+remake" steps of `ep101`) and a branch's commit is in no history at all. Format 1 is the format of the folder that
+the code of this design writes and the migration 0 to 1 is a mark: every live folder is current against `main`, as
+`game update --check` confirms by its commit rule and an episode that the rule finds stale is still remade by the
+same update.
+
+The commit rule stays for developers in a checkout. A release runs the migrations only. The plan's step M4 turns the
+commit rule into a reminder in `--check` ("the slicer changed since <commit> and the format did not; register a
+migration if its output changed"), which ends the marks after every pin bump.
+
+### The registry
+
+The registry is a list in `tools/mcsm/lib/src/game/game_migrations.dart`. Each migration has its `from` and `to`
+formats (`to` is `from + 1`), its kind, the seasons it touches and a sentence that says what changed:
+
+| Kind | Work | In place or beside |
+|---|---|---|
+| mark | Nothing. The files are already right. | In place: `metadata.yml` only |
+| recook | Named cook steps again: `agents`, `symbols`, `branches`, `schedule` (records), `programs` (the programs, the scenes' pools and arrays) | In place: the cook writes loose files and folds them into `cooked.zip` |
+| refresh | Named parts sliced again (`mcsm slice … --only=<part>`: `textures`, `shaders`, `preload`) and put over a copy of the episode, then the copy taken | Beside: `game copy`, the parts, `game take` |
+| remake | The episode sliced and cooked whole, then put in place | Beside: staging, then the swap of `game take` |
+
+A test checks that the list is one chain from 0 to `gameFormat` with no gap. A second test pins prismarine's
+`cookVersion` (`prismarine_frame`) to the value the registry records for the current format: a pin bump that changes
+the cook's format fails it until a recook migration is registered.
+
+### The plan of an overlay
+
+The runner reads an overlay's format and takes every migration from it to `gameFormat` that touches its season.
+Each kind runs the current tools. The steps then fold into one:
+
+- A remake anywhere in the chain makes the overlay current by itself: the plan is that remake alone.
+- Otherwise the refreshes' parts are sliced once, in the order of their first migration, then the recooks' steps run
+  once in the order of `makeSlice` (records, programs, schedule). Marks add nothing.
+- A format below `remakeBelow` (the oldest format the registry still migrates) is a remake. A format above
+  `gameFormat` stops the update: "ep201 was made by a newer version of the player (format 9, this one writes 7)."
+
+### Running
+
+`mcsm game update` runs the migrations before its other work. For each overlay with a plan, episodes before their
+season:
+
+1. It writes `migrating: <gameFormat>` into the overlay's `metadata.yml`. The player refuses an overlay with that
+   key ("The update of ep201 did not finish. Open Settings, Game, Update Game Folder.").
+2. It runs the plan. A held remake (`hold:`) is skipped as remakes are today.
+3. It writes `format: <gameFormat>`, removes `migrating:` and adds a provenance step: "migrated from format 3 to 7:
+   recook (agents, schedule) (mcsm game update at <commit>)". The step has no `at:`: the commit rule of a checkout
+   reads `at:` as the commit whose slicer made the episode's files, which a migration short of a remake does not
+   change.
+
+A season whose episodes took a refresh or a remake is balanced (`mcsm game balance`), then takes the lowest format of
+its episodes. A crash leaves `migrating:` in place: the next update runs that overlay's plan again from its start.
+Each kind can run twice: a cook writes its files anew and a refresh or a remake starts from a new copy or staging
+folder.
+
+`mcsm game update --check` lists each overlay's plan ("ep201: format 0 to 1, mark") with the stale episodes and
+records of today and exits 1 when any is pending. `mcsm game migrations [--json]` prints the registry, which the
+release script puts into `release.json`.
+
+### Overlays it covers
+
+Seasons and episodes, the female overlays included: an episode's slice arguments come from `gameSlices`, a female
+overlay's from its episode's with `--jesse=female`. The repository's mods are ours and in git: they carry no format.
+
+### compatible
+
+A migration also says whether a player of the format before it still reads the result (`breaks: false` for a mark
+and for records a reader ignores). The runner then writes `compatible: <n>`, the `to` of the last breaking migration,
+into `metadata.yml`. A player reads an overlay when its own format is at least the overlay's `compatible`. The first
+migrations are marks: `compatible` comes with the player's check in the plan.
+
+## Checks
+
+- The registry's tests: one chain, `cookVersion` pinned, the plans of each kind folded as above, a format above
+  `gameFormat` refused, `remakeBelow` turned into a remake.
+- The runner's tests on synthetic overlays with a fake slicer: a mark, a recook, a refresh and a remake each move the
+  format and add the step; a crash between the journal and the end runs again; `--check` lists the plans and exits 1.
+- The setup's widget tests per tab, with the shot helper at the menu's sizes, looked at full size.
+- A fresh-computer run per OS from a release bundle: the setup finds the installs, makes the game and the D1
+  reference matches (the player-as-app spec's D4, from a bundle in place of a checkout).
+- An update from the release before on each OS: the bundle swapped, the migrations run, the game plays.
+
+## Decisions for the owner
+
+1. **The name.** Retold, Lectern, Prismarine Stories or mcsm. Recommended: Retold, after a trademark register search.
+2. **The bundle id's domain.** Recommended: a domain the project registers for the app; until then
+   `dev.mcsm.mcsmPlayer` stays.
+3. **The setup in the player.** Recommended: in the player, as the first-run page and Settings' Game tab, with the
+   work in the `mcsm` child process.
+4. **Players with only S1.** The menu's look needs S2's fonts and textures. Recommended: S1's font with the UI mod's
+   own textures, the layout unchanged.
+5. **Unknown builds of the game.** Recommended: a build outside the table that passes the slicer's probes is used
+   with a warning; one that fails them is refused.
+6. **Female Jesse at setup.** Recommended: offered on the Game folder tab, off by default, with its space and time.
+7. **Signing.** Apple's Developer Program for notarization and a Windows code signing certificate both cost money
+   every year. Recommended: unsigned bundles for the first testers, with the steps to open them on the download page;
+   notarization before a public release.
+8. **The update check.** Recommended: on by default, once a day at most, with nothing sent but the request; off in
+   Settings.
+9. **The releases' home.** The repository is private. Recommended: GitHub Releases of the public repository once it
+   exists; until then a release is a bundle the owner hands to testers and the check stays off.
+10. **The Java runtime.** unluac needs Java and the symbol cook reads its views. Recommended: a jlink runtime in the
+    bundle (about 45 MB); a later port of the views' needed part to Dart removes it.
+11. **The version scheme.** Recommended: `0.MINOR.PATCH` with the game folder's format as its own number.
+12. **Linux's form.** Recommended: an AppImage for players and a tarball for packagers.
+13. **Playing while the rest is made.** Recommended: a season becomes playable when its first episode is made, the
+    others added as they finish (plan step S6), in place of waiting for the whole season.
