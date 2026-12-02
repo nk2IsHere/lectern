@@ -32,6 +32,7 @@ class SceneScreen {
     this.maxLayer = double.infinity,
     this.rows = const {},
     this.textures = const {},
+    this.ownParts = const {},
   });
 
   /// The screen's name in the UI model, such as `qte`.
@@ -51,6 +52,10 @@ class SceneScreen {
   /// that texture, and the part follows them (S1's QTE prompt's progress
   /// flipbook on S2's prompt).
   final Map<String, String> textures;
+
+  /// The textures of the season's own mesh whose parts draw over the S2
+  /// mesh that stands for it, as the game shows them.
+  final Set<String> ownParts;
 }
 
 /// One drawn agent: its item's values and its draw order.
@@ -332,7 +337,60 @@ class SceneScreenPainter extends CustomPainter {
       if (flip) canvas.restore();
     }
     _paint.color = Color.fromARGB(alpha8, 255, 255, 255);
+    if (!shared && spec.ownParts.isNotEmpty) {
+      if (own.mesh(stem) case final src?) {
+        _drawOwnParts(canvas, src, v, fit, turned);
+      }
+    }
     canvas.restore();
+  }
+
+  /// Draws the parts of the season's own mesh [src] that [spec] keeps
+  /// (S1's pointer above a timed key, which S2's prompt lacks) while the
+  /// game shows them, in [src]'s units on a canvas set for its S2 mesh at
+  /// [fit] times its size.
+  void _drawOwnParts(
+    Canvas canvas,
+    UiMesh src,
+    Map<String, Object?> v,
+    double fit,
+    bool turned,
+  ) {
+    var scaled = false;
+    for (final part in src.parts) {
+      final texture = part.texture;
+      if (texture == null || !spec.ownParts.contains(texture)) continue;
+      final now = v[part.textureKey];
+      if (now is! String || now.isEmpty) continue;
+      final image = own.image(now);
+      if (image == null) continue;
+      if (!scaled) {
+        scaled = true;
+        if (turned) {
+          for (var i = 0; i < _proj.length; i++) {
+            _proj[i] /= fit;
+          }
+        } else {
+          canvas.scale(1 / fit);
+        }
+      }
+      final mk = part.moveKeys!;
+      _paint.shader = _shaderOf(
+        image,
+        v[mk[0]],
+        v[mk[1]],
+        0,
+        scaleU: v[mk[2]],
+        scaleV: v[mk[3]],
+      );
+      canvas.drawVertices(
+        turned
+            ? _turnedVertices(part, null)
+            : _vertices[part] ??= _verticesOf(part),
+        BlendMode.modulate,
+        _paint,
+      );
+    }
   }
 
   /// The item keys of the texture [own] of the season's own mesh: its

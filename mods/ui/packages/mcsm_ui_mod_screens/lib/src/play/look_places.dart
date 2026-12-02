@@ -27,13 +27,13 @@ const lookTimer = (x: -0.06, y: -3.95, w: 8.5, h: 0.3);
 /// button. Three choices put the lone one of the lower row in its middle,
 /// as S2's odd show chore places it [LOCAL S2 ui_dialog_mouseOddShow.chore].
 /// Two choices, which both games give the second and third buttons, sit
-/// side by side in the lower row, the third button's on the left. S2's show
-/// chore leaves them on two rows [LOCAL S2 ui_dialog_mouseShow.chore], and
-/// S1 shows them one under the other at one width [LOCAL S1 ui_dialog.scene,
-/// GameDialog.lua SetChoices].
+/// side by side in the lower row, the third button's on the left, in both
+/// seasons ([lookChoicesLevel]). S2's show chore leaves them on two rows
+/// [LOCAL S2 ui_dialog_mouseShow.chore], and S1 shows them one under the
+/// other at one width [LOCAL S1 ui_dialog.scene, GameDialog.lua SetChoices].
 List<LookPlace> lookChoicesFor(List<bool> shown) {
   final n = shown.where((s) => s).length;
-  if (n == 2 && shown[1] && shown[2]) {
+  if (lookChoicesLevel(shown)) {
     return [lookChoices[0], lookChoices[3], lookChoices[2], lookChoices[1]];
   }
   if (n == 3 && shown[0] && shown[1] && (shown[2] != shown[3])) {
@@ -47,6 +47,14 @@ List<LookPlace> lookChoicesFor(List<bool> shown) {
   }
   return lookChoices;
 }
+
+/// Whether [shown] are two choices, which a scene of either season draws
+/// side by side at [lookChoicesFor]'s places.
+bool lookChoicesLevel(List<bool> shown) =>
+    shown.length > 2 &&
+    shown[1] &&
+    shown[2] &&
+    shown.where((s) => s).length == 2;
 
 /// S2's dialog box: its window, its message and its two buttons, the
 /// second above the first [LOCAL S2 ui_dialogBox.scene].
@@ -78,16 +86,18 @@ Rect _shares(Rect r, Size view) => Rect.fromLTRB(
   r.bottom / view.height,
 );
 
-/// A pointer map ([UiPointerMap]) of an S1 screen whose hidden buttons
+/// A pointer map ([UiPointerMap]) of a screen whose hidden buttons
 /// [buttons] draw at the places that [places] gives for the buttons that
-/// show.
+/// show: a scene of S1, or one of S2 while [moved] holds for them.
 UiPointerMap lookPointerMap(
   List<String> buttons,
-  List<LookPlace> Function(List<bool> shown) places,
-) => (UiScreen screen, Size view, Offset p) {
+  List<LookPlace> Function(List<bool> shown) places, {
+  bool Function(List<bool> shown)? moved,
+}) => (UiScreen screen, Size view, Offset p) {
   final c = UiScreenContext(screen, (_) {}, units: UiUnits(Offset.zero & view));
-  if (!inLookPlaces(c)) return null;
-  final placed = places([for (final b in buttons) BoundAgent(c, b).shown]);
+  final shown = [for (final b in buttons) BoundAgent(c, b).shown];
+  if (!inLookPlaces(c) && !(moved?.call(shown) ?? false)) return null;
+  final placed = places(shown);
   final pairs = <(Rect, Rect)>[];
   for (var i = 0; i < buttons.length && i < placed.length; i++) {
     final b = BoundAgent(c, buttons[i]);

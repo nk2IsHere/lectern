@@ -106,6 +106,7 @@ final Map<String, UiScreenBuilder> playScreens = {
         meshes: lookMeshes,
         own: _ownPlay,
         textures: lookTextures,
+        ownParts: const {'ui_action_pointer'},
       ),
     ),
 };

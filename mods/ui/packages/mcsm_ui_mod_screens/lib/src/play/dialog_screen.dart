@@ -57,17 +57,20 @@ const _buttons = [
   'ui_dialog_mouse4',
 ];
 
-/// The pointer map of the screen `dialog`: S1's buttons draw at S2's
-/// places.
-final dialogPointerMap = lookPointerMap(_buttons, lookChoicesFor);
+/// The pointer map of the screen `dialog`: S1's buttons, and S2's two
+/// choices, draw at S2's places.
+final dialogPointerMap = lookPointerMap(
+  _buttons,
+  lookChoicesFor,
+  moved: lookChoicesLevel,
+);
 
 /// The widget of the screen `dialog`.
 Widget dialogScreen(UiScreenContext c) {
   final children = <Widget>[];
-  final s1 = inLookPlaces(c);
-  final places = lookChoicesFor([
-    for (final b in _buttons) BoundAgent(c, b).shown,
-  ]);
+  final shown = [for (final b in _buttons) BoundAgent(c, b).shown];
+  final s1 = inLookPlaces(c) || lookChoicesLevel(shown);
+  final places = lookChoicesFor(shown);
   for (var i = 0; i < _buttons.length; i++) {
     final b = BoundAgent(c, _buttons[i]);
     if (!b.shown) continue;
