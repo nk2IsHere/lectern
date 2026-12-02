@@ -88,12 +88,12 @@ class RenderHost {
     }
     // Our renderer's pulled passes (the own-renderer design, R0) over the
     // slice's fresh cooked cache.
-    if (pulledDir(slice) case final cooked?) {
+    if (slicePulledSource(slice) case final cooked?) {
       // Each season's cooked cache in `cooked/`, read by its own layout.
       runner.pulled = kind == PlanKind.exePasses
           ? pulledFrom(cooked)
           : ttPulledFrom(cooked);
-      log('renderer: pulled passes from $cooked');
+      log('renderer: pulled passes from ${cooked.label}');
     }
     return RenderHost._(
       view,

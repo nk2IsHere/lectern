@@ -93,11 +93,13 @@ on packed fixtures.
    come in one read. A file on disk is read by dart:io's threads as before. The streaming design's worker group
    (its step 6) takes these batches over when it exists. A mesh head read ahead by `SliceAssets` reads an archive's
    entry on its own isolate: a head is the first chunk of a GLB.
-4. Next: the cooked root. `prismarine_render`'s `Pulled` reads `<overlay>/cooked/<scene>/cooked.json`, its pools and
-   texture arrays by path (`RenderAssets.atDirectory`), and `ShaderIndex.load`, the S1 programs of `LookPasses` and
-   `Assets`' shards and merged forms read `<overlay>/cooked/shaders/` by path. `prismarine_render` gets a source of
-   files that the app gives (bytes, bytes off the isolate, a listing of folders), landed in prismarine first; mcsm
-   gives it the overlay's `cooked/` through `overlayGameFile` and `sliceEntries`.
+4. Done: the cooked root and the programs. `prismarine_frame`'s `FileSource` (bytes, bytes off the isolate, a reader
+   that goes to a worker, listings of folders and files) with `FolderSource` and `pulledSource`, and
+   `prismarine_render`'s `ArchiveSource` over a folder of an open archive, landed in prismarine first. `Pulled` reads
+   its scenes' `cooked.json`, pools and texture arrays (`RenderAssets.atSource`) through it. mcsm gives it
+   `OverlaySource`, an overlay's own files of either form through `overlayGameFile` and `overlayEntries`:
+   `ShaderIndex.load` (an episode's `shaders/` and `cooked/shaders/`), `Assets`' shards, merged forms and texture
+   arrays, the S1 programs of `LookPasses` and the player's `slicePulledSource`.
 5. Audio: `mcsm_audio` reads banks and events through `GameFile`. prismarine's `prismarine_audio_out` gets a source
    with a range: its decoder and its stream feeder read `(path, offset, length)` with a read at a position in place of
    `std::fs::read(path)`, with a test against a stored entry of a real archive. That change is landed in prismarine

@@ -60,6 +60,7 @@ export 'src/render/materials/program_samplers.dart';
 export 'src/render/materials/slice_materials.dart';
 export 'src/render/materials/t3_material.dart';
 export 'src/render/materials/uv_transform.dart';
+export 'src/render/overlay_source.dart';
 export 'src/render/plan_format.dart';
 export 'src/render/scene_rows.dart';
 export 'src/render/shader_index.dart';

@@ -1,0 +1,81 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:prismarine_frame/prismarine_frame.dart';
+import 'package:test/test.dart';
+
+/// An episode's overlay with its programs and one cooked scene, written
+/// into [dir].
+void _overlay(String dir) {
+  void write(String rel, String text) => (File(
+    '$dir/$rel',
+  )..parent.createSync(recursive: true)).writeAsStringSync(text);
+  write('metadata.yml', '# an episode\n');
+  write('shaders/buffers.glsl', '');
+  write('shaders/programs/Mesh/0/0000000000000000.q0.s0.d0.p0.vert', 'v');
+  write('shaders/programs/Mesh/0/0000000000000000.q0.s0.d0.p0.frag', 'f');
+  write('cooked/shaders/bundle/metal/Mesh.0.shaderbundle.gz', 'bundle');
+  write('cooked/shaders/buffers.glsl', '');
+  write(
+    'cooked/shaders/programs/Mesh/0/0000000000000000.q0.s0.d0.p0.vert',
+    'v',
+  );
+  write('cooked/Scene/cooked.json', '{"version": $cookVersion}');
+  write('cooked/Scene/pool_0.glb', 'pool');
+}
+
+void main() {
+  late String folder, packed;
+  setUpAll(() {
+    final tmp = Directory.systemTemp.createTempSync('overlay_source').path;
+    addTearDown(() => Directory(tmp).deleteSync(recursive: true));
+    folder = '$tmp/folder/ep';
+    packed = '$tmp/packed/ep';
+    _overlay(folder);
+    _overlay(packed);
+    packOverlay(packed);
+  });
+
+  test('an overlay reads and lists the same in both forms', () async {
+    expect(File('$packed/shaders/buffers.glsl').existsSync(), isFalse);
+    for (final dir in [folder, packed]) {
+      final s = OverlaySource(dir);
+      expect(s.folders('cooked')..sort(), ['Scene', 'shaders']);
+      expect(s.files('cooked/Scene')..sort(), ['cooked.json', 'pool_0.glb']);
+      final scene = s.at('cooked').at('Scene');
+      expect(scene.label, '$dir/cooked/Scene');
+      expect(utf8.decode(scene.read('pool_0.glb')), 'pool');
+      expect(utf8.decode(await scene.readAsync('pool_0.glb')), 'pool');
+      expect(
+        utf8.decode(await Isolate.run(scene.reader('pool_0.glb'))),
+        'pool',
+      );
+      expect(scene.exists('pool_1.glb'), isFalse);
+      expect(slicePulledSource(dir)?.label, '$dir/cooked');
+      final index = ShaderIndex.load(dir)!;
+      expect(index.dir, '$dir/shaders');
+      expect(index.shaders.keys.toList()..sort(), [
+        'Mesh/0000000000000000.q0.s0.d0.p0.frag',
+        'Mesh/0000000000000000.q0.s0.d0.p0.vert',
+      ]);
+      expect(index.programs, hasLength(1));
+      expect(ShaderIndex.loadFrom(slicePulledSource(dir)!)!.shaders.keys, [
+        'Mesh/0000000000000000.q0.s0.d0.p0.vert',
+      ]);
+    }
+  });
+
+  test('a loose file is read over the archive entry', () {
+    File('$packed/cooked/Scene/pool_0.glb')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('loose');
+    addTearDown(() => File('$packed/cooked/Scene/pool_0.glb').deleteSync());
+    PackedLayer.forget(packed);
+    final scene = OverlaySource(packed).at('cooked/Scene');
+    expect(utf8.decode(scene.read('pool_0.glb')), 'loose');
+    expect(scene.files(''), hasLength(2));
+  });
+}

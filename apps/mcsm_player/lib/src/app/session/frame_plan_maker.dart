@@ -17,9 +17,10 @@ import 'plan_maker.dart';
 class FramePlanMaker implements PlanMaker {
   FramePlanMaker(this.view, ShaderIndex index, {RenderPrefs? prefs})
     : passes = EffectPasses(index, prefs: prefs ?? const RenderPrefs())
-        // The pulled passes (pulledDir, as RenderHost decides them) take
-        // their opaque batches as kept rows (the own-renderer design, R0c).
-        ..rows = pulledDir(File(index.dir).parent.path) != null,
+        // The pulled passes (slicePulledSource, as RenderHost decides them)
+        // take their opaque batches as kept rows (the own-renderer design,
+        // R0c).
+        ..rows = slicePulledSource(File(index.dir).parent.path) != null,
       source = RuntimeFrameSource(
         view.runtime,
         // A hidden shown scene (the pause menu's SceneHide) draws no 3D

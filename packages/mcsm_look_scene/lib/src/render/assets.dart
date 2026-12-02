@@ -26,6 +26,7 @@ class Assets implements RenderAssets {
     String? backend,
     this.streams,
     FramePrograms? own,
+    this.files,
   }) : own = own ?? FramePrograms.loaded,
        backend =
            backend ?? (Platform.isMacOS || Platform.isIOS ? 'metal' : 'vulkan');
@@ -40,6 +41,10 @@ class Assets implements RenderAssets {
   final String slice;
   final ShaderIndex index;
 
+  /// The folder that the textures are read from in place of [slice]'s
+  /// overlays, a cooked scene's for its texture arrays.
+  final FileSource? files;
+
   @override
   bool hasShader(String id) =>
       index.shaders.containsKey(id) || (own?.has(id) ?? false);
@@ -49,8 +54,8 @@ class Assets implements RenderAssets {
       index.shaders[id] ?? own?.records[id];
 
   @override
-  Assets atDirectory(String dir) =>
-      Assets(dir, index, backend: backend, own: own);
+  Assets atSource(FileSource files) =>
+      Assets(files.label, index, backend: backend, own: own, files: files);
 
   /// The bundle directory this player reads (`metal` or `vulkan`).
   final String backend;
@@ -90,8 +95,8 @@ class Assets implements RenderAssets {
 
   Future<void> _loadShard(String k) async {
     final sw = Stopwatch()..start();
-    final gz = File('${index.dir}/bundle/$backend/$k.shaderbundle.gz');
-    final bytes = Uint8List.fromList(gzip.decode(gz.readAsBytesSync()));
+    final gz = index.files.read('bundle/$backend/$k.shaderbundle.gz');
+    final bytes = Uint8List.fromList(gzip.decode(gz));
     final lib = await gpu.ShaderLibrary.fromBytes(ByteData.sublistView(bytes));
     if (lib == null) throw StateError('S2 shader shard $k did not load');
     _shards[k] = lib;
@@ -157,7 +162,8 @@ class Assets implements RenderAssets {
   bool hasTexture(String stem) =>
       _textures.containsKey('$stem|false') ||
       _textures.containsKey('$stem|true') ||
-      sliceGameFile(slice, 'textures/$stem.ktx2') != null;
+      (files?.exists('textures/$stem.ktx2') ??
+          sliceGameFile(slice, 'textures/$stem.ktx2') != null);
 
   /// S1's textures among [stems], each a PNG with its sidecar (the KTX2
   /// beside them is the cook's input), loaded as S1's look loads them
@@ -209,7 +215,7 @@ class Assets implements RenderAssets {
     final ahead = _takeAhead('textures/$stem.ktx2');
     final file = ahead != null
         ? Ktx2.fromBytes(ahead)
-        : Ktx2.open(slice, stem) ?? (throw StateError('no texture $stem'));
+        : _openTexture(stem) ?? (throw StateError('no texture $stem'));
     final readUs = sw.elapsedMicroseconds;
     final side = file.info;
     final format = pixelFormat(side['rawFormat'] as String, srgb: srgb);
@@ -257,6 +263,14 @@ class Assets implements RenderAssets {
       file.byteLength,
     );
     return _textures[key] = t;
+  }
+
+  // alloc-cold: a texture's first load.
+  Ktx2? _openTexture(String stem) {
+    final f = files;
+    if (f == null) return Ktx2.open(slice, stem);
+    final rel = 'textures/$stem.ktx2';
+    return f.exists(rel) ? Ktx2.fromBytes(f.read(rel)) : null;
   }
 
   /// Vertex inputs each shader's compiled stage lacks (shader id → GLSL
@@ -645,11 +659,12 @@ final slicePulledLayout = PulledLayout(
 
 /// The pulled passes over the cooked cache in [root], its programs from
 /// `<root>/shaders`, the main pass's merged.
-Pulled pulledFrom(String root) => Pulled(
+Pulled pulledFrom(FileSource root) => Pulled(
   root,
   Assets(
-    root,
-    ShaderIndex.load(root) ?? (throw StateError('no cooked shaders in $root')),
+    root.label,
+    ShaderIndex.loadFrom(root) ??
+        (throw StateError('no cooked shaders in ${root.label}')),
   ),
   slicePulledLayout,
   merged: _mergedForms(root),
@@ -659,10 +674,12 @@ Pulled pulledFrom(String root) => Pulled(
 /// one-builder spec's G1), keyed by the pulled pixel program they stand for.
 /// A cook without them is a cook of before the merge: `mcsm cook --programs`
 /// makes them.
-Map<String, MergedForm> _mergedForms(String root) {
-  final f = File('$root/shaders/merged.json');
-  if (!f.existsSync()) {
-    throw StateError('$root has no merged Mesh programs (shaders/merged.json)');
+Map<String, MergedForm> _mergedForms(FileSource root) {
+  const f = 'shaders/merged.json';
+  if (!root.exists(f)) {
+    throw StateError(
+      '${root.label} has no merged Mesh programs (shaders/merged.json)',
+    );
   }
   Map<int, int> slots(Object? m) => {
     for (final e in (m as Map).entries)
@@ -670,7 +687,7 @@ Map<String, MergedForm> _mergedForms(String root) {
   };
   return {
     for (final MapEntry(:key, :value)
-        in (jsonDecode(f.readAsStringSync()) as Map).entries)
+        in (jsonDecode(utf8.decode(root.read(f))) as Map).entries)
       if (value case final Map v)
         'Mesh/$key.frag': MergedForm(
           'MeshMerged/${v['program']}.vert',
@@ -728,12 +745,13 @@ final ttPulledLayout = PulledLayout(
   frustumPlanes: frustumPlanes,
 );
 
-/// S1's pulled passes over its cooked cache [root] (`pulledDir`).
-Pulled ttPulledFrom(String root) => Pulled(
+/// S1's pulled passes over its cooked cache [root] (`pulledSource`).
+Pulled ttPulledFrom(FileSource root) => Pulled(
   root,
   Assets(
-    root,
-    ShaderIndex.load(root) ?? (throw StateError('no cooked shaders in $root')),
+    root.label,
+    ShaderIndex.loadFrom(root) ??
+        (throw StateError('no cooked shaders in ${root.label}')),
   ),
   ttPulledLayout,
 );

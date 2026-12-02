@@ -3,7 +3,6 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
 import 'package:prismarine_debug/prismarine_debug.dart';
-import 'package:prismarine_frame/prismarine_frame.dart' show pulledDir;
 import 'package:prismarine_render/prismarine_render.dart';
 
 import '../launch/season_store.dart' show sliceSeasonName;
@@ -32,7 +31,7 @@ Future<void> runPlanReplay(
   final index =
       ShaderIndex.load(slice) ?? (throw StateError('$slice has no shaders/'));
   final runner = FrameRunner(Assets(slice, index), sliceShaders);
-  final cooked = pulledDir(slice);
+  final cooked = slicePulledSource(slice);
   // An S1 slice draws its pulled passes with S1's layout.
   final s1 = sliceSeasonName(slice) != 's2';
   if (cooked != null) {

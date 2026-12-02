@@ -1,6 +1,5 @@
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -112,11 +111,8 @@ class LookPasses extends PassSet {
 
   /// Whether the slice's cook has S1's program [file] (in [index]'s tree).
   bool _cooked(String file) {
-    final dir = Directory('${index.dir}/shaders/programs/S1');
-    if (!dir.existsSync()) return false;
-    return dir.listSync().whereType<Directory>().any(
-      (d) => File('${d.path}/$file').existsSync(),
-    );
+    final dir = index.files.at('shaders/programs/S1');
+    return dir.folders('').any((d) => dir.exists('$d/$file'));
   }
 
   /// The tag on the targets of the scenes being built: none at the view's

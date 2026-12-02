@@ -1,10 +1,12 @@
 import 'dart:collection';
-import 'dart:io';
+import 'dart:convert';
 
-import 'package:prismarine_frame/prismarine_frame.dart' show ShaderRecord;
+import 'package:prismarine_frame/prismarine_frame.dart'
+    show FileSource, ShaderRecord;
 
 import 'buffers/buffer_members.dart';
 import 'materials/program_samplers.dart';
+import 'overlay_source.dart';
 import 'shader_source.dart';
 import 'tables/exe_tables.g.dart';
 
@@ -95,9 +97,14 @@ const upscaleRowsShader = 'mcsm/upscale_rows.frag',
 /// program keyed as the exe keys it, every shader's interface and bundle
 /// entry, and the exe's member tables.
 class ShaderIndex {
-  ShaderIndex._(this.dir, this.programs, this.shaders, this.members);
+  ShaderIndex._(this.files, this.programs, this.shaders, this.members);
 
-  final String dir;
+  /// The `shaders/` folder.
+  final FileSource files;
+
+  /// The path that `shaders/` has on disk or would have in its overlay's
+  /// folder.
+  String get dir => files.label;
   final Map<ProgramKey, Program> programs;
   final Map<String, ShaderRecord> shaders;
 
@@ -105,9 +112,16 @@ class ShaderIndex {
   /// (value type, array count, scalar offset).
   final Map<int, Map<String, ({int type, int count, int offset})>> members;
 
-  static ShaderIndex? load(String sliceDir) {
-    final tree = Directory('$sliceDir/shaders/programs');
-    if (!tree.existsSync()) return null;
+  /// The index of `<sliceDir>/shaders` in the overlay folder [sliceDir]
+  /// of either form, or null when it has no programs.
+  static ShaderIndex? load(String sliceDir) =>
+      loadFrom(OverlaySource(sliceDir));
+
+  /// The index of the folder `shaders` of [content], or null when it has no
+  /// programs.
+  static ShaderIndex? loadFrom(FileSource content) {
+    final shaderFiles = content.at('shaders');
+    if (!shaderFiles.folders('').contains('programs')) return null;
     // `programs/<effect>/<shard>/<file>`: a shader's id is `<effect>/<file>`,
     // its bundle `<effect>.<shard>`; a program's key and passes are in the
     // file names (`<crc>.q<quality>.s<static>.d<dynamic>.p<pass>.<stage>`).
@@ -116,9 +130,9 @@ class ShaderIndex {
     final name = RegExp(
       r'^([0-9a-f]{16})\.q(\d+)\.s([0-9a-f]+)\.d([0-9a-f]+)\.p(\d+)\.(\w+)$',
     );
-    for (final f in tree.listSync(recursive: true).whereType<File>()) {
+    for (final f in shaderFiles.files('programs')) {
       // Either separator: Windows lists with backslashes.
-      final parts = f.path.substring(tree.path.length + 1).split(_separator);
+      final parts = f.split(_separator);
       if (parts.length != 3 || parts[1] == 'bodies') continue;
       final [effect, shard, file] = parts;
       final id = '$effect/$file';
@@ -146,7 +160,7 @@ class ShaderIndex {
       };
       ((passes[key] ??= {})[int.parse(m[5]!)] ??= {})[stage] = id;
     }
-    final shaders = _SourceShaders('$sliceDir/shaders', build);
+    final shaders = _SourceShaders(shaderFiles, build);
     final programs = <ProgramKey, Program>{};
     for (final MapEntry(:key, :value) in passes.entries) {
       final effect = effectNames[key.effect] ?? 'e${key.effect}';
@@ -174,9 +188,9 @@ class ShaderIndex {
       );
     }
     final members = bufferMembers(
-      File('$sliceDir/shaders/buffers.glsl').readAsStringSync(),
+      utf8.decode(shaderFiles.read('buffers.glsl')),
     );
-    return ShaderIndex._('$sliceDir/shaders', programs, shaders, members);
+    return ShaderIndex._(shaderFiles, programs, shaders, members);
   }
 
   /// The engine program of effect [name] (no material) with exactly the
@@ -233,8 +247,8 @@ class ShaderIndex {
 /// Shaders by id, each record read from its kept source on first use
 /// (shaderRecordFromSource); `build.json` says which source.
 class _SourceShaders extends MapBase<String, ShaderRecord> {
-  _SourceShaders(this._dir, this._build);
-  final String _dir;
+  _SourceShaders(this._files, this._build);
+  final FileSource _files;
   final Map<String, Map<String, Object?>> _build;
   final _read = <String, ShaderRecord?>{};
 
@@ -257,7 +271,7 @@ class _SourceShaders extends MapBase<String, ShaderRecord> {
       'geom' => 'geometry',
       _ => 'pixel',
     };
-    final text = File('$_dir/$source').readAsStringSync();
+    final text = utf8.decode(_files.read(source));
     return ShaderRecord(shaderRecordFromSource(text, stage), b);
   }
 

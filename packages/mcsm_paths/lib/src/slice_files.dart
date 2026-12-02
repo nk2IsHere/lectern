@@ -424,6 +424,32 @@ GameFile? overlayGameFile(String dir, String rel) {
   return f.existsSync() ? GameFile.file(f.path) : null;
 }
 
+// alloc-cold: a folder listed once (callers keep the listing).
+/// The entries of folder [rel] of the overlay folder [dir] itself, of
+/// either form, as [sliceEntries] gives them. A packed overlay lists its
+/// loose files first, then its archive's entries in the archive's order.
+List<({String rel, GameFile? file})> overlayEntries(
+  String dir,
+  String rel, {
+  bool recursive = false,
+}) {
+  if (PackedLayer.at(dir) case final pk?) {
+    return [
+      for (final (path, file) in pk.list(rel, recursive: recursive))
+        (rel: path, file: file),
+    ];
+  }
+  final d = Directory(rel.isEmpty ? dir : '$dir/$rel');
+  if (!d.existsSync()) return const [];
+  return [
+    for (final e in d.listSync(recursive: recursive))
+      (
+        rel: e.path.substring(dir.length + 1),
+        file: e is File ? GameFile.file(e.path) : null,
+      ),
+  ];
+}
+
 // alloc-cold: a path looked up once per file (callers keep the answer).
 /// The file [rel] of [slice] in the first of its overlays that has it for
 /// the slice (SliceOverlays), a loose file of a packed overlay before its
