@@ -14,8 +14,8 @@ import 'package:test/test.dart';
 /// his ArmsOut idles (the style idle chore at −600 and the walk animator's
 /// `.anm` at −1000) both key an `absoluteNode` at the origin. The exe keeps
 /// him at his place through the gap with both idles playing, frame by frame
-/// as `test/fixtures/idles_move_nothing_oracle.json` holds [ORACLE2 ep201
-/// Map Shop: research/2026-12-02/idles/jack_gap.txt, idles_fixture.py].
+/// as `test/fixtures/idles_move_nothing_oracle.json` holds with the source
+/// of the capture [ORACLE2 ep201 Map Shop].
 void main() {
   final slice =
       Platform.environment['MCSM_S2_EP201_SLICE'] ??

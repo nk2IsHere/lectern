@@ -10,8 +10,7 @@ import 'package:test/test.dart';
 /// 5.1 forms of the others, against S2's fmod64.dll: the rules below are the
 /// oracle's measurements (formats/telltale/fmod-runtime.md); the render group
 /// compares with the oracle's own renders, kept in `test/fixtures/
-/// dsp109_oracle.json` [ORACLE fmod109 research/2026-11-03/s2e1/lists.py
-/// mbeq, research/2026-11-03/s2e1/dsp109_fixture.py].
+/// dsp109_oracle.json` with the source of the measurement [ORACLE fmod109].
 const fs = 48000;
 
 Dsp eq(List<(int, double, double, double)> bands) {
