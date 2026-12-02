@@ -12,8 +12,7 @@ import 'package:test/test.dart';
 /// Ep101's corpus route A through a game folder whose stack holds the
 /// repository's UI mod, at its first choice: S1's subtitle and the choice
 /// timer's bar read from their hidden scenes, as Lua set them. The route's
-/// first 140 s are the fixture `test/fixtures/ep101_a_route.jsonl.gz`
-/// (research/2026-12-02/references/route_fixture.py).
+/// first 140 s are the fixture `test/fixtures/ep101_a_route.jsonl.gz`.
 void main() {
   registerUiMod();
   final game = gameDir();

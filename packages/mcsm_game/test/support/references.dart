@@ -1,10 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-/// A set of reference runs in `test/fixtures/<set>/` that
-/// research/2026-12-02/references/reference_fixture.py writes: per run the
-/// port's recorded route and the exe's events of the same drive, with the
-/// oracle run in `source.json`.
+/// A set of reference runs in `test/fixtures/<set>/`: per run the port's
+/// recorded route and the exe's events of the same drive, with the oracle run
+/// and the script that wrote them in `source.json`.
 class References {
   References(this.set);
 

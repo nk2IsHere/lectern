@@ -11,8 +11,8 @@ import 'package:prismarine_lua_native/prismarine_lua_native.dart';
 import 'package:test/test.dart';
 
 /// The native compiler against the reference oracle's luac on the Lua 5.2.2
-/// test suite, which research/2026-10-12/sp4/fetch_lua_tests.sh puts beside
-/// the oracle, and on the Lua snippets of S1's dialogs in the game folder.
+/// test suite beside the oracle (`lua-5.2.2-tests`) and on the Lua snippets
+/// of S1's dialogs in the game folder.
 void main() {
   final oracle =
       Platform.environment['MCSM_LUA52F'] ?? mcsmPath('tools/lua52f');
@@ -64,7 +64,7 @@ void main() {
   test(
     'all S1 dialog snippets compile to the oracle\'s bytes',
     () {
-      final texts = s1DialogSnippets();
+      final texts = dialogSnippets();
       final rec = '${tmp.path}/snippets.rec';
       final records = BytesBuilder();
       for (final t in texts) {
@@ -106,9 +106,9 @@ void main() {
 }
 
 /// The Lua of every S1 dialog in the game folder's S1 overlays, distinct and
-/// in order: script nodes as they are, visibility conditions with the
-/// engine's `return ` prefix unless they hold one [EXE 0x9e2ea0].
-List<String> s1DialogSnippets() {
+/// in order: script nodes as they are, visibility conditions with a
+/// `return ` prefix unless they hold one, as the engine compiles them.
+List<String> dialogSnippets() {
   final out = <String>{};
   void walk(Object? o, bool visibility) {
     if (o is Map) {

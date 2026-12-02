@@ -200,7 +200,7 @@ pub fn oracle() -> Oracle {
     }
 }
 
-/// The splitmix64 generator of research/2026-11-03/s2h4/portable_rng.py,
+/// The splitmix64 generator of the emulator vectors' `portable_rng.py`,
 /// draw for draw.
 #[allow(dead_code)]
 pub struct Rng(pub u64);

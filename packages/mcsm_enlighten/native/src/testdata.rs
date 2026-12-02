@@ -61,9 +61,8 @@ pub fn enl(scene: &str) -> Option<Vec<u8>> {
     std::fs::read(data_dir().join("s2enl").join(format!("{scene}.enl"))).ok()
 }
 
-/// A file of an oracle run's dumps for the examples, from the folder that
-/// `evidence_zip.py extract` makes of `$MCSM_DATA/evidence/s2h2/oracle.zip`.
-/// The tests read their fixtures.
+/// A file of an oracle run's dumps for the examples, from the unpacked
+/// archive of the Enlighten dump sessions. The tests read their fixtures.
 pub fn oracle(run: &str, file: &str) -> Option<Vec<u8>> {
     std::fs::read(data_dir().join("evidence/s2h2/oracle").join(run).join(file)).ok()
 }

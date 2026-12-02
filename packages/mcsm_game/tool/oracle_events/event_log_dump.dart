@@ -132,8 +132,8 @@ const _node = 'Executing Dialog Node';
 
 /// The session's [events] in id order with each run of up to 256 dialog node
 /// events as one entry `{tag, run, hash}`, the run's length and the 64-bit
-/// FNV-1a hash of its symbols as 16 hex digits joined by commas
-/// (research/2026-12-02/references/reference_fixture.py).
+/// FNV-1a hash of its symbols as 16 hex digits joined by commas, the form of
+/// a reference fixture's exe log.
 List<Map> compactNodes(List<Map> events) {
   final out = <Map>[];
   final nodes = <String>[];
