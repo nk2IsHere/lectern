@@ -101,7 +101,8 @@ class _UiBreadcrumbState extends State<UiBreadcrumb> {
 }
 
 /// The tabs in a row between the arrows, or the pad's shoulder buttons,
-/// that switch them, as plain text between thin separators. The shown tab
+/// that switch them, as plain text between thin separators, which show
+/// beside every tab. The shown tab
 /// is bright with a yellow line under it. The one under the mouse is
 /// bright on the focus look's grey with a faint line. A click on an arrow
 /// calls [onStep].
@@ -146,7 +147,8 @@ class _UiTabBarState extends State<UiTabBar> {
       : UiArrowButton(
           side: step,
           onPressed: () => widget.onStep(step),
-          width: 52,
+          block: 3,
+          width: 40,
           height: UiTabBar.height,
         );
 
@@ -159,7 +161,6 @@ class _UiTabBarState extends State<UiTabBar> {
       final shown = i == widget.index;
       final over = _over == i;
       if (i > 0) {
-        final quiet = !shown && i - 1 != widget.index;
         children.add(
           SizedBox(
             width: 10 * px,
@@ -168,9 +169,7 @@ class _UiTabBarState extends State<UiTabBar> {
               child: Container(
                 width: 2 * px,
                 height: 30 * px,
-                color: quiet
-                    ? const Color(0x55FFFFFF)
-                    : const Color(0x00000000),
+                color: const Color(0x55FFFFFF),
               ),
             ),
           ),
