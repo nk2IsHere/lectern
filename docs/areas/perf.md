@@ -270,7 +270,7 @@ scene's render data ready before its switch (0–1 mesh and texture loads in the
 open still loads its chores and clips on the sim in its ticks (the spec's step 8). The route's fingerprints are
 byte-identical with the session's preloading on (`route_bench --preload --fingerprint`, Ep101's route A to 1,100 s and
 Ep201's 0–475 s with main's schedule against the new one). The replays, their splits and the coverage outputs are in
-`$MCSM_DATA/evidence/s1sched`.
+`$MCSM_DATA/evidence/s1sched.zip`.
 
 ### Linux on a real display
 
