@@ -15,7 +15,7 @@ final ep101 =
     mcsmPath('research/2026-10-13/episode/ep101/slices/adv_forestTreehouse');
 
 void main() {
-  final skip = File('$ep101/manifest.json').existsSync()
+  final skip = sliceGameFile(ep101, 'manifest.json') != null
       ? false
       : 'no Ep101 slice at $ep101';
 
@@ -60,13 +60,13 @@ void main() {
       'pathDistanceNode (kind 4, 0x4080100) of the owning chore agent, on a '
       'path blocking resource (90000) or an empty Loco chore resource', () {
     var files = 0, values = 0, agentRes = 0, loco = 0, timed = 0;
-    for (final f in sliceListing(ep101, 'json/chore')) {
-      if (f is! File || !f.path.endsWith('.chore.json')) continue;
-      if (!f.readAsStringSync().contains('CompressedPathBlockingValue')) {
+    for (final f in sliceFiles(ep101, 'json/chore')) {
+      if (!f.baseName.endsWith('.chore.json')) continue;
+      if (!f.readAsString().contains('CompressedPathBlockingValue')) {
         continue;
       }
       files++;
-      final c = ChoreData.load(f.path);
+      final c = ChoreData.load(f);
       for (final (i, r) in c.resources.indexed) {
         for (final p in r.paths) {
           values++;
@@ -80,7 +80,7 @@ void main() {
           expect(
             owners.any((a) => a == p.agent || symbolOf(a) == p.agent),
             isTrue,
-            reason: '${f.path} $i ${p.agent} $owners',
+            reason: '$f $i ${p.agent} $owners',
           );
           expect(p.keys.every((k) => k.focusAgent == null), isTrue);
           if (r.kind == ResourceKind.pathBlocking) {
@@ -106,10 +106,10 @@ void main() {
   test('a Loco resource\'s path is keyed in its chore\'s time, not the '
       'resource\'s (hence the parent controller)', () {
     final c = ChoreData.load(
-      sliceFile(
+      sliceGameFile(
         ep101,
         'json/chore/env_wilderness_cs_skeletonArrow_1.chore.json',
-      ),
+      )!,
     );
     final r = c.resources[62];
     final keys = r.paths.single.path.values.keys;
@@ -125,10 +125,10 @@ void main() {
   test('bg_townFair_choreplay_freeWalk02 (Reuben, Loco resource) at 2 s: the '
       'path, faced along it', () {
     final c = ChoreData.load(
-      sliceFile(
+      sliceGameFile(
         ep101,
         'json/chore/bg_townFair_choreplay_freeWalk02.chore.json',
-      ),
+      )!,
     );
     final p = c.resources[1].paths.single;
     const id = (rotation: [0.0, 0.0, 0.0, 1.0], translation: [0.0, 0.0, 0.0]);

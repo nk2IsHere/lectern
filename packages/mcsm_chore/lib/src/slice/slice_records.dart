@@ -5,8 +5,10 @@ extension SliceIndexRecords on SliceIndex {
   Map<String, VoiceLine> _allLines() {
     return _lines ??= () {
       final out = <String, VoiceLine>{};
-      for (final f in sliceListing(root, 'json/landb').whereType<File>()) {
-        final r = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+      for (final e in sliceEntries(root, 'json/landb')) {
+        final f = e.file;
+        if (f == null) continue;
+        final r = (jsonDecode(f.readAsString()) as Map)['root'] as Map;
         for (final e
             in ((r['mLanguageResources'] as Map)[r'$map'] as List)
                 .cast<List>()) {
@@ -45,7 +47,7 @@ extension SliceIndexRecords on SliceIndex {
   Map<String, Object?>? _propRecord(String file) {
     final f = _find('json/prop', '$file.json');
     if (f == null) return null;
-    return (_jsonAt(f.path)!['root'] as Map).cast<String, Object?>();
+    return (_jsonAt(f)!['root'] as Map).cast<String, Object?>();
   }
 
   /// [file]'s record parsed on a worker for [propRecord], then its parents'
@@ -58,7 +60,7 @@ extension SliceIndexRecords on SliceIndex {
     if (_recordsAsked.contains(key) || _records.containsKey(key)) return;
     final f = _find('json/prop', '$file.json');
     if (f == null) return;
-    _prefetchInto('prop $key', f.path, _loadPropRecord, (r) {
+    _prefetchInto('prop $key', f, _loadPropRecord, (r) {
       // Asked meanwhile: the game read it itself.
       if (r == null || _recordsAsked.contains(key)) return;
       _records[key] = r;
@@ -70,14 +72,14 @@ extension SliceIndexRecords on SliceIndex {
     }, priority);
   }
 
-  static Map<Object?, Object?>? _loadPropRecord(String path) =>
-      (jsonDecode(File(path).readAsStringSync()) as Map)['root'] as Map?;
+  static Map<Object?, Object?>? _loadPropRecord(GameFile f) =>
+      (jsonDecode(f.readAsString()) as Map)['root'] as Map?;
 
   Map<String, Object?>? _prop(String file, Set<String> seen) {
     if (!seen.add(lowerName(file))) return null;
     final f = _find('json/prop', '$file.json');
     if (f == null) return null;
-    final set = _jsonAt(f.path)!['root'] as Map;
+    final set = _jsonAt(f)!['root'] as Map;
     final out = <String, Object?>{};
     for (final p in (set['parents'] as List? ?? const []).cast<Map>()) {
       if (p['file'] case final String parent when parent.isNotEmpty) {

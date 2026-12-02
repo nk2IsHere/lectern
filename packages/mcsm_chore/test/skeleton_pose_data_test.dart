@@ -14,7 +14,7 @@ final ep101 =
     mcsmPath('research/2026-10-13/episode/ep101/slices/adv_forestTreehouse');
 
 void main() {
-  final skip = File('$ep101/manifest.json').existsSync()
+  final skip = sliceGameFile(ep101, 'manifest.json') != null
       ? false
       : 'no Ep101 slice at $ep101';
 
@@ -46,9 +46,9 @@ void main() {
   test('every Ep101 chore with a SkeletonPoseValue loads: 48 files, 73 '
       'values, all kind 8 on blocking resources at priority 100000', () {
     var files = 0, values = 0;
-    for (final f in sliceListing(ep101, 'json/chore')) {
-      if (f is! File || !f.path.endsWith('.chore.json')) continue;
-      if (!f.readAsStringSync().contains('SkeletonPoseValue')) continue;
+    for (final f in sliceFiles(ep101, 'json/chore')) {
+      if (!f.baseName.endsWith('.chore.json')) continue;
+      if (!f.readAsString().contains('SkeletonPoseValue')) continue;
       files++;
       void walk(ChoreData c) {
         for (final r in c.resources) {
@@ -63,7 +63,7 @@ void main() {
         }
       }
 
-      walk(ChoreData.load(f.path));
+      walk(ChoreData.load(f));
     }
     expect((files, values), (48, 73));
   }, skip: skip);
@@ -92,10 +92,10 @@ void main() {
 
   test('portalRoom_1\'s tentacle pose: flat, smooth and stepped bones', () {
     final c = ChoreData.load(
-      sliceFile(
+      sliceGameFile(
         ep101,
         'json/chore/env_wildernessTile_cs_portalRoom_1.chore.json',
-      ),
+      )!,
     );
     final p = c.resources[35].poses.single;
     final at = p.sample(27.6)!;

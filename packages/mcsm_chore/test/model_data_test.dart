@@ -2,7 +2,6 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -11,14 +10,15 @@ import 'package:test/test.dart';
 import 'support/slice.dart';
 
 void main() {
-  final dir = Directory(sliceFile(slicePath, 'json/chore'));
-  final skip = dir.existsSync() ? false : 'no slice at $slicePath';
+  final skip = sliceEntries(slicePath, 'json/chore').isNotEmpty
+      ? false
+      : 'no slice at $slicePath';
 
   test('every treehouse chore loads, with typed resources', () {
-    final files = sliceListing(
+    final files = sliceFiles(
       slicePath,
       'json/chore',
-    ).whereType<File>().where((f) => f.path.endsWith('.chore.json')).toList();
+    ).where((f) => f.baseName.endsWith('.chore.json')).toList();
     // Includes the chores the game's Lua names by string (dialog UI timers,
     // chores of later scenes the scripts mention), the pause menu's widget
     // template scenes, ui_struggle/ui_action, the Lua-built families
@@ -31,15 +31,15 @@ void main() {
     // CompressedPathBlockingValue are).
     final unmodelled = <String, List<String>>{};
     for (final f in files) {
-      final raw = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+      final raw = jsonDecode(f.readAsString()) as Map<String, Object?>;
       final root = raw['root'] as Map<String, Object?>;
       final ChoreData c;
       try {
-        c = ChoreData.load(f.path);
+        c = ChoreData.load(f);
       } on FormatException catch (e) {
         final m = RegExp(r'control value type (\w+)').firstMatch(e.message);
         expect(m, isNotNull, reason: e.message);
-        (unmodelled[m![1]!] ??= []).add(f.uri.pathSegments.last);
+        (unmodelled[m![1]!] ??= []).add(f.baseName);
         continue;
       }
       expect(c.resources, hasLength(root['mNumResources']), reason: f.path);
@@ -64,10 +64,10 @@ void main() {
 
   test('cs_treeHouse_1: 139 resources, 25 agents, 3 lines, 9 sounds', () {
     final c = ChoreData.load(
-      sliceFile(
+      sliceGameFile(
         slicePath,
         'json/chore/env_forestTreehouse_cs_treeHouse_1.chore.json',
-      ),
+      )!,
     );
     expect(c.resources, hasLength(139));
     expect(c.agents, hasLength(25));
@@ -84,11 +84,11 @@ void main() {
     () {
       final unresolved = <String>[];
       var siblings = 0;
-      for (final f in sliceListing(slicePath, 'json/chore').whereType<File>()) {
-        if (!f.path.endsWith('.chore.json')) continue;
+      for (final f in sliceFiles(slicePath, 'json/chore')) {
+        if (!f.baseName.endsWith('.chore.json')) continue;
         final ChoreData c;
         try {
-          c = ChoreData.load(f.path);
+          c = ChoreData.load(f);
         } on FormatException {
           continue;
         }

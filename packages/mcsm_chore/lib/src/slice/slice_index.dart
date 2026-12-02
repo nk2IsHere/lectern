@@ -27,8 +27,8 @@ part 'slice_types.dart';
 class SliceIndex {
   /// A missing or malformed manifest is a [FormatException] naming it.
   SliceIndex(this.root) {
-    final f = File(sliceFile(root, 'manifest.json'));
-    if (!f.existsSync()) {
+    final f = sliceGameFile(root, 'manifest.json');
+    if (f == null) {
       throw FormatException('$root/manifest.json: missing slice manifest');
     }
     // The agents' entries stay bytes until read (SliceAgent._lazy); every
@@ -50,17 +50,17 @@ class SliceIndex {
         scan.elements(start, (s, e) => _addManifestAgent(scan, s, e));
       });
     } on FormatException catch (e) {
-      throw FormatException('${f.path}: malformed JSON ($e)');
+      throw FormatException('$f: malformed JSON ($e)');
     }
     // An episode of the game folder has its agents cooked from its records
     // (the cook's `cooked/agents.json`, as the manifest's `agents`).
-    final cooked = File(sliceFile(root, 'cooked/agents.json'));
-    if (!agentsRead && cooked.existsSync()) {
+    final cooked = sliceGameFile(root, 'cooked/agents.json');
+    if (!agentsRead && cooked != null) {
       try {
         final scan = JsonScan(mappedFile(cooked));
         scan.elements(0, (s, e) => _addManifestAgent(scan, s, e));
       } on FormatException catch (e) {
-        throw FormatException('${cooked.path}: malformed JSON ($e)');
+        throw FormatException('$cooked: malformed JSON ($e)');
       }
     }
     sceneName = m['scene'] as String?;
@@ -213,8 +213,8 @@ class SliceIndex {
   /// A record a slice made before the manifest held it kept in its own
   /// file ([manifestRecords]), decoded, or null.
   Object? _recordFile(String file) {
-    final f = File(sliceFile(root, file));
-    return f.existsSync() ? jsonDecode(f.readAsStringSync()) : null;
+    final f = sliceGameFile(root, file);
+    return f == null ? null : jsonDecode(f.readAsString());
   }
 
   /// The season the slice was cut from (the manifest's `season`; `s1` when
@@ -386,7 +386,7 @@ class SliceIndex {
       'chore',
       key,
       _chores,
-      () => _find('json/chore', '$file.json')?.path,
+      () => _find('json/chore', '$file.json'),
       _loadChore,
       priority,
     );
@@ -395,22 +395,22 @@ class SliceIndex {
   /// The worker's closure, built outside any instance method: a closure
   /// made in one captures the method's context, and with it this index,
   /// which would be sent to the worker (and hangs).
-  static T? Function() _job<T>(T? Function(String path) load, String path) =>
-      () => load(path);
+  static T? Function() _job<T>(T? Function(GameFile f) load, GameFile f) =>
+      () => load(f);
 
-  static ChoreData? _loadChore(String path) => ChoreData.load(path);
-  static Clip? _loadClip(String path) => Clip.load(path);
+  static ChoreData? _loadChore(GameFile f) => ChoreData.load(f);
+  static Clip? _loadClip(GameFile f) => Clip.load(f);
 
   /// [SliceIndex.propClip]'s parse, named as it names the clip (built in a
   /// static method: the closure holds only the name).
-  static Clip? Function(String path) _propLoader(String name) => (path) {
+  static Clip? Function(GameFile f) _propLoader(String name) => (f) {
     try {
       return Clip.sidecarOnly(
         name,
-        jsonFromBytes(File(path).readAsBytesSync()) as Map<String, Object?>,
+        jsonFromBytes(f.bytes()) as Map<String, Object?>,
       );
     } on Object catch (e) {
-      throw FormatException('$path: bad prop clip ($e)');
+      throw FormatException('$f: bad prop clip ($e)');
     }
   };
 
@@ -558,7 +558,7 @@ class SliceIndex {
   // alloc-cold: a chore's first ask, or one asked again after it went.
   ChoreData? _parseChore(String file, String key) => _timed('chore', key, () {
     final f = _find('json/chore', '$file.json');
-    return f == null ? null : ChoreData.load(f.path);
+    return f == null ? null : ChoreData.load(f);
   });
 
   /// The chore file whose master cut is named [name], else null. A master
@@ -594,7 +594,7 @@ class SliceIndex {
   Clip? _parseClip(String stem, String anm, String key) =>
       _timed('clip', key, () {
         final f = _find('animations/$stem', '${_stem(anm)}.glb');
-        return f == null ? _retargetedClip(stem, anm) : Clip.load(f.path);
+        return f == null ? _retargetedClip(stem, anm) : Clip.load(f);
       });
 
   // alloc-cold: once per (clip, skeleton) the slice lacks, then cached.
@@ -608,12 +608,13 @@ class SliceIndex {
     final sk = skeleton(stem);
     if (sk == null) return null;
     final dirs = _clipDirs ??= () {
-      return [
-        for (final e in sliceListing(root, 'animations').whereType<Directory>())
-          if (e.path.split(RegExp(r'[/\\]')).last case final n
-              when n != '_props')
-            n,
-      ]..sort();
+      final out = <String>[];
+      for (final e in sliceEntries(root, 'animations')) {
+        if (e.file != null) continue;
+        final n = e.rel.substring(e.rel.lastIndexOf('/') + 1);
+        if (n != '_props') out.add(n);
+      }
+      return out..sort();
     }();
     Clip? best;
     var missing = 0;
@@ -621,7 +622,7 @@ class SliceIndex {
       if (lowerName(dir) == lowerName(stem)) continue;
       final f = _find('animations/$dir', '${_stem(anm)}.glb');
       if (f == null) continue;
-      final c = Clip.load(f.path);
+      final c = Clip.load(f);
       if (!c.pose.keys
           .followedBy(c.additive.keys)
           .any((j) => sk.indexOf(j) != null)) {
@@ -715,11 +716,11 @@ class SliceIndex {
       _events[nameCrc] ?? _eventSymbols[nameCrc.toLowerCase()];
 
   late final Map<String, String> _eventSymbols = () {
-    final f = File(sliceFile(root, 'audio/event_symbols.json'));
-    if (!f.existsSync()) return const <String, String>{};
+    final f = sliceGameFile(root, 'audio/event_symbols.json');
+    if (f == null) return const <String, String>{};
     return {
       for (final MapEntry(:key, :value)
-          in (jsonDecode(f.readAsStringSync()) as Map).entries)
+          in (jsonDecode(f.readAsString()) as Map).entries)
         '$key'.toLowerCase(): '$value',
     };
   }();
@@ -728,48 +729,44 @@ class SliceIndex {
   /// slices hold `<stem>.mp3`, S2's (whose voice bank remuxes to Ogg)
   /// `<stem>.ogg`; the one the slice has, `.mp3` when neither is there.
   String voiceFile(String stem) => _voiceFiles[stem] ??=
-      File(sliceFile(root, 'audio/voice/$stem.mp3')).existsSync() ||
-          !File(sliceFile(root, 'audio/voice/$stem.ogg')).existsSync()
+      sliceGameFile(root, 'audio/voice/$stem.mp3') != null ||
+          sliceGameFile(root, 'audio/voice/$stem.ogg') == null
       ? '$stem.mp3'
       : '$stem.ogg';
   final _voiceFiles = <String, String>{};
 
   /// Whether the slice holds a recording for the voice [stem].
   bool hasVoice(String stem) => _hasVoice[stem] ??=
-      File(sliceFile(root, 'audio/voice/$stem.mp3')).existsSync() ||
-      File(sliceFile(root, 'audio/voice/$stem.ogg')).existsSync();
+      sliceGameFile(root, 'audio/voice/$stem.mp3') != null ||
+      sliceGameFile(root, 'audio/voice/$stem.ogg') != null;
   final _hasVoice = <String, bool>{};
 
-  Map<String, Object?>? _json(String path) => _jsonAt(sliceFile(root, path));
+  Map<String, Object?>? _json(String path) =>
+      _jsonAt(sliceGameFile(root, path));
 
-  /// The JSON object in the file at [path] (found already: [_find]), or null.
-  Map<String, Object?>? _jsonAt(String path) {
-    final f = File(path);
-    if (!f.existsSync()) return null;
+  /// The JSON object in [f] (found already: [_find]), or null.
+  Map<String, Object?>? _jsonAt(GameFile? f) {
+    if (f == null) return null;
     try {
-      return jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+      return jsonDecode(f.readAsString()) as Map<String, Object?>;
     } on Object catch (e) {
-      throw FormatException('${f.path}: malformed JSON ($e)');
+      throw FormatException('$f: malformed JSON ($e)');
     }
   }
 
   /// [name] in [dir], exact or case-insensitive (Telltale names ignore case).
   /// A miss consults the folder's listing, read once per folder (a chore or
   /// animation folder holds thousands of files on the data drive).
-  File? _find(String dir, String name) {
-    final exact = File(sliceFile(root, '$dir/$name'));
-    if (exact.existsSync()) return exact;
-    final index = _dirIndex[dir] ??= () {
-      return {
-        for (final f in sliceListing(root, dir).whereType<File>())
-          lowerName(f.uri.pathSegments.last): f.path,
-      };
-    }();
-    final path = index[lowerName(name)];
-    return path == null ? null : File(path);
+  GameFile? _find(String dir, String name) {
+    final exact = sliceGameFile(root, '$dir/$name');
+    if (exact != null) return exact;
+    final index = _dirIndex[dir] ??= {
+      for (final f in sliceFiles(root, dir)) lowerName(f.baseName): f,
+    };
+    return index[lowerName(name)];
   }
 
-  final _dirIndex = <String, Map<String, String>>{};
+  final _dirIndex = <String, Map<String, GameFile>>{};
 
   /// [SliceIndexMeshJoints.meshJoints] per agent entry, with the skeleton it
   /// was made for, and the meshes' bone lists by lower-cased stem.

@@ -11,7 +11,7 @@ void main() {
   final path =
       Platform.environment['MCSM_SLICE_S2'] ??
       convertedSlice('ep203', season: 's2');
-  final skip = File('$path/manifest.json').existsSync()
+  final skip = sliceGameFile(path, 'manifest.json') != null
       ? false
       : 'no slice at $path';
   const attack = 'skM1_petraHoldSwordCombat_attackA.anm';
@@ -45,13 +45,11 @@ void main() {
   test('a Lua-picked fighter plays a clip the slicer bound elsewhere', () {
     final s = SliceIndex(path);
     expect(
-      File(
-        sliceFile(
-          path,
-          'animations/skM1_jack203/${attack.replaceAll('.anm', '.glb')}',
-        ),
-      ).existsSync(),
-      isFalse,
+      sliceGameFile(
+        path,
+        'animations/skM1_jack203/${attack.replaceAll('.anm', '.glb')}',
+      ),
+      isNull,
     );
     final jack = s.clip('skM1_jack203', attack)!;
     expect(jack.pose, isNotEmpty);

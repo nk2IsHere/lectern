@@ -3,14 +3,27 @@ import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_chore/testing.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 import 'package:test/test.dart';
 
 void main() {
+  for (final packed in [false, true]) {
+    group(packed ? 'packed' : 'folder', () => _tests(packed: packed));
+  }
+}
+
+void _tests({required bool packed}) {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('slice_index'));
   tearDown(() => dir.deleteSync(recursive: true));
+
+  /// The slice's index, read from its archive when [packed].
+  SliceIndex open() {
+    if (packed) packOverlay(dir.path);
+    return SliceIndex(dir.path);
+  }
 
   void write(String path, Object json) {
     File('${dir.path}/$path')
@@ -95,7 +108,7 @@ void main() {
 
   test('agents, skeletons, chores, clips, lines and events', () {
     slice();
-    final s = SliceIndex(dir.path);
+    final s = open();
     expect(s.agent('olivia')!.name, 'Olivia');
     expect(s.agent('Olivia')!.skeleton, 'skM1_olivia');
     expect(s.agent('cam_A')!.skeleton, isNull);
@@ -125,7 +138,7 @@ void main() {
   // still names it), one nothing holds is parsed again.
   test('clips let go at a scene close come back as themselves while held', () {
     slice();
-    final s = SliceIndex(dir.path);
+    final s = open();
     final loads = <String>[];
     s.onLoad = (kind, name, ms) => loads.add(name);
     var held = s.clip('skM1_olivia', 'walk.anm');
@@ -148,7 +161,7 @@ void main() {
     File(
       '${dir.path}/json/chore/a.chore.json',
     ).copySync('${dir.path}/json/chore/b.chore.json');
-    final s = SliceIndex(dir.path);
+    final s = open();
     final loads = <String>[];
     s.onLoad = (kind, name, ms) => loads.add(name);
     var a = s.chore('a.chore');
@@ -175,7 +188,7 @@ void main() {
   test('loads are reported once each; case-insensitive names resolve; a '
       'file added later still resolves', () {
     slice();
-    final s = SliceIndex(dir.path);
+    final s = open();
     final loads = <(String, String)>[];
     s.onLoad = (kind, name, ms) {
       expect(ms, greaterThanOrEqualTo(0));
@@ -190,6 +203,8 @@ void main() {
       ('clip', 'skM1_olivia/walk.anm'),
       ('chore', 'missing.chore'),
     ]);
+    // A packed overlay lists its loose files once, when it is first read.
+    if (packed) return;
     write('json/chore/late.chore.json', file(chore('late.chore', 1, [], [])));
     expect(s.chore('late.chore'), isNotNull, reason: 'exact names still stat');
   });
@@ -197,7 +212,7 @@ void main() {
   test('every entry knows its place in allAgents, runtime ones after the '
       'manifest\'s (replicas name entries by it)', () {
     slice();
-    final s = SliceIndex(dir.path);
+    final s = open();
     final a = s.addRuntimeAgent('obj_x', {'kind': 'lookAt'});
     final all = s.allAgents.toList();
     for (final (i, e) in all.indexed) {
@@ -210,7 +225,7 @@ void main() {
   test('a runtime agent (AgentCreate) resolves by name, case-insensitively, '
       'and is marked runtime-only', () {
     slice();
-    final s = SliceIndex(dir.path);
+    final s = open();
     final a = s.addRuntimeAgent('obj_lookAtOlivia', {
       'kind': 'lookAt',
       'attachAgent': 'Olivia',
@@ -225,7 +240,7 @@ void main() {
   test('a runtime agent takes its skeleton from its entry, through a '
       'snapshot too (the in-world QTE arrows are skinned)', () {
     slice();
-    final s = SliceIndex(dir.path);
+    final s = open();
     s.addRuntimeAgent('ui_arrow', {
       'kind': 'other',
       'skeleton': 'ui_quicktimeEvent_arrow.skl',
@@ -233,8 +248,7 @@ void main() {
     expect(s.agent('ui_arrow')!.skeleton, 'ui_quicktimeEvent_arrow');
     final w = SnapWriter(SnapRegistry());
     s.snapWrite(w);
-    final again = SliceIndex(dir.path)
-      ..snapRead(SnapReader(SnapRegistry(), w.takeBytes()));
+    final again = open()..snapRead(SnapReader(SnapRegistry(), w.takeBytes()));
     expect(again.agent('ui_arrow')!.skeleton, 'ui_quicktimeEvent_arrow');
   });
 
@@ -249,7 +263,7 @@ void main() {
           {'name': 'ref', 'kind': 'other', 'scene': 'b.scene', 'x': 2},
         ],
       });
-      final s = SliceIndex(dir.path);
+      final s = open();
       expect(s.agent('ref')!.json['x'], 1);
       expect(
         [
@@ -264,7 +278,7 @@ void main() {
   group('errors name the file (plan global constraint)', () {
     test('a missing manifest', () {
       expect(
-        () => SliceIndex(dir.path),
+        () => open(),
         throwsA(
           isA<FormatException>().having(
             (e) => '$e',
@@ -280,7 +294,10 @@ void main() {
       File(
         '${dir.path}/json/chore/bad.chore.json',
       ).writeAsStringSync('{"root": {"\$type": "Chore"}}');
-      final s = SliceIndex(dir.path);
+      File(
+        '${dir.path}/animations/skM1_olivia/broken.glb',
+      ).writeAsBytesSync([1, 2, 3]);
+      final s = open();
       expect(
         () => s.chore('bad.chore'),
         throwsA(
@@ -291,9 +308,6 @@ void main() {
           ),
         ),
       );
-      File(
-        '${dir.path}/animations/skM1_olivia/broken.glb',
-      ).writeAsBytesSync([1, 2, 3]);
       expect(
         () => s.clip('skM1_olivia', 'broken.anm'),
         throwsA(
@@ -333,7 +347,7 @@ void main() {
         'json/prop/lens.prop.json',
         prop([kvp('B', 3.0)], parents: ['base.prop']),
       );
-      final s = SliceIndex(dir.path);
+      final s = open();
       final p = s.prop('lens.prop')!;
       expect((p[symbolOf('A')], p[symbolOf('B')]), (1.0, 3.0));
       expect(s.prop('nope.prop'), isNull);
@@ -356,7 +370,7 @@ void main() {
           },
         ],
       });
-      final s = SliceIndex(dir.path);
+      final s = open();
       expect(s.agentValue('cam_A', 'Field of View'), 35.0);
       expect(s.agentValue('cam_a', 'Z'), 9.0);
       expect(s.agentValue('cam_A', 'Nope'), isNull);
@@ -367,7 +381,7 @@ void main() {
     test('a prefetched chore and clip are cached; the sync getter returns '
         'the same instance without a load', () async {
       slice();
-      final s = SliceIndex(dir.path)..jobs = JobPool(workers: 2);
+      final s = open()..jobs = JobPool(workers: 2);
       final loads = <String>[];
       s.onLoad = (kind, name, ms) => loads.add('$kind $name');
       final done = <String>[];
@@ -391,7 +405,10 @@ void main() {
     test('evict drops a prefetched entry the game never asked for, in '
         'flight too; used ones stay', () async {
       slice();
-      final s = SliceIndex(dir.path)..jobs = JobPool(workers: 2);
+      File(
+        '${dir.path}/json/chore/a.chore.json',
+      ).copySync('${dir.path}/json/chore/b.chore.json');
+      final s = open()..jobs = JobPool(workers: 2);
       final loads = <String>[];
       s.onLoad = (kind, name, ms) => loads.add('$kind $name');
       await s.prefetchChore('a.chore');
@@ -405,9 +422,6 @@ void main() {
       s.chore('a.chore');
       expect(loads, ['chore a.chore'], reason: 'parsed again when asked');
       // Dropped while its worker runs: the result never lands.
-      File(
-        '${dir.path}/json/chore/a.chore.json',
-      ).copySync('${dir.path}/json/chore/b.chore.json');
       final f = s.prefetchChore('b.chore');
       expect(s.evict('chore', 'b.chore'), isTrue);
       await f;
@@ -420,7 +434,7 @@ void main() {
     test('prefetches not asked for are listed by the close they came '
         'before', () async {
       slice();
-      final s = SliceIndex(dir.path)..jobs = JobPool(workers: 2);
+      final s = open()..jobs = JobPool(workers: 2);
       await s.prefetchChore('a.chore');
       expect(s.closeCount, 0);
       expect(s.unusedBefore(0), isEmpty);
@@ -436,7 +450,7 @@ void main() {
       'and the late worker result does not replace it (Review Focus 1)',
       () async {
         slice();
-        final s = SliceIndex(dir.path)
+        final s = open()
           ..jobs = JobPool(workers: 1)
           ..warm = true;
         final hitches = <String>[];
@@ -455,7 +469,7 @@ void main() {
       File('${dir.path}/json/chore/bad.chore.json')
         ..createSync(recursive: true)
         ..writeAsStringSync('{');
-      final s = SliceIndex(dir.path)..jobs = JobPool(workers: 1);
+      final s = open()..jobs = JobPool(workers: 1);
       await s.prefetchChore('bad.chore');
       expect(() => s.chore('bad.chore'), throwsFormatException);
     });
@@ -499,7 +513,7 @@ void main() {
 
     test('an explicit scene, then the live resolver, then the first entry', () {
       twoScenes();
-      final s = SliceIndex(dir.path);
+      final s = open();
       expect(s.agent('a')!.scene, 's1.scene');
       expect(s.agent('A', scene: 's2.scene')!.scene, 's2.scene');
       expect(s.agentValue('A', 'k'), 1);
@@ -520,7 +534,7 @@ void main() {
     // scene's agent, so a hidden scene's idles leave the shown one's alone.
     test('a scene-scoped chore drives a name only while its scene is live', () {
       twoScenes();
-      final s = SliceIndex(dir.path);
+      final s = open();
       final e = ChoreEngine(s);
       final s2 = s.allAgents.firstWhere((a) => a.scene == 's2.scene');
       s.liveAgent = (n) => n == 'a' ? s2 : null;
@@ -537,7 +551,7 @@ void main() {
     // and an explicit scene still resolve.
     test('with a live resolver, a non-live 3D agent is not found by name', () {
       twoScenes();
-      final s = SliceIndex(dir.path)..liveAgent = (_) => null;
+      final s = open()..liveAgent = (_) => null;
       expect(s.agent('A'), isNull);
       expect(s.agentValue('A', 'k'), isNull);
       expect(s.agent('A', scene: 's2.scene')!.scene, 's2.scene');
@@ -546,7 +560,7 @@ void main() {
 
     test('an episode slice: its set and kind', () {
       twoScenes();
-      final s = SliceIndex(dir.path);
+      final s = open();
       expect(s.isEpisode, isTrue);
       expect(s.episodeSet, isNull);
     });
@@ -574,7 +588,7 @@ void main() {
         },
       });
     }
-    final s = SliceIndex(dir.path);
+    final s = open();
     // No gate set: everything the slice holds loads.
     expect(s.chore('idle_crowd.chore'), isNotNull);
     var on = false;

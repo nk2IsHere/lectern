@@ -103,9 +103,8 @@ extension SliceIndexSkeletons on SliceIndex {
   SkeletonData? _skeleton(String stem) =>
       _parseSkeleton(_json('skeletons/$stem.json'));
 
-  static SkeletonData? _loadSkeleton(String path) => _parseSkeleton(
-    jsonDecode(File(path).readAsStringSync()) as Map<String, Object?>,
-  );
+  static SkeletonData? _loadSkeleton(GameFile f) =>
+      _parseSkeleton(jsonDecode(f.readAsString()) as Map<String, Object?>);
 
   /// [stem]'s skeleton parsed on a worker into the skeleton cache (perf: a
   /// scene's setup asks for its agents' skeletons).
@@ -114,9 +113,9 @@ extension SliceIndexSkeletons on SliceIndex {
     JobPriority priority = JobPriority.preload,
   }) {
     if (_skeletons.containsKey(stem)) return;
-    final f = File(sliceFile(root, 'skeletons/$stem.json'));
-    if (!f.existsSync()) return;
-    _prefetchInto('skeleton $stem', f.path, _loadSkeleton, (r) {
+    final f = sliceGameFile(root, 'skeletons/$stem.json');
+    if (f == null) return;
+    _prefetchInto('skeleton $stem', f, _loadSkeleton, (r) {
       _skeletons.putIfAbsent(stem, () => r);
     }, priority);
   }

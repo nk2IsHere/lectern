@@ -2,7 +2,6 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
@@ -13,15 +12,16 @@ import 'package:vector_math/vector_math.dart';
 import 'support/slice.dart';
 
 void main() {
-  final dir = Directory(sliceFile(slicePath, 'animations'));
-  final skip = dir.existsSync() ? false : 'no slice at $slicePath';
+  final skip = sliceEntries(slicePath, 'animations').isNotEmpty
+      ? false
+      : 'no slice at $slicePath';
 
   test("Jesse's HoldSword idle: 42 pose joints, no #root layer", () {
     final c = Clip.load(
-      sliceFile(
+      sliceGameFile(
         slicePath,
         'animations/skM1_jesse/skM1_idle_jesseHoldSword.glb',
-      ),
+      )!,
     );
     expect(c.pose, hasLength(42));
     expect(c.additive, isEmpty);
@@ -30,7 +30,7 @@ void main() {
 
   test("Olivia's 367345665 mouth-shape track", () {
     final c = Clip.load(
-      sliceFile(slicePath, 'animations/skM1_olivia/367345665.glb'),
+      sliceGameFile(slicePath, 'animations/skM1_olivia/367345665.glb')!,
     );
     final mouth = c.properties['adabdb16901a7989']!.values;
     expect(mouth.step(0), 'U');
@@ -43,22 +43,18 @@ void main() {
     List<double> nums(Object? v, List<double> or) =>
         v == null ? or : [for (final x in v as List) (x as num).toDouble()];
     var clips = 0;
-    for (final f in sliceListing(
-      slicePath,
-      'animations',
-      recursive: true,
-    ).whereType<File>()) {
-      if (!f.path.endsWith('.glb')) continue;
-      final glb = f.readAsBytesSync();
+    for (final f in sliceFiles(slicePath, 'animations', recursive: true)) {
+      if (!f.baseName.endsWith('.glb')) continue;
+      final glb = f.bytes();
       final n = ByteData.sublistView(glb).getUint32(12, Endian.little);
       final json =
           jsonDecode(utf8.decode(glb.sublist(20, 20 + n)))
               as Map<String, Object?>;
       final nodes = (json['nodes'] as List? ?? const []).cast<Map>();
       final ex = (json['extras'] as Map?) ?? const {};
-      final c = Clip.load(f.path);
+      final c = Clip.load(f);
       clips++;
-      expect(c.joints, [for (final n in nodes) n['name']], reason: f.path);
+      expect(c.joints, [for (final n in nodes) n['name']], reason: '$f');
       expect(c.rest, hasLength(nodes.length));
       for (final (i, node) in nodes.indexed) {
         final r = nums(node['rotation'], const [0, 0, 0, 1]);
@@ -79,7 +75,7 @@ void main() {
           for (final x in ex['boneScale'] as List? ?? const [])
             (x as num).toDouble(),
         ]),
-        reason: f.path,
+        reason: '$f',
       );
       expect(_bits([for (final q in c.boneRotationAdjust) ...q.storage]), [
         for (final q in ex['boneRotationAdjust'] as List? ?? const [])
@@ -91,7 +87,7 @@ void main() {
               nums(q, const [0, 0, 0, 1])[3],
             ).storage,
           ),
-      ], reason: f.path);
+      ], reason: '$f');
       expect(_bits([for (final v in c.boneAnimScale) ...v.storage]), [
         for (final v in ex['boneAnimScale'] as List? ?? const [])
           ..._bits(
@@ -101,27 +97,24 @@ void main() {
               nums(v, const [1, 1, 1])[2],
             ).storage,
           ),
-      ], reason: f.path);
-      final side = File('${f.path.substring(0, f.path.length - 4)}.json');
-      final sideLength = side.existsSync()
-          ? ((jsonDecode(side.readAsStringSync()) as Map)['length'] as num?)
+      ], reason: '$f');
+      final base = f.baseName;
+      final side = f.sibling('${base.substring(0, base.length - 4)}.json');
+      final sideLength = side != null
+          ? ((jsonDecode(side.readAsString()) as Map)['length'] as num?)
           : null;
       final length =
           (ex['length'] as num?)?.toDouble() ?? sideLength?.toDouble() ?? 0;
-      expect(_bits([c.length]), _bits([length]), reason: f.path);
+      expect(_bits([c.length]), _bits([length]), reason: '$f');
     }
     expect(clips, greaterThan(0));
   }, skip: skip);
 
   test('every slice clip loads and samples finite values', () {
     var clips = 0, tracks = 0;
-    for (final f in sliceListing(
-      slicePath,
-      'animations',
-      recursive: true,
-    ).whereType<File>()) {
-      if (!f.path.endsWith('.glb')) continue;
-      final c = Clip.load(f.path);
+    for (final f in sliceFiles(slicePath, 'animations', recursive: true)) {
+      if (!f.baseName.endsWith('.glb')) continue;
+      final c = Clip.load(f);
       clips++;
       for (final additive in [false, true]) {
         for (final j in (additive ? c.additive : c.pose).keys) {
@@ -137,7 +130,7 @@ void main() {
           );
         }
       }
-      expect(c.boneScale.length, c.joints.length, reason: f.path);
+      expect(c.boneScale.length, c.joints.length, reason: '$f');
     }
     // Includes the Procedural_LookAt axis clips, the clips of the chores
     // the game's Lua names, and the Lua prop-callback, style, remap,

@@ -46,7 +46,7 @@ extension SliceIndexCache on SliceIndex {
       'clip',
       key,
       _clips,
-      () => _find('animations/$stem', '${SliceIndex._stem(anm)}.glb')?.path,
+      () => _find('animations/$stem', '${SliceIndex._stem(anm)}.glb'),
       SliceIndex._loadClip,
       priority,
     );
@@ -65,7 +65,7 @@ extension SliceIndexCache on SliceIndex {
       'clip',
       key,
       _clips,
-      () => _find('animations/_props', '${SliceIndex._stem(anm)}.json')?.path,
+      () => _find('animations/_props', '${SliceIndex._stem(anm)}.json'),
       SliceIndex._propLoader(SliceIndex._stem(anm)),
       priority,
     );
@@ -75,8 +75,8 @@ extension SliceIndexCache on SliceIndex {
     String kind,
     String key,
     Map<String, T?> cache,
-    String? Function() resolve,
-    T? Function(String path) load,
+    GameFile? Function() resolve,
+    T? Function(GameFile f) load,
     JobPriority priority,
   ) {
     final pool = jobs;
@@ -84,10 +84,10 @@ extension SliceIndexCache on SliceIndex {
     if (pool == null) return Future.value();
     final running = _inflight[id];
     if (running != null) return running;
-    final path = resolve();
-    if (path == null) return Future.value();
+    final file = resolve();
+    if (file == null) return Future.value();
     final f = pool
-        .run(SliceIndex._job(load, path), priority: priority, label: id)
+        .run(SliceIndex._job(load, file), priority: priority, label: id)
         .then<void>(
           (r) {
             // A pool replaced or closed since (the session went), or
@@ -109,7 +109,7 @@ extension SliceIndexCache on SliceIndex {
               return;
             }
             cache[key] = r;
-            final bytes = _bytes(path);
+            final bytes = _bytes(file);
             _unused[id] = bytes;
             _unusedAt[id] = _clipEpoch;
             unusedBytes += bytes;
@@ -128,20 +128,20 @@ extension SliceIndexCache on SliceIndex {
     return f;
   }
 
-  /// Runs [load] of [path] on the pool and hands its result to [land]
+  /// Runs [load] of [file] on the pool and hands its result to [land]
   /// (nothing when the pool is gone or the load fails: the synchronous
   /// getter then loads it where the game asks).
   void _prefetchInto<T>(
     String id,
-    String path,
-    T? Function(String path) load,
+    GameFile file,
+    T? Function(GameFile f) load,
     void Function(T? r) land,
     JobPriority priority,
   ) {
     final pool = jobs;
     if (pool == null || _inflight.containsKey(id)) return;
     final f = pool
-        .run(SliceIndex._job(load, path), priority: priority, label: id)
+        .run(SliceIndex._job(load, file), priority: priority, label: id)
         .then<void>((r) {
           if (identical(jobs, pool)) land(r);
         }, onError: (Object _) {})
@@ -235,17 +235,16 @@ extension SliceIndexCache on SliceIndex {
     List<(Map<Object?, Object?>, List<String>)> agents,
     List<(String, String)> keys,
   ) => () {
-    Map<String, String>? listing;
+    Map<String, GameFile>? listing;
     final merged = <String, Map<String, Object?>?>{};
-    File? find(String file) {
-      final exact = File(sliceFile(root, 'json/prop/$file.json'));
-      if (exact.existsSync()) return exact;
+    GameFile? find(String file) {
+      final exact = sliceGameFile(root, 'json/prop/$file.json');
+      if (exact != null) return exact;
       listing ??= {
-        for (final f in sliceListing(root, 'json/prop').whereType<File>())
-          f.uri.pathSegments.last.toLowerCase(): f.path,
+        for (final f in sliceFiles(root, 'json/prop'))
+          f.baseName.toLowerCase(): f,
       };
-      final path = listing!['$file.json'.toLowerCase()];
-      return path == null ? null : File(path);
+      return listing!['$file.json'.toLowerCase()];
     }
 
     // [SliceIndex._prop]: the parents' keys, then the file's own.
@@ -254,7 +253,7 @@ extension SliceIndexCache on SliceIndex {
       final f = find(file);
       if (f == null) return null;
       final set =
-          (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map? ?? const {};
+          (jsonDecode(f.readAsString()) as Map)['root'] as Map? ?? const {};
       final out = <String, Object?>{};
       for (final p in (set['parents'] as List? ?? const []).cast<Map>()) {
         if (p['file'] case final String parent when parent.isNotEmpty) {
@@ -388,10 +387,10 @@ extension SliceIndexCache on SliceIndex {
     try {
       return Clip.sidecarOnly(
         SliceIndex._stem(anm),
-        jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+        jsonDecode(f.readAsString()) as Map<String, Object?>,
       );
     } on Object catch (e) {
-      throw FormatException('${f.path}: bad prop clip ($e)');
+      throw FormatException('$f: bad prop clip ($e)');
     }
   }
 
@@ -402,17 +401,17 @@ extension SliceIndexCache on SliceIndex {
     return [
       for (final MapEntry(:key, :value) in _dirIndex['json/chore']!.entries)
         if (key.startsWith(prefix) && key.endsWith('.chore.json'))
-          File(value).uri.pathSegments.last.replaceFirst(
+          value.baseName.replaceFirst(
             RegExp(r'\.json$', caseSensitive: false),
             '',
           ),
     ];
   }
 
-  static int _bytes(String path) {
+  static int _bytes(GameFile f) {
     try {
-      return File(path).lengthSync();
-    } on FileSystemException {
+      return f.length;
+    } on Object {
       return 0;
     }
   }

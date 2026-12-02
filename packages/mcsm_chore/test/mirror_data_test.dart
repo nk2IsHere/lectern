@@ -18,7 +18,7 @@ final ep101 =
     convertedSlice('ep101', season: 's1');
 
 void main() {
-  final hasSlice = File('$ep101/manifest.json').existsSync();
+  final hasSlice = sliceGameFile(ep101, 'manifest.json') != null;
   final slice = hasSlice ? SliceIndex(ep101) : null;
   final skip = !hasSlice
       ? 'no Ep101 slice at $ep101'
@@ -44,8 +44,8 @@ void main() {
       'skeletons, 987 their own, 1,722 in symmetric pairs, none −1; '
       'Jesse 53 = 11 + 42', () {
     var joints = 0, own = 0, paired = 0;
-    for (final f in sliceListing(ep101, 'skeletons')) {
-      final stem = f.uri.pathSegments.last.replaceAll('.json', '');
+    for (final f in sliceFiles(ep101, 'skeletons')) {
+      final stem = f.baseName.replaceAll('.json', '');
       final m = slice!.skeleton(stem)!.mirror!;
       for (final (i, j) in m.indexed) {
         joints++;
@@ -192,15 +192,15 @@ void main() {
   test('all 104 mirrored resources in 73 Ep101 chores play mirrored (no '
       '"played unmirrored" problem)', () {
     var chores = 0, resources = 0;
-    for (final f in sliceListing(ep101, 'json/chore')) {
-      final text = File(f.path).readAsStringSync();
+    for (final f in sliceFiles(ep101, 'json/chore')) {
+      final text = f.readAsString();
       // A cheap filter before parsing: some mFlags with 0x10000.
       if (!_flags
           .allMatches(text)
           .any((m) => int.parse(m[1]!) & 0x10000 != 0)) {
         continue;
       }
-      final name = f.uri.pathSegments.last.replaceAll('.json', '');
+      final name = f.baseName.replaceAll('.json', '');
       final n = _mirrored(jsonDecode(text) as Map<String, Object?>);
       if (n == 0) continue;
       chores++;

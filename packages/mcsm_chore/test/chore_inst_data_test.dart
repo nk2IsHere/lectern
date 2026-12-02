@@ -1,8 +1,6 @@
 @Tags(['slicedata'])
 library;
 
-import 'dart:io';
-
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
@@ -10,27 +8,28 @@ import 'package:test/test.dart';
 import 'support/slice.dart';
 
 void main() {
-  final dir = Directory(sliceFile(slicePath, 'json/chore'));
-  final skip = dir.existsSync() ? false : 'no slice at $slicePath';
+  final skip = sliceEntries(slicePath, 'json/chore').isNotEmpty
+      ? false
+      : 'no slice at $slicePath';
 
   test('every treehouse chore instantiates and updates over its length', () {
     final missing = <String>{};
     // Chores with unmodelled control value types don't load yet; see
     // model_data_test.
     final poseBlocks = <String>{};
-    ChoreData? tryLoad(String p) {
+    ChoreData? tryLoad(GameFile p) {
       try {
         return ChoreData.load(p);
       } on FormatException catch (e) {
         if (!e.message.contains('control value type')) rethrow;
-        poseBlocks.add(p);
+        poseBlocks.add(p.baseName);
         return null;
       }
     }
 
     ChoreData? load(String f) {
-      final p = sliceFile(slicePath, 'json/chore/$f.json');
-      if (File(p).existsSync()) return tryLoad(p);
+      final p = sliceGameFile(slicePath, 'json/chore/$f.json');
+      if (p != null) return tryLoad(p);
       missing.add(f);
       return null;
     }
@@ -52,12 +51,9 @@ void main() {
       }
     }
 
-    final files = sliceListing(
-      slicePath,
-      'json/chore',
-    ).whereType<File>().toList();
+    final files = sliceFiles(slicePath, 'json/chore');
     for (final f in files) {
-      final data = tryLoad(f.path);
+      final data = tryLoad(f);
       if (data == null) continue;
       final i = ChoreInst(data, loader: load);
       problems.addAll(i.problems);

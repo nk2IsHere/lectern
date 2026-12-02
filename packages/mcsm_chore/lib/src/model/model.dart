@@ -1,5 +1,6 @@
-import 'dart:io';
 import 'dart:typed_data';
+
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../clip/quat.dart';
 import '../clip/skeleton_pose.dart';
@@ -701,17 +702,19 @@ class ChoreData {
 
   /// Loads a chore JSON; a missing or malformed file is a [FormatException]
   /// naming it.
-  static ChoreData load(String path) {
-    final f = File(path);
-    if (!f.existsSync()) throw FormatException('$path: missing chore JSON');
+  static ChoreData load(GameFile f) {
+    final Uint8List bytes;
     try {
-      return ChoreData.fromJson(
-        jsonFromBytes(f.readAsBytesSync()) as Map<String, Object?>,
-      );
+      bytes = f.bytes();
+    } on Object {
+      throw FormatException('$f: missing chore JSON');
+    }
+    try {
+      return ChoreData.fromJson(jsonFromBytes(bytes) as Map<String, Object?>);
     } on FormatException catch (e) {
-      throw FormatException('$path: ${e.message}');
+      throw FormatException('$f: ${e.message}');
     } on Object catch (e) {
-      throw FormatException('$path: malformed chore ($e)');
+      throw FormatException('$f: malformed chore ($e)');
     }
   }
 

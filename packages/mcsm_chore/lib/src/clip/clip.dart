@@ -1,7 +1,7 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_math/libm.dart' as libm;
 import 'package:vector_math/vector_math.dart';
 
@@ -424,21 +424,22 @@ class Clip {
         ),
   ];
 
-  /// Loads `<path>` (a `.glb`) and the `.json` sidecar beside it, if any.
-  /// A missing or malformed clip is a [FormatException] naming the file.
-  static Clip load(String path) {
-    final side = File('${path.substring(0, path.length - 4)}.json');
-    final base = path.split(RegExp(r'[/\\]')).last;
+  /// Loads the clip [f] (a `.glb`) and the `.json` sidecar beside it, if
+  /// any. A missing or malformed clip is a [FormatException] with the file.
+  static Clip load(GameFile f) {
+    final base = f.baseName;
+    final stem = base.substring(0, base.length - 4);
     try {
+      final side = f.sibling('$stem.json');
       return Clip.parse(
-        File(path).readAsBytesSync(),
-        name: base.substring(0, base.length - 4),
-        sidecar: side.existsSync()
-            ? jsonFromBytes(side.readAsBytesSync()) as Map<String, Object?>
-            : null,
+        f.bytes(),
+        name: stem,
+        sidecar: side == null
+            ? null
+            : jsonFromBytes(side.bytes()) as Map<String, Object?>,
       );
     } on Object catch (e) {
-      throw FormatException('$path: bad clip ($e)');
+      throw FormatException('$f: bad clip ($e)');
     }
   }
 

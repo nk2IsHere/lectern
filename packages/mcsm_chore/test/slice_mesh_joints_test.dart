@@ -3,11 +3,18 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
 /// An agent's run-time skeleton keeps the joints its meshes name and their
 /// ancestors (formats/s2/frame.md "Skeletons keep their meshes' joints").
 void main() {
+  for (final packed in [false, true]) {
+    group(packed ? 'packed' : 'folder', () => _tests(packed: packed));
+  }
+}
+
+void _tests({required bool packed}) {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('mesh_joints'));
   tearDown(() => dir.deleteSync(recursive: true));
@@ -108,6 +115,7 @@ void main() {
     mesh('jesse_legs', [symbolOf('ankle_L')]);
     mesh('rock', [symbolOf('not_a_joint')]);
     mesh('jesse_glove', [symbolOf('wrist_R')]);
+    if (packed) packOverlay(dir.path);
     final s = SliceIndex(dir.path);
     final sk = s.skeleton('skM1_jesse')!;
     // The root and shoulder stay as the elbow's ancestors, the left elbow as

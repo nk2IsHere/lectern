@@ -66,11 +66,10 @@ extension SliceIndexMeshJoints on SliceIndex {
   Set<String> _meshBones(String stem) => _meshBoneSets[lowerName(stem)] ??= () {
     final f = _find('meshes', '$stem.glb');
     if (f == null) return const <String>{};
-    final r = f.openSync();
     try {
-      final head = r.readSync(20);
+      final head = f.range(0, 20);
       final len = ByteData.sublistView(head).getUint32(12, Endian.little);
-      final json = jsonDecode(utf8.decode(r.readSync(len))) as Map;
+      final json = jsonDecode(utf8.decode(f.range(20, len))) as Map;
       return {
         for (final m in (json['meshes'] as List? ?? const []).cast<Map>())
           for (final b
@@ -79,8 +78,6 @@ extension SliceIndexMeshJoints on SliceIndex {
       };
     } on Object {
       return const <String>{};
-    } finally {
-      r.closeSync();
     }
   }();
 }
