@@ -1,96 +1,101 @@
 ---
 name: goals
-description: Open goals for mcsm — the UI, HDR output next, mods not compiled into the player, production (a launcher and common UI, streamed assets at cuts and scene swaps, audio pools; the game stays a folder of overlays), the S2 port, 60 fps, the restructure and re-prune, S2-style menus, one engine for both seasons (runtime and data; the renderer is one), another perf run, the editor
+description: Open goals for mcsm with where each stands — archives and schedules in flight; tests without private data, female overlays, the Windows check, 60 fps, one set of shaders, audio pools, one engine, runtime mods and mods not compiled in, the docs' re-prune, the choice flowchart, the mods for smooth transitions and a Vibrant Visuals look, the editor
 type: project
 ---
 
 # Goals
 
-Open goals, roughly in the order they are expected to be worked on.
-What is in flight right now is in [state.md](state.md).
+Open goals with where each stands. The owner sets their order; what is in flight right now is in [state.md](state.md).
+Done goals leave this page: their results live in the area docs and their choices in [decisions.md](decisions.md).
 
-## Re-prune before mods
+## In flight
 
-- The restructure is done (2026-11-02 to 11-24); before the mod and editor work, prune the docs again; the hard limit may drop to 800 lines then.
+### Overlays packed into archives
 
-## One set of shaders for both seasons
+- Each overlay packed into its data archive and `cooked.zip` beside its `metadata.yml`, archives the default form, loose files over them, the folder form kept for development and mods (owner, 2026-12-01 and 02; [spec](../superpowers/specs/2026-12-02-overlay-archives-design.md), [plan](../superpowers/specs/2026-12-02-overlay-archives-plan.md)).
+- Status: A1–A7 done (the archive library, every reader, `pack`/`unpack`/`mark`, the slicer and cook writing either form, S2 sliced into archives, measured). Cold reads on the workstation's spinning disk are much faster packed (Ep201's recap 16.7 → 9.8 s); warm holds are slower, and that is being fixed before the live folders are packed (A8) and the corpus runs (A9).
 
-- S2 ships its effects as precompiled permutations (186 effects × static and dynamic feature bits, plus 486 node-compiled material CRCs; 68,865 distinct programs), so a translated slice's shader count grows with every combination it draws.
-- Fold them back: each effect written once as a shader with its features as flags (compile-time defines for the combinations a slice uses, or uniform branches where measured cheap), proven against the translated permutations by differential tests on random and captured inputs; materials generated from their node graphs if T3MaterialData carries enough of them.
-- S1's hand-ported .fmat shaders become the S1 effect set of the same framework, so both seasons share one look pipeline and the shader count is bounded by effects and materials, not combinations.
-- Graphics end up in standard, extensible formats, not mirrors of the exe's tables (owner, 2026-11-04): glTF 2.0 meshes and scenes; glTF materials with KHR extensions where they fit and one extension of ours for what has none (lightmaps and their UV set, Enlighten, glow, the toon outline); standard images; readable GLSL effects referenced by name. The renderer reads those; the exe's layouts and the translated DXBC remain the test oracle that proves the readable form draws the same picture. Our own formats stay where no standard exists (flows, chores, routes, snapshots).
-- The [design](../superpowers/specs/2026-11-07-s2-native-graphics-design.md): measured (a material's own code is about 50 of a lit shader's 1,200–1,500 instructions), so Mesh becomes one flagged effect plus glTF materials and a few surface functions.
+### Schedules for both seasons
 
-## 60 fps on the reference Mac
+- S1's preload schedules, empty today because S1's data has no preload packages, derived from the flows, scenes and dialogs and checked against recorded runs; the same derivation fills what S2's packages miss (owner, 2026-12-02). Feeds streaming's read-ahead and the archives' order.
 
-- Every scene of every sliced episode holds frame time ≤ 16.7 ms at p99 and max (not p50) on the reference M2 Pro, measured per scene on a quiet machine with the scene benchmark.
-- Memory stays bounded through a whole episode, with no growth per scene change, well below the point where the machine swaps.
-- The 2015 original ran comfortably on the hardware of its time, so a cost far above what that engine needed is waste to fix at the root.
-- Performance work reads what the AOT compiler produces for hot paths and reports bytes allocated per frame and GC time; data-oriented layouts and SIMD where measured to pay, bit-identical to the scalar reference.
-- The measure of thread separation is the player's sim reaching headless IPC.
-- What is still over target is listed in [docs/areas/perf.md](../areas/perf.md).
+## Before others can test and ship it
 
-## Another performance run
+### Tests without private data
 
-- After the shadow and glow landings of 2026-10-31, run a fresh per-scene measurement against the 60 fps goal on a quiet machine, then fix structural causes in the heavy scenes, frames byte-identical.
+- No test reads our private evidence; oracle expectations are committed fixtures of measured numbers; tests that need game data read the player's own installs and skip cleanly without them ([testing](../areas/testing.md) "Test data"; owner, 2026-12-02: tests on non-public data mean only we can test and release).
+- Status: the rule and three tests done; still reading private data: the two preshader tests, the Enlighten crate's oracle tests, and 12 tests that read `$MCSM_DATA/research` or `reference` (listed in testing.md's open items).
 
-## Production, next
+### Windows on real hardware
 
-- prismarine, the toolkit of the game's generic parts, is done (2026-11-29: the [plan](../superpowers/specs/2026-11-24-prismarine-project-plan.md)). Next everything is made production grade (owner, 2026-11-22):
-  - the audio pools (below);
-  - a launcher and one common UI for the whole game, both seasons, plus prismarine's own UI for the debug tools;
-  - cut and scene swaps without hitches, with assets streamed in ahead of the cuts and scenes that need them rather than loaded in the switch's hold.
+- The player run natively on Windows on the workstation's own hardware (the owner boots it into Windows), HDR on its TV included; until now Windows ran only in the build VM and on a low-end tablet.
 
-## Audio pools
+### Female Jesse in every episode
 
-- A slice's sounds cooked into pools, so a scene's audio loads in a few large reads. The rest of the slice clean-up is done: branch tables beside every episode, S1's included (`cooked/branches.json`), and one renderer for both seasons (2026-11-29, the [one builder](../superpowers/specs/2026-11-24-one-builder.md)).
+- A female overlay (`ep<n>_female`) sliced for every episode, so every Jesse the menu offers plays (proven on Ep101 and Ep201; about 1.5–2.4 GB an episode).
 
-## Overlays, not one slice
+## Performance
 
-- The game stays one folder of overlays (owner, 2026-11-29): each season holds each path once and an episode holds what differs from its season ([one game folder](../superpowers/specs/2026-11-25-game-tree.md)). The merge of every episode into one slice is dropped for good; shared assets are deduplicated within a season by the overlays, and the seasons share almost nothing.
+### 60 fps
 
-## Overlays packed into archives
+- Every scene of every episode holds frame time ≤ 16.7 ms at p99 and max on the reference Mac (M2 Pro), measured per scene on a quiet machine; memory bounded through a whole episode with no growth per scene change, well below swapping; the same on the workstation's RTX at 4K.
+- Performance work reads what the AOT compiler produces for hot paths and reports bytes allocated per frame and GC time; structural fixes, frames byte-identical.
+- Status: not reached. The Mac's switch holds are about 1–1.5 s (mostly the open's own sim ticks), its footprint 4.8–5 GB median; at 4K on the RTX the menu holds 59 frames a second and Ep201's 3D pictures about 54 a second, with the UI isolate, the workers and the GPU next ([perf](../areas/perf.md)). A fresh per-scene measurement on a quiet machine comes first.
 
-- Each overlay can be packed into one archive (zip), and packed is the default for a shipped game, as CryEngine's `.pak` files are (owner, 2026-12-01; after streaming and HDR output): the game folder then holds a season's and each episode's archive beside their `metadata.yml`, and the lookup reads through them as it reads folders today; an unpacked folder stays usable for development and mods. Designed in the [overlay archives spec](../superpowers/specs/2026-12-02-overlay-archives-design.md) and decided by the owner (2026-12-02, [decisions](decisions.md)); its [plan](../superpowers/specs/2026-12-02-overlay-archives-plan.md) has the steps.
+### Audio pools
 
-## One UI in Flutter
+- A slice's sounds cooked into pools, so a scene's audio loads in a few large reads.
 
-- Every menu, interaction and presentation scene of both seasons drawn by Flutter in S2's look, as the game's launcher, save screen and settings too; the game's Lua keeps every rule; edits to the game live in the first mod overlay (owner, 2026-11-29: the [design](../superpowers/specs/2026-11-29-flutter-ui-design.md) and its [plan](../superpowers/specs/2026-11-29-flutter-ui-plan.md)).
-- A choice flowchart per episode in the style of Detroit: Become Human's (owner, 2026-11-20): the choices taken, the branches they open and the scene and cutscene variants each leads to, drawn from the branch tables each episode's bring-up records ([testing](../areas/testing.md) "The episode check").
+## The engine
 
-## HDR output
+### One set of shaders for both seasons
 
-- The picture to HDR displays (owner, 2026-11-30): macOS EDR and HDR10 swapchains on Windows and Linux, the renderers' tone mapping made HDR-aware (S2's filmic curve, S1's look extended), the UI at paper white, a peak and brightness setup beside the brightness screen; SDR output stays as it is. Designed through brainstorm and spec before work starts.
+- S2's 68,865 precompiled permutations (186 effects × feature bits, 486 node-compiled materials) folded back into effects written once with their features as flags, proven against the translated permutations by differential tests; S1's hand-ported shaders become the S1 effect set of the same framework ([design](../superpowers/specs/2026-11-07-s2-native-graphics-design.md)).
+- Graphics in standard, extensible formats (owner, 2026-11-04): glTF 2.0 meshes, scenes and materials (KHR extensions, one of ours for what has none: lightmaps, Enlighten, glow, the outline), standard images, readable GLSL effects; the exe's layouts stay the test oracle.
+- Status: one renderer and builder for both seasons is done (2026-11-29); the permutations are not folded yet.
 
-## Mods with screens and logic
+### One engine for both seasons
 
-- After the UI: runtime mods as decided (decisions.md "Code in mods, two tiers"): a mod's Lua over PrismUI and the game's API, its screens as `rfw` files bound to the UI model, its assets and precompiled shader bundles as overlay files, all working in the shipped app; build-time mods for Dart packages compiled into the app.
+- One runtime and one handling path for both seasons, S1's data (its UI included) converted to S2's formats where they differ.
+- Status: the renderer is shared; the runtime and the data are not.
 
-## Mods not compiled into the player
+### S1's glow-max check
 
-- Build-time mods (today `mods/ui` and `mods/hdr`, decisions.md "Code in mods, two tiers") are Dart packages compiled into the player and registered statically when it starts: every build carries every such mod's code, and adding or removing one means building the player again; the game folder's pointer only turns a compiled-in mod on or off (owner, 2026-12-02: "definitely a problem", with no good solution known yet).
-- Later: a way for such mods to come and go without a player build (candidates to weigh then: more of a mod's work in the runtime tier, a mod compiled against a stable player API and loaded as a separate isolate group's kernel, a plugin boundary in prismarine), designed through brainstorm → spec.
+- `LookPasses` looks for S1's programs in a path that does not exist, so S1's glow-max check has always been off; fixing it may change S1's glow frames, so it is checked against the exe first.
 
-## One engine for both seasons
+## The UI
 
-- After S1 and S2 are both playable, unify them: one runtime and one handling path. The renderer is one since 2026-11-29: both seasons draw through one builder, our own programs and one pulled path.
-- S1's data, its UI included, is converted to S2's formats where they differ, not the other way round.
+### A choice flowchart per episode
 
-## Smooth transitions (a mod)
+- In the style of Detroit: Become Human's (owner, 2026-11-20): the choices taken, the branches they open and the scene and cutscene variants each leads to, drawn from the branch tables each episode's bring-up records. The rest of the Flutter UI is done (menus, in-play screens, pads, developer options; [player](../areas/player.md)).
 
-- The shipped game snaps at many cuts and chore hand-overs; the port keeps them, and the quirk notes list them.
-- A later, opt-in mod eases placement discontinuities at presentation only (detect a jump on a frame with no cut, ease it over a few frames, or hold a cut until blocking settles), so the sim stays exact and the mod can be switched off.
-- Design it through brainstorm → spec when mod work starts.
+## Mods
 
-## A Vibrant Visuals look (a mod)
+### Mods with screens and logic
 
-- A later, opt-in look modelled on Minecraft's [Vibrant Visuals](https://minecraft.wiki/w/Vibrant_Visuals) (owner, 2026-11-04): physically based block and character materials (colour, metalness, emissive, roughness, normal or height maps), directional sun and moon light with shadows, volumetric fog and light shafts, water reflections, emissive blocks as lights, bloom and colour grading.
-- It builds on the standard formats of "One set of shaders for both seasons": another effect set over the same glTF scenes and materials, chosen by an option, so the faithful look stays the default and untouched.
-- Design it through brainstorm → spec when mod work starts.
+- Runtime mods as decided (decisions.md "Code in mods, two tiers"): a mod's Lua over PrismUI and the game's API, its screens as `rfw` files bound to the UI model, its assets and precompiled shader bundles as overlay files, all working in the shipped app.
 
-## Editor
+### Mods not compiled into the player
 
-- A far-future editor for chores and gameplay with good UX.
-- Keep every format readable, editable and writable back (typed JSON, flow, glTF, Lua source or bytecode with its decompiled view).
-- All game assets editable, Enlighten's `.bin` data included (owner, 2026-11-07), after every S2 episode plays with no major glitches: natural forms where they exist, a documented layout for solver arrays.
-- Edited or decompiled Lua is checked for equivalence with differential traces against the original.
+- Build-time mods (today `mods/ui` and `mods/hdr`) are Dart packages compiled into the player and registered when it starts: every build carries every such mod's code, and adding or removing one means building the player again; the game folder's pointer only turns a compiled-in mod on or off (owner, 2026-12-02: "definitely a problem", no good solution known yet). Later, designed through brainstorm → spec; candidates then: more of a mod's work in the runtime tier, a mod compiled against a stable player API and loaded as its own isolate group, a plugin boundary in prismarine.
+
+### Smooth transitions (a mod)
+
+- An opt-in mod that eases the shipped game's snaps at cuts and chore hand-overs at presentation only (the sim stays exact), designed when mod work starts.
+
+### A Vibrant Visuals look (a mod)
+
+- An opt-in look modelled on Minecraft's [Vibrant Visuals](https://minecraft.wiki/w/Vibrant_Visuals) (owner, 2026-11-04): physically based materials, sun and moon light with shadows, volumetric fog and light shafts, water reflections, emissive blocks as lights, bloom and grading; another effect set over the same glTF scenes, the faithful look the default.
+
+## Housekeeping
+
+### Re-prune the docs
+
+- Prune the docs again before the mod and editor work; the hard limit may drop to 800 lines then.
+
+## Far future
+
+### Editor
+
+- An editor for chores and gameplay with good UX; every format readable, editable and writable back; all assets editable, Enlighten's data included (owner, 2026-11-07); edited Lua checked for equivalence with differential traces against the original.
