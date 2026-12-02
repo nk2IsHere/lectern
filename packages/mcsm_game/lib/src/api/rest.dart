@@ -765,8 +765,12 @@ void bindRestApi(LuaContext ctx) {
   ]) {
     noop(n);
   }
-  // EngineQuit never calls settop: it returns its own arguments.
-  b('EngineQuit', (L) => L.getTop());
+  // EngineQuit never calls settop: it returns its own arguments. It ends
+  // the run, which the player takes as quitting the app.
+  b('EngineQuit', (L) {
+    s.sliceEnded ??= GameSession.sliceEndQuit;
+    return L.getTop();
+  });
 }
 
 String _typeOfExt(String ext) => switch (ext) {

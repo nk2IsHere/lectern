@@ -901,8 +901,13 @@ class GameSession implements SceneHooks {
   }
 
   /// The scene a SceneOpen named that the slice lacks: the slice's end
-  /// (the exe would load it). Null while playing.
+  /// (the exe would load it), or [sliceEndQuit] when the game asked to
+  /// quit. Null while playing.
   String? sliceEnded;
+
+  /// The [sliceEnded] of the game's EngineQuit (the pause menu's Exit
+  /// Game): the player closes the session and the app.
+  static const sliceEndQuit = 'EngineQuit';
 
   /// Whether the game's own way back to its main menu (`SubProject_Switch`
   /// to `Menu_Main.lua`, the pause menu's Main Menu) ends the slice, for a

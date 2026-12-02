@@ -11,7 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:mcsm_game/mcsm_game.dart'
-    show DebugMenuEntry, FlagOp, InputReplay;
+    show DebugMenuEntry, FlagOp, GameSession, InputReplay;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart'
     show
@@ -388,6 +388,15 @@ class _PlayerHostState extends State<PlayerHost> {
   /// starting one the game folder holds (the menu's Episode Select), else
   /// the menu.
   Future<void> _finished(String next) async {
+    // The game's Exit Game (EngineQuit): the session closes, then the app,
+    // as the main menu's Exit Game quits.
+    if (next == GameSession.sliceEndQuit) {
+      _log('the game quits');
+      final old = _session;
+      setState(() => _session = null);
+      await old?.close();
+      exit(0);
+    }
     if (!_fromMenu) return;
     final set = RegExp(r'^(Minecraft\d{3})').firstMatch(next)?[1];
     // The game's main menu asked to go on to the next episode
