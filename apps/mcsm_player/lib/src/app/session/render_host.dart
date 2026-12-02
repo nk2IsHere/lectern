@@ -723,14 +723,12 @@ class RenderHost {
   /// draws made ready over the frames as [ahead] makes an added scene's,
   /// its agents as the slice gives them until it opens
   /// (FramePlanMaker.warmNext), so its switch holds no warm-up ([warm]).
-  /// Two predicted scenes are held beyond the open ones while memory is to
-  /// spare, one when short (their textures and meshes given back when they
-  /// lapse). A higher [rank] replaces the weakest held one, which waits to
-  /// be made ready again after it, as does an equal one not made ready yet.
-  /// Rank 4 is a scene's scripts while it shows, with [shown], such as the
-  /// menu while the pause menu is up. Rank 3 is the game's own preload and
-  /// rank 1 a scene some dialog loads. [at] is the game time the game needs
-  /// the scene.
+  /// Two predicted scenes are held while memory is to spare, one when
+  /// short. A higher [rank] replaces the weakest held one, which waits as
+  /// does an equal one not made ready yet. Rank 4 is a scene's scripts while
+  /// it shows, with [shown] for the menu under the pause menu, 3 the game's
+  /// own preload and 1 a scene some dialog loads. [at] is the game time of
+  /// need.
   void predict(
     String named, {
     int rank = 3,
