@@ -83,6 +83,6 @@ UiSettingChoice promptsRow(PlayerOptions o) => UiSettingChoice(
   description:
       'The look of a pad\'s buttons in the menus\' hints. Auto takes the '
       'look of the pad in use: PlayStation for Sony\'s pads, Nintendo for '
-      'Nintendo\'s and Xbox for every other pad.\n'
+      'Nintendo\'s and Xbox for every other pad.\n\n'
       '${padsText(o.pads, o.padInUse)}',
 );
