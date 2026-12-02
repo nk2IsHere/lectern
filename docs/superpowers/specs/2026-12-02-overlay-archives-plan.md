@@ -67,28 +67,47 @@ a name in another case; `sliceFile` failing on a packed layer. The mcsm gate on 
 
 ## A3, the callers
 
-Every caller moves from a path to `GameFile`. Today `sliceFile` has 143 calls in 83 files (49 of them in tests),
-`sliceListing` 72 calls in 43 files (21 in tests), `slicePaths` 8, `sliceFileByCase` 1 and `mappedFile` 3. Outside
-the tests they are in `mcsm_game` (25 files), `mcsm_look` (13), `tools/mcsm` (9), the player (6), `mcsm_audio` (5),
-`mcsm_chore` (4), `mcsm_audio_out` (3), `mcsm_look_scene` and `mcsm_enlighten` (1 each). One commit per package,
-each with its tests, in this order:
+Every caller moves from a path to `GameFile`. Before the step `sliceFile` had 143 calls in 83 files (49 of them in
+tests), `sliceListing` 72 calls in 43 files (21 in tests), `slicePaths` 8, `sliceFileByCase` 1 and `mappedFile` 3. A
+path joined by hand under an overlay (`File('$slice/manifest.json')`, `'$cooked/<scene>/cooked.json'`) is a caller
+too. One commit per package, each with its tests.
 
-1. `mcsm_chore` (the slice index, the clip and chore readers) and `mappedFile`: a stored entry of a packed layer is
-   mapped from the page below its data, on macOS and Linux; Windows reads it into the heap as today.
-2. `mcsm_game` (the session's boot, records, flows, scripts, saves' slice reads, the preloader and the schedule).
-3. `mcsm_look`, `mcsm_look_scene` and `mcsm_enlighten`: textures, meshes and their heads (`readGlbHead` reads a range),
-   materials, pools, shader bundles, probes and Enlighten data. The streaming reads (`Assets.readAhead`,
-   `MeshStreams`) read through `readMany` where they read a scene's batch.
-4. Audio: `mcsm_audio` reads banks and events through `GameFile`. prismarine's `prismarine_audio_out` gets a source with
-   a range: its decoder and its stream feeder read `(path, offset, length)` with a read at a position in place of
+`GameFile` reads into the Dart heap: the bytes of an archive's read are native memory that is freed when the reading
+isolate ends, and a one-shot worker's result would lose them. `sibling` finds a file beside another in the same
+overlay (a clip's sidecar, a mesh's texture sidecar, an Enlighten scene's blobs), `sliceFiles` lists a folder's files,
+`sliceHasFolder` and `sliceSpelling` replace the folder checks and the case lookups, and `overlayGameFile` reads an
+overlay's own file. `packOverlay` and `unpackOverlay` (A4's core) are in `mcsm_paths`, so every package's tests run
+on packed fixtures.
+
+1. Done: `mcsm_chore` (the slice index, the clip and chore readers, their worker loads) and `mappedFile`, which maps a
+   stored entry of an archive from the 64 KB step below its data on macOS and Linux; Windows reads it into the heap.
+   The index's tests run on a folder and on a packed slice.
+2. Done: `mcsm_game` (the session's boot, records, flows, scripts, the preloader and the schedule, its tests and the
+   episode check) and `mcsm_enlighten`: a scene opens from its manifest's `GameFile` and the files it lists, which the
+   Rust side takes in memory (`mcsm_enl_open_files`) in place of a folder path. A test opens an Enlighten scene
+   packed in an archive and compares its solve with the folder's.
+3. Done for the slice's files: `mcsm_look` and `mcsm_look_scene` (textures, meshes and their heads, materials and
+   their sidecars, probes, fonts, particles, the S1 shipped mips). `Assets.readAhead` reads an archive's queued
+   entries on a worker isolate in batches of one archive (up to 32 MB a batch within its 192 MB), through
+   `Archive.readMany`: a scene's entries lie together in the archive's order of first need, and neighbours in the file
+   come in one read. A file on disk is read by dart:io's threads as before. The streaming design's worker group
+   (its step 6) takes these batches over when it exists. A mesh head read ahead by `SliceAssets` reads an archive's
+   entry on its own isolate: a head is the first chunk of a GLB.
+4. Next: the cooked root. `prismarine_render`'s `Pulled` reads `<overlay>/cooked/<scene>/cooked.json`, its pools and
+   texture arrays by path (`RenderAssets.atDirectory`), and `ShaderIndex.load`, the S1 programs of `LookPasses` and
+   `Assets`' shards and merged forms read `<overlay>/cooked/shaders/` by path. `prismarine_render` gets a source of
+   files that the app gives (bytes, bytes off the isolate, a listing of folders), landed in prismarine first; mcsm
+   gives it the overlay's `cooked/` through `overlayGameFile` and `sliceEntries`.
+5. Audio: `mcsm_audio` reads banks and events through `GameFile`. prismarine's `prismarine_audio_out` gets a source
+   with a range: its decoder and its stream feeder read `(path, offset, length)` with a read at a position in place of
    `std::fs::read(path)`, with a test against a stored entry of a real archive. That change is landed in prismarine
    first. `mcsm_audio_out` passes each voice file's `storedRange`.
-5. The player and `tools/mcsm`'s readers (cook, verify, catalog).
+6. The player and `tools/mcsm`'s readers (cook, verify, catalog, the game folder tools).
 
-A path that bypasses the lookup (`File('$slice/…')`, a folder joined by hand) is found by running on a packed copy
-whose overlay folders hold only `metadata.yml` and the archive: such a read fails. The check of each commit is the
-package's tests and the gate on the folder form; at the end of A3: D1 and the route fingerprints unchanged on the
-folder form, then the same on a packed copy of the treehouse and of Ep201 made with A4's tool.
+A path that bypasses the lookup is found by running on a packed copy whose overlay folders hold only `metadata.yml`
+and the archive: such a read fails. The check of each commit is the package's tests and the D1 seed fingerprint
+(`route_bench seed --until=40 --fingerprint`) against the D1 reference's, on the folder form; at the end of A3: D1 and
+the route fingerprints unchanged on the folder form, then the same on a packed copy of the treehouse and of Ep201.
 
 The alloc lint stays: a read of a file is cold work (`// alloc-cold:`), as the reads it replaces are.
 
