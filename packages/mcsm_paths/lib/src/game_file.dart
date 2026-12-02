@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:prismarine_archive/prismarine_archive.dart';
 
+import 'packed_layer.dart';
+
 /// A file of the game folder, a file on disk or an entry of an overlay's
 /// archive (the overlay archives spec in docs/superpowers/specs). It crosses
 /// isolates as a string and two numbers. An entry's archive stays open for
@@ -93,8 +95,8 @@ final class GameFile {
 
   // alloc-cold: a file looked up once beside another.
   /// The file at [rel] from this file's folder in the same overlay, or
-  /// null. [rel] may hold `..` parts. A packed file's sibling is an entry
-  /// of its archive.
+  /// null. [rel] may hold `..` parts. A packed file's sibling is a loose
+  /// file of its overlay's folder or an entry of one of its archives.
   GameFile? sibling(String rel) {
     final base = packed ? name : path;
     final at = _normalize(
@@ -102,9 +104,12 @@ final class GameFile {
     );
     if (!packed) return File(at).existsSync() ? GameFile.file(at) : null;
     if (at.startsWith('../')) return null;
-    final i = _archive.find(at);
-    return i == null ? null : GameFile.packed(path, handle, i, at);
+    return _layer?.file(at);
   }
+
+  /// The packed overlay of an entry.
+  PackedLayer? get _layer =>
+      PackedLayer.at(path.substring(0, path.lastIndexOf('/')));
 
   static String _normalize(String p) {
     if (!p.contains('./')) return p;
@@ -127,13 +132,9 @@ final class GameFile {
       packed ? '${path.substring(0, path.lastIndexOf('/'))}/$name' : path;
 
   // alloc-cold: a file looked up once beside another.
-  /// The entry [rel] of this entry's archive, or null. A file on disk gives
-  /// null.
-  GameFile? entryAt(String rel) {
-    if (!packed) return null;
-    final i = _archive.find(rel);
-    return i == null ? null : GameFile.packed(path, handle, i, rel);
-  }
+  /// The file [rel] of this entry's overlay, a loose file or an entry of
+  /// one of its archives, or null. A file on disk gives null.
+  GameFile? entryAt(String rel) => packed ? _layer?.file(rel) : null;
 
   // alloc-cold: once per file that a listing keys by name.
   /// The file's own name, the last part of its path.

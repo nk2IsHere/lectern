@@ -121,8 +121,11 @@ The alloc lint stays: a read of a file is cold work (`// alloc-cold:`), as the r
 ## A4, pack, unpack and mark
 
 Done: `game_pack.dart` and `game_pack_command.dart`; the order of first need is `needOrder`, and an episode's
-scenes take its schedule's scene order. On a copy of the treehouse with the part of `s1` that it reads (21,224 files,
-1.43 GB, packed to 581 MB in 18 s), `pack --check` and D1's seed fingerprint equal to the folder's.
+scenes take its schedule's scene order. Pack writes two archives, `<overlay>.zip` and `cooked.zip` (everything under
+`cooked/`), and leaves an archive whose entries all stay as they are; `PackedLayer` reads both, a loose file first.
+On a copy of the treehouse with the part of `s1` that it reads (21,224 files, 1.43 GB, packed to 581 MB in 18 s),
+`pack --check`, D1 and its seed fingerprint equal the folder's; Ep201's overlay packs to 668 MB of data and 506 MB of
+cooked data, and its route to 200 s fingerprints equal.
 
 `tools/mcsm`'s `game pack <overlay>… [--check] [--level=<n>]`, `game unpack <overlay>… [<path>…]` and
 `game mark <episode>… --at=<commit> --step=<text>`, in a new `game_pack.dart` beside the other game commands.
@@ -151,9 +154,9 @@ its form unless `--into` is given. Into an archive:
   isolates that make them. The manifest is the last entry.
 - impellerc keeps a temporary folder per compile (`slice_shaders.dart`, `cook_programs.dart`, `look_programs.dart`):
   its outputs are added to the archive and the folder is deleted.
-- A cook run collects its new records and programs, then rewrites the overlay's archive once: the schedule first when
-  the run cooks it (it needs only the preload packages and the manifest), then the order of first need from that
-  schedule or from the one the archive holds.
+- A cook run collects its new records and programs, then rewrites the overlay's `cooked.zip` once: the schedule
+  first when the run cooks it (it needs only the preload packages and the manifest), then the order of first need
+  from that schedule or from the one the archive holds. S1's plain programs go into the data archive.
 - `--into=folder` writes as today. The tests' fixtures stay folders.
 
 Checks: the treehouse and Ep201 sliced and cooked into archives in a staging folder; every entry equal in bytes to the

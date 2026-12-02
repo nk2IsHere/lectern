@@ -21,8 +21,9 @@ The owner decided these on 2026-12-02.
 
 - The container is zip with zstd compression (zip's method 93). An entry that zstd does not shrink by at least a
   tenth is stored.
-- Each overlay has one archive. The overlay stays a folder that holds `metadata.yml`, `<overlay>.zip` and loose files
-  that override the archive's entries.
+- Each overlay has two archives: `<overlay>.zip` with its converted files and `cooked.zip` with its cooked data
+  (everything under `cooked/`). The overlay stays a folder that holds `metadata.yml`, the two archives and loose
+  files that override the archives' entries. A recook rewrites `cooked.zip` alone (the owner, 2026-12-02).
 - The extension is `.zip`. Loose files are read over the archive in every build.
 - Mods stay folders. The reader accepts a packed mod.
 - The live game folders on the Mac and the workstation are packed. The gate and D1 then run on the packed form.
@@ -60,21 +61,27 @@ and the shader bundles (`*.gz`) are gzip files of their own.
 
 ## The layout
 
-An overlay stays a folder of the game folder with its `metadata.yml`. A packed overlay holds its files in one archive
-in that folder, `<overlay>/<overlay>.zip`, at the paths the files have in a folder overlay:
+An overlay stays a folder of the game folder with its `metadata.yml`. A packed overlay holds its files in two
+archives in that folder, at the paths the files have in a folder overlay: `<overlay>/cooked.zip` holds every path
+under `cooked/` (the scenes' pools and texture arrays, the pulled programs, the records and the schedule) and
+`<overlay>/<overlay>.zip` holds the rest. Either may be missing: a season has no cooked data.
 
 ```
 converted/game/
   s2/          metadata.yml, s2.zip
-  ep201/       metadata.yml, ep201.zip, meshes/obj_x.glb (a loose file, read over the archive's)
+  ep201/       metadata.yml, ep201.zip, cooked.zip, meshes/obj_x.glb (a loose file, read over the archives')
   ep202/       metadata.yml and its files (a folder overlay)
   ui.yml       a pointer to mods/ui/, a folder overlay
 ```
 
 - `metadata.yml` stays outside the archive. Tools that record a step (`take`, `mark`) rewrite only that file. The
   About page and `game update --check` read it as today.
-- Loose files in a packed overlay's folder are read over the archive's entries at the same path. An edit, a fix or
-  a new file is a loose file. `mcsm game pack` folds them into the archive.
+- Loose files in a packed overlay's folder are read over the archives' entries at the same path. An edit, a fix or
+  a new file is a loose file. `mcsm game pack` folds them into the archives.
+- A cook rewrites `cooked.zip` and leaves the data archive as it is: Ep201's are 668 MB of data and 506 MB of cooked
+  data. Each archive is in the order of first need, the scenes' cooked folders in the schedule's scene order too. A
+  path under `cooked/` is looked up in `cooked.zip`, then in the data archive, so an overlay packed whole into one
+  archive still reads.
 - Packed and folder overlays mix freely in one stack: a folder mod over a packed episode over a packed season.
 - Mods stay folders. The repository's mods (`mods/ui`, `mods/hdr`) are in git as our own files. The reader accepts a
   packed mod in the same form as any overlay, for the runtime mods that a player adds later. A player's zip tool
@@ -329,7 +336,9 @@ The archive writer of the package takes entries from any isolate of the tool, co
 appends each one as it is ready. Its order is then the order of the slicer's work, not of first need.
 
 The order of first need comes from the schedule, which the cook makes from the sliced data (the preload packages and
-the slice's outputs). The cook's write is a rewrite of the archive: the entries that it keeps are copied raw
+the slice's outputs). The cook writes `cooked.zip` alone; S1's plain programs, which `cook --programs` writes into the
+episode's `shaders/`, go into the data archive. The cook's write is a rewrite of the archive: the entries that it keeps
+are copied raw
 (`raw_copy_file`, no decoding and no compression), its new records are compressed and the whole archive is written in
 the order of first need from the schedule that the same run cooked or that the archive holds. An episode is
 sliced into an archive in the slicer's order, then cooked into an archive in need order. The rewrite of
@@ -359,11 +368,12 @@ archive as its default. A cook, take or balance of an existing overlay keeps its
   times. For a packed overlay the times come from the index, in two-second steps.
 - **mark** (`mcsm game mark <episode>… --at=<commit> --step=<text>`) adds a provenance step to `metadata.yml` and
   touches no file. It replaces the coordinator's `game-mark.sh` round trip of `copy` and `take`.
-- **unpack** writes the archive's entries as loose files (all of them or the paths given). Unpacked whole, it
-  deletes the archive. The overlay is then a folder overlay.
-- **pack** writes `<overlay>.zip.new` from the archive's entries and the loose files: a loose file replaces the entry at
-  its path, a removed path is left out, an entry that stays is copied raw. It orders the entries by first need, renames
-  the new archive over the old one and deletes the folded loose files. A folder overlay is packed whole the same way. It
+- **unpack** writes the archives' entries as loose files (all of them or the paths given). Unpacked whole, it
+  deletes the archives. The overlay is then a folder overlay.
+- **pack** writes `<overlay>.zip.new` and `cooked.zip.new` from the archives' entries and the loose files: a loose
+  file replaces the entry at its path, a removed path is left out, an entry that stays is copied raw. It orders the
+  entries by first need, renames each new archive over the old one and deletes the folded loose files. An archive whose
+  entries all stay, in the same order, is not written again. A folder overlay is packed whole the same way. It
   folds edits back. It also converts an overlay from a folder to an archive, today's live folders first. `--check` reads
   every entry through the index, checks its CRC and compares its bytes with those of its source file.
 - **copy** writes an episode's whole view into a new folder for a tool that writes files: on a packed stack that is

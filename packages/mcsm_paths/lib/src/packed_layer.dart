@@ -4,14 +4,20 @@ import 'package:prismarine_archive/prismarine_archive.dart';
 
 import 'game_file.dart';
 
-/// An overlay folder that holds its files in `<name>.zip`, with loose files
-/// beside it that are read over the archive's entries at the same path.
-/// Paths compare without case.
+/// An overlay folder that holds its files in `<name>.zip` and its cooked
+/// data, every path under `cooked/`, in `cooked.zip`, with loose files
+/// beside them that are read over the archives' entries at the same path.
+/// Either archive may be missing. Paths compare without case.
 final class PackedLayer {
-  PackedLayer._(this.dir, this.archive, this._loose);
+  PackedLayer._(this.dir, this.archive, this.cooked, this._loose);
 
   final String dir;
-  final Archive archive;
+
+  /// The overlay's archive of its other files, or null.
+  final Archive? archive;
+
+  /// The archive of the overlay's `cooked/` folder, or null.
+  final Archive? cooked;
 
   /// The loose files by lower-cased path, each to its path in the folder.
   final Map<String, String> _loose;
@@ -22,25 +28,45 @@ final class PackedLayer {
   static String archivePath(String dir) =>
       '$dir/${dir.substring(dir.lastIndexOf('/') + 1)}.zip';
 
+  static String cookedPath(String dir) => '$dir/cooked.zip';
+
+  /// Whether [rel] belongs in the cooked archive.
+  static bool isCooked(String rel) =>
+      rel.length > 7 && rel.substring(0, 7).toLowerCase() == 'cooked/';
+
   static final _open = <String, PackedLayer?>{};
 
   // alloc-cold: once per overlay folder.
   /// The packed layer of the folder [dir], or null for a folder overlay.
   static PackedLayer? at(String dir) => _open.putIfAbsent(dir, () {
-    final zip = archivePath(dir);
-    if (!File(zip).existsSync()) return null;
+    final zips = [archivePath(dir), cookedPath(dir)];
+    final have = [for (final z in zips) File(z).existsSync()];
+    if (!have[0] && !have[1]) return null;
+    final own = {
+      metadataFile,
+      for (final z in zips) ...[
+        z.substring(dir.length + 1),
+        '${z.substring(dir.length + 1)}.new',
+      ],
+    };
     final loose = <String, String>{};
     for (final e in Directory(dir).listSync(recursive: true)) {
-      if (e is! File || e.path == zip) continue;
+      if (e is! File) continue;
       final rel = e.path.substring(dir.length + 1);
-      if (rel == metadataFile ||
-          rel == '${zip.substring(dir.length + 1)}.new') {
-        continue;
-      }
+      if (own.contains(rel)) continue;
       loose[rel.toLowerCase()] = rel;
     }
-    return PackedLayer._(dir, Archive.open(zip), loose);
+    return PackedLayer._(
+      dir,
+      have[0] ? Archive.open(zips[0]) : null,
+      have[1] ? Archive.open(zips[1]) : null,
+      loose,
+    );
   });
+
+  /// Whether the overlay folder [dir] holds an archive.
+  static bool packedAt(String dir) =>
+      File(archivePath(dir)).existsSync() || File(cookedPath(dir)).existsSync();
 
   // alloc-cold: once per overlay that a stack considers.
   /// Whether the overlay folder [dir] holds [rel], loose or in its archive.
@@ -48,14 +74,16 @@ final class PackedLayer {
   static bool holds(String dir, String rel) {
     if (_open[dir] case final pk?) return pk.file(rel) != null;
     if (File('$dir/$rel').existsSync()) return true;
-    final zip = archivePath(dir);
-    if (!File(zip).existsSync()) return false;
-    final a = Archive.open(zip);
-    try {
-      return a.find(rel) != null;
-    } finally {
-      a.close();
+    for (final zip in [archivePath(dir), cookedPath(dir)]) {
+      if (!File(zip).existsSync()) continue;
+      final a = Archive.open(zip);
+      try {
+        if (a.find(rel) != null) return true;
+      } finally {
+        a.close();
+      }
     }
+    return false;
   }
 
   /// Drops what was read of [dir] after its archive was written again.
@@ -66,9 +94,11 @@ final class PackedLayer {
   GameFile? file(String rel) {
     final loose = _loose[rel.toLowerCase()];
     if (loose != null) return GameFile.file('$dir/$loose');
-    final i = archive.find(rel);
-    if (i == null) return null;
-    return GameFile.packed(archive.path, archive.handle, i, rel);
+    for (final a in [if (isCooked(rel)) cooked, archive]) {
+      final i = a?.find(rel);
+      if (i != null) return GameFile.packed(a!.path, a.handle, i, rel);
+    }
+    return null;
   }
 
   late final _tree = _Tree.of(this);
@@ -134,7 +164,8 @@ final class _Tree {
     }
 
     l._loose.values.forEach(add);
-    l.archive.names().forEach(add);
+    l.cooked?.names().forEach(add);
+    l.archive?.names().forEach(add);
     return _Tree(files, folders);
   }
 }

@@ -67,13 +67,19 @@ void main() {
     ]);
     packOverlay('$game/s2', order: needOrder(game, 's2'), check: true);
     packOverlay('$game/ep', order: needOrder(game, 'ep'), check: true);
-    expect(PackedLayer.at('$game/s2')!.archive.names(), [
+    expect(PackedLayer.at('$game/s2')!.archive!.names(), [
       'meshes/a.glb',
       'meshes/c.glb',
       'meshes/b.glb',
       'meshes/z.glb',
     ]);
-    expect(PackedLayer.at('$game/ep')!.archive.names().last, 'zzz.json');
+    expect(PackedLayer.at('$game/ep')!.archive!.names().last, 'zzz.json');
+    expect(PackedLayer.at('$game/ep')!.cooked!.names(), [
+      'cooked/schedule.json',
+      'cooked/agents.json',
+      'cooked/First/cooked.json',
+      'cooked/Second/cooked.json',
+    ]);
     // A packed episode gives the same order from its archive.
     expect(needOrder(game, 'ep').skip(5).first, 'cooked/First/cooked.json');
   });

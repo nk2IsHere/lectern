@@ -6,8 +6,8 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import '../game/game_pack.dart';
 
 /// `pack <overlay>… [--check] [--level=<n>]`: each overlay of the game
-/// folder packed into `<overlay>/<overlay>.zip` in the order of first need,
-/// its loose files folded in.
+/// folder packed into `<overlay>/<overlay>.zip` and `<overlay>/cooked.zip`
+/// in the order of first need, its loose files folded in.
 class GamePackCommand extends Command<int> {
   GamePackCommand(this.out) {
     argParser
@@ -43,7 +43,12 @@ class GamePackCommand extends Command<int> {
         level: level,
         check: argResults!['check'] as bool,
       );
-      final mb = File(PackedLayer.archivePath(dir)).lengthSync() / 1e6;
+      final mb =
+          [PackedLayer.archivePath(dir), PackedLayer.cookedPath(dir)]
+              .map(File.new)
+              .where((f) => f.existsSync())
+              .fold(0, (n, f) => n + f.lengthSync()) /
+          1e6;
       out.writeln(
         '$name: $n entries, ${mb.toStringAsFixed(1)} MB in '
         '${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)} s',

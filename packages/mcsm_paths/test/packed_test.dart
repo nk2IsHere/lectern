@@ -142,6 +142,50 @@ void main() {
     expect(diskGameFile('$folder/ep101/meshes/none.glb'), isNull);
   });
 
+  test('the cooked folder packs into cooked.zip, which a recook rewrites '
+      'alone', () {
+    final dir = Directory.systemTemp.createTempSync('cooked').path;
+    addTearDown(() => Directory(dir).deleteSync(recursive: true));
+    _stack(dir);
+    File('$dir/ep101/cooked/scene/cooked.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"v": 1}');
+    File('$dir/ep101/cooked/agents.json').writeAsStringSync('{}');
+    packOverlay('$dir/ep101', check: true);
+    final main = File(PackedLayer.archivePath('$dir/ep101'));
+    final layer = PackedLayer.at('$dir/ep101')!;
+    expect(layer.cooked!.names(), [
+      'cooked/agents.json',
+      'cooked/scene/cooked.json',
+    ]);
+    expect(layer.archive!.names(), isNot(contains('cooked/agents.json')));
+    final f = sliceGameFile('$dir/ep101', 'cooked/scene/cooked.json')!;
+    expect(
+      (f.path, f.readAsString()),
+      (PackedLayer.cookedPath('$dir/ep101'), '{"v": 1}'),
+    );
+    expect(f.sibling('../agents.json')!.readAsString(), '{}');
+    expect(f.entryAt('manifest.json'), isNotNull);
+    final before = main.readAsBytesSync();
+    final time = main.lastModifiedSync();
+    File('$dir/ep101/cooked/scene/cooked.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"v": 2}');
+    packOverlay('$dir/ep101', check: true);
+    expect(main.lastModifiedSync(), time);
+    expect(main.readAsBytesSync(), before);
+    expect(
+      sliceGameFile('$dir/ep101', 'cooked/scene/cooked.json')!.readAsString(),
+      '{"v": 2}',
+    );
+    expect(unpackOverlay('$dir/ep101'), 5);
+    expect(File(PackedLayer.cookedPath('$dir/ep101')).existsSync(), isFalse);
+    expect(
+      File('$dir/ep101/cooked/scene/cooked.json').readAsStringSync(),
+      '{"v": 2}',
+    );
+  });
+
   test('a packed episode is playable', () {
     expect(SliceOverlays.playable('$packed/ep101'), isTrue);
     expect(SliceOverlays.playable('$packed/s1'), isFalse);
