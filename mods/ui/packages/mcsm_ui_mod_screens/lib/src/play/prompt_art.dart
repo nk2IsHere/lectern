@@ -164,10 +164,12 @@ final class PromptArt {
   /// a stone of the UI mod or a texture of S2. Null while it loads.
   ui.Image? image(String name) {
     if (_jobs[name] case final job?) {
-      if (_pictures.containsKey(name)) return _pictures[name];
-      _pictures[name] = null;
-      unawaited(_make(name, () => _body(job)));
-      return null;
+      if (!_pictures.containsKey(name)) {
+        _pictures[name] = null;
+        unawaited(_make(name, () => _body(job)));
+      }
+      // The game's own picture stands in while the new one is made.
+      return _pictures[name] ?? look.image(job.texture);
     }
     return look.image(name) ??
         (look.missingImage(name) ? mod.image(name) : null);
@@ -215,6 +217,16 @@ final class PromptArt {
   }
 
   Future<void> _make(String key, Future<PromptPixels?> Function() make) async {
+    // A capture waits for the pictures as it waits for the textures.
+    PlayAssets.reads.start();
+    try {
+      await _made(key, make);
+    } finally {
+      PlayAssets.reads.end();
+    }
+  }
+
+  Future<void> _made(String key, Future<PromptPixels?> Function() make) async {
     final p = await make();
     if (p == null) return;
     final c = Completer<ui.Image>();
