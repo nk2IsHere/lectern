@@ -5,8 +5,10 @@ through the gate of its repository and leaves the game playable from folders. Th
 landed there first. mcsm then moves its pin to them (`dart tools/pin.dart`). An agent works across both repositories
 with `dart tools/pin.dart link <checkout>` until then.
 
-Nothing reads an archive in the live game folder before step A7: the folders stay unpacked until the coordinator
-packs them. Every step until then proves itself on packed copies in an agent's own folder.
+The slicer, the cook and the game tools write either form, chosen with `--into=archive|folder`, the archive by default
+(the owner, 2026-12-02). `game pack` and `game unpack` convert an overlay between the forms at any time; pack also folds
+loose edits back. Nothing reads an archive in the live game folder before step A8: the folders stay unpacked until the
+coordinator packs them. Every step until then proves itself on packed copies in an agent's own folder.
 
 ## A1, the archive package in prismarine
 
@@ -26,14 +28,17 @@ README: `zip` `=9.7.3` (MIT; default features off, `zstd` and `deflate-flate2-zl
   of the archive's one file handle, through Rust's `FileExt`. The bytes come back in memory of the library that
   Dart views as a `Uint8List` with a finalizer that frees it.
 - The names come back as one byte array in entry order, for listings.
-- The writer takes an ordered list of entries. Each one is a file on disk, bytes, or an entry of an open archive
-  that is copied raw (`raw_copy_file`). New entries are compressed with zstd at the given level on a pool of threads
-  (`ZipFileBuilder`), stored when zstd saves under a tenth or when the caller asks, then appended in the list's order
-  (`add_prepared_file`) with the file's time. The writer writes to `<out>.new` and renames it over `<out>` at the end.
+- The writer makes a new archive at `<out>.new` and takes entries from any isolate of the process by its handle:
+  a file on disk, bytes, or an entry of an open archive copied raw (`raw_copy_file`). New entries are compressed with
+  zstd at the given level on a pool of threads (`ZipFileBuilder`), stored when zstd saves under a tenth or when the
+  caller asks, and appended as each one is ready (`add_prepared_file`) with its time. Finishing renames the archive
+  over `<out>`. The slicer's entries therefore come in the order of its work.
+- The rewrite writes an archive again in a given order: each kept entry copied raw, each new or replaced entry
+  compressed, a removed path left out. The cook and `game pack` use it for the order of first need.
 - Errors come back as one message per failed call with the path and the entry: an archive that is not a zip, a
   missing entry, a method the crate does not read, a CRC that does not match.
 - Dart: `Archive.open(path)`, `find(name)`, `entry(i)`, `read(i)`, `range(i, start, length)`, `readMany(entries)`,
-  `names` and `packArchive(out, entries, level:)`.
+  `names`, `ArchiveWriter` (`add`, `addBytes`, `copy`, `finish`) and `rewriteArchive(out, entries, level:)`.
 
 Checks: `cargo test` and clippy with undocumented `unsafe` denied; Miri over the unit tests that touch no C (the zstd
 library is C); Dart tests that write archives, read every entry back by name in any case and by range, copy entries
@@ -92,11 +97,11 @@ The alloc lint stays: a read of a file is cold work (`// alloc-cold:`), as the r
 `tools/mcsm`'s `game pack <overlay>… [--check] [--level=<n>]`, `game unpack <overlay>… [<path>…]` and
 `game mark <episode>… --at=<commit> --step=<text>`, in a new `game_pack.dart` beside the other game commands.
 
-- The order of first need from the episodes' `cooked/schedule.json` as the design gives it. A season's order follows
-  its episodes' schedules in order. An overlay without schedules packs by path.
+- The order of first need, one function that the cook uses too: an episode's from its `cooked/schedule.json` as the
+  design gives it, a season's from its episodes' schedules in order, by path for an overlay without schedules.
 - The stored kinds: audio (`audio/`) and the records that `mappedFile` maps.
-- Pack folds the loose files: a loose file replaces the entry, an entry of a removed path is left out, the rest is
-  copied raw. Pack refuses two paths that differ only in case.
+- Pack folds the loose files through the rewrite: a loose file replaces the entry, an entry of a removed path is
+  left out, the rest is copied raw. Pack refuses two paths that differ only in case.
 - `--check` reads every entry through `Archive` and compares it with the folder copy it came from, when one exists,
   else checks its CRC.
 - `mark` adds a provenance step to `metadata.yml` and nothing else.
@@ -105,29 +110,51 @@ Checks: the treehouse and Ep201 with `s2` packed in an agent's copy of the game 
 packed treehouse equal to the folder form's; a route replay of Ep201 to the treasure room with equal fingerprints and
 plan digests; an unpack of one file read over the archive; a pack of that loose file folded back.
 
-## A5, the other game tools on packed overlays
+## A5, the slicer and the cook write either form
 
-`take`, `balance`, `update`, `remake`, `copy`, `check`, `mods` and the About page.
+`--into=archive|folder` on `mcsm slice` and `mcsm cook`, the archive by default. A cook of an existing overlay keeps
+its form unless `--into` is given. Into an archive:
 
-- `take` writes the new overlay as a folder and packs it when the overlay it replaces was packed.
-- `balance` writes a season's new versions as loose files over its archive and removes an episode's version from its
-  archive. The season is packed again at the end of `update`. The check that every episode reads the same bytes
-  before and after stays.
-- `update --check` reads a packed overlay's times from its index, in two-second steps.
+
+- The slicer's one write (`SliceJob.write`), the convert jobs' writes, the scripts' bytecode and decompiled views and
+  the Enlighten outputs add entries to the slice's archive writer, `<out>/slices/<name>/<name>.zip`, from the
+  isolates that make them. The manifest is the last entry.
+- impellerc keeps a temporary folder per compile (`slice_shaders.dart`, `cook_programs.dart`, `look_programs.dart`):
+  its outputs are added to the archive and the folder is deleted.
+- A cook run collects its new records and programs, then rewrites the overlay's archive once: the schedule first when
+  the run cooks it (it needs only the preload packages and the manifest), then the order of first need from that
+  schedule or from the one the archive holds.
+- `--into=folder` writes as today. The tests' fixtures stay folders.
+
+Checks: the treehouse and Ep201 sliced and cooked into archives in a staging folder; every entry equal in bytes to the
+folder outputs of the same commit (`--into=folder`); the archive's order equal to `game pack`'s for the same overlay.
+
+## A6, take, balance, update and the other game tools on both forms
+
+`--into=archive|folder` on `take`, `update` and `remake`, the archive by default; `take` of an episode that exists
+keeps its form unless `--into` is given. `take`, `balance`, `update`, `remake`, `copy`, `check`, `mods` and the About page.
+
+- `take` reads a slice of either form. Into an archive it writes the episode's overlay as an archive of the entries that differ from the
+  season's (size and CRC first, the bytes when those match), by raw copy, with a new `metadata.yml`.
+- `balance` writes the season's archive again with the versions most of its episodes hold and each episode's archive
+  without them, by raw copies. The check that every episode reads the same bytes before and after stays.
+- `update` and `remake` run slice, cook, take and balance in the overlay's form. `update --check` reads a packed overlay's
+  times from its index, in two-second steps.
 - `copy` extracts an episode's whole view. `check` reads every file through the lookup. `mods` checks a packed mod by
   its archive's paths. The About page lists a packed overlay with its count of loose files.
 
-Checks: on a packed copy, a change that makes an episode stale and `update` making it again; `balance --dry-run` and
-a balance with its byte check; `check` over both forms.
+Checks: in an agent's copy, Ep201 remade from its install into an archive and into a folder and taken, each view
+equal to the live folder's; a change that makes an episode stale and `update` making it again; `balance --dry-run` and a balance with
+its byte check; `check` over both forms.
 
-## A6, the player's measurements
+## A7, the player's measurements
 
 As the design's step 6. On the workstation: Ep201 from a new game with the page cache of the copies dropped, folder
 against packed: the first switch's hold and the bytes read. On the Mac: the same start and the footprint over the
 Ep205 route. The streaming design's holds stay within their spread. The results go to the design's "Cold reads" and
 to [perf](../../areas/perf.md).
 
-## A7, the live folders packed
+## A8, the live folders packed
 
 The coordinator packs the live folders on the Mac and on the workstation, after a `df` (the packed folder is about
 23.5 GB beside the 65 GB folder while it is written; each overlay is packed and checked before the next):
@@ -141,11 +168,11 @@ Pack deletes an overlay's folded loose files after its check. The gate and D1 th
 byte-identical to its reference. `state.md`'s "Live data" and pipeline.md's "The game folder" say that the folders
 are packed.
 
-## A8, the corpus
+## A9, the corpus
 
 One corpus run at the end, on the packed folder, against its baseline, after every change above.
 
 ## Order
 
 A1 first. A2 needs A1 pinned. A3's steps follow A2 in order; its audio step needs `prismarine_audio_out`'s range
-reads pinned. A4 follows A3. A5 and A6 follow A4 and may run side by side. A7 follows A5 and A6. A8 is last.
+reads pinned. A4 follows A3. A5 and A6 follow A4 in order. A7 may run beside A5. A8 follows A6 and A7. A9 is last.

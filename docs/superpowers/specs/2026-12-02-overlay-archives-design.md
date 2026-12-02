@@ -26,6 +26,9 @@ The owner decided these on 2026-12-02.
 - The extension is `.zip`. Loose files are read over the archive in every build.
 - Mods stay folders. The reader accepts a packed mod.
 - The live game folders on the Mac and the workstation are packed. The gate and D1 then run on the packed form.
+- The slicer, the cook and the game tools write either form, chosen with `--into=archive|folder`. The archive is the
+  default: an episode is sliced straight into its archive. `mcsm game pack` and `mcsm game unpack` convert an
+  existing overlay between the two forms at any time.
 - No zip container code of our own. The Rust crates `zip` and `zstd` do the format and the compression behind a
   prismarine package, built like the other Rust packages for the six targets. A part of the first design that these
   crates do not give is dropped or made simpler (below, "Libraries").
@@ -318,36 +321,58 @@ The pools are gzip files of their own at a low level: zstd packs S1's pools to 0
 written plain and compressed by the archive would leave one layer of compression. That is a change of the cook's
 output, left for later.
 
+## Making archives
+
+The slicer, the cook, take, update and remake write an overlay in either form, chosen with `--into=archive` (the
+default) or `--into=folder`. A folder is written as today. Into an archive, they write the overlay's archive directly. The archive writer of the package takes entries from
+any isolate of the tool, compresses them on a pool of threads and appends each one as it is ready. Its order is then
+the order of the slicer's work, not of first need.
+
+The order of first need comes from the schedule, which the cook makes from the sliced data (the preload packages and
+the slice's outputs). The cook's write is a rewrite of the archive: the entries that it keeps are copied raw
+(`raw_copy_file`, no decoding and no compression), its new records are compressed and the whole archive is written in
+the order of first need from the schedule that the same run cooked or that the archive holds. An episode is
+sliced into an archive in the slicer's order, then cooked into an archive in need order. The rewrite of
+an episode reads and writes its 0.1 to 3 GB once, with no compression of the kept entries.
+
+A step that runs an outside tool on files keeps a staging folder for that tool alone: impellerc reads GLSL and writes
+shader bundles and Metal libraries in a temporary folder, whose outputs the step adds to the archive. No other step
+of an archive's making writes a folder.
+
 ## The tools
 
-`mcsm game pack <overlay>… [--check]` and `mcsm game unpack <overlay>… [<path>…]` are new. Every other tool keeps
-its command line.
+Every tool keeps its command line. `--into=archive|folder` is new on slice, cook, take, update and remake, with the
+archive as its default. A cook, take or balance of an existing overlay keeps its form unless `--into` is given.
+`mcsm game pack`, `mcsm game unpack` and `mcsm game mark` are new.
 
-- **pack** writes `<overlay>.zip.new` from the archive's entries and the loose files: a loose file replaces the entry
-  at its path, a removed path is left out. An entry that stays is copied in its packed form (`raw_copy_file`), with
-  no decoding and no compression. New entries are compressed on every core. It orders the entries by first need,
-  renames the new archive over the old one and deletes the folded loose files. A folder overlay is packed whole the
-  same way. `--check` reads every entry through the index, checks its CRC and compares its bytes with those of its
-  source file.
+- **slice** writes `<out>/slices/<name>/<name>.zip` with its manifest and its outputs as entries, or the folder of
+  today with `--into=folder`.
+- **cook** reads the overlay through the lookup. On a packed overlay it writes the archive again as above, with the
+  cooked records in it and the entries in need order. On a folder overlay it writes files as today.
+- **take** makes an episode's overlay from a slice of either form. Into an archive, the entries whose content differs from the season's
+  (the size and CRC compared first, the bytes when those match) are copied raw into the episode's new archive, beside
+  a new `metadata.yml`. The new overlay is swapped in whole.
+- **balance** moves versions between a season and its episodes by raw copies: the season's archive is written again
+  with the versions most of its episodes hold. Each episode's archive is written without the versions the season took.
+  Every episode reads the same bytes before and after, as today's check proves.
+- **update** and **remake** work through slice, cook, take and balance. `update --check` reads `metadata.yml` and the
+  times. For a packed overlay the times come from the index, in two-second steps.
+- **mark** (`mcsm game mark <episode>… --at=<commit> --step=<text>`) adds a provenance step to `metadata.yml` and
+  touches no file. It replaces the coordinator's `game-mark.sh` round trip of `copy` and `take`.
 - **unpack** writes the archive's entries as loose files (all of them or the paths given). Unpacked whole, it
   deletes the archive. The overlay is then a folder overlay.
-- **take** writes the new overlay as a folder, as today, then packs it when the overlay it replaces was packed.
-- **balance** moves versions between a season and its episodes. A season's new versions are loose files over its
-  archive. An episode's removed version is a removal from its archive (an episode's archive is 0.1–1.5 GB packed).
-  The season's pack folds its loose files at the end of `update`. Every episode reads the same bytes before and
-  after, as today's check proves.
-- **update** and **remake** work through take and balance. `update --check` reads `metadata.yml` and the times. For
-  a packed overlay the times come from the index, in two-second steps.
-- **mark** (`mcsm game mark <episode>… --at=<commit> --step=<text>`) adds a provenance step to `metadata.yml` and
-  touches no file. It replaces the coordinator's `game-mark.sh` round trip of `copy` and `take`, which would unpack
-  and pack each episode.
+- **pack** writes `<overlay>.zip.new` from the archive's entries and the loose files: a loose file replaces the entry
+  at its path, a removed path is left out, an entry that stays is copied raw. It orders the entries by first need,
+  renames the new archive over the old one and deletes the folded loose files. A folder overlay is packed whole the
+  same way. It folds edits back, and it converts an overlay from a folder to an archive, today's live folders first. `--check` reads every entry through the
+  index, checks its CRC and compares its bytes with those of its source file.
 - **copy** writes an episode's whole view into a new folder for a tool that writes files: on a packed stack that is
   an extraction, 11.9 GB and 99,575 files for Ep201. A tool that only reads uses the stack in place.
 - **check** reads every file through the lookup, packed or not.
 - **mods** checks the repository's mods as today. A packed mod is checked by its archive's paths.
 
-A pack renames the new archive over the old one. On macOS and Linux a running player keeps reading the old file. On
-Windows the rename fails while a player has the archive open. The tool then stops and gives that reason.
+A rewrite renames the new archive over the old one. On macOS and Linux a running player keeps reading the old file.
+On Windows the rename fails while a player has the archive open. The tool then stops and gives that reason.
 
 ## Editing
 
@@ -375,20 +400,23 @@ All assets stay editable, as the goals ask. A packed file is one whole entry of 
 ## Steps
 
 1. `prismarine_archive` in prismarine: the crates behind a Dart binding, the index, entry reads and ranges, reads in
-   runs, the writer with zstd, stored entries, raw copies, the order and the times. Check: archives open and test in
-   Python's `zipfile`; an index of 196,004 entries; the native library built for the six targets.
+   runs, the writer that takes entries from any isolate, raw copies, the rewrite in a given order and the times.
+   Check: archives open and test in Python's `zipfile`; an index of 196,004 entries; the native library built for
+   the six targets.
 2. `mcsm_paths`: packed layers in `SliceOverlays`, `GameFile`, listings, `sliceFile` failing on packed layers.
    Check: the reader's tests in both forms.
 3. Every caller moved to `GameFile`, the mixer's native reads by range, `mappedFile` by range. Check: the gate on
    the folder form, fingerprints and D1 unchanged.
-4. `mcsm game pack` and `unpack`, the order of first need. Check: the treehouse and Ep201 packed in a copy, D1 and a
-   route replay byte-identical against the folder form; `pack --check`.
-5. The tools on packed overlays: take, balance, update, remake, mark, copy, check. Check: `update` on a packed copy
-   after a change that makes an episode stale; balance reads the same bytes before and after.
-6. Measure the player on both machines. On the workstation with the page cache dropped (`cache.py drop`), Ep201 from
+4. `game pack`, `unpack` and `mark`, the order of first need. Check: the treehouse and Ep201 packed in a copy, D1 and
+   a route replay byte-identical against the folder form; `pack --check`.
+5. The slicer and the cook write either form, the archive by default. Check: the treehouse and Ep201 sliced and cooked into archives in a
+   staging folder, every entry equal to today's folder outputs of the same commit.
+6. take, balance, update, remake, copy and check on both forms. Check: `update` on a packed copy after a change that
+   makes an episode stale; balance reads the same bytes before and after.
+7. Measure the player on both machines. On the workstation with the page cache dropped (`cache.py drop`), Ep201 from
    a new game, folder against packed: the first switch's hold and the bytes read. On the Mac, the same start and the
    footprint over the Ep205 route. The streaming design's holds stay within their spread.
-7. Pack the live folders, then the gate and D1. The corpus runs once at the end.
+8. Pack the live folders, then the gate and D1. The corpus runs once at the end.
 
 ## Not measured
 
