@@ -196,6 +196,61 @@ void main() {
     expect(p.dy, closeTo(0.5 + 2.7 / 10.795, 0.01));
   });
 
+  testWidgets("the console layout's choices draw as buttons with the pad's "
+      'glyphs of the style in use', (tester) async {
+    final model = UiModel()..open('dialog');
+    model.set('dialog', 'scene', 'season', 's1');
+    // Two choices on X and B, as GameDialog.lua maps them in pad mode.
+    for (final (i, text) in [(2, 'Run!'), (3, 'Stay close.')]) {
+      _item(model, 'dialog', 'ui_dialog_controller$i', {
+        'visible': true,
+        'alpha': 1,
+        'x': i == 2 ? 0.35 : -0.35,
+        'y': -3.5,
+        'color': 0xFFDFDFDF,
+        'text': text,
+      });
+    }
+    final ui = UiReplica()..apply(model.takeDelta()!);
+    addTearDown(() {
+      UiActiveInput.prompts = null;
+      UiActiveInput.use(pad: false);
+    });
+    UiActiveInput.prompts = UiPadStyle.xbox;
+    UiActiveInput.use(pad: true);
+    await tester.pumpWidget(
+      WidgetsApp(
+        color: const Color(0xFF000000),
+        builder: (_, _) => UiActiveInputScope(child: _layer(ui, UiKit.empty())),
+      ),
+    );
+    List<String> glyphs() => [
+      for (final g in tester.widgetList<UiGlyph>(find.byType(UiGlyph)))
+        g.texture,
+    ];
+    expect(find.byType(UiSliceBox), findsNWidgets(2));
+    expect(
+      glyphs(),
+      unorderedEquals([
+        'ui_legend_faceButtonRight',
+        'ui_legend_faceButtonLeft',
+      ]),
+    );
+    // X's choice is left of B's in the lower row, the mouse layout's place
+    // of two choices.
+    final x = tester.getCenter(_uiText('Stay close.'));
+    final b = tester.getCenter(_uiText('Run!'));
+    expect(x.dx, lessThan(640));
+    expect(b.dx, greaterThan(640));
+    expect(x.dy, closeTo(b.dy, 1));
+    expect(x.dy, closeTo(360 + 3.25 * 720 / 10.795, 4));
+    // The glyphs follow the style of the pad in use.
+    UiActiveInput.prompts = UiPadStyle.playStation;
+    UiActiveInput.use(pad: true);
+    await tester.pump();
+    expect(glyphs(), unorderedEquals(['pad_ps_circle', 'pad_ps_square']));
+  });
+
   testWidgets("S1's verb draws as S2's verb with its preset's icon", (
     tester,
   ) async {

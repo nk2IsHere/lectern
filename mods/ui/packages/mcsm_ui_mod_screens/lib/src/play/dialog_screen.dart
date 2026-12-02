@@ -2,14 +2,17 @@
 // ui_dialog scene. The game's own DialogChoices.lua (S2) and GameDialog.lua
 // (S1) set the choices' texts, show and hide the button sets, fade them and
 // play the timer. The screen draws what the scene shows, S1's buttons and
-// timer at S2's places (look_places.dart). The cursor's clicks and the keys
-// reach the game as before and hit the hidden buttons: S2's are where the
-// screen draws them, and the pointer map moves the cursor into S1's.
+// timer at S2's places (look_places.dart). The console layout's buttons draw
+// as the mouse layout's with their pad glyphs (pad_choices.dart). The
+// cursor's clicks and the keys reach the game as before and hit the hidden
+// buttons. S2's are where the screen draws them, and the pointer map moves
+// the cursor into S1's.
 import 'package:flutter/widgets.dart';
 
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'bound_parts.dart';
 import 'look_places.dart';
+import 'pad_choices.dart';
 
 /// S2's dialog pieces, each the region of its texture that its mesh maps
 /// [LOCAL S2 meshes ui_dialog_mouse, ui_dialog_timer].
@@ -38,14 +41,11 @@ abstract final class DialogPieces {
   );
   static const timerOverBox = Size(9.62 / 8.5, 0.21 / 0.3);
 
-  static const controllerCenter = 'ui_dialog_controllerCenter';
-
   /// The textures of the screen, loaded with the kit.
   static const textures = [
     'ui_dialog_mouse',
     'ui_dialog_mouseSelected',
     'ui_dialog_timer',
-    controllerCenter,
   ];
 }
 
@@ -103,25 +103,17 @@ Widget dialogScreen(UiScreenContext c) {
             : boundText(b, maxLines: 2),
       );
   }
-  final center = BoundAgent(c, 'ui_dialog_controllerCenter');
-  if (center.shown) {
-    final u = c.units;
-    children.add(
-      Positioned.fromRect(
-        rect: Rect.fromCenter(
-          center: center.at,
-          width: u.px(0.32),
-          height: u.px(0.32),
-        ),
-        child: UiImage(DialogPieces.controllerCenter, opacity: center.alpha),
+  final pads = padChoicesShown(c);
+  if (pads.contains(true)) {
+    children.addAll(
+      padChoices(
+        c,
+        pads,
+        button: DialogPieces.button,
+        selected: DialogPieces.buttonSelected,
+        over: DialogPieces.buttonOverBox,
       ),
     );
-  }
-  for (var i = 1; i <= 4; i++) {
-    final b = BoundAgent(c, 'ui_dialog_controller$i');
-    if (b.shown) {
-      children.add(boundText(b, font: 'GameplayBodyMedium', maxLines: 2));
-    }
   }
   children.addAll(_timer(c));
   return playStack(c, children);
