@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:prismarine_archive/prismarine_archive.dart';
 
+import 'game_file.dart';
 import 'packed_layer.dart';
 
 /// Returns true for an entry [rel] that is stored without compression. The
@@ -14,22 +15,125 @@ bool storedEntry(String rel) {
       r == 'cooked/agents.json';
 }
 
+/// The source of one entry of an archive that a tool writes.
+sealed class EntrySource {
+  const EntrySource();
+
+  /// The source of the game file [f]: its entry copied with its packed
+  /// bytes, or its file on disk.
+  factory EntrySource.of(GameFile f) => f.packed
+      ? EntryCopy(Archive.ofHandle(f.path, f.handle), f.entry)
+      : EntryFile(f.path);
+}
+
+/// Entry [entry] of the open archive [archive], copied with its packed
+/// bytes, its name and its time.
+final class EntryCopy extends EntrySource {
+  const EntryCopy(this.archive, this.entry);
+  final Archive archive;
+  final int entry;
+}
+
+/// The file at [path], with its time.
+final class EntryFile extends EntrySource {
+  const EntryFile(this.path);
+  final String path;
+}
+
+/// [bytes] with [time] in seconds since 1970.
+final class EntryBytes extends EntrySource {
+  const EntryBytes(this.bytes, this.time);
+  final List<int> bytes;
+  final int time;
+}
+
+/// [paths] in the order of [order], then the rest by path. Each path comes
+/// once. Paths compare without case and keep the spelling of [paths].
+List<String> inNeedOrder(Iterable<String> paths, List<String> order) {
+  final byKey = <String, String>{};
+  for (final p in paths) {
+    byKey.putIfAbsent(p.toLowerCase(), () => p);
+  }
+  final out = <String>[];
+  for (final o in order) {
+    if (byKey.remove(o.toLowerCase()) case final p?) out.add(p);
+  }
+  return out..addAll(byKey.values.toList()..sort());
+}
+
+// alloc-cold: a tool's write of one overlay.
+/// Writes the archives of the overlay folder [dir] from [entries] in their
+/// order: the paths under `cooked/` into `cooked.zip` and the rest into
+/// `<name>.zip`. An archive that gets no entries is deleted. With [check]
+/// every entry is read back and compared with its source.
+void writeOverlayArchives(
+  String dir,
+  List<(String, EntrySource)> entries, {
+  int level = 9,
+  bool check = false,
+  bool Function(String rel) store = storedEntry,
+}) {
+  final zips = [PackedLayer.archivePath(dir), PackedLayer.cookedPath(dir)];
+  for (var z = 0; z < 2; z++) {
+    final part = [
+      for (final e in entries)
+        if (PackedLayer.isCooked(e.$1) == (z == 1)) e,
+    ];
+    if (part.isEmpty) {
+      if (File(zips[z]).existsSync()) File(zips[z]).deleteSync();
+      continue;
+    }
+    _writeArchive(zips[z], part, level: level, check: check, store: store);
+  }
+  PackedLayer.forget(dir);
+}
+
+// alloc-cold: a tool's write of one archive.
+void _writeArchive(
+  String zip,
+  List<(String, EntrySource)> part, {
+  required int level,
+  required bool check,
+  required bool Function(String rel) store,
+}) {
+  final w = ArchiveWriter(zip, level: level, ordered: true);
+  try {
+    for (final (rel, source) in part) {
+      switch (source) {
+        case EntryCopy(:final archive, :final entry):
+          w.copy(archive, entry);
+        case EntryFile(:final path):
+          w.addFile(rel, path, store: store(rel));
+        case EntryBytes(:final bytes, :final time):
+          w.addBytes(rel, bytes, time: time, store: store(rel));
+      }
+    }
+    w.finish();
+  } on Object {
+    w.abort();
+    rethrow;
+  }
+  if (check) _check(zip, part);
+}
+
 // alloc-cold: a tool's pack of one overlay.
 /// Packs the overlay folder [dir] into `<name>.zip` and its `cooked/`
 /// folder into `cooked.zip`. A folder overlay is packed whole. A packed
 /// overlay's loose files replace the archives' entries at their paths, the
 /// paths in [remove] are left out and every other entry is copied with its
 /// packed bytes. An archive whose entries all stay as they are, in the same
-/// order, is not written again. The entries come in the order of [order],
-/// then by path. With [check] every entry of a written archive is read back
-/// and compared with its file. The folded loose files are deleted after the
-/// archives are in place. Returns the count of entries.
+/// order, is not written again, and without [reorder] in any order. The
+/// entries come in the order of [order], then by path. With [check] every
+/// entry of a written archive is read back and compared with its source.
+/// The folded loose files are deleted after the archives are in place.
+/// Returns the count of entries.
 int packOverlay(
   String dir, {
   List<String> order = const [],
   Set<String> remove = const {},
   int level = 9,
   bool check = false,
+  bool reorder = true,
   bool Function(String rel) store = storedEntry,
 }) {
   final zips = [PackedLayer.archivePath(dir), PackedLayer.cookedPath(dir)];
@@ -57,40 +161,30 @@ int packOverlay(
       }
     }
     final removed = {for (final r in remove) r.toLowerCase()};
-    // Each path once, lower-cased, to its source: a loose file's path or an
-    // entry of an old archive.
-    final sources = <String, Object>{};
+    // Each path once, lower-cased, to its name and source: a loose file or
+    // an entry of an old archive.
+    final sources = <String, (String, EntrySource)>{};
     for (final old in olds) {
       final names = old?.names() ?? const <String>[];
       for (var i = 0; i < names.length; i++) {
         final key = names[i].toLowerCase();
-        if (!removed.contains(key)) sources[key] = (old!, i);
+        if (!removed.contains(key)) {
+          sources[key] = (names[i], EntryCopy(old!, i));
+        }
       }
     }
     for (final MapEntry(:key, :value) in loose.entries) {
-      if (!removed.contains(key)) sources[key] = value;
+      if (!removed.contains(key)) {
+        sources[key] = (value, EntryFile('$dir/$value'));
+      }
     }
-    final keys = <String>[];
-    final placed = <String>{};
-    for (final o in order) {
-      final key = o.toLowerCase();
-      if (sources.containsKey(key) && placed.add(key)) keys.add(key);
-    }
-    final rest = [
-      for (final k in sources.keys)
-        if (!placed.contains(k)) k,
-    ]..sort();
-    keys.addAll(rest);
-
+    final keys = inNeedOrder(sources.keys, order);
     final parts = [
-      [
-        for (final k in keys)
-          if (!PackedLayer.isCooked(k)) k,
-      ],
-      [
-        for (final k in keys)
-          if (PackedLayer.isCooked(k)) k,
-      ],
+      for (final cooked in [false, true])
+        [
+          for (final k in keys)
+            if (PackedLayer.isCooked(k) == cooked) sources[k]!,
+        ],
     ];
     for (var z = 0; z < 2; z++) {
       final part = parts[z];
@@ -102,23 +196,8 @@ int packOverlay(
         }
         continue;
       }
-      if (_unchanged(part, sources, olds[z])) continue;
-      final w = ArchiveWriter(zips[z], level: level, ordered: true);
-      try {
-        for (final key in part) {
-          switch (sources[key]!) {
-            case (final Archive a, final int i):
-              w.copy(a, i);
-            case final String rel:
-              w.addFile(rel, '$dir/$rel', store: store(rel));
-          }
-        }
-        w.finish();
-      } on Object {
-        w.abort();
-        rethrow;
-      }
-      if (check) _check(zips[z], dir, loose);
+      if (_unchanged(part, olds[z], reorder: reorder)) continue;
+      _writeArchive(zips[z], part, level: level, check: check, store: store);
     }
     for (final rel in loose.values) {
       File('$dir/$rel').deleteSync();
@@ -133,15 +212,19 @@ int packOverlay(
   }
 }
 
-/// Whether the archive [old] holds the entries [keys] in that order, each
-/// from itself.
-bool _unchanged(List<String> keys, Map<String, Object> sources, Archive? old) {
-  if (old == null || old.count != keys.length) return false;
-  for (var i = 0; i < keys.length; i++) {
-    if (sources[keys[i]] case (
-      final Archive a,
-      final int at,
-    ) when identical(a, old) && at == i) {
+/// Whether the archive [old] holds the entries of [part], each from
+/// itself, in that order or with [reorder] off in any order.
+bool _unchanged(
+  List<(String, EntrySource)> part,
+  Archive? old, {
+  required bool reorder,
+}) {
+  if (old == null || old.count != part.length) return false;
+  for (var i = 0; i < part.length; i++) {
+    if (part[i].$2 case EntryCopy(
+      :final archive,
+      :final entry,
+    ) when identical(archive, old) && (!reorder || entry == i)) {
       continue;
     }
     return false;
@@ -150,23 +233,27 @@ bool _unchanged(List<String> keys, Map<String, Object> sources, Archive? old) {
 }
 
 // alloc-cold: a tool's check of one archive.
-void _check(String zip, String dir, Map<String, String> loose) {
+/// Reads every entry of [zip] back, which checks its CRC, and compares the
+/// entries of files and bytes with their source.
+void _check(String zip, List<(String, EntrySource)> part) {
   final a = Archive.open(zip);
   try {
-    final names = a.names();
-    for (var i = 0; i < names.length; i++) {
+    for (var i = 0; i < part.length; i++) {
       final got = a.read(i);
-      final rel = loose[names[i].toLowerCase()];
-      if (rel == null) continue;
-      final want = File('$dir/$rel').readAsBytesSync();
+      final want = switch (part[i].$2) {
+        EntryFile(:final path) => File(path).readAsBytesSync(),
+        EntryBytes(:final bytes) => bytes,
+        EntryCopy() => null,
+      };
+      if (want == null) continue;
       var same = got.length == want.length;
       for (var k = 0; same && k < want.length; k++) {
         same = got[k] == want[k];
       }
       if (!same) {
         throw StateError(
-          'pack $dir: the entry ${names[i]} differs from its file. The '
-          'loose file is kept.',
+          'pack: the entry ${part[i].$1} of $zip differs from its source. '
+          'The source is kept.',
         );
       }
     }

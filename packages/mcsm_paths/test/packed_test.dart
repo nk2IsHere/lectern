@@ -259,4 +259,51 @@ void main() {
       expect(await files[i].bytesAsync(), files[i].bytes());
     }
   });
+
+  test('an overlay is written from raw copies, files and bytes', () {
+    final dir = Directory.systemTemp.createTempSync('write').path;
+    addTearDown(() => Directory(dir).deleteSync(recursive: true));
+    _stack(dir);
+    packOverlay('$dir/ep101');
+    final mesh = sliceGameFile('$dir/ep101', 'meshes/m.glb')!;
+    Directory('$dir/next').createSync();
+    writeOverlayArchives('$dir/next', [
+      ('manifest.json', const EntryBytes([123, 125], 1700000000)),
+      ('cooked/agents.json', EntryFile('$dir/s1/textures/a.png')),
+      ('meshes/m.glb', EntrySource.of(mesh)),
+    ], check: true);
+    final a = Archive.open(PackedLayer.archivePath('$dir/next'));
+    addTearDown(a.close);
+    expect(a.names(), ['manifest.json', 'meshes/m.glb']);
+    expect(a.entry(0).time, 1700000000);
+    final from = Archive.ofHandle(mesh.path, mesh.handle).entry(mesh.entry);
+    expect((a.entry(1).packed, a.entry(1).crc), (from.packed, from.crc));
+    expect(
+      [
+        for (final rel in [
+          'manifest.json',
+          'meshes/m.glb',
+          'cooked/agents.json',
+        ])
+          overlayGameFile('$dir/next', rel)!.readAsString(),
+      ],
+      ['{}', 'mesh ' * 1000, 'season a'],
+    );
+    expect(inNeedOrder(['b', 'A', 'c', 'a'], ['C', 'x', 'a']), ['c', 'A', 'b']);
+  });
+
+  test('pack without reorder leaves an archive of the same entries', () {
+    final dir = Directory.systemTemp.createTempSync('reorder').path;
+    addTearDown(() => Directory(dir).deleteSync(recursive: true));
+    _stack(dir);
+    packOverlay('$dir/ep101');
+    final zip = File(PackedLayer.archivePath('$dir/ep101'));
+    final before = zip.readAsBytesSync();
+    packOverlay('$dir/ep101', order: ['meshes/m.glb'], reorder: false);
+    expect(zip.readAsBytesSync(), before);
+    packOverlay('$dir/ep101', order: ['meshes/m.glb']);
+    final a = Archive.open(zip.path);
+    addTearDown(a.close);
+    expect(a.names().first, 'meshes/m.glb');
+  });
 }
