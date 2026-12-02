@@ -52,6 +52,8 @@ Specs live in `docs/superpowers/specs/`.
   Devices are read through SDL3, every pad by position and treated as an Xbox pad (PlayStation/Switch glyphs are a mod).
   The launcher has an input-device dropdown.
 
+- **Menus' details and the developer options (2026-12-02, owner).** The episode page narrower than 16:9 keeps its texts at the top and its cards at their 16:9 distance from the bottom (layout A). Two choices sit level side by side in both seasons. The QTE meter is the game's own band in S2's green, and S1's "press now" pointer above a timed key stays; S1's empty inventory cells do not. An "Enable Developer Options" setting (off by default) shows the Debug tab of More Options, the pause menu's Developer page (run, skip, saves, graphics) and the debug keys, which Controls' remapping binds; live-play tools (dump, frame recording, review, the log) stay on their keys and panels, not in the pause menu; player options that were in the F1 panel moved to Settings. Every menu page shows a hint line of its inputs and the tab bar's keys, with the active device's glyphs, at the more visible of the two levels; the menus' black shades are the lightest of the three tried; a side panel with nothing to show fades out.
+
 ## Architecture
 
 - **Pure-Dart readers and converters (2026-10-09, 2026-10-10).** `packages/telltale` (no Flutter, no FFI, `dart:io` at the edges) reads the game; `packages/mcsm_convert` and `tools/mcsm` convert and slice.
