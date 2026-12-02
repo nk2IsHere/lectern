@@ -48,6 +48,26 @@ extension _MenuPresses on GameMenuState {
         UiActiveInput.use(pad: UiActiveInput.pad);
         continue;
       }
+      // A pad plugged in or unplugged, `pad+:<guid>:<name>` and
+      // `pad-:<name>`, which the menu lists at its next check of the pads.
+      if (presses[i].startsWith('pad+:')) {
+        final spec = presses[i].substring(5);
+        final colon = spec.indexOf(':');
+        if (colon < 0) {
+          throw StateError('--menu-press: ${presses[i]} needs <guid>:<name>');
+        }
+        ActiveInputWatch.shared.plug(
+          PadDevice(
+            uuid: spec.substring(0, colon),
+            name: spec.substring(colon + 1),
+          ),
+        );
+        continue;
+      }
+      if (presses[i].startsWith('pad-:')) {
+        ActiveInputWatch.shared.unplug(presses[i].substring(5));
+        continue;
+      }
       if (await _pointerPress(presses[i])) continue;
       if (presses[i] == 'enter') {
         final ctx = await _pressFocus();

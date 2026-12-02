@@ -83,12 +83,9 @@ class PlayerArgs {
   /// `--menu-press=<id>[,<id>…]`: the main menu presses the button of each
   /// id in turn, a second apart once the seasons' texts are read, and saves
   /// the picture of each page before its press under `runs/menu-<stamp>/`,
-  /// for unattended checks of the menu. `back` goes back a page, `up` and
-  /// `down` move the focus as the arrow keys do, `debug:<script>[:<n>]` on
-  /// the episode select starts the selected episode as the n-th button of
-  /// its shipped debug menu does, `device:pad` or `device:keys` shows those
-  /// glyphs as a touch does and `prompts:<style>` (xbox, playStation,
-  /// nintendo or auto) sets Button Prompts for the run.
+  /// for unattended checks of the menu. Steps such as `back`, `up`,
+  /// `debug:<script>[:<n>]`, `device:pad`, `prompts:<style>` and
+  /// `pad+:<guid>:<name>` act as player.md's command line lists.
   /// `MCSM_MENU_PRESS_MS` sets the time between presses in milliseconds,
   /// 1000 by default. `MCSM_MENU_SHOTS=<n>` saves the picture before every
   /// n-th press only, and 0 saves none.

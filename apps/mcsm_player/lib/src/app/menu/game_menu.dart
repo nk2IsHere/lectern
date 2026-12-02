@@ -21,6 +21,7 @@ import '../debug/saves.dart' show launcherData;
 import '../launch/args.dart' show InputDevice;
 import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
+import '../platform/active_input.dart' show ActiveInputWatch;
 import '../platform/bindings.dart' show InputBindings;
 import 'choice_record.dart';
 import 'credits_data.dart';
@@ -56,6 +57,7 @@ final class PlayerOptions {
   PlayerOptions({
     required this.inputDevice,
     required this.pads,
+    this.padInUse = '',
     required this.renderPrefs,
     required this.onInputDevice,
     this.prompts,
@@ -67,6 +69,10 @@ final class PlayerOptions {
 
   final InputDevice inputDevice;
   final List<PadDevice> pads;
+
+  /// The name of the pad that was read last, empty before the first
+  /// reading. It may name a pad that is no longer in [pads].
+  final String padInUse;
   final Map<String, String> renderPrefs;
   final void Function(InputDevice) onInputDevice;
 

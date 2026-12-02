@@ -165,6 +165,12 @@ void main() {
     );
     expect(uiPadStyleOf('Xbox Series X Controller', 0x045e), UiPadStyle.xbox);
     expect(uiPadStyleOf('8BitDo SN30 Pro', 0x2dc8), UiPadStyle.xbox);
+    expect(
+      uiPadStyleFor('Wireless Controller', 0x054c).by,
+      UiPadStyleBy.vendor,
+    );
+    expect(uiPadStyleFor('PS4 Controller', 0x0f0d).by, UiPadStyleBy.name);
+    expect(uiPadStyleFor('8BitDo SN30 Pro', 0x2dc8).by, UiPadStyleBy.other);
     expect(uiPadLabel(0, UiPadStyle.playStation), 'Cross');
     expect(uiPadLabel(0, UiPadStyle.nintendo), 'B');
     expect(uiPadLabel(UiInput.padLeftTrigger, UiPadStyle.nintendo), 'ZL');

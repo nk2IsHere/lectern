@@ -71,6 +71,7 @@ class _PlayerHostState extends State<PlayerHost> {
   /// connecting and going away.
   Timer? _devicesTimer;
   List<PadDevice> _shownPads = const [];
+  String _shownPadInUse = '';
 
   /// Reads the pad for the main menu's focus while it shows.
   Timer? _padTimer;
@@ -487,14 +488,19 @@ class _PlayerHostState extends State<PlayerHost> {
     ActiveInputWatch.shared.start();
     if (a.profile case final dir?) debug.profiler = openProfiler(dir);
     SchedulerBinding.instance.addTimingsCallback(_menuTimings);
-    // The launcher and the menu list the pads. They rebuild only when the
-    // pads plugged in change, as a rebuild of the menu rebuilds its live
-    // backdrop.
+    // The launcher and the menu list the pads and name the pad in use.
+    // They rebuild only when those change, as a rebuild of the menu
+    // rebuilds its live backdrop.
     _devicesTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || !(_launcher || _menu)) return;
-      final pads = _options.pads;
-      if (listEquals(pads, _shownPads)) return;
-      setState(() => _shownPads = pads);
+      final o = _options;
+      if (listEquals(o.pads, _shownPads) && o.padInUse == _shownPadInUse) {
+        return;
+      }
+      setState(() {
+        _shownPads = o.pads;
+        _shownPadInUse = o.padInUse;
+      });
     });
     if (a.menu) {
       _menu = true;
@@ -614,9 +620,12 @@ class _PlayerHostState extends State<PlayerHost> {
   /// graphics options, kept as the launcher keeps them.
   PlayerOptions get _options => PlayerOptions(
     inputDevice: widget.args.inputDevice,
-    pads: _pads == null && !widget.args.pad
-        ? const []
-        : (_hostPads ??= HostPads()).devices(),
+    pads: [
+      if (_pads != null || widget.args.pad)
+        ...(_hostPads ??= HostPads()).devices(),
+      ...ActiveInputWatch.shared.fakePads,
+    ],
+    padInUse: ActiveInputWatch.shared.padName,
     renderPrefs: widget.args.renderPrefs,
     onInputDevice: (d) => setState(() {
       widget.args.inputDevice = d;

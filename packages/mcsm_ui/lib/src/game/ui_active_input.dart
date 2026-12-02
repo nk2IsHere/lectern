@@ -64,21 +64,47 @@ class UiActiveInputScope extends InheritedNotifier<ValueNotifier<UiGlyphs>> {
     : super(notifier: UiActiveInput.glyphs);
 }
 
+/// The ground of a pad's style in [uiPadStyleFor].
+enum UiPadStyleBy {
+  /// The USB vendor id of the pad's maker, Sony's or Nintendo's.
+  vendor,
+
+  /// A word in the pad's name, such as DualSense or Joy-Con.
+  name,
+
+  /// Neither, which gives the Xbox style.
+  other,
+}
+
 /// The pad style of a pad from its [name] as SDL gives it and the USB
 /// [vendor] id of its maker, 0 when unknown. Sony's pads take the
 /// PlayStation glyphs, Nintendo's the Nintendo ones and every other pad the
 /// Xbox ones.
-UiPadStyle uiPadStyleOf(String name, int vendor) {
+UiPadStyle uiPadStyleOf(String name, int vendor) =>
+    uiPadStyleFor(name, vendor).style;
+
+/// The pad style of [uiPadStyleOf] with the ground it was found on.
+({UiPadStyle style, UiPadStyleBy by}) uiPadStyleFor(String name, int vendor) {
   const sony = 0x054c, nintendo = 0x057e;
-  if (vendor == sony) return UiPadStyle.playStation;
-  if (vendor == nintendo) return UiPadStyle.nintendo;
+  if (vendor == sony) {
+    return (style: UiPadStyle.playStation, by: UiPadStyleBy.vendor);
+  }
+  if (vendor == nintendo) {
+    return (style: UiPadStyle.nintendo, by: UiPadStyleBy.vendor);
+  }
   final n = name.toLowerCase();
   for (final w in const ['playstation', 'dualshock', 'dualsense', 'ps3 ']) {
-    if (n.contains(w)) return UiPadStyle.playStation;
+    if (n.contains(w)) {
+      return (style: UiPadStyle.playStation, by: UiPadStyleBy.name);
+    }
   }
-  if (RegExp(r'\bps[345]\b').hasMatch(n)) return UiPadStyle.playStation;
+  if (RegExp(r'\bps[345]\b').hasMatch(n)) {
+    return (style: UiPadStyle.playStation, by: UiPadStyleBy.name);
+  }
   for (final w in const ['nintendo', 'joy-con', 'switch']) {
-    if (n.contains(w)) return UiPadStyle.nintendo;
+    if (n.contains(w)) {
+      return (style: UiPadStyle.nintendo, by: UiPadStyleBy.name);
+    }
   }
-  return UiPadStyle.xbox;
+  return (style: UiPadStyle.xbox, by: UiPadStyleBy.other);
 }

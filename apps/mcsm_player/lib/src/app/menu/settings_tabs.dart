@@ -14,6 +14,7 @@ import '../launch/args.dart' show InputKind;
 import '../platform/bindings.dart';
 import 'game_menu.dart';
 import 'menu_pages.dart' show keyArt;
+import 'prompts_row.dart';
 
 /// The text nodes of the settings beside the main menu's, the tooltips the
 /// game's settings rows show and the labels of its pages.
@@ -88,24 +89,7 @@ UiSettingsTab _controls(GameMenuState m) {
           'the pad while one is connected and the keyboard and mouse '
           'otherwise.',
     ),
-    UiSettingChoice(
-      'prompts',
-      'Button Prompts',
-      values: const ['Auto', 'Xbox', 'PlayStation', 'Nintendo'],
-      index: switch (m.widget.options.prompts) {
-        null => 0,
-        UiPadStyle.xbox => 1,
-        UiPadStyle.playStation => 2,
-        UiPadStyle.nintendo => 3,
-      },
-      onChanged: (i) => m.widget.options.onPrompts?.call(
-        i == 0 ? null : UiPadStyle.values[i - 1],
-      ),
-      description:
-          'The look of a pad\'s buttons in the menus\' hints. Auto takes the '
-          'look of the pad in use: PlayStation for Sony\'s pads, Nintendo for '
-          'Nintendo\'s and Xbox for every other pad.',
-    ),
+    promptsRow(m.widget.options),
     // The controls diagram of S2's Controls page [SRC Menu_Controls.lua].
     UiSettingButton(
       'diagram',

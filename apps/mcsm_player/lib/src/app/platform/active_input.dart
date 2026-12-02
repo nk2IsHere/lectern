@@ -27,6 +27,28 @@ final class ActiveInputWatch {
   double _moved = 0;
   String _name = '';
 
+  /// The name of the pad in use as SDL gives it, empty before the first
+  /// reading of a pad. It stays after the pad goes away.
+  String get padName => _name;
+
+  /// The pads that an unattended run of the menu plugs in by
+  /// `--menu-press`, listed after the host's.
+  final List<PadDevice> fakePads = [];
+
+  /// Plugs in the fake pad [d] and makes it the pad in use, as a reading of
+  /// it does.
+  void plug(PadDevice d) {
+    fakePads.add(d);
+    _styleOf(d.name, fakePads);
+  }
+
+  /// Unplugs the fake pads of [name]. The last fake pad left becomes the
+  /// pad in use.
+  void unplug(String name) {
+    fakePads.removeWhere((d) => d.name == name);
+    if (fakePads.isNotEmpty) _styleOf(fakePads.last.name, fakePads);
+  }
+
   /// Starts to watch the keyboard and the mouse.
   void start() {
     if (_started) return;
@@ -48,7 +70,7 @@ final class ActiveInputWatch {
       _held = false;
       return;
     }
-    if (r.name != _name) _styleOf(r.name, pads);
+    if (r.name != _name) _styleOf(r.name, pads.devices());
     final (lx, ly) = r.leftStick;
     final (rx, ry) = r.rightStick;
     final level = math.max(
@@ -64,10 +86,10 @@ final class ActiveInputWatch {
   }
 
   // alloc-cold: once each time the pad in use changes.
-  void _styleOf(String name, HostPads pads) {
+  void _styleOf(String name, List<PadDevice> devices) {
     _name = name;
     var vendor = 0;
-    for (final d in pads.devices()) {
+    for (final d in devices) {
       if (d.name == name) vendor = padVendor(d.uuid);
     }
     UiActiveInput.padType = uiPadStyleOf(name, vendor);
