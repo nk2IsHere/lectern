@@ -1,0 +1,153 @@
+// The work of the migrations' kinds with the slicer and the cook, on the
+// game folder of `mcsm game update`.
+
+import 'dart:io';
+
+import 'game_balance.dart';
+import 'game_migrate.dart';
+import 'game_remake.dart';
+import 'game_update.dart';
+
+/// The slice of the overlay [name] of the game folder with its season and
+/// the arguments of `mcsm slice`. A female overlay (`<episode>_female`) is its
+/// episode's with `--jesse=female`. Null for an overlay [slices] lacks.
+GameSlice? sliceOfOverlay(String name, List<GameSlice> slices) {
+  for (final s in slices) {
+    if (s.name == name) return s;
+  }
+  const female = '_female';
+  if (!name.endsWith(female)) return null;
+  final base = sliceOfOverlay(
+    name.substring(0, name.length - female.length),
+    slices,
+  );
+  if (base == null) return null;
+  return (
+    season: base.season,
+    name: name,
+    args: [...base.args, '--jesse=female'],
+  );
+}
+
+/// [MigrationWork] with `mcsm slice` and `mcsm cook` through [runSlicer] on
+/// the game folder [game], the installs in [installs] and staging in
+/// [staging].
+final class ToolWork implements MigrationWork {
+  ToolWork({
+    required this.game,
+    required this.installs,
+    required this.slices,
+    required this.runSlicer,
+    required this.out,
+    required this.progress,
+    required this.staging,
+    this.commit,
+  });
+
+  final String game, installs, staging;
+  final List<GameSlice> slices;
+  final Slicer runSlicer;
+  final StringSink out;
+  final void Function(String) progress;
+  final String? commit;
+
+  GameSlice? _slice(String name) {
+    final s = sliceOfOverlay(name, slices);
+    if (s == null) out.writeln('$name: no slice arguments known for it');
+    return s;
+  }
+
+  @override
+  Future<bool> recook(String dir, List<String> steps) async {
+    final records = [
+      for (final s in steps)
+        if (s != 'programs' && s != 'schedule') s,
+    ];
+    if (records.isNotEmpty) cookRecords(dir, records);
+    if (steps.contains('programs') &&
+        await runSlicer(['cook', dir, '--programs']) != 0) {
+      return false;
+    }
+    if (steps.contains('schedule')) cookRecords(dir, const ['schedule']);
+    return true;
+  }
+
+  @override
+  Future<bool> refresh(String name, List<String> parts) async {
+    final s = _slice(name);
+    if (s == null) return false;
+    final episode = '$game/$name';
+    final copy = '$staging/copy/$name', made = '$staging/parts';
+    for (final d in [copy, made]) {
+      if (Directory(d).existsSync()) Directory(d).deleteSync(recursive: true);
+    }
+    progress('$name copying');
+    copyEpisode(episode, copy);
+    for (final part in parts) {
+      progress('$name slicing $part');
+      if (await runSlicer([
+            'slice',
+            '$installs/${s.season}',
+            ...s.args,
+            '--only=$part',
+            '--out=$made',
+            '--into=folder',
+          ]) !=
+          0) {
+        return false;
+      }
+    }
+    // The parts' files go over the copy. The top-level records, such as the
+    // manifest, stay the episode's.
+    final slices = Directory('$made/slices');
+    if (slices.existsSync()) {
+      for (final root in slices.listSync().whereType<Directory>()) {
+        for (final f in root.listSync(recursive: true).whereType<File>()) {
+          final rel = f.path.substring(root.path.length + 1);
+          if (!rel.contains('/')) continue;
+          final to = File('$copy/$rel');
+          if (to.existsSync()) to.deleteSync();
+          to.parent.createSync(recursive: true);
+          f.copySync(to.path);
+        }
+      }
+    }
+    progress('$name putting in place');
+    await mergeEpisode(episode, copy, (
+      at: null,
+      step:
+          'refreshed ${parts.join(', ')} (mcsm slice --only'
+          '${commit == null ? '' : ' at $commit'})',
+    ));
+    for (final d in [copy, made]) {
+      if (Directory(d).existsSync()) Directory(d).deleteSync(recursive: true);
+    }
+    return true;
+  }
+
+  @override
+  Future<bool> remake(String name) async {
+    final s = _slice(name);
+    if (s == null) return false;
+    return remakeEpisode(
+      s,
+      game: game,
+      installs: installs,
+      commit: commit ?? 'unknown',
+      acceptChanges: true,
+      runSlicer: runSlicer,
+      out: out,
+      progress: progress,
+    );
+  }
+
+  @override
+  Future<void> balance(String season) async {
+    progress('$season balancing');
+    final b = await balanceSeason(game, season);
+    out.writeln(
+      '$season: ${b.moved} units to the season, ${b.removed} '
+      "episodes' copies fewer, ${b.added} more",
+    );
+  }
+}

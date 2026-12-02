@@ -1,0 +1,197 @@
+// The migrations of the game folder's format. Each step goes from one format
+// to the next with the work that brings an overlay of the one to the other
+// (the production design in docs/superpowers/specs, "Migrations").
+
+import 'package:mcsm_paths/mcsm_paths.dart';
+
+/// The work of a migration, from the least to the most.
+enum MigrationKind {
+  /// No file changes. The files are already right.
+  mark,
+
+  /// Cook steps run again on the overlay in place.
+  recook,
+
+  /// Parts of the episode sliced again from the install over a copy of it,
+  /// then the copy taken in its place.
+  refresh,
+
+  /// The episode sliced and cooked whole from the install.
+  remake,
+}
+
+/// The cook steps a recook can name, in the order the cook runs them. The
+/// records come first, then the programs with the scenes' pools and arrays,
+/// then the schedule, which reads the scenes' cooks.
+const cookSteps = ['agents', 'symbols', 'branches', 'programs', 'schedule'];
+
+/// The parts a refresh can name, each an `--only` of `mcsm slice`.
+const refreshParts = ['textures', 'shaders', 'preload'];
+
+/// One step of the game folder's format from [from] to [to], with its
+/// [kind], the [cook] steps and the [parts] it names, the [seasons] whose
+/// overlays it touches and a sentence that says what changed ([why]).
+final class Migration {
+  const Migration({
+    required this.from,
+    required this.to,
+    required this.kind,
+    required this.why,
+    this.cook = const [],
+    this.parts = const [],
+    this.seasons = const {'s1', 's2'},
+  });
+
+  final int from, to;
+  final MigrationKind kind;
+  final String why;
+  final List<String> cook;
+  final List<String> parts;
+  final Set<String> seasons;
+
+  Map<String, Object?> toJson() => {
+    'from': from,
+    'to': to,
+    'kind': kind.name,
+    if (cook.isNotEmpty) 'cook': cook,
+    if (parts.isNotEmpty) 'parts': parts,
+    'seasons': seasons.toList()..sort(),
+    'why': why,
+  };
+}
+
+/// Every migration from format 0 to [gameFormat], in order.
+const migrations = [
+  Migration(
+    from: 0,
+    to: 1,
+    kind: MigrationKind.mark,
+    why:
+        'Overlays record the format of their files. The folders made before '
+        'are current against the commit rule of `game update --check`.',
+  ),
+];
+
+/// The oldest format the registry still migrates. An overlay below it is
+/// remade from the installs.
+const remakeBelow = 0;
+
+/// prismarine's `cookVersion` that the cook of [gameFormat] writes. A pin of
+/// prismarine that changes it needs a recook migration.
+const formatCookVersion = 5;
+
+/// The work that brings an overlay from [from] to [to]. It is one remake, or
+/// the [parts] sliced again and then the [cook] steps, or nothing but the new
+/// format when [steps] are all marks.
+typedef MigrationPlan = ({
+  int from,
+  int to,
+  bool remake,
+  List<String> parts,
+  List<String> cook,
+  List<Migration> steps,
+});
+
+/// An overlay made by a newer version of the tools than these.
+final class NewerFormat implements Exception {
+  NewerFormat(this.overlay, this.format, this.current);
+  final String overlay;
+  final int format, current;
+
+  @override
+  String toString() =>
+      '$overlay was made by a newer version of the tools (format $format, '
+      'these write $current). Update the player or remake the overlay.';
+}
+
+/// Returns the plan of the overlay [overlay] of [season] at [format], or null
+/// when it is current. A remake anywhere in the steps makes the plan that
+/// remake alone. Otherwise the refreshes' parts run once in the order of
+/// their first step and the cook steps run once in [cookSteps]' order.
+/// Throws [NewerFormat] above [current].
+MigrationPlan? planFor(
+  String overlay,
+  int format,
+  String season, {
+  List<Migration> registry = migrations,
+  int current = gameFormat,
+  int below = remakeBelow,
+}) {
+  if (format == current) return null;
+  if (format > current) throw NewerFormat(overlay, format, current);
+  final steps = [
+    for (final m in registry)
+      if (m.from >= format && m.to <= current && m.seasons.contains(season)) m,
+  ];
+  final remake =
+      format < below || steps.any((m) => m.kind == MigrationKind.remake);
+  final parts = <String>{
+    if (!remake)
+      for (final m in steps)
+        if (m.kind == MigrationKind.refresh) ...m.parts,
+  };
+  final cook = {
+    if (!remake)
+      for (final m in steps) ...m.cook,
+  };
+  return (
+    from: format,
+    to: current,
+    remake: remake,
+    parts: parts.toList(),
+    cook: [
+      for (final c in cookSteps)
+        if (cook.contains(c)) c,
+    ],
+    steps: steps,
+  );
+}
+
+/// The kinds of [plan] as a line, such as `remake`, `mark` or
+/// `refresh (textures); recook (agents)`.
+String planText(MigrationPlan plan) => plan.remake
+    ? 'remake'
+    : [
+        if (plan.parts.isNotEmpty) 'refresh (${plan.parts.join(', ')})',
+        if (plan.cook.isNotEmpty) 'recook (${plan.cook.join(', ')})',
+      ].join('; ').ifEmpty('mark');
+
+extension on String {
+  String ifEmpty(String other) => isEmpty ? other : this;
+}
+
+/// Returns the problems of [registry] as one chain from 0 to [current], such
+/// as a gap, a step of more than one format, a kind without the steps it
+/// runs or a step that the cook or the slicer does not know. Empty when the
+/// chain is whole.
+List<String> registryProblems({
+  List<Migration> registry = migrations,
+  int current = gameFormat,
+}) {
+  final out = <String>[];
+  var at = 0;
+  for (final m in registry) {
+    final name = '${m.from} to ${m.to}';
+    if (m.from != at) out.add('$name: follows format $at');
+    if (m.to != m.from + 1) out.add('$name: not one format');
+    at = m.to;
+    for (final c in m.cook) {
+      if (!cookSteps.contains(c)) out.add('$name: no cook step $c');
+    }
+    for (final p in m.parts) {
+      if (!refreshParts.contains(p)) out.add('$name: no slicer part $p');
+    }
+    switch (m.kind) {
+      case MigrationKind.recook when m.cook.isEmpty:
+        out.add('$name: a recook names no cook step');
+      case MigrationKind.refresh when m.parts.isEmpty:
+        out.add('$name: a refresh names no part');
+      case MigrationKind.mark || MigrationKind.remake
+          when m.cook.isNotEmpty || m.parts.isNotEmpty:
+        out.add('$name: a ${m.kind.name} names steps it does not run');
+      default:
+    }
+  }
+  if (at != current) out.add('the chain ends at $at, the tools write $current');
+  return out;
+}

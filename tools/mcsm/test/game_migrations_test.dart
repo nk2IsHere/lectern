@@ -1,0 +1,333 @@
+import 'dart:io';
+
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_tool/src/game/game_metadata.dart';
+import 'package:mcsm_tool/src/game/game_migrate.dart';
+import 'package:mcsm_tool/src/game/game_migrate_work.dart';
+import 'package:mcsm_tool/src/game/game_migrations.dart';
+import 'package:mcsm_tool/src/game/game_update.dart';
+import 'package:mcsm_tool/src/slice/slice_records_fold.dart';
+import 'package:prismarine_frame/prismarine_frame.dart' show cookVersion;
+import 'package:test/test.dart';
+
+/// A registry of three formats with a mark, a recook of the agents and a
+/// refresh of the textures with a cook of the programs.
+const _registry = [
+  Migration(from: 0, to: 1, kind: MigrationKind.mark, why: 'a'),
+  Migration(
+    from: 1,
+    to: 2,
+    kind: MigrationKind.recook,
+    cook: ['schedule', 'agents'],
+    why: 'b',
+  ),
+  Migration(
+    from: 2,
+    to: 3,
+    kind: MigrationKind.refresh,
+    parts: ['textures'],
+    cook: ['programs'],
+    why: 'c',
+  ),
+];
+
+/// [MigrationWork] that records its calls and fails the episodes of
+/// [failing].
+final class _Work implements MigrationWork {
+  _Work({this.failing = const {}});
+  final Set<String> failing;
+  final calls = <String>[];
+
+  @override
+  Future<bool> recook(String dir, List<String> steps) async {
+    final name = dir.substring(dir.lastIndexOf('/') + 1);
+    calls.add('recook $name ${steps.join(',')}');
+    return !failing.contains(name);
+  }
+
+  @override
+  Future<bool> refresh(String name, List<String> parts) async {
+    calls.add('refresh $name ${parts.join(',')}');
+    return !failing.contains(name);
+  }
+
+  @override
+  Future<bool> remake(String name) async {
+    calls.add('remake $name');
+    return !failing.contains(name);
+  }
+
+  @override
+  Future<void> balance(String season) async => calls.add('balance $season');
+}
+
+void main() {
+  test('the registry is one chain to the tools\' format', () {
+    expect(registryProblems(), isEmpty);
+    expect(migrations.last.to, gameFormat);
+    expect(registryProblems(registry: _registry, current: 3), isEmpty);
+  });
+
+  test("the registry's cook version is prismarine's", () {
+    expect(
+      cookVersion,
+      formatCookVersion,
+      reason:
+          "prismarine's cook writes another format: register a recook "
+          'migration and set formatCookVersion',
+    );
+  });
+
+  test('a registry with a gap or an unknown step has problems', () {
+    expect(
+      registryProblems(
+        registry: const [
+          Migration(from: 0, to: 1, kind: MigrationKind.mark, why: ''),
+          Migration(from: 2, to: 3, kind: MigrationKind.recook, why: ''),
+          Migration(
+            from: 3,
+            to: 4,
+            kind: MigrationKind.refresh,
+            parts: ['sounds'],
+            why: '',
+          ),
+        ],
+        current: 5,
+      ),
+      [
+        '2 to 3: follows format 1',
+        '2 to 3: a recook names no cook step',
+        '3 to 4: no slicer part sounds',
+        'the chain ends at 4, the tools write 5',
+      ],
+    );
+  });
+
+  group('the plan of an overlay', () {
+    MigrationPlan? plan(int format, {String season = 's1', int below = 0}) =>
+        planFor(
+          'ep1',
+          format,
+          season,
+          registry: _registry,
+          current: 3,
+          below: below,
+        );
+
+    test('is null when current', () => expect(plan(3), isNull));
+
+    test('folds the cooks in their order after the parts', () {
+      final p = plan(0)!;
+      expect(p.remake, isFalse);
+      expect(p.parts, ['textures']);
+      expect(p.cook, ['agents', 'programs', 'schedule']);
+      expect(
+        planText(p),
+        'refresh (textures); recook (agents, programs, schedule)',
+      );
+      expect(plan(2)!.cook, ['programs']);
+    });
+
+    test('is a remake alone when a step remakes', () {
+      final p = planFor(
+        'ep1',
+        0,
+        's1',
+        registry: [
+          ..._registry,
+          const Migration(from: 3, to: 4, kind: MigrationKind.remake, why: ''),
+        ],
+        current: 4,
+      )!;
+      expect(p.remake, isTrue);
+      expect([...p.parts, ...p.cook], isEmpty);
+      expect(planText(p), 'remake');
+    });
+
+    test('is a remake below the oldest format migrated', () {
+      expect(plan(1, below: 2)!.remake, isTrue);
+      expect(plan(2, below: 2)!.remake, isFalse);
+    });
+
+    test('leaves out the steps of another season', () {
+      final p = planFor(
+        'ep201',
+        2,
+        's2',
+        registry: [
+          ..._registry.take(2),
+          const Migration(
+            from: 2,
+            to: 3,
+            kind: MigrationKind.recook,
+            cook: ['symbols'],
+            seasons: {'s1'},
+            why: '',
+          ),
+        ],
+        current: 3,
+      )!;
+      expect(p.cook, isEmpty);
+      expect(planText(p), 'mark');
+    });
+
+    test('refuses a newer format', () {
+      expect(() => plan(4), throwsA(isA<NewerFormat>()));
+    });
+  });
+
+  group('on a game folder', () {
+    late Directory tmp;
+    late String game;
+    setUp(() {
+      tmp = Directory.systemTemp.createTempSync('game_migrations');
+      game = '${tmp.path}/game';
+    });
+    tearDown(() => tmp.deleteSync(recursive: true));
+
+    void write(String rel, String text) => (File(
+      '$game/$rel',
+    )..parent.createSync(recursive: true)).writeAsStringSync(text);
+    Map meta(String name) => overlayMetadata('$game/$name') ?? const {};
+
+    void folder({int ep1 = 0, int ep2 = 2, String? hold}) {
+      write('s1/metadata.yml', '# s1: the season.\n');
+      for (final (name, format) in [('ep1', ep1), ('ep2', ep2)]) {
+        write(
+          '$name/metadata.yml',
+          metadataText(
+            '$name: an episode of s1.',
+            dependencies: const ['s1'],
+            provenance: const [(at: 'aaaaaaaa', step: 'made')],
+            format: format,
+            hold: name == 'ep1' ? hold : null,
+          ),
+        );
+        write('$name/manifest.json', '{}');
+      }
+      // A mod on top has no boot and no format.
+      write('ui/metadata.yml', 'dependencies: [s1]\n');
+    }
+
+    Future<MigrationRun> run(MigrationWork work, {int current = 3}) =>
+        runMigrations(
+          game,
+          work,
+          commit: 'bbbbbbbb',
+          out: StringBuffer(),
+          progress: (_) {},
+          registry: [
+            ..._registry,
+            if (current == 4)
+              const Migration(
+                from: 3,
+                to: 4,
+                kind: MigrationKind.remake,
+                why: '',
+              ),
+          ],
+          current: current,
+        );
+
+    test('lists the seasons and episodes, episodes first', () {
+      folder();
+      expect(
+        [for (final t in migrationTargets(game)) (t.name, t.isSeason)],
+        [('ep1', false), ('ep2', false), ('s1', true)],
+      );
+    });
+
+    test('brings each overlay to the format and records the step', () async {
+      folder();
+      final work = _Work();
+      final r = await run(work);
+      expect((r.done, r.held, r.failed), (3, 0, 0));
+      expect(work.calls, [
+        'refresh ep1 textures',
+        'recook ep1 agents,programs,schedule',
+        'refresh ep2 textures',
+        'recook ep2 programs',
+        'balance s1',
+      ]);
+      for (final name in ['ep1', 'ep2', 's1']) {
+        expect(overlayFormat(meta(name)), 3, reason: name);
+        expect(migratingTo(meta(name)), isNull, reason: name);
+        expect(provenanceOf(meta(name)).last.step, contains('to 3'));
+      }
+      // The commit rule reads the commit of the last make, not the migration.
+      expect(lastMade(meta('ep1')), 'aaaaaaaa');
+      expect(provenanceOf(meta('ep1')).last.step, contains('at bbbbbbbb'));
+      expect(SliceOverlays.dependenciesOf(meta('ep1')), ['s1']);
+      expect(
+        File('$game/s1/metadata.yml').readAsLinesSync().first,
+        '# s1: the season.',
+      );
+      // Current now, with nothing more to run.
+      expect(migrationPlans(game, registry: _registry, current: 3), isEmpty);
+    });
+
+    test('a failed migration stays in the journal and runs again', () async {
+      folder();
+      final first = await run(_Work(failing: {'ep1'}));
+      expect((first.done, first.failed), (1, 1));
+      expect((overlayFormat(meta('ep1')), migratingTo(meta('ep1'))), (0, 3));
+      // The season waits for its episodes.
+      expect(overlayFormat(meta('s1')), 0);
+      final work = _Work();
+      final again = await run(work);
+      expect((again.done, again.failed), (2, 0));
+      expect(work.calls.first, 'refresh ep1 textures');
+      expect((overlayFormat(meta('ep1')), migratingTo(meta('ep1'))), (3, null));
+      expect(overlayFormat(meta('s1')), 3);
+    });
+
+    test('a held remake waits with its season', () async {
+      folder(ep1: 3, ep2: 3, hold: 'captures first');
+      final work = _Work();
+      final r = await run(work, current: 4);
+      expect((r.done, r.held), (1, 1));
+      expect(work.calls, ['remake ep2']);
+      expect(overlayFormat(meta('ep1')), 3);
+      expect(overlayFormat(meta('s1')), 0);
+    });
+
+    test('a newer overlay stops the plans', () {
+      folder(ep2: 9);
+      expect(
+        () => migrationPlans(game, registry: _registry, current: 3),
+        throwsA(isA<NewerFormat>()),
+      );
+    });
+
+    test('a step of the provenance keeps the format and the journal', () {
+      folder();
+      writeMigrationState('$game/ep2', format: 2, migrating: 3);
+      recordStep('$game/ep2', (at: 'cccccccc', step: 'cooked'));
+      expect((overlayFormat(meta('ep2')), migratingTo(meta('ep2'))), (2, 3));
+      expect(lastMade(meta('ep2')), 'cccccccc');
+    });
+  });
+
+  test('an overlay without a format reads as format 0', () {
+    expect(overlayFormat(null), 0);
+    expect(overlayFormat(const {'format': 4}), 4);
+    expect(overlayFormat(const {'format': '4'}), 4);
+    expect(migratingTo(const {}), isNull);
+  });
+
+  test("the game folder's manifest leaves the slicer's format out", () {
+    final t = trimManifest({'season': 's1', 'format': 1, 'converter': 'x'});
+    expect(t.manifest, {'season': 's1'});
+  });
+
+  test("a female overlay takes its episode's slice with the other Jesse", () {
+    const slices = [
+      (season: 's1', name: 'ep101', args: ['--episode=Minecraft101']),
+    ];
+    expect(sliceOfOverlay('ep101', slices)!.args, ['--episode=Minecraft101']);
+    final f = sliceOfOverlay('ep101_female', slices)!;
+    expect((f.season, f.name), ('s1', 'ep101_female'));
+    expect(f.args, ['--episode=Minecraft101', '--jesse=female']);
+    expect(sliceOfOverlay('ep109', slices), isNull);
+  });
+}

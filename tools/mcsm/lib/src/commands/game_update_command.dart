@@ -4,6 +4,9 @@ import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../game/game_balance.dart';
+import '../game/game_migrate.dart';
+import '../game/game_migrate_work.dart';
+import '../game/game_migrations.dart';
 import '../game/game_mods.dart';
 import '../game/game_remake.dart';
 import '../game/game_update.dart';
@@ -11,7 +14,8 @@ import 'game_command.dart' show gameSlices;
 
 /// `update [--check] [--season=…] [--slice=…]`: the game folder brought up
 /// to date from the installs, the player's `game` step (its
-/// prismarine.yaml): a season without a folder made whole, each episode
+/// prismarine.yaml): a season without a folder made whole, each overlay
+/// below the tools' format migrated (`game_migrations.dart`), each episode
 /// whose slicer code changed since its `provenance:` made again, and each
 /// episode's cooked records (agents, symbols, branches) cooked again where
 /// missing or older than its records. A folder made here also gets its
@@ -82,6 +86,26 @@ class GameUpdateCommand extends Command<int> {
         if (!File('$game/$season/${SliceOverlays.metadataFile}').existsSync())
           season,
     ];
+    // The migrations of the overlays below the tools' format, of the seasons
+    // that have a folder.
+    final List<(MigrationTarget, MigrationPlan)> migrate;
+    try {
+      migrate = [
+        for (final p in migrationPlans(game))
+          if (seasons.contains(p.$1.season) &&
+              !fresh.contains(p.$1.season) &&
+              (only == null || p.$1.name == only))
+            p,
+      ];
+    } on NewerFormat catch (e) {
+      out.writeln('game: $e');
+      return 1;
+    }
+    for (final (t, plan) in migrate) {
+      out.writeln(
+        '${t.name}: format ${plan.from} to ${plan.to}, ${planText(plan)}',
+      );
+    }
     final stale = <GameSlice>[];
     for (final season in seasons) {
       if (fresh.contains(season)) continue;
@@ -115,7 +139,7 @@ class GameUpdateCommand extends Command<int> {
       out.writeln('$season: no folder yet, to be made from the installs');
     }
     cook.forEach((e, r) => out.writeln('$e: cooked ${r.join(', ')} stale'));
-    final todo = fresh.length + stale.length + cook.length;
+    final todo = fresh.length + migrate.length + stale.length + cook.length;
     if (argResults!['check'] as bool) {
       out.writeln(todo == 0 ? 'game: current' : 'game: $todo to do');
       return todo == 0 ? 0 : 1;
@@ -158,6 +182,27 @@ class GameUpdateCommand extends Command<int> {
         pointer.writeAsStringSync(modPointerText(m));
         out.writeln('$m: wrote ${pointer.path}');
       }
+    }
+    if (migrate.isNotEmpty) {
+      final run = await runMigrations(
+        game,
+        ToolWork(
+          game: game,
+          installs: installs,
+          slices: gameSlices,
+          runSlicer: runSlicer,
+          out: out,
+          progress: progress,
+          staging: mcsmPath('work/game/migrate'),
+          commit: commit,
+        ),
+        commit: commit,
+        out: out,
+        progress: progress,
+        plans: migrate,
+      );
+      step += migrate.length;
+      failed += run.failed;
     }
     final remade = <String>{};
     for (final s in stale) {
