@@ -26,25 +26,17 @@ import 'package:mcsm_game/mcsm_game.dart'
         InputReplay,
         KeyOp,
         PadOp,
+        PadState,
         PostOp,
         WindowOp;
 import 'package:mcsm_look_scene/mcsm_look_scene.dart' show FrameOutputs;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show EventLog;
-import 'package:mcsm_ui/mcsm_ui.dart'
-    show
-        UiHurry,
-        UiInput,
-        UiKey,
-        UiKeyMaps,
-        UiLayer,
-        UiPlatformPointer,
-        UiPointerMaps,
-        uiInputLabel;
+import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_loop/prismarine_loop.dart';
 import 'package:prismarine_pad/prismarine_pad.dart'
-    show HostPads, PadButton, PadDevice;
+    show HostPads, PadButton, PadDevice, PadReading;
 import 'package:vector_math/vector_math.dart' show Vector3;
 
 import '../../binding/camera.dart' show ViewCamera;
@@ -60,7 +52,8 @@ import '../debug/profiling.dart' show closeProfiler;
 import '../debug/saves.dart' show DebugSave, debugSaves;
 import '../debug/scene_copy.dart';
 import '../debug/ui_key_script.dart';
-import '../launch/args.dart' show InputDevice;
+import '../launch/args.dart' show InputDevice, InputKind;
+import '../launch/graphics_options.dart' show graphicsOptions;
 import '../platform/bindings.dart' show InputBindings;
 import '../platform/input_map.dart';
 import '../platform/pointer_travel.dart';
@@ -77,6 +70,7 @@ part 'realtime_debug.dart';
 part 'realtime_input.dart';
 part 'realtime_tick.dart';
 part 'scene_painter.dart';
+part 'developer_page.dart';
 
 /// Real-time mode: the game session at wall-clock time in a window, with
 /// player input, the overlay and the latest events as a debug strip.
@@ -447,6 +441,7 @@ class _PlayerAppState extends State<PlayerApp>
     _ => null,
   };
   bool _reviewing = false;
+  final _dev = _DeveloperMenu();
   bool _reviewSaves = false;
   bool _reviewWasPaused = false;
   double _reviewOpenedAt = 0;
@@ -646,7 +641,8 @@ class _PlayerAppState extends State<PlayerApp>
   /// area in place of the game's cursor ([UiPlatformPointer]).
   bool _uiPointer = false;
 
-  void _showOsCursor() => _osCursor.over = _overGame && !_uiPointer;
+  void _showOsCursor() =>
+      _osCursor.over = _overGame && !_uiPointer && !_dev.open;
 
   /// Shows the platform's pointer while a screen of the frame shown asks
   /// for it.
@@ -659,8 +655,9 @@ class _PlayerAppState extends State<PlayerApp>
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
     if (_debugKey(e, game: true)) return KeyEventResult.handled;
-    // The review has the keyboard; nothing reaches the game meanwhile.
-    if (_reviewing) return KeyEventResult.handled;
+    // The review and the developer page have the keyboard. Nothing reaches
+    // the game meanwhile.
+    if (_reviewing || _dev.open) return KeyEventResult.handled;
     final sim = widget.session.sim;
     if (speedKeyOf(e.logicalKey, panelOpen: _panel) case final v?) {
       if (widget.session.developerKeys && e is KeyDownEvent) {
@@ -703,11 +700,7 @@ class _PlayerAppState extends State<PlayerApp>
   bool _uiKey(KeyEvent e) {
     if (e is KeyUpEvent) return _uiKeys.remove(e.logicalKey);
     if (e is! KeyDownEvent) return _uiKeys.contains(e.logicalKey);
-    final key = switch (e.logicalKey) {
-      LogicalKeyboardKey.keyQ => UiKey.tabLeft,
-      LogicalKeyboardKey.keyE => UiKey.tabRight,
-      _ => null,
-    };
+    final key = _uiKeyOf(e.logicalKey);
     if (key == null || !_postUiKey(key)) return false;
     _uiKeys.add(e.logicalKey);
     return true;
@@ -720,6 +713,9 @@ class _PlayerAppState extends State<PlayerApp>
     final s = widget.session;
     final hit = UiKeyMaps.map(s.view.shownUis, key);
     if (hit == null) return false;
+    if (hit.$2.item == UiDeveloperEntry.item) {
+      return _developerEvent(hit.$2.action);
+    }
     s.sim.post(ExtensionOp(hit.$1, hit.$2));
     _frameLog?.note('ui key ${key.name}');
     return true;

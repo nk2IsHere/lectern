@@ -66,8 +66,36 @@ Offset? pointerByRects(Iterable<(Rect, Rect)> pairs, Offset p) {
 }
 
 /// A key of the UI's own that a screen in play may take before the game:
-/// the previous or next tab (Q and E, a pad's shoulder buttons).
-enum UiKey { tabLeft, tabRight }
+/// the previous or next tab (Q and E, a pad's shoulder buttons), and up,
+/// down and press, which the pause menu's Developer entry takes.
+enum UiKey { tabLeft, tabRight, up, down, press }
+
+/// The pause menu's Developer entry, which opens the player's developer
+/// tools. The player sets [shown] and [open]. The menu's screen sets
+/// [focused] while the entry has the focus. Events of the screen `menu`
+/// with the item [item] are the player's and do not reach the game.
+abstract final class UiDeveloperEntry {
+  static const item = 'developer';
+
+  /// The entry's label.
+  static const label = 'Developer';
+
+  /// The pause menu's header as the game shows it, which the menu's screen
+  /// sets.
+  static String header = 'Paused';
+
+  /// The developer options are on, and the pause menu shows the entry.
+  static bool shown = false;
+
+  /// The entry has the focus of the keys, a pad and the pointer.
+  static bool focused = false;
+
+  /// The player's developer page shows over the pause menu.
+  static bool pageOpen = false;
+
+  /// Opens the developer page.
+  static VoidCallback? open;
+}
 
 /// Gives the input that the open [screen] sends for [key], or null to leave
 /// the key to the game.

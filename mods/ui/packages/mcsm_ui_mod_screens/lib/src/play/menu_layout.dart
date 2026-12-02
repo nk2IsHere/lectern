@@ -346,7 +346,10 @@ final class MenuLayout {
     }
 
     if (pause) {
+      Rect? all;
       for (final (i, r) in page.rows.indexed) {
+        final h = hidden(r.hit);
+        all = all?.expandToInclude(h) ?? h;
         out.add((
           Rect.fromLTWH(
             _pauseLeft,
@@ -354,7 +357,21 @@ final class MenuLayout {
             UiSkin.listButtonSize.width,
             UiSkin.listButtonSize.height,
           ),
-          hidden(r.hit),
+          h,
+        ));
+      }
+      // The Developer entry has no hidden button. Over it the game's cursor
+      // goes to a strip under the hidden buttons, where the game picks
+      // nothing.
+      if (UiDeveloperEntry.shown && all != null) {
+        out.add((
+          Rect.fromLTWH(
+            _pauseLeft,
+            _pauseTop + page.rows.length * UiSkin.listButtonSize.height,
+            UiSkin.listButtonSize.width,
+            UiSkin.listButtonSize.height,
+          ),
+          Rect.fromLTWH(all.left, all.bottom + 8, all.width, 4),
         ));
       }
       return out;
@@ -418,29 +435,69 @@ final class MenuLayout {
   }
 
   /// The pause menu: its header at the top left and its buttons as list
-  /// buttons in the main menu's place, selected as the game selects them.
-  Widget pauseList() => Stack(
-    children: [
-      // The title's left edge is the buttons' left edge.
-      UiAt(
-        left: _pauseLeft + 6,
-        top: UiSettingsLayout.crumbTop,
-        child: UiText(page.header, style: UiStyles.title, maxLines: 1),
-      ),
-      for (final (i, r) in page.rows.indexed)
+  /// buttons in the main menu's place, selected as the game selects them,
+  /// and the Developer entry under them while it is shown.
+  Widget pauseList() {
+    final dev = UiDeveloperEntry.focused;
+    UiDeveloperEntry.header = page.header;
+    final h = UiSkin.listButtonSize.height;
+    return Stack(
+      children: [
+        // The title's left edge is the buttons' left edge.
         UiAt(
-          left: _pauseLeft,
-          top: _pauseTop + i * UiSkin.listButtonSize.height,
-          child: IgnorePointer(
-            child: UiListButtonLook(
-              label: r.label,
-              selected: r.selected,
-              locked: r.locked,
+          left: _pauseLeft + 6,
+          top: UiSettingsLayout.crumbTop,
+          child: UiText(page.header, style: UiStyles.title, maxLines: 1),
+        ),
+        for (final (i, r) in page.rows.indexed)
+          UiAt(
+            left: _pauseLeft,
+            top: _pauseTop + i * h,
+            child: IgnorePointer(
+              child: UiListButtonLook(
+                label: r.label,
+                selected: r.selected && !dev,
+                locked: r.locked,
+              ),
             ),
           ),
-        ),
-    ],
-  );
+        UiHintLine(uiListHints(pad: false)),
+        if (UiDeveloperEntry.shown)
+          UiAt(
+            left: _pauseLeft,
+            top: _pauseTop + page.rows.length * h,
+            child: MouseRegion(
+              onEnter: (_) => UiDeveloperEntry.focused = true,
+              onExit: (_) => UiDeveloperEntry.focused = false,
+              child: GestureDetector(
+                onTap: () => UiDeveloperEntry.open?.call(),
+                child: UiListButtonLook(
+                  label: UiDeveloperEntry.label,
+                  selected: dev,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// The Developer entry's answer to [key] on the pause menu: Down from the
+  /// game's last button gives it the focus, Up gives the focus back and
+  /// press opens the page. Null leaves the key to the game.
+  UiEvent? _developerKey(UiKey key) {
+    if (!UiDeveloperEntry.shown) return null;
+    const item = UiDeveloperEntry.item;
+    final focused = UiDeveloperEntry.focused;
+    final last = page.rows.isNotEmpty && page.rows.last.selected;
+    return switch (key) {
+      UiKey.down when focused => const UiEvent('menu', item, 'stay'),
+      UiKey.down when last => const UiEvent('menu', item, 'focus'),
+      UiKey.up when focused => const UiEvent('menu', item, 'blur'),
+      UiKey.press when focused => const UiEvent('menu', item, 'open'),
+      _ => null,
+    };
+  }
 }
 
 /// Whether the item of values [v] is the menus' old backdrop, S2's dirt,
@@ -510,7 +567,9 @@ bool menuSwitching(UiScreen _) => MenuLayout.switching;
 UiEvent? menuKeyMap(UiScreen screen, UiKey key) {
   final c = UiScreenContext(screen, (_) {});
   final layout = MenuLayout.of(c);
-  if (layout == null || layout.pause || layout.tabs.isEmpty) return null;
+  if (layout == null) return null;
+  if (layout.pause) return layout._developerKey(key);
+  if (key.index > UiKey.tabRight.index || layout.tabs.isEmpty) return null;
   final n = layout.tabs.length;
   final at = layout._pendingTab >= 0 ? layout._pendingTab : layout.tab;
   final from = at < 0 ? (key == UiKey.tabRight ? -1 : 0) : at;

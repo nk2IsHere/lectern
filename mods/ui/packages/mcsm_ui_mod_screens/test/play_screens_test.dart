@@ -396,7 +396,17 @@ void main() {
     final texts = [
       for (final t in tester.widgetList<UiText>(find.byType(UiText))) t.text,
     ];
-    expect(texts, ['Paused', 'Resume Game', 'Settings', 'Main Menu']);
+    // The page's header, its buttons and the hint line's keys.
+    expect(texts, [
+      'Paused',
+      'Resume Game',
+      'Settings',
+      'Main Menu',
+      'Enter',
+      'Select',
+      'Esc',
+      'Back',
+    ]);
     // The game's selection draws as the list button's selected state.
     final looks = tester.widgetList<UiListButtonLook>(
       find.byType(UiListButtonLook),

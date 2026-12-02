@@ -86,9 +86,13 @@ extension _PlayerStack on _PlayerAppState {
                     // screen and boundary: a dump's screenshot holds them.
                     // The cursor over them, as the exe draws it after every
                     // scene.
+                    // The developer page hides the game's cursor and shows
+                    // the platform's pointer.
                     if (!widget.backdrop)
                       CustomPaint(
-                        foregroundPainter: _CursorPainter(s, _screen),
+                        foregroundPainter: _dev.open
+                            ? null
+                            : _CursorPainter(s, _screen),
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
@@ -102,6 +106,14 @@ extension _PlayerStack on _PlayerAppState {
                                 clock: _shownClock,
                               ),
                           ],
+                        ),
+                      ),
+                    // The developer page over the game's screens, in the
+                    // boundary that a dump's screenshot and a shot read.
+                    if (_dev.open && !widget.backdrop)
+                      LayoutBuilder(
+                        builder: (_, box) => Stack(
+                          children: [_developerView(s, _screen(box.biggest))],
                         ),
                       ),
                   ],
@@ -180,7 +192,9 @@ extension _PlayerStack on _PlayerAppState {
       autofocus: true,
       onKeyEvent: _key,
       child: MouseRegion(
-        cursor: _uiPointer ? SystemMouseCursors.basic : SystemMouseCursors.none,
+        cursor: _uiPointer || _dev.open
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.none,
         onExit: (_) {
           _outside = true;
           _overGame = false;
@@ -220,6 +234,9 @@ extension _PlayerStack on _PlayerAppState {
   }
 
   Widget _playerStack(Widget game) {
+    final s = widget.session;
+    UiDeveloperEntry.shown = s.developerKeys;
+    UiDeveloperEntry.open = _openDeveloper;
     return Stack(
       children: [
         Positioned.fill(child: game),

@@ -81,7 +81,14 @@ extension _PlayerTick on _PlayerAppState {
       if (right && !_padRight) _postUiKey(UiKey.tabRight);
       _padLeft = left;
       _padRight = right;
-      if (_padFeed.update(r) case final p?) {
+      var fed = _padFeed.update(r);
+      if (UiDeveloperEntry.shown || _dev.open) {
+        // The Developer entry and its page take their buttons first.
+        final q = _developerPad(r, _dev.base = fed ?? _dev.base);
+        fed = q == _dev.posted ? null : q;
+      }
+      if (fed case final p?) {
+        _dev.posted = p;
         if (r.connected && _padName != _padFeed.name) {
           _padName = _padFeed.name;
           widget.log?.call('game pad: $_padName');

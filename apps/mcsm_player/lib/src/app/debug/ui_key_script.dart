@@ -1,11 +1,13 @@
 // MCSM_UI_KEYS: the UI's own keys of a screen in play pressed at game
-// times, for an unattended check of the settings' tab switches in play.
+// times, for unattended checks of the settings' tab switches and the pause
+// menu's Developer entry in play.
 import 'dart:io';
 
 import 'package:mcsm_ui/mcsm_ui.dart' show UiKey;
 
 /// The keys of `MCSM_UI_KEYS`, `<seconds>:<key>` joined by commas, the key
-/// `Q` (the previous tab) or `E` (the next tab), such as `35:E,37.5:Q`.
+/// `Q` (the previous tab), `E` (the next tab), `U` (up), `D` (down) or `P`
+/// (press), such as `35:E,37.5:Q`.
 final class UiKeyScript {
   UiKeyScript(this._keys);
 
@@ -20,6 +22,9 @@ final class UiKeyScript {
           switch (part.substring(part.indexOf(':') + 1).toUpperCase()) {
             'Q' => UiKey.tabLeft,
             'E' => UiKey.tabRight,
+            'U' => UiKey.up,
+            'D' => UiKey.down,
+            'P' => UiKey.press,
             final k => throw FormatException('MCSM_UI_KEYS: no key $k'),
           },
         ),

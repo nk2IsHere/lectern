@@ -265,6 +265,9 @@ extension _PlayerInput on _PlayerAppState {
   }
 
   void _pointer(PointerEvent e) {
+    // The developer page takes the pointer. The game's menu under it
+    // receives none.
+    if (_dev.open) return;
     if (widget.bindings case final b?) return _boundPointer(e, b);
     final sim = widget.session.sim;
     final at = _cursorAt(e);

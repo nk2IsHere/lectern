@@ -96,6 +96,8 @@ Widget menuScreen(UiScreenContext c) {
         ? skip
         : (name, v) => isMenuPopupItem(name) || skip(name, v),
   );
+  // The Developer entry has the focus only on the pause menu.
+  if (layout == null || !layout.pause) UiDeveloperEntry.focused = false;
   if (layout == null && up == null && popup == null) {
     // The menu closed: a switch on its way ends with it.
     MenuLayout.endSwitch();
@@ -108,9 +110,11 @@ Widget menuScreen(UiScreenContext c) {
       if (layout != null)
         Positioned.fill(
           child: UiView(
-            child: layout.pause
-                ? layout.pauseList()
-                : UiSettingsScreen(layout.settings()),
+            child: !layout.pause
+                ? UiSettingsScreen(layout.settings())
+                : UiDeveloperEntry.pageOpen
+                ? const SizedBox.shrink()
+                : layout.pauseList(),
           ),
         )
       else if (kept != null)

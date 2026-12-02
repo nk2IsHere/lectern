@@ -106,6 +106,36 @@ UiModel _audioPage() {
   return m;
 }
 
+/// S2's pause menu with its four buttons, Exit Game selected.
+UiModel _pauseMenu() {
+  final m = UiModel()..open('menu');
+  _item(m, 'ui_menuPause_header', y: 4.2, more: {'text': 'Paused'});
+  for (final (i, (id, label)) in const [
+    ('resume', 'Resume'),
+    ('settings', 'Settings'),
+    ('mainMenu', 'Main Menu'),
+    ('exitGame', 'Exit Game'),
+  ].indexed) {
+    final y = 2.0 - i;
+    _item(
+      m,
+      'ui_menuPause_${id}_button',
+      y: y,
+      w: 6.7,
+      more: {'uvV': id == 'exitGame' ? 0.25 : 0.0},
+    );
+    _item(m, 'ui_menuPause_${id}_label', y: y, more: {'text': label});
+  }
+  _item(
+    m,
+    'ui_menuPause_background',
+    w: 19.6,
+    h: 11,
+    more: {'mesh': 'ui_menuPause_background.d3dmesh'},
+  );
+  return m;
+}
+
 /// Shares of the view of [r]'s centre.
 Offset _share(Rect r) => Offset(r.center.dx / 1920, r.center.dy / 1080);
 
@@ -208,6 +238,67 @@ void main() {
       'tab',
       'Options_ExitSettings|Menu_Gameplay',
     ]);
+  });
+
+  testWidgets('the pause menu shows the Developer entry under its buttons '
+      'while the developer options are on; Down from the last button gives '
+      'it the focus and a press opens the page', (tester) async {
+    addTearDown(() {
+      UiDeveloperEntry.shown = false;
+      UiDeveloperEntry.focused = false;
+      UiDeveloperEntry.open = null;
+    });
+    final ui = UiReplica()..apply(_pauseMenu().takeDelta()!);
+    final screen = ui.screens['menu']!;
+    // Off: the keys are the game's.
+    expect(menuKeyMap(screen, UiKey.down), isNull);
+    UiDeveloperEntry.shown = true;
+    List<Object?>? key(UiKey k) => menuKeyMap(screen, k)?.toJson();
+    expect(key(UiKey.up), isNull);
+    expect(key(UiKey.down), ['menu', 'developer', 'focus']);
+    UiDeveloperEntry.focused = true;
+    expect(key(UiKey.down), ['menu', 'developer', 'stay']);
+    expect(key(UiKey.press), ['menu', 'developer', 'open']);
+    expect(key(UiKey.up), ['menu', 'developer', 'blur']);
+    // The tab keys stay the game's on the pause menu.
+    expect(key(UiKey.tabRight), isNull);
+    // Over the entry the game's cursor goes under its hidden buttons.
+    const view = Size(1920, 1080);
+    const b = UiSkin.listButtonSize;
+    final entry = Rect.fromLTWH(135, 190 + 4 * b.height, b.width, b.height);
+    final q = menuPointerMap(screen, view, _share(entry))!;
+    expect(q.dy, greaterThan(0.5 + 1.0 / _h));
+    final root = seasonTwo();
+    final kit = root == null
+        ? UiKit.empty()
+        : (await tester.runAsync(
+            () async => UiKit(
+              await UiAssets.load(
+                root,
+                textures: [...UiSkin.textures, ...playTextures],
+              ),
+            ),
+          ))!;
+    var opened = 0;
+    UiDeveloperEntry.open = () => opened++;
+    await shoot(
+      tester,
+      kit,
+      'menu_pause_developer',
+      UiLayer(
+        ui: ui,
+        kit: ValueNotifier(kit),
+        screenOf: (s) => Offset.zero & s,
+        post: (_) {},
+      ),
+      size: view,
+    );
+    final drawn = find.byWidgetPredicate(
+      (w) => w is UiListButtonLook && w.label == UiDeveloperEntry.label,
+    );
+    expect(tester.widget<UiListButtonLook>(drawn).selected, isTrue);
+    await tester.tap(drawn);
+    expect(opened, 1);
   });
 
   test('a drawn row and its value take the cursor into the hidden agents', () {
