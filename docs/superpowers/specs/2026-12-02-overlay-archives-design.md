@@ -180,9 +180,9 @@ Listings give paths with their `GameFile`. Every caller moves to the handle. `sl
 overlay and fails loudly on a packed one, with the path asked for and the fix. A packed stack has no hidden
 extraction.
 
-Native readers take ranges. The audio mixer's voice folder (`soundDir`) and the stream feeder read a whole file by
-path in Rust today (`std::fs::read`). They get the archive's path with the entry's offset and length and read that
-range. Audio is always stored. `mappedFile` (the 45 MB manifests that the sim, the UI and the build isolate share) maps a
+Native readers take ranges. The audio mixer's voice folder (`soundDir`) and the stream feeder read a whole file by path
+in Rust today (`std::fs::read`). They get the archive's path with the entry's offset and length and read that range.
+Audio is always stored. `mappedFile` (the 45 MB manifests that the sim, the UI and the build isolate share) maps a
 stored entry's range of the archive in place of the whole file, from the page below the entry's data.
 
 ### Workers
@@ -324,9 +324,9 @@ output, left for later.
 ## Making archives
 
 The slicer, the cook, take, update and remake write an overlay in either form, chosen with `--into=archive` (the
-default) or `--into=folder`. A folder is written as today. Into an archive, they write the overlay's archive directly. The archive writer of the package takes entries from
-any isolate of the tool, compresses them on a pool of threads and appends each one as it is ready. Its order is then
-the order of the slicer's work, not of first need.
+default) or `--into=folder`. A folder is written as today. Into an archive, they write the overlay's archive directly.
+The archive writer of the package takes entries from any isolate of the tool, compresses them on a pool of threads and
+appends each one as it is ready. Its order is then the order of the slicer's work, not of first need.
 
 The order of first need comes from the schedule, which the cook makes from the sliced data (the preload packages and
 the slice's outputs). The cook's write is a rewrite of the archive: the entries that it keeps are copied raw
@@ -349,9 +349,9 @@ archive as its default. A cook, take or balance of an existing overlay keeps its
   today with `--into=folder`.
 - **cook** reads the overlay through the lookup. On a packed overlay it writes the archive again as above, with the
   cooked records in it and the entries in need order. On a folder overlay it writes files as today.
-- **take** makes an episode's overlay from a slice of either form. Into an archive, the entries whose content differs from the season's
-  (the size and CRC compared first, the bytes when those match) are copied raw into the episode's new archive, beside
-  a new `metadata.yml`. The new overlay is swapped in whole.
+- **take** makes an episode's overlay from a slice of either form. Into an archive, the entries whose content differs
+  from the season's (the size and CRC compared first, the bytes when those match) are copied raw into the episode's new
+  archive, beside a new `metadata.yml`. The new overlay is swapped in whole.
 - **balance** moves versions between a season and its episodes by raw copies: the season's archive is written again
   with the versions most of its episodes hold. Each episode's archive is written without the versions the season took.
   Every episode reads the same bytes before and after, as today's check proves.
@@ -361,11 +361,11 @@ archive as its default. A cook, take or balance of an existing overlay keeps its
   touches no file. It replaces the coordinator's `game-mark.sh` round trip of `copy` and `take`.
 - **unpack** writes the archive's entries as loose files (all of them or the paths given). Unpacked whole, it
   deletes the archive. The overlay is then a folder overlay.
-- **pack** writes `<overlay>.zip.new` from the archive's entries and the loose files: a loose file replaces the entry
-  at its path, a removed path is left out, an entry that stays is copied raw. It orders the entries by first need,
-  renames the new archive over the old one and deletes the folded loose files. A folder overlay is packed whole the
-  same way. It folds edits back, and it converts an overlay from a folder to an archive, today's live folders first. `--check` reads every entry through the
-  index, checks its CRC and compares its bytes with those of its source file.
+- **pack** writes `<overlay>.zip.new` from the archive's entries and the loose files: a loose file replaces the entry at
+  its path, a removed path is left out, an entry that stays is copied raw. It orders the entries by first need, renames
+  the new archive over the old one and deletes the folded loose files. A folder overlay is packed whole the same way. It
+  folds edits back. It also converts an overlay from a folder to an archive, today's live folders first. `--check` reads
+  every entry through the index, checks its CRC and compares its bytes with those of its source file.
 - **copy** writes an episode's whole view into a new folder for a tool that writes files: on a packed stack that is
   an extraction, 11.9 GB and 99,575 files for Ep201. A tool that only reads uses the stack in place.
 - **check** reads every file through the lookup, packed or not.
@@ -409,8 +409,8 @@ All assets stay editable, as the goals ask. A packed file is one whole entry of 
    the folder form, fingerprints and D1 unchanged.
 4. `game pack`, `unpack` and `mark`, the order of first need. Check: the treehouse and Ep201 packed in a copy, D1 and
    a route replay byte-identical against the folder form; `pack --check`.
-5. The slicer and the cook write either form, the archive by default. Check: the treehouse and Ep201 sliced and cooked into archives in a
-   staging folder, every entry equal to today's folder outputs of the same commit.
+5. The slicer and the cook write either form, the archive by default. Check: the treehouse and Ep201 sliced and cooked
+   into archives in a staging folder, every entry equal to today's folder outputs of the same commit.
 6. take, balance, update, remake, copy and check on both forms. Check: `update` on a packed copy after a change that
    makes an episode stale; balance reads the same bytes before and after.
 7. Measure the player on both machines. On the workstation with the page cache dropped (`cache.py drop`), Ep201 from

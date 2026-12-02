@@ -79,10 +79,10 @@ each with its tests, in this order:
 3. `mcsm_look`, `mcsm_look_scene` and `mcsm_enlighten`: textures, meshes and their heads (`readGlbHead` reads a range),
    materials, pools, shader bundles, probes and Enlighten data. The streaming reads (`Assets.readAhead`,
    `MeshStreams`) read through `readMany` where they read a scene's batch.
-4. Audio: `mcsm_audio` reads banks and events through `GameFile`. prismarine's `prismarine_audio_out` gets a source
-   with a range: its decoder and its stream feeder read `(path, offset, length)` with a read at a position in place of
-   `std::fs::read(path)`, with a test against a stored entry of a real archive. That change is landed in prismarine first.
-   `mcsm_audio_out` passes each voice file's `storedRange`.
+4. Audio: `mcsm_audio` reads banks and events through `GameFile`. prismarine's `prismarine_audio_out` gets a source with
+   a range: its decoder and its stream feeder read `(path, offset, length)` with a read at a position in place of
+   `std::fs::read(path)`, with a test against a stored entry of a real archive. That change is landed in prismarine
+   first. `mcsm_audio_out` passes each voice file's `storedRange`.
 5. The player and `tools/mcsm`'s readers (cook, verify, catalog).
 
 A path that bypasses the lookup (`File('$slice/…')`, a folder joined by hand) is found by running on a packed copy
@@ -131,21 +131,21 @@ folder outputs of the same commit (`--into=folder`); the archive's order equal t
 
 ## A6, take, balance, update and the other game tools on both forms
 
-`--into=archive|folder` on `take`, `update` and `remake`, the archive by default; `take` of an episode that exists
-keeps its form unless `--into` is given. `take`, `balance`, `update`, `remake`, `copy`, `check`, `mods` and the About page.
+`--into=archive|folder` on `take`, `update` and `remake`, the archive by default; `take` of an episode that exists keeps
+its form unless `--into` is given. `take`, `balance`, `update`, `remake`, `copy`, `check`, `mods` and the About page.
 
-- `take` reads a slice of either form. Into an archive it writes the episode's overlay as an archive of the entries that differ from the
-  season's (size and CRC first, the bytes when those match), by raw copy, with a new `metadata.yml`.
+- `take` reads a slice of either form. Into an archive it writes the episode's overlay as an archive of the entries that
+  differ from the season's (size and CRC first, the bytes when those match), by raw copy, with a new `metadata.yml`.
 - `balance` writes the season's archive again with the versions most of its episodes hold and each episode's archive
   without them, by raw copies. The check that every episode reads the same bytes before and after stays.
-- `update` and `remake` run slice, cook, take and balance in the overlay's form. `update --check` reads a packed overlay's
-  times from its index, in two-second steps.
+- `update` and `remake` run slice, cook, take and balance in the overlay's form. `update --check` reads a packed
+  overlay's times from its index, in two-second steps.
 - `copy` extracts an episode's whole view. `check` reads every file through the lookup. `mods` checks a packed mod by
   its archive's paths. The About page lists a packed overlay with its count of loose files.
 
-Checks: in an agent's copy, Ep201 remade from its install into an archive and into a folder and taken, each view
-equal to the live folder's; a change that makes an episode stale and `update` making it again; `balance --dry-run` and a balance with
-its byte check; `check` over both forms.
+Checks: in an agent's copy, Ep201 remade from its install into an archive and into a folder and taken, each view equal
+to the live folder's; a change that makes an episode stale and `update` making it again; `balance --dry-run` and a
+balance with its byte check; `check` over both forms.
 
 ## A7, the player's measurements
 
