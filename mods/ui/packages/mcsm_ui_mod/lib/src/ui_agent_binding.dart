@@ -347,11 +347,13 @@ final class UiAgentReader {
       last[i] = t;
       m.set(screen, item, keys[i], t);
     }
-    // An S1 mesh's materials, which its chores key by their textures' names.
+    // The moves and swaps that a mesh's chores key on its materials.
     if (!_legacyRead) {
       _legacyRead = true;
-      if (s.materialRuntime == null && _lastMesh != null) {
-        _legacy = UiLegacyMaterials.of(s, _lastMesh!, names);
+      if (_lastMesh case final mesh?) {
+        _legacy = s.materialRuntime == null
+            ? UiLegacyMaterials.of(s, mesh, names)
+            : UiLegacyMaterials.ofRuntime(s, _stem(mesh));
       }
     }
     _legacy?.read(s, agent, m, screen, item);
@@ -366,8 +368,8 @@ final class UiAgentReader {
   List<int>? _runtimeKeys;
   String? _runtimeFile, _runtimeStem;
 
-  /// The runtime properties of an S1 mesh's materials, null for an S2
-  /// mesh or one without materials of its own.
+  /// The runtime properties that move and swap the textures of the
+  /// agent's mesh, null for a mesh without them.
   UiLegacyMaterials? _legacy;
   bool _legacyRead = false;
 

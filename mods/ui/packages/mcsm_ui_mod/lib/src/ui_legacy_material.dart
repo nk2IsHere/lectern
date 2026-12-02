@@ -1,10 +1,12 @@
-// S1's material properties at run time. S1's UI chores key a mesh's
-// material by its texture's name. "ui_heartFull - Texture" swaps the
-// texture and "ui_heartFull - Visible" hides the material, while the keys
-// Move U, Move V, Scale U and Scale V move and scale its texture
-// coordinates [LOCAL S1 ui_health_heartLoseFull.chore,
+// The material properties at run time that move and swap a UI mesh's
+// textures. S1's UI chores key a mesh's material by its texture's name.
+// "ui_heartFull - Texture" swaps the texture and "ui_heartFull - Visible"
+// hides the material, while the keys Move U, Move V, Scale U and Scale V
+// move and scale its texture coordinates [LOCAL S1 ui_health_heartLoseFull.chore,
 // ui_action_arrowCurvedSucceed.chore,
-// ui_struggle_mashProgressFillKeyboard.chore].
+// ui_struggle_mashProgressFillKeyboard.chore]. S2's chores key the runtime
+// properties of its materials, Diffuse Move U to Diffuse Scale V, the same
+// way [LOCAL S2 ui_quicktimeEvent_promptShowTimedKeyboardLeft.chore].
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -13,8 +15,8 @@ import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart' show sliceFile;
 import 'package:prismarine_ui/prismarine_ui.dart' show UiModel;
 
-/// The runtime properties of the materials of one S1 mesh, read into an
-/// item. `tex.<texture>` holds the texture a chore swaps in, or '' while
+/// The runtime properties of the materials of one mesh, read into an
+/// item. A key of 0 is one the mesh does not have. `tex.<texture>` holds the texture a chore swaps in, or '' while
 /// the material is hidden, and `mu.`, `mv.`, `su.` and `sv.<texture>` hold
 /// its moves and scales. A value that no chore has set is not written.
 final class UiLegacyMaterials {
@@ -51,6 +53,27 @@ final class UiLegacyMaterials {
     }
     // alloc: an agent's materials, made when its mesh is first read
     return textures.isEmpty ? null : UiLegacyMaterials._(textures, keys);
+  }
+
+  /// The moves and scales of the diffuse textures of the S2 mesh [stem]
+  /// of [s]'s slice, which its chores key on the materials' runtime
+  /// properties, null for a mesh without them.
+  // alloc-cold: once per agent and mesh.
+  static UiLegacyMaterials? ofRuntime(GameSession s, String stem) {
+    final moves = s.materialRuntime?.diffuseMoves(stem);
+    if (moves == null || moves.isEmpty) return null;
+    // alloc: an agent's material textures, made when its mesh is first read
+    final textures = [for (final (t, _) in moves) t];
+    // alloc: an agent's material keys, made when its mesh is first read
+    final keys = <int>[];
+    for (final (_, k) in moves) {
+      keys
+        ..add(0)
+        ..add(0)
+        ..addAll(k);
+    }
+    // alloc: an agent's materials, made when its mesh is first read
+    return UiLegacyMaterials._(textures, keys);
   }
 
   /// The item keys of [textures], five a texture.

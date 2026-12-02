@@ -40,15 +40,8 @@ Agent("ui_quicktimeEvent_pressReleaseArrow")
 Agent("ui_quicktimeEvent_pressReleaseFill")
 Agent("ui_quicktimeEvent_pressReleaseWindow")
 
--- The fills that the logic sets by pausing a chore at a share of its length: the struggle's meter and a timed prompt's
--- ring.
+-- The struggle's meter, which the logic fills by pausing its chore at a share of its length.
 local kMeter = "ui_quicktimeEvent_struggleMashProgressFill"
 PrismUI.Bind(kScreen, kMeter, "fill1", "chore", "ui_quicktimeevent_strugglemashprogressfill.chore")
 PrismUI.Bind(kScreen, kMeter, "fill2", "chore", "ui_quicktimeevent_strugglemashprogressfillkeyboard.chore")
 PrismUI.Bind(kScreen, kMeter, "fill3", "chore", "ui_quicktimeevent_strugglemashprogressfilltouch.chore")
-for i = 1, #kDirections do
-  local prompt = "ui_quicktimeEvent_prompt" .. kDirections[i]
-  local dir = string.lower(kDirections[i])
-  PrismUI.Bind(kScreen, prompt, "fill1", "chore", "ui_quicktimeevent_promptshowtimedkeyboard" .. dir .. ".chore")
-  PrismUI.Bind(kScreen, prompt, "fill2", "chore", "ui_quicktimeevent_promptshowtimedfacebutton" .. dir .. ".chore")
-end

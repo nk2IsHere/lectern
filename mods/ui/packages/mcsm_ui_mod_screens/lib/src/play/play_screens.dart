@@ -43,6 +43,29 @@ const lookMeshes = {
   'ui_struggle_touchfinish': 'ui_quicktimeEvent_struggleMashFinishTouch',
 };
 
+/// The textures of S1's QTE prompts by the textures of S2's prompt parts
+/// that stand for them, in lower case: S1's show and timed chores hide,
+/// move and scale S1's, and S2's parts follow [LOCAL S1
+/// ui_action_promptShowTimedKeyboardQ.chore, S1 and S2
+/// PromptKeyboardProgress textures, the same flipbook].
+final lookTextures = {
+  'ui_quicktimeevent_promptkeyboardqprogress':
+      'ui_action_PromptKeyboardProgressQ',
+  'ui_quicktimeevent_promptkeyboardqfill': 'ui_action_PromptKeyboardFillQ',
+  'ui_quicktimeevent_promptkeyboardeprogress':
+      'ui_action_PromptKeyboardProgressE',
+  'ui_quicktimeevent_promptkeyboardefill': 'ui_action_PromptKeyboardFillE',
+  'ui_quicktimeevent_promptkeyboardinner': 'ui_action_PromptKeyboardText',
+  for (final d in ['Up', 'Down', 'Left', 'Right']) ...{
+    'ui_quicktimeevent_promptfacebutton${d.toLowerCase()}progress':
+        'ui_action_PromptFacebuttonProgress$d',
+    'ui_quicktimeevent_promptfacebutton${d.toLowerCase()}fill':
+        'ui_action_PromptFacebuttonFill$d',
+    'ui_quicktimeevent_promptfacebutton${d.toLowerCase()}inner':
+        'ui_action_PromptFacebuttonFacebutton$d',
+  },
+};
+
 /// The meshes that draw as the session's season has them: S1's panic
 /// meter squares carry their red in their own textures, where S2's take it
 /// from their material's colour [LOCAL S1 and S2 ui_panicMeter].
@@ -76,8 +99,15 @@ final Map<String, UiScreenBuilder> playScreens = {
     'airBubbles',
     'harperVR',
   ])
-    name: (c) =>
-        _playScreen(c, SceneScreen(name, meshes: lookMeshes, own: _ownPlay)),
+    name: (c) => _playScreen(
+      c,
+      SceneScreen(
+        name,
+        meshes: lookMeshes,
+        own: _ownPlay,
+        textures: lookTextures,
+      ),
+    ),
 };
 
 /// A play screen draws as a mirror: its meshes in S2's look and its texts

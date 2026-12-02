@@ -109,6 +109,7 @@ class MaterialRuntimeProps {
         ],
         hasRuntime: m.runtime.isNotEmpty,
         diffuse: _diffuseOf(m.runtime, chain),
+        moves: _movesOf(m.runtime),
       ));
     }
     _assets.forgetMaterials(stem, handles.length);
@@ -139,6 +140,47 @@ class MaterialRuntimeProps {
       textureKey = PropertyStore.parseKey(runtimeName);
     }
     return texture == null ? null : (texture, textureKey, visibleKey, colorKey);
+  }
+
+  static final _moveNames = [
+    symbolOfLua('Material - Diffuse Move U'),
+    symbolOfLua('Material - Diffuse Move V'),
+    symbolOfLua('Material - Diffuse Scale U'),
+    symbolOfLua('Material - Diffuse Scale V'),
+  ];
+
+  /// The keys of [runtime]'s properties that move its diffuse texture along
+  /// u and v and scale it along u and v, 0 for one it lacks, null for none
+  /// [LOCAL S2 ui_quicktimeEvent_promptKeyboardQ.d3dmesh,
+  /// ui_quicktimeEvent_promptShowTimedKeyboardLeft.chore].
+  // alloc-cold: a mesh's first ask.
+  static List<int>? _movesOf(Map<String, String> runtime) {
+    List<int>? keys;
+    for (final MapEntry(key: name, value: runtimeName) in runtime.entries) {
+      final i = _moveNames.indexOf(PropertyStore.parseKey(name));
+      if (i < 0) continue;
+      (keys ??= List<int>.filled(4, 0))[i] = PropertyStore.parseKey(
+        runtimeName,
+      );
+    }
+    return keys;
+  }
+
+  /// The keys that move and scale the diffuse texture of each material of
+  /// mesh [stem] that has them ([_movesOf]), with that texture's stem. Null
+  /// when the slice has no material records for the mesh.
+  // alloc-cold: a mesh's first ask, the list made once per agent read.
+  List<(String, List<int>)>? diffuseMoves(String stem) {
+    final materials = _runtimeOf(stem);
+    if (materials == null) return null;
+    // alloc: the list, once per agent read
+    final out = <(String, List<int>)>[];
+    for (final m in materials) {
+      final d = m?.diffuse, k = m?.moves;
+      // alloc: a material's entry, once per agent read
+      if (d != null && k != null) out.add((d.$1, k));
+    }
+    return out;
   }
 
   static String? _stemOf(Object? v) {
@@ -374,6 +416,7 @@ typedef _MaterialRuntime = ({
   List<(String, Object)> values,
   bool hasRuntime,
   _Diffuse? diffuse,
+  List<int>? moves,
 });
 
 /// A material's diffuse texture by its stem, with the keys of the runtime

@@ -31,6 +31,7 @@ class SceneScreen {
     this.minLayer = double.negativeInfinity,
     this.maxLayer = double.infinity,
     this.rows = const {},
+    this.textures = const {},
   });
 
   /// The screen's name in the UI model, such as `qte`.
@@ -44,6 +45,12 @@ class SceneScreen {
   /// of the same atlas starts at its first row (S1's slider bar, the dark
   /// row of the list button's atlas).
   final Map<String, double> rows;
+
+  /// The texture of the season's own mesh, by the texture in lower case of
+  /// the S2 mesh part that stands for it. Its chores hide, move and scale
+  /// that texture, and the part follows them (S1's QTE prompt's progress
+  /// flipbook on S2's prompt).
+  final Map<String, String> textures;
 }
 
 /// One drawn agent: its item's values and its draw order.
@@ -272,11 +279,13 @@ class SceneScreenPainter extends CustomPainter {
         );
         continue;
       }
-      final now = v[part.textureKey];
+      final alias = shared ? null : spec.textures[PlayAssets.lowerOf(texture)];
+      final keys = alias == null ? null : _aliasKeys(alias);
+      final now = v[keys?[0] ?? part.textureKey];
       // An empty texture or a texture's visibility key that is off hides
       // the part (S1's inventory cell, "ui_inventory_cellSelected - Visible").
       if (now == '' || now == false) continue;
-      final name = now is String ? now : texture;
+      final name = now is String && now != alias ? now : texture;
       // A swapped-in texture of S1 (an inventory item's icon) that S2
       // lacks is S1's own.
       final image =
@@ -293,15 +302,16 @@ class SceneScreenPainter extends CustomPainter {
       pa = _blended(pa, pt);
       final pc = coloured || pt != t;
       final pargb = pa << 24 | (pt & 0xFFFFFF);
-      final mk = part.moveKeys!;
+      final mk = keys ?? part.moveKeys!;
+      final m0 = keys == null ? 0 : 1;
       _paint
         ..shader = _shaderOf(
           image,
-          v[mk[0]] ?? v['uvU'],
-          v[mk[1]] ?? v['uvV'],
+          v[mk[m0]] ?? v['uvU'],
+          v[mk[m0 + 1]] ?? v['uvV'],
           row,
-          scaleU: v[mk[2]],
-          scaleV: v[mk[3]],
+          scaleU: v[mk[m0 + 2]],
+          scaleV: v[mk[m0 + 3]],
         )
         ..color = pc ? const Color(0xFFFFFFFF) : _paint.color;
       final vertices = turned
@@ -322,10 +332,17 @@ class SceneScreenPainter extends CustomPainter {
       if (flip) canvas.restore();
     }
     _paint.color = Color.fromARGB(alpha8, 255, 255, 255);
-    // A timed prompt's ring: the share of its window gone.
-    if (fill != null) _arc(canvas, mesh, fill, 1.15, 0.1, 0xFFFFD84A);
     canvas.restore();
   }
+
+  /// The item keys of the texture [own] of the season's own mesh: its
+  /// texture, its moves along u and v and its scales along u and v.
+  static List<String> _aliasKeys(String own) => _aliased[own] ??= [
+    // alloc: a texture's keys, once per texture
+    for (final p in const ['tex.', 'mu.', 'mv.', 'su.', 'sv.']) '$p$own',
+  ];
+
+  static final _aliased = <String, List<String>>{};
 
   /// Draws a struggle meter [mesh] filled to [share]. Its first part is the
   /// ring round a pad button, its second the band round a key, which the
@@ -333,8 +350,9 @@ class SceneScreenPainter extends CustomPainter {
   /// from 0 to 0.5 over its length and the texture is opaque over its first
   /// half [LOCAL S1 ui_struggle_mashProgressFillKeyboard.chore, S2
   /// ui_quicktimeEvent_struggleMashProgressFillKeyboard.chore,
-  /// ui_quicktimeEvent_struggleMashProgressMeter.d3dtx]. An S1 meter takes
-  /// S2's green, which S2's fill chores key.
+  /// ui_quicktimeEvent_struggleMashProgressMeter.d3dtx]. A meter of either
+  /// season takes the green that S2's fill chores key on the material,
+  /// which the ring and the band share with one texture name.
   void _meter(
     Canvas canvas,
     UiMesh mesh,
@@ -350,8 +368,7 @@ class SceneScreenPainter extends CustomPainter {
     final texture = part.texture;
     final image = texture == null ? null : assets.image(texture);
     if (image == null) return;
-    final s1 = screen.items['scene']?.values['season'] == 's1';
-    final tint = s1 ? meterGreen : _tintOf(v);
+    final tint = _times(meterGreen, _tintOf(v));
     final argb = _blended(alpha8, tint) << 24 | (tint & 0xFFFFFF);
     _paint
       ..shader = _meterShader(image, share.clamp(0.0, 1.0) * 0.5)
@@ -531,31 +548,6 @@ class SceneScreenPainter extends CustomPainter {
         _ => null,
       };
 
-  /// Draws [share] of a ring clockwise from the top around [mesh], in its
-  /// units: at [radius] times its half height, [width] times its height.
-  void _arc(
-    Canvas canvas,
-    UiMesh mesh,
-    double share,
-    double radius,
-    double width,
-    int argb,
-  ) {
-    if (share <= 0) return;
-    final r = mesh.height / 2 * radius;
-    final c = Offset((mesh.minX + mesh.maxX) / 2, (mesh.minY + mesh.maxY) / 2);
-    _ring
-      ..strokeWidth = mesh.height * width
-      ..color = Color(argb).withValues(alpha: _paint.color.a);
-    canvas.drawArc(
-      Rect.fromCircle(center: c, radius: r),
-      math.pi / 2,
-      -share.clamp(0.0, 1.0) * 2 * math.pi,
-      false,
-      _ring,
-    );
-  }
-
   void _drawText(
     Canvas canvas,
     Size size,
@@ -686,8 +678,11 @@ ui.ImageShader _shaderOf(
   Object? scaleU,
   Object? scaleV,
 }) {
-  final u = offsetU is double && !offsetU.isNaN ? offsetU : 0.0;
-  final v = (offsetV is double && !offsetV.isNaN ? offsetV : 0.0) + row;
+  // A move by a whole texture draws the texture in place, as a repeating
+  // sampler draws it (S2's recipe button keys Diffuse Move V 1) [INF].
+  final u = offsetU is double && offsetU.isFinite ? _fraction(offsetU) : 0.0;
+  final v =
+      (offsetV is double && offsetV.isFinite ? _fraction(offsetV) : 0.0) + row;
   final su = scaleU is double && scaleU > 0 ? scaleU : 1.0;
   final sv = scaleV is double && scaleV > 0 ? scaleV : 1.0;
   // A chore that moves the offset makes a shader a frame while it plays.
@@ -704,3 +699,6 @@ ui.ImageShader _shaderOf(
     )..setTranslationRaw(-u / su, -v / sv, 0)).storage,
   );
 }
+
+/// [x] less its whole part, of the sign of [x].
+double _fraction(double x) => x - x.truncateToDouble();
