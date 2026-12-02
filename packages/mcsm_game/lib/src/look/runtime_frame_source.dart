@@ -727,17 +727,12 @@ class RuntimeFrameSource
   /// and the exe draws both. [ORACLE2 ep201 Order Hall Treasure Room
   /// Night, the armour station: formats/s2/frame.md "Which batches draw"]
   static List<String>? _meshes(KeyValue keys, String root) {
-    String? file(Object? v) => switch (v) {
-      {'file': final String f} => slicedMeshStem(root, _stem(f)),
-      final String f when f.contains('.') => slicedMeshStem(root, _stem(f)),
-      _ => null,
-    };
     final list = keys('D3D Mesh List'), one = keys('D3D Mesh');
     if (one == null && list == null) return null;
     return [
-      ?file(one),
+      ?_fileStem(one, root),
       if (list is List)
-        for (final v in list) ?file(v),
+        for (final v in list) ?_fileStem(v, root),
     ];
   }
 
@@ -754,6 +749,13 @@ class RuntimeFrameSource
 
   /// [_isText] per agent entry (its prop list never changes).
   static final _texts = Expando<bool>('text agents');
+
+  /// The mesh stem of a `D3D Mesh` value [v] in the slice at [root].
+  static String? _fileStem(Object? v, String root) => switch (v) {
+    {'file': final String f} => slicedMeshStem(root, _stem(f)),
+    final String f when f.contains('.') => slicedMeshStem(root, _stem(f)),
+    _ => null,
+  };
 
   static String _stem(String file) => file.endsWith('.d3dmesh')
       ? file.substring(0, file.length - '.d3dmesh'.length)

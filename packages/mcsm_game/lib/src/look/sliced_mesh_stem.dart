@@ -8,7 +8,7 @@ import 'package:mcsm_paths/mcsm_paths.dart' show sliceFileByCase;
 /// overrideButtonMeshes]. The cooked meshes keep the file's spelling.
 // alloc-cold: a mesh stem's first ask per slice.
 String slicedMeshStem(String slice, String stem) {
-  final known = _sliced[slice] ??= {};
+  final known = _sliced[slice] ??= {}; // alloc: a slice's first mesh
   return known[stem] ??= _byCase(slice, stem);
 }
 
