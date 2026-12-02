@@ -154,9 +154,7 @@ int packOverlay(
       ],
     };
     final loose = <String, String>{};
-    for (final e in Directory(dir).listSync(recursive: true)) {
-      if (e is! File) continue;
-      final rel = e.path.substring(dir.length + 1);
+    for (final rel in overlayLooseFiles(dir, step: 'pack')) {
       if (own.contains(rel)) continue;
       if (loose.putIfAbsent(rel.toLowerCase(), () => rel) != rel) {
         throw StateError(
@@ -268,11 +266,39 @@ void _check(String zip, List<(String, EntrySource)> part) {
 }
 
 void _dropEmptyFolders(Directory d) {
-  for (final e in d.listSync()) {
+  for (final e in d.listSync(followLinks: false)) {
     if (e is! Directory) continue;
     _dropEmptyFolders(e);
-    if (e.listSync().isEmpty) e.deleteSync();
+    if (e.listSync(followLinks: false).isEmpty) e.deleteSync();
   }
+}
+
+// alloc-cold: once per overlay that a tool packs, unpacks or balances.
+/// The files of the overlay folder [dir] as paths in it, without following
+/// links. A link to a file counts as a file. Throws a [StateError] that
+/// names [step] for a link to a folder, whose files a pack would take and
+/// then delete as the overlay's own.
+List<String> overlayLooseFiles(String dir, {required String step}) {
+  final out = <String>[];
+  if (!Directory(dir).existsSync()) return out;
+  for (final e in Directory(
+    dir,
+  ).listSync(recursive: true, followLinks: false)) {
+    final rel = e.path.substring(dir.length + 1);
+    if (e is Link) {
+      if (FileSystemEntity.isDirectorySync(e.path)) {
+        throw StateError(
+          '$step $dir: $rel is a link to the folder ${e.targetSync()}. An '
+          'overlay holds no links to folders. Remove the link or copy the '
+          'folder in its place.',
+        );
+      }
+      out.add(rel);
+    } else if (e is File) {
+      out.add(rel);
+    }
+  }
+  return out;
 }
 
 // alloc-cold: a tool's unpack of one overlay.
@@ -288,6 +314,7 @@ int unpackOverlay(String dir, {List<String> paths = const []}) {
   if (zips.isEmpty) {
     throw StateError('unpack $dir: no archive there. The overlay is a folder.');
   }
+  overlayLooseFiles(dir, step: 'unpack');
   final archives = [for (final z in zips) Archive.open(z)];
   var n = 0;
   try {
@@ -313,13 +340,16 @@ int unpackOverlay(String dir, {List<String> paths = const []}) {
     final names = {for (final a in archives) a: a.names()};
     for (final (a, i) in entries) {
       final e = a.entry(i);
-      final f = File('$dir/${names[a]![i]}')
-        ..parent.createSync(recursive: true);
+      final to = '$dir/${names[a]![i]}';
+      // A new file renamed over the path replaces a link or a hard link
+      // there and leaves the file it shared untouched.
+      final f = File('$to.unpack')..parent.createSync(recursive: true);
       f
         ..writeAsBytesSync(a.read(i))
         ..setLastModifiedSync(
           DateTime.fromMillisecondsSinceEpoch(e.time * 1000, isUtc: true),
-        );
+        )
+        ..renameSync(to);
       n++;
     }
   } finally {
@@ -417,9 +447,8 @@ final class OverlayWriter {
       '${PackedLayer.archivePath(dir).substring(dir.length + 1)}.new',
     };
     final loose = [
-      for (final e in Directory(dir).listSync(recursive: true))
-        if (e is File && !own.contains(e.path.substring(dir.length + 1)))
-          e.path.substring(dir.length + 1),
+      for (final rel in overlayLooseFiles(dir, step: 'write'))
+        if (!own.contains(rel)) rel,
     ]..sort();
     final last = loose.indexWhere((r) => r.toLowerCase() == 'manifest.json');
     if (last >= 0) loose.add(loose.removeAt(last));

@@ -56,6 +56,10 @@ Future<Balance> balanceSeason(
 }) async {
   final root = '$game/$season';
   final eps = seasonEpisodes(game, season);
+  // Balance deletes and puts files by path in each overlay.
+  for (final o in [root, for (final e in eps) '$game/$e']) {
+    overlayLooseFiles(o, step: 'balance');
+  }
   // Each file by its place, `<episode folder>/<path>` or `<season>/<path>`.
   final at = <String, GameFile>{};
   // Per episode, the units it reads from the season's paths: each path with
