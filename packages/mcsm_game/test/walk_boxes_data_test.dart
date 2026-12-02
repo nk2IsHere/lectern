@@ -2,7 +2,6 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -13,15 +12,13 @@ import 'support/slice.dart';
 /// The treehouse walk box against a model of the exe's code (see
 /// formats/telltale/engine-api/walking.md, "Walk boxes").
 void main() {
-  final f = File(
-    sliceFile(slicePath, 'json/wbox/adv_forestTreeHouse.wbox.json'),
-  );
-  final skip = f.existsSync() ? false : 'no walk box at ${f.path}';
+  final f = sliceGameFile(slicePath, 'json/wbox/adv_forestTreeHouse.wbox.json');
+  final skip = f != null ? false : 'no walk box in $slicePath';
   late WalkBoxes wb;
   setUpAll(() {
-    if (f.existsSync()) {
+    if (f != null) {
       wb = WalkBoxes.load(
-        (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map,
+        (jsonDecode(f.readAsString()) as Map)['root'] as Map,
       )!;
     }
   });

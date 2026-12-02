@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:mcsm_look/mcsm_look.dart' show ScreenQuad;
 import 'package:mcsm_math/ucrt.dart' as ucrt;
@@ -100,9 +99,9 @@ class OverlaySprite {
 }
 
 Map? _record(String root, String ext, String file) {
-  final f = File(sliceFile(root, 'json/$ext/$file.json'));
-  if (!f.existsSync()) return null;
-  return (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+  final f = sliceGameFile(root, 'json/$ext/$file.json');
+  if (f == null) return null;
+  return (jsonDecode(f.readAsString()) as Map)['root'] as Map;
 }
 
 String? _stem(Object? file) => file is String

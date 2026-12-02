@@ -16,7 +16,7 @@ void main() {
   final slice =
       Platform.environment['MCSM_S2_EP201_SLICE'] ??
       convertedSlice('ep201', season: 's2');
-  final skip = File('$slice/scenes/adv_beaconTown.fscene').existsSync()
+  final skip = (overlayGameFile(slice, 'scenes/adv_beaconTown.fscene') != null)
       ? false
       : 'no Ep201 slice with BeaconTown at $slice';
 

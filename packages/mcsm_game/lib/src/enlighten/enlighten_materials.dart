@@ -6,12 +6,12 @@
 // from the slice's material table: an agent property under the material's
 // runtime name when the agent has it, else the material's own value.
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_enlighten/mcsm_enlighten.dart';
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 import 'package:mcsm_math/ucrt.dart' as ucrt;
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 import '../lua/objects.dart' show symbolOfLua;
 
@@ -85,11 +85,12 @@ class EnlightenMaterials {
   final Map<String, _Agent> _byName;
   final _v = Float32List(7);
 
-  /// The table of `<dir>/materials.json`; empty when the slice has none.
-  static EnlightenMaterials load(String dir) {
-    final f = File('$dir/materials.json');
-    if (!f.existsSync()) return EnlightenMaterials._(const []);
-    final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+  /// The table of `materials.json` beside a scene's Enlighten [manifest],
+  /// empty when the slice has none.
+  static EnlightenMaterials load(GameFile? manifest) {
+    final f = manifest?.sibling('materials.json');
+    if (f == null) return EnlightenMaterials._(const []);
+    final j = jsonDecode(f.readAsString()) as Map<String, Object?>;
     final agents = (j['agents'] as Map).cast<String, List<Object?>>();
     return EnlightenMaterials._([
       for (final MapEntry(:key, :value) in agents.entries) _Agent(key, value),

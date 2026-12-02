@@ -83,7 +83,9 @@ class EpisodeCheck {
       writeReport(out, report, broken, check);
       exit(1);
     }
-    manifest = readJson('$slice/manifest.json') as Map;
+    manifest =
+        jsonDecode(overlayGameFile(slice, 'manifest.json')!.readAsString())
+            as Map;
     symbols = {
       for (final MapEntry(:key, :value)
           in ((sliceRecord(slice, 'symbols') as Map?) ?? const {}).entries)

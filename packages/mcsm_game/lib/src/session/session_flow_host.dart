@@ -1,7 +1,6 @@
 // The dialog executor's engine side over a GameSession (FlowHost; see
 // formats/telltale/dialog-runtime.md).
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_flow/mcsm_flow.dart';
@@ -115,8 +114,8 @@ class SessionFlowHost implements FlowHost {
             : node.lines?.lines ?? const <ExchangeLine>[]) {
       final line = slice.lineById(l.langId);
       final voice = line?.voice ?? '${l.langId}';
-      if (File(sliceFile(slice.root, 'audio/voice/$voice.mp3')).existsSync() ||
-          File(sliceFile(slice.root, 'audio/voice/$voice.ogg')).existsSync()) {
+      if (sliceGameFile(slice.root, 'audio/voice/$voice.mp3') != null ||
+          sliceGameFile(slice.root, 'audio/voice/$voice.ogg') != null) {
         warn(
           'exchange ${node.id} builds a chore from line ${l.langId}, which '
           'has a recording (untraced: played empty)',

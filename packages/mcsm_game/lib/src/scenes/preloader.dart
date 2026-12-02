@@ -5,7 +5,6 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_flow/mcsm_flow.dart' hide symbolOf;
@@ -301,14 +300,12 @@ class Preloader {
     JobPriority priority = JobPriority.preload,
     bool added = false,
   }) => _defer(() {
-    final f = File(
-      sliceFile(
-        slice.root,
-        'json/preloadpackagerts/$scene.preloadpackagerts.json',
-      ),
+    final f = sliceGameFile(
+      slice.root,
+      'json/preloadpackagerts/$scene.preloadpackagerts.json',
     );
-    if (!f.existsSync()) return;
-    final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+    if (f == null) return;
+    final root = (jsonDecode(f.readAsString()) as Map)['root'] as Map;
     for (final r in (root['mResources'] as List? ?? const []).cast<Map>()) {
       final name = (r['mResourceName'] as Map?)?['name'];
       if (name is String && name.toLowerCase().endsWith('.chore')) {
@@ -865,7 +862,6 @@ class Preloader {
   };
 
   int _sizeOf(String file) {
-    final f = File(sliceFile(slice.root, 'json/chore/$file.json'));
-    return f.existsSync() ? f.lengthSync() : 0;
+    return sliceGameFile(slice.root, 'json/chore/$file.json')?.length ?? 0;
   }
 }

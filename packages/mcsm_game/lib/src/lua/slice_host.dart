@@ -3,7 +3,6 @@
 // output to the log. A mod's script of a shipped script's name does not
 // replace it: it is that script's mod file, which runs after it
 // ([modFileOf]).
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_lua/mcsm_lua.dart';
@@ -26,33 +25,29 @@ class SliceLuaHost implements LuaHost {
   final void Function(String) _log;
   final int Function()? _time;
   final double Function()? _clockFn;
-  Map<String, File>? _files;
+  Map<String, GameFile>? _files;
   final _clock = Stopwatch()..start();
 
   /// Lower-cased file name → file (resource names are case-insensitive):
   /// the shipped scripts, and a mod's scripts of other names.
-  Map<String, File> get _index => _files ?? _split().$1;
+  Map<String, GameFile> get _index => _files ?? _split().$1;
 
   /// The mods' scripts of shipped scripts' names, by the lower-cased name
   /// without its extension.
-  Map<String, File> get _modFiles => _mods ?? _split().$2;
-  Map<String, File>? _mods;
+  Map<String, GameFile> get _modFiles => _mods ?? _split().$2;
+  Map<String, GameFile>? _mods;
 
   // alloc-cold: once per Lua host.
-  (Map<String, File>, Map<String, File>) _split() {
+  (Map<String, GameFile>, Map<String, GameFile>) _split() {
     final shipped = {
-      for (final f in sliceListing(
-        _slice,
-        'scripts',
-        mods: false,
-      ).whereType<File>())
-        f.uri.pathSegments.last.toLowerCase(): f,
+      for (final f in sliceFiles(_slice, 'scripts', mods: false))
+        f.baseName.toLowerCase(): f,
     };
     final stems = {for (final n in shipped.keys) _stem(n)};
-    final mods = <String, File>{};
-    for (final f in sliceListing(_slice, 'scripts').whereType<File>()) {
-      final n = f.uri.pathSegments.last.toLowerCase();
-      if (shipped.containsKey(n) && shipped[n]!.path == f.path) continue;
+    final mods = <String, GameFile>{};
+    for (final f in sliceFiles(_slice, 'scripts')) {
+      final n = f.baseName.toLowerCase();
+      if (shipped.containsKey(n) && shipped[n] == f) continue;
       stems.contains(_stem(n)) ? mods[_stem(n)] = f : shipped[n] = f;
     }
     _mods = mods;
@@ -70,14 +65,14 @@ class SliceLuaHost implements LuaHost {
   (String, Uint8List)? modFileOf(String name) {
     final n = name.replaceAll('\\', '/').split('/').last.toLowerCase();
     final f = _modFiles[_stem(n)];
-    return f == null ? null : (f.path, f.readAsBytesSync());
+    return f == null ? null : ('$f', f.bytes());
   }
 
   @override
   Uint8List? readResource(String name) {
     final n = name.replaceAll('\\', '/').split('/').last.toLowerCase();
     final f = _index[n] ?? (n.endsWith('.lua') ? _index['${n}c'] : null);
-    return f?.readAsBytesSync();
+    return f?.bytes();
   }
 
   @override

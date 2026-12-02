@@ -80,8 +80,8 @@ void main(List<String> args) {
   );
   final meshes = <String, MeshStreams?>{};
   MeshStreams? mesh(String stem) => meshes.putIfAbsent(stem, () {
-    final f = File(sliceFile(slice, 'meshes/$stem.glb'));
-    return f.existsSync() ? MeshStreams.parse(f.readAsBytesSync()) : null;
+    final f = sliceGameFile(slice, 'meshes/$stem.glb');
+    return f != null ? MeshStreams.parse(f.bytes()) : null;
   });
   for (final at in ats) {
     while (g.clock < at) {

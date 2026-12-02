@@ -69,7 +69,7 @@ void main() {
       }
       expect(checked, isPositive, reason: 'a nav frame with the windows');
     },
-    skip: File('$ep204/manifest.json').existsSync()
+    skip: (overlayGameFile(ep204, 'manifest.json') != null)
         ? false
         : 'no Ep204 slice at $ep204',
   );

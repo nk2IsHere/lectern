@@ -24,7 +24,7 @@ void main() {
       convertedSlice('adv_orderHallTreasureRoom201', season: 's2');
   final ref =
       Platform.environment['MCSM_S2C_REF'] ?? mcsmPath('reference/s2c/current');
-  final manifest = File('$slice/manifest.json');
+  final manifest = overlayGameFile(slice, 'manifest.json');
   final branches = Directory(ref).existsSync()
       ? [
           for (final d in Directory(ref).listSync().whereType<Directory>())
@@ -34,19 +34,15 @@ void main() {
         ]
       : <String>[];
   branches.sort();
-  final skip = !manifest.existsSync()
+  final skip = manifest == null
       ? 'no S2 slice at $slice'
-      : !manifest.readAsStringSync().contains('ui_dialog.scene')
+      : !manifest.readAsString().contains('ui_dialog.scene')
       ? 'the S2 slice lacks the added scenes (--add-scenes)'
       : branches.isEmpty
       ? 'no S2c branch references in $ref'
       : false;
-  final names = manifest.existsSync()
-      ? (jsonDecode(
-                  File(
-                    sliceFile(slice, 'audio/events.json'),
-                  ).readAsStringSync(),
-                )
+  final names = manifest != null
+      ? (jsonDecode(sliceGameFile(slice, 'audio/events.json')!.readAsString())
                 as Map)
             .cast<String, String>()
       : const <String, String>{};

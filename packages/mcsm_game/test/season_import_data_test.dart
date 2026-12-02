@@ -12,7 +12,7 @@ import 'package:test/test.dart';
 /// as the save file creator's Import of a local save does.
 void main() {
   final slice = '${gameDir()}/ep201';
-  final ready = File('$slice/manifest.json').existsSync();
+  final ready = (overlayGameFile(slice, 'manifest.json') != null);
 
   String q(GameSession g, String expr) {
     final r = g.lua.sm.doString('return tostring($expr)');

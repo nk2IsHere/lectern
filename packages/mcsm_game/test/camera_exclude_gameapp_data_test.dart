@@ -42,7 +42,7 @@ void main() {
       expect(main, isNotEmpty);
       expect(main.where((l) => lineup.any(l.startsWith)), isEmpty);
     },
-    skip: File('$ep102/manifest.json').existsSync()
+    skip: (overlayGameFile(ep102, 'manifest.json') != null)
         ? false
         : 'no Ep102 slice at $ep102',
     timeout: const Timeout(Duration(minutes: 5)),

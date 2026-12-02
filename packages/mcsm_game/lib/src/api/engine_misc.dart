@@ -3,7 +3,6 @@
 // and container removals, Lua-side chore edits, the event-log end path,
 // property key removal, device → viewport coordinates.
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show ChoreData, LocationInfo;
@@ -525,6 +524,7 @@ String? _meshFileOf(LuaContext ctx, Object? v) {
 
 final _diffuse = Expando<Map<String, String?>>('mesh diffuse');
 
+// alloc-cold: once per mesh, then cached.
 /// The `.d3dtx` name of [mesh]'s first triangle set's diffuse texture, from
 /// the slice glb (material `<mesh>#0`: `mTxIndex[0]`, its base colour
 /// image's sidecar name); null without the mesh or the texture.
@@ -536,17 +536,17 @@ String? _diffuseOf(
     0,
     mesh.toLowerCase().endsWith('.d3dmesh') ? mesh.length - 8 : mesh.length,
   );
-  var f = File(sliceFile(s.slice.root, 'meshes/$stem.glb'));
-  if (!f.existsSync()) {
+  var f = sliceGameFile(s.slice.root, 'meshes/$stem.glb');
+  if (f == null) {
     final want = '$stem.glb'.toLowerCase();
-    final hit = sliceListing(s.slice.root, 'meshes')
-        .whereType<File>()
-        .where((e) => e.uri.pathSegments.last.toLowerCase() == want)
-        .firstOrNull;
+    final hit = sliceFiles(
+      s.slice.root,
+      'meshes',
+    ).where((e) => e.baseName.toLowerCase() == want).firstOrNull;
     if (hit == null) return null;
     f = hit;
   }
-  final j = _glbJson(f.readAsBytesSync());
+  final j = _glbJson(f.bytes());
   if (j == null) return null;
   final materials = (j['materials'] as List?) ?? const [];
   final m = materials
@@ -562,13 +562,13 @@ String? _diffuseOf(
   final texture = (j['textures'] as List)[bct['index'] as int] as Map;
   final uri =
       ((j['images'] as List)[texture['source'] as int] as Map)['uri'] as String;
-  final png = File.fromUri(f.uri.resolve(uri));
-  final side = File('${png.path.substring(0, png.path.length - 4)}.json');
-  if (side.existsSync()) {
-    final n = (jsonDecode(side.readAsStringSync()) as Map)['name'];
+  final png = Uri.decodeFull(uri);
+  final side = f.sibling('${png.substring(0, png.length - 4)}.json');
+  if (side != null) {
+    final n = (jsonDecode(side.readAsString()) as Map)['name'];
     if (n is String) return n;
   }
-  final last = png.uri.pathSegments.last;
+  final last = png.substring(png.lastIndexOf('/') + 1);
   return '${last.substring(0, last.length - 4)}.d3dtx';
 });
 

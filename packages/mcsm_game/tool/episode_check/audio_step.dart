@@ -8,35 +8,33 @@ extension _AudioStep on EpisodeCheck {
     // (_Project, Menu, Minecraft10<n>; mbLoadAllBanksGlobally) and the
     // scenes' "Scene Audio Event Banks".
     final sliced = <String>{
-      for (final d in sliceListing(slice, 'audio/banks'))
-        if (d is Directory) d.uri.pathSegments.reversed.skip(1).first,
+      for (final d in sliceEntries(slice, 'audio/banks'))
+        if (d.file == null) d.rel.substring(d.rel.lastIndexOf('/') + 1),
     };
     final wanted = <String, String>{};
-    for (final f in sliceListing(
-      slice,
-      'json/soundeventbankmap',
-    ).whereType<File>()) {
-      final root = (readJson(f.path) as Map)['root'] as Map;
+    for (final f in sliceFiles(slice, 'json/soundeventbankmap')) {
+      final root = (jsonDecode(f.readAsString()) as Map)['root'] as Map;
       for (final e in ((root['mBankMap'] as Map)[r'$map'] as List)) {
         for (final b in (e as List)[1] as List) {
           if (!'$b'.endsWith('.strings')) {
-            wanted['$b'] = f.uri.pathSegments.last.replaceAll('.json', '');
+            wanted['$b'] = f.baseName.replaceAll('.json', '');
           }
         }
       }
     }
     final sceneBanks = RegExp(r'"name": "([^"]+)\.bank"');
-    for (final f in sliceListing(slice, 'json/scene').whereType<File>()) {
-      for (final m in sceneBanks.allMatches(f.readAsStringSync())) {
-        wanted.putIfAbsent(m[1]!, () => f.uri.pathSegments.last);
+    for (final f in sliceFiles(slice, 'json/scene')) {
+      for (final m in sceneBanks.allMatches(f.readAsString())) {
+        wanted.putIfAbsent(m[1]!, () => f.baseName);
       }
     }
     // Every event a sliced bank defines.
     final defined = <String>{};
     for (final b in sliced) {
-      final f = File(sliceFile(slice, 'audio/banks/$b/bank.json'));
-      if (!f.existsSync()) continue;
-      for (final e in ((readJson(f.path) as Map)['events'] as List? ?? [])) {
+      final f = sliceGameFile(slice, 'audio/banks/$b/bank.json');
+      if (f == null) continue;
+      for (final e
+          in ((jsonDecode(f.readAsString()) as Map)['events'] as List? ?? [])) {
         defined.add('${(e as Map)['path']}'.toLowerCase());
       }
     }
@@ -44,9 +42,9 @@ extension _AudioStep on EpisodeCheck {
     // references), and any Symbol in the typed JSON (chores, props,
     // scenes, dialogs) or event path in the scripts that the strings bank
     // maps to an event.
-    final symbolsFile = File(sliceFile(slice, 'audio/event_symbols.json'));
-    final eventOf = symbolsFile.existsSync()
-        ? (jsonDecode(symbolsFile.readAsStringSync()) as Map).map(
+    final symbolsFile = sliceGameFile(slice, 'audio/event_symbols.json');
+    final eventOf = symbolsFile != null
+        ? (jsonDecode(symbolsFile.readAsString()) as Map).map(
             (k, v) => MapEntry('$k'.toLowerCase(), '$v'),
           )
         : const <String, String>{};
@@ -63,22 +61,18 @@ extension _AudioStep on EpisodeCheck {
     }
     final sym = RegExp(r'"\$sym": "([0-9a-f]{16})"');
     if (eventOf.isNotEmpty) {
-      for (final f in sliceListing(
-        slice,
-        'json',
-        recursive: true,
-      ).whereType<File>()) {
-        final text = f.readAsStringSync();
+      for (final f in sliceFiles(slice, 'json', recursive: true)) {
+        final text = f.readAsString();
         for (final m in sym.allMatches(text)) {
-          if (eventOf[m[1]!] case final e?) use(e, f.uri.pathSegments.last);
+          if (eventOf[m[1]!] case final e?) use(e, f.baseName);
         }
       }
     }
     final lit = RegExp(r'event:/[^"\\]+');
     for (final dir in ['scripts/view', 'flows']) {
-      for (final f in sliceListing(slice, dir).whereType<File>()) {
-        for (final m in lit.allMatches(f.readAsStringSync())) {
-          use(m[0]!, f.uri.pathSegments.last);
+      for (final f in sliceFiles(slice, dir)) {
+        for (final m in lit.allMatches(f.readAsString())) {
+          use(m[0]!, f.baseName);
         }
       }
     }
@@ -149,16 +143,15 @@ extension _AudioStep on EpisodeCheck {
         if (!RegExp(r'^ep\d{3}$').hasMatch(name) || name == 'ep$number') {
           continue;
         }
-        for (final b in sliceListing(
-          ep.path,
-          'audio/banks',
-        ).whereType<Directory>()) {
-          final bank = b.uri.pathSegments.reversed.skip(1).first;
+        for (final b in sliceEntries(ep.path, 'audio/banks')) {
+          if (b.file != null) continue;
+          final bank = b.rel.substring(b.rel.lastIndexOf('/') + 1);
           if (!other(bank)) continue;
-          final f = File('${b.path}/events.json');
-          if (!f.existsSync()) continue;
+          final f = sliceGameFile(ep.path, '${b.rel}/events.json');
+          if (f == null) continue;
           for (final e
-              in ((readJson(f.path) as Map)['events'] as List? ?? [])) {
+              in ((jsonDecode(f.readAsString()) as Map)['events'] as List? ??
+                  [])) {
             elsewhere.putIfAbsent(
               '${(e as Map)['path']}'.toLowerCase(),
               () => bank,

@@ -7,7 +7,12 @@ import 'package:test/test.dart';
 
 /// The first slice holding [scene]'s Enlighten data: $MCSM_ENL_SLICES
 /// (':'-separated directories of slices), else the live S2 slices.
-String? sceneDir(String scene) {
+GameFile? sceneManifest(String scene) {
+  final season = overlayGameFile(
+    '${gameDir()}/s2',
+    'enlighten/$scene/manifest.json',
+  );
+  if (season != null) return season;
   final roots =
       Platform.environment['MCSM_ENL_SLICES']?.split(':') ??
       [convertedSlicesDir('s2')];
@@ -18,7 +23,9 @@ String? sceneDir(String scene) {
       ..sort((a, b) => a.path.compareTo(b.path));
     for (final s in slices) {
       final e = '${s.path}/enlighten/$scene';
-      if (File('$e/manifest.json').existsSync()) return e;
+      if (File('$e/manifest.json').existsSync()) {
+        return GameFile.file('$e/manifest.json');
+      }
     }
   }
   return null;
@@ -39,7 +46,7 @@ void sun(EnlightenScene s, [double scale = 1]) => s
 
 /// Needs a slice with adv_rivalTown's Enlighten data; skips without one.
 void main() {
-  final dir = sceneDir('adv_rivalTown');
+  final dir = sceneManifest('adv_rivalTown');
   final skip = dir == null ? 'needs a slice with adv_rivalTown' : false;
 
   test('rivalTown lights up from its slice', () {
@@ -89,7 +96,7 @@ void main() {
     b.dispose();
   }, skip: skip);
 
-  final cave = sceneDir('adv_caveWonders');
+  final cave = sceneManifest('adv_caveWonders');
   test(
     'caveWonders locates a probe-lit mesh and interpolates its probes',
     () {
@@ -116,7 +123,7 @@ void main() {
       l.dispose();
       s.dispose();
     },
-    skip: cave == null || !File('$cave/probe_mesh.bin').existsSync()
+    skip: cave == null || cave.sibling('probe_mesh.bin') == null
         ? 'needs a slice with adv_caveWonders and its probe mesh'
         : false,
   );
@@ -158,4 +165,41 @@ void main() {
     expect(energy(s.output(0)), greaterThan(dark * 2));
     s.dispose();
   }, skip: cave == null ? 'needs a slice with adv_caveWonders' : false);
+
+  test('a scene packed in an archive lights up as its folder', () {
+    final tmp = Directory.systemTemp.createTempSync('enl_packed').path;
+    addTearDown(() => Directory(tmp).deleteSync(recursive: true));
+    final from = File(dir!.diskPath).parent.path;
+    final to = '$tmp/ov/enlighten/adv_rivalTown';
+    Directory(to).createSync(recursive: true);
+    for (final f in Directory(from).listSync().whereType<File>()) {
+      f.copySync('$to/${f.uri.pathSegments.last}');
+    }
+    for (final b in ['basis_solve.bin', 'basis_probe.bin']) {
+      File('$from/../$b').copySync('$tmp/ov/enlighten/$b');
+    }
+    packOverlay('$tmp/ov');
+    final m = sliceGameFile(
+      '$tmp/ov',
+      'enlighten/adv_rivalTown/manifest.json',
+    )!;
+    expect(m.packed, isTrue);
+    final a = EnlightenScene.open(dir, threads: 2)!;
+    final b = EnlightenScene.open(m, threads: 2)!;
+    sun(a);
+    sun(b);
+    for (var f = 0; f < 3; f++) {
+      a
+        ..begin()
+        ..wait();
+      b
+        ..begin()
+        ..wait();
+    }
+    for (var i = 0; i < 3; i++) {
+      expect(b.output(i), a.output(i), reason: 'system $i');
+    }
+    a.dispose();
+    b.dispose();
+  }, skip: skip);
 }

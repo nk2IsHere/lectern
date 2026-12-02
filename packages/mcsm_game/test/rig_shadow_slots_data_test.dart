@@ -19,7 +19,7 @@ void main() {
   final slice =
       Platform.environment['MCSM_S2_SLICE'] ??
       convertedSlice('adv_orderHallTreasureRoom201', season: 's2');
-  final skip = !File('$slice/manifest.json').existsSync()
+  final skip = !(overlayGameFile(slice, 'manifest.json') != null)
       ? 'no S2 slice at $slice'
       : false;
 

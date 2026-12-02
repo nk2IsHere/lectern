@@ -10,11 +10,21 @@ import 'dart:ffi' as ffi;
 const lightWords = 17;
 
 @ffi.Native<
-  ffi.Pointer<ffi.Void> Function(ffi.Pointer<ffi.Uint8>, ffi.Size, ffi.Uint32)
->(symbol: 'mcsm_enl_open')
-external ffi.Pointer<ffi.Void> open(
-  ffi.Pointer<ffi.Uint8> path,
-  int len,
+  ffi.Pointer<ffi.Void> Function(
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Size,
+    ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
+    ffi.Pointer<ffi.Size>,
+    ffi.Size,
+    ffi.Uint32,
+  )
+>(symbol: 'mcsm_enl_open_files')
+external ffi.Pointer<ffi.Void> openFiles(
+  ffi.Pointer<ffi.Uint8> names,
+  int namesLength,
+  ffi.Pointer<ffi.Pointer<ffi.Uint8>> data,
+  ffi.Pointer<ffi.Size> lengths,
+  int count,
   int threads,
 );
 

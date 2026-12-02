@@ -25,7 +25,10 @@ void main(List<String> args) {
   }
   final slice = args[0], scene = args[1];
   final s =
-      EnlightenScene.open(sliceFile(slice, 'enlighten/$scene'), threads: 2)!
+      EnlightenScene.open(
+          sliceGameFile(slice, 'enlighten/$scene/manifest.json')!,
+          threads: 2,
+        )!
         ..clearLights()
         ..addDirectional(0, -1, 0, 1, 1, 1)
         ..commitLights()
@@ -62,9 +65,9 @@ void main(List<String> args) {
         rot == null ||
         (rot[0].abs() < 1e-6 && rot[1].abs() < 1e-6 && rot[2].abs() < 1e-6);
     for (final m in ((a['outputs'] as Map?)?['meshes'] as List? ?? const [])) {
-      final f = File(sliceFile(slice, m));
-      if (!f.existsSync()) continue;
-      final glb = readGlb(f.readAsBytesSync());
+      final f = sliceGameFile(slice, '$m');
+      if (f == null) continue;
+      final glb = readGlb(f.bytes());
       for (final mesh in (glb.json['meshes'] as List).cast<Map>()) {
         final sets = ((mesh['extras'] as Map?)?['uvSets'] as Map?) ?? {};
         for (final p in (mesh['primitives'] as List).cast<Map>()) {

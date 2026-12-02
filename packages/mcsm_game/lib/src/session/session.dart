@@ -320,7 +320,7 @@ class GameSession implements SceneHooks {
 
   // --- Walk boxes ------------------------------------------------------------
   final _walkBoxes = <String, WalkBoxes?>{};
-  Map<String, File>? _wboxFiles;
+  Map<String, GameFile>? _wboxFiles;
 
   /// A Handle value's file name (null for none).
   static String? handleFile(Object? v) => _handleFile(v);
@@ -439,9 +439,7 @@ class GameSession implements SceneHooks {
   MaterialRuntimeProps? get materialRuntime =>
       _materialData ? _materialRuntime ??= MaterialRuntimeProps(runtime) : null;
   MaterialRuntimeProps? _materialRuntime;
-  late final bool _materialData = Directory(
-    sliceFile(slice.root, 'materials'),
-  ).existsSync();
+  late final bool _materialData = sliceHasFolder(slice.root, 'materials');
 
   /// What the next tick's queued scene adds wait for in real time: a
   /// preloaded scene's reads on the workers (MaterialRuntimeProps.loading),
@@ -538,9 +536,9 @@ class GameSession implements SceneHooks {
   /// prefs "Agent Map" (`_agents.amap`): its entries in key order.
   late final List<Map<Object?, Object?>> _agentMapEntries = () {
     final name = _pref('Agent Map', '_agents.amap');
-    final f = File(sliceFile(slice.root, 'json/amap/$name.json'));
-    if (!f.existsSync()) return const <Map<Object?, Object?>>[];
-    final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+    final f = sliceGameFile(slice.root, 'json/amap/$name.json');
+    if (f == null) return const <Map<Object?, Object?>>[];
+    final root = (jsonDecode(f.readAsString()) as Map)['root'] as Map;
     final entries = ((root['maAgents'] as Map)[r'$map'] as List).cast<List>();
     return [for (final e in entries) e[1] as Map<Object?, Object?>];
   }();

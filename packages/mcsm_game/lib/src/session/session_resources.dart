@@ -3,33 +3,31 @@ part of 'session.dart';
 extension GameSessionResources on GameSession {
   /// The slice's walk boxes named [name] (`json/wbox/<name>.json`), loaded
   /// once; null when missing or unreadable.
-  WalkBoxes? walkBoxesNamed(String name) => _walkBoxes.putIfAbsent(
-    name.toLowerCase(),
-    () {
-      final files = _wboxFiles ??= {
-        for (final f in sliceListing(slice.root, 'json/wbox').whereType<File>())
-          f.uri.pathSegments.last.toLowerCase(): f,
-      };
-      final f = files['${name.toLowerCase()}.json'];
-      if (f == null) {
-        // The Lua or a prop names boxes the slice lacks: pathing and
-        // direct control get none (PosOnWalkBoxes → (0,0,0)).
-        runtime.log.add(runtime.time, 'warning', {
-          'what': 'walk boxes $name not in the slice',
-        });
-        return null;
-      }
-      try {
-        return WalkBoxes.load(
-          (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map,
-          single: runtime.engine.rules.walkBoxesSingle,
-        );
-      } on Object catch (e) {
-        log('ScriptError: $name: unreadable walk boxes: $e');
-        return null;
-      }
-    },
-  );
+  WalkBoxes? walkBoxesNamed(String name) =>
+      _walkBoxes.putIfAbsent(name.toLowerCase(), () {
+        final files = _wboxFiles ??= {
+          for (final f in sliceFiles(slice.root, 'json/wbox'))
+            f.baseName.toLowerCase(): f,
+        };
+        final f = files['${name.toLowerCase()}.json'];
+        if (f == null) {
+          // The Lua or a prop names boxes the slice lacks: pathing and
+          // direct control get none (PosOnWalkBoxes → (0,0,0)).
+          runtime.log.add(runtime.time, 'warning', {
+            'what': 'walk boxes $name not in the slice',
+          });
+          return null;
+        }
+        try {
+          return WalkBoxes.load(
+            (jsonDecode(f.readAsString()) as Map)['root'] as Map,
+            single: runtime.engine.rules.walkBoxesSingle,
+          );
+        } on Object catch (e) {
+          log('ScriptError: $name: unreadable walk boxes: $e');
+          return null;
+        }
+      });
 
   /// The scene's walk boxes: its scene agent's "Walk Boxes" handle
   /// (scene+0x134, set by that key's callback).
@@ -58,10 +56,10 @@ extension GameSessionResources on GameSession {
   TextFont? fontOf(String file) => _fonts.putIfAbsent(file.toLowerCase(), () {
     final dot = file.lastIndexOf('.');
     final stem = dot < 0 ? file : file.substring(0, dot);
-    final f = File(sliceFile(slice.root, 'fonts/$stem.json'));
-    if (!f.existsSync()) return null;
+    final f = sliceGameFile(slice.root, 'fonts/$stem.json');
+    if (f == null) return null;
     return TextFont.fromJson(
-      jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+      jsonDecode(f.readAsString()) as Map<String, Object?>,
     );
   });
 
@@ -117,8 +115,8 @@ extension GameSessionResources on GameSession {
   Map<int, String> get _files => resources._filesMade ??= () {
     final m = <int, String>{};
     void dir(String d, String suffix, [String ext = '']) {
-      for (final e in sliceListing(slice.root, d).whereType<File>()) {
-        final n = e.uri.pathSegments.last;
+      for (final e in sliceFiles(slice.root, d)) {
+        final n = e.baseName;
         if (!n.endsWith(suffix)) continue;
         final name = n.substring(0, n.length - suffix.length) + ext;
         m[symbolOfLua(name)] = name;

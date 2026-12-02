@@ -4,7 +4,6 @@
 // while render feature 11 (Enlighten) is enabled; it gathers the lights and
 // starts the jobs, which run on the job threads while the frame goes on.
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_enlighten/mcsm_enlighten.dart';
@@ -170,14 +169,14 @@ class EnlightenUpdate {
     _gone.clear();
     for (final sc in session.scenes.scenes) {
       if (_live.containsKey(sc) || _none.contains(sc.nameLower)) continue;
-      final dir = _dir(sc.name);
-      final s = File('$dir/manifest.json').existsSync()
-          ? EnlightenScene.open(dir, threads: threads)
+      final manifest = _manifest(sc.name);
+      final s = manifest != null
+          ? EnlightenScene.open(manifest, threads: threads)
           : null;
       if (s == null) {
         _none.add(sc.nameLower);
       } else {
-        var m = EnlightenMaterials.load(dir);
+        var m = EnlightenMaterials.load(manifest);
         var d = EnlightenDusters();
         final restored = _pending.remove(sc.nameLower);
         if (restored case (_, final b, final pm, final pd, _)?) {
@@ -186,7 +185,7 @@ class EnlightenUpdate {
           d = pd;
         }
         final l = _live[sc] = EnlightenLive(sc, s, m, d)
-          ..probeFile = _probeFile(dir);
+          ..probeFile = _probeFile(manifest!);
         if (restored != null) l.probes.addAll(restored.$5);
       }
     }
@@ -195,18 +194,16 @@ class EnlightenUpdate {
   /// The scene's probe file SH set for the light quality level, from the
   /// manifest's `probeMesh` (null: none sliced).
   // alloc-cold: once per scene open
-  static ProbeFileSet? _probeFile(String dir) {
+  static ProbeFileSet? _probeFile(GameFile manifest) {
     try {
-      final m =
-          jsonDecode(File('$dir/manifest.json').readAsStringSync())
-              as Map<String, Object?>;
+      final m = jsonDecode(manifest.readAsString()) as Map<String, Object?>;
       final mesh = m['probeMesh'] as Map<String, Object?>?;
       final sh = mesh?['sh'] as List?;
       final name = sh == null || sh.length <= enlightenLightQuality
           ? null
           : sh[enlightenLightQuality] as String?;
       if (name == null) return null;
-      final b = File('$dir/$name').readAsBytesSync();
+      final b = manifest.sibling(name)!.bytes();
       return (
         sh: b.buffer.asInt16List(b.offsetInBytes, b.length ~/ 2),
         tetrahedra: mesh!['tetrahedra'] as int,
@@ -216,12 +213,13 @@ class EnlightenUpdate {
     }
   }
 
-  /// A scene's Enlighten directory in the slice (`enlighten/<stem>`).
-  String _dir(String scene) {
+  /// The manifest of a scene's Enlighten data in the slice
+  /// (`enlighten/<stem>/manifest.json`), or null.
+  GameFile? _manifest(String scene) {
     final stem = scene.endsWith('.scene')
         ? scene.substring(0, scene.length - 6)
         : scene;
-    return sliceFile(session.slice.root, 'enlighten/$stem');
+    return sliceGameFile(session.slice.root, 'enlighten/$stem/manifest.json');
   }
 
   /// [scene]'s systems with this frame's solve, for the renderer
@@ -421,7 +419,7 @@ class EnlightenUpdate {
       final b = r.bytes();
       final live = _live.values.where((l) => l.scene.nameLower == name);
       if (live.isEmpty) {
-        final m = EnlightenMaterials.load(_dir(scene))..snapRead(r);
+        final m = EnlightenMaterials.load(_manifest(scene))..snapRead(r);
         final d = EnlightenDusters()..snapRead(r);
         _pending[name] = (scene, b, m, d, snapReadProbes(r));
       } else {

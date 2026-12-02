@@ -174,7 +174,7 @@ class InputMappers {
     );
   }
 
-  Map<String, File>? _files;
+  Map<String, GameFile>? _files;
 
   /// A map's name as the lists keep it: lower-cased, with `.imap`.
   static String key(String name) {
@@ -187,7 +187,7 @@ class InputMappers {
     final f = (_files ??= _index())[key(name)];
     if (f == null) return [];
     try {
-      final root = (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+      final root = (jsonDecode(f.readAsString()) as Map)['root'] as Map;
       return [
         for (final m
             in (root['mMappedEvents'] as List? ?? const []).cast<Map>())
@@ -200,25 +200,26 @@ class InputMappers {
       ];
     } on Object catch (e) {
       // A bad record maps nothing (silent to Lua, named for us).
-      _log('ScriptError: ${f.uri.pathSegments.last}: unreadable input map: $e');
+      _log('ScriptError: ${f.baseName}: unreadable input map: $e');
       return [];
     }
   });
 
-  Map<String, File> _index() {
+  // alloc-cold: once per set of input maps.
+  Map<String, GameFile> _index() {
     final d = dir == null ? null : Directory(dir!);
-    final entries = _slice != null
-        ? sliceListing(_slice, 'json/imap')
+    final files = _slice != null
+        ? sliceFiles(_slice, 'json/imap')
         : d != null && d.existsSync()
-        ? d.listSync()
-        : const <FileSystemEntity>[];
+        ? [
+            for (final f in d.listSync().whereType<File>())
+              GameFile.file(f.path),
+          ]
+        : const <GameFile>[];
     return {
-      for (final f in entries.whereType<File>())
-        if (f.path.toLowerCase().endsWith('.imap.json'))
-          f.uri.pathSegments.last
-                  .substring(0, f.uri.pathSegments.last.length - 5)
-                  .toLowerCase():
-              f,
+      for (final f in files)
+        if (f.baseName.toLowerCase().endsWith('.imap.json'))
+          f.baseName.substring(0, f.baseName.length - 5).toLowerCase(): f,
     };
   }
 

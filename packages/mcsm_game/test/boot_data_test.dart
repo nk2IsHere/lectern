@@ -1,8 +1,6 @@
 @Tags(['slicedata'])
 library;
 
-import 'dart:io';
-
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
@@ -52,9 +50,12 @@ void main() {
       ..boot();
     // A slice cut before the walk took project_overlay.prop's overlays
     // has nothing to show.
-    final has = File(
-      sliceFile(slicePath, 'json/overlay/ui_loadingScreen.overlay.json'),
-    ).existsSync();
+    final has =
+        (sliceGameFile(
+          slicePath,
+          'json/overlay/ui_loadingScreen.overlay.json',
+        ) !=
+        null);
     var most = 0.0, last = 0.0;
     for (var i = 0; i < 40; i++) {
       s.tick();

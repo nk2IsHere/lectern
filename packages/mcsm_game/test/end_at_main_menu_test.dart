@@ -1,8 +1,6 @@
 @Tags(['slicedata'])
 library;
 
-import 'dart:io';
-
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
@@ -13,8 +11,8 @@ import 'package:test/test.dart';
 void main() {
   final slice = convertedSlice('ep101');
   final skip =
-      File('$slice/manifest.json').existsSync() ||
-          File('$slice/metadata.yml').existsSync()
+      (overlayGameFile(slice, 'manifest.json') != null) ||
+          (overlayGameFile(slice, 'metadata.yml') != null)
       ? false
       : 'no Ep101 at $slice';
 

@@ -1,8 +1,6 @@
 @Tags(['slicedata'])
 library;
 
-import 'dart:io';
-
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
@@ -43,7 +41,7 @@ void main() {
 
   group('S2', () {
     final slice = '${gameDir()}/ep201';
-    final ready = File('$slice/manifest.json').existsSync();
+    final ready = (overlayGameFile(slice, 'manifest.json') != null);
     const skin =
         'material_skM1_jesse201_head_skM1_jesse201_skinA_M - Diffuse Texture';
 
@@ -69,7 +67,7 @@ void main() {
 
   group('S1', () {
     final slice = '${gameDir()}/ep101';
-    final ready = File('$slice/manifest.json').existsSync();
+    final ready = (overlayGameFile(slice, 'manifest.json') != null);
     const texture = 'skM1_jesse - Texture';
 
     test('a new game with male Jesse 3 (choice 6) takes texture B', () {

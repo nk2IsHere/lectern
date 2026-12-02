@@ -20,13 +20,18 @@ void main() {
   final roots =
       Platform.environment['MCSM_ENL_SLICES']?.split(':') ??
       [convertedSlicesDir('s2')];
-  String? cave;
+  GameFile? cave = overlayGameFile(
+    '${gameDir()}/s2',
+    'enlighten/adv_caveWonders/manifest.json',
+  );
   for (final r in roots) {
     final d = Directory(r);
     if (!d.existsSync()) continue;
     for (final s in d.listSync().whereType<Directory>()) {
       final e = '${s.path}/enlighten/adv_caveWonders';
-      if (File('$e/manifest.json').existsSync()) cave ??= e;
+      if (File('$e/manifest.json').existsSync()) {
+        cave ??= GameFile.file('$e/manifest.json');
+      }
     }
   }
 

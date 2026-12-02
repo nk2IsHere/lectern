@@ -142,15 +142,15 @@ void main(List<String> args) {
     exit(pos.isEmpty && !args.contains('--help') ? 2 : 0);
   }
   final slice = Directory(pos.first).absolute.path;
-  final cooked = File(sliceFile(slice, 'cooked/branches.json'));
-  if (!cooked.existsSync()) {
+  final cooked = sliceGameFile(slice, 'cooked/branches.json');
+  if (cooked == null) {
     stderr.writeln(
-      'branch table: ${cooked.path} missing; cook it first '
+      'branch table: $slice/cooked/branches.json missing; cook it first '
       '(mcsm cook <episode> --branches)',
     );
     exit(1);
   }
-  final table = (jsonDecode(cooked.readAsStringSync()) as Map)
+  final table = (jsonDecode(cooked.readAsString()) as Map)
       .cast<String, Object?>();
   final branching = (table['conditionals'] as List).cast<Map>();
   // Chore names compare lower-cased: logs and flows spell some differently

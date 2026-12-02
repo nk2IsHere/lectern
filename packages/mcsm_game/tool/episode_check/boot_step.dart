@@ -5,7 +5,11 @@ extension _BootStep on EpisodeCheck {
   void _bootStep() {
     say('boot: config, recap, choice hand-over');
     final config =
-        readJsonOr(sliceFile(slice, 'json/prop/$set.prop.json')) as Map?;
+        switch (sliceGameFile(slice, 'json/prop/$set.prop.json')) {
+              final f? => jsonDecode(f.readAsString()),
+              null => null,
+            }
+            as Map?;
     final local = <String, Object?>{
       for (final p in ((config?['root'] as Map?)?['props'] as List? ?? []))
         keyName((p as Map)['key']): p['value'],
@@ -17,8 +21,8 @@ extension _BootStep on EpisodeCheck {
     ];
     // The shipped choice logs episode n reads (slice_choice_logs.dart).
     final estores = {
-      for (final f in sliceListing(slice, 'estores'))
-        f.uri.pathSegments.last.toLowerCase(),
+      for (final f in sliceEntries(slice, 'estores'))
+        f.rel.substring(f.rel.lastIndexOf('/') + 1).toLowerCase(),
     };
     final wantLogs = [
       for (var i = 1; i < number % 100; i++)
@@ -35,10 +39,10 @@ extension _BootStep on EpisodeCheck {
     // come back by the names the Lua knows).
     final luaNames = <BigInt, String>{};
     for (final dir in ['scripts/view', 'flows']) {
-      for (final f in sliceListing(slice, dir).whereType<File>()) {
+      for (final f in sliceFiles(slice, dir)) {
         for (final m in RegExp(
           r'\\?"(Episode \d+ - [^"\\]+)\\?"',
-        ).allMatches(f.readAsStringSync())) {
+        ).allMatches(f.readAsString())) {
           luaNames[BigInt.from(symbolOfLua(m[1]!)).toUnsigned(64)] = m[1]!;
         }
       }
@@ -129,7 +133,7 @@ extension _BootStep on EpisodeCheck {
       final fs = (manifest['scenes'] as List).cast<Map>().firstWhere(
         (s) => s['name'] == r,
       )['fscene'];
-      if (fs == null || !File(sliceFile(slice, '$fs')).existsSync()) {
+      if (fs == null || sliceGameFile(slice, '$fs') == null) {
         broken.add('recap copy $r has no .fscene');
       }
     }

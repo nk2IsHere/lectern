@@ -23,10 +23,10 @@ void main() {
   final slice =
       Platform.environment['MCSM_S2_SLICE'] ??
       convertedSlice('adv_orderHallTreasureRoom201', season: 's2');
-  final manifest = File('$slice/manifest.json');
-  final skip = !manifest.existsSync()
+  final manifest = overlayGameFile(slice, 'manifest.json');
+  final skip = manifest == null
       ? 'no S2 slice at $slice'
-      : !manifest.readAsStringSync().contains('ui_dialog.scene')
+      : !manifest.readAsString().contains('ui_dialog.scene')
       ? 'the S2 slice lacks the added scenes (--add-scenes)'
       : false;
 

@@ -1,5 +1,5 @@
 //! The C ABI the Dart package binds (lib/src/native.dart): a scene opened
-//! from a slice's Enlighten directory, its lights and materials handed over
+//! from the files of a slice's Enlighten directory, its lights and materials handed over
 //! between frames, frames begun on the driver thread and waited for, the
 //! two-slice RGBA8 outputs read in place, and the state a snapshot keeps.
 //! The only unsafe code of the crate is here, turning the caller's pointers
@@ -8,29 +8,60 @@ use crate::materials::{MaterialChange, MaterialKind};
 use crate::probe_mesh::{probe_sh, ProbeLookup};
 use crate::runtime::{EnlLight, Runtime};
 
-/// Opens `<slice>/enlighten/<scene>` (its path as UTF-8 bytes) with
-/// `threads` workers; null when it doesn't load.
+/// Opens a scene from `count` files in memory. `names` holds their paths,
+/// each ended by a zero byte, in the order of `data` and `lens`. The paths
+/// are `manifest.json` and the paths the manifest lists. Returns null when
+/// the scene doesn't load.
 ///
 /// # Safety
-/// `path` points to `len` readable bytes.
+/// `names` points to `names_len` readable bytes, `data` and `lens` to
+/// `count` entries each, and each `data[i]` to `lens[i]` readable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn mcsm_enl_open(path: *const u8, len: usize, threads: u32) -> *mut Runtime {
-    if path.is_null() {
+pub unsafe extern "C" fn mcsm_enl_open_files(
+    names: *const u8,
+    names_len: usize,
+    data: *const *const u8,
+    lens: *const usize,
+    count: usize,
+    threads: u32,
+) -> *mut Runtime {
+    if names.is_null() || data.is_null() || lens.is_null() {
         return std::ptr::null_mut();
     }
-    // SAFETY: the caller guarantees the length.
-    let p = unsafe { std::slice::from_raw_parts(path, len) };
-    let Ok(p) = std::str::from_utf8(p) else {
-        return std::ptr::null_mut();
+    // SAFETY: the caller guarantees the lengths.
+    let (names, data, lens) = unsafe {
+        (
+            std::slice::from_raw_parts(names, names_len),
+            std::slice::from_raw_parts(data, count),
+            std::slice::from_raw_parts(lens, count),
+        )
     };
-    match Runtime::open(std::path::Path::new(p), threads.max(1) as usize) {
+    let mut files = std::collections::HashMap::new();
+    for (i, name) in names.split(|&b| b == 0).take(count).enumerate() {
+        let Ok(name) = std::str::from_utf8(name) else {
+            return std::ptr::null_mut();
+        };
+        if data[i].is_null() {
+            return std::ptr::null_mut();
+        }
+        // SAFETY: the caller guarantees each buffer's length.
+        let bytes = unsafe { std::slice::from_raw_parts(data[i], lens[i]) };
+        files.insert(name.to_string(), bytes);
+    }
+    let read = |rel: &str| -> crate::enl::Result<Vec<u8>> {
+        files
+            .get(rel)
+            .map(|b| b.to_vec())
+            .ok_or_else(|| crate::enl::EnlError(format!("{rel}: not given")))
+    };
+    match Runtime::open_with(&read, threads.max(1) as usize) {
         Ok(r) => Box::into_raw(Box::new(r)),
         Err(_) => std::ptr::null_mut(),
     }
 }
 
 /// # Safety
-/// `s` came from `mcsm_enl_open` and is not used afterwards.
+/// `s` came from `mcsm_enl_open_files` and is not used afterwards.
 #[no_mangle]
 pub unsafe extern "C" fn mcsm_enl_free(s: *mut Runtime) {
     if !s.is_null() {

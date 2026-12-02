@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 String repoRoot() {
@@ -12,10 +11,6 @@ String repoRoot() {
     d = p;
   }
 }
-
-Object? readJson(String p) => jsonDecode(File(p).readAsStringSync());
-
-Object? readJsonOr(String p) => File(p).existsSync() ? readJson(p) : null;
 
 int dirSize(Directory d) {
   var n = 0;

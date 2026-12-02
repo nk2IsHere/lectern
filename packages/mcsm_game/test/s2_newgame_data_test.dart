@@ -28,7 +28,7 @@ void main() {
       convertedSlice('ep201', season: 's2');
   final ref =
       Platform.environment['MCSM_S2G_REF'] ?? mcsmPath('reference/s2g/current');
-  final manifest = File('$slice/manifest.json');
+  final manifest = overlayGameFile(slice, 'manifest.json');
   final branches = Directory(ref).existsSync()
       ? [
           for (final d in Directory(ref).listSync().whereType<Directory>())
@@ -38,17 +38,13 @@ void main() {
         ]
       : <String>[];
   branches.sort();
-  final skip = !manifest.existsSync()
+  final skip = manifest == null
       ? 'no Ep201 slice at $slice'
       : branches.isEmpty
       ? 'no S2g references in $ref'
       : false;
-  final names = manifest.existsSync()
-      ? (jsonDecode(
-                  File(
-                    sliceFile(slice, 'audio/events.json'),
-                  ).readAsStringSync(),
-                )
+  final names = manifest != null
+      ? (jsonDecode(sliceGameFile(slice, 'audio/events.json')!.readAsString())
                 as Map)
             .cast<String, String>()
       : const <String, String>{};

@@ -48,7 +48,7 @@ void main() {
       expect(casters, isNotNull, reason: 'the moon key draws cascades');
       expect(casters!.draws, isNotEmpty);
     },
-    skip: File('$ep202/manifest.json').existsSync()
+    skip: (overlayGameFile(ep202, 'manifest.json') != null)
         ? false
         : 'no Ep202 slice at $ep202',
   );

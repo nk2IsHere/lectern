@@ -363,7 +363,18 @@ impl Runtime {
     /// Opens a slice's scene directory with `threads` workers for the jobs
     /// (1: the driver thread alone).
     pub fn open(dir: &std::path::Path, threads: usize) -> crate::enl::Result<Runtime> {
-        let s = SliceScene::load(dir)?;
+        Self::of(SliceScene::load(dir)?, threads)
+    }
+
+    /// Opens a scene read through `files` ([`SliceScene::load_with`]).
+    pub fn open_with(
+        files: &dyn Fn(&str) -> crate::enl::Result<Vec<u8>>,
+        threads: usize,
+    ) -> crate::enl::Result<Runtime> {
+        Self::of(SliceScene::load_with(files)?, threads)
+    }
+
+    fn of(s: SliceScene, threads: usize) -> crate::enl::Result<Runtime> {
         let mut sc = Scene::with_threads(s.data, s.dirs, threads).with_probes(s.sh);
         sc.probe_mesh = s.probe_mesh;
         Ok(Runtime::new(sc))

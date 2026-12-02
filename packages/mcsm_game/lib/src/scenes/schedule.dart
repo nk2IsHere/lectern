@@ -42,16 +42,23 @@ class PreloadSchedule {
   // alloc-cold: once per episode.
   /// The schedule of the episode [slice], or null when it has none or one
   /// of another version.
-  static PreloadSchedule? read(String slice) =>
-      readFile(sliceFile(slice, 'cooked/schedule.json'));
+  static PreloadSchedule? read(String slice) {
+    final f = sliceGameFile(slice, 'cooked/schedule.json');
+    return f == null ? null : parse(f.readAsString());
+  }
 
-  // alloc-cold: once per episode.
+  // alloc-cold: once per tool run.
   /// The schedule in file [path], or null when it is missing or of another
   /// version.
   static PreloadSchedule? readFile(String path) {
     final f = File(path);
-    if (!f.existsSync()) return null;
-    final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+    return f.existsSync() ? parse(f.readAsStringSync()) : null;
+  }
+
+  // alloc-cold: once per episode.
+  /// The schedule of the text [json], or null when it is of another version.
+  static PreloadSchedule? parse(String json) {
+    final j = jsonDecode(json) as Map<String, Object?>;
     if (j['version'] != _version) return null;
     final runs = <String, Map<int, ScheduleRun>>{};
     final nodes = <String, Map<int, ScheduleNode>>{};

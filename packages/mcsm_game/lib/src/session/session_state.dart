@@ -305,14 +305,14 @@ extension GameSessionState on GameSession {
   /// the snapshot holds only boxes that loaded).
   WalkBoxes _snapLoadWalkBoxes(String key) {
     final files = _wboxFiles ??= {
-      for (final f in sliceListing(slice.root, 'json/wbox').whereType<File>())
-        f.uri.pathSegments.last.toLowerCase(): f,
+      for (final f in sliceFiles(slice.root, 'json/wbox'))
+        f.baseName.toLowerCase(): f,
     };
     final f = files['$key.json'];
     final wb = f == null
         ? null
         : WalkBoxes.load(
-            (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map,
+            (jsonDecode(f.readAsString()) as Map)['root'] as Map,
             single: runtime.engine.rules.walkBoxesSingle,
           );
     if (wb == null) throw SnapError('walk boxes $key don\'t load');

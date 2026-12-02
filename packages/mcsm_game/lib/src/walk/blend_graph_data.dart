@@ -5,7 +5,6 @@
 // slice's typed records (`json/bgm`, `json/bgh`); see formats/s2/
 // walk-animator.md "The blend graphs".
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:mcsm_lua/mcsm_lua.dart' show f32;
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -172,9 +171,9 @@ final class BlendGraphManager {
   /// directory); null when the slice lacks it.
   static BlendGraphManager? load(String root, String name) {
     Map? rec(String kind, String file) {
-      final f = File(sliceFile(root, 'json/$kind/$file.json'));
-      if (!f.existsSync()) return null;
-      return (jsonDecode(f.readAsStringSync()) as Map)['root'] as Map;
+      final f = sliceGameFile(root, 'json/$kind/$file.json');
+      if (f == null) return null;
+      return (jsonDecode(f.readAsString()) as Map)['root'] as Map;
     }
 
     final m = rec('bgm', name);

@@ -50,7 +50,9 @@ void main() {
         'adv_beaconTownDamaged.scene',
       ]);
     },
-    skip: File('$ep202/manifest.json').existsSync() ? false : 'no Ep202 slice',
+    skip: (overlayGameFile(ep202, 'manifest.json') != null)
+        ? false
+        : 'no Ep202 slice',
   );
 
   // The pause menu's script (Menu_Pause.lua owns ui_menuPause.scene) names
@@ -70,7 +72,9 @@ void main() {
         contains('ui_keyArt.chore'),
       );
     },
-    skip: File('$ep202/manifest.json').existsSync() ? false : 'no Ep202 slice',
+    skip: (overlayGameFile(ep202, 'manifest.json') != null)
+        ? false
+        : 'no Ep202 slice',
   );
 
   // A new game of Ep202 shows the recap's scene, then the scene the
@@ -93,6 +97,8 @@ void main() {
       ]);
       expect(ep.locations, contains('adv_beacontowndamaged.scene'));
     },
-    skip: File('$ep202/manifest.json').existsSync() ? false : 'no Ep202 slice',
+    skip: (overlayGameFile(ep202, 'manifest.json') != null)
+        ? false
+        : 'no Ep202 slice',
   );
 }

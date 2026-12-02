@@ -20,9 +20,8 @@ final _ep102 =
 /// the user store; Ep102's Lua reads it, or a shipped generated log when the
 /// slot skipped Ep101.
 void main() {
-  final hasLogs = File(
-    sliceFile(_ep102, 'estores/generatedLog101A.estore.json'),
-  ).existsSync();
+  final hasLogs =
+      (sliceGameFile(_ep102, 'estores/generatedLog101A.estore.json') != null);
   int crc(String hex) => BigInt.parse(hex, radix: 16).toSigned(64).toInt();
   final ellieBranch = crc('fb9768eb958e8994');
   final magnusBranch = crc('eca2e5657b8a89fd');
@@ -72,9 +71,10 @@ void main() {
     // The slot's log: set B's events, then "End Episode" 1 (Menu_EndEpisode).
     final b = EventStore.fromJson(
       jsonDecode(
-            File(
-              sliceFile(_ep102, 'estores/generatedLog101B.estore.json'),
-            ).readAsStringSync(),
+            sliceGameFile(
+              _ep102,
+              'estores/generatedLog101B.estore.json',
+            )!.readAsString(),
           )
           as Map,
     );

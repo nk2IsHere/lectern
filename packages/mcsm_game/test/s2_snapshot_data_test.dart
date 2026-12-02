@@ -23,8 +23,8 @@ void main() {
       convertedSlice('adv_orderHallTreasureRoom201', season: 's2');
   final ref =
       Platform.environment['MCSM_S2C_REF'] ?? mcsmPath('reference/s2c/current');
-  final manifest = File('$slice/manifest.json');
-  final skip = !manifest.existsSync()
+  final manifest = overlayGameFile(slice, 'manifest.json');
+  final skip = manifest == null
       ? 'no S2 slice at $slice'
       : !File('$ref/route.jsonl').existsSync()
       ? 'no S2c reference at $ref'

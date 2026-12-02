@@ -54,7 +54,7 @@ Iterable<ResourceBinding> _bindings(ChoreInst i) sync* {
 /// are; false skips the resource (see formats/telltale/chore.md, "Runtime
 /// basics").
 void main() {
-  final skip = File('$ep101/manifest.json').existsSync()
+  final skip = (overlayGameFile(ep101, 'manifest.json') != null)
       ? false
       : 'no Ep101 slice at $ep101';
 

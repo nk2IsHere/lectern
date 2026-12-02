@@ -72,7 +72,7 @@ void main() {
       }
       expect(checked, isPositive, reason: 'a 3D Alpha glass draw in view');
     },
-    skip: File('$ep202/manifest.json').existsSync()
+    skip: (overlayGameFile(ep202, 'manifest.json') != null)
         ? false
         : 'no Ep202 slice at $ep202',
   );

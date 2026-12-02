@@ -44,16 +44,16 @@ extension _SliceStep on EpisodeCheck {
       caseSensitive: false,
     );
     for (final dir in ['scripts/view', 'flows']) {
-      for (final f in sliceListing(slice, dir).whereType<File>()) {
-        final src = f.uri.pathSegments.last;
-        for (final m in lit.allMatches(f.readAsStringSync())) {
+      for (final f in sliceFiles(slice, dir)) {
+        final src = f.baseName;
+        for (final m in lit.allMatches(f.readAsString())) {
           named.putIfAbsent(m[1]!, () => {}).add(src);
         }
       }
     }
     final scriptsIndex = <String>{
-      for (final f in sliceListing(slice, 'scripts').whereType<File>())
-        f.uri.pathSegments.last.toLowerCase().replaceAll('.luac', '.lua'),
+      for (final f in sliceFiles(slice, 'scripts'))
+        f.baseName.toLowerCase().replaceAll('.luac', '.lua'),
     };
     bool inSlice(String name) {
       final ext = name.substring(name.lastIndexOf('.') + 1).toLowerCase();
@@ -134,11 +134,12 @@ extension _SliceStep on EpisodeCheck {
     // checked here: a particle animation without samples stops the player
     // at the first emitter (Ep106's copies have no baked floats).
     final empty = <String>[];
-    for (final f in sliceListing(slice, 'particles').whereType<File>()) {
-      if (!f.path.endsWith('.json')) continue;
-      final anims = (readJson(f.path) as Map)['animations'] as List? ?? [];
+    for (final f in sliceFiles(slice, 'particles')) {
+      if (!f.baseName.endsWith('.json')) continue;
+      final anims =
+          (jsonDecode(f.readAsString()) as Map)['animations'] as List? ?? [];
       if (anims.any((a) => (a as Map)['samples'] == null)) {
-        empty.add(f.uri.pathSegments.last);
+        empty.add(f.baseName);
       }
     }
     if (empty.isNotEmpty) {

@@ -9,7 +9,6 @@
 // `QueryEventLog` reads. Ep102's ChoiceStats.lua reads Ep101's choices from
 // them.
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
@@ -223,18 +222,15 @@ class EventLogger {
     final root = sliceRoot;
     EventStore? s;
     if (root != null) {
-      final f = File(sliceFile(root, 'estores/$lower.json'));
-      final match = f.existsSync()
-          ? f
-          : sliceListing(root, 'estores')
-                .whereType<File>()
-                .where(
-                  (x) => x.uri.pathSegments.last.toLowerCase() == '$lower.json',
-                )
-                .firstOrNull;
+      final match =
+          sliceGameFile(root, 'estores/$lower.json') ??
+          sliceFiles(
+            root,
+            'estores',
+          ).where((x) => x.baseName.toLowerCase() == '$lower.json').firstOrNull;
       if (match != null) {
         s = loadStore(
-          jsonDecode(match.readAsStringSync()) as Map<String, Object?>,
+          jsonDecode(match.readAsString()) as Map<String, Object?>,
           origin: 'slice:$lower',
         );
       }

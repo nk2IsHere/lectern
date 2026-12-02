@@ -29,11 +29,12 @@ fn hex64(v: &Value, what: &str) -> Result<u64> {
         .ok_or_else(|| err(format!("manifest: {what}")))
 }
 
-fn read(dir: &Path, rel: &Value, what: &str) -> Result<Vec<u8>> {
+/// The bytes of the file at the manifest's path `rel`, read through `files`.
+fn read(files: &dyn Fn(&str) -> Result<Vec<u8>>, rel: &Value, what: &str) -> Result<Vec<u8>> {
     let rel = rel
         .as_str()
         .ok_or_else(|| err(format!("manifest: {what}")))?;
-    std::fs::read(dir.join(rel)).map_err(|e| err(format!("{rel}: {e}")))
+    files(rel)
 }
 
 /// The scene directory `<slice>/enlighten/<scene stem>`.
@@ -45,9 +46,17 @@ pub fn scene_dir(slice: &Path, scene: &str) -> PathBuf {
 impl SliceScene {
     /// Loads `dir` (a scene's Enlighten directory in a slice).
     pub fn load(dir: &Path) -> Result<SliceScene> {
-        let text = std::fs::read_to_string(dir.join("manifest.json"))
-            .map_err(|e| err(format!("manifest.json: {e}")))?;
-        let m: Value = serde_json::from_str(&text).map_err(|e| err(e.to_string()))?;
+        Self::load_with(&|rel: &str| {
+            std::fs::read(dir.join(rel)).map_err(|e| err(format!("{rel}: {e}")))
+        })
+    }
+
+    /// Loads a scene from `files`, which gives the bytes of a path of the
+    /// scene's directory. The paths are `manifest.json` and the files it
+    /// lists.
+    pub fn load_with(files: &dyn Fn(&str) -> Result<Vec<u8>>) -> Result<SliceScene> {
+        let text = files("manifest.json")?;
+        let m: Value = serde_json::from_slice(&text).map_err(|e| err(e.to_string()))?;
         let sig = &m["signature"];
         let signature = (
             hex64(&sig["signature"], "signature")?,
@@ -58,10 +67,10 @@ impl SliceScene {
         for (i, s) in m["systems"].as_array().into_iter().flatten().enumerate() {
             let f = &s["files"];
             let blobs = [
-                read(dir, &f["core"], "core")?,
-                read(dir, &f["iw"], "iw")?,
-                read(dir, &f["caw"], "caw")?,
-                read(dir, &f["vis"], "vis")?,
+                read(files, &f["core"], "core")?,
+                read(files, &f["iw"], "iw")?,
+                read(files, &f["caw"], "caw")?,
+                read(files, &f["vis"], "vis")?,
             ];
             systems.push(SystemData::from_blobs(
                 i,
@@ -72,20 +81,20 @@ impl SliceScene {
         }
         let mut probes = Vec::new();
         for p in m["probeSets"].as_array().into_iter().flatten() {
-            let b = read(dir, &p["file"], "probe file")?;
+            let b = read(files, &p["file"], "probe file")?;
             probes.push(ProbeData::from_blob(
                 hex64(&p["envTileName"], "probe env tile")?,
                 &b,
             )?);
         }
         let basis = &m["basis"];
-        let dirs = DirTable::from_bytes(&read(dir, &basis["solve"], "solve basis")?)
+        let dirs = DirTable::from_bytes(&read(files, &basis["solve"], "solve basis")?)
             .ok_or_else(|| err("solve basis"))?;
-        let sh = ShTable::from_bytes(&read(dir, &basis["probe"], "probe basis")?)
+        let sh = ShTable::from_bytes(&read(files, &basis["probe"], "probe basis")?)
             .ok_or_else(|| err("probe basis"))?;
         let probe_mesh = match m["probeMesh"]["file"].as_str() {
             Some(f) => Some(
-                ProbeMesh::from_bytes(&read(dir, &m["probeMesh"]["file"], "probe mesh")?)
+                ProbeMesh::from_bytes(&read(files, &m["probeMesh"]["file"], "probe mesh")?)
                     .ok_or_else(|| err(format!("probe mesh {f}")))?,
             ),
             None => None,

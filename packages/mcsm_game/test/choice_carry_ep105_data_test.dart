@@ -20,9 +20,8 @@ final _ep105 =
 /// keys, from the shipped generatedLog101…104A/B for the episodes the slot
 /// skipped and from the slot's own log for the ones it finished.
 void main() {
-  final hasSlice = File(
-    sliceFile(_ep105, 'estores/generatedLog104A.estore.json'),
-  ).existsSync();
+  final hasSlice =
+      (sliceGameFile(_ep105, 'estores/generatedLog104A.estore.json') != null);
   final skip = hasSlice ? false : 'no Ep105 slice with estores/';
 
   String q(GameSession s, String expr) {
@@ -43,9 +42,7 @@ void main() {
 
   EventStore shipped(String name) => EventStore.fromJson(
     jsonDecode(
-          File(
-            sliceFile(_ep105, 'estores/$name.estore.json'),
-          ).readAsStringSync(),
+          sliceGameFile(_ep105, 'estores/$name.estore.json')!.readAsString(),
         )
         as Map,
   );

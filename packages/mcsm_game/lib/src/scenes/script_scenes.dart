@@ -3,7 +3,6 @@
 // names (Menu_Main.lua's `kKeyArtScene`), and a script that owns a UI scene
 // (`local kScene = "ui_menuPause.scene"`) leads to the scripts it names
 // (Menu_Pause.lua's `SubProject_Switch("Menu", "Menu_Main.lua")`).
-import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -21,25 +20,25 @@ typedef ScriptNames =
 /// Reads [root]'s script views (on a worker: ~270 files): a pure function
 /// of the files.
 ScriptNames readScriptNames(String root) {
-  final views = sliceListing(root, 'scripts/view');
-  final sceneFiles = sliceListing(root, 'scenes');
+  final views = sliceEntries(root, 'scripts/view');
+  final sceneFiles = sliceEntries(root, 'scenes');
   if (views.isEmpty || sceneFiles.isEmpty) return {};
   final scenes = <String, String>{
-    for (final f in sceneFiles.whereType<File>())
-      if (f.path.endsWith('.fscene'))
-        _stem(f.uri.pathSegments.last, '.fscene').toLowerCase():
-            '${_stem(f.uri.pathSegments.last, '.fscene')}.scene',
+    for (final e in sceneFiles)
+      if (e.file != null && e.rel.endsWith('.fscene'))
+        _stem(e.file!.baseName, '.fscene').toLowerCase():
+            '${_stem(e.file!.baseName, '.fscene')}.scene',
   };
   final files = {
-    for (final f in views.whereType<File>())
-      if (f.path.endsWith('.lua'))
-        _stem(f.uri.pathSegments.last, '.lua').toLowerCase(): f,
+    for (final e in views)
+      if (e.file != null && e.rel.endsWith('.lua'))
+        _stem(e.file!.baseName, '.lua').toLowerCase(): e.file!,
   };
   final quoted = RegExp(r'"([^"\\]+)"');
   final owner = RegExp(r'local kScene = "([^"]+)"');
   final ScriptNames out = {};
   for (final MapEntry(key: stem, value: f) in files.entries) {
-    final text = f.readAsStringSync();
+    final text = f.readAsString();
     final named = <String>{}, scripts = <String>{}, chores = <String>{};
     final dialogs = <String>{};
     for (final m in quoted.allMatches(text)) {

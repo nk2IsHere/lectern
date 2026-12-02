@@ -27,7 +27,7 @@ void main() {
       convertedSlice('adv_rivalTown', season: 's2');
   final oracle = mcsmPath('evidence/s2h2/oracle');
   final skip =
-      !File('$slice/enlighten/adv_rivalTown/manifest.json').existsSync()
+      !(overlayGameFile(slice, 'enlighten/adv_rivalTown/manifest.json') != null)
       ? 'no slice with adv_rivalTown\'s Enlighten data at $slice'
       : !File('$oracle/B/out_f8_0.bin').existsSync()
       ? 'no S2 oracle dumps at $oracle'

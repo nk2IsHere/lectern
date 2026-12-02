@@ -7,10 +7,10 @@ library;
 
 import 'dart:convert';
 import 'dart:ffi' as ffi;
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'src/native.dart' as n;
 
@@ -58,16 +58,17 @@ class EnlightenScene {
   int _frames = 0;
   bool _disposed = false;
 
-  /// Opens a scene's Enlighten directory in a slice
-  /// (`<slice>/enlighten/<scene stem>`) with [threads] workers for the jobs
-  /// (2 or more keep a big scene's update within its 4 ms budget); null if
-  /// it doesn't load.
-  static EnlightenScene? open(String dir, {int threads = 2}) {
+  /// Opens a scene's Enlighten data in a slice from its [manifest]
+  /// (`<slice>/enlighten/<scene stem>/manifest.json`) and the files it
+  /// lists beside it, with [threads] workers for the jobs (2 or more keep a
+  /// big scene's update within its 4 ms budget). Null if it doesn't load.
+  static EnlightenScene? open(GameFile manifest, {int threads = 2}) {
     final List<EnlightenSystemInfo> systems;
+    final files = <String, Uint8List>{};
     try {
-      final m =
-          jsonDecode(File('$dir/manifest.json').readAsStringSync())
-              as Map<String, Object?>;
+      final bytes = manifest.bytes();
+      files['manifest.json'] = bytes;
+      final m = jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
       systems = [
         for (final s in (m['systems'] as List).cast<Map<String, Object?>>())
           EnlightenSystemInfo(
@@ -77,13 +78,27 @@ class EnlightenScene {
             s['clusters'] as int,
           ),
       ];
+      for (final rel in _listed(m)) {
+        final f = manifest.sibling(rel);
+        if (f != null) files[rel] = f.bytes();
+      }
     } on Object {
       return null;
     }
     final p = using((a) {
-      final b = utf8.encode(dir);
-      final c = a<ffi.Uint8>(b.length)..asTypedList(b.length).setAll(0, b);
-      return n.open(c, b.length, threads);
+      final names = utf8.encode(files.keys.map((k) => '$k\x00').join());
+      final c = a<ffi.Uint8>(names.length)
+        ..asTypedList(names.length).setAll(0, names);
+      final data = a<ffi.Pointer<ffi.Uint8>>(files.length);
+      final lengths = a<ffi.Size>(files.length);
+      var i = 0;
+      for (final b in files.values) {
+        final d = a<ffi.Uint8>(b.isEmpty ? 1 : b.length)
+          ..asTypedList(b.length).setAll(0, b);
+        data[i] = d;
+        lengths[i++] = b.length;
+      }
+      return n.openFiles(c, names.length, data, lengths, files.length, threads);
     });
     if (p == ffi.nullptr) return null;
     if (n.systemCount(p) != systems.length) {
@@ -91,6 +106,22 @@ class EnlightenScene {
       return null;
     }
     return EnlightenScene._(p, systems);
+  }
+
+  /// The paths of the files [manifest] lists, as it gives them.
+  static Iterable<String> _listed(Map<String, Object?> manifest) sync* {
+    for (final s in (manifest['systems'] as List).cast<Map>()) {
+      for (final k in const ['core', 'iw', 'caw', 'vis']) {
+        if ((s['files'] as Map?)?[k] case final String f) yield f;
+      }
+    }
+    for (final p in (manifest['probeSets'] as List? ?? const []).cast<Map>()) {
+      if (p['file'] case final String f) yield f;
+    }
+    final basis = manifest['basis'] as Map?;
+    if (basis?['solve'] case final String f) yield f;
+    if (basis?['probe'] case final String f) yield f;
+    if ((manifest['probeMesh'] as Map?)?['file'] case final String f) yield f;
   }
 
   static int _hex64(String h) =>

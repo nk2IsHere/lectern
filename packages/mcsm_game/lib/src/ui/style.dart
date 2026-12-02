@@ -7,7 +7,6 @@
 // behaviour (S1's boot) the values stay in the runtime props and the next
 // style chore replays them.
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:mcsm_chore/mcsm_chore.dart'
     show ChoreAgentInst, ChoreInst, Controller, FloatCurve;
@@ -169,12 +168,9 @@ class StyleSystem {
   Map<String, Object?>? guide(String name) =>
       _guides.putIfAbsent(name.toLowerCase(), () {
         final want = '${name.toLowerCase()}.style.json';
-        for (final f in sliceListing(
-          s.slice.root,
-          'json/style',
-        ).whereType<File>()) {
-          if (f.uri.pathSegments.last.toLowerCase() != want) continue;
-          return (jsonDecode(f.readAsStringSync()) as Map)['root']
+        for (final f in sliceFiles(s.slice.root, 'json/style')) {
+          if (f.baseName.toLowerCase() != want) continue;
+          return (jsonDecode(f.readAsString()) as Map)['root']
               as Map<String, Object?>;
         }
         return null;
