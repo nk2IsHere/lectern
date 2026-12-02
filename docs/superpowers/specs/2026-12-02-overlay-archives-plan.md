@@ -1,6 +1,6 @@
 # Overlays packed into archives: the plan
 
-Status: A1 to A6 done, A7 to A9 next (2026-12-02), for the [design](2026-12-02-overlay-archives-design.md). Each step is landed on its own
+Status: A1 to A7 done, A8 and A9 next (2026-12-02), for the [design](2026-12-02-overlay-archives-design.md). Each step is landed on its own
 through the gate of its repository and leaves the game playable from folders. The steps that change prismarine are
 landed there first. mcsm then moves its pin to them (`dart tools/pin.dart`). An agent works across both repositories
 with `dart tools/pin.dart link <checkout>` until then.
@@ -200,29 +200,97 @@ preload schedule's scenes.
 
 ## A7, the player's measurements
 
-A first warm check on the Mac (load 5–19), Ep201's route replayed to 200 s with its own overlay packed over `s2` as a
-folder, two runs each: the recap's first hold 2,728–3,156 ms on the folder and 2,739–2,908 packed, the treasure room's
-830–872 and 884–929, the later two 4,428–4,586 and 4,261–4,632, then 2,664–2,754 and 2,644–2,680. The holds are within
-their spread. Cold reads and the spinning disk are not measured yet.
+Done, with two fixes of the cook. The packed form's warm holds fail this step's check.
 
-As the design's step 6. On the workstation: Ep201 from a new game with the page cache of the copies dropped, folder
-against packed: the first switch's hold and the bytes read. On the Mac: the same start and the footprint over the
-Ep205 route. The streaming design's holds stay within their spread. The results go to the design's "Cold reads" and
-to [perf](../../areas/perf.md).
+- S2 into archives: Ep201 was sliced whole on the workstation from main 18c731fb in both forms side by side
+  (`mcsm slice <s2> --episode=Minecraft201 --views --into=archive|folder`, then `mcsm cook` with `--agents --symbols
+  --branches --schedule` and with `--programs`), each into its own data folder. Slicing took 17 and 16 minutes, the
+  records under a minute and the programs about 5 minutes each. The archive form is 3.26 GB of data and 0.44 GB of
+  cooked data, the folder form 11 GB in 99,292 files. Read with Python's `zipfile`, the archive's entries differed
+  from the folder's files in three cooked files and two texture arrays, from two faults of the cook:
+  - The schedule took a clip that several skeletons hold from the first skeleton of the listing, which follows the
+    archive's order or the file system's. It takes the first skeleton by path now; 717 of the archive's 17,965
+    scheduled files moved.
+  - The texture arrays' cook read a texture from the slice's own folder when the lookup found it there under another
+    spelling. On Linux a folder slice's cook left `ui_episodeSelectBig_Episode1` out of the runtime set and the
+    episode select's arrays, which a packed slice and the Mac's live cook hold. It reads such a texture through a
+    link under the material's spelling now.
+  With both fixes and the schedule and those arrays cooked again, `mcsm game unpack` of the archive form wrote
+  99,292 files equal to the folder form's, with the archive's times.
+- The slice's cooked archive is in the order of first need. Its data archive keeps the slicer's order: the cook
+  writes it again only for S1's programs. `mcsm game take` of the slice into a game folder over the workstation's
+  live `s2` took 6 minutes and wrote both archives of the episode in the order of first need (34,765 and 10,674
+  entries, every one in place). The shader bundles and their logs (2,662 files under `shaders/` and 394 under
+  `cooked/shaders/`, Vulkan programs and Metal sources without Metal libraries off a Mac) equal the folder form's. The Linux player
+  replayed Ep201's route to 100 s on the taken overlay without a shader failure. The recap held 2.99 s and the
+  treasure room 0.90 s.
+- The measurements are in [perf](../../areas/perf.md) ("Overlays packed into archives"). Cold on the workstation's
+  spinning disk the packed form holds the recap 9.8 s against 16.7 s and the treasure room 2.1–2.5 s against 4.1 s,
+  and reads 1.0 GB against 1.9–2.0 GB. Warm it holds the recap longer on both machines, 6.7 s against 2.9 s on the
+  workstation and 5.5–6.4 s against 2.9–3.5 s on the Mac. It stalled the cut at 79.9 s for 2.4–4.5 s in four runs
+  of five. The streaming design's holds do not stay within their spread warm. The wait behind it is not traced.
+- Ep205's whole route on the Mac, one run each: the footprint's median 4.82 GB from the folder against 4.90 GB
+  packed and its peak 10.42 against 7.49 GB, 13.9 GB read from the disk against 5.7 GB, the ten scene switches
+  27.9 s in all against 72.0 s.
+
+Not checked: Ep201 sliced on a Mac into an archive (its Metal libraries), S1 sliced into an archive beyond the
+treehouse, a cold start on the Mac, the packed form on Windows, the whole route of Ep201 and other episodes.
 
 ## A8, the live folders packed
 
-The coordinator packs the live folders on the Mac and on the workstation, after a `df` (the packed folder is about
-23.5 GB beside the 65 GB folder while it is written; each overlay is packed and checked before the next):
+The coordinator packs the live folders once the packed form's warm holds are within the folder form's spread again
+(A7 and perf's open items). The steps are the same on the Mac and on the workstation.
 
-```sh
-mcsm game pack s1 s2 ep101 ep102 ep103 ep104 ep105 ep106 ep107 ep108 adv_forestTreehouse \
-  ep201 ep202 ep203 ep204 ep205 adv_orderHallTreasureRoom201 --check
-```
+1. No player, gate or agent reads the live folder meanwhile: a pack renames each archive into place and deletes the
+   overlay's loose files after its check.
+2. Disk: the 17 overlays' archives take about 23.5 GB (measured: `s2` 9.59 GB, `ep201` 1.17 GB, `ep205` 1.53 GB).
+   Have 25 GB free first (`df -h`). On the Mac a backup snapshot can keep the deleted files for a while. On the
+   workstation the live files have two to four hard links each. The other links are in folders outside the game
+   folder: the pack's deletions free nothing there until those copies go.
+3. The cook's commits of A7 change `tools/mcsm/lib/src/cook`. `mcsm game update --check` then reads every episode
+   as stale. Cook the S2 schedules again (seconds each) and mark the episodes current without a remake:
 
-Pack deletes an overlay's folded loose files after its check. The gate and D1 then run on the packed form, with D1
-byte-identical to its reference. `state.md`'s "Live data" and pipeline.md's "The game folder" say that the folders
-are packed.
+   ```sh
+   M="dart run tools/mcsm/bin/mcsm.dart"
+   for e in ep201 ep202 ep203 ep204 ep205 adv_orderHallTreasureRoom201; do
+     $M cook "$MCSM_DATA/converted/game/$e" --schedule
+   done
+   $M game update --check
+   $M game mark ep101 ep102 ep103 ep104 ep105 ep106 ep107 ep108 adv_forestTreehouse \
+     ep201 ep202 ep203 ep204 ep205 adv_orderHallTreasureRoom201 --at=<landed commit> \
+     --step="current without a remake: the cook's fixes change only the schedules' choice among skeletons' copies of a clip and Linux folder cooks"
+   $M game update --check
+   ```
+
+4. Pack every overlay, the episodes first, with the check that reads every entry back:
+
+   ```sh
+   $M game pack ep101 ep102 ep103 ep104 ep105 ep106 ep107 ep108 adv_forestTreehouse \
+     ep201 ep202 ep203 ep204 ep205 adv_orderHallTreasureRoom201 s1 s2 --check
+   ```
+
+   Expect about 30 s an S2 episode and 160 s for `s2` on the Mac, 90 s an S2 episode and 14 minutes for `s2` on the
+   workstation; `s1` (196,004 entries) is not measured. The workstation's host has no Rust toolchain for the
+   archive library's build hook. Its `/tmp` is on the owner's SSD. A copy of the build container's toolchain
+   (0.6 GB) and these settings run the tool there, from a checkout of the landed tree:
+
+   ```sh
+   R=/mnt/storagelinux/mcsm/agents/<name>
+   mkdir -p $R/rust $R/home $R/tmp
+   docker run --rm -v $R/rust:/out mcsm-linux-player cp -a /opt/cargo /opt/rustup /out/
+   ln -s $R/rust/cargo $R/home/.cargo && ln -s $R/rust/rustup $R/home/.rustup
+   export HOME=$R/home TMPDIR=$R/tmp PATH=$R/rust/cargo/bin:/mnt/storagelinux/mcsm/engine/sdk/bin:$PATH
+   export PUB_CACHE=/mnt/storagelinux/mcsm/engine/pub-cache
+   ```
+
+   The game folder there is `/mnt/storagelinux/mcsm/shared/game`. `pack`, `mark` and `check` take it as `--out`
+   and the cook each overlay's path in it. `update --check` reads `$MCSM_DATA/converted/game`: give it a data folder
+   of its own whose `converted/game` links to the live folder.
+5. Check: each overlay holds `metadata.yml` and its archives alone (`find <overlay> -type f -not -name '*.zip'
+   -not -name metadata.yml` prints nothing), `mcsm game check`, `mcsm game update --check` current, the gate with D1
+   byte-identical to its reference, the fingerprints of Ep201's route to 200 s equal to the folder form's and a
+   warm Ep201 replay to 200 s whose holds are within the folder form's spread (perf).
+6. `state.md`'s "Live data" and pipeline.md's "The game folder" say that the folders are packed.
 
 ## A9, the corpus
 
