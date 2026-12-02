@@ -1,12 +1,12 @@
 ---
 name: goals
-description: Open goals for mcsm with where each stands — archives and schedules in flight; tests without private data, female overlays, the Windows check, 60 fps, one set of shaders, audio pools, one engine, runtime mods and mods not compiled in, the docs' re-prune, the choice flowchart, the mods for smooth transitions and a Vibrant Visuals look, the editor
+description: Open goals for mcsm in the owner's order — archives and schedules in flight; then production grade (tests without private data, Windows, female overlays, docs and README, a setup GUI and self-contained releases with an updater); then the engine (one set of shaders, one engine, S1's glow check); then performance (60 fps, audio pools); then mods (runtime mods, mods not compiled in, the choice flowchart, smooth transitions, Vibrant Visuals); the editor far off
 type: project
 ---
 
 # Goals
 
-Open goals with where each stands. The owner sets their order; what is in flight right now is in [state.md](state.md).
+Open goals with where each stands, in the owner's order (2026-12-02): finish what is in flight, then make the player production grade so others can test and ship it, then the engine, then performance, then mods (the choice flowchart among them). What is in flight right now is in [state.md](state.md).
 Done goals leave this page: their results live in the area docs and their choices in [decisions.md](decisions.md).
 
 ## In flight
@@ -20,7 +20,7 @@ Done goals leave this page: their results live in the area docs and their choice
 
 - S1's preload schedules, empty today because S1's data has no preload packages, derived from the flows, scenes and dialogs and checked against recorded runs; the same derivation fills what S2's packages miss (owner, 2026-12-02). Feeds streaming's read-ahead and the archives' order.
 
-## Before others can test and ship it
+## Production grade: before others can test and ship it
 
 ### Tests without private data
 
@@ -35,17 +35,16 @@ Done goals leave this page: their results live in the area docs and their choice
 
 - A female overlay (`ep<n>_female`) sliced for every episode, so every Jesse the menu offers plays (proven on Ep101 and Ep201; about 1.5–2.4 GB an episode).
 
-## Performance
+### Docs and README that show the game
 
-### 60 fps
+- The documentation cleaned up and pruned (the hard limit may drop to 800 lines then) and a README that shows off both seasons and the menus: what mcsm is, screenshots of S1 and S2 in play and of the main menu, how to get a game from one's own installs (owner, 2026-12-02).
 
-- Every scene of every episode holds frame time ≤ 16.7 ms at p99 and max on the reference Mac (M2 Pro), measured per scene on a quiet machine; memory bounded through a whole episode with no growth per scene change, well below swapping; the same on the workstation's RTX at 4K.
-- Performance work reads what the AOT compiler produces for hot paths and reports bytes allocated per frame and GC time; structural fixes, frames byte-identical.
-- Status: not reached. The Mac's switch holds are about 1–1.5 s (mostly the open's own sim ticks), its footprint 4.8–5 GB median; at 4K on the RTX the menu holds 59 frames a second and Ep201's 3D pictures about 54 a second, with the UI isolate, the workers and the GPU next ([perf](../areas/perf.md)). A fresh per-scene measurement on a quiet machine comes first.
+### The player made production grade
 
-### Audio pools
-
-- A slice's sounds cooked into pools, so a scene's audio loads in a few large reads.
+- A proper name, title and description for the player.
+- A setup app with a GUI for the first run: point it at one's Season One and Season Two installs, it slices and cooks them into the game folder with progress, checks and plain errors, so the first setup is easy (the `mcsm game` tools behind it).
+- Self-contained releases of the player for macOS, Windows and Linux that one points at the installs and gets a game from, with an updater (the player and its engine, and the game folder remade or marked when a new version needs it).
+- When this is done, mcsm counts as production grade; the engine work comes next (owner, 2026-12-02).
 
 ## The engine
 
@@ -64,13 +63,23 @@ Done goals leave this page: their results live in the area docs and their choice
 
 - `LookPasses` looks for S1's programs in a path that does not exist, so S1's glow-max check has always been off; fixing it may change S1's glow frames, so it is checked against the exe first.
 
-## The UI
+## Performance
 
-### A choice flowchart per episode
+### 60 fps
 
-- In the style of Detroit: Become Human's (owner, 2026-11-20): the choices taken, the branches they open and the scene and cutscene variants each leads to, drawn from the branch tables each episode's bring-up records. The rest of the Flutter UI is done (menus, in-play screens, pads, developer options; [player](../areas/player.md)).
+- Every scene of every episode holds frame time ≤ 16.7 ms at p99 and max on the reference Mac (M2 Pro), measured per scene on a quiet machine; memory bounded through a whole episode with no growth per scene change, well below swapping; the same on the workstation's RTX at 4K.
+- Performance work reads what the AOT compiler produces for hot paths and reports bytes allocated per frame and GC time; structural fixes, frames byte-identical.
+- Status: not reached. The Mac's switch holds are about 1–1.5 s (mostly the open's own sim ticks), its footprint 4.8–5 GB median; at 4K on the RTX the menu holds 59 frames a second and Ep201's 3D pictures about 54 a second, with the UI isolate, the workers and the GPU next ([perf](../areas/perf.md)). A fresh per-scene measurement on a quiet machine comes first.
+
+### Audio pools
+
+- A slice's sounds cooked into pools, so a scene's audio loads in a few large reads.
 
 ## Mods
+
+### A choice flowchart per episode (a mod)
+
+- In the style of Detroit: Become Human's (owner, 2026-11-20; a mod, owner 2026-12-02): the choices taken, the branches they open and the scene and cutscene variants each leads to, drawn from the branch tables each episode's bring-up records. The rest of the Flutter UI is done (menus, in-play screens, pads, developer options; [player](../areas/player.md)).
 
 ### Mods with screens and logic
 
@@ -87,12 +96,6 @@ Done goals leave this page: their results live in the area docs and their choice
 ### A Vibrant Visuals look (a mod)
 
 - An opt-in look modelled on Minecraft's [Vibrant Visuals](https://minecraft.wiki/w/Vibrant_Visuals) (owner, 2026-11-04): physically based materials, sun and moon light with shadows, volumetric fog and light shafts, water reflections, emissive blocks as lights, bloom and grading; another effect set over the same glTF scenes, the faithful look the default.
-
-## Housekeeping
-
-### Re-prune the docs
-
-- Prune the docs again before the mod and editor work; the hard limit may drop to 800 lines then.
 
 ## Far future
 
