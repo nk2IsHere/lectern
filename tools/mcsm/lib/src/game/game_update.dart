@@ -29,7 +29,7 @@ typedef Slicer = Future<int> Function(List<String> args);
 /// The cooked records an episode's own files make, by name in `cooked/`.
 const cookedNames = ['agents', 'symbols', 'branches', 'schedule'];
 
-/// [s] sliced whole from [installs] into [staging], its records cooked,
+/// [s] sliced whole from its season's install in [installs] into [staging], its records cooked,
 /// then its scenes and programs, packed with [intoArchive] or a folder;
 /// the slice's folder, or null when a step failed. The records go first: a scene's cook lists `cooked/agents.json`
 /// among its inputs, so a scene cooked before the records is stale at the
@@ -37,7 +37,7 @@ const cookedNames = ['agents', 'symbols', 'branches', 'schedule'];
 /// schedule goes last, as it reads the scenes' cooked inputs.
 Future<String?> makeSlice(
   GameSlice s, {
-  required String installs,
+  required Map<String, String> installs,
   required String staging,
   required Slicer runSlicer,
   required void Function(String) progress,
@@ -48,7 +48,7 @@ Future<String?> makeSlice(
   progress('${s.name} slicing');
   if (await runSlicer([
         'slice',
-        '$installs/${s.season}',
+        installs[s.season]!,
         ...s.args,
         '--out=$staging',
         '--into=${intoArchive ? 'archive' : 'folder'}',
@@ -180,7 +180,7 @@ void cookRecords(String episode, Iterable<String> which) {
 Future<bool> remakeEpisode(
   GameSlice s, {
   required String game,
-  required String installs,
+  required Map<String, String> installs,
   required String commit,
   required bool acceptChanges,
   required Slicer runSlicer,
@@ -240,7 +240,7 @@ Future<bool> remakeEpisode(
   return true;
 }
 
-/// [season]'s folder of [game] made whole from [installs]: each of
+/// [season]'s folder of [game] made whole from its install in [installs]: each of
 /// [slices] sliced and cooked into staging as a folder, then the folder
 /// built from them ([buildGameFolder]) and with [intoArchive] each of its
 /// overlays packed in the order of first need. Returns whether it was made.
@@ -248,7 +248,7 @@ Future<bool> buildSeason(
   String season,
   List<GameSlice> slices, {
   required String game,
-  required String installs,
+  required Map<String, String> installs,
   required String commit,
   required Slicer runSlicer,
   required StringSink out,

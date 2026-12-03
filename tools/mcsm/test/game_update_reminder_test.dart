@@ -45,7 +45,12 @@ void main() {
     game = '${tmp.path}/game';
     installs = '${tmp.path}/installs';
     Directory(repo).createSync();
-    Directory('$installs/s1').createSync(recursive: true);
+    // An install that holds S1: its exe beside an archive of its name.
+    Directory('$installs/s1/Archives').createSync(recursive: true);
+    File('$installs/s1/GameApp.exe').writeAsBytesSync(const [0x4D, 0x5A]);
+    File(
+      '$installs/s1/Archives/MCSM_pc_Boot_data.ttarch2',
+    ).writeAsBytesSync([0]);
     await git(['init', '-q']);
     commits.clear();
     await commit('tools/mcsm/lib/src/slice/a.dart', '1');

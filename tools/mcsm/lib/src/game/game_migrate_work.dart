@@ -65,7 +65,10 @@ final class ToolWork implements MigrationWork {
     this.commit,
   });
 
-  final String game, installs, staging;
+  final String game, staging;
+
+  /// Each season's install by its season (`s1`, `s2`).
+  final Map<String, String> installs;
   final List<GameSlice> slices;
   final Slicer runSlicer;
   final StringSink out;
@@ -115,7 +118,7 @@ final class ToolWork implements MigrationWork {
       progress('$name slicing $part');
       if (await runSlicer([
             'slice',
-            '$installs/${s.season}',
+            installs[s.season]!,
             ...s.args,
             '--only=$part',
             '--out=$made',

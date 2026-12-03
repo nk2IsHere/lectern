@@ -11,7 +11,8 @@ import '../game/game_migrations.dart';
 import '../game/game_mods.dart';
 import '../game/game_remake.dart';
 import '../game/game_update.dart';
-import 'game_command.dart' show gameSlices;
+import '../game/install_lookup.dart';
+import 'game_command.dart' show gameSlices, seasonInstalls;
 
 /// `update [--check] [--season=…] [--slice=…]`: the game folder brought up
 /// to date from the installs, the player's `game` step (its
@@ -48,11 +49,13 @@ class GameUpdateCommand extends Command<int> {
       )
       ..addOption('out', help: 'The game folder (default: converted/game).')
       ..addOption('repo', help: 'The mcsm checkout (default: found from here).')
+      ..addOption('s1', help: "Season One's install folder.")
+      ..addOption('s2', help: "Season Two's install folder.")
       ..addOption(
         'installs',
         help:
-            'The folder with the s1/ and s2/ installs (default: '
-            r'$MCSM_INSTALLS, else the repo).',
+            r'A folder with the installs as s1/ and s2/, in place of '
+            r'$MCSM_INSTALLS.',
       );
   }
   final StringSink out;
@@ -69,10 +72,13 @@ class GameUpdateCommand extends Command<int> {
         (argResults!['repo'] as String?) ??
         mcsmRepo() ??
         (throw UsageException('not in the mcsm repository', usage));
-    final installs =
-        (argResults!['installs'] as String?) ??
-        Platform.environment['MCSM_INSTALLS'] ??
-        repo;
+    final Map<String, String> installs;
+    try {
+      installs = await seasonInstalls(argResults!, repo, out);
+    } on InstallError catch (e) {
+      out.writeln('game: $e');
+      return 1;
+    }
     final only = argResults!['slice'] as String?;
     final into = argResults!['into'] as String?;
     final game = (argResults!['out'] as String?) ?? gameDir();
@@ -80,7 +86,7 @@ class GameUpdateCommand extends Command<int> {
       for (final season in ['s1', 's2'])
         if ((argResults!['season'] == null ||
                 argResults!['season'] == season) &&
-            Directory('$installs/$season').existsSync())
+            installs.containsKey(season))
           season,
     ];
     final female = argResults!['female'] as bool

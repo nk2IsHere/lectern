@@ -24,7 +24,7 @@ assets:
     inputs: [tool/build_mcsm.dart, tool/workspace.dart, ../../tools/mcsm/bin, ../../tools/mcsm/lib, ../../packages/fmod_bank/lib,
       ../../packages/mcsm_chore/lib, ../../packages/mcsm_convert/lib, ../../packages/mcsm_flow/lib,
       ../../packages/mcsm_look/lib, ../../packages/mcsm_math/lib, ../../packages/mcsm_particles/lib,
-      ../../packages/mcsm_paths/lib, ../../packages/telltale/lib, ../../pubspec.lock]
+      ../../packages/mcsm_paths/lib, ../../packages/mcsm_setup/lib, ../../packages/telltale/lib, ../../pubspec.lock]
   # The game folder (converted/game/ of the data folder) brought up to date
   # from the installs (s1/, s2/ beside the repo): a season without a folder
   # made whole, an episode whose slicer changed made again, cooked records

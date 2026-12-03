@@ -69,7 +69,10 @@ void main() {
 
   ToolWork work(String game, List<List<String>> calls, String form) => ToolWork(
     game: game,
-    installs: '${tmp.path}/installs',
+    installs: {
+      's1': '${tmp.path}/installs/s1',
+      's2': '${tmp.path}/installs/s2',
+    },
     slices: const [],
     runSlicer: slicer(calls),
     out: StringBuffer(),
@@ -191,7 +194,10 @@ void main() {
     expect(plans.single.$2.parts, ['textures']);
     final w = ToolWork(
       game: game,
-      installs: '${tmp.path}/installs',
+      installs: {
+        's1': '${tmp.path}/installs/s1',
+        's2': '${tmp.path}/installs/s2',
+      },
       slices: const [
         (season: 's1', name: 'ep1', args: ['--episode=Mep1', '--views']),
       ],

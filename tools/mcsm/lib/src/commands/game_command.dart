@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
@@ -9,6 +10,7 @@ import '../game/game_metadata.dart';
 import '../game/game_migrate_work.dart' show femaleSlices;
 import '../game/game_remake.dart';
 import '../game/game_update.dart';
+import '../game/install_lookup.dart';
 import 'game_migrations_command.dart';
 import 'game_mods_command.dart';
 import 'game_pack_command.dart';
@@ -213,9 +215,13 @@ class _Remake extends Command<int> {
             'files. By default it keeps its form.',
       )
       ..addOption('repo', help: 'The mcsm checkout (default: found from here).')
+      ..addOption('s1', help: "Season One's install folder.")
+      ..addOption('s2', help: "Season Two's install folder.")
       ..addOption(
         'installs',
-        help: 'The folder with the s1/ and s2/ installs (default: the repo).',
+        help:
+            r'A folder with the installs as s1/ and s2/, in place of '
+            r'$MCSM_INSTALLS.',
       );
   }
   final StringSink out;
@@ -235,7 +241,13 @@ class _Remake extends Command<int> {
         (argResults!['repo'] as String?) ??
         mcsmRepo() ??
         (throw UsageException('not in the mcsm repository', usage));
-    final installs = (argResults!['installs'] as String?) ?? repo;
+    final Map<String, String> installs;
+    try {
+      installs = await seasonInstalls(argResults!, repo, out);
+    } on InstallError catch (e) {
+      out.writeln('game: $e');
+      return 1;
+    }
     final season = argResults!['season'] as String?;
     final only = argResults!['slice'] as String?;
     final todo = <GameSlice>[];
@@ -243,7 +255,7 @@ class _Remake extends Command<int> {
     for (final s in [...gameSlices, ...female]) {
       if (season != null && s.season != season) continue;
       if (only != null && s.name != only) continue;
-      if (!Directory('$installs/${s.season}').existsSync()) continue;
+      if (!installs.containsKey(s.season)) continue;
       // A missing female overlay is made by `mcsm game update`.
       if (s.name.endsWith('_female') &&
           !Directory('${gameDir()}/${s.name}').existsSync()) {
@@ -471,3 +483,29 @@ List<String> _folders(Object? only) => [
   for (final f in only as List<String>)
     f.endsWith('/') ? f.substring(0, f.length - 1) : f,
 ];
+
+/// Each season's install for a `game` command by [findSeasonInstalls], its
+/// options `--s1`, `--s2` and `--installs` first and the setup's
+/// `settings.json` of the data folder, with a line in [out] of the place
+/// each came from.
+Future<Map<String, String>> seasonInstalls(
+  ArgResults args,
+  String repo,
+  StringSink out,
+) async {
+  final env = {
+    ...Platform.environment,
+    if (args['installs'] case final String i) 'MCSM_INSTALLS': i,
+  };
+  final found = await findSeasonInstalls(
+    const ['s1', 's2'],
+    flags: {'s1': args['s1'] as String?, 's2': args['s2'] as String?},
+    env: env,
+    settings: mcsmPath('settings.json'),
+    repo: repo,
+  );
+  for (final MapEntry(:key, :value) in found.entries) {
+    out.writeln('$key: the install in ${value.dir} (from ${value.by})');
+  }
+  return {for (final MapEntry(:key, :value) in found.entries) key: value.dir};
+}

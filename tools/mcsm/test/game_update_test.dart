@@ -77,7 +77,10 @@ void main() {
       final calls = <List<String>>[];
       final made = await makeSlice(
         (season: 's1', name: 'ep1', args: const ['--episode=1']),
-        installs: '${tmp.path}/installs',
+        installs: {
+          's1': '${tmp.path}/installs/s1',
+          's2': '${tmp.path}/installs/s2',
+        },
         staging: '${tmp.path}/staging',
         runSlicer: (args) async {
           calls.add(args);

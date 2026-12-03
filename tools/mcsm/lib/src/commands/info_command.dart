@@ -1,11 +1,19 @@
 import 'package:args/command_runner.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:telltale/telltale.dart';
 
-/// Shared helper: the positional install-dir argument.
+import '../game/install_lookup.dart';
+
+/// Shared helper: the positional install-dir argument. `s1` and `s2` stand
+/// for the season's install as `mcsm game update` finds it ([installOf]).
 String installArg(Command<int> c) {
   final rest = c.argResults!.rest;
   if (rest.isEmpty) throw UsageException('missing <install-dir>', c.usage);
-  return rest.first;
+  return installOf(
+    rest.first,
+    settings: mcsmPath('settings.json'),
+    repo: mcsmRepo(),
+  );
 }
 
 /// Shared helper: the season the global `--season` option names, or null to

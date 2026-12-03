@@ -21,6 +21,8 @@ dependencies:
       ref: 7b57437b0fc143dd77fc0911cc0e7b3770087419
   mcsm_paths:
     path: ../../packages/mcsm_paths
+  mcsm_setup:
+    path: ../../packages/mcsm_setup
   fmod_bank:
     path: ../../packages/fmod_bank
   args: ^2.7.0
