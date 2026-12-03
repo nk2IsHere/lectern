@@ -74,7 +74,7 @@ The slice is unchanged in kind (per-mesh glTF, per-texture KTX2/PNG, materials i
 
 1. **R0 Core.** GPU scene (instances, change feed, material rows, light-set rows), the cook step (geometry pools, texture arrays, material records) for S2, one-dispatch skinning, the culling compute and indirect submission, the frame graph runner. S2's G-buffer and cascade passes on it behind `--renderer=new`, compared with the old path's targets.
 2. **R1 S2 whole.** Main passes, local and cinematic shadows, HBAO, post, particles, UI and text passes on the new path; old | new captures over the playtest moments; then the old S2 builder, codec, build isolate and runner are deleted.
-3. **R2 S1** (designed in detail in [the renderer merge](2026-11-12-renderer-merge-design.md)). S1's effects as an effect set (from the `.fmat` sources), S1's slices cooked into pools and arrays, S1's pass list in the graph; D1 and capture sets compared (on Metal and on Vulkan); then S1's old path and its GLES fallback are removed; flutter_scene stays for what isn't 3D game drawing until that moves too.
+3. **R2 S1** (designed in detail in the renderer merge, then [one builder](2026-11-24-one-builder.md)). S1's effects as an effect set (from the `.fmat` sources), S1's slices cooked into pools and arrays, S1's pass list in the graph; D1 and capture sets compared (on Metal and on Vulkan); then S1's old path and its GLES fallback are removed; flutter_scene stays for what isn't 3D game drawing until that moves too.
 4. **R3 Speed.** Measure, then the passes freed from the exe's shape (HBAO layered, depth reduction, copies), alpha sorting on the GPU if needed.
 
 Each phase lands through the gate on its own, with the old path still selectable until its phase removes it.

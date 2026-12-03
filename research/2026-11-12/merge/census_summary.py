@@ -3,8 +3,7 @@ for the heaviest frame its draws by (pass, phase), with distinct pipelines,
 materials, geometries, agents, textures, skinned and instanced draws.
 
 The census is the player's MCSM_DRAW_CENSUS=<file>,<every n frames> in real
-time (captures render off the display frames it arms on); the renderer
-merge's M0 inventory (docs/superpowers/specs/2026-11-12-renderer-merge-design.md).
+time (captures render off the display frames it arms on).
 """
 import collections
 import json

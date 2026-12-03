@@ -3,7 +3,7 @@
 # (the prismarine command at the pin, `prismarine build <os> --stock`)
 # on Flutter's stock engine, then the player's unit tests (the ones that need
 # a slice skip: no game data is in git) and the portable maths' checksums.
-# docs/superpowers/specs/2026-10-17-players-linux-windows-design.md R8.
+# The platforms are described in docs/areas/engine.md.
 name: player
 
 on:

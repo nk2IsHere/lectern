@@ -1,11 +1,11 @@
 # S2 exe harness (S2b): read and control the real Minecraft2.exe by script
 
-Status: built 2026-11-02 under the approved [S2 roadmap](2026-11-02-s2-roadmap-proposal.md); rulings made without check-ins. Results at the end.
+Status: built 2026-11-02 under the approved [S2 roadmap](../../memory/decisions.md); rulings made without check-ins. Results at the end.
 How to use it: docs/areas/oracle.md and `tools/oracle/harness/README.md` ("S2").
 
 ## Why
 
-S2c (playback), S2d (the look), S2e (audio) and S2h (Enlighten) all need the shipped S2 game as a scriptable reference, as S1's harness ([2026-10-23 design](2026-10-23-exe-harness-design.md)) is for S1. The S2 survey got Minecraft2.exe running under Wine 11 + DXVK 3.1.1 on the Linux workstation; it is a 64-bit D3D11 build, so S1's 32-bit d3d9 proxy can't load into it.
+S2c (playback), S2d (the look), S2e (audio) and S2h (Enlighten) all need the shipped S2 game as a scriptable reference, as S1's harness ([oracle](../../areas/oracle.md)) is for S1. The S2 survey got Minecraft2.exe running under Wine 11 + DXVK 3.1.1 on the Linux workstation; it is a 64-bit D3D11 build, so S1's 32-bit d3d9 proxy can't load into it.
 
 ## Goal
 

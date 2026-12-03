@@ -12,8 +12,8 @@ The work changes how files are stored and read, not what they hold. Every file r
 unpacked. Routes, fingerprints, plans and D1 stay byte-identical between the two forms.
 
 The streaming design ([spec](2026-12-01-streaming-design.md) "File access") already reads through one reader that
-gives bytes or a byte range of a game path. This design is that reader's archive side. The plan is in
-[the archives plan](2026-12-02-overlay-archives-plan.md).
+gives bytes or a byte range of a game path. This design is that reader's archive side. The steps of
+its plan are done; the results are in [perf](../../areas/perf.md) and [pipeline](../../areas/pipeline.md).
 
 ## Decisions
 

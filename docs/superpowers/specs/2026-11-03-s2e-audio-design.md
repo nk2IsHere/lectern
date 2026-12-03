@@ -1,6 +1,6 @@
 # S2e: S2's audio on FMOD 1.09's terms
 
-Status: approved roadmap row S2e ([roadmap](2026-11-02-s2-roadmap-proposal.md)): "The treasure room's mix matches the 1.09 oracle".
+Status: approved roadmap row S2e ([roadmap](../../memory/decisions.md)): "The treasure room's mix matches the 1.09 oracle".
 No product question is open: fidelity decides every ruling below, and the one choice of output (a stereo device) is S1's.
 Done when every DSP, instrument and strip format S2's 14 banks use plays in both mixers as FMOD 1.09.04 plays it, checked per DSP against a 64-bit 1.09 render oracle, and every event of the treasure room's stretch renders through our engine as through the oracle; S1's mix stays bit for bit as it was.
 

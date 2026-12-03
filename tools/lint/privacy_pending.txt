@@ -1,5 +1,4 @@
-# Paths that still hold private material and that a later phase of the
-# restructure (docs/superpowers/specs/2026-11-02-restructure-design.md, phase
-# 2c) removes from the tree or rewrites. privacy_check.dart reports hits here
-# as pending without failing (unless --strict). Remove a line once its phase
+# Paths that still hold private material and that a later change removes
+# from the tree or rewrites. privacy_check.dart reports hits here
+# as pending without failing (unless --strict). Remove a line once that change
 # has landed; the list should end empty.

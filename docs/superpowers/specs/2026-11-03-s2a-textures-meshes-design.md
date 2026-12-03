@@ -1,7 +1,7 @@
 # S2a (first half): S2 textures and meshes
 
 Status: implemented on its branch (see docs/areas/s2.md).
-Part of the approved [S2 roadmap](2026-11-02-s2-roadmap-proposal.md) row S2a; it raises no product question.
+Part of the approved [S2 roadmap](../../memory/decisions.md) row S2a; it raises no product question.
 Format facts: [textures](../../formats/telltale/visual/textures.md) and [meshes](../../formats/telltale/visual/meshes.md), sections "S2".
 Probes: [`research/2026-11-03/s2a1/`](../../../research/2026-11-03/s2a1/).
 

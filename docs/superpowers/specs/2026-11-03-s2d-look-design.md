@@ -1,7 +1,7 @@
 # S2d: S2's look from Minecraft2.exe's own shaders
 
 Status: design done; L1–L6 built for the treasure room (see "L2–L6": state and next steps); [s2](../../areas/s2.md) carries the area's state.
-The approved [S2 roadmap](2026-11-02-s2-roadmap-proposal.md) decided the bar (row S2d, Q6: an exact trace of S2's SM5 shaders and post, AA stays standard SMAA); this spec turns it into a route and lists the product questions it raises at the end, each with a default so work can go on.
+The approved [S2 roadmap](../../memory/decisions.md) decided the bar (row S2d, Q6: an exact trace of S2's SM5 shaders and post, AA stays standard SMAA); this spec turns it into a route and lists the product questions it raises at the end, each with a default so work can go on.
 Traced facts: [s2/shaders](../../formats/s2/shaders.md), [s2/lighting](../../formats/s2/lighting.md), [s2/frame](../../formats/s2/frame.md), [s2/materials](../../formats/s2/materials.md), [textures](../../formats/telltale/visual/textures.md).
 Tools: [`research/2026-11-03/s2d1/`](../../../research/2026-11-03/s2d1/).
 

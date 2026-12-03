@@ -1,7 +1,7 @@
 # S2c: the Lua exe profile for Minecraft2.exe
 
 Status: implemented on its branch; the facts are in [s2/lua.md](../../formats/s2/lua.md).
-Part of the S2 roadmap's S2c row ([roadmap](2026-11-02-s2-roadmap-proposal.md)), which named the risk that "Lua number and text behaviour may differ from S1's x87/CRT build".
+Part of the S2 roadmap's S2c row ([roadmap](../../memory/decisions.md)), which named the risk that "Lua number and text behaviour may differ from S1's x87/CRT build".
 
 ## Goal
 

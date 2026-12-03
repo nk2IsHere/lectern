@@ -1,7 +1,7 @@
 # S2c: the treasure room's playback
 
 Status: implemented in three rounds: to the first choice with every kind of the event log on the exe's frames, then S2's sound frame and snapshots ("The rest"), then every branch to the scene's end ("Every branch to the scene's end"); facts in [s2/bindings](../../formats/s2/bindings.md), [s2/chores](../../formats/s2/chores.md) and [s2/lua](../../formats/s2/lua.md), behaviour in [s2](../../areas/s2.md).
-Part of the roadmap's S2c row ([roadmap](2026-11-02-s2-roadmap-proposal.md)), after the Lua profile ([design](2026-11-03-s2c-lua-profile-design.md)).
+Part of the roadmap's S2c row ([roadmap](../../memory/decisions.md)), after the Lua profile ([design](2026-11-03-s2c-lua-profile-design.md)).
 
 ## Goal
 

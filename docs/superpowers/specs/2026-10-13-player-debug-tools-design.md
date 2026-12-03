@@ -16,7 +16,7 @@ Rulings:
 - **Fast-forward runs the game tick only** (no render, audio, particles or look) to a target, then normal play resumes.
 - **F1 and F12 are consumed by the player.** S1's `UI.imap` binds F1/F2 to developer debug toggles, which the panel replaces; F2 still reaches the game.
 
-Alternatives considered: save states (rejected for now: fragile, and not how the exe saves; see the save/load record); an external debug window (rejected: one window is simpler to drive unattended).
+Alternatives considered: save states (rejected for now: fragile, and not how the exe saves; see docs/areas/runtime.md); an external debug window (rejected: one window is simpler to drive unattended).
 
 ## Current design
 
@@ -33,7 +33,7 @@ Alternatives considered: save states (rejected for now: fragile, and not how the
 - **Dump** (F12, `dump.dart`): `runs/<stamp>/dumps/<n>/` with a screenshot, `state.json` (time, scenes, chores, agents, camera, dialog node, input, log tail), `route.jsonl` so far and a README naming the command that reproduces it.
 - **Frame graph:** the last 240 frames, game phases folded into input / scenes / scripts / chores / apply / other, plus bridge, particles, binding, look, paint and Flutter raster time; "other" is split by a loop monitor.
 - **Frame recorder** (F6, `frame_recorder.dart`): ~2 s of painted frames as PNGs with UI layers, plus `frames.jsonl` of per-frame look inputs; no cost when off.
-- **Review** (F7, `frame_history.dart`, `review_view.dart`): an always-on GPU ring of the last 3 s of shown frames; scrub, mark and save an issue with an exact-replay README (see the frame-history review record).
+- **Review** (F7, `frame_history.dart`, `review_view.dart`): an always-on GPU ring of the last 3 s of shown frames; scrub, mark and save an issue with an exact-replay README.
 - **Window catcher** (`--catch`, `glitch_catcher.dart`): the window's own composited frames, for one-frame artefacts that F12 and F7 can't show.
 - **Replays:** `packages/mcsm_game/tool/route_check.dart` replays a route headless against dumps or a recorded event log (`--compare-events`).
 - **D1 reference:** `apps/mcsm_player/tool/d1_check.sh make|compare` is the "D1 unchanged" check.
@@ -41,5 +41,5 @@ Alternatives considered: save states (rejected for now: fragile, and not how the
 ## Links
 
 - docs/areas/player.md, docs/areas/testing.md
-- docs/superpowers/specs/2026-10-21-frame-history-review-design.md, docs/superpowers/specs/2026-10-29-state-snapshots-design.md, docs/superpowers/specs/2026-10-14-save-load-design.md
+- docs/areas/runtime.md (saves, snapshots), prismarine's docs/areas/debug.md (frame history and review)
 - docs/formats/telltale/engine-api/frame.md "The frame", docs/formats/telltale/engine-api/scenes.md "Scene time scale"

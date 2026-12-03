@@ -1,6 +1,6 @@
 # S2a (slice): `mcsm slice s2 adv_orderHallTreasureRoom201`
 
-Status: approved roadmap row S2a ([roadmap](2026-11-02-s2-roadmap-proposal.md)), its last part: the first S2 slice, built on the [textures and meshes](2026-11-03-s2a-textures-meshes-design.md) and [animations, materials and flow](2026-11-03-s2a-anim-materials-flow-design.md) halves.
+Status: approved roadmap row S2a ([roadmap](../../memory/decisions.md)), its last part: the first S2 slice, built on the [textures and meshes](2026-11-03-s2a-textures-meshes-design.md) and [animations, materials and flow](2026-11-03-s2a-anim-materials-flow-design.md) halves.
 No product question is open: the default look follows roadmap Q4, the slice's scene Q5, and every other ruling the fidelity rule and S1's slice format.
 Done when the slice converts with 0 failures and 0 unknown classes, the runtime's loader opens it as far as S2 loading goes before S2c, and a Jesse and the treasure room interior from it render correctly beside an S2 oracle frame.
 

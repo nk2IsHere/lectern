@@ -1,6 +1,6 @@
 # S2a (second half): CSPK2, T3MaterialData, the new dialog nodes and S2's data files
 
-Status: approved roadmap row S2a ([roadmap](2026-11-02-s2-roadmap-proposal.md)); this half runs beside the T3Texture v9 / D3DMesh v45 half.
+Status: approved roadmap row S2a ([roadmap](../../memory/decisions.md)); this half runs beside the T3Texture v9 / D3DMesh v45 half.
 No product question is open: every ruling below follows the fidelity rule and the existing file kinds.
 
 ## Scope

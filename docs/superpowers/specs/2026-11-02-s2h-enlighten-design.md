@@ -1,7 +1,7 @@
 # S2h: Enlighten real-time GI from Minecraft2.exe
 
 Status: phase 1 (research and design) done 2026-11-02; E1 to E5 done, the duster pass ported and checked against the oracle's dispatches; what the GPU side needs is the renderer's contract (docs/formats/s2/enlighten.md "The renderer's contract"), which E6 builds with S2d (docs/areas/s2.md).
-The approved [S2 roadmap](2026-11-02-s2-roadmap-proposal.md) decided to reimplement the solver (row S2h, Q1), so this spec raises no product question (see the end).
+The approved [S2 roadmap](../../memory/decisions.md) decided to reimplement the solver (row S2h, Q1), so this spec raises no product question (see the end).
 Format and traced facts: [docs/formats/s2/enlighten.md](../../formats/s2/enlighten.md).
 Tools: [`research/2026-11-02/s2h1/`](../../../research/2026-11-02/s2h1/).
 
