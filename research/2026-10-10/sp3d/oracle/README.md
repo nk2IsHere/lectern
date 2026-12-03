@@ -1,7 +1,7 @@
 # FMOD 1.06 audio oracle
 
 A dev-only reference renderer: it plays FMOD Studio events, sessions or single DSPs through S1's own `fmod.dll` / `fmodstudio.dll` (1.6.2 build 63981, 32-bit) and writes a WAV, so that `mcsm_audio`'s renders can be compared with the original mix maths.
-The facts it measured are in `docs/formats/fmod-bank.md` and `docs/formats/audio.md` (tagged as oracle results there).
+The facts it measured are in `docs/formats/telltale/fmod-bank.md` and `docs/formats/telltale/sound-runtime.md` (tagged as oracle results there).
 Everything game-derived stays off-repo: the bottle, the DLLs, the banks and the renders.
 
 ## Setup
@@ -19,7 +19,7 @@ The same files run under plain Wine on the Linux workstation (`tools/oracle/wine
   Render a second pass at a fixed reference position and compare segment by segment: FMOD's scatterers are deterministic, so the ratio is the gain.
 - `render_dsp.py`: a WAV through one low-level DSP (`--f/--i/--b/--d` parameters, `--sidechain`).
   A channel stops its DSP when its sound ends, so pad test signals with silence to keep tails.
-- `dspbuf.py`: prints FMOD 1.06's default DSP buffer and software format (what GameApp.exe gets: it never calls `setDSPBufferSize`; docs/formats/audio.md "Latency").
+- `dspbuf.py`: prints FMOD 1.06's default DSP buffer and software format (what GameApp.exe gets: it never calls `setDSPBufferSize`; docs/formats/telltale/sound-runtime.md "Latency").
 - `compare.py`: level, 50 ms envelope correlation and spectral centroid against our renders.
 
 Session replays (a capture's bridge commands) use `research/2026-10-18/session-oracle/render_session.py`; polyphony checks use `research/2026-10-18/fmod-leftovers/render_poly.py`.

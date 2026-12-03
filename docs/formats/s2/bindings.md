@@ -2,7 +2,7 @@
 
 The 233 engine names S2's scripts call that the port had not bound: 114 that S1's scripts never call and 119 that they do (S1's port never bound them either).
 For each, what the exe's C function does, where S2's scripts call it, how often the treasure room's path calls it, and what it needs.
-The port's bindings traced in Minecraft2.exe live in their domain files under `packages/mcsm_game/lib/src/api/`, marked `tracedIn: GameExe.minecraft2`; the order of work is in [s2](../../areas/s2.md).
+The port's bindings traced in Minecraft2.exe live in their domain files under `packages/mcsm_game/lib/src/api/`, marked `tracedIn: GameExe.minecraft2`; the area page is [s2](../../areas/s2.md).
 
 ## Method
 

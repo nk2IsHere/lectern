@@ -2,7 +2,7 @@
 
 **Question.** What does the port compute on the frames the owner's Ep203 and Ep204 notes name (the sword's one-frame flip in `amb_bringItDownJesse_1`, Jesse's head in Fred Town's free walk, Lluna's head in the Ep204 recap), and what do Minecraft2.exe's controllers do there?
 
-**Answer.** See docs/areas/s2.md, the owner's Ep203 and Ep204 playtests, animation and placement.
+**Answer.** See the quirks of Ep203 and Ep204 in docs/quirks/.
 
 Outputs are game-derived and stay under `$MCSM_DATA/evidence/anim4`.
 

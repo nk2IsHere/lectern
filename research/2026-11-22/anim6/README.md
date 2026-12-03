@@ -2,7 +2,7 @@
 
 **Question.** Do the owner's Ep204 notes on Xara Town's spiders (B7) and the magma golem's hits (B2) show the port leaving Minecraft2.exe, and are the owner's Ep205 dumps 29, 34 and 38 regressions of the run-time skeleton rule?
 
-**Answer.** See docs/areas/s2.md, the owner's Ep203 and Ep204 playtests, animation and placement, and docs/quirks/Q-ep204-magma-golem-no-hit-reaction.md.
+**Answer.** See the quirks of Ep203 and Ep204 in docs/quirks/, and docs/quirks/Q-ep204-magma-golem-no-hit-reaction.md.
 
 Outputs are game-derived and stay under `$MCSM_DATA/evidence/anim6`.
 

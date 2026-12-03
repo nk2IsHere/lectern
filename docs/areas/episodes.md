@@ -10,7 +10,7 @@ This page holds the live table and the per-episode facts that are not format fac
 
 - Slicing: `mcsm slice s1 --episode=Minecraft10<n> --views` ([pipeline](pipeline.md)); the episodes are `$MCSM_DATA/converted/game/ep10<n>` and `adv_forestTreehouse` (single-scene tests and D1), each over the season `game/s1`; a new slice goes in with `mcsm game take` ([pipeline](pipeline.md) "The game folder").
 - Bring-up and sweep: `packages/mcsm_game/tool/episode_check.dart`, `episode_probe.dart`, `debug_menu.dart`.
-- Choice hand-over tests: `packages/mcsm_game/test/choice_carry_ep10<n>_data_test.dart` (slicedata, `$MCSM_EP10<n>_SLICE`).
+- Choice hand-over tests: `packages/mcsm_game/test/choice_carry_data_test.dart` and `choice_carry_ep10<n>_data_test.dart` (slicedata, `$MCSM_EP10<n>_SLICE`).
 - Routes: `apps/mcsm_player/tool/routes/` (`adv_forestTreehouse.json` is the golden free-walk route, `ep101.json`, `ep101_chase.json`, `ep103.json`); the corpus records new-game routes for every episode.
 
 ## How it works
@@ -54,11 +54,8 @@ This page holds the live table and the per-episode facts that are not format fac
 
 ### Season 2
 
-- Ep201 is being brought up scene by scene ([s2](s2.md) "Episode 201"): a new game starts from the save file creator's Start Now (`exampleGameSave39`'s S1 choices) or a numbered outcome (`--choices=<nn>`), the recap's `PersistentLogic_SetGameLogic` sets the S1 logic from the slot's log, and scenes follow each other by swaps in one Lua state.
-- Ep202 has a logic slice and is being brought up headless the same way ([s2](s2.md) "Episode 202"); its new game takes Ep201's choices from `generatedLog201A` or `B`, as Episode Select's randomize does for a skipped episode (`--choices=[<nn>|startnow][A|B]`).
-- Ep203 has a whole slice and plays from a new game to the main menu with mouse and keyboard ([s2](s2.md) "Episode 203"); its new game takes Ep201's and Ep202's generated choices (`--choices=A` or `B`); scenes are checked against the exe from their debug starts with Ep202's keys set on both sides.
-- Ep204 has a whole slice and plays from a new game to the main menu with mouse and keyboard on both generated sets ([s2](s2.md) "Episode 204"); its new game takes Ep201's to Ep203's generated choices; every scene is checked against the exe from its debug start with either set's Ep201–203 keys on both sides, and every branch-changing choice of its own with its other answers, the Romeo challenge to its end and the big choice's Fred-folk side.
-- Ep205 has a whole slice and plays from a new game through the season's end (the stats page, the credits) to the main menu with mouse and keyboard ([s2](s2.md) "Episode 205"); its new game takes Ep201–Ep204's generated choices.
+S2's five episodes play from a new game to the main menu in the same way, each compared with Minecraft2.exe scene by
+scene; their state, evidence and branches are in [s2](s2.md) "Episode 201" to "Episode 205".
 
 ## How to check it
 

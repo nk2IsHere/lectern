@@ -38,7 +38,7 @@ alloc:
 privacy:
   private_env: MCSM_PRIVATE
   pending: tools/lint/privacy_pending.txt
-links: [CLAUDE.md, docs/memory, docs/areas]
+links: [README.md, CLAUDE.md, docs/memory, docs/areas]
 docs_index:
   - dir: docs/quirks
     prefix: Q

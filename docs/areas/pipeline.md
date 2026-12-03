@@ -1,155 +1,518 @@
-# Pipeline: reading, converting and slicing the game
+# Pipeline: reading, converting, slicing and cooking the game
 
 ## What it is
 
 The pipeline reads the original installs and turns them into our own editable data.
 Everything game-derived it writes goes under `$MCSM_DATA` (default `data/`), never into git.
-Its main product is a **slice**: one scene's or one whole episode's closure of converted assets plus a manifest the runtime loads.
+Its main product is a slice: one scene's or one whole episode's closure of converted assets plus a manifest the runtime
+loads. The cook adds the renderer's caches to a slice and `mcsm game` puts slices into the one game folder the player
+and the tools read.
 
 ## Code
 
-- `packages/telltale` — pure-Dart reader: `.ttarch2` archives, Telltale Blowfish, Lua decode and 5.2 loader, resource descriptors, `GameVfs`, meta files (MSV5/MSV6) with the generated type registries (`lib/src/meta/types/generated/`) and the custom codecs per family (`lib/src/meta/codecs_*.dart`), a lossless value tree and byte-exact writer.
+- `packages/telltale` — pure-Dart reader: `.ttarch2` archives, Telltale Blowfish, Lua decode and 5.2 loader, resource
+  descriptors, `GameVfs`, meta files (MSV5/MSV6) with the generated type registries (`lib/src/meta/types/generated/`)
+  and the custom codecs per family (`lib/src/meta/codecs_*.dart`), a lossless value tree and byte-exact writer.
 - `packages/fmod_bank` — pure-Dart FMOD Studio bank model (FSB5, the event model, strings bank), rebuilt byte-exact.
-- `packages/mcsm_convert` — converters (textures to PNG, meshes and rigs to glTF, animations to glTF clips, fonts, particles, dialogs to flow) and the slice walk in `lib/src/slice/`: `SliceWalk` (`slice_walk.dart`) runs a `_Walk`, whose phases are the parts `walk_closure.dart` (the file closure, handles, the graph), `walk_scenes.dart` (agents, dialog scenes), `walk_binds.dart` (binding, chore processing), `walk_lua.dart` (prop callbacks, bulk idles, Lua-picked agents), `walk_props.dart` (chore roots, agent props, style guides) and `walk_agents.dart`; plus `slice_graph.dart`, `slice_names.dart` and `slice_scene.dart`.
-- `prismarine_assets` (prismarine, its `docs/areas/assets.md`) — the glTF builder and checker, the KTX2 and PNG writers, the BC decoders and the cook's geometry pools and texture arrays; the converters and the cook pass `mcsm_convert` as the writer's name, which the glTF and KTX2 files of every slice carry.
-- `tools/mcsm` — the `mcsm` CLI: `info`, `ls`, `cat`, `extract`, `verify`, `catalog`, `json`, `convert`, `slice`; commands in `lib/src/commands/`, the convert and JSON jobs in `lib/src/convert/`, the slicer in `lib/src/slice/`.
-- `tools/mcsm/lib/src/slice/slice_job.dart` — `runSlice` runs a `SliceRun`: the mount and the Lua-named roots, the walk, then one phase per part (`slice_textures`, `slice_rigs`, `slice_clips`, `slice_audio_out`, `slice_records`, `slice_manifest`, `slice_fscene_out`), with `slice_input.dart`, `slice_lua_files.dart`, `slice_episode.dart` and `lua_names.dart` beside it.
-- `tools/mcsm/lib/src/slice/slice_season.dart` — `SliceSeason`, the tables the slicer takes from a season's Lua rather than its data.
+- `packages/mcsm_convert` — converters (textures to PNG and KTX2, meshes and rigs to glTF, animations to glTF clips,
+  fonts, particles, dialogs to flow, S2's shaders and Enlighten data) and the slice walk in `lib/src/slice/`:
+  `SliceWalk` (`slice_walk.dart`) runs a `_Walk`, whose phases are the parts `walk_closure.dart` (the file closure,
+  handles, the graph), `walk_scenes.dart` (agents, dialog scenes), `walk_binds.dart` (binding, chore processing),
+  `walk_lua.dart` (prop callbacks, bulk idles, Lua-picked agents), `walk_props.dart` (chore roots, agent props, style
+  guides) and `walk_agents.dart`; plus `preload_packages.dart`, `slice_graph.dart`, `slice_names.dart` and
+  `slice_scene.dart`.
+- `prismarine_assets` (prismarine, its `docs/areas/assets.md`) — the glTF builder and checker, the KTX2 and PNG writers,
+  the BC decoders and the cook's geometry pools and texture arrays; the converters and the cook pass `mcsm_convert` as
+  the writer's name, which the glTF and KTX2 files of every slice carry.
+- `tools/mcsm` — the `mcsm` CLI: `info`, `ls`, `cat`, `extract`, `verify`, `catalog`, `json`, `convert`, `slice`,
+  `cook`, `game` and `shaders` ([s2](s2.md)); commands in `lib/src/commands/`, the convert and JSON jobs in
+  `lib/src/convert/`, the slicer in `lib/src/slice/`, the cook in `lib/src/cook/`, the game folder's tools in
+  `lib/src/game/` and the refresh tools in `tool/`.
+- `tools/mcsm/lib/src/slice/slice_job.dart` — `runSlice` runs a `SliceRun`: the mount and the roots the Lua gives, the
+  walk, then one phase per part (`slice_textures`, `slice_rigs`, `slice_clips`, `slice_audio_out`, `slice_records`,
+  `slice_manifest`, `slice_fscene_out`, S2's `slice_shaders` and `slice_enlighten`), with `slice_input.dart`,
+  `slice_lua_files.dart`, `slice_episode.dart` and `lua_names.dart` beside it.
+- `tools/mcsm/lib/src/slice/slice_season.dart` — `SliceSeason`, the tables the slicer takes from a season's Lua rather
+  than its data.
 - `packages/mcsm_setup` — the setup's search for the installs and their checks (below, "Finding the installs").
-- `packages/mcsm_paths` — `mcsmData()`, `mcsmPath(...)`, `convertedDir`, `convertedSlicesDir`, `convertedSlice(name, season:)`.
+- `packages/mcsm_paths` — `mcsmData()`, `mcsmPath(...)`, `gameDir()`, `convertedSlice(name, season:)`, the game
+  folder's reads (`sliceGameFile`, `sliceEntries`, `GameFile`), the archive forms (`packOverlay`, `unpackOverlay`) and
+  `gameFormat`.
 
 ## How it works
 
 ### Reading
 
-- `GameInstall.open(dir)` detects the season from the exe (GameApp.exe is S1, Minecraft2.exe is S2); `mcsm --season=s1|s2` forces it.
-- `GameVfs.mount(...)` reads files by name through the archives; names hash with CRC-64/ECMA-182 of the lowercased name.
-- Archive, crypto and Lua container facts are in [archives](../formats/telltale/archives.md), [lua](../formats/telltale/lua.md) and [resdesc](../formats/telltale/resdesc.md).
-- Meta files go through `MetaTypeRegistry.of(profile)`: `s1_types.g.dart` comes from TTK data; `s2_types.g.dart` is generated by `tool/gen_meta_types.dart` with S2's own version picks (`tool/s2_picks.txt`) and S1's list as fallback.
-- Every S1 narrative, visual and particle class round-trips byte-exact; S2's narrative classes, props with `T3MaterialData`, animations with CSPK2, blend graphs, `.dss`, `.llm`, preload packages, T3Texture v9 and D3DMesh v45/v46 do too.
-- The asset codecs dispatch on `mVersion` (S1's paths unchanged); a registry can hold a second version of a class (`s2_alternate_types.dart`: the one v46 mesh and its T3MeshLOD, and `adv_prisonMaze.scene`'s older light-baking layouts).
+- `GameInstall.open(dir)` detects the season from the exe (GameApp.exe is S1, Minecraft2.exe is S2); `mcsm
+  --season=s1|s2` forces it.
+- `GameVfs.mount(...)` reads files by name through the archives. Archive, crypto and Lua container facts are in
+  [archives](../formats/telltale/archives.md), [lua](../formats/telltale/lua.md) and
+  [resdesc](../formats/telltale/resdesc.md).
+- Meta files go through `MetaTypeRegistry.of(profile)`: `s1_types.g.dart` comes from TTK data; `s2_types.g.dart` is
+  generated by `tool/gen_meta_types.dart` with S2's own version picks (`tool/s2_picks.txt`) and S1's list as fallback.
+- Every S1 narrative, visual and particle class round-trips byte-exact; S2's narrative classes, props with
+  `T3MaterialData`, animations with CSPK2, blend graphs, `.dss`, `.llm`, preload packages, T3Texture v9 and D3DMesh
+  v45/v46 do too.
+- The asset codecs dispatch on `mVersion`; a registry can hold a second version of a class (`s2_alternate_types.dart`:
+  the one v46 mesh and its T3MeshLOD and `adv_prisonMaze.scene`'s older light-baking layouts).
 - `mcsm json <install> --glob … [--check]` exports or verifies the typed JSON mirror.
 
 ### Finding the installs
 
-- `findInstalls(SetupHost.current())` of `mcsm_setup` searches the stores' places for folders that hold a season ([production design](../superpowers/specs/2026-12-03-production-design.md) "Finding the installs"): every library of Steam's `libraryfolders.vdf` (on Windows from the registry, on Linux in `~/.steam/steam`, `~/.local/share/Steam` and Flatpak's, on macOS in Application Support), GOG's registry and default folders, Telltale's installer folder, Heroic's folder and `installed.json`, the Wine prefix, CrossOver's bottles, Lutris' `~/Games`, `$MCSM_INSTALLS` and a checkout's `s1/` and `s2/`, and the Mac version's app in `/Applications`. A folder holds a season when it has the season's exe beside `Archives/` with the season's archives (`MCSM_`, `MC2_`), or the season's archives without an exe, as the Mac version's app bundle has them. Another Telltale game's `GameApp.exe` is not taken.
-- `checkInstall(dir)` runs the checks of the design's table in their order, each with its own message: a game folder, a PE exe, every archive and boot descriptor that the loose `_resdesc_*.lua` name, the exe's SHA-256 among `GameProfile.builds` (a warning when not), the slicer's probes (`exeProbes`: the registration table, the symbol table, S2's Enlighten bases, now in `telltale` beside the reader) and each archive's container and index read. The Mac's installs pass all six in 1.1 s (S1) and 1.5 s (S2). `dart run mcsm_setup:find_installs` in the package prints what this computer has.
-- `mcsm setup ui <install> --out=<dir> [--fonts=…] [--textures=…] [--audio]` writes the setup's look from the install's main menu boot (`tools/mcsm/lib/src/setup/`): its fonts, the named textures as PNG and with `--audio` the banks of the project's and the menu's bank maps with the strings bank's event names, each file the same bytes as in the season's slice. Each bank's folder has `source.json` with the SHA-256 of the bank and of the strings bank and the converter's version (`bankSourceJson`), and the slicer takes the setup look's folder of a bank whose record matches (`reusedBank`) in place of converting it again; `bankConverterVersion` rises with any change of what `convertBank` writes.
+`findInstalls(SetupHost.current())` of `mcsm_setup` searches the stores' places for folders that hold a season
+([production design](../superpowers/specs/2026-12-03-production-design.md) "Finding the installs"). It looks in every
+library of Steam's `libraryfolders.vdf` (on Windows from the registry, on Linux in `~/.steam/steam`,
+`~/.local/share/Steam` and Flatpak's, on macOS in Application Support), in GOG's registry and default folders, in
+Telltale's installer folder, in Heroic's folder and `installed.json`, in the Wine prefix, CrossOver's bottles and
+Lutris' `~/Games`, in `$MCSM_INSTALLS` and a checkout's `s1/` and `s2/`, and at the Mac version's app in
+`/Applications`. A folder holds a season when it has the season's exe beside `Archives/` with the season's archives
+(`MCSM_`, `MC2_`), or the season's archives without an exe, as the Mac version's app bundle has them. Another Telltale
+game's `GameApp.exe` is not taken.
 
-- `mcsm game update` and `mcsm game remake` take each season's install from the first of these places that holds it (`install_lookup.dart`), and print the place: `--s1=<folder>` and `--s2=<folder>`, `$MCSM_S1` and `$MCSM_S2`, the `installs` of the setup's `settings.json` in the data folder, `$MCSM_INSTALLS/s1` and `/s2` (or `--installs`), the stores' installs that pass the checks above, and `s1/` and `s2/` beside the repository. Each is the game's own install folder, under any name. A folder that an option, a variable or the settings give for a season and that holds none stops the command with its message. A command's install argument `s1` or `s2`, as in `mcsm slice s1 …`, stands for the season's install of the same places without the options and without the checks.
+`checkInstall(dir)` runs the checks of the design's table in their order, each with its own message: a game folder, a PE
+exe, every archive and boot descriptor that the loose `_resdesc_*.lua` name, the exe's SHA-256 among
+`GameProfile.builds` (a warning when not), the slicer's probes (`exeProbes`: the registration table, the symbol table,
+S2's Enlighten bases, in `telltale` beside the reader) and each archive's container and index read. The Mac's installs
+pass all six in 1.1 s (S1) and 1.5 s (S2). `dart run mcsm_setup:find_installs` in the package prints what this computer
+has.
+
+`mcsm setup ui <install> --out=<dir> [--fonts=…] [--textures=…] [--audio]` writes the setup's look from the install's
+main menu boot (`tools/mcsm/lib/src/setup/`): its fonts, the named textures as PNG and with `--audio` the banks of the
+project's and the menu's bank maps with the strings bank's event names, each file the same bytes as in the season's
+slice. Each bank's folder has `source.json` with the SHA-256 of the bank and of the strings bank and the converter's
+version (`bankSourceJson`). The slicer takes the setup look's folder of a bank whose record matches (`reusedBank`) in
+place of converting it again; `bankConverterVersion` rises with any change of what `convertBank` writes.
+
+`mcsm game update` and `mcsm game remake` take each season's install from the first of these places that holds it
+(`install_lookup.dart`) and print the place: `--s1=<folder>` and `--s2=<folder>`, `$MCSM_S1` and `$MCSM_S2`, the
+`installs` of the setup's `settings.json` in the data folder, `$MCSM_INSTALLS/s1` and `/s2` (or `--installs`), the
+stores' installs that pass the checks above, and `s1/` and `s2/` beside the repository. Each is the game's own install
+folder, under any name. A folder that an option, a variable or the settings give for a season and that holds none
+stops the command with its message. A command's install argument `s1` or `s2`, as in `mcsm slice s1 …`, stands for the
+season's install of the same places without the options and without the checks.
 
 ### Converting
 
-- Textures become PNG (our own encoder, BC1/BC3 decoders); meshes become `.glb`, skinned when converted against their skeleton, and every GLB is validated before it is written.
-- S2 textures add `<stem>.layer<k>.png` for cube faces, array slices and volume slices, and `<stem>.ktx2` with the texels as stored and the sidecar's values (no `.json`); S2 meshes (`T3Mesh`, `convertT3Mesh`, `convertT3MeshRig`) name their UV sets `uv<set>` (set 5 is the lightmap UV), keep shadow batches and material properties in extras, and get their stored buffers in the glb (`withMeshStreams`) ([spec](../superpowers/specs/2026-11-03-s2a-textures-meshes-design.md)).
-- glTF deviations are recorded in mesh extras (`uvSets`, `repairedZeroNormals`, `repairedZeroTangents`); source slots with no glTF semantic travel as `_SLOT<n>`.
-- Animations become glTF clips per (animation, skeleton) with the traced bone rule in `BoneAdjust`: local T = R·(S·Ts), S = |localPos|, Q replaces the rest rotation; don't re-derive it ([animation](../formats/telltale/visual/animation.md) "Animation → bone transforms").
-- Clip layers are `<name>` (pose), `#additive`, `#root` and `#root+additive`.
-- Voice remuxes losslessly (S1 mp3, S2 ogg); bank samples become Ogg; each bank gets `model.json` (every record) and `events.json` (events resolved to samples), see [fmod-bank](../formats/telltale/fmod-bank.md) and [slice](../formats/port/slice.md).
-- A new bank version is added to `supportedBankVersions` only after its round trip passes; a new Vorbis setup CRC is added to `fmod_bank/tool/setup_crcs.txt` and the table regenerated.
-- Dialogs convert node for node into flow JSON (`dlogToFlow`, [flow](../formats/port/flow.md)); all 121 S1 dlogs and all 77 of S2's round-trip.
-- S2 animations convert to the same clip kind as S1's: CSPK2 bones get a sampler per channel with its own times ([animation](../formats/telltale/visual/animation.md) "CompressedSkeletonPoseKeys2 (S2)").
-- `T3MaterialData` reads through the MetaStream path and has a typed JSON mirror (`t3_material_data.dart`) that re-encodes byte for byte; nothing renders it yet ([materials](../formats/s2/materials.md)).
+- Textures become PNG (our own encoder, BC1/BC3 decoders); meshes become `.glb`, skinned when converted against their
+  skeleton and every GLB is validated before it is written.
+- S2 textures add `<stem>.layer<k>.png` for cube faces, array slices and volume slices and `<stem>.ktx2` with the
+  texels as stored and the sidecar's values (no `.json`). S2 meshes (`T3Mesh`, `convertT3Mesh`, `convertT3MeshRig`)
+  call their UV sets `uv<set>` (set 5 is the lightmap UV), keep shadow batches and material properties in extras, and
+  get their stored buffers in the glb (`withMeshStreams`) ([spec](../superpowers/specs/2026-11-03-s2a-textures-meshes-design.md)).
+- glTF deviations are recorded in mesh extras (`uvSets`, `repairedZeroNormals`, `repairedZeroTangents`); source slots
+  with no glTF semantic travel as `_SLOT<n>`.
+- Animations become glTF clips per (animation, skeleton) with the traced bone rule in `BoneAdjust`; do not re-derive it
+  ([animation](../formats/telltale/visual/animation.md) "Animation → bone transforms"). S2's CSPK2 bones convert to
+  the same clip kind, with a sampler per channel and its own times ([animation](../formats/telltale/visual/animation.md)
+  "CompressedSkeletonPoseKeys2 (S2)"). Clip layers are `<name>` (pose), `#additive`, `#root` and `#root+additive`.
+- Voice remuxes losslessly (S1 mp3, S2 ogg); bank samples become Ogg; each bank gets `model.json` (every record) and
+  `events.json` (events resolved to samples), see [fmod-bank](../formats/telltale/fmod-bank.md) and
+  [slice](../formats/port/slice.md).
+- A new bank version is added to `supportedBankVersions` only after its round trip passes; a new Vorbis setup CRC is
+  added to `fmod_bank/tool/setup_crcs.txt` and the table regenerated.
+- Dialogs convert node for node into flow JSON (`dlogToFlow`, [flow](../formats/port/flow.md)); all 121 S1 dlogs and
+  all 77 of S2's round-trip.
+- `T3MaterialData` reads through the MetaStream path and has a typed JSON mirror (`t3_material_data.dart`) that
+  re-encodes byte for byte ([materials](../formats/s2/materials.md)).
 
 ### Slicing
 
-- `mcsm slice <install> <scene>` slices one scene; `mcsm slice s1 --episode=Minecraft10<n> --views` slices a whole episode into `slices/ep10<n>` under `--out`, a slice of its own; it goes into the game folder with `mcsm game take` (or `mcsm game remake` does both), and the episodes the player reads are `$MCSM_DATA/converted/game/ep101` … ("The game folder", below).
-- A slice is packed by default (`--into=archive`): the slicer adds each file to `slices/<name>/<name>.zip` as it makes it, and keeps loose only what a later phase reads or writes again (the meshes, rigs and materials, `shaders/` with its bundles, `scripts/` with their views, the top-level records), which go in when the command ends, the manifest last. `--into=folder` writes the folder of files, as `--only` does. Both forms hold the same bytes: the treehouse's and Ep201's archive forms, sliced and cooked and then unpacked, equal their folder forms file by file, and the folder form is byte-identical to the slicer's before the archives. An S2 slice's data archive keeps the slicer's order: the cook writes it again only for S1's programs, and `mcsm game take` writes the episode in the order of first need.
-- The slicer mounts the episode's boot, not the global winner: the constant sets, the episode set, its config prop's resource sets and (male Jesse) the `JesseMale*` sets, in the exe's resource-set order ([resdesc](../formats/telltale/resdesc.md) "Episode boot").
-- An episode's 3D scenes come from `logic_game_locations.prop` "Script to Scene Map"; its first script from the set config; every boot `ui_*` and `logic*` scene is added; recap copies (`adv_previouslyOn*`) and Lua-named scenes the boot holds are sliced as 3D scenes.
-- Chores bind within their scene: the dialog's scene ("Dialog to Scene Map", plus every scene that plays the dialog), else `mChoreSceneFile`, else the agent's own scene; vias read `…@<agent>@<scene>` and rigs key by (agent, scene).
+- `mcsm slice <install> <scene>` slices one scene; `mcsm slice s1 --episode=Minecraft10<n> --views` slices a whole
+  episode into `slices/ep10<n>` under `--out`, a slice of its own. `mcsm game take` puts it into the game folder, or
+  `mcsm game remake` does both ("The game folder", below).
+- A slice is packed by default (`--into=archive`): the slicer adds each file to `slices/<name>/<name>.zip` as it makes
+  it and keeps loose only what a later phase reads or writes again (the meshes, rigs and materials, `shaders/` with its
+  bundles, `scripts/` with their views, the top-level records), which go in when the command ends, the manifest last.
+  `--into=folder` writes the folder of files, as `--only` does. Both forms hold the same bytes. An S2 slice's data
+  archive keeps the slicer's order and `mcsm game take` writes the episode in the order of first need.
+- The slicer mounts the episode's boot, not the global winner: the constant sets, the episode set, its config prop's
+  resource sets and, for male Jesse, the `JesseMale*` sets, in the exe's resource-set order
+  ([resdesc](../formats/telltale/resdesc.md) "Episode boot").
+- An episode's 3D scenes come from `logic_game_locations.prop` "Script to Scene Map" and its first script from the set
+  config. Every boot `ui_*` and `logic*` scene is added; recap copies (`adv_previouslyOn*`) and the boot's scenes
+  that the Lua gives by string are sliced as 3D scenes.
+- Chores bind within their scene: the dialog's scene ("Dialog to Scene Map", plus every scene that plays the dialog),
+  else `mChoreSceneFile`, else the agent's own scene. Vias read `…@<agent>@<scene>` and rigs key by (agent, scene).
 - A nested chore walks only the one agent the engine instantiates per parent agent (remap, else `default`).
-- Lua-driven clips are found from data: prop callbacks naming global Lua functions bind that script's chores to the agent; Idle Agent Remap, style guides (S1's `<guide>.style`, S2's `<guide>-IDLES.prop`, every mood's idle chore bound to each agent the guide is set on, as the style system starts a mood no chore names), bulk idles (`<base>_<Skeleton Face>.chore`) and Lua-built file families (QTE prompts, numbered credits dialogs) are walked.
-- A clip of a `default`-only chore the Lua plays on an agent it picks binds to the skeleton its name matches best (also past a lower-case kind word: `skM1_action_zombieAttacksReuben` is a zombie's, not skM1_admin's), then to the one whose joints it moves the largest share of (S1's skeletal poses' bones, S2's compressed tracks' bones and keyed transforms), and to the scenes' players' skeletons ("Scene - Player") of which it moves as many joints, more than a root joint: Crafting.lua plays its placement chores on Jesse, whose rig is larger than a golem's moved by the same bones. A clip a scene chore already binds keeps that skeleton and still goes to the players' (Ep202's Jack and Vos place blocks in scene chores).
-- The guess can miss an agent the Lua picks (Ep203's Jack fights with Petra's sword clips; the zombie that attacks Reuben is skM1_zombie201, the name match skM1_zombiePrison): the chore engine then plays another skeleton's copy retargeted ([runtime](runtime.md) "Clips on another rig"), so a miss costs only exactness where that copy's rig lacked a bone.
-- A chore agent no scene of the slice holds is made at run time, whatever scene the chore is walked for: a combat chore's `default` and `defaultWeapon` (the combat Lua's ChorePlay remaps them to the fighter and its weapon), the snow golem's `obj_snowball201A`… (its projectiles); its clips are prop clips (`default`'s go to the Lua-picked skeletons), not gaps of that scene.
-- Files Lua names by string (`"x.<ext>"` in scripts and flows, or a bare name with a prop, chore, dialog, animation, input map, texture, mesh or walk box extension added) are taken when the install has them (Episode.lua's item meshes, `"obj_stickCrafting"`); a file the exe cannot load (S1's one unnamed class in `portalNetwork_16`) is listed as unresolved "exe cannot load" and left out.
-- Files a dialog's object user props name (`DlgObjectProps`' user set, which Lua reads by `DlgGetObjUserPropsValue`) are taken when they carry a Lua-named extension or `.d3dtx`: SeasonStats.lua plays each character's "Category Animation" from `ui_season.dlog`.
-- A character's textures Lua builds around a constant (`PlayerChoice_SetClothesTexture`'s `"skM1_" .. propName .. "_clothes" .. suffix .. ".d3dtx"`: Ep203's prison and trustee clothes `jessePrison202`, `prisonerTrustee`) are taken for every identifier constant: `skM1_<constant>_clothes`, `_skin` or `_hair` with the look's suffix A–F or none (`luaCharacterTextures`).
-- The slice holds `manifest.json` (agents, scenes with `kind`, files, assets, references, unresolved, warnings, `season`, and the records `resourceSets`, `engineApi`, `symbols` and `audit`), `scenes/<scene>.fscene`, `rigs/`, `meshes/`, `textures/`, `animations/<skeleton>/`, `skeletons/`, `json/`, `flows/`, `scripts/` (bytecode plus decompiled views with `--views`), `audio/`, `fonts/`, `particles/`, `probes/` and `RESLICE_COMMAND.txt` (in the game folder, `metadata.yml`'s `provenance:`); episode slices also carry the shipped choice logs; the layout is described in [slice](../formats/port/slice.md).
-- Agent transforms in the manifest and `telltale.*` components are in Telltale's right-handed frame; the `.fscene` mirrors them to left-handed (`T.z → −T.z`, `Q → (−x, −y, z, w)`).
-- Rigs are multi-root GLB prefabs; override targets index glTF nodes, so rig node order stays stable (joints first, then meshes).
-- Reslicing the same commit on another OS gives a byte-identical slice, except that only a Mac with Apple's Metal toolchain puts compiled Metal libraries in S2's Metal bundles; converted maths goes through `prismarine_math`.
+- Lua-driven clips are found from data. Prop callbacks that refer to global Lua functions bind that script's chores to
+  the agent. Idle Agent Remap, style guides, bulk idles (`<base>_<Skeleton Face>.chore`) and Lua-built file families
+  (QTE prompts, numbered credits dialogs) are walked. For a style guide (S1's `<guide>.style`, S2's
+  `<guide>-IDLES.prop`) every mood's idle chore binds to each agent the guide is set on, as the style system starts a
+  mood that no chore lists.
+- A clip of a `default`-only chore that the Lua plays on an agent it picks binds to the skeleton its name matches best,
+  also past a lower-case kind word (`skM1_action_zombieAttacksReuben` is a zombie's, not skM1_admin's). Then it binds
+  to the one whose joints it moves the largest share of (S1's skeletal poses' bones, S2's compressed tracks' bones and
+  keyed transforms) and to the scenes' players' skeletons ("Scene - Player") of which it moves as many joints, more
+  than a root joint: Crafting.lua plays its placement chores on Jesse, whose rig is larger than a golem's moved by the
+  same bones. A clip a scene chore already binds keeps that skeleton and still goes to the players' (Ep202's Jack and
+  Vos place blocks in scene chores).
+- The guess can miss an agent the Lua picks (Ep203's Jack fights with Petra's sword clips; the zombie that attacks
+  Reuben is skM1_zombie201, the name match skM1_zombiePrison). The chore engine then plays another skeleton's copy
+  retargeted ([runtime](runtime.md) "Clips on another rig") and a miss costs only exactness where that copy's rig
+  lacked a bone.
+- A chore agent no scene of the slice holds is made at run time, whatever scene the walk takes the chore in: a combat
+  chore's `default` and `defaultWeapon` (the combat Lua's ChorePlay remaps them to the fighter and its weapon), the
+  snow golem's `obj_snowball201A`… (its projectiles). Its clips are prop clips (`default`'s go to the Lua-picked
+  skeletons), not gaps of that scene.
+- Files Lua refers to by string are taken when the install has them (Episode.lua's item meshes,
+  `"obj_stickCrafting"`): `"x.<ext>"` in scripts and flows, or a bare name with a prop, chore, dialog, animation,
+  input map, texture, mesh or walk box extension added. A file the exe cannot load (S1's one unnamed class in
+  `portalNetwork_16`) is listed as unresolved "exe cannot load" and left out.
+- Files a dialog's object user props give (`DlgObjectProps`' user set, which Lua reads by `DlgGetObjUserPropsValue`)
+  are taken when they carry an extension of the Lua's file kinds above or `.d3dtx`: SeasonStats.lua plays each character's "Category
+  Animation" from `ui_season.dlog`.
+- A character's textures that Lua builds around a constant (`PlayerChoice_SetClothesTexture`'s `"skM1_" .. propName ..
+  "_clothes" .. suffix .. ".d3dtx"`: Ep203's prison and trustee clothes `jessePrison202`, `prisonerTrustee`) are taken
+  for every identifier constant: `skM1_<constant>_clothes`, `_skin` or `_hair` with the look's suffix A–F or none
+  (`luaCharacterTextures`).
+- The slice's layout, its manifest and the `.fscene`'s frame mirroring and rig node order are in
+  [slice](../formats/port/slice.md). Episode slices also carry the shipped choice logs.
+- Reslicing the same commit on another OS gives a byte-identical slice, except that only a Mac with Apple's Metal
+  toolchain puts compiled Metal libraries in S2's Metal bundles; converted maths goes through `prismarine_math`.
+- `--only=textures` writes only the textures, each with its PNGs, its sidecar (S1) and its KTX2 file: the refresh for a
+  change of the texture files. S1's KTX2 files hold the shipped levels in their shipped format (DXT1 as BC1, DXT5 as
+  BC3, ARGB8 as BGRA8, A8, L8 as R8), for the cook's texture arrays ([spec](../superpowers/specs/2026-11-24-s1-cook.md)).
+- The walk follows the preload packages the exe loads with a scene (`<scene>.preloadpackagerts`,
+  `<scene>_lowend.preloadpackagerts`) and a dialog (`<dlog>.preloadpackagertd`) in S2 only: they bring in what no
+  handle refers to (Jesse's free-walk blend graphs, their locomotion clips, the transition maps, environment maps). A
+  dialog whose "Dialog to Scene Map" scene the slice lacks keeps its package out, as it never runs there. An S1 slice
+  records the package of each scene and dialog it holds without walking it (`SliceSeason.preloadPackageRecords`,
+  [telltale/scene](../formats/telltale/scene.md) "Preload packages"). `mcsm slice … --only=preload` writes those
+  records alone, for an episode sliced before them.
 
 ### Slicing S2
 
-- The treasure room is cut with the UI and logic scenes S2's Lua adds on its path: `mcsm slice <s2> adv_orderHallTreasureRoom201.scene --add-scenes=logic.scene,ui_overlay.scene,ui_dialog.scene,ui_inventory.scene,ui_subtitle.scene,ui_reticle.scene,ui_fryingPan.scene,audio.scene,ui_quicktimeEvent.scene,ui_notification.scene --views`.
-- Ep201 is sliced whole as S1's episodes are: `mcsm slice <s2> --episode=Minecraft201 --views` (its UI and logic scenes added as for S1); the location map's scenes that the Ep201 boot lacks (adv_beaconTownDamaged, adv_beaconTownDamagedNight, adv_caveWondersMined, adv_mushroomIsland, later episodes') stay out with a warning, and the save file creator's 48 `exampleGameSave<nn>` stores come with their pages (`SliceSeason.previousGameSaves`).
-- S2 slices carry the overlays Lua names (`"ui_autoSave.overlay"` for the `Save Overlay` pref, the loading screen, the cloud-save icons; `SliceSeason.overlays`): each as its typed-JSON record under `json/overlay/`, its sprites under `json/sprite/` and their textures as KTX2, which the session's overlay manager and the renderer read ([s2/overlays](../formats/s2/overlays.md)).
-- S1 slices carry the overlays the `Save Overlay` and `Loading Screen Overlay` prefs name (the walk takes them through `project_overlay.prop`), not the Lua-named cloud-save ones (`SliceSeason.overlays`, which would move every live S1 slice); live S1 slices cut before the walk parsed overlays lack them and take a targeted refresh: the two `json/overlay/` records, their `json/sprite/` records and their textures (`ui_autoSaveIcon`, `ui_loadingScreenIcon`, `ui_loadingScreenBackgroundBlack`) as the current slicer writes them.
-- `--only=textures` writes only the textures, each with its PNGs, its sidecar (S1) and its KTX2 file: the refresh for a change of the texture files. S1's KTX2 files hold the shipped levels in their shipped format (DXT1 as BC1, DXT5 as BC3, ARGB8 as BGRA8, A8, L8 as R8), for the cook's texture arrays ([spec](../superpowers/specs/2026-11-24-s1-cook.md)).
-- `--only=shaders` writes S2's `shaders/` and its bundles, with the meshes and materials that choose its programs (`drawablePasses` reads them from the slice): the refresh for a change of the effects (`effects/mesh.glsl` and the rest), into a slice folder of its own (`--out`), whose `shaders/` then replaces the episode's copy's. The treasure room's took 1.5 minutes without bundles and wrote the same 18,412 program files as its live slice (2026-11-27).
-- `--only=logic` writes what a headless session reads: each texture's sidecar without its texels (`textureSidecar`, no decode), no probes, Enlighten folders or shaders; Ep201's logic slice is 3.9 GB (35,328 files converted, 0 failed), where its lightmaps would fill the disk. A player needs the full slice.
-- The engine names in the manifest's `engineApi` come from the exe's registration stubs, GameApp.exe's 32-bit pattern or Minecraft2.exe's x64 tail calls ([s2/lua](../formats/s2/lua.md) "Engine bindings").
-- `mcsm slice s2 adv_orderHallTreasureRoom201.scene` mounts Ep201's boot (the constant sets, including the `PC_20x_*` patches, `Minecraft201`, `UI`, `Menu` and for male Jesse `JesseMale` and `JesseMale201`), never the global winners: later episodes ship re-baked scene meshes that don't fit Ep201's lightmap atlas ([spec](../superpowers/specs/2026-11-03-s2a-slice-design.md)).
-- An S2 mesh's embedded materials (`mhMaterial`) are not files; the walk follows their texture handles, so the diffuse, lightmap and environment textures join the closure.
-- The walk follows the preload packages the exe loads with a scene (`<scene>.preloadpackagerts`, `<scene>_lowend.preloadpackagerts`) and a dialog (`<dlog>.preloadpackagertd`): they bring in what no handle names (Jesse's free-walk blend graphs, their locomotion clips, the transition maps, environment maps); a dialog whose "Dialog to Scene Map" scene the slice lacks keeps its package out, as it never runs there. S1's walk does not follow them, since that would add files to every S1 slice. An S1 slice records the package of each scene and dialog it holds without walking it (`SliceSeason.preloadPackageRecords`, [telltale/scene](../formats/telltale/scene.md) "Preload packages"). `mcsm slice … --only=preload` writes those records alone for an episode sliced before them (Ep101's 120 records, 54 MB, in 25 s).
-- A blend graph manager an agent's props name (`.bgm`, Player.prop's "Locomotion Blend Graph Manager") binds its idle clip and its graphs' clips to that agent, and its chore entries play there with `default` as the agent (Jesse's walk clips, `walk_props.dart`); `.bgm` and `.bgh` files are recorded as typed JSON under `json/bgm/` and `json/bgh/`.
-- The lightmap atlases come through the scene's `T3LightSceneInternalData` handles; each mesh agent's `Render Scene Lightmap Data` travels in its manifest keys and `telltale.keys`.
-- Each 3D scene with an `.enl` of its name in the boot gets `enlighten/<scene>/` (its Enlighten blobs and a typed-JSON manifest) and the slice the solvers' direction bases, found in the exe by their shape (`slice_enlighten.dart`, `mcsm_convert/lib/src/enlighten/`; [slice](../formats/port/slice.md) "Enlighten").
-- Textures write every file `ConvertedTexture.files` lists (layers, mips, raw texels); meshes and rigs branch on `T3MeshData` to `convertT3Mesh` and `convertT3MeshRig`, each material's glTF alpha mode coming from its `Material - Blend Mode` through the prop chain, mapped as S1's sets are; CSPK2 clips convert through `convertAnimation`; every `T3MaterialData` of a prop or mesh goes to `materials/<file>.json` as its typed mirror.
+- The treasure room is cut with the UI and logic scenes S2's Lua adds on its path: `mcsm slice <s2>
+  adv_orderHallTreasureRoom201.scene --add-scenes=logic.scene,ui_overlay.scene,ui_dialog.scene,ui_inventory.scene,ui_subtitle.scene,ui_reticle.scene,ui_fryingPan.scene,audio.scene,ui_quicktimeEvent.scene,ui_notification.scene --views`.
+  It mounts Ep201's boot (the constant sets, including the `PC_20x_*` patches, `Minecraft201`, `UI`, `Menu` and for
+  male Jesse `JesseMale` and `JesseMale201`), not the global winners: later episodes ship re-baked scene meshes that do
+  not fit Ep201's lightmap atlas ([spec](../superpowers/specs/2026-11-03-s2a-slice-design.md)).
+- An episode is sliced whole as S1's are: `mcsm slice <s2> --episode=Minecraft201 --views`. The location map's scenes
+  that the Ep201 boot lacks (adv_beaconTownDamaged, adv_beaconTownDamagedNight, adv_caveWondersMined,
+  adv_mushroomIsland, later episodes') stay out with a warning and the save file creator's 48
+  `exampleGameSave<nn>` stores come with their pages (`SliceSeason.previousGameSaves`).
+- S2 slices carry the overlays Lua refers to (`"ui_autoSave.overlay"` for the `Save Overlay` pref, the loading screen,
+  the cloud-save icons; `SliceSeason.overlays`): each as its typed-JSON record under `json/overlay/`, its sprites under
+  `json/sprite/` and their textures as KTX2, which the session's overlay manager and the renderer read
+  ([s2/overlays](../formats/s2/overlays.md)). S1 slices carry the overlays of the `Save Overlay` and `Loading Screen
+  Overlay` prefs, which the walk takes through `project_overlay.prop` and not the cloud-save ones of the Lua.
+- `--only=shaders` writes S2's `shaders/` and its bundles, with the meshes and materials that choose its programs
+  (`drawablePasses` reads them from the slice): the refresh for a change of the effects (`effects/mesh.glsl` and the
+  rest), into a slice folder of its own (`--out`), whose `shaders/` then replaces the episode's copy's.
+- `--only=logic` writes what a headless session reads: each texture's sidecar without its texels (`textureSidecar`, no
+  decode) and no probes, Enlighten folders or shaders. Ep201's logic slice is 3.9 GB, where its lightmaps would fill
+  the disk. A player needs the full slice.
+- The engine function names in the manifest's `engineApi` come from the exe's registration stubs, GameApp.exe's 32-bit
+  pattern or Minecraft2.exe's x64 tail calls ([s2/lua](../formats/s2/lua.md) "Engine bindings").
+- An S2 mesh's embedded materials (`mhMaterial`) are not files; the walk follows their texture handles and the
+  diffuse, lightmap and environment textures join the closure.
+- A blend graph manager an agent's props give (`.bgm`, Player.prop's "Locomotion Blend Graph Manager") binds its idle
+  clip and its graphs' clips to that agent and its chore entries play there with `default` as the agent (Jesse's walk
+  clips, `walk_props.dart`); `.bgm` and `.bgh` files are recorded as typed JSON under `json/bgm/` and `json/bgh/`.
+- The lightmap atlases come through the scene's `T3LightSceneInternalData` handles; each mesh agent's `Render Scene
+  Lightmap Data` travels in its manifest keys and `telltale.keys`.
+- Each 3D scene with an `.enl` of its name in the boot gets `enlighten/<scene>/` (its Enlighten blobs and a typed-JSON
+  manifest) and the slice gets the solvers' direction bases, found in the exe by their shape (`slice_enlighten.dart`,
+  `mcsm_convert/lib/src/enlighten/`; [slice](../formats/port/slice.md) "Enlighten"). `--only=enlighten` writes only
+  those folders.
+- Textures write every file `ConvertedTexture.files` lists (layers, mips, raw texels). Meshes and rigs branch on
+  `T3MeshData` to `convertT3Mesh` and `convertT3MeshRig`, each material's glTF alpha mode coming from its `Material -
+  Blend Mode` through the prop chain, mapped as S1's sets are. CSPK2 clips convert through `convertAnimation`, and
+  every `T3MaterialData` of a prop or mesh goes to `materials/<file>.json` as its typed mirror.
+- The shader stage takes every program of the slice's material CRCs at quality 0, each key from the first pack that
+  holds it ([s2/shaders](../formats/s2/shaders.md) "The packs") and every engine program of the shared `_mem` pack
+  from the `t3fxpack` packs. It translates each shader's DXBC to GLSL (`mcsm_convert/lib/src/shader/`), puts the
+  native effects in (`lib/effects/`; Ep201's `shaders/not_native.txt` is empty) and writes each program's stages under
+  `shaders/programs/` ([slice](../formats/port/slice.md) "shaders/", [s2](s2.md) "The look").
+- The slice command then builds impellerc bundles per backend and shard (`--shader-bundle`, `--jobs`), with the patched
+  engine's impellerc from `$PRISMARINE_IMPELLERC` or the newest engine build. On a Mac it compiles each Metal entry's
+  source with Apple's compiler into the library the bundle carries and no S2 shader compiles at run time
+  (prismarine_shaders, with S2's settings in `tools/mcsm/lib/src/slice/shader_bundle.dart`). For Ep201 the bundle stage
+  takes about 38 minutes at `--jobs=4` on the Mac and the libraries add about 290 MB to the slice.
+- The bundles run one impellerc process per logical processor (`defaultBundleJobs`; `MCSM_SHADER_JOBS` or `mcsm slice
+  --jobs` sets the count). Each impellerc is one busy thread for about 8 s a shard. The bundles do not depend on the
+  count: Ep201's Particle programs bundle to the same 2,769 files with 4 and 16 processes.
 
-- The shader stage takes every program of the slice's material CRCs at quality 0, each key from the first pack that holds it ([s2/shaders](../formats/s2/shaders.md) "The packs"), and every engine program of the shared `_mem` pack from the `t3fxpack` packs, translates each shader's DXBC to GLSL (`mcsm_convert/lib/src/shader/`), puts the native effects in (`lib/effects/`; Ep201's `shaders/not_native.txt` is empty), and writes each program's stages under `shaders/programs/`; the slice command then builds impellerc bundles per backend and shard (`--shader-bundle`, `--jobs`; the patched engine's impellerc from `$PRISMARINE_IMPELLERC` or the newest engine build) and, on a Mac, compiles each Metal entry's source with Apple's compiler into the library the bundle carries, so no S2 shader compiles at run time (prismarine_shaders, in prismarine, with S2's settings in `tools/mcsm/lib/src/slice/shader_bundle.dart`); for Ep201 the bundle stage takes about 38 minutes at `--jobs=4` on the Mac, a few minutes more than without the libraries, which add about 290 MB to the slice ([slice](../formats/port/slice.md) "shaders/", [s2](s2.md) "The look").
-- The shader bundles run one impellerc process per logical processor (`defaultBundleJobs`; `MCSM_SHADER_JOBS` or `mcsm slice --jobs` sets the count). Each impellerc is one busy thread for about 8 s a shard. The bundles do not depend on the count: Ep201's Particle programs bundle to the same 2,769 files with 4 and 16 processes.
+### Cooking
 
-- A change reaches a live slice through a refresh of what it touches, not a whole reslice: `tool/effects_refresh.dart <s2 install> <copy> [--only=<effect>,…]` in `tools/mcsm` rewrites the engine effects of an episode's copy (`mcsm game copy`, below) (`--only` just those folders, a trailing `*` a prefix) and the slicer's own programs (`mcsm/`) as the current slicer would and builds only their shards again (`buildEffectShaderBundle(effects:)`); the copy is checked (replayed plans against the episode's) and then taken back by `mcsm game take` (below), with no `.prev` copy kept. The depth reduction's change took 7 s that way.
-- Material programs the slicer's per-key pack selection adds (a CRC's keys spread over the packs) reach a slice by `tool/programs_refresh.dart <s2 install> <copy>` in `tools/mcsm`: on an episode's copy it writes the missing programs as the slicer would and bundles them as new shards after each effect's last, so no existing program, shard or bundle changes; `--check` lists what a slice still lacks (none: exit 0). Then `mcsm cook <copy> --programs` and a plan digest at a moment that draws none of them, unchanged against the episode. On Ep202's slice it adds 452 stage files of 9 CRCs (26 s with the shard cache warm, 153 s cold) and the cook takes 17 minutes; Ep201's 608 of 11 CRCs, the treasure room's 440 of 9.
-- A slice's cooked cache (`mcsm cook <slice> --programs`, with S2's Mesh programs merged per lighting key and surface flags: per-scene pools, texture arrays and the pulled programs into `<slice>/cooked/`; `cook/cook_geometry.dart` picks each mesh's editable glTF mesh, its UV set names and its batch records from the Telltale extras and passes the streams to `GeometryPools` of `prismarine_assets`) follows every refresh of its meshes, materials or Mesh, SceneGBuffer, ScenePreZ or SceneShadowMap programs, cooked into the copy before it is taken back: the player draws the pulled passes from it whenever it is whole and of the current cook version (`pulledDir`; no setting turns them off or names another cook). Ep201's takes ~1 min with the shard cache warm (2.1 GB). It writes S2's Mesh programs only merged per lighting key (`cook/merged_mesh.dart`, the one-builder spec's G1) as `cooked/shaders/programs/MeshMerged/` and `cooked/shaders/merged.json`, which the player's main pass draws with; a Mesh program has no pulled form of its own (Ep201: 4,829 programs bundled where 23,679 were).
-- On an S1 slice, `mcsm cook --programs` writes S1's programs instead (the renderer merge's M1a, `cook/look_programs.dart`), in the layout S2's episodes have: S1's mesh and outline programs (`packages/mcsm_look_scene/shaders/tt_mesh/`, the old look's material form; `--tt-emitted=<dir>` for another set) and S1's own passes (by `mcsm_look_scene/tt_*.shaderbundle.json`, with the full-screen vertex stage of `mcsm_look_scene/shaders/scene/`) in the effect form, with the resolve, FXAA and flat mask of `shaders/scene/`, under the episode's `shaders/programs/S1/` and its bundles; they compile for Metal and Vulkan in ~7 s. Its texts, particles, overlays, cursor and render scale draw with our own program set, shipped in the app. Beside them it writes S1's pulled data into `cooked/` (the spec of S1's cook): each scene's pools in `cooked/<scene>`, with every primitive packed as S1's look packs it (`fsceneVertices` of `mcsm_look`) and named as its runner names it (`<stem>#k`, `rigs/<rig>#k`), its arrays of RGBA8 texels decoded from the KTX2 files (`ktx2LevelRgba8`), with the maps the materials name in `extras.textures`, and the pulled forms of S1's mesh programs in `cooked/shaders` (`cook/pulled_tt_program.dart`). The meshes of the episode's `assets.json` that no scene lists, the meshes of the agents its Lua makes from a prop (the settings menu's legend buttons, the action prompts, the crafting items), go in a set of their own, `cooked/runtime` (Ep101: 39 meshes, Ep102: 50, Ep201: 104). A pulled pass finds a mesh in any cooked set. An S1 mesh has no other form. An S1 draw of a mesh in no set fails its frame ("S1/TtMeshBlendUnskinnedVertex.vert is not bundled"). The player draws S1's pulled passes from it when it is whole and of the current cook version, as S2's (`pulledDir`; no setting turns them off or names another cook).
-- The cook keeps a slice's form unless `--into=archive|folder` says otherwise. On a packed slice it reads its inputs through `GameFile` (the arrays' and the programs' cooks get the files they read by path in a temporary folder), writes its files loose into the slice and then folds them in once: `cooked.zip` written again in the order of first need, the entries that stay copied raw, the old programs, bundles and pools of a step that writes them anew left out; the data archive is written again only for S1's plain programs.
-- Compiled shader shards are cached by what they were compiled from (entries, specs, sources with every include, compile arguments, impellerc's and Apple's Metal compiler's identity) in `$MCSM_DATA/cache/shader-shards` (`ShaderShardCache` of prismarine_shaders): a slice, a refresh or a cook compiles only the shards whose sources changed, and a new impellerc or Xcode compiles everything once.
+- `mcsm cook <slice> --programs` writes a slice's cooked cache into `<slice>/cooked/`: per-scene pools, texture arrays
+  and the pulled programs. `cook/cook_geometry.dart` picks each mesh's editable glTF mesh, its UV set names and its
+  batch records from the Telltale extras and passes the streams to `GeometryPools` of `prismarine_assets`. The player
+  draws the pulled passes from the cache whenever it is whole and of the current cook version (`pulledDir`); no setting
+  turns them off or chooses another cook. Ep201's cook takes about a minute with the shard cache warm (2.1 GB).
+- On an S2 slice the cook writes S2's Mesh programs only merged per lighting key and surface flags
+  (`cook/merged_mesh.dart`, the one-builder spec's G1) as `cooked/shaders/programs/MeshMerged/` and
+  `cooked/shaders/merged.json`, the programs of the player's main pass; a Mesh program has no pulled form of its own.
+- On an S1 slice `mcsm cook --programs` writes S1's programs (`cook/look_programs.dart`) in the layout S2's episodes
+  have, under the episode's `shaders/programs/S1/` and its bundles: S1's mesh and outline programs
+  (`packages/mcsm_look_scene/shaders/tt_mesh/`; `--tt-emitted=<dir>` for another set) and S1's own passes (by
+  `mcsm_look_scene/tt_*.shaderbundle.json`, with the full-screen vertex stage of `mcsm_look_scene/shaders/scene/`) in
+  the effect form, with the resolve, FXAA and flat mask of `shaders/scene/`. They compile for Metal and Vulkan in about
+  7 s. S1's texts, particles, overlays, cursor and render scale draw with our own program set, shipped in the app
+  ([look](look.md)).
+- Beside them it writes S1's pulled data into `cooked/` ([spec](../superpowers/specs/2026-11-24-s1-cook.md)): each
+  scene's pools in `cooked/<scene>`, with every primitive packed as S1's look packs it (`fsceneVertices` of
+  `mcsm_look`) and keyed as its runner keys it (`<stem>#k`, `rigs/<rig>#k`), its arrays of RGBA8 texels decoded from
+  the KTX2 files (`ktx2LevelRgba8`) with the maps the materials list in `extras.textures` and the pulled forms of S1's
+  mesh programs in `cooked/shaders` (`cook/pulled_tt_program.dart`).
+- The meshes of an episode's `assets.json` that no scene lists, the meshes of the agents its Lua makes from a prop (the
+  settings menu's legend buttons, the action prompts, the crafting items), go in a set of their own, `cooked/runtime`
+  (Ep101: 39 meshes, Ep102: 50, Ep201: 104). A pulled pass finds a mesh in any cooked set. An S1 mesh has no other
+  form: an S1 draw of a mesh in no set fails its frame ("S1/TtMeshBlendUnskinnedVertex.vert is not bundled").
+- The cook keeps a slice's form unless `--into=archive|folder` says otherwise. On a packed slice it reads its inputs
+  through `GameFile` (the arrays' and the programs' cooks get the files they read by path in a temporary folder),
+  writes its files loose into the slice and then folds them in once: `cooked.zip` written again in the order of first
+  need, the entries that stay copied raw and the old programs, bundles and pools of a step that writes them anew left
+  out. The data archive is written again only for S1's programs in `shaders/`.
+- The cook's other steps, each alone: `--agents` (`cooked/agents.json`, `cook_agents.dart`), `--symbols`
+  (`cooked/symbols.json`), `--branches` ([branches](../formats/port/branches.md)) and `--schedule` (below).
+- Compiled shader shards are cached by what they were compiled from (entries, specs, sources with every include,
+  compile arguments, impellerc's and Apple's Metal compiler's identity) in `$MCSM_DATA/cache/shader-shards`
+  (`ShaderShardCache` of prismarine_shaders): a slice, a refresh or a cook compiles only the shards whose sources
+  changed and a new impellerc or Xcode compiles everything once.
+- A change reaches the game folder through a refresh of what it touches, not a whole reslice. `tool/effects_refresh.dart
+  <s2 install> <copy> [--only=<effect>,…]` in `tools/mcsm` rewrites the engine effects of an episode's copy (`--only`
+  just those folders, a trailing `*` a prefix) and the slicer's own programs (`mcsm/`) as the current slicer would
+  and builds only their shards again (`buildEffectShaderBundle(effects:)`).
+- `tool/programs_refresh.dart <s2 install> <copy>` adds the material programs that the slicer's per-key pack selection
+  adds (a CRC's keys spread over the packs): it writes the missing programs as the slicer would and bundles them as
+  new shards after each effect's last and no existing program, shard or bundle changes; `--check` lists what a slice
+  still lacks (none: exit 0). Then `mcsm cook <copy> --programs` and a plan digest at a moment that draws none of them,
+  unchanged against the episode. On Ep202's slice it adds 452 stage files of 9 CRCs and the cook takes 17 minutes.
+- The cooked cache follows every refresh of its meshes, materials or Mesh, SceneGBuffer, ScenePreZ or SceneShadowMap
+  programs: the copy is cooked, checked (replayed plans against the episode's) and taken back by `mcsm game take`.
 
 ### The game folder
 
-- The game's converted files sit in one folder, `$MCSM_DATA/converted/game/` ([spec](../superpowers/specs/2026-11-25-game-tree.md)): seasons, episodes and mods, each an overlay side by side, a folder of plain files at their usual paths with a `metadata.yml` in it. An overlay's `metadata.yml` names what it depends on (`dependencies: [s1]`, followed to any depth) and how it was made (`provenance:`, each step's commit `at:` and what it did `step:`, written by the tools; it replaces the old slices' `RESLICE_COMMAND.txt`); one applied on top may say `enabled: false` or `order:`. Nothing else describes an overlay: no kind, no file list. S1 takes 14.6 GB in its season and 2.5 GB in its episodes, S2 29.3 and 16.3.
-- A season holds each path once, in the version most of its episodes hold; an audio bank, an Enlighten scene, and a file with its sidecars (a clip's `.glb` and `.json`, a texture's `.png`, `.ktx2`, `.json` and mips) go into one place whole, since readers find them from each other's path, and `mcsm game check` reports a unit split across overlays. An episode holds its slice's top-level files, scenes, cooked caches and programs, and every path whose content differs from its season's. An overlay with its own boot (`manifest.json`) is playable; one without that depends on anything in a stack is applied on top of it (a mod on an episode, or on a season for all its episodes).
-- An episode sliced for the other Jesse is an overlay of its own beside the episode, `ep<n>_female` beside `ep<n>`, with its own boot and `dependencies: [<season>]`, and holds what differs from its season. `mcsm game update` makes each episode's female overlay where it is missing (after its season, for a new season), and keeps it current as it keeps the episode, by its migrations and the slicer's reminder; `--no-female` leaves them out, and `mcsm game remake` remakes the ones the folder has. A female overlay is made as a remake makes an episode: `mcsm slice <install> --episode=<set> --jesse=female --views` into staging (the slice is `slices/ep<n>_female/`), its records, programs and schedule cooked in the slice, then put in place as a new packed overlay (a remake starts its `metadata.yml` on its season; by hand, a `metadata.yml` and `mcsm game take <slice> --episode=ep<n>_female --into=archive`). An S2 slice made off a Mac takes its `shaders/` from a Mac's `mcsm slice … --jesse=female --only=shaders`. `mcsm game build` makes the seasons from the male slices alone, and the making of a female overlay does not balance its season; `mcsm game balance` counts the female overlays among the season's episodes like any other: with S1's eight in a copy of the live folder, a dry run moves 1,043 units to the season (1.05 GB of the episodes' copies fewer, 0.06 GB more), against 310 units (0.50 GB fewer) without them. Most of an overlay is its cooked cache (the scenes' pools, texture arrays and programs) and the chore records whose localization flags differ from the male sets' copies (Ep101: 2,665), with Jesse's clips (Ep101: 1,634) and the lines the female voice speaks (Ep101: 813). The player's catalog keeps it as the episode's overlay of that Jesse ([player](player.md)).
-  Each episode's overlay was made on the Mac (its scripts and logs in `$MCSM_DATA/evidence/female`: S1's and Ep201's at b92c9186, the others with the Vorbis setup that Ep202's female lines need), checked with `mcsm game check` against its slice (every file the same) and played in a new game ([player](player.md)), 8.9 GB packed in all. An S2 slice's time is mostly its shader bundles: the shard cache was cold for Ep201, Ep203 and Ep205 and warm for Ep202. The overlay folder size is its files unpacked:
+- The game's converted files are in one folder, `$MCSM_DATA/converted/game/`
+  ([spec](../superpowers/specs/2026-11-25-game-tree.md)): seasons, episodes and mods, each an overlay side by side, a
+  folder of files at their usual paths with a `metadata.yml` in it. An overlay's `metadata.yml` lists what it depends
+  on (`dependencies: [s1]`, followed to any depth) and how it was made (`provenance:`, each step's commit `at:` and
+  what it did `step:`, written by the tools); one applied on top may say `enabled: false` or `order:`. Nothing else
+  describes an overlay: no kind, no file list.
+- A season holds each path once, in the version most of its episodes hold. An audio bank, an Enlighten scene and a
+  file with its sidecars (a clip's `.glb` and `.json`, a texture's `.png`, `.ktx2`, `.json` and mips) go into one place
+  whole, since readers find them from each other's path and `mcsm game check` reports a unit split across overlays.
+  An episode holds its slice's top-level files, scenes, cooked caches and programs and every path whose content
+  differs from its season's. An overlay with its own boot (`manifest.json`) is playable; one without it that depends
+  on anything in a stack is applied on top of it (a mod on an episode, or on a season for all its episodes).
+- An overlay is packed into its archives, `<overlay>/<overlay>.zip` and `<overlay>/cooked.zip` (everything under
+  `cooked/`), with the loose files of the folder read over them
+  ([overlay archives design](../superpowers/specs/2026-12-02-overlay-archives-design.md)), or a folder of loose files.
+  `packOverlay` and `unpackOverlay` turn an overlay into either form.
+- Readers find a file through `sliceGameFile(slice, rel)` and list a folder through `sliceEntries` or `sliceFiles`
+  (`mcsm_paths`): the overlays on top, the episode, then its dependencies. Each gives a `GameFile`, a file in an
+  overlay's folder or an entry of its archives, whose bytes come into the Dart heap. `bytesAsync`, `rangeAsync` and
+  `readManyAsync` read off the calling isolate, a file on disk on dart:io's threads and an archive's entry on the
+  archive library's threads.
+- A reader that needs a path, such as the audio engine, ffmpeg or a tool that copies files, takes `sliceDiskPath`: the
+  path that a file or a folder has in its overlay's folder, or would have there for an archive's entry. `diskGameFile`
+  reads such a path and `diskFiles` lists one, in either form and `mapSliceAudio` and `mapBankAudio`
+  (`mcsm_audio_out`) map an archive's stored sounds to their paths for the audio engine and the decoders. No library,
+  tool or test reads the game folder through a path of the folder form alone and every test that reads the game
+  folder runs on both forms.
+- The programs in `shaders/` and the cooked cache in `cooked/` are an overlay's own files: the shader index, the pulled
+  passes and their scenes' pools and texture arrays read them through `OverlaySource` (`mcsm_look`), prismarine's
+  `FileSource` over the overlay's own files of either form (`overlayGameFile`, `overlayEntries`).
+- An episode reads and lists of its dependencies only the files its manifest's assets say its slice holds, as
+  GameApp.exe mounts only the episode's sets while a season holds every episode's files. It loads its own banks, scans
+  its own meshes and finds no other episode's choice log; its own folder and what lies on top are read whole. The
+  manifest records every file the slice holds: the slicer records each output (each script too) and `mcsm game
+  build`, `take` and `remake` add what a graft or refresh wrote outside it as one more asset (`kind: added`).
+  `slicePaths(slice)` is its whole view. A folder without `metadata.yml` reads as a slice of its own; an old slice path
+  (`converted/<season>/slices/<name>`, as recordings give it) reads as its episode (`resolveSlice`).
+- An episode's `assets.json` lists its assets, one entry a line (`assetEntries` of `mcsm_paths`: `source`, the walk's
+  `type` where the walk reached it as a file, the converter's `kind` and `outputs`, a clip's `skeleton`, a rig's
+  `agent`): which of its season's files it sees and the names `fileNamed` answers. Its manifest, 0.2–0.5 MB, keeps
+  the boot's facts (`season`, `scene`, `profile`, `resourceSets`, `engineApi`, `scenes`, `setFiles`) and the names the
+  player treats as missing (`unresolved`: exe cannot load, named but not in this boot).
+- What only the tools read (the slicer's warnings, the clip census, the agents' unresolved entries, the sound-event
+  references, the clips' `via` chains) is the episode's slice report, `$MCSM_DATA/reports/slices/<name>.json`
+  (`sliceRecord` reads either). `mcsm game build`, `take` and `remake` write that form and `mcsm game tidy` brings the
+  folder to it in place ([slice](../formats/port/slice.md) "In the game folder").
+- The symbols' names and the scene agents are cooked and the manifest keeps neither: `tidy`, `build`, `take` and
+  `remake` write `cooked/symbols.json` and `cooked/agents.json`. The symbols are each held symbol's name from the asset
+  sources, the unresolved names, the scripts' quoted literals from their bytecode's constants, the printable runs of
+  the bytecode and the records' names; the first spelling of a name in that order and in path order wins. The agents
+  are the slicer's per-agent walk over the episode's `json/scene` records with the prop chain from `json/prop`, read
+  back by `metaFromJson`. The player's slice index reads the agents from the cooked file and an edit of a prop or
+  scene record reaches them once cooked again (`mcsm cook <episode> --agents`).
+- An episode sliced for the other Jesse is an overlay of its own beside the episode, `ep<n>_female` beside `ep<n>`,
+  with its own boot and `dependencies: [<season>]` and holds what differs from its season. `mcsm game update` makes
+  each episode's female overlay where it is missing (after its season, for a new season) and keeps it current as it
+  keeps the episode; `--no-female` leaves them out and `mcsm game remake` remakes the ones the folder has. A remake
+  makes it as it makes an episode: `mcsm slice <install> --episode=<set> --jesse=female --views` into staging (the
+  slice is `slices/ep<n>_female/`), its records, programs and schedule cooked in the slice, then put in place as a new
+  packed overlay whose `metadata.yml` starts on its season. By hand that is a `metadata.yml` and `mcsm game take <slice>
+  --episode=ep<n>_female --into=archive`. An S2 slice made off a Mac takes its `shaders/` from a Mac's `mcsm slice …
+  --jesse=female --only=shaders`. The player's catalog keeps it as the episode's overlay of that Jesse
+  ([player](player.md)).
+- Most of a female overlay is its cooked cache (the scenes' pools, texture arrays and programs) and the chore records
+  whose localization flags differ from the male sets' copies (Ep101: 2,665), with Jesse's clips (Ep101: 1,634) and the
+  lines the female voice speaks (Ep101: 813). Every episode's female overlay was made on the Mac (scripts and logs in
+  `$MCSM_DATA/evidence/female`), checked with `mcsm game check` against its slice and played in a new game: 8.9 GB
+  packed in all, 0.34–0.51 GB an S1 episode and 0.86–1.47 GB an S2 episode. An S1 episode's slice and cook take 2–4
+  minutes each, an S2 episode's slice 12–58 minutes, mostly its shader bundles and its cook 9–14 minutes.
+- `mcsm game build` makes the seasons from the male slices alone and the making of a female overlay does not balance
+  its season. `mcsm game balance` counts the female overlays among the season's episodes like any other: with S1's
+  eight in a copy of the live folder, a dry run moves 1,043 units to the season (1.05 GB of the episodes' copies fewer,
+  0.06 GB more), against 310 units (0.50 GB fewer) without them.
+- A mod may be outside the game folder: a file `<name>.yml` in the game folder points to its folder (`path:`, relative
+  to the repository of the running code or absolute; `enabled: false` turns it off there; a missing folder adds
+  nothing). The repository's mods are in `mods/` and hold only our own files. `mcsm game mods [--check]` writes their
+  pointers and checks them: dependencies, our own files only, each module file's shipped script and each package of
+  its `metadata.yml`'s `packages:` in the repository and not changed after the mod's last commit outside its
+  `packages/`. `mcsm game update` writes them only into a game folder it makes and a build of the player leaves an
+  existing folder's pointers alone.
+- A folder of a mod with the name of an overlay (`mods/ui/s2/`) applies on top of that overlay alone, before the mod's
+  own files; the mod's own layer does not read it, nor its Dart packages in `packages/`. `sliceEntries(..., mods:
+  false)` lists without the mods on top. The cook reads no mod Lua: a mod's records and dialogs alone make an episode's
+  cooked records stale.
 
-  | Episode | Slice (s) | Records, programs, schedule (s) | Slice packed (GB) | Overlay folder (GB) | Overlay packed (GB) |
-  | --- | --- | --- | --- | --- | --- |
-  | Ep101 | 149 | 142 | 1.2 | 1.54 | 0.44 |
-  | Ep102 | 154 | 171 | 1.5 | 1.24 | 0.51 |
-  | Ep103 | 134 | 140 | 1.2 | 0.96 | 0.36 |
-  | Ep104 | 157 | 179 | 1.5 | 1.92 | 0.50 |
-  | Ep105 | 233 | 154 | 1.4 | 1.84 | 0.34 |
-  | Ep106 | 190 | 206 | 1.1 | 2.01 | 0.39 |
-  | Ep107 | 205 | 146 | 1.5 | 1.70 | 0.38 |
-  | Ep108 | 237 | 133 | 1.3 | 1.91 | 0.37 |
-  | Ep201 | 3502 | 810 | 3.8 | 2.61 | 1.13 |
-  | Ep202 | 700 | 674 | 3.6 | 2.23 | 1.07 |
-  | Ep203 | 1716 | 540 | 2.8 | 1.54 | 0.86 |
-  | Ep204 | 1972 | 701 | 3.6 | 1.91 | 1.04 |
-  | Ep205 | 3236 | 812 | 4.0 | 2.94 | 1.47 |
-- A mod may live outside the game folder: a file `<name>.yml` in the game folder points to its folder (`path:`, relative to the repository of the running code or absolute; `enabled: false` turns it off there; a missing folder adds nothing). The repository's mods are in `mods/` and hold only our own files; `mcsm game mods [--check]` writes their pointers and checks them (dependencies, our own files only, each module file's shipped script, each package of its `metadata.yml`'s `packages:` in the repository and not changed after the mod's last commit outside its `packages/`); `mcsm game update` writes them only into a game folder it makes, so a build of the player leaves an existing folder's pointers alone. A folder of a mod with the name of an overlay (`mods/ui/s2/`) applies on top of that overlay alone, before the mod's own files; the mod's own layer does not read it, nor its Dart packages in `packages/`. `sliceEntries(..., mods: false)` lists without the mods on top. The cook reads no mod Lua: a mod's records and dialogs alone make an episode's cooked records stale.
-- Readers find a file through `sliceGameFile(slice, rel)` and list a folder through `sliceEntries` or `sliceFiles` (`mcsm_paths`): the overlays on top, the episode, then its dependencies. Each gives a `GameFile`, a file in an overlay's folder or an entry of its archives, `<overlay>/<overlay>.zip` and `<overlay>/cooked.zip` (everything under `cooked/`), with the loose files of the folder read over them (the [overlay archives design](../superpowers/specs/2026-12-02-overlay-archives-design.md)); its bytes come into the Dart heap. `bytesAsync`, `rangeAsync` and `readManyAsync` read off the calling isolate, a file on disk on dart:io's threads and an archive's entry on the archive library's threads. A reader that needs a path, such as the audio engine, ffmpeg or a tool that copies files, takes `sliceDiskPath`: the path that a file or a folder has in its overlay's folder, or would have there for an archive's entry. `diskGameFile` reads such a path and `diskFiles` lists one, in either form, and `mapSliceAudio` and `mapBankAudio` (`mcsm_audio_out`) map an archive's stored sounds to their paths for the audio engine and the decoders. No library, tool or test reads the game folder through a path of the folder form alone, and every test that reads the game folder runs on both forms. `packOverlay` and `unpackOverlay` turn an overlay into either form. The programs in `shaders/` and the cooked cache in `cooked/` are an overlay's own files: the shader index, the pulled passes and their scenes' pools and texture arrays read them through `OverlaySource` (`mcsm_look`), prismarine's `FileSource` over the overlay's own files of either form (`overlayGameFile`, `overlayEntries`). An episode reads and lists of its dependencies only the files its manifest's assets say its slice holds (GameApp.exe mounts only the episode's sets; a season holds every episode's files), so it loads its own banks, scans its own meshes and finds no other episode's choice log; its own folder and what lies on top are read whole. The manifest records every file the slice holds: the slicer records each output (each script too), and `mcsm game build`, `take` and `remake` add what a graft or refresh wrote outside it as one more asset (`kind: added`). `slicePaths(slice)` is its whole view. A folder without `metadata.yml` reads as a slice of its own; an old slice path (`converted/<season>/slices/<name>`, as recordings name it) reads as its episode (`resolveSlice`).
-- An episode's `assets.json` lists its assets, one entry a line (`assetEntries` of `mcsm_paths`: `source`, the walk's `type` where the walk reached it as a file, the converter's `kind` and `outputs`, a clip's `skeleton`, a rig's `agent`): which of its season's files it sees, and the names `fileNamed` answers. Its manifest keeps the boot's facts (`season`, `scene`, `profile`, `resourceSets`, `engineApi`, `scenes`, `setFiles`) and the names the player treats as missing (`unresolved`: exe cannot load, named but not in this boot), 0.2–0.5 MB.
-- An episode's manifest keeps what the player reads; what only the tools read (the slicer's warnings, the clip census, the agents' unresolved entries, the sound-event references, the clips' `via` chains) is its slice report, `$MCSM_DATA/reports/slices/<name>.json` (`sliceRecord` reads either). `mcsm game build`, `take` and `remake` write that form, and `mcsm game tidy` brings the folder to it in place; the treehouse's manifest went from 16.0 to 6.7 MB, Ep205's from 58.8 to 47.1 (most of what is left is the agents, which the cook will take; the one-game-folder spec, "Applying the verdicts"). The symbols' names and the scene agents are cooked: `tidy`, `build`, `take` and `remake` write `cooked/symbols.json` (`mcsm cook <episode> --symbols` alone; each held symbol named by the asset sources, the unresolved names, the scripts' quoted literals from their bytecode's constants, the printable runs of the bytecode and the records' names, the first spelling of a name in that order and in path order winning) and `cooked/agents.json` (`cook_agents.dart`: the slicer's per-agent walk over the episode's `json/scene` records with the prop chain from `json/prop`, read back by `metaFromJson`), and the manifest keeps neither; the player's slice index reads the agents from the cooked file, so an edit of a prop or scene record reaches them once cooked again (`mcsm cook <episode> --agents`). The manifests are 3.7–9.9 MB.
-- `mcsm game` in `tools/mcsm`: `build` (the folder made from slices in the old place, each file an APFS clone on macOS, a hard link elsewhere; paths compared without case), `check` (every file of those slices, of either form and the female ones `ep<n>_female` among them, read through the lookup and compared by content, and each episode's whole view without its mods against its slice's files), `remake` (stale episodes, below), `tidy` (the manifests brought to the folder's form), `copy <episode> <dir> [--only=<folder>,…]` (an episode's whole view in a new folder, or only those folders of it: APFS clones on macOS, copies elsewhere, a packed overlay's entries written out, so a tool may write into it) `take <dir> --episode=… --step=… [--at=<commit>] [--into=archive|folder] [--only=<folder>,…]` (a slice of either form put in an episode's place: its own files and what differs from its season into a new overlay, swapped in whole, in the episode's form by default; a packed one gets a packed slice's entries copied raw; with `--only` the folder holds those folders alone, which replace the episode's own files there while its other files stay, a packed episode's entries copied raw), `pack <overlay>… [--check]` (the overlay's two archives written in the order of first need, an archive that stays the same left as it is, an episode's from its schedule and a season's from its episodes' schedules, its loose files folded in), `unpack <overlay> [<path>…]` (entries written as loose files; all of them make a folder overlay again) and `mark <episode>… --step=… [--at=<commit>]` (a provenance step added, no file changed). `pack`, `unpack`, `balance` and the slicer's archive writer refuse an overlay that holds a link to a folder, whose files they would take and delete as the overlay's own. `unpack` writes each file new and renames it over its path, so a hard link there keeps the file it shares. Each takes `--out=<game folder>` for a folder other than the live one.
-- A refresh writes into a copy of the episode (`mcsm game copy`) and `mcsm game take` puts the copy in place; a refresh of some folders copies and takes those folders alone (`--only`), which leaves a packed episode packed. A reslice writes a new slice and is taken the same way. No `.prev` is kept.
-- `mcsm game update [--check] [--into=archive|folder]` brings the folder up to date from the installs (the player's `game` step): a season without a folder is made whole (each episode sliced and cooked into staging, then `build`, then each overlay packed unless `--into=folder`), each overlay below the tools' format is migrated (below), an episode of a made season without its folder is made as `remake` makes it, and each episode's cooked records (agents, symbols, branches, schedule) are cooked again where missing or older than the files they come from (its manifest, asset list, records, flows, scripts, its mods, its season's). An episode whose slicer code changed since its last step is not made again: the update and `--check` print the slicer's commits since that step with a reminder to register a migration when its output changed, or else to mark the episode current (`mcsm game mark`). `--check` exits 0 on reminders alone. After the episodes it makes, the update balances their seasons (`mcsm game balance [--season=…] [--dry-run]`): a remake puts what it changed into its own episode, so once most of a season's episodes hold a new version, the season takes it back and only the episodes that differ keep their own; every episode reads the same bytes before and after (the tool checks each moved file). A packed season takes its new versions as loose files, its archive written again only when a version leaves a path out; a packed episode's archive is written again without the copies it drops. A remake keeps the episode's form. A `hold:` in an overlay's `metadata.yml` says why its remakes wait, and the update and the migrations skip them (S2's: capture comparisons first); `mcsm game remake` takes a remake that would change an episode only with `--accept-changes`, and else records the check in its provenance. `--check` reads the slicer's history with two git calls and the records' times (a packed overlay's from its archive's index, in two-second steps), about 1.6 s with both seasons current.
-- Each season and episode records the format of its files as `format:` in its `metadata.yml`, a whole number: `gameFormat` of `mcsm_paths` is the format the current slicer and cook write, and an overlay without the key reads as 0 ([production design](../superpowers/specs/2026-12-03-production-design.md) "Migrations"). The slicer puts `format` into a slice's manifest; `mcsm game build`, `take` and `remake` carry it into the episode's `metadata.yml` (the game folder's manifest leaves it out), a refreshed copy keeps the episode's format, and a season takes the lowest of its episodes'. The registry in `tools/mcsm/lib/src/game/game_migrations.dart` lists each step from one format to the next with its kind: a mark (no file changes), a recook (cook steps `agents`, `symbols`, `branches`, `programs`, `schedule` again in place), a refresh (`mcsm slice --only=<part>` over a copy of the folders that the part writes, `textures/`, `shaders/` or the preload records, then taken with `--only`) or a remake (sliced and cooked whole). An overlay's steps fold into one plan: a remake alone when any step remakes or the format is below `remakeBelow`, else the parts once and then the cook steps once in the cook's order. `mcsm game update` runs the plans before its remakes (`game_migrate.dart`, the work in `game_migrate_work.dart`): each overlay gets `migrating: <format>` first, then its work, then its new `format:` and a provenance step at the tools' commit, which ends the reminder of the slicer's commits before it, episodes before their season, a season balanced after a refresh or a remake of its episodes and waiting while one of them failed or is held; a crash leaves `migrating:` and the next update runs that plan again. An overlay of a newer format stops the update. `--check` lists each plan (`ep101: format 0 to 1, mark`), and `mcsm game migrations [--json]` prints the registry for a release's `release.json`. Each migration says whether the players of the format before it still read what it makes (`breaks:`, false for a mark). The tools write `compatible:` beside `format:`, the `to` of the last migration that breaks. A player reads an overlay whose `compatible` is at most its own format ([player](player.md)). The slicer records its arguments after the install in the slice's manifest, and `build`, `take` and `remake` write them into the overlay's `metadata.yml` as `slice:`. A migration slices an overlay with them, else with the table of `mcsm game` (`gameSlices`). A female overlay without them takes its episode's with `--jesse=female`. The first step, 0 to 1, is a mark of the folders made before formats were recorded. A test pins prismarine's `cookVersion` to the registry's `formatCookVersion`: a pin that changes the cook's format needs a recook migration.
-- An episode's preload schedule (`mcsm cook <episode> --schedule`, `cooked/schedule.json`; `tools/mcsm/lib/src/cook/cook_schedule.dart`) comes from the game's own preload packages ([s2/data-files](../formats/s2/data-files.md) "Preload packages", [telltale/scene](../formats/telltale/scene.md) for S1's), the low-end copies left out: each scene's files, and for each dialog each start node's run with the second each file is first and last needed and each node's place in a run. Names resolve to the slice's own files: a mesh's GLB, a texture's KTX2, a chore's record, a clip's GLB (a prop's clip its JSON form; a clip that several skeletons hold, the first skeleton's copy by path), a skeleton and a character's property set to its rig (`skM1_axel.prop` to `rigs/skM1_axel.glb`). The cook adds the part it derives from the episode's own files (`cook_schedule_flow.dart`, the [streaming spec](../superpowers/specs/2026-12-01-streaming-design.md) "The schedule derived from the flow"): `common` (the engine's textures, the font pages and the textures that the scripts give as strings, such as S1's inventory icons), each scene's cooked render files (the inputs of `cooked/<scene>/cooked.json`) and the textures that its dialogs' script nodes give as strings after its package's files, `next` (the scenes that can follow each scene with the seconds from its open) and the scenes in the order a new game first reaches them. The archives' need order follows that order. The schedule is cooked after the scenes (`makeSlice`) and is stale when a scene's cook is newer (`staleRecords`). Ep201's has 18,280 files and 102 scenes in 2.5 MB, Ep101's 13,843 files and 92 scenes in 2.0 MB. Ep201's unresolved names are 20 normal maps that the episode holds no file for, which its materials do not read, with 32 clips that no scene's skeleton converts. Most of Ep101's are the part meshes of characters and props that it draws from their rigs (781 names, 713 of them characters'), with clips and chores that the episode does not hold.
-- An episode is stale when a commit since the last its `provenance:` names changed the slicer code (`game_remake.dart`'s table, wide on purpose). `mcsm game remake [--check]` slices a stale episode whole from the install into staging, cooks its programs and puts it in place, but only when every file it saw comes out the same, or with `--accept-changes`.
+### The game tools
+
+- `mcsm game` in `tools/mcsm` (each takes `--out=<game folder>` for a folder other than the live one):
+  - `build`: the folder made from slices in the old place, each file an APFS clone on macOS, a hard link elsewhere;
+    paths compared without case.
+  - `check`: every file of those slices, of either form and the female ones among them, read through the lookup and
+    compared by content and each episode's whole view without its mods against its slice's files.
+  - `remake [--check]`: a stale episode sliced whole from the install into staging, its programs cooked and put in
+    place, but only when every file it saw comes out the same, or with `--accept-changes`; else the check is recorded
+    in its provenance. An episode is stale when a commit since the last its `provenance:` gives changed the slicer
+    code (`game_remake.dart`'s table, wide on purpose). A remake keeps the episode's form.
+  - `tidy`: the manifests brought to the folder's form.
+  - `copy <episode> <dir> [--only=<folder>,…]`: an episode's whole view in a new folder, or only those folders of it,
+    as APFS clones on macOS and copies elsewhere, a packed overlay's entries written out; a tool may write into the copy.
+  - `take <dir> --episode=… --step=… [--at=<commit>] [--into=archive|folder] [--only=<folder>,…]`: a slice of either
+    form put in an episode's place, its own files and what differs from its season into a new overlay, swapped in
+    whole, in the episode's form by default; a packed one gets a packed slice's entries copied raw. With `--only` the
+    folder holds those folders alone, which replace the episode's own files there while its other files stay.
+  - `pack <overlay>… [--check]`: the overlay's two archives written in the order of first need, an archive that stays
+    the same left as it is, an episode's from its schedule and a season's from its episodes' schedules, its loose
+    files folded in.
+  - `unpack <overlay> [<path>…]`: entries written as loose files; all of them make a folder overlay again. It writes
+    each file new and renames it over its path and a hard link there keeps the file it shares.
+  - `mark <episode>… --step=… [--at=<commit>]`: a provenance step added, no file changed.
+  - `balance [--season=…] [--dry-run]`, `mods`, `migrations [--json]` and `update` (below).
+- `pack`, `unpack`, `balance` and the slicer's archive writer refuse an overlay that holds a link to a folder, whose
+  files they would take and delete as the overlay's own.
+- A refresh writes into a copy of the episode (`mcsm game copy`) and `mcsm game take` puts the copy in place; a refresh
+  of some folders copies and takes those folders alone (`--only`), which leaves a packed episode packed. A reslice
+  writes a new slice and is taken the same way. No `.prev` is kept.
+- `mcsm game update [--check] [--into=archive|folder]` brings the folder up to date from the installs
+  ("Finding the installs" above; the player's `game` step). A season without a folder is made
+  whole: each episode sliced and cooked into staging, then `build`, then each overlay packed unless `--into=folder`.
+  Each overlay below the tools' format is migrated (below), an episode of a made season without its folder is made as
+  `remake` makes it and each episode's cooked records (agents, symbols, branches, schedule) are cooked again where
+  missing or older than the files they come from (its manifest, asset list, records, flows, scripts, its mods, its
+  season's).
+- An episode whose slicer code changed since its last step is not made again: the update and `--check` print the
+  slicer's commits since that step with a reminder to register a migration when its output changed, or else to mark
+  the episode current (`mcsm game mark`). `--check` exits 0 on reminders alone. It reads the slicer's history with two
+  git calls and the records' times (a packed overlay's from its archive's index, in two-second steps), about 1.6 s
+  with both seasons current.
+- After the episodes it makes, the update balances their seasons (`mcsm game balance`): a remake puts what it changed
+  into its own episode and once most of a season's episodes hold a new version, the season takes it back and only the
+  episodes that differ keep their own. Every episode reads the same bytes before and after; the tool checks each moved
+  file. A packed season takes its new versions as loose files, its archive written again only when a version leaves a
+  path out; a packed episode's archive is written again without the copies it drops.
+- A `hold:` in an overlay's `metadata.yml` says why its remakes wait and the update and the migrations skip them (S2's:
+  capture comparisons first).
+
+### Formats and migrations
+
+- Each season and episode records the format of its files as `format:` in its `metadata.yml`, a whole number:
+  `gameFormat` of `mcsm_paths` is the format the current slicer and cook write and an overlay without the key reads as
+  0 ([production design](../superpowers/specs/2026-12-03-production-design.md) "Migrations"). The slicer puts `format`
+  into a slice's manifest; `mcsm game build`, `take` and `remake` carry it into the episode's `metadata.yml` (the game
+  folder's manifest leaves it out), a refreshed copy keeps the episode's format and a season takes the lowest of its
+  episodes'.
+- The registry in `tools/mcsm/lib/src/game/game_migrations.dart` lists each step from one format to the next with its
+  kind: a mark (no file changes), a recook (cook steps `agents`, `symbols`, `branches`, `programs`, `schedule` again in
+  place), a refresh (`mcsm slice --only=<part>` over a copy of the folders that the part writes, `textures/`,
+  `shaders/` or the preload records, then taken with `--only`) or a remake (sliced and cooked whole). The first step,
+  0 to 1, is a mark of the folders made before formats were recorded.
+- An overlay's steps fold into one plan: a remake alone when any step remakes or the format is below `remakeBelow`,
+  else the parts once and then the cook steps once in the cook's order. `mcsm game update` runs the plans before its
+  remakes (`game_migrate.dart`, the work in `game_migrate_work.dart`). Each overlay gets `migrating: <format>` first,
+  then its work, then its new `format:` and a provenance step at the tools' commit, which ends the reminder of the
+  slicer's commits before it. Episodes go before their season and a season is balanced after a refresh or a remake of
+  its episodes and waits while one of them failed or is held. A crash leaves `migrating:` and the next update runs
+  that plan again. An overlay of a newer format stops the update.
+- `--check` lists each plan (`ep101: format 0 to 1, mark`) and `mcsm game migrations [--json]` prints the registry for
+  a release's `release.json`. Each migration says whether the players of the format before it still read what it
+  makes (`breaks:`, false for a mark). The tools write `compatible:` beside `format:`, the `to` of the last migration
+  that breaks. A player reads an overlay whose `compatible` is at most its own format ([player](player.md)).
+- The slicer records its arguments after the install in the slice's manifest and `build`, `take` and `remake` write
+  them into the overlay's `metadata.yml` as `slice:`. A migration slices an overlay with them, else with the table of
+  `mcsm game` (`gameSlices`); a female overlay without them takes its episode's with `--jesse=female`.
+- A test pins prismarine's `cookVersion` to the registry's `formatCookVersion`: a pin that changes the cook's format
+  needs a recook migration.
+
+### The preload schedule
+
+- An episode's preload schedule (`mcsm cook <episode> --schedule`, `cooked/schedule.json`;
+  `tools/mcsm/lib/src/cook/cook_schedule.dart`) comes from the game's own preload packages
+  ([s2/data-files](../formats/s2/data-files.md) "Preload packages", [telltale/scene](../formats/telltale/scene.md) for
+  S1's), the low-end copies left out: each scene's files and for each dialog each start node's run with the second
+  each file is first and last needed and each node's place in a run.
+- Names resolve to the slice's own files: a mesh's GLB, a texture's KTX2, a chore's record, a clip's GLB (a prop's
+  clip its JSON form; a clip that several skeletons hold, the first skeleton's copy by path), a skeleton and a
+  character's property set to its rig (`skM1_axel.prop` to `rigs/skM1_axel.glb`).
+- The cook adds the part it derives from the episode's own files (`cook_schedule_flow.dart`, the
+  [streaming spec](../superpowers/specs/2026-12-01-streaming-design.md) "The schedule derived from the flow"):
+  `common` (the engine's textures, the font pages and the textures that the scripts give as strings, such as S1's
+  inventory icons), each scene's cooked render files (the inputs of `cooked/<scene>/cooked.json`) and the textures
+  that its dialogs' script nodes give as strings after its package's files, `next` (the scenes that can follow each
+  scene with the seconds from its open) and the scenes in the order a new game first reaches them. The archives' need
+  order follows that order.
+- The schedule is cooked after the scenes (`makeSlice`) and is stale when a scene's cook is newer (`staleRecords`).
+  Ep201's has 18,280 files and 102 scenes in 2.5 MB, Ep101's 13,843 files and 92 scenes in 2.0 MB. Ep201's unresolved
+  names are 20 normal maps without a file in the episode, which its materials do not read, with 32 clips that no
+  scene's skeleton converts. Most of Ep101's are the part meshes of characters and props that it draws from their rigs
+  (781 names, 713 of them characters'), with clips and chores that the episode does not hold.
 
 ### Season handling
 
-- Season-specific install facts go in `GameProfile` (with its traced builds: the GOG builds of both seasons, which the Mac's and the Windows PC's installs are), slicer tables in `SliceSeason`, runtime facts in `GameSeason` ([runtime](runtime.md)).
-- `SliceSeason` holds the male-Jesse voice sets (S1 `JesseMale`, `JesseMale<n>`, `JesseMaleChores<n>`; S2 the first two, as S2 registers no `JesseMaleChores<n>`), the shipped choice logs' prefix (`generatedLog10`, `generatedLog20`), the files a season loads by names no Lua constant holds (S2: `dialog_system_settings.dss`, `LanguageLookup.llm` and Jesse's look textures `skM1_jesse201_{skin,hair,clothes}{A..F}.d3dtx`, which `PlayerChoice.lua` builds by concatenation, and the episode select's tile and panel pictures `ui_carouselElementEpisode_image` / `ui_carouselDisplay_image` .. `Episode<n>` with their `_jesse<k>` forms, which the menu's Lua builds so and which resolve through the main menu's boot) and whether the walk follows preload packages (S2 only).
-- New code that needs a slice path uses `convertedSlice(...)`, never `converted/s1/...`.
+- Season-specific install facts go in `GameProfile` (with its traced builds: the GOG builds of both seasons, which the
+  Mac's and the Windows PC's installs are), slicer tables in `SliceSeason`, runtime facts in `GameSeason`
+  ([runtime](runtime.md)).
+- `SliceSeason` holds the male-Jesse voice sets (S1 `JesseMale`, `JesseMale<n>`, `JesseMaleChores<n>`; S2 the first two,
+  as S2 registers no `JesseMaleChores<n>`), the shipped choice logs' prefix (`generatedLog10`, `generatedLog20`),
+  whether the walk follows preload packages (S2 only) and the files a season loads by names no Lua constant holds. For
+  S2 those are `dialog_system_settings.dss`, `LanguageLookup.llm`, Jesse's look textures
+  `skM1_jesse201_{skin,hair,clothes}{A..F}.d3dtx`, which `PlayerChoice.lua` builds by concatenation and the episode
+  select's tile and panel pictures `ui_carouselElementEpisode_image` / `ui_carouselDisplay_image` .. `Episode<n>` with
+  their `_jesse<k>` forms, which the menu's Lua builds so and which resolve through the main menu's boot.
+- New code that needs a slice path uses `convertedSlice(...)`, not `converted/s1/...`.
 
 ## How to check it
 
-- `dart test` in `packages/telltale`, `packages/fmod_bank`, `packages/mcsm_convert` and `tools/mcsm`; tests tagged `gamedata` need the installs (`MCSM_S1`, `MCSM_S2`).
-- `mcsm verify s1|s2` checks every archive; `mcsm json s2 --check` round-trips every S2 narrative class, prop, animation, `.dss`, `.llm` and preload package with 0 failures.
-- glTF changes: run the Khronos validator over the whole output (`research/2026-10-10/gltfval/validate-all.sh <dir>`), never with a capped issue count.
-- Slicer changes: reslice the treehouse and one episode into your own directory and `diff -r` against the live slice; the episode check ([testing](testing.md)) reports every slicer gap.
-- A slicer change that moves the live slices is followed by a reslice, a corpus sync and a re-baseline by the coordinator.
+- `dart test` in `packages/telltale`, `packages/fmod_bank`, `packages/mcsm_convert`, `packages/mcsm_paths` and
+  `tools/mcsm`; tests tagged `gamedata` need the installs (`MCSM_S1`, `MCSM_S2`).
+- `mcsm verify s1|s2` checks every archive; `mcsm json s2 --check` round-trips every S2 narrative class, prop,
+  animation, `.dss`, `.llm` and preload package with 0 failures.
+- glTF changes: run the Khronos validator over the whole output (`research/2026-10-10/gltfval/validate-all.sh <dir>`),
+  never with a capped issue count.
+- Slicer changes: reslice the treehouse and one episode into your own directory and compare against the live episode
+  (`mcsm game check`, or `diff -r` on folder forms); the episode check ([testing](testing.md)) reports every slicer gap.
+- `mcsm game update --check` says whether a slicer change made any part of the game folder stale and lists the
+  migration plans.
+- A slicer change that moves the game folder's files is followed by its refresh, migration or remake, a corpus sync
+  and a re-baseline by the coordinator.
 
 ## Open items
 
-- The live folder's `cooked/symbols.json` files predate J1 (the literals from the bytecode, 2c700d8d8): they differ from a new cook only in the case of a few names (`root`/`Root` in ep102, ep104, ep105 and ep107; `button`, `name`, `c` in each S2 overlay, from the old regex's quote pairing). Only the debug panel, the census and the episode check read them, so they take J1's output at each overlay's next refresh or remake rather than a copy of every packed view now.
-- The migrations' work with the real slicer and cook (`ToolWork`: a recook in place on a packed episode, a refresh over a copy, a remake) has run only through tests with a fake slicer; the first registry step is a mark, which runs no tool. The first recook or refresh migration is checked on a copy of an episode before it lands.
-- S2 readers: `.probe` (TetrahedralMeshData); the slicer leaves S2's `.probe` files as failed assets (`probe: not MSV5`).
-- Which UI and logic scenes S2's Lua adds to the treasure room (`--add-scenes`, as the S1 treehouse slice has) is S2c's to trace.
-- Clip gaps that are true data absences (agents a chore names that its scene lacks) stay listed in the manifest's `audit`.
+- The live folder's `cooked/symbols.json` files predate the scripts' literals read from their bytecode: they differ
+  from a new cook only in the case of a few names (`root`/`Root` in ep102, ep104, ep105 and ep107; `button`, `name`,
+  `c` in each S2 overlay, from the old regex's quote pairing). Only the debug panel, the census and the episode check
+  read them and they take the new output at each overlay's next refresh or remake.
+- The migrations' work with the real slicer and cook (`ToolWork`: a recook in place on a packed episode, a refresh over
+  a copy, a remake) has run only through tests with a fake slicer; the first registry step is a mark, which runs no
+  tool. The first recook or refresh migration is checked on a copy of an episode before it lands.
+- S2 readers: `.probe` (TetrahedralMeshData); the slicer leaves S2's `.probe` files as failed assets (`probe: not
+  MSV5`).
+- The UI and logic scenes S2's Lua adds to the treasure room (`--add-scenes`, as the S1 treehouse slice has) are not
+  traced yet.
+- Clip gaps that are true data absences (agents a chore lists that its scene lacks) stay listed in the slice report's
+  `audit`.

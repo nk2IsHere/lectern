@@ -1,7 +1,7 @@
 # Ep203 and Ep204 playtest sound against Minecraft2.exe
 
 Question: do the owner's sound notes of the Ep203 and Ep204 playtests (a line too early in the maze, the ambience at Cell Xara's "that's so not good", loud footsteps in the maze's return, a muffled Next Time On, the log's missing events) differ from what Minecraft2.exe plays?
-Answer: no; each is the exe's behaviour (docs/areas/s2.md "The owner's Ep203 and Ep204 playtests", sound; the quirks it links).
+Answer: no; each is the exe's behaviour (the Ep203 and Ep204 quirks in docs/quirks/).
 
 - `node_run.sh`, `node_run.txt`: an exe debug start, then a node of the scene's dialog (Game.lua's `Game_RunSceneDialog`), with the FMOD calls logged; `FIRST` switches to another project first (the 202 → 203 bank check). Run under the S2 Wine lock.
 - `focus_run.sh`, `focus_run.txt`: a debug start left alone, with an event each time the reticle's focus or a useable's validity, hull distance or alpha changes (ReticleSelection.lua's own fields).

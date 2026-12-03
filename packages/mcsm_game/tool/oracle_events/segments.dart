@@ -1,6 +1,6 @@
 // A multi-scene run compared scene by scene: each segment from its own
 // anchor to the swap that ends it, as the frames between scenes follow the
-// next location's loads (areas/s2.md "Episode 201").
+// next location's loads (areas/s2.md "Playback").
 import 'compare.dart';
 
 /// One scene of a run: from [anchor] (compare.dart's [anchorIndex]) to the
@@ -54,7 +54,7 @@ const ep201NewGameSegments = <Segment>[
 
 /// Ep201 to the caves: the new game's segments, then BeaconTown from its
 /// first chore to its swap (the comparison drive,
-/// areas/s2.md "Episode 201").
+/// areas/s2.md "Playback").
 const ep201BeaconTownSegments = <Segment>[
   ...ep201NewGameSegments,
   Segment(

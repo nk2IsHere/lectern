@@ -23,7 +23,7 @@ Minecraft2.exe cannot load them in those episodes, so the resource, the chore or
 **Evidence.**
 After `SubProject_Switch` to Minecraft203, `ResourceExists` answers false for the first three rows' Ep203 files, for `fx_fireballGhast_explosion_10.chore`, `adv_prisonMaze_return_quickBuild_choreplay_02.chore` and `ui_keyArt_aspectRatio.chore`, and true for `fx_fireballGhast_explosion_9.chore` and `adv_prisonMaze_return_quickBuild_choreplay_01.chore`; after the switch to Minecraft204 it answers false for the two cell chores and the key art chore and true for the Lluna blink and the giant enderman's idle (`data/evidence/anim2/oracle/boot_files.log`).
 `mcsm ls s2 --all-copies` lists the archives above.
-What the owner saw beside these log lines (Lluna's face in Ep204's recap, the ghasts in the maze) has causes of its own ([s2](../areas/s2.md) "The owner's Ep203 and Ep204 playtests").
+What the owner saw beside these log lines (Lluna's face in Ep204's recap, the ghasts in the maze) has causes of its own: the look-at fix in [chore-mixing](../formats/telltale/chore-mixing.md) and [Q-ep203-ghasts-snap-to-walk-boxes](Q-ep203-ghasts-snap-to-walk-boxes.md).
 
 **Patch idea.**
 None: the data is the shipped game's.

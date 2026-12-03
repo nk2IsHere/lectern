@@ -2,333 +2,630 @@
 
 ## What it is
 
-The target is at least 60 fps in every scene on the reference M2 Pro: frame time ≤ 16.7 ms at p99 and max, with memory bounded through an episode ([goals](../memory/goals.md)).
-Every optimisation keeps frames, events and audio byte-identical.
-Work now goes only to the heavy scenes (crowds and mesh-heavy shots) and to structural causes.
+The target is at least 60 fps in every scene on the reference M2 Pro, frame time ≤ 16.7 ms at p99 and max, with memory
+bounded through an episode and the same on the workstation's RTX at 4K ([goals](../memory/goals.md)). Every
+optimisation keeps frames, events and audio byte-identical. Work goes to the heavy scenes (crowds and mesh-heavy shots)
+and to structural causes. This page holds the latest measurement of each kind with its date and machine;
+[state](../memory/state.md) "Where performance stands" gives today's headline.
 
 ## Code
 
 - The sim isolate and replica: `apps/mcsm_player/lib/src/sim/`, `packages/mcsm_game/lib/src/sim/`.
-- Loads and preloads: `prismarine_jobs` (the worker pool, in prismarine), `packages/mcsm_game/lib/src/scenes/preloader.dart` (the dialog lookahead), `apps/mcsm_player/lib/src/app/session/scene_hosts.dart` (paced GPU builds), `apps/mcsm_player/lib/src/sim/audio_preload.dart`.
+- Loads and preloads: `prismarine_jobs` (the worker pool and `MemoryRoom`, in prismarine),
+  `packages/mcsm_game/lib/src/scenes/preloader.dart` (the dialog lookahead),
+  `apps/mcsm_player/lib/src/app/session/scene_hosts.dart` (paced GPU builds), `apps/mcsm_player/lib/src/sim/audio_preload.dart`.
 - GC pacing, frame pacing and the macOS frame limiter: `prismarine_loop` (prismarine, its `docs/areas/loop.md`).
-- Profiling: `FrameProfiler` and the panel's frame graph (`prismarine_debug`, its `docs/areas/debug.md`), the player's `debug/profiling.dart` and `debug/debug_state.dart` (the summary windows, the frame groups). The heap and allocation profiler and the VM-service profiler are prismarine's `prismarine_profiler` (its `docs/areas/profiler.md`), run from the pinned checkout with `dart tools/profiler/profiler.dart <tool>`. `tools/profiler/` keeps the scene bench and the GPU pass trace of the player.
+- Profiling: `FrameProfiler` and the panel's frame graph (`prismarine_debug`, its `docs/areas/debug.md`), the player's
+  `debug/profiling.dart` and `debug/debug_state.dart` (the summary windows, the frame groups). The heap and allocation
+  profiler and the VM-service profiler are prismarine's `prismarine_profiler` (its `docs/areas/profiler.md`), run from
+  the pinned checkout with `dart tools/profiler/profiler.dart <tool>`. `tools/profiler/` keeps the scene bench and the
+  GPU pass trace of the player.
 - Retained per-frame collections: `prismarine_kept` (prismarine) (`KeptMap`, `KeptSet`, `KeptList`).
-- Headless benches in `packages/mcsm_game/tool/`: `bench.dart`, `route_bench.dart`, `sim_gc_bench.dart`, `preload_check.dart`, `snap_bench.dart`; the per-scene player benchmark is `dart run tools/profiler/bin/scene_bench.dart`, which builds the release player with the prismarine command unless `--player` gives one, and `dart run tools/profiler/bin/profile_player.dart <out> [player args]` profiles a run of the profile player over `PROFILE_WINDOWS`.
+- Headless benches in `packages/mcsm_game/tool/`: `bench.dart`, `route_bench.dart`, `sim_gc_bench.dart`,
+  `preload_check.dart`, `snap_bench.dart`, `plan_check.dart`, `route_plan.dart`, `warm_check.dart`. The per-scene player
+  benchmark is `dart run tools/profiler/bin/scene_bench.dart`, which builds the release player with the prismarine
+  command unless `--player` gives one; `dart run tools/profiler/bin/profile_player.dart <out> [player args]` profiles a
+  run of the profile player over `PROFILE_WINDOWS`.
+- Replay analysis in `apps/mcsm_player/tool/`: `gc_frames.py`, `switches.py`, `holdsplit.py`.
 - Engine-side cuts are in prismarine's `third_party/flutter_engine` and `third_party/flutter_gpu` ([engine](engine.md)).
 
 ## How it works
 
 ### The process model
 
-- The game runs on its own isolate; the UI isolate keeps a replica and runs the binding, look, particles, world text and paint.
-- S2's frame plan is built on a third isolate (the S2 build isolate) with a replica of its own, fed by the UI with each snapshot and draw answer just before the UI's replica applies it; the plan comes back through an identity-keeping codec and the UI isolate only records it ([spec](../superpowers/specs/2026-11-09-s2-plan-off-ui-design.md)).
-- All isolates share one heap and one isolate group: young collections stop them all, so allocation on any side costs the others' tails.
-- Threads have one of two roles (`prismarine_jobs/lib/src/thread_roles.dart`, the mixer's `decode/os.rs`): the frame's work (the sim's tick, the plan's build, the stream feeder) runs with the UI's threads, background work (job pool and scene-parse workers, texture mip chains, the decode cache, the snapshot shadow) below them.
-  macOS: user-interactive and utility QoS. Windows: above normal (the feeder highest) out of EcoQoS, and below normal in EcoQoS (not background mode: its very low I/O priority stalls a load a frame waits on); the engine already sets a 1 ms timer resolution (`fml/platform/win/message_loop_win.cc`). Linux: the frame's work asks for a 1 ms EEVDF slice (`sched_setattr`, kernel 6.12 on; the default is 0.75 ms × (1 + log2 CPUs), 2.8 ms on the workstation) and the best-effort I/O class's highest level, plus a nice 5 above the process's where RLIMIT_NICE allows it; background work takes a nice 10 below it and the best-effort class's lowest level, and a Dart pool thread that could not come back from a raised nice (no RLIMIT_NICE, the usual case) takes `SCHED_BATCH` instead, which it can leave.
-  All of these work without privileges (checked on the workstation's kernel 7.0 with RLIMIT_NICE 0); before 6.12 the slice is kept by no kernel, so the role tries it once per isolate and falls back to the nice and I/O calls.
-  A niced process (the land gate, unattended runs) keeps its threads where they are: a lowered thread there starved behind other niced jobs.
-- Per-frame structures have one writer; the sim hands the UI a snapshot each frame (packed float32 poses, deltas); a zero-copy ring of native slots is the designed next step if the copy matters.
-- The player's sim runs at about half the IPC of headless: other threads' cache and memory traffic and the group's scavenges, not waiting or clock.
+- The game runs on its own isolate, the sim. The UI isolate keeps a replica and runs the binding, look, particles, world
+  text and paint.
+- S2's frame plan is built on a third isolate, the build isolate, with a replica of its own. The UI feeds it each
+  snapshot and draw answer just before the UI's replica applies them. The plan comes back through an identity-keeping
+  codec and the UI isolate only records it ([spec](../superpowers/specs/2026-11-09-s2-plan-off-ui-design.md)).
+- All isolates share one heap and one isolate group. A young collection stops every isolate, which makes allocation on
+  any of them lengthen the slow frames of the others.
+- Threads have one of two roles (`prismarine_jobs/lib/src/thread_roles.dart`, the mixer's `decode/os.rs`). The frame's
+  work (the sim's tick, the plan's build, the stream feeder) runs with the UI's threads. Background work (the job pool
+  and scene-parse workers, texture mip chains, the decode cache, the snapshot shadow) runs below them.
+  - macOS: user-interactive and utility QoS.
+  - Windows: above normal (the feeder highest) out of EcoQoS and below normal in EcoQoS. Background mode is not used:
+    its very low I/O priority stalls the loads that a frame needs. The engine already sets a 1 ms timer resolution
+    (`fml/platform/win/message_loop_win.cc`).
+  - Linux: the frame's work asks for a 1 ms EEVDF slice (`sched_setattr`, kernel 6.12 on; the default is 0.75 ms ×
+    (1 + log2 CPUs), 2.8 ms on the workstation), the best-effort I/O class's highest level and a nice 5 above the
+    process's where RLIMIT_NICE allows it. Background work takes a nice 10 below it and the best-effort class's lowest
+    level. A Dart pool thread that could not come back from a raised nice (no RLIMIT_NICE, the usual case) takes
+    `SCHED_BATCH` instead, which it can leave. All of these work without privileges (checked on the workstation's
+    kernel 7.0 with RLIMIT_NICE 0). Before 6.12 no kernel keeps the slice: the role tries it once per isolate and
+    falls back to the nice and I/O calls.
+  - A niced process (the land gate, unattended runs) keeps its threads where they are: a lowered thread there starved
+    behind other niced jobs.
+- Per-frame structures have one writer. The sim gives the UI a snapshot each frame (packed float32 poses, deltas). A
+  zero-copy ring of native slots is the designed next step if the copy matters.
+- The player's sim runs at about half the IPC of headless. The cause is the other threads' cache and memory traffic and
+  the group's scavenges, not waiting or the clock.
 
-### What is in place
+### Allocation rules
 
-- Hot paths without per-frame allocation or lookups (chore evaluation, binding, look constants written in place, packed poses, indexed walks).
-- Allocation rules for hot code: no closure that captures a local (its context is allocated on every call, the closure's path taken or not: `putIfAbsent` with such a closure, memo helpers taking one; `??=`, `agentMemoGet`/`agentMemoPut`, methods instead), no tear-off of a numeric helper (in a product test one tear-off of `f32` made every call box: 32 → 512 bytes a `rotate`), a small numeric helper that hot code calls marked `@pragma('vm:prefer-inline')` (the player's AOT build called `f32` with its argument boxed, one double per call outside an inline: 512 bytes a `Quat.rotate` in the release player, 32 once inlined), doubles and large ints not passed through named optional parameters in hot calls (never unboxed: `_Layer.addPartsAt`, `JointFrame.addMixedAt` are the positional forms), no hot method named like a selector called on dynamic receivers (`add`: `JointFrame.addEntry`), no `Float32List` of unknown class read element by element (a list or a view: each read is a call that boxes; `float_bits.dart` copies into scratch lists of one class), Flutter GPU's leaf natives called with kept native pointers (flutter_gpu G11: an object passed to a native made a `Pointer` per call), crc64 property keys looked up unboxed (`_KeyMap`, an insertion-ordered map on an `Int64List` index) (most don't fit a small integer), typed-data reads through a monomorphic type (a `Float32List` that may be a view reads through a call that boxes), including a `Float64List` read through a `List<double>` parameter whose callers also pass growable lists (frustum planes as a `Float64List` boxed every plane read in culling: +0.7 MB a frame), no reuse that walks a collection to recycle its parts, no map key walk on a per-frame path (two iterator objects a walk: `forEach` through a tear-off made once in a `late final` field, the walk's state in fields), and no VM collection cleared and refilled per frame: its `clear()` drops a growable list's store and resets a map's or set's tables, so it grows again from empty each frame. A list gathered each frame and kept while it holds the same objects is `keptCopyOf`'s; matrix products for blocks go through the typed cores (`matrixMultiplyInto`, `matrixInverseInto`); a value made of immutable parts (an agent's world) is returned again while its inputs are the same objects. Per-frame scratch is a field of its owner from `prismarine_kept` (`KeptMap`, `KeptSet`, `KeptList`: insertion-ordered, `clear()` keeps the storage) or a typed list refilled by index; a list of packed keys over 31 bits is an `Int64List` (a list of objects boxes each). The frame source keeps one agent per scene entry and sets its frame values in place (placement lists and skinning rows reused while bit-identical), the world places and poses into scratch matrices, and the plan codec drops a byte block unused for 4 messages on both sides, so a changed block's copies die before a collection promotes them; a block a kept draw or dispatch names stays while that object is named by id (the skin batch's 1.4 MB sources went again whenever a new batch dispatch named them after four frames of the kept one).
-- Loads off the frame: worker parses, paced GPU builds, pipeline prewarm at scene switches, precompiled Metal shaders, every UI scene loaded at startup, a dialog lookahead that preloads every branch ahead and frees a choice's untaken outcomes, preloaded decoded audio.
-- Exact skinned culling, one G-buffer pass on every backend, instanced shadow maps across atlas tiles (the G-buffer and colour pass instancing exists but is off: slower at today's per-draw cost).
-- The patched engine's per-draw cost (~0.6 µs) and mixed attachment formats (RGBA8 occlusion), a 64 MB new generation in release builds.
-- Frame pacing (`--pace=auto`, default; `display`, `2`–`4`; [design](../superpowers/specs/2026-11-17-frame-pacing-design.md); `FramePace`): the game steps on every n-th display frame, the fastest pace the scene holds evenly, decided once a second from late steps, steps without a picture and the stages' times; a step is whole display frames long, counted on a grid of frame starts that follows the earliest ticks, so game steps are even where the pictures are. Rival Town's crowd shots at the owner's window (every stage near or over 8.3 ms) play at a steady 60: 91 % of the steps 16.67 ms and 97–99 % of them with their picture, against a mix of 8.3 and 16.7 ms steps at ~79 pictures a second. A route's replay is not paced (`--pace=<n>` forces it); the profile's `pace` is the divisor.
-- GC pacing (`--gc=paced`, default; `--gc=vm` is the VM's policy; [design](../superpowers/specs/2026-11-16-gc-idle-design.md)): the engine's idle notification never reaches the VM (it starts an old-space mark once old space grew 1 MB); GPU memory relief when Flutter GPU memory grows by 256 MB; shadow atlases of recent layouts reused. On an engine with the idle call (mcsm11 on) the player collects at its idle point instead (`--gc-idle=<min MB>:<max MB>|off`, default 16:64): after a plan is recorded and submitted (`RenderHost.onRecorded`), or at a frame's end with no plan on its way, `GcPacing.idlePoint` gives the VM the time left until the next frame is due (`prismarineGcIdle` → `Dart_PrismarineIdle`); a young collection runs when new space holds the minimum and the VM expects it to fit, or holds the maximum; a finished old-space mark is finalized there and waits for it. Flutter GPU's command buffers and passes are detached from their native objects at submit and made again (flutter_gpu G15), so collections have no pass to destroy. On a prismarine1 engine a scene switch's hold (the new scene warmed up, its first picture not yet painted) compacts the old space once its capacity grew 256 MB past what the last compaction left; it compacts once, before the hold's first shown frame is asked for, so a scene the game adds while it holds its frames unrendered (Beacon Town, two ticks after the treasure room's switch) is set up first (`--gc-compact=<MB>|off`, `GcPacing.switchHold` → `prismarineOldSpace(2)`: a young collection, a mark-compact, the VM's page cache emptied), and the run trace's `mem` has the old space's use and capacity (`old`, `oldCap`). The mark that the compaction needs starts ahead (`GcPacing.premark`, `prismarineOldSpace(1)`) when a 3D scene is preloaded, added or about to open, and when the cut chore that ends the shown scene is within 1 s of game time of its end (`Session.sceneEndLeadSeconds`, logged as `early mark`). The sim names that cut (`SceneEndCut`, sent as `FrameSnapshot.sceneEndsIn`, not game state): an Exchange whose chain goes on only through Script nodes and one of them calls `Game_SwapScene`, `Game_EndScene` or `Game_EndEpisode` (the recap's last cut, `env_orderHallTreasureRoom_intro_cs_Enter_16`, 11.2–75.2 s), or the last Exchange of a dialog run whose Start node has `Game - Load Script On End` (Game.lua's OnStartNode starts a thread that waits for that run and then swaps or ends the scene). Other switches start their mark when the next scene comes, or in the hold. The engine holds a finished mark for the compaction against the idle point's finalize only, and the VM's own finalize outside it still ends the mark as a sweep before the switch (Open items). On an engine with the evacuation call (the next release, [engine](engine.md) Open items) the player compacts in rounds instead (`--gc-rounds=<MB>:<percent>|off`, default 64:95, `GcPacing` with `prismarineEvacuate`): once the old space's capacity grew `--gc-compact` past its size after the last rounds, each idle point starts a round when none runs; a round's mark moves up to the given MB out of the pages at most the given percent full at its finalize, and rounds follow one another while they give capacity back. The hold then compacts nothing and the early mark is not asked for.
-- The sim answers before its audio bridge; triggers, the attachment scan and the struct clock no longer recompute every frame; the manifest decodes lazily; each GLB is read once.
-- The native audio mixer renders in the device callback, so isolate stalls no longer cause underruns.
-- QTE starts: QuickTimeEvent.lua slows a scene for good when `GetFrameTime()` exceeds 34 ms at a prompt, so timer and UI chores the preloader would miss are prefetched; the binding is faithful to the exe's frame dt.
-- S2's frame builder keeps what an agent's keys give (materials, lights, blend modes, its meshes' batches and their draws, the draws' kept plans) while the agent's property set holds and every key it read reads the same (values recorded as read; a chore keying properties no draw reads leaves them kept), an agent's BufferObject while its world and last world hold bit for bit, and one skinning BufferMesh per mesh; a kept draw whose agent's frame inputs hold (world, last world, light bits, rig, cinematic shadow, engine textures, HBAO, view size: one snapshot per agent a frame) and whose pass asks as before is that frame's draw without its inputs read again. It places agents lazily, checks an agent's move once (not per draw), keeps skinning rows per agent by joint index (each palette's indices found once, each joint's chain continued from its nearest posed ancestor), and allocates nothing per draw for culling or texture lookup; its plans stay byte-identical (`plan_check --out`, `route_plan --out` against the main tree's at six moments of the playtest route).
-- S2's mesh passes keep a still batch's draw from frame to frame: a draw binds the frame's own blocks (BufferCamera, BufferScene, a light group's blocks, a rig's BufferLightCin, a shadow view's camera, and the BufferObject of an agent that moved since a frame before or draws for the first time) by role (`FrameRole`, an empty block of its own whose bytes each plan gives in `frameBlocks`), so the G-buffer, main, cascade, local-shadow and rig-shadow passes return the same draw object, per batch and pass slot, while its program, agent keys, BufferObject, overrides and engine textures hold (`mesh_draw_kept.dart`); a kept draw also skips its program lookup.
-  The runner, the plan JSON and the plan diff bind a role's bytes for the frame (`FramePlan.block`); the runner keeps a recorded draw's shaders, pipeline and vertex sources for the draw object.
-  A rig keeps its shadow slot (`cinShadow<k>`, its target and the texture its members' draws read) while no other rig takes it, at most 16 slots, so a rig coming into view does not move the later rigs a slot on and make their members' draws again; a draw outside a drawn rig that reads a rig shadow takes the frame's first rig's map from its own inputs, not from the engine textures (`cin_shadow_passes.dart`, `mesh_draw_plan.dart`).
-  The plan codec keeps the draws of a plan's passes from their first message: a light's shadow pass whose casters change each frame, sent again whole, names its draws by id (before, ~380 draws a frame of the Ep201 recap's crowd lights were read and recorded anew).
-- Per frame the builder also keeps each mesh's world box and light-space rectangle while its agent's world holds (the cascades' shadow scene), culls the opaque draws once for the G-buffer and the main pass, sorts them by one packed integer per draw through the same MSVC sort over indices, ranks the skinned meshes once, hashes an agent name's Symbol once, places a rig's lights only when their rotation is read, and looks up its per-agent memo slots once a walk.
-- S2's first frame of a scene reads only the slice files it needs: a mesh's GLB head once (its streams, material records and embedded props), its binary only when a buffer is asked for (skinned meshes, batches without stored bounds), the materials directory and the rigs before the slice-wide material index; the rigs' material props (Ep201's 180 rig heads, ~0.5 s) are read on an isolate of their own at the start (`SliceAssets.warmRigs`) on the sim and the build isolate. For agents new to the frame the builder lists the draws they could make and the runner makes their shards, pipelines, meshes and textures ready before recording, so a cut does not compile pipelines.
-- S2's slices carry every Metal shader compiled (the slicer's Metal libraries in the bundles' `compiled` field, patch 0004), in shards of 25 entries, so no S2 shader compiles at run time; what remains at a shader's first use is the pipeline-state compile (up to ~70 ms a frame on the owner's BeaconTown route). With the Metal caches cold for the slice's shaders, the route's `render.pipelines` drop from 1.8 s (676 ms on one frame) to 0.17 s (72 ms) and its scene warm-up (`load.warm`) from 4.4 s to 2.1 s, and the recap's pipelines from 1.1 s to 11 ms; with warm caches, where macOS had kept the source compiles, the smaller shards still read less (a BeaconTown frame's replay 0.46–0.57 s against 0.57–0.72 s, the recap's warm-up 4.1 s against 4.1–4.3 s). In shards of 200 the libraries had made warm-cache loads slower (the recap's warm-up ~0.5 s), as a player reads a whole shard for any one of its shaders.
-- In real time S2's renderer makes a scene ready before its first frame, as the exe loads it ([s2/exe](../formats/s2/exe.md) "Background loads", "The recap at the wall clock"). A scene added in the background and not shown (the next location: the treasure room behind the recap, BeaconTown behind the treasure room) is listed on the build isolate for ~2 ms between frame builds (`FramePlanMaker.warmNext`: an agent's meshes read one at a time, then its draws) and made ready on the UI for ~2 ms after each frame (`FrameRunner.prepareSome`); a scene switch's hold then makes ready what is left and the agents the background listing left out (made since, or found then by a name the shown scene held), and a scene opened at once (the recap) is warmed whole in its switch's hold (`load.warm`), as the exe reads a whole scene in its blocking open; in a hold the build isolate lists the scene ~30 ms at a time (`FramePlanMaker.warmNext`) while the UI makes the chunk before ready, so the two isolates' halves overlap. The listed draws carry their programs, geometry and textures and no constant blocks (`meshDrawPlan`'s `needs`). A listing reads the heads of the next 96 meshes it lists ahead on dart:io's own threads (`SliceAssets.readAhead`), and the UI reads the mesh and texture files of the draws it makes ready next (`Assets.readAhead`, at most 192 MB waiting, let go when the warm-up ends), so a cold disk's reads overlap instead of following one another in the frame or the hold.
-- A scene the game is about to open is made ready before its open, not in its switch's hold ([spec](../superpowers/specs/2026-11-19-scene-swap-design.md)): the scenes the game names ahead (its `ScenePreload`, which the recap's SceneLoader asks for the next recap scene when the current one starts, and `scenesLoadedFrom`, now also the scripts its dialogs' script nodes name, as the recap's last node runs `Game_EndScene( "BeaconTownDamaged" )`) reach the player (`FrameSnapshot.upcoming`, not game state), which preloads their hosts and has the renderer list and make ready their draws over the frames (`RenderHost.predict`). Until the game opens such a scene its agents exist only in the slice, so the build isolate lists them as the slice gives them (`SliceFrameSource`: every manifest entry's keys from its scene file and class props, in a property store of its own, as the replica's store numbers its sets; a camera of its own); the listing leaves its agents unseen, so the frames and the scene's own warm-up after its open (in the background, first in the queue) list what the game's setup changed, which finds its shaders, meshes and textures ready (`tool/warm_check.dart`: Ep202's cave recap scene, every shader, mesh and texture and 1,398 of 1,403 distinct draws). A scene made ready so, or shown before, holds no warm-up at its switch; a background warm-up with no camera shown lists from that camera instead of ending empty; a snapshot's restore begins the open scenes' reads ahead again; and the sim reads a coming scene's mesh bounds for its view tests on the background workers (`DrawnAgents.readAhead`).
-  The scenes a scene's own scripts lead to are predicted too (`readScriptNames` over the slice's script views, on a worker: a script owning a scene, `local kScene = "ui_menuPause.scene"`, and the scripts it names; the pause menu's Menu_Pause.lua names Menu_Main.lua, which opens `adv_keyArt201`), with their mesh heads, bounds and the chores those scripts name (the menu's `ui_keyArt.chore`). Nothing is read or predicted ahead before the first scene shown is up (`GameSession.aheadOpensAt`: two seconds of game clock after a boot or restore; the renderer's warm-ups wait for the first switch's hold to end), and a coming scene's preload-priority reads begin once the reads a pending add waits for are done. Two predicted scenes are held beyond the open ones while `MemoryRoom` finds memory to spare, one when it is short (`RenderHost.predict`, `Prediction`, `render_host_predict.dart`). They are ordered by rank and then by need time: a scene's scripts while that scene shows (the menu while the pause menu is up) first, then the game's own preload, then a scene some dialog loads, and among equals the scene that the game's `ScenePreload` needs sooner (`PreloadScheduler.sceneNeeds`, sent as `FrameSnapshot.scheduled`). A new prediction takes a free slot or replaces the weakest held one, which waits for a slot again. A held prediction lapses once its source scene closes or hides (after 1.5 s of game time, which stands still in a hold: the menu's switch closes the pause menu a frame before, and the end of Ep205 closes its last scene a frame before the key art opens, which a loaded machine's holds had stretched past 1.5 s of wall time, so the key art's listing went at its open). A need time that passed does not end it: the time is the rest of the dialog that ran at the `ScenePreload` (Game.lua's own preloads pass 0, and those give no time), and Ep202's wonderland forest opened 32 s after its time. While memory is to spare a lapsed prediction stays held in its slot, and a new prediction competes with the held ones that still have a reason; it replaces a lapsed one only when no other is held. The main menu's key art, predicted while Ep201's pause menu shows, so stays ready for the episode's end while the scenes that the dialogs load take the other slot. Short of memory it gives its textures, meshes and listing back (`Assets.tag`, `forget`, `FramePlanMaker.forgetAhead`), and one without a source lapses two minutes after it was made ready. A scene that `ScenePreload` asks for before the game added it is predicted once its need time is within the horizon: 60 s with memory to spare, 15 s when short, none when the OS reports memory critically short. A predicted scene listed in part when the game opens it (the key art: its ~10 s ahead list ~13,600 of its ~17,400 draws) goes on at its switch past the agents its listing ahead got to, its draws listed and not made ready first, also when the next prediction had set it aside (`FramePlanMaker.warmNext`, `RenderHost._predictedOnce`), and after the switch it is listed whole as the game set it up, as after a listing made whole; listed again from the start it held its switch ~7 s. A predicted scene's listing counts its agents as seen; background warm-ups and the sim's background jobs (`JobPool.holdBackground`) wait 1.5 s after a switch; while the pause menu hides the scene the warm-ups take three times their budget.
-  Such a scene's first frame then finds its first-use work done too ([spec](../superpowers/specs/2026-11-19-scene-swap-design.md) "Stage 5"): from its prediction (or its background warm-up) its cooked scene, pools and texture arrays are read a step a frame (`FrameRunner.cookedAhead`, the files on the I/O thread), and each draw made ready gets, newest listing first, its pulled programs and pipeline and then its engine pipeline states (`FrameRunner.warmSome`: in each pass shape its effect was recorded in, the draw's state on a pass over a 4 × 4 target of that shape and an indirect draw of nothing; Metal only), with the warm-ups' budget, half of it while a warm-up still lists; a scene's listing ends with the FX_PostColor draws its cameras could make, and the compute programs it picks by its keys (the cascades' fit) are made with it (`FrameRunner.computesAhead`). A colour blend that is off sets fixed factors, because the engine keys a pipeline state on the factors even with blending off and a draw would otherwise make a state of its own after a blended one. A prediction that follows from the one being made ready (a new game's first scenes, named by the menu) waits for it, and a background warm-up lists its next chunk while the last is made ready. `MCSM_FRAME_LOG` names a slow record's passes (`slow record`), a slow state (`slow state`) and each first-frame draw that still made a state and why (`states missed`). In a switch's hold the build isolate also reads the skinned vertices of the shown scene's hidden agents, which the skinning of their first visible frame would read (`FramePlanMaker.readHidden`, logged as `hidden agents of <scene> read ahead`; the recap's crowd shot at 50.7 s shows 30 characters at once), while `MemoryRoom` finds 512 MB available, no memory pressure and no paging; the meshes their keys hide (a customised character's other outfits) are left out. Plans are unchanged by it (`route_plan --read-hidden --digests`).
-  On Vulkan only the data half acts (no pipeline state is made ahead). On the workstation's RTX 4060 Ti (Linux, 1800 × 1035, five alternated pairs, load 2.8–3.8, 2026-11-19) a new game's first scene records in 211–253 ms without the work and 103–111 with it (the longest gap of its first second 247–291 → 139–162), the menu in 144–170 → 73–78, the recap's caves 55–60 → 33–37 and sea temple 68–94 → 51–67. Of the new game's 107 ms, 58–61 are 403 new pipeline states, and 50–53 of those the 21 draws no listing has; the 382 listed ones take 8–10 ms, so listing those draws would give more there than making states ahead.
-  At the owner's window (route replays, measure lock, load 5–10; `$MCSM_DATA/evidence/swap1/runs`, base `base-*`, this `s1-*`): Ep202's recap scenes hold 225 / < 90 / 100 ms against 520 / 583 / 183, `adv_beaconTownDamaged`'s open 292 ms against 1,100 (its host and draws ready, its mesh heads read ahead; the first camera's frame 167 ms against 674), Ep201's sea temple exterior < 90 ms against 640 and the interior's add < 90 ms against 205; routes' fingerprints (`route_bench --fingerprint --preload --realtime`, Ep202 to 95 s) and the player's event logs (but the wall clock's diagnostics) unchanged. The footprint at the heaviest point is 0.3–1.0 GB more (scenes predicted and not yet opened, whose GPU meshes and textures stay, as every scene's do).
-- The game's own add of an S2 scene reads its agents' meshes and materials ahead of the add's tick: a `ScenePreload` (Game.lua's `Game_PreloadAndAddScene`) reads the scene's mesh heads on the slice's workers and then its materials between frames (`MaterialRuntimeProps.preloadScene`), the player's sim waits for the worker reads before the tick that adds the scene (`GameSession.loadsBeforeTick`, at most 3 s, `load.adds`), and the add reads only material handles from the heads; a scene's open and preload also parse the chores its runtime preload package lists (`.preloadpackagerts`). The waits change when a tick runs, never what it does.
-  `Game_PreloadAndAddScene` asks one frame before the add, too late for ~2,000 heads, so the reads start earlier: once a scene is opened, added or preloaded, the scenes its dialogs load at a node's end (each node's `Game - Load Script On End` through `logic_game_locations.prop`'s `Dialog to Scene Map` and `Script to Scene Map`, `scenesLoadedFrom`) are read ahead, their heads on one background worker and their materials between frames (`GameSessionReadAhead.readAheadFrom`, `MaterialRuntimeProps.readAhead`); the scene's own preload then waits only for heads still on the workers. The treasure room, added behind the recap, reads BeaconTown ahead; BeaconTown reads the caves' tunnels and the next-time scene. The reads fill caches only, as the exe's loading thread reads an added scene's resources while the shown scene plays.
-  A ScenePreload's package and dialog chores are read with the added scene's own agents (`Preloader.choreFile`'s scene), whose names no live agent has before the add, so their clips are read too. A scene read ahead minutes before its open is read as deep as the memory to spare allows (`MemoryRoom` in prismarine_jobs, checked at most once a second: macOS's memory pressure level, the swap file's growth and the footprint; Linux's `MemAvailable`, `pswpout` growth, the room under the process's cgroup limit and its footprint (anonymous resident and swapped memory); Windows' `GlobalMemoryStatusEx`, the low-memory resource notification, the commit room and the private bytes; the process within 40 % of physical memory, `PRISMARINE_AHEAD_BUDGET_MB`, and 2 GB available, `PRISMARINE_AHEAD_FREE_MB`; `PRISMARINE_AHEAD=deep|short` fixes it (each also reads its `MCSM_` name); the log says which and why): with room, its package's chores with its agents and their clips, its agents' base layers and its dialog's start (its `Scene - Dialog` and the dialogs its own script sets, from its `Scene - Dialog Node`) at background priority, again at each open of a scene leading to it, as a close lets unasked prefetches go; short of it, its chores' clips are left to its ScenePreload a frame ahead. In a 1.5 GB scope (the cgroup's room near 0, so short) Ep205's Beacon Town read deep 340 s ahead had held more than it saved (its switch 16.5 s against 13.0, the cuts' p90 2.2 s against 0.8). Uncapped on the workstation (route windows that start ~30 s before the open, load 0.5–5) the deep reads did not shorten the opens measured: Beacon Town's open still loads ~170–200 chores and clips in its ticks (its agents' idles and walks, which its Lua picks at the open), and reading the ~100 chores named after the scene as well took ~30 of them out without a shorter hold, so that was left out.
-- An S2 slice's scene hosts (3D and UI) keep only the agents' nodes (`SceneHost.drawn`): no prefab GLBs, textures, S1 look, particles, texts or poses, which S2's renderer never drew. On the owner's route the switch to BeaconTown had held the game 10–12 s composing its 1,831 GLBs (3.3 s on a worker), realizing their textures (4.8 s) and building S1's look (3.3 s): the 13 s freeze at 302.08 s. Its host now loads in 0.5 s and the treasure room's in 0.15 s (from 1.3 s), the player's footprint after the switch is 3.4 GB instead of 6.5, and the route's captures through the switch are byte-identical.
-- Quality notches at 3600 × 2074 (the free walk at 425 s, the replay bench's GPU p50): the exe's defaults 13.4 ms; "Render - DOF Quality" 1 11.7 ms (its blurs 1.8 → 0.36 ms). Left unset it stays the exe's 2 at every size: at 3600 × 2025 the low quality's quarter-size blur drew out-of-focus leaves as coarse stepped blocks (a play-test note; `data/evidence/leafao/sbs/d3_dof1_vs_dof2.png`), so the blurs' cost was cut instead (the reach map, Rival Town's crowd below) and the lower quality is the player's choice in the options. HBAO off (preset 3) is 8.7 ms against 12.1–12.2 at the same window (the replay bench, DOF on its size default); it keeps the meshes' HBAO programs over the HBAO target cleared to zero: their term `min(1 − texel, 1)` is then exactly 1, the arithmetic of the programs without the HBAO bit, which the slice doesn't carry. Presets 6 and 7 run on the built 4 × 4 path; the lower presets (1–2, 4) need the exe's 1× and 2 × 2 paths, not built yet.
-- With the pulled G-buffer the builder sends the G-buffer's opaque batches and the unskinned key-light casters as rows (RenderPassPlan.rows; the own-renderer design's R0c and R0d): unculled and unordered, kept per agent, crossing the codec only when a row's draw changes (the free walk: ~1,440 G-buffer rows, ~3 sent a frame); the runner keeps the rows' part of its tables and culls them on the GPU, the cascades' by the exe's caster test and reach. A cascade row draws only in its pulled form (the runner drops one without, loudly), whose cascade is the one its cluster word carries, so its draw binds no `sBufferStartInstance` (`textureNotRead`): the exe's per-caster start instances are the one input of the slice's program the rows replace. The free walk at the owner's window is held by the GPU either way (~18.6 ms of passes; gpuOwn 15–16.5 ms at p50 in play), so its pictures a second move little (main 44–49, rows 44–52, machine load 5–18).
-- S2's full-screen draws (post, HBAO, glow, DOF, SMAA, the moment atlas's mips) are kept per frame memory, pass and position (`ScreenDrawKeep`): a draw whose shaders, state, viewport, block bytes, textures and samplers are last frame's is last frame's object, and a block whose bytes change from frame to frame is bound by a role of its slot, so its draw stays the same object (the playtest route at 400–410 s: 316 → 394 of 405 draws kept, encode 0.42 → 0.29 ms, decode 0.15 → 0.10). A render pass the same as the last message's at its place (name, attachments, the same draw objects) crosses the codec as an id and reads back as last frame's pass, so the runner keeps its render target and depth choice with it and loads only for passes it hasn't seen (`route_plan --kept-by-pass` counts each pass's draws made anew). A role's bytes the same as last sent for it cross as that block's id, so the reader's role keeps its bytes object.
-- With the build isolate, frame roles' bytes cross in native blocks (`NativePlanBlocks`, the codec's `PlanBlockStore`): the writer copies a new role's bytes outside the Dart heap and the UI reads them in place; a block is freed once both tables dropped it and the render host reports it has run every plan that could name it (`RenderHost._ran`: the oldest plan still running, plans start newest first). Only plans name a role's block: a draw that names the same bytes object directly gets a block of its own, since kept passes, rows and dispatches hold their draws' blocks on the reader past any plan (a kept row read a freed object block, so after a resize the caves drew blocks at other agents' places or not at all). A draw's own blocks cross in the message for the same reason, large ones too (particle buckets' vertices): native blocks the reader owned, freed by their views' finalizers, lengthened the idle-point collections (their sum over 400–428 s ~150 → ~220 ms). A kept pass with a few draws changed crosses as an edit (`tagRenderEdit`) and the reader replaces them in its kept pass, whose `version` tells the runner to load for them and choose its depth again; the last plan's targets cross as a flag and read back as the same map, whose walk the runner skips.
-- Per-frame structures kept instead of made: the chore engine's layers come from a pool emptied with the joint frame; the replicas change their agent-state map in place; a draw's world and view spheres are mutable objects placed in place; packed poses read joints into scratch vectors (`PoseReader`) instead of a `JointValue` per read; BufferLightEnvData_High is built in a scratch and copied only when it changes; a pulled bucket keeps its setup with its first draw.
-- S2's frame plan is built on the S2 build isolate (above); the codec sends the objects the runner keys its GPU objects on once and names them by id after, so the UI's plan shares them as the builder's does (a byte block is compared with its sent copy once a message; strings cross once into a table both sides keep, so they read back as the same objects every frame; a draw or dispatch sent by value in two messages in a row is kept on both sides and named by id after, so a kept draw's or dispatch's resources cross once and it reads back as the same object), and the UI isolate decodes and records (`plan_check --codec` sends every frame through it, plans unchanged).
-- S2's shader index answers `containsKey` by lookup (MapBase walked all its shaders, once per recorded draw: ~200 ms a frame in BeaconTown's heavy shots), and a frame places its camera once (the opaque sort placed it per comparison).
-- S2's recording binds by object (shader slot indices, sampler and texture objects, record pipeline keys), sends a pass only the state and bindings that changed since its last draw with the same shaders, shares one compute pass among consecutive dispatches, and reuses per-input buffers for per-frame texel data (skinning palettes).
-  What the runner makes for a draw stays on the draw object (`DrawPlan.runnerState`: its setup, its state as the engine's values and its mesh's vertex and index views, the sRGB-capable targets it reads; `StageResources.runnerState`: a stage's blocks, textures and samplers in its shader's order, its shader's slots and its textures as resolved until a target, twin or stencil copy is made again), so a kept draw binds without a name lookup or a string conversion; a pass sends a vertex or index view only when it differs from the one it holds (the engine keeps them until cleared).
-  Constant blocks are copied into a CPU copy of the uniform ring and written to the GPU once before the frame is submitted (each block had its own call into the engine); a block keeps its ring entry from run to run, stamped by run, and a draw's inline vertices or indices made anew each frame are bound from the ring instead of a buffer made for one frame.
-  With the build isolate a plan's blocks are the codec's own copies and never change once read (`FrameRunner.keepBlocks`), so a block bound in two runs in a row is written once into a block store of host-visible arenas and bound from there after (`BlockStore`, appended to and never written over while a frame may read it, started over past 48 MB); a still shot's thousands of material, instance and batch blocks are no longer copied each frame, and a kept draw's stage keeps each block's entry (no lookup by block) and a role's view for the run (one lookup per role a run, not per draw).
-  A draw's viewport and blends are one engine object per distinct value, compared by identity, and a skinned mesh's stream views are kept per frame slot; S2's binds and dispatches are leaf calls into the engine (flutter_gpu G10).
-  A compute shader's lookups are made once per shader id, and a kept dispatch (`DispatchPlan.runnerState`) keeps its inputs in its shader's order and its reads and writes.
-  A compute pass's dispatches run together (Metal's concurrent encoder): a barrier goes only before a dispatch that reads or writes what one since the last barrier wrote, or writes what one read (a shader's `readonly` storage counts as read), so BeaconTown's 855 skinning dispatches a frame, each writing its own mesh's buffer, no longer run one at a time.
-- In real time the UI records the newest plan landed and no more in a frame than its recording budget (a 60 Hz frame's): a plan that lands when the frame has spent it waits for the frame's end, and a newer one landing meanwhile replaces it, its new agents' draws made ready all the same (`RenderHost.paceToFrames`; `MCSM_RENDER_PACE=off` records every plan as it lands). Every frame is still built; captures await each plan.
-- S2 skins every skinned mesh of a frame in one dispatch when the slice carries `mcsm/skin_batch.comp` (the slicer writes it; `mesh_skin_batch.dart`): CS_ApplySkinning's arithmetic per vertex, each mesh at a place of its own in one output buffer kept from frame to frame (its draws keep their stream offsets and stay kept), its source vertices once per mesh, the frame's palettes and object rows written in place into one texel buffer bound by role; a UI view's skinned meshes make a batch of their own. Byte-identical to a dispatch per mesh in three plans; in the free walk at 3600 × 2074 the record went from 11.1–12.5 to 9.3–9.7 ms at p50 (its compute part 3.0–3.4 → 1.6–1.7), the frame gap p50 from 14.8–16.4 to 14.0–14.1 ms. The exe's plan diff (`plan_check`) shows the batch where the exe has a dispatch per mesh.
-- S2's builder ranks the frame's skinned meshes by per-agent buckets (a sort over the title shot's 855 had been most of the skinning group), takes the key light's casters newest first by agent runs, reads an agent's particle keys again only when its keys change, finds the rigs once a frame for both mesh collections (their light agents read again only when the agents' keys change), shares a rig's BufferLightCin among its members and keeps the skinning's buffer and dispatch names from frame to frame.
-  It keeps a still caster set's cascade cull and a skinned mesh's dispatch: a mesh posed anew binds its palette and BufferObject by role from then on (`palette <dispatch>`, `BufferObject <agent>`), so its dispatch stays the same object while the bytes change, and a still one's palette keeps last frame's bytes object.
-  A kept draw is checked against its inputs without making a new set (`_DrawInputs.matches`), and the making of a new draw is a function of its own, so the kept path makes no closures; a rig's BufferLightCin without its shadow rows is kept from frame to frame while the rig's and its lights' keys and rotations hold, and its `Intensity EnvLight` while the rig's keys hold.
-  The mesh passes' per-frame caches live in fields of the frame, not Expandos looked up per draw; the frame source poses a palette through one string object per joint name and one joint poser per agent a frame (`World.jointPoser`: the agent's skeleton and pose found once, not per joint), and an agent's texture swaps are looked up when a draw first reads them.
+Per-frame code allocates nothing it can avoid ([decisions](../memory/decisions.md) "Retained frame state"). The `alloc`
+lint lists the places where it does ([testing](testing.md) "Code checks"). These rules come from the AOT compiler's
+output.
+
+- No closure that captures a local. Its context is allocated on every call, whether the closure's path runs or not
+  (`putIfAbsent` with such a closure, memo helpers that take one). Use `??=`, `agentMemoGet` and `agentMemoPut`, or
+  methods.
+- No tear-off of a numeric helper. One tear-off of `f32` made every call box, 32 → 512 bytes a `rotate` in a product
+  test.
+- A small numeric helper that hot code calls is marked `@pragma('vm:prefer-inline')`. Outside an inline the release
+  player called `f32` with its argument boxed, one double per call.
+- Doubles and large ints do not pass through named optional parameters in hot calls, which are not unboxed.
+  `_Layer.addPartsAt` and `JointFrame.addMixedAt` are the positional forms.
+- No hot method has the name of a selector that dynamic receivers call, such as `add` (`JointFrame.addEntry` is the hot
+  form).
+- Typed data is read through one class. A `Float32List` that may be a view, or a `Float64List` read through a
+  `List<double>` parameter whose callers also pass growable lists, reads each element through a call that boxes (frustum
+  planes read so in culling cost 0.7 MB a frame). `float_bits.dart` copies into scratch lists of one class. A typed
+  list read through a `List<double>` getter and doubles passed through a function-typed callback box each value too; the
+  site profile found this in the anchors' walk (0.14 MB a frame). Profile after each change to a per-agent walk.
+- Flutter GPU's leaf natives take kept native pointers (flutter_gpu G11): an object passed to a native made a `Pointer`
+  per call.
+- crc64 property keys are looked up unboxed (`_KeyMap`, an insertion-ordered map on an `Int64List` index); most of them
+  do not fit a small integer. A list of packed keys over 31 bits is an `Int64List`.
+- No reuse that walks a collection to recycle its parts. No walk over a map's keys on a per-frame path: a walk makes two
+  iterator objects. Use `forEach` through a tear-off made once in a `late final` field, with the walk's state in fields.
+- No VM collection is cleared and refilled per frame: `clear()` drops a growable list's store and resets a map's or
+  set's tables and the collection grows again from empty. Per-frame scratch is a field of its owner from
+  `prismarine_kept` (`KeptMap`, `KeptSet`, `KeptList`: insertion-ordered, `clear()` keeps the storage) or a typed list
+  refilled by index. A list gathered each frame and kept while it holds the same objects is `keptCopyOf`'s.
+- Matrix products for blocks go through the typed cores (`matrixMultiplyInto`, `matrixInverseInto`). A value made of
+  immutable parts, such as an agent's world, is returned again while its inputs are the same objects.
+
+### Kept frame state
+
+Each isolate keeps the state it owns from frame to frame and changes it in place
+([spec](../superpowers/specs/2026-11-14-retained-frame-state-design.md)). Every such change keeps the plans
+byte-identical (`plan_check --out`, `route_plan --out` and `route_plan --digests` against the main tree's).
+
+- S2's builder keeps what an agent's keys give (materials, lights, blend modes, its meshes' batches and draws) while
+  its property set holds and every key it read reads the same and its BufferObject while its world and last world hold
+  bit for bit. A kept draw whose agent's frame inputs hold (`_DrawInputs.matches`: world, last world, light bits, rig,
+  cinematic shadow, engine textures, HBAO, view size) and whose pass asks as before is that frame's draw. The builder
+  culls the opaque draws once for the G-buffer and the main pass and sorts them by one packed integer per draw through
+  the same MSVC sort over indices.
+- The mesh passes bind the frame's own blocks by role (`FrameRole`: BufferCamera, BufferScene, a light group's blocks,
+  a rig's BufferLightCin, a shadow view's camera, a moved agent's BufferObject), whose bytes each plan gives in
+  `frameBlocks`. The G-buffer, main, cascade, local-shadow and rig-shadow passes then return the same draw object per
+  batch and pass slot (`mesh_draw_kept.dart`). A posed mesh binds its palette and BufferObject by role, which keeps its
+  skinning dispatch the same object. A rig keeps its shadow slot (`cinShadow<k>`) while no other rig takes it, at most
+  16 slots (`cin_shadow_passes.dart`).
+- The builder publishes from frame slots: a frame role's bytes go through a ring of three blocks (`FrameSlots.roleCopy`,
+  `BlockRing`), shadows, texts and the cascade view are kept per slot, a dispatch is made only when its slot's kept one
+  differs (`FrameContext.dispatchFrom`), a pass with rows is reshaped in place (`tagRenderRows`) and full-screen draws
+  are kept per frame memory, pass and position (`ScreenDrawKeep`).
+- S2 skins every skinned mesh of a frame in one dispatch when the slice carries `mcsm/skin_batch.comp`
+  (`mesh_skin_batch.dart`): CS_ApplySkinning's arithmetic per vertex, each mesh at its own place in one output buffer,
+  byte-identical to a dispatch per mesh. The exe's plan diff (`plan_check`) shows the batch where the exe has a dispatch
+  per mesh.
+- The pulled G-buffer's opaque batches and the unskinned key-light casters go as rows (`RenderPassPlan.rows`):
+  unculled, kept per agent and sent only when a row's draw changes (the free walk: ~1,440 rows, ~3 sent a frame). The
+  runner culls them on the GPU, the cascades' rows by the exe's caster test and reach. A cascade row draws only in its
+  pulled form (the runner drops one without it, with a warning) and binds no `sBufferStartInstance`: the exe's
+  per-caster start instances are the one input of the slice's program that the rows replace.
+- The plan codec sends an object that the runner keys its GPU objects on once and refers to it by id after: strings,
+  draws and dispatches sent in two messages in a row, a render pass equal to the last message's at its place, a role's
+  bytes equal to the last sent. A kept pass with a few draws changed crosses as an edit (`tagRenderEdit`). A byte block
+  unused for 4 messages is dropped on both sides. A view of part of a buffer crosses as a copy of its own bytes: a
+  port's send copies a view's whole backing store.
+- The frame roles' bytes cross in native blocks (`NativePlanBlocks`, `PlanBlockStore`) that the UI reads in place. A
+  block is freed once both tables dropped it and the render host has run every plan that could hold it
+  (`RenderHost._ran`). Only plans hold a role's block: a draw that holds the same bytes object directly gets a block of
+  its own, since kept passes, rows and dispatches hold their blocks past any plan. A draw's own blocks cross in the
+  message: native blocks freed by finalizers lengthened the idle-point collections.
+- S2's runner binds by object, sends a pass only the state and bindings that changed, keeps what it makes for a draw on
+  the draw (`DrawPlan.runnerState`, `StageResources.runnerState`) and makes binds and dispatches as leaf calls
+  (flutter_gpu G10). Constant blocks go through a CPU copy of the uniform ring written once before submit. A plan's
+  blocks do not change once read (`FrameRunner.keepBlocks`) and a block bound in two runs in a row is written once into
+  host-visible arenas (`BlockStore`, appended to and not written over while a frame may read it, started over at a run's
+  start past 48 MB). A compute pass's dispatches run together (Metal's concurrent encoder), with a barrier only before a
+  dispatch that reads or writes what an earlier one since the last barrier wrote, or writes what one read.
+- In real time the UI records the newest plan that arrived and no more in a frame than a 60 Hz frame's recording budget
+  (`RenderHost.paceToFrames`; `MCSM_RENDER_PACE=off` records every plan). Every frame is still built and captures await
+  each plan.
+- The sim's side: the chore engine's layers come from a pool, the replicas change their agent-state map in place,
+  packed poses read joints into scratch vectors (`PoseReader`), poses cross as records (`PoseRecords`), anchors as flat
+  records (`AnchorRecords`), controllers read their scene's time scale from the scene object (`SceneClock`) and the run
+  trace's line is written from kept bytes (`JsonLineWriter`).
+- S1's builder keeps its frame state the same way: JointInfo blocks in rings of three bound through a frame role
+  (`tt_skinned_body.glsl`), kept draws compared at their places, the shadow passes filled from kept state, full-screen
+  draws through `ScreenDrawKeep` and the lighting solve reusing last frame's lighting for objects whose lights hold.
+
+### Loads off the frame
+
+- Loads run off the frame: worker parses, paced GPU builds, pipeline prewarm at scene switches, precompiled Metal
+  shaders, every UI scene loaded at startup and preloaded decoded audio. A dialog lookahead preloads every branch ahead
+  and frees a choice's untaken outcomes. The native audio mixer renders in the device callback, which keeps isolate stalls from causing
+  underruns.
+- QuickTimeEvent.lua slows a scene for good when `GetFrameTime()` exceeds 34 ms at a prompt. The preloader prefetches
+  the timer and UI chores it would miss and the binding gives the exe's frame dt.
+- S2's first frame of a scene reads a mesh's GLB head once and its binary only when a draw needs a buffer. The rigs'
+  material props (Ep201's 180 rig heads, ~0.5 s) are read on an isolate of their own at the start
+  (`SliceAssets.warmRigs`).
+- S2's slices carry every Metal shader compiled (patch 0004) in shards of 25 entries; a player reads a whole shard for
+  any one of its shaders, which made shards of 200 slower in warm-cache loads. A shader's first use still compiles its
+  pipeline state.
+- An S2 slice's scene hosts keep only the agents' nodes (`SceneHost.drawn`).
+
+S2's renderer makes a scene ready before its first frame, as the exe loads it ([s2/exe](../formats/s2/exe.md)
+"Background loads", "The recap at the wall clock"). A scene added in the background is listed on the build isolate for
+~2 ms between frame builds (`FramePlanMaker.warmNext`) and made ready on the UI for ~2 ms after each frame
+(`FrameRunner.prepareSome`). A scene opened at once, such as the recap, is warmed whole in its switch's hold
+(`load.warm`), as the exe reads a whole scene in its blocking open. The listed draws carry their programs, geometry and
+textures and no constant blocks (`meshDrawPlan`'s `needs`). A listing reads the next 96 mesh heads ahead
+(`SliceAssets.readAhead`) and the UI reads the files of the draws it makes ready next (`Assets.readAhead`, at most
+192 MB waiting).
+
+A scene the game is about to open is made ready before its open ([spec](../superpowers/specs/2026-11-19-scene-swap-design.md),
+[streaming spec](../superpowers/specs/2026-12-01-streaming-design.md) steps 1 and 2). The scenes the game asks for
+ahead (`ScenePreload`, `scenesLoadedFrom`) and the scenes that a scene's own scripts lead to (`readScriptNames`: Ep201's
+pause menu leads to Menu_Main.lua, which opens `adv_keyArt201`) reach the player as `FrameSnapshot.upcoming`, which is
+not game state. The cooked preload schedule ([pipeline](pipeline.md)) gives their need times
+(`PreloadScheduler.sceneNeeds`, `FrameSnapshot.scheduled`). The player preloads their hosts and the renderer lists
+their draws from the slice (`SliceFrameSource`) and makes them ready over the frames (`RenderHost.predict`,
+`tool/warm_check.dart`).
+
+- Nothing is read or predicted ahead before two seconds of game clock after a boot or restore
+  (`GameSession.aheadOpensAt`).
+- Two predicted scenes are held while `MemoryRoom` finds memory to spare, one when it is short (`Prediction`,
+  `render_host_predict.dart`). They rank by source (a shown scene's scripts, the game's own preload, a scene some dialog
+  loads) and then by need time. A new prediction takes a free slot or replaces the weakest held one.
+- A held prediction lapses once its source scene closes or hides, after 1.5 s of game time; a passed need time does not
+  end it. With memory to spare a lapsed prediction stays in its slot (`kept past its reason` in the log); short of
+  memory it gives its loads back (`Assets.forget`, `FramePlanMaker.forgetAhead`).
+- A scene that `ScenePreload` asks for before the game added it is predicted once its need time is within 60 s with
+  memory to spare, 15 s when short and not when the OS reports memory critically short.
+- A predicted scene listed in part at its open goes on listing at its switch (`RenderHost._predictedOnce`).
+- Background warm-ups and the sim's background jobs (`JobPool.holdBackground`) wait 1.5 s after a switch.
+
+A predicted scene's first frame finds its first-use work done (the scene-swap spec's "Stage 5"): its cooked data
+(`FrameRunner.cookedAhead`), its pulled programs and, on Metal, its engine pipeline states (`FrameRunner.warmSome`: the
+draw's state on a pass over a 4 × 4 target of each pass shape) and its compute programs, both cascade fits among them
+(`FrameRunner.computesAhead`). A colour blend that is off sets fixed factors: the engine keys a pipeline state on the
+factors even with blending off. On Vulkan no pipeline state is made ahead.
+
+In a switch's hold the build isolate reads the skinned vertices of the shown scene's hidden agents
+(`FramePlanMaker.readHidden`) while `MemoryRoom` finds 512 MB available, no memory pressure and no paging. Plans are
+unchanged by it (`route_plan --read-hidden --digests`).
+
+The game's own add of an S2 scene (Game.lua's `Game_PreloadAndAddScene`) reads its mesh heads on the workers and its
+materials between frames (`MaterialRuntimeProps.preloadScene`) and the sim waits for the worker reads before the tick
+that adds the scene (`GameSession.loadsBeforeTick`, at most 3 s, `load.adds`). The waits change when a tick runs, not
+what it does. The add's ask comes one frame before the add, which is too late for ~2,000 heads. Once a scene is opened,
+added or preloaded, the scenes that its dialogs load are read ahead (`GameSessionReadAhead.readAheadFrom`), as the exe's
+loading thread reads an added scene's resources while the shown scene plays.
+
+`MemoryRoom` (prismarine_jobs) decides how deep the reads ahead go, at most once a second: on macOS from the memory
+pressure level, the swap file's growth and the footprint; on Linux from `MemAvailable`, `pswpout` growth, the room under
+the cgroup limit and the footprint; on Windows from `GlobalMemoryStatusEx`, the low-memory resource notification, the
+commit room and the private bytes. Room means the process within 40 % of physical memory (`PRISMARINE_AHEAD_BUDGET_MB`)
+and 2 GB available (`PRISMARINE_AHEAD_FREE_MB`); `PRISMARINE_AHEAD=deep|short` fixes the choice (each also reads its
+`MCSM_` form) and the log gives the choice and its reason. With room a scene's package chores, clips, base layers and
+dialog start are read at background priority; short of room its clips wait for its ScenePreload. Deep reads did not
+shorten the opens measured and held more than they saved in a 1.5 GB scope.
+
+### Frame pacing
+
+`--pace=auto` is the default ([decisions](../memory/decisions.md), [design](../superpowers/specs/2026-11-17-frame-pacing-design.md),
+`FramePace`); `display` and `2`–`4` fix it. The game steps on every n-th display frame, the fastest pace the scene holds
+evenly, decided once a second from late steps, steps without a picture and the stages' times. A step is whole display
+frames long, counted on a grid of frame starts that follows the earliest ticks, which makes game steps even where the
+pictures are. A route's replay is not paced unless `--pace=<n>` forces it. The profile's `pace` is the divisor. Two
+variants were tried and not kept. One held a plan that would be recorded across the next step's frame start until that
+frame's tick had run. The other ran Flutter's frames only on the display frames the game steps on, which showed fewer
+pictures in the lighter scenes. Neither moved the late steps.
+
+### GC pacing
+
+`--gc=paced` is the default; `--gc=vm` is the VM's own policy ([design](../superpowers/specs/2026-11-16-gc-idle-design.md)).
+The engine's idle notification does not reach the VM, which starts an old-space mark once old space grew 1 MB. GPU
+memory is relieved when Flutter GPU's memory grows by 256 MB. Shadow atlases of recent layouts are reused.
+
+On an engine with the idle call the player collects at its idle point (`--gc-idle=<min MB>:<max MB>|off`, default
+16:64). After a plan is recorded and submitted (`RenderHost.onRecorded`), or at a frame's end with no plan on its way,
+`GcPacing.idlePoint` gives the VM the time left until the next frame is due (`prismarineGcIdle` →
+`Dart_PrismarineIdle`). A young collection runs when new space holds the minimum and the VM expects it to fit, or holds
+the maximum. A finished old-space mark is finalized there. Flutter GPU's command buffers and passes are detached from
+their native objects at submit (flutter_gpu G15), which leaves collections no pass to destroy.
+
+The VM's old space keeps the pages that its fragmentation holds: it does not compact on its own while the incremental
+compactor is on. That compactor moves at most a quarter of new space per mark, from pages at most half full. Over
+Ep205's route its capacity grew to 3.4 GB for 1.9 GB live. On an engine with the evacuation call (prismarine4,
+[engine](engine.md)) the player compacts in rounds at idle points (`--gc-rounds=<MB>:<percent>|off`, default 64:95,
+`GcPacing` with `prismarineEvacuate`). Once the old space's capacity grew `--gc-compact` past its size after the last
+rounds, each idle point starts a round when none runs. A round's mark moves up to the given MB out of the pages at most
+the given percent full at its finalize. Rounds follow one another while they give capacity back. A switch's hold
+then compacts nothing and the player starts no early mark.
+
+With `--gc-rounds=off`, or on an engine without the evacuation call, a switch's hold compacts the old space once its
+capacity grew 256 MB past what the last compaction left (`--gc-compact=<MB>|off`, `GcPacing.switchHold` →
+`prismarineOldSpace(2)`: a young collection, a mark-compact, the VM's page cache emptied). It compacts once, before the
+hold's first shown frame is asked for, after the scenes that the game adds while it holds are set up. The mark that the
+compaction needs starts ahead (`GcPacing.premark`, `prismarineOldSpace(1)`) when a 3D scene is preloaded, added or about
+to open and when the cut chore that ends the shown scene is within 1 s of game time of its end
+(`Session.sceneEndLeadSeconds`, logged as `early mark`). The sim finds that cut (`SceneEndCut`, sent as
+`FrameSnapshot.sceneEndsIn`, not game state): an Exchange whose chain goes on only through Script nodes, one of which
+calls `Game_SwapScene`, `Game_EndScene` or `Game_EndEpisode`, or the last Exchange of a dialog run whose Start node has
+`Game - Load Script On End` (Game.lua's OnStartNode starts a thread that waits for that run and then swaps or ends the
+scene). The engine's `dart/0005` keeps such a held mark on every finalize path of the VM. The run trace's `mem` has the
+old space's use and capacity (`old`, `oldCap`).
 
 ### Memory over an episode
 
-- What a scene had goes with it, on every isolate, as the exe lets a closed scene's resources go.
-- The UI: the GPU loads (textures, meshes, cooked scenes, render targets, pipelines: one per shader pair and mesh) are held by the scenes that asked for them, and the release after a close (5 s after it, or 20 s while warm-ups run) lets go of what no open, held or named scene asked for (`RunnerRelease.release`, `LooseMap`: a live draw keeps what it holds).
-- A prediction given back lets go of the textures, meshes and pipelines made for it alone and of its cooked scene (`Assets.forget`, `RunnerRelease.forgetCooked`); the pause menu's prediction of the main menu had kept ~11,000 pipelines and its 159 MB cooked scene.
-- The runner's per-name resources: a plan buffer or inline texel slot no run named in the last 8 runs goes (`_dropUnnamed`, every 64 runs), and so does an inline buffer whose bytes no run bound (kept by bytes object with its last run, not by an Expando until a collection found the bytes gone).
-- The runner lets go of a device buffer's GPU memory when it drops the buffer (flutter_gpu G17, `DeviceBuffer.prismarineRelease`), not when a collection finalizes the object: a buffer carries no external size, so the VM never felt it, and dropped buffers waited for the next old-space mark-sweep. So go the block store's arenas at a start-over (now at a run's start: started over inside a placement, the run's earlier blocks were bound from arenas their bytes never reached), a plan buffer's copies made again at another size or dropped, a dispatch input's per-frame buffer made again, and inline buffers no run bound for 8 runs.
-- A pulled draw takes a mesh cooked into several scenes from its own scene's cooked data (the scene being made ready, else the one shown; `Pulled.batch`), not the first the slice lists: each cooked scene holds every pool its draws read, so Beacon Town's draws had read the pools of seven other cooked scenes and held them while it was open.
-- The plan codec sends a view of part of a buffer as a copy of its own bytes: a port's send copies a view's whole backing store (a 10-byte view of a 10 MB buffer arrives with the 10 MB), so blocks cut from the builder's scratch and the skinning's sources had crossed with their whole buffers.
-- Enlighten's duster passes are named by system, scene and light, the update riding in the read-back buffer's last two words, so a moving shadowed light reuses one set of buffers; named per update, a carried torch made a set of host-visible buffers and a texel slot per frame and kept them (the owner's Ep204 session reached 33 GB of footprint in Fred's basement).
-- The build isolate: when a scene's close takes agents out of the game, the builder and its frame source forget them (key memos with their kept draws and materials, light memos, BufferObject states, last worlds, frame-source agents and joint tables: `EffectPasses.forgetAgents`, `RuntimeFrameSource.forgetAgents`).
-- With them go the mesh reads no live agent, warm-up or listing still draws (`SliceAssets.forgetMeshes`), the batched skinning's places (made on first use and never reused, so the pool starts over and the agents that stay are placed anew; a kept skinned draw holds only while its mesh's place is the one it was made with, `_Kept.skinHolds`, else it read past the output's end or another mesh's vertices) and the closed scene's warm-up.
-- The forgotten agents count as unseen again, and a scene whose loads a release let go is made ready whole in its switch's hold when it opens again: Ep203's second prison maze had listed no draws at its reopening, so its cuts loaded on their frames.
-- The sim: a shown 3D scene's close lets go of the parsed clips and chores not asked for since the close before (`SliceIndex.loosenClips`, held weakly: one a running chore or controller holds comes back as itself) and of what the dialog lookahead prefetched before the close before and the game never asked for (`Preloader.dropStale`). A long shown scene does the same every 300 s of game time (`GameSession.loosenEvery`; the prefetches stay to the close).
-- Nothing else may hold a let-go clip or chore: the chore engine's clip memo is forgotten at each let-go (it had held every clip played, so none of those let go died), its group masks hang on the chore resource (an Expando), and a snapshot write forgets its reverse indexes when done (kept to the next write, they held every let-go object still alive and so held them for good, in the snapshot shadow). The census counts let-go ones still alive.
-- A chore Lua changed (`ChoreSetLength`, `ChoreRemoveAgent`, `ChoreAddAttachmentKey`, a snapshot's restored length) is game state on its parsed object, so it is held for good (`ChoreData.markEdited`), also when changed while let go.
-- A real-time run's event log keeps its newest 20,000 lines on the sim and the UI's replica (`EventLog.window`); its readers go by position, the run's `events.jsonl` has every line, and the F1 panel's choice list keeps the choices offered and made (`EventLog.older`).
-- Pose-store blocks idle in their pools 600 frames are freed: the pools are by size, and each scene's Enlighten maps and characters bring sizes of their own.
-- Kept by design: the runtime property sets (the save's) and their views, the rigs' material props (~95 MB on the sim), the save bundles (~100 MB).
-- The decoded-audio cache (native) keeps what the last two scenes wanted, up to its budget: 256 MB in real time (`PRISMARINE_PCM_BUDGET=<MB>`; the cache's own default 512 MB filled to ~500 MB through most of Ep203). A source the mixer has bound holds its entry, so within a shown scene the mixer lets go of the sources no live sound can play every 30 s, as at a scene change; without it the bound sources took the cache past its budget (722 MB in Ep203's hallway, 441 MB in Fred Town). Ep203 to 1,200 s, 256 MB with the let-go against 512 MB without: voice-line waits 40 against 33 (77 against 87 ms in all), sounds starting before their decode 548 against 379 (a sound bound again whose entry went decodes again).
-- Measured over the owner's Ep203 playtest route (run 20261121-184732 replayed whole on the workstation's RTX 4060 Ti, Vulkan, the recorded 3600 × 2070 window; `$MCSM_DATA/evidence/mem203`: `ep203-before-after.png`, `ep203-census.png`), main against the fix, the live Dart heap after mark-sweeps and the resident set: the office's close 2.18 → 1.74 GB and 4.55 → 4.32 GB, the zombie mine's open 2.60 → 2.23 and 5.80 → 5.16, the hallway's 3.03 → 2.59 and 6.17 → 5.49, the second maze at 6,110 s 3.44 → 3.09 and 6.82 → 6.46; nvidia-smi's GPU memory stays at 1.4–1.6 GB in both.
-- Round 2 (`ep204-fredtown-r2.png`, `ep203-r2.png`): in Fred Town (Ep204 from 1,318 s, render scale 0.5) the live heap at 2,750 s 1.81 → 1.57 GB and the resident set 5.40 → 4.87, the heap from 2,000 to 2,750 s +0.11 → +0.04 GB, clips held 2,528 → 1,615, chores 1,172 → 660, the audio cache 510 → 249 MB; over Ep203 to 4,869 s (before the clip memo's fix) the heap 2.57 → 2.41 GB and the resident set 5.55 → 5.05.
-- The VM's old space keeps the pages its fragmentation holds: it never compacts on its own while the incremental compactor is on (its idle mark-compact is off then), and that compactor moves at most a quarter of new space per mark, from pages at most half full. Paced marks start only at the soft threshold, so over Ep205's playtest route (run 20261122-122038 replayed on the Mac, main 44df0ce0, `$MCSM_DATA/evidence/mem3`: `gcvm-vs-paced.png`, `ep205-before-after.png`) its capacity grew 1.6 → 3.4 GB by 2,050 s for 1.25 → 1.9 GB live.
-  `--gc=vm` (the VM's idle notifications: 895 marks against 79 to 2,100 s, no compaction) kept it at 2.4 GB and the footprint ~0.95 GB lower, at more frames over 40 ms (452 against 275).
-  Compaction at the switches' holds (mcsm12, 11 compactions over the whole route): the footprint's median 6.29 → 5.28 GB, at 3,810 s 8.56 → 7.07, its peak at the main menu 10.46 → 8.38; each compaction holds the switch 1.2–3.1 s (1.7–2.3 GB live; the GC log's `MarkCompact(idle)`), frames over 40 ms 1,397 → 2,314. With the mark started when the next scene is preloaded, added or about to open (`GcPacing.premark`, `prismarineOldSpace(1)`; finished, it waits up to 30 s for the hold), the hold's compaction is the slide alone: the boot's 1.7 → 0.46 s and audio.scene's 1.9 → 0.8 s, the others still 1.1–2.2 s (towerOffice 1.6, the Control Center 1.8, Beacon Town 2.2, the main menu 3.0, marked in the hold) at 1.0–2.4 GB slid on a Mac in swap; the footprint as without it (median 5.21 GB, peak 8.27). Frames over 40 ms 589 against main's 1,397 (the first compaction run's 2,314 were other jobs' load in its first 300 s: 1,303 there against 28 on the pre-mark run); fewer late in the episode (3,000–3,900 s: 261 against 809), where main's footprint is largest.
-- What remains: the live data grows ~0.7 GB over Ep205 (1.25 GB at 600 s, 1.95 at 2,100, ~2.6 by 3,500) in steps at scene opens that stay (towerPrison +0.2, towerOffice +0.3 GB); the sim's share is small (headless under `heap_owners`, 700 → 2,100 s: tens of MB, its census counts grow in entries, not MB: the material meshes' runtime list 4.6 MB, the bounds under 1 MB, `preloaded`/`evicted` are counters), so the steps are on the UI or build isolate, which only a profile player's snapshot names (a Linux stock engine cannot draw S2). Also a step of ~0.3 GB at Fred Town's first crafting-station close (1,771 s, once). At an episode's end the end-of-episode menus (ui_menuEndOfEpisode, credits, stats) load over the last scene, still open as in the exe (+0.9 GB footprint, GPU 2.34 → 2.60 GB), and the main menu's key art (17,207 draws) and its prediction of the next episode's recap load before the last scene's release (5–20 s after its close): its loads go within a minute (the fix's footprint 8.37 → 7.76 GB and GPU 2.97 → 2.67 GB by 3,900 s).
-- Ep204's carried torch (Fred's basement, the owner's route from 2,600 s): 7 plan buffers, 5 texel slots and ~245 MB of Flutter GPU buffers, level, where every update had made a new set.
-- What held the Dart heap over Ep205's playtest route (run 20261122-122038 replayed whole on the Mac, heap snapshots of the profile build at 600, 1,300, 2,100, 2,900 and 3,700 s; `$MCSM_DATA/evidence/memeat`, `d6.txt`): the live heap 1.43 → 1.94 → 2.10 → 2.54 → 2.86 GB, of it the build isolate 0.38 → 1.22 GB, the sim 0.82 → 1.09 (its route replay 0.12 flat), the UI 0.47 at the end. What grew:
-  - Property sets, on all three isolates (~0.4 GB by 3,700 s): every autosave copied each saveable runtime set into a detached bundle set (`saveload.dart` `_clone`); on the sim the replaced copies stayed in their parents' child lists, and each new set went to the replicas (the UI's and the build isolate's property stores), which keep every set they are sent: 70,000 autosave copies on each replica and 50,000 on the sim at 3,700 s. A bundle's copies are now local (sent only once a sent set references them; the replicas never read them) and a replaced one leaves its parents' child lists (`PropSet.release`).
-  - The build isolate's material chains (`SliceAssets.chain`, one per mesh material read): 53 → 277 MB, 5,198 chains, each holding its mesh's embedded `__T3MaterialData__` parsed (~11 KB of JSON, ~50 KB of maps), which no key read uses; the chain now leaves it out.
-  - Still growing (not changed): the replicas' and the sim's `runtime:` and `agent:` sets of closed scenes (30,000 and 6,500 per store at 3,700 s; the sim's game state, which the exe's own handling has not been traced for), and the build isolate's kept mesh draws per shadow pass: a mesh keeps a draw per local light's face and rig shadow pass that ever drew it (`_MeshBatches.kept`), so a long scene with many shadowed lights gathers them (at 3,700 s 9,981 `localShadow` and 7,628 `cinShadow` slots against 3,736 `gbuffer` ones, up to 46 slots a mesh; `_MeshBatches` 12 → 78 MB over the route), until the scene's close forgets its agents.
-  - Garbage the old space keeps until a mark-sweep (the snapshots hold every object, reached or not; `$MCSM_DATA/evidence/mem5/scripts/garbage.dart` sums the unreached by class and holder): 0.24 GB at 600 s, 0.40 at 1,300 s, most of it byte blocks of 64 KB and more. A view sent through a port arrives with its whole backing store, so the codec's blocks cut from the builder's scratch arrived as whole scratch buffers, now copies of their own bytes; the rest are per-frame blocks a collection frees, not leaks.
-  - Flutter GPU's buffers carry no external size, so they are not in a heap snapshot; the census splits them by owner instead ([player](player.md)). Buffers an owner dropped had counted until an old-space collection finalized them: the block store's arenas (268 MB at the route's end against its 48 MB working set), the plan buffers' copies made again as they grew (~190 MB at 3,700 s), loosened cooked scenes still alive (five of the seven counted at the end); they go when dropped now (G17).
-  - With the chains and the bundle copies fixed (release replays of the whole route, main bb4dc248 against the fixes, one run each, mcsm11, no snapshot shadow; `$MCSM_DATA/evidence/memeat/ab-*`): the live heap after mark-sweeps at 2,100 s 1.99 → 1.72 GB, 2,900 s 2.39 → 1.93, 3,700 s 2.73 → 2.15, the old space's capacity at 3,700 s 4.33 → 3.41 GB; the footprint's median 5.96 → 5.22 GB and its peak (the end menus) 10.19 → 8.63, at 2,900 s 7.25 → 5.83 and 3,700 s 7.38 → 6.56; the stretches of 0.3 s or more without a new picture (the audio device's clock, as for the owner's runs) 58 (41.9 s, the longest 5.0 s, 8 over a second) → 19 (9.1 s, the longest 0.96 s), the plans byte-identical (`route_plan --digests` over the route).
-  - With the buffers let go when dropped, pulled draws from their own scene's cooked data and the codec's view copies (release replays of the whole Ep205 route on the Mac, two runs of main 3fbdf85e against the fixes, mcsm11, no snapshot shadow, swap in use at every start; `$MCSM_DATA/evidence/memab/ab-*`): the footprint's median 5.22–5.28 → 4.89–5.07 GB and peak 8.56–8.73 → 7.35–7.98; Flutter GPU's peak 2.80–2.93 → 2.16–2.36 GB (at the end the cooked pools 331 → ~110 MB, the block store ~265 → 4–116 MB, the plan buffers 35–96 → 8 MB); the live heap at 3,700 s about the same (2.08 → 1.97–2.09); holds as main's (scene switches 8.8–8.9 → 9.1–9.5 s in all, cuts p50 57 ms both). Letting a closed scene's decoded manifest entries go back to bytes saved another ~0.1 GB of live heap but cost ~160 ms at each reopened scene's switch (its entries decoded again), so it is not in.
+What a scene had goes with it, on every isolate, as the exe lets a closed scene's resources go.
+
+- The UI: the GPU loads (textures, meshes, cooked scenes, render targets, pipelines: one per shader pair and mesh) are
+  held by the scenes that asked for them. The release after a close (5 s after it, or 20 s while warm-ups run) lets go
+  of what no open, held or predicted scene asked for (`RunnerRelease.release`, `LooseMap`: a live draw keeps what it
+  holds). A prediction given back lets go of what was made for it alone and of its cooked scene (`Assets.forget`,
+  `RunnerRelease.forgetCooked`).
+- The runner's per-name resources: a plan buffer or inline texel slot that no run used in the last 8 runs goes
+  (`_dropUnnamed`, every 64 runs) and so does an inline buffer whose bytes no run bound.
+- The runner lets go of a device buffer's GPU memory when it drops the buffer (flutter_gpu G17,
+  `DeviceBuffer.prismarineRelease`). A buffer carries no external size: without the release its memory would stay
+  until a collection finalized it.
+- A pulled draw takes a mesh cooked into several scenes from its own scene's cooked data (the scene being made ready,
+  else the one shown; `Pulled.batch`).
+- A moving shadowed light reuses one set of buffers: Enlighten's duster passes are keyed by system, scene and light,
+  with the update in the read-back buffer's last two words.
+- The build isolate: when a scene's close takes agents out of the game, the builder and its frame source forget them
+  (`EffectPasses.forgetAgents`, `RuntimeFrameSource.forgetAgents`), with the mesh reads that no live agent, warm-up or
+  listing still draws (`SliceAssets.forgetMeshes`), the batched skinning's places and the closed scene's warm-up. The
+  skinning pool starts over and a kept skinned draw holds only while its mesh's place is the one it was made with
+  (`_Kept.skinHolds`). The forgotten agents count as unseen again. A scene whose loads a release let go is made
+  ready whole in its switch's hold when it opens again.
+- The builder reads a mesh's vertices only for skinning and for a batch without a stored sphere or box (none in the S2
+  slices) and it lets a decoded head go.
+- The sim: a shown 3D scene's close lets go of the parsed clips and chores not asked for since the close before
+  (`SliceIndex.loosenClips`, held weakly: one that a running chore or controller holds comes back as itself) and of
+  the dialog lookahead's prefetches that the game did not ask for (`Preloader.dropStale`). A long shown scene does the
+  same every 300 s of game time (`GameSession.loosenEvery`). Nothing else may hold a let-go clip or chore: the chore
+  engine's clip memo is forgotten at each let-go, its group masks hang on the chore resource (an Expando) and a snapshot
+  write forgets its reverse indexes when done. The census counts let-go ones still alive.
+- A chore that Lua changed (`ChoreSetLength`, `ChoreRemoveAgent`, `ChoreAddAttachmentKey`, a snapshot's restored
+  length) is game state on its parsed object and is held for good (`ChoreData.markEdited`).
+- An autosave's copies of the runtime sets are local to its bundle and are sent only once a sent set references them. A
+  replaced copy leaves its parents' child lists (`PropSet.release`). Kept, the replaced copies reached ~50,000 on the
+  sim and ~70,000 on each replica by 3,700 s of Ep205's route.
+- The build isolate's material chains (`SliceAssets.chain`) leave out a mesh's embedded `__T3MaterialData__` (~11 KB of
+  JSON, ~50 KB parsed), which no key read uses. Kept, Ep205's 5,198 chains held ~0.28 GB by 3,700 s.
+- A real-time run's event log keeps its newest 20,000 lines on the sim and the UI's replica (`EventLog.window`). Its
+  readers go by position, the run's `events.jsonl` has every line and the F1 panel's choice list keeps the choices
+  offered and made (`EventLog.older`).
+- Pose-store blocks idle in their pools for 600 frames are freed.
+- The decoded-audio cache (native) keeps what the last two scenes wanted, up to 256 MB in real time
+  (`PRISMARINE_PCM_BUDGET=<MB>`; the cache's own default is 512 MB). Within a shown scene the mixer lets go of the
+  sources that no live sound can play every 30 s, as at a scene change: a bound source holds its entry. Over Ep203 to
+  1,200 s, 256 MB with the let-go against 512 MB without gave 40 voice-line waits against 33 (77 against 87 ms in all).
+- Kept by design: the runtime property sets (the save's) and their views, the rigs' material props (~95 MB on the sim),
+  the save bundles (~100 MB), the audio event definitions (~94 MB: each keeps its raw JSON beside the parsed buses),
+  the manifest entries decoded so far on each isolate (the sim refers to a value by the entry object that holds it) and
+  the renderer's role views. Letting a closed scene's decoded manifest entries go back to bytes saved ~0.1 GB of live
+  heap but cost ~160 ms at each reopened scene's switch. It is not in the player.
+
+## Where it stands
+
+### S2 frames at the play window
+
+S2 draws at the window's resolution (the exe's rule, [s2](s2.md)). At the owner's play window (3600 × 2074, the 3D view
+3600 × 2025) the heavy shots are held by the GPU on the reference Mac. Flutter composites the picture at the display's
+120 Hz besides, ~1.5 ms a picture.
+
+- The owner's Ep202 run (2026-11-19, `runs/20261119-010750`, 3600 × 2070, release replays; [design](../superpowers/specs/2026-11-19-gpu-frame-cuts-design.md)):
+  the sim (3.6–7.4 ms), the build (3.6–9.4) and the record (3.1–7.7) fit a 60 Hz step everywhere. `render.gpuOwn` at
+  the median is 9.9–10.0 ms in the recap's temple, 9.4–9.8 in its caves and 12.6–13.0 in the damaged Beacon Town
+  (loads 23–41, high values). Paced at 60 (`--pace=2`, loads 6–7) the damaged town shows 54–56 pictures a second and
+  the temple 58.5; 7–11 % of the town's steps are a display frame late, as many as its frames whose own GPU time is
+  over a step. The town's frame by encoder (ms): the main pass 2.5, depth of field 2.5, HBAO 1.65, the cascades 1.7, the
+  atlas mips 0.77 (24 passes), the local and rig lights' blurs and maps 1.1, post colour 0.6, SMAA 0.77, the stencil
+  copy 0.2–0.5.
+- Ep201's sea temple (the fifth playtest, run 20261118-135501, 330–370 s, release replays at loads 5–11): unpaced
+  `render.gpuOwn` 9.6 ms at the median and 10.9 at p90, with 82–86 of a frame's passes retained, 90.8 pictures a
+  second; paced at 60, 6 % of the frames over a step on the GPU. The exe keeps each light's static casters in a cached
+  map and draws only the moving ones each frame ([s2/lighting](../formats/s2/lighting.md)); the port draws both into
+  one map and leaves a light's map, blurs and mips alone while nothing it sees changed (`FramePlan.retained`).
+- Rival Town's crowd shots (run 20261117-092555, 416–432 s and 438–458 s, main 05ac43f0, loads 9–12): paced at 60,
+  59.7 and 59.1 pictures a second with 5 % and 1 % of the steps late; unpaced `render.gpuOwn` 13.9 and 12.6 ms at the
+  median. The shots draw 1,700–2,160 draws and ~435 dispatches a frame (421 of them `CS_CullShadowCasters`, 0.13 ms
+  of GPU in all). Each stage is near or over the display's 8.3 ms: the sim's tick 7.0–7.5 ms at p50 (headless 5.6:
+  the Movers with every skeleton's pose 2.0, the render step 1.75, the chores 0.9), the build 6–7, the record 6–7.3.
+  Rival Town's light shots (605 draws) run the sim at 6.4 ms a tick: most of the sim's cost there does not follow what
+  is drawn. The crowd shot's encoders at 3600 × 2074 (19.2 ms in all): the main pass 5.7, HBAO 3.9 (its 16 layers
+  2.5), the cascades 4.8 (their blur 1.9, their maps 1.4, the depth reduction 1.3, the fit 0.2), SMAA 0.9, depth of
+  field 0.95, post colour 0.6, the atlas mips 0.5, glow 0.5, the G-buffer 0.4. The display's rate there needs about a
+  third less GPU work and every CPU stage shorter.
+- The free walk of Ep201 (425 s) with the pulled G-buffer: ~18.6 ms of passes, `render.gpuOwn` 15–16.5 ms at p50 in
+  play, 44–52 pictures a second at loads 5–18. With the player's default window the free walk holds 61–64 pictures a
+  second (build 11.4–11.9 ms, record 10.8–11.0 ms, GPU ~14 ms at p50) and the title shot 77–85.
+- Depth of field: the exe's blurs take every tap of the largest blur's width at every pixel, 61 texels a pixel and pass
+  at 3600 × 2074 at quality 2 (97 at quality 3), whatever is out of focus; the work grows with the cube of the view's
+  width. Our blurs take only the taps that can add anything ([s2](s2.md)): depth of field 0.95 ms with its reach passes
+  at quality 2 and 1.4 at quality 3, the back buffer byte-identical. A view wholly behind the far plane keeps every far
+  tap (2.5 ms). A pass that puts heavy work on a small target is slow beyond its work: the near map in one step of
+  16 × 16 texels a pixel into 113 × 64 took 0.7 ms. Two steps of 4 × 4 take 0.08. No other effect has a loop that
+  grows with the view (the AO's directions and steps, the glow's and motion blur's taps and the shadow blur's radius are
+  fixed counts).
+- Quality settings at 3600 × 2074 (the free walk at 425 s, the replay bench's GPU p50): HBAO off (preset 3) 8.7 ms
+  against 12.1–12.2; it keeps the meshes' HBAO programs over an HBAO target cleared to zero, whose term
+  `min(1 − texel, 1)` is then exactly 1. "Render - DOF Quality" left unset stays the exe's 2 at every size: the low
+  quality's quarter-size blur drew out-of-focus leaves as coarse stepped blocks (`$MCSM_DATA/evidence/leafao/sbs/d3_dof1_vs_dof2.png`).
+- The AO works at half the view's size from 1,800 lines up (`RenderPrefs.hbaoWork`, [s2](s2.md)): 0.03 % of the back
+  buffer's pixels move more than 8 levels, a few pixels' softer AO along silhouettes
+  (`$MCSM_DATA/evidence/perf202/hbao125crop.png`). An early exit for an AO layer's pixel beyond the AO's distance took
+  0.14 ms off the layers and was not kept: the compiler's other rounding of the changed program moved bytes of the back
+  buffer by up to two levels.
+- A plan's GPU time does not depend on the pace: the damaged town's frame replayed back to back, on a 60 Hz beat and on
+  a 40 Hz beat takes 12.1–12.2 ms each way. `render.gpuOwn` reads 16–17 ms for the same work in paced play, since a
+  frame's end is noted when the UI isolate next runs; compare unpaced replays.
+
+The render scale ("Render - Scale", [s2](s2.md), [design](../superpowers/specs/2026-11-19-render-scale-design.md)), the
+replay bench's GPU p50 of whole plans at 3600 × 2070 (loads 15–30 in swap; the ratios count, not the values):
+
+| Scene | 100 % | 85 % | 75 % | 67 % | 50 % |
+|---|---|---|---|---|---|
+| Ep202 recap's temple, 45 s | 11.5 | 10.0 | 8.5 | 7.9 | 6.9 |
+| Ep202 damaged town, 125 s | 12.7 | – | 9.1 | – | 8.2 |
+
+The shadow maps, their blurs and the UI do not scale. The two scaling passes take 0.17 and 0.22 ms. At 100 % the plan
+is byte-identical with one built without the option. In play (paced at 60, 140–165 s of Ep202) the damaged town's
+`render.gpuOwn` is 15.6–16.1 ms at the median at 100 % and 9.4–9.6 at 75 %, with 24–36 % and 5 % of the frames over a
+step.
+
+The NVIDIA baseline (2026-11-12, the workstation's RTX 4060 Ti on Vulkan, mcsm10): the free walk's plan at 425 s and
+3600 × 2074 replays at a GPU p50 of 4.9–5.7 ms against the M2 Pro's 12.1, its back buffer within rounding of the Mac's
+(0.17 % of pixels more than 8 levels apart). HBAO off saves 0.9 ms there (3.4 on the Mac) and Ultra adds 0.7. The
+replay needs only the plan's textures and meshes, the shaders without the Metal bundles, the manifest, materials, rigs
+and skeletons (~0.9 GB of the slice).
+
+### Allocation
+
+- S2, the Ep201 playtest route's 400–428 s (2026-11-16, release, `gc_frames.py`): ~0.59 MB a frame, 54–60 MB a second;
+  the budget is 0.65 MB a frame. By call site (the profile player, `--once`): the build 0.18, the UI 0.16, the sim ~0.15,
+  the rest the preload jobs'. The site profile sees only isolates alive at its read and the preload pool's one-shot
+  worker isolates are gone by then: their parse garbage is ~0.17–0.2 MB a frame of the total (26 jobs and 2.1 s of
+  worker time in that window, 287 clips and 46 chores preloaded in one burst ahead of a dialog).
+- S1, the treehouse with D1's input script, 20–60 s (2026-11-24/25, release): ~1.01 MB a frame, 310 young collections
+  in 40 s. Headless (`route_plan --build-from=20 --at=40`, `alloc_sites`) the builder makes ~0.68 MB a frame: the
+  agents' draws ~0.39 (the largest the lighting of objects that moved) and the post chain's draws made before they are
+  matched ~0.05. The chore evaluation is ~0.5 of the session's tick.
+- The new generation stays at 64 MB. 256 MB halves the collections but lengthens each (p90 9.5 → 12.5 ms): total pause
+  −25 %, the tail unmoved. 16 or 32 MB give shorter, more frequent scavenges and more frames over 20 ms.
+
+### Collections and the frame graph
+
+On Ep201's playtest route at 400–428 s (2026-11-16, release, mcsm11 engine) with the idle-point collections no collection falls
+inside a frame but a load burst's: 16:64 gives 75 collections of ~1.5 ms, 8:32 147 of ~1.0 and 32:96 34 of ~2.2. A
+collection costs ~0.8 ms plus ~0.045 ms a MB in use (remembered objects and cards, then survivors). Frames over 20 ms
+(~100–150 of 2,259, noise between runs) hold no collection. The window's frame takes ~9 ms against 8.3 ms of refresh,
+which makes it alternate one and two intervals; the record is ~5.3 ms of the UI isolate, half of it Dart and 12 %
+Metal's pass begins. The 50 ms gaps are the dialog's preload jobs (`job.run`). The system allocator is 1.4 % of the
+player's busy samples (4.2 % of the main thread's, 40 % of that Metal's own allocations at each render encoder's
+creation).
+
+### S1 in real time
+
+Ep101's route to 240 s (2026-11-13, M2 Pro at 120 Hz): frame gap p50 8.35 ms, p95 11.0 ms, 52 gaps over 20 ms in 7,200
+frames. The build isolate's p95 (11.3 ms) and the UI's untimed time (p95 7.3 ms) hold the rest of the tail. S1's
+allocation fell after this run (above); its tail is not measured again.
+
+### Memory
+
+- The owner's Ep205 route (run 20261122-122038) replayed whole on the Mac (2026-12-02, under a memory cap of 12 GB,
+  "Overlays packed into archives"): the footprint's median 4.76–4.96 GB and its peak 7.26–7.84.
+- The same route on main 3fbdf85e's fixes (mcsm11, two runs, swap in use at every start; `$MCSM_DATA/evidence/memab`):
+  Flutter GPU's peak 2.16–2.36 GB (at the end the cooked pools ~110 MB, the block store 4–116 MB, the plan buffers
+  8 MB), the live heap at 3,700 s 1.97–2.09 GB.
+- The old space's capacity with the rounds is in [engine](engine.md) (Ep201 to 100 s).
+- With two scenes predicted, Ep201's 0–475 s on the RTX hold about 0.6 GB more while the key art is held: the resident
+  memory's median 3,697–3,708 MB and peak 4,006–4,231 MB, the GPU memory's median 2,597–2,608 MiB.
+- At an episode's end the end-of-episode menus (ui_menuEndOfEpisode, credits, stats) load over the last scene, still
+  open as in the exe (+0.9 GB footprint). The main menu's key art and its prediction of the next episode's recap load
+  before the last scene's release; its loads go within a minute.
+- Ep204's carried torch (Fred's basement, the owner's route from 2,600 s) stays level at 7 plan buffers, 5 texel slots
+  and ~245 MB of Flutter GPU buffers.
 
 ### S2 switch holds by stage
 
-The measurement for the streaming goal ([goals](../memory/goals.md)), taken on main 401035fa on 2026-12-01.
-The sources are release replays of the owner's runs of 2026-11-29 (Ep201 `runs/20261129-193704`, Ep202 `20261129-020303`) and 2026-11-22 (Ep205 `20261122-174522`) with `--profile`, `MCSM_FRAME_LOG`, `MCSM_JOB_LOG=1` and `--verbose_gc`, split per hold by `apps/mcsm_player/tool/holdsplit.py`, and the owner's own run traces.
-The Mac ran under the measure lock at load 9–30 with 11.4–12.4 GB of its swap in use and under 1.4 GB of it free.
-The workstation's RTX 4060 Ti ran Vulkan on its headless shell at load 3–4 with 42 GB available, the game folder on its spinning disk.
-The scripts and the per-run splits are in `$MCSM_DATA/evidence/stream`.
+A hold runs from the switch's request to the first picture of a plan asked after it. Its parts overlap. A collection
+stops every isolate. A compaction or a scavenge is also inside the sim's ticks and the UI's untimed time. Worker
+jobs run beside the frame. The critical path is the open's sim ticks until the game's RenderDelay lets a frame draw,
+then the first plan's build on the build isolate, its record on the UI and the GPU, with the collections between them.
+In the table "list" is the build isolate's listing of draws inside the hold, "first plan" its build and "ready" the
+UI's making ready of meshes, textures and pipelines inside the hold.
 
-A hold runs from the switch's request to the first picture of a plan asked after it.
-Its parts overlap. A collection stops every isolate, and a compaction or a scavenge is also inside the sim's ticks and the UI's untimed time. Worker jobs run beside the frame.
-The critical path is the open's sim ticks until the game's RenderDelay lets a frame draw, then the first plan's build on the build isolate, its record on the UI and the GPU, with the collections between them.
-In the table, "list" is the build isolate's listing of draws inside the hold, "first plan" its build, "ready" the UI's making ready of meshes, textures and pipelines inside the hold and "jobs" the worker isolates' parse time (chores, clips, agent entries) summed over jobs that ran beside the hold.
-Each cell gives the Mac's value, then the RTX's, in ms.
+The sources are release replays of the owner's runs of 2026-11-29 (Ep201 `runs/20261129-193704`, Ep202
+`20261129-020303`) and 2026-11-22 (Ep205 `20261122-174522`) with `--profile`, `MCSM_FRAME_LOG`, `MCSM_JOB_LOG=1` and
+`--verbose_gc`, split per hold by `apps/mcsm_player/tool/holdsplit.py`. They ran on the workstation's RTX 4060 Ti under
+Vulkan on its headless shell, at load 2.5–4 with 35–53 GB available and a warm page cache, under the measure lock with no
+Windows VM running. The rows marked 2 are the predictions driven by the schedule (streaming step 2, 2026-12-01,
+`$MCSM_DATA/evidence/stream3`); the rows marked 1 are the same replays with the scheduler and the engine's rounds
+(step 1, main c6f49133) at switches that step 2 does not change. Values in ms.
 
-| Switch | Hold | Sim ticks | Compaction | Scavenges | List + first plan | Ready + record | Loads in the hold | Jobs |
-|---|---|---|---|---|---|---|---|---|
-| Ep201 recap from the boot | 2,855 · 3,334 | 516 · 514 | 279 · 366 | 164 · 290 | 986 · 1,055 | 336 · 462 | 505 meshes, 365 textures, 73 shards, 2,488 pipelines | 3,637 · 2,337 |
-| Ep201 treasure room, added behind the recap | 1,390–1,574 · 1,534 | 650–1,008 · 1,258 | 480–501 · 592 | 116–207 · 162 | 27–220 · 56 | 19–106 · 32 | none | 5,376–5,578 · 6,081 |
-| Ep201 Beacon Town, added 300 s before | 1,074 · 467 | 259 · 299 | 503 · 0 | 196 · 135 | 235 · 199 | 82 · 72 | none | 3,705 · 889 |
-| Ep202 Beacon Town rebuilt | 990 · 1,550 | 824 · 1,145 | 405 · 557 | 82 · 110 | 133 · 324 | 42 · 106 | none | 591 · 1,260 |
-| Ep202 wonderland forest | – · 733 | – · 329 | – · 0 | – · 51 | – · 447 | – · 148 | none | – · 1,941 |
-| Ep205 tower | 929 · 2,483 | 313 · 1,004 | 383 · 566 | 60 · 84 | 626 · 405 | 46 · 1,232 | none | 851 · 833 |
-| Ep205 tower prison | 918 · 1,800 | 275 · 1,069 | 415 · 601 | 74 · 102 | 686 · 1,196 | 15 · 403 | none | 2,629 · 4,704 |
-| Ep201 key art after the end of the episode | 5,533 (from the menu at 459.8 s) · 2,650 | 1,585 · 739 | 437 · 32 | 342 · 250 | 2,129 · 1,004 | 3,614 · 1,577 | 2,015–2,845 meshes, 8,351–11,604 pipelines | 956 · 1,085 |
-| Treasure room shown again after the pause menu | – · 734–784 | – · 420–484 | – · 0 | – · 89–105 | – · 241 | – · 176–226 | none | – · 0 |
-| Continue from a save, Ep202 (Ep205) | – · 11,363 (6,833) | – · 2,808 (1,621) | – · 382 (450) | – · 449 (234) | – · 5,288 (1,410) | – · 2,007 (2,654) | 638 meshes, 509 textures, 99 shards, 3,023 pipelines | – · 24,247 (17,915) |
-| Snapshot restore (a route's fast-forward start) | 2,070–3,274 · 2,867–5,234 | 74–146 · 202–687 | 355–520 · 556–711 | 220–273 · 221–443 | 904–1,415 · 1,003–2,254 | 294–323 · 300–1,071 | 505–650 meshes, 425–526 textures, 100 shards, 2,400–3,100 pipelines | 1,866–2,463 · 1,619–11,169 |
-
-- The owner's own Ep201 run on the Mac held the recap's start 4,627 ms, the treasure room 3,194, Beacon Town 2,625, the key art 2,918 and the treasure room after the pause menu 892 and 876. The compaction took 501 ms of the treasure room's hold, 715 of the key art's and 777 and 695 of the two later ones.
-  Its Beacon Town and treasure room holds were 2.4 and 2.0–2.3 times the replays' on the same Mac, the paging of a footprint that had grown over the session.
-- Cuts are not where the time goes. Past the game's own RenderDelay hold (the hold minus the game time it held), the owner's Ep201 run added 6 ms at the median, 12 at p90 and 29 at most over 63 cuts. Ep202's run added 3, 21 and 43 over 28 cuts. No cut held 250 ms. The Mac's replays had the same.
-  The RTX's replays step one route frame a display frame of the headless shell. Their cuts read 40–100 ms longer for it; their first cut after a switch held 457–758 ms (Ep202 at 656.1 s, the record 354 ms).
-- Repeats: a scene shown before (the treasure room after the pause menu) loads nothing and still holds 0.73–0.78 s on the RTX: the open's ticks 420–480 ms, the first plan 240 ms on the build isolate against ~20 steady, its record 180–230 ms and the GPU 350–390 ms.
-  The first replay on the workstation, which shared the RTX with an oracle run for its first 70 s, held the recap 6.1 s against the second replay's 3.3 s.
-- On Vulkan the main pass's first record of a scene makes its pipelines: 1,194 ms at the tower's switch and 390 ms at the tower prison's, 837 ms (main) and 526 ms (G-buffer) at Ep202's continue; the Mac's records at the same switches took 15–46 ms. The pipeline states made ahead are Metal only.
-- In the Ep205 tower office's switch of the RTX replay (2,306 ms, its prediction only 33 s old after the fast-forward start), the UI made ready 166 meshes, 132 textures and 39 shader shards in the hold (607 ms) and recorded 617 ms.
-
-Findings for a streaming design:
-
-- The render data of a predicted scene is ready before its switch. Its meshes, textures, shards and pipelines (on Metal) are made ahead. A switch to such a scene loads none of them in its hold. The rest of those holds is CPU and collection time, not reads.
-- The compaction is the largest single part of an in-episode switch on both machines (380–630 ms, 30–60 % of the hold, every Mac switch measured). It runs in the hold by design and slides the whole live heap.
-  It could move ahead of the switch (at the prediction, while the old scene still plays, as a bounded incremental compaction, [engine](engine.md) Open items) or be skipped when the next open is close.
-- The open's sim ticks are 260–1,260 ms: the game's setup (`g.scenes`, `g.scripts`), the movers' first poses (`g.movers` 140–260 ms at the treasure room) and chores and clips loaded on the sim the tick they are asked (20–420 ms, the key art's clips 373–419 ms). These ticks are game state and stay in the tick. The loads in them could be read ahead from the game's own lists below.
-- The worker jobs are parse jobs of the sim's preloader (chores, clips, agent entries) on worker isolates of the UI's isolate group: 0.6–6 s of job time beside an in-episode hold and 18–24 s beside a continue. Their garbage brings the scavenges that stop the UI, the build isolate and the sim (60–450 ms a hold). The `Isolate.run` finding (Open items) holds for them too: off the group means a separate isolate group or native code.
-- The build isolate lists in the hold what its listing ahead did not reach (400–2,100 ms for the tower, the tower prison and the key art) and builds the first plan at about ten times a steady plan's cost (30–260 ms, 1–2 s after a continue). A scene's preload package already lists its meshes and textures. The listing could start from it before the game opens or adds the scene.
-- The UI's part is the first record (on Vulkan its pipelines, 0.4–1.2 s) and, where the listing ahead fell short (the key art, the restore, the continue, the tower office), the making ready on the UI isolate: 0.3–0.5 ms a mesh (GLB parse and upload), a texture and a shader shard read in the frame, 1.4–2.8 s for the key art. Parsing those files and laying out their GPU buffers in native code, or in an isolate group of their own, takes that off the UI; the upload itself stays on the UI's engine thread.
-- A continue from a save is the slowest switch (6.8–11.4 s on the RTX): the whole save's chores and clips parse on the workers, the first scene loads in the hold and the first plan and record make everything new. It has no prediction to start from.
-- The game's own look-ahead ([s2/exe](../formats/s2/exe.md) "Background loads", [s2/data-files](../formats/s2/data-files.md) "Preload packages"): `ScenePreload` gives the next location the rest of the running dialog as its time budget (32.2 s at the treasure room) and the exe adds it about 18 s after the ask; each scene's open preloads its first dialog node with 15 s of content; each dialog node's preload package lists the meshes, textures, clips, chores and sounds it needs with the second each is first needed (a mesh or texture 3–4 s into its node at the median).
-  The port reads only the chores of these lists (`Preloader.scenePackage`, `DlgPreload`); their meshes and textures with their times are an exact schedule for reading render data ahead of the cut or switch that needs it.
-
-The preload schedule ([spec](../superpowers/specs/2026-12-01-streaming-design.md) step 1) lists ahead what the switches and cuts of these routes draw.
-`route_plan --schedule` follows the episode's cooked schedule over a route headless. Its sources are the game's own calls (a dialog's start and exchanges, `DlgPreload`, `ScenePreload`, a scene's open or add) with the followers that the schedule's flow lists at an open or a preload. The player's predictions do not run headless. It builds the first plan at each switch of the shown scene and each cut of its camera.
-On copies of the Mac's game folder, over the same routes from their starts, with the schedule of the packages alone (main's) and with the part derived from the episode's own files (the spec's "The schedule derived from the flow"):
-
-| Route | Schedule | In-episode switches: meshes · textures listed 1 s or more ahead | Cuts: meshes · textures listed | Listed 15 s or more ahead |
-|---|---|---|---|---|
-| Ep201 0–475 s | packages | 90 % · 96 %; the key art 79 of 135 meshes, 242 of 267 textures | 100 % · 96 % of 30 cuts | 92 % |
-| | with the flow | 99 % · 100 %; the key art 134 of 135, 266 of 267 | 100 % · 99 % | 95 % |
-| Ep202 0–1,760 s | packages | 100 % · 97 % (Beacon Town rebuilt, the wonderland forest) | 98 % · 97 % of 99 cuts | 96 % |
-| | with the flow | 100 % · 99 % | 98 % · 99 % | 97 % |
-| Ep205 0–1,000 s | packages | 100 % · 96 % (the tower, the tower prison, the tower office) | 100 % · 96 % of 111 cuts | 97 % |
-| | with the flow | 100 % · 100 % | 100 % · 98 % | 98 % |
-
-The first scene of a boot or continue is listed in its own frame in every case, until the continue and restore schedules (the spec's step 4).
-The derived part lists the engine's lookups (SMAA's area and search tables), the font pages and the UI's icons, which no package lists. It lists each next scene at the open of the scene before it: the median lead over a route's switches went from 18–302 s to 377–655 s (the tower prison's meshes from 38 to 97 s). The key art is listed whenever a menu's scene opens (the main menu's, the pause menu's or the end of the episode's, whose scripts lead to Menu_Main.lua's `kKeyArtScene`), on the Ep201 route from its start.
-It still misses the textures of Jesse's looks and armour, which PlayerChoice.lua builds by concatenation (`skM1_jesse201_skinAdmin_glow`, `skM1_jesse201MagnusArmor_clothes`). It misses the crafting grid's blocks, which the Lua makes as agents, with textures that a chore swaps in, which only the package of another dialog lists.
-The seconds ahead count from a file's first listing; a file that an earlier scene's package listed counts from then.
-
-The same replays on main c6f49133 (the prismarine2 engine, the old space compacted in rounds at idle points) against the schedule's branch with its scheduler running and no consumer, on the RTX at load 3–4, main replayed a second time after the branch so that both read a warm page cache (the first pass read the spinning disk cold: its boot 8.4 s, its continues 17.7–18.0 s), in ms as main · branch:
-
-| Switch | Hold | Sim ticks | List + first plan | Ready + record | Scavenges | Compaction |
+| Switch | Step | Hold | Sim ticks | List + first plan | Ready + record | Loads in the hold |
 |---|---|---|---|---|---|---|
-| Ep201 recap from the boot | 3,250 · 3,067 | 588 · 585 | 1,079 · 1,085 | 549 · 529 | 273 · 237 | 34 · 88 |
-| Ep201 treasure room | 983 · 871 | 717 · 625 | 87 · 41 | 34 · 28 | 253 · 167 | 0 · 11 |
-| Ep201 treasure room after the pause menu (twice) | 50–82 · 66–92 | 42–58 · 54–64 | 20–55 · 40–70 | 27–34 · 22–32 | 3–20 · 12–24 | 0 · 0–9 |
-| Ep201 Beacon Town | 517 · 467 | 395 · 327 | 202 · 172 | 82 · 75 | 151 · 133 | 0 · 0 |
-| Ep201 key art | 2,876 · 2,800 | 776 · 738 | 1,129 · 1,091 | 1,779 · 1,770 | 335 · 292 | 4 · 38 |
-| Ep202 continue | 4,250 · 4,033 | 972 · 980 | 1,389 · 1,449 | 908 · 958 | 341 · 232 | 200 · 220 |
-| Ep202 restore at 620 s | 3,483 · 3,450 | 212 · 296 | 1,356 · 1,365 | 647 · 671 | 386 · 400 | 102 · 19 |
-| Ep202 Beacon Town rebuilt | 766 · 700 | 454 · 434 | 186 · 144 | 95 · 83 | 122 · 95 | 0 · 0 |
-| Ep202 restore at 1,690 s | 4,167 · 4,133 | 736 · 688 | 2,087 · 2,078 | 939 · 890 | 298 · 367 | 120 · 90 |
-| Ep202 wonderland forest | 416 · 512 | 263 · 337 | 222 · 258 | 40 · 48 | 63 · 71 | 0 · 4 |
-| Ep205 continue | 3,731 · 3,567 | 774 · 715 | 1,310 · 1,294 | 917 · 932 | 272 · 206 | 234 · 210 |
-| Ep205 restore at 570 s (main's first pass) | 3,433 · 2,967 | 349 · 265 | 1,437 · 1,153 | 684 · 753 | 393 · 303 | 54 · 11 |
-| Ep205 tower (main's first pass) | 1,150 · 600 | 533 · 294 | 663 · 256 | 138 · 112 | 88 · 75 | 0 · 0 |
-| Ep205 tower prison (main's first pass) | 1,000 · 570 | 536 · 313 | 736 · 299 | 64 · 58 | 108 · 105 | 4 · 8 |
-| Ep205 restore at 940 s (main's first pass) | 2,333 · 2,117 | 482 · 483 | 1,031 · 949 | 297 · 333 | 165 · 330 | 19 · 61 |
-| Ep205 tower office (main's first pass) | 1,600 · 1,550 | 529 · 481 | 504 · 409 | 881 · 956 | 198 · 188 | 6 · 9 |
+| Ep201 recap from the boot | 1 | 3,067 | 585 | 1,085 | 529 | |
+| Ep201 treasure room | 1 | 871 | 625 | 41 | 28 | |
+| Ep201 treasure room after the pause menu (twice) | 1 | 66–92 | 54–64 | 40–70 | 22–32 | |
+| Ep201 Beacon Town | 1 | 467 | 327 | 172 | 75 | |
+| Ep201 key art | 2 | 1,017–2,167 | 696–1,619 | 183–246 | 142–190 | 4 meshes, 6 textures, 6 pipelines |
+| Ep202 continue | 1 | 4,033 | 980 | 1,449 | 958 | |
+| Ep202 restore at 620 s | 1 | 3,450 | 296 | 1,365 | 671 | |
+| Ep202 Beacon Town rebuilt | 2 | 783 | 472 | 184 | 132 | 2 meshes, 2 textures, 9 pipelines |
+| Ep202 restore at 1,690 s | 1 | 4,133 | 688 | 2,078 | 890 | |
+| Ep202 wonderland forest | 2 | 950 | 344 | 674 | 49 | 1 texture, 1 pipeline |
+| Ep205 continue | 1 | 3,567 | 715 | 1,294 | 932 | |
+| Ep205 restore at 570 s | 1 | 2,967 | 265 | 1,153 | 753 | |
+| Ep205 tower | 2 | 633–666 | 293–344 | 102–111 | 109–128 | 1 texture, 1 pipeline |
+| Ep205 tower prison | 2 | 454–468 | 272–278 | 39–40 | 47–54 | none |
+| Ep205 restore at 940 s | 1 | 2,117 | 483 | 949 | 333 | |
+| Ep205 tower office | 2 | 966–1,083 | 586–672 | 499–623 | 121–154 | 2–3 textures, 6 shards, 2 pipelines |
 
-The Ep205 rows past the continue compare main's first pass (cold page cache) with the branch: main's second pass and two alternating passes ran while a Windows build VM took 24 GB of the workstation's memory and its load rose to 9, and their holds (up to 26 s) say nothing about either build.
-The scheduler changes no hold beyond the run-to-run spread: the episode's schedule reads in 17 ms at its start, and the dialog starts and exchanges that add to it cost nothing the sim ticks show. With the rounds the compaction is gone from the in-episode holds (0–38 ms) and stays in the boot, the continues and the restores (19–234 ms). Against the measurement above on main 401035fa, Beacon Town rebuilt fell from 1,550 to 700–766 ms and the continues from 6.8–11.4 s to 3.6–4.3 s; the warm page cache of this pass accounts for part of that.
+- With the rounds the compaction is gone from the in-episode holds (0–38 ms) and stays in the boot, the continues and
+  the restores (19–234 ms). The scavenges take 60–400 ms of a hold.
+- The key art comes ready to its switch: the pause menu at 171 s predicts it, it is listed whole (17,202 draws) and made
+  ready in the background and it stays held past its reason until the episode's end asks for it again 4 s before its
+  switch. Its hold is the open's sim ticks, most of them the clips and chores that the open loads on the sim
+  (321–1,262 ms, the spec's step 8). The second slot holds the scenes that the dialogs load meanwhile.
+- The wonderland forest's prediction was given back once the need time of its `ScenePreload` had passed by 30 s and it
+  was made ready in its hold (53 meshes, 265 pipelines). A passed need time no longer ends a prediction.
+- A continue from a save is the slowest switch: the whole save's chores and clips parse on the workers, the first scene
+  loads in the hold and the first plan and record make everything new. It has no prediction to start from; the continue
+  and restore schedules are the spec's step 4.
+- On the 16 GB Mac in swap (load 7–22, 11.9–15 GB of swap in use) `MemoryRoom` reads short, now and then with room
+  for a second. The player keeps one slot there and gives the key art back when the pause menu closes: the key art's
+  hold is 5,005–5,127 ms, with 2,801–2,858 meshes made ready in it. The footprint over these replays, median and peak:
+  Ep201 0–475 s 4,784–4,839 and 6,014–6,182 MB, Ep205 570–1,000 s 4,715–4,997 and 5,987–6,251 MB.
+- A long session on the Mac in swap holds the switches longer than a fresh replay: the owner's own Ep201 run held Beacon
+  Town 2.6 s and the treasure room 3.2 s, 2.0–2.4 times the replays' on the same Mac, the paging of a footprint grown
+  over the session.
+- Through Ep201's recap the lines start within 0.01 s of their game time from the open, the exe's within 0.1 s
+  ([s2/exe](../formats/s2/exe.md) "The recap at the wall clock").
+- Cuts are not where the time goes. Past the game's own RenderDelay hold, the owner's Ep201 run added 6 ms at the
+  median, 12 at p90 and 29 at most over 63 cuts; Ep202's run added 3, 21 and 43 over 28 cuts. No cut held 250 ms. The
+  RTX's replays step one route frame a display frame of the headless shell and their cuts read 40–100 ms longer for it.
 
-The schedule driving the predictions ([spec](../superpowers/specs/2026-12-01-streaming-design.md) step 2) against main d3d5bd21, on the RTX at load 2.5–3.5 with 35–53 GB available, each replay under the measure lock with no Windows VM running, in ms as main · branch:
+The parts of a hold:
 
-| Switch | Hold | Sim ticks | List + first plan | Ready + record | Loads in the hold |
-|---|---|---|---|---|---|
-| Ep201 key art | 2,625–4,200 · 1,017–2,167 | 714–2,277 · 696–1,619 | 1,071–1,263 · 183–246 | 1,464–1,600 · 142–190 | 1,899–2,010 meshes, 41–99 textures, 8,016–8,336 pipelines · 4 meshes, 6 textures, 6 pipelines |
-| Ep202 Beacon Town rebuilt | 1,127 · 783 | 666 · 472 | 407 · 184 | 89 · 132 | 2 meshes, 2 textures, 9 pipelines · the same |
-| Ep202 wonderland forest | 416–831 · 950 | 246–403 · 344 | 222–642 · 674 | 41 · 49 | 1 texture, 1 pipeline · the same |
-| Ep205 tower | 616–1,232 · 633–666 | 328–546 · 293–344 | 245–755 · 102–111 | 118–132 · 109–128 | 1 texture, 1 pipeline · the same |
-| Ep205 tower prison | 453–950 · 454–468 | 284–540 · 272–278 | 37–700 · 39–40 | 52–61 · 47–54 | none · none |
-| Ep205 tower office | 1,566–1,650 · 966–1,083 | 447–544 · 586–672 | 425–509 · 499–623 | 929–1,015 · 121–154 | 166 meshes, 131 textures, 39 shards, 996 pipelines · 2–3 textures, 6 shards, 2 pipelines |
+- The render data of a predicted scene is ready before its switch and the rest of such a hold is CPU and collection
+  time.
+- The open's sim ticks are the game's setup (`g.scenes`, `g.scripts`), the movers' first poses (`g.movers`) and the
+  chores and clips loaded on the sim the tick they are asked. A CPU profile of Beacon Town's open tick
+  (`$MCSM_DATA/evidence/holdperf2`) splits it: the Lua scripts ~57 %, inside them the autosave (`saveGameToBundle`)
+  ~15 % and the loads of chores and clips ~18 %. The ticks are game state and stay in the tick; their loads could be read
+  ahead from the game's own lists.
+- The worker jobs are parse jobs of the sim's preloader (chores, clips, agent entries) on worker isolates of the UI's
+  isolate group: 0.6–6 s of job time beside an in-episode hold and 18–24 s beside a continue. Their garbage brings
+  the scavenges that stop the UI, the build isolate and the sim.
+- The build isolate's first plan of a scene costs about ten times a steady plan.
+- On Vulkan the first record of a scene makes its pipelines; the pipeline states made ahead are Metal only.
+- The UI's making ready is 0.3–0.5 ms a mesh (GLB parse and upload). A texture and a shader shard are read in the frame.
+- The codec is not in a hold: a first plan's encode takes 5–7 ms, its send ≤ 2 ms and its decode 2–6 ms
+  (`$MCSM_DATA/evidence/holdperf3`).
+- Skipping the idle-point collections inside a hold cuts nothing: the VM's own scavenges then copy the same survivors.
+- The game's own look-ahead gives the timings ([s2/exe](../formats/s2/exe.md) "Background loads",
+  [s2/data-files](../formats/s2/data-files.md) "Preload packages"): `ScenePreload` gives the next location the rest of
+  the running dialog as its time budget, each scene's open preloads its first dialog node with 15 s of content and each
+  dialog node's preload package lists the meshes, textures, clips, chores and sounds it needs with the second each is
+  first needed.
 
-The key art comes ready to its switch: the pause menu at 171 s predicts it, it is listed whole (17,202 draws) and made ready in the background, and with the pause menu closed it stays held past its reason (`kept past its reason` in the log) until the episode's end names it again 4 s before its switch. The second slot holds the scenes that the dialogs load meanwhile, as the one slot did on main. What remains in the key art's hold is the open's sim ticks, most of them the clips and chores that the open loads on the sim (321–1,262 ms, the spec's step 8). Its cost on the RTX over Ep201's 0–475 s, two pairs, after 180 s: the resident memory's median from 3,345–3,367 to 3,697–3,708 MB and its peak from 3,732–3,831 to 4,006–4,231 MB, the GPU memory's median from 2,366–2,367 to 2,597–2,608 MiB. That is about 0.6 GB in all while the key art is held.
-The tower office is the second in-episode switch that the second slot fixes: on main its prediction waited behind the tower's, which held the one slot made ready, and the office was made ready in its hold (662–702 ms of making ready, its first record 267–313 ms), on the branch both are held and it comes ready. The build isolate's listing in the tower's hold went from 142–459 ms on main to 0 in every pass, and in the prison's from 0–638 ms to 0, both predictions listed whole ahead. The forest's one branch sample is 119 ms over main's slower one, with the same loads and a listing in the hold as long as main's slower one (574 against 185–564 ms); the branch's first build gave the forest's prediction back when the need time of its `ScenePreload` had passed by 30 s, and it was made ready in its hold (53 meshes, 265 pipelines), which the need time no longer does.
-The boot, the continues and the restores are left out: in each pair main ran first and read the spinning disk cold (Ep202's continue 18.1 s against 3.9 s), and the prediction slots do not act there.
-On the 16 GB Mac in swap (load 7–22, 11.9–15 GB of swap in use, the measure lock) `MemoryRoom` reads short, now and then room for a second. The branch keeps one slot there and gives the key art back when the pause menu closes, as main does: the key art's hold 6,440 ms on main and 5,005–5,127 ms on the branch, 2,801–2,858 meshes made ready in it on both. Before the second slot waited for 10 s of room, one reading of room gave the tower prison's prediction a second slot and took it back 336 ms later. The footprint over the same replays, median and peak in MB, main · branch: Ep201 0–475 s 4,694 and 6,280 · 4,784–4,839 and 6,014–6,182; Ep205 570–1,000 s 4,700–4,838 and 5,691–6,170 · 4,715–4,997 and 5,987–6,251; the differences are within the run-to-run spread. The replays and their splits are in `$MCSM_DATA/evidence/stream3`.
+The preload schedule's coverage, `route_plan --schedule` over the routes from their starts on copies of the Mac's game
+folder (the episode's packages with the part derived from its files; the spec's "The schedule derived from the flow"):
 
-Not measured here: the split of a mesh's or texture's load into its file read, its decode and its upload (the runner's tally times them together); the exe's wall-clock hold at a switch (its frame time is clamped at 0.1 s); the exe's file reads; a cold Vulkan pipeline cache against a warm one; a memory-capped scope on the workstation; S1; Windows; Ep203 and Ep204.
+| Route | In-episode switches: meshes · textures listed 1 s or more ahead | Cuts: meshes · textures listed | Listed 15 s or more ahead |
+|---|---|---|---|
+| Ep201 0–475 s | 99 % · 100 %; the key art 134 of 135 meshes, 266 of 267 textures | 100 % · 99 % of 30 cuts | 95 % |
+| Ep202 0–1,760 s | 100 % · 99 % | 98 % · 99 % of 99 cuts | 97 % |
+| Ep205 0–1,000 s | 100 % · 100 % | 100 % · 98 % of 111 cuts | 98 % |
+
+The first scene of a boot or continue is listed in its own frame. The derived part lists the engine's lookups (SMAA's
+area and search tables), the font pages and the UI's icons, which no package lists. It lists each next scene at the
+open of the scene before it: the median lead over a route's switches is 377–655 s. It misses the textures of Jesse's
+looks and armour, which PlayerChoice.lua builds by concatenation (`skM1_jesse201_skinAdmin_glow`,
+`skM1_jesse201MagnusArmor_clothes`) and the crafting grid's blocks, which the Lua makes as agents with textures that a
+chore swaps in at run time. The seconds ahead count from a file's first listing.
 
 ### S1 switches and the preload schedule
 
-S1's schedule comes from GameApp.exe's own preload packages, which S1's slices record since the schedule needs them,
-and from the part derived from the episode's files, as S2's does ([pipeline](pipeline.md), the
-[spec](../superpowers/specs/2026-12-01-streaming-design.md) "S1's packages"). Its coverage, measured as S2's above over
-the corpus's new-game routes (`route_plan --route=<route> --slice=<episode copy> --at=<end> --schedule`):
+S1's schedule comes from GameApp.exe's own preload packages, which S1's slices record. The part derived from the
+episode's files is added as for S2 ([pipeline](pipeline.md), the [spec](../superpowers/specs/2026-12-01-streaming-design.md)
+"S1's packages"). Its coverage over the corpus's new-game routes
+(`route_plan --route=<route> --slice=<episode copy> --at=<end> --schedule`):
 
-| Route | Schedule | In-episode switches: meshes · textures listed 1 s or more ahead | Cuts: meshes · textures listed | Listed 15 s or more ahead |
-|---|---|---|---|---|
-| Ep101 A, 0–1,700 s | packages | 61 % · 64 % of 3 switches | 94 % · 97 % of 217 cuts | 94 % |
-| | with the flow | 100 % · 100 % | 100 % · 100 % | 100 % |
-| Ep102 A, 0–3,499 s | with the flow | 100 % · 100 % of 8 | 100 % · 99 % of 137 | 90 % |
-| Ep103 A, 0–4,100 s | with the flow | 100 % · 100 % of 11 | 100 % · 100 % of 841 | 100 % |
-| Ep104 A, 0–2,500 s | with the flow | 100 % · 100 % of 9 | 100 % · 100 % of 112 | 95 % |
-| Ep105 A, 0–6,548 s | with the flow | 100 % · 100 % of 8 | 100 % · 100 % of 968 | 100 % |
-| Ep106 A, 0–6,519 s | with the flow | 100 % · 100 % of 9 | 100 % · 100 % of 1,055 | 99 % |
-| Ep107 A, 0–5,937 s | with the flow | 100 % · 100 % of 10 | 100 % · 100 % of 709 | 100 % |
-| Ep108 A, 0–5,985 s | with the flow | 100 % · 100 % of 9 | 100 % · 100 % of 512 | 100 % |
+| Route | In-episode switches: meshes · textures listed 1 s or more ahead | Cuts: meshes · textures listed | Listed 15 s or more ahead |
+|---|---|---|---|
+| Ep101 A, 0–1,700 s | 100 % · 100 % of 3 switches | 100 % · 100 % of 217 cuts | 100 % |
+| Ep102 A, 0–3,499 s | 100 % · 100 % of 8 | 100 % · 99 % of 137 | 90 % |
+| Ep103 A, 0–4,100 s | 100 % · 100 % of 11 | 100 % · 100 % of 841 | 100 % |
+| Ep104 A, 0–2,500 s | 100 % · 100 % of 9 | 100 % · 100 % of 112 | 95 % |
+| Ep105 A, 0–6,548 s | 100 % · 100 % of 8 | 100 % · 100 % of 968 | 100 % |
+| Ep106 A, 0–6,519 s | 100 % · 100 % of 9 | 100 % · 100 % of 1,055 | 99 % |
+| Ep107 A, 0–5,937 s | 100 % · 100 % of 10 | 100 % · 100 % of 709 | 100 % |
+| Ep108 A, 0–5,985 s | 100 % · 100 % of 9 | 100 % · 100 % of 512 | 100 % |
 
-Main's S1 schedules are empty and list nothing ahead. Ep101's forest stage shows what the packages alone leave: they
-list most of its files at its open, 0.1 s before its switch (6 of its 45 meshes earlier). The flow lists them as the
-treehouse's follower when the End's dialog preloads the treehouse at the episode's start, 604 s ahead. The files still
-missed are S1's `ui_dot` reticle, which the Lua makes at run time, a backdrop's tree texture that the Wilderness's
-recap scene draws and neither its package nor its cook lists, with textures that a chore swaps in, which only the
-package of another dialog lists (Petra's sick skin in Ep103's mansion, the End and Soren's portal room).
-The recaps' own scenes follow each other within 5–30 s, which lowers the 15 s share of Ep102 and Ep104.
+The packages alone list most of Ep101's forest stage at its open, 0.1 s before its switch; the derived part lists it
+as the treehouse's follower 604 s ahead. The files still missed are S1's `ui_dot` reticle, which the Lua makes at run
+time, a backdrop's tree texture that the Wilderness's recap scene draws and neither its package nor its cook lists, as well as
+textures that a chore swaps in, which only the package of another dialog lists (Petra's sick skin in Ep103's mansion,
+the End and Soren's portal room). The recaps' own scenes follow each other within 5–30 s, which lowers the 15 s share of
+Ep102 and Ep104.
 
-The holds of Ep101's route A, release replays of the branch's player on the Mac under the measure lock (load 4–15,
-14.8–16.8 GB of swap in use), the episode's copy without S1's packages and schedule against the copy with them,
-alternating, two pairs, in ms as without · with:
+The holds of Ep101's route A with the schedule (release replays on the Mac under the measure lock, load 4–15,
+14.8–16.8 GB of swap in use, two runs; `$MCSM_DATA/evidence/s1sched.zip`), in ms:
 
 | Switch | Hold | Sim ticks | The open's lazy loads | List + first plan |
 |---|---|---|---|---|
-| The boot's first scene, the End | 1,154–1,439 · 881–1,278 | – | – | – |
-| The treehouse, 114 s | 614–725 · 529–616 | – | – | – |
-| The forest stage, 604 s | 1,211–1,475 · 1,242–1,312 | 728–935 · 776–827 | 342–365 · 352–383 | 298–387 · 301–358 |
-| The Wilderness, 1,047 s | 501–644 · 517–835 | 223–259 · 186–339 | 7–11 · 7–12 | 214–269 · 202–431 |
+| The boot's first scene, the End | 881–1,278 | – | – | – |
+| The treehouse, 114 s | 529–616 | – | – | – |
+| The forest stage, 604 s | 1,242–1,312 | 776–827 | 352–383 | 301–358 |
+| The Wilderness, 1,047 s | 517–835 | 186–339 | 7–12 | 202–431 |
 
-The schedule changes no hold beyond the run-to-run spread, as on S2 at step 1: the predictions already make each
-scene's render data ready before its switch (0–1 mesh and texture loads in the holds either way). The forest stage's
-open still loads its chores and clips on the sim in its ticks (the spec's step 8). The route's fingerprints are
-byte-identical with the session's preloading on (`route_bench --preload --fingerprint`, Ep101's route A to 1,100 s and
-Ep201's 0–475 s with main's schedule against the new one). The replays, their splits and the coverage outputs are in
-`$MCSM_DATA/evidence/s1sched.zip`.
+The schedule changes no hold beyond the run-to-run spread: the predictions already make each scene's render data ready
+before its switch (0–1 mesh and texture loads in the holds either way). The forest stage's open still loads its chores
+and clips on the sim in its ticks (the spec's step 8). The route's fingerprints are byte-identical with the session's
+preloading on (`route_bench --preload --fingerprint`).
 
 ### Linux on a real display
 
 The owner's TV on the workstation runs 3840 × 2160 at 119.88 Hz with variable refresh, under GNOME 50 on Wayland at a
-fractional scale of 1.25. GTK 3 knows only integer scales: mutter gives the player's window scale 2 and scales its
-buffers down. A full-screen view rendered 6144 × 3456 pixels, 2.56 times the screen's. Before patches 0036 to 0038
-of prismarine's engine, GTK also drew every frame on its main thread: a new cairo surface of the window's size,
-zeroed, two fills of it and an upload of it under the frame, since the frame's GL texture had alpha. At 3840 × 2160 that was 13.5 ms of the main thread a frame. perf of the menu (headless, scale 1) put 49 % of the
-main thread in NVIDIA's texture upload, 27 % in pixman's fills, 14 % in zeroing the new surface and the rest in page
-faults. At 6144 × 3456 each draw is 85 MB. The main thread ran at 97–99 % of a core on the TV, with the GPU at
-97–100 %. The engine's raster thread waited on that draw through the compositor's frame mutex. HDR made no
-difference: with HDR on, GTK still drew a black window under the HDR subsurface every frame.
+fractional scale of 1.25. GTK 3 knows only integer scales: mutter gives a GTK window scale 2 and scales its buffers
+down and GTK draws a window-sized cairo surface on its main thread every frame (13.5 ms at 3840 × 2160). Patches 0036
+to 0038 of prismarine4 present every frame on Wayland from the raster thread to a swapchain on a subsurface over the
+view, in SDR or HDR, render the view at the compositor's scale through `wp_viewport` and `wp_fractional_scale_v1` and
+present in MAILBOX mode ([engine](engine.md)). On mutter's headless monitor a FIFO present of a subsurface waited up to
+21 s. The engine paces its frames by its own timer at the monitor's refresh rate.
 
-With the patches, every frame on Wayland goes from the raster thread to a swapchain on a subsurface over the view, in
-SDR or HDR. GTK draws nothing for it. The view renders at the compositor's scale (1.25 on the TV) through
-`wp_viewport` and `wp_fractional_scale_v1`. The subsurface presents in MAILBOX mode. The engine paces its frames by
-its own timer at the monitor's refresh rate. On mutter's headless monitor a FIFO present of a subsurface waited up to
-21 s. Numbers of the same runs on the workstation (Ryzen 7 5800X, RTX 4060 Ti, headless GNOME Shell at 3840 × 2160 and
-60 Hz, the window maximized, release prismarine3 against the patched engine; menu 25–68 s with the live backdrop,
-whose own rate is 30 pictures a second; Ep201 from a new game with `--seed=1`, 20–120 s, warm page cache):
+On the workstation (Ryzen 7 5800X, RTX 4060 Ti, a headless GNOME Shell at 3840 × 2160 and 60 Hz, the window maximized,
+the patched engine; the menu 25–68 s with the live backdrop, whose own rate is 30 pictures a second; Ep201 from a new
+game with `--seed=1`, 20–120 s, warm page cache):
 
 | Run | Flutter frames/s | 3D pictures/s | Frame gap p99, ms | GTK thread | UI thread | Dart workers | GPU p50 |
 |---|---|---|---|---|---|---|---|
-| Menu, scale 1.25, before | 48.0 | 25.0 | 94.5 | 97 % | 40 % | 95 % | 100 % |
-| Menu, scale 1.25, after | 59.4 | 29.8 | 26.2 | < 1 % | 28 % | 67 % | 65 % |
-| Ep201, scale 1.25, before | 55.2 | 28.8 | 47.2 | 99 % | 36 % | 70 % | 97 % |
-| Ep201, scale 1.25, after | 59.3 | 53.9 | 25.5 | < 1 % | 43 % | 94 % | 67 % |
-| Ep201, scale 1, before | 58.3–58.5 | 47.0–49.5 | 33.2–35.0 | 79 % | 51–57 % | 103–107 % | 87–88 % |
-| Ep201, scale 1, after | 59.4 | 54.4 | 25.0 | < 1 % | 42 % | 94 % | 67 % |
+| Menu, scale 1.25 | 59.4 | 29.8 | 26.2 | < 1 % | 28 % | 67 % | 65 % |
+| Ep201, scale 1.25 | 59.3 | 53.9 | 25.5 | < 1 % | 43 % | 94 % | 67 % |
+| Ep201, scale 1 | 59.4 | 54.4 | 25.0 | < 1 % | 42 % | 94 % | 67 % |
 
-The TV itself, before the patches (one run each, the owner's GNOME session): the menu at 54 Flutter frames and 25
-backdrop pictures a second, frame gap p90 33 ms and p99 69 ms; Ep201 at 57 Flutter frames and 28.5 pictures a second,
-with the pacer at every fourth display frame of 120 Hz for most of the run. The pictures that reached the screen were
-fewer than those numbers, since each needed one of GTK's draws at 97–99 % of a core. With patch 0036 alone (FIFO, GTK
-scale 2) the menu ran 44.5 Flutter frames a second with an even 22–25 ms gap, bound by the GPU at 100 %.
+At 4K the UI isolate and the Dart workers (the sim, the build isolate, loads) take about 0.4 and 0.9 of a core in Ep201.
+The 3D pictures stay near 54 a second, with the pacer stepping down at loads and cuts. A headless shell at scale 1
+does not show the TV's case; measure such changes at the TV's scale (`scale.py 1.25` in "How to check it").
 
-A headless shell at scale 1 and 60 Hz does not show the TV's case: there the GTK draw is 2.56 times smaller and the
-GPU has room. Measure such changes at the TV's scale (`scale.py 1.25` in "How to check it").
-
-At 4K with the patches the UI isolate and the Dart workers (the sim, the build isolate, loads) take about 0.4 and 0.9
-of a core in Ep201. The 3D pictures stay near 54 a second, with the pacer stepping down at loads and cuts.
-
-The game folder on the workstation is on a spinning disk. A cold page cache makes the switches wait for seeks.
-Ep201 from a new game on the patched engine at scale 1, with the game folder's pages dropped (`cache.py drop`) and
-then again right after: the recap's switch held 16.9 s against 2.95 s (its warm-up 6.9 s against 1.1 s, the hidden
-agents' 377 skinned meshes, 4.2 MB, read in 1.3 s against 0.23 s), the first cut 1.17 s against 0.28 s and the
-treasure room's switch 4.6 s against 1.08 s. The cold run read 1.35 GB at about 100 reads a second with 12.5 ms of
-wait each. It showed 31 pictures a second over its 120 s against 50. The owner's run on the TV held the recap 60 s,
-cold and beside an rsync to the same disk.
+The game folder on the workstation is on a spinning disk. Ep201 from a new game on the patched engine at scale 1 with
+the game folder's pages dropped (`cache.py drop`), then again right after: the recap's switch held 16.9 s against
+2.95 s (its warm-up 6.9 s against 1.1 s; the hidden agents' 377 skinned meshes, 4.2 MB, read in 1.3 s against 0.23 s),
+the first cut 1.17 s against 0.28 s and the treasure room's switch 4.6 s against 1.08 s. The cold run read 1.35 GB at
+about 100 reads a second with 12.5 ms of wait each and it showed 31 pictures a second over its 120 s against 50.
 
 ### Windows in session 0
 
 Runs over ssh on the workstation under Windows are in session 0, which has no display. The player renders there on
-Vulkan on the RTX 4060 Ti, its window shows nowhere and the engine paces its frames at 60 Hz. These numbers come from
-such a run and do not stand for play on the TV. The run is the owner's Ep201 route of 2026-11-29 (run
-20261129-193704, a new game) replayed to 205 s on Ep201 sliced on Windows, while `mcsm game update` made the rest of
-S2 beside it. The Mac's run is the same route on the live folder at the same commit, under a landing gate's load. Both
-renderers draw at the route's 3600 × 2070 (`$MCSM_DATA/evidence/win`):
+Vulkan on the RTX 4060 Ti, its window shows nowhere and the engine paces its frames at 60 Hz. These numbers do not
+stand for play on the TV. The run is the owner's Ep201 route of 2026-11-29 (run 20261129-193704, a new game) replayed
+to 205 s on Ep201 sliced on Windows, while `mcsm game update` made the rest of S2 beside it. The Mac's run is the same
+route on the live folder at the same commit, under a landing gate's load. Both draw at the route's 3600 × 2070
+(`$MCSM_DATA/evidence/win`):
 
 | | Windows, session 0 | Mac, Metal |
 |---|---|---|
@@ -340,187 +637,212 @@ renderers draw at the route's 3600 × 2070 (`$MCSM_DATA/evidence/win`):
 | A plan from its ask to its submit, p50, p99 | 5.4, 36.3 ms | 13.2, 31.8 ms |
 | A plan from its submit to the GPU's done, p50, p99 | 6.0, 10.1 ms | not comparable |
 
-The RTX finishes a frame in about 6 ms. The 60 Hz pacing of session 0 bounds the run, not the GPU. The session's
-replay steps the route's 120 Hz frames at 60 Hz and took 354 s of wall time for 205 s of game time. Its muted audio
-followed the wall clock (345.8 s consumed against the Mac's 195.4 s). At 60 s its subtitle was a line ahead of
-the Mac's while the pictures matched. At 30, 100, 150 and 200 s pictures and texts match to the eye (side-by-sides in
-`sbs/`).
+The RTX finishes a frame in about 6 ms; the 60 Hz pacing of session 0 bounds the run. The replay stepped the route's
+120 Hz frames at 60 Hz and took 354 s of wall time for 205 s of game time. Its muted audio followed the wall clock
+(345.8 s consumed against the Mac's 195.4 s) and at 60 s its subtitle was a line ahead of the Mac's while the pictures
+matched. At 30, 100, 150 and 200 s pictures and texts match to the eye (side-by-sides in `sbs/`).
 
 ### Overlays packed into archives
 
 The same overlays read from folders and packed into archives ([design](../superpowers/specs/2026-12-02-overlay-archives-design.md),
-plan step A7; `$MCSM_DATA/evidence/archives7` and `$MCSM_DATA/evidence/archwarm`). The route is the owner's Ep201
-route of 2026-11-29 (`runs/20261129-193704`, a new game) replayed to 200 s. The packed form is a copy of the game
-folder with `ep201` and `s2` packed by `mcsm game pack` (1.17 and 9.59 GB), on the Mac `ep205` too. Each run is
-under the measure lock. Holds in ms, from the run trace's `switch` events.
+plan step A7; `$MCSM_DATA/evidence/archives7` and `$MCSM_DATA/evidence/archwarm`). The packed reader gives a folder's
+spelling by lookup (`Archive.holds` keeps each answer for the process), a folder's entries from folders made once for
+the process and reads entries on the archive library's threads (`bytesAsync`, `rangeAsync`, `readManyAsync`; a zstd
+entry in one call, decoded with a context that each thread keeps). Headless on the Mac a new isolate's
+`SliceOverlays.of` takes 3.4–5.9 ms packed and its first listing of `meshes/` 99–161 ms; 1,000 meshes read by eight
+lanes of `bytesAsync` take 38 ms packed against 100–104 ms from the folder. A lookup through the stack takes 3.6–3.7 µs
+packed against 8.3–9.5 µs from the folder.
 
-The packed form first held the warm recap longer than the folder. Three causes added a wait to the packed reads.
-
-- `sliceSpelling`, which `slicedMeshStem` asks once for each new mesh stem, listed the whole folder of a packed
-  layer to find a name of another case: 13,254 entries of `s2`'s `meshes/` and 346 of `ep201`'s, with a lower-cased
-  string and a set entry each. The folder form reads each folder's names once. The sim's render step at 0.508 s,
-  whose frame source asks the stems of every agent of the recap, took 1,750–2,185 ms packed against 85 ms from the
-  folder. A CPU profile of the step headless puts 91 % of its samples under `sliceSpelling`. Every job that the sim
-  started meanwhile waited for the sim to take its result: 120 clip jobs showed 7.9 s against 1.9 s. The build
-  isolate's warm-up listing asks the same stems: 2.6–2.9 s against 1.0–1.1 s.
-- Each new isolate looked into the other packed episodes of the game folder (`playable`) by opening their archives
-  and closing them again, a read of the whole central directory each time. A new isolate's `SliceOverlays.of` took
-  73–79 ms packed against 3–6 ms. Each mesh bounds and mesh heads job paid it (p50 258 and 276 ms against 170 and
-  196 ms). Its first listing built a tree of all 140,859 names: 256–271 ms against 108–123 ms.
-- Reads of entries ran on the isolate that asked, where a file on disk is read on dart:io's threads. These were the
-  build isolate's mesh heads read ahead and one `Isolate.run` for each read of `OverlaySource` and of the assets'
-  read ahead.
-
-The archive's `find` was not a cause: a lookup through the stack took 3.6–3.7 µs packed against 8.3–9.5 µs from the
-folder. Now a packed layer gives a spelling by lookup and `Archive.holds` keeps each answer for the process. The
-archive gives a folder's entries from folders made once for the process. `bytesAsync`, `rangeAsync` and
-`readManyAsync` read on the archive library's threads. A zstd entry is read in one call and decoded with a context that each thread
-keeps. Headless on the Mac, a new isolate's `SliceOverlays.of` takes 3.4–5.9 ms packed and its first listing of
-`meshes/` 99–161 ms. 1,000 meshes read by eight lanes of `bytesAsync` take 38 ms packed against 100–104 ms from the
-folder.
-
-On the workstation (Ryzen 7 5800X, the RTX 4060 Ti under a headless GNOME Shell at 1920 × 1080 and 120 Hz, load
-2.0–3.3) the folder form is its live game folder on the spinning disk. A cold run follows a drop of the pages of
-`ep201`, `s2` and `s1` (`cache.py drop`). The drop needs no privileges and leaves the folders' entries and inodes
-cached: the folder's cold holds are a lower bound. Two runs each, A7's player (main 18c731fb) against the fixed one:
+The owner's Ep201 route of 2026-11-29 (`runs/20261129-193704`, a new game) replayed to 200 s, each run under the
+measure lock, holds in ms from the run trace's `switch` events. On the workstation (Ryzen 7 5800X, the RTX 4060 Ti
+under a headless GNOME Shell at 1920 × 1080 and 120 Hz, load 2.0–3.3) the folder form is the live game folder on the
+spinning disk and a cold run follows a drop of the pages of `ep201`, `s2` and `s1` (`cache.py drop`). The drop needs
+no privileges and leaves the folders' entries and inodes cached: the folder's cold holds are a lower bound. Two runs
+each:
 
 | Run | Recap, 0 s | Treasure room, 75.2 s | 171.0 s | 176.7 s | Cut at 79.9 s | Read from the disk |
 |---|---|---|---|---|---|---|
-| Folder, cold, before | 16,712–16,714 | 4,117–4,150 | 10,880–11,109 | 6,396–6,643 | 300–583 | 1.90–1.99 GB in 20,859–21,094 reads |
-| Packed, cold, before | 9,833–9,866 | 2,117–2,467 | 7,740–8,024 | 4,914–5,114 | 83–116 | 1.01 GB in 12,333–16,367 reads |
-| Folder, warm, before | 2,866–2,987 | 841–983 | 7,516–7,520 | 4,865–5,048 | 84–137 | none |
-| Packed, warm, before | 6,700–6,733 | 967–1,133 | 7,400–7,849 | 4,750–5,111 | 100–2,433 | none |
-| Folder, cold, fixed | 16,376–16,708 | 4,033–4,224 | 10,373–10,597 | 6,460–7,100 | 414–486 | 1.90–1.91 GB in 20,871–20,953 reads |
-| Packed, cold, fixed | 5,600–5,713 | 2,333–2,633 | 7,795–7,894 | 4,733–4,747 | 99–116 | 1.01–1.02 GB in 11,945–11,958 reads |
-| Folder, warm, fixed | 2,932–3,050 | 967–983 | 7,314–7,499 | 4,777–4,839 | 71–97 | none |
-| Packed, warm, fixed | 2,666–2,786 | 837–903 | 7,332–7,716 | 4,790–4,910 | 82 | none |
+| Folder, cold | 16,376–16,708 | 4,033–4,224 | 10,373–10,597 | 6,460–7,100 | 414–486 | 1.90–1.91 GB in 20,871–20,953 reads |
+| Packed, cold | 5,600–5,713 | 2,333–2,633 | 7,795–7,894 | 4,733–4,747 | 99–116 | 1.01–1.02 GB in 11,945–11,958 reads |
+| Folder, warm | 2,932–3,050 | 967–983 | 7,314–7,499 | 4,777–4,839 | 71–97 | none |
+| Packed, warm | 2,666–2,786 | 837–903 | 7,332–7,716 | 4,790–4,910 | 82 | none |
 
-Warm, the packed form now holds the recap 0.26–0.27 s less than the folder in each round and the other switches within the
-folder's spread. Cold, it holds the recap 10.7–11.1 s less. The packed player still makes 2.6 times the read calls
-(905,000–909,000 against 349,000–353,000) for a quarter of the bytes.
+The packed player makes 2.6 times the read calls (905,000–909,000 against 349,000–353,000) for a quarter of the bytes.
 
-On the Mac (M2 Pro, 16 GB with 15–20 GB of swap in use, load 6–29) the same route ran three times each, the live game
-folder against APFS clones of `s2`, `ep201` and `ep205` packed, the fixed player interleaved folder and packed.
-macOS has no drop of the page cache without privileges (`purge` needs root). Every run is warm in name only: in swap
-the Mac evicts file pages.
+On the Mac (M2 Pro, 16 GB with 15–20 GB of swap in use, load 6–29; three runs each, interleaved, APFS clones of `s2`,
+`ep201` and `ep205` packed) the packed form holds the recap 2.0–2.6 s against 2.9–4.1 s from the folder, the treasure
+room 0.71–0.73 s against 0.83–1.12 s and the other switches and the cut at 79.9 s within the folder's spread, at the
+same footprint (median 4.4–4.7 GB). macOS has no drop of the page cache without privileges (`purge` needs root). In
+swap the Mac evicts file pages: every run there is warm in name only.
 
-| Run | Recap, 0 s | Treasure room, 75.2 s | 171.0 s | 176.7 s | Cut at 79.9 s | Footprint median · peak, GB |
-|---|---|---|---|---|---|---|
-| Folder, before | 2,855–3,544 | 997–1,430 | 4,392–5,567 | 2,762–3,512 | 50–158 | 3.9–4.3 · 5.1–5.5 |
-| Packed, before | 5,506–6,444 | 884–1,081 | 4,295–6,045 | 2,913–3,006 | 2,435–4,451 | 4.2–4.6 · 5.1–5.4 |
-| Folder, fixed | 2,889–4,136 | 825–1,122 | 4,308–5,680 | 2,686–3,352 | 45–68 | 4.4–4.7 · 5.4–6.5 |
-| Packed, fixed | 2,018–2,574 | 712–726 | 4,299–5,453 | 2,780–3,554 | 41–57 | 4.4–4.7 · 5.4–6.3 |
-
-The recap's warm-up listing took 0.79–1.02 s packed against 0.96–1.79 s from the folder. The run with the longest
-packed recap (2.57 s) left the hidden agents' read ahead out for memory pressure, as the free memory decides.
-
-The owner's Ep205 route (run 20261122-122038) replayed whole on the Mac, folder and packed alternately, under a
-memory cap of 12 GB at a load of 3–63 with 15–21 GB of swap in use. The packed form is a copy of the live game
-folder of 2026-12-02 with `s2`, `ep201` and `ep205` packed. Before the fixes one run each ran (main 18c731fb), with
-the fixes two each (main 765c427c3). Holds in seconds, from the run trace's `switch` events:
+The owner's Ep205 route (run 20261122-122038) replayed whole on the Mac, folder and packed alternately, two runs each
+(main 765c427c3), under a memory cap of 12 GB at a load of 3–63 with 15–21 GB of swap in use, holds in seconds:
 
 | Run | Beacon Town, boot | Control Center, 1,700 s | Beacon Town, 3,144 s | Key art, 3,820 s | Ten switches in all | 689–690 cuts in all · median | Footprint median · peak, GB | Read from the disk |
 |---|---|---|---|---|---|---|---|---|
-| Folder, before | 3.9 | 1.4 | 1.4 | 14.9 | 27.9 | 60.1 · 0.067 | 4.82 · 10.42 | 13.9 GB |
-| Packed, before | 11.5 | 5.8 | 11.9 | 30.6 | 72.0 | 52.4 · 0.060 | 4.90 · 7.49 | 5.7 GB |
-| Folder, fixed | 4.0–4.1 | 0.6–1.0 | 1.0–1.2 | 12.7–13.0 | 21.9–23.3 | 43.5–50.6 · 0.052–0.060 | 4.76 · 7.26–7.32 | 5.8–6.6 GB |
-| Packed, fixed | 3.0–3.2 | 0.6–0.8 | 1.1–1.2 | 12.8–13.3 | 20.6–24.6 | 43.1–55.4 · 0.052–0.065 | 4.90–4.96 · 7.70–7.84 | 3.1–7.4 GB |
+| Folder | 4.0–4.1 | 0.6–1.0 | 1.0–1.2 | 12.7–13.0 | 21.9–23.3 | 43.5–50.6 · 0.052–0.060 | 4.76 · 7.26–7.32 | 5.8–6.6 GB |
+| Packed | 3.0–3.2 | 0.6–0.8 | 1.1–1.2 | 12.8–13.3 | 20.6–24.6 | 43.1–55.4 · 0.052–0.065 | 4.90–4.96 · 7.70–7.84 | 3.1–7.4 GB |
 
-With the fixes the packed form holds the boot's first scene 0.8–1.2 s less. It holds each of the other nine
-switches at most 0.3 s longer than the folder's longest, apart from one. The packed form's first run ran at a load
-of 15–63 from game second 540 to about 1,400. Its tower at 601.6 s held 2.1 s against 0.5–0.7 s in the other
-three runs. That run also holds the longest packed sum (24.6 s) and cut (1.0 s). The packed footprint is 0.14–0.20 GB higher at the median and 0.4–0.5 GB at the peak. The bytes read from the
-disk follow the evictions of the Mac in swap more than the form. The player makes 19.6–19.7 million BSD system calls
-packed against 19.9–20.0 million from the folder (`proc_pidinfo`). macOS gives no count of read calls alone without
-root.
+The packed form holds the boot's first scene 0.8–1.2 s less and each of the other nine switches at most 0.3 s longer
+than the folder's longest, apart from one run's tower at 601.6 s (2.1 s against 0.5–0.7 s at a load of 15–63). Its
+footprint is 0.14–0.20 GB higher at the median and 0.4–0.5 GB at the peak. The bytes read from the disk follow the Mac's
+evictions more than the form. The player makes 19.6–19.7 million BSD system calls packed against 19.9–20.0 million from
+the folder (`proc_pidinfo`); macOS gives no count of read calls alone without root.
 
-Packing with `--check` took 21–26 s for `ep201`, 25–31 s for `ep205` and 134–168 s for `s2` on the Mac's SSD. It took
+Packing with `--check` takes 21–26 s for `ep201`, 25–31 s for `ep205` and 134–168 s for `s2` on the Mac's SSD and
 44–88 s for `ep201` and 831–1,247 s for `s2` on the workstation's spinning disk, at a resident set of 1.4–1.6 GB.
-
-### Where it stands (late October measurements, loaded machine)
-
-- Most scenes hold 60 fps at p95; frames over 16.7 ms remain in a few percent of frames in the heavy scenes.
-- Sim-bound: TownFairHall (+Redux), TheEndMansionLab, the portal rooms, SorenCourtyard 104 (the heaviest sim, ~7 ms p50); the next structural item is the Lua stack boxing every number.
-- UI-bound: TownFair, WildernessTile, the Ellie scenes; the remaining per-item work in look, binding and passes is spread thin.
-- The recaps are load-bound (paced GPU builds, worker parses and the GC they cause).
-- The shadow and glow work of 2026-10-31 added passes and CPU work, so a fresh per-scene measurement is due ([goals](../memory/goals.md)).
-- S2 draws at the window's resolution (the exe's rule, [s2](s2.md)); the S2 numbers further below were measured when it drew at 1280 × 720.
-  At the owner's play window (3600 × 2074, the 3D view 3600 × 2025) the heavy BeaconTown shots are GPU-bound on the reference Mac (`$MCSM_DATA/evidence/perf201`; the owner's route from 322 s, measure lock, base and fix interleaved twice, loads 5–22):
-
-  | Shot | S2 pictures a second, base → fix | gap p50 / p95 ms, base → fix | `render.gpuOwn` p50 ms |
-  |---|---|---|---|
-  | Title shot, 330–337 s | 54.9–56.6 → 57.8–58.7 | 18.3–19.1 / 30.9–32.2 → 17.4–18.8 / 29.7–30.0 | 15.3–16.2 → 14.7–14.9 |
-  | Dump 5's shot, 358–371 s | 48.9–56.5 → 55.3–56.5 | 17.9–20.2 / 30.1–34.7 → 17.4–18.0 / 31.0–31.5 | 14.3–16.4 → 14.1–14.4 |
-  | Free walk, 415–440 s | 43.5–46.8 → 41.4–50.4 | 17.7–19.3 / 34.9–39.8 → 16.9–20.3 / 33.4–43.1 | 15.9–17.6 → 16.5–19.4 |
-
-  The quieter pair (load 5–12) gives title 56.6 → 57.8, dump 5 56.5 → 56.5 and walk 46.8 → 50.4; the other ran at load up to 22.
-  At 1280 × 720 the dump-5 shot showed 83–85 pictures a second (`$MCSM_DATA/evidence/look201/perf`).
-  The GPU's own work in dump 5's shot (Metal System Trace, per frame, the union of its busy intervals): 14.6–14.9 ms before the cuts, 12.6 ms after; Flutter's composites of the picture at the display's 120 Hz add ~90 ms a second (~1.5 ms a picture), and the GPU is busy 78–87 % of the time.
-  The largest passes overlap on the GPU (each one's span stretches while it shares the cores), so their times are spans, not costs: the main pass ~2.5 ms, HBAO's 16 layer passes ~0.14 ms each plus its deinterleave, atlas and blurs (~3 ms in all), the depth of field's two blurs 0.6–2 ms each, the cascades' moment blurs ~1–1.5 ms, the depth reduction 2.7 ms (1.98 ms with subgroup reductions, run beside HBAO), PostColor 0.7 ms, SMAA's three passes 0.6 ms, the G-buffer 0.4 ms, the sRGB-twin and presentation copies 1.57 ms (1.27 ms after the cuts).
-  The cuts, every capture of dump 5's shot at 3600 × 2074 byte-identical: FinalResolve's bytes go from the back buffer's sRGB twin straight into the presentation copy (one full-window copy fewer), a frame's last pass with the scene's or the back buffer's depth stores neither when nothing later reads them and the frame's first use clears them, the stencil copy the depth reduction reads is R8G8_UINT (render targets 1.33 → 1.29 GB), and the depth reduction takes subgroup minima and maxima (one barrier for nine; needs the slices' engine effects rebuilt).
-  The free walk is CPU-bound besides: ~2,550 draws and 861 skinning dispatches a plan, building 13–14 ms on the build isolate and recording 12–13 ms on the UI (render 8–9 ms, compute 3.6 ms) at p50.
-- S2's Ep201 BeaconTown on the owner's route (2026-11-10, the reference Mac; the display runs the loop at 120 Hz, and the route's frames step its recorded dt): in normal shots (305–350 s) 77–79 S2 pictures a second.
-  The heavy shots (379–392 s, the live slice of 2c328fe3) were measured base (main 839743f3) against the cuts, interleaved three times; other agents' runs and macOS's own work kept the load at 4–15, and a run with one long pause in a shot of 45 frames moves its rate by a third, so the ranges below drop no run.
-  The title shot (379–383.4 s, ~2,995 draws and 855 dispatches a plan; 45 route frames, ~0.75 s of wall time) shows 52–59 new pictures a second over six runs (two others 32–35, each behind gaps of 70–208 ms) against 30–46 for the base in the same sessions, a picture every 14.1–14.4 ms at p50 (16–19 for the base) and 20–32 ms at p90; without the cut's first five frames (379.35–383.3 s) 58–63 (one run 48) against 31–51.
-  Per plan 11.2–13.8 ms building (base 14.2–20.3), 1.2–1.7 ms encoding (1.9–3.1), 0.4–0.6 ms decoding (0.6–2.1) and 10.9–12.1 ms recording (12.6–15.9; render 7.8–8.3 against 9.5–11.6, compute 2.8–3.2).
-  The plan recorded again and again (`MCSM_REPLAY_BENCH`, every draw kept): 8.1–10.1 ms at p50 against 12.5–14.2 (render 5.9–7.5 against 10.2–11.7); in play the record also makes the draws not kept (~190 a plan: the screen passes and the moving characters' new batches), binds the roles' bytes of the frame, and stops for the group's GC.
-  What still keeps the shot from a steady 60 is the GC: the heavy shots run ~9 scavenges a second, ~70 ms a second of stop-the-world pause at p90 10 ms a scavenge (`--verbose_gc`, 64 MB new generation), and a scavenge stops the build isolate and the UI together (the slow frames have both a long build and a long record); 128 MB halved the count but not the pause per second at loads 11–22. The S2 build and codec allocate ~12 MB a plan headless (JIT, `dart --verbose_gc tool/route_plan.dart`): per agent and batch a new frame-source agent and mesh draw, per skinned mesh a palette, the codec's message lists.
-  Its GPU work is not near a frame: a Metal System Trace of the shot gives 6.7–8.5 ms from a frame's first encoder's start to its last's end (the G-buffer, the main pass and the depth reduction's dispatches ~1 ms each); `render.gpuOwn`'s ~14 ms counts the frame's wait to start on the GPU.
-  From 383.4 s (~705 draws a plan, 8.5 s of wall time) 84–92 new pictures a second against 79–88: per plan 7.5–8.0 ms building (8.0–8.5), 0.75 ms encoding (1.0–1.1), 0.27 ms decoding (0.3), 4.8–5.4 ms recording (4.9–5.1).
-  The whole route from the treasure room's switch (76–384 s, 4 s windows, load 7–11): under 60 pictures a second only in the switch's own window (76–80 s, its hold), at 348–352 s (56; the base 56) and at the title shot's cut (376–380 s, 51; the base 52), against seven windows for the base (also 336–348 s and 356–364 s); the slow frames there have a long build and a long record together, the GC's pauses.
-- The same shots building on the UI isolate (before the kept draws): 59–60 and 41 pictures a second, gap p50 15.5 and 22 ms; without the shader-index and camera fixes, 11 and 3.7.
-- S2's scene loads on the owner's route (`$MCSM_DATA/runs/20261109-075026` replayed to 312 s on the Ep201 slice of 2c328fe3, bd4dc7ff against it with the background loads, machine load 8–19; `$MCSM_DATA/evidence/hold`, the slice of c5a414bc alike): the switch into BeaconTown holds 73 ms instead of 4.56 s (its warm-up 3 draws in 10 ms, against 15,600 in 4.45 s: BeaconTown's 15,597 were made ready over the 9.5 s after its add, ~2 ms a frame on each isolate, the frames meanwhile 9.2 ms at p50, 16 at p90 and 32 at p99 against 8.4, 12.9 and 24), and the frames after it at most 58 ms (182); BeaconTown's add in the treasure room's first second holds 0.30–0.35 s with its reads started at the treasure room's add (no `load.adds` wait; the tick 0.22 s against 0.40–0.43), against 0.90–1.57 s for main 839743f3 at load 10–13 (0.44–1.09 s of it waiting for the heads; route replays from the start to 80 s, interleaved twice; the recap's frames unchanged), and 0.98 s against 2.24 s before the background loads; the black hold before the recap 1.84 s instead of 3.0 s (the open's tick 0.6 s against 1.23, the warm-up 0.97 s against 1.49), and 1.52–1.55 s with the warm-up's listing overlapped with its making ready (its warm-up 0.68–0.70 s against 1.07–1.13 s on the same runs, route replays from its start to 80 s, load 7–12); the treasure room's add 0.19 s (0.26), its switch 0.34 s (0.82). Through the recap the lines start within 0.01 s of their game time from the open (0.08 s behind before; the exe within 0.1 s).
 
 ## How to check it
 
-- Measure on a quiet machine through the measure lock, in short windows (`--start-at=t:<s> --until=<s>`), A against B interleaved on the same machine; note the load with each number.
-- Prove equivalence first: captures byte-identical (D1 and the capture sets), `route_bench --fingerprint` identical over several routes, `--mirror=1` clean, isolate-mode event logs identical.
-- `--profile=<dir>` writes `frames.jsonl` (every section, `load.*`, `gap`, `loop.lag`, `loop.untimed`, paint passes and draw counts), `stalls.jsonl`, `timings.jsonl` and `summary.txt`; the sim adds `sim.tick`, `sim.tickCpu`, `sim.tickIPC`.
-- S2 adds `s2.<group>` (the builder's pass groups, `s2.loads` its slice reads, `s2.potential`), with the build isolate `render.build` and `render.encode` (its time per plan), `render.decode`, `render.forward` (the UI's), `count.render.plans` (plans landing in that frame), `count.render.records` (plans recorded), `count.render.dropped` (plans a newer one replaced before their record), `count.render.shown` (pictures painted for the first time: the pictures a second are these over the wall time; for a build without them, count frames with a plan) and `count.render.planInts`, `render.record` (split into `.setup`, `.render`, `.compute`; it runs in a microtask, so it also shows in `loop.untimed`), `render.recordLoad`, `render.pipelines`, `render.prepare` and `count.render.draws`/`dispatches`; the runner's values are the previous frame's.
-- A scene's background warm-up shows as `render.aheadList` (the build isolate's listing and encoding since the last frame) and `s2.aheadPrepare` (the UI's), the log naming each warm-up's draws and time (`s2 ahead <scene> ready`); the sim's wait for a scene add's reads as `load.adds`.
-- With the build isolate a frame's wait splits into `render.awaitPlan` (build request to the plan's arrival) and `render.awaitRoom` (arrival to room on the GPU); `render.gpu` runs from submission to completion, so with two frames on the GPU it counts the wait behind the frame before, and `render.gpuOwn` is the frame's own GPU time (from its submission or the previous frame's completion, whichever is later).
-- A frame's `gap` is the wall time since the previous frame began: a long tick's sections (`load.host`, `syncHosts`, `tick.total`) are in the record before the one with the gap.
-- A fast-forward start (`--start-at`) skips the frames that asked for a scene's background load (S2's `Game_PreloadAndAddScene` at the treasure room's start), so a switch to a scene added before the start loads its host in the switch's hold; a run from before the add measures what play does.
-- The S2 builder headless: `dart run tool/plan_check.dart <slice> - --script=… --chore=… --time=… --bench=<n> [--bench-ticks]` in `mcsm_game` (JIT; `--bench-ticks` moves the game between builds as the player does); a VM-service CPU profile of it finds the hot spots. `tool/route_plan.dart <route> --slice=… --at=<t> --build-from=<t0> --codec` builds every frame of a recorded route from t0 to t (the title shot: 379 to 383.4) and prints the builds' time a frame and how many draws the builder kept (~2,740 of ~2,990 there).
-- The UI isolate's own hot spots, which a profile build can't show for S2 (the stock profile engine can't record S2's frames): macOS `sample <pid>` on the release player, its Dart frames (`kDartSnapshotText + offset`) named from the build's `App.framework.dSYM` (`nm -n`, the offset plus the text section's 0x4000); on a loaded machine `sample` takes few samples of the player's many threads, so sample 2–3 s.
-- The builder headless with a CPU profile of a route's stretch: `route_plan --clock=<file>` writes each frame's game time for `dart tools/profiler/profiler.dart profile <ws> <file> <out> w:<t0>:<t1>` (run the tool with `--observe --no-pause-isolates-on-exit`, or the VM waits at exit for a debugger). Shares within one profile compare; sample counts compare only between runs on an idle machine (another job on it inflates every group alike).
-- The GPU's own work per encoder: an Instruments Metal System Trace attached to the player's pid (`xcrun xctrace record --template 'Metal System Trace' --attach <pid>`; attaching takes ~10–15 s, so attach well before the moment), its `metal-gpu-intervals` table grouped by command buffer (a frame) and encoder id, named by `MCSM_RENDER_PASS_LOG` (consecutive dispatches share one compute encoder). `xctrace --launch` starts the app its bundle id names, which can be another build. `render.gpuOwn` also counts the time a submitted frame waits for the GPU to start it.
-  Each interval's event label (`Command Buffer n:Render Command k`, `Compute Command k`, `BlitPass`) gives its encoder's place in the command buffer, so a frame's encoders read in recording order against the pass log; encoders run side by side, so a frame's GPU time is the union of its intervals, not their sum (`$MCSM_DATA/evidence/perf201/scripts`: `gpu_idx.py`, `gpu_span.py`, `gpu_blits.py`).
-- The GPU's own time per pass at a window's size: `route_plan --out=<dir> --window=<w>x<h>` writes the plan built for that window, and `research/2026-11-11/render/replay_trace.sh <player> <plan dir> <out>` (under `measure.sh`; `SLICE=` for another slice's shaders) replays it in the replay bench, where every frame records the same passes, with the pass log and a Metal System Trace; `pass_gpu.py <out>` names the modal frame's encoders from the pass log (consecutive dispatches share one compute encoder) and lists them by GPU time.
+- Measure on a quiet machine through the measure lock, in short windows (`--start-at=t:<s> --until=<s>`), A against B
+  interleaved on the same machine; note the load with each number.
+- Prove equivalence first: captures byte-identical (D1 and the capture sets), `route_bench --fingerprint` identical over
+  several routes (`--fingerprint --preload --realtime` for the preloading paths), `--mirror=1` clean, isolate-mode
+  event logs identical.
+- `--profile=<dir>` writes `frames.jsonl` (every section, `load.*`, `gap`, `loop.lag`, `loop.untimed`, paint passes and
+  draw counts), `stalls.jsonl`, `timings.jsonl` and `summary.txt`; the sim adds `sim.tick`, `sim.tickCpu`, `sim.tickIPC`.
+- S2 adds `s2.<group>` (the builder's pass groups, `s2.loads` its slice reads, `s2.potential`), with the build isolate
+  `render.build` and `render.encode` (its time per plan), `render.decode`, `render.forward` (the UI's),
+  `count.render.plans` (plans arriving in that frame), `count.render.records` (plans recorded), `count.render.dropped`
+  (plans a newer one replaced before their record), `count.render.shown` (pictures painted for the first time: the
+  pictures a second are these over the wall time) and `count.render.planInts`, `render.record` (split into `.setup`,
+  `.render`, `.compute`; it runs in a microtask and also shows in `loop.untimed`), `render.recordLoad`,
+  `render.pipelines`, `render.prepare` and `count.render.draws`/`dispatches`. The runner's values are the previous
+  frame's.
+- A scene's background warm-up shows as `render.aheadList` (the build isolate's listing and encoding since the last
+  frame) and `s2.aheadPrepare` (the UI's) and the log gives each warm-up's draws and time (`s2 ahead <scene> ready`);
+  the sim's wait for a scene add's reads shows as `load.adds`.
+- A frame's wait splits into `render.awaitPlan` (build request to the plan's arrival) and `render.awaitRoom` (arrival to
+  room on the GPU). `render.awaitPlan` sums every plan a hold asked for: the UI asks one a frame while the first is
+  built and the second and third wait behind the first's build and record. `render.gpu` runs from submission to
+  completion and with two frames on the GPU counts the wait behind the frame before; `render.gpuOwn` is the frame's own
+  GPU time (from its submission or the previous frame's completion, whichever is later), which includes the time a
+  submitted frame waits for the GPU to start it.
+- A frame's `gap` is the wall time since the previous frame began: a long tick's sections (`load.host`, `syncHosts`,
+  `tick.total`) are in the record before the one with the gap.
+- A fast-forward start (`--start-at`) skips the frames that asked for a scene's background load and a switch to a
+  scene added before the start loads in the switch's hold (its host and warm-up). A replay that measures a switch starts
+  before the scene's add.
+- `MCSM_FRAME_LOG` logs a slow record's passes (`slow record`), a slow state (`slow state`), each first-frame draw that
+  still made a state and the reason (`states missed`), each render target made with its spec and the plan trace: the
+  build isolate's messages and each plan's build, encode and send in `<log>.build`, the UI's ask, receipt and decode in
+  the player's log, on one clock (`scripts/holdtrace.py` in `$MCSM_DATA/evidence/holdperf3`). `MCSM_JOB_LOG=1` logs each
+  worker job by name.
+- The S2 builder headless: `dart run tool/plan_check.dart <slice> - --script=… --chore=… --time=… --bench=<n>
+  [--bench-ticks]` in `mcsm_game` (JIT; `--bench-ticks` moves the game between builds as the player does); a VM-service
+  CPU profile of it finds the hot spots. `tool/route_plan.dart <route> --slice=… --at=<t> --build-from=<t0> --codec`
+  builds every frame of a recorded route from t0 to t and prints the builds' time a frame and the draws the builder kept.
+  `route_plan --slow` gives a slow build's groups, `--kept-by-pass` counts each pass's draws made anew, `--snapshot`
+  starts from a snapshot, `--switch-warm[=shared]` lists a scene shown anew before its first plan as the switch's hold
+  does, `--list-ahead=<scene> [--list-budget=…]` lists a scene as a prediction does in budgeted steps and
+  `--read-hidden` reads the hidden agents as a hold does.
+- `route_plan --digests` prints each `--at` time's plan as a hash of what `--out` writes (`--codec`: the plan read back
+  through the codec): a change that keeps plans byte-identical is checked at many times in one replay.
+- The builder headless with a CPU profile of a route's stretch: `route_plan --clock=<file>` writes each frame's game time
+  for `dart tools/profiler/profiler.dart profile <ws> <file> <out> w:<t0>:<t1>` (run the tool with
+  `--observe --no-pause-isolates-on-exit`, or the VM waits at exit for a debugger). Shares within one profile compare;
+  sample counts compare only between runs on an idle machine. `route_bench` with `BENCH_FRAMES` and `BENCH_PAUSE_AT`
+  (which waits before a game time) and the `observe` tool profile the sim the same way.
+- The UI isolate's own hot spots, which a profile build cannot show for S2: macOS `sample <pid>` on the release player,
+  its Dart frames (`kDartSnapshotText + offset`) resolved from the build's `App.framework.dSYM` (`nm -n`, the offset plus
+  the text section's 0x4000); on a loaded machine `sample` takes few samples of the player's many threads: sample
+  2–3 s.
+- The GPU's own work per encoder: an Instruments Metal System Trace attached to the player's pid
+  (`xcrun xctrace record --template 'Metal System Trace' --attach <pid>`; attaching takes ~10–15 s: attach well
+  before the moment), its `metal-gpu-intervals` table grouped by command buffer (a frame) and encoder id, identified by
+  `MCSM_RENDER_PASS_LOG` (consecutive dispatches share one compute encoder). `xctrace --launch` starts the app of its
+  bundle id, which can be another build. Each interval's event label (`Command Buffer n:Render Command k`,
+  `Compute Command k`, `BlitPass`) gives its encoder's place in the command buffer. Encoders run side by side: a frame's
+  GPU time is the union of its intervals, not their sum and a pass's span stretches while it shares the cores
+  (`$MCSM_DATA/evidence/perf201/scripts`: `gpu_idx.py`, `gpu_span.py`, `gpu_blits.py`).
+- The GPU's own time per pass at a window's size: `route_plan --out=<dir> --window=<w>x<h>` writes the plan built for
+  that window and `research/2026-11-11/render/replay_trace.sh <player> <plan dir> <out>` (under `measure.sh`; `SLICE=`
+  for another slice's shaders) replays it in the replay bench with the pass log and a Metal System Trace;
+  `pass_gpu.py <out>` lists the modal frame's encoders by GPU time.
 - `--gpu-bench` gives Flutter GPU's CPU cost per draw, bind and pipeline switch.
-- The record alone: `--plan-replay=<dir> --slice=<slice>` with `PRISMARINE_REPLAY_BENCH=<n>` (or `MCSM_REPLAY_BENCH`) records a plan written by `plan_check --out` or `route_plan --out` n times more, each after the last is done on the GPU, and prints the record's p10/p50/p90 (a still frame's: every draw recorded before); the targets it writes to `<dir>/ours` compare byte for byte between builds.
-- The allocation budget and the collections against the frames: `apps/mcsm_player/tool/gc_frames.py <profile dir> <player log> [t0 t1] [--budget=<MB a frame>]` on a release run with `--profile` and `MCSM_DART_FLAGS=--verbose_gc` (new-space bytes a frame, the frame gaps, the collections inside them by kind; exit 1 over the budget). The budget on the ep201 playtest route's 400–428 s is 0.65 MB a frame (0.57–0.59 measured). What allocates, from the code: `tools/lint/alloc.dart` ([testing](testing.md) "Code checks").
-- The GC in a release player: `MCSM_DART_FLAGS=--verbose_gc` logs every collection (its pause in ms, the fifth column) on stderr, and `--new-gen=<MB>` sets the new generation's size (default 64). Where a pause goes: macOS `sample <pid> <seconds> 1` on the release player (the engine keeps its symbols) and the stacks under `dart::Heap::CollectNewSpaceGarbage`; which frame a collection fell in: the GC log's clock fitted to `frames.jsonl`'s (the offset where the long pauses best fall inside long gaps). `--profile` has `gc.idle` (an idle point's collection, ms) and `gc.idleBudget` (the time it was given).
-- Allocation rates come from `--verbose_gc` (headless: `sim_gc_bench.dart` for the sim and its snapshots, `route_plan.dart --build-from=<t> [--codec]` for a builder). Dart 3.13's allocation profile reports heap contents, not rates.
-- Allocation by call site, weighted by bytes: the patched Dart VM's `--heap_sample_traces=<bytes>` (prismarine's third_party/flutter_engine/README.md, `dart/0001`) with `--no-inline-alloc` and `dart tools/profiler/profiler.dart alloc_sites <ws> <seconds> [out.json] [--clock=<file> --from=<t> --to=<t>] --once`, then `alloc_flame <out.json>` for a flame graph (prismarine's `docs/areas/profiler.md` describes both). Without `--once` the player lost ~40 % of its samples (1.07 against 1.72 MB a frame, 2026-11-15; the GC log's 1.88), and the per-frame figures before that date are low by about that, the builder's most. Headless: the profile out dir's `dartvm` (`ninja -C out/host_profile_arm64 dartvm`) running a kernel of `route_plan.dart` with `--no-dds --enable-vm-service --profiler --profile_period=1000 --sample_buffer_duration=60 --no-inline-alloc --heap_sample_traces=65536` (the project's native libraries preloaded with `DYLD_INSERT_LIBRARIES`, `--clock=<file>` for the window). The player: a profile build on the self-built profile engine with `--extra-gen-snapshot-options=--no-inline-alloc`, the flags through `MCSM_DART_FLAGS`, `--clock=<run>/frames.jsonl`. A profile build is not a release one: its boxed doubles in `Quat.rotate` don't come back in a product AOT test of the same code, so release effects are measured with `--verbose_gc`.
-- Where AOT boxes: `gen_snapshot --deterministic --print-flow-graph-optimized --print-flow-graph-filter=<names, comma-separated> --snapshot_kind=app-aot-macho-dylib --macho=<out> --macho-object=<out.o> <app.dill>` (the release engine's `universal/gen_snapshot_arm64`; the kernel from the mirror's `.dart_tool/flutter_build/<hash>/app.dill`; through `flutter build --extra-gen-snapshot-options` the commas split the filter) prints each matching function's IL: a `Box(…)` before a `StaticCall` or `DispatchTableCall` is a double or integer allocated per call. A release player's real GC settings come with `MCSM_DART_FLAGS=--verbose_gc` (setting `FLUTTER_ENGINE_SWITCHES` yourself makes the runner skip its own flags, the 64 MB new generation among them).
-- `route_plan --digests` prints each `--at` time's plan as a hash of what `--out` writes (`--codec`: the plan read back through the codec): a change that keeps plans byte-identical is checked at many times in one replay.
-- What holds the Dart heap on every isolate of the running player: a profile build on the self-built profile engine (`$MCSM_DATA/engine/flutter/engine/src/out/host_profile_arm64`, mcsm10 and the profile shell patch: it draws S2, which the stock profile engine can't) with `MCSM_HEAP_SNAPSHOT=<dir>:<t>,…` ([player](player.md)), replayed through the route; then `dart tools/profiler/profiler.dart heap_diff <a> <b>…` compares them by retaining path (prismarine's `docs/areas/profiler.md`). In the player's snapshots `#14`, `#15` and `#16` are the roots of the UI, the sim and the build isolate. For snapshots of 1 GB, compile the tool for the workstation: `dart compile exe --target-os=linux --target-arch=x64 --packages=.dart_tool/package_config.json $(dart tools/profiler/profiler.dart --path heap_diff)`. The diffs and scripts of the Ep205 measurement: `$MCSM_DATA/evidence/memeat` (`d6.txt`; the snapshots, ~1 GB each, are not kept).
-- `dart tools/profiler/profiler.dart heap_report` sums a heap snapshot's classes by retaining path; `sample <pid>` gives native stacks (symbols from the engine's dSYMs or `--split-debug-info`).
-- A cut's or scene switch's hold to its first picture: the run trace's `switch` events and `tool/switches.py` ([player](player.md)); `tool/holdsplit.py` splits each hold of a replay by stage and isolate ("S2 switch holds by stage"); on a machine with memory to spare, a replay in a memory-capped scope stands in for one in swap.
-- The preload schedule's coverage of each switch's and cut's first plan, headless: `route_plan <route> --slice=<episode> --at=<end> --passes=@none --draws=@none --schedule[=<schedule.json>] [--verbose]` on an S2 episode, `route_plan --route=<route> --slice=<episode> --at=<end> --schedule[=<schedule.json>] [--verbose]` on an S1 one (`--verbose` lists the files that it missed). The route's end is its last game second: a replay past it runs on without input.
-  A slice on a spinning disk makes every cold read a seek: the workstation's shared slices are on one, where Ep205's key art hold took 47 s (89 meshes 10.2 s, the listing's mesh heads most of its 33 s) against about a second on the owner's Mac. Read the slice once before such runs (`$MCSM_DATA/evidence/swload/scripts/warm.sh`): its pages count against the reading shell, not a capped run's scope, which then pages its own memory only, as a Mac in swap does.
-- Memory over an episode: a playtest's `trace.jsonl` carries `mem` once a second (resident set, macOS footprint, Flutter GPU's bytes, the decoded-audio cache; [player](player.md)).
-- A replay of the run with `PRISMARINE_MEM_LOG=15` logs each isolate's census, and `MCSM_DART_FLAGS=--verbose_gc` gives the Dart heap: old space after each mark-sweep is the live heap, which the release engine has no call to read.
-- On the workstation's RTX the whole route replays under the headless shell with a sampler of the player's RSS and nvidia-smi's GPU memory (`$MCSM_DATA/evidence/mem203/scripts`: `run.sh`, `shell.sh` at 120 Hz, as a replay steps one route frame a display frame; `curves.py` and `census.py` plot runs against the episode's scene opens).
-- What the sim holds, by owner: `route_bench` headless under the VM service with `BENCH_FRAMES` and a replica fed each frame (`--mirror`), and `dart tools/profiler/profiler.dart heap_owners` at chosen game times (`heap204.sh`). The launcher passes `--ours=mcsm,package:flutter_gpu`, the libraries of mcsm and flutter_gpu, unless you give `--ours`.
-- The sea temple's interior (the fifth playtest, run 20261118-135501 at 350 s, 3600 × 2074; `research/2026-11-11/render/replay_trace.sh` and `pass_gpu.py`): 14.9 ms of GPU a frame, so the scene sits between 60 and 40 (a release replay of 330–370 s: `render.gpuOwn` 13.9 ms at the median, 19.0 at p95; the sim's tick 5.5 ms, the plan's build 5.2). By family: HBAO's layers 2.2, the main pass 2.1, the ten local lights' shadows 3.2 (their moment blurs 1.3, the atlas mips 1.3, the maps' draws 0.6), the depth reduction 1.2, depth of field's blurs 2.1.
-  - The exe keeps each light's static casters in a cached map and draws only the moving ones each frame ([s2/lighting](../formats/s2/lighting.md)); the port draws both into one map, and leaves a light's map, blurs and mips alone while nothing it sees changed (retained passes, below).
-- The owner's Ep202 run at the play window (2026-11-19, `runs/20261119-010750`, 3600 × 2070; [design](../superpowers/specs/2026-11-19-gpu-frame-cuts-design.md)): the sim (3.6–7.4 ms), the build (3.6–9.4) and the record (3.1–7.7) fit a 60 Hz step everywhere; `render.gpuOwn` is 11–13 ms at the median in the recap's lightest shots and 13–16 in the damaged Beacon Town, so pacing falls to 40 and 30. A replayed frame's encoders (ms; the recap's temple at 45 s | the town at 125 s): HBAO 3.3 | 3.8, the local lights' shadows 3.2 | 1.4, the cascades – | 3.2, the main pass 2.8 | 2.6, depth of field 2.1 | 2.5, the depth reduction with its stencil copy 1.8 | 1.5. Three cuts since:
-  - The AO worked out at half the view's size from 1,800 lines up (`RenderPrefs.hbaoWork`, [s2](s2.md)): HBAO's passes 3.75 → 1.73 ms in the town's frame, the replay bench's GPU p50 14.4 → 12.0 ms there and 13.3 → 11.3 in the temple's (loads 3–4). 0.03 % of the back buffer's pixels move more than 8 levels (18 % and 5 % at all): a few pixels' softer AO along silhouettes (`$MCSM_DATA/evidence/perf202/hbao125crop.png`).
-  - The depth reduction's first pass as two draws of our own: 1.28 → 0.24 ms, the back buffer byte-identical.
-  - A local light's shadow kept while nothing it sees changes (`FramePlan.retained`): in the recap's temple 21–28 of a frame's passes are left out. Captures with every pass recorded and with the retention are the same bytes over the recap's temple (26–60 s), the damaged town (84–164 s) and Ep201's sea temple (run 20261118-135501, 330–370 s): 69, 81 and 81 frames.
-  - All three in play (release replays of the run, old and new interleaved twice, while macOS's media analysis held the machine at loads 23–41, so the pairs compare and the values are high): `render.gpuOwn` at the median 12.1–12.6 → 9.9–10.0 ms in the recap's temple, 10.9 → 9.4–9.8 in its caves, 13.7–14.6 → 12.6–13.0 in the damaged town; frames over 16.7 ms there 8–23 % → 7–12 %.
-  - Paced at 60 (`--pace=2`, release replays at loads 6–7): the damaged town shows 54–56 pictures a second against 51.5 before the cuts, the recap's temple 58.5 either way; 7–11 % of the town's steps are a display frame late, as many as its frames whose own GPU time is over a step. Its frame after the cuts, by encoder (ms): the main pass 2.5, depth of field 2.5, HBAO 1.65, the cascades 1.7, the atlas mips 0.77 (24 passes), the local and rig lights' blurs and maps 1.1, post colour 0.6, SMAA 0.77, the stencil copy 0.2–0.5.
-  - Ep201's sea temple, the fifth playtest's slow stretch (run 20261118-135501, 330–370 s, release replays old and new at loads 5–11): unpaced, `render.gpuOwn` 14.4 ms at the median and 16.5 at p90 → 9.6 and 10.9, with 82–86 of a frame's passes left out as retained, and 58.6 → 90.8 pictures a second; paced at 60, the frames over a step on the GPU 35 % → 6 %.
-  - Rival Town's crowd shots (run 20261117-092555, 416–432 s and 438–458 s, main 05ac43f0, loads 9–12): paced at 60, 59.7 and 59.1 pictures a second with 5 % and 1 % of the steps late; unpaced `render.gpuOwn` 13.9 and 12.6 ms at the median.
-  - A plan's GPU time does not depend on the pace: the town's frame replayed back to back, on a 60 Hz beat and on a 40 Hz beat takes 12.1–12.2 ms each way (the temple's 11.7), so the GPU does not slow down when it idles between frames. `render.gpuOwn` reads 16–17 ms for the same work in paced play, because a frame's end is noted when the UI isolate next runs; compare unpaced replays.
-  - Tried and not kept (the paced replays above): a plan that would be recorded across the next step's frame start held until that frame's tick had run, and Flutter's frames run only on the display frames the game steps on (no composite in between). The second took the frame limiter's waits from 6.1 s to 0.3 s over the run and neither moved the late steps; with frames on step frames only a finished picture also waits for the next step's frame, so the lighter scenes showed fewer (the recap's caves 50 pictures a second against 55.7).
-  - The render scale ("Render - Scale", [s2](s2.md), [design](../superpowers/specs/2026-11-19-render-scale-design.md); the replay bench's GPU p50 of whole plans at 3600 × 2070 on a slice copy with the scaling passes, loads 15–30 with 13–14 GB of swap in use, so the values are high and the ratios are what counts): the recap's temple (45 s) 11.5 ms at 100 %, 10.0 at 85 %, 8.5 at 75 %, 7.9 at 67 %, 6.9 at 50 %; the damaged town (125 s) 12.7, 9.1 at 75 %, 8.2 at 50 %. What does not scale is the shadow maps and their blurs (a replayed plan draws them all; play retains most) and the UI. The two scaling passes take 0.17 and 0.22 ms; the filter over 4 × 4 texels in one pass took 1.19. At 100 % the plan is byte-identical with the one built before the option (4,432 files of the temple's frame).
-  - The render scale in play (release replays of the run paced at 60, `--pace=2`, loads 10–30; `render.gpuOwn`, which reads high in paced play): from 60 s on, the recap's second town and the damaged town, 14.3–15.6 ms at the median with 23–36 % of the frames over a step at 100 %, 9.3–10.1 ms with 3–8 % over at 75 % (the last stretch, 140–165 s, replayed twice each way: 15.6 and 16.1 → 9.4 and 9.6, 24 and 36 % → 5 %). Not checked: the scaling passes at run time on Vulkan (they compile for it).
-- `MCSM_GPU_PASS_LOG` plus `dart run tools/profiler/bin/gpu_trace.dart` time GPU passes; per-pass times inflate when the GPU has slack. Its naming of traced frames by the pass log was made for flutter_scene's command buffers and names no frame of the current runner's traces (0 of 22 on `$MCSM_DATA/evidence/s2r/gpuq_qm`), so it reports that until the naming is redone.
-- Real-GPU Linux A/B runs on the workstation compare pairs on that machine only. The scripts in `$MCSM_DATA/evidence/perfws/scripts` run the player under a headless GNOME Shell at 3840 × 2160 (`shell.sh`) and sample each run (`run.sh`: the frame log, each thread's CPU and run-queue wait, iostat, pressure, nvidia-smi); `frames.py` and `threads.py` sum a run, `commits.py` counts the Wayland commits of a run with `WAYLAND_DEBUG=client`, `scale.py 1.25` sets the headless monitor's scale for its session, `key.py ff1b` leaves the overview that the shell starts in (mutter redraws every frame there), `sshot.py` takes the compositor's picture through its ScreenCast API, `cache.py` drops or warms a folder's page cache and `prof.sh` records perf of a window of a run (`kernel.perf_event_paranoid` at most 2).
-- The NVIDIA baseline (2026-11-12, the workstation's RTX 4060 Ti on Vulkan, mcsm10): the free walk's plan at 425 s and 3600 × 2074 replays at a GPU p50 of 4.9–5.7 ms (the M2 Pro's: 12.1), its back buffer within rounding of the Mac's (0.17 % of pixels more than 8 levels apart). HBAO off saves 0.9 ms there (3.4 on the Mac), Ultra adds 0.7. The replay needs only the plan's textures and meshes, the shaders without the Metal bundles, the manifest, materials, rigs and skeletons (~0.9 GB of the slice). Per-pass times there wait for GPU timestamps ([engine](engine.md) "Open items").
+- The record alone: `--plan-replay=<dir> --slice=<slice>` with `PRISMARINE_REPLAY_BENCH=<n>` (or `MCSM_REPLAY_BENCH`)
+  records a plan written by `plan_check --out` or `route_plan --out` n times more, each after the last is done on the
+  GPU and prints the record's p10/p50/p90; the targets it writes to `<dir>/ours` compare byte for byte between builds.
+- `MCSM_GPU_PASS_LOG` plus `dart run tools/profiler/bin/gpu_trace.dart` time GPU passes; per-pass times inflate when the
+  GPU has slack. Its matching of traced frames to the pass log was made for flutter_scene's command buffers and finds
+  no frame of the current runner's traces (0 of 22 on `$MCSM_DATA/evidence/s2r/gpuq_qm`), which it reports.
+- The allocation budget and the collections against the frames: `apps/mcsm_player/tool/gc_frames.py <profile dir>
+  <player log> [t0 t1] [--budget=<MB a frame>]` on a release run with `--profile` and `MCSM_DART_FLAGS=--verbose_gc`,
+  unattended with `--background=on` (new-space bytes a frame, the frame gaps, the collections inside them by kind; exit 1
+  over the budget). The budget on
+  the Ep201 playtest route's 400–428 s is 0.65 MB a frame. The `alloc` lint finds allocations in the code
+  ([testing](testing.md) "Code checks").
+- The GC in a release player: `MCSM_DART_FLAGS=--verbose_gc` logs every collection (its pause in ms, the fifth column) on
+  stderr and `--new-gen=<MB>` sets the new generation's size (default 64). Setting `FLUTTER_ENGINE_SWITCHES` yourself
+  makes the runner skip its own flags, the 64 MB new generation among them. The work inside a pause: macOS
+  `sample <pid> <seconds> 1` on the release player (the engine keeps its symbols) and the stacks under
+  `dart::Heap::CollectNewSpaceGarbage`. The frame of a collection: the GC log's clock fitted to `frames.jsonl`'s (the
+  offset where the long pauses best fall inside long gaps). `--profile` has `gc.idle` (an idle point's collection,
+  ms) and `gc.idleBudget` (the time it was given).
+- Allocation rates come from `--verbose_gc` (headless: `sim_gc_bench.dart` for the sim and its snapshots,
+  `route_plan.dart --build-from=<t> [--codec]` for a builder). Dart 3.13's allocation profile reports heap contents, not
+  rates.
+- Allocation by call site, weighted by bytes: the patched Dart VM's `--heap_sample_traces=<bytes>` (prismarine's
+  `third_party/flutter_engine/README.md`, `dart/0001`) with `--no-inline-alloc` and
+  `dart tools/profiler/profiler.dart alloc_sites <ws> <seconds> [out.json] [--clock=<file> --from=<t> --to=<t>] --once`,
+  then `alloc_flame <out.json>` for a flame graph (prismarine's `docs/areas/profiler.md`). Without `--once` the player
+  loses ~40 % of its samples. Headless: the profile out dir's `dartvm` (`ninja -C out/host_profile_arm64 dartvm`)
+  running a kernel of `route_plan.dart` with `--no-dds --enable-vm-service --profiler --profile_period=1000
+  --sample_buffer_duration=60 --no-inline-alloc --heap_sample_traces=65536` (the project's native libraries preloaded
+  with `DYLD_INSERT_LIBRARIES`, `--clock=<file>` for the window). The player: a profile build on the self-built profile
+  engine with `--extra-gen-snapshot-options=--no-inline-alloc`, the flags through `MCSM_DART_FLAGS`,
+  `--clock=<run>/frames.jsonl`. A profile build is not a release one (its boxed doubles in `Quat.rotate` do not come
+  back in a product AOT test of the same code): measure release effects with `--verbose_gc`.
+- Boxing in AOT code: `gen_snapshot --deterministic --print-flow-graph-optimized --print-flow-graph-filter=<names,
+  comma-separated> --snapshot_kind=app-aot-macho-dylib --macho=<out> --macho-object=<out.o> <app.dill>` (the release
+  engine's `universal/gen_snapshot_arm64`; the kernel from the mirror's `.dart_tool/flutter_build/<hash>/app.dill`;
+  through `flutter build --extra-gen-snapshot-options` the commas split the filter) prints each matching function's IL:
+  a `Box(…)` before a `StaticCall` or `DispatchTableCall` is a double or integer allocated per call.
+- The Dart heap on every isolate of the running player: a profile build on the self-built profile engine
+  (`$MCSM_DATA/engine/flutter/engine/src/out/host_profile_arm64` with the profile shell patch: it draws S2, which the
+  stock profile engine cannot) with `MCSM_HEAP_SNAPSHOT=<dir>:<t>,…` ([player](player.md)), replayed through the route;
+  then `dart tools/profiler/profiler.dart heap_diff <a> <b>…` compares them by retaining path (prismarine's
+  `docs/areas/profiler.md`). In the player's snapshots `#14`, `#15` and `#16` are the roots of the UI, the sim and the
+  build isolate. For snapshots of 1 GB, compile the tool for the workstation:
+  `dart compile exe --target-os=linux --target-arch=x64 --packages=.dart_tool/package_config.json $(dart tools/profiler/profiler.dart --path heap_diff)`.
+  `heap_report` sums a snapshot's classes by retaining path and `$MCSM_DATA/evidence/mem5/scripts/garbage.dart` sums
+  the unreached objects by class and holder (a snapshot holds every object, reached or not). `sample <pid>` gives native
+  stacks (symbols from the engine's dSYMs or `--split-debug-info`).
+- What the sim holds, by owner: `route_bench` headless under the VM service with `BENCH_FRAMES` and a replica fed each
+  frame (`--mirror`) and `dart tools/profiler/profiler.dart heap_owners [--fields]` at chosen game times (`heap204.sh`). The
+  launcher passes `--ours=mcsm,package:flutter_gpu` unless you give `--ours`.
+- Memory over an episode: a playtest's `trace.jsonl` carries `mem` once a second (resident set, macOS footprint,
+  Flutter GPU's bytes, the decoded-audio cache, the old space's use and capacity; [player](player.md)). A replay with
+  `PRISMARINE_MEM_LOG=15` logs each isolate's census and `MCSM_DART_FLAGS=--verbose_gc` gives the Dart heap: old space
+  after each mark-sweep is the live heap. `MCSM_FREE=off` keeps every release off (the renderer's loads, the sim's
+  clips, chores and prefetches and the builder's agents) for an A/B of the releases.
+- On the workstation's RTX the whole route replays under the headless shell with a sampler of the player's RSS and
+  nvidia-smi's GPU memory (`$MCSM_DATA/evidence/mem203/scripts`: `run.sh`, `shell.sh` at 120 Hz, as a replay steps one
+  route frame a display frame; `curves.py` and `census.py` plot runs against the episode's scene opens).
+- A cut's or scene switch's hold to its first picture: the run trace's `switch` events and `tool/switches.py`
+  ([player](player.md)); `tool/holdsplit.py` splits each hold of a replay by stage and isolate ("S2 switch holds by
+  stage"); `$MCSM_DATA/evidence/holdperf/scripts/pairs.py` compares base and fix pairs.
+- A machine with memory to spare stands in for a Mac in swap through a memory-capped scope:
+  `systemd-run --user --scope -p MemoryMax=1500M -p MemorySwapMax=8G <command>`. A slice on a spinning disk makes every
+  cold read a seek: read the slice once before such runs (`$MCSM_DATA/evidence/swload/scripts/warm.sh`). Its pages count
+  against the reading shell, not the capped scope, which then pages its own memory only, as a Mac in swap does.
+- A cold Metal shader cache: macOS keeps the cache per bundle id and a copy of the app under an id of its own starts
+  cold (`$MCSM_DATA/evidence/swap1/scripts/cold.sh`).
+- The preload schedule's coverage of each switch's and cut's first plan, headless: `route_plan <route>
+  --slice=<episode> --at=<end> --passes=@none --draws=@none --schedule[=<schedule.json>] [--verbose]` on an S2 episode,
+  `route_plan --route=<route> --slice=<episode> --at=<end> --schedule[=<schedule.json>] [--verbose]` on an S1 one
+  (`--verbose` lists the files that it missed). The route's end is its last game second: a replay past it runs on
+  without input.
+- The main menu's backdrop: `MCSM_MENU_BACKDROP=on` with `--menu --menu-press=wait,…`; an unattended menu without
+  presses opens the brightness calibration and does not mount the backdrop.
+- Real-GPU Linux A/B runs on the workstation compare pairs on that machine only. The scripts in
+  `$MCSM_DATA/evidence/perfws/scripts` run the player under a headless GNOME Shell at 3840 × 2160 (`shell.sh`) and
+  sample each run (`run.sh`: the frame log, each thread's CPU and run-queue wait, iostat, pressure, nvidia-smi).
+  `frames.py` and `threads.py` sum a run, `commits.py` counts the Wayland commits of a run with `WAYLAND_DEBUG=client`,
+  `scale.py 1.25` sets the headless monitor's scale for its session, `key.py ff1b` leaves the overview that the shell
+  starts in (mutter redraws every frame there), `sshot.py` takes the compositor's picture through its ScreenCast API,
+  `cache.py` drops or warms a folder's page cache and `prof.sh` records perf of a window of a run
+  (`kernel.perf_event_paranoid` at most 2).
 
 ### Diagnosing a long frame gap
 
@@ -532,86 +854,132 @@ Packing with `--check` took 21–26 s for `ep201`, 25–31 s for `ep205` and 134
 | sim wait high, game phases high, no load | the sim's own frame, or a CPU-loaded machine |
 | `loop.untimed` high | the UI isolate held outside our timed work: GC pauses, Flutter build/layout (the panel), timers, the OS |
 | gap well above the bars, nothing untimed | idle: display refresh, the GPU or the OS |
+| a gap of 40–150 ms at a route's window resize | every full-size render target made again (~70 targets, ~200 MB); Flutter's frame queues behind our command buffer with the GPU idle; one long frame per resize, not play |
 
 ## Open items
 
-- Linux on the owner's TV ("Linux on a real display") is not checked with the patched engine: its 120 Hz with variable refresh, the pictures that reach the screen (count the subsurface's commits), HDR on and off, MAILBOX against FIFO for judder, the menu and Ep201 against the headless numbers at scale 1.25. Nor checked: X11 (the GL path's opaque texture), the arm64 and debug builds (built only), pointer positions at a fractional scale by hand, a window moved between monitors of different scales, the pacer at 120 Hz (its slowest rate is every fourth display frame, 30 a second) and the Linux GPU's time per pass at 4K (Ep201's GPU p50 is 67 % at 54 pictures a second with the patches).
-- The workstation's game folders are on its spinning disk: a cold Ep201 start holds its first switch 16–17 s against 3 s warm and 5.6–5.7 s packed ("Overlays packed into archives"). Not decided: an SSD for the game folder there (the SSDs are the owner's).
-- Packed overlays: the packed player makes 2.6 times the read calls of the folder's on the workstation, which costs no time warm. Not traced: which reader makes them. Not checked: a cold start on the Mac, Windows, the routes of episodes other than Ep201 and Ep205, S1 and the first `Archive.holds` of a game folder with every episode packed, which reads each other episode's central directory once a process (about 0.1 s each on the Mac).
-- The preload schedule and the predictions it drives ([spec](../superpowers/specs/2026-12-01-streaming-design.md) steps 1 and 2) are not checked yet: Ep203 and Ep204; captures (a capture makes no scheduler and predicts nothing, so its path is main's); S1's predictions, which get the second slot as S2's do, and S1's holds on the RTX; the Mac with memory to spare (the 16 GB Mac in swap reads short, now and then room for a second, and keeps one slot as main does); the end of an episode whose pause menu was not shown (only the pause menu's script names the key art ahead, and at the end the episode's last scene names it about 4 s before its switch, so that key art is still made ready in its hold); a scene that `ScenePreload` asks for before the game added it, predicted from the horizon (no log line shows it in the replays); the run trace's bytes held ahead by kind.
-- The main menu's live backdrop (S2's `adv_keyArt201` in a hidden session under the menu, `MenuBackdrop`) takes 15–17 s from its open to its first picture, measured on 2026-11-30 (`MCSM_MENU_BACKDROP=on`, `--menu --menu-press=wait,…`; an unattended menu without presses opens the brightness calibration and never mounts the backdrop). On the Mac in swap (load 9.6, 0.06 GB free, 4.1 GB in the compressor) it took 15.6 s, and on the workstation's RTX 4060 Ti over Vulkan with 43 GB available it took 17.0 s, so memory pressure is not the cause. The first run there, with a cold Vulkan pipeline cache and cold file cache, took 30.2 s (warm-up 11.4 s, first record 1.7 s). The parts, Mac and then workstation:
-  1. The session opens in 1.9 and 2.1 s.
-  2. The sim boots Menu_Main and adds the key art scene in about 6.2 s on both. The tick that adds the scene takes 3.3 s headless, and the sim waits 1.4–1.7 s for preload jobs. A snapshot of the booted menu (12 MB, written in 0.19 s) restores in about 1 s headless (session 0.25 s, read 0.3 s, first tick 0.39 s). Tried in the player (a snapshot of the menu written 1 s after its boot, restored at the next open in place of the boot; three runs on the Mac, the first writing it): the picture showed 6.4 and 4.6 s after the open against 11.4–12.2 s, the snapshot read in 0.41–0.46 s. It was not kept (the owner, 2026-11-30: a loading screen covers the start instead); it is an input to the streaming spec.
-  3. The switch's hold lists all 17,203 draws that the scene's agents could make on the build isolate in 5.5 and 6.6 s (2.8 s headless in one listing), while the UI isolate makes each chunk ready: 2,961 mesh loads and 364 texture loads, 2.2–2.3 s in all. The chunks hold the menu's frames: 31 and 27 gaps over 50 ms, 4.6 and 4.4 s in all, the longest 0.47 and 0.59 s. On the UI isolate a mesh load is about 0.3 ms of GLB parsing and 0.2 ms of upload, and a shader record that the runner looks up first is about 1 ms of GLSL reflection parsing.
-  4. The first plan takes 0.64–0.68 s on the build isolate, and its record takes 0.28–0.40 s on the UI isolate, mostly the pulled G-buffer's and main pass's first frame.
-  The background listing ahead that an episode's scenes get never runs before the backdrop's first switch (`RenderHost._aheadStep` waits for the quiet after a switch), so the key art is listed whole in its hold. `adv_keyArt201` and `adv_keyArt101` have their cooked sets.
-  The backdrop's switch now makes only its first plan ready before that plan's record (`RenderHost.firstFrameFirst`: 1,194 draws in 0.61 s, in steps of 4 ms of the UI isolate's time, `FrameRunner.prepare`'s `stepMs`), and the background warm-up lists the rest after the switch (`FramePlanMaker.markSeen` keeps the first plans from listing it). The picture now shows 11.4 s after the open against 15.6 s, the menu has 8 gaps over 50 ms before it against 31, and none after it (one run, the Mac in swap). What is left is the sim's boot of the scene (about 5 s), the first plan's build on the build isolate (2.2 s, its meshes read there for the first time), the UI's apply of the scene's add (2.0 s) and the first plan's making ready (0.6 s). Episode switches stay as they were: Ep201's recap hold 2.8–2.9 s, its cut at 11.175 s 0.27–0.30 s and the treasure room 1.35–1.46 s, against 2.8–2.9, 0.30–0.35 and 1.24–1.46 s.
-  Since 2026-11-30 S2's loading screen covers the menu's start until the backdrop's first picture (player.md, "The main menu"). From the app's launch to the menu shown with its backdrop moving it took 11.7, 13.5 and 15.9 s on the Mac in swap (load 4.8–7.4, 0.2–0.7 GB free) and 24.2–26.1 s while another agent's job held the Mac at load 21–22; with the still key art 0.9–1.0 s. The backdrop adds 2.3–2.4 GB to the player's footprint (2.74–2.84 GB half a minute after the launch against 0.41–0.43 GB with the key art, `footprint -p`), 0.75–0.80 GB of it Flutter GPU textures and buffers at the menu's show. The old check (`MemoryRoom`: 3 GB available, no pressure, no paging) kept the key art on the Mac at macOS's warning pressure level, where it mostly sits; the backdrop now gives way only at the critical level or, where the OS gives it, under 2.5 GB available.
-  Parsing meshes, shader records and shader shards on worker isolates (`Isolate.run`) to take them off the UI isolate was tried and reverted: the workers share the UI isolate's isolate group, and their allocations brought collections that stopped the UI isolate. The recap's hold went from 1.0 to 2.3–2.8 s of warm-up and its cut at 11.175 s from 0.3 to about 3 s, and the backdrop's frames held the menu 200–400 ms each. Such work needs an isolate group of its own (`Isolate.spawnUri`, the bytes sent as transferable data) or native code.
-- S2's main pass draws in pulled form with the Mesh programs merged per lighting key and surface flags, by default since 2026-11-28 (the owner: one lit-geometry path, its GPU cost accepted; since 2026-11-29 the only form of S2's main pass). It costs more than the records in Ep201 (the replay bench at 1920 × 1080, two rounds: GPU p50 5.36–5.38 ms against 5.07–5.10 at 300 s; in the title shot record p50 6.3–6.9 against 4.7–5.6 and GPU 6.3–6.7 against 5.7–6.7, the Mac at load 7–8); the treasure room at 30 s within noise. The GPU's share is the merged pixel programs (their size and dispatch, ~0.2–0.5 ms) and their material rows' loads from the table (~0.1 ms); the CPU's is the buckets (1,124 draws in 725: each object's light blocks in the key). Measured further (2026-11-28): the CPU side is small in the player. The pulled prepare is ~0.35 ms at p50 live over the route to 385 s, and neither the main pass's opaque batches as kept rows nor bucket keys by content (constants and blocks) changed it or the record time; in the title shot's replay the main pass makes 263 buckets by its material arrays, its light blocks few by content (10 light environments, 42 rigs). The GPU side per pass (Metal System Trace, Ep201 at 300 s): the main pass 0.777 ms from its records and 1.099 merged, the frame's GPU 5.59 and 6.12; merged groups capped at 4 materials 1.150, so the merge's cost is the programs' form (the switch over its members, registers for the heaviest), not their membership. On the workstation's RTX 4060 Ti under Vulkan (the Linux release at 82be382d, the slices of the Mac's game folder, the replay bench at 1920 × 1080, 300 runs, two rounds, load 0.7–1.0, 2026-11-29) the merge costs the GPU next to nothing: at 300 s GPU p50 2.05 ms against 2.01–2.04 from the records; at 381 s 2.53 and 3.38 against 2.44 and 3.67, the rounds disagreeing more than the paths. The record costs +0.1 ms at 300 s (p50 1.41–1.43 against 1.31–1.33) and +0.4–0.5 ms at 381 s (7.26–7.43 against 6.86–6.95). The back buffers are byte-identical at 300 s, and at 381 s nine bytes differ by one level. So the GPU cost measured on the Mac does not show on the RTX. Since the fold of the shared flags (82be382d), 1,629 of Ep201's 2,060 merged programs read no flag at run time, 354 read two and 77 three (9,425 members; 542 programs of one member, 32 of 34 and 32 of 35), so what is left of the merge in a program is mostly its material rows read from storage. Next: the merged programs' own cost on the Mac's GPU by their compiled code and its counters, and the record's extra CPU time.
-- Memory over an episode ("Memory over an episode" above): the live data's steps at scene opens on the UI or build isolate are unnamed (a profile player's `heap_owners` snapshot on the Mac); the Dart heap's figures are in the run trace on prismarine1 engines only.
-- Still kept for good: the decoded manifest entries and the runtime property views on each isolate, the renderer's role views (one per frame role, small).
+- Linux on the owner's TV is not checked with prismarine4: its 120 Hz with variable refresh, the pictures that reach the
+  screen (count the subsurface's commits), HDR on and off, MAILBOX against FIFO for judder, the menu and Ep201 against
+  the headless numbers at scale 1.25. Not checked either: X11 (the GL path's opaque texture), the arm64 and debug builds
+  (built only), pointer positions at a fractional scale by hand, a window moved between monitors of different scales,
+  the pacer at 120 Hz (its slowest rate is every fourth display frame, 30 a second) and the Linux GPU's time per pass at
+  4K (Ep201's GPU p50 is 67 % at 54 pictures a second). Stable 60 at 4K is not reached; the UI isolate, the workers and
+  the GPU are next.
+- The workstation's game folders are on its spinning disk: a cold Ep201 start holds its first switch 16–17 s against
+  3 s warm and 5.6–5.7 s packed. Not decided: an SSD for the game folder there (the SSDs are the owner's).
+- Packed overlays: the packed player makes 2.6 times the read calls of the folder's on the workstation, which costs no
+  time warm. Not traced: which reader makes them. Not checked: a cold start on the Mac, Windows, the routes of episodes
+  other than Ep201 and Ep205, S1 and the first `Archive.holds` of a game folder with every episode packed, which reads
+  each other episode's central directory once a process (about 0.1 s each on the Mac).
+- The preload schedule and the predictions it drives (the streaming spec's steps 1 and 2) are not checked for: Ep203 and
+  Ep204; captures (a capture makes no scheduler and predicts nothing); S1's predictions with the second slot and S1's
+  holds on the RTX; the Mac with memory to spare; the end of an episode whose pause menu was not shown (only the pause
+  menu's script leads to the key art ahead and at the end the episode's last scene asks for it about 4 s before its
+  switch, which leaves that key art to be made ready in its hold); a scene that `ScenePreload` asks for before the game
+  added it, predicted from the horizon (no log line shows it in the replays); the run trace's bytes held ahead by kind.
+- Not measured for the holds: the split of a mesh's or texture's load into its file read, decode and upload (the
+  runner's tally times them together); the exe's wall-clock hold at a switch (its frame time is clamped at 0.1 s); the
+  exe's file reads; a cold Vulkan pipeline cache against a warm one; a memory-capped scope on the workstation; S1 on
+  the RTX; Windows; Ep203 and Ep204.
+- The open's sim ticks are most of an in-episode hold: the Lua itself, the autosave's copy of every saveable runtime set
+  and the chores and clips that its Lua picks at the open (the streaming spec's step 8). The build isolate's first plan
+  of a scene costs about ten times a steady one. The parse jobs' garbage stops every isolate: off the group means a
+  separate isolate group or native code (the streaming spec).
+- The main menu's live backdrop (`adv_keyArt201` in a hidden session under the menu, `MenuBackdrop`) shows 11.4 s after
+  its open on the Mac in swap. Its first plan is made ready before its record (`RenderHost.firstFrameFirst`: 1,194
+  draws in 0.61 s, in steps of 4 ms of the UI isolate, `FrameRunner.prepare`'s `stepMs`) and the background warm-up
+  lists the rest after the switch (`FramePlanMaker.markSeen`). The rest is the sim's boot of the scene (about 5 s;
+  the tick that adds the scene 3.3 s headless), the first plan's build on the build isolate (2.2 s, its meshes read
+  there for the first time), the UI's apply of the scene's add (2.0 s) and the first plan's making ready (0.6 s). S2's
+  loading screen covers the menu's start until the backdrop's first picture ([player](player.md) "The main menu"):
+  from the app's launch to the menu with its backdrop moving takes 11.7–15.9 s on the Mac in swap, with the still key
+  art 0.9–1.0 s. The backdrop adds 2.3–2.4 GB to the footprint, 0.75–0.80 GB of it Flutter GPU textures and buffers. It
+  gives way at the critical memory level or, where the OS gives it, under 2.5 GB available. A snapshot of the booted
+  menu restored in place of the boot showed the picture 4.6–6.4 s after the open; it is not kept (the loading screen
+  covers the start) and it is an input to the streaming spec.
+- Parsing meshes, shader records and shader shards on worker isolates (`Isolate.run`) to take them off the UI isolate
+  was tried and reverted: the workers share the UI isolate's isolate group and their allocations brought collections
+  that stopped the UI isolate (the recap's hold 1.0 → 2.3–2.8 s of warm-up). Such work needs an isolate group of its own
+  (`Isolate.spawnUri`, the bytes sent as transferable data) or native code.
+- S2's main pass draws in pulled form with the Mesh programs merged per lighting key and surface flags, the only form
+  of S2's main pass since 2026-11-29, its GPU cost accepted ([decisions](../memory/decisions.md)). On the Mac (Ep201,
+  the replay bench at 1920 × 1080, load 7–8) it costs the GPU ~0.3 ms at 300 s (GPU p50 5.36–5.38 ms against
+  5.07–5.10 from the records; the main pass 1.099 ms against 0.777) and in the title shot the record's p50 is 6.3–6.9 ms
+  against 4.7–5.6. Capping the
+  merged groups at 4 materials did not lower it (1.150 ms): the cost is the programs' form (the switch over its members,
+  registers for the heaviest), not their membership. On the RTX 4060 Ti under Vulkan (2026-11-29, 300 runs, two rounds)
+  the GPU cost does not show (2.05 ms against 2.01–2.04 at 300 s) and the record costs +0.1 ms at 300 s and +0.4–0.5 ms
+  at 381 s. 1,629 of Ep201's 2,060 merged programs read no flag at run time, 354 read two and 77 three. Next: the merged
+  programs' own cost on the Mac's GPU by their compiled code and its counters and the record's extra CPU time.
+- What still grows over Ep205's route (`$MCSM_DATA/evidence/memeat`, `d6.txt`; the live heap ~0.8 GB, in steps at scene opens that stay: towerPrison +0.2,
+  towerOffice +0.3 GB and ~0.3 GB at Fred Town's first crafting-station close): the property sets that the sim and its
+  replicas do not drop (closed scenes' `runtime:` and `agent:` sets, 30,000 and 6,500 per store at 3,700 s; the
+  replicas keep every set they were sent; the exe's own handling of them is not traced), the decoded manifest entries
+  on each isolate, the build isolate's memos of agents a close did not forget, its kept mesh draws per shadow pass (a
+  mesh keeps a draw per local light's face and rig shadow pass that ever drew it, `_MeshBatches.kept`, until the scene's
+  close) and the pulled G-buffer's cooked pools of scenes no longer open. The sim's share is small (`heap_owners`
+  headless, 700 → 2,100 s); the steps on the UI or build isolate need a profile player's heap snapshot.
+- Still kept for good: the decoded manifest entries and the runtime property views on each isolate, the renderer's
+  role views (one per frame role, small). The sim's caches of scenes read ahead and not opened (heads, props) are not
+  given back.
 - A replay holds its whole route decoded (`InputReplay`, ~100 MB per hour of route); a live run does not.
-- The switch-hold compaction's pause is the slide of the whole live heap (1.1–2.2 s at 1.5–2.4 GB slid, in swap; a mark started ahead takes only the mark off). Well under a second needs a bounded compaction instead: the incremental compactor's evacuation with a larger budget and a higher live-fraction threshold at the hold (cost by the bytes moved, not the heap), a change to dart/0003.
-- Pipelines are one per shader pair and mesh (~15,000 after Ep203's first maze before the release, ~2,700–4,200 after): keyed by vertex layout instead, far fewer would do.
-- The owner's stalls on a 16 GB Mac in deep swap came with the growth (runs of 100 ms frames waiting on the build isolate's plan). Ep205's playtest (run 20261122-122038, round 1's build) grew its footprint ~70 MB a minute, 3.6 → 8.0 GB, with the resident set at 0.2–1.7 GB; replayed on main with both rounds, 3.9 → 8.6 GB by 3,810 s, and with the switch-hold compaction 7.1 GB ("Memory over an episode").
-- Cut and scene-switch holds (the owner's Ep205 playtest, run 20261122-122038: shots that took 3–5 s to load; `$MCSM_DATA/evidence/cutperf`): the run's audio clock times his stalls at 4.0 s (the switch to the terminal montage at 2140.6 s), 4.1, 4.3 (2803.3 s) and 6.1 s (3143.8 s), about eleven of 2.5–6 s, with the player's footprint at 6–7 GB and its resident set at 0.1–1.1 GB.
-  A fresh player on the Mac at the same moments (route replays, 13.6–14.3 GB of the system's swap in use, the player's footprint 2.4–3.7 GB) holds that switch 0.50–0.52 s and every cut of 2095–2180 s under 0.17 s (p50 42 ms; 60 cuts of 1880–2180 s at most 0.24 s), so the long holds are paging, not loads in the hold.
-  The same replays on the workstation in a 1.5 GB scope with swap (`systemd-run --user --scope -p MemoryMax=1500M -p MemorySwapMax=8G`, the stand-in for the owner's Mac) page the same way (2050–2180 s, the switch's scene added in play): cuts p50 83–84 ms and up to 1.5–1.7 s, the 2140.6 s switch 0.90–0.92 s, against 71 ms, 0.48 s and 0.35 s uncapped; every stage of the hold grows alike (the sim's tick, the build's first plan, the record, the GPU), no one load.
-  The releases do not cause it: with `MCSM_FREE=off` (the renderer's loads, the sim's clips, chores and prefetches and the builder's agents all kept) the switches of 2095–2420 s, the terminal control center's second add at 2407 s among them, take the same within noise, capped and uncapped.
-  The snapshot shadow does: it is a second process with a game of its own (~0.8 GB resident in the capped scope at 2140 s) replaying the recording at the live game's pace, and its schedule writes a snapshot at a scene open or at a held frame, which is a cut (the owner's run's snapshots at 1700.3, 2803.4 and 3143.9 s are three of his longest stalls); capped, 2050–2180 s with and without it: cuts p50 162 against 83 ms and up to 7.4 s against 1.5 s (the terminal montage's add, where it wrote its snapshot), the 2140.6 s switch 1.2–2.8 against 0.9 s.
-  Its cost is its resident memory, not when it works: fed the recording 15 s late and at the lowest CPU priority it held the 2140.6 s switch 2.70 s against 2.90 (capped, the same window), and uncapped it adds little (0.45 against 0.35 s, cuts p50 97 against 71 ms). A live run on a machine short of memory pays for its snapshots in every switch; snapshots made from the route after the run would not.
-  The rest is the footprint itself (above): a hold on a machine in swap touches the sim's, the builder's and the runner's state of the new shot, which a smaller footprint keeps resident.
-  A scene's first switch after a fast-forward start loads in its hold (its host and warm-up: 1.6–2.1 s on the Mac, 4–6 s on the workstation, 5.5–11.9 s capped), as the start skips the frames that asked for its background load; a replay that measures a switch starts before the scene's add.
-  What is left in a scene switch's hold (the workstation quiet, load 0.5–5, `$MCSM_DATA/evidence/holdperf`, base against fix uncapped; `scripts/pairs.py`): the open's own sim ticks are most of it (Beacon Town 1.3–1.6 s, ~1.0–1.3 s of it ticks; the control center 0.7 s, 0.45 of it ticks; the key art's ~1.0 s), then the first plan (`render.build` 60–220 ms against ~10 steady).
-  A CPU profile of Beacon Town's open tick (headless, `route_bench` from the route's snapshot at 2,803 s with `BENCH_PAUSE_AT`, the `observe` tool of `tools/profiler/profiler.dart`; `$MCSM_DATA/evidence/holdperf2`) splits it: the Lua scripts ~57 %, inside them the autosave (`saveGameToBundle`) ~15 % and the loads of chores and clips ~18 % (`_isPoseMember` binding clips it loads), the god mode's per-agent parent walks ~5 %, the bundle entries' names hashed per save and per `BundleGetResource` ~6 %, `AgentCreate`'s scans of the scene's entries ~6 %, the agents' mesh-joint lists read from mesh heads ~3 %; in the ticks after it `AgentFindInScene` hashed every agent's name (~11 %).
-  The god mode now looks up an agent's kind only when its props change (`PropSet.deepVersion`), a slice entry keeps its lower-cased name and a live agent its Symbol, a bundle's entry names their Symbols (`symbolOfName`), and the mesh heads read ahead on the workers give the slice their bone lists (`SliceIndex.seedMeshBones`); route fingerprints are byte-identical (Ep205 2,803–3,834 s, Ep203 0–3,300 s) and the headless tick's median falls 4.47 → 3.42 ms (Ep205, the Mac) and 9.39 → 7.53 ms (Ep203, the workstation), most of it the god mode's walk over every live agent each frame.
-  An opened scene's warm-up keeps its key memos in the frames' (`warmScene`'s `memos`), so its first plan reads what the listing read (`route_plan --switch-warm=shared`: byte-identical plans, Beacon Town's first plan ~85 → ~80 ms headless, where the post, local-shadow and cascade groups are most of it); sharing the warm-up's whole frame memory changed the plan (its view matrices).
-  Still in the ticks: the Lua itself, the autosave's copy of every saveable runtime set and the chores and clips its Lua picks at the open.
-  Listing a prediction within its 2 ms budget (an agent's batches sixteen at a time, the next chunk asked as one comes back; `route_plan --list-ahead`: the key art's block houses held a step 10–34 ms) left ~6,500 of the key art's draws to its switch against ~4,100 (its hold 5.7–7.2 s against 2.5–2.6 s, two pairs at load 11–14), so it is not in; the listing needs to list faster, or start earlier, before its steps can keep their budget. Headless on the Mac (`route_plan --list-ahead=adv_keyArt201.scene` over Ep201's slice, a recorded 5 s route, one agent chunk a step), the whole listing of 17,202 draws takes 1.9–3.3 s of one core. Its one long step, 0.5–1.1 s with no draw after `obj_houseBarnCBlocks`, is the first read of a material embedded in a rig (`obj_beamBeaconNonSegmented201`'s), which reads every rig's head; the player reads them on an isolate at its start (`SliceAssets.warmRigs`), so the tool now reads them before it lists (`readRigs`). So read, the listing takes 4.0–4.2 s in ~1,100 steps at the Mac's load of 20 (its worst step the first agent's, 165–232 ms of first use that a player has done before), the block houses ~900 draws in 30–70 ms a step; in 2 ms steps that is about a thousand frames of listing.
-  Where a hold goes in the player (the release player on the workstation's RTX, the owner's Ep205 route replayed from its snapshots on a build of the main they were made with, from before each scene's prediction, load 2–7; `MCSM_FRAME_LOG`'s plan trace: the build isolate's messages and each plan's build, encode and send in `<log>.build`, the UI's ask, receipt and decode in the player's log, on one clock; and `scripts/holdtrace.py` in `$MCSM_DATA/evidence/holdperf3`): `render.awaitPlan` sums every plan the hold asked for, and the UI asks one a frame while the first is built, so the second and third wait behind the first's build and the UI's record of it (Beacon Town 3,143.8 s: 123, 203 and 201 ms; the tower office 2,803.3 s: 95, 360, 386); only the first is on the way to the picture.
-  The codec is not in it: a first plan's encode 5–7 ms, its send ≤ 2 ms and its decode 2–6 ms; the build isolate takes it at once (it is idle through the open's ticks, its snapshots applied in ≤ 37 ms each).
-  The path to the picture: Beacon Town's 1.28–1.42 s hold is the open's ticks until the game's RenderDelay lets a frame draw (~1,020 ms, of it ~200–270 ms of the group's young collections, which stop every isolate), the first plan's build (115–121 ms, its pass groups ~62 of it), its record (60–96 ms: shader shards the listing did not load, 7–28 ms each as the disk gives them, and on Vulkan the pipeline states no warm-up makes there) and the GPU (~45 ms); the tower office's 0.78–1.23 s alike (its first record 174 ms on Vulkan: 18 pipeline states, 112 ms); the key art's 1.86–2.33 s: the ticks (~600 ms), a warm-up in the hold (500–700 ms: the 3,200 draws its prediction had not listed in the ~10 s since the end-of-episode menu named it, one chunk of it an agent of 236 ms), the game's held ticks after it (~260 ms), the first build (136–146 ms) and record (165 ms).
-  Skipping the idle-point collections inside a hold cuts nothing: the VM's own scavenges then copy the same survivors (Beacon Town 217 against 215 ms of collections in the hold, the tower office 116 against 95), and the first idle point after the picture pays one more (53 ms).
-  A listing makes both cascade fits' compute programs ready (`sceneComputes`): one ahead of the open reads the slice's keys, and Beacon Town's first frame after the game's setup picked the other fit (`LightEnv Shadow Auto Depth Bounds` off), so its first record loaded `CS_ShadowCascades_Manual`; it no longer does (its first record still loads an `FX_PostColor` shard its cameras' listing did not name, 1–28 ms).
-- What still grows over Ep205's route: the live heap still grows ~0.8 GB with the fixes above ("Memory over an episode"): the property sets the sim and its replicas never drop (closed scenes' `runtime:` and `agent:` sets; the replicas keep every set they were sent), the decoded manifest entries on each isolate, the build isolate's memos of agents a close did not forget, and the pulled G-buffer's cooked pools of scenes no longer open.
-
-- S2's scene swaps under 100 ms ([spec](../superpowers/specs/2026-11-19-scene-swap-design.md)), still over (Ep202, route replays at the owner's window): `adv_beaconTownDamaged`'s open 267 ms (the game's setup in its tick, 162 ms of CPU, is the floor; the UI then waits ~65 ms more for the frame's snapshot of ~2,000 new agents' property sets and applies it in ~13 ms; its first frame's record of every new draw ~100 ms), the menu from the pause menu ~150 ms (setup and the menu's script in its tick, the snapshot's apply), the recap's BeaconTown again ~108 ms (its open's tick), the episode's first scene from the boot ~1.9–2.1 s (a load: the warm-up 1.25 s, the first load of the scene's meshes and textures; the add's wait for its heads 0.27 s, its setup 0.2 s). The frame gaps of 120–270 ms at 6.9 s and 105.9 s are the replay's window resizes (below), not clip loads; the clip-load hitches seen inside scenes came with the reads ahead's preload-priority burst and went with it. The sim's caches of scenes read ahead and never opened (heads, props) are not given back. A new game's first scene from the menu holds 100 ms (433 before its prediction ranked first); its first frame's record of first-use work (the pulled G-buffer's cooked data, pipeline states, compute programs), 114–314 ms, is 48–78 ms with that work made ahead (stage 5), and the longest gap of its first second 242–588 → 84–145 ms (five alternated pairs, load 10–29, 16–19 GB of swap in use). What is left there: the open's tick (the game's setup, ~85 ms), the build isolate's first plan of the scene (`render.awaitPlan`, ~155 ms at the median against ~11 for a steady plan, every part of the build about ten times its steady cost), and the states no listing made (translucent variants the game's setup changes, UI views, a particle: 4–15 ms). With a cold Metal shader cache (after a build that changed the shaders, or a first launch; macOS keeps the cache per bundle id, so a copy of the app under an id of its own starts cold: `data/evidence/swap1/scripts/cold.sh`, runs `cold-*`, five alternated pairs of Ep202 from its start to 116 s) each new state is a compile on the UI thread (of those over 8 ms: median 29, p90 64, at most 158 ms; after a build, single ones of 440–750 ms were seen), and stage 5 moves that cost from the switches into play: the recap's cuts' first second 386–1,035 ms → 104–355 (the caves 15.9 s, the temple 24.6 s), while 159–196 states over 8 ms (4.4–7.1 s in all) land in play one a frame, during the recap and the temple while the next scene is predicted (none under a hold), and frames over 50 ms apart in play rise from 53–139 to 105–180 (their summed excess about the same, 4.0–14.5 s against 8.6–13.2). The states made so are the ones the frames draw (a run with the cache that runs without the work ahead filled makes 0–7 slow ones), the waits are already one state a frame, and states made only under a hold would put the compiles back on the cuts, so nothing short of the engine's prewarm without a wait (a pipeline state made on its compile threads) takes them off a frame.
-- The ~100 ms hitches in the owner's Ep202 run (20261119-010750 at 6.8, 102.0 and 105.85 s, in every replay) are not camera cuts: they are the route's window-size changes, the 3D view going 3600 ↔ 2828 pixels wide as the debug panel docks and undocks, each of which makes every full-size render target again (about 70 targets, ~200 MB; `MCSM_FRAME_LOG` logs each target made with its spec). Flutter's frame then queues behind one of our command buffers for 42–104 ms with the GPU idle. Keeping targets per spec, so a size seen before finds its targets, and clearing new ones in a command buffer of their own did not remove the hitches: those clearing command buffers themselves took 15–147 ms. Ruled out before, by A/Bs over three runs or a Metal System Trace: GPU work, the frame limiter, the GC, RenderDelay holds, a load on the UI isolate, two records in one UI frame, two frames on the GPU, the record pacing, and paging alone (a fresh run with 3.5 GB free has them too). A resize is not play, so this is closed: it costs one long frame per resize, and nothing more is done about it.
-
-- S2's scene loads: BeaconTown's add, read ahead since the treasure room's add, holds 0.30–0.35 s (its tick, 0.22 s of it the sim's: the agents' setup and their material runtime sets, which are the game's state and stay in that tick, as the owner decided the add stays on its frame), where the exe adds it over ~10 s in the background. The recap's black hold is 1.5 s (the exe's blocking load 1.3 s): the open's tick ~0.55 s, the host's nodes ~0.25 s and the overlapped warm-up ~0.69 s; the warm-up can start only once the draw answer brings the recap's camera. The caves' adds (the tunnels from BeaconTown, CaveWonders from the tunnels) take the same read-ahead; they are off the owner's route and unmeasured in real time.
-- The owner's Ep201 run of 2026-11-29 (`runs/20261129-193704`, three hitch notes; release replays of its route on the Mac in swap, `$MCSM_DATA/evidence/s2play/hitch` and `$MCSM_DATA/evidence/s2play/holds`, not checked in a capped scope):
-  The treasure room's switch at 75.2 s held 3.2 s in the run. Its parts: the hold's compaction with its own mark (the treasure room was added at 0.125 s, when `GcPacing.premark` declined for lack of growth); the treasure room's first tick, 100–180 ms of clips its dialog's start and its characters' gestures load (read only a frame ahead while the reads ahead are short, as on this Mac); Beacon Town's add two ticks later (its setup ~150 ms, its clips ~60 ms); the preload workers' parses of Beacon Town at the same time (4–12 s of job time inside the hold), whose collections stop every isolate. In the run the old space then grew from 1.2 to 1.9 GB within one tick that took 1.4 s, right after the compaction had given 0.5 GB of pages back.
-  With the early mark and the compaction after the hold's adds ("GC pacing"; seven replays against eight of main, alternated, load 5–70 from other jobs, 3–5 GB of the compressor in use) the hold took 1.7–2.6 s against 1.4–4.4 s and its compaction 650–920 ms against 510–2,510 ms, within the noise of this machine. The signal is right: headless over the route to 470 s it names the recap's last cut (11.2–75.2 s) and the treasure room's `cs_Exit_1` (358.2–376.9 s, Beacon Town's switch) and nothing else, and the player starts the mark 1.0 s before the cut ends. The mark is done within a second, and then the VM finalizes it as a sweep 1.4–2.0 s before the compaction in all seven replays, so the compaction marks again; the engine holds the mark against the idle point's finalize only ([engine](engine.md) Open items). The compaction now follows Beacon Town's add (1.7–2.0 GB of capacity down to ~1.07 GB at ~75.9 s), and the old space grows back to 1.6–1.7 GB within a second and ~2 GB by 79 s as Beacon Town's loads go on, as it did after the compaction at the switch: the footprint at 79–80 s is 4.7–5.1 GB against 4.7–5.3.
-  Asking the premark again every 10 s while a scene waits behind the shown one was tried and not kept: each held mark kept the VM from collecting, the old space reached 1.94–1.97 GB at the switch against 1.56 GB, and the compaction took 463–933 ms.
-  The crowd shots at 50.7 s and 64.3 s (30 and 10 characters made visible at once) hold 40–150 ms: the first frame builds their draws anew (headless `route_plan --slow` at 50.69 s: 44 ms, of it 17 ms of slice reads and 18 ms of the skinning's finish, which is mostly those reads) and records ~860 first-recorded draws with new render targets (four rig shadow maps, the glow mask and the motion target), plus young collections; their pipelines and meshes were made ready at the recap's hold. With the hidden agents' skinned vertices read in the hold (377 meshes, 4.2 MB; 360–470 ms of the boot's hold on this Mac in swap) the reads and most of the skinning's finish leave that frame headless, with the plans' digests unchanged at 50.69, 50.7, 51, 64.36, 64.4 and 65 s; in the player the crowd's first build took 23–38 ms in the four replays that read them against 29–48 ms in main (one outlier of 193 ms), and the memory check declined at the treasure room's switch in every replay (memory pressure, paging), as it will on the owner's Mac in swap most of the time.
-  Building and recording the hidden characters' draws once at the boot hold (1,980 draws, 270–320 ms more of that hold, pinned through the codec and made ready by the runner) was tried and dropped: the cut's frame took 214 of them as kept draws, but its first frame held as long as without them (longest gap between pictures 47–51 ms against 46–70 ms in main over four alternated pairs; headless from the boot its build 17.6 ms against 14.0 ms), since the main pass and the G-buffer draw pulled and the draws still new at the cut (~830: local-light, cascade and rig-shadow casters) follow the shot's own lights. What did help are the kept draws above: the frames after the cut record 78, 90 and 68 draws first against 609, 501, 55, 482, 426, 383 and 454 in main.
-  Not checked for these three: other episodes' switches and crowds, the inline sim (`--sim=inline`), a snapshot's restore inside a scene's last cut (the cut is not in a snapshot, so that switch marks in its hold), Vulkan and the workstation. Not checked for the kept draws and rig slots: S1's frames beyond the codec's tests, the GPU memory of up to 16 rig targets (2 MB each, ~10 before), why the 64.3 s shot's ~760 draws are all new, and a picture after a rig loses its slot to a 17th.
-- The heavy scenes listed above; the Lua VM's boxed numbers; the UI's spread-out per-item work; recap loads.
-- The move of the Lua VM to `prismarine_lua` (branch prismlua) left the headless sim 1–2 % slower at the frame's median, with the same results and the same allocation (208 scavenges in each tree over Ep202's route to 300 s). `route_bench` over 300–600 s on the workstation (cores 2–5, load 2.9–4.5, three alternated pairs): Ep202's `game.total` p50 2.29 / 2.24 / 2.22 ms against 2.32 / 2.27 / 2.28; ep104-A's 1.90 / 1.87 / 1.87 against 1.94 / 1.89 / 1.90. Per phase on Ep202 the difference is in `g.render` (+0.03 ms), which runs no Lua, and `g.movers` (+0.01); `g.scripts` is equal and `g.input` 0.01 ms faster. The VM alone is not slower: a Lua microbenchmark (arithmetic, loops, tables, concatenation, `^`, calls) takes 534–546 ms against 538–551 for S1's profile and 754–803 against 650–653 for S2's. The guess is the code layout of the AOT build; the next performance run checks it with a CPU profile of the two builds.
+- Pipelines are one per shader pair and mesh (~2,700–4,200 after Ep203's first maze's release): keyed by vertex layout
+  instead, far fewer would do.
+- On a 16 GB Mac in deep swap the cut and switch holds of a long session are paging, not loads: the owner's Ep205
+  playtest (run 20261122-122038, `$MCSM_DATA/evidence/cutperf`) had about eleven stalls of 2.5–6 s with the player's
+  footprint at 6–7 GB and its resident set at 0.1–1.1 GB. A fresh player holds the terminal montage's switch at 2140.6 s
+  in 0.50–0.52 s. The releases do not cause it: with `MCSM_FREE=off` the switches take the same. In a
+  1.5 GB scope on the workstation every stage of a hold grows alike. The snapshot shadow adds to it: a second game of
+  its own (~0.8 GB resident) whose schedule writes a snapshot at a scene open or a held frame, which is a cut (capped,
+  cuts p50 162 against 83 ms and up to 7.4 s against 1.5 s with and without it; [decisions](../memory/decisions.md)
+  "State snapshots"). Its cost is its resident memory, not when it works. Snapshots made from the route after the run
+  would not cost a live run.
+- S2's scene swaps under 100 ms ([spec](../superpowers/specs/2026-11-19-scene-swap-design.md)) are not reached. The
+  floor of `adv_beaconTownDamaged`'s open is the game's setup in its tick, 162 ms of CPU; the UI then waits ~65 ms for
+  the frame's snapshot of ~2,000 new agents' property sets. The episode's first scene from the boot is a load. A new
+  game's first scene from the menu holds 100 ms; what is left there is the open's tick (~85 ms), the build isolate's
+  first plan and the states no listing made (translucent variants the game's setup changes, UI views, a particle:
+  4–15 ms each).
+- With a cold Metal shader cache (after a build that changed the shaders, or a first launch) each new pipeline state is
+  a compile on the UI thread (of those over 8 ms: median 29, p90 64, at most 158 ms; after a build single ones of
+  440–750 ms). Stage 5 moves that cost from the switches into play, one state a frame while the next scene is
+  predicted. Nothing short of the engine's prewarm without a wait (a pipeline state made on its compile threads) or a
+  Metal binary archive ([engine](engine.md) "Open items") takes them off a frame.
+- S2's scene loads: Beacon Town's add stays on its frame (the owner's decision): the agents' setup and their material
+  runtime sets are game state and stay in that tick, where the exe adds it over ~10 s in the background. The recap's
+  hold against the exe's blocking load of 1.3 s: its warm-up can start only once the draw answer brings the recap's
+  camera. The caves' adds (the tunnels from Beacon Town, CaveWonders from the tunnels) take the same read-ahead and are
+  not measured in real time.
+- Ep201's crowd shots at 50.7 s and 64.3 s (30 and 10 characters made visible at once) hold 40–150 ms: the first frame
+  builds their draws anew and records ~860 first-recorded draws with new render targets (four rig shadow maps, the
+  glow mask and the motion target). Building and recording the hidden characters' draws at the boot hold (1,980 draws)
+  did not shorten that frame: the main pass and the G-buffer draw pulled and the ~830 draws still new at the cut
+  (local-light, cascade and rig-shadow casters) follow the shot's own lights. Not checked for the switches and crowds:
+  other episodes, the inline sim (`--sim=inline`), a snapshot's restore inside a scene's last cut, Vulkan and the
+  workstation. Not checked for the kept draws and rig slots: S1's frames beyond the codec's tests, the GPU memory of up
+  to 16 rig targets (2 MB each), why the 64.3 s shot's ~760 draws are all new and a picture after a rig loses its slot
+  to a 17th.
+- Listing a prediction faster: the key art's whole listing (17,202 draws) takes 4.0–4.2 s of one core headless
+  (`route_plan --list-ahead=adv_keyArt201.scene`), about a thousand frames in 2 ms steps. Listing it within a 2 ms
+  budget left ~6,500 of its draws to its switch and was not kept.
+- The heavy S1 scenes (late October measurements on a loaded machine, before the renderer merge): sim-bound TownFairHall
+  (+Redux), TheEndMansionLab, the portal rooms and SorenCourtyard 104 (the heaviest sim, ~7 ms p50); UI-bound TownFair,
+  WildernessTile and the Ellie scenes; the recaps load-bound. A fresh per-scene measurement on a quiet machine is due
+  ([goals](../memory/goals.md)). The Lua stack boxes every number, a cost in the heaviest sim scenes.
+- The move of the Lua VM to `prismarine_lua` left the headless sim 1–2 % slower at the frame's median, with the same
+  results and the same allocation (`route_bench` over 300–600 s on the workstation: Ep202's `game.total` p50
+  2.22–2.29 ms against 2.27–2.32; ep104-A's 1.87–1.90 against 1.89–1.94). The difference is in `g.render` (+0.03 ms),
+  which runs no Lua. `g.movers` adds 0.01 ms. The VM alone is not slower on S1's profile. The guess is the code layout
+  of the AOT build; the next performance run checks it with a CPU profile of the two builds.
+- S2 at the play window is held by the GPU. The picture, not the exe's pass layout, is what must match
+  ([decisions](../memory/decisions.md)): the levers are the passes in shapes of our own with the same pixels (the
+  own-renderer design's R3, [spec](../superpowers/specs/2026-11-11-own-renderer-design.md)). The depth reduction reads
+  the stencil through `stencilCopy`'s own pass (0.2 ms), which stencil texture views would remove ([engine](engine.md)).
+- HBAO's lower presets (1–2, 4) need the exe's 1× and 2 × 2 paths, which are not built; presets 6 and 7 run on the
+  built 4 × 4 path.
+- Allocation, next: the rest of the preload jobs' parse garbage (a chore's and a sidecar's object graph), the rest of the
+  sim's snapshot as flat records (the property delta, anchors, the snapshot object and the UI's forward of it), the
+  chore engine's property mixes as typed slots (each mixed value a new boxed double or list), Lua vectors as one object,
+  the builder taking the sim's snapshot directly without the UI's forward copy, the runner's per-pass objects (Flutter
+  GPU's `RenderPass` and its vertex-view list, the pulled buckets' views), the sim's vector math and Lua values.
 - Retained or indirect command encoding for static items, if per-draw encode remains the UI's largest cost.
-- The fresh per-scene measurement after the 10-31 visual landings.
-- S2 at the play window's resolution (3600 × 2074) is held by the GPU: replayed plans (2026-11-11, mcsm10, the sRGB copies gone) take 16.9 ms of GPU work a frame in the title shot (331 s) and 18.6 ms in the free walk (425 s); with the player's default window the free walk now holds 61–64 pictures a second (build 11.4–11.9 ms, record 10.8–11.0 ms, GPU ~14 ms at p50), and the title shot 77–85.
-  Per pass at that size (title shot | free walk, ms): main 3.1 | 2.8; HBAO 3.3 | 3.6 (16 AO layers of 0.15 each, the work itself, so layering them saves little); depth of field's blurs 3.4 | 1.8; cascades' blur (32 dispatches) and draws 1.5 | 3.1; the depth reduction 1.3 | 1.6 at 1.9 before (2 × 2 pixels a thread; most of what is left is its two fetches a pixel, the stencil through `stencilCopy`'s own pass, 0.2 ms); PostColor 0.7; SMAA 0.6–1.0.
-  The picture, not the exe's pass layout, is what must match ([decisions](../memory/decisions.md)), so the levers are those passes in shapes of our own with the same pixels (the own-renderer design's R3, [specs](../superpowers/specs/2026-11-11-own-renderer-design.md)); Flutter composites the unchanged picture at the display's 120 Hz besides (~1.5 ms a picture).
-- S2 in real time on the owner's Ep201 playtest route (`runs/20261111-014924`, 380–430 s: the title shot and the free walk, M2 Pro, the player's default window, 2026-11-14): frame gap p50 ~9.5 ms, p95 ~22 ms, ~280 of 4,210 frames over 20 ms. The slow frames differ from the fast ones mostly in `loop.untimed` (+15 ms: the group's GC), then the record (+4.7) and the GPU (+4.4) in the heavier shots. The isolate group allocates ~1.28 GB a second there: 417 scavenges in 50 s (p50 7.3 ms, max 23) and 7 mark-sweeps of ~35 ms, ~7 % of wall time stopped. Headless per game frame over 400–430 s: the sim's tick 1.7 MB, S2's build 6.0 MB, the plan codec 0.7 MB (`route_plan --build-from` under `--verbose_gc`; the build skipped for the sim's share). By call site (the profile player, AOT without inline allocation, 400–428 s, per frame): the UI isolate 2.9 MB (Flutter GPU's binds' `Pointer`s 0.5, the runner's lists and map iterators, the codec's reads), the sim 3.4 (boxed doubles 1.1, most in `Quat.rotate` and `Quat.*`, which a product build of the same code doesn't box; crc64 keys boxed in `PropSet` walks 0.3; the chore engine's per-agent layers and states), the build 3.4 (lists 0.85, boxed doubles 0.7, the codec's copies). Since (2026-11-14/15, release at the player's own GC settings with `--background=on`, the route's last 40 s, each build interleaved twice against the one before; the retained-state design's batches 1–7): 1,260 MB a second on 2026-11-13's main against ~510, scavenges ~330 against ~160 in 40 s, GC pauses 2.7–2.9 s against 1.0–1.1 s, frames over 20 ms ~300 against ~95–145 (machine noise), survivors per scavenge ~13.5 MB against ~6. Per frame by call site (profile player, 400–428 s): the UI 0.74 MB, the sim 1.24 (three `AgentState`s per changed agent: the finish's, the packer's and the send's copy; the chore layers' lists), the build 1.66 (new blocks copied into messages, skinning rows, the passes' per-frame lists). A 256 MB new generation halves the collections but lengthens each (p90 9.5 → 12.5 ms): total pause −25 %, the tail unmoved, so 64 MB stays.
-  Since: a draw that warned is kept with its warnings (BeaconTown's crowd asks for its rig's shadow texture where the rig draws none, so ~400 draws were remade each frame): the title shot builds in 7.1 ms against 9.2 headless and its codec takes 1.1 against 3.1; real-time p95 is unchanged (the tail is the GC, not the build).
-- S2's heavy shots: BeaconTown's title shot does not hold a steady 60 (52–59 pictures a second, ~14 ms apart at p50 and 20–32 at p90; 58–63 past the cut's first frames): the build isolate (~11.2–13.8 ms building and ~1.3 ms encoding a plan) and the UI's record (~11 ms, besides decoding, the binding and the paint) fit a 60 Hz frame on their own; the long frames are the group's GC (both stages slow together).
-  Since (2026-11-15, batches 8–17, same method): ~480 → ~180 MB a second, ~220 → ~50–55 scavenges in 40 s, pauses ~1.1 → ~0.65–0.7 s. Over the profile's window (400–428 s, frames' wall clock against the GC log) the release player allocates ~1.8 MB a frame; 375–400 s, with its scene loads, ~2.9. Fewer scavenges have not lowered the pause total in step: each one copies more survivors (3.4 → 4.4 MB) and takes longer (p50 8.9 → 12 ms); the longest pauses are old-generation finalizes (up to ~70 ms, a ~2.3 GB heap). A 16 or 32 MB new generation (`--new-gen`) gives shorter, more frequent scavenges and more frames over 20 ms; 64 MB stays. Per frame by call site (profile player with `--once`, 1.68 of the GC log's 1.86 MB): the build 0.80 (the post chain and UI views, the main and shadow passes' draws, per-frame maps and lists), the UI 0.47 (the runner's per-draw state for new draws and dispatches, the plan reader, Flutter GPU's pass objects), the sim 0.41 (chore evaluation, Lua values, the snapshot).
-  Since (2026-11-16, the retained-passes design's batches and the zero-allocation push, same method): ~1.57 → ~0.59 MB a frame (B57: 0.59 twice; 54–60 MB a second), pauses over the window ~530 → ~350–450 ms (they vary run to run more than they fell). The builder publishes from frame slots; a frame role's bytes go through a ring of three blocks per role (`FrameSlots.roleCopy`, `BlockRing`: a block is written again only after two more changes); local light and rig shadows, texts and the cascade view are kept per slot while their inputs hold; a dispatch is made only when its slot's kept one differs (`FrameContext.dispatchFrom`); a pass with rows is kept across the codec and reshaped in place (`tagRenderRows`); every pass written whole is kept, so the next frame edits or reshapes it; the reader's role maps and pass list are kept; the runner's buffer views are kept per range. Draws that were new each frame (counted per draw label by a patched writer over the route's 400–425 s): UI meshes now keep per batch, each view binding its own camera, scene and light roles; a mesh's visibility (lip sync's mouths), the constant alpha's class and the scale's sign are value or class reads, so an agent's keys refresh in place; cascade casters keep a slot per group (by position, one mouth renamed every later caster's buffers); a draw that binds no material block holds while its material animates. Left per frame in the walk: the cascade culls of sets that change, particles' buckets (their vertex count is part of the draw), the skin batch's tables (copied whole when the crowd's skinned set changes, about every other frame), character draws whose skinning changes. Then (zero-allocation push): published passes' draw lists and the pass list in three kept lists in turn, the plan codec comparing a pass only with last message's; the frame camera, the moment blur's BufferShadow and the skin batch's tables (bound by role, so a skinned set that changes keeps the dispatch) refilled in kept storage, the frame camera with a version where a keep compared its identity; world texts binding the camera by role; agent worlds computed into kept doubles through the parent chain (`GameAgent.worldInto`) for the walk animator, triggers, screen projection; pose records crossing in a pose store block held for the frame (`PoseStore.writeRecords`); memo entries changed in place; per-frame maps, lists and warnings in the slots' kept collections; a light that only moved refilled in place with a version (`EnvLight.moveTo`; the kept light frame holds through moved point and spot lights that stay in or out of view); controllers reading their scene's time scale from the scene object (`SceneClock`; a closure returned a boxed double per controller); one vertex view list for every Flutter GPU pass (flutter_gpu G14). Then the sim and the player's own records: an agent's local transform kept in place and its world and node frames kept by value over the in-place chain; look-ats solved into their own solution; the walk boxes' down ray over numbers; anchors crossing as flat records (`AnchorRecords`) applied in place; the overlay model made only when the player draws it and the draw request sent only when it changes; property deltas' keys in typed lists, equality and chore output walked without iterators; a lone full-weight mix entry giving its value itself; Lua tables sharing the empty node; the profiler's frames as rows of numbers by column and the run trace's line written from kept bytes (`JsonLineWriter`: `--profile` no longer adds ~0.04 MB a frame of its own to what it measures).
-  S1 (2026-11-24/25, the treehouse with D1's input script, 20–60 s, release, `gc_frames.py`): ~3.71 → ~1.01 MB a frame (1,183 → 310 young collections in 40 s), its builder under the allocation lint since. Headless on the profile `dartvm` (`route_plan --build-from=20 --at=40`, `alloc_sites`) the builder fell ~3.25 → ~0.68 MB a frame: JointInfo blocks in rings of three, kept draws compared at their places, the packed lighting and the caster skins kept per object and agent, an agent's set draws kept per view, agent and set with their blocks rewritten in place and bound by role, the occlusion draws kept while their inputs hold, the lighting solve reusing last frame's lighting for objects whose lights hold, the render passes taken from the frame's slots, the shadow passes filled from kept state (their lights, maps, casters, rows, caster and filter draws), and every pass of full-screen draws kept through `ScreenDrawKeep` (360 of 368 draws a frame last frame's objects), an agent that holds still drawing without garbage of its own (its memo by view, frame and agent, its lighting compared in scratch); every step's plans byte-identical (`route_plan --digests`). What is left of the builder: the agents' draws (~0.39, spread over small sites, the largest the lighting of objects that moved) and the post chain's draws made before they are matched (~0.05); beside it the chore evaluation (~0.5 of the session's tick).
-  The site profile sees only isolates alive at its read: the preload pool's one-shot worker isolates (prismarine_jobs) are gone by then, so their parse garbage is in the GC log's total and in no site list. Over 400–428 s that is 26 preload jobs, 2.1 s of worker time and about 0.17–0.2 MB a frame of the total (the sampled sites sum to 0.66–0.68 of the same run's 0.84–0.86; a headless single-isolate run's sampled and GC totals agree, 1.52 and 1.46). `MCSM_JOB_LOG=1` logs each job by name: in that window 287 clips and 46 chores, all new, preloaded in one burst ahead of a dialog. A clip's file is its skeleton's nodes and bone tables (99 % of it) around a few accessors, so `Clip.parse` reads those from the bytes (`JsonScan`) and decodes only the small members; chores and sidecars decode from bytes without the text between. The hosts' nodes are no longer posed each frame (the UI tick's p50 1.0 → 0.25 ms); a capture applies once a step. Per frame by call site (profile, `--once`, B56 with the anchors' walk fixed since): the build 0.18, the UI 0.16, the sim ~0.15, the rest the preload jobs'.
-- Rival Town's crowd on the owner's third session (2026-11-17, `runs/20261117-092555`, mcsm11, the window 3600 × 2074 and 2828 × 2074 with the panel docked; replayed 395–470 s in release, load 6–8): the crowd shots (416–432 s, 438–458 s) draw 1,700–2,160 draws and ~435 dispatches a frame (421 of them `CS_CullShadowCasters`, one per caster mesh, 0.13 ms of GPU in all) and every stage is near or over the display's 8.3 ms: the sim's tick 7.0–7.5 ms at p50 (headless 5.6: the Movers with every skeleton's pose 2.0, the render step 1.75, the chores 0.9), the build 6–7, the record 6–7.3 (render 5–5.7, compute 1.5), `render.gpuOwn` 13–15. The tick's wait for the sim (`sim.wait` ~14 ms) holds the record of the plan before, so a tick takes one display frame or two as they fall; unpaced that is ~79 pictures a second in uneven steps, paced a steady 60 (above). The crowd frame replayed alone at 2828 × 2074 (`replay_trace.sh`, `pass_gpu.py`): 10.0 ms of GPU at p50, the encoders' sum 13.0: the main pass 3.3 (735 draws), HBAO 2.1 (its 16 layers 1.5), the depth reduction 1.1, the cascades' blurs 1.0, the atlas mips 1.0 (24 passes), the G-buffer 0.6, the local lights' maps and blurs 0.9, the cascade maps 0.5, SMAA 0.6, depth of field 0.6; no pass stands out, so the display's rate there needs about a third less GPU work and every CPU stage shorter. Rival Town's light shots (605 draws) hold the display's rate with the sim at 6.4 ms a tick against 7.0–7.5 in the crowd shots: most of the sim's cost there does not follow what is drawn.
-  The same crowd later that day (`runs/20261117-133513`, 16–36 s, the window 3600 × 2074) played at 40 and 30 pictures a second under pacing: depth of field left unset had become the exe's Medium, and its two blurs take every tap of the largest blur's width at every pixel, 61 texels a pixel and pass at that size (97 at quality 3, which the owner's launcher had kept), whatever is out of focus; the work grows with the cube of the view's width, about seven times a 1080p view's. In the shot at 25 s, 4 % of the view near-blurred and the rest in focus, that was 3.5 ms of the blurs (8.5 at quality 3) and `render.gpuOwn` 17.6 ms at p50 (22.6), over a 60 Hz step either way. Our blurs (`mcsm/dof_blur_h.frag`, `dof_blur_v.frag`, [s2](s2.md)) take only the taps that can add anything: the blurs 0.40 ms (0.76), depth of field 3.9 → 0.95 ms with its three reach passes (9.0 → 1.4), `render.gpuOwn` 14.3 ms at p50 and 16.0 at p90 (14.6 and 16.6), 5 % of the stretch's frames over 16.7 ms instead of 84 % (9 % instead of 99 %); live with pacing the stretch holds 60 at both settings (97–99 % of steps two display frames, 98–100 % with their picture). The back buffer is byte-identical; `dofNearV` differs by one half-float step in 2 of 1.8 million pixels (23 of 4.1 million at quality 3: the compiled loop's rounding). A view wholly behind the far plane (a close-up at 44.6 s, 99.8 % far-blurred) keeps every far tap: its blurs 3.0 → 2.5 ms, the vertical one no longer reading the empty near field. A pass that puts heavy work on a small target is slow beyond its work: the near map in one step of 16 × 16 texels a pixel, 1.8 million fetches into 113 × 64, took 0.7 ms (a few GPU tiles' worth of threads); two steps of 4 × 4 take 0.08.
-  The other effects, read for the same fault (2026-11-17, `mcsm_convert`'s `lib/effects/`): no other loop grows with the view. The AO's directions and steps, the glow's and motion blur's taps and the shadow blur's radius (4 at most) are fixed counts, and SMAA's weights and blend leave early off the edges. What is left of the crowd shot's 19.2 ms of encoders is work per pixel or per caster: the main pass 5.7, HBAO 3.9 (its 16 layers 2.5), the cascades 4.8 (their blur 1.9, their maps 1.4, the depth reduction 1.3, the fit 0.2), SMAA 0.9, depth of field 0.95, post colour 0.6, the atlas mips 0.5, glow 0.5, the G-buffer 0.4. One early exit was tried and not kept: an AO layer's pixel beyond the AO's distance writes ones whatever its taps give (16 % of the crowd shot, none of the close-up), and leaving before the taps took 0.14 ms off the layers there while the compiler's other rounding of the changed program moved 22 bytes of a layer by one and 68 of the back buffer by up to two.
-- Collections and the frame graph (2026-11-16, the same window, release, [design](../superpowers/specs/2026-11-16-gc-idle-design.md)): at ~0.59 MB a frame the window had 9 young collections of 40–140 ms each (128–192 MB of new space, 0–8 MB of survivors), every one a frame gap of that length; with less garbage they had become rarer and longer. About 80 % of such a pause was `FinalizablePersistentHandle::Finalize` → `flutter::gpu::RenderPass::~RenderPass` and `CommandBuffer::~CommandBuffer`: the frame's ~100 Flutter GPU passes die young and were destroyed one by one inside the pause (~15 ms a second of it, however often the VM collected; a smaller new generation only split it: 8 MB a semispace gave 63 pauses of ~7 ms). On an mcsm11 engine build (patch 0028 and the Dart patch 0002; captures byte-identical on it and on mcsm10): passes released at submit alone, 10 collections of 8.6 ms at the median (87 ms in all, from 435–760); with idle-point collections, none inside a frame but a load burst's: 16:64 gives 75 of ~1.5 ms, 8:32 147 of ~1.0, 32:96 34 of ~2.2 (a collection costs ~0.8 ms plus ~0.045 ms a MB in use: remembered objects and cards, then survivors). Frames over 20 ms did not fall with it (~100–150 of 2,259, noise between runs): they hold no collection now. The window's frame takes ~9 ms against 8.3 ms of refresh, so it alternates one and two intervals (the record is ~5.3 ms of the UI isolate, half of it Dart, 12 % Metal's pass begins); the 50 ms gaps are the dialog's preload jobs (`job.run`). The system allocator is 1.4 % of the player's busy samples there (4.2 % of the main thread's, 40 % of that Metal's own allocations in each render encoder's creation; Flutter GPU's native objects ~0.5 %).
-  A typed list read through `List<double>` (a view getter) and doubles passed through a function-typed callback box each value: the anchors' walk did both for a while, 0.14 MB a frame, found only by the site profile (`FrameExtractor._visitAnchors · _Double`); a profile after each batch that touches a per-agent walk. Per frame by call site (profile, `--once`, B48): the build 0.23, the UI 0.24, the sim 0.29. Earlier (2026-11-16, before the push): the build 0.37, the UI 0.28 (of which ~0.05 the profiler's own), the sim 0.35; the UI's floor is Flutter GPU's per-pass objects (~0.025) and the run trace's JSON line (~0.009). Per frame by call site (profile, `--once`, before the rows and reader batches): the build 0.47, the UI 0.43, the sim 0.36.
-  Poses cross as records (`PoseRecords`: one name list and one int list a frame, packed straight into the pose store; each replica keeps a packed pose per agent and moves it to the frame's block, its view made again and its version moved).
-  Next: the rest of the preload jobs' parse garbage (a chore's and a sidecar's object graph), the rest of the sim's snapshot as flat records (phase 5: the property delta, anchors, the snapshot object and the UI's forward of it; the send's copy of the snapshot is ~0.005 MB a frame), the chore engine's property mixes as typed slots (each mixed value a new boxed double or list; the beacon beams' and UI dots' sets change every frame), Lua vectors as one object (a userdata and its Float32List per vector pushed), the builder taking the sim's snapshot directly without the UI's forward copy (~0.017 MB a frame on each side), the runner's per-pass objects (Flutter GPU's `RenderPass` and its vertex-view list, the pulled buckets' views), the sim's vector math and Lua values (spread over many callers).
-  The engine side (mcsm10, [engine](engine.md)): `RenderPass::Draw`'s own work was ~25 % of the record (~2.5 ms in the title shot), a third of it Metal's encode; the rest was resending every S2 storage, texel, texture and sampler binding each draw (estimated ~1 ms; mcsm10 sends only changes) and `drawIndirect` as a non-leaf call (~0.5 ms; a leaf call in mcsm10). Not yet measured in play. A batched draw call adds little on top: S2's binds and draws are leaf calls already.
-- The Dart heap at the damaged town (Ep202's route, profile build, `heap_owners --fields`, `data/evidence/swap1/heap4`): 1.65 GB reached, of which the build isolate ~0.5 GB.
-  The builder reads a mesh's vertices only for a batch without a stored sphere or box (none in the S2 slices) and for skinning, and lets a decoded head go: the whole glbs it had kept from its spheres' reads were ~380 MB (2.0–2.2 GB reached before).
-  Still held: the audio event definitions, ~94 MB (each keeps its raw JSON beside the parsed buses; the snapshots, the prefetch and the native model read the JSON); the save bundles' property sets, ~100 MB (every bundle of the store, loaded at the boot: the game's save and load reads them); the manifest entries decoded so far, kept on each isolate (UI ~45 MB, sim ~32, build ~24: the sim names a value by the entry object that holds it, so an entry decoded again is another object); the rigs' material props (sim 62 MB, build 22); the event log, 26 MB.
-- S2's scene warm-up makes a scene's pipelines on the UI isolate; the pipeline-state compiles remain (a Metal binary archive, [engine](engine.md) "Open items").
-- S1's real-time tail on the renderer (2026-11-13, Ep101's route to 240 s, M2 Pro at 120 Hz): frame gap p50 8.35 ms, p95 about 13 ms, 80–100 gaps over 20 ms in 7,200 frames (the old look's p95 8.4, 29). The isolate group (sim, build, UI) allocates about 1.8 GB a second: with the 64 MB new generation about 16 scavenges a second of 5–6 ms each and a mark-sweep finalize of ~18 ms every ~0.9 s, about 10 % of wall time stopped, every isolate with it (`MCSM_DART_FLAGS=--verbose_gc`). A 16 or 32 MB new generation makes the pauses shorter (p50 2.7 / 4.0 ms) and more frequent without moving the tail (p95 13.5 / 12.9 ms), so the lever is allocation, not the GC's sizes; a heap of its own for the build isolate needs another isolate group, which Flutter's AOT runtime doesn't spawn (`Isolate.spawnUri`).
-  Headless at Ep101's 90–120 s (3600 × 2074): the sim with its snapshots ~1.1 MB a game frame; S1's build with the codec 11.2 MB a frame, of which a frame built again unchanged 7.6. Since: a skinned draw's joints are a JointInfo block bound through a frame role (`tt_skinned_body.glsl`), so an animating character's draws keep (250 of 293 kept against 92; encode 0.77 → 0.50 ms, decode 0.40 → 0.16); the posed joints are made once an agent a frame (`RuntimeFrameSource._joints`, as `_skin`), a still agent's joint bytes are last frame's; texture sidecars, text params, layouts and glyph vertices are read or made once while they hold. 7.7 MB a frame and 3.5 ms (from 5.0); an unchanged frame 3.2 MB: the agents' draws 2.3 (each agent's light solve, lighting pack, bounds and its draws' role maps every frame), particles 0.8, shadows 0.3. In real time (the same route to 240 s, `--verbose_gc`): frame gap p95 12.8 → 11.0 ms, gaps over 20 ms 89 → 52, scavenges 940 → 790, old-generation pauses 844 → 402 ms; the build isolate's p95 (11.3 ms) and the UI's untimed time (p95 7.3 ms) hold the rest of the tail.

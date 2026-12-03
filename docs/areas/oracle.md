@@ -9,8 +9,7 @@ Use it only when the question is what the shipped game does and our data and cod
 
 ## Code
 
-The oracle's tools are in the private repository, under `private/oracle` (owner, 2026-11-24), and run from the
-repository root. `dart test` in `private/oracle` checks the harness's Lua helper library in our model of the exe's Lua.
+The oracle's tools are in the private repository under `private/oracle` and run from the repository root. `dart test` in `private/oracle` checks the harness's Lua helper library in our model of the exe's Lua.
 
 - `private/oracle/harness.dart` — the client; `harness_compare.dart` compares an exe state with a player dump's `state.json`.
 - `private/oracle/harness/` — S1's Rust `d3d9.dll` proxy, its scripts (`scripts/*.txt`) and `README.md` (the full command reference).
@@ -32,13 +31,13 @@ repository root. `dart test` in `private/oracle` checks the harness's Lua helper
 ### S1 (the Wine oracle)
 
 - The no-ASLR copy of GameApp.exe runs under Wine 11 (WoW64) + DXVK on the RTX, each instance in its own prefix, Xvfb display and harness port; three instances run at once.
-- A session takes a free instance through the coordinator's Wine lock, which exports `MCSM_WINE_INSTANCE` and `MCSM_ORACLE=wine`; never run a bare `wine` or `winedbg`.
+- A session takes a free instance through the coordinator's Wine lock, which exports `MCSM_WINE_INSTANCE` and `MCSM_ORACLE=wine`; do not run a bare `wine` or `winedbg`.
 - `MCSM_ORACLE=wine dart private/oracle/harness.dart <command>`; `restart` takes about 2 s, `recover` restarts a hung game and saves every thread's backtrace.
 - `debug-start <project> "<button>"` does what the shipped debug menu does; `debug-buttons` lists a project's buttons; `wait "<lua expr>"` waits on a condition.
 - Frames: `pause`, `capture <dir> [every]`, `step <n> <dt>`, `fetch`; captured frames are frame-exact with `frames.jsonl` (frame, game time); `shot` after a `seek` is not frame-exact, so compare `capture` frames aligned on chore time.
 - State: `lua '<code>'` (main state between frames, `H` is the helper library), `thread '<code>'` (as DoString), `state [pattern]`, `dialog`, `choices`, `choose <i>`, `input <key> down|up|press`, `events <s> [file]`, `pad`.
 - Scripts run several commands on one connection: `harness.dart run private/oracle/harness/scripts/<file>.txt`.
-- Debugging: gdb through `winedbg --gdb` (`private/oracle/wine/gdb.sh <script.gdb>`; never kill an attached winedbg), apitrace frame dumps (`MCSM_WINE_APITRACE=1`, `d3d9_frame.py`).
+- Debugging: gdb through `winedbg --gdb` (`private/oracle/wine/gdb.sh <script.gdb>`; do not kill an attached winedbg), apitrace frame dumps (`MCSM_WINE_APITRACE=1`, `d3d9_frame.py`).
 - Agent state is bit-identical to the old Windows VM's, and Wine draws character shadows (WARP in the VMs draws none).
 
 ### S2
@@ -55,16 +54,15 @@ repository root. `dart test` in `private/oracle` checks the harness's Lua helper
 - `fmod on` logs the exe's FMOD starts and stops (`sound` events, a stop with its mode) and the volumes, parameters (named through getParameter or the parameter's description), timeline positions (ms), 3D attributes and listener it sets (`fmod` events with an `op`); each carries its calling thread, whether the main thread is inside a frame and the microseconds since that frame began.
 - `probe` hooks a main-thread function entry (between frames; no float arguments) and emits a `probe` event per call with the asked registers, so a main-thread request can be put beside the audio thread's FMOD call; `research/2026-11-03/s2c3/run_probes.sh` runs a script with a harness built from a worktree, swapped in for the run under the S2 lock and put back.
 - `events.log path=…` appends to its file, so a run that needs its own log takes a new path; `fetch` copies the directory back.
-- A `wait` returns after the frame that met it, and the following `pause` lands a frame later, so a click sent then is read two frames after the condition (`debug_run.dart` clicks so).
+- A `wait` returns after the frame that met it, and the following `pause` comes a frame later, so a click sent then is read two frames after the condition (`packages/mcsm_game/tool/debug_run.dart` clicks so).
 - Event comparisons run at the port's frame time, `dt 0.033333335` (1/30 s in float): controller time accumulates in float in Minecraft2.exe, and `dt 0.0333333` moves a boundary-close block by a frame.
-- The treasure room's branch runs (`research/2026-11-03/s2c4/treasure-branch.txt`) do their work in `every`, after each frame: they make `ResourceExists` answer false for the next location's scene, as the slice lacks it, click each choice's button the frame after its input opens (no `wait`/`pause` round trip, whose landing frame follows the wall clock) and emit their own events with `H.emit`; an emitted event's `t` and `frame` are the harness's, so a value of that name is overwritten.
+- The treasure room's branch runs (`research/2026-11-03/s2c4/treasure-branch.txt`) do their work in `every`, after each frame: they make `ResourceExists` answer false for the next location's scene, as the slice lacks it, click each choice's button the frame after its input opens (no `wait`/`pause` round trip, whose frame follows the wall clock) and emit their own events with `H.emit`; an emitted event's `t` and `frame` are the harness's, so a value of that name is overwritten.
 - A wrapper installed from `every` is missing from a new Lua state until the end of its first frame, so a call the reset's script makes then (a `SceneOpen` in the next scene's script) is seen from the old state (its `LoadScript`) or the new state's first `every` instead.
 - Main-thread gdb breakpoints only; worker-thread breakpoints break gdb's step-over.
 
 ### Getting comparable frames
 
 - Idle phases: `private/oracle/harness/idle_pins/` reads the exe's random idle times and speeds at a chore's start for a run to take ([testing](testing.md) "Idle phases").
-
 - Align on chore time, not frame numbers or total game time (loads take different frame counts).
 - An S2 capture of a frame RenderDelay holds repeats the last drawn picture (the render thread renders its last frame again): a camera cut inside a dialog exchange shows 5–6 frames after its key, CameraCutDetector.lua's `RenderDelay(4)` and the holds after it. The port's S2 captures show held frames the same way, and `debug_run.dart` writes them to `held.txt`. [ORACLE2 ep201 Beacon Town Alley]
 - An S2 debug start runs on the oracle's current save slot, the last new game's: its previous season (Start Now's exampleGameSave39) and its slot values (Jesse's armour, "Jesse Armor Choice") come from whichever run made it, so pin a slot value both runs read on both sides. [ORACLE2 ep201 Order Hall Treasure Room, Cave of Wonders Return]
@@ -89,7 +87,7 @@ repository root. `dart test` in `private/oracle` checks the harness's Lua helper
 ## How to check it
 
 - After a harness change: a treehouse debug start, a choice and an event stream, compared with the previous run's state and frames (two runs of one moment are identical apart from the launch's frame count, total time, heap pointers and the order of the scenes open at start).
-- Try a harness build from a folder of links to the install with the test DLL (`MCSM_WINE_GAME`, see `private/oracle/wine/README.md`), never by replacing the shared DLL while other instances may start.
+- Try a harness build from a folder of links to the install with the test DLL (`MCSM_WINE_GAME`, see `private/oracle/wine/README.md`), not by replacing the shared DLL while other instances may start.
 - `private/oracle/wine/parity/` holds the VM-to-Wine parity cases.
 
 ## Open items

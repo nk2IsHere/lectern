@@ -209,6 +209,7 @@ impellerc's own output for our translations, swapped in for the exe's shaders on
 
 - Every pass of a mesh computes position by the same fused operations, with `gl_Position` invariant, and depth tests between passes rely on it: position `fma(p.xyz, Instance[5], p.w * Instance[7]) + Instance[6]`, a row `fma(z, r.z, fma(y, r.y, x * r.x)) + r.w`, clip `fma(z, C2, fma(x, C0, y * C1)) + C3`. A different rounding shows as black blocks of failed depth tests.
 - A zero normal or tangent becomes the unit diagonal (0.57735).
+- A material whose shader writes the tangent varying from a vertex format without tangents (3259dcd43a6243d2, 1c25e0b380f870f1, Ep205) gets the object's z axis in the world there. [LOCAL Ep205 shaders]
 - Mesh's vertex stage lights: ambient at the normal into COLOR0, at the reflection into COLOR1, each by the light environment's baked scale.
 - Skinned vertices arrive in the world, position as TEXCOORD7 and normal and tangent as they are.
 - A material may move its vertices, by sine waves over vertex colour or a constant offset; those shaders take depth before the offset.

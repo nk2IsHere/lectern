@@ -2,7 +2,7 @@
 
 **Question.** What does Minecraft2.exe do where the owner's Ep205 run shows Petra's head snap upright (#16), Jesse slide across the dive's shot (#35), Petra's legs jump (#39) and Petra's lower face go black (#34)?
 
-**Answer.** See docs/areas/s2.md (the owner's Ep203 and Ep204 playtests, animation and placement) and docs/formats/s2/chores.md ("Style idles", "Mirrored movers").
+**Answer.** See git history of docs/areas/s2.md (the owner's Ep203 and Ep204 playtests) and docs/formats/s2/chores.md ("Style idles", "Mirrored movers").
 
 Outputs are game-derived and stay under `$MCSM_DATA/evidence/anim7`. A capture is kept as one archive, packed after its run with `python3.14 -I research/2026-12-02/evidence/evidence_zip.py pack <out dir>`.
 

@@ -126,7 +126,7 @@ void main(List<String> args) {
   }
   // Idles' random start times and speeds come from the exe's unseeded
   // global generator, whose state the whole session moves: the reference
-  // fixes them and so does the run (areas/s2.md "Episode 201").
+  // fixes them and so does the run (areas/s2.md "Playback").
   // The oracle's idle phases (private/oracle/harness/idle_pins.lua), set
   // into the run when their chore starts.
   if (_opt(args, 'pin-idles') case final file?) {
