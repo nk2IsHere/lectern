@@ -324,56 +324,93 @@ cold and beside an rsync to the same disk.
 ### Overlays packed into archives
 
 The same overlays read from folders and packed into archives ([design](../superpowers/specs/2026-12-02-overlay-archives-design.md),
-plan step A7; `$MCSM_DATA/evidence/archives7`). On the workstation the folder form is its live game folder and the
-packed form a copy of it with `ep201` and `s2` packed by `mcsm game pack` (1.17 and 9.59 GB). The run is the owner's
-Ep201 route of 2026-11-29 (`runs/20261129-193704`, a new game) replayed to 200 s by the prismarine4 player of main
-18c731fb under a headless GNOME Shell at 1920 × 1080 and 120 Hz, two runs each under the measure lock at load
-1.6–2.9. A cold run follows a drop of the pages of `ep201`, `s2` and `s1` (`cache.py drop`). The drop needs no
-privileges and leaves the folders' entries and inodes cached: the folder's cold holds are a lower bound. Holds in
-ms, from the run trace's `switch` events:
+plan step A7; `$MCSM_DATA/evidence/archives7` and `$MCSM_DATA/evidence/archwarm`). The route is the owner's Ep201
+route of 2026-11-29 (`runs/20261129-193704`, a new game) replayed to 200 s. The packed form is a copy of the game
+folder with `ep201` and `s2` packed by `mcsm game pack` (1.17 and 9.59 GB), on the Mac `ep205` too. Each run is
+under the measure lock. Holds in ms, from the run trace's `switch` events.
+
+The packed form first held the warm recap longer than the folder. Three causes added a wait to the packed reads.
+
+- `sliceSpelling`, which `slicedMeshStem` asks once for each new mesh stem, listed the whole folder of a packed
+  layer to find a name of another case: 13,254 entries of `s2`'s `meshes/` and 346 of `ep201`'s, with a lower-cased
+  string and a set entry each. The folder form reads each folder's names once. The sim's render step at 0.508 s,
+  whose frame source asks the stems of every agent of the recap, took 1,750–2,185 ms packed against 85 ms from the
+  folder. A CPU profile of the step headless puts 91 % of its samples under `sliceSpelling`. Every job that the sim
+  started meanwhile waited for the sim to take its result: 120 clip jobs showed 7.9 s against 1.9 s. The build
+  isolate's warm-up listing asks the same stems: 2.6–2.9 s against 1.0–1.1 s.
+- Each new isolate looked into the other packed episodes of the game folder (`playable`) by opening their archives
+  and closing them again, a read of the whole central directory each time. A new isolate's `SliceOverlays.of` took
+  73–79 ms packed against 3–6 ms. Each mesh bounds and mesh heads job paid it (p50 258 and 276 ms against 170 and
+  196 ms). Its first listing built a tree of all 140,859 names: 256–271 ms against 108–123 ms.
+- Reads of entries ran on the isolate that asked, where a file on disk is read on dart:io's threads. These were the
+  build isolate's mesh heads read ahead and one `Isolate.run` for each read of `OverlaySource` and of the assets'
+  read ahead.
+
+The archive's `find` was not a cause: a lookup through the stack took 3.6–3.7 µs packed against 8.3–9.5 µs from the
+folder. Now a packed layer gives a spelling by lookup and `Archive.holds` keeps each answer for the process. The
+archive gives a folder's entries from folders made once for the process. `bytesAsync`, `rangeAsync` and
+`readManyAsync` read on the archive library's threads. A zstd entry is read in one call and decoded with a context that each thread
+keeps. Headless on the Mac, a new isolate's `SliceOverlays.of` takes 3.4–5.9 ms packed and its first listing of
+`meshes/` 99–161 ms. 1,000 meshes read by eight lanes of `bytesAsync` take 38 ms packed against 100–104 ms from the
+folder.
+
+On the workstation (Ryzen 7 5800X, the RTX 4060 Ti under a headless GNOME Shell at 1920 × 1080 and 120 Hz, load
+2.0–3.3) the folder form is its live game folder on the spinning disk. A cold run follows a drop of the pages of
+`ep201`, `s2` and `s1` (`cache.py drop`). The drop needs no privileges and leaves the folders' entries and inodes
+cached: the folder's cold holds are a lower bound. Two runs each, A7's player (main 18c731fb) against the fixed one:
 
 | Run | Recap, 0 s | Treasure room, 75.2 s | 171.0 s | 176.7 s | Cut at 79.9 s | Read from the disk |
 |---|---|---|---|---|---|---|
-| Folder, cold | 16,712–16,714 | 4,117–4,150 | 10,880–11,109 | 6,396–6,643 | 300–583 | 1.90–1.99 GB in 20,859–21,094 reads |
-| Packed, cold | 9,833–9,866 | 2,117–2,467 | 7,740–8,024 | 4,914–5,114 | 83–116 | 1.01 GB in 12,333–16,367 reads |
-| Folder, warm | 2,866–2,987 | 841–983 | 7,516–7,520 | 4,865–5,048 | 84–137 | none |
-| Packed, warm | 6,700–6,733 | 967–1,133 | 7,400–7,849 | 4,750–5,111 | 100–2,433 | none |
+| Folder, cold, before | 16,712–16,714 | 4,117–4,150 | 10,880–11,109 | 6,396–6,643 | 300–583 | 1.90–1.99 GB in 20,859–21,094 reads |
+| Packed, cold, before | 9,833–9,866 | 2,117–2,467 | 7,740–8,024 | 4,914–5,114 | 83–116 | 1.01 GB in 12,333–16,367 reads |
+| Folder, warm, before | 2,866–2,987 | 841–983 | 7,516–7,520 | 4,865–5,048 | 84–137 | none |
+| Packed, warm, before | 6,700–6,733 | 967–1,133 | 7,400–7,849 | 4,750–5,111 | 100–2,433 | none |
+| Folder, cold, fixed | 16,376–16,708 | 4,033–4,224 | 10,373–10,597 | 6,460–7,100 | 414–486 | 1.90–1.91 GB in 20,871–20,953 reads |
+| Packed, cold, fixed | 5,600–5,713 | 2,333–2,633 | 7,795–7,894 | 4,733–4,747 | 99–116 | 1.01–1.02 GB in 11,945–11,958 reads |
+| Folder, warm, fixed | 2,932–3,050 | 967–983 | 7,314–7,499 | 4,777–4,839 | 71–97 | none |
+| Packed, warm, fixed | 2,666–2,786 | 837–903 | 7,332–7,716 | 4,790–4,910 | 82 | none |
 
-- Cold, the packed form holds the recap 6.9 s less and the treasure room about half as long. It reads half the bytes
-  in fewer reads. The replay to 200 s takes 352 s of wall time against 378 s.
-- Warm, the packed form holds the recap 3.8 s longer. One run of two held the cut at 79.9 s for 2.4 s. In the
-  recap's hold the hidden agents' 377 skinned meshes (4.2 MB) take 2.2 s against 0.26 s, the warm-up's listing 3.1 s
-  against 1.0 s and the sim's ticks 2.4 s against 0.4 s.
-- The reads themselves are not the cost. Headless on the Mac, the recap's 1,028 scheduled files (366 MB) read
-  through the lookup in 160–190 ms packed against about 100 ms from the folder. Beacon Town's 2,366 mesh heads read
-  in 131 ms against 223 ms. A new isolate's first lookup in the packed stack takes 66–72 ms (the folder's 3 ms) and its
-  first listing of `meshes/` 227–238 ms (106–116 ms).
-- A perf profile of the first 12 s warm (13,860 samples packed, 19,007 from the folder) puts 4.4 % of the packed
-  run's samples under the archive's `find`, which lower-cases the asked name and the found entry's name into new
-  strings on each call. zstd's decoding has 1.3 %. The packed player makes 2.8 times the read calls (945,000–953,000
-  against 337,000–353,000). The packed run spends less CPU in that window than the folder's: the held time is a
-  wait. Its cause is not traced.
+Warm, the packed form now holds the recap 0.26–0.27 s less than the folder in each round and the other switches within the
+folder's spread. Cold, it holds the recap 10.7–11.1 s less. The packed player still makes 2.6 times the read calls
+(905,000–909,000 against 349,000–353,000) for a quarter of the bytes.
 
-On the Mac (M2 Pro, 16 GB with 13–17 GB of swap in use, load 7–16) the same route to 200 s at the display's 120 Hz
-ran three times each, the live game folder against APFS clones of `s2`, `ep201` and `ep205` packed. macOS has no
-drop of the page cache without privileges (`purge` needs root). Every run is warm in name only: in swap the Mac
-evicts file pages. The folder form's replay of Ep205 below read 13.9 GB from the disk.
+On the Mac (M2 Pro, 16 GB with 15–20 GB of swap in use, load 6–29) the same route ran three times each, the live game
+folder against APFS clones of `s2`, `ep201` and `ep205` packed, the fixed player interleaved folder and packed.
+macOS has no drop of the page cache without privileges (`purge` needs root). Every run is warm in name only: in swap
+the Mac evicts file pages.
 
 | Run | Recap, 0 s | Treasure room, 75.2 s | 171.0 s | 176.7 s | Cut at 79.9 s | Footprint median · peak, GB |
 |---|---|---|---|---|---|---|
-| Folder | 2,855–3,544 | 997–1,430 | 4,392–5,567 | 2,762–3,512 | 50–158 | 3.9–4.3 · 5.1–5.5 |
-| Packed | 5,506–6,444 | 884–1,081 | 4,295–6,045 | 2,913–3,006 | 2,435–4,451 | 4.2–4.6 · 5.1–5.4 |
+| Folder, before | 2,855–3,544 | 997–1,430 | 4,392–5,567 | 2,762–3,512 | 50–158 | 3.9–4.3 · 5.1–5.5 |
+| Packed, before | 5,506–6,444 | 884–1,081 | 4,295–6,045 | 2,913–3,006 | 2,435–4,451 | 4.2–4.6 · 5.1–5.4 |
+| Folder, fixed | 2,889–4,136 | 825–1,122 | 4,308–5,680 | 2,686–3,352 | 45–68 | 4.4–4.7 · 5.4–6.5 |
+| Packed, fixed | 2,018–2,574 | 712–726 | 4,299–5,453 | 2,780–3,554 | 41–57 | 4.4–4.7 · 5.4–6.3 |
 
-Over the owner's Ep205 route (run 20261122-122038 replayed whole, one run each under a memory cap of 12 GB, the
-folder's at load 5 and the packed one's from load 25) the footprint's median was 4.82 GB from the folder against
-4.90 GB packed, its peak at the end menus 10.42 against 7.49 GB. The player read 13.9 GB from the disk against 5.7 GB.
-The ten scene switches held 27.9 s in all from the folder (at the median 1.4 s, the main menu's key art 14.9 s)
-against 72.0 s packed (3.4 s, the key art 30.6 s). The first opens took longest packed: the boot's Beacon Town 3.9
-against 11.5 s, the Control Center 1.4 against 5.8 s, Beacon Town at 3,144 s 1.4 against 11.9 s. The 685–690 cuts
-held 60.1 s against 52.4 s, at the median 67 and 60 ms.
+The recap's warm-up listing took 0.79–1.02 s packed against 0.96–1.79 s from the folder. The run with the longest
+packed recap (2.57 s) left the hidden agents' read ahead out for memory pressure, as the free memory decides.
 
-Packing with `--check` took 26 s for `ep201`, 31 s for `ep205` and 158 s for `s2` on the Mac's SSD. It took 88 s for
-`ep201` and 831 s for `s2` on the workstation's spinning disk, at a resident set of 1.4–1.6 GB.
+The owner's Ep205 route (run 20261122-122038) replayed whole on the Mac, folder and packed alternately, under a
+memory cap of 12 GB at a load of 3–63 with 15–21 GB of swap in use. The packed form is a copy of the live game
+folder of 2026-12-02 with `s2`, `ep201` and `ep205` packed. Before the fixes one run each ran (main 18c731fb), with
+the fixes two each (main 765c427c3). Holds in seconds, from the run trace's `switch` events:
+
+| Run | Beacon Town, boot | Control Center, 1,700 s | Beacon Town, 3,144 s | Key art, 3,820 s | Ten switches in all | 689–690 cuts in all · median | Footprint median · peak, GB | Read from the disk |
+|---|---|---|---|---|---|---|---|---|
+| Folder, before | 3.9 | 1.4 | 1.4 | 14.9 | 27.9 | 60.1 · 0.067 | 4.82 · 10.42 | 13.9 GB |
+| Packed, before | 11.5 | 5.8 | 11.9 | 30.6 | 72.0 | 52.4 · 0.060 | 4.90 · 7.49 | 5.7 GB |
+| Folder, fixed | 4.0–4.1 | 0.6–1.0 | 1.0–1.2 | 12.7–13.0 | 21.9–23.3 | 43.5–50.6 · 0.052–0.060 | 4.76 · 7.26–7.32 | 5.8–6.6 GB |
+| Packed, fixed | 3.0–3.2 | 0.6–0.8 | 1.1–1.2 | 12.8–13.3 | 20.6–24.6 | 43.1–55.4 · 0.052–0.065 | 4.90–4.96 · 7.70–7.84 | 3.1–7.4 GB |
+
+With the fixes the packed form holds the boot's first scene 0.8–1.2 s less. It holds each of the other nine
+switches at most 0.3 s longer than the folder's longest, apart from one. The packed form's first run ran at a load
+of 15–63 from game second 540 to about 1,400. Its tower at 601.6 s held 2.1 s against 0.5–0.7 s in the other
+three runs. That run also holds the longest packed sum (24.6 s) and cut (1.0 s). The packed footprint is 0.14–0.20 GB higher at the median and 0.4–0.5 GB at the peak. The bytes read from the
+disk follow the evictions of the Mac in swap more than the form. The player makes 19.6–19.7 million BSD system calls
+packed against 19.9–20.0 million from the folder (`proc_pidinfo`). macOS gives no count of read calls alone without
+root.
+
+Packing with `--check` took 21–26 s for `ep201`, 25–31 s for `ep205` and 134–168 s for `s2` on the Mac's SSD. It took
+44–88 s for `ep201` and 831–1,247 s for `s2` on the workstation's spinning disk, at a resident set of 1.4–1.6 GB.
 
 ### Where it stands (late October measurements, loaded machine)
 
@@ -474,8 +511,8 @@ Packing with `--check` took 26 s for `ep201`, 31 s for `ep205` and 158 s for `s2
 ## Open items
 
 - Linux on the owner's TV ("Linux on a real display") is not checked with the patched engine: its 120 Hz with variable refresh, the pictures that reach the screen (count the subsurface's commits), HDR on and off, MAILBOX against FIFO for judder, the menu and Ep201 against the headless numbers at scale 1.25. Nor checked: X11 (the GL path's opaque texture), the arm64 and debug builds (built only), pointer positions at a fractional scale by hand, a window moved between monitors of different scales, the pacer at 120 Hz (its slowest rate is every fourth display frame, 30 a second) and the Linux GPU's time per pass at 4K (Ep201's GPU p50 is 67 % at 54 pictures a second with the patches).
-- The workstation's game folders are on its spinning disk: a cold Ep201 start holds its first switch 17 s against 3 s warm and 9.8 s packed ("Overlays packed into archives"). Not decided: an SSD for the game folder there (the SSDs are the owner's).
-- Packed overlays hold the warm recap of Ep201 3.8 s longer on the workstation and about 2.7 s longer on the Mac (medians of three runs). They stalled the cut at 79.9 s for 2.4–4.5 s in four runs of five ("Overlays packed into archives"). Not traced: the wait behind it. Candidates from the profile and the headless reads: the archive's `find` with its two new strings a call, the 2.8 times as many read calls, a new isolate's mount of a 140,859-entry layer (66–72 ms) and its first listing, which looks every listed entry up again through `find`.
+- The workstation's game folders are on its spinning disk: a cold Ep201 start holds its first switch 16–17 s against 3 s warm and 5.6–5.7 s packed ("Overlays packed into archives"). Not decided: an SSD for the game folder there (the SSDs are the owner's).
+- Packed overlays: the packed player makes 2.6 times the read calls of the folder's on the workstation, which costs no time warm. Not traced: which reader makes them. Not checked: a cold start on the Mac, Windows, the routes of episodes other than Ep201 and Ep205, S1 and the first `Archive.holds` of a game folder with every episode packed, which reads each other episode's central directory once a process (about 0.1 s each on the Mac).
 - The preload schedule and the predictions it drives ([spec](../superpowers/specs/2026-12-01-streaming-design.md) steps 1 and 2) are not checked yet: Ep203 and Ep204; captures (a capture makes no scheduler and predicts nothing, so its path is main's); S1's predictions, which get the second slot as S2's do, and S1's holds on the RTX; the Mac with memory to spare (the 16 GB Mac in swap reads short, now and then room for a second, and keeps one slot as main does); the end of an episode whose pause menu was not shown (only the pause menu's script names the key art ahead, and at the end the episode's last scene names it about 4 s before its switch, so that key art is still made ready in its hold); a scene that `ScenePreload` asks for before the game added it, predicted from the horizon (no log line shows it in the replays); the run trace's bytes held ahead by kind.
 - The main menu's live backdrop (S2's `adv_keyArt201` in a hidden session under the menu, `MenuBackdrop`) takes 15–17 s from its open to its first picture, measured on 2026-11-30 (`MCSM_MENU_BACKDROP=on`, `--menu --menu-press=wait,…`; an unattended menu without presses opens the brightness calibration and never mounts the backdrop). On the Mac in swap (load 9.6, 0.06 GB free, 4.1 GB in the compressor) it took 15.6 s, and on the workstation's RTX 4060 Ti over Vulkan with 43 GB available it took 17.0 s, so memory pressure is not the cause. The first run there, with a cold Vulkan pipeline cache and cold file cache, took 30.2 s (warm-up 11.4 s, first record 1.7 s). The parts, Mac and then workstation:
   1. The session opens in 1.9 and 2.1 s.
