@@ -26,6 +26,7 @@ extension _SliceManifest on SliceRun {
       'scene': main,
       'converter': '3g-r2',
       'format': gameFormat,
+      'arguments': arguments,
       'profile': profile?.toJson(),
       'warnings': warnings,
       'agents': [

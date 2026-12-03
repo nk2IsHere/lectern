@@ -3,15 +3,27 @@
 
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
+
 import 'game_balance.dart';
+import 'game_metadata.dart';
 import 'game_migrate.dart';
+import 'game_migrations.dart';
 import 'game_remake.dart';
 import 'game_update.dart';
 
 /// The slice of the overlay [name] of the game folder with its season and
-/// the arguments of `mcsm slice`. A female overlay (`<episode>_female`) is its
-/// episode's with `--jesse=female`. Null for an overlay [slices] lacks.
-GameSlice? sliceOfOverlay(String name, List<GameSlice> slices) {
+/// the arguments of `mcsm slice`: those its `metadata.yml` [meta] records
+/// under `slice:`, else those of [slices]. A female overlay
+/// (`<episode>_female`) without them is its episode's with `--jesse=female`.
+/// Null for an overlay of neither.
+GameSlice? sliceOfOverlay(String name, List<GameSlice> slices, {Map? meta}) {
+  final season = SliceOverlays.dependenciesOf(
+    meta,
+  ).where((d) => d == 's1' || d == 's2').firstOrNull;
+  if ((season, sliceArgumentsOf(meta)) case (final s?, final args?)) {
+    return (season: s, name: name, args: args);
+  }
   for (final s in slices) {
     if (s.name == name) return s;
   }
@@ -52,7 +64,11 @@ final class ToolWork implements MigrationWork {
   final String? commit;
 
   GameSlice? _slice(String name) {
-    final s = sliceOfOverlay(name, slices);
+    final s = sliceOfOverlay(
+      name,
+      slices,
+      meta: overlayMetadata('$game/$name'),
+    );
     if (s == null) out.writeln('$name: no slice arguments known for it');
     return s;
   }
@@ -81,8 +97,11 @@ final class ToolWork implements MigrationWork {
     for (final d in [copy, made]) {
       if (Directory(d).existsSync()) Directory(d).deleteSync(recursive: true);
     }
-    progress('$name copying');
-    copyEpisode(episode, copy);
+    // Only the folders that the parts write are copied and put in place. A
+    // packed episode is not unpacked.
+    final folders = [for (final p in parts) ...?refreshFolders[p]];
+    progress('$name copying ${folders.join(', ')}');
+    copyEpisode(episode, copy, only: folders);
     for (final part in parts) {
       progress('$name slicing $part');
       if (await runSlicer([
@@ -97,14 +116,12 @@ final class ToolWork implements MigrationWork {
         return false;
       }
     }
-    // The parts' files go over the copy. The top-level records, such as the
-    // manifest, stay the episode's.
     final slices = Directory('$made/slices');
     if (slices.existsSync()) {
       for (final root in slices.listSync().whereType<Directory>()) {
         for (final f in root.listSync(recursive: true).whereType<File>()) {
           final rel = f.path.substring(root.path.length + 1);
-          if (!rel.contains('/')) continue;
+          if (!underAny(rel, folders)) continue;
           final to = File('$copy/$rel');
           if (to.existsSync()) to.deleteSync();
           to.parent.createSync(recursive: true);
@@ -118,7 +135,7 @@ final class ToolWork implements MigrationWork {
       step:
           'refreshed ${parts.join(', ')} (mcsm slice --only'
           '${commit == null ? '' : ' at $commit'})',
-    ));
+    ), only: folders);
     for (final d in [copy, made]) {
       if (Directory(d).existsSync()) Directory(d).deleteSync(recursive: true);
     }

@@ -111,8 +111,19 @@ class SliceRun {
     this.onlyShaders = false,
     this.onlyPreload = false,
     this.intoArchive = false,
-  });
+  }) : arguments = [
+         ?scene,
+         if (episodeSet != null) '--episode=$episodeSet',
+         if (addedScenes.isNotEmpty) '--add-scenes=${addedScenes.join(',')}',
+         if (language != 'english') '--language=$language',
+         if (unluacJar != null) '--views',
+         if (jesse != JesseVoice.male) '--jesse=${jesse.name}',
+       ];
   final String installDir;
+
+  /// The arguments of `mcsm slice` after the install that make this slice
+  /// whole, as the slice's manifest records them.
+  final List<String> arguments;
   final String? scene;
   final String outRoot;
   final String language;

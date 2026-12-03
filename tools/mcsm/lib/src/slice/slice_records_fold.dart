@@ -62,7 +62,8 @@ void foldSliceRecords(String dir) {
 /// `audio/event_symbols.json`), the clips' `via` chains and the unresolved
 /// names the player doesn't use go to the report; the assets and the files
 /// go to the episode's assets.json ([assetEntries]); the slice's name, the
-/// format tags (the episode's `metadata.yml` records `format`) and the
+/// format tags and the slicer's arguments (the episode's `metadata.yml`
+/// records `format` and `slice`) and the
 /// profile's enabled sets (the resource sets hold them) go, as do the keys
 /// of [cooked] (the cook makes them). A manifest in this
 /// form comes back as it is, with an empty report.
@@ -75,7 +76,7 @@ void foldSliceRecords(String dir) {
   for (final MapEntry(:key, :value) in manifest.entries) {
     if (cooked.contains(key)) continue;
     switch (key) {
-      case 'slice' || 'converter' || 'format':
+      case 'slice' || 'converter' || 'format' || 'arguments':
         continue;
       case 'warnings' || 'audit' || 'references':
         report[key] = value;

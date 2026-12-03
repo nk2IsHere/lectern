@@ -282,11 +282,20 @@ class _Remake extends Command<int> {
   }
 }
 
-/// `copy <episode> <dir>`: an episode's whole view put into a new folder,
-/// a slice of its own for a refresh tool to write into (APFS clones on
-/// macOS: no space until a file changes; copies elsewhere).
+/// `copy <episode> <dir> [--only=<folder>,…]`: an episode's whole view put
+/// into a new folder, a slice of its own for a refresh tool to write into
+/// (APFS clones on macOS: no space until a file changes; copies elsewhere).
+/// `--only` copies those folders of the view alone, for a `take` with the
+/// same `--only`.
 class _Copy extends Command<int> {
-  _Copy(this.out);
+  _Copy(this.out) {
+    argParser
+      ..addMultiOption(
+        'only',
+        help: 'Copy only these folders, such as textures or json/prop.',
+      )
+      ..addOption('out', help: 'The game folder (default: converted/game).');
+  }
   final StringSink out;
   @override
   final name = 'copy';
@@ -299,27 +308,34 @@ class _Copy extends Command<int> {
       [final a, final b] => [a, b],
       _ => throw UsageException('copy <episode> <dir>', usage),
     };
-    final episode = '${gameDir()}/$name';
+    final episode = '${(argResults!['out'] as String?) ?? gameDir()}/$name';
     if (overlayMetadata(episode) == null) {
       out.writeln('$episode: no episode there');
       return 1;
     }
-    copyEpisode(episode, dir);
+    copyEpisode(episode, dir, only: _folders(argResults!['only']));
     out.writeln('$name: copied to $dir');
     return 0;
   }
 }
 
-/// `take <dir> --episode=… --step=… [--at=<commit>]`: a slice made or
-/// refreshed outside the folder put in the episode's place over what it
-/// sits on, as a remake is; `--step` says what was done and `--at` names
-/// the commit of the code that did it, added to the episode's `provenance:`.
+/// `take <dir> --episode=… --step=… [--at=<commit>] [--only=<folder>,…]`: a
+/// slice made or refreshed outside the folder put in the episode's place
+/// over what it sits on, as a remake is; `--step` says what was done and
+/// `--at` names the commit of the code that did it, added to the episode's
+/// `provenance:`. With `--only`, the folder holds those folders of the
+/// episode alone (`copy --only`), which replace the episode's there.
 class _Take extends Command<int> {
   _Take(this.out) {
     argParser
       ..addOption('episode', mandatory: true)
       ..addOption('step', mandatory: true, help: 'What was done to it.')
       ..addOption('at', help: 'The commit of the code that did it.')
+      ..addMultiOption(
+        'only',
+        help: 'The folder holds only these folders of the episode.',
+      )
+      ..addOption('out', help: 'The game folder (default: converted/game).')
       ..addOption(
         'into',
         allowed: ['archive', 'folder'],
@@ -342,7 +358,7 @@ class _Take extends Command<int> {
       _ => throw UsageException('take <dir> --episode=…', usage),
     };
     final name = argResults!['episode'] as String;
-    final episode = '${gameDir()}/$name';
+    final episode = '${(argResults!['out'] as String?) ?? gameDir()}/$name';
     final meta = overlayMetadata(episode);
     if (meta == null) {
       out.writeln('$episode: no episode there');
@@ -362,6 +378,7 @@ class _Take extends Command<int> {
         null => null,
         final v => v == 'archive',
       },
+      only: _folders(argResults!['only']),
     );
     out.writeln('$name: taken from $dir');
     return 0;
@@ -436,3 +453,9 @@ class _Balance extends Command<int> {
     return 0;
   }
 }
+
+/// The folders of an `--only` option, without a trailing slash.
+List<String> _folders(Object? only) => [
+  for (final f in only as List<String>)
+    f.endsWith('/') ? f.substring(0, f.length - 1) : f,
+];

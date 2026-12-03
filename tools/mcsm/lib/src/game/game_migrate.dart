@@ -97,11 +97,13 @@ List<(MigrationTarget, MigrationPlan)> migrationPlans(
 ];
 
 /// Writes the `metadata.yml` of the overlay [dir] again with its [format],
-/// the journal's [migrating] and [step] added to its provenance. Its other
-/// keys and its first comment stay.
+/// its [compatible] (by default the one it has), the journal's [migrating]
+/// and [step] added to its provenance. Its other keys and its first comment
+/// stay.
 void writeMigrationState(
   String dir, {
   required int format,
+  int? compatible,
   int? migrating,
   MadeStep? step,
 }) {
@@ -116,7 +118,9 @@ void writeMigrationState(
       dependencies: SliceOverlays.dependenciesOf(meta),
       provenance: [...provenanceOf(meta), ?step],
       hold: meta['hold'] as String?,
+      slice: sliceArgumentsOf(meta),
       format: format,
+      compatible: compatible ?? compatibleOf(meta),
       migrating: migrating,
     ),
   );
@@ -178,7 +182,12 @@ Future<MigrationRun> runMigrations(
           if (!e.isSeason && e.season == t.season)
             overlayFormat(overlayMetadata(e.dir)),
       ].fold(current, (a, b) => a < b ? a : b);
-      writeMigrationState(t.dir, format: lowest, step: stepOf(plan));
+      writeMigrationState(
+        t.dir,
+        format: lowest,
+        compatible: compatibleWith(lowest, registry: registry),
+        step: stepOf(plan),
+      );
       out.writeln('${t.name}: format ${plan.from} to $lowest');
       done++;
       continue;
@@ -209,7 +218,12 @@ Future<MigrationRun> runMigrations(
       continue;
     }
     if (plan.remake || plan.parts.isNotEmpty) moved.add(t.season);
-    writeMigrationState(t.dir, format: current, step: stepOf(plan));
+    writeMigrationState(
+      t.dir,
+      format: current,
+      compatible: compatibleWith(current, registry: registry),
+      step: stepOf(plan),
+    );
     out.writeln(
       '${t.name}: format ${plan.from} to $current (${planText(plan)})',
     );

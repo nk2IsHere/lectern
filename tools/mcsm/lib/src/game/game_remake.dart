@@ -7,6 +7,7 @@ import 'file_link.dart';
 import 'game_files.dart';
 import 'game_folder.dart' show unitOf;
 import 'game_metadata.dart';
+import 'game_migrations.dart' show compatibleWith;
 import 'game_pack.dart' show episodeOrder;
 
 /// The code that makes an episode: a change under any of these since the
@@ -133,24 +134,48 @@ Map<String, GameFile> ownFiles(String dir) => {
 /// old one. Nothing beneath is written. [intoArchive] packs the new
 /// overlay, in the order of first need with the entries of a packed slice
 /// copied raw, or writes a folder; by default it keeps the episode's form.
+/// With [only], [made] holds those folders of the episode alone (a copy of
+/// part of it, [copyEpisode]): they replace the episode's own files there
+/// and its other files stay as they are, a packed episode's entries copied
+/// raw.
 Future<void> mergeEpisode(
   String episode,
   String made,
   MadeStep step, {
   bool? intoArchive,
+  List<String> only = const [],
 }) async {
   final meta = overlayMetadata(episode)!;
   final packed = intoArchive ?? PackedLayer.packedAt(episode);
   final beneath = SliceOverlays.of(episode).beneath;
-  final files = ownFiles(made)
+  final copied = ownFiles(made)
     ..removeWhere((p, _) => p == assetsFile || foldedFile(p));
+  if (only.isNotEmpty) {
+    final outside = [
+      for (final p in copied.keys)
+        if (!underAny(p, only)) p,
+    ];
+    if (outside.isNotEmpty) {
+      throw ArgumentError(
+        '$made holds ${outside.first} outside ${only.join(', ')}',
+      );
+    }
+  }
+  final files = {
+    if (only.isNotEmpty)
+      for (final MapEntry(key: p, value: f) in ownFiles(episode).entries)
+        if (!underAny(p, only)) p: f,
+    ...copied,
+  }..removeWhere((p, _) => p == assetsFile || foldedFile(p));
   final paths = files.keys.toList()..sort();
   // Each path's file beneath, the nearest that has one.
   GameFile? below(String p) =>
       beneath.map((b) => overlayGameFile(b, p)).nonNulls.firstOrNull;
+  // A part's copy compares only its own files: the episode's other files
+  // stay its own.
   final same = await samePaths([
     for (final p in paths)
-      if (unitOf(p) != '<own>')
+      if (unitOf(p) != '<own>' && copied.containsKey(p))
         if (below(p) case final b?) (p, files[p]!, b),
   ]);
   // A unit is left to what lies beneath only whole: a file and its
@@ -168,8 +193,9 @@ Future<void> mergeEpisode(
   for (final d in [next, old]) {
     if (Directory(d).existsSync()) Directory(d).deleteSync(recursive: true);
   }
+  final from = only.isEmpty ? made : episode;
   final manifest = files.containsKey('manifest.json')
-      ? episodeManifest(made, paths)
+      ? episodeManifest(from, paths)
       : null;
   // Written again for what lies beneath, the manifest and the asset list
   // list the same view as the slice's manifest, so they keep its time: the
@@ -186,7 +212,7 @@ Future<void> mergeEpisode(
       for (final p in inNeedOrder([
         ...kept,
         if (manifest != null) assetsFile,
-      ], episodeOrder(made)))
+      ], episodeOrder(from)))
         if (p == 'manifest.json' && manifest != null)
           (p, EntryBytes(utf8.encode(manifest.text), seconds))
         else if (p == assetsFile)
@@ -219,9 +245,14 @@ Future<void> mergeEpisode(
       dependencies: SliceOverlays.dependenciesOf(meta),
       provenance: [...provenanceOf(meta), step],
       hold: meta['hold'] as String?,
+      slice: manifest?.arguments ?? sliceArgumentsOf(meta),
       // A new slice records the format that made it. A refreshed copy of
       // the episode records none and keeps the episode's.
       format: manifest?.format ?? overlayFormat(meta),
+      compatible: switch (manifest?.format) {
+        final f? => compatibleWith(f),
+        null => compatibleOf(meta),
+      },
       migrating: migratingTo(meta),
     ),
   );
@@ -250,8 +281,9 @@ void placeGameFile(GameFile f, String to, {bool writable = false}) {
 /// slice of its own that a refresh tool writes into before [mergeEpisode]
 /// takes it back. Its files are APFS clones on macOS, copies elsewhere and
 /// written out from a packed overlay's archive: a hard link written in
-/// place would change the season's file.
-void copyEpisode(String episode, String dir) {
+/// place would change the season's file. With [only], the view's files in
+/// those folders alone, for a [mergeEpisode] with the same [only].
+void copyEpisode(String episode, String dir, {List<String> only = const []}) {
   if (Directory(dir).existsSync()) {
     throw FileSystemException('exists', dir);
   }
@@ -264,6 +296,7 @@ void copyEpisode(String episode, String dir) {
   try {
     final dirs = <String>{};
     for (final p in slicePaths(episode)) {
+      if (only.isNotEmpty && !underAny(p, only)) continue;
       final to = '$dir/$p';
       final at = to.substring(0, to.lastIndexOf('/'));
       if (dirs.add(at)) Directory(at).createSync(recursive: true);
@@ -275,6 +308,12 @@ void copyEpisode(String episode, String dir) {
   }
   // The episode's empty folders, as its slice had them.
   for (final p in listFiles(episode)) {
-    if (p.endsWith('/')) Directory('$dir/$p').createSync(recursive: true);
+    if (!p.endsWith('/') || (only.isNotEmpty && !underAny(p, only))) continue;
+    Directory('$dir/$p').createSync(recursive: true);
   }
+  Directory(dir).createSync(recursive: true);
 }
+
+/// [path] is one of the [folders] or in one of them.
+bool underAny(String path, List<String> folders) =>
+    folders.any((f) => path == f || path == '$f/' || path.startsWith('$f/'));

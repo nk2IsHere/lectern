@@ -10,10 +10,11 @@ import 'package:mcsm_tool/src/slice/slice_records_fold.dart';
 import 'package:prismarine_frame/prismarine_frame.dart' show cookVersion;
 import 'package:test/test.dart';
 
-/// A registry of three formats with a mark, a recook of the agents and a
-/// refresh of the textures with a cook of the programs.
+/// A registry of three formats with a mark, a recook of the agents that
+/// breaks the players before it and a refresh of the textures with a cook
+/// of the programs that does not.
 const _registry = [
-  Migration(from: 0, to: 1, kind: MigrationKind.mark, why: 'a'),
+  Migration(from: 0, to: 1, kind: MigrationKind.mark, breaks: false, why: 'a'),
   Migration(
     from: 1,
     to: 2,
@@ -27,6 +28,7 @@ const _registry = [
     kind: MigrationKind.refresh,
     parts: ['textures'],
     cook: ['programs'],
+    breaks: false,
     why: 'c',
   ),
 ];
@@ -68,6 +70,25 @@ void main() {
     expect(registryProblems(registry: _registry, current: 3), isEmpty);
   });
 
+  test('a mark breaks no player, and compatible is the last break', () {
+    expect(
+      registryProblems(
+        registry: const [
+          Migration(from: 0, to: 1, kind: MigrationKind.mark, why: ''),
+        ],
+        current: 1,
+      ),
+      ['0 to 1: a mark cannot break the players before it'],
+    );
+    expect(
+      [
+        for (final f in [0, 1, 2, 3]) compatibleWith(f, registry: _registry),
+      ],
+      [0, 0, 2, 2],
+    );
+    expect(compatibleWith(gameFormat), lessThanOrEqualTo(gameFormat));
+  });
+
   test("the registry's cook version is prismarine's", () {
     expect(
       cookVersion,
@@ -82,7 +103,13 @@ void main() {
     expect(
       registryProblems(
         registry: const [
-          Migration(from: 0, to: 1, kind: MigrationKind.mark, why: ''),
+          Migration(
+            from: 0,
+            to: 1,
+            kind: MigrationKind.mark,
+            breaks: false,
+            why: '',
+          ),
           Migration(from: 2, to: 3, kind: MigrationKind.recook, why: ''),
           Migration(
             from: 3,
@@ -251,6 +278,10 @@ void main() {
       ]);
       for (final name in ['ep1', 'ep2', 's1']) {
         expect(overlayFormat(meta(name)), 3, reason: name);
+        // A player of format 2 still reads them.
+        expect(compatibleFormat(meta(name)), 2, reason: name);
+        expect(overlayFit(meta(name), reads: 2), OverlayFit.readable);
+        expect(overlayFit(meta(name), reads: 1), OverlayFit.newer);
         expect(migratingTo(meta(name)), isNull, reason: name);
         expect(provenanceOf(meta(name)).last.step, contains('to 3'));
       }

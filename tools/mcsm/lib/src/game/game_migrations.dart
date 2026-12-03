@@ -25,12 +25,20 @@ enum MigrationKind {
 /// then the schedule, which reads the scenes' cooks.
 const cookSteps = ['agents', 'symbols', 'branches', 'programs', 'schedule'];
 
-/// The parts a refresh can name, each an `--only` of `mcsm slice`.
-const refreshParts = ['textures', 'shaders', 'preload'];
+/// The parts a refresh can name, each an `--only` of `mcsm slice`, with the
+/// folders of the episode that the part writes. A refresh puts these
+/// folders in place and leaves the rest of the episode as it is.
+const refreshFolders = {
+  'textures': ['textures'],
+  'shaders': ['shaders'],
+  'preload': ['json/preloadpackagerts', 'json/preloadpackagertd'],
+};
 
 /// One step of the game folder's format from [from] to [to], with its
 /// [kind], the [cook] steps and the [parts] it names, the [seasons] whose
 /// overlays it touches and a sentence that says what changed ([why]).
+/// [breaks] is false when a player of the format [from] still reads the
+/// overlays it makes, as after a mark or a record that players ignore.
 final class Migration {
   const Migration({
     required this.from,
@@ -40,6 +48,7 @@ final class Migration {
     this.cook = const [],
     this.parts = const [],
     this.seasons = const {'s1', 's2'},
+    this.breaks = true,
   });
 
   final int from, to;
@@ -48,11 +57,13 @@ final class Migration {
   final List<String> cook;
   final List<String> parts;
   final Set<String> seasons;
+  final bool breaks;
 
   Map<String, Object?> toJson() => {
     'from': from,
     'to': to,
     'kind': kind.name,
+    'breaks': breaks,
     if (cook.isNotEmpty) 'cook': cook,
     if (parts.isNotEmpty) 'parts': parts,
     'seasons': seasons.toList()..sort(),
@@ -66,11 +77,21 @@ const migrations = [
     from: 0,
     to: 1,
     kind: MigrationKind.mark,
+    breaks: false,
     why:
         'Overlays record the format of their files. The folders made before '
         'are current against the commit rule of `game update --check`.',
   ),
 ];
+
+/// The oldest format whose players read the overlays of [format]: the `to`
+/// of the last migration up to [format] that breaks the players before it,
+/// 0 without one. The tools write it as `compatible:` beside `format:`.
+int compatibleWith(int format, {List<Migration> registry = migrations}) => [
+  0,
+  for (final m in registry)
+    if (m.breaks && m.to <= format) m.to,
+].reduce((a, b) => a > b ? a : b);
 
 /// The oldest format the registry still migrates. An overlay below it is
 /// remade from the installs.
@@ -179,13 +200,15 @@ List<String> registryProblems({
       if (!cookSteps.contains(c)) out.add('$name: no cook step $c');
     }
     for (final p in m.parts) {
-      if (!refreshParts.contains(p)) out.add('$name: no slicer part $p');
+      if (!refreshFolders.containsKey(p)) out.add('$name: no slicer part $p');
     }
     switch (m.kind) {
       case MigrationKind.recook when m.cook.isEmpty:
         out.add('$name: a recook names no cook step');
       case MigrationKind.refresh when m.parts.isEmpty:
         out.add('$name: a refresh names no part');
+      case MigrationKind.mark when m.breaks:
+        out.add('$name: a mark cannot break the players before it');
       case MigrationKind.mark || MigrationKind.remake
           when m.cook.isNotEmpty || m.parts.isNotEmpty:
         out.add('$name: a ${m.kind.name} names steps it does not run');

@@ -52,16 +52,33 @@ List<MadeStep> stepsOfResliceRecord(String slice) {
   ];
 }
 
+/// The arguments of `mcsm slice` after the install that a `metadata.yml`
+/// records under `slice:`, or null without them.
+List<String>? sliceArgumentsOf(Map? meta) => switch (meta?['slice']) {
+  final List l => [for (final a in l) '$a'],
+  _ => null,
+};
+
+/// The `compatible:` that a `metadata.yml` records, or null without one.
+int? compatibleOf(Map? meta) => switch (meta?['compatible']) {
+  final int f => f,
+  _ => null,
+};
+
 /// The text of a `metadata.yml`: what the overlay is ([about], a comment),
-/// what it depends on ([dependencies], nearest first), the [format] of its
-/// files, the format an unfinished migration takes it to ([migrating]) and
-/// how it was made ([provenance]).
+/// what it depends on ([dependencies], nearest first), the arguments of
+/// `mcsm slice` that make it ([slice]), the [format] of its files, the
+/// oldest format whose players read them ([compatible]), the format an
+/// unfinished migration takes it to ([migrating]) and how it was made
+/// ([provenance]).
 String metadataText(
   String about, {
   List<String> dependencies = const [],
   List<MadeStep> provenance = const [],
   String? hold,
+  List<String>? slice,
   int? format,
+  int? compatible,
   int? migrating,
 }) {
   final b = StringBuffer('# $about\n');
@@ -75,6 +92,14 @@ String metadataText(
       ..writeln('# What it sits on, nearest first.')
       ..writeln('dependencies: [${dependencies.join(', ')}]');
   }
+  if (slice != null) {
+    b
+      ..writeln(
+        '# The arguments of mcsm slice after the install that make it '
+        '(written by the tools).',
+      )
+      ..writeln('slice: ${jsonEncode(slice)}');
+  }
   if (format != null) {
     b
       ..writeln(
@@ -82,6 +107,14 @@ String metadataText(
         'tools that made it (written by the tools).',
       )
       ..writeln('format: $format');
+  }
+  if (compatible != null) {
+    b
+      ..writeln(
+        '# The oldest format whose players read its files (written by the '
+        'tools).',
+      )
+      ..writeln('compatible: $compatible');
   }
   if (migrating != null) {
     b
@@ -117,7 +150,13 @@ String metadataText(
 /// ([trimManifest]).
 /// A graft or a refresh writes files the slicer's record lacks; the game
 /// folder lists an episode's files from that record.
-({String text, String assets, Map<String, Object?> report, int? format})
+({
+  String text,
+  String assets,
+  Map<String, Object?> report,
+  int? format,
+  List<String>? arguments,
+})
 episodeManifest(String slice, Iterable<String> paths) {
   final m = foldManifestRecords(
     jsonDecode(overlayGameFile(slice, 'manifest.json')!.readAsString())
@@ -151,6 +190,10 @@ episodeManifest(String slice, Iterable<String> paths) {
     report: t.report,
     format: switch (m['format']) {
       final int f => f,
+      _ => null,
+    },
+    arguments: switch (m['arguments']) {
+      final List l => [for (final a in l) '$a'],
       _ => null,
     },
   );

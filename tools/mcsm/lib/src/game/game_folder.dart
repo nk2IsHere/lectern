@@ -5,6 +5,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'file_link.dart';
 import 'game_files.dart';
 import 'game_metadata.dart';
+import 'game_migrations.dart' show compatibleWith;
 
 /// One slice taken into the game folder: its season, its name (the episode
 /// folder's) and where it is.
@@ -146,7 +147,9 @@ Future<Map<String, (int, int)>> buildGameFolder(
           '${e.name}: an episode of $season.',
           dependencies: [season],
           provenance: provenance[e.name] ?? stepsOfResliceRecord(e.dir),
+          slice: manifest.arguments,
           format: format,
+          compatible: compatibleWith(format),
         ),
       );
     }
@@ -156,6 +159,7 @@ Future<Map<String, (int, int)>> buildGameFolder(
       metadataText(
         "$season: the season's files, each once; its episodes sit on it.",
         format: formats.reduce((a, b) => a < b ? a : b),
+        compatible: compatibleWith(formats.reduce((a, b) => a < b ? a : b)),
       ),
     );
     // Each episode's cooked records, from the season as placed.
