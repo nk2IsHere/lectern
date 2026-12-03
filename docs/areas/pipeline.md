@@ -399,24 +399,24 @@ season's install of the same places without the options and without the checks.
 - A refresh writes into a copy of the episode (`mcsm game copy`) and `mcsm game take` puts the copy in place; a refresh
   of some folders copies and takes those folders alone (`--only`), which leaves a packed episode packed. A reslice
   writes a new slice and is taken the same way. No `.prev` is kept.
-- `mcsm game update [--check] [--into=archive|folder]` brings the folder up to date from the installs
-  ("Finding the installs" above; the player's `game` step). A season without a folder is made from its first
-  episode: that episode sliced and cooked into staging, then `build`, then the season and the episode packed unless
-  `--into=folder`, which makes the season playable. Its other episodes follow one by one as `remake` makes a missing
-  episode, each female overlay right after its episode. The season is balanced at the end. A staged slice whose cook
-  finished gets `<slice>.made.ok` beside it with its install, its arguments and its form. A make that stopped takes
-  it without slicing it again. `--migrations-only` migrates and cooks the stale records and makes no season or
-  episode, as the player's Update Game Folder runs it. `--slice=ep101,ep102` limits the update to those slices.
-  Each overlay below the tools' format is migrated (below), an episode of a made season without its folder is made as
-  `remake` makes it and each episode's cooked records (agents, symbols, branches, schedule) are cooked again where
-  missing or older than the files they come from (its manifest, asset list, records, flows, scripts, its mods, its
-  season's).
+- `mcsm game update [--check] [--into=archive|folder]` brings the folder up to date from the installs ("Finding the
+  installs" above; the player's `game` step). A season without a folder is made from its first episode: that episode
+  sliced and cooked into staging, then `build`, then the season and the episode packed unless `--into=folder`, which
+  makes the season playable. Its other episodes follow one by one as `remake` makes a missing episode, each female
+  overlay right after its episode, each holding what differs from the season. A staged slice whose cook finished gets
+  `<slice>.made.ok` beside it with its install, its arguments and its form. A make that stopped takes it without
+  slicing it again. `--migrations-only` migrates and cooks the stale records and makes no season or episode, as the
+  player's Update Game Folder runs it. `--slice=ep101,ep102` limits the update to those slices. Each overlay below the
+  tools' format is migrated (below), an episode of a made season without its folder is made as `remake` makes it and
+  each episode's cooked records (agents, symbols, branches, schedule) are cooked again where missing or older than the
+  files they come from (its manifest, asset list, records, flows, scripts, its mods, its season's).
 - An episode whose slicer code changed since its last step is not made again: the update and `--check` print the
   slicer's commits since that step with a reminder to register a migration when its output changed, or else to mark
   the episode current (`mcsm game mark`). `--check` exits 0 on reminders alone. It reads the slicer's history with two
   git calls and the records' times (a packed overlay's from its archive's index, in two-second steps), about 1.6 s
   with both seasons current.
-- After the episodes it makes, the update balances their seasons (`mcsm game balance`): a remake puts what it changed
+- The update does not balance a season after the missing episodes it makes, each of which holds what differs from
+  its season. `mcsm game balance` balances a season: a remake puts what it changed
   into its own episode and once most of a season's episodes hold a new version, the season takes it back and only the
   episodes that differ keep their own. Every episode reads the same bytes before and after; the tool checks each moved
   file. A packed season takes its new versions as loose files, its archive written again only when a version leaves a

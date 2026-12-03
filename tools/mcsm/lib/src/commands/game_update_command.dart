@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
-import '../game/game_balance.dart';
 import '../game/game_metadata.dart';
 import '../game/game_migrate.dart';
 import '../game/game_migrate_work.dart';
@@ -112,7 +111,6 @@ class GameUpdateCommand extends Command<int> {
     final female = argResults!['female'] as bool
         ? femaleSlices(gameSlices)
         : const <GameSlice>[];
-    final femaleNames = {for (final s in female) s.name};
     // The slices a season is made from, without the female overlays.
     List<GameSlice> seasonSlices(String season) => [
       for (final s in gameSlices)
@@ -293,10 +291,12 @@ class GameUpdateCommand extends Command<int> {
       step += migrate.length;
       failed += run.failed;
     }
-    final made = <String>{};
+    // A missing episode, of a new season or of an old one, holds what
+    // differs from its season, whose files stay as they are: the season is
+    // not balanced after it.
     for (final s in missing) {
       step++;
-      if (await remakeEpisode(
+      if (!await remakeEpisode(
         s,
         game: game,
         installs: installs,
@@ -307,22 +307,8 @@ class GameUpdateCommand extends Command<int> {
         progress: progress,
         intoArchive: into == null ? null : into == 'archive',
       )) {
-        // A female overlay holds what differs from its season and leaves
-        // the season as it is.
-        if (!femaleNames.contains(s.name)) made.add(s.season);
-      } else {
         failed++;
       }
-    }
-    // A made episode holds every file it sees. The season takes back the
-    // versions most of its episodes now hold.
-    for (final season in made) {
-      progress('$season balancing');
-      final b = await balanceSeason(game, season);
-      out.writeln(
-        '$season: ${b.moved} units to the season, ${b.removed} '
-        "episodes' copies fewer, ${b.added} more",
-      );
     }
     // The records as the folder now stands (a made season or episode has
     // its agents and symbols cooked, not yet its branches).
