@@ -51,7 +51,7 @@ void main() {
     );
     expect(c.banks, hasLength(2));
     for (final b in c.banks) {
-      expect(File('$b/events.json').existsSync(), isTrue, reason: b);
+      expect(diskGameFile('$b/events.json'), isNotNull, reason: b);
     }
     expect(const UiModExtension().audioBanks(slice), c.banks);
   }, skip: skip);

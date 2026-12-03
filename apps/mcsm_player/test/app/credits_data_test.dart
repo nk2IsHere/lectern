@@ -1,8 +1,6 @@
 @Tags(['slicedata'])
 library;
 
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/menu/credits_data.dart';
@@ -10,8 +8,10 @@ import 'package:mcsm_player/src/app/menu/credits_data.dart';
 /// The seasons' credits read from the game folder's credits dialogs.
 void main() {
   final ready =
-      File('${gameDir()}/s1/flows/ui_credits105.flow.json').existsSync() &&
-      File('${gameDir()}/s2/flows/ui_credits205.flow.json').existsSync();
+      overlayGameFile('${gameDir()}/s1', 'flows/ui_credits105.flow.json') !=
+          null &&
+      overlayGameFile('${gameDir()}/s2', 'flows/ui_credits205.flow.json') !=
+          null;
 
   test('S1 shows each episode\'s roll under its own title', () {
     final s1 = seasonCredits(1, (e) => 'Episode $e');

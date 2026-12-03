@@ -99,16 +99,17 @@ void main() {
   // S2's QTE arrow is a mesh of S2's own vertex streams. Its outline and
   // its stone draw with the textures of their materials.
   final s2 = mcsmPath('converted/game/s2');
-  final arrow = File('$s2/meshes/ui_quicktimeEvent_arrow.glb');
+  final arrow = overlayGameFile(s2, 'meshes/ui_quicktimeEvent_arrow.glb');
   test(
     "the QTE arrow's batches draw with their materials' textures",
-    skip: arrow.existsSync() ? false : 'no S2 season in the game folder',
+    skip: arrow != null ? false : 'no S2 season in the game folder',
     () {
       final m = UiMesh.parse(
-        arrow.readAsBytesSync(),
-        materials: File(
-          '$s2/materials/ui_quicktimeEvent_arrow.d3dmesh.gltf',
-        ).readAsStringSync(),
+        arrow!.bytes(),
+        materials: overlayGameFile(
+          s2,
+          'materials/ui_quicktimeEvent_arrow.d3dmesh.gltf',
+        )!.readAsString(),
       )!;
       expect(
         [for (final p in m.parts) p.texture],

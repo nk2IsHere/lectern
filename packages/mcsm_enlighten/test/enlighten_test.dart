@@ -172,11 +172,13 @@ void main() {
     final from = File(dir!.diskPath).parent.path;
     final to = '$tmp/ov/enlighten/adv_rivalTown';
     Directory(to).createSync(recursive: true);
-    for (final f in Directory(from).listSync().whereType<File>()) {
-      f.copySync('$to/${f.uri.pathSegments.last}');
+    for (final f in diskFiles(from)) {
+      File('$to/${f.baseName}').writeAsBytesSync(f.bytes());
     }
     for (final b in ['basis_solve.bin', 'basis_probe.bin']) {
-      File('$from/../$b').copySync('$tmp/ov/enlighten/$b');
+      File(
+        '$tmp/ov/enlighten/$b',
+      ).writeAsBytesSync(dir.sibling('../$b')!.bytes());
     }
     packOverlay('$tmp/ov');
     final m = sliceGameFile(

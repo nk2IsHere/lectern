@@ -99,7 +99,7 @@ void main() {
     },
     skip: !File('$oracle/lua52f').existsSync()
         ? 'no oracle at $oracle'
-        : !Directory('${gameDir()}/s1/flows').existsSync()
+        : overlayEntries('${gameDir()}/s1', 'flows').isEmpty
         ? 'no S1 flows in ${gameDir()}'
         : false,
   );
@@ -138,14 +138,12 @@ List<String> dialogSnippets() {
         d.path,
   ]..sort();
   for (final o in overlays) {
-    final flows = Directory('$o/flows');
-    if (!flows.existsSync()) continue;
-    final files = flows.listSync().whereType<File>().toList()
-      ..sort((a, b) => a.path.compareTo(b.path));
-    for (final f in files) {
-      if (f.path.endsWith('.flow.json')) {
-        walk(jsonDecode(f.readAsStringSync()), false);
-      }
+    final files = [
+      for (final e in overlayEntries(o, 'flows'))
+        if (e.file case final f? when e.rel.endsWith('.flow.json')) (e.rel, f),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    for (final (_, f) in files) {
+      walk(jsonDecode(f.readAsString()), false);
     }
   }
   return out.toList();

@@ -105,7 +105,7 @@ void main() {
     test('needs a GPU', () => markTestSkipped('no Impeller GPU context'));
     return;
   }
-  if (!File('$_slice/manifest.json').existsSync()) {
+  if (!SliceOverlays.playable(_slice)) {
     test('needs a slice', () => markTestSkipped('no slice at $_slice'));
     return;
   }
