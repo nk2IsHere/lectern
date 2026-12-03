@@ -105,9 +105,22 @@ folder (`mcsm setup ui <install> --audio`), each in the form the slicer gives it
 The files are the season's own, byte for byte. Each bank's folder records the SHA-256 of the bank and of the strings
 bank that named its events (`source.json`), and the slicer takes a folder whose record matches in place of converting
 the bank again: S2's Common bank is converted once, not again for each episode. Once the game folder holds the
-season, the setup deletes the look's sounds and the menu plays the season's copy; the fonts and textures stay. Before
-any install is found, the first screen shows the icon and the layout in the system's font, without sound. The mockups
-show the setup in S2's look.
+season, the setup deletes the look's sounds and the menu plays the season's copy; the fonts and textures stay. The
+mockups show the setup in S2's look.
+
+Before any install is found, the setup draws with a kit of our own, as a release holds no game art (the owner,
+2026-12-03): the panels, rows, buttons, dropdown, checkbox, slider, tab bar and hint keys drawn by us in the flat style
+of S2's menus, made and not traced from any game texture, by a script in `mods/ui/made/` that writes each picture
+under the name and size of the kit's texture it stands in for; a pixel font under the SIL Open Font License
+(Monocraft), credited in the repository and in Credits, Licences; our logo and our own art of `mods/ui` behind it.
+The setup has no sound in this state. Once an install is found, the setup reads the real kit from it as above and the
+look switches.
+
+With only S1 installed (decision 4), the main menu behind the Flutter pages is S1's own 3D main menu scene, live in
+the renderer with its music, as S1's menu is in the shipped game, in place of S2's key art and music; the kit stays
+S1's font with the UI mod's own textures. Once S2 is converted, the menu takes S2's look. With both seasons converted,
+Settings, Display has a row Main Menu Look (Season Two by default, or Season One with S1's scene, music and font),
+which applies at once and is kept with the player's options; with one season it shows that season and cannot change.
 
 ### Flow
 
