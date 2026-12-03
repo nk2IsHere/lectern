@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:prismarine_archive/prismarine_archive.dart';
 
 import 'packed_layer.dart';
+import 'slashed.dart';
 
 /// A file of the game folder, a file on disk or an entry of an overlay's
 /// archive (the overlay archives spec in docs/superpowers/specs). It crosses
@@ -146,7 +147,7 @@ final class GameFile {
   /// null. [rel] may hold `..` parts. A packed file's sibling is a loose
   /// file of its overlay's folder or an entry of one of its archives.
   GameFile? sibling(String rel) {
-    final base = packed ? name : path;
+    final base = packed ? name : slashed(path);
     final at = _normalize(
       '${base.substring(0, base.lastIndexOf('/') + 1)}$rel',
     );
@@ -156,8 +157,7 @@ final class GameFile {
   }
 
   /// The packed overlay of an entry.
-  PackedLayer? get _layer =>
-      PackedLayer.at(path.substring(0, path.lastIndexOf('/')));
+  PackedLayer? get _layer => PackedLayer.at(folderOf(path));
 
   static String _normalize(String p) {
     if (!p.contains('./')) return p;
@@ -176,8 +176,7 @@ final class GameFile {
   // alloc-cold: once per file that a reader resolves a path from.
   /// The path the file has in its overlay's folder, or would have there
   /// for an entry of the overlay's archive.
-  String get diskPath =>
-      packed ? '${path.substring(0, path.lastIndexOf('/'))}/$name' : path;
+  String get diskPath => packed ? '${folderOf(path)}/$name' : path;
 
   // alloc-cold: a file looked up once beside another.
   /// The file [rel] of this entry's overlay, a loose file or an entry of
@@ -186,10 +185,7 @@ final class GameFile {
 
   // alloc-cold: once per file that a listing keys by name.
   /// The file's own name, the last part of its path.
-  String get baseName {
-    final p = packed ? name : path;
-    return p.substring(p.lastIndexOf('/') + 1);
-  }
+  String get baseName => baseNameOf(packed ? name : path);
 
   /// The CRC-32 of an archive's entry, null for a file on disk.
   int? get crc => packed ? _archive.entry(entry).crc : null;

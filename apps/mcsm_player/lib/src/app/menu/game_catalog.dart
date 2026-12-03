@@ -99,11 +99,11 @@ final class CatalogEntry {
 /// not an entry of its own: the male Jesse's overlay is the entry where the
 /// folder holds one.
 Map<int, List<CatalogEntry>> readCatalog([String? root]) {
-  final dir = Directory(root ?? gameDir());
+  final dir = Directory(slashed(root ?? gameDir()));
   final out = <int, List<CatalogEntry>>{};
   if (!dir.existsSync()) return out;
-  for (final d in dir.listSync().whereType<Directory>()) {
-    final name = d.uri.pathSegments.where((p) => p.isNotEmpty).last;
+  for (final d in listSlashed(dir).whereType<Directory>()) {
+    final name = baseNameOf(d.path);
     final head = _head(d.path);
     if (head == null) continue;
     final season = RegExp(r'"season"\s*:\s*"s(\d)"').firstMatch(head)?[1];
@@ -201,7 +201,7 @@ String? _head(String dir) {
 /// first, whose files this player does not read ([overlayFit] for
 /// [gameFormat]), or null when it reads them all.
 OverlayProblem? overlayProblem(String path) {
-  final game = path.substring(0, path.lastIndexOf('/'));
+  final game = folderOf(path);
   final seen = <String>{};
   OverlayProblem? walk(String name) {
     if (!seen.add(name)) return null;
@@ -217,5 +217,5 @@ OverlayProblem? overlayProblem(String path) {
     return null;
   }
 
-  return walk(path.substring(path.lastIndexOf('/') + 1));
+  return walk(baseNameOf(path));
 }

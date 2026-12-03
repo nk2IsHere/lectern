@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'src/game_file.dart';
+import 'src/slashed.dart';
 import 'src/slice_files.dart';
 
 export 'src/game_file.dart';
@@ -22,12 +23,11 @@ export 'src/list_slashed.dart';
 export 'src/overlay_pack.dart';
 export 'src/packed_layer.dart' show PackedLayer;
 export 'src/read_text.dart';
+export 'src/slashed.dart';
 export 'src/slice_files.dart';
 
-/// The data root.
-/// On Windows with forward slashes: Dart's file APIs take them, and mcsm
-/// joins and splits paths on '/'.
-String mcsmData() => _cached ??= _slashes(resolveMcsmData());
+/// The data root, in the form of [slashed].
+String mcsmData() => _cached ??= slashed(resolveMcsmData());
 String? _cached;
 
 /// [relative] under the data root.
@@ -63,17 +63,16 @@ String convertedSlice(String name, {String season = defaultSeason}) {
 /// The overlay [season] (`s2`) of the game folder that holds the episode
 /// [slice], or null when the slice is not in a game folder that has it.
 String? seasonOverlayOf(String slice, String season) {
-  final s = slice.endsWith('/') ? slice.substring(0, slice.length - 1) : slice;
-  final i = s.lastIndexOf('/');
-  final dir = '${i < 0 ? '.' : s.substring(0, i)}/$season';
+  final dir = '${folderOf(slice)}/$season';
   return File('$dir/${SliceOverlays.metadataFile}').existsSync() ? dir : null;
 }
 
-/// [path] as a slice to read: as it is where it exists; an old slice
-/// folder's path (`…/converted/<season>/slices/<name>`, as recordings name
-/// it) mapped to that episode's overlay in the game folder beside it.
+/// [path] as a slice to read, in the form of [slashed]: as it is where it
+/// exists; an old slice folder's path (`…/converted/<season>/slices/<name>`,
+/// as recordings name it) mapped to that episode's overlay in the game
+/// folder beside it.
 String resolveSlice(String path) {
-  final p = path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+  final p = slashed(path);
   if (Directory(p).existsSync()) return p;
   final m = RegExp(r'^(.*)/converted/s[12]/slices/([^/]+)$').firstMatch(p);
   if (m == null) return p;
@@ -93,7 +92,7 @@ String? mcsmRepo({String? from}) {
         pubspec.readAsStringSync().contains(
           RegExp(r'^name:\s*mcsm_workspace\s*$', multiLine: true),
         )) {
-      return _slashes(_real(dir));
+      return slashed(_real(dir));
     }
     final parent = dir.parent;
     if (parent.path == dir.path) return null;
@@ -138,8 +137,6 @@ String resolveMcsmData({String? from, Map<String, String>? environment}) {
 
 String _real(Directory d) => d.resolveSymbolicLinksSync();
 
-String _slashes(String p) => Platform.isWindows ? p.replaceAll(r'\', '/') : p;
-
 String? _fromDotEnv(File f) {
   for (var line in f.readAsLinesSync()) {
     line = line.trim();
@@ -160,10 +157,8 @@ String? _fromDotEnv(File f) {
 /// folder's manifests leave out of the slicer's record (warnings, the clip
 /// census, the agents' unresolved entries, sound-event references, the
 /// clips' `via` chains), for the tools.
-String sliceReportPath(String slice) {
-  final s = slice.endsWith('/') ? slice.substring(0, slice.length - 1) : slice;
-  return mcsmPath('reports/slices/${s.substring(s.lastIndexOf('/') + 1)}.json');
-}
+String sliceReportPath(String slice) =>
+    mcsmPath('reports/slices/${baseNameOf(slice)}.json');
 
 // alloc-cold: a tool's read, once.
 /// The record [key] of [slice]: its cooked one (`cooked/<key>.json`, the

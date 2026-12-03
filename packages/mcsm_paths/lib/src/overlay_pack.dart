@@ -5,6 +5,7 @@ import 'package:prismarine_archive/prismarine_archive.dart';
 import 'game_file.dart';
 import 'list_slashed.dart';
 import 'packed_layer.dart';
+import 'slashed.dart';
 
 /// Returns true for an entry [rel] that is stored without compression. The
 /// mixer reads the audio by range and the manifest and the cooked agents
@@ -76,6 +77,7 @@ void writeOverlayArchives(
   bool check = false,
   bool Function(String rel) store = storedEntry,
 }) {
+  dir = slashed(dir);
   final zips = [
     name == null ? PackedLayer.archivePath(dir) : '$dir/$name.zip',
     PackedLayer.cookedPath(dir),
@@ -142,6 +144,7 @@ int packOverlay(
   bool reorder = true,
   bool Function(String rel) store = storedEntry,
 }) {
+  dir = slashed(dir);
   final zips = [PackedLayer.archivePath(dir), PackedLayer.cookedPath(dir)];
   final olds = [
     for (final z in zips) File(z).existsSync() ? Archive.open(z) : null,
@@ -280,6 +283,7 @@ void _dropEmptyFolders(Directory d) {
 /// names [step] for a link to a folder, whose files a pack would take and
 /// then delete as the overlay's own.
 List<String> overlayLooseFiles(String dir, {required String step}) {
+  dir = slashed(dir);
   final out = <String>[];
   if (!Directory(dir).existsSync()) return out;
   for (final e in listSlashed(
@@ -310,6 +314,7 @@ List<String> overlayLooseFiles(String dir, {required String step}) {
 /// every entry deletes the archives and leaves a folder overlay. Returns
 /// the count of files written.
 int unpackOverlay(String dir, {List<String> paths = const []}) {
+  dir = slashed(dir);
   final zips = [
     for (final z in [PackedLayer.archivePath(dir), PackedLayer.cookedPath(dir)])
       if (File(z).existsSync()) z,
@@ -386,6 +391,7 @@ final class OverlayWriter {
     int level = 9,
     bool Function(String rel) store = storedEntry,
   }) {
+    dir = slashed(dir);
     final d = Directory(dir)..createSync(recursive: true);
     if (d.listSync().isNotEmpty) {
       throw StateError(

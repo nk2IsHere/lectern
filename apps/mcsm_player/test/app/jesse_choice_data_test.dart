@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show slashed;
 import 'package:mcsm_player/src/app/brightness.dart';
 import 'package:mcsm_player/src/app/launch/args.dart' show InputDevice;
 import 'package:mcsm_player/src/app/menu/episode_pages.dart';
@@ -216,9 +217,9 @@ void main() {
     expect(list.last.holds('female'), isFalse);
     final female = ep101.withJesse('female');
     expect(female.name, 'ep101');
-    expect(female.path, '${root.path}/ep101_female');
+    expect(female.path, '${slashed(root.path)}/ep101_female');
     expect(female.withJesse('male').path, ep101.path);
-    expect(ep101.plays('${root.path}/ep101_female'), isTrue);
+    expect(ep101.plays('${slashed(root.path)}/ep101_female'), isTrue);
   });
 
   testWidgets('a playthrough of the store keeps its own Jesse', (tester) async {

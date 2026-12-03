@@ -4,6 +4,7 @@ import 'package:prismarine_archive/prismarine_archive.dart';
 
 import 'game_file.dart';
 import 'list_slashed.dart';
+import 'slashed.dart';
 
 /// An overlay folder that holds its files in `<name>.zip` and its cooked
 /// data, every path under `cooked/`, in `cooked.zip`, with loose files
@@ -26,10 +27,14 @@ final class PackedLayer {
   /// The file that marks a folder as an overlay. It is not a game file.
   static const metadataFile = 'metadata.yml';
 
-  static String archivePath(String dir) =>
-      '$dir/${dir.substring(dir.lastIndexOf('/') + 1)}.zip';
+  /// The archive of the overlay folder [dir] that holds its files other
+  /// than the cooked ones, `<dir>/<name>.zip`.
+  static String archivePath(String dir) {
+    final d = slashed(dir);
+    return '$d/${baseNameOf(d)}.zip';
+  }
 
-  static String cookedPath(String dir) => '$dir/cooked.zip';
+  static String cookedPath(String dir) => '${slashed(dir)}/cooked.zip';
 
   /// Whether [rel] belongs in the cooked archive.
   static bool isCooked(String rel) =>
@@ -39,7 +44,11 @@ final class PackedLayer {
 
   // alloc-cold: once per overlay folder.
   /// The packed layer of the folder [dir], or null for a folder overlay.
-  static PackedLayer? at(String dir) => _open.putIfAbsent(dir, () {
+  static PackedLayer? at(String dir) =>
+      _open.putIfAbsent(slashed(dir), () => _read(slashed(dir)));
+
+  // alloc-cold: once per overlay folder.
+  static PackedLayer? _read(String dir) {
     final zips = [archivePath(dir), cookedPath(dir)];
     final have = [for (final z in zips) File(z).existsSync()];
     if (!have[0] && !have[1]) return null;
@@ -63,7 +72,7 @@ final class PackedLayer {
       have[1] ? Archive.open(zips[1]) : null,
       loose,
     );
-  });
+  }
 
   /// Whether the overlay folder [dir] holds an archive.
   static bool packedAt(String dir) =>
@@ -74,6 +83,7 @@ final class PackedLayer {
   /// An archive this isolate has not opened answers through the process's
   /// kept answers.
   static bool holds(String dir, String rel) {
+    dir = slashed(dir);
     if (_open[dir] case final pk?) return pk.file(rel) != null;
     if (File('$dir/$rel').existsSync()) return true;
     return [
@@ -83,7 +93,7 @@ final class PackedLayer {
   }
 
   /// Drops what was read of [dir] after its archive was written again.
-  static void forget(String dir) => _open.remove(dir);
+  static void forget(String dir) => _open.remove(slashed(dir));
 
   // alloc-cold: a path looked up once.
   /// The file at [rel], a loose file first, or null.

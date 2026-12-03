@@ -127,8 +127,8 @@ final class ToolWork implements MigrationWork {
     }
     final slices = Directory('$made/slices');
     if (slices.existsSync()) {
-      for (final root in slices.listSync().whereType<Directory>()) {
-        for (final f in root.listSync(recursive: true).whereType<File>()) {
+      for (final root in listSlashed(slices).whereType<Directory>()) {
+        for (final f in listSlashed(root, recursive: true).whereType<File>()) {
           final rel = f.path.substring(root.path.length + 1);
           if (!underAny(rel, folders)) continue;
           final to = File('$copy/$rel');

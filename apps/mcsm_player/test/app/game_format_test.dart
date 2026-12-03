@@ -74,6 +74,17 @@ void main() {
     });
   }
 
+  test('a packed folder reads the same through a path of the Windows form', () {
+    folder();
+    for (final d in root.listSync().whereType<Directory>()) {
+      packOverlay(d.path);
+    }
+    final real = root.resolveSymbolicLinksSync();
+    final windows = readCatalog(real.replaceAll('/', r'\'));
+    expect(problems(windows), problems(readCatalog(real)));
+    expect(windows[2]!.first.path, '${slashed(real)}/ep201');
+  });
+
   test('an episode takes its season\'s state', () {
     folder();
     meta('s2', 'format: $gameFormat\nmigrating: ${gameFormat + 1}\n');

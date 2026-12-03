@@ -5,11 +5,15 @@ import 'package:test/test.dart';
 
 void main() {
   late Directory tmp;
-  setUp(() => tmp = Directory.systemTemp.createTempSync('slice_files'));
+  late String root;
+  setUp(() {
+    tmp = Directory.systemTemp.createTempSync('slice_files');
+    root = slashed(tmp.path);
+  });
   tearDown(() => tmp.deleteSync(recursive: true));
 
   void write(String rel, String text) => (File(
-    '${tmp.path}/$rel',
+    '$root/$rel',
   )..parent.createSync(recursive: true)).writeAsStringSync(text);
   String read(String slice, String rel) =>
       sliceGameFile(slice, rel)!.readAsString();
@@ -20,7 +24,7 @@ void main() {
 
   test('a slice folder of its own reads as it is', () {
     write('slices/ep101/textures/a.png', 'a');
-    final s = '${tmp.path}/slices/ep101';
+    final s = '$root/slices/ep101';
     expect(sliceGameFile(s, 'textures/a.png')!.path, '$s/textures/a.png');
     expect(sliceGameFile(s, 'textures/missing.png'), isNull);
     expect(sliceDiskPath(s, 'textures/a.png'), '$s/textures/a.png');
@@ -48,7 +52,7 @@ void main() {
             '["scripts/Menu.luac"]}],\n "unresolved": [{"ref": "x.chore", '
             '"reason": "named, but not in this boot"}]\n}\n',
       );
-      ep101 = '${tmp.path}/game/ep101';
+      ep101 = '$root/game/ep101';
     });
 
     test(
@@ -61,7 +65,7 @@ void main() {
         );
         expect(
           sliceFileByCase(ep101, 'textures/B.png'),
-          '${tmp.path}/game/s1/textures/b.png',
+          '$root/game/s1/textures/b.png',
         );
         // Not a file ep101's slice holds, in any case.
         expect(sliceFileByCase(ep101, 'textures/C.png'), isNull);
@@ -105,10 +109,7 @@ void main() {
       write('game/ep102/textures/b.png', 'ep102 b');
       expect(read(ep101, 'textures/a.png'), 'fixed a');
       expect(read(ep101, 'textures/b.png'), 'hd b');
-      expect(SliceOverlays.of(ep101).mods, [
-        '${tmp.path}/game/fix',
-        '${tmp.path}/game/hd',
-      ]);
+      expect(SliceOverlays.of(ep101).mods, ['$root/game/fix', '$root/game/hd']);
       expect(names(ep101, 'textures'), {'a.png', 'b.png', 'new.png'});
     });
 
@@ -122,7 +123,7 @@ void main() {
       write('game/ui.yml', 'path: mods/ui\n');
       write('game/gone.yml', 'path: mods/gone\n');
       final saved = SliceOverlays.repo;
-      SliceOverlays.repo = '${tmp.path}/repo';
+      SliceOverlays.repo = '$root/repo';
       addTearDown(() => SliceOverlays.repo = saved);
       expect(read(ep101, 'scripts/Menu.lua'), 'mod menu');
       expect(read(ep101, 'fonts/f.json'), 'mod f');
@@ -130,8 +131,8 @@ void main() {
       expect(sliceGameFile(ep101, 'scripts/Other.lua'), isNull);
       expect(sliceGameFile(ep101, 's1/scripts/Menu.lua'), isNull);
       expect(SliceOverlays.of(ep101).mods, [
-        '${tmp.path}/repo/mods/ui/s1',
-        '${tmp.path}/repo/mods/ui',
+        '$root/repo/mods/ui/s1',
+        '$root/repo/mods/ui',
       ]);
       expect(names(ep101, 'scripts'), {'Menu.lua', 'Menu.luac'});
       expect(slicePaths(ep101), contains('scripts/Menu.lua'));
@@ -143,7 +144,7 @@ void main() {
     test('a pointer turned off adds nothing', () {
       write('repo/mods/ui/metadata.yml', 'dependencies: [s1]\n');
       write('repo/mods/ui/textures/a.png', 'mod a');
-      write('game/ui.yml', 'path: ${tmp.path}/repo/mods/ui\nenabled: false\n');
+      write('game/ui.yml', 'path: $root/repo/mods/ui\nenabled: false\n');
       expect(read(ep101, 'textures/a.png'), 'own a');
     });
 
@@ -157,16 +158,16 @@ void main() {
       );
       expect(read(ep101, 'fonts/f.json'), 'common f');
       expect(SliceOverlays.of(ep101).beneath, [
-        '${tmp.path}/game/s1',
-        '${tmp.path}/game/common',
+        '$root/game/s1',
+        '$root/game/common',
       ]);
     });
 
     test('an old slice path reads as its episode overlay', () {
       write('converted/game/ep201/metadata.yml', 'dependencies: [s2]\n');
-      final old = '${tmp.path}/converted/s2/slices/ep201';
-      expect(resolveSlice(old), '${tmp.path}/converted/game/ep201');
-      expect(resolveSlice('${tmp.path}/elsewhere'), '${tmp.path}/elsewhere');
+      final old = '$root/converted/s2/slices/ep201';
+      expect(resolveSlice(old), '$root/converted/game/ep201');
+      expect(resolveSlice('$root/elsewhere'), '$root/elsewhere');
     });
   });
 }

@@ -47,8 +47,7 @@ List<MigrationTarget> migrationTargets(String game) {
   final episodes = <MigrationTarget>[];
   final seasons = <MigrationTarget>[];
   final names = [
-    for (final d in dir.listSync().whereType<Directory>())
-      d.path.substring(d.path.lastIndexOf(Platform.pathSeparator) + 1),
+    for (final d in listSlashed(dir).whereType<Directory>()) baseNameOf(d.path),
   ]..sort();
   for (final name in names) {
     final at = '$game/$name';

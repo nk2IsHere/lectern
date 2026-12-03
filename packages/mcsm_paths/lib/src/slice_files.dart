@@ -8,6 +8,7 @@ import '../mcsm_paths.dart' show mcsmRepo;
 import 'game_file.dart';
 import 'list_slashed.dart';
 import 'packed_layer.dart';
+import 'slashed.dart';
 
 /// The overlays a slice is read through, first first (the one-game-folder
 /// spec in docs/superpowers/specs): the overlays applied on top of it (no
@@ -70,16 +71,14 @@ final class SliceOverlays {
     PackedLayer.forget(_trim(slice));
   }
 
-  static String _trim(String s) =>
-      s.endsWith('/') ? s.substring(0, s.length - 1) : s;
+  static String _trim(String s) => slashed(s);
 
   // alloc-cold: once per slice.
   static SliceOverlays _read(String s) {
     if (!File('$s/$metadataFile').existsSync()) {
       return SliceOverlays._(s, [_Layer(s, _Place.own)], viewed: false);
     }
-    final i = s.lastIndexOf('/');
-    final game = i < 0 ? '.' : s.substring(0, i);
+    final game = folderOf(s);
     final layers = <_Layer>[];
     final names = <String>{};
     void walk(String dir, _Place place) {
@@ -151,6 +150,7 @@ final class SliceOverlays {
   /// the count of its loose files, by name.
   static List<({String name, bool mod, String? at, String note, int? loose})>
   listed(String game) {
+    game = slashed(game);
     if (!Directory(game).existsSync()) return const [];
     final out = [
       for (final (name, dir) in _candidates(game))
@@ -216,10 +216,10 @@ final class SliceOverlays {
     if (p is! String || p.isEmpty) return null;
     final base = repo;
     final dir = p.startsWith('/') || RegExp(r'^[A-Za-z]:[/\\]').hasMatch(p)
-        ? p
+        ? slashed(p)
         : base == null
         ? null
-        : '$base/$p';
+        : '$base/${slashed(p)}';
     return dir != null && Directory(dir).existsSync() ? dir : null;
   }
 
@@ -234,7 +234,7 @@ final class SliceOverlays {
   /// The `metadata.yml` of the overlay [dir], or null without one.
   static Map? metadataOf(String dir) => _yaml('$dir/$metadataFile');
 
-  static String _nameOf(String dir) => dir.substring(dir.lastIndexOf('/') + 1);
+  static String _nameOf(String dir) => baseNameOf(dir);
 
   static Map? _yaml(String path) {
     final f = File(path);
@@ -441,6 +441,7 @@ Map<String, String> _namesOf(String dir) {
 /// The file [rel] of the overlay folder [dir] itself, of either form, or
 /// null.
 GameFile? overlayGameFile(String dir, String rel) {
+  dir = slashed(dir);
   if (PackedLayer.at(dir) case final pk?) return pk.file(rel);
   final f = File('$dir/$rel');
   return f.existsSync() ? GameFile.file(f.path) : null;
@@ -451,6 +452,7 @@ GameFile? overlayGameFile(String dir, String rel) {
 /// at the path it would have in the overlay's folder ([GameFile.diskPath]),
 /// or null.
 GameFile? diskGameFile(String path) {
+  path = slashed(path);
   if (FileSystemEntity.typeSync(path) == FileSystemEntityType.file) {
     return GameFile.file(path);
   }
@@ -471,6 +473,7 @@ GameFile? diskGameFile(String path) {
 /// overlay's folder ([sliceDiskPath]), with the overlay's loose files
 /// there. Empty when neither is there.
 List<GameFile> diskFiles(String path, {bool recursive = false}) {
+  path = slashed(path);
   for (var cut = path.lastIndexOf('/'); cut > 0;) {
     final dir = path.substring(0, cut);
     if (PackedLayer.at(dir) != null) {
@@ -503,6 +506,7 @@ List<({String rel, GameFile? file})> overlayEntries(
   String rel, {
   bool recursive = false,
 }) {
+  dir = slashed(dir);
   if (PackedLayer.at(dir) case final pk?) {
     return [
       for (final (path, file) in pk.list(rel, recursive: recursive))

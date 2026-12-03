@@ -221,8 +221,8 @@ extension _SliceRecords on SliceRun {
       // game folder lists an episode's files from it).
       final root = Directory('$dir/scripts');
       return [
-        for (final f in root.listSync(recursive: true).whereType<File>())
-          'scripts/${f.path.substring(root.path.length + 1).replaceAll(r'\\', '/')}',
+        for (final f in listSlashed(root, recursive: true).whereType<File>())
+          'scripts/${f.path.substring(root.path.length + 1)}',
       ]..sort();
     });
     if (exeBytes != null) {

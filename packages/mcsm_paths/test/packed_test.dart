@@ -34,7 +34,7 @@ void _stack(String game) {
 void main() {
   late String folder, packed;
   setUpAll(() {
-    final tmp = Directory.systemTemp.createTempSync('packed').path;
+    final tmp = slashed(Directory.systemTemp.createTempSync('packed').path);
     addTearDown(() => Directory(tmp).deleteSync(recursive: true));
     folder = '$tmp/folder';
     packed = '$tmp/packed';
