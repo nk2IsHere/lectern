@@ -154,57 +154,52 @@ def _near(px, py, x0, y0, x1, y1, d):
     return (px - x0 - t * dx) ** 2 + (py - y0 - t * dy) ** 2 <= d * d
 
 
-def chevron(size, arm, d, left, mid):
+def chevron(size, arm, d, left, mid, shift):
     """The texels of a chevron of two strokes [d] from their lines, each
-    [arm] texels long, pointing left or right, its centre of mass on [mid]
-    in both axes. The strokes are drawn about the middle row and then moved
-    across by whole texels until the centre of mass of their texels is
-    nearest [mid]. Returns the texels and the move."""
-
-    def ink(tip):
-        end = tip + arm if left else tip - arm
-        return {
-            (x, y)
-            for y in range(size)
-            for x in range(size)
-            if _near(x + 0.5, y + 0.5, tip, mid, end, mid - arm, d)
-            or _near(x + 0.5, y + 0.5, tip, mid, end, mid + arm, d)
-        }
-
-    start = mid - arm / 2 if left else mid + arm / 2
-    texels = ink(start)
-    cx = sum(x + 0.5 for x, _ in texels) / len(texels)
-    move = round(mid - cx)
+    [arm] texels long, pointing left or right, its box centred on [mid] in
+    both axes and then moved [shift] whole texels toward its open side.
+    Returns the texels and the centre of their box less [mid]."""
+    tip = mid - arm / 2 if left else mid + arm / 2
+    end = tip + arm if left else tip - arm
+    texels = {
+        (x, y)
+        for y in range(size)
+        for x in range(size)
+        if _near(x + 0.5, y + 0.5, tip, mid, end, mid - arm, d)
+        or _near(x + 0.5, y + 0.5, tip, mid, end, mid + arm, d)
+    }
+    xs = [x for x, _ in texels]
+    ys = [y for _, y in texels]
+    # Snapped to the grid with the box's centre on [mid].
+    move = round(mid - (min(xs) + max(xs) + 1) / 2) + (shift if left else -shift)
     texels = {(x + move, y) for x, y in texels}
-    cx = sum(x + 0.5 for x, _ in texels) / len(texels)
-    cy = sum(y + 0.5 for _, y in texels) / len(texels)
-    return texels, (move, cx - mid, cy - mid)
+    xs = [x for x, _ in texels]
+    return texels, ((min(xs) + max(xs) + 1) / 2 - mid, (min(ys) + max(ys) + 1) / 2 - mid)
 
 
 def arrow():
-    """A right-pointing chevron, its centre of mass on the texture's
-    middle."""
+    """A right-pointing chevron, its box centred on the texture's middle."""
     p = Picture(64, 64)
-    texels, (move, ox, oy) = chevron(64, 15.0, 1.6, False, 32.0)
+    texels, (ox, oy) = chevron(64, 15.0, 1.6, False, 32.0, 0)
     for x, y in texels:
         p.px[y * 64 + x] = WHITE
-    print(f"ui_listToggle_arrow: moved {move} texels, centre of mass {ox:+.2f}, {oy:+.2f} off the middle")
+    print(f"ui_listToggle_arrow: box centre {ox:+.1f}, {oy:+.1f} off the middle")
     p.save("ui_listToggle_arrow")
 
 
 def back_icon():
-    """A grey disc with a left-pointing chevron, the chevron's centre of
-    mass on the disc's centre."""
+    """A grey disc with a left-pointing chevron in it."""
     p = Picture(64, 64)
     mid = 32.0
-    texels, (move, ox, oy) = chevron(64, 11.0, 2.6, True, mid)
+    # A chevron in a shape reads centred one texel toward its open side.
+    texels, (ox, oy) = chevron(64, 11.0, 2.6, True, mid, 1)
     for y in range(64):
         for x in range(64):
             if (x + 0.5 - mid) ** 2 + (y + 0.5 - mid) ** 2 > 30 ** 2:
                 continue
             ink = (x, y) in texels
             p.px[y * 64 + x] = (40, 40, 40, 255) if ink else (200, 200, 200, 255)
-    print(f"ui_legend_backIcon: moved {move} texels, centre of mass {ox:+.2f}, {oy:+.2f} off the disc's centre")
+    print(f"ui_legend_backIcon: box centre {ox:+.1f}, {oy:+.1f} off the disc's centre")
     p.save("ui_legend_backIcon")
 
 
