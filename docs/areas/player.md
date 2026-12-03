@@ -123,10 +123,18 @@ takes the user's folder too. `settings.json` of the data folder holds the instal
 folder's place, which `gameDir` reads when the setup put it elsewhere. A release's runs keep no snapshots unless
 `--snapshots` asks for them and start no snapshot shadow.
 
-The bundles are unsigned for testers. macOS refuses the app on its first start. On macOS 14 and earlier, open it with
-right-click, Open and confirm. On macOS 15 and later, open it once, then choose Open Anyway in System Settings,
-Privacy & Security and confirm. Windows SmartScreen warns on the first start of the unpacked `<Name>.exe`: choose
-More info, then Run anyway.
+The bundles are unsigned for testers. macOS refuses the app on its first start: `spctl --assess` rejects the ad hoc
+signature and `syspolicy_check distribution` reports the missing notarization ticket as fatal. On macOS 14 and
+earlier, open it with right-click, Open and confirm. On macOS 15 and later, open it once, then choose Open Anyway in
+System Settings, Privacy & Security and confirm. `xattr -dr com.apple.quarantine <Name>.app` removes the download's
+mark and the refusal with it. Windows SmartScreen warns on the first start of the unpacked `<Name>.exe`: choose More
+info, then Run anyway. The AppImage needs `chmod +x` once.
+
+A release's check starts each bundle from a copy outside the checkout with only the system's folders on `PATH` and
+`MCSM_DATA` in the environment, as a release reads no `.env`. The player runs unattended with `--menu`, which opens the
+main menu where `--background=on` alone would start Ep101, once over a data folder that links a made game folder and
+once over an empty one, where the setup opens. `game update --check` of the bundled tool calls the game folder
+current.
 
 ### Starting
 
@@ -981,13 +989,17 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - Not run: the menu's turn into the setup after Settings, Game chose a new place and its conversion started, and the
   look's change when a second season becomes playable. An unattended run cannot drive the folder picker.
 - The UI layer is inside the game area's listener: a screen that takes the pointer must keep its clicks from the game.
-- Releases (`$MCSM_DATA/evidence/bundles/`): the macOS `.dmg`, the Windows zip and the Linux tarball and AppImage were
-  built from the branch and started from copies outside the checkout with no SDK on `PATH`, unattended. The macOS
-  tool for Intel Macs is checked under Rosetta only, as the owner decided (2026-12-03: no Intel Mac). The owner checks
-  a fresh computer per OS (Windows and Linux on the workstation, this Mac) once the production work is done. Not
-  checked: a Linux older than glibc 2.38; the refusal of a downloaded `.dmg` by Gatekeeper and
-  Open Anyway; SmartScreen on a downloaded zip; the setup's own start of the bundled tool. A player of a release logs
-  "snapshot shadow: not built", a developer's line.
+- Releases (`$MCSM_DATA/evidence/release/`): 0.1.0's `.dmg`, tarball and AppImage were built from the gated `main`
+  with the release scripts' commits and checked from copies outside the checkout: the main menu with its live
+  backdrop, in pictures with the About page's 0.1.0 on Metal and by the log on Vulkan on a headless GNOME Shell, the
+  setup over an empty data folder, the tool's update check natively and on macOS under Rosetta. The Windows zip waits
+  for the workstation under Windows (`$MCSM_DATA/release/0.1.0/windows-build.sh`). The owner checks a fresh computer
+  per OS once the production work is done. Not checked: an Intel Mac (Rosetta only, as the owner decided), a Linux
+  older than glibc 2.38, X11, the Gatekeeper dialog and Open Anyway on screen (an unattended run must not show it),
+  SmartScreen on a downloaded zip, the setup's own start of the bundled tool and a computer without the
+  redistributable or the SDKs. A player of a release logs "snapshot shadow: not built", a developer's line.
+- `--menu-press` stops the Linux player at its first picture with a null check in `RenderRepaintBoundary.toImage` on
+  the headless GNOME Shell, with and without `--background=on`; the menu and the setup draw without it. Not traced.
 - A widget rebuild during a RenderDelay hold repaints the held state; the exe draws nothing while holding.
 - Restart-at reopens the slice (10 to 20 s) and music restarts from its event start after a skip.
 - A route replayed faster than real time shows the UI's screens seconds behind the game (Ep201's settings route at 38 to

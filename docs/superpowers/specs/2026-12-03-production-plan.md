@@ -95,9 +95,12 @@ Status: the `.dmg`, the zip, the tarball and the AppImage built from the branch 
 checkout with no SDK on `PATH`: each found its tools and the game folder's mods (`hdr`, `ui`) and drew the main menu
 (Metal; Vulkan in session 0 on Windows and on a headless GNOME Shell on Linux). `game update --check` of the bundled
 tool called the game folder current (a copy of the live one, the workstation's shared one). The Linux bundles were
-built in the container of `tool/linux/Dockerfile` (Ubuntu 24.04) and need glibc 2.38 or newer. A build
-from a gated commit of `main`, an Intel Mac, a computer that never had the SDKs or Rust, and Gatekeeper and
-SmartScreen on downloaded copies are open.
+built in the container of `tool/linux/Dockerfile` (Ubuntu 24.04) and need glibc 2.38 or newer. Release 0.1.0: the
+`.dmg`, the tarball and the AppImage were built from the gated `main` (4b47b4f5b) with the release scripts' commits
+and checked the same way, the setup over an empty data folder too; the Windows zip waits for the workstation under
+Windows. On a copy with the download's quarantine `spctl` rejects the ad hoc signature and `syspolicy_check` calls the
+missing notarization fatal. An Intel Mac, a computer that never had the SDKs or Rust, the Gatekeeper dialog on screen
+and SmartScreen on a downloaded copy are open.
 
 **R3b. The README for players.** Once the first bundles are released, the README's Getting started splits in two:
 For players (download the bundle of your OS, open it, the setup does the rest) and For developers (today's steps:
