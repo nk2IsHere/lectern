@@ -19,7 +19,9 @@ Done goals leave this page: their results live in the area docs and their choice
 ### Docs and README that show the game
 
 - The documentation cleaned up and pruned (the hard limit may drop to 800 lines then) and a README that shows off both seasons and the menus: what mcsm is, screenshots of S1 and S2 in play and of the main menu, how to get a game from one's own installs (owner, 2026-12-02).
-- Status: not started.
+- Status: the docs are pruned (the area docs describe today's code; finished specs are gone) and the README is
+  rewritten with composed pictures from `tools/readme_images/`; the pictures wait for the owner's approval. The code
+  files over 800 lines are 31, so the limit at 800 needs that many splits first.
 
 ### The player made production grade
 
