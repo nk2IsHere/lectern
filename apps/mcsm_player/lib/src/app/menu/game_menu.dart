@@ -461,6 +461,8 @@ class GameMenuState extends State<GameMenu> {
     if (choice != null) {
       entry = entry.withJesse(jesseVoice(entry.season, choice));
     }
+    // The menu locks the starts of an overlay this player does not play.
+    if (entry.problem != null) return;
     _write?.cancel();
     _flush();
     // A deletion under way ends before the episode reads the store.

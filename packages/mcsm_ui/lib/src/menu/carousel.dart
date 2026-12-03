@@ -34,10 +34,15 @@ class UiCarouselCard {
     this.status = '',
     this.body = '',
     this.action,
+    this.note = '',
     this.legend = const [],
   });
 
   final String id, label, tag, title, status, body;
+
+  /// The lines in place of the action button of a card without [action],
+  /// such as why its episode does not start and the way to fix it.
+  final String note;
   final String? image, backdrop;
   final UiMenuButton? action;
 
@@ -156,6 +161,12 @@ abstract final class _Styles {
   static const status = UiTextStyle(
     font: 'GameplayBodySmall',
     glyphScale: 0.9,
+    shadowHeight: 2,
+  );
+  static const note = UiTextStyle(
+    font: 'GameplayBodySmall',
+    glyphScale: 0.9,
+    leading: 1.3,
     shadowHeight: 2,
   );
   static const body = UiTextStyle(
@@ -403,6 +414,16 @@ class UiCarouselState extends State<UiCarousel> {
                         node: _action,
                         onAdjust: (s) => select(index + s),
                       ),
+                    ),
+                  ] else if (card.note.isNotEmpty) ...[
+                    SizedBox(height: UiCarouselLayout.actionGap * px),
+                    UiText(
+                      card.note,
+                      key: ValueKey('${page.id}/${card.id}/note'),
+                      style: _Styles.note,
+                      align: UiAlign.left,
+                      width: UiCarouselLayout.bodyWidth,
+                      maxLines: 3,
                     ),
                   ],
                 ],

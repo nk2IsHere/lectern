@@ -4,6 +4,7 @@
 // list shows an episode's playthroughs [SRC Menu_Episodes.lua,
 // UI_CarouselElementEpisode.lua of S2].
 import 'package:mcsm_game/mcsm_game.dart' show GameSeason;
+import 'package:mcsm_paths/mcsm_paths.dart' show OverlayFit;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import 'episode_art.dart';
@@ -214,7 +215,11 @@ MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
         body: e.isEpisode
             ? t['episodes_descriptionEpisode${e.number}'] ?? ''
             : '',
-        action: _mainAction(m, e, label),
+        action: e.problem == null ? _mainAction(m, e, label) : null,
+        note: switch (e.problem) {
+          final p? => problemNote(p, e.name, label),
+          null => '',
+        },
         legend: [
           if (e.isEpisode)
             UiLegendEntry(
@@ -249,6 +254,30 @@ MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
     ),
     settings: null,
   );
+}
+
+/// The lines of a card whose overlay this player does not play, in place
+/// of its action: what is wrong with the episode [name] (its [label] in
+/// words) or with its season, then the way to fix it.
+String problemNote(OverlayProblem p, String name, String label) {
+  final what = p.overlay == name
+      ? label
+      : switch (p.overlay) {
+          's1' => seasonTitle(1),
+          's2' => seasonTitle(2),
+          final o => o,
+        };
+  return switch (p.fit) {
+    OverlayFit.older =>
+      '$what was made by an older version of the player.\n'
+          'Open Settings, Game, Update Game Folder.',
+    OverlayFit.migrating =>
+      'The update of $what did not finish.\n'
+          'Open Settings, Game, Update Game Folder.',
+    OverlayFit.newer || OverlayFit.readable =>
+      '$what was made by a newer version of the player.\n'
+          'Update the player in Settings, Game.',
+  };
 }
 
 /// The card of the newest save's episode, which the episode select opens
@@ -292,8 +321,12 @@ UiMenuButton _mainAction(GameMenuState m, CatalogEntry e, String label) {
   // nodes read in the menu's session give the Crowd Play variants.
   String text(String s) => s.replaceAll('{EPISODE NUMBER}', label);
   // A playthrough whose Jesse the episode lacks takes no start here.
+  // Nor one whose Jesse's overlay this player does not play.
   final jesse = m.seasons[e.season]?.jesse[slot];
-  final locked = jesse != null && !e.holds(jesseVoice(e.season, jesse));
+  final locked =
+      jesse != null &&
+      (!e.holds(jesseVoice(e.season, jesse)) ||
+          e.withJesse(jesseVoice(e.season, jesse)).problem != null);
   if (last case final save?) {
     return UiMenuButton(
       'action',
@@ -337,13 +370,27 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
   final slots = {for (final s in all) s.slot}.toList()..sort(bySlot);
   final fresh =
       'saveslot${slots.isEmpty ? 1 : slotNumber(slots.last) + 1}.bundle';
-  final info = episodeInfo(m, e);
+  final label = stripMarkup(episodeTitles(m, e).$1);
+  final base = episodeInfo(m, e);
+  // An episode this player does not play shows why in its panel, and its
+  // starts are locked.
+  final problem = e.problem;
+  final info = problem == null
+      ? base
+      : UiItemInfo(
+          backdrop: base.backdrop,
+          image: base.image,
+          heading: base.heading,
+          title: base.title,
+          body: problemNote(problem, e.name, label),
+        );
+  final locked = problem != null;
   String playthrough(String slot) => 'Playthrough ${slotNumber(slot)}';
   final imports = e.season == 2 && e.number == 1 ? seasonOneSlots(m) : null;
   return (
     page: UiMenuPage(
       id: id,
-      header: stripMarkup(episodeTitles(m, e).$1),
+      header: label,
       items: [
         // The newest save of each playthrough in this episode.
         for (final slot in slots)
@@ -357,6 +404,7 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
                 'save': last.bundle,
                 'slot': slot,
               }),
+              locked: locked,
               info: info,
             ),
         // A playthrough of the list has saves, which the new game's
@@ -367,16 +415,18 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
             'New Game · ${playthrough(slot)}',
             () => confirmNewGame(
               m,
-              stripMarkup(episodeTitles(m, e).$1),
+              label,
               slot,
               () => m.start(e, newGameStart(m, e, slot)),
             ),
+            locked: locked,
             info: info,
           ),
         UiMenuButton(
           'new',
           slots.isEmpty ? 'New Game' : 'New Game · New Playthrough',
           () => m.start(e, newGameStart(m, e, fresh)),
+          locked: locked,
           info: info,
         ),
         // The Jesse of the new playthrough, as each season's character

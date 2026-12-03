@@ -1,9 +1,18 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_player/src/app/brightness.dart';
+import 'package:mcsm_player/src/app/launch/args.dart' show InputDevice;
+import 'package:mcsm_player/src/app/menu/episode_pages.dart';
 import 'package:mcsm_player/src/app/menu/game_catalog.dart';
+import 'package:mcsm_player/src/app/menu/game_menu.dart';
+import 'package:mcsm_player/src/app/menu/menu_pages.dart';
+import 'package:mcsm_player/src/app/menu/menu_service.dart';
+import 'package:mcsm_player/src/app/platform/bindings.dart';
+import 'package:mcsm_ui/mcsm_ui.dart';
 
 /// The main menu over synthetic game folders whose overlays record each
 /// format state: current, older, a migration left unfinished and newer.
@@ -93,5 +102,77 @@ void main() {
     final ep201 = readCatalog(root.path)[2]!.first;
     expect(ep201.problem, isNull);
     expect(ep201.withJesse('female').problem?.fit, OverlayFit.migrating);
+  });
+
+  testWidgets('an episode the player does not play shows why in place of '
+      'its action, and its starts are locked', (tester) async {
+    await tester.runAsync(() async => folder());
+    final catalog = readCatalog(root.path);
+    final kit = (await tester.runAsync(
+      () async => UiKit(await UiAssets.load('${root.path}/none', textures: [])),
+    ))!;
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final started = <String>[];
+    const empty = MenuSeasonData(texts: {}, saves: [], prefs: {});
+    await tester.pumpWidget(
+      MaterialApp(
+        home: UiTheme(
+          kit: kit,
+          child: GameMenu(
+            catalog: catalog,
+            stores: const {},
+            seasons: const {2: empty},
+            options: PlayerOptions(
+              inputDevice: InputDevice.auto,
+              pads: const [],
+              renderPrefs: const {brightnessKey: '100'},
+              onInputDevice: (_) {},
+              onRenderPref: (_, _) {},
+              bindings: InputBindings.defaults(),
+              onBindings: (_) {},
+            ),
+            onStart: (s) => started.add(s.entry.name),
+            onExit: () {},
+          ),
+        ),
+      ),
+    );
+    final state = tester.state<GameMenuState>(find.byType(GameMenu));
+    state.open('episodes');
+    await tester.pump(const Duration(milliseconds: 400));
+    final cards = {
+      for (final c in buildMenuPage(state, 'episodes').carousel!.cards) c.id: c,
+    };
+    expect(cards['ep201']!.action, isNotNull);
+    expect(cards['ep201']!.note, isEmpty);
+    expect(cards['ep205']!.action, isNotNull);
+    for (final (name, first, fix) in [
+      ('ep202', 'was made by an older version', 'Update Game Folder'),
+      ('ep203', 'did not finish', 'Update Game Folder'),
+      ('ep204', 'was made by a newer version', 'Update the player'),
+    ]) {
+      expect(cards[name]!.action, isNull, reason: name);
+      expect(cards[name]!.note, contains(first), reason: name);
+      expect(cards[name]!.note, contains(fix), reason: name);
+    }
+    // More Options of Ep203 shows the reason in its panel and locks its
+    // starts. A start the menu is asked for anyway does not reach the game.
+    final ep203 = catalog[2]!.firstWhere((e) => e.name == 'ep203');
+    final page = episodePage(state, 'ep203', const []).page;
+    final starts = page.items.whereType<UiMenuButton>().where(
+      (b) => b.id.startsWith('new') || b.id.startsWith('continue'),
+    );
+    expect(starts, isNotEmpty);
+    expect(starts.every((b) => b.locked), isTrue);
+    expect(starts.first.info!.body, contains('did not finish'));
+    state.start(ep203, newGameStart(state, ep203, 'saveslot1.bundle'));
+    state.start(
+      catalog[2]!.first,
+      newGameStart(state, catalog[2]!.first, 'saveslot1.bundle'),
+    );
+    expect(started, ['ep201']);
+    await tester.pump(const Duration(seconds: 2));
   });
 }
