@@ -128,10 +128,9 @@ typedef MigrationRun = ({int done, int held, int failed});
 
 /// Runs the plan of each overlay of [game] that is not current with
 /// [work]. The journal `migrating:` is written first, then the work runs,
-/// then the overlay gets the new format and a provenance step with the
-/// tools' [commit] in its text (none in a release). The step has no `at:`.
-/// The commit rule of `game update` reads `at:` as the commit whose slicer
-/// made the converted files, which only a remake changes. A season follows
+/// then the overlay gets the new format and a provenance step at the tools'
+/// [commit] (none in a release). The reminder of `game update` lists the
+/// slicer's commits since that step. A season follows
 /// its episodes. It is balanced after a refresh or a remake of one of them,
 /// takes their lowest format and waits while one of them is held or failed.
 /// An overlay left with `migrating:` by a crash runs its plan again from its
@@ -158,7 +157,7 @@ Future<MigrationRun> runMigrations(
   final waiting = <String>{}, moved = <String>{};
   final date = DateTime.now().toUtc().toIso8601String().substring(0, 10);
   MadeStep stepOf(MigrationPlan p) => (
-    at: null,
+    at: commit,
     step:
         '$date: migrated from format ${p.from} to ${p.to}: ${planText(p)} '
         '(mcsm game update${commit == null ? '' : ' at $commit'})',

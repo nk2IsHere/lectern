@@ -35,6 +35,13 @@ Future<List<String>> episodeStale(String episode, String repo) async {
   return (await _SlicerHistory.of(repo)).since(made);
 }
 
+/// The reminder line of the episode [name] whose slicer changed by the
+/// commits [why] ([episodeStale]) since its last step, the newest first.
+String slicerReminder(String name, List<String> why) => why.length == 1
+    ? '$name: the slicer changed since its last step (${why.single})'
+    : '$name: the slicer changed since its last step (${why.length} commits, '
+          'the newest ${why.first})';
+
 /// The checkout's history as far as the slicer goes, read once with two git
 /// calls (the update's check runs on every `prismarine run`): every commit
 /// in order, and those that changed [slicerSources].

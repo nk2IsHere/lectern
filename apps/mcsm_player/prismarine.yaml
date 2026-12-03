@@ -15,8 +15,8 @@ assets:
     out: build/snapshot-shadow
     inputs: [tool/build_shadow.dart, tool/workspace.dart, ../mcsm_shadow, ../../packages, ../../pubspec.lock]
     exists: [bundle/bin/snapshot_shadow]
-  # mcsm, the tool that makes the game folder, compiled once per change of
-  # its sources (a kernel file: dart starts it in a fraction of a second).
+  # mcsm, the tool that makes the game folder, built with its native assets
+  # once per change of its sources.
   mcsm:
     run: [dart, tool/build_mcsm.dart, '--out={out}']
     out: build/mcsm-tool
@@ -38,7 +38,7 @@ assets:
   # made whole, an episode whose slicer changed made again, cooked records
   # following their records (docs/superpowers/specs/2026-11-25-player-as-app.md).
   game:
-    run: [dart, build/mcsm-tool/mcsm.dill, game, update]
-    current: [dart, build/mcsm-tool/mcsm.dill, game, update, --check]
+    run: [build/mcsm-tool/bundle/bin/mcsm, game, update]
+    current: [build/mcsm-tool/bundle/bin/mcsm, game, update, --check]
     out: ../../data
     out-env: MCSM_DATA

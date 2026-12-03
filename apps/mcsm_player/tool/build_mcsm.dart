@@ -1,7 +1,8 @@
-// Compiles mcsm (tools/mcsm/bin/mcsm.dart) to a kernel file, mcsm.dill, in
-// the folder that --out names. The player's asset step `mcsm` in
-// prismarine.yaml runs it when the tool's sources change, and the step
-// `game` runs the kernel file: dart starts it without compiling the tool.
+// Builds mcsm (tools/mcsm/bin/mcsm.dart) with its native assets into the
+// folder that --out names, as `bundle/bin/mcsm`. The player's asset step
+// `mcsm` in prismarine.yaml runs it when the tool's sources change, and the
+// step `game` runs the built tool. The archive library of a packed game
+// folder is a native asset, which a kernel file run by dart does not load.
 import 'dart:io';
 
 import 'workspace.dart';
@@ -20,12 +21,11 @@ Future<void> main(List<String> args) async {
     Platform.script.toFilePath(),
   ).parent.parent.parent.parent.path;
   await resolveWorkspace(repo);
-  final p = await Process.start(Platform.resolvedExecutable, [
-    'compile',
-    'kernel',
-    '$repo/tools/mcsm/bin/mcsm.dart',
-    '-o',
-    '$out/mcsm.dill',
-  ], mode: ProcessStartMode.inheritStdio);
+  final p = await Process.start(
+    Platform.resolvedExecutable,
+    ['build', 'cli', '-t', 'bin/mcsm.dart', '-o', Directory(out).absolute.path],
+    workingDirectory: '$repo/tools/mcsm',
+    mode: ProcessStartMode.inheritStdio,
+  );
   exit(await p.exitCode);
 }

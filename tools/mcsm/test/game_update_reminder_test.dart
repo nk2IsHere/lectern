@@ -1,0 +1,144 @@
+import 'dart:io';
+
+import 'package:args/command_runner.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_tool/src/commands/game_command.dart';
+import 'package:mcsm_tool/src/game/game_metadata.dart';
+import 'package:mcsm_tool/src/game/game_update.dart';
+import 'package:test/test.dart';
+
+/// `mcsm game update` over a synthetic game folder of S1 and a checkout
+/// whose slicer changed after the episodes' last step: a reminder, not a
+/// remake.
+void main() {
+  late Directory tmp;
+  late String repo, game, installs;
+  final commits = <String>[];
+
+  Future<String> git(List<String> args) async {
+    final r = await Process.run('git', [
+      '-C',
+      repo,
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      ...args,
+    ]);
+    expect(r.exitCode, 0, reason: '${r.stderr}');
+    return '${r.stdout}'.trim();
+  }
+
+  Future<void> commit(String rel, String text) async {
+    (File(
+      '$repo/$rel',
+    )..parent.createSync(recursive: true)).writeAsStringSync(text);
+    await git(['add', rel]);
+    await git(['commit', '-q', '-m', rel]);
+    commits.add(await git(['rev-parse', '--short=8', 'HEAD']));
+  }
+
+  setUp(() async {
+    tmp = Directory.systemTemp.createTempSync('game_update_reminder');
+    repo = '${tmp.path}/repo';
+    game = '${tmp.path}/game';
+    installs = '${tmp.path}/installs';
+    Directory(repo).createSync();
+    Directory('$installs/s1').createSync(recursive: true);
+    await git(['init', '-q']);
+    commits.clear();
+    await commit('tools/mcsm/lib/src/slice/a.dart', '1');
+    await commit('README.md', 'a change outside the slicer');
+    await commit('tools/mcsm/lib/src/slice/a.dart', '2');
+  });
+  tearDown(() => tmp.deleteSync(recursive: true));
+
+  /// Every S1 slice of the game folder, made at [at], with its cooked
+  /// records newer than its files.
+  void folder(String at, {Set<String> skip = const {}}) {
+    void write(String rel, String text, DateTime time) =>
+        (File('$game/$rel')..parent.createSync(recursive: true))
+          ..writeAsStringSync(text)
+          ..setLastModifiedSync(time);
+    final made = DateTime(2026), cooked = DateTime(2026, 2);
+    write('s1/metadata.yml', '# s1.\nformat: $gameFormat\n', made);
+    for (final s in gameSlices.where((s) => s.season == 's1')) {
+      if (skip.contains(s.name)) continue;
+      write(
+        '${s.name}/metadata.yml',
+        metadataText(
+          '${s.name}: an episode of s1.',
+          dependencies: const ['s1'],
+          provenance: [(at: at, step: 'made')],
+          format: gameFormat,
+        ),
+        made,
+      );
+      write('${s.name}/manifest.json', '{}', made);
+      for (final k in cookedNames) {
+        write('${s.name}/cooked/$k.json', '{}', cooked);
+      }
+    }
+  }
+
+  Future<(int, String)> update(List<String> args) async {
+    final out = StringBuffer();
+    final sliced = <List<String>>[];
+    final code =
+        await (CommandRunner<int>('mcsm', '')..addCommand(
+              GameCommand(out, (a) async {
+                sliced.add(a);
+                return 1;
+              }),
+            ))
+            .run([
+              'game',
+              'update',
+              '--out=$game',
+              '--repo=$repo',
+              '--installs=$installs',
+              ...args,
+            ]);
+    expect(sliced, isEmpty);
+    return (code!, '$out');
+  }
+
+  test(
+    'a folder current at the last slicer commit has nothing to do',
+    () async {
+      folder(commits.last);
+      final (code, out) = await update(['--check']);
+      expect(out, contains('game: current'));
+      expect(out, isNot(contains('slicer changed')));
+      expect(code, 0);
+    },
+  );
+
+  test(
+    'a slicer commit since the last step is a reminder, not a remake',
+    () async {
+      folder(commits.first);
+      final (code, out) = await update(['--check']);
+      expect(
+        out,
+        contains(
+          'ep101: the slicer changed since its last step (${commits.last} ',
+        ),
+      );
+      expect(out, contains('register a migration if its output changed'));
+      expect(out, contains('game: current'));
+      expect(code, 0);
+      // The update itself makes nothing.
+      final (again, text) = await update(const []);
+      expect((again, text.contains('game: current')), (0, true));
+    },
+  );
+
+  test('a missing episode of a made season is made', () async {
+    folder(commits.last, skip: {'ep102'});
+    final (code, out) = await update(['--check']);
+    expect(out, contains('ep102: missing, to be made from the installs'));
+    expect(out, contains('game: 1 to do'));
+    expect(code, 1);
+  });
+}

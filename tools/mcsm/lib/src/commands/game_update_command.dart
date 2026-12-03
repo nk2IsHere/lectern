@@ -4,6 +4,7 @@ import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../game/game_balance.dart';
+import '../game/game_metadata.dart';
 import '../game/game_migrate.dart';
 import '../game/game_migrate_work.dart';
 import '../game/game_migrations.dart';
@@ -15,21 +16,18 @@ import 'game_command.dart' show gameSlices;
 /// `update [--check] [--season=…] [--slice=…]`: the game folder brought up
 /// to date from the installs, the player's `game` step (its
 /// prismarine.yaml): a season without a folder made whole, each overlay
-/// below the tools' format migrated (`game_migrations.dart`), each episode
-/// whose slicer code changed since its `provenance:` made again, and each
+/// below the tools' format migrated (`game_migrations.dart`) and each
 /// episode's cooked records (agents, symbols, branches) cooked again where
 /// missing or older than its records. A folder made here also gets its
 /// pointers to the repository's mods (`mcsm game mods`); an existing folder
-/// gets them only from that command. `--check` prints what is stale and
-/// exits 0 only when nothing is.
+/// gets them only from that command. An episode whose slicer code changed
+/// since its last step is not made again: the update prints a reminder to
+/// register a migration. `--check` prints what is to do and the reminders
+/// and exits 0 only when nothing is to do.
 class GameUpdateCommand extends Command<int> {
   GameUpdateCommand(this.out, this.runSlicer) {
     argParser
       ..addFlag('check', help: 'Only say what is stale (exit 1 when any).')
-      ..addFlag(
-        'accept-changes',
-        help: 'Take a remake that changes files the episode has.',
-      )
       ..addOption('season', allowed: ['s1', 's2'])
       ..addOption('slice', help: 'Only this episode (`ep101`, …).')
       ..addOption(
@@ -40,6 +38,7 @@ class GameUpdateCommand extends Command<int> {
             'archives, folder writes files. By default a remade episode '
             'keeps its form and a new season is packed.',
       )
+      ..addOption('out', help: 'The game folder (default: converted/game).')
       ..addOption('repo', help: 'The mcsm checkout (default: found from here).')
       ..addOption(
         'installs',
@@ -68,7 +67,7 @@ class GameUpdateCommand extends Command<int> {
         repo;
     final only = argResults!['slice'] as String?;
     final into = argResults!['into'] as String?;
-    final game = gameDir();
+    final game = (argResults!['out'] as String?) ?? gameDir();
     final seasons = [
       for (final season in ['s1', 's2'])
         if ((argResults!['season'] == null ||
@@ -106,21 +105,38 @@ class GameUpdateCommand extends Command<int> {
         '${t.name}: format ${plan.from} to ${plan.to}, ${planText(plan)}',
       );
     }
-    final stale = <GameSlice>[];
+    // An episode of a made season without its folder is made. The commit
+    // rule is a reminder: the slicer's commits since an episode's last step
+    // that no migration covers.
+    final pending = {for (final (t, _) in migrate) t.name};
+    final missing = <GameSlice>[];
+    var reminded = 0;
     for (final season in seasons) {
       if (fresh.contains(season)) continue;
       for (final s in slicesOf(season)) {
+        if (pending.contains(s.name)) continue;
         final why = await episodeStale('$game/${s.name}', repo);
         if (why.isEmpty) continue;
-        if (holdOf('$game/${s.name}') case final held?) {
-          out.writeln('${s.name}: stale, held ($held)');
+        if (overlayMetadata('$game/${s.name}') == null) {
+          if (holdOf('$game/${s.name}') case final held?) {
+            out.writeln('${s.name}: missing, held ($held)');
+            continue;
+          }
+          missing.add(s);
+          out.writeln('${s.name}: missing, to be made from the installs');
           continue;
         }
-        stale.add(s);
-        out.writeln(
-          '${s.name}: stale (${why.length == 1 ? why.first : '${why.length} commits'})',
-        );
+        reminded++;
+        out.writeln(slicerReminder(s.name, why));
       }
+    }
+    if (reminded > 0) {
+      out.writeln(
+        'game: the slicer changed and the format did not; register a '
+        'migration if its output changed '
+        '(tools/mcsm/lib/src/game/game_migrations.dart), else mark the '
+        'episodes current (mcsm game mark <episode>… --step=… --at=<commit>)',
+      );
     }
     // Each season's records walked once.
     final newest = {
@@ -130,16 +146,18 @@ class GameUpdateCommand extends Command<int> {
     Map<String, List<String>> records() => {
       for (final season in newest.keys)
         for (final s in slicesOf(season))
-          if (staleRecords('$game/${s.name}', newest[season]!) case final r
-              when r.isNotEmpty)
-            s.name: r,
+          // A missing episode's records come with its making.
+          if (Directory('$game/${s.name}').existsSync())
+            if (staleRecords('$game/${s.name}', newest[season]!) case final r
+                when r.isNotEmpty)
+              s.name: r,
     };
     final cook = records();
     for (final season in fresh) {
       out.writeln('$season: no folder yet, to be made from the installs');
     }
     cook.forEach((e, r) => out.writeln('$e: cooked ${r.join(', ')} stale'));
-    final todo = fresh.length + migrate.length + stale.length + cook.length;
+    final todo = fresh.length + migrate.length + missing.length + cook.length;
     if (argResults!['check'] as bool) {
       out.writeln(todo == 0 ? 'game: current' : 'game: $todo to do');
       return todo == 0 ? 0 : 1;
@@ -204,28 +222,28 @@ class GameUpdateCommand extends Command<int> {
       step += migrate.length;
       failed += run.failed;
     }
-    final remade = <String>{};
-    for (final s in stale) {
+    final made = <String>{};
+    for (final s in missing) {
       step++;
-      // A remake that changes the episode is left for a look (recorded in
-      // its provenance), not a failure of the update.
       if (await remakeEpisode(
         s,
         game: game,
         installs: installs,
         commit: commit,
-        acceptChanges: argResults!['accept-changes'] as bool,
+        acceptChanges: true,
         runSlicer: runSlicer,
         out: out,
         progress: progress,
         intoArchive: into == null ? null : into == 'archive',
       )) {
-        remade.add(s.season);
+        made.add(s.season);
+      } else {
+        failed++;
       }
     }
-    // A remake puts its changes in its episode: the season takes back the
+    // A made episode holds every file it sees: the season takes back the
     // versions most of its episodes now hold.
-    for (final season in remade) {
+    for (final season in made) {
       progress('$season balancing');
       final b = await balanceSeason(game, season);
       out.writeln(

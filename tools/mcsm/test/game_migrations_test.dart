@@ -254,8 +254,8 @@ void main() {
         expect(migratingTo(meta(name)), isNull, reason: name);
         expect(provenanceOf(meta(name)).last.step, contains('to 3'));
       }
-      // The commit rule reads the commit of the last make, not the migration.
-      expect(lastMade(meta('ep1')), 'aaaaaaaa');
+      // The reminder of the slicer's commits counts from the migration.
+      expect(lastMade(meta('ep1')), 'bbbbbbbb');
       expect(provenanceOf(meta('ep1')).last.step, contains('at bbbbbbbb'));
       expect(SliceOverlays.dependenciesOf(meta('ep1')), ['s1']);
       expect(
