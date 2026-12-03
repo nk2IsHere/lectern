@@ -396,20 +396,21 @@ class NativeMesh {
 }
 
 /// mcsm_convert's effects file [path]: through the package's URI where it
-/// resolves (`dart run`), else in the repository the tool runs from (a
-/// compiled `mcsm` has no package configuration).
+/// resolves (`dart run`), else under [mcsmRoot], the release or the
+/// repository that the tool runs from (a compiled `mcsm` has no package
+/// configuration).
 File effectsFile(String path) {
   final uri = Isolate.resolvePackageUriSync(
     Uri.parse('package:mcsm_convert/effects/$path'),
   );
   if (uri != null) return File.fromUri(uri);
-  final repo = mcsmRepo();
-  if (repo != null) {
-    final f = File('$repo/packages/mcsm_convert/lib/effects/$path');
+  final root = mcsmRoot();
+  if (root != null) {
+    final f = File('$root/packages/mcsm_convert/lib/effects/$path');
     if (f.existsSync()) return f;
   }
   throw StateError(
-    'no mcsm_convert effects file $path: run under dart run, or from the '
-    'mcsm repository',
+    'no mcsm_convert effects file $path: run under dart run, from the mcsm '
+    'repository or from a release',
   );
 }

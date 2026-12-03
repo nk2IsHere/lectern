@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'src/game_file.dart';
+import 'src/release.dart';
 import 'src/slashed.dart';
 import 'src/slice_files.dart';
 
@@ -23,6 +24,7 @@ export 'src/list_slashed.dart';
 export 'src/overlay_pack.dart';
 export 'src/packed_layer.dart' show PackedLayer;
 export 'src/read_text.dart';
+export 'src/release.dart';
 export 'src/slashed.dart';
 export 'src/slice_files.dart';
 
@@ -151,6 +153,11 @@ String? mcsmRepo({String? from}) {
     dir = parent;
   }
 }
+
+/// The folder with the repository's files that the tools and the player read
+/// at run time, such as `mods/` and the shader sources: the resources of the
+/// release that holds the running program, else [mcsmRepo], else null.
+String? mcsmRoot() => McsmRelease.current?.resources ?? mcsmRepo();
 
 /// [mcsmData] from [from] (default: the working directory) and
 /// [environment] (default: the process's).

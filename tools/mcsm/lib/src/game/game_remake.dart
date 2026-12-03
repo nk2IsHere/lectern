@@ -27,10 +27,12 @@ const slicerSources = [
 /// Why [episode] is stale against the checkout [repo]: the commits that
 /// changed the slicer since the last commit its `provenance:` steps name,
 /// `['no commit recorded']` without one, `['missing']` without the
-/// overlay; empty when current.
-Future<List<String>> episodeStale(String episode, String repo) async {
+/// overlay; empty when current. Without a checkout (a release) only a
+/// missing overlay is stale.
+Future<List<String>> episodeStale(String episode, String? repo) async {
   final meta = overlayMetadata(episode);
   if (meta == null) return const ['missing'];
+  if (repo == null) return const [];
   final made = lastMade(meta);
   if (made == null) return const ['no commit recorded'];
   return (await _SlicerHistory.of(repo)).since(made);

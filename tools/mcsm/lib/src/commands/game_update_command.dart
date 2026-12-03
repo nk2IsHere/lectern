@@ -20,8 +20,8 @@ import 'game_command.dart' show gameSlices, seasonInstalls;
 /// below the tools' format migrated (`game_migrations.dart`) and each
 /// episode's cooked records (agents, symbols, branches) cooked again where
 /// missing or older than its records. A folder made here also gets its
-/// pointers to the repository's mods (`mcsm game mods`); an existing folder
-/// gets them only from that command. Each episode's female overlay
+/// pointers to the mods of the repository or the release (`mcsm game
+/// mods`); an existing folder gets them only from that command. Each episode's female overlay
 /// (`ep101_female`) is made where missing, unless `--no-female`. An episode
 /// whose slicer code changed since its last step is not made again: the
 /// update prints a reminder to register a migration. `--check` exits 0
@@ -68,10 +68,16 @@ class GameUpdateCommand extends Command<int> {
 
   @override
   Future<int> run() async {
+    // A release has no checkout: its commit is the one it was built from,
+    // the commit rule's reminder is left out and no install is looked for
+    // beside a checkout.
+    final release = McsmRelease.current;
     final repo =
         (argResults!['repo'] as String?) ??
-        mcsmRepo() ??
-        (throw UsageException('not in the mcsm repository', usage));
+        (release == null ? mcsmRepo() : null);
+    if (repo == null && release == null) {
+      throw UsageException('not in the mcsm repository or a release', usage);
+    }
     final Map<String, String> installs;
     try {
       installs = await seasonInstalls(argResults!, repo, out);
@@ -197,13 +203,15 @@ class GameUpdateCommand extends Command<int> {
       out.writeln('game: current');
       return 0;
     }
-    final commit = (await Process.run('git', [
-      '-C',
-      repo,
-      'rev-parse',
-      '--short=8',
-      'HEAD',
-    ])).stdout.toString().trim();
+    final commit = repo == null
+        ? release!.commit
+        : (await Process.run('git', [
+            '-C',
+            repo,
+            'rev-parse',
+            '--short=8',
+            'HEAD',
+          ])).stdout.toString().trim();
     var step = 0, failed = 0;
     void progress(String what) => out.writeln('progress: $step/$todo $what');
     for (final season in fresh) {
@@ -225,7 +233,7 @@ class GameUpdateCommand extends Command<int> {
     // A game folder made here points to the repository's mods, as
     // `mcsm game mods` would.
     if (fresh.isNotEmpty) {
-      for (final m in repoMods(repo)) {
+      for (final m in repoMods(repo ?? release!.resources)) {
         final pointer = File(modPointer(game, m));
         if (pointer.existsSync()) continue;
         pointer.writeAsStringSync(modPointerText(m));

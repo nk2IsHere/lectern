@@ -176,7 +176,7 @@ class CookCommand extends Command<int> {
     if (argResults!['programs'] == true && s1) {
       final t = Stopwatch()..start();
       final impellerc = mcsmImpellerc();
-      final repo = _repo();
+      final repo = _sourceRoot();
       final emitted =
           (argResults!['tt-emitted'] as String?) ??
           '$repo/packages/mcsm_look_scene/shaders/tt_mesh';
@@ -335,17 +335,18 @@ String? _season(String slice) {
   return m?[1];
 }
 
-/// The repository this tool runs from: the nearest directory up from here
-/// holding `packages/mcsm_look_scene`.
-String _repo() {
-  var d = Directory.current.absolute;
-  while (!Directory('${d.path}/packages/mcsm_look_scene').existsSync()) {
-    if (d.parent.path == d.path) {
-      throw StateError('not inside the mcsm repository');
-    }
-    d = d.parent;
+/// The folder with `packages/mcsm_look_scene`'s shader sources: the release
+/// that holds this tool or the repository of the working directory.
+String _sourceRoot() {
+  final root = mcsmRoot();
+  if (root == null ||
+      !Directory('$root/packages/mcsm_look_scene').existsSync()) {
+    throw StateError(
+      'no shader sources of mcsm_look_scene: run inside the mcsm repository '
+      'or from a release',
+    );
   }
-  return d.path;
+  return root;
 }
 
 void _writeJson(String path, Object? v) => File(path)

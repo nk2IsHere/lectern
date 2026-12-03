@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:mcsm_paths/mcsm_paths.dart'
+    show McsmRelease, SliceOverlays, gameDir;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_render/prismarine_render.dart' show onGpuSubmit;
 
@@ -63,6 +65,13 @@ Future<void> main(List<String> argv) async {
     log('error: $e');
     exit(64);
   }
+  if (McsmRelease.current case final r?) {
+    log(
+      'release ${r.version} (${r.commit}): tools in ${r.tools}, '
+      'mods and shader sources in ${r.resources}, mods of the game folder: '
+      '${_gameMods()}',
+    );
+  }
   runZonedGuarded(
     () async {
       try {
@@ -90,4 +99,17 @@ String? _opt(List<String> argv, String name) {
     if (a.startsWith('--$name=')) return a.substring(name.length + 3);
   }
   return null;
+}
+
+/// The mods that the game folder's pointers reach, or why none are read.
+String _gameMods() {
+  try {
+    final mods = [
+      for (final o in SliceOverlays.listed(gameDir()))
+        if (o.mod) o.name,
+    ];
+    return mods.isEmpty ? 'none' : mods.join(', ');
+  } on StateError catch (e) {
+    return 'none ($e)';
+  }
 }

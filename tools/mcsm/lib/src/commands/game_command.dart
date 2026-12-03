@@ -487,10 +487,11 @@ List<String> _folders(Object? only) => [
 /// Each season's install for a `game` command by [findSeasonInstalls], its
 /// options `--s1`, `--s2` and `--installs` first and the setup's
 /// `settings.json` of the data folder, with a line in [out] of the place
-/// each came from.
+/// each came from. Without a checkout [repo] (a release) the installs
+/// beside a checkout are not looked for.
 Future<Map<String, String>> seasonInstalls(
   ArgResults args,
-  String repo,
+  String? repo,
   StringSink out,
 ) async {
   final env = {

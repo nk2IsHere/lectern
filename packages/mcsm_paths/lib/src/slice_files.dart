@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:yaml/yaml.dart';
 
-import '../mcsm_paths.dart' show mcsmRepo;
+import '../mcsm_paths.dart' show mcsmRoot;
 import 'game_file.dart';
 import 'list_slashed.dart';
 import 'packed_layer.dart';
@@ -118,9 +118,10 @@ final class SliceOverlays {
     ], viewed: layers.length > 1);
   }
 
-  /// The repository that a pointer's relative `path:` starts from: the
-  /// one of the running code, found from the working directory.
-  static String? repo = mcsmRepo();
+  /// The folder that a pointer's relative `path:` starts from, [mcsmRoot]:
+  /// the running release's resources or the repository of the working
+  /// directory.
+  static String? repo = mcsmRoot();
 
   /// Whether the game folder's pointers (`<name>.yml`, mods such as `ui`)
   /// apply. A test of the game as the slicer made it, without its mods,
