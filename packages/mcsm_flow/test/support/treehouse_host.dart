@@ -16,17 +16,15 @@ final slicePath =
 
 /// The slice's env_forestTreehouse flow, or null without the slice.
 FlowDoc? treehouseFlow() {
-  final f = File(sliceFile(slicePath, 'flows/env_forestTreehouse.flow.json'));
-  if (!f.existsSync()) return null;
-  return FlowDoc.fromJson(
-    jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
-  );
+  final f = sliceGameFile(slicePath, 'flows/env_forestTreehouse.flow.json');
+  if (f == null) return null;
+  return FlowDoc.fromJson(jsonDecode(f.readAsString()) as Map<String, Object?>);
 }
 
 Map<String, double> _lengths() => {
-  for (final f in sliceListing(slicePath, 'json/chore').whereType<File>())
-    f.uri.pathSegments.last.replaceAll(RegExp(r'\.json$'), ''):
-        (((jsonDecode(f.readAsStringSync()) as Map)['root'] as Map)['mLength']
+  for (final f in sliceFiles(slicePath, 'json/chore'))
+    f.baseName.replaceAll(RegExp(r'\.json$'), ''):
+        (((jsonDecode(f.readAsString()) as Map)['root'] as Map)['mLength']
                 as num)
             .toDouble(),
 };

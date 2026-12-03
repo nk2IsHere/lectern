@@ -17,13 +17,12 @@ final ep101Path =
     convertedSlice('ep101', season: 's1');
 
 Map<String, FlowDoc>? _flows() {
-  final dir = Directory(sliceFile(ep101Path, 'flows'));
-  if (!dir.existsSync()) return null;
+  if (!sliceHasFolder(ep101Path, 'flows')) return null;
   return {
-    for (final f in sliceListing(ep101Path, 'flows').whereType<File>())
-      if (f.path.endsWith('.flow.json'))
-        f.uri.pathSegments.last.replaceAll('.flow.json', ''): FlowDoc.fromJson(
-          jsonDecode(f.readAsStringSync()) as Map<String, Object?>,
+    for (final f in sliceFiles(ep101Path, 'flows'))
+      if (f.baseName.endsWith('.flow.json'))
+        f.baseName.replaceAll('.flow.json', ''): FlowDoc.fromJson(
+          jsonDecode(f.readAsString()) as Map<String, Object?>,
         ),
   };
 }

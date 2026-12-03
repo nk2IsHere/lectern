@@ -15,13 +15,13 @@ final slicePath =
     convertedSlice('adv_forestTreehouse', season: 's1');
 
 Map<String, Object?> _json(String rel) =>
-    jsonDecode(File(sliceFile(slicePath, rel)).readAsStringSync())
+    jsonDecode(sliceGameFile(slicePath, rel)!.readAsString())
         as Map<String, Object?>;
 
 /// The `.particle` samples and the treehouse torches' keys on the slice's
 /// records.
 void main() {
-  final skip = File('$slicePath/manifest.json').existsSync()
+  final skip = SliceOverlays.playable(slicePath)
       ? false
       : 'no slice at $slicePath';
 
