@@ -1,0 +1,15 @@
+name: mcsm_update
+description: Checks for a new release of the player, downloads and checks it, and swaps the installed bundle for it.
+publish_to: none
+environment:
+  sdk: ^3.10.0
+resolution: workspace
+dependencies:
+  crypto: ^3.0.6
+  cryptography: ^2.9.0
+  ffi: ^2.1.0
+  mcsm_paths:
+    path: ../mcsm_paths
+  win32: ^5.15.0
+dev_dependencies:
+  test: ^1.25.0
