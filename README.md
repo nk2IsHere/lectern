@@ -6,9 +6,6 @@ scripts, dialogs, animations and sound on a renderer of ours on Flutter GPU, bui
 Both seasons play from a new game to their end, with the original's choices, saves and controllers and a main menu for
 both seasons in Season Two's style. The [features](docs/features.md) page lists them.
 
-This repository holds no game content. You need your own copy of each season. Everything converted from it stays on
-your computer.
-
 <p align="center"><img src="docs/images/main-menu.png" alt="The episode select of Lectern's main menu with Season One, Episode 1 selected"></p>
 
 <table>
@@ -64,7 +61,11 @@ apps/mcsm_player/build/mcsm-tool/bundle/bin/mcsm game update --check
 apps/mcsm_player/build/mcsm-tool/bundle/bin/mcsm game update
 ```
 
-The first command lists what is out of date and the second brings it up to date. `--female` also makes the female Jesse
-of every episode, about 1.5 to 2.4 GB each.
+The first command lists what is out of date and the second brings it up to date. The update also makes the female
+Jesse of every episode, about 1.5 to 2.4 GB each. `--no-female` leaves them out.
 
-The project's documentation for developers starts at [CLAUDE.md](CLAUDE.md) and is in `docs/`.
+The documentation for developers is in [docs/](docs/).
+
+[![Built on prismarine](https://img.shields.io/badge/built%20on-prismarine-2bb5a3)](https://github.com/nk2IsHere/prismarine.git)
+
+Lectern is a fan project. It is not affiliated with or endorsed by Mojang Studios, Microsoft or Telltale Games.
