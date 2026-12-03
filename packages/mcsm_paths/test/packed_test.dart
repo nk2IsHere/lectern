@@ -343,7 +343,7 @@ void main() {
     expect(w.exists('flows/f.json'), isFalse);
     w.finish();
     expect(
-      [for (final e in Directory('$dir/ep').listSync()) e.path.split('/').last]
+      [for (final e in Directory('$dir/ep').listSync()) e.uri.pathSegments.last]
         ..sort(),
       ['cooked.zip', 'ep.zip'],
     );

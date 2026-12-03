@@ -20,7 +20,7 @@ void main() {
   test('the repo is the folder of the workspace pubspec', () {
     expect(
       mcsmRepo(from: '${repo.path}/packages/x/test'),
-      repo.resolveSymbolicLinksSync(),
+      slashed(repo.resolveSymbolicLinksSync()),
     );
     expect(mcsmRepo(from: Directory.systemTemp.path), isNull);
   });
@@ -30,10 +30,13 @@ void main() {
   });
 
   test('.env at the repo root; a relative path is the .env\'s', () {
-    File('${repo.path}/.env').writeAsStringSync(
-      '# comment\nOTHER=1\nMCSM_DATA="/Volumes/drive/mcsm-data"\n',
-    );
-    expect(data(), '/Volumes/drive/mcsm-data');
+    final drive = Platform.isWindows
+        ? 'D:/mcsm-data'
+        : '/Volumes/drive/mcsm-data';
+    File(
+      '${repo.path}/.env',
+    ).writeAsStringSync('# comment\nOTHER=1\nMCSM_DATA="$drive"\n');
+    expect(data(), drive);
     File('${repo.path}/.env').writeAsStringSync('MCSM_DATA=stuff\n');
     expect(data(), '${repo.resolveSymbolicLinksSync()}/stuff');
   });
@@ -59,3 +62,6 @@ void main() {
     );
   });
 }
+
+/// [p] with forward slashes on Windows, the form of mcsm's own paths.
+String slashed(String p) => Platform.isWindows ? p.replaceAll(r'\', '/') : p;
