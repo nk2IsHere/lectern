@@ -4,7 +4,6 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
 import 'packed_audio.dart';
@@ -72,7 +71,7 @@ class AudioOutput implements AudioSink {
       final (blob, problems) = await _nativeModel(slice, extraBanks);
       final e = NativeAudioEngine.fromBlob(
         blob.materialize().asUint8List(),
-        soundDir: sliceDiskPath(slice, 'audio/voice'),
+        soundDir: sliceVoiceDir(slice),
         realtime: true,
         rules: telltaleRules,
         problems: problems,

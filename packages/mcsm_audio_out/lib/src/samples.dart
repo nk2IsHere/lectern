@@ -1,11 +1,10 @@
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
 import 'packed_audio.dart';
 
 /// A slice's decoded audio, cached: bank waveforms (`<bank dir>/<file>`) and
-/// voice lines (`<slice>/audio/voice/<file>`). A file that won't decode is
+/// voice lines (`<[sliceVoiceDir]>/<file>`). A file that won't decode is
 /// null (the player names it as a problem). [extraBanks] are the bank
 /// folders of other overlays that the waveforms come from as well.
 class SliceSamples {
@@ -14,6 +13,7 @@ class SliceSamples {
     mapBankAudio(extraBanks);
   }
   final String slice;
+  late final String _voiceDir = sliceVoiceDir(slice);
   final _cache = <String, PcmSource?>{};
 
   PcmSource? waveform(WaveformDef w) {
@@ -117,7 +117,7 @@ class SliceSamples {
   }
 
   PcmSource? voice(String file) {
-    final path = sliceDiskPath(slice, 'audio/voice/$file');
+    final path = '$_voiceDir/$file';
     if (!(streaming && cached)) return _load(path);
     // A voice line never starts half-loaded (the exe's programmer sound
     // waits on NOTREADY; see formats/telltale/sound-runtime.md, "Voice"):

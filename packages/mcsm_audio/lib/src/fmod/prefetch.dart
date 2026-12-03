@@ -3,6 +3,12 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'bank.dart';
 import 'fmod_model.dart';
 
+/// The folder in which the native mixer, the decoded-audio cache and the
+/// decoders find [slice]'s voice lines as `<folder>/<file>`: the nearest
+/// overlay's `audio/voice/`. A line that an overlay beneath holds has that
+/// path mapped to its bytes (`mapSliceAudio` of mcsm_audio_out).
+String sliceVoiceDir(String slice) => sliceDiskPath(slice, 'audio/voice');
+
 /// The decoded files an event or a voice line will need, asked for ahead of
 /// play. The game's preload package loads the sample data of the sound
 /// events in its window (`QueueSoundEventDataForPreload` →
@@ -24,8 +30,9 @@ class AudioPrefetch {
     }
   }
 
-  /// The slice directory (voice lines are `<slice>/audio/voice/<file>`).
+  /// The slice directory, its voice lines in [sliceVoiceDir].
   final String slice;
+  late final String _voiceDir = sliceVoiceDir(slice);
 
   /// Asks for a file (an absolute path) to be decoded.
   final void Function(String path) want;
@@ -57,7 +64,7 @@ class AudioPrefetch {
   }
 
   /// Voice line [file] (`<id>.mp3`, `.ogg` on S2).
-  void voice(String file) => _ask(sliceDiskPath(slice, 'audio/voice/$file'));
+  void voice(String file) => _ask('$_voiceDir/$file');
 
   /// A scene change: the next asks reach the cache again (it keeps what a
   /// scene asked for until the change after).
