@@ -20,7 +20,14 @@ Future<void> main(List<String> args) async {
   final shadow = Directory('$apps/mcsm_shadow');
   final p = await Process.start(
     Platform.resolvedExecutable,
-    ['build', 'cli', '-t', 'bin/snapshot_shadow.dart', '-o', out],
+    [
+      'build',
+      'cli',
+      '-t',
+      'bin/snapshot_shadow.dart',
+      '-o',
+      Directory(out).absolute.path,
+    ],
     workingDirectory: shadow.path,
     mode: ProcessStartMode.inheritStdio,
   );
