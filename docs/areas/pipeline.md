@@ -15,6 +15,7 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 - `tools/mcsm` — the `mcsm` CLI: `info`, `ls`, `cat`, `extract`, `verify`, `catalog`, `json`, `convert`, `slice`; commands in `lib/src/commands/`, the convert and JSON jobs in `lib/src/convert/`, the slicer in `lib/src/slice/`.
 - `tools/mcsm/lib/src/slice/slice_job.dart` — `runSlice` runs a `SliceRun`: the mount and the Lua-named roots, the walk, then one phase per part (`slice_textures`, `slice_rigs`, `slice_clips`, `slice_audio_out`, `slice_records`, `slice_manifest`, `slice_fscene_out`), with `slice_input.dart`, `slice_lua_files.dart`, `slice_episode.dart` and `lua_names.dart` beside it.
 - `tools/mcsm/lib/src/slice/slice_season.dart` — `SliceSeason`, the tables the slicer takes from a season's Lua rather than its data.
+- `packages/mcsm_setup` — the setup's search for the installs and their checks (below, "Finding the installs").
 - `packages/mcsm_paths` — `mcsmData()`, `mcsmPath(...)`, `convertedDir`, `convertedSlicesDir`, `convertedSlice(name, season:)`.
 
 ## How it works
@@ -28,6 +29,11 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 - Every S1 narrative, visual and particle class round-trips byte-exact; S2's narrative classes, props with `T3MaterialData`, animations with CSPK2, blend graphs, `.dss`, `.llm`, preload packages, T3Texture v9 and D3DMesh v45/v46 do too.
 - The asset codecs dispatch on `mVersion` (S1's paths unchanged); a registry can hold a second version of a class (`s2_alternate_types.dart`: the one v46 mesh and its T3MeshLOD, and `adv_prisonMaze.scene`'s older light-baking layouts).
 - `mcsm json <install> --glob … [--check]` exports or verifies the typed JSON mirror.
+
+### Finding the installs
+
+- `findInstalls(SetupHost.current())` of `mcsm_setup` searches the stores' places for folders that hold a season ([production design](../superpowers/specs/2026-12-03-production-design.md) "Finding the installs"): every library of Steam's `libraryfolders.vdf` (on Windows from the registry, on Linux in `~/.steam/steam`, `~/.local/share/Steam` and Flatpak's, on macOS in Application Support), GOG's registry and default folders, Telltale's installer folder, Heroic's folder and `installed.json`, the Wine prefix, CrossOver's bottles, Lutris' `~/Games`, `$MCSM_INSTALLS` and a checkout's `s1/` and `s2/`, and the Mac version's app in `/Applications`. A folder holds a season when it has the season's exe beside `Archives/` with the season's archives (`MCSM_`, `MC2_`), or the season's archives without an exe, as the Mac version's app bundle has them. Another Telltale game's `GameApp.exe` is not taken.
+- `checkInstall(dir)` runs the checks of the design's table in their order, each with its own message: a game folder, a PE exe, every archive and boot descriptor that the loose `_resdesc_*.lua` name, the exe's SHA-256 among `GameProfile.builds` (a warning when not), the slicer's probes (`exeProbes`: the registration table, the symbol table, S2's Enlighten bases, now in `telltale` beside the reader) and each archive's container and index read. The Mac's installs pass all six in 1.1 s (S1) and 1.5 s (S2). `dart run mcsm_setup:find_installs` in the package prints what this computer has.
 
 ### Converting
 
@@ -125,7 +131,7 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 
 ### Season handling
 
-- Season-specific install facts go in `GameProfile`, slicer tables in `SliceSeason`, runtime facts in `GameSeason` ([runtime](runtime.md)).
+- Season-specific install facts go in `GameProfile` (with its traced builds: the GOG builds of both seasons, which the Mac's and the Windows PC's installs are), slicer tables in `SliceSeason`, runtime facts in `GameSeason` ([runtime](runtime.md)).
 - `SliceSeason` holds the male-Jesse voice sets (S1 `JesseMale`, `JesseMale<n>`, `JesseMaleChores<n>`; S2 the first two, as S2 registers no `JesseMaleChores<n>`), the shipped choice logs' prefix (`generatedLog10`, `generatedLog20`), the files a season loads by names no Lua constant holds (S2: `dialog_system_settings.dss`, `LanguageLookup.llm` and Jesse's look textures `skM1_jesse201_{skin,hair,clothes}{A..F}.d3dtx`, which `PlayerChoice.lua` builds by concatenation, and the episode select's tile and panel pictures `ui_carouselElementEpisode_image` / `ui_carouselDisplay_image` .. `Episode<n>` with their `_jesse<k>` forms, which the menu's Lua builds so and which resolve through the main menu's boot) and whether the walk follows preload packages (S2 only).
 - New code that needs a slice path uses `convertedSlice(...)`, never `converted/s1/...`.
 
