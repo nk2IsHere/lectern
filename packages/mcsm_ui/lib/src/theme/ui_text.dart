@@ -127,18 +127,22 @@ class UiText extends StatelessWidget {
     final px = UiScale.of(context);
     final font = kit.assets.font(style.font);
     if (font == null) {
+      final flutterStyle = _fallbackStyle(kit.assets, style, px);
+      final plain = stripMarkup(text);
+      final w = width;
       return SizedBox(
-        width: width == null ? null : width! * px,
+        width: w == null ? null : w * px,
         child: Text(
-          stripMarkup(text),
+          ellipsis && w != null
+              ? _fitFallback(plain, flutterStyle, w * px)
+              : plain,
           textAlign: switch (align) {
             UiAlign.left => TextAlign.left,
             UiAlign.center => TextAlign.center,
             UiAlign.right => TextAlign.right,
           },
           maxLines: maxLines > 0 ? maxLines : null,
-          overflow: ellipsis ? TextOverflow.ellipsis : null,
-          style: _fallbackStyle(kit.assets, style, px),
+          style: flutterStyle,
         ),
       );
     }
@@ -221,6 +225,36 @@ String fitText(String text, UiFont font, UiTextStyle style, double width) {
     }
   }
   return '${text.substring(0, lo).trimRight()}…';
+}
+
+/// [text] in the app's [style], cut at its end and ended in three full
+/// stops where it is wider than [width] logical pixels. The cut is measured
+/// with the stops' own advances: Flutter's ellipsis of a pixel font draws
+/// its last dot past the box's edge, where the box cuts it.
+// alloc-cold: a value's text laid out once per build.
+String _fitFallback(String text, TextStyle style, double width) {
+  double wide(String t) {
+    final p = TextPainter(
+      text: TextSpan(text: t, style: style),
+      textDirection: TextDirection.ltr,
+      maxLines: 1,
+    )..layout();
+    final w = p.width;
+    p.dispose();
+    return w;
+  }
+
+  if (wide(text) <= width) return text;
+  var (lo, hi) = (0, text.length);
+  while (lo < hi) {
+    final mid = (lo + hi + 1) >> 1;
+    if (wide('${text.substring(0, mid).trimRight()}...') <= width) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return '${text.substring(0, lo).trimRight()}...';
 }
 
 /// [text] without the game's `^…^` tags and `<…>` images.
