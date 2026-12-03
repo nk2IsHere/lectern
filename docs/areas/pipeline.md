@@ -121,6 +121,7 @@ Its main product is a **slice**: one scene's or one whole episode's closure of c
 
 ## Open items
 
+- The live folder's `cooked/symbols.json` files predate J1 (the literals from the bytecode, 2c700d8d8): they differ from a new cook only in the case of a few names (`root`/`Root` in ep102, ep104, ep105 and ep107; `button`, `name`, `c` in each S2 overlay, from the old regex's quote pairing). Only the debug panel, the census and the episode check read them, so they take J1's output at each overlay's next refresh or remake rather than a copy of every packed view now.
 - The migrations' work with the real slicer and cook (`ToolWork`: a recook in place on a packed episode, a refresh over a copy, a remake) has run only through tests with a fake slicer; the first registry step is a mark, which runs no tool. The first recook or refresh migration is checked on a copy of an episode before it lands.
 - S2 readers: `.probe` (TetrahedralMeshData); the slicer leaves S2's `.probe` files as failed assets (`probe: not MSV5`).
 - Which UI and logic scenes S2's Lua adds to the treasure room (`--add-scenes`, as the S1 treehouse slice has) is S2c's to trace.
