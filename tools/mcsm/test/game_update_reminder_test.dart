@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_tool/src/commands/game_command.dart';
+import 'package:mcsm_tool/src/commands/game_update_command.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
 import 'package:mcsm_tool/src/game/game_migrate_work.dart';
 import 'package:mcsm_tool/src/game/game_update.dart';
@@ -90,7 +91,10 @@ void main() {
     }
   }
 
-  Future<(int, String)> update(List<String> args) async {
+  Future<(int, String)> update(
+    List<String> args, {
+    bool checkout = true,
+  }) async {
     final out = StringBuffer();
     final sliced = <List<String>>[];
     final code =
@@ -104,9 +108,10 @@ void main() {
               'game',
               'update',
               '--out=$game',
-              '--repo=$repo',
-              '--installs=$installs',
+              if (checkout) '--repo=$repo',
               ...args,
+              if (!args.any((a) => a.startsWith('--installs')))
+                '--installs=$installs',
             ]);
     expect(sliced, isEmpty);
     return (code!, '$out');
@@ -169,5 +174,24 @@ void main() {
     final (code, out) = await update(['--check']);
     expect(out, contains('ep101_female: the slicer changed since its last'));
     expect(code, 0);
+  });
+
+  test('a release has no history: no reminder of slicer commits', () async {
+    final rel = '${tmp.path}/release';
+    File('$rel/data/${McsmRelease.infoFile}')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"version": "0.1.0", "commit": "0badf00d"}');
+    final saved = GameUpdateCommand.release;
+    GameUpdateCommand.release = McsmRelease.find(executable: '$rel/player');
+    addTearDown(() => GameUpdateCommand.release = saved);
+    folder(commits.first);
+    final (code, out) = await update(['--check'], checkout: false);
+    expect(out, isNot(contains('slicer changed')));
+    expect(out, contains('game: current'));
+    expect(code, 0);
+    Directory('$game/ep102').deleteSync(recursive: true);
+    final (missing, text) = await update(['--check'], checkout: false);
+    expect(text, contains('ep102: missing, to be made from the installs'));
+    expect(missing, 1);
   });
 }

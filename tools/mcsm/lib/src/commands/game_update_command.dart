@@ -60,6 +60,10 @@ class GameUpdateCommand extends Command<int> {
   }
   final StringSink out;
   final Slicer runSlicer;
+
+  /// The release that this tool runs from, which tests replace.
+  static McsmRelease? release = McsmRelease.current;
+
   @override
   final name = 'update';
   @override
@@ -71,7 +75,7 @@ class GameUpdateCommand extends Command<int> {
     // A release has no checkout: its commit is the one it was built from,
     // the commit rule's reminder is left out and no install is looked for
     // beside a checkout.
-    final release = McsmRelease.current;
+    final release = GameUpdateCommand.release;
     final repo =
         (argResults!['repo'] as String?) ??
         (release == null ? mcsmRepo() : null);
