@@ -1,20 +1,13 @@
 ---
 name: goals
-description: Open goals for mcsm in the owner's order — the archives' corpus in flight; then production grade (Windows, docs and README, a setup GUI, self-contained releases with an updater, game folder migrations); then the engine (one set of shaders, one engine, S1's glow check); then performance (60 fps, audio pools); then mods (runtime mods, mods not compiled in, the choice flowchart, smooth transitions, Vibrant Visuals); the editor far off
+description: Open goals for mcsm in the owner's order — production grade (Windows, docs and README, a setup GUI, self-contained releases with an updater, game folder migrations); then the engine (one set of shaders, one engine, S1's glow check); then performance (60 fps, audio pools); then mods (runtime mods, mods not compiled in, the choice flowchart, smooth transitions, Vibrant Visuals); the editor far off
 type: project
 ---
 
 # Goals
 
-Open goals with where each stands, in the owner's order (2026-12-02): finish what is in flight, then make the player production grade so others can test and ship it, then the engine, then performance, then mods (the choice flowchart among them). What is in flight right now is in [state.md](state.md).
+Open goals with where each stands, in the owner's order (2026-12-02): make the player production grade so others can test and ship it, then the engine, then performance, then mods (the choice flowchart among them). What is in flight right now is in [state.md](state.md).
 Done goals leave this page: their results live in the area docs and their choices in [decisions.md](decisions.md).
-
-## In flight
-
-### Overlays packed into archives
-
-- Each overlay packed into its data archive and `cooked.zip` beside its `metadata.yml`, archives the default form, loose files over them, the folder form kept for development and mods (owner, 2026-12-01 and 02; [spec](../superpowers/specs/2026-12-02-overlay-archives-design.md), [plan](../superpowers/specs/2026-12-02-overlay-archives-plan.md)).
-- Status: A1–A8 done: the live folders of the Mac and the workstation are packed (32 GB with the female overlays), and the packed form holds every switch as fast as the folder or faster, warm and cold ([perf](../areas/perf.md)). The corpus on the packed folder (A9) is next.
 
 ## Production grade: before others can test and ship it
 

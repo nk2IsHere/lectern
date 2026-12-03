@@ -1,6 +1,6 @@
 # Overlays packed into archives: the plan
 
-Status: A1 to A7 done; A8 done (2026-12-03: the Mac's 17 overlays, 23 GB, packed and checked in 9 min 54 s; the workstation's folder replaced by a copy of the Mac's), A9 next, for the [design](2026-12-02-overlay-archives-design.md). Each step is landed on its own
+Status: A1 to A7 done; A8 done (2026-12-03: the Mac's 17 overlays, 23 GB, packed and checked in 9 min 54 s; the workstation's folder replaced by a copy of the Mac's), A9 done (2026-12-03: the corpus at 4a520921 on the packed folder, 18 runs the same as the baseline 46a98b3b), for the [design](2026-12-02-overlay-archives-design.md). Each step is landed on its own
 through the gate of its repository and leaves the game playable from folders. The steps that change prismarine are
 landed there first. mcsm then moves its pin to them (`dart tools/pin.dart`). An agent works across both repositories
 with `dart tools/pin.dart link <checkout>` until then.
