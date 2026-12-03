@@ -137,6 +137,7 @@ class UiText extends StatelessWidget {
             UiAlign.right => TextAlign.right,
           },
           maxLines: maxLines > 0 ? maxLines : null,
+          overflow: ellipsis ? TextOverflow.ellipsis : null,
           style: _fallbackStyle(kit.assets, style, px),
         ),
       );

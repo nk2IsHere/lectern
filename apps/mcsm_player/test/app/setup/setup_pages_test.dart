@@ -105,6 +105,12 @@ void main() {
         _row<UiSettingButton>(rows, 'where').action,
         '~/.local/share/lectern',
       );
+      expect(
+        _row<UiSettingButton>(rows, 'where').description,
+        'The folder where Lectern keeps the game it converts from your '
+        'installs, now ~/.local/share/lectern. It can be on another disk, '
+        'such as an external drive.',
+      );
       expect(_row<UiSettingInfo>(rows, 'free').value, '212 GB');
       expect(_row<UiSettingInfo>(rows, 'need').value, '35 GB');
       expect(

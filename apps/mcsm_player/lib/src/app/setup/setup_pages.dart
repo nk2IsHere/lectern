@@ -249,7 +249,7 @@ List<UiSetting> folderRows(SetupState s, SetupActions a, {String? home}) {
       plain: true,
       onPressed: a.onChooseFolder ?? () {},
       actions: [UiRowAction('Choose Folder', a.onChooseFolder ?? () {})],
-      description: locationText,
+      description: locationText(shortPath(s.folder, home: home)),
       disabled: converting ? _converting : null,
     ),
     UiSettingInfo(

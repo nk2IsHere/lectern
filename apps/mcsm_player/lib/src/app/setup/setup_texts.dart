@@ -98,9 +98,11 @@ const nextText =
 
 const nextDisabled = 'Install at least one season first.';
 
-const locationText =
-    'The folder where Lectern keeps the game it converts from your installs. '
-    'It can be on another disk, such as an external drive.';
+/// The Location row's text with the game folder's whole path [where],
+/// which the row's value cuts when it is long.
+String locationText(String where) =>
+    'The folder where Lectern keeps the game it converts from your installs, '
+    'now $where. It can be on another disk, such as an external drive.';
 
 const freeText = 'The free space on the disk of this folder.';
 

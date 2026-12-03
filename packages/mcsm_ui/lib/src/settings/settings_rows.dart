@@ -405,6 +405,7 @@ class UiSettingRow extends StatelessWidget {
           align: UiAlign.right,
           width: w,
           maxLines: 1,
+          ellipsis: true,
         );
       case UiSettingButton() when s.action.isEmpty:
         return SizedBox(
