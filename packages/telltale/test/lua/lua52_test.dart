@@ -48,6 +48,24 @@ void main() {
     expect(c.main.upvalueNames, ['_ENV']);
   });
 
+  test('the literals leave out the names of fields and globals', () {
+    final c = LuaChunk.parse(buildLua52Chunk(code: code, constants: constants));
+    expect(c.main.literals, ['X', 'a.ttarch2']);
+    // A key that is no Lua name, or a reserved word, is a quoted literal.
+    final keys = LuaChunk.parse(
+      buildLua52Chunk(
+        code: [
+          iABC(newtable, 0, 0, 0),
+          iABC(settable, 0, k(0), k(2)),
+          iABC(settable, 0, k(1), k(2)),
+          iABC(ret, 0, 1, 0),
+        ],
+        constants: const ['my key', 'end', 1],
+      ),
+    );
+    expect(keys.main.literals, ['my key', 'end']);
+  });
+
   test('8-byte numbers are supported too', () {
     final c = LuaChunk.parse(
       buildLua52Chunk(code: code, constants: constants, numberSize: 8),

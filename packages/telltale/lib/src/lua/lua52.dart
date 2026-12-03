@@ -59,7 +59,62 @@ class LuaProto {
   final List<int> lineInfo;
   final List<LuaLocal> locals;
   final List<String> upvalueNames;
+
+  /// The string constants that the source has as quoted literals, of this
+  /// function in its constant table's order, then of each function inside it
+  /// in the chunk's order, depth first. A constant that the code uses only as
+  /// the key of a field or of a global whose name has the form of an
+  /// identifier is left out: the source has it as a bare name, such as
+  /// `title` in `menu.title` or `{title = 1}`.
+  Iterable<String> get literals sync* {
+    final quoted = <int>{};
+    final named = <int>{};
+    void use(int rk, Set<int> into) {
+      if (rk & 0x100 != 0) into.add(rk & 0xFF);
+    }
+
+    for (final i in code) {
+      final op = i & 0x3F, c = (i >> 14) & 0x1FF, b = (i >> 23) & 0x1FF;
+      switch (op) {
+        // LOADK.
+        case 1:
+          quoted.add(i >>> 14);
+        // GETTABUP, GETTABLE, SELF: R(B)[RK(C)].
+        case 6 || 7 || 12:
+          use(c, named);
+        // SETTABUP, SETTABLE: R(A)[RK(B)] = RK(C).
+        case 8 || 10:
+          use(b, named);
+          use(c, quoted);
+        // ADD to POW, EQ, LT, LE: RK(B) and RK(C) as values.
+        case >= 13 && <= 18 || >= 24 && <= 26:
+          use(b, quoted);
+          use(c, quoted);
+      }
+    }
+    // LOADKX takes its constant from the EXTRAARG after it.
+    for (var pc = 0; pc + 1 < code.length; pc++) {
+      if (code[pc] & 0x3F == 2) quoted.add(code[pc + 1] >>> 6);
+    }
+    for (final (k, v) in constants.indexed) {
+      if (v is! String) continue;
+      if (quoted.contains(k) || !named.contains(k) || !_isName(v)) yield v;
+    }
+    for (final p in protos) {
+      yield* p.literals;
+    }
+  }
 }
+
+final _name = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
+const _reserved = {
+  'and', 'break', 'do', 'else', 'elseif', 'end', 'false', 'for', //
+  'function', 'goto', 'if', 'in', 'local', 'nil', 'not', 'or', 'repeat',
+  'return', 'then', 'true', 'until', 'while',
+};
+
+/// [s] has the form of a Lua name that is not a reserved word.
+bool _isName(String s) => _name.hasMatch(s) && !_reserved.contains(s);
 
 class LuaChunk {
   LuaChunk._(this.header, this.main);
