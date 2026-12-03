@@ -15,9 +15,20 @@ void main() {
   tearDown(() => dir.deleteSync(recursive: true));
 
   test(
-    'every mounted .lua: bytecode as .luac, source as .lua, with an index',
+    'every mounted .lua: bytecode as .luac with its view, source as .lua, with an index',
     () {
+      // print("hi")
       final chunk = buildLua52Chunk(
+        code: [
+          iABC(6, 0, 0, 0x100),
+          iABx(1, 1, 1),
+          iABC(29, 0, 2, 1),
+          iABC(31, 0, 1, 0),
+        ],
+        constants: ['print', 'hi'],
+        lineInfo: true,
+      );
+      final stripped = buildLua52Chunk(
         code: [iABC(31, 0, 1, 0)],
         constants: ['x'],
       );
@@ -25,7 +36,12 @@ void main() {
       final inst = buildFakeInstall(
         '${dir.path}/game',
         archives: {
-          'base.ttarch2': {'A.lua': chunk, 'B.lua': src, 'c.prop': src},
+          'base.ttarch2': {
+            'A.lua': chunk,
+            'B.lua': src,
+            'C.lua': stripped,
+            'c.prop': src,
+          },
         },
         resdescs: {
           '_resdesc_50_Base.lua': resdescSource(
@@ -39,8 +55,14 @@ void main() {
       final vfs = GameVfs.mount(inst, tolerant: true);
       addTearDown(vfs.close);
       final out = '${dir.path}/slice';
-      final r = writeSliceScripts(vfs, inst.cipher, out);
-      expect(r.count, 2);
+      final r = writeSliceScripts(vfs, inst.cipher, out, views: true);
+      expect(r.count, 3);
+      expect(
+        File('$out/scripts/view/A.lua').readAsStringSync(),
+        'print("hi")\n',
+      );
+      expect(File('$out/scripts/view/C.lua').existsSync(), isFalse);
+      expect(r.warnings, [startsWith('C.lua: no decompiled view')]);
       expect(File('$out/scripts/A.luac').readAsBytesSync(), chunk);
       expect(File('$out/scripts/B.lua').readAsBytesSync(), src);
       final index =

@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../slice/episode_profile.dart';
 import '../slice/shader_bundle.dart';
@@ -32,8 +31,7 @@ class SliceCommand extends Command<int> {
       )
       ..addFlag(
         'views',
-        help:
-            'Also write unluac views of the scripts (scripts/view/; needs java and <MCSM_DATA>/tools/unluac.jar).',
+        help: 'Also write a decompiled view of each script in scripts/view/.',
       )
       ..addOption(
         'only',
@@ -131,9 +129,7 @@ class SliceCommand extends Command<int> {
         ))
           if (n.trim().isNotEmpty) n.trim(),
       ],
-      unluacJar: argResults!['views'] as bool
-          ? '${defaultOutDir() ?? mcsmData()}/tools/unluac.jar'
-          : null,
+      views: argResults!['views'] as bool,
     );
     out.writeln(
       '${r.converted} converted, ${r.failed} failed, ${r.unresolved} unresolved, '

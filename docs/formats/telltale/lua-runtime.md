@@ -194,11 +194,15 @@ By argument count:
 - S2's `_project.lua` calls `RandomSeed(0)` at boot, as S1's Project.lua does. [LOCAL]
 - See [s2/exe.md](../s2/exe.md).
 
-## Decompiled views [LOCAL unluac]
+## Decompiled views [LOCAL research/2026-12-03/unluac]
 
-- unluac (MIT, github.com/HansWessels/unluac) reads the exe's float32 chunks as they are.
+- The views are the text of unluac 1.2.2 (MIT, github.com/HansWessels/unluac at `1b2bfed`), which reads the exe's
+  float32 chunks as they are. `decompileLua` of `packages/telltale` gives that text without Java.
+- The installs hold 1,256 distinct chunks (S1 750, S2 506), and the port's text of each is byte-identical to unluac's.
 - Of the 227 scripts of the Ep101 mount, all 227 decompile and 223 of the outputs compile again with stock `luac`.
-- The other 4 (`AutoPlay`, `GameDialog`, `Menu_DLC`, `_engine`) don't, because unluac puts a `break` outside its loop.
+- The other 4 (`AutoPlay`, `GameDialog`, `Menu_DLC`, `_engine`) do not, as unluac puts a `break` outside its loop.
+- unluac's text keeps its own slips: a float of 2^31 prints as `2147483647`, `- -a` prints as `--a` and a key named
+  `goto` prints as a field name.
 
 ## The reference oracle [LOCAL research/2026-10-12/sp4/build_ref_lua.sh]
 

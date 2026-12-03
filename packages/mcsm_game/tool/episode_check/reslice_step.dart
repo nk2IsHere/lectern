@@ -19,8 +19,8 @@ extension _Reslice on EpisodeCheck {
           '--views',
         ],
         workingDirectory: repo,
-        // The slicer finds unluac.jar under MCSM_DATA: a worktree without a
-        // .env would look in its own data/ and write no script views.
+        // The slicer reads the engine and its shader shard cache from
+        // MCSM_DATA. A worktree without a .env would look in its own data/.
         environment: {'MCSM_DATA': mcsmData()},
       );
       File('${out.path}/slice.log').writeAsStringSync('${r.stdout}${r.stderr}');

@@ -6,13 +6,15 @@ int iABx(int op, int a, int bx) => op | (a << 6) | (bx << 14);
 
 /// Minimal Lua 5.2 binary chunk: one main function, vararg, one upvalue (_ENV).
 /// [protoConstants] adds one nested function per entry (a bare `RETURN 0 1`)
-/// holding those constants.
+/// holding those constants. With [lineInfo], each instruction of the main
+/// function has line 1, and the chunk is not a stripped one.
 Uint8List buildLua52Chunk({
   required List<int> code,
   required List<Object?> constants,
   int numberSize = 4,
   int maxStack = 8,
   List<List<Object?>> protoConstants = const [],
+  bool lineInfo = false,
 }) {
   final b = BytesBuilder();
   void u8(int v) => b.addByte(v);
@@ -81,7 +83,14 @@ Uint8List buildLua52Chunk({
       i32(0); // upvalues
       i32(0); // source
     }
-    i32(0); // lineinfo
+    if (main && lineInfo) {
+      i32(code.length);
+      for (var i = 0; i < code.length; i++) {
+        i32(1);
+      }
+    } else {
+      i32(0); // lineinfo
+    }
     i32(0); // locals
     if (main) {
       i32(1); // upvalue names

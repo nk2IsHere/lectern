@@ -210,12 +210,7 @@ extension _SliceRecords on SliceRun {
     // Scripts: the mount's .lua as shipped bytecode (+ views)
     // with an index; the engine's Lua function names; Symbol names.
     asset('scripts', 'scripts', () {
-      final r = writeSliceScripts(
-        input.vfs,
-        inst.cipher,
-        dir,
-        unluacJar: unluacJar,
-      );
+      final r = writeSliceScripts(input.vfs, inst.cipher, dir, views: views);
       warnings.addAll(r.warnings);
       // Every file written, so the manifest says all the slice holds (the
       // game folder lists an episode's files from it).

@@ -67,7 +67,7 @@ SliceResult runSlice({
   String? episodeSet,
   JesseVoice jesse = JesseVoice.male,
   List<String> addedScenes = const [],
-  String? unluacJar,
+  bool views = false,
   GameProfile? season,
   bool onlyEnlighten = false,
   bool onlyTextures = false,
@@ -83,7 +83,7 @@ SliceResult runSlice({
   episodeSet: episodeSet,
   jesse: jesse,
   addedScenes: addedScenes,
-  unluacJar: unluacJar,
+  views: views,
   season: season,
   onlyEnlighten: onlyEnlighten,
   onlyTextures: onlyTextures,
@@ -104,7 +104,7 @@ class SliceRun {
     this.episodeSet,
     this.jesse = JesseVoice.male,
     this.addedScenes = const [],
-    this.unluacJar,
+    this.views = false,
     this.season,
     this.onlyEnlighten = false,
     this.onlyTextures = false,
@@ -117,7 +117,7 @@ class SliceRun {
          if (episodeSet != null) '--episode=$episodeSet',
          if (addedScenes.isNotEmpty) '--add-scenes=${addedScenes.join(',')}',
          if (language != 'english') '--language=$language',
-         if (unluacJar != null) '--views',
+         if (views) '--views',
          if (jesse != JesseVoice.male) '--jesse=${jesse.name}',
        ];
   final String installDir;
@@ -131,7 +131,9 @@ class SliceRun {
   final String? episodeSet;
   final JesseVoice jesse;
   List<String> addedScenes;
-  final String? unluacJar;
+
+  /// Each script chunk also gets its decompiled view (`--views`).
+  final bool views;
   final GameProfile? season;
 
   /// Only the Enlighten folders (`--only=enlighten`): the walk, then

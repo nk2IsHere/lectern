@@ -12,25 +12,21 @@ class ScriptsResult {
   final List<String> warnings;
 }
 
-/// Writes every winning `.lua` of [vfs] into `<dir>/scripts/`: bytecode
-/// (decrypted) as `<name>.luac`, source as `<name>.lua`, plus `index.json`
-/// (name → file, chunk name, archive, sha256 of what was written). With
-/// [unluacJar], each bytecode chunk also gets a decompiled view in
-/// `scripts/view/<name>.lua` (`java -jar unluac.jar`); a missing jar or java
-/// is a warning.
+/// Writes every winning `.lua` of [vfs] into `<dir>/scripts/`. Bytecode is
+/// written decrypted as `<name>.luac` and source as `<name>.lua`, and
+/// `index.json` gives each name its file, chunk name, archive and the sha256
+/// of what was written. With [views], each bytecode chunk also gets its
+/// decompiled view in `scripts/view/<name>.lua`. A chunk that does not
+/// decompile gives a warning.
 ScriptsResult writeSliceScripts(
   GameVfs vfs,
   Blowfish cipher,
   String dir, {
-  String? unluacJar,
+  bool views = false,
 }) {
   final warnings = <String>[];
   final index = <String, Object?>{};
   final out = Directory('$dir/scripts')..createSync(recursive: true);
-  var viewsOk = unluacJar != null && File(unluacJar).existsSync();
-  if (unluacJar != null && !viewsOk) {
-    warnings.add('unluac not found at $unluacJar: no script views');
-  }
   for (final copies in vfs.allCopies()) {
     final c = copies.first;
     if (!c.name.toLowerCase().endsWith('.lua')) continue;
@@ -47,31 +43,21 @@ ScriptsResult writeSliceScripts(
     File('${out.path}/$file').writeAsBytesSync(d.bytes);
     String? chunkName;
     if (bytecode) {
+      final bytes = Uint8List.fromList(d.bytes);
       try {
-        chunkName = LuaChunk.parse(
-          Uint8List.fromList(d.bytes),
-          source: c.name,
-        ).main.sourceName;
+        chunkName = LuaChunk.parse(bytes, source: c.name).main.sourceName;
       } on TelltaleFormatError catch (e) {
         warnings.add('${c.name}: ${e.message}');
       }
-      if (viewsOk) {
+      if (views) {
         try {
-          final r = Process.runSync('java', [
-            '-jar',
-            unluacJar!,
-            '${out.path}/$file',
-          ], stdoutEncoding: latin1);
-          if (r.exitCode == 0) {
-            File('${out.path}/view/$stem.lua')
-              ..parent.createSync(recursive: true)
-              ..writeAsStringSync(r.stdout as String, encoding: latin1);
-          } else {
-            warnings.add('${c.name}: unluac exit ${r.exitCode}');
-          }
-        } on ProcessException catch (e) {
-          warnings.add('java not available: ${e.message}');
-          viewsOk = false;
+          File('${out.path}/view/$stem.lua')
+            ..parent.createSync(recursive: true)
+            ..writeAsBytesSync(
+              latin1.encode(decompileLua(bytes, source: c.name)),
+            );
+        } on Object catch (e) {
+          warnings.add('${c.name}: no decompiled view ($e)');
         }
       }
     }

@@ -53,7 +53,7 @@ The manifest is one JSON object.
 | `format` | the game folder's format of the files (`gameFormat` of `mcsm_paths`) |
 | `arguments` | the arguments of `mcsm slice` after the install that make the slice whole (`["--episode=Minecraft101", "--views"]`) |
 | `profile` | the mounted boot: `{episodeSet, jesse, enabledSets}`, or null for the global mount (menu scenes) |
-| `warnings` | strings: problems that did not fail an asset (an added scene not in the boot, a bank map problem, flow problems, missing unluac) |
+| `warnings` | strings: problems that did not fail an asset (an added scene not in the boot, a bank map problem, flow problems, a script without a decompiled view) |
 | `agents` | every agent of every walked scene (below) |
 | `scenes` | the scenes the slice holds (below) |
 | `files` | extension → sorted file names in the closure, plus `ttarch2`: the install's archive file names |
@@ -203,7 +203,7 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 
 - Every winning `.lua` of the mount is written decrypted: bytecode as `<name>.luac`, source as `<name>.lua`.
 - `index.json` maps each script name to `{file, chunkName, archive, sha256}`; `chunkName` is the bytecode's source name, `archive` the archive file it came from, `sha256` the hash of the bytes written.
-- With `--views`, each bytecode chunk also gets a decompiled view at `scripts/view/<name>.lua` (unluac from `$MCSM_DATA/tools/unluac.jar`).
+- With `--views`, each bytecode chunk also gets a decompiled view at `scripts/view/<name>.lua`, unluac 1.2.2's text made by `decompileLua` of `packages/telltale`.
 
 ## shaders/
 

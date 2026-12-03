@@ -25,15 +25,6 @@ assets:
       ../../packages/mcsm_chore/lib, ../../packages/mcsm_convert/lib, ../../packages/mcsm_flow/lib,
       ../../packages/mcsm_look/lib, ../../packages/mcsm_math/lib, ../../packages/mcsm_particles/lib,
       ../../packages/mcsm_paths/lib, ../../packages/telltale/lib, ../../pubspec.lock]
-  # unluac, whose decompiled Lua is a slice's script views, built from its
-  # pinned source with the computer's JDK into tools/ of the data folder;
-  # a data folder that holds the jar keeps it.
-  unluac:
-    run: [dart, tool/build_unluac.dart, '--out={out}']
-    out: ../../data
-    out-env: MCSM_DATA
-    inputs: [tool/build_unluac.dart]
-    exists: [tools/unluac.jar]
   # The game folder (converted/game/ of the data folder) brought up to date
   # from the installs (s1/, s2/ beside the repo): a season without a folder
   # made whole, an episode whose slicer changed made again, cooked records
