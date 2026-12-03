@@ -19,8 +19,11 @@ replays.
   - `launch/`: `args.dart`, the developer launcher, the launcher's settings, the graphics options and the audio output.
   - `menu/`: the main menu, its catalog of the game folder (`game_catalog.dart`), the season's texts, saves and prefs
     read by its own Lua (`menu_service.dart`), the pages and the `--menu-press` steps.
-  - `setup/`: the first-run setup ([production design](../superpowers/specs/2026-12-03-production-design.md)): the
-    setup's look made from an install (`setup_look.dart`) and the `mcsm` tool that it runs (`tool_path.dart`).
+  - `setup/`: the first-run setup ([production design](../superpowers/specs/2026-12-03-production-design.md)): its
+    state (`setup_data.dart`, `setup_controller.dart`), its four tabs and their texts (`setup_pages.dart`,
+    `setup_texts.dart`), the first start's screen (`setup_screen.dart`), Settings, Game (`game_tab.dart`), the
+    conversion (`setup_conversion.dart`, `setup_progress.dart`), the setup's look made from an install
+    (`setup_look.dart`) and the `mcsm` tool that it runs (`tool_path.dart`).
   - `platform/`: the input map, the player's bindings (`bindings.dart`), the device touched last (`active_input.dart`),
     the game's cursor from the pointer's travel (`pointer_travel.dart`) and the viewport.
   - `debug/`: the panel, the F12 dump, fast-forward, the F6 recorder, game info, saves, profiling, `issue_replay.dart`
@@ -221,8 +224,58 @@ skin's stand-ins. `loadSetupLook` loads the assets and `setupLookAudio` the soun
 and S1's menu music in S1's look (`MenuAudio.seasonOne`). Once the game folder holds the look's season,
 `pruneSetupSounds` deletes the look's sounds and the menu plays the season's copy.
 
-`mcsmToolPath` finds the `mcsm` tool: `$MCSM_TOOL`, then beside the executable (`Contents/Helpers/` of the macOS app,
-`tools/` elsewhere), then a checkout's `apps/mcsm_player/build/mcsm-tool/bundle/bin/`.
+`mcsmToolPath` finds the `mcsm` tool: `$MCSM_TOOL`, then the release's (`McsmRelease.tool`,
+`Contents/Helpers/bin/mcsm` of the macOS app and `tools/bin/` elsewhere), then a checkout's
+`apps/mcsm_player/build/mcsm-tool/bundle/bin/`.
+
+### The setup's pages
+
+A start whose game folder holds no episode opens the Game Setup in place of the main menu (`FirstRunSetup`), in the
+setup's look over its backdrop, dimmed as the mockups show it. It searches the stores' places for both seasons and
+checks each install on a worker isolate (`searchInstalls`). A season takes its first usable install, else its first
+found. Once an install passes, the setup makes its look from it and loads it. The first start and Settings, Game share
+one setup (`SetupController.shared`). A conversion goes on while the main menu shows.
+
+The tabs follow the approved mockups and texts (`$MCSM_DATA/evidence/setup/mockups/wording_v2.png`,
+`v3_4a_sounds_converting.png`) and the shots of the states beyond them that the owner approved
+(`$MCSM_DATA/evidence/setup2/beyond_mockups.png`). Games has a row per season with its store, or the failed check's
+short value, its checks in the panel and Choose Folder through the system's folder picker (`file_selector`). A season
+of several installs is a dropdown of their stores with Choose Folder last. The checks list five rows, as the two
+checks of the version (a traced build, the slicer's probes) show as one. Game Folder has the place, the free space of
+its disk (`freeDiskBytes` of `mcsm_setup`), the space needed and the most used while converting from the measured
+sizes of each season (`seasonSizes`), the seasons, female Jesse and Parallel Tasks, whose Auto takes half the cores
+and at most one task per 2 GB of free memory. Conversion has the progress, each episode weighed by its season's
+converting time, the time left, Menu Sounds, a season's row once it is converted or its episodes under its heading,
+each with its five steps in the panel, then Pause or Continue with Show Log. Ready has the fast checks, each season's
+size, Full Check and Play. Every tab can be shown. A row that needs an earlier step is disabled with the reason in its
+panel.
+
+Settings has a tab Game (`game_tab.dart`): the player's version, Installed Games, Game Folder and Female Jesse, each
+opening the menu's page of the Game Setup at its tab (`setupMenuPage`, `GameMenuState.openSetup`). `--menu-press`
+drives the first start's setup too. Once the search is done it takes a step a second (a tab's id, `search`, `start`,
+`pause`, `wait:<ms>`) with a picture before each step and after the last.
+
+### The conversion
+
+Convert the Game starts the `mcsm` tool as a child process (`setup_conversion.dart`): `mcsm game update
+--out=<place>/converted/game` with each chosen season's install (`--s1`, `--s2`), `--season` for one season and
+`--no-female` without female Jesse. Its environment sets `MCSM_DATA` to the player's data folder and
+`MCSM_SHADER_JOBS` to the Parallel Tasks. Every line of the tool goes to `logs/setup-<date>.log` of the data folder,
+which Show Log opens in the system's viewer.
+
+The tool's `progress:` lines move each episode's row through its five steps (`setup_progress.dart`). `slicing` reads
+the game files, `cooking` converts the story and scenes, `cooking programs` and the cook's `progress: cook <slice>
+graphics <done>/<all>` before each scene prepare the graphics, `putting in place` and `packing` save the episode.
+`<overlay>: made at <commit>` ends it. An episode's row covers its female Jesse's overlay after its own. The episode
+can be played once its own overlay is made.
+
+Pause ends the tool when its next step starts and Stop ends it at once. Continue starts the tool again, which makes
+only what is missing. Before each episode the setup checks the free space of the game folder's disk against the
+episode's staging and its share of the season's size. A disk with less stops the conversion with the approved words. A
+tool that ends on a failure gets the words of its case (a full disk, the memory, a part that did not start, a moved
+install), else the episode's stop with the tool's last lines. `setup.json` in the data folder records the choices,
+each episode's state and the time spent. A start that finds it unfinished opens the Conversion tab with Continue.
+`MCSM_SETUP_ONLY=<episode>` converts that one episode of its season without its female Jesse, for a check.
 
 ### The main menu
 
@@ -258,6 +311,17 @@ memory. It opens unless the OS says that memory is critically short (macOS's cri
 low-memory notification) or, on Linux and Windows, less than 2.5 GB is available under a cgroup's limit or the commit
 limit; macOS's warning level opens it. Otherwise the still key art stays and the log says why (`menu backdrop: the still
 key art stays (…)`).
+
+The menu has the look of S2 or of S1 (`menu/menu_look.dart`). S2's is the default: S2's kit, its first key art as the
+still picture and its music. S1's is the look of a game folder with S1's episodes alone, or of the player's choice in
+Settings, Display, Main Menu Look, a dropdown kept as `menuLook` in `launcher.json` and applied at once. It takes the
+kit from S1's season with Mojang Bitmap in place of each S2 font by its size over our own kit's textures
+(`mods/ui/made/`), our art of S1's first episode as the still picture and S1's UI sounds of the same names. Its live
+backdrop is S1's first episode with its audio on. S1's own `Menu_Main.lua` then plays its key art scene
+`adv_keyArt101` with its camera chore `ui_keyArt101.chore`, a montage of camera cuts over the fair whose last shot
+stays ([resdesc](../formats/telltale/resdesc.md)). Its `Menu_Main_Start` adds `ui_bgMusic_menuMain.scene`, which plays
+the menu's music `event:/Music/101/mus_ivorLight_MainMenu`, as the shipped menu does. With one season's episodes the
+row shows that season and takes no pick.
 
 S2's loading screen (`ui_loadingScreen.overlay`, `ui_loadingScreenIcon.sprite`, 8 frames at 8 a second) shows while an
 episode that the menu started loads and covers the menu's start and the way back to it until the menu's kit is up and
@@ -796,6 +860,13 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ### Not checked
 
+- The Game Setup's pages and conversion (`$MCSM_DATA/evidence/setup2/`), checked in tests of each tab per state,
+  widget renders at 1280 by 720 and 1920 by 1048, shots beside the mockups, tests of the conversion with a fake tool in
+  each way it stops and unattended first starts on the Mac: the search, the look from S2's install, the four tabs and
+  a conversion of Ep101 that stopped with its words when the tool found no impellerc. Not checked: the folder picker
+  by hand, a pad and the mouse on the setup's pages, the setup on Windows and Linux (the free space through
+  `GetDiskFreeSpaceEx` on Windows), a real computer with several installs of one season, the first start's sounds by
+  ear and the impellerc that a Stop leaves running until its program is done.
 - Renders of the reworded texts that only a running player shows: the pause menu's Developer page, the notices in
   play (a scene that is not loaded, the speed tag), the loading texts of a developer run, the Paper White row off
   macOS and the binding notes for a taken key or a swapped controller button.
