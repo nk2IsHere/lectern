@@ -16,6 +16,8 @@ The rules apply to these texts.
 - Doc comments and inline comments, in Dart, Rust, GLSL, Python and shell. The game's own Lua is not ours and is
   exempt.
 - Descriptions of settings and options, in the F1 panel, environment variables and the help of a command line.
+- The texts of the player's UI: labels, values, descriptions, hints, notices and errors of the menus and the in-play
+  screens. The game's own localized text is exempt.
 - Error messages, log lines and the output of scripts and tools.
 - `README.md`, `CLAUDE.md` and the pages under `docs/`.
 - Agent reports and the reports to the owner.
