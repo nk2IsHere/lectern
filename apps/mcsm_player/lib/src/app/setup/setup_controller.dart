@@ -183,6 +183,15 @@ final class SetupController extends ChangeNotifier {
       }
     }
     p.sounds = s.conversion.sounds;
+    // The tools and the next start find the installs and the game folder
+    // in the settings.
+    writeSettings({
+      'installs': {
+        for (final season in s.chosen)
+          's$season': s.installs[season]!.report!.dir,
+      },
+      'game': game == mcsmPath('converted/game') ? null : game,
+    });
     final exe = tool ?? mcsmToolPath();
     final date = DateTime.now().toIso8601String().substring(0, 10);
     final run = _run = ConversionRun(

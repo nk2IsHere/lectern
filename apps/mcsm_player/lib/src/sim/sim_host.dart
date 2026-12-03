@@ -858,7 +858,11 @@ class SimHost {
     // The run's snapshots go beside its recording, written by a shadow
     // game that replays the recording on its own isolate (the playing sim
     // never stops for one).
-    if (args.snapshotWrite && recorder != null && _shadow == null) {
+    // The shadow is a developer's tool, which a release does not hold.
+    if (args.snapshotWrite &&
+        recorder != null &&
+        _shadow == null &&
+        McsmRelease.current == null) {
       _startShadow('$_runDir/snapshots');
     }
   }
