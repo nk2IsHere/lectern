@@ -124,7 +124,7 @@ extension _PlayerStack on _PlayerAppState {
               Positioned.fill(
                 child: Center(
                   child: Text(
-                    'The game stopped:\n$e',
+                    'The game stopped with an error.\n$e',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Color(0xFFFF8080),
@@ -137,8 +137,8 @@ extension _PlayerStack on _PlayerAppState {
               Positioned.fill(
                 child: Center(
                   child: Text(
-                    'End of slice\nThe game opens $scene next, '
-                    'which isn\'t in this slice.',
+                    'The game stops here\nIts next scene, $scene, is not '
+                    'loaded.',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Color(0xFFFFFFFF),
@@ -250,7 +250,7 @@ extension _PlayerStack on _PlayerAppState {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 color: const Color(0xAA000000),
                 child: Text(
-                  'speed ${widget.debug.speed.toStringAsFixed(widget.debug.speed == widget.debug.speed.roundToDouble() ? 0 : 1)}×',
+                  'Speed ${widget.debug.speed.toStringAsFixed(widget.debug.speed == widget.debug.speed.roundToDouble() ? 0 : 1)}×',
                   // The stack has no Material above it: without a decoration
                   // of its own the text takes Flutter's fallback style, a
                   // yellow double underline.

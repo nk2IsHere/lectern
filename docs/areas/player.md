@@ -188,7 +188,7 @@ in order, then the scenes sliced on their own (S1's treehouse, S2's treasure roo
 overlay that it depends on, whose `format` is below the player's, whose migration is unfinished (`migrating`) or whose
 `compatible` is above the player's format (`overlayFit` of `mcsm_paths`). The episode select shows such a card in grey
 with the fault and its fix in place of its action, such as "The update of Episode 1 did not finish." and "Open Settings,
-Game, Update Game Folder." (`UiCarouselNote`) and its More Options locks its starts. The texts are the seasons' own: a
+Game, and choose Update Game Folder." (`UiCarouselNote`) and its More Options locks its starts. The texts are the seasons' own: a
 session that is thrown away runs the season's `Menu_Text` over its `ui_menu.dlog` on a worker isolate, about 1.5 s a
 season (`menu_service.dart`) and reads each playthrough's finished episodes ("End Episode" in its event log).
 
@@ -281,7 +281,7 @@ overlay of its own, `ep<n>_female` beside `ep<n>` ([pipeline](pipeline.md) "The 
 [resdesc](../formats/telltale/resdesc.md) "Episode boot"), kept by the catalog as the episode's overlay of that Jesse
 (`CatalogEntry.overlays`). The next episode, the next season and a replay keep it and the next episode plays the male
 overlay where the folder lacks the female one. A Jesse without an overlay for the episode is disabled in the dropdown
-with the reason ("Female Jesse is not available for this episode yet.").
+with the reason ("Female Jesse is not converted for this episode.").
 
 Save Files has a tab per season and lists each slot's saves (`SaveLoad_GetSaves` and each save's metadata) under a
 heading per playthrough, newest first, with the save's preview in the panel; a press loads it. A season's list leaves
@@ -351,12 +351,12 @@ Nintendo's face buttons go by position, B at the bottom and A at the right.
 | Audio | Master and music volume, which scale the mixer's master bus and music bus as the exes apply the prefs ([sound-runtime](../formats/telltale/sound-runtime.md) "The volume prefs"), live in the menu and in an episode; then the audio output. |
 | Display | Subtitles and their size, the brightness and the HDR mod's rows. |
 | Graphics | The graphics options and anti-aliasing. |
-| Gameplay | Invert Y, the reticle's hint dots, Keep Verb Selection and Enable Developer Options. |
+| Gameplay | Invert Y, the reticle's hint dots, Keep Action Selection and Enable Developer Options. |
 
 The tabs hold the items of the game's settings pages with their labels and tooltips (both seasons' Menu_Options.lua) and
 the player's own options (`settings_tabs.dart`). The game's prefs are written into both seasons' stores as their Options
 menus write them (`PropertySet` on the prefs, then the store's save of `prefs.prop` without its index), a moment after
-the last change. Keep Verb Selection is the reticle option of the [quirk](../quirks/Q-ui-s2-reticle-verb-gap.md), stored
+the last change. Keep Action Selection is the reticle option of the [quirk](../quirks/Q-ui-s2-reticle-verb-gap.md), stored
 as `Reticle - Keep Selection In Verb Gaps` as Invert Y is; a pref that the prefs lack is created with its value's type.
 The controls diagram is the season's own `ui_diagram` scene, which the menu's session adds, shows one diagram at a time
 as Menu_Controls.lua does and mirrors.
@@ -728,6 +728,8 @@ Each folder is under `$MCSM_DATA/evidence/`.
   the shipped scene (Ep101 A at 135, 536.5 to 556 and 1018 s, the treasure room at 34.3 s, Ep202 at 192.1 to 452 s). The
   struggle meter's pixels are within a pixel of the shipped frame's at 540 and 553 s.
 - `dev-pause/`, `menu-hints/`, `menu-shades/`: the Developer entry and page, the hint line and the shades.
+- `docs/ui-wording.md` and `docs/ui-wording/`: the player's own texts in plain words for a player, before and after,
+  with widget renders at 1280 by 720 and 1920 by 1080 of the menus, Settings, the launcher, the F1 panel and the Debug tab.
 - `owner-qte-notes-2026-12-01/`, `owner-menu-notes-2026-12-01/`, `ui-notes/`, `ui-notes2/`: the in-play and menu notes
   of 2026-12-01, among them the episode page at 16:9, 16:10, 4:3, 1:1 and 21:9, S1's held crafting item against the exe
   and S2's QTE arrow, Q prompt, inventory and crafting along Ep202 at 182 to 277 s.
@@ -751,6 +753,9 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ### Not checked
 
+- Renders of the reworded texts that only a running player shows: the pause menu's Developer page, the notices in
+  play (a scene that is not loaded, the speed tag), the loading texts of a developer run, the Paper White row off
+  macOS and the binding notes for a taken key or a swapped controller button.
 - The audio output by ear (a live switch of the device or layout, the upmix on real 5.1 or 7.1 speakers), a device
   unplugged and plugged in again or a change of the system default while playing and Linux.
 - A physical pad on the menus, the choices and the prompts, a live change of style or device and the names and GUIDs
@@ -762,7 +767,7 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - The Shift prompt with a remapped Run key, labels longer than five letters and S1's own green pictures beside the
   shipped frames.
 - The developer page's tabs and actions in a running player, the page and the entry by the mouse and a pad, a rebound
-  debug key in play, F1, F3 and F7 with the developer option off and on, S1's pause menu with the entry and Keep Verb
+  debug key in play, F1, F3 and F7 with the developer option off and on, S1's pause menu with the entry and Keep Action
   Selection read by an episode that the menu started.
 - S1's timed prompt at a moment of the game itself (Ep102's Ellie's interior and Soren's courtyard enable them) and
   beside the exe. No S2 data enables timed prompts.

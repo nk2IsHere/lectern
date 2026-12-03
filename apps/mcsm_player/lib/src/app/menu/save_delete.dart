@@ -60,7 +60,7 @@ void confirmDeletePlaythrough(GameMenuState m, int season, String slot) =>
     m.confirm(
       m.text('popup_delete_header', 'Delete'),
       '${_deleteMessage(m, playthroughName(slot))}\n'
-      'Its saves and its choices go with it.',
+      'This also deletes its saves and the record of its choices.',
       () => m.deleteSaves(season, slot),
     );
 
@@ -73,7 +73,7 @@ void confirmNewGame(
   void Function() start,
 ) => m.confirm(
   m.text('popup_restartepisode_header', 'Restart Episode'),
-  'Start a new game of $episode in ${playthroughName(slot)}? '
-  'Continue then goes on from the new game.',
+  'Start a new game of $episode in ${playthroughName(slot)}? Continue then '
+  'picks up from the new game.',
   start,
 );

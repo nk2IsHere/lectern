@@ -28,6 +28,21 @@ const _seasonOneColour = '#f2a33a';
 
 String seasonTitle(int n) => n == 1 ? 'Season One' : 'Season Two';
 
+/// The part of the game folder [name] in words: `s2` is Season Two and
+/// `ep201_female` is Season Two, Episode 1 with the female Jesse. Any other
+/// name stays as it is.
+String overlayWords(String name) {
+  if (RegExp(r'^s([12])$').firstMatch(name) case final m?) {
+    return seasonTitle(int.parse(m[1]!));
+  }
+  if (RegExp(r'^ep([12])(\d\d)(_female)?$').firstMatch(name) case final m?) {
+    final female = m[3] == null ? '' : ' with the female Jesse';
+    return '${seasonTitle(int.parse(m[1]!))}, Episode ${int.parse(m[2]!)}'
+        '$female';
+  }
+  return name;
+}
+
 /// Every playable overlay of [m]'s catalog in story order.
 List<CatalogEntry> storyOrder(GameMenuState m) => [
   for (final s in m.widget.catalog.keys.toList()..sort())
@@ -261,23 +276,17 @@ MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
 /// [name] or with its season, the second gives the way to fix it. [label]
 /// is the episode's name in words.
 String problemNote(OverlayProblem p, String name, String label) {
-  final what = p.overlay == name
-      ? label
-      : switch (p.overlay) {
-          's1' => seasonTitle(1),
-          's2' => seasonTitle(2),
-          final o => o,
-        };
+  final what = p.overlay == name ? label : overlayWords(p.overlay);
   return switch (p.fit) {
     OverlayFit.older =>
-      '$what was made by an older version of the player.\n'
-          'Open Settings, Game, Update Game Folder.',
+      '$what was converted by an older version of Lectern.\n'
+          'Open Settings, Game, and choose Update Game Folder.',
     OverlayFit.migrating =>
       'The update of $what did not finish.\n'
-          'Open Settings, Game, Update Game Folder.',
+          'Open Settings, Game, and choose Update Game Folder.',
     OverlayFit.newer || OverlayFit.readable =>
-      '$what was made by a newer version of the player.\n'
-          'Update the player in Settings, Game.',
+      '$what was converted by a newer version of Lectern.\n'
+          'Update Lectern to play it.',
   };
 }
 
@@ -441,7 +450,7 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
         if (e.number > 1)
           UiMenuButton(
             'choices',
-            'Earlier choices: ${choiceLabels[choiceModes.indexOf(m.choices)]}',
+            'Earlier Choices: ${choiceLabels[choiceModes.indexOf(m.choices)]}',
             () => m.setChoices(
               choiceModes[(choiceModes.indexOf(m.choices) + 1) %
                   choiceModes.length],
@@ -451,7 +460,7 @@ MenuPage episodePage(GameMenuState m, String name, List<UiLegendEntry> legend) {
         if (imports != null)
           UiMenuButton(
             'import',
-            'Season One choices: ${switch (m.importSlot) {
+            'Season One Choices: ${switch (m.importSlot) {
               final s? => playthrough(s),
               null => 'Start Now',
             }}',

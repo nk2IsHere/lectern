@@ -109,7 +109,7 @@ extension _PlayerDebugActions on _PlayerAppState {
       return;
     }
     _busy = true;
-    _panelSet(() => _busyStatus = 'fast-forwarding to $t…');
+    _panelSet(() => _busyStatus = 'Skipping ahead to $t…');
     final sw = Stopwatch()..start();
     final r = await widget.session.fastForward(
       t,
@@ -117,7 +117,7 @@ extension _PlayerDebugActions on _PlayerAppState {
         if (mounted) {
           _panelSet(
             () => _busyStatus =
-                'fast-forwarding to $t… ${time.toStringAsFixed(1)} s',
+                'Skipping ahead to $t, now at ${time.toStringAsFixed(1)} s…',
           );
         }
       },
@@ -146,7 +146,7 @@ extension _PlayerDebugActions on _PlayerAppState {
     }
     final cb = widget.onRestart;
     if (cb == null || !mounted) return;
-    _panelSet(() => _busyStatus = 'restarting…');
+    _panelSet(() => _busyStatus = 'Restarting…');
     cb(target, switch (route) {
       'golden' => (
         replay: null,
@@ -187,7 +187,7 @@ extension _PlayerDebugActions on _PlayerAppState {
   void _loadDebug(DebugSave d) {
     final cb = widget.onRestart;
     if (cb == null) return;
-    _panelSet(() => _busyStatus = 'loading ${d.label}…');
+    _panelSet(() => _busyStatus = 'Loading ${d.label}…');
     cb('t:${d.t}', (
       replay: InputReplay.file(d.route),
       script: null,
@@ -200,7 +200,7 @@ extension _PlayerDebugActions on _PlayerAppState {
   void _continue(String? save) {
     final cb = widget.onRestart;
     if (cb == null) return;
-    _panelSet(() => _busyStatus = 'continuing…');
+    _panelSet(() => _busyStatus = 'Continuing…');
     cb(null, (
       replay: null,
       script: null,
@@ -271,13 +271,20 @@ extension _PlayerDebugActions on _PlayerAppState {
   /// The developer keys as the player bound them, for the panel's controls.
   // alloc-cold: built with the panel, a few times a second while it shows.
   String _keysLine() {
-    String key(String id) => switch (_bindings.developer[id]?.nonNulls) {
-      final keys? when keys.isNotEmpty => keys.map(uiInputLabel).join('/'),
-      _ => 'no key',
-    };
-    return '${key('hold')} hold · ${key('step')} step · 1–8 speed n× · '
-        '${key('dump')} dump · ${key('record')} record frames · '
-        '${key('panel')} panel';
+    // A tool without a key is left out of the line.
+    String does(String id, String what) =>
+        switch (_bindings.developer[id]?.nonNulls) {
+          final keys? when keys.isNotEmpty =>
+            '${keys.map(uiInputLabel).join(' or ')} $what. ',
+          _ => '',
+        };
+    return '${does('hold', 'holds the game')}'
+            '${does('step', 'moves the held game by one frame')}'
+            '1 to 8 set the speed from 1× to 8×. '
+            '${does('dump', 'saves a dump')}'
+            '${does('record', 'records frames')}'
+            '${does('panel', 'opens and closes this panel')}'
+        .trimRight();
   }
 
   /// The panel's widget, rebuilt at most every [_PlayerAppState._panelPeriodMs] while the
@@ -314,12 +321,12 @@ extension _PlayerDebugActions on _PlayerAppState {
         onRecordFrames: _recordFrames,
         onReview: _openReview,
         frames: _frames.recording
-            ? 'recording frames…'
+            ? 'Recording frames…'
             : _frames.writing
-            ? 'writing ${_frames.frames} frames…'
+            ? 'Saving ${_frames.frames} frames…'
             : _frames.lastDir == null
             ? null
-            : 'frames: ${_frames.frames} in ${_frames.lastDir}',
+            : '${_frames.frames} frames saved to ${_frames.lastDir}',
         onSkip: _skip,
         routes: [if (widget.golden != null) 'golden', 'this run', 'none'],
         autopilot: session.autopilotLive,

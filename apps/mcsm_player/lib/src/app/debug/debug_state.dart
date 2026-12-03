@@ -56,7 +56,7 @@ enum FrameGroup {
   scenes('scenes'),
   scripts('scripts'),
   chores('chores'),
-  gameOther('game other'),
+  gameOther('other game work'),
   audio('audio'),
 
   /// The slice's lazy loads (`load.chore`, `load.clip`, …; taken out of the
@@ -64,14 +64,14 @@ enum FrameGroup {
   load('loads'),
 
   /// The UI isolate waiting for the sim's frame.
-  simWait('sim wait'),
+  simWait('waiting for the game'),
   particles('particles'),
   binding('binding'),
   look('look'),
 
   /// The UI tick's time outside its timed sections (applying the frame,
   /// syncing the hosts, the run trace).
-  uiOther('ui other'),
+  uiOther('other UI work'),
   sceneUpdate('scene update'),
   shadows('shadows'),
 

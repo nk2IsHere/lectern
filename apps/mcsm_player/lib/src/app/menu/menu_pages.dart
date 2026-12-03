@@ -255,7 +255,7 @@ UiSettingsPage savesPage(GameMenuState m) {
     tabs.add(
       UiSettingsTab('saves$season', seasonTitle(season), [
         if (saves.isEmpty)
-          UiSettingHeading('none$season', 'No saves of ${seasonTitle(season)}'),
+          UiSettingHeading('none$season', 'No saves in ${seasonTitle(season)}'),
         for (final slot in slots) ...[
           UiSettingHeading('$season:$slot', playthroughName(slot)),
           for (final s in saves)
@@ -298,7 +298,8 @@ UiSetting _saveRow(GameMenuState m, int season, MenuSave s) {
       }
     },
     disabled: e == null
-        ? 'The game folder has no slice of this episode.'
+        ? 'This save cannot be loaded. Its episode is not in the converted '
+              'game.'
         : null,
     // A season without a store on disk has nothing to delete.
     actions: store == null

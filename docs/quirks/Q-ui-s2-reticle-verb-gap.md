@@ -17,5 +17,5 @@ The owner's dump 25 (`$MCSM_DATA/runs/20261111-014924`, the slime dive, 1175–1
 Picking takes the Extents keys as they are ([agents](../formats/telltale/engine-api/agents.md) "Picking"); no text layout writes them.
 
 **Option.**
-The exe's behaviour ships; the player option Keep Verb Selection (the settings' Gameplay tab; the prefs key `Reticle - Keep Selection In Verb Gaps` in both seasons' prefs, off by default) grows each shown verb icon's pick box toward a shown neighbour in its column by half the strip between them, so the strip is split between the two verbs, for the reticle's keep test and the click alike (`mcsm_game` `api/verb_gaps.dart`).
+The exe's behaviour ships; the player option Keep Action Selection (the settings' Gameplay tab; the prefs key `Reticle - Keep Selection In Verb Gaps` in both seasons' prefs, off by default) grows each shown verb icon's pick box toward a shown neighbour in its column by half the strip between them, so the strip is split between the two verbs, for the reticle's keep test and the click alike (`mcsm_game` `api/verb_gaps.dart`).
 Off, picking is the exe's: the owner's dump 25 replays the same with and without the change.

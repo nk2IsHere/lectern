@@ -295,7 +295,7 @@ void main() {
     final import = more.shown!.rows.whereType<UiSettingChoice>().singleWhere(
       (r) => r.id == 'import',
     );
-    expect(import.label, 'Season One choices');
+    expect(import.label, 'Season One Choices');
     expect(import.values.last, 'Start Now');
     expect(import.index, inInclusiveRange(0, import.values.length - 1));
     await key0(LogicalKeyboardKey.escape);

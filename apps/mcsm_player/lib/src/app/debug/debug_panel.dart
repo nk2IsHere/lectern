@@ -29,6 +29,13 @@ class DebugStatus {
   final String? lastDump;
 }
 
+/// The label of a restart's route: `golden`, `this run` or `none`.
+String routeLabel(String route) => switch (route) {
+  'golden' => 'Golden',
+  'this run' => 'This Run',
+  _ => 'None',
+};
+
 class DebugPanel extends StatefulWidget {
   const DebugPanel({
     super.key,
@@ -62,8 +69,9 @@ class DebugPanel extends StatefulWidget {
     this.onContinue,
     this.onLauncher,
     this.keys =
-        'P hold · [ step · 1–8 speed n× · F12 dump · F6 record frames · '
-        'F1 panel',
+        'P holds the game. [ moves the held game by one frame. 1 to 8 set '
+        'the speed from 1× to 8×. F12 saves a dump. F6 records frames. F1 '
+        'opens and closes this panel.',
   });
 
   /// The line of the developer keys as the player bound them.
@@ -163,7 +171,7 @@ class _DebugPanelState extends State<DebugPanel> {
   String? _checked() {
     final t = _target.text.trim();
     final ok = RegExp(r'^(chore|line|t):.+').hasMatch(t);
-    setState(() => _error = ok ? null : 'line:<text> or t:<seconds>');
+    setState(() => _error = ok ? null : 'Type line:<words> or t:<seconds>.');
     return ok ? t : null;
   }
 
@@ -215,12 +223,13 @@ class _DebugPanelState extends State<DebugPanel> {
     final small = panel.small;
     return [
       Text(
-        't ${st.time.toStringAsFixed(2)} s · frame ${st.frame} · '
+        'Time ${st.time.toStringAsFixed(2)} s · Frame ${st.frame} · '
         '${widget.state.fps.toStringAsFixed(0)} fps',
         style: panel.text.titleSmall,
       ),
       Text(
-        'camera ${st.camera ?? '-'} · bottom ${st.bottomScene ?? '-'}',
+        'Camera ${st.camera ?? 'none'} · Bottom scene '
+        '${st.bottomScene ?? 'none'}',
         style: small,
       ),
       if (st.busy case final b?)
@@ -248,7 +257,7 @@ class _DebugPanelState extends State<DebugPanel> {
             style: small,
             decoration: const InputDecoration(
               isDense: true,
-              hintText: 'filter the tracer (words, any case)',
+              hintText: 'Show only the events with these words',
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -272,7 +281,7 @@ class _DebugPanelState extends State<DebugPanel> {
         ],
       ),
       PanelSection(
-        'Skip / restart',
+        'Skip and Restart',
         open: panel.open,
         children: [
           TextField(
@@ -281,7 +290,7 @@ class _DebugPanelState extends State<DebugPanel> {
             style: small,
             decoration: const InputDecoration(
               isDense: true,
-              hintText: 'find a chore (words, any case)',
+              hintText: 'Find a chore, an animation of the game, by name',
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -320,13 +329,13 @@ class _DebugPanelState extends State<DebugPanel> {
                 onPressed: busy || _chore == null
                     ? null
                     : () => widget.onSkip('chore:$_chore'),
-                child: const Text('Skip to chore'),
+                child: const Text('Skip to Chore'),
               ),
               OutlinedButton(
                 onPressed: busy || _chore == null
                     ? null
                     : () => widget.onRestart('chore:$_chore', _route),
-                child: const Text('Restart at chore'),
+                child: const Text('Restart at Chore'),
               ),
               DropdownButton<String>(
                 value: _route,
@@ -334,7 +343,10 @@ class _DebugPanelState extends State<DebugPanel> {
                 style: small,
                 items: [
                   for (final r in widget.routes)
-                    DropdownMenuItem(value: r, child: Text('route: $r')),
+                    DropdownMenuItem(
+                      value: r,
+                      child: Text('Route: ${routeLabel(r)}'),
+                    ),
                 ],
                 onChanged: (v) => setState(() => _route = v ?? _route),
               ),
@@ -349,7 +361,7 @@ class _DebugPanelState extends State<DebugPanel> {
                   style: small,
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText: 'or line:<text> · t:<seconds>',
+                    hintText: 'Or type line:<words> or t:<seconds>',
                     errorText: _error,
                   ),
                   onSubmitted: (_) {
@@ -403,17 +415,17 @@ class _DebugPanelState extends State<DebugPanel> {
               ),
               OutlinedButton(
                 onPressed: widget.onRecordFrames,
-                child: const Text('Record frames (F6)'),
+                child: const Text('Record Frames (F6)'),
               ),
               OutlinedButton(
                 onPressed: widget.onReview,
-                child: const Text('Review last frames (F7)'),
+                child: const Text('Review Last Frames (F7)'),
               ),
             ],
           ),
           Row(
             children: [
-              Text('speed ${d.speed.toStringAsFixed(2)}×', style: small),
+              Text('Speed ${d.speed.toStringAsFixed(2)}×', style: small),
               Expanded(
                 child: Slider(
                   // Log scale 0.1–8×.
@@ -433,7 +445,11 @@ class _DebugPanelState extends State<DebugPanel> {
             children: [
               Switch(value: widget.autopilot, onChanged: widget.onAutopilot),
               Expanded(
-                child: Text('autopilot: QTEs and struggles', style: small),
+                child: Text(
+                  'Autopilot: plays the quick time events and struggles for '
+                  'you.',
+                  style: small,
+                ),
               ),
             ],
           ),
@@ -446,8 +462,8 @@ class _DebugPanelState extends State<DebugPanel> {
               ),
               Expanded(
                 child: Text(
-                  'god mode: no combat damage or stamina loss; '
-                  'struggles and QTEs by the autopilot',
+                  'God Mode: no damage in combat and no loss of stamina. '
+                  'Also turns on Autopilot.',
                   style: small,
                 ),
               ),
@@ -474,8 +490,9 @@ class _DebugPanelState extends State<DebugPanel> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Render Quality (prefs; 7–9 top, 1–6 lower): '
-                    '${rq.level == 0 ? 'top' : 'lower'}',
+                    'Render Quality, the game\'s own setting. 7 to 9 draw at '
+                    'the higher level and 1 to 6 at the lower one. In use '
+                    'now: ${rq.level == 0 ? 'higher' : 'lower'}.',
                     style: small,
                   ),
                 ),
@@ -488,7 +505,7 @@ class _DebugPanelState extends State<DebugPanel> {
               dense: true,
             ),
           if (st.lastDump case final p?)
-            SelectableText('dump: $p', style: small),
+            SelectableText('Dump saved to $p', style: small),
           if (widget.frames case final f?) SelectableText(f, style: small),
         ],
       ),
@@ -511,31 +528,31 @@ class _DebugPanelState extends State<DebugPanel> {
           children: [
             FilledButton.tonal(
               onPressed: busy ? null : widget.onSaveHere,
-              child: const Text('Save here (F5)'),
+              child: const Text('Save Here (F5)'),
             ),
             OutlinedButton(
               onPressed: busy || widget.onContinue == null
                   ? null
                   : () => widget.onContinue!(null),
-              child: const Text('Continue (latest checkpoint)'),
+              child: const Text('Continue from the Last Checkpoint'),
             ),
             OutlinedButton(
               onPressed: busy ? null : widget.onLauncher,
-              child: const Text('Launcher'),
+              child: const Text('Developer Launcher'),
             ),
           ],
         ),
         if (widget.lastSave case final p?)
-          SelectableText('saved: $p', style: small),
+          SelectableText('Saved to $p', style: small),
         PanelSection(
-          'Debug saves (${widget.debugSaves.length})',
+          'Debug Saves (${widget.debugSaves.length})',
           id: 'saves:debug',
           open: panel.open,
           children: [
             for (final d in widget.debugSaves.take(20))
               _SaveRow(
                 label: d.label,
-                detail: 'frame ${d.frame}',
+                detail: 'Frame ${d.frame}',
                 style: small,
                 onLoad: busy || widget.onLoadDebug == null
                     ? null
@@ -544,7 +561,7 @@ class _DebugPanelState extends State<DebugPanel> {
           ],
         ),
         PanelSection(
-          'Game saves (${widget.gameSaves.length})',
+          'Game Saves (${widget.gameSaves.length})',
           id: 'saves:game',
           open: panel.open,
           initiallyExpanded: false,
@@ -574,7 +591,7 @@ class _DebugPanelState extends State<DebugPanel> {
         .where((w) => w.isNotEmpty)
         .toList();
     return PanelSection(
-      'Game state',
+      'Game State',
       open: panel.open,
       children: [
         TextField(
@@ -583,7 +600,7 @@ class _DebugPanelState extends State<DebugPanel> {
           style: small,
           decoration: const InputDecoration(
             isDense: true,
-            hintText: 'filter the game state (words, any case)',
+            hintText: 'Show only the lines with these words',
           ),
           onChanged: (_) => setState(() {}),
         ),

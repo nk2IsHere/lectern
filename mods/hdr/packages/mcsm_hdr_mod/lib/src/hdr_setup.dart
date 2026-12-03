@@ -188,10 +188,12 @@ class _HdrSetupState extends State<HdrSetup> {
   }
 
   String get _text => switch (_page) {
-    0 => 'Raise the slider until the logo just disappears into the field.',
+    0 =>
+      'Raise the slider until the logo just disappears into the '
+          'background.',
     1 when _relative =>
-      'On this Mac, white follows the display\'s brightness in System '
-          'Settings.',
+      'On this Mac, white follows the display brightness in System '
+          'Settings. Choose Next.',
     1 =>
       'Set the slider so the white of the menu looks like the white of other '
           'windows, bright but not glaring.',

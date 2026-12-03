@@ -98,7 +98,10 @@ class Launcher extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              Text('mcsm — Episode $episode', style: text.headlineSmall),
+              Text(
+                'Developer Launcher, Episode $episode',
+                style: text.headlineSmall,
+              ),
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -128,14 +131,16 @@ class Launcher extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 4, bottom: 4),
                 child: Text(switch (inputDevice.kind) {
                   InputKind.auto =>
-                    'Any controller, or the keyboard and mouse: the last '
-                        'input decides, as in the original game.',
+                    'Uses any controller or the keyboard and mouse. The '
+                        'device that you used last decides the prompts, as in '
+                        'the original game.',
                   InputKind.pad =>
-                    'Starts with controller prompts and the cursor off; '
-                        'other controllers are ignored. The mouse or keys '
-                        'still switch back, as in the game.',
+                    'Starts with controller prompts and without the cursor. '
+                        'Other controllers are ignored. The mouse or the '
+                        'keyboard still switches the prompts back, as in the '
+                        'original game.',
                   InputKind.kbm =>
-                    'Starts with keyboard and mouse prompts; controllers '
+                    'Starts with keyboard and mouse prompts. Controllers '
                         'are ignored.',
                 }, style: small),
               ),
@@ -148,9 +153,9 @@ class Launcher extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 4),
                 child: Text(
-                  'S2, over the game\'s own Options. Depth of field on Auto: '
-                  'the original game\'s Medium, Low from a render height of '
-                  '1440 (as wide a blur in pixels, less GPU work).',
+                  'These options apply to Season Two and override the '
+                  'game\'s own Options menu. Default keeps the value of the '
+                  'game\'s options, or the original game\'s default.',
                   style: small,
                 ),
               ),
@@ -162,49 +167,59 @@ class Launcher extends StatelessWidget {
                   if (episode <= 1)
                     FilledButton(
                       onPressed: () => onNewGame(null),
-                      child: const Text('New game'),
+                      child: const Text('New Game'),
                     )
                   else ...[
                     FilledButton(
                       onPressed: () => onNewGame('random'),
-                      child: const Text('New game (random earlier choices)'),
+                      child: const Text('New Game with Random Choices'),
                     ),
                     FilledButton.tonal(
                       onPressed: () => onNewGame('A'),
-                      child: const Text('New game (choice set A)'),
+                      child: const Text('New Game with Choice Set A'),
                     ),
                     FilledButton.tonal(
                       onPressed: () => onNewGame('B'),
-                      child: const Text('New game (choice set B)'),
+                      child: const Text('New Game with Choice Set B'),
                     ),
                     FilledButton.tonal(
                       onPressed: () => onNewGame('save'),
-                      child: const Text('New game (my save\'s choices)'),
+                      child: const Text('New Game with My Choices'),
                     ),
                   ],
                   FilledButton.tonal(
                     onPressed: gameSaves.isEmpty
                         ? null
                         : () => onContinue(null),
-                    child: const Text('Continue (latest checkpoint)'),
+                    child: const Text('Continue from the Last Checkpoint'),
                   ),
                 ],
               ),
+              if (episode > 1)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'A new game starts with choices for the earlier episodes. '
+                    'Choice Set A and Choice Set B come with the game. My '
+                    'Choices are the ones in your save.',
+                    style: small,
+                  ),
+                ),
               if (gameSaves.isNotEmpty)
-                section('Game saves', [
+                section('Game Saves', [
                   for (final (name, detail) in gameSaves)
                     row(name, detail, () => onContinue(name)),
                 ]),
               if (debugSaves.isNotEmpty)
-                section('Debug saves (F5)', [
+                section('Debug Saves (F5)', [
                   for (final d in debugSaves.take(15))
-                    row(d.label, 'frame ${d.frame}', () => onDebugSave(d)),
+                    row(d.label, 'Frame ${d.frame}', () => onDebugSave(d)),
                 ]),
-              section('Debug menu (the game\'s own)', [
+              section('The Game\'s Debug Menu', [
                 if (menu == null)
                   const Padding(
                     padding: EdgeInsets.all(8),
-                    child: Text('loading…'),
+                    child: Text('Loading the debug menu…'),
                   )
                 else
                   for (final e in menu)
@@ -217,7 +232,8 @@ class Launcher extends StatelessWidget {
                       row(
                         e.text,
                         [
-                          '${e.script}.lua',
+                          if (e.script case final s?)
+                            s.endsWith('.lua') ? s : '$s.lua',
                           if (e.command case final c?) c.trim(),
                         ].join(' · '),
                         () => onDebugEntry(e),
@@ -238,8 +254,8 @@ List<(InputDevice, String)> inputChoices(
   List<PadDevice> pads,
 ) {
   final out = <(InputDevice, String)>[
-    (InputDevice.auto, 'Auto (any controller or keyboard & mouse)'),
-    (InputDevice.kbm, 'Keyboard & mouse'),
+    (InputDevice.auto, 'Auto'),
+    (InputDevice.kbm, 'Keyboard and Mouse'),
   ];
   final names = <String, int>{};
   for (final p in pads) {

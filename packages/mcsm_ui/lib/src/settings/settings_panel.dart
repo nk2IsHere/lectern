@@ -135,23 +135,24 @@ class UiSettingPanel extends StatelessWidget {
                       UiText(
                         capturing
                             ? s.pad
-                                  ? 'Press the new button on the pad. '
-                                        'Escape cancels.'
+                                  ? 'Press the new button on your '
+                                        'controller. Press Escape to cancel.'
                                   : s.keysOnly
-                                  ? 'Press the new key. Escape cancels.'
+                                  ? 'Press the new key. Press Escape to '
+                                        'cancel.'
                                   : 'Press the new key or mouse button. '
-                                        'Escape cancels.'
+                                        'Press Escape to cancel.'
                             : note?.note ??
                                   (s.pad
-                                      ? 'Press A or click a slot, then the '
-                                            'new button.'
+                                      ? 'Press A or click the box, then '
+                                            'press the new button.'
                                       : s.keysOnly
-                                      ? 'Press Enter or click a slot, then '
-                                            'the new key. Delete clears a '
-                                            'slot.'
-                                      : 'Press Enter or click a slot, then '
-                                            'the new key or mouse button. '
-                                            'Delete clears a slot.'),
+                                      ? 'Press Enter or click a box, then '
+                                            'press the new key. Delete clears '
+                                            'a box.'
+                                      : 'Press Enter or click a box, then '
+                                            'press the new key or mouse '
+                                            'button. Delete clears a box.'),
                         style: _description.copyWith(
                           color: capturing || note != null
                               ? const Color(0xFFFFD866)

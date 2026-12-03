@@ -86,9 +86,9 @@ UiSettingsTab _controls(GameMenuState m) {
       index: index < 0 ? 0 : index,
       onChanged: (i) => m.widget.options.onInputDevice(inputs[i].$1),
       description:
-          'The device the game reads and shows its prompts for. Auto takes '
-          'the pad while one is connected and the keyboard and mouse '
-          'otherwise.',
+          'The device that you play with. The game shows its button '
+          'prompts for it. Auto uses a controller while one is connected '
+          'and the keyboard and mouse otherwise.',
     ),
     promptsRow(m.widget.options),
     // The controls diagram of S2's Controls page [SRC Menu_Controls.lua].
@@ -97,8 +97,7 @@ UiSettingsTab _controls(GameMenuState m) {
       m.text('label_controls', 'Controls'),
       action: 'Show',
       onPressed: () => m.open('settings:diagram'),
-      description:
-          'Shows the game\'s diagram of the controls for the input device.',
+      description: 'Shows a picture of the controls for the device in use.',
     ),
     ...bindingRows(m),
   ]);
@@ -158,7 +157,7 @@ UiSettingsTab _display(GameMenuState m) {
       index: sizeIndex,
       onChanged: (i) => m.setPref('Subtitle Size', _sizes[i]),
       description: m.text('tooltip_subtitleSize', ''),
-      disabled: on ? null : 'Subtitles are off.',
+      disabled: on ? null : 'Turn on Subtitles to change their size.',
       example: (_) => _SubtitleExample(_sizes[sizeIndex]),
     ),
     ...brightnessRows(m),
@@ -189,7 +188,7 @@ UiSettingsTab _gameplay(GameMenuState m) =>
       ),
       UiSettingCheck(
         'verbGaps',
-        'Keep Verb Selection',
+        'Keep Action Selection',
         value: switch (m.pref(keepVerbGapsPref)) {
           final num v => v != 0,
           final bool b => b,
@@ -197,9 +196,11 @@ UiSettingsTab _gameplay(GameMenuState m) =>
         },
         onChanged: (v) => m.setPref(keepVerbGapsPref, v ? 1 : 0),
         description:
-            'Keeps the reticle\'s selection while it is between two stacked '
-            'verbs, where the game drops it. A click there chooses the nearer '
-            'verb. Default off.',
+            'Some objects show several actions in a column, such as Swan Dive '
+            'and Double Twist. The original game loses the selection while '
+            'the cursor is in the gap between two of them. With this on, the '
+            'selection stays and a click picks the nearer action. Off by '
+            'default.',
       ),
       UiSettingCheck(
         'developer',
@@ -208,10 +209,10 @@ UiSettingsTab _gameplay(GameMenuState m) =>
         onChanged: (v) =>
             m.widget.options.onRenderPref(developerKey, v ? '1' : null),
         description:
-            'Shows the Developer entry of the pause menu and the Debug tab '
-            'of an episode\'s More Options and lets the debug keys act in '
-            'play (F1 the panel, F3 the log, F7 the review, F5, F6, F12, P '
-            'and [). Default off.',
+            'Adds tools for testing the game: a Developer page in the pause '
+            'menu, a Debug tab in each episode\'s More Options and debug keys '
+            'while you play, such as F1 for the debug panel and F3 for the '
+            'log. Off by default.',
       ),
     ]);
 
@@ -226,11 +227,13 @@ const _graphicsTexts = {
 /// The player's own graphics options, which the game has no text for.
 const _ownDescriptions = {
   'Render - HBAO Work Size':
-      'The size the ambient occlusion is worked out at. Default works at '
-      'half the view\'s size from 1800 lines up.',
+      'The detail of the soft shadows in corners and creases. Half Size '
+      'runs faster. Default uses Half Size on screens that are 1800 pixels '
+      'tall or more and Full Size on smaller ones.',
   'Render - Scale':
-      'The share of the view\'s size the 3D picture is worked out at, '
-      'scaled up under the menus and texts. Default 100 %.',
+      'Draws the game\'s picture at a lower resolution and scales it up to '
+      'fill the screen. Menus and text stay sharp. Lower values run faster. '
+      'The default is full resolution.',
 };
 
 UiSettingsTab _graphics(GameMenuState m) {
@@ -316,8 +319,8 @@ List<UiSetting> brightnessRows(GameMenuState m) {
   final o = m.widget.options;
   final v = brightnessOf(o.renderPrefs);
   const what =
-      'The brightness of the game\'s picture, not of its menus and texts. '
-      'Default in the middle.';
+      'The brightness of the game\'s picture. Menus and text keep their '
+      'own brightness. The default is the middle of the slider.';
   Widget example(BuildContext _) =>
       UiBrightness(value: v, child: UiImage(keyArt(1), cover: true));
   return [
@@ -334,11 +337,11 @@ List<UiSetting> brightnessRows(GameMenuState m) {
     UiSettingButton(
       'brightnessSetup',
       'Brightness Setup',
-      action: 'Set up',
+      action: 'Set Up',
       onPressed: () => m.open(brightnessPage),
       description:
-          'Opens the calibration screen: set the slider so the logo is '
-          'barely visible.',
+          'Opens a screen that helps you set the brightness. Move the '
+          'slider until the logo is barely visible.',
       example: example,
     ),
   ];
@@ -392,7 +395,7 @@ List<UiSetting> bindingRows(GameMenuState m) {
   // it took back.
   UiBindResult reset(String label, List<UiInput?> to, UiBindResult? last) {
     o.onBindings(b);
-    return UiBindResult('$label has ${named(to)} again.', moved: last?.moved);
+    return UiBindResult('$label is back to ${named(to)}.', moved: last?.moved);
   }
 
   final keys = <UiSettingBinding>[];
@@ -466,8 +469,8 @@ List<UiSetting> bindingRows(GameMenuState m) {
       action: 'Reset to Defaults',
       onPressed: () => o.onBindings(InputBindings.defaults()),
       description:
-          'Gives every action the game\'s own keys, mouse buttons and pad '
-          'buttons again and every developer tool its own key.',
+          'Puts every key, mouse button and controller button back to the '
+          'game\'s original controls.',
       example: (_) => overview(keys, ''),
     ),
     const UiSettingHeading('keysHeading', 'Keyboard and Mouse'),
@@ -482,8 +485,8 @@ List<UiSetting> bindingRows(GameMenuState m) {
         'Speed',
         value: '1 to 8',
         description:
-            'The digit keys set the game\'s speed from 1× to 8× while the F1 '
-            'panel is open. These keys cannot be changed.',
+            'The number keys 1 to 8 set the game\'s speed from 1× to 8× '
+            'while the F1 panel is open. These keys cannot be changed.',
       ),
     ],
   ];

@@ -54,10 +54,10 @@ class HdrSettings extends UiSettingsExtension {
                 : '${(_peakLeast + v * (_peakMost - _peakLeast)).round()}',
           ),
           description: relative
-              ? 'The brightest highlight in percent of what the display can '
-                    'show. Default 100 %.'
-              : 'The brightest highlight in nits. Default the display\'s '
-                    'peak.',
+              ? 'The brightness of the brightest highlights, in percent of '
+                    'what the display can show. The default is 100 %.'
+              : 'The brightness of the brightest highlights in nits. The '
+                    'default is the display\'s highest brightness.',
         ),
         if (!relative)
           UiSettingSlider(
@@ -69,8 +69,9 @@ class HdrSettings extends UiSettingsExtension {
             onChanged: (v) =>
                 options.setPref(paperWhiteKey, '${(80 + v * 420).round()}'),
             description:
-                'The brightness of white in the menus and of the picture up '
-                'to white. Default the system\'s SDR content brightness.',
+                'The brightness of white in the menus and in the game\'s '
+                'picture. The default is the brightness that the system uses '
+                'for content that is not HDR.',
           ),
         UiSettingSlider(
           'hdrBlack',
@@ -83,8 +84,8 @@ class HdrSettings extends UiSettingsExtension {
             options.setPref(blackKey, b == 0 ? null : '$b');
           },
           description:
-              'Lifts or sinks the darkest parts of the picture. Default 0, '
-              'the picture as it is.',
+              'Raises or lowers the darkest parts of the picture. The '
+              'default, 0, leaves the picture as it is.',
         ),
         UiSettingSlider(
           'hdrParticles',
@@ -97,18 +98,17 @@ class HdrSettings extends UiSettingsExtension {
             options.setPref(particlesKey, p == particlesDefault ? null : '$p');
           },
           description:
-              'Brightens flames, sparks and glows beside the light around '
-              'them, beyond the game\'s own picture. Default '
-              '$particlesDefault %.',
+              'Makes flames, sparks and glows shine brighter than in the '
+              'original game. The default is $particlesDefault %.',
         ),
         UiSettingButton(
           'hdrSetup',
           'HDR Setup',
-          action: 'Set up',
+          action: 'Set Up',
           onPressed: () => options.open(hdrSetupPage),
           description:
-              'Opens the setup in three steps: the peak, paper white and the '
-              'black level.',
+              'Opens a screen that helps you set Peak Brightness, Paper '
+              'White and Black Level in three steps.',
         ),
       ],
     ];

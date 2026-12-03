@@ -15,7 +15,7 @@ class GraphicsOption {
 /// S2's options. Ambient occlusion's Low (preset 4: quarter size, 2 × 2
 /// layers) is left out until its path is built (HbaoSettings).
 const graphicsOptions = [
-  GraphicsOption('Render - HBAO Platform Preset', 'Ambient occlusion', [
+  GraphicsOption('Render - HBAO Platform Preset', 'Ambient Occlusion', [
     (null, 'Default'),
     (3, 'Off'),
     (5, 'Medium'),
@@ -24,21 +24,21 @@ const graphicsOptions = [
   ]),
   // The player's own setting (RenderPrefs.hbaoWork): the default works at
   // half the view's size from 1800 lines up.
-  GraphicsOption('Render - HBAO Work Size', 'Ambient occlusion detail', [
+  GraphicsOption('Render - HBAO Work Size', 'Ambient Occlusion Detail', [
     (null, 'Default'),
-    (1, 'Full size'),
-    (2, 'Half size'),
+    (1, 'Full Size'),
+    (2, 'Half Size'),
   ]),
   // The player's own setting (RenderPrefs.renderScale): the 3D view worked
   // out at a share of its size and scaled up under the UI.
-  GraphicsOption('Render - Scale', 'Render scale', [
+  GraphicsOption('Render - Scale', 'Render Scale', [
     (null, '100 %'),
     (85, '85 %'),
     (75, '75 %'),
     (67, '67 %'),
     (50, '50 %'),
   ]),
-  GraphicsOption('Render - DOF Quality', 'Depth of field', [
+  GraphicsOption('Render - DOF Quality', 'Depth of Field', [
     (null, 'Default'),
     (0, 'Off'),
     (1, 'Low'),

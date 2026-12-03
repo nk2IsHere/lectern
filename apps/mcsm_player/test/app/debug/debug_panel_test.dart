@@ -40,7 +40,7 @@ void main() {
           onSpeed: (_) {},
           onDump: () => dumped++,
           onRecordFrames: () => recorded++,
-          frames: 'frames: 120 in runs/x/frames/0',
+          frames: '120 frames saved to runs/x/frames/0',
           onSkip: (t) => skipped = t,
           onRestart: (_, _) {},
         ),
@@ -51,16 +51,16 @@ void main() {
     expect(paused, isTrue);
     await tester.tap(find.text('Dump (F12)'));
     expect(dumped, 1);
-    await tester.tap(find.text('Record frames (F6)'));
+    await tester.tap(find.text('Record Frames (F6)'));
     expect(recorded, 1);
-    expect(find.text('frames: 120 in runs/x/frames/0'), findsOneWidget);
+    expect(find.text('120 frames saved to runs/x/frames/0'), findsOneWidget);
     // Chores are picked from the list (filtered by plain words).
     await tester.enterText(find.byKey(const Key('choreFilter')), 'walk_7');
     await tester.pump();
     expect(find.text('env_forestTreehouse_cs_forestWalk_1'), findsNothing);
     await tester.tap(find.text('env_forestTreehouse_cs_forestWalk_7'));
     await tester.pump();
-    await tester.tap(find.text('Skip to chore'));
+    await tester.tap(find.text('Skip to Chore'));
     expect(skipped, 'chore:env_forestTreehouse_cs_forestWalk_7');
     // Other targets: line:/t: typed.
     await tester.enterText(find.byKey(const Key('otherTarget')), 't:42');
@@ -151,14 +151,14 @@ void main() {
     );
     // Collapse and re-open a section: its text fields are built anew.
     await tester.scrollUntilVisible(
-      find.text('Skip / restart'),
+      find.text('Skip and Restart'),
       100,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Skip / restart'));
+    await tester.tap(find.text('Skip and Restart'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Skip / restart'));
+    await tester.tap(find.text('Skip and Restart'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     final target = find.byKey(const Key('otherTarget'));
@@ -230,13 +230,13 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tap(find.text('Save here (F5)'));
+    await tap(find.text('Save Here (F5)'));
     expect(saved, 1);
-    await tap(find.text('Continue (latest checkpoint)'));
+    await tap(find.text('Continue from the Last Checkpoint'));
     expect(continued, [null]);
     await tap(find.text('Load').first);
     expect(loaded, same(save));
-    await tap(find.text('Game saves (1)'));
+    await tap(find.text('Game Saves (1)'));
     await tap(find.text('Load').last);
     expect(continued.last, '_saveslot1_checkpoint1.bundle');
     expect(tester.takeException(), isNull);
@@ -304,7 +304,7 @@ void main() {
       100,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.textContaining('7–9 top, 1–6 lower): top'), findsOneWidget);
+    expect(find.textContaining('In use now: higher.'), findsOneWidget);
     await tester.tap(dd);
     await tester.pumpAndSettle();
     await tester.tap(find.text('6').last);

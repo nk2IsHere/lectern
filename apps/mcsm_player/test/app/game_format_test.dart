@@ -178,9 +178,9 @@ void main() {
     expect(hints(), contains('Select'));
     expect(cards['ep205']!.action, isNotNull);
     for (final (name, first, fix) in [
-      ('ep202', 'was made by an older version', 'Update Game Folder'),
+      ('ep202', 'was converted by an older version', 'Update Game Folder'),
       ('ep203', 'did not finish', 'Update Game Folder'),
-      ('ep204', 'was made by a newer version', 'Update the player'),
+      ('ep204', 'was converted by a newer version', 'Update Lectern'),
     ]) {
       expect(cards[name]!.action, isNull, reason: name);
       expect(cards[name]!.note, contains(first), reason: name);

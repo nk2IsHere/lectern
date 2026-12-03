@@ -41,8 +41,8 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('New game'));
-    await tester.tap(find.text('Continue (latest checkpoint)'));
+    await tester.tap(find.text('New Game'));
+    await tester.tap(find.text('Continue from the Last Checkpoint'));
     await tester.tap(find.text('_saveslot1_autosave.bundle'));
     await tester.tap(find.text('adv_wilderness 640.0 s (r #1)'));
     await tester.tap(find.text('Wilderness Combat'));
@@ -80,11 +80,11 @@ void main() {
         ),
       ),
     );
-    expect(find.text('mcsm — Episode 2'), findsOneWidget);
-    await tester.tap(find.text('New game (random earlier choices)'));
-    await tester.tap(find.text('New game (choice set A)'));
-    await tester.tap(find.text('New game (choice set B)'));
-    await tester.tap(find.text("New game (my save's choices)"));
+    expect(find.text('Developer Launcher, Episode 2'), findsOneWidget);
+    await tester.tap(find.text('New Game with Random Choices'));
+    await tester.tap(find.text('New Game with Choice Set A'));
+    await tester.tap(find.text('New Game with Choice Set B'));
+    await tester.tap(find.text('New Game with My Choices'));
     expect(picked, ['random', 'A', 'B', 'save']);
   });
 }

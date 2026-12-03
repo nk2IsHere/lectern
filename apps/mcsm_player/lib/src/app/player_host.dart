@@ -263,7 +263,7 @@ class _PlayerHostState extends State<PlayerHost> {
   late final _settings = LauncherSettings(mcsmPath('launcher.json'));
   Session? _session;
   int _generation = 0;
-  String _status = 'loading…';
+  String _status = 'Loading…';
 
   /// The launcher shows (a plain real-time start, or the panel's way back).
   bool _launcher = false;
@@ -578,7 +578,7 @@ class _PlayerHostState extends State<PlayerHost> {
     final old = _session;
     setState(() {
       _session = null;
-      _status = 'loading…';
+      _status = 'Loading…';
     });
     await old?.close();
     final s = await Session.open(
@@ -592,7 +592,7 @@ class _PlayerHostState extends State<PlayerHost> {
     );
     if (startAt != null) {
       final target = FastForwardTarget.parse(startAt);
-      setState(() => _status = 'fast-forwarding to $target…');
+      setState(() => _status = 'Fast-forwarding to $target…');
       final sw = Stopwatch()..start();
       final r = await s.fastForward(
         target,
@@ -600,7 +600,8 @@ class _PlayerHostState extends State<PlayerHost> {
           if (mounted) {
             setState(
               () => _status =
-                  'fast-forwarding to $target… ${t.toStringAsFixed(1)} s',
+                  'Fast-forwarding to $target, now at '
+                  '${t.toStringAsFixed(1)} s of game time…',
             );
           }
         },

@@ -34,9 +34,9 @@ UiSettingsTab debugScenesTab(GameMenuState m, CatalogEntry e) {
   }
   return UiSettingsTab('debug', 'Debug', [
     if (entries == null)
-      const UiSettingHeading('debug:reading', 'Reading the scenes')
+      const UiSettingHeading('debug:reading', 'Loading the debug menu…')
     else if (entries.isEmpty)
-      const UiSettingHeading('debug:none', 'No debug menu in this episode')
+      const UiSettingHeading('debug:none', 'This episode has no debug menu')
     else
       for (final (i, d) in _ordered(entries).indexed)
         if (d.script case final script?)
@@ -51,8 +51,9 @@ UiSettingsTab debugScenesTab(GameMenuState m, CatalogEntry e) {
               'slot': nextFreeSlot(m.widget.stores[e.season]),
             }),
             description:
-                'Starts a new game at this scene in a new playthrough, set up '
-                'as the episode\'s own debug menu sets it up ($script).',
+                'Starts a new playthrough at this scene with the same setup '
+                'as the game\'s own debug menu. Its script is '
+                '${script.endsWith('.lua') ? script : '$script.lua'}.',
           )
         else
           UiSettingHeading('debug:$i', d.text),

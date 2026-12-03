@@ -172,19 +172,14 @@ extension _DeveloperPage on _PlayerAppState {
   UiSetting _routeRow(String id) => UiSettingChoice(
     id,
     'Route',
-    values: [for (final r in _routes) _routeLabel(r)],
+    values: [for (final r in _routes) routeLabel(r)],
     index: _routes.indexOf(_route),
     onChanged: (i) => _panelSet(() => _dev.route = _routes[i]),
     description:
-        'The input a restart replays: the slice\'s golden route through its '
-        'free walks, this run\'s recording or none.',
+        'The recorded input that a restart plays back. Golden is the '
+        'episode\'s reference recording. This Run is your input so far. '
+        'None starts without any recorded input.',
   );
-
-  static String _routeLabel(String r) => switch (r) {
-    'golden' => 'Golden',
-    'this run' => 'This Run',
-    _ => 'None',
-  };
 
   UiSettingsTab _runTab(Session s) {
     final d = widget.debug;
@@ -195,16 +190,16 @@ extension _DeveloperPage on _PlayerAppState {
         value: d.paused,
         onChanged: _setPaused,
         description:
-            'Stops the game\'s time once the menu closes and lets it run '
-            'again.',
+            'Freezes the game once this menu closes. Turn it off to let the '
+            'game run again.',
       ),
       UiSettingButton(
         'step',
         'Step',
         action: 'Step',
         onPressed: () => _panelSet(d.step),
-        disabled: d.paused ? null : 'Steps only while the game is held.',
-        description: 'Runs one frame of the game.',
+        disabled: d.paused ? null : 'Turn on Hold the Game to step.',
+        description: 'Moves the game on by one frame.',
       ),
       UiSettingSlider(
         'speed',
@@ -216,7 +211,8 @@ extension _DeveloperPage on _PlayerAppState {
           () => d.speed = _speeds[(v * (_speeds.length - 1)).round()],
         ),
         description:
-            'The game\'s speed from 0.1× to 8×. The audio plays at 1×.',
+            'The game\'s speed, from 0.1× to 8×. Sound always plays at '
+            'normal speed.',
       ),
       UiSettingCheck(
         'autopilot',
@@ -224,8 +220,8 @@ extension _DeveloperPage on _PlayerAppState {
         value: s.autopilotLive,
         onChanged: (on) => _panelSet(() => s.autopilotLive = on),
         description:
-            'Plays the quick time events and struggles for you to watch. It '
-            'also goes on through an episode\'s end.',
+            'Plays the quick time events and struggles for you. It also '
+            'continues past the end of an episode.',
       ),
       UiSettingCheck(
         'god',
@@ -237,7 +233,8 @@ extension _DeveloperPage on _PlayerAppState {
           if (on) s.autopilotLive = true;
         }),
         description:
-            'No combat damage or stamina loss. Turns the autopilot on.',
+            'You take no damage in combat and lose no stamina. Also turns on '
+            'Autopilot.',
       ),
       const UiSettingHeading('restartHeading', 'Restart'),
       _routeRow('route'),
@@ -249,7 +246,9 @@ extension _DeveloperPage on _PlayerAppState {
           _closeDeveloper();
           _restart('t:0', _route);
         },
-        description: 'Starts the episode again along the route.',
+        description:
+            'Starts the episode again and plays back the input chosen in '
+            'Route.',
       ),
       if (!s.menuRun)
         UiSettingButton(
@@ -260,7 +259,7 @@ extension _DeveloperPage on _PlayerAppState {
             _closeDeveloper();
             widget.onLauncher?.call();
           },
-          description: 'Leaves the episode for the developer launcher.',
+          description: 'Leaves the episode and opens the developer launcher.',
         ),
     ]);
   }
@@ -294,9 +293,9 @@ extension _DeveloperPage on _PlayerAppState {
               _skip('chore:$c');
             },
             description:
-                '$c\n\nSkip runs the game fast from now to the start of this '
-                'chore. Restart At starts the episode again and runs it fast '
-                'along the route to it.',
+                '$c\n\nPlays the game fast from now until this animation '
+                'starts. Restart At starts the episode again and plays it '
+                'fast up to this animation with the input chosen in Route.',
             actions: [
               UiRowAction('Restart At', () {
                 _closeDeveloper();
@@ -317,9 +316,9 @@ extension _DeveloperPage on _PlayerAppState {
       action: 'Save Here',
       onPressed: _saveHere,
       description: _lastSave == null
-          ? 'Saves this run\'s route to now and the moment\'s game save.'
-          : 'Saves this run\'s route to now and the moment\'s game save.\n\n'
-                'Saved: $_lastSave',
+          ? 'Saves this moment of the game together with your input so far.'
+          : 'Saves this moment of the game together with your input so '
+                'far.\n\nLast saved to $_lastSave',
     ),
     UiSettingButton(
       'checkpoint',
@@ -329,20 +328,22 @@ extension _DeveloperPage on _PlayerAppState {
         _closeDeveloper();
         _continue(null);
       },
-      description: 'Continues from the store\'s latest checkpoint.',
+      description: 'Continues from the game\'s latest checkpoint.',
     ),
     const UiSettingHeading('debugSaves', 'Debug Saves'),
     for (final d in _recentSaves().take(20))
       UiSettingButton(
         'debug:${d.label}',
         d.label,
-        action: 'frame ${d.frame}',
+        action: 'Frame ${d.frame}',
         plain: true,
         onPressed: () {
           _closeDeveloper();
           _loadDebug(d);
         },
-        description: 'Loads it: its run\'s start, replayed to its time.',
+        description:
+            'Loads this debug save. The episode starts again and plays back '
+            'the saved input up to the saved moment.',
       ),
     const UiSettingHeading('gameSaves', 'Game Saves'),
     for (final (name, detail) in _gameSaves())
@@ -368,9 +369,9 @@ extension _DeveloperPage on _PlayerAppState {
         index: 9 - rq.pref.clamp(1, 9),
         onChanged: (i) => _panelSet(() => s.renderQualityPref = 9 - i),
         description:
-            'The game\'s own Render Quality in its prefs: 7 to 9 draw at the '
-            'top level, 1 to 6 at the lower one. Neither season\'s menus '
-            'have it. Now: ${rq.level == 0 ? 'top' : 'lower'}.',
+            'The game\'s own quality setting, which its menus do not show. '
+            '7 to 9 draw at the higher level and 1 to 6 at the lower one. In '
+            'use now: ${rq.level == 0 ? 'higher' : 'lower'}.',
       ),
       if (s.renderer != null)
         for (final g in graphicsOptions)
@@ -387,8 +388,8 @@ extension _DeveloperPage on _PlayerAppState {
             onChanged: (i) =>
                 _panelSet(() => s.setGraphicsPref(g.key, g.choices[i].$1)),
             description:
-                'The game\'s pref ${g.key}, applied from the next '
-                'frame.',
+                'Takes effect from the next frame. Its settings key is '
+                '${g.key}.',
           ),
     ]);
   }

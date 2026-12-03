@@ -143,7 +143,7 @@ void main() {
     await t.tap(find.byType(DropdownButton<InputDevice>));
     await t.pumpAndSettle();
     for (final label in [
-      'Keyboard & mouse',
+      'Keyboard and Mouse',
       'Xbox Wireless Controller',
       'DualSense Wireless Controller',
     ]) {

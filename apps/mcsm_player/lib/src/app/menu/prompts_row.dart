@@ -14,7 +14,7 @@ const _styleLabels = {
 
 const _makers = {0x054c: 'Sony', 0x057e: 'Nintendo'};
 
-/// Makers of pads that take Xbox glyphs, named in the panel.
+/// Makers of pads that take Xbox glyphs, which the panel gives.
 const _otherMakers = {
   0x045e: 'Microsoft',
   0x046d: 'Logitech',
@@ -44,21 +44,16 @@ String padsText(List<PadDevice> pads, String inUse) {
   if (d == null) return 'No controller is connected.';
   final vendor = padVendor(d.uuid);
   final (:style, :by) = uiPadStyleFor(d.name, vendor);
-  final hex = vendor.toRadixString(16).toUpperCase().padLeft(4, '0');
-  final glyphs = 'Auto shows ${_styleLabels[style]} glyphs for it';
+  final symbols = 'Auto shows ${_styleLabels[style]} symbols';
   final ground = switch (by) {
-    UiPadStyleBy.vendor =>
-      '$glyphs, by the USB vendor id of '
-          '${_makers[vendor]} ($hex).',
-    UiPadStyleBy.name => '$glyphs, by its name.',
+    UiPadStyleBy.vendor => '$symbols for this ${_makers[vendor]} controller.',
+    UiPadStyleBy.name => '$symbols for it, based on its name.',
     UiPadStyleBy.other when vendor == 0 =>
-      '$glyphs. Its name is not Sony\'s or Nintendo\'s and SDL gives no '
-          'USB vendor id for it.',
+      '$symbols for it, as its maker is not known.',
     UiPadStyleBy.other when _otherMakers[vendor] != null =>
-      '$glyphs: a ${_otherMakers[vendor]} pad (USB vendor id $hex).',
+      '$symbols for this ${_otherMakers[vendor]} controller.',
     UiPadStyleBy.other =>
-      '$glyphs: its USB vendor id ($hex) and its name are not Sony\'s or '
-          'Nintendo\'s.',
+      '$symbols for it, as it is not made by Sony or Nintendo.',
   };
   final others = [
     for (final o in pads)
@@ -94,8 +89,9 @@ UiSettingChoice promptsRow(PlayerOptions o) => UiSettingChoice(
   },
   onChanged: (i) => o.onPrompts?.call(i == 0 ? null : UiPadStyle.values[i - 1]),
   description:
-      'The look of a pad\'s buttons in the menus\' hints. Auto takes the '
-      'look of the pad in use: PlayStation for Sony\'s pads, Nintendo for '
-      'Nintendo\'s and Xbox for every other pad.\n\n'
+      'The button symbols that the game shows for a controller. Auto '
+      'matches the controller in use. It shows PlayStation symbols for Sony '
+      'controllers, Nintendo symbols for Nintendo controllers and Xbox '
+      'symbols for all others.\n\n'
       '${padsText(o.pads, o.padInUse)}',
 );

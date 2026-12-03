@@ -31,89 +31,98 @@ final keyActions = [
     'forward',
     'Move Forward',
     _k(LogicalKeyboardKey.keyW),
-    'Walks forward in free walk and combat. W in the game\'s prompts.',
+    'Walks forward while you explore and in combat. The game\'s prompts '
+        'show it as W.',
   ),
   GameAction(
     'backward',
     'Move Back',
     _k(LogicalKeyboardKey.keyS),
-    'Walks back in free walk and combat. S in the game\'s prompts.',
+    'Walks back while you explore and in combat. The game\'s prompts show '
+        'it as S.',
   ),
   GameAction(
     'left',
     'Move Left',
     _k(LogicalKeyboardKey.keyA),
-    'Walks left in free walk and combat. A in the game\'s prompts.',
+    'Walks left while you explore and in combat. The game\'s prompts show '
+        'it as A.',
   ),
   GameAction(
     'right',
     'Move Right',
     _k(LogicalKeyboardKey.keyD),
-    'Walks right in free walk and combat. D in the game\'s prompts.',
+    'Walks right while you explore and in combat. The game\'s prompts '
+        'show it as D.',
   ),
   GameAction(
     'up',
     'Up',
     _k(LogicalKeyboardKey.arrowUp),
-    'Moves up in dialogs, menus and the inventory, and walks forward as W '
-        'does.',
+    'Moves up in conversations, menus and the inventory. Also walks '
+        'forward, as W does.',
   ),
   GameAction(
     'down',
     'Down',
     _k(LogicalKeyboardKey.arrowDown),
-    'Moves down in dialogs, menus and the inventory, and walks back as S '
-        'does.',
+    'Moves down in conversations, menus and the inventory. Also walks '
+        'back, as S does.',
   ),
   GameAction(
     'arrowLeft',
     'Left',
     _k(LogicalKeyboardKey.arrowLeft),
-    'Moves left in dialogs and menus, and walks left as A does.',
+    'Moves left in conversations and menus. Also walks left, as A does.',
   ),
   GameAction(
     'arrowRight',
     'Right',
     _k(LogicalKeyboardKey.arrowRight),
-    'Moves right in dialogs and menus, and walks right as D does.',
+    'Moves right in conversations and menus. Also walks right, as D does.',
   ),
   GameAction(
     'run',
     'Run',
     _k(LogicalKeyboardKey.shiftLeft),
-    'Runs while held in free walk. Shift in the game\'s prompts.',
+    'Runs while you hold this key and explore. The game\'s prompts show it '
+        'as Shift.',
   ),
   GameAction(
     'confirm',
     'Confirm',
     _k(LogicalKeyboardKey.enter),
-    'Confirms a dialog box or a choice and attacks in combat.',
+    'Confirms a message or a choice and attacks in combat.',
   ),
   GameAction(
     'select',
     'Select',
     const UiInput.mouse(kPrimaryButton),
-    'Picks what the cursor is on: a choice, an object or a menu\'s button.',
+    'Picks what the cursor points at, such as a choice, an object or a '
+        'button.',
   ),
   GameAction(
     'cancel',
     'Cancel',
     const UiInput.mouse(kSecondaryButton),
-    'Leaves a station and answers the game\'s prompts for going back.',
+    'Steps away from a crafting table or a similar station. Also answers '
+        'the game\'s prompts to go back.',
   ),
   GameAction(
     'actionQ',
     'Q Action',
     _k(LogicalKeyboardKey.keyQ),
-    'The Q of quick time events and struggles, and the target at the left '
-        'in combat. The prompts show the key bound here.',
+    'Answers the Q prompts of quick time events and struggles. Acts on the '
+        'target on the left in combat. The prompts show the key that you set '
+        'here.',
   ),
   GameAction(
     'actionE',
     'E Action',
     _k(LogicalKeyboardKey.keyE),
-    'The E of quick time events and death blows, and the target at the '
-        'right in combat. The prompts show the key bound here.',
+    'Answers the E prompts of quick time events and finishing blows. '
+        'Acts on the target on the right in combat. The prompts show the key '
+        'that you set here.',
   ),
   GameAction(
     'pause',
@@ -131,7 +140,7 @@ final keyActions = [
     'selectables',
     'Show Selectables',
     _k(LogicalKeyboardKey.keyT),
-    'Shows the objects that can be used while held.',
+    'Shows the objects that you can use for as long as you hold this key.',
   ),
 ];
 
@@ -154,70 +163,73 @@ const padActions = [
     'x',
     'X Button',
     UiInput.pad(2),
-    'Picks the third choice and answers the X of quick time events.',
+    'Picks the third choice and answers the X prompts of quick time '
+        'events.',
   ),
   GameAction(
     'y',
     'Y Button',
     UiInput.pad(3),
-    'Picks the fourth choice and answers the Y of quick time events.',
+    'Picks the fourth choice and answers the Y prompts of quick time '
+        'events.',
   ),
   GameAction(
     'lb',
     'Left Bumper',
     UiInput.pad(4),
-    'Cycles the inventory and moves left in combat.',
+    'Goes through the inventory and moves left in combat.',
   ),
   GameAction(
     'rb',
     'Right Bumper',
     UiInput.pad(5),
-    'Runs while held in free walk and moves right in combat.',
+    'Runs while you hold it and explore. Moves right in combat.',
   ),
   GameAction(
     'lt',
     'Left Trigger',
     UiInput.pad(UiInput.padLeftTrigger),
-    'Answers the left trigger of quick time events and crafting.',
+    'Answers the left trigger prompts of quick time events and crafting.',
   ),
   GameAction(
     'rt',
     'Right Trigger',
     UiInput.pad(UiInput.padRightTrigger),
-    'Answers the right trigger of quick time events, crafting and archery.',
+    'Answers the right trigger prompts of quick time events, crafting and '
+        'archery.',
   ),
-  GameAction('view', 'View Button', UiInput.pad(6), 'Unused outside debug.'),
+  GameAction('view', 'View Button', UiInput.pad(6), 'Not used in the game.'),
   GameAction('start', 'Menu Button', UiInput.pad(7), 'Opens the pause menu.'),
-  GameAction('ls', 'Left Stick Press', UiInput.pad(8), 'Unused outside debug.'),
+  GameAction('ls', 'Left Stick Press', UiInput.pad(8), 'Not used in the game.'),
   GameAction(
     'rs',
     'Right Stick Press',
     UiInput.pad(9),
-    'Calls Reuben in S1\'s wilderness.',
+    'Calls Reuben in the wilderness of Season One.',
   ),
   GameAction(
     'dUp',
     'D-pad Up',
     UiInput.pad(10),
-    'Moves up in dialogs, menus, the inventory and crafting.',
+    'Moves up in conversations, menus, the inventory and crafting.',
   ),
   GameAction(
     'dDown',
     'D-pad Down',
     UiInput.pad(11),
-    'Moves down in dialogs, menus, the inventory and crafting.',
+    'Moves down in conversations, menus, the inventory and crafting.',
   ),
   GameAction(
     'dLeft',
     'D-pad Left',
     UiInput.pad(12),
-    'Moves left in dialogs, menus and crafting.',
+    'Moves left in conversations, menus and crafting.',
   ),
   GameAction(
     'dRight',
     'D-pad Right',
     UiInput.pad(13),
-    'Moves right in dialogs, menus and crafting.',
+    'Moves right in conversations, menus and crafting.',
   ),
 ];
 
@@ -229,8 +241,8 @@ final developerActions = [
     'panel',
     'F1 Panel',
     _k(LogicalKeyboardKey.f1),
-    'Opens and closes the F1 panel: the tracer, the frame graph, skip and '
-        'restart, the saves and the game state.',
+    'Opens and closes the debug panel. It has the tracer, the frame graph, '
+        'skip and restart, the saves and the game state.',
   ),
   GameAction(
     'log',
@@ -242,37 +254,40 @@ final developerActions = [
     'debugSave',
     'Debug Save',
     _k(LogicalKeyboardKey.f5),
-    'Saves this run\'s route to now and the moment\'s game save.',
+    'Saves this moment of the game together with your input so far.',
   ),
   GameAction(
     'record',
     'Record Frames',
     _k(LogicalKeyboardKey.f6),
-    'Records the next 2 s of frames with their look inputs.',
+    'Records the frames of the next 2 seconds with their camera, lights '
+        'and shadows.',
   ),
   GameAction(
     'review',
     'Review',
     _k(LogicalKeyboardKey.f7),
-    'Opens and closes the review of the last 3 s of frames.',
+    'Opens and closes the review of the frames of the last 3 seconds. '
+        'You can mark a problem there and save it as an issue.',
   ),
   GameAction(
     'dump',
     'Dump',
     _k(LogicalKeyboardKey.f12),
-    'Writes the screenshot, the game state, the route and the last frames.',
+    'Saves a screenshot, the game state, your input so far and the last '
+        'frames for a bug report.',
   ),
   GameAction(
     'hold',
     'Hold the Game',
     _k(LogicalKeyboardKey.keyP),
-    'Stops the game\'s time and lets it run again.',
+    'Freezes the game. Press it again to let the game run.',
   ),
   GameAction(
     'step',
     'Step',
     _k(LogicalKeyboardKey.bracketLeft),
-    'Runs one frame of the game while it is held.',
+    'Moves the frozen game on by one frame.',
   ),
 ];
 
@@ -435,20 +450,20 @@ final class InputBindings {
     final label = _action(action).label;
     if (input == null) {
       final old = slots[slot];
-      if (old == null) return const UiBindResult('The slot is empty.');
+      if (old == null) return const UiBindResult('This box is already empty.');
       slots[slot] = null;
       _index();
       return UiBindResult('${uiInputLabel(old)} no longer does $label.');
     }
     if (input.kind == UiInputKind.pad) {
       return const UiBindResult(
-        'A pad\'s buttons are bound in the Controller rows.',
+        'Set controller buttons in the Controller rows.',
         refused: true,
       );
     }
     if (input.kind != UiInputKind.key && developer.containsKey(action)) {
       return const UiBindResult(
-        'The developer tools take keys of the keyboard.',
+        'The developer tools take only keyboard keys.',
         refused: true,
       );
     }
@@ -471,11 +486,10 @@ final class InputBindings {
         other[at] = swap ? old : null;
         if (a.id == action) continue;
         moved = shown ? a.id : null;
-        note = swap
-            ? '${uiInputLabel(input)} did ${a.label}, which now has '
-                  '${old == null ? 'no input in that slot' : uiInputLabel(old)}.'
-            : '${uiInputLabel(input)} did ${a.label}, which now has no input '
-                  'in that slot.';
+        note = swap && old != null
+            ? '${uiInputLabel(input)} no longer does ${a.label}. '
+                  '${a.label} now uses ${uiInputLabel(old)}.'
+            : '${uiInputLabel(input)} no longer does ${a.label}.';
       }
     }
     slots[slot] = input;
@@ -500,15 +514,15 @@ final class InputBindings {
     final a = padActions.firstWhere((a) => a.id == action);
     if (button == null || button.kind != UiInputKind.pad) {
       return const UiBindResult(
-        'Each of the game\'s pad buttons keeps a button: press another to '
-        'swap them.',
+        'A controller button cannot be empty. Press another button to swap '
+        'the two.',
         refused: true,
       );
     }
     final g = a.game.code;
     final old = pad[g];
     if (old == button.code) {
-      return UiBindResult('${uiInputLabel(button)} already is the ${a.label}.');
+      return UiBindResult('${uiInputLabel(button)} is already the ${a.label}.');
     }
     final from = pad.indexOf(button.code);
     pad[from] = old;
@@ -516,8 +530,8 @@ final class InputBindings {
     _index();
     final other = padActions.firstWhere((p) => p.game.code == from);
     return UiBindResult(
-      '${uiInputLabel(button)} was the ${other.label}, which is now '
-      '${uiInputLabel(UiInput.pad(old))}.',
+      '${uiInputLabel(button)} was the ${other.label}. Now '
+      '${uiInputLabel(UiInput.pad(old))} is the ${other.label}.',
       moved: other.id,
     );
   }

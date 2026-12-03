@@ -148,7 +148,7 @@ void main() {
           find.byWidgetPredicate(
             (w) =>
                 w is UiText &&
-                w.text == 'Female Jesse is not available for this episode yet.',
+                w.text == 'Female Jesse is not converted for this episode.',
           ),
           findsOneWidget,
         );

@@ -75,7 +75,7 @@ void main() {
     final device = rows[0] as UiSettingChoice;
     expect(device.values.first, 'System Default');
     expect(device.index, 0);
-    expect(device.description, endsWith('Plays on ${_devices[0].name}.'));
+    expect(device.description, endsWith('Now playing on ${_devices[0].name}.'));
     final format = rows[1] as UiSettingChoice;
     expect(format.values, [
       'Automatic (Stereo)',
@@ -83,7 +83,10 @@ void main() {
       '5.1 Surround',
       '7.1 Surround',
     ]);
-    expect(format.description, endsWith('48 kHz on 2 channels (stereo).'));
+    expect(
+      format.description,
+      endsWith('Now playing 2 channels (stereo) at 48 kHz.'),
+    );
     // No upmix row on a stereo output.
     expect(rows, hasLength(2));
     device.onChanged(2);
@@ -123,7 +126,8 @@ void main() {
       device.description,
       contains(
         'Old TV (NVIDIA High Definition Audio) is not connected. The game '
-        'plays on the system default, ${_devices[0].name}, until it is back.',
+        'plays on System Default (${_devices[0].name}) until you connect it '
+        'again.',
       ),
     );
   });

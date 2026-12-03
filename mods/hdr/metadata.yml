@@ -1,4 +1,4 @@
-# hdr: the game's picture on a display of a high dynamic range, for both seasons. The game folder points to it with a
+# hdr: the game's picture in HDR on displays that can show it, for both seasons. The game folder points to it with a
 # file hdr.yml (path: mods/hdr). Its Dart, in packages/, is compiled into the player: the output pass's settings and
 # curve, the Display tab's rows, the setup screen and the calls to the runner's display bridge (mcsm_hdr_mod)
 # (the HDR output's design in docs/superpowers/specs). It holds no game data and lies on top of no overlay.

@@ -360,7 +360,7 @@ class _Picker extends StatelessWidget {
   );
 }
 
-/// The roll's toggle. It shows a pause sign and "Auto scroll" while the
+/// The roll's toggle. It shows a pause sign and "Auto Scroll" while the
 /// roll scrolls by itself and a play sign and "Paused" in yellow while it
 /// stands.
 /// It has the focus look under the mouse and the pressed look while held.
@@ -406,7 +406,7 @@ class _AutoToggleState extends State<_AutoToggle> {
                   ),
                   SizedBox(width: UiSpace.medium * px),
                   UiText(
-                    widget.auto ? 'Auto scroll' : 'Paused',
+                    widget.auto ? 'Auto Scroll' : 'Paused',
                     style: _Picker._style.copyWith(
                       color: color,
                       glyphScale: 0.75,

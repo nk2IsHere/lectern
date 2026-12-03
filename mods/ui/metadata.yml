@@ -1,8 +1,8 @@
-# ui: the game's UI drawn by the player's own widgets in S2's look, for both seasons. The game folder points to it
-# with a file ui.yml (path: mods/ui). Its files are our own: the module files in scripts/ load the shipped modules and
-# send their presentation to PrismUI (docs/superpowers/specs/2026-11-29-flutter-ui-design.md). A folder with the name of a
-# season (s2/) holds what applies to that season alone. Its Dart, in packages/, is compiled into the player: the
-# extension that gives the Lua PrismUI (mcsm_ui_mod) and the screens (mcsm_ui_mod_screens).
+# ui: the game's menus and screens in Season Two's look, for both seasons. The game folder points to it with a file
+# ui.yml (path: mods/ui). The player's own widgets draw them. Its files are our own: the module files in scripts/ load
+# the shipped modules and send their presentation to PrismUI (docs/superpowers/specs/2026-11-29-flutter-ui-design.md). A
+# folder with the name of a season (s2/) holds what applies to that season alone. Its Dart, in packages/, is compiled
+# into the player: the extension that gives the Lua PrismUI (mcsm_ui_mod) and the screens (mcsm_ui_mod_screens).
 dependencies: [s1, s2]
 # The folders of works we made, each with the tool that made it: S1's episode art, rendered from S1's ui_diorama and
 # graded in S2's look, the PlayStation, Nintendo and further Xbox glyphs of a pad's buttons, drawn from S2's legend

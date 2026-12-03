@@ -45,11 +45,11 @@ UiSettingsPage choicesPage(GameMenuState m) {
     final marks = m.marks[season];
     final rows = <UiSetting>[
       if (marks == null)
-        UiSettingHeading('reading$season', 'Reading the playthroughs')
+        UiSettingHeading('reading$season', 'Loading your choices…')
       else if (marks.isEmpty && d.choices.isEmpty)
         UiSettingHeading(
           'none$season',
-          'No choices of ${seasonTitle(season)} yet',
+          'No choices in ${seasonTitle(season)} yet',
         ),
       ..._markRows(m, season, marks ?? const []),
     ];
@@ -82,9 +82,9 @@ UiSettingsPage choicesPage(GameMenuState m) {
 }
 
 const _sharesNote =
-    'The shipped game also showed the share of players who chose the same. '
-    'It downloaded those shares from Telltale\'s servers, and this record '
-    'has none.';
+    'The original game also showed how many players made the same choice. '
+    'Those numbers came from Telltale\'s servers and are not available '
+    'here.';
 
 /// The rows of [marks]: a heading per playthrough when the season has
 /// more than one, a heading per episode and a row per choice.
@@ -179,12 +179,12 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
   final entry = storyOrder(
     m,
   ).where((e) => 'episode:${e.name}' == p.id).firstOrNull;
-  // A Jesse whose overlay the game folder lacks for this episode.
+  // A Jesse whose files the game folder lacks for this episode.
   String? missing(int choice) {
     final voice = jesseVoice(season, choice);
     if (entry == null || entry.holds(voice)) return null;
     final who = '${voice[0].toUpperCase()}${voice.substring(1)} Jesse';
-    return '$who is not available for this episode yet.';
+    return '$who is not converted for this episode.';
   }
 
   final imports = importOptions(m);
@@ -193,16 +193,17 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
       switch (i) {
         UiMenuButton(id: 'choices') => UiSettingChoice(
           i.id,
-          'Earlier choices',
+          'Earlier Choices',
           values: choiceLabels,
           index: choiceModes
               .indexOf(m.choices)
               .clamp(0, choiceModes.length - 1),
           onChanged: (x) => m.setChoices(choiceModes[x]),
           description:
-              'The choices of the earlier episodes that a new game of this '
-              'episode starts from: your playthrough\'s own, a random set or '
-              'one of the game\'s two sets.',
+              'The choices of the earlier episodes for a new game of this '
+              'episode. Mine uses the choices of your playthrough. Random '
+              'picks them at random. Set A and Set B are two ready-made sets '
+              'that come with the game.',
         ),
         UiMenuButton(id: 'jesse') => UiSettingChoice(
           i.id,
@@ -213,13 +214,13 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
           valueExample: (_, x) => jesseExample(season, jesseChoices(season)[x]),
           valueDisabled: (x) => missing(jesseChoices(season)[x]),
           description:
-              'The Jesse of a new playthrough. Every episode of the '
-              'playthrough keeps this Jesse, and a playthrough you have '
-              'started keeps its own.',
+              'The Jesse that you play in a new playthrough. The whole '
+              'playthrough keeps this Jesse. A playthrough that you have '
+              'already started keeps its own Jesse.',
         ),
         UiMenuButton(id: 'import') => UiSettingChoice(
           i.id,
-          'Season One choices',
+          'Season One Choices',
           values: [
             for (final o in imports)
               o == null ? 'Start Now' : playthroughName(o),
@@ -227,22 +228,24 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
           index: imports.indexOf(m.importSlot).clamp(0, imports.length - 1),
           onChanged: (x) => m.setImportSlot(imports[x]),
           description:
-              'The Season One playthrough whose choices a new game of Season '
-              'Two imports, or the premade choices of Start Now.',
+              'A new game of Season Two continues the story of this Season '
+              'One playthrough with its choices. Start Now uses a ready-made '
+              'set of choices instead.',
         ),
         UiMenuButton() => UiSettingButton(
           i.id,
           i.label,
           action: 'Start',
           onPressed: i.onPressed ?? () {},
+          // The info of a locked start holds the episode's problem.
           disabled: i.locked
-              ? 'Not available.'
+              ? i.info?.body ?? 'This episode cannot be played right now.'
               : switch (_rowJesse(m, season, i.id)) {
                   final j? => missing(j),
                   null => null,
                 },
           description: [
-            i.info?.body ?? '',
+            if (!i.locked) i.info?.body ?? '',
             if (_rowJesse(m, season, i.id) case final j?)
               'Jesse: ${jesseLabel(season, j)}',
           ].where((t) => t.isNotEmpty).join('\n\n'),
@@ -343,23 +346,47 @@ List<UiSetting> aboutRows(GameMenuState m, String about) {
         prismarineEngineRelease.lastIndexOf('-') + 1,
       ),
       description:
-          'The patched Flutter engine the player runs on, '
+          'Lectern runs on this version of the Flutter engine: '
           '$prismarineEngineRelease.',
     ),
     if (overlays.isNotEmpty)
-      const UiSettingHeading('aboutOverlays', 'Overlays'),
+      const UiSettingHeading('aboutOverlays', 'Game Folder'),
     for (final o in overlays)
       UiSettingInfo(
         'overlay:${o.name}',
         o.name,
         value: o.mod ? 'Mod' : (o.at ?? 'Season'),
         description: [
-          if (o.note.isNotEmpty) o.note[0].toUpperCase() + o.note.substring(1),
+          _partText(m, o.name, o.mod, o.note),
+          if (o.at case final at?) 'Last updated at version $at.',
           if (o.loose case final n?)
-            'Packed, with $n loose ${n == 1 ? 'file' : 'files'}.',
-        ].join(' '),
+            n == 0
+                ? 'Stored in one compressed file.'
+                : 'Stored in one compressed file with $n more '
+                      '${n == 1 ? 'file' : 'files'} beside it.',
+        ].where((t) => t.isNotEmpty).join(' '),
       ),
   ];
+}
+
+/// The About page's text on the part [name] of the game folder: a mod's
+/// [note] from its `metadata.yml`, else what the part holds.
+String _partText(GameMenuState m, String name, bool mod, String note) {
+  if (mod) {
+    return note.isEmpty ? '' : '${note[0].toUpperCase()}${note.substring(1)}';
+  }
+  if (RegExp(r'^s([12])$').firstMatch(name) case final s?) {
+    return 'The files that all episodes of '
+        '${seasonTitle(int.parse(s[1]!))} share.';
+  }
+  final words = overlayWords(name);
+  if (words != name) return 'The files of $words.';
+  for (final e in storyOrder(m)) {
+    if (e.name == name) {
+      return 'The files of ${e.sceneWords} in ${seasonTitle(e.season)}.';
+    }
+  }
+  return '';
 }
 
 /// The Jesse that the More Options row [id] plays: its playthrough's own

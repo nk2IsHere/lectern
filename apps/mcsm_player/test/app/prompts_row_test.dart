@@ -47,30 +47,30 @@ void main() {
     expect(padsText(const [], ''), 'No controller is connected.');
     expect(
       padsText(const [_dualSense], ''),
-      'In use: DualSense Wireless Controller. Auto shows PlayStation glyphs '
-      'for it, by the USB vendor id of Sony (054C).',
+      'In use: DualSense Wireless Controller. Auto shows PlayStation '
+      'symbols for this Sony controller.',
     );
     expect(
       padsText(const [_hori], ''),
-      'In use: PS4 Controller. Auto shows PlayStation glyphs for it, by its '
-      'name.',
+      'In use: PS4 Controller. Auto shows PlayStation symbols for it, '
+      'based on its name.',
     );
     expect(
       padsText(const [_plain], ''),
-      'In use: Some Pad. Auto shows Xbox glyphs for it. Its name is not '
-      'Sony\'s or Nintendo\'s and SDL gives no USB vendor id for it.',
+      'In use: Some Pad. Auto shows Xbox symbols for it, as its maker is '
+      'not known.',
     );
     expect(
       padsText(const [_xbox, _dualSense, _pro], 'Pro Controller'),
-      'In use: Pro Controller. Auto shows Nintendo glyphs for it, by the USB '
-      'vendor id of Nintendo (057E).\n'
+      'In use: Pro Controller. Auto shows Nintendo symbols for this '
+      'Nintendo controller.\n'
       'Also connected: Xbox Wireless Controller and DualSense Wireless '
       'Controller.',
     );
     expect(
       padsText(const [_xbox], ''),
-      'In use: Xbox Wireless Controller. Auto shows Xbox glyphs for it: a '
-      'Microsoft pad (USB vendor id 045E).',
+      'In use: Xbox Wireless Controller. Auto shows Xbox symbols for this '
+      'Microsoft controller.',
     );
   });
 

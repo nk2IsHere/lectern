@@ -6,19 +6,19 @@ import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 import '../launch/audio_output.dart';
 
 const _deviceText =
-    'The device that plays the game\'s sound. System Default plays on the '
-    'device that the system plays on and follows it when it changes.';
+    'The device that plays the game\'s sound. System Default follows the '
+    'output that you choose in your computer\'s sound settings.';
 
 const _formatText =
-    'The speaker layout of the output. Automatic takes the layout of the '
-    'device. The game\'s stereo mix plays on the front left and right '
-    'speakers.';
+    'The speaker setup of the output. Automatic uses the setup of the '
+    'device. The game\'s sound is stereo and plays on the front left and '
+    'right speakers.';
 
 const _upmixText =
-    'Plays the stereo mix also on the centre and surround speakers, as a '
-    'passive surround decoder does: the centre gets the sound that both '
-    'sides share and the surrounds get their difference, a little later. '
-    'The front left and right speakers play as without it. Off by default.';
+    'Spreads the game\'s stereo sound to the centre and surround speakers. '
+    'The centre plays the sound that left and right have in common. The '
+    'surround speakers play the rest with a short delay. The front speakers '
+    'sound the same as without it. Off by default.';
 
 /// The name of a layout of [channels].
 String layoutName(int channels) => switch (channels) {
@@ -85,12 +85,12 @@ List<UiSetting> audioOutputRows({
       if (i <= devices.length) onChanged(choice.withDevice(devices[i - 1]));
     },
     description: missing
-        ? '$_deviceText\n\n$gone is not connected. The game plays on the '
-              'system default${playing == null ? '' : ', $playing,'} until it '
-              'is back.'
+        ? '$_deviceText\n\n$gone is not connected. The game plays on System '
+              'Default${playing == null ? '' : ' ($playing)'} until you '
+              'connect it again.'
         : playing == null
         ? _deviceText
-        : '$_deviceText\n\nPlays on $playing.',
+        : '$_deviceText\n\nNow playing on $playing.',
   );
   // The layouts of the device that plays the choice.
   final device = at >= 0
@@ -112,8 +112,8 @@ List<UiSetting> audioOutputRows({
     onChanged: (i) => onChanged(choice.withChannels(formats[i])),
     description: format == null
         ? _formatText
-        : '$_formatText\n\nPlays at ${_rate(format.rate)} on '
-              '${_channelsText(format.channels)}.',
+        : '$_formatText\n\nNow playing ${_channelsText(format.channels)} '
+              'at ${_rate(format.rate)}.',
   );
   final surround =
       format != null && (format.channels == 6 || format.channels == 8);
