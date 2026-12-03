@@ -178,12 +178,17 @@ def chevron(size, arm, d, left, mid, shift):
 
 
 def arrow():
-    """A right-pointing chevron, its box centred on the texture's middle."""
+    """An up-pointing chevron in the texels 10 to 54 across and 20 to 44
+    down, the region that the kit cuts from the toggle arrow and turns to
+    each side."""
     p = Picture(64, 64)
-    texels, (ox, oy) = chevron(64, 15.0, 1.6, False, 32.0, 0)
-    for x, y in texels:
-        p.px[y * 64 + x] = WHITE
-    print(f"ui_listToggle_arrow: box centre {ox:+.1f}, {oy:+.1f} off the middle")
+    d = 2.6
+    tip, left, right, base = (32.0, 20.0 + d), 10.0 + d, 54.0 - d, 44.0 - d
+    for y in range(64):
+        for x in range(64):
+            cx, cy = x + 0.5, y + 0.5
+            if _near(cx, cy, *tip, left, base, d) or _near(cx, cy, *tip, right, base, d):
+                p.px[y * 64 + x] = WHITE
     p.save("ui_listToggle_arrow")
 
 
