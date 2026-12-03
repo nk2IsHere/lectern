@@ -153,7 +153,7 @@ Future<CookedPrograms> _cookPrograms(
 ) {
   var location = pulledLocation;
   final object = <String>{}, instance = <String>{};
-  for (final f in dir.listSync(recursive: true).whereType<File>()) {
+  for (final f in listSlashed(dir, recursive: true).whereType<File>()) {
     if (f.path.contains('/bodies/')) continue;
     if (f.path.endsWith('.vert')) {
       final l = pulledLocationFor(f.readAsStringSync());
@@ -191,7 +191,7 @@ void _pulledTree(
   final dir = Directory('$src/$effect');
   if (!dir.existsSync()) return;
   final (location, varyings) = effectHandOver(src, dir);
-  for (final f in dir.listSync(recursive: true).whereType<File>()) {
+  for (final f in listSlashed(dir, recursive: true).whereType<File>()) {
     final rel = f.path.substring(dir.path.length + 1);
     final parts = rel.split('/');
     if (parts.first == 'bodies') {

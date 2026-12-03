@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:prismarine_archive/prismarine_archive.dart';
 
 import 'game_file.dart';
+import 'list_slashed.dart';
 
 /// An overlay folder that holds its files in `<name>.zip` and its cooked
 /// data, every path under `cooked/`, in `cooked.zip`, with loose files
@@ -50,7 +51,7 @@ final class PackedLayer {
       ],
     };
     final loose = <String, String>{};
-    for (final e in Directory(dir).listSync(recursive: true)) {
+    for (final e in listSlashed(Directory(dir), recursive: true)) {
       if (e is! File) continue;
       final rel = e.path.substring(dir.length + 1);
       if (own.contains(rel)) continue;

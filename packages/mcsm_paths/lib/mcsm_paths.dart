@@ -18,6 +18,7 @@ import 'src/slice_files.dart';
 
 export 'src/game_file.dart';
 export 'src/game_format.dart';
+export 'src/list_slashed.dart';
 export 'src/overlay_pack.dart';
 export 'src/packed_layer.dart' show PackedLayer;
 export 'src/slice_files.dart';

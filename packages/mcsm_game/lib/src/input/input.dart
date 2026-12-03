@@ -212,7 +212,7 @@ class InputMappers {
         ? sliceFiles(_slice, 'json/imap')
         : d != null && d.existsSync()
         ? [
-            for (final f in d.listSync().whereType<File>())
+            for (final f in listSlashed(d).whereType<File>())
               GameFile.file(f.path),
           ]
         : const <GameFile>[];

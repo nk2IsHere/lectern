@@ -10,7 +10,7 @@ List<String> repoMods(String repo) {
   final dir = Directory('$repo/mods');
   if (!dir.existsSync()) return const [];
   return [
-    for (final d in dir.listSync().whereType<Directory>())
+    for (final d in listSlashed(dir).whereType<Directory>())
       if (File('${d.path}/${SliceOverlays.metadataFile}').existsSync())
         d.path.substring(d.path.lastIndexOf('/') + 1),
   ]..sort();
@@ -158,7 +158,7 @@ Map<String, String> repoPackages(String repo) {
   ]) {
     final d = Directory('$repo/$parent');
     if (!d.existsSync()) continue;
-    for (final p in d.listSync().whereType<Directory>()) {
+    for (final p in listSlashed(d).whereType<Directory>()) {
       final spec = File('${p.path}/pubspec.yaml');
       if (!spec.existsSync()) continue;
       final name = (loadYaml(spec.readAsStringSync()) as Map?)?['name'];

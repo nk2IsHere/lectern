@@ -6,6 +6,7 @@ import 'package:yaml/yaml.dart';
 
 import '../mcsm_paths.dart' show mcsmRepo;
 import 'game_file.dart';
+import 'list_slashed.dart';
 import 'packed_layer.dart';
 
 /// The overlays a slice is read through, first first (the one-game-folder
@@ -131,7 +132,7 @@ final class SliceOverlays {
   /// folders its pointers (`<name>.yml`) name, when they exist and are not
   /// turned off.
   static Iterable<(String, String)> _candidates(String game) sync* {
-    for (final e in Directory(game).listSync()) {
+    for (final e in listSlashed(Directory(game))) {
       final name = _nameOf(e.path);
       if (e is Directory) {
         yield (name, e.path);
@@ -198,8 +199,7 @@ final class SliceOverlays {
       ])
         z.substring(dir.length + 1),
     };
-    return Directory(dir)
-        .listSync(recursive: true)
+    return listSlashed(Directory(dir), recursive: true)
         .where(
           (e) => e is File && !own.contains(e.path.substring(dir.length + 1)),
         )
@@ -436,7 +436,7 @@ Map<String, String> _namesOf(String dir) {
   final d = Directory(dir);
   if (!d.existsSync()) return const {};
   return {
-    for (final e in d.listSync())
+    for (final e in listSlashed(d))
       if (e.path.substring(e.path.lastIndexOf('/') + 1) case final n)
         n.toLowerCase(): n,
   };
@@ -493,7 +493,7 @@ List<({String rel, GameFile? file})> overlayEntries(
   final d = Directory(rel.isEmpty ? dir : '$dir/$rel');
   if (!d.existsSync()) return const [];
   return [
-    for (final e in d.listSync(recursive: recursive))
+    for (final e in listSlashed(d, recursive: recursive))
       (
         rel: e.path.substring(dir.length + 1),
         file: e is File ? GameFile.file(e.path) : null,
@@ -546,7 +546,7 @@ List<({String rel, GameFile? file})> sliceEntries(
       final d = Directory('${l.dir}/$rel');
       if (!d.existsSync()) continue;
       found = [
-        for (final e in d.listSync(recursive: recursive))
+        for (final e in listSlashed(d, recursive: recursive))
           (
             e.path.substring(l.dir.length + 1),
             e is File ? GameFile.file(e.path) : null,
@@ -619,7 +619,7 @@ List<FileSystemEntity> sliceListing(
     if (l.packed?.hasFolder(rel) ?? false) throw _packedError(rel, l.dir);
     final d = Directory('${l.dir}/$rel');
     if (!d.existsSync()) continue;
-    for (final e in d.listSync(recursive: recursive)) {
+    for (final e in listSlashed(d, recursive: recursive)) {
       final path = e.path.substring(l.dir.length + 1);
       if (!o._lists(l, path, folder: e is Directory)) continue;
       if (seen.add(path.toLowerCase())) out.add(e);
@@ -693,7 +693,7 @@ List<String> slicePaths(String slice) {
       continue;
     }
     if (!Directory(l.dir).existsSync()) continue;
-    for (final e in Directory(l.dir).listSync(recursive: true)) {
+    for (final e in listSlashed(Directory(l.dir), recursive: true)) {
       if (e is! File) continue;
       final path = e.path.substring(l.dir.length + 1);
       if (!o._lists(l, path, folder: false)) continue;

@@ -31,14 +31,14 @@ typedef Balance = ({
 
 /// The overlays of [game] that playable episodes sit on.
 List<String> gameSeasons(String game) => {
-  for (final d in Directory(game).listSync().whereType<Directory>())
+  for (final d in listSlashed(Directory(game)).whereType<Directory>())
     if (SliceOverlays.playable(d.path))
       for (final b in SliceOverlays.of(d.path).beneath) _name(b),
 }.toList()..sort();
 
 /// The playable episodes of [game] that sit on its overlay [season].
 List<String> seasonEpisodes(String game, String season) => [
-  for (final d in Directory(game).listSync().whereType<Directory>())
+  for (final d in listSlashed(Directory(game)).whereType<Directory>())
     if (SliceOverlays.playable(d.path) &&
         SliceOverlays.of(d.path).beneath.any((b) => _name(b) == season))
       _name(d.path),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show listSlashed;
 
 import '../slice/shader_native.dart' show effectsFile;
 
@@ -712,7 +713,7 @@ String _body(
   );
   final stems = <String, Map<String, String>>{};
   final dir = Directory('$src/Mesh');
-  for (final f in dir.listSync(recursive: true).whereType<File>()) {
+  for (final f in listSlashed(dir, recursive: true).whereType<File>()) {
     if (f.path.contains('/bodies/')) continue;
     final name = f.uri.pathSegments.last;
     final dot = name.lastIndexOf('.');

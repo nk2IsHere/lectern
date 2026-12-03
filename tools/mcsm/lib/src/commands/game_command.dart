@@ -383,7 +383,7 @@ class _Tidy extends Command<int> {
   Future<int> run() async {
     final game = Directory(gameDir());
     for (final d
-        in game.listSync().whereType<Directory>().toList()
+        in listSlashed(game).whereType<Directory>().toList()
           ..sort((a, b) => a.path.compareTo(b.path))) {
       if (!SliceOverlays.playable(d.path)) continue;
       final name = d.path.substring(d.path.lastIndexOf('/') + 1);

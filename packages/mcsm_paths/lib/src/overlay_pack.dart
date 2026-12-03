@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:prismarine_archive/prismarine_archive.dart';
 
 import 'game_file.dart';
+import 'list_slashed.dart';
 import 'packed_layer.dart';
 
 /// Returns true for an entry [rel] that is stored without compression. The
@@ -266,7 +267,7 @@ void _check(String zip, List<(String, EntrySource)> part) {
 }
 
 void _dropEmptyFolders(Directory d) {
-  for (final e in d.listSync(followLinks: false)) {
+  for (final e in listSlashed(d, followLinks: false)) {
     if (e is! Directory) continue;
     _dropEmptyFolders(e);
     if (e.listSync(followLinks: false).isEmpty) e.deleteSync();
@@ -281,9 +282,11 @@ void _dropEmptyFolders(Directory d) {
 List<String> overlayLooseFiles(String dir, {required String step}) {
   final out = <String>[];
   if (!Directory(dir).existsSync()) return out;
-  for (final e in Directory(
-    dir,
-  ).listSync(recursive: true, followLinks: false)) {
+  for (final e in listSlashed(
+    Directory(dir),
+    recursive: true,
+    followLinks: false,
+  )) {
     final rel = e.path.substring(dir.length + 1);
     if (e is Link) {
       if (FileSystemEntity.isDirectorySync(e.path)) {
