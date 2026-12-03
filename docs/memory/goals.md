@@ -44,6 +44,15 @@ Done goals leave this page: their results live in the area docs and their choice
 - Graphics in standard, extensible formats (owner, 2026-11-04): glTF 2.0 meshes, scenes and materials (KHR extensions, one of ours for what has none: lightmaps, Enlighten, glow, the outline), standard images, readable GLSL effects; the exe's layouts stay the test oracle.
 - Status: one renderer and builder for both seasons is done (2026-11-29); the permutations are not folded yet.
 
+### Conversion in minutes, not hours
+
+- Converting the games takes hours: S1 about 5 min an episode, S2 25 to 70 min, nearly all of it compiling S2's
+  shaders (about 30,000 programs an episode, most of them the same in every episode). Ways in: compile each program
+  once for the season (shared by its episodes and the female overlays), compile only what an episode draws with the
+  rest on first use, and the folding of the permutations above (the owner, 2026-12-03: engine work after the
+  production work; meanwhile a season plays from its first converted episode).
+- Status: not started.
+
 ### One engine for both seasons
 
 - One runtime and one handling path for both seasons, S1's data (its UI included) converted to S2's formats where they differ.
