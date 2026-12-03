@@ -27,6 +27,21 @@ class _GlowEmissive {
   final int alpha;
 }
 
+/// Whether [slice]'s cook has the programs of the glow mask's MAX pass
+/// (`_glowOver`), the mask's program among the pulled programs in
+/// `cooked/shaders/` and GlowPrepare's among the plain ones in `shaders/`.
+/// A slice cooked before them blends its alpha-path sets as `g + m − g·m`.
+bool glowMaxCooked(String slice) {
+  final s = OverlaySource(slice);
+  bool has(String tree, String file) {
+    final dir = s.at('$tree/programs/S1');
+    return dir.folders('').any((d) => dir.exists('$d/$file'));
+  }
+
+  return has('cooked/shaders', 'TtGlowEmissiveMaxFragment.frag') &&
+      has('shaders', 'TtGlowPrepareOverFragment.frag');
+}
+
 /// S1's display steps after the resolve, as its look runs them on
 /// flutter_scene (formats/telltale/visual/post.md "Passes"): the glow (the
 /// mask, CreateBufferRGBM, GlowPrepare, three separable RGBM blurs and the

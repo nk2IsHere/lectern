@@ -39,6 +39,7 @@ import '../../text/text_layout.dart';
 import '../constant_block.dart' show RenderPrefs;
 import '../frame_source.dart';
 import '../msvc_sort.dart';
+import '../overlay_source.dart';
 import '../shader_index.dart';
 import '../texture_file.dart';
 import 'agent_reads.dart';
@@ -103,17 +104,8 @@ class LookPasses extends PassSet {
   bool skinOnce = false;
 
   /// Whether the slice's cook has the glow mask's MAX programs
-  /// (look_post_plan.dart `_glowOver`; one from before blends its alpha-path
-  /// sets as `g + m − g·m`).
-  late final bool _hasGlowMax =
-      _cooked('TtGlowEmissiveMaxFragment.frag') &&
-      _cooked('TtGlowPrepareOverFragment.frag');
-
-  /// Whether the slice's cook has S1's program [file] (in [index]'s tree).
-  bool _cooked(String file) {
-    final dir = index.files.at('shaders/programs/S1');
-    return dir.folders('').any((d) => dir.exists('$d/$file'));
-  }
+  /// ([glowMaxCooked]).
+  late final bool _hasGlowMax = glowMaxCooked(slice);
 
   /// The tag on the targets of the scenes being built: none at the view's
   /// size, `@w` at a render scale's work size, so the 3D scenes and the UI
