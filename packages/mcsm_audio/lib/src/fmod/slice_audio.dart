@@ -16,7 +16,7 @@ import 'player_volume.dart';
 /// [extraBanks], of any overlay, load after the slice's banks, and the
 /// buses that their events feed join the mixer ([extraBuses]).
 class SliceAudio {
-  SliceAudio.load(String slice, {List<String> extraBanks = const []})
+  SliceAudio.load(String slice, {this.extraBanks = const []})
     : dir = sliceDiskPath(slice, 'audio') {
     final events =
         sliceGameFile(slice, 'audio/events.json') ??
@@ -128,6 +128,9 @@ class SliceAudio {
   }
 
   final String dir;
+
+  /// The bank folders loaded after the slice's, as [load] got them.
+  final List<String> extraBanks;
   late final Map<String, String> names;
 
   /// SoundEventName Symbols → event paths (`event_symbols.json`).

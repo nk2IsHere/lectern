@@ -67,6 +67,7 @@ class AudioOutput implements AudioSink {
     bool native = false,
   }) async {
     mapSliceAudio(slice);
+    mapBankAudio(extraBanks);
     if (native) {
       final (blob, problems) = await _nativeModel(slice, extraBanks);
       final e = NativeAudioEngine.fromBlob(

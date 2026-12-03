@@ -14,6 +14,7 @@ NativeAudioEngine sliceNativeEngine(
   bool realtime = false,
 }) {
   mapSliceAudio(slice);
+  mapBankAudio(audio.extraBanks);
   return NativeAudioEngine.fromBlob(
     audio.blob(),
     soundDir: sliceDiskPath(slice, 'audio/voice'),

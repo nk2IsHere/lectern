@@ -7,7 +7,8 @@
 import 'dart:convert';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
-import 'package:mcsm_audio_out/mcsm_audio_out.dart' show mapSliceAudio;
+import 'package:mcsm_audio_out/mcsm_audio_out.dart'
+    show mapBankAudio, mapSliceAudio;
 import 'package:mcsm_chore/mcsm_chore.dart' show ResourceData, ResourceKind;
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -28,6 +29,7 @@ class SimAudioPreload {
         want: (p) => PcmCache.want(p),
       ) {
     mapSliceAudio(game.slice.root);
+    mapBankAudio(audio.extraBanks);
   }
 
   final GameSession game;

@@ -54,7 +54,7 @@ class _SliceRenderer implements IsolateRenderer {
     final streaming = host.stream != null;
     // Real time (self-filling) streams FMOD's streamed waveforms; requested
     // blocks (tests, offline) decode them whole.
-    samples = SliceSamples(slice)
+    samples = SliceSamples(slice, extraBanks: extraBanks)
       ..streaming = streaming
       ..cached = cached;
     // The command lookahead (spec R8): a start's files are asked of the

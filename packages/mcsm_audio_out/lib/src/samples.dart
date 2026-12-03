@@ -6,10 +6,12 @@ import 'packed_audio.dart';
 
 /// A slice's decoded audio, cached: bank waveforms (`<bank dir>/<file>`) and
 /// voice lines (`<slice>/audio/voice/<file>`). A file that won't decode is
-/// null (the player names it as a problem).
+/// null (the player names it as a problem). [extraBanks] are the bank
+/// folders of other overlays that the waveforms come from as well.
 class SliceSamples {
-  SliceSamples(this.slice) {
+  SliceSamples(this.slice, {Iterable<String> extraBanks = const []}) {
     mapSliceAudio(slice);
+    mapBankAudio(extraBanks);
   }
   final String slice;
   final _cache = <String, PcmSource?>{};

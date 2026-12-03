@@ -36,4 +36,31 @@ void main() {
       decodeAudioFile('$tmp/folder/ep/audio/voice/Line.mp3').samples,
     );
   }, skip: skip);
+
+  test('a bank of another packed overlay plays its samples from its '
+      'archive', () {
+    final voice = sliceGameFile(slice, 'audio/voice/367345665.mp3')!;
+    final tmp = Directory.systemTemp.createTempSync('packed_bank').path;
+    addTearDown(() => Directory(tmp).deleteSync(recursive: true));
+    for (final form in ['folder', 'packed']) {
+      File('$tmp/$form/season/metadata.yml')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('# a season\n');
+      File('$tmp/$form/season/audio/banks/Common/Tutorial.mp3')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(voice.bytes());
+    }
+    packOverlay('$tmp/packed/season');
+    final bank = sliceDiskPath('$tmp/packed/season', 'audio/banks/Common');
+    final path = '$bank/Tutorial.mp3';
+    expect(soundExists(path), isFalse);
+    mapBankAudio(['$tmp/folder/season/audio/banks/Common', bank]);
+    expect(soundExists(path), isTrue);
+    expect(
+      decodeAudioFile(path).samples,
+      decodeAudioFile(
+        '$tmp/folder/season/audio/banks/Common/Tutorial.mp3',
+      ).samples,
+    );
+  }, skip: skip);
 }

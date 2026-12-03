@@ -399,7 +399,7 @@ class SimHost {
           engine = sliceNativeEngine(audio, slice: a.slice);
           engine.problems.forEach(warn);
         } else {
-          final samples = SliceSamples(a.slice);
+          final samples = SliceSamples(a.slice, extraBanks: audio.extraBanks);
           engine = audio.engine(
             samples.waveform,
             voices: samples.voice,
