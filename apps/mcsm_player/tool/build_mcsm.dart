@@ -1,7 +1,7 @@
 // Builds mcsm (tools/mcsm/bin/mcsm.dart) with its native assets into the
 // folder that --out names, as `bundle/bin/mcsm`. The player's asset step
-// `mcsm` in prismarine.yaml runs it when the tool's sources change, and the
-// step `game` runs the built tool. The archive library of a packed game
+// `mcsm` in prismarine.yaml runs it when the tool's sources change. The step
+// `game` runs the built tool. The archive library of a packed game
 // folder is a native asset, which a kernel file run by dart does not load.
 import 'dart:io';
 

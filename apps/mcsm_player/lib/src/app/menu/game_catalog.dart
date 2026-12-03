@@ -46,8 +46,8 @@ final class CatalogEntry {
   /// [jesse]'s values, such as `ep101_female` beside `ep101`.
   final Map<String, String> overlays;
 
-  /// Why this player does not play the overlay at [path], null when it
-  /// does.
+  /// The overlay that this player does not play with the reason, the overlay
+  /// at [path] or one it depends on. Null when the player plays it.
   final OverlayProblem? problem;
 
   /// The episode holds [voice]'s Jesse, `male` or `female`, in its own
@@ -186,8 +186,8 @@ CatalogEntry? episodeOf(
 }
 
 /// The first 64 KB of the overlay [dir]'s manifest, a file or an entry of
-/// its archive. Its boot facts come before its agents and files, and the
-/// whole file is megabytes.
+/// its archive. Its boot facts come before its agents and files. The whole
+/// file is megabytes.
 String? _head(String dir) {
   final f = overlayGameFile(dir, 'manifest.json');
   if (f == null) return null;

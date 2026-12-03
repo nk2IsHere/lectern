@@ -21,7 +21,7 @@ import 'game_command.dart' show gameSlices;
 /// missing or older than its records. A folder made here also gets its
 /// pointers to the repository's mods (`mcsm game mods`); an existing folder
 /// gets them only from that command. An episode whose slicer code changed
-/// since its last step is not made again: the update prints a reminder to
+/// since its last step is not made again. The update prints a reminder to
 /// register a migration. `--check` prints what is to do and the reminders
 /// and exits 0 only when nothing is to do.
 class GameUpdateCommand extends Command<int> {
@@ -106,8 +106,8 @@ class GameUpdateCommand extends Command<int> {
       );
     }
     // An episode of a made season without its folder is made. The commit
-    // rule is a reminder: the slicer's commits since an episode's last step
-    // that no migration covers.
+    // rule is a reminder. It lists the slicer's commits since an episode's
+    // last step that no migration covers.
     final pending = {for (final (t, _) in migrate) t.name};
     final missing = <GameSlice>[];
     var reminded = 0;
@@ -241,7 +241,7 @@ class GameUpdateCommand extends Command<int> {
         failed++;
       }
     }
-    // A made episode holds every file it sees: the season takes back the
+    // A made episode holds every file it sees. The season takes back the
     // versions most of its episodes now hold.
     for (final season in made) {
       progress('$season balancing');
