@@ -58,7 +58,7 @@ final class ConversionRun {
     this.female = true,
   });
 
-  final ToolProgress progress;
+  final ToolLines progress;
   final String tool, game;
   final List<String> args;
   final Map<String, String> environment;
@@ -162,6 +162,7 @@ final class ConversionRun {
   /// Stops the tool before [overlay] when the game folder's disk lacks
   /// the space that it needs.
   Future<bool> _short(String overlay) async {
+    if (!RegExp(r'^ep\d{3}').hasMatch(overlay)) return false;
     final season = int.parse(overlay.substring(2, 3));
     final need = episodeNeed(season, female: female);
     final free = await freeBytes(game);
@@ -173,7 +174,10 @@ final class ConversionRun {
   }
 
   void _stop(StopKind kind, {String reason = ''}) {
-    final e = progress.current ?? progress.episodes.keys.first;
+    final now = progress.current;
+    final e = now != null && RegExp(r'^ep\d{3}').hasMatch(now)
+        ? now
+        : progress.first;
     final season = int.parse(e.substring(2, 3));
     stopped = stopMessage(
       kind,

@@ -23,9 +23,28 @@ const _stepStart = {
 double _stepEnd(ConvertStep s) =>
     s == ConvertStep.checked ? 1 : _stepStart[ConvertStep.values[s.index + 1]]!;
 
+/// A run of the tool as its lines tell it.
+abstract interface class ToolLines {
+  /// The overlay in work, such as `ep101` or `ep101_female`.
+  String? get current;
+
+  /// The tool said that the game folder is up to date.
+  bool get finished;
+
+  /// The episode that a stop before any line is put on.
+  String get first;
+
+  /// Takes one line of the tool. Returns true when the line changed the
+  /// state.
+  bool take(String line);
+
+  /// Marks the overlay in work as stopped with [message].
+  void stop(String message);
+}
+
 /// The conversion as the tool's lines tell it. Each episode's row stands
 /// for its overlay and, with [female], its female Jesse's overlay after it.
-final class ToolProgress {
+final class ToolProgress implements ToolLines {
   ToolProgress(List<String> episodes, {required this.female})
     : episodes = {for (final e in episodes) e: SetupEpisode(e)};
 
@@ -36,19 +55,21 @@ final class ToolProgress {
   ConvertState sounds = ConvertState.waiting;
   int soundsDone = 0;
 
-  /// The overlay in work, such as `ep101` or `ep101_female`.
+  @override
   String? current;
 
-  /// The tool's last line that said the game folder is up to date.
+  @override
   bool finished = false;
+
+  @override
+  String get first => episodes.keys.first;
 
   static final _progress = RegExp(r'^progress: (?:\d+/\d+|cook) (\S+) (.+)$');
   static final _made = RegExp(r'^(\S+): made at ');
   static final _sounds = RegExp(r'^progress: setup sounds (\d+)');
   static final _count = RegExp(r'^graphics (\d+)/(\d+)$');
 
-  /// Takes one line of the tool. Returns true when the line changed the
-  /// state.
+  @override
   bool take(String line) {
     if (_sounds.firstMatch(line) case final m?) {
       sounds = ConvertState.converting;
@@ -146,7 +167,7 @@ final class ToolProgress {
     double progress,
   ) => SetupEpisode(e.overlay, state: state, step: step, progress: progress);
 
-  /// Marks the episode in work as stopped with [message].
+  @override
   void stop(String message) {
     final o = current;
     if (o == null) return;

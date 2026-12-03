@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/menu/game_catalog.dart';
 import 'package:mcsm_player/src/app/setup/game_tab.dart';
+import 'package:mcsm_player/src/app/setup/setup_controller.dart';
 import 'package:mcsm_player/src/app/setup/setup_data.dart';
 import 'package:mcsm_player/src/app/setup/setup_pages.dart';
 import 'package:mcsm_player/src/app/setup/setup_screen.dart';
@@ -230,7 +231,11 @@ void main() {
 
   test("Settings' Game tab opens the setup's tabs", () {
     final opened = <int>[];
-    final tab = gameTab(const <int, List<CatalogEntry>>{}, open: opened.add);
+    final tab = gameTab(
+      const <int, List<CatalogEntry>>{},
+      open: opened.add,
+      setup: SetupController(state: const SetupState()),
+    );
     expect(
       [for (final r in tab.rows) r.id],
       ['version', 'installs', 'folder', 'female'],

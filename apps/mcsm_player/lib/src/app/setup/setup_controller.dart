@@ -13,6 +13,7 @@ import 'package:prismarine_jobs/prismarine_jobs.dart' show readMemory;
 import 'setup_conversion.dart';
 import 'setup_data.dart';
 import 'setup_progress.dart';
+import 'setup_update.dart';
 import 'tool_path.dart';
 
 /// Finds the installs of both seasons and checks each, on a worker isolate.
@@ -156,6 +157,7 @@ final class SetupController extends ChangeNotifier {
   ConversionRun? _run;
   final _clock = Stopwatch();
   Duration _spentBefore = Duration.zero;
+  int _playable = 0;
 
   /// The record of the conversion in the data folder.
   late final journal = SetupJournal(File(mcsmPath('setup.json')));
@@ -225,6 +227,41 @@ final class SetupController extends ChangeNotifier {
     await run.run();
     _clock.stop();
     _fromRun();
+    folderChanged.value++;
+  }
+
+  /// Counts the changes of the game folder's playable episodes: an update
+  /// or a conversion that ended, an episode that became playable.
+  final folderChanged = ValueNotifier<int>(0);
+
+  /// The update of the game folder in work or last run, null before one.
+  UpdateProgress? update;
+
+  /// The update of the game folder runs.
+  bool get updating => _run?.running == true && update != null;
+
+  /// Runs `mcsm game update` over the game folder, which migrates the
+  /// overlays that this player does not read yet, with the `mcsm` tool at
+  /// [tool]. Returns once the tool has ended.
+  // alloc-cold: an update's start.
+  Future<void> updateGameFolder({String? tool}) async {
+    if (_run?.running ?? false) return;
+    final game = gameDir();
+    final u = update = UpdateProgress(overlaysToUpdate(game));
+    final date = DateTime.now().toIso8601String().substring(0, 10);
+    final run = _run = ConversionRun(
+      progress: u,
+      tool: tool ?? mcsmToolPath() ?? 'mcsm',
+      args: ['game', 'update', '--out=$game', '--migrations-only'],
+      game: game,
+      log: File(mcsmPath('logs/setup-$date.log')),
+      onChange: notifyListeners,
+      environment: {'MCSM_DATA': mcsmPath('')},
+    );
+    notifyListeners();
+    await run.run();
+    notifyListeners();
+    folderChanged.value++;
   }
 
   /// Ends the conversion after the step in work.
@@ -282,6 +319,11 @@ final class SetupController extends ChangeNotifier {
     final changed = _state.conversion.episodes.any(
       (e) => before[e.overlay] != e.state,
     );
+    final playable = _state.conversion.episodes.where((e) => e.playable).length;
+    if (playable != _playable) {
+      _playable = playable;
+      folderChanged.value++;
+    }
     if (changed || !(_run?.running ?? false)) {
       journal.write(_state, finished: _progress?.finished ?? false);
     }

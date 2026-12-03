@@ -119,7 +119,11 @@ void main() {
             'Gameplay',
           ])
             UiSettingsTab(n.toLowerCase(), n, const []),
-          gameTab(readCatalog(), open: (_) {}),
+          gameTab(
+            readCatalog(),
+            open: (_) {},
+            setup: SetupController(state: const SetupState()),
+          ),
         ],
       ),
     );

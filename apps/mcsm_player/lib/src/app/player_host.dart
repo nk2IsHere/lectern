@@ -50,6 +50,7 @@ import 'realtime/frame_log.dart';
 import 'realtime/realtime_mode.dart';
 import 'run_trace.dart' show memoryNow;
 import 'session/session.dart';
+import 'setup/setup_controller.dart' show SetupController;
 import 'setup/setup_screen.dart' show FirstRunSetup;
 
 class PlayerHost extends StatefulWidget {
@@ -258,6 +259,7 @@ class _PlayerHostState extends State<PlayerHost> {
     // unmounts it, and the next test's session used to load beside a live
     // one.
     unawaited(_session?.close());
+    SetupController.shared.folderChanged.removeListener(_folderChanged);
     super.dispose();
   }
 
@@ -482,6 +484,9 @@ class _PlayerHostState extends State<PlayerHost> {
   @override
   void initState() {
     super.initState();
+    // The menu reads the game folder again when the setup made or updated
+    // an episode.
+    SetupController.shared.folderChanged.addListener(_folderChanged);
     final a = widget.args;
     // The launcher's saved Input choice, for launcher runs only (scripted,
     // captured and unattended runs keep the command line's, Auto by
@@ -681,6 +686,10 @@ class _PlayerHostState extends State<PlayerHost> {
       c.apply();
     }),
   );
+
+  void _folderChanged() {
+    if (mounted && _menu) setState(() => _catalog = readCatalog());
+  }
 
   /// The menu's look as the game folder and the player's choice give it.
   MenuLook get _look =>

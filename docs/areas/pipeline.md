@@ -400,8 +400,13 @@ season's install of the same places without the options and without the checks.
   of some folders copies and takes those folders alone (`--only`), which leaves a packed episode packed. A reslice
   writes a new slice and is taken the same way. No `.prev` is kept.
 - `mcsm game update [--check] [--into=archive|folder]` brings the folder up to date from the installs
-  ("Finding the installs" above; the player's `game` step). A season without a folder is made
-  whole: each episode sliced and cooked into staging, then `build`, then each overlay packed unless `--into=folder`.
+  ("Finding the installs" above; the player's `game` step). A season without a folder is made from its first
+  episode: that episode sliced and cooked into staging, then `build`, then the season and the episode packed unless
+  `--into=folder`, which makes the season playable. Its other episodes follow one by one as `remake` makes a missing
+  episode, each female overlay right after its episode. The season is balanced at the end. A staged slice whose cook
+  finished gets `<slice>.made.ok` beside it with its install, its arguments and its form. A make that stopped takes
+  it without slicing it again. `--migrations-only` migrates and cooks the stale records and makes no season or
+  episode, as the player's Update Game Folder runs it.
   Each overlay below the tools' format is migrated (below), an episode of a made season without its folder is made as
   `remake` makes it and each episode's cooked records (agents, symbols, branches, schedule) are cooked again where
   missing or older than the files they come from (its manifest, asset list, records, flows, scripts, its mods, its

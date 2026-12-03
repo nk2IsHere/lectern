@@ -116,6 +116,12 @@ release's commit, a new folder gets pointers to the release's mods, the installs
 lookup except `s1/` and `s2/` beside a checkout and the reminder of slicer commits is left out. A player started
 from a release logs the release, its tools and the game folder's mods.
 
+A release's data folder is the user's own: `~/Library/Application Support/Lectern` on macOS, `%LOCALAPPDATA%/Lectern`
+on Windows and `$XDG_DATA_HOME/lectern`, by default `~/.local/share/lectern`, on Linux (`userDataDir` of
+`mcsm_paths`). `$MCSM_DATA` still wins, a checkout's `data/` still serves a developer's run and a tool outside both
+takes the user's folder too. `settings.json` of the data folder holds the installs that the setup chose and the game
+folder's place, which `gameDir` reads when the setup put it elsewhere. A release starts no snapshot shadow.
+
 The bundles are unsigned for testers. macOS refuses the app on its first start. On macOS 14 and earlier, open it with
 right-click, Open and confirm. On macOS 15 and later, open it once, then choose Open Anyway in System Settings,
 Privacy & Security and confirm. Windows SmartScreen warns on the first start of the unpacked `<Name>.exe`: choose
@@ -276,6 +282,17 @@ tool that ends on a failure gets the words of its case (a full disk, the memory,
 install), else the episode's stop with the tool's last lines. `setup.json` in the data folder records the choices,
 each episode's state and the time spent. A start that finds it unfinished opens the Conversion tab with Continue.
 `MCSM_SETUP_ONLY=<episode>` converts that one episode of its season without its female Jesse, for a check.
+
+### The update of the game folder
+
+Settings, Game shows the game folder as up to date, or as Update Game Folder while an overlay of it is of a format
+below the player's or has an unfinished migration (`overlaysToUpdate`, `setup_update.dart`). Update runs `mcsm game
+update --out=<game folder> --migrations-only` through the setup's conversion machinery, which migrates and makes no
+missing season or episode. The tool's `migration` lines and each overlay's `format ... to ...` line move the row's
+list as the approved mockup shows it: each season's episodes in runs of done and waiting, the episode in work with its
+part done and the final check. The row's value is the episode in work of all, such as Updating 2 of 13. A stop shows
+its words in the panel and Update runs again. Once the tool ends, the main menu reads the game folder again
+(`SetupController.folderChanged`), as it does after a conversion and when an episode becomes playable.
 
 ### The main menu
 

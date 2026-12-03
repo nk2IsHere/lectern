@@ -61,7 +61,7 @@ UiSettingsPage settingsPage(GameMenuState m) => UiSettingsPage(
     _display(m),
     _graphics(m),
     _gameplay(m),
-    gameTab(m.widget.catalog, open: m.openSetup),
+    gameTab(m.widget.catalog, open: m.openSetup, setup: m.setup),
   ],
   tab: m.settingsTab,
   onTab: m.setSettingsTab,

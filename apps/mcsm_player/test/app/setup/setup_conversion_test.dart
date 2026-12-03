@@ -99,7 +99,9 @@ void main() {
     expect(r.progress.finished, isTrue);
     expect(r.stopped, isNull);
     expect(
-      r.progress.episodes.values.every((e) => e.state == ConvertState.done),
+      (r.progress as ToolProgress).episodes.values.every(
+        (e) => e.state == ConvertState.done,
+      ),
       isTrue,
     );
     expect(
@@ -122,7 +124,10 @@ void main() {
       'Episode 3 stopped. The disk is full. Free 9 GB on ${tmp.path}/game, '
       'then choose Continue. The episodes converted so far are kept.',
     );
-    expect(r.progress.episodes['ep103']!.state, ConvertState.stopped);
+    expect(
+      (r.progress as ToolProgress).episodes['ep103']!.state,
+      ConvertState.stopped,
+    );
   });
 
   test('a tool killed for memory says so', () async {

@@ -1,13 +1,17 @@
 // The tab Game of the main menu's Settings with the player's version, the
 // installs, the game folder and the female Jesse's episodes, each opening
 // the Game Setup's tab that changes it.
+import 'dart:async';
+
 import 'package:mcsm_game/mcsm_game.dart' show playerBuildVersion;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../menu/game_catalog.dart';
+import 'setup_controller.dart';
 import 'setup_pages.dart';
 import 'setup_texts.dart';
+import 'setup_update.dart';
 
 /// The menu's page of the Game Setup, which the tab Game opens.
 const setupMenuPage = 'setup';
@@ -17,6 +21,7 @@ const setupMenuPage = 'setup';
 UiSettingsTab gameTab(
   Map<int, List<CatalogEntry>> catalog, {
   required void Function(int tab) open,
+  required SetupController setup,
   String? home,
 }) {
   final episodes = [
@@ -43,12 +48,12 @@ UiSettingsTab gameTab(
                 'Add ${seasonName(3 - (seasons.firstOrNull ?? 2))} from '
                 'there.',
     ),
-    UiSettingButton(
-      'folder',
-      'Game Folder',
-      action: 'Up to date',
-      plain: true,
-      onPressed: () => open(3),
+    gameFolderRow(
+      pending: overlaysToUpdate(gameDir()),
+      update: setup.update,
+      running: setup.updating,
+      onUpdate: () => unawaited(setup.updateGameFolder()),
+      onShow: () => open(3),
       description:
           'Lectern keeps the converted game in '
           '${shortPath(gameDir(), home: home)}.',
