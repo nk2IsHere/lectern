@@ -58,11 +58,6 @@ Done goals leave this page: their results live in the area docs and their choice
 - One runtime and one handling path for both seasons, S1's data (its UI included) converted to S2's formats where they differ.
 - Status: the renderer is shared; the runtime and the data are not.
 
-### S1's glow-max check
-
-- `LookPasses` looks for S1's programs in a path that does not exist, so S1's glow-max check has always been off; fixing it may change S1's glow frames, so it is checked against the exe first.
-- Status: found (2026-12-02), not checked against the exe.
-
 ## Performance
 
 ### 60 fps

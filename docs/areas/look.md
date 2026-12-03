@@ -83,8 +83,12 @@ S2's look is in [s2](s2.md).
 - Glow is S1's glow pass on unclamped HDR whenever FX Bloom Intensity > 0; toon outlines draw from converted hull
   primitives. SceneGlow's mask blends with MAX ([post](../formats/telltale/visual/post.md)), which the GPU API lacks:
   the mask's alpha-path sets draw in their own pass (`glow_over`), where each fragment in front of the opaque linear
-  depth writes its g at depth 1 − g and GlowPrepare takes the larger of that and the opaque mask. A slice cooked
-  before those programs screen-blends them (`g + m − g·m`).
+  depth writes its g at depth 1 − g and GlowPrepare takes the larger of that and the opaque mask. The MAX pass runs
+  when the overlay's cook has its programs (`glowMaxCooked`: the mask's among the pulled programs in `cooked/shaders/`,
+  GlowPrepare's among the plain ones in `shaders/`); a slice cooked before them screen-blends its alpha-path sets
+  (`g + m − g·m`). Against the exe the MAX pass takes Town Fair Hall's back wall under the spotlight cone from a mean
+  difference of 17.1 levels to 0.6 and Forest Chasm's beam from 29.2 to 4.5
+  (`$MCSM_DATA/evidence/glowmax/sbs/`).
 - Post: depth of field, FX Color and FX_PostColor (including the filmic tonemap of Tonemap Type 2 scenes), then SMAA
   1x, or FXAA where the prefs pick it, as the last 3D pass.
 - Render Quality comes from S1's own Project.lua; at level 1 only the DOF switches are applied
@@ -168,6 +172,8 @@ S2's look is in [s2](s2.md).
   itself.
 - Soft particles and Gobo Color have no S1 data to draw; toon outlines and the bridge's projectors are not yet seen on
   screen.
+- The glow mask's MAX pass is compared with the exe only on Town Fair Hall's and Forest Chasm's captures, not in a
+  real-time run and not on other scenes with glowing alpha-path sets.
 - Particles: cross-bucket draw order, quad and rotation-3D geometry, sphere and cylinder spawn, affectors;
   point-sampled atlas mips.
 - Text2: CJK breaks, image markup, Max Lines and Percent To Display paging.
@@ -220,14 +226,14 @@ S2's look is in [s2](s2.md).
   S2's wall-clock difference.
 - Checkpoints of Ep101–Ep105 at the exe's fixed 1/30 s (`$MCSM_DATA/evidence/s1fix/sbs/`, `metrics15.txt`;
   light traces in `$MCSM_DATA/evidence/s1open/light/`): Town Fair Hall's `cs_kickedOut_1` matches with the glow
-  mask's MAX pass (`$MCSM_DATA/evidence/s1open3/sbs/e101_hall_wall.png`); Farlands Swamp, Forest Cave and the Nether
-  Transition's lava tunnel match once the exe's idle times are set
+  mask's MAX pass (`$MCSM_DATA/evidence/glowmax/sbs/e101_hall_14.97_wall_zoom.png`); Farlands Swamp, Forest Cave
+  and the Nether Transition's lava tunnel match once the exe's idle times are set
   ([Q-ep104-flash-idle-phase](../quirks/Q-ep104-flash-idle-phase.md)). Open:
   - Magnus Courtyard `cs_enterAxel_3` 14.8 s is lit otherwise although every light agent equals the exe's; not traced
     further.
-  - Ep104 Forest Chasm's beam glow (`amb_transitionStageTwo_1` 2.07 s): with the MAX pass the frame's mean is 84.0
-    against the exe's 88.5 (`$MCSM_DATA/evidence/s1open3/sbs/e104_chasm_beam.png`) and the ground under the beam
-    stays a few levels darker and softer than the exe's.
+  - Ep104 Forest Chasm's beam glow (`amb_transitionStageTwo_1` 2.07 s): with the MAX pass the frame's mean is 83.9
+    against the exe's 87.8 (`$MCSM_DATA/evidence/glowmax/sbs/e104_chasm_44.97_full.png`) and the ground under the
+    beam stays about 11 levels darker and softer than the exe's (`e104_chasm_44.97_ground_zoom.png`).
 - The tutorial notification's icon and the choice timer's masks drew in every replay of the owner's Ep101 route of
   2026-11-29 (`$MCSM_DATA/runs/20261129-192914`, side-by-sides in `$MCSM_DATA/evidence/s1ui/`). Their cause is taken
   to be the codec's row order (at 202.65 s the rows the UI isolate got were in another order than the builder's,
