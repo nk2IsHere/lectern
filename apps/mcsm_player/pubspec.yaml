@@ -19,12 +19,12 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_lua_native
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
   prismarine_audio_out:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_audio_out
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
   mcsm_chore:
     path: ../../packages/mcsm_chore
   mcsm_flow:
@@ -42,7 +42,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_pad
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
   mcsm_lua:
     path: ../../packages/mcsm_lua
   mcsm_look:
@@ -53,27 +53,27 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_kept
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
   prismarine_assets:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
   prismarine_debug:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_debug
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
   prismarine_frame:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_frame
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
   prismarine_render:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_render
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
   mcsm_look_scene:
     path: ../../packages/mcsm_look_scene
   # The build hook that cooks prismarine.yaml's shader entries.
@@ -82,7 +82,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_cook
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
   mcsm_particles:
     path: ../../packages/mcsm_particles
   mcsm_ui:
@@ -91,27 +91,27 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_ui
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
   prismarine_jobs:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_jobs
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
   prismarine_loop:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_loop
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
   prismarine_scene:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_scene
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
   prismarine_snap:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_snap
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
   mcsm_runtime:
     path: ../../packages/mcsm_runtime
   mcsm_slice_scene:
@@ -157,4 +157,4 @@ dependency_overrides:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: third_party/flutter_gpu
-      ref: b42d142d34746cc293fa48236da2ae9c5e381e34
+      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
