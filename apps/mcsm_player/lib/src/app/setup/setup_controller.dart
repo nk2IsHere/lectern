@@ -56,7 +56,9 @@ final class SetupController extends ChangeNotifier {
           SetupState(
             folder: folder ?? mcsmPath(''),
             cores: Platform.numberOfProcessors,
-          );
+          ) {
+    folderChanged.addListener(forgetGameFolder);
+  }
 
   /// The player's setup, which the first start and Settings, Game share,
   /// and whose conversion goes on while the main menu shows.
@@ -240,6 +242,19 @@ final class SetupController extends ChangeNotifier {
   /// Counts the changes of the game folder's playable episodes: an update
   /// or a conversion that ended, an episode that became playable.
   final folderChanged = ValueNotifier<int>(0);
+
+  /// Drops this isolate's reads of the game folder's overlays. The tool
+  /// writes an overlay's archives anew, such as an episode's cooked records
+  /// at a conversion's end, and an index of the old archive gives wrong
+  /// places in the new file that a mapped read opens by its path.
+  // alloc-cold: once per change of the game folder.
+  static void forgetGameFolder() {
+    final game = Directory(gameDir());
+    if (!game.existsSync()) return;
+    for (final d in game.listSync().whereType<Directory>()) {
+      SliceOverlays.forget(d.path);
+    }
+  }
 
   /// The update of the game folder in work or last run, null before one.
   UpdateProgress? update;

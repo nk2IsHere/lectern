@@ -309,7 +309,10 @@ missing season or episode. The tool's `migration` lines and each overlay's `form
 list as the approved mockup shows it: each season's episodes in runs of done and waiting, the episode in work with its
 part done and the final check. The row's value is the episode in work of all, such as Updating 2 of 13. A stop shows
 its words in the panel and Update runs again. Once the tool ends, the main menu reads the game folder again
-(`SetupController.folderChanged`), as it does after a conversion and when an episode becomes playable.
+(`SetupController.folderChanged`), as it does after a conversion and when an episode becomes playable. Each such change
+drops the player's reads of the folder's overlays (`forgetGameFolder`): the tool writes archives anew, such as an
+episode's cooked records at a conversion's end, and a mapped read through the old archive's index got wrong bytes of the
+new file, which stopped the menu's live backdrop and the episode's start until the next start of the player.
 
 ### The main menu
 
