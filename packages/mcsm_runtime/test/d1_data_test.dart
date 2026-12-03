@@ -3,9 +3,9 @@ library;
 
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/d1.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
 
