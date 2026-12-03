@@ -1,0 +1,245 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_player/src/app/setup/setup_conversion.dart';
+import 'package:mcsm_player/src/app/setup/setup_data.dart';
+import 'package:mcsm_player/src/app/setup/setup_progress.dart';
+
+import 'setup_fixtures.dart';
+
+/// The lines of a tool that makes Ep101 and its female Jesse, then Ep102.
+const _good = [
+  'progress: 1/4 ep101 slicing',
+  'progress: 1/4 ep101 cooking',
+  'progress: 1/4 ep101 cooking programs',
+  'progress: cook ep101 graphics 2968/4829',
+  'progress: 1/4 ep101 putting in place',
+  'ep101: made at abcd1234',
+  'progress: 2/4 ep101_female slicing',
+  'ep101_female: made at abcd1234',
+  'progress: 3/4 ep102 slicing',
+];
+
+void main() {
+  late Directory tmp;
+  setUp(() => tmp = Directory.systemTemp.createTempSync('mcsm_conversion'));
+  tearDown(() => tmp.deleteSync(recursive: true));
+
+  /// A fake `mcsm` that prints [lines], sleeping [sleep] seconds between
+  /// them, then exits with [code].
+  String tool(List<String> lines, {int code = 0, double sleep = 0}) {
+    final f = File('${tmp.path}/mcsm')
+      ..writeAsStringSync(
+        '#!/bin/sh\n'
+        'echo "\$@" > ${tmp.path}/args.txt\n'
+        '${[for (final l in lines) "echo '$l'${sleep > 0 ? '; sleep $sleep' : ''}"].join('\n')}\n'
+        'exit $code\n',
+      );
+    Process.runSync('chmod', ['+x', f.path]);
+    return f.path;
+  }
+
+  ConversionRun run(
+    String exe, {
+    int? free,
+    void Function(ConversionRun)? onLine,
+  }) {
+    late final ConversionRun r;
+    r = ConversionRun(
+      progress: ToolProgress(plannedEpisodes(const [1]), female: true),
+      tool: exe,
+      args: const ['game', 'update'],
+      game: '${tmp.path}/game',
+      log: File('${tmp.path}/logs/setup.log'),
+      onChange: () => onLine?.call(r),
+      freeBytes: (_) async => free,
+    );
+    return r;
+  }
+
+  test('the arguments of the chosen seasons and Jesses', () {
+    expect(conversionArgs(found, '/g'), [
+      'game',
+      'update',
+      '--out=/g',
+      '--s1=$home/Games/Heroic/Minecraft Story Mode',
+      '--s2=${found.installs[2]!.report!.dir}',
+    ]);
+    final one = found.copyWith(seasons: SetupSeasons.one, female: false);
+    expect(conversionArgs(one, '/g'), [
+      'game',
+      'update',
+      '--out=/g',
+      '--s1=$home/Games/Heroic/Minecraft Story Mode',
+      '--season=s1',
+      '--no-female',
+    ]);
+    expect(gameFolderIn('/data/'), '/data/converted/game');
+  });
+
+  test('the lines move each episode through its steps', () async {
+    final p = ToolProgress(plannedEpisodes(const [1]), female: true);
+    for (final l in _good.take(4)) {
+      p.take(l);
+    }
+    final ep = p.episodes['ep101']!;
+    expect(ep.step, ConvertStep.graphics);
+    expect((ep.done, ep.total), (2968, 4829));
+    expect(ep.progress, closeTo((0.3 + 0.55 * 2968 / 4829) / 2, 1e-9));
+    expect(ep.playable, isFalse);
+    p.take(_good[5]);
+    expect(p.episodes['ep101']!.playable, isTrue);
+    expect(p.episodes['ep101']!.state, ConvertState.converting);
+    p.take(_good[7]);
+    expect(p.episodes['ep101']!.state, ConvertState.done);
+    p.take(_good[8]);
+    expect(p.current, 'ep102');
+    final r = run(tool([..._good, 'game: up to date at abcd1234']));
+    await r.run();
+    expect(r.progress.finished, isTrue);
+    expect(r.stopped, isNull);
+    expect(
+      r.progress.episodes.values.every((e) => e.state == ConvertState.done),
+      isTrue,
+    );
+    expect(
+      File('${tmp.path}/logs/setup.log').readAsStringSync(),
+      contains('ep101: made at'),
+    );
+  });
+
+  test('a full disk stops with the space to free', () async {
+    final r = run(
+      tool([
+        'progress: 1/4 ep103 slicing',
+        'FileSystemException: Cannot write file, path = x '
+            '(OS Error: No space left on device, errno = 28)',
+      ], code: 255),
+    );
+    await r.run();
+    expect(
+      r.stopped,
+      'Episode 3 stopped. The disk is full. Free 9 GB on ${tmp.path}/game, '
+      'then choose Continue. The episodes converted so far are kept.',
+    );
+    expect(r.progress.episodes['ep103']!.state, ConvertState.stopped);
+  });
+
+  test('a tool killed for memory says so', () async {
+    final r = run(tool(['progress: 1/4 ep102 slicing'], code: 137));
+    await r.run();
+    expect(
+      r.stopped,
+      startsWith('Episode 2 stopped. The computer ran out of memory.'),
+    );
+  });
+
+  test('a moved install and a missing tool have their own words', () async {
+    final moved = run(
+      tool(['game: --s1 gives /gone, which holds no s1 install.'], code: 1),
+    );
+    await moved.run();
+    expect(
+      moved.stopped,
+      'Season One is no longer where it was installed. Choose its folder '
+      'again on the Games tab.',
+    );
+    final missing = run('${tmp.path}/nothing');
+    await missing.run();
+    expect(
+      missing.stopped,
+      startsWith(
+        'Season One, Episode 1 could not be converted. A part of Lectern did not start (',
+      ),
+    );
+  });
+
+  test('a missing impellerc says which part did not start', () async {
+    final r = run(
+      tool([
+        'progress: 1/4 ep101 cooking programs',
+        'cook: impellerc not found; set PRISMARINE_IMPELLERC or run '
+            'prismarine build once',
+      ], code: 1),
+    );
+    await r.run();
+    expect(
+      r.stopped,
+      'Season One, Episode 1 could not be converted. A part of Lectern did '
+      'not start (impellerc not found). Install Lectern again.',
+    );
+  });
+
+  test('a crash it does not know shows the last lines', () async {
+    final r = run(
+      tool([
+        'progress: 1/4 ep101 slicing',
+        'Unhandled exception: boom',
+      ], code: 255),
+    );
+    await r.run();
+    expect(
+      r.stopped,
+      'Episode 1 stopped. progress: 1/4 ep101 slicing Unhandled exception: boom',
+    );
+  });
+
+  test('Pause ends the tool when the next step starts', () async {
+    final r = run(
+      tool([
+        'progress: 1/4 ep101 slicing',
+        'progress: 1/4 ep101 cooking',
+        'progress: 1/4 ep101 cooking programs',
+        'game: up to date at x',
+      ], sleep: 0.5),
+      onLine: (r) {
+        if (r.progress.current == 'ep101' && !r.paused) r.pause();
+      },
+    );
+    await r.run().timeout(const Duration(seconds: 10));
+    expect(r.paused, isTrue);
+    expect(r.stopped, isNull);
+    expect(r.progress.finished, isFalse);
+  });
+
+  test('an episode without the space it needs stops before it', () async {
+    final r = run(
+      tool([
+        'progress: 1/4 ep101 slicing',
+        'progress: 1/4 ep101 cooking',
+      ], sleep: 1),
+      free: 2000000000,
+    );
+    await r.run().timeout(const Duration(seconds: 10));
+    expect(
+      r.stopped,
+      'The disk of ${tmp.path}/game has 2 GB free, and the next episode '
+      'needs 9 GB. Free some space, then choose Continue.',
+    );
+  });
+
+  test('the journal keeps the choices and the episodes', () {
+    final j = SetupJournal(File('${tmp.path}/setup.json'));
+    expect(j.read(), isNull);
+    j.write(converting);
+    final r = j.read()!;
+    expect(r['female'], isTrue);
+    expect((r['episodes']! as Map)['ep101'], 'done');
+    expect((r['episodes']! as Map)['ep201'], 'converting');
+    expect(r['finished'], isFalse);
+  });
+
+  test('stop words name the season and the episode', () {
+    expect(
+      stopKindOf(0, const ['ProcessException: impellerc']),
+      StopKind.toolMissing,
+    );
+    expect(stopKindOf(1, const ['Exhausted heap space']), StopKind.memory);
+    expect(
+      stopMessage(StopKind.toolMissing, 'ep201', reason: 'impellerc'),
+      'Season Two, Episode 1 could not be converted. A part of Lectern did '
+      'not start (impellerc). Install Lectern again.',
+    );
+  });
+}

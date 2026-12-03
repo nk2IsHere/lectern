@@ -10,7 +10,10 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_setup/mcsm_setup.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart' show readMemory;
 
+import 'setup_conversion.dart';
 import 'setup_data.dart';
+import 'setup_progress.dart';
+import 'tool_path.dart';
 
 /// Finds the installs of both seasons and checks each, on a worker isolate.
 /// Each season takes its first usable install, else its first found.
@@ -53,9 +56,15 @@ final class SetupController extends ChangeNotifier {
             cores: Platform.numberOfProcessors,
           ) {
     unawaited(
-      freeMemoryGb().then((gb) => state = _state.copyWith(freeMemoryGb: gb)),
+      freeMemoryGb().then(
+        (gb) => this.state = _state.copyWith(freeMemoryGb: gb),
+      ),
     );
   }
+
+  /// The player's setup, which the first start and Settings, Game share,
+  /// and whose conversion goes on while the main menu shows.
+  static final shared = SetupController();
 
   SetupState _state;
   SetupState get state => _state;
@@ -137,6 +146,178 @@ final class SetupController extends ChangeNotifier {
   }
 
   void setSeasons(SetupSeasons s) => state = _state.copyWith(seasons: s);
+
+  /// The menu's sounds of the setup's look are made.
+  void soundsMade() => state = _state.copyWith(
+    conversion: _conversion(sounds: ConvertState.done),
+  );
+
+  ToolProgress? _progress;
+  ConversionRun? _run;
+  final _clock = Stopwatch();
+  Duration _spentBefore = Duration.zero;
+
+  /// The record of the conversion in the data folder.
+  late final journal = SetupJournal(File(mcsmPath('setup.json')));
+
+  /// Starts the conversion of the chosen seasons, or continues one that
+  /// paused or stopped, with the `mcsm` tool at [tool]. Returns once the
+  /// tool has ended.
+  // alloc-cold: a conversion's start.
+  Future<void> convert({String? tool}) async {
+    if (_run?.running ?? false) return;
+    final s = _state;
+    final game = gameFolderIn(s.folder);
+    // A check of the setup converts the one episode of
+    // `MCSM_SETUP_ONLY` without its female Jesse.
+    final only = Platform.environment['MCSM_SETUP_ONLY'];
+    final female = s.female && only == null;
+    final p = _progress ??= ToolProgress(
+      only == null ? plannedEpisodes(s.chosen) : [only],
+      female: female,
+    );
+    // A resumed conversion keeps the episodes that are done.
+    for (final e in s.conversion.episodes) {
+      if (e.state == ConvertState.done || e.playable) {
+        p.episodes[e.overlay] = e;
+      }
+    }
+    p.sounds = s.conversion.sounds;
+    final exe = tool ?? mcsmToolPath();
+    final date = DateTime.now().toIso8601String().substring(0, 10);
+    final run = _run = ConversionRun(
+      progress: p,
+      tool: exe ?? 'mcsm',
+      args: [
+        ...conversionArgs(
+          only == null
+              ? s
+              : s.copyWith(
+                  female: false,
+                  seasons: only.startsWith('ep1')
+                      ? SetupSeasons.one
+                      : SetupSeasons.two,
+                ),
+          game,
+        ),
+        if (only != null) '--slice=$only',
+      ],
+      game: game,
+      log: File(mcsmPath('logs/setup-$date.log')),
+      onChange: _fromRun,
+      female: female,
+      environment: {
+        'MCSM_DATA': mcsmPath(''),
+        'MCSM_SHADER_JOBS': '${s.tasks == 0 ? s.autoTasks : s.tasks}',
+      },
+    );
+    _clock.start();
+    _fromRun();
+    await run.run();
+    _clock.stop();
+    _fromRun();
+  }
+
+  /// Ends the conversion after the step in work.
+  void pause() => _run?.pause();
+
+  /// Ends the conversion now.
+  void stopConversion() => _run?.stop();
+
+  /// The log of the conversion, opened in the system's viewer.
+  Future<void> showLog() async {
+    final log = _run?.log;
+    if (log == null || !log.existsSync()) return;
+    final (cmd, args) = Platform.isMacOS
+        ? ('open', ['-t', log.path])
+        : Platform.isWindows
+        ? ('cmd', ['/c', 'start', '', log.path])
+        : ('xdg-open', [log.path]);
+    await Process.start(cmd, args, mode: ProcessStartMode.detached);
+  }
+
+  SetupConversion _conversion({ConvertState? sounds}) {
+    final c = _state.conversion;
+    final p = _progress;
+    final run = _run;
+    final spent = _spentBefore + _clock.elapsed;
+    final episodes = p == null ? c.episodes : p.episodes.values.toList();
+    final next = SetupConversion(
+      episodes: episodes,
+      sounds: sounds ?? p?.sounds ?? c.sounds,
+      soundsDone: p?.soundsDone ?? c.soundsDone,
+      soundsSeason: c.soundsSeason,
+      spent: spent,
+      running: run?.running ?? false,
+      paused: run?.paused ?? false,
+    );
+    final done = next.progress;
+    return SetupConversion(
+      episodes: next.episodes,
+      sounds: next.sounds,
+      soundsDone: next.soundsDone,
+      soundsSeason: next.soundsSeason,
+      spent: spent,
+      running: next.running,
+      paused: next.paused,
+      // An estimate once a part is done, from the pace so far.
+      left: done > 0.02 && done < 1 ? spent * ((1 - done) / done) : null,
+    );
+  }
+
+  void _fromRun() {
+    final before = {
+      for (final e in _state.conversion.episodes) e.overlay: e.state,
+    };
+    state = _state.copyWith(conversion: _conversion());
+    final changed = _state.conversion.episodes.any(
+      (e) => before[e.overlay] != e.state,
+    );
+    if (changed || !(_run?.running ?? false)) {
+      journal.write(_state, finished: _progress?.finished ?? false);
+    }
+  }
+
+  /// Takes the choices and the episodes' states of the conversion that
+  /// `setup.json` records, checking its installs again. Returns false when
+  /// none is recorded or it finished.
+  // alloc-cold: a start of the player.
+  Future<bool> restore() async {
+    final j = journal.read();
+    if (j == null || j['finished'] == true) return false;
+    _spentBefore = Duration(seconds: (j['spent'] as num?)?.toInt() ?? 0);
+    final states = (j['episodes'] as Map?)?.cast<String, Object?>() ?? {};
+    state = _state.copyWith(
+      folder: j['folder'] as String? ?? _state.folder,
+      seasons: SetupSeasons.values
+          .where((v) => v.name == j['seasons'])
+          .firstOrNull,
+      female: j['female'] as bool?,
+      tasks: (j['tasks'] as num?)?.toInt(),
+      conversion: SetupConversion(
+        sounds: ConvertState.done,
+        episodes: [
+          for (final MapEntry(:key, :value) in states.entries)
+            SetupEpisode(
+              key,
+              state: value == 'done' ? ConvertState.done : ConvertState.waiting,
+              progress: value == 'done' ? 1 : 0,
+              playable: value == 'done' || value == 'playable',
+            ),
+        ],
+      ),
+    );
+    final installs = (j['installs'] as Map?)?.cast<String, Object?>() ?? {};
+    for (final MapEntry(:key, :value) in installs.entries) {
+      if (value is String) {
+        await chooseInstall(int.parse(key.substring(1)), value);
+      }
+    }
+    tab = 2;
+    notifyListeners();
+    return true;
+  }
+
   void setFemale(bool v) => state = _state.copyWith(female: v);
   void setTasks(int n) => state = _state.copyWith(tasks: n);
 }

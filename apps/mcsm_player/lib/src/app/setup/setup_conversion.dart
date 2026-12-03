@@ -1,0 +1,259 @@
+// The conversion that the setup runs: the `mcsm` tool's `game update` as a
+// child process with the setup's choices, its lines into the Conversion
+// tab and its log, Pause, Stop, the space check before each episode and the
+// words of each way it stops. `setup.json` in the data folder keeps the
+// choices and each episode's state for a resume.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:mcsm_setup/mcsm_setup.dart' show freeDiskBytes;
+
+import 'setup_data.dart';
+import 'setup_pages.dart' show seasonSizes;
+import 'setup_progress.dart';
+
+/// The arguments of `mcsm` that convert [s]'s chosen seasons into [game].
+List<String> conversionArgs(SetupState s, String game) {
+  final chosen = s.chosen;
+  return [
+    'game',
+    'update',
+    '--out=$game',
+    for (final season in chosen)
+      '--s$season=${s.installs[season]!.report!.dir}',
+    if (chosen.length == 1) '--season=s${chosen.first}',
+    if (!s.female) '--no-female',
+  ];
+}
+
+/// The game folder in the place [folder] that the setup chose.
+String gameFolderIn(String folder) {
+  final f = folder.endsWith('/')
+      ? folder.substring(0, folder.length - 1)
+      : folder;
+  return '$f/converted/game';
+}
+
+/// The space that the next episode of [season] needs while it converts:
+/// its staging and its share of the season's converted size.
+int episodeNeed(int season, {required bool female}) {
+  final z = seasonSizes[season]!;
+  final episodes = season == 1 ? 8 : 5;
+  return z.staging + (z.male + (female ? z.female : 0)) ~/ episodes;
+}
+
+/// One run of the tool. [onChange] is called after each line that changed
+/// the state and once the tool ends.
+final class ConversionRun {
+  ConversionRun({
+    required this.progress,
+    required this.tool,
+    required this.args,
+    required this.game,
+    required this.log,
+    required this.onChange,
+    this.environment = const {},
+    this.freeBytes = freeDiskBytes,
+    this.female = true,
+  });
+
+  final ToolProgress progress;
+  final String tool, game;
+  final List<String> args;
+  final Map<String, String> environment;
+
+  /// The file that gets every line of the tool.
+  final File log;
+  final void Function() onChange;
+  final Future<int?> Function(String path) freeBytes;
+  final bool female;
+
+  Process? _process;
+  IOSink? _log;
+  final _last = <String>[];
+  bool _pauseAsked = false, _stopAsked = false;
+
+  /// The tool runs.
+  bool get running => _process != null;
+
+  /// The tool was ended by Pause.
+  bool paused = false;
+
+  /// Pause was asked, and the tool ends when its next step starts.
+  bool get pausing => _pauseAsked;
+
+  /// The words of the stop, when the tool ended on a failure.
+  String? stopped;
+
+  /// The tool's last lines, the last one last.
+  List<String> get lastLines => List.unmodifiable(_last);
+
+  /// Starts the tool. Returns when it has ended.
+  Future<void> run() async {
+    log.parent.createSync(recursive: true);
+    _log = log.openWrite(
+      mode: FileMode.append,
+    )..writeln('# ${DateTime.now().toIso8601String()} $tool ${args.join(' ')}');
+    final Process p;
+    try {
+      p = await Process.start(tool, args, environment: environment);
+    } on ProcessException catch (e) {
+      _stop(StopKind.toolMissing, reason: e.message);
+      await _end();
+      return;
+    }
+    _process = p;
+    Future<void> lines(Stream<List<int>> s) async {
+      await for (final l
+          in s.transform(utf8.decoder).transform(const LineSplitter())) {
+        await _line(l);
+      }
+    }
+
+    final read = [lines(p.stdout), lines(p.stderr)];
+    final code = await p.exitCode;
+    await Future.wait(read);
+    _process = null;
+    if (progress.finished) {
+      // Done.
+    } else if (_pauseAsked) {
+      paused = true;
+    } else if (stopped == null && !_stopAsked) {
+      final kind = stopKindOf(code, _last);
+      _stop(
+        kind,
+        reason: _reason(
+          _last.lastWhere(
+            (l) => l.contains('ProcessException') || l.contains('not found'),
+            orElse: () => 'code $code',
+          ),
+        ),
+      );
+    }
+    await _end();
+  }
+
+  Future<void> _end() async {
+    await _log?.flush();
+    await _log?.close();
+    _log = null;
+    onChange();
+  }
+
+  Future<void> _line(String l) async {
+    _log?.writeln(l);
+    _last.add(l);
+    if (_last.length > 20) _last.removeAt(0);
+    final before = progress.current;
+    if (!progress.take(l)) return;
+    final now = progress.current;
+    if (now != before && now != null && l.endsWith(' slicing')) {
+      // Pause ends the tool once the step in work is done and the next one
+      // starts. A new episode first needs its space.
+      if (_pauseAsked) return _kill();
+      if (await _short(now)) return;
+    } else if (_pauseAsked && l.startsWith('progress: ')) {
+      return _kill();
+    }
+    onChange();
+  }
+
+  /// Stops the tool before [overlay] when the game folder's disk lacks
+  /// the space that it needs.
+  Future<bool> _short(String overlay) async {
+    final season = int.parse(overlay.substring(2, 3));
+    final need = episodeNeed(season, female: female);
+    final free = await freeBytes(game);
+    if (free == null || free >= need) return false;
+    stopped = spaceMessage(game, free, need);
+    progress.stop(stopped!);
+    _kill();
+    return true;
+  }
+
+  void _stop(StopKind kind, {String reason = ''}) {
+    final e = progress.current ?? progress.episodes.keys.first;
+    final season = int.parse(e.substring(2, 3));
+    stopped = stopMessage(
+      kind,
+      e.substring(0, 5),
+      freeNeeded: episodeNeed(season, female: female),
+      disk: game,
+      reason: reason,
+      lastLines: _last.length > 3 ? _last.sublist(_last.length - 3) : _last,
+    );
+    progress.stop(stopped!);
+  }
+
+  void _kill() => _process?.kill();
+
+  /// The part of a tool's line that says what did not start, without its
+  /// command's name and its advice to a developer.
+  static String _reason(String line) {
+    var r = line.split(';').first.trim();
+    final colon = r.indexOf(': ');
+    if (colon > 0 && !r.substring(0, colon).contains(' ')) {
+      r = r.substring(colon + 2);
+    }
+    return r;
+  }
+
+  /// Ends the tool after the step in work.
+  void pause() {
+    if (_pauseAsked) return;
+    _pauseAsked = true;
+    onChange();
+  }
+
+  /// Ends the tool now.
+  void stop() {
+    _stopAsked = true;
+    _kill();
+  }
+}
+
+/// The setup's record of a conversion in `setup.json` of the data folder:
+/// the choices and each episode's state, kept until the game is converted.
+final class SetupJournal {
+  SetupJournal(this.file);
+
+  final File file;
+
+  /// The record, or null when none is kept.
+  Map<String, Object?>? read() {
+    try {
+      final j = jsonDecode(file.readAsStringSync());
+      return j is Map<String, Object?> ? j : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Writes [s]'s choices and the state of each episode.
+  void write(SetupState s, {bool finished = false}) {
+    file.parent.createSync(recursive: true);
+    final tmp = File('${file.path}.tmp')
+      ..writeAsStringSync(
+        const JsonEncoder.withIndent(' ').convert({
+          'folder': s.folder,
+          'seasons': s.seasons.name,
+          'female': s.female,
+          'tasks': s.tasks,
+          'installs': {
+            for (final MapEntry(:key, :value) in s.installs.entries)
+              if (value.report case final r?) 's$key': r.dir,
+          },
+          'episodes': {
+            for (final e in s.conversion.episodes)
+              e.overlay: e.state != ConvertState.done && e.playable
+                  ? 'playable'
+                  : e.state.name,
+          },
+          'spent': s.conversion.spent.inSeconds,
+          'finished': finished,
+        }),
+      );
+    tmp.renameSync(file.path);
+  }
+}

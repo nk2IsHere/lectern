@@ -54,7 +54,8 @@ final class SetupEpisode {
     this.done = 0,
     this.total = 0,
     this.message,
-  });
+    bool? playable,
+  }) : playable = playable ?? state == ConvertState.done;
 
   final String overlay;
   final ConvertState state;
@@ -69,6 +70,10 @@ final class SetupEpisode {
 
   /// The plain words of a stop, with the fix.
   final String? message;
+
+  /// The episode's overlay is made, while its female Jesse's may still be
+  /// converting.
+  final bool playable;
 
   int get season => int.parse(overlay.substring(2, 3));
   int get number => int.parse(overlay.substring(3));
@@ -135,10 +140,7 @@ final class SetupConversion {
   /// The seasons whose first episode is done, which the menu plays.
   List<int> get playable => [
     for (final s in const [1, 2])
-      if (episodes.any(
-        (e) => e.season == s && e.number == 1 && e.state == ConvertState.done,
-      ))
-        s,
+      if (episodes.any((e) => e.season == s && e.number == 1 && e.playable)) s,
   ];
 
   /// Every episode is done.

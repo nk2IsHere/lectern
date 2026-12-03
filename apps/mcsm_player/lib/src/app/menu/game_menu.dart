@@ -441,7 +441,7 @@ class GameMenuState extends State<GameMenu> {
     _write?.cancel();
     _flush();
     _cardChanged.dispose();
-    _setup?.dispose();
+    _setup?.removeListener(_setupChanged);
     super.dispose();
   }
 
@@ -481,11 +481,13 @@ class GameMenuState extends State<GameMenu> {
   });
 
   /// The Game Setup of Settings, Game, made and searched when first shown.
-  SetupController get setup => _setup ??= SetupController()
-    ..addListener(() {
-      if (mounted) setState(() {});
-    });
+  SetupController get setup =>
+      _setup ??= SetupController.shared..addListener(_setupChanged);
   SetupController? _setup;
+
+  void _setupChanged() {
+    if (mounted) setState(() {});
+  }
 
   /// Shows the Game Setup at its tab [tab].
   void openSetup(int tab) {

@@ -39,10 +39,15 @@ UiSettingsPage setupPageOf(
     onSeasons: c.setSeasons,
     onFemale: c.setFemale,
     onTasks: c.setTasks,
-    onStart: onStart ?? () => c.setTab(2),
-    onPause: onPause,
-    onContinue: onContinue,
-    onShowLog: onShowLog,
+    onStart:
+        onStart ??
+        () {
+          c.setTab(2);
+          unawaited(c.convert());
+        },
+    onPause: onPause ?? c.pause,
+    onContinue: onContinue ?? () => unawaited(c.convert()),
+    onShowLog: onShowLog ?? () => unawaited(c.showLog()),
     onFullCheck: onFullCheck,
     onPlay: onPlay,
   ),
@@ -99,7 +104,8 @@ class FirstRunSetup extends StatefulWidget {
 
   /// The steps of an unattended check (`--menu-press`), one a second once
   /// the search is done. A tab's id shows that tab, `search` searches
-  /// again and `wait:<ms>` waits that long more. [onShot] takes the
+  /// again, `start` starts the conversion, `pause` pauses it and
+  /// `wait:<ms>` waits that long more. [onShot] takes the
   /// picture before each step and after the last.
   final List<String> presses;
   final Future<void> Function(int n)? onShot;
@@ -114,7 +120,7 @@ class FirstRunSetup extends StatefulWidget {
 }
 
 class _FirstRunSetupState extends State<FirstRunSetup> {
-  late final SetupController _c = widget.controller ?? SetupController();
+  late final SetupController _c = widget.controller ?? SetupController.shared;
   UiKit? _kit;
   MenuAudio? _audio;
   String _backdrop = ownBackdrop;
@@ -126,7 +132,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
     unawaited(_loadLook());
     unawaited(_c.readFreeSpace());
     unawaited(
-      _c.search().then((_) async {
+      _c.restore().then((_) => _c.search()).then((_) async {
         await _makeLook();
         await _press();
       }),
@@ -149,6 +155,11 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
         _c.setTab(t);
       } else if (p == 'search') {
         await _c.search();
+      } else if (p == 'start') {
+        _c.setTab(2);
+        unawaited(_c.convert());
+      } else if (p == 'pause') {
+        _c.pause();
       }
     }
   }
@@ -156,7 +167,6 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
   @override
   void dispose() {
     _c.removeListener(_changed);
-    if (widget.controller == null) _c.dispose();
     _audio?.finish();
     super.dispose();
   }
@@ -191,6 +201,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
       widget.log?.call('setup: the look was not made ($failed)');
       return;
     }
+    _c.soundsMade();
     await _loadLook();
   }
 
