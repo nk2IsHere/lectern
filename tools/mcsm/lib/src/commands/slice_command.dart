@@ -59,8 +59,9 @@ class SliceCommand extends Command<int> {
       )
       ..addOption(
         'jobs',
-        defaultsTo: '4',
-        help: 'impellerc processes run at once for the shader bundle.',
+        help:
+            'impellerc processes run at once for the shader bundle '
+            '(default: MCSM_SHADER_JOBS, else one per logical processor).',
       )
       ..addOption(
         'into',
@@ -166,7 +167,7 @@ class SliceCommand extends Command<int> {
           r.dir,
           impellerc: imp,
           cacheDir: defaultShaderShardCache(),
-          jobs: int.parse(argResults!['jobs'] as String),
+          jobs: int.tryParse(argResults!['jobs'] as String? ?? ''),
         );
         out.writeln(
           'shaders: ${b.bundled} bundled (bytes per backend ${b.bytes}), '

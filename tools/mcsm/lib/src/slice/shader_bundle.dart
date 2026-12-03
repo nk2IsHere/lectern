@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:prismarine_shaders/prismarine_shaders.dart';
 
 import '../util.dart';
@@ -56,13 +58,21 @@ String? defaultShaderShardCache() {
   return data == null ? null : '$data/cache/shader-shards';
 }
 
+/// The impellerc processes that a shader bundle runs at once:
+/// `MCSM_SHADER_JOBS`, else one for each logical processor. Each impellerc
+/// keeps one processor busy and the bundles do not depend on the count.
+int defaultBundleJobs() =>
+    int.tryParse(Platform.environment['MCSM_SHADER_JOBS'] ?? '') ??
+    Platform.numberOfProcessors;
+
 /// Builds the slice's shader bundles from `<sliceDir>/shaders/programs/`
 /// into `<sliceDir>/shaders/bundle/` with S2's settings
-/// ([buildShaderBundles]).
+/// ([buildShaderBundles]), with [jobs] impellerc processes at once
+/// ([defaultBundleJobs] by default).
 Future<ShaderBundleReport> buildEffectShaderBundle(
   String sliceDir, {
   required String impellerc,
-  int jobs = 4,
+  int? jobs,
   int shard = shardEntries,
   Set<String>? effects,
   String? cacheDir,
@@ -70,7 +80,7 @@ Future<ShaderBundleReport> buildEffectShaderBundle(
   '$sliceDir/shaders',
   bundleSettings,
   impellerc: impellerc,
-  jobs: jobs,
+  jobs: jobs ?? defaultBundleJobs(),
   shard: shard,
   effects: effects,
   cacheDir: cacheDir,
