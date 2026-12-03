@@ -5,10 +5,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
 final slice = convertedSlice('adv_forestTreehouse', season: 's1');
+
+/// The path of [rel] that the decoders read, an archive's entry mapped.
+String sound(String rel) {
+  mapSliceAudio(slice);
+  return sliceDiskPath(slice, rel);
+}
 
 void main() {
   final skip = Directory(slice).existsSync() ? false : 'no slice';
@@ -16,7 +23,7 @@ void main() {
   test(
     'a voice MP3 decodes to its padded FSB length; audio starts after the codec delay',
     () {
-      final s = decodeAudioFile(sliceFile(slice, 'audio/voice/367345665.mp3'));
+      final s = decodeAudioFile(sound('audio/voice/367345665.mp3'));
       expect((s.channels, s.sampleRate, s.frames), (1, 44100, 328320));
       var first = -1;
       for (var i = 0; i < s.frames; i++) {
@@ -35,17 +42,16 @@ void main() {
   test('a bank Ogg decodes to its numSamples', () {
     final bank =
         jsonDecode(
-              File(
-                sliceFile(slice, 'audio/banks/Common/bank.json'),
-              ).readAsStringSync(),
+              sliceGameFile(
+                slice,
+                'audio/banks/Common/bank.json',
+              )!.readAsString(),
             )
             as Map;
     final sample = ((bank['samples'] as List).cast<Map>()).firstWhere(
       (s) => s['file'] != null,
     );
-    final s = decodeAudioFile(
-      sliceFile(slice, 'audio/banks/Common/${sample['file']}'),
-    );
+    final s = decodeAudioFile(sound('audio/banks/Common/${sample['file']}'));
     expect(
       (s.channels, s.sampleRate, s.frames),
       (sample['channels'], sample['rate'], sample['numSamples']),

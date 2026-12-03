@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
@@ -24,17 +25,17 @@ Float32List readAll(PcmSource s, {int chunk = 997}) {
 
 void main() {
   final skip = Directory(slice).existsSync() ? false : 'no slice';
-  final voice = sliceFile(slice, 'audio/voice/367345665.mp3');
+  // The paths that the decoders read, an archive's entries mapped.
+  if (skip == false) mapSliceAudio(slice);
+  final voice = sliceDiskPath(slice, 'audio/voice/367345665.mp3');
   // Each test its own files: a source an earlier test made may still hold
   // its entry (it goes with a garbage collection).
-  List<String> voices() => [
-    for (final f in sliceListing(slice, 'audio/voice'))
-      if (f.path.endsWith('.mp3')) f.path,
+  List<String> sounds(String rel, String ext) => [
+    for (final f in sliceFiles(slice, rel))
+      if (f.baseName.endsWith(ext)) f.diskPath,
   ]..sort();
-  List<String> oggs() => [
-    for (final f in sliceListing(slice, 'audio/banks/Common'))
-      if (f.path.endsWith('.ogg')) f.path,
-  ]..sort();
+  List<String> voices() => sounds('audio/voice', '.mp3');
+  List<String> oggs() => sounds('audio/banks/Common', '.ogg');
   String bankOgg() => oggs().first;
 
   tearDown(PcmCache.clear);

@@ -27,8 +27,8 @@ List<(int, AudioCommand)> script(
     }
   }
   final voices = [
-    for (final f in sliceListing(slice, 'audio/voice'))
-      if (f.path.endsWith('.mp3')) f.uri.pathSegments.last,
+    for (final f in sliceFiles(slice, 'audio/voice'))
+      if (f.baseName.endsWith('.mp3')) f.baseName,
   ]..sort();
   final rnd = math.Random(seed + 7);
   final out = <(int, AudioCommand)>[];

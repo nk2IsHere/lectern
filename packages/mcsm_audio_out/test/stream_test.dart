@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_audio_out/mcsm_audio_out.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
@@ -14,10 +15,11 @@ final slice = convertedSlice('adv_forestTreehouse', season: 's1');
 /// the feeder decodes ahead; reads match the whole-file decode.
 void main() {
   final skip = Directory(slice).existsSync() ? false : 'no slice';
-  final file = sliceFile(
-    slice,
-    'audio/banks/101 Music/noMoreCreepersLinear126_01 {93b1ba5b-a2f8-44af-becb-3046b3c860eb}.ogg',
-  );
+  // The paths that the decoders read, an archive's entries mapped.
+  if (skip == false) mapSliceAudio(slice);
+  const music =
+      'audio/banks/101 Music/noMoreCreepersLinear126_01 {93b1ba5b-a2f8-44af-becb-3046b3c860eb}.ogg';
+  final file = sliceDiskPath(slice, music);
 
   test('the 12 MB music file opens without waiting for its decode and '
       'streams sample-exactly, including a loop back to its start', () async {
@@ -40,7 +42,7 @@ void main() {
     );
     if (path != file) {
       expect(s.ready, isFalse);
-      await File(path).writeAsBytes(File(file).readAsBytesSync());
+      await File(path).writeAsBytes(sliceGameFile(slice, music)!.bytes());
     }
     while (!s.ready) {
       await Future<void>.delayed(const Duration(milliseconds: 1));
@@ -77,10 +79,10 @@ void main() {
 
   test('an in-memory waveform decodes on the worker: silence until ready, '
       'then the whole-file decode', () async {
-    final f = sliceListing(
+    final f = sliceFiles(
       slice,
       'audio/banks/Common',
-    ).map((e) => e.path).firstWhere((p) => p.endsWith('.ogg'));
+    ).map((e) => e.diskPath).firstWhere((p) => p.endsWith('.ogg'));
     final whole = decodeAudioFile(f);
     final s = AsyncPcmSource.start(
       f,
