@@ -691,6 +691,16 @@ class _PlayerHostState extends State<PlayerHost> {
     if (mounted && _menu) setState(() => _catalog = readCatalog());
   }
 
+  /// The main menu's steps of `--menu-press`: those after the first
+  /// start's `play` when the setup ran first.
+  List<String> get _menuPresses {
+    final all = widget.args.menuPress;
+    final play = all.indexOf('play');
+    return _afterSetup && play >= 0 ? all.sublist(play + 1) : all;
+  }
+
+  bool _afterSetup = false;
+
   /// The menu's look as the game folder and the player's choice give it.
   MenuLook get _look =>
       menuLookOf(_catalog, MenuLook.fromId(_settings.menuLook));
@@ -759,6 +769,7 @@ class _PlayerHostState extends State<PlayerHost> {
           // The menu's kit comes from the converted season.
           onPlay: () {
             _kit = null;
+            _afterSetup = true;
             _showMenu();
           },
           muted: widget.args.audioMuted,
@@ -776,8 +787,11 @@ class _PlayerHostState extends State<PlayerHost> {
       child: UiTheme(
         kit: kit,
         child: GameMenu(
-          presses: widget.args.menuPress,
-          onShot: widget.args.menuPress.isEmpty ? null : _menuShot,
+          presses: _menuPresses,
+          // After the first start's setup, its pictures keep their numbers.
+          onShot: widget.args.menuPress.isEmpty
+              ? null
+              : (n) => _menuShot(_afterSetup ? 100 + n : n),
           catalog: _catalog,
           stores: menuStores(saves, _catalog),
           options: _options,

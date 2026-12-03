@@ -105,8 +105,9 @@ class FirstRunSetup extends StatefulWidget {
 
   /// The steps of an unattended check (`--menu-press`), one a second once
   /// the search is done. A tab's id shows that tab, `search` searches
-  /// again, `start` starts the conversion, `pause` pauses it and
-  /// `wait:<ms>` waits that long more. [onShot] takes the
+  /// again, `start` starts the conversion, `pause` pauses it, `continue`
+  /// continues it, `play` opens the main menu, which takes the steps after
+  /// it, and `wait:<ms>` waits that long more. [onShot] takes the
   /// picture before each step and after the last.
   final List<String> presses;
   final Future<void> Function(int n)? onShot;
@@ -161,6 +162,11 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
         unawaited(_c.convert());
       } else if (p == 'pause') {
         _c.pause();
+      } else if (p == 'continue') {
+        unawaited(_c.convert());
+      } else if (p == 'play') {
+        // The main menu takes the steps after this one.
+        return widget.onPlay();
       }
     }
   }

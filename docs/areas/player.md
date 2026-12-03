@@ -260,7 +260,8 @@ panel.
 Settings has a tab Game (`game_tab.dart`): the player's version, Installed Games, Game Folder and Female Jesse, each
 opening the menu's page of the Game Setup at its tab (`setupMenuPage`, `GameMenuState.openSetup`). `--menu-press`
 drives the first start's setup too. Once the search is done it takes a step a second (a tab's id, `search`, `start`,
-`pause`, `wait:<ms>`) with a picture before each step and after the last.
+`pause`, `continue`, `wait:<ms>`) with a picture before each step and after the last. `play` opens the main menu,
+which takes the steps after it and numbers its pictures from 100.
 
 ### The conversion
 
@@ -282,7 +283,7 @@ episode's staging and its share of the season's size. A disk with less stops the
 tool that ends on a failure gets the words of its case (a full disk, the memory, a part that did not start, a moved
 install), else the episode's stop with the tool's last lines. `setup.json` in the data folder records the choices,
 each episode's state and the time spent. A start that finds it unfinished opens the Conversion tab with Continue.
-`MCSM_SETUP_ONLY=<episode>` converts that one episode of its season without its female Jesse, for a check.
+`MCSM_SETUP_ONLY=<episode>,…` converts those episodes of their season without their female Jesse, for a check.
 
 ### The checks of the made folder
 

@@ -168,12 +168,12 @@ final class SetupController extends ChangeNotifier {
     if (_run?.running ?? false) return;
     final s = _state;
     final game = gameFolderIn(s.folder);
-    // A check of the setup converts the one episode of
-    // `MCSM_SETUP_ONLY` without its female Jesse.
+    // A check of the setup converts the episodes of `MCSM_SETUP_ONLY`,
+    // such as `ep101,ep102`, without their female Jesse.
     final only = Platform.environment['MCSM_SETUP_ONLY'];
     final female = s.female && only == null;
     final p = _progress ??= ToolProgress(
-      only == null ? plannedEpisodes(s.chosen) : [only],
+      only == null ? plannedEpisodes(s.chosen) : only.split(','),
       female: female,
     );
     // A resumed conversion keeps the episodes that are done.
