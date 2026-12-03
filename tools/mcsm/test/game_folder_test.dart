@@ -66,9 +66,7 @@ void main() {
       expect(await checkGameEpisode(game, s), isEmpty, reason: s.name);
     }
     expect(
-      File(
-        sliceFile('$game/ep1', 'audio/banks/b/events.json'),
-      ).readAsStringSync(),
+      sliceGameFile('$game/ep1', 'audio/banks/b/events.json')!.readAsString(),
       'events',
     );
   });
@@ -228,11 +226,11 @@ void main() {
     // The shared file stays the season's alone; the new one is ep1's.
     expect(File('$game/ep1/textures/shared.png').existsSync(), isFalse);
     expect(
-      File(sliceFile('$game/ep1', 'animations/new.glb')).readAsStringSync(),
+      sliceGameFile('$game/ep1', 'animations/new.glb')!.readAsString(),
       'new clip',
     );
     expect(
-      File(sliceFile('$game/ep1', 'textures/shared.png')).readAsStringSync(),
+      sliceGameFile('$game/ep1', 'textures/shared.png')!.readAsString(),
       'same',
     );
     // A copy of the episode holds its whole view.

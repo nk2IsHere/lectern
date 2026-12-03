@@ -25,8 +25,8 @@ void main() {
         'skM0_action_creeperDies',
       ]) {
         expect(
-          File(sliceFile(episodePath, 'animations/$skl/$anm.glb')).existsSync(),
-          isTrue,
+          sliceGameFile(episodePath, 'animations/$skl/$anm.glb'),
+          isNotNull,
           reason: '$anm for $skl',
         );
       }

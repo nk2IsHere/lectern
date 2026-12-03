@@ -18,7 +18,8 @@ void main(List<String> args) {
     'ep101', 'ep104', 'adv_forestTreehouse', 'ep201', 'ep205', //
   ]) {
     final ep = '$game/$e';
-    final m = jsonDecode(File('$ep/manifest.json').readAsStringSync()) as Map;
+    final m =
+        jsonDecode(overlayGameFile(ep, 'manifest.json')!.readAsString()) as Map;
     final want = (m['symbols'] as Map).cast<String, String>();
     final names = <String>{};
     for (final a in (m['assets'] as List).cast<Map>()) {
@@ -31,20 +32,18 @@ void main(List<String> args) {
       names.add('${u['ref']}');
     }
     final quoted = RegExp(r'"([^"\n]{1,120})"');
-    for (final f in sliceListing(ep, 'scripts/view').whereType<File>()) {
+    for (final f in sliceFiles(ep, 'scripts/view')) {
       for (final q in quoted.allMatches(
-        f.readAsStringSync().replaceAll(r'\"', '"'),
+        f.readAsString().replaceAll(r'\"', '"'),
       )) {
         names.add(q[1]!);
       }
     }
     // The compiled scripts' string constants (a view can lose some).
     final printable = RegExp(r'[\x20-\x7e]{3,120}');
-    for (final f in sliceListing(ep, 'scripts').whereType<File>()) {
-      if (!f.path.endsWith('.luac')) continue;
-      for (final q in printable.allMatches(
-        latin1.decode(f.readAsBytesSync()),
-      )) {
+    for (final f in sliceFiles(ep, 'scripts')) {
+      if (!f.baseName.endsWith('.luac')) continue;
+      for (final q in printable.allMatches(latin1.decode(f.bytes()))) {
         names.add(q[0]!);
       }
     }
@@ -52,8 +51,8 @@ void main(List<String> args) {
     // Script literals inside the records' strings (a dialog's script text).
     final inner = RegExp(r'\\"([^"\\\n]{1,120})\\"');
     for (final d in ['json', 'flows']) {
-      for (final f in sliceListing(ep, d, recursive: true).whereType<File>()) {
-        final t = f.readAsStringSync();
+      for (final f in sliceFiles(ep, d, recursive: true)) {
+        final t = f.readAsString();
         for (final q in named.allMatches(t)) {
           names.add(q[1]!);
         }

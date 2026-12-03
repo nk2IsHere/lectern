@@ -14,23 +14,22 @@ final _slice =
     convertedSlice('adv_forestTreehouse', season: 's1');
 
 void main() {
-  final skip = File('$_slice/manifest.json').existsSync()
-      ? false
-      : 'no slice at $_slice';
+  final skip = SliceOverlays.playable(_slice) ? false : 'no slice at $_slice';
 
   test(
     'the slice carries the mount\'s input maps, ui_reticle, the pause menu and Lua-named clips',
     () {
-      final imaps = sliceListing(
+      final imaps = sliceFiles(
         _slice,
         'json/imap',
-      ).where((f) => f.path.endsWith('.imap.json')).toList();
+      ).where((f) => f.baseName.endsWith('.imap.json')).toList();
       expect(imaps, hasLength(28));
       final dialog =
           jsonDecode(
-                File(
-                  sliceFile(_slice, 'json/imap/Dialog.imap.json'),
-                ).readAsStringSync(),
+                sliceGameFile(
+                  _slice,
+                  'json/imap/Dialog.imap.json',
+                )!.readAsString(),
               )
               as Map;
       final events = ((dialog['root'] as Map)['mMappedEvents'] as List)
@@ -44,26 +43,25 @@ void main() {
       // Added scenes are records and manifest scenes (only the game scene has
       // an .fscene).
       final manifest =
-          jsonDecode(File('$_slice/manifest.json').readAsStringSync()) as Map;
+          jsonDecode(overlayGameFile(_slice, 'manifest.json')!.readAsString())
+              as Map;
       final scenes = [
         for (final s in manifest['scenes'] as List) (s as Map)['name'],
       ];
       for (final s in ['ui_reticle', 'ui_menuPause', 'ui_bgMusic_menuPause']) {
         expect(
-          File(sliceFile(_slice, 'json/scene/$s.scene.json')).existsSync(),
-          isTrue,
+          sliceGameFile(_slice, 'json/scene/$s.scene.json'),
+          isNotNull,
           reason: s,
         );
         expect(scenes, contains('$s.scene'));
       }
       final clip =
           jsonDecode(
-                File(
-                  sliceFile(
-                    _slice,
-                    'animations/_props/ui_action_arrowCurved.json',
-                  ),
-                ).readAsStringSync(),
+                sliceGameFile(
+                  _slice,
+                  'animations/_props/ui_action_arrowCurved.json',
+                )!.readAsString(),
               )
               as Map;
       expect(clip['length'], greaterThan(0));

@@ -34,7 +34,7 @@ void main() {
         write('game/$e/animations/clip.json', 'new sidecar');
       }
       String reads(String e, String p) =>
-          File(sliceFile('$game/$e', p)).readAsStringSync();
+          sliceGameFile('$game/$e', p)!.readAsString();
       final before = {
         for (final e in ['ep1', 'ep2', 'ep3'])
           for (final p in ['animations/clip.glb', 'animations/clip.json'])

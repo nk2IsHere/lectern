@@ -12,7 +12,7 @@ void main(List<String> args) {
   var bad = 0;
   for (final ep in args) {
     final want =
-        (jsonDecode(File('$ep/manifest.json').readAsStringSync())
+        (jsonDecode(overlayGameFile(ep, 'manifest.json')!.readAsString())
                 as Map)['agents']
             as List;
     final got = cookAgents(ep);
@@ -55,8 +55,8 @@ void main(List<String> args) {
     // Every cooked output names a file of the folder as it is spelled.
     final onDisk = <String>{};
     for (final d in const ['meshes', 'rigs']) {
-      for (final f in sliceListing(ep, d).whereType<File>()) {
-        onDisk.add('$d/${f.uri.pathSegments.last}');
+      for (final f in sliceFiles(ep, d)) {
+        onDisk.add('$d/${f.baseName}');
       }
     }
     for (final g in got) {
