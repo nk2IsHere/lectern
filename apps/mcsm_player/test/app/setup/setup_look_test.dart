@@ -104,12 +104,19 @@ void main() {
     expect(setupLookSeason('${tmp.path}/ui'), 2);
   });
 
-  test("the tool is found beside a release's executable, then the "
-      "checkout's", () {
+  test("the tool is the release's, then the checkout's", () {
     final t = tmp.resolveSymbolicLinksSync();
     final name = Platform.isWindows ? 'mcsm.exe' : 'mcsm';
-    File('$t/Lectern.app/Contents/Helpers/$name').createSync(recursive: true);
-    File('$t/bundle/tools/$name').createSync(recursive: true);
+    File('$t/Lectern.app/Contents/Resources/bundle.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"version": "0.1.0"}');
+    File(
+      '$t/Lectern.app/Contents/Helpers/bin/$name',
+    ).createSync(recursive: true);
+    File('$t/bundle/data/bundle.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{}');
+    File('$t/bundle/tools/bin/$name').createSync(recursive: true);
     File(
       '$t/repo/apps/mcsm_player/build/mcsm-tool/bundle/bin/$name',
     ).createSync(recursive: true);
@@ -117,9 +124,9 @@ void main() {
         mcsmToolPath(environment: const {}, executable: exe, repo: '$t/repo');
     expect(
       find('$t/Lectern.app/Contents/MacOS/Lectern'),
-      '$t/Lectern.app/Contents/Helpers/$name',
+      '$t/Lectern.app/Contents/Helpers/bin/$name',
     );
-    expect(find('$t/bundle/Lectern.exe'), '$t/bundle/tools/$name');
+    expect(find('$t/bundle/Lectern.exe'), '$t/bundle/tools/bin/$name');
     expect(
       find('$t/elsewhere/lectern'),
       '$t/repo/apps/mcsm_player/build/mcsm-tool/bundle/bin/$name',
