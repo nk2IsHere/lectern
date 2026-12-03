@@ -108,6 +108,7 @@ class UiText extends StatelessWidget {
     this.align = UiAlign.center,
     this.width,
     this.maxLines = 0,
+    this.ellipsis = false,
   });
 
   final String text;
@@ -115,6 +116,10 @@ class UiText extends StatelessWidget {
   final UiAlign align;
   final double? width;
   final int maxLines;
+
+  /// Cuts a plain text without markup that is wider than [width] at its
+  /// end and ends it in "…", on one line.
+  final bool ellipsis;
 
   @override
   Widget build(BuildContext context) {
@@ -136,8 +141,9 @@ class UiText extends StatelessWidget {
         ),
       );
     }
+    final w = width;
     return _GlyphText(
-      text: text,
+      text: ellipsis && w != null ? fitText(text, font, style, w) : text,
       font: font,
       assets: kit.assets,
       style: style,
@@ -148,6 +154,42 @@ class UiText extends StatelessWidget {
       dpr: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
     );
   }
+}
+
+TextLayoutStyle _layoutStyle(UiTextStyle s) => TextLayoutStyle(
+  color: Vector4(s.color.r, s.color.g, s.color.b, s.color.a),
+  shadowColor: Vector4(
+    s.shadowColor.r,
+    s.shadowColor.g,
+    s.shadowColor.b,
+    s.shadowColor.a,
+  ),
+  shadowHeight: s.shadowHeight,
+  glyphScale: s.glyphScale,
+  leading: s.leading,
+);
+
+// alloc-cold: a text cut once when its widget builds.
+/// Returns [text] when it fits [width] on one line in [style] of [font],
+/// else its longest start that fits with "…" at its end.
+String fitText(String text, UiFont font, UiTextStyle style, double width) {
+  final st = _layoutStyle(style);
+  double wide(String t) {
+    final l = layoutText(t, font.font, st, minecraft2: true);
+    return l.boxMaxX - l.boxMinX;
+  }
+
+  if (wide(text) <= width) return text;
+  var (lo, hi) = (0, text.length);
+  while (lo < hi) {
+    final mid = (lo + hi + 1) >> 1;
+    if (wide('${text.substring(0, mid).trimRight()}…') <= width) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return '${text.substring(0, lo).trimRight()}…';
 }
 
 /// [text] without the game's `^…^` tags and `<…>` images.

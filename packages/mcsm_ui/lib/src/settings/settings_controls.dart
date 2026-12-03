@@ -430,6 +430,7 @@ class UiDropdownBox extends StatelessWidget {
                   align: UiAlign.left,
                   width: width - UiDropdownList.textLeft - 62,
                   maxLines: 1,
+                  ellipsis: true,
                 ),
               ),
             ),

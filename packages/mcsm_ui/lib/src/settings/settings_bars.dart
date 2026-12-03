@@ -601,6 +601,7 @@ class _UiDropdownListState extends State<UiDropdownList>
                                     align: UiAlign.left,
                                     width: w - 50,
                                     maxLines: 1,
+                                    ellipsis: true,
                                   ),
                                 ),
                               ),
