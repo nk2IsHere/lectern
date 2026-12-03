@@ -89,13 +89,14 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "mcsm" "\0"
-            VALUE "FileDescription", "mcsm_player" "\0"
+            VALUE "Comments", "Plays Minecraft: Story Mode from your own installs, on a new engine." "\0"
+            VALUE "CompanyName", "Lectern" "\0"
+            VALUE "FileDescription", "Lectern" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "mcsm_player" "\0"
-            VALUE "LegalCopyright", "mcsm" "\0"
-            VALUE "OriginalFilename", "mcsm_player.exe" "\0"
-            VALUE "ProductName", "mcsm_player" "\0"
+            VALUE "InternalName", "Lectern" "\0"
+            VALUE "LegalCopyright", "Lectern is a fan project, not affiliated with or endorsed by Mojang Studios, Microsoft or the makers of the original game." "\0"
+            VALUE "OriginalFilename", "Lectern.exe" "\0"
+            VALUE "ProductName", "Lectern" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

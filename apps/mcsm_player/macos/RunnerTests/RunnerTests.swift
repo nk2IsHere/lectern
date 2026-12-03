@@ -2,7 +2,7 @@ import Cocoa
 import FlutterMacOS
 import XCTest
 
-@testable import mcsm_player
+@testable import Lectern
 
 class RunnerTests: XCTestCase {
 

@@ -42,5 +42,5 @@ Future<String> buildPlayer(String repo, {String mode = 'release'}) async {
   }
   final products = mode[0].toUpperCase() + mode.substring(1);
   return '$repo/apps/mcsm_player/build/macos/Build/Products/$products/'
-      'mcsm_player.app/Contents/MacOS/mcsm_player';
+      'Lectern.app/Contents/MacOS/Lectern';
 }

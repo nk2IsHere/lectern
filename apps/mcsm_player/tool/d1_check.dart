@@ -52,7 +52,7 @@ Future<int> _make(String outArg, String? player, String? source) async {
   final app =
       player ??
       '$repo/apps/mcsm_player/build/macos/Build/Products/Release/'
-          'mcsm_player.app/Contents/MacOS/mcsm_player';
+          'Lectern.app/Contents/MacOS/Lectern';
   final src = source ?? repo!;
   final out = Directory(outArg)..createSync(recursive: true);
   final log = File('${out.path}/capture.log').openWrite();

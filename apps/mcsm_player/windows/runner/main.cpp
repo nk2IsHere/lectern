@@ -129,7 +129,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   FlutterWindow window(project);
   window.SetBackground(background);
-  if (!window.Create(L"mcsm", origin, size)) {
+  if (!window.Create(L"Lectern", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
