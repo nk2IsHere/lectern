@@ -97,6 +97,10 @@ session 0). `game update --check` of the bundled tool called a copy of the live 
 script's folder and AppDir checked on the Mac with stand-ins for prismarine and appimagetool. A build from a gated
 commit of `main`, the Linux bundles and a computer without Rust are open.
 
+**R3b. The README for players.** Once the first bundles are released, the README's Getting started splits in two:
+For players (download the bundle of your OS, open it, the setup does the rest) and For developers (today's steps:
+prismarine, the build, `game update`) (the owner, 2026-12-03). Check: check_links; the README rendered as GitHub shows it.
+
 **R4. A fresh computer per OS.** From the bundle alone: the setup finds the installs, makes the whole game and the
 D1 reference matches (Vulkan against Metal within its tolerance). Check: the D1 compare and the season's digests
 against the Mac's game folder.

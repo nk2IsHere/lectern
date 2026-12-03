@@ -74,6 +74,15 @@ The documentation for developers is in [docs/](docs/).
 <br>
 Built with stochastic parrots and human.
 
-[![Built on prismarine](https://img.shields.io/badge/built%20on-prismarine-2bb5a3)](https://github.com/nk2IsHere/prismarine.git)
+<p>
+  <a href="https://github.com/nk2IsHere/prismarine.git"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/built_with_prismarine.png">
+    <img alt="Built with prismarine" src="docs/images/built_with_prismarine_light_bg.png" height="40">
+  </picture></a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/built_with_flutter_white.svg">
+    <img alt="Built with Flutter" src="docs/images/built_with_flutter.svg" height="40">
+  </picture>
+</p>
 
 Lectern is a fan project. It is not affiliated with or endorsed by Mojang Studios, Microsoft or Telltale Games.
