@@ -56,14 +56,14 @@ Mac, the workstation's container and the Windows build VM. prismarine's gate. A 
   for a stored entry `storedRange` (the archive's path, the data's offset and length).
 - `SliceOverlays` mounts a folder that holds `<name>.zip` as a packed layer: the archive opened, its loose files
   listed once. A lookup in a packed layer finds a loose file first, then the archive's entry, without case.
-- `sliceGameFile(slice, rel)` gives the `GameFile` or null. `sliceListing` and `slicePaths` give entries of both
+- `sliceGameFile(slice, rel)` gives the `GameFile` or null. `sliceEntries` and `slicePaths` give entries of both
   forms, each with its `GameFile`; a packed layer lists from the archive's names and its loose files.
-- `sliceFile` and `sliceFolders` keep working on folder layers. On a path in a packed layer they fail with the path
-  and the fix (use `sliceGameFile`).
+- `sliceDiskPath` gives the path that a file or a folder has in its overlay's folder, or would have there for an
+  archive's entry. `diskGameFile` reads such a path and `diskFiles` lists one, in either form.
 
 Checks: tests in `packages/mcsm_paths` over a small overlay stack (a season, an episode with its asset list, a mod on
 top) in both forms: every file's bytes, ranges, times and the listings equal; a loose file over an archive's entry;
-a name in another case; `sliceFile` failing on a packed layer. The mcsm gate on the folder form.
+a name in another case; a path and a listing by path in either form. The mcsm gate on the folder form.
 
 ## A3, the callers
 
@@ -109,6 +109,12 @@ on packed fixtures.
    their paths before the engine, the samples or the sim's prefetch read them.
 6. Done: the player, the UI mod, D1's check and the record cooks (agents, symbols, branches, schedule; the
    treehouse's come out byte-identical), the scene and program cooks with A5 and the game folder tools with A6.
+7. Done: the tests, the audio tools and the research scripts. No test depends on the folder form: each reads through
+   `GameFile`, finds an overlay's manifest with `SliceOverlays.playable` or `overlayGameFile` and passes a path to
+   native code or ffmpeg only as `sliceDiskPath` with the overlay's stored sounds mapped (`mapSliceAudio`,
+   `mapBankAudio`) or as ffmpeg's subfile range of the archive. `sliceFile`, `sliceListing` and `sliceFolders` are
+   removed. The extra banks that the UI mod takes from `s2` are mapped too, which D1's audio needed on the packed
+   folder.
 
 A path that bypasses the lookup is found by running on a packed copy whose overlay folders hold only `metadata.yml`
 and the archive: such a read fails. The check of each commit is the package's tests and the D1 seed fingerprint
