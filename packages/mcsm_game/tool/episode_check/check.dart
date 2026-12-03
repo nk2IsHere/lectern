@@ -78,7 +78,7 @@ class EpisodeCheck {
     check = <String>[];
     await _reslice();
     report['slice'] = slice;
-    if (!File('$slice/manifest.json').existsSync()) {
+    if (!SliceOverlays.playable(slice)) {
       broken.add('no slice at $slice');
       writeReport(out, report, broken, check);
       exit(1);

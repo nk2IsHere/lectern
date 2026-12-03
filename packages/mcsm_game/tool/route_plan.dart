@@ -11,6 +11,8 @@ library;
 
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
+
 import 'src/frame_route_plan.dart';
 import 'src/look_route_plan.dart';
 
@@ -23,10 +25,10 @@ Future<void> main(List<String> args) async {
     stdout.writeln('usage: route_plan.dart --slice=<dir> … (see tool/src/)');
     return;
   }
-  final manifest = File('$slice/manifest.json');
+  final manifest = overlayGameFile(slice, 'manifest.json');
   final s2 =
-      manifest.existsSync() &&
-      RegExp(r'"season"\s*:\s*"s2"').hasMatch(manifest.readAsStringSync());
+      manifest != null &&
+      RegExp(r'"season"\s*:\s*"s2"').hasMatch(manifest.readAsString());
   if (s2) {
     frameRoutePlan(args);
   } else {
