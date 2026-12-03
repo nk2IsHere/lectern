@@ -11,4 +11,4 @@ PRODUCT_NAME = Lectern
 PRODUCT_BUNDLE_IDENTIFIER = tools.kot.nik.lectern
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Plays Minecraft: Story Mode from your own installs, on a new engine.
+PRODUCT_COPYRIGHT = Plays Minecraft: Story Mode from your own copies of the games, with a new engine.

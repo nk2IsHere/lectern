@@ -57,13 +57,17 @@ warrior's head of decisions.md, a work of ours.
 The name is Lectern (the owner, 2026-12-03). The window title is "Lectern". The description names the original game
 once, as the fact a player needs to know what Lectern plays. It is the same in every place that shows one:
 
-> Lectern plays the two seasons of Minecraft: Story Mode from your own copies of the games, on a new engine for
-> macOS, Windows and Linux. It contains no game data: its setup converts the files of your installs on your computer.
-> Lectern is a fan project, not affiliated with or endorsed by Mojang Studios, Microsoft or the makers of the original
-> game.
+> Lectern plays both seasons of Minecraft: Story Mode from your own copies of the games, with a new engine for
+> macOS, Windows and Linux. It comes without any game files. Its setup converts the files of your installed games on
+> your computer. Lectern is a fan project. It is not made or approved by Mojang Studios, Microsoft or the makers of
+> the original game.
 
-The short form, for a release page or a window's tooltip: "Plays Minecraft: Story Mode from your own installs, on a
-new engine."
+The short form, for a release page, a window's tooltip, the Windows resources and the macOS app's information: "Plays
+Minecraft: Story Mode from your own copies of the games, with a new engine." The About page's first row is Lectern
+with the player's version, in place of the game's Build Version line, and the long form in its panel. Every text of
+the setup and the About page follows the [writing rules](../../memory/writing.md) for a player: plain sentences,
+everyday words, no terms of the tools (slice, cook, records, archives, format numbers); the owner approved them in
+`$MCSM_DATA/evidence/setup/wording.md` and its sheet `mockups/wording_v2.png`.
 
 The bundle id is `tools.kot.nik.lectern` (the owner, 2026-12-03): the macOS bundle identifier and the Linux
 application id. The change from `dev.mcsm.mcsmPlayer` moves the macOS preferences and the Linux application id: the
@@ -105,14 +109,16 @@ The setup has four tabs. A tab that needs the one before it is marked and opens 
    folder picker) and, where several installs are found, a list to pick from. A season without an install shows
    "Not found" and stays optional: one season is enough to play.
 2. **Game folder.** The place of the game folder (default: the data folder), with the free space of its disk and the
-   space needed, during the making and after. Rows: the folder, its form (Packed; Files only with Enable Developer
-   Options), the seasons to make (both by default), female Jesse (on by default, with the space and time it adds) and
-   the number of slicer jobs (by default from the computer's cores and free memory).
-3. **Making.** One row per episode with its state: waiting, slicing, cooking the records, cooking the programs,
-   packing, done or failed. The focused row's panel shows its step, the step's own progress and the last line of its
-   log. A bar at the top shows the whole making, the time spent and the estimated time left. Buttons: Pause (ends the
-   tool after the step in work), Stop and Show Log. The menu's main page opens with Continue and Episodes once a
-   season is whole, while the other season goes on being made.
+   space needed, during the conversion and after. Rows: the folder, its form (Packed; Files only with Enable Developer
+   Options), the seasons to convert (both by default), female Jesse (on by default, with the space and time it adds)
+   and Parallel Tasks, the number of slicer jobs (by default from the computer's cores and free memory).
+3. **Conversion.** One row per episode with its state and its steps: read from your game files, story and scenes
+   converted, graphics prepared, saved to the game folder, checked (the slice, the records' cook, the programs' cook,
+   the packing and the check). The focused row's panel says the step in words with its own progress, such as
+   "Preparing the graphics: 2,968 of 4,829 done."; Show Log has the tool's lines. Rows at the top show the progress
+   of the whole conversion, the time spent and the estimated time left. Buttons: Pause (ends the tool after the step
+   in work), Stop and Show Log. The menu's main page opens with Continue and Episodes once a season's first episode is
+   ready, while the rest goes on being converted.
 4. **Ready.** The checks of the made folder (below) and one row per season with its episodes and its size, then Play.
 
 ### Finding the installs
@@ -135,12 +141,12 @@ Each candidate is checked in this order and the first check that fails gives the
 
 | Check | Message on failure |
 |---|---|
-| The folder holds the exe of a season | "This folder holds no Minecraft: Story Mode game. Choose the folder with GameApp.exe (Season One) or Minecraft2.exe (Season Two)." |
-| The exe is the Windows build (a PE file) | "This is the Mac version of the game. The setup needs the files of the Windows version: install it through Steam's or GOG's Windows download." |
-| `Archives/` holds the archives the season's boot names | "The game's archives are incomplete: <n> of <m> are missing, such as <name>. Let your store verify the game's files." |
-| The exe's SHA-256 is one of the builds the slicer is traced on | "This build of the game is unknown. The setup checked it and found what it needs" (a warning, below) |
-| The slicer's exe probes find the registration table, the symbol table and the Enlighten bases | "This build of the game differs from the ones the port supports: <probe> was not found. The port cannot use it." |
-| Each archive opens and its index decrypts (`mcsm verify`, the indexes only) | "<archive> is damaged. Let your store verify the game's files." |
+| The folder holds the exe of a season | "This folder does not contain Minecraft: Story Mode. Choose the folder that holds GameApp.exe (Season One) or Minecraft2.exe (Season Two)." |
+| The exe is the Windows build (a PE file) | "This is the Mac version of the game. Lectern needs the Windows version. Install it with the Windows download of Steam or GOG, then choose its folder." |
+| `Archives/` holds the archives the season's boot names | "<n> of the game's <m> files are missing, such as <name>. Use your store's option to verify or repair the game files, then search again." |
+| The exe's SHA-256 is one of the builds the slicer is traced on | "Lectern does not know this version of the game, but it found everything it needs in it." (a warning, below) |
+| The slicer's exe probes find the registration table, the symbol table and the Enlighten bases | "Lectern cannot use this version of the game. Install the game from Steam or GOG, then search again." The probe that found nothing goes to the log. |
+| Each archive opens and its index decrypts (`mcsm verify`, the indexes only) | "The game file <archive> is damaged. Use your store's option to verify or repair the game files, then search again." |
 
 The builds the slicer is traced on are a table in `GameProfile`: a season, a store, the exe's SHA-256 and the
 traced version, from the installs we have. A build outside the table that passes the probes is used with the
@@ -152,7 +158,7 @@ corpus route.
 Before the making starts, the Game folder tab compares the free space of the folder's disk with the peak need: the
 packed result of each season chosen, the staging of the largest episode in work, the shard cache and 2 GB to spare.
 The numbers come from a table of measured sizes per season and form, updated by the release script from the last
-made folder. The making checks the space again before each episode.
+made folder. The conversion checks the space again before each episode.
 
 The first numbers, from the measured folders, are below. A female overlay is about 1.5 to 2.4 GB of files an episode
 (Ep101's 1.5 GB with its programs), packed at the game's ratio (64.2 GB of files to 24.9 GB of archives) to about
@@ -168,9 +174,9 @@ The first numbers, from the measured folders, are below. A female overlay is abo
 A female overlay is a whole slice and cook of its episode. Its shader shards are mostly the male episode's, which the
 shard cache gives without a compile. The shards were most of the 8.5 hours of the whole game on the workstation.
 The female overlays then add between a third and the whole of the male episodes' time, to be measured in plan step
-R4. The Game folder tab shows the estimate for the computer from the release's table of step times. Below the need, it pauses with "The disk of
-<folder> has <n> GB free. The next episode needs <m> GB. Free some space, then Continue." Staging goes on the game
-folder's disk. A rename then puts a made episode in place.
+R4. The Game folder tab shows the estimate for the computer from the release's table of step times. Below the need,
+the conversion pauses with "The disk of <folder> has <n> GB free, and the next episode needs <m> GB. Free some space,
+then choose Continue." Staging goes on the game folder's disk. A rename then puts a made episode in place.
 
 ### Microsoft Defender
 
@@ -189,7 +195,7 @@ The hint gives the gain once it is measured on a made season with and without th
 
 The making is a list of episode steps, each one put in place whole or not at all, as `mcsm game update` does today.
 The setup writes its choices and the list to `setup.json` in the data folder. A start that finds `setup.json`
-unfinished opens the Making tab with Resume. The episode that was in work starts again from its slice. A staged
+unfinished opens the Conversion tab with Resume. The episode that was in work starts again from its slice. A staged
 slice whose cook finished is kept and taken without slicing it again: the stage writes `made.ok` beside it after its
 last cook.
 
@@ -205,11 +211,11 @@ which reads every file, is a row with its own button: it takes minutes.
 Each failure gets its own message, given where the code knows the cause, with the step and the fix ([writing
 rules](../../memory/writing.md) "Error messages and log lines"). Examples:
 
-- "Slicing Episode 3 stopped: the disk is full. Free <n> GB on <disk>, then Continue."
-- "Slicing Episode 3 stopped: the tool ran out of memory. Close other programs or lower Slicer Jobs to 2, then
+- "Episode 3 stopped. The disk is full. Free <n> GB on <disk>, then choose Continue."
+- "Episode 3 stopped. The computer ran out of memory. Close other programs or set Parallel Tasks to 2, then choose
   Continue."
-- "Cooking the programs of Episode 201 failed: impellerc could not start (<reason>). Reinstall the player."
-- "The S2 install moved. Choose its folder again on the Games tab."
+- "Season Two, Episode 1 could not be converted. A part of Lectern did not start (<reason>). Install Lectern again."
+- "Season Two is no longer where it was installed. Choose its folder again on the Games tab."
 
 A failure the code does not know shows the tool's last lines and Show Log, which opens the log in the system's
 viewer. Logs go to `logs/setup-<date>.log` of the data folder.
@@ -289,7 +295,7 @@ Each release has an asset `release.json`, signed:
 ```
 
 `migrations` and `remakeBelow` come from the registry of that release's code (`mcsm game migrations --json`) and the
-player shows them before the download: "Updating changes your game folder: 13 episodes' records cooked again". The
+player shows them before the download: "After the update, Lectern updates the converted game of 13 episodes.". The
 release script signs the file with the owner's Ed25519 key, kept in the private repository. The player holds the
 public key and refuses a file whose signature fails.
 
@@ -317,7 +323,7 @@ is available") and a row on the Game tab with Download.
    starts it. On Windows a running exe cannot be replaced, which the wait covers; on Linux the AppImage is one file
    replaced by a rename.
 3. The new player finds the game folder below its format and opens the Game tab's Update Game Folder, which runs
-   `mcsm game update` with its migrations and shows their progress as the Making tab does. Play waits for it.
+   `mcsm game update` with its migrations and shows their progress as the Conversion tab does. Play waits for it.
 
 Files that our own code downloads carry no quarantine attribute on macOS, which the plan checks: an updated app then
 opens without the first-start refusal.
@@ -409,7 +415,7 @@ Each kind runs the current tools. The steps then fold into one:
 season:
 
 1. It writes `migrating: <gameFormat>` into the overlay's `metadata.yml`. The player refuses an overlay with that
-   key ("The update of ep201 did not finish. Open Settings, Game, Update Game Folder.").
+   key ("The update of Season Two, Episode 1 did not finish. Open Settings, Game, and choose Update Game Folder.").
 2. It runs the plan. A held remake (`hold:`) is skipped as remakes are today.
 3. It writes `format: <gameFormat>`, removes `migrating:` and adds a provenance step: "migrated from format 3 to 7:
    recook (agents, schedule) (mcsm game update at <commit>)". The step has no `at:`: the commit rule of a checkout

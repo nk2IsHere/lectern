@@ -52,7 +52,7 @@ kit loads from each of the three and a shot of the Games tab in each look, looke
 1048, shots looked at full size beside the mockups.
 
 **S4. The making from the player.** The player starts the `mcsm` tool as a child process with the setup's choices,
-reads its `progress:` lines into the Making tab, writes `setup.json`, pauses and stops the tool, checks the space
+reads its `progress:` lines into the Conversion tab, writes `setup.json`, pauses and stops the tool, checks the space
 before each episode and gives each known failure its message. Check: tests with a fake tool that prints progress,
 fails in each known way and crashes; an unattended run that makes the treehouse from the Mac's installs into a
 scratch data folder.

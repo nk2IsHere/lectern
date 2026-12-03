@@ -283,11 +283,11 @@ const _aboutNotes = {
 
 /// The player's description, the same in each place that shows one.
 const lecternDescription =
-    'Lectern plays the two seasons of Minecraft: Story Mode from your own '
-    'copies of the games, on a new engine for macOS, Windows and Linux. It '
-    'contains no game data: its setup converts the files of your installs on '
-    'your computer. Lectern is a fan project, not affiliated with or '
-    'endorsed by Mojang Studios, Microsoft or the makers of the original '
+    'Lectern plays both seasons of Minecraft: Story Mode from your own copies '
+    'of the games, with a new engine for macOS, Windows and Linux. It comes '
+    'without any game files. Its setup converts the files of your installed '
+    'games on your computer. Lectern is a fan project. It is not made or '
+    'approved by Mojang Studios, Microsoft or the makers of the original '
     'game.';
 
 /// The About page: Lectern with its version in place of the first line of

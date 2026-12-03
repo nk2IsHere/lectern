@@ -22,13 +22,16 @@ enum InstallCheck {
 enum CheckState { passed, warning, failed, notRun }
 
 final class CheckResult {
-  const CheckResult(this.check, this.state, [this.message]);
+  const CheckResult(this.check, this.state, [this.message, this.detail]);
 
   final InstallCheck check;
   final CheckState state;
 
   /// The plain words for a failure or a warning.
   final String? message;
+
+  /// What the check found missing, for the log.
+  final String? detail;
 }
 
 /// An install's checks with what they found.
@@ -101,7 +104,12 @@ Future<InstallReport> checkInstall(
     );
   }
 
-  bool pass(InstallCheck c, String? failure, {bool warn = false}) {
+  bool pass(
+    InstallCheck c,
+    String? failure, {
+    bool warn = false,
+    String? detail,
+  }) {
     results.add(
       CheckResult(
         c,
@@ -109,6 +117,7 @@ Future<InstallReport> checkInstall(
             ? CheckState.passed
             : (warn ? CheckState.warning : CheckState.failed),
         failure,
+        detail,
       ),
     );
     return failure == null || warn;
@@ -132,9 +141,9 @@ Future<InstallReport> checkInstall(
     InstallCheck.archivesComplete,
     missing.isEmpty
         ? null
-        : "The game's archives are incomplete: ${missing.length} of "
-              '${boot.count} are missing, such as ${missing.first}. Let your '
-              "store verify the game's files.",
+        : "${missing.length} of the game's ${boot.count} files are missing, "
+              "such as ${missing.first}. Use your store's option to verify or "
+              'repair the game files, then search again.',
   )) {
     return done(folder: folder, archives: boot.count);
   }
@@ -145,16 +154,17 @@ Future<InstallReport> checkInstall(
     InstallCheck.knownBuild,
     build != null
         ? null
-        : 'This build of the game is unknown. The setup checked it and found '
-              'what it needs.',
+        : 'Lectern does not know this version of the game, but it found '
+              'everything it needs in it.',
     warn: true,
   );
   if (!pass(
     InstallCheck.probes,
     probe == null
         ? null
-        : 'This build of the game differs from the ones the port supports: '
-              '$probe was not found. The port cannot use it.',
+        : 'Lectern cannot use this version of the game. Install the game '
+              'from Steam or GOG, then search again.',
+    detail: probe == null ? null : '$probe was not found in the exe',
   )) {
     return done(folder: folder, archives: boot.count, build: build);
   }
@@ -163,19 +173,20 @@ Future<InstallReport> checkInstall(
     InstallCheck.archivesOpen,
     damaged == null
         ? null
-        : "$damaged is damaged. Let your store verify the game's files.",
+        : 'The game file $damaged is damaged. Use your store\'s option to '
+              'verify or repair the game files, then search again.',
   );
   return done(folder: folder, archives: boot.count, build: build);
 }
 
 const _noGame =
-    'This folder holds no Minecraft: Story Mode game. Choose the folder with '
-    'GameApp.exe (Season One) or Minecraft2.exe (Season Two).';
+    'This folder does not contain Minecraft: Story Mode. Choose the folder '
+    'that holds GameApp.exe (Season One) or Minecraft2.exe (Season Two).';
 
 const _macVersion =
-    'This is the Mac version of the game. The setup needs the files of the '
-    'Windows version: install it through the Windows download of Steam or '
-    'GOG, then choose its folder.';
+    'This is the Mac version of the game. Lectern needs the Windows version. '
+    'Install it with the Windows download of Steam or GOG, then choose its '
+    'folder.';
 
 Uint8List? _read(String path) {
   try {

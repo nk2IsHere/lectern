@@ -36,8 +36,8 @@ void main() {
     ]);
     expect(
       r.message,
-      'This build of the game is unknown. The setup checked it and found what '
-      'it needs.',
+      'Lectern does not know this version of the game, but it found '
+      'everything it needs in it.',
     );
   });
 
@@ -50,8 +50,8 @@ void main() {
     expect(states(r).skip(1), everyElement(CheckState.notRun));
     expect(
       r.message,
-      'This folder holds no Minecraft: Story Mode game. Choose the folder with '
-      'GameApp.exe (Season One) or Minecraft2.exe (Season Two).',
+      'This folder does not contain Minecraft: Story Mode. Choose the folder '
+      'that holds GameApp.exe (Season One) or Minecraft2.exe (Season Two).',
     );
   });
 
@@ -67,22 +67,19 @@ void main() {
     },
   );
 
-  test(
-    'the Mac version is a game folder that fails the Windows build',
-    () async {
-      final r = await checkInstall(fakeMacInstall('${tmp.path}/mac'));
-      expect(r.season, GameProfile.s2);
-      expect(r[InstallCheck.gameFolder].state, CheckState.passed);
-      expect(r[InstallCheck.windowsBuild].state, CheckState.failed);
-      expect(r[InstallCheck.archivesComplete].state, CheckState.notRun);
-      expect(
-        r.message,
-        'This is the Mac version of the game. The setup needs the files of the '
-        'Windows version: install it through the Windows download of Steam or '
-        'GOG, then choose its folder.',
-      );
-    },
-  );
+  test('the Mac version is a game folder that fails the Windows build', () async {
+    final r = await checkInstall(fakeMacInstall('${tmp.path}/mac'));
+    expect(r.season, GameProfile.s2);
+    expect(r[InstallCheck.gameFolder].state, CheckState.passed);
+    expect(r[InstallCheck.windowsBuild].state, CheckState.failed);
+    expect(r[InstallCheck.archivesComplete].state, CheckState.notRun);
+    expect(
+      r.message,
+      'This is the Mac version of the game. Lectern needs the Windows version. '
+      'Install it with the Windows download of Steam or GOG, then choose its '
+      'folder.',
+    );
+  });
 
   test('an exe that is not a PE file fails the Windows build', () async {
     final dir = fakeInstall('${tmp.path}/s2', season: GameProfile.s2);
@@ -98,8 +95,9 @@ void main() {
     expect(r[InstallCheck.archivesComplete].state, CheckState.failed);
     expect(
       r.message,
-      "The game's archives are incomplete: 1 of 10 are missing, such as "
-      "MCSM_pc_Menu_data.ttarch2. Let your store verify the game's files.",
+      "1 of the game's 10 files are missing, such as MCSM_pc_Menu_data.ttarch2. "
+      "Use your store's option to verify or repair the game files, then search "
+      'again.',
     );
   });
 
@@ -110,8 +108,9 @@ void main() {
     // The UI descriptor's archive is no longer named.
     expect(
       r.message,
-      "The game's archives are incomplete: 1 of 9 are missing, such as "
-      "_resdesc_50_UI.lua. Let your store verify the game's files.",
+      "1 of the game's 9 files are missing, such as _resdesc_50_UI.lua. Use "
+      "your store's option to verify or repair the game files, then search "
+      'again.',
     );
   });
 
@@ -123,8 +122,12 @@ void main() {
     expect(r[InstallCheck.archivesOpen].state, CheckState.notRun);
     expect(
       r.message,
-      'This build of the game differs from the ones the port supports: the '
-      'registration table was not found. The port cannot use it.',
+      'Lectern cannot use this version of the game. Install the game from '
+      'Steam or GOG, then search again.',
+    );
+    expect(
+      r[InstallCheck.probes].detail,
+      'the registration table was not found in the exe',
     );
   });
 
@@ -141,8 +144,8 @@ void main() {
     expect(r[InstallCheck.archivesOpen].state, CheckState.failed);
     expect(
       r.message,
-      'MC2_pc_Project_data.ttarch2 is damaged. Let your store verify the '
-      "game's files.",
+      "The game file MC2_pc_Project_data.ttarch2 is damaged. Use your store's "
+      'option to verify or repair the game files, then search again.',
     );
   });
 
