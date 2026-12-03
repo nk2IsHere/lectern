@@ -64,8 +64,8 @@ class LuaProto {
   /// function in its constant table's order, then of each function inside it
   /// in the chunk's order, depth first. A constant that the code uses only as
   /// the key of a field or of a global whose name has the form of an
-  /// identifier is left out: the source has it as a bare name, such as
-  /// `title` in `menu.title` or `{title = 1}`.
+  /// identifier is left out. The source has such a constant as a bare name,
+  /// such as `title` in `menu.title` or `{title = 1}`.
   Iterable<String> get literals sync* {
     final quoted = <int>{};
     final named = <int>{};
@@ -79,14 +79,14 @@ class LuaProto {
         // LOADK.
         case 1:
           quoted.add(i >>> 14);
-        // GETTABUP, GETTABLE, SELF: R(B)[RK(C)].
+        // GETTABUP, GETTABLE and SELF read R(B)[RK(C)].
         case 6 || 7 || 12:
           use(c, named);
-        // SETTABUP, SETTABLE: R(A)[RK(B)] = RK(C).
+        // SETTABUP and SETTABLE set R(A)[RK(B)] to RK(C).
         case 8 || 10:
           use(b, named);
           use(c, quoted);
-        // ADD to POW, EQ, LT, LE: RK(B) and RK(C) as values.
+        // ADD to POW, EQ, LT and LE take RK(B) and RK(C) as values.
         case >= 13 && <= 18 || >= 24 && <= 26:
           use(b, quoted);
           use(c, quoted);
