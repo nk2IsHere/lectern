@@ -220,7 +220,6 @@ MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
           final p? => problemNote(p, e.name, label),
           null => '',
         },
-        noteLook: problemLook,
         legend: [
           if (e.isEpisode)
             UiLegendEntry(
@@ -251,15 +250,11 @@ MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
       focus: m.focusOf[id] ?? _defaultCard(m),
       legend: legend,
       onBack: m.back,
-      onSelected: (c) => m.focusOf[id] = c,
+      onSelected: (c) => m.selectCard(id, c),
     ),
     settings: null,
   );
 }
-
-/// The look of a card's problem lines. The mockups for the owner render
-/// each look.
-UiNoteLook problemLook = UiNoteLook.glyph;
 
 /// Returns the lines in place of the action of a card whose overlay this
 /// player does not play. The first says what is wrong with the episode

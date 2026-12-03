@@ -150,6 +150,21 @@ void main() {
     // A card without an action shows its picture in grey.
     expect(cards['ep201']!.unavailable, isFalse);
     expect(cards['ep203']!.unavailable, isTrue);
+    // The hints leave out Select while such a card is selected. The main
+    // page's hints fade out first.
+    await tester.pump(const Duration(seconds: 1));
+    List<String> hints() => [
+      for (final h in tester.widget<UiHintLine>(find.byType(UiHintLine)).hints)
+        h.label,
+    ];
+    expect(hints(), contains('Select'));
+    state.selectCard('episodes', 'ep203');
+    await tester.pump();
+    expect(hints(), isNot(contains('Select')));
+    expect(hints(), containsAll(['Episodes', 'More Options', 'Back']));
+    state.selectCard('episodes', 'ep201');
+    await tester.pump();
+    expect(hints(), contains('Select'));
     expect(cards['ep205']!.action, isNotNull);
     for (final (name, first, fix) in [
       ('ep202', 'was made by an older version', 'Update Game Folder'),

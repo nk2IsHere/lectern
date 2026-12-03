@@ -160,6 +160,15 @@ class GameMenuState extends State<GameMenu> {
   /// The focused button of each page left, to come back to it.
   final focusOf = <String, String>{};
 
+  /// Notifies the hint line that the selected card of a carousel changed.
+  final _cardChanged = ValueNotifier<int>(0);
+
+  /// Selects [card] on the carousel page [page].
+  void selectCard(String page, String card) {
+    focusOf[page] = card;
+    _cardChanged.value++;
+  }
+
   /// Each season's texts, saves and prefs, once read.
   final seasons = <int, MenuSeasonData>{};
 
@@ -403,6 +412,7 @@ class GameMenuState extends State<GameMenu> {
     FocusManager.instance.removeListener(_keepFocus);
     _write?.cancel();
     _flush();
+    _cardChanged.dispose();
     super.dispose();
   }
 
@@ -493,6 +503,16 @@ class GameMenuState extends State<GameMenu> {
 
   /// The hint of a pad's top button on an episode select whose cards have
   /// More Options.
+  /// The selected card of [c] has an action. A page without cards has its
+  /// Select.
+  bool _cardStarts(UiCarouselPage? c) {
+    if (c == null) return true;
+    final id = focusOf[c.id] ?? c.focus;
+    final card =
+        c.cards.where((e) => e.id == id).firstOrNull ?? c.cards.firstOrNull;
+    return !(card?.unavailable ?? false);
+  }
+
   String? _moreHint(UiCarouselPage? c) =>
       c != null && c.cards.any((e) => e.legend.any((l) => l.onPressed != null))
       ? stripMarkup(text('legend_moreOptions', 'More Options')).trim()
@@ -639,11 +659,15 @@ class GameMenuState extends State<GameMenu> {
                           children: [
                             screen,
                             if (shown == 'main') ..._mainLogos(),
-                            UiHintLine(
-                              uiListHints(
-                                main: shown == 'main',
-                                cards: page.carousel != null,
-                                more: _moreHint(page.carousel),
+                            ValueListenableBuilder(
+                              valueListenable: _cardChanged,
+                              builder: (_, _, _) => UiHintLine(
+                                uiListHints(
+                                  main: shown == 'main',
+                                  cards: page.carousel != null,
+                                  select: _cardStarts(page.carousel),
+                                  more: _moreHint(page.carousel),
+                                ),
                               ),
                             ),
                           ],

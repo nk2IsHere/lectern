@@ -36,7 +36,6 @@ class UiCarouselCard {
     this.body = '',
     this.action,
     this.note = '',
-    this.noteLook = UiNoteLook.glyph,
     this.legend = const [],
   });
 
@@ -46,7 +45,6 @@ class UiCarouselCard {
   /// such as why its episode does not start and the way to fix it. Such a
   /// card shows its picture in grey.
   final String note;
-  final UiNoteLook noteLook;
 
   /// The card has [note] in place of an action.
   bool get unavailable => action == null && note.isNotEmpty;
@@ -431,8 +429,6 @@ class UiCarouselState extends State<UiCarousel> {
                     UiCarouselNote(
                       card.note,
                       key: ValueKey('${page.id}/${card.id}/note'),
-                      look: card.noteLook,
-                      button: _mainButton,
                       width: UiCarouselLayout.titleWidth,
                     ),
                   ],

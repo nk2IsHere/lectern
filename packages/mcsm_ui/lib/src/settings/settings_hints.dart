@@ -92,16 +92,18 @@ List<UiHint> uiSettingsHints(UiSetting? row, {required bool tabs}) {
   ];
 }
 
-/// The hints of a list page or the episode select. A press selects, the
-/// left and right keys move along the [cards], a pad's top button opens
-/// the selected card's [more] options and every page but the [main] one
-/// has the way back.
+/// The hints of a list page or the episode select. A press selects unless
+/// the selected card has no action ([select] false), the left and right
+/// keys move along the [cards], a pad's top button opens the selected
+/// card's [more] options and every page but the [main] one has the way
+/// back.
 List<UiHint> uiListHints({
   bool main = false,
   bool cards = false,
+  bool select = true,
   String? more,
 }) => [
-  UiHint('Select', keys: [_enter], pad: const [_a]),
+  if (select) UiHint('Select', keys: [_enter], pad: const [_a]),
   if (cards) UiHint('Episodes', keys: _sides, pad: _padSides),
   if (more != null) UiHint(more, keys: const [], pad: const [_y]),
   if (!main) UiHint('Back', keys: [_escape], pad: const [_b]),
