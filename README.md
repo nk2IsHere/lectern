@@ -53,16 +53,9 @@ The variables `MCSM_S1` and `MCSM_S2` give the same folders.
 
 To keep the converted data somewhere else, copy `.env.example` to `.env` and set `MCSM_DATA` there.
 
-A newer mcsm may change how the game is converted. `prismarine run` brings the game folder up to date before it starts
-the player. The tool that it uses also runs on its own, from the build of the player:
-
-```sh
-apps/mcsm_player/build/mcsm-tool/bundle/bin/mcsm game update --check
-apps/mcsm_player/build/mcsm-tool/bundle/bin/mcsm game update
-```
-
-The first command lists what is out of date and the second brings it up to date. The update also makes the female
-Jesse of every episode, about 1.5 to 2.4 GB each. `--no-female` leaves them out.
+A newer version may change how the game is converted. `prismarine run` brings the game folder up to date before it
+starts the player, migrating what it can in place and converting again only what it must. The game folder holds the
+female Jesse of every episode too, about 1.5 to 2.4 GB each.
 
 The documentation for developers is in [docs/](docs/).
 
