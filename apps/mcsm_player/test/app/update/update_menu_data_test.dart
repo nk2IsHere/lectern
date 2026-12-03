@@ -14,6 +14,7 @@ import 'package:mcsm_player/src/app/launch/args.dart' show InputDevice;
 import 'package:mcsm_player/src/app/menu/game_catalog.dart';
 import 'package:mcsm_player/src/app/menu/game_menu.dart';
 import 'package:mcsm_player/src/app/menu/menu_kit.dart';
+import 'package:mcsm_player/src/app/menu/menu_look.dart';
 import 'package:mcsm_player/src/app/menu/menu_pages.dart';
 import 'package:mcsm_player/src/app/menu/menu_service.dart';
 import 'package:mcsm_player/src/app/platform/bindings.dart';
@@ -45,15 +46,12 @@ void main() {
           ),
       },
     ))!;
-    final kit = (await tester.runAsync(
-      () async => UiKit(
-        await UiAssets.load(
-          seasonTwoDir(),
-          textures: [...UiSkin.textures, ...menuArt],
-          fallbacks: [seasonOneDir()],
-        ),
-      ),
-    ))!;
+    final kits = {
+      for (final look in MenuLook.values)
+        look: (await tester.runAsync(
+          () async => (await loadMenuKit(sound: false, look: look)).kit,
+        ))!,
+    };
     final release = ReleaseInfo.parse(
       jsonEncode({
         'version': '0.2.0',
@@ -91,7 +89,11 @@ void main() {
         u.trouble = UpdateTrouble.damaged;
       },
     };
-    for (final (w, h) in const [(1920.0, 1080.0), (1280.0, 720.0)]) {
+    for (final (look, w, h) in [
+      for (final look in MenuLook.values)
+        for (final (w, h) in const [(1920.0, 1080.0), (1280.0, 720.0)])
+          (look, w, h),
+    ]) {
       tester.view.physicalSize = Size(w, h);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -108,9 +110,9 @@ void main() {
           home: RepaintBoundary(
             key: key,
             child: UiTheme(
-              kit: kit,
+              kit: kits[look]!,
               child: GameMenu(
-                key: ValueKey(w),
+                key: ValueKey('${look.id} $w'),
                 catalog: catalog,
                 stores: const {},
                 seasons: seasons,
@@ -122,6 +124,7 @@ void main() {
                   onRenderPref: (_, _) {},
                   bindings: InputBindings.defaults(),
                   onBindings: (_) {},
+                  menuLook: look,
                 ),
                 onStart: (_) {},
                 onExit: () {},
@@ -132,7 +135,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
       final state = tester.state<GameMenuState>(find.byType(GameMenu));
-      final size = '${w.toInt()}x${h.toInt()}';
+      final size = '${look.id}_${w.toInt()}x${h.toInt()}';
       state.open('settings');
       state.setSettingsTab(5);
       await tester.pump(const Duration(milliseconds: 400));

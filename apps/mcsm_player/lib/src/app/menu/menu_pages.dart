@@ -249,7 +249,7 @@ MenuPage _main(GameMenuState m) {
               checkOn: updateCheckOn(m.widget.options.renderPrefs),
             )
             case final line?)
-          UiMenuText('newVersion', line, style: _newVersionStyle),
+          UiMenuText('newVersion', line, style: UiStyles.rowLabel),
       ],
       onBack: m.quit,
     ),
@@ -260,14 +260,6 @@ MenuPage _main(GameMenuState m) {
     settings: null,
   );
 }
-
-/// The main page's line of a new version, in the panel's body text.
-const _newVersionStyle = UiTextStyle(
-  font: 'MenuBodyMedium',
-  glyphScale: 0.85,
-  shadowHeight: 2,
-  shadowColor: Color(0xCC000000),
-);
 
 /// Opens [page] from [from], keeping [button] focused there for the way
 /// back.
