@@ -280,9 +280,7 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
 }
 
 /// What the About page's rows of `about_text` are, by line.
-const _aboutNotes = {
-  1: "The version of the Telltale Tool that Season Two's exe reports.",
-};
+const _aboutNotes = {1: 'The Telltale Tool version that Season Two reports.'};
 
 /// The player's description, the same in each place that shows one.
 const lecternDescription =

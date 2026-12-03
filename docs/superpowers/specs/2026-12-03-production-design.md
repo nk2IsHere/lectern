@@ -440,7 +440,7 @@ Each kind runs the current tools. The steps then fold into one:
 season:
 
 1. It writes `migrating: <gameFormat>` into the overlay's `metadata.yml`. The player refuses an overlay with that
-   key ("The update of Season Two, Episode 1 did not finish. Open Settings, Game, and choose Update Game Folder.").
+   key ("The update of Season Two, Episode 1 did not finish. Open Settings, Game and choose Update Game Folder.").
 2. It runs the plan. A held remake (`hold:`) is skipped as remakes are today.
 3. It writes `format: <gameFormat>`, removes `migrating:` and adds a provenance step: "migrated from format 3 to 7:
    recook (agents, schedule) (mcsm game update at <commit>)". The step has no `at:`: the commit rule of a checkout

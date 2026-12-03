@@ -280,10 +280,10 @@ String problemNote(OverlayProblem p, String name, String label) {
   return switch (p.fit) {
     OverlayFit.older =>
       '$what was converted by an older version of Lectern.\n'
-          'Open Settings, Game, and choose Update Game Folder.',
+          'Open Settings, Game and choose Update Game Folder.',
     OverlayFit.migrating =>
       'The update of $what did not finish.\n'
-          'Open Settings, Game, and choose Update Game Folder.',
+          'Open Settings, Game and choose Update Game Folder.',
     OverlayFit.newer || OverlayFit.readable =>
       '$what was converted by a newer version of Lectern.\n'
           'Update Lectern to play it.',

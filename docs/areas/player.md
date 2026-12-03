@@ -188,7 +188,7 @@ in order, then the scenes sliced on their own (S1's treehouse, S2's treasure roo
 overlay that it depends on, whose `format` is below the player's, whose migration is unfinished (`migrating`) or whose
 `compatible` is above the player's format (`overlayFit` of `mcsm_paths`). The episode select shows such a card in grey
 with the fault and its fix in place of its action, such as "The update of Episode 1 did not finish." and "Open Settings,
-Game, and choose Update Game Folder." (`UiCarouselNote`) and its More Options locks its starts. The texts are the seasons' own: a
+Game and choose Update Game Folder." (`UiCarouselNote`) and its More Options locks its starts. The texts are the seasons' own: a
 session that is thrown away runs the season's `Menu_Text` over its `ui_menu.dlog` on a worker isolate, about 1.5 s a
 season (`menu_service.dart`) and reads each playthrough's finished episodes ("End Episode" in its event log).
 
