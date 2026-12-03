@@ -264,8 +264,8 @@ class _PanelTextState extends State<_PanelText> {
 }
 
 /// A row's second action as a stone button, which a click presses, with
-/// the key or the pad's button that presses it beside it. It takes no
-/// focus. The row keeps it.
+/// the key or the pad's button that presses it beside it, or under it
+/// where the panel is narrow. It takes no focus. The row keeps it.
 class _ActionButton extends StatelessWidget {
   const _ActionButton(this.action, {required this.hint});
 
@@ -273,8 +273,10 @@ class _ActionButton extends StatelessWidget {
   final Widget hint;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext context) => Wrap(
+    spacing: 16 * UiScale.of(context),
+    runSpacing: 8 * UiScale.of(context),
+    crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       UiControl(
         hoverFocus: false,
@@ -286,7 +288,6 @@ class _ActionButton extends StatelessWidget {
           width: null,
         ),
       ),
-      SizedBox(width: 16 * UiScale.of(context)),
       hint,
     ],
   );
