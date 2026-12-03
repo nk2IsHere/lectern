@@ -149,6 +149,7 @@ class _PlayerHostState extends State<PlayerHost> {
   }
 
   void _checkCover() {
+    if (_covered && _firstRun == true) return _uncover('the setup');
     if (!_covered || _kit == null) return;
     final a = widget.args;
     // The calibration's page replaces the menu's pages, so the backdrop is
@@ -170,7 +171,11 @@ class _PlayerHostState extends State<PlayerHost> {
     _coverTimer?.cancel();
     _coverTimer = null;
     FrameLog.shared?.note('menu shown ${_coverClock.elapsedMilliseconds}');
-    final art = by == 'the backdrop' ? 'its live backdrop' : 'the key art';
+    final art = switch (by) {
+      'the backdrop' => 'its live backdrop',
+      'the setup' => 'the setup',
+      _ => 'the key art',
+    };
     _log(
       'main menu: shown with $art '
       '${_coverClock.elapsedMilliseconds} ms after its loading screen '
@@ -343,6 +348,11 @@ class _PlayerHostState extends State<PlayerHost> {
     setState(() {
       _menu = true;
       _catalog = readCatalog();
+      // A game folder without an episode, or a conversion that did not
+      // finish, opens the setup in place of the main menu.
+      _firstRun ??=
+          !_catalog.values.any((l) => l.any((e) => e.isEpisode)) ||
+          SetupController.shared.journal.unfinished;
       _cover();
     });
     _padTimer ??= Timer.periodic(
@@ -701,6 +711,10 @@ class _PlayerHostState extends State<PlayerHost> {
 
   bool _afterSetup = false;
 
+  /// The main menu opened on a game folder without an episode, which
+  /// shows the setup until its Play. Null until the menu first shows.
+  bool? _firstRun;
+
   /// The menu's look as the game folder and the player's choice give it.
   MenuLook get _look =>
       menuLookOf(_catalog, MenuLook.fromId(_settings.menuLook));
@@ -761,8 +775,9 @@ class _PlayerHostState extends State<PlayerHost> {
   });
 
   Widget _menuScreen() {
-    // A first start without a converted season opens the setup.
-    if (!_catalog.values.any((l) => l.any((e) => e.isEpisode))) {
+    // A first start without a converted season opens the setup, which
+    // stays until its Play, also once an episode can be played.
+    if (_firstRun ?? false) {
       return RepaintBoundary(
         key: _menuKey,
         child: FirstRunSetup(
@@ -770,6 +785,7 @@ class _PlayerHostState extends State<PlayerHost> {
           onPlay: () {
             _kit = null;
             _afterSetup = true;
+            _firstRun = false;
             _showMenu();
           },
           muted: widget.args.audioMuted,

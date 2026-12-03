@@ -234,6 +234,12 @@ final class SetupJournal {
     }
   }
 
+  /// A conversion is recorded and did not finish.
+  bool get unfinished => switch (read()) {
+    null => false,
+    final j => j['finished'] != true,
+  };
+
   /// Writes [s]'s choices and the state of each episode.
   void write(SetupState s, {bool finished = false}) {
     file.parent.createSync(recursive: true);
