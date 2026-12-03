@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:mcsm_tool/src/game/game_pack.dart';
 import 'package:mcsm_tool/src/game/game_read_check.dart';
 import 'package:test/test.dart';
 
