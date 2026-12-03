@@ -103,6 +103,7 @@ Comment=Plays Minecraft: Story Mode from your own copies of the games, with a ne
 Exec=$binary
 Icon=$app_id
 Categories=Game;
+X-AppImage-Version=$version
 EOF
 cp "$app_src/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_512.png" "$appdir/$app_id.png"
 ln -s "$app_id.png" "$appdir/.DirIcon"
