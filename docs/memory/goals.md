@@ -35,8 +35,8 @@ Done goals leave this page: their results live in the area docs and their choice
 
 ### Female Jesse in every episode
 
-- A female overlay (`ep<n>_female`) sliced for every episode, so every Jesse the menu offers plays (proven on Ep101 and Ep201; about 1.5–2.4 GB an episode).
-- Status: the path is built and proven (Ep101 played on the Mac, Ep201 on the workstation, from overlays in an agent's folder); the live game folder holds no female overlay yet.
+- A female overlay (`ep<n>_female`) sliced for every episode, so every Jesse the menu offers plays; the setup makes them by default (`mcsm game update`, `--no-female` leaves them out).
+- Status: all thirteen made on the Mac and checked (`mcsm game check` and a new game each), 0.34–0.51 GB packed in S1 and 0.86–1.47 GB in S2 (8.9 GB in all), in a staging folder (`data/work/female-data`) whose `take.sh` puts them into the live folder ([pipeline](../areas/pipeline.md) "The game folder").
 
 ### Docs and README that show the game
 
