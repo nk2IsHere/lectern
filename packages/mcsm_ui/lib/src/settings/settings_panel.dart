@@ -2,6 +2,7 @@
 // description and second actions.
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 
 import '../game/ui_active_input.dart';
@@ -10,10 +11,9 @@ import '../theme/ui_scroll.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 import 'settings_bars.dart';
-import 'settings_binding.dart' show uiPadLabel;
-import 'settings_controls.dart' show UiStoneButton;
+import 'settings_controls.dart' show UiKeyCap, UiStoneButton;
 import 'settings_data.dart';
-import 'settings_hints.dart' show uiRowActionButtons;
+import 'settings_hints.dart' show UiHintGlyph, uiRowActionButtons;
 import 'settings_screen.dart' show UiSettingsLayout;
 
 /// The panel beside the list for the focused [setting]: its label, its
@@ -73,11 +73,22 @@ class UiSettingPanel extends StatelessWidget {
       s is UiSettingBinding ||
       (s is UiSettingButton && s.actions.isNotEmpty);
 
-  /// The input of the row's second action [i] on the device in use.
-  static String _actionHint(BuildContext context, int i) {
-    final input = UiActiveInput.of(context);
-    if (!input.pad) return const ['Del', 'Shift+Del'][i];
-    return uiPadLabel(uiRowActionButtons[i].code, input.style);
+  /// The input of the row's second action [i] on the device in use, as
+  /// the legend draws it: key caps, or the pad's button.
+  static Widget _actionHint(BuildContext context, int i) {
+    if (UiActiveInput.of(context).pad) {
+      return UiHintGlyph(uiRowActionButtons[i]);
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (i == 1) ...[
+          const UiKeyCap('Shift', height: UiHintGlyph.height),
+          SizedBox(width: 6 * UiScale.of(context)),
+        ],
+        UiHintGlyph(UiInput.key(LogicalKeyboardKey.delete.keyId)),
+      ],
+    );
   }
 
   @override
@@ -259,7 +270,7 @@ class _ActionButton extends StatelessWidget {
   const _ActionButton(this.action, {required this.hint});
 
   final UiRowAction action;
-  final String hint;
+  final Widget hint;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -276,17 +287,7 @@ class _ActionButton extends StatelessWidget {
         ),
       ),
       SizedBox(width: 16 * UiScale.of(context)),
-      // The key's text gives way where the panel is narrow.
-      Flexible(
-        child: UiText(
-          hint,
-          style: UiSettingPanel._description.copyWith(
-            color: const Color(0xFFAAAAAA),
-          ),
-          align: UiAlign.left,
-          maxLines: 1,
-        ),
-      ),
+      hint,
     ],
   );
 }

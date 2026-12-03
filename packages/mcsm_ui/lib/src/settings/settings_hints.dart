@@ -23,6 +23,9 @@ class UiHintGlyph extends StatelessWidget {
 
   final UiInput input;
 
+  /// The glyph's height in reference pixels.
+  static const height = _glyph;
+
   @override
   Widget build(BuildContext context) {
     final shown = UiActiveInput.bound.value.shown(input);
