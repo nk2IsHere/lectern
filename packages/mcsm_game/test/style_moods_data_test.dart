@@ -26,7 +26,7 @@ const _browLeft = 'bac69b30b7c577b6';
 /// mouth open and brows up, not the NormalA face [FOOTAGE ep101 opening
 /// credits, "Art direction by"].
 void main() {
-  final skip = File('$episodePath/manifest.json').existsSync()
+  final skip = SliceOverlays.playable(episodePath)
       ? false
       : 'no episode slice at $episodePath';
 

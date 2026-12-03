@@ -5,7 +5,6 @@ library;
 // answers what the player reads exactly as the live game does — every
 // property set, the agent states, the placement, the scenes, cameras, live
 // agents and texts — along the treehouse opening and an episode start.
-import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -104,7 +103,7 @@ void main() {
         ..controls.focused = true;
       _mirror(g, frames: 900, dt: 1 / 60, shareLog: false);
     },
-    skip: File('$_episode/manifest.json').existsSync() ? false : 'no ep101',
+    skip: SliceOverlays.playable(_episode) ? false : 'no ep101',
     timeout: const Timeout(Duration(minutes: 5)),
   );
 }

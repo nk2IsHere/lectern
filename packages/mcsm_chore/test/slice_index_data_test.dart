@@ -1,15 +1,14 @@
 @Tags(['slicedata'])
 library;
 
-import 'dart:io';
-
 import 'package:mcsm_chore/mcsm_chore.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 
 import 'support/slice.dart';
 
 void main() {
-  final skip = File('$slicePath/manifest.json').existsSync()
+  final skip = SliceOverlays.playable(slicePath)
       ? false
       : 'no slice at $slicePath';
 

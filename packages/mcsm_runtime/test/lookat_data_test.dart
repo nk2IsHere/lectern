@@ -1,10 +1,9 @@
 @Tags(['slicedata'])
 library;
 
-import 'dart:io';
-
 import 'package:mcsm_runtime/d1.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
 
@@ -12,7 +11,7 @@ import 'support/slice.dart';
 
 /// The D1 look-ats on the footage path (choice 1 picked at 19 s).
 void main() {
-  final skip = File('$slicePath/manifest.json').existsSync()
+  final skip = SliceOverlays.playable(slicePath)
       ? false
       : 'no slice at $slicePath';
   final head = symbolOf('head'), eyeL = symbolOf('eye_L');

@@ -68,7 +68,7 @@ void main() {
       ], isEmpty);
     },
     timeout: const Timeout(Duration(minutes: 10)),
-    skip: File('$episodePath/manifest.json').existsSync()
+    skip: SliceOverlays.playable(episodePath)
         ? false
         : 'no episode slice at $episodePath',
   );

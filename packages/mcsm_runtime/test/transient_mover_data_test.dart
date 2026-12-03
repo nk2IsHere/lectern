@@ -18,7 +18,7 @@ final episodePath =
 /// 4), emptied when the chore ends. After the
 /// shot the terrain is back at its scene placement (actors stand on it).
 void main() {
-  final skip = File('$episodePath/manifest.json').existsSync()
+  final skip = SliceOverlays.playable(episodePath)
       ? false
       : 'no Ep101 slice at $episodePath';
 

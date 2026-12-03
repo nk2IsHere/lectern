@@ -5,13 +5,14 @@ import 'dart:io';
 
 import 'package:mcsm_runtime/d1.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart' show Quaternion, Vector3;
 
 import 'support/slice.dart';
 
 void main() {
-  final skip = File('$slicePath/manifest.json').existsSync()
+  final skip = SliceOverlays.playable(slicePath)
       ? false
       : 'no slice at $slicePath';
 

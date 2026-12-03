@@ -17,9 +17,8 @@ void main() {
       Platform.environment['MCSM_S2_EP201_SLICE'] ??
       convertedSlice('ep201', season: 's2');
   final skip =
-      File(
-        '$slice/scenes/adv_orderHallTreasureRoomNight201.fscene',
-      ).existsSync()
+      sliceGameFile(slice, 'scenes/adv_orderHallTreasureRoomNight201.fscene') !=
+          null
       ? false
       : 'no Ep201 slice with the night treasure room at $slice';
 

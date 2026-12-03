@@ -53,5 +53,5 @@ void main() {
       ),
       isEmpty,
     );
-  }, skip: File('$_slice/manifest.json').existsSync() ? false : 'no slice');
+  }, skip: SliceOverlays.playable(_slice) ? false : 'no slice');
 }

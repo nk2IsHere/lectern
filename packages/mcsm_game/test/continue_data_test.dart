@@ -70,7 +70,7 @@ void main() {
       ).bootContinue('Minecraft101', save: 'nope.bundle'),
       isFalse,
     );
-  }, skip: File('$_slice/manifest.json').existsSync() ? false : 'no slice');
+  }, skip: SliceOverlays.playable(_slice) ? false : 'no slice');
 
   test('continue with an empty store starts a new game', () {
     final dir = Directory.systemTemp.createTempSync('mcsm_store');
@@ -85,7 +85,7 @@ void main() {
       s.tick(1 / 30);
     }
     expect(s.resources.saveGames.keys, contains('_saveslot1_autosave.bundle'));
-  }, skip: File('$_slice/manifest.json').existsSync() ? false : 'no slice');
+  }, skip: SliceOverlays.playable(_slice) ? false : 'no slice');
 
   test('a save into a store on disk sends its preview file to the player, '
       'a read-only store none', () {
@@ -109,5 +109,5 @@ void main() {
       UserStore.previewPath(dir.path, '_saveslot1_autosave.bundle'),
     ]);
     expect(previews(UserStore(dir.path, writable: false)), isEmpty);
-  }, skip: File('$_slice/manifest.json').existsSync() ? false : 'no slice');
+  }, skip: SliceOverlays.playable(_slice) ? false : 'no slice');
 }

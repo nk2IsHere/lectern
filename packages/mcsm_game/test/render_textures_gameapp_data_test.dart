@@ -65,9 +65,7 @@ void main() {
         isNotEmpty,
       );
     },
-    skip: File('${slice('ep102')}/manifest.json').existsSync()
-        ? false
-        : 'no Ep102 slice',
+    skip: SliceOverlays.playable(slice('ep102')) ? false : 'no Ep102 slice',
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
@@ -93,9 +91,7 @@ void main() {
       expect(labels(p, view), isNotEmpty);
       expect(p['targets'], containsPair(view, containsPair('width', 2048)));
     },
-    skip: File('${slice('ep103')}/manifest.json').existsSync()
-        ? false
-        : 'no Ep103 slice',
+    skip: SliceOverlays.playable(slice('ep103')) ? false : 'no Ep103 slice',
     timeout: const Timeout(Duration(minutes: 5)),
   );
 }

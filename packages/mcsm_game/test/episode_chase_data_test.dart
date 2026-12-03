@@ -21,7 +21,7 @@ void main() {
     '${Directory.current.path}/../../apps/mcsm_player/tool/routes/'
     'ep101_chase.json',
   ).readAsStringSync();
-  final skip = File('$episodePath/manifest.json').existsSync()
+  final skip = SliceOverlays.playable(episodePath)
       ? false
       : 'no episode slice at $episodePath';
 

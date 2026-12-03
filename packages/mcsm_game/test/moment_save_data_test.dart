@@ -50,5 +50,5 @@ void main() {
       b.lua.sm.doString('return tostring(Game_GetLoaded())').first,
       'true',
     );
-  }, skip: File('$_slice/manifest.json').existsSync() ? false : 'no slice');
+  }, skip: SliceOverlays.playable(_slice) ? false : 'no slice');
 }

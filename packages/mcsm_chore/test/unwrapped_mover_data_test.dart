@@ -37,7 +37,7 @@ List<double> _view(Quaternion q, Vector3 c, Vector3 v) {
 }
 
 void main() {
-  final skip = File('$ep101/manifest.json').existsSync()
+  final skip = SliceOverlays.playable(ep101)
       ? false
       : 'no Ep101 slice at $ep101';
 

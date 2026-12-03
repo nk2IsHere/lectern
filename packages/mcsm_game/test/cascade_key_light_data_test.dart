@@ -60,55 +60,49 @@ void main() {
   final room =
       Platform.environment['MCSM_S2_SLICE'] ??
       convertedSlice('adv_orderHallTreasureRoom201', season: 's2');
-  test(
-    'the cascades\' blurs read their own row in any atlas layer',
-    () {
-      final (g, source) = _session(room, 'OrderHallTreasureRoom201', null);
-      final builder = EffectPasses(ShaderIndex.load(room)!);
-      FramePlan? frames(bool keyOn) {
-        g.lua.sm.doString(
-          'AgentSetProperty("light_ENV_D_KEY", "EnvLight - Enabled", $keyOn)',
-        );
-        FramePlan? plan;
-        for (var i = 0; i < 3; i++) {
-          g.tick();
-          source.scene = _shown(g);
-          plan = builder.build(source);
-        }
-        return plan;
-      }
-
-      for (var i = 0; i < 120; i++) {
-        g.tick();
-      }
-      frames(false);
-      final plan = frames(true)!;
-      // Members count 4-byte scalars.
-      final sIndex = builder.index.members[11]!['sIndex']!.offset * 4;
-      final layers = <int, int>{};
-      for (final d in plan.passes.whereType<DispatchPlan>()) {
-        final m = RegExp(r'^cascadeBlur C(\d) \dV$').firstMatch(d.name);
-        if (m == null) continue;
-        final cascade = int.parse(m[1]!);
-        final simple = d.resources.blocks['BufferSimple']!;
-        expect(
-          ByteData.sublistView(simple).getUint32(sIndex, Endian.little),
-          cascade,
-          reason: '${d.name} reads its own row',
-        );
-        layers[cascade] = (d.resources.storage['u0']! as ImageRef).layer;
-      }
-      expect(layers.keys, containsAll([0, 1, 2, 3]));
-      expect(
-        [for (final e in layers.entries) e.key != e.value].contains(true),
-        isTrue,
-        reason: 'a cascade in another layer than its index: $layers',
+  test('the cascades\' blurs read their own row in any atlas layer', () {
+    final (g, source) = _session(room, 'OrderHallTreasureRoom201', null);
+    final builder = EffectPasses(ShaderIndex.load(room)!);
+    FramePlan? frames(bool keyOn) {
+      g.lua.sm.doString(
+        'AgentSetProperty("light_ENV_D_KEY", "EnvLight - Enabled", $keyOn)',
       );
-    },
-    skip: File('$room/manifest.json').existsSync()
-        ? false
-        : 'no S2 slice at $room',
-  );
+      FramePlan? plan;
+      for (var i = 0; i < 3; i++) {
+        g.tick();
+        source.scene = _shown(g);
+        plan = builder.build(source);
+      }
+      return plan;
+    }
+
+    for (var i = 0; i < 120; i++) {
+      g.tick();
+    }
+    frames(false);
+    final plan = frames(true)!;
+    // Members count 4-byte scalars.
+    final sIndex = builder.index.members[11]!['sIndex']!.offset * 4;
+    final layers = <int, int>{};
+    for (final d in plan.passes.whereType<DispatchPlan>()) {
+      final m = RegExp(r'^cascadeBlur C(\d) \dV$').firstMatch(d.name);
+      if (m == null) continue;
+      final cascade = int.parse(m[1]!);
+      final simple = d.resources.blocks['BufferSimple']!;
+      expect(
+        ByteData.sublistView(simple).getUint32(sIndex, Endian.little),
+        cascade,
+        reason: '${d.name} reads its own row',
+      );
+      layers[cascade] = (d.resources.storage['u0']! as ImageRef).layer;
+    }
+    expect(layers.keys, containsAll([0, 1, 2, 3]));
+    expect(
+      [for (final e in layers.entries) e.key != e.value].contains(true),
+      isTrue,
+      reason: 'a cascade in another layer than its index: $layers',
+    );
+  }, skip: SliceOverlays.playable(room) ? false : 'no S2 slice at $room');
 }
 
 /// A session of [slice] from its debug start [script], and its frames'

@@ -165,7 +165,7 @@ void main() {
       expect(skyFill, closeTo(0.70, 1e-6));
     },
     timeout: const Timeout(Duration(minutes: 20)),
-    skip: File('$episodePath/manifest.json').existsSync()
+    skip: SliceOverlays.playable(episodePath)
         ? false
         : 'no episode slice at $episodePath',
   );
@@ -202,7 +202,7 @@ void main() {
       expect(log.where((l) => l.contains('not implemented')), isEmpty);
     },
     timeout: const Timeout(Duration(minutes: 10)),
-    skip: File('$episodePath/manifest.json').existsSync()
+    skip: SliceOverlays.playable(episodePath)
         ? false
         : 'no episode slice at $episodePath',
   );
