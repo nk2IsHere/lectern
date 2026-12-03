@@ -864,8 +864,6 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 - `game_menu_data_test` fails on a computer whose S2 store holds no playthrough of Ep202, as on Windows. Ep107's and
   Ep108's cards are black in that test.
-- A player that runs outside the repository finds no UI mod: the game folder's pointer is relative to the repository. A
-  packaged player needs the mod shipped with it.
 - The UI layer is inside the game area's listener: a screen that takes the pointer must keep its clicks from the game.
 - Releases (`$MCSM_DATA/evidence/bundles/`): the macOS `.dmg` and the Windows zip were built from the branch and
   started from copies outside the checkout with no SDK on `PATH`, unattended. Not checked: the Linux tarball and
