@@ -266,9 +266,11 @@ which takes the steps after it and numbers its pictures from 100.
 ### The conversion
 
 Convert the Game starts the `mcsm` tool as a child process (`setup_conversion.dart`): `mcsm game update
---out=<place>/converted/game` with each chosen season's install (`--s1`, `--s2`), `--season` for one season and
-`--no-female` without female Jesse. Its environment sets `MCSM_DATA` to the player's data folder and
-`MCSM_SHADER_JOBS` to the Parallel Tasks. Every line of the tool goes to `logs/setup-<date>.log` of the data folder,
+--out=<place>/converted/game --stop-with-stdin` with each chosen season's install (`--s1`, `--s2`), `--season` for
+one season and `--no-female` without female Jesse. Its environment sets `MCSM_DATA` to the player's data folder and
+`MCSM_SHADER_JOBS` to the Parallel Tasks. With `--stop-with-stdin` the tool ends once its standard input closes,
+which happens when the player quits or crashes; a watch on an isolate of its own ends it within a second, also in the
+slicer's long synchronous steps. Every line of the tool goes to `logs/setup-<date>.log` of the data folder,
 which Show Log opens in the system's viewer.
 
 The tool's `progress:` lines move each episode's row through its five steps (`setup_progress.dart`). `slicing` reads
@@ -283,7 +285,8 @@ episode's staging and its share of the season's size. A disk with less stops the
 tool that ends on a failure gets the words of its case (a full disk, the memory, a part that did not start, a moved
 install), else the episode's stop with the tool's last lines. `setup.json` in the data folder records the choices,
 each episode's state and the time spent. A start that finds it unfinished opens the Conversion tab with Continue.
-`MCSM_SETUP_ONLY=<episode>,…` converts those episodes of their season without their female Jesse, for a check.
+`MCSM_SETUP_ONLY=<episode>,…` converts those episodes of their season without their female Jesse, for a check. It
+takes episodes only, such as `ep101,ep102`, and refuses another overlay such as `adv_forestTreehouse`.
 
 ### The checks of the made folder
 

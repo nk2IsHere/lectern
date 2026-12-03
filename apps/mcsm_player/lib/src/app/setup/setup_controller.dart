@@ -171,6 +171,14 @@ final class SetupController extends ChangeNotifier {
     // A check of the setup converts the episodes of `MCSM_SETUP_ONLY`,
     // such as `ep101,ep102`, without their female Jesse.
     final only = Platform.environment['MCSM_SETUP_ONLY'];
+    // The rows and the weights of the progress are of episodes only.
+    for (final o in only?.split(',') ?? const <String>[]) {
+      if (!RegExp(r'^ep[12]\d\d$').hasMatch(o)) {
+        throw StateError(
+          'MCSM_SETUP_ONLY takes episodes such as ep101,ep102, not $o',
+        );
+      }
+    }
     final female = s.female && only == null;
     final p = _progress ??= ToolProgress(
       only == null ? plannedEpisodes(s.chosen) : only.split(','),
@@ -251,7 +259,13 @@ final class SetupController extends ChangeNotifier {
     final run = _run = ConversionRun(
       progress: u,
       tool: tool ?? mcsmToolPath() ?? 'mcsm',
-      args: ['game', 'update', '--out=$game', '--migrations-only'],
+      args: [
+        'game',
+        'update',
+        '--out=$game',
+        '--stop-with-stdin',
+        '--migrations-only',
+      ],
       game: game,
       log: File(mcsmPath('logs/setup-$date.log')),
       onChange: notifyListeners,

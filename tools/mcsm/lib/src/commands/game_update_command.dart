@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -55,6 +56,12 @@ class GameUpdateCommand extends Command<int> {
             'archives, folder writes files. By default a remade episode '
             'keeps its form and a new season is packed.',
       )
+      ..addFlag(
+        'stop-with-stdin',
+        help:
+            'End at once when the standard input closes, as it does when '
+            'the program that started the tool ends.',
+      )
       ..addOption('out', help: 'The game folder (default: converted/game).')
       ..addOption('repo', help: 'The mcsm checkout (default: found from here).')
       ..addOption('s1', help: "Season One's install folder.")
@@ -80,6 +87,22 @@ class GameUpdateCommand extends Command<int> {
 
   @override
   Future<int> run() async {
+    // The player's setup keeps the tool's standard input open while it
+    // runs. A player that quits or crashes closes it, and the tool must not
+    // go on writing the game folder that the next start continues. The
+    // watch has an isolate of its own: the slicer's long synchronous steps
+    // would hold back a listener on this one.
+    final parent = argResults!['stop-with-stdin'] as bool
+        ? await Isolate.spawn(_exitWithStdin, null)
+        : null;
+    try {
+      return await _update();
+    } finally {
+      parent?.kill(priority: Isolate.immediate);
+    }
+  }
+
+  Future<int> _update() async {
     // A release has no checkout: its commit is the one it was built from,
     // the commit rule's reminder is left out and no install is looked for
     // beside a checkout.
@@ -328,4 +351,9 @@ class GameUpdateCommand extends Command<int> {
     );
     return failed == 0 ? 0 : 1;
   }
+}
+
+/// Ends the process once its standard input closes.
+void _exitWithStdin(Object? _) {
+  stdin.listen((_) {}, onDone: () => exit(1));
 }

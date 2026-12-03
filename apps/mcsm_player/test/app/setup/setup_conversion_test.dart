@@ -62,6 +62,7 @@ void main() {
       'game',
       'update',
       '--out=/g',
+      '--stop-with-stdin',
       '--s1=$home/Games/Heroic/Minecraft Story Mode',
       '--s2=${found.installs[2]!.report!.dir}',
     ]);
@@ -70,6 +71,7 @@ void main() {
       'game',
       'update',
       '--out=/g',
+      '--stop-with-stdin',
       '--s1=$home/Games/Heroic/Minecraft Story Mode',
       '--season=s1',
       '--no-female',

@@ -20,6 +20,7 @@ List<String> conversionArgs(SetupState s, String game) {
     'game',
     'update',
     '--out=$game',
+    '--stop-with-stdin',
     for (final season in chosen)
       '--s$season=${s.installs[season]!.report!.dir}',
     if (chosen.length == 1) '--season=s${chosen.first}',
