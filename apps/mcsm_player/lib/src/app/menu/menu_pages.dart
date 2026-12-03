@@ -9,6 +9,8 @@ import 'package:mcsm_game/mcsm_game.dart' show UserStore;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../session/save_preview.dart' show previewFresh;
+import '../setup/game_tab.dart' show setupMenuPage;
+import '../setup/setup_screen.dart' show setupPageOf;
 import 'controls_diagram.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
@@ -150,6 +152,22 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
       body: null,
       carousel: null,
       settings: settingsPage(m),
+    ),
+    [setupMenuPage] => (
+      page: UiMenuPage(id: id, onBack: m.back),
+      side: false,
+      backdrop: null,
+      body: null,
+      carousel: null,
+      settings: setupPageOf(
+        m.setup,
+        onBack: m.back,
+        path: [
+          m.text('label_mainmenu', 'Main Menu'),
+          m.text('label_settings', 'Settings'),
+          'Game Setup',
+        ],
+      ),
     ),
     ['settings', 'diagram'] => _list(
       UiMenuPage(

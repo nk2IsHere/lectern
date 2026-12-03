@@ -1,0 +1,67 @@
+// The tab Game of the main menu's Settings with the player's version, the
+// installs, the game folder and the female Jesse's episodes, each opening
+// the Game Setup's tab that changes it.
+import 'package:mcsm_game/mcsm_game.dart' show playerBuildVersion;
+import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_ui/mcsm_ui.dart';
+
+import '../menu/game_catalog.dart';
+import 'setup_pages.dart';
+import 'setup_texts.dart';
+
+/// The menu's page of the Game Setup, which the tab Game opens.
+const setupMenuPage = 'setup';
+
+/// The rows of the tab Game over the game folder's [catalog]. [open] shows
+/// the Game Setup's tab of that index.
+UiSettingsTab gameTab(
+  Map<int, List<CatalogEntry>> catalog, {
+  required void Function(int tab) open,
+  String? home,
+}) {
+  final episodes = [
+    for (final l in catalog.values)
+      for (final e in l)
+        if (e.isEpisode) e,
+  ];
+  final female = episodes.where((e) => e.holds('female')).length;
+  final seasons = {for (final e in episodes) e.season}.toList()..sort();
+  var femaleBytes = 0;
+  for (final s in seasons) {
+    femaleBytes += seasonSizes[s]!.female;
+  }
+  return UiSettingsTab('game', 'Game', [
+    const UiSettingInfo('version', 'Version', value: playerBuildVersion),
+    UiSettingButton(
+      'installs',
+      'Installed Games',
+      action: 'Change',
+      onPressed: () => open(0),
+      description: seasons.length == 2
+          ? 'Shows the games installed on this computer and their checks.'
+          : 'Shows the games installed on this computer and their checks. '
+                'Add ${seasonName(3 - (seasons.firstOrNull ?? 2))} from '
+                'there.',
+    ),
+    UiSettingButton(
+      'folder',
+      'Game Folder',
+      action: 'Up to date',
+      plain: true,
+      onPressed: () => open(3),
+      description:
+          'Lectern keeps the converted game in '
+          '${shortPath(gameDir(), home: home)}.',
+    ),
+    UiSettingButton(
+      'female',
+      'Female Jesse',
+      action: female > 0 ? 'Remove' : 'Add',
+      onPressed: () => open(1),
+      description: female > 0
+          ? 'Removes the episodes for female Jesse and frees about '
+                '${gb(femaleBytes)}.'
+          : femaleText(femaleBytes),
+    ),
+  ]);
+}

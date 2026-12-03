@@ -1,0 +1,522 @@
+// The Game Setup screen as settings data, with the tabs Games, Game Folder,
+// Conversion and Ready of the production design's setup, from the approved
+// mockups.
+import 'package:flutter/widgets.dart';
+import 'package:mcsm_setup/mcsm_setup.dart';
+import 'package:mcsm_ui/mcsm_ui.dart';
+
+import 'setup_data.dart';
+import 'setup_texts.dart';
+
+/// The ids of the setup's tabs in their order.
+const setupTabIds = ['games', 'folder', 'conversion', 'ready'];
+
+/// The setup's answers to the rows of its tabs.
+final class SetupActions {
+  const SetupActions({
+    required this.onTab,
+    required this.onBack,
+    this.onSearch,
+    this.onNext,
+    this.onChooseInstall,
+    this.onPickInstall,
+    this.onChooseFolder,
+    this.onSeasons,
+    this.onFemale,
+    this.onTasks,
+    this.onStart,
+    this.onPause,
+    this.onContinue,
+    this.onShowLog,
+    this.onFullCheck,
+    this.onPlay,
+  });
+
+  final ValueChanged<int> onTab;
+  final VoidCallback onBack;
+  final VoidCallback? onSearch, onNext, onChooseFolder, onStart, onPause;
+  final VoidCallback? onContinue, onShowLog, onFullCheck, onPlay;
+
+  /// Opens the system's folder picker for a season's install.
+  final ValueChanged<int>? onChooseInstall;
+
+  /// Takes the install of a season at an index of its found installs.
+  final void Function(int season, int index)? onPickInstall;
+  final ValueChanged<SetupSeasons>? onSeasons;
+  final ValueChanged<bool>? onFemale;
+
+  /// Takes the parallel tasks, 0 for Auto.
+  final ValueChanged<int>? onTasks;
+}
+
+/// The colours of the results in the panel's lists.
+const setupPassed = Color(0xFF7BD86B),
+    setupFailed = Color(0xFFFF6B5E),
+    setupWaiting = Color(0xFF9A9A9A),
+    setupWarning = Color(0xFFFFD866);
+
+const _line = UiTextStyle(
+  font: 'GameplayBodySmall',
+  color: Color(0xFFDDDDDD),
+  shadowHeight: 2,
+  shadowColor: Color(0xFF000000),
+);
+
+/// A list of labels with their results, for a panel's example.
+WidgetBuilder setupList(List<(String, String, Color)> rows) =>
+    (context) => Padding(
+      padding: EdgeInsets.all(28 * UiScale.of(context)),
+      // A font of taller lines than S2's shrinks the list into its box.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.topLeft,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final (label, result, color) in rows)
+              Padding(
+                padding: EdgeInsets.only(bottom: 14 * UiScale.of(context)),
+                child: Row(
+                  children: [
+                    UiText(
+                      label,
+                      style: _line,
+                      align: UiAlign.left,
+                      width: 420,
+                    ),
+                    UiText(
+                      result,
+                      style: _line.copyWith(color: color),
+                      align: UiAlign.right,
+                      width: 140,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+
+(String, String, Color) _result(String label, CheckState? s) => switch (s) {
+  CheckState.passed => (label, 'Passed', setupPassed),
+  CheckState.warning => (label, 'Passed', setupWarning),
+  CheckState.failed => (label, 'Failed', setupFailed),
+  CheckState.notRun || null => (label, 'Not yet', setupWaiting),
+};
+
+/// The Game Setup screen of [s] with the tab [tab] shown and [focus] as
+/// the row that takes the focus. [path] is the breadcrumb.
+UiSettingsPage setupPage(
+  SetupState s,
+  SetupActions a, {
+  required int tab,
+  String? focus,
+  List<String> path = const ['Game Setup'],
+  String? home,
+}) => UiSettingsPage(
+  path: path,
+  tab: tab,
+  onTab: a.onTab,
+  onBack: a.onBack,
+  focus: focus,
+  tabs: [
+    UiSettingsTab('games', 'Games', gamesRows(s, a, home: home)),
+    UiSettingsTab('folder', 'Game Folder', folderRows(s, a, home: home)),
+    UiSettingsTab('conversion', 'Conversion', conversionRows(s, a)),
+    UiSettingsTab('ready', 'Ready', readyRows(s, a)),
+  ],
+);
+
+/// The Games tab with a row per season, Search Again and Continue.
+List<UiSetting> gamesRows(SetupState s, SetupActions a, {String? home}) => [
+  for (final season in const [1, 2]) _season(s, a, season, home),
+  UiSettingButton(
+    'search',
+    'Search Again',
+    action: 'Search',
+    onPressed: a.onSearch ?? () {},
+    disabled: s.searching ? 'Searching for the games.' : null,
+    description: searchText,
+  ),
+  UiSettingButton(
+    'next',
+    'Continue',
+    action: 'Next',
+    onPressed: a.onNext ?? () {},
+    disabled: s.usable.isEmpty ? nextDisabled : null,
+    description: s.usable.isEmpty ? '' : nextText,
+  ),
+];
+
+UiSetting _season(SetupState s, SetupActions a, int season, String? home) {
+  final i = s.installs[season];
+  final r = i?.report;
+  final choose = [
+    UiRowAction('Choose Folder', () => a.onChooseInstall?.call(season)),
+  ];
+  final example = r == null
+      ? null
+      : setupList([
+          for (final (label, state) in installChecks(season, r))
+            _result(label, state),
+        ]);
+  final found = i?.found ?? const [];
+  if (found.length > 1) {
+    // One value per install found, then Choose Folder, which opens the
+    // folder picker. The panel gives the install's folder.
+    final index = found.indexWhere((c) => c.dir == r?.dir);
+    final names = [for (final c in found) 'Found in ${c.store.label}'];
+    return UiSettingChoice(
+      's$season',
+      seasonName(season),
+      values: [
+        for (final (k, n) in names.indexed)
+          names.where((m) => m == n).length > 1 ? '$n (${k + 1})' : n,
+        'Choose Folder',
+      ],
+      index: index < 0 ? found.length : index,
+      onChanged: (k) => k == found.length
+          ? a.onChooseInstall?.call(season)
+          : a.onPickInstall?.call(season, k),
+      alwaysDropdown: true,
+      description: installText(season, i, home: home),
+      example: example,
+    );
+  }
+  return UiSettingButton(
+    's$season',
+    seasonName(season),
+    action: installValue(i),
+    plain: true,
+    onPressed: () => a.onChooseInstall?.call(season),
+    actions: choose,
+    description: installText(season, i, home: home),
+    example: example,
+  );
+}
+
+/// The measured size of a season's converted episodes for the male Jesse
+/// and for the female Jesse in bytes. The staging is the most that its
+/// largest episode needs while it is converted [production design, Space].
+const seasonSizes = {
+  1: (male: 7000000000, female: 6000000000, staging: 7000000000),
+  2: (male: 18000000000, female: 4000000000, staging: 15000000000),
+};
+
+/// The space of the conversion of [s]'s chosen seasons, as the converted
+/// episodes, their female Jesse's part and the most used meanwhile.
+({int episodes, int female, int peak}) setupSpace(SetupState s) {
+  var episodes = 0, female = 0, staging = 0;
+  for (final season in s.chosen) {
+    final z = seasonSizes[season]!;
+    episodes += z.male;
+    female += s.female ? z.female : 0;
+    if (z.staging > staging) staging = z.staging;
+  }
+  return (
+    episodes: episodes,
+    female: female,
+    peak: episodes + female + staging,
+  );
+}
+
+/// The Game Folder tab with the place, the space and the choices.
+List<UiSetting> folderRows(SetupState s, SetupActions a, {String? home}) {
+  final space = setupSpace(s);
+  var staging = 0;
+  for (final season in s.chosen) {
+    final z = seasonSizes[season]!.staging;
+    if (z > staging) staging = z;
+  }
+  final need = space.episodes + space.female;
+  final both = s.usable.length == 2;
+  final allFemale = [
+    for (final season in s.usable.isEmpty ? const [1, 2] : s.usable)
+      seasonSizes[season]!.female,
+  ].fold(0, (a, b) => a + b);
+  final converting = s.conversion.running;
+  return [
+    UiSettingButton(
+      'where',
+      'Location',
+      action: shortPath(s.folder, home: home),
+      plain: true,
+      onPressed: a.onChooseFolder ?? () {},
+      actions: [UiRowAction('Choose Folder', a.onChooseFolder ?? () {})],
+      description: locationText,
+      disabled: converting ? _converting : null,
+    ),
+    UiSettingInfo(
+      'free',
+      'Free Space',
+      value: s.freeBytes == null ? '' : gb(s.freeBytes!),
+      description: freeText,
+    ),
+    UiSettingInfo(
+      'need',
+      'Space Needed',
+      value: gb(need),
+      description: neededText(space.episodes, space.female),
+    ),
+    UiSettingInfo(
+      'peak',
+      'Space While Converting',
+      value: gb(space.peak),
+      description: peakText(staging),
+    ),
+    UiSettingChoice(
+      'seasons',
+      'Seasons',
+      values: both
+          ? [for (final v in SetupSeasons.values) v.label]
+          : [s.usable.isEmpty ? 'None' : seasonName(s.usable.first)],
+      index: both ? s.seasons.index : 0,
+      onChanged: (i) => both ? a.onSeasons?.call(SetupSeasons.values[i]) : null,
+      description: seasonsText,
+      disabled: both ? (converting ? _converting : null) : _oneSeason(s),
+    ),
+    UiSettingCheck(
+      'female',
+      'Female Jesse',
+      value: s.female,
+      onChanged: (v) => a.onFemale?.call(v),
+      description: femaleText(s.usable.length == 2 ? allFemale : space.female),
+      disabled: converting ? _converting : null,
+    ),
+    UiSettingChoice(
+      'jobs',
+      'Parallel Tasks',
+      values: const ['Auto', '1', '2', '4', '8'],
+      index: switch (s.tasks) {
+        1 => 1,
+        2 => 2,
+        4 => 3,
+        8 => 4,
+        _ => 0,
+      },
+      onChanged: (i) => a.onTasks?.call(const [0, 1, 2, 4, 8][i]),
+      alwaysDropdown: true,
+      description: tasksText(s.autoTasks, s.cores, s.freeMemoryGb),
+    ),
+    UiSettingButton(
+      'start',
+      'Convert the Game',
+      action: 'Start',
+      onPressed: a.onStart ?? () {},
+      description: s.chosen.isEmpty ? '' : convertText(s.chosen),
+      disabled: s.chosen.isEmpty
+          ? nextDisabled
+          : converting
+          ? _converting
+          : null,
+    ),
+  ];
+}
+
+const _converting = 'Available when the conversion is paused.';
+
+String? _oneSeason(SetupState s) => s.usable.isEmpty
+    ? nextDisabled
+    : 'Only ${seasonName(s.usable.first)} is installed.';
+
+/// The Conversion tab with the progress, the menu's sounds, a row per episode
+/// by season and Pause.
+List<UiSetting> conversionRows(SetupState s, SetupActions a) {
+  final c = s.conversion;
+  final rows = <UiSetting>[
+    UiSettingInfo(
+      'all',
+      'Progress',
+      value: '${(c.progress * 100).floor()} %',
+      description: c.spent == Duration.zero
+          ? ''
+          : '${spentText(c.spent)} so far.',
+    ),
+    UiSettingInfo(
+      'left',
+      'Time Left',
+      value: !c.running && c.started && !c.finished
+          ? (c.paused ? 'Paused' : 'Stopped')
+          : (c.left == null ? '' : leftText(c.left!)),
+      description: leftDescription,
+    ),
+    UiSettingInfo(
+      'sounds',
+      'Menu Sounds',
+      value: switch (c.sounds) {
+        ConvertState.done => 'Done',
+        ConvertState.converting =>
+          'Converting ${c.soundsDone} of ${c.soundsTotal}',
+        ConvertState.stopped => 'Stopped',
+        ConvertState.waiting => 'Waiting',
+      },
+      description: soundsText(
+        c.soundsSeason,
+        done: c.sounds == ConvertState.done,
+      ),
+    ),
+  ];
+  // Before the start, the episodes of the chosen seasons wait.
+  final episodes = c.episodes.isNotEmpty
+      ? c.episodes
+      : [
+          for (final season in s.chosen)
+            for (var n = 1; n <= (season == 1 ? 8 : 5); n++)
+              SetupEpisode('ep$season${n.toString().padLeft(2, '0')}'),
+        ];
+  for (final season in const [1, 2]) {
+    final of = episodes.where((e) => e.season == season).toList();
+    if (of.isEmpty) continue;
+    if (c.seasonDone(season)) {
+      rows.add(
+        UiSettingInfo(
+          's$season',
+          seasonName(season),
+          value: 'Ready to play',
+          description: readyText(season),
+        ),
+      );
+      continue;
+    }
+    rows.add(UiSettingHeading('h$season', seasonName(season)));
+    for (final e in of) {
+      rows.add(_episode(e, a));
+    }
+  }
+  if (c.started && !c.finished) {
+    rows.add(
+      c.running
+          ? UiSettingButton(
+              'pause',
+              'Pause',
+              action: 'Pause',
+              onPressed: a.onPause ?? () {},
+              actions: [UiRowAction('Show Log', a.onShowLog ?? () {})],
+              description: pauseText,
+            )
+          : UiSettingButton(
+              'continue',
+              'Continue',
+              action: 'Continue',
+              onPressed: a.onContinue ?? () {},
+              actions: [UiRowAction('Show Log', a.onShowLog ?? () {})],
+              description: pauseText,
+            ),
+    );
+  }
+  return rows;
+}
+
+UiSetting _episode(SetupEpisode e, SetupActions a) {
+  final id = e.overlay, label = 'Episode ${e.number}';
+  WidgetBuilder steps(String doing, Color color) => setupList([
+    for (final st in ConvertStep.values)
+      st.index < e.step.index
+          ? (stepNames[st]!, 'Done', setupPassed)
+          : st == e.step
+          ? (stepNames[st]!, doing, color)
+          : (stepNames[st]!, 'Waiting', setupWaiting),
+  ]);
+  return switch (e.state) {
+    ConvertState.waiting => UiSettingInfo(
+      id,
+      label,
+      value: 'Waiting',
+      description: waitingText,
+    ),
+    ConvertState.converting => UiSettingInfo(
+      id,
+      label,
+      value: 'Converting ${(e.progress * 100).floor()} %',
+      description: stepText(e),
+      example: steps(
+        e.total > 0 ? '${(e.done * 100 / e.total).floor()} %' : 'Working',
+        setupWarning,
+      ),
+    ),
+    ConvertState.stopped => UiSettingButton(
+      id,
+      label,
+      action: 'Stopped',
+      plain: true,
+      onPressed: a.onContinue ?? () {},
+      actions: [
+        UiRowAction('Continue', a.onContinue ?? () {}),
+        UiRowAction('Show Log', a.onShowLog ?? () {}),
+      ],
+      description: e.message ?? '',
+      example: steps('Stopped', setupFailed),
+    ),
+    ConvertState.done => UiSettingInfo(
+      id,
+      label,
+      value: 'Done',
+      example: setupList([
+        for (final st in ConvertStep.values)
+          (stepNames[st]!, 'Done', setupPassed),
+      ]),
+    ),
+  };
+}
+
+/// The Ready tab with the checks, each season's size, Full Check and Play.
+List<UiSetting> readyRows(SetupState s, SetupActions a) {
+  final c = s.checks;
+  final fast = ReadyCheck.values.where((k) => k != ReadyCheck.full);
+  final shown = fast.where(
+    (k) =>
+        (k != ReadyCheck.seasonOne || s.chosen.contains(1)) &&
+        (k != ReadyCheck.seasonTwo || s.chosen.contains(2)),
+  );
+  final ran = shown.where((k) => c[k] != null);
+  final failed = ran.any((k) => c[k] == CheckState.failed);
+  final value = ran.isEmpty
+      ? 'Not yet'
+      : failed
+      ? 'Failed'
+      : ran.length == shown.length
+      ? 'All passed'
+      : 'Checking';
+  return [
+    UiSettingButton(
+      'checks',
+      'Checks',
+      action: value,
+      plain: true,
+      onPressed: () {},
+      description: checksText,
+      example: setupList([
+        for (final k in [...shown, ReadyCheck.full]) _result(k.label, c[k]),
+      ]),
+    ),
+    for (final season in s.chosen)
+      UiSettingInfo(
+        's$season',
+        seasonName(season),
+        value: s.seasonBytes[season] == null ? '' : gb(s.seasonBytes[season]!),
+        description: s.seasonBytes[season] == null
+            ? ''
+            : seasonSizeText(season, s.seasonBytes[season]!, female: s.female),
+      ),
+    UiSettingButton(
+      'full',
+      'Full Check',
+      action: 'Run',
+      onPressed: a.onFullCheck ?? () {},
+      description: fullCheckText,
+      disabled: s.conversion.playable.isEmpty ? _notPlayable : null,
+    ),
+    UiSettingButton(
+      'play',
+      'Play',
+      action: 'Main Menu',
+      onPressed: a.onPlay ?? () {},
+      disabled: s.conversion.playable.isEmpty ? _notPlayable : null,
+    ),
+  ];
+}
+
+const _notPlayable =
+    'Available when the first episode of a season is converted.';

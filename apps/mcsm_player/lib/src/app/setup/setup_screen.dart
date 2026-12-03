@@ -1,0 +1,212 @@
+// The Game Setup screen as the first start's page in place of the main
+// menu in the setup's own look, with the actions that its rows take.
+import 'dart:async';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/widgets.dart';
+import 'package:mcsm_setup/mcsm_setup.dart';
+import 'package:mcsm_ui/mcsm_ui.dart';
+
+import '../menu/menu_kit.dart' show MenuAudio;
+import 'setup_controller.dart';
+import 'setup_look.dart';
+import 'setup_pages.dart';
+
+/// The setup's page of [c] with the actions that change [c]. [onPlay]
+/// leaves the setup for the main menu, [onBack] leaves the setup, and
+/// [onStart] starts the conversion.
+UiSettingsPage setupPageOf(
+  SetupController c, {
+  VoidCallback? onBack,
+  VoidCallback? onPlay,
+  VoidCallback? onStart,
+  VoidCallback? onPause,
+  VoidCallback? onContinue,
+  VoidCallback? onShowLog,
+  VoidCallback? onFullCheck,
+  List<String> path = const ['Game Setup'],
+  String? focus,
+}) => setupPage(
+  c.state,
+  SetupActions(
+    onTab: c.setTab,
+    onBack: onBack ?? () => c.tab > 0 ? c.setTab(c.tab - 1) : null,
+    onSearch: () => unawaited(c.search()),
+    onNext: () => c.setTab(1),
+    onChooseInstall: (season) => unawaited(_chooseInstall(c, season)),
+    onPickInstall: (season, i) => unawaited(c.pickInstall(season, i)),
+    onChooseFolder: () => unawaited(_chooseFolder(c)),
+    onSeasons: c.setSeasons,
+    onFemale: c.setFemale,
+    onTasks: c.setTasks,
+    onStart: onStart ?? () => c.setTab(2),
+    onPause: onPause,
+    onContinue: onContinue,
+    onShowLog: onShowLog,
+    onFullCheck: onFullCheck,
+    onPlay: onPlay,
+  ),
+  tab: c.tab,
+  path: path,
+  focus: focus,
+);
+
+Future<void> _chooseInstall(SetupController c, int season) async {
+  final dir = await getDirectoryPath(
+    initialDirectory: c.state.installs[season]?.report?.dir,
+    confirmButtonText: 'Choose',
+  );
+  if (dir != null) await c.chooseInstall(season, dir);
+}
+
+Future<void> _chooseFolder(SetupController c) async {
+  final dir = await getDirectoryPath(
+    initialDirectory: c.state.folder,
+    confirmButtonText: 'Choose',
+  );
+  if (dir != null) await c.chooseFolder(dir);
+}
+
+/// The setup's page over [backdrop], dimmed as the mockups show it.
+Widget setupView(UiSettingsPage page, String backdrop) => UiView(
+  fill: true,
+  background: const ColoredBox(color: Color(0xFF000000)),
+  child: Stack(
+    fit: StackFit.expand,
+    children: [
+      UiImage(backdrop, cover: true),
+      const ColoredBox(color: Color(0xA6000000)),
+      UiSettingsScreen(page),
+    ],
+  ),
+);
+
+/// The first start's setup. It searches for the installs, takes the
+/// setup's look from the best of them and shows the setup's tabs. [onPlay]
+/// opens the main menu once a season can be played.
+class FirstRunSetup extends StatefulWidget {
+  const FirstRunSetup({
+    super.key,
+    required this.onPlay,
+    this.controller,
+    this.muted = false,
+    this.log,
+    this.presses = const [],
+    this.onShot,
+  });
+
+  final VoidCallback onPlay;
+
+  /// The steps of an unattended check (`--menu-press`), one a second once
+  /// the search is done. A tab's id shows that tab, `search` searches
+  /// again and `wait:<ms>` waits that long more. [onShot] takes the
+  /// picture before each step and after the last.
+  final List<String> presses;
+  final Future<void> Function(int n)? onShot;
+  final SetupController? controller;
+
+  /// Renders the setup's sounds without playing them.
+  final bool muted;
+  final void Function(String)? log;
+
+  @override
+  State<FirstRunSetup> createState() => _FirstRunSetupState();
+}
+
+class _FirstRunSetupState extends State<FirstRunSetup> {
+  late final SetupController _c = widget.controller ?? SetupController();
+  UiKit? _kit;
+  MenuAudio? _audio;
+  String _backdrop = ownBackdrop;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addListener(_changed);
+    unawaited(_loadLook());
+    unawaited(_c.readFreeSpace());
+    unawaited(
+      _c.search().then((_) async {
+        await _makeLook();
+        await _press();
+      }),
+    );
+  }
+
+  // alloc-cold: an unattended check's few steps.
+  Future<void> _press() async {
+    final shot = widget.onShot;
+    if (shot == null) return;
+    for (final (n, p) in [...widget.presses, 'end'].indexed) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (!mounted) return;
+      await shot(n);
+      if (p.startsWith('wait:')) {
+        await Future<void>.delayed(
+          Duration(milliseconds: int.tryParse(p.substring(5)) ?? 0),
+        );
+      } else if (setupTabIds.indexOf(p) case final t when t >= 0) {
+        _c.setTab(t);
+      } else if (p == 'search') {
+        await _c.search();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.removeListener(_changed);
+    if (widget.controller == null) _c.dispose();
+    _audio?.finish();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadLook() async {
+    final assets = await loadSetupLook();
+    if (!mounted) return;
+    _audio?.finish();
+    final audio = _audio = setupLookAudio(muted: widget.muted);
+    unawaited(audio?.resume());
+    setState(() {
+      _kit = UiKit(assets, sounds: audio);
+      _backdrop = setupBackdropOf(assets);
+    });
+  }
+
+  /// Makes the setup's look from the install it comes from, unless the
+  /// look already comes from it, then loads it.
+  Future<void> _makeLook() async {
+    final reports = [
+      for (final i in _c.state.installs.values)
+        if (i.report case final InstallReport r) r,
+    ];
+    final source = setupLookSource(reports);
+    if (source == null) return;
+    final failed = await makeSetupLook(source);
+    if (failed != null) {
+      widget.log?.call('setup: the look was not made ($failed)');
+      return;
+    }
+    await _loadLook();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kit = _kit;
+    if (kit == null) return const ColoredBox(color: Color(0xFF000000));
+    return UiTheme(
+      kit: kit,
+      child: setupView(
+        setupPageOf(
+          _c,
+          onPlay: _c.state.conversion.playable.isEmpty ? null : widget.onPlay,
+        ),
+        _backdrop,
+      ),
+    );
+  }
+}

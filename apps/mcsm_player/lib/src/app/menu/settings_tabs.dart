@@ -12,6 +12,7 @@ import '../brightness.dart';
 import '../developer_options.dart';
 import '../launch/args.dart' show InputKind;
 import '../platform/bindings.dart';
+import '../setup/game_tab.dart';
 import 'audio_rows.dart';
 import 'game_menu.dart';
 import 'menu_look.dart';
@@ -39,7 +40,14 @@ const settingsTextNodes = [
 ];
 
 /// The tab ids in their order, which `--menu-press` also takes.
-const settingsTabIds = ['controls', 'audio', 'display', 'graphics', 'gameplay'];
+const settingsTabIds = [
+  'controls',
+  'audio',
+  'display',
+  'graphics',
+  'gameplay',
+  'game',
+];
 
 /// The settings screen of [m] with the tab [m.settingsTab] shown.
 UiSettingsPage settingsPage(GameMenuState m) => UiSettingsPage(
@@ -47,7 +55,14 @@ UiSettingsPage settingsPage(GameMenuState m) => UiSettingsPage(
     m.text('label_mainmenu', 'Main Menu'),
     m.text('label_settings', 'Settings'),
   ],
-  tabs: [_controls(m), _audio(m), _display(m), _graphics(m), _gameplay(m)],
+  tabs: [
+    _controls(m),
+    _audio(m),
+    _display(m),
+    _graphics(m),
+    _gameplay(m),
+    gameTab(m.widget.catalog, open: m.openSetup),
+  ],
   tab: m.settingsTab,
   onTab: m.setSettingsTab,
   onBack: m.back,

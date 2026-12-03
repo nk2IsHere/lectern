@@ -1,0 +1,214 @@
+// The setup's texts for a player, as the owner approved them
+// (production design, "Name, title and description").
+import 'dart:io';
+
+import 'package:mcsm_setup/mcsm_setup.dart';
+
+import 'setup_data.dart';
+
+/// The name of season [s], 1 or 2.
+String seasonName(int s) => s == 1 ? 'Season One' : 'Season Two';
+
+/// The exe of season [s].
+String seasonExe(int s) => s == 1 ? 'GameApp.exe' : 'Minecraft2.exe';
+
+/// [path] with the home folder as `~`.
+String shortPath(String path, {String? home}) {
+  final h = home ?? Platform.environment['HOME'] ?? '';
+  var p = path.replaceAll(r'\', '/');
+  if (p.length > 1 && p.endsWith('/')) p = p.substring(0, p.length - 1);
+  return h.isNotEmpty && (p == h || p.startsWith('$h/'))
+      ? '~${p.substring(h.length)}'
+      : p;
+}
+
+/// The value of a season's row on the Games tab.
+String installValue(SetupInstall? i) {
+  final r = i?.report;
+  if (r == null) return 'Not found';
+  final failed = r.checks
+      .where((c) => c.state == CheckState.failed)
+      .firstOrNull
+      ?.check;
+  return switch (failed) {
+    InstallCheck.gameFolder => 'Not found',
+    InstallCheck.windowsBuild => 'Mac version',
+    InstallCheck.archivesComplete => 'Files missing',
+    InstallCheck.probes || InstallCheck.knownBuild => 'Not supported',
+    InstallCheck.archivesOpen => 'Damaged',
+    null => switch (i!.store) {
+      null || Store.folder => 'Found',
+      final s => 'Found in ${s.label}',
+    },
+  };
+}
+
+/// The panel's text of a season's row on the Games tab.
+String installText(int season, SetupInstall? i, {String? home}) {
+  final r = i?.report;
+  if (r == null) {
+    final other = seasonName(3 - season);
+    return '${seasonName(season)} was not found on this computer. If it is '
+        'installed, choose the folder that holds ${seasonExe(season)}. You '
+        'can also play $other alone.';
+  }
+  if (!r.usable) return r.message ?? '';
+  final where = shortPath(r.dir, home: home);
+  final found = switch (i!.store) {
+    null || Store.folder => 'Found in $where.',
+    final s => 'Installed from ${s.label} in $where.',
+  };
+  final warning = r.message == null ? '' : ' ${r.message}';
+  return '$found It is the Windows version of the game and all its files are '
+      'there.$warning';
+}
+
+/// The checks of an install as the panel lists them, each with its result.
+/// The two checks of the version show as one.
+List<(String, CheckState)> installChecks(int season, InstallReport r) {
+  CheckState of(InstallCheck c) => r[c].state;
+  final version = switch ((
+    of(InstallCheck.knownBuild),
+    of(InstallCheck.probes),
+  )) {
+    (CheckState.failed, _) || (_, CheckState.failed) => CheckState.failed,
+    (CheckState.notRun, _) => CheckState.notRun,
+    (CheckState.warning, _) => CheckState.warning,
+    (_, final p) => p,
+  };
+  final files = r.archives > 0
+      ? 'All ${r.archives} game files are there'
+      : 'All game files are there';
+  return [
+    ('This folder holds ${seasonName(season)}', of(InstallCheck.gameFolder)),
+    ('The Windows version', of(InstallCheck.windowsBuild)),
+    (files, of(InstallCheck.archivesComplete)),
+    ('A version Lectern can play', version),
+    ('Every game file opens', of(InstallCheck.archivesOpen)),
+  ];
+}
+
+const searchText =
+    'Looks again for the games in the folders of Steam, GOG, Heroic, Lutris, '
+    'Wine and CrossOver.';
+
+const nextText =
+    'Next, choose where Lectern keeps the converted game. One season is '
+    'enough to play.';
+
+const nextDisabled = 'Install at least one season first.';
+
+const locationText =
+    'The folder where Lectern keeps the game it converts from your installs. '
+    'It can be on another disk, such as an external drive.';
+
+const freeText = 'The free space on the disk of this folder.';
+
+/// Gigabytes as the setup shows them, such as `212 GB`.
+String gb(num bytes) => '${(bytes / 1e9).round()} GB';
+
+String neededText(int episodes, int female) => female == 0
+    ? 'The space that the converted game takes.'
+    : 'The space that the converted game takes: ${gb(episodes)} for the '
+          'episodes and ${gb(female)} for female Jesse.';
+
+String peakText(int staging) =>
+    'The most space used during the conversion. The episode being converted '
+    'needs up to ${gb(staging)} more until it is finished.';
+
+const seasonsText =
+    'The seasons to convert now. You can add the other season later in '
+    'Settings, Game.';
+
+String femaleText(int female) =>
+    'Also converts the episodes for female Jesse, so you can play as any '
+    'Jesse. Adds about ${gb(female)}, and the conversion takes up to twice as '
+    'long. You can remove them later in Settings, Game.';
+
+String tasksText(int auto, int cores, int memoryGb) =>
+    'How many parts of the game are converted at the same time. More is '
+    'faster but uses more memory. Auto uses $auto on this computer, which has '
+    '$cores cores and $memoryGb GB of free memory.';
+
+/// The panel's text of Convert the Game for the [seasons] chosen.
+String convertText(List<int> seasons) {
+  final what = seasons.length == 2 ? 'both seasons' : seasonName(seasons.first);
+  return 'Converts $what, one episode after the other. This takes several '
+      'hours. You can play a season as soon as its first episode is ready. '
+      'If the conversion stops, it continues later from the episode it was '
+      'on.';
+}
+
+/// A duration as the Conversion tab shows it, such as `1 h 52 min`.
+String spentText(Duration d) {
+  final h = d.inHours, m = d.inMinutes % 60;
+  return h == 0 ? '$m min' : '$h h $m min';
+}
+
+/// The estimate of the time left, such as `About 4 h`.
+String leftText(Duration d) => d.inMinutes < 60
+    ? 'About ${d.inMinutes < 1 ? 1 : d.inMinutes} min'
+    : 'About ${(d.inMinutes / 60).round()} h';
+
+const leftDescription =
+    'An estimate from how fast this computer converted the steps so far.';
+
+String readyText(int season) =>
+    '${seasonName(season)} is converted and checked. You can play it from the '
+    'main menu while ${seasonName(3 - season)} is converted.';
+
+const waitingText = 'Waits for the episodes before it.';
+
+const pauseText =
+    'Stops after the current step. Continue picks up from there, even after '
+    'the computer was restarted.';
+
+/// The menu's sounds row's text while they convert and once they are done.
+String soundsText(int season, {required bool done}) => done
+    ? 'The music and sounds of the menus are converted from '
+          '${seasonName(season)}. The game uses them when its seasons are '
+          'converted.'
+    : 'Converting the music and sounds of the menus from '
+          '${seasonName(season)}, so the setup sounds like the game. The '
+          'episodes start after them.';
+
+/// The names of an episode's steps, in their order.
+const stepNames = {
+  ConvertStep.read: 'Read from your game files',
+  ConvertStep.story: 'Story and scenes converted',
+  ConvertStep.graphics: 'Graphics prepared',
+  ConvertStep.saved: 'Saved to the game folder',
+  ConvertStep.checked: 'Checked',
+};
+
+/// The step in work in words, as the panel says it.
+const _stepDoing = {
+  ConvertStep.read: 'Reading your game files',
+  ConvertStep.story: 'Converting the story and scenes',
+  ConvertStep.graphics: 'Preparing the graphics',
+  ConvertStep.saved: 'Saving to the game folder',
+  ConvertStep.checked: 'Checking',
+};
+
+String _count(int n) => n < 1000
+    ? '$n'
+    : '${_count(n ~/ 1000)},${(n % 1000).toString().padLeft(3, '0')}';
+
+/// The panel's text of an episode in work, its step in words with the
+/// items done and their total.
+String stepText(SetupEpisode e) => e.total > 0
+    ? '${_stepDoing[e.step]}: ${_count(e.done)} of ${_count(e.total)} done.'
+    : '${_stepDoing[e.step]}.';
+
+const checksText =
+    'Every episode opens and its files are up to date. The first scene of '
+    'each season played for five seconds without an error.';
+
+const fullCheckText =
+    'Reads every file of the game folder and checks it. Takes about ten '
+    'minutes.';
+
+/// The panel's text of a season's size on the Ready tab.
+String seasonSizeText(int season, int bytes, {required bool female}) =>
+    'Its ${season == 1 ? 'eight' : 'five'} episodes'
+    '${female ? ' for both Jesses' : ''} take ${gb(bytes)}.';

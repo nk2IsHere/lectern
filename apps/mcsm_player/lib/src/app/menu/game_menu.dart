@@ -26,6 +26,8 @@ import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
 import '../platform/active_input.dart' show ActiveInputWatch;
 import '../platform/bindings.dart' show InputBindings;
+import '../setup/game_tab.dart' show setupMenuPage;
+import '../setup/setup_controller.dart';
 import 'choice_record.dart';
 import 'credits_data.dart';
 import 'episode_pages.dart';
@@ -439,6 +441,7 @@ class GameMenuState extends State<GameMenu> {
     _write?.cancel();
     _flush();
     _cardChanged.dispose();
+    _setup?.dispose();
     super.dispose();
   }
 
@@ -476,6 +479,23 @@ class GameMenuState extends State<GameMenu> {
   void open(String page) => setState(() {
     pages.add(page);
   });
+
+  /// The Game Setup of Settings, Game, made and searched when first shown.
+  SetupController get setup => _setup ??= SetupController()
+    ..addListener(() {
+      if (mounted) setState(() {});
+    });
+  SetupController? _setup;
+
+  /// Shows the Game Setup at its tab [tab].
+  void openSetup(int tab) {
+    if (!pages.contains(setupMenuPage)) {
+      unawaited(setup.search());
+      unawaited(setup.readFreeSpace());
+    }
+    setup.setTab(tab);
+    open(setupMenuPage);
+  }
 
   void back() {
     if (popup != null) {

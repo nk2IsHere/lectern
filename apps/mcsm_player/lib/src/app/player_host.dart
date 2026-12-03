@@ -50,6 +50,7 @@ import 'realtime/frame_log.dart';
 import 'realtime/realtime_mode.dart';
 import 'run_trace.dart' show memoryNow;
 import 'session/session.dart';
+import 'setup/setup_screen.dart' show FirstRunSetup;
 
 class PlayerHost extends StatefulWidget {
   const PlayerHost(this.args, {super.key, required this.log});
@@ -741,6 +742,23 @@ class _PlayerHostState extends State<PlayerHost> {
   });
 
   Widget _menuScreen() {
+    // A first start without a converted season opens the setup.
+    if (!_catalog.values.any((l) => l.any((e) => e.isEpisode))) {
+      return RepaintBoundary(
+        key: _menuKey,
+        child: FirstRunSetup(
+          // The menu's kit comes from the converted season.
+          onPlay: () {
+            _kit = null;
+            _showMenu();
+          },
+          muted: widget.args.audioMuted,
+          log: _log,
+          presses: widget.args.menuPress,
+          onShot: widget.args.menuPress.isEmpty ? null : _menuShot,
+        ),
+      );
+    }
     final kit = _kit;
     if (kit == null) return const ColoredBox(color: Colors.black);
     final saves = widget.args.saves;

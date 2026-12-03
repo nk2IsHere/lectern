@@ -119,6 +119,7 @@ dependencies:
   mcsm_slice_scene:
     path: ../../packages/mcsm_slice_scene
   vector_math: ^2.1.4
+  file_selector: ^1.1.0
 dev_dependencies:
   # For tool/d1_check.dart.
   crypto: ^3.0.6

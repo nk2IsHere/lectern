@@ -128,7 +128,8 @@ which applies at once and is kept with the player's options; with one season it 
 
 ### Flow
 
-The setup has four tabs. A tab that needs the one before it is marked and opens once that one is done.
+The setup has four tabs. Every tab can be shown. A row that needs an earlier tab's step is disabled with the
+reason in its panel, such as Continue before any install passes its checks.
 
 1. **Games.** One row per season. The setup searches the places of the stores at its start (below) and shows each
    season's install with its store, its path and the result of its checks. Each row has Choose Folder (the system's
