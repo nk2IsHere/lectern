@@ -256,9 +256,10 @@ MenuPage episodesPage(GameMenuState m, List<UiLegendEntry> legend) {
   );
 }
 
-/// The lines of a card whose overlay this player does not play, in place
-/// of its action: what is wrong with the episode [name] (its [label] in
-/// words) or with its season, then the way to fix it.
+/// Returns the lines in place of the action of a card whose overlay this
+/// player does not play. The first says what is wrong with the episode
+/// [name] or with its season, the second gives the way to fix it. [label]
+/// is the episode's name in words.
 String problemNote(OverlayProblem p, String name, String label) {
   final what = p.overlay == name
       ? label
