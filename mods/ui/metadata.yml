@@ -6,8 +6,9 @@
 dependencies: [s1, s2]
 # The folders of works we made, each with the tool that made it: S1's episode art, rendered from S1's ui_diorama and
 # graded in S2's look, the PlayStation, Nintendo and further Xbox glyphs of a pad's buttons, drawn from S2's legend
-# glyphs, and the stones of the QTE prompts' shapes (docs/areas/player.md).
-made: {s1/textures: apps/mcsm_player/tool/episode_art/episode_art.py, s2/textures: apps/mcsm_player/tool/pad_glyphs/pad_glyphs.py}
+# glyphs, the stones of the QTE prompts' shapes, and our own kit of the setup before any install is found, drawn from
+# shapes and colours alone (docs/areas/player.md).
+made: {s1/textures: apps/mcsm_player/tool/episode_art/episode_art.py, s2/textures: apps/mcsm_player/tool/pad_glyphs/pad_glyphs.py, made/textures: apps/mcsm_player/tool/made_kit/make_kit.py}
 # The packages of the mod's code and the packages whose extension points and kit they use: a commit that changed one
 # of them after the mod's last commit outside packages/ asks for a look at the mod (mcsm game mods --check).
 packages: [mcsm_ui_mod, mcsm_ui_mod_screens, mcsm_game, mcsm_ui]

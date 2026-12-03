@@ -8,7 +8,7 @@ No texture of the game is read, copied or traced. Each picture has the name
 and the size of the kit's texture it stands in for, so the kit's
 nine-slices cut it as they cut the game's:
 
-    python3 mods/ui/made/make_kit.py
+    python3 apps/mcsm_player/tool/made_kit/make_kit.py
 
 writes `mods/ui/made/textures/*.png`. Needs Python 3 and nothing else.
 """
@@ -16,7 +16,9 @@ import os
 import struct
 import zlib
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
+OUT = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "mods", "ui", "made", "textures"
+)
 
 CLEAR = (0, 0, 0, 0)
 BLACK = (0, 0, 0, 255)

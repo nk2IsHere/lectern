@@ -169,8 +169,12 @@ TextStyle _fallbackStyle(UiAssets assets, UiTextStyle s, double px) {
     fontFamily: family,
     fontSize: size * px,
     height: 1.25,
-    // Pixel fonts join `fi` into one glyph that reads as another letter.
-    fontFeatures: const [ui.FontFeature.disable('liga')],
+    // A coding font joins letter pairs, such as `fi` or `->`, into one
+    // glyph that reads as another letter.
+    fontFeatures: const [
+      ui.FontFeature.disable('liga'),
+      ui.FontFeature.disable('calt'),
+    ],
     shadows: s.shadowHeight > 0
         ? [Shadow(color: s.shadowColor, offset: Offset(0, s.shadowHeight * px))]
         : null,

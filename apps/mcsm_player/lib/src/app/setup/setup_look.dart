@@ -161,7 +161,7 @@ Future<UiAssets> loadSetupLook({String? dir, String? mods}) async {
 }
 
 /// The family of the app's font that our own kit draws its texts in.
-const ownFont = 'PixelifySans';
+const ownFont = 'Monocraft';
 
 /// Our own art of S1's first episode, the backdrop of the setup's screens
 /// in every look but S2's.

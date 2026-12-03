@@ -36,7 +36,7 @@ void main() {
         await (FontLoader(ownFont)..addFont(
               Future.value(
                 ByteData.sublistView(
-                  File('assets/fonts/PixelifySans.ttf').readAsBytesSync(),
+                  File('assets/fonts/Monocraft.ttf').readAsBytesSync(),
                 ),
               ),
             ))
