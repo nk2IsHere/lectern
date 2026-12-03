@@ -161,11 +161,16 @@ class UiText extends StatelessWidget {
 /// fonts takes the size of the font it stands in for.
 TextStyle _fallbackStyle(UiAssets assets, UiTextStyle s, double px) {
   final family = assets.textFamily;
-  if (family == null) return TextStyle(color: s.color, fontSize: 24 * px);
+  // The menus have no DefaultTextStyle above them: an inherited style draws
+  // Flutter's warning underline under every text.
+  if (family == null) {
+    return TextStyle(inherit: false, color: s.color, fontSize: 24 * px);
+  }
   // A font's line height holds its ascent and descent, about 1.25 times
   // its size.
   final size = (UiAssets.fontHeights[s.font] ?? 30) / 1.25 * s.glyphScale;
   return TextStyle(
+    inherit: false,
     color: s.color,
     fontFamily: family,
     fontSize: size * px,
