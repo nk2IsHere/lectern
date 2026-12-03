@@ -992,12 +992,13 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - Releases (`$MCSM_DATA/evidence/release/`): 0.1.0's `.dmg`, tarball and AppImage were built from the gated `main`
   with the release scripts' commits and checked from copies outside the checkout: the main menu with its live
   backdrop, in pictures with the About page's 0.1.0 on Metal and by the log on Vulkan on a headless GNOME Shell, the
-  setup over an empty data folder, the tool's update check natively and on macOS under Rosetta. The Windows zip waits
-  for the workstation under Windows (`$MCSM_DATA/release/0.1.0/windows-build.sh`). The owner checks a fresh computer
-  per OS once the production work is done. Not checked: an Intel Mac (Rosetta only, as the owner decided), a Linux
-  older than glibc 2.38, X11, the Gatekeeper dialog and Open Anyway on screen (an unattended run must not show it),
-  SmartScreen on a downloaded zip, the setup's own start of the bundled tool and a computer without the
-  redistributable or the SDKs. A player of a release logs "snapshot shadow: not built", a developer's line.
+  setup over an empty data folder, the tool's update check natively and on macOS under Rosetta, where the player's
+  x86_64 half drew the main menu on its key art after the 30 s limit. The Windows zip waits for the workstation under
+  Windows (`$MCSM_DATA/release/0.1.0/windows-build.sh`). The owner checks a fresh computer per OS once the production
+  work is done. Not checked: an Intel Mac (Rosetta only, as the owner decided), a Linux older than glibc 2.38, X11,
+  the Gatekeeper dialog and Open Anyway on screen (an unattended run must not show it), SmartScreen on a downloaded
+  zip, the setup's own start of the bundled tool and a computer without the redistributable or the SDKs. A player of a
+  release logs "snapshot shadow: not built", a developer's line.
 - `--menu-press` stops the Linux player at its first picture with a null check in `RenderRepaintBoundary.toImage` on
   the headless GNOME Shell, with and without `--background=on`; the menu and the setup draw without it. Not traced.
 - A widget rebuild during a RenderDelay hold repaints the held state; the exe draws nothing while holding.
