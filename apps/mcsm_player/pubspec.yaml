@@ -114,6 +114,8 @@ dependencies:
       ref: 7b57437b0fc143dd77fc0911cc0e7b3770087419
   mcsm_runtime:
     path: ../../packages/mcsm_runtime
+  mcsm_setup:
+    path: ../../packages/mcsm_setup
   mcsm_slice_scene:
     path: ../../packages/mcsm_slice_scene
   vector_math: ^2.1.4

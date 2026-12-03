@@ -93,12 +93,21 @@ the bottom. Keys, mouse and pads work as on every other page of the menu.
 
 ### The look before a game exists
 
-The UI kit reads S2's fonts, textures and sounds from the game folder, which a first start lacks. Once the S2 install
-is found, the setup reads those few files straight from the install: the fonts, the menu skin's textures and the menu
-sounds, the same list as `UiAssets.load` takes, through the telltale reader into a small folder `setup/ui/` of the
-data folder (a few MB, a few seconds). With only S1 installed, the setup takes S1's font (Mojang Bitmap) and the UI
-mod's own textures (`mods/ui/s2`, our works). Before any install is found, the first screen shows the icon and the
-layout in the system's font. The mockups show the setup in S2's look.
+The UI kit reads S2's fonts, textures and sounds from the game folder, which a first start lacks. Once an install is
+found and checked, the setup has the `mcsm` tool read the files of the install's main menu into `setup/ui/` of the data
+folder (`mcsm setup ui <install> --audio`), each in the form the slicer gives it:
+
+| Install | Fonts and textures | Sounds | Time on the Mac |
+|---|---|---|---|
+| S2 | Its fonts, the menu skin's textures, the pads' glyphs and Episode 1's key art (2.4 MB) | The banks of the project's and the menu's bank maps: Master Bank, Common with the menu's music and UI sounds, Menu (389 MB) | 18 s |
+| S1 alone | Mojang Bitmap in three sizes, which stands in for each S2 font by its size; the UI mod's own textures (`mods/ui/s2`, our works) and plain stand-ins for the skin | S1's banks of the same maps: Master Bank, Common, Common Streaming, Menu, Menu Streaming (120 MB), with S1's events of the same UI sounds and S1's menu music | 8 s |
+
+The files are the season's own, byte for byte. Each bank's folder records the SHA-256 of the bank and of the strings
+bank that named its events (`source.json`), and the slicer takes a folder whose record matches in place of converting
+the bank again: S2's Common bank is converted once, not again for each episode. Once the game folder holds the
+season, the setup deletes the look's sounds and the menu plays the season's copy; the fonts and textures stay. Before
+any install is found, the first screen shows the icon and the layout in the system's font, without sound. The mockups
+show the setup in S2's look.
 
 ### Flow
 
@@ -112,7 +121,8 @@ The setup has four tabs. A tab that needs the one before it is marked and opens 
    space needed, during the conversion and after. Rows: the folder, its form (Packed; Files only with Enable Developer
    Options), the seasons to convert (both by default), female Jesse (on by default, with the space and time it adds)
    and Parallel Tasks, the number of slicer jobs (by default from the computer's cores and free memory).
-3. **Conversion.** One row per episode with its state and its steps: read from your game files, story and scenes
+3. **Conversion.** A first row for the menu's sounds of the setup's look ("The look before a game exists"), done
+   before the episodes start, then one row per episode with its state and its steps: read from your game files, story and scenes
    converted, graphics prepared, saved to the game folder, checked (the slice, the records' cook, the programs' cook,
    the packing and the check). The focused row's panel says the step in words with its own progress, such as
    "Preparing the graphics: 2,968 of 4,829 done."; Show Log has the tool's lines. Rows at the top show the progress
@@ -156,7 +166,8 @@ corpus route.
 ### Space
 
 Before the making starts, the Game folder tab compares the free space of the folder's disk with the peak need: the
-packed result of each season chosen, the staging of the largest episode in work, the shard cache and 2 GB to spare.
+packed result of each season chosen, the staging of the largest episode in work, the shard cache, the setup's
+sounds (0.4 GB from S2, 0.12 GB from S1 alone, until their season is made) and 2 GB to spare.
 The numbers come from a table of measured sizes per season and form, updated by the release script from the last
 made folder. The conversion checks the space again before each episode.
 

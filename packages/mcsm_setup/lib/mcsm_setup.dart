@@ -2,6 +2,8 @@
 /// the slicer can use them.
 library;
 
+export 'package:telltale/telltale.dart' show GameProfile, TracedBuild;
+
 export 'src/check_install.dart';
 export 'src/find_installs.dart';
 export 'src/game_folder.dart';

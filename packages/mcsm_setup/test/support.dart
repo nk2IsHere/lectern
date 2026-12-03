@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_setup/mcsm_setup.dart';
-import 'package:telltale/telltale.dart';
 import 'package:telltale/testing.dart';
 
 /// The smallest exe with a PE header, an MZ header that points to `PE\0\0`.

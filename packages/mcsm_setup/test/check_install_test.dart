@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:mcsm_setup/mcsm_setup.dart';
-import 'package:telltale/telltale.dart';
 import 'package:test/test.dart';
 
 import 'support.dart';

@@ -25,10 +25,10 @@ final class UiFont {
 /// The UI textures and fonts of one season overlay. A texture or font that
 /// is not there reads as null, and the widgets draw a plain stand-in.
 final class UiAssets {
-  UiAssets._(this.root, [this.fallbacks = const []]);
+  UiAssets._(this.root, [this.fallbacks = const [], this.fontFallback]);
 
   /// A set without files, in which every lookup is null.
-  UiAssets.empty() : root = null, fallbacks = const [];
+  UiAssets.empty() : root = null, fallbacks = const [], fontFallback = null;
 
   /// The season overlay's folder, such as `<data>/converted/game/s2`.
   final String? root;
@@ -36,6 +36,11 @@ final class UiAssets {
   /// The overlay folders that [loadImage] reads a texture from when [root]
   /// lacks it, such as S1's for the images in S1's texts.
   final List<String> fallbacks;
+
+  /// Gives the font that [font] reads for a font name that the overlay
+  /// lacks, such as S1's Mojang Bitmap for S2's fonts in a look made from S1
+  /// alone.
+  final String? Function(String name)? fontFallback;
 
   final _images = <String, ui.Image>{};
   final _loading = <String, Future<ui.Image?>>{};
@@ -47,8 +52,9 @@ final class UiAssets {
     String root, {
     Iterable<String> textures = const [],
     List<String> fallbacks = const [],
+    String? Function(String name)? fontFallback,
   }) async {
-    final a = UiAssets._(root, fallbacks);
+    final a = UiAssets._(root, fallbacks, fontFallback);
     await Future.wait([for (final t in textures) a.loadImage(t)]);
     for (final e in overlayEntries(root, 'fonts')) {
       final name = e.file?.baseName;
@@ -108,7 +114,12 @@ final class UiAssets {
   }
 
   /// The font [name] (its stem, `.font` allowed).
-  UiFont? font(String name) => _fonts[_stem(name)];
+  UiFont? font(String name) {
+    final stem = _stem(name);
+    if (_fonts[stem] case final f?) return f;
+    final other = fontFallback?.call(stem);
+    return other == null ? null : _fonts[other];
+  }
 
   /// The font that holds [f], for a text laid out with a `^font:…^` tag.
   UiFont? fontOf(TextFont f) => _byFont[f];

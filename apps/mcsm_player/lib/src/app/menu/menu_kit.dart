@@ -82,10 +82,15 @@ Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
 /// the main menu's music, through an [AudioOutput] that runs only while the
 /// menu shows.
 final class MenuAudio extends UiSounds {
-  MenuAudio(this.slice, {this.log, this.muted = false});
+  MenuAudio(this.slice, {this.log, this.muted = false, this.seasonOne = false});
 
-  /// An S2 episode whose banks hold the season's Common and Menu banks.
+  /// An S2 episode whose banks hold the season's Common and Menu banks, or
+  /// the setup's look with the banks of one season's menu.
   final String slice;
+
+  /// Plays S1's events of the same sounds and S1's menu music, for the
+  /// setup's look made from S1 alone.
+  final bool seasonOne;
   final void Function(String)? log;
 
   /// Renders the sounds without playing them, as `--audio=mute`.
@@ -94,6 +99,14 @@ final class MenuAudio extends UiSounds {
   /// S2's main menu music, which the key art's chore plays and which loops
   /// in its event [SRC S2's ui_keyArt.chore, events.json].
   static const music = 'event:/Music/Menu/MUS_MakeIt_105_Main';
+
+  /// S1's main menu music in its Menu bank [INF].
+  static const seasonOneMusic = 'event:/Menu/mus_ivorLight_MainMenu2';
+
+  /// S1's events of the UI sounds, of the same names in its Common bank
+  /// [LOCAL S1 Master Bank.strings.bank].
+  static String seasonOneEvent(UiSound s) =>
+      'event:/Common/Com SFX/Mojang source SFX/menu UI/${s.file}';
 
   AudioOutput? _out;
   Future<AudioOutput?>? _starting;
@@ -119,7 +132,7 @@ final class MenuAudio extends UiSounds {
     }
     if (_music == null) {
       _music = _id++;
-      out.command(StartEvent(_music!, music));
+      out.command(StartEvent(_music!, seasonOne ? seasonOneMusic : music));
     }
   }
 
@@ -137,7 +150,7 @@ final class MenuAudio extends UiSounds {
         _starting = null;
         return null;
       }
-      unawaited(_decodeAhead(slice));
+      unawaited(_decodeAhead(slice, seasonOne));
       return _out = out;
     } on Object catch (e) {
       log?.call('menu audio: no output ($e); the menu is silent');
@@ -148,17 +161,18 @@ final class MenuAudio extends UiSounds {
   /// Asks the decoded-audio cache for the UI sounds' waveforms, on a worker
   /// isolate. A click then finds its short sound decoded. The real-time mixer
   /// plays a sound that is not decoded yet from the moment it is.
-  static Future<void> _decodeAhead(String slice) => Isolate.run(() {
-    final audio = SliceAudio.load(slice);
-    final prefetch = AudioPrefetch(
-      audio.banks,
-      slice: slice,
-      want: (p) => PcmCache.want(p),
-    );
-    for (final s in UiSound.values) {
-      prefetch.event(s.event);
-    }
-  });
+  static Future<void> _decodeAhead(String slice, bool seasonOne) =>
+      Isolate.run(() {
+        final audio = SliceAudio.load(slice);
+        final prefetch = AudioPrefetch(
+          audio.banks,
+          slice: slice,
+          want: (p) => PcmCache.want(p),
+        );
+        for (final s in UiSound.values) {
+          prefetch.event(seasonOne ? seasonOneEvent(s) : s.event);
+        }
+      });
 
   /// The time the music's ending takes at most: its stop waits for the
   /// end of up to 3 bars at 105 beats a minute and its End section is 13.1 s
@@ -194,6 +208,8 @@ final class MenuAudio extends UiSounds {
   @override
   void play(UiSound sound) {
     if (_paused) return;
-    _out?.command(StartEvent(_id++, sound.event));
+    _out?.command(
+      StartEvent(_id++, seasonOne ? seasonOneEvent(sound) : sound.event),
+    );
   }
 }
