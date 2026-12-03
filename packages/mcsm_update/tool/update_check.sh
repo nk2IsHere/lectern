@@ -1,21 +1,15 @@
 #!/usr/bin/env bash
-# Checks an update and a go back on macOS or Linux between two releases. It
-# installs the bundle of the older release, serves the newer release's
-# folder on 127.0.0.1 and lets the installed player find, download and apply
-# the update through its main menu, unattended. The swapped-in player is
-# then sent back to the older version through Previous Version.
+# Checks an update and a go back on macOS or Linux between two releases,
+# unattended through the installed player's main menu. Each player runs at
+# most five minutes. Prints a line per check and exits 1 when one fails.
 #
 #   update_check.sh <older bundle> <newer release folder> <work folder> [<game folder>]
 #
-# The older bundle is a .dmg, a .tar.gz or an .AppImage. The newer release
-# folder holds its bundle for this computer and its release.json, signed by
-# release-json.sh with --download=http://127.0.0.1:47811. The work folder
-# receives the install and the data folder. On macOS it must be outside
-# Desktop, Documents and Downloads, which an app started by Finder may not
-# read without asking. A game folder makes the main menu. A Linux run needs
-# the display variables of a session, such as WAYLAND_DISPLAY. Each player
-# runs at most five minutes. Prints one line per check and exits 1 when one
-# fails.
+# The older bundle is a .dmg, .tar.gz or .AppImage. The folder holds the newer
+# bundle and its release.json, signed by release-json.sh with
+# --download=http://127.0.0.1:47811. On macOS the work folder must be outside
+# Desktop, Documents and Downloads. A Linux run needs a session's display
+# variables, such as WAYLAND_DISPLAY.
 set -uo pipefail
 older=$1 release=$2 work=$3 game=${4:-}
 port=47811
