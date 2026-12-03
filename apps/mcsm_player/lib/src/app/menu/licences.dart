@@ -66,6 +66,7 @@ const _notices = {
   'minimp3': 'minimp3',
   'stb_vorbis': 'stb_vorbis',
   'flutter_scene shaders': 'flutter_scene',
+  'Pixelify Sans': 'pixelify_sans',
 };
 
 Stream<LicenseEntry> _vendoredNotices() async* {

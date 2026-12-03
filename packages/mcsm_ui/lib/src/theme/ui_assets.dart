@@ -25,10 +25,19 @@ final class UiFont {
 /// The UI textures and fonts of one season overlay. A texture or font that
 /// is not there reads as null, and the widgets draw a plain stand-in.
 final class UiAssets {
-  UiAssets._(this.root, [this.fallbacks = const [], this.fontFallback]);
+  UiAssets._(
+    this.root, [
+    this.fallbacks = const [],
+    this.fontFallback,
+    this.textFamily,
+  ]);
 
-  /// A set without files, in which every lookup is null.
-  UiAssets.empty() : root = null, fallbacks = const [], fontFallback = null;
+  /// A set without files, in which every lookup is null. Its texts draw in
+  /// [textFamily], a font of the app, or the system's font without one.
+  UiAssets.empty({this.textFamily})
+    : root = null,
+      fallbacks = const [],
+      fontFallback = null;
 
   /// The season overlay's folder, such as `<data>/converted/game/s2`.
   final String? root;
@@ -42,6 +51,27 @@ final class UiAssets {
   /// alone.
   final String? Function(String name)? fontFallback;
 
+  /// The family of the app's fonts that a text draws in when its font is
+  /// not loaded, or null for the system's font.
+  final String? textFamily;
+
+  /// The line height of each of S2's fonts in reference pixels, which a
+  /// text in [textFamily] takes [LOCAL S2 fonts' Font::mHeight].
+  static const fontHeights = {
+    'GameplayBodyLarge': 60.0,
+    'GameplayBodyMedium': 40.0,
+    'GameplayBodySmall': 30.0,
+    'GameplayDisplayLarge': 72.0,
+    'GameplayDisplayMedium': 48.0,
+    'GameplayDisplaySmall': 31.0,
+    'MenuBodyLarge': 60.0,
+    'MenuBodyMedium': 40.0,
+    'MenuBodySmall': 28.0,
+    'MenuDisplayLarge': 60.0,
+    'MenuDisplayMedium': 40.0,
+    'MenuDisplaySmall': 26.0,
+  };
+
   final _images = <String, ui.Image>{};
   final _loading = <String, Future<ui.Image?>>{};
   final _fonts = <String, UiFont>{};
@@ -53,8 +83,9 @@ final class UiAssets {
     Iterable<String> textures = const [],
     List<String> fallbacks = const [],
     String? Function(String name)? fontFallback,
+    String? textFamily,
   }) async {
-    final a = UiAssets._(root, fallbacks, fontFallback);
+    final a = UiAssets._(root, fallbacks, fontFallback, textFamily);
     await Future.wait([for (final t in textures) a.loadImage(t)]);
     for (final e in overlayEntries(root, 'fonts')) {
       final name = e.file?.baseName;

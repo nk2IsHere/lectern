@@ -131,26 +131,48 @@ String? _madeFrom(String dir) {
 }
 
 /// The assets of the setup's look in [dir]. S2's draws as the menu does.
-/// S1's draws every text in Mojang Bitmap over the stand-ins of the
-/// skin's textures. Without either, every text draws in the system's font.
-/// [modTextures] is the UI mod's folder of S2 that holds the pads' glyphs.
-Future<UiAssets> loadSetupLook({String? dir, String? modTextures}) async {
+/// S1's draws every text in Mojang Bitmap over our own kit's textures.
+/// Without either, the setup draws with our own kit and [ownFont]. [mods]
+/// is the UI mod's folder, with our kit in `made/`, the pads' glyphs in
+/// `s2/` and our episode art in `s1/`.
+Future<UiAssets> loadSetupLook({String? dir, String? mods}) async {
   final root = dir ?? setupUiDir();
-  final mod = modTextures ?? _modDir();
+  final ui = mods ?? _modsDir();
+  final own = [
+    if (ui != null) ...['$ui/made', '$ui/s2', '$ui/s1'],
+  ];
+  final textures = [...setupTextures, ownBackdrop];
   return switch (setupLookSeason(root)) {
-    2 => UiAssets.load(root, textures: setupTextures, fallbacks: [?mod]),
+    2 => UiAssets.load(root, textures: textures, fallbacks: own),
     1 => UiAssets.load(
       root,
-      textures: setupTextures,
-      fallbacks: [?mod],
+      textures: textures,
+      fallbacks: own,
       fontFallback: seasonOneFont,
     ),
-    _ => Future.value(UiAssets.empty()),
+    _ when own.isNotEmpty => UiAssets.load(
+      own.first,
+      textures: textures,
+      fallbacks: own.skip(1).toList(),
+      textFamily: ownFont,
+    ),
+    _ => Future.value(UiAssets.empty(textFamily: ownFont)),
   };
 }
 
-String? _modDir() => switch (mcsmRepo()) {
-  final r? when Directory('$r/mods/ui/s2').existsSync() => '$r/mods/ui/s2',
+/// The family of the app's font that our own kit draws its texts in.
+const ownFont = 'PixelifySans';
+
+/// Our own art of S1's first episode, the backdrop of the setup's screens
+/// in every look but S2's.
+const ownBackdrop = 'episode_art_ep101';
+
+/// The backdrop of the setup's screens in the look of [assets].
+String setupBackdropOf(UiAssets assets) =>
+    assets.image(setupBackdrop) != null ? setupBackdrop : ownBackdrop;
+
+String? _modsDir() => switch (mcsmRepo()) {
+  final r? when Directory('$r/mods/ui/made').existsSync() => '$r/mods/ui',
   _ => null,
 };
 

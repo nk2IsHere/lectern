@@ -129,6 +129,13 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 flutter:
   uses-material-design: true
+  # The setup's font before any install is found, Pixelify Sans under the
+  # SIL Open Font License (assets/notices/pixelify_sans.txt), from
+  # google/fonts at 8b0a1d0f.
+  fonts:
+    - family: PixelifySans
+      fonts:
+        - asset: assets/fonts/PixelifySans.ttf
   # The player's brightness over the 3D picture (lib/src/app/brightness.dart).
   shaders:
     - shaders/brightness.frag

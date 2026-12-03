@@ -112,7 +112,7 @@ Before any install is found, the setup draws with a kit of our own, as a release
 2026-12-03): the panels, rows, buttons, dropdown, checkbox, slider, tab bar and hint keys drawn by us in the flat style
 of S2's menus, made and not traced from any game texture, by a script in `mods/ui/made/` that writes each picture
 under the name and size of the kit's texture it stands in for; a pixel font under the SIL Open Font License
-(Monocraft), credited in the repository and in Credits, Licences; our logo and our own art of `mods/ui` behind it.
+(Pixelify Sans, `apps/mcsm_player/assets/fonts/` with its licence in `assets/notices/`), credited in Credits, Licences; our logo and our own art of `mods/ui` behind it.
 The setup has no sound in this state. Once an install is found, the setup reads the real kit from it as above and the
 look switches.
 

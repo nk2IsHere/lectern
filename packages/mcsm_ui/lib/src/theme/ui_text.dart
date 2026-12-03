@@ -137,7 +137,7 @@ class UiText extends StatelessWidget {
             UiAlign.right => TextAlign.right,
           },
           maxLines: maxLines > 0 ? maxLines : null,
-          style: TextStyle(color: style.color, fontSize: 24 * px),
+          style: _fallbackStyle(kit.assets, style, px),
         ),
       );
     }
@@ -154,6 +154,27 @@ class UiText extends StatelessWidget {
       dpr: MediaQuery.maybeDevicePixelRatioOf(context) ?? 1,
     );
   }
+}
+
+/// The style of a text whose font is not loaded. A family of the app's
+/// fonts takes the size of the font it stands in for.
+TextStyle _fallbackStyle(UiAssets assets, UiTextStyle s, double px) {
+  final family = assets.textFamily;
+  if (family == null) return TextStyle(color: s.color, fontSize: 24 * px);
+  // A font's line height holds its ascent and descent, about 1.25 times
+  // its size.
+  final size = (UiAssets.fontHeights[s.font] ?? 30) / 1.25 * s.glyphScale;
+  return TextStyle(
+    color: s.color,
+    fontFamily: family,
+    fontSize: size * px,
+    height: 1.25,
+    // Pixel fonts join `fi` into one glyph that reads as another letter.
+    fontFeatures: const [ui.FontFeature.disable('liga')],
+    shadows: s.shadowHeight > 0
+        ? [Shadow(color: s.shadowColor, offset: Offset(0, s.shadowHeight * px))]
+        : null,
+  );
 }
 
 TextLayoutStyle _layoutStyle(UiTextStyle s) => TextLayoutStyle(

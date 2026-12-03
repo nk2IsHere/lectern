@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/setup/setup_look.dart';
@@ -30,57 +31,75 @@ void main() {
         }));
         expect(made, isNull);
       }
-      final mod = '${Directory.current.path}/../../mods/ui/s2';
-      final assets = (await tester.runAsync(
-        () => loadSetupLook(dir: dir, modTextures: mod),
-      ))!;
+      final mods = '${Directory.current.path}/../../mods/ui';
+      final assets = (await tester.runAsync(() async {
+        await (FontLoader(ownFont)..addFont(
+              Future.value(
+                ByteData.sublistView(
+                  File('assets/fonts/PixelifySans.ttf').readAsBytesSync(),
+                ),
+              ),
+            ))
+            .load();
+        return loadSetupLook(dir: dir, mods: mods);
+      }))!;
       switch (name) {
         case 's2':
           expect(assets.font('GameplayBodySmall')?.name, 'GameplayBodySmall');
           expect(assets.image(setupBackdrop), isNotNull);
         case 's1':
           expect(assets.font('GameplayBodySmall')?.name, 'mojangBitmap_small');
-          expect(assets.image(setupBackdrop), isNull);
+          expect(setupBackdropOf(assets), ownBackdrop);
         default:
           expect(assets.font('GameplayBodySmall'), isNull);
+          expect(assets.textFamily, ownFont);
+          expect(setupBackdropOf(assets), ownBackdrop);
+          expect(assets.image('ui_listButton_background'), isNotNull);
       }
-      tester.view.physicalSize = const Size(1920, 1080);
-      tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final key = GlobalKey();
-      await tester.pumpWidget(
-        WidgetsApp(
-          color: const Color(0xFF000000),
-          builder: (_, _) => RepaintBoundary(
-            key: key,
-            child: UiActiveInputScope(
-              child: UiTheme(kit: UiKit(assets), child: _games()),
+      for (final (w, h) in const [(1920.0, 1080.0), (1280.0, 720.0)]) {
+        tester.view.physicalSize = Size(w, h);
+        tester.view.devicePixelRatio = 1;
+        final key = GlobalKey();
+        await tester.pumpWidget(
+          WidgetsApp(
+            color: const Color(0xFF000000),
+            builder: (_, _) => RepaintBoundary(
+              key: key,
+              child: UiActiveInputScope(
+                child: UiTheme(
+                  kit: UiKit(assets),
+                  child: _games(setupBackdropOf(assets)),
+                ),
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-      final out = env['MCSM_UI_SHOTS'];
-      if (out == null || out.isEmpty) return;
-      await tester.runAsync(() async {
-        final b =
-            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-        final image = await b.toImage();
-        final png = await image.toByteData(format: ui.ImageByteFormat.png);
-        Directory(out).createSync(recursive: true);
-        File('$out/look_$name.png').writeAsBytesSync(png!.buffer.asUint8List());
-      });
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        final out = env['MCSM_UI_SHOTS'];
+        if (out == null || out.isEmpty) continue;
+        await tester.runAsync(() async {
+          final b =
+              key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+          final image = await b.toImage();
+          final png = await image.toByteData(format: ui.ImageByteFormat.png);
+          Directory(out).createSync(recursive: true);
+          File(
+            '$out/look_${name}_${w.toInt()}.png',
+          ).writeAsBytesSync(png!.buffer.asUint8List());
+        });
+      }
     }, skip: dir == null || (name != 'none' && install == null));
   }
 }
 
-Widget _games() => UiView(
+Widget _games(String backdrop) => UiView(
   fill: true,
   background: const ColoredBox(color: Color(0xFF000000)),
   child: Stack(
     fit: StackFit.expand,
     children: [
-      const UiImage(setupBackdrop, cover: true),
+      UiImage(backdrop, cover: true),
       const ColoredBox(color: Color(0xA6000000)),
       UiSettingsScreen(
         UiSettingsPage(
