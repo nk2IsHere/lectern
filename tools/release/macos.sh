@@ -36,10 +36,11 @@ print "release: $name $version at $commit on $engine"
 
 # The player, universal.
 cd $app_src
-eval "$(prismarine env)"
 if (( build )); then
   prismarine build macos --universal
 fi
+# The engine's paths, which exist once the build has fetched the engine.
+eval "$(prismarine env)"
 built=$app_src/build/macos/Build/Products/Release/$name.app
 [[ -d $built ]] || { print -u2 "macos.sh: no $built; build it with prismarine build macos --universal"; exit 1; }
 

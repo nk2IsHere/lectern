@@ -30,8 +30,9 @@ New-Item -ItemType Directory -Force $work, $Out | Out-Null
 
 # The player.
 Set-Location $appSrc
-prismarine env --shell=powershell | Out-String | Invoke-Expression
 if (-not $NoBuild) { prismarine build windows; Must 'prismarine build windows' }
+# The engine's paths, which exist once the build has fetched the engine.
+prismarine env --shell=powershell | Out-String | Invoke-Expression
 $built = Join-Path $appSrc 'build\windows\x64\runner\Release'
 if (-not (Test-Path "$built\$binary.exe")) { throw "windows.ps1: no $built\$binary.exe; build it with prismarine build windows" }
 $folder = Join-Path $work $name

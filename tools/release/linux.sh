@@ -41,10 +41,11 @@ echo "release: $name $version at $commit on $engine"
 
 # The player.
 cd "$app_src"
-eval "$(prismarine env)"
 if ((build)); then
   prismarine build linux
 fi
+# The engine's paths, which exist once the build has fetched the engine.
+eval "$(prismarine env)"
 built=$app_src/build/linux/x64/release/bundle
 [[ -x $built/$binary ]] || { echo "linux.sh: no $built/$binary; build it with prismarine build linux" >&2; exit 1; }
 folder=$work/$name
