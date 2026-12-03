@@ -159,6 +159,9 @@ S2's look is in [s2](s2.md).
     time; with `--out` it writes the last one's plan and with `--forget` it lets go of a closed scene's agents as the
     player's plan maker does; `--build-from=0` then builds the player's state from a route's start, kept draws and
     skinning places included;
+  - `--programs=<file>` with `--rows` writes the programs that the frames' draws take in the player's runner, the
+    cooked forms of the pulled passes by the runner's choice made from the cooked folder (`CookedChoice`), in the form
+    of `MCSM_FRAME_LOG_PROGRAMS` ([player](player.md));
   - `--scene=<set>:<script> --command=<the button's Lua>` enters a debug start;
   - `--lua=<t>:<code>` reaches a moment no route leads to, such as a chore started on its own, as the oracle's `lua`
     does on the exe's side;

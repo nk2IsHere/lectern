@@ -178,6 +178,11 @@ void frameRoutePlan(List<String> args) {
   final sent = [0, 0, 0, 0];
   final censusFile = _opt(args, 'census');
   final census = censusFile == null ? null : <String, int>{};
+  // With --programs=<file> the programs that the draws take in the player's
+  // runner, the cooked forms of the pulled passes among them (ProgramTally).
+  final programsFile = _opt(args, 'programs');
+  final programs = programsFile == null ? null : ProgramTally();
+  final choice = programs == null ? null : CookedChoice.forSlice(slice);
   final clockFile = _opt(args, 'clock');
   final clock = clockFile == null
       ? null
@@ -346,6 +351,7 @@ void frameRoutePlan(List<String> args) {
             census[s] = (census[s] ?? 0) + 1;
           }
         }
+        if (plan != null) programs?.plan(plan, choice);
         for (final p in plan?.passes ?? const <PassPlan>[]) {
           if (p is DispatchPlan) {
             final counts =
@@ -492,6 +498,9 @@ void frameRoutePlan(List<String> args) {
     }
   }
   check?.summary();
+  if (programsFile != null) {
+    File(programsFile).writeAsStringSync(jsonEncode(programs!.toJson()));
+  }
   if (censusFile != null) {
     File(censusFile).writeAsStringSync(
       (census!.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
