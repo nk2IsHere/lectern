@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/menu/game_catalog.dart';
 import 'package:mcsm_player/src/app/menu/menu_look.dart';
+import 'package:mcsm_ui/mcsm_ui.dart' show uiWarningGlyph;
 
 CatalogEntry _ep(String name, int season) => CatalogEntry(
   name: name,
@@ -59,5 +63,23 @@ void main() {
       'Convert Season Two in Settings, Game to choose.',
     );
     row.onChanged(0);
+  });
+
+  test("our kit holds the episode select's textures that S1 lacks", () {
+    // S1's look reads them from our kit. Without them the art draws black,
+    // the cards grey and the glyph of More Options as a black square.
+    for (final t in [
+      'ui_carouselDisplay_mainButton',
+      'ui_carouselDisplay_backgroundGradient',
+      'ui_carouselElement_colorHolder',
+      'ui_legend_moreIcon',
+      uiWarningGlyph,
+    ]) {
+      expect(
+        File('${mcsmRepo()}/mods/ui/made/textures/$t.png').existsSync(),
+        isTrue,
+        reason: t,
+      );
+    }
   });
 }

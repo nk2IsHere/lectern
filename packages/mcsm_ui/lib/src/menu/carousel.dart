@@ -400,8 +400,12 @@ class UiCarouselState extends State<UiCarousel> {
               top: (uiReferenceHeight - 1180) / 2 * px,
               width: _gradientWidth * px,
               height: (1180 + _dy) * px,
+              // A kit without the shade shows the art unshaded.
               child: const IgnorePointer(
-                child: UiImage('ui_carouselDisplay_backgroundGradient'),
+                child: UiImage(
+                  'ui_carouselDisplay_backgroundGradient',
+                  fallback: Color(0x00000000),
+                ),
               ),
             ),
             UiAt(

@@ -2,8 +2,10 @@
 """Our own UI kit for the setup before any install is found.
 
 The release ships no game art, so the setup's first screens draw with this
-kit: flat panels, rows, buttons, a slider, a toggle arrow and a back icon in
-the plain style of S2's menus, drawn here shape by shape from a few colours.
+kit: flat panels, rows, buttons, a slider, a toggle arrow, a back icon, the
+episode select's button, card frame, shade and glyphs in the plain style of
+S2's menus, drawn here shape by shape from a few colours. S1's look of the
+menu draws with it too, as S1 has none of these textures.
 No texture of the game is read, copied or traced. Each picture has the name
 and the size of the kit's texture it stands in for, so the kit's
 nine-slices cut it as they cut the game's:
@@ -208,6 +210,79 @@ def back_icon():
     p.save("ui_legend_backIcon")
 
 
+def carousel_button():
+    """The episode select's button in four states a quarter of the texture
+    apart, as the list rows: its region is texels 4 to 509 across and 15 to
+    112 down, the box four texels inside it."""
+    p = Picture(512, 512)
+    for state in range(4):
+        dy = 128 * state
+        x0, y0, x1, y1 = 8, 19 + dy, 505, 108 + dy
+        if state in (1, 3):
+            p.frame(4, 15 + dy, 509, 112 + dy, 4, YELLOW)
+        if state == 0:
+            p.button(x0, y0, x1, y1, 4)
+        else:
+            p.rect(x0, y0, x1, y1, BLACK)
+            p.rect(x0 + 4, y0 + 4, x1 - 4, y1 - 4, BLUE if state == 1 else NIGHT)
+    p.save("ui_carouselDisplay_mainButton")
+
+
+def card_frame():
+    """The frame of an episode card, three white texels at the edge, which
+    the select tints white on the selected card and black on the others."""
+    p = Picture(376, 212)
+    p.frame(0, 0, 376, 212, 3, WHITE)
+    p.save("ui_carouselElement_colorHolder")
+
+
+def card_shade():
+    """The shade under the cards: clear over the upper half, then black
+    rising smoothly to three quarters opaque at 90 % of the height."""
+    n = 512
+    p = Picture(n, n)
+    top, full = 0.5 * n, 0.9 * n
+    for y in range(n):
+        t = min(1.0, max(0.0, (y + 0.5 - top) / (full - top)))
+        a = round(192 * t * t * (3 - 2 * t))
+        if a:
+            p.rect(0, y, n, y + 1, (0, 0, 0, a))
+    p.save("ui_carouselDisplay_backgroundGradient")
+
+
+def warning():
+    """A white triangle's outline with an exclamation mark, which the
+    select tints yellow beside the note of a card that cannot start."""
+    n = 128
+    p = Picture(n, n)
+    top, left, right = (64.0, 14.0), (8.0, 114.0), (120.0, 114.0)
+    for y in range(n):
+        for x in range(n):
+            c = (x + 0.5, y + 0.5)
+            edge = (
+                _near(*c, *top, *left, 5)
+                or _near(*c, *top, *right, 5)
+                or _near(*c, *left, *right, 5)
+            )
+            mark = _near(*c, 64, 46, 64, 80, 5) or (c[0] - 64) ** 2 + (c[1] - 96) ** 2 <= 36
+            if edge or mark:
+                p.px[y * n + x] = WHITE
+    p.save("ui_stats_warning")
+
+
+def more_icon():
+    """A grey disc with a plus in it, the glyph of More Options."""
+    p = Picture(64, 64)
+    mid = 32.0
+    for y in range(64):
+        for x in range(64):
+            if (x + 0.5 - mid) ** 2 + (y + 0.5 - mid) ** 2 > 30 ** 2:
+                continue
+            ink = (22 <= x < 42 and 29 <= y < 35) or (29 <= x < 35 and 22 <= y < 42)
+            p.px[y * 64 + x] = (40, 40, 40, 255) if ink else (200, 200, 200, 255)
+    p.save("ui_legend_moreIcon")
+
+
 def fill():
     p = Picture(64, 64)
     p.rect(0, 0, 64, 64, WHITE)
@@ -225,6 +300,11 @@ def main():
     slider()
     arrow()
     back_icon()
+    more_icon()
+    carousel_button()
+    card_frame()
+    card_shade()
+    warning()
     fill()
 
 

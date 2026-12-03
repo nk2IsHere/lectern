@@ -353,7 +353,9 @@ The menu has the look of S2 or of S1 (`menu/menu_look.dart`). S2's is the defaul
 still picture and its music. S1's is the look of a game folder with S1's episodes alone, or of the player's choice in
 Settings, Display, Main Menu Look, a dropdown kept as `menuLook` in `launcher.json` and applied at once. It takes the
 kit from S1's season with Mojang Bitmap in place of each S2 font by its size over our own kit's textures
-(`mods/ui/made/`), our art of S1's first episode as the still picture and S1's UI sounds of the same names. Its live
+(`mods/ui/made/`), our art of S1's first episode as the still picture and S1's UI sounds of the same names. Our kit
+also holds the episode select's textures that S1 lacks: the button, the card's frame, the shade under the cards, the
+glyph of More Options and the warning glyph. Its live
 backdrop is S1's first episode with its audio on. S1's own `Menu_Main.lua` then plays its key art scene
 `adv_keyArt101` with its camera chore `ui_keyArt101.chore`, a montage of camera cuts over the fair whose last shot
 stays ([resdesc](../formats/telltale/resdesc.md)). Its `Menu_Main_Start` adds `ui_bgMusic_menuMain.scene`, which plays
