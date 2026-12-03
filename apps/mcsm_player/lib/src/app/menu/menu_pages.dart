@@ -11,6 +11,8 @@ import 'package:mcsm_ui/mcsm_ui.dart';
 import '../session/save_preview.dart' show previewFresh;
 import '../setup/game_tab.dart' show setupMenuPage;
 import '../setup/setup_screen.dart' show setupPageOf;
+import '../update/update_rows.dart' show newVersionLine;
+import '../update/updater.dart' show updateCheckOn;
 import 'controls_diagram.dart';
 import 'episode_pages.dart';
 import 'game_catalog.dart';
@@ -242,6 +244,12 @@ MenuPage _main(GameMenuState m) {
           () => _go(m, 'main', 'credits', 'credits'),
         ),
         UiMenuButton('exit', m.text('label_quit', 'Exit Game'), m.quit),
+        if (newVersionLine(
+              m.updater,
+              checkOn: updateCheckOn(m.widget.options.renderPrefs),
+            )
+            case final line?)
+          UiMenuText('newVersion', line, style: _newVersionStyle),
       ],
       onBack: m.quit,
     ),
@@ -252,6 +260,14 @@ MenuPage _main(GameMenuState m) {
     settings: null,
   );
 }
+
+/// The main page's line of a new version, in the panel's body text.
+const _newVersionStyle = UiTextStyle(
+  font: 'MenuBodyMedium',
+  glyphScale: 0.85,
+  shadowHeight: 2,
+  shadowColor: Color(0xCC000000),
+);
 
 /// Opens [page] from [from], keeping [button] focused there for the way
 /// back.

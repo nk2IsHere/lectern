@@ -8,6 +8,8 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../menu/game_catalog.dart';
+import '../update/update_rows.dart';
+import '../update/updater.dart';
 import 'setup_controller.dart';
 import 'setup_pages.dart';
 import 'setup_texts.dart';
@@ -27,6 +29,10 @@ UiSettingsTab gameTab(
   required void Function(int tab) open,
   required SetupController setup,
   String? home,
+  Updater? updater,
+  bool checkOn = true,
+  void Function(bool on)? onCheckOn,
+  void Function()? quit,
 }) {
   final episodes = [
     for (final l in catalog.values)
@@ -41,6 +47,14 @@ UiSettingsTab gameTab(
   }
   return UiSettingsTab('game', 'Game', [
     const UiSettingInfo('version', 'Version', value: playerBuildVersion),
+    if (updater != null)
+      ...updateRows(
+        updater,
+        checkOn: checkOn,
+        onCheckOn: onCheckOn ?? (_) {},
+        game: gameDir(),
+        quit: quit ?? () {},
+      ),
     UiSettingButton(
       'installs',
       'Installed Games',

@@ -13,6 +13,7 @@ import '../developer_options.dart';
 import '../launch/args.dart' show InputKind;
 import '../platform/bindings.dart';
 import '../setup/game_tab.dart';
+import '../update/updater.dart' show updateCheckKey, updateCheckOn;
 import 'audio_rows.dart';
 import 'game_menu.dart';
 import 'menu_look.dart';
@@ -61,7 +62,16 @@ UiSettingsPage settingsPage(GameMenuState m) => UiSettingsPage(
     _display(m),
     _graphics(m),
     _gameplay(m),
-    gameTab(m.widget.catalog, open: m.openSetup, setup: m.setup),
+    gameTab(
+      m.widget.catalog,
+      open: m.openSetup,
+      setup: m.setup,
+      updater: m.updater,
+      checkOn: updateCheckOn(m.widget.options.renderPrefs),
+      onCheckOn: (on) =>
+          m.widget.options.onRenderPref(updateCheckKey, on ? null : '0'),
+      quit: m.widget.onExit,
+    ),
   ],
   tab: m.settingsTab,
   onTab: m.setSettingsTab,

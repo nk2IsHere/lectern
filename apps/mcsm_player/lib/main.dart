@@ -11,6 +11,7 @@ import 'src/app/capture_mode.dart';
 import 'src/app/debug/slice_replay.dart';
 import 'src/app/launch/args.dart';
 import 'src/app/player_host.dart';
+import 'src/app/update/updater.dart';
 import 'src/mods.dart';
 
 // print, not debugPrint: throttled lines are lost at exit().
@@ -65,6 +66,7 @@ Future<void> main(List<String> argv) async {
     log('error: $e');
     exit(64);
   }
+  Updater.shared.log = log;
   if (McsmRelease.current case final r?) {
     log(
       'release ${r.version} (${r.commit}): tools in ${r.tools}, '

@@ -28,6 +28,7 @@ import '../platform/active_input.dart' show ActiveInputWatch;
 import '../platform/bindings.dart' show InputBindings;
 import '../setup/game_tab.dart' show setupMenuPage;
 import '../setup/setup_controller.dart';
+import '../update/updater.dart';
 import 'choice_record.dart';
 import 'credits_data.dart';
 import 'episode_pages.dart';
@@ -287,6 +288,11 @@ class GameMenuState extends State<GameMenu> {
   @override
   void initState() {
     super.initState();
+    updater.addListener(_setupChanged);
+    // The check is quiet: a failure only writes a log line.
+    unawaited(
+      updater.menuOpened(enabled: updateCheckOn(widget.options.renderPrefs)),
+    );
     unawaited(
       readLicences().then((l) {
         if (mounted) setState(() => licences = l);
@@ -442,6 +448,7 @@ class GameMenuState extends State<GameMenu> {
     _flush();
     _cardChanged.dispose();
     _setup?.removeListener(_setupChanged);
+    updater.removeListener(_setupChanged);
     super.dispose();
   }
 
@@ -488,6 +495,9 @@ class GameMenuState extends State<GameMenu> {
   void _setupChanged() {
     if (mounted) setState(() {});
   }
+
+  /// The player's updates, which the main page and Settings, Game show.
+  final updater = Updater.shared;
 
   /// Shows the Game Setup at its tab [tab].
   void openSetup(int tab) {

@@ -116,6 +116,8 @@ dependencies:
     path: ../../packages/mcsm_runtime
   mcsm_setup:
     path: ../../packages/mcsm_setup
+  mcsm_update:
+    path: ../../packages/mcsm_update
   mcsm_slice_scene:
     path: ../../packages/mcsm_slice_scene
   vector_math: ^2.1.4
