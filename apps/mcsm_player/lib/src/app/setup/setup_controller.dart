@@ -55,13 +55,7 @@ final class SetupController extends ChangeNotifier {
           SetupState(
             folder: folder ?? mcsmPath(''),
             cores: Platform.numberOfProcessors,
-          ) {
-    unawaited(
-      freeMemoryGb().then(
-        (gb) => this.state = _state.copyWith(freeMemoryGb: gb),
-      ),
-    );
-  }
+          );
 
   /// The player's setup, which the first start and Settings, Game share,
   /// and whose conversion goes on while the main menu shows.
@@ -141,9 +135,12 @@ final class SetupController extends ChangeNotifier {
     await readFreeSpace();
   }
 
+  /// Reads the free space of the game folder's disk and the free memory
+  /// that Parallel Tasks' Auto is taken from.
   Future<void> readFreeSpace() async {
     final free = await freeDiskBytes(_state.folder);
-    if (free != null) state = _state.copyWith(freeBytes: free);
+    final memory = await freeMemoryGb();
+    state = _state.copyWith(freeBytes: free, freeMemoryGb: memory);
   }
 
   void setSeasons(SetupSeasons s) => state = _state.copyWith(seasons: s);

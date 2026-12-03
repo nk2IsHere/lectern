@@ -13,6 +13,10 @@ import 'setup_pages.dart';
 import 'setup_texts.dart';
 import 'setup_update.dart';
 
+/// The overlays to update of each catalog that the menu read, listed once
+/// per read of the game folder.
+final _pendingOf = Expando<List<String>>();
+
 /// The menu's page of the Game Setup, which the tab Game opens.
 const setupMenuPage = 'setup';
 
@@ -49,7 +53,7 @@ UiSettingsTab gameTab(
                 'there.',
     ),
     gameFolderRow(
-      pending: overlaysToUpdate(gameDir()),
+      pending: _pendingOf[catalog] ??= overlaysToUpdate(gameDir()),
       update: setup.update,
       running: setup.updating,
       onUpdate: () => unawaited(setup.updateGameFolder()),
