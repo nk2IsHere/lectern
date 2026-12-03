@@ -27,7 +27,7 @@ A first-run setup in Lectern will do the same from a window.
 You need both seasons installed. Each install folder is the one with `Archives/` in it. The converted game takes about
 32 GB for both seasons. A build of the player takes about 2 to 7 GB more.
 
-1. Clone prismarine from the address that `apps/mcsm_player/pubspec.yaml` gives. Install the tools that its
+1. Clone [prismarine](https://github.com/nk2IsHere/prismarine.git). Install the tools that its
    building guide, `docs/building.md`, lists for your platform: the Flutter SDK, Rust, CMake, git, your platform's
    compiler and the GitHub CLI. Then put the `prismarine` command on your `PATH`, as the guide describes.
 2. Clone this repository and open a terminal in it.
@@ -64,7 +64,15 @@ apps/mcsm_player/build/mcsm-tool/bundle/bin/mcsm game update
 The first command lists what is out of date and the second brings it up to date. The update also makes the female
 Jesse of every episode, about 1.5 to 2.4 GB each. `--no-female` leaves them out.
 
+## License
+
+Lectern is free software under the [GNU General Public License, version 3](LICENSE). The licence covers our code
+and our own art only, not the games' files, which stay yours and are never part of this repository. The libraries
+and fonts that Lectern includes keep their own licences, listed in the app under Credits, Licences.
+
 The documentation for developers is in [docs/](docs/).
+<br>
+Built with stochastic parrots and human.
 
 [![Built on prismarine](https://img.shields.io/badge/built%20on-prismarine-2bb5a3)](https://github.com/nk2IsHere/prismarine.git)
 
