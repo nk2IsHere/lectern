@@ -156,6 +156,13 @@ void main() {
     expect(code, 1);
   });
 
+  test('--migrations-only makes no missing episode', () async {
+    folder(commits.last, skip: {'ep102'});
+    final (code, out) = await update(['--check', '--migrations-only']);
+    expect(out, isNot(contains('ep102: missing')));
+    expect((code, out.contains('game: current')), (0, true));
+  });
+
   test('a missing female overlay is made, unless --no-female', () async {
     folder(commits.last, skip: {'ep103_female'});
     final (code, out) = await update(['--check']);

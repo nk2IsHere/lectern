@@ -30,6 +30,12 @@ class GameUpdateCommand extends Command<int> {
   GameUpdateCommand(this.out, this.runSlicer) {
     argParser
       ..addFlag('check', help: 'Only say what is stale (exit 1 when any).')
+      ..addFlag(
+        'migrations-only',
+        help:
+            'Only migrate the overlays below the format and cook their '
+            'stale records: no season or episode is made.',
+      )
       ..addOption('season', allowed: ['s1', 's2'])
       ..addOption('slice', help: 'Only this episode (`ep101`, …).')
       ..addFlag(
@@ -120,9 +126,11 @@ class GameUpdateCommand extends Command<int> {
         if (f.season == season && only != null && f.name == only) f,
     ];
     // The plan: seasons to make, episodes to make again, records to cook.
+    final makes = !(argResults!['migrations-only'] as bool);
     final fresh = [
       for (final season in seasons)
-        if (!File('$game/$season/${SliceOverlays.metadataFile}').existsSync())
+        if (makes &&
+            !File('$game/$season/${SliceOverlays.metadataFile}').existsSync())
           season,
     ];
     // The migrations of the overlays below the tools' format, of the seasons
@@ -168,6 +176,7 @@ class GameUpdateCommand extends Command<int> {
         final why = await episodeStale('$game/${s.name}', repo);
         if (why.isEmpty) continue;
         if (overlayMetadata('$game/${s.name}') == null) {
+          if (!makes) continue;
           if (holdOf('$game/${s.name}') case final held?) {
             out.writeln('${s.name}: missing, held ($held)');
             continue;
