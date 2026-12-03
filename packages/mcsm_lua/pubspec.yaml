@@ -11,7 +11,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_lua
-      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
+      ref: 7b57437b0fc143dd77fc0911cc0e7b3770087419
 dev_dependencies:
   mcsm_paths:
     path: ../mcsm_paths
@@ -20,7 +20,7 @@ dev_dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_lua_native
-      ref: 7637d164fd2aa4709d6a4e5b4e202fa775a6f89a
+      ref: 7b57437b0fc143dd77fc0911cc0e7b3770087419
   telltale:
     path: ../telltale
   test: ^1.33.0
