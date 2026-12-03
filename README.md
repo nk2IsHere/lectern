@@ -64,13 +64,14 @@ apps/mcsm_player/build/mcsm-tool/bundle/bin/mcsm game update
 The first command lists what is out of date and the second brings it up to date. The update also makes the female
 Jesse of every episode, about 1.5 to 2.4 GB each. `--no-female` leaves them out.
 
+The documentation for developers is in [docs/](docs/).
+
 ## License
 
 Lectern is free software under the [GNU General Public License, version 3](LICENSE). The licence covers our code
 and our own art only, not the games' files, which stay yours and are never part of this repository. The libraries
 and fonts that Lectern includes keep their own licences, listed in the app under Credits, Licences.
 
-The documentation for developers is in [docs/](docs/).
 <br>
 Built with stochastic parrots and human.
 
