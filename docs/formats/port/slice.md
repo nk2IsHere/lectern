@@ -50,6 +50,8 @@ The manifest is one JSON object.
 | `season` | `s1` or `s2` |
 | `scene` | the main scene: the scene sliced, or an episode's first 3D scene |
 | `converter` | the converter tag, a fixed string bumped when outputs change shape (`3g-r2`) |
+| `format` | the game folder's format of the files (`gameFormat` of `mcsm_paths`) |
+| `arguments` | the arguments of `mcsm slice` after the install that make the slice whole (`["--episode=Minecraft101", "--views"]`) |
 | `profile` | the mounted boot: `{episodeSet, jesse, enabledSets}`, or null for the global mount (menu scenes) |
 | `warnings` | strings: problems that did not fail an asset (an added scene not in the boot, a bank map problem, flow problems, missing unluac) |
 | `agents` | every agent of every walked scene (below) |
@@ -257,8 +259,8 @@ back to them (`sliceRecord` of `mcsm_paths`).
 ## In the game folder
 
 - An episode of the game folder (`converted/game/<name>/`) holds the files above that differ from its season's, plus
-  `metadata.yml` (its dependencies and how it was made). Its manifest is trimmed (`trimManifest`): no `slice`,
-  `converter`, `references` (the strings bank's `audio/event_symbols.json` holds every event; `eventPath` reads it),
+  `metadata.yml` (its dependencies, its slice arguments as `slice:`, its `format` and `compatible` and how it was
+  made). Its manifest is trimmed (`trimManifest`): no `slice`, `converter`, `format`, `arguments`, `references` (the strings bank's `audio/event_symbols.json` holds every event; `eventPath` reads it),
   clips' `via`, voice sample counts or `profile.enabledSets`; the slicer's `warnings`, `audit`, `references`, the
   clips' `via` and the agents' and voice lines' `unresolved` entries are the episode's slice report,
   `$MCSM_DATA/reports/slices/<name>.json`, which the tools read through `sliceRecord`. Its `agents` and `symbols` are
