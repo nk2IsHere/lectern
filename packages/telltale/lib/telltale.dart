@@ -23,6 +23,7 @@ export 'src/io/byte_source.dart';
 export 'src/io/file_byte_source.dart';
 export 'src/io/game_install.dart';
 export 'src/io/inflate.dart';
+export 'src/lua/decompile/decompile.dart';
 export 'src/lua/lua52.dart';
 export 'src/lua/lua_eval.dart';
 export 'src/lua/lua_file.dart';

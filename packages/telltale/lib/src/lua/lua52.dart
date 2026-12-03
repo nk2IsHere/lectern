@@ -121,8 +121,14 @@ class LuaChunk {
   final LuaChunkHeader header;
   final LuaProto main;
 
-  static LuaChunk parse(Uint8List bytes, {String source = '?'}) {
-    final r = _Reader(bytes, source);
+  /// Reads the chunk [bytes]. With [latin1], each byte of a string becomes
+  /// one character, as a decompiler needs to print the bytes as they are.
+  static LuaChunk parse(
+    Uint8List bytes, {
+    String source = '?',
+    bool latin1 = false,
+  }) {
+    final r = _Reader(bytes, source)..byteChars = latin1;
     const sig = [0x1B, 0x4C, 0x75, 0x61];
     for (var i = 0; i < 4; i++) {
       if (r.u8() != sig[i]) {
@@ -254,7 +260,7 @@ class _Reader {
   final String source;
   int pos = 0;
   int intSize = 4, sizeTSize = 4, numberSize = 4;
-  bool integral = false;
+  bool integral = false, byteChars = false;
 
   void need(int n) {
     if (n < 0 || pos + n > b.length) {
@@ -324,6 +330,7 @@ class _Reader {
     need(n);
     final raw = b.sublist(pos, pos + n - 1);
     pos += n;
+    if (byteChars) return String.fromCharCodes(raw);
     try {
       return utf8.decode(raw);
     } on FormatException {

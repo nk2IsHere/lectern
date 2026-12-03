@@ -1,0 +1,21 @@
+local a, b, c = 1, 2.5, -3
+local s = "tab\there \"quoted\" back\\slash bell\a nul\000 high\200"
+local long = [=[
+first line
+second line
+third ]] line]=]
+local ends = [=[
+a
+b]]=]
+local big, tiny, huge, edge = 1.0E10, 1.0E-5, 3.4E38, 2147483647
+x = a + b * c - a / b % 4.728804
+y = (a + b) * (c - a) .. "s" .. s .. long
+z = -a + not b == #s
+w = --a
+v = (a .. b) .. c
+glob = {}
+glob.field = ends
+glob["not a name"] = big + tiny + huge + edge
+glob[1] = glob.field
+local n, m
+print(a, b, c, x, y, z, n, m)

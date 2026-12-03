@@ -5,5 +5,16 @@ environment:
   sdk: ^3.10.0
 resolution: workspace
 dev_dependencies:
+  crypto: ^3.0.6
   lints: ^6.1.0
+  prismarine_lua:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_lua
+      ref: 7b57437b0fc143dd77fc0911cc0e7b3770087419
+  prismarine_lua_native:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_lua_native
+      ref: 7b57437b0fc143dd77fc0911cc0e7b3770087419
   test: ^1.33.0
