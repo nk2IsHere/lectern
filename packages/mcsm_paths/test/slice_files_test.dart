@@ -12,13 +12,19 @@ void main() {
     '${tmp.path}/$rel',
   )..parent.createSync(recursive: true)).writeAsStringSync(text);
   String read(String slice, String rel) =>
-      File(sliceFile(slice, rel)).readAsStringSync();
+      sliceGameFile(slice, rel)!.readAsString();
+  Set<String> names(String slice, String rel) => {
+    for (final e in sliceEntries(slice, rel))
+      e.rel.substring(e.rel.lastIndexOf('/') + 1),
+  };
 
   test('a slice folder of its own reads as it is', () {
     write('slices/ep101/textures/a.png', 'a');
     final s = '${tmp.path}/slices/ep101';
-    expect(sliceFile(s, 'textures/a.png'), '$s/textures/a.png');
-    expect(sliceFile(s, 'textures/missing.png'), '$s/textures/missing.png');
+    expect(sliceGameFile(s, 'textures/a.png')!.path, '$s/textures/a.png');
+    expect(sliceGameFile(s, 'textures/missing.png'), isNull);
+    expect(sliceDiskPath(s, 'textures/a.png'), '$s/textures/a.png');
+    expect(sliceDiskPath(s, 'textures/missing.png'), '$s/textures/missing.png');
   });
 
   group('the game folder', () {
@@ -45,39 +51,38 @@ void main() {
       ep101 = '${tmp.path}/game/ep101';
     });
 
-    test('a name that differs only in case finds its file, as the game '
-        'does (sliceFile falls back to it on a volume that keeps case)', () {
-      expect(sliceFileByCase(ep101, 'textures/A.PNG'), '$ep101/textures/a.png');
-      expect(
-        sliceFileByCase(ep101, 'textures/B.png'),
-        '${tmp.path}/game/s1/textures/b.png',
-      );
-      // Not a file ep101's slice holds, in any case.
-      expect(sliceFileByCase(ep101, 'textures/C.png'), isNull);
-      expect(sliceFileByCase(ep101, 'textures/none.png'), isNull);
-    });
+    test(
+      'a name that differs only in case finds its file, as the game '
+      'does (sliceGameFile falls back to it on a volume that keeps case)',
+      () {
+        expect(
+          sliceFileByCase(ep101, 'textures/A.PNG'),
+          '$ep101/textures/a.png',
+        );
+        expect(
+          sliceFileByCase(ep101, 'textures/B.png'),
+          '${tmp.path}/game/s1/textures/b.png',
+        );
+        // Not a file ep101's slice holds, in any case.
+        expect(sliceFileByCase(ep101, 'textures/C.png'), isNull);
+        expect(sliceFileByCase(ep101, 'textures/none.png'), isNull);
+      },
+    );
 
     test("an episode reads its own file, else its season's it holds", () {
       expect(read(ep101, 'textures/a.png'), 'own a');
       expect(read(ep101, 'textures/b.png'), 'season b');
       // Another episode's files in the season are not its to read, as
       // GameApp.exe mounts only the episode's sets.
-      expect(File(sliceFile(ep101, 'textures/c.png')).existsSync(), isFalse);
-      expect(
-        File(sliceFile(ep101, 'json/chore/x.chore.json')).existsSync(),
-        isFalse,
-      );
+      expect(sliceGameFile(ep101, 'textures/c.png'), isNull);
+      expect(sliceGameFile(ep101, 'json/chore/x.chore.json'), isNull);
       expect(read(ep101, 'scripts/Menu.luac'), 'menu');
     });
 
     test("an episode's listings hold what its slice holds", () {
-      final names = {
-        for (final e in sliceListing(ep101, 'textures'))
-          e.uri.pathSegments.last,
-      };
-      expect(names, {'a.png', 'b.png'});
-      expect(sliceListing(ep101, 'scripts').length, 1);
-      expect(sliceListing(ep101, 'json/chore'), isEmpty);
+      expect(names(ep101, 'textures'), {'a.png', 'b.png'});
+      expect(sliceEntries(ep101, 'scripts').length, 1);
+      expect(sliceEntries(ep101, 'json/chore'), isEmpty);
       expect(slicePaths(ep101), [
         'manifest.json',
         'scripts/Menu.luac',
@@ -104,13 +109,7 @@ void main() {
         '${tmp.path}/game/fix',
         '${tmp.path}/game/hd',
       ]);
-      expect(
-        {
-          for (final e in sliceListing(ep101, 'textures'))
-            e.uri.pathSegments.last,
-        },
-        {'a.png', 'b.png', 'new.png'},
-      );
+      expect(names(ep101, 'textures'), {'a.png', 'b.png', 'new.png'});
     });
 
     test('a pointer adds an overlay from another directory, and its '
@@ -128,22 +127,13 @@ void main() {
       expect(read(ep101, 'scripts/Menu.lua'), 'mod menu');
       expect(read(ep101, 'fonts/f.json'), 'mod f');
       expect(read(ep101, 'scripts/Menu.luac'), 'menu');
-      expect(File(sliceFile(ep101, 'scripts/Other.lua')).existsSync(), isFalse);
-      expect(
-        File(sliceFile(ep101, 's1/scripts/Menu.lua')).existsSync(),
-        isFalse,
-      );
+      expect(sliceGameFile(ep101, 'scripts/Other.lua'), isNull);
+      expect(sliceGameFile(ep101, 's1/scripts/Menu.lua'), isNull);
       expect(SliceOverlays.of(ep101).mods, [
         '${tmp.path}/repo/mods/ui/s1',
         '${tmp.path}/repo/mods/ui',
       ]);
-      expect(
-        {
-          for (final e in sliceListing(ep101, 'scripts'))
-            e.uri.pathSegments.last,
-        },
-        {'Menu.lua', 'Menu.luac'},
-      );
+      expect(names(ep101, 'scripts'), {'Menu.lua', 'Menu.luac'});
       expect(slicePaths(ep101), contains('scripts/Menu.lua'));
       expect(slicePaths(ep101), isNot(contains('s1/scripts/Menu.lua')));
       expect(slicePaths(ep101), isNot(contains('s2/scripts/Other.lua')));

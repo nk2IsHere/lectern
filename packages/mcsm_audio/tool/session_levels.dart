@@ -20,6 +20,8 @@ import 'dart:typed_data';
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'ffmpeg_input.dart';
+
 String? _opt(List<String> args, String name) => args
     .where((a) => a.startsWith('--$name='))
     .map((a) => a.substring(name.length + 3))
@@ -64,7 +66,7 @@ void main(List<String> args) {
         '$cache/${src.hashCode.toRadixString(16)}_${channels}_$rate.f32';
     if (!File(key).existsSync()) {
       final r = Process.runSync('ffmpeg', [
-        '-v', 'error', '-y', '-i', src, '-f', 'f32le', //
+        '-v', 'error', '-y', '-i', ffmpegInput(src) ?? src, '-f', 'f32le', //
         // ffmpeg's -ac 4 remixes quad to 4.0 (FL FR FC BC); quad stays.
         if (channels <= 2) ...['-ac', '$channels'], '-ar', '$rate', key,
       ]);
@@ -87,11 +89,11 @@ void main(List<String> args) {
   }
 
   PcmSource? voice(String file) {
-    final src = sliceFile(slice, 'audio/voice/$file');
-    if (!File(src).existsSync()) return null;
+    final src = sliceDiskPath(slice, 'audio/voice/$file');
+    if (diskGameFile(src) == null) return null;
     final p = Process.runSync('ffprobe', [
       '-v', 'error', '-select_streams', 'a:0', '-show_entries', //
-      'stream=channels,sample_rate', '-of', 'csv=p=0', src,
+      'stream=channels,sample_rate', '-of', 'csv=p=0', ffmpegInput(src) ?? src,
     ]);
     final f = (p.stdout as String).trim().split(',');
     final rate = int.parse(f[0]), ch = int.parse(f[1]);

@@ -101,7 +101,7 @@ class InputMappers {
       _slice = null;
 
   /// The records of [slice]'s `json/imap`, an episode's and its season's
-  /// (sliceListing).
+  /// (sliceEntries).
   InputMappers.ofSlice(String slice, [void Function(String)? log])
     : dir = null,
       _log = log ?? ((_) {}),

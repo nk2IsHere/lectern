@@ -333,19 +333,14 @@ final class _EpisodeView {
 }
 
 // alloc-cold: a path looked up once per file (callers keep the answer).
-/// [rel] in [slice] (a file or a folder): the first of its overlays that
-/// has it for the slice (SliceOverlays); the slice's own path when none
-/// has it. A slice of its own is the plain path.
-String sliceFile(String slice, String rel) => _slicePath(slice, rel, false);
-
 // alloc-cold: a path looked up once per file (callers keep the answer).
-/// [rel] in [slice] as [sliceFile] finds it, of either form: the path that
-/// a file or a folder of a packed overlay would have in the overlay's
-/// folder. A reader that reads by path finds an archive's entry at that
-/// path through [diskGameFile].
-String sliceDiskPath(String slice, String rel) => _slicePath(slice, rel, true);
-
-String _slicePath(String slice, String rel, bool packed) {
+/// [rel] in [slice] (a file or a folder) in the first of its overlays that
+/// has it for the slice (SliceOverlays), the slice's own path when none
+/// has it. A file or a folder of a packed overlay gives the path it would
+/// have in the overlay's folder. A reader that reads by path finds an
+/// archive's entry at that path through [diskGameFile] and lists a folder
+/// through [diskFiles].
+String sliceDiskPath(String slice, String rel) {
   final o = SliceOverlays.of(slice);
   final own = '${o.own}/$rel';
   if (o._layers.length == 1) return own;
@@ -354,13 +349,10 @@ String _slicePath(String slice, String rel, bool packed) {
       final f = pk.file(rel);
       if (f != null) {
         if (!o._reads(l, rel, folder: false)) continue;
-        if (!f.packed) return f.path;
-        if (packed) return f.diskPath;
-        throw _packedError(rel, l.dir);
+        return f.diskPath;
       }
       if (pk.hasFolder(rel) && o._reads(l, rel, folder: true)) {
-        if (packed) return '${l.dir}/$rel';
-        throw _packedError(rel, l.dir);
+        return '${l.dir}/$rel';
       }
       continue;
     }
@@ -442,11 +434,6 @@ Map<String, String> _namesOf(String dir) {
   };
 }
 
-StateError _packedError(String rel, String dir) => StateError(
-  '$rel is in the archive of $dir and has no path of its own. Read it with '
-  'sliceGameFile or list it with sliceEntries.',
-);
-
 // alloc-cold: a path looked up once.
 /// The file [rel] of the overlay folder [dir] itself, of either form, or
 /// null.
@@ -473,6 +460,35 @@ GameFile? diskGameFile(String path) {
     cut = path.lastIndexOf('/', cut - 1);
   }
   return null;
+}
+
+// alloc-cold: a folder listed once (callers keep the listing).
+/// The files of the folder at [path] on disk, or the entries of a packed
+/// overlay's archive under the path that the folder would have in the
+/// overlay's folder ([sliceDiskPath]), with the overlay's loose files
+/// there. Empty when neither is there.
+List<GameFile> diskFiles(String path, {bool recursive = false}) {
+  for (var cut = path.lastIndexOf('/'); cut > 0;) {
+    final dir = path.substring(0, cut);
+    if (PackedLayer.at(dir) != null) {
+      return [
+        for (final e in overlayEntries(
+          dir,
+          path.substring(cut + 1),
+          recursive: recursive,
+        ))
+          ?e.file,
+      ];
+    }
+    if (File('$dir/${SliceOverlays.metadataFile}').existsSync()) break;
+    cut = path.lastIndexOf('/', cut - 1);
+  }
+  final d = Directory(path);
+  if (!d.existsSync()) return const [];
+  return [
+    for (final e in listSlashed(d, recursive: recursive))
+      if (e is File) GameFile.file(e.path),
+  ];
 }
 
 // alloc-cold: a folder listed once (callers keep the listing).
@@ -525,9 +541,12 @@ GameFile? sliceGameFile(String slice, String rel) {
 }
 
 // alloc-cold: a folder listed once (callers keep the listing).
-/// The entries of folder [rel] in [slice]'s overlays of either form, as
-/// [sliceListing] gives them. Each has its path in the overlay and its
-/// file, a folder a null file.
+/// The entries of folder [rel] in [slice]'s overlays (recursive with
+/// [recursive]), of either form, an earlier overlay's entry hiding a later
+/// one's at the same path, a dependency's kept to what the slice holds
+/// (SliceOverlays). Each has its path in the overlay and its file, a
+/// folder a null file. Without [mods] the overlays on top are left out,
+/// which gives the files as the game shipped them.
 List<({String rel, GameFile? file})> sliceEntries(
   String slice,
   String rel, {
@@ -587,47 +606,6 @@ List<GameFile> sliceFiles(
     ?e.file,
 ];
 
-// alloc-cold: a folder looked up once.
-/// The folders that hold [rel] in [slice]'s overlays, the first first. A
-/// dependency's holds other overlays' files too: [sliceListing] keeps to
-/// the slice's.
-List<String> sliceFolders(String slice, String rel) => [
-  for (final l in SliceOverlays.of(slice)._layers)
-    if (l.packed?.hasFolder(rel) ?? false)
-      throw _packedError(rel, l.dir)
-    else if (Directory('${l.dir}/$rel').existsSync())
-      '${l.dir}/$rel',
-];
-
-// alloc-cold: a folder listed once (callers keep the listing).
-/// The entries of folder [rel] in [slice]'s overlays (recursive with
-/// [recursive]), an earlier overlay's entry hiding a later one's at the
-/// same path, a dependency's kept to what the slice holds
-/// (SliceOverlays). Each entry keeps its own path. Without [mods] the
-/// overlays on top are left out: the files as the game shipped them.
-List<FileSystemEntity> sliceListing(
-  String slice,
-  String rel, {
-  bool recursive = false,
-  bool mods = true,
-}) {
-  final o = SliceOverlays.of(slice);
-  final seen = <String>{};
-  final out = <FileSystemEntity>[];
-  for (final l in o._layers) {
-    if (!mods && l.onTop) continue;
-    if (l.packed?.hasFolder(rel) ?? false) throw _packedError(rel, l.dir);
-    final d = Directory('${l.dir}/$rel');
-    if (!d.existsSync()) continue;
-    for (final e in listSlashed(d, recursive: recursive)) {
-      final path = e.path.substring(l.dir.length + 1);
-      if (!o._lists(l, path, folder: e is Directory)) continue;
-      if (seen.add(path.toLowerCase())) out.add(e);
-    }
-  }
-  return out;
-}
-
 /// A set of paths and their folders, compared without case, as sorted
 /// 64-bit hashes: about 1 MB for S2's largest episode, where the text
 /// would be several.
@@ -679,7 +657,7 @@ final class _PathSet {
 }
 
 // alloc-cold: once per tool run.
-/// Every file [slice] holds (its whole view: [sliceListing] of every
+/// Every file [slice] holds (its whole view: [sliceEntries] of every
 /// folder), as paths under it, sorted.
 List<String> slicePaths(String slice) {
   final o = SliceOverlays.of(slice);

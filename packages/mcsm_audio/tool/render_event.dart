@@ -15,6 +15,8 @@ import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
 
+import 'ffmpeg_input.dart';
+
 String? _opt(List<String> args, String name) => args
     .where((a) => a.startsWith('--$name='))
     .map((a) => a.substring(name.length + 3))
@@ -32,7 +34,7 @@ void main(List<String> args) {
     final key = '$cache/${src.hashCode.toRadixString(16)}_$channels.f32';
     if (!File(key).existsSync()) {
       final r = Process.runSync('ffmpeg', [
-        '-v', 'error', '-y', '-i', src, '-f', 'f32le', //
+        '-v', 'error', '-y', '-i', ffmpegInput(src) ?? src, '-f', 'f32le', //
         // ffmpeg's -ac 4 remixes quad to 4.0 (FL FR FC BC); quad stays.
         if (channels <= 2) ...['-ac', '$channels'], '-ar', '$rate', key,
       ]);
@@ -55,7 +57,7 @@ void main(List<String> args) {
     final key = '$cache/${src.hashCode.toRadixString(16)}_${w.channels}.f32';
     if (!File(key).existsSync()) {
       final r = Process.runSync('ffmpeg', [
-        '-v', 'error', '-y', '-i', src, '-f', 'f32le', //
+        '-v', 'error', '-y', '-i', ffmpegInput(src) ?? src, '-f', 'f32le', //
         // ffmpeg's -ac 4 remixes quad to 4.0 (FL FR FC BC); quad stays.
         if (w.channels <= 2) ...['-ac', '${w.channels}'],
         '-ar',

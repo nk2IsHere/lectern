@@ -26,6 +26,8 @@ import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio/testing.dart';
 
+import 'ffmpeg_input.dart';
+
 String? _opt(List<String> args, String name) => args
     .where((a) => a.startsWith('--$name='))
     .map((a) => a.substring(name.length + 3))
@@ -63,7 +65,10 @@ void main(List<String> args) {
     if (ch == null || r == null) {
       final p = Process.runSync('ffprobe', [
         '-v', 'error', '-select_streams', 'a:0', '-show_entries', //
-        'stream=channels,sample_rate', '-of', 'csv=p=0', src,
+        'stream=channels,sample_rate',
+        '-of',
+        'csv=p=0',
+        ffmpegInput(src) ?? src,
       ]);
       if (p.exitCode != 0) return null;
       final f = (p.stdout as String).trim().split(',');
@@ -73,7 +78,7 @@ void main(List<String> args) {
     final key = '$cache/${src.hashCode.toRadixString(16)}_${ch}_$r.f32';
     if (!File(key).existsSync()) {
       final res = Process.runSync('ffmpeg', [
-        '-v', 'error', '-y', '-i', src, '-f', 'f32le', //
+        '-v', 'error', '-y', '-i', ffmpegInput(src) ?? src, '-f', 'f32le', //
         // ffmpeg's -ac 4 remixes quad to 4.0 (FL FR FC BC); quad stays.
         if (ch <= 2) ...['-ac', '$ch'], '-ar', '$r', key,
       ]);
@@ -83,10 +88,10 @@ void main(List<String> args) {
   }
 
   PcmSource? load(String src, {int? channels, int? rate}) {
-    if (!File(src).existsSync()) return null;
+    if (diskGameFile(src) == null) return null;
     final d = decode(src, channels: channels, rate: rate);
     if (d == null) return null;
-    final b = File(d.$1).readAsBytesSync();
+    final b = diskGameFile(d.$1)!.bytes();
     return MemoryPcmSource(
       b.buffer.asFloat32List(b.offsetInBytes, b.lengthInBytes ~/ 4),
       channels: d.$2,
@@ -94,7 +99,7 @@ void main(List<String> args) {
     );
   }
 
-  final voiceDir = sliceFile(slice, 'audio/voice');
+  final voiceDir = sliceDiskPath(slice, 'audio/voice');
   final engine = fmodEngine(
     audio.banks,
     audio.mixer(),
@@ -117,14 +122,7 @@ void main(List<String> args) {
       for (final d in b.byPath.values)
         if (d.isMixState && d.path != null) d.path!: d,
   };
-  final voices = Directory(voiceDir).existsSync()
-      ? (Directory(voiceDir)
-            .listSync()
-            .whereType<File>()
-            .map((f) => f.uri.pathSegments.last)
-            .toList()
-          ..sort())
-      : <String>[];
+  final voices = [for (final f in diskFiles(voiceDir)) f.baseName]..sort();
   final rnd = math.Random(seed + 7);
   // 3D events move around the listener (their own generator, so the rest of
   // the script stays as it was).

@@ -101,25 +101,12 @@ void main() {
       ..writeAsStringSync('loose a');
     final f = sliceGameFile('$dir/ep101', 'textures/a.png')!;
     expect((f.packed, f.readAsString()), (false, 'loose a'));
-    expect(sliceFile('$dir/ep101', 'textures/a.png'), f.path);
+    expect(sliceDiskPath('$dir/ep101', 'textures/a.png'), f.path);
   });
 
-  test('sliceFile, sliceListing and sliceFolders fail on a packed path', () {
+  test("a path that no overlay holds is the slice's own path", () {
     expect(
-      () => sliceFile('$packed/ep101', 'meshes/m.glb'),
-      throwsA(isA<StateError>()),
-    );
-    expect(
-      () => sliceListing('$packed/ep101', 'meshes'),
-      throwsA(isA<StateError>()),
-    );
-    expect(
-      () => sliceFolders('$packed/ep101', 'textures'),
-      throwsA(isA<StateError>()),
-    );
-    // A path that no overlay holds stays the slice's own path.
-    expect(
-      sliceFile('$packed/ep101', 'textures/none.png'),
+      sliceDiskPath('$packed/ep101', 'textures/none.png'),
       '$packed/ep101/textures/none.png',
     );
   });
@@ -129,17 +116,32 @@ void main() {
       final p = sliceDiskPath('$packed/ep101', rel);
       expect(
         p.substring(packed.length),
-        sliceFile('$folder/ep101', rel).substring(folder.length),
+        sliceDiskPath('$folder/ep101', rel).substring(folder.length),
         reason: rel,
       );
       if (rel == 'textures') continue;
       expect(
         diskGameFile(p)!.bytes(),
-        File(sliceFile('$folder/ep101', rel)).readAsBytesSync(),
+        File(sliceDiskPath('$folder/ep101', rel)).readAsBytesSync(),
       );
     }
     expect(diskGameFile('$packed/ep101/meshes/none.glb'), isNull);
     expect(diskGameFile('$folder/ep101/meshes/none.glb'), isNull);
+  });
+
+  test("a folder's path lists the same files in either form", () {
+    Map<String, String> files(String path) => {
+      for (final f in diskFiles(path, recursive: true))
+        f.baseName: utf8.decode(f.bytes()),
+    };
+    for (final rel in ['meshes', 'textures', 'scripts']) {
+      final p = files(sliceDiskPath('$packed/ep101', rel));
+      expect(p, files(sliceDiskPath('$folder/ep101', rel)), reason: rel);
+      expect(p, isNotEmpty, reason: rel);
+    }
+    expect(files('$packed/ep101/textures').keys, ['a.png']);
+    expect(diskFiles('$packed/ep101/none'), isEmpty);
+    expect(diskFiles('$folder/ep101/none'), isEmpty);
   });
 
   test('the cooked folder packs into cooked.zip, which a recook rewrites '

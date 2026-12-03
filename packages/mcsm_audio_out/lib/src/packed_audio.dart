@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_audio_out/prismarine_audio_out.dart';
 
@@ -33,33 +31,13 @@ final _mappedBanks = <String>{};
 void mapBankAudio(Iterable<String> dirs) {
   for (final dir in dirs) {
     if (!_mappedBanks.add(dir)) continue;
-    final overlay = _packedOverlayOf(dir);
-    if (overlay == null) continue;
     try {
-      for (final e in overlayEntries(
-        overlay,
-        dir.substring(overlay.length + 1),
-        recursive: true,
-      )) {
-        if (e.file case final f?) _map(f);
-      }
+      diskFiles(dir, recursive: true).forEach(_map);
     } on StateError {
       _mappedBanks.remove(dir);
       rethrow;
     }
   }
-}
-
-/// The packed overlay folder that holds the path [path], or null when the
-/// path is in a folder overlay or in no overlay.
-String? _packedOverlayOf(String path) {
-  for (var cut = path.lastIndexOf('/'); cut > 0;) {
-    final dir = path.substring(0, cut);
-    if (PackedLayer.at(dir) != null) return dir;
-    if (File('$dir/${SliceOverlays.metadataFile}').existsSync()) return null;
-    cut = path.lastIndexOf('/', cut - 1);
-  }
-  return null;
 }
 
 void _map(GameFile f) {
