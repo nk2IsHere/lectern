@@ -972,6 +972,10 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 - `game_menu_data_test` fails on a computer whose S2 store holds no playthrough of Ep202, as on Windows. Ep107's and
   Ep108's cards are black in that test.
+- A game folder with S1's episodes alone shows the episode select without its art: the key art behind the texts is
+  black, the cards are grey and the glyph of More Options is a black square
+  (`$MCSM_DATA/evidence/setupcheck/12_episode_select_s1_only.png`), also on a start straight to the main menu. The
+  main menu's still art of the same picture shows. Not traced.
 - The UI layer is inside the game area's listener: a screen that takes the pointer must keep its clicks from the game.
 - Releases (`$MCSM_DATA/evidence/bundles/`): the macOS `.dmg`, the Windows zip and the Linux tarball and AppImage were
   built from the branch and started from copies outside the checkout with no SDK on `PATH`, unattended. The macOS
