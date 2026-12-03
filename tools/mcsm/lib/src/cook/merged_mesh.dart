@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:mcsm_paths/mcsm_paths.dart' show listSlashed;
+import 'package:mcsm_paths/mcsm_paths.dart' show listSlashed, readText;
 
 import '../slice/shader_native.dart' show effectsFile;
 
@@ -388,7 +388,7 @@ class MergedProgram {
 /// (head, tail), the head's last line, which a body carries before its
 /// material part, and the tail's first line.
 (String, String, String, String) _framework(String file, {String prefix = ''}) {
-  final text = effectsFile(file).readAsStringSync();
+  final text = readText(effectsFile(file));
   final at = text.indexOf('// SURFACE');
   final head = '$prefix${text.substring(0, at)}';
   final tail = text.substring(at + '// SURFACE'.length);
@@ -407,7 +407,7 @@ const _legacyPixelTail = '#ifdef SURFACE_UNLIT';
 /// The merged form of [members], all of one group.
 MergedProgram mergeMesh(String name, List<MeshMember> members) {
   final (fragHead, fragTail, _, _) = _framework('mesh.glsl');
-  final common = effectsFile('common.glsl').readAsStringSync();
+  final common = readText(effectsFile('common.glsl'));
   final (vertHead, vertTail, _, _) = _framework(
     'mesh_vertex.glsl',
     prefix: '$common\n',
@@ -706,7 +706,7 @@ String _body(
   String src,
 ) {
   final (_, _, fragLast, fragFirst) = _framework('mesh.glsl');
-  final common = effectsFile('common.glsl').readAsStringSync();
+  final common = readText(effectsFile('common.glsl'));
   final (_, _, vertLast, vertFirst) = _framework(
     'mesh_vertex.glsl',
     prefix: '$common\n',
@@ -720,8 +720,7 @@ String _body(
     (stems[name.substring(0, dot)] ??= {})[name.substring(dot + 1)] = f.path;
   }
   final bodies = <String, String>{};
-  String body(String rel) =>
-      bodies[rel] ??= File('$src/$rel').readAsStringSync();
+  String body(String rel) => bodies[rel] ??= readText(File('$src/$rel'));
   final groups = SplayTreeMap<String, List<MeshMember>>();
   final refused = <String>[];
   for (final stem in stems.keys.toList()..sort()) {
@@ -729,10 +728,10 @@ String _body(
     final fragPath = s['frag'], vertPath = s['vert'];
     final frag = fragPath == null
         ? null
-        : MeshStage.parse(File(fragPath).readAsStringSync());
+        : MeshStage.parse(readText(File(fragPath)));
     final vert = vertPath == null
         ? null
-        : MeshStage.parse(File(vertPath).readAsStringSync());
+        : MeshStage.parse(readText(File(vertPath)));
     // A clip distance (a cascade's) has no canonical slot yet.
     if (frag == null || vert == null || vert.defines.containsKey('V_CLIP')) {
       refused.add(stem);

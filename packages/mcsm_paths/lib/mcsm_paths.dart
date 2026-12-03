@@ -21,6 +21,7 @@ export 'src/game_format.dart';
 export 'src/list_slashed.dart';
 export 'src/overlay_pack.dart';
 export 'src/packed_layer.dart' show PackedLayer;
+export 'src/read_text.dart';
 export 'src/slice_files.dart';
 
 /// The data root.

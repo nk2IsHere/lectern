@@ -17,6 +17,7 @@ import 'package:mcsm_look/mcsm_look.dart'
         programSamplers,
         upscaleColumnsShader,
         upscaleRowsShader;
+import 'package:mcsm_paths/mcsm_paths.dart' show readText;
 import 'package:telltale/telltale.dart';
 
 import 'shader_frame_s2.g.dart';
@@ -455,7 +456,7 @@ ShaderSliceSummary writeEffectShaders({
   _write(
     dir,
     'shaders/buffers.glsl',
-    utf8.encode(effectsFile('buffers.glsl').readAsStringSync()),
+    utf8.encode(readText(effectsFile('buffers.glsl'))),
   );
   _write(
     dir,
@@ -481,7 +482,7 @@ String bodyOnce(String dir, String effect, String text) {
 }
 
 /// An effects file of mcsm_convert's, as text.
-String _effectFile(String path) => effectsFile(path).readAsStringSync();
+String _effectFile(String path) => readText(effectsFile(path));
 
 void _write(String dir, String rel, List<int> bytes) => File('$dir/$rel')
   ..parent.createSync(recursive: true)

@@ -27,10 +27,10 @@ const pulledLocation = 15;
   if (!f.existsSync()) {
     return (object: const <String>[], instance: const <String>[]);
   }
-  var text = f.readAsStringSync();
+  var text = readText(f);
   final inc = RegExp(r'#include "([^"]+)"').firstMatch(text);
   if (inc != null && File('$src/${inc[1]}').existsSync()) {
-    text += File('$src/${inc[1]}').readAsStringSync();
+    text += readText(File('$src/${inc[1]}'));
   }
   return pixelRowReads(text);
 }
@@ -156,7 +156,7 @@ Future<CookedPrograms> _cookPrograms(
   for (final f in listSlashed(dir, recursive: true).whereType<File>()) {
     if (f.path.contains('/bodies/')) continue;
     if (f.path.endsWith('.vert')) {
-      final l = pulledLocationFor(f.readAsStringSync());
+      final l = pulledLocationFor(readText(f));
       if (l < location) location = l;
     } else if (f.path.endsWith('.frag')) {
       final r = _pixelReads(src, f.path);
@@ -198,12 +198,12 @@ void _pulledTree(
       // Included by the programs as "<effect>/bodies/<hash>.glsl".
       File('${dst.path}/$effect/bodies/${parts.last}')
         ..createSync(recursive: true)
-        ..writeAsStringSync(pulledBody(f.readAsStringSync()));
+        ..writeAsStringSync(pulledBody(readText(f)));
       continue;
     }
     if (bodiesOnly) continue;
     final name = parts.last;
-    final text = f.readAsStringSync();
+    final text = readText(f);
     final String? pulled;
     if (name.endsWith('.vert')) {
       pulled = pulledVertex(

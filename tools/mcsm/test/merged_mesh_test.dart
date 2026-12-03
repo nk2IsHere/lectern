@@ -70,43 +70,48 @@ void main() {
 }
 ''';
 
+/// Writes a slice's Mesh tree of two specular materials of one key into
+/// [dir], one with a normal map and its material buffer in another
+/// register, with [eol] as the line end of every file.
+void _twoMaterials(String dir, {String eol = '\n'}) {
+  final (fragLast, fragFirst) = _around('mesh.glsl');
+  final (vertLast, vertFirst) = _around('mesh_vertex.glsl');
+  void write(String rel, String text) => File('$dir/Mesh/$rel')
+    ..createSync(recursive: true)
+    ..writeAsStringSync(text.replaceAll('\n', eol));
+  write(
+    'bodies/a.glsl',
+    'framework\n$fragLast\n#define SURFACE_SPECULAR\n'
+        'void surface(SurfaceIn s, inout SurfaceOut o) {\n'
+        '  o.albedo = vec3(1.0);\n}\n$fragFirst\nrest\n',
+  );
+  write(
+    'bodies/b.glsl',
+    'vec4 pre0, pre1;\nvoid materialValues() {\n'
+        '  pre0 = vec4(uintBitsToFloat(cb4.data[3].x));\n}\n'
+        'framework\n$fragLast\n#define SURFACE_SPECULAR\n'
+        'vec3 surfaceNormal(SurfaceIn s) {\n  return vec3(0.0, 0.0, 1.0);\n}\n'
+        'void surface(SurfaceIn s, inout SurfaceOut o) {\n'
+        '  o.albedo = pre0.xyz;\n}\n$fragFirst\nrest\n',
+  );
+  write(
+    'bodies/v.glsl',
+    'framework\n$vertLast\nvec4 surfaceUv() {\n  return vec4(0.0);\n}\n'
+        '$vertFirst\nrest\n',
+  );
+  const key = 'q0.s0000000000100.d00000008.p0';
+  write('0/aaaa.$key.frag', _frag('cb2', 'a'));
+  write('0/aaaa.$key.vert', _vert('v'));
+  write('0/bbbb.$key.frag', _frag('cb4', 'b'));
+  write('0/bbbb.$key.vert', _vert('v'));
+}
+
 void main() {
   test('two materials of a key merge into one program', () {
     final dir = Directory.systemTemp.createTempSync('merged_mesh');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final (fragLast, fragFirst) = _around('mesh.glsl');
-    final (vertLast, vertFirst) = _around('mesh_vertex.glsl');
-    void write(String rel, String text) => File('${dir.path}/Mesh/$rel')
-      ..createSync(recursive: true)
-      ..writeAsStringSync(text);
-    // Two specular materials, one with a normal map, whose material buffer
-    // sits in another register.
-    write(
-      'bodies/a.glsl',
-      'framework\n$fragLast\n#define SURFACE_SPECULAR\n'
-          'void surface(SurfaceIn s, inout SurfaceOut o) {\n'
-          '  o.albedo = vec3(1.0);\n}\n$fragFirst\nrest\n',
-    );
-    write(
-      'bodies/b.glsl',
-      'vec4 pre0, pre1;\nvoid materialValues() {\n'
-          '  pre0 = vec4(uintBitsToFloat(cb4.data[3].x));\n}\n'
-          'framework\n$fragLast\n#define SURFACE_SPECULAR\n'
-          'vec3 surfaceNormal(SurfaceIn s) {\n  return vec3(0.0, 0.0, 1.0);\n}\n'
-          'void surface(SurfaceIn s, inout SurfaceOut o) {\n'
-          '  o.albedo = pre0.xyz;\n}\n$fragFirst\nrest\n',
-    );
-    write(
-      'bodies/v.glsl',
-      'framework\n$vertLast\nvec4 surfaceUv() {\n  return vec4(0.0);\n}\n'
-          '$vertFirst\nrest\n',
-    );
+    _twoMaterials(dir.path);
     const key = 'q0.s0000000000100.d00000008.p0';
-    write('0/aaaa.$key.frag', _frag('cb2', 'a'));
-    write('0/aaaa.$key.vert', _vert('v'));
-    write('0/bbbb.$key.frag', _frag('cb4', 'b'));
-    write('0/bbbb.$key.vert', _vert('v'));
-
     final r = mergeSliceMesh(dir.path);
     expect(r.refused, isEmpty);
     expect(r.programs, hasLength(1));
@@ -138,6 +143,23 @@ void main() {
     expect(p.vertBody, contains('case 0u: return surfaceUv_0();'));
     final index = jsonDecode(mergedIndex(r.programs)) as Map;
     expect((index['bbbb.$key'] as Map)['program'], p.name);
+  });
+
+  test('a Mesh tree with CRLF line ends merges as with LF', () {
+    final lfDir = Directory.systemTemp.createTempSync('merged_lf');
+    final crlfDir = Directory.systemTemp.createTempSync('merged_crlf');
+    addTearDown(() {
+      lfDir.deleteSync(recursive: true);
+      crlfDir.deleteSync(recursive: true);
+    });
+    _twoMaterials(lfDir.path);
+    _twoMaterials(crlfDir.path, eol: '\r\n');
+    final lf = mergeSliceMesh(lfDir.path), crlf = mergeSliceMesh(crlfDir.path);
+    expect(crlf.programs, hasLength(1));
+    expect(crlf.refused, lf.refused);
+    expect(crlf.programs.single.frag, lf.programs.single.frag);
+    expect(crlf.programs.single.fragBody, lf.programs.single.fragBody);
+    expect(crlf.programs.single.vertBody, lf.programs.single.vertBody);
   });
 
   test('materials of other surface flags get programs of their own', () {

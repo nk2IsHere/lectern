@@ -36,7 +36,7 @@ class NativeMesh {
     List<FxPack> packs, {
     Iterable<Map<String, Object?>> slots = const [],
   }) {
-    String read(String path) => effectsFile(path).readAsStringSync();
+    String read(String path) => readText(effectsFile(path));
     final references = <String, (FxPack, FxProgramKey, int)>{};
     // The reference key wherever a pack holds it, for a material whose
     // first pack has only keys the generator refuses (Xara's house:

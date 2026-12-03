@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart' show readText;
 import 'package:prismarine_shaders/prismarine_shaders.dart';
 
 import '../slice/shader_bundle.dart';
@@ -79,10 +80,10 @@ Future<(int, ShaderBundleReport?, Map<String, String>)> cookTtPrograms(
   for (final f in Directory(emittedDir).listSync().whereType<File>()) {
     final name = f.uri.pathSegments.last;
     if (!name.endsWith('.vert') && !name.endsWith('.frag')) continue;
-    add(name, f.readAsStringSync());
+    add(name, readText(f));
   }
   for (final MapEntry(key: name, value: file) in sources.entries) {
-    add('$name.${stages[name] ?? 'frag'}', File(file).readAsStringSync());
+    add('$name.${stages[name] ?? 'frag'}', readText(File(file)));
   }
   // The shader index reads the slice's buffer declarations beside the tree;
   // S1's blocks are its programs' own.
@@ -286,7 +287,7 @@ void _preprocess(
               orElse: () => throw StateError('no include $name'),
             );
         out.add('// ---- $name ----');
-        _preprocess(file.readAsStringSync(), defined, out, includeDirs);
+        _preprocess(readText(file), defined, out, includeDirs);
         out.add('// ---- end $name ----');
       }
       continue;
