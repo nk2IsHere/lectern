@@ -171,7 +171,7 @@ const ownBackdrop = 'episode_art_ep101';
 String setupBackdropOf(UiAssets assets) =>
     assets.image(setupBackdrop) != null ? setupBackdrop : ownBackdrop;
 
-String? _modsDir() => switch (mcsmRepo()) {
+String? _modsDir() => switch (mcsmRoot()) {
   final r? when Directory('$r/mods/ui/made').existsSync() => '$r/mods/ui',
   _ => null,
 };
