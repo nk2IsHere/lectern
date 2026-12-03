@@ -3,8 +3,13 @@
 // treasure room, read from the overlays' manifests without a session.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:mcsm_paths/mcsm_paths.dart';
+
+/// An overlay that the player does not play as it is: its [fit] and its
+/// [overlay] by name, the episode's own or one it depends on, such as `s1`.
+typedef OverlayProblem = ({OverlayFit fit, String overlay});
 
 /// One playable overlay of the game folder.
 final class CatalogEntry {
@@ -16,6 +21,7 @@ final class CatalogEntry {
     required this.scene,
     this.jesse = 'male',
     this.overlays = const {},
+    this.problem,
   });
 
   /// The overlay's folder name, such as `ep201` or `adv_forestTreehouse`.
@@ -40,6 +46,10 @@ final class CatalogEntry {
   /// [jesse]'s values, such as `ep101_female` beside `ep101`.
   final Map<String, String> overlays;
 
+  /// Why this player does not play the overlay at [path], null when it
+  /// does.
+  final OverlayProblem? problem;
+
   /// The episode holds [voice]'s Jesse, `male` or `female`, in its own
   /// overlay or in one beside it.
   bool holds(String voice) => voice == jesse || overlays.containsKey(voice);
@@ -58,6 +68,7 @@ final class CatalogEntry {
       scene: scene,
       jesse: voice,
       overlays: {...overlays, jesse: this.path}..remove(voice),
+      problem: overlayProblem(path),
     );
   }
 
@@ -93,7 +104,7 @@ Map<int, List<CatalogEntry>> readCatalog([String? root]) {
   if (!dir.existsSync()) return out;
   for (final d in dir.listSync().whereType<Directory>()) {
     final name = d.uri.pathSegments.where((p) => p.isNotEmpty).last;
-    final head = _head(File('${d.path}/manifest.json'));
+    final head = _head(d.path);
     if (head == null) continue;
     final season = RegExp(r'"season"\s*:\s*"s(\d)"').firstMatch(head)?[1];
     final set = RegExp(r'"episodeSet"\s*:\s*"([^"]+)"').firstMatch(head)?[1];
@@ -107,6 +118,7 @@ Map<int, List<CatalogEntry>> readCatalog([String? root]) {
       episodeSet: set,
       scene: scene ?? '',
       jesse: jesse ?? 'male',
+      problem: overlayProblem('${dir.path}/$name'),
     );
     (out[e.season] ??= []).add(e);
   }
@@ -149,6 +161,7 @@ CatalogEntry _grouped(List<CatalogEntry> same) {
     episodeSet: top.episodeSet,
     scene: top.scene,
     jesse: top.jesse,
+    problem: top.problem,
     overlays: {
       for (final e in same.skip(1))
         if (e.jesse != top.jesse) e.jesse: e.path,
@@ -172,14 +185,37 @@ CatalogEntry? episodeOf(
   return null;
 }
 
-/// The manifest's first 64 KB. Its boot facts come before its agents and
-/// files, and the whole file is megabytes.
-String? _head(File f) {
-  if (!f.existsSync()) return null;
-  final raf = f.openSync();
-  try {
-    return utf8.decode(raf.readSync(65536), allowMalformed: true);
-  } finally {
-    raf.closeSync();
+/// The first 64 KB of the overlay [dir]'s manifest, a file or an entry of
+/// its archive. Its boot facts come before its agents and files, and the
+/// whole file is megabytes.
+String? _head(String dir) {
+  final f = overlayGameFile(dir, 'manifest.json');
+  if (f == null) return null;
+  return utf8.decode(
+    f.range(0, math.min(65536, f.length)),
+    allowMalformed: true,
+  );
+}
+
+/// The first overlay of [path] and the overlays it depends on, nearest
+/// first, whose files this player does not read ([overlayFit] for
+/// [gameFormat]), or null when it reads them all.
+OverlayProblem? overlayProblem(String path) {
+  final game = path.substring(0, path.lastIndexOf('/'));
+  final seen = <String>{};
+  OverlayProblem? walk(String name) {
+    if (!seen.add(name)) return null;
+    final meta = SliceOverlays.metadataOf('$game/$name');
+    // A folder without `metadata.yml` is a slice of its own, outside the
+    // game folder's formats.
+    if (meta == null) return null;
+    final fit = overlayFit(meta);
+    if (fit != OverlayFit.readable) return (fit: fit, overlay: name);
+    for (final d in SliceOverlays.dependenciesOf(meta)) {
+      if (walk(d) case final p?) return p;
+    }
+    return null;
   }
+
+  return walk(path.substring(path.lastIndexOf('/') + 1));
 }

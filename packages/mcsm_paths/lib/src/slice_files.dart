@@ -231,6 +231,9 @@ final class SliceOverlays {
         _ => const [],
       };
 
+  /// The `metadata.yml` of the overlay [dir], or null without one.
+  static Map? metadataOf(String dir) => _yaml('$dir/$metadataFile');
+
   static String _nameOf(String dir) => dir.substring(dir.lastIndexOf('/') + 1);
 
   static Map? _yaml(String path) {
