@@ -41,6 +41,7 @@ final class MenuBackdrop {
   Session? _session;
   PlayerArgs? _args;
   int? _season;
+  bool _audio = false;
   int _generation = 0;
   bool _shown = false;
   bool _opening = false;
@@ -54,10 +55,16 @@ final class MenuBackdrop {
   bool get waiting => _opening || (_session != null && !_shown);
 
   /// Opens the backdrop of [entry]'s season, an episode of it, as [host]
-  /// runs, unless that season's backdrop is open or opening. A backdrop of
-  /// another season closes first.
-  Future<void> open(PlayerArgs host, CatalogEntry entry) async {
-    if (_season == entry.season) return;
+  /// runs, unless that season's backdrop is open or opening with the same
+  /// [audio]. A backdrop of another season closes first. With [audio] the
+  /// session plays its scene's music and sounds, as S1's menu does in the
+  /// look of S1, rendered and not heard when the host is muted.
+  Future<void> open(
+    PlayerArgs host,
+    CatalogEntry entry, {
+    bool audio = false,
+  }) async {
+    if (_season == entry.season && _audio == audio) return;
     if (_mode == 'off') return;
     if ((_mode == 'on' ? null : menuMemoryShort(_needMb)) case final why?) {
       log('menu backdrop: the still key art stays ($why)');
@@ -67,9 +74,10 @@ final class MenuBackdrop {
     await _close();
     final generation = ++_generation;
     _season = entry.season;
+    _audio = audio;
     final args = _args = PlayerArgs.parse([
       '--slice=${entry.path}',
-      '--audio=off',
+      '--audio=${!audio || !host.audio ? 'off' : (host.audioMuted ? 'mute' : 'on')}',
       '--saves=off',
       '--snapshots=off',
       '--pad=off',

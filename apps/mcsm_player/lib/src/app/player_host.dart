@@ -40,6 +40,7 @@ import 'menu/game_catalog.dart';
 import 'menu/game_menu.dart';
 import 'menu/menu_backdrop.dart';
 import 'menu/menu_kit.dart';
+import 'menu/menu_look.dart';
 import 'menu/playthrough.dart';
 import 'menu/save_preview_render.dart';
 import 'platform/active_input.dart';
@@ -351,6 +352,7 @@ class _PlayerHostState extends State<PlayerHost> {
           log: _log,
           sound: widget.args.audio,
           muted: widget.args.audioMuted,
+          look: _look,
         ).then((k) {
           if (!mounted) return;
           setState(() => _kit = k.kit);
@@ -667,6 +669,8 @@ class _PlayerHostState extends State<PlayerHost> {
       _bindings = b;
       _settings.bindings = b.toJson();
     }),
+    menuLook: MenuLook.fromId(_settings.menuLook),
+    onMenuLook: _setMenuLook,
     audio: _audioChoice,
     audioDevices: _audioWatch.devices,
     audioOpened: _audioWatch.opened,
@@ -676,6 +680,41 @@ class _PlayerHostState extends State<PlayerHost> {
       c.apply();
     }),
   );
+
+  /// The menu's look as the game folder and the player's choice give it.
+  MenuLook get _look =>
+      menuLookOf(_catalog, MenuLook.fromId(_settings.menuLook));
+
+  /// Keeps the look [l] and applies it at once: the kit, its sounds and
+  /// the backdrop of the look's season.
+  // alloc-cold: a change of a setting.
+  void _setMenuLook(MenuLook l) {
+    final was = _look;
+    _settings.menuLook = l.id;
+    if (_look == was) return setState(() {});
+    final old = _menuAudio;
+    _menuAudio = null;
+    unawaited(old?.pause());
+    unawaited(
+      loadMenuKit(
+        log: _log,
+        sound: widget.args.audio,
+        muted: widget.args.audioMuted,
+        look: _look,
+      ).then((k) {
+        if (!mounted) return;
+        setState(() => _kit = k.kit);
+        _menuAudio = k.audio;
+        final one = _look == MenuLook.seasonOne;
+        final entry = _catalog[one ? 1 : 2]
+            ?.where((e) => e.isEpisode)
+            .firstOrNull;
+        if (entry != null && _menu) {
+          unawaited(_backdrop.open(widget.args, entry, audio: one));
+        }
+      }),
+    );
+  }
 
   /// The audio output that the player chose, kept with the launcher's
   /// settings, and the devices that Settings > Audio lists.
@@ -719,12 +758,14 @@ class _PlayerHostState extends State<PlayerHost> {
           backdropShown: _backdrop.shown,
           previews: _previews,
           onBackdropSeason: (season) {
-            final entry = _catalog[season]
+            // S1's look always shows S1's menu scene, with its music.
+            final one = _look == MenuLook.seasonOne;
+            final entry = (_catalog[one ? 1 : season] ?? _catalog[1])
                 ?.where((e) => e.isEpisode)
                 .firstOrNull;
             // Opened after the menu's own first frame while the menu shows.
             if (entry != null && _menu) {
-              unawaited(_backdrop.open(widget.args, entry));
+              unawaited(_backdrop.open(widget.args, entry, audio: one));
             }
             _backdropAsked = true;
             // Called from the menu's own build or setup.

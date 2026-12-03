@@ -67,6 +67,11 @@ class LauncherSettings {
   Object? get bindings => _read()['bindings'];
   set bindings(Object? b) => _write('bindings', b);
 
+  /// The look of the main menu that the player chose, `s2` or `s1`, null
+  /// when never chosen.
+  Object? get menuLook => _read()['menuLook'];
+  set menuLook(Object? l) => _write('menuLook', l);
+
   /// The audio output that the player chose as `AudioOutputChoice.toJson`
   /// gives it, null when never chosen.
   Object? get audioOutput => _read()['audioOutput'];

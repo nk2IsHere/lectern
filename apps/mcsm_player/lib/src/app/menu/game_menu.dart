@@ -33,6 +33,7 @@ import 'game_catalog.dart';
 import 'jesse_choice.dart';
 import 'licences.dart';
 import 'menu_kit.dart' show MenuAudio;
+import 'menu_look.dart';
 import 'menu_pages.dart';
 import 'menu_service.dart';
 import 'playthrough.dart' show nextFreeSlot;
@@ -72,6 +73,8 @@ final class PlayerOptions {
     this.audioDevices = const [],
     this.audioOpened,
     this.onAudio,
+    this.menuLook = MenuLook.seasonTwo,
+    this.onMenuLook,
   });
 
   final InputDevice inputDevice;
@@ -100,6 +103,11 @@ final class PlayerOptions {
   final List<AudioDevice> audioDevices;
   final AudioOpened? audioOpened;
   final void Function(AudioOutputChoice)? onAudio;
+
+  /// The look of the main menu that the player chose, which [onMenuLook]
+  /// keeps and applies.
+  final MenuLook menuLook;
+  final void Function(MenuLook)? onMenuLook;
 }
 
 class GameMenu extends StatefulWidget {
@@ -168,6 +176,10 @@ class GameMenu extends StatefulWidget {
 }
 
 class GameMenuState extends State<GameMenu> {
+  /// The still picture of the main page in the menu's look.
+  String get stillArt =>
+      menuStillArt(menuLookOf(widget.catalog, widget.options.menuLook));
+
   /// The pages open, the top one shown.
   final pages = <String>['main'];
 
@@ -556,7 +568,7 @@ class GameMenuState extends State<GameMenu> {
     // A settings page of an episode draws over that episode's art.
     final ownArt = page.settings != null ? page.backdrop : null;
     final keyArtShown = page.side
-        ? page.backdrop == keyArt(1)
+        ? page.backdrop == stillArt
         : page.carousel == null && ownArt == null;
     _coverArt(!keyArtShown);
     final Widget screen = page.settings != null
@@ -582,7 +594,7 @@ class GameMenuState extends State<GameMenu> {
         ? UiSideMenu(
             page.page,
             key: ValueKey(page.page.id),
-            backdrop: page.backdrop == keyArt(1) ? null : page.backdrop,
+            backdrop: page.backdrop == stillArt ? null : page.backdrop,
             firstItemTop: shown == 'main'
                 ? _mainListTop
                 : UiSideLayout.firstItemTop,
@@ -616,7 +628,7 @@ class GameMenuState extends State<GameMenu> {
               child: AnimatedOpacity(
                 opacity: widget.backdropShown ? 0 : 1,
                 duration: const Duration(milliseconds: 600),
-                child: UiImage(keyArt(1), cover: true),
+                child: UiImage(stillArt, cover: true),
               ),
             ),
           // The list pages and the settings dim it, fading with the page.

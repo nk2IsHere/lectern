@@ -1,0 +1,63 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_player/src/app/menu/game_catalog.dart';
+import 'package:mcsm_player/src/app/menu/menu_look.dart';
+
+CatalogEntry _ep(String name, int season) => CatalogEntry(
+  name: name,
+  path: '/game/$name',
+  season: season,
+  episodeSet: 'Minecraft${name.substring(2)}',
+  scene: 'adv_x.scene',
+);
+
+void main() {
+  final both = {
+    1: [_ep('ep101', 1)],
+    2: [_ep('ep201', 2)],
+  };
+  final oneOnly = {
+    1: [_ep('ep101', 1)],
+  };
+  final twoOnly = {
+    2: [_ep('ep201', 2)],
+  };
+
+  test("the look is the one season's, else the player's choice", () {
+    expect(menuLookOf(oneOnly, MenuLook.seasonTwo), MenuLook.seasonOne);
+    expect(menuLookOf(twoOnly, MenuLook.seasonOne), MenuLook.seasonTwo);
+    expect(menuLookOf(both, MenuLook.seasonOne), MenuLook.seasonOne);
+    expect(menuLookOf(both, MenuLook.seasonTwo), MenuLook.seasonTwo);
+    expect(MenuLook.fromId(null), MenuLook.seasonTwo);
+    expect(MenuLook.fromId('s1'), MenuLook.seasonOne);
+  });
+
+  test("the still art is S2's key art or our art of S1", () {
+    expect(
+      menuStillArt(MenuLook.seasonTwo),
+      'ui_carouselDisplay_imageEpisode1',
+    );
+    expect(menuStillArt(MenuLook.seasonOne), 'episode_art_ep101');
+  });
+
+  test('the row is a dropdown of both looks with both seasons', () {
+    MenuLook? picked;
+    final row = menuLookRow(both, MenuLook.seasonTwo, (l) => picked = l);
+    expect(row.values, ['Season Two', 'Season One']);
+    expect(row.index, 0);
+    expect(row.dropdown, isTrue);
+    expect(row.disabled, isNull);
+    row.onChanged(1);
+    expect(picked, MenuLook.seasonOne);
+  });
+
+  test('with one season the row shows it and says why it takes no pick', () {
+    final row = menuLookRow(oneOnly, MenuLook.seasonTwo, (_) => fail('picked'));
+    expect(row.values, ['Season One']);
+    expect(
+      row.disabled,
+      'The main menu has the look of Season One, the one season converted. '
+      'Convert Season Two in Settings, Game to choose.',
+    );
+    row.onChanged(0);
+  });
+}

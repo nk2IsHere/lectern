@@ -59,9 +59,13 @@ final class UiSettingChoice extends UiSetting {
     super.example,
     this.valueExample,
     this.valueDisabled,
+    this.alwaysDropdown = false,
   });
 
   static const segmentsUpTo = 3;
+
+  /// Draws the values as a dropdown whatever their number and length.
+  final bool alwaysDropdown;
 
   final List<String> values;
   final int index;
@@ -84,6 +88,7 @@ final class UiSettingChoice extends UiSetting {
   static const _segmentChars = [0, 28, 14, 9];
 
   bool get dropdown =>
+      alwaysDropdown ||
       values.length > segmentsUpTo ||
       values.any((v) => v.length > _segmentChars[values.length]);
 }

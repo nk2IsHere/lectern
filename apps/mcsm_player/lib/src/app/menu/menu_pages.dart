@@ -228,7 +228,7 @@ MenuPage _main(GameMenuState m) {
       onBack: m.quit,
     ),
     side: true,
-    backdrop: keyArt(1),
+    backdrop: m.stillArt,
     body: null,
     carousel: null,
     settings: null,

@@ -8,6 +8,7 @@ import 'package:mcsm_setup/mcsm_setup.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import '../menu/menu_kit.dart' show MenuAudio;
+import '../menu/menu_look.dart' show seasonOneFont;
 import 'tool_path.dart';
 
 /// The folder of the setup's look in the data folder.
@@ -31,13 +32,6 @@ const seasonOneFonts = [
   'mojangBitmap_medium',
   'mojangBitmap_small',
 ];
-
-/// The S1 font that stands in for the S2 font [name] by its size.
-String seasonOneFont(String name) => name.contains('Small')
-    ? 'mojangBitmap_small'
-    : name.contains('Large')
-    ? 'mojangBitmap_big'
-    : 'mojangBitmap_medium';
 
 /// The season whose files the setup's look in [dir] holds, or null when
 /// it holds none.

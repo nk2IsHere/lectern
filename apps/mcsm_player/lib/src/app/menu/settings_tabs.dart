@@ -14,6 +14,7 @@ import '../launch/args.dart' show InputKind;
 import '../platform/bindings.dart';
 import 'audio_rows.dart';
 import 'game_menu.dart';
+import 'menu_look.dart';
 import 'menu_pages.dart' show keyArt;
 import 'prompts_row.dart';
 
@@ -161,6 +162,11 @@ UiSettingsTab _display(GameMenuState m) {
       example: (_) => _SubtitleExample(_sizes[sizeIndex]),
     ),
     ...brightnessRows(m),
+    menuLookRow(
+      m.widget.catalog,
+      m.widget.options.menuLook,
+      (l) => m.widget.options.onMenuLook?.call(l),
+    ),
     ...UiSettingsExtensions.rowsOf('display', MenuOptions(m)),
   ]);
 }
@@ -322,7 +328,7 @@ List<UiSetting> brightnessRows(GameMenuState m) {
       'The brightness of the game\'s picture. Menus and text keep their '
       'own brightness. The default is the middle of the slider.';
   Widget example(BuildContext _) =>
-      UiBrightness(value: v, child: UiImage(keyArt(1), cover: true));
+      UiBrightness(value: v, child: UiImage(m.stillArt, cover: true));
   return [
     UiSettingSlider(
       'brightness',

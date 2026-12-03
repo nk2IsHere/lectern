@@ -118,7 +118,10 @@ The setup has no sound in this state. Once an install is found, the setup reads 
 look switches.
 
 With only S1 installed (decision 4), the main menu behind the Flutter pages is S1's own 3D main menu scene, live in
-the renderer with its music, as S1's menu is in the shipped game, in place of S2's key art and music; the kit stays
+the renderer with its music, as S1's menu is in the shipped game, in place of S2's key art and music: the live
+backdrop's session of S1's first episode runs with its audio on, so S1's `Menu_Main.lua` shows `adv_keyArt101.scene`
+with its camera chore `ui_keyArt101.chore` and its `Menu_Main_Start` adds `ui_bgMusic_menuMain.scene`, which plays
+`event:/Music/101/mus_ivorLight_MainMenu`; the kit stays
 S1's font with the UI mod's own textures. Once S2 is converted, the menu takes S2's look. With both seasons converted,
 Settings, Display has a row Main Menu Look (Season Two by default, or Season One with S1's scene, music and font),
 which applies at once and is kept with the player's options; with one season it shows that season and cannot change.

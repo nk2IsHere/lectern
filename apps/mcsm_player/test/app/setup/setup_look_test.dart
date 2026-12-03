@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_player/src/app/menu/menu_look.dart' show seasonOneFont;
 import 'package:mcsm_player/src/app/setup/setup_look.dart';
 import 'package:mcsm_player/src/app/setup/tool_path.dart';
 import 'package:mcsm_setup/mcsm_setup.dart';
