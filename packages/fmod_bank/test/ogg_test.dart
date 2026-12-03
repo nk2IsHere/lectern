@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:fmod_bank/fmod_bank.dart';
@@ -99,6 +100,20 @@ void main() {
     expect(granules, [0, 0, 1600, 4000]);
   });
 
+  // Ep202's voice line 386446147 is the one sample of S2 with setup
+  // 632b1fac (a census of every voice sample of both seasons).
+  test('the table holds every setup of the census, each under its CRC', () {
+    final census = [
+      for (final l in File('tool/setup_crcs.txt').readAsLinesSync())
+        if (l.trim().isNotEmpty && !l.startsWith('#')) int.parse(l, radix: 16),
+    ];
+    expect(census, contains(0x632b1fac));
+    expect(vorbisSetups.keys.toSet(), census.toSet());
+    for (final MapEntry(:key, :value) in vorbisSetups.entries) {
+      expect(_crc32(base64.decode(value.packet)), key);
+    }
+  });
+
   test('unknown setup CRC throws', () {
     expect(
       () => vorbisToOgg(sample(audio, crc: 0x12345678), name: 'x'),
@@ -137,4 +152,15 @@ void main() {
       throwsFormatException,
     );
   });
+}
+
+int _crc32(List<int> bytes) {
+  var c = 0xFFFFFFFF;
+  for (final b in bytes) {
+    c ^= b;
+    for (var k = 0; k < 8; k++) {
+      c = c & 1 != 0 ? (c >> 1) ^ 0xEDB88320 : c >> 1;
+    }
+  }
+  return c ^ 0xFFFFFFFF;
 }

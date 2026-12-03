@@ -1,4 +1,4 @@
-# Vorbis setup-packet CRC32s used by MCSM S1+S2 banks and voice (census 2026-10-10: 12,405 S1 + 17,881 S2 samples).
+# Vorbis setup-packet CRC32s that the banks and voice lines of S1 and S2 use, the female Jesse's voice sets included (632b1fac: Ep202's line 386446147 alone).
 a4f666fc
 be82e3b1
 571c7954
@@ -16,3 +16,4 @@ d6e0bbd4
 b62ad8df
 08474b3b
 28f00387
+632b1fac

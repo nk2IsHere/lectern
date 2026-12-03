@@ -71,14 +71,14 @@ Every voice file and bank sample of both seasons converts by these paths with 0 
 - Packets are stored as `[u16 size][data]`.
 - The Ogg stream is rebuilt from an identification header, a comment header, the setup packet (looked up by its CRC32) and then the packets.
   The id header's channels and rate come from the FSB5 sample.
-  Its blocksizes come from the setup's table entry: 256/2048 for all 17 setups in use.
+  Its blocksizes come from the setup's table entry: 256/2048 for all 18 setups in use.
 - Granule position: `+= prev/4 + cur/4`, where blocksize = `(pkt[0] & 2) ? long : short`.
   Every setup in use has exactly two modes with blockflags [0, 1].
   The last granule is set to the sample count.
-- 17 setup CRCs are in use, and all 17 setup packets are byte-identical to stock libvorbisenc 1.3.7 VBR output, so they can be regenerated without an FMOD-derived codebook table.
+- 18 setup CRCs are in use (S2's female voice sets add one, `632b1fac`, Ep202's line 386446147 alone), and all 18 setup packets are byte-identical to stock libvorbisenc 1.3.7 VBR output, so they can be regenerated without an FMOD-derived codebook table.
 - A setup packet carries no sample rate. [LOCAL research/2026-10-10/audio/setup_rates.py]
   The table's (channels, rate, quality) only records where libvorbisenc emits that packet.
-  With quality held fixed, 7 of the 17 setups also come out at other rates (32, 44.1 and 48 kHz give the same packet), while 10 come out only at the recorded rate.
+  With quality held fixed, 8 of the 18 setups also come out at other rates (32, 44.1 and 48 kHz give the same packet), while 10 come out only at the recorded rate.
   Channels must match, since the setup's mapping encodes the channel coupling.
 - Re-encoding to Opus would be lossy.
 
