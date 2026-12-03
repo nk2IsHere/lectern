@@ -32,6 +32,12 @@ class CookCommand extends Command<int> {
             'pulled data in its pulled/).',
       )
       ..addFlag('force', help: 'Cook even when the cache is fresh.')
+      ..addFlag(
+        'progress',
+        help:
+            'Print a progress line before each scene, '
+            '"progress: cook <slice> graphics <done>/<all>".',
+      )
       ..addOption(
         'array-texels',
         allowed: ['rgba8', 'stored'],
@@ -114,6 +120,16 @@ class CookCommand extends Command<int> {
     final fold =
         argResults!['out'] == null &&
         (into == 'archive' || (into == null && PackedLayer.packedAt(slice)));
+    // S1's programs are translated with impellerc's own includes.
+    if (argResults!['programs'] == true &&
+        _season(slice) == 's1' &&
+        mcsmImpellerc() == null) {
+      out.writeln(
+        'cook: impellerc not found; set PRISMARINE_IMPELLERC or run '
+        'prismarine build once',
+      );
+      return 1;
+    }
     final replaced = <String>{};
     await _cook(slice, replaced);
     if (fold) out.writeln('archives: ${foldCook(slice, replaced)} entries');
@@ -267,9 +283,14 @@ class CookCommand extends Command<int> {
         out.writeln('  failed: $f: ${r!.failed[f]}');
       }
     }
-    for (final s in scenes) {
+    final progress = argResults!['progress'] == true;
+    final name = slice.substring(slice.lastIndexOf('/') + 1);
+    for (final (i, s) in scenes.indexed) {
       final stem = s.substring(0, s.length - '.fscene'.length);
       if (only != null && stem != only) continue;
+      if (progress) {
+        out.writeln('progress: cook $name graphics $i/${scenes.length}');
+      }
       final dir = '$pulledRoot/$stem';
       if (argResults!['force'] != true && cookFresh(slice, dir)) {
         out.writeln('$stem: fresh');

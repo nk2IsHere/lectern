@@ -68,7 +68,11 @@ Future<String?> makeSlice(
       0) {
     return null;
   }
-  if (await runSlicer(['cook', made, '--programs']) != 0) return null;
+  progress('${s.name} cooking programs');
+  if (await runSlicer(['cook', made, '--programs', '--progress']) != 0) {
+    return null;
+  }
+  progress('${s.name} cooking schedule');
   if (await runSlicer(['cook', made, '--schedule']) != 0) return null;
   return made;
 }
