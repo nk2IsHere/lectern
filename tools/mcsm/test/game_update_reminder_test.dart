@@ -167,6 +167,15 @@ void main() {
     expect(code, 1);
   });
 
+  test('--slice takes several episodes', () async {
+    folder(commits.last, skip: {'ep101', 'ep102', 'ep103'});
+    final (code, out) = await update(['--check', '--slice=ep101,ep102']);
+    expect(out, contains('ep101: missing'));
+    expect(out, contains('ep102: missing'));
+    expect(out, isNot(contains('ep103: missing')));
+    expect(code, 1);
+  });
+
   test('--migrations-only makes no missing episode', () async {
     folder(commits.last, skip: {'ep102'});
     final (code, out) = await update(['--check', '--migrations-only']);

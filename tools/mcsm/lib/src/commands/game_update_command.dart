@@ -37,7 +37,10 @@ class GameUpdateCommand extends Command<int> {
             'stale records: no season or episode is made.',
       )
       ..addOption('season', allowed: ['s1', 's2'])
-      ..addOption('slice', help: 'Only this episode (`ep101`, …).')
+      ..addOption(
+        'slice',
+        help: 'Only these episodes, separated by commas (`ep101,ep102`).',
+      )
       ..addFlag(
         'female',
         defaultsTo: true,
@@ -95,7 +98,8 @@ class GameUpdateCommand extends Command<int> {
       out.writeln('game: $e');
       return 1;
     }
-    final only = argResults!['slice'] as String?;
+    // `--slice=ep101,ep102` limits the update to those slices.
+    final only = (argResults!['slice'] as String?)?.split(',').toSet();
     final into = argResults!['into'] as String?;
     final game = (argResults!['out'] as String?) ?? gameDir();
     final seasons = [
@@ -112,7 +116,7 @@ class GameUpdateCommand extends Command<int> {
     // The slices a season is made from, without the female overlays.
     List<GameSlice> seasonSlices(String season) => [
       for (final s in gameSlices)
-        if (s.season == season && (only == null || s.name == only)) s,
+        if (s.season == season && (only == null || only.contains(s.name))) s,
     ];
     // Each episode is followed by its female overlay, so an episode's two
     // Jesses are made one after the other.
@@ -123,7 +127,7 @@ class GameUpdateCommand extends Command<int> {
           if (f.name == '${s.name}_female') f,
       ],
       for (final f in female)
-        if (f.season == season && only != null && f.name == only) f,
+        if (f.season == season && only != null && only.contains(f.name)) f,
     ];
     // The plan: seasons to make, episodes to make again, records to cook.
     final makes = !(argResults!['migrations-only'] as bool);
@@ -141,7 +145,7 @@ class GameUpdateCommand extends Command<int> {
         for (final p in migrationPlans(game))
           if (seasons.contains(p.$1.season) &&
               !fresh.contains(p.$1.season) &&
-              (only == null || p.$1.name == only))
+              (only == null || only.contains(p.$1.name)))
             p,
       ];
     } on NewerFormat catch (e) {
