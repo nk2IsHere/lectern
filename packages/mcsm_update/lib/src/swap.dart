@@ -177,7 +177,14 @@ Future<void> _start(String? path, void Function(String) log) async {
   log('self-update: starting $path');
   try {
     if (Platform.isMacOS) {
-      await Process.run('open', [path]);
+      // A start through `open` gets the environment of the session. The
+      // player's own variables go along, such as the data folder in
+      // MCSM_DATA.
+      await Process.run('open', [
+        for (final MapEntry(:key, :value) in Platform.environment.entries)
+          if (key.startsWith('MCSM_')) ...['--env', '$key=$value'],
+        path,
+      ]);
       return;
     }
     await Process.start(
