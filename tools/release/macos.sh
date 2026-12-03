@@ -1,0 +1,96 @@
+#!/bin/zsh
+# Builds the macOS release of the player: a universal app with the mcsm tool,
+# impellerc, the mods and the shader sources inside, in a .dmg with its
+# SHA-256. The app has an ad hoc signature only.
+#
+#   tools/release/macos.sh [--out=<folder>] [--no-build]
+#
+# --out is the folder of the .dmg, build/release of the repository by
+# default. --no-build packs the app of the last `prismarine build macos
+# --universal`. The app's name is PRODUCT_NAME of the macOS runner's
+# AppInfo.xcconfig, the one place that sets it.
+set -euo pipefail
+
+repo=${0:A:h:h:h}
+app_src=$repo/apps/mcsm_player
+out=$repo/build/release
+build=1
+for a in "$@"; do
+  case $a in
+    --out=*) out=${a#--out=} ;;
+    --no-build) build=0 ;;
+    *) print -u2 "macos.sh: unknown argument $a"; exit 64 ;;
+  esac
+done
+
+name=$(sed -n 's/^PRODUCT_NAME *= *//p' $app_src/macos/Runner/Configs/AppInfo.xcconfig)
+version=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' $app_src/pubspec.yaml)
+engine=$(sed -n 's/^engine: *//p' $app_src/prismarine.yaml)
+commit=$(git -C $repo rev-parse --short=8 HEAD)
+work=$repo/build/release-work/macos
+rm -rf $work
+mkdir -p $work $out
+print "release: $name $version at $commit on $engine"
+
+# The player, universal.
+cd $app_src
+eval "$(prismarine env)"
+if (( build )); then
+  prismarine build macos --universal
+fi
+built=$app_src/build/macos/Build/Products/Release/$name.app
+[[ -d $built ]] || { print -u2 "macos.sh: no $built; build it with prismarine build macos --universal"; exit 1; }
+
+# The mcsm tool for each CPU, its executable and libraries joined by lipo.
+(cd $repo && prismarine dart pub get >/dev/null)
+cd $repo/tools/mcsm
+for cpu in arm64 x64; do
+  prismarine dart build cli -t bin/mcsm.dart -o $work/mcsm-$cpu --target-os macos --target-arch $cpu
+done
+tools=$work/Helpers
+mkdir -p $tools/bin $tools/lib
+lipo -create $work/mcsm-arm64/bundle/bin/mcsm $work/mcsm-x64/bundle/bin/mcsm -output $tools/bin/mcsm
+for lib in $work/mcsm-arm64/bundle/lib/*; do
+  lipo -create $lib $work/mcsm-x64/bundle/lib/${lib:t} -output $tools/lib/${lib:t}
+done
+
+# impellerc of the engine for each CPU and the includes of its shader library.
+imp_arm=$PRISMARINE_IMPELLERC
+imp_x64=
+for c in ${imp_arm:h:h}/host_release/impellerc $PRISMARINE_ENGINE_DIR/macos-x64/src/out/host_release/impellerc; do
+  [[ -f $c ]] && { imp_x64=$c; break; }
+done
+[[ -n $imp_x64 ]] || { print -u2 "macos.sh: no x64 impellerc beside $imp_arm; run prismarine build macos --universal"; exit 1; }
+lipo -create $imp_arm $imp_x64 -output $tools/bin/impellerc
+cp -R ${imp_arm:h}/shader_lib $tools/bin/shader_lib
+
+# The files that the tools and the player read at run time, at their paths in
+# the repository, and bundle.json, which marks the release.
+res=$work/Resources
+mkdir -p $res
+cd $repo
+for m in mods/*/metadata.yml; do
+  rsync -a --exclude packages ${m:h}/ $res/${m:h}/
+done
+rsync -aR packages/mcsm_convert/lib/effects packages/mcsm_look_scene/shaders \
+  packages/mcsm_look_scene/*.shaderbundle.json packages/*/THIRD_PARTY_NOTICES.md \
+  packages/mcsm_lua/LICENSE-lua $res/
+cat > $res/bundle.json <<EOF
+{"version": "$version", "commit": "$commit", "engine": "$engine", "target": "macos-universal"}
+EOF
+
+# The app with its tools and resources, signed again as a whole.
+stage=$work/dmg
+mkdir -p $stage
+ditto $built $stage/$name.app
+ditto $tools $stage/$name.app/Contents/Helpers
+ditto $res $stage/$name.app/Contents/Resources
+codesign --force --deep -s - $stage/$name.app
+codesign --verify --deep --strict $stage/$name.app
+ln -s /Applications $stage/Applications
+
+dmg=$out/$name-$version-macos.dmg
+rm -f $dmg
+hdiutil create -quiet -volname "$name $version" -srcfolder $stage -fs HFS+ -format UDZO $dmg
+(cd $out && shasum -a 256 ${dmg:t} > ${dmg:t}.sha256)
+print "release: $dmg, $(du -sh $stage/$name.app | cut -f1) unpacked, $(du -h $dmg | cut -f1) packed"
