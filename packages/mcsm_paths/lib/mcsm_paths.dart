@@ -2,9 +2,10 @@
 /// data, the Lua oracle — outside git (game-derived files are never
 /// committed).
 ///
-/// In order: the `MCSM_DATA` environment variable; `MCSM_DATA=` in the
-/// repo's `.env` (a relative path is the `.env`'s directory's); else the
-/// repo's own `data/` (gitignored). The repo is found by walking up from the
+/// In order: the `MCSM_DATA` environment variable; a release's own folder of
+/// the user ([userDataDir]); `MCSM_DATA=` in the repo's `.env` (a relative
+/// path is the `.env`'s directory's); the repo's own `data/` (gitignored);
+/// else the user's folder. The repo is found by walking up from the
 /// working directory to the workspace `pubspec.yaml` (`name:
 /// mcsm_workspace`) or a `.env`, so tests, tools and the player's build
 /// mirror (`data/work/…`, inside the repo) all agree.
@@ -14,6 +15,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'src/game_file.dart';
+import 'src/player_settings.dart';
 import 'src/release.dart';
 import 'src/slashed.dart';
 import 'src/slice_files.dart';
@@ -23,6 +25,7 @@ export 'src/game_format.dart';
 export 'src/list_slashed.dart';
 export 'src/overlay_pack.dart';
 export 'src/packed_layer.dart' show PackedLayer;
+export 'src/player_settings.dart';
 export 'src/read_text.dart';
 export 'src/release.dart';
 export 'src/slashed.dart';
@@ -49,8 +52,25 @@ String convertedSlicesDir([String season = defaultSeason]) =>
 
 /// The game folder: its overlays side by side, each a folder `<name>/`
 /// described by its `metadata.yml` (seasons, episodes, mods; the
-/// one-game-folder spec in docs/superpowers/specs).
-String gameDir() => mcsmPath('converted/game');
+/// one-game-folder spec in docs/superpowers/specs). It is the `game` of
+/// [settingsFile] when the setup put it elsewhere, else `converted/game` of
+/// the data folder.
+String gameDir() => _game ??= switch (readPlayerSettings(settingsFile())) {
+  {'game': final String g} when g.isNotEmpty => slashed(g),
+  _ => mcsmPath('converted/game'),
+};
+String? _game;
+
+/// The player's settings that the tools read too, `settings.json` of the
+/// data folder.
+String settingsFile() => mcsmPath('settings.json');
+
+/// Writes [changes] into [settingsFile], such as the setup's `installs` and
+/// `game`. [gameDir] reads the new place.
+void writeSettings(Map<String, Object?> changes) {
+  writePlayerSettings(settingsFile(), changes);
+  _game = null;
+}
 
 /// One episode ([name]: `ep101`, `adv_forestTreehouse`): its overlay in the
 /// game folder, or its slice folder of its own where the game folder lacks
@@ -159,12 +179,20 @@ String? mcsmRepo({String? from}) {
 /// release that holds the running program, else [mcsmRepo], else null.
 String? mcsmRoot() => McsmRelease.current?.resources ?? mcsmRepo();
 
-/// [mcsmData] from [from] (default: the working directory) and
-/// [environment] (default: the process's).
-String resolveMcsmData({String? from, Map<String, String>? environment}) {
+/// [mcsmData] from [from] (default: the working directory),
+/// [environment] (default: the process's) and [release], whether the
+/// program runs from a release (default: [McsmRelease.current]).
+String resolveMcsmData({
+  String? from,
+  Map<String, String>? environment,
+  bool? release,
+}) {
   final env = environment ?? Platform.environment;
   final fromEnv = env['MCSM_DATA'];
   if (fromEnv != null && fromEnv.isNotEmpty) return fromEnv;
+  if (release ?? McsmRelease.current != null) {
+    return userDataDir(environment: env);
+  }
   var dir = Directory(from ?? Directory.current.path).absolute;
   Directory? repo;
   while (true) {
@@ -188,10 +216,7 @@ String resolveMcsmData({String? from, Map<String, String>? environment}) {
     dir = parent;
   }
   if (repo != null) return '${_real(repo)}/data';
-  throw StateError(
-    'mcsm data: set MCSM_DATA, or run inside the mcsm repo (its .env or '
-    'data/)',
-  );
+  return userDataDir(environment: env);
 }
 
 String _real(Directory d) => d.resolveSymbolicLinksSync();

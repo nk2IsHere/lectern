@@ -41,6 +41,75 @@ void main() {
     expect(data(), '${repo.resolveSymbolicLinksSync()}/stuff');
   });
 
+  test("a release takes the user's folder, as does a tool outside a repo", () {
+    const env = {'HOME': '/home/p'};
+    expect(
+      resolveMcsmData(
+        from: '${repo.path}/packages/x/test',
+        environment: env,
+        release: true,
+      ),
+      userDataDir(environment: env),
+    );
+    expect(
+      resolveMcsmData(
+        from: Directory.systemTemp.path,
+        environment: env,
+        release: false,
+      ),
+      userDataDir(environment: env),
+    );
+    expect(
+      resolveMcsmData(
+        from: '${repo.path}/packages/x/test',
+        environment: const {'MCSM_DATA': '/d'},
+        release: true,
+      ),
+      '/d',
+    );
+  });
+
+  test("the user's folder on each system", () {
+    expect(
+      userDataDir(os: 'macos', environment: const {'HOME': '/Users/p'}),
+      '/Users/p/Library/Application Support/Lectern',
+    );
+    expect(
+      userDataDir(
+        os: 'windows',
+        environment: const {'LOCALAPPDATA': r'C:\Users\p\AppData\Local'},
+      ),
+      'C:/Users/p/AppData/Local/Lectern',
+    );
+    expect(
+      userDataDir(os: 'linux', environment: const {'HOME': '/home/p'}),
+      '/home/p/.local/share/lectern',
+    );
+    expect(
+      userDataDir(
+        os: 'linux',
+        environment: const {'HOME': '/home/p', 'XDG_DATA_HOME': '/x'},
+      ),
+      '/x/lectern',
+    );
+  });
+
+  test('the settings file takes changes and keeps the rest', () {
+    final f = '${repo.path}/data/settings.json';
+    expect(readPlayerSettings(f), isEmpty);
+    writePlayerSettings(f, {
+      'installs': {'s1': '/g/s1'},
+      'game': '/ext/converted/game',
+    });
+    writePlayerSettings(f, {'game': null, 'other': 1});
+    expect(readPlayerSettings(f), {
+      'installs': {'s1': '/g/s1'},
+      'other': 1,
+    });
+    File(f).writeAsStringSync('{');
+    expect(readPlayerSettings(f), isEmpty);
+  });
+
   test('the environment wins', () {
     File('${repo.path}/.env').writeAsStringSync('MCSM_DATA=/a\n');
     expect(data(env: {'MCSM_DATA': '/b'}), '/b');
