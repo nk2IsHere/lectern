@@ -120,7 +120,8 @@ A release's data folder is the user's own: `~/Library/Application Support/Lecter
 on Windows and `$XDG_DATA_HOME/lectern`, by default `~/.local/share/lectern`, on Linux (`userDataDir` of
 `mcsm_paths`). `$MCSM_DATA` still wins, a checkout's `data/` still serves a developer's run and a tool outside both
 takes the user's folder too. `settings.json` of the data folder holds the installs that the setup chose and the game
-folder's place, which `gameDir` reads when the setup put it elsewhere. A release starts no snapshot shadow.
+folder's place, which `gameDir` reads when the setup put it elsewhere. A release's runs keep no snapshots unless
+`--snapshots` asks for them and start no snapshot shadow.
 
 The bundles are unsigned for testers. macOS refuses the app on its first start. On macOS 14 and earlier, open it with
 right-click, Open and confirm. On macOS 15 and later, open it once, then choose Open Anyway in System Settings,

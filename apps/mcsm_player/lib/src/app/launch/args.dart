@@ -840,13 +840,19 @@ class InputDevice {
 }
 
 /// `--snapshots`' value (real time: on, a capture: read).
-String _snapshots(Map<String, String> opts) =>
-    switch (opts['snapshots'] ?? (opts['capture'] == null ? 'on' : 'read')) {
-      final v when const {'on', 'off', 'read', 'write'}.contains(v) => v,
-      final v => throw UsageError(
-        '--snapshots wants on, off, read or write, got "$v"',
-      ),
-    };
+/// The snapshots of a run: on by default, read only for a capture and off
+/// in a release, which holds no snapshot shadow.
+String _snapshots(Map<String, String> opts) => switch (opts['snapshots'] ??
+    (McsmRelease.current != null
+        ? 'off'
+        : opts['capture'] == null
+        ? 'on'
+        : 'read')) {
+  final v when const {'on', 'off', 'read', 'write'}.contains(v) => v,
+  final v => throw UsageError(
+    '--snapshots wants on, off, read or write, got "$v"',
+  ),
+};
 
 int? _pace(String? v) => switch (v) {
   null || 'auto' => null,

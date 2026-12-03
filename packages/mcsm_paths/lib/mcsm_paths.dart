@@ -2,10 +2,10 @@
 /// data, the Lua oracle — outside git (game-derived files are never
 /// committed).
 ///
-/// In order: the `MCSM_DATA` environment variable; a release's own folder of
-/// the user ([userDataDir]); `MCSM_DATA=` in the repo's `.env` (a relative
-/// path is the `.env`'s directory's); the repo's own `data/` (gitignored);
-/// else the user's folder. The repo is found by walking up from the
+/// In order: the `MCSM_DATA` environment variable; a release's own data
+/// folder in the home folder ([userDataDir]); `MCSM_DATA=` in the repo's
+/// `.env` (a relative path is the `.env`'s directory's); the repo's own
+/// `data/` (gitignored); else that same folder of [userDataDir]. The repo is found by walking up from the
 /// working directory to the workspace `pubspec.yaml` (`name:
 /// mcsm_workspace`) or a `.env`, so tests, tools and the player's build
 /// mirror (`data/work/…`, inside the repo) all agree.
