@@ -147,6 +147,9 @@ void main() {
     };
     expect(cards['ep201']!.action, isNotNull);
     expect(cards['ep201']!.note, isEmpty);
+    // A card without an action shows its picture in grey.
+    expect(cards['ep201']!.unavailable, isFalse);
+    expect(cards['ep203']!.unavailable, isTrue);
     expect(cards['ep205']!.action, isNotNull);
     for (final (name, first, fix) in [
       ('ep202', 'was made by an older version', 'Update Game Folder'),

@@ -15,6 +15,7 @@ import '../theme/ui_sounds.dart';
 import '../theme/ui_text.dart';
 import '../theme/ui_theme.dart';
 import '../widgets/legend_popup.dart';
+import 'carousel_note.dart';
 import 'list_menu.dart';
 import 'strip_arrow.dart';
 
@@ -35,14 +36,20 @@ class UiCarouselCard {
     this.body = '',
     this.action,
     this.note = '',
+    this.noteLook = UiNoteLook.glyph,
     this.legend = const [],
   });
 
   final String id, label, tag, title, status, body;
 
   /// The lines in place of the action button of a card without [action],
-  /// such as why its episode does not start and the way to fix it.
+  /// such as why its episode does not start and the way to fix it. Such a
+  /// card shows its picture in grey.
   final String note;
+  final UiNoteLook noteLook;
+
+  /// The card has [note] in place of an action.
+  bool get unavailable => action == null && note.isNotEmpty;
   final String? image, backdrop;
   final UiMenuButton? action;
 
@@ -148,6 +155,16 @@ const carouselTextures = [
   'ui_carouselTab_shoulderButtonMouseLeft',
   'ui_carouselTab_shoulderButtonMouseRight',
   'ui_legend_moreIcon',
+  uiWarningGlyph,
+];
+
+/// The colour matrix of the picture of a card without an action. It turns
+/// the picture grey by the Rec. 709 luma at 55 % of its brightness.
+const _greyed = <double>[
+  0.117, 0.393, 0.040, 0, 0, //
+  0.117, 0.393, 0.040, 0, 0,
+  0.117, 0.393, 0.040, 0, 0,
+  0, 0, 0, 1, 0,
 ];
 
 /// The text styles of the carousel, from its agents' text keys.
@@ -161,12 +178,6 @@ abstract final class _Styles {
   static const status = UiTextStyle(
     font: 'GameplayBodySmall',
     glyphScale: 0.9,
-    shadowHeight: 2,
-  );
-  static const note = UiTextStyle(
-    font: 'GameplayBodySmall',
-    glyphScale: 0.9,
-    leading: 1.3,
     shadowHeight: 2,
   );
   static const body = UiTextStyle(
@@ -417,13 +428,12 @@ class UiCarouselState extends State<UiCarousel> {
                     ),
                   ] else if (card.note.isNotEmpty) ...[
                     SizedBox(height: UiCarouselLayout.actionGap * px),
-                    UiText(
+                    UiCarouselNote(
                       card.note,
                       key: ValueKey('${page.id}/${card.id}/note'),
-                      style: _Styles.note,
-                      align: UiAlign.left,
-                      width: UiCarouselLayout.bodyWidth,
-                      maxLines: 3,
+                      look: card.noteLook,
+                      button: _mainButton,
+                      width: UiCarouselLayout.titleWidth,
                     ),
                   ],
                 ],
@@ -704,7 +714,13 @@ class _Card extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   if (card.image case final i?)
-                    UiImage(i, cover: true)
+                    if (card.unavailable)
+                      ColorFiltered(
+                        colorFilter: const ColorFilter.matrix(_greyed),
+                        child: UiImage(i, cover: true),
+                      )
+                    else
+                      UiImage(i, cover: true)
                   else
                     const ColoredBox(color: Color(0xFF202020)),
                   UiSliceBox(

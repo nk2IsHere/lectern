@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_paths/mcsm_paths.dart' show OverlayFit;
 import 'package:mcsm_player/src/app/brightness.dart';
 import 'package:mcsm_player/src/app/launch/args.dart' show InputDevice;
+import 'package:mcsm_player/src/app/menu/episode_pages.dart' show problemLook;
 import 'package:mcsm_player/src/app/menu/game_catalog.dart';
 import 'package:mcsm_player/src/app/menu/game_menu.dart';
 import 'package:mcsm_player/src/app/menu/menu_kit.dart';
@@ -59,61 +60,65 @@ void main() {
     ))!;
     final kit = (await tester.runAsync(() => loadMenuKit(sound: false)))!.kit;
     addTearDown(tester.view.reset);
-    for (final (size, name) in const [
-      (Size(1280, 720), '1280x720'),
-      (Size(1920, 1048), '1920x1048'),
-    ]) {
-      tester.view
-        ..physicalSize = size
-        ..devicePixelRatio = 1;
-      for (final card in states.keys) {
-        final key = GlobalKey();
-        await tester.pumpWidget(
-          MaterialApp(
-            home: RepaintBoundary(
-              key: key,
-              child: UiTheme(
-                kit: kit,
-                child: GameMenu(
-                  key: ValueKey('$name/$card'),
-                  catalog: c,
-                  stores: const {},
-                  seasons: seasons,
-                  options: PlayerOptions(
-                    inputDevice: InputDevice.auto,
-                    pads: const [],
-                    renderPrefs: const {brightnessKey: '100'},
-                    onInputDevice: (_) {},
-                    onRenderPref: (_, _) {},
-                    bindings: InputBindings.defaults(),
-                    onBindings: (_) {},
+    for (final look in UiNoteLook.values) {
+      for (final (size, name) in const [
+        (Size(1280, 720), '1280x720'),
+        (Size(1920, 1048), '1920x1048'),
+      ]) {
+        problemLook = look;
+        tester.view
+          ..physicalSize = size
+          ..devicePixelRatio = 1;
+        for (final card in states.keys) {
+          final key = GlobalKey();
+          await tester.pumpWidget(
+            MaterialApp(
+              home: RepaintBoundary(
+                key: key,
+                child: UiTheme(
+                  kit: kit,
+                  child: GameMenu(
+                    key: ValueKey('${look.name}/$name/$card'),
+                    catalog: c,
+                    stores: const {},
+                    seasons: seasons,
+                    options: PlayerOptions(
+                      inputDevice: InputDevice.auto,
+                      pads: const [],
+                      renderPrefs: const {brightnessKey: '100'},
+                      onInputDevice: (_) {},
+                      onRenderPref: (_, _) {},
+                      bindings: InputBindings.defaults(),
+                      onBindings: (_) {},
+                    ),
+                    onStart: (_) {},
+                    onExit: () {},
                   ),
-                  onStart: (_) {},
-                  onExit: () {},
                 ),
               ),
             ),
-          ),
-        );
-        final state = tester.state<GameMenuState>(find.byType(GameMenu));
-        state.focusOf['episodes'] = card;
-        state.open('episodes');
-        // The art and the fonts load off the fake clock.
-        for (var i = 0; i < 4; i++) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 300)),
           );
-          await tester.pump(const Duration(milliseconds: 300));
+          final state = tester.state<GameMenuState>(find.byType(GameMenu));
+          state.focusOf['episodes'] = card;
+          state.open('episodes');
+          // The art and the fonts load off the fake clock.
+          for (var i = 0; i < 4; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 300)),
+            );
+            await tester.pump(const Duration(milliseconds: 300));
+          }
+          final note = find.byKey(ValueKey('episodes/$card/note'));
+          expect(note, findsOneWidget, reason: '$name $card');
+          final box = tester.getRect(note);
+          final legend = tester.getRect(find.byType(UiLegend).first);
+          expect(box.bottom, lessThan(legend.top), reason: '$name $card');
+          expect(box.right, lessThan(size.width), reason: '$name $card');
+          await _shoot(tester, key, 'episodes_${look.name}_${card}_$name');
         }
-        final note = find.byKey(ValueKey('episodes/$card/note'));
-        expect(note, findsOneWidget, reason: '$name $card');
-        final box = tester.getRect(note);
-        final legend = tester.getRect(find.byType(UiLegend).first);
-        expect(box.bottom, lessThan(legend.top), reason: '$name $card');
-        expect(box.right, lessThan(size.width), reason: '$name $card');
-        await _shoot(tester, key, 'episodes_${card}_$name');
       }
     }
+    problemLook = UiNoteLook.glyph;
     await tester.pump(const Duration(seconds: 2));
   }, skip: !ready);
 }
