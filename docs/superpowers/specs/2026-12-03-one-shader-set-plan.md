@@ -1,0 +1,100 @@
+# One shader set for both seasons: plan
+
+The design is in [the one shader set design](2026-12-03-one-shader-set-design.md). Each step below fits one agent and
+ends with its check. The steps of a letter run in order; the letters run side by side where their inputs allow. The
+owner's answers to the design's open decisions come first: steps C1 and C2 wait for decision 1, the engine patch.
+Every step that changes what a player draws ends with the D1 reference and the S2 acceptance plan
+replays (the treasure room at 12, 30 and 50 s, Ep201 at 300 and 381 s) against `main`; one corpus run follows the
+last phase.
+
+## A: measure and the content cache
+
+**A1. The programs a play draws.** A count of the programs each draw of a run takes (`Assets.loadShaders` and the
+pulled forms, behind a flag of the frame log), over each S2 episode's dump route headless with `route_plan
+--build-from=0` and over one real-time run of Ep201. Check: a table per episode and effect of shipped against drawn
+programs and the mesh draws that took a slice Mesh program (the fallback), with their reasons, in the design's
+"Use at run time".
+
+**A2. A cache of compiled entries by text (prismarine).** `prismarine_shaders` keeps each entry's compiled outputs
+(SPIR-V, MSL and the Metal library) by the hash of its text with every include, the entry options and the tools'
+identity. A build compiles only the entries it lacks, in batches of 25 per impellerc run, then writes each shard's
+bundle from its entries' cached outputs. The shard layout and the player's reads stay as they are. Check: a bundle
+of Ep201's programs from the cache is byte for byte the bundle of today's build; a cold build of Ep201 compiles
+10,503 entries and its cook 2,543; Ep202 after Ep201 compiles only its new texts; the timing script of the design
+(`bundle_time.dart`) before and after.
+
+**A3. The pin and the season's numbers.** The pin bump in mcsm, then `mcsm slice --only=shaders` of the five S2
+episodes into a scratch folder with a cold cache, timed. Check: the season compiles 28,490 stages or fewer; the times
+go into the design and pipeline.md.
+
+## B: materials in glTF
+
+**B1. The standard surface and its classifier.** The standard surface in GLSL (base colour, normal, specular,
+emissive, environment, glow, the lighting models) and a classifier that runs each material's generated surface and
+the standard surface on the A/B harness at one key per light model. Check: the count of materials and CRCs per
+episode that the standard surface draws within the bar, weighted by use (A1), recorded in the design.
+
+**B2. The extension's schema and the writer.** `MCSM_material` as a JSON schema in
+`docs/formats/port/material-extension.md`; the writer in the slicer's material stage, KHR fields first, then the
+extension, then the custom surface files under `surfaces/`; the slice part `--only=materials`, which rewrites the
+JSON chunk of each `.glb` and keeps its binary chunk. Check: a validator run (the Khronos glTF validator with the
+extension's schema) over every material of Ep201's slice; the materials open in a glTF viewer with their base
+colour, normal and alpha; tests of the writer on the material census's kinds.
+
+**B3. The reader and the builder.** One glTF material reader for both seasons in `mcsm_look`; the builder takes its
+program choice, its values and its textures from it and maps them to today's programs until the folded effects
+exist; the pulled material rows from the same values. Check: plan replays at the acceptance moments byte-identical
+to `main`; the alloc lint's counts do not grow.
+
+**B4. The materials migration.** A format step `refresh` of `materials` for S2 and S1, `breaks: true`, with the old
+extension's reader removed in the same change. Check: `mcsm game update` on a copy of Ep201 and the treehouse;
+`game check`; plan replays byte-identical; the player over the treasure room route without a warning.
+
+## C: the framework
+
+**C1. Specialization constants in the engine.** A prismarine engine patch: `flutter_gpu` pipelines take constants by
+id for both stages, Metal's specialized functions for the vertex stage too, impellerc's reflection keeps the
+constant ids in a bundle. Check: the engine's own tests; a test program in each backend that draws two colours by a
+constant; a release by the owner (decision 1).
+
+**C2. The effects folder and the tiers.** `packages/mcsm_look_scene/shaders/effects/` with the `FEATURE()` macro, the
+three tiers, the build hook that compiles the app's effects and the builder's lookup of a program by effect, static
+form, specialized values and flag word. Check: one effect (FX_FinalResolve) moved and drawn from the app; plan
+replays byte-identical; the app's bundle size reported.
+
+**C3. Post, particle and compute effects folded.** FX_PostColor, Particle, ParticleForceLinearDepth, the HBAO,
+glow, depth of field, SMAA, resolve and copy effects, the compute kernels. Check per effect: the A/B sweep of every
+shipped key against its oracle program with no failure past the existing tolerance; mutations caught; plan replays
+within the D1 standard; the replay bench's GPU p50 within 0.1 ms.
+
+**C4. The depth passes folded.** Pre-Z, G-buffer, shadow, linear depth, G-buffer lines and the toon outline with the
+standard alpha and the custom surfaces' alpha. Check: as C3, with the cascade and local shadows at Ep201 300 s.
+
+**C5. Mesh folded.** `mesh_clustered` with the light model and the lighting model specialized, the surface flags as
+flag bits, standard and custom surfaces; the cook's custom-surface programs per episode in place of the merged
+programs. Check: the A/B sweep at every shipped key with the most used surface and every surface at one key per light
+model; plan replays within the D1 standard; A1 frames against the exe as good as `main`; the replay bench on the Mac
+and the RTX (GPU p50 within 0.1 ms of `main` at Ep201 300 s and 381 s and the treasure room at 30 s); the switch
+holds of perf.md's Ep205 route no longer than on `main`.
+
+## D: S1
+
+**D1. S1's effects in the framework.** `mesh_four_lights` with its outline and depth forms, S1's glow, depth of
+field, SMAA, shadow filter and occlusion as effects of the folder, built into the app; S1's material classification
+writing the glTF fields of B2. Check: D1 byte-identical; the S1 corpus moments' plan replays byte-identical; an S1
+episode's cook compiles no program.
+
+## E: migration and clean-up
+
+**E1. The shaders migration.** Format steps for S2 (`refresh` of `shaders`, `recook` of `programs`) and S1
+(`recook` of `programs`), `breaks: true`; the per-key program path, the merged programs' cook and the pass-CRC
+program choice removed. Check: `mcsm game update` on copies of Ep201, Ep201's female overlay and the treehouse;
+`game check`; the player over each S2 episode's dump route without a warning; the freed space per episode recorded.
+
+**E2. The oracle slice mode.** `mcsm slice --oracle-shaders` writes the translated permutations of an episode into a
+folder of its own for the A/B sweep; the full sweep of the season's 20,626 distinct stages in runs under an hour.
+Check: the full sweep's report in the design; no shipped file reads a CRC.
+
+**E3. The numbers.** S2's conversion of one episode and of the season timed on the Mac and the workstation, the
+app's size, the GPU and switch-hold checks of C5 again. Check: the design's cost table filled with measured values;
+goals.md's two goals closed into decisions.md and the area docs; one corpus run for the whole effort.
