@@ -137,6 +137,11 @@ int seasonSize(String game, int season) {
   return n;
 }
 
+/// The size of each of [seasons] in [game] ([seasonSize]), read on a
+/// worker isolate.
+Future<Map<int, int>> measureSeasons(String game, List<int> seasons) =>
+    Isolate.run(() => {for (final s in seasons) s: seasonSize(game, s)});
+
 /// Runs the fast checks of [game] for [seasons] on a worker isolate, each
 /// result given to [onResult] as it comes, with the first fault to [log].
 Future<void> runFastChecks(

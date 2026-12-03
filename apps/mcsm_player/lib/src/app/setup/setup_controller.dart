@@ -275,9 +275,7 @@ final class SetupController extends ChangeNotifier {
     final full = _state.checks[ReadyCheck.full];
     state = _state.copyWith(
       checks: {ReadyCheck.full: ?full},
-      seasonBytes: await Isolate.run(
-        () => {for (final s in seasons) s: seasonSize(game, s)},
-      ),
+      seasonBytes: await measureSeasons(game, seasons),
     );
     await runFastChecks(
       game,
