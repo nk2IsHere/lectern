@@ -254,16 +254,17 @@ A release is one bundle per target with the player, its engine and the tools the
 | Part | Source | Size on macOS (universal) | Size on Windows (x64) |
 |---|---|---|---|
 | The player and its engine | `prismarine build <os> --release` on the release of `prismarine.yaml` | 90 MB: the engine 46, the AOT snapshot 31, the native libraries 13 | 59 MB: the engine 20.5, the AOT snapshot 15.6, ICU 10.4, the native libraries 6, the C++ runtime 0.8 |
-| The `mcsm` tool | `dart build cli` of `tools/mcsm`, with its native library (the archive library) | 12.7 MB for arm64 alone | 12.7 MB |
+| The `mcsm` tool | `dart build cli` of `tools/mcsm`, with its native library (the archive library) | 26.6 MB, one for each CPU | 12.7 MB |
 | impellerc | the engine's host build, with its `shader_lib/` | 23 MB | 5.7 MB |
 | The mods | `mods/ui` and `mods/hdr` without their Dart packages, which are compiled into the player | 9.6 MB | 9.4 MB |
 | Shader sources and notices | the effects of `mcsm_convert`, the shaders of `mcsm_look_scene`, the packages' notices | 1 MB | 0.5 MB |
 | Licences | the player's licence page, the engine's and each package's | – | – |
 
-Measured on prismarine4 (2026-12-03): the macOS app is 137 MB in a 61 MB `.dmg`, the Windows
-folder 82 MB in a 40 MB zip. The Dart SDK compiles no macOS x64 program on an arm64 Mac: the macOS tool is universal
-only when the script gets the `dart` of an x64 SDK of the same version (`$DART_X64`), which adds about 13 MB. Linux
-x64 is not built yet. Linux arm64 and Windows arm64 follow when a tester has the hardware.
+Measured on prismarine4 (2026-12-03): the macOS app is 151 MB in a 68 MB `.dmg`, the Windows
+folder 82 MB in a 40 MB zip. The Dart SDK compiles no macOS x64 program on an arm64 Mac, and lipo does not join two
+Dart programs into one file. The macOS app holds the tool of each CPU and a launcher that starts the one of the Mac's
+CPU. The script builds the x64 tool with the `dart` of an x64 SDK of the same version under Rosetta (`$DART_X64`).
+Linux x64 is not built yet. Linux arm64 and Windows arm64 follow when a tester has the hardware.
 
 - **macOS:** `Lectern.app` with the tools in `Contents/Helpers/`, in a `.dmg`. Without a Developer ID, the app has an
   ad hoc signature and macOS refuses it on first open until the player allows it in System Settings, Privacy &

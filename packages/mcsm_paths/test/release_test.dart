@@ -23,6 +23,7 @@ void main() {
     for (final exe in [
       'Lectern.app/Contents/MacOS/Lectern',
       'Lectern.app/Contents/Helpers/bin/mcsm',
+      'Lectern.app/Contents/Helpers/x86_64/bin/mcsm',
     ]) {
       final r = McsmRelease.find(executable: '$t/$exe')!;
       expect(r.resources, '$t/Lectern.app/Contents/Resources');

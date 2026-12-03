@@ -43,25 +43,29 @@ fi
 built=$app_src/build/macos/Build/Products/Release/$name.app
 [[ -d $built ]] || { print -u2 "macos.sh: no $built; build it with prismarine build macos --universal"; exit 1; }
 
-# The mcsm tool for each CPU, its executable and libraries joined by lipo.
+# The mcsm tool for each CPU in Helpers/<cpu>/, as `dart build cli` lays it
+# out, and Helpers/bin/mcsm, which starts the one of the Mac's CPU. lipo does
+# not join two Dart programs: the runtime of a joined file finds no snapshot.
 (cd $repo && prismarine dart pub get >/dev/null)
 cd $repo/tools/mcsm
-prismarine dart build cli -t bin/mcsm.dart -o $work/mcsm-arm64
 tools=$work/Helpers
-mkdir -p $tools/bin $tools/lib
+mkdir -p $tools/bin
+prismarine dart build cli -t bin/mcsm.dart -o $work/mcsm-arm64
+ditto $work/mcsm-arm64/bundle $tools/arm64
 target=macos-universal
 if [[ -n ${DART_X64:-} ]]; then
   arch -x86_64 $DART_X64 build cli -t bin/mcsm.dart -o $work/mcsm-x64
-  lipo -create $work/mcsm-arm64/bundle/bin/mcsm $work/mcsm-x64/bundle/bin/mcsm -output $tools/bin/mcsm
-  for lib in $work/mcsm-arm64/bundle/lib/*; do
-    lipo -create $lib $work/mcsm-x64/bundle/lib/${lib:t} -output $tools/lib/${lib:t}
-  done
+  ditto $work/mcsm-x64/bundle $tools/x86_64
 else
   print "release: no \$DART_X64, the tools are arm64 only and an Intel Mac cannot convert the games"
   target=macos-universal-tools-arm64
-  cp $work/mcsm-arm64/bundle/bin/mcsm $tools/bin/mcsm
-  cp $work/mcsm-arm64/bundle/lib/* $tools/lib/
 fi
+cat > $tools/bin/mcsm <<'EOF2'
+#!/bin/sh
+# Starts the mcsm tool of this Mac's CPU, x86_64 also under Rosetta.
+exec "$(cd "$(dirname "$0")/.." && pwd)/$(uname -m)/bin/mcsm" "$@"
+EOF2
+chmod +x $tools/bin/mcsm
 
 # impellerc of the engine for each CPU and the includes of its shader library.
 imp_arm=$PRISMARINE_IMPELLERC

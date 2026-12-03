@@ -85,8 +85,8 @@ program; `mcsm game update` runs without a checkout. Sizes measured and written 
 Status: done on Windows and macOS: the bundled tool, run from outside the checkout, and the checkout's tool made the
 treehouse with 22,105 files each, all equal but the two `build.log` files, which record impellerc's path. On
 Windows the treasure room, with S2's shader stage and 18,412 bundled shaders, has 53,115 files each, equal in the same
-way. The macOS tool is arm64 only without an x64 Dart SDK (`$DART_X64`). Linux waits for the
-workstation's Linux.
+way. On macOS the x64 tool, built with an x64 Dart SDK under Rosetta, ran `game update --check` under Rosetta on a
+clone of the live game folder and read an archive. Linux waits for the workstation's Linux.
 
 **R3. The bundles.** The `.dmg` on the Mac (universal), the zip on the Windows PC, the AppImage and tarball in the
 workstation's container, each with its SHA-256, from a gated commit of `main`. Check: each bundle starts on a

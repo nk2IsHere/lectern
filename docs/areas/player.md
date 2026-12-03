@@ -85,7 +85,7 @@ pubspec `version:`.
 
 | OS | Script | Bundle |
 |---|---|---|
-| macOS | `tools/release/macos.sh` | `<Name>-<version>-macos.dmg` with the universal `<Name>.app`, an ad hoc signature only. The tools are universal when `$DART_X64` is the `dart` of an x64 Dart SDK of the same version, else arm64 only |
+| macOS | `tools/release/macos.sh` | `<Name>-<version>-macos.dmg` with the universal `<Name>.app`, an ad hoc signature only. The tool for x64 Macs needs `$DART_X64`, the `dart` of an x64 Dart SDK of the same version, which runs under Rosetta. Without it the tools are arm64 only |
 | Windows | `tools\release\windows.ps1` | `<Name>-<version>-windows-x64.zip` of the folder `<Name>\`, with the C++ runtime's DLLs |
 | Linux | `tools/release/linux.sh`, in the container of `tool/linux/Dockerfile` | `<Name>-<version>-linux-x64.tar.gz` of the folder and `<Name>-<version>-linux-x64.AppImage` of the same folder, made by appimagetool (`$APPIMAGETOOL`) |
 
@@ -97,10 +97,12 @@ the file `bundle.json` (version, commit, engine, target):
 | The player | `<Name>.app/Contents/MacOS/` | the folder itself |
 | `bundle.json`, `mods/` and the shader sources | `Contents/Resources/` | `data/` |
 | `mcsm` and `impellerc` with impeller's `shader_lib/` | `Contents/Helpers/bin/` | `tools/bin/` |
-| The tool's native libraries | `Contents/Helpers/lib/` | `tools/lib/` |
+| The tool's native libraries | `Contents/Helpers/<cpu>/lib/` | `tools/lib/` |
 
 The tool loads its libraries from `../lib/` beside its executable, which `dart build cli` sets: `bin/` and `lib/`
-stay together.
+stay together. lipo does not join two Dart programs into one file. The macOS app holds the tool of each CPU in
+`Contents/Helpers/arm64/` and `Contents/Helpers/x86_64/`, and `Contents/Helpers/bin/mcsm` is a launcher that starts
+the one of the Mac's CPU.
 The resources keep their paths in the repository: `mods/ui` and `mods/hdr` without their Dart packages, which are
 compiled into the player, the effects of `mcsm_convert` that the S2 shader stage reads, the shader sources of
 `mcsm_look_scene` that S1's program cook reads and the packages' notices. `mcsmRoot()` is this folder in a release
@@ -865,6 +867,12 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - A player that runs outside the repository finds no UI mod: the game folder's pointer is relative to the repository. A
   packaged player needs the mod shipped with it.
 - The UI layer is inside the game area's listener: a screen that takes the pointer must keep its clicks from the game.
+- Releases (`$MCSM_DATA/evidence/bundles/`): the macOS `.dmg` and the Windows zip were built from the branch and
+  started from copies outside the checkout with no SDK on `PATH`, unattended. Not checked: the Linux tarball and
+  AppImage, built only with stand-ins for prismarine and appimagetool on the Mac; the macOS tool on an Intel Mac, checked
+  only under Rosetta; a computer that never had the SDKs or Rust; the refusal of a downloaded `.dmg` by Gatekeeper and
+  Open Anyway; SmartScreen on a downloaded zip; the setup's own start of the bundled tool. A player of a release logs
+  "snapshot shadow: not built", a developer's line.
 - A widget rebuild during a RenderDelay hold repaints the held state; the exe draws nothing while holding.
 - Restart-at reopens the slice (10 to 20 s) and music restarts from its event start after a skip.
 - A route replayed faster than real time shows the UI's screens seconds behind the game (Ep201's settings route at 38 to

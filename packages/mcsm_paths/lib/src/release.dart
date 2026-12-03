@@ -5,15 +5,14 @@ import 'slashed.dart';
 
 /// A release bundle of the player: the app, its tools and the files that the
 /// tools and the player read at run time, with `bundle.json` that marks it.
+/// [resources] keeps the repository's relative paths, such as `mods/ui`.
 ///
 /// | Part | macOS | Windows and Linux |
 /// |---|---|---|
 /// | The player | `<App>.app/Contents/MacOS/` | `<root>/` |
 /// | [resources]: `bundle.json`, `mods/`, shader sources | `Contents/Resources/` | `<root>/data/` |
-/// | [tools]: `bin/` with `mcsm` and `impellerc`, `lib/` with their libraries | `Contents/Helpers/` | `<root>/tools/` |
-///
-/// [resources] keeps the repository's relative paths, such as
-/// `mods/ui` and `packages/mcsm_look_scene/shaders`.
+/// | [tools]: `bin/` with `mcsm` and `impellerc` | `Contents/Helpers/` | `<root>/tools/` |
+/// | The tool's `bin/` and `lib/` | `Contents/Helpers/<arm64 or x86_64>/`, started by `Helpers/bin/mcsm` | `<root>/tools/` |
 final class McsmRelease {
   McsmRelease._(this.resources, this.tools, this.info);
 
@@ -53,7 +52,9 @@ final class McsmRelease {
     final exe = slashed(executable ?? Platform.resolvedExecutable);
     final dir = exe.substring(0, exe.lastIndexOf('/').clamp(0, exe.length));
     final String resources, tools;
-    final mac = RegExp(r'^(.*\.app/Contents)/(MacOS|Helpers/bin)$');
+    final mac = RegExp(
+      r'^(.*\.app/Contents)/(MacOS|Helpers/bin|Helpers/(arm64|x86_64)/bin)$',
+    );
     if (mac.firstMatch(dir) case final m?) {
       resources = '${m[1]}/Resources';
       tools = '${m[1]}/Helpers';
