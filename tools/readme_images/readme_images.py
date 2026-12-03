@@ -61,6 +61,10 @@ MENU_PRESS_MS = '12000'
 GRADE = dict(contrast=1.1, pivot=0.42, sat=1.08, shadow=(0.0, 0.012, 0.035), light=(0.03, 0.012, -0.02),
              vignette=0.38)
 
+# The hero's title and tagline.
+TITLE = 'Lectern'
+TAGLINE = 'Minecraft: Story Mode S1 and S2 on an open source engine with mods'
+
 INK = (246, 244, 236)
 ACCENT = (120, 214, 196)
 
@@ -219,9 +223,14 @@ def hero(work, font_path, out):
     im.alpha_composite(logo, (80, h - lh - 60))
     d = ImageDraw.Draw(im)
     tx = 80 + logo.width + 40
-    d.text((tx, h - 258), 'mcsm', font=font(font_path, 128, 2), fill=INK)
-    d.text((tx + 4, h - 108), 'Minecraft: Story Mode, both seasons, on our own engine', font=font(font_path, 34, 5),
-           fill=INK)
+    d.text((tx, h - 258), TITLE, font=font(font_path, 128, 2), fill=INK)
+    # The tagline keeps left of the seam. A smaller size is taken while it
+    # does not fit.
+    room = w * 0.5 + h * 0.5 * 0.18 - 40 - tx
+    size = 34
+    while size > 24 and d.textlength(TAGLINE, font=font(font_path, size, 5)) > room:
+        size -= 1
+    d.text((tx + 4, h - 108), TAGLINE, font=font(font_path, size, 5), fill=INK)
     labels = font(font_path, 28, 2)
     d.text((64, 52), 'SEASON ONE', font=labels, fill=INK)
     tw = d.textlength('SEASON TWO', font=labels)
