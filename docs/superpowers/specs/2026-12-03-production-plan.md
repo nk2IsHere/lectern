@@ -86,22 +86,24 @@ Status: done on Windows and macOS: the bundled tool, run from outside the checko
 treehouse with 22,105 files each, all equal but the two `build.log` files, which record impellerc's path. On
 Windows the treasure room, with S2's shader stage and 18,412 bundled shaders, has 53,115 files each, equal in the same
 way. On macOS the x64 tool, built with an x64 Dart SDK under Rosetta, ran `game update --check` under Rosetta on a
-clone of the live game folder and read an archive. Linux waits for the workstation's Linux.
+clone of the live game folder and read an archive. On Linux the treehouse is equal in the same way.
 
 **R3. The bundles.** The `.dmg` on the Mac (universal), the zip on the Windows PC, the AppImage and tarball in the
 workstation's container, each with its SHA-256, from a gated commit of `main`. Check: each bundle starts on a
 computer without a checkout, the Flutter SDK or Rust.
-Status: the `.dmg` and the zip built from the branch and started from copies outside the checkout with no SDK on
-`PATH`: each found its tools and the game folder's mods (`hdr`, `ui`) and drew the main menu (Metal, Vulkan in
-session 0). `game update --check` of the bundled tool called a copy of the live game folder current. The Linux
-script's folder and AppDir checked on the Mac with stand-ins for prismarine and appimagetool. A build from a gated
-commit of `main`, the Linux bundles and a computer without Rust are open.
+Status: the `.dmg`, the zip, the tarball and the AppImage built from the branch and started from copies outside the
+checkout with no SDK on `PATH`: each found its tools and the game folder's mods (`hdr`, `ui`) and drew the main menu
+(Metal; Vulkan in session 0 on Windows and on a headless GNOME Shell on Linux). `game update --check` of the bundled
+tool called the game folder current (a copy of the live one, the workstation's shared one). The Linux bundles were
+built in the container of `tool/linux/Dockerfile` (Ubuntu 24.04) and need glibc 2.38 or newer. A build
+from a gated commit of `main`, an Intel Mac, a computer that never had the SDKs or Rust, and Gatekeeper and
+SmartScreen on downloaded copies are open.
 
 **R3b. The README for players.** Once the first bundles are released, the README's Getting started splits in two:
 For players (download the bundle of your OS, open it, the setup does the rest) and For developers (today's steps:
 prismarine, the build, `game update`) (the owner, 2026-12-03). Check: check_links; the README rendered as GitHub shows it.
 
-**R4. A fresh computer per OS.** From the bundle alone: the setup finds the installs, makes the whole game and the
+**R4. A fresh computer per OS.** The owner runs it, on Windows and Linux on the workstation and on this Mac, once the production work is done; Intel Macs are checked under Rosetta only (the owner, 2026-12-03). From the bundle alone: the setup finds the installs, makes the whole game and the
 D1 reference matches (Vulkan against Metal within its tolerance). Check: the D1 compare and the season's digests
 against the Mac's game folder.
 

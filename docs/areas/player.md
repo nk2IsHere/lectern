@@ -865,10 +865,11 @@ Each folder is under `$MCSM_DATA/evidence/`.
 - `game_menu_data_test` fails on a computer whose S2 store holds no playthrough of Ep202, as on Windows. Ep107's and
   Ep108's cards are black in that test.
 - The UI layer is inside the game area's listener: a screen that takes the pointer must keep its clicks from the game.
-- Releases (`$MCSM_DATA/evidence/bundles/`): the macOS `.dmg` and the Windows zip were built from the branch and
-  started from copies outside the checkout with no SDK on `PATH`, unattended. Not checked: the Linux tarball and
-  AppImage, built only with stand-ins for prismarine and appimagetool on the Mac; the macOS tool on an Intel Mac, checked
-  only under Rosetta; a computer that never had the SDKs or Rust; the refusal of a downloaded `.dmg` by Gatekeeper and
+- Releases (`$MCSM_DATA/evidence/bundles/`): the macOS `.dmg`, the Windows zip and the Linux tarball and AppImage were
+  built from the branch and started from copies outside the checkout with no SDK on `PATH`, unattended. The macOS
+  tool for Intel Macs is checked under Rosetta only, as the owner decided (2026-12-03: no Intel Mac). The owner checks
+  a fresh computer per OS (Windows and Linux on the workstation, this Mac) once the production work is done. Not
+  checked: a Linux older than glibc 2.38; the refusal of a downloaded `.dmg` by Gatekeeper and
   Open Anyway; SmartScreen on a downloaded zip; the setup's own start of the bundled tool. A player of a release logs
   "snapshot shadow: not built", a developer's line.
 - A widget rebuild during a RenderDelay hold repaints the held state; the exe draws nothing while holding.

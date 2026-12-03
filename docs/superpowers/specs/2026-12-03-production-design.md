@@ -251,20 +251,21 @@ viewer. Logs go to `logs/setup-<date>.log` of the data folder.
 
 A release is one bundle per target with the player, its engine and the tools the setup runs. It holds no game data.
 
-| Part | Source | Size on macOS (universal) | Size on Windows (x64) |
-|---|---|---|---|
-| The player and its engine | `prismarine build <os> --release` on the release of `prismarine.yaml` | 90 MB: the engine 46, the AOT snapshot 31, the native libraries 13 | 59 MB: the engine 20.5, the AOT snapshot 15.6, ICU 10.4, the native libraries 6, the C++ runtime 0.8 |
-| The `mcsm` tool | `dart build cli` of `tools/mcsm`, with its native library (the archive library) | 26.6 MB, one for each CPU | 12.7 MB |
-| impellerc | the engine's host build, with its `shader_lib/` | 23 MB | 5.7 MB |
-| The mods | `mods/ui` and `mods/hdr` without their Dart packages, which are compiled into the player | 9.6 MB | 9.4 MB |
-| Shader sources and notices | the effects of `mcsm_convert`, the shaders of `mcsm_look_scene`, the packages' notices | 1 MB | 0.5 MB |
-| Licences | the player's licence page, the engine's and each package's | – | – |
+| Part | Source | Size on macOS (universal) | Size on Windows (x64) | Size on Linux (x64) |
+|---|---|---|---|---|
+| The player and its engine | `prismarine build <os> --release` on the release of `prismarine.yaml` | 90 MB: the engine 46, the AOT snapshot 31, the native libraries 13 | 59 MB: the engine 20.5, the AOT snapshot 15.6, ICU 10.4, the native libraries 6, the C++ runtime 0.8 | 73 MB: the engine 17, the AOT snapshot 16, ICU 11, the native libraries 28 |
+| The `mcsm` tool | `dart build cli` of `tools/mcsm`, with its native library (the archive library) | 26.6 MB, one for each CPU | 12.7 MB | 17 MB |
+| impellerc | the engine's host build, with its `shader_lib/` | 23 MB | 5.7 MB | 8.6 MB |
+| The mods | `mods/ui` and `mods/hdr` without their Dart packages, which are compiled into the player | 9.6 MB | 9.4 MB | 9.8 MB |
+| Shader sources and notices | the effects of `mcsm_convert`, the shaders of `mcsm_look_scene`, the packages' notices | 1 MB | 0.5 MB | 1.1 MB |
+| Licences | the player's licence page, the engine's and each package's | – | – | – |
 
 Measured on prismarine4 (2026-12-03): the macOS app is 151 MB in a 68 MB `.dmg`, the Windows
-folder 82 MB in a 40 MB zip. The Dart SDK compiles no macOS x64 program on an arm64 Mac, and lipo does not join two
+folder 82 MB in a 40 MB zip, the Linux folder 108 MB in a 45 MB tarball and a 41 MB AppImage. The Dart SDK compiles no macOS x64 program on an arm64 Mac, and lipo does not join two
 Dart programs into one file. The macOS app holds the tool of each CPU and a launcher that starts the one of the Mac's
 CPU. The script builds the x64 tool with the `dart` of an x64 SDK of the same version under Rosetta (`$DART_X64`).
-Linux x64 is not built yet. Linux arm64 and Windows arm64 follow when a tester has the hardware.
+The Linux bundles need glibc 2.38 or newer, that of the container's Ubuntu 24.04. Linux arm64 and Windows arm64
+follow when a tester has the hardware.
 
 - **macOS:** `Lectern.app` with the tools in `Contents/Helpers/`, in a `.dmg`. Without a Developer ID, the app has an
   ad hoc signature and macOS refuses it on first open until the player allows it in System Settings, Privacy &
@@ -272,7 +273,8 @@ Linux x64 is not built yet. Linux arm64 and Windows arm64 follow when a tester h
 - **Windows:** a zip of the folder with `Lectern.exe`, the engine's DLLs, `data/` and `tools/`. Unpacked anywhere; no
   installer and no administrator rights. Without a code signing certificate, SmartScreen warns on first start.
 - **Linux:** an AppImage with the static runtime (no libfuse2 needed) and a tarball of the same folder. Built in the
-  container of `tool/linux/Dockerfile` on the oldest Ubuntu LTS the engine builds on, for the widest glibc.
+  container of `tool/linux/Dockerfile`, Ubuntu 24.04 today; an older LTS that the engine builds on widens the glibc
+  that it runs on.
 
 The data folder of a release is `~/Library/Application Support/Lectern/` on macOS, `%LOCALAPPDATA%\Lectern\` on
 Windows and `$XDG_DATA_HOME/lectern/` (by default `~/.local/share/lectern/`) on Linux. `$MCSM_DATA` still wins and a
