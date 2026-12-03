@@ -108,10 +108,16 @@ class GameUpdateCommand extends Command<int> {
       for (final s in gameSlices)
         if (s.season == season && (only == null || s.name == only)) s,
     ];
+    // Each episode is followed by its female overlay, so an episode's two
+    // Jesses are made one after the other.
     List<GameSlice> slicesOf(String season) => [
-      ...seasonSlices(season),
-      for (final s in female)
-        if (s.season == season && (only == null || s.name == only)) s,
+      for (final s in seasonSlices(season)) ...[
+        s,
+        for (final f in female)
+          if (f.name == '${s.name}_female') f,
+      ],
+      for (final f in female)
+        if (f.season == season && only != null && f.name == only) f,
     ];
     // The plan: seasons to make, episodes to make again, records to cook.
     final fresh = [
@@ -147,10 +153,13 @@ class GameUpdateCommand extends Command<int> {
     var reminded = 0;
     for (final season in seasons) {
       // A new season's female overlays are made after the season.
+      // A new season is made from its first episode, which makes it
+      // playable, then takes its other episodes one by one.
       if (fresh.contains(season)) {
+        final first = seasonSlices(season).firstOrNull;
         missing.addAll([
           for (final s in slicesOf(season))
-            if (femaleNames.contains(s.name)) s,
+            if (s != first) s,
         ]);
         continue;
       }
@@ -222,7 +231,7 @@ class GameUpdateCommand extends Command<int> {
       step++;
       if (!await buildSeason(
         season,
-        seasonSlices(season),
+        seasonSlices(season).take(1).toList(),
         game: game,
         installs: installs,
         commit: commit,

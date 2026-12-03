@@ -31,7 +31,8 @@ const cookedNames = ['agents', 'symbols', 'branches', 'schedule'];
 
 /// [s] sliced whole from its season's install in [installs] into [staging], its records cooked,
 /// then its scenes and programs, packed with [intoArchive] or a folder;
-/// the slice's folder, or null when a step failed. The records go first: a scene's cook lists `cooked/agents.json`
+/// the slice's folder, or null when a step failed. A slice staged before
+/// whose [madeOk] matches is taken as it is. The records go first: a scene's cook lists `cooked/agents.json`
 /// among its inputs, so a scene cooked before the records is stale at the
 /// next cook and its stamp differs from an episode cooked again. The
 /// schedule goes last, as it reads the scenes' cooked inputs.
@@ -44,7 +45,22 @@ Future<String?> makeSlice(
   bool intoArchive = true,
 }) async {
   final made = '$staging/slices/${s.name}';
+  // A staged slice whose cook finished is taken again by a resumed make of
+  // the same install, arguments and form.
+  final ok = File('$made.$madeOk');
+  final record = [
+    installs[s.season]!,
+    ...s.args,
+    intoArchive ? 'archive' : 'folder',
+  ].join('\n');
+  if (ok.existsSync() &&
+      Directory(made).existsSync() &&
+      ok.readAsStringSync() == record) {
+    progress('${s.name} taking the staged slice');
+    return made;
+  }
   if (Directory(made).existsSync()) Directory(made).deleteSync(recursive: true);
+  if (ok.existsSync()) ok.deleteSync();
   progress('${s.name} slicing');
   if (await runSlicer([
         'slice',
@@ -74,8 +90,15 @@ Future<String?> makeSlice(
   }
   progress('${s.name} cooking schedule');
   if (await runSlicer(['cook', made, '--schedule']) != 0) return null;
+  ok
+    ..parent.createSync(recursive: true)
+    ..writeAsStringSync(record);
   return made;
 }
+
+/// The ending of the file beside a staged slice that marks its cook as
+/// finished ([makeSlice]), such as `ep101.made.ok`.
+const madeOk = 'made.ok';
 
 /// Why remakes of [episode] are held: the `hold:` of its `metadata.yml` or
 /// of an overlay it depends on (a person's note, such as S2's remakes
@@ -240,6 +263,7 @@ Future<bool> remakeEpisode(
     intoArchive: packed,
   );
   Directory(made).deleteSync(recursive: true);
+  if (File('$made.$madeOk') case final f when f.existsSync()) f.deleteSync();
   out.writeln('${s.name}: made at $commit');
   return true;
 }
@@ -293,6 +317,9 @@ Future<bool> buildSeason(
     }
   }
   Directory(staging).deleteSync(recursive: true);
+  for (final s in slices) {
+    out.writeln('${s.name}: made at $commit');
+  }
   return true;
 }
 

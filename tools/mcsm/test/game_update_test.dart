@@ -96,8 +96,39 @@ void main() {
         'cook $made',
       ]);
       expect(calls[1].skip(2), ['--agents', '--symbols', '--branches']);
-      expect(calls[2].skip(2), ['--programs']);
+      expect(calls[2].skip(2), ['--programs', '--progress']);
       expect(calls[3].skip(2), ['--schedule']);
     },
   );
+
+  test('a staged slice whose cook finished is taken again', () async {
+    final calls = <List<String>>[];
+    final lines = <String>[];
+    Future<String?> make(Map<String, String> installs) => makeSlice(
+      (season: 's1', name: 'ep1', args: const ['--episode=1']),
+      installs: installs,
+      staging: '${tmp.path}/staging',
+      runSlicer: (args) async {
+        calls.add(args);
+        if (args.first == 'slice') {
+          Directory(
+            '${tmp.path}/staging/slices/ep1',
+          ).createSync(recursive: true);
+        }
+        return 0;
+      },
+      progress: lines.add,
+    );
+    final installs = {'s1': '${tmp.path}/installs/s1'};
+    final made = await make(installs);
+    expect(File('$made.$madeOk').existsSync(), isTrue);
+    calls.clear();
+    lines.clear();
+    expect(await make(installs), made);
+    expect(calls, isEmpty);
+    expect(lines, ['ep1 taking the staged slice']);
+    // Another install makes it again.
+    expect(await make({'s1': '${tmp.path}/other'}), made);
+    expect(calls.first.take(2), ['slice', '${tmp.path}/other']);
+  });
 }
