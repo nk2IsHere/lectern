@@ -93,11 +93,21 @@ extension _SliceAudioOut on SliceRun {
       banks.addAll(project.banks.where((n) => n != stringsBank));
       if (bankMap != null) record(bankMap, 'soundeventbankmap');
     }
+    // The setup's look holds the menu's banks converted from the same
+    // install, which the slice takes where they were made from these bytes.
+    final setupBanks = '${mcsmPath('setup/ui')}/audio/banks';
+    final stringsBytes = stringsBank == null ? null : raw(stringsBank);
     for (final b in banks.toList()..sort()) {
       final info = <String, Object?>{};
       asset(b, 'bank', () {
         final dirName = 'audio/banks/${safeFileName(_stem(b))}';
-        final out = convertBank(raw(b), b, strings);
+        final bytes = raw(b);
+        final reused = reusedBank(
+          '$setupBanks/${safeFileName(_stem(b))}',
+          bytes,
+          stringsBytes,
+        );
+        final out = reused ?? convertBank(bytes, b, strings);
         for (final (file, bytes) in out.files) {
           write('$dirName/$file', bytes);
         }

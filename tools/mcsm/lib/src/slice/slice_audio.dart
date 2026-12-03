@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:fmod_bank/fmod_bank.dart';
 import 'package:telltale/telltale.dart';
 
@@ -46,6 +48,62 @@ convertVoice(Uint8List wav, String name) {
       return ('ogg', vorbisToOgg(s, name: name), 0);
     default:
       throw FormatException('$name: FSB5 codec $codec is not converted');
+  }
+}
+
+/// A bank converted by [convertBank]: its `bank.json` record, its files and
+/// what did not convert.
+typedef ConvertedBank = ({
+  Map<String, Object?> json,
+  List<(String, Uint8List)> files,
+  int sampleErrors,
+  String? modelError,
+  int eventProblems,
+});
+
+/// The version of what [convertBank] writes. A change of its output raises
+/// it, so that a bank converted before is converted again.
+const bankConverterVersion = 1;
+
+/// The record of a converted bank's source, `source.json` beside its files.
+/// It holds the SHA-256 of the [bank] and of the [strings] bank that named
+/// its events, and [bankConverterVersion].
+String bankSourceJson(Uint8List bank, Uint8List? strings) => jsonEncode({
+  'sha256': sha256.convert(bank).toString(),
+  'strings': strings == null ? null : sha256.convert(strings).toString(),
+  'converter': bankConverterVersion,
+});
+
+/// The bank converted before into [dir], when its `source.json` records
+/// [bank], [strings] and this converter. Its files come in the order that
+/// [convertBank] gives them. Null when the folder is missing or made from
+/// other bytes.
+ConvertedBank? reusedBank(String dir, Uint8List bank, Uint8List? strings) {
+  try {
+    if (File('$dir/source.json').readAsStringSync() !=
+        bankSourceJson(bank, strings)) {
+      return null;
+    }
+    final json = (jsonDecode(File('$dir/bank.json').readAsStringSync()) as Map)
+        .cast<String, Object?>();
+    final samples = (json['samples'] as List).cast<Map<String, Object?>>();
+    final model = (json['eventModel'] as Map).cast<String, Object?>();
+    final names = [
+      for (final e in samples)
+        if (e['file'] case final String f) f,
+      if (!model.containsKey('error')) ...['model.json', 'events.json'],
+    ];
+    return (
+      json: json,
+      files: [for (final n in names) (n, File('$dir/$n').readAsBytesSync())],
+      sampleErrors: samples.where((e) => e.containsKey('error')).length,
+      modelError: model['error'] as String?,
+      eventProblems: (model['problems'] as num?)?.toInt() ?? 0,
+    );
+  } on FileSystemException {
+    return null;
+  } on FormatException {
+    return null;
   }
 }
 
