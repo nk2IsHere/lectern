@@ -7,7 +7,7 @@ import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
 import 'package:mcsm_game/mcsm_game.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' hide readText;
 import 'package:test/test.dart';
 
 import '../tool/oracle_events/bridge_log.dart';
