@@ -1,0 +1,3 @@
+# Text files keep LF line ends on every OS. The tools read effects, scripts and records whose parsers expect LF,
+# and Git for Windows checks out CRLF by default.
+* text=auto eol=lf
