@@ -55,8 +55,14 @@ final class _Output {
 }
 
 extension _RenderHostOutput on RenderHost {
-  Future<bool> _runPlan(FramePlan plan) =>
-      runner.run(plan, present: TargetNames.backbuffer, output: _output.next());
+  Future<bool> _runPlan(FramePlan plan) {
+    ProgramLog.shared?.frame(plan);
+    return runner.run(
+      plan,
+      present: TargetNames.backbuffer,
+      output: _output.next(),
+    );
+  }
 
   /// The passes and draws of [plan] that use the program that the error [e]
   /// finds missing, for the log line of a failed frame.

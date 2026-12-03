@@ -22,6 +22,7 @@ import 'build_isolate.dart';
 import 'frame_plan_maker.dart';
 import 'plan_maker.dart';
 import 'prediction.dart';
+import 'program_log.dart';
 
 part 'render_host_ahead.dart';
 part 'render_host_output.dart';
@@ -86,6 +87,7 @@ class RenderHost {
         'slow ${Timeline.now} $phase ${ms.toStringAsFixed(1)} ms $bytes B $what',
       );
     }
+    ProgramLog.shared?.watch(runner);
     // Our renderer's pulled passes (the own-renderer design, R0) over the
     // slice's fresh cooked cache.
     if (slicePulledSource(slice) case final cooked?) {
@@ -950,6 +952,7 @@ class RenderHost {
   /// Ends the build isolate, if any (the session closes).
   void close() {
     _closed = true;
+    ProgramLog.shared?.write();
     _output.close();
     _remote?.close();
   }

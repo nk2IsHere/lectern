@@ -217,6 +217,7 @@ in the tree, as an unattended window that loses its activation parks Flutter's f
 | `MCSM_CAPTURE_DT=<s>` | A capture's step, 1/60 s by default. |
 | `MCSM_MENU_BACKDROP=on\|off` | `on` opens the main menu's live backdrop whatever the memory; `off` keeps the still key art. |
 | `MCSM_FRAME_LOG=<file>` | A line per display frame's tick with the menu's and the UI's events (`menu shown`, `ui key`, `ui hurry`) and `mem` lines once a second. |
+| `MCSM_FRAME_LOG_PROGRAMS=1` | With `MCSM_FRAME_LOG`, writes the programs that each recorded draw and dispatch took to `<log>.programs.json` every 600 frames and when a renderer closes. The cooked forms of the pulled draws count apart and each mesh draw of a pulled pass that took its own programs counts with the runner's reason. |
 | `MCSM_RENDER_PACE=off` | Records every plan as it arrives in place of one a 60 Hz frame. |
 | `MCSM_PROMPT_BINDINGS=launcher` | A capture or a replay shows the launcher's Button Prompts and bindings in its prompts. |
 | `MCSM_UI_KEYS=<t>:<key>,…` | Presses the UI's own keys of a screen in play at game times, through the player's key map. |
