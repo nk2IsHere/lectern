@@ -32,6 +32,7 @@ import 'debug/fast_forward.dart';
 import 'debug/profiling.dart';
 import 'debug/saves.dart';
 import 'launch/args.dart';
+import 'launch/audio_output.dart';
 import 'launch/launcher.dart';
 import 'launch/launcher_settings.dart';
 import 'launch/season_store.dart';
@@ -490,6 +491,8 @@ class _PlayerHostState extends State<PlayerHost> {
       a.renderPrefs = _settings.renderPrefs;
     }
     UiSettingsExtensions.optionsChanged(a.renderPrefs);
+    // The saved audio output holds for every output that this run starts.
+    _audioChoice.apply();
     // The menus' glyphs start on the chosen device and then follow the
     // device the player touches.
     UiActiveInput.prompts = _settings.prompts;
@@ -503,6 +506,13 @@ class _PlayerHostState extends State<PlayerHost> {
     // rebuilds its live backdrop.
     _devicesTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || !(_launcher || _menu)) return;
+      if (_menu && _audioTicks++ % 2 == 0) {
+        unawaited(
+          _audioWatch.refresh().then((changed) {
+            if (changed && mounted) setState(() {});
+          }),
+        );
+      }
       final o = _options;
       if (listEquals(o.pads, _shownPads) && o.padInUse == _shownPadInUse) {
         return;
@@ -656,7 +666,23 @@ class _PlayerHostState extends State<PlayerHost> {
       _bindings = b;
       _settings.bindings = b.toJson();
     }),
+    audio: _audioChoice,
+    audioDevices: _audioWatch.devices,
+    audioOpened: _audioWatch.opened,
+    onAudio: (c) => setState(() {
+      _audioChoice = c;
+      _settings.audioOutput = c.toJson();
+      c.apply();
+    }),
   );
+
+  /// The audio output that the player chose, kept with the launcher's
+  /// settings, and the devices that Settings > Audio lists.
+  late AudioOutputChoice _audioChoice = AudioOutputChoice.fromJson(
+    _settings.audioOutput,
+  );
+  final _audioWatch = AudioOutputWatch();
+  int _audioTicks = 0;
 
   /// The player's remapping, kept as the launcher keeps its settings.
   late InputBindings _bindings = InputBindings.fromJson(_settings.bindings);

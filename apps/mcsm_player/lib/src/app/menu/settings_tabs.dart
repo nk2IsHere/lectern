@@ -12,6 +12,7 @@ import '../brightness.dart';
 import '../developer_options.dart';
 import '../launch/args.dart' show InputKind;
 import '../platform/bindings.dart';
+import 'audio_rows.dart';
 import 'game_menu.dart';
 import 'menu_pages.dart' show keyArt;
 import 'prompts_row.dart';
@@ -114,6 +115,13 @@ UiSettingsTab _audio(GameMenuState m) => UiSettingsTab('audio', 'Audio', [
       value: _num(m.pref(key), 1),
       onChanged: (v) => m.setPref(key, v),
       description: m.text(tooltip, ''),
+    ),
+  if (m.widget.options.onAudio case final on?)
+    ...audioOutputRows(
+      choice: m.widget.options.audio,
+      devices: m.widget.options.audioDevices,
+      opened: m.widget.options.audioOpened,
+      onChanged: on,
     ),
 ]);
 

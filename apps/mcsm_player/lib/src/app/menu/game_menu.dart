@@ -14,11 +14,14 @@ import 'package:mcsm_audio/mcsm_audio.dart' show PlayerVolume;
 import 'package:mcsm_game/mcsm_game.dart' show DebugMenuEntry;
 import 'package:mcsm_paths/mcsm_paths.dart' show SliceOverlays, gameDir;
 import 'package:mcsm_ui/mcsm_ui.dart';
+import 'package:prismarine_audio_out/prismarine_audio_out.dart'
+    show AudioDevice, AudioOpened;
 import 'package:prismarine_pad/prismarine_pad.dart' show PadDevice;
 
 import '../brightness.dart';
 import '../debug/saves.dart' show launcherData;
 import '../launch/args.dart' show InputDevice;
+import '../launch/audio_output.dart' show AudioOutputChoice;
 import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
 import '../platform/active_input.dart' show ActiveInputWatch;
@@ -65,6 +68,10 @@ final class PlayerOptions {
     required this.onRenderPref,
     required this.bindings,
     required this.onBindings,
+    this.audio = const AudioOutputChoice(),
+    this.audioDevices = const [],
+    this.audioOpened,
+    this.onAudio,
   });
 
   final InputDevice inputDevice;
@@ -86,6 +93,13 @@ final class PlayerOptions {
   /// [onBindings] keeps after each change.
   final InputBindings bindings;
   final void Function(InputBindings) onBindings;
+
+  /// The audio output that the player chose, the output devices and the
+  /// device that plays now. [onAudio] keeps and applies a new choice.
+  final AudioOutputChoice audio;
+  final List<AudioDevice> audioDevices;
+  final AudioOpened? audioOpened;
+  final void Function(AudioOutputChoice)? onAudio;
 }
 
 class GameMenu extends StatefulWidget {

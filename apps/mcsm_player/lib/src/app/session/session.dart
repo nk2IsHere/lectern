@@ -525,6 +525,7 @@ class Session {
           muted: a.audioMuted,
           native: a.mixer == 'native',
         );
+        if (AudioOutput.openedLine() case final line?) log(line);
       } catch (e) {
         // No sound device at all (a VM, a container, a headless box): the
         // game plays on, silent, instead of stopping at its first frame.

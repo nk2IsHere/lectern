@@ -131,6 +131,7 @@ final class MenuAudio extends UiSounds {
         log: log,
         muted: muted,
       );
+      if (AudioOutput.openedLine() case final line?) log?.call(line);
       if (_paused) {
         await out.dispose();
         _starting = null;

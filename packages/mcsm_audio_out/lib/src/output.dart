@@ -10,7 +10,7 @@ import 'packed_audio.dart';
 import 'slice_render.dart';
 
 /// Real-time output: a [RenderIsolate] kept [lead] seconds ahead of a
-/// [PcmPushStream] (f32 48 kHz stereo into the default output device; a
+/// [PcmPushStream] (f32 48 kHz stereo into the chosen output device; a
 /// stall that drains it plays silence until 50 ms are queued again).
 ///
 /// The game doesn't follow the audio: GameApp.exe steps its frames on the
@@ -109,6 +109,15 @@ class AudioOutput implements AudioSink {
       push.dispose();
       rethrow;
     }
+  }
+
+  /// The device that the last output opened and its format, as a log line,
+  /// or null before the first.
+  static String? openedLine() {
+    final o = AudioDevices.opened();
+    if (o == null) return null;
+    final fallback = o.missing ? ', the chosen device is missing' : '';
+    return 'audio output: ${o.name}, ${o.format}$fallback';
   }
 
   /// The model, parsed and written off this isolate (a function of its own:

@@ -66,4 +66,9 @@ class LauncherSettings {
   /// never changed.
   Object? get bindings => _read()['bindings'];
   set bindings(Object? b) => _write('bindings', b);
+
+  /// The audio output that the player chose as `AudioOutputChoice.toJson`
+  /// gives it, null when never chosen.
+  Object? get audioOutput => _read()['audioOutput'];
+  set audioOutput(Object? o) => _write('audioOutput', o);
 }
