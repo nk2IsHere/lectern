@@ -200,7 +200,8 @@ preload schedule's scenes.
 
 ## A7, the player's measurements
 
-Done, with two fixes of the cook. The packed form's warm holds fail this step's check.
+Done, with two fixes of the cook and the fixes of the packed reads below. The packed form's warm holds are within the
+folder form's spread on both machines. Its cold gain on the workstation grew.
 
 - S2 into archives: Ep201 was sliced whole on the workstation from main 18c731fb in both forms side by side
   (`mcsm slice <s2> --episode=Minecraft201 --views --into=archive|folder`, then `mcsm cook` with `--agents --symbols
@@ -224,22 +225,35 @@ Done, with two fixes of the cook. The packed form's warm holds fail this step's 
   `cooked/shaders/`, Vulkan programs and Metal sources without Metal libraries off a Mac) equal the folder form's. The Linux player
   replayed Ep201's route to 100 s on the taken overlay without a shader failure. The recap held 2.99 s and the
   treasure room 0.90 s.
-- The measurements are in [perf](../../areas/perf.md) ("Overlays packed into archives"). Cold on the workstation's
-  spinning disk the packed form holds the recap 9.8 s against 16.7 s and the treasure room 2.1–2.5 s against 4.1 s,
-  and reads 1.0 GB against 1.9–2.0 GB. Warm it holds the recap longer on both machines, 6.7 s against 2.9 s on the
-  workstation and 5.5–6.4 s against 2.9–3.5 s on the Mac. It stalled the cut at 79.9 s for 2.4–4.5 s in four runs
-  of five. The streaming design's holds do not stay within their spread warm. The wait behind it is not traced.
-- Ep205's whole route on the Mac, one run each: the footprint's median 4.82 GB from the folder against 4.90 GB
-  packed and its peak 10.42 against 7.49 GB, 13.9 GB read from the disk against 5.7 GB, the ten scene switches
-  27.9 s in all against 72.0 s.
+- The measurements are in [perf](../../areas/perf.md) ("Overlays packed into archives"). The first measurement held
+  the warm recap longer packed, 6.7 s against 2.9 s on the workstation and 5.5–6.4 s against 2.9–3.5 s on the Mac,
+  and stalled the cut at 79.9 s for 2.4–4.5 s in four runs of five. Three causes added the wait. `sliceSpelling`
+  listed a packed folder for each new mesh stem (13,254 meshes of `s2`), which held the sim's first render step of
+  the recap 1.7–2.2 s. Each new isolate opened and closed the other packed episodes' archives to see whether they are
+  playable (73–79 ms an isolate) and built a tree of every name for its first listing. Reads of entries ran on the
+  isolate that asked. The fixes look a spelling up, keep each answer about another archive for the process, list
+  from folders that the archive makes once for the process and read entries on the archive library's threads.
+- With the fixes, warm, the packed form holds the recap 2.67–2.79 s against 2.93–3.05 s on the workstation and
+  2.02–2.57 s against 2.89–4.14 s on the Mac, the cut at 79.9 s 82 ms against 71–97 ms and 41–57 ms against 45–68 ms.
+  Cold on the workstation's spinning disk it holds the recap 5.6–5.7 s against 16.4–16.7 s and the treasure room
+  2.3–2.6 s against 4.0–4.2 s. It reads 1.0 GB against 1.9 GB.
+- A pack on the workstation went through a link that a script had made inside a copy of an overlay, to the live
+  folder of the same name. It deleted the live files it had packed. `pack`, `unpack`, `balance` and the overlay
+  writer refuse an overlay that holds a link to a folder now. `unpack` replaces a file by a rename.
+- Ep205's whole route on the Mac, two runs each with the fixes on clones packed again from the live folder: the
+  packed form holds the boot's Beacon Town 3.0–3.2 s against 4.0–4.1 s, the ten switches 20.6–24.6 s in all against
+  21.9–23.3 s and the cuts 43.1–55.4 s against 43.5–50.6 s. The longest packed figures are from a run at a load of up
+  to 63. Before the fixes one run each held the switches 72.0 s against 27.9 s. The packed footprint is 4.90–4.96 GB
+  at the median against 4.76 GB and 7.70–7.84 GB at the peak against 7.26–7.32 GB.
 
 Not checked: Ep201 sliced on a Mac into an archive (its Metal libraries), S1 sliced into an archive beyond the
-treehouse, a cold start on the Mac, the packed form on Windows, the whole route of Ep201 and other episodes.
+treehouse, a cold start on the Mac, the packed form on Windows, the whole route of Ep201 and of the episodes other
+than Ep205 and the reader behind the packed player's 2.6 times as many read calls on the workstation.
 
 ## A8, the live folders packed
 
-The coordinator packs the live folders once the packed form's warm holds are within the folder form's spread again
-(A7 and perf's open items). The steps are the same on the Mac and on the workstation.
+The coordinator packs the live folders now that the packed form's warm holds are within the folder form's spread
+(A7). The steps are the same on the Mac and on the workstation.
 
 1. No player, gate or agent reads the live folder meanwhile: a pack renames each archive into place and deletes the
    overlay's loose files after its check.
