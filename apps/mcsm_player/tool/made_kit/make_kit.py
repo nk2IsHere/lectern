@@ -156,29 +156,6 @@ def _near(px, py, x0, y0, x1, y1, d):
     return (px - x0 - t * dx) ** 2 + (py - y0 - t * dy) ** 2 <= d * d
 
 
-def chevron(size, arm, d, left, mid, shift):
-    """The texels of a chevron of two strokes [d] from their lines, each
-    [arm] texels long, pointing left or right, its box centred on [mid] in
-    both axes and then moved [shift] whole texels toward its open side.
-    Returns the texels and the centre of their box less [mid]."""
-    tip = mid - arm / 2 if left else mid + arm / 2
-    end = tip + arm if left else tip - arm
-    texels = {
-        (x, y)
-        for y in range(size)
-        for x in range(size)
-        if _near(x + 0.5, y + 0.5, tip, mid, end, mid - arm, d)
-        or _near(x + 0.5, y + 0.5, tip, mid, end, mid + arm, d)
-    }
-    xs = [x for x, _ in texels]
-    ys = [y for _, y in texels]
-    # Snapped to the grid with the box's centre on [mid].
-    move = round(mid - (min(xs) + max(xs) + 1) / 2) + (shift if left else -shift)
-    texels = {(x + move, y) for x, y in texels}
-    xs = [x for x, _ in texels]
-    return texels, ((min(xs) + max(xs) + 1) / 2 - mid, (min(ys) + max(ys) + 1) / 2 - mid)
-
-
 def arrow():
     """An up-pointing chevron in the texels 10 to 54 across and 20 to 44
     down, the region that the kit cuts from the toggle arrow and turns to
@@ -194,20 +171,57 @@ def arrow():
     p.save("ui_listToggle_arrow")
 
 
-def back_icon():
-    """A grey disc with a left-pointing chevron in it."""
+def disc_glyph(name, hole):
+    """A white disc at half opacity, 21 texels in radius, with the shape
+    [hole] cut out of it, as S2's legend glyphs are. Each texel takes 4 by
+    4 samples, which smooth the disc's rim and the cut's edges."""
     p = Picture(64, 64)
-    mid = 32.0
-    # A chevron in a shape reads centred one texel toward its open side.
-    texels, (ox, oy) = chevron(64, 11.0, 2.6, True, mid, 1)
+    n = 4
     for y in range(64):
         for x in range(64):
-            if (x + 0.5 - mid) ** 2 + (y + 0.5 - mid) ** 2 > 30 ** 2:
-                continue
-            ink = (x, y) in texels
-            p.px[y * 64 + x] = (40, 40, 40, 255) if ink else (200, 200, 200, 255)
-    print(f"ui_legend_backIcon: box centre {ox:+.1f}, {oy:+.1f} off the disc's centre")
-    p.save("ui_legend_backIcon")
+            cover = 0
+            for j in range(n):
+                for i in range(n):
+                    sx, sy = x + (i + 0.5) / n, y + (j + 0.5) / n
+                    if (sx - 32) ** 2 + (sy - 32) ** 2 <= 21 ** 2 and not hole(sx, sy):
+                        cover += 1
+            if cover:
+                p.px[y * 64 + x] = (255, 255, 255, round(128 * cover / (n * n)))
+    p.save(name)
+
+
+# The back chevron's tip, arms and stroke in texels. The tip's point is
+# BACK_TIP + BACK_SHIFT across: the shift makes the gap from the tip to the
+# rim as wide as the gap from the arms' ends to the rim.
+BACK_TIP, BACK_ARM_X, BACK_ARM_Y, BACK_HALF = 25.1, 8.8, 6.9, 2.1
+BACK_SHIFT = 1.85
+
+
+def back_icon():
+    """The disc with a left-pointing chevron cut out of it."""
+    tip = BACK_TIP + BACK_SHIFT
+    end = tip + BACK_ARM_X
+    disc_glyph(
+        "ui_legend_backIcon",
+        lambda x, y: _near(x, y, tip, 32, end, 32 - BACK_ARM_Y, BACK_HALF)
+        or _near(x, y, tip, 32, end, 32 + BACK_ARM_Y, BACK_HALF),
+    )
+
+
+def more_icon():
+    """The disc with a plus cut out of it, the glyph of More Options."""
+    arm, half = 10.2, 2.9
+    disc_glyph(
+        "ui_legend_moreIcon",
+        lambda x, y: (abs(x - 32) <= arm and abs(y - 32) <= half)
+        or (abs(x - 32) <= half and abs(y - 32) <= arm),
+    )
+
+
+def fill():
+    p = Picture(64, 64)
+    p.rect(0, 0, 64, 64, WHITE)
+    p.save("ui_fill")
 
 
 def carousel_button():
@@ -268,25 +282,6 @@ def warning():
             if edge or mark:
                 p.px[y * n + x] = WHITE
     p.save("ui_stats_warning")
-
-
-def more_icon():
-    """A grey disc with a plus in it, the glyph of More Options."""
-    p = Picture(64, 64)
-    mid = 32.0
-    for y in range(64):
-        for x in range(64):
-            if (x + 0.5 - mid) ** 2 + (y + 0.5 - mid) ** 2 > 30 ** 2:
-                continue
-            ink = (22 <= x < 42 and 29 <= y < 35) or (29 <= x < 35 and 22 <= y < 42)
-            p.px[y * 64 + x] = (40, 40, 40, 255) if ink else (200, 200, 200, 255)
-    p.save("ui_legend_moreIcon")
-
-
-def fill():
-    p = Picture(64, 64)
-    p.rect(0, 0, 64, 64, WHITE)
-    p.save("ui_fill")
 
 
 def main():
