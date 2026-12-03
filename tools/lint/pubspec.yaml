@@ -9,6 +9,6 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: tools/lint
-      ref: 7b57437b0fc143dd77fc0911cc0e7b3770087419
+      ref: 467af4c82d6ec610c57ef72c90281b1f18054ed2
 dev_dependencies:
   lints: ^6.1.0
