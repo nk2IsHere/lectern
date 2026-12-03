@@ -195,6 +195,7 @@ final class SetupController extends ChangeNotifier {
     p.sounds = s.conversion.sounds;
     // The tools and the next start find the installs and the game folder
     // in the settings.
+    final before = gameDir();
     writeSettings({
       'installs': {
         for (final season in s.chosen)
@@ -202,6 +203,9 @@ final class SetupController extends ChangeNotifier {
       },
       'game': game == mcsmPath('converted/game') ? null : game,
     });
+    // The menu reads the new place at once: a place with nothing to play
+    // keeps the player in the setup.
+    if (gameDir() != before) folderChanged.value++;
     final exe = tool ?? mcsmToolPath();
     final date = DateTime.now().toIso8601String().substring(0, 10);
     final run = _run = ConversionRun(
@@ -414,6 +418,8 @@ final class SetupController extends ChangeNotifier {
   /// none is recorded or it finished.
   // alloc-cold: a start of the player.
   Future<bool> restore() async {
+    // A running conversion's state is newer than its record.
+    if (_run?.running ?? false) return false;
     final j = journal.read();
     if (j == null || j['finished'] == true) return false;
     _spentBefore = Duration(seconds: (j['spent'] as num?)?.toInt() ?? 0);

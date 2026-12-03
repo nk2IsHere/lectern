@@ -350,9 +350,8 @@ class _PlayerHostState extends State<PlayerHost> {
       _catalog = readCatalog();
       // A game folder without an episode, or a conversion that did not
       // finish, opens the setup in place of the main menu.
-      _firstRun ??=
-          !_catalog.values.any((l) => l.any((e) => e.isEpisode)) ||
-          SetupController.shared.journal.unfinished;
+      _firstRun ??= SetupController.shared.journal.unfinished;
+      if (!_playable) _firstRun = true;
       _cover();
     });
     _padTimer ??= Timer.periodic(
@@ -698,8 +697,26 @@ class _PlayerHostState extends State<PlayerHost> {
   );
 
   void _folderChanged() {
-    if (mounted && _menu) setState(() => _catalog = readCatalog());
+    if (!mounted || !_menu) return;
+    final was = _look;
+    setState(() => _catalog = readCatalog());
+    // A second season that became playable can change the look.
+    final shown = _kit != null && !(_firstRun ?? false);
+    if (_playable && shown && _look != was) _applyLook();
+    // A game folder with nothing to play, such as a new place that
+    // Settings, Game chose, keeps the player in the setup until its Play.
+    if (_playable || (_firstRun ?? false)) return;
+    unawaited(_backdrop.close());
+    _menuAudio?.finish();
+    _menuAudio = null;
+    setState(() {
+      _firstRun = true;
+      _kit = null;
+    });
   }
+
+  /// The game folder holds an episode to play.
+  bool get _playable => _catalog.values.any((l) => l.any((e) => e.isEpisode));
 
   /// The main menu's steps of `--menu-press`: those after the first
   /// start's `play` when the setup ran first.
@@ -726,6 +743,11 @@ class _PlayerHostState extends State<PlayerHost> {
     final was = _look;
     _settings.menuLook = l.id;
     if (_look == was) return setState(() {});
+    _applyLook();
+  }
+
+  /// Loads the kit and the sounds of [_look] and opens its backdrop.
+  void _applyLook() {
     final old = _menuAudio;
     _menuAudio = null;
     unawaited(old?.pause());

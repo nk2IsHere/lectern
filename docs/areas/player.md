@@ -241,7 +241,11 @@ A start whose game folder holds no episode opens the Game Setup in place of the 
 setup's look over its backdrop, dimmed as the mockups show it. It searches the stores' places for both seasons and
 checks each install on a worker isolate (`searchInstalls`). A season takes its first usable install, else its first
 found. Once an install passes, the setup makes its look from it and loads it. The first start and Settings, Game share
-one setup (`SetupController.shared`). A conversion goes on while the main menu shows.
+one setup (`SetupController.shared`). A conversion goes on while the main menu shows. No screen past the setup shows a
+game folder with nothing to play: a conversion into a new place that Settings, Game chose reads the new place at its
+start, and a folder without an episode turns the menu into the first start's setup (`PlayerHost._folderChanged`),
+whose Play waits for a playable episode. A second season that becomes playable and changes the menu's look loads that
+look's kit and backdrop.
 
 The tabs follow the approved mockups and texts (`$MCSM_DATA/evidence/setup/mockups/wording_v2.png`,
 `v3_4a_sounds_converting.png`) and the shots of the states beyond them that the owner approved
@@ -974,10 +978,8 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 - `game_menu_data_test` fails on a computer whose S2 store holds no playthrough of Ep202, as on Windows. Ep107's and
   Ep108's cards are black in that test.
-- A game folder with S1's episodes alone shows the episode select without its art: the key art behind the texts is
-  black, the cards are grey and the glyph of More Options is a black square
-  (`$MCSM_DATA/evidence/setupcheck/12_episode_select_s1_only.png`), also on a start straight to the main menu. The
-  main menu's still art of the same picture shows. Not traced.
+- Not run: the menu's turn into the setup after Settings, Game chose a new place and its conversion started, and the
+  look's change when a second season becomes playable. An unattended run cannot drive the folder picker.
 - The UI layer is inside the game area's listener: a screen that takes the pointer must keep its clicks from the game.
 - Releases (`$MCSM_DATA/evidence/bundles/`): the macOS `.dmg`, the Windows zip and the Linux tarball and AppImage were
   built from the branch and started from copies outside the checkout with no SDK on `PATH`, unattended. The macOS
