@@ -179,10 +179,27 @@ Future<Map<String, (int, int)>> buildGameFolder(
 /// than the slice: each path the lookup ([sliceGameFile]) finds with other
 /// bytes or not at all, and the paths the episode's whole view
 /// ([slicePaths]) holds that the slice doesn't, or lacks that it holds. The
-/// game folder's overlays may be of either form.
+/// slice and the game folder's overlays may be of either form. The mods on
+/// top are left out.
 Future<List<String>> checkGameEpisode(String game, GameSource source) async {
+  final had = SliceOverlays.pointers;
+  SliceOverlays.pointers = false;
+  try {
+    return await _checkEpisode(game, source);
+  } finally {
+    SliceOverlays.pointers = had;
+    SliceOverlays.forget('$game/${source.name}');
+  }
+}
+
+Future<List<String>> _checkEpisode(String game, GameSource source) async {
   final episode = '$game/${source.name}';
-  final paths = _sliceFiles(source.dir);
+  SliceOverlays.forget(episode);
+  final files = {
+    for (final e in overlayEntries(source.dir, '', recursive: true))
+      if (e.file case final f? when !foldedFile(e.rel)) e.rel: f,
+  };
+  final paths = files.keys.toList()..sort();
   final looked = [for (final p in paths) sliceGameFile(episode, p)];
   final out = <String>[
     for (var i = 0; i < paths.length; i++)
@@ -190,11 +207,11 @@ Future<List<String>> checkGameEpisode(String game, GameSource source) async {
   ];
   if (out.isNotEmpty) return out;
   final found = [for (final f in looked) f!];
-  final a = await hashFiles([for (final p in paths) '${source.dir}/$p']);
+  final a = await hashGameFiles([for (final p in paths) files[p]!]);
   final b = await hashGameFiles(found);
   // The manifest is the slice's with its records and the files it didn't
   // record added.
-  final want0 = File('${source.dir}/manifest.json').existsSync()
+  final want0 = files.containsKey('manifest.json')
       ? episodeManifest(source.dir, paths)
       : null;
   final wantManifest = want0?.text;

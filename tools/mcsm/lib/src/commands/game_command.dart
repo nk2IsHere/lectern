@@ -6,6 +6,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import '../game/game_balance.dart';
 import '../game/game_folder.dart';
 import '../game/game_metadata.dart';
+import '../game/game_migrate_work.dart' show femaleSlices;
 import '../game/game_remake.dart';
 import '../game/game_update.dart';
 import 'game_migrations_command.dart';
@@ -149,7 +150,10 @@ class _CheckFolder extends Command<int> {
     final game = (argResults!['out'] as String?) ?? gameDir();
     final only = argResults!['slice'] as String?;
     var bad = 0;
-    for (final s in _liveSlices(argResults!['season'] as String?)) {
+    for (final s in _liveSlices(
+      argResults!['season'] as String?,
+      female: true,
+    )) {
       if (only != null && s.name != only) continue;
       final problems = await checkGameEpisode(game, s);
       problems
@@ -166,17 +170,19 @@ class _CheckFolder extends Command<int> {
 }
 
 /// The slices of [season] (both when null) in their old place, one folder
-/// each (`converted/<season>/slices/<name>`), with an entry in [gameSlices]:
-/// what `build` makes the game folder from and `check` compares it with.
-List<GameSource> _liveSlices(String? season) => [
+/// each (`converted/<season>/slices/<name>`), with an entry in [gameSlices]
+/// or the female Jesse's slice of one (`ep101_female`): what `build` makes
+/// the game folder from and `check` compares it with.
+List<GameSource> _liveSlices(String? season, {bool female = false}) => [
   for (final s in gameSlices)
-    if ((season == null || s.season == season) &&
-        Directory('${convertedSlicesDir(s.season)}/${s.name}').existsSync())
-      (
-        season: s.season,
-        name: s.name,
-        dir: '${convertedSlicesDir(s.season)}/${s.name}',
-      ),
+    if (season == null || s.season == season)
+      for (final name in [s.name, if (female) '${s.name}_female'])
+        if (Directory('${convertedSlicesDir(s.season)}/$name').existsSync())
+          (
+            season: s.season,
+            name: name,
+            dir: '${convertedSlicesDir(s.season)}/$name',
+          ),
 ];
 
 /// `remake [--check] [--season=…] [--slice=…]`: remakes the game folder's
@@ -233,10 +239,16 @@ class _Remake extends Command<int> {
     final season = argResults!['season'] as String?;
     final only = argResults!['slice'] as String?;
     final todo = <GameSlice>[];
-    for (final s in gameSlices) {
+    final female = femaleSlices(gameSlices);
+    for (final s in [...gameSlices, ...female]) {
       if (season != null && s.season != season) continue;
       if (only != null && s.name != only) continue;
       if (!Directory('$installs/${s.season}').existsSync()) continue;
+      // A missing female overlay is made by `mcsm game update`.
+      if (s.name.endsWith('_female') &&
+          !Directory('${gameDir()}/${s.name}').existsSync()) {
+        continue;
+      }
       final why = await episodeStale('${gameDir()}/${s.name}', repo);
       if (why.isEmpty) continue;
       todo.add(s);

@@ -228,6 +228,7 @@ Future<bool> remakeEpisode(
     }
   }
   progress('${s.name} putting in place');
+  startOverlay(episode, s.season);
   await mergeEpisode(
     episode,
     made,
@@ -289,6 +290,22 @@ Future<bool> buildSeason(
   }
   Directory(staging).deleteSync(recursive: true);
   return true;
+}
+
+/// A `metadata.yml` with [season] beneath written for the new overlay
+/// [episode], such as an episode's female one (`ep101_female`); an existing
+/// overlay is left as it is.
+void startOverlay(String episode, String season) {
+  if (overlayMetadata(episode) != null) return;
+  File('$episode/${SliceOverlays.metadataFile}')
+    ..parent.createSync(recursive: true)
+    ..writeAsStringSync(
+      metadataText(
+        '${episode.substring(episode.lastIndexOf('/') + 1)}: an episode of '
+        '$season.',
+        dependencies: [season],
+      ),
+    );
 }
 
 /// [step] added to [episode]'s `provenance:`, its other keys kept.

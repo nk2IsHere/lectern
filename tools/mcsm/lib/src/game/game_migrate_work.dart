@@ -41,6 +41,15 @@ GameSlice? sliceOfOverlay(String name, List<GameSlice> slices, {Map? meta}) {
   );
 }
 
+/// The female Jesse's overlays of the whole episodes of [slices]
+/// (`ep101_female` beside `ep101`), not of a scene's slice such as the
+/// treehouse's.
+List<GameSlice> femaleSlices(List<GameSlice> slices) => [
+  for (final s in slices)
+    if (s.args.isNotEmpty && s.args.first.startsWith('--episode='))
+      sliceOfOverlay('${s.name}_female', slices)!,
+];
+
 /// [MigrationWork] with `mcsm slice` and `mcsm cook` through [runSlicer] on
 /// the game folder [game], the installs in [installs] and staging in
 /// [staging].

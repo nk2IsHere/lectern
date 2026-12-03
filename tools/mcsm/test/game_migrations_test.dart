@@ -361,4 +361,20 @@ void main() {
     expect(f.args, ['--episode=Minecraft101', '--jesse=female']);
     expect(sliceOfOverlay('ep109', slices), isNull);
   });
+
+  test("each whole episode has a female overlay, a scene's slice none", () {
+    const slices = [
+      (season: 's1', name: 'ep101', args: ['--episode=Minecraft101']),
+      (
+        season: 's1',
+        name: 'adv_forestTreehouse',
+        args: ['adv_forestTreehouse.scene', '--episode=Minecraft101'],
+      ),
+      (season: 's2', name: 'ep201', args: ['--episode=Minecraft201']),
+    ];
+    expect(
+      [for (final s in femaleSlices(slices)) s.name],
+      ['ep101_female', 'ep201_female'],
+    );
+  });
 }

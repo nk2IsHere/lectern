@@ -20,7 +20,9 @@ import 'game_command.dart' show gameSlices;
 /// episode's cooked records (agents, symbols, branches) cooked again where
 /// missing or older than its records. A folder made here also gets its
 /// pointers to the repository's mods (`mcsm game mods`); an existing folder
-/// gets them only from that command. An episode whose slicer code changed
+/// gets them only from that command. Each episode's female overlay
+/// (`ep101_female`) is made where missing and kept by the same migrations
+/// and reminders, unless `--no-female`. An episode whose slicer code changed
 /// since its last step is not made again. The update prints a reminder to
 /// register a migration. `--check` prints what is to do and the reminders
 /// and exits 0 only when nothing is to do.
@@ -30,6 +32,13 @@ class GameUpdateCommand extends Command<int> {
       ..addFlag('check', help: 'Only say what is stale (exit 1 when any).')
       ..addOption('season', allowed: ['s1', 's2'])
       ..addOption('slice', help: 'Only this episode (`ep101`, …).')
+      ..addFlag(
+        'female',
+        defaultsTo: true,
+        help:
+            "Make each episode's overlay for the female Jesse "
+            '(`ep101_female`) where missing. On by default.',
+      )
       ..addOption(
         'into',
         allowed: ['archive', 'folder'],
@@ -75,8 +84,18 @@ class GameUpdateCommand extends Command<int> {
             Directory('$installs/$season').existsSync())
           season,
     ];
-    List<GameSlice> slicesOf(String season) => [
+    final female = argResults!['female'] as bool
+        ? femaleSlices(gameSlices)
+        : const <GameSlice>[];
+    final femaleNames = {for (final s in female) s.name};
+    // The slices a season is made from, without the female overlays.
+    List<GameSlice> seasonSlices(String season) => [
       for (final s in gameSlices)
+        if (s.season == season && (only == null || s.name == only)) s,
+    ];
+    List<GameSlice> slicesOf(String season) => [
+      ...seasonSlices(season),
+      for (final s in female)
         if (s.season == season && (only == null || s.name == only)) s,
     ];
     // The plan: seasons to make, episodes to make again, records to cook.
@@ -112,7 +131,14 @@ class GameUpdateCommand extends Command<int> {
     final missing = <GameSlice>[];
     var reminded = 0;
     for (final season in seasons) {
-      if (fresh.contains(season)) continue;
+      // A new season's female overlays are made after the season.
+      if (fresh.contains(season)) {
+        missing.addAll([
+          for (final s in slicesOf(season))
+            if (femaleNames.contains(s.name)) s,
+        ]);
+        continue;
+      }
       for (final s in slicesOf(season)) {
         if (pending.contains(s.name)) continue;
         final why = await episodeStale('$game/${s.name}', repo);
@@ -179,7 +205,7 @@ class GameUpdateCommand extends Command<int> {
       step++;
       if (!await buildSeason(
         season,
-        slicesOf(season),
+        seasonSlices(season),
         game: game,
         installs: installs,
         commit: commit,
@@ -236,7 +262,9 @@ class GameUpdateCommand extends Command<int> {
         progress: progress,
         intoArchive: into == null ? null : into == 'archive',
       )) {
-        made.add(s.season);
+        // A female overlay holds what differs from its season and leaves
+        // the season as it is.
+        if (!femaleNames.contains(s.name)) made.add(s.season);
       } else {
         failed++;
       }

@@ -71,6 +71,54 @@ void main() {
     );
   });
 
+  test('a packed slice checks against its episode', () async {
+    for (final e in ['ep1', 'ep2']) {
+      write('slices/$e/manifest.json', '{"slice": "$e"}');
+      write('slices/$e/textures/shared.png', 'same');
+    }
+    write('slices/ep2/animations/clip.glb', 'ep2 clip');
+    final game = '${tmp.path}/game';
+    final sources = [
+      for (final e in ['ep1', 'ep2'])
+        (season: 's1', name: e, dir: '${tmp.path}/slices/$e'),
+    ];
+    await buildGameFolder(game, sources);
+    for (final s in sources) {
+      packOverlay(s.dir);
+      expect(PackedLayer.packedAt(s.dir), isTrue);
+      expect(await checkGameEpisode(game, s), isEmpty, reason: s.name);
+    }
+    write('game/ep2/animations/clip.glb', 'other clip');
+    SliceOverlays.forget('$game/ep2');
+    expect(await checkGameEpisode(game, sources[1]), [
+      'differs: animations/clip.glb',
+    ]);
+  });
+
+  test('a new overlay is started on its season and taken whole', () async {
+    write('slices/ep1/manifest.json', '{"slice": "ep1"}');
+    write('slices/ep1/textures/shared.png', 'same');
+    final game = '${tmp.path}/game';
+    await buildGameFolder(game, [
+      (season: 's1', name: 'ep1', dir: '${tmp.path}/slices/ep1'),
+    ]);
+    write('female/manifest.json', '{"slice": "ep1_female"}');
+    write('female/textures/shared.png', 'same');
+    write('female/textures/jesse.png', 'her');
+    final ep = '$game/ep1_female';
+    startOverlay(ep, 's1');
+    await mergeEpisode(ep, '${tmp.path}/female', (at: 'abcd1234', step: 'x'));
+    expect(SliceOverlays.dependenciesOf(overlayMetadata(ep)!), ['s1']);
+    expect(lastMade(overlayMetadata(ep)), 'abcd1234');
+    expect(File('$ep/textures/jesse.png').readAsStringSync(), 'her');
+    // What its season holds stays there.
+    expect(File('$ep/textures/shared.png').existsSync(), isFalse);
+    expect(sliceGameFile(ep, 'textures/shared.png')!.readAsString(), 'same');
+    // An existing overlay keeps its metadata.
+    startOverlay(ep, 's2');
+    expect(SliceOverlays.dependenciesOf(overlayMetadata(ep)!), ['s1']);
+  });
+
   test("a slice's reslice record becomes its episode's made steps", () async {
     write('slices/ep1/manifest.json', '{}');
     write(
@@ -290,6 +338,10 @@ void main() {
     expect(File('$copy/scripts/Menu.lua').existsSync(), isFalse);
     await mergeEpisode(ep, copy, (at: 'abcd1234', step: 'taken'));
     expect(File('$ep/scripts/Menu.lua').existsSync(), isFalse);
+    expect(slicePaths(ep), contains('scripts/Menu.lua'));
+    // The check compares the slice with the episode without its mods.
+    final slice = (season: 's1', name: 'ep1', dir: '${tmp.path}/slices/ep1');
+    expect(await checkGameEpisode(game, slice), isEmpty);
     expect(slicePaths(ep), contains('scripts/Menu.lua'));
   });
 
