@@ -75,9 +75,11 @@ void main() {
         '${dir.path}/out',
       ]);
       expect(code, 0, reason: '$out');
-      final sliceDir = '${dir.path}/out/slices/ep101';
+      // A female slice has the name of its overlay beside the episode.
+      final sliceDir = '${dir.path}/out/slices/ep101_female';
       final m =
           jsonDecode(File('$sliceDir/manifest.json').readAsStringSync()) as Map;
+      expect(m['slice'], 'ep101_female');
       expect(m['scene'], 'b.scene');
       expect(m['scenes'], [
         {

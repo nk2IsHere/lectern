@@ -527,7 +527,9 @@ class SliceRun {
       for (final n in SliceSeason.of(inst.profile).extraRoots())
         ?input.nameOf(crc64OfName(n)),
     }.toList()..sort();
-    final sliceName = ep == null ? _stem(main) : episodeSliceName(episode!);
+    final sliceName = ep == null
+        ? _stem(main)
+        : episodeSliceName(episode!, female: jesse == JesseVoice.female);
     final dir = '$outRoot/slices/${safeFileName(sliceName)}';
     this.luaCallbacks = luaCallbacks;
     this.meshFamilies = meshFamilies;

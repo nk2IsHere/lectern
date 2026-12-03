@@ -132,8 +132,10 @@ EpisodeScenes? episodeScenes(
 }
 
 /// An episode slice's directory name: `ep<number>` from the set's trailing
-/// digits (Minecraft101 → ep101), else the set's name.
-String episodeSliceName(String set) {
+/// digits (Minecraft101 → ep101), else the set's name. A slice for the
+/// female Jesse has `_female` after it, the name of its overlay in the game
+/// folder (`ep101_female`).
+String episodeSliceName(String set, {bool female = false}) {
   final m = RegExp(r'(\d+)$').firstMatch(set);
-  return m == null ? set : 'ep${m[1]}';
+  return '${m == null ? set : 'ep${m[1]}'}${female ? '_female' : ''}';
 }
