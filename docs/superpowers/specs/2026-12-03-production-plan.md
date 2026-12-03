@@ -77,14 +77,25 @@ bundle id `tools.kot.nik.lectern` on macOS and as the Linux application id; the 
 place that shows one; the old macOS preferences and Linux settings read once and copied.
 Check: a build per OS shows the name; a player of the old id keeps its options.
 
-**R2. The tools in the bundle (after J4).** `dart build cli` of `tools/mcsm` with its native assets, impellerc of the engine
-release, each built by the private release script and listed under
-`bundle:` of `prismarine.yaml`. Sizes measured and written into the design. Check: the bundled `mcsm` slices the
-treehouse from the installs on each OS, byte-identical to a checkout's slice.
+**R2. The tools in the bundle (after J4).** `dart build cli` of `tools/mcsm` with its native assets, impellerc of the
+engine with its `shader_lib/`, the mods and the shader sources that the tools read, each copied in by the release
+script of its OS in `tools/release/`; `McsmRelease` and `mcsmRoot` of `mcsm_paths` find them from the running
+program; `mcsm game update` runs without a checkout. Sizes measured and written into the design. Check: the bundled
+`mcsm` slices the treehouse from the installs on each OS, byte-identical to a checkout's slice.
+Status: done on Windows and macOS: the bundled tool, run from outside the checkout, and the checkout's tool made the
+treehouse with 22,105 files each, all equal but the two `build.log` files, which record impellerc's path. On
+Windows the treasure room, with S2's shader stage and 18,412 bundled shaders, has 53,115 files each, equal in the same
+way. The macOS tool is arm64 only without an x64 Dart SDK (`$DART_X64`). Linux waits for the
+workstation's Linux.
 
-**R3. The bundles.** The `.dmg` on the Mac (universal), the zip on the Windows build VM, the AppImage and tarball in
-the workstation's container, each with its SHA-256, from a gated commit of `main`. Check: each bundle starts on a
+**R3. The bundles.** The `.dmg` on the Mac (universal), the zip on the Windows PC, the AppImage and tarball in the
+workstation's container, each with its SHA-256, from a gated commit of `main`. Check: each bundle starts on a
 computer without a checkout, the Flutter SDK or Rust.
+Status: the `.dmg` and the zip built from the branch and started from copies outside the checkout with no SDK on
+`PATH`: each found its tools and the game folder's mods (`hdr`, `ui`) and drew the main menu (Metal, Vulkan in
+session 0). `game update --check` of the bundled tool called a copy of the live game folder current. The Linux
+script's folder and AppDir checked on the Mac with stand-ins for prismarine and appimagetool. A build from a gated
+commit of `main`, the Linux bundles and a computer without Rust are open.
 
 **R4. A fresh computer per OS.** From the bundle alone: the setup finds the installs, makes the whole game and the
 D1 reference matches (Vulkan against Metal within its tolerance). Check: the D1 compare and the season's digests

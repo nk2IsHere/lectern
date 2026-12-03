@@ -75,6 +75,46 @@ of `mcsm_paths` take a path in any form, such as `F:\mcsm\data` or the `F:/mcsm/
 folder with forward slashes. Text files keep LF line ends in a Windows checkout (`.gitattributes`) and the shader cook
 reads our sources through `readText`, which gives LF for CRLF files.
 
+### Releases
+
+A release is one bundle per target with the player, the `mcsm` tool that makes the game folder, impellerc of the
+engine and the files that both read at run time. It holds no game data. One script per OS in `tools/release/` builds
+it from the checkout on that OS and writes the bundle with its SHA-256 into `build/release/`. The bundle's name is
+`PRODUCT_NAME` of the macOS runner's `AppInfo.xcconfig`, the one place that sets it. The version is the player's
+pubspec `version:`.
+
+| OS | Script | Bundle |
+|---|---|---|
+| macOS | `tools/release/macos.sh` | `<Name>-<version>-macos.dmg` with the universal `<Name>.app`, an ad hoc signature only. The tools are universal when `$DART_X64` is the `dart` of an x64 Dart SDK of the same version, else arm64 only |
+| Windows | `tools\release\windows.ps1` | `<Name>-<version>-windows-x64.zip` of the folder `<Name>\`, with the C++ runtime's DLLs |
+| Linux | `tools/release/linux.sh`, in the container of `tool/linux/Dockerfile` | `<Name>-<version>-linux-x64.tar.gz` of the folder and `<Name>-<version>-linux-x64.AppImage` of the same folder, made by appimagetool (`$APPIMAGETOOL`) |
+
+`McsmRelease` of `mcsm_paths` finds the release that holds the running program, the player's or the tool's, by
+the file `bundle.json` (version, commit, engine, target):
+
+| Part | macOS | Windows and Linux |
+|---|---|---|
+| The player | `<Name>.app/Contents/MacOS/` | the folder itself |
+| `bundle.json`, `mods/` and the shader sources | `Contents/Resources/` | `data/` |
+| `mcsm` and `impellerc` with impeller's `shader_lib/` | `Contents/Helpers/bin/` | `tools/bin/` |
+| The tool's native libraries | `Contents/Helpers/lib/` | `tools/lib/` |
+
+The tool loads its libraries from `../lib/` beside its executable, which `dart build cli` sets: `bin/` and `lib/`
+stay together.
+The resources keep their paths in the repository: `mods/ui` and `mods/hdr` without their Dart packages, which are
+compiled into the player, the effects of `mcsm_convert` that the S2 shader stage reads, the shader sources of
+`mcsm_look_scene` that S1's program cook reads and the packages' notices. `mcsmRoot()` is this folder in a release
+and the checkout otherwise. The game folder's mod pointers (`ui.yml`, `path: mods/ui`) start from it, in a checkout
+and in a release alike. The tool finds the release's impellerc after `$PRISMARINE_IMPELLERC`.
+`mcsm game update` runs from a release without a checkout: the provenance takes the release's commit, a new folder
+gets pointers to the release's mods, the installs come from `--installs` or `$MCSM_INSTALLS` and the reminder of
+slicer commits is left out. A player started from a release logs the release, its tools and the game folder's mods.
+
+The bundles are unsigned for testers. macOS refuses the app on its first start. On macOS 14 and earlier, open it with
+right-click, Open and confirm. On macOS 15 and later, open it once, then choose Open Anyway in System Settings,
+Privacy & Security and confirm. Windows SmartScreen warns on the first start of the unpacked `<Name>.exe`: choose
+More info, then Run anyway.
+
 ### Starting
 
 A plain start without `--slice` opens the main menu. `--launcher`, or `--slice` without `--menu`, opens the developer

@@ -251,17 +251,19 @@ viewer. Logs go to `logs/setup-<date>.log` of the data folder.
 
 A release is one bundle per target with the player, its engine and the tools the setup runs. It holds no game data.
 
-| Part | Source | Size |
-|---|---|---|
-| The player and its engine | `prismarine build <os> --release` on the release of `prismarine.yaml` | 44 MB on macOS arm64 |
-| The `mcsm` tool | `dart build cli` of `tools/mcsm`, with its native assets (the archive library) | about 30 MB, to be measured |
-| impellerc | the engine release's host build | 12 MB |
-| The build-time mods | compiled into the player | – |
-| Licences | the player's licence page, the engine's and each package's | – |
+| Part | Source | Size on macOS (universal) | Size on Windows (x64) |
+|---|---|---|---|
+| The player and its engine | `prismarine build <os> --release` on the release of `prismarine.yaml` | 90 MB: the engine 46, the AOT snapshot 31, the native libraries 13 | 59 MB: the engine 20.5, the AOT snapshot 15.6, ICU 10.4, the native libraries 6, the C++ runtime 0.8 |
+| The `mcsm` tool | `dart build cli` of `tools/mcsm`, with its native library (the archive library) | 12.7 MB for arm64 alone | 12.7 MB |
+| impellerc | the engine's host build, with its `shader_lib/` | 23 MB | 5.7 MB |
+| The mods | `mods/ui` and `mods/hdr` without their Dart packages, which are compiled into the player | 9.6 MB | 9.4 MB |
+| Shader sources and notices | the effects of `mcsm_convert`, the shaders of `mcsm_look_scene`, the packages' notices | 1 MB | 0.5 MB |
+| Licences | the player's licence page, the engine's and each package's | – | – |
 
-The macOS bundle is universal (`prismarine build macos --universal`), which doubles the native parts: about 200 MB
-unpacked, 80 MB compressed. Windows and Linux are x64, about 140 MB unpacked each. Linux arm64 and Windows arm64
-follow when a tester has the hardware.
+Measured on prismarine4 (2026-12-03): the macOS app is 137 MB in a 61 MB `.dmg`, the Windows
+folder 82 MB in a 40 MB zip. The Dart SDK compiles no macOS x64 program on an arm64 Mac: the macOS tool is universal
+only when the script gets the `dart` of an x64 SDK of the same version (`$DART_X64`), which adds about 13 MB. Linux
+x64 is not built yet. Linux arm64 and Windows arm64 follow when a tester has the hardware.
 
 - **macOS:** `Lectern.app` with the tools in `Contents/Helpers/`, in a `.dmg`. Without a Developer ID, the app has an
   ad hoc signature and macOS refuses it on first open until the player allows it in System Settings, Privacy &
@@ -283,12 +285,15 @@ on Ep201. A cost that shows in play makes the setup offer Apple's Metal toolchai
 
 ### Building and the version
 
-A release is built by a private script per machine: `prismarine build` for the target, the tools built and copied
-into the bundle, the bundle packed and its SHA-256 written. The generic part, a bundle of an app with extra files that
-`prismarine.yaml` lists under a key `bundle:`, is a candidate for a `prismarine package` command (decided case by case
-for that command, decisions.md). Each release is built from a commit of `main` that passed the gate, with the engine
-release of its `prismarine.yaml`. CI is paused: the Mac builds macOS, the workstation's container builds Linux and
-the Windows build VM builds Windows. The owner publishes.
+A release is built by the script of its OS in `tools/release/` (`macos.sh`, `windows.ps1`, `linux.sh`, described in
+[player](../../areas/player.md) "Releases"): `prismarine build` for the target, the `mcsm` tool built by `dart build
+cli` with its native library, impellerc of the engine with its `shader_lib/`, the mods and the shader sources that the
+tools read copied into the bundle with `bundle.json`, the bundle packed and its SHA-256 written. The scripts hold no
+secrets and no machine names; the signature of `release.json` stays with the private tools. The generic part, a
+bundle of an app with extra files, is a candidate for a `prismarine package` command (decided case by case for that
+command, decisions.md). Each release is built from a commit of `main` that passed the gate, with the engine release
+of its `prismarine.yaml`. CI is paused: the Mac builds macOS, the workstation's container builds Linux and the
+Windows PC builds Windows. The owner publishes.
 
 The player's version has the form `MAJOR.MINOR.PATCH` (0.x until the owner calls a release 1.0). MINOR grows with a
 release that changes the game folder's format or adds a feature, PATCH with a fix that does not. The version is the
