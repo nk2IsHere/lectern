@@ -23,6 +23,8 @@ dependencies:
     path: ../../packages/mcsm_paths
   mcsm_setup:
     path: ../../packages/mcsm_setup
+  mcsm_update:
+    path: ../../packages/mcsm_update
   fmod_bank:
     path: ../../packages/fmod_bank
   args: ^2.7.0
