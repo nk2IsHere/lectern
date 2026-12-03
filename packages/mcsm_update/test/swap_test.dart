@@ -91,14 +91,14 @@ void main() {
   });
 
   test('the swap waits for the player to end, at most its limit', () async {
-    final p = await Process.start('sleep', ['1']);
+    final p = await _sleep(1);
     final clock = Stopwatch()..start();
     expect(
       await waitForExit(p.pid, limit: const Duration(seconds: 10)),
       isTrue,
     );
     expect(clock.elapsed, greaterThan(const Duration(milliseconds: 500)));
-    final q = await Process.start('sleep', ['5']);
+    final q = await _sleep(5);
     addTearDown(q.kill);
     expect(
       await waitForExit(q.pid, limit: const Duration(milliseconds: 300)),
@@ -114,8 +114,16 @@ void main() {
     );
     expect(r, 1);
     expect(_version(installed), '0.1.0');
-  }, testOn: '!windows');
+  });
 }
+
+Future<Process> _sleep(int seconds) => Platform.isWindows
+    ? Process.start('powershell', [
+        '-NoProfile',
+        '-Command',
+        'Start-Sleep -Seconds $seconds',
+      ])
+    : Process.start('sleep', ['$seconds']);
 
 void _bundle(String dir, String version) {
   File('$dir/data/bundle.json')
