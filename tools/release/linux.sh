@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
-# Builds the Linux release of the player for x64: the release folder with the
-# mcsm tool, impellerc, the mods and the shader sources inside, packed as a
-# tarball and as an AppImage, each with its SHA-256. Run it in the container of
-# apps/mcsm_player/tool/linux/Dockerfile for the widest glibc.
+# Builds the Linux release of the player for x64 in the container of
+# apps/mcsm_player/tool/linux/Dockerfile: the release folder with the mcsm
+# tool, impellerc, the mods and the shader sources, packed as a tarball and as
+# an AppImage, each with its SHA-256.
 #
 #   tools/release/linux.sh [--out=<folder>] [--no-build] [--no-appimage]
 #
-# --out is the folder of the packages, build/release of the repository by
-# default. --no-build packs the bundle of the last `prismarine build linux`.
-# The AppImage needs appimagetool: $APPIMAGETOOL, else appimagetool on PATH.
-# The app's name is PRODUCT_NAME of the macOS runner's AppInfo.xcconfig, the
-# one place that sets it. The executable and the application id come from the
-# Linux runner's CMakeLists.txt.
+# --out is the folder of the packages, build/release by default. --no-build
+# packs the bundle of the last `prismarine build linux`. The AppImage needs
+# $APPIMAGETOOL or appimagetool on PATH. The app's name is PRODUCT_NAME of the
+# macOS runner's AppInfo.xcconfig, the executable and the application id those
+# of the Linux runner's CMakeLists.txt.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -99,7 +98,7 @@ cat > "$appdir/$app_id.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=$name
-Comment=Plays Minecraft: Story Mode from your own installs, on a new engine.
+Comment=Plays Minecraft: Story Mode from your own copies of the games, with a new engine.
 Exec=$binary
 Icon=$app_id
 Categories=Game;

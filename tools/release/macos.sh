@@ -8,7 +8,9 @@
 # --out is the folder of the .dmg, build/release of the repository by
 # default. --no-build packs the app of the last `prismarine build macos
 # --universal`. The app's name is PRODUCT_NAME of the macOS runner's
-# AppInfo.xcconfig, the one place that sets it.
+# AppInfo.xcconfig, the one place that sets it. The Dart SDK compiles no
+# macOS x64 program on an arm64 Mac: $DART_X64 is the `dart` of an x64 SDK of
+# the same version, run under Rosetta. Without it the tools are arm64 only.
 set -euo pipefail
 
 repo=${0:A:h:h:h}
@@ -44,15 +46,22 @@ built=$app_src/build/macos/Build/Products/Release/$name.app
 # The mcsm tool for each CPU, its executable and libraries joined by lipo.
 (cd $repo && prismarine dart pub get >/dev/null)
 cd $repo/tools/mcsm
-for cpu in arm64 x64; do
-  prismarine dart build cli -t bin/mcsm.dart -o $work/mcsm-$cpu --target-os macos --target-arch $cpu
-done
+prismarine dart build cli -t bin/mcsm.dart -o $work/mcsm-arm64
 tools=$work/Helpers
 mkdir -p $tools/bin $tools/lib
-lipo -create $work/mcsm-arm64/bundle/bin/mcsm $work/mcsm-x64/bundle/bin/mcsm -output $tools/bin/mcsm
-for lib in $work/mcsm-arm64/bundle/lib/*; do
-  lipo -create $lib $work/mcsm-x64/bundle/lib/${lib:t} -output $tools/lib/${lib:t}
-done
+target=macos-universal
+if [[ -n ${DART_X64:-} ]]; then
+  arch -x86_64 $DART_X64 build cli -t bin/mcsm.dart -o $work/mcsm-x64
+  lipo -create $work/mcsm-arm64/bundle/bin/mcsm $work/mcsm-x64/bundle/bin/mcsm -output $tools/bin/mcsm
+  for lib in $work/mcsm-arm64/bundle/lib/*; do
+    lipo -create $lib $work/mcsm-x64/bundle/lib/${lib:t} -output $tools/lib/${lib:t}
+  done
+else
+  print "release: no \$DART_X64, the tools are arm64 only and an Intel Mac cannot convert the games"
+  target=macos-universal-tools-arm64
+  cp $work/mcsm-arm64/bundle/bin/mcsm $tools/bin/mcsm
+  cp $work/mcsm-arm64/bundle/lib/* $tools/lib/
+fi
 
 # impellerc of the engine for each CPU and the includes of its shader library.
 imp_arm=$PRISMARINE_IMPELLERC
@@ -76,7 +85,7 @@ rsync -aR packages/mcsm_convert/lib/effects packages/mcsm_look_scene/shaders \
   packages/mcsm_look_scene/*.shaderbundle.json packages/*/THIRD_PARTY_NOTICES.md \
   packages/mcsm_lua/LICENSE-lua $res/
 cat > $res/bundle.json <<EOF
-{"version": "$version", "commit": "$commit", "engine": "$engine", "target": "macos-universal"}
+{"version": "$version", "commit": "$commit", "engine": "$engine", "target": "$target"}
 EOF
 
 # The app with its tools and resources, signed again as a whole.
