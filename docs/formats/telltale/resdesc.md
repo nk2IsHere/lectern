@@ -193,6 +193,8 @@ Ep101 enables these sets in this order; the order breaks equal-priority ties.
   - The WalkAnimator draws a random start time and speed per agent from "Idle Force Start" −1 and "Idle Scale Range" 0.85–1.15 in module_walk_animator.prop.
 - The key art chore itself (cameras, booths, the posed characters) has no randomness: frames at the same chore time are the same, from 9 to 42 s.
   [ORACLE main menu adv_keyArt101]
+- `ui_keyArt101.chore` (41 s) is a montage of camera cuts over the fair, 2 to 5 s each, and the exe draws each of them behind the main menu: at 22.5 s the camera looks straight down at a booth's ladder, chest and bed with no one in the shot.
+  Its last shot, the street up to the dome, stays after the chore's end, as the exe's frame at 42 s shows. [LOCAL ui_keyArt101.chore] [ORACLE main menu adv_keyArt101]
 
 ### Scenes a dialog plays in [LOCAL Game.lua, SceneLoader.lua, Ep102 data]
 
