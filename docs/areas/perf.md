@@ -321,6 +321,31 @@ treasure room's switch 4.6 s against 1.08 s. The cold run read 1.35 GB at about 
 wait each. It showed 31 pictures a second over its 120 s against 50. The owner's run on the TV held the recap 60 s,
 cold and beside an rsync to the same disk.
 
+### Windows in session 0
+
+Runs over ssh on the workstation under Windows are in session 0, which has no display. The player renders there on
+Vulkan on the RTX 4060 Ti, its window shows nowhere and the engine paces its frames at 60 Hz. These numbers come from
+such a run and do not stand for play on the TV. The run is the owner's Ep201 route of 2026-11-29 (run
+20261129-193704, a new game) replayed to 205 s on Ep201 sliced on Windows, while `mcsm game update` made the rest of
+S2 beside it. The Mac's run is the same route on the live folder at the same commit, under a landing gate's load. Both
+renderers draw at the route's 3600 × 2070 (`$MCSM_DATA/evidence/win`):
+
+| | Windows, session 0 | Mac, Metal |
+|---|---|---|
+| Frame gaps, p50, p90, p99, max | 16.6, 17.6, 27.5, 2,997 ms | 9.2, 13.2, 28.7, 2,886 ms |
+| Frames over 33 ms, over 100 ms | 129, 26 | 143, 15 |
+| S2 pictures a second | 50.8 | 89.4 |
+| Cuts: count, p50, p90, max | 30, 194, 259, 564 ms | 28, 94, 122, 416 ms |
+| Scene switches: count, p50, max | 6, 379, 5,988 ms | 4, 3,962, 5,306 ms |
+| A plan from its ask to its submit, p50, p99 | 5.4, 36.3 ms | 13.2, 31.8 ms |
+| A plan from its submit to the GPU's done, p50, p99 | 6.0, 10.1 ms | not comparable |
+
+The RTX finishes a frame in about 6 ms. The 60 Hz pacing of session 0 bounds the run, not the GPU. The session's
+replay steps the route's 120 Hz frames at 60 Hz and took 354 s of wall time for 205 s of game time. Its muted audio
+followed the wall clock (345.8 s consumed against the Mac's 195.4 s). At 60 s its subtitle was a line ahead of
+the Mac's while the pictures matched. At 30, 100, 150 and 200 s pictures and texts match to the eye (side-by-sides in
+`sbs/`).
+
 ### Overlays packed into archives
 
 The same overlays read from folders and packed into archives ([design](../superpowers/specs/2026-12-02-overlay-archives-design.md),

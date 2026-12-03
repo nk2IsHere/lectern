@@ -31,7 +31,7 @@ Done goals leave this page: their results live in the area docs and their choice
 ### Windows on real hardware
 
 - The player run natively on Windows on the workstation's own hardware (the owner boots it into Windows), HDR on its TV included; until now Windows ran only in the build VM and on a low-end tablet.
-- Status: not started; waits for the owner's Windows boot of the workstation. Windows ran only in the build VM (builds) and on a low-end tablet; HDR on Windows is built but not seen on a display.
+- Status: the workstation under Windows builds the player natively and sliced S2's Ep201 to Ep205 from its installs (the season's folder not finished; the machine went back to Linux); Ep201's route replays offscreen in session 0 on the RTX with pictures that match the Mac's to the eye. Frame pacing on the TV, the HDR present, pads and the window wait for the owner's desktop (one command each in `F:\mcsm\OWNER-README.txt` there).
 
 ### Female Jesse in every episode
 

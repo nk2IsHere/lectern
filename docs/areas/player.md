@@ -35,6 +35,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - The player builds in place: `prismarine run --app=apps/mcsm_player` resolves its packages, runs its asset steps (the snapshot shadow; `mcsm`, the tool built with its native assets into `build/mcsm-tool/bundle/bin/mcsm` by `dart build cli`, which a packed game folder's archives need; `unluac`, the script views' decompiler built from its pinned source into `tools/unluac.jar` of the data folder, which needs a JDK (`javac`, `jar`) on a computer without the jar; `game`, `mcsm game update`, which brings the game folder up to date from the installs and is skipped when its `--check` finds nothing to do: a missing season or episode, a pending migration or stale cooked records), builds it on the patched engine of its `prismarine.yaml` and opens the main menu; with `--slice` it opens the launcher on that slice, and without `--routes` it lists the repository's `tool/routes`. Its `pubspec.lock` is committed, and the gate checks that a build resolves the same.
 - `prismarine run --app=apps/mcsm_player --no-build --timeout=<s> -- --background=on <args>` runs the last build unattended and stops it after that time with exit code 124.
 - Linux and Windows build and run the same way, `prismarine run --app=apps/mcsm_player` on each; the Linux workstation builds in the container of `tool/linux/Dockerfile`.
+- On Windows every path of the game folder and of a slice has forward slashes, as mcsm splits paths on `/`: `mcsmData` gives the data root in that form and `listSlashed` (`mcsm_paths`) lists a folder with forward slashes after the folder's own path, where `Directory.listSync` puts `\`. Text files keep LF line ends in a Windows checkout (`.gitattributes`). The shader cook reads our effects and program sources through `readText`, which gives LF for CRLF files from a download or an editor.
 - Unattended windows float at 1 % opacity off the screen except for one point, never take focus or the pointer and read no pads; the gate exports `MCSM_BACKGROUND=1` so its runs default to it.
 
 ### Starting
@@ -153,6 +154,7 @@ It also carries the debug tools used for play-tests: the F1 panel, F12 dumps, F7
 - `prismarine_pad` (prismarine) runs SDL3's gamepad subsystem on its own thread (SDL built from source and linked in; no unsafe of ours) and returns the pad in use each frame. Every pad counts as an Xbox pad by button position. Only the glyphs of the menus and the prompts in play take the pad's maker.
 - The player turns it into a `PadState`; the game's pad poll, dead zones and pad mode are the exe's and S1's Lua ([input](../formats/telltale/engine-api/input.md) "Game pads").
 - Building SDL3 needs CMake and a C compiler on every OS.
+- On Windows in session 0 (a run over ssh) SDL sees no pad, while the system lists a DualSense over Bluetooth; pads on Windows need a run on the desktop.
 
 ## How to check it
 

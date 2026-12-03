@@ -172,6 +172,19 @@ R4. The Game folder tab shows the estimate for the computer from the release's t
 <folder> has <n> GB free. The next episode needs <m> GB. Free some space, then Continue." Staging goes on the game
 folder's disk. A rename then puts a made episode in place.
 
+### Microsoft Defender
+
+On Windows, Microsoft Defender scans each file that the making writes and each start of impellerc. On the workstation
+under Windows it was the busiest process while S2's shaders bundled. An exclusion of the game folder needs an elevated
+PowerShell. It stays the user's choice. The Game folder tab on Windows shows it as an optional hint with the command,
+with the data folder filled in, such as:
+
+```powershell
+Add-MpPreference -ExclusionPath "D:\Games\mcsm-data"
+```
+
+The hint gives the gain once it is measured on a made season with and without the exclusion.
+
 ### Resume after a crash
 
 The making is a list of episode steps, each one put in place whole or not at all, as `mcsm game update` does today.
