@@ -119,13 +119,14 @@ String resolveSlice(
   } on StateError {
     return p;
   }
+  final games = data == null ? gameDir() : '$root/converted/game';
   if (!p.contains('/')) {
-    return isOverlay('$root/converted/game/$p') ? '$root/converted/game/$p' : p;
+    return isOverlay('$games/$p') ? '$games/$p' : p;
   }
   final m = old ?? RegExp(r'/converted/game/([^/]+)$').firstMatch(p);
   if (m == null) return p;
   final name = m[m.groupCount]!;
-  final overlay = '$root/converted/game/$name';
+  final overlay = '$games/$name';
   final folder = old == null ? null : '$root/converted/${old[2]}/slices/$name';
   final here = isOverlay(overlay)
       ? overlay
@@ -147,7 +148,7 @@ String recordedSlice(String slice, {String? data}) {
   final p = slashed(slice);
   final String game;
   try {
-    game = '${data == null ? mcsmData() : slashed(data)}/converted/game/';
+    game = '${data == null ? gameDir() : '${slashed(data)}/converted/game'}/';
   } on StateError {
     return p;
   }
