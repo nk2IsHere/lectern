@@ -82,12 +82,52 @@ passes in `cooked/shaders/`.
 
 ### Use at run time
 
-- The main pass draws the merged programs of `cooked/shaders/` and the depth passes draw the cooked SceneGBuffer,
-  ScenePreZ and SceneShadowMap forms. A mesh draw takes the slice's own Mesh program only when the runner gives it no
-  pulled form (prismarine's `runner_pulled.dart`: a skinned batch over several buffers, an indirect draw, a mesh the
-  cook left out; Ep201's cook leaves 20 meshes without an editable form). The 18,850 Mesh stage files of Ep201 are
-  compiled for that fallback and read by the cook as its source.
-- Not measured yet: the share of the shipped programs that a play of each episode draws (plan step A1).
+The main pass draws the merged programs of `cooked/shaders/` and the depth passes draw the cooked SceneGBuffer,
+ScenePreZ and SceneShadowMap forms. A mesh draw takes the slice's own program only when the runner gives it no pulled
+form (prismarine's `runner_pulled.dart`: a skinned batch over several buffers, an indirect draw, a mesh the cook left
+out, a material input without a texture array; Ep201's cook leaves 20 meshes without an editable form). The other
+passes, the UI scenes' passes among them, draw the slice's own programs.
+
+The count below is of the stage files that the draws and dispatches of a play took, against the stage files that the
+overlay ships (`slice_census.json`). The plays are the owner's play-test routes on the live game folder of
+2026-12-03, each from its start to its last dump: runs 20261111-014924 (Ep201), 20261120-110331 (Ep202),
+20261121-184732 (Ep203), 20261121-214458 and 20261121-225338 (Ep204) and 20261122-122038 (Ep205). They were built
+headless with `route_plan --build-from=0 --rows --forget --programs`, which makes the runner's choice of pulled forms
+from the cooked folder (`CookedChoice`). Ep201 also ran in real time on the Mac with `MCSM_FRAME_LOG_PROGRAMS=1`,
+where the runner itself reports each draw (`FrameRunner.onProgram`), to 2,100 s of the route's 2,198 s. The real-time
+run drew the same 64 cooked program pairs as the headless one and 75 of its 77 own pairs. The two others are UI meshes
+of the notification and the dialog in the last 98 s, which the real-time run did not reach. The tallies and the tables
+of every effect are in `$MCSM_DATA/evidence/shaders/a1/`.
+
+| Overlay | Frames | Slice stage files drawn | Mesh | Particle | FX_PostColor | Cook stage files drawn | MeshMerged | SceneGBuffer | ScenePreZ | SceneShadowMap | Slice effects drawn |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Ep201 | 205,701 | 102 of 30,190 (0.34 %) | 8 of 18,850 | 8 of 2,560 | 0 of 6,400 | 126 of 4,829 (2.6 %) | 106 of 4,120 | 12 of 80 | 1 of 35 | 7 of 592 | 39 of 151 |
+| Ep201 in real time | 183,600 | 98 (0.32 %) | 4 | 8 | 0 | 126 (2.6 %) | 106 | 12 | 1 | 7 | 39 |
+| Ep202 | 450,051 | 111 of 28,058 (0.40 %) | 12 of 16,650 | 14 | 0 | 172 of 5,013 (3.4 %) | 144 of 4,266 | 16 of 84 | 1 of 37 | 11 of 624 | 39 |
+| Ep203 | 440,657 | 129 of 26,494 (0.49 %) | 12 of 15,112 | 12 | 0 | 209 of 4,603 (4.5 %) | 184 of 3,856 | 14 of 84 | 2 of 37 | 9 of 624 | 41 |
+| Ep204 | 363,984 | 134 of 28,770 (0.47 %) | 12 of 17,380 | 14 | 0 | 223 of 4,813 (4.6 %) | 196 of 4,066 | 14 of 84 | 2 of 37 | 11 of 624 | 43 |
+| Ep205 | 218,090 | 126 of 37,652 (0.33 %) | 12 of 26,212 | 12 | 0 | 253 of 5,951 (4.3 %) | 228 of 5,204 | 14 of 84 | 2 of 37 | 9 of 624 | 40 |
+
+- No mesh draw of a pulled pass took a slice Mesh program. The 8 to 12 Mesh stage files drawn are 4 to 6 programs of
+  the UI scenes' meshes, in the passes of the UI scenes (`ui <n> <camera>`, such as the health bar and the inventory)
+  and the meshes of the post pass (`postColor`).
+- The draws of pulled passes that took the slice's programs are the indirect draws of the key light's cascades, the
+  casters that `CS_CullShadowCasters` culls (characters, levers, books): 292 to 434 meshes an episode, all with one
+  slice SceneShadowMap program. Ep205's headless count adds 5 meshes of the G-buffer pass with a material input
+  without a texture array (`obj_bedrockFlatTowerOfficeTwistedA` to `C`, `fx_bedrockReveal`,
+  `obj_matteViewOfBeaconTownTwisted`), 19,341 draws with two SceneGBuffer programs.
+- The local lights' shadows (`localShadow <light>`) and the cinematic shadows (`cinShadow <n>`) are not pulled
+  passes. They draw 7 to 13 slice SceneShadowMap and 2 to 6 ScenePreZ stage files.
+- None of FX_PostColor's 6,400 stage files is drawn: the post pass draws our own programs (`Frame/`, 7 to 9 stages).
+  ParticleForceLinearDepth, SceneForceLinearDepth, SceneGBufferLines and the SceneSimple and SceneText effects drew
+  nothing on these routes.
+- A play therefore draws under 0.5 % of a slice's stage files and under 5 % of the cook's. The Mesh stage files that a
+  slice compiles serve the UI scenes' few programs and the cook as its source; the routes took no other Mesh
+  fallback.
+- Loads are more than draws. The real-time run's log lists 39 Mesh shards that a frame's first use loaded in over the
+  slow-load time, and only one of them holds a drawn Mesh stage. The path that loads the other 38 is not traced.
+- Not measured: the choices of other branches, the female overlays, the real-time runs of Ep202 to Ep205 and Ep201's
+  last 98 s in real time. Ep205's five G-buffer fallbacks come from the headless choice only.
 
 ### Times
 
