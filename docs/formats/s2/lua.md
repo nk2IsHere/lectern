@@ -86,7 +86,7 @@ Unless a line says otherwise, every behaviour below was also checked against the
 ## Engine bindings [EXE2 0x14015b5e0] [LOCAL]
 
 - Each engine binding has a static initialiser that tail-calls the registration function: `mov rdx, [rip+o]; lea r9, [rip+name]; lea r8, [rip+fn]; lea rcx, [rip+rec]; jmp 0x14015b5e0` (`48 8B 15 … 4C 8D 0D … 4C 8D 05 … 48 8D 0D … E9 …`).
-- The slicer's scan reads the names by that pattern (`tools/mcsm/lib/src/slice/exe_reg_table.dart`) into the slice's `engine_api.json`: 1,425 names, the same as the survey's table (`research/2026-11-02/s2survey`), where GameApp.exe's 32-bit pattern gives S1's 1,263.
+- The slicer's scan reads the names by that pattern (`packages/telltale/lib/src/game/exe_registrations.dart`) into the slice's `engine_api.json`: 1,425 names, the same as the survey's table (`research/2026-11-02/s2survey`), where GameApp.exe's 32-bit pattern gives S1's 1,263.
 
 ## Random numbers [EXE2]
 

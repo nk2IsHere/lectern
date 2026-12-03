@@ -17,6 +17,8 @@ export 'src/assets/texture_info.dart';
 export 'src/container/container.dart';
 export 'src/crypto/blowfish.dart';
 export 'src/errors.dart';
+export 'src/game/enlighten_basis.dart';
+export 'src/game/exe_registrations.dart';
 export 'src/game/profile.dart';
 export 'src/hash/crc64.dart';
 export 'src/io/byte_source.dart';

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:mcsm_tool/src/slice/exe_reg_table.dart';
 import 'package:mcsm_tool/src/slice/slice_scripts.dart';
 import 'package:telltale/telltale.dart';
 import 'package:telltale/testing.dart';

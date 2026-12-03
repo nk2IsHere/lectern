@@ -18,7 +18,6 @@ import '../cook/cook_schedule_flow.dart' show engineTextures;
 import '../util.dart';
 import 'bank_map.dart';
 import 'episode_profile.dart';
-import 'exe_reg_table.dart';
 import 'lua_names.dart';
 import 'manifest_agent.dart';
 import 'slice_audio.dart';

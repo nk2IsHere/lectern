@@ -11,6 +11,9 @@ class GameProfile {
     required this.season,
     required this.title,
     required this.exeName,
+    required this.archivePrefix,
+    required this.enlighten,
+    required this.builds,
     required String keyHex,
   }) : _keyHex = keyHex;
 
@@ -18,6 +21,15 @@ class GameProfile {
   final String season;
   final String title;
   final String exeName;
+
+  /// The start of the season's archive names [LOCAL].
+  final String archivePrefix;
+
+  /// Whether the exe holds the direction bases of the Enlighten solvers.
+  final bool enlighten;
+
+  /// The builds of the exe that the slicer is traced on.
+  final List<TracedBuild> builds;
   final String _keyHex;
 
   static const s1 = GameProfile._(
@@ -25,6 +37,16 @@ class GameProfile {
     season: 's1',
     title: 'Minecraft: Story Mode',
     exeName: 'GameApp.exe',
+    archivePrefix: 'MCSM_',
+    enlighten: false,
+    builds: [
+      TracedBuild(
+        store: 'GOG',
+        sha256:
+            '6987132c74e72fb015f38e12a9dcabcd526e63361e2e1c41a91e2ea2de5d8fc4',
+        version: '2016.5.17.1283',
+      ),
+    ],
     keyHex:
         '8CD29B9987DE94A9E69DA5947FCEC1BCCC9C8EDDB1A6669FB28ADDBA9CDEC29AD376627FAECCA7D1D8E6D9D2AB63829F92CC9498D3E4A0',
   );
@@ -33,6 +55,16 @@ class GameProfile {
     season: 's2',
     title: 'Minecraft: Story Mode - Season Two',
     exeName: 'Minecraft2.exe',
+    archivePrefix: 'MC2_',
+    enlighten: true,
+    builds: [
+      TracedBuild(
+        store: 'GOG',
+        sha256:
+            'cbd6cc9761919a94d82c098642b3656ee2d4bef0bd45746b1e3b98da5f12c4ba',
+        version: '2017.6.29.321',
+      ),
+    ],
     keyHex:
         '8CD29B9987DE94A9E69EA5947FCEC1BCCC9C8EDDB1A7669FB28ADDBA9CDEC29AD377627FAECCA7D1D8E6D9D2AB64829F92CC9498D3E4A0',
   );
@@ -60,4 +92,21 @@ class GameProfile {
   ]);
 
   Blowfish newCipher() => Blowfish(key, telltale: true);
+}
+
+/// A build of a season's exe that the slicer is traced on [LOCAL]: the store
+/// that sold it, the SHA-256 of the exe and the file version in its
+/// resources.
+class TracedBuild {
+  const TracedBuild({
+    required this.store,
+    required this.sha256,
+    required this.version,
+  });
+
+  final String store;
+
+  /// The exe's SHA-256 in lower-case hex.
+  final String sha256;
+  final String version;
 }

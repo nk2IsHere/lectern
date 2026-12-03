@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:telltale/telltale.dart';
+import '../errors.dart';
 
 /// The two direction bases Minecraft2.exe's Enlighten solvers read from its
 /// constant data (formats/s2/enlighten.md "The irradiance solve", "The probe

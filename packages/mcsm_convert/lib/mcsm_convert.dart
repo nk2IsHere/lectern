@@ -3,7 +3,6 @@ library;
 
 export 'src/anim/anim_convert.dart';
 export 'src/anim/bone_adjust.dart';
-export 'src/enlighten/enl_basis.dart';
 export 'src/enlighten/enl_materials.dart';
 export 'src/enlighten/enl_probes.dart';
 export 'src/enlighten/enl_slice.dart';
