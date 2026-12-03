@@ -29,6 +29,7 @@ final class SetupActions {
     this.onContinue,
     this.onShowLog,
     this.onFullCheck,
+    this.onChecks,
     this.onPlay,
   });
 
@@ -36,6 +37,9 @@ final class SetupActions {
   final VoidCallback onBack;
   final VoidCallback? onSearch, onNext, onChooseFolder, onStart, onPause;
   final VoidCallback? onContinue, onShowLog, onFullCheck, onPlay;
+
+  /// Runs the fast checks again.
+  final VoidCallback? onChecks;
 
   /// Opens the system's folder picker for a season's install.
   final ValueChanged<int>? onChooseInstall;
@@ -463,12 +467,17 @@ UiSetting _episode(SetupEpisode e, SetupActions a) {
 
 /// The Ready tab with the checks, each season's size, Full Check and Play.
 List<UiSetting> readyRows(SetupState s, SetupActions a) {
+  // The seasons in the game folder once the checks read it, else the ones
+  // that the conversion makes.
+  final seasons = s.seasonBytes.isNotEmpty
+      ? (s.seasonBytes.keys.toList()..sort())
+      : s.chosen;
   final c = s.checks;
   final fast = ReadyCheck.values.where((k) => k != ReadyCheck.full);
   final shown = fast.where(
     (k) =>
-        (k != ReadyCheck.seasonOne || s.chosen.contains(1)) &&
-        (k != ReadyCheck.seasonTwo || s.chosen.contains(2)),
+        (k != ReadyCheck.seasonOne || seasons.contains(1)) &&
+        (k != ReadyCheck.seasonTwo || seasons.contains(2)),
   );
   final ran = shown.where((k) => c[k] != null);
   final failed = ran.any((k) => c[k] == CheckState.failed);
@@ -485,13 +494,13 @@ List<UiSetting> readyRows(SetupState s, SetupActions a) {
       'Checks',
       action: value,
       plain: true,
-      onPressed: () {},
+      onPressed: a.onChecks ?? () {},
       description: checksText,
       example: setupList([
         for (final k in [...shown, ReadyCheck.full]) _result(k.label, c[k]),
       ]),
     ),
-    for (final season in s.chosen)
+    for (final season in seasons)
       UiSettingInfo(
         's$season',
         seasonName(season),
@@ -503,7 +512,12 @@ List<UiSetting> readyRows(SetupState s, SetupActions a) {
     UiSettingButton(
       'full',
       'Full Check',
-      action: 'Run',
+      action: switch (c[ReadyCheck.full]) {
+        _ when s.fullChecking => 'Checking',
+        CheckState.passed => 'Passed',
+        CheckState.failed => 'Failed',
+        _ => 'Run',
+      },
       onPressed: a.onFullCheck ?? () {},
       description: fullCheckText,
       disabled: s.conversion.playable.isEmpty ? _notPlayable : null,

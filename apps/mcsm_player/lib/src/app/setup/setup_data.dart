@@ -179,6 +179,7 @@ final class SetupState {
     this.conversion = const SetupConversion(),
     this.checks = const {},
     this.seasonBytes = const {},
+    this.fullChecking = false,
   });
 
   /// The install of each season, by 1 and 2.
@@ -205,6 +206,9 @@ final class SetupState {
 
   /// The size of each season's converted episodes, by 1 and 2.
   final Map<int, int> seasonBytes;
+
+  /// The full check of every file runs.
+  final bool fullChecking;
 
   /// The seasons whose install the slicer can use.
   List<int> get usable => [
@@ -239,6 +243,7 @@ final class SetupState {
     SetupConversion? conversion,
     Map<ReadyCheck, CheckState>? checks,
     Map<int, int>? seasonBytes,
+    bool? fullChecking,
   }) => SetupState(
     installs: installs ?? this.installs,
     searching: searching ?? this.searching,
@@ -252,5 +257,6 @@ final class SetupState {
     conversion: conversion ?? this.conversion,
     checks: checks ?? this.checks,
     seasonBytes: seasonBytes ?? this.seasonBytes,
+    fullChecking: fullChecking ?? this.fullChecking,
   );
 }

@@ -284,6 +284,18 @@ install), else the episode's stop with the tool's last lines. `setup.json` in th
 each episode's state and the time spent. A start that finds it unfinished opens the Conversion tab with Continue.
 `MCSM_SETUP_ONLY=<episode>` converts that one episode of its season without its female Jesse, for a check.
 
+### The checks of the made folder
+
+The Ready tab runs the fast checks once a conversion finishes, again when its Checks row is pressed and when Settings,
+Game opens it (`setup_checks.dart`, on worker isolates, each result shown as it comes). A season opens when each of
+its episode overlays reads its manifest, its asset list and its four cooked records through the lookup. The files are
+up to date when every cooked scene has the cook version of this player. The folder fits this player when every overlay
+is of a format it reads. The first scenes play when a new game of each season's first episode runs five seconds of the
+sim without an error. Each fault goes to the log with its overlay. The rows of the seasons show the size of each
+season's overlays. Full Check runs `mcsm game check --files`, which reads every file of every overlay whole and with
+it each archive entry's CRC, 68 s on the Mac for the whole game's 977,330 files and 87 GB once read, the fast checks
+15 s.
+
 ### The update of the game folder
 
 Settings, Game shows the game folder as up to date, or as Update Game Folder while an overlay of it is of a format

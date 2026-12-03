@@ -10,6 +10,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_setup/mcsm_setup.dart';
 import 'package:prismarine_jobs/prismarine_jobs.dart' show readMemory;
 
+import 'setup_checks.dart';
 import 'setup_conversion.dart';
 import 'setup_data.dart';
 import 'setup_progress.dart';
@@ -225,6 +226,7 @@ final class SetupController extends ChangeNotifier {
     _clock.stop();
     _fromRun();
     folderChanged.value++;
+    if (p.finished) await runChecks();
   }
 
   /// Counts the changes of the game folder's playable episodes: an update
@@ -259,6 +261,60 @@ final class SetupController extends ChangeNotifier {
     await run.run();
     notifyListeners();
     folderChanged.value++;
+  }
+
+  /// Runs the fast checks of the game folder, each result shown as it
+  /// comes, and reads each season's size.
+  // alloc-cold: a check of the made folder.
+  Future<void> runChecks() async {
+    final game = gameDir();
+    final seasons = [
+      for (final s in const [1, 2])
+        if (episodeOverlays(game, s).isNotEmpty) s,
+    ];
+    final full = _state.checks[ReadyCheck.full];
+    state = _state.copyWith(
+      checks: {ReadyCheck.full: ?full},
+      seasonBytes: await Isolate.run(
+        () => {for (final s in seasons) s: seasonSize(game, s)},
+      ),
+    );
+    await runFastChecks(
+      game,
+      seasons,
+      onResult: (c, r) =>
+          state = _state.copyWith(checks: {..._state.checks, c: r}),
+    );
+  }
+
+  /// Reads every file of the game folder with the `mcsm` tool at [tool]
+  /// (`mcsm game check --files`).
+  // alloc-cold: a check of the made folder.
+  Future<void> fullCheck({String? tool}) async {
+    if (_state.fullChecking) return;
+    state = _state.copyWith(fullChecking: true);
+    final date = DateTime.now().toIso8601String().substring(0, 10);
+    final log = File(mcsmPath('logs/setup-$date.log'))
+      ..parent.createSync(recursive: true);
+    var ok = false;
+    try {
+      final r = await Process.run(
+        tool ?? mcsmToolPath() ?? 'mcsm',
+        ['game', 'check', '--files', '--out=${gameDir()}'],
+        environment: {'MCSM_DATA': mcsmPath('')},
+      );
+      log.writeAsStringSync('${r.stdout}${r.stderr}', mode: FileMode.append);
+      ok = r.exitCode == 0;
+    } on ProcessException catch (e) {
+      log.writeAsStringSync('${e.message}\n', mode: FileMode.append);
+    }
+    state = _state.copyWith(
+      fullChecking: false,
+      checks: {
+        ..._state.checks,
+        ReadyCheck.full: ok ? CheckState.passed : CheckState.failed,
+      },
+    );
   }
 
   /// Ends the conversion after the step in work.

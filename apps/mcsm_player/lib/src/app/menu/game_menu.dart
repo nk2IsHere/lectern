@@ -496,6 +496,7 @@ class GameMenuState extends State<GameMenu> {
       unawaited(setup.readFreeSpace());
     }
     setup.setTab(tab);
+    if (tab == 3) unawaited(setup.runChecks());
     open(setupMenuPage);
   }
 
