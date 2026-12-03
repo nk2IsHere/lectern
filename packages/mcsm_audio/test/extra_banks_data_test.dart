@@ -1,7 +1,6 @@
 @Tags(['slicedata'])
 library;
 
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -64,7 +63,7 @@ double _level(SliceAudio audio, String path) {
 void main() {
   final s2 = seasonOverlayOf(slicePath, 's2');
   final otherEpisode = convertedSlice('ep201');
-  final skip = s2 == null || !File('$otherEpisode/manifest.json').existsSync()
+  final skip = s2 == null || !SliceOverlays.playable(otherEpisode)
       ? 'no S2 overlay beside $slicePath'
       : false;
   List<String> extra() => [

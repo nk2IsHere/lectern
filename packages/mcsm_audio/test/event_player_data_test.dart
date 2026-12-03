@@ -1,7 +1,6 @@
 @Tags(['slicedata'])
 library;
 
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -63,9 +62,11 @@ void main() {
       e.evaluate();
     }
     final banks = [
-      for (final d in sliceListing(slicePath, 'audio/banks'))
-        if (d is Directory && File('${d.path}/events.json').existsSync())
-          EventBank.load(d.path),
+      for (final d in sliceEntries(slicePath, 'audio/banks'))
+        if (d.file == null)
+          if (sliceDiskPath(slicePath, d.rel) case final dir
+              when diskGameFile('$dir/events.json') != null)
+            EventBank.load(dir),
     ];
     final p = EventPlayer(
       eventsOf(banks),
@@ -116,9 +117,11 @@ void main() {
   test('every named event in the slice\'s banks renders 1 s; what the player '
       'lacks is a named problem, never an error', () {
     final banks = [
-      for (final d in sliceListing(slicePath, 'audio/banks'))
-        if (d is Directory && File('${d.path}/events.json').existsSync())
-          EventBank.load(d.path),
+      for (final d in sliceEntries(slicePath, 'audio/banks'))
+        if (d.file == null)
+          if (sliceDiskPath(slicePath, d.rel) case final dir
+              when diskGameFile('$dir/events.json') != null)
+            EventBank.load(dir),
     ];
     final p = EventPlayer(
       eventsOf(banks),

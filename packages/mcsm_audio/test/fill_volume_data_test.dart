@@ -10,7 +10,6 @@ library;
 // volume 0.04 28.0 dB under volume 1, reverb return included, and plays it
 // without a gap].
 
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -38,9 +37,11 @@ class _Synth implements PcmSource {
 }
 
 List<EventBank> _banks(String slice) => [
-  for (final d in sliceListing(slice, 'audio/banks'))
-    if (d is Directory && File('${d.path}/events.json').existsSync())
-      EventBank.load(d.path),
+  for (final d in sliceEntries(slice, 'audio/banks'))
+    if (d.file == null)
+      if (sliceDiskPath(slice, d.rel) case final dir
+          when diskGameFile('$dir/events.json') != null)
+        EventBank.load(dir),
 ];
 
 EventPlayer _player(List<EventBank> banks) => EventPlayer(
@@ -63,8 +64,7 @@ double _energy(Map<String, Float32List> out) {
 void main() {
   final slices = [
     for (final n in ['ep101', 'ep102', 'ep103', 'ep104'])
-      if (File('${convertedSlice(n)}/manifest.json').existsSync())
-        convertedSlice(n),
+      if (SliceOverlays.playable(convertedSlice(n))) convertedSlice(n),
   ];
   final skip = slices.isEmpty ? 'no S1 episodes' : false;
 
