@@ -9,12 +9,13 @@ shaders:
     out: shaders_generated
     impellerc-args: [--metal-version=2.3]
 assets:
-  # The snapshot shadow, a separate program that writes the snapshots of a run.
+  # The snapshot shadow, a separate program that writes the snapshots of a run,
+  # built again when its inputs change (an `exists:` list would keep any old
+  # build current whatever its inputs say).
   shadow:
     run: [dart, tool/build_shadow.dart, '--out={out}']
     out: build/snapshot-shadow
     inputs: [tool/build_shadow.dart, tool/workspace.dart, ../mcsm_shadow, ../../packages, ../../pubspec.lock]
-    exists: [bundle/bin/snapshot_shadow]
   # mcsm, the tool that makes the game folder, built with its native assets
   # once per change of its sources.
   mcsm:
