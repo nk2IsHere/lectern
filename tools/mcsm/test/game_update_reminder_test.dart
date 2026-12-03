@@ -4,6 +4,7 @@ import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_tool/src/commands/game_command.dart';
 import 'package:mcsm_tool/src/game/game_metadata.dart';
+import 'package:mcsm_tool/src/game/game_migrate_work.dart';
 import 'package:mcsm_tool/src/game/game_update.dart';
 import 'package:test/test.dart';
 
@@ -53,8 +54,8 @@ void main() {
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  /// Every S1 slice of the game folder, made at [at], with its cooked
-  /// records newer than its files.
+  /// Every S1 slice of the game folder and each episode's female overlay,
+  /// made at [at], with its cooked records newer than its files.
   void folder(String at, {Set<String> skip = const {}}) {
     void write(String rel, String text, DateTime time) =>
         (File('$game/$rel')..parent.createSync(recursive: true))
@@ -62,7 +63,10 @@ void main() {
           ..setLastModifiedSync(time);
     final made = DateTime(2026), cooked = DateTime(2026, 2);
     write('s1/metadata.yml', '# s1.\nformat: $gameFormat\n', made);
-    for (final s in gameSlices.where((s) => s.season == 's1')) {
+    for (final s in [
+      ...gameSlices,
+      ...femaleSlices(gameSlices),
+    ].where((s) => s.season == 's1')) {
       if (skip.contains(s.name)) continue;
       write(
         '${s.name}/metadata.yml',
@@ -140,5 +144,25 @@ void main() {
     expect(out, contains('ep102: missing, to be made from the installs'));
     expect(out, contains('game: 1 to do'));
     expect(code, 1);
+  });
+
+  test('a missing female overlay is made, unless --no-female', () async {
+    folder(commits.last, skip: {'ep103_female'});
+    final (code, out) = await update(['--check']);
+    expect(
+      out,
+      contains('ep103_female: missing, to be made from the installs'),
+    );
+    expect(out, contains('game: 1 to do'));
+    expect(code, 1);
+    final (off, text) = await update(['--check', '--no-female']);
+    expect((off, text.contains('game: current')), (0, true));
+  });
+
+  test("a female overlay's slicer commits are a reminder too", () async {
+    folder(commits.first);
+    final (code, out) = await update(['--check']);
+    expect(out, contains('ep101_female: the slicer changed since its last'));
+    expect(code, 0);
   });
 }

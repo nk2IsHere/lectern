@@ -21,11 +21,10 @@ import 'game_command.dart' show gameSlices;
 /// missing or older than its records. A folder made here also gets its
 /// pointers to the repository's mods (`mcsm game mods`); an existing folder
 /// gets them only from that command. Each episode's female overlay
-/// (`ep101_female`) is made where missing and kept by the same migrations
-/// and reminders, unless `--no-female`. An episode whose slicer code changed
-/// since its last step is not made again. The update prints a reminder to
-/// register a migration. `--check` prints what is to do and the reminders
-/// and exits 0 only when nothing is to do.
+/// (`ep101_female`) is made where missing, unless `--no-female`. An episode
+/// whose slicer code changed since its last step is not made again: the
+/// update prints a reminder to register a migration. `--check` exits 0
+/// only when nothing is to do.
 class GameUpdateCommand extends Command<int> {
   GameUpdateCommand(this.out, this.runSlicer) {
     argParser
