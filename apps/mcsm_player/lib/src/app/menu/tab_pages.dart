@@ -2,7 +2,7 @@
 // Files: Your Choices, Credits and Licences, and an episode's More Options.
 // Every page of the menu but the main page's list has the one breadcrumb,
 // tab bar, list and panel.
-import 'package:mcsm_game/mcsm_game.dart' show aboutText;
+import 'package:mcsm_game/mcsm_game.dart' show aboutText, playerBuildVersion;
 import 'package:mcsm_ui/mcsm_ui.dart';
 import 'package:prismarine_scene/prismarine_scene.dart'
     show prismarineEngineRelease;
@@ -276,17 +276,27 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
   );
 }
 
-/// What the About page's first rows are, by line of `about_text`.
+/// What the About page's rows of `about_text` are, by line.
 const _aboutNotes = {
-  0: 'The version of this player.',
   1: "The version of the Telltale Tool that Season Two's exe reports.",
 };
 
-/// The About page: S2's `about_text` a row a line (a label and its value
-/// where the line has one), the copyrights in one row, then prismarine's engine
-/// release and the game folder's overlays: the seasons, the episodes with
-/// the commit each is current at, and the mods the folder points to, a
-/// packed one with its count of loose files.
+/// The player's description, the same in each place that shows one.
+const lecternDescription =
+    'Lectern plays the two seasons of Minecraft: Story Mode from your own '
+    'copies of the games, on a new engine for macOS, Windows and Linux. It '
+    'contains no game data: its setup converts the files of your installs on '
+    'your computer. Lectern is a fan project, not affiliated with or '
+    'endorsed by Mojang Studios, Microsoft or the makers of the original '
+    'game.';
+
+/// The About page: Lectern with its version in place of the first line of
+/// S2's `about_text`, the game's build version, then the other lines a row a
+/// line (a label and its value where the line has one), the copyrights in
+/// one row, then prismarine's engine release and the game folder's
+/// overlays: the seasons, the episodes with the commit each is current at,
+/// and the mods the folder points to, a packed one with its count of loose
+/// files.
 List<UiSetting> aboutRows(GameMenuState m, String about) {
   final lines = [
     for (final l in about.split('\n'))
@@ -303,7 +313,13 @@ List<UiSetting> aboutRows(GameMenuState m, String about) {
   final overlays = [...m.overlays]
     ..sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : 0);
   return [
-    for (final (i, line) in lines.indexed)
+    const UiSettingInfo(
+      'aboutLectern',
+      'Lectern',
+      value: playerBuildVersion,
+      description: lecternDescription,
+    ),
+    for (final (i, line) in lines.indexed.skip(1))
       switch (line.indexOf(': ')) {
         final at when at > 0 => UiSettingInfo(
           'about$i',
