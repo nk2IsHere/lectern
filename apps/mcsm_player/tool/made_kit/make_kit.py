@@ -147,37 +147,64 @@ def slider():
         h.save(name)
 
 
+def _near(px, py, x0, y0, x1, y1, d):
+    """True when (px, py) is within [d] of the segment (x0, y0)-(x1, y1)."""
+    dx, dy = x1 - x0, y1 - y0
+    t = max(0.0, min(1.0, ((px - x0) * dx + (py - y0) * dy) / (dx * dx + dy * dy)))
+    return (px - x0 - t * dx) ** 2 + (py - y0 - t * dy) ** 2 <= d * d
+
+
+def chevron(size, arm, d, left, mid):
+    """The texels of a chevron of two strokes [d] from their lines, each
+    [arm] texels long, pointing left or right, its centre of mass on [mid]
+    in both axes. The strokes are drawn about the middle row and then moved
+    across by whole texels until the centre of mass of their texels is
+    nearest [mid]. Returns the texels and the move."""
+
+    def ink(tip):
+        end = tip + arm if left else tip - arm
+        return {
+            (x, y)
+            for y in range(size)
+            for x in range(size)
+            if _near(x + 0.5, y + 0.5, tip, mid, end, mid - arm, d)
+            or _near(x + 0.5, y + 0.5, tip, mid, end, mid + arm, d)
+        }
+
+    start = mid - arm / 2 if left else mid + arm / 2
+    texels = ink(start)
+    cx = sum(x + 0.5 for x, _ in texels) / len(texels)
+    move = round(mid - cx)
+    texels = {(x + move, y) for x, y in texels}
+    cx = sum(x + 0.5 for x, _ in texels) / len(texels)
+    cy = sum(y + 0.5 for _, y in texels) / len(texels)
+    return texels, (move, cx - mid, cy - mid)
+
+
 def arrow():
-    """A right-pointing chevron, three texels thick."""
+    """A right-pointing chevron, its centre of mass on the texture's
+    middle."""
     p = Picture(64, 64)
-    for i in range(16):
-        p.rect(22 + i, 16 + i, 31 + i, 19 + i, WHITE)
-        p.rect(22 + i, 45 - i, 31 + i, 48 - i, WHITE)
+    texels, (move, ox, oy) = chevron(64, 15.0, 1.6, False, 32.0)
+    for x, y in texels:
+        p.px[y * 64 + x] = WHITE
+    print(f"ui_listToggle_arrow: moved {move} texels, centre of mass {ox:+.2f}, {oy:+.2f} off the middle")
     p.save("ui_listToggle_arrow")
 
 
 def back_icon():
-    """A grey disc with a left-pointing chevron, both centred on the
-    texture's middle. The chevron's box sits one texel right of the middle,
-    as its point carries less weight than its arms."""
+    """A grey disc with a left-pointing chevron, the chevron's centre of
+    mass on the disc's centre."""
     p = Picture(64, 64)
-    mid, d, arm = 32.0, 2.6, 11.0
-    tip = mid + 1 - (arm + 2 * d) / 2 + d
-
-    def near(px, py, x0, y0, x1, y1):
-        dx, dy = x1 - x0, y1 - y0
-        t = max(0.0, min(1.0, ((px - x0) * dx + (py - y0) * dy) / (dx * dx + dy * dy)))
-        return (px - x0 - t * dx) ** 2 + (py - y0 - t * dy) ** 2 <= d * d
-
+    mid = 32.0
+    texels, (move, ox, oy) = chevron(64, 11.0, 2.6, True, mid)
     for y in range(64):
         for x in range(64):
-            cx, cy = x + 0.5, y + 0.5
-            if (cx - mid) ** 2 + (cy - mid) ** 2 > 30 ** 2:
+            if (x + 0.5 - mid) ** 2 + (y + 0.5 - mid) ** 2 > 30 ** 2:
                 continue
-            ink = near(cx, cy, tip, mid, tip + arm, mid - arm) or near(
-                cx, cy, tip, mid, tip + arm, mid + arm
-            )
+            ink = (x, y) in texels
             p.px[y * 64 + x] = (40, 40, 40, 255) if ink else (200, 200, 200, 255)
+    print(f"ui_legend_backIcon: moved {move} texels, centre of mass {ox:+.2f}, {oy:+.2f} off the disc's centre")
     p.save("ui_legend_backIcon")
 
 
