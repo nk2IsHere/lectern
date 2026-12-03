@@ -8,6 +8,7 @@ import '../game/game_balance.dart';
 import '../game/game_folder.dart';
 import '../game/game_metadata.dart';
 import '../game/game_migrate_work.dart' show femaleSlices;
+import '../game/game_read_check.dart';
 import '../game/game_remake.dart';
 import '../game/game_update.dart';
 import '../game/install_lookup.dart';
@@ -138,7 +139,14 @@ class _CheckFolder extends Command<int> {
     argParser
       ..addOption('season', allowed: ['s1', 's2'])
       ..addOption('slice', help: 'Only this slice.')
-      ..addOption('out', help: 'The game folder (default: converted/game).');
+      ..addOption('out', help: 'The game folder (default: converted/game).')
+      ..addFlag(
+        'files',
+        help:
+            'Read every file of every overlay whole, which checks each '
+            "archive entry's CRC, in place of the comparison with the live "
+            'slices.',
+      );
   }
   final StringSink out;
   @override
@@ -150,6 +158,11 @@ class _CheckFolder extends Command<int> {
   @override
   Future<int> run() async {
     final game = (argResults!['out'] as String?) ?? gameDir();
+    if (argResults!['files'] as bool) {
+      final damaged = readEveryFile(game, out);
+      damaged.forEach(out.writeln);
+      return damaged.isEmpty ? 0 : 1;
+    }
     final only = argResults!['slice'] as String?;
     var bad = 0;
     for (final s in _liveSlices(
