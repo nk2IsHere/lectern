@@ -16,7 +16,7 @@ How routes are used is in [player](../../areas/player.md) "Recordings and replay
 | key | value |
 |---|---|
 | `mcsmRoute` | 1; a file whose first line lacks it is not a route |
-| `slice` | the slice directory the run played |
+| `slice` | the slice the run played: the name of an overlay of the game folder, such as `ep201`, or else the slice's folder. A replay finds the overlay of that name in the game folder of its own computer, also for the folder of another computer that older routes hold |
 | `seed` | the run's `time()` seed: `os.time` is the seed plus the game clock's whole seconds |
 | `start` | how the run started (below) |
 | `t0`, `frame0` | the game time and session frame count when recording began |

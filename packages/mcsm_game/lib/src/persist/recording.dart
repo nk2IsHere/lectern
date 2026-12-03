@@ -134,7 +134,7 @@ class InputRecorder extends RouteRecorder {
   }) : t0 = session.runtime.time,
        frame0 = session.frame,
        super(mcsmRoute, {
-         'slice': ?slice,
+         'slice': ?_recordedSlice(slice),
          'seed': seed,
          'start': ?start,
          't0': session.runtime.time,
@@ -173,6 +173,11 @@ class InputRecorder extends RouteRecorder {
       ..onExtensionEvent = _extensionEvent;
     _window = (session.display.deviceWidth, session.display.deviceHeight);
   }
+
+  /// The slice as the header keeps it, an overlay of the game folder by its
+  /// name ([recordedSlice]).
+  static String? _recordedSlice(String? slice) =>
+      slice == null ? null : recordedSlice(slice);
 
   static Map<String, Object?> _header(List<String> lines) =>
       jsonDecode(lines.first) as Map<String, Object?>;

@@ -369,10 +369,13 @@ class PlayerArgs {
 
   /// [env]: the process environment (main passes Platform.environment);
   /// `MCSM_BACKGROUND=1`, which the gate sets, makes a run unattended like
-  /// `--background=on`, which `--background=off` overrides.
+  /// `--background=on`, which `--background=off` overrides. [note] receives
+  /// the line that says which slice plays in place of a route's slice from
+  /// another computer.
   static PlayerArgs parse(
     List<String> argv, {
     Map<String, String> env = const {},
+    void Function(String line)? note,
   }) {
     final opts = <String, String>{};
     final renderPrefs = <String, String>{};
@@ -478,13 +481,14 @@ class PlayerArgs {
       }
     }
     // Without --slice a recorded route plays on the slice its header names
-    // (resolveSlice finds an old layout's path in the game folder), and
-    // anything else on episode 1, as a plain `prismarine run` in the
-    // repository starts it.
+    // (resolveSlice finds an old layout's path and an overlay of another
+    // computer in this game folder), and anything else on episode 1, as a
+    // plain `prismarine run` in the repository starts it.
     final String slice;
     try {
       slice = resolveSlice(
         opts['slice'] ?? _routeSlice(opts['route']) ?? convertedSlice('ep101'),
+        note: note,
       );
     } on StateError {
       throw UsageError('--slice is required outside the mcsm repository');

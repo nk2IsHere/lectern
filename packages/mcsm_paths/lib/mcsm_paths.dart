@@ -67,19 +67,71 @@ String? seasonOverlayOf(String slice, String season) {
   return File('$dir/${SliceOverlays.metadataFile}').existsSync() ? dir : null;
 }
 
-/// [path] as a slice to read, in the form of [slashed]: as it is where it
-/// exists; an old slice folder's path (`…/converted/<season>/slices/<name>`,
-/// as recordings name it) mapped to that episode's overlay in the game
-/// folder beside it.
-String resolveSlice(String path) {
+// alloc-cold: once per start of a session or a tool.
+/// Returns [path] as a slice to read, in the form of [slashed].
+///
+/// A folder that exists stays as it is. An old slice folder's path, of the
+/// form `…/converted/<season>/slices/<name>`, becomes that episode's overlay
+/// in the game folder beside it. A bare overlay name, such as `ep201`, is
+/// the overlay of the game folder of [data]. A path of another computer, as
+/// a recorded route holds it, becomes the overlay of the same name in the
+/// game folder of [data], or else the old slice folder of that name there,
+/// and [note] receives a line that gives the path in use. Any other path
+/// stays as it is. [data] is [mcsmData] by default.
+String resolveSlice(
+  String path, {
+  String? data,
+  void Function(String line)? note,
+}) {
   final p = slashed(path);
   if (Directory(p).existsSync()) return p;
-  final m = RegExp(r'^(.*)/converted/s[12]/slices/([^/]+)$').firstMatch(p);
+  bool isOverlay(String dir) =>
+      File('$dir/${SliceOverlays.metadataFile}').existsSync();
+  final old = RegExp(r'^(.*)/converted/(s[12])/slices/([^/]+)$').firstMatch(p);
+  if (old != null && isOverlay('${old[1]}/converted/game/${old[3]}')) {
+    return '${old[1]}/converted/game/${old[3]}';
+  }
+  final String root;
+  try {
+    root = data == null ? mcsmData() : slashed(data);
+  } on StateError {
+    return p;
+  }
+  if (!p.contains('/')) {
+    return isOverlay('$root/converted/game/$p') ? '$root/converted/game/$p' : p;
+  }
+  final m = old ?? RegExp(r'/converted/game/([^/]+)$').firstMatch(p);
   if (m == null) return p;
-  final episode = '${m[1]}/converted/game/${m[2]}';
-  return File('$episode/${SliceOverlays.metadataFile}').existsSync()
-      ? episode
-      : p;
+  final name = m[m.groupCount]!;
+  final overlay = '$root/converted/game/$name';
+  final folder = old == null ? null : '$root/converted/${old[2]}/slices/$name';
+  final here = isOverlay(overlay)
+      ? overlay
+      : folder != null && Directory(folder).existsSync()
+      ? folder
+      : null;
+  if (here == null) return p;
+  note?.call(
+    'The slice $p is not on this computer. Playing $here, the slice of the '
+    'same name here.',
+  );
+  return here;
+}
+
+/// Returns [slice] as a recording keeps it: the name of an overlay of the
+/// game folder of [data], which [resolveSlice] finds on any computer, or
+/// else the path in the form of [slashed]. [data] is [mcsmData] by default.
+String recordedSlice(String slice, {String? data}) {
+  final p = slashed(slice);
+  final String game;
+  try {
+    game = '${data == null ? mcsmData() : slashed(data)}/converted/game/';
+  } on StateError {
+    return p;
+  }
+  if (!p.startsWith(game)) return p;
+  final name = p.substring(game.length);
+  return name.isEmpty || name.contains('/') ? p : name;
 }
 
 /// The mcsm repository at or above [from] (default: the working directory),
