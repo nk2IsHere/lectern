@@ -62,6 +62,7 @@ export 'src/render/materials/t3_material.dart';
 export 'src/render/materials/uv_transform.dart';
 export 'src/render/overlay_source.dart';
 export 'src/render/plan_format.dart';
+export 'src/render/program_tally.dart';
 export 'src/render/scene_rows.dart';
 export 'src/render/shader_index.dart';
 export 'src/render/shader_source.dart';

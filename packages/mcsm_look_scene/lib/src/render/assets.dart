@@ -631,7 +631,7 @@ const sliceShaders = RunnerShaders(
 final slicePulledLayout = PulledLayout(
   objectRow: objectRow,
   instanceRow: instanceRow,
-  passes: const {'gbuffer', 'cascadeShadows', 'main'},
+  passes: slicePulledPasses,
   cameraBlock: 'BufferCamera',
   objectBlock: 'BufferObject',
   instanceBlock: 'BufferInstance',
