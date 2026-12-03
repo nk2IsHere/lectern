@@ -323,9 +323,10 @@ Each release has an asset `release.json`, signed:
   "remakeBelow": 2,
   "notes": "...",
   "assets": {
-    "macos-universal": {"file": "Lectern-0.4.0-macos.dmg", "size": 83000000, "sha256": "..."},
-    "windows-x64": {"file": "Lectern-0.4.0-windows-x64.zip", "size": 61000000, "sha256": "..."},
-    "linux-x64": {"file": "Lectern-0.4.0-linux-x64.AppImage", "size": 64000000, "sha256": "..."}
+    "macos-universal": {"file": "Lectern-0.4.0-macos.dmg", "size": 83000000, "sha256": "...", "url": "..."},
+    "windows-x64": {"file": "Lectern-0.4.0-windows-x64.zip", "size": 61000000, "sha256": "...", "url": "..."},
+    "linux-x64": {"file": "Lectern-0.4.0-linux-x64.AppImage", "size": 64000000, "sha256": "...", "url": "..."},
+    "linux-x64-tarball": {"file": "Lectern-0.4.0-linux-x64.tar.gz", "size": 45000000, "sha256": "...", "url": "..."}
   },
   "signature": "<Ed25519 over the canonical JSON without this key>"
 }
@@ -333,14 +334,18 @@ Each release has an asset `release.json`, signed:
 
 `migrations` and `remakeBelow` come from the registry of that release's code (`mcsm game migrations --json`) and the
 player shows them before the download: "After the update, Lectern updates the converted game of 13 episodes.". The
-release script signs the file with the owner's Ed25519 key, kept in the private repository. The player holds the
-public key and refuses a file whose signature fails.
+release script signs the file with the owner's Ed25519 key, kept in the private repository's `secrets/`, which git
+does not track. The player holds the public key and refuses a file whose signature fails. The signature covers the
+file without its `signature` key as JSON with sorted keys and no white space. The player checks it with the Dart
+package `cryptography`, pure Dart in the player, the tool and the tests alike. A Linux install from the tarball takes
+the tarball, one from the AppImage the AppImage.
 
 ### Hosting
 
-Releases are GitHub Releases of the mcsm repository (the owner, 2026-12-03), published by the owner with the private
-tools. The repository becomes public as part of this production work (the owner, 2026-12-03), so the first release
-that testers get is public: the updater reads `/repos/<owner>/mcsm/releases/latest` and each asset without a token.
+Releases are GitHub Releases of the mcsm repository, `nk2IsHere/lectern` (the owner, 2026-12-03), published by the
+owner with the private tools. The repository becomes public as part of this production work (the owner, 2026-12-03),
+so the first release that testers get is public: the updater reads `releases/latest/download/release.json` and the
+assets' `url`s without a token or GitHub's API.
 
 ### Checks
 

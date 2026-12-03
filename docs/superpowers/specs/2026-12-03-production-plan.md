@@ -142,19 +142,36 @@ live ones file for file (the views by J3's list); `prismarine run` on a computer
 owner, 2026-12-03): history and docs checked for private material (`privacy_check --strict` over the whole tree),
 then the owner switches it. The updater reads the public releases without a token. Check: an unauthenticated read of
 the latest release and one asset.
+Status: `privacy_check --strict` is clean over the tree. The history holds private material that only a rewrite
+removes (the owner's call): the Windows VMs' password in two commits of October, the machines' host names, home
+paths and storage mount in older docs and scripts, and Claude's co-author lines in about 700 commit messages. The
+unauthenticated read waits for the owner's switch.
 
 **U1. `release.json` and its signature.** The private release script writes it from the registry
 (`mcsm game migrations --json`) and the bundles and signs it with the owner's Ed25519 key; the player checks it with
 the public key through an established library (the Dart package `cryptography` or the Rust crate `ed25519-dalek`
 behind `prismarine_cargo`). Check: tests with a test key: a good file, a changed byte, a wrong key.
+Status: done with `cryptography` (pure Dart, the same code in the player, the tool and the tests). The tests cover a
+good file, a changed byte, a wrong key, a missing signature and RFC 8032's first test. The key is in the private
+repository's `secrets/release.env`, its script in `release/release-json.sh`.
 
 **U2. The check and the download.** The daily check, the main page's line, the Game tab's rows with the download's
 progress, Update from File. Check: tests against a local HTTP server: a newer, an equal and an older version, no
 network, a slow server, a bundle whose SHA-256 differs.
+Status: done; `mcsm_update`'s and the app's tests cover each case and the rows' shots were looked at in each state.
 
 **U3. The swap.** `mcsm self-update` on each OS: wait for the player, move the old bundle to `versions/`, move the new
 one in, start it; Go Back to <version>. Check: on each OS, an update from a bundle of the version before and a go
 back; on macOS, the quarantine attribute of the downloaded app checked.
+Status: `packages/mcsm_update/tool/update_check.sh` (macOS and Linux) and `update_check.ps1` (Windows) install the
+older bundle, serve the newer release on 127.0.0.1 and drive the update and the go back through the main menu. Done
+on macOS with two bundles of the branch, 0.1.0 and 0.1.1: the app downloaded by the player has no quarantine
+attribute, `spctl` rejects its ad hoc signature and macOS starts it without a question. Done on Linux from the tarball and from the AppImage, built in the
+workstation's container, on a headless GNOME Shell. Windows waits for the workstation under Windows.
 
 **U4. An update with migrations.** The release before and this one on each OS, a game folder made by the one before,
 the update applied: the migrations run with progress and the game plays. Check: D1 on the migrated folder.
+Status: waits for two real releases. The check: install the release before on each OS and make its game folder, sign
+the new release's `release.json` with `release-json.sh`, run `update_check.sh` or `update_check.ps1` against its
+folder (a published release needs no local server: the older player finds it by itself), then open Settings, Game, run Update Game Folder
+and take D1 on the migrated folder.

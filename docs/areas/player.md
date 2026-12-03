@@ -24,6 +24,9 @@ replays.
     `setup_texts.dart`), the first start's screen (`setup_screen.dart`), Settings, Game (`game_tab.dart`), the
     conversion (`setup_conversion.dart`, `setup_progress.dart`), the setup's look made from an install
     (`setup_look.dart`) and the `mcsm` tool that it runs (`tool_path.dart`).
+  - `update/`: the player's updates (`updater.dart`) and their rows and line (`update_rows.dart`), over
+    `packages/mcsm_update` (the signed `release.json`, the check, the download, the bundle made from it and the swap
+    that `mcsm self-update` runs).
   - `platform/`: the input map, the player's bindings (`bindings.dart`), the device touched last (`active_input.dart`),
     the game's cursor from the pointer's travel (`pointer_travel.dart`) and the viewport.
   - `debug/`: the panel, the F12 dump, fast-forward, the F6 recorder, game info, saves, profiling, `issue_replay.dart`
@@ -135,6 +138,44 @@ A release's check starts each bundle from a copy outside the checkout with only 
 main menu where `--background=on` alone would start Ep101, once over a data folder that links a made game folder and
 once over an empty one, where the setup opens. `game update --check` of the bundled tool calls the game folder
 current.
+
+### Updates
+
+A release of the player updates itself from the GitHub releases of `nk2IsHere/lectern`
+([production design](../superpowers/specs/2026-12-03-production-design.md) "The updater"). Once a day, when the main
+menu opens, it fetches the latest release's `release.json` (`releases/latest/download/release.json`, which
+`MCSM_UPDATE_URL` replaces) and takes it only when its Ed25519 signature matches a key of `releaseKeys` in
+`mcsm_update`. A failed check writes one log line and shows nothing. A player that runs from a checkout makes no
+daily check, and its Download and Restart rows say to update with git. A newer version shows "Version 0.2.0 is
+available" under the main page's buttons. The Game tab of Settings holds these rows after Version:
+
+| Row | What it does |
+|---|---|
+| Check for Updates | The daily check, on by default, kept as the player's pref `Player - Check for Updates` (`0` turns it off). |
+| Updates | Check Now. The panel gives the last check's time or the reason it failed. |
+| Version 0.2.0 | Shown in place of Updates while a newer release is known. Download fetches the bundle for this computer with its progress, checks its size and SHA-256 against `release.json` and unpacks it. Restart to Update then swaps it in. Release Notes opens the release's page. The panel says how many episodes the update migrates. |
+| Update from File | Takes a release's bundle and its `release.json` from the file picker, or one of them with the other beside it, and checks both as a download. |
+| Previous Version | Go Back to the version kept in `versions/`. The game folder stays as it is. |
+
+`release.json` holds `version`, `date`, `engine`, `gameFormat`, `remakeBelow` and `migrations` from `mcsm game
+migrations --json`, `notes` (the release's page) and `assets` with `file`, `size`, `sha256` and `url` for each of
+`macos-universal`, `windows-x64`, `linux-x64` (the AppImage) and `linux-x64-tarball`. The signature covers the file
+without its `signature` key as JSON with sorted keys and no white space, in UTF-8. The private repository's
+`release/release-json.sh` writes and signs it from the bundles of `tools/release/` with the key in its
+`secrets/release.env`.
+
+The data folder holds `updates/check.json` (the last check and a newer release), `updates/<version>/` (its
+`release.json` and the unpacked bundle), `updates/self-update.log` and `versions/<version>/`, which keeps one version.
+Restart to Update copies the tools of the new bundle without impellerc into `updates/helper/`, starts its `mcsm
+self-update --from=<new bundle> --into=<installed bundle> --keep=<data>/versions/<version> --wait=<pid>
+--relaunch=<path>` and quits. The helper waits for the player to end, moves the installed bundle into `versions/`,
+moves the new one in and starts it. A failed move puts the installed bundle back and starts it again. The installed
+bundle is the `.app` on macOS, the folder on Windows and the AppImage in `$APPIMAGE` or the folder on Linux. An
+AppImage keeps its file name across the swap. On macOS the start goes through `open` with the player's `MCSM_`
+variables. The quarantine attribute is removed from the unpacked app: `spctl` rejects its ad hoc signature, but
+macOS starts it without a question. A player that runs from a disk image, from a copy that macOS moved to a random
+folder or from a folder without write access shows the reason on the rows and keeps itself. A data folder or game
+folder in Desktop, Documents or Downloads makes macOS ask once for its access when the swapped-in app starts.
 
 ### Starting
 
@@ -1002,6 +1043,11 @@ Each folder is under `$MCSM_DATA/evidence/`.
   release logs "snapshot shadow: not built", a developer's line.
 - `--menu-press` stops the Linux player at its first picture with a null check in `RenderRepaintBoundary.toImage` on
   the headless GNOME Shell, with and without `--background=on`; the menu and the setup draw without it. Not traced.
+- Updates (`$MCSM_DATA/evidence/updater/`): an update from 0.1.0 to 0.1.1 and a go back, both built from the branch,
+  ran through the main menu on macOS and on Linux from the tarball and the AppImage (`update_check.sh`). Not checked:
+  Windows (`update_check.ps1` is ready), an Intel Mac, the real GitHub address while the repository is private, an
+  update with migrations (plan step U4), the file picker of Update from File and Release Notes' browser. `hdiutil
+  attach` warns on macOS 27 that it is deprecated in favour of `diskutil image attach`.
 - A widget rebuild during a RenderDelay hold repaints the held state; the exe draws nothing while holding.
 - Restart-at reopens the slice (10 to 20 s) and music restarts from its event start after a skip.
 - A route replayed faster than real time shows the UI's screens seconds behind the game (Ep201's settings route at 38 to
