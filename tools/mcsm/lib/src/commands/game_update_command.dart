@@ -173,9 +173,15 @@ class GameUpdateCommand extends Command<int> {
       }
       for (final s in slicesOf(season)) {
         if (pending.contains(s.name)) continue;
-        final why = await episodeStale('$game/${s.name}', repo);
+        final dir = '$game/${s.name}';
+        final meta = overlayMetadata(dir);
+        // A making stopped between the episode's metadata.yml and its put in
+        // place leaves the metadata alone: the episode is made again.
+        final unmade =
+            meta != null && lastMade(meta) == null && ownFiles(dir).isEmpty;
+        final why = unmade ? const ['missing'] : await episodeStale(dir, repo);
         if (why.isEmpty) continue;
-        if (overlayMetadata('$game/${s.name}') == null) {
+        if (meta == null || unmade) {
           if (!makes) continue;
           if (holdOf('$game/${s.name}') case final held?) {
             out.writeln('${s.name}: missing, held ($held)');

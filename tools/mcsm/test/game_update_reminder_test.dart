@@ -156,6 +156,17 @@ void main() {
     expect(code, 1);
   });
 
+  test('an episode stopped before its put in place is made again', () async {
+    folder(commits.last, skip: {'ep102'});
+    // The making wrote its metadata.yml and stopped.
+    File('$game/ep102/metadata.yml')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('# ep102: an episode of s1.\ndependencies: [s1]\n');
+    final (code, out) = await update(['--check']);
+    expect(out, contains('ep102: missing, to be made from the installs'));
+    expect(code, 1);
+  });
+
   test('--migrations-only makes no missing episode', () async {
     folder(commits.last, skip: {'ep102'});
     final (code, out) = await update(['--check', '--migrations-only']);
