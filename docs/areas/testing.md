@@ -127,7 +127,8 @@ their stores; the data is in `$MCSM_DATA/corpus/` ([corpus](../formats/port/corp
 discrete commands. Cameras compare within 1 mm and 0.05°, agents within 5 mm and 0.2°, poses and events exactly. A check
 reports each run's first divergence per channel and stops 15 game seconds after it (`--full` plays on); judge "later"
 lines only after full replays of both sides. `--gate` is an 18-run set, about 30 min on the workstation at 16 jobs and
-about 24 min on the Mac at 4. Mac and Linux fingerprints match.
+about 24 min on the Mac at 4. Mac and Linux fingerprints match. The fingerprints, `route_bench --fingerprint` and
+`snap_check` hash every NaN as one value ([decisions](../memory/decisions.md) "Portable float").
 
 A check is chunked. `baseline` (or `snapshots`, for a baseline made without them) writes each run's snapshots every
 15000 route frames to `baseline/snaps/<id>/`, with each stretch's cost as one replay alone would take it. `check` cuts
@@ -317,13 +318,8 @@ sent to a new agent.
 
 ## Open items
 
-- The workflows have not run on GitHub. Without game data the lints and `tools/ci/dart_tests.sh` pass on the Mac. In
-  the container of `tool/linux/Dockerfile` the steps of the Flutter job pass, but `dart_tests.sh` fails five tests on
-  Linux x64. `mcsm_paths`'s `packed_test.dart` (lines 62 and 249) finds a loose file by a name of another case only on
-  a file system that ignores case, where the packed form finds it everywhere. `mcsm_chore`'s `joint_frame_test.dart`
-  (both rounds) gets NaN coverages of opposite signs from the two mixers for a NaN weight. `mcsm_look`'s
-  `light_env_test.dart` expects the positive NaN of arm64 from `floatToHalf(double.nan)`, where x64's `double.nan` is
-  negative.
+- The workflows have not run on GitHub. Without game data the lints and `tools/ci/dart_tests.sh` pass on the Mac. The
+  steps of the Flutter job and `dart_tests.sh` pass in the container of `tool/linux/Dockerfile` on Linux x64.
 - Tests that still need private data, against "Test data": the `mcsm_enlighten` crate's `duster_oracle` needs a
   RenderDoc capture of the duster pass in `$MCSM_DUSTER_CAPTURE` (Cave Wonders' `cap3` is no longer kept; a new capture
   and a fixture of its words would make it an oracle fixture test) and its `slice_same` reads the `.enl` files extracted
