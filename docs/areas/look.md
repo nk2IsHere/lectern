@@ -61,8 +61,8 @@ S2's look is in [s2](s2.md).
     the shadows' moment blurs `evsm_moments`, `evsm_rows` and `evsm_columns` with RADIUS, SDSM, INPUT_2X, ARRAY and
     RESOLUTION, which `EvsmKernels` gives by form, Enlighten's dusters with SPOT and the batched skinning, their
     features static) and `depth/` (the shadow maps' vertex stage with SKINNED static and CASCADE and CLIP_PLANES
-    specialized with a cascade's depth clamp per pixel, and the G-buffer with SKINNED, OUTPUT_DEPTH and ALPHA
-    static).
+    specialized with a cascade's depth clamp per pixel, the G-buffer with SKINNED, OUTPUT_DEPTH and ALPHA static and
+    pre-Z with SKINNED and ALPHA static).
     `shadowEffect` (`shadow_effect.dart`) gives a shadow map's draw, a local light's map, a cascade's culled caster or
     a cascade's row, the effect in place of the slice's SceneShadowMap program where the program's key has only those
     features and its vertex stage reads no material block. `gBufferEffect` (`gbuffer_effect.dart`) gives a G-buffer
@@ -74,7 +74,11 @@ S2's look is in [s2](s2.md).
     BufferMaterialBase, made from the description and its values function over the agent's values with the material's
     buffers (`drawStandard`) and bound by role while they animate. It binds that input as Sampler_sMaterialInput0. A
     material whose UV transform an agent moves (`T3Material.runtimeTransforms`) keeps the slice's program, as the
-    description does not give the transform's runtime names. A program that a pulled pass draws declares the
+    description does not give the transform's runtime names. `preZEffect` (`prez_effect.dart`) gives a pre-Z draw,
+    a cinematic shadow's or a depth pre-draw of `Render 3D Alpha`, `depth/prez` in the same way: the plain form
+    without a pixel stage where the slice's ScenePreZ program has none and its vertex stage reads no material block
+    and the position alone, the alpha form for the materials and programs of the G-buffer's. A program that a pulled
+    pass draws declares the
     static feature PULLED. Its form at 1 reads the vertex, the object and instance rows and a cascade pass's cascade
     from its cluster (`bodies/pulled.glsl`, whose rows a test of `tools/mcsm` keeps equal to the cook's). The
     pulled passes find it by the id of its form at 0 (`FramePrograms.pulled`). `bodies/standard_block.glsl` is the

@@ -200,7 +200,7 @@ effect takes 488 of the 492 draws of the local lights' maps at the treasure room
 381 s, and 32 of the cascades' 63 draws at Ep201's 300 s and 380 of 453 at 381 s; the other cascade draws are the
 pulled rows. Ep201's 300 s draws no local light's map. The replay bench at Ep201 300 s gives a GPU p50 of 5.31 and
 5.33 ms against 5.29 and 5.31 ms before (`bench.log`). The cinematic shadows draw ScenePreZ, whose plain programs are
-depth only like the shadows'; they are left for the pre-Z fold. Not checked: Vulkan, D1 (no S1 code changed) and a
+depth only like the shadows'; C5's pre-Z draws them. Not checked: Vulkan, D1 (no S1 code changed) and a
 build with `constants: defines`.
 The pulled passes, done in step C5 (decision of the design's "Pulled forms"): an effect that a pulled pass draws
 declares the static feature PULLED, whose form reads the vertex, the rows and the cascade of its cluster
@@ -237,8 +237,9 @@ Left for the depth passes:
   difference of two values alone. Their vertex stages add the same offset as the shadows. In Ep201's slice ScenePreZ
   has 21 vertex and 14 pixel stage files over 17 CRCs, all of whose pixel stages discard, SceneGBuffer 40 and 40
   over 16 CRCs, 28 discarding, and SceneForceLinearDepth 57 and 57 over 47 CRCs, 24 discarding. Their fold needs the
-  alpha fields of C5's standard block and the custom vertex form. It is done with C5, where the G-buffer's alpha is
-  drawn. The G-buffer's discarding programs are the 13 to 111 draws of each moment that keep the slice's.
+  alpha fields of C5's standard block and the custom vertex form. It is done with C5, where the G-buffer's alpha and
+  pre-Z are drawn and the linear depth is left. The G-buffer's discarding programs are the 13 to 111 draws of each
+  moment that keep the slice's.
 - G-buffer lines and the toon outline. No draw of ours takes SceneGBufferLines or SceneToonOutline2 (step A1 counted
   none and the S2 builder has no such pass). They are not folded, as ParticleForceLinearDepth in C3 is not.
 - For step E1: the slice's SceneShadowMap and SceneGBuffer programs stay for the materials that read their block or a
@@ -251,8 +252,8 @@ model; plan replays within the D1 standard; A1 frames against the exe as good as
 and the RTX (GPU p50 within 0.1 ms of `main` at Ep201 300 s and 381 s and the treasure room at 30 s); the switch
 holds of perf.md's Ep205 route no longer than on `main`.
 Done in part: the pulled forms of the app's effects and the depth passes that read no value of the material (C4's
-text above), the standard block, the G-buffer's alpha form, the depth programs' data in format 2 and the G-buffer's
-alpha form drawn.
+text above), the standard block, the G-buffer's alpha form, the depth programs' data in format 2, the G-buffer's
+alpha form drawn and pre-Z.
 - The standard block. `bodies/standard_block.glsl` lays out the values that the standard surface and the depth
   passes' alpha read: the base colour with the opacity, the specular colour with the gloss, the emissive colour with
   the environment's intensity, the cutoff, normal scale and glow, the field bits and UV sets, and an affine transform
@@ -335,13 +336,34 @@ alpha form drawn.
   the player of this tree over the treasure room's route to 45 s logs the lines of C5's run and no other
   (`route_tr.log`). Not checked: a frame that draws the form, recorded or pulled, Vulkan, the bench and a build with
   `constants: defines`.
+- Pre-Z. `depth/prez` is ScenePreZ for a material whose pre-Z programs read none of its values, the position alone
+  without a pixel stage, with SKINNED static. Its form with ALPHA is the G-buffer's alpha form for pre-Z, whose
+  target takes the alpha as the exe's. The builder takes it as the G-buffer's (`prez_effect.dart`, `_depthDraw`):
+  the plain form for a program without a pixel stage whose vertex stage reads no block of the material and the
+  position alone, the alpha form for the same materials and programs as the G-buffer's. The pre-Z stages of the
+  alpha form's CRCs read the same words of the material's buffers as their G-buffer stages. The sweep
+  (`sweep-prez.log`) gives the 8 vertex stages of ScenePreZ's 64 whose position reads no value of the material and
+  the 28 stages of the 6 CRCs of the alpha form exact, the alpha form's base coordinates too. 10 of 10 mutations fail
+  it (`mutations-prez.log`). The plans of the five acceptance moments (`plans/prez`) differ from the base plans in
+  the pre-Z draws alone, every one of which the plain form takes: 39, 33 and 32 in the treasure room at 12, 30 and
+  50 s and 19 and 3 at Ep201's 300 and 381 s, the cinematic shadows' draws and at 381 s one depth pre-draw of a
+  mesh with `Render 3D Alpha` in the main pass. The base plans and these replay in a player of this tree byte for
+  byte alike in all 509 targets (`replays_prez.log`). The player over the treasure room's route to 45 s with
+  `--snapshots=off` logs the renderer's lines of C5's run and no other (`route_tr_prez.log`), among them the depth
+  shadow's `no texture sBufferStartInstance` of every caster that C5's run logged too. With the snapshot shadow two
+  runs of this player stopped their sim (`route_tr_prez_sim_stopped*.log`): the shadow process fails in
+  `MeshStreams` on the migrated clone, as in C5's run, and here it had ended before the sim wrote to it. Not checked:
+  Vulkan, a frame that draws the alpha form and the bench.
 
 Left, in this order:
 - The G-buffer's alpha for the materials that keep the slice's program: a texture transform's runtime names in the
   description (a format 2 field, migrated with the rest), then the 12 materials of Ep201 and the 2 of the treasure
   room take the form; a base input without a texture as the engine's black in the block's bits; a frame that draws
   the form, from a route that opens Beacon Town's outskirts or the sea temple.
-- Pre-Z and the linear depth with the standard block's alpha fields, as the G-buffer's.
+- The linear depth. SceneForceLinearDepth draws the translucent meshes' depth (pass type 7) with the material's
+  alpha beside it. Of the 680 shipped pixel stages of its 74 CRCs at quality 0, 608 read the material's values, such
+  as an opacity that follows the angle to the view. 328 of the 680 vertex stages read the material's block, 24 of
+  them for an offset of the position. It needs the standard surface's alpha of `mesh_clustered` and folds after it.
 - `mesh_clustered` with the standard surface: the light model and the lighting model specialized, the surface flags as
   flags, its pulled form by PULLED, the builder's program choice from the description in place of the pass CRC.
 - The cook's custom-surface programs per episode in place of the merged programs. Then the checks of the step.

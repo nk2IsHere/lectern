@@ -244,23 +244,25 @@ The depth passes' census of step C4 changes their row in two places. A shadow ma
 SceneShadowMap pixel stage discards. The shadow effect therefore has no alpha form. It is two vertex forms, plain and
 skinned, with the cascade and the clip planes specialized, and its one pixel stage is the cascades' depth clamp. The
 material's values also reach the vertex stage of every depth pass. 8 of SceneShadowMap's 20 shipped CRCs add an offset
-of the material's to the world position or move it by a wave, and ScenePreZ and SceneGBuffer read the same offset.
-Such a material has a vertex function of its own in the description, `surfaces/<hash>.glsl#vertex_<hash>`, as its
-surface has one. Its depth programs take the custom vertex form. The writer takes the function from the translated
-vertex stage of the material's depth CRC, the steps that the world position reads, with the material's scalars as the
-members of its block. A material without one reads its block in a depth vertex stage only for the base texture's
-transform, which the standard block holds. The vertex function and the other fields that the folded Mesh effect and
-the depth passes' alpha read, the vertex colour's alpha of the depth test, the cloth's lobe power and the members'
-conversions of an agent's value, enter the description in format 2's refresh of the materials, which B4 made and no
-game folder has taken yet. A game folder is migrated once for them. Until the effects draw the vertex function, such a
-material keeps the slice's programs. Pre-Z, the G-buffer and the linear depth test the material's alpha in their pixel
-stages and fold with the alpha fields of the standard block of the Mesh fold. The G-buffer of a material whose
-programs read none of its values is the effect `depth/gbuffer`. Its form with ALPHA draws a standard material that
-tests its base texture's alpha. A material whose UV transform an agent moves keeps the slice's program until the
-description gives a transform's runtime names (decided in step C5): the standard block holds the material's own
-transform where the exe's buffers hold the agent's. The sweep of a form that reads the standard block takes a harness
-form of the effect, which fills the block from the shipped blocks at the words that each shipped stage reads, as the
-random buffers of the sweep bind the shipped layout by name.
+of the material's to the world position or move it by a wave, and ScenePreZ and SceneGBuffer read the same offset. Such
+a material has a vertex function of its own in the description, `surfaces/<hash>.glsl#vertex_<hash>`, as its surface has
+one. Its depth programs take the custom vertex form. The writer takes the function from the translated vertex stage of
+the material's depth CRC, the steps that the world position reads, with the material's scalars as the members of its
+block. A material without one reads its block in a depth vertex stage only for the base texture's transform, which the
+standard block holds. The vertex function and the other fields that the folded Mesh effect and the depth passes' alpha
+read, the vertex colour's alpha of the depth test, the cloth's lobe power and the members' conversions of an agent's
+value, enter the description in format 2's refresh of the materials, which B4 made and no game folder has taken yet. A
+game folder is migrated once for them. Until the effects draw the vertex function, such a material keeps the slice's
+programs. Pre-Z and the G-buffer test the material's alpha in their pixel stages and fold with the alpha fields of the
+standard block of the Mesh fold. The G-buffer of a material whose programs read none of its values is the effect
+`depth/gbuffer`. Its form with ALPHA draws a standard material that tests its base texture's alpha. Pre-Z is
+`depth/prez` with the same alpha form. The linear depth's pixel stages write the material's alpha beside the depth, such
+as an opacity that follows the angle to the view. They fold after the standard surface of `mesh_clustered` (decided in
+step C5). A material whose UV transform an agent moves keeps the slice's program until the description gives a
+transform's runtime names (decided in step C5): the standard block holds the material's own transform where the exe's
+buffers hold the agent's. The sweep of a form that reads the standard block takes a harness form of the effect, which
+fills the block from the shipped blocks at the words that each shipped stage reads, as the random buffers of the sweep
+bind the shipped layout by name.
 
 ## Materials in glTF
 
