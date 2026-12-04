@@ -1,22 +1,17 @@
 part of 'mesh_skinning.dart';
 
 /// Our renderer's batched skinning (the own-renderer design, R0d): every
-/// skinned mesh of a frame in one dispatch of `mcsm/skin_batch.comp`, with
-/// CS_ApplySkinning's arithmetic per vertex, when the slice carries it.
+/// skinned mesh of a frame in one dispatch of the app's kernel
+/// `compute/skin_batch.comp`, with CS_ApplySkinning's arithmetic per vertex.
 /// Each mesh's vertices are skinned at a place of its own in one output
-/// buffer that stays its own from frame to frame (so its draws keep their
-/// stream offsets and stay kept); its source vertices sit once per mesh in
-/// one source buffer; the frame's palettes and object rows go in one texel
-/// buffer bound by role.
-const skinBatchShader = 'mcsm/skin_batch.comp';
+/// buffer that stays its own from frame to frame, which keeps its draws'
+/// stream offsets and the draws themselves. Its source vertices are once per
+/// mesh in one source buffer. The frame's palettes and object rows go in one
+/// texel buffer bound by role.
+const skinBatchShader = 'compute/skin_batch.comp';
 
 /// The batch's output buffer: every skinned mesh's vertices at its base.
 const skinBatchOut = 'skin:batch';
-
-/// Whether the frame skins in one dispatch (the slice has the program).
-bool _batched(BuildFrame f) =>
-    f.index.shaders.containsKey(skinBatchShader) &&
-    f.context.programOrNull('CS_ApplySkinning') != null;
 
 /// The batch's buffers kept by the builder: source vertices per mesh, an
 /// output place per agent and mesh, and last frame's tables.
