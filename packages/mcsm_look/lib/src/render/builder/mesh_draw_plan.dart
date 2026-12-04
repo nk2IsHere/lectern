@@ -154,6 +154,7 @@ DrawPlan? meshDrawPlan(
   final made = _newMeshDrawPlan(
     f,
     d,
+    choice!.program!.key,
     pass,
     passType,
     blocks,
@@ -210,6 +211,7 @@ final _readsRigShadow = Expando<bool>('reads the rig shadow');
 DrawPlan _newMeshDrawPlan(
   BuildFrame f,
   MeshDraw d,
+  ProgramKey key,
   ProgramPass pass,
   int passType,
   Map<String, Uint8List> blocks,
@@ -350,8 +352,8 @@ DrawPlan _newMeshDrawPlan(
     return engine[name] ?? materialInputDefault(name);
   }
 
-  StageResources resources(String id) {
-    final shader = f.index.shaders[id];
+  StageResources resources(String id, [ShaderRecord? record]) {
+    final shader = record ?? f.index.shaders[id];
     final r = StageResources();
     if (shader == null) return r;
     for (final b in needs ? const <ShaderBlock>[] : shader.blocks) {
@@ -383,10 +385,18 @@ DrawPlan _newMeshDrawPlan(
     return r;
   }
 
+  // A shadow map's draw that no pass draws pulled takes the app's effect
+  // where it stands for the slice's program: a local light's map and the
+  // cascades' culled casters (indirect).
+  final shadow =
+      passType == 2 &&
+          (indirect != null || key.dynamicBits & meshShadowCascade == 0)
+      ? shadowEffect(f.index, key, pass)
+      : null;
   // A skinned mesh draws from its CS_ApplySkinning output.
   var skinned = false;
   if (d.skinned && streams.isEmpty) {
-    if (f.index.shaders[pass.vertex!] case final vs?) {
+    if (shadow?.vertex ?? f.index.shaders[pass.vertex!] case final vs?) {
       streams = skinnedStreams(f, d, vs);
       skinned = true;
     }
@@ -400,10 +410,17 @@ DrawPlan _newMeshDrawPlan(
     indirect: indirect,
     streams: streams,
   );
+  final vertex = shadow?.program.vertex ?? pass.vertex!;
+  final pixel = shadow == null
+      ? pass.pixel
+      : shadow.pixel
+      ? shadow.program.pixel
+      : null;
   final plan = DrawPlan(
     label: label,
-    vertex: pass.vertex!,
-    pixel: pass.pixel,
+    vertex: vertex,
+    pixel: pixel,
+    constants: shadow?.program.constants,
     geometry: mesh,
     state:
         state ??
@@ -421,10 +438,10 @@ DrawPlan _newMeshDrawPlan(
     viewport:
         viewport ??
         [0, 0, f.targetWidth.toDouble(), f.targetHeight.toDouble(), 0, 1],
-    vertexResources: resources(pass.vertex!),
-    pixelResources: pass.pixel == null
+    vertexResources: resources(vertex, shadow?.vertex),
+    pixelResources: pixel == null || shadow != null
         ? StageResources()
-        : resources(pass.pixel!),
+        : resources(pixel),
     stencilRef: stencilRef,
   );
   // A draw that warned is kept with its warnings, which each frame that

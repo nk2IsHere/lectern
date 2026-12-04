@@ -1,0 +1,89 @@
+import 'package:prismarine_frame/prismarine_frame.dart' show ShaderRecord;
+
+import '../materials/program_choice.dart';
+import '../shader_index.dart';
+import '../shader_source.dart';
+import '../tables/effect_table.g.dart';
+import 'effect_programs.dart';
+
+/// A shadow map's draw by the app's effect `depth/shadow`: its program, the
+/// interface of its vertex stage and whether it draws the effect's pixel
+/// stage, the depth clamp of a cascade. A local light's map draws without a
+/// pixel stage.
+typedef ShadowEffect = ({
+  EffectProgram program,
+  ShaderRecord vertex,
+  bool pixel,
+});
+
+/// SceneShadowMap's effect id and its dynamic bits VAR_CAMERA_CLIP_PLANES and
+/// MESH_SHADOW_CASCADE (formats/s2/shaders.md).
+const _shadowEffect = 12, _clipPlanes = 1 << 13, _cascade = 1 << 14;
+
+/// Returns the draw by `depth/shadow` of the slice's program [key] with its
+/// pass [pass], or null when the effect does not stand for it. It stands for
+/// a key with the clip planes, the cascade and compute skinning alone, whose
+/// vertex stage reads no material block. A material that moves its vertices
+/// reads its block there. Its program stays the slice's.
+ShadowEffect? shadowEffect(
+  ShaderIndex index,
+  ProgramKey key,
+  ProgramPass pass,
+) {
+  if (key.effect != _shadowEffect ||
+      key.dynamicBits & ~(_clipPlanes | _cascade) != 0 ||
+      key.staticBits & ~(skinningOn | skinningCompute) != 0) {
+    return null;
+  }
+  final plain = _plainVertex[pass] ??= _readsNoMaterial(index, pass);
+  if (!plain) return null;
+  final skinned = key.staticBits & skinningCompute != 0;
+  final cascade = key.dynamicBits & _cascade != 0;
+  return (
+    program: _forms.program(
+      [skinned ? 1 : 0],
+      [cascade ? 1 : 0, key.dynamicBits & _clipPlanes != 0 ? 1 : 0],
+    ),
+    vertex: skinned ? _skinnedVertex : _vertex,
+    pixel: cascade,
+  );
+}
+
+// alloc-cold: once per program pass.
+bool _readsNoMaterial(ShaderIndex index, ProgramPass pass) {
+  final vs = pass.vertex == null ? null : index.shaders[pass.vertex];
+  if (vs == null) return false;
+  for (final b in vs.blocks) {
+    if (b.name.startsWith('BufferMaterial')) return false;
+  }
+  return true;
+}
+
+final _plainVertex = Expando<bool>('shadow vertex reads no material');
+final _forms = EffectForms(effectTable['depth/shadow']!);
+
+/// The blocks, textures and input of `depth/shadow.vert`, which a test keeps
+/// equal to its declarations. The builder binds them by name.
+const shadowEffectInterface = '''
+uniform BufferCamera {} Camera;
+uniform BufferObject {} Object;
+uniform BufferInstance {} Instance;
+uniform BufferMeshBatch {} MeshBatch;
+uniform textureBuffer sBufferShadowCascades;
+uniform utextureBuffer sBufferStartInstance;
+''';
+
+final _vertex = ShaderRecord(
+  shaderRecordFromSource(
+    '${shadowEffectInterface}layout(location = 0) in vec4 vsi0_POSITION0;\n',
+    'vertex',
+  ),
+  const {},
+);
+final _skinnedVertex = ShaderRecord(
+  shaderRecordFromSource(
+    '${shadowEffectInterface}layout(location = 0) in vec3 vsi0_TEXCOORD7;\n',
+    'vertex',
+  ),
+  const {},
+);
