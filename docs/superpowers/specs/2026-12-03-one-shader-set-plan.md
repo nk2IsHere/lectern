@@ -22,6 +22,11 @@ bundle from its entries' cached outputs. The shard layout and the player's reads
 of Ep201's programs from the cache is byte for byte the bundle of today's build; a cold build of Ep201 compiles
 10,503 entries and its cook 2,543; Ep202 after Ep201 compiles only its new texts; the timing script of the design
 (`bundle_time.dart`) before and after.
+Done: the entry cache (`ShaderEntryCache`, `impellercBundleOrder`) in prismarine_shaders. A text compiles once under
+a file name of the same shape, impellerc's function name is put back and the shard is assembled in impellerc's own
+order. Ep201's and Ep202's slices and cooks are byte for byte those of the shard cache on Linux. A cold Ep201 compiles
+10,519 texts and its cook 2,618, and Ep202 after it 2,951 and 1,472. Ep201's slice and cook take 1,355 s against
+2,405 s, and Ep202's after Ep201 713 s against 1,817 s ([perf](../../areas/perf.md) "Shader bundles at conversion").
 
 **A3. The pin and the season's numbers.** The pin bump in mcsm, then `mcsm slice --only=shaders` of the five S2
 episodes into a scratch folder with a cold cache, timed. Check: the season compiles 28,490 stages or fewer; the times
@@ -49,9 +54,16 @@ program choice, its values and its textures from it and maps them to today's pro
 exist; the pulled material rows from the same values. Check: plan replays at the acceptance moments byte-identical
 to `main`; the alloc lint's counts do not grow.
 
-**B4. The materials migration.** A format step `refresh` of `materials` for S2 and S1, `breaks: true`, with the old
-extension's reader removed in the same change. Check: `mcsm game update` on a copy of Ep201 and the treehouse;
-`game check`; plan replays byte-identical; the player over the treasure room route without a warning.
+**B4. The materials migration.** A format step `refresh` of `materials` for S2 and S1, `breaks: true`. B3 found that
+a glTF field holds a pre-shader's result, while agents override its inputs at every acceptance moment (206 to 906
+materials) and today's programs read the inputs. A field that is the result of parameters an agent can override
+therefore carries those parameters in `MCSM_material.parameters` and its expression as GLSL in the material's values
+function, as a custom surface carries them; the glTF field keeps the result of the defaults for viewers. The old
+records and their reader stay until C5 draws from the description and leave in E1. The same rewrite of each `.glb`'s JSON chunk renames S2's extra mesh
+streams from `_S2_<SEMANTIC>_<set>` to names by function, with their readers changed in the same commit (the [one
+engine design](2026-12-04-one-engine-design.md) P3); S2 then needs no migration step of its own for them. Check: `mcsm
+game update` on a copy of Ep201 and the treehouse; `game check`; plan replays byte-identical; the player over the
+treasure room route without a warning.
 
 ## C: the framework
 
@@ -90,8 +102,8 @@ episode's cook compiles no program.
 ## E: migration and clean-up
 
 **E1. The shaders migration.** Format steps for S2 (`refresh` of `shaders`, `recook` of `programs`) and S1
-(`recook` of `programs`), `breaks: true`; the per-key program path, the merged programs' cook and the pass-CRC
-program choice removed. Check: `mcsm game update` on copies of Ep201, Ep201's female overlay and the treehouse;
+(`recook` of `programs`), `breaks: true`; the per-key program path, the merged programs' cook, the pass-CRC
+program choice and the old material records with their reader removed. Check: `mcsm game update` on copies of Ep201, Ep201's female overlay and the treehouse;
 `game check`; the player over each S2 episode's dump route without a warning; the freed space per episode recorded.
 
 **E2. The oracle slice mode.** `mcsm slice --oracle-shaders` writes the translated permutations of an episode into a

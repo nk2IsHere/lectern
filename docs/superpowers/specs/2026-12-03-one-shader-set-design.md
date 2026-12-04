@@ -68,7 +68,7 @@ passes in `cooked/shaders/`.
   640, SceneShadowMap 592 and the other 141 effects 1,148.
 - FX_PostColor's 3,200 programs share one vertex stage and have 768 pixel stages. Particle's 1,280 programs have 164
   distinct stages.
-- Each female overlay ships the same stage files as its episode, byte for byte. Its shards come from the cache.
+- Each female overlay ships the same stage files as its episode, byte for byte. Its compiles come from the cache.
 - The shard cache keeps a shard of 25 entries by their names and texts. Of the 6,657 shards the five episodes
   compiled, 4,299 differ: a material CRC that one episode adds moves every later shard of its effect. A cache by stage
   text would compile 20,626 stages for the season, a seventh of the 151,164.

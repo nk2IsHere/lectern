@@ -692,6 +692,29 @@ the folder (`proc_pidinfo`); macOS gives no count of read calls alone without ro
 Packing with `--check` takes 21–26 s for `ep201`, 25–31 s for `ep205` and 134–168 s for `s2` on the Mac's SSD and
 44–88 s for `ep201` and 831–1,247 s for `s2` on the workstation's spinning disk, at a resident set of 1.4–1.6 GB.
 
+### Shader bundles at conversion
+
+The entry cache of `prismarine_shaders` compiles each distinct program text once, with its includes in place, and puts
+each shard's bundle together from its compiled entries ([one shader set design](../superpowers/specs/2026-12-03-one-shader-set-design.md),
+plan step A2). The shard cache before it compiled a shard of 25 entries whenever any of its entries changed. Times of
+`mcsm slice <install> --episode=… --only=shaders` and `mcsm cook <overlay> --programs` on the workstation's Linux (Ryzen
+7 5800X, a container of 8 CPUs, 8 compiler jobs, cold caches in a data root of each arm, old and new interleaved at a
+load of 5–13 from other work):
+
+| Step | Shard cache | Entry cache |
+|---|---|---|
+| Ep201 slice, cold | 1,933 s, 1,330 shards (30,190 entries) | 1,041 s, 10,519 texts |
+| Ep201 cook | 472 s, 196 shards | 314 s, 2,618 texts |
+| Ep202 slice after Ep201 | 1,355 s, 706 shards | 495 s, 2,951 texts |
+| Ep202 cook after Ep201 | 462 s, 200 shards | 218 s, 1,472 texts |
+| Ep201, slice and cook | 2,405 s | 1,355 s |
+| Ep202 after Ep201, slice and cook | 1,817 s | 713 s |
+
+Both arms give the same slices byte for byte, 43,351 files of Ep201 and 37,754 of Ep202 with their bundles, and the
+same cooked archives entry for entry. Linux compiles no Metal library. On the Mac the Metal compiler takes about 28 %
+of the bundles' process time and still compiles once for each entry whose Metal source differs, which includes the
+entry's own function name: the entry cache saves its compiles only across episodes, overlays and builds.
+
 ## How to check it
 
 - Measure on a quiet machine through the measure lock, in short windows (`--start-at=t:<s> --until=<s>`), A against B
