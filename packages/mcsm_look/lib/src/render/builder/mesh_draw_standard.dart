@@ -43,47 +43,63 @@ DepthEffect? _depthDraw(
 /// [key], or null for the slice's program: a material that the effect
 /// draws, whose UV transforms that agents move are in the description,
 /// and whose texture fields' textures are among its inputs.
+// alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect? _clusteredDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
   final look = d.look;
   if (look == null || !clusteredMaterial(look)) return null;
-  final fields = [look.base, look.normal, look.specular, look.emissive];
-  if (d.material.runtimeTransforms && fields.every((t) => t?.moved == null)) {
+  if (d.material.runtimeTransforms &&
+      look.base?.moved == null &&
+      look.normal?.moved == null &&
+      look.specular?.moved == null &&
+      look.emissive?.moved == null) {
     return null;
   }
   final effect = clusteredEffect(key, look, d.mesh);
   if (effect == null) return null;
   final inputs = _roleInputs(f, d);
-  final textures = [...fields, look.environment?.texture];
   for (var role = 0; role < clusteredRoles; role++) {
-    if (textures[role] != null && inputs[role] == null) return null;
+    if (_roleField(look, role) != null && inputs[role] == null) return null;
   }
   return effect;
 }
 
-/// The material input of each role of mesh_clustered for [d], by name, or
-/// null for a role that the material lacks: the first input that holds the
-/// field's texture.
-// alloc-cold: once per draw made.
-List<String?> _roleInputs(BuildFrame f, MeshDraw d) {
-  final look = d.look!;
-  final files = drawMaterial(f, d).textures;
-  final fields = [
-    look.base,
-    look.normal,
-    look.specular,
-    look.emissive,
-    look.environment?.texture,
-  ];
-  final inputs = files.keys.toList()..sort();
-  String? inputOf(TextureField t) {
-    for (final i in inputs) {
-      final file = files[i];
-      if (file != null && _stem(file) == t.stem) return '$_materialInput$i';
-    }
-    return null;
-  }
+/// The texture field of mesh_clustered's role [role] in [look].
+TextureField? _roleField(LookMaterial look, int role) => switch (role) {
+  0 => look.base,
+  1 => look.normal,
+  2 => look.specular,
+  3 => look.emissive,
+  _ => look.environment?.texture,
+};
 
-  return [for (final t in fields) t == null ? null : inputOf(t)];
+/// The material input of each role of mesh_clustered for [d], by name, or
+/// null for a role that the material lacks: the input of the lowest index
+/// that holds the field's texture.
+List<String?> _roleInputs(BuildFrame f, MeshDraw d) {
+  final files = drawMaterial(f, d).textures;
+  return _roleInputsOf[files] ??= _findRoleInputs(d.look!, files);
+}
+
+final _roleInputsOf = Expando<List<String?>>('mesh_clustered role inputs');
+
+// alloc-cold: once per material's inputs.
+List<String?> _findRoleInputs(LookMaterial look, Map<int, String?> files) {
+  // alloc: once per material's inputs
+  final out = List<String?>.filled(clusteredRoles, null);
+  for (var role = 0; role < clusteredRoles; role++) {
+    final t = _roleField(look, role);
+    if (t == null) continue;
+    var best = -1;
+    // alloc: once per material's inputs
+    for (final MapEntry(:key, :value) in files.entries) {
+      if (value != null && (best < 0 || key < best) && _stem(value) == t.stem) {
+        best = key;
+      }
+    }
+    // alloc: once per material's inputs
+    if (best >= 0) out[role] = '$_materialInput$best';
+  }
+  return out;
 }
 
 const _materialInput = 'Sampler_sMaterialInput';

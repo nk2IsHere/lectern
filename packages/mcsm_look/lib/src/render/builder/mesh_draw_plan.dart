@@ -367,7 +367,8 @@ DrawPlan _newMeshDrawPlan(
   (TextureRef, SamplerState?)? available(String name) {
     if (textures[name] case final t?) return t;
     if (roleInputs != null && name.startsWith(_materialInput)) {
-      final role = int.parse(name.substring(_materialInput.length));
+      // The role is the name's last digit, 0 to 4.
+      final role = name.codeUnitAt(name.length - 1) - 0x30;
       final input = role < roleInputs.length ? roleInputs[role] : null;
       if (input == null) return materialInputDefault(name);
       return material[input] ?? materialInputDefault(input);

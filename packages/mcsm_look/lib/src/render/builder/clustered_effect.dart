@@ -36,20 +36,21 @@ const clusteredRoles = 5;
 /// Whether mesh_clustered draws [m]'s main pass: a standard material that
 /// does not move its vertices, whose empty texture inputs are its base at
 /// most and whose texture fields read at most two coordinates.
-bool clusteredMaterial(LookMaterial m) =>
-    m.surface == 'standard' &&
-    m.vertex == null &&
-    clusteredShading.containsKey(m.shading) &&
-    m.emptyTextures.every((t) => t == 'baseColorTexture') &&
-    (_slotsFit[m] ??= _fits(m));
+bool clusteredMaterial(LookMaterial m) => _takes[m] ??= _clustered(m);
 
 // alloc-cold: once per material.
-bool _fits(LookMaterial m) {
+bool _clustered(LookMaterial m) {
+  if (m.surface != 'standard' ||
+      m.vertex != null ||
+      !clusteredShading.containsKey(m.shading) ||
+      !m.emptyTextures.every((t) => t == 'baseColorTexture')) {
+    return false;
+  }
   final block = standardBlock(m).buffer.asUint32List();
   return block[19] & standardSlotsOverflow == 0;
 }
 
-final _slotsFit = Expando<bool>('mesh_clustered slots fit');
+final _takes = Expando<bool>('mesh_clustered takes the material');
 
 /// The bits of the standard block's draw word for [m] drawn in blend mode
 /// [blendMode]: an alpha blend does not clamp its colour, reads no ambient
@@ -72,6 +73,7 @@ int clusteredDrawBits(LookMaterial m, int blendMode) {
 /// constants the key's light model, the
 /// material's lighting model and its texture fields that change the
 /// program's registers.
+// alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect? clusteredEffect(ProgramKey key, LookMaterial m, MeshStreams mesh) {
   if (key.effect != _meshEffect ||
       key.staticBits & ~_statics != 0 ||
@@ -88,40 +90,65 @@ DepthEffect? clusteredEffect(ProgramKey key, LookMaterial m, MeshStreams mesh) {
   }
   final tangent = mesh.attribute('TANGENT', 0) != null && m.normal != null;
   final uv1 = mesh.attribute('TEXCOORD', 1) != null;
-  final shading = clusteredShading[m.shading]!;
   final specularMap = m.specular != null || m.gloss == 'specularRed';
-  int bit(bool b) => b ? 1 : 0;
-  final statics = {
-    'SKINNED': bit(skinned),
-    'TANGENT': bit(tangent),
-    'UV1': bit(uv1),
-    'LIGHTMAP': bit(lightmap),
-    'ENLIGHTEN': bit(enlighten),
-    'CIN_LIGHTING': bit(key.dynamicBits & cinLighting != 0),
-    'GLOW': bit(m.glow != null),
-    'ENV_LIGHTING': bit(key.dynamicBits & envLighting != 0),
-    'LINE_DEPTH': bit(key.dynamicBits & lineDepthAlphaTest != 0),
-    'MAPS': bit(m.normal != null || specularMap || m.emissive != null),
-  };
-  final constants = {
-    'ENV_KEY_LIGHT': bit(key.dynamicBits & envKeyLight != 0),
-    'SHADING': shading,
-    'NORMAL_MAP': bit(m.normal != null),
-    'SPECULAR_MAP': bit(specularMap),
-    'EMISSIVE_MAP': bit(m.emissive != null),
-    'ENVIRONMENT': bit(m.environment != null),
-  };
-  var form = 0;
-  for (final v in [...statics.values, ...constants.values]) {
-    form = form * 8 + v;
-  }
-  return _made[form] ??= _make(statics, constants);
+  // The form's values, one bit each but SHADING's three, in the order of
+  // [_staticNames] and [_constantNames].
+  final form =
+      _bit(skinned) |
+      _bit(tangent) << 1 |
+      _bit(uv1) << 2 |
+      _bit(lightmap) << 3 |
+      _bit(enlighten) << 4 |
+      _bit(key.dynamicBits & cinLighting != 0) << 5 |
+      _bit(m.glow != null) << 6 |
+      _bit(key.dynamicBits & envLighting != 0) << 7 |
+      _bit(key.dynamicBits & lineDepthAlphaTest != 0) << 8 |
+      _bit(m.normal != null || specularMap || m.emissive != null) << 9 |
+      _bit(key.dynamicBits & envKeyLight != 0) << 10 |
+      _bit(m.normal != null) << 11 |
+      _bit(specularMap) << 12 |
+      _bit(m.emissive != null) << 13 |
+      _bit(m.environment != null) << 14 |
+      clusteredShading[m.shading]! << 15;
+  return _made[form] ??= _make(form);
 }
+
+int _bit(bool b) => b ? 1 : 0;
+
+const _staticNames = [
+  'SKINNED',
+  'TANGENT',
+  'UV1',
+  'LIGHTMAP',
+  'ENLIGHTEN',
+  'CIN_LIGHTING',
+  'GLOW',
+  'ENV_LIGHTING',
+  'LINE_DEPTH',
+  'MAPS',
+];
+const _constantNames = [
+  'ENV_KEY_LIGHT',
+  'NORMAL_MAP',
+  'SPECULAR_MAP',
+  'EMISSIVE_MAP',
+  'ENVIRONMENT',
+];
 
 final _made = <int, DepthEffect>{};
 
 // alloc-cold: once per form.
-DepthEffect _make(Map<String, int> statics, Map<String, int> constants) => (
+DepthEffect _make(int form) {
+  final statics = {for (final (i, n) in _staticNames.indexed) n: form >> i & 1};
+  final constants = {
+    for (final (i, n) in _constantNames.indexed) n: form >> (10 + i) & 1,
+    'SHADING': form >> 15,
+  };
+  return _effect(statics, constants);
+}
+
+// alloc-cold: once per form.
+DepthEffect _effect(Map<String, int> statics, Map<String, int> constants) => (
   program: _forms.program(
     [for (final s in _info.statics) statics[s.name] ?? 0],
     [for (final c in _info.constants) constants[c.name] ?? 0],
