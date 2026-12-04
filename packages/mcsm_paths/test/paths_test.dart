@@ -130,6 +130,17 @@ void main() {
       '${mcsmData()}/converted/s2/slices/x',
     );
   });
+
+  test("a slice's season comes from its manifest's head", () {
+    final s = Directory('${repo.path}/slice')..createSync();
+    expect(sliceSeasonName(s.path), 's1');
+    File('${s.path}/manifest.json').writeAsStringSync(
+      '{\n "slice": "ep201",\n "season": "s2",\n "assets": []\n}',
+    );
+    expect(sliceSeasonName(s.path), 's2');
+    File('${s.path}/manifest.json').writeAsStringSync('{"slice": "ep101"}');
+    expect(sliceSeasonName(s.path), 's1');
+  });
 }
 
 /// [p] with forward slashes on Windows, the form of mcsm's own paths.

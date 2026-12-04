@@ -293,7 +293,7 @@ MenuSeasonData _read(
 ) {
   final g = _session(slice, store);
   final slots = store == null ? const <String>[] : storeSlots(store);
-  final menu = g.slice.season == 's1' ? 'Menu.lua' : 'MenuUtils.lua';
+  final menu = g.season.menuTextScript;
   final texts = <String, String>{};
   // One line a value, with tab-separated fields and newlines escaped.
   final r = g.lua.sm.doString('''

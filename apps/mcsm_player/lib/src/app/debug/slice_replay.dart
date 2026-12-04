@@ -2,10 +2,9 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show sliceSeasonName;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_render/prismarine_render.dart';
-
-import '../launch/season_store.dart' show sliceSeasonName;
 
 /// `--plan-replay=<dir> --slice=<slice>`: runs a frame plan (either
 /// builder's, from mcsm_game's `route_plan`) in

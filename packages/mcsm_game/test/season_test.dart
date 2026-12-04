@@ -11,6 +11,13 @@ void main() {
     expect(() => GameSeason.byName('s9'), throwsArgumentError);
   });
 
+  test("each season's menu texts and store", () {
+    expect(GameSeason.s1.menuTextScript, 'Menu.lua');
+    expect(GameSeason.s2.menuTextScript, 'MenuUtils.lua');
+    expect(GameSeason.s1.sharedStore, isTrue);
+    expect(GameSeason.s2.sharedStore, isFalse);
+  });
+
   test('S2 has its Lua profile and new game, and refuses what is not traced '
       'yet', () {
     final s2 = GameSeason.byName('s2');

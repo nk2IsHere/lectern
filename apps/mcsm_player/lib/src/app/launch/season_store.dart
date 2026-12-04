@@ -8,20 +8,19 @@
 // save slot names. A --saves directory is used as given.
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 
-import 'package:mcsm_game/mcsm_game.dart' show hex64, symbolOfLua;
+import 'package:mcsm_game/mcsm_game.dart' show GameSeason, hex64, symbolOfLua;
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// The store [slice]'s game reads and writes, for the player's [saves]
-/// (null: none). The default store of a season other than S1 is its own
-/// directory beside it, first made from the default store when that one
+/// (null: none). The default store of a season without the shared store
+/// ([GameSeason.sharedStore]) is its own directory beside it, first made from the default store when that one
 /// holds the season's save slots ([seedSeasonStore]).
 String? seasonStore(String? saves, String slice) {
   final shared = mcsmPath('saves/default');
   if (saves == null || saves != shared) return saves;
   final season = sliceSeasonName(slice);
-  if (season == 's1') return saves;
+  if (GameSeason.byName(season).sharedStore) return saves;
   final own = mcsmPath('saves/$season');
   seedSeasonStore(
     own,
@@ -29,19 +28,6 @@ String? seasonStore(String? saves, String slice) {
     episodeSetPrefix: 'Minecraft${season[1]}0',
   );
   return own;
-}
-
-/// The slice manifest's `season` (`s1` when it names none), read from the
-/// manifest's head (it is first among the manifest's keys after the name;
-/// the whole file is megabytes).
-String sliceSeasonName(String slice) {
-  final f = overlayGameFile(slice, 'manifest.json');
-  if (f == null) return 's1';
-  final head = utf8.decode(
-    f.range(0, math.min(4096, f.length)),
-    allowMalformed: true,
-  );
-  return RegExp(r'"season"\s*:\s*"([a-z0-9]+)"').firstMatch(head)?[1] ?? 's1';
 }
 
 /// Makes the season's store [dir] from the shared store [from] once, when

@@ -10,16 +10,6 @@ void main() {
   setUp(() => tmp = Directory.systemTemp.createTempSync('season_store'));
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  test("a slice's season comes from its manifest's head", () {
-    final s = Directory('${tmp.path}/slice')..createSync();
-    File('${s.path}/manifest.json').writeAsStringSync(
-      '{\n "slice": "ep201",\n "season": "s2",\n "assets": []\n}',
-    );
-    expect(sliceSeasonName(s.path), 's2');
-    File('${s.path}/manifest.json').writeAsStringSync('{"slice": "ep101"}');
-    expect(sliceSeasonName(s.path), 's1');
-  });
-
   test("the season's store is made once from the shared one when that "
       "holds the season's slots, its prefs without the DLC map", () {
     final from = '${tmp.path}/default', to = '${tmp.path}/s2';

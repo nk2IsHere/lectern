@@ -245,6 +245,21 @@ String? _fromDotEnv(File f) {
 String sliceReportPath(String slice) =>
     mcsmPath('reports/slices/${baseNameOf(slice)}.json');
 
+// alloc-cold: once per slice open.
+/// Returns the season of [slice] from its manifest (`s1`, `s2`), `s1` when
+/// the manifest holds none. Only the manifest's head is read. The slicer puts
+/// `season` first after the slice's name.
+String sliceSeasonName(String slice) {
+  final f = overlayGameFile(slice, 'manifest.json');
+  if (f == null) return defaultSeason;
+  final head = utf8.decode(
+    f.range(0, f.length < 4096 ? f.length : 4096),
+    allowMalformed: true,
+  );
+  return RegExp(r'"season"\s*:\s*"([a-z0-9]+)"').firstMatch(head)?[1] ??
+      defaultSeason;
+}
+
 // alloc-cold: a tool's read, once.
 /// The record [key] of [slice]: its cooked one (`cooked/<key>.json`, the
 /// symbols' names and the scene agents), its manifest's, or the record file a slice made before

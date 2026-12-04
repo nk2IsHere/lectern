@@ -1,8 +1,7 @@
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_paths/mcsm_paths.dart' show sliceSeasonName;
 import 'package:prismarine_frame/prismarine_frame.dart';
-
-import '../launch/season_store.dart' show sliceSeasonName;
 
 import 'frame_plan_maker.dart';
 import 'look_plan_maker.dart';

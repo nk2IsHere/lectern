@@ -122,7 +122,7 @@ class CookCommand extends Command<int> {
         (into == 'archive' || (into == null && PackedLayer.packedAt(slice)));
     // S1's programs are translated with impellerc's own includes.
     if (argResults!['programs'] == true &&
-        _season(slice) == 's1' &&
+        sliceSeasonName(slice) == 's1' &&
         mcsmImpellerc() == null) {
       out.writeln(
         'cook: impellerc not found; set PRISMARINE_IMPELLERC or run '
@@ -184,7 +184,7 @@ class CookCommand extends Command<int> {
         if (e.file != null && e.rel.endsWith('.fscene'))
           e.rel.substring(e.rel.lastIndexOf('/') + 1),
     ]..sort();
-    final s1 = _season(slice) == 's1';
+    final s1 = sliceSeasonName(slice) == 's1';
     // Both seasons' layout: the plain programs in the episode's `shaders/`,
     // the pulled programs in `<dest>/shaders` and each scene's pools and
     // arrays in `<dest>/<scene>`.
@@ -346,14 +346,6 @@ class CookCommand extends Command<int> {
       '(no editable form), ${t.elapsedMilliseconds} ms',
     );
   }
-}
-
-/// The slice's season (`s1`, `s2`) from its manifest.
-String? _season(String slice) {
-  final m = RegExp(
-    r'"season"\s*:\s*"(\w+)"',
-  ).firstMatch(overlayGameFile(slice, 'manifest.json')!.readAsString());
-  return m?[1];
 }
 
 /// The folder with `packages/mcsm_look_scene`'s shader sources: the release

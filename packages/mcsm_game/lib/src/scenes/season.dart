@@ -23,6 +23,8 @@ class GameSeason {
     this.sliceSeedScript,
     this.markupFonts = false,
     this.linearUiBlend = false,
+    required this.menuTextScript,
+    this.sharedStore = false,
   });
 
   /// `s1`, `s2`: the manifest's and the install folder's name.
@@ -78,6 +80,15 @@ class GameSeason {
   /// (formats/s2/frame.md). S1's renderer blends display values.
   final bool linearUiBlend;
 
+  /// The menu script whose `Menu_Text` gives a menu node's text (S1's
+  /// Menu.lua, S2's MenuUtils.lua).
+  final String menuTextScript;
+
+  /// The game keeps the player's shared store (`saves/default`), which
+  /// predates the stores of each season. Another season keeps a store of its
+  /// own beside it, as each exe has a user folder of its own.
+  final bool sharedStore;
+
   static const s1 = GameSeason._(
     's1',
     exe: GameExe.gameApp,
@@ -88,6 +99,8 @@ class GameSeason {
     newGamePlayerChoice: 4,
     jesseLooks: 3,
     sliceSeedScript: 'ForestTreehouse.lua',
+    menuTextScript: 'Menu.lua',
+    sharedStore: true,
   );
   static const s2 = GameSeason._(
     's2',
@@ -100,6 +113,7 @@ class GameSeason {
     newGameSave: 39,
     markupFonts: true,
     linearUiBlend: true,
+    menuTextScript: 'MenuUtils.lua',
   );
   static const all = [s1, s2];
 
