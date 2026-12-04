@@ -48,6 +48,16 @@ A texture is a glTF texture of the document, with its image at `../textures/<ste
 texture's sampler state: bits 0–3 and 4–7 the wrap of U and V, 0 and 2 clamping, bit 8 linear filtering with mip
 maps. glTF has no border mode, and a border clamps.
 
+## Draw switches
+
+Every material, standard, custom or translated, carries the switches of its draw as the renderer reads them from its
+property chain. `doubleSided` is `Material - Double Sided`. `rimLight` is `true` where `Material - Light Rim Enable`
+is, which allows the rim light's feature in its program. `visible` is `false` where `Material - Visible` is and such a
+batch does not draw. `shadowCast` is `false` where `Material - Shadow Cast Enable` is and such a material does not put
+its agent among the key light's casters. `glow` is present exactly where the compiled material may write the glow
+target (channel bit 9 or a glow intensity parameter, [shaders](../s2/shaders.md)), which picks the program with that
+target. Its members are the standard surface's glow and are empty for any other surface. [LOCAL material_gltf.dart]
+
 ## Texture swizzles
 
 A texture info may carry `extensions.MCSM_material.swizzle`, the channels that the field reads in place of red, green
@@ -67,17 +77,22 @@ Based Shading, Hair, Cloth, Skin and Hybrid Cloth after Toon, and its table of e
 ## Blend modes
 
 `blend` names a blend mode that `alphaMode` does not express, from the exe's table
-([materials](../telltale/visual/materials.md) "Blend states"): `alphaAlphaTest` (2), `inverseAlphaTest` (4), `add`
+([materials](../telltale/visual/materials.md) "Blend states"): `default` (−1), `alphaAlphaTest` (2), `inverseAlphaTest` (4), `add`
 (5), `multiply` (6), `inverseMultiply` (7), `alphaAdd` (8), `alphaSubtract` (9), `alphaInverseAlphaTest` (10),
-`addAlphaTest` (11), `addInverseAlphaTest` (12), `multiplyAlphaTest` (13) and `multiplyInverseAlphaTest` (14). Normal
-and default are opaque, alpha is `BLEND` and alpha test is `MASK`. The mode is the material's `Material - Blend Mode`;
-an instance's own blend mode and a legacy material's agent key override it at run time.
+`addAlphaTest` (11), `addInverseAlphaTest` (12), `multiplyAlphaTest` (13) and `multiplyInverseAlphaTest` (14). Normal is
+opaque, alpha is `BLEND` and alpha test is `MASK`. The mode is the material's `Material - Blend Mode`; an instance's
+own blend mode and a legacy material's agent key override it at run time. The legacy key is `runtime.blend`.
 
 ## Runtime overrides
 
 `runtime` gives, for each field, block member or texture role that a parameter or texture with a runtime name feeds,
 the agent property that overrides it ([materials](../s2/materials.md) "Runtime properties"). A field that several
-such parameters feed lists them. A name is the key's name where the slice knows it, else its 16 hex digits.
+such parameters feed lists them. `visible` and `shadowCast` give the agent properties of the two switches and `blend`
+the legacy blend key. A name is the key's name where the slice knows it, else its 16 hex digits.
+
+A field holds the value of the material's own keys after its pre-shaders. Where a field is the result of a pre-shader
+of several parameters, such as an emissive colour that is a colour times an intensity, an agent's value for one of
+them changes the field through that pre-shader. The field alone cannot give the new value.
 
 ## Schema
 
@@ -125,13 +140,16 @@ The schema of `MCSM_material` on a glTF material, as JSON Schema 2020-12:
     },
     "shading": {"enum": ["unlit", "diffuse", "specular", "cloth", "water"]},
     "blend": {
-      "enum": ["alphaAlphaTest", "inverseAlphaTest", "add", "multiply", "inverseMultiply", "alphaAdd",
+      "enum": ["default", "alphaAlphaTest", "inverseAlphaTest", "add", "multiply", "inverseMultiply", "alphaAdd",
         "alphaSubtract", "alphaInverseAlphaTest", "addAlphaTest", "addInverseAlphaTest", "multiplyAlphaTest",
         "multiplyInverseAlphaTest"]
     },
     "lightGroup": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
     "alphaCutoff": {"type": "number"},
     "alphaFromBase": {"const": false},
+    "rimLight": {"const": true},
+    "visible": {"const": false},
+    "shadowCast": {"const": false},
     "gloss": {"oneOf": [{"type": "number"}, {"const": "specularRed"}]},
     "untinted": {"const": true},
     "normalized": {"const": true},
