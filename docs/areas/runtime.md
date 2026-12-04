@@ -421,7 +421,11 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   B, S2's skin, hair and clothes A to F). Without `jesse` the slot keeps its own: a new slot gets the season's default
   and S2's creator sets the slot's current choice again. `jesse_choice_data_test.dart` checks both seasons on the live
   episodes.
-- S2 sessions bind S2's own engine functions on top of S1's (`api/season2*.dart`) and set `ChoreEngine.minecraft2`:
+- A session binds the names of its exe's list (the manifest's `engineApi`); a binding traced in Minecraft2.exe only
+  carries `tracedIn: GameExe.minecraft2` and an S1 session keeps the stub. Names both exes answer alike bind for both,
+  `FileExists`, `GameMode` and six more among them ([frame](../formats/telltale/engine-api/frame.md) "PC retail
+  answers").
+- The session sets the chore engine's `EngineRules` from its season's preset: S2's are
   - controller time in float and a controller pass that reaches chores played during it;
   - a mirrored resource's absolute mover mirrored after its targeted blocking;
   - the audio bridge's start rules (a line with its resource's contribution and a millisecond into its block, a sound
@@ -432,6 +436,8 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   - a Location Info that finds its parent in its own scene first (`EngineRules.attachesInOwnScene`): a scene added
     beside another with agents of the same names hangs its props on its own agents ([s2/bindings](../formats/s2/bindings.md)
     "Scene swaps").
+- In both seasons the key callbacks Lua put on an agent's props go when the agent goes, as both exes drop them
+  ([s2/bindings](../formats/s2/bindings.md) "Scene swaps").
 - Everything else is S1's exe trace, checked against S2's on the treasure room's path ([s2](s2.md) "Playback").
 
 ## How to check it
