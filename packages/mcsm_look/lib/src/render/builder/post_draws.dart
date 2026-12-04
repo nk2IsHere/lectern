@@ -171,6 +171,11 @@ class PostDraws {
   SamplerState samplerFor(Program prog, String name, TextureRef t) =>
       _stateFor(t, prog, _parameterOf(prog.passes[0].pixel!, name));
 
+  /// Returns the sampler that a program of our own takes for [t], by the
+  /// target's format or the slice texture's sampler state, as [draw] picks
+  /// it for a program without sampler records.
+  SamplerState samplerOf(TextureRef t) => _stateFor(t, null, null);
+
   int? _parameterOf(String id, String texture) {
     for (final t in index.shaders[id]!.textures) {
       if (t.name == texture) return t.parameter;
@@ -178,7 +183,7 @@ class PostDraws {
     return null;
   }
 
-  SamplerState _stateFor(TextureRef t, Program prog, int? parameter) {
+  SamplerState _stateFor(TextureRef t, Program? prog, int? parameter) {
     var linear = true;
     List<String>? address;
     switch (t) {
@@ -198,10 +203,12 @@ class PostDraws {
         address = const ['wrap', 'wrap', 'clamp'];
       default:
     }
-    for (final r in prog.samplers) {
-      if (parameter == null || r.length < 3) continue;
-      if (r[0] + _firstTextureParameter != parameter) continue;
-      if (r[2] & _filtered != 0) linear = r[1] & _filtered != 0;
+    if (prog != null && parameter != null) {
+      for (final r in prog.samplers) {
+        if (r.length < 3) continue;
+        if (r[0] + _firstTextureParameter != parameter) continue;
+        if (r[2] & _filtered != 0) linear = r[1] & _filtered != 0;
+      }
     }
     return _sampler(linear, address: address);
   }

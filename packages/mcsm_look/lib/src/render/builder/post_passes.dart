@@ -6,8 +6,9 @@ import '../../post/extended_range.dart' show extendedFramePost;
 import '../buffers/post_buffers.dart';
 import '../constant_block.dart';
 import '../shader_index.dart';
+import '../tables/effect_table.g.dart';
 import 'effect_passes.dart';
-import 'extended_resolve.dart';
+import 'effect_programs.dart';
 import 'frame_targets.dart';
 import 'mesh_passes.dart' show alphaMeshDepth;
 import 'post_color_draws.dart';
@@ -34,7 +35,7 @@ final _radialColors = [PostDraws.cleared(radialTarget)];
 // alloc: once
 final _finalColors = [PostDraws.cleared(TargetNames.backbuffer, srgb: true)];
 
-/// The extended final resolve's depth, kept while its target is the same.
+/// The final resolve's depth, kept while its target is the same.
 Attachment? _finalDepth;
 // alloc: once
 final _radialBlocks = <String, Uint8List>{};
@@ -564,10 +565,11 @@ String _smaa(
   return out;
 }
 
-/// FX_FinalResolve letterboxes the frame into the back buffer: offset by
+/// FinalResolve letterboxes the frame into the back buffer: offset by
 /// half the spare size less one texel, rounded toward zero [ORACLE2 A2
 /// capture: 1280 × 720 in 1280 × 800 at y = 39; INF the rule from that one
-/// frame].
+/// frame]. It draws with the effect `final_resolve` of the app, its
+/// EXTENDED_RANGE on in the extended range.
 void _finalResolve(BuildFrame f, PostDraws d, String resolved) {
   final c = f.context;
   final bw = f.builder.backWidth, bh = f.builder.backHeight;
@@ -576,41 +578,46 @@ void _finalResolve(BuildFrame f, PostDraws d, String resolved) {
   final vw = f.builder.width, vh = f.builder.height;
   final x = (bw - vw - 1) ~/ 2, y = (bh - vh - 1) ~/ 2;
   final depth = c.target('backbufferDepth', TargetSpec(bw, bh, 'D24S8'));
-  if (f.prefs.extendedRange) {
-    final exe = d.program('FX_FinalResolve');
-    final source = PostDraws.tex(resolved, srgb: true);
-    if (_finalDepth?.target != depth) {
-      // alloc: once per depth target
-      _finalDepth = Attachment(depth, clearDepth: 1, clearStencil: 0);
-    }
-    c
-        .renderPass('finalResolve', _finalColors, depth: _finalDepth)
-        .draws
-        .add(
-          extendedResolveDraw(
-            source: source,
-            sampler: exe == null
-                ? const SamplerState()
-                : d.samplerFor(exe, 'Sampler_sPostInput0', source),
-            scene: f.scene,
-            x: x,
-            y: y,
-            width: vw,
-            height: vh,
-          ),
-        );
-    return;
+  if (_finalDepth?.target != depth) {
+    // alloc: once per depth target
+    _finalDepth = Attachment(depth, clearDepth: 1, clearStencil: 0);
   }
-  d.draw(
+  final program = _resolveForms.program(
+    const [],
+    f.prefs.extendedRange ? const [1] : const [],
+  );
+  final source = PostDraws.tex(resolved, srgb: true);
+  _resolveBlocks['BufferScene'] = f.scene;
+  _resolveTextures['source'] = source;
+  _resolveSamplers[0] = d.samplerOf(source);
+  _resolveViewport
+    ..[0] = x.toDouble()
+    ..[1] = y.toDouble()
+    ..[2] = vw.toDouble()
+    ..[3] = vh.toDouble();
+  c.screenOf(
     'finalResolve',
-    d.program('FX_FinalResolve'),
-    colors: [PostDraws.cleared(TargetNames.backbuffer, srgb: true)],
-    depth: Attachment(depth, clearDepth: 1, clearStencil: 0),
-    blocks: {'BufferScene': f.scene},
-    textures: {'Sampler_sPostInput0': PostDraws.tex(resolved, srgb: true)},
-    viewport: [x.toDouble(), y.toDouble(), vw.toDouble(), vh.toDouble(), 0, 1],
+    program.vertex,
+    program.pixel,
+    constants: program.constants,
+    colors: _finalColors,
+    depth: _finalDepth,
+    blocks: _resolveBlocks,
+    textures: _resolveTextures,
+    samplers: _resolveSamplers,
+    viewport: _resolveViewport,
   );
 }
+
+final _resolveForms = EffectForms(effectTable['final_resolve']!);
+// alloc: once
+final _resolveBlocks = <String, Uint8List>{};
+// alloc: once
+final _resolveTextures = <String, TextureRef>{};
+// alloc: once
+final _resolveSamplers = <int, SamplerState>{};
+// alloc: once
+final _resolveViewport = Float64List(6)..[5] = 1;
 
 /// FX_PostColor's grading through our program over [colour]: last frame's
 /// draw while its block's bytes (the same object while they hold), the

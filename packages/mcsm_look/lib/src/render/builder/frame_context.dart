@@ -206,6 +206,42 @@ class FrameContext {
     int pass = 0,
   }) {
     final shaders = program.passes[pass];
+    return screenOf(
+      name,
+      shaders.vertex!,
+      shaders.pixel,
+      colors: colors,
+      depth: depth,
+      into: into,
+      vsBlocks: vsBlocks,
+      blocks: blocks,
+      textures: textures,
+      samplers: samplers,
+      viewport: viewport,
+      state: state,
+      stencilRef: stencilRef,
+    );
+  }
+
+  /// A full-screen draw of the [vertex] and [pixel] stages with the
+  /// specialization [constants] of their pipeline, as [screen] makes it. A
+  /// kept draw is taken only with the same [constants] object.
+  DrawPlan screenOf(
+    String name,
+    String vertex,
+    String? pixel, {
+    Float32List? constants,
+    List<Attachment> colors = const [],
+    Attachment? depth,
+    RenderPassPlan? into,
+    Map<String, Uint8List> vsBlocks = const {},
+    Map<String, Uint8List> blocks = const {},
+    Map<String, TextureRef> textures = const {},
+    Map<int, SamplerState> samplers = const {},
+    List<double>? viewport,
+    DrawState state = screenState,
+    int stencilRef = 0,
+  }) {
     final target = into ?? renderPass(name, colors, depth: depth);
     final first = target.colors.isEmpty
         ? null
@@ -234,8 +270,8 @@ class FrameContext {
           target.name,
           at,
           name,
-          shaders.vertex!,
-          shaders.pixel,
+          vertex,
+          pixel,
           state,
           _viewport
             ..[0] = x
@@ -251,14 +287,15 @@ class FrameContext {
           stencilRef,
           frameBlocks,
         )
-        case final had?) {
+        case final had? when identical(had.constants, constants)) {
       target.draws.add(had);
       return had;
     }
     final draw = DrawPlan(
       label: name,
-      vertex: shaders.vertex!,
-      pixel: shaders.pixel,
+      vertex: vertex,
+      pixel: pixel,
+      constants: constants,
       geometry: InlineGeometry(screenQuad, 24, const {
         0: ('R32G32B32_FLOAT', 0),
         1: ('R32G32B32_FLOAT', 12),
