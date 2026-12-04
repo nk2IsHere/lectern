@@ -103,8 +103,8 @@ first steps moved into the folder as they were. 130 of 131 shaders pass; SMAA's 
 replays at the five moments then match the slice's programs byte for byte in every target (509). The plans come
 from this tree's builder and replay in C2's player with this tree's effects: a player of this tree did not build, its
 `cmake` and `dsymutil` waiting on a macOS prompt under `~/Desktop`. Not checked: D1, the extended range, Vulkan, the
-replay bench (BENCH) and the weak inputs of the light clustering, depth parameters and cull kernels, which random
-buffers leave mostly unwritten.
+replay bench (its measure lock waited behind a land gate held by the same prompt) and the weak inputs of the light
+clustering, depth parameters and cull kernels, which random buffers leave mostly unwritten.
 Left: the EVSM moment blurs (`CS_EnvLightMakeEVSM_Blur*`, 16 forms each), the Enlighten dusters, the skinning kernels
 (`CS_ApplySkinning` and the slice's `mcsm/skin_batch.comp`), Particle and ParticleForceLinearDepth. For step E1, the
 slice's programs that no draw takes any more: FX_PostColor, FX_NewDepthOfFieldPrepareAndMerge, FX_SMAA_EdgeDetect and
