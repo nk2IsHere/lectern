@@ -45,6 +45,7 @@ The fields are the standard surface's values, with their glTF fields:
 | `emissiveFactor` | `emissiveFactor` with `KHR_materials_emissive_strength` |
 | `environmentFactor` | `environment.intensity` |
 | `glow` | `glow.factor` |
+| `lobePower` | `lobePower` |
 
 | Standard field | glTF |
 |---|---|
@@ -56,7 +57,7 @@ The fields are the standard surface's values, with their glTF fields:
 | Gloss | `roughnessFactor` as 1 − gloss, at least 0.02, for a viewer; the exact gloss in `gloss` |
 | Emissive texture and colour | `emissiveTexture`, `emissiveFactor` and `KHR_materials_emissive_strength` above 1 |
 | Unlit | `KHR_materials_unlit`; the colour is the base colour |
-| Cloth | `KHR_materials_sheen` from the specular colour and roughness, for a viewer |
+| Cloth | `KHR_materials_sheen` from the specular colour and roughness, for a viewer; the sheen's lobe power that the main pass's programs read as `lobePower` |
 | Sphere map, its intensity and mask | `environment` |
 | Glow | `glow` |
 | No tint by the object's colour, a normalised normal | `untinted`, `normalized` |
@@ -69,6 +70,35 @@ back in float32, has its glTF field clamped and the exact value under `exact` by
 A texture is a glTF texture of the document, with its image at `../textures/<stem>.png` and a sampler from the
 texture's sampler state: bits 0–3 and 4–7 the wrap of U and V, 0 and 2 clamping, bit 8 linear filtering with mip
 maps. glTF has no border mode, and a border clamps.
+
+## Agents' values
+
+`conversions` gives, for each member that an agent's value overrides, the conversion that the renderer gives that
+value on its way to the material's buffers, as it gives the material's own value in `parameters`: `gamma` raises
+the first three scalars of a colour stored in gamma space to 2.2 (the parameter's flag bit 0) and `power` scales a
+specular power by log2 10 (property type 2) ([materials](../s2/materials.md) "Parameter values"). A member without an
+entry takes the agent's value as it is. [LOCAL material_gltf.dart]
+
+## Vertex functions
+
+A material whose depth programs move its vertices, by an offset of its own added to the world position or by a wave,
+has a vertex function, given by `vertex` as `surfaces/<hash>.glsl#vertex_<hash>`. The depth passes pre-Z, G-buffer
+and shadow share the CRC of these programs ([shaders](../s2/shaders.md)). The writer takes the vertex stage of the
+first of them that the slice has at the plain key. The file declares the parameter block `Material_<hash>` with the
+members that the position reads by the parameters' names and `vec3 vertex_<hash>(vec4 inPosition, vec3 inNormal,
+vec4 inColor)`. It returns the world position from the vertex's position, normal and colour in the steps of the
+translated stage, with the blocks `Instance`, `Object`, `Camera` and `Scene` under the exe's names and the
+pre-shaders that the position reads as local values. `parameters` holds the members' values, `runtime` their agent
+properties and `conversions` their conversions, as for a values function. Ep201's moving materials add a world offset of
+the material's or sway the vertex by the material's wave with the scene's material time, the normal and the vertex
+colour. A material whose world position
+reads none of its values and no time has no vertex function. A block read of its depth programs' vertex stage is
+then the base texture's transform. [LOCAL material_vertex.dart]
+
+`alphaFromVertexColor` is `true` where the alpha test of the depth programs multiplies the base alpha by the vertex
+colour's alpha: the pixel stage tests the alpha of a varying that the vertex stage fills from the vertex colour.
+In Ep201 only the custom surfaces of SceneGBuffer CRC `9f6fcda45d7dab5c` have it; the main pass adds the vertex colour
+as light and does not read its alpha. [LOCAL material_vertex.dart]
 
 ## Draw switches
 
@@ -194,6 +224,9 @@ The schema of `MCSM_material` on a glTF material, as JSON Schema 2020-12:
     "shadowCast": {"const": false},
     "gloss": {"oneOf": [{"type": "number"}, {"const": "specularRed"}]},
     "lobePower": {"type": "number"},
+    "alphaFromVertexColor": {"const": true},
+    "vertex": {"type": "string", "pattern": "^surfaces/[0-9a-f]{16}\\.glsl#vertex_[0-9a-f]{16}$"},
+    "conversions": {"type": "object", "additionalProperties": {"enum": ["gamma", "power"]}},
     "untinted": {"const": true},
     "normalized": {"const": true},
     "environment": {
@@ -247,7 +280,7 @@ The schema of `MCSM_material` on a glTF material, as JSON Schema 2020-12:
           "uniqueItems": true,
           "items": {
             "enum": ["baseColorFactor", "opacity", "alphaCutoff", "normalScale", "specularFactor", "gloss",
-              "emissiveFactor", "environmentFactor", "glow"]
+              "emissiveFactor", "environmentFactor", "glow", "lobePower"]
           }
         }
       }

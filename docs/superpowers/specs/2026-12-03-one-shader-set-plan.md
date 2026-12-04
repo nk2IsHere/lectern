@@ -251,7 +251,7 @@ model; plan replays within the D1 standard; A1 frames against the exe as good as
 and the RTX (GPU p50 within 0.1 ms of `main` at Ep201 300 s and 381 s and the treasure room at 30 s); the switch
 holds of perf.md's Ep205 route no longer than on `main`.
 Done in part: the pulled forms of the app's effects and the depth passes that read no value of the material (C4's
-text above), the standard block and the G-buffer's alpha form.
+text above), the standard block, the G-buffer's alpha form and the depth programs' data in format 2.
 - The standard block. `bodies/standard_block.glsl` lays out the values that the standard surface and the depth
   passes' alpha read: the base colour with the opacity, the specular colour with the gloss, the emissive colour with
   the environment's intensity, the cutoff, normal scale and glow, the field bits and UV sets, and an affine transform
@@ -281,22 +281,46 @@ text above), the standard block and the G-buffer's alpha form.
   the vertex colour's alpha: the classifier makes a surface with vertex colours custom. Every standard material of the
   two overlays draws its base from UV set 0 without a rotation.
 
+- The depth programs' data in format 2. The fields that the depth passes' fold reads go into the same refresh of
+  the materials as B4's (decision of this step: the branch lands once and the owner's game folder, still at format 1,
+  is migrated once). The writer takes them from the material's depth CRC of its blend class, the CRC that pre-Z, the
+  G-buffer and the shadow share, at the plain key (`material_vertex.dart`). A material whose world position there reads
+  a value of the material or a time has the vertex function `surfaces/<hash>.glsl#vertex_<hash>`: the steps of the
+  translated stage that the position reads, with the material's scalars as the members of its block and the
+  pre-shaders as local values. A material without one reads its block in a depth vertex stage only for the base
+  texture's transform, which tells the two reads apart. `alphaFromVertexColor` marks a depth test that reads a varying
+  filled from the vertex colour's alpha. The cloth's `lobePower` is the scalar that the main pass's programs read as
+  `LOBE_POWER`. `conversions` gives each overridden member's conversion of an agent's value, `gamma` or `power`,
+  which `standardValues` applies (`convertedParameter`). The schema doc and the design have the fields. The checks ran
+  on APFS clones of the treehouse, the treasure room, Ep201 and the seasons (`$MCSM_DATA/evidence/shaders/c5c/`):
+  `mcsm game update --migrations-only` migrated the three episodes (`game_update.log`), `game check --files` read
+  every file whole (`game_check.log`), every `MCSM_material` passes the schema (`schema.log`), the values functions
+  give their glTF fields bit for bit as before (`check_values.log`) and the plans of the five acceptance moments are
+  byte for byte the base plans (`plans_format.log`). Every material of the 8 moving depth CRCs has a vertex function,
+  261 in the treasure room and 860 in Ep201, in 3 files that compile with the effects' blocks (`compile_vertex.log`,
+  `depth_census.log`). 7 of Ep201's 7 cloth materials have a lobe power. 1,313 and 14,400 materials have
+  conversions, all `gamma`. No material of the two overlays has `alphaFromVertexColor`: CRC `9f6fcda45d7dab5c`, whose
+  test reads the vertex colour's alpha and which the detection finds, is the alpha-test class of two QTE meshes whose
+  own class is the blended one. Not checked: D1 (no S1 writer changed), Ep202 to Ep205, the female overlays, a
+  vertex function against the shipped stages (its sweep comes with the custom vertex form), a skinned key's vertex
+  stage (the function reads the bind pose's position) and a blend class that an instance's blend mode takes at run
+  time, whose depth CRC can differ from the material's own class's.
+
 Left, in this order:
-- The one format step for the data that the fold reads, with its migration. The owner's game folder is then migrated
-  once (decision of step C5): the vertex function `surfaces/<hash>.glsl#vertex_<hash>` of a material that moves its
-  vertices (8 of SceneShadowMap's 20 CRCs, the G-buffer's and pre-Z's programs that add an offset), whether the
-  material's alpha takes the vertex colour's alpha (custom surfaces), the cloth's lobe power (the design's
-  `lobePower`), each parameter member's conversion of an agent's value (a gamma colour raised to 2.2, a power scaled
-  by log2 10), which the description lacks and the record holds, and any field that the sweep of `mesh_clustered`
-  against the shipped Mesh keys finds unread from the description. The G-buffer's alpha form waits for the first: a
-  G-buffer vertex stage reads the material's block for the base transform as well as for an offset, and nothing in the
-  description or the program's interface tells the two apart.
 - The G-buffer's alpha drawn: `gBufferEffect` takes ALPHA for a standard material of the census's forms that does not
   move its vertices, with the standard block under BufferMaterialBase and the base texture under
   Sampler_sMaterialInput0 (its file from the description, its sampler and an agent's swap as the record's input of the
-  same file gives them until E1). Its checks: a sweep of the alpha form against each discarding shipped stage with the
-  block's opacity, cutoff and transform at the words that the stage reads, its mutations, the plans and their replays
-  against `plans/base`, the treasure room's route.
+  same file gives them until E1). A material whose values an agent animates binds its block by role, as the
+  record's buffers do. The pulled G-buffer packs the standard block into its material rows and the base texture into
+  its array. Its checks: a sweep of the alpha form against each discarding shipped stage with the block's opacity,
+  cutoff and transform at the words that the stage reads, which needs a harness form of the effect that fills the
+  standard block from the shipped block through the stage's own expressions (the sweep's random buffers bind the
+  shipped layout by name), its mutations, the plans and their replays against `plans/base` (all 509 targets), the
+  treasure room's route to 45 s without a warning. The census of Ep201 by depth CRC is in
+  `$MCSM_DATA/evidence/shaders/c5c/depth_census.log`, with a CRC counted in every blend class that a material
+  compiled. The standard materials without a vertex function that read their alpha there are those of
+  `85d7d400a83bacd6` (110) and `799a2182625f7eb2` (7), with the base alpha times the opacity less the cutoff. Those of
+  `dffd5260dc26ccc6` (19) test the base alpha less the cutoff.
 - Pre-Z and the linear depth with the standard block's alpha fields, as the G-buffer's.
 - `mesh_clustered` with the standard surface: the light model and the lighting model specialized, the surface flags as
   flags, its pulled form by PULLED, the builder's program choice from the description in place of the pass CRC.

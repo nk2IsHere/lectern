@@ -228,7 +228,9 @@ S2's look is in [s2](s2.md).
   pass CRCs from the compiled record and the chain, until the folded Mesh effect draws from the description (the one
   shader set design, "The reader"). The description's values functions, which carry the fields that agents override,
   run on the CPU into the standard block (`ValuesProgram` of `preshader.dart`, each GLSL step as the pre-shader
-  interpreter's step of the same form), which no draw binds yet. S1's GLBs carry `MCSM_material` from S1's material
+  interpreter's step of the same form), which no draw binds yet. An agent's value of a member goes through the
+  member's entry of `conversions` first (`convertedParameter`). The vertex functions of the materials that move their
+  vertices are in the description and no effect draws them yet. S1's GLBs carry `MCSM_material` from S1's material
   classification and S1 draws from `TtMaterial` until its effects move into the framework. Not checked: Ep202 to
   Ep205 and the female overlays after the materials migration.
 

@@ -243,15 +243,19 @@ programs are the only ones made at conversion (below).
 The depth passes' census of step C4 changes their row in two places. A shadow map holds depth only and no shipped
 SceneShadowMap pixel stage discards. The shadow effect therefore has no alpha form. It is two vertex forms, plain and
 skinned, with the cascade and the clip planes specialized, and its one pixel stage is the cascades' depth clamp. The
-material's values also reach the vertex stage of every depth pass. 8 of SceneShadowMap's 20 shipped CRCs add an
-offset of the material's to the world position or move it by a wave, and ScenePreZ and SceneGBuffer read the same
-offset. Such a material needs a vertex function of its own in the description, `surfaces/<hash>.glsl#vertex_<hash>`,
-as its surface has one. Its depth programs take the custom vertex form. The vertex function and the other fields
-that the folded Mesh effect and the depth passes' alpha read enter the description together, in one format step with
-its migration. A game folder is then migrated once for them. Until then such a material keeps the slice's
-programs. Pre-Z, the G-buffer and the linear depth test the material's alpha in their pixel stages and fold with the
-alpha fields of the standard block of the Mesh fold. Before that, the G-buffer of a material whose programs read none
-of its values is the effect `depth/gbuffer`, which has no alpha form.
+material's values also reach the vertex stage of every depth pass. 8 of SceneShadowMap's 20 shipped CRCs add an offset
+of the material's to the world position or move it by a wave, and ScenePreZ and SceneGBuffer read the same offset.
+Such a material has a vertex function of its own in the description, `surfaces/<hash>.glsl#vertex_<hash>`, as its
+surface has one. Its depth programs take the custom vertex form. The writer takes the function from the translated
+vertex stage of the material's depth CRC, the steps that the world position reads, with the material's scalars as the
+members of its block. A material without one reads its block in a depth vertex stage only for the base texture's
+transform, which the standard block holds. The vertex function and the other fields that the folded Mesh effect and
+the depth passes' alpha read, the vertex colour's alpha of the depth test, the cloth's lobe power and the members'
+conversions of an agent's value, enter the description in format 2's refresh of the materials, which B4 made and no
+game folder has taken yet. A game folder is migrated once for them. Until the effects draw the vertex function, such a
+material keeps the slice's programs. Pre-Z, the G-buffer and the linear depth test the material's alpha in their pixel
+stages and fold with the alpha fields of the standard block of the Mesh fold. Before that, the G-buffer of a material
+whose programs read none of its values is the effect `depth/gbuffer`, which has no alpha form.
 
 ## Materials in glTF
 
@@ -312,13 +316,16 @@ Our extension `MCSM_material` holds the rest, by name and never by the exe's key
 | `effect` | the effect file that draws the material in the main pass, `mesh_clustered` for S2 and `mesh_four_lights` for S1; the depth passes follow from it |
 | `surface` | `standard`, a custom surface as `<uri>#<function>`, such as `surfaces/9f5ea522a1b2c3d4.glsl#surface_9f5ea522a1b2c3d4`, or `translated` for a material with no generated surface |
 | `lightingModel` | `unlit`, `vertexLit`, `diffuse`, `phong`, `phongGloss`, `toon`, `pbs`, `pbs2`, `cloth`, `hair`, `skin`, `hybridCloth` (the 12 light models of the exe); a specialized feature. The standard surface's switch, water's dielectric included, is `shading` |
-| `lobePower` | the specular lobe's exponent over the cosine of the reflection's angle: S1's `mSpecularPower / 4`; the cloth's exact exponent of S2 is not written yet (step C5) |
+| `lobePower` | the specular lobe's exponent over the cosine of the reflection's angle: S1's `mSpecularPower / 4`, S2's cloth the material scalar that the main pass's programs read as the sheen's power |
 | `blend` | a blend mode that `alphaMode` lacks: `add`, `multiply`, `screen` and the rest of the exe's table; absent for opaque, mask and alpha |
 | `glow` | the glow target's factor and texture; its presence selects the program with the glow target |
 | `environment` | the environment map and its intensity (MESH_SPECULAR_ENVIRONMENT) |
 | `outline`, `lines` | the toon outline and the NPR line passes with their values; their presence turns those passes on |
 | `parameters` | the values a custom surface or a values function reads, by the member names of its GLSL parameter block |
 | `values` | the values function of a standard material and the fields it sets ("Fields that agents override") |
+| `vertex` | the vertex function of a material whose depth programs move its vertices ("Program counts") |
+| `alphaFromVertexColor` | the depth passes' alpha test multiplies the base alpha by the vertex colour's alpha |
+| `conversions` | per member that an agent overrides, the conversion of the agent's value: `gamma` or `power` |
 | `textures` | the textures a custom surface reads beyond the standard fields, by the names of its GLSL samplers |
 | `runtime` | per value, the agent property that overrides it at run time (today's `runtime`, with names where the symbol table knows them) |
 | `lightGroup` | the light group key the exe's light selection reads |
@@ -473,8 +480,9 @@ the exe's buffer layout. The CRC stays only for the tests, in the oracle slice m
   error and no warning in the part's 9,651 files, and every `MCSM_material` passes the schema
   (`research/2026-12-04/material_gltf/`). Three.js draws the materials with their base colour, alpha and the
   swizzled normal maps.
-- Not checked are the cloth's lobe power, which no field holds yet, the outline and line passes, the orientation of
-  the normal map's green against glTF's bitangent, and a material's values with an agent's runtime keys.
+- Not checked are the outline and line passes, the orientation of the normal map's green against glTF's bitangent
+  and a material's values with an agent's runtime keys. The cloth's lobe power is the scalar that the main pass's
+  programs read as `LOBE_POWER` (step C5).
 - The cook reads the glTF materials for the pulled material rows and compiles the episode's custom-surface programs.
 - The renderer of both seasons reads the glTF material through one reader. S1's material classification
   (`TtMaterial` of `mcsm_look/materials/`) gives the writer of a D3DMesh material its fields, in the meshes and the
@@ -541,10 +549,14 @@ void values_9a41c2d07be35f10() {
 ```
 
 `parameters` holds the members' values from the material's own keys and `runtime` gives each member its agent
-property, as for a custom surface. A computed field has no `runtime` entry of its own. Its glTF field keeps the result
+property, as for a custom surface. The renderer converts a parameter's value on its way to the buffers, a gamma
+colour raised to 2.2 and a specular power scaled by log2 10. `parameters` holds the converted values.
+`conversions` gives each overridden member's conversion. The builder converts an agent's value by it before the
+function runs. A computed field has no `runtime` entry of its own. Its glTF field keeps the result
 of the material's own values for a viewer. A field that no runtime parameter feeds is a plain value, the pre-shader's
 result included. The field names in `values.fields` are those of the standard surface's values: `baseColorFactor`,
-`opacity`, `alphaCutoff`, `normalScale`, `specularFactor`, `gloss`, `emissiveFactor`, `environmentFactor` and `glow`.
+`opacity`, `alphaCutoff`, `normalScale`, `specularFactor`, `gloss`, `emissiveFactor`, `environmentFactor`, `glow`
+and the cloth's `lobePower`.
 
 The file's name is the hash of its text, as for a custom surface, and the materials whose fields have the same
 expressions over parameters of the same names share it. The pre-shader code is the Mesh body's, as the custom surfaces

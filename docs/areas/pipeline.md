@@ -453,8 +453,10 @@ season's install of the same places without the options and without the checks.
   `shaders/`, the preload records or the materials part's `meshes/`, `rigs/`, `materials/` and `surfaces/`, then taken
   with `--only`) or a remake (sliced and cooked whole). The first step, 0 to 1, is a mark of the folders made before
   formats were recorded. The step 1 to 2 refreshes the `materials` part of both seasons and breaks the players of
-  format 1: the glTF materials with their values functions, S2's stored streams as `_STORED_<SEMANTIC>_<set>` and
-  S1's fields from its classification.
+  format 1: the glTF materials with their values functions, the vertex functions of the materials whose depth
+  programs move their vertices, the depth passes' vertex colour alpha, the cloth's lobe power and the members'
+  conversions of an agent's value, S2's stored streams as `_STORED_<SEMANTIC>_<set>` and S1's fields from its
+  classification.
 - An overlay's steps fold into one plan: a remake alone when any step remakes or the format is below `remakeBelow`,
   else the parts once and then the cook steps once in the cook's order. `mcsm game update` runs the plans before its
   remakes (`game_migrate.dart`, the work in `game_migrate_work.dart`). Each overlay gets `migrating: <format>` first,
