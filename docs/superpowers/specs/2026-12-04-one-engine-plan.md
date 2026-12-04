@@ -3,8 +3,10 @@
 The design is in [the one engine design](2026-12-04-one-engine-design.md); its inventory gives each row's number
 (P, R, U, PL, X). Each step below fits one agent's brief and ends with its check. The steps of a letter run in order.
 Letter A changes no behaviour and no data; B changes S1's behaviour only where a census or the oracle proves it; C
-changes S1's data with its migrations; E closes the effort. The owner's answers to the design's open decisions come
-before B2 (decision 2) and E2 (decisions 1 and 3). The shader set's steps run beside these: C1 and C2 touch the
+changes S1's data with its migrations; E closes the effort. The design's three open decisions are taken as working
+decisions with their recommendations, pending the owner's confirmation: S1's UI stays its own data drawn in S2's look
+(1), a rule that no S1 data reaches takes S2's path (2) and the season tables stay compiled Dart (3). B2 and E2 are
+undone or changed if the owner decides otherwise. The shader set's steps run beside these: C1 and C2 touch the
 texture readers and the slicer's S1 switches, not the materials, the programs or the pass sets.
 
 Every step that changes what S1 plays or draws ends with the D1 reference and the S1 dump routes' fingerprints

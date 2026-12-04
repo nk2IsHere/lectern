@@ -341,6 +341,8 @@ with the look.
 
 ## Open product decisions
 
+The plan works with the recommendations below, pending the owner's confirmation.
+
 1. **S1's UI is converted by the Flutter UI, not by its files.** S1's UI scenes stay S1's own data, which its Lua
    clones and hit-tests and the UI mod draws them in S2's look. Recommended: yes; the goal's "its UI included" is
    then met.
