@@ -1,0 +1,54 @@
+# The quick checks of the landing gate that need no private configuration and
+# no build, on every push to main and every pull request, docs included:
+# the pin, the generic privacy patterns, the links and indexes of the docs,
+# the code's shape, the per-frame allocations and the Dart analysis and
+# format. Their results do not depend on the OS. The tests are test.yml's.
+name: lints
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: lints-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lints:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      # The Flutter of apps/mcsm_player/prismarine.yaml. The format check
+      # depends on its Dart.
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.7"
+          channel: stable
+          cache: true
+      - run: flutter config --no-analytics --no-cli-animations
+      - run: dart pub get
+      - name: the pin is a commit of prismarine's main
+        run: dart tools/pin.dart check
+      - name: privacy, generic patterns
+        run: dart tools/lint/lint.dart privacy_check --generic-only --strict
+      - name: links
+        run: dart tools/lint/lint.dart check_links
+      - name: docs indexes
+        run: dart tools/lint/lint.dart docs_index --check
+      - name: code shape
+        run: dart tools/lint/lint.dart code_shape
+      - name: per-frame allocations
+        run: dart tools/lint/lint.dart alloc
+      # The mods' Flutter packages are in no workspace and resolve first.
+      - name: analysis and format
+        run: |
+          for p in mods/ui/packages/mcsm_ui_mod_screens mods/hdr/packages/mcsm_hdr_mod; do
+            (cd "$p" && flutter pub get >/dev/null)
+          done
+          dart tools/lint/lint.dart analyze --only=dart,format

@@ -1,0 +1,184 @@
+# The tests of mcsm without game data, on pushes to main and pull requests
+# that change code. The tests tagged gamedata, slicedata or oracle need the
+# installs or the exe and run in the landing gate only.
+#
+# The Dart and Flutter packages, the player and the analysis of the Flutter
+# code run once, on Linux x64: their results do not depend on the OS. The
+# native jobs run on x64 and arm64 of each OS, as the native code builds per
+# platform and every machine must compute the same bits of the portable
+# maths ("Portable float" in docs/memory/decisions.md). The player's bundles
+# are built by release.yml and the lints run in lints.yml.
+name: test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/test.yml
+      - tools/ci/**
+      - apps/**
+      - mods/**
+      - packages/**
+      - tools/mcsm/**
+      - pubspec.yaml
+      - pubspec.lock
+  pull_request:
+    paths:
+      - .github/workflows/test.yml
+      - tools/ci/**
+      - apps/**
+      - mods/**
+      - packages/**
+      - tools/mcsm/**
+      - pubspec.yaml
+      - pubspec.lock
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_VERSION: "1.88.0"
+  ENL: packages/mcsm_enlighten/native
+  # The synthetic session's render (native_parity.dart's checksum), the same
+  # on every OS and CPU. A deliberate change to the engine's maths or to the
+  # synthetic slice changes it: update it from the tool's output.
+  SYNTH_RENDER: 97075e65ddf1f5df
+
+jobs:
+  dart:
+    name: Dart packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libasound2-dev
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/mcsm_enlighten/native
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: "3.13.5"
+      - run: dart pub get
+      - name: tests
+        run: tools/ci/dart_tests.sh
+
+  flutter:
+    name: Flutter packages and the player
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends clang cmake ninja-build pkg-config \
+            libgtk-3-dev liblzma-dev libstdc++-12-dev libasound2-dev libudev-dev xvfb
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      # The player's programs cook with impellerc of the patched engine.
+      - name: Flutter, prismarine and the engine
+        run: tools/ci/prismarine.sh linux-x64
+      - name: resolve and cook
+        run: |
+          eval "$(prismarine env --app=apps/mcsm_player --shell=sh)"
+          dart pub get
+          for p in packages/mcsm_audio_out packages/mcsm_slice_scene packages/mcsm_look_scene packages/mcsm_ui \
+            apps/mcsm_player mods/ui/packages/mcsm_ui_mod_screens mods/hdr/packages/mcsm_hdr_mod; do
+            (cd "$p" && flutter pub get >/dev/null)
+          done
+          prismarine cook --app=apps/mcsm_player --shaders
+      - name: the player's lock is its resolve
+        run: git diff --exit-code -- apps/mcsm_player/pubspec.lock
+      - name: analysis of the Flutter code
+        run: |
+          eval "$(prismarine env --app=apps/mcsm_player --shell=sh)"
+          dart tools/lint/lint.dart analyze --only=flutter
+      - name: tests
+        run: |
+          eval "$(prismarine env --app=apps/mcsm_player --shell=sh)"
+          for p in packages/mcsm_audio_out packages/mcsm_look_scene packages/mcsm_ui \
+            mods/ui/packages/mcsm_ui_mod_screens mods/hdr/packages/mcsm_hdr_mod; do
+            echo "== $p"
+            (cd "$p" && flutter test --timeout=120s -x gamedata -x slicedata -x oracle)
+          done
+          echo "== apps/mcsm_player"
+          cd apps/mcsm_player
+          dart tool/build_shadow.dart --out=build/snapshot-shadow
+          xvfb-run -a flutter test --timeout=120s -x gamedata -x slicedata -x oracle
+
+  native:
+    name: native ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The Lua test corpora are byte-exact (sources, luac goldens, outputs).
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libasound2-dev
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/mcsm_enlighten/native
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: "3.13.5"
+      - name: Enlighten crate, its tests and clippy (every unsafe block has a SAFETY comment)
+        run: |
+          cargo build --all-targets --manifest-path "$ENL/Cargo.toml"
+          cargo test --release --manifest-path "$ENL/Cargo.toml"
+          cargo clippy --all-targets --manifest-path "$ENL/Cargo.toml" -- -D clippy::undocumented_unsafe_blocks
+      - run: dart pub get
+      - name: the exe's UCRT maths
+        working-directory: packages/mcsm_math
+        run: dart pub get && dart test
+      # Debug build: the render runs under assert_no_alloc, so an allocation
+      # or free inside it aborts the replay and fails the job.
+      - name: audio engine parity (synthetic slice, no allocation in the render, the same render everywhere)
+        run: |
+          dart run packages/mcsm_audio/tool/synthetic_slice.dart "$RUNNER_TEMP/synth"
+          dart run packages/mcsm_audio/tool/native_parity.dart "$RUNNER_TEMP/synth" "$RUNNER_TEMP/session" --cache="$RUNNER_TEMP/pcm" --expect="$SYNTH_RENDER"
+          cargo run --example parity --manifest-path "$(dart tools/pin.dart checkout)/packages/prismarine_audio_out/native/Cargo.toml" -- "$RUNNER_TEMP/session"
+          diff "$RUNNER_TEMP/session/problems.txt" "$RUNNER_TEMP/session/native_problems.txt"
+      - name: the exe profiles with prismarine's Lua compiler, built through its hook
+        working-directory: packages/mcsm_lua
+        run: dart test test/native -x gamedata -x oracle
+      # Loading the package's tests builds the library through its hook.
+      - name: Enlighten through its build hook
+        working-directory: packages/mcsm_enlighten
+        run: dart test -x gamedata -x slicedata -x oracle
+
+  miri:
+    name: Miri over the Enlighten crate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libasound2-dev
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri, rust-src
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/mcsm_enlighten/native
+      - run: cargo miri test --lib --manifest-path "$ENL/Cargo.toml"
