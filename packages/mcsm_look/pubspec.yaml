@@ -13,22 +13,22 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_math
-      ref: b78e5347da3e4c5230be399d2db2596016e4dcd2
+      ref: 6d6be4239a76ef538609871c08d7dd8cbc3a73a4
   prismarine_kept:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_kept
-      ref: b78e5347da3e4c5230be399d2db2596016e4dcd2
+      ref: 6d6be4239a76ef538609871c08d7dd8cbc3a73a4
   prismarine_frame:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_frame
-      ref: b78e5347da3e4c5230be399d2db2596016e4dcd2
+      ref: 6d6be4239a76ef538609871c08d7dd8cbc3a73a4
   prismarine_assets:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
-      ref: b78e5347da3e4c5230be399d2db2596016e4dcd2
+      ref: 6d6be4239a76ef538609871c08d7dd8cbc3a73a4
   mcsm_chore:
     path: ../mcsm_chore
   mcsm_particles:
@@ -40,5 +40,5 @@ dev_dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_shaders
-      ref: b78e5347da3e4c5230be399d2db2596016e4dcd2
+      ref: 6d6be4239a76ef538609871c08d7dd8cbc3a73a4
   test: ^1.33.0
