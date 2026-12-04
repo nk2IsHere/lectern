@@ -397,7 +397,8 @@ alpha form drawn and pre-Z.
   light model, skinning and line depth and every key of the interior, against the slice's programs with a harness
   form that fills the block from the programs' material blocks through the material's binding: every stage passes
   but the vertex stages of the three CRCs with a vertex function, which keep the slice's programs, and the 64 pairs
-  of `3b3e62e86bdb7a80`, whose two transforms of one slot the harness does not map. 31 of 33 mutations fail it
+  of `3b3e62e86bdb7a80`, `74fe3aeb9772542f` and `aed1f73d0c7ea538`, whose two transforms of one slot the harness
+  does not map. 31 of 33 mutations fail it
   (`mutations-mesh.log`); a normalised normal's mutation cannot, as the harness feeds unit normals, and water's has no
   standard material in Ep201. The plans of the five acceptance moments (`plans/clustered`) draw 98, 39 and 93 draws
   of the treasure room at 12, 30 and 50 s and 42 and 824 of Ep201 at 300 and 381 s by the effect, and 9, 7, 10, 6 and
@@ -421,17 +422,54 @@ alpha form drawn and pre-Z.
   (`progs/expA*.log`, the effect without it). The replays of these plans (`plans/static`) differ from the base as
   before (`replays_static.log`), and a sample of the sweep passes (`sweep-static-sample.log`).
 
+- `mesh_clustered`'s cost. The normal, specular and emissive maps and the environment are specialized features
+  (NORMAL_MAP, SPECULAR_MAP, EMISSIVE_MAP, ENVIRONMENT), the vertex stage reads the mesh's tangents only for a normal
+  map, and a pulled stage reads a transform's rows from the material row where it needs them in place of loading the
+  ten rows per vertex. With these the main pass at Ep201's 381 s took the GPU time of the merged programs, though no
+  draw of the effect there has a normal map, and the record stayed 0.3 ms longer. A pulled pass binds every input
+  that a form declares once per bucket, and the unread inputs of the three maps with their samplers were 0.25 ms of
+  it: the main pass has 301 buckets with the effect as with the merged programs (`PRISMARINE_RENDER_TRACE`,
+  `trace-*.log`), and a form without those inputs recorded 0.05 ms over the base (`benchB.log`). The static MAPS
+  declares them (decided in this step, the design's "The clustered mesh effect"). It doubles the effect's pixel
+  forms to 256, and the app's effects grow from 7.8 to 13 MB. The replay bench on the Mac
+  (`$MCSM_DATA/evidence/shaders/c5n/`: `bench2.log`, three rounds, load 7 to 14) gives at Ep201's 381 s a GPU p50 of
+  6.28 ms against 6.31 to 6.33 and a record p50 of 5.95 to 6.03 against 6.17 to 6.21, at 300 s 5.22 to 5.23 against
+  5.25 to 5.26 and 1.04 to 1.07 against 1.06 to 1.08, and in the treasure room at 30 s 6.04 to 6.08 against 6.00 to
+  6.03 and 1.41 to 1.47 against 1.38 to 1.44. On the workstation's RTX under Vulkan (`rtx/logs/series.txt`) the GPU
+  p50 is equal at the three moments, 2.62, 2.25 against 2.26 and 2.46 against 2.45. The record p50 there is 15.07
+  against 14.61 at 381 s, in overlapping rounds, and 3.26 against 3.12 at tr30, beside another agent's Wine oracle
+  at 240 % of the CPU. Those runs replace the one draw of `post/depth_reduce`'s NEXT form in both plans, which the
+  Linux player cannot draw (a crash in the NVIDIA driver, fixed on main apart). The full sweep of Ep201's 2,977 pairs
+  with these forms passes in all 5,826 stages (`sweep-half1.log`, `sweep-half2.log`); the 64 pairs that the harness
+  skips are those of `3b3e62e86bdb7a80`, `74fe3aeb9772542f` and `aed1f73d0c7ea538`, whose two transforms of one slot
+  it does not map. The three foliage CRCs' vertex stages are the material's vertex function's and keep the slice's
+  programs. The plans of the five moments (`plans/maps`) replay as the effect's before, against the base in the same
+  bytes of the same targets (`replays_maps.log`). The effect's choice of a draw allocates nothing on a kept frame's
+  path, which the alloc lint had counted. Every form of the effect's vertex stage and the shadow's skinned form
+  declare only the uniform blocks that they read: the Vulkan form of an unread block keeps a dynamic uniform buffer
+  in the pipeline's layout that the draw does not bind, which crashed NVIDIA's driver in 66 forms of this step. The
+  player's build hook fails on a cooked Vulkan form that declares a block it does not read
+  (`hook/unread_blocks.dart`).
+
 Left, in this order:
-- `mesh_clustered`'s cost at Ep201's 381 s: 0.3 ms of GPU in the main pass and 0.3 ms of record over the merged
-  programs. The field bits that change a program's registers (the normal map, the sphere map, the specular and
-  emissive maps) as specialized features, as the merged programs group their members by surface flags, with the
-  record cost of the buckets that they split; then the bench again at the three moments, on the RTX too.
-- The full sweep again after the static light parts, split into two runs under an hour.
+- `mesh_clustered`'s record on the RTX at Ep201's 381 s again on a quiet workstation.
 - The linear depth. SceneForceLinearDepth draws the translucent meshes' depth (pass type 7) with the material's
   alpha beside it. Of the 680 shipped pixel stages of its 74 CRCs at quality 0, 608 read the material's values, such
   as an opacity that follows the angle to the view. 328 of the 680 vertex stages read the material's block, 24 of
   them for an offset of the position. It needs the standard surface's alpha of `mesh_clustered` and folds after it.
-- The cook's custom-surface programs per episode in place of the merged programs. Then the checks of the step.
+- The cook's library forms of `mesh_clustered` per episode in place of the merged programs, for the custom surfaces
+  and the materials with a vertex function (in Ep201 the 950 standard materials of the swaying foliage, CRCs
+  `17d4c0022c3d9746`, `19af7ca15f31a68f` and `21dcb12906bb0f62`, and the custom surfaces of 27 files). The effect
+  reads an episode's library behind `#ifdef MESH_LIBRARY`, a define that the cook sets and the app's forms do not
+  have, so the app compiles no library forms: a static SURFACE and ANIMATED would quadruple the app's 256 pixel
+  forms for programs that only an episode can fill. The cook writes the episode's `library.glsl` from the surface,
+  values and vertex functions of its materials (`surfaces/<hash>.glsl`), each function's block read from the
+  material rows in the pulled form and as its uniform block in the recorded one, with a dispatcher on the surface's
+  index in the draw word. It compiles the forms that the episode's keys need into its programs, grouped by key and
+  surface flags as `merged_mesh.dart` groups the merged programs today. The builder takes the cooked form for such a
+  material, with the surface's index and the member's blocks and textures by name. Check: the sweep of the custom
+  surfaces' pairs and of the three foliage CRCs' vertex stages, mutations, the replays of the five moments and the
+  bench. Then the checks of the step.
 
 ## D: S1
 
