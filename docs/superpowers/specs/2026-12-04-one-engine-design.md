@@ -282,6 +282,15 @@ Settled so far, at the treehouse's debug start (`$MCSM_DATA/evidence/oneengine/o
   not in pulled form (texts, particles, overlays) move to the KTX2 path first, a change of the look that moves S1's
   pixels by the decoder's rounding. Then `sliceTextureInfo` reads the KTX2 alone and the slicer stops writing S1's
   `.json`.
+- **S1's slice parity, measured on the treehouse.** The treehouse sliced by `main` and by the slicer without the four
+  switches (`$MCSM_DATA/evidence/oneengine/c2-treehouse-diff.txt`): 21,936 against 21,952 files. Added: three prop
+  clips that the walked packages bring in (`obj_chestDoubleA_skM1_action_jesseGetsSkullFromChest`, two of the
+  minecraftgm's sword swings), the two cloud-save overlays with their sprites and textures, 20 font page textures and
+  their sidecars. Changed: five particle records (their maps' formats) and the manifest (15 more unresolved
+  runtime-only agents of the walked chores, the packages' sound references). Removed: 17 dialog package records whose
+  "Dialog to Scene Map" scene the treehouse slice lacks, which the walk leaves out as S2's does. No clip moves to
+  another skeleton. The prop clips come from the walk, which no refresh part reaches: the migration is one remake of
+  S1's episodes, after the census of a whole episode.
 - **Voice (P7, P8).** The shipped codec stays. `SliceIndex.voiceFile` and `hasVoice` are the one lookup and the flow
   host calls `hasVoice`.
 - **Font pages, particle maps, preload packages, overlays (P10 to P13).** The four `SliceSeason` switches `shaders`
