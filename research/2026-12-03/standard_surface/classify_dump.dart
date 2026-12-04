@@ -71,8 +71,20 @@ void main(List<String> args) {
     final include = RegExp(
       r'#include "(Mesh/bodies/\w+\.glsl)"',
     ).firstMatch(first);
+    // Draws of this material by key, the main pass and the others.
+    final drawn = <String, int>{};
+    for (final MapEntry(key: program, value: n) in draws.entries) {
+      final m = RegExp(
+        '/$crc\\.(q0\\.s\\w+\\.d\\w+)\\.p0\\.frag\$',
+      ).firstMatch(program);
+      if (m != null) drawn[m[1]!] = (drawn[m[1]!] ?? 0) + n;
+    }
     if (slots == null || include == null) {
-      summary[crc] = {'refusal': slots == null ? 'no record' : 'translated'};
+      summary[crc] = {
+        'refusal': slots == null ? 'no record' : 'translated',
+        'materials': 0,
+        'draws': drawn.values.fold<int>(0, (a, b) => a + b),
+      };
       continue;
     }
     final body = overlayGameFile(
@@ -92,14 +104,6 @@ void main(List<String> args) {
     final slot = slots.first;
     final fit = standardFields(part, slot);
 
-    // Draws of this material by key, the main pass and the others.
-    final drawn = <String, int>{};
-    for (final MapEntry(key: program, value: n) in draws.entries) {
-      final m = RegExp(
-        '/$crc\\.(q0\\.s\\w+\\.d\\w+)\\.p0\\.frag\$',
-      ).firstMatch(program);
-      if (m != null) drawn[m[1]!] = (drawn[m[1]!] ?? 0) + n;
-    }
     String model(String key) {
       final t = overlayGameFile(
         dir,
