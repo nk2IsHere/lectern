@@ -13,8 +13,8 @@ const ownMaterialExtension = 'MCSM_material';
 /// The effect that draws every S2 Mesh material in the main pass.
 const meshEffectName = 'mesh_clustered';
 
-/// One material for [gltfMaterial]: its record, its compiled material with
-/// the runtime names of its base materials, and its property chain.
+/// One material for [gltfMaterial], with its record, its compiled material
+/// with the runtime names of its base materials and its property chain.
 class MaterialSource {
   MaterialSource({
     required this.record,
@@ -36,7 +36,7 @@ class MaterialSource {
   final String? Function(String crc) body;
 
   /// The glTF texture index of a texture file, as `materialBuffers` gives
-  /// it, which the caller adds to the document; null when the slice lacks
+  /// it, which the caller adds to the document. Null when the slice lacks
   /// the texture.
   final int? Function(String file) texture;
 
@@ -49,9 +49,9 @@ class MaterialSource {
   static String? _noName(String key) => null;
 }
 
-/// A material's glTF form: the members of its glTF material that the writer
-/// sets, the extensions they use, its custom surface and the reason that it
-/// needs one.
+/// A material's glTF form. It holds the members of its glTF material that the
+/// writer sets, the extensions they use, its custom surface and the reason
+/// that it needs one.
 class GltfMaterial {
   GltfMaterial(this.fields, this.used, this.surface, this.refusal);
   final Map<String, Object?> fields;
@@ -122,9 +122,9 @@ const blendModes = {
   14: 'multiplyInverseAlphaTest',
 };
 
-/// Writes the glTF form of material [m] from slot 0 of its record: the
-/// standard fields where `standardFields` maps its generated surface, else
-/// a custom surface. Returns null for a record without slot 0.
+/// Writes the glTF form of material [m] from slot 0 of its record, with the
+/// standard fields where `standardFields` maps its generated surface and a
+/// custom surface elsewhere. Returns null for a record without slot 0.
 GltfMaterial? gltfMaterial(MaterialSource m) {
   final slot = ((m.record['slots'] as Map)['0'] as Map?)
       ?.cast<String, Object?>();
@@ -265,7 +265,6 @@ class _Writer {
     final out = <String, Object?>{};
     final ext = <String, Object?>{};
 
-    // Base colour and alpha.
     final base = f.textures.containsKey('base')
         ? _info('baseColorTexture', f.textures['base']!, f.uvs['base'])
         : null;
@@ -301,7 +300,6 @@ class _Writer {
       }
     }
 
-    // The lighting model.
     own['shading'] = f.lighting;
     if (f.lighting == 'unlit') {
       ext['KHR_materials_unlit'] = <String, Object?>{};
@@ -309,7 +307,7 @@ class _Writer {
     if (has('STANDARD_UNTINTED')) own['untinted'] = true;
     if (has('STANDARD_NORMALIZED')) own['normalized'] = true;
 
-    // Normal map: the normal is in alpha, blue and green.
+    // The normal is in the map's alpha, blue and green.
     if (f.textures.containsKey('normal')) {
       final n = _info('normalTexture', f.textures['normal']!, f.uvs['normal']);
       if (n != null) {
@@ -325,7 +323,6 @@ class _Writer {
       }
     }
 
-    // Specular colour and gloss.
     final field = f.textures.containsKey('specularMask')
         ? 'specularMask'
         : 'specular';
@@ -376,7 +373,6 @@ class _Writer {
       };
     }
 
-    // Emissive colour.
     if (has('STANDARD_EMISSIVE_FACTOR')) {
       final e = _values(f, 'emissiveFactor');
       final map = f.textures.containsKey('emissive')
@@ -386,7 +382,6 @@ class _Writer {
       _emissive(e, out, ext, exact);
     }
 
-    // The sphere map.
     if (f.textures.containsKey('environment')) {
       final map = _info('environment', f.textures['environment']!, null);
       final mask = f.environmentMask;
@@ -398,7 +393,6 @@ class _Writer {
       };
     }
 
-    // The glow target.
     if (has('STANDARD_GLOW') ||
         has('STANDARD_GLOW_EMISSIVE') ||
         has('STANDARD_GLOW_ALPHA')) {

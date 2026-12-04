@@ -4,9 +4,9 @@ import 'dart:typed_data';
 
 import 'package:mcsm_convert/mcsm_convert.dart';
 
-/// The constants of one material that its surface's lanes read: the scalars
-/// of its Base and Main buffers as the renderer fills them
-/// (`materialBuffers`), and the scalar behind each pre-shader value.
+/// The constants of one material that its surface's lanes read. These are the
+/// scalars of its Base and Main buffers as `materialBuffers` fills them and
+/// the scalar behind each pre-shader value.
 class MaterialScalars {
   MaterialScalars(this.base, this.main, this.pre);
 
@@ -85,8 +85,8 @@ double _f32(double v) => (_scratch..[0] = v)[0];
 /// The buffer (0 Base, 1 Main) and scalar of each pre-shader value that a
 /// generated surface reads for the compiled [slot] (materialRecord), as
 /// `preN.c`. The surface reads `preN.c` where the slot's pre-shader N writes
-/// its result, and the renderer's pre-shader run writes the same scalars;
-/// the last writer of a scalar wins in both.
+/// its result, and the renderer's pre-shader run writes the same scalars. The
+/// last writer of a scalar wins in both.
 Map<String, (int, int)> preShaderScalars(Map<String, Object?> slot) {
   final programs = (slot['preShaders'] as List? ?? const []).cast<Map>();
   final g = _preShaderGlsl(slot, (i) => 'in$i');
@@ -171,8 +171,8 @@ bool sameValues(String values, Map<String, Object?> slot) {
   return false;
 }
 
-/// Texture coordinates as an affine map of one UV set: `u' = a·u + b·v + c`
-/// and `v' = d·u + e·v + f`, with [set] 0 or 1.
+/// Texture coordinates as an affine map of UV set [set], 0 or 1, with
+/// `u' = a·u + b·v + c` and `v' = d·u + e·v + f`.
 typedef UvAffine = ({int set, List<double> m});
 
 /// [uv] as an affine map of `s.uv0` or `s.uv1` with the material's constants

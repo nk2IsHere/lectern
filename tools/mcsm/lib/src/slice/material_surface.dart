@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-/// A material's custom surface: the GLSL file `surfaces/<hash>.glsl` and the
-/// names it gives the material's values and textures.
+/// A material's custom surface. It holds the GLSL file `surfaces/<hash>.glsl`
+/// and the names that the file gives the material's values and textures.
 class CustomSurface {
   CustomSurface._(this.hash, this.text, this.flags, this.members, this.roles);
 
@@ -42,7 +42,7 @@ class SurfaceMember {
   /// transform with `#0` or `#1` for its first four or last two scalars.
   final String key;
 
-  /// The scalars it reads: (0, i) and (1, i) for Base and Main scalar i, or
+  /// The scalars it reads, (0, i) and (1, i) for Base and Main scalar i and
   /// (2, i) for pre-shader input i.
   final List<(int, int)> scalars;
 
@@ -80,7 +80,6 @@ CustomSurface customSurface(
         : '${hit.$1.name}.${'xyzw'[hit.$2]}';
   }
 
-  // The material rows that the surface reads, scalar by scalar.
   var code = part.replaceAllMapped(
     RegExp(r'MATERIAL_(BASE|MAIN)\((\d+)\)\.([xyzw]+)'),
     (m) {
@@ -141,7 +140,6 @@ CustomSurface customSurface(
     if (last != null) throw last;
   }
 
-  // The textures by role.
   final roles = <int, String>{};
   final textures = (slot['textures'] as List? ?? const []).cast<Map>();
   code = code.replaceAllMapped(RegExp(r'TEX\((\d+)\), '), (m) {
@@ -293,8 +291,9 @@ List<SurfaceMember> _members(
   return out;
 }
 
-/// A GLSL name for a key: its name without the `Material - ` prefix in lower
-/// camel case, as `diffuseColor`, or `p` and its first eight hex digits.
+/// Returns a GLSL name for a key. The name is the key's name without the
+/// `Material - ` prefix in lower camel case, as `diffuseColor`, or `p` and the
+/// key's first eight hex digits.
 String _glslName(String? name, String key) {
   if (name == null) return 'p${key.substring(0, 8)}';
   final words = name
