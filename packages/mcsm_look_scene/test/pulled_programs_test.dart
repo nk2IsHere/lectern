@@ -19,10 +19,7 @@ void main() {
       'depth/shadow.SKINNED_1.PULLED_1.vert': _record('vertex', pulled: 1),
       'depth/shadow.frag': _record('pixel'),
       'post/screen.vert': _record('vertex'),
-      'mesh/surface.frag': _record(
-        'pixel',
-        texture: 'Sampler_sMaterialInput0',
-      ),
+      'mesh/surface.frag': _record('pixel', texture: 'Sampler_sMaterialInput0'),
     });
     final pulled = set.pulled;
     expect(pulled.records.keys, {
