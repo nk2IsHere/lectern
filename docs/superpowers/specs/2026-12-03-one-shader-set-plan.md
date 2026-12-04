@@ -410,7 +410,12 @@ alpha form drawn and pre-Z.
   difference with the shadows or the key light at zero (`probe.sh`). One pixel of the treasure room at 12 s moves by 5
   levels, the others by 1 or 2: invisible. Neither the place of the UV transform (a replay with it in the pixel stage
   differs in the same 34 pixels) nor the alpha test (one fused step as the slice's compile takes it, the same
-  targets, `replays_fused.log`, `sweep-alpha-test.log`) changes them. The player over the treasure room's route to 45 s logs no warning (`route_tr.log`).
+  targets, `replays_fused.log`, `sweep-alpha-test.log`) changes them. The player over the treasure room's route to
+  45 s logs no warning (`route_tr.log`). The replay bench on the Mac (load 10 to 19, `bench.log`) gives a GPU p50 of
+  5.30 and 5.30 ms against the base plans' 5.28 and 5.25 at Ep201's 300 s, 7.07 and 6.73 against 7.16 and 6.44 at
+  381 s and 6.22 and 6.25 against 6.13 and 6.10 at the treasure room's 30 s, and a record p50 1.1 to 1.3 ms longer at
+  381 s, whose 824 draws of the effect take buckets and pipelines of their own where the merged programs shared
+  theirs.
   Not checked: Vulkan, a build with `constants: defines`, Ep202 to Ep205 and the female overlays, a pulled draw's
   refusals (the replay reports none), water and a normalised normal on the harness.
 
