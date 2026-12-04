@@ -262,6 +262,18 @@ the reached names of R2. Minecraft2.exe gets R4's question. Each answer is a `[O
 rule stays with both sides tagged. A name of R2 that GameApp.exe implements as Minecraft2.exe does binds for both and
 loses its `tracedIn`.
 
+Settled so far, at the treehouse's debug start (`$MCSM_DATA/evidence/oneengine/oracle/`):
+
+- R2: GameApp.exe answers `FileExists`, `FileGetExtension`, `GameMode`, `IsUserSignedIn`,
+  `NetworkAPICloudCheckLocalSize`, `ResourceSetGetAll`, `SceneGetAgentSceneProps` and `AgentIsAncestor` as the
+  port's Minecraft2.exe bindings do ([frame](../../formats/telltale/engine-api/frame.md) "PC retail answers"). S1's
+  sessions answered `FileExists` with a constant false. They bind for both exes now. S1's calls in play are
+  Combat.lua's `health.prop` check, whose `PropertyAddGlobal` adds a parent that `combatEnemy.prop` already has in every
+  S1 overlay and EpisodeBoot.lua's `GameMode()`, whose result is not used; the light composer's calls are in its
+  editor commands (`CharLightComposer_AddLightingRig`, `CharLightComposer_GenerateBlockingChore`) and the rest take
+  home-directory paths, which both exes answer false.
+- `walkSpeedWithoutSource`: the treehouse's agents have a source in both exes and equal speeds (the census table).
+
 ### Per difference
 
 - **Textures (P5, P6).** S1's KTX2 already carries every value of its `.json` through `textureKtx2(info, sidecar)`.
@@ -279,8 +291,8 @@ loses its `tracedIn`.
 - **Bare season tests (PL2, PL3, PL4).** `GameSeason.menuTextScript`, `GameSeason.sharedStore` and
   `GameProfile.episodeCount`.
 - **Rules in the wrong place (R3, R6).** `EngineRules.numbersAsVectors` replaces the Lua profile test. Every caller
-  of the joint mixers is inside the chore engine's evaluation, which sets the exact slerp, and `exactJointSlerp`
-  goes with no change of behaviour.
+  of the joint mixers is inside the chore engine's evaluation, which sets the exact slerp. `exactJointSlerp` goes
+  with no change of behaviour.
 - **Snapshots (R11).** Every section is written in both seasons, empty where a season has no such state, at the next
   `gameSnapshotVersion` bump that another change needs. A bump of its own would refuse the owner's older S1
   snapshots for no gain of play.
