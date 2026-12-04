@@ -4,7 +4,7 @@
     "packages/mcsm_chore": {
       "new": 220,
       "literal": 209,
-      "string": 94,
+      "string": 96,
       "closure": 90,
       "box": 83,
       "iterate": 113,
@@ -24,7 +24,7 @@
     "packages/mcsm_game": {
       "new": 474,
       "literal": 590,
-      "string": 381,
+      "string": 379,
       "closure": 525,
       "box": 183,
       "iterate": 239,
