@@ -145,7 +145,7 @@ Map<String, (TextureRef, SamplerState?)> _engineTextures(BuildFrame f) => {
   ),
   'Sampler_HBAO': (const TargetTexture(TargetNames.hbao), null),
   // A draw of a program that names the texture outside a drawn rig binds
-  // the frame's first rig's map in its place (meshDrawPlan, particles), as
+  // the frame's first rig's map in its place (meshDrawPlan), as
   // BeaconTown's crowd beyond `CinRig - Shadow Max Distance` does. Every
   // pixel of such a rig is past the fade's end, where cinShadow gives the
   // sample no weight (mesh.glsl), so what is bound does not reach the

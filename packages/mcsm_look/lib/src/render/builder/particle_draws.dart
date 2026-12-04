@@ -8,8 +8,10 @@ import 'package:vector_math/vector_math.dart';
 import '../constant_block.dart';
 import '../lighting/light_env.dart';
 import '../materials/program_choice.dart';
-import '../shader_index.dart' show Program;
+import '../materials/program_samplers.dart';
+import '../tables/effect_table.g.dart';
 import 'effect_passes.dart';
+import 'effect_programs.dart';
 import 'mesh_draws.dart';
 import 'mesh_resources.dart';
 import 'particle_glow.dart';
@@ -98,47 +100,55 @@ ParticleBucketDraw? _draw(
       memo.lit != lit ||
       memo.wide != wide ||
       memo.prog == null) {
-    final prog = _program(f, k, file, alphaTest, lit);
-    if (prog == null) return null;
-    final vs = f.index.shaders[prog.passes.first.vertex!]!;
+    final features = _features(k, file, alphaTest, lit);
     final attrs = layout.attributes;
+    final stream = attrs[particleInputs.first]!;
     memo
       ..keys = k
       ..file = file
       ..mode = mode
       ..lit = lit
       ..wide = wide
-      ..prog = prog
+      ..features = features
+      ..prog = _program(features)
+      ..records = programSamplers('Particle', features)
+      // An input that the layout lacks reads the position stream. A
+      // bucket's form leaves such an input unread, except a strip's
+      // TEXCOORD1, which the fill does not write.
       ..registers = <int, (String, int)>{
-        for (final a in vs.attributes)
-          a.register: ?attrs[(a.semantic, a.index)],
+        for (final (location, input) in particleInputs.indexed)
+          location: attrs[input] ?? stream,
       }
       ..state = _state(mode, k.depthTest, alphaTest);
   }
   final prog = memo.prog!;
-  final pass = prog.passes.first;
+  final features = memo.features!;
   final registers = memo.registers!;
   final blocks = _blocks(f, k, e, lit, b.localSpace, memo);
-  final textures = _textures(f, ps, k, e, file, prog.samplers);
-  StageResources res(String? id) {
+  final textures = _textures(f, ps, k, e, file, memo.records!);
+  StageResources res(
+    String stage,
+    List<String> blockNames,
+    List<String> textureNames,
+  ) {
     final r = StageResources();
-    final s = id == null ? null : f.index.shaders[id];
-    if (s == null) return r;
-    for (final blk in s.blocks) {
-      if (blocks[blk.name] case final bytes?) {
-        r.blocks[blk.name] = bytes;
-      } else {
-        f.context.warnings.add('particles $id: no ${blk.name}');
+    for (final name in blockNames) {
+      if (blocks[name] case final bytes?) {
+        r.blocks[name] = bytes;
+      } else if (lit || !_litBlocks.contains(name)) {
+        f.context.warnings.add('particles $stage: no $name');
       }
     }
-    for (final (name, slot) in textureBindings(s)) {
+    for (final (slot, name) in textureNames.indexed) {
       final t = textures[name];
       if (t == null) {
-        f.context.warnings.add('particles $id: no texture $name');
+        if (_reads(name, features)) {
+          f.context.warnings.add('particles $stage: no texture $name');
+        }
         continue;
       }
       r.textures[name] = t.$1;
-      if (slot != null && t.$2 != null) r.samplers[slot] = t.$2!;
+      if (t.$2 != null) r.samplers[slot] = t.$2!;
     }
     return r;
   }
@@ -146,8 +156,9 @@ ParticleBucketDraw? _draw(
   final layer = (k.renderLayer + k.layerBias).clamp(-0x8000, 0x7fff) + 0x8000;
   final plan = DrawPlan(
     label: 'particles ${b.key} ($count)',
-    vertex: pass.vertex!,
-    pixel: pass.pixel,
+    vertex: prog.vertex,
+    pixel: prog.pixel,
+    constants: prog.constants,
     geometry: InlineGeometry(
       bytes,
       layout.stride,
@@ -164,8 +175,12 @@ ParticleBucketDraw? _draw(
       0,
       1,
     ],
-    vertexResources: res(pass.vertex),
-    pixelResources: res(pass.pixel),
+    vertexResources: res(
+      'vertex',
+      particleVertexBlocks,
+      particleVertexTextures,
+    ),
+    pixelResources: res('pixel', particlePixelBlocks, particlePixelTextures),
   );
   return ((layer << 10 | 0x3ff) << 10, plan);
 }
@@ -220,15 +235,16 @@ DrawState _state(int mode, bool depthTest, bool alphaTest) => DrawState(
   ],
 );
 
-/// The bucket's program for its emitter's keys (the features its geometry,
-/// rotation, facing, animation, depth, lighting and alpha test choose).
-Program? _program(
-  BuildFrame f,
+/// The features of Particle of Minecraft2.exe that a bucket's emitter keys
+/// choose by their geometry, rotation, facing, animation, depth, lighting
+/// and alpha test.
+// alloc-cold: once per change of a bucket's keys.
+List<String> _features(
   EmitterKeys k,
   ParticleFile? file,
   bool alphaTest,
   bool lit,
-) => f.context.programOrNull('Particle', [
+) => [
   'PARTICLE_VERTEX_TEXTURE',
   if (k.geometry == 3 || k.geometry == 5)
     'PARTICLE_FACING_3D'
@@ -242,7 +258,81 @@ Program? _program(
   if (k.geometry == 4 || k.geometry == 5) 'PARTICLE_TEXCOORD',
   if (lit) 'ENV_LIGHTING',
   if (alphaTest) 'ALPHA_TEST',
+];
+
+final _forms = EffectForms(effectTable['particle/particle']!);
+
+/// The program of the app's effect particle/particle for the exe's
+/// [features], each specialized feature on where its exe feature is.
+// alloc-cold: once per change of a bucket's keys.
+EffectProgram _program(List<String> features) => _forms.program(const [], [
+  for (final c in _forms.effect.constants)
+    features.contains(_exeFeature(c.name)) ? 1 : 0,
 ]);
+
+String _exeFeature(String name) => switch (name) {
+  'SOFT_DEPTH_TEST' || 'ENV_LIGHTING' || 'ALPHA_TEST' => name,
+  _ => 'PARTICLE_$name',
+};
+
+/// The vertex inputs of the effect particle/particle by location, each a
+/// semantic and its index.
+const particleInputs = [
+  ('POSITION', 0),
+  ('TANGENT', 0),
+  ('COLOR', 0),
+  ('COLOR', 1),
+  ('NORMAL', 0),
+  ('NORMAL', 1),
+  ('TEXCOORD', 0),
+  ('TEXCOORD', 1),
+  ('TEXCOORD', 2),
+];
+
+/// The blocks and textures of the stages of particle/particle. The textures
+/// that a stage samples come first, the i-th with the sampler `s<i>`.
+const particleVertexBlocks = [
+  'BufferCamera',
+  'BufferObject',
+  'BufferParticle',
+  'BufferLightEnv',
+  'BufferLightAmbient',
+  'BufferLightEnvData_High',
+];
+const particlePixelBlocks = [
+  'BufferScene',
+  'BufferCamera',
+  'BufferLightEnv',
+  'BufferInstance',
+];
+const particleVertexTextures = [
+  'Sampler_sParticlePositionMap',
+  'Sampler_sParticleOrientationMap',
+  'Sampler_sParticleColorMap',
+  'Sampler_sParticleRotation3DMap',
+  'Sampler_sLightGrid',
+  'sLightEnvDepthParameters',
+];
+const particlePixelTextures = [
+  'Sampler_sDiffuseMap',
+  'Sampler_sLinearDepthMap',
+];
+
+/// The blocks that only a lit bucket binds.
+const _litBlocks = {'BufferLightAmbient', 'BufferLightEnvData_High'};
+
+/// Returns true for a texture that the program with the exe's [features]
+/// reads. The runner binds zeros for the others.
+bool _reads(String texture, List<String> features) => switch (texture) {
+  'Sampler_sParticleRotation3DMap' =>
+    features.contains('PARTICLE_ROTATION_3D_TEXTURE') &&
+        !features.contains('PARTICLE_FACING') &&
+        !features.contains('PARTICLE_FACING_3D'),
+  'Sampler_sLightGrid' ||
+  'sLightEnvDepthParameters' => features.contains('ENV_LIGHTING'),
+  'Sampler_sLinearDepthMap' => features.contains('SOFT_DEPTH_TEST'),
+  _ => true,
+};
 
 /// What a bucket's draw is made of that holds from frame to frame: its
 /// program, registers and state for its keys, and its three own blocks
@@ -251,7 +341,9 @@ final class _BucketMemo {
   Object? keys, file;
   int mode = -1;
   bool lit = false, wide = false;
-  Program? prog;
+  List<String>? features;
+  EffectProgram? prog;
+  List<List<int>>? records;
   Map<int, (String, int)>? registers;
   DrawState? state;
   ConstantBlock? particle, object, instance;
@@ -330,11 +422,12 @@ Uint8List _unlitLightEnv(BuildFrame f) => _unlit[f.index] ??=
 
 final _unlit = Expando<Uint8List>('s2 unlit particle light env');
 
-/// The bucket's textures: the sprite's atlas by its d3dtx sampler state,
-/// the property maps (filtered where the program's sampler records say so:
-/// position, orientation and the 3D rotation map; the rest point-sampled),
-/// clamped, and for a lit bucket the light grid and depth parameters the
-/// lit meshes bind. [ORACLE2 tag pt-mine, eid 3201]
+/// The bucket's textures. The sprite's atlas samples by its d3dtx sampler
+/// state. The property maps are clamped, filtered where the exe program's
+/// sampler records say so and point-sampled elsewhere. The records filter
+/// the position, orientation and 3D rotation maps. The light grid, the depth
+/// parameters and the linear depth are those that the meshes bind.
+/// [ORACLE2 tag pt-mine, eid 3201]
 Map<String, (TextureRef, SamplerState?)> _textures(
   BuildFrame f,
   FrameParticles ps,
@@ -344,14 +437,6 @@ Map<String, (TextureRef, SamplerState?)> _textures(
   List<List<int>> records,
 ) {
   final out = <String, (TextureRef, SamplerState?)>{...meshEngineTextures(f)};
-  // The frame's first rig's map in the rig shadow's place, as the meshes
-  // outside a drawn rig bind it.
-  final rig = f.cinShadow, zeros = out[_rigShadow];
-  if (rig != null && zeros != null) {
-    out[_rigShadow] = _rigShadows[rig] ??= _rigShadowOf(rig, zeros.$2);
-  }
-  // Without the meshes' mark for a texture left unbound on purpose.
-  if (identical(out[_cascades]?.$1, textureNotRead.$1)) out.remove(_cascades);
   if (e.sprite?.texture case final png?) {
     final stem = png.substring(0, png.length - '.png'.length);
     final info = f.builder.assets.texture(stem);
@@ -380,7 +465,6 @@ Map<String, (TextureRef, SamplerState?)> _textures(
 /// the first texture parameter's (44), as a sampler record names it; the
 /// other maps follow it.
 const _firstMapRecord = 75;
-const _cascades = 'sBufferShadowCascades';
 
 /// Whether a program's sampler records filter parameter record [r].
 bool _filtered(List<List<int>> records, int r) => records.any(
@@ -398,12 +482,3 @@ const _pointClamp = SamplerState(
   address: ['clamp', 'clamp', 'clamp'],
   maxLod: maxLod,
 );
-
-const _rigShadow = 'Sampler_sEVSMShadow1';
-
-/// The rig shadow entry of each rig's map, made once.
-final _rigShadows = Expando<(TextureRef, SamplerState?)>('particle rig shadow');
-
-// alloc-cold: once per rig slot's map.
-(TextureRef, SamplerState?) _rigShadowOf(TextureRef rig, SamplerState? s) =>
-    (rig, s);

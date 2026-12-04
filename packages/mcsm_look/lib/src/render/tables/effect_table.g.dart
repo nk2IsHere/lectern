@@ -38,6 +38,22 @@ const effectTable = <String, EffectInfo>{
     'hbao/reinterleave.frag',
     constants: [(name: 'DEINTERLEAVE', id: 0)],
   ),
+  'particle/particle': EffectInfo(
+    'particle/particle.vert',
+    'particle/particle.frag',
+    constants: [
+      (name: 'FACING', id: 0),
+      (name: 'FACING_3D', id: 1),
+      (name: 'ROTATION_3D', id: 2),
+      (name: 'ROTATION_3D_TEXTURE', id: 3),
+      (name: 'SMOOTH_ANIMATION', id: 4),
+      (name: 'SOFT_DEPTH_TEST', id: 5),
+      (name: 'TEXCOORD', id: 6),
+      (name: 'VERTEX_TEXTURE', id: 7),
+      (name: 'ENV_LIGHTING', id: 8),
+      (name: 'ALPHA_TEST', id: 9),
+    ],
+  ),
   'post/depth_reduce': EffectInfo(
     'post/screen.vert',
     'post/depth_reduce.frag',
