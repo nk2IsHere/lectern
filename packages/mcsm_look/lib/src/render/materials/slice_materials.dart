@@ -30,7 +30,7 @@ Uint8List? withSliceMaterials(
     ...?(json['extensionsUsed'] as List?),
     materialExtension,
   ];
-  return _replaceJson(glb, json);
+  return replaceGlbJson(glb, json);
 }
 
 /// The JSON chunk of [glb].
@@ -41,7 +41,8 @@ Map<String, Object?> readGlbJson(Uint8List glb) {
       .cast<String, Object?>();
 }
 
-Uint8List _replaceJson(Uint8List glb, Map<String, Object?> json) {
+/// [glb] with [json] as its JSON chunk and its binary chunk as it was.
+Uint8List replaceGlbJson(Uint8List glb, Map<String, Object?> json) {
   final old = ByteData.sublistView(glb).getUint32(12, Endian.little);
   final rest = glb.sublist(20 + old);
   var text = utf8.encode(jsonEncode(json));

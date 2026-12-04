@@ -32,10 +32,15 @@ typedef TextureInfo = ({
 /// and batch bounds, materials with their property chains, and texture
 /// sampler states. Loaded on first use and kept.
 class SliceAssets {
-  SliceAssets(this.dir);
+  SliceAssets(this.dir, {this.propRoot});
 
   /// The slice directory (holding `meshes/`, `materials/`, `textures/`).
   final String dir;
+
+  /// The root of a prop's record (`json/prop/<file>.json`) for a slice that
+  /// is being written and cannot read its records yet, or null to read the
+  /// slice's.
+  final Map<String, Object?>? Function(String file)? propRoot;
 
   /// The last mesh glb head read, by stem: a mesh's streams, its material
   /// records and its embedded material props are read one after another,
@@ -480,6 +485,16 @@ class SliceAssets {
     if (_lastHead?.$1 == stem) _lastHead = null;
   }
 
+  /// The material of mesh [stem] with the T3MeshMaterial handle [handle]
+  /// (16 hex digits), as a draw reads it.
+  (T3Material, KeyValue)? materialOfHandle(String stem, String handle) =>
+      _material(stem, handle);
+
+  /// The compiled material of material prop [prop] (`<name>.prop`) with its
+  /// chain, as a mesh that names the prop reads it.
+  (T3Material, KeyValue)? propMaterial(String prop) =>
+      _propMaterial(symbolConcat('0' * 16, prop));
+
   (T3Material, KeyValue)? _material(String stem, String raw) {
     // Older slices padded a negative handle's signed hex with zeros in
     // front of its sign (`0-29ee…`).
@@ -700,10 +715,15 @@ class SliceAssets {
   }
 
   _Prop? _readProp(String file) {
-    final f = sliceGameFile(dir, 'json/prop/$file.json');
-    if (f == null) return null;
-    final root =
-        (jsonDecode(f.readAsString()) as Map)['root'] as Map<String, Object?>;
+    final Map<String, Object?> root;
+    if (propRoot?.call(file) case final r?) {
+      root = r;
+    } else {
+      final f = sliceGameFile(dir, 'json/prop/$file.json');
+      if (f == null) return null;
+      root =
+          (jsonDecode(f.readAsString()) as Map)['root'] as Map<String, Object?>;
+    }
     final own = <String, Object?>{};
     for (final e in (root['props'] as List).cast<Map>()) {
       own.putIfAbsent(
