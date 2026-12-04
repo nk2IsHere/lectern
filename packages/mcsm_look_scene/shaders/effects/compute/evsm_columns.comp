@@ -1,0 +1,41 @@
+#version 460 core
+#extension GL_EXT_samplerless_texture_functions : require
+// CS_EnvLightMakeEVSM_Blur1_V to Blur4_V of Minecraft2.exe: a moment map
+// blurred along its columns. SDSM reads a cascade's moments and its width
+// from the cascades buffer, ARRAY stores into the first layer of a texture
+// array.
+precision highp float;
+precision highp int;
+
+// static RADIUS 1 2 3 4
+// static SDSM
+// static ARRAY
+// static RESOLUTION 0 1 2
+layout(local_size_x = 256, local_size_y = 1, local_size_z = 1) in;
+
+#define INPUT_2X 0
+#include "bodies/buffer_camera.glsl"
+
+#if SDSM
+#include "bodies/buffer_simple.glsl"
+uniform textureBuffer sBufferShadowCascades;
+uniform texture2D Sampler_sPostInput0;
+#define LOAD(id) texelFetch(Sampler_sPostInput0, id, 0)
+#else
+#include "bodies/buffer_shadow.glsl"
+uniform texture2D Sampler_sPostOutput0;
+#define LOAD(id) texelFetch(Sampler_sPostOutput0, id, 0)
+#endif
+#if ARRAY
+layout(rgba32f) uniform image2DArray u0;
+#else
+layout(rgba32f) uniform image2D u0;
+#endif
+
+#include "bodies/evsm.glsl"
+
+ivec2 texelOf(int line, int me) { return ivec2(line, me); }
+
+#include "bodies/evsm_blur.glsl"
+
+void main() { blurLine(int(gl_WorkGroupID.x)); }

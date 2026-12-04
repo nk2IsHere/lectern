@@ -1,0 +1,36 @@
+#version 460 core
+#extension GL_EXT_samplerless_texture_functions : require
+// CS_EnvLightMakeEVSM_Blur0 of Minecraft2.exe: a shadow map's moments as
+// they are. INPUT_2X takes the nearer of two depth targets and ARRAY
+// stores into the first layer of a texture array. The exe's cascade form
+// reads the same textures and its resolution forms the same texels.
+precision highp float;
+precision highp int;
+
+// static INPUT_2X
+// static ARRAY
+layout(local_size_x = 256, local_size_y = 1, local_size_z = 1) in;
+
+#define SDSM 0
+#define READS_DEPTH
+#include "bodies/buffer_camera.glsl"
+#include "bodies/buffer_simple.glsl"
+
+uniform texture2DMS Sampler_sPostOutput0;
+#if INPUT_2X
+uniform texture2DMS Sampler_sPostInput1;
+#endif
+#if ARRAY
+layout(rgba32f) uniform image2DArray u0;
+#else
+layout(rgba32f) uniform image2D u0;
+#endif
+
+#include "bodies/evsm.glsl"
+
+void main() {
+  ivec2 id = ivec2(gl_GlobalInvocationID.xy);
+  // The last group along x overhangs a 504 or 244 map.
+  if (id.x >= textureSize(Sampler_sPostOutput0).x) return;
+  store(id, texelMoments(id + ivec2(Simple.sCopyOffset)));
+}
