@@ -1,0 +1,314 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
+/// A material's custom surface: the GLSL file `surfaces/<hash>.glsl` and the
+/// names it gives the material's values and textures.
+class CustomSurface {
+  CustomSurface._(this.hash, this.text, this.flags, this.members, this.roles);
+
+  /// The first 16 hex digits of the SHA-256 of the file's text with the hash
+  /// left out.
+  final String hash;
+
+  /// The GLSL file.
+  final String text;
+
+  /// The surface's flags by name, such as `specular` for SURFACE_SPECULAR.
+  final List<String> flags;
+
+  /// The parameter block's members, each with the material's scalars it
+  /// takes as (buffer, scalar) and its parameter's key.
+  final List<SurfaceMember> members;
+
+  /// The sampler of each material texture input, by its role name.
+  final Map<int, String> roles;
+
+  /// The file's path in a game folder.
+  String get path => 'surfaces/$hash.glsl';
+
+  /// The surface function as `MCSM_material.surface` holds it.
+  String get uri => '$path#surface_$hash';
+}
+
+/// A member of a custom surface's parameter block.
+class SurfaceMember {
+  SurfaceMember(this.name, this.key, this.scalars);
+
+  /// The member's GLSL name.
+  final String name;
+
+  /// The material parameter it holds (16 hex digits), or the prefix of a UV
+  /// transform with `#0` or `#1` for its first four or last two scalars.
+  final String key;
+
+  /// The scalars it reads: (0, i) and (1, i) for Base and Main scalar i, or
+  /// (2, i) for pre-shader input i.
+  final List<(int, int)> scalars;
+
+  /// The GLSL type of the member.
+  String get type => scalars.length == 1 ? 'float' : 'vec${scalars.length}';
+}
+
+/// Makes the custom surface of a material from the Mesh body's pre-shader
+/// [values] (the text before the effect, possibly empty) and its material
+/// [part] (the `SURFACE_` defines, `surfaceNormal` and `surface`), with the
+/// compiled [slot] (materialRecord) that gives the parameters and textures.
+/// [name] gives a key's name, such as `Material - Diffuse Color`, or null.
+/// Throws [FormatException] when the body reads a scalar that no parameter,
+/// transform or pre-shader input of the slot holds.
+CustomSurface customSurface(
+  String values,
+  String part,
+  Map<String, Object?> slot,
+  String? Function(String key) name,
+) {
+  final members = _members(slot, name);
+  final byScalar = <(int, int), (SurfaceMember, int)>{};
+  for (final m in members) {
+    for (final (i, s) in m.scalars.indexed) {
+      byScalar.putIfAbsent(s, () => (m, i));
+    }
+  }
+  final used = <SurfaceMember>{};
+  String member((int, int) s, String what) {
+    final hit = byScalar[s];
+    if (hit == null) throw FormatException('$what reads no parameter');
+    used.add(hit.$1);
+    return hit.$1.scalars.length == 1
+        ? hit.$1.name
+        : '${hit.$1.name}.${'xyzw'[hit.$2]}';
+  }
+
+  // The material rows that the surface reads, scalar by scalar.
+  var code = part.replaceAllMapped(
+    RegExp(r'MATERIAL_(BASE|MAIN)\((\d+)\)\.([xyzw]+)'),
+    (m) {
+      final buffer = m[1] == 'BASE' ? 0 : 1;
+      final row = int.parse(m[2]!) * 4;
+      final lanes = [
+        for (final c in m[3]!.split(''))
+          member((buffer, row + 'xyzw'.indexOf(c)), m[0]!),
+      ];
+      return lanes.length == 1
+          ? lanes.single
+          : 'vec${lanes.length}(${lanes.join(', ')})';
+    },
+  );
+  if (code.contains('MATERIAL_')) {
+    throw const FormatException('a whole material row');
+  }
+
+  // The pre-shader values, from the inputs that the renderer appends after
+  // the rows, then the material time.
+  final inputs = slot['inputs'] as int;
+  final lines = <String>[];
+  final names = <String>[];
+  if (values.trim().isNotEmpty) {
+    final read = RegExp(r'uintBitsToFloat\(cb\d+\.data\[(\d+)\]\.([xyzw])\)');
+    final rows = (slot['rows'] as List).cast<int>().toSet();
+    FormatException? last;
+    for (final size in rows) {
+      final first = (size + 3) ~/ 4 * 4;
+      try {
+        final out = <String>[];
+        for (final m in RegExp(
+          r'^  (pre\d+) = (.*);$',
+          multiLine: true,
+        ).allMatches(values)) {
+          out.add(
+            '  ${m[1]} = ${m[2]!.replaceAllMapped(read, (r) {
+              final i = int.parse(r[1]!) * 4 + 'xyzw'.indexOf(r[2]!) - first;
+              if (i == inputs) return 'Object.sObjectMaterialTime';
+              if (i < 0 || i > inputs) {
+                throw const FormatException('a read outside the inputs');
+              }
+              return member((2, i), 'pre-shader input $i');
+            })};',
+          );
+          names.add(m[1]!);
+        }
+        lines
+          ..clear()
+          ..addAll(out);
+        last = null;
+        break;
+      } on FormatException catch (e) {
+        names.clear();
+        last = e;
+      }
+    }
+    if (last != null) throw last;
+  }
+
+  // The textures by role.
+  final roles = <int, String>{};
+  final textures = (slot['textures'] as List? ?? const []).cast<Map>();
+  code = code.replaceAllMapped(RegExp(r'TEX\((\d+)\), '), (m) {
+    final input = int.parse(m[1]!);
+    final role = roles[input] ??= () {
+      final t = textures.where((t) => t['input'] == input).firstOrNull;
+      return t == null
+          ? 'emptyInput$input'
+          : _glslName(name(t['key'] as String), t['key'] as String);
+    }();
+    return 'texture($role, ';
+  });
+
+  final flags = <String>[];
+  final body = StringBuffer();
+  for (final line in code.split('\n')) {
+    final f = RegExp(r'^#define SURFACE_(\w+)$').firstMatch(line.trim());
+    if (f != null) {
+      flags.add(_camel(f[1]!.toLowerCase().split('_')));
+      continue;
+    }
+    if (line.trim().isEmpty) continue;
+    body.writeln(line);
+  }
+  const h = '@HASH@';
+  final out = StringBuffer();
+  final kept = [
+    for (final m in members)
+      if (used.contains(m)) m,
+  ];
+  if (kept.isNotEmpty) {
+    out.writeln('uniform Material_$h {');
+    for (final m in kept) {
+      out.writeln('  ${m.type} ${m.name};');
+    }
+    out.writeln('};');
+  }
+  for (final role in {...roles.values}) {
+    out.writeln('uniform sampler2D $role;');
+  }
+  String own(String text) {
+    var t = text;
+    for (final n in names) {
+      t = t.replaceAll(RegExp('\\b$n\\b'), '${n}_$h');
+    }
+    return t;
+  }
+
+  if (lines.isNotEmpty) {
+    out
+      ..writeln('vec4 ${names.map((n) => '${n}_$h').join(', ')};')
+      ..writeln('void values_$h() {');
+    for (final l in lines) {
+      out.writeln(own(l));
+    }
+    out.writeln('}');
+  }
+  var functions = own(body.toString())
+      .replaceFirst(
+        'vec3 surfaceNormal(SurfaceIn s) {',
+        'vec3 surfaceNormal_$h(SurfaceIn s) {',
+      )
+      .replaceFirst(
+        'void surface(SurfaceIn s, inout SurfaceOut o) {',
+        'void surface_$h(in SurfaceIn s, inout SurfaceOut o) {',
+      );
+  if (lines.isNotEmpty) {
+    functions = functions.replaceAllMapped(
+      RegExp(
+        r'^(vec3 surfaceNormal_\S+\(SurfaceIn s\) \{|void surface_\S+\(in SurfaceIn s, inout SurfaceOut o\) \{)$',
+        multiLine: true,
+      ),
+      (m) => '${m[1]}\n  values_$h();',
+    );
+  }
+  out.write(functions);
+  final text = out.toString();
+  final hash = sha256.convert(utf8.encode(text)).toString().substring(0, 16);
+  return CustomSurface._(hash, text.replaceAll(h, hash), flags, [
+    for (final m in kept) m,
+  ], roles);
+}
+
+/// The parameters and UV transforms of [slot] as members, each with the
+/// scalars it fills.
+List<SurfaceMember> _members(
+  Map<String, Object?> slot,
+  String? Function(String key) name,
+) {
+  final out = <SurfaceMember>[];
+  final taken = <String>{};
+  String unique(String n) {
+    var u = n;
+    for (var i = 2; !taken.add(u); i++) {
+      u = '$n$i';
+    }
+    return u;
+  }
+
+  for (final p in (slot['parameters'] as List? ?? const []).cast<Map>()) {
+    final key = p['key'] as String;
+    final width = switch (p['value'] as int) {
+      0 => 1,
+      1 => 2,
+      2 => 3,
+      _ => 4,
+    };
+    final buffer = (p['flags'] as int) & 2 != 0 ? 0 : 1;
+    final row = p['row'] as int, input = p['input'] as int;
+    final n = unique(_glslName(name(key), key));
+    if (row >= 0) {
+      out.add(
+        SurfaceMember(n, key, [
+          for (var i = 0; i < width; i++) (buffer, row + i),
+        ]),
+      );
+    }
+    if (input >= 0) {
+      out.add(
+        SurfaceMember(row >= 0 ? unique('${n}Input') : n, key, [
+          for (var i = 0; i < width; i++) (2, input + i),
+        ]),
+      );
+    }
+  }
+  for (final t in (slot['transforms'] as List? ?? const []).cast<Map>()) {
+    final prefix = t['prefix'] as String;
+    final buffer = (t['flags'] as int) & 2 != 0 ? 0 : 1;
+    final base = _glslName(name(prefix), prefix);
+    final rows = (t['rows'] as List).cast<int>();
+    final ins = (t['inputs'] as List).cast<int>();
+    for (final (k, n) in const [(0, 4), (1, 2)]) {
+      if (rows[k] >= 0) {
+        out.add(
+          SurfaceMember(unique('${base}Uv$k'), '$prefix#$k', [
+            for (var i = 0; i < n; i++) (buffer, rows[k] + i),
+          ]),
+        );
+      }
+      if (ins[k] >= 0) {
+        out.add(
+          SurfaceMember(unique('${base}Uv${k}Input'), '$prefix#$k', [
+            for (var i = 0; i < n; i++) (2, ins[k] + i),
+          ]),
+        );
+      }
+    }
+  }
+  return out;
+}
+
+/// A GLSL name for a key: its name without the `Material - ` prefix in lower
+/// camel case, as `diffuseColor`, or `p` and its first eight hex digits.
+String _glslName(String? name, String key) {
+  if (name == null) return 'p${key.substring(0, 8)}';
+  final words = name
+      .replaceFirst(RegExp(r'^Material - ', caseSensitive: false), '')
+      .split(RegExp(r'[^A-Za-z0-9]+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
+  if (words.isEmpty) return 'p${key.substring(0, 8)}';
+  final n = _camel(words);
+  return RegExp(r'^[0-9]').hasMatch(n) ? 'p$n' : n;
+}
+
+String _camel(List<String> words) => [
+  words.first.toLowerCase(),
+  for (final w in words.skip(1))
+    w.isEmpty ? '' : '${w[0].toUpperCase()}${w.substring(1)}',
+].join();
