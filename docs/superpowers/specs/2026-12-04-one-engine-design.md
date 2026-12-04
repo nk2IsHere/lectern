@@ -92,6 +92,7 @@ is `tools/mcsm/lib/src/slice/`, `chore/` is `packages/mcsm_chore/lib/src/`.
 | R12 | A manifest without `season` reads as S1's | `chore/slice/slice_index.dart:77`; `game/scenes/season.dart:108`; `apps/.../launch/season_store.dart:39`; `telltale/.../profile.dart:74`; `mcsm_paths/lib/mcsm_paths.dart:43` | L | Refused with its fix; every live manifest holds its season |
 | R13 | Particles: one host per exe model | `game/look/runtime_particles.dart:15`; `mcsm_look/lib/src/render/builder/particle_state.dart:110` | E: traced per exe, two hosts decided 2026-11-13 | Stays |
 | R14 | The UI scenes blend in linear light in S2 | `apps/mcsm_player/lib/src/app/session/session.dart:185` | E [formats/s2/frame.md] | Stays in `GameSeason` |
+| R15 | Text layout arithmetic by exe: `layoutText(minecraft2:)` changes line heights, rounding and glyph texel offsets; S2's UI text draw passes it, Lua's `TextGetExtents` and S1's draws do not | `mcsm_look/lib/src/text/text_layout.dart:244`, `:407`, `:415`, `:425`, `:501`; `render/builder/ui_text.dart:835`; `game/api/misc.dart:173` | E [formats/telltale/visual/text.md]; the extents query of S2 not traced | A `GameSeason` field read by every caller; an oracle check of `TextGetExtents` in Minecraft2.exe |
 
 ### The engine rules
 
@@ -131,7 +132,7 @@ the data feature or call that decides whether S1's data reaches the rule at all.
 | dialogNodeItems | `game/session/session_wiring.dart:62` | both: GameApp.exe has neither string [formats/telltale/dialog-runtime.md] | rule items named by a braced GUID |
 | immediateStops | `bridge/bridge.dart:619` | ported | reached |
 | attachesInOwnScene | `game/session/session_wiring.dart:296` | not traced | two open scenes with agents of one name |
-| keyCallbacksDieWithAgent | `game/session/session_agents.dart:518` | not traced | key callbacks on the props of an agent that is destroyed and made again |
+| keyCallbacksDieWithAgent | `game/session/session_agents.dart:518` | both: drops them too [ORACLE ep101 adv_forestTreehouse] | reached: one path, the callbacks go (B3) |
 | voicelessLinesSilent | `bridge/bridge_chores.dart:160` | not traced | dialog lines without a recording |
 | nestedPlaysMasterCut | `chore/engine/engine.dart:197` | both [formats/telltale/chore.md "Master cuts"] | reached |
 | moverAdditiveMasks | `chore/engine/engine_gather.dart:576` | not traced | additive clips with absolute movers under higher priorities |
@@ -140,7 +141,7 @@ the data feature or call that decides whether S1's data reaches the rule at all.
 | skeletonsKeepMeshJoints | `chore/engine/engine_finish.dart:297` | ported | reached |
 | camelAudioInterfaces | `chore/engine/engine.dart:198` | both: S1's data has only the snake-case prefixes | camel-case audio interface agents |
 
-Counts: both 12 (with `exactJointSlerp`), ported 19, not traced 6.
+Counts at the inventory: both 12 (with `exactJointSlerp`), ported 19, not traced 6. Since then `keyCallbacksDieWithAgent` is traced in both.
 
 ### The UI mod
 
@@ -184,14 +185,14 @@ choice of each season's own art.
 | | F | E | L | D | All |
 |---|---|---|---|---|---|
 | Reading, converting, slicing | 7 | 2 | 7 | 0 | 16 |
-| Runtime, without the rules | 0 | 8 | 5 | 0 | 13 |
+| Runtime, without the rules | 0 | 9 | 5 | 0 | 14 |
 | Engine rules | 0 | 36 | 1 | 0 | 37 |
 | UI mod | 0 | 1 | 0 | 2 | 3 |
 | Player | 0 | 3 | 2 | 0 | 5 |
-| In this design | 7 | 50 | 15 | 2 | 74 |
+| In this design | 7 | 51 | 15 | 2 | 75 |
 | Renderer and shaders (elsewhere) | 3 | 1 | 0 | 0 | 4 |
 
-Of the 50 exe differences, seven have a side that is not traced: six rules and the 19 names of R2 as one row.
+Of the 51 exe differences, eight have a side that is not traced: six rules, R15's extents query and the 19 names of R2 as one row. R15 was found after the first count, while the census looked at `textShrinksToFit`.
 Nineteen more rules carry GameApp.exe's side only as the S1 port behaved.
 
 ## The target
@@ -245,7 +246,7 @@ room and Ep201 to Ep205; `$MCSM_DATA/evidence/oneengine/census.json`), with the 
 | dialogNodeItems | 7 flows with braced GUIDs | 23 | Reached or not by what the GUIDs are: oracle list |
 | camelAudioInterfaces | 26 camel-case interface agents (`audio_listenerInterface_creepyMansionBasement`) | 98 | Reached; GameApp.exe's prefixes are traced: stays |
 | aspectSetForces | `RenderSetAspectRatio` in 4 scripts (S1's AspectRatio.lua wraps it) | 4 | Reached: oracle list |
-| keyCallbacksDieWithAgent | `PropertyAddKeyCallback` in 46 scripts | 71 | Reached: oracle list |
+| keyCallbacksDieWithAgent | `PropertyAddKeyCallback` in 46 scripts | 71 | Reached; the oracle settles it: one path (B3) |
 | walkSpeedWithoutSource | `AgentGetForwardAnimVelocity` in DirectControl.lua, Game.lua and Trigger.lua, on walking agents | 5 | GameApp.exe's values for the treehouse's agents equal the port's (Jesse 2.7167282, Axel and Olivia 1.6346413, Reuben 0.83541006) [ORACLE ep101 adv_forestTreehouse]; no S1 call site found an agent without a source: stays, ported |
 | R2's 19 names | 9 called | 18 called | 8 bind for both exes by the oracle (B5); `DlgNodeGetNextNode` only from ToolDialog.lua and Tools.lua and the 10 names S1 never calls keep `tracedIn` |
 
@@ -272,6 +273,9 @@ Settled so far, at the treehouse's debug start (`$MCSM_DATA/evidence/oneengine/o
   S1 overlay and EpisodeBoot.lua's `GameMode()`, whose result is not used; the light composer's calls are in its
   editor commands (`CharLightComposer_AddLightingRig`, `CharLightComposer_GenerateBlockingChore`) and the rest take
   home-directory paths, which both exes answer false.
+- `keyCallbacksDieWithAgent`: GameApp.exe drops the callbacks Lua put on an agent's props when the agent goes, as
+  Minecraft2.exe does ([s2/bindings](../../formats/s2/bindings.md) "Scene swaps"); the port kept them for S1. The rule
+  goes and both seasons drop them.
 - `walkSpeedWithoutSource`: the treehouse's agents have a source in both exes and equal speeds (the census table).
 
 ### Per difference
