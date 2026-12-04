@@ -57,7 +57,7 @@ Layout is in layout pixels, y up.
 - Minecraft2.exe's layout takes a scale that multiplies the text's Glyph Scale (+0x54) and the next key's value (+0x58, Image Scale [INF]); Text Width stays.
 - It lays the text out at scale 1; with Text Shrink To Fit (+0x13a) set, while the layout has more than one page (its page records at +0x98, 0x30 bytes each; Max Lines To Display lines a page, one page when that is 0) and the scale is above Text Shrink To Fit Minimum Scale (+0x13c), it subtracts 0.05 and lays out again.
 - The reticle's noun (`ui_reticle_Noun.prop`: Text Width 4, Max Lines 1, Shrink To Fit) keeps "StampyCat & StacyPlays" on its one line so; without the shrink, its second line ("StacyPlays") is a page that never shows. The settings' controls screen keeps "Move Reticle/ Camera" on two lines at full size (Shrink To Fit from `ui_textMenu.prop`, no line limit). [ORACLE2 ep201 BeaconTown free walk, the pause menu's Controls]
-- The key exists in S1's `module_text2.prop` too; whether GameApp.exe shrinks is not traced, so the port shrinks S2's texts only.
+- Whether GameApp.exe shrinks is not traced. No S1 prop or script sets Text Shrink To Fit (S2's set it true in 15 props), so the port applies the key wherever it is set, in both seasons. [LOCAL the one engine census, `$MCSM_DATA/evidence/oneengine/`]
 
 ## Inline images [EXE 0x9f9ad0, 0xa05240, 0xa05380, 0x9fa7a0, 0xa05c30]
 

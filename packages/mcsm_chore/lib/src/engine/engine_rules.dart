@@ -27,7 +27,6 @@ final class EngineRules {
     required this.styleIdleGuides,
     required this.idlesMoveNothing,
     required this.aspectSetForces,
-    required this.textShrinksToFit,
     required this.dialogNodeItems,
     required this.immediateStops,
     required this.attachesInOwnScene,
@@ -155,9 +154,6 @@ final class EngineRules {
   /// boot").
   final bool aspectSetForces;
 
-  /// Text2 shrinks a text to fit its box (formats/telltale/visual/text.md).
-  final bool textShrinksToFit;
-
   /// A rule item named by a braced GUID is a dialog node's execution count
   /// (formats/telltale/dialog-runtime.md, "Dialog-node items").
   final bool dialogNodeItems;
@@ -263,7 +259,6 @@ final class EngineRules {
     styleIdleGuides: false,
     idlesMoveNothing: false,
     aspectSetForces: false,
-    textShrinksToFit: false,
     dialogNodeItems: false,
     immediateStops: false,
     attachesInOwnScene: false,
@@ -302,7 +297,6 @@ final class EngineRules {
     styleIdleGuides: true,
     idlesMoveNothing: true,
     aspectSetForces: true,
-    textShrinksToFit: true,
     dialogNodeItems: true,
     immediateStops: true,
     attachesInOwnScene: true,

@@ -176,7 +176,8 @@ void bindMiscApi(LuaContext ctx) {
             font,
             imageSize: s.textureSize,
             fontOf: s.season.markupFonts ? s.fontOf : null,
-            shrink: s.runtime.engine.rules.textShrinksToFit,
+            // Shrink To Fit where the text's key asks. No S1 data sets it.
+            shrink: true,
           ),
         );
       }
