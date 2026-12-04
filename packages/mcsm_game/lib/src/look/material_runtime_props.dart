@@ -360,6 +360,9 @@ class MaterialRuntimeProps {
                     },
               ],
               'materials': ?json['materials'],
+              // The glTF descriptions' texture infos index these.
+              'textures': ?json['textures'],
+              'images': ?json['images'],
               // Its bone list, as SliceIndex.meshJoints reads it.
               'bones': [
                 for (final m
