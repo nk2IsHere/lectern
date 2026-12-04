@@ -32,3 +32,4 @@ Rules:
 | [2026-11-11/look201](2026-11-11/look201/README.md) | S2's crafting items and result preview against the exe | quirks/Q-ui-s2-crafting-item-sizes.md |
 | [2026-12-02/evidence](2026-12-02/evidence/README.md) | the archive form of the captures that research scripts read | areas/testing.md |
 | [2026-12-03/standard_surface](2026-12-03/standard_surface/README.md) | the S2 materials that the standard surface draws within the bar, on the A/B harness | superpowers/specs/2026-12-03-one-shader-set-design.md |
+| [2026-12-04/material_gltf](2026-12-04/material_gltf/README.md) | the glTF materials of a slice against the Khronos validator and the `MCSM_material` schema | formats/port/material-extension.md |

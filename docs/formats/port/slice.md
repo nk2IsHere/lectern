@@ -27,6 +27,7 @@ How the walk finds files and how to run it is in [pipeline](../../areas/pipeline
 | `animations/_props/<anm stem>.json` | a prop clip: the sidecar only, for an agent without a skeleton |
 | `json/<ext>/<file>.json` | typed-JSON records of logic files (the source name keeps its extension: `json/scene/adv_x.scene.json`) |
 | `materials/<file>.gltf` | S2: the material records of a material prop or a mesh with no glb, in a materials-only glTF (S2 materials, below) |
+| `surfaces/<hash>.glsl` | S2: the custom surfaces of the materials that the standard surface does not draw ([material extension](material-extension.md)) |
 | `shaders/programs/`, `shaders/buffers.glsl`, `shaders/bundle/<metal\|vulkan>/<effect>.<k>.shaderbundle.gz` | S2: every program's GLSL by its key, the frame buffers' layout, and the compiled bundles per backend (below) |
 | `estores/<file>.json` | the shipped choice logs an episode's Lua reads, merged into one event list |
 | `flows/<dlog stem>.flow.json` | each dialog in our flow format ([flow](flow.md)) |
@@ -231,6 +232,7 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 ## S2 materials
 
 - Each material's record of named values goes under `MCSM_telltale_material` of the glTF material whose T3MeshMaterial handle matches it, or in `materials/<file>.gltf` ([materials](../s2/materials.md) "In a slice").
+- The same glTF material holds the material's values as glTF fields, KHR extensions and `MCSM_material`, with its textures as glTF textures of the document ([material extension](material-extension.md)).
 
 ## The manifest's records
 
