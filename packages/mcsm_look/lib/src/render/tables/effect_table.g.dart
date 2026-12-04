@@ -6,6 +6,17 @@ import '../builder/effect_programs.dart';
 /// The app's effects by the path of their pixel stage without its
 /// extension, such as `post/glow`.
 const effectTable = <String, EffectInfo>{
+  'depth/shadow': EffectInfo(
+    'depth/shadow.vert',
+    'depth/shadow.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+    ],
+    constants: [
+      (name: 'CASCADE', id: 0),
+      (name: 'CLIP_PLANES', id: 1),
+    ],
+  ),
   'hbao/ao': EffectInfo(
     'post/screen.vert',
     'hbao/ao.frag',
@@ -13,17 +24,24 @@ const effectTable = <String, EffectInfo>{
       (name: 'DEINTERLEAVED', values: [0, 1], vertex: false, pixel: true),
       (name: 'RECONSTRUCT_NORMALS', values: [0, 1], vertex: false, pixel: true),
     ],
-    constants: [(name: 'QUALITY', id: 0)],
+    constants: [
+      (name: 'QUALITY', id: 0),
+    ],
   ),
   'hbao/blur': EffectInfo(
     'post/screen.vert',
     'hbao/blur.frag',
-    constants: [(name: 'VERTICAL', id: 0), (name: 'WIDTH', id: 1)],
+    constants: [
+      (name: 'VERTICAL', id: 0),
+      (name: 'WIDTH', id: 1),
+    ],
   ),
   'hbao/deinterleave_depth': EffectInfo(
     'post/screen.vert',
     'hbao/deinterleave_depth.frag',
-    constants: [(name: 'DEINTERLEAVE', id: 0)],
+    constants: [
+      (name: 'DEINTERLEAVE', id: 0),
+    ],
   ),
   'hbao/deinterleave_normals': EffectInfo(
     'post/screen.vert',
@@ -31,12 +49,16 @@ const effectTable = <String, EffectInfo>{
     statics: [
       (name: 'RECONSTRUCT_NORMALS', values: [0, 1], vertex: false, pixel: true),
     ],
-    constants: [(name: 'DEINTERLEAVE', id: 0)],
+    constants: [
+      (name: 'DEINTERLEAVE', id: 0),
+    ],
   ),
   'hbao/reinterleave': EffectInfo(
     'post/screen.vert',
     'hbao/reinterleave.frag',
-    constants: [(name: 'DEINTERLEAVE', id: 0)],
+    constants: [
+      (name: 'DEINTERLEAVE', id: 0),
+    ],
   ),
   'particle/particle': EffectInfo(
     'particle/particle.vert',
@@ -69,7 +91,10 @@ const effectTable = <String, EffectInfo>{
     'post/screen.vert',
     'post/dof_blur_rows.frag',
   ),
-  'post/dof_half': EffectInfo('post/screen.vert', 'post/dof_half.frag'),
+  'post/dof_half': EffectInfo(
+    'post/screen.vert',
+    'post/dof_half.frag',
+  ),
   'post/dof_near': EffectInfo(
     'post/screen.vert',
     'post/dof_near.frag',
@@ -77,27 +102,52 @@ const effectTable = <String, EffectInfo>{
       (name: 'OF_NEAR', values: [0, 1], vertex: false, pixel: true),
     ],
   ),
-  'post/dof_reach': EffectInfo('post/screen.vert', 'post/dof_reach.frag'),
+  'post/dof_reach': EffectInfo(
+    'post/screen.vert',
+    'post/dof_reach.frag',
+  ),
   'post/final_resolve': EffectInfo(
     'post/screen.vert',
     'post/final_resolve.frag',
-    constants: [(name: 'EXTENDED_RANGE', id: 0)],
+    constants: [
+      (name: 'EXTENDED_RANGE', id: 0),
+    ],
   ),
   'post/gaussian_blur': EffectInfo(
     'post/gaussian_blur.vert',
     'post/gaussian_blur.frag',
-    constants: [(name: 'VERTICAL', id: 0)],
+    constants: [
+      (name: 'VERTICAL', id: 0),
+    ],
   ),
-  'post/glow': EffectInfo('post/screen.vert', 'post/glow.frag'),
-  'post/glow_prepare': EffectInfo('post/screen.vert', 'post/glow_prepare.frag'),
-  'post/linear_depth': EffectInfo('post/screen.vert', 'post/linear_depth.frag'),
-  'post/mip_array': EffectInfo('post/mip.vert', 'post/mip_array.frag'),
-  'post/motion_blur': EffectInfo('post/screen.vert', 'post/motion_blur.frag'),
+  'post/glow': EffectInfo(
+    'post/screen.vert',
+    'post/glow.frag',
+  ),
+  'post/glow_prepare': EffectInfo(
+    'post/screen.vert',
+    'post/glow_prepare.frag',
+  ),
+  'post/linear_depth': EffectInfo(
+    'post/screen.vert',
+    'post/linear_depth.frag',
+  ),
+  'post/mip_array': EffectInfo(
+    'post/mip.vert',
+    'post/mip_array.frag',
+  ),
+  'post/motion_blur': EffectInfo(
+    'post/screen.vert',
+    'post/motion_blur.frag',
+  ),
   'post/radial_blur': EffectInfo(
     'post/radial_blur.vert',
     'post/radial_blur.frag',
   ),
-  'post/smaa_final': EffectInfo('post/smaa_final.vert', 'post/smaa_final.frag'),
+  'post/smaa_final': EffectInfo(
+    'post/smaa_final.vert',
+    'post/smaa_final.frag',
+  ),
   'post/smaa_weights': EffectInfo(
     'post/smaa_weights.vert',
     'post/smaa_weights.frag',
