@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../constant_block.dart';
+import '../materials/look_material.dart';
 import '../materials/mesh_streams.dart';
 import '../materials/slice_materials.dart';
 import '../materials/t3_material.dart';
@@ -78,7 +79,7 @@ class SliceAssets {
   final _streams = <String, MeshStreams?>{};
   final _spheres = <String, List<BoundingSphere>>{};
   final _props = <String, _Prop?>{};
-  final _materials = <String, (T3Material, KeyValue)?>{};
+  final _materials = <String, SliceMaterial?>{};
   final _textures = <String, TextureInfo?>{};
 
   // alloc-cold: a diagnostics line now and then.
@@ -384,16 +385,12 @@ class SliceAssets {
   /// chain (the embedded material's own keys, then its parent props in
   /// order, depth first; formats/s2/materials.md "Where the values come
   /// from").
-  (T3Material, KeyValue)? material(String stem, MeshStreams mesh, int index) =>
+  SliceMaterial? material(String stem, MeshStreams mesh, int index) =>
       materialOf(stem, mesh.materialHandles, index);
 
   /// [material] by the mesh's material [handles] (MeshStreams'
   /// materialHandles, or [materialHandles]).
-  (T3Material, KeyValue)? materialOf(
-    String stem,
-    List<String> handles,
-    int index,
-  ) {
+  SliceMaterial? materialOf(String stem, List<String> handles, int index) {
     final key = '$stem#$index';
     final had = _materials[key];
     if (had != null || _materials.containsKey(key)) return had;
@@ -401,7 +398,7 @@ class SliceAssets {
   }
 
   // alloc-cold: a mesh material's first read.
-  (T3Material, KeyValue)? _newMaterial(
+  SliceMaterial? _newMaterial(
     String stem,
     List<String> handles,
     int index,
@@ -487,25 +484,26 @@ class SliceAssets {
 
   /// The material of mesh [stem] with the T3MeshMaterial handle [handle]
   /// (16 hex digits), as a draw reads it.
-  (T3Material, KeyValue)? materialOfHandle(String stem, String handle) =>
+  SliceMaterial? materialOfHandle(String stem, String handle) =>
       _material(stem, handle);
 
   /// The compiled material of material prop [prop] (`<name>.prop`) with its
   /// chain, as a mesh that names the prop reads it.
-  (T3Material, KeyValue)? propMaterial(String prop) =>
+  SliceMaterial? propMaterial(String prop) =>
       _propMaterial(symbolConcat('0' * 16, prop));
 
-  (T3Material, KeyValue)? _material(String stem, String raw) {
+  SliceMaterial? _material(String stem, String raw) {
     // Older slices padded a negative handle's signed hex with zeros in
     // front of its sign (`0-29ee…`).
     final handle = symbolHex(raw.substring(math.max(0, raw.indexOf('-'))));
     final glb = sliceGameFile(dir, 'meshes/$stem.glb');
-    final own = _ownMaterials[stem] ??= _sliceMaterials.of(
+    final own = _ownMaterials[stem] ??= _sliceMaterials.withLooks(
       '$stem.d3dmesh',
       head: () => _headJson(stem, glb!),
     );
     if (own.isEmpty) return _propMaterial(handle);
-    for (final e in own) {
+    for (final (:record, :look) in own) {
+      final e = record;
       if (symbolHex(e['resource'] as String) != handle) continue;
       final name = e['name'] as String;
       // The mesh's own copy first, then the rigs' (a character's meshes'
@@ -551,7 +549,11 @@ class SliceAssets {
         for (final p in parents) ..._baseRuntime(p),
         ...(e['runtime'] as Map).cast<String, String>(),
       };
-      return (T3Material.fromRecord({...e, 'runtime': runtime}), chain);
+      return SliceMaterial(
+        T3Material.fromRecord({...e, 'runtime': runtime}),
+        chain,
+        look,
+      );
     }
     // A mesh can embed some of its materials and name the others by their
     // prop (formats/s2/materials.md "Where it is stored"): Nurm's
@@ -580,8 +582,8 @@ class SliceAssets {
   /// material), the prop's compiled material is the draw's, and its chain
   /// is the prop's own keys, then its parents. [LOCAL
   /// skM1_axel201_body.d3dmesh, skM1_axel201_skM1_axel201_clothes_M.prop]
-  (T3Material, KeyValue)? _propMaterial(String handle) {
-    for (final (prop, record) in _materialProps) {
+  SliceMaterial? _propMaterial(String handle) {
+    for (final (prop, record, look) in _materialProps) {
       if (symbolConcat('0' * 16, prop) != handle) continue;
       var material = record;
       // Its base materials' runtime names under its own, as an embedded
@@ -600,20 +602,22 @@ class SliceAssets {
         // alloc: once per material prop a mesh names
         material = {...material, 'runtime': runtime};
       }
-      return (
+      return SliceMaterial(
         T3Material.fromRecord(material),
         (String key) => _propValue(prop, _key(key)),
+        look,
       );
     }
     return null;
   }
 
   /// Every material prop's compiled material.
-  late final List<(String, Map<String, Object?>)> _materialProps = [
+  late final List<(String, Map<String, Object?>, LookMaterial?)>
+  _materialProps = [
     for (final name in _sliceMaterials.propFiles())
       if (name.endsWith('.prop'))
-        for (final e in _sliceMaterials.of(name))
-          if (e['key'] == '__T3MaterialData__') (name, e),
+        for (final (:record, :look) in _sliceMaterials.withLooks(name))
+          if (record['key'] == '__T3MaterialData__') (name, record, look),
   ];
 
   late final _sliceMaterials = SliceMaterials(dir);
@@ -671,7 +675,8 @@ class SliceAssets {
   }();
 
   final _ownEmbedded = <String, Map<String, Map>>{};
-  final _ownMaterials = <String, List<Map<String, Object?>>>{};
+  final _ownMaterials =
+      <String, List<({Map<String, Object?> record, LookMaterial? look})>>{};
 
   /// Adds glb [f]'s embedded material props to [out] (the first of a name
   /// kept); its JSON chunk only: the binary is the mesh's streams.
@@ -743,4 +748,15 @@ class _Prop {
   _Prop(this.own, this.parents);
   final Map<String, Object?> own;
   final List<String> parents;
+}
+
+/// A mesh batch's material as a draw reads it. [look] is its glTF
+/// description, null for a material without `MCSM_material`. [compiled]
+/// and [chain] are the compiled record and the property chain that today's
+/// programs take their pass CRCs, parameter values and texture inputs from.
+final class SliceMaterial {
+  const SliceMaterial(this.compiled, this.chain, this.look);
+  final T3Material compiled;
+  final KeyValue chain;
+  final LookMaterial? look;
 }

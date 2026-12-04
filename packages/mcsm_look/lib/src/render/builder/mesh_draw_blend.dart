@@ -1,12 +1,20 @@
 part of 'mesh_draws.dart';
 
-/// `Material - Blend Mode` of [m] on agent [a], or a legacy material's
-/// blend key on the agent (T3Material.legacyBlend).
-int _blendMode(KeyValue agent, T3Material m, KeyValue chain) =>
-    switch (m.legacyBlend) {
-      final k? => keyEnum(agent, k, keyEnum(chain, 'Material - Blend Mode', 0)),
-      null => keyEnum(chain, 'Material - Blend Mode', 0),
-    };
+/// The blend mode of a material on agent [agent]. It is the material's own
+/// mode from its glTF description [look] or else `Material - Blend Mode` of
+/// its [chain], unless a legacy material's blend key on the agent gives one.
+/// The key is the description's runtime name for `blend`, else
+/// T3Material.legacyBlend.
+int _blendMode(
+  KeyValue agent,
+  T3Material m,
+  KeyValue chain,
+  LookMaterial? look,
+) {
+  final own = look?.blendMode ?? keyEnum(chain, 'Material - Blend Mode', 0);
+  final legacy = look == null ? m.legacyBlend : look.runtimeOf('blend');
+  return legacy == null ? own : keyEnum(agent, legacy, own);
+}
 
 /// The blend mode a material instance of [slot] with [blendMode] takes its
 /// passes by: its alpha form (alphaBlendMode) while the agent's `Render

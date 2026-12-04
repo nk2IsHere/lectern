@@ -232,7 +232,7 @@ DrawPlan _newMeshDrawPlan(
   final label = d.label;
   final warnings = f.context.warnings.length;
   final effect = passEffect(passType)!;
-  final glows = d.slot.glows;
+  final glows = d.glows;
   final lightVariant = d.lightmap != null ? 1 : 2;
   // The frame's own blocks the draw binds by role, as _Kept.again binds
   // them again.

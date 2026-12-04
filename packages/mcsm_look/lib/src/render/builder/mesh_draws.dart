@@ -13,6 +13,7 @@ import '../buffers/light_env_buffers.dart';
 import '../constant_block.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
+import '../materials/look_material.dart';
 import '../materials/mesh_streams.dart';
 import '../materials/program_choice.dart';
 import '../materials/t3_material.dart';
@@ -42,17 +43,27 @@ const _zero16 = '0000000000000000';
 
 final _visible = symbolConcat(_zero16, 'Material - Visible');
 
-/// A material instance's key [k] (hex) as its draw reads it: the mesh
-/// agent's value under the material's runtime name for it, else the
-/// material's own chain (formats/s2/materials.md "Parameter values"). A
+/// Whether a material instance's switch [field] of its glTF description,
+/// `visible` or `shadowCast`, is off as its draw reads it. The mesh agent's
+/// value under the material's runtime name for it wins over [own], the
+/// material's value (formats/s2/materials.md "Parameter values"). [key] (hex) is the
+/// switch's key in the chain of a material without the description. A
 /// batch whose `Material - Visible` is false does not draw: the
 /// notification's box shows one of its three icons so. [ORACLE2 ep201 new
 /// game: the treasure room's tutorial notification]
-Object? _materialKey(T3Material m, KeyValue chain, KeyValue agent, String k) {
-  if (m.runtime[k] case final rt?) {
-    if (agent(rt) case final v?) return v;
+bool _materialOff(
+  SliceMaterial m,
+  KeyValue agent,
+  String field,
+  String key,
+  bool own,
+) {
+  final look = m.look;
+  final rt = look == null ? m.compiled.runtime[key] : look.runtimeOf(field);
+  if (rt != null) {
+    if (agent(rt) case final v?) return v == false;
   }
-  return chain(k);
+  return look == null ? m.chain(key) == false : !own;
 }
 
 /// One mesh batch an agent draws this frame, with what every pass's draw
@@ -69,6 +80,7 @@ class MeshDraw {
     this.kindIndex,
     this.material,
     this.chain,
+    this.look,
     this.lightmap,
     this.lightmapTexture,
     this.meshBox,
@@ -86,10 +98,18 @@ class MeshDraw {
   /// mesh's batches of its kind (default or shadow; BufferMeshBatch's
   /// sMeshBatchIndex).
   final int batchIndex, kindIndex;
+
+  /// The compiled material that today's programs take their pass CRCs,
+  /// values and texture inputs from.
   final T3Material material;
 
   /// The material's property chain (formats/s2/materials.md).
   final KeyValue chain;
+
+  /// The material's glTF description (look_material.dart), null for a
+  /// material without it, whose draw reads the same values from [material]
+  /// and [chain].
+  final LookMaterial? look;
   final LightmapEntry? lightmap;
 
   /// The lightmap page's atlas texture stem.
@@ -130,6 +150,7 @@ class MeshDraw {
     _agent._read,
     material,
     chain,
+    look,
   );
 
   /// The blend mode the material instance takes its passes by
@@ -188,11 +209,9 @@ class MeshDraw {
   /// Drawn without culling: `Material - Double Sided` or the batch's usage
   /// bit 4. [ORACLE2 ep201 Treasure Room Intro]
   late final bool doubleSided =
-      (_agent.doubleSided[material] ??= keyBool(
-        chain,
-        'Material - Double Sided',
-        false,
-      )) ||
+      (_agent.doubleSided[material] ??=
+          look?.doubleSided ??
+          keyBool(chain, 'Material - Double Sided', false)) ||
       (batch.json['usage'] as int) & 4 != 0;
 
   /// Mirrored by its agent's render scale: `Render Global Scale` × `Render
@@ -213,6 +232,9 @@ class MeshDraw {
   /// Whether the agent casts env-light shadows ([castsEnvShadow]), read
   /// once for every light that asks.
   bool get castsEnvShadow => _agent.castsEnvShadow && _agent.materialCasts!;
+
+  /// Whether the material writes the glow target.
+  bool get glows => look?.glows ?? slot.glows;
 
   /// The agent's key-derived values (_AgentKeys), set by [_collect].
   late final _AgentKeys _agent;
@@ -272,8 +294,7 @@ class _MeshBatches {
 typedef _Batch = ({
   int index,
   int kind,
-  T3Material? material,
-  KeyValue? chain,
+  SliceMaterial? material,
   String? warning,
 });
 
@@ -298,24 +319,25 @@ _MeshBatches? _meshBatches(
     if (b.shadow != shadow) continue;
     final k = kind++;
     final m = assets.material(stem, mesh, b.material);
-    if (m == null || m.$1.slots[0] == null) {
+    if (m == null || m.compiled.slots[0] == null) {
       batches.add((
         index: i,
         kind: k,
         material: null,
-        chain: null,
         warning: '$stem batch $i: no material',
       ));
       continue;
     }
-    if (_materialKey(m.$1, m.$2, keys._read, _visible) == false) continue;
-    batches.add((
-      index: i,
-      kind: k,
-      material: m.$1,
-      chain: m.$2,
-      warning: null,
-    ));
+    if (_materialOff(
+      m,
+      keys._read,
+      'visible',
+      _visible,
+      m.look?.visible ?? true,
+    )) {
+      continue;
+    }
+    batches.add((index: i, kind: k, material: m, warning: null));
   }
   return _MeshBatches(
     mesh,
@@ -427,7 +449,7 @@ List<MeshDraw> _gather(BuildFrame f, Iterable<SceneAgent> agents, bool shadow) {
           continue;
         }
         if (a.textures case final swaps?
-            when !every && _swapHidden(b.material!, swaps)) {
+            when !every && _swapHidden(b.material!.compiled, swaps)) {
           continue;
         }
         final had = mb.draws[b.index];
@@ -439,8 +461,9 @@ List<MeshDraw> _gather(BuildFrame f, Iterable<SceneAgent> agents, bool shadow) {
               mb.mesh,
               b.index,
               b.kind,
-              b.material!,
-              b.chain!,
+              b.material!.compiled,
+              b.material!.chain,
+              b.material!.look,
               lm,
               lm == null ? null : _atlas(f, lm.page),
               mb.box,
@@ -753,8 +776,12 @@ ProgramChoice? _program(
   // both from frame to frame).
   final allowed = (_allowed[d.chain] ??= {})[d.slot] ??= materialAllowedDynamic(
     d.slot,
-    lightModel: keyEnum(d.chain, 'Material - Light Model', 3),
-    rimEnabled: keyBool(d.chain, 'Material - Light Rim Enable', false),
+    lightModel:
+        d.look?.lightModel ?? keyEnum(d.chain, 'Material - Light Model', 3),
+    rimEnabled:
+        d.look?.rimLight ??
+        keyBool(d.chain, 'Material - Light Rim Enable', false),
+    glows: d.glows,
   );
   // The choice is a function of these and the material slot, which the
   // slice's cached material keeps from frame to frame.

@@ -98,7 +98,7 @@ class MaterialRuntimeProps {
         out.add(null);
         continue;
       }
-      final (m, chain) = found;
+      final SliceMaterial(compiled: m, :chain) = found;
       out.add((
         name: m.name,
         values: [

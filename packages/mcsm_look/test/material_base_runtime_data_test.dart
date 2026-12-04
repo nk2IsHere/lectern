@@ -27,7 +27,7 @@ void main() {
         for (var i = 0; i < handles.length; i++)
           assets
               .materialOf('skM1_adminTransition_head', handles, i)
-              ?.$1
+              ?.compiled
               .runtime['2a2544fc43ef4221'],
       ];
       expect(runtimes, contains('1b07e61e8a1be71c'));

@@ -26,15 +26,16 @@ bool _materialCasts(SliceAssets assets, SceneAgent a, _AgentKeys keys) {
     if (mesh == null) continue;
     for (final b in mesh.batches) {
       final m = assets.material(stem, mesh, b.material);
-      final slot = m?.$1.slots[0];
+      final slot = m?.compiled.slots[0];
       if (slot == null) continue;
       final mode = _passBlendMode(
         keys,
         slot,
-        _blendMode(keys._read, m!.$1, m.$2),
+        _blendMode(keys._read, m!.compiled, m.chain, m.look),
       );
       if (slot.pass(5, blendMode: mode) == null) continue;
-      if (_materialKey(m.$1, m.$2, keys._read, _castEnable) != false) {
+      final own = m.look?.castsShadow ?? true;
+      if (!_materialOff(m, keys._read, 'shadowCast', _castEnable, own)) {
         return true;
       }
     }

@@ -93,18 +93,19 @@ bool drawsTranslucent(
 /// The dynamic features a material instance allows: all but those its light
 /// model excludes, the rim light unless `Material - Light Rim Enable`, the
 /// buffer fetches unless its shader inputs ask for them (bit 16), and glow
-/// output unless it glows. Light models 0–11: Unlit, VertexLit, Diffuse,
-/// Phong, PhongGloss, Toon, two PBS, Cloth, Hair, Skin, Hybrid Cloth.
-/// [formats/s2/shaders.md]
+/// output unless it glows ([glows], else the slot's). Light models 0–11 are
+/// Unlit, VertexLit, Diffuse, Phong, PhongGloss, Toon, two PBS, Cloth, Hair,
+/// Skin, Hybrid Cloth. [formats/s2/shaders.md]
 int materialAllowedDynamic(
   MaterialSlot slot, {
   int lightModel = 3,
   bool rimEnabled = false,
+  bool? glows,
 }) {
   var m = ~_lightModelExcluded[lightModel.clamp(0, 11)] & 0xffffffff;
   if (!rimEnabled) m &= ~rimLight;
   if (slot.shaderInputs[0] & 0x10000 == 0) m &= ~_fetches;
-  if (!slot.glows) m &= ~glowOutput;
+  if (!(glows ?? slot.glows)) m &= ~glowOutput;
   return m;
 }
 
