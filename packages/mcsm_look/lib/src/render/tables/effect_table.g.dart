@@ -12,7 +12,8 @@ const effectTable = <String, EffectInfo>{
     statics: [
       (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
       (name: 'OUTPUT_DEPTH', values: [0, 1], vertex: true, pixel: true),
-      (name: 'PULLED', values: [0, 1], vertex: true, pixel: false),
+      (name: 'PULLED', values: [0, 1], vertex: true, pixel: true),
+      (name: 'ALPHA', values: [0, 1], vertex: true, pixel: true),
     ],
   ),
   'depth/shadow': EffectInfo(

@@ -29,6 +29,9 @@ void main() {
         'layout(location = 0) in vec3 vsi0_TEXCOORD7;',
         'layout(location = 0) in vec4 vsi0_POSITION0;',
         'layout(location = 1) in vec3 vsi1_NORMAL0;',
+        // The alpha form's base coordinates, which the builder does not
+        // draw yet.
+        'layout(location = 2) in vec2 vsi2_TEXCOORD0;',
       ],
     );
   });

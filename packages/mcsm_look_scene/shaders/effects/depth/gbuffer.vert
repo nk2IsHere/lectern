@@ -5,7 +5,12 @@
 // frame. OUTPUT_DEPTH adds the linear depth. The main pass tests depth for
 // equality with this pass, which needs the main pass's position to the bit.
 // A skinned mesh has its world position and normal from the frame's
-// skinning. PULLED is the form of a pulled pass.
+// skinning. PULLED is the form of a pulled pass. ALPHA passes the
+// standard block's alpha test to the pixel stage: the base texture's
+// coordinates, TEXCOORD0 through the instance's and the material's
+// transforms as the exe's G-buffer stages take them, and the opacity, the
+// cutoff, the block's field bits and the base texture's layer of a pulled
+// draw.
 precision highp float;
 precision highp int;
 
@@ -15,9 +20,14 @@ precision highp int;
 // static SKINNED
 // static OUTPUT_DEPTH
 // static PULLED
+// static ALPHA
 
 #if PULLED
 #include "bodies/pulled.glsl"
+#if ALPHA
+layout(std430) readonly buffer RawPoolUV0 { float d[]; } poolUV0;
+vec2 vsi2_TEXCOORD0;
+#endif
 #if SKINNED
 // The frame's skinning output, its words per vertex and its normals in the
 // instance's flags. An output without normals leaves the mesh's own.
@@ -33,13 +43,23 @@ vec3 vsi1_NORMAL0;
 #endif
 #else
 #include "bodies/buffer_object.glsl"
+#if !SKINNED || ALPHA
+#include "bodies/buffer_instance.glsl"
+#endif
 #if SKINNED
 layout(location = 0) in vec3 vsi0_TEXCOORD7;
 #else
-#include "bodies/buffer_instance.glsl"
 layout(location = 0) in vec4 vsi0_POSITION0;
 #endif
 layout(location = 1) in vec3 vsi1_NORMAL0;
+#if ALPHA
+layout(location = 2) in vec2 vsi2_TEXCOORD0;
+#endif
+#endif
+#if ALPHA
+#include "bodies/standard_block.glsl"
+layout(location = 2) out vec2 alphaUv;
+layout(location = 3) flat out vec4 alphaValues;
 #endif
 
 invariant gl_Position;
@@ -61,6 +81,9 @@ void pull() {
 #else
   vsi0_POSITION0 = vec4(poolPOSITION.d[v * 3u], poolPOSITION.d[v * 3u + 1u], poolPOSITION.d[v * 3u + 2u], 1.0);
   vsi1_NORMAL0 = normal;
+#endif
+#if ALPHA
+  vsi2_TEXCOORD0 = vec2(poolUV0.d[v * 2u], poolUV0.d[v * 2u + 1u]);
 #endif
 }
 #endif
@@ -112,6 +135,17 @@ void main() {
   vec2 motion = vec2(-(onColumn(prev, Camera.sPrevViewProjectionMatrix, 0) / pw) + onColumn(w, Camera.sViewProjectionMatrix, 0) / cw,
                      -(onColumn(prev, Camera.sPrevViewProjectionMatrix, 1) / pw) + onColumn(w, Camera.sViewProjectionMatrix, 1) / cw);
   normalMotion = vec4((iv * view.x) / e + 0.5, (iv * view.y) / e + 0.5, fma(motion.x, 0.25, 0.5), fma(motion.y, 0.25, 0.5));
+#if ALPHA
+#if PULLED
+  loadStandard(Instance.materialBase);
+  float layer = float(pulledMaterials.data[Instance.materialTextures].x);
+#else
+  float layer = 0.0;
+#endif
+  vec2 uv = fma(vsi2_TEXCOORD0, Instance.sTexCoordTransform0.zw, Instance.sTexCoordTransform0.xy);
+  alphaUv = standardUv(STANDARD_FIELD_BASE, uv);
+  alphaValues = vec4(Standard.baseColor.w, Standard.scalars.x, uintBitsToFloat(Standard.bits.x), layer);
+#endif
 #if OUTPUT_DEPTH
   float z = fma(1.0, Camera.sTransposeViewZ.w,
                 fma(w.z, Camera.sTransposeViewZ.z, fma(w.y, Camera.sTransposeViewZ.y, w.x * Camera.sTransposeViewZ.x)));
