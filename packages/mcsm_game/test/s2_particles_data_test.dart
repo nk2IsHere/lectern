@@ -81,7 +81,11 @@ void main() {
     final dust = main.draws.where((d) => d.label.contains('fx_dustFloat'));
     expect(dust, hasLength(1));
     final d = dust.single;
-    expect(d.vertex, contains('s0000000001000.d00000000'));
+    // The exe's key s1000 d0, the vertex textures alone, is the app's
+    // particle effect with VERTEX_TEXTURE (constant 7) on.
+    expect(d.vertex, 'particle/particle.vert');
+    expect(d.pixel, 'particle/particle.frag');
+    expect(d.constants, [0, 0, 0, 0, 0, 0, 0, 1, 0, 0]);
     final g0 = d.geometry as InlineGeometry;
     expect(g0.stride, 60);
     final n = g0.bytes.length ~/ 240;
