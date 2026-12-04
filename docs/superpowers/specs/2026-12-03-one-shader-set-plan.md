@@ -449,10 +449,21 @@ alpha form drawn and pre-Z.
   declare only the uniform blocks that they read: the Vulkan form of an unread block keeps a dynamic uniform buffer
   in the pipeline's layout that the draw does not bind, which crashed NVIDIA's driver in 66 forms of this step. The
   player's build hook fails on a cooked Vulkan form that declares a block it does not read
-  (`hook/unread_blocks.dart`).
+  (`hook/unread_blocks.dart`). The plans of the five moments from this tree (`plans/head`) replay on the Mac as the
+  effect's before against the base (`after_routes.log`) and on the RTX without an error (`rtx/logs3/`).
+- Ep202 to Ep205 and ep205_female on migrated clones. `mcsm game update --migrations-only` takes them to format 2 with
+  this branch's writer (`game_update5.log`); the treehouse, the treasure room and Ep201 were migrated by the same
+  writer. `game check --files` reads 750,002 files with none damaged (`game_check.log`), every `MCSM_material` of the
+  five passes the schema (`schema.log`), and the values functions give their glTF fields bit for bit in 47,573
+  standard materials, each with a block (`check_values.log`). The five have the same three vertex function files as
+  Ep201. The player of this tree over a minute of an owner's route in each (`routes/`, `scripts/route_eps.sh`) runs
+  to its end with no renderer line. Its first run stopped the sim in Ep202's beacon town rebuilt: the workers'
+  cut mesh heads (`_headsJob` of `material_runtime_props.dart`) left out the documents' textures and images, which a
+  format 2 description's texture infos index. Not checked: Ep205's switch holds against `main`.
 
 Left, in this order:
-- `mesh_clustered`'s record on the RTX at Ep201's 381 s again on a quiet workstation.
+- `mesh_clustered`'s record on the RTX at Ep201's 381 s again on a quiet workstation, and Ep205's switch holds
+  against `main` there (perf.md "S2 switch holds by stage").
 - The linear depth. SceneForceLinearDepth draws the translucent meshes' depth (pass type 7) with the material's
   alpha beside it. Of the 680 shipped pixel stages of its 74 CRCs at quality 0, 608 read the material's values, such
   as an opacity that follows the angle to the view. 328 of the 680 vertex stages read the material's block, 24 of
