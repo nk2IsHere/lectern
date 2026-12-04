@@ -29,9 +29,9 @@ const seasonOverlays = {
 
 /// Lua functions whose calls decide a rule, by the rule.
 const ruleCalls = {
-  'sceneAgentPriorities': ['SceneSetAgentPriorities'],
+  'SceneSetAgentPriorities': ['SceneSetAgentPriorities'],
   'aspectSetForces': ['RenderSetAspectRatio'],
-  'preloadEndCallbacks': ['ScenePreload'],
+  'ScenePreload': ['ScenePreload'],
   'PropertyAddKeyCallback': ['PropertyAddKeyCallback'],
   'walkSpeedWithoutSource': ['AgentGetForwardAnimVelocity'],
 };

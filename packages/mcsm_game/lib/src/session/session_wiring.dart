@@ -290,9 +290,10 @@ extension _GameSessionWiring on GameSession {
       runtime.world.noteLocation(a.name, info);
     });
     scenes = SceneManager(slice, this);
-    if (runtime.engine.rules.sceneAgentPriorities) {
-      scenes.agentPriorityOf = (s) => agentPriority[s.nameLower] ?? 1000;
-    }
+    // Scenes order their agents by `SceneSetAgentPriorities`, whose setters
+    // only Minecraft2.exe's scripts call (formats/s2/bindings.md "On the
+    // treasure room's path"). A scene without a call keeps 1000.
+    scenes.agentPriorityOf = (s) => agentPriority[s.nameLower] ?? 1000;
     scenes.attachInOwnScene = runtime.engine.rules.attachesInOwnScene;
     // Agents are (name, scene): a name resolves to the live
     // agent's own entry first.

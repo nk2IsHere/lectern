@@ -124,7 +124,7 @@ extension GameSessionState on GameSession {
     // The engine parts only some exes have, each where its rule or binding
     // is (none of them on GameApp.exe's), in a fixed order.
     final rules = runtime.engine.rules, api = lua.api;
-    if (rules.sceneAgentPriorities) {
+    if (api.isBound('SceneSetAgentPriorities')) {
       w.map(agentPriority, w.str, w.int_);
     }
     if (rules.blendGraphWalkers) {
@@ -260,7 +260,7 @@ extension GameSessionState on GameSession {
     final events = r.ref<EventLogger?>();
     if (events != null) same(events, this.events, 'the event logger');
     final rules = runtime.engine.rules, api = lua.api;
-    if (rules.sceneAgentPriorities) {
+    if (api.isBound('SceneSetAgentPriorities')) {
       r.mapInto(agentPriority, r.str, r.int_);
     }
     if (rules.blendGraphWalkers) {

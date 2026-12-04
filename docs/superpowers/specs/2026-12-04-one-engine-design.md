@@ -125,8 +125,8 @@ the data feature or call that decides whether S1's data reaches the rule at all.
 | mapperNotesPressed | `game/input/input_dispatch.dart:69` | ported | reached |
 | styleIdleGuides | `game/ui/style.dart:65` and six more | both: S1's guides are `.style` files | `-IDLES.prop` guides |
 | idlesMoveNothing | `game/session/session_chores.dart:43`; `game/ui/style.dart:49` | both [formats/telltale/chore.md] | reached |
-| preloadEndCallbacks | `game/api/scenes.dart:54` | ported | ScenePreload calls with an end callback |
-| sceneAgentPriorities | `game/session/session_state.dart:127`; `session_wiring.dart:293` | ported | `SceneSetAgentPriorities` calls |
+| preloadEndCallbacks | `game/api/scenes.dart:54` | ported | none: no S1 script passes the callback; removed in B2 |
+| sceneAgentPriorities | `game/session/session_state.dart:127`; `session_wiring.dart:293` | ported | none: every setter binds for Minecraft2.exe only; removed in B2, its snapshot section kept by the binding |
 | aspectSetForces | `game/api/boot.dart:258` | ported | `RenderSetAspectRatio` calls |
 | textShrinksToFit | `game/api/misc.dart:179` | not traced [formats/telltale/visual/text.md] | texts whose box is smaller than their layout |
 | dialogNodeItems | `game/session/session_wiring.dart:62` | both: GameApp.exe has neither string [formats/telltale/dialog-runtime.md] | rule items named by a braced GUID |

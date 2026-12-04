@@ -323,9 +323,8 @@ extension GameSessionFrame on GameSession {
       render.delayTime = render.delayTime > dt ? render.delayTime - dt : 0;
     }
     idlePins?.afterTick(this);
-    // Scene preloads' end callbacks ([EngineRules.preloadEndCallbacks]) run
-    // here, the frame they were asked in (the
-    // reference's ruling: the exe's end follows its load speed).
+    // Scene preloads' end callbacks run here, the frame they were asked in
+    // (the reference's ruling: the exe's end follows its load speed).
     final preloaded = preloadCallbacks;
     while (preloaded.isNotEmpty && !_closed) {
       lua.sm.pcallMain(preloaded.removeAt(0), const []);

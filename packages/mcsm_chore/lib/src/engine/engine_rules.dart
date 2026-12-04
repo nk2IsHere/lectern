@@ -26,8 +26,6 @@ final class EngineRules {
     required this.mapperNotesPressed,
     required this.styleIdleGuides,
     required this.idlesMoveNothing,
-    required this.preloadEndCallbacks,
-    required this.sceneAgentPriorities,
     required this.aspectSetForces,
     required this.textShrinksToFit,
     required this.dialogNodeItems,
@@ -153,14 +151,6 @@ final class EngineRules {
   /// by props").
   final bool idlesMoveNothing;
 
-  /// ScenePreload's end callback runs at the end of the call's frame
-  /// (formats/s2/bindings.md "Scene swaps").
-  final bool preloadEndCallbacks;
-
-  /// Scenes order their agents by `SceneSetAgentPriorities`
-  /// (formats/s2/bindings.md "On the treasure room's path").
-  final bool sceneAgentPriorities;
-
   /// `RenderSetAspectRatio` forces the aspect (formats/s2/bindings.md "The
   /// boot").
   final bool aspectSetForces;
@@ -272,8 +262,6 @@ final class EngineRules {
     mapperNotesPressed: false,
     styleIdleGuides: false,
     idlesMoveNothing: false,
-    preloadEndCallbacks: false,
-    sceneAgentPriorities: false,
     aspectSetForces: false,
     textShrinksToFit: false,
     dialogNodeItems: false,
@@ -313,8 +301,6 @@ final class EngineRules {
     mapperNotesPressed: true,
     styleIdleGuides: true,
     idlesMoveNothing: true,
-    preloadEndCallbacks: true,
-    sceneAgentPriorities: true,
     aspectSetForces: true,
     textShrinksToFit: true,
     dialogNodeItems: true,

@@ -51,7 +51,7 @@ void bindSceneApi(LuaContext ctx) {
       _ => 0.0,
     };
     L.setTop(0);
-    if (done is LuaFunction && s.runtime.engine.rules.preloadEndCallbacks) {
+    if (done is LuaFunction) {
       s.preloadCallbacks.add(done);
     }
     if (name == null) return 0;
