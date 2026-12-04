@@ -49,6 +49,41 @@ void main() {
     },
   );
 
+  test('a shadow whose input closes stops the feed with one line', () async {
+    final dir = Directory.systemTemp.createTempSync('shadow_feed');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    // A shadow that reads its configuration and one line, closes its input
+    // and ends a little later.
+    final exe = File('${dir.path}/shadow')
+      ..writeAsStringSync(
+        '#!/bin/sh\nread a\nread b\nexec 0<&-\necho closed\nsleep 2\n',
+      );
+    Process.runSync('chmod', ['+x', exe.path]);
+    final rec = RouteRecorder(_format, const {'seed': 1});
+    final log = <String>[];
+    final feed = SnapshotShadowFeed(
+      rec,
+      config: const {'slice': 'x'},
+      log: log.add,
+      start: ({required config, required lines, required log}) =>
+          ShadowProcess.start(exe.path, config: config, lines: lines, log: log),
+    );
+    for (var i = 0; i < 200 && !log.any((l) => l.contains('closed')); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    final pad = 'x' * 4096;
+    for (var i = 0; i < 400 && rec.onLine != null; i++) {
+      rec.addFrame(1 / 60, {'pad': pad});
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(rec.onLine, isNull);
+    expect(
+      log.where((l) => l.startsWith('snapshot shadow: stopped taking')),
+      hasLength(1),
+    );
+    feed.close();
+  });
+
   test('a write that fails stops the feed with one line', () async {
     final rec = RouteRecorder(_format, const {'seed': 1});
     final log = <String>[];

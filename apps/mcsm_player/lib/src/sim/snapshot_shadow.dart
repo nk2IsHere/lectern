@@ -7,6 +7,7 @@
 // `prismarine run` runs). It is found at `MCSM_SNAPSHOT_SHADOW`, else in the
 // player's build/snapshot-shadow of the repository that holds the running
 // program.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:mcsm_game/mcsm_game.dart' show RouteRecorder, ShadowProcess;
@@ -59,6 +60,27 @@ class SnapshotShadowFeed {
         startSnapshotShadow,
   }) {
     recorder.onLine = _line;
+    // The shadow's input takes its writes in the zone of its first one,
+    // here. A write to a shadow whose input has closed fails there and not
+    // in the call that made it.
+    runZonedGuarded(
+      () => _start(start, config),
+      (e, _) => _stop(
+        'snapshot shadow: stopped taking the recording ($e); this run '
+        'writes no more snapshots',
+      ),
+    );
+  }
+
+  void _start(
+    Future<ShadowProcess?> Function({
+      required Map<String, Object?> config,
+      required List<String> lines,
+      required void Function(String) log,
+    })
+    start,
+    Map<String, Object?> config,
+  ) {
     start(config: config, lines: [...recorder.lines], log: log).then((sh) {
       if (_stopped) {
         sh?.close();
