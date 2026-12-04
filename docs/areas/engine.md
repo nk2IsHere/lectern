@@ -202,8 +202,9 @@ upgrade needs the patches applied again and a rebuild; patch author lines are ne
   HDR.
 - Captures byte-identical on the stock, the previous and the new engine (D1 and the capture sets, [testing](testing.md)).
 - On Vulkan the validation layer must stay clean (gpu_smoke, treehouse real time, Ep101 routes).
-- Windows and Linux builds and the cross-arch checksums are not checked by CI while it is paused; check changes on those
-  paths on the workstation or the Windows VM by hand.
+- The cross-arch checksums run in the native job of `test.yml` ([testing](testing.md) "CI"). The player builds on
+  Windows and Linux only in `release.yml`, for a tag. Check a change on those paths on the workstation or the Windows VM
+  by hand.
 - macOS HDR: `$MCSM_DATA/evidence/engine-next/hdr/check.sh` draws extended sRGB 2.0 and 4.0 beside SDR white. On the
   reference Mac's display (2026-12-01) the owner saw both brighter than white; the surfaces hold 1.0, 2.0 and 4.0 as half
   floats on layers with the high dynamic range and a content headroom of 4.

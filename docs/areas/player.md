@@ -85,15 +85,50 @@ reads our sources through `readText`, which gives LF for CRLF files.
 
 A release is one bundle per target with the player, the `mcsm` tool that makes the game folder, impellerc of the
 engine and the files that both read at run time. It holds no game data. One script per OS in `tools/release/` builds
-it from the checkout on that OS and writes the bundle with its SHA-256 into `build/release/`. The bundle's name is
-`PRODUCT_NAME` of the macOS runner's `AppInfo.xcconfig`, the one place that sets it. The version is the player's
-pubspec `version:`.
+it from the checkout on that OS for the CPU of that computer and writes the bundle with its SHA-256 into
+`build/release/`. The bundle's name is `PRODUCT_NAME` of the macOS runner's `AppInfo.xcconfig`, the one place that
+sets it. The version is the player's pubspec `version:`.
 
 | OS | Script | Bundle |
 |---|---|---|
 | macOS | `tools/release/macos.sh` | `<Name>-<version>-macos.dmg` with the universal `<Name>.app`, an ad hoc signature only. The tool for x64 Macs needs `$DART_X64`, the `dart` of an x64 Dart SDK of the same version, which runs under Rosetta. Without it the tools are arm64 only |
-| Windows | `tools\release\windows.ps1` | `<Name>-<version>-windows-x64.zip` of the folder `<Name>\`, with the C++ runtime's DLLs |
-| Linux | `tools/release/linux.sh`, in the container of `tool/linux/Dockerfile` | `<Name>-<version>-linux-x64.tar.gz` of the folder and `<Name>-<version>-linux-x64.AppImage` of the same folder, made by appimagetool (`$APPIMAGETOOL`) |
+| Windows | `tools\release\windows.ps1` | `<Name>-<version>-windows-<cpu>.zip` of the folder `<Name>\`, with the C++ runtime's DLLs, for `x64` or `arm64` |
+| Linux | `tools/release/linux.sh`, on Ubuntu 24.04 as in the container of `tool/linux/Dockerfile` | `<Name>-<version>-linux-<cpu>.tar.gz` of the folder and `<Name>-<version>-linux-<cpu>.AppImage` of the same folder, made by appimagetool (`$APPIMAGETOOL`), for `x64` or `arm64` |
+
+`tools/release/check.sh <bundle> [--player]` checks a bundle from a copy outside the checkout: its `.sha256` file,
+the version in `Info.plist`, the exe's version resource or the AppImage's desktop entry, `bundle.json` against the
+checkout's version, commit and engine, the bundled `mcsm` and impellerc started with only the system's folders on
+`PATH` and, with `--player`, the player's start over an empty data folder up to the setup's main menu.
+
+#### Making a release
+
+GitHub Actions builds the bundles of a release from a pushed tag (`.github/workflows/release.yml`). Set the new
+version in `apps/mcsm_player/pubspec.yaml`, land it on `main`, then tag that commit with the release notes as the tag's
+message and push the tag:
+
+```sh
+git tag -a v0.2.0 -m "<the release notes>"
+git push origin v0.2.0
+```
+
+The workflow stops at once when the tag is not `v` and the pubspec's version. Then one job per target builds and checks
+its bundle on the patched engine of `prismarine.yaml`, which `tools/ci/prismarine.sh` fetches from prismarine's release:
+`macos-universal` on an arm64 Mac with the x64 Dart SDK under Rosetta, `linux-x64` and `linux-arm64` on Ubuntu 24.04,
+where the player starts in a headless mutter session on Mesa's Vulkan (`tools/ci/wayland.sh`), and `windows-x64` and
+`windows-arm64`. The Windows runners have no Vulkan driver. A failed start of the player there does not fail the job.
+The last job writes `SHA256SUMS` and makes a draft release of the tag with every bundle and its `.sha256`. The notes are
+the tag's message, or GitHub's list of the changes for a tag without one.
+
+The draft waits for `release.json`. In a checkout of the tag on the Mac, the private repository's
+`release/release-json.sh --bundles=<empty folder> --fetch --upload` downloads the draft's bundles with the GitHub CLI,
+writes `release.json` from them and the registry of `mcsm game migrations --json`, signs it with the key of
+`secrets/release.env` and uploads it to the draft. Then publish the draft on GitHub. Its script is
+`packages/mcsm_update/tool/release_json.dart`, which reads the key from `LECTERN_RELEASE_KEY`.
+
+With the key's seed as the repository secret `LECTERN_RELEASE_KEY`, the last job signs and uploads `release.json`
+itself, with the registry of the Linux x64 bundle's own tool, and the draft only waits to be published. To build a tag
+again, run the workflow `release` by hand with the tag. It replaces the bundles of the tag's draft and refuses a
+published release. Turning off its `arm64` input leaves out the arm64 bundles of Linux and Windows.
 
 `McsmRelease` of `mcsm_paths` finds the release that holds the running program, the player's or the tool's, by
 the file `bundle.json` (version, commit, engine, target):
@@ -159,10 +194,10 @@ available" under the main page's buttons. The Game tab of Settings holds these r
 
 `release.json` holds `version`, `date`, `engine`, `gameFormat`, `remakeBelow` and `migrations` from `mcsm game
 migrations --json`, `notes` (the release's page) and `assets` with `file`, `size`, `sha256` and `url` for each of
-`macos-universal`, `windows-x64`, `linux-x64` (the AppImage) and `linux-x64-tarball`. The signature covers the file
-without its `signature` key as JSON with sorted keys and no white space, in UTF-8. The private repository's
-`release/release-json.sh` writes and signs it from the bundles of `tools/release/` with the key in its
-`secrets/release.env`.
+`macos-universal`, `windows-<cpu>`, `linux-<cpu>` (the AppImage) and `linux-<cpu>-tarball`, where `<cpu>` is `x64` or
+`arm64`. A player takes the asset of its own OS and CPU. The signature covers the file without its `signature` key as
+JSON with sorted keys and no white space, in UTF-8. `release_json.dart` writes and signs it as "Making a release"
+describes.
 
 The data folder holds `updates/check.json` (the last check and a newer release), `updates/<version>/` (its
 `release.json` and the unpacked bundle), `updates/self-update.log` and `versions/<version>/`, which keeps one version.
@@ -1041,6 +1076,12 @@ Each folder is under `$MCSM_DATA/evidence/`.
   the Gatekeeper dialog and Open Anyway on screen (an unattended run must not show it), SmartScreen on a downloaded
   zip, the setup's own start of the bundled tool and a computer without the redistributable or the SDKs. A player of a
   release logs "snapshot shadow: not built", a developer's line.
+- `release.yml` has not run on GitHub. Its macOS steps ran on the Mac and its Linux x64 steps in the container of
+  `tool/linux/Dockerfile`, each bundle's check passing with the player at the setup's main menu (on Metal and on Vulkan
+  with llvmpipe under headless mutter). The engine archives of prismarine5 for `linux-arm64` and `windows-arm64` hold no
+  impellerc. `prismarine engine` refuses such an engine. The arm64 jobs stop at the engine step until an engine release
+  packs impellerc for arm64. Not checked: the Windows steps, Xcode on the macos-26 runner, the player's start on a
+  Windows runner and the signing step with the secret.
 - `--menu-press` stops the Linux player at its first picture with a null check in `RenderRepaintBoundary.toImage` on
   the headless GNOME Shell, with and without `--background=on`; the menu and the setup draw without it. Not traced.
 - Updates (`$MCSM_DATA/evidence/updater/`): an update from 0.1.0 to 0.1.1 and a go back, both built from the branch,

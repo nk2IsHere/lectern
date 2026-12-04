@@ -268,8 +268,8 @@ Measured on prismarine4 (2026-12-03): the macOS app is 151 MB in a 68 MB `.dmg`,
 folder 82 MB in a 40 MB zip, the Linux folder 108 MB in a 45 MB tarball and a 41 MB AppImage. The Dart SDK compiles no macOS x64 program on an arm64 Mac, and lipo does not join two
 Dart programs into one file. The macOS app holds the tool of each CPU and a launcher that starts the one of the Mac's
 CPU. The script builds the x64 tool with the `dart` of an x64 SDK of the same version under Rosetta (`$DART_X64`).
-The Linux bundles need glibc 2.38 or newer, that of the container's Ubuntu 24.04. Linux arm64 and Windows arm64
-follow when a tester has the hardware.
+The Linux bundles need glibc 2.38 or newer, that of the container's Ubuntu 24.04. Linux and Windows have a bundle
+for arm64 too, built on GitHub's arm64 runners.
 
 - **macOS:** `Lectern.app` with the tools in `Contents/Helpers/`, in a `.dmg`. Without a Developer ID, the app has an
   ad hoc signature and macOS refuses it on first open until the player allows it in System Settings, Privacy &
@@ -296,11 +296,12 @@ A release is built by the script of its OS in `tools/release/` (`macos.sh`, `win
 [player](../../areas/player.md) "Releases"): `prismarine build` for the target, the `mcsm` tool built by `dart build
 cli` with its native library, impellerc of the engine with its `shader_lib/`, the mods and the shader sources that the
 tools read copied into the bundle with `bundle.json`, the bundle packed and its SHA-256 written. The scripts hold no
-secrets and no machine names; the signature of `release.json` stays with the private tools. The generic part, a
+secrets and no machine names. The key that signs `release.json` stays with the owner. The generic part, a
 bundle of an app with extra files, is a candidate for a `prismarine package` command (decided case by case for that
 command, decisions.md). Each release is built from a commit of `main` that passed the gate, with the engine release
-of its `prismarine.yaml`. CI is paused: the Mac builds macOS, the workstation's container builds Linux and the
-Windows PC builds Windows. The owner publishes.
+of its `prismarine.yaml`. GitHub Actions builds every bundle from the pushed tag of the release on GitHub's runners,
+arm64 included, into a draft release (`release.yml`, [player](../../areas/player.md) "Making a release"). The owner
+signs `release.json` on the Mac and publishes the draft. A repository secret with the key lets CI sign too.
 
 The player's version has the form `MAJOR.MINOR.PATCH` (0.x until the owner calls a release 1.0). MINOR grows with a
 release that changes the game folder's format or adds a feature, PATCH with a fix that does not. The version is the
@@ -338,7 +339,8 @@ release script signs the file with the owner's Ed25519 key, kept in the private 
 does not track. The player holds the public key and refuses a file whose signature fails. The signature covers the
 file without its `signature` key as JSON with sorted keys and no white space. The player checks it with the Dart
 package `cryptography`, pure Dart in the player, the tool and the tests alike. A Linux install from the tarball takes
-the tarball, one from the AppImage the AppImage.
+the tarball, one from the AppImage the AppImage. Linux and Windows have the same keys for arm64 (`windows-arm64`,
+`linux-arm64`, `linux-arm64-tarball`). An install takes the asset of its own CPU.
 
 ### Hosting
 

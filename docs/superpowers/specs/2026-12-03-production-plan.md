@@ -101,6 +101,15 @@ and checked the same way, the setup over an empty data folder too; the Windows z
 Windows. On a copy with the download's quarantine `spctl` rejects the ad hoc signature and `syspolicy_check` calls the
 missing notarization fatal. An Intel Mac, a computer that never had the SDKs or Rust, the Gatekeeper dialog on screen
 and SmartScreen on a downloaded copy are open.
+CI: `.github/workflows/release.yml` builds every bundle from a pushed tag `v<version>` on GitHub's runners (macOS
+universal, Linux and Windows for x64 and arm64) on the engine of `prismarine.yaml`, checks each with
+`tools/release/check.sh` and makes a draft release with `SHA256SUMS`; the owner signs `release.json` with
+`release-json.sh --fetch --upload` and publishes. The macOS job's steps ran on the Mac and the Linux x64 job's in the
+container of `tool/linux/Dockerfile`: the bundles were built from the branch and each check passed, the player
+reaching the setup's main menu on Metal and on Vulkan with Mesa's llvmpipe under headless mutter, the bundled tool
+starting natively and under Rosetta. The workflow has not run on GitHub. The engine archives of prismarine5 for
+linux-arm64 and windows-arm64 hold no impellerc, and their jobs stop at the engine step until an engine release packs
+an impellerc for arm64.
 
 **R3b. The README for players.** Once the first bundles are released, the README's Getting started splits in two:
 For players (download the bundle of your OS, open it, the setup does the rest) and For developers (today's steps:

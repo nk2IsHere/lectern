@@ -4,8 +4,8 @@
 
 Changes are proven by layers of checks: package test suites, the treehouse D1 reference, exact route replays with
 fingerprints, the regression corpus over every episode, the episode check for bringing up and sweeping an episode and
-the landing gate that runs before anything reaches `main`. CI is paused and the local gate on macOS is the only
-automatic check.
+the landing gate that runs before anything reaches `main`. CI on GitHub runs the tests that need no game data and the
+quick lints.
 
 ## Code
 
@@ -262,6 +262,25 @@ prismarine worktree with `dart tools/pin.dart link` runs the lints of that workt
   and analyze (Dart and format), then the Dart suites, clippy and the Flutter analysis in the land tree in place of the
   player-only `flutter analyze`. The tests of the lints run in prismarine's gate.
 
+### CI
+
+The workflows in `.github/workflows/` run the checks that need no game data, no private configuration and no build of
+the player. `lints.yml` runs on every push to `main` and every pull request, docs included: `tools/pin.dart check`,
+the generic patterns of `privacy_check`, `check_links`, `docs_index --check`, `code_shape`, `alloc` and `analyze
+--only=dart,format`, in a few minutes on Linux x64. `test.yml` runs on the pushes and pull requests that change code
+(`apps/`, `mods/`, `packages/`, `tools/mcsm/`, `tools/ci/` or the workspace's pubspecs):
+
+| Job | Runners | Checks |
+|---|---|---|
+| Dart packages | Linux x64 | `tools/ci/dart_tests.sh`: `dart test -x gamedata -x slicedata -x oracle` in every pure-Dart package with tests |
+| Flutter packages and the player | Linux x64 | the patched engine through `tools/ci/prismarine.sh`, the resolves and the player's programs cooked, the player's committed lock, `analyze --only=flutter` and `flutter test` without the data tags in the Flutter packages and the player |
+| native | x64 and arm64 of Linux, macOS and Windows | the Enlighten crate's build, `cargo test` and clippy, `mcsm_math`'s UCRT tests, the audio engine's parity on the synthetic slice with the render checksum `SYNTH_RENDER`, `mcsm_lua`'s native tests and the Enlighten library through its build hook |
+| Miri | Linux x64 | `cargo miri test` over the Enlighten crate |
+
+Only the native job runs on every OS and CPU. Native code builds per platform, and the portable maths must give the
+same bits on every machine ("Portable float" in [decisions](../memory/decisions.md)). The player's bundles are built
+by `release.yml` ([player](player.md) "Making a release").
+
 ### Test data
 
 A pure test runs on any checkout: it reads the repository alone, its sources and the fixtures in the packages'
@@ -298,7 +317,8 @@ sent to a new agent.
 
 ## Open items
 
-- CI (macOS, Linux and Windows builds, cross-arch checksums, Miri) is paused; it comes back only on the owner's word.
+- The workflows have not run on GitHub: Actions is off for the repository. `tools/ci/dart_tests.sh` and the lints passed
+  on the Mac without game data, the release job's Linux x64 steps in the container of `tool/linux/Dockerfile`.
 - Tests that still need private data, against "Test data": the `mcsm_enlighten` crate's `duster_oracle` needs a
   RenderDoc capture of the duster pass in `$MCSM_DUSTER_CAPTURE` (Cave Wonders' `cap3` is no longer kept; a new capture
   and a fixture of its words would make it an oracle fixture test) and its `slice_same` reads the `.enl` files extracted
