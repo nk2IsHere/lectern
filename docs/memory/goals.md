@@ -19,9 +19,7 @@ Done goals leave this page: their results live in the area docs and their choice
 ### Docs and README that show the game
 
 - The documentation cleaned up and pruned (the hard limit may drop to 800 lines then) and a README that shows off both seasons and the menus: what mcsm is, screenshots of S1 and S2 in play and of the main menu, how to get a game from one's own installs (owner, 2026-12-02).
-- Status: the docs are pruned (the area docs describe today's code; finished specs are gone) and the README is
-  rewritten with composed pictures from `tools/readme_images/`; the pictures wait for the owner's approval. The code
-  files over 800 lines are 31, so the limit at 800 needs that many splits first.
+- Status: done. The docs are pruned, the README shows both seasons and the menus, and since release 0.1.0 (2026-12-04) its Getting started has a part for players (the latest release) and one for developers (from source).
 
 ### The player made production grade
 
@@ -42,7 +40,7 @@ Done goals leave this page: their results live in the area docs and their choice
 
 - S2's 68,865 precompiled permutations (186 effects × feature bits, 486 node-compiled materials) folded back into effects written once with their features as flags, proven against the translated permutations by differential tests; S1's hand-ported shaders become the S1 effect set of the same framework ([design](../superpowers/specs/2026-11-07-s2-native-graphics-design.md)).
 - Graphics in standard, extensible formats (owner, 2026-11-04): glTF 2.0 meshes, scenes and materials (KHR extensions, one of ours for what has none: lightmaps, Enlighten, glow, the outline), standard images, readable GLSL effects; the exe's layouts stay the test oracle.
-- Status: one renderer and builder for both seasons is done (2026-11-29); the permutations are not folded yet.
+- Status: in progress ([design](../superpowers/specs/2026-12-03-one-shader-set-design.md), [plan](../superpowers/specs/2026-12-03-one-shader-set-plan.md)). On main: A1–A3 (the census, the cache of compiled entries, the season's numbers), B1–B3 (the standard surface, `MCSM_material`, one reader), C1–C3 (specialization constants in prismarine5, the effect tiers, post, particle and compute folded). On the long-lived branch `fix-shaders-next`, which holds every format change as one step from format 1 to 2 and lands with the one live migration at 0.2.0 (the owner, 2026-12-04): B4 (the materials migration), C4's shadow, C5's G-buffer, pre-Z, the standard block and `mesh_clustered` for standard materials (cost equal to the merged programs on the Mac and the RTX). Left: C5's library forms (vertex functions, custom surfaces) and linear depth, D1 (S1), E1–E3.
 
 ### Conversion in minutes, not hours
 
@@ -51,12 +49,12 @@ Done goals leave this page: their results live in the area docs and their choice
   once for the season (shared by its episodes and the female overlays), compile only what an episode draws with the
   rest on first use, and the folding of the permutations above (the owner, 2026-12-03: engine work after the
   production work; meanwhile a season plays from its first converted episode).
-- Status: not started.
+- Status: begun by the shader set: the cache of compiled entries makes Ep201's conversion 23 min (40 before) and Ep202's 12 (30), and S2's shaders compile in about 70 min from a cold cache (A3). The fold and E1's removal of the per-key programs come next; E3 measures the result.
 
 ### One engine for both seasons
 
 - One runtime and one handling path for both seasons, S1's data (its UI included) converted to S2's formats where they differ.
-- Status: the renderer is shared; the runtime and the data are not.
+- Status: in progress ([design](../superpowers/specs/2026-12-04-one-engine-design.md), [plan](../superpowers/specs/2026-12-04-one-engine-plan.md); the owner's three decisions in decisions.md "One engine"). Done: A1–A2, the census (B1), B2–B5 (GameApp.exe's eight shared bindings, key callbacks dropped with a re-added scene, three rules no S1 data reaches gone), C3 (one voice lookup). Left: C1 (S1's texture sidecars, after the shader set's look reads KTX2 directly), C2 (S1 without its four slicer switches, one S1 remake), E1–E2.
 
 ## Performance
 
