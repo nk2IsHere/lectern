@@ -541,8 +541,8 @@ classification. D1 stays byte-identical across the move.
 
 | | Today | Content cache (phase A) | Folded |
 |---|---|---|---|
-| Ep201's compiled stages, cold | 35,019 | 13,046 | a few custom-surface programs |
-| The season's compiled stages | 176,373 | 28,490 | about 5 times a few, plus nothing for the female overlays |
+| Ep201's compiled stages, cold | 35,019 | 13,137 measured (13,046 estimated) | a few custom-surface programs |
+| The season's compiled stages | 176,373 | 28,846 measured (28,490 estimated) | about 5 times a few, plus nothing for the female overlays |
 | S2 shader time per episode on the Mac | about 30 min | about 11 min cold, minutes warm | under 2 min |
 | S1 programs per episode | 50 (cached) | 50 | none |
 | Slice bundles per S2 episode | 0.49 to 0.78 GB with the cook's beside them | the same | a few MB |
@@ -551,6 +551,11 @@ The folded framework compiles when the app is built: about 200 programs, about 1
 conversion then needs impellerc for the custom-surface programs and Apple's Metal compiler only to precompile them; a
 custom program without a Metal library compiles its source when the player first uses it, which lets a macOS
 conversion run without Xcode.
+
+The season's run of plan step A3 on the workstation's Linux (8 CPUs, cold at Ep201, [perf](../../areas/perf.md)
+"Shader bundles at conversion") took 4,219 s for slices and cooks, 3,034 s of them the slices. The texts compiled
+exceed the estimate by 356: the key of an entry also holds the uniform blocks of its file, and a few texts differ only
+in those.
 
 ### Run time
 

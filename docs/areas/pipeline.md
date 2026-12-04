@@ -276,7 +276,8 @@ season's install of the same places without the options and without the checks.
   (`ShaderEntryCache` of prismarine_shaders). Each distinct text compiles once, also when many program keys share it
   under other file names, and a shard's bundle is put together from its entries byte for byte as impellerc writes it.
   A slice, a refresh or a cook compiles only the texts the cache lacks, and a new impellerc or Xcode compiles
-  everything once.
+  everything once. S2's five episodes compile 28,846 texts with a cold cache, about 70 minutes of slices and cooks on
+  the workstation ([perf](perf.md) "Shader bundles at conversion").
 - A change reaches the game folder through a refresh of what it touches, not a whole reslice. `tool/effects_refresh.dart
   <s2 install> <copy> [--only=<effect>,…]` in `tools/mcsm` rewrites the engine effects of an episode's copy (`--only`
   just those folders, a trailing `*` a prefix) and the slicer's own programs (`mcsm/`) as the current slicer would

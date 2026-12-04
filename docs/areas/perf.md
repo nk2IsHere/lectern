@@ -715,6 +715,20 @@ same cooked archives entry for entry. Linux compiles no Metal library. On the Ma
 of the bundles' process time and still compiles once for each entry whose Metal source differs, which includes the
 entry's own function name: the entry cache saves its compiles only across episodes, overlays and builds.
 
+The whole season with the entry cache, cold at Ep201, each episode's slice and cook in turn in one data root (the same
+container, load 6–10):
+
+| Episode | Slice | Texts compiled | Cook | Texts compiled |
+|---|---|---|---|---|
+| Ep201 | 1,094 s | 10,519 | 320 s | 2,618 |
+| Ep202 | 501 s | 2,951 | 222 s | 1,472 |
+| Ep203 | 324 s | 1,084 | 189 s | 1,190 |
+| Ep204 | 456 s | 2,359 | 175 s | 920 |
+| Ep205 | 659 s | 3,952 | 279 s | 1,781 |
+| The season | 3,034 s | 20,865 | 1,185 s | 7,981 |
+
+The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,373 stages. The cache holds 739 MB.
+
 ## How to check it
 
 - Measure on a quiet machine through the measure lock, in short windows (`--start-at=t:<s> --until=<s>`), A against B

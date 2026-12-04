@@ -31,6 +31,9 @@ order. Ep201's and Ep202's slices and cooks are byte for byte those of the shard
 **A3. The pin and the season's numbers.** The pin bump in mcsm, then `mcsm slice --only=shaders` of the five S2
 episodes into a scratch folder with a cold cache, timed. Check: the season compiles 28,490 stages or fewer; the times
 go into the design and pipeline.md.
+Done in part: the season on the workstation's Linux compiles 28,846 texts in 4,219 s of slices and cooks, 356 over
+the estimate (perf.md's table and the design's "Conversion"). The pin is the coordinator's, after prismarine lands.
+Not measured: the season on the Mac, with the Metal compiler.
 
 ## B: materials in glTF
 
@@ -71,11 +74,11 @@ a glTF field holds a pre-shader's result, while agents override its inputs at ev
 materials) and today's programs read the inputs. A field that is the result of parameters an agent can override
 therefore carries those parameters in `MCSM_material.parameters` and its expression as GLSL in the material's values
 function, as a custom surface carries them; the glTF field keeps the result of the defaults for viewers. The old
-records and their reader stay until C5 draws from the description and leave in E1. The same rewrite of each `.glb`'s JSON chunk renames S2's extra mesh
-streams from `_S2_<SEMANTIC>_<set>` to names by function, with their readers changed in the same commit (the [one
-engine design](2026-12-04-one-engine-design.md) P3); S2 then needs no migration step of its own for them. Check: `mcsm
-game update` on a copy of Ep201 and the treehouse; `game check`; plan replays byte-identical; the player over the
-treasure room route without a warning.
+records and their reader stay until C5 draws from the description and leave in E1. The same rewrite of each
+`.glb`'s JSON chunk renames S2's extra mesh streams from `_S2_<SEMANTIC>_<set>` to names by function, with their
+readers changed in the same commit (the [one engine design](2026-12-04-one-engine-design.md) P3); S2 then needs no
+migration step of its own for them. Check: `mcsm game update` on a copy of Ep201 and the treehouse; `game check`;
+plan replays byte-identical; the player over the treasure room route without a warning.
 
 ## C: the framework
 
@@ -144,8 +147,9 @@ episode's cook compiles no program.
 
 **E1. The shaders migration.** Format steps for S2 (`refresh` of `shaders`, `recook` of `programs`) and S1
 (`recook` of `programs`), `breaks: true`; the per-key program path, the merged programs' cook, the pass-CRC
-program choice and the old material records with their reader removed. Check: `mcsm game update` on copies of Ep201, Ep201's female overlay and the treehouse;
-`game check`; the player over each S2 episode's dump route without a warning; the freed space per episode recorded.
+program choice and the old material records with their reader removed. Check: `mcsm game update` on copies of
+Ep201, Ep201's female overlay and the treehouse; `game check`; the player over each S2 episode's dump route without
+a warning; the freed space per episode recorded.
 
 **E2. The oracle slice mode.** `mcsm slice --oracle-shaders` writes the translated permutations of an episode into a
 folder of its own for the A/B sweep; the full sweep of the season's 20,626 distinct stages in runs under an hour.
