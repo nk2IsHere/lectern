@@ -37,5 +37,8 @@ void main() {
     expect(bad, hasLength(1));
     expect(bad.single, startsWith('ep101/json/b.json: '));
     expect(again.toString(), contains('1 damaged'));
+    final few = StringBuffer();
+    expect(readEveryFile(game, few, keep: 0), isEmpty);
+    expect(few.toString(), contains('1 damaged, the first 0 listed'));
   });
 }
