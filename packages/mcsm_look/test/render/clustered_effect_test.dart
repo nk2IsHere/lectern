@@ -6,7 +6,8 @@ import 'package:test/test.dart';
 import '../../tool/effect_table.dart';
 
 /// [text] with the `#if` and `#elif` lines of the static features in
-/// [values] resolved, as the program forms define them.
+/// [values] resolved, as the program forms define them, and the library's
+/// parts left out.
 String _resolve(String text, Map<String, int> values) {
   bool eval(String e) {
     var x = e;
@@ -26,7 +27,7 @@ String _resolve(String text, Map<String, int> values) {
               return sum == int.parse(m[2]!);
             }
             if (t.startsWith('!')) return int.parse(t.substring(1).trim()) == 0;
-        return int.parse(t) != 0;
+            return int.parse(t) != 0;
           }),
         );
   }
@@ -40,6 +41,15 @@ String _resolve(String text, Map<String, int> values) {
         ? <String>{}
         : {for (final n in RegExp(r'[A-Za-z_]\w*').allMatches(m[2]!)) n[0]!};
     final ours = m != null && names.every(values.containsKey);
+    // The library's defines, which only an episode's cook sets.
+    final library = RegExp(
+      r'^#if(n?)def (MESH_LIBRARY|LIBRARY_\w+)$',
+    ).firstMatch(s);
+    if (library != null) {
+      final v = library[1] == 'n';
+      stack.add([true, v, v]);
+      continue;
+    }
     if (m != null && m[1] == 'if' && ours) {
       final v = eval(m[2]!);
       stack.add([true, v, v]);
