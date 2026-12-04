@@ -114,6 +114,7 @@ an impellerc for arm64.
 **R3b. The README for players.** Once the first bundles are released, the README's Getting started splits in two:
 For players (download the bundle of your OS, open it, the setup does the rest) and For developers (today's steps:
 prismarine, the build, `game update`) (the owner, 2026-12-03). Check: check_links; the README rendered as GitHub shows it.
+Status: done (2026-12-04), after 0.1.0 was published: For players links the latest release and its notes.
 
 **R4. A fresh computer per OS.** The owner runs it, on Windows and Linux on the workstation and on this Mac, once the production work is done; Intel Macs are checked under Rosetta only (the owner, 2026-12-03). From the bundle alone: the setup finds the installs, makes the whole game and the
 D1 reference matches (Vulkan against Metal within its tolerance). Check: the D1 compare and the season's digests

@@ -21,10 +21,21 @@ both seasons in Season Two's style. The [features](docs/features.md) page lists 
 
 ## Getting started
 
-These steps are the developer path. They build Lectern from source and make the game from your installs on the way.
-A first-run setup in Lectern will do the same from a window.
+### For players
 
-You need both seasons installed. Each install folder is the one with `Archives/` in it. The converted game takes about
+You need your own installed copy of Minecraft: Story Mode (Season One), Season Two or both: the Windows version, from
+Steam, GOG or another store. Either season alone plays that season.
+
+1. Download the file for your computer from the [latest release](https://github.com/nk2IsHere/lectern/releases/latest):
+   the `.dmg` for a Mac, the `.zip` for Windows, or the `.AppImage` or `.tar.gz` for Linux. The release notes say how
+   to open each on its first start, since the builds are not signed yet.
+2. Start Lectern. Its setup finds your installs, shows the space it needs and converts the games. Both seasons take
+   about 35 GB, and about 50 GB free while converting. You can play a season as soon as its first episode is
+   converted, while the setup goes on with the rest.
+
+### For developers
+
+These steps build Lectern from source and make the game from your installs on the way. The converted game takes about
 32 GB for both seasons. A build of the player takes about 2 to 7 GB more.
 
 1. Clone [prismarine](https://github.com/nk2IsHere/prismarine.git). Install the tools that its
