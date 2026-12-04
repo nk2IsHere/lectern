@@ -81,7 +81,7 @@ is `tools/mcsm/lib/src/slice/`, `chore/` is `packages/mcsm_chore/lib/src/`.
 | R1 | Lua builds: `LuaProfile.gameApp` (float32, the old MSVC CRT) and `minecraft2` (float32Single, x64, the UCRT) | `game/scenes/season.dart:84`, `:95`; `game/session/session_lua.dart:19` | E [the S2 profile's 95,000-case probe, formats/s2/lua.md; formats/telltale/lua-runtime.md] | Stays |
 | R2 | Bindings: each exe's list of engine names; at least 56 names are bound with `tracedIn: GameExe.minecraft2` at 29 call sites in `game/api/`, of which 19 are also in GameApp.exe's list (S1 runs stubs for them) | `game/api/registry.dart:89`–`119` | E; GameApp.exe's side of the 19 not traced | The 37 names GameApp.exe lacks stay; the 19 by the census and the oracle (below) |
 | R3 | LuaToVector3 turns a number into a vector in Minecraft2.exe, keyed on the Lua profile | `game/api/math.dart:22`, `:78` | E [formats/s2/bindings.md "Numbers as vectors"], keyed on the wrong table | A named rule |
-| R4 | A Lua number written into an int or enum key rounds as GameApp.exe's build does, in both seasons | `game/lua/objects.dart:801`, `:811` | E; Minecraft2.exe not traced | An oracle check, then a rule or no change |
+| R4 | A Lua number written into an int or enum key converts with GameApp.exe's profile named in both seasons | `game/lua/objects.dart:801`, `:811` | L: `numberToInt` is `lua_number2int` for every profile (`mcsm_lua/lib/src/profile_numbers.dart:86`), truncation with 0x80000000 outside int32, which x64's conversion gives too [INF] | The session's own profile named; no value changes |
 | R5 | `EngineRules`: 37 rules, one table below | `chore/engine/engine_rules.dart` | E: 36; L: 1 | Per rule, below |
 | R6 | The joint mixers' slerp form is a global, false by default, which the rule `exactJointSlerp` sets around the chore engine's evaluation (true in both presets) | `chore/mix/joint_ops.dart:81`; `chore/engine/engine_evaluate.dart:11` | L | One form: every mix runs inside the engine's evaluation (`evaluateValues`, `evaluatePoses`, `mixHeld`), which sets the exact slerp; the rule goes and the default holds only for the tests that compare both forms |
 | R7 | A new game: S1's through Menu_StartEpisode, S2's through the save file creator | `game/session/session_boot.dart:308`, `:354`, `:402`, `:644`; `session_save_creator.dart:25`, `:177` | E: each game's menus [LOCAL Menu_Main.lua, Menu_SaveFileCreator.lua] | Stays in `GameSeason` |
@@ -184,14 +184,14 @@ choice of each season's own art.
 | | F | E | L | D | All |
 |---|---|---|---|---|---|
 | Reading, converting, slicing | 7 | 2 | 7 | 0 | 16 |
-| Runtime, without the rules | 0 | 9 | 4 | 0 | 13 |
+| Runtime, without the rules | 0 | 8 | 5 | 0 | 13 |
 | Engine rules | 0 | 36 | 1 | 0 | 37 |
 | UI mod | 0 | 1 | 0 | 2 | 3 |
 | Player | 0 | 3 | 2 | 0 | 5 |
-| In this design | 7 | 51 | 14 | 2 | 74 |
+| In this design | 7 | 50 | 15 | 2 | 74 |
 | Renderer and shaders (elsewhere) | 3 | 1 | 0 | 0 | 4 |
 
-Of the 51 exe differences, eight have a side that is not traced: six rules, R4 and the 19 names of R2 as one row.
+Of the 50 exe differences, seven have a side that is not traced: six rules and the 19 names of R2 as one row.
 Nineteen more rules carry GameApp.exe's side only as the S1 port behaved.
 
 ## The target
@@ -257,7 +257,7 @@ S1 frame reaches go to the oracle list unchanged.
 
 GameApp.exe runs under Wine with the S1 harness ([oracle](../../areas/oracle.md)). Each item on the list gets one
 question at the first moment the census found: the six rules not traced, the reached rules of the 19 ported ones and
-the reached names of R2. Minecraft2.exe gets R4's question. Each answer is a `[ORACLE …]` or `[EXE …]` fact in
+the reached names of R2. Each answer is a `[ORACLE …]` or `[EXE …]` fact in
 `docs/formats/` and one of two changes: the exes agree, the rule goes and the one path is S2's, or they differ, the
 rule stays with both sides tagged. A name of R2 that GameApp.exe implements as Minecraft2.exe does binds for both and
 loses its `tracedIn`.

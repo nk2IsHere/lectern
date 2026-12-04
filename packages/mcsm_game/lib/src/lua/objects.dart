@@ -802,7 +802,7 @@ class LuaObjects {
     switch (lua) {
       case final double n:
         if (isFloat) return (true, f32(n));
-        if (isInt) return (true, numberToInt(n, LuaProfile.gameApp));
+        if (isInt) return (true, numberToInt(n, vm.profile));
         if (type == 'String') return (true, numberToString(n, vm.profile));
         // An enum (EnumBase) takes a number as its value, as it reads as
         // one: S2's Options menu writes its toggles' numbers into the
@@ -812,7 +812,7 @@ class LuaObjects {
           // alloc: a Lua write into an enum key makes the key's value
           final v = {
             r'$type': type,
-            'mVal': numberToInt(n, LuaProfile.gameApp),
+            'mVal': numberToInt(n, vm.profile),
             'Baseclass_EnumBase': null,
           };
           // alloc: the answer, as every typed write's

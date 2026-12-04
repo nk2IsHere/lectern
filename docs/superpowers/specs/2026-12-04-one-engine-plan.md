@@ -51,7 +51,7 @@ side tagged. Check: per rule the oracle's log beside the port's at that moment; 
 each moved one in the expected note with its oracle fact; the S1 episode check of each moved episode. Size: L.
 
 **B4. The oracle list, sound, text and dialogs.** As B3 for the bridge's rules, `textShrinksToFit` and
-`voicelessLinesSilent` and Minecraft2.exe's question of R4 (the rounding of a number written into an int key).
+`voicelessLinesSilent`.
 Check: as B3, with the FMOD oracle where a rule decides a channel's start. Size: M.
 
 **B5. The bindings both exes have.** For each of R2's 19 names that S1's scripts call: GameApp.exe's function traced
