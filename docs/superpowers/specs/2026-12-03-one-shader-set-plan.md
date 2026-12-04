@@ -385,7 +385,9 @@ alpha form drawn and pre-Z.
 
 Left, in this order:
 - `mesh_clustered` with the standard surface: the light model and the lighting model specialized, the surface flags as
-  flags, its pulled form by PULLED, the builder's program choice from the description in place of the pass CRC.
+  flags, its pulled form by PULLED, the builder's program choice from the description in place of the pass CRC. Its
+  design is the design's "The clustered mesh effect". Next are the effect's files from the slicer's Mesh effect with
+  the standard surface over the standard block, then its sweep with the harness form, then the builder's choice.
 - The linear depth. SceneForceLinearDepth draws the translucent meshes' depth (pass type 7) with the material's
   alpha beside it. Of the 680 shipped pixel stages of its 74 CRCs at quality 0, 608 read the material's values, such
   as an opacity that follows the angle to the view. 328 of the 680 vertex stages read the material's block, 24 of

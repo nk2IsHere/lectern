@@ -264,9 +264,47 @@ C5). The builder makes the exe's transform from the parts with the agent's value
 exe's buffers hold it. A material whose transform an agent moves without such a field keeps the slice's program. The
 other choice, the transform's six scalars as computed fields of the values function, would have needed the exe's
 composition of the parts in GLSL steps of the interpreter. A base input without a texture is the engine's black in
-the alpha form, the black that the shipped stages sample there, and its coordinates do not matter. The sweep of a form that reads the standard block takes a harness form of the effect, which
-fills the block from the shipped blocks at the words that each shipped stage reads, as the random buffers of the sweep
-bind the shipped layout by name.
+the alpha form, the black that the shipped stages sample there, and its coordinates do not matter. The sweep of a
+form that reads the standard block takes a harness form of the effect, which fills the block from the shipped blocks
+at the words that each shipped stage reads, as the random buffers of the sweep bind the shipped layout by name.
+
+### The clustered mesh effect
+
+`mesh_clustered` is the main pass of S2's meshes, the slicer's Mesh effect (`packages/mcsm_convert/lib/effects/`
+`mesh.glsl`, `mesh_vertex.glsl`, `standard_surface.glsl`) moved into the effects folder as `mesh/mesh_clustered.vert`
+and `.frag`. Its features take the tiers of "Effects" as follows.
+
+| Feature | Tier | Values |
+|---|---|---|
+| The surface | static | `SURFACE` 0 for the standard surface, 1 for a custom-surface library of an episode |
+| The glow target | static | `GLOW` 0 or 1, the second target of `glow` in the description |
+| The vertex form | static | `SKINNED`, `ANIMATED` for a material with a vertex function, `PULLED` |
+| The light model | specialized | `LGT_TEXTURE`, `ENV_LIGHTING`, `CIN_LIGHTING`, `ENV_KEY_LIGHT`, `ENV_KEY_LIGHT_SHADOW`, `ENV_LIGHT_2X`, `ENV_LIGHT_3X` and `ENL_TEXTURE`, each 0 or 1, from the draw's light group as the slice's key has them |
+| The lighting model | specialized | `SHADING` 0 unlit, 1 diffuse, 2 specular lobes, 3 cloth, 4 water, from `shading` |
+| The surface flags | uniform | the standard block's field bits (`bits.x`), and for a custom surface its `flags` as the merged programs read them |
+
+The standard surface reads every field from the standard block and its five textures by role, base, normal, specular,
+emissive and the sphere map, which the builder binds from the description's texture fields in place of the exe's
+`Sampler_sMaterialInput` indices. A field that the material lacks has its bit clear, and its texture is the engine's
+black of an empty input. `standard_surface.glsl`'s defines become reads of the block: `STANDARD_BASE` the base bit,
+`STANDARD_BASE_UV` `standardUv`, `STANDARD_GLOSS` the gloss or the specular map's red channel by `STANDARD_GLOSS_RED`.
+The lighting model's switches, the sheen of cloth and the dielectric of water, follow `SHADING` and drop their dead
+code when the pipeline is made. Unlit drops the light model's reads too, as `SURFACE_UNLIT` does in the slicer's file.
+
+A custom surface stays the episode's code. The cook compiles the effect once per static form with the episode's
+custom surfaces as a library behind a switch on the surface's index in the draw's flag word, as the merged programs
+switch today. These are the custom-surface programs per episode of step C5's last part.
+
+The builder picks the program from the description: the effect, the surface, `glow`, the vertex form and the
+draw's pass make the static form, the light group and `shading` the constants, the field bits and the custom flags
+the flag word. The pass CRC stays only for the translated materials, whose programs are the slice's. The pulled form
+reads the standard block from the material rows, as the G-buffer's alpha form reads it.
+
+The check of the fold is the A/B sweep of the shipped Mesh programs: every shipped key with the most used standard
+surface, and every surface at one key per light model, against the slice's translated program with the shipped
+buffers. A standard material's block takes the shipped words by the harness form of the G-buffer's alpha sweep. Then
+the plan replays of the five acceptance moments within the D1 standard, A1 frames against the exe as good as `main`
+and the replay bench (step C5's checks).
 
 ## Materials in glTF
 
