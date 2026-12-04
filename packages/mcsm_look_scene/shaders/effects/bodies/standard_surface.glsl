@@ -75,9 +75,15 @@ void surface(SurfaceIn s, inout SurfaceOut o) {
   if (standardHas(STANDARD_BASE)) {
     base = standardTexture(STANDARD_FIELD_BASE, standardCoordinates(s, STANDARD_FIELD_BASE));
   }
+  // The test of the base's alpha times the opacity is one fused step, as
+  // the compiled slice programs take it.
   float alpha = Standard.baseColor.w;
-  if (standardHas(STANDARD_ALPHA_BASE)) alpha = base.w * alpha;
-  if (standardHas(STANDARD_ALPHA_TEST) && 0.0 >= alpha + -(Standard.scalars.x)) discard;
+  float test = alpha + -(Standard.scalars.x);
+  if (standardHas(STANDARD_ALPHA_BASE)) {
+    test = fma(base.w, alpha, -(Standard.scalars.x));
+    alpha = base.w * alpha;
+  }
+  if (standardHas(STANDARD_ALPHA_TEST) && 0.0 >= test) discard;
 
   vec3 colour = standardHas(STANDARD_BASE) ? base.xyz * Standard.baseColor.xyz : Standard.baseColor.xyz;
   vec3 emissive = Standard.emissive.xyz;

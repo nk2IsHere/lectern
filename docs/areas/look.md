@@ -79,7 +79,16 @@ S2's look is in [s2](s2.md).
     such a field (`T3Material.runtimeTransforms`) keeps the slice's program. `preZEffect` (`prez_effect.dart`) gives a pre-Z draw,
     a cinematic shadow's or a depth pre-draw of `Render 3D Alpha`, `depth/prez` in the same way: the plain form
     without a pixel stage where the slice's ScenePreZ program has none and its vertex stage reads no material block
-    and the position alone, the alpha form for the materials and programs of the G-buffer's. A program that a pulled
+    and the position alone, the alpha form for the materials and programs of the G-buffer's. `mesh/mesh_clustered` is
+    the main pass of a standard material (the design's "The clustered mesh effect"): the slicer's Mesh effect over the
+    standard block (`bodies/standard_surface.glsl`, `bodies/mesh_light.glsl`), with SKINNED, PULLED, GLOW and the
+    mesh's streams TANGENT, UV1, LIGHTMAP and ENLIGHTEN static and the light model and SHADING specialized.
+    `clusteredEffect` (`clustered_effect.dart`) gives it for a key of the slice's Mesh program with compute skinning,
+    the lightmap, HBAO, the light model and the line depth alone, to a material that `clusteredMaterial` takes: a
+    standard surface without a vertex function, without an empty texture input past the base and with its texture
+    fields' coordinates in two slots. The draw binds the material's inputs that hold the description's textures by role
+    as `Sampler_sMaterialInput0` to `4` (`_roleInputs`) and the standard block with its draw word, the interface of the
+    shipped programs of its blend class (`clusteredDrawBits`). A program that a pulled
     pass draws declares the
     static feature PULLED. Its form at 1 reads the vertex, the object and instance rows and a cascade pass's cascade
     from its cluster (`bodies/pulled.glsl`, whose rows a test of `tools/mcsm` keeps equal to the cook's). The

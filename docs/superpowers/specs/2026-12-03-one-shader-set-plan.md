@@ -383,11 +383,38 @@ alpha form drawn and pre-Z.
   form, Vulkan, the bench, Ep202 to Ep205, and the coordinates that a parameter with a runtime name feeds through a
   pre-shader, which have no runtime form in the description (no material of the alpha form has them).
 
+- `mesh_clustered` with the standard surface. `mesh/mesh_clustered.vert` and `.frag` are the slicer's Mesh effect over
+  the standard block (`bodies/standard_surface.glsl`, `bodies/mesh_light.glsl`, the design's "The clustered mesh
+  effect"): SKINNED, PULLED, GLOW and the mesh's streams TANGENT, UV1, LIGHTMAP and ENLIGHTEN static, the light model
+  (LGT_TEXTURE, ENV_LIGHTING, CIN_LIGHTING, ENV_KEY_LIGHT, ENL_TEXTURE, LINE_DEPTH) and SHADING specialized, the
+  field bits and the block's draw word read per draw. The block gains the coordinate slots, the draw word and the
+  cloth's lobe power (`standard_block.dart`), and format 2's refresh of the materials gains `twoSidedLighting`, the
+  flip of a back face's normal, which no other field gives. The builder's choice (`clustered_effect.dart`,
+  `_clusteredDraw`) takes the key of the slice's program and the description, binds the material's inputs that hold
+  the description's textures by role and, without a rig, the rig's block as zeros. All 1,920 forms compile for
+  Metal. The sweep (`$MCSM_DATA/evidence/shaders/c5m/`: `scripts/mesh_dump.dart`, `scripts/mesh_sweep.py`,
+  `sweep.log`, `sweep-rerun.log`, `sweep-summary.txt`) takes 2,977 pairs of Ep201's 80 standard CRCs, one key per
+  light model, skinning and line depth and every key of the interior, against the slice's programs with a harness
+  form that fills the block from the programs' material blocks through the material's binding: every stage passes
+  but the vertex stages of the three CRCs with a vertex function, which keep the slice's programs, and the 64 pairs
+  of `3b3e62e86bdb7a80`, whose two transforms of one slot the harness does not map. 31 of 33 mutations fail it
+  (`mutations-mesh.log`); a normalised normal's mutation cannot, as the harness feeds unit normals, and water's has no
+  standard material in Ep201. The plans of the five acceptance moments (`plans/clustered`) draw 98, 39 and 93 draws
+  of the treasure room at 12, 30 and 50 s and 42 and 824 of Ep201 at 300 and 381 s by the effect, and 9, 7, 10, 6 and
+  343 keep the slice's Mesh programs. Against `c5e`'s plans (`plans/base`), replayed in a player of this tree, they
+  differ in the HDR target in 34, 13, 7, 16 and 9 isolated pixels by one unit of R11G11B10's last mantissa bit, and in
+  the backbuffer in 23, 12, 4, 4 and 6 pixels by at most 5 levels at one pixel and 1 or 2 elsewhere
+  (`replays_clustered.log`, `tr12_backbuffer_1062_888.png`). They are the rounding of the clustered lights' sum, which
+  the folded program's compile orders otherwise: in the sweep's interior pair at ENV_LIGHTING and ENV_KEY_LIGHT,
+  whose worst is 3.4e-7, the stages are equal bit for bit with the environment lights' term at zero and keep the
+  difference with the shadows or the key light at zero (`probe.sh`). One pixel of the treasure room at 12 s moves by 5
+  levels, the others by 1 or 2: invisible. Neither the place of the UV transform (a replay with it in the pixel stage
+  differs in the same 34 pixels) nor the alpha test (one fused step as the slice's compile takes it, the same
+  targets, `replays_fused.log`, `sweep-alpha-test.log`) changes them. The player over the treasure room's route to 45 s logs no warning (`route_tr.log`).
+  Not checked: Vulkan, a build with `constants: defines`, Ep202 to Ep205 and the female overlays, a pulled draw's
+  refusals (the replay reports none), water and a normalised normal on the harness.
+
 Left, in this order:
-- `mesh_clustered` with the standard surface: the light model and the lighting model specialized, the surface flags as
-  flags, its pulled form by PULLED, the builder's program choice from the description in place of the pass CRC. Its
-  design is the design's "The clustered mesh effect". Next are the effect's files from the slicer's Mesh effect with
-  the standard surface over the standard block, then its sweep with the harness form, then the builder's choice.
 - The linear depth. SceneForceLinearDepth draws the translucent meshes' depth (pass type 7) with the material's
   alpha beside it. Of the 680 shipped pixel stages of its 74 CRCs at quality 0, 608 read the material's values, such
   as an opacity that follows the angle to the view. 328 of the 680 vertex stages read the material's block, 24 of
