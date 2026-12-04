@@ -258,9 +258,13 @@ standard block of the Mesh fold. The G-buffer of a material whose programs read 
 `depth/gbuffer`. Its form with ALPHA draws a standard material that tests its base texture's alpha. Pre-Z is
 `depth/prez` with the same alpha form. The linear depth's pixel stages write the material's alpha beside the depth, such
 as an opacity that follows the angle to the view. They fold after the standard surface of `mesh_clustered` (decided in
-step C5). A material whose UV transform an agent moves keeps the slice's program until the description gives a
-transform's runtime names (decided in step C5): the standard block holds the material's own transform where the exe's
-buffers hold the agent's. The sweep of a form that reads the standard block takes a harness form of the effect, which
+step C5). A UV transform that agents move is in the description as its thirteen parts and their runtime names, on
+the texture info of a field whose coordinates read the transform's six scalars as the exe writes them (decided in step
+C5). The builder makes the exe's transform from the parts with the agent's values into the standard block, as the
+exe's buffers hold it. A material whose transform an agent moves without such a field keeps the slice's program. The
+other choice, the transform's six scalars as computed fields of the values function, would have needed the exe's
+composition of the parts in GLSL steps of the interpreter. A base input without a texture is the engine's black in
+the alpha form, the black that the shipped stages sample there, and its coordinates do not matter. The sweep of a form that reads the standard block takes a harness form of the effect, which
 fills the block from the shipped blocks at the words that each shipped stage reads, as the random buffers of the sweep
 bind the shipped layout by name.
 

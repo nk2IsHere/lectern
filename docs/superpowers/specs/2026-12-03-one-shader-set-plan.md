@@ -348,24 +348,48 @@ alpha form drawn and pre-Z.
   the pre-Z draws alone, every one of which the plain form takes: 39, 33 and 32 in the treasure room at 12, 30 and
   50 s and 19 and 3 at Ep201's 300 and 381 s, the cinematic shadows' draws and at 381 s one depth pre-draw of a
   mesh with `Render 3D Alpha` in the main pass. The base plans and these replay in a player of this tree byte for
-  byte alike in all 509 targets (`replays_prez.log`). The player over the treasure room's route to 45 s with
-  `--snapshots=off` logs the renderer's lines of C5's run and no other (`route_tr_prez.log`), among them the depth
-  shadow's `no texture sBufferStartInstance` of every caster that C5's run logged too. With the snapshot shadow two
-  runs of this player stopped their sim (`route_tr_prez_sim_stopped*.log`): the shadow process fails in
-  `MeshStreams` on the migrated clone, as in C5's run, and here it had ended before the sim wrote to it. Not checked:
-  Vulkan, a frame that draws the alpha form and the bench.
+  byte alike in all 509 targets (`replays_prez.log`). Not checked: Vulkan and the bench.
+- The local lights' start instances. `depth/shadow` declares the cascades' start instances in every form and reads
+  them in its cascade form alone. A local light's map has none, and each caster's draw by the effect logged `no
+  texture sBufferStartInstance`, 356, 488 and 275 lines in the treasure room's plans at 12, 30 and 50 s and 148 at
+  Ep201's 381 s. Its draws now mark them not read (`local_shadow_passes.dart`). The plans of this tree log none
+  and replay as `c5b/plans/base` in a player of this tree byte for byte in all 509 targets
+  (`$MCSM_DATA/evidence/shaders/c5e/`: `plans/fix`, `replays_fix.log`). The player over the treasure room's route
+  to 45 s with the snapshot shadow logs no such line and no warning (`route_tr.log`).
+- The snapshot shadow on the migrated clones. The player found its shadow in the repository of its working
+  directory. Started from the main checkout, it ran that checkout's shadow, built from `main`, which reads the
+  meshes' stored streams as `_S2_` and fails in `MeshStreams._header` on the format 2 names `_STORED_`. The shadow of
+  this tree replays the treasure room's route on the clone and writes its snapshots, and the main checkout's fails
+  at the same place (`shadow_direct.log`, `shadow_direct_main_checkout.log`). The fix is format-free and is on the
+  branch `fix-shadow-robust` from `main`: the player takes the shadow of the tree that holds its executable, the
+  shadow refuses an overlay of a format it does not read, and a shadow that fails or ends stops the run's snapshots
+  with one log line while the sim goes on (runtime.md).
+- The G-buffer's alpha for the materials that kept the slice's program. A texture field whose coordinates read the
+  six scalars of a UV transform that agents move, as the exe writes them, gives the transform's parts and runtime
+  names (`MCSM_material.transform` on the texture info, the schema doc's "Moved texture transforms"), a field of
+  format 2's refresh of the materials. The standard block holds the exe's transform of the parts, each the agent's
+  value under its runtime name or the material's own (`movedTransform`). A base input that holds no texture reads
+  the engine's black (`LookMaterial.emptyBase`), whose one texel makes its coordinates irrelevant. Over the clones
+  migrated with this writer (`game_update.log`), 124 texture fields of Ep201 and 63 of the treasure room give a
+  moved transform, each within the schema (`moved_census.log`). All 12 of the treasure room's materials of the alpha
+  form's CRCs take the form, 2 by their moved transform and 10 QTE prompts by their empty base, and 41 of Ep201's
+  45, the other 4 being custom surfaces. Their blocks hold the words that the shipped stages read from the
+  material's buffers bit for bit, with their own values and with an agent that gives every runtime parameter and
+  transform part a value of its own (`check_alpha.log`). The plans of the five acceptance moments (`plans/alpha`)
+  are those of `plans/fix` but at Ep201's 381 s, which draws 35 recorded draws in the form, Beacon Town's mattes and
+  the fire blocks. They replay in all 101 targets byte for byte as the slice's programs (`replays_alpha.log`,
+  `e381_alpha_form_backbuffer.png`). The player over the treasure room's route to 45 s and over Ep201's route from
+  361 s to 385 s logs no renderer line (`route_tr_alpha.log`, `route_e381.log`). Not checked: a pulled draw of the
+  form, Vulkan, the bench, Ep202 to Ep205, and the coordinates that a parameter with a runtime name feeds through a
+  pre-shader, which have no runtime form in the description (no material of the alpha form has them).
 
 Left, in this order:
-- The G-buffer's alpha for the materials that keep the slice's program: a texture transform's runtime names in the
-  description (a format 2 field, migrated with the rest), then the 12 materials of Ep201 and the 2 of the treasure
-  room take the form; a base input without a texture as the engine's black in the block's bits; a frame that draws
-  the form, from a route that opens Beacon Town's outskirts or the sea temple.
+- `mesh_clustered` with the standard surface: the light model and the lighting model specialized, the surface flags as
+  flags, its pulled form by PULLED, the builder's program choice from the description in place of the pass CRC.
 - The linear depth. SceneForceLinearDepth draws the translucent meshes' depth (pass type 7) with the material's
   alpha beside it. Of the 680 shipped pixel stages of its 74 CRCs at quality 0, 608 read the material's values, such
   as an opacity that follows the angle to the view. 328 of the 680 vertex stages read the material's block, 24 of
   them for an offset of the position. It needs the standard surface's alpha of `mesh_clustered` and folds after it.
-- `mesh_clustered` with the standard surface: the light model and the lighting model specialized, the surface flags as
-  flags, its pulled form by PULLED, the builder's program choice from the description in place of the pass CRC.
 - The cook's custom-surface programs per episode in place of the merged programs. Then the checks of the step.
 
 ## D: S1
