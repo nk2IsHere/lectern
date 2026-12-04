@@ -20,6 +20,12 @@ class StandardFields {
   /// The leaves of each value field, for [parameterKeys].
   final values = <String, List<Lane>>{};
 
+  /// The coordinates that each texture field reads.
+  final uvs = <String, List<Lane>>{};
+
+  /// The read of the environment map's alpha that masks the environment.
+  LaneTex? environmentMask;
+
   /// The binding as GLSL, the defines first, ready to stand before the
   /// standard surface.
   String get binding => '${defines.join('\n')}\n';
@@ -149,6 +155,7 @@ class _Match {
       _no('$field coordinates');
     }
     f.textures[field] = input;
+    f.uvs[field] = uv;
     _define('$macro(uv)', 'TEX($input), uv)');
     _define('${macro}_UV', laneUvGlsl(uv));
   }
@@ -253,6 +260,7 @@ class _Match {
     ]);
     if (mask != null) {
       if (mask.input != map.input) _no('environment mask texture');
+      f.environmentMask = mask;
       _define('STANDARD_ENVIRONMENT_MASK', laneGlsl(mask));
     }
     return true;
