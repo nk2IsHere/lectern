@@ -512,7 +512,7 @@ season's install of the same places without the options and without the checks.
 - Slicer changes: reslice the treehouse and one episode into your own directory and compare against the live episode
   (`mcsm game check`, or `diff -r` on folder forms); the episode check ([testing](testing.md)) reports every slicer gap.
 - `mcsm game check --files` reads every file of every overlay of the game folder whole, which checks each archive
-  entry's CRC, and names the files it could not read; the setup's Full Check runs it.
+  entry's CRC, counts the files it could not read and lists the first 20; the setup's Full Check runs it.
 - `mcsm game update --check` says whether a slicer change made any part of the game folder stale and lists the
   migration plans.
 - A slicer change that moves the game folder's files is followed by its refresh, migration or remake, a corpus sync
