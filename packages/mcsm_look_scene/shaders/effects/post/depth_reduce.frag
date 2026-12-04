@@ -13,7 +13,12 @@ precision highp float;
 precision highp int;
 
 // static NEXT
+#if !NEXT
+// The second step declares no uniform block. On Vulkan a block that a stage
+// declares but never reads still takes a uniform buffer in the pipeline's
+// layout. The draw binds no buffer there and the driver fails.
 #include "bodies/buffer_camera.glsl"
+#endif
 
 uniform texture2D Mcsm_DepthSource;
 #if !NEXT
