@@ -67,8 +67,10 @@ final class SliceOverlays {
   /// Drops what was read of [slice]: its overlay was put in place anew
   /// (a remake), so the next lookup reads it again.
   static void forget(String slice) {
-    _cache.remove(_trim(slice));
-    PackedLayer.forget(_trim(slice));
+    final s = _trim(slice);
+    _cache.remove(s);
+    PackedLayer.forget(s);
+    _folderNames.removeWhere((dir, _) => dir == s || dir.startsWith('$s/'));
   }
 
   static String _trim(String s) => slashed(s);
@@ -360,26 +362,35 @@ String sliceDiskPath(String slice, String rel) {
       }
       continue;
     }
-    final p = l.dir == o.own ? own : '${l.dir}/$rel';
-    final t = FileSystemEntity.typeSync(p);
-    if (t == FileSystemEntityType.notFound) continue;
-    if (o._reads(l, rel, folder: t == FileSystemEntityType.directory)) {
+    var p = l.dir == o.own ? own : '${l.dir}/$rel';
+    var t = FileSystemEntity.typeSync(p);
+    var at = rel;
+    if (t == FileSystemEntityType.notFound) {
+      if (!_namesKeepCase) continue;
+      final folded = _folded(l.dir, rel);
+      if (folded == null) continue;
+      (p, at) = ('${l.dir}/$folded', folded);
+      t = FileSystemEntity.typeSync(p);
+      if (t == FileSystemEntityType.notFound) continue;
+    }
+    if (o._reads(l, at, folder: t == FileSystemEntityType.directory)) {
       return p;
     }
   }
-  // Telltale's resource names ignore case, and a few of the game's names
-  // spell a file otherwise (Ep103's `obj_TNTSuper` for `obj_TNTsuper.glb`,
-  // S2's `obj_bannerJesseConBig`): a volume that keeps case (Linux) finds
-  // them by the folder's listing, as macOS and Windows find them by name.
-  if (_namesKeepCase) return sliceFileByCase(slice, rel) ?? own;
   return own;
 }
 
+// Telltale's resource names ignore case. A handle is the CRC-64 of the
+// lower-cased name (docs/formats/telltale/archives.md). A few of the
+// game's names spell a file otherwise (Ep103's `obj_TNTSuper` for
+// `obj_TNTsuper.glb`, S2's `obj_bannerJesseConBig`). A packed overlay and
+// the volumes of macOS and Windows ignore case. On a volume that keeps case
+// (Linux) a folder overlay finds such a name by its folders' listings.
 final _namesKeepCase = !Platform.isMacOS && !Platform.isWindows;
 
 // alloc-cold: a name that missed, on a volume that keeps case.
-/// [rel] in [slice]'s overlays by a name that differs from its file's only
-/// in case, or null; each folder listed once.
+/// [rel] in [slice]'s folder overlays by a path whose folders and name
+/// differ from its file's only in case, or null. Each folder is listed once.
 String? sliceFileByCase(String slice, String rel) {
   final o = SliceOverlays.of(slice);
   for (final l in o._layers) {
@@ -389,22 +400,43 @@ String? sliceFileByCase(String slice, String rel) {
   return null;
 }
 
-/// [rel] in the folder layer [l] by a name that differs only in case, or
+/// [rel] in the folder layer [l] by a path that differs only in case, or
 /// null.
 String? _byCaseIn(SliceOverlays o, _Layer l, String rel) {
-  final cut = rel.lastIndexOf('/');
-  final folder = cut < 0 ? '' : rel.substring(0, cut);
-  final name = rel.substring(cut + 1).toLowerCase();
-  final dir = folder.isEmpty ? l.dir : '${l.dir}/$folder';
-  final byLower = _folderNames[dir] ??= _namesOf(dir);
-  final found = byLower[name];
-  if (found == null) return null;
-  final actual = folder.isEmpty ? found : '$folder/$found';
+  final actual = _folded(l.dir, rel);
+  if (actual == null) return null;
   final p = '${l.dir}/$actual';
   final t = FileSystemEntity.typeSync(p);
   return o._reads(l, actual, folder: t == FileSystemEntityType.directory)
       ? p
       : null;
+}
+
+/// The folder [rel] of the folder layer [l], by a path that differs only in
+/// case on a volume that keeps case, or null.
+Directory? _folderIn(_Layer l, String rel) {
+  final d = Directory('${l.dir}/$rel');
+  if (d.existsSync()) return d;
+  if (!_namesKeepCase || rel.isEmpty) return null;
+  final folded = _folded(l.dir, rel);
+  if (folded == null) return null;
+  final f = Directory('${l.dir}/$folded');
+  return f.existsSync() ? f : null;
+}
+
+/// The path under [root] whose folders and name match [rel]'s without
+/// case, as the folder spells them, or null. Each folder is listed once.
+String? _folded(String root, String rel) {
+  var dir = root;
+  for (var start = 0; ;) {
+    final cut = rel.indexOf('/', start);
+    final part = rel.substring(start, cut < 0 ? rel.length : cut);
+    final found = (_folderNames[dir] ??= _namesOf(dir))[part.toLowerCase()];
+    if (found == null) return null;
+    dir = '$dir/$found';
+    if (cut < 0) return dir.substring(root.length + 1);
+    start = cut + 1;
+  }
 }
 
 // alloc-cold: once per name that a caller keeps.
@@ -538,12 +570,17 @@ GameFile? sliceGameFile(String slice, String rel) {
       continue;
     }
     final p = '${l.dir}/$rel';
-    if (FileSystemEntity.typeSync(p) != FileSystemEntityType.file) continue;
-    if (o._reads(l, rel, folder: false)) return GameFile.file(p);
-  }
-  if (_namesKeepCase) {
-    final p = sliceFileByCase(slice, rel);
-    if (p != null && File(p).existsSync()) return GameFile.file(p);
+    if (FileSystemEntity.typeSync(p) == FileSystemEntityType.file) {
+      if (o._reads(l, rel, folder: false)) return GameFile.file(p);
+      continue;
+    }
+    if (!_namesKeepCase) continue;
+    final folded = _folded(l.dir, rel);
+    if (folded == null) continue;
+    final q = '${l.dir}/$folded';
+    if (File(q).existsSync() && o._reads(l, folded, folder: false)) {
+      return GameFile.file(q);
+    }
   }
   return null;
 }
@@ -570,8 +607,8 @@ List<({String rel, GameFile? file})> sliceEntries(
     if (l.packed case final pk?) {
       found = pk.list(rel, recursive: recursive);
     } else {
-      final d = Directory('${l.dir}/$rel');
-      if (!d.existsSync()) continue;
+      final d = _folderIn(l, rel);
+      if (d == null) continue;
       found = [
         for (final e in listSlashed(d, recursive: recursive))
           (
@@ -594,8 +631,7 @@ List<({String rel, GameFile? file})> sliceEntries(
 bool sliceHasFolder(String slice, String rel) {
   final o = SliceOverlays.of(slice);
   for (final l in o._layers) {
-    final has =
-        l.packed?.hasFolder(rel) ?? Directory('${l.dir}/$rel').existsSync();
+    final has = l.packed?.hasFolder(rel) ?? _folderIn(l, rel) != null;
     if (has && o._reads(l, rel, folder: true)) return true;
   }
   return false;

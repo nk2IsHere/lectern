@@ -309,10 +309,12 @@ season's install of the same places without the options and without the checks.
   ([overlay archives design](../superpowers/specs/2026-12-02-overlay-archives-design.md)), or a folder of loose files.
   `packOverlay` and `unpackOverlay` turn an overlay into either form.
 - Readers find a file through `sliceGameFile(slice, rel)` and list a folder through `sliceEntries` or `sliceFiles`
-  (`mcsm_paths`): the overlays on top, the episode, then its dependencies. Each gives a `GameFile`, a file in an
-  overlay's folder or an entry of its archives, whose bytes come into the Dart heap. `bytesAsync`, `rangeAsync` and
-  `readManyAsync` read off the calling isolate, a file on disk on dart:io's threads and an archive's entry on the
-  archive library's threads.
+  (`mcsm_paths`): the overlays on top, the episode, then its dependencies. Paths compare without case in each overlay,
+  as the game's resource names do. A packed overlay folds case in its index. A folder overlay on a volume that keeps
+  case (Linux) finds a path whose folders or name differ in case through its folders' listings, each folder listed once.
+  Each gives a `GameFile`, a file in an overlay's folder or an entry of its archives, whose bytes come into the Dart
+  heap. `bytesAsync`, `rangeAsync` and `readManyAsync` read off the calling isolate, a file on disk on dart:io's threads
+  and an archive's entry on the archive library's threads.
 - A reader that needs a path, such as the audio engine, ffmpeg or a tool that copies files, takes `sliceDiskPath`: the
   path that a file or a folder has in its overlay's folder, or would have there for an archive's entry. `diskGameFile`
   reads such a path and `diskFiles` lists one, in either form and `mapSliceAudio` and `mapBankAudio`

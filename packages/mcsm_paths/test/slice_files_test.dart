@@ -67,6 +67,11 @@ void main() {
           sliceFileByCase(ep101, 'textures/B.png'),
           '$root/game/s1/textures/b.png',
         );
+        // The folders too.
+        expect(
+          sliceFileByCase(ep101, 'TEXTURES/B.PNG'),
+          '$root/game/s1/textures/b.png',
+        );
         // Not a file ep101's slice holds, in any case.
         expect(sliceFileByCase(ep101, 'textures/C.png'), isNull);
         expect(sliceFileByCase(ep101, 'textures/none.png'), isNull);
