@@ -6,12 +6,11 @@ import '../shader_source.dart';
 import '../tables/effect_table.g.dart';
 import 'effect_programs.dart';
 
-/// A shadow map's draw by the app's effect `depth/shadow`: its program, the
-/// interface of its vertex stage and whether it draws the effect's pixel
-/// stage, the depth clamp of a cascade. A local light's map draws without a
-/// pixel stage. A pulled pass, the cascades' rows, draws the effect's form
-/// with `PULLED` in place of the program.
-typedef ShadowEffect = ({
+/// A mesh's draw by an effect of the app's `depth/` folder in place of the
+/// slice's program: its program, the interface of its vertex stage and
+/// whether it draws the effect's pixel stage. A pulled pass draws the
+/// effect's form with `PULLED` in place of the program.
+typedef DepthEffect = ({
   EffectProgram program,
   ShaderRecord vertex,
   bool pixel,
@@ -22,15 +21,13 @@ typedef ShadowEffect = ({
 const _shadowEffect = 12, _clipPlanes = 1 << 13, _cascade = 1 << 14;
 
 /// Returns the draw by `depth/shadow` of the slice's program [key] with its
-/// pass [pass], or null when the effect does not stand for it. It stands for
+/// pass [pass], or null when the effect does not stand for it. A local
+/// light's map draws without a pixel stage and a cascade with its depth
+/// clamp. It stands for
 /// a key with the clip planes, the cascade and compute skinning alone, whose
 /// vertex stage reads no material block. A material that moves its vertices
 /// reads its block there. Its program stays the slice's.
-ShadowEffect? shadowEffect(
-  ShaderIndex index,
-  ProgramKey key,
-  ProgramPass pass,
-) {
+DepthEffect? shadowEffect(ShaderIndex index, ProgramKey key, ProgramPass pass) {
   if (key.effect != _shadowEffect ||
       key.dynamicBits & ~(_clipPlanes | _cascade) != 0 ||
       key.staticBits & ~(skinningOn | skinningCompute) != 0) {
@@ -49,13 +46,13 @@ ShadowEffect? shadowEffect(
 }
 
 // alloc-cold: once per form.
-ShadowEffect _make(int skinned, int cascade, int clip) => (
+DepthEffect _make(int skinned, int cascade, int clip) => (
   program: _forms.program([skinned], [cascade, clip]),
   vertex: skinned == 1 ? _skinnedVertex : _vertex,
   pixel: cascade == 1,
 );
 
-final _made = List<ShadowEffect?>.filled(8, null);
+final _made = List<DepthEffect?>.filled(8, null);
 
 // alloc-cold: once per program pass.
 bool _readsNoMaterial(ShaderIndex index, ProgramPass pass) {

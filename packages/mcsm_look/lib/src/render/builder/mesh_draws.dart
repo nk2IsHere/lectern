@@ -21,6 +21,7 @@ import '../shader_index.dart';
 import 'agent_reads.dart';
 import 'effect_passes.dart';
 import 'enlighten_maps.dart';
+import 'gbuffer_effect.dart';
 import 'hbao_passes.dart';
 import 'local_shadow_views.dart';
 import 'mesh_resources.dart';

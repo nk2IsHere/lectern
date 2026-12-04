@@ -385,14 +385,17 @@ DrawPlan _newMeshDrawPlan(
     return r;
   }
 
-  // A shadow map's draw takes the app's effect where it stands for the
-  // slice's program: a local light's map, the cascades' culled casters and
-  // the cascades' rows, which the runner draws in the effect's pulled form.
-  final shadow = passType == 2 ? shadowEffect(f.index, key, pass) : null;
+  // A shadow map's or G-buffer draw takes the app's effect where it stands
+  // for the slice's program. A pulled pass draws the effect's pulled form.
+  final effectDraw = switch (passType) {
+    2 => shadowEffect(f.index, key, pass),
+    5 => gBufferEffect(f.index, key, pass),
+    _ => null,
+  };
   // A skinned mesh draws from its CS_ApplySkinning output.
   var skinned = false;
   if (d.skinned && streams.isEmpty) {
-    if (shadow?.vertex ?? f.index.shaders[pass.vertex!] case final vs?) {
+    if (effectDraw?.vertex ?? f.index.shaders[pass.vertex!] case final vs?) {
       streams = skinnedStreams(f, d, vs);
       skinned = true;
     }
@@ -406,17 +409,17 @@ DrawPlan _newMeshDrawPlan(
     indirect: indirect,
     streams: streams,
   );
-  final vertex = shadow?.program.vertex ?? pass.vertex!;
-  final pixel = shadow == null
+  final vertex = effectDraw?.program.vertex ?? pass.vertex!;
+  final pixel = effectDraw == null
       ? pass.pixel
-      : shadow.pixel
-      ? shadow.program.pixel
+      : effectDraw.pixel
+      ? effectDraw.program.pixel
       : null;
   final plan = DrawPlan(
     label: label,
     vertex: vertex,
     pixel: pixel,
-    constants: shadow?.program.constants,
+    constants: effectDraw?.program.constants,
     geometry: mesh,
     state:
         state ??
@@ -434,8 +437,8 @@ DrawPlan _newMeshDrawPlan(
     viewport:
         viewport ??
         [0, 0, f.targetWidth.toDouble(), f.targetHeight.toDouble(), 0, 1],
-    vertexResources: resources(vertex, shadow?.vertex),
-    pixelResources: pixel == null || shadow != null
+    vertexResources: resources(vertex, effectDraw?.vertex),
+    pixelResources: pixel == null || effectDraw != null
         ? StageResources()
         : resources(pixel),
     stencilRef: stencilRef,

@@ -1,0 +1,123 @@
+#version 460 core
+// The vertex stage of SceneGBuffer of Minecraft2.exe for a material whose
+// G-buffer programs read none of its values: the view's normal in the
+// exe's spheremap form and the motion since the last frame, both packed
+// into the G-buffer's texel, and with OUTPUT_DEPTH the linear depth. The
+// position is the main pass's to the bit, as the main pass tests depth for
+// equality. A skinned mesh has its world position and normal from the
+// frame's skinning. PULLED is the form of a pulled pass.
+precision highp float;
+precision highp int;
+
+#include "bodies/effect.glsl"
+#include "bodies/buffer_camera.glsl"
+
+// static SKINNED
+// static OUTPUT_DEPTH
+// static PULLED
+
+#if PULLED
+#include "bodies/pulled.glsl"
+#if SKINNED
+// The frame's skinning output, its words per vertex and its normals in the
+// instance's flags. An output without normals leaves the mesh's own.
+layout(std430) readonly buffer RawSkinOut { uint d[]; } skinOut;
+layout(std430) readonly buffer RawPoolNORMAL { float d[]; } poolNORMAL;
+vec3 vsi0_TEXCOORD7;
+vec3 vsi1_NORMAL0;
+#else
+layout(std430) readonly buffer RawPoolPOSITION { float d[]; } poolPOSITION;
+layout(std430) readonly buffer RawPoolNORMAL { float d[]; } poolNORMAL;
+vec4 vsi0_POSITION0;
+vec3 vsi1_NORMAL0;
+#endif
+#else
+#include "bodies/buffer_object.glsl"
+#if SKINNED
+layout(location = 0) in vec3 vsi0_TEXCOORD7;
+#else
+#include "bodies/buffer_instance.glsl"
+layout(location = 0) in vec4 vsi0_POSITION0;
+#endif
+layout(location = 1) in vec3 vsi1_NORMAL0;
+#endif
+
+invariant gl_Position;
+layout(location = 0) out vec4 normalMotion;
+#if OUTPUT_DEPTH
+layout(location = 1) out vec4 linearDepth;
+#endif
+
+#if PULLED
+void pull() {
+  uint idx = pullVertex();
+  uint v = Instance.baseVertex + idx;
+  vec3 normal = vec3(poolNORMAL.d[v * 3u], poolNORMAL.d[v * 3u + 1u], poolNORMAL.d[v * 3u + 2u]);
+#if SKINNED
+  uint at = Instance.skinOutput + idx * ((Instance.flags >> 8u) & 0xffu);
+  uint normals = (Instance.flags >> 16u) & 0xfu;
+  vsi0_TEXCOORD7 = uintBitsToFloat(uvec3(skinOut.d[at], skinOut.d[at + 1u], skinOut.d[at + 2u]));
+  vsi1_NORMAL0 = (normals >= 1u ? unpackSnorm4x8(skinOut.d[at + 3u]) : vec4(normal, 1.0)).xyz;
+#else
+  vsi0_POSITION0 = vec4(poolPOSITION.d[v * 3u], poolPOSITION.d[v * 3u + 1u], poolPOSITION.d[v * 3u + 2u], 1.0);
+  vsi1_NORMAL0 = normal;
+#endif
+}
+#endif
+
+// A matrix row of three columns over v, in the shipped shaders' order of
+// terms.
+float onRow(vec3 v, vec4 r) {
+  return fma(v.z, r.z, fma(v.y, r.y, v.x * r.x));
+}
+
+// A column of the camera's matrices over v as the shipped shaders sum it.
+float onColumn(vec3 v, mat4 m, int c) {
+  return fma(v.z, m[2][c], fma(v.x, m[0][c], v.y * m[1][c])) + m[3][c];
+}
+
+void main() {
+#if PULLED
+  pull();
+#endif
+#if SKINNED
+  vec3 w = vsi0_TEXCOORD7;
+  vec3 n = vsi1_NORMAL0;
+#else
+  vec4 p = vsi0_POSITION0;
+  vec3 local = vec3(fma(p.x, Instance.sMeshPositionScale.x, p.w * Instance.sMeshPositionWScale.x),
+                    fma(p.y, Instance.sMeshPositionScale.y, p.w * Instance.sMeshPositionWScale.y),
+                    fma(p.z, Instance.sMeshPositionScale.z, p.w * Instance.sMeshPositionWScale.z)) +
+               Instance.sMeshPositionOffset;
+  vec3 w = vec3(onRow(local, Object.sWorldMatrix[0]) + Object.sWorldMatrix[0].w,
+                onRow(local, Object.sWorldMatrix[1]) + Object.sWorldMatrix[1].w,
+                onRow(local, Object.sWorldMatrix[2]) + Object.sWorldMatrix[2].w);
+  vec3 m = vec3(onRow(vsi1_NORMAL0, Object.sWorldMatrix[0]), onRow(vsi1_NORMAL0, Object.sWorldMatrix[1]),
+                onRow(vsi1_NORMAL0, Object.sWorldMatrix[2]));
+  float m2 = fma(m.z, m.z, fma(m.y, m.y, m.x * m.x));
+  float im = inversesqrt(m2);
+  vec3 n = 0.0 < m2 ? m * im : vec3(0.5773500204086304);
+#endif
+  // The normal in the view, encoded as the exe's G-buffer holds it.
+  vec3 view = vec3(fma(n.z, Camera.sViewMatrix[2].x, fma(n.x, Camera.sViewMatrix[0].x, n.y * Camera.sViewMatrix[1].x)),
+                   fma(n.z, Camera.sViewMatrix[2].y, fma(n.x, Camera.sViewMatrix[0].y, n.y * Camera.sViewMatrix[1].y)),
+                   fma(n.z, Camera.sViewMatrix[2].z, fma(n.x, Camera.sViewMatrix[0].z, n.y * Camera.sViewMatrix[1].z)));
+  float iv = inversesqrt(fma(view.z, view.z, fma(view.y, view.y, view.x * view.x)));
+  float e = sqrt(fma(iv * view.z, 8.0, 8.0));
+  vec3 prev = vec3(onRow(w, Object.sPrevWorldMatrix[0]) + Object.sPrevWorldMatrix[0].w,
+                   onRow(w, Object.sPrevWorldMatrix[1]) + Object.sPrevWorldMatrix[1].w,
+                   onRow(w, Object.sPrevWorldMatrix[2]) + Object.sPrevWorldMatrix[2].w);
+  float pw = onColumn(prev, Camera.sPrevViewProjectionMatrix, 3);
+  float cw = onColumn(w, Camera.sViewProjectionMatrix, 3);
+  vec2 motion = vec2(-(onColumn(prev, Camera.sPrevViewProjectionMatrix, 0) / pw) + onColumn(w, Camera.sViewProjectionMatrix, 0) / cw,
+                     -(onColumn(prev, Camera.sPrevViewProjectionMatrix, 1) / pw) + onColumn(w, Camera.sViewProjectionMatrix, 1) / cw);
+  normalMotion = vec4((iv * view.x) / e + 0.5, (iv * view.y) / e + 0.5, fma(motion.x, 0.25, 0.5), fma(motion.y, 0.25, 0.5));
+#if OUTPUT_DEPTH
+  float z = fma(1.0, Camera.sTransposeViewZ.w,
+                fma(w.z, Camera.sTransposeViewZ.z, fma(w.y, Camera.sTransposeViewZ.y, w.x * Camera.sTransposeViewZ.x)));
+  linearDepth = vec4(0.0, 0.0, 0.0, min((1.0 / Camera.sCameraFar) * -z, 1.0));
+#endif
+  gl_Position = fma(vec4(w.z), Camera.sViewProjectionMatrix[2],
+                    fma(vec4(w.x), Camera.sViewProjectionMatrix[0], w.y * Camera.sViewProjectionMatrix[1])) +
+                Camera.sViewProjectionMatrix[3];
+}
