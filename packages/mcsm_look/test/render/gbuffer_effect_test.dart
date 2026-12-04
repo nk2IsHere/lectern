@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:mcsm_look/src/render/builder/gbuffer_effect.dart';
+import 'package:mcsm_look/src/render/builder/prez_effect.dart';
 import 'package:test/test.dart';
 
 import '../../tool/effect_table.dart';
@@ -41,11 +42,39 @@ void main() {
     ).readAsStringSync();
     expect(
       RegExp(r'uniform (\w+) \{').firstMatch(body)![1],
-      RegExp(r'uniform (\w+) \{').firstMatch(gBufferAlphaBlock)![1],
+      RegExp(r'uniform (\w+) \{').firstMatch(depthAlphaBlock)![1],
     );
-    final fs = File('$effectsDir/depth/gbuffer.frag').readAsStringSync();
-    for (final line in gBufferAlphaPixelInterface.trim().split('\n')) {
-      expect(fs, contains(line));
+    for (final stage in ['gbuffer.frag', 'prez.frag']) {
+      final fs = File('$effectsDir/depth/$stage').readAsStringSync();
+      for (final line in depthAlphaPixelInterface.trim().split('\n')) {
+        expect(fs, contains(line));
+      }
     }
+  });
+
+  test("the builder's interface is depth/prez.vert's", () {
+    final vs = File('$effectsDir/depth/prez.vert').readAsStringSync();
+    final blocks = {
+      for (final m in RegExp(
+        r'#include "bodies/buffer_(\w+)\.glsl"',
+      ).allMatches(vs))
+        File(
+          '$effectsDir/bodies/buffer_${m[1]}.glsl',
+        ).readAsStringSync().split('uniform ')[1].split(' ').first,
+    };
+    final declared = RegExp(r'uniform (\w+) \{\}');
+    expect({
+      for (final m in declared.allMatches(preZEffectInterface)) m[1],
+    }, blocks);
+    expect(
+      RegExp(
+        r'layout\(location = (\d+)\) in (\w+) (vsi\w+);',
+      ).allMatches(vs).map((m) => m[0]).toList(),
+      [
+        'layout(location = 0) in vec3 vsi0_TEXCOORD7;',
+        'layout(location = 0) in vec4 vsi0_POSITION0;',
+        'layout(location = 1) in vec2 vsi1_TEXCOORD0;',
+      ],
+    );
   });
 }

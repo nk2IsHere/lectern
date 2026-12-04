@@ -35,20 +35,24 @@ DepthEffect? gBufferEffect(
 
 /// Returns the material input that the slice's G-buffer program [key] with
 /// its pass [pass] tests the alpha of, or −1 when the alpha form of
-/// `depth/gbuffer` does not stand for the program. It stands for a key of
-/// the plain form's bits whose pixel stage reads the material's blocks and
-/// one material input alone and whose vertex stage reads the material's
-/// blocks, the position, the normal and the first UV set. The shipped
-/// stages of such a program test the base texture's alpha as the effect's
-/// alpha form does (the census of plan step C5).
-int gBufferAlphaInput(ShaderIndex index, ProgramKey key, ProgramPass pass) {
-  if (!_gBufferKey(key)) return -1;
-  return _alphaInput[pass] ??= _readsAlpha(index, pass);
-}
+/// `depth/gbuffer` does not stand for the program ([depthAlphaInput] for a
+/// key of the plain form's bits). The shipped stages of such a program test
+/// the base texture's alpha as the effect's alpha form does (the census of
+/// plan step C5).
+int gBufferAlphaInput(ShaderIndex index, ProgramKey key, ProgramPass pass) =>
+    _gBufferKey(key) ? depthAlphaInput(index, pass) : -1;
 
-/// Whether the alpha form of `depth/gbuffer` draws the G-buffer of [m]: a
-/// standard material that does not move its vertices and tests the alpha
-/// of its base texture at the first UV set against its cutoff.
+/// Returns the material input whose alpha the depth program pass [pass]
+/// tests, or −1 when the alpha form of a depth effect does not stand for
+/// it: its pixel stage reads the material's blocks and one material input
+/// alone and its vertex stage reads the material's blocks, the position,
+/// the normal and the first UV set.
+int depthAlphaInput(ShaderIndex index, ProgramPass pass) =>
+    _alphaInput[pass] ??= _readsAlpha(index, pass);
+
+/// Whether the alpha form of a depth effect draws [m]: a standard material
+/// that does not move its vertices and tests the alpha of its base texture
+/// at the first UV set against its cutoff.
 bool gBufferAlphaMaterial(LookMaterial m) =>
     m.surface == 'standard' &&
     m.vertex == null &&
@@ -90,7 +94,7 @@ DepthEffect _makeAlpha(int form, int input) => (
   program: _forms.program([form >> 1, form & 1, 0, 1]),
   vertex: form >> 1 == 1 ? _alphaSkinnedVertex : _alphaVertex,
   pixel: true,
-  pixelRecord: _alphaPixel,
+  pixelRecord: depthAlphaPixel,
   baseInput: input,
   baseName: 'Sampler_sMaterialInput$input',
 );
@@ -156,13 +160,14 @@ uniform BufferObject {} Object;
 uniform BufferInstance {} Instance;
 ''';
 
-/// The standard block of the alpha form, `bodies/standard_block.glsl`.
-const gBufferAlphaBlock =
+/// The standard block of the alpha forms, `bodies/standard_block.glsl`.
+const depthAlphaBlock =
     'uniform BufferMaterialBase { uvec4 data[15]; } Standard;\n';
 
-/// The base texture of the alpha form's pixel stage with its sampler, which
-/// a test keeps equal to `depth/gbuffer.frag`'s declarations.
-const gBufferAlphaPixelInterface = '''
+/// The base texture of the alpha forms' pixel stages with its sampler, which
+/// a test keeps equal to `depth/gbuffer.frag`'s and `depth/prez.frag`'s
+/// declarations.
+const depthAlphaPixelInterface = '''
 uniform texture2D Sampler_sMaterialInput0;
 uniform sampler s0;
 #define Sampler_sMaterialInput0_S s0
@@ -176,21 +181,24 @@ const _skinnedInputs =
     'layout(location = 1) in vec3 vsi1_NORMAL0;\n';
 const _uvInput = 'layout(location = 2) in vec2 vsi2_TEXCOORD0;\n';
 
-ShaderRecord _record(String source, String stage) =>
+/// [source]'s interface as the record of a stage [stage].
+ShaderRecord depthRecord(String source, String stage) =>
     ShaderRecord(shaderRecordFromSource(source, stage), const {});
 
-final _vertex = _record('$gBufferEffectInterface$_plainInputs', 'vertex');
-final _skinnedVertex = _record(
+final _vertex = depthRecord('$gBufferEffectInterface$_plainInputs', 'vertex');
+final _skinnedVertex = depthRecord(
   'uniform BufferCamera {} Camera;\nuniform BufferObject {} Object;\n'
       '$_skinnedInputs',
   'vertex',
 );
-final _alphaVertex = _record(
-  '$gBufferEffectInterface$gBufferAlphaBlock$_plainInputs$_uvInput',
+final _alphaVertex = depthRecord(
+  '$gBufferEffectInterface$depthAlphaBlock$_plainInputs$_uvInput',
   'vertex',
 );
-final _alphaSkinnedVertex = _record(
-  '$gBufferEffectInterface$gBufferAlphaBlock$_skinnedInputs$_uvInput',
+final _alphaSkinnedVertex = depthRecord(
+  '$gBufferEffectInterface$depthAlphaBlock$_skinnedInputs$_uvInput',
   'vertex',
 );
-final _alphaPixel = _record(gBufferAlphaPixelInterface, 'pixel');
+
+/// The interface of the alpha forms' pixel stages.
+final depthAlphaPixel = depthRecord(depthAlphaPixelInterface, 'pixel');

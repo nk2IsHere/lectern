@@ -1,17 +1,21 @@
 part of 'mesh_draws.dart';
 
-/// The G-buffer draw of [d] by `depth/gbuffer` for the slice's program
-/// [key] with its pass [pass]: the plain form where the program reads no
-/// value of the material, the alpha form for a standard material whose
-/// base texture is the input that the program tests, else null for the
-/// slice's program.
-DepthEffect? _gBufferDraw(
+/// The draw of [d] by a depth effect for the slice's program [key] with its
+/// pass [pass], a G-buffer or with [preZ] a pre-Z program: the plain form
+/// where the program reads no value of the material, the alpha form for a
+/// standard material whose base texture is the input that the program
+/// tests, else null for the slice's program.
+DepthEffect? _depthDraw(
   BuildFrame f,
   MeshDraw d,
   ProgramKey key,
-  ProgramPass pass,
-) {
-  if (gBufferEffect(f.index, key, pass) case final e?) return e;
+  ProgramPass pass, {
+  required bool preZ,
+}) {
+  final plain = preZ
+      ? preZEffect(f.index, key, pass)
+      : gBufferEffect(f.index, key, pass);
+  if (plain != null) return plain;
   final look = d.look;
   // A transform that an agent moves is not in the standard block.
   if (look == null ||
@@ -19,11 +23,13 @@ DepthEffect? _gBufferDraw(
       d.material.runtimeTransforms) {
     return null;
   }
-  final input = gBufferAlphaInput(f.index, key, pass);
+  final input = preZ
+      ? preZAlphaInput(f.index, key, pass)
+      : gBufferAlphaInput(f.index, key, pass);
   if (input < 0) return null;
   final file = drawMaterial(f, d).textures[input];
   if (file == null || _stem(file) != look.base!.stem) return null;
-  return gBufferAlphaEffect(key, input);
+  return preZ ? preZAlphaEffect(key, input) : gBufferAlphaEffect(key, input);
 }
 
 /// The standard block of [d]'s material (standard_block.dart), kept with

@@ -238,11 +238,13 @@ DrawPlan _newMeshDrawPlan(
   final effect = passEffect(passType)!;
   final glows = d.glows;
   final lightVariant = d.lightmap != null ? 1 : 2;
-  // A shadow map's or G-buffer draw takes the app's effect where it stands
-  // for the slice's program. A pulled pass draws the effect's pulled form.
+  // A shadow map's, G-buffer or pre-Z draw takes the app's effect where it
+  // stands for the slice's program. A pulled pass draws the effect's pulled
+  // form.
   final effectDraw = switch (passType) {
+    1 => _depthDraw(f, d, key, pass, preZ: true),
     2 => shadowEffect(f.index, key, pass),
-    5 => _gBufferDraw(f, d, key, pass),
+    5 => _depthDraw(f, d, key, pass, preZ: false),
     _ => null,
   };
   // The alpha form reads the standard block in place of the exe's.
