@@ -404,11 +404,14 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 
 ### Seasons
 
-- `GameSeason` comes from the slice manifest's `season`. S1 holds the Lua exe profile, the first episode set
-  (`Minecraft101`), the "Begin Episode" prefix, the new game's Player Choice (4, the male Jesse's first look) and the
-  looks of each Jesse (3). S2 holds its Lua profile, `Minecraft201`, Player Choice 7, six looks and the new game's
-  previous-season save (39: the save file creator's Start Now, [s2/new-game](../formats/s2/new-game.md)). Entries a
-  season lacks throw `UnsupportedError` until they are traced.
+- `GameSeason` comes from the slice manifest's `season`, which `sliceSeasonName` of `mcsm_paths` reads for the
+  player and the tools. S1 holds the Lua exe profile, the first episode set (`Minecraft101`), the "Begin Episode"
+  prefix, the new game's Player Choice (4, the male Jesse's first look), the looks of each Jesse (3), the menu texts'
+  script (`Menu.lua`) and the player's shared store `saves/default`. S2 holds its Lua profile, `Minecraft201`, Player
+  Choice 7, six looks, the new game's previous-season save (39: the save file creator's Start Now,
+  [s2/new-game](../formats/s2/new-game.md)) and `MenuUtils.lua`. Entries a season lacks throw `UnsupportedError` until
+  they are traced. The [one engine design](../superpowers/specs/2026-12-04-one-engine-design.md) lists every place
+  where the seasons differ. Its plan holds the steps toward one path.
 - A new game's start may carry `jesse`, the new playthrough's Player Choice (`bootStart`, `GameSession.bootEpisode`).
   The menu's steps before the episode then run the season's own `PlayerChoice_Set` with it in the menu's script state,
   as each season's character select completes ([SRC Menu_CharacterSelect.lua of S1, Menu_SaveFileCreator.lua of S2]):
@@ -454,6 +457,8 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 
 ## Open items
 
+- The season read once (one engine plan A1), not checked in a running player: the main menu's texts through
+  `GameSeason.menuTextScript` and a cook of a live S1 episode through `sliceSeasonName`; the unit tests cover both.
 - Untraced or inferred rules are marked `[INF]` in the formats docs; each is an open item there.
 - S2's engine functions the port lacks are listed in [s2/bindings](../formats/s2/bindings.md). Text chunks are
   compiled with GameApp.exe's constant folding, which differs from Minecraft2.exe's for a constant `%` or `^` (no S2
