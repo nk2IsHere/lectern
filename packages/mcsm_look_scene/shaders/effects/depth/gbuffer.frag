@@ -3,9 +3,9 @@
 // The pixel stage of SceneGBuffer of Minecraft2.exe for a material whose
 // G-buffer programs read no value of it or the standard block's alpha
 // alone. With OUTPUT_DEPTH a second target takes the linear depth. ALPHA
-// tests the alpha as the exe's G-buffer stages do: the base texture's alpha
-// times the opacity less the cutoff in one fused step, or the opacity less
-// the cutoff, discarded at or below zero. PULLED reads the base texture
+// tests the alpha as the exe's G-buffer stages do, the base texture's alpha
+// times the opacity less the cutoff in one fused step or the opacity less
+// the cutoff, and discards at or below zero. PULLED reads the base texture
 // from its array at the draw's layer.
 precision highp float;
 

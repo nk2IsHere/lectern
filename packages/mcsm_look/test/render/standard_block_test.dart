@@ -122,7 +122,7 @@ void main() {
   });
 
   test("a block with its values function and an agent's member", () {
-    final fn = ValuesFunction.parse(_values);
+    final fn = ValuesProgram.parse(_values);
     expect(fn.members, {
       'alpha': 1,
       'lightIntensity': 1,
@@ -153,7 +153,7 @@ void main() {
       f.sublist(0, 4),
       Float32List.fromList([0.4, 0.8, 1.2, 0.5]).toList(),
     );
-    // The time is above the reference: the select takes it.
+    // The time is above the reference and the select takes it.
     expect(f[12], 0.25);
     expect(f.buffer.asUint32List()[16] & StandardBits.alphaBase, 0);
   });

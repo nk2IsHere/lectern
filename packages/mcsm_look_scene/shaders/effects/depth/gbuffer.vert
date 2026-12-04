@@ -6,8 +6,8 @@
 // equality with this pass, which needs the main pass's position to the bit.
 // A skinned mesh has its world position and normal from the frame's
 // skinning. PULLED is the form of a pulled pass. ALPHA passes the
-// standard block's alpha test to the pixel stage: the base texture's
-// coordinates, TEXCOORD0 through the instance's and the material's
+// standard block's alpha test to the pixel stage. It passes the base
+// texture's coordinates, TEXCOORD0 through the instance's and the material's
 // transforms as the exe's G-buffer stages take them, and the opacity, the
 // cutoff, the block's field bits and the base texture's layer of a pulled
 // draw.

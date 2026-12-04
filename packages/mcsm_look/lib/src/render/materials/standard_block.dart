@@ -6,7 +6,7 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 import 'look_material.dart';
 
 /// The rows of the standard block, the effects' `bodies/standard_block.glsl`,
-/// which a test keeps equal: the base colour with the opacity, the specular
+/// which a test keeps equal. They hold the base colour with the opacity, the specular
 /// colour with the gloss, the emissive colour with the environment's
 /// intensity, the alpha cutoff, normal scale and glow, the field bits and
 /// UV sets, and two rows of transform per texture field.
@@ -27,7 +27,7 @@ abstract final class StandardBits {
   static const transformed = 1 << 18;
 }
 
-/// The values of [m] that its values function computes, by field: the
+/// The values of [m] that its values function computes, by field. The
 /// function [function] run over the block members, each the agent's value
 /// from [agent] (by member name, converted as the exe converts a
 /// parameter) or else the material's own from `parameters`, at material
@@ -47,7 +47,7 @@ Map<String, Float32List>? standardValues(
 }
 
 /// Runs a values function over its members' values and the material time
-/// (`ValuesFunction.run`).
+/// (`ValuesProgram.run`).
 typedef ValuesFunctionRun =
     Map<String, Float32List> Function(
       List<double>? Function(String member) member,
@@ -126,8 +126,8 @@ Uint8List standardBlock(LookMaterial m, {Map<String, Float32List>? values}) {
 }
 
 /// [t], a `KHR_texture_transform`, as the affine map `(a, b, c, d, e, f)`
-/// of `u' = a u + b v + c` and `v' = d u + e v + f`: translation, rotation
-/// and scale in the extension's order. Null for none or the identity.
+/// of `u' = a u + b v + c` and `v' = d u + e v + f`, from translation,
+/// rotation and scale in the extension's order. Null for none or the identity.
 List<double>? textureAffine(Map<String, Object?>? t) {
   if (t == null || t.isEmpty) return null;
   final o = _floats(t['offset']) ?? const [0.0, 0.0];

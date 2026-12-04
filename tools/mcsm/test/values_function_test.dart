@@ -108,7 +108,7 @@ void main() {
         ..writeln('  r0_0 = ${g.results[0]};')
         ..writeln('  r1_0 = ${g.results[1]};')
         ..writeln('}');
-      final out = ValuesFunction.parse(
+      final out = ValuesProgram.parse(
         text.toString(),
       ).run((m) => [values[int.parse(m.substring(2))]], time);
       for (var k = 0; k < 8; k++) {

@@ -5,13 +5,13 @@ part of 'preshader.dart';
 /// pre-shaders whose GLSL it holds. Its lines are the text that
 /// `preShaderGlsl` prints for each step of the byte code and the lanes of
 /// each field. Each GLSL step runs as the interpreter's step of the same
-/// form, so its results are the exe's bits.
-final class ValuesFunction {
-  ValuesFunction._(this.members, this.fields, this._lines);
+/// form and gives the exe's bits.
+final class ValuesProgram {
+  ValuesProgram._(this.members, this.fields, this._lines);
 
   /// Reads the text of `surfaces/<hash>.glsl` with its values function.
   /// Throws [FormatException] for text outside the printed forms.
-  factory ValuesFunction.parse(String text) {
+  factory ValuesProgram.parse(String text) {
     final members = <String, int>{};
     final fields = <String, int>{};
     final lines = <(String, _Expr)>[];
@@ -35,7 +35,7 @@ final class ValuesFunction {
         throw FormatException('a line: $line');
       }
     }
-    return ValuesFunction._(members, fields, lines);
+    return ValuesProgram._(members, fields, lines);
   }
 
   /// The parameter block's members by name, with their widths.
@@ -85,7 +85,7 @@ final class _Env {
   final pre = <String, _V>{};
 }
 
-/// A value of a step: its lanes, or a comparison's answer.
+/// A value of a step, its lanes or a comparison's answer.
 final class _V {
   _V(this.lanes, [this.truth]);
   final List<double> lanes;
@@ -202,7 +202,8 @@ final class _Call extends _Expr {
       'uintBitsToFloat' => v[0],
       'abs' => each((x) => ucrt.f32FromBits(ucrt.f32Bits(x) & 0x7fffffff)),
       'sqrt' => each(_sqrt),
-      // The interpreter's saturate: below zero and NaNs to 0, from 1 to 1.
+      // The interpreter's saturate takes below zero and NaNs to 0 and from 1
+      // to 1.
       'clamp' => each((x) {
         final lo = x >= 0 ? x : 0.0;
         return _r(lo - 1) >= 0 ? 1.0 : lo;
@@ -225,13 +226,13 @@ final class _Call extends _Expr {
       ),
       // `t - trunc(t)` is the interpreter's fraction ([_Fraction]).
       'trunc' => each((x) => _r(x.truncateToDouble())),
-      // The interpreter's choice by the difference's sign: min takes the
+      // The interpreter's choice by the difference's sign. min takes the
       // second where the first less the second is at least 0.
       'min' => pair((t, u) => _sub(t, u) >= 0 ? u : t),
       'max' => pair((t, u) => _sub(t, u) >= 0 ? t : u),
       'pow' => pair((t, u) => t > 0 ? m.pow(t, u) : 0.0),
       'greaterThan' => pair((t, u) => t > u ? 1.0 : 0.0),
-      // mix(a, b, greaterThan(..)): b where the test holds.
+      // mix(a, b, greaterThan(..)) takes b where the test holds.
       'mix' => _V([
         for (var i = 0; i < 4; i++) v[2][i] != 0 ? v[1][i] : v[0][i],
       ]),
@@ -248,7 +249,7 @@ final class _Fraction extends _Expr {
   _V eval(_Env e) => _V([for (final x in of.eval(e).lanes) e.math.fraction(x)]);
 }
 
-/// The interpreter's dot product: the first two lanes' products, then the
+/// The interpreter's dot product, the first two lanes' products, then the
 /// third's and the fourth's.
 double _dot(_V a, _V b) {
   var d = _add(_mul(a[1], b[1]), _mul(a[0], b[0]));
@@ -371,7 +372,8 @@ final class _Parser {
       _expect(')');
       return _Call(t, args);
     }
-    // `name.xyz` is a member's lanes; `Object.sObjectMaterialTime` a name.
+    // `name.xyz` is a member's lanes and `Object.sObjectMaterialTime` a
+    // name.
     final dot = t.indexOf('.');
     if (dot > 0 && !t.startsWith('Object.')) {
       return _Swizzle(_Name(t.substring(0, dot)), _lanes(t.substring(dot + 1)));

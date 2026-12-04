@@ -87,11 +87,11 @@ final class LookMaterial {
   /// materials.md "Blend states").
   final int blendMode;
 
-  /// The alpha test's cutoff: glTF's for a mask, our extension's for a
+  /// The alpha test's cutoff, glTF's for a mask and our extension's for a
   /// blended material that tests its alpha too.
   final double? alphaCutoff;
 
-  /// Whether the alpha takes the base texture's alpha.
+  /// True where the alpha takes the base texture's alpha.
   final bool alphaFromBase;
   final bool doubleSided, visible, castsShadow, rimLight;
   final bool untinted, normalized;

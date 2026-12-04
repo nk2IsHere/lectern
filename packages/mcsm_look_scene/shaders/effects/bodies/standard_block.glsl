@@ -1,7 +1,7 @@
-// The standard block: the values of a material that the standard surface
+// The standard block holds the values of a material that the standard surface
 // draws, filled by mcsm_look's standardBlock from its glTF description and
 // its values function, whose layout a test keeps equal to this one. The
-// block has the exe's name BufferMaterialBase: the pulled passes pack a
+// block has the exe's name BufferMaterialBase. The pulled passes pack a
 // draw's block of that name into their material rows. A transform's rows
 // are (a, d, b, e) and (c, f) of u' = a u + b v + c and v' = d u + e v + f,
 // in the order of the exe's terms.
