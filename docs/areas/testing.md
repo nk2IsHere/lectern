@@ -317,8 +317,13 @@ sent to a new agent.
 
 ## Open items
 
-- The workflows have not run on GitHub: Actions is off for the repository. `tools/ci/dart_tests.sh` and the lints passed
-  on the Mac without game data, the release job's Linux x64 steps in the container of `tool/linux/Dockerfile`.
+- The workflows have not run on GitHub. Without game data the lints and `tools/ci/dart_tests.sh` pass on the Mac. In
+  the container of `tool/linux/Dockerfile` the steps of the Flutter job pass, but `dart_tests.sh` fails five tests on
+  Linux x64. `mcsm_paths`'s `packed_test.dart` (lines 62 and 249) finds a loose file by a name of another case only on
+  a file system that ignores case, where the packed form finds it everywhere. `mcsm_chore`'s `joint_frame_test.dart`
+  (both rounds) gets NaN coverages of opposite signs from the two mixers for a NaN weight. `mcsm_look`'s
+  `light_env_test.dart` expects the positive NaN of arm64 from `floatToHalf(double.nan)`, where x64's `double.nan` is
+  negative.
 - Tests that still need private data, against "Test data": the `mcsm_enlighten` crate's `duster_oracle` needs a
   RenderDoc capture of the duster pass in `$MCSM_DUSTER_CAPTURE` (Cave Wonders' `cap3` is no longer kept; a new capture
   and a fixture of its words would make it an oracle fixture test) and its `slice_same` reads the `.enl` files extracted
