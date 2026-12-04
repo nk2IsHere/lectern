@@ -6,9 +6,12 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_kept/prismarine_kept.dart';
 
 import '../constant_block.dart';
+import '../materials/program_samplers.dart';
 import '../shader_index.dart';
+import '../tables/exe_tables.g.dart' show parameterIds;
 import '../texture_file.dart';
 import 'effect_passes.dart';
+import 'effect_programs.dart';
 import 'frame_context.dart';
 
 double _f(double x) => ucrt.r32(x);
@@ -169,7 +172,17 @@ class PostDraws {
   /// to [t], as [draw] picks it (the target's format, the program's sampler
   /// records): for a program of our own drawn in [prog]'s place.
   SamplerState samplerFor(Program prog, String name, TextureRef t) =>
-      _stateFor(t, prog, _parameterOf(prog.passes[0].pixel!, name));
+      _stateFor(t, prog.samplers, _parameterOf(prog.passes[0].pixel!, name));
+
+  /// The sampler that a program of our own takes for its texture [name]
+  /// bound to [t] in place of Minecraft2.exe's effect [exe] with
+  /// [features], as [draw] picks it under that effect's sampler records.
+  SamplerState samplerOfExe(
+    String exe,
+    List<String> features,
+    String name,
+    TextureRef t,
+  ) => _stateFor(t, programSamplers(exe, features), parameterIds[name]);
 
   /// Returns the sampler that a program of our own takes for [t], by the
   /// target's format or the slice texture's sampler state, as [draw] picks
@@ -183,7 +196,11 @@ class PostDraws {
     return null;
   }
 
-  SamplerState _stateFor(TextureRef t, Program? prog, int? parameter) {
+  SamplerState _stateFor(
+    TextureRef t,
+    List<List<int>>? records,
+    int? parameter,
+  ) {
     var linear = true;
     List<String>? address;
     switch (t) {
@@ -203,8 +220,8 @@ class PostDraws {
         address = const ['wrap', 'wrap', 'clamp'];
       default:
     }
-    if (prog != null && parameter != null) {
-      for (final r in prog.samplers) {
+    if (records != null && parameter != null) {
+      for (final r in records) {
         if (r.length < 3) continue;
         if (r[0] + _firstTextureParameter != parameter) continue;
         if (r[2] & _filtered != 0) linear = r[1] & _filtered != 0;
@@ -227,7 +244,11 @@ class PostDraws {
     final out = _samplerScratch..clear();
     for (final name in textures.keys) {
       if (slots[name] case final int s) {
-        out[s] = _stateFor(textures[name]!, prog, _parameterOf(id, name));
+        out[s] = _stateFor(
+          textures[name]!,
+          prog.samplers,
+          _parameterOf(id, name),
+        );
       }
     }
     return out;
@@ -289,6 +310,65 @@ class PostDraws {
     );
   }
 
+  /// A full-screen draw of the app's effect [program] over [colors] (or
+  /// into [into]), with [blocks] for both stages and [textures] by name.
+  /// The i-th texture of [textures] samples with the effect's sampler
+  /// `s<i>`, whose state is the one [draw] picks for it under the sampler
+  /// records of Minecraft2.exe's effect [exe] with [features].
+  DrawPlan effect(
+    String name,
+    EffectProgram program,
+    String exe, {
+    List<String> features = const [],
+    List<Attachment> colors = const [],
+    Attachment? depth,
+    RenderPassPlan? into,
+    Map<String, Uint8List> blocks = const {},
+    Map<String, TextureRef> textures = const {},
+    List<double>? viewport,
+    int stencilRef = 0,
+  }) {
+    final samplers = _samplerScratch..clear();
+    // By forEach through a static function (perf: an entries iterator per
+    // draw).
+    _drawsNow = this;
+    _recordsNow = programSamplers(exe, features);
+    _slotNow = 0;
+    textures.forEach(_effectSampler);
+    _drawsNow = null;
+    final targets = (into?.colors ?? colors).length;
+    return context.screenOf(
+      name,
+      program.vertex,
+      program.pixel,
+      constants: program.constants,
+      colors: colors,
+      depth: depth,
+      into: into,
+      vsBlocks: blocks,
+      blocks: blocks,
+      textures: textures,
+      samplers: samplers,
+      viewport: viewport,
+      state: targets <= 1
+          ? screenState
+          : _screenStates[targets] ??= _screenState(targets),
+      stencilRef: stencilRef,
+    );
+  }
+
+  static PostDraws? _drawsNow;
+  static List<List<int>> _recordsNow = const [];
+  static int _slotNow = 0;
+
+  static void _effectSampler(String name, TextureRef t) {
+    _samplerScratch[_slotNow++] = _drawsNow!._stateFor(
+      t,
+      _recordsNow,
+      parameterIds[name],
+    );
+  }
+
   static Set<String>? _declaredNow;
   static Map<String, TextureRef>? _boundNow;
 
@@ -325,6 +405,33 @@ class PostDraws {
       prog,
       groups,
       blocks: _blocksInto(prog.passes[0].compute!, blocks, _offered..clear()),
+      textures: textures,
+      storage: storage,
+    );
+  }
+
+  /// A compute dispatch of the app's kernel [compute], a stage id such as
+  /// `compute/light_clustering.comp`, binding the blocks of [blocks] that
+  /// [uses] lists and [textures] and [storage] as given.
+  void dispatchEffect(
+    String name,
+    String compute,
+    List<int> groups, {
+    List<String> uses = const [],
+    Map<String, Uint8List> blocks = const {},
+    Map<String, TextureRef> textures = const {},
+    Map<String, StorageRef> storage = const {},
+  }) {
+    // The blocks in scratch: read, not kept (dispatchFromOf).
+    final offered = _offered..clear();
+    for (var i = 0; i < uses.length; i++) {
+      if (blocks[uses[i]] case final b?) offered[uses[i]] = b;
+    }
+    context.dispatchFromOf(
+      name,
+      compute,
+      groups,
+      blocks: offered,
       textures: textures,
       storage: storage,
     );

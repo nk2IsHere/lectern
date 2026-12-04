@@ -15,6 +15,7 @@ import 'mesh_draws.dart';
 import 'mesh_order.dart';
 import 'mesh_skinning.dart';
 import 'post_draws.dart';
+import 'shadow_passes.dart' show lightBlocks, lightClusteringKernel;
 import 'ui_text.dart';
 
 // The UI scenes' views (formats/s2/frame.md "UI scene views"): after SMAA's
@@ -176,11 +177,12 @@ void _clustering(BuildFrame u, int k) {
   final c = u.context;
   final grid = c.targets[TargetNames.lightGrid]!;
   final d = PostDraws(u);
-  d.dispatch(
+  d.dispatchEffect(
     (_clusterNames[k] ??= {})[u.cameraState.agent] ??=
         'uiLightClustering $k ${u.cameraState.agent}',
-    d.program('CS_LightClustering'),
+    lightClusteringKernel,
     [(grid.width + 3) ~/ 4, (grid.height + 3) ~/ 4, _slices ~/ 4],
+    uses: lightBlocks,
     blocks: {
       'BufferCamera': d.camera(grid.width, grid.height),
       ...drawLightBlocks(u, 0, 0),

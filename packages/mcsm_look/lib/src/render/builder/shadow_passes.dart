@@ -12,6 +12,12 @@ export 'local_shadow_passes.dart' show addLocalShadows;
 /// (formats/s2/lighting.md "Local lights: the light grid").
 const _tile = 32, _slices = 16;
 
+/// CS_LightDepthParameters and CS_LightClustering as the app's kernels, and
+/// the blocks they read.
+const lightDepthParametersKernel = 'compute/light_depth_parameters.comp',
+    lightClusteringKernel = 'compute/light_clustering.comp',
+    lightBlocks = ['BufferCamera', 'BufferLightEnv', 'BufferLightEnvData_High'];
+
 /// The frame buffer CS_LightDepthParameters writes: the grid's depth-slice
 /// scale and bias (one R32G32B32A32_FLOAT texel), which the clustering and
 /// the main pass read.
@@ -37,17 +43,19 @@ void addLightGrid(BuildFrame f) {
   const params = BufferRef(_depthParameters, format: 'R32G32B32A32_FLOAT');
   f.lightDepthParameters = const BufferTextureRef(params);
   d
-    ..dispatch(
+    ..dispatchEffect(
       'lightDepthParameters',
-      d.program('CS_LightDepthParameters'),
+      lightDepthParametersKernel,
       const [1, 1, 1],
+      uses: lightBlocks,
       blocks: blocks,
       storage: {'u0': params},
     )
-    ..dispatch(
+    ..dispatchEffect(
       'lightClustering',
-      d.program('CS_LightClustering'),
+      lightClusteringKernel,
       [(gw + 3) ~/ 4, (gh + 3) ~/ 4, _slices ~/ 4],
+      uses: lightBlocks,
       blocks: blocks,
       textures: {'sLightEnvDepthParameters': const BufferTextureRef(params)},
       storage: {'u0': const ImageRef(TargetNames.lightGrid)},

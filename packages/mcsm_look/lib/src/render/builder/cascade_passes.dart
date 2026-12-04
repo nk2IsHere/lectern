@@ -52,8 +52,16 @@ void addCascades(BuildFrame f) {
 bool _autoFit(BuildFrame f) =>
     keyBool(f.source.sceneKeys, 'LightEnv Shadow Auto Depth Bounds', true);
 
-String _fitEffect(bool auto) =>
-    auto ? 'CS_ShadowCascades_Auto' : 'CS_ShadowCascades_Manual';
+/// CS_ShadowCascades_Auto and CS_ShadowCascades_Manual as the app's kernel.
+String _fitKernel(bool auto) => auto ? _fitAutoKernel : _fitManualKernel;
+
+final _fitAutoKernel = programFormId('compute/shadow_cascades.comp', const []),
+    _fitManualKernel = programFormId('compute/shadow_cascades.comp', const [
+      ('MANUAL', 1),
+    ]);
+
+/// CS_CullShadowCasters as the app's kernel.
+const _cullKernel = 'compute/cull_shadow_casters.comp';
 
 /// The compute shaders a scene's frames pick by its keys for their
 /// dispatches (the cascades' fit), for the runner to make ready before its
@@ -65,8 +73,7 @@ String _fitEffect(bool auto) =>
 /// Vulkan), and the second is one small program.
 // alloc-cold: once per scene listing.
 List<String> sceneComputes(BuildFrame f) => [
-  for (final auto in const [true, false])
-    ?f.context.programOrNull(_fitEffect(auto))?.passes[0].compute,
+  for (final auto in const [true, false]) _fitKernel(auto),
 ];
 
 void _cascadeSet(
@@ -96,13 +103,11 @@ void _cascadeSet(
   );
   f.shadowCascades = cascadesTex;
   final auto = _autoFit(f);
-  final fit = c.programOrNull(_fitEffect(auto));
-  if (fit == null) return;
   // From kept maps, made into a dispatch only when it changed
   // (dispatchFrom).
-  c.dispatchFrom(
+  c.dispatchFromOf(
     'cascadeFit',
-    fit,
+    _fitKernel(auto),
     _fitGroups..[0] = count,
     blocks: _fitBlocks
       ..['BufferCamera'] = camera
@@ -114,9 +119,7 @@ void _cascadeSet(
   // (_cascadeRows) and only the skinned ones are culled and dispatched for
   // here (shadowScene keeps those alone then).
   final casters = scene.cascadeCasters;
-  final cull = c.programOrNull('CS_CullShadowCasters');
-  if (cull == null) return;
-  final shader = cull.passes[0].compute!;
+  const shader = _cullKernel;
   final kept = f.memory.passMemo['cascadeCull'] ??= <_KeptCull?>[];
   kept as List<_KeptCull?>;
   for (var ci = 0; ci < casters.length; ci++) {
@@ -154,9 +157,9 @@ void _cascadeSet(
     c
       ..buffer(args, cs.draws.length * 20)
       ..buffer(start, cs.draws.length * 4)
-      ..dispatch(
+      ..dispatchOf(
         'cascadeCull ${first.agent.name}',
-        cull,
+        shader,
         [cs.draws.length, 1, 1],
         StageResources(
           blocks: {

@@ -2,8 +2,9 @@ import 'dart:typed_data';
 
 import 'package:prismarine_frame/prismarine_frame.dart';
 
-import '../shader_index.dart' show Program;
+import '../tables/effect_table.g.dart';
 import 'effect_passes.dart';
+import 'effect_programs.dart';
 import 'frame_context.dart';
 import 'frame_targets.dart';
 import 'post_draws.dart';
@@ -78,8 +79,7 @@ void atlasMips(
   int stamp = 0,
 }) {
   final c = f.context;
-  final prog = c.programOrNull('MakeMipLevel_Array');
-  if (prog == null) return;
+  final prog = _mipArray;
   final atlas = c.targets[TargetNames.shadowAtlas]!;
   // The layer's quads of the same rectangles again (perf: two lists and
   // their records a call).
@@ -122,8 +122,8 @@ void atlasMips(
     }
     final made = DrawPlan(
       label: 'atlasMip L$layer M$mip',
-      vertex: prog.passes[0].vertex!,
-      pixel: prog.passes[0].pixel,
+      vertex: prog.vertex,
+      pixel: prog.pixel,
       geometry: InlineGeometry(
         verts,
         16,
@@ -177,8 +177,11 @@ final class _MipMemo {
   final List<Attachment> colors;
   DrawPlan? made;
   Uint8List? verts, camera;
-  Program? prog;
+  EffectProgram? prog;
   int w = 0, h = 0;
 }
 
 final _mips = <int, Map<int, _MipMemo>>{};
+
+/// MakeMipLevel_Array as the app's effect.
+final _mipArray = EffectForms(effectTable['post/mip_array']!).program();

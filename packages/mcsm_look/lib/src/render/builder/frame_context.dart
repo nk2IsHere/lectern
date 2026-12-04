@@ -330,10 +330,27 @@ class FrameContext {
     StageResources resources, {
     BufferRef? indirect,
     bool keep = true,
+  }) => dispatchOf(
+    name,
+    program.passes[0].compute!,
+    groups,
+    resources,
+    indirect: indirect,
+    keep: keep,
+  );
+
+  /// [dispatch] of the compute stage [compute].
+  void dispatchOf(
+    String name,
+    String compute,
+    List<int> groups,
+    StageResources resources, {
+    BufferRef? indirect,
+    bool keep = true,
   }) {
     final d = DispatchPlan(
       name,
-      program.passes[0].compute!,
+      compute,
       groups,
       resources,
       indirect: indirect,
@@ -367,6 +384,27 @@ class FrameContext {
     Map<int, SamplerState> samplers = const {},
     Map<String, StorageRef> storage = const {},
     BufferRef? indirect,
+  }) => dispatchFromOf(
+    name,
+    program.passes[0].compute!,
+    groups,
+    blocks: blocks,
+    textures: textures,
+    samplers: samplers,
+    storage: storage,
+    indirect: indirect,
+  );
+
+  /// [dispatchFrom] of the compute stage [compute].
+  void dispatchFromOf(
+    String name,
+    String compute,
+    List<int> groups, {
+    Map<String, Uint8List> blocks = const {},
+    Map<String, TextureRef> textures = const {},
+    Map<int, SamplerState> samplers = const {},
+    Map<String, StorageRef> storage = const {},
+    BufferRef? indirect,
   }) {
     final screens = this.screens;
     if (screens != null) {
@@ -374,7 +412,7 @@ class FrameContext {
       final hit = screens.matchDispatch(
         name,
         n,
-        program.passes[0].compute!,
+        compute,
         groups,
         indirect,
         blocks,
@@ -389,9 +427,9 @@ class FrameContext {
         return;
       }
     }
-    dispatch(
+    dispatchOf(
       name,
-      program,
+      compute,
       [...groups],
       StageResources(
         blocks: {...blocks},

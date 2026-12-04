@@ -18,6 +18,25 @@ void main() {
     );
   });
 
+  test("the effects' blocks are the slice's", () {
+    final block = RegExp(r'uniform (\w+) \{[^}]*\} \w+;');
+    final slice = {
+      for (final m in block.allMatches(
+        File('../mcsm_convert/lib/effects/buffers.glsl').readAsStringSync(),
+      ))
+        m[1]: m[0],
+    };
+    final files = Directory('$effectsDir/bodies')
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.split('/').last.startsWith('buffer_'));
+    expect(files, isNotEmpty);
+    for (final f in files) {
+      final m = block.firstMatch(f.readAsStringSync())!;
+      expect(m[0], slice[m[1]], reason: f.path);
+    }
+  });
+
   test('a program takes its forms by static values and its constants', () {
     const info = EffectInfo(
       'post/screen.vert',
@@ -44,7 +63,7 @@ void main() {
   });
 
   test('final_resolve is the effect of the back buffer with its range', () {
-    final forms = EffectForms(effectTable['final_resolve']!);
+    final forms = EffectForms(effectTable['post/final_resolve']!);
     expect(forms.program().pixel, 'post/final_resolve.frag');
     expect(forms.program(const [], const [1]).constants, [1]);
     expect(

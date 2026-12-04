@@ -5,13 +5,12 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import '../../post/extended_range.dart' show extendedFramePost;
 import '../buffers/post_buffers.dart';
 import '../constant_block.dart';
-import '../shader_index.dart';
 import '../tables/effect_table.g.dart';
 import 'effect_passes.dart';
 import 'effect_programs.dart';
 import 'frame_targets.dart';
-import 'mesh_passes.dart' show alphaMeshDepth;
 import 'post_color_draws.dart';
+import 'post_dof.dart';
 import 'post_draws.dart';
 import 'post_rules.dart';
 import 'screen_quads.dart';
@@ -43,11 +42,6 @@ final _radialBlocks = <String, Uint8List>{};
 final _radialTextures = <String, TextureRef>{};
 // alloc: once
 final _radialInput = PostDraws.tex(radialTarget);
-
-/// The engine's transparent black default texture, which the depth of
-/// field binds for the alpha meshes' linear depth no pass here writes
-/// [ORACLE2 A2 capture].
-final _black = ConstantTexture('R8G8B8A8_UNORM', Uint8List(4));
 
 /// The frame's post choice, its motion blur gated by the camera's motion
 /// since the last frame the builder saw (MotionBlurGate); asked once a
@@ -122,9 +116,10 @@ void addPost(BuildFrame f) {
   // Glow: the bright parts at half size, three Gaussian pairs, composited
   // over the scene colour.
   final prep = d.target('glowPrepare', hw, hh, 'R8G8B8A8_UNORM');
-  d.draw(
+  d.effect(
     'glowPrepare',
-    d.program('FX_GlowPrepare'),
+    _glowPrepare,
+    'FX_GlowPrepare',
     colors: [PostDraws.cleared(prep)],
     blocks: {'BufferCamera': camHalf, 'BufferPost': postHalf},
     textures: {
@@ -132,7 +127,6 @@ void addPost(BuildFrame f) {
       'Sampler_sPostInput1': PostDraws.tex(f.glowMask),
     },
   );
-  final gauss = d.program('FX_GaussianBlur');
   final blurred = <String>[];
   var from = prep;
   for (var k = 0, gw = hw ~/ 2, gh = hh ~/ 2; k < 3; k++, gw ~/= 2, gh ~/= 2) {
@@ -140,22 +134,23 @@ void addPost(BuildFrame f) {
     final a = d.target('glowH$k', gw, gh, 'R8G8B8A8_UNORM');
     final b = d.target('glowV$k', gw, gh, 'R8G8B8A8_UNORM');
     for (final (pass, src, dst) in [(0, from, a), (1, a, b)]) {
-      d.draw(
+      d.effect(
         'glow${pass == 0 ? 'H' : 'V'}$k',
-        gauss,
+        pass == 0 ? _gaussianRows : _gaussianColumns,
+        'FX_GaussianBlur',
         colors: [PostDraws.cleared(dst)],
         blocks: camK,
         textures: {'Sampler_sPostInput0': PostDraws.tex(src)},
-        pass: pass,
       );
     }
     blurred.add(b);
     from = b;
   }
   var colour = d.target('hdrGlow', w, h, 'R11G11B10_FLOAT');
-  d.draw(
+  d.effect(
     'glow',
-    d.program('FX_Glow'),
+    _glow,
+    'FX_Glow',
     colors: [PostDraws.cleared(colour)],
     depth: sceneDepth,
     blocks: {'BufferCamera': camFull},
@@ -171,9 +166,10 @@ void addPost(BuildFrame f) {
     // The motion vectors are the G-buffer's [INF formats/s2/frame.md
     // "Which post passes run": no oracle frame draws it].
     final out = d.target('hdrMotion', w, h, 'R11G11B10_FLOAT');
-    d.draw(
+    d.effect(
       'motionBlur',
-      d.program('FX_MotionBlur'),
+      _motionBlur,
+      'FX_MotionBlur',
       colors: [PostDraws.cleared(out)],
       blocks: {'BufferCamera': camFull, 'BufferPost': postFull},
       textures: {
@@ -186,7 +182,7 @@ void addPost(BuildFrame f) {
 
   final dofTextures = <String, TextureRef>{};
   if (choice.dof) {
-    _depthOfField(f, d, choice, colour, dofTextures, postFull, postHalf);
+    depthOfField(f, d, choice, colour, dofTextures, postFull, postHalf);
   }
   if (choice.bokeh) c.warnings.add('Bokeh is not built');
 
@@ -203,9 +199,10 @@ void addPost(BuildFrame f) {
       ..['BufferCamera'] = camHalf
       ..['BufferPost'] = postHalf;
     _radialTextures['Sampler_sPostInput0'] = PostDraws.tex(colour);
-    d.draw(
+    d.effect(
       'radialBlur',
-      d.program('FX_RadialBlur'),
+      _radialBlur,
+      'FX_RadialBlur',
       colors: _radialColors,
       blocks: _radialBlocks,
       textures: _radialTextures,
@@ -227,17 +224,12 @@ void addPost(BuildFrame f) {
   // the edge pass reads them as stored. [ORACLE2 A2 capture: R8G8B8A8_SRGB
   // views of these targets in passes 81 and 85, UNORM in 79; FinalResolve's
   // output equals its input texel for texel]
-  final exe = d.program('FX_PostColor', features);
-  if (exe != null) {
-    final pass = c.renderPass('postColor', [
-      PostDraws.cleared(graded, srgb: true),
-    ], depth: sceneDepth);
-    pass.draws.add(
-      _gradeDraw(f, d, exe, features, colour, dofTextures, postFull),
-    );
-    addWorldTexts(f, pass);
-    addAfterPostMeshes(f, pass);
-  }
+  final pass = c.renderPass('postColor', [
+    PostDraws.cleared(graded, srgb: true),
+  ], depth: sceneDepth);
+  pass.draws.add(_gradeDraw(f, d, features, colour, dofTextures, postFull));
+  addWorldTexts(f, pass);
+  addAfterPostMeshes(f, pass);
   var resolved = _smaa(d, graded, camFull, sceneDepth, extended: extended);
   // At a render scale under 100 % the picture is scaled up to the view
   // here, after its anti-aliasing: the UI scenes draw at the view's own
@@ -301,12 +293,14 @@ List<DrawPlan> postColorDraws(BuildFrame f, List<KeyValue> cameras) {
         c.height ~/ 2,
         'R11G11B10_FLOAT',
       );
-      final blur = d.draw(
-        'radialBlur',
-        d.program('FX_RadialBlur'),
-        colors: [PostDraws.cleared(radial)],
+      out.add(
+        d.effect(
+          'radialBlur',
+          _radialBlur,
+          'FX_RadialBlur',
+          colors: [PostDraws.cleared(radial)],
+        ),
       );
-      if (blur != null) out.add(blur);
     }
   }
   return out;
@@ -336,183 +330,6 @@ void addUiOnlyPost(BuildFrame f) {
   addCursor(f);
 }
 
-/// Our own depth of field passes: each pixel stage as a program with the
-/// vertex stage and sampler records of the game's blur it stands for, and
-/// the reach map's draws with what they bind, the same every frame.
-class _OwnDof {
-  _OwnDof._(Program h, Program v)
-    : _near4 = _with(h, dofNear4Shader),
-      _near16 = _with(h, dofNear16Shader),
-      _reach = _with(h, dofReachShader),
-      blurH = _with(h, dofBlurHShader),
-      blurV = _with(v, dofBlurVShader);
-  final Program _near4, _near16, _reach, blurH, blurV;
-
-  static Program _with(Program p, String pixel) => Program(
-    p.key,
-    [ProgramPass(p.passes[0].vertex, pixel, null, const [])],
-    p.samplers,
-    effectName: pixel,
-  );
-
-  static const _near4Target = 'dofNear4',
-      _near16Target = 'dofNear16',
-      reachTarget = 'dofReach';
-  final _near4Colors = [PostDraws.cleared(_near4Target)];
-  final _near16Colors = [PostDraws.cleared(_near16Target)];
-  final _reachColors = [PostDraws.cleared(reachTarget)];
-  final _near4Textures = <String, TextureRef>{};
-  final _near16Textures = <String, TextureRef>{
-    'Mcsm_DofSource': PostDraws.tex(_near4Target),
-  };
-  final _reachTextures = <String, TextureRef>{
-    'Mcsm_DofNear': PostDraws.tex(_near16Target),
-  };
-
-  /// The reach map of the blurs' input [half] ([fw] x [fh]) into
-  /// [reachTarget]: near pixels by blocks of 4 x 4 texels, then by tiles
-  /// of 16 x 16, then each tile's reach ([blocks]: the blurs' BufferPost).
-  void reachMap(
-    PostDraws d,
-    TargetTexture half,
-    int fw,
-    int fh,
-    Map<String, Uint8List> blocks,
-  ) {
-    const format = 'R8G8B8A8_UNORM';
-    final qw = (fw + 3) >> 2, qh = (fh + 3) >> 2;
-    final tw = (qw + 3) >> 2, th = (qh + 3) >> 2;
-    d.target(_near4Target, qw, qh, format);
-    d.draw(
-      _near4Target,
-      _near4,
-      colors: _near4Colors,
-      textures: _near4Textures..['Mcsm_DofSource'] = half,
-    );
-    d.target(_near16Target, tw, th, format);
-    d.draw(
-      _near16Target,
-      _near16,
-      colors: _near16Colors,
-      textures: _near16Textures,
-    );
-    d.target(reachTarget, tw, th, format);
-    d.draw(
-      reachTarget,
-      _reach,
-      colors: _reachColors,
-      blocks: blocks,
-      textures: _reachTextures,
-    );
-  }
-
-  /// A slice's, made once; null for a slice from before these passes,
-  /// which draws the game's blurs.
-  static _OwnDof? of(ShaderIndex index, Program h, Program v) {
-    final had = _made[index];
-    if (had != null) return had is _OwnDof ? had : null;
-    final own = index.shaders.containsKey(dofBlurHShader) ? _make(h, v) : null;
-    _made[index] = own ?? false;
-    return own;
-  }
-
-  // alloc-cold: once per slice
-  static _OwnDof _make(Program h, Program v) => _OwnDof._(h, v);
-
-  static final _made = Expando<Object>('own depth of field');
-}
-
-/// FX_NewDepthOfFieldPrepareAndMerge at full size, the half-size copy, and
-/// the near and far blurs together (the MRT path); fills [textures] with
-/// what FX_PostColor reads.
-///
-/// The blurs are ours where the slice has them: the game's arithmetic over
-/// the taps that can count. The game's program takes every tap of the
-/// largest blur's width at every pixel (61 texels a pixel and pass on a
-/// 3600-wide view, 3.5 ms of GPU in a shot with 4 % of it out of focus);
-/// most add exactly zero. A reach map (16 x 16 texel tiles: is a near
-/// pixel within the near radius) and the pixel's own circle of confusion
-/// tell which.
-void _depthOfField(
-  BuildFrame f,
-  PostDraws d,
-  PostChoice choice,
-  String colour,
-  Map<String, TextureRef> textures,
-  Uint8List postFull,
-  Uint8List postHalf,
-) {
-  final c = f.context;
-  final camHalf = d.camera(c.width ~/ 2, c.height ~/ 2);
-  final w = c.width, h = c.height;
-  final fw = (w * choice.dofFraction).floor();
-  final fh = (h * choice.dofFraction).floor();
-  final full = d.target('dofFull', w, h, 'R16G16B16A16_FLOAT');
-  // Through our prepare program (dof_prepare.frag), with the merge of the
-  // transparent layer and the samplers FX_NewDepthOfFieldPrepareAndMerge's
-  // records give.
-  final exe = d.program('FX_NewDepthOfFieldPrepareAndMerge');
-  if (exe != null) {
-    c
-        .renderPass('dofPrepare', [PostDraws.cleared(full)])
-        .draws
-        .add(_prepareDraw(f, d, exe, colour, postFull));
-  }
-  final half = d.target('dofHalf', fw, fh, 'R16G16B16A16_FLOAT');
-  d.draw(
-    'dofHalf',
-    d.program('FX_NewDepthOfFieldPrepareHalf'),
-    colors: [PostDraws.cleared(half)],
-    // Its pixel shader is byte-identical to FX_HBAO_Atlas's, which the
-    // capture names (DXVK keeps one module per hash), but its binding
-    // table reads parameter 70, NewDepthOfField. [ORACLE2 ep201 Treasure
-    // Room Intro]
-    textures: {'Sampler_NewDepthOfField': PostDraws.tex(full)},
-  );
-  final nearH = d.target('dofNearH', fw, fh, 'R16G16B16A16_FLOAT');
-  final farH = d.target('dofFarH', fw, fh, 'R16G16B16A16_FLOAT');
-  final halfBlocks = {'BufferCamera': camHalf, 'BufferPost': postHalf};
-  final blurH = d.program('FX_DepthOfFieldBlurH1x');
-  final blurV = d.program('FX_DepthOfFieldBlurV1x');
-  final own = blurH == null || blurV == null
-      ? null
-      : _OwnDof.of(f.index, blurH, blurV);
-  // The reach map is bound only by our blurs, which declare it.
-  var reachMap = _black as TextureRef;
-  if (own != null) {
-    final halfTexture = PostDraws.tex(half);
-    own.reachMap(d, halfTexture, fw, fh, halfBlocks);
-    reachMap = PostDraws.tex(_OwnDof.reachTarget);
-  }
-  d.draw(
-    'dofBlurH',
-    own?.blurH ?? blurH,
-    colors: [PostDraws.cleared(nearH), PostDraws.cleared(farH)],
-    blocks: halfBlocks,
-    textures: {
-      'Sampler_NewDepthOfFieldHalf': PostDraws.tex(half),
-      'Mcsm_DofReach': reachMap,
-    },
-  );
-  final nearV = d.target('dofNearV', fw, fh, 'R16G16B16A16_FLOAT');
-  final farV = d.target('dofFarV', fw, fh, 'R16G16B16A16_FLOAT');
-  d.draw(
-    'dofBlurV',
-    own?.blurV ?? blurV,
-    colors: [PostDraws.cleared(nearV), PostDraws.cleared(farV)],
-    blocks: halfBlocks,
-    textures: {
-      'Sampler_NewDofNearH': PostDraws.tex(nearH),
-      'Sampler_NewDofFarH1x': PostDraws.tex(farH),
-      'Mcsm_DofReach': reachMap,
-    },
-  );
-  textures
-    ..['Sampler_NewDepthOfField'] = PostDraws.tex(full)
-    ..['Sampler_NewDofNearV'] = PostDraws.tex(nearV)
-    ..['Sampler_NewDofFarV1x'] = PostDraws.tex(farV);
-}
-
 /// SMAA's edge detection, blend weights and neighbourhood blend at full
 /// size; returns the anti-aliased target. The exe's first two passes mark
 /// and test edges in the stencil (reference 1); without it the blend
@@ -530,16 +347,15 @@ String _smaa(
   final edges = d.target('smaaEdges', w, h, 'R8G8B8A8_UNORM');
   // Through our edge program (smaa_edges.frag), with the sampler
   // FX_SMAA_EdgeDetect's records give.
-  if (d.program('FX_SMAA_EdgeDetect') case final exe?) {
-    c
-        .renderPass('smaaEdges', [PostDraws.cleared(edges)], depth: sceneDepth)
-        .draws
-        .add(_edgesDraw(d, exe, graded, w, h, extended));
-  }
+  c
+      .renderPass('smaaEdges', [PostDraws.cleared(edges)], depth: sceneDepth)
+      .draws
+      .add(_edgesDraw(d, graded, w, h, extended));
   final weights = d.target('smaaWeights', w, h, 'R8G8B8A8_UNORM');
-  d.draw(
+  d.effect(
     'smaaWeights',
-    d.program('FX_SMAA_BlendWeight'),
+    _smaaWeights,
+    'FX_SMAA_BlendWeight',
     colors: [PostDraws.cleared(weights)],
     depth: sceneDepth,
     blocks: cam,
@@ -551,9 +367,10 @@ String _smaa(
     stencilRef: 1,
   );
   final out = d.target('smaaOut', w, h, TargetNames.colour(extended: extended));
-  d.draw(
+  d.effect(
     'smaaFinal',
-    d.program('FX_SMAA_Final'),
+    _smaaFinal,
+    'FX_SMAA_Final',
     colors: [PostDraws.cleared(out, srgb: true)],
     depth: sceneDepth,
     blocks: cam,
@@ -609,7 +426,30 @@ void _finalResolve(BuildFrame f, PostDraws d, String resolved) {
   );
 }
 
-final _resolveForms = EffectForms(effectTable['final_resolve']!);
+final _resolveForms = EffectForms(effectTable['post/final_resolve']!);
+
+EffectProgram _plain(String effect) =>
+    EffectForms(effectTable[effect]!).program();
+
+final _glowPrepare = _plain('post/glow_prepare');
+final _glow = _plain('post/glow');
+final _gaussianForms = EffectForms(effectTable['post/gaussian_blur']!);
+final _gaussianRows = _gaussianForms.program();
+final _gaussianColumns = _gaussianForms.program(const [], const [1]);
+final _motionBlur = _plain('post/motion_blur');
+final _radialBlur = _plain('post/radial_blur');
+final _smaaWeights = _plain('post/smaa_weights');
+final _smaaFinal = _plain('post/smaa_final');
+
+/// Whether [a] and [b] hold the same names in the same order.
+bool _sameNames(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
 // alloc: once
 final _resolveBlocks = <String, Uint8List>{};
 // alloc: once
@@ -627,7 +467,6 @@ final _resolveViewport = Float64List(6)..[5] = 1;
 DrawPlan _gradeDraw(
   BuildFrame f,
   PostDraws d,
-  Program exe,
   List<String> features,
   String colour,
   Map<String, TextureRef> dofTextures,
@@ -641,7 +480,7 @@ DrawPlan _gradeDraw(
   if (m != null &&
       m.extended == extended &&
       identical(m.post, post) &&
-      identical(m.exe, exe) &&
+      _sameNames(m.features, features) &&
       m.exposed == exposed &&
       m.colour == colour &&
       m.width == f.context.width &&
@@ -657,7 +496,6 @@ DrawPlan _gradeDraw(
   return _makeGradeDraw(
     f,
     d,
-    exe,
     features,
     colour,
     dofTextures,
@@ -671,7 +509,6 @@ DrawPlan _gradeDraw(
 DrawPlan _makeGradeDraw(
   BuildFrame f,
   PostDraws d,
-  Program exe,
   List<String> features,
   String colour,
   Map<String, TextureRef> dofTextures,
@@ -686,7 +523,7 @@ DrawPlan _makeGradeDraw(
   final near = dofTextures['Sampler_NewDofNearV'];
   final radial = dofTextures['Sampler_sPostInput1'];
   SamplerState sampler(String name, TextureRef? t) =>
-      d.samplerFor(exe, name, t ?? source);
+      d.samplerOfExe('FX_PostColor', features, name, t ?? source);
   final made = postColorDraw(
     label: 'postColor',
     source: source,
@@ -718,7 +555,7 @@ DrawPlan _makeGradeDraw(
   _graded = (
     extended: extended,
     post: post,
-    exe: exe,
+    features: features,
     exposed: exposed,
     colour: colour,
     width: c.width,
@@ -736,7 +573,7 @@ DrawPlan _makeGradeDraw(
 ({
   bool extended,
   Uint8List post,
-  Program exe,
+  List<String> features,
   double exposed,
   String colour,
   int width,
@@ -749,128 +586,23 @@ DrawPlan _makeGradeDraw(
 })?
 _graded;
 
-/// The depth of field's prepare through our program over [colour]: last
-/// frame's draw while its BufferPost bytes, exposure, program and inputs
-/// are last frame's, else one made anew and kept.
-DrawPlan _prepareDraw(
-  BuildFrame f,
-  PostDraws d,
-  Program exe,
-  String colour,
-  Uint8List post,
-) {
-  final exposedAt = f.index.members[0]!['sBufferToExposedColor']!.offset;
-  // alloc: a view of the frame's camera block, for its exposure scale
-  final exposed = Float32List.sublistView(f.camera)[exposedAt];
-  final layer = alphaMeshDepth(f);
-  final m = _prepared;
-  if (m != null &&
-      identical(m.post, post) &&
-      identical(m.exe, exe) &&
-      m.exposed == exposed &&
-      m.colour == colour &&
-      m.layer == layer &&
-      m.width == f.context.width &&
-      m.height == f.context.height) {
-    f.context.screens?.giveAgain(m.draw, f.context.frameBlocks);
-    return m.draw;
-  }
-  return _makePrepareDraw(f, d, exe, colour, post, exposed, layer);
-}
-
-// alloc-cold: a prepare draw whose inputs changed.
-DrawPlan _makePrepareDraw(
-  BuildFrame f,
-  PostDraws d,
-  Program exe,
-  String colour,
-  Uint8List post,
-  double exposed,
-  String? layer,
-) {
-  final c = f.context;
-  final p = Float32List.sublistView(post);
-  final members = f.index.members[13]!;
-  double m(String name) => switch (members[name]) {
-    final b? => p[b.offset],
-    null => 0,
-  };
-  final source = PostDraws.tex(colour);
-  final depth = PostDraws.tex(TargetNames.linearDepth);
-  final TextureRef over = layer == null ? _black : PostDraws.tex(layer);
-  final block = Float32List.fromList([
-    m('sDofNearBlurryPlaneZ'), m('sDofNearSharpPlaneZ'), //
-    m('sDofFarSharpPlaneZ'), m('sDofFarBlurryPlaneZ'),
-    m('sDofNearScale'), m('sDofFarScale'), 0, 0,
-    m('sZRange'), m('sZNearClip'), m('sForceLinearDepthOffset'), 1,
-    exposed, 0, 0, 0,
-  ]).buffer.asUint8List();
-  final made = fullScreenDraw(
-    label: 'dofPrepare',
-    pixel: dofPrepareProgram,
-    blocks: {'FrameDofPrepare': block},
-    textures: {'source': source, 'linearDepth': depth, 'layerDepth': over},
-    samplers: {
-      0: d.samplerFor(exe, 'Sampler_sPostInput0', source),
-      1: d.samplerFor(exe, 'Sampler_sLinearDepthMap', depth),
-      2: d.samplerFor(exe, 'Sampler_sAlphaMeshLinearDepth', over),
-    },
-    width: c.width,
-    height: c.height,
-  );
-  final draw = c.screens?.kept('dofPrepare', 0, made, c.frameBlocks) ?? made;
-  _prepared = (
-    post: post,
-    exe: exe,
-    exposed: exposed,
-    colour: colour,
-    layer: layer,
-    width: c.width,
-    height: c.height,
-    draw: draw,
-  );
-  return draw;
-}
-
-/// The last prepare draw and what it was made from ([_prepareDraw]).
-({
-  Uint8List post,
-  Program exe,
-  double exposed,
-  String colour,
-  String? layer,
-  int width,
-  int height,
-  DrawPlan draw,
-})?
-_prepared;
-
 /// SMAA's edge detection through our program over [graded], kept from
 /// frame to frame while the input and size hold.
-DrawPlan _edgesDraw(
-  PostDraws d,
-  Program exe,
-  String graded,
-  int w,
-  int h,
-  bool extended,
-) {
+DrawPlan _edgesDraw(PostDraws d, String graded, int w, int h, bool extended) {
   final m = _edged;
   if (m != null &&
       m.extended == extended &&
-      identical(m.exe, exe) &&
       m.graded == graded &&
       m.width == w &&
       m.height == h) {
     return m.draw;
   }
-  return _makeEdgesDraw(d, exe, graded, w, h, extended);
+  return _makeEdgesDraw(d, graded, w, h, extended);
 }
 
 // alloc-cold: an edge draw whose input or size changed.
 DrawPlan _makeEdgesDraw(
   PostDraws d,
-  Program exe,
   String graded,
   int w,
   int h,
@@ -891,13 +623,19 @@ DrawPlan _makeEdgesDraw(
     pixel: smaaEdgesProgram,
     blocks: {'FrameSmaa': metrics},
     textures: {'source': source},
-    samplers: {0: d.samplerFor(exe, 'Sampler_sPostInput0', source)},
+    samplers: {
+      0: d.samplerOfExe(
+        'FX_SMAA_EdgeDetect',
+        const [],
+        'Sampler_sPostInput0',
+        source,
+      ),
+    },
     width: w,
     height: h,
   );
   _edged = (
     extended: extended,
-    exe: exe,
     graded: graded,
     width: w,
     height: h,
@@ -907,12 +645,4 @@ DrawPlan _makeEdgesDraw(
 }
 
 /// The last edge draw and what it was made from ([_edgesDraw]).
-({
-  bool extended,
-  Program exe,
-  String graded,
-  int width,
-  int height,
-  DrawPlan draw,
-})?
-_edged;
+({bool extended, String graded, int width, int height, DrawPlan draw})? _edged;

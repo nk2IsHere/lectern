@@ -33,7 +33,10 @@ String effectTableSource(String dir) {
     ..writeln()
     ..writeln("import '../builder/effect_programs.dart';")
     ..writeln()
-    ..writeln("/// The app's effects by name.")
+    ..writeln(
+      "/// The app's effects by the path of their pixel stage without its",
+    )
+    ..writeln('/// extension, such as `post/glow`.')
     ..writeln('const effectTable = <String, EffectInfo>{');
   for (final pixel in pixels) {
     if (!pixel.endsWith('.frag') || pixel.split('/').contains('bodies')) {
@@ -61,7 +64,7 @@ String effectTableSource(String dir) {
       throw StateError('$pixel: its flags are not those of $vertex');
     }
     final flags = vs.flags.isEmpty ? ps.flags : vs.flags;
-    final name = pixel.split('/').last.split('.').first;
+    final name = pixel.substring(0, pixel.lastIndexOf('.'));
     b
       ..writeln("  '$name': EffectInfo(")
       ..writeln("    '$vertex',")

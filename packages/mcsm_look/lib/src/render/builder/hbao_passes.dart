@@ -4,8 +4,9 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 
 import '../buffers/hbao_buffers.dart';
 import '../constant_block.dart';
-import '../shader_index.dart' show Program;
+import '../tables/effect_table.g.dart';
 import 'effect_passes.dart';
+import 'effect_programs.dart';
 import 'frame_targets.dart';
 import 'post_draws.dart';
 
@@ -62,18 +63,22 @@ void addHbao(BuildFrame f) {
       _blocks..['BufferHBAO'] = blocks[i++].block.bytes;
   final layers = shape.layers, group = layers ~/ 4;
   for (var p = 0; p < group; p++) {
-    d.draw(
+    d.effect(
       shape.depthNames[p],
-      shape.program(d, 0, 'FX_HBAO_DeinterleaveDepth', shape.deinterleave),
+      shape.depthProgram,
+      'FX_HBAO_DeinterleaveDepth',
+      features: shape.deinterleave,
       colors: shape.depthColors[p],
       blocks: next(),
       textures: _linearDepth,
     );
   }
   for (var p = 0; p < group; p++) {
-    d.draw(
+    d.effect(
       shape.normalNames[p],
-      shape.program(d, 1, 'FX_HBAO_DeinterleaveNormals', shape.deinterleave),
+      shape.normalProgram,
+      'FX_HBAO_DeinterleaveNormals',
+      features: shape.deinterleave,
       colors: shape.normalColors[p],
       blocks: next(),
       textures: _gbuffer,
@@ -83,16 +88,16 @@ void addHbao(BuildFrame f) {
   // exe draws a layer into a target of its own and FX_HBAO_Atlas copies it
   // to that cell texel for texel, 32 passes for the same atlas (perf: a
   // pass's own cost was a third of a layer's 0.07 ms at 3600 x 2025).
-  final aoProgram = shape.byEffect(d, blocks[i].effect, shape.aoFeatures);
-  final atlas = aoProgram == null
-      ? null
-      : c.renderPass('hbaoAtlas', shape.atlasColors);
+  final aoEffect = blocks[i].effect;
+  final aoProgram = shape.aoProgram(aoEffect);
+  final atlas = c.renderPass('hbaoAtlas', shape.atlasColors);
   for (var k = 0; k < layers; k++) {
     final b = next();
-    if (atlas == null) continue;
-    d.draw(
+    d.effect(
       shape.layerNames[k],
       aoProgram,
+      aoEffect,
+      features: shape.aoFeatures,
       into: atlas,
       viewport: shape.layerViewports[k],
       blocks: b,
@@ -101,23 +106,27 @@ void addHbao(BuildFrame f) {
   }
   // The copies' blocks go unused.
   i += layers;
-  d.draw(
+  d.effect(
     'hbaoReinterleave',
-    shape.program(d, 3, 'FX_HBAO_Reinterleave', shape.withNormals),
+    shape.reinterleaveProgram,
+    'FX_HBAO_Reinterleave',
+    features: shape.withNormals,
     colors: shape.fullColors,
     blocks: next(),
     textures: shape.fullInput,
   );
-  d.draw(
+  d.effect(
     'hbaoBlurH',
-    shape.byEffect(d, blocks[i].effect, const []),
+    _blurProgram(blocks[i].effect),
+    blocks[i].effect,
     colors: shape.blurHColors,
     blocks: next(),
     textures: shape.blurHInput,
   );
-  d.draw(
+  d.effect(
     'hbaoBlurV',
-    shape.byEffect(d, blocks[i].effect, const []),
+    _blurProgram(blocks[i].effect),
+    blocks[i].effect,
     colors: shape.resultColors,
     blocks: next(),
     textures: shape.blurVInput,
@@ -221,6 +230,12 @@ final class _HbaoShape {
     this.deinterleave = List.unmodifiable([deinterleave]);
     withNormals = List.unmodifiable([...normals, deinterleave]);
     aoFeatures = List.unmodifiable([...normals, 'HBAO_DEINTERLEAVED']);
+    // DEINTERLEAVE 1 is a cell of 2 pixels a side, 2 one of 4.
+    final cells = [settings.deinterleaving == 1 ? 1 : 2];
+    depthProgram = _deinterleaveDepth.program(const [], cells);
+    normalProgram = _deinterleaveNormals.program(const [0], cells);
+    reinterleaveProgram = _reinterleave.program(const [], cells);
+    _normals = normals.isEmpty ? 0 : 1;
   }
 
   final _HbaoKey key;
@@ -241,27 +256,50 @@ final class _HbaoShape {
     return name;
   }
 
-  /// The programs, by slot (the fixed ones) or effect (the buffers'
-  /// choice) and features. Only a found program is kept: a missing one
-  /// warns each frame, as it did.
-  final _programs = List<Program?>.filled(4, null);
-  final _byEffect = <List<String>, Map<String, Program>>{};
+  late final EffectProgram depthProgram, normalProgram, reinterleaveProgram;
+  late final int _normals;
+  final _aoPrograms = <String, EffectProgram>{};
 
-  Program? program(
-    PostDraws d,
-    int slot,
-    String effect,
-    List<String> features,
-  ) => _programs[slot] ??= d.program(effect, features);
-
-  Program? byEffect(PostDraws d, String effect, List<String> features) {
-    final of = _byEffect[features] ??= {};
-    if (of[effect] case final p?) return p;
-    final p = d.program(effect, features);
-    if (p != null) of[effect] = p;
-    return p;
-  }
+  /// The occlusion's program for Minecraft2.exe's effect [exe], one of
+  /// FX_HBAOLowestQuality to FX_HBAOHighestQuality, deinterleaved and with
+  /// the normals rebuilt where the settings ask.
+  EffectProgram aoProgram(String exe) =>
+      _aoPrograms[exe] ??= _ao.program([1, _normals], [_aoQuality[exe]!]);
 }
+
+final _deinterleaveDepth = EffectForms(effectTable['hbao/deinterleave_depth']!);
+final _deinterleaveNormals = EffectForms(
+  effectTable['hbao/deinterleave_normals']!,
+);
+final _reinterleave = EffectForms(effectTable['hbao/reinterleave']!);
+final _ao = EffectForms(effectTable['hbao/ao']!);
+final _blur = EffectForms(effectTable['hbao/blur']!);
+
+/// The occlusion's QUALITY by Minecraft2.exe's effect.
+const _aoQuality = {
+  'FX_HBAOLowestQuality': 0,
+  'FX_HBAOLowQuality': 1,
+  'FX_HBAOMediumQuality': 2,
+  'FX_HBAOHighQuality': 3,
+  'FX_HBAOHighestQuality': 4,
+};
+
+final _blurs = <String, EffectProgram>{};
+
+/// The blur's program for Minecraft2.exe's effect [exe], one of
+/// FX_HBAOBlurHorizontalNarrow to FX_HBAOBlurVerticalExtraWide: VERTICAL,
+/// and WIDTH 0 to 3 for medium, narrow, wide and extra wide.
+EffectProgram _blurProgram(String exe) =>
+    _blurs[exe] ??= _blur.program(const [], [
+      exe.startsWith('FX_HBAOBlurVertical') ? 1 : 0,
+      exe.endsWith('ExtraWide')
+          ? 3
+          : exe.endsWith('Wide')
+          ? 2
+          : exe.endsWith('Narrow')
+          ? 1
+          : 0,
+    ]);
 
 /// Whether the main pass reads HBAO's result this frame: the scene's
 /// "HBAO Enabled". With the settings' HBAO off (preset 3) its programs stay
