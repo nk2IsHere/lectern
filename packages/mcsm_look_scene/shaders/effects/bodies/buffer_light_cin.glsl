@@ -1,0 +1,31 @@
+// Minecraft2.exe's BufferLightCin, as the slice's buffers.glsl lays it out.
+uniform BufferLightCin {
+  vec3 sLightCinColor0;
+  float sLightCinDiffuseIntensity0;
+  vec2 sLightCinWrap0;
+  float sLightCinSpecularIntensity0;
+  float sLightCinShadowIntensity0;
+  vec3 sLightCinDirection0;
+  float sLightCinAmbientOcclusion0;
+  vec3 sLightCinColor1;
+  float sLightCinDiffuseIntensity1;
+  vec2 sLightCinWrap1;
+  float sLightCinSpecularIntensity1;
+  float sLightCinShadowIntensity1;
+  vec3 sLightCinDirection1;
+  float sLightCinAmbientOcclusion1;
+  vec3 sLightCinColor2;
+  float sLightCinDiffuseIntensity2;
+  vec2 sLightCinWrap2;
+  float sLightCinSpecularIntensity2;
+  float sLightCinShadowIntensity2;
+  vec3 sLightCinDirection2;
+  float sLightCinAmbientOcclusion2;
+  vec4 sLightCinWorldToShadow[3];
+  float sLightCinShadowMinDistance;
+  float sLightCinShadowInvDeltaDistance;
+  float sLightCinLightEnvIntensity;
+  float pad0;
+  float sLightCinEnlightenIntensity;
+  float sLightCinEnlightenSaturation;
+} LightCin;

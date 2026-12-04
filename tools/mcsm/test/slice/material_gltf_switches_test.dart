@@ -38,7 +38,11 @@ Map<String, Object?> record({
 
 /// [r] written with the chain [keys], no body (a translated program), and
 /// read back.
-LookMaterial written(Map<String, Object?> r, Map<String, Object?> keys) {
+LookMaterial written(
+  Map<String, Object?> r,
+  Map<String, Object?> keys, {
+  bool backFaces = false,
+}) {
   final g = gltfMaterial(
     MaterialSource(
       record: r,
@@ -47,6 +51,7 @@ LookMaterial written(Map<String, Object?> r, Map<String, Object?> keys) {
       body: (_) => null,
       texture: (_) => null,
       name: (k) => k == key('Material - Visible') ? 'Material - Visible' : null,
+      backFaces: (crc) => backFaces && crc == '00000000000000aa',
     ),
   )!;
   return readLookMaterial(g.fields, const {})!;
@@ -64,6 +69,11 @@ void main() {
     expect(m.castsShadow, isTrue);
     expect(m.glows, isFalse);
     expect(m.runtime, isEmpty);
+    expect(m.twoSidedLighting, isFalse);
+  });
+
+  test("a main pass whose programs read the face's side", () {
+    expect(written(record(), {}, backFaces: true).twoSidedLighting, isTrue);
   });
 
   test('the chain switches and their runtime names', () {

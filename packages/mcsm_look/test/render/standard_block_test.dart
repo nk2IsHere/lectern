@@ -106,6 +106,49 @@ void main() {
     expect(bits['UNTINTED'], StandardBits.untinted);
     expect(bits['NORMALIZED'], StandardBits.normalized);
     expect(bits['TRANSFORMED'], StandardBits.transformed);
+    expect(bits['ENVIRONMENT_SPHERE_MASK'], StandardBits.environmentSphereMask);
+    expect(bits['TWO_SIDED'], StandardDraw.twoSided);
+    expect(bits['NO_CLAMP'], StandardDraw.noClamp);
+    expect(bits['HBAO'], StandardDraw.hbao);
+    expect(bits['ALPHA_LAYER'], StandardDraw.alphaLayer);
+  });
+
+  test('the coordinate slots, the draw bits and the lobe power', () {
+    final m = _material(
+      {'lobePower': 12.5},
+      m: {
+        'emissiveTexture': {'index': 0, 'texCoord': 1},
+        'normalTexture': {
+          'index': 0,
+          'extensions': {
+            'KHR_texture_transform': {
+              'offset': [0.25, 0.5],
+              'scale': [2.0, 4.0],
+            },
+          },
+        },
+      },
+    );
+    final u = standardBlock(m, draw: StandardDraw.hbao).buffer.asUint32List();
+    final f = u.buffer.asFloat32List();
+    expect(f[15], 12.5);
+    // The base and the normal map share the first slot, the emissive map on
+    // the second UV set takes the second.
+    expect(u[18], 1 << 3 | StandardDraw.hbao);
+    expect(u[19], 0 | 3 << 4);
+    expect(u[17], 1 << 6);
+  });
+
+  test('a third set of coordinates overflows the slots', () {
+    final m = _material(
+      {},
+      m: {
+        'emissiveTexture': {'index': 0, 'texCoord': 1},
+        'normalTexture': {'index': 0},
+      },
+    );
+    final u = standardBlock(m).buffer.asUint32List();
+    expect(u[19] & standardSlotsOverflow, standardSlotsOverflow);
   });
 
   test('a block of the description alone', () {

@@ -242,13 +242,19 @@ DrawPlan _newMeshDrawPlan(
   // stands for the slice's program. A pulled pass draws the effect's pulled
   // form.
   final effectDraw = switch (passType) {
+    0 => _clusteredDraw(f, d, key),
     1 => _depthDraw(f, d, key, pass, preZ: true),
     2 => shadowEffect(f.index, key, pass),
     5 => _depthDraw(f, d, key, pass, preZ: false),
     _ => null,
   };
-  // The alpha form reads the standard block in place of the exe's.
-  final standard = effectDraw != null && effectDraw.baseInput >= 0;
+  // The alpha form and mesh_clustered read the standard block in place of
+  // the exe's. mesh_clustered binds the material's textures by role.
+  final standard =
+      effectDraw != null && (effectDraw.baseInput >= 0 || effectDraw.roles);
+  final roleInputs = effectDraw != null && effectDraw.roles
+      ? _roleInputs(f, d)
+      : null;
   // The frame's own blocks the draw binds by role, as _Kept.again binds
   // them again. The alpha form's vertex stage always binds the standard
   // block.
@@ -360,6 +366,12 @@ DrawPlan _newMeshDrawPlan(
   // of an empty material input.
   (TextureRef, SamplerState?)? available(String name) {
     if (textures[name] case final t?) return t;
+    if (roleInputs != null && name.startsWith(_materialInput)) {
+      final role = int.parse(name.substring(_materialInput.length));
+      final input = role < roleInputs.length ? roleInputs[role] : null;
+      if (input == null) return materialInputDefault(name);
+      return material[input] ?? materialInputDefault(input);
+    }
     // The alpha form's base texture is the material's input that the
     // slice's program tests, the engine's black where it holds none.
     if (standard && name == 'Sampler_sMaterialInput0') {
@@ -377,7 +389,9 @@ DrawPlan _newMeshDrawPlan(
     if (cin != null && name == 'Sampler_sEVSMShadow1') {
       return (cin, engine['Sampler_sEVSMShadow1']?.$2);
     }
-    return engine[name] ?? materialInputDefault(name);
+    return engine[name] ??
+        materialInputDefault(name) ??
+        (roleInputs != null ? clusteredStandIn(name) : null);
   }
 
   StageResources resources(String id, [ShaderRecord? record]) {

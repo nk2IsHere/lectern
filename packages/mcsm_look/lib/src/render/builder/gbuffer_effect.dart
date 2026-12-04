@@ -88,6 +88,7 @@ DepthEffect _make(int skinned, int depth) => (
   pixelRecord: null,
   baseInput: -1,
   baseName: null,
+  roles: false,
 );
 
 // alloc-cold: once per form and input.
@@ -98,6 +99,7 @@ DepthEffect _makeAlpha(int form, int input) => (
   pixelRecord: depthAlphaPixel,
   baseInput: input,
   baseName: 'Sampler_sMaterialInput$input',
+  roles: false,
 );
 
 final _made = List<DepthEffect?>.filled(4, null);

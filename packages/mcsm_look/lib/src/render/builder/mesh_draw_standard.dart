@@ -39,6 +39,55 @@ DepthEffect? _depthDraw(
   return preZ ? preZAlphaEffect(key, input) : gBufferAlphaEffect(key, input);
 }
 
+/// The draw of [d]'s main pass by mesh_clustered for the slice's program
+/// [key], or null for the slice's program: a material that the effect
+/// draws, whose UV transforms that agents move are in the description,
+/// and whose texture fields' textures are among its inputs.
+DepthEffect? _clusteredDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
+  final look = d.look;
+  if (look == null || !clusteredMaterial(look)) return null;
+  final fields = [look.base, look.normal, look.specular, look.emissive];
+  if (d.material.runtimeTransforms && fields.every((t) => t?.moved == null)) {
+    return null;
+  }
+  final effect = clusteredEffect(key, look, d.mesh);
+  if (effect == null) return null;
+  final inputs = _roleInputs(f, d);
+  final textures = [...fields, look.environment?.texture];
+  for (var role = 0; role < clusteredRoles; role++) {
+    if (textures[role] != null && inputs[role] == null) return null;
+  }
+  return effect;
+}
+
+/// The material input of each role of mesh_clustered for [d], by name, or
+/// null for a role that the material lacks: the first input that holds the
+/// field's texture.
+// alloc-cold: once per draw made.
+List<String?> _roleInputs(BuildFrame f, MeshDraw d) {
+  final look = d.look!;
+  final files = drawMaterial(f, d).textures;
+  final fields = [
+    look.base,
+    look.normal,
+    look.specular,
+    look.emissive,
+    look.environment?.texture,
+  ];
+  final inputs = files.keys.toList()..sort();
+  String? inputOf(TextureField t) {
+    for (final i in inputs) {
+      final file = files[i];
+      if (file != null && _stem(file) == t.stem) return '$_materialInput$i';
+    }
+    return null;
+  }
+
+  return [for (final t in fields) t == null ? null : inputOf(t)];
+}
+
+const _materialInput = 'Sampler_sMaterialInput';
+
 /// The standard block of [d]'s material (standard_block.dart), kept with
 /// the agent's keys as its buffers are. Its values function runs over the
 /// agent's values of the members that have a runtime name and the
@@ -64,7 +113,8 @@ Uint8List _newStandard(BuildFrame f, _AgentKeys k, MeshDraw d) {
     final moved = _moved(look, read);
     final uri = look.values;
     final fn = uri == null ? null : f.builder.assets.valuesProgram(uri);
-    if (fn == null) return standardBlock(look, moved: moved);
+    final draw = clusteredDrawBits(look, d.passBlendMode);
+    if (fn == null) return standardBlock(look, moved: moved, draw: draw);
     final values = standardValues(
       look,
       fn.run,
@@ -74,7 +124,7 @@ Uint8List _newStandard(BuildFrame f, _AgentKeys k, MeshDraw d) {
       },
       time: keyFloat(read, 'Render Material Time', 0),
     );
-    return standardBlock(look, values: values, moved: moved);
+    return standardBlock(look, values: values, moved: moved, draw: draw);
   } finally {
     k._values--;
   }

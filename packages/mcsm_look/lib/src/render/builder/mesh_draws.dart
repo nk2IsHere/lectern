@@ -20,6 +20,7 @@ import '../materials/standard_block.dart';
 import '../materials/t3_material.dart';
 import '../shader_index.dart';
 import 'agent_reads.dart';
+import 'clustered_effect.dart';
 import 'effect_passes.dart';
 import 'enlighten_maps.dart';
 import 'gbuffer_effect.dart';

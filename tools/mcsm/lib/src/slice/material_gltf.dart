@@ -28,6 +28,7 @@ class MaterialSource {
     this.uvSets = const {},
     this.lobe = _noLobe,
     this.depth = _noDepth,
+    this.backFaces = _noBackFaces,
   });
 
   /// The record (materialRecord) under `MCSM_telltale_material`.
@@ -59,9 +60,13 @@ class MaterialSource {
   /// slice has none.
   final DepthStages? Function(String crc) depth;
 
+  /// Whether the Mesh programs of a CRC flip the normal of a back face.
+  final bool Function(String crc) backFaces;
+
   static String? _noName(String key) => null;
   static (int, int)? _noLobe(String crc) => null;
   static DepthStages? _noDepth(String crc) => null;
+  static bool _noBackFaces(String crc) => false;
 }
 
 /// A material's glTF form. It holds the members of its glTF material that the
@@ -244,6 +249,7 @@ class _Writer {
       'lightGroup': ?_symbol(m.chain('Material - Light Group Key')),
       if (keyBool(m.chain, 'Material - Light Rim Enable', false))
         'rimLight': true,
+      if (mainCrc != null && m.backFaces(mainCrc!)) 'twoSidedLighting': true,
       if (m.chain('Material - Visible') == false) 'visible': false,
       if (m.chain('Material - Shadow Cast Enable') == false)
         'shadowCast': false,

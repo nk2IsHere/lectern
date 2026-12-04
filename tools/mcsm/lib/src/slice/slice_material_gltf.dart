@@ -135,6 +135,7 @@ GltfMaterialsSummary writeGltfMaterials(
           body: bodies.of,
           lobe: bodies.lobe,
           depth: bodies.depth,
+          backFaces: bodies.backFaces,
           texture: doc.texture,
           name: names.of,
           uvSets: uvSets[i] ?? (isMesh ? const {} : const {'uv0': 0, 'uv1': 1}),
@@ -363,6 +364,7 @@ class _MeshBodies {
   final String dir;
   final _bodies = <String, String?>{};
   final _lobes = <String, (int, int)?>{};
+  final _backFaces = <String, bool>{};
   final _depth = <String, DepthStages?>{};
 
   /// The program files of each effect and CRC. A slice keeps each effect's
@@ -430,6 +432,16 @@ class _MeshBodies {
       return (base ? 0 : 1, int.parse(m[2]!) * 4 + 'xyzw'.indexOf(m[3]!));
     }
     return null;
+  });
+
+  /// Whether a Mesh program of [crc] reads the side of the face, which the
+  /// slicer marks `TWO_SIDED` (the shipped stage reads SV_IsFrontFace).
+  bool backFaces(String crc) => _backFaces.putIfAbsent(crc, () {
+    for (final s in _stages[('Mesh', crc)] ?? const <String>[]) {
+      if (!s.endsWith('.frag')) continue;
+      if (_text(s)?.contains('\n#define TWO_SIDED\n') ?? false) return true;
+    }
+    return false;
   });
 
   /// The vertex and pixel stages of the first of pre-Z, the G-buffer and

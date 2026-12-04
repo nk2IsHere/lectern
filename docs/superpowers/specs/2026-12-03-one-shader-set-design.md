@@ -279,17 +279,42 @@ and `.frag`. Its features take the tiers of "Effects" as follows.
 | The surface | static | `SURFACE` 0 for the standard surface, 1 for a custom-surface library of an episode |
 | The glow target | static | `GLOW` 0 or 1, the second target of `glow` in the description |
 | The vertex form | static | `SKINNED`, `ANIMATED` for a material with a vertex function, `PULLED` |
-| The light model | specialized | `LGT_TEXTURE`, `ENV_LIGHTING`, `CIN_LIGHTING`, `ENV_KEY_LIGHT`, `ENV_KEY_LIGHT_SHADOW`, `ENV_LIGHT_2X`, `ENV_LIGHT_3X` and `ENL_TEXTURE`, each 0 or 1, from the draw's light group as the slice's key has them |
+| The mesh's streams | static | `TANGENT` and `UV1` where the mesh has them, `LIGHTMAP` and `ENLIGHTEN` with the light model's `LGT_TEXTURE` and `ENL_TEXTURE`, in the vertex stage alone |
+| The light model | specialized | `LGT_TEXTURE`, `ENV_LIGHTING`, `CIN_LIGHTING`, `ENV_KEY_LIGHT` and `ENL_TEXTURE`, each 0 or 1, and `LINE_DEPTH` for VAR_LINE_DEPTH_ALPHA_TEST, from the program's key |
 | The lighting model | specialized | `SHADING` 0 unlit, 1 diffuse, 2 specular lobes, 3 cloth, 4 water, from `shading` |
-| The surface flags | uniform | the standard block's field bits (`bits.x`), and for a custom surface its `flags` as the merged programs read them |
+| The surface flags | uniform | the standard block's field bits (`bits.x`) and its draw word (`bits.z`), and for a custom surface its `flags` as the merged programs read them |
+
+The effect's light reads only the key bits that the slicer's Mesh effect reads. ENV_KEY_LIGHT_SHADOW, ENV_LIGHT_2X
+and ENV_LIGHT_3X change no shipped stage that a slice compiles at quality 0, and a key with MESH_SPECULAR_ENVIRONMENT
+keeps the slice's program: no draw of ours asks for it, and the environment's cube map has no binding. The vertex
+stage declares only the streams that its form reads: a vertex input that the mesh lacks fails the draw's layout,
+and impellerc's reflection fails on a gap between the inputs' locations. The ambient light is per vertex with
+Enlighten (COLOR0, and COLOR1 for the reflection) and per pixel without it, as in every shipped stage of Ep201.
 
 The standard surface reads every field from the standard block and its five textures by role, base, normal, specular,
-emissive and the sphere map, which the builder binds from the description's texture fields in place of the exe's
-`Sampler_sMaterialInput` indices. A field that the material lacks has its bit clear, and its texture is the engine's
-black of an empty input. `standard_surface.glsl`'s defines become reads of the block: `STANDARD_BASE` the base bit,
-`STANDARD_BASE_UV` `standardUv`, `STANDARD_GLOSS` the gloss or the specular map's red channel by `STANDARD_GLOSS_RED`.
-The lighting model's switches, the sheen of cloth and the dielectric of water, follow `SHADING` and drop their dead
-code when the pipeline is made. Unlit drops the light model's reads too, as `SURFACE_UNLIT` does in the slicer's file.
+emissive and the sphere map, `Sampler_sMaterialInput0` to `4`, which the builder binds from the inputs that hold the
+description's textures in place of the exe's indices. A field that the material lacks has its bit clear. A texture
+field reads one of two coordinate slots, TEXCOORD0's xy and zw as the shipped stages pass them: the block's draw
+word marks the slot of each field and its last word the field whose UV set and transform fill each slot. The vertex
+stage applies the transform, also where the slice's pixel stage applies it, which moves a coordinate by the
+rounding of the interpolation alone. A material whose fields need a third slot keeps the slice's program. The
+lighting model's switches, the sheen of cloth and the dielectric of water, follow `SHADING`, and a cloth reads its
+lobe power where the key has direct light, as the slice's programs define `LOBE_POWER`. Unlit drops the light model's
+reads too, as `SURFACE_UNLIT` does in the slicer's file.
+
+The shipped Mesh programs of a CRC share four interface choices of their stages over every key. In every Mesh CRC of
+Ep201 and the treasure room, the programs of an alpha blend class (the blend modes 1, 2 and 8 to 10) do not clamp
+the colour to 4, read no ambient occlusion and fade behind the transparent layer in front with LINE_DEPTH, and the
+others clamp and read it. The fourth, the flip of a back face's normal, follows no field of the description: it is
+`twoSidedLighting`, a field of format 2's refresh of the materials, from the programs of the material's own blend
+class (in Ep201 the 950 standard materials of light model `phong` with a diffuse surface, all of them with a vertex
+function). The builder writes the four into the block's draw word.
+
+A material with a vertex function keeps the slice's programs in the main pass, both stages, until the effect has the
+form `ANIMATED`. Its vertex stage moves the world position by the material's offset or wave, which the plain vertex
+form does not compute: in the sweep of Ep201 the vertex stages of its three such standard CRCs, `17d4c0022c3d9746`,
+`19af7ca15f31a68f` and `21dcb12906bb0f62` (the foliage that sways), differ from the plain form as they must, while
+their pixel stages pass.
 
 A custom surface stays the episode's code. The cook compiles the effect once per static form with the episode's
 custom surfaces as a library behind a switch on the surface's index in the draw's flag word, as the merged programs

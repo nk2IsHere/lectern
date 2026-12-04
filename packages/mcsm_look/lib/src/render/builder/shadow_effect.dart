@@ -11,8 +11,9 @@ import 'effect_programs.dart';
 /// it draws the effect's pixel stage and that stage's interface where it
 /// binds anything. An alpha form binds the standard block and, as its base
 /// texture, the material's texture [baseName] of input [baseInput]. Another
-/// form has −1 and null. A pulled pass draws the effect's form with
-/// `PULLED` in place of the program.
+/// form has −1 and null. With [roles] the draw binds the standard block and
+/// the material's textures by role, as mesh_clustered reads them. A pulled
+/// pass draws the effect's form with `PULLED` in place of the program.
 typedef DepthEffect = ({
   EffectProgram program,
   ShaderRecord vertex,
@@ -20,6 +21,7 @@ typedef DepthEffect = ({
   ShaderRecord? pixelRecord,
   int baseInput,
   String? baseName,
+  bool roles,
 });
 
 /// SceneShadowMap's effect id and its dynamic bits VAR_CAMERA_CLIP_PLANES and
@@ -59,6 +61,7 @@ DepthEffect _make(int skinned, int cascade, int clip) => (
   pixelRecord: null,
   baseInput: -1,
   baseName: null,
+  roles: false,
 );
 
 final _made = List<DepthEffect?>.filled(8, null);

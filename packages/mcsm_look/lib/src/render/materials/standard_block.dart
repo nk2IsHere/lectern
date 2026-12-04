@@ -10,8 +10,9 @@ import 'uv_transform.dart';
 /// The rows of the standard block, the effects' `bodies/standard_block.glsl`,
 /// which a test keeps equal. They hold the base colour with the opacity, the specular
 /// colour with the gloss, the emissive colour with the environment's
-/// intensity, the alpha cutoff, normal scale and glow, the field bits and
-/// UV sets, and two rows of transform per texture field.
+/// intensity, the alpha cutoff, normal scale, glow and the cloth's lobe
+/// power, the field bits, UV sets, the draw's bits and the coordinate
+/// slots, and two rows of transform per texture field.
 const standardBlockRows = 15;
 
 /// The bits of the block's field word, `STANDARD_<NAME>` in the GLSL.
@@ -27,7 +28,24 @@ abstract final class StandardBits {
   /// The first of the transforms' bits, one per texture field in the order
   /// base, normal, specular, emissive, environment mask.
   static const transformed = 1 << 18;
+  static const environmentSphereMask = 1 << 23;
 }
+
+/// The bits of the block's draw word, `STANDARD_<NAME>` in the GLSL above
+/// the coordinate slots' bits of the texture fields: the main pass's
+/// program flips the normal of a back face, does not clamp its colour, reads
+/// the ambient occlusion or fades behind the transparent layer in front.
+abstract final class StandardDraw {
+  static const twoSided = 1 << 8, noClamp = 1 << 9, hbao = 1 << 10;
+  static const alphaLayer = 1 << 11;
+}
+
+/// The value of a coordinate slot that no texture field fills.
+const _noField = 15;
+
+/// The bit of the slots' word, the block's word 19, for texture fields whose
+/// coordinates the two slots do not hold.
+const standardSlotsOverflow = 1 << 8;
 
 /// The values of [m] that its values function computes, by field. The
 /// function [function] run over the block members, each the agent's value
@@ -91,10 +109,14 @@ Float32List? movedTransform(
 /// the transforms that agents move in [moved] by texture field, in the
 /// block's order of fields, over the fields' own.
 // alloc-cold: once per material's values made.
+/// [draw] holds the bits of [StandardDraw] of the draw. Texture fields
+/// whose coordinates need more than the two coordinate slots set
+/// [standardSlotsOverflow] in the slots' word.
 Uint8List standardBlock(
   LookMaterial m, {
   Map<String, Float32List>? values,
   List<Float32List?>? moved,
+  int draw = 0,
 }) {
   final out = Float32List(standardBlockRows * 4);
   final bits = out.buffer.asUint32List();
@@ -115,7 +137,8 @@ Uint8List standardBlock(
   out
     ..[12] = cutoff ?? 0
     ..[13] = _scalar(field('normalScale', null)) ?? m.normalScale ?? 1
-    ..[14] = _scalar(field('glow', null)) ?? _num(m.glow?['factor']) ?? 1;
+    ..[14] = _scalar(field('glow', null)) ?? _num(m.glow?['factor']) ?? 1
+    ..[15] = _scalar(field('lobePower', null)) ?? m.lobePower ?? 0;
   var b = 0, sets = 0;
   // An empty base input reads the black that the draw binds for it.
   final sampled = m.base != null || m.emptyBase;
@@ -133,6 +156,7 @@ Uint8List standardBlock(
   if (env != null) b |= StandardBits.environment;
   if (env?.mask != null) b |= StandardBits.environmentMask;
   if (env?.emissive ?? false) b |= StandardBits.environmentEmissive;
+  if (env?.mask?['sphere'] == true) b |= StandardBits.environmentSphereMask;
   if (m.glow case final g?) {
     if (g['factor'] != null || values?['glow'] != null) b |= StandardBits.glow;
     if (g['emissive'] == true) b |= StandardBits.glowEmissive;
@@ -150,6 +174,17 @@ Uint8List standardBlock(
       (env?.mask?['transform'] as Map?)?.cast<String, Object?>(),
     ),
   ];
+  // The fields of each coordinate slot, the first field of a UV set and
+  // transform in the field order.
+  final slots = <int>[];
+  var slotBits = 0, overflow = 0;
+  final present = [
+    m.base != null || m.emptyBase,
+    m.normal != null,
+    m.specular != null,
+    m.emissive != null,
+    env?.mask != null && env?.mask?['sphere'] != true,
+  ];
   for (final (i, (set, transform)) in coordinates.indexed) {
     sets |= (set ?? 0) << (2 * i);
     if (moved != null && i < moved.length && moved[i] != null) {
@@ -158,19 +193,48 @@ Uint8List standardBlock(
       out
         ..setAll(20 + i * 8, moved[i]!.sublist(0, 4))
         ..setAll(24 + i * 8, moved[i]!.sublist(4, 6));
-      continue;
+    } else if (textureAffine(transform) case final a?) {
+      b |= StandardBits.transformed << i;
+      out
+        ..setAll(20 + i * 8, [a[0], a[3], a[1], a[4]])
+        ..setAll(24 + i * 8, [a[2], a[5]]);
     }
-    final a = textureAffine(transform);
-    if (a == null) continue;
-    b |= StandardBits.transformed << i;
-    out
-      ..setAll(20 + i * 8, [a[0], a[3], a[1], a[4]])
-      ..setAll(24 + i * 8, [a[2], a[5]]);
+    if (!present[i]) continue;
+    final slot = slots.indexWhere((f) => _sameCoordinates(out, b, sets, f, i));
+    if (slot < 0) {
+      if (slots.length == 2) {
+        overflow = standardSlotsOverflow;
+        continue;
+      }
+      slots.add(i);
+    }
+    if ((slot < 0 ? slots.length - 1 : slot) == 1) slotBits |= 1 << i;
   }
   bits
     ..[16] = b
-    ..[17] = sets;
+    ..[17] = sets
+    ..[18] = slotBits | draw
+    ..[19] =
+        (slots.isEmpty ? _noField : slots[0]) |
+        (slots.length < 2 ? _noField : slots[1]) << 4 |
+        overflow;
   return out.buffer.asUint8List();
+}
+
+/// Whether texture fields [a] and [b] read the same coordinates: the same UV
+/// set and transform in the block [out] with field bits [bits] and sets
+/// [sets].
+bool _sameCoordinates(Float32List out, int bits, int sets, int a, int b) {
+  if ((sets >> (2 * a) & 3) != (sets >> (2 * b) & 3)) return false;
+  final ta = bits & StandardBits.transformed << a != 0;
+  final tb = bits & StandardBits.transformed << b != 0;
+  if (ta != tb) return false;
+  if (!ta) return true;
+  final u = out.buffer.asUint32List();
+  for (var k = 0; k < 6; k++) {
+    if (u[20 + a * 8 + k] != u[20 + b * 8 + k]) return false;
+  }
+  return true;
 }
 
 /// [t], a `KHR_texture_transform`, as the affine map `(a, b, c, d, e, f)`

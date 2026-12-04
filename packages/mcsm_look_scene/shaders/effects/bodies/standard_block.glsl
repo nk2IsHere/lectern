@@ -60,6 +60,17 @@ const uint STANDARD_UNTINTED = 65536u;
 const uint STANDARD_NORMALIZED = 131072u;
 // The first bit of the transforms' presence, one per texture field.
 const uint STANDARD_TRANSFORMED = 262144u;
+// The environment's mask at the sphere map's coordinates.
+const uint STANDARD_ENVIRONMENT_SPHERE_MASK = 8388608u;
+
+// The draw's bits of bits.z, as standardBlock sets them: the coordinate
+// slot of each texture field from bit 0, set for the second slot, and the
+// shipped program's interface. bits.w holds the field whose coordinates
+// fill each slot, four bits a slot, 15 for none.
+const uint STANDARD_TWO_SIDED = 256u;
+const uint STANDARD_NO_CLAMP = 512u;
+const uint STANDARD_HBAO = 1024u;
+const uint STANDARD_ALPHA_LAYER = 2048u;
 
 // The texture fields by index.
 const int STANDARD_FIELD_BASE = 0;
@@ -70,6 +81,10 @@ const int STANDARD_FIELD_MASK = 4;
 
 bool standardHas(uint field) {
   return (Standard.bits.x & field) != 0u;
+}
+
+bool standardDraws(uint bit) {
+  return (Standard.bits.z & bit) != 0u;
 }
 
 // The UV set of texture field [field], 0 or 1.

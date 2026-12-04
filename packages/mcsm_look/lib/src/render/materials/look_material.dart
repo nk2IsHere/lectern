@@ -21,6 +21,7 @@ final class LookMaterial {
       visible = own['visible'] != false,
       castsShadow = own['shadowCast'] != false,
       rimLight = own['rimLight'] == true,
+      twoSidedLighting = own['twoSidedLighting'] == true,
       untinted = own['untinted'] == true,
       normalized = own['normalized'] == true,
       base = doc.field(_pbr(m)['baseColorTexture']),
@@ -110,6 +111,9 @@ final class LookMaterial {
   /// member name.
   final Map<String, String> conversions;
   final bool doubleSided, visible, castsShadow, rimLight;
+
+  /// Whether the main pass flips the normal of a back face.
+  final bool twoSidedLighting;
   final bool untinted, normalized;
 
   final TextureField? base, normal, specular, emissive;

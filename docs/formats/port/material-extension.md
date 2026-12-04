@@ -104,7 +104,9 @@ as light and does not read its alpha. [LOCAL material_vertex.dart]
 
 Every material, standard, custom or translated, carries the switches of its draw as the renderer reads them from its
 property chain. `doubleSided` is `Material - Double Sided`. `rimLight` is `true` where `Material - Light Rim Enable`
-is, which allows the rim light's feature in its program. `visible` is `false` where `Material - Visible` is and such a
+is, which allows the rim light's feature in its program. `twoSidedLighting` is `true` where the main pass's programs
+of the material's blend class flip the normal of a back face, the shipped stage reading the face's side; in Ep201 these
+are the 950 standard materials of light model `phong` with a diffuse surface. `visible` is `false` where `Material - Visible` is and such a
 batch does not draw. `shadowCast` is `false` where `Material - Shadow Cast Enable` is and such a material does not put
 its agent among the key light's casters. `glow` is present exactly where the compiled material may write the glow
 target (channel bit 9 or a glow intensity parameter, [shaders](../s2/shaders.md)), which picks the program with that
@@ -230,6 +232,7 @@ The schema of `MCSM_material` on a glTF material, as JSON Schema 2020-12:
     "alphaCutoff": {"type": "number"},
     "alphaFromBase": {"const": false},
     "rimLight": {"const": true},
+    "twoSidedLighting": {"const": true},
     "visible": {"const": false},
     "shadowCast": {"const": false},
     "gloss": {"oneOf": [{"type": "number"}, {"const": "specularRed"}]},
