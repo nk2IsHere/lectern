@@ -12,7 +12,8 @@ enum LinkKind { clone, hard, copy }
 /// file under two names: neither may be written in place), else a copy.
 /// [dst] must not exist; its folder must. With [writable], [dst] is a file
 /// of its own wherever no clone is made (a copy, not a hard link), so a
-/// tool may write into it in place.
+/// tool may write into it in place. A copy keeps [src]'s modification time
+/// as a clone and a link do, which the cooked records' freshness reads.
 LinkKind linkFile(String src, String dst, {bool writable = false}) {
   // A copy would write over an existing file, where a link fails: refuse
   // either way (on a volume that ignores case, two spellings are one file).
@@ -21,6 +22,7 @@ LinkKind linkFile(String src, String dst, {bool writable = false}) {
   }
   if (_tryLink(src, dst, writable) case final k?) return k;
   File(src).copySync(dst);
+  File(dst).setLastModifiedSync(File(src).lastModifiedSync());
   return LinkKind.copy;
 }
 
