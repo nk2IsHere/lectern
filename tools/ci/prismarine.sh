@@ -6,11 +6,10 @@
 #
 #   tools/ci/prismarine.sh [<target>…]
 #
-# A target has the form <os>-<cpu>, such as linux-arm64 or macos-x64. The
-# default is the target of this computer. Flutter is cloned into
-# ~/.prismarine/flutter and prismarine into ~/.prismarine/checkout, unless
-# they are there. On GitHub Actions the bin folders of both go into
-# $GITHUB_PATH. Elsewhere the script prints the line that puts them on PATH.
+# A target has the form <os>-<cpu>, such as linux-arm64. The default is this
+# computer's. Flutter goes into $PRISMARINE_FLUTTER or ~/.prismarine/flutter,
+# prismarine into ~/.prismarine/checkout. Their bin folders go into
+# $GITHUB_PATH on GitHub Actions. Elsewhere the script prints a PATH line.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -38,7 +37,7 @@ if [[ $# -eq 0 ]]; then
   set -- "$os-$cpu"
 fi
 
-flutter=$home/flutter
+flutter=${PRISMARINE_FLUTTER:-$home/flutter}
 if [[ ! -x $flutter/bin/flutter ]]; then
   echo "prismarine.sh: Flutter $flutter_version into $flutter"
   git clone -q --depth 1 --branch "$flutter_version" https://github.com/flutter/flutter.git "$flutter"

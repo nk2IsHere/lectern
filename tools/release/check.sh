@@ -149,7 +149,7 @@ if ((player)); then
   done
   logpath=$log
   [[ $file == *-windows-* ]] && logpath=$(cygpath -m "$log")
-  (cd "$work/run" && exec "${group[@]}" "${clean[@]}" "${extra[@]}" MCSM_BACKGROUND=1 "MCSM_LOG_FILE=$logpath" \
+  (cd "$work/run" && exec ${group[@]+"${group[@]}"} "${clean[@]}" ${extra[@]+"${extra[@]}"} MCSM_BACKGROUND=1 "MCSM_LOG_FILE=$logpath" \
     "$exe" --saves=off --audio=mute --menu > "$work/player.out" 2>&1 < /dev/null) &
   pid=$!
   for _ in $(seq 1 120); do
@@ -157,11 +157,11 @@ if ((player)); then
     kill -0 $pid 2>/dev/null || break
     sleep 1
   done
-  if ((${#group[@]})); then kill -- -$pid 2>/dev/null; else kill $pid 2>/dev/null; fi
+  if [[ -n ${group[*]+set} ]]; then kill -- -$pid 2>/dev/null; else kill $pid 2>/dev/null; fi
   wait $pid 2>/dev/null
   check "the player found its release $version" 'grep -q "release $version " "$log"'
   check "the player showed the main menu with the setup" 'grep -q "main menu: shown" "$log"'
-  grep -m4 "release \|renderer\|main menu\|error" "$log" 2>/dev/null | cut -c1-200 | sed 's/^/info: /'
+  grep -h -m4 "release \|renderer: \|main menu\|error" "$log" "$work/player.out" 2>/dev/null | cut -c1-200 | sed 's/^/info: /'
   [[ -s $log ]] || tail -20 "$work/player.out" | sed 's/^/info: /'
 fi
 

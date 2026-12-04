@@ -59,7 +59,8 @@ jobs:
   macos:
     name: macos-universal
     needs: version
-    runs-on: macos-15
+    # An arm64 Mac with Rosetta and the newest Xcode of GitHub's images.
+    runs-on: macos-26
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
