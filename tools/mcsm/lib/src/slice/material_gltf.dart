@@ -6,6 +6,7 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'material_lanes.dart';
 import 'material_surface.dart';
 import 'material_values.dart';
+import 'material_vertex.dart';
 
 /// The glTF extension of our own material fields
 /// (formats/port/material-extension.md).
@@ -25,6 +26,8 @@ class MaterialSource {
     required this.texture,
     this.name = _noName,
     this.uvSets = const {},
+    this.lobe = _noLobe,
+    this.depth = _noDepth,
   });
 
   /// The record (materialRecord) under `MCSM_telltale_material`.
@@ -47,7 +50,18 @@ class MaterialSource {
   /// The glTF set of each of the mesh's UV sets (`uv0` → 0).
   final Map<String, int> uvSets;
 
+  /// The material scalar that the Mesh programs of a CRC read as the
+  /// sheen's lobe power, as (buffer, scalar) with 0 for Base and 1 for Main,
+  /// or null when no program of it has one.
+  final (int, int)? Function(String crc) lobe;
+
+  /// The depth programs of a pass CRC at their plain key, or null when the
+  /// slice has none.
+  final DepthStages? Function(String crc) depth;
+
   static String? _noName(String key) => null;
+  static (int, int)? _noLobe(String crc) => null;
+  static DepthStages? _noDepth(String crc) => null;
 }
 
 /// A material's glTF form. It holds the members of its glTF material that the
@@ -67,6 +81,11 @@ class GltfMaterial {
 
   /// The texture fields whose coordinates a runtime parameter feeds.
   int runtimeTransforms = 0;
+
+  /// The vertex function of a material that moves its vertices. The
+  /// reason that such a material has none.
+  VertexFunction? vertex;
+  String? vertexRefusal;
 
   /// False when the body's pre-shader code is another material's and gives
   /// other values than this material's byte code (sameValues).
@@ -116,7 +135,7 @@ GltfMaterial? gltfMaterial(MaterialSource m) {
       passes.where((p) => p['pass'] == 0 && p['blend'] == cls).firstOrNull ??
       passes.where((p) => p['pass'] == 0).firstOrNull;
   final crc = main?['crc'] as String?;
-  final w = _Writer(m, slot, buffers, mode);
+  final w = _Writer(m, slot, buffers, mode, crc, _depthCrc(passes, cls));
   final body = crc == null ? null : m.body(crc);
   if (body == null) {
     return w.custom(
@@ -145,18 +164,45 @@ GltfMaterial? gltfMaterial(MaterialSource m) {
     try {
       out = w.standard(fit.fields!, values);
     } on LaneError catch (e) {
-      return _Writer(m, slot, buffers, mode).custom((values, part), e.why);
+      return _Writer(
+        m,
+        slot,
+        buffers,
+        mode,
+        crc,
+        _depthCrc(passes, cls),
+      ).custom((values, part), e.why);
     }
   }
   return out..ownValues = sameValues(values, slot);
 }
 
+/// The CRC of the depth passes of blend class [cls]: pre-Z, the G-buffer
+/// and the shadow share one CRC (formats/s2/shaders.md), taken in the order
+/// G-buffer, pre-Z, shadow.
+String? _depthCrc(List<Map> passes, int cls) {
+  for (final type in const [5, 1, 2]) {
+    for (final p in passes) {
+      if (p['pass'] == type && p['blend'] == cls) return p['crc'] as String;
+    }
+  }
+  return null;
+}
+
 class _Writer {
-  _Writer(this.m, this.slot, this.buffers, this.mode);
+  _Writer(
+    this.m,
+    this.slot,
+    this.buffers,
+    this.mode,
+    this.mainCrc,
+    this.depthCrc,
+  );
   final MaterialSource m;
   final Map<String, Object?> slot;
   final MaterialBuffers buffers;
   final int mode;
+  final String? mainCrc, depthCrc;
   final used = <String>{};
   final runtime = <String, Object?>{};
   final empty = <String>[];
@@ -252,8 +298,12 @@ class _Writer {
     };
   }
 
-  List<double> _values(StandardFields f, String field) {
-    final lanes = f.values[field]!;
+  List<double> _values(StandardFields f, String field) =>
+      _lanes(field, f.values[field]!);
+
+  /// The values of [lanes] for [field]. A field that runtime parameters
+  /// feed goes to the values function.
+  List<double> _lanes(String field, List<Lane> lanes) {
     final keys = parameterKeys(slot, lanes, _preInputs);
     final over = [for (final k in keys) ?_runtimeOf(k)];
     if (over.isNotEmpty) {
@@ -379,6 +429,15 @@ class _Writer {
       pbr['roughnessFactor'] = 1.0;
     }
     if (f.lighting == 'cloth') {
+      // A lobe power that the buffers do not hold leaves the field out and
+      // keeps the material standard.
+      if (_lobeLane() case final lane?) {
+        try {
+          own['lobePower'] = _lanes('lobePower', [lane])[0];
+        } on LaneError {
+          computed.remove('lobePower');
+        }
+      }
       ext['KHR_materials_sheen'] = {
         'sheenColorFactor':
             (specular['specularColorFactor'] as List?) ?? [1.0, 1.0, 1.0],
@@ -449,9 +508,70 @@ class _Writer {
       ];
       params[member.name] = v.length == 1 ? v.single : v;
       final key = member.key.split('#').first;
-      if (_runtimeOf(key) case final r?) runtime[member.name] = r;
+      if (_runtimeOf(key) case final r?) {
+        runtime[member.name] = r;
+        if (!member.key.contains('#')) {
+          if (_conversionOf(key) case final c?) conversions[member.name] = c;
+        }
+      }
     }
     return params;
+  }
+
+  /// The conversion that the renderer gives the value of parameter [key] on
+  /// its way to the buffers: `power` scales it by log2 10 (property type 2),
+  /// `gamma` raises its first three scalars to 2.2 (flag bit 0)
+  /// [formats/s2/materials.md "Parameter values"].
+  String? _conversionOf(String key) {
+    for (final p in (slot['parameters'] as List? ?? const []).cast<Map>()) {
+      if (p['key'] != key) continue;
+      if (p['property'] == 2) return 'power';
+      if ((p['flags'] as int) & 1 != 0) return 'gamma';
+      return null;
+    }
+    return null;
+  }
+
+  /// The members' conversions of an agent's value, by member name.
+  final conversions = <String, String>{};
+
+  /// The lane of the sheen's lobe power that the main pass's programs read,
+  /// a pre-shader's result or a parameter's scalar, or null for none.
+  Lane? _lobeLane() {
+    final at = mainCrc == null ? null : m.lobe(mainCrc!);
+    if (at == null) return null;
+    for (final MapEntry(:key, :value) in scalars.pre.entries) {
+      if (value != at) continue;
+      final dot = key.lastIndexOf('.');
+      return LaneLeaf(key.substring(0, dot), int.parse(key.substring(dot + 1)));
+    }
+    return LaneLeaf(at.$1 == 0 ? 'B' : 'M', at.$2);
+  }
+
+  /// The vertex function of the material's depth programs and whether
+  /// their alpha test takes the vertex colour's alpha, into [own]. Its
+  /// members' values join `parameters`.
+  void _vertex(Map<String, Object?> own, GltfMaterial g) {
+    final stages = depthCrc == null ? null : m.depth(depthCrc!);
+    if (stages == null) return;
+    if (alphaTakesVertexColor(stages)) own['alphaFromVertexColor'] = true;
+    final VertexFunction? v;
+    try {
+      v = vertexFunction(stages.vertexBody, slot, m.name);
+    } on FormatException catch (e) {
+      g.vertexRefusal = e.message;
+      return;
+    }
+    if (v == null) return;
+    g.vertex = v;
+    own['vertex'] = v.uri;
+    final params = _parameters(v.members);
+    if (params.isNotEmpty) {
+      own['parameters'] = {
+        ...?(own['parameters'] as Map?)?.cast<String, Object?>(),
+        ...params,
+      };
+    }
   }
 
   /// The coordinates of the environment's mask, a UV set with its transform
@@ -573,6 +693,10 @@ class _Writer {
       own['glow'] ??= <String, Object?>{};
     }
     out['doubleSided'] = keyBool(m.chain, 'Material - Double Sided', false);
+    final g = GltfMaterial(out, used, s, refusal)
+      ..runtimeTransforms = runtimeTransforms;
+    _vertex(own, g);
+    if (conversions.isNotEmpty) own['conversions'] = conversions;
     if (exact.isNotEmpty) own['exact'] = exact;
     if (empty.isNotEmpty) own['emptyTextures'] = empty.toSet().toList();
     if (runtime.isNotEmpty) own['runtime'] = runtime;
@@ -580,8 +704,7 @@ class _Writer {
       ..addAll(ext.keys)
       ..add(ownMaterialExtension);
     out['extensions'] = {...ext, ownMaterialExtension: own};
-    return GltfMaterial(out, used, s, refusal)
-      ..runtimeTransforms = runtimeTransforms;
+    return g;
   }
 }
 

@@ -67,9 +67,14 @@ def main():
             where = f"{os.path.basename(path)} material {i}"
             for e in material.iter_errors(own):
                 errors.append(f"{where}: {e.message} at {list(e.absolute_path)}")
-            if surface.startswith("surfaces/"):
-                if not os.path.exists(os.path.join(root, surface.split("#")[0])):
-                    errors.append(f"{where}: no file {surface}")
+            functions = [surface, own.get("values", {}).get("function", ""), own.get("vertex", "")]
+            for uri in functions:
+                if uri.startswith("surfaces/"):
+                    if not os.path.exists(os.path.join(root, uri.split("#")[0])):
+                        errors.append(f"{where}: no file {uri}")
+            for key in ("vertex", "alphaFromVertexColor", "lobePower", "conversions"):
+                if key in own:
+                    counts[key] += 1
             for t in infos(m):
                 if t["index"] >= textures:
                     errors.append(f"{where}: texture {t['index']} out of range")

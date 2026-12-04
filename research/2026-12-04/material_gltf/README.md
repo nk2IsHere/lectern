@@ -12,8 +12,9 @@ readers".
   over that folder with the textures that its glTFs name copied beside it, `textures/<stem>.png`, and writes a
   `*.report.json` beside each file. A config of `max-issues: 0` keeps every issue.
 - `check_extension.py <schema doc> <folder>` validates every `MCSM_material` and its texture infos' swizzles against
-  the two schemas of the doc (`jsonschema`), checks that each custom surface file exists and counts the validator's
-  reports by issue code.
+  the two schemas of the doc (`jsonschema`), checks that the files of each custom surface, values function and
+  vertex function exist, counts the materials with the depth passes' fields and counts the validator's reports by
+  issue code.
 
 ```sh
 gltf_validator -c config.yaml <folder>

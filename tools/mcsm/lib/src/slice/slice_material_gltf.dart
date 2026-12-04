@@ -7,6 +7,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import '../util.dart';
 import 'd3dmesh_material_gltf.dart';
 import 'material_gltf.dart';
+import 'material_vertex.dart';
 
 /// The counts of a [writeGltfMaterials] run.
 class GltfMaterialsSummary {
@@ -26,9 +27,18 @@ class GltfMaterialsSummary {
   int values = 0, runtimeTransforms = 0;
   final valuesRefusals = <String, int>{};
 
-  /// The custom surfaces and the values functions written.
+  /// Materials with a vertex function, the reasons of those whose depth
+  /// programs give none, materials whose alpha test takes the vertex
+  /// colour's alpha, cloth materials with a lobe power and materials with a
+  /// member's conversion of an agent's value.
+  int vertex = 0, vertexColorAlpha = 0, lobePower = 0, conversions = 0;
+  final vertexRefusals = <String, int>{};
+
+  /// The custom surfaces, the values functions and the vertex functions
+  /// written.
   final surfaces = <String>{};
   final valueFiles = <String>{};
+  final vertexFiles = <String>{};
 
   /// Materials that no record or chain was found for, by file.
   final missing = <String>[];
@@ -47,6 +57,12 @@ class GltfMaterialsSummary {
     'valueFiles': valueFiles.length,
     'valuesRefusals': valuesRefusals,
     'runtimeTransforms': runtimeTransforms,
+    'vertex': vertex,
+    'vertexFiles': vertexFiles.length,
+    'vertexRefusals': vertexRefusals,
+    'vertexColorAlpha': vertexColorAlpha,
+    'lobePower': lobePower,
+    'conversions': conversions,
     'missing': missing,
     'refusals': Map.fromEntries(
       refusals.entries.toList()..sort((a, b) => b.value.compareTo(a.value)),
@@ -117,6 +133,8 @@ GltfMaterialsSummary writeGltfMaterials(
           material: found.compiled,
           chain: found.chain,
           body: bodies.of,
+          lobe: bodies.lobe,
+          depth: bodies.depth,
           texture: doc.texture,
           name: names.of,
           uvSets: uvSets[i] ?? (isMesh ? const {} : const {'uv0': 0, 'uv1': 1}),
@@ -151,6 +169,16 @@ GltfMaterialsSummary writeGltfMaterials(
         summary.values++;
         if (summary.valueFiles.add(v.path)) write(v.path, utf8.encode(v.text));
       }
+      if (g.vertex case final v?) {
+        summary.vertex++;
+        if (summary.vertexFiles.add(v.path)) write(v.path, utf8.encode(v.text));
+      }
+      if (g.vertexRefusal case final why?) {
+        summary.vertexRefusals[why] = (summary.vertexRefusals[why] ?? 0) + 1;
+      }
+      if (own.containsKey('alphaFromVertexColor')) summary.vertexColorAlpha++;
+      if (own.containsKey('lobePower')) summary.lobePower++;
+      if (own.containsKey('conversions')) summary.conversions++;
     }
     if (!changed) continue;
     doc.finish();
@@ -328,38 +356,120 @@ Map<String, Object?> _gltfSampler(int state) {
 }
 
 /// The Mesh body of each material CRC that the slice's programs include.
+/// The translated programs of the slice's Mesh and depth effects by CRC,
+/// each with the body that it includes.
 class _MeshBodies {
   _MeshBodies(this.dir);
   final String dir;
   final _bodies = <String, String?>{};
+  final _lobes = <String, (int, int)?>{};
+  final _depth = <String, DepthStages?>{};
 
-  late final Map<String, String> _stages = () {
-    final out = <String, String>{};
-    // A slice keeps each effect's programs in one folder, and the bundle step
-    // of a game folder shards them into numbered folders.
+  /// The program files of each effect and CRC. A slice keeps each effect's
+  /// programs in one folder. The bundle step of a game folder shards them
+  /// into numbered folders.
+  late final Map<(String, String), List<String>> _stages = () {
+    final out = <(String, String), List<String>>{};
     final pattern = RegExp(
-      r'^shaders/programs/(Mesh/(?:\d+/)?([0-9a-f]{16})\.q0\.s\w+\.d\w+\.p0\.frag)$',
+      r'^shaders/programs/((\w+)/(?:\d+/)?([0-9a-f]{16})\.q0\.s\w+\.d\w+\.p0\.(?:frag|vert))$',
     );
-    for (final e in sliceEntries(
-      dir,
-      'shaders/programs/Mesh',
-      recursive: true,
-    )) {
-      final m = pattern.firstMatch(e.rel);
-      if (m != null) out.putIfAbsent(m[2]!, () => m[1]!);
+    for (final effect in const [
+      'Mesh',
+      'ScenePreZ',
+      'SceneGBuffer',
+      'SceneShadowMap',
+    ]) {
+      for (final e in sliceEntries(
+        dir,
+        'shaders/programs/$effect',
+        recursive: true,
+      )) {
+        final m = pattern.firstMatch(e.rel);
+        if (m != null) (out[(m[2]!, m[3]!)] ??= []).add(m[1]!);
+      }
+    }
+    for (final l in out.values) {
+      l.sort();
     }
     return out;
   }();
 
+  String? _text(String stage) =>
+      sliceGameFile(dir, 'shaders/programs/$stage')?.readAsString();
+
+  String? _body(String program) {
+    final include = RegExp(
+      r'#include "(\w+/bodies/\w+\.glsl)"',
+    ).firstMatch(program);
+    return include == null ? null : _text(include[1]!);
+  }
+
   String? of(String crc) => _bodies.putIfAbsent(crc, () {
-    final stage = _stages[crc];
-    if (stage == null) return null;
-    final text = sliceGameFile(dir, 'shaders/programs/$stage')?.readAsString();
-    final include = text == null
-        ? null
-        : RegExp(r'#include "(Mesh/bodies/\w+\.glsl)"').firstMatch(text);
-    if (include == null) return null;
-    return sliceGameFile(dir, 'shaders/programs/${include[1]}')?.readAsString();
+    final stage = _stages[('Mesh', crc)]?.where((s) => s.endsWith('.frag'));
+    final text = stage == null || stage.isEmpty ? null : _text(stage.first);
+    return text == null ? null : _body(text);
+  });
+
+  /// The scalar of the sheen's lobe power that a Mesh program of [crc] reads
+  /// (`LOBE_POWER`, which the slicer defines in the forms that light the
+  /// sheen), as (buffer, scalar).
+  (int, int)? lobe(String crc) => _lobes.putIfAbsent(crc, () {
+    for (final s in _stages[('Mesh', crc)] ?? const <String>[]) {
+      if (!s.endsWith('.frag')) continue;
+      final text = _text(s);
+      if (text == null) continue;
+      final m = RegExp(
+        r'^#define LOBE_POWER uintBitsToFloat\((cb\d+)\.data\[(\d+)\]\.([xyzw])\)$',
+        multiLine: true,
+      ).firstMatch(text);
+      if (m == null) continue;
+      final base = RegExp(
+        '^#define BufferMaterialBase_B ${m[1]}\$',
+        multiLine: true,
+      ).hasMatch(text);
+      return (base ? 0 : 1, int.parse(m[2]!) * 4 + 'xyzw'.indexOf(m[3]!));
+    }
+    return null;
+  });
+
+  /// The vertex and pixel stages of the first of pre-Z, the G-buffer and
+  /// the shadow that has a program of [crc] at the plain key.
+  DepthStages? depth(String crc) => _depth.putIfAbsent(crc, () {
+    for (final effect in const [
+      'ScenePreZ',
+      'SceneGBuffer',
+      'SceneShadowMap',
+    ]) {
+      final plain = [
+        for (final s in _stages[(effect, crc)] ?? const <String>[])
+          if (s.contains('.s0000000000000.d00000000.')) s,
+      ];
+      final vert = plain.where((s) => s.endsWith('.vert')).firstOrNull;
+      if (vert == null) continue;
+      final vertex = _text(vert);
+      final vertexBody = vertex == null ? null : _body(vertex);
+      if (vertex == null || vertexBody == null) continue;
+      final frag = plain.where((s) => s.endsWith('.frag')).firstOrNull;
+      final pixel = frag == null ? null : _text(frag);
+      // The G-buffer's pixel stage tests the alpha where pre-Z has none.
+      final gbuffer = effect == 'ScenePreZ' && pixel == null
+          ? [
+              for (final s
+                  in _stages[('SceneGBuffer', crc)] ?? const <String>[])
+                if (s.contains('.s0000000000000.d00000000.') &&
+                    s.endsWith('.frag'))
+                  s,
+            ].firstOrNull
+          : null;
+      final test = pixel ?? (gbuffer == null ? null : _text(gbuffer));
+      return (
+        vertex: vertex,
+        vertexBody: vertexBody,
+        pixel: test,
+        pixelBody: test == null ? null : _body(test),
+      );
+    }
+    return null;
   });
 }
 
