@@ -34,8 +34,10 @@ layout(std430) readonly buffer RawPoolPOSITION { float d[]; } poolPOSITION;
 vec4 vsi0_POSITION0;
 #endif
 #else
+#if !SKINNED
 #include "bodies/buffer_object.glsl"
 #include "bodies/buffer_instance.glsl"
+#endif
 #include "bodies/buffer_mesh_batch.glsl"
 uniform utextureBuffer sBufferStartInstance;
 #if SKINNED

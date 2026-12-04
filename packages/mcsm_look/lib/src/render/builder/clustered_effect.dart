@@ -195,12 +195,14 @@ String clusteredVertexInterface({
   required bool lightmap,
   required bool cinematic,
 }) {
+  // A skinned form with tangents reads the object only for Enlighten.
+  final object = !skinned || !tangent || enlighten;
   final b = StringBuffer(
     'uniform BufferCamera {} Camera;\n'
-    'uniform BufferLightEnv {} LightEnv;\n'
+    '${enlighten ? 'uniform BufferLightEnv {} LightEnv;\n' : ''}'
     '${enlighten ? 'uniform BufferLightAmbient {} LightAmbient;\n' : ''}'
-    '${cinematic ? 'uniform BufferLightCin {} LightCin;\n' : ''}'
-    'uniform BufferObject {} Object;\n'
+    '${enlighten && cinematic ? 'uniform BufferLightCin {} LightCin;\n' : ''}'
+    '${object ? 'uniform BufferObject {} Object;\n' : ''}'
     'uniform BufferInstance {} Instance;\n'
     '$depthAlphaBlock',
   );

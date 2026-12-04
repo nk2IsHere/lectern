@@ -79,27 +79,29 @@ bool _readsNoMaterial(ShaderIndex index, ProgramPass pass) {
 final _plainVertex = Expando<bool>('shadow vertex reads no material');
 final _forms = EffectForms(effectTable['depth/shadow']!);
 
-/// The blocks, textures and input of `depth/shadow.vert`, which a test keeps
-/// equal to its declarations. The builder binds them by name.
-const shadowEffectInterface = '''
-uniform BufferCamera {} Camera;
-uniform BufferObject {} Object;
-uniform BufferInstance {} Instance;
-uniform BufferMeshBatch {} MeshBatch;
-uniform textureBuffer sBufferShadowCascades;
-uniform utextureBuffer sBufferStartInstance;
-''';
+/// The blocks, textures and input of `depth/shadow.vert` in its plain and
+/// skinned forms, which a test keeps equal to its declarations. The builder
+/// binds them by name. A skinned form reads no object or instance block.
+String shadowEffectInterface({required bool skinned}) =>
+    'uniform BufferCamera {} Camera;\n'
+    '${skinned ? '' : 'uniform BufferObject {} Object;\n'}'
+    '${skinned ? '' : 'uniform BufferInstance {} Instance;\n'}'
+    'uniform BufferMeshBatch {} MeshBatch;\n'
+    'uniform textureBuffer sBufferShadowCascades;\n'
+    'uniform utextureBuffer sBufferStartInstance;\n';
 
 final _vertex = ShaderRecord(
   shaderRecordFromSource(
-    '${shadowEffectInterface}layout(location = 0) in vec4 vsi0_POSITION0;\n',
+    '${shadowEffectInterface(skinned: false)}'
+        'layout(location = 0) in vec4 vsi0_POSITION0;\n',
     'vertex',
   ),
   const {},
 );
 final _skinnedVertex = ShaderRecord(
   shaderRecordFromSource(
-    '${shadowEffectInterface}layout(location = 0) in vec3 vsi0_TEXCOORD7;\n',
+    '${shadowEffectInterface(skinned: true)}'
+        'layout(location = 0) in vec3 vsi0_TEXCOORD7;\n',
     'vertex',
   ),
   const {},

@@ -8,21 +8,33 @@ import '../../tool/effect_table.dart';
 void main() {
   test("the builder's interface is depth/shadow.vert's", () {
     final vs = File('$effectsDir/depth/shadow.vert').readAsStringSync();
-    final blocks = {
+    Set<String?> blocks(String text) => {
       for (final m in RegExp(
         r'#include "bodies/buffer_(\w+)\.glsl"',
-      ).allMatches(vs))
+      ).allMatches(text))
         File(
           '$effectsDir/bodies/buffer_${m[1]}.glsl',
         ).readAsStringSync().split('uniform ')[1].split(' ').first,
     };
     final declared = RegExp(r'uniform (\w+) \{\}');
-    expect({
-      for (final m in declared.allMatches(shadowEffectInterface)) m[1],
-    }, blocks);
+    Set<String?> interface(bool skinned) => {
+      for (final m in declared.allMatches(
+        shadowEffectInterface(skinned: skinned),
+      ))
+        m[1],
+    };
+    // The skinned forms leave out the includes behind `#if !SKINNED`.
+    final notSkinned = RegExp(r'#if !SKINNED\n(.*?)#endif\n', dotAll: true);
+    expect(interface(false), blocks(vs));
+    expect(interface(true), blocks(vs.replaceAll(notSkinned, '')));
     final textures = RegExp(r'uniform (\w*texture\w*) (\w+);');
     expect(
-      [for (final m in textures.allMatches(shadowEffectInterface)) m[0]],
+      [
+        for (final m in textures.allMatches(
+          shadowEffectInterface(skinned: false),
+        ))
+          m[0],
+      ],
       [for (final m in textures.allMatches(vs)) m[0]],
     );
     expect(

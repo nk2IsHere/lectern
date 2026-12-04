@@ -14,7 +14,6 @@ precision highp int;
 
 #include "bodies/effect.glsl"
 #include "bodies/buffer_camera.glsl"
-#include "bodies/buffer_light_env.glsl"
 
 // static SKINNED
 // static PULLED
@@ -26,11 +25,14 @@ precision highp int;
 
 layout(constant_id = 1) const float SHADING = 0.0; // values 0 1 2 3 4
 
+// A form declares only the blocks that it reads: the Vulkan form of an
+// unread block takes a binding that the draw does not bind.
 #if ENLIGHTEN
+#include "bodies/buffer_light_env.glsl"
 #include "bodies/buffer_light_ambient.glsl"
-#endif
 #if CIN_LIGHTING
 #include "bodies/buffer_light_cin.glsl"
+#endif
 #endif
 
 #if PULLED
@@ -65,7 +67,9 @@ vec2 inUv1;
 vec2 inEnlightenUv;
 vec2 inLightmapUv;
 #else
+#if !SKINNED || !TANGENT || ENLIGHTEN
 #include "bodies/buffer_object.glsl"
+#endif
 #include "bodies/buffer_instance.glsl"
 // The inputs' locations follow each other: a gap fails impellerc's
 // reflection. An input's name is its location and semantic.
@@ -231,9 +235,11 @@ float row(vec3 v, vec4 r) {
   return fma(v.z, r.z, fma(v.y, r.y, v.x * r.x));
 }
 
+#if !SKINNED || !TANGENT
 vec3 toWorld(vec3 v) {
   return vec3(row(v, Object.sWorldMatrix[0]), row(v, Object.sWorldMatrix[1]), row(v, Object.sWorldMatrix[2]));
 }
+#endif
 
 vec4 toClip(vec3 p) {
   vec4 c = p.y * Camera.sViewProjectionMatrix[1];
