@@ -202,23 +202,47 @@ pulled rows. Ep201's 300 s draws no local light's map. The replay bench at Ep201
 5.33 ms against 5.29 and 5.31 ms before (`bench.log`). The cinematic shadows draw ScenePreZ, whose plain programs are
 depth only like the shadows'; they are left for the pre-Z fold. Not checked: Vulkan, D1 (no S1 code changed) and a
 build with `constants: defines`.
+The pulled passes, done in step C5 (decision of the design's "Pulled forms"): an effect that a pulled pass draws
+declares the static feature PULLED, whose form reads the vertex, the rows and the cascade of its cluster
+(`bodies/pulled.glsl`), the pulled passes find that form by the id of its form at 0 (`FramePrograms.pulled`) and
+prismarine's pulled path specializes it with the draw's constants (prismarine `shadersC5`, af1cd55). The cascades'
+rows draw `depth/shadow` in that form where the program is the effect's. The G-buffer is `depth/gbuffer`, SceneGBuffer
+for a material whose programs read no value of the material, with SKINNED, OUTPUT_DEPTH and PULLED static: the view's
+normal in the exe's spheremap form and the motion in the G-buffer's texel and the linear depth in a second target. The
+builder takes it where neither stage of the slice's program reads a material block or a texture and its vertex stage
+reads the position and the normal alone (`gbuffer_effect.dart`); such a program has no alpha to test, whatever its
+key's ALPHA_TEST and VAR_ALPHA. The sweep (`$MCSM_DATA/evidence/shaders/c5/`: `scripts/fold_sweep.py` with nested
+static features resolved, `sweep.log`) takes SceneGBuffer's 384 shipped stages at quality 0 over its 20 CRCs and
+SceneShadowMap's 768 again. All 32 stages of the one CRC whose stages read no material, `bacd97ed15ee32ce`, pass
+exactly, at a worst difference of 0. The others read the material's texture transform, its alpha or a vertex offset
+and fail as they must. SceneShadowMap passes in the 224 stages of C4. 16 of 16 mutations of the G-buffer effect fail
+the sweep (`mutations-gbuffer.log`). The pulled forms compile in all 12 combinations. The sweep cannot draw a pulled
+form: its check is the replays. The plans of the five acceptance moments from this tree before the change, with the
+rows and with the G-buffer, replay in a player of this tree byte for byte alike in all 509 targets
+(`replaysA.log`, `replaysB.log`). The first form of the pulled shadow read `Instance.baseVertex` before the pull and
+moved the cascades of four moments by whole tiles, which these replays caught. The effect takes 18 of the 31 rows at
+every moment but Ep201's 381 s and 53 of 73 there. It takes 153 to 180 of the G-buffer's 166 to 193 draws in the treasure room
+and 171 of 184 and 1,105 of 1,216 at Ep201's 300 and 381 s. The player of this tree over the treasure room's route to
+45 s logs no warning (`route_tr.log`). The replay bench at Ep201 300 s ran on a loaded Mac (load 22 to 27) and gives a
+GPU p50 of 6.91 and 6.49 ms against 5.71 and 7.24 ms before (`bench.log`), within its noise and no answer to the 0.1
+ms bar. Not checked: Vulkan, D1 (no S1 code changed), a build with `constants: defines` and the bench on a quiet
+machine or the RTX.
 Left for the depth passes:
-- The pulled passes. The cascades' rows and the G-buffer draw only the cook's pulled form of each slice program. The
-  effects need pulled forms: prismarine's pulled path makes no pipeline with a draw's constants, and the cook makes
-  no pulled form of an app effect.
 - The vertex form in the description. A material whose depth programs move its vertices needs its vertex function
-  in `MCSM_material` (the design's "Program counts"). The builder then takes the form from the description and not
-  from the slice program's declarations.
-- Pre-Z, the G-buffer and the linear depth. Their pixel stages test the material's alpha: the base texture's alpha
-  at its transformed coordinates, times the opacity and the vertex colour's alpha, less the cutoff, or the
+  in `MCSM_material` (the design's "Program counts"). It enters the description with C5's other data changes in one
+  format step with its migration. The rows that keep the slice's program, 13 to 20 a moment, read a material block
+  in their vertex stage.
+- Pre-Z, the G-buffer's alpha and the linear depth. Their pixel stages test the material's alpha: the base texture's
+  alpha at its transformed coordinates, times the opacity and the vertex colour's alpha, less the cutoff, or the
   difference of two values alone. Their vertex stages add the same offset as the shadows. In Ep201's slice ScenePreZ
   has 21 vertex and 14 pixel stage files over 17 CRCs, all of whose pixel stages discard, SceneGBuffer 40 and 40
   over 16 CRCs, 28 discarding, and SceneForceLinearDepth 57 and 57 over 47 CRCs, 24 discarding. Their fold needs the
-  alpha fields of C5's standard block and the custom vertex form, and is done with C5.
+  alpha fields of C5's standard block and the custom vertex form. It is done with C5. The G-buffer's discarding
+  programs are the 13 to 111 draws of each moment that keep the slice's.
 - G-buffer lines and the toon outline. No draw of ours takes SceneGBufferLines or SceneToonOutline2 (step A1 counted
   none and the S2 builder has no such pass). They are not folded, as ParticleForceLinearDepth in C3 is not.
-- For step E1: the slice's SceneShadowMap programs stay for the pulled cascades and the materials that read their
-  block in the vertex stage.
+- For step E1: the slice's SceneShadowMap and SceneGBuffer programs stay for the materials that read their block or a
+  texture in those passes.
 
 **C5. Mesh folded.** `mesh_clustered` with the light model and the lighting model specialized, the surface flags as
 flag bits, standard and custom surfaces; the cook's custom-surface programs per episode in place of the merged
@@ -226,6 +250,22 @@ programs. Check: the A/B sweep at every shipped key with the most used surface a
 model; plan replays within the D1 standard; A1 frames against the exe as good as `main`; the replay bench on the Mac
 and the RTX (GPU p50 within 0.1 ms of `main` at Ep201 300 s and 381 s and the treasure room at 30 s); the switch
 holds of perf.md's Ep205 route no longer than on `main`.
+Done in part: the pulled forms of the app's effects and the depth passes that read no value of the material (C4's
+text above). Not started: the Mesh fold itself. Left, in this order:
+- The standard block. The values that the standard surface and the depth passes' alpha read, laid out once by the
+  effect, filled by the builder from `LookMaterial` and the agents' `runtime` overrides and packed into the pulled
+  material rows. A material with a values function computes its fields in the program, which is then an episode's
+  custom program, as a custom surface is.
+- One format step for the data that the fold reads, with its migration. The owner's game folder is then migrated
+  once (decision of step C5): the vertex function `surfaces/<hash>.glsl#vertex_<hash>` of a material that moves its
+  vertices (8 of SceneShadowMap's 20 CRCs, the G-buffer's and pre-Z's programs that add an offset), whether the
+  material's alpha takes the vertex colour's alpha, the cloth's lobe power (the design's `lobePower`) and any field
+  that the sweep of `mesh_clustered` against the shipped Mesh keys finds unread from the description.
+- Pre-Z, the G-buffer's alpha and the linear depth with the standard block's alpha fields (C4's left items).
+- `mesh_clustered` with the standard surface: the light model and the lighting model specialized, the surface flags as
+  flags, its pulled form by PULLED, the builder's program choice from the description in place of the pass CRC.
+- The cook's custom-surface programs per episode in place of the merged programs. Then the checks of the step.
+
 
 ## D: S1
 

@@ -61,10 +61,15 @@ S2's look is in [s2](s2.md).
     the shadows' moment blurs `evsm_moments`, `evsm_rows` and `evsm_columns` with RADIUS, SDSM, INPUT_2X, ARRAY and
     RESOLUTION, which `EvsmKernels` gives by form, Enlighten's dusters with SPOT and the batched skinning, their
     features static) and `depth/` (the shadow maps' vertex stage with SKINNED static and CASCADE and CLIP_PLANES
-    specialized, and a cascade's depth clamp per pixel). `shadowEffect` (`shadow_effect.dart`) gives a shadow map's
-    draw that no pass draws pulled, a local light's map or a cascade's culled caster, the effect in place of the slice's
-    SceneShadowMap program where the program's key has only those features and its vertex stage reads no material
-    block. A
+    specialized with a cascade's depth clamp per pixel, and the G-buffer with SKINNED and OUTPUT_DEPTH static).
+    `shadowEffect` (`shadow_effect.dart`) gives a shadow map's draw, a local light's map, a cascade's culled caster or
+    a cascade's row, the effect in place of the slice's SceneShadowMap program where the program's key has only those
+    features and its vertex stage reads no material block. `gBufferEffect` (`gbuffer_effect.dart`) gives a G-buffer
+    draw `depth/gbuffer` where neither stage of the slice's SceneGBuffer program reads a material block or a texture
+    and its vertex stage reads the position and the normal alone. A program that a pulled pass draws declares the
+    static feature PULLED. Its form at 1 reads the vertex, the object and instance rows and a cascade pass's cascade
+    from its cluster (`bodies/pulled.glsl`, whose rows a test of `tools/mcsm` keeps equal to the cook's). The
+    pulled passes find it by the id of its form at 0 (`FramePrograms.pulled`). A
     stage declares the inputs and textures of all its forms. A draw leaves out what its form does not read and the
     runner binds zeros there, or for a vertex input the builder gives another stream. A uniform block is declared only
     in the forms that read it. On Vulkan a block that a form declares and does not read takes a dynamic uniform buffer

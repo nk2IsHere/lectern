@@ -211,6 +211,20 @@ bundle options (invariant positions, spirv-opt, fast math, prismarine's `entry-o
 weights of the folded effect, the same text as the slice's program, moved up to 28 pixels of a frame by up to 26
 levels.
 
+### Pulled forms
+
+The pulled passes, the key light's cascade rows, the G-buffer and the main pass, draw a mesh from the cooked pools
+by its cluster and read its object and instance from the frame's rows. The cook makes the pulled form of each slice
+program by a rewrite of its text (`tools/mcsm` `pulled_program.dart`). prismarine's pulled path drew no pipeline with
+a draw's constants. An effect that a pulled pass draws therefore declares the static feature PULLED. Its form at 1
+reads the vertex, the rows and a cascade pass's cascade through `bodies/pulled.glsl`, whose rows a test keeps
+equal to the cook's. The pulled passes find that form by the id of its form at 0, which the builder gives the draw
+(`FramePrograms.pulled`). prismarine's pulled path specializes it with the draw's constants as its recorded path
+does, or draws the form of them that a build with `constants: defines` made. The other choice was the app's effects
+entry cooking pulled forms by the cook's rewrite. It would have put mcsm's rewrite into prismarine's cook or a second
+cook of the app's effects. The static feature keeps one effect file whose two forms share their maths. The only
+prismarine change is the constants of a pulled draw (decided in step C5).
+
 ### Program counts
 
 | Effect | Ep201 programs today | Static programs | Specialized combinations |
@@ -232,7 +246,12 @@ skinned, with the cascade and the clip planes specialized, and its one pixel sta
 material's values also reach the vertex stage of every depth pass. 8 of SceneShadowMap's 20 shipped CRCs add an
 offset of the material's to the world position or move it by a wave, and ScenePreZ and SceneGBuffer read the same
 offset. Such a material needs a vertex function of its own in the description, `surfaces/<hash>.glsl#vertex_<hash>`,
-as its surface has one, and its depth programs take the custom vertex form.
+as its surface has one. Its depth programs take the custom vertex form. The vertex function and the other fields
+that the folded Mesh effect and the depth passes' alpha read enter the description together, in one format step with
+its migration. A game folder is then migrated once for them. Until then such a material keeps the slice's
+programs. Pre-Z, the G-buffer and the linear depth test the material's alpha in their pixel stages and fold with the
+alpha fields of the standard block of the Mesh fold. Before that, the G-buffer of a material whose programs read none
+of its values is the effect `depth/gbuffer`, which has no alpha form.
 
 ## Materials in glTF
 
