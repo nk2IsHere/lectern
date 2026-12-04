@@ -250,9 +250,14 @@ room and Ep201 to Ep205; `$MCSM_DATA/evidence/oneengine/census.json`), with the 
 | walkSpeedWithoutSource | `AgentGetForwardAnimVelocity` in DirectControl.lua, Game.lua and Trigger.lua, on walking agents | 5 | GameApp.exe's values for the treehouse's agents equal the port's (Jesse 2.7167282, Axel and Olivia 1.6346413, Reuben 0.83541006) [ORACLE ep101 adv_forestTreehouse]; no S1 call site found an agent without a source: stays, ported |
 | R2's 19 names | 9 called | 18 called | 8 bind for both exes by the oracle (B5); `DlgNodeGetNextNode` only from ToolDialog.lua and Tools.lua and the 10 names S1 never calls keep `tracedIn` |
 
-The rules that the dynamic questions decide (`attachesInOwnScene`, `textShrinksToFit`, `moverAdditiveMasks`,
-`cutsTakeOwnerRules`, `voicelessLinesSilent`, `disabledTriggersExit`, `hiddenAgentsGetNoForward`) and the rules every
-S1 frame reaches go to the oracle list unchanged.
+`cutsTakeOwnerRules` over S1's 421 master cuts finds one cut agent with an empty enabled rule whose owner's agent has
+one: Ep104's `bg_forestChasm_freerunStage2.chore` (its `(speedup)` cut), `obj_tempSquareForestChasm`, enabled in the
+owner while a `logic_game` key is true. It stays on the oracle list with that chore as its moment. `textShrinksToFit`
+is not reached by S1: no S1 prop or script sets Text Shrink To Fit, while 15 of S2's props set it true.
+
+The rules that the dynamic questions decide (`attachesInOwnScene`, `moverAdditiveMasks`, `voicelessLinesSilent`,
+`disabledTriggersExit`, `hiddenAgentsGetNoForward`) and the rules every S1 frame reaches go to the oracle list
+unchanged.
 
 ### The oracle list
 
