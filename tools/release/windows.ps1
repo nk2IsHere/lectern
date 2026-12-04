@@ -1,6 +1,6 @@
-# Builds the Windows release of the player for x64: the release folder with the
-# mcsm tool, impellerc, the mods, the shader sources and the C++ runtime inside,
-# packed as a zip with its SHA-256.
+# Builds the Windows release of the player for the CPU of this computer, x64 or
+# arm64: the release folder with the mcsm tool, impellerc, the mods, the shader
+# sources and the C++ runtime inside, packed as a zip with its SHA-256.
 #
 #   powershell -File tools\release\windows.ps1 [-Out <folder>] [-NoBuild]
 #
@@ -23,17 +23,22 @@ $binary = (Select-String -Path "$appSrc\windows\CMakeLists.txt" -Pattern '^set\(
 $version = (Select-String -Path "$appSrc\pubspec.yaml" -Pattern '^version: *([0-9.]+)').Matches[0].Groups[1].Value
 $engine = (Select-String -Path "$appSrc\prismarine.yaml" -Pattern '^engine: *(.+)$').Matches[0].Groups[1].Value.Trim()
 $commit = (git -C $repo rev-parse --short=8 HEAD)
+$cpu = switch ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) {
+  'X64' { 'x64' }
+  'Arm64' { 'arm64' }
+  default { throw "windows.ps1: no release for the CPU $_" }
+}
 $work = Join-Path $repo 'build\release-work\windows'
 if (Test-Path $work) { Remove-Item -Recurse -Force $work }
 New-Item -ItemType Directory -Force $work, $Out | Out-Null
-"release: $name $version at $commit on $engine"
+"release: $name $version for $cpu at $commit on $engine"
 
 # The player.
 Set-Location $appSrc
 if (-not $NoBuild) { prismarine build windows; Must 'prismarine build windows' }
 # The engine's paths, which exist once the build has fetched the engine.
 prismarine env --shell=powershell | Out-String | Invoke-Expression
-$built = Join-Path $appSrc 'build\windows\x64\runner\Release'
+$built = Join-Path $appSrc "build\windows\$cpu\runner\Release"
 if (-not (Test-Path "$built\$binary.exe")) { throw "windows.ps1: no $built\$binary.exe; build it with prismarine build windows" }
 $folder = Join-Path $work $name
 Copy-Item -Recurse $built $folder
@@ -41,7 +46,7 @@ Copy-Item -Recurse $built $folder
 # The C++ runtime that the player and the native libraries link, from the
 # newest Visual Studio, for a computer without the redistributable.
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
-$crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+$crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\$cpu\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
 foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
   Copy-Item (Join-Path $crt.FullName $dll) $folder
 }
@@ -77,13 +82,13 @@ foreach ($f in $files) {
   New-Item -ItemType Directory -Force (Split-Path (Join-Path $res $rel)) | Out-Null
   Copy-Item $f.FullName (Join-Path $res $rel)
 }
-$info = '{"version": "' + $version + '", "commit": "' + $commit + '", "engine": "' + $engine + '", "target": "windows-x64"}'
+$info = '{"version": "' + $version + '", "commit": "' + $commit + '", "engine": "' + $engine + '", "target": "windows-' + $cpu + '"}'
 [IO.File]::WriteAllText((Join-Path $res 'bundle.json'), "$info`n")
 $global:LASTEXITCODE = 0
 
 # The zip holds the folder itself, so that it unpacks into one folder. The tar
 # of Windows writes the zip with forward slashes, which every unzip reads.
-$zip = Join-Path $Out "$name-$version-windows-x64.zip"
+$zip = Join-Path $Out "$name-$version-windows-$cpu.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
 tar.exe -a -c -f $zip -C $work $name; Must 'tar'
 $sum = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()

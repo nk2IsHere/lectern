@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds the Linux release of the player for x64 in the container of
+# Builds the Linux release of the player for the CPU of this computer, x64
+# or arm64, on Ubuntu 24.04 as in the container of
 # apps/mcsm_player/tool/linux/Dockerfile: the release folder with the mcsm
 # tool, impellerc, the mods and the shader sources, packed as a tarball and as
 # an AppImage, each with its SHA-256.
@@ -34,10 +35,15 @@ app_id=$(cmake_var APPLICATION_ID)
 version=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' "$app_src/pubspec.yaml")
 engine=$(sed -n 's/^engine: *//p' "$app_src/prismarine.yaml")
 commit=$(git -C "$repo" rev-parse --short=8 HEAD)
+case $(uname -m) in
+  x86_64) cpu=x64 ;;
+  aarch64 | arm64) cpu=arm64 ;;
+  *) echo "linux.sh: no release for the CPU $(uname -m)" >&2; exit 1 ;;
+esac
 work=$repo/build/release-work/linux
 rm -rf "$work"
 mkdir -p "$work" "$out"
-echo "release: $name $version at $commit on $engine"
+echo "release: $name $version for $cpu at $commit on $engine"
 
 # The player.
 cd "$app_src"
@@ -46,7 +52,7 @@ if ((build)); then
 fi
 # The engine's paths, which exist once the build has fetched the engine.
 eval "$(prismarine env)"
-built=$app_src/build/linux/x64/release/bundle
+built=$app_src/build/linux/$cpu/release/bundle
 [[ -x $built/$binary ]] || { echo "linux.sh: no $built/$binary; build it with prismarine build linux" >&2; exit 1; }
 folder=$work/$name
 cp -a "$built" "$folder"
@@ -73,10 +79,10 @@ rsync -aR packages/mcsm_convert/lib/effects packages/mcsm_look_scene/shaders \
   packages/mcsm_look_scene/*.shaderbundle.json packages/*/THIRD_PARTY_NOTICES.md \
   packages/mcsm_lua/LICENSE-lua "$res/"
 cat > "$res/bundle.json" <<EOF
-{"version": "$version", "commit": "$commit", "engine": "$engine", "target": "linux-x64"}
+{"version": "$version", "commit": "$commit", "engine": "$engine", "target": "linux-$cpu"}
 EOF
 
-base=$name-$version-linux-x64
+base=$name-$version-linux-$cpu
 tar -C "$work" -czf "$out/$base.tar.gz" "$name"
 (cd "$out" && sha256sum "$base.tar.gz" > "$base.tar.gz.sha256")
 echo "release: $out/$base.tar.gz, $(du -sh "$folder" | cut -f1) unpacked, $(du -h "$out/$base.tar.gz" | cut -f1) packed"
@@ -108,6 +114,6 @@ EOF
 cp "$app_src/macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_512.png" "$appdir/$app_id.png"
 ln -s "$app_id.png" "$appdir/.DirIcon"
 # appimagetool is an AppImage itself. A container has no FUSE to mount it.
-APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 "$tool" --no-appstream "$appdir" "$out/$base.AppImage"
+APPIMAGE_EXTRACT_AND_RUN=1 ARCH=$(uname -m) "$tool" --no-appstream "$appdir" "$out/$base.AppImage"
 (cd "$out" && sha256sum "$base.AppImage" > "$base.AppImage.sha256")
 echo "release: $out/$base.AppImage, $(du -h "$out/$base.AppImage" | cut -f1)"
