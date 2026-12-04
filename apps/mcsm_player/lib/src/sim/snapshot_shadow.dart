@@ -13,7 +13,7 @@ import 'package:mcsm_game/mcsm_game.dart' show RouteRecorder, ShadowProcess;
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 /// The shadow's executable, or null when it isn't built. The repository is
-/// the one that holds [executable] (default: the running program), else the
+/// the one that holds [executable], by default the running program, else the
 /// working directory's. A shadow of another tree can read another format
 /// of the game folder than the player.
 String? snapshotShadowExecutable({String? executable}) {

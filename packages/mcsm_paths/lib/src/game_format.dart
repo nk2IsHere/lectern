@@ -61,7 +61,7 @@ OverlayFit overlayFit(Map? meta, {int reads = gameFormat}) {
   return OverlayFit.readable;
 }
 
-/// An overlay that a reader does not read as it is: its [fit] and its
+/// An overlay that a reader does not read as it is, with its [fit] and its
 /// [overlay] by name, the episode's own or one it depends on, such as `s1`.
 typedef OverlayProblem = ({OverlayFit fit, String overlay});
 

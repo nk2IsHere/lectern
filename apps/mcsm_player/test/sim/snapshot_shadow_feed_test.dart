@@ -102,7 +102,7 @@ void main() {
   });
 }
 
-/// A shadow whose process has ended: a write fails with a broken pipe.
+/// A shadow whose process has ended. A write fails with a broken pipe.
 final class _Ended implements ShadowProcess {
   var closed = false;
   @override
