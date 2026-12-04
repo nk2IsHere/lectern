@@ -1,11 +1,11 @@
 #version 460 core
 // The vertex stage of SceneGBuffer of Minecraft2.exe for a material whose
-// G-buffer programs read none of its values: the view's normal in the
-// exe's spheremap form and the motion since the last frame, both packed
-// into the G-buffer's texel, and with OUTPUT_DEPTH the linear depth. The
-// position is the main pass's to the bit, as the main pass tests depth for
-// equality. A skinned mesh has its world position and normal from the
-// frame's skinning. PULLED is the form of a pulled pass.
+// G-buffer programs read none of its values. The G-buffer's texel holds the
+// view's normal in the exe's spheremap form and the motion since the last
+// frame. OUTPUT_DEPTH adds the linear depth. The main pass tests depth for
+// equality with this pass, which needs the main pass's position to the bit.
+// A skinned mesh has its world position and normal from the frame's
+// skinning. PULLED is the form of a pulled pass.
 precision highp float;
 precision highp int;
 
