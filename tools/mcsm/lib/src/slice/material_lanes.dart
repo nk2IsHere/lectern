@@ -241,3 +241,46 @@ Map<String, Object?>? textureTransform(List<double> a) {
     if (sx != 1 || sy != 1) 'scale': [sx, sy],
   };
 }
+
+/// Tests that the coordinates [uv], the affine map [a], read the six scalars
+/// of a UV transform as the exe writes them, at the scalar offsets [rows] of
+/// the material buffer [leaf] (`B` or `M`) whose values [buffer] holds:
+/// `u' = m00 u + m10 v + m30` and `v' = m01 u + m11 v + m31` with
+/// `m00, m01, m10, m11` from the first offset and `m30, m31` from the second
+/// (formats/s2/materials.md "UV transforms").
+bool readsTransformRows(
+  List<Lane> uv,
+  UvAffine a,
+  String leaf,
+  List<int> rows,
+  List<double> buffer,
+) {
+  final [r0, r1] = rows;
+  if (r0 < 0 || r1 < 0 || r0 + 4 > buffer.length || r1 + 2 > buffer.length) {
+    return false;
+  }
+  bool only(Lane n, Set<int> at) => switch (n) {
+    LaneNum() => true,
+    LaneLeaf(:final name) when name == 's.uv0' || name == 's.uv1' => true,
+    LaneLeaf(:final name, :final component) =>
+      name == leaf && at.contains(component),
+    LaneOp(:final args) => args.every((x) => only(x, at)),
+    LaneTex() => false,
+  };
+  if (!only(uv[0], {r0, r0 + 2, r1}) ||
+      !only(uv[1], {r0 + 1, r0 + 3, r1 + 1})) {
+    return false;
+  }
+  final words = [
+    buffer[r0],
+    buffer[r0 + 2],
+    buffer[r1],
+    buffer[r0 + 1],
+    buffer[r0 + 3],
+    buffer[r1 + 1],
+  ];
+  for (var i = 0; i < 6; i++) {
+    if (!_near(a.m[i], words[i])) return false;
+  }
+  return true;
+}

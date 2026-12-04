@@ -52,14 +52,15 @@ int depthAlphaInput(ShaderIndex index, ProgramPass pass) =>
 
 /// Whether the alpha form of a depth effect draws [m]: a standard material
 /// that does not move its vertices and tests the alpha of its base texture
-/// at the first UV set against its cutoff.
+/// at the first UV set against its cutoff. A base input without a texture
+/// samples the engine's black.
 bool gBufferAlphaMaterial(LookMaterial m) =>
     m.surface == 'standard' &&
     m.vertex == null &&
     !m.alphaFromVertexColor &&
     m.alphaCutoff != null &&
     m.alphaFromBase &&
-    m.base?.texCoord == 0;
+    (m.base?.texCoord == 0 || m.emptyBase);
 
 /// The alpha form of `depth/gbuffer` for the program [key], whose pixel
 /// stage reads the base texture as material input [input]. The draw binds

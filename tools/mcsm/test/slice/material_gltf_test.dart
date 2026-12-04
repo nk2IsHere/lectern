@@ -631,6 +631,30 @@ void main() {
     test('a shear has none', () {
       expect(textureTransform([1, 0.5, 0, 0, 1, 0]), isNull);
     });
+
+    test("coordinates that read a transform's six scalars as they are", () {
+      // m00, m01, m10, m11 at Main 4 to 7, m30 and m31 at Main 8 and 9.
+      final main = <double>[0, 0, 0, 0, 2, 0, 0, 4, 0.25, 0.5];
+      final m = MaterialScalars(const [], main, const {});
+      Lane uv(int c) => LaneLeaf('s.uv0', c);
+      Lane at(int i) => LaneLeaf('M', i);
+      Lane sum(Lane a, Lane b) => LaneOp('+', [a, b]);
+      Lane mul(Lane a, Lane b) => LaneOp('*', [a, b]);
+      final lanes = [
+        sum(sum(mul(uv(0), at(4)), mul(uv(1), at(6))), at(8)),
+        sum(sum(mul(uv(0), at(5)), mul(uv(1), at(7))), at(9)),
+      ];
+      final a = uvAffine(lanes, m);
+      expect(readsTransformRows(lanes, a, 'M', [4, 8], main), isTrue);
+      expect(readsTransformRows(lanes, a, 'B', [4, 8], main), isFalse);
+      expect(readsTransformRows(lanes, a, 'M', [4, 7], main), isFalse);
+      // A coordinate that reads another scalar of the material.
+      final other = [sum(lanes[0], at(0)), lanes[1]];
+      expect(
+        readsTransformRows(other, uvAffine(other, m), 'M', [4, 8], main),
+        isFalse,
+      );
+    });
   });
 
   test('a lane in float32', () {

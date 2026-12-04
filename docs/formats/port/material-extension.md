@@ -117,6 +117,16 @@ and blue, as a GLSL swizzle of the texture's value. The normal maps of S2 hold t
 and green, `wzy`, and keep the specular mask in red. A plain glTF viewer reads red, green and blue and draws such a
 normal map wrong; a viewer that knows the extension reads the swizzle.
 
+## Moved texture transforms
+
+A UV transform that agents' properties move gives its parts in `extensions.MCSM_material.transform` of the texture
+info. The exe makes the transform from thirteen parts, `Move U` to `Rotate`, each read from the agent under its runtime
+name and else from the material's own properties ([materials](../s2/materials.md) "UV transforms"). `parts` holds the
+material's own value of each part that it sets and `runtime` the agent property of each part that one overrides. The
+renderer makes the transform again from the parts once any part has a value. While none has, the field keeps its
+`KHR_texture_transform`, which holds the transform of the material's own values. The writer gives the field only where
+the coordinates read the six scalars of the transform as the exe writes them. [LOCAL material_gltf.dart]
+
 ## Lighting models
 
 `lightingModel` is the material's `Material - Light Model` by name, from the exe's twelve light models
@@ -323,15 +333,41 @@ The schema of `MCSM_material` on a glTF material, as JSON Schema 2020-12:
 }
 ```
 
-On a texture info the extension holds only the swizzle:
+On a texture info the extension holds the swizzle and the moved transform:
 
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "MCSM_material.textureInfo.schema.json",
   "type": "object",
-  "required": ["swizzle"],
+  "minProperties": 1,
   "additionalProperties": false,
-  "properties": {"swizzle": {"type": "string", "pattern": "^[xyzw]{3}$"}}
+  "$defs": {
+    "part": {
+      "enum": ["Move U", "Move V", "Scale U", "Scale V", "Scale Origin U", "Scale Origin V", "Shear U", "Shear V",
+        "Shear Origin U", "Shear Origin V", "Rotate Origin U", "Rotate Origin V", "Rotate"]
+    }
+  },
+  "properties": {
+    "swizzle": {"type": "string", "pattern": "^[xyzw]{3}$"},
+    "transform": {
+      "type": "object",
+      "required": ["runtime"],
+      "additionalProperties": false,
+      "properties": {
+        "parts": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/part"},
+          "additionalProperties": {"type": "number"}
+        },
+        "runtime": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "#/$defs/part"},
+          "additionalProperties": {"type": "string"}
+        }
+      }
+    }
+  }
 }
 ```

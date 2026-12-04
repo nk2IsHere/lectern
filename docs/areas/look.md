@@ -72,9 +72,11 @@ S2's look is in [s2](s2.md).
     the slice's program reads the material's blocks, the position, the normal and the first UV set and tests one
     material input that holds the base texture (`mesh_draw_standard.dart`). Such a draw binds the standard block under
     BufferMaterialBase, made from the description and its values function over the agent's values with the material's
-    buffers (`drawStandard`) and bound by role while they animate. It binds that input as Sampler_sMaterialInput0. A
-    material whose UV transform an agent moves (`T3Material.runtimeTransforms`) keeps the slice's program, as the
-    description does not give the transform's runtime names. `preZEffect` (`prez_effect.dart`) gives a pre-Z draw,
+    buffers (`drawStandard`) and bound by role while they animate. It binds that input as Sampler_sMaterialInput0,
+    the engine's black where the input holds no texture (`LookMaterial.emptyBase`). A base transform that agents move
+    is the exe's transform of its parts (`movedTransform`), each the agent's value under its runtime name or the
+    material's own, from the texture field's `MovedTransform`. A material whose transform an agent moves without
+    such a field (`T3Material.runtimeTransforms`) keeps the slice's program. `preZEffect` (`prez_effect.dart`) gives a pre-Z draw,
     a cinematic shadow's or a depth pre-draw of `Render 3D Alpha`, `depth/prez` in the same way: the plain form
     without a pixel stage where the slice's ScenePreZ program has none and its vertex stage reads no material block
     and the position alone, the alpha form for the materials and programs of the G-buffer's. A program that a pulled
@@ -242,11 +244,11 @@ S2's look is in [s2](s2.md).
   run on the CPU into the standard block (`ValuesProgram` of `preshader.dart`, each GLSL step as the pre-shader
   interpreter's step of the same form), which the G-buffer's alpha form binds. An agent's value of a member goes
   through the member's entry of `conversions` first (`convertedParameter`). The vertex functions of the materials that
-  move their vertices are in the description and no effect draws them yet. The description does not give the runtime
-  names of a texture's UV transform. A material whose transform an agent moves keeps the slice's G-buffer program
-  (12 of Ep201's mesh materials of CRC `85d7d400a83bacd6` and 2 of the treasure room's). A material whose base texture
-  input holds no texture (the treasure room's QTE prompts) samples the engine's black in the shipped stages and keeps
-  the slice's program too. S1's GLBs carry `MCSM_material` from S1's material
+  move their vertices are in the description and no effect draws them yet. A texture field gives the parts and
+  runtime names of its UV transform only where its coordinates read the transform's six scalars as the exe writes
+  them: 124 fields of Ep201's materials and 63 of the treasure room's. 524 and 276 materials there have a transform
+  that an agent moves without such a field, none of them a material of the G-buffer's alpha form. A field whose
+  coordinates a parameter with a runtime name feeds through a pre-shader is not computed. S1's GLBs carry `MCSM_material` from S1's material
   classification and S1 draws from `TtMaterial` until its effects move into the framework. Not checked: Ep202 to
   Ep205 and the female overlays after the materials migration.
 

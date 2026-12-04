@@ -361,9 +361,10 @@ DrawPlan _newMeshDrawPlan(
   (TextureRef, SamplerState?)? available(String name) {
     if (textures[name] case final t?) return t;
     // The alpha form's base texture is the material's input that the
-    // slice's program tests.
+    // slice's program tests, the engine's black where it holds none.
     if (standard && name == 'Sampler_sMaterialInput0') {
-      return material[effectDraw.baseName!];
+      final base = effectDraw.baseName!;
+      return material[base] ?? materialInputDefault(base);
     }
     if (material[name] case final t?) return t;
     if (name == 'Sampler_sLightMap0') {

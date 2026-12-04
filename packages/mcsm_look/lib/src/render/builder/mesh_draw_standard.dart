@@ -17,10 +17,14 @@ DepthEffect? _depthDraw(
       : gBufferEffect(f.index, key, pass);
   if (plain != null) return plain;
   final look = d.look;
-  // A transform that an agent moves is not in the standard block.
+  // A transform that an agent moves is in the standard block where the
+  // description gives its runtime names. An empty base reads the same
+  // black at any coordinates.
   if (look == null ||
       !gBufferAlphaMaterial(look) ||
-      d.material.runtimeTransforms) {
+      d.material.runtimeTransforms &&
+          look.base?.moved == null &&
+          !look.emptyBase) {
     return null;
   }
   final input = preZ
@@ -28,7 +32,10 @@ DepthEffect? _depthDraw(
       : gBufferAlphaInput(f.index, key, pass);
   if (input < 0) return null;
   final file = drawMaterial(f, d).textures[input];
-  if (file == null || _stem(file) != look.base!.stem) return null;
+  final base = look.base;
+  if (base == null ? file != null : file == null || _stem(file) != base.stem) {
+    return null;
+  }
   return preZ ? preZAlphaEffect(key, input) : gBufferAlphaEffect(key, input);
 }
 
@@ -54,9 +61,10 @@ Uint8List _newStandard(BuildFrame f, _AgentKeys k, MeshDraw d) {
 
   k._values++;
   try {
+    final moved = _moved(look, read);
     final uri = look.values;
     final fn = uri == null ? null : f.builder.assets.valuesProgram(uri);
-    if (fn == null) return standardBlock(look);
+    if (fn == null) return standardBlock(look, moved: moved);
     final values = standardValues(
       look,
       fn.run,
@@ -66,10 +74,32 @@ Uint8List _newStandard(BuildFrame f, _AgentKeys k, MeshDraw d) {
       },
       time: keyFloat(read, 'Render Material Time', 0),
     );
-    return standardBlock(look, values: values);
+    return standardBlock(look, values: values, moved: moved);
   } finally {
     k._values--;
   }
+}
+
+/// The transforms of [look]'s texture fields that agents move, in the
+/// standard block's order of fields, over the agent's values that [read]
+/// gives. Null for a material without one.
+// alloc-cold: once per material's values made.
+List<Float32List?>? _moved(LookMaterial look, Object? Function(String) read) {
+  final fields = [look.base, look.normal, look.specular, look.emissive];
+  if (fields.every((t) => t?.moved == null)) return null;
+  return [
+    for (final t in fields)
+      switch (t?.moved) {
+        final m? => movedTransform(
+          m,
+          (rt) => switch (read(rt)) {
+            final num v => v.toDouble(),
+            _ => null,
+          },
+        ),
+        null => null,
+      },
+  ];
 }
 
 /// [drawStandard] by role (`BufferMaterialStandard <agent> <material>`), for

@@ -152,6 +152,12 @@ final class LookMaterial {
   /// Whether the material writes the glow target.
   bool get glows => glow != null;
 
+  /// Whether the base colour's texture input holds no texture. The exe
+  /// samples its static black there. [formats/s2/materials.md "Empty
+  /// texture inputs"]
+  bool get emptyBase =>
+      base == null && emptyTextures.contains('baseColorTexture');
+
   /// The agent property that overrides [field], when exactly one does.
   String? runtimeOf(String field) => switch (runtime[field]) {
     [final one] => one,
@@ -160,19 +166,41 @@ final class LookMaterial {
 }
 
 /// One texture field of a material. It holds the texture's file stem, as
-/// `textures/<stem>.png` has it, its UV set, its `KHR_texture_transform` and
-/// the channels it reads in place of red, green and blue.
+/// `textures/<stem>.png` has it, its UV set, its `KHR_texture_transform`,
+/// the channels it reads in place of red, green and blue and the UV
+/// transform that an agent moves.
 final class TextureField {
   const TextureField(
     this.stem, {
     this.texCoord = 0,
     this.transform,
     this.swizzle,
+    this.moved,
   });
   final String stem;
   final int texCoord;
   final Map<String, Object?>? transform;
   final String? swizzle;
+  final MovedTransform? moved;
+}
+
+/// A UV transform of a texture field that agents' properties move. [parts]
+/// holds the material's own value of each part that it sets, by its name in
+/// `uvTransformParts`, and [runtime] the agent property of each part that
+/// one overrides.
+final class MovedTransform {
+  const MovedTransform(this.parts, this.runtime);
+  final Map<String, double> parts;
+  final Map<String, String> runtime;
+
+  static MovedTransform? of(Object? v) {
+    if (v is! Map) return null;
+    return MovedTransform({
+      for (final MapEntry(:key, :value)
+          in ((v['parts'] as Map?) ?? const {}).entries)
+        key as String: (value as num).toDouble(),
+    }, (v['runtime'] as Map).cast<String, String>());
+  }
 }
 
 /// The sphere map of a material, its intensity and the coordinates of its
@@ -270,12 +298,14 @@ final class _Doc {
     final t = _textures[info['index'] as int] as Map;
     final uri = (_images[t['source'] as int] as Map)['uri'] as String;
     final ext = (info['extensions'] as Map?)?.cast<String, Object?>();
+    final own = ext?[lookMaterialExtension] as Map?;
     return TextureField(
       _stemOf(uri),
       texCoord: (info['texCoord'] as int?) ?? 0,
       transform: (ext?['KHR_texture_transform'] as Map?)
           ?.cast<String, Object?>(),
-      swizzle: (ext?[lookMaterialExtension] as Map?)?['swizzle'] as String?,
+      swizzle: own?['swizzle'] as String?,
+      moved: MovedTransform.of(own?['transform']),
     );
   }
 }

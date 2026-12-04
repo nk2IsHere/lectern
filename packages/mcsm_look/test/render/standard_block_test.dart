@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:mcsm_look/src/render/builder/gbuffer_effect.dart'
+    show gBufferAlphaMaterial;
 import 'package:test/test.dart';
 
 import '../../tool/effect_table.dart';
@@ -209,6 +211,80 @@ void main() {
           0,
         )['baseColorFactor'],
       ),
+    );
+  });
+
+  test("a transform that an agent moves takes the agent's parts", () {
+    final m = _material(
+      {},
+      m: {
+        'pbrMetallicRoughness': {
+          'baseColorTexture': {
+            'index': 0,
+            'extensions': {
+              'KHR_texture_transform': {
+                'offset': [0.25, 0.5],
+              },
+              'MCSM_material': {
+                'transform': {
+                  'parts': {'Move U': 0.25, 'Move V': 0.5, 'Scale U': 1.0},
+                  'runtime': {'Move U': 'Scroll U', 'Rotate': 'Spin'},
+                },
+              },
+            },
+          },
+          'baseColorFactor': [1.0, 1.0, 1.0, 0.75],
+        },
+      },
+    );
+    final t = m.base!.moved!;
+    expect(t.parts, {'Move U': 0.25, 'Move V': 0.5, 'Scale U': 1.0});
+    expect(t.runtime, {'Move U': 'Scroll U', 'Rotate': 'Spin'});
+    final agent = {'Scroll U': 0.75, 'Spin': 90.0};
+    final moved = movedTransform(t, (p) => agent[p])!;
+    final parts = Float32List(13)
+      ..[0] = 0.75
+      ..[1] = 0.5
+      ..[2] = 1
+      ..[12] = 90;
+    expect(moved, uvTransform(parts));
+    final f = standardBlock(m, moved: [moved]).buffer.asFloat32List();
+    expect(f.sublist(20, 24), moved.sublist(0, 4));
+    expect(f.sublist(24, 26), moved.sublist(4, 6));
+    // Without an agent's value the material's own parts make it.
+    final own = movedTransform(t, (_) => null)!;
+    expect(own.sublist(4, 6), [0.25, 0.5]);
+    // No part with a value keeps the field's own transform.
+    expect(
+      movedTransform(const MovedTransform({}, {'Move U': 'x'}), (_) => null),
+      isNull,
+    );
+    final plain = standardBlock(m).buffer.asFloat32List();
+    expect(plain.sublist(20, 26), [1, 0, 0, 1, 0.25, 0.5]);
+  });
+
+  test('an empty base input reads the black that the draw binds', () {
+    final m = readLookMaterial({
+      'pbrMetallicRoughness': {
+        'baseColorFactor': [1.0, 1.0, 1.0, 0.75],
+      },
+      'alphaMode': 'MASK',
+      'alphaCutoff': 0.5,
+      'extensions': {
+        'MCSM_material': {
+          'effect': 'mesh_clustered',
+          'surface': 'standard',
+          'lightingModel': 'diffuse',
+          'emptyTextures': ['baseColorTexture'],
+        },
+      },
+    }, const {})!;
+    expect(m.emptyBase, isTrue);
+    expect(gBufferAlphaMaterial(m), isTrue);
+    final u = standardBlock(m).buffer.asUint32List();
+    expect(
+      u[16],
+      StandardBits.base | StandardBits.alphaBase | StandardBits.alphaTest,
     );
   });
 }

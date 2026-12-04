@@ -291,11 +291,38 @@ class _Writer {
     if (t == null) throw LaneError('$field coordinates shear');
     final set = m.uvSets['uv${a.set}'] ?? a.set;
     if (t.isNotEmpty) used.add('KHR_texture_transform');
+    final moved = _moved(uv, a);
     return {
       'index': index,
       if (set != 0) 'texCoord': set,
-      if (t.isNotEmpty) 'extensions': {'KHR_texture_transform': t},
+      if (t.isNotEmpty || moved != null)
+        'extensions': {
+          if (t.isNotEmpty) 'KHR_texture_transform': t,
+          if (moved != null) ownMaterialExtension: {'transform': moved},
+        },
     };
+  }
+
+  /// The parts and runtime names of the UV transform that [uv], the affine
+  /// map [a], reads as the exe writes it, where agents' properties move it.
+  /// Null for coordinates that no such transform feeds.
+  Map<String, Object?>? _moved(List<Lane> uv, UvAffine a) {
+    for (final t in (slot['transforms'] as List? ?? const []).cast<Map>()) {
+      final prefix = t['prefix'] as String;
+      final runtime = <String, String>{}, parts = <String, double>{};
+      for (final part in uvTransformParts) {
+        final key = symbolConcat(prefix, ' $part');
+        if (_runtimeOf(key) case final r?) runtime[part] = r;
+        if (m.chain(key) case final num v) parts[part] = v.toDouble();
+      }
+      if (runtime.isEmpty) continue;
+      final base = (t['flags'] as int) & 2 != 0;
+      final rows = (t['rows'] as List).cast<int>();
+      final buffer = base ? buffers.base : buffers.main;
+      if (!readsTransformRows(uv, a, base ? 'B' : 'M', rows, buffer)) continue;
+      return {if (parts.isNotEmpty) 'parts': parts, 'runtime': runtime};
+    }
+    return null;
   }
 
   List<double> _values(StandardFields f, String field) =>
@@ -378,10 +405,7 @@ class _Writer {
           ...n,
           if (has('STANDARD_NORMAL_SCALE'))
             'scale': _values(f, 'normalScale')[0],
-          'extensions': {
-            ...?(n['extensions'] as Map?)?.cast<String, Object?>(),
-            ownMaterialExtension: {'swizzle': 'wzy'},
-          },
+          'extensions': _withOwn(n, {'swizzle': 'wzy'}),
         };
       }
     }
@@ -404,11 +428,7 @@ class _Writer {
       specular['specularColorTexture'] = has('STANDARD_SPECULAR_RED')
           ? {
               ...specularMap,
-              'extensions': {
-                ...?(specularMap['extensions'] as Map?)
-                    ?.cast<String, Object?>(),
-                ownMaterialExtension: {'swizzle': 'xxx'},
-              },
+              'extensions': _withOwn(specularMap, {'swizzle': 'xxx'}),
             }
           : specularMap;
     }
@@ -709,6 +729,19 @@ class _Writer {
 }
 
 double _at(List<double> l, int i) => i < l.length ? l[i] : 0;
+
+/// The extensions of texture info [info] with [own] in its own extension.
+Map<String, Object?> _withOwn(
+  Map<String, Object?> info,
+  Map<String, Object?> own,
+) {
+  final ext = {...?(info['extensions'] as Map?)?.cast<String, Object?>()};
+  ext[ownMaterialExtension] = {
+    ...?(ext[ownMaterialExtension] as Map?)?.cast<String, Object?>(),
+    ...own,
+  };
+  return ext;
+}
 
 final _scratch = Float32List(1);
 double _f32(double v) => (_scratch..[0] = v)[0];

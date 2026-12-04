@@ -5,6 +5,7 @@ import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import 'look_material.dart';
 import 't3_material.dart';
+import 'uv_transform.dart';
 
 /// The rows of the standard block, the effects' `bodies/standard_block.glsl`,
 /// which a test keeps equal. They hold the base colour with the opacity, the specular
@@ -59,10 +60,42 @@ typedef ValuesFunctionRun =
       double time,
     );
 
-/// The standard block of [m] as the effects read it, with the fields that
-/// its values function computed in [values] over the description's own.
+/// The six scalars of the UV transform [t] as the exe writes them
+/// (`uvTransform`), each part the agent's value from [agent] by the part's
+/// runtime name, else the material's own. Null while no part has a value.
+/// The texture field then keeps its own transform.
+/// [formats/s2/materials.md "UV transforms"]
 // alloc-cold: once per material's values made.
-Uint8List standardBlock(LookMaterial m, {Map<String, Float32List>? values}) {
+Float32List? movedTransform(
+  MovedTransform t,
+  double? Function(String property) agent,
+) {
+  final parts = Float32List(uvTransformParts.length);
+  var any = false;
+  for (final (i, name) in uvTransformParts.indexed) {
+    final v =
+        switch (t.runtime[name]) {
+          final rt? => agent(rt),
+          null => null,
+        } ??
+        t.parts[name];
+    if (v == null) continue;
+    parts[i] = v;
+    any = true;
+  }
+  return any ? uvTransform(parts) : null;
+}
+
+/// The standard block of [m] as the effects read it, with the fields that
+/// its values function computed in [values] over the description's own and
+/// the transforms that agents move in [moved] by texture field, in the
+/// block's order of fields, over the fields' own.
+// alloc-cold: once per material's values made.
+Uint8List standardBlock(
+  LookMaterial m, {
+  Map<String, Float32List>? values,
+  List<Float32List?>? moved,
+}) {
   final out = Float32List(standardBlockRows * 4);
   final bits = out.buffer.asUint32List();
   List<double>? field(String name, List<double>? own) => values?[name] ?? own;
@@ -84,8 +117,10 @@ Uint8List standardBlock(LookMaterial m, {Map<String, Float32List>? values}) {
     ..[13] = _scalar(field('normalScale', null)) ?? m.normalScale ?? 1
     ..[14] = _scalar(field('glow', null)) ?? _num(m.glow?['factor']) ?? 1;
   var b = 0, sets = 0;
-  if (m.base != null) b |= StandardBits.base;
-  if (m.base != null && m.alphaFromBase) b |= StandardBits.alphaBase;
+  // An empty base input reads the black that the draw binds for it.
+  final sampled = m.base != null || m.emptyBase;
+  if (sampled) b |= StandardBits.base;
+  if (sampled && m.alphaFromBase) b |= StandardBits.alphaBase;
   if (cutoff != null) b |= StandardBits.alphaTest;
   if (m.blendMode == 1) b |= StandardBits.alphaBlend;
   if (m.normal != null) b |= StandardBits.normal;
@@ -117,6 +152,14 @@ Uint8List standardBlock(LookMaterial m, {Map<String, Float32List>? values}) {
   ];
   for (final (i, (set, transform)) in coordinates.indexed) {
     sets |= (set ?? 0) << (2 * i);
+    if (moved != null && i < moved.length && moved[i] != null) {
+      // The exe's six scalars are the block's rows in their order.
+      b |= StandardBits.transformed << i;
+      out
+        ..setAll(20 + i * 8, moved[i]!.sublist(0, 4))
+        ..setAll(24 + i * 8, moved[i]!.sublist(4, 6));
+      continue;
+    }
     final a = textureAffine(transform);
     if (a == null) continue;
     b |= StandardBits.transformed << i;
