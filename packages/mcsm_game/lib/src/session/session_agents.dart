@@ -513,11 +513,10 @@ extension GameSessionAgents on GameSession {
       propsOf(a).removeKeyCallback(crc, fn);
     }
     a.keyCallbacks.clear();
-    // Lua's own callbacks on its props go too, where the exe drops them
-    // (EngineRules.keyCallbacksDieWithAgent).
-    if (runtime.engine.rules.keyCallbacksDieWithAgent) {
-      propsOf(a).clearKeyCallbacks();
-    }
+    // Lua's own callbacks on its props go too, as both exes drop them
+    // (formats/s2/bindings.md "Scene swaps") [ORACLE ep101
+    // adv_forestTreehouse, ui_notification removed and added again].
+    propsOf(a).clearKeyCallbacks();
     texts.remove(a);
     for (final t in triggers) {
       t.inside.remove(a);

@@ -33,7 +33,6 @@ final class EngineRules {
     required this.dialogNodeItems,
     required this.immediateStops,
     required this.attachesInOwnScene,
-    required this.keyCallbacksDieWithAgent,
     required this.voicelessLinesSilent,
     required this.nestedPlaysMasterCut,
     required this.moverAdditiveMasks,
@@ -186,15 +185,6 @@ final class EngineRules {
   /// Interior, the centre's add]. GameApp.exe's lookup is not traced.
   final bool attachesInOwnScene;
 
-  /// The key callbacks Lua put on an agent's props (`PropertyAddKeyCallback`
-  /// on `agent.mProps`) go when the agent is destroyed, though the props
-  /// outlive it: a reopened scene's agent runs only the callbacks its new
-  /// setup adds, none of CameraLens.lua's earlier ones, whose context holds
-  /// the destroyed camera (formats/s2/bindings.md "Scene swaps")
-  /// [ORACLE2 ep202 the recap's debug start, a counting callback on the
-  /// recap camera's lens keys]. GameApp.exe is not traced.
-  final bool keyCallbacksDieWithAgent;
-
   /// A line with no voice recording starts no voice event (the speaker's
   /// Dialog Event or the low-level channel): its block still runs its
   /// length (formats/telltale/sound-runtime.md "Voice") [ORACLE2 ep202
@@ -289,7 +279,6 @@ final class EngineRules {
     dialogNodeItems: false,
     immediateStops: false,
     attachesInOwnScene: false,
-    keyCallbacksDieWithAgent: false,
     voicelessLinesSilent: false,
     nestedPlaysMasterCut: false,
     moverAdditiveMasks: false,
@@ -331,7 +320,6 @@ final class EngineRules {
     dialogNodeItems: true,
     immediateStops: true,
     attachesInOwnScene: true,
-    keyCallbacksDieWithAgent: true,
     voicelessLinesSilent: true,
     nestedPlaysMasterCut: true,
     moverAdditiveMasks: true,

@@ -32,7 +32,7 @@ const ruleCalls = {
   'sceneAgentPriorities': ['SceneSetAgentPriorities'],
   'aspectSetForces': ['RenderSetAspectRatio'],
   'preloadEndCallbacks': ['ScenePreload'],
-  'keyCallbacksDieWithAgent': ['PropertyAddKeyCallback'],
+  'PropertyAddKeyCallback': ['PropertyAddKeyCallback'],
   'walkSpeedWithoutSource': ['AgentGetForwardAnimVelocity'],
 };
 
