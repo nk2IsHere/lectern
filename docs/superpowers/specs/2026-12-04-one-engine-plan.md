@@ -1,0 +1,94 @@
+# One engine for both seasons: plan
+
+The design is in [the one engine design](2026-12-04-one-engine-design.md); its inventory gives each row's number
+(P, R, U, PL, X). Each step below fits one agent's brief and ends with its check. The steps of a letter run in order.
+Letter A changes no behaviour and no data; B changes S1's behaviour only where a census or the oracle proves it; C
+changes S1's data with its migrations; E closes the effort. The owner's answers to the design's open decisions come
+before B2 (decision 2) and E2 (decisions 1 and 3). The shader set's steps run beside these: C1 and C2 touch the
+texture readers and the slicer's S1 switches, not the materials, the programs or the pass sets.
+
+Every step that changes what S1 plays or draws ends with the D1 reference and the S1 dump routes' fingerprints
+against `main`, with an expected note for each fingerprint it means to move. One corpus run follows the last step.
+Size: S is one agent's brief, M two, L several.
+
+## A: the season in one place
+
+**A1. The season read once.** `sliceSeasonName(slice)` moves from the player's `season_store.dart` into `mcsm_paths`
+(the manifest's head, the same reading) and the cook's `_season` of `cook_command.dart` calls it (P16, PL1). The bare
+season tests of the player become fields: `GameSeason.menuTextScript` (`Menu.lua`, `MenuUtils.lua`) for
+`menu_service.dart` (PL2) and `GameSeason.sharedStore` for `season_store.dart` (PL3). Check: the analyzer; the tests
+of `mcsm_paths`, `mcsm_game` (`season_test.dart`) and the player's `season_store_test.dart`. No sim, look or data
+code changes and D1 and the fingerprints stay as they are by construction. Size: S.
+
+**A2. Rules in the right table.** `EngineRules.numbersAsVectors` replaces the Lua profile tests of
+`api/math.dart:22` and `:78` (R3); the callers of the joint mixers outside the engine's evaluation are listed, take
+the exact slerp and `exactJointSlerp` goes with the global's default (R6, its rule row); `GameProfile.episodeCount`
+for the setup's counts (PL4); the start kind of a scene slice comes from its catalog entry, not from
+`GameSeason.sliceSeedScript` (R9). Check: the unit tests of `mcsm_chore`, `mcsm_game` and the player; R6's callers
+listed in its commit message with whether each ran the axis-and-angle form; D1 and the S1 and S2 dump routes'
+fingerprints unchanged, or each moved one explained and proven by its exe. Size: S.
+
+## B: the rules proven or removed
+
+**B1. The census.** `packages/mcsm_game/tool/rule_census.dart` answers each census question of the design's rules
+table and each of R2's 19 names, per episode of both seasons: data features from the typed JSON records, Lua calls
+from the scripts' constants and call sites, dynamic cases from a counter at each rule's read site behind a session
+flag, over each S1 episode's dump route headless. Check: the tool's own tests on synthetic records; each feature
+found in S2's data where the rule's trace found it (the treasure room, Ep202 Ride C, Ep203's hallway); the result as
+a table in the design, with the first route moment for each reached case. Size: M.
+
+**B2. The rules no S1 data reaches.** Each rule whose census is none for every S1 episode becomes S2's one path: the
+field and the false branch go and the formats doc gets the census as the fact for S1 (owner decision 2). Check: the
+S1 dump routes' fingerprints and D1 unchanged; the S2 dump routes' fingerprints unchanged; the alloc lint's counts
+do not grow. Size: S.
+
+**B3. The oracle list, chores and walking.** For each reached rule of the chore engine and the walk (the ported and
+not-traced ones of `chore/` and `game/walk/`), one GameApp.exe question at the census's moment through the Wine
+oracle; for each answer a fact in `docs/formats/telltale/` and either the rule removed (the exes agree) or GameApp.exe's
+side tagged. Check: per rule the oracle's log beside the port's at that moment; the S1 dump routes' fingerprints,
+each moved one in the expected note with its oracle fact; the S1 episode check of each moved episode. Size: L.
+
+**B4. The oracle list, sound, text and dialogs.** As B3 for the bridge's rules, `textShrinksToFit` and
+`voicelessLinesSilent` and Minecraft2.exe's question of R4 (the rounding of a number written into an int key).
+Check: as B3, with the FMOD oracle where a rule decides a channel's start. Size: M.
+
+**B5. The bindings both exes have.** For each of R2's 19 names that S1's scripts call: GameApp.exe's function traced
+(the exe or the oracle) against Minecraft2.exe's; a name that behaves the same binds for both and loses its
+`tracedIn`; one that differs gets its S1 binding with its tag. Names S1's scripts do not call keep `tracedIn` with
+the census as the reason. Check: `unbound_census.dart` over the S1 dump routes before and after; the S1 fingerprints,
+each moved one in the expected note. Size: M.
+
+## C: S1's data in S2's form
+
+**C1. Texture descriptions in the KTX2.** A test reads every S1 texture of a game folder both ways (the `.json` and
+the KTX2's values) and finds them equal; `sliceTextureInfo` reads the KTX2 alone; `Assets.loadTextures` takes an S1
+texture with its PNG and its KTX2; the slicer writes no S1 `.json`. The registry gets the kind `rewrite` with its
+first rewriter, `dropTextureSidecars` (S1, `breaks: true`), its in-place run on a packed overlay through the cook's
+fold and its test against a fresh slice of the treehouse (P5, P6). Check: the equality test over the live folder,
+read only; D1 byte-identical; a headless route of Ep101 timed before and after; `mcsm game update` on copies of the
+treehouse, Ep101 and Ep101's female overlay, then `game check --files`. Size: M.
+
+**C2. S1's slice parity.** The `SliceSeason` switches `preloadPackages`, `preloadPackageRecords` and `overlays` go and
+the font pages and the particle maps' formats are written for both seasons (P10 to P13). First a scratch slice of
+each S1 episode into an agent's folder and its difference against the live episode, file by file; then the
+migration its result calls for: `refresh` with the parts `preload`, `overlays` and `fonts`, or one `remake` of S1's
+episodes with `--accept-changes` for the listed additions. S1's text draws read the page textures (the look's
+`Assets`). Check: the difference list in the design; `mcsm game check`; D1 (taken again only for an invisible
+rounding); the S1 dump routes; plan replays at the S1 corpus moments; the S1 episode check of each episode; the
+migration on copies first. Size: L.
+
+**C3. The voice lookup.** The flow host asks `SliceIndex.hasVoice` (P8). Check: the unit tests; the S1 and S2
+fingerprints unchanged. Size: S.
+
+## E: the end
+
+**E1. The season required.** Every reader of the season goes through `sliceSeasonName`; a manifest without a season
+is refused with its fix (R12); `defaultSeason` of `mcsm_paths` and `GameProfile` remain only for the tools' own
+defaults of an install. The snapshot layout (R11) goes into the next `gameSnapshotVersion` bump that another change
+needs, written into that change's brief. Check: the tests of the readers; `game check`; the corpus's chunk snapshots
+taken again with that bump. Size: S.
+
+**E2. The close.** The episode checks of both seasons, one corpus run for the whole effort with its expected note,
+`code_shape`'s season-name count lowered to what stays, runtime.md "Seasons" and pipeline.md "Season handling"
+rewritten to the result, goals.md's goal closed into decisions.md with the design's decisions. Check: the corpus
+gate; the docs' link check. Size: M.
