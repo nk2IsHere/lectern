@@ -27,6 +27,9 @@ class LibraryFile {
 
   bool has(String function) => functions.containsKey(function);
 
+  /// Whether the functions in [names] read the block.
+  bool reads(Set<String> names) => text(names).contains('Material_$hash.');
+
   /// The shared values and the functions in [names] of the file, in the
   /// file's order.
   String text(Set<String> names) => [
@@ -193,16 +196,11 @@ String libraryText(List<LibraryEntry> entries, {required bool pixel}) {
   }
   if (pixel) o.write(_pixelHead(entries));
   for (final f in files.values) {
-    o
-      ..write(f.loader())
-      ..write(
-        f.text(
-          pixel
-              ? {'values', 'surface', 'surfaceNormal'}
-              : {'uv', 'uv1', 'vertex'},
-        ),
-      );
+    final names = pixel ? libraryPixelNames : const {'uv', 'uv1', 'vertex'};
+    if (f.reads(names)) o.write(f.loader());
+    o.write(f.text(names));
   }
+
   void dispatch(
     String signature,
     String Function(int, LibraryEntry) call, {
@@ -226,7 +224,7 @@ String libraryText(List<LibraryEntry> entries, {required bool pixel}) {
       'void librarySurface(SurfaceIn s, inout SurfaceOut o)',
       (i, e) => switch (e.surface) {
         final f? =>
-          'load_${f.hash}(libraryBase); surface_${f.hash}(s, o); return;',
+          '${_load(f, libraryPixelNames)}surface_${f.hash}(s, o); return;',
         null => '',
       },
       fallback: 'return;',
@@ -235,7 +233,7 @@ String libraryText(List<LibraryEntry> entries, {required bool pixel}) {
       'vec3 librarySurfaceNormal(SurfaceIn s)',
       (i, e) => switch (e.surface) {
         final f? when f.has('surfaceNormal') =>
-          'load_${f.hash}(libraryBase); return surfaceNormal_${f.hash}(s);',
+          '${_load(f, libraryPixelNames)}return surfaceNormal_${f.hash}(s);',
         _ => '',
       },
       fallback: 'return vec3(0.0, 0.0, 1.0);',
@@ -249,7 +247,7 @@ String libraryText(List<LibraryEntry> entries, {required bool pixel}) {
       'vec2 inTexcoord1, vec2 inTexcoord2, vec4 inColor)',
       (i, e) => switch (e.surface) {
         final f? when f.has(name) =>
-          'load_${f.hash}(libraryBase); '
+          '${_load(f, const {'uv', 'uv1'})}'
               'return ${name}_${f.hash}(inTexcoord0, inTexcoord1, inTexcoord2, '
               'inColor);',
         _ => '',
@@ -262,7 +260,7 @@ String libraryText(List<LibraryEntry> entries, {required bool pixel}) {
     'vec3 world)',
     (i, e) => switch (e.vertex) {
       final f? =>
-        'load_${f.hash}(libraryBase + ${e.vertexRow}u); '
+        '${_load(f, const {'vertex'}, row: e.vertexRow)}'
             'return vertex_${f.hash}(inPosition, inNormal, inColor);',
       null => '',
     },
@@ -382,3 +380,13 @@ void surface(SurfaceIn s, inout SurfaceOut o) {
   librarySurface(s, o);
 }
 ''';
+
+/// The functions of a surface file that a pixel stage takes.
+const libraryPixelNames = {'values', 'surface', 'surfaceNormal'};
+
+/// The load of [f]'s block from row [row] of the entry's main rows where
+/// its functions in [names] read it. A stage that reads no block declares
+/// none.
+String _load(LibraryFile f, Set<String> names, {int row = 0}) => f.reads(names)
+    ? 'load_${f.hash}(libraryBase${row == 0 ? '' : ' + ${row}u'}); '
+    : '';

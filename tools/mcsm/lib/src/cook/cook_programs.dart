@@ -5,6 +5,7 @@ import 'package:prismarine_shaders/prismarine_shaders.dart';
 
 import '../slice/shader_bundle.dart';
 import 'cook_into.dart';
+import 'library_cook.dart';
 import 'merged_mesh.dart';
 import 'pulled_program.dart';
 
@@ -57,6 +58,12 @@ class CookedPrograms {
 /// bodies beside the Mesh bodies they include, and
 /// `<out>/shaders/merged.json`, which names each slice program's merged
 /// form. A Mesh program has no pulled form of its own.
+///
+/// The library forms of mesh_clustered for the materials with a custom
+/// surface or a vertex function (library_cook.dart) are
+/// `MeshLibrary/<name>.<stage>` and `MeshLibrary/<name>.pulled.<stage>`,
+/// their libraries and the effects' bodies under `MeshLibrary/bodies/`,
+/// and `<out>/shaders/library.json` holds their forms and entries.
 Future<CookedPrograms> cookPrograms(
   String slice,
   String out, {
@@ -111,6 +118,17 @@ Future<CookedPrograms> _cookPrograms(
   _pulledTree(tree, mergedEffect, dst, written, refused, merged: true);
   Directory(tree).deleteSync(recursive: true);
   index.writeAsStringSync(mergedIndex(m.programs));
+  final library = libraryPrograms(slice);
+  writeLibraryPrograms(
+    library.programs,
+    sceneEffectsDir(),
+    Directory('${dst.path}/$libraryEffect'),
+  );
+  File(
+    '$out/shaders/library.json',
+  ).writeAsStringSync(libraryIndex(library.programs));
+  written[libraryEffect] = library.programs.length * 2;
+  refused.addAll(library.refused);
   // Our own culling stage, generated from the row layouts.
   File('${dst.path}/PulledCull/cull.comp')
     ..createSync(recursive: true)
@@ -133,7 +151,12 @@ Future<CookedPrograms> _cookPrograms(
       : await buildEffectShaderBundle(
           out,
           impellerc: impellerc,
-          effects: {...pulledEffects, 'PulledCull', mergedEffect},
+          effects: {
+            ...pulledEffects,
+            'PulledCull',
+            mergedEffect,
+            libraryEffect,
+          },
           cacheDir: defaultShaderCache(),
         );
   return CookedPrograms(written, refused, report);

@@ -13,8 +13,9 @@
 // defines: LIBRARY_SURFACE for the coordinates of the entry's UV functions,
 // LIBRARY_DATA for its second UV function as TEXCOORD1, LIBRARY_ANIMATED
 // for the world position of its vertex function, LIBRARY_COLOR with
-// LIBRARY_COLOR_LOCATION and LIBRARY_COLOR_NAME for the vertex colour and
-// LIBRARY_ROWS for the rows of the entry's block.
+// LIBRARY_COLOR_LOCATION and LIBRARY_COLOR_NAME for the vertex colour,
+// LIBRARY_SCENE for the scene's block and LIBRARY_ROWS for the rows of the
+// entry's block.
 precision highp float;
 precision highp int;
 
@@ -152,7 +153,7 @@ vec2 inLightmapUv;
 #include "bodies/standard_block.glsl"
 
 #ifdef MESH_LIBRARY
-#if LIBRARY_ANIMATED
+#if LIBRARY_SCENE
 #include "bodies/buffer_scene.glsl"
 #endif
 #if LIBRARY_COLOR
