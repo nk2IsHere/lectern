@@ -103,7 +103,7 @@ bundle lost the old resolve (`$MCSM_DATA/evidence/shaders/c2/`). Not checked: Vu
 glow, depth of field, SMAA, resolve and copy effects, the compute kernels. Check per effect: the A/B sweep of every
 shipped key against its oracle program with no failure past the existing tolerance; mutations caught; plan replays
 within the D1 standard; the replay bench's GPU p50 within 0.1 ms.
-In part: the post chain, HBAO and the frame's small kernels draw the app's effects, the rest below. A play drew none of
+Done: the post chain, HBAO, particles and the frame's kernels draw the app's effects. A play drew none of
 FX_PostColor's, FX_NewDepthOfFieldPrepareAndMerge's and FX_SMAA_EdgeDetect's programs: our `Frame/` grading, depth of
 field prepare and SMAA edges stand for them, with the samplers of their records, and stay in `Frame/` for S1's step D1,
 as S1 draws them too. Folded and drawn from the app, each checked on every shipped program of its exe effect against
@@ -121,11 +121,41 @@ D1 is identical (`$MCSM_DATA/evidence/shaders/land/`). The replay bench at Ep201
 5.37 ms against `main`'s plans' 5.33 and 7.54 ms in the same player, the second of those a noisy run. Not checked:
 Vulkan and the weak inputs of the light clustering, depth parameters and cull kernels, which random buffers leave mostly
 unwritten.
-Left: the EVSM moment blurs (`CS_EnvLightMakeEVSM_Blur*`, 16 forms each), the Enlighten dusters, the skinning kernels
-(`CS_ApplySkinning` and the slice's `mcsm/skin_batch.comp`), Particle and ParticleForceLinearDepth. For step E1, the
-slice's programs that no draw takes any more: FX_PostColor, FX_NewDepthOfFieldPrepareAndMerge, FX_SMAA_EdgeDetect and
-every effect above, with FX_Copy, MakeMipLevel and FX_HBAO_Atlas (the occlusion draws straight into its atlas), and the
-slice's `mcsm/dof_*` and `mcsm/depth_reduce*` programs; mcsm_convert's bodies of these effects go with them.
+Particle is the effect `particle/particle`, drawn from the app: one program in place of the exe's 1,280 at quality 0
+(208 distinct vertex and 12 distinct pixel shaders), with ten features specialized, the four facing and rotation bits,
+smooth animation, soft depth, the strips' coordinate, vertex textures, lighting and alpha test. VAR_OUTPUT_DEPTH
+changes neither stage. Alpha test is specialized and not a flag: an alpha-tested bucket draws unblended and takes a
+pipeline of its own anyway. The builder's buckets take at most 160 combinations, with vertex textures always on. Where
+a key has both facing bits, 3D facing takes the place of facing, as the exe's programs and the slice's have it. The
+sweep (`$MCSM_DATA/evidence/shaders/particles/`: `sweep.log`, `native.log`, `mutations.log`) matches varyings and
+vertex inputs by semantic, checks a vertex stage that fails as one fold an output at a time and gives the camera block
+a 1280 x 720 viewport for the light grid's cells. All 1,280 pixel stages pass. In every vertex stage the position
+passes at 1e-6. 584 vertex stages exceed 1e-6 in another output: the fog of 504 stages by up to 2.5e-4, where exp2
+enlarges a rounding of the world position (most of them with 3D rotation, whose fog reads the world position itself
+and not the one recomputed from the view), and the lit colour, the next frame's cell and the soft depth by up to
+1.13e-6. These are the slice's own residuals: against the slice's programs all 2,560 stages pass. 27 of 27 mutations
+fail the sweep against the slice's programs. The plan replays at the five moments match the land tree's byte for byte
+in all 509 targets; only Ep201 at 381 s draws particles (six buckets: vertex textures with lighting or 3D facing). Not
+checked: Vulkan, D1, the replay bench, a frame with rotated, smooth, soft, strip, alpha-tested or 2D-facing particles,
+the fog's form for a height term under 1e-6, which random inputs do not reach, and a build with `constants: defines`,
+which fails on `particle/particle.vert` (look.md "Code"). Strips read a TEXCOORD1 that the fill does not write.
+ParticleForceLinearDepth is not folded: no draw of ours takes it (step A1 counted none and the builder does not pick
+it).
+The moment blurs are the kernels `compute/evsm_moments` (Blur0, with INPUT_2X and ARRAY), `evsm_rows` and
+`evsm_columns` (Blur1 to Blur4, with RADIUS, SDSM, INPUT_2X or ARRAY and RESOLUTION), 100 forms in place of the exe's
+160 programs. The exe's Blur0 reads the same textures with and without SDSM and its forms with both resolution bits
+are its LOW forms. All 160 shipped programs pass the sweep exactly and 10 of 10 mutations fail it
+(`$MCSM_DATA/evidence/shaders/c3r/`: `sweep-evsm.log`, `mutations-evsm.log`). Enlighten's dusters are
+`compute/dusters` with SPOT, Directional being Point's text; the three programs pass, with 256 groups and the spot's
+cone opened to every direction (`sweep-dusters.log`). 3 of 5 mutations fail it: the sweep's map has one mip, which
+leaves the mip level untested, and its random dusters never take the point light's second face. The batched skinning
+is the slice's `mcsm/skin_batch.comp` as `compute/skin_batch`, the same text, and the dispatch per mesh of
+CS_ApplySkinning leaves the builder.
+For step E1, the slice's programs that no draw takes any more: FX_PostColor, FX_NewDepthOfFieldPrepareAndMerge,
+FX_SMAA_EdgeDetect and every effect above, with Particle, ParticleForceLinearDepth, CS_EnvLightMakeEVSM_Blur*,
+CS_EnlightenMakeDusters_*, CS_ApplySkinning, FX_Copy, MakeMipLevel and FX_HBAO_Atlas (the occlusion draws straight into
+its atlas), and the slice's `mcsm/dof_*`, `mcsm/depth_reduce*` and `mcsm/skin_batch.comp` programs; mcsm_convert's
+bodies of these effects go with them, `effects/particle/` among them.
 
 **C4. The depth passes folded.** Pre-Z, G-buffer, shadow, linear depth, G-buffer lines and the toon outline with the
 standard alpha and the custom surfaces' alpha. Check: as C3, with the cascade and local shadows at Ep201 300 s.

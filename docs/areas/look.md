@@ -49,12 +49,19 @@ S2's look is in [s2](s2.md).
     static feature is a line `// static NAME`, a specialized one a constant
     `layout(constant_id = n) const float NAME = 0.0;` and a flag a line `// flag NAME` (prismarine's
     `docs/areas/shaders.md` "Program forms"). The entry's `constants: defines` compiles the specialized features as
-    defines for an engine before prismarine5. The effects so far are S2's post chain: `post/` (glow, Gaussian blur with
-    VERTICAL, motion and radial blur, the depth of field's half-size copy, reach map and blurs, SMAA's weights and final
-    pass, FinalResolve with EXTENDED_RANGE, the linear depth, the depth reduction's first steps and the shadow atlas's
-    mips) and `hbao/` (the split of depth and normals and the join with DEINTERLEAVE, the occlusion with QUALITY and
-    the blur with VERTICAL and WIDTH). `bodies/buffer_*.glsl` are the exe's blocks as the slice's `buffers.glsl` lays
-    them out, which a test keeps equal. `PostDraws.effect` draws an effect with the samplers of its exe effect's
+    defines for an engine before prismarine5. The effects so far are S2's post chain, particles and kernels: `post/`
+    (glow, Gaussian blur with VERTICAL, motion and radial blur, the depth of field's half-size copy, reach map and
+    blurs, SMAA's weights and final pass, FinalResolve with EXTENDED_RANGE, the linear depth, the depth reduction's
+    first steps and the shadow atlas's mips), `hbao/` (the split of depth and normals and the join with DEINTERLEAVE,
+    the occlusion with QUALITY and the blur with VERTICAL and WIDTH), `particle/` (Particle, one program for the exe's
+    1,280, with ten of its features specialized and VAR_OUTPUT_DEPTH, which changes neither stage, left out) and
+    `compute/` (the frame's kernels, the moment blurs, the dusters and the batched skinning, their features static). A
+    stage declares the inputs, blocks and textures of all its forms. A draw leaves out what its form does not read and
+    the runner binds zeros there, or for a vertex input the builder gives another stream. impellerc's reflection needs a
+    vertex stage's live inputs at consecutive locations. A build with `constants: defines` therefore fails on
+    `particle/particle.vert`, whose forms leave inputs between live ones unread. `bodies/buffer_*.glsl` are the exe's
+    blocks as the slice's `buffers.glsl` lays them out, which a test keeps equal. `PostDraws.effect` draws an effect
+    with the samplers of its exe effect's records and `particleDraws` the particle effect with the exe program's sampler
     records;
   - S1's programs as the cook compiles them: `shaders/tt_mesh/` (the mesh and outline programs in the material form
     of flutter_scene 0.24.3, whose engine GLSL is in `shaders/scene/`; the skinned stages over
