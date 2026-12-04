@@ -157,4 +157,58 @@ void main() {
     expect(f[12], 0.25);
     expect(f.buffer.asUint32List()[16] & StandardBits.alphaBase, 0);
   });
+
+  test("an agent's member takes the member's conversion", () {
+    final fn = ValuesProgram.parse(_values);
+    final m = _material({
+      'parameters': {
+        'alpha': 0.5,
+        'lightIntensity': 2.0,
+        'pa137b0c8': [0.1, 0.2, 0.3],
+        'alphaRef': 0.25,
+      },
+      'conversions': {'pa137b0c8': 'gamma', 'lightIntensity': 'power'},
+      'values': {
+        'function': 'surfaces/03e21d6cf1595f5b.glsl#values_03e21d6cf1595f5b',
+        'fields': ['baseColorFactor', 'opacity', 'alphaCutoff'],
+      },
+    });
+    List<double>? agent(String n) => switch (n) {
+      'pa137b0c8' => [0.5, 0.25, 1.0],
+      'lightIntensity' => [1.0],
+      _ => null,
+    };
+    final converted = [
+      ...convertedParameter('gamma', [0.5, 0.25, 1.0]),
+    ];
+    expect(converted[0], closeTo(0.2176, 1e-4));
+    expect(convertedParameter('power', [1.0])[0], closeTo(3.3219, 1e-4));
+    final values = standardValues(m, fn.run, agent: agent)!;
+    final plain = fn.run(
+      (n) => agent(n) == null
+          ? switch (m.parameters[n]) {
+              final num v => [v.toDouble()],
+              final List v => [for (final x in v) (x as num).toDouble()],
+              _ => null,
+            }
+          : convertedParameter(m.conversions[n], agent(n)!),
+      0,
+    );
+    expect(values['baseColorFactor'], plain['baseColorFactor']);
+    expect(
+      values['baseColorFactor'],
+      isNot(
+        fn.run(
+          (n) =>
+              agent(n) ??
+              switch (m.parameters[n]) {
+                final num v => [v.toDouble()],
+                final List v => [for (final x in v) (x as num).toDouble()],
+                _ => null,
+              },
+          0,
+        )['baseColorFactor'],
+      ),
+    );
+  });
 }

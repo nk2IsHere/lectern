@@ -13,6 +13,10 @@ final class LookMaterial {
           _num(own['alphaCutoff']) ??
           _num(m['alphaCutoff']),
       alphaFromBase = own['alphaFromBase'] != false,
+      alphaFromVertexColor = own['alphaFromVertexColor'] == true,
+      vertex = own['vertex'] as String?,
+      conversions = ((own['conversions'] as Map?) ?? const {})
+          .cast<String, String>(),
       doubleSided = m['doubleSided'] == true,
       visible = own['visible'] != false,
       castsShadow = own['shadowCast'] != false,
@@ -93,6 +97,18 @@ final class LookMaterial {
 
   /// True where the alpha takes the base texture's alpha.
   final bool alphaFromBase;
+
+  /// True where the depth passes' alpha test takes the vertex colour's
+  /// alpha.
+  final bool alphaFromVertexColor;
+
+  /// The vertex function of a material that moves its vertices, as
+  /// `<uri>#<function>`, or null.
+  final String? vertex;
+
+  /// The conversion of an agent's value for a member, `gamma` or `power`, by
+  /// member name.
+  final Map<String, String> conversions;
   final bool doubleSided, visible, castsShadow, rimLight;
   final bool untinted, normalized;
 

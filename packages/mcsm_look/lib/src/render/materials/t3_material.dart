@@ -552,6 +552,21 @@ Float32List _converted(int t, int n, List<double> v) {
   return f;
 }
 
+/// [v] as the buffers take a parameter's value of [conversion], an entry of
+/// `MCSM_material.conversions`: `power` scales it by log2 10, `gamma` raises
+/// its first three scalars to 2.2 and null leaves it.
+// alloc-cold: once per agent's value of a material's values made.
+Float32List convertedParameter(String? conversion, List<double> v) =>
+    _converted(
+      switch (conversion) {
+        'power' => 2,
+        'gamma' => -2,
+        _ => -1,
+      },
+      v.length,
+      v,
+    );
+
 final _log2of10 = ucrt.f32FromBits(0x40549a78);
 final _gamma = ucrt.f32FromBits(0x400ccccd);
 

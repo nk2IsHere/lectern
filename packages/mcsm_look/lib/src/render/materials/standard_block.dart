@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
 import 'look_material.dart';
+import 't3_material.dart';
 
 /// The rows of the standard block, the effects' `bodies/standard_block.glsl`,
 /// which a test keeps equal. They hold the base colour with the opacity, the specular
@@ -29,9 +30,10 @@ abstract final class StandardBits {
 
 /// The values of [m] that its values function computes, by field. The
 /// function [function] run over the block members, each the agent's value
-/// from [agent] (by member name, converted as the exe converts a
-/// parameter) or else the material's own from `parameters`, at material
-/// time [time]. Null for a material without a function.
+/// from [agent] by member name, converted by the member's entry of
+/// `conversions` as the exe converts a parameter, or else the material's
+/// own from `parameters`, at material time [time]. Null for a material
+/// without a function.
 // alloc-cold: once per material's values made.
 Map<String, Float32List>? standardValues(
   LookMaterial m,
@@ -41,7 +43,10 @@ Map<String, Float32List>? standardValues(
 }) {
   if (function == null) return null;
   return function(
-    (name) => agent?.call(name) ?? _floats(m.parameters[name]),
+    (name) => switch (agent?.call(name)) {
+      final v? => convertedParameter(m.conversions[name], v),
+      null => _floats(m.parameters[name]),
+    },
     time,
   );
 }
