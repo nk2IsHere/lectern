@@ -198,7 +198,7 @@ class MeshStreams {
           () {
             final m = key == 'POSITION'
                 ? RegExp(r'^(POSITION)()$').firstMatch(key)!
-                : RegExp(r'^_S2_([A-Z]+)_(\d+)$').firstMatch(key)!;
+                : RegExp(r'^_STORED_([A-Z]+)_(\d+)$').firstMatch(key)!;
             final a = accessors[value];
             return {
               'semantic': _semantics[m[1]]!,

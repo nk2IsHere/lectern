@@ -42,7 +42,7 @@ Uint8List glb({List<num>? box, int? flags}) {
         'name': 'a.d3dmesh streams',
         'primitives': [
           {
-            'attributes': {'POSITION': 0, '_S2_NORMAL_0': 1},
+            'attributes': {'POSITION': 0, '_STORED_NORMAL_0': 1},
             'indices': 3,
             'extras': {
               'batch': 1,
@@ -53,7 +53,7 @@ Uint8List glb({List<num>? box, int? flags}) {
             },
           },
           {
-            'attributes': {'POSITION': 0, '_S2_NORMAL_0': 1},
+            'attributes': {'POSITION': 0, '_STORED_NORMAL_0': 1},
             'indices': 2,
             'extras': {
               'batch': 0,

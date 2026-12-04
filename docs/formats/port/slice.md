@@ -225,7 +225,7 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 
 ## S2 meshes
 
-- A mesh's buffers as stored go in its glb's binary chunk, with accessors over them under a mesh no node uses, named `<mesh> streams`: a primitive per batch with its index range, the stored position as `POSITION` and the other attributes as `_S2_<SEMANTIC>_<set>`; batch and mesh values the renderer reads ride in `extras`.
+- A mesh's buffers as stored go in its glb's binary chunk, with accessors over them under a mesh no node uses, named `<mesh> streams`: a primitive per batch with its index range, the stored position as `POSITION` and the other attributes as `_STORED_<SEMANTIC>_<set>`; batch and mesh values the renderer reads ride in `extras`.
 
 - A mesh's vertex colour is data to S2's shaders (sway weights, a vertex alpha), so its glTF attribute is `_COLOR_<set>`, not `COLOR_n`, which a viewer would multiply into base colour.
 

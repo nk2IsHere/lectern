@@ -19,13 +19,14 @@ const _components = {
   T3VertexFormat.un8x4: (5121, true),
 };
 
-/// The glTF attribute an S2 stored attribute goes under: application-specific
-/// (leading underscore), since the values are as stored, not glTF's. The
-/// position is plain floats, and every primitive needs one, so it is glTF's.
+/// The glTF attribute of a stored attribute, `_STORED_<SEMANTIC>_<set>`. An
+/// application-specific name starts with an underscore, and these values are
+/// as stored, not glTF's. The position is plain floats and every primitive
+/// needs one, and it is glTF's `POSITION`.
 String meshStreamAttribute(String semantic, int set) =>
     semantic == 'position' && set == 0
     ? 'POSITION'
-    : '_S2_${semantic.toUpperCase()}_$set';
+    : '_STORED_${semantic.toUpperCase()}_$set';
 
 /// [glb] (a new file when null) with [mesh]'s vertex state as shipped, for S2's
 /// own shaders (formats/port/slice.md "S2 mesh streams"): Minecraft2.exe binds
