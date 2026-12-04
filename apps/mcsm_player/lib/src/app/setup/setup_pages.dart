@@ -367,7 +367,7 @@ List<UiSetting> conversionRows(SetupState s, SetupActions a) {
       ? c.episodes
       : [
           for (final season in s.chosen)
-            for (var n = 1; n <= (season == 1 ? 8 : 5); n++)
+            for (var n = 1; n <= episodeCountOf(season); n++)
               SetupEpisode('ep$season${n.toString().padLeft(2, '0')}'),
         ];
   for (final season in const [1, 2]) {

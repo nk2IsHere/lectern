@@ -19,7 +19,7 @@ import '../util/math3d.dart';
 Vec? luaToVec(LuaObjects o, Object? v) {
   final u = o.vectors.of(v);
   if (u != null) return Vec(u[0], u[1], u[2]);
-  if (v is double && o.vm.profile == LuaProfile.minecraft2) {
+  if (v is double && o.numbersAsVectors) {
     final n = f32(v);
     // alloc: the answer, as for a string or a table
     return Vec(n, n, n);
@@ -64,18 +64,21 @@ LuaTable quatTable(Quat q) => LuaTable()
 
 /// `Vector`, `Vector*`, `Quaternion`, `Quaternion*`, `MathRotateAroundAxis`.
 /// [bind] defaults to setting globals (an EngineApi passes its binder).
+/// [numbersAsVectors] is the exe's rule (`EngineRules.numbersAsVectors`).
 // alloc-setup: binds once; its closures are what the scripts call.
 void bindMathApi(
   LuaVm vm,
   LuaObjects o, {
   void Function(String name, LuaCFunction fn)? bind,
+  bool numbersAsVectors = false,
 }) {
   final b =
       bind ?? (String n, LuaCFunction f) => vm.globals.set(n, LuaNative(f, n));
   Vec vec(LuaThread L, int i) => luaToVec(o, L.arg(i)) ?? Vec.zero;
   // Minecraft2.exe's Vector3 `+` and `-` take a number, a string or a table
   // as LuaToVector3 reads it (formats/s2/bindings.md "Numbers as vectors").
-  if (vm.profile == LuaProfile.minecraft2) {
+  o.numbersAsVectors = numbersAsVectors;
+  if (numbersAsVectors) {
     // alloc: the binding, made once when the bindings are
     o.vectors.coerce = (v) {
       final x = luaToVec(o, v);

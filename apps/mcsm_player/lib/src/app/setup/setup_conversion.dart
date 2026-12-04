@@ -40,8 +40,8 @@ String gameFolderIn(String folder) {
 /// its staging and its share of the season's converted size.
 int episodeNeed(int season, {required bool female}) {
   final z = seasonSizes[season]!;
-  final episodes = season == 1 ? 8 : 5;
-  return z.staging + (z.male + (female ? z.female : 0)) ~/ episodes;
+  return z.staging +
+      (z.male + (female ? z.female : 0)) ~/ episodeCountOf(season);
 }
 
 /// One run of the tool. [onChange] is called after each line that changed

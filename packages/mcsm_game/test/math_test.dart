@@ -99,7 +99,7 @@ void main() {
     // take what LuaToVector3 reads [ORACLE2 boot vector_number(2).txt].
     test('on Minecraft2.exe a number stands for (n, n, n)', () {
       final s2 = Harness(profile: LuaProfile.minecraft2);
-      bindMathApi(s2.vm, LuaObjects(s2.vm));
+      bindMathApi(s2.vm, LuaObjects(s2.vm), numbersAsVectors: true);
       s2.run('''
         local function v(x) return x.x .. "," .. x.y .. "," .. x.z end
         local V = Vector(1, 2, 3)

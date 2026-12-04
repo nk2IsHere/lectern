@@ -23,6 +23,9 @@ final class SetupInstall {
   bool get usable => report?.usable ?? false;
 }
 
+/// The episodes of season [season] (1, 2).
+int episodeCountOf(int season) => GameProfile.bySeason('s$season').episodeCount;
+
 /// The seasons that the conversion makes.
 enum SetupSeasons {
   both('Both'),

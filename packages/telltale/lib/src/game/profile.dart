@@ -14,6 +14,7 @@ class GameProfile {
     required this.archivePrefix,
     required this.enlighten,
     required this.builds,
+    required this.episodeCount,
     required String keyHex,
   }) : _keyHex = keyHex;
 
@@ -30,6 +31,9 @@ class GameProfile {
 
   /// The builds of the exe that the slicer is traced on.
   final List<TracedBuild> builds;
+
+  /// The season's episodes [LOCAL].
+  final int episodeCount;
   final String _keyHex;
 
   static const s1 = GameProfile._(
@@ -47,6 +51,7 @@ class GameProfile {
         version: '2016.5.17.1283',
       ),
     ],
+    episodeCount: 8,
     keyHex:
         '8CD29B9987DE94A9E69DA5947FCEC1BCCC9C8EDDB1A6669FB28ADDBA9CDEC29AD376627FAECCA7D1D8E6D9D2AB63829F92CC9498D3E4A0',
   );
@@ -65,6 +70,7 @@ class GameProfile {
         version: '2017.6.29.321',
       ),
     ],
+    episodeCount: 5,
     keyHex:
         '8CD29B9987DE94A9E69EA5947FCEC1BCCC9C8EDDB1A7669FB28ADDBA9CDEC29AD377627FAECCA7D1D8E6D9D2AB64829F92CC9498D3E4A0',
   );

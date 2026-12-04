@@ -69,7 +69,12 @@ class LuaContext {
     bindResourceApi(this);
     bindMiscApi(this);
     bindBootApi(this);
-    bindMathApi(vm, objects, bind: api.bind);
+    bindMathApi(
+      vm,
+      objects,
+      bind: api.bind,
+      numbersAsVectors: session.season.engineRules.numbersAsVectors,
+    );
     bindTransformApi(this);
     bindLifecycleApi(this);
     bindRestApi(this);

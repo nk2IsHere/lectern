@@ -418,6 +418,10 @@ class LuaObjects {
       );
   }
 
+  /// A number read as a vector is (n, n, n) (`EngineRules.numbersAsVectors`),
+  /// set when the math bindings are made.
+  bool numbersAsVectors = false;
+
   final LuaVm vm;
   final String Function(int id) _langText;
   final cache = ObjectCache();

@@ -77,7 +77,8 @@ JointArena? jointArena;
 /// float32 w. [ORACLE2 ep201 Treasure Room Intro, the camera's drift: the
 /// nested drift chore's 0.1 weight scales its rotation, which the agent's
 /// mix then takes at weight 1; the axis-angle form put a 5-frame sawtooth of
-/// ±20% on the camera's drift] Set by [ChoreEngine] around its evaluation.
+/// ±20% on the camera's drift] Set by [ChoreEngine] around its evaluation,
+/// which runs every mix. Off, the axis-angle form, only in tests.
 bool jointSlerpExact = false;
 
 /// A value to write a result into: the arena's when one is active, else new.

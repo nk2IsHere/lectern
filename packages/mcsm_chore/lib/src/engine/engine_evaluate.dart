@@ -8,7 +8,7 @@ extension ChoreEngineEvaluate on ChoreEngine {
     final outerExact = jointSlerpExact;
     jointArena = _arena;
     jointMixPool = _mixPool;
-    jointSlerpExact = rules.exactJointSlerp;
+    jointSlerpExact = true;
     try {
       return f();
     } finally {

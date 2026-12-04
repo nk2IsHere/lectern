@@ -210,7 +210,9 @@ const fullCheckText =
     'Reads every file of the game folder and checks it. Takes about ten '
     'minutes.';
 
+const _numberWords = {5: 'five', 8: 'eight'};
+
 /// The panel's text of a season's size on the Ready tab.
 String seasonSizeText(int season, int bytes, {required bool female}) =>
-    'Its ${season == 1 ? 'eight' : 'five'} episodes'
+    'Its ${_numberWords[episodeCountOf(season)]} episodes'
     '${female ? ' for both Jesses' : ''} take ${gb(bytes)}.';

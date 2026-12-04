@@ -9,7 +9,6 @@ final class EngineRules {
     required this.controllerPassVisitsAdded,
     required this.linesEndWithChore,
     required this.mirroredAbsoluteMovers,
-    required this.exactJointSlerp,
     required this.soundFrame,
     required this.exactParameterSkip,
     required this.lineSoundsFollowBlock,
@@ -42,6 +41,7 @@ final class EngineRules {
     required this.cutsTakeOwnerRules,
     required this.skeletonsKeepMeshJoints,
     required this.camelAudioInterfaces,
+    required this.numbersAsVectors,
   });
 
   /// Controllers step their time in float (Controller.advance's
@@ -63,13 +63,6 @@ final class EngineRules {
   /// mover stays as the clip has it (formats/s2/chores.md "Mirrored
   /// movers").
   final bool mirroredAbsoluteMovers;
-
-  /// Additive rotations scale by their weight with the slerp's own formula,
-  /// skeleton joints and movers alike, in both exes (formats/s2/chores.md
-  /// "Additive weights"; formats/telltale/chore-values.md "Additive
-  /// weights"); off, by axis and angle, which loses the size of a tiny
-  /// rotation.
-  final bool exactJointSlerp;
 
   /// The sound frame: the modules' play lists, footsteps and Lua's plays go
   /// out at the next frame, an emitter's setup and play take their turn in
@@ -261,13 +254,17 @@ final class EngineRules {
   /// "Agents no scene has". GameApp.exe has only the snake-case prefixes.
   final bool camelAudioInterfaces;
 
+  /// LuaToVector3 reads a number n as the vector (n, n, n), and Vector3's `+`
+  /// and `-` take any operand it reads (formats/s2/bindings.md "Numbers as
+  /// vectors").
+  final bool numbersAsVectors;
+
   /// GameApp.exe's engine (S1).
   static const gameApp = EngineRules._(
     floatControllerClock: false,
     controllerPassVisitsAdded: false,
     linesEndWithChore: false,
     mirroredAbsoluteMovers: false,
-    exactJointSlerp: true,
     soundFrame: false,
     exactParameterSkip: false,
     lineSoundsFollowBlock: false,
@@ -300,6 +297,7 @@ final class EngineRules {
     cutsTakeOwnerRules: false,
     skeletonsKeepMeshJoints: false,
     camelAudioInterfaces: false,
+    numbersAsVectors: false,
   );
 
   /// Minecraft2.exe's engine (S2).
@@ -308,7 +306,6 @@ final class EngineRules {
     controllerPassVisitsAdded: true,
     linesEndWithChore: true,
     mirroredAbsoluteMovers: true,
-    exactJointSlerp: true,
     soundFrame: true,
     exactParameterSkip: true,
     lineSoundsFollowBlock: true,
@@ -342,5 +339,6 @@ final class EngineRules {
     cutsTakeOwnerRules: true,
     skeletonsKeepMeshJoints: true,
     camelAudioInterfaces: true,
+    numbersAsVectors: true,
   );
 }
