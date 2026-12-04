@@ -1,0 +1,30 @@
+// Minecraft2.exe's BufferLightEnv, as the slice's buffers.glsl lays it out.
+uniform BufferLightEnv {
+  vec3 sLightEnvKeyColor;
+  float sLightEnvKeyDiffuseIntensity;
+  vec2 sLightEnvKeyWrap;
+  float sLightEnvKeySpecularIntensity;
+  float sLightEnvKeyOpacity;
+  vec3 sLightEnvKeyDirection;
+  float sLightEnvKeyShadowModulatedIntensity;
+  vec3 sLightEnvKeyNPRBandThresholds;
+  float sLightEnvKeyNPRBanding;
+  float sLightEnvKeyShadowFadeScale;
+  float sLightEnvKeyShadowFadeBias;
+  float sLightEnvKeyShadowMaxDistance;
+  float sKeyLightHBAOParam;
+  vec3 sLightEnvFogColor;
+  float sLightEnvFogStartDistance;
+  float sLightEnvFogMinOpacity;
+  float sLightEnvFogHeightFalloff;
+  float sLightEnvFogDensity;
+  float sLightEnvEnlightenIntensity;
+  vec4 sLightGroupTileIndices;
+  vec4 sLightEnvKeyShadowMatrices[12];
+  vec4 sLightEnvKeyShadowViewports[4];
+  uvec4 sLightEnvValidLightMask;
+  uint sLightEnvCount;
+  uint sLightEnvKeyShadowArrayIndices;
+  uint sLightEnvGridDepthSliceCount;
+  uint sLightEnvGridLog2TileSize;
+} LightEnv;

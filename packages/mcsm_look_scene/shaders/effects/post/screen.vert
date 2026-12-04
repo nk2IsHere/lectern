@@ -7,7 +7,7 @@ layout(location = 0) in vec4 vsi0_POSITION0;
 layout(location = 1) in vec2 vsi1_TEXCOORD0;
 
 invariant gl_Position;
-layout(location = 1) out vec4 uv;
+layout(location = 0) out vec4 uv;
 
 void main() {
   gl_Position = vsi0_POSITION0;

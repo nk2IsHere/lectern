@@ -1,0 +1,30 @@
+// Minecraft2.exe's BufferCamera, as the slice's buffers.glsl lays it out.
+uniform BufferCamera {
+  mat4 sViewProjectionMatrix;
+  vec4 sTransposeViewZ;
+  float sTanCameraHFOV;
+  float sTanCameraVFOV;
+  float sCameraNear;
+  float sCameraFar;
+  float sExposure;
+  float sExposedColorToBuffer;
+  float sBufferToExposedColor;
+  float sCameraAspectRatio;
+  vec2 sUnprojectDepthParam;
+  vec2 sInvGameSize;
+  vec3 sCameraPosition;
+  float sSharpDetailFilter;
+  vec4 sViewport;
+  vec4 sBackbufferParams;
+  vec4 sHBAOBufferParams;
+  mat4 sProjectionMatrix;
+  mat4 sViewMatrix;
+  mat4 sInvViewMatrix;
+  mat4 sInvViewProjectionMatrix;
+  mat4 sPrevViewProjectionMatrix;
+  mat4 sViewToPrevViewMatrix;
+  vec2 sCameraFilterSize;
+  vec2 sRelativePresentationScale;
+  vec4 sCameraClipPlanes[4];
+  ivec4 sViewportInt;
+} Camera;

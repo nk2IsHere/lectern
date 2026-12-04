@@ -1,0 +1,31 @@
+// Minecraft2.exe's BufferHBAO, as the slice's buffers.glsl lays it out.
+uniform BufferHBAO {
+  vec4 sUVToView;
+  vec4 sBaseColor;
+  vec4 sTargetScale;
+  vec4 sFullRes_TexelSize;
+  vec4 sLayerRes_TexelSize;
+  vec4 sJitter;
+  vec4 sHBAOScreenParams;
+  vec4 sBlurScreenParams;
+  vec4 sProjectionParams;
+  vec2 sDeinterleaving_Offset00;
+  vec2 sDeinterleaving_Offset10;
+  vec2 sDeinterleaving_Offset01;
+  vec2 sDeinterleaving_Offset11;
+  vec2 sLayerOffset;
+  float sDistanceFalloff;
+  float sHBAODepthRange;
+  float sRadius;
+  float sMaxRadiusPixels;
+  float sNegInvRadius2;
+  float sAngleBias;
+  float sAOmultiplier;
+  float sIntensity;
+  float sNoiseTexSize;
+  float sBlurSharpness;
+  float sColorBleedSaturation;
+  float sAlbedoMultiplier;
+  float sLuminanceInfluence;
+  float sMaxDistance;
+} HBAO;

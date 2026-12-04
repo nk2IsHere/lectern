@@ -9,40 +9,13 @@ precision highp float;
 
 layout(constant_id = 0) const float EXTENDED_RANGE = 0.0;
 
-// Minecraft2.exe's BufferScene, of which the levels are read.
-uniform BufferScene {
-  vec4 sColorPlaneColor;
-  vec4 sFogColor;
-  vec3 sShadowColor;
-  float sBrushMipBias;
-  vec2 sFogParams;
-  float sShadowLightBleedReduction;
-  float sShadowCinLightBleedReduction;
-  vec2 sShadowMomentDepthBias;
-  vec2 sShadowCinMomentDepthBias;
-  vec4 sTetrahedralMatrices[12];
-  float sShadowAtlasResolution;
-  float sShadowAtlasInvResolution;
-  float pad0;
-  float pad1;
-  float sHDRRange;
-  float sGlobalLevelScalar;
-  float sGlobalLevelAdder;
-  float sGlobalLevelIntensity;
-  mat4 sLineSamplingOffsets;
-  float sNPRLineAlphaFalloff;
-  float sNPRLineAlphaBias;
-  float sNPRLineFalloff;
-  float sNPRLineBias;
-  float sMaterialSceneTime;
-}
-Scene;
+#include "bodies/buffer_scene.glsl"
 
 uniform texture2D source; // t0
 uniform sampler s0;
 #define source_S s0
 
-layout(location = 1) in vec4 uv;
+layout(location = 0) in vec4 uv;
 layout(location = 0) out vec4 frag_color;
 
 void main() {
