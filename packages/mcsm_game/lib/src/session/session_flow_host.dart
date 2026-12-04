@@ -5,7 +5,6 @@ import 'dart:typed_data';
 
 import 'package:mcsm_flow/mcsm_flow.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
-import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
@@ -114,8 +113,7 @@ class SessionFlowHost implements FlowHost {
             : node.lines?.lines ?? const <ExchangeLine>[]) {
       final line = slice.lineById(l.langId);
       final voice = line?.voice ?? '${l.langId}';
-      if (sliceGameFile(slice.root, 'audio/voice/$voice.mp3') != null ||
-          sliceGameFile(slice.root, 'audio/voice/$voice.ogg') != null) {
+      if (slice.hasVoice(voice)) {
         warn(
           'exchange ${node.id} builds a chore from line ${l.langId}, which '
           'has a recording (untraced: played empty)',
