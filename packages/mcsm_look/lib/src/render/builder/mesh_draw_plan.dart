@@ -123,7 +123,9 @@ DrawPlan? meshDrawPlan(
         // read none): the material's buffers changing leave it as it is
         // (perf: an animated beam's G-buffer draws were new each frame).
         materialByRole:
-            had.roles & (_materialBaseRole | _materialMainRole) != 0 ||
+            had.roles &
+                    (_materialBaseRole | _materialMainRole | _standardRole) !=
+                0 ||
             had.roles & _bindsMaterial == 0,
       ) &&
       (had.objectVersion < 0 || had.objectVersion == drawObjectVersion(f, d))) {
@@ -236,9 +238,23 @@ DrawPlan _newMeshDrawPlan(
   final effect = passEffect(passType)!;
   final glows = d.glows;
   final lightVariant = d.lightmap != null ? 1 : 2;
+  // A shadow map's or G-buffer draw takes the app's effect where it stands
+  // for the slice's program. A pulled pass draws the effect's pulled form.
+  final effectDraw = switch (passType) {
+    2 => shadowEffect(f.index, key, pass),
+    5 => _gBufferDraw(f, d, key, pass),
+    _ => null,
+  };
+  // The alpha form reads the standard block in place of the exe's.
+  final standard = effectDraw != null && effectDraw.baseInput >= 0;
   // The frame's own blocks the draw binds by role, as _Kept.again binds
-  // them again.
-  var roles = 0;
+  // them again. The alpha form's vertex stage always binds the standard
+  // block.
+  var roles = !standard
+      ? 0
+      : keep != null && d._agent.animatedMaterials.contains(d.material)
+      ? _standardRole
+      : _bindsMaterial;
   var objectVersion = -1;
   Uint8List? block(String name) =>
       blocks[name] ??
@@ -277,6 +293,10 @@ DrawPlan _newMeshDrawPlan(
             d.kindIndex,
             d.batch,
           ),
+        'BufferMaterialBase' when standard =>
+          roles & _standardRole != 0
+              ? _standardRoleOf(f, d)
+              : drawStandard(f, d),
         // A material whose values animate binds them by role, so its kept
         // draws stay kept while the blocks change.
         'BufferMaterialBase'
@@ -338,6 +358,11 @@ DrawPlan _newMeshDrawPlan(
   // of an empty material input.
   (TextureRef, SamplerState?)? available(String name) {
     if (textures[name] case final t?) return t;
+    // The alpha form's base texture is the material's input that the
+    // slice's program tests.
+    if (standard && name == 'Sampler_sMaterialInput0') {
+      return material[effectDraw.baseName!];
+    }
     if (material[name] case final t?) return t;
     if (name == 'Sampler_sLightMap0') {
       if (d.lightmapTexture case final lm?) return _file(f, lm, 1);
@@ -385,13 +410,6 @@ DrawPlan _newMeshDrawPlan(
     return r;
   }
 
-  // A shadow map's or G-buffer draw takes the app's effect where it stands
-  // for the slice's program. A pulled pass draws the effect's pulled form.
-  final effectDraw = switch (passType) {
-    2 => shadowEffect(f.index, key, pass),
-    5 => gBufferEffect(f.index, key, pass),
-    _ => null,
-  };
   // A skinned mesh draws from its CS_ApplySkinning output.
   var skinned = false;
   if (d.skinned && streams.isEmpty) {
@@ -438,9 +456,10 @@ DrawPlan _newMeshDrawPlan(
         viewport ??
         [0, 0, f.targetWidth.toDouble(), f.targetHeight.toDouble(), 0, 1],
     vertexResources: resources(vertex, effectDraw?.vertex),
-    pixelResources: pixel == null || effectDraw != null
+    pixelResources:
+        pixel == null || (effectDraw != null && effectDraw.pixelRecord == null)
         ? StageResources()
-        : resources(pixel),
+        : resources(pixel, effectDraw?.pixelRecord),
     stencilRef: stencilRef,
   );
   // A draw that warned is kept with its warnings, which each frame that

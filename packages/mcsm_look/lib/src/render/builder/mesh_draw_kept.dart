@@ -11,6 +11,9 @@ const _bindsMaterial = 128;
 /// A probe-lit agent's own BufferLightAmbient, by role.
 const _probeRole = 256;
 
+/// The standard block of an effect's draw ([drawStandard]), by role.
+const _standardRole = 512;
+
 /// The light blocks of group [group], variant [variant] by role
 /// (drawLightBlocks' blocks, named `<block> <group> <variant>`), for the
 /// kept draws.
@@ -490,6 +493,7 @@ final class _Kept {
     if (roles & _objectRole != 0) _objectRoleOf(f, d);
     if (roles & _materialBaseRole != 0) _materialRoleOf(f, d, main: false);
     if (roles & _materialMainRole != 0) _materialRoleOf(f, d, main: true);
+    if (roles & _standardRole != 0) _standardRoleOf(f, d);
     if (warnings.isNotEmpty) f.context.warnings.addAll(warnings);
     return plan;
   }

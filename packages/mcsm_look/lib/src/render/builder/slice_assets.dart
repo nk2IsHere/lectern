@@ -9,6 +9,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import '../constant_block.dart';
 import '../materials/look_material.dart';
 import '../materials/mesh_streams.dart';
+import '../materials/preshader.dart';
 import '../materials/slice_materials.dart';
 import '../materials/t3_material.dart';
 import '../texture_file.dart';
@@ -379,6 +380,21 @@ class SliceAssets {
       height: (j['height'] as int?) ?? 0,
     );
   });
+
+  /// The values function of a material's description, `values` as
+  /// `<uri>#<function>`, read from the slice once per file. Null for a slice
+  /// without the file.
+  // alloc-cold: once per file.
+  ValuesProgram? valuesProgram(String values) {
+    final file = values.split('#').first;
+    return _values.putIfAbsent(file, () {
+      final f = sliceGameFile(dir, file);
+      return f == null ? null : ValuesProgram.parse(f.readAsString());
+    });
+  }
+
+  // alloc: once per slice
+  final _values = <String, ValuesProgram?>{};
 
   /// Material [index] of [mesh] ([stem]): its compiled data, from the
   /// materials mirror by the mesh's material handle, and its property

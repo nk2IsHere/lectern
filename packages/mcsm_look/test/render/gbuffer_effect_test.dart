@@ -29,10 +29,23 @@ void main() {
         'layout(location = 0) in vec3 vsi0_TEXCOORD7;',
         'layout(location = 0) in vec4 vsi0_POSITION0;',
         'layout(location = 1) in vec3 vsi1_NORMAL0;',
-        // The alpha form's base coordinates, which the builder does not
-        // draw yet.
+        // The alpha form's base coordinates.
         'layout(location = 2) in vec2 vsi2_TEXCOORD0;',
       ],
     );
+  });
+
+  test("the alpha form's interface is its stages'", () {
+    final body = File(
+      '$effectsDir/bodies/standard_block.glsl',
+    ).readAsStringSync();
+    expect(
+      RegExp(r'uniform (\w+) \{').firstMatch(body)![1],
+      RegExp(r'uniform (\w+) \{').firstMatch(gBufferAlphaBlock)![1],
+    );
+    final fs = File('$effectsDir/depth/gbuffer.frag').readAsStringSync();
+    for (final line in gBufferAlphaPixelInterface.trim().split('\n')) {
+      expect(fs, contains(line));
+    }
   });
 }

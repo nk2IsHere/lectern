@@ -16,6 +16,7 @@ import '../lighting/light_env.dart';
 import '../materials/look_material.dart';
 import '../materials/mesh_streams.dart';
 import '../materials/program_choice.dart';
+import '../materials/standard_block.dart';
 import '../materials/t3_material.dart';
 import '../shader_index.dart';
 import 'agent_reads.dart';
@@ -38,6 +39,7 @@ part 'mesh_draw_lights.dart';
 part 'mesh_draw_plan.dart';
 part 'mesh_draw_rigs.dart';
 part 'mesh_draw_rows.dart';
+part 'mesh_draw_standard.dart';
 part 'mesh_draw_views.dart';
 
 /// The empty symbol, which names concatenate onto.

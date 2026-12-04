@@ -1,0 +1,80 @@
+part of 'mesh_draws.dart';
+
+/// The G-buffer draw of [d] by `depth/gbuffer` for the slice's program
+/// [key] with its pass [pass]: the plain form where the program reads no
+/// value of the material, the alpha form for a standard material whose
+/// base texture is the input that the program tests, else null for the
+/// slice's program.
+DepthEffect? _gBufferDraw(
+  BuildFrame f,
+  MeshDraw d,
+  ProgramKey key,
+  ProgramPass pass,
+) {
+  if (gBufferEffect(f.index, key, pass) case final e?) return e;
+  final look = d.look;
+  // A transform that an agent moves is not in the standard block.
+  if (look == null ||
+      !gBufferAlphaMaterial(look) ||
+      d.material.runtimeTransforms) {
+    return null;
+  }
+  final input = gBufferAlphaInput(f.index, key, pass);
+  if (input < 0) return null;
+  final file = drawMaterial(f, d).textures[input];
+  if (file == null || _stem(file) != look.base!.stem) return null;
+  return gBufferAlphaEffect(key, input);
+}
+
+/// The standard block of [d]'s material (standard_block.dart), kept with
+/// the agent's keys as its buffers are. Its values function runs over the
+/// agent's values of the members that have a runtime name and the
+/// material's own values of the others.
+Uint8List drawStandard(BuildFrame f, MeshDraw d) {
+  // The buffers first: a new material's reads start with them.
+  drawMaterial(f, d);
+  return d._agent.standards[d.material] ??= _newStandard(f, d._agent, d);
+}
+
+// alloc-cold: once per material's values made.
+Uint8List _newStandard(BuildFrame f, _AgentKeys k, MeshDraw d) {
+  final look = d.look!;
+  final reads = k.materialReads[d.material] ??= <String, Object?>{};
+  Object? read(String key) {
+    final v = k._read(key);
+    if (!reads.containsKey(key)) reads[key] = snapRead(v);
+    return v;
+  }
+
+  k._values++;
+  try {
+    final uri = look.values;
+    final fn = uri == null ? null : f.builder.assets.valuesProgram(uri);
+    if (fn == null) return standardBlock(look);
+    final values = standardValues(
+      look,
+      fn.run,
+      agent: (member) => switch (look.runtimeOf(member)) {
+        final rt? => keyFloats(read(rt), fn.members[member] ?? 4),
+        null => null,
+      },
+      time: keyFloat(read, 'Render Material Time', 0),
+    );
+    return standardBlock(look, values: values);
+  } finally {
+    k._values--;
+  }
+}
+
+/// [drawStandard] by role (`BufferMaterialStandard <agent> <material>`), for
+/// the kept draws of a material whose values animate.
+Uint8List _standardRoleOf(BuildFrame f, MeshDraw d) {
+  // alloc: a role once per material and agent
+  final role = (_standardRoles[d.material] ??= {})[d.agent.name] ??= FrameRole(
+    // alloc: the role's name once per material and agent
+    'BufferMaterialStandard ${d.agent.name} ${d.label}',
+  );
+  return f.context.role(role, drawStandard(f, d));
+}
+
+final _standardRoles = Expando<Map<String, FrameRole>>('standard roles');

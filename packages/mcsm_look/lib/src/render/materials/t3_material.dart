@@ -162,6 +162,18 @@ class T3Material {
   /// [ORACLE2 ep201 recap, the stars drawn One + One]
   final String? legacyBlend;
 
+  /// True where an agent's property overrides a key of a UV transform of
+  /// slot 0, which moves that transform at run time.
+  // alloc-cold: once per material.
+  late final bool runtimeTransforms = () {
+    for (final t in slots[0]?.transforms ?? const <MaterialTransform>[]) {
+      for (final s in _uvSuffixes) {
+        if (runtime.containsKey(symbolConcat(t.prefix, s))) return true;
+      }
+    }
+    return false;
+  }();
+
   /// A material from its record in a slice (materialRecord).
   static T3Material fromRecord(Map<String, Object?> r) => T3Material._(
     r['name'] as String,
