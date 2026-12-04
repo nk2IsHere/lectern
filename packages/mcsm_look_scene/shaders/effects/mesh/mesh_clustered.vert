@@ -143,13 +143,17 @@ vec2 inLightmapUv;
 
 invariant gl_Position;
 layout(location = 0) out vec4 uv; // TEXCOORD0
+#if LIGHTMAP || ENLIGHTEN
 layout(location = 1) out vec4 lightUv; // TEXCOORD2
+#endif
 layout(location = 2) out vec4 tangent; // TEXCOORD3
 layout(location = 3) out vec4 depth; // TEXCOORD4
 layout(location = 4) out vec4 normalOut; // TEXCOORD5
 layout(location = 5) out vec4 world; // TEXCOORD6
+#if ENLIGHTEN
 layout(location = 6) out vec4 ambientLight; // COLOR0
 layout(location = 7) out vec4 ambientSpecular; // COLOR1
+#endif
 #if PULLED
 // The rows of the standard block and of the layers, and the members of the
 // object that the pixel stage reads, which cannot read the rows.
@@ -277,10 +281,10 @@ void main() {
 #endif
 
   uv = vec4(slotUv(0u), slotUv(1u));
-  ambientLight = vec4(0.0);
-  ambientSpecular = vec4(0.0);
   vec2 lightmap = vec2(0.0), enlighten = vec2(0.0);
 #if ENLIGHTEN
+  ambientLight = vec4(0.0);
+  ambientSpecular = vec4(0.0);
   if (SHADING != 0.0) {
     vec3 toEye = normalize(Camera.sCameraPosition - w);
     ambientLight = vec4(ambient(normal), 0.0);
@@ -291,7 +295,9 @@ void main() {
 #if LIGHTMAP
   lightmap = inLightmapUv * Instance.sLightmapTransform.zw + Instance.sLightmapTransform.xy;
 #endif
+#if LIGHTMAP || ENLIGHTEN
   lightUv = vec4(lightmap, enlighten);
+#endif
 #if SKINNED && TANGENT
   tangent = inTangent;
 #elif TANGENT

@@ -111,13 +111,17 @@ uniform sampler s10;
 #endif
 
 layout(location = 0) in vec4 uv; // TEXCOORD0
+#if LIGHTMAP || ENLIGHTEN
 layout(location = 1) in vec4 lightUv; // TEXCOORD2
+#endif
 layout(location = 2) in vec4 tangentIn; // TEXCOORD3
 layout(location = 3) in vec4 depth; // TEXCOORD4
 layout(location = 4) in vec4 normalIn; // TEXCOORD5
 layout(location = 5) in vec4 world; // TEXCOORD6
+#if ENLIGHTEN
 layout(location = 6) in vec4 ambientLight; // COLOR0
 layout(location = 7) in vec4 ambientSpecular; // COLOR1
+#endif
 layout(location = 0) out vec4 o0;
 #if GLOW
 layout(location = 1) out vec4 o1;
@@ -128,7 +132,7 @@ layout(location = 1) out vec4 o1;
 
 void main() {
 #if PULLED
-  loadStandard(pulledMaterial.x);
+  loadStandardValues(pulledMaterial.x);
   Object.sObjectDiffuseColor = pulledObjectColour.xyz;
   Object.sObjectAlpha = pulledObjectColour.w;
   Object.sObjectReflectionColor = pulledObjectReflection.xyz;

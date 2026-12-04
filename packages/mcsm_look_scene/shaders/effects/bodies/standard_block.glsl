@@ -28,6 +28,16 @@ void loadStandard(uint row) {
     Standard.transforms[i] = uintBitsToFloat(pulledMaterials.data[row + 5u + i]);
   }
 }
+
+// The values and bits of the material row [row], without the transforms,
+// which a pixel stage does not read.
+void loadStandardValues(uint row) {
+  Standard.baseColor = uintBitsToFloat(pulledMaterials.data[row]);
+  Standard.specular = uintBitsToFloat(pulledMaterials.data[row + 1u]);
+  Standard.emissive = uintBitsToFloat(pulledMaterials.data[row + 2u]);
+  Standard.scalars = uintBitsToFloat(pulledMaterials.data[row + 3u]);
+  Standard.bits = pulledMaterials.data[row + 4u];
+}
 #else
 uniform BufferMaterialBase {
   vec4 baseColor;

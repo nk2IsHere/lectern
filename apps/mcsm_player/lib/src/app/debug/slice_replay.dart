@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:mcsm_look/mcsm_look.dart';
@@ -39,6 +41,10 @@ Future<void> runPlanReplay(
     runner.pulled = s1 ? ttPulledFrom(cooked) : pulledFrom(cooked);
   }
   ProgramLog.shared?.watch(runner);
+  // MCSM_REPLAY_PARTS=<pass>,…: the GPU time of the parts of the frame that
+  // start at those passes, logged for the last frame.
+  final parts = Platform.environment['MCSM_REPLAY_PARTS'];
+  if (parts != null) runner.timedParts = parts.split(',');
   try {
     return await replayPlan(
       dir,
@@ -49,5 +55,12 @@ Future<void> runPlanReplay(
     );
   } finally {
     ProgramLog.shared?.write();
+    if (parts != null) {
+      final ms = [
+        for (var i = 0; i <= runner.timedParts.length; i++)
+          runner.lastPartGpuMs[i].toStringAsFixed(3),
+      ];
+      log('plan replay: GPU ms of the parts before $parts and from each: $ms');
+    }
   }
 }
