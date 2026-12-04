@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:mcsm_math/ucrt.dart' as ucrt;
 
+part 'values_function.dart';
+
 /// One pre-shader of a material's compiled data (T3MaterialPreShader): the
 /// value type of its result, its flags (bit 1 picks the parameter buffer),
 /// where its byte code starts and the scalar its result is written to.

@@ -8,7 +8,11 @@ final class LookMaterial {
       lightModel = lightingModelIndex(own['lightingModel'] as String),
       shading = own['shading'] as String?,
       blendMode = _blendMode(own['blend'] as String?, m['alphaMode']),
-      alphaCutoff = _exact(own, 'alphaCutoff') ?? _num(m['alphaCutoff']),
+      alphaCutoff =
+          _exact(own, 'alphaCutoff') ??
+          _num(own['alphaCutoff']) ??
+          _num(m['alphaCutoff']),
+      alphaFromBase = own['alphaFromBase'] != false,
       doubleSided = m['doubleSided'] == true,
       visible = own['visible'] != false,
       castsShadow = own['shadowCast'] != false,
@@ -82,7 +86,13 @@ final class LookMaterial {
   /// The exe's blend mode, 0 opaque to 14 (formats/telltale/visual/
   /// materials.md "Blend states").
   final int blendMode;
+
+  /// The alpha test's cutoff: glTF's for a mask, our extension's for a
+  /// blended material that tests its alpha too.
   final double? alphaCutoff;
+
+  /// Whether the alpha takes the base texture's alpha.
+  final bool alphaFromBase;
   final bool doubleSided, visible, castsShadow, rimLight;
   final bool untinted, normalized;
 
