@@ -366,7 +366,9 @@ season's install of the same places without the options and without the checks.
 - `mcsm game build` makes the seasons from the male slices alone and the making of a female overlay does not balance
   its season. `mcsm game balance` counts the female overlays among the season's episodes like any other: with S1's
   eight in a copy of the live folder, a dry run moves 1,043 units to the season (1.05 GB of the episodes' copies fewer,
-  0.06 GB more), against 310 units (0.50 GB fewer) without them.
+  0.06 GB more), against 310 units (0.50 GB fewer) without them. An archive that the balance writes again goes to
+  `<zip>.pack` first, and every entry is read back, a copied one against its old archive, before it replaces the
+  season's or the episode's archive.
 - A mod may be outside the game folder: a file `<name>.yml` in the game folder points to its folder (`path:`, relative
   to the repository of the running code or absolute; `enabled: false` turns it off there; a missing folder adds
   nothing). The repository's mods are in `mods/` and hold only our own files. `mcsm game mods [--check]` writes their
