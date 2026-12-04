@@ -233,6 +233,15 @@ upgrade needs the patches applied again and a rebuild; patch author lines are ne
 - Vulkan's 8-bit colour render targets are mutable-format (for sRGB views); whether that costs a driver its compression
   (the UHD 620's) is not measured.
 - For the next engine batch:
+  - prismarine's patch `0040-gpu-unused-uniform-blocks.patch` (branch `vkdepth`, not built yet): impellerc marks a
+    uniform block that a stage declares and does not read as `mcsm_unused`, Flutter GPU leaves it out of the
+    pipeline's descriptor layout and binds it as a no-op, and a Vulkan draw that gives fewer dynamic offsets than its
+    pipeline's uniform buffers is skipped with a log line. Without it such a block took a dynamic uniform buffer at
+    binding 0 that no draw bound, and the set was bound without its offset
+    (`VUID-vkCmdBindDescriptorSets-dynamicOffsetCount-00359`). NVIDIA's driver 610 on the RTX 4060 Ti segfaulted there
+    in every S2 plan replay and in Ep201's play from its first scene, at the depth reduction's second step; Metal and
+    the slices' programs had no such block. gpu_smoke's `release_prismarine7.dart` checks it: on prismarine6 its last
+    check ends the run on the RTX. The effects avoid such blocks until then ([look](look.md) "Code").
   - Impeller's Vulkan device enables `VK_KHR_shader_float_controls` when it has it (two lines in `capabilities_vk`: an
     optional device extension). A module that declares `SPV_KHR_float_controls` needs it enabled on a Vulkan 1.1
     context; tried on the tablet, it changes nothing there.

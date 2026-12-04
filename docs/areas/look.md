@@ -59,8 +59,11 @@ S2's look is in [s2](s2.md).
     the shadows' moment blurs `evsm_moments`, `evsm_rows` and `evsm_columns` with RADIUS, SDSM, INPUT_2X, ARRAY and
     RESOLUTION, which `EvsmKernels` gives by form, Enlighten's dusters with SPOT and the batched skinning, their
     features static). A
-    stage declares the inputs, blocks and textures of all its forms. A draw leaves out what its form does not read and
-    the runner binds zeros there, or for a vertex input the builder gives another stream. impellerc's reflection needs a
+    stage declares the inputs and textures of all its forms. A draw leaves out what its form does not read and the
+    runner binds zeros there, or for a vertex input the builder gives another stream. A uniform block is declared only
+    in the forms that read it. On Vulkan a block that a form declares and does not read takes a dynamic uniform buffer
+    of the pipeline's layout. The draw binds no buffer there and NVIDIA's driver 610 crashed in
+    `vkCmdBindDescriptorSets` (`post/depth_reduce` with NEXT, [engine](engine.md) "Open items"). impellerc's reflection needs a
     vertex stage's live inputs at consecutive locations. A build with `constants: defines` therefore fails on
     `particle/particle.vert`, whose forms leave inputs between live ones unread. `bodies/buffer_*.glsl` are the exe's
     blocks as the slice's `buffers.glsl` lays them out, which a test keeps equal. `PostDraws.effect` draws an effect
