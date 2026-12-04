@@ -203,6 +203,24 @@ void main() {
     },
   );
 
+  // GameApp.exe's answers at the treehouse [ORACLE ep101 adv_forestTreehouse]
+  // (the one engine design, R2).
+  test('GameApp.exe answers the names it shares with Minecraft2.exe', () {
+    s.initEngine();
+    s.runMain('''
+      rec(FileExists("project.prop"), FileExists("none.scene"), FileExists("C:/x.txt"))
+      rec(FileGetExtension("a.b.lua"), FileGetExtension("noext"), GameMode(1, "x"))
+      rec(IsUserSignedIn(), NetworkAPICloudCheckLocalSize("x"), #ResourceSetGetAll("x"))
+      rec(AgentIsAncestor(nil, nil), SceneGetAgentSceneProps("a.scene", "Nope"))
+    ''');
+    expect(out.skip(2), [
+      'true false false',
+      'lua  1 x',
+      'true 0 0',
+      'nil nil',
+    ]);
+  });
+
   test('the PC retail platform answers', () {
     s.initEngine();
     s.runMain('''

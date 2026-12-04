@@ -29,8 +29,9 @@ void bindPlatformApi(LuaContext ctx) {
     return 0;
   });
 
-  // GameMode returns its arguments unchanged.
-  b('GameMode', (L) => L.getTop());
+  // GameMode returns its arguments unchanged, in both exes
+  // [ORACLE ep101 adv_forestTreehouse].
+  ctx.api.bind('GameMode', (L) => L.getTop());
 
   // Social.lua's boot hands the Facebook app id and permissions over; the
   // exe keeps each string in its Facebook object for a login the port

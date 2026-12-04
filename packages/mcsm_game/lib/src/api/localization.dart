@@ -229,8 +229,9 @@ void bindLocalizationApi(LuaContext ctx) {
     return 1;
   });
 
-  // The text after the name's last dot, "" without one.
-  b('FileGetExtension', (L) {
+  // The text after the name's last dot, "" without one, in both exes
+  // [ORACLE ep101 adv_forestTreehouse].
+  ctx.api.bind('FileGetExtension', (L) {
     final name = L.toStr(1) ?? '';
     L.setTop(0);
     final dot = name.lastIndexOf('.');
@@ -238,8 +239,9 @@ void bindLocalizationApi(LuaContext ctx) {
     return 1;
   });
   // The bytes the cloud store keeps for a location, 0 without its manager;
-  // the port keeps none.
-  b('NetworkAPICloudCheckLocalSize', (L) {
+  // the port keeps none. GameApp.exe answers 0 too
+  // [ORACLE ep101 adv_forestTreehouse].
+  ctx.api.bind('NetworkAPICloudCheckLocalSize', (L) {
     L.setTop(0);
     L.push(0.0);
     return 1;

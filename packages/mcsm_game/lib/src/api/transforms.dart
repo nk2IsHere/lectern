@@ -492,8 +492,9 @@ void bindTransformApi(LuaContext ctx) {
   // AgentIsAncestor(agent, ancestor): whether the second is a parent, or a
   // parent's parent and so on, of the first; nil without both
   // (formats/s2/bindings.md,
-  // "Past CaveWonders"). The end of the episode's cover flow asks it.
-  mc2('AgentIsAncestor', (L) {
+  // "Past CaveWonders"). The end of the episode's cover flow asks it, in
+  // both exes [ORACLE ep101 adv_forestTreehouse].
+  ctx.api.bind('AgentIsAncestor', (L) {
     final a = ctx.toAgent(L.arg(1));
     final up = ctx.toAgent(L.arg(2));
     L.setTop(0);

@@ -252,7 +252,8 @@ void bindSceneApi(LuaContext ctx) {
   // AgentGetSceneProperties has them for a live agent; the scene is a
   // resource handle, so a scene that is not open answers from its file
   // (Game_AddScene asks before adding one) [ORACLE2 ep201 new game].
-  mc2('SceneGetAgentSceneProps', (L) {
+  // GameApp.exe answers the same [ORACLE ep101 adv_forestTreehouse].
+  ctx.api.bind('SceneGetAgentSceneProps', (L) {
     final a1 = L.arg(1);
     final sc = ctx.toScene(a1);
     final v = L.arg(2);

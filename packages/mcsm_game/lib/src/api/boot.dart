@@ -47,14 +47,14 @@ void bindBootApi(LuaContext ctx) {
     'IsToolBuildRaw',
     'InputSupportsTouch',
     'InputHasTouch',
-    'FileExists',
   ]) {
     constant(n, false);
   }
   constant('PlatformIsUserSignedIn', true);
-  // Offline, Minecraft2.exe answers true, as PlatformIsUserSignedIn (see
-  // formats/telltale/engine-api/frame.md, "PC retail answers") [ORACLE2 boot menu].
-  b('IsUserSignedIn', tracedIn: GameExe.minecraft2, (L) {
+  // Offline, both exes answer true, as PlatformIsUserSignedIn (see
+  // formats/telltale/engine-api/frame.md, "PC retail answers") [ORACLE2 boot
+  // menu] [ORACLE ep101 adv_forestTreehouse].
+  b('IsUserSignedIn', (L) {
     L.setTop(0);
     L.push(true);
     return 1;
@@ -290,8 +290,9 @@ void bindBootApi(LuaContext ctx) {
   });
 
   // Traced in Minecraft2.exe only (formats/s2/bindings.md "The boot"): the
-  // quality queries, resource-set reconfiguration and listing; on another exe
-  // the names keep their stubs.
+  // quality queries and the resource-set reconfiguration; on another exe the
+  // names keep their stubs. The resource checks and the set listing below
+  // bind for both exes.
   final mc2 = ctx.api.tracedIn(GameExe.minecraft2);
   // The adapter's quality tier (2, 3 or 4 by a GPU score) and its memory
   // tier: the oracle's card answers 4 and 4, which every player gets (a
@@ -326,8 +327,8 @@ void bindBootApi(LuaContext ctx) {
   // slice (the episode select picks each episode's pictures for the
   // player's Jesse by it). A path (the home directory's files) answers
   // false, as the store keeps none of them (formats/s2/bindings.md "The
-  // boot").
-  mc2('FileExists', (L) {
+  // boot"). GameApp.exe answers the same [ORACLE ep101 adv_forestTreehouse].
+  b('FileExists', (L) {
     final n = L.toStr(1);
     L.setTop(0);
     L.push(
@@ -375,8 +376,9 @@ void bindBootApi(LuaContext ctx) {
   });
 
   // ResourceSetGetAll(name, dynamic, bootable, sticky): every set with the
-  // asked flags, in Symbol order; with a name, none.
-  mc2('ResourceSetGetAll', (L) {
+  // asked flags, in Symbol order; with a name, none. GameApp.exe answers
+  // the same [ORACLE ep101 adv_forestTreehouse].
+  b('ResourceSetGetAll', (L) {
     final n = L.getTop();
     final name = n >= 1 ? L.toStr(1) ?? '' : '';
     bool flag(int i) => n >= i && L.arg(i) != null && L.arg(i) != false;
