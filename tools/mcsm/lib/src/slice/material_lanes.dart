@@ -244,10 +244,10 @@ Map<String, Object?>? textureTransform(List<double> a) {
 
 /// Tests that the coordinates [uv], the affine map [a], read the six scalars
 /// of a UV transform as the exe writes them, at the scalar offsets [rows] of
-/// the material buffer [leaf] (`B` or `M`) whose values [buffer] holds:
-/// `u' = m00 u + m10 v + m30` and `v' = m01 u + m11 v + m31` with
-/// `m00, m01, m10, m11` from the first offset and `m30, m31` from the second
-/// (formats/s2/materials.md "UV transforms").
+/// the material buffer [leaf] (`B` or `M`) whose values [buffer] holds. The
+/// map is `u' = m00 u + m10 v + m30` and `v' = m01 u + m11 v + m31` with
+/// `m00, m01, m10, m11` from the first offset and `m30, m31` from the second.
+/// [formats/s2/materials.md "UV transforms"]
 bool readsTransformRows(
   List<Lane> uv,
   UvAffine a,
