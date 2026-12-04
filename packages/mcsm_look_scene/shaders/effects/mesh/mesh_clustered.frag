@@ -5,15 +5,12 @@
 // standard surface draws, S2's main pass: the clustered local lights, the
 // key light's cascades, the cinematic rig, Enlighten, the lightmap and the
 // ambient light, then fog, the scene's desaturation and the exposure. The
-// light model is the draw's, specialized: LGT_TEXTURE, ENV_LIGHTING,
-// CIN_LIGHTING, ENV_KEY_LIGHT and ENL_TEXTURE as the program's key has them,
-// LINE_DEPTH for VAR_LINE_DEPTH_ALPHA_TEST. SHADING is the lighting model,
-// 0 unlit, 1 diffuse, 2 specular lobes, 3 cloth, 4 water. The standard
-// surface reads its fields from the standard block and its textures by
-// role, Sampler_sMaterialInput0 to 4 for the base, the normal map, the
-// specular map, the emissive map and the sphere map. GLOW writes the glow
-// target. PULLED reads the block and the layers of the texture arrays from
-// the material table.
+// light model's constants follow the program's key, LINE_DEPTH its
+// VAR_LINE_DEPTH_ALPHA_TEST. SHADING is the lighting model, 0 unlit, 1
+// diffuse, 2 specular lobes, 3 cloth, 4 water. The surface reads the
+// standard block and its textures by role (bodies/standard_surface.glsl).
+// GLOW writes the glow target. PULLED reads the block and the layers of the
+// texture arrays from the material table.
 precision highp float;
 precision highp int;
 

@@ -334,6 +334,9 @@ DrawPlan _newMeshDrawPlan(
           return _cinRoleOf(f, d);
         }(),
         'BufferLightCin' when d.cinRig != null => _cinBlock(f, d),
+        // mesh_clustered declares the rig's block in every form and reads it
+        // with CIN_LIGHTING alone.
+        'BufferLightCin' when roleInputs != null => _unbound,
         // A probe-lit agent's own ambient (mesh_draw_enlighten.dart).
         // alloc: as the other roles' cases, on a draw's making
         'BufferLightAmbient' when keep != null && _probeSH(f, d) != null => () {
