@@ -8,6 +8,15 @@ shaders:
     programs: shaders/frame
     out: shaders_generated
     impellerc-args: [--metal-version=2.3]
+  # The effects of both seasons with their features in three tiers
+  # (docs/areas/look.md), cooked by the build hook and shipped in the app.
+  # `constants: defines` compiles the specialized features as defines, for
+  # an engine before prismarine5.
+  effects:
+    package: mcsm_look_scene
+    programs: shaders/effects
+    out: effects_generated
+    impellerc-args: [--metal-version=2.3]
 assets:
   # The snapshot shadow, a separate program that writes the snapshots of a run,
   # built again when its inputs change (an `exists:` list would keep any old

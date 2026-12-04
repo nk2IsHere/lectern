@@ -1,2 +1,3 @@
 # The shader bundles that the cook of prismarine.yaml writes.
 /shaders_generated/
+/effects_generated/

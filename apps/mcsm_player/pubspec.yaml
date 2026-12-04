@@ -160,6 +160,14 @@ flutter:
       platforms:
         - linux
         - windows
+    - effects_generated/records.json
+    - path: effects_generated/bundle/metal/
+      platforms:
+        - macos
+    - path: effects_generated/bundle/vulkan/
+      platforms:
+        - linux
+        - windows
 dependency_overrides:
   # Flutter GPU's Dart side with the patched engine's calls, from prismarine
   # (third_party/flutter_gpu/PATCHES.md there); falls back to the stock calls

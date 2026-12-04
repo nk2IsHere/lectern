@@ -5,11 +5,11 @@ import 'dart:typed_data';
 import 'package:flutter_gpu/gpu.dart' as gpu;
 import 'package:prismarine_frame/prismarine_frame.dart';
 
-/// Our own programs of the parts both seasons draw one way (the one-builder
-/// plan, step P): the player's shader entry `frame` in its prismarine.yaml,
-/// cooked by its build hook into `shaders_generated/` and shipped among the
-/// app's assets. A slice's [RenderAssets] finds them beside its own by
-/// their ids (`Frame/<file>`).
+/// Our own programs, which the app ships. They are the player's shader
+/// entries `frame` and `effects` in its prismarine.yaml, cooked by its build
+/// hook into `shaders_generated/` and `effects_generated/` among the app's
+/// assets. A slice's [RenderAssets] finds them beside its own by their ids,
+/// such as `Frame/quad.vert` and `post/final_resolve.frag`.
 class FramePrograms {
   FramePrograms(this._libraries, this.records);
 
@@ -24,38 +24,50 @@ class FramePrograms {
   /// tool without the app's assets.
   static FramePrograms? loaded;
 
+  /// The asset folders of the cooked entries.
+  static const outputs = ['shaders_generated', 'effects_generated'];
+
   /// Loads the set through [asset] and [text] (the app's asset bundle:
-  /// `rootBundle.load`, `rootBundle.loadString`), every shard of the
-  /// effect `Frame` for this computer's backend, into [loaded].
+  /// `rootBundle.load`, `rootBundle.loadString`), every shard of each group
+  /// of programs of [outputs] for this computer's backend, into [loaded].
   static Future<FramePrograms> load(
     Future<ByteData> Function(String key) asset,
     Future<String> Function(String key) text,
   ) async {
     final backend = Platform.isMacOS || Platform.isIOS ? 'metal' : 'vulkan';
-    final json =
-        (jsonDecode(await text('shaders_generated/records.json')) as Map)
-            .cast<String, Object?>();
     final libraries = <gpu.ShaderLibrary>[];
-    for (var k = 0; ; k++) {
-      final ByteData gz;
-      try {
-        gz = await asset(
-          'shaders_generated/bundle/$backend/Frame.$k.shaderbundle.gz',
-        );
-      } on Object {
-        break;
+    final records = <String, ShaderRecord>{};
+    for (final out in outputs) {
+      final json = (jsonDecode(await text('$out/records.json')) as Map)
+          .cast<String, Object?>();
+      for (final group in {for (final id in json.keys) id.split('/').first}) {
+        for (var k = 0; ; k++) {
+          final ByteData gz;
+          try {
+            gz = await asset('$out/bundle/$backend/$group.$k.shaderbundle.gz');
+          } on Object {
+            break;
+          }
+          final bytes = Uint8List.fromList(
+            gzip.decode(Uint8List.sublistView(gz)),
+          );
+          final lib = await gpu.ShaderLibrary.fromBytes(
+            ByteData.sublistView(bytes),
+          );
+          if (lib == null) {
+            throw StateError('our program shard $out $group.$k did not load');
+          }
+          libraries.add(lib);
+        }
       }
-      final bytes = Uint8List.fromList(gzip.decode(Uint8List.sublistView(gz)));
-      final lib = await gpu.ShaderLibrary.fromBytes(
-        ByteData.sublistView(bytes),
-      );
-      if (lib == null) throw StateError('our program shard $k did not load');
-      libraries.add(lib);
+      for (final MapEntry(:key, :value) in json.entries) {
+        records[key] = ShaderRecord(
+          (value as Map).cast<String, Object?>(),
+          null,
+        );
+      }
     }
-    return loaded = FramePrograms(libraries, {
-      for (final MapEntry(:key, :value) in json.entries)
-        key: ShaderRecord((value as Map).cast<String, Object?>(), null),
-    });
+    return loaded = FramePrograms(libraries, records);
   }
 
   /// Whether [id] is one of the set's programs.
