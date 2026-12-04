@@ -22,7 +22,12 @@ Any other material has a custom surface, `surfaces/<hash>.glsl`, whose name is t
 of its text with the hash left out. The file declares the parameter block `Material_<hash>`, a `uniform sampler2D`
 per texture role and the functions `surface_<hash>` and, with a normal map, `surfaceNormal_<hash>`. The pre-shaders
 become `values_<hash>()`, which computes them from the block's members and `Object.sObjectMaterialTime` and which the
-two functions call first. `MCSM_material.parameters` holds the block's values by member name and
+two functions call first. The functions `uv_<hash>` and `uv1_<hash>`, `vec4 uv_<hash>(vec2 inTexcoord0, vec2
+inTexcoord1, vec2 inTexcoord2, vec4 inColor)` over the vertex's UV sets 0 to 2 and its colour, are the Mesh vertex
+stage's TEXCOORD0 and TEXCOORD1, which the surface reads as `s.uv0` and `s.uv1` and as `s.vertexData`. Their
+coordinates are often the material's own, such as UV set 1 in place of 0 or a transform of the block's members,
+and they read the instance's UV transforms (`Instance.sTexCoordTransform0` to 2) and the scene's time as the shipped
+stage does. `MCSM_material.parameters` holds the block's values by member name and
 `MCSM_material.textures` its textures by sampler name. The glTF fields of a custom material are those a viewer needs:
 the diffuse texture as `baseColorTexture` and `alphaMode` by its blend mode. A material whose program has no
 generated surface keeps its translated program and has `surface` set to `translated`.

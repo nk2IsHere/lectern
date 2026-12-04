@@ -19,7 +19,7 @@ const _statics = skinningOn | skinningCompute | lgtTexture | allowHbao;
 const _dynamic =
     envLighting | cinLighting | envKeyLight | enlTexture | lineDepthAlphaTest;
 
-/// The static values of a library form in the order of its name: the
+/// The static values of a library form in the order of its name, the
 /// effect's statics but PULLED and the library's own.
 const libraryStatics = [
   'SKINNED',
@@ -38,9 +38,9 @@ const libraryStatics = [
   'DATA',
 ];
 
-/// A library form of mesh_clustered: its static values and its entries,
-/// each a material's surface and vertex function as `<surface>|<vertex>`
-/// with `standard` and `none` for the effect's own.
+/// A library form of mesh_clustered with its static values and its entries.
+/// An entry is a material's surface and vertex function as
+/// `<surface>|<vertex>`, with `standard` and `none` for the effect's own.
 class LibraryProgram {
   LibraryProgram(this.form, this.entries, this.files);
   final Map<String, int> form;
@@ -133,8 +133,8 @@ String libraryFormKey(Map<String, int> form) =>
         continue;
       }
       // The main pass's CRC of the material's own blend class, whose
-      // programs the writer made the description's functions from. A draw
-      // in another class keeps the merged programs.
+      // programs gave the writer the description's functions. A draw in
+      // another class keeps the merged programs.
       final slot = ((record['slots'] as Map)['0'] as Map?);
       final passes = [
         for (final p in (slot?['passes'] as List? ?? const []).cast<Map>())
@@ -160,7 +160,8 @@ String libraryFormKey(Map<String, int> form) =>
                   look.gloss == 'specularRed' ||
                   look.emissive != null);
           // The mesh's tangents and second UV set follow the mesh, which
-          // the draw knows: the forms of both where the entry may read them.
+          // the draw knows. The cook writes the forms of both where the
+          // entry may read them.
           final tangents = custom
               ? [0, if (look.flags.contains('normal')) 1]
               : [0, if (look.normal != null) 1];
@@ -274,9 +275,9 @@ void writeLibraryPrograms(
 int _pixelRows(LibraryEntry e) =>
     e.surface?.reads(libraryPixelNames) ?? false ? e.surface!.rows : 0;
 
-/// The rows of an entry's blocks that the vertex stage reads: the
-/// surface's, which the vertex function's follow, when either reads its
-/// block there.
+/// The rows of an entry's blocks that the vertex stage reads, the
+/// surface's and then the vertex function's, where either reads its block
+/// there.
 int _vertexRows(LibraryEntry e) {
   if (e.vertex?.reads(const {'vertex'}) ?? false) return e.rows;
   return e.surface?.reads(const {'uv', 'uv1'}) ?? false ? e.vertexRow : 0;
@@ -303,8 +304,8 @@ String sceneEffectsDir() {
   return dir;
 }
 
-/// The index of [programs] (`shaders/library.json`): by form key, the
-/// form's file name and its entries in the order of their index.
+/// The index of [programs] (`shaders/library.json`) with each form's file
+/// name and its entries in the order of their index, by form key.
 String libraryIndex(List<LibraryProgram> programs) =>
     const JsonEncoder.withIndent(' ').convert({
       for (final p in programs)

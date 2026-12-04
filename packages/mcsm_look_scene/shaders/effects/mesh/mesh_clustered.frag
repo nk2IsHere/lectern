@@ -11,9 +11,7 @@
 // standard block and its textures by role (bodies/standard_surface.glsl).
 // GLOW writes the glow target. PULLED reads the block and the layers of the
 // texture arrays from the material table. MAPS declares the inputs of the
-// normal, specular and emissive maps. MESH_LIBRARY is a library form of an
-// episode's cook (mesh_clustered.vert), whose LIBRARY_SURFACE draws the
-// entry's custom surface over the texture inputs of the library.
+// normal, specular and emissive maps.
 precision highp float;
 precision highp int;
 
@@ -144,6 +142,8 @@ layout(location = 5) in vec4 world; // TEXCOORD6
 layout(location = 6) in vec4 ambientLight; // COLOR0
 layout(location = 7) in vec4 ambientSpecular; // COLOR1
 #endif
+// A library form of an episode's cook (mesh_clustered.vert). LIBRARY_SURFACE
+// draws the entry's custom surface over the texture inputs of the library.
 #ifdef MESH_LIBRARY
 #if LIBRARY_DATA
 layout(location = 11) in vec4 vertexData; // TEXCOORD1

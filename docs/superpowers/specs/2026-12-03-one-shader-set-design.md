@@ -276,9 +276,9 @@ and `.frag`. Its features take the tiers of "Effects" as follows.
 
 | Feature | Tier | Values |
 |---|---|---|
-| The surface | static | `SURFACE` 0 for the standard surface, 1 for a custom-surface library of an episode |
+| The surface | static, a define of the cook | `LIBRARY_SURFACE` in a library form of an episode for its custom surfaces |
 | The glow target | static | `GLOW` 0 or 1, the second target of `glow` in the description |
-| The vertex form | static | `SKINNED`, `ANIMATED` for a material with a vertex function, `PULLED` |
+| The vertex form | static | `SKINNED`, `PULLED`, and the cook's `LIBRARY_ANIMATED` for a material with a vertex function |
 | The mesh's streams | static | `TANGENT` where the mesh has tangents and the material a normal map, `UV1` where the mesh has a second UV set, in the vertex stage |
 | The maps' inputs | static | `MAPS` 1 where the material has a normal, specular or emissive map: the form declares their inputs |
 | The light model's parts with resources of their own | static | `LIGHTMAP` (LGT_TEXTURE), `ENLIGHTEN` (ENL_TEXTURE), `ENV_LIGHTING`, `CIN_LIGHTING` and `LINE_DEPTH` (VAR_LINE_DEPTH_ALPHA_TEST), from the program's key |
@@ -330,9 +330,26 @@ form does not compute: in the sweep of Ep201 the vertex stages of its three such
 `19af7ca15f31a68f` and `21dcb12906bb0f62` (the foliage that sways), differ from the plain form as they must, while
 their pixel stages pass.
 
-A custom surface stays the episode's code. The cook compiles the effect once per static form with the episode's
-custom surfaces as a library behind a switch on the surface's index in the draw's flag word, as the merged programs
-switch today. These are the custom-surface programs per episode of step C5's last part.
+A custom surface stays the episode's code. The cook compiles the effect's library forms per episode, behind
+`MESH_LIBRARY`, a define that only the cook sets, so the app compiles none of them (`library_cook.dart`,
+`library_mesh.dart`). An entry of a library is a material's custom surface file, its vertex function file or both.
+The cook's defines choose the form's library parts: `LIBRARY_SURFACE` draws the entry's surface over the library's
+texture inputs, one per sampler of the surface in its order, `LIBRARY_ANIMATED` moves the world position by the
+entry's vertex function, `LIBRARY_COLOR` declares the mesh's vertex colour, `LIBRARY_DATA` passes the surface's
+second UV function as TEXCOORD1 and `LIBRARY_SCENE` declares the scene's block in the vertex stage. The coordinates
+of a custom surface are its file's UV functions, the Mesh vertex stage's own (decided in step C5: in 16 of Ep201's 27
+surface files they are the material's own, such as UV set 1 in place of 0). The linear depth of a moved vertex is
+that of the position before the move, as the shipped stages' surfaceDepth has it. The entry's index is the
+standard block's draw word from bit 16, and the entry's blocks, the surface's and then the vertex function's, are
+the material's main rows (`BufferMaterialMain`), std140 rows that a pulled form reads from the material table at the
+instance's main offset. A stage declares that block only where its functions read it. The custom flags take the
+standard block's bits, `reflects` the normalised normal and `untinted` the untinted colour, and the constants,
+`normal` the normal map and the lighting model's flags `SHADING` (decided in step C5). A form stands for the main
+pass's CRC of the material's own blend class, whose programs the writer made the description's functions from. A
+draw in another class keeps the merged programs, as does an entry whose UV function reads UV set 2 or whose vertex
+function is drawn at a skinned key. The cook groups the entries by the form's statics, the key's and the entries'
+streams, and writes the forms recorded and pulled, `MeshLibrary/<name>.<stage>` and `<name>.pulled.<stage>`, with
+`shaders/library.json`, each form's entries by their index.
 
 The builder picks the program from the description: the effect, the surface, `glow`, the vertex form and the
 draw's pass make the static form, the light group and `shading` the constants, the field bits and the custom flags

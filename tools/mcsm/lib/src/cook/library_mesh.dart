@@ -1,9 +1,9 @@
 /// The library of an episode's custom surfaces and vertex functions that
-/// mesh_clustered's library forms include behind `MESH_LIBRARY`: each
-/// function file of the description (`surfaces/<hash>.glsl`) with its block
-/// read from the material's main rows, its samplers as the library's
-/// texture inputs and a dispatcher on the entry's index, which the draw word
-/// of the standard block holds from bit 16.
+/// mesh_clustered's library forms include behind `MESH_LIBRARY`. Each
+/// function file of the description (`surfaces/<hash>.glsl`) reads its block
+/// from the material's main rows and its samplers as the library's texture
+/// inputs, and dispatchers choose the entry by its index, which the draw
+/// word of the standard block holds from bit 16.
 library;
 
 /// A function file of a material description read for a library.
@@ -164,7 +164,7 @@ Iterable<(A, B)> _zip<A, B>(List<A> a, List<B> b) sync* {
   }
 }
 
-/// One entry of a library: a material's custom surface or none, and its
+/// One entry of a library, a material's custom surface or none and its
 /// vertex function or none. A vertex function's block follows the
 /// surface's in the material's main rows.
 class LibraryEntry {
@@ -178,9 +178,9 @@ class LibraryEntry {
   int get rows => vertexRow + (vertex?.rows ?? 0);
 }
 
-/// The library of [entries] for a pixel stage ([pixel]) or a vertex stage:
-/// the files' loaders and functions, once each, and the dispatchers on the
-/// entry's index `libraryEntry`. The pixel stage's dispatchers are
+/// Returns the library of [entries] for a pixel stage ([pixel]) or a vertex
+/// stage, with the files' loaders and functions once each and the
+/// dispatchers on the entry's index `libraryEntry`. The pixel stage's dispatchers are
 /// `librarySurface`, `librarySurfaceNormal` and the vertex stage's
 /// `libraryUv`, `libraryUv1` and `libraryWorld`.
 String libraryText(List<LibraryEntry> entries, {required bool pixel}) {

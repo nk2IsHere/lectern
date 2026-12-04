@@ -57,13 +57,8 @@ class CookedPrograms {
 /// lighting key (merged_mesh.dart): `MeshMerged/<group>.<stage>`, their
 /// bodies beside the Mesh bodies they include, and
 /// `<out>/shaders/merged.json`, which names each slice program's merged
-/// form. A Mesh program has no pulled form of its own.
-///
-/// The library forms of mesh_clustered for the materials with a custom
-/// surface or a vertex function (library_cook.dart) are
-/// `MeshLibrary/<name>.<stage>` and `MeshLibrary/<name>.pulled.<stage>`,
-/// their libraries and the effects' bodies under `MeshLibrary/bodies/`,
-/// and `<out>/shaders/library.json` holds their forms and entries.
+/// form. A Mesh program has no pulled form of its own. The library forms
+/// of mesh_clustered are `MeshLibrary/` (library_cook.dart).
 Future<CookedPrograms> cookPrograms(
   String slice,
   String out, {

@@ -463,26 +463,56 @@ alpha form drawn and pre-Z.
   cut mesh heads (`_headsJob` of `material_runtime_props.dart`) left out the documents' textures and images, which a
   format 2 description's texture infos index. Not checked: Ep205's switch holds against `main`.
 
+- `mesh_clustered`'s record on the RTX. On a quiet workstation (no Windows VM, load 0.4 to 0.7), six rounds of the
+  replay bench at Ep201's 381 s alternating the base plans and this tree's give a record p50 of 7.92 ms against 7.97
+  and a GPU p50 of 3.65 against 3.63 (`$MCSM_DATA/evidence/shaders/c5o/rtx/logs4/series5.txt`). An earlier series
+  with a build VM at load 2 to 5 gives 2.00 against 2.00 in the treasure room at 30 s and 1.50 against 1.48 at Ep201's
+  300 s (`series.txt`). The run before, beside a Wine oracle at 240 % of the CPU, had given 0.47 ms more.
+- The custom surfaces' UV functions in format 2. A custom surface file holds `uv_<hash>` and `uv1_<hash>`, the Mesh
+  vertex stage's TEXCOORD0 and TEXCOORD1 from its `surfaceUv` and `surfaceUv1`, over the vertex's UV sets 0 to 2 and
+  its colour with the material's scalars as members of the block (decided in this step, the extension doc). In 16
+  of Ep201's 27 surface files they are the material's own, such as UV set 1 in place of 0 or a transform of its
+  members, which the description did not hold. The treasure room and Ep201 were cloned again and migrated with this
+  writer (`game_update_dev.log`): all 27 of Ep201's surface files have `uv_` and 8 have `uv1_`, and the materials
+  keep their classes, 14,313 standard and 623 custom.
+- The library forms of `mesh_clustered`. `mesh_clustered.vert` and `.frag` have the library parts behind
+  `MESH_LIBRARY` (the design's "The clustered mesh effect"). The 96 app forms compared, a quarter of them, compile to
+  the same Metal source as before. The cook's generator (`library_mesh.dart`, `library_cook.dart`, `cook_programs.dart`)
+  reads the episode's materials with a custom surface or a vertex function, groups their entries by the form's
+  statics and streams at the keys of the main pass's CRC of the material's own class and writes the forms recorded
+  and pulled with `shaders/library.json`. Over the migrated Ep201 the 331 forms of its 28 entries compile for Metal
+  (`compile_library_ep201.log`). The SPIR-V of 5 forms of one unlit surface at skinned keys has an unread block,
+  `LightAmbient` and `Object`, which the compile drops with the surface's zero albedo (`unread_library_ep201.log`):
+  a Vulkan pipeline of such a form needs prismarine's patch 0040 or the cook's refusal of the form. The library sweep
+  (`scripts/library_dump.dart`, `scripts/library_sweep.py`, `sweep-library.log`, `sweep-library-rerun.log`) takes the
+  27 CRCs of Ep201's custom surfaces at one key per light model, skinning and line depth, 838 pairs, against the
+  slice's programs with a harness form whose block takes the slice program's words by the members' scalars. The
+  dump makes each surface again from the slice's body with unnamed members, and all 27 equal their files but for the
+  names. 1,552 of 1,676 stages pass, the vertex stages exactly. The others: the 16 vertex stages of the one surface
+  whose UV function reads UV set 2, which the cook refuses; 2 pixel stages of an unlit surface at skinned keys at a
+  worst of 1.1e-3; and 106 pixel stages of the three water surfaces (`dielectric`, `reflects`, `normal`; CRCs
+  `5ccbdcd4b05bc2bb`, `a91206d772b6741a`, `f3fb37db983be86a`), which differ in about 400 of 2 million values by up to
+  0.02. No standard material of Ep201 is water, so these are the first sweep of `SHADING` 4.
+
 Left, in this order:
-- `mesh_clustered`'s record on the RTX at Ep201's 381 s again on a quiet workstation, and Ep205's switch holds
-  against `main` there (perf.md "S2 switch holds by stage").
+- Ep205's switch holds against `main` on the RTX (perf.md "S2 switch holds by stage"): the runs of this tree and of
+  `main` are in `$MCSM_DATA/evidence/shaders/c5o/holds` (see the notes).
+- The water surfaces' difference in the library sweep: trace it to the light model's `SHADING` 4 or the surface's
+  normal and fix it. Then the unlit surface's two pixel stages.
+- The builder's library draw. `_clusteredDraw`'s sibling takes a material with a custom surface or a vertex function
+  whose draw is in its own blend class, makes the form's key as the cook does (the cook's `libraryPrograms` and the
+  builder share one function in `mcsm_look`), finds the form and the entry's index in the cooked
+  `shaders/library.json`, binds the standard block with the custom flags' bits and the entry's index in its draw
+  word, the entry's blocks as `BufferMaterialMain` from `MCSM_material.parameters` with the agent's values by their
+  runtime names and their conversions, std140 as `LibraryFile.offsets` lays them out (the index should carry each
+  entry's layout), and the textures of the surface's samplers as the library's inputs. The pulled passes find a
+  library form's pulled form as `<name>.pulled.<stage>`. The cook refuses a form whose Vulkan SPIR-V has an unread
+  block while the engine lacks patch 0040. Then mutations, the replays of the five moments, the bench, the cook of the
+  other S2 episodes, the clones migrated again (`scripts/remigrate.sh`) and their routes with no warning.
 - The linear depth. SceneForceLinearDepth draws the translucent meshes' depth (pass type 7) with the material's
   alpha beside it. Of the 680 shipped pixel stages of its 74 CRCs at quality 0, 608 read the material's values, such
   as an opacity that follows the angle to the view. 328 of the 680 vertex stages read the material's block, 24 of
   them for an offset of the position. It needs the standard surface's alpha of `mesh_clustered` and folds after it.
-- The cook's library forms of `mesh_clustered` per episode in place of the merged programs, for the custom surfaces
-  and the materials with a vertex function (in Ep201 the 950 standard materials of the swaying foliage, CRCs
-  `17d4c0022c3d9746`, `19af7ca15f31a68f` and `21dcb12906bb0f62`, and the custom surfaces of 27 files). The effect
-  reads an episode's library behind `#ifdef MESH_LIBRARY`, a define that the cook sets and the app's forms do not
-  have, so the app compiles no library forms: a static SURFACE and ANIMATED would quadruple the app's 256 pixel
-  forms for programs that only an episode can fill. The cook writes the episode's `library.glsl` from the surface,
-  values and vertex functions of its materials (`surfaces/<hash>.glsl`), each function's block read from the
-  material rows in the pulled form and as its uniform block in the recorded one, with a dispatcher on the surface's
-  index in the draw word. It compiles the forms that the episode's keys need into its programs, grouped by key and
-  surface flags as `merged_mesh.dart` groups the merged programs today. The builder takes the cooked form for such a
-  material, with the surface's index and the member's blocks and textures by name. Check: the sweep of the custom
-  surfaces' pairs and of the three foliage CRCs' vertex stages, mutations, the replays of the five moments and the
-  bench. Then the checks of the step.
 
 ## D: S1
 

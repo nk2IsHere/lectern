@@ -9,13 +9,6 @@
 // transform and the field's transform in the exe's order of terms.
 // TANGENT, UV1, LIGHTMAP and ENLIGHTEN declare the mesh's streams that a
 // form reads. A mesh without tangents takes the object's z axis.
-// MESH_LIBRARY is a library form of an episode's cook, with the cook's
-// defines: LIBRARY_SURFACE for the coordinates of the entry's UV functions,
-// LIBRARY_DATA for its second UV function as TEXCOORD1, LIBRARY_ANIMATED
-// for the world position of its vertex function, LIBRARY_COLOR with
-// LIBRARY_COLOR_LOCATION and LIBRARY_COLOR_NAME for the vertex colour,
-// LIBRARY_SCENE for the scene's block and LIBRARY_ROWS for the rows of the
-// entry's block.
 precision highp float;
 precision highp int;
 
@@ -152,6 +145,13 @@ vec2 inLightmapUv;
 #endif
 #include "bodies/standard_block.glsl"
 
+// MESH_LIBRARY is a library form of an episode's cook. The cook defines
+// LIBRARY_SURFACE for the coordinates of the entry's UV functions,
+// LIBRARY_DATA for its second UV function as TEXCOORD1, LIBRARY_ANIMATED
+// for the world position of its vertex function, LIBRARY_COLOR with
+// LIBRARY_COLOR_LOCATION and LIBRARY_COLOR_NAME for the vertex colour,
+// LIBRARY_SCENE for the scene's block and LIBRARY_ROWS for the rows of the
+// entry's block.
 #ifdef MESH_LIBRARY
 #if LIBRARY_SCENE
 #include "bodies/buffer_scene.glsl"
