@@ -24,6 +24,7 @@ class MaterialSource {
     required this.chain,
     required this.body,
     required this.texture,
+    this.vertexBody = _noBody,
     this.name = _noName,
     this.uvSets = const {},
     this.lobe = _noLobe,
@@ -39,6 +40,10 @@ class MaterialSource {
   /// The Mesh body of a material CRC (`shaders/programs/Mesh/bodies/`), or
   /// null when the slice has none.
   final String? Function(String crc) body;
+
+  /// The Mesh vertex stage's body of a material CRC, or null when the slice
+  /// has none.
+  final String? Function(String crc) vertexBody;
 
   /// The glTF texture index of a texture file, as `materialBuffers` gives
   /// it, which the caller adds to the document. Null when the slice lacks
@@ -64,6 +69,7 @@ class MaterialSource {
   final bool Function(String crc) backFaces;
 
   static String? _noName(String key) => null;
+  static String? _noBody(String crc) => null;
   static (int, int)? _noLobe(String crc) => null;
   static DepthStages? _noDepth(String crc) => null;
   static bool _noBackFaces(String crc) => false;
@@ -647,7 +653,16 @@ class _Writer {
     var why = refusal;
     if (body != null) {
       try {
-        s = customSurface(body.$1, body.$2, slot, m.name);
+        s = customSurface(
+          body.$1,
+          body.$2,
+          slot,
+          m.name,
+          vertexBody: switch (mainCrc) {
+            final c? => m.vertexBody(c),
+            null => null,
+          },
+        );
       } on FormatException catch (e) {
         why = '$refusal; no custom surface: ${e.message}';
       }

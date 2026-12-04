@@ -133,6 +133,7 @@ GltfMaterialsSummary writeGltfMaterials(
           material: found.compiled,
           chain: found.chain,
           body: bodies.of,
+          vertexBody: bodies.vertexOf,
           lobe: bodies.lobe,
           depth: bodies.depth,
           backFaces: bodies.backFaces,
@@ -363,6 +364,7 @@ class _MeshBodies {
   _MeshBodies(this.dir);
   final String dir;
   final _bodies = <String, String?>{};
+  final _vertexBodies = <String, String?>{};
   final _lobes = <String, (int, int)?>{};
   final _backFaces = <String, bool>{};
   final _depth = <String, DepthStages?>{};
@@ -408,6 +410,13 @@ class _MeshBodies {
 
   String? of(String crc) => _bodies.putIfAbsent(crc, () {
     final stage = _stages[('Mesh', crc)]?.where((s) => s.endsWith('.frag'));
+    final text = stage == null || stage.isEmpty ? null : _text(stage.first);
+    return text == null ? null : _body(text);
+  });
+
+  /// The body of a Mesh vertex stage of [crc].
+  String? vertexOf(String crc) => _vertexBodies.putIfAbsent(crc, () {
+    final stage = _stages[('Mesh', crc)]?.where((s) => s.endsWith('.vert'));
     final text = stage == null || stage.isEmpty ? null : _text(stage.first);
     return text == null ? null : _body(text);
   });

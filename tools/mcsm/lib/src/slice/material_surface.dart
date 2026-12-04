@@ -55,14 +55,19 @@ class SurfaceMember {
 /// [part] (the `SURFACE_` defines, `surfaceNormal` and `surface`), with the
 /// compiled [slot] (materialRecord) that gives the parameters and textures.
 /// [name] gives a key's name, such as `Material - Diffuse Color`, or null.
+/// The Mesh vertex stage's [vertexBody] gives the UV functions
+/// `uv_<hash>` and `uv1_<hash>` from its `surfaceUv` and `surfaceUv1`, the
+/// TEXCOORD0 and TEXCOORD1 that the pixel stage reads as `s.uv0`, `s.uv1`
+/// and `s.vertexData`, over the vertex's UV sets 0 to 2 and its colour.
 /// Throws [FormatException] when the body reads a scalar that no parameter,
 /// transform or pre-shader input of the slot holds.
 CustomSurface customSurface(
   String values,
   String part,
   Map<String, Object?> slot,
-  String? Function(String key) name,
-) {
+  String? Function(String key) name, {
+  String? vertexBody,
+}) {
   final members = surfaceMembers(slot, name);
   final byScalar = <(int, int), (SurfaceMember, int)>{};
   for (final m in members) {
@@ -80,23 +85,29 @@ CustomSurface customSurface(
         : '${hit.$1.name}.${'xyzw'[hit.$2]}';
   }
 
-  var code = part.replaceAllMapped(
-    RegExp(r'MATERIAL_(BASE|MAIN)\((\d+)\)\.([xyzw]+)'),
-    (m) {
-      final buffer = m[1] == 'BASE' ? 0 : 1;
-      final row = int.parse(m[2]!) * 4;
-      final lanes = [
-        for (final c in m[3]!.split(''))
-          member((buffer, row + 'xyzw'.indexOf(c)), m[0]!),
-      ];
-      return lanes.length == 1
-          ? lanes.single
-          : 'vec${lanes.length}(${lanes.join(', ')})';
-    },
-  );
-  if (code.contains('MATERIAL_')) {
-    throw const FormatException('a whole material row');
+  String scalars(String text) {
+    final out = text.replaceAllMapped(
+      RegExp(r'MATERIAL_(BASE|MAIN)\((\d+)\)\.([xyzw]+)'),
+      (m) {
+        final buffer = m[1] == 'BASE' ? 0 : 1;
+        final row = int.parse(m[2]!) * 4;
+        final lanes = [
+          for (final c in m[3]!.split(''))
+            member((buffer, row + 'xyzw'.indexOf(c)), m[0]!),
+        ];
+        return lanes.length == 1
+            ? lanes.single
+            : 'vec${lanes.length}(${lanes.join(', ')})';
+      },
+    );
+    if (out.contains('MATERIAL_')) {
+      throw const FormatException('a whole material row');
+    }
+    return out;
   }
+
+  var code = scalars(part);
+  final uvs = vertexBody == null ? '' : _uvFunctions(vertexBody, scalars);
 
   final pre = bodyPreShaders(
     values,
@@ -181,12 +192,47 @@ CustomSurface customSurface(
       (m) => '${m[1]}\n  values_$h();',
     );
   }
-  out.write(functions);
+  out
+    ..write(functions)
+    ..write(uvs.replaceAll('@UVHASH@', h));
   final text = out.toString();
   final hash = sha256.convert(utf8.encode(text)).toString().substring(0, 16);
   return CustomSurface._(hash, text.replaceAll(h, hash), flags, [
     for (final m in kept) m,
   ], roles);
+}
+
+/// The UV functions of a Mesh vertex stage's [body], its `surfaceUv` and
+/// `surfaceUv1` as `uv_@UVHASH@` and `uv1_@UVHASH@` over the vertex's UV
+/// sets and colour, with the material's scalars through [scalars]. Throws
+/// [FormatException] for a function that reads another input of the stage.
+String _uvFunctions(String body, String Function(String) scalars) {
+  final out = StringBuffer();
+  for (final m in RegExp(
+    r'^vec4 (surfaceUv1?)\(\) \{\n(.*?)^\}$',
+    multiLine: true,
+    dotAll: true,
+  ).allMatches(body)) {
+    final name = m[1] == 'surfaceUv' ? 'uv' : 'uv1';
+    final text = scalars(m[2]!)
+        .replaceAllMapped(
+          RegExp(r'\bIN_TEXCOORD([012])\b'),
+          (t) => 'inTexcoord${t[1]}',
+        )
+        .replaceAll(RegExp(r'\bIN_COLOR0\b'), 'inColor');
+    final other = RegExp(r'\bIN_\w+|\bpre\d+\b').firstMatch(text);
+    if (other != null) {
+      throw FormatException('${m[1]} reads ${other[0]}');
+    }
+    out
+      ..writeln(
+        'vec4 ${name}_@UVHASH@(vec2 inTexcoord0, vec2 inTexcoord1, '
+        'vec2 inTexcoord2, vec4 inColor) {',
+      )
+      ..write(text)
+      ..writeln('}');
+  }
+  return out.toString();
 }
 
 /// The pre-shader values of a Mesh body's [values] (the text before its

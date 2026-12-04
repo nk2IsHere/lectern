@@ -605,6 +605,53 @@ void main() {
       );
     });
 
+    test('takes the UV functions of the vertex stage', () {
+      final r = record(
+        textures: {0: diffuse},
+        parameters: [
+          parameter('0000000000000010', 0, width: 3),
+          parameter('0000000000000020', 4, width: 1),
+        ],
+      );
+      final slot = ((r['slots'] as Map)['0'] as Map).cast<String, Object?>();
+      String vertex(String uv) =>
+          'vec4 surfaceUv() {\n$uv\n}\n'
+          'vec4 surfaceUv1() {\n  return IN_COLOR0;\n}\n';
+      final s = customSurface(
+        '',
+        surface('  o.albedo = TEX(0), s.uv0).xyz * MATERIAL_BASE(0).xyz;'),
+        slot,
+        (_) => null,
+        vertexBody: vertex(
+          '  return vec4(IN_TEXCOORD1.x * MATERIAL_BASE(1).x, IN_TEXCOORD0.y, '
+          '0.0, 0.0);',
+        ),
+      );
+      expect(
+        s.text,
+        contains(
+          'vec4 uv_${s.hash}(vec2 inTexcoord0, vec2 inTexcoord1, '
+          'vec2 inTexcoord2, vec4 inColor) {\n'
+          '  return vec4(inTexcoord1.x * p000000002, inTexcoord0.y, 0.0, 0.0);\n'
+          '}',
+        ),
+      );
+      expect(s.text, contains('vec4 uv1_${s.hash}('));
+      expect(s.text, contains('  return inColor;'));
+      // The vertex stage's scalar is a member of the block.
+      expect(s.text, contains('float p000000002;'));
+      expect(
+        () => customSurface(
+          '',
+          surface('  o.albedo = TEX(0), s.uv0).xyz;'),
+          slot,
+          (_) => null,
+          vertexBody: vertex('  return IN_POSITION0;'),
+        ),
+        throwsFormatException,
+      );
+    });
+
     test('a material without a generated surface keeps its program', () {
       final r = record(textures: {3: diffuse});
       final g = gltfMaterial(
