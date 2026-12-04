@@ -93,6 +93,7 @@ const effectTable = <String, EffectInfo>{
       (name: 'GLOW', values: [0, 1], vertex: false, pixel: true),
       (name: 'ENV_LIGHTING', values: [0, 1], vertex: false, pixel: true),
       (name: 'LINE_DEPTH', values: [0, 1], vertex: false, pixel: true),
+      (name: 'MAPS', values: [0, 1], vertex: false, pixel: true),
     ],
     constants: [
       (name: 'SHADING', id: 1),

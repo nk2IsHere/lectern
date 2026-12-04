@@ -67,8 +67,9 @@ int clusteredDrawBits(LookMaterial m, int blendMode) {
 /// pass program [key] for the material [m] on the mesh [mesh], or null when
 /// the effect does not stand for the key or the mesh lacks a stream that
 /// the form reads. The static form follows the key's skinning, lightmap and
-/// Enlighten, the mesh's tangents for a normal map, its second UV set and
-/// the material's glow, the constants the key's light model, the
+/// Enlighten, the mesh's tangents for a normal map, its second UV set, the
+/// material's glow and its maps past the base and the sphere map, the
+/// constants the key's light model, the
 /// material's lighting model and its texture fields that change the
 /// program's registers.
 DepthEffect? clusteredEffect(ProgramKey key, LookMaterial m, MeshStreams mesh) {
@@ -88,6 +89,7 @@ DepthEffect? clusteredEffect(ProgramKey key, LookMaterial m, MeshStreams mesh) {
   final tangent = mesh.attribute('TANGENT', 0) != null && m.normal != null;
   final uv1 = mesh.attribute('TEXCOORD', 1) != null;
   final shading = clusteredShading[m.shading]!;
+  final specularMap = m.specular != null || m.gloss == 'specularRed';
   int bit(bool b) => b ? 1 : 0;
   final statics = {
     'SKINNED': bit(skinned),
@@ -99,12 +101,13 @@ DepthEffect? clusteredEffect(ProgramKey key, LookMaterial m, MeshStreams mesh) {
     'GLOW': bit(m.glow != null),
     'ENV_LIGHTING': bit(key.dynamicBits & envLighting != 0),
     'LINE_DEPTH': bit(key.dynamicBits & lineDepthAlphaTest != 0),
+    'MAPS': bit(m.normal != null || specularMap || m.emissive != null),
   };
   final constants = {
     'ENV_KEY_LIGHT': bit(key.dynamicBits & envKeyLight != 0),
     'SHADING': shading,
     'NORMAL_MAP': bit(m.normal != null),
-    'SPECULAR_MAP': bit(m.specular != null || m.gloss == 'specularRed'),
+    'SPECULAR_MAP': bit(specularMap),
     'EMISSIVE_MAP': bit(m.emissive != null),
     'ENVIRONMENT': bit(m.environment != null),
   };
@@ -142,6 +145,7 @@ DepthEffect _make(Map<String, int> statics, Map<String, int> constants) => (
       environment: statics['ENV_LIGHTING'] == 1,
       cinematic: statics['CIN_LIGHTING'] == 1,
       lineDepth: statics['LINE_DEPTH'] == 1,
+      maps: statics['MAPS'] == 1,
     ),
     'pixel',
   ),
@@ -195,6 +199,7 @@ String clusteredPixelInterface({
   required bool environment,
   required bool cinematic,
   required bool lineDepth,
+  required bool maps,
 }) {
   final b = StringBuffer(
     'uniform BufferCamera {} Camera;\n'
@@ -206,7 +211,8 @@ String clusteredPixelInterface({
     'uniform BufferObject {} Object;\n'
     '$depthAlphaBlock',
   );
-  for (var i = 0; i < 5; i++) {
+  final inputs = maps ? const [0, 1, 2, 3, 4] : const [0, 4];
+  for (final i in inputs) {
     b.writeln('uniform texture2D Sampler_sMaterialInput$i;');
   }
   b.writeln('uniform textureBuffer sBufferShadowCascades;');
@@ -214,7 +220,7 @@ String clusteredPixelInterface({
     ..writeln('uniform $type $name;')
     ..writeln('uniform sampler s$sampler;')
     ..writeln('#define ${name}_S s$sampler');
-  for (var i = 0; i < 5; i++) {
+  for (final i in inputs) {
     b
       ..writeln('uniform sampler s$i;')
       ..writeln('#define Sampler_sMaterialInput${i}_S s$i');

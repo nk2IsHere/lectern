@@ -10,7 +10,8 @@
 // diffuse, 2 specular lobes, 3 cloth, 4 water. The surface reads the
 // standard block and its textures by role (bodies/standard_surface.glsl).
 // GLOW writes the glow target. PULLED reads the block and the layers of the
-// texture arrays from the material table.
+// texture arrays from the material table. MAPS declares the inputs of the
+// normal, specular and emissive maps.
 precision highp float;
 precision highp int;
 
@@ -37,11 +38,10 @@ precision highp int;
 // static GLOW
 // static ENV_LIGHTING
 // static LINE_DEPTH
+// static MAPS
 
 layout(constant_id = 0) const float ENV_KEY_LIGHT = 0.0;
 layout(constant_id = 1) const float SHADING = 0.0; // values 0 1 2 3 4
-// The texture fields whose paths change the program's registers: the
-// normal map, the specular map, the emissive map and the environment.
 layout(constant_id = 2) const float NORMAL_MAP = 0.0;
 layout(constant_id = 3) const float SPECULAR_MAP = 0.0;
 layout(constant_id = 4) const float EMISSIVE_MAP = 0.0;
@@ -60,16 +60,20 @@ layout(location = 8) flat in uvec4 pulledMaterial;
 layout(location = 9) flat in vec4 pulledObjectColour;
 layout(location = 10) flat in vec4 pulledObjectReflection;
 uniform texture2DArray Sampler_sMaterialInput0;
+#if MAPS
 uniform texture2DArray Sampler_sMaterialInput1;
 uniform texture2DArray Sampler_sMaterialInput2;
 uniform texture2DArray Sampler_sMaterialInput3;
+#endif
 uniform texture2DArray Sampler_sMaterialInput4;
 #else
 #include "bodies/buffer_object.glsl"
 uniform texture2D Sampler_sMaterialInput0;
+#if MAPS
 uniform texture2D Sampler_sMaterialInput1;
 uniform texture2D Sampler_sMaterialInput2;
 uniform texture2D Sampler_sMaterialInput3;
+#endif
 uniform texture2D Sampler_sMaterialInput4;
 #endif
 #include "bodies/standard_block.glsl"
@@ -77,15 +81,19 @@ uniform textureBuffer sBufferShadowCascades;
 uniform texture2DArray Sampler_sEVSMShadow0;
 uniform texture2D Sampler_HBAO;
 uniform sampler s0;
+#if MAPS
 uniform sampler s1;
 uniform sampler s2;
 uniform sampler s3;
+#endif
 uniform sampler s4;
 uniform sampler s5;
 #define Sampler_sMaterialInput0_S s0
+#if MAPS
 #define Sampler_sMaterialInput1_S s1
 #define Sampler_sMaterialInput2_S s2
 #define Sampler_sMaterialInput3_S s3
+#endif
 #define Sampler_sMaterialInput4_S s4
 #define Sampler_sEVSMShadow0_S s5
 #if ENV_LIGHTING

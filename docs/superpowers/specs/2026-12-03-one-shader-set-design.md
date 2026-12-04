@@ -279,11 +279,13 @@ and `.frag`. Its features take the tiers of "Effects" as follows.
 | The surface | static | `SURFACE` 0 for the standard surface, 1 for a custom-surface library of an episode |
 | The glow target | static | `GLOW` 0 or 1, the second target of `glow` in the description |
 | The vertex form | static | `SKINNED`, `ANIMATED` for a material with a vertex function, `PULLED` |
-| The mesh's streams | static | `TANGENT` and `UV1` where the mesh has them, in the vertex stage |
+| The mesh's streams | static | `TANGENT` where the mesh has tangents and the material a normal map, `UV1` where the mesh has a second UV set, in the vertex stage |
+| The maps' inputs | static | `MAPS` 1 where the material has a normal, specular or emissive map: the form declares their inputs |
 | The light model's parts with resources of their own | static | `LIGHTMAP` (LGT_TEXTURE), `ENLIGHTEN` (ENL_TEXTURE), `ENV_LIGHTING`, `CIN_LIGHTING` and `LINE_DEPTH` (VAR_LINE_DEPTH_ALPHA_TEST), from the program's key |
 | The key light | specialized | `ENV_KEY_LIGHT` 0 or 1, from the program's key |
 | The lighting model | specialized | `SHADING` 0 unlit, 1 diffuse, 2 specular lobes, 3 cloth, 4 water, from `shading` |
-| The surface flags | uniform | the standard block's field bits (`bits.x`) and its draw word (`bits.z`), and for a custom surface its `flags` as the merged programs read them |
+| The maps and the environment | specialized | `NORMAL_MAP`, `SPECULAR_MAP` (with a gloss from the specular map's red), `EMISSIVE_MAP` and `ENVIRONMENT`, from the description's fields |
+| The surface flags | uniform | the standard block's other field bits (`bits.x`) and its draw word (`bits.z`), and for a custom surface its `flags` as the merged programs read them |
 
 The parts of the light model that read a block, a texture or a vertex stream of their own are static: a pulled
 pass binds every resource that a program declares once per bucket, and with them specialized the 824 draws of the
@@ -294,6 +296,14 @@ keeps the slice's program: no draw of ours asks for it, and the environment's cu
 stage declares only the streams that its form reads: a vertex input that the mesh lacks fails the draw's layout,
 and impellerc's reflection fails on a gap between the inputs' locations. The ambient light is per vertex with
 Enlighten (COLOR0, and COLOR1 for the reflection) and per pixel without it, as in every shipped stage of Ep201.
+
+The maps and the environment change the registers of a program, as the merged programs' groups by surface flags
+show: with the normal map's path behind a field bit, the main pass of Ep201's 381 s took 1.95 ms of GPU against
+1.63 ms of the merged programs, though no draw of the effect there has a normal map. They are specialized, which
+splits no bucket that the textures' arrays do not split already. The inputs of the normal, specular and emissive
+maps are static (`MAPS`): a pulled pass binds every declared input once per bucket, and the three unread inputs
+and their samplers cost the 301 buckets of that main pass 0.25 ms of record. The forms of `MAPS` double the
+effect's pixel forms, and the app's effects grow from 7.8 to 13 MB of Metal source.
 
 The standard surface reads every field from the standard block and its five textures by role, base, normal, specular,
 emissive and the sphere map, `Sampler_sMaterialInput0` to `4`, which the builder binds from the inputs that hold the

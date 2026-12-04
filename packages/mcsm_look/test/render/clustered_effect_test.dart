@@ -99,13 +99,14 @@ void main() {
 
   test("the builder's pixel interface is mesh_clustered.frag's", () {
     final fs = File('$effectsDir/mesh/mesh_clustered.frag').readAsStringSync();
-    for (var form = 0; form < 32; form++) {
+    for (var form = 0; form < 64; form++) {
       final v = {
         'LIGHTMAP': form & 1,
         'ENLIGHTEN': form >> 1 & 1,
         'ENV_LIGHTING': form >> 2 & 1,
         'CIN_LIGHTING': form >> 3 & 1,
         'LINE_DEPTH': form >> 4 & 1,
+        'MAPS': form >> 5 & 1,
         'PULLED': 0,
         'GLOW': 1,
       };
@@ -116,6 +117,7 @@ void main() {
         environment: v['ENV_LIGHTING'] == 1,
         cinematic: v['CIN_LIGHTING'] == 1,
         lineDepth: v['LINE_DEPTH'] == 1,
+        maps: v['MAPS'] == 1,
       );
       expect(_blocks(resolved), _blocks(interface), reason: '$v');
       expect(_resources(resolved), _resources(interface), reason: '$v');

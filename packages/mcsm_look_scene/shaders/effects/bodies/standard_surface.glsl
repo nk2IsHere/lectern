@@ -1,10 +1,14 @@
 // The standard surface over the standard block, as the slicer's
 // standard_surface.glsl draws it from the defines of a material's fields: a
-// field that the material lacks has its bit clear. The textures are the
-// material's by role, Sampler_sMaterialInput0 to 4 for the base, the normal
-// map, the specular map, the emissive map and the sphere map. A field reads
-// the coordinate slot that the block gives it. PULLED samples the texture
-// arrays at the layers of the material table's row pulledMaterial.y.
+// field that the material lacks has its bit clear. The normal, specular and
+// emissive maps and the environment are the specialized features
+// NORMAL_MAP, SPECULAR_MAP, EMISSIVE_MAP and ENVIRONMENT, set where the
+// material has them. The textures are the material's by role,
+// Sampler_sMaterialInput0 to 4 for the base, the normal map, the specular
+// map, the emissive map and the sphere map, the middle three declared with
+// MAPS. A field reads the coordinate slot that the block gives it. PULLED
+// samples the texture arrays at the layers of the material table's row
+// pulledMaterial.y.
 struct SurfaceIn {
   vec2 uv0;
   vec2 uv1;
@@ -34,9 +38,11 @@ vec4 standardTexture(int role, vec2 uv) {
 #endif
   switch (role) {
     case 0: return STANDARD_SAMPLE(0);
+#if MAPS
     case 1: return STANDARD_SAMPLE(1);
     case 2: return STANDARD_SAMPLE(2);
     case 3: return STANDARD_SAMPLE(3);
+#endif
     default: return STANDARD_SAMPLE(4);
   }
 }
