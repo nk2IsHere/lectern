@@ -50,16 +50,21 @@ S2's look is in [s2](s2.md).
     static feature is a line `// static NAME`, a specialized one a constant
     `layout(constant_id = n) const float NAME = 0.0;` and a flag a line `// flag NAME` (prismarine's
     `docs/areas/shaders.md` "Program forms"). The entry's `constants: defines` compiles the specialized features as
-    defines for an engine before prismarine5. The effects so far are S2's post chain, particles and kernels: `post/`
+    defines for an engine before prismarine5. The effects so far are S2's post chain, particles, kernels and shadow
+    maps: `post/`
     (glow, Gaussian blur with VERTICAL, motion and radial blur, the depth of field's half-size copy, reach map and
     blurs, SMAA's weights and final pass, FinalResolve with EXTENDED_RANGE, the linear depth, the depth reduction's
     first steps and the shadow atlas's mips), `hbao/` (the split of depth and normals and the join with DEINTERLEAVE,
     the occlusion with QUALITY and the blur with VERTICAL and WIDTH), `particle/` (Particle, one program for the exe's
-    1,280, with ten of its features specialized and VAR_OUTPUT_DEPTH, which changes neither stage, left out) and
+    1,280, with ten of its features specialized and VAR_OUTPUT_DEPTH, which changes neither stage, left out),
     `compute/` (the depth reduction, the cascade fit, the casters' cull, the lights' depth parameters and clustering,
     the shadows' moment blurs `evsm_moments`, `evsm_rows` and `evsm_columns` with RADIUS, SDSM, INPUT_2X, ARRAY and
     RESOLUTION, which `EvsmKernels` gives by form, Enlighten's dusters with SPOT and the batched skinning, their
-    features static). A
+    features static) and `depth/` (the shadow maps' vertex stage with SKINNED static and CASCADE and CLIP_PLANES
+    specialized, and a cascade's depth clamp per pixel). `shadowEffect` (`shadow_effect.dart`) gives a shadow map's
+    draw that no pass draws pulled, a local light's map or a cascade's culled caster, the effect in place of the slice's
+    SceneShadowMap program where the program's key has only those features and its vertex stage reads no material
+    block. A
     stage declares the inputs and textures of all its forms. A draw leaves out what its form does not read and the
     runner binds zeros there, or for a vertex input the builder gives another stream. A uniform block is declared only
     in the forms that read it. On Vulkan a block that a form declares and does not read takes a dynamic uniform buffer

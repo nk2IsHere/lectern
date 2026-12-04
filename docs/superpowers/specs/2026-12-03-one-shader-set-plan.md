@@ -177,6 +177,48 @@ bodies of these effects go with them, `effects/particle/` among them.
 
 **C4. The depth passes folded.** Pre-Z, G-buffer, shadow, linear depth, G-buffer lines and the toon outline with the
 standard alpha and the custom surfaces' alpha. Check: as C3, with the cascade and local shadows at Ep201 300 s.
+Done in part: the shadow maps. `depth/shadow` is SceneShadowMap's vertex stage for a material whose position reads
+none of its values, with SKINNED static and CASCADE and CLIP_PLANES specialized: two vertex programs and one pixel
+program in the app, with 8 combinations of their constants, in place of Ep201's 320 vertex and 272 pixel stage files
+of the slice. Its pixel stage is a cascade's depth clamp per pixel, the slice's
+`mcsm/depth_clamp.frag`. The effect has no other pixel stage: the maps hold depth only and none of the 672 shipped
+pixel stages discards. The sweep (`$MCSM_DATA/evidence/shaders/c4/`: `scripts/fold_sweep.py`, `sweep-all-crcs.log`)
+takes the vertex stage of every shipped SceneShadowMap program at quality 0, 768 over the 20 CRCs of the five packs,
+translated as the slicer translates it, a cascade's depth-clamped, and compares the position, the clip distances and
+the clamped depth. The 12 CRCs whose position reads no material value pass in all 224 stages of the keys without
+MESH_SHADOW_DEPTH2, at a worst difference of 1.2e-7. The other 8 add an offset of the material's to the world
+position or move it by a wave, and their stages fail as they must. MESH_SHADOW_DEPTH2, a depth of the squared
+distance, changes the depth of every key that has it, and no draw of ours asks for it or for
+MESH_SHADOW_OUTPUT_COLOR. 15 of 15 mutations fail the sweep (`mutations.log`). The builder draws the effect for the
+shadow draws that no pass draws pulled, a local light's map and the cascades' culled casters (indirect), where the
+slice's program has only the clip planes, the cascade and compute skinning and its vertex stage reads no material
+block (`shadow_effect.dart`). Each of the 8 moving CRCs reads a material block there. 8 CRCs whose position is the
+plain one also read a block there, for the pixel stage's coordinates, and keep the slice's program.
+The plans of the five acceptance moments from this tree, with the builder before and after the change, replay in a
+player of this tree byte for byte alike in all 509 targets (`plans/`, `replays.log`, `replay_compare.txt`). The
+effect takes 488 of the 492 draws of the local lights' maps at the treasure room's 30 s and 148 of 148 at Ep201's
+381 s, and 32 of the cascades' 63 draws at Ep201's 300 s and 380 of 453 at 381 s; the other cascade draws are the
+pulled rows. Ep201's 300 s draws no local light's map. The replay bench at Ep201 300 s gives a GPU p50 of 5.31 and
+5.33 ms against 5.29 and 5.31 ms before (`bench.log`). The cinematic shadows draw ScenePreZ, whose plain programs are
+depth only like the shadows'; they are left for the pre-Z fold. Not checked: Vulkan, D1 (no S1 code changed) and a
+build with `constants: defines`.
+Left for the depth passes:
+- The pulled passes. The cascades' rows and the G-buffer draw only the cook's pulled form of each slice program. The
+  effects need pulled forms: prismarine's pulled path makes no pipeline with a draw's constants, and the cook makes
+  no pulled form of an app effect.
+- The vertex form in the description. A material whose depth programs move its vertices needs its vertex function
+  in `MCSM_material` (the design's "Program counts"). The builder then takes the form from the description and not
+  from the slice program's declarations.
+- Pre-Z, the G-buffer and the linear depth. Their pixel stages test the material's alpha: the base texture's alpha
+  at its transformed coordinates, times the opacity and the vertex colour's alpha, less the cutoff, or the
+  difference of two values alone. Their vertex stages add the same offset as the shadows. In Ep201's slice ScenePreZ
+  has 21 vertex and 14 pixel stage files over 17 CRCs, all of whose pixel stages discard, SceneGBuffer 40 and 40
+  over 16 CRCs, 28 discarding, and SceneForceLinearDepth 57 and 57 over 47 CRCs, 24 discarding. Their fold needs the
+  alpha fields of C5's standard block and the custom vertex form, and is done with C5.
+- G-buffer lines and the toon outline. No draw of ours takes SceneGBufferLines or SceneToonOutline2 (step A1 counted
+  none and the S2 builder has no such pass). They are not folded, as ParticleForceLinearDepth in C3 is not.
+- For step E1: the slice's SceneShadowMap programs stay for the pulled cascades and the materials that read their
+  block in the vertex stage.
 
 **C5. Mesh folded.** `mesh_clustered` with the light model and the lighting model specialized, the surface flags as
 flag bits, standard and custom surfaces; the cook's custom-surface programs per episode in place of the merged

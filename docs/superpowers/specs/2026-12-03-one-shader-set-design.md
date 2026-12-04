@@ -216,7 +216,7 @@ levels.
 | Effect | Ep201 programs today | Static programs | Specialized combinations |
 |---|---|---|---|
 | Mesh, main pass | 9,425 | pixel: glow target (2) × standard or custom surface (2); vertex: animated (2) × standard or custom (2) | light model (32 used), lighting model (4), unlit |
-| Depth passes (pre-Z, G-buffer, shadow, linear depth, lines, outline) | about 520 | 6 passes × skinned (2) × standard or custom alpha (2) | cascade, clip planes |
+| Depth passes (pre-Z, G-buffer, shadow, linear depth, lines, outline) | about 520 | 6 passes × skinned (2) × standard or custom alpha (2), and a custom vertex form for a material that moves its vertices | cascade, clip planes |
 | FX_PostColor | 3,200 | 1 | the 17 post bits |
 | Particle and its depth | 1,600 | 2 | facing, rotation, smooth animation, vertex texture, soft depth |
 | Other post, HBAO, glow, depth of field, SMAA, resolves | about 150 | about 60, one per file and output form | quality, widths |
@@ -225,6 +225,14 @@ levels.
 
 The framework is about 150 to 250 programs for both seasons, compiled when the app is built. The custom-surface
 programs are the only ones made at conversion (below).
+
+The depth passes' census of step C4 changes their row in two places. A shadow map holds depth only and no shipped
+SceneShadowMap pixel stage discards. The shadow effect therefore has no alpha form. It is two vertex forms, plain and
+skinned, with the cascade and the clip planes specialized, and its one pixel stage is the cascades' depth clamp. The
+material's values also reach the vertex stage of every depth pass. 8 of SceneShadowMap's 20 shipped CRCs add an
+offset of the material's to the world position or move it by a wave, and ScenePreZ and SceneGBuffer read the same
+offset. Such a material needs a vertex function of its own in the description, `surfaces/<hash>.glsl#vertex_<hash>`,
+as its surface has one, and its depth programs take the custom vertex form.
 
 ## Materials in glTF
 
