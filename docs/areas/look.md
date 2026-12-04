@@ -34,9 +34,10 @@ S2's look is in [s2](s2.md).
     UI and other scenes as layers (`look_views`), the draws kept from frame to frame (`look_kept`) and the skinned
     draws skinned once a frame (`skin_once.dart`).
   - `render/materials/`: S2's compiled materials and their buffers (`t3_material.dart`), the program choice by pass
-    CRC (`program_choice.dart`) and the glTF material reader of both seasons (`look_material.dart`,
+    CRC (`program_choice.dart`), the glTF material reader of both seasons (`look_material.dart`,
     `readLookMaterial`), whose `LookMaterial` `SliceAssets` gives each mesh batch beside its compiled record and
-    property chain (`SliceMaterial`).
+    property chain (`SliceMaterial`), and the reader of an S2 mesh's stored streams (`mesh_streams.dart`), the
+    glTF attributes `_STORED_<SEMANTIC>_<set>` of the mesh `<mesh> streams`.
 - `packages/mcsm_look_scene` — the programs and the slice's side of the runner both seasons share:
   - `shaders/frame/Frame/`: our own program set (the screen quad for overlays and cursors, the sprite program for both
     seasons' texts and S1's particles, the upscale program for a render scale, the grading, SMAA's edges, the skinning
@@ -211,8 +212,10 @@ S2's look is in [s2](s2.md).
 
 - The S2 builder takes a draw's switches from the glTF description of its material and its values, texture inputs and
   pass CRCs from the compiled record and the chain, until the folded Mesh effect draws from the description (the one
-  shader set design, "The reader"). S1's batches read no description: S1's GLBs have no `MCSM_material` yet. Not
-  checked: a player run or replay over the new fields, Ep202 to Ep205, the female overlays.
+  shader set design, "The reader"). The description's values functions, which carry the fields that agents override,
+  are read (`LookMaterial.values`) and drawn by nothing until then. S1's GLBs carry `MCSM_material` from S1's material
+  classification and S1 draws from `TtMaterial` until its effects move into the framework. Not checked: Ep202 to
+  Ep205 and the female overlays after the materials migration.
 
 - Not drawn, with a warning logged: normal and environment maps, the exe's own FXAA for level 1 and the level-1 frame
   itself.

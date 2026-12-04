@@ -79,6 +79,24 @@ records and their reader stay until C5 draws from the description and leave in E
 readers changed in the same commit (the [one engine design](2026-12-04-one-engine-design.md) P3); S2 then needs no
 migration step of its own for them. Check: `mcsm game update` on a copy of Ep201 and the treehouse; `game check`;
 plan replays byte-identical; the player over the treasure room route without a warning.
+Done: the values functions in the design's "Fields that agents override" and the extension's schema
+(`tools/mcsm/lib/src/slice/material_values.dart`, `LookMaterial.values`). Over Ep201 14,295 of its 14,313 standard
+materials have one, in 19 files, and over the treasure room all 1,044, in 11 files; every field that a function sets
+equals its glTF value (`research/2026-12-04/material_migration/check_values.py`) and no texture transform has a
+runtime parameter. S2's stored streams are `_STORED_<SEMANTIC>_<set>`. S1's meshes and rigs carry the fields of
+their D3DMesh materials from S1's classification (`d3dmesh_material_gltf.dart`), which reads the same values from the
+new glbs. The format step is `gameFormat` 2, a refresh of the part `materials` (`meshes/`, `rigs/`, `materials/`,
+`surfaces/`) for both seasons. Two fixes came out of the checks: a part without textures reads each texture's
+sampler state, as a whole slice does, and S1's classification reads a texture's sidecar through the overlays beneath
+the glb's, which a refresh needs as it leaves an episode's meshes in the episode. The checks ran on a copy of the game
+folder with the treehouse, the treasure room, Ep201 and their seasons (`$MCSM_DATA/evidence/shaders/b4/`):
+`mcsm game update --migrations-only --slice=…` migrated the three episodes in 391 s; `game check --files` read every
+file of the copy whole; Ep201's and the treasure room's MCSM_material pass the schema and every stored stream has the
+new names; the plans of the five acceptance moments are byte for byte the line's plans before the step and their
+replays equal them in all 509 targets; D1 on the copied treehouse is identical; the player over the treasure room's
+route to 45 s logs no warning. Not checked: the seasons' balance after the migration, which writes `s1.zip` and
+`s2.zip` again (5.8 and 9.6 GB) and was left out of the copy for the disk; Ep202 to Ep205 and the female overlays;
+the Khronos validator over the new fields; Vulkan. The live game folder needs the migration (`mcsm game update`).
 
 ## C: the framework
 

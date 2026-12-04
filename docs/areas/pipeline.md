@@ -199,11 +199,14 @@ season's install of the same places without the options and without the checks.
 - `--only=shaders` writes S2's `shaders/` and its bundles, with the meshes and materials that choose its programs
   (`drawablePasses` reads them from the slice): the refresh for a change of the effects (`effects/mesh.glsl` and the
   rest), into a slice folder of its own (`--out`), whose `shaders/` then replaces the episode's copy's.
-- `--only=materials` writes S2's meshes and materials-only glTFs with their glTF materials and the custom surfaces in
-  `surfaces/` ([material extension](../formats/port/material-extension.md)). It translates the shaders for the Mesh
-  bodies that the surfaces come from and leaves them out. The glTF material stage (`writeGltfMaterials`) also runs in
-  every whole S2 slice after the shaders, and rewrites only the JSON chunk of each mesh's `.glb`. Ep201's part took
-  7.1 minutes on the workstation in the container with 8 CPUs, the build hooks included.
+- `--only=materials` writes the meshes, rigs and materials-only glTFs with their glTF materials
+  ([material extension](../formats/port/material-extension.md)), and for S2 the custom surfaces and the values
+  functions in `surfaces/`. It translates S2's shaders for the Mesh bodies that the surfaces come from and leaves them
+  out. S1's materials take their fields from S1's material classification (`writeD3dMeshGltfMaterials`). The glTF
+  material stage also runs in every whole slice after the shaders, and rewrites only the JSON chunk of each `.glb`. A
+  part that writes meshes without the textures reads each texture's sampler state from the install, and its meshes
+  equal a whole slice's. Ep201's part took 7.1 minutes on the workstation in the container with 8 CPUs, the build
+  hooks included.
 - `--only=logic` writes what a headless session reads: each texture's sidecar without its texels (`textureSidecar`, no
   decode) and no probes, Enlighten folders or shaders. Ep201's logic slice is 3.9 GB, where its lightmaps would fill
   the disk. A player needs the full slice.
@@ -447,8 +450,11 @@ season's install of the same places without the options and without the checks.
 - The registry in `tools/mcsm/lib/src/game/game_migrations.dart` lists each step from one format to the next with its
   kind: a mark (no file changes), a recook (cook steps `agents`, `symbols`, `branches`, `programs`, `schedule` again in
   place), a refresh (`mcsm slice --only=<part>` over a copy of the folders that the part writes, `textures/`,
-  `shaders/` or the preload records, then taken with `--only`) or a remake (sliced and cooked whole). The first step,
-  0 to 1, is a mark of the folders made before formats were recorded.
+  `shaders/`, the preload records or the materials part's `meshes/`, `rigs/`, `materials/` and `surfaces/`, then taken
+  with `--only`) or a remake (sliced and cooked whole). The first step, 0 to 1, is a mark of the folders made before
+  formats were recorded. The step 1 to 2 refreshes the `materials` part of both seasons and breaks the players of
+  format 1: the glTF materials with their values functions, S2's stored streams as `_STORED_<SEMANTIC>_<set>` and
+  S1's fields from its classification.
 - An overlay's steps fold into one plan: a remake alone when any step remakes or the format is below `remakeBelow`,
   else the parts once and then the cook steps once in the cook's order. `mcsm game update` runs the plans before its
   remakes (`game_migrate.dart`, the work in `game_migrate_work.dart`). Each overlay gets `migrating: <format>` first,
@@ -526,9 +532,9 @@ season's install of the same places without the options and without the checks.
   from a new cook only in the case of a few names (`root`/`Root` in ep102, ep104, ep105 and ep107; `button`, `name`,
   `c` in each S2 overlay, from the old regex's quote pairing). Only the debug panel, the census and the episode check
   read them and they take the new output at each overlay's next refresh or remake.
-- The migrations' work with the real slicer and cook (`ToolWork`: a recook in place on a packed episode, a refresh over
-  a copy, a remake) has run only through tests with a fake slicer; the first registry step is a mark, which runs no
-  tool. The first recook or refresh migration is checked on a copy of an episode before it lands.
+- The migrations' work with the real slicer and cook: the refresh of the materials part ran on a copy of the treehouse,
+  the treasure room and Ep201 (391 s for the three), without the seasons' balance, which writes each season's archive
+  again (`s1.zip` 5.8 GB, `s2.zip` 9.6 GB). A recook and a remake have run only through tests with a fake slicer.
 - S2 readers: `.probe` (TetrahedralMeshData); the slicer leaves S2's `.probe` files as failed assets (`probe: not
   MSV5`).
 - The UI and logic scenes S2's Lua adds to the treasure room (`--add-scenes`, as the S1 treehouse slice has) are not
