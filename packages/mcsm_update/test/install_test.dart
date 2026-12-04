@@ -35,13 +35,24 @@ void main() {
       ),
       '/home/a/Lectern-0.1.0-linux-x64.AppImage',
     );
-    expect(
-      assetKey('/Applications/Lectern.app', os: 'macos'),
-      'macos-universal',
-    );
-    expect(assetKey('C:/Games/Lectern', os: 'windows'), 'windows-x64');
-    expect(assetKey('/home/a/Lectern.AppImage', os: 'linux'), 'linux-x64');
-    expect(assetKey('/opt/Lectern', os: 'linux'), 'linux-x64-tarball');
+    for (final cpu in ['x64', 'arm64']) {
+      expect(
+        assetKey('/Applications/Lectern.app', os: 'macos', cpu: cpu),
+        'macos-universal',
+      );
+      expect(
+        assetKey('C:/Games/Lectern', os: 'windows', cpu: cpu),
+        'windows-$cpu',
+      );
+      expect(
+        assetKey('/home/a/Lectern.AppImage', os: 'linux', cpu: cpu),
+        'linux-$cpu',
+      );
+      expect(
+        assetKey('/opt/Lectern', os: 'linux', cpu: cpu),
+        'linux-$cpu-tarball',
+      );
+    }
     expect(
       startPath('/Applications/Lectern.app', name: 'Lectern', os: 'macos'),
       '/Applications/Lectern.app',
@@ -54,6 +65,13 @@ void main() {
       startPath('/a/L.AppImage', name: 'lectern', os: 'linux'),
       '/a/L.AppImage',
     );
+  });
+
+  test('the asset of this computer is the one of its CPU', () {
+    final cpu = runningCpu();
+    expect(cpu, anyOf('x64', 'arm64'));
+    expect(assetKey('/opt/Lectern', os: 'linux'), 'linux-$cpu-tarball');
+    expect(assetKey('C:/Games/Lectern', os: 'windows'), 'windows-$cpu');
   });
 
   test('a translocated app cannot be replaced', () {

@@ -9,11 +9,7 @@ import 'package:mcsm_update/mcsm_update.dart';
 final testSeed = base64.encode([for (var i = 1; i <= 32; i++) i]);
 
 /// The asset key of this computer for a bundle that is a folder.
-String get hereKey => Platform.isMacOS
-    ? 'macos-universal'
-    : Platform.isWindows
-    ? 'windows-x64'
-    : 'linux-x64-tarball';
+String get hereKey => assetKey('Lectern');
 
 /// A tarball of a bundle folder `Lectern` of [version].
 List<int> bundleTarball(String version) {

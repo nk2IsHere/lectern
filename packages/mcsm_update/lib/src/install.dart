@@ -1,6 +1,7 @@
 // The installed bundle of a release on each OS, the release's asset that
 // replaces it and the steps that make a downloaded asset a bundle ready to
 // move in.
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart' show slashed;
@@ -28,16 +29,27 @@ String installedBundle({
   }
 }
 
-/// Returns the key of the release's asset that replaces [bundle] on [os],
-/// one of `macos-universal`, `windows-x64`, `linux-x64` for an AppImage and
-/// `linux-x64-tarball` for a folder.
-String assetKey(String bundle, {String? os}) =>
-    switch (os ?? Platform.operatingSystem) {
-      'macos' => 'macos-universal',
-      'windows' => 'windows-x64',
-      _ when bundle.endsWith('.AppImage') => 'linux-x64',
-      _ => 'linux-x64-tarball',
-    };
+/// Returns the key of the release's asset that replaces [bundle] on [os]
+/// with the CPU [cpu], this OS and the CPU of the running program by
+/// default. The keys are `macos-universal`, `windows-<cpu>`, `linux-<cpu>`
+/// for an AppImage and `linux-<cpu>-tarball` for a folder, where `<cpu>` is
+/// `x64` or `arm64`.
+String assetKey(String bundle, {String? os, String? cpu}) {
+  final c = cpu ?? runningCpu();
+  return switch (os ?? Platform.operatingSystem) {
+    'macos' => 'macos-universal',
+    'windows' => 'windows-$c',
+    _ when bundle.endsWith('.AppImage') => 'linux-$c',
+    _ => 'linux-$c-tarball',
+  };
+}
+
+/// Returns the CPU of the running program, `arm64` or `x64`. An x64 program
+/// that Windows or macOS emulates on an arm64 computer gives `x64`.
+String runningCpu() => switch (Abi.current()) {
+  Abi.macosArm64 || Abi.windowsArm64 || Abi.linuxArm64 => 'arm64',
+  _ => 'x64',
+};
 
 /// Returns the reason [bundle] cannot be replaced, or null where it can.
 /// macOS may run a copy from a random read-only folder or from a disk image,
