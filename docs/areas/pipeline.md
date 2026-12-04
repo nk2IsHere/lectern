@@ -199,6 +199,11 @@ season's install of the same places without the options and without the checks.
 - `--only=shaders` writes S2's `shaders/` and its bundles, with the meshes and materials that choose its programs
   (`drawablePasses` reads them from the slice): the refresh for a change of the effects (`effects/mesh.glsl` and the
   rest), into a slice folder of its own (`--out`), whose `shaders/` then replaces the episode's copy's.
+- `--only=materials` writes S2's meshes and materials-only glTFs with their glTF materials and the custom surfaces in
+  `surfaces/` ([material extension](../formats/port/material-extension.md)). It translates the shaders for the Mesh
+  bodies that the surfaces come from and leaves them out. The glTF material stage (`writeGltfMaterials`) also runs in
+  every whole S2 slice after the shaders, and rewrites only the JSON chunk of each mesh's `.glb`. Ep201's part took
+  7.1 minutes on the workstation in the container with 8 CPUs, the build hooks included.
 - `--only=logic` writes what a headless session reads: each texture's sidecar without its texels (`textureSidecar`, no
   decode) and no probes, Enlighten folders or shaders. Ep201's logic slice is 3.9 GB, where its lightmaps would fill
   the disk. A player needs the full slice.

@@ -48,6 +48,10 @@ extension, then the custom surface files under `surfaces/`; the slice part `--on
 JSON chunk of each `.glb` and keeps its binary chunk. Check: a validator run (the Khronos glTF validator with the
 extension's schema) over every material of Ep201's slice; the materials open in a glTF viewer with their base
 colour, normal and alpha; tests of the writer on the material census's kinds.
+Done: the schema in `docs/formats/port/material-extension.md`, the writer and the stage in `tools/mcsm/lib/src/slice/`
+(`material_gltf.dart`, `material_surface.dart`, `material_lanes.dart`, `slice_material_gltf.dart`), `--only=materials`
+and the checks of `research/2026-12-04/material_gltf/`; the counts and what is not checked are in the design's
+"Writers and readers".
 
 **B3. The reader and the builder.** One glTF material reader for both seasons in `mcsm_look`; the builder takes its
 program choice, its values and its textures from it and maps them to today's programs until the folded effects

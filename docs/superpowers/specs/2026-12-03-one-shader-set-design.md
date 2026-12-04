@@ -250,9 +250,9 @@ Each material is a glTF 2.0 material that a glTF viewer draws close to the game 
 | Value | glTF |
 |---|---|
 | Diffuse texture and colour, object tint | `pbrMetallicRoughness.baseColorTexture`, `baseColorFactor` |
-| Normal map | `normalTexture` |
-| Specular map and colour | `KHR_materials_specular` (`specularColorTexture`, `specularColorFactor`, `specularFactor`) |
-| Gloss | `roughnessFactor` from the exe's lobe power, the exact power in our extension |
+| Normal map | `normalTexture`, with the swizzle `wzy` of its channels in our extension on the texture info |
+| Specular map and colour | `KHR_materials_specular` (`specularColorTexture`, `specularColorFactor`); a map read as its red channel with the swizzle `xxx` |
+| Gloss | `roughnessFactor` as 1 − gloss for a viewer, the exact gloss or `specularRed` in our extension |
 | Emissive | `emissiveTexture`, `emissiveFactor`, `KHR_materials_emissive_strength` |
 | Unlit | `KHR_materials_unlit` |
 | Cloth sheen | `KHR_materials_sheen` |
@@ -283,9 +283,9 @@ Our extension `MCSM_material` holds the rest, by name and never by the exe's key
 | Field | Meaning |
 |---|---|
 | `effect` | the effect file that draws the material in the main pass; the depth passes follow from it |
-| `surface` | `standard`, or a custom surface as `<uri>#<function>`, such as `surfaces/9f5ea522.glsl#surface_9f5ea522` |
-| `lightingModel` | `unlit`, `vertexLit`, `diffuse`, `phong`, `phongGloss`, `toon`, `pbs`, `cloth`, `hair`, `skin`, `hybridCloth`, `water` (the 12 light models of the exe and water's dielectric); a specialized feature |
-| `lobePower` | the exact specular exponent, where `roughnessFactor` is the viewer's approximation |
+| `surface` | `standard`, a custom surface as `<uri>#<function>`, such as `surfaces/9f5ea522a1b2c3d4.glsl#surface_9f5ea522a1b2c3d4`, or `translated` for a material with no generated surface |
+| `lightingModel` | `unlit`, `vertexLit`, `diffuse`, `phong`, `phongGloss`, `toon`, `pbs`, `pbs2`, `cloth`, `hair`, `skin`, `hybridCloth` (the 12 light models of the exe); a specialized feature. The standard surface's switch, water's dielectric included, is `shading` |
+| `lobePower` | the cloth's exact specular exponent, not written yet (step C5) |
 | `blend` | a blend mode that `alphaMode` lacks: `add`, `multiply`, `screen` and the rest of the exe's table; absent for opaque, mask and alpha |
 | `glow` | the glow target's factor and texture; its presence selects the program with the glow target |
 | `environment` | the environment map and its intensity (MESH_SPECULAR_ENVIRONMENT) |
@@ -425,12 +425,28 @@ the exe's buffer layout. The CRC stays only for the tests, in the oracle slice m
 
 ### Writers and readers
 
-- The slicer's material stage (`slice_materials.dart`, `material_record.dart` of `mcsm_look`) writes the glTF
-  material from the T3MaterialData mirror: the role keys of the native graphics design's N0 to the standard fields,
-  the light model record to `lightingModel`, the channels to `glow`, then the surface: standard when the generated
-  surface equals the standard surface on the differential test, else a custom surface file.
-- A new slice part `--only=materials` rewrites the JSON chunk of each mesh's `.glb` and each `materials/<file>.gltf`
-  and keeps the binary chunks. The migration uses it.
+- The slicer's glTF material stage (`writeGltfMaterials` in `slice_material_gltf.dart`, the writer
+  `material_gltf.dart` and `material_surface.dart`) runs after the shaders, since a material's surface is the Mesh
+  body of its CRC. It takes each material's chain and buffers as the renderer does (`SliceAssets`,
+  `materialBuffers`), picks the main-pass CRC of the blend class of its `Material - Blend Mode`, and writes the
+  standard fields where `standardFields` maps that body's surface, else a custom surface file. The schema is in
+  [material extension](../../formats/port/material-extension.md).
+- Three facts of the census are settled there. The normal map stays one texture and its texture info carries the
+  swizzle `wzy`; a viewer that does not know the extension draws the normal wrong. A specular colour that is a number
+  in the shader is `specularColorFactor` like a parameter's. A gloss from the specular map's red channel is `gloss`
+  `specularRed` and a mask in a map's red channel the swizzle `xxx`.
+- The slice part `--only=materials` writes the meshes, the materials-only glTFs and `surfaces/`; the stage rewrites
+  the JSON chunk of each mesh's `.glb` and keeps its binary chunk. A refresh of the part needs the folders `meshes`,
+  `materials` and `surfaces` (step B4).
+- Ep201's part from the install has 14,936 materials with records, 14,313 standard, 579 custom with 27 surface
+  files and 44 with no generated surface (`translated`); the stage over the game folder's overlay gives the same
+  fields for every material. The 437 materials more than B1's count are custom because the CRC of their blend
+  class reads a base colour factor that is not a constant. The Khronos glTF validator (2.0.0-dev.3.10) finds no
+  error and no warning in the part's 9,651 files, and every `MCSM_material` passes the schema
+  (`research/2026-12-04/material_gltf/`). Three.js draws the materials with their base colour, alpha and the
+  swizzled normal maps.
+- Not checked are the cloth's lobe power, which no field holds yet, the outline and line passes, the orientation of
+  the normal map's green against glTF's bitangent, and a material's values with an agent's runtime keys.
 - The cook reads the glTF materials for the pulled material rows and compiles the episode's custom-surface programs.
 - The renderer of both seasons reads the glTF material through one reader; S1's material classification
   (`mcsm_look/materials/`) becomes the S1 converter's writer of the same fields.
