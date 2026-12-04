@@ -5,6 +5,7 @@ import 'package:mcsm_look/mcsm_look.dart';
 
 import 'material_lanes.dart';
 import 'material_surface.dart';
+import 'material_values.dart';
 
 /// The glTF extension of our own material fields
 /// (formats/port/material-extension.md).
@@ -55,6 +56,17 @@ class MaterialSource {
 class GltfMaterial {
   GltfMaterial(this.fields, this.used, this.surface, this.refusal);
   final Map<String, Object?> fields;
+
+  /// The values function of a standard material whose fields runtime
+  /// parameters feed.
+  ValuesFunction? values;
+
+  /// The reason that such a material has no values function, its fields
+  /// then plain values with their runtime names.
+  String? valuesRefusal;
+
+  /// The texture fields whose coordinates a runtime parameter feeds.
+  int runtimeTransforms = 0;
 
   /// False when the body's pre-shader code is another material's and gives
   /// other values than this material's byte code (sameValues).
@@ -131,7 +143,7 @@ GltfMaterial? gltfMaterial(MaterialSource m) {
     out = w.custom((values, part), fit.refusal!);
   } else {
     try {
-      out = w.standard(fit.fields!);
+      out = w.standard(fit.fields!, values);
     } on LaneError catch (e) {
       return _Writer(m, slot, buffers, mode).custom((values, part), e.why);
     }
@@ -148,6 +160,12 @@ class _Writer {
   final used = <String>{};
   final runtime = <String, Object?>{};
   final empty = <String>[];
+
+  /// The lanes and the runtime names of each field that runtime parameters
+  /// feed.
+  final computed = <String, List<Lane>>{};
+  final computedRuntime = <String, Object>{};
+  int runtimeTransforms = 0;
 
   late final scalars = MaterialScalars(
     buffers.base,
@@ -214,6 +232,9 @@ class _Writer {
       return null;
     }
     if (uv == null) return {'index': index};
+    if (parameterKeys(slot, uv, _preInputs).any((k) => _runtimeOf(k) != null)) {
+      runtimeTransforms++;
+    }
     final UvAffine a;
     try {
       a = uvAffine(uv, scalars);
@@ -235,13 +256,18 @@ class _Writer {
     final lanes = f.values[field]!;
     final keys = parameterKeys(slot, lanes, _preInputs);
     final over = [for (final k in keys) ?_runtimeOf(k)];
-    if (over.isNotEmpty) runtime[field] = over.length == 1 ? over.single : over;
+    if (over.isNotEmpty) {
+      computed[field] = lanes;
+      computedRuntime[field] = over.length == 1 ? over.single : over;
+    }
     return [for (final l in lanes) scalars.value(l)];
   }
 
   late final _preInputs = preShaderInputsOf(slot);
 
-  GltfMaterial standard(StandardFields f) {
+  /// The standard form from the fields [f] and the Mesh body's pre-shader
+  /// [values].
+  GltfMaterial standard(StandardFields f, String values) {
     final defines = {
       for (final d in f.defines)
         d.split(' ')[1].split('(').first: d.split(' ').skip(2).join(' '),
@@ -389,7 +415,43 @@ class _Writer {
         if (has('STANDARD_GLOW_ALPHA')) 'alpha': true,
       };
     }
-    return _done(out, ext, own, exact, null, null);
+    ValuesFunction? fn;
+    String? refused;
+    if (computed.isNotEmpty) {
+      try {
+        fn = valuesFunction(values, computed, slot, m.name);
+        own['values'] = {'function': fn.uri, 'fields': fn.fields};
+        own['parameters'] = _parameters(fn.members);
+      } on LaneError catch (e) {
+        refused = e.why;
+      } on FormatException catch (e) {
+        refused = e.message;
+      }
+      if (fn == null) runtime.addAll(computedRuntime);
+    }
+    return _done(out, ext, own, exact, null, null)
+      ..values = fn
+      ..valuesRefusal = refused;
+  }
+
+  /// The values of the block's [members] from the material's buffers, by
+  /// member name. Each member's runtime name goes into [runtime].
+  Map<String, Object?> _parameters(List<SurfaceMember> members) {
+    final params = <String, Object?>{};
+    for (final member in members) {
+      final v = [
+        for (final (b, i) in member.scalars)
+          switch (b) {
+            0 => _at(buffers.base, i),
+            1 => _at(buffers.main, i),
+            _ => _at(buffers.inputs, i),
+          },
+      ];
+      params[member.name] = v.length == 1 ? v.single : v;
+      final key = member.key.split('#').first;
+      if (_runtimeOf(key) case final r?) runtime[member.name] = r;
+    }
+    return params;
   }
 
   /// The coordinates of the environment's mask, a UV set with its transform
@@ -483,20 +545,7 @@ class _Writer {
     }
     if (s != null) {
       if (s.flags.isNotEmpty) own['flags'] = s.flags;
-      final params = <String, Object?>{};
-      for (final member in s.members) {
-        final v = [
-          for (final (b, i) in member.scalars)
-            switch (b) {
-              0 => _at(buffers.base, i),
-              1 => _at(buffers.main, i),
-              _ => _at(buffers.inputs, i),
-            },
-        ];
-        params[member.name] = v.length == 1 ? v.single : v;
-        final key = member.key.split('#').first;
-        if (_runtimeOf(key) case final r?) runtime[member.name] = r;
-      }
+      final params = _parameters(s.members);
       if (params.isNotEmpty) own['parameters'] = params;
       final textures = <String, Object?>{};
       for (final MapEntry(key: input, value: role) in s.roles.entries) {
@@ -531,7 +580,8 @@ class _Writer {
       ..addAll(ext.keys)
       ..add(ownMaterialExtension);
     out['extensions'] = {...ext, ownMaterialExtension: own};
-    return GltfMaterial(out, used, s, refusal);
+    return GltfMaterial(out, used, s, refusal)
+      ..runtimeTransforms = runtimeTransforms;
   }
 }
 

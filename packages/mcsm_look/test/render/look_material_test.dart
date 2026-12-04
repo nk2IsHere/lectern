@@ -137,6 +137,56 @@ void main() {
     expect(m.runtimeOf('sway'), 'Material - Sway Amount');
   });
 
+  test('a values function with its fields, block and runtime names', () {
+    final m = readLookMaterial({
+      'emissiveFactor': [1.0, 0.5, 0.0],
+      'extensions': {
+        'MCSM_material': {
+          'effect': 'mesh_clustered',
+          'surface': 'standard',
+          'lightingModel': 'diffuse',
+          'values': {
+            'function':
+                'surfaces/9a41c2d07be35f10.glsl#values_9a41c2d07be35f10',
+            'fields': ['emissiveFactor'],
+          },
+          'parameters': {
+            'emissiveColor': [1.0, 0.5, 0.0, 1.0],
+            'emissiveIntensity': 2.0,
+          },
+          'runtime': {'emissiveIntensity': 'Material - Emissive Intensity'},
+        },
+      },
+    }, doc())!;
+    expect(m.values, 'surfaces/9a41c2d07be35f10.glsl#values_9a41c2d07be35f10');
+    expect(m.valueFields, {'emissiveFactor'});
+    expect(m.parameters['emissiveIntensity'], 2.0);
+    expect(m.runtimeOf('emissiveIntensity'), 'Material - Emissive Intensity');
+    expect(m.runtimeOf('emissiveFactor'), isNull);
+  });
+
+  test('a D3DMesh material with its lobe and outline', () {
+    final m = readLookMaterial({
+      'extensions': {
+        'MCSM_material': {
+          'effect': 'mesh_four_lights',
+          'surface': 'standard',
+          'lightingModel': 'phong',
+          'lobePower': 5.0,
+          'outline': {
+            'size': 0.02,
+            'color': [0.0, 0.0, 0.0, 1.0],
+          },
+        },
+      },
+    }, doc())!;
+    expect(m.effect, 'mesh_four_lights');
+    expect(m.lobePower, 5.0);
+    expect(m.outline!['size'], 0.02);
+    expect(m.values, isNull);
+    expect(m.valueFields, isEmpty);
+  });
+
   test('a material without the extension has no description', () {
     // An S1 mesh of today, whose material holds the base colour only.
     expect(

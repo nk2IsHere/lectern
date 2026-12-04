@@ -19,8 +19,15 @@ class GltfMaterialsSummary {
   /// with a body whose pre-shader code is another material's.
   int empty = 0, exact = 0, runtime = 0, foreignValues = 0;
 
-  /// The custom surfaces written.
+  /// Standard materials with a values function, those whose runtime fields
+  /// have none by reason, and texture fields whose coordinates a runtime
+  /// parameter feeds.
+  int values = 0, runtimeTransforms = 0;
+  final valuesRefusals = <String, int>{};
+
+  /// The custom surfaces and the values functions written.
   final surfaces = <String>{};
+  final valueFiles = <String>{};
 
   /// Materials that no record or chain was found for, by file.
   final missing = <String>[];
@@ -35,6 +42,10 @@ class GltfMaterialsSummary {
     'exact': exact,
     'runtime': runtime,
     'foreignValues': foreignValues,
+    'values': values,
+    'valueFiles': valueFiles.length,
+    'valuesRefusals': valuesRefusals,
+    'runtimeTransforms': runtimeTransforms,
     'missing': missing,
     'refusals': Map.fromEntries(
       refusals.entries.toList()..sort((a, b) => b.value.compareTo(a.value)),
@@ -130,6 +141,14 @@ GltfMaterialsSummary writeGltfMaterials(
       if (!g.ownValues) summary.foreignValues++;
       if (g.surface case final s? when summary.surfaces.add(s.path)) {
         write(s.path, utf8.encode(s.text));
+      }
+      summary.runtimeTransforms += g.runtimeTransforms;
+      if (g.valuesRefusal case final why?) {
+        summary.valuesRefusals[why] = (summary.valuesRefusals[why] ?? 0) + 1;
+      }
+      if (g.values case final v?) {
+        summary.values++;
+        if (summary.valueFiles.add(v.path)) write(v.path, utf8.encode(v.text));
       }
     }
     if (!changed) continue;

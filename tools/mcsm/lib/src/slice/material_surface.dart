@@ -63,7 +63,7 @@ CustomSurface customSurface(
   Map<String, Object?> slot,
   String? Function(String key) name,
 ) {
-  final members = _members(slot, name);
+  final members = surfaceMembers(slot, name);
   final byScalar = <(int, int), (SurfaceMember, int)>{};
   for (final m in members) {
     for (final (i, s) in m.scalars.indexed) {
@@ -98,47 +98,13 @@ CustomSurface customSurface(
     throw const FormatException('a whole material row');
   }
 
-  // The pre-shader values, from the inputs that the renderer appends after
-  // the rows, then the material time.
-  final inputs = slot['inputs'] as int;
-  final lines = <String>[];
-  final names = <String>[];
-  if (values.trim().isNotEmpty) {
-    final read = RegExp(r'uintBitsToFloat\(cb\d+\.data\[(\d+)\]\.([xyzw])\)');
-    final rows = (slot['rows'] as List).cast<int>().toSet();
-    FormatException? last;
-    for (final size in rows) {
-      final first = (size + 3) ~/ 4 * 4;
-      try {
-        final out = <String>[];
-        for (final m in RegExp(
-          r'^  (pre\d+) = (.*);$',
-          multiLine: true,
-        ).allMatches(values)) {
-          out.add(
-            '  ${m[1]} = ${m[2]!.replaceAllMapped(read, (r) {
-              final i = int.parse(r[1]!) * 4 + 'xyzw'.indexOf(r[2]!) - first;
-              if (i == inputs) return 'Object.sObjectMaterialTime';
-              if (i < 0 || i > inputs) {
-                throw const FormatException('a read outside the inputs');
-              }
-              return member((2, i), 'pre-shader input $i');
-            })};',
-          );
-          names.add(m[1]!);
-        }
-        lines
-          ..clear()
-          ..addAll(out);
-        last = null;
-        break;
-      } on FormatException catch (e) {
-        names.clear();
-        last = e;
-      }
-    }
-    if (last != null) throw last;
-  }
+  final pre = bodyPreShaders(
+    values,
+    slot,
+    (i) => member((2, i), 'pre-shader input $i'),
+  );
+  final lines = [for (final (n, e) in pre) '  $n = $e;'];
+  final names = [for (final (n, _) in pre) n];
 
   final roles = <int, String>{};
   final textures = (slot['textures'] as List? ?? const []).cast<Map>();
@@ -223,9 +189,70 @@ CustomSurface customSurface(
   ], roles);
 }
 
+/// The pre-shader values of a Mesh body's [values] (the text before its
+/// effect) as their names and GLSL, in order. Each read of the material's
+/// input scalar i is [input] of i, and a read past the inputs is
+/// `Object.sObjectMaterialTime`. [only] keeps the values of those names and
+/// the values they read, and null keeps every value. Throws
+/// [FormatException] for a read outside the inputs and the time.
+List<(String, String)> bodyPreShaders(
+  String values,
+  Map<String, Object?> slot,
+  String Function(int input) input, {
+  Set<String>? only,
+}) {
+  if (values.trim().isEmpty) return const [];
+  final all = [
+    for (final m in RegExp(
+      r'^  (pre\d+) = (.*);$',
+      multiLine: true,
+    ).allMatches(values))
+      (m[1]!, m[2]!),
+  ];
+  final keep = only == null ? null : {...only};
+  if (keep != null) {
+    for (final (n, e) in all.reversed) {
+      if (!keep.contains(n)) continue;
+      for (final r in RegExp(r'\b(pre\d+)\b').allMatches(e)) {
+        keep.add(r[1]!);
+      }
+    }
+  }
+  final read = RegExp(r'uintBitsToFloat\(cb\d+\.data\[(\d+)\]\.([xyzw])\)');
+  final inputs = slot['inputs'] as int;
+  final rows = (slot['rows'] as List).cast<int>().toSet();
+  FormatException? last;
+  // The inputs follow the material's rows, and the rows' size is the one
+  // that reads every input inside them.
+  for (final size in rows) {
+    final first = (size + 3) ~/ 4 * 4;
+    try {
+      return [
+        for (final (n, e) in all)
+          if (keep == null || keep.contains(n))
+            (
+              n,
+              e.replaceAllMapped(read, (r) {
+                final i = int.parse(r[1]!) * 4 + 'xyzw'.indexOf(r[2]!) - first;
+                if (i == inputs) return 'Object.sObjectMaterialTime';
+                if (i < 0 || i > inputs) {
+                  throw const FormatException('a read outside the inputs');
+                }
+                return input(i);
+              }),
+            ),
+      ];
+    } on FormatException catch (e) {
+      last = e;
+    }
+  }
+  if (last != null) throw last;
+  return const [];
+}
+
 /// The parameters and UV transforms of [slot] as members, each with the
-/// scalars it fills.
-List<SurfaceMember> _members(
+/// scalars it fills. [name] gives a key's name or null.
+List<SurfaceMember> surfaceMembers(
   Map<String, Object?> slot,
   String? Function(String key) name,
 ) {

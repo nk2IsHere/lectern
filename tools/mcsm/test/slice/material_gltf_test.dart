@@ -392,10 +392,49 @@ void main() {
           '0000000000000010': [0.5, 0.5, 0.5],
         },
       );
+      // The colour that an agent overrides is computed by the values
+      // function from its parameter, and the parameter has the runtime name.
+      final v = g.values!;
       expect(own(g)['runtime'], {
         'baseColorTexture': '00000000000000f1',
-        'baseColorFactor': '00000000000000f0',
+        'p00000000': '00000000000000f0',
       });
+      expect(own(g)['values'], {
+        'function': 'surfaces/${v.hash}.glsl#values_${v.hash}',
+        'fields': ['baseColorFactor'],
+      });
+      expect(own(g)['parameters'], {
+        'p00000000': [0.5, 0.5, 0.5],
+      });
+      expect(pbr(g)['baseColorFactor'], [0.5, 0.5, 0.5, 1.0]);
+      expect(
+        v.text,
+        'uniform Material_${v.hash} {\n'
+        '  vec3 p00000000;\n'
+        '};\n'
+        'vec3 baseColorFactor_${v.hash};\n'
+        'void values_${v.hash}() {\n'
+        '  baseColorFactor_${v.hash} = p00000000.xyz;\n'
+        '}\n',
+      );
+    });
+
+    test('a runtime value that no parameter holds keeps its plain form', () {
+      final g = write(
+        record(
+          textures: {3: diffuse},
+          parameters: [parameter('0000000000000010', 0)],
+          runtime: {'0000000000000010': '00000000000000f0'},
+        ),
+        surface(
+          '  o.albedo = (TEX(3), s.uv0).xyz * '
+          '(MATERIAL_BASE(0).x * MATERIAL_BASE(1).x));',
+        ),
+        keys: {'0000000000000010': 0.5},
+      );
+      expect(g.values, isNull);
+      expect(g.valuesRefusal, 'B.4 reads no parameter');
+      expect(own(g)['runtime'], {'baseColorFactor': '00000000000000f0'});
     });
   });
 
@@ -452,6 +491,43 @@ void main() {
       );
       expect(own(g)['glow'], {'factor': 0.75});
       expect(g.ownValues, isTrue);
+      expect(g.values, isNull);
+    });
+
+    test('compute a runtime field in the values function', () {
+      final g = write(
+        {
+          ...r,
+          'runtime': {'0000000000000010': '00000000000000f0'},
+        },
+        surface(
+          '  o.albedo = TEX(3), s.uv0).xyz;\n'
+          '  o.glow = pre1.x;',
+        ),
+        keys: {'0000000000000010': 0.375},
+        values:
+            'vec4 pre0, pre1, pre2;\nvoid materialValues() {\n'
+            '  pre0 = vec4(uintBitsToFloat(cb4.data[2].x));\n'
+            '  pre1 = pre0 * 2.0;\n'
+            '  pre2 = vec4(Object.sObjectMaterialTime);\n}\n',
+      );
+      final v = g.values!;
+      expect(own(g)['glow'], {'factor': 0.75});
+      expect(own(g)['parameters'], {'p00000000': 0.375});
+      expect(own(g)['runtime'], {'p00000000': '00000000000000f0'});
+      // The value that no field reads is left out.
+      expect(
+        v.text,
+        'uniform Material_${v.hash} {\n'
+        '  float p00000000;\n'
+        '};\n'
+        'float glow_${v.hash};\n'
+        'void values_${v.hash}() {\n'
+        '  vec4 pre0 = vec4(p00000000);\n'
+        '  vec4 pre1 = pre0 * 2.0;\n'
+        '  glow_${v.hash} = pre1.x;\n'
+        '}\n',
+      );
     });
   });
 

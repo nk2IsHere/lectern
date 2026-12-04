@@ -30,6 +30,7 @@ final class LookMaterial {
             _ext(m, 'KHR_materials_specular')?['specularColorFactor'],
       ),
       gloss = own['gloss'],
+      lobePower = _num(own['lobePower']),
       emissive = doc.field(m['emissiveTexture']),
       emissiveFactor = _emissive(m, own),
       environment = _Environment.of(own['environment'], doc),
@@ -38,6 +39,13 @@ final class LookMaterial {
           : (own['glow'] as Map).cast<String, Object?>(),
       parameters = ((own['parameters'] as Map?) ?? const {})
           .cast<String, Object?>(),
+      values = (own['values'] as Map?)?['function'] as String?,
+      valueFields = {
+        for (final f
+            in ((own['values'] as Map?)?['fields'] as List?) ?? const [])
+          f as String,
+      },
+      outline = (own['outline'] as Map?)?.cast<String, Object?>(),
       textures = {
         for (final MapEntry(:key, :value)
             in ((own['textures'] as Map?) ?? const {}).entries)
@@ -84,16 +92,28 @@ final class LookMaterial {
 
   /// A number, `specularRed` or null.
   final Object? gloss;
+
+  /// The specular lobe's exponent over the cosine of the reflection's angle.
+  final double? lobePower;
   final EnvironmentField? environment;
 
   /// The glow's `factor`, `emissive` and `alpha`, or null when the material
   /// writes no glow.
   final Map<String, Object?>? glow;
 
-  /// A custom surface's block values and textures by member and sampler
-  /// name.
+  /// The block values of a custom surface or a values function by member
+  /// name, and a custom surface's textures by sampler name.
   final Map<String, Object?> parameters;
   final Map<String, TextureField> textures;
+
+  /// The values function as `<uri>#<function>`, or null, and the standard
+  /// values it sets, such as `emissiveFactor`.
+  final String? values;
+  final Set<String> valueFields;
+
+  /// The toon outline's `size`, `color`, `invertColor`, `minZSize` and
+  /// `maxZSize`, or null for a material without one.
+  final Map<String, Object?>? outline;
 
   /// The fields whose texture input holds no texture.
   final Set<String> emptyTextures;

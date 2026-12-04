@@ -198,7 +198,7 @@ extension _SliceMaterials on SliceRun {
       for (final m in s.missing) {
         warnings.add('material $m: no record or chain');
       }
-      return [for (final p in s.surfaces) p];
+      return [...s.surfaces, ...s.valueFiles];
     });
   }
 }
