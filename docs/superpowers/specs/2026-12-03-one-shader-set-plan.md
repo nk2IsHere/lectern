@@ -411,15 +411,22 @@ alpha form drawn and pre-Z.
   levels, the others by 1 or 2: invisible. Neither the place of the UV transform (a replay with it in the pixel stage
   differs in the same 34 pixels) nor the alpha test (one fused step as the slice's compile takes it, the same
   targets, `replays_fused.log`, `sweep-alpha-test.log`) changes them. The player over the treasure room's route to
-  45 s logs no warning (`route_tr.log`). The replay bench on the Mac (load 10 to 19, `bench.log`) gives a GPU p50 of
-  5.30 and 5.30 ms against the base plans' 5.28 and 5.25 at Ep201's 300 s, 7.07 and 6.73 against 7.16 and 6.44 at
-  381 s and 6.22 and 6.25 against 6.13 and 6.10 at the treasure room's 30 s, and a record p50 1.1 to 1.3 ms longer at
-  381 s, whose 824 draws of the effect take buckets and pipelines of their own where the merged programs shared
-  theirs.
-  Not checked: Vulkan, a build with `constants: defines`, Ep202 to Ep205 and the female overlays, a pulled draw's
-  refusals (the replay reports none), water and a normalised normal on the harness.
+  45 s logs no warning (`route_tr.log`). The replay bench of Ep201 at 381 s on the Mac first gave a record p50 1.1 to
+  1.3 ms longer than the base plans': a pulled pass binds every resource that a program declares once per bucket, and
+  the effect declared the resources of every light model. With the lightmap, Enlighten, the environment lights, the
+  rig and the line depth static, the light varyings only in the forms that read them and the pixel stage's block read
+  without its transforms, the record p50 is 6.35 and 6.38 ms against 6.03 and 6.16 (`progs/bench3-*.log`), and the
+  GPU p50 6.71 and 6.69 against 6.38 and 6.36: the main pass takes 1.95 ms against 1.63 (`progs/parts-*.log`,
+  `MCSM_REPLAY_PARTS`), 0.15 ms of it the normal map's path that every standard draw carries behind its field bit
+  (`progs/expA*.log`, the effect without it). The replays of these plans (`plans/static`) differ from the base as
+  before (`replays_static.log`), and a sample of the sweep passes (`sweep-static-sample.log`).
 
 Left, in this order:
+- `mesh_clustered`'s cost at Ep201's 381 s: 0.3 ms of GPU in the main pass and 0.3 ms of record over the merged
+  programs. The field bits that change a program's registers (the normal map, the sphere map, the specular and
+  emissive maps) as specialized features, as the merged programs group their members by surface flags, with the
+  record cost of the buckets that they split; then the bench again at the three moments, on the RTX too.
+- The full sweep again after the static light parts, split into two runs under an hour.
 - The linear depth. SceneForceLinearDepth draws the translucent meshes' depth (pass type 7) with the material's
   alpha beside it. Of the 680 shipped pixel stages of its 74 CRCs at quality 0, 608 read the material's values, such
   as an opacity that follows the angle to the view. 328 of the 680 vertex stages read the material's block, 24 of
