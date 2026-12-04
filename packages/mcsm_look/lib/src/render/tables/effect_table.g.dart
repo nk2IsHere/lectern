@@ -11,6 +11,7 @@ const effectTable = <String, EffectInfo>{
     'depth/shadow.frag',
     statics: [
       (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+      (name: 'PULLED', values: [0, 1], vertex: true, pixel: false),
     ],
     constants: [
       (name: 'CASCADE', id: 0),

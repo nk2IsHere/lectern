@@ -649,13 +649,15 @@ final slicePulledLayout = PulledLayout(
 );
 
 /// The pulled passes over the cooked cache in [root], its programs from
-/// `<root>/shaders`, the main pass's merged.
+/// `<root>/shaders`, the main pass's merged, and the app's programs in their
+/// pulled forms ([FramePrograms.pulled]).
 Pulled pulledFrom(FileSource root) => Pulled(
   root,
   Assets(
     root.label,
     ShaderIndex.loadFrom(root) ??
         (throw StateError('no cooked shaders in ${root.label}')),
+    own: FramePrograms.loaded?.pulled,
   ),
   slicePulledLayout,
   merged: _mergedForms(root),

@@ -9,7 +9,8 @@ import 'effect_programs.dart';
 /// A shadow map's draw by the app's effect `depth/shadow`: its program, the
 /// interface of its vertex stage and whether it draws the effect's pixel
 /// stage, the depth clamp of a cascade. A local light's map draws without a
-/// pixel stage.
+/// pixel stage. A pulled pass, the cascades' rows, draws the effect's form
+/// with `PULLED` in place of the program.
 typedef ShadowEffect = ({
   EffectProgram program,
   ShaderRecord vertex,

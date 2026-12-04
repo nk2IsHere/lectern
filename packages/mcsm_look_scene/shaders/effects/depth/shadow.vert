@@ -8,27 +8,41 @@
 // CLIP_PLANES. The engine lacks Direct3D's depth clamp. A cascade keeps its
 // triangles from the clip at the near and far planes here and gives the
 // pixel stage its depth to clamp (formats/s2/lighting.md "The key light's
-// cascades").
+// cascades"). PULLED is the form of a pulled pass, which reads the vertex,
+// the rows and the cascade of its cluster.
 precision highp float;
 precision highp int;
 
 #include "bodies/effect.glsl"
 #include "bodies/buffer_camera.glsl"
-#include "bodies/buffer_object.glsl"
-#include "bodies/buffer_instance.glsl"
-#include "bodies/buffer_mesh_batch.glsl"
 
 // static SKINNED
+// static PULLED
 layout(constant_id = 0) const float CASCADE = 0.0;
 layout(constant_id = 1) const float CLIP_PLANES = 0.0;
 
 uniform textureBuffer sBufferShadowCascades;
-uniform utextureBuffer sBufferStartInstance;
 
+#if PULLED
+#include "bodies/pulled.glsl"
+#if SKINNED
+// The frame's skinning output, its words per vertex in the instance's flags.
+layout(std430) readonly buffer RawSkinOut { uint d[]; } skinOut;
+vec3 vsi0_TEXCOORD7;
+#else
+layout(std430) readonly buffer RawPoolPOSITION { float d[]; } poolPOSITION;
+vec4 vsi0_POSITION0;
+#endif
+#else
+#include "bodies/buffer_object.glsl"
+#include "bodies/buffer_instance.glsl"
+#include "bodies/buffer_mesh_batch.glsl"
+uniform utextureBuffer sBufferStartInstance;
 #if SKINNED
 layout(location = 0) in vec3 vsi0_TEXCOORD7;
 #else
 layout(location = 0) in vec4 vsi0_POSITION0;
+#endif
 #endif
 
 invariant gl_Position;
@@ -58,15 +72,38 @@ float onRow(vec3 w, vec4 r) {
   return fma(1.0, r.w, fma(w.z, r.z, fma(w.y, r.y, w.x * r.x)));
 }
 
+#if PULLED
+void pull() {
+  uint idx = pullVertex();
+  uint v = Instance.baseVertex + idx;
+#if SKINNED
+  uint at = Instance.skinOutput + idx * ((Instance.flags >> 8u) & 0xffu);
+  vsi0_TEXCOORD7 = uintBitsToFloat(uvec3(skinOut.d[at], skinOut.d[at + 1u], skinOut.d[at + 2u]));
+#else
+  vsi0_POSITION0 = vec4(poolPOSITION.d[v * 3u], poolPOSITION.d[v * 3u + 1u], poolPOSITION.d[v * 3u + 2u], 1.0);
+#endif
+}
+
+uint cascadeOf() {
+  return pulledCascade;
+}
+#else
+uint cascadeOf() {
+  return texelFetch(sBufferStartInstance, int(MeshBatch.sMeshBatchIndex)).x + uint(gl_InstanceIndex - gl_BaseInstance);
+}
+#endif
+
 void main() {
+#if PULLED
+  pull();
+#endif
   vec3 w = world();
   vec4 planes = vec4(onRow(w, Camera.sCameraClipPlanes[0]), onRow(w, Camera.sCameraClipPlanes[1]),
                      onRow(w, Camera.sCameraClipPlanes[2]), onRow(w, Camera.sCameraClipPlanes[3]));
   vec4 clip = vec4(1.0);
   vec4 position;
   if (FEATURE(CASCADE)) {
-    uint cascade = texelFetch(sBufferStartInstance, int(MeshBatch.sMeshBatchIndex)).x +
-                   uint(gl_InstanceIndex - gl_BaseInstance);
+    uint cascade = cascadeOf();
     int rows = int(cascade) * 13;
     float x = onRow(w, texelFetch(sBufferShadowCascades, rows + 1));
     float y = onRow(w, texelFetch(sBufferShadowCascades, rows + 2));

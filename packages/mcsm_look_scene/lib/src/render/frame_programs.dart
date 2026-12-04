@@ -11,12 +11,45 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 /// assets. A slice's [RenderAssets] finds them beside its own by their ids,
 /// such as `Frame/quad.vert` and `post/final_resolve.frag`.
 class FramePrograms {
-  FramePrograms(this._libraries, this.records);
+  FramePrograms(this._libraries, this.records) : _entries = const {};
+
+  FramePrograms._view(this._libraries, this.records, this._entries);
 
   final List<gpu.ShaderLibrary> _libraries;
 
   /// Each program's interface, by its id (the cook's `records.json`).
   final Map<String, ShaderRecord> records;
+
+  /// The entry in the libraries of each id that names another form.
+  final Map<String, String> _entries;
+
+  /// The set as a pulled pass draws it, by the ids of the forms that the
+  /// builder gives its draws. A program with the static feature `PULLED` is
+  /// its form with `PULLED` at 1 under the id of its form at 0. A pixel
+  /// stage without it that reads no material texture is itself. A vertex
+  /// stage without it reads vertex inputs and has no pulled form.
+  late final FramePrograms pulled = _pulledForms();
+
+  // alloc-cold: once, on a slice's first pulled pass.
+  FramePrograms _pulledForms() {
+    final out = <String, ShaderRecord>{}, entries = <String, String>{};
+    for (final MapEntry(key: id, value: r) in records.entries) {
+      if (r.statics['PULLED'] case final pulled?) {
+        if (pulled != 1) continue;
+        final plain = id.replaceFirst('.PULLED_1', '');
+        out[plain] = r;
+        entries[plain] = id;
+      } else if (r.stage == 'pixel' &&
+          !r.textures.any((t) => t.name.startsWith(materialInputPrefix))) {
+        out[id] = r;
+      }
+    }
+    return FramePrograms._view(_libraries, out, entries);
+  }
+
+  /// The start of the names of a material's textures, which a pulled pass
+  /// binds as texture arrays.
+  static const materialInputPrefix = 'Sampler_sMaterialInput';
 
   final _shaders = <String, gpu.Shader>{};
 
@@ -74,7 +107,7 @@ class FramePrograms {
   bool has(String id) => records.containsKey(id);
 
   /// Program [id] of the set.
-  gpu.Shader shader(String id) => _shaders[id] ??= _find(id);
+  gpu.Shader shader(String id) => _shaders[id] ??= _find(_entries[id] ?? id);
 
   gpu.Shader _find(String id) {
     for (final lib in _libraries) {

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mcsm_look/mcsm_look.dart' show instanceRow, objectRow;
 import 'package:mcsm_tool/src/cook/cook_programs.dart';
 import 'package:mcsm_tool/src/cook/pulled_program.dart';
 import 'package:test/test.dart';
@@ -213,5 +214,23 @@ void main() {
     );
     expect(g, contains('poolNORMAL.d[v * 3u]'));
     expect(pulledVertex(_vertex, location: 7), isNot(contains('RawSkinOut')));
+  });
+
+  test("the app's pulled body reads the rows and clusters as the cook's "
+      'programs do', () {
+    final body = File(
+      '../../packages/mcsm_look_scene/shaders/effects/bodies/pulled.glsl',
+    ).readAsStringSync();
+    for (final part in [
+      objectRow.glslStruct(),
+      objectRow.glslLoader('pulledObjects.d'),
+      instanceRow.glslStruct(),
+      instanceRow.glslLoader('pulledInstances.d'),
+    ]) {
+      expect(body, contains(part.trimRight()));
+    }
+    expect(body, contains('pulledCascade = cluster >> $cascadeShift;'));
+    expect(body, contains('cluster &= ${(1 << cascadeShift) - 1}u;'));
+    expect(body, contains('cluster * ${clusterIndices}u'));
   });
 }

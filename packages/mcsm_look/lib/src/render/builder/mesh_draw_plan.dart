@@ -385,14 +385,10 @@ DrawPlan _newMeshDrawPlan(
     return r;
   }
 
-  // A shadow map's draw that no pass draws pulled takes the app's effect
-  // where it stands for the slice's program: a local light's map and the
-  // cascades' culled casters (indirect).
-  final shadow =
-      passType == 2 &&
-          (indirect != null || key.dynamicBits & meshShadowCascade == 0)
-      ? shadowEffect(f.index, key, pass)
-      : null;
+  // A shadow map's draw takes the app's effect where it stands for the
+  // slice's program: a local light's map, the cascades' culled casters and
+  // the cascades' rows, which the runner draws in the effect's pulled form.
+  final shadow = passType == 2 ? shadowEffect(f.index, key, pass) : null;
   // A skinned mesh draws from its CS_ApplySkinning output.
   var skinned = false;
   if (d.skinned && streams.isEmpty) {
