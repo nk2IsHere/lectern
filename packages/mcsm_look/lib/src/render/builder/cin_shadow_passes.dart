@@ -12,8 +12,8 @@ import '../exe_matrix.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../lighting/light_env_model.dart';
-import '../shader_index.dart' show Program;
 import 'effect_passes.dart';
+import 'evsm_kernels.dart';
 import 'mesh_draws.dart';
 import 'moment_shadow.dart';
 import 'post_draws.dart';
@@ -164,9 +164,6 @@ final class _RigSlot {
   final direction = Float64List(3);
 
   final blurShadow = KeptMomentShadow();
-  Object? programsOf;
-  int programsBlur = -1;
-  Program? h, v;
   final hBlocks = <String, Uint8List>{};
   final vBlocks = <String, Uint8List>{};
   final hTextures = <String, TextureRef>{};
@@ -457,45 +454,27 @@ void _rigPasses(BuildFrame f, CinRig rig, List<MeshDraw> draws, _RigSlot s) {
   if (radius > 4.5) radius = 4.5;
   final blur = shadowBlur(radius);
   final shadow = s.blurShadow.of(f, radius, _side);
-  if (!identical(s.programsOf, f.index) ||
-      s.programsBlur != blur ||
-      s.h == null ||
-      (s.v == null && blur != 0)) {
-    s
-      ..programsOf = f.index
-      ..programsBlur = blur
-      ..h = c.programOrNull(
-        blur == 0
-            ? 'CS_EnvLightMakeEVSM_Blur0'
-            : 'CS_EnvLightMakeEVSM_Blur${blur}_H',
-        ['SHADOW_RESOLUTION_MED'],
-      )
-      ..v = blur == 0
-          ? null
-          : c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_V', [
-              'SHADOW_RESOLUTION_MED',
-            ]);
-  }
   final d = PostDraws(f);
   if (blur == 0) {
     // No blur (CinRig - Shadow Softness 0): the map's moments as they are.
-    d.dispatch(
+    d.dispatchEffect(
       s.blurH,
-      s.h,
+      EvsmKernels.moments(),
       unblurredGroups(_side),
+      uses: EvsmKernels.momentBlocks,
       blocks: s.hBlocks
         ..['BufferCamera'] = camBytes
-        ..['BufferSimple'] = sharedBufferSimple(f.index.members[11]!).bytes
-        ..['BufferShadow'] = shadow,
+        ..['BufferSimple'] = sharedBufferSimple(f.index.members[11]!).bytes,
       textures: s.hTextures..['Sampler_sPostOutput0'] = PostDraws.tex(map),
       storage: s.hStorage..['u0'] = PostDraws.image(out),
     );
     return;
   }
-  d.dispatch(
+  d.dispatchEffect(
     s.blurH,
-    s.h,
+    EvsmKernels.rows(blur, resolution: _resolution),
     const [1, _side, 1],
+    uses: EvsmKernels.rowBlocks(false),
     blocks: s.hBlocks
       ..['BufferCamera'] = camBytes
       ..['BufferSimple'] = sharedBufferSimple(f.index.members[11]!).bytes
@@ -503,10 +482,11 @@ void _rigPasses(BuildFrame f, CinRig rig, List<MeshDraw> draws, _RigSlot s) {
     textures: s.hTextures..['Sampler_sPostOutput0'] = PostDraws.tex(map),
     storage: s.hStorage..['u0'] = PostDraws.image(temp),
   );
-  d.dispatch(
+  d.dispatchEffect(
     s.blurV,
-    s.v,
+    EvsmKernels.columns(blur, resolution: _resolution),
     const [_side, 1, 1],
+    uses: EvsmKernels.columnBlocks(false),
     blocks: s.vBlocks
       ..['BufferCamera'] = camBytes
       ..['BufferShadow'] = shadow,
@@ -514,6 +494,10 @@ void _rigPasses(BuildFrame f, CinRig rig, List<MeshDraw> draws, _RigSlot s) {
     storage: s.vStorage..['u0'] = PostDraws.image(out),
   );
 }
+
+/// The blurs' form for the rig's 504-texel map, the exe's
+/// SHADOW_RESOLUTION_MED.
+const _resolution = 1;
 
 final _vp = Float64List(16);
 

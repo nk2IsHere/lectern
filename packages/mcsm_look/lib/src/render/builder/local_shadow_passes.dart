@@ -8,9 +8,9 @@ import '../buffers/light_env_buffers.dart';
 import '../buffers/simple_buffers.dart';
 import '../constant_block.dart';
 import '../lighting/light_env_model.dart';
-import '../shader_index.dart' show Program;
 import 'cin_shadow_passes.dart';
 import 'effect_passes.dart';
+import 'evsm_kernels.dart';
 import 'frame_targets.dart';
 import 'local_shadow_views.dart';
 import 'mesh_draws.dart';
@@ -22,15 +22,16 @@ import 'shadow_mips.dart';
 
 const _atlasSide = 1024;
 
-/// The blurs' resolution feature for a light's map side, which is its
-/// atlas cell's: 1024 (level 0) none, 504 (level 1) MED, 244 (level 2)
-/// LOW. [ORACLE2 ep201 Treasure Room Intro, eids 671–832: 504 with MED]
+/// The blurs' resolution form for a light's map side, which is its atlas
+/// cell's: 1024 (level 0) 0, 504 (level 1) 1 for the exe's
+/// SHADOW_RESOLUTION_MED, 244 (level 2) 2 for SHADOW_RESOLUTION_LOW.
+/// [ORACLE2 ep201 Treasure Room Intro, eids 671–832: 504 with MED]
 /// [ORACLE2 ep201 Cave Wonders Tunnels, cs_wheresPetra_1 6.933 s: the
 /// 1024 maps' blurs clamp to 1023] [INF LOW for 244]
-List<String> _resolution(int side) => switch (side) {
-  1024 => const [],
-  504 => const ['SHADOW_RESOLUTION_MED'],
-  _ => const ['SHADOW_RESOLUTION_LOW'],
+int _resolution(int side) => switch (side) {
+  1024 => 0,
+  504 => 1,
+  _ => 2,
 };
 
 /// VAR_CAMERA_CLIP_PLANES, which the local shadow maps' draws ask for.
@@ -135,9 +136,6 @@ final class _LocalKeep {
   final blurShadow = KeptMomentShadow();
 
   /// The blurs' programs, their blocks, textures and storage, refilled.
-  Object? programsOf;
-  int programsBlur = -1, programsSide = -1;
-  Program? h, v;
   final hBlocks = <String, Uint8List>{};
   final vBlocks = <String, Uint8List>{};
   final hTextures = <String, TextureRef>{};
@@ -237,7 +235,6 @@ _LocalKeep _keepOf(BuildFrame f, EnvLight l, AtlasCell cell) {
     ..light = l
     ..lightVersion = l.version
     ..index = f.index
-    ..programsOf = null
     ..layer = cell.layer
     ..level = cell.level
     ..x = x
@@ -423,32 +420,13 @@ int _lightPasses(
   final simple = sharedBufferSimple(f.index.members[11]!).bytes;
   final d = PostDraws(f);
   final blur = shadowBlur(radius);
-  if (!identical(k.programsOf, f.index) ||
-      k.programsBlur != blur ||
-      k.programsSide != side ||
-      k.h == null ||
-      (k.v == null && blur != 0)) {
-    k
-      ..programsOf = f.index
-      ..programsBlur = blur
-      ..programsSide = side
-      ..h = c.programOrNull(
-        blur == 0
-            ? 'CS_EnvLightMakeEVSM_Blur0'
-            : 'CS_EnvLightMakeEVSM_Blur${blur}_H',
-        [
-          'SHADOW_INPUT_2x',
-          if (blur == 0) 'POST_TEXTURE_ARRAY',
-          ..._resolution(side),
-        ],
-      )
-      ..v = blur == 0
-          ? null
-          : c.programOrNull('CS_EnvLightMakeEVSM_Blur${blur}_V', [
-              'POST_TEXTURE_ARRAY',
-              ..._resolution(side),
-            ]);
-  }
+  final res = _resolution(side);
+  final h = blur == 0
+      ? EvsmKernels.moments(input2x: true, array: true)
+      : EvsmKernels.rows(blur, input2x: true, resolution: res);
+  final v = blur == 0
+      ? null
+      : EvsmKernels.columns(blur, array: true, resolution: res);
   // The stamp: last frame's while the light, its cell, the map's draws,
   // what they bind and the blurs' blocks are last frame's, in these slots.
   final slots = c.slots;
@@ -467,8 +445,8 @@ int _lightPasses(
   seen
     ..add(shadow)
     ..add(simple)
-    ..add(k.h)
-    ..add(k.v);
+    ..add(h)
+    ..add(v);
   final held =
       seen.end() &&
       !skinned &&
@@ -488,29 +466,28 @@ int _lightPasses(
   if (blur != 0) c.retain(k.blurV, stamp);
   if (blur == 0) {
     // No blur: the map's moments straight into the light's atlas cell.
-    if (k.h case final h?) {
-      d.dispatch(
-        k.blurH,
-        h,
-        unblurredGroups(side),
-        blocks: k.hBlocks
-          ..['BufferCamera'] = cellCamera
-          ..['BufferSimple'] = simple
-          ..['BufferShadow'] = shadow,
-        textures: k.hTextures
-          ..['Sampler_sPostOutput0'] = PostDraws.tex(map)
-          ..['Sampler_sPostInput1'] = PostDraws.tex(map),
-        storage: k.hStorage
-          ..['u0'] = PostDraws.image(TargetNames.shadowAtlas, layer),
-      );
-    }
+    d.dispatchEffect(
+      k.blurH,
+      h,
+      unblurredGroups(side),
+      uses: EvsmKernels.momentBlocks,
+      blocks: k.hBlocks
+        ..['BufferCamera'] = cellCamera
+        ..['BufferSimple'] = simple,
+      textures: k.hTextures
+        ..['Sampler_sPostOutput0'] = PostDraws.tex(map)
+        ..['Sampler_sPostInput1'] = PostDraws.tex(map),
+      storage: k.hStorage
+        ..['u0'] = PostDraws.image(TargetNames.shadowAtlas, layer),
+    );
     return stamp;
   }
-  if (k.h case final h?) {
-    d.dispatch(
+  d
+    ..dispatchEffect(
       k.blurH,
       h,
       [1, side, 1],
+      uses: EvsmKernels.rowBlocks(false),
       blocks: k.hBlocks
         ..['BufferCamera'] = camera
         ..['BufferSimple'] = simple
@@ -519,13 +496,12 @@ int _lightPasses(
         ..['Sampler_sPostOutput0'] = PostDraws.tex(map)
         ..['Sampler_sPostInput1'] = PostDraws.tex(map),
       storage: k.hStorage..['u0'] = PostDraws.image(temp),
-    );
-  }
-  if (k.v case final v?) {
-    d.dispatch(
+    )
+    ..dispatchEffect(
       k.blurV,
-      v,
+      v!,
       [side, 1, 1],
+      uses: EvsmKernels.columnBlocks(false),
       blocks: k.vBlocks
         ..['BufferCamera'] = cellCamera
         ..['BufferShadow'] = shadow,
@@ -533,7 +509,6 @@ int _lightPasses(
       storage: k.vStorage
         ..['u0'] = PostDraws.image(TargetNames.shadowAtlas, layer),
     );
-  }
   return stamp;
 }
 

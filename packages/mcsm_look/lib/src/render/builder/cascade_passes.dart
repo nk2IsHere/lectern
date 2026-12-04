@@ -11,8 +11,8 @@ import '../buffers/simple_buffers.dart';
 import '../constant_block.dart';
 import '../lighting/light_env_model.dart';
 import '../materials/program_choice.dart';
-import '../shader_index.dart';
 import 'effect_passes.dart';
+import 'evsm_kernels.dart';
 import 'frame_targets.dart';
 import 'mesh_draws.dart';
 import 'shadow_atlas.dart';
@@ -582,16 +582,14 @@ void _blurs(BuildFrame f, List<int> layers, TextureRef cascadesTex) {
       storage: true,
     ),
   );
-  final progs = _blurProgs[f.index] ??= _newBlurProgs(f);
   for (var cascade = 0; cascade < layers.length; cascade++) {
     final layer = layers[cascade];
     // sIndex is the cascade, the copy offset its column of the cascade
     // map; the vertical pass writes the view of its atlas layer.
     // [formats/s2/lighting.md "The key light's cascades"]
     final simple = _blurSimple(f, cascade);
-    for (var j = 0; j < progs.length; j++) {
-      final prog = progs[j];
-      if (prog == null) continue;
+    for (var j = 0; j < _blurKernels.length; j++) {
+      final prog = _blurKernels[j];
       // With the frame's keep, each dispatch's inputs are kept and only its
       // blocks refilled, and a dispatch made only when it changed
       // (dispatchFrom reads them; perf: 32 dispatches' maps, references,
@@ -608,15 +606,12 @@ void _blurs(BuildFrame f, List<int> layers, TextureRef cascadesTex) {
                 cascadesTex,
                 prog,
               );
-        _declaredInto(
-          f.index,
-          prog,
-          f.camera,
-          simple,
-          kept.resources.blocks..clear(),
-        );
+        kept.resources.blocks
+          ..clear()
+          ..['BufferCamera'] = f.camera
+          ..['BufferSimple'] = simple;
         final r = kept.resources;
-        c.dispatchFrom(
+        c.dispatchFromOf(
           kept.name,
           prog,
           const [0, 0, 0],
@@ -628,8 +623,10 @@ void _blurs(BuildFrame f, List<int> layers, TextureRef cascadesTex) {
         continue;
       }
       final i = _BlurInputs(cascade, j, temp, layer, cascadesTex, prog);
-      _declaredInto(f.index, prog, f.camera, simple, i.resources.blocks);
-      c.dispatch(
+      i.resources.blocks
+        ..['BufferCamera'] = f.camera
+        ..['BufferSimple'] = simple;
+      c.dispatchOf(
         i.name,
         prog,
         const [0, 0, 0],
@@ -640,16 +637,12 @@ void _blurs(BuildFrame f, List<int> layers, TextureRef cascadesTex) {
   }
 }
 
-/// The blur programs by index: four widths, horizontal then vertical.
-final _blurProgs = Expando<List<Program?>>('cascade blur programs');
-
-List<Program?> _newBlurProgs(BuildFrame f) => [
-  for (var k = 1; k <= 4; k++)
-    for (final v in const [false, true])
-      f.context.programOrNull('CS_EnvLightMakeEVSM_Blur${k}_${v ? 'V' : 'H'}', [
-        if (v) 'POST_TEXTURE_ARRAY',
-        'POST_SHADOW_SDSM',
-      ]),
+/// The blur kernels by index: four widths, horizontal then vertical.
+final _blurKernels = [
+  for (var k = 1; k <= 4; k++) ...[
+    EvsmKernels.rows(k, sdsm: true),
+    EvsmKernels.columns(k, sdsm: true, array: true),
+  ],
 ];
 
 /// A cascade's BufferSimple, made once per member table and cascade: sIndex
@@ -703,35 +696,13 @@ final class _BlurInputs {
   final String temp;
   final int layer;
   final TextureRef cascadesTex;
-  final Program prog;
+  final String prog;
   final String name;
   final StageResources resources;
   final BufferRef indirect;
 
-  bool holds(String t, int l, TextureRef tex, Program p) =>
-      t == temp &&
-      l == layer &&
-      identical(tex, cascadesTex) &&
-      identical(p, prog);
-}
-
-/// The [camera] and [simple] blocks [prog] declares, into [out].
-void _declaredInto(
-  ShaderIndex index,
-  Program prog,
-  Uint8List camera,
-  Uint8List simple,
-  Map<String, Uint8List> out,
-) {
-  final blocks = index.shaders[prog.passes[0].compute!]!.blocks;
-  for (var i = 0; i < blocks.length; i++) {
-    final name = blocks[i].name;
-    if (name == 'BufferCamera') {
-      out[name] = camera;
-    } else if (name == 'BufferSimple') {
-      out[name] = simple;
-    }
-  }
+  bool holds(String t, int l, TextureRef tex, String p) =>
+      t == temp && l == layer && identical(tex, cascadesTex) && p == prog;
 }
 
 final _blurKept = <int, _BlurInputs>{};
