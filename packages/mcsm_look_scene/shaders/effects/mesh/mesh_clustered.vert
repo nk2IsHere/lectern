@@ -15,8 +15,6 @@ precision highp int;
 #include "bodies/effect.glsl"
 #include "bodies/buffer_camera.glsl"
 #include "bodies/buffer_light_env.glsl"
-#include "bodies/buffer_light_ambient.glsl"
-#include "bodies/buffer_light_cin.glsl"
 
 // static SKINNED
 // static PULLED
@@ -24,9 +22,16 @@ precision highp int;
 // static UV1
 // static LIGHTMAP
 // static ENLIGHTEN
+// static CIN_LIGHTING
 
-layout(constant_id = 2) const float CIN_LIGHTING = 0.0;
-layout(constant_id = 6) const float SHADING = 0.0; // values 0 1 2 3 4
+layout(constant_id = 1) const float SHADING = 0.0; // values 0 1 2 3 4
+
+#if ENLIGHTEN
+#include "bodies/buffer_light_ambient.glsl"
+#endif
+#if CIN_LIGHTING
+#include "bodies/buffer_light_cin.glsl"
+#endif
 
 #if PULLED
 #include "bodies/pulled.glsl"
@@ -189,6 +194,7 @@ void pull() {
 }
 #endif
 
+#if ENLIGHTEN
 // A colour channel of the ambient light: Geomerics' non-linear L1 fit.
 float ambientChannel(vec4 sh, vec3 normal) {
   float r1 = dot(sh.yzw, sh.yzw);
@@ -205,13 +211,15 @@ vec3 ambient(vec3 normal) {
   vec3 a = max(vec3(ambientChannel(LightAmbient.sLightAmbientSHR, normal),
                     ambientChannel(LightAmbient.sLightAmbientSHG, normal),
                     ambientChannel(LightAmbient.sLightAmbientSHB, normal)), vec3(0.0));
-  if (FEATURE(CIN_LIGHTING)) {
-    float luminance = dot(a, vec3(0.3, 0.59, 0.11));
-    a = LightCin.sLightCinEnlightenSaturation * (a - luminance) + luminance;
-    return a * (LightEnv.sLightEnvEnlightenIntensity * LightCin.sLightCinEnlightenIntensity);
-  }
+#if CIN_LIGHTING
+  float luminance = dot(a, vec3(0.3, 0.59, 0.11));
+  a = LightCin.sLightCinEnlightenSaturation * (a - luminance) + luminance;
+  return a * (LightEnv.sLightEnvEnlightenIntensity * LightCin.sLightCinEnlightenIntensity);
+#else
   return a * LightEnv.sLightEnvEnlightenIntensity;
+#endif
 }
+#endif
 
 // Every pass of a mesh computes the position by these operations: a depth
 // test between passes fails on a difference of one bit.

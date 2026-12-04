@@ -6,6 +6,8 @@ import 'package:mcsm_paths/mcsm_paths.dart' show sliceSeasonName;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_render/prismarine_render.dart';
 
+import '../session/program_log.dart';
+
 /// `--plan-replay=<dir> --slice=<slice>`: runs a frame plan (either
 /// builder's, from mcsm_game's `route_plan`) in
 /// `<dir>/plan.json` (blobs in `<dir>/blob/`) on this GPU and writes every
@@ -36,11 +38,16 @@ Future<void> runPlanReplay(
   if (cooked != null) {
     runner.pulled = s1 ? ttPulledFrom(cooked) : pulledFrom(cooked);
   }
-  return replayPlan(
-    dir,
-    runner,
-    format: planFormat,
-    out: cooked == null ? 'ours' : 'ours_pulled',
-    log: log,
-  );
+  ProgramLog.shared?.watch(runner);
+  try {
+    return await replayPlan(
+      dir,
+      runner,
+      format: planFormat,
+      out: cooked == null ? 'ours' : 'ours_pulled',
+      log: log,
+    );
+  } finally {
+    ProgramLog.shared?.write();
+  }
 }

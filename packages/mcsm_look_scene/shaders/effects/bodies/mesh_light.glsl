@@ -2,7 +2,8 @@
 // Mesh effect has it: the ambient occlusion, fog, moment shadows,
 // Enlighten, the ambient light, the lightmap, the specular lobes, the key
 // light's cascades, the cinematic rig and the clustered environment
-// lights. The light model's constants and SHADING choose the terms.
+// lights. The light model's statics and constants and SHADING choose the
+// terms.
 float lo16(uint v) { return unpackHalf2x16(v).x; }
 float hi16(uint v) { return unpackHalf2x16(v >> 16).x; }
 vec4 row(uint a, uint b) { return vec4(lo16(a), hi16(a), lo16(b), hi16(b)); }
@@ -65,17 +66,21 @@ float envShadow(vec4 stored, float z) {
   return momentShadow(stored, z - Scene.sShadowMomentDepthBias.y, Scene.sShadowMomentDepthBias.x, Scene.sShadowLightBleedReduction);
 }
 
+#if ENLIGHTEN
 vec3 enlightenBounce(vec2 uv) {
   vec4 irradiance = texture(sampler2DArray(Sampler_sEnlightenMap, Sampler_sEnlightenMap_S), vec3(uv, 0.0));
   vec3 rgb = irradiance.rgb * irradiance.a;
-  if (FEATURE(CIN_LIGHTING)) {
-    // The rig desaturates bounced light (the weights are luminance × 8).
-    float luminance = dot(rgb, vec3(2.4, 4.72, 0.88));
-    return LightCin.sLightCinEnlightenSaturation * (rgb * 8.0 - luminance) + luminance;
-  }
+#if CIN_LIGHTING
+  // The rig desaturates bounced light (the weights are luminance × 8).
+  float luminance = dot(rgb, vec3(2.4, 4.72, 0.88));
+  return LightCin.sLightCinEnlightenSaturation * (rgb * 8.0 - luminance) + luminance;
+#else
   return rgb * 8.0;
+#endif
 }
+#endif
 
+#if ENLIGHTEN
 vec3 enlighten(vec3 normal, float scale) {
   vec2 uv = lightUv.zw;
   vec4 direction = texture(sampler2DArray(Sampler_sEnlightenMap, Sampler_sEnlightenMap_S), vec3(uv, 1.0));
@@ -83,8 +88,10 @@ vec3 enlighten(vec3 normal, float scale) {
   float wrap = (dot(normal, d) * 0.5 + 0.5) / max(direction.w, 0.0001);
   return enlightenBounce(uv) * (scale * wrap);
 }
+#endif
 
 // A colour channel of the ambient light: Geomerics' non-linear L1 fit.
+#if !ENLIGHTEN
 float ambientChannel(vec4 sh, vec3 normal) {
   float r1 = dot(sh.yzw, sh.yzw);
   float rs = inversesqrt(max(r1, 0.0001));
@@ -95,18 +102,22 @@ float ambientChannel(vec4 sh, vec3 normal) {
   float fit = (1.0 - ratio) / (1.0 + ratio) * (1.0 - a * qp) + qp * a;
   return r1 != 0.0 ? fit * sh.x : sh.x;
 }
+#endif
 
+#if !ENLIGHTEN
 vec3 ambient(vec3 normal) {
   vec3 a = max(vec3(ambientChannel(LightAmbient.sLightAmbientSHR, normal),
                     ambientChannel(LightAmbient.sLightAmbientSHG, normal),
                     ambientChannel(LightAmbient.sLightAmbientSHB, normal)), vec3(0.0));
-  if (FEATURE(CIN_LIGHTING)) {
-    float luminance = dot(a, vec3(0.3, 0.59, 0.11));
-    a = LightCin.sLightCinEnlightenSaturation * (a - luminance) + luminance;
-  }
+#if CIN_LIGHTING
+  float luminance = dot(a, vec3(0.3, 0.59, 0.11));
+  a = LightCin.sLightCinEnlightenSaturation * (a - luminance) + luminance;
+#endif
   return a;
 }
+#endif
 
+#if LIGHTMAP
 vec3 lightmap(vec3 normal) {
   vec2 uv = lightUv.xy;
   vec4 c = texture(sampler2DArray(Sampler_sLightMap0, Sampler_sLightMap0_S), vec3(uv, 0.0));
@@ -115,6 +126,7 @@ vec3 lightmap(vec3 normal) {
   vec4 sh = texture(sampler2DArray(Sampler_sLightMap0, Sampler_sLightMap0_S), vec3(uv, 1.0)) * 2.0 - 1.0;
   return base * max(dot(vec4(normal * 2.094395, 1.7724539), sh), 0.0);
 }
+#endif
 
 // Key shadows fade on the surface as modelled, not as normal-mapped.
 vec3 shadowNormal;
@@ -196,6 +208,7 @@ vec3 keyLight(vec3 position, vec3 normal, float ao, vec3 dx, vec3 dy,
 }
 
 // The cinematic rig's one shadow map, faded with distance.
+#if CIN_LIGHTING
 float cinShadow(vec3 position) {
   if (LightCin.sLightCinShadowInvDeltaDistance == 0.0) return 1.0;
   vec4 p = vec4(position, 1.0);
@@ -205,6 +218,7 @@ float cinShadow(vec3 position) {
   float fade = clamp(depth.w * Camera.sCameraFar * LightCin.sLightCinShadowInvDeltaDistance + LightCin.sLightCinShadowMinDistance, 0.0, 1.0);
   return fade * (1.0 - s) + s;
 }
+#endif
 
 // A rig light's three rows: colour and diffuse intensity; wrap, specular and
 // shadow intensity; direction and ambient occlusion.
@@ -227,6 +241,7 @@ struct Projection {
 
 // A light's shadow projection: a spot's matrix, or the face of the point
 // light's tetrahedron that L falls in.
+#if ENV_LIGHTING
 Projection projection(uint i, uvec4 info, vec3 L, bool spot) {
   const float S = 0.000015259022, H = 0.000007629511;
   float xlo = float(info.x & 0xffffu), xhi = float(info.x >> 16);
@@ -273,8 +288,10 @@ Projection projection(uint i, uvec4 info, vec3 L, bool spot) {
   }
   return p;
 }
+#endif
 
 // One environment light; keyShadow keeps the darkest key shadow.
+#if ENV_LIGHTING
 vec3 environmentLight(uint i, vec3 position, vec3 normal, float ao,
                       vec3 dx, vec3 dy, inout float keyShadow) {
   uvec4 head = LightEnvDataHigh.sLightEnvPositionData[int(i)];
@@ -347,6 +364,7 @@ vec3 environmentLight(uint i, vec3 position, vec3 normal, float ao,
   }
   return (colour * colour * gobo) * wrap * (lo16(c.z) * (visible * attenuation));
 }
+#endif
 
 // How much of the environment a gloss reflects at this angle.
 float environmentSpecular(float gloss, float ndv) {
@@ -356,6 +374,7 @@ float environmentSpecular(float gloss, float ndv) {
   return max(e, 0.0);
 }
 
+#if ENLIGHTEN
 vec3 enlightenSpecular(Specular b) {
   vec2 uv = lightUv.zw;
   vec3 d = texture(sampler2DArray(Sampler_sEnlightenMap, Sampler_sEnlightenMap_S), vec3(uv, 1.0)).xyz * 2.0 - 1.0;
@@ -377,7 +396,9 @@ vec3 enlightenSpecular(Specular b) {
   vec3 s = ggx(b, L) * visible * (lengthSquared * rs) * enlightenBounce(uv);
   return ndl > 0.0 ? s : vec3(0.0);
 }
+#endif
 
+#if LIGHTMAP
 vec3 lightmapSpecular(Specular b, float environment) {
   vec2 uv = lightUv.xy;
   vec4 c = texture(sampler2DArray(Sampler_sLightMap0, Sampler_sLightMap0_S), vec3(uv, 0.0));
@@ -390,6 +411,7 @@ vec3 lightmapSpecular(Specular b, float environment) {
   float diffuseRest = max((sh.w * 2.0 - len * 1.5256567) * 0.886227, 0.0);
   return ggx(b, sh.xyz * rs) * (len * 1.829114) * base + environment * diffuseRest * base;
 }
+#endif
 
 
 // The light of the pixel at [position] with [normal], the diffuse light into
@@ -399,7 +421,6 @@ vec3 lightmapSpecular(Specular b, float environment) {
 void lightPixel(SurfaceOut m, vec3 position, vec3 normal, vec3 toEye, out vec3 light, out vec3 specular) {
   bool specularLobes = SHADING >= 2.0;
   bool direct = FEATURE(ENV_LIGHTING) || FEATURE(ENV_KEY_LIGHT) || FEATURE(CIN_LIGHTING);
-  bool pixelAmbient = !FEATURE(ENL_TEXTURE);
   float ao = ambientOcclusion(gl_FragCoord.xy);
   vec3 dx = dFdxCoarse(position) + position;
   vec3 dy = dFdyCoarse(position) + position;
@@ -421,7 +442,8 @@ void lightPixel(SurfaceOut m, vec3 position, vec3 normal, vec3 toEye, out vec3 l
   vec3 directLight = vec3(0.0);
   float keyShadow = 1.0;
   if (FEATURE(ENV_KEY_LIGHT)) directLight = keyLight(position, normal, ao, dx, dy, keyShadow);
-  if (FEATURE(ENV_LIGHTING)) {
+#if ENV_LIGHTING
+  {
     vec2 depthParameters = texelFetch(sLightEnvDepthParameters, 0).xy;
     float slice = min(max(log2(depth.w) * depthParameters.x + depthParameters.y, 0.0), 16.0);
     ivec3 cell = ivec3(ivec2(gl_FragCoord.xy) >> 5, int(slice));
@@ -435,6 +457,7 @@ void lightPixel(SurfaceOut m, vec3 position, vec3 normal, vec3 toEye, out vec3 l
       }
     }
   }
+#endif
   light = directLight * keyShadow;
   if (specularLobes) {
     directSpecular *= keyShadow;
@@ -442,7 +465,8 @@ void lightPixel(SurfaceOut m, vec3 position, vec3 normal, vec3 toEye, out vec3 l
   }
   float bakedScale = LightEnv.sLightEnvEnlightenIntensity;
   specular = vec3(0.0);
-  if (FEATURE(CIN_LIGHTING)) {
+#if CIN_LIGHTING
+  {
     float cin = cinShadow(position);
     light *= LightCin.sLightCinLightEnvIntensity;
     if (specularLobes) {
@@ -460,17 +484,32 @@ void lightPixel(SurfaceOut m, vec3 position, vec3 normal, vec3 toEye, out vec3 l
                       vec4(LightCin.sLightCinDirection2, LightCin.sLightCinAmbientOcclusion2), normal, ao, cin);
     bakedScale *= LightCin.sLightCinEnlightenIntensity;
   }
-  if (FEATURE(ENL_TEXTURE)) light += enlighten(normal, ao * bakedScale);
-  if (pixelAmbient) light += ambient(normal) * (ao * bakedScale);
-  if (FEATURE(LGT_TEXTURE)) light += lightmap(normal) * (ao * keyShadow);
-  if (FEATURE(ENL_TEXTURE)) light += ambientLight.xyz * ao;
+#endif
+#if ENLIGHTEN
+  light += enlighten(normal, ao * bakedScale);
+#else
+  light += ambient(normal) * (ao * bakedScale);
+#endif
+#if LIGHTMAP
+  light += lightmap(normal) * (ao * keyShadow);
+#endif
+#if ENLIGHTEN
+  light += ambientLight.xyz * ao;
+#endif
   if (specularLobes) {
     Specular b = lit;
     float environment = environmentSpecular(m.gloss, b.ndv);
     specular = directSpecular;
-    if (FEATURE(ENL_TEXTURE)) specular += enlightenSpecular(b) * (ao * bakedScale);
-    if (FEATURE(LGT_TEXTURE)) specular += lightmapSpecular(b, environment) * (ao * keyShadow);
-    if (pixelAmbient) specular += ambient(reflect(-toEye, normal)) * environment * (ao * bakedScale);
-    if (FEATURE(ENL_TEXTURE)) specular += environment * ao * ambientSpecular.xyz;
+#if ENLIGHTEN
+    specular += enlightenSpecular(b) * (ao * bakedScale);
+#endif
+#if LIGHTMAP
+    specular += lightmapSpecular(b, environment) * (ao * keyShadow);
+#endif
+#if !ENLIGHTEN
+    specular += ambient(reflect(-toEye, normal)) * environment * (ao * bakedScale);
+#else
+    specular += environment * ao * ambientSpecular.xyz;
+#endif
   }
 }

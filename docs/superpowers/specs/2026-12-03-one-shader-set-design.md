@@ -279,12 +279,16 @@ and `.frag`. Its features take the tiers of "Effects" as follows.
 | The surface | static | `SURFACE` 0 for the standard surface, 1 for a custom-surface library of an episode |
 | The glow target | static | `GLOW` 0 or 1, the second target of `glow` in the description |
 | The vertex form | static | `SKINNED`, `ANIMATED` for a material with a vertex function, `PULLED` |
-| The mesh's streams | static | `TANGENT` and `UV1` where the mesh has them, `LIGHTMAP` and `ENLIGHTEN` with the light model's `LGT_TEXTURE` and `ENL_TEXTURE`, in the vertex stage alone |
-| The light model | specialized | `LGT_TEXTURE`, `ENV_LIGHTING`, `CIN_LIGHTING`, `ENV_KEY_LIGHT` and `ENL_TEXTURE`, each 0 or 1, and `LINE_DEPTH` for VAR_LINE_DEPTH_ALPHA_TEST, from the program's key |
+| The mesh's streams | static | `TANGENT` and `UV1` where the mesh has them, in the vertex stage |
+| The light model's parts with resources of their own | static | `LIGHTMAP` (LGT_TEXTURE), `ENLIGHTEN` (ENL_TEXTURE), `ENV_LIGHTING`, `CIN_LIGHTING` and `LINE_DEPTH` (VAR_LINE_DEPTH_ALPHA_TEST), from the program's key |
+| The key light | specialized | `ENV_KEY_LIGHT` 0 or 1, from the program's key |
 | The lighting model | specialized | `SHADING` 0 unlit, 1 diffuse, 2 specular lobes, 3 cloth, 4 water, from `shading` |
 | The surface flags | uniform | the standard block's field bits (`bits.x`) and its draw word (`bits.z`), and for a custom surface its `flags` as the merged programs read them |
 
-The effect's light reads only the key bits that the slicer's Mesh effect reads. ENV_KEY_LIGHT_SHADOW, ENV_LIGHT_2X
+The parts of the light model that read a block, a texture or a vertex stream of their own are static: a pulled
+pass binds every resource that a program declares once per bucket, and with them specialized the 824 draws of the
+effect at Ep201's 381 s recorded 1.1 ms more than the merged programs, which declare only what their key reads. The
+effect's light reads only the key bits that the slicer's Mesh effect reads. ENV_KEY_LIGHT_SHADOW, ENV_LIGHT_2X
 and ENV_LIGHT_3X change no shipped stage that a slice compiles at quality 0, and a key with MESH_SPECULAR_ENVIRONMENT
 keeps the slice's program: no draw of ours asks for it, and the environment's cube map has no binding. The vertex
 stage declares only the streams that its form reads: a vertex input that the mesh lacks fails the draw's layout,

@@ -1,8 +1,3 @@
-import 'dart:typed_data';
-
-import 'package:prismarine_frame/prismarine_frame.dart'
-    show ConstantTexture, SamplerState, TextureRef;
-
 import '../materials/look_material.dart';
 import '../materials/mesh_streams.dart';
 import '../materials/program_choice.dart';
@@ -12,7 +7,6 @@ import '../shader_index.dart';
 import '../tables/effect_table.g.dart';
 import 'effect_programs.dart';
 import 'gbuffer_effect.dart' show depthAlphaBlock, depthRecord;
-import 'mesh_draws.dart' show textureNotRead;
 import 'shadow_effect.dart';
 
 /// Mesh's effect id and the features of its keys that mesh_clustered
@@ -100,15 +94,13 @@ DepthEffect? clusteredEffect(ProgramKey key, LookMaterial m, MeshStreams mesh) {
     'UV1': bit(uv1),
     'LIGHTMAP': bit(lightmap),
     'ENLIGHTEN': bit(enlighten),
+    'CIN_LIGHTING': bit(key.dynamicBits & cinLighting != 0),
     'GLOW': bit(m.glow != null),
+    'ENV_LIGHTING': bit(key.dynamicBits & envLighting != 0),
+    'LINE_DEPTH': bit(key.dynamicBits & lineDepthAlphaTest != 0),
   };
   final constants = {
-    'LGT_TEXTURE': bit(lightmap),
-    'ENV_LIGHTING': bit(key.dynamicBits & envLighting != 0),
-    'CIN_LIGHTING': bit(key.dynamicBits & cinLighting != 0),
     'ENV_KEY_LIGHT': bit(key.dynamicBits & envKeyLight != 0),
-    'ENL_TEXTURE': bit(enlighten),
-    'LINE_DEPTH': bit(key.dynamicBits & lineDepthAlphaTest != 0),
     'SHADING': shading,
   };
   var form = 0;
@@ -133,11 +125,21 @@ DepthEffect _make(Map<String, int> statics, Map<String, int> constants) => (
       uv1: statics['UV1'] == 1,
       enlighten: statics['ENLIGHTEN'] == 1,
       lightmap: statics['LIGHTMAP'] == 1,
+      cinematic: statics['CIN_LIGHTING'] == 1,
     ),
     'vertex',
   ),
   pixel: true,
-  pixelRecord: _pixel,
+  pixelRecord: depthRecord(
+    clusteredPixelInterface(
+      lightmap: statics['LIGHTMAP'] == 1,
+      enlighten: statics['ENLIGHTEN'] == 1,
+      environment: statics['ENV_LIGHTING'] == 1,
+      cinematic: statics['CIN_LIGHTING'] == 1,
+      lineDepth: statics['LINE_DEPTH'] == 1,
+    ),
+    'pixel',
+  ),
   baseInput: -1,
   baseName: null,
   roles: true,
@@ -155,12 +157,13 @@ String clusteredVertexInterface({
   required bool uv1,
   required bool enlighten,
   required bool lightmap,
+  required bool cinematic,
 }) {
   final b = StringBuffer(
     'uniform BufferCamera {} Camera;\n'
     'uniform BufferLightEnv {} LightEnv;\n'
-    'uniform BufferLightAmbient {} LightAmbient;\n'
-    'uniform BufferLightCin {} LightCin;\n'
+    '${enlighten ? 'uniform BufferLightAmbient {} LightAmbient;\n' : ''}'
+    '${cinematic ? 'uniform BufferLightCin {} LightCin;\n' : ''}'
     'uniform BufferObject {} Object;\n'
     'uniform BufferInstance {} Instance;\n'
     '$depthAlphaBlock',
@@ -178,68 +181,50 @@ String clusteredVertexInterface({
   return b.toString();
 }
 
-/// The blocks, textures and samplers of mesh_clustered's pixel stage, as
-/// `mesh/mesh_clustered.frag` declares them, which a test keeps equal.
-const clusteredPixelInterface = '''
-uniform BufferCamera {} Camera;
-uniform BufferScene {} Scene;
-uniform BufferLightEnv {} LightEnv;
-uniform BufferLightAmbient {} LightAmbient;
-uniform BufferLightCin {} LightCin;
-uniform BufferLightEnvData_High {} LightEnvDataHigh;
-uniform BufferObject {} Object;
-uniform BufferMaterialBase { uvec4 data[15]; } Standard;
-uniform texture2D Sampler_sMaterialInput0;
-uniform texture2D Sampler_sMaterialInput1;
-uniform texture2D Sampler_sMaterialInput2;
-uniform texture2D Sampler_sMaterialInput3;
-uniform texture2D Sampler_sMaterialInput4;
-uniform utexture3D Sampler_sLightGrid;
-uniform textureBuffer sLightEnvDepthParameters;
-uniform textureBuffer sBufferShadowCascades;
-uniform texture2DArray Sampler_sEVSMShadow0;
-uniform texture2D Sampler_sEVSMShadow1;
-uniform texture2DArray Sampler_sLightEnvShadowGoboMap;
-uniform texture2D Sampler_HBAO;
-uniform texture2DArray Sampler_sEnlightenMap;
-uniform texture2DArray Sampler_sLightMap0;
-uniform texture2D Sampler_sAlphaMeshLinearDepth;
-uniform sampler s0;
-uniform sampler s1;
-uniform sampler s2;
-uniform sampler s3;
-uniform sampler s4;
-uniform sampler s5;
-uniform sampler s6;
-uniform sampler s7;
-uniform sampler s8;
-uniform sampler s9;
-uniform sampler s10;
-#define Sampler_sMaterialInput0_S s0
-#define Sampler_sMaterialInput1_S s1
-#define Sampler_sMaterialInput2_S s2
-#define Sampler_sMaterialInput3_S s3
-#define Sampler_sMaterialInput4_S s4
-#define Sampler_sEVSMShadow0_S s5
-#define Sampler_sEVSMShadow1_S s6
-#define Sampler_sLightEnvShadowGoboMap_S s7
-#define Sampler_sEnlightenMap_S s8
-#define Sampler_sLightMap0_S s9
-#define Sampler_sAlphaMeshLinearDepth_S s10
-''';
-
-final _pixel = depthRecord(clusteredPixelInterface, 'pixel');
-
-/// The texture that a draw of mesh_clustered binds for the frame's texture
-/// [name] that its light model does not read: a black array for the
-/// lightmap and Enlighten, nothing for the lights' depth parameters.
-(TextureRef, SamplerState?)? clusteredStandIn(String name) => switch (name) {
-  'Sampler_sLightMap0' || 'Sampler_sEnlightenMap' => _blackArray,
-  'sLightEnvDepthParameters' => textureNotRead,
-  _ => null,
-};
-
-final (TextureRef, SamplerState?) _blackArray = (
-  ConstantTexture('R8G8B8A8_UNORM', Uint8List(4), type: 'texture2DArray'),
-  null,
-);
+/// The blocks, textures and samplers of mesh_clustered's pixel stage in the
+/// form with the given static features, as `mesh/mesh_clustered.frag`
+/// declares them, which a test keeps equal.
+String clusteredPixelInterface({
+  required bool lightmap,
+  required bool enlighten,
+  required bool environment,
+  required bool cinematic,
+  required bool lineDepth,
+}) {
+  final b = StringBuffer(
+    'uniform BufferCamera {} Camera;\n'
+    'uniform BufferScene {} Scene;\n'
+    'uniform BufferLightEnv {} LightEnv;\n'
+    '${enlighten ? '' : 'uniform BufferLightAmbient {} LightAmbient;\n'}'
+    '${cinematic ? 'uniform BufferLightCin {} LightCin;\n' : ''}'
+    '${environment ? 'uniform BufferLightEnvData_High {} LightEnvDataHigh;\n' : ''}'
+    'uniform BufferObject {} Object;\n'
+    '$depthAlphaBlock',
+  );
+  for (var i = 0; i < 5; i++) {
+    b.writeln('uniform texture2D Sampler_sMaterialInput$i;');
+  }
+  b.writeln('uniform textureBuffer sBufferShadowCascades;');
+  void sampled(String type, String name, int sampler) => b
+    ..writeln('uniform $type $name;')
+    ..writeln('uniform sampler s$sampler;')
+    ..writeln('#define ${name}_S s$sampler');
+  for (var i = 0; i < 5; i++) {
+    b
+      ..writeln('uniform sampler s$i;')
+      ..writeln('#define Sampler_sMaterialInput${i}_S s$i');
+  }
+  sampled('texture2DArray', 'Sampler_sEVSMShadow0', 5);
+  b.writeln('uniform texture2D Sampler_HBAO;');
+  if (environment) {
+    b
+      ..writeln('uniform utexture3D Sampler_sLightGrid;')
+      ..writeln('uniform textureBuffer sLightEnvDepthParameters;');
+    sampled('texture2DArray', 'Sampler_sLightEnvShadowGoboMap', 6);
+  }
+  if (cinematic) sampled('texture2D', 'Sampler_sEVSMShadow1', 7);
+  if (enlighten) sampled('texture2DArray', 'Sampler_sEnlightenMap', 8);
+  if (lightmap) sampled('texture2DArray', 'Sampler_sLightMap0', 9);
+  if (lineDepth) sampled('texture2D', 'Sampler_sAlphaMeshLinearDepth', 10);
+  return b.toString();
+}

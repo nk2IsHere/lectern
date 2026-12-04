@@ -5,8 +5,8 @@
 // standard surface draws, S2's main pass: the clustered local lights, the
 // key light's cascades, the cinematic rig, Enlighten, the lightmap and the
 // ambient light, then fog, the scene's desaturation and the exposure. The
-// light model's constants follow the program's key, LINE_DEPTH its
-// VAR_LINE_DEPTH_ALPHA_TEST. SHADING is the lighting model, 0 unlit, 1
+// light model follows the program's key, the parts that read resources of
+// their own static. SHADING is the lighting model, 0 unlit, 1
 // diffuse, 2 specular lobes, 3 cloth, 4 water. The surface reads the
 // standard block and its textures by role (bodies/standard_surface.glsl).
 // GLOW writes the glow target. PULLED reads the block and the layers of the
@@ -18,20 +18,28 @@ precision highp int;
 #include "bodies/buffer_camera.glsl"
 #include "bodies/buffer_scene.glsl"
 #include "bodies/buffer_light_env.glsl"
+#if !ENLIGHTEN
 #include "bodies/buffer_light_ambient.glsl"
+#endif
+#if CIN_LIGHTING
 #include "bodies/buffer_light_cin.glsl"
+#endif
+#if ENV_LIGHTING
 #include "bodies/buffer_light_env_data_high.glsl"
+#endif
 
-// static GLOW
+// The statics that the vertex stage declares too come first, in its
+// order: a form's id lists them in the order of the effect's table.
 // static PULLED
+// static LIGHTMAP
+// static ENLIGHTEN
+// static CIN_LIGHTING
+// static GLOW
+// static ENV_LIGHTING
+// static LINE_DEPTH
 
-layout(constant_id = 0) const float LGT_TEXTURE = 0.0;
-layout(constant_id = 1) const float ENV_LIGHTING = 0.0;
-layout(constant_id = 2) const float CIN_LIGHTING = 0.0;
-layout(constant_id = 3) const float ENV_KEY_LIGHT = 0.0;
-layout(constant_id = 4) const float ENL_TEXTURE = 0.0;
-layout(constant_id = 5) const float LINE_DEPTH = 0.0;
-layout(constant_id = 6) const float SHADING = 0.0; // values 0 1 2 3 4
+layout(constant_id = 0) const float ENV_KEY_LIGHT = 0.0;
+layout(constant_id = 1) const float SHADING = 0.0; // values 0 1 2 3 4
 
 #if PULLED
 struct PulledObjectView {
@@ -59,38 +67,48 @@ uniform texture2D Sampler_sMaterialInput3;
 uniform texture2D Sampler_sMaterialInput4;
 #endif
 #include "bodies/standard_block.glsl"
-uniform utexture3D Sampler_sLightGrid;
-uniform textureBuffer sLightEnvDepthParameters;
 uniform textureBuffer sBufferShadowCascades;
 uniform texture2DArray Sampler_sEVSMShadow0;
-uniform texture2D Sampler_sEVSMShadow1;
-uniform texture2DArray Sampler_sLightEnvShadowGoboMap;
 uniform texture2D Sampler_HBAO;
-uniform texture2DArray Sampler_sEnlightenMap;
-uniform texture2DArray Sampler_sLightMap0;
-uniform texture2D Sampler_sAlphaMeshLinearDepth;
 uniform sampler s0;
 uniform sampler s1;
 uniform sampler s2;
 uniform sampler s3;
 uniform sampler s4;
 uniform sampler s5;
-uniform sampler s6;
-uniform sampler s7;
-uniform sampler s8;
-uniform sampler s9;
-uniform sampler s10;
 #define Sampler_sMaterialInput0_S s0
 #define Sampler_sMaterialInput1_S s1
 #define Sampler_sMaterialInput2_S s2
 #define Sampler_sMaterialInput3_S s3
 #define Sampler_sMaterialInput4_S s4
 #define Sampler_sEVSMShadow0_S s5
-#define Sampler_sEVSMShadow1_S s6
-#define Sampler_sLightEnvShadowGoboMap_S s7
+#if ENV_LIGHTING
+uniform utexture3D Sampler_sLightGrid;
+uniform textureBuffer sLightEnvDepthParameters;
+uniform texture2DArray Sampler_sLightEnvShadowGoboMap;
+uniform sampler s6;
+#define Sampler_sLightEnvShadowGoboMap_S s6
+#endif
+#if CIN_LIGHTING
+uniform texture2D Sampler_sEVSMShadow1;
+uniform sampler s7;
+#define Sampler_sEVSMShadow1_S s7
+#endif
+#if ENLIGHTEN
+uniform texture2DArray Sampler_sEnlightenMap;
+uniform sampler s8;
 #define Sampler_sEnlightenMap_S s8
+#endif
+#if LIGHTMAP
+uniform texture2DArray Sampler_sLightMap0;
+uniform sampler s9;
 #define Sampler_sLightMap0_S s9
+#endif
+#if LINE_DEPTH
+uniform texture2D Sampler_sAlphaMeshLinearDepth;
+uniform sampler s10;
 #define Sampler_sAlphaMeshLinearDepth_S s10
+#endif
 
 layout(location = 0) in vec4 uv; // TEXCOORD0
 layout(location = 1) in vec4 lightUv; // TEXCOORD2
@@ -166,7 +184,8 @@ void main() {
 
   // Behind the transparent layer in front, this one fades by that layer's
   // cover.
-  if (FEATURE(LINE_DEPTH) && standardDraws(STANDARD_ALPHA_LAYER)) {
+#if LINE_DEPTH
+  if (standardDraws(STANDARD_ALPHA_LAYER)) {
     vec4 layer = texture(sampler2D(Sampler_sAlphaMeshLinearDepth, Sampler_sAlphaMeshLinearDepth_S),
                          gl_FragCoord.xy * Camera.sBackbufferParams.xy);
     if (depth.w >= layer.x + layer.y * 0.003921569 - 0.000001 && 0.0 >= layer.z) {
@@ -174,6 +193,7 @@ void main() {
       m.glowAlpha *= 1.0 - layer.w;
     }
   }
+#endif
   if (!standardDraws(STANDARD_NO_CLAMP)) colour = min(colour, vec3(4.0));
   o0 = vec4(colour, m.alpha);
 #if GLOW

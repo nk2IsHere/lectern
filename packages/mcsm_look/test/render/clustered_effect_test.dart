@@ -25,7 +25,8 @@ String _resolve(String text, Map<String, int> values) {
                   .fold(0, (a, b) => a + int.parse(b.trim()));
               return sum == int.parse(m[2]!);
             }
-            return int.parse(t) != 0;
+            if (t.startsWith('!')) return int.parse(t.substring(1).trim()) == 0;
+        return int.parse(t) != 0;
           }),
         );
   }
@@ -68,13 +69,14 @@ final _input = RegExp(r'layout\(location = \d+\) in \w+ vsi\w+;');
 void main() {
   test("the builder's vertex interface is mesh_clustered.vert's", () {
     final vs = File('$effectsDir/mesh/mesh_clustered.vert').readAsStringSync();
-    for (var form = 0; form < 32; form++) {
+    for (var form = 0; form < 64; form++) {
       final v = {
         'SKINNED': form & 1,
         'TANGENT': form >> 1 & 1,
         'UV1': form >> 2 & 1,
         'ENLIGHTEN': form >> 3 & 1,
         'LIGHTMAP': form >> 4 & 1,
+        'CIN_LIGHTING': form >> 5 & 1,
         'PULLED': 0,
       };
       final interface = clusteredVertexInterface(
@@ -83,65 +85,63 @@ void main() {
         uv1: v['UV1'] == 1,
         enlighten: v['ENLIGHTEN'] == 1,
         lightmap: v['LIGHTMAP'] == 1,
+        cinematic: v['CIN_LIGHTING'] == 1,
       );
+      final resolved = _resolve(vs, v);
       expect(
-        _input.allMatches(_resolve(vs, v)).map((m) => m[0]).toList(),
+        _input.allMatches(resolved).map((m) => m[0]).toList(),
         _input.allMatches(interface).map((m) => m[0]).toList(),
         reason: '$v',
       );
+      expect(_blocks(resolved), _blocks(interface), reason: '$v');
     }
-    final blocks = {
-      for (final m in RegExp(
-        r'#include "bodies/buffer_(\w+)\.glsl"',
-      ).allMatches(vs))
-        File(
-          '$effectsDir/bodies/buffer_${m[1]}.glsl',
-        ).readAsStringSync().split('uniform ')[1].split(' ').first,
-      'BufferMaterialBase',
-    };
-    expect({
-      for (final m in RegExp(r'uniform (\w+) \{').allMatches(
-        clusteredVertexInterface(
-          skinned: false,
-          tangent: false,
-          uv1: false,
-          enlighten: false,
-          lightmap: false,
-        ),
-      ))
-        m[1],
-    }, blocks);
   });
 
   test("the builder's pixel interface is mesh_clustered.frag's", () {
-    final fs = _resolve(
-      File('$effectsDir/mesh/mesh_clustered.frag').readAsStringSync(),
-      {'PULLED': 0, 'GLOW': 1},
-    );
-    for (final line in clusteredPixelInterface.trim().split('\n')) {
-      if (line.contains(' {} ') || line.contains('BufferMaterialBase')) {
-        final name = line.split(' ')[1];
-        final declared =
-            fs.contains('uniform $name {') ||
-            RegExp(r'#include "bodies/buffer_(\w+)\.glsl"')
-                .allMatches(fs)
-                .any(
-                  (m) => File(
-                    '$effectsDir/bodies/buffer_${m[1]}.glsl',
-                  ).readAsStringSync().contains('uniform $name {'),
-                ) ||
-            name == 'BufferMaterialBase' &&
-                fs.contains('#include "bodies/standard_block.glsl"');
-        expect(declared, isTrue, reason: name);
-      } else {
-        expect(fs, contains(line));
-      }
+    final fs = File('$effectsDir/mesh/mesh_clustered.frag').readAsStringSync();
+    for (var form = 0; form < 32; form++) {
+      final v = {
+        'LIGHTMAP': form & 1,
+        'ENLIGHTEN': form >> 1 & 1,
+        'ENV_LIGHTING': form >> 2 & 1,
+        'CIN_LIGHTING': form >> 3 & 1,
+        'LINE_DEPTH': form >> 4 & 1,
+        'PULLED': 0,
+        'GLOW': 1,
+      };
+      final resolved = _resolve(fs, v);
+      final interface = clusteredPixelInterface(
+        lightmap: v['LIGHTMAP'] == 1,
+        enlighten: v['ENLIGHTEN'] == 1,
+        environment: v['ENV_LIGHTING'] == 1,
+        cinematic: v['CIN_LIGHTING'] == 1,
+        lineDepth: v['LINE_DEPTH'] == 1,
+      );
+      expect(_blocks(resolved), _blocks(interface), reason: '$v');
+      expect(_resources(resolved), _resources(interface), reason: '$v');
     }
-    expect(
-      RegExp(r'uniform \w*texture\w* \w+;').allMatches(fs).length,
-      RegExp(
-        r'uniform \w*texture\w* \w+;',
-      ).allMatches(clusteredPixelInterface).length,
-    );
   });
 }
+
+/// The uniform blocks that [text] declares, those of its included buffer
+/// bodies and the standard block among them.
+Set<String> _blocks(String text) => {
+  for (final m in RegExp(r'uniform (\w+) \{').allMatches(text)) m[1]!,
+  for (final m in RegExp(
+    r'#include "bodies/buffer_(\w+)\.glsl"',
+  ).allMatches(text))
+    File(
+      '$effectsDir/bodies/buffer_${m[1]}.glsl',
+    ).readAsStringSync().split('uniform ')[1].split(' ').first,
+  if (text.contains('#include "bodies/standard_block.glsl"'))
+    'BufferMaterialBase',
+};
+
+/// The textures, samplers and their pairs that [text] declares.
+Set<String> _resources(String text) => {
+  for (final m in RegExp(
+    r'^(uniform \w*(?:texture|sampler)\w* \w+;|#define \w+_S s\d+)$',
+    multiLine: true,
+  ).allMatches(text))
+    m[1]!,
+};

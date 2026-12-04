@@ -334,9 +334,6 @@ DrawPlan _newMeshDrawPlan(
           return _cinRoleOf(f, d);
         }(),
         'BufferLightCin' when d.cinRig != null => _cinBlock(f, d),
-        // mesh_clustered declares the rig's block in every form and reads it
-        // with CIN_LIGHTING alone.
-        'BufferLightCin' when roleInputs != null => _unbound,
         // A probe-lit agent's own ambient (mesh_draw_enlighten.dart).
         // alloc: as the other roles' cases, on a draw's making
         'BufferLightAmbient' when keep != null && _probeSH(f, d) != null => () {
@@ -392,9 +389,7 @@ DrawPlan _newMeshDrawPlan(
     if (cin != null && name == 'Sampler_sEVSMShadow1') {
       return (cin, engine['Sampler_sEVSMShadow1']?.$2);
     }
-    return engine[name] ??
-        materialInputDefault(name) ??
-        (roleInputs != null ? clusteredStandIn(name) : null);
+    return engine[name] ?? materialInputDefault(name);
   }
 
   StageResources resources(String id, [ShaderRecord? record]) {
