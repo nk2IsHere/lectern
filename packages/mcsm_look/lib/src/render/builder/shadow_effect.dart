@@ -37,17 +37,24 @@ ShadowEffect? shadowEffect(
   }
   final plain = _plainVertex[pass] ??= _readsNoMaterial(index, pass);
   if (!plain) return null;
-  final skinned = key.staticBits & skinningCompute != 0;
-  final cascade = key.dynamicBits & _cascade != 0;
-  return (
-    program: _forms.program(
-      [skinned ? 1 : 0],
-      [cascade ? 1 : 0, key.dynamicBits & _clipPlanes != 0 ? 1 : 0],
-    ),
-    vertex: skinned ? _skinnedVertex : _vertex,
-    pixel: cascade,
+  final skinned = key.staticBits & skinningCompute != 0 ? 1 : 0;
+  final cascade = key.dynamicBits & _cascade != 0 ? 1 : 0;
+  final clip = key.dynamicBits & _clipPlanes != 0 ? 1 : 0;
+  return _made[skinned * 4 + cascade * 2 + clip] ??= _make(
+    skinned,
+    cascade,
+    clip,
   );
 }
+
+// alloc-cold: once per form.
+ShadowEffect _make(int skinned, int cascade, int clip) => (
+  program: _forms.program([skinned], [cascade, clip]),
+  vertex: skinned == 1 ? _skinnedVertex : _vertex,
+  pixel: cascade == 1,
+);
+
+final _made = List<ShadowEffect?>.filled(8, null);
 
 // alloc-cold: once per program pass.
 bool _readsNoMaterial(ShaderIndex index, ProgramPass pass) {
