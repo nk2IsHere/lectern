@@ -1,0 +1,271 @@
+# The bundles of a release of the player, built from a pushed tag v<version>
+# on GitHub's runners with the scripts of tools/release on the patched engine
+# of apps/mcsm_player/prismarine.yaml, each checked from a copy outside the
+# checkout, then a draft GitHub Release with every bundle, its .sha256 and
+# SHA256SUMS. The owner publishes the draft. The steps are described in
+# docs/areas/player.md "Releases".
+#
+# release.json is signed with the owner's key outside CI by default. With the
+# key in the repository secret LECTERN_RELEASE_KEY, the release job signs and
+# uploads it too.
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to build again, such as v0.2.0
+        required: true
+        type: string
+      arm64:
+        description: Also build the Linux and Windows bundles for arm64
+        type: boolean
+        default: true
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  RUST_VERSION: "1.88.0"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: the tag is the player's version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - id: version
+        run: |
+          v=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' apps/mcsm_player/pubspec.yaml)
+          if [[ $TAG != "v$v" ]]; then
+            echo "::error::The tag $TAG is not the player's version $v of apps/mcsm_player/pubspec.yaml. Tag v$v, or change the version and tag again."
+            exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: macos-universal
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      # Without the Metal compiler the S2 programs ship as source.
+      - name: Metal compiler and Rosetta
+        run: |
+          xcodebuild -version
+          xcrun -sdk macosx -f metal || xcodebuild -downloadComponent MetalToolchain
+          xcrun -sdk macosx -f metal
+          softwareupdate --install-rosetta --agree-to-license || true
+          arch -x86_64 /usr/bin/true
+      - name: Flutter, prismarine and the engine for both CPUs
+        run: tools/ci/prismarine.sh macos-arm64 macos-x64
+      # The Dart SDK compiles no macOS x64 program on an arm64 Mac. The x64
+      # SDK of the same version builds the tool for Intel Macs under Rosetta.
+      - name: the x64 Dart SDK
+        run: |
+          v=$(cat ~/.prismarine/flutter/bin/cache/dart-sdk/version)
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/dart-x64.zip" \
+            "https://storage.googleapis.com/dart-archive/channels/stable/release/$v/sdk/dartsdk-macos-x64-release.zip"
+          unzip -q "$RUNNER_TEMP/dart-x64.zip" -d "$RUNNER_TEMP/dart-x64"
+          echo "DART_X64=$RUNNER_TEMP/dart-x64/dart-sdk/bin/dart" >> "$GITHUB_ENV"
+      - name: build
+        run: tools/release/macos.sh --out=build/release
+      - name: check
+        run: tools/release/check.sh build/release/*-macos.dmg --player --work="$RUNNER_TEMP/check"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-macos-universal
+          path: |
+            build/release/*.dmg
+            build/release/*.dmg.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    name: linux-${{ matrix.cpu }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.arm64 == false && '[{"runner":"ubuntu-24.04","cpu":"x64"}]' || '[{"runner":"ubuntu-24.04","cpu":"x64"},{"runner":"ubuntu-24.04-arm","cpu":"arm64"}]') }}
+    # Ubuntu 24.04, the system of apps/mcsm_player/tool/linux/Dockerfile:
+    # the bundles need the glibc of that release or newer.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      # The Dockerfile's packages, with mutter and Mesa's Vulkan drivers for
+      # the player's start in a headless session.
+      - name: packages
+        run: |
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev \
+            libasound2-dev libudev-dev git curl unzip xz-utils ca-certificates file rsync \
+            binutils mutter dbus-daemon mesa-vulkan-drivers libvulkan1
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - name: Flutter, prismarine and the engine
+        run: tools/ci/prismarine.sh linux-${{ matrix.cpu }}
+      - name: appimagetool
+        run: |
+          t=$RUNNER_TEMP/appimagetool
+          curl -fsSL --retry 3 -o "$t" \
+            "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$(uname -m).AppImage"
+          chmod +x "$t"
+          echo "APPIMAGETOOL=$t" >> "$GITHUB_ENV"
+      - name: build
+        run: tools/release/linux.sh --out=build/release
+      - name: headless session
+        run: tools/ci/wayland.sh start "$RUNNER_TEMP/wayland"
+      - name: check the tarball
+        run: tools/release/check.sh build/release/*-linux-${{ matrix.cpu }}.tar.gz --player --work="$RUNNER_TEMP/check-tar"
+      - name: check the AppImage
+        run: tools/release/check.sh build/release/*-linux-${{ matrix.cpu }}.AppImage --player --work="$RUNNER_TEMP/check-appimage"
+      - name: stop the session
+        if: always()
+        run: tools/ci/wayland.sh stop "$RUNNER_TEMP/wayland"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-linux-${{ matrix.cpu }}
+          path: |
+            build/release/*.tar.gz
+            build/release/*.tar.gz.sha256
+            build/release/*.AppImage
+            build/release/*.AppImage.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: windows-${{ matrix.cpu }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.arm64 == false && '[{"runner":"windows-2025","cpu":"x64"}]' || '[{"runner":"windows-2025","cpu":"x64"},{"runner":"windows-11-arm","cpu":"arm64"}]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The shader sources and the mods ship as they are in git.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - name: Flutter, prismarine and the engine
+        run: tools/ci/prismarine.sh windows-${{ matrix.cpu }}
+      - name: build
+        shell: pwsh
+        run: tools/release/windows.ps1 -Out build/release
+      - name: check
+        run: tools/release/check.sh build/release/*-windows-${{ matrix.cpu }}.zip --work="$RUNNER_TEMP/check"
+      # The runners have no GPU driver for Vulkan. The start is reported and
+      # does not fail the job.
+      - name: start the player
+        continue-on-error: true
+        run: tools/release/check.sh build/release/*-windows-${{ matrix.cpu }}.zip --player --work="$RUNNER_TEMP/check-player"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-windows-${{ matrix.cpu }}
+          path: |
+            build/release/*.zip
+            build/release/*.zip.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: draft release
+    needs: [version, macos, linux, windows]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      # Empty unless the owner adds the secret.
+      LECTERN_RELEASE_KEY: ${{ secrets.LECTERN_RELEASE_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bundle-*
+          path: dist
+          merge-multiple: true
+      - name: SHA256SUMS
+        working-directory: dist
+        run: |
+          for s in *.sha256; do sha256sum -c "$s"; done
+          sha256sum -- *.dmg *.zip *.tar.gz *.AppImage > SHA256SUMS
+          cat SHA256SUMS
+      # The notes are the message of an annotated tag, else GitHub's list of
+      # the changes since the last release.
+      - name: notes
+        run: |
+          git fetch -q --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          if [[ $(git cat-file -t "refs/tags/$TAG") == tag ]]; then
+            git tag -l --format='%(contents)' "$TAG" > "$RUNNER_TEMP/notes.md"
+            echo "NOTES=--notes-file=$RUNNER_TEMP/notes.md" >> "$GITHUB_ENV"
+          else
+            echo "NOTES=--generate-notes" >> "$GITHUB_ENV"
+          fi
+      # A run again on the same tag replaces the bundles of its draft. A
+      # published release stays as it is.
+      - name: draft release
+        run: |
+          name=$(sed -n 's/^PRODUCT_NAME *= *//p' apps/mcsm_player/macos/Runner/Configs/AppInfo.xcconfig)
+          if draft=$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null); then
+            if [[ $draft != true ]]; then
+              echo "::error::The release $TAG is published. Make a new version for new bundles."
+              exit 1
+            fi
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --draft --verify-tag --title "$name $VERSION" "$NOTES"
+          fi
+          echo "The draft of $TAG: $(gh release view "$TAG" --json url -q .url)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: dart-lang/setup-dart@v1
+        if: env.LECTERN_RELEASE_KEY != ''
+        with:
+          sdk: "3.13.5"
+      # The registry of migrations comes from the release's own mcsm tool.
+      - name: sign and upload release.json
+        if: env.LECTERN_RELEASE_KEY != ''
+        run: |
+          dart pub get
+          mkdir -p "$RUNNER_TEMP/tool"
+          tar -C "$RUNNER_TEMP/tool" -xzf dist/*-linux-x64.tar.gz
+          dart run packages/mcsm_update/tool/release_json.dart --bundles=dist --tag="$TAG" \
+            --mcsm="$(ls "$RUNNER_TEMP"/tool/*/tools/bin/mcsm)" --upload
