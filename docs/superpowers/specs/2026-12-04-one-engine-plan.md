@@ -62,13 +62,18 @@ each moved one in the expected note. Size: M.
 
 ## C: S1's data in S2's form
 
-**C1. Texture descriptions in the KTX2.** A test reads every S1 texture of a game folder both ways (the `.json` and
-the KTX2's values) and finds them equal; `sliceTextureInfo` reads the KTX2 alone; `Assets.loadTextures` takes an S1
-texture with its PNG and its KTX2; the slicer writes no S1 `.json`. The registry gets the kind `rewrite` with its
-first rewriter, `dropTextureSidecars` (S1, `breaks: true`), its in-place run on a packed overlay through the cook's
-fold and its test against a fresh slice of the treehouse (P5, P6). Check: the equality test over the live folder,
-read only; D1 byte-identical; a headless route of Ep101 timed before and after; `mcsm game update` on copies of the
-treehouse, Ep101 and Ep101's female overlay, then `game check --files`. Size: M.
+**C1. Texture descriptions in the KTX2.** Every S1 sidecar's values are in its KTX2 (5,771 of 5,771 over the
+treehouse and Ep101 to Ep108, `$MCSM_DATA/evidence/oneengine/ktx_vs_json.txt`). The sidecar is still a switch:
+the runner hands every texture of a draw not in pulled form to `Assets.loadTextures`, which loads it through the PNG
+path only when its `.json` exists, so S1's textures take the PNG path and S2's the KTX2 path. The `.json` goes only
+once S1's draws not in pulled form load their textures as stored through the KTX2 path, as the pulled arrays already
+do (decisions.md "S1's textures are decoded by the GPU"). That change moves S1's pictures by the decoder's rounding
+and is the look's, beside the shader set's D1. Then `sliceTextureInfo` reads the KTX2 alone, the slicer writes no S1
+`.json` and the registry gets the kind `rewrite` with its first rewriter, `dropTextureSidecars` (S1, `breaks: true`),
+its in-place run on a packed overlay through the cook's fold and its test against a fresh slice of the treehouse (P5,
+P6). Check: D1 taken again with a side-by-side of every moved frame against the exe; a headless route of Ep101 timed
+before and after; `mcsm game update` on copies of the treehouse, Ep101 and Ep101's female overlay, then `game check
+--files`. Size: M, after the look's step.
 
 **C2. S1's slice parity.** The `SliceSeason` switches `preloadPackages`, `preloadPackageRecords` and `overlays` go and
 the font pages and the particle maps' formats are written for both seasons (P10 to P13). First a scratch slice of

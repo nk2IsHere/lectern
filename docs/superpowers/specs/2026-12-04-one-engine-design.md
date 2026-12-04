@@ -276,10 +276,12 @@ Settled so far, at the treehouse's debug start (`$MCSM_DATA/evidence/oneengine/o
 
 ### Per difference
 
-- **Textures (P5, P6).** S1's KTX2 already carries every value of its `.json` through `textureKtx2(info, sidecar)`.
-  `sliceTextureInfo` reads the KTX2 alone; `Assets.loadTextures` takes an S1 texture when its PNG and its KTX2 exist;
-  the slicer stops writing S1's `.json`. A test first reads every S1 texture of the live game folder both ways and
-  finds the same values.
+- **Textures (P5, P6).** S1's KTX2 already carries every value of its `.json` through `textureKtx2(info, sidecar)`,
+  checked over every S1 texture of the live folder. The `.json` is also the switch of the runner's texture loads: a
+  texture of a draw not in pulled form takes the PNG path when its `.json` exists, else the KTX2 path. S1's draws
+  not in pulled form (texts, particles, overlays) move to the KTX2 path first, a change of the look that moves S1's
+  pixels by the decoder's rounding. Then `sliceTextureInfo` reads the KTX2 alone and the slicer stops writing S1's
+  `.json`.
 - **Voice (P7, P8).** The shipped codec stays. `SliceIndex.voiceFile` and `hasVoice` are the one lookup and the flow
   host calls `hasVoice`.
 - **Font pages, particle maps, preload packages, overlays (P10 to P13).** The four `SliceSeason` switches `shaders`
