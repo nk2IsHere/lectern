@@ -394,9 +394,9 @@ folder `saves/default` (the owner's saves are not moved); the snapshot layout wa
 the oracle settle the rules one by one with no change of S1's behaviour that lacks a proof; the two pass sets stay
 with the look.
 
-## Open product decisions
+## Product decisions
 
-The plan works with the recommendations below, pending the owner's confirmation.
+The owner took each as recommended (2026-12-04).
 
 1. **S1's UI is converted by the Flutter UI, not by its files.** S1's UI scenes stay S1's own data, which its Lua
    clones and hit-tests and the UI mod draws them in S2's look. Recommended: yes; the goal's "its UI included" is
