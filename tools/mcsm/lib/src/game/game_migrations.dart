@@ -31,6 +31,7 @@ const cookSteps = ['agents', 'symbols', 'branches', 'programs', 'schedule'];
 const refreshFolders = {
   'textures': ['textures'],
   'shaders': ['shaders'],
+  'materials': ['meshes', 'rigs', 'materials', 'surfaces'],
   'preload': ['json/preloadpackagerts', 'json/preloadpackagertd'],
 };
 
@@ -81,6 +82,16 @@ const migrations = [
     why:
         'Overlays record the format of their files. The folders made before '
         'are current against the commit rule of `game update --check`.',
+  ),
+  Migration(
+    from: 1,
+    to: 2,
+    kind: MigrationKind.refresh,
+    parts: ['materials'],
+    why:
+        "Materials carry their glTF fields: S2's with the values functions of "
+        "the fields that agents override and its meshes' stored streams as "
+        "`_STORED_<SEMANTIC>_<set>`, S1's from its material classification.",
   ),
 ];
 

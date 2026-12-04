@@ -5,7 +5,7 @@ import 'slice_files.dart';
 /// each overlay of the game folder records as `format:` in its
 /// `metadata.yml`. A change of their output raises it by one, with a
 /// migration of the tools' registry from the format before.
-const gameFormat = 1;
+const gameFormat = 2;
 
 /// The format that the `metadata.yml` [meta] records, 0 for one without
 /// `format:` (an overlay made before formats were recorded).

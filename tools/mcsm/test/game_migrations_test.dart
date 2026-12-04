@@ -89,6 +89,23 @@ void main() {
     expect(compatibleWith(gameFormat), lessThanOrEqualTo(gameFormat));
   });
 
+  test("the materials' step refreshes both seasons' materials part", () {
+    for (final season in ['s1', 's2']) {
+      final plan = planFor('ep', 1, season)!;
+      expect(planText(plan), 'refresh (materials)', reason: season);
+      expect(plan.remake, isFalse);
+    }
+    expect(refreshFolders['materials'], [
+      'meshes',
+      'rigs',
+      'materials',
+      'surfaces',
+    ]);
+    // A player of format 1 reads neither the stored streams' new names nor
+    // the values functions.
+    expect(compatibleWith(2), 2);
+  });
+
   test("the registry's cook version is prismarine's", () {
     expect(
       cookVersion,
