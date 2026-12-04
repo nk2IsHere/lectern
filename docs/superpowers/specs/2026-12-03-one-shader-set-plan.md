@@ -32,7 +32,7 @@ order. Ep201's and Ep202's slices and cooks are byte for byte those of the shard
 episodes into a scratch folder with a cold cache, timed. Check: the season compiles 28,490 stages or fewer; the times
 go into the design and pipeline.md.
 Done in part: the season on the workstation's Linux compiles 28,846 texts in 4,219 s of slices and cooks, 356 over
-the estimate (perf.md's table and the design's "Conversion"). The pin is the coordinator's, after prismarine lands.
+the estimate (perf.md's table and the design's "Conversion"). mcsm pins prismarine 2933d88.
 Not measured: the season on the Mac, with the Metal compiler.
 
 ## B: materials in glTF
@@ -115,11 +115,12 @@ lights' depth parameters and clustering, the cascade fit and the casters' cull; 
 first steps moved into the folder as they were. 130 of 131 shaders pass; SMAA's weights differ from the translation on
 328 of 2,097,152 values, the residual of the slice's own program, which the folded effect equals value for value. All
 36 mutations fail the sweep. The effects compile with a slice's bundle options (prismarine's `entry-options`); the plan
-replays at the five moments then match the slice's programs byte for byte in every target (509). The plans come
-from this tree's builder and replay in C2's player with this tree's effects: a player of this tree did not build, its
-`cmake` and `dsymutil` waiting on a macOS prompt under `~/Desktop`. Not checked: D1, the extended range, Vulkan, the
-replay bench (its measure lock waited behind a land gate held by the same prompt) and the weak inputs of the light
-clustering, depth parameters and cull kernels, which random buffers leave mostly unwritten.
+replays at the five moments then match the slice's programs byte for byte in every target (509). A player of this
+tree replays this tree's plans as `main`'s plans in SDR and as C2's plans in the extended range, target for target, and
+D1 is identical (`$MCSM_DATA/evidence/shaders/land/`). The replay bench at Ep201 300 s gives a GPU p50 of 5.32 and
+5.37 ms against `main`'s plans' 5.33 and 7.54 ms in the same player, the second of those a noisy run. Not checked:
+Vulkan and the weak inputs of the light clustering, depth parameters and cull kernels, which random buffers leave mostly
+unwritten.
 Left: the EVSM moment blurs (`CS_EnvLightMakeEVSM_Blur*`, 16 forms each), the Enlighten dusters, the skinning kernels
 (`CS_ApplySkinning` and the slice's `mcsm/skin_batch.comp`), Particle and ParticleForceLinearDepth. For step E1, the
 slice's programs that no draw takes any more: FX_PostColor, FX_NewDepthOfFieldPrepareAndMerge, FX_SMAA_EdgeDetect and
