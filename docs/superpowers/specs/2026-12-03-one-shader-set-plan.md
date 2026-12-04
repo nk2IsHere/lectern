@@ -443,7 +443,9 @@ alpha form drawn and pre-Z.
   with these forms passes in all 5,826 stages (`sweep-half1.log`, `sweep-half2.log`); the 64 pairs that the harness
   skips are those of `3b3e62e86bdb7a80`, `74fe3aeb9772542f` and `aed1f73d0c7ea538`, whose two transforms of one slot
   it does not map. The three foliage CRCs' vertex stages are the material's vertex function's and keep the slice's
-  programs. The plans of the five moments (`plans/maps`) replay as the effect's before, against the base in the same
+  programs. 37 of 39 mutations fail it, five of them of the new features (`mutations-mesh.log`, and
+  `mutations-extra.log` for the cloth's lobe power, Enlighten's occlusion, the clamp and the flip of a back face over
+  pairs that reach them); the normalised normal's and water's cannot, as before. The plans of the five moments (`plans/maps`) replay as the effect's before, against the base in the same
   bytes of the same targets (`replays_maps.log`). The effect's choice of a draw allocates nothing on a kept frame's
   path, which the alloc lint had counted. Every form of the effect's vertex stage and the shadow's skinned form
   declare only the uniform blocks that they read: the Vulkan form of an unread block keeps a dynamic uniform buffer
