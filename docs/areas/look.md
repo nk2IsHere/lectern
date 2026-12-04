@@ -22,6 +22,9 @@ S2's look is in [s2](s2.md).
   - `shadows/`: shadow fits, cascades, screen tiles, projectors, gobos, the occlusion filter;
   - `post/`: glow, FX_PostColor and its keys, depth of field, anti-aliasing, the extended range;
   - `text/`: Text2 layout (`layoutText`) and its keys;
+  - `render/builder/effect_programs.dart` and `render/tables/effect_table.g.dart`: the app's effects with their
+    features, made by `tool/effect_table.dart` from the effects folder; `EffectForms.program` gives a draw's program
+    by its static values and specialized values, made once per combination, and `flag` a bit of the flag word;
   - `render/builder/`: the one `FrameBuilder` (`frame_builder.dart`) over a season's pass set, with its kept parts
     (kept draws, rows, the skinning batch's books, the frame slots) from `prismarine_frame`. S2's pass set is
     `EffectPasses` (`effect_passes*.dart` and the `mesh_*`, `post_*`, `shadow_*` files). S1's is `LookPasses`
@@ -32,9 +35,17 @@ S2's look is in [s2](s2.md).
     draws skinned once a frame (`skin_once.dart`).
 - `packages/mcsm_look_scene` — the programs and the slice's side of the runner both seasons share:
   - `shaders/frame/Frame/`: our own program set (the screen quad for overlays and cursors, the sprite program for both
-    seasons' texts and S1's particles, the upscale program for a render scale, the grading, the final resolve, SMAA's
-    edges, the skinning compute stage), cooked by the player's shader entry `frame` and shipped in the app
-    (`FramePrograms`);
+    seasons' texts and S1's particles, the upscale program for a render scale, the grading, SMAA's edges, the skinning
+    compute stage), cooked by the player's shader entry `frame` and shipped in the app (`FramePrograms`);
+  - `shaders/effects/`: the effects of both seasons with their features in three tiers
+    ([design](../superpowers/specs/2026-12-03-one-shader-set-design.md) "The effect framework"), cooked by the
+    player's shader entry `effects` into the app's `effects_generated/` and loaded with `FramePrograms`. A pixel stage
+    with the line `// vertex <id>` is an effect of the name of its file. `bodies/effect.glsl` defines `FEATURE(X)`,
+    which reads a static or a specialized feature, and `FLAG(word, X)`. A static feature is a line
+    `// static NAME`, a specialized one a constant `layout(constant_id = n) const float NAME = 0.0;` and a flag a line
+    `// flag NAME` (prismarine's `docs/areas/shaders.md` "Program forms"). The entry's `constants: defines` compiles
+    the specialized features as defines for an engine before prismarine5. The effects so far: `post/final_resolve`
+    over `post/screen.vert`;
   - S1's programs as the cook compiles them: `shaders/tt_mesh/` (the mesh and outline programs in the material form
     of flutter_scene 0.24.3, whose engine GLSL is in `shaders/scene/`; the skinned stages over
     `tt_skinned_body.glsl`, which reads the joints from a JointInfo block) and the post and shadow passes
@@ -128,11 +139,11 @@ S2's look is in [s2](s2.md).
 
 - `RenderPrefs.extendedRange` is set while an output pass shows HDR ([design](../superpowers/specs/2026-12-01-hdr-output-design.md)).
   The targets after the grading then hold half floats and the grading continues its tone curves past their white
-  point on their slope and drops its upper clamps. S2's FinalResolve draws through `Frame/final_resolve.frag` without
-  the levels' clamp at 1. S1's resolve copies the layer without its clamp where no glow runs, while the glow's
-  composite takes its input at 1 and below and keeps the glow above 1. SMAA's edges read the picture clamped and
-  rounded to 8 bits as SDR holds it (`smaa_edges.frag` mode). Without the extended range every plan is the same, byte
-  for byte.
+  point on their slope and drops its upper clamps. S2's FinalResolve draws the effect `final_resolve` with its
+  specialized feature EXTENDED_RANGE, without the levels' clamp at 1. S1's resolve copies the layer without its clamp
+  where no glow runs, while the glow's composite takes its input at 1 and below and keeps the glow above 1. SMAA's
+  edges read the picture clamped and rounded to 8 bits as SDR holds it (`smaa_edges.frag` mode). Without the extended
+  range every plan is the same, byte for byte.
 - S2's particles take their colour as four floats after the corner (`ParticleLayout.wideColour`), which keep the
   channels above 1 that the fill's byte clamps and the byte's steps up to 1. A glowing S2 bucket has that colour
   multiplied by `Render - Particle Gain`, which the HDR mod sets from its Glowing Particles row (400 % by default).

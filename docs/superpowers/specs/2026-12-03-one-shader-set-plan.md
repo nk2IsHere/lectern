@@ -76,6 +76,13 @@ constant; a release by the owner (decision 1).
 three tiers, the build hook that compiles the app's effects and the builder's lookup of a program by effect, static
 form, specialized values and flag word. Check: one effect (FX_FinalResolve) moved and drawn from the app; plan
 replays byte-identical; the app's bundle size reported.
+Done: FX_FinalResolve is the effect `post/final_resolve` over `post/screen.vert`, drawn from the app, with the
+extended range as its specialized feature EXTENDED_RANGE in place of `Frame/final_resolve.frag`; the cook's forms and
+the runner's constants are prismarine's (`docs/areas/shaders.md` "Program forms"), the folder, the table and
+`EffectForms` mcsm's (look.md "Code"). The plan replays at the five moments match `main` byte for byte in every target
+(509 of them), in SDR and in the extended range, also with the effects cooked with `constants: defines`, and D1 is
+identical. The app grows from 48,034,976 to 48,041,291 bytes: the effects' Metal bundle is 8.5 KB and the Frame
+bundle lost the old resolve (`$MCSM_DATA/evidence/shaders/c2/`). Not checked: Vulkan, Linux and Windows.
 
 **C3. Post, particle and compute effects folded.** FX_PostColor, Particle, ParticleForceLinearDepth, the HBAO,
 glow, depth of field, SMAA, resolve and copy effects, the compute kernels. Check per effect: the A/B sweep of every

@@ -169,12 +169,16 @@ An effect declares every feature in GLSL itself, in one of three tiers:
 
 | Tier | GLSL form | Chosen | Cost |
 |---|---|---|---|
-| Static | `#if FEATURE` around code, one compiled program per combination | at build time | a program per combination |
-| Specialized | `layout(constant_id = n) const bool FEATURE = false;` | when the pipeline is made | none at run time: the driver drops dead code; one pipeline per combination |
-| Uniform | a bit of the draw's flag word, `if ((Draw.flags & FEATURE_BIT) != 0u)` | per draw | a branch and the registers of the larger side |
+| Static | `// static FEATURE`, then `#if FEATURE` or `FEATURE(X)` around code, one compiled program per combination | at build time | a program per combination |
+| Specialized | `layout(constant_id = n) const float FEATURE = 0.0;` | when the pipeline is made | none at run time: the driver drops dead code; one pipeline per combination |
+| Uniform | `// flag FEATURE`, a bit of the draw's flag word, `if (FLAG(Draw.flags, FEATURE))` | per draw | a branch and the registers of the larger side |
 
-A macro `FEATURE(X)` reads a specialized feature, which lets one build compile it as a define instead. A feature
-moves between those two tiers by a build setting, not a rewrite, which the speed checks below need.
+A macro `FEATURE(X)` reads a static or a specialized feature, so a feature moves between those two tiers by its
+declaration line, not a rewrite, which the speed checks below need. The constants are floats, as the engine takes
+them, with the default 0 for a feature that is off. The cook of a shader entry with `constants: defines` compiles every
+specialized feature as a static one, a form per combination of its values, for an engine without the patch; the
+runner then draws the form of a draw's constants. The cook's declarations and the ids of the forms are prismarine's
+(`docs/areas/shaders.md` "Program forms"), the effects folder and the builder's lookup mcsm's (look.md "Code").
 
 The rule for the tiers:
 
@@ -196,12 +200,12 @@ does for the merged programs today.
 
 Impeller makes a pipeline with specialization constants on Metal (`pipeline_library_mtl.mm`, a fragment function
 specialized from its library) and on Vulkan (`pipeline_vk.cc`, `VkSpecializationInfo`), with the constants as a list
-of floats in id order. `flutter_gpu` does not expose them: a `RenderPipeline` takes a vertex and a fragment shader and
-nothing else [LOCAL engine source of prismarine4]. The framework needs an engine patch: constants per pipeline from
-Dart, on both stages on Metal (Impeller specializes the fragment stage only) and kept by impellerc's reflection in a
-shader bundle. Only the owner publishes engine releases and the patch waits for one. Until
-then the specialized tier compiles as static defines, which multiplies the programs by the light models used but
-keeps the framework the same.
+of floats in id order. `flutter_gpu` of prismarine4 did not expose them [LOCAL engine source of prismarine4]. Engine
+release prismarine5 has the patch (prismarine's engine patch 0039 and flutter_gpu G19): `createRenderPipeline` takes
+the constants of both stages by id, a Metal stage that declares constants is always specialized and
+`prismarineConstantsSupported` says whether the engine has them. A `DrawPlan` carries its pipeline's constants and the
+runner makes a pipeline per combination. A build for an engine without the patch compiles the specialized tier as
+static defines, which multiplies the programs by the light models used but keeps the framework the same.
 
 ### Program counts
 
