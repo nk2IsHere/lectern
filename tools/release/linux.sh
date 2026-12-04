@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Builds the Linux release of the player for the CPU of this computer, x64
-# or arm64, on Ubuntu 24.04 as in the container of
-# apps/mcsm_player/tool/linux/Dockerfile: the release folder with the mcsm
-# tool, impellerc, the mods and the shader sources, packed as a tarball and as
-# an AppImage, each with its SHA-256.
+# Builds the Linux release of the player for this computer's CPU on Ubuntu
+# 24.04, the system of apps/mcsm_player/tool/linux/Dockerfile: the release
+# folder with the mcsm tool, impellerc, the mods and the shader sources,
+# packed as a tarball and as an AppImage, each with its SHA-256.
 #
 #   tools/release/linux.sh [--out=<folder>] [--no-build] [--no-appimage]
 #

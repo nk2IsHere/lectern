@@ -8,10 +8,9 @@
 #
 # The bundle is a .dmg, .zip, .tar.gz or .AppImage of the checkout's version.
 # --player also starts the player unattended over an empty data folder and
-# waits up to 120 s for the setup's main menu. On Linux it needs a session's
-# display, such as WAYLAND_DISPLAY. --work is the folder of the copy, a new
-# temporary folder by default.
-#
+# waits up to 120 s for the setup's main menu, on Linux in the session of
+# WAYLAND_DISPLAY or DISPLAY. --work is the folder of the copy.
+
 # The checks are strings for eval, whose variables shellcheck does not see.
 # shellcheck disable=SC2034
 set -uo pipefail

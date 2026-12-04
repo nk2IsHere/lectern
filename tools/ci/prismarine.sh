@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Sets up the tools of the player's build on a CI runner: the Flutter SDK that
-# apps/mcsm_player/prismarine.yaml asks for, prismarine at the pin of the
-# pubspecs with its command and the patched engine of the app for each target.
-# The engine comes from prismarine's GitHub release over HTTPS and needs no
-# GitHub CLI.
+# Sets up the tools of the player's build on a CI runner: the Flutter SDK of
+# apps/mcsm_player/prismarine.yaml, prismarine at the pin of the pubspecs and
+# the app's patched engine for each target, from prismarine's GitHub release
+# over HTTPS without the GitHub CLI.
 #
 #   tools/ci/prismarine.sh [<target>…]
 #
