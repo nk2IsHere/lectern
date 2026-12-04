@@ -125,12 +125,12 @@ specular colour above black and `diffuse` for any other, with `shading` `specula
 | `mDiffuseColor` | `baseColorFactor` |
 | `mAlphaMode` | `alphaMode` as the converter writes it, and `blend` for the modes that `alphaMode` lacks |
 | Normal map (slot 2) on a mesh with tangents | `normalTexture` with `scale` `mfBumpHeight × 2.6` and `swizzle` `zwy`: the tangent's weight is in blue, the bitangent's in alpha and the normal's in green ([shading](../telltale/visual/shading.md) "Normal maps") |
-| `mSpecularColor`, `mSpecularPower` | `KHR_materials_specular` `specularColorFactor`, `lobePower` as `mSpecularPower / 4`, `roughnessFactor` for a viewer |
+| `mSpecularColor`, `mSpecularPower`, `mfReflectivity` | `KHR_materials_specular` `specularColorFactor` and `specularFactor`, `lobePower` as `mSpecularPower / 4`, `roughnessFactor` as √(2 / (lobePower + 2)) for a viewer |
 | Environment map (slot 3), `mfReflectivity` | `environment` with the map, the reflectivity as `intensity` and the mask of the map's alpha at the diffuse UV; left out with a normal map, as the exe draws only the normal map |
 | Emissive map (slot 11) | `emissiveTexture` with `emissiveFactor` 1 and `KHR_materials_emissive_strength` 2 ([materials](../telltale/visual/materials.md)) |
 | `mGlowIntensity` above 0 | `glow.factor` |
 | Detail map (slot 4) with its UV set | `textures.detail` with `texCoord` |
-| Toon outline (flags bits 20 and 21) | `outline` with `size`, `color`, `invertColor`, `minZSize` and `maxZSize` |
+| Toon outline (flags bit 21) | `outline` with `size`, `color`, `invertColor`, `minZSize` and `maxZSize` |
 
 The lightmap and its UV set stay in `extras.textures` and the mesh's `extras.uvSets`. The agent keys that S1's draw
 reads, such as `Render Diffuse Color` and the texture instances' keys, belong to the agent and are not material

@@ -5,6 +5,7 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import '../util.dart';
+import 'd3dmesh_material_gltf.dart';
 import 'material_gltf.dart';
 
 /// The counts of a [writeGltfMaterials] run.
@@ -164,6 +165,62 @@ GltfMaterialsSummary writeGltfMaterials(
     }
   }
   return summary;
+}
+
+/// Writes the glTF form of every D3DMesh material of the slice [dir], in its
+/// meshes and rigs, from S1's material classification
+/// (formats/port/material-extension.md "D3DMesh materials"). Each `.glb` gets
+/// its JSON chunk again with its binary chunk as it was. [write] and
+/// [samplerState] are those of [writeGltfMaterials].
+GltfMaterialsSummary writeD3dMeshGltfMaterials(
+  String dir, {
+  required void Function(String rel, List<int> bytes) write,
+  int? Function(String file)? samplerState,
+}) {
+  final summary = GltfMaterialsSummary();
+  int? sampler(String file) => samplerState != null
+      ? samplerState(file)
+      : switch (sliceTextureInfo(dir, _textureStem(file))) {
+          null => null,
+          final j => (j['samplerState'] as int?) ?? 0x11,
+        };
+  for (final sub in const ['meshes', 'rigs']) {
+    final entries = [
+      for (final e in sliceEntries(dir, sub))
+        if (e.file case final f? when e.rel.endsWith('.glb')) (e.rel, f),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    for (final (rel, f) in entries) {
+      final classified = TtMaterial.fromGlb(GlbSource.of(f));
+      final glb = f.bytes();
+      final json = readGlbJson(glb);
+      final doc = _Doc(json, sampler);
+      var changed = false;
+      for (final mat in (json['materials'] as List? ?? const []).cast<Map>()) {
+        final t = classified[mat['name']];
+        if (t == null) continue;
+        final g = d3dMeshGltfMaterial(
+          mat.cast<String, Object?>(),
+          t,
+          (png) => doc.texture('${_pngStem(png)}.d3dtx'),
+        );
+        _apply(mat.cast<String, Object?>(), g);
+        doc.used.addAll(g.used);
+        changed = true;
+        summary.standard++;
+      }
+      if (!changed) continue;
+      doc.finish();
+      summary.files++;
+      write(rel, replaceGlbJson(glb, json));
+    }
+  }
+  return summary;
+}
+
+/// The stem of a PNG path, as `textures/<stem>.png` has it.
+String _pngStem(String png) {
+  final f = png.substring(png.lastIndexOf('/') + 1);
+  return f.endsWith('.png') ? f.substring(0, f.length - 4) : f;
 }
 
 /// Sets [g]'s members on glTF material [mat], with the ones an earlier write

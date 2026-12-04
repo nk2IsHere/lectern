@@ -452,8 +452,8 @@ the exe's buffer layout. The CRC stays only for the tests, in the oracle slice m
 - The renderer of both seasons reads the glTF material through one reader. S1's material classification
   (`TtMaterial` of `mcsm_look/materials/`) gives the writer of a D3DMesh material its fields, in the meshes and the
   rigs: the diffuse colour as `baseColorFactor`, the alpha mode's `blend`, the normal map with the bump depth as its
-  scale and the swizzle `zwy`, the specular colour with `lobePower` the lobe's exponent `mSpecularPower / 4`, the
-  environment map with `mfReflectivity` as its intensity, the emissive map, the glow, the detail map in `textures`
+  scale and the swizzle `zwy`, the specular colour and `mfReflectivity` with `lobePower` the lobe's exponent
+  `mSpecularPower / 4`, the environment map with `mfReflectivity` as its intensity, the emissive map, the glow, the detail map in `textures`
   and the toon outline in `outline`. Its `effect` is `mesh_four_lights` and its surface `standard`. The lightmap stays
   in the mesh's records, as a lightmap belongs to the mesh in its scene. S1 draws from `TtMaterial` until its effects
   move into the framework (phase D).

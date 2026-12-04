@@ -159,10 +159,30 @@ extension _SliceMaterials on SliceRun {
   /// (formats/port/material-extension.md), from the Mesh bodies that
   /// [_shaders] wrote.
   void _gltfMaterials() {
-    if (!SliceSeason.of(inst.profile).shaders) return;
     final textures = {
       for (final t in g.files['d3dtx'] ?? const <String>{}) t.toLowerCase(): t,
     };
+    int? samplerState(String file) {
+      final name = textures[file.toLowerCase()];
+      if (name == null) return null;
+      return (texInfo[name.toLowerCase()] ??= TextureInfo.fromMeta(
+        need(name),
+      )).sampler;
+    }
+
+    if (!SliceSeason.of(inst.profile).shaders) {
+      // S1's meshes and rigs, from its material classification.
+      asset('materials', 'gltf materials', () {
+        // The glbs are the meshes' and the rigs' outputs.
+        writeD3dMeshGltfMaterials(
+          dir,
+          write: write,
+          samplerState: samplerState,
+        );
+        return const [];
+      });
+      return;
+    }
     asset('materials', 'gltf materials', () {
       final s = writeGltfMaterials(
         dir,
@@ -186,13 +206,7 @@ extension _SliceMaterials on SliceRun {
             return null;
           }
         },
-        samplerState: (file) {
-          final name = textures[file.toLowerCase()];
-          if (name == null) return null;
-          return (texInfo[name.toLowerCase()] ??= TextureInfo.fromMeta(
-            need(name),
-          )).sampler;
-        },
+        samplerState: samplerState,
         name: (key) => recordNames.nameOf(_hexToInt(key)),
       );
       for (final m in s.missing) {
