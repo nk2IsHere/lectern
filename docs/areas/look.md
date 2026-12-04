@@ -33,6 +33,10 @@ S2's look is in [s2](s2.md).
     `look_shadow_keep`), post (`look_post_plan`), particles, outlines, texts, render textures, stage duplicates, the
     UI and other scenes as layers (`look_views`), the draws kept from frame to frame (`look_kept`) and the skinned
     draws skinned once a frame (`skin_once.dart`).
+  - `render/materials/`: S2's compiled materials and their buffers (`t3_material.dart`), the program choice by pass
+    CRC (`program_choice.dart`) and the glTF material reader of both seasons (`look_material.dart`,
+    `readLookMaterial`), whose `LookMaterial` `SliceAssets` gives each mesh batch beside its compiled record and
+    property chain (`SliceMaterial`).
 - `packages/mcsm_look_scene` — the programs and the slice's side of the runner both seasons share:
   - `shaders/frame/Frame/`: our own program set (the screen quad for overlays and cursors, the sprite program for both
     seasons' texts and S1's particles, the upscale program for a render scale, the grading, SMAA's edges, the skinning
@@ -183,10 +187,19 @@ S2's look is in [s2](s2.md).
   - `--lua=<t>:<code>` reaches a moment no route leads to, such as a chore started on its own, as the oracle's `lua`
     does on the exe's side;
   - `--cursor` draws the game's cursor at cursor 0, which `--lua=<t>:CursorSetPos(Vector(x, y, 0))` moves.
+- `research/2026-12-04/material_reader/compare.dart <slice>` compares, for every material of a slice, the switches
+  that the S2 builder takes from the glTF description with the compiled record's and the chain's;
+  `write_overlay.dart` writes the glTF materials of a game folder's overlay into a folder that a mod overlay can apply
+  over a copy of the game folder.
 - `MCSM_HDR_CAPTURE=1` captures in the extended range at a peak of paper white and `MCSM_HDR_CAPTURE=0` the range
   above paper white before the curve.
 
 ## Open items
+
+- The S2 builder takes a draw's switches from the glTF description of its material and its values, texture inputs and
+  pass CRCs from the compiled record and the chain, until the folded Mesh effect draws from the description (the one
+  shader set design, "The reader"). S1's batches read no description: S1's GLBs have no `MCSM_material` yet. Not
+  checked: a player run or replay over the new fields, Ep202 to Ep205, the female overlays.
 
 - Not drawn, with a warning logged: normal and environment maps, the exe's own FXAA for level 1 and the level-1 frame
   itself.

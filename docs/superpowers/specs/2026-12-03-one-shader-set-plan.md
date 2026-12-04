@@ -57,6 +57,14 @@ and the checks of `research/2026-12-04/material_gltf/`; the counts and what is n
 program choice, its values and its textures from it and maps them to today's programs until the folded effects
 exist; the pulled material rows from the same values. Check: plan replays at the acceptance moments byte-identical
 to `main`; the alloc lint's counts do not grow.
+Done in part: `readLookMaterial` and `LookMaterial` in `mcsm_look`, `SliceMaterial` from `SliceAssets` and the S2
+builder's switches of a draw (blend mode and legacy key, two sides, light model, rim light, glow, visible, shadow
+cast) from the description; the writer gives every material those switches. The values, the texture inputs and the
+pass CRCs stay on the compiled record and the chain: today's programs compute the pre-shaders from their inputs, the
+agents override those inputs at every acceptance moment and the glTF material holds the results (the design's "The
+reader"). The plans of the five acceptance moments are byte for byte `main`'s and the alloc lint's counts are the
+same. B4 therefore cannot remove the record's values, texture inputs and passes or the chain before C5 draws from
+the description. The pre-shaders of the fields that agents override need a place in the description first.
 
 **B4. The materials migration.** A format step `refresh` of `materials` for S2 and S1, `breaks: true`. B3 found that
 a glTF field holds a pre-shader's result, while agents override its inputs at every acceptance moment (206 to 906

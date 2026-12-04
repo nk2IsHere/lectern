@@ -451,6 +451,42 @@ the exe's buffer layout. The CRC stays only for the tests, in the oracle slice m
 - The renderer of both seasons reads the glTF material through one reader; S1's material classification
   (`mcsm_look/materials/`) becomes the S1 converter's writer of the same fields.
 
+### The reader
+
+`readLookMaterial` (`mcsm_look`, `look_material.dart`) reads a glTF material of either season into a
+`LookMaterial`: the standard fields, the KHR extensions and `MCSM_material`, with each texture field as its file stem,
+UV set, transform and swizzle. `SliceAssets` gives each mesh batch a `SliceMaterial`, which holds the description
+beside the compiled record and the property chain. S1's GLBs carry no `MCSM_material` yet. Their batches read no
+description until S1's writer (step B4) gives them the fields.
+
+The S2 builder takes the switches of a draw from the description: the blend mode with the legacy blend key, two sides,
+the light model, the rim light, the glow target, `Material - Visible` and `Material - Shadow Cast Enable` with their
+runtime names. These pick the program's dynamic features, the blend class with its passes, the draw state and the
+casters. A material without the description reads the same switches from its record and chain. The writer gives
+every material these switches from the chain and the compiled material ("Draw switches" in the
+[material extension](../../formats/port/material-extension.md)). Over Ep201 and the treasure room, 14,937 and 1,375
+materials, the description's switches equal the record's and the chain's for every material
+(`research/2026-12-04/material_reader/`). The plans of the five acceptance moments are byte for byte `main`'s.
+
+Today's programs take three things from the compiled record and the chain that the glTF material does not hold:
+
+- The values. A generated Mesh program computes the pre-shaders on the GPU from their inputs, which the material
+  buffers hold after their own rows. The standard fields are the pre-shaders' results. 14,922 of Ep201's 14,936
+  materials have pre-shaders. The interior's emissive colour is the product of two inputs, a colour and an
+  intensity. The inputs do not follow from the result.
+- The agent's overrides. 14,903 of Ep201's materials list runtime names for their fields. The agents hold them:
+  at the acceptance moments an agent gives its own value to a parameter of 206 to 209 materials in the treasure room
+  and at Ep201 300 s and of 906 at Ep201 381 s, mostly the emissive colour and intensity and the sphere map's intensity
+  (`c5bbbc6052a4ed7d`, `def06b8df797877c`, `e5be4ccc1ae16f5e`, `bd529b8761941559`). Such a value changes a field
+  through its pre-shader.
+- The program and its inputs: the pass CRCs of each blend class, the buffer fetches of the shader inputs and the
+  `sMaterialInput` index of each texture, which today's programs read and the description gives by field.
+
+The values, the texture inputs and the CRCs therefore stay on the compiled record and the chain until the folded Mesh
+effect (step C5) draws from the description. The folded effect needs the same answer for the overrides: a field fed
+by a pre-shader of several parameters needs those parameters and the pre-shader in the description, as a custom
+surface has them (its block's members and `values_<hash>()`), or the material has a custom surface.
+
 ### Editing a material
 
 A material is edited in any glTF tool: base colour, normal, specular, emissive, alpha and texture transforms are
