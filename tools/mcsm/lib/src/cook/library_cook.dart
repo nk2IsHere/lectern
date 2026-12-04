@@ -132,11 +132,19 @@ String libraryFormKey(Map<String, int> form) =>
         refused.add('$entryKey: a UV function reads UV set 2');
         continue;
       }
+      // The main pass's CRC of the material's own blend class, whose
+      // programs the writer made the description's functions from. A draw
+      // in another class keeps the merged programs.
       final slot = ((record['slots'] as Map)['0'] as Map?);
-      final crcs = {
+      final passes = [
         for (final p in (slot?['passes'] as List? ?? const []).cast<Map>())
-          if (p['pass'] == 0) p['crc'] as String,
-      };
+          if (p['pass'] == 0) p,
+      ];
+      final cls = blendClass(look.blendMode);
+      final main =
+          passes.where((p) => p['blend'] == cls).firstOrNull ??
+          passes.firstOrNull;
+      final crcs = {if (main != null) main['crc'] as String};
       for (final crc in crcs) {
         for (final (s, d) in keys[crc] ?? const <(int, int)>{}) {
           if (s & ~_statics != 0 || d & ~_dynamic != 0) continue;
