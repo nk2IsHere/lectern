@@ -858,6 +858,12 @@ Packing with `--check` takes 21–26 s for `ep201`, 25–31 s for `ep205` and 13
 
 ## Open items
 
+- Synchronous reads of game files remain in the asset paths: GLB headers and JSON chunks (`GlbSource.of`, the look's
+  `_Glb.read`), KTX2 headers, the material sidecars, one whole KTX2 (`Ktx2.fromBytes(f.read(rel))` in mcsm_look_scene's
+  `assets.dart`) and the shader bundles. A packed overlay is mapped, so each is a copy from the mapping, but a cold page
+  waits on the disk, which on an external disk or the workstation's HDD stalls a scene switch. After the shader work
+  (the owner, 2026-12-04): list every synchronous read reachable from the UI isolate or a scene switch, make those
+  asynchronous and add a lint against new ones in asset paths; settings files stay synchronous.
 - Linux on the owner's TV is not checked with prismarine4: its 120 Hz with variable refresh, the pictures that reach the
   screen (count the subsurface's commits), HDR on and off, MAILBOX against FIFO for judder, the menu and Ep201 against
   the headless numbers at scale 1.25. Not checked either: X11 (the GL path's opaque texture), the arm64 and debug builds
