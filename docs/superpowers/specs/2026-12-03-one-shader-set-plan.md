@@ -237,8 +237,8 @@ Left for the depth passes:
   difference of two values alone. Their vertex stages add the same offset as the shadows. In Ep201's slice ScenePreZ
   has 21 vertex and 14 pixel stage files over 17 CRCs, all of whose pixel stages discard, SceneGBuffer 40 and 40
   over 16 CRCs, 28 discarding, and SceneForceLinearDepth 57 and 57 over 47 CRCs, 24 discarding. Their fold needs the
-  alpha fields of C5's standard block and the custom vertex form. It is done with C5. The G-buffer's discarding
-  programs are the 13 to 111 draws of each moment that keep the slice's.
+  alpha fields of C5's standard block and the custom vertex form. It is done with C5, where the G-buffer's alpha is
+  drawn. The G-buffer's discarding programs are the 13 to 111 draws of each moment that keep the slice's.
 - G-buffer lines and the toon outline. No draw of ours takes SceneGBufferLines or SceneToonOutline2 (step A1 counted
   none and the S2 builder has no such pass). They are not folded, as ParticleForceLinearDepth in C3 is not.
 - For step E1: the slice's SceneShadowMap and SceneGBuffer programs stay for the materials that read their block or a
@@ -251,7 +251,8 @@ model; plan replays within the D1 standard; A1 frames against the exe as good as
 and the RTX (GPU p50 within 0.1 ms of `main` at Ep201 300 s and 381 s and the treasure room at 30 s); the switch
 holds of perf.md's Ep205 route no longer than on `main`.
 Done in part: the pulled forms of the app's effects and the depth passes that read no value of the material (C4's
-text above), the standard block, the G-buffer's alpha form and the depth programs' data in format 2.
+text above), the standard block, the G-buffer's alpha form, the depth programs' data in format 2 and the G-buffer's
+alpha form drawn.
 - The standard block. `bodies/standard_block.glsl` lays out the values that the standard surface and the depth
   passes' alpha read: the base colour with the opacity, the specular colour with the gloss, the emissive colour with
   the environment's intensity, the cutoff, normal scale and glow, the field bits and UV sets, and an affine transform
@@ -306,21 +307,40 @@ text above), the standard block, the G-buffer's alpha form and the depth program
   stage (the function reads the bind pose's position) and a blend class that an instance's blend mode takes at run
   time, whose depth CRC can differ from the material's own class's.
 
+- The G-buffer's alpha form drawn. `gBufferEffect`'s builder gives the form with ALPHA to a standard material that
+  does not move its vertices and tests its base texture's alpha at the first UV set against its cutoff, where the
+  slice's program reads the material's blocks, the position, the normal and the first UV set and tests one material
+  input that holds the base texture (`gbuffer_effect.dart`, `mesh_draw_standard.dart`). The draw binds the standard
+  block under BufferMaterialBase and that input, with its sampler and an agent's swap, as Sampler_sMaterialInput0. The
+  block is made from the description and its values function over the agent's values of the members with runtime
+  names, kept and dropped with the material's buffers and bound by role while they animate (`drawStandard`). The
+  pulled G-buffer packs it into its material rows from the draw. The pulled form reads the rows at the instance
+  row's offsets in words, which its first form read at four times their place. A material whose UV transform an agent
+  moves keeps the slice's program (decision of this step): the description does not give a transform's runtime names
+  and the block would hold the material's own transform. The sweep (`$MCSM_DATA/evidence/shaders/c5d/`:
+  `scripts/fold_sweep.py`, `sweep-gbuffer.log`) takes a harness form of the effect for a shipped program whose pixel
+  stage tests the base alpha times the opacity less the cutoff in one fused step or the base alpha less the cutoff and
+  whose vertex stage takes the material's transform in the exe's order of terms or none. The harness form fills the
+  standard block from the shipped blocks at the words that the stage reads, the opacity at 1 for the second test, maps
+  the varyings by semantic and makes the pixel stage's `alphaValues` from the block by the vertex stage's own
+  expression. All 112 stages of the 6 CRCs of that form pass, the pixel stages exactly and the vertex stages at a worst
+  of 1.8e-7 in the base coordinates. SceneGBuffer gives 200 good and 184 bad. 13 of 13 mutations of the alpha form
+  fail the sweep (`mutations-alpha.log`). Over the migrated Ep201 the blocks of the 19 materials that take the form,
+  all of CRC `dffd5260dc26ccc6`, hold the words that the shipped stages read from the material's buffers bit for bit,
+  with their own values and with an agent that gives every runtime parameter a value of its own
+  (`check_alpha.log`). The treasure room has none: its two materials of `85d7d400a83bacd6` move their transform with
+  an agent's value, which the same check found. Ten QTE prompts there have no base texture. The plans of the five
+  acceptance moments are byte for byte `c5b/plans/base`, as no draw of those moments takes the form (the 19 materials
+  are Beacon Town's outskirts, the sea temple's ocean and the mountain mattes, which the two routes do not open), and
+  the player of this tree over the treasure room's route to 45 s logs the lines of C5's run and no other
+  (`route_tr.log`). Not checked: a frame that draws the form, recorded or pulled, Vulkan, the bench and a build with
+  `constants: defines`.
+
 Left, in this order:
-- The G-buffer's alpha drawn: `gBufferEffect` takes ALPHA for a standard material of the census's forms that does not
-  move its vertices, with the standard block under BufferMaterialBase and the base texture under
-  Sampler_sMaterialInput0 (its file from the description, its sampler and an agent's swap as the record's input of the
-  same file gives them until E1). A material whose values an agent animates binds its block by role, as the
-  record's buffers do. The pulled G-buffer packs the standard block into its material rows and the base texture into
-  its array. Its checks: a sweep of the alpha form against each discarding shipped stage with the block's opacity,
-  cutoff and transform at the words that the stage reads, which needs a harness form of the effect that fills the
-  standard block from the shipped block through the stage's own expressions (the sweep's random buffers bind the
-  shipped layout by name), its mutations, the plans and their replays against `plans/base` (all 509 targets), the
-  treasure room's route to 45 s without a warning. The census of Ep201 by depth CRC is in
-  `$MCSM_DATA/evidence/shaders/c5c/depth_census.log`, with a CRC counted in every blend class that a material
-  compiled. The standard materials without a vertex function that read their alpha there are those of
-  `85d7d400a83bacd6` (110) and `799a2182625f7eb2` (7), with the base alpha times the opacity less the cutoff. Those of
-  `dffd5260dc26ccc6` (19) test the base alpha less the cutoff.
+- The G-buffer's alpha for the materials that keep the slice's program: a texture transform's runtime names in the
+  description (a format 2 field, migrated with the rest), then the 12 materials of Ep201 and the 2 of the treasure
+  room take the form; a base input without a texture as the engine's black in the block's bits; a frame that draws
+  the form, from a route that opens Beacon Town's outskirts or the sea temple.
 - Pre-Z and the linear depth with the standard block's alpha fields, as the G-buffer's.
 - `mesh_clustered` with the standard surface: the light model and the lighting model specialized, the surface flags as
   flags, its pulled form by PULLED, the builder's program choice from the description in place of the pass CRC.

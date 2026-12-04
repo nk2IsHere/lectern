@@ -61,19 +61,27 @@ S2's look is in [s2](s2.md).
     the shadows' moment blurs `evsm_moments`, `evsm_rows` and `evsm_columns` with RADIUS, SDSM, INPUT_2X, ARRAY and
     RESOLUTION, which `EvsmKernels` gives by form, Enlighten's dusters with SPOT and the batched skinning, their
     features static) and `depth/` (the shadow maps' vertex stage with SKINNED static and CASCADE and CLIP_PLANES
-    specialized with a cascade's depth clamp per pixel, and the G-buffer with SKINNED and OUTPUT_DEPTH static).
+    specialized with a cascade's depth clamp per pixel, and the G-buffer with SKINNED, OUTPUT_DEPTH and ALPHA
+    static).
     `shadowEffect` (`shadow_effect.dart`) gives a shadow map's draw, a local light's map, a cascade's culled caster or
     a cascade's row, the effect in place of the slice's SceneShadowMap program where the program's key has only those
     features and its vertex stage reads no material block. `gBufferEffect` (`gbuffer_effect.dart`) gives a G-buffer
     draw `depth/gbuffer` where neither stage of the slice's SceneGBuffer program reads a material block or a texture
-    and its vertex stage reads the position and the normal alone. A program that a pulled pass draws declares the
+    and its vertex stage reads the position and the normal alone. It gives the form with ALPHA to a standard material
+    that does not move its vertices and tests its base texture's alpha at the first UV set against its cutoff, where
+    the slice's program reads the material's blocks, the position, the normal and the first UV set and tests one
+    material input that holds the base texture (`mesh_draw_standard.dart`). Such a draw binds the standard block under
+    BufferMaterialBase, made from the description and its values function over the agent's values with the material's
+    buffers (`drawStandard`) and bound by role while they animate. It binds that input as Sampler_sMaterialInput0. A
+    material whose UV transform an agent moves (`T3Material.runtimeTransforms`) keeps the slice's program, as the
+    description does not give the transform's runtime names. A program that a pulled pass draws declares the
     static feature PULLED. Its form at 1 reads the vertex, the object and instance rows and a cascade pass's cascade
     from its cluster (`bodies/pulled.glsl`, whose rows a test of `tools/mcsm` keeps equal to the cook's). The
     pulled passes find it by the id of its form at 0 (`FramePrograms.pulled`). `bodies/standard_block.glsl` is the
     standard block, the values of a material drawn by the standard surface (`standardBlock` of mcsm_look's
     `standard_block.dart` fills it, a test keeps the two layouts equal). It has the exe's name BufferMaterialBase, the
     block that the pulled passes pack into their material rows, and a pulled form reads it from those rows.
-    `depth/gbuffer`'s static ALPHA tests the block's alpha as the exe's G-buffer stages do; no draw takes it yet. A
+    `depth/gbuffer`'s static ALPHA tests the block's alpha as the exe's G-buffer stages do. A
     stage declares the inputs and textures of all its forms. A draw leaves out what its form does not read and the
     runner binds zeros there, or for a vertex input the builder gives another stream. A uniform block is declared only
     in the forms that read it. On Vulkan a block that a form declares and does not read takes a dynamic uniform buffer
@@ -228,9 +236,13 @@ S2's look is in [s2](s2.md).
   pass CRCs from the compiled record and the chain, until the folded Mesh effect draws from the description (the one
   shader set design, "The reader"). The description's values functions, which carry the fields that agents override,
   run on the CPU into the standard block (`ValuesProgram` of `preshader.dart`, each GLSL step as the pre-shader
-  interpreter's step of the same form), which no draw binds yet. An agent's value of a member goes through the
-  member's entry of `conversions` first (`convertedParameter`). The vertex functions of the materials that move their
-  vertices are in the description and no effect draws them yet. S1's GLBs carry `MCSM_material` from S1's material
+  interpreter's step of the same form), which the G-buffer's alpha form binds. An agent's value of a member goes
+  through the member's entry of `conversions` first (`convertedParameter`). The vertex functions of the materials that
+  move their vertices are in the description and no effect draws them yet. The description does not give the runtime
+  names of a texture's UV transform. A material whose transform an agent moves keeps the slice's G-buffer program
+  (12 of Ep201's mesh materials of CRC `85d7d400a83bacd6` and 2 of the treasure room's). A material whose base texture
+  input holds no texture (the treasure room's QTE prompts) samples the engine's black in the shipped stages and keeps
+  the slice's program too. S1's GLBs carry `MCSM_material` from S1's material
   classification and S1 draws from `TtMaterial` until its effects move into the framework. Not checked: Ep202 to
   Ep205 and the female overlays after the materials migration.
 

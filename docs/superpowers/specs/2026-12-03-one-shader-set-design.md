@@ -254,8 +254,13 @@ the depth passes' alpha read, the vertex colour's alpha of the depth test, the c
 conversions of an agent's value, enter the description in format 2's refresh of the materials, which B4 made and no
 game folder has taken yet. A game folder is migrated once for them. Until the effects draw the vertex function, such a
 material keeps the slice's programs. Pre-Z, the G-buffer and the linear depth test the material's alpha in their pixel
-stages and fold with the alpha fields of the standard block of the Mesh fold. Before that, the G-buffer of a material
-whose programs read none of its values is the effect `depth/gbuffer`, which has no alpha form.
+stages and fold with the alpha fields of the standard block of the Mesh fold. The G-buffer of a material whose
+programs read none of its values is the effect `depth/gbuffer`. Its form with ALPHA draws a standard material that
+tests its base texture's alpha. A material whose UV transform an agent moves keeps the slice's program until the
+description gives a transform's runtime names (decided in step C5): the standard block holds the material's own
+transform where the exe's buffers hold the agent's. The sweep of a form that reads the standard block takes a harness
+form of the effect, which fills the block from the shipped blocks at the words that each shipped stage reads, as the
+random buffers of the sweep bind the shipped layout by name.
 
 ## Materials in glTF
 
