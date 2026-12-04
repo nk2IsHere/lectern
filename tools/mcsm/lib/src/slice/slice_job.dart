@@ -646,13 +646,33 @@ class SliceRun {
     final file = syms.nameOf(crc);
     if (file == null) return null;
     final uri = '../textures/${safeFileName(_stem(file))}.png';
-    final t = texInfo[file.toLowerCase()];
+    final t = texInfo[file.toLowerCase()] ?? _partTexture(file);
     return TextureBinding(
       uri,
       nearest: t?.pointSampled ?? false,
       wrapS: (t?.wrapU ?? 1) == 1 ? 'repeat' : 'clamp',
       wrapT: (t?.wrapV ?? 1) == 1 ? 'repeat' : 'clamp',
     );
+  }
+
+  late final Set<String> _textureSet = {
+    for (final t in g.files['d3dtx'] ?? const <String>{}) t.toLowerCase(),
+    for (final t in engineTextures)
+      if (input.vfs.resolve(t) != null) t.toLowerCase(),
+  };
+
+  /// The texture info of [file] for a part that writes meshes without the
+  /// textures, as `_textures` reads it for a whole slice: only a texture of
+  /// the slice's set, else null.
+  TextureInfo? _partTexture(String file) {
+    if (!onlyMaterials && !onlyShaders) return null;
+    final low = file.toLowerCase();
+    if (!_textureSet.contains(low)) return null;
+    try {
+      return texInfo[low] = TextureInfo.fromMeta(need(file));
+    } on TelltaleFormatError {
+      return null;
+    }
   }
 
   SkeletonInfo skeleton(String name) => skeletons.putIfAbsent(
