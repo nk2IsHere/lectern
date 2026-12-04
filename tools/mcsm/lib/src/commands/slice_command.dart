@@ -162,7 +162,7 @@ class SliceCommand extends Command<int> {
         final b = await buildEffectShaderBundle(
           r.dir,
           impellerc: imp,
-          cacheDir: defaultShaderShardCache(),
+          cacheDir: defaultShaderCache(),
           jobs: int.tryParse(argResults!['jobs'] as String? ?? ''),
         );
         out.writeln(

@@ -157,7 +157,7 @@ Future<void> main(List<String> args) async {
     dir,
     impellerc: impellerc,
     effects: folders,
-    cacheDir: defaultShaderShardCache(),
+    cacheDir: defaultShaderCache(),
   );
   print('bundled ${r.bundled}, failed ${r.failed.length}');
 }

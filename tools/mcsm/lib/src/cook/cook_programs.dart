@@ -134,7 +134,7 @@ Future<CookedPrograms> _cookPrograms(
           out,
           impellerc: impellerc,
           effects: {...pulledEffects, 'PulledCull', mergedEffect},
-          cacheDir: defaultShaderShardCache(),
+          cacheDir: defaultShaderCache(),
         );
   return CookedPrograms(written, refused, report);
 }

@@ -19,7 +19,7 @@ extension _Reslice on EpisodeCheck {
           '--views',
         ],
         workingDirectory: repo,
-        // The slicer reads the engine and its shader shard cache from
+        // The slicer reads the engine and its shader cache from
         // MCSM_DATA. A worktree without a .env would look in its own data/.
         environment: {'MCSM_DATA': mcsmData()},
       );

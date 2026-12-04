@@ -51,11 +51,11 @@ List<String> engineRoots(String data) => [
     '$data/engine/$t/src',
 ];
 
-/// Where slices, refreshes and cooks keep compiled shards
-/// (`$MCSM_DATA/cache/shader-shards`), or null without a data directory.
-String? defaultShaderShardCache() {
+/// The cache of compiled shader entries of slices, refreshes and cooks
+/// (`$MCSM_DATA/cache/shaders`), or null without a data directory.
+String? defaultShaderCache() {
   final data = defaultOutDir();
-  return data == null ? null : '$data/cache/shader-shards';
+  return data == null ? null : '$data/cache/shaders';
 }
 
 /// The impellerc processes that a shader bundle runs at once:

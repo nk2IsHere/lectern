@@ -100,7 +100,7 @@ Future<(int, ShaderBundleReport?, Map<String, String>)> cookTtPrograms(
           out,
           impellerc: impellerc,
           effects: {'S1'},
-          cacheDir: defaultShaderShardCache(),
+          cacheDir: defaultShaderCache(),
         );
   return (n, report, mesh);
 }

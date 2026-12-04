@@ -239,7 +239,7 @@ season's install of the same places without the options and without the checks.
   and the pulled programs. `cook/cook_geometry.dart` picks each mesh's editable glTF mesh, its UV set names and its
   batch records from the Telltale extras and passes the streams to `GeometryPools` of `prismarine_assets`. The player
   draws the pulled passes from the cache whenever it is whole and of the current cook version (`pulledDir`); no setting
-  turns them off or chooses another cook. Ep201's cook takes about a minute with the shard cache warm (2.1 GB).
+  turns them off or chooses another cook. Ep201's cook takes about a minute with the shader cache warm.
 - On an S2 slice the cook writes S2's Mesh programs only merged per lighting key and surface flags
   (`cook/merged_mesh.dart`, the one-builder spec's G1) as `cooked/shaders/programs/MeshMerged/` and
   `cooked/shaders/merged.json`, the programs of the player's main pass; a Mesh program has no pulled form of its own.
@@ -266,10 +266,12 @@ season's install of the same places without the options and without the checks.
   out. The data archive is written again only for S1's programs in `shaders/`.
 - The cook's other steps, each alone: `--agents` (`cooked/agents.json`, `cook_agents.dart`), `--symbols`
   (`cooked/symbols.json`), `--branches` ([branches](../formats/port/branches.md)) and `--schedule` (below).
-- Compiled shader shards are cached by what they were compiled from (entries, specs, sources with every include,
-  compile arguments, impellerc's and Apple's Metal compiler's identity) in `$MCSM_DATA/cache/shader-shards`
-  (`ShaderShardCache` of prismarine_shaders): a slice, a refresh or a cook compiles only the shards whose sources
-  changed and a new impellerc or Xcode compiles everything once.
+- Compiled shader entries are cached by what they were compiled from (the entry's text with every include, its spec,
+  the compile arguments, impellerc's and Apple's Metal compiler's identity) in `$MCSM_DATA/cache/shaders`
+  (`ShaderEntryCache` of prismarine_shaders). Each distinct text compiles once, also when many program keys share it
+  under other file names, and a shard's bundle is put together from its entries byte for byte as impellerc writes it.
+  A slice, a refresh or a cook compiles only the texts the cache lacks, and a new impellerc or Xcode compiles
+  everything once.
 - A change reaches the game folder through a refresh of what it touches, not a whole reslice. `tool/effects_refresh.dart
   <s2 install> <copy> [--only=<effect>,…]` in `tools/mcsm` rewrites the engine effects of an episode's copy (`--only`
   just those folders, a trailing `*` a prefix) and the slicer's own programs (`mcsm/`) as the current slicer would

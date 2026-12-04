@@ -165,7 +165,7 @@ Future<void> main(List<String> args) async {
       mini.path,
       impellerc: Platform.environment['PRISMARINE_IMPELLERC']!,
       effects: folders,
-      cacheDir: defaultShaderShardCache(),
+      cacheDir: defaultShaderCache(),
     );
     if (r.failed.isNotEmpty || r.bundled != files) {
       for (final MapEntry(:key, :value) in r.failed.entries) {

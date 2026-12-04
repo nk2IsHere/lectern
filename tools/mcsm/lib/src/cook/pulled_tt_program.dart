@@ -340,7 +340,7 @@ Future<CookedPrograms> cookTtPulled(
           pulledOut,
           impellerc: impellerc,
           effects: {'S1', 'PulledCull'},
-          cacheDir: defaultShaderShardCache(),
+          cacheDir: defaultShaderCache(),
         );
   return CookedPrograms(written, refused, report);
 }
