@@ -33,6 +33,9 @@ go into the design and pipeline.md.
 emissive, environment, glow, the lighting models) and a classifier that runs each material's generated surface and
 the standard surface on the A/B harness at one key per light model. Check: the count of materials and CRCs per
 episode that the standard surface draws within the bar, weighted by use (A1), recorded in the design.
+Done: `effects/standard_surface.glsl`, `standardFields` and the scripts of `research/2026-12-03/standard_surface/`;
+the counts are in the design's "The classifier", in materials for all five episodes and in draws for Ep201 and
+Ep205.
 
 **B2. The extension's schema and the writer.** `MCSM_material` as a JSON schema in
 `docs/formats/port/material-extension.md`; the writer in the slicer's material stage, KHR fields first, then the

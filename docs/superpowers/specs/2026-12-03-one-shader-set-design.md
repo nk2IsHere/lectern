@@ -313,9 +313,83 @@ from the game's shaders: it goes into the game folder, not into git or the app. 
 are the framework with a switch over the episode's custom surfaces, as the merged programs are today, compiled at
 conversion: one per static form, a few per episode.
 
-The share of materials that fit the standard surface is not measured yet (plan step B1). The native graphics design
-counted 132 surface bodies over 303 CRCs, the most used body 79.7 % of Ep201's materials and five bodies 93.4 %; this
-census counted 289 distinct material parts over the season.
+### The standard surface
+
+`packages/mcsm_convert/lib/effects/standard_surface.glsl` is the `surface()` of a material with no custom surface.
+A program binds each field that the material has with a define before the file and leaves the others undefined. A
+texture field is a read macro with its coordinates beside it, a UV set or an affine transform of one, which
+`KHR_texture_transform` holds.
+
+| Defines | Field | glTF |
+|---|---|---|
+| `STANDARD_BASE(uv)`, `STANDARD_BASE_UV`, `STANDARD_BASE_FACTOR` | base colour texture and factor | `baseColorTexture`, `baseColorFactor` |
+| `STANDARD_OPACITY`, `STANDARD_ALPHA_BASE`, `STANDARD_ALPHA_BLEND` | the alpha as the base alpha times the opacity, blended by the object's alpha | `baseColorFactor`'s alpha, `alphaMode` |
+| `STANDARD_ALPHA_TEST`, `STANDARD_ALPHA_REF` | the alpha test | `alphaMode` mask, `alphaCutoff` |
+| `STANDARD_NORMAL(uv)`, `STANDARD_NORMAL_UV`, `STANDARD_NORMAL_SCALE` | the normal map, with the normal in its alpha, blue and green channels | `normalTexture` with its scale |
+| `STANDARD_SPECULAR(uv)`, `STANDARD_SPECULAR_UV`, `STANDARD_SPECULAR_FACTOR`, `STANDARD_SPECULAR_RED` | the specular map, or its red channel as a mask, and the specular colour | `KHR_materials_specular` |
+| `STANDARD_GLOSS` | the gloss, a value or the specular map's red channel | `roughnessFactor`, `lobePower` |
+| `STANDARD_EMISSIVE(uv)`, `STANDARD_EMISSIVE_UV`, `STANDARD_EMISSIVE_FACTOR` | emissive texture and colour | `emissiveTexture`, `emissiveFactor` |
+| `STANDARD_ENVIRONMENT(uv)`, `STANDARD_ENVIRONMENT_FACTOR`, `STANDARD_ENVIRONMENT_MASK`, `STANDARD_ENVIRONMENT_EMISSIVE` | the sphere map read at the reflection, its intensity and a mask in its alpha, added to the albedo or to the emissive colour | `environment` |
+| `STANDARD_GLOW`, `STANDARD_GLOW_EMISSIVE`, `STANDARD_GLOW_ALPHA` | the glow, a factor, the emissive colour's luminance or both, and the glow target's alpha | `glow` |
+| `STANDARD_UNTINTED`, `STANDARD_NORMALIZED` | no tint by the object's diffuse colour, a normalised normal | `MCSM_material` |
+| `STANDARD_UNLIT`, `STANDARD_DIFFUSE`, `STANDARD_SPECULAR_LOBES`, `STANDARD_CLOTH`, `STANDARD_WATER` | the lighting model | `KHR_materials_unlit`, `lightingModel` |
+
+The material's environment is the `Material - Environment Map` texture as a sphere map, not the cube map of
+`MESH_SPECULAR_ENVIRONMENT`, which the effect reads from the scene. Three facts of the census matter to the writer
+of step B2. The normal maps hold the normal in alpha, blue and green, which a glTF viewer reads as red, green and
+blue only after a swizzle at conversion. The specular colour is often a number in the shader and not a parameter of
+the record (`vec3(0.555, 0.760, 1.0)` in Ep201's `f2ad151f42512df4`). The gloss is often the specular map's red
+channel, which glTF has no field for.
+
+### The classifier
+
+`standardFields` (`packages/mcsm_convert/lib/src/shader/standard_fields.dart`) parses a material's generated surface
+back into a tree per component and maps it to the fields above. The record's texture keys give each texture its role
+(`Material - Diffuse Texture` for the base, `Material - Environment Map`, `Material - Normal Map Texture` and the
+normal maps by their texture type, the specular and emissive keys of the native graphics design's N0), and a texture
+read for another role refuses. The scripts of `research/2026-12-03/standard_surface/` run each material's program
+with its generated surface against the same program with the standard surface on the A/B harness, at one key per
+light model that the episode's dump route draws the material with, else at its key with the most light and its
+plainest key. A pair is within the bar when its worst relative difference is under 1e-3 with no NaN mismatch, the
+tolerance of the A/B sweeps, over eight seeds of random inputs. With two seeds the alpha test of some materials
+discards every pixel. A change to the code of each field fails the A/B on every pair of Ep201 that binds the field
+and lights it (`$MCSM_DATA/evidence/shaders/b1/`).
+
+Every material that the mapping takes passes the A/B, at a worst difference of 3.6e-7 over the five episodes. A
+material is custom only where the mapping refuses it. The counts, of the CRCs with a material record in the overlay,
+of the overlay's materials and of the Mesh draws of the owner's dump route built headless:
+
+| Overlay | CRCs | Materials | Mesh draws of the route |
+|---|---|---|---|
+| Ep201 | 80 of 126 (63 %) | 14,700 of 16,461 (89.3 %) | 26,208,276 of 27,564,446 (95.1 %) |
+| Ep202 | 73 of 118 (62 %) | 10,167 of 11,925 (85.3 %) | not counted |
+| Ep203 | 68 of 113 (60 %) | 7,601 of 9,376 (81.1 %) | not counted |
+| Ep204 | 67 of 115 (58 %) | 8,811 of 10,629 (82.9 %) | not counted |
+| Ep205 | 88 of 150 (59 %) | 11,583 of 13,807 (83.9 %) | 24,969,841 of 28,834,550 (86.6 %) |
+
+- The standard materials of Ep201 are 29 CRCs of the diffuse model with 14,354 materials, the interior's
+  `6d31eeed94d31b31` (11,790) among them, 47 of the specular lobes with 318 and 4 of cloth with 28. No unlit or water
+  material maps. The water's colour reads the view, one unlit surface reads the pixel's screen position and the other
+  animates its coordinates with the material time.
+- The custom materials of Ep201, by the mapping's reason: 12 CRCs with 1,540 materials whose colour blends a
+  second texture by its alpha (the UI's materials, such as `ui_crafting_recipe` and `ui_inventory_icon`), 3 water
+  CRCs with 52 materials whose colour reads the view, 4 with 33 that animate their coordinates with the material time
+  (the lava of Ivor's house, the tunnels' terrain), 4 with 30 with two textures in the albedo (the sea temple), 3 with
+  33 with a glow from a texture of its own, 4 with 16 with a second texture by a mask, and 16 CRCs with 57 materials
+  with vertex colours, view-dependent terms, a screen position or a texture of another role.
+- Ep201 has 28 more Mesh CRCs with programs and no material record in the overlay or the season, and its route
+  draws none of them.
+- Ep201's route (run 20261111-014924 to its last dump at 2,197.6 s, 205,657 frames, built with `route_plan
+  --build-from=0 --rows --forget`) draws 48 CRCs at 8 light models: 38 of them standard. The interior alone takes
+  15,693,161 draws, 57 % of the Mesh draws. The custom draws are the UI's blends and the water (648,354), the glows from a texture
+  of their own (377,382), the sea temple's two textures (261,653), the animated coordinates (45,894) and 22,887
+  others.
+- Ep205's route (run 20261122-122038 to its last dump at 3,798.6 s, 218,356 frames) draws 85 CRCs at 13 light models:
+  55 of them standard, the interior with 15,318,982 draws, 53 %. The largest custom shares are the glows from a
+  texture of their own (1,591,407), the UI's blends and the water (829,960), two textures in the albedo (610,389) and animated
+  coordinates (373,013). Ep205 has 51 Mesh CRCs with programs and no record, and its route draws none of them.
+- Not checked are the cloth's specular colour, which the effect lights only at keys with a lobe power, and none of the
+  checked cloth keys has one; the gloss and specular at keys without light; the A/B on Vulkan; frames.
 
 ### Building pipelines from the material
 
