@@ -16,6 +16,14 @@ const effectTable = <String, EffectInfo>{
       (name: 'ALPHA', values: [0, 1], vertex: true, pixel: true),
     ],
   ),
+  'depth/prez': EffectInfo(
+    'depth/prez.vert',
+    'depth/prez.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+      (name: 'ALPHA', values: [0, 1], vertex: true, pixel: true),
+    ],
+  ),
   'depth/shadow': EffectInfo(
     'depth/shadow.vert',
     'depth/shadow.frag',
