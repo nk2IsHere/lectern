@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look/src/render/msvc_sort.dart';
+import 'package:mcsm_math/ucrt.dart' as ucrt;
 import 'package:test/test.dart';
 
 void main() {
@@ -24,7 +25,10 @@ void main() {
     expect(floatToHalf(-0.00862068965), 0xa06a);
     expect(floatToHalf(65504), 0x7bff);
     expect(floatToHalf(65520), 0x7c00);
-    expect(floatToHalf(double.nan), 0x7fff);
+    // The NaN keeps its sign. The bits are given, since `double.nan` is
+    // negative on x64 and positive on arm64.
+    expect(floatToHalf(ucrt.f64FromBits(0x7ff8000000000000)), 0x7fff);
+    expect(floatToHalf(ucrt.f64FromBits(0xfff8000000000000)), 0xffff);
     expect(floatToHalf(-4.7e-8), 0x8001);
     expect(floatToHalf(0), 0);
   });

@@ -113,7 +113,7 @@ Tools: `research/2026-11-03/s2d1/` (`dxbc_disasm.py`, `probe_s2.py`).
 
 ## BufferLightEnvData [EXE2 0x1407bdea0, 0x1407bed80, 0x1408fe420, 0x1407becb0] [LOCAL light_check.dart]
 
-- Halves are converted by the exe's routine (DirectXMath's): round to nearest even, above 65504 to infinity, NaN to 0x7fff, and denormals by a shift whose count the CPU takes modulo 32.
+- Halves are converted by the exe's routine (DirectXMath's): round to nearest even, above 65504 to infinity, NaN to 0x7fff with the NaN's sign, and denormals by a shift whose count the CPU takes modulo 32.
 - Row i (position): the world position, and in w the half 1/Radius (negative for a spot in the High mode) and, above it, the half Distance Falloff.
 - Row 128 + i (direction, spots only; a point light's row keeps earlier bytes): the normalised direction, and in w the half cos(outer/2) (cosf; cos(inner/2) − 1e-6 if that is smaller) and above it the half 1/(cos(inner/2) − that).
 - Row 256 + i (colour): x = bytes trunc(clamp(Color^1.1 × 255)) for R, G, B (powf with 1.1f) and Opacity × Dimmer above; y = the NPR thresholds and NPR Banding as bytes; z = halves (Intensity × Dimmer) × Diffuse and × Specular; w = halves a and a × Wrap with a = 1/(Wrap + 1). The shader squares the colour bytes, so a byte holds √(colour^2.2).

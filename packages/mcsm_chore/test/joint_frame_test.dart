@@ -8,13 +8,19 @@ import 'package:mcsm_chore/src/clip/joint_frame.dart';
 import 'package:test/test.dart';
 import 'package:vector_math/vector_math.dart';
 
+// Every NaN compares as one value. A NaN's sign differs by CPU and by the
+// Dart VM's tier. `double.nan` is negative on x64 and positive on arm64.
+// An optimised `math.min` or `math.max` gives the VM's positive NaN where
+// the unoptimised one passes its operand on. The engine reads only NaN-ness.
 final _bits = ByteData(4);
 int _f32(double x) {
+  if (x.isNaN) return 0x7fc00000;
   _bits.setFloat32(0, x);
   return _bits.getUint32(0);
 }
 
 int _f64(double x) {
+  if (x.isNaN) return 0x7ff8000000000000;
   final b = ByteData(8)..setFloat64(0, x);
   return b.getUint64(0);
 }

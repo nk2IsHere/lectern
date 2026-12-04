@@ -466,6 +466,10 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 - The season read once (one engine plan A1), not checked in a running player: the main menu's texts through
   `GameSeason.menuTextScript` and a cook of a live S1 episode through `sliceSeasonName`; the unit tests cover both.
 - Untraced or inferred rules are marked `[INF]` in the formats docs; each is an open item there.
+- A NaN that engine code makes in Dart and pushes into Lua keeps the sign of the CPU that made it, negative on x64 as in
+  the exe and positive on arm64. Its text is then `-nan(ind)` on x64 and `nan` on arm64 in S2 (`-1.#IND` and `1.#QNAN`
+  in S1). The routes were not searched for such a NaN. Pushing engine numbers through x86's NaN would close it
+  ([decisions](../memory/decisions.md) "Portable float").
 - S2's engine functions the port lacks are listed in [s2/bindings](../formats/s2/bindings.md). Text chunks are
   compiled with GameApp.exe's constant folding, which differs from Minecraft2.exe's for a constant `%` or `^` (no S2
   dialog text has one).

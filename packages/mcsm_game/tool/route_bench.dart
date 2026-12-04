@@ -79,7 +79,10 @@ class _Hash {
   int h = 0xcbf29ce484222325;
   final _bd = ByteData(8);
   void i(int v) => h = (h ^ v) * 0x100000001b3;
+  // Every NaN hashes as one value. A NaN's sign differs by CPU and by the
+  // Dart VM's tier. The engine reads only NaN-ness.
   void d(double v) {
+    if (v.isNaN) return i(0x7ff8000000000000);
     _bd.setFloat64(0, v);
     i(_bd.getInt64(0));
   }

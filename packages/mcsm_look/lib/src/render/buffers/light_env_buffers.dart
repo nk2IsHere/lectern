@@ -357,9 +357,9 @@ const _ambientNames = [
   'sLightAmbientSHB',
 ];
 
-/// The f32 → f16 conversion the exe packs its halves with: round to
-/// nearest even, overflow to infinity, NaN to 0x7fff, and the hardware's
-/// five-bit shift count for the smallest values.
+/// Converts [v] to a half as the exe packs its halves. Rounds to nearest
+/// even, overflows to infinity, gives a NaN 0x7fff with the NaN's sign and
+/// takes the hardware's five-bit shift count for the smallest values.
 int floatToHalf(double v) {
   final bits = ucrt.f32Bits(v);
   final sign = (bits >> 16) & 0x8000;
