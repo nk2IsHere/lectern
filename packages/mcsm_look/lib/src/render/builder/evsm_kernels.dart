@@ -40,8 +40,7 @@ abstract final class EvsmKernels {
       sdsm ? momentBlocks : const ['BufferCamera', 'BufferShadow'];
 
   static int _index(int radius, bool a, bool b, int resolution) {
-    RangeError.checkValueInInterval(radius, 1, 4, 'radius');
-    RangeError.checkValueInInterval(resolution, 0, 2, 'resolution');
+    assert(radius >= 1 && radius <= 4 && resolution >= 0 && resolution <= 2);
     return (((radius - 1) * 2 + (a ? 1 : 0)) * 2 + (b ? 1 : 0)) * 3 +
         resolution;
   }
