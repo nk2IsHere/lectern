@@ -137,8 +137,9 @@ void main() {
   normalMotion = vec4((iv * view.x) / e + 0.5, (iv * view.y) / e + 0.5, fma(motion.x, 0.25, 0.5), fma(motion.y, 0.25, 0.5));
 #if ALPHA
 #if PULLED
-  loadStandard(Instance.materialBase);
-  float layer = float(pulledMaterials.data[Instance.materialTextures].x);
+  // The rows' offsets are in words, the material table's rows four words.
+  loadStandard(Instance.materialBase / 4u);
+  float layer = float(pulledMaterials.data[Instance.materialTextures / 4u].x);
 #else
   float layer = 0.0;
 #endif
