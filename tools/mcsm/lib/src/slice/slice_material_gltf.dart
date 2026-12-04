@@ -102,8 +102,8 @@ GltfMaterialsSummary writeGltfMaterials(
       final g = gltfMaterial(
         MaterialSource(
           record: record,
-          material: found.$1,
-          chain: found.$2,
+          material: found.compiled,
+          chain: found.chain,
           body: bodies.of,
           texture: doc.texture,
           name: names.of,

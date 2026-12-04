@@ -45,6 +45,7 @@ Map<String, Object?> record({
   String? preShaderCode,
   int inputs = 0,
   Map<String, String> runtime = const {},
+  List<int> channels = const [0, 0],
 }) => {
   'key': '__T3MaterialData__',
   'resource': '0000000000000001',
@@ -70,7 +71,7 @@ Map<String, Object?> record({
       'passes': [
         {'pass': 0, 'blend': 0, 'crc': crc},
       ],
-      'channels': [0, 0],
+      'channels': channels,
       'shaderInputs': [0, 0],
       'flags': 0,
       'rows': [16, 8],
@@ -118,6 +119,9 @@ Map<String, Object?> own(GltfMaterial g) =>
 
 Map<String, Object?> pbr(GltfMaterial g) =>
     (g.fields['pbrMetallicRoughness'] as Map).cast<String, Object?>();
+
+/// mMaterialChannels of a material that may write the glow target (bit 9).
+const glowChannels = [0x200, 0];
 
 final _f = Float32List(1);
 double f32(double v) => (_f..[0] = v)[0];
@@ -302,6 +306,7 @@ void main() {
         record(
           textures: {2: emissive, 3: diffuse},
           parameters: [parameter('0000000000000010', 0, main: true)],
+          channels: glowChannels,
         ),
         surface(
           '  float t0 = (TEX(2), s.uv0).x * 1.0);\n'
@@ -405,6 +410,7 @@ void main() {
       ],
       preShaderCode: base64Encode(code),
       inputs: 1,
+      channels: glowChannels,
     );
     final slot = ((r['slots'] as Map)['0'] as Map).cast<String, Object?>();
 

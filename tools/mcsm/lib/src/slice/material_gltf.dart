@@ -70,6 +70,7 @@ class GltfMaterial {
 /// write removes first.
 const gltfMaterialMembers = [
   'pbrMetallicRoughness',
+  'doubleSided',
   'normalTexture',
   'emissiveTexture',
   'emissiveFactor',
@@ -87,40 +88,6 @@ const gltfMaterialExtensions = [
   'KHR_texture_transform',
   ownMaterialExtension,
 ];
-
-/// The exe's light models by index (`Material - Light Model`)
-/// [formats/s2/shaders.md].
-const lightingModels = [
-  'unlit',
-  'vertexLit',
-  'diffuse',
-  'phong',
-  'phongGloss',
-  'toon',
-  'pbs',
-  'pbs2',
-  'cloth',
-  'hair',
-  'skin',
-  'hybridCloth',
-];
-
-/// The blend modes that `alphaMode` lacks, by the exe's index
-/// (formats/telltale/visual/materials.md "Blend states").
-const blendModes = {
-  2: 'alphaAlphaTest',
-  4: 'inverseAlphaTest',
-  5: 'add',
-  6: 'multiply',
-  7: 'inverseMultiply',
-  8: 'alphaAdd',
-  9: 'alphaSubtract',
-  10: 'alphaInverseAlphaTest',
-  11: 'addAlphaTest',
-  12: 'addInverseAlphaTest',
-  13: 'multiplyAlphaTest',
-  14: 'multiplyInverseAlphaTest',
-};
 
 /// Writes the glTF form of material [m] from slot 0 of its record, with the
 /// standard fields where `standardFields` maps its generated surface and a
@@ -190,19 +157,39 @@ class _Writer {
 
   List<Map> get _textures => (slot['textures'] as List? ?? const []).cast();
 
-  /// The material's own fields that every form has.
-  Map<String, Object?> _own(String surface) => {
-    'effect': meshEffectName,
-    'surface': surface,
-    'lightingModel':
-        lightingModels[keyEnum(
-          m.chain,
-          'Material - Light Model',
-          3,
-        ).clamp(0, lightingModels.length - 1)],
-    'blend': ?blendModes[mode],
-    'lightGroup': ?_symbol(m.chain('Material - Light Group Key')),
-  };
+  /// The material's own fields that every form has. The draw's switches
+  /// take the chain's values as the renderer reads them, with their runtime
+  /// names.
+  Map<String, Object?> _own(String surface) {
+    for (final (field, key) in _switches) {
+      if (_runtimeOf(symbolConcat(_zero, key)) case final r?) {
+        runtime[field] = r;
+      }
+    }
+    if (m.material.legacyBlend case final k?) runtime['blend'] = _agentName(k);
+    return {
+      'effect': meshEffectName,
+      'surface': surface,
+      'lightingModel':
+          lightingModels[keyEnum(
+            m.chain,
+            'Material - Light Model',
+            3,
+          ).clamp(0, lightingModels.length - 1)],
+      'blend': ?lookBlendModes[mode],
+      'lightGroup': ?_symbol(m.chain('Material - Light Group Key')),
+      if (keyBool(m.chain, 'Material - Light Rim Enable', false))
+        'rimLight': true,
+      if (m.chain('Material - Visible') == false) 'visible': false,
+      if (m.chain('Material - Shadow Cast Enable') == false)
+        'shadowCast': false,
+    };
+  }
+
+  static const _switches = [
+    ('visible', 'Material - Visible'),
+    ('shadowCast', 'Material - Shadow Cast Enable'),
+  ];
 
   String _agentName(String key) => m.name(key) ?? key;
 
@@ -528,6 +515,15 @@ class _Writer {
     CustomSurface? s,
     String? refusal,
   ) {
+    // The glow field is present exactly where the compiled material may
+    // write the glow target (MaterialSlot.glows). The builder picks the
+    // program with that target by it.
+    if (!m.material.slots[0]!.glows) {
+      own.remove('glow');
+    } else {
+      own['glow'] ??= <String, Object?>{};
+    }
+    out['doubleSided'] = keyBool(m.chain, 'Material - Double Sided', false);
     if (exact.isNotEmpty) own['exact'] = exact;
     if (empty.isNotEmpty) own['emptyTextures'] = empty.toSet().toList();
     if (runtime.isNotEmpty) own['runtime'] = runtime;
@@ -568,3 +564,5 @@ String? _symbol(Object? v) => switch (v) {
     symbolHex(s),
   _ => null,
 };
+
+const _zero = '0000000000000000';
