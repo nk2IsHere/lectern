@@ -39,12 +39,7 @@ void _addDusters(BuildFrame f, List<EnlightenDusterRequest> requests) {
     final l = _light(f, r.light);
     if (l == null) continue;
     final spot = l.type == LightType.spot;
-    final program = c.programOrNull(
-      spot ? 'CS_EnlightenMakeDusters_Spot' : 'CS_EnlightenMakeDusters_Point',
-    );
-    final cs = program?.passes[0].compute;
-    if (program == null || cs == null) continue;
-    final sampler = _samplerSlot(f, cs);
+    final kernel = spot ? _spotKernel : _pointKernel;
     for (var i = 0; i < r.points.length; i++) {
       final n = r.points[i].length ~/ 8;
       if (n == 0) continue;
@@ -61,11 +56,10 @@ void _addDusters(BuildFrame f, List<EnlightenDusterRequest> requests) {
       k.blocks
         ..['BufferShadow'] = c.roleFrom(k.shadowRole, b)
         ..['BufferScene'] = f.scene;
-      k.samplers.clear();
-      if (sampler != null) k.samplers[sampler] = _bilinearClamp;
-      c.dispatchFrom(
+      k.samplers[_visibilitySampler] = _bilinearClamp;
+      c.dispatchFromOf(
         k.name,
-        program,
+        kernel,
         k.groupsOf(words),
         blocks: k.blocks,
         textures: k.textures,
@@ -213,26 +207,11 @@ EnvLight? _light(BuildFrame f, String name) {
   return null;
 }
 
-int? _samplerSlot(BuildFrame f, String cs) {
-  final had = _slots[f.index]?[cs];
-  return had != null ? (had < 0 ? null : had) : _findSlot(f, cs);
-}
-
-final _slots = Expando<Map<String, int>>('duster sampler slots');
-
-// alloc-cold: once per program and shader index
-int? _findSlot(BuildFrame f, String cs) {
-  final slots = _slots[f.index] ??= {};
-  slots[cs] = -1;
-  for (final b
-      in (f.index.shaders[cs]?.json['bindings'] as List? ?? const [])
-          .cast<Map>()) {
-    if (b['name'] == 'sBufferDusterVisibility' && b['sampler'] is int) {
-      return slots[cs] = b['sampler'] as int;
-    }
-  }
-  return null;
-}
+/// CS_EnlightenMakeDusters_Point, which _Directional equals, and _Spot as
+/// the app's kernels, and the slot of the sampler of their moment array.
+final _pointKernel = programFormId('compute/dusters.comp', const []),
+    _spotKernel = programFormId('compute/dusters.comp', const [('SPOT', 1)]);
+const _visibilitySampler = 0;
 
 /// The light's BufferShadow as the pass reads it: position, 1/radius, its
 /// atlas region (scale xy, offset zw), layer, a spot's axis toward the
