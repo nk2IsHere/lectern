@@ -55,14 +55,17 @@ S2's look is in [s2](s2.md).
     first steps and the shadow atlas's mips), `hbao/` (the split of depth and normals and the join with DEINTERLEAVE,
     the occlusion with QUALITY and the blur with VERTICAL and WIDTH), `particle/` (Particle, one program for the exe's
     1,280, with ten of its features specialized and VAR_OUTPUT_DEPTH, which changes neither stage, left out) and
-    `compute/` (the frame's kernels, the moment blurs, the dusters and the batched skinning, their features static). A
+    `compute/` (the depth reduction, the cascade fit, the casters' cull, the lights' depth parameters and clustering,
+    the shadows' moment blurs `evsm_moments`, `evsm_rows` and `evsm_columns` with RADIUS, SDSM, INPUT_2X, ARRAY and
+    RESOLUTION, which `EvsmKernels` gives by form, Enlighten's dusters with SPOT and the batched skinning, their
+    features static). A
     stage declares the inputs, blocks and textures of all its forms. A draw leaves out what its form does not read and
     the runner binds zeros there, or for a vertex input the builder gives another stream. impellerc's reflection needs a
     vertex stage's live inputs at consecutive locations. A build with `constants: defines` therefore fails on
     `particle/particle.vert`, whose forms leave inputs between live ones unread. `bodies/buffer_*.glsl` are the exe's
     blocks as the slice's `buffers.glsl` lays them out, which a test keeps equal. `PostDraws.effect` draws an effect
-    with the samplers of its exe effect's records and `particleDraws` the particle effect with the exe program's sampler
-    records;
+    with the samplers of its exe effect's records, `PostDraws.dispatchEffect` dispatches a kernel and `particleDraws`
+    draws the particle effect with the exe program's sampler records;
   - S1's programs as the cook compiles them: `shaders/tt_mesh/` (the mesh and outline programs in the material form
     of flutter_scene 0.24.3, whose engine GLSL is in `shaders/scene/`; the skinned stages over
     `tt_skinned_body.glsl`, which reads the joints from a JointInfo block) and the post and shadow passes
