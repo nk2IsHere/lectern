@@ -154,4 +154,51 @@ extension _SliceMaterials on SliceRun {
       return ['shaders/programs'];
     });
   }
+
+  /// The glTF form of S2's materials beside their records
+  /// (formats/port/material-extension.md), from the Mesh bodies that
+  /// [_shaders] wrote.
+  void _gltfMaterials() {
+    if (!SliceSeason.of(inst.profile).shaders) return;
+    final textures = {
+      for (final t in g.files['d3dtx'] ?? const <String>{}) t.toLowerCase(): t,
+    };
+    asset('materials', 'gltf materials', () {
+      final s = writeGltfMaterials(
+        dir,
+        write: write,
+        propRoot: (prop) {
+          try {
+            // Through JSON text, as the record that the player reads.
+            final f = need(prop);
+            final json =
+                jsonDecode(
+                      jsonText(
+                        metaFileToJson(
+                          f,
+                          names: fileSymbolNames(f, recordNames),
+                        ),
+                      ),
+                    )
+                    as Map;
+            return (json['root'] as Map).cast<String, Object?>();
+          } on TelltaleFormatError {
+            return null;
+          }
+        },
+        samplerState: (file) {
+          final name = textures[file.toLowerCase()];
+          if (name == null) return null;
+          return (texInfo[name.toLowerCase()] ??= TextureInfo.fromMeta(
+            need(name),
+          )).sampler;
+        },
+        name: (key) => recordNames.nameOf(_hexToInt(key)),
+      );
+      for (final m in s.missing) {
+        warnings.add('material $m: no record or chain');
+      }
+      return [for (final p in s.surfaces) p];
+    });
+  }
 }

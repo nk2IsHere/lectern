@@ -24,6 +24,7 @@ import 'slice_audio.dart';
 import 'slice_audit.dart';
 import 'slice_choice_logs.dart';
 import 'slice_drawable.dart';
+import 'slice_material_gltf.dart';
 import 'slice_particles.dart';
 import 'slice_records_fold.dart';
 import 'slice_scripts.dart';
@@ -72,6 +73,7 @@ SliceResult runSlice({
   bool onlyTextures = false,
   bool onlyLogic = false,
   bool onlyShaders = false,
+  bool onlyMaterials = false,
   bool onlyPreload = false,
   bool intoArchive = false,
 }) => SliceRun(
@@ -88,6 +90,7 @@ SliceResult runSlice({
   onlyTextures: onlyTextures,
   onlyLogic: onlyLogic,
   onlyShaders: onlyShaders,
+  onlyMaterials: onlyMaterials,
   onlyPreload: onlyPreload,
   intoArchive: intoArchive,
 ).run();
@@ -109,6 +112,7 @@ class SliceRun {
     this.onlyTextures = false,
     this.onlyLogic = false,
     this.onlyShaders = false,
+    this.onlyMaterials = false,
     this.onlyPreload = false,
     this.intoArchive = false,
   }) : arguments = [
@@ -153,6 +157,12 @@ class SliceRun {
   /// materials (which choose the programs) and [_shaders], for a change of
   /// the effects alone; its `shaders/` replaces a slice's.
   final bool onlyShaders;
+
+  /// Only the materials (`--only=materials`): the walk, the meshes with
+  /// their material records and their glTF materials, the materials-only
+  /// glTFs and the custom surfaces. The shaders are translated for their
+  /// surfaces and left out.
+  final bool onlyMaterials;
 
   /// Only the preload packages' records (`--only=preload`), the walk and then
   /// the records of [_records] that the schedule's cook reads.
@@ -274,6 +284,19 @@ class SliceRun {
         final failed = assets.where((a) => a['status'] != 'converted').length;
         return SliceResult(dir, assets.length - failed, failed, 0);
       }
+      if (onlyMaterials) {
+        _skeletons();
+        _rigs();
+        _meshes();
+        _materials();
+        final shaders = Directory('$dir/shaders');
+        final had = shaders.existsSync();
+        _shaders();
+        _gltfMaterials();
+        if (!had && shaders.existsSync()) shaders.deleteSync(recursive: true);
+        final failed = assets.where((a) => a['status'] != 'converted').length;
+        return SliceResult(dir, assets.length - failed, failed, 0);
+      }
       if (onlyPreload) {
         _records(preloadOnly: true);
         final failed = assets.where((a) => a['status'] != 'converted').length;
@@ -297,7 +320,10 @@ class SliceRun {
       _banks();
       _records();
       _materials();
-      if (!onlyLogic) _shaders();
+      if (!onlyLogic) {
+        _shaders();
+        _gltfMaterials();
+      }
       _estores();
       _particles();
       _flows();
