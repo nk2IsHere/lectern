@@ -37,6 +37,10 @@ int _resolution(int side) => switch (side) {
 /// VAR_CAMERA_CLIP_PLANES, which the local shadow maps' draws ask for.
 const localShadowClipPlanes = 1 << 13;
 
+/// The cascades' start instances, which `depth/shadow` declares in every
+/// form and reads in its cascade form alone.
+const _noStartInstances = {'sBufferStartInstance': textureNotRead};
+
 /// Local lights' shadows (formats/s2/lighting.md "Local lights' shadows"):
 /// each light the atlas allocation gave a cell (shadowCells) has a
 /// 2-sample depth map as wide as its cell (a point light's four faces
@@ -392,6 +396,7 @@ int _lightPasses(
         passType: 2,
         passBits: localShadowClipPlanes,
         blocks: blocks,
+        textures: _noStartInstances,
         viewport: viewport,
         keep: slot,
       );
