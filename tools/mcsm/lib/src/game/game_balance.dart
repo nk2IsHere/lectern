@@ -206,11 +206,14 @@ void _repack(
     if (!PackedLayer.packedAt(dir) || (dir == root && paths.isEmpty)) continue;
     final name = dir.substring(dir.lastIndexOf('/') + 1);
     log?.call('$name: archives written again');
+    // Read back before it replaces an archive: a season's archive holds
+    // what every episode reads.
     packOverlay(
       dir,
       order: needOrder(game, name),
       remove: paths,
       reorder: false,
+      check: true,
     );
   }
   SliceOverlays.forget(root);

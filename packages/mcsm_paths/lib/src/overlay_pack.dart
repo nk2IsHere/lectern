@@ -104,7 +104,10 @@ void _writeArchive(
   required bool check,
   required bool Function(String rel) store,
 }) {
-  final w = ArchiveWriter(zip, level: level, ordered: true);
+  // A checked archive is written beside [zip] and replaces it only after
+  // its read-back.
+  final out = check ? '$zip.pack' : zip;
+  final w = ArchiveWriter(out, level: level, ordered: true);
   try {
     for (final (rel, source) in part) {
       switch (source) {
@@ -121,7 +124,14 @@ void _writeArchive(
     w.abort();
     rethrow;
   }
-  if (check) _check(zip, part);
+  if (!check) return;
+  try {
+    _check(out, part);
+  } on Object {
+    File(out).deleteSync();
+    rethrow;
+  }
+  File(out).renameSync(zip);
 }
 
 // alloc-cold: a tool's pack of one overlay.
@@ -155,6 +165,8 @@ int packOverlay(
       for (final z in zips) ...[
         z.substring(dir.length + 1),
         '${z.substring(dir.length + 1)}.new',
+        '${z.substring(dir.length + 1)}.pack',
+        '${z.substring(dir.length + 1)}.pack.new',
       ],
     };
     final loose = <String, String>{};
@@ -240,8 +252,8 @@ bool _unchanged(
 }
 
 // alloc-cold: a tool's check of one archive.
-/// Reads every entry of [zip] back, which checks its CRC, and compares the
-/// entries of files and bytes with their source.
+/// Reads every entry of [zip] back, which checks its CRC, and compares each
+/// entry with its source, a copied entry with its old archive's.
 void _check(String zip, List<(String, EntrySource)> part) {
   final a = Archive.open(zip);
   try {
@@ -250,9 +262,8 @@ void _check(String zip, List<(String, EntrySource)> part) {
       final want = switch (part[i].$2) {
         EntryFile(:final path) => File(path).readAsBytesSync(),
         EntryBytes(:final bytes) => bytes,
-        EntryCopy() => null,
+        EntryCopy(:final archive, :final entry) => archive.read(entry),
       };
-      if (want == null) continue;
       var same = got.length == want.length;
       for (var k = 0; same && k < want.length; k++) {
         same = got[k] == want[k];

@@ -210,6 +210,11 @@ void main() {
     );
     expect(n, 3);
     expect(Directory('$dir/ep101/textures').existsSync(), isFalse);
+    // The checked archive was written beside and moved in place.
+    expect(
+      File('${PackedLayer.archivePath('$dir/ep101')}.pack').existsSync(),
+      isFalse,
+    );
     final a = Archive.open(PackedLayer.archivePath('$dir/ep101'));
     addTearDown(a.close);
     expect(a.names(), ['manifest.json', 'textures/a.png', 'textures/new.png']);
