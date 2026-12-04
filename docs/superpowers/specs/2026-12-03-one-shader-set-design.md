@@ -547,11 +547,14 @@ result included. The field names in `values.fields` are those of the standard su
 `opacity`, `alphaCutoff`, `normalScale`, `specularFactor`, `gloss`, `emissiveFactor`, `environmentFactor` and `glow`.
 
 The file's name is the hash of its text, as for a custom surface, and the materials whose fields have the same
-expressions over parameters of the same names share it. The folded Mesh effect calls the function before the standard
-surface reads its fields, and the builder fills the block by member name from `parameters` and the agent's values.
-The expressions run once a pixel as today's programs run them. A run on the CPU, as the exe runs its pre-shaders, is
-an optimisation of step C5 over the same GLSL. The pre-shader code is the Mesh body's, as the custom surfaces take it,
-which is the code that today's program of the CRC runs.
+expressions over parameters of the same names share it. The pre-shader code is the Mesh body's, as the custom surfaces
+take it, which is the code that today's program of the CRC runs. The builder runs the function on the CPU, as the exe
+runs its pre-shaders, with each member the agent's value or the material's own from `parameters`, and puts the
+fields into the standard block (decided in step C5). Each GLSL step runs as the pre-shader interpreter's step of the
+same form and the fields are the exe's bits. The depth passes read the exe's CPU results, and a test over random byte
+code gives the interpreter's results for every printed step. A standard material then needs no program of its own for
+its values. The other choice, the function in the program once a pixel, would have made every material with a
+function an episode's custom program, 14,295 of Ep201's 14,313 standard materials.
 
 ### Editing a material
 

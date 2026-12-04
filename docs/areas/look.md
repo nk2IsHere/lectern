@@ -69,7 +69,11 @@ S2's look is in [s2](s2.md).
     and its vertex stage reads the position and the normal alone. A program that a pulled pass draws declares the
     static feature PULLED. Its form at 1 reads the vertex, the object and instance rows and a cascade pass's cascade
     from its cluster (`bodies/pulled.glsl`, whose rows a test of `tools/mcsm` keeps equal to the cook's). The
-    pulled passes find it by the id of its form at 0 (`FramePrograms.pulled`). A
+    pulled passes find it by the id of its form at 0 (`FramePrograms.pulled`). `bodies/standard_block.glsl` is the
+    standard block, the values of a material drawn by the standard surface (`standardBlock` of mcsm_look's
+    `standard_block.dart` fills it, a test keeps the two layouts equal). It has the exe's name BufferMaterialBase, the
+    block that the pulled passes pack into their material rows, and a pulled form reads it from those rows.
+    `depth/gbuffer`'s static ALPHA tests the block's alpha as the exe's G-buffer stages do; no draw takes it yet. A
     stage declares the inputs and textures of all its forms. A draw leaves out what its form does not read and the
     runner binds zeros there, or for a vertex input the builder gives another stream. A uniform block is declared only
     in the forms that read it. On Vulkan a block that a form declares and does not read takes a dynamic uniform buffer
@@ -223,7 +227,8 @@ S2's look is in [s2](s2.md).
 - The S2 builder takes a draw's switches from the glTF description of its material and its values, texture inputs and
   pass CRCs from the compiled record and the chain, until the folded Mesh effect draws from the description (the one
   shader set design, "The reader"). The description's values functions, which carry the fields that agents override,
-  are read (`LookMaterial.values`) and drawn by nothing until then. S1's GLBs carry `MCSM_material` from S1's material
+  run on the CPU into the standard block (`ValuesProgram` of `preshader.dart`, each GLSL step as the pre-shader
+  interpreter's step of the same form), which no draw binds yet. S1's GLBs carry `MCSM_material` from S1's material
   classification and S1 draws from `TtMaterial` until its effects move into the framework. Not checked: Ep202 to
   Ep205 and the female overlays after the materials migration.
 

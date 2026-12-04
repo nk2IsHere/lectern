@@ -251,21 +251,56 @@ model; plan replays within the D1 standard; A1 frames against the exe as good as
 and the RTX (GPU p50 within 0.1 ms of `main` at Ep201 300 s and 381 s and the treasure room at 30 s); the switch
 holds of perf.md's Ep205 route no longer than on `main`.
 Done in part: the pulled forms of the app's effects and the depth passes that read no value of the material (C4's
-text above). Not started: the Mesh fold itself. Left, in this order:
-- The standard block. The values that the standard surface and the depth passes' alpha read, laid out once by the
-  effect, filled by the builder from `LookMaterial` and the agents' `runtime` overrides and packed into the pulled
-  material rows. A material with a values function computes its fields in the program, which is then an episode's
-  custom program, as a custom surface is.
-- One format step for the data that the fold reads, with its migration. The owner's game folder is then migrated
+text above), the standard block and the G-buffer's alpha form.
+- The standard block. `bodies/standard_block.glsl` lays out the values that the standard surface and the depth
+  passes' alpha read: the base colour with the opacity, the specular colour with the gloss, the emissive colour with
+  the environment's intensity, the cutoff, normal scale and glow, the field bits and UV sets, and an affine transform
+  per texture field in the exe's order of terms. `standardBlock` (mcsm_look `standard_block.dart`) fills it from
+  `LookMaterial`, and a test keeps the two layouts equal. The block has the exe's name BufferMaterialBase, which the
+  pulled passes pack into their material rows, and a pulled form reads it from those rows. A values function runs on
+  the CPU (`ValuesProgram`, the design's "Fields that agents override", decided here): each GLSL step as the
+  pre-shader interpreter's step of the same form. A test over 3,000 random byte code programs printed by
+  `preShaderGlsl` gives the interpreter's bits in every lane, and 3 of 5 mutations of the evaluator fail it (the
+  other two change nothing that the printed forms can reach). Over the migrated treasure room and Ep201
+  (`$MCSM_DATA/evidence/shaders/c5b/`: `check_values.log`, `scripts/check_values.dart`) every one of the 1,044 and
+  14,313 standard materials makes a block, and the 2,725 and 29,317 fields that their values functions set equal
+  their glTF values bit for bit. The reader takes `alphaFromBase` and a blended material's own cutoff.
+- The G-buffer's alpha form. `depth/gbuffer` has the static ALPHA: the vertex stage passes the base texture's
+  coordinates, TEXCOORD0 through the instance's and the material's transforms as the shipped stages order their
+  terms, and the opacity, the cutoff, the field bits and a pulled draw's texture layer. The pixel stage tests the base
+  alpha times the opacity less the cutoff in one fused step, or the opacity less the cutoff, at or below zero, as the
+  shipped stages do. The pixel stage declares PULLED for the pulled form's texture array. All 48 stage forms compile
+  for Metal and Vulkan (`compile-gbuffer.log`). The sweep of SceneGBuffer's 384 shipped stages, with the sweep's
+  static features resolved in `#if` expressions too (`scripts/fold_sweep.py`), gives the plain forms' results of
+  before, 88 good and 296 bad (`sweep-gbuffer.log`), and the plans of the five acceptance moments from this tree are
+  those of the tree before it (`plans/base`, `plans/alpha`). No draw takes the form yet.
+- The census of the alpha. Of the 20 shipped SceneGBuffer CRCs, the alpha of the discarding stages is the opacity
+  less the cutoff as one value (2 CRCs), the base alpha times the opacity less the cutoff in one fused step (5), the
+  base alpha less the cutoff (3), the base alpha times the opacity and then the vertex colour's alpha (3), the base
+  alpha at coordinates that move with the material time (2) and one pixel-art cut. A standard material never takes
+  the vertex colour's alpha: the classifier makes a surface with vertex colours custom. Every standard material of the
+  two overlays draws its base from UV set 0 without a rotation.
+
+Left, in this order:
+- The one format step for the data that the fold reads, with its migration. The owner's game folder is then migrated
   once (decision of step C5): the vertex function `surfaces/<hash>.glsl#vertex_<hash>` of a material that moves its
   vertices (8 of SceneShadowMap's 20 CRCs, the G-buffer's and pre-Z's programs that add an offset), whether the
-  material's alpha takes the vertex colour's alpha, the cloth's lobe power (the design's `lobePower`) and any field
-  that the sweep of `mesh_clustered` against the shipped Mesh keys finds unread from the description.
-- Pre-Z, the G-buffer's alpha and the linear depth with the standard block's alpha fields (C4's left items).
+  material's alpha takes the vertex colour's alpha (custom surfaces), the cloth's lobe power (the design's
+  `lobePower`), each parameter member's conversion of an agent's value (a gamma colour raised to 2.2, a power scaled
+  by log2 10), which the description lacks and the record holds, and any field that the sweep of `mesh_clustered`
+  against the shipped Mesh keys finds unread from the description. The G-buffer's alpha form waits for the first: a
+  G-buffer vertex stage reads the material's block for the base transform as well as for an offset, and nothing in the
+  description or the program's interface tells the two apart.
+- The G-buffer's alpha drawn: `gBufferEffect` takes ALPHA for a standard material of the census's forms that does not
+  move its vertices, with the standard block under BufferMaterialBase and the base texture under
+  Sampler_sMaterialInput0 (its file from the description, its sampler and an agent's swap as the record's input of the
+  same file gives them until E1). Its checks: a sweep of the alpha form against each discarding shipped stage with the
+  block's opacity, cutoff and transform at the words that the stage reads, its mutations, the plans and their replays
+  against `plans/base`, the treasure room's route.
+- Pre-Z and the linear depth with the standard block's alpha fields, as the G-buffer's.
 - `mesh_clustered` with the standard surface: the light model and the lighting model specialized, the surface flags as
   flags, its pulled form by PULLED, the builder's program choice from the description in place of the pass CRC.
 - The cook's custom-surface programs per episode in place of the merged programs. Then the checks of the step.
-
 
 ## D: S1
 
