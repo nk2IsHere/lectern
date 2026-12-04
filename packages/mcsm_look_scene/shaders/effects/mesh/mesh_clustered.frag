@@ -11,7 +11,9 @@
 // standard block and its textures by role (bodies/standard_surface.glsl).
 // GLOW writes the glow target. PULLED reads the block and the layers of the
 // texture arrays from the material table. MAPS declares the inputs of the
-// normal, specular and emissive maps.
+// normal, specular and emissive maps. MESH_LIBRARY is a library form of an
+// episode's cook (mesh_clustered.vert), whose LIBRARY_SURFACE draws the
+// entry's custom surface over the texture inputs of the library.
 precision highp float;
 precision highp int;
 
@@ -59,6 +61,7 @@ PulledObjectView Object;
 layout(location = 8) flat in uvec4 pulledMaterial;
 layout(location = 9) flat in vec4 pulledObjectColour;
 layout(location = 10) flat in vec4 pulledObjectReflection;
+#ifndef LIBRARY_SURFACE
 uniform texture2DArray Sampler_sMaterialInput0;
 #if MAPS
 uniform texture2DArray Sampler_sMaterialInput1;
@@ -66,8 +69,10 @@ uniform texture2DArray Sampler_sMaterialInput2;
 uniform texture2DArray Sampler_sMaterialInput3;
 #endif
 uniform texture2DArray Sampler_sMaterialInput4;
+#endif
 #else
 #include "bodies/buffer_object.glsl"
+#ifndef LIBRARY_SURFACE
 uniform texture2D Sampler_sMaterialInput0;
 #if MAPS
 uniform texture2D Sampler_sMaterialInput1;
@@ -76,10 +81,12 @@ uniform texture2D Sampler_sMaterialInput3;
 #endif
 uniform texture2D Sampler_sMaterialInput4;
 #endif
+#endif
 #include "bodies/standard_block.glsl"
 uniform textureBuffer sBufferShadowCascades;
 uniform texture2DArray Sampler_sEVSMShadow0;
 uniform texture2D Sampler_HBAO;
+#ifndef LIBRARY_SURFACE
 uniform sampler s0;
 #if MAPS
 uniform sampler s1;
@@ -87,7 +94,6 @@ uniform sampler s2;
 uniform sampler s3;
 #endif
 uniform sampler s4;
-uniform sampler s5;
 #define Sampler_sMaterialInput0_S s0
 #if MAPS
 #define Sampler_sMaterialInput1_S s1
@@ -95,6 +101,8 @@ uniform sampler s5;
 #define Sampler_sMaterialInput3_S s3
 #endif
 #define Sampler_sMaterialInput4_S s4
+#endif
+uniform sampler s5;
 #define Sampler_sEVSMShadow0_S s5
 #if ENV_LIGHTING
 uniform utexture3D Sampler_sLightGrid;
@@ -136,12 +144,35 @@ layout(location = 5) in vec4 world; // TEXCOORD6
 layout(location = 6) in vec4 ambientLight; // COLOR0
 layout(location = 7) in vec4 ambientSpecular; // COLOR1
 #endif
+#ifdef MESH_LIBRARY
+#if LIBRARY_DATA
+layout(location = 11) in vec4 vertexData; // TEXCOORD1
+#endif
+uint libraryBase = 0u;
+uint libraryEntry;
+#if LIBRARY_ROWS > 0
+#if PULLED
+uvec4 libraryRow(uint i) {
+  return pulledMaterials.data[i];
+}
+#else
+uniform BufferMaterialMain { uvec4 data[LIBRARY_ROWS]; } Library;
+uvec4 libraryRow(uint i) {
+  return Library.data[i];
+}
+#endif
+#endif
+#endif
 layout(location = 0) out vec4 o0;
 #if GLOW
 layout(location = 1) out vec4 o1;
 #endif
 
+#ifdef LIBRARY_SURFACE
+#include "library.glsl"
+#else
 #include "bodies/standard_surface.glsl"
+#endif
 #include "bodies/mesh_light.glsl"
 
 void main() {
@@ -152,11 +183,28 @@ void main() {
   Object.sObjectReflectionColor = pulledObjectReflection.xyz;
   Object.sObjectReflectionMipCount = pulledObjectReflection.w;
   Object.sReflectionIntensityShadow = uintBitsToFloat(pulledMaterial.z);
+#ifdef MESH_LIBRARY
+  libraryBase = pulledMaterial.w;
+#endif
+#endif
+#ifdef MESH_LIBRARY
+  libraryEntry = Standard.bits.z >> 16u;
 #endif
   vec3 position = world.xyz;
   SurfaceIn s;
   s.uv0 = uv.xy;
   s.uv1 = uv.zw;
+#ifdef LIBRARY_SURFACE
+  s.position = position;
+  s.vertexNormal = normalIn.xyz;
+  s.tangent = tangentIn;
+  s.color = vec4(0.0);
+#if LIBRARY_DATA
+  s.vertexData = vertexData;
+#else
+  s.vertexData = vec4(0.0);
+#endif
+#endif
   // The shipped shaders normalise only for a surface that reflects, and
   // then every light term shares it. The rest read the interpolated normal
   // as is.

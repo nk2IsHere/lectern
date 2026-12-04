@@ -9,6 +9,12 @@
 // transform and the field's transform in the exe's order of terms.
 // TANGENT, UV1, LIGHTMAP and ENLIGHTEN declare the mesh's streams that a
 // form reads. A mesh without tangents takes the object's z axis.
+// MESH_LIBRARY is a library form of an episode's cook, with the cook's
+// defines: LIBRARY_SURFACE for the coordinates of the entry's UV functions,
+// LIBRARY_DATA for its second UV function as TEXCOORD1, LIBRARY_ANIMATED
+// for the world position of its vertex function, LIBRARY_COLOR with
+// LIBRARY_COLOR_LOCATION and LIBRARY_COLOR_NAME for the vertex colour and
+// LIBRARY_ROWS for the rows of the entry's block.
 precision highp float;
 precision highp int;
 
@@ -145,6 +151,39 @@ vec2 inLightmapUv;
 #endif
 #include "bodies/standard_block.glsl"
 
+#ifdef MESH_LIBRARY
+#if LIBRARY_ANIMATED
+#include "bodies/buffer_scene.glsl"
+#endif
+#if LIBRARY_COLOR
+#if PULLED
+layout(std430) readonly buffer RawPoolCOLOR0 { uint d[]; } poolCOLOR0;
+vec4 libraryColor;
+#else
+layout(location = LIBRARY_COLOR_LOCATION) in vec4 LIBRARY_COLOR_NAME;
+#define libraryColor LIBRARY_COLOR_NAME
+#endif
+#else
+const vec4 libraryColor = vec4(0.0);
+#endif
+const vec2 libraryUv2 = vec2(0.0);
+uint libraryBase = 0u;
+uint libraryEntry;
+#if LIBRARY_ROWS > 0
+#if PULLED
+uvec4 libraryRow(uint i) {
+  return pulledMaterials.data[i];
+}
+#else
+uniform BufferMaterialMain { uvec4 data[LIBRARY_ROWS]; } Library;
+uvec4 libraryRow(uint i) {
+  return Library.data[i];
+}
+#endif
+#endif
+#include "library.glsl"
+#endif
+
 invariant gl_Position;
 layout(location = 0) out vec4 uv; // TEXCOORD0
 #if LIGHTMAP || ENLIGHTEN
@@ -164,6 +203,11 @@ layout(location = 7) out vec4 ambientSpecular; // COLOR1
 layout(location = 8) flat out uvec4 pulledMaterial;
 layout(location = 9) flat out vec4 pulledObjectColour;
 layout(location = 10) flat out vec4 pulledObjectReflection;
+#endif
+#ifdef MESH_LIBRARY
+#if LIBRARY_DATA
+layout(location = 11) out vec4 vertexData; // TEXCOORD1
+#endif
 #endif
 
 #if PULLED
@@ -198,6 +242,11 @@ void pull() {
 #endif
 #if LIGHTMAP
   inLightmapUv = vec2(poolUV5.d[v * 2u], poolUV5.d[v * 2u + 1u]);
+#endif
+#ifdef MESH_LIBRARY
+#if LIBRARY_COLOR
+  libraryColor = unpackUnorm4x8(poolCOLOR0.d[v]);
+#endif
 #endif
 }
 #endif
@@ -274,6 +323,13 @@ void main() {
                          floatBitsToUint(Object.sReflectionIntensityShadow), 0u);
   pulledObjectColour = vec4(Object.sObjectDiffuseColor, Object.sObjectAlpha);
   pulledObjectReflection = vec4(Object.sObjectReflectionColor, Object.sObjectReflectionMipCount);
+#ifdef MESH_LIBRARY
+  libraryBase = Instance.materialMain / 4u;
+  pulledMaterial.w = libraryBase;
+#endif
+#endif
+#ifdef MESH_LIBRARY
+  libraryEntry = Standard.bits.z >> 16u;
 #endif
 #if SKINNED
   // Skinning has already put the vertex in the world.
@@ -285,8 +341,25 @@ void main() {
   vec3 w = toWorld(local) + vec3(Object.sWorldMatrix[0].w, Object.sWorldMatrix[1].w, Object.sWorldMatrix[2].w);
   vec3 normal = unit(toWorld(inNormal));
 #endif
-
+#ifdef MESH_LIBRARY
+#if LIBRARY_ANIMATED
+  // The linear depth is the depth of the position before the vertex
+  // function moves it, as the shipped stages' surfaceDepth has it.
+  vec3 still = w;
+#define DEPTH_POSITION still
+  w = libraryWorld(inPosition, inNormal, libraryColor, w);
+#endif
+#ifdef LIBRARY_SURFACE
+  uv = libraryUv(inUv0, inUv1, libraryUv2, libraryColor);
+#else
   uv = vec4(slotUv(0u), slotUv(1u));
+#endif
+#if LIBRARY_DATA
+  vertexData = libraryUv1(inUv0, inUv1, libraryUv2, libraryColor);
+#endif
+#else
+  uv = vec4(slotUv(0u), slotUv(1u));
+#endif
   vec2 lightmap = vec2(0.0), enlighten = vec2(0.0);
 #if ENLIGHTEN
   ambientLight = vec4(0.0);
@@ -313,7 +386,10 @@ void main() {
   // z axis in the world (Ep205's 3259dcd43a6243d2, 1c25e0b380f870f1).
   tangent = vec4(unit(toWorld(vec3(0.0, 0.0, 1.0))), 1.0);
 #endif
-  float d = -dot(vec4(w, 1.0), Camera.sTransposeViewZ) / Camera.sCameraFar;
+#ifndef DEPTH_POSITION
+#define DEPTH_POSITION w
+#endif
+  float d = -dot(vec4(DEPTH_POSITION, 1.0), Camera.sTransposeViewZ) / Camera.sCameraFar;
   depth = vec4(0.0, 0.0, 0.0, min(d, 1.0));
   normalOut = vec4(normal, 0.0);
   world = vec4(w, 0.0);
