@@ -8,6 +8,8 @@
 import 'dart:typed_data';
 
 import 'package:mcsm_audio/mcsm_audio.dart';
+import 'package:mcsm_paths/mcsm_paths.dart'
+    show OverlayFit, gameFormat, overlayProblem;
 import 'package:prismarine_replay/prismarine_replay.dart';
 import 'package:prismarine_snap/prismarine_snap.dart';
 
@@ -74,9 +76,25 @@ class GameReplay implements ReplayGame<GameReplaySim, InputReplay> {
 
   @override
   GameReplaySim open(InputReplay route, Map<String, Object?> config) {
+    final slice = config['slice']! as String;
+    // A shadow built from another tree than the player's can read another
+    // format of the game folder.
+    switch (overlayProblem(slice)) {
+      case (fit: OverlayFit.newer, :final overlay):
+        throw StateError(
+          'the overlay $overlay is of a newer format than this shadow reads '
+          '($gameFormat). Build the shadow from the player\'s tree.',
+        );
+      case (:final fit, :final overlay):
+        throw StateError(
+          'the overlay $overlay does not fit this shadow (${fit.name}). '
+          'Run mcsm game update.',
+        );
+      case null:
+    }
     late final GameSession g;
     g = GameSession(
-      config['slice']! as String,
+      slice,
       store: switch (route.start?['store']) {
         final String s => UserStore(s, writable: false),
         _ => null,

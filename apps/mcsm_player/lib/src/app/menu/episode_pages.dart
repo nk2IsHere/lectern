@@ -4,7 +4,7 @@
 // list shows an episode's playthroughs [SRC Menu_Episodes.lua,
 // UI_CarouselElementEpisode.lua of S2].
 import 'package:mcsm_game/mcsm_game.dart' show GameSeason;
-import 'package:mcsm_paths/mcsm_paths.dart' show OverlayFit;
+import 'package:mcsm_paths/mcsm_paths.dart' show OverlayFit, OverlayProblem;
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import 'episode_art.dart';

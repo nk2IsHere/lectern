@@ -1,3 +1,6 @@
+import 'slashed.dart';
+import 'slice_files.dart';
+
 /// The format of the files that the current slicer and cook write, which
 /// each overlay of the game folder records as `format:` in its
 /// `metadata.yml`. A change of their output raises it by one, with a
@@ -56,4 +59,31 @@ OverlayFit overlayFit(Map? meta, {int reads = gameFormat}) {
     return OverlayFit.newer;
   }
   return OverlayFit.readable;
+}
+
+/// An overlay that a reader does not read as it is: its [fit] and its
+/// [overlay] by name, the episode's own or one it depends on, such as `s1`.
+typedef OverlayProblem = ({OverlayFit fit, String overlay});
+
+/// Returns the first overlay of [path] and the overlays it depends on,
+/// nearest first, whose files a reader of the format [reads] does not read
+/// ([overlayFit]). Null when it reads them all.
+OverlayProblem? overlayProblem(String path, {int reads = gameFormat}) {
+  final game = folderOf(path);
+  final seen = <String>{};
+  OverlayProblem? walk(String name) {
+    if (!seen.add(name)) return null;
+    final meta = SliceOverlays.metadataOf('$game/$name');
+    // A folder without `metadata.yml` is a slice of its own, outside the
+    // game folder's formats.
+    if (meta == null) return null;
+    final fit = overlayFit(meta, reads: reads);
+    if (fit != OverlayFit.readable) return (fit: fit, overlay: name);
+    for (final d in SliceOverlays.dependenciesOf(meta)) {
+      if (walk(d) case final p?) return p;
+    }
+    return null;
+  }
+
+  return walk(baseNameOf(path));
 }

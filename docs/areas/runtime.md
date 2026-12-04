@@ -378,6 +378,10 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
   body; it belongs to a route when the hash of the route's header and first frames matches.
 - A real-time run's snapshots come from `apps/mcsm_shadow`, a separate process replaying the recording
   (prismarine_replay's `shadowMain` with `GameReplay`); captures write in process.
+- The player starts the shadow of its own tree, the repository that holds its executable, and the working directory's
+  only for a program outside any tree. The shadow refuses an overlay whose format it does not read, with a line that
+  says how to fix it. A shadow that fails or ends stops the run's snapshots with one log line, and the run goes on
+  (`SnapshotShadowFeed`).
 - A snapshot holds the recording build's state and a fix whose effect starts earlier is verified with
   `--snapshots=off`.
 - God mode's Lua functions are the session's own: a snapshot holds only S1's and a restored session loads the chunk

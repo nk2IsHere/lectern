@@ -863,22 +863,11 @@ class SimHost {
     }
   }
 
-  ShadowProcess? _shadow;
-  bool _shadowStarting = false;
-  final _shadowLines = <String>[];
+  SnapshotShadowFeed? _shadow;
 
   void _startShadow(String dir) {
-    final rec = recorder!;
-    if (_shadowStarting) return;
-    _shadowStarting = true;
-    rec.onLine = (l) {
-      if (_shadow case final sh?) {
-        sh.add(l);
-      } else {
-        _shadowLines.add(l);
-      }
-    };
-    startSnapshotShadow(
+    _shadow = SnapshotShadowFeed(
+      recorder!,
       config: {
         'slice': args.slice,
         'dir': dir,
@@ -887,28 +876,7 @@ class SimHost {
         'bridge': bridge != null,
         'spatial': Platform.environment['MCSM_AUDIO_3D'] != 'off',
       },
-      lines: [...rec.lines],
       log: _log,
-    ).then(
-      (sh) {
-        if (sh == null) {
-          rec.onLine = null;
-          _shadowLines.clear();
-          _log(
-            'snapshot shadow: not built (prismarine cook --assets in '
-            'apps/mcsm_player); this run writes no snapshots',
-          );
-          return;
-        }
-        _shadow = sh;
-        _shadowLines.forEach(sh.add);
-        _shadowLines.clear();
-      },
-      onError: (Object e) {
-        rec.onLine = null;
-        _shadowLines.clear();
-        _log('snapshot shadow: not started ($e)');
-      },
     );
   }
 
