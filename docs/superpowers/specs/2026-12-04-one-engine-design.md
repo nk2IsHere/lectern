@@ -229,6 +229,30 @@ A tool (`packages/mcsm_game/tool/rule_census.dart`) answers each census question
 A rule whose answer for S1 is none collapses: its S2 value becomes the only path and the S1 dump routes' fingerprints
 stay the same. A rule that S1 reaches goes to the oracle list with the first route moment that reaches it.
 
+### The census's results
+
+`rule_census.dart` over the live game folder of 2026-12-04 (S1: the treehouse and Ep101 to Ep108; S2: the treasure
+room and Ep201 to Ep205; `$MCSM_DATA/evidence/oneengine/census.json`), with the read sites of each rule looked at:
+
+| Rule or name | S1 | S2 | Result |
+|---|---|---|---|
+| preloadEndCallbacks | `ScenePreload` in 3 scripts, none with a callback | 3 scripts | Not reached by S1: one path |
+| sceneAgentPriorities | no `SceneSetAgentPriorities`; every setter binds for Minecraft2.exe only | 1 | Not reached by S1: one path, the snapshot section kept by the binding |
+| blendGraphWalkers | no "Locomotion Blend Graph Manager" | 2 props | The walkers are not reached, but the rule also places the listed path movers after the Movers and gates two snapshot fields: stays until R11's bump and a split from `listedPathMovers` |
+| styleIdleGuides | no `-IDLES.prop` guide | 68 | Reached: the rule also sets the style slots' priorities and the persistent slots' restarts for S1's `.style` guides |
+| pathWalkRadius | 34 props with "Walk Radius" | 6 | Reached: oracle list |
+| mirroredAbsoluteMovers | 1,750 mirrored resources | 2,867 | Reached: oracle list |
+| dialogNodeItems | 7 flows with braced GUIDs | 23 | Reached or not by what the GUIDs are: oracle list |
+| camelAudioInterfaces | 26 camel-case interface agents (`audio_listenerInterface_creepyMansionBasement`) | 98 | Reached; GameApp.exe's prefixes are traced: stays |
+| aspectSetForces | `RenderSetAspectRatio` in 4 scripts (S1's AspectRatio.lua wraps it) | 4 | Reached: oracle list |
+| keyCallbacksDieWithAgent | `PropertyAddKeyCallback` in 46 scripts | 71 | Reached: oracle list |
+| walkSpeedWithoutSource | `AgentGetForwardAnimVelocity` in DirectControl.lua, Game.lua and Trigger.lua, on walking agents | 5 | GameApp.exe's values for the treehouse's agents equal the port's (Jesse 2.7167282, Axel and Olivia 1.6346413, Reuben 0.83541006) [ORACLE ep101 adv_forestTreehouse]; no S1 call site found an agent without a source: stays, ported |
+| R2's 19 names | 9 called | 18 called | 8 bind for both exes by the oracle (B5); `DlgNodeGetNextNode` only from ToolDialog.lua and Tools.lua and the 10 names S1 never calls keep `tracedIn` |
+
+The rules that the dynamic questions decide (`attachesInOwnScene`, `textShrinksToFit`, `moverAdditiveMasks`,
+`cutsTakeOwnerRules`, `voicelessLinesSilent`, `disabledTriggersExit`, `hiddenAgentsGetNoForward`) and the rules every
+S1 frame reaches go to the oracle list unchanged.
+
 ### The oracle list
 
 GameApp.exe runs under Wine with the S1 harness ([oracle](../../areas/oracle.md)). Each item on the list gets one
