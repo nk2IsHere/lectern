@@ -495,8 +495,9 @@ alpha form drawn and pre-Z.
   0.02. No standard material of Ep201 is water, so these are the first sweep of `SHADING` 4.
 
 Left, in this order:
-- Ep205's switch holds against `main` on the RTX (perf.md "S2 switch holds by stage"): the runs of this tree and of
-  `main` are in `$MCSM_DATA/evidence/shaders/c5o/holds` (see the notes).
+- Ep205's switch holds against `main` on the RTX (perf.md "S2 switch holds by stage"). One round of each
+  (`$MCSM_DATA/evidence/shaders/c5o/holds/split.txt`) holds no switch longer on this tree but the tower office's,
+  1,183 against 1,116 ms; a second round settles it.
 - The water surfaces' difference in the library sweep: trace it to the light model's `SHADING` 4 or the surface's
   normal and fix it. Then the unlit surface's two pixel stages.
 - The builder's library draw. `_clusteredDraw`'s sibling takes a material with a custom surface or a vertex function
