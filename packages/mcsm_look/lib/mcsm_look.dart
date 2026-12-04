@@ -52,6 +52,7 @@ export 'src/render/exe_matrix.dart';
 export 'src/render/frame_source.dart';
 export 'src/render/lighting/light_env.dart';
 export 'src/render/lighting/light_env_model.dart';
+export 'src/render/materials/look_material.dart';
 export 'src/render/materials/material_record.dart';
 export 'src/render/materials/mesh_streams.dart';
 export 'src/render/materials/preshader.dart';

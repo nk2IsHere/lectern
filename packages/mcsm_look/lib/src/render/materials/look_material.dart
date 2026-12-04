@@ -1,0 +1,282 @@
+/// A material as its glTF material describes it, for both seasons. It holds
+/// the standard glTF fields, the KHR extensions and `MCSM_material`
+/// (formats/port/material-extension.md). [readLookMaterial] reads it.
+final class LookMaterial {
+  LookMaterial._(Map<String, Object?> m, Map<String, Object?> own, _Doc doc)
+    : effect = own['effect'] as String,
+      surface = own['surface'] as String,
+      lightModel = lightingModelIndex(own['lightingModel'] as String),
+      shading = own['shading'] as String?,
+      blendMode = _blendMode(own['blend'] as String?, m['alphaMode']),
+      alphaCutoff = _exact(own, 'alphaCutoff') ?? _num(m['alphaCutoff']),
+      doubleSided = m['doubleSided'] == true,
+      visible = own['visible'] != false,
+      castsShadow = own['shadowCast'] != false,
+      rimLight = own['rimLight'] == true,
+      untinted = own['untinted'] == true,
+      normalized = own['normalized'] == true,
+      base = doc.field(_pbr(m)['baseColorTexture']),
+      baseColorFactor = _floats(
+        (own['exact'] as Map?)?['baseColorFactor'] ??
+            _pbr(m)['baseColorFactor'],
+      ),
+      normal = doc.field(m['normalTexture']),
+      normalScale = _num((m['normalTexture'] as Map?)?['scale']),
+      specular = doc.field(
+        _ext(m, 'KHR_materials_specular')?['specularColorTexture'],
+      ),
+      specularFactor = _floats(
+        (own['exact'] as Map?)?['specularColorFactor'] ??
+            _ext(m, 'KHR_materials_specular')?['specularColorFactor'],
+      ),
+      gloss = own['gloss'],
+      emissive = doc.field(m['emissiveTexture']),
+      emissiveFactor = _emissive(m, own),
+      environment = _Environment.of(own['environment'], doc),
+      glow = own['glow'] == null
+          ? null
+          : (own['glow'] as Map).cast<String, Object?>(),
+      parameters = ((own['parameters'] as Map?) ?? const {})
+          .cast<String, Object?>(),
+      textures = {
+        for (final MapEntry(:key, :value)
+            in ((own['textures'] as Map?) ?? const {}).entries)
+          key as String: doc.field(value)!,
+      },
+      emptyTextures = {
+        for (final t in (own['emptyTextures'] as List?) ?? const [])
+          t as String,
+      },
+      runtime = {
+        for (final MapEntry(:key, :value)
+            in ((own['runtime'] as Map?) ?? const {}).entries)
+          key as String: value is List
+              ? value.cast<String>()
+              : [value as String],
+      },
+      lightGroup = own['lightGroup'] as String?,
+      flags = {
+        for (final f in (own['flags'] as List?) ?? const []) f as String,
+      };
+
+  /// The effect that draws the material in the main pass.
+  final String effect;
+
+  /// `standard`, a custom surface as `<uri>#<function>` or `translated`.
+  final String surface;
+
+  /// The exe's light model by index, `unlit` 0 to `hybridCloth` 11.
+  final int lightModel;
+
+  /// The standard surface's lighting switch, or null for another surface.
+  final String? shading;
+
+  /// The exe's blend mode, 0 opaque to 14 (formats/telltale/visual/
+  /// materials.md "Blend states").
+  final int blendMode;
+  final double? alphaCutoff;
+  final bool doubleSided, visible, castsShadow, rimLight;
+  final bool untinted, normalized;
+
+  final TextureField? base, normal, specular, emissive;
+  final List<double>? baseColorFactor, specularFactor, emissiveFactor;
+  final double? normalScale;
+
+  /// A number, `specularRed` or null.
+  final Object? gloss;
+  final EnvironmentField? environment;
+
+  /// The glow's `factor`, `emissive` and `alpha`, or null when the material
+  /// writes no glow.
+  final Map<String, Object?>? glow;
+
+  /// A custom surface's block values and textures by member and sampler
+  /// name.
+  final Map<String, Object?> parameters;
+  final Map<String, TextureField> textures;
+
+  /// The fields whose texture input holds no texture.
+  final Set<String> emptyTextures;
+
+  /// The agent properties that override each field, member or role.
+  final Map<String, List<String>> runtime;
+  final String? lightGroup;
+  final Set<String> flags;
+
+  /// Whether the material writes the glow target.
+  bool get glows => glow != null;
+
+  /// The agent property that overrides [field], when exactly one does.
+  String? runtimeOf(String field) => switch (runtime[field]) {
+    [final one] => one,
+    _ => null,
+  };
+}
+
+/// One texture field of a material. It holds the texture's file stem, as
+/// `textures/<stem>.png` has it, its UV set, its `KHR_texture_transform` and
+/// the channels it reads in place of red, green and blue.
+final class TextureField {
+  const TextureField(
+    this.stem, {
+    this.texCoord = 0,
+    this.transform,
+    this.swizzle,
+  });
+  final String stem;
+  final int texCoord;
+  final Map<String, Object?>? transform;
+  final String? swizzle;
+}
+
+/// The sphere map of a material, its intensity and the coordinates of its
+/// mask.
+final class EnvironmentField {
+  const EnvironmentField(
+    this.texture,
+    this.intensity,
+    this.mask,
+    this.emissive,
+  );
+  final TextureField? texture;
+  final double intensity;
+  final Map<String, Object?>? mask;
+  final bool emissive;
+}
+
+final class _Environment {
+  static EnvironmentField? of(Object? v, _Doc doc) {
+    if (v is! Map) return null;
+    return EnvironmentField(
+      doc.field(v['texture']),
+      (v['intensity'] as num).toDouble(),
+      (v['mask'] as Map?)?.cast<String, Object?>(),
+      v['emissive'] == true,
+    );
+  }
+}
+
+/// The glTF extension of our own material fields.
+const lookMaterialExtension = 'MCSM_material';
+
+/// The exe's light models by index (`Material - Light Model`)
+/// [formats/s2/shaders.md].
+const lightingModels = [
+  'unlit',
+  'vertexLit',
+  'diffuse',
+  'phong',
+  'phongGloss',
+  'toon',
+  'pbs',
+  'pbs2',
+  'cloth',
+  'hair',
+  'skin',
+  'hybridCloth',
+];
+
+/// The blend modes that `alphaMode` lacks, by the exe's index
+/// (formats/telltale/visual/materials.md "Blend states").
+const lookBlendModes = {
+  -1: 'default',
+  2: 'alphaAlphaTest',
+  4: 'inverseAlphaTest',
+  5: 'add',
+  6: 'multiply',
+  7: 'inverseMultiply',
+  8: 'alphaAdd',
+  9: 'alphaSubtract',
+  10: 'alphaInverseAlphaTest',
+  11: 'addAlphaTest',
+  12: 'addInverseAlphaTest',
+  13: 'multiplyAlphaTest',
+  14: 'multiplyInverseAlphaTest',
+};
+
+/// The index of light model [name]. Throws [FormatException] for a name
+/// that is not one of [lightingModels].
+int lightingModelIndex(String name) {
+  final i = lightingModels.indexOf(name);
+  if (i < 0) throw FormatException('unknown lighting model $name');
+  return i;
+}
+
+/// Reads glTF material [material] of the document [doc] (its `textures` and
+/// `images`). Returns null for a material without `MCSM_material`.
+LookMaterial? readLookMaterial(
+  Map<String, Object?> material,
+  Map<String, Object?> doc,
+) {
+  final own = _ext(material, lookMaterialExtension);
+  if (own == null) return null;
+  return LookMaterial._(material, own, _Doc(doc));
+}
+
+final class _Doc {
+  _Doc(Map<String, Object?> doc)
+    : _textures = (doc['textures'] as List?) ?? const [],
+      _images = (doc['images'] as List?) ?? const [];
+  final List _textures, _images;
+
+  TextureField? field(Object? info) {
+    if (info is! Map) return null;
+    final t = _textures[info['index'] as int] as Map;
+    final uri = (_images[t['source'] as int] as Map)['uri'] as String;
+    final ext = (info['extensions'] as Map?)?.cast<String, Object?>();
+    return TextureField(
+      _stemOf(uri),
+      texCoord: (info['texCoord'] as int?) ?? 0,
+      transform: (ext?['KHR_texture_transform'] as Map?)
+          ?.cast<String, Object?>(),
+      swizzle: (ext?[lookMaterialExtension] as Map?)?['swizzle'] as String?,
+    );
+  }
+}
+
+/// `../textures/<stem>.png` as `<stem>`.
+String _stemOf(String uri) {
+  final slash = uri.lastIndexOf('/');
+  final dot = uri.lastIndexOf('.');
+  return uri.substring(slash + 1, dot > slash ? dot : uri.length);
+}
+
+Map<String, Object?> _pbr(Map<String, Object?> m) =>
+    ((m['pbrMetallicRoughness'] as Map?) ?? const {}).cast<String, Object?>();
+
+Map<String, Object?>? _ext(Map<String, Object?> m, String name) =>
+    ((m['extensions'] as Map?)?[name] as Map?)?.cast<String, Object?>();
+
+int _blendMode(String? blend, Object? alphaMode) {
+  if (blend != null) {
+    for (final MapEntry(:key, :value) in lookBlendModes.entries) {
+      if (value == blend) return key;
+    }
+    throw FormatException('unknown blend mode $blend');
+  }
+  return switch (alphaMode) {
+    'BLEND' => 1,
+    'MASK' => 3,
+    _ => 0,
+  };
+}
+
+double? _num(Object? v) => (v as num?)?.toDouble();
+
+double? _exact(Map<String, Object?> own, String field) =>
+    _num((own['exact'] as Map?)?[field]);
+
+List<double>? _floats(Object? v) =>
+    v == null ? null : [for (final x in v as List) (x as num).toDouble()];
+
+List<double>? _emissive(Map<String, Object?> m, Map<String, Object?> own) {
+  if ((own['exact'] as Map?)?['emissiveFactor'] case final List e) {
+    return _floats(e);
+  }
+  final e = _floats(m['emissiveFactor']);
+  final s = _num(
+    _ext(m, 'KHR_materials_emissive_strength')?['emissiveStrength'],
+  );
+  if (e == null || s == null) return e;
+  return [for (final x in e) x * s];
+}

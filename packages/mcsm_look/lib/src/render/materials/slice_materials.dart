@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'look_material.dart';
+
 /// The glTF extension a material's own values live under (the S2 native
 /// graphics spec, "From here to no exe tables").
 const materialExtension = 'MCSM_telltale_material';
@@ -69,6 +71,13 @@ class SliceMaterials {
   List<Map<String, Object?>> of(
     String file, {
     Map<String, Object?>? Function()? head,
+  }) => [for (final e in withLooks(file, head: head)) e.record];
+
+  /// [of]'s records, each with its material's glTF description, null for a
+  /// material without `MCSM_material`.
+  List<({Map<String, Object?> record, LookMaterial? look})> withLooks(
+    String file, {
+    Map<String, Object?>? Function()? head,
   }) {
     final stem = file.replaceFirst(RegExp(r'\.d3dmesh$'), '');
     final glb = sliceGameFile(dir, 'meshes/$stem.glb');
@@ -81,7 +90,10 @@ class SliceMaterials {
     return [
       for (final m in (raw['materials'] as List? ?? const []).cast<Map>())
         if ((m['extensions'] as Map?)?[materialExtension] case final Map e)
-          e.cast<String, Object?>(),
+          (
+            record: e.cast<String, Object?>(),
+            look: readLookMaterial(m.cast<String, Object?>(), raw),
+          ),
     ];
   }
 
