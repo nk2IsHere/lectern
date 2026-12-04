@@ -138,6 +138,47 @@ void main() {
     expect(m['m.d3dmesh#3']!.unsupported, isNot(contains('alpha mode 9')));
   });
 
+  test("an episode's mesh reads its textures' sidecars from its season", () {
+    final game = Directory.systemTemp.createTempSync('look_game');
+    addTearDown(() => game.deleteSync(recursive: true));
+    File('${game.path}/s1/metadata.yml')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('# the season\n');
+    File('${game.path}/s1/textures/lm.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(jsonEncode({'hdrLightmapScale': 1.6}));
+    File('${game.path}/ep/metadata.yml')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('# an episode\ndependencies: [s1]\n');
+    final f = File('${game.path}/ep/meshes/m.glb')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(
+        glbOf({
+          'materials': [
+            material(
+              'm.d3dmesh#0',
+              textures: {'lightmap': '../textures/lm.png'},
+            ),
+          ],
+          'meshes': [
+            {
+              'extras': {
+                'uvSets': {'lightmap': 1},
+              },
+              'primitives': [
+                {
+                  'material': 0,
+                  'attributes': {'POSITION': 0, 'TEXCOORD_1': 1},
+                },
+              ],
+            },
+          ],
+        }),
+      );
+    final lm = TtMaterial.readGlb(f.path)['m.d3dmesh#0']!;
+    expect(lm.lightmapScale, closeTo(1.6, 1e-9));
+  });
+
   test('alpha modes 5 (add) and 8 (alpha add) draw on the alpha path with '
       'one blend state; mode 5 has VAR_ALPHA only when alpha is '
       'forced', () {

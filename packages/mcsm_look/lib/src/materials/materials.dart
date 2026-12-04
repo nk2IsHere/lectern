@@ -239,7 +239,7 @@ class TtMaterial {
       if (f.existsSync()) {
         return jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
       }
-      return glb.packed ? _packedSidecar(glb, side) : null;
+      return _overlaySidecar(glb, side);
     }
 
     final lightmapUvSet = (uvSets['lightmap'] as num?)?.toInt();
@@ -455,19 +455,17 @@ String _stem(String path) {
   return dot < 0 ? f : f.substring(0, dot);
 }
 
-// alloc-cold: a packed GLB's texture sidecar, read once with its material.
-/// The sidecar at [side], a path in the overlay's folder, as an entry of the
-/// archive that holds [glb], or null.
-Map<String, Object?>? _packedSidecar(GameFile glb, String side) {
-  final overlay = glb.diskPath.substring(
-    0,
-    glb.diskPath.length - glb.name.length,
-  );
-  if (!side.startsWith(overlay)) return null;
-  final e = glb.entryAt(side.substring(overlay.length));
-  return e == null
+// alloc-cold: a GLB's texture sidecar, read once with its material.
+/// The sidecar at [side], a path in the folder of the overlay that holds
+/// [glb], as that overlay reads it through the overlays beneath. A season
+/// may hold the texture of an episode's mesh. Null without one.
+Map<String, Object?>? _overlaySidecar(GameFile glb, String side) {
+  final overlay = File(File(glb.diskPath).parent.path).parent.path;
+  if (!side.startsWith('$overlay/')) return null;
+  final f = sliceGameFile(overlay, side.substring(overlay.length + 1));
+  return f == null
       ? null
-      : jsonDecode(e.readAsString()) as Map<String, Object?>;
+      : jsonDecode(f.readAsString()) as Map<String, Object?>;
 }
 
 /// [rel] against [dir], with `..` collapsed.
