@@ -90,6 +90,9 @@ In order, at cs_Enter_1 = 1.0 s (frame 695) and at the first choice (frame 3969)
 - The AO result the main pass reads is the render size over the resolution's divisor (1, 2, 4) and over 2 more with the blur downsampled; preset 7 gives a full-size result, 5 and 6 a half-size one. [EXE2 0x1404743e0]
 - The main pass finds its AO texel at `fragCoord · sBackbufferParams.xy · sHBAOBufferParams.xy` (four texel loads, bilinear by hand); BufferCamera's sHBAOBufferParams is (game width · s, game height · s, −1, −1) with s 1, 0.5 or 0.25 for "Render - HBAO Resolution" 0, 1, 2 [EXE2 0x14052e0a5]. With the preset set to 7 while running, the exe's AO term stays in place over the scene, as at 5 (with the prefs' "HBAO Resolution" still 1), so s follows the preset's resolution there. [ORACLE2 ep201 Beacon Town Outskirts, cam_cutsceneChore held: presets 5, 7, 3, 5 set in the prefs while running; `data/evidence/leafao/oracle3`]
 - All 43 of the A2 frame's blocks match bit for bit. The 1× and 2× paths are not ported.
+- The shared pack's programs of FX_HBAO_DeinterleaveDepth, FX_HBAO_DeinterleaveNormals and FX_HBAO_Reinterleave
+  with both HBAO_DEINTERLEAVED_2X and HBAO_DEINTERLEAVED_4X set take cells of two pixels, as with 2X alone. [LOCAL
+  `$MCSM_DATA/evidence/shaders/c3/sweep.log`: the translated programs against the folded effects]
 
 ## BufferSimple [EXE2 0x14052dc50, 0x1407d8ab0]
 

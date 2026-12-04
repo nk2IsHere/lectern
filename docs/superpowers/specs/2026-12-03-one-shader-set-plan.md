@@ -88,6 +88,28 @@ bundle lost the old resolve (`$MCSM_DATA/evidence/shaders/c2/`). Not checked: Vu
 glow, depth of field, SMAA, resolve and copy effects, the compute kernels. Check per effect: the A/B sweep of every
 shipped key against its oracle program with no failure past the existing tolerance; mutations caught; plan replays
 within the D1 standard; the replay bench's GPU p50 within 0.1 ms.
+In part: the post chain, HBAO and the frame's small kernels draw the app's effects, the rest below. A play drew none of
+FX_PostColor's, FX_NewDepthOfFieldPrepareAndMerge's and FX_SMAA_EdgeDetect's programs: our `Frame/` grading, depth of
+field prepare and SMAA edges stand for them, with the samplers of their records, and stay in `Frame/` for S1's step D1,
+as S1 draws them too. Folded and drawn from the app, each checked on every shipped program of its exe effect against
+the program translated from the pack (`$MCSM_DATA/evidence/shaders/c3/`: `scripts/fold_sweep.py`, `sweep.log`,
+`mutations.log`): glow, the Gaussian blur, motion and radial blur, the depth of field's half-size copy and our blurs
+(against FX_DepthOfFieldBlurH1x and V1x with real radii), SMAA's weights and final pass, FinalResolve, the linear depth,
+the shadow atlas's mips, the five HBAO effects in all their keys, the depth reduction's next and last passes, the
+lights' depth parameters and clustering, the cascade fit and the casters' cull; our reach map and our depth reduction's
+first steps moved into the folder as they were. 130 of 131 shaders pass; SMAA's weights differ from the translation on
+328 of 2,097,152 values, the residual of the slice's own program, which the folded effect equals value for value. All
+36 mutations fail the sweep. The effects compile with a slice's bundle options (prismarine's `entry-options`); the plan
+replays at the five moments then match the slice's programs byte for byte in every target (509). The plans come
+from this tree's builder and replay in C2's player with this tree's effects: a player of this tree did not build, its
+`cmake` and `dsymutil` waiting on a macOS prompt under `~/Desktop`. Not checked: D1, the extended range, Vulkan, the
+replay bench (BENCH) and the weak inputs of the light clustering, depth parameters and cull kernels, which random
+buffers leave mostly unwritten.
+Left: the EVSM moment blurs (`CS_EnvLightMakeEVSM_Blur*`, 16 forms each), the Enlighten dusters, the skinning kernels
+(`CS_ApplySkinning` and the slice's `mcsm/skin_batch.comp`), Particle and ParticleForceLinearDepth. For step E1, the
+slice's programs that no draw takes any more: FX_PostColor, FX_NewDepthOfFieldPrepareAndMerge, FX_SMAA_EdgeDetect and
+every effect above, with FX_Copy, MakeMipLevel and FX_HBAO_Atlas (the occlusion draws straight into its atlas), and the
+slice's `mcsm/dof_*` and `mcsm/depth_reduce*` programs; mcsm_convert's bodies of these effects go with them.
 
 **C4. The depth passes folded.** Pre-Z, G-buffer, shadow, linear depth, G-buffer lines and the toon outline with the
 standard alpha and the custom surfaces' alpha. Check: as C3, with the cascade and local shadows at Ep201 300 s.

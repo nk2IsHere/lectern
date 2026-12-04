@@ -40,12 +40,18 @@ S2's look is in [s2](s2.md).
   - `shaders/effects/`: the effects of both seasons with their features in three tiers
     ([design](../superpowers/specs/2026-12-03-one-shader-set-design.md) "The effect framework"), cooked by the
     player's shader entry `effects` into the app's `effects_generated/` and loaded with `FramePrograms`. A pixel stage
-    with the line `// vertex <id>` is an effect of the name of its file. `bodies/effect.glsl` defines `FEATURE(X)`,
-    which reads a static or a specialized feature, and `FLAG(word, X)`. A static feature is a line
-    `// static NAME`, a specialized one a constant `layout(constant_id = n) const float NAME = 0.0;` and a flag a line
-    `// flag NAME` (prismarine's `docs/areas/shaders.md` "Program forms"). The entry's `constants: defines` compiles
-    the specialized features as defines for an engine before prismarine5. The effects so far: `post/final_resolve`
-    over `post/screen.vert`;
+    with the line `// vertex <id>` is an effect, by its path without the extension, such as `post/glow`.
+    `bodies/effect.glsl` defines `FEATURE(X)`, which reads a static or a specialized feature, and `FLAG(word, X)`. A
+    static feature is a line `// static NAME`, a specialized one a constant
+    `layout(constant_id = n) const float NAME = 0.0;` and a flag a line `// flag NAME` (prismarine's
+    `docs/areas/shaders.md` "Program forms"). The entry's `constants: defines` compiles the specialized features as
+    defines for an engine before prismarine5. The effects so far are S2's post chain: `post/` (glow, Gaussian blur with
+    VERTICAL, motion and radial blur, the depth of field's half-size copy, reach map and blurs, SMAA's weights and final
+    pass, FinalResolve with EXTENDED_RANGE, the linear depth, the depth reduction's first steps and the shadow atlas's
+    mips) and `hbao/` (the split of depth and normals and the join with DEINTERLEAVE, the occlusion with QUALITY and
+    the blur with VERTICAL and WIDTH). `bodies/buffer_*.glsl` are the exe's blocks as the slice's `buffers.glsl` lays
+    them out, which a test keeps equal. `PostDraws.effect` draws an effect with the samplers of its exe effect's
+    records;
   - S1's programs as the cook compiles them: `shaders/tt_mesh/` (the mesh and outline programs in the material form
     of flutter_scene 0.24.3, whose engine GLSL is in `shaders/scene/`; the skinned stages over
     `tt_skinned_body.glsl`, which reads the joints from a JointInfo block) and the post and shadow passes

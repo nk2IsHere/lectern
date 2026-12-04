@@ -205,7 +205,11 @@ release prismarine5 has the patch (prismarine's engine patch 0039 and flutter_gp
 the constants of both stages by id, a Metal stage that declares constants is always specialized and
 `prismarineConstantsSupported` says whether the engine has them. A `DrawPlan` carries its pipeline's constants and the
 runner makes a pipeline per combination. A build for an engine without the patch compiles the specialized tier as
-static defines, which multiplies the programs by the light models used but keeps the framework the same.
+static defines, which multiplies the programs by the light models used but keeps the framework the same. The patch
+specializes render pipelines only: a compute kernel's features are static. The effects entry compiles with a slice's
+bundle options (invariant positions, spirv-opt, fast math, prismarine's `entry-options`); with the defaults the SMAA
+weights of the folded effect, the same text as the slice's program, moved up to 28 pixels of a frame by up to 26
+levels.
 
 ### Program counts
 
@@ -453,6 +457,11 @@ written by an oracle slice mode (`mcsm slice --oracle-shaders`) into an agent's 
   forced branches where random inputs miss them, real texel sizes, every render target folded in and inputs read
   from real plans (the constant blocks and textures of `route_plan` plans at the acceptance moments). A mutation of
   each feature's code must fail it.
+- Step C3's form of it (`$MCSM_DATA/evidence/shaders/c3/scripts/fold_sweep.py`) takes the oracle from the pack
+  (`oracle_dump.dart`) and the folded side from the effects folder's forms with the specialized features as defines,
+  over eight seeds. It sets the words of a block that random floats leave unlike a frame (`FLOAT_WORDS`: HBAO's texel
+  sizes and pixel counts, FinalResolve's levels, the depth of field's radii), dispatches a kernel that writes one value
+  as one group and passes a vertex stage only below 1e-6, so a quarter texel's shift fails.
 - Coverage. Every effect at every shipped feature key with its most used surface; every surface at one key of each
   light model it is drawn with; the 289 material parts at least once. The routine set is about 1,000 programs on the
   Mac (about 20 minutes); the whole season's 20,626 distinct stages run once per phase as a long job split into runs
