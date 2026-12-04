@@ -40,6 +40,12 @@ precision highp int;
 
 layout(constant_id = 0) const float ENV_KEY_LIGHT = 0.0;
 layout(constant_id = 1) const float SHADING = 0.0; // values 0 1 2 3 4
+// The texture fields whose paths change the program's registers: the
+// normal map, the specular map, the emissive map and the environment.
+layout(constant_id = 2) const float NORMAL_MAP = 0.0;
+layout(constant_id = 3) const float SPECULAR_MAP = 0.0;
+layout(constant_id = 4) const float EMISSIVE_MAP = 0.0;
+layout(constant_id = 5) const float ENVIRONMENT = 0.0;
 
 #if PULLED
 struct PulledObjectView {
@@ -132,7 +138,7 @@ layout(location = 1) out vec4 o1;
 
 void main() {
 #if PULLED
-  loadStandardValues(pulledMaterial.x);
+  loadStandard(pulledMaterial.x);
   Object.sObjectDiffuseColor = pulledObjectColour.xyz;
   Object.sObjectAlpha = pulledObjectColour.w;
   Object.sObjectReflectionColor = pulledObjectReflection.xyz;
@@ -150,7 +156,7 @@ void main() {
   if (surfaceReflects()) normal = normalize(normal);
   if (standardDraws(STANDARD_TWO_SIDED)) normal = gl_FrontFacing ? normal : -normal;
   shadowNormal = normal;
-  if (standardHas(STANDARD_NORMAL)) {
+  if (FEATURE(NORMAL_MAP)) {
     vec3 geometric = normalize(normalIn.xyz);
     shadowNormal = geometric;
     vec3 tangent = normalize(tangentIn.xyz);

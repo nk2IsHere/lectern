@@ -97,6 +97,10 @@ const effectTable = <String, EffectInfo>{
     constants: [
       (name: 'SHADING', id: 1),
       (name: 'ENV_KEY_LIGHT', id: 0),
+      (name: 'NORMAL_MAP', id: 2),
+      (name: 'SPECULAR_MAP', id: 3),
+      (name: 'EMISSIVE_MAP', id: 4),
+      (name: 'ENVIRONMENT', id: 5),
     ],
   ),
   'particle/particle': EffectInfo(

@@ -49,7 +49,7 @@ vec2 standardCoordinates(SurfaceIn s, int field) {
 // Whether the surface reflects: it reads the sphere map or normalises its
 // normal.
 bool surfaceReflects() {
-  return (Standard.bits.x & (STANDARD_ENVIRONMENT | STANDARD_NORMALIZED)) != 0u;
+  return FEATURE(ENVIRONMENT) || standardHas(STANDARD_NORMALIZED);
 }
 
 vec3 surfaceNormal(SurfaceIn s) {
@@ -87,10 +87,10 @@ void surface(SurfaceIn s, inout SurfaceOut o) {
 
   vec3 colour = standardHas(STANDARD_BASE) ? base.xyz * Standard.baseColor.xyz : Standard.baseColor.xyz;
   vec3 emissive = Standard.emissive.xyz;
-  if (standardHas(STANDARD_EMISSIVE)) {
+  if (FEATURE(EMISSIVE_MAP)) {
     emissive = standardTexture(STANDARD_FIELD_EMISSIVE, standardCoordinates(s, STANDARD_FIELD_EMISSIVE)).xyz * emissive;
   }
-  if (standardHas(STANDARD_ENVIRONMENT)) {
+  if (FEATURE(ENVIRONMENT)) {
     if (standardHas(STANDARD_ENVIRONMENT_EMISSIVE)) {
       emissive = standardEnvironment(s) + emissive;
     } else {
@@ -108,7 +108,7 @@ void surface(SurfaceIn s, inout SurfaceOut o) {
   bool direct = FEATURE(ENV_LIGHTING) || FEATURE(ENV_KEY_LIGHT) || FEATURE(CIN_LIGHTING);
   if (SHADING != 3.0 || direct) {
     o.specular = Standard.specular.xyz;
-    if (standardHas(STANDARD_SPECULAR)) {
+    if (FEATURE(SPECULAR_MAP)) {
       vec4 map = standardTexture(STANDARD_FIELD_SPECULAR, standardCoordinates(s, STANDARD_FIELD_SPECULAR));
       vec3 specularMap = standardHas(STANDARD_SPECULAR_RED) ? vec3(map.x) : map.xyz;
       o.specular = specularMap * o.specular;
@@ -116,7 +116,7 @@ void surface(SurfaceIn s, inout SurfaceOut o) {
   }
   if (standardHas(STANDARD_GLOSS)) {
     float gloss = Standard.specular.w;
-    if (standardHas(STANDARD_GLOSS_RED)) {
+    if (FEATURE(SPECULAR_MAP) && standardHas(STANDARD_GLOSS_RED)) {
       gloss = standardTexture(STANDARD_FIELD_SPECULAR, standardCoordinates(s, STANDARD_FIELD_SPECULAR)).x;
     }
     o.gloss = clamp(gloss, 0.0, 1.0);

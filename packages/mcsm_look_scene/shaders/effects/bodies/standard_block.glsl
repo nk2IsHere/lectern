@@ -17,26 +17,20 @@ struct StandardValues {
 #if PULLED
 StandardValues Standard;
 layout(std430) readonly buffer RawPulledMaterials { uvec4 data[]; } pulledMaterials;
-// The material row [row] of the pulled passes as the block.
+uint standardRow;
+// The values and bits of the material row [row]. A stage reads the rows of
+// a transform from the row when it needs them.
 void loadStandard(uint row) {
+  standardRow = row;
   Standard.baseColor = uintBitsToFloat(pulledMaterials.data[row]);
   Standard.specular = uintBitsToFloat(pulledMaterials.data[row + 1u]);
   Standard.emissive = uintBitsToFloat(pulledMaterials.data[row + 2u]);
   Standard.scalars = uintBitsToFloat(pulledMaterials.data[row + 3u]);
   Standard.bits = pulledMaterials.data[row + 4u];
-  for (uint i = 0u; i < 10u; i++) {
-    Standard.transforms[i] = uintBitsToFloat(pulledMaterials.data[row + 5u + i]);
-  }
 }
 
-// The values and bits of the material row [row], without the transforms,
-// which a pixel stage does not read.
-void loadStandardValues(uint row) {
-  Standard.baseColor = uintBitsToFloat(pulledMaterials.data[row]);
-  Standard.specular = uintBitsToFloat(pulledMaterials.data[row + 1u]);
-  Standard.emissive = uintBitsToFloat(pulledMaterials.data[row + 2u]);
-  Standard.scalars = uintBitsToFloat(pulledMaterials.data[row + 3u]);
-  Standard.bits = pulledMaterials.data[row + 4u];
+vec4 standardTransform(int i) {
+  return uintBitsToFloat(pulledMaterials.data[standardRow + 5u + uint(i)]);
 }
 #else
 uniform BufferMaterialBase {
@@ -47,6 +41,10 @@ uniform BufferMaterialBase {
   uvec4 bits;
   vec4 transforms[10];
 } Standard;
+
+vec4 standardTransform(int i) {
+  return Standard.transforms[i];
+}
 #endif
 
 // The fields of bits.x, as standardBlock sets them.
@@ -105,6 +103,6 @@ uint standardSet(int field) {
 // Coordinates [uv] of texture field [field] through its transform.
 vec2 standardUv(int field, vec2 uv) {
   if ((Standard.bits.x & (STANDARD_TRANSFORMED << uint(field))) == 0u) return uv;
-  vec4 m = uv.xxyy * Standard.transforms[field * 2];
-  return (m.zw + m.xy) + Standard.transforms[field * 2 + 1].xy;
+  vec4 m = uv.xxyy * standardTransform(field * 2);
+  return (m.zw + m.xy) + standardTransform(field * 2 + 1).xy;
 }

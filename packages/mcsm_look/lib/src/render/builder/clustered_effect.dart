@@ -67,9 +67,10 @@ int clusteredDrawBits(LookMaterial m, int blendMode) {
 /// pass program [key] for the material [m] on the mesh [mesh], or null when
 /// the effect does not stand for the key or the mesh lacks a stream that
 /// the form reads. The static form follows the key's skinning, lightmap and
-/// Enlighten, the mesh's tangents and second UV set and the material's
-/// glow, the constants the key's light model and the material's lighting
-/// model.
+/// Enlighten, the mesh's tangents for a normal map, its second UV set and
+/// the material's glow, the constants the key's light model, the
+/// material's lighting model and its texture fields that change the
+/// program's registers.
 DepthEffect? clusteredEffect(ProgramKey key, LookMaterial m, MeshStreams mesh) {
   if (key.effect != _meshEffect ||
       key.staticBits & ~_statics != 0 ||
@@ -84,7 +85,7 @@ DepthEffect? clusteredEffect(ProgramKey key, LookMaterial m, MeshStreams mesh) {
       enlighten && mesh.attribute('TEXCOORD', 4) == null) {
     return null;
   }
-  final tangent = mesh.attribute('TANGENT', 0) != null;
+  final tangent = mesh.attribute('TANGENT', 0) != null && m.normal != null;
   final uv1 = mesh.attribute('TEXCOORD', 1) != null;
   final shading = clusteredShading[m.shading]!;
   int bit(bool b) => b ? 1 : 0;
@@ -102,6 +103,10 @@ DepthEffect? clusteredEffect(ProgramKey key, LookMaterial m, MeshStreams mesh) {
   final constants = {
     'ENV_KEY_LIGHT': bit(key.dynamicBits & envKeyLight != 0),
     'SHADING': shading,
+    'NORMAL_MAP': bit(m.normal != null),
+    'SPECULAR_MAP': bit(m.specular != null || m.gloss == 'specularRed'),
+    'EMISSIVE_MAP': bit(m.emissive != null),
+    'ENVIRONMENT': bit(m.environment != null),
   };
   var form = 0;
   for (final v in [...statics.values, ...constants.values]) {
