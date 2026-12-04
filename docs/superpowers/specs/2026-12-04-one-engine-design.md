@@ -83,10 +83,10 @@ is `tools/mcsm/lib/src/slice/`, `chore/` is `packages/mcsm_chore/lib/src/`.
 | R3 | LuaToVector3 turns a number into a vector in Minecraft2.exe, keyed on the Lua profile | `game/api/math.dart:22`, `:78` | E [formats/s2/bindings.md "Numbers as vectors"], keyed on the wrong table | A named rule |
 | R4 | A Lua number written into an int or enum key rounds as GameApp.exe's build does, in both seasons | `game/lua/objects.dart:801`, `:811` | E; Minecraft2.exe not traced | An oracle check, then a rule or no change |
 | R5 | `EngineRules`: 37 rules, one table below | `chore/engine/engine_rules.dart` | E: 36; L: 1 | Per rule, below |
-| R6 | The joint mixers' slerp form is a global that is false outside the chore engine's evaluation, where the rule sets it (true in both presets) | `chore/mix/joint_ops.dart:81`; `chore/engine/engine_evaluate.dart:11` | L | One form: the exact slerp wherever a mixer runs, once the callers outside the evaluation are listed |
+| R6 | The joint mixers' slerp form is a global, false by default, which the rule `exactJointSlerp` sets around the chore engine's evaluation (true in both presets) | `chore/mix/joint_ops.dart:81`; `chore/engine/engine_evaluate.dart:11` | L | One form: every mix runs inside the engine's evaluation (`evaluateValues`, `evaluatePoses`, `mixHeld`), which sets the exact slerp; the rule goes and the default holds only for the tests that compare both forms |
 | R7 | A new game: S1's through Menu_StartEpisode, S2's through the save file creator | `game/session/session_boot.dart:308`, `:354`, `:402`, `:644`; `session_save_creator.dart:25`, `:177` | E: each game's menus [LOCAL Menu_Main.lua, Menu_SaveFileCreator.lua] | Stays in `GameSeason` |
 | R8 | Jesse's looks per gender and the new game's default Player Choice | `game/scenes/season.dart:47`–`59`; `apps/mcsm_player/lib/src/app/menu/jesse_choice.dart:10`, `:21` | E [LOCAL PlayerChoice.lua of both] | Stays |
-| R9 | The seed script that a one-scene slice of S1 boots into | `game/scenes/season.dart:69`, `:90`; `apps/.../menu/episode_pages.dart:302` | L: a debug boot of the treehouse slice | The treehouse slice's own key, not a season field |
+| R9 | The seed script that a one-scene slice of S1 boots into | `game/scenes/season.dart:69`, `:90`; `apps/.../menu/episode_pages.dart:302` | L: our debug start of S1's scene slices | Stays a `GameSeason` field: S2's scene slices start as the shipped debug menu's buttons, S1's from the prologue's state, which the D1 reference records |
 | R10 | Text layouts take `^font:^` markup's fonts | `game/api/misc.dart:178`, `:229` | E [formats/telltale/visual/text.md] | Stays in `GameSeason` |
 | R11 | Snapshot sections exist only when a rule or a binding is on | `game/session/session_state.dart:126`–`142`, `:260`–`280`; `game/session/session.dart:417` | L: the state is empty in S1, the layout differs | One layout, at the next snapshot version that another change needs |
 | R12 | A manifest without `season` reads as S1's | `chore/slice/slice_index.dart:77`; `game/scenes/season.dart:108`; `apps/.../launch/season_store.dart:39`; `telltale/.../profile.dart:74`; `mcsm_paths/lib/mcsm_paths.dart:43` | L | Refused with its fix; every live manifest holds its season |
@@ -106,7 +106,7 @@ the data feature or call that decides whether S1's data reaches the rule at all.
 | controllerPassVisitsAdded | `chore/engine/engine.dart:283` | ported | chores played from end callbacks |
 | linesEndWithChore | `chore/engine/engine_roots.dart:10` | ported | reached |
 | mirroredAbsoluteMovers | `chore/engine/engine_gather.dart:562` | ported | mirrored resources (mFlags 0x10000) with absolute movers |
-| exactJointSlerp | `chore/engine/engine_evaluate.dart:11` | both: true in both presets | none: L, goes with R6 |
+| exactJointSlerp | `chore/engine/engine_evaluate.dart:11` | both: true in both presets | none: L, removed in A2 with R6 |
 | soundFrame | `mcsm_audio/lib/src/bridge/bridge.dart:296` and nine more | both [formats/telltale/sound-runtime.md] | reached |
 | exactParameterSkip | `bridge/bridge_sources.dart:176` | ported | sound parameters with a reserved name as a suffix |
 | lineSoundsFollowBlock | `bridge/bridge_chores.dart:90` | ported | reached |
@@ -252,11 +252,11 @@ loses its `tracedIn`.
 - **The season reader (P16, PL1, R12).** `sliceSeasonName(slice)` in `mcsm_paths` reads the manifest's head once;
   the player and the cook call it. Its default of S1 for a manifest without a season becomes a refusal ("<slice> has
   no season in its manifest. Make it again with mcsm game update.") once every tool reads through it.
-- **Bare season tests (PL2, PL3, PL4, R9).** `GameSeason.menuTextScript`, `GameSeason.sharedStore` and
-  `GameProfile.episodeCount`; the treehouse slice's seed script is a key of its manifest.
-- **Rules in the wrong place (R3, R6).** `EngineRules.numbersAsVectors` replaces the Lua profile test. R6 lists every
-  caller of the joint mixers outside the engine's evaluation, where the global's default of false holds. Those callers
-  take the exact slerp and `exactJointSlerp` goes.
+- **Bare season tests (PL2, PL3, PL4).** `GameSeason.menuTextScript`, `GameSeason.sharedStore` and
+  `GameProfile.episodeCount`.
+- **Rules in the wrong place (R3, R6).** `EngineRules.numbersAsVectors` replaces the Lua profile test. Every caller
+  of the joint mixers is inside the chore engine's evaluation, which sets the exact slerp, and `exactJointSlerp`
+  goes with no change of behaviour.
 - **Snapshots (R11).** Every section is written in both seasons, empty where a season has no such state, at the next
   `gameSnapshotVersion` bump that another change needs. A bump of its own would refuse the owner's older S1
   snapshots for no gain of play.
@@ -319,9 +319,8 @@ picture by rounding only takes D1 again by the renderer's rule for invisible dif
 
 The steps are in [the plan](2026-12-04-one-engine-plan.md):
 
-1. A1, the season read once (P16, PL1 to PL3); A2, the rules in the right table (R3, R6, R9, PL4). Neither changes
-   data. Only R6 may change behaviour, in both seasons alike, where a mixer outside the evaluation ran the other
-   slerp form.
+1. A1, the season read once (P16, PL1 to PL3); A2, the rules in the right table (R3, R6, PL4). Neither changes data
+   or behaviour.
 2. B1, the census, its results in this spec; B2, the rules it collapses.
 3. B3 to B5, the oracle list in batches: chores and walking, then sound, text and dialogs, then the bindings.
 4. C1, the texture descriptions and the first `rewrite` migration; C2, S1's slice parity and its migration; C3, the

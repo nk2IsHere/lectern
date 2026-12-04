@@ -23,12 +23,12 @@ of `mcsm_paths`, `mcsm_game` (`season_test.dart`) and the player's `season_store
 code changes and D1 and the fingerprints stay as they are by construction. Size: S.
 
 **A2. Rules in the right table.** `EngineRules.numbersAsVectors` replaces the Lua profile tests of
-`api/math.dart:22` and `:78` (R3); the callers of the joint mixers outside the engine's evaluation are listed, take
-the exact slerp and `exactJointSlerp` goes with the global's default (R6, its rule row); `GameProfile.episodeCount`
-for the setup's counts (PL4); the start kind of a scene slice comes from its catalog entry, not from
-`GameSeason.sliceSeedScript` (R9). Check: the unit tests of `mcsm_chore`, `mcsm_game` and the player; R6's callers
-listed in its commit message with whether each ran the axis-and-angle form; D1 and the S1 and S2 dump routes'
-fingerprints unchanged, or each moved one explained and proven by its exe. Size: S.
+`api/math.dart:22` and `:78`, through `LuaObjects.numbersAsVectors` that the math bindings set (R3). Every caller of
+the joint mixers runs inside the chore engine's evaluation, which now sets the exact slerp itself, and
+`exactJointSlerp` leaves the presets (R6). `GameProfile.episodeCount` gives the setup's counts (PL4). R9 stays a
+season field. Check: the unit tests of `mcsm_chore`, `mcsm_game`'s math and season tests, `telltale`'s profile test
+and the player's setup analysed. No value of either season changes and D1 and the fingerprints stay as they are by
+construction. Size: S.
 
 ## B: the rules proven or removed
 
