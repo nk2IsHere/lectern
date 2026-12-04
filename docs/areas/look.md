@@ -261,6 +261,11 @@ S2's look is in [s2](s2.md).
   classification and S1 draws from `TtMaterial` until its effects move into the framework. Not checked: Ep202 to
   Ep205 and the female overlays after the materials migration.
 
+- `mesh_clustered` rounds the clustered lights' sum in a few isolated pixels otherwise than the slice's Mesh program
+  ([KD-look-mesh-clustered-light-rounding](../known-differences/KD-look-mesh-clustered-light-rounding.md)). It does
+  not take a material with a vertex function, a key with MESH_SPECULAR_ENVIRONMENT or a custom surface yet; those keep
+  the slice's programs. Not checked: Vulkan and water, which no standard material of Ep201 has.
+
 - Not drawn, with a warning logged: normal and environment maps, the exe's own FXAA for level 1 and the level-1 frame
   itself.
 - Soft particles and Gobo Color have no S1 data to draw; toon outlines and the bridge's projectors are not yet seen on

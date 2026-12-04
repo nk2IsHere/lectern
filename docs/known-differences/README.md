@@ -9,7 +9,7 @@ Proven-faithful behaviour and deliberate changes are [quirks](../quirks/README.m
 One file per entry: `KD-<area>-<slug>.md`, with frontmatter (`id`, `title`, `where`, `size`, `added`, `evidence`) and three short sections: **Difference**, **Evidence**, **Status**; at most 30 lines.
 Ids never change and are never reused.
 
-23 entries.
+24 entries.
 
 ## ep104
 
@@ -67,6 +67,12 @@ Ids never change and are never reused.
 |---|---|---|---|
 | [KD-ep202-recap-mood-idle-takeover](KD-ep202-recap-mood-idle-takeover.md) | Ep202 Previously On (the recap): Stacy at 11.6 s, Jesse at 34.6, 37.0 and 37.6 s, Jack at 37.0 s; Ride A at 57.9 s (Vos's NormalA in the exe, Jesse's in the port), 159.9 s (the Golem's AngryA) and 236.3 s (Jesse's SarcasticCM); Ride C's `cs_adminRising_1` (Lukas's WorryA) | A mood key that takes effect when another chore resource takes over starts a style idle in the port, but not in the exe | a mood idle the port starts and the exe does not, until the agent's next transition or cut; the pose difference is the idle's own (a face or a stance) |
 | [KD-ep202-scene-open-loading-dark](KD-ep202-scene-open-loading-dark.md) | Ep202 adv_beaconTownRebuilt opened from adv_beaconTownDamaged (and the hub's open after Wonderland); Next Time On's stats and the main menu after it; debug-start runs at fixed 1/30 s | The exe shows a scene's first frames black with the loading icon, opens the end-of-episode stats later and checks for content after Next Time On; the port draws at once | about 28 black frames and an 8-frame fade at a scene's open; 32 frames before the stats; about 60 frames of the content check; at play speed as long as the exe's load or check takes |
+
+## look
+
+| Id | Where | Difference | Size |
+|---|---|---|---|
+| [KD-look-mesh-clustered-light-rounding](KD-look-mesh-clustered-light-rounding.md) | S2's main pass of the standard materials; the treasure room at 12, 30 and 50 s and Ep201 at 300 and 381 s | The main pass of a standard material by mesh_clustered rounds the clustered lights' sum in other pixels than the slice's program | 4 to 23 isolated pixels a frame, by 1 or 2 levels of the backbuffer and once by 5 |
 
 ## lua
 
