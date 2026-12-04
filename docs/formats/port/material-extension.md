@@ -1,12 +1,15 @@
-# The glTF material of an S2 material
+# The glTF material of a material
 
-Each S2 material of a slice is a glTF 2.0 material: the glTF material of its mesh in `meshes/<stem>.glb`, or one of
-`materials/<file>.gltf` for a material prop or a mesh with no glb ([slice](slice.md) "S2 materials"). Its values are
-standard glTF fields and KHR extensions where they fit, and the rest is in our extension `MCSM_material`. The slicer
-writes them (`tools/mcsm/lib/src/slice/material_gltf.dart`, `slice_material_gltf.dart`) beside the records that the
-player reads today, `MCSM_telltale_material`, `extras.material` and `extras.telltale` ([materials](../s2/materials.md)
-"In a slice"). The design is in the [one shader set design](../../superpowers/specs/2026-12-03-one-shader-set-design.md)
-"Materials in glTF". [LOCAL material_gltf.dart]
+Each material of a slice is a glTF 2.0 material. An S2 material is the glTF material of its mesh in
+`meshes/<stem>.glb`, or one of `materials/<file>.gltf` for a material prop or a mesh with no glb ([slice](slice.md)
+"S2 materials"). An S1 material is the glTF material of its mesh in `meshes/<stem>.glb` or `rigs/<agent>.glb`. Its
+values are standard glTF fields and KHR extensions where they fit, and the rest is in our extension `MCSM_material`.
+The slicer writes them (`tools/mcsm/lib/src/slice/material_gltf.dart`, `material_values.dart`,
+`d3dmesh_material_gltf.dart`, `slice_material_gltf.dart`) beside the records that the player reads today:
+`MCSM_telltale_material`, `extras.material` and `extras.telltale` for S2 ([materials](../s2/materials.md) "In a
+slice"), `extras.telltale` and `extras.textures` for S1. The design is in the
+[one shader set design](../../superpowers/specs/2026-12-03-one-shader-set-design.md) "Materials in glTF".
+[LOCAL material_gltf.dart]
 
 ## Standard and custom surfaces
 
@@ -23,6 +26,25 @@ two functions call first. `MCSM_material.parameters` holds the block's values by
 `MCSM_material.textures` its textures by sampler name. The glTF fields of a custom material are those a viewer needs:
 the diffuse texture as `baseColorTexture` and `alphaMode` by its blend mode. A material whose program has no
 generated surface keeps its translated program and has `surface` set to `translated`.
+
+A standard field that a parameter with a runtime name feeds is computed by the material's values function, given
+by `values` as `function`, `surfaces/<hash>.glsl#values_<hash>`, with the `fields` it sets. The file declares the
+parameter block `Material_<hash>` with the members that those fields read, a global `<field>_<hash>` of type `float`
+or `vec3` per field and `void values_<hash>()`, which computes the Mesh body's pre-shaders that the fields read from
+the members and `Object.sObjectMaterialTime` and sets the globals. `parameters` holds the members' values and
+`runtime` their agent properties. The glTF field of a computed field holds the result of the material's own values.
+The fields are the standard surface's values, with their glTF fields:
+
+| Value | glTF field |
+|---|---|
+| `baseColorFactor`, `opacity` | `baseColorFactor` and its alpha |
+| `alphaCutoff` | `alphaCutoff`, or `MCSM_material.alphaCutoff` for a blended material |
+| `normalScale` | `normalTexture.scale` |
+| `specularFactor` | `KHR_materials_specular` `specularColorFactor` |
+| `gloss` | `gloss` |
+| `emissiveFactor` | `emissiveFactor` with `KHR_materials_emissive_strength` |
+| `environmentFactor` | `environment.intensity` |
+| `glow` | `glow.factor` |
 
 | Standard field | glTF |
 |---|---|
@@ -86,13 +108,33 @@ own blend mode and a legacy material's agent key override it at run time. The le
 ## Runtime overrides
 
 `runtime` gives, for each field, block member or texture role that a parameter or texture with a runtime name feeds,
-the agent property that overrides it ([materials](../s2/materials.md) "Runtime properties"). A field that several
-such parameters feed lists them. `visible` and `shadowCast` give the agent properties of the two switches and `blend`
-the legacy blend key. A name is the key's name where the slice knows it, else its 16 hex digits.
+the agent property that overrides it ([materials](../s2/materials.md) "Runtime properties"). A plain field that
+several such parameters feed lists them. A field of the values function has no entry of its own: its members have
+them. `visible` and `shadowCast` give the agent properties of the two switches and `blend` the legacy blend key. A
+name is the key's name where the slice knows it, else its 16 hex digits.
 
-A field holds the value of the material's own keys after its pre-shaders. Where a field is the result of a pre-shader
-of several parameters, such as an emissive colour that is a colour times an intensity, an agent's value for one of
-them changes the field through that pre-shader. The field alone cannot give the new value.
+## D3DMesh materials
+
+An S1 material takes its fields from S1's material classification (`TtMaterial`), which the renderer reads from the
+same glb. `effect` is `mesh_four_lights`, `surface` is `standard` and `lightingModel` is `phong` for a material with a
+specular colour above black and `diffuse` for any other, with `shading` `specular` or `diffuse`.
+
+| T3MeshMaterial | glTF |
+|---|---|
+| Diffuse texture | `baseColorTexture`, as the converter writes it |
+| `mDiffuseColor` | `baseColorFactor` |
+| `mAlphaMode` | `alphaMode` as the converter writes it, and `blend` for the modes that `alphaMode` lacks |
+| Normal map (slot 2) on a mesh with tangents | `normalTexture` with `scale` `mfBumpHeight × 2.6` and `swizzle` `zwy`: the tangent's weight is in blue, the bitangent's in alpha and the normal's in green ([shading](../telltale/visual/shading.md) "Normal maps") |
+| `mSpecularColor`, `mSpecularPower` | `KHR_materials_specular` `specularColorFactor`, `lobePower` as `mSpecularPower / 4`, `roughnessFactor` for a viewer |
+| Environment map (slot 3), `mfReflectivity` | `environment` with the map, the reflectivity as `intensity` and the mask of the map's alpha at the diffuse UV; left out with a normal map, as the exe draws only the normal map |
+| Emissive map (slot 11) | `emissiveTexture` with `emissiveFactor` 1 and `KHR_materials_emissive_strength` 2 ([materials](../telltale/visual/materials.md)) |
+| `mGlowIntensity` above 0 | `glow.factor` |
+| Detail map (slot 4) with its UV set | `textures.detail` with `texCoord` |
+| Toon outline (flags bits 20 and 21) | `outline` with `size`, `color`, `invertColor`, `minZSize` and `maxZSize` |
+
+The lightmap and its UV set stay in `extras.textures` and the mesh's `extras.uvSets`. The agent keys that S1's draw
+reads, such as `Render Diffuse Color` and the texture instances' keys, belong to the agent and are not material
+fields.
 
 ## Schema
 
@@ -129,7 +171,7 @@ The schema of `MCSM_material` on a glTF material, as JSON Schema 2020-12:
     "property": {"type": "string"}
   },
   "properties": {
-    "effect": {"const": "mesh_clustered"},
+    "effect": {"enum": ["mesh_clustered", "mesh_four_lights"]},
     "surface": {
       "type": "string",
       "pattern": "^(standard|translated|surfaces/[0-9a-f]{16}\\.glsl#surface_[0-9a-f]{16})$"
@@ -151,6 +193,7 @@ The schema of `MCSM_material` on a glTF material, as JSON Schema 2020-12:
     "visible": {"const": false},
     "shadowCast": {"const": false},
     "gloss": {"oneOf": [{"type": "number"}, {"const": "specularRed"}]},
+    "lobePower": {"type": "number"},
     "untinted": {"const": true},
     "normalized": {"const": true},
     "environment": {
@@ -179,6 +222,34 @@ The schema of `MCSM_material` on a glTF material, as JSON Schema 2020-12:
         "factor": {"type": "number"},
         "emissive": {"const": true},
         "alpha": {"const": true}
+      }
+    },
+    "outline": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": {"type": "number"},
+        "color": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+        "invertColor": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+        "minZSize": {"type": "number"},
+        "maxZSize": {"type": "number"}
+      }
+    },
+    "values": {
+      "type": "object",
+      "required": ["function", "fields"],
+      "additionalProperties": false,
+      "properties": {
+        "function": {"type": "string", "pattern": "^surfaces/[0-9a-f]{16}\\.glsl#values_[0-9a-f]{16}$"},
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["baseColorFactor", "opacity", "alphaCutoff", "normalScale", "specularFactor", "gloss",
+              "emissiveFactor", "environmentFactor", "glow"]
+          }
+        }
       }
     },
     "flags": {

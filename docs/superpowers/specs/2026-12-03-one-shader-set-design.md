@@ -271,7 +271,7 @@ Our extension `MCSM_material` holds the rest, by name and never by the exe's key
   "blend": "add",
   "glow": { "factor": 1.0, "texture": { "index": 4 } },
   "environment": { "texture": { "index": 5 }, "intensity": 0.6 },
-  "outline": { "width": 0.02, "color": [0, 0, 0, 1] },
+  "outline": { "size": 0.02, "color": [0, 0, 0, 1] },
   "lines": { "crease": true, "boundary": true, "alphaFalloff": 0.5 },
   "parameters": { "scrollSpeed": [0.0, 0.25], "sway": 0.4 },
   "textures": { "mask": { "index": 6 } },
@@ -282,15 +282,16 @@ Our extension `MCSM_material` holds the rest, by name and never by the exe's key
 
 | Field | Meaning |
 |---|---|
-| `effect` | the effect file that draws the material in the main pass; the depth passes follow from it |
+| `effect` | the effect file that draws the material in the main pass, `mesh_clustered` for S2 and `mesh_four_lights` for S1; the depth passes follow from it |
 | `surface` | `standard`, a custom surface as `<uri>#<function>`, such as `surfaces/9f5ea522a1b2c3d4.glsl#surface_9f5ea522a1b2c3d4`, or `translated` for a material with no generated surface |
 | `lightingModel` | `unlit`, `vertexLit`, `diffuse`, `phong`, `phongGloss`, `toon`, `pbs`, `pbs2`, `cloth`, `hair`, `skin`, `hybridCloth` (the 12 light models of the exe); a specialized feature. The standard surface's switch, water's dielectric included, is `shading` |
-| `lobePower` | the cloth's exact specular exponent, not written yet (step C5) |
+| `lobePower` | the specular lobe's exponent over the cosine of the reflection's angle: S1's `mSpecularPower / 4`; the cloth's exact exponent of S2 is not written yet (step C5) |
 | `blend` | a blend mode that `alphaMode` lacks: `add`, `multiply`, `screen` and the rest of the exe's table; absent for opaque, mask and alpha |
 | `glow` | the glow target's factor and texture; its presence selects the program with the glow target |
 | `environment` | the environment map and its intensity (MESH_SPECULAR_ENVIRONMENT) |
 | `outline`, `lines` | the toon outline and the NPR line passes with their values; their presence turns those passes on |
-| `parameters` | the values a custom surface reads, by the member names of its GLSL parameter block |
+| `parameters` | the values a custom surface or a values function reads, by the member names of its GLSL parameter block |
+| `values` | the values function of a standard material and the fields it sets ("Fields that agents override") |
 | `textures` | the textures a custom surface reads beyond the standard fields, by the names of its GLSL samplers |
 | `runtime` | per value, the agent property that overrides it at run time (today's `runtime`, with names where the symbol table knows them) |
 | `lightGroup` | the light group key the exe's light selection reads |
@@ -448,8 +449,14 @@ the exe's buffer layout. The CRC stays only for the tests, in the oracle slice m
 - Not checked are the cloth's lobe power, which no field holds yet, the outline and line passes, the orientation of
   the normal map's green against glTF's bitangent, and a material's values with an agent's runtime keys.
 - The cook reads the glTF materials for the pulled material rows and compiles the episode's custom-surface programs.
-- The renderer of both seasons reads the glTF material through one reader; S1's material classification
-  (`mcsm_look/materials/`) becomes the S1 converter's writer of the same fields.
+- The renderer of both seasons reads the glTF material through one reader. S1's material classification
+  (`TtMaterial` of `mcsm_look/materials/`) gives the writer of a D3DMesh material its fields, in the meshes and the
+  rigs: the diffuse colour as `baseColorFactor`, the alpha mode's `blend`, the normal map with the bump depth as its
+  scale and the swizzle `zwy`, the specular colour with `lobePower` the lobe's exponent `mSpecularPower / 4`, the
+  environment map with `mfReflectivity` as its intensity, the emissive map, the glow, the detail map in `textures`
+  and the toon outline in `outline`. Its `effect` is `mesh_four_lights` and its surface `standard`. The lightmap stays
+  in the mesh's records, as a lightmap belongs to the mesh in its scene. S1 draws from `TtMaterial` until its effects
+  move into the framework (phase D).
 
 ### The reader
 
@@ -483,9 +490,41 @@ Today's programs take three things from the compiled record and the chain that t
   `sMaterialInput` index of each texture, which today's programs read and the description gives by field.
 
 The values, the texture inputs and the CRCs therefore stay on the compiled record and the chain until the folded Mesh
-effect (step C5) draws from the description. The folded effect needs the same answer for the overrides: a field fed
-by a pre-shader of several parameters needs those parameters and the pre-shader in the description, as a custom
-surface has them (its block's members and `values_<hash>()`), or the material has a custom surface.
+effect (step C5) draws from the description.
+
+### Fields that agents override
+
+A standard field that a parameter with a runtime name feeds is computed in the description, in the same form as a
+custom surface's values (step B4). Such a material has a values function, `surfaces/<hash>.glsl#values_<hash>`, and
+`MCSM_material.values` gives it with the list of the fields it sets. The file holds the parameter block
+`Material_<hash>` with the members that those fields read, by the parameters' names, a global `<field>_<hash>` per
+field and `void values_<hash>()`. The function computes the pre-shaders that the fields read from the members and
+`Object.sObjectMaterialTime`, then sets each field's global:
+
+```glsl
+uniform Material_9a41c2d07be35f10 {
+  vec4 emissiveColor;
+  float emissiveIntensity;
+};
+vec3 emissiveFactor_9a41c2d07be35f10;
+void values_9a41c2d07be35f10() {
+  vec4 pre0 = (emissiveColor * vec4(emissiveIntensity));
+  emissiveFactor_9a41c2d07be35f10 = pre0.xyz;
+}
+```
+
+`parameters` holds the members' values from the material's own keys and `runtime` gives each member its agent
+property, as for a custom surface. A computed field has no `runtime` entry of its own. Its glTF field keeps the result
+of the material's own values for a viewer. A field that no runtime parameter feeds is a plain value, the pre-shader's
+result included. The field names in `values.fields` are those of the standard surface's values: `baseColorFactor`,
+`opacity`, `alphaCutoff`, `normalScale`, `specularFactor`, `gloss`, `emissiveFactor`, `environmentFactor` and `glow`.
+
+The file's name is the hash of its text, as for a custom surface, and the materials whose fields have the same
+expressions over parameters of the same names share it. The folded Mesh effect calls the function before the standard
+surface reads its fields, and the builder fills the block by member name from `parameters` and the agent's values.
+The expressions run once a pixel as today's programs run them. A run on the CPU, as the exe runs its pre-shaders, is
+an optimisation of step C5 over the same GLSL. The pre-shader code is the Mesh body's, as the custom surfaces take it,
+which is the code that today's program of the CRC runs.
 
 ### Editing a material
 
