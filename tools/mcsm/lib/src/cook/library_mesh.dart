@@ -182,8 +182,13 @@ class LibraryEntry {
 /// stage, with the files' loaders and functions once each and the
 /// dispatchers on the entry's index `libraryEntry`. The pixel stage's dispatchers are
 /// `librarySurface`, `librarySurfaceNormal` and the vertex stage's
-/// `libraryUv`, `libraryUv1` and `libraryWorld`.
-String libraryText(List<LibraryEntry> entries, {required bool pixel}) {
+/// `libraryUv`, `libraryUv1` and `libraryWorld`. An entry's index is its
+/// place in [entries], or its value in [indices] where given.
+String libraryText(
+  List<LibraryEntry> entries, {
+  required bool pixel,
+  List<int>? indices,
+}) {
   final o = StringBuffer();
   final files = <String, LibraryFile>{};
   for (final e in entries) {
@@ -211,7 +216,7 @@ String libraryText(List<LibraryEntry> entries, {required bool pixel}) {
       ..writeln('  switch (libraryEntry) {');
     for (final (i, e) in entries.indexed) {
       final c = call(i, e);
-      if (c.isNotEmpty) o.writeln('  case ${i}u: $c');
+      if (c.isNotEmpty) o.writeln('  case ${indices?[i] ?? i}u: $c');
     }
     o
       ..writeln('  }')
@@ -277,23 +282,27 @@ int libraryInputs(List<LibraryEntry> entries) => entries.fold(
       (e.surface?.samplers.length ?? 0) > n ? e.surface!.samplers.length : n,
 );
 
-/// The pixel stage's surface types and texture inputs. A pulled form reads
-/// an input's layer from the material's layer rows, as the standard
-/// surface does.
-String _pixelHead(List<LibraryEntry> entries) {
-  final n = libraryInputs(entries);
-  final o = StringBuffer(_surfaceTypes);
-  // The frame's textures that a surface samples, such as the linear depth
-  // of a soft edge.
-  final frame = <String>{
+/// The frame's textures that the custom surfaces of [entries] sample, such
+/// as the linear depth of a soft edge, in the order of the pixel stage's
+/// samplers `sf0` on.
+List<String> libraryFrameTextures(List<LibraryEntry> entries) => [
+  ...{
     for (final e in entries)
       if (e.surface case final f?)
         for (final m in RegExp(
           r'\bSAMPLE\((Sampler_s\w+),',
         ).allMatches(f.text({'surface', 'surfaceNormal'})))
           m[1]!,
-  };
-  for (final (i, t) in frame.indexed) {
+  },
+];
+
+/// The pixel stage's surface types and texture inputs. A pulled form reads
+/// an input's layer from the material's layer rows, as the standard
+/// surface does.
+String _pixelHead(List<LibraryEntry> entries) {
+  final n = libraryInputs(entries);
+  final o = StringBuffer(_surfaceTypes);
+  for (final (i, t) in libraryFrameTextures(entries).indexed) {
     o
       ..writeln('uniform texture2D $t;')
       ..writeln('uniform sampler sf$i;')

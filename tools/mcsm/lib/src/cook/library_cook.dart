@@ -13,32 +13,6 @@ import 'library_mesh.dart';
 /// its own to the bundler and the renderer.
 const libraryEffect = 'MeshLibrary';
 
-/// The key bits that a library form stands for, as mesh_clustered's own
-/// forms take them (clustered_effect.dart).
-const _statics = skinningOn | skinningCompute | lgtTexture | allowHbao;
-const _dynamic =
-    envLighting | cinLighting | envKeyLight | enlTexture | lineDepthAlphaTest;
-
-/// The static values of a library form in the order of its name, the
-/// effect's statics but PULLED and the library's own.
-const libraryStatics = [
-  'SKINNED',
-  'TANGENT',
-  'UV1',
-  'LIGHTMAP',
-  'ENLIGHTEN',
-  'CIN_LIGHTING',
-  'GLOW',
-  'ENV_LIGHTING',
-  'LINE_DEPTH',
-  'MAPS',
-  'SURFACE',
-  'ANIMATED',
-  'COLOR',
-  'DATA',
-  'UV2',
-];
-
 /// A library form of mesh_clustered with its static values and its entries.
 /// An entry is a material's surface and vertex function as
 /// `<surface>|<vertex>`, with `standard` and `none` for the effect's own.
@@ -55,12 +29,8 @@ class LibraryProgram {
   String get name => sha1.convert(utf8.encode(key)).toString().substring(0, 16);
 }
 
-/// The index key of a library form with the static values [form].
-String libraryFormKey(Map<String, int> form) =>
-    [for (final s in libraryStatics) '$s=${form[s] ?? 0}'].join(',');
-
 /// What a material's entry needs of a form, from its files.
-({bool color, bool data, bool uv1, bool uv2}) _needs(LibraryEntry e) {
+LibraryNeeds _needs(LibraryEntry e) {
   final uvs = [
     for (final f in [e.surface, e.vertex])
       if (f != null) f.text({'uv', 'uv1', 'vertex'}),
@@ -115,10 +85,9 @@ String libraryFormKey(Map<String, int> form) =>
   for (final f in sm.files()) {
     for (final (:record, :look) in sm.withLooks(f)) {
       if (look == null) continue;
-      final custom = look.surface != 'standard' && look.surface != 'translated';
-      if (!custom && look.vertex == null) continue;
-      final entryKey =
-          '${custom ? look.surface : 'standard'}|${look.vertex ?? 'none'}';
+      if (!libraryMaterial(look)) continue;
+      final custom = libraryCustom(look);
+      final entryKey = libraryEntryKey(look);
       final entry = LibraryEntry(
         custom ? file(look.surface) : null,
         file(look.vertex),
@@ -144,44 +113,29 @@ String libraryFormKey(Map<String, int> form) =>
       final crcs = {if (main != null) main['crc'] as String};
       for (final crc in crcs) {
         for (final (s, d) in keys[crc] ?? const <(int, int)>{}) {
-          if (s & ~_statics != 0 || d & ~_dynamic != 0) continue;
+          if (s & ~libraryStaticBits != 0 || d & ~libraryDynamicBits != 0) {
+            continue;
+          }
           final skinned = s & skinningCompute != 0;
           if (skinned && entry.vertex != null) {
             refused.add('$entryKey: a skinned key with a vertex function');
             continue;
           }
-          final maps =
-              !custom &&
-              (look.normal != null ||
-                  look.specular != null ||
-                  look.gloss == 'specularRed' ||
-                  look.emissive != null);
           // The mesh's tangents and second UV set follow the mesh, which
           // the draw knows. The cook writes the forms of both where the
           // entry may read them.
-          final tangents = custom
-              ? [0, if (look.flags.contains('normal')) 1]
-              : [0, if (look.normal != null) 1];
+          final tangents = [0, if (libraryTangent(look)) 1];
           final uv1s = custom ? [needs.uv1 ? 1 : 0] : [0, 1];
           for (final tangent in tangents) {
             for (final uv1 in uv1s) {
-              final form = {
-                'SKINNED': skinned ? 1 : 0,
-                'TANGENT': tangent,
-                'UV1': uv1,
-                'LIGHTMAP': s & lgtTexture != 0 ? 1 : 0,
-                'ENLIGHTEN': d & enlTexture != 0 ? 1 : 0,
-                'CIN_LIGHTING': d & cinLighting != 0 ? 1 : 0,
-                'GLOW': look.glow != null ? 1 : 0,
-                'ENV_LIGHTING': d & envLighting != 0 ? 1 : 0,
-                'LINE_DEPTH': d & lineDepthAlphaTest != 0 ? 1 : 0,
-                'MAPS': maps ? 1 : 0,
-                'SURFACE': custom ? 1 : 0,
-                'ANIMATED': entry.vertex != null ? 1 : 0,
-                'COLOR': needs.color ? 1 : 0,
-                'DATA': needs.data ? 1 : 0,
-                'UV2': needs.uv2 ? 1 : 0,
-              };
+              final form = libraryForm(
+                staticBits: s,
+                dynamicBits: d,
+                m: look,
+                needs: needs,
+                tangent: tangent == 1,
+                uv1: uv1 == 1,
+              );
               final g = groups[libraryFormKey(form)] ??= (form, {});
               g.$2[entryKey] = entry;
             }
@@ -205,7 +159,7 @@ String libraryFormKey(Map<String, int> form) =>
 /// each as `<name>.frag`, `<name>.vert` and their pulled forms
 /// `<name>.pulled.frag` and `.vert`, from mesh_clustered in [effects] (the
 /// effects folder), with their libraries and the effects' bodies under
-/// `bodies/`, which the stages include.
+/// `bodies/`, which the stages include as `MeshLibrary/bodies/`.
 void writeLibraryPrograms(
   List<LibraryProgram> programs,
   String effects,
@@ -221,16 +175,16 @@ void writeLibraryPrograms(
     for (final stage in const ['frag', 'vert'])
       stage: File('$effects/mesh/mesh_clustered.$stage').readAsStringSync(),
   };
+  final index = _entryIndex(programs);
   for (final p in programs) {
-    final rows = {
-      'frag': p.files.fold(0, (n, e) => _pixelRows(e) > n ? _pixelRows(e) : n),
-      'vert': p.files.fold(
-        0,
-        (n, e) => _vertexRows(e) > n ? _vertexRows(e) : n,
-      ),
-    };
+    final rows = {'frag': _formPixelRows(p), 'vert': _formVertexRows(p)};
+    final indices = [for (final e in p.entries) index[e]!];
     for (final MapEntry(key: stage, value: source) in sources.entries) {
-      final library = libraryText(p.files, pixel: stage == 'frag');
+      final library = libraryText(
+        p.files,
+        pixel: stage == 'frag',
+        indices: indices,
+      );
       File(
         '${dst.path}/bodies/library_${p.name}.$stage.glsl',
       ).writeAsStringSync(library);
@@ -265,6 +219,12 @@ void writeLibraryPrograms(
             .replaceFirst(
               '#include "bodies/library.glsl"',
               '#include "bodies/library_${p.name}.$stage.glsl"',
+            )
+            // The bundler's include root is the programs folder, and it
+            // moves the stages into shard folders.
+            .replaceAll(
+              '#include "bodies/',
+              '#include "$libraryEffect/bodies/',
             );
         final suffix = pulled == 1 ? '.pulled' : '';
         File('${dst.path}/${p.name}$suffix.$stage').writeAsStringSync(text);
@@ -272,6 +232,20 @@ void writeLibraryPrograms(
     }
   }
 }
+
+/// Every entry of [programs] by its key, in the order of its index.
+Map<String, int> _entryIndex(List<LibraryProgram> programs) {
+  final keys = {for (final p in programs) ...p.entries}.toList()..sort();
+  return {for (final (i, k) in keys.indexed) k: i};
+}
+
+/// The rows of the entries' blocks that a form's pixel stage declares.
+int _formPixelRows(LibraryProgram p) =>
+    p.files.fold(0, (n, e) => _pixelRows(e) > n ? _pixelRows(e) : n);
+
+/// The rows of the entries' blocks that a form's vertex stage declares.
+int _formVertexRows(LibraryProgram p) =>
+    p.files.fold(0, (n, e) => _vertexRows(e) > n ? _vertexRows(e) : n);
 
 /// The rows of an entry's surface block where its pixel stage reads it.
 int _pixelRows(LibraryEntry e) =>
@@ -306,10 +280,52 @@ String sceneEffectsDir() {
   return dir;
 }
 
-/// The index of [programs] (`shaders/library.json`) with each form's file
-/// name and its entries in the order of their index, by form key.
-String libraryIndex(List<LibraryProgram> programs) =>
-    const JsonEncoder.withIndent(' ').convert({
+/// The index of [programs] (`shaders/library.json`): every entry with its
+/// layout in the order of its index, and each form with its file name, its
+/// entries and what its stages declare.
+String libraryIndex(List<LibraryProgram> programs) {
+  final index = _entryIndex(programs);
+  final files = <String, LibraryEntry>{
+    for (final p in programs)
+      for (final (i, k) in p.entries.indexed) k: p.files[i],
+  };
+  return LibraryIndex(
+    {for (final k in index.keys) k: _layout(files[k]!)},
+    {
       for (final p in programs)
-        p.key: {'program': p.name, 'entries': p.entries},
-    });
+        p.key: (
+          program: p.name,
+          entries: p.entries,
+          pixelRows: _formPixelRows(p),
+          vertexRows: _formVertexRows(p),
+          inputs: libraryInputs(p.files),
+          frameTextures: libraryFrameTextures(p.files),
+          scene: libraryText(p.files, pixel: false).contains('Scene.'),
+        ),
+    },
+  ).encode();
+}
+
+/// The layout of entry [e]'s rows: the surface's members, then the vertex
+/// function's from its row.
+LibraryLayout _layout(LibraryEntry e) {
+  List<LibraryMember> of(LibraryFile? f, int row) => [
+    if (f != null)
+      for (final ((type, name), at) in _zip(f.members, f.offsets))
+        (name: name, at: row * 4 + at, size: _sizes[type]!),
+  ];
+  return LibraryLayout(
+    [...of(e.surface, 0), ...of(e.vertex, e.vertexRow)],
+    e.surface?.samplers ?? const [],
+    e.rows,
+    _needs(e),
+  );
+}
+
+const _sizes = {'float': 1, 'vec2': 2, 'vec3': 3, 'vec4': 4};
+
+Iterable<(A, B)> _zip<A, B>(List<A> a, List<B> b) sync* {
+  for (var i = 0; i < a.length; i++) {
+    yield (a[i], b[i]);
+  }
+}

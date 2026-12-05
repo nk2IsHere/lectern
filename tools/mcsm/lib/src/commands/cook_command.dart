@@ -270,7 +270,11 @@ class CookCommand extends Command<int> {
         ..addAll(packedUnder(slice, 'cooked/shaders/programs'))
         ..addAll(packedUnder(slice, 'cooked/shaders/bundle'))
         ..addAll(
-          packedUnder(slice, 'cooked/shaders', name: (n) => n == 'merged.json'),
+          packedUnder(
+            slice,
+            'cooked/shaders',
+            name: (n) => n == 'merged.json' || n == 'library.json',
+          ),
         );
       final p = await cookPrograms(slice, dest, impellerc: impellerc);
       final r = p.report;
