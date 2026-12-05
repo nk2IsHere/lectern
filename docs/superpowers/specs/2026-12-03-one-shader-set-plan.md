@@ -527,8 +527,16 @@ alpha form drawn and pre-Z.
   standard surface's five inputs, which a library draw does not bind, and the pulled passes refused every library
   draw. The library's samplers are `s11` on, after mesh_clustered's own. `mesh_clustered` includes the library as
   `bodies/library.glsl`, an empty body of the app, as the app's cook expands every include before it drops the lines
-  of an `#ifdef`; the include of a missing file had failed the app's build. Over the migrated Ep201 and the treasure
-  room, 662 and 438 library stages bundle with none failed (`cook3.log`).
+  of an `#ifdef`; the include of a missing file had failed the app's build. The writer gives a member or a sampler
+  whose name would be a word of GLSL a `p` before it: Ep205's parameter `Texture` was the sampler `texture`, which
+  hid GLSL's `texture()` and which the cook refused. Ep205 and its female overlay were migrated again for it. Over
+  the clones the library stages bundle with none failed, 438 in the treasure room and 662, 566, 470 and 590 in Ep201
+  to Ep204 and 620 in Ep205 and its female overlay (`cook3.log`, `cook4.log`). The six clones of the treehouse, Ep202 to
+  Ep205 and Ep205's female overlay, cloned again from the live folder and migrated with this branch's writer
+  (`game_update.log`, `game_update_ep205.log`), read every file with none damaged in `game check --files`
+  (`game_check.log`, `game_check_2.log`), pass the schema with 0 errors (`schema.log`, `schema_2.log`) and give the
+  values functions' fields bit for bit with every standard material's block (`check_values.log`,
+  `check_values_2.log`).
 - The builder's library draw, not landed. It is in `$MCSM_DATA/evidence/shaders/c5p/builder-library-draw.patch` with
   `builder-new/library_effect.dart`: `libraryDraw` finds the form for the draw's key and mesh from the cooked index
   with its records from the cooked programs, the draw word holds the entry's index from bit 16, `BufferMaterialMain`
