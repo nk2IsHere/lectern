@@ -63,53 +63,61 @@ S2's look is in [s2](s2.md).
     features static) and `depth/` (the shadow maps' vertex stage with SKINNED static and CASCADE and CLIP_PLANES
     specialized with a cascade's depth clamp per pixel, the G-buffer with SKINNED, OUTPUT_DEPTH and ALPHA static and
     pre-Z with SKINNED and ALPHA static).
-    `shadowEffect` (`shadow_effect.dart`) gives a shadow map's draw, a local light's map, a cascade's culled caster or
-    a cascade's row, the effect in place of the slice's SceneShadowMap program where the program's key has only those
-    features and its vertex stage reads no material block. `gBufferEffect` (`gbuffer_effect.dart`) gives a G-buffer
-    draw `depth/gbuffer` where neither stage of the slice's SceneGBuffer program reads a material block or a texture
-    and its vertex stage reads the position and the normal alone. It gives the form with ALPHA to a standard material
-    that does not move its vertices and tests its base texture's alpha at the first UV set against its cutoff, where
-    the slice's program reads the material's blocks, the position, the normal and the first UV set and tests one
-    material input that holds the base texture (`mesh_draw_standard.dart`). Such a draw binds the standard block under
+    Every S2 mesh draw takes an effect of the app or a library form of the episode's cook: the builder chooses the
+    draw's program key among the slice's keys (`shaders/keys.json`, [slice](../formats/port/slice.md) "shaders/") as the
+    exe chooses its program, and the effect from the key and the material's description. A draw that no effect takes
+    draws nothing and logs `no effect draws pass <type>` with the test that it fails (`mesh_draw_refusal.dart`, which
+    `route_plan --refusals` counts). `shadowEffect` (`shadow_effect.dart`) gives a shadow map's draw, a local light's
+    map, a cascade's culled caster or a cascade's row, `depth/shadow` for a key with only those features and a material
+    without a vertex function. `gBufferEffect` (`gbuffer_effect.dart`) gives a G-buffer draw `depth/gbuffer`, the plain
+    form for a material whose depth passes read none of its values (`depthPlain`: a standard material without an alpha
+    test, a custom surface that does not discard, a material without a surface of its own in the opaque blend class), the
+    form with ALPHA for a standard material that does not move its vertices and tests its base texture's alpha at the
+    first UV set against its cutoff (`gBufferAlphaMaterial`). Such a draw binds the standard block under
     BufferMaterialBase, made from the description and its values function over the agent's values with the material's
-    buffers (`drawStandard`) and bound by role while they animate. It binds that input as Sampler_sMaterialInput0,
-    the engine's black where the input holds no texture (`LookMaterial.emptyBase`). A base transform that agents move
-    is the exe's transform of its parts (`movedTransform`), each the agent's value under its runtime name or the
-    material's own, from the texture field's `MovedTransform`. A material whose transform an agent moves without
-    such a field (`T3Material.runtimeTransforms`) keeps the slice's program. `preZEffect` (`prez_effect.dart`) gives a pre-Z draw,
-    a cinematic shadow's or a depth pre-draw of `Render 3D Alpha`, `depth/prez` in the same way: the plain form
-    without a pixel stage where the slice's ScenePreZ program has none and its vertex stage reads no material block
-    and the position alone, the alpha form for the materials and programs of the G-buffer's. `linearDepthEffect`
-    (`linear_depth_effect.dart`) gives the alpha meshes' linear depth draw (pass type 7, the window panes of Ep204's
-    Admin Cabin and the menu's beacon) to `depth/linear_depth`, SceneForceLinearDepth for a program whose pixel stage
-    reads one material input and the object's block and whose vertex stage reads the position and the first UV set,
-    with SKINNED static. The draw binds that input as `Sampler_sMaterialInput0`. `mesh/mesh_clustered` is
+    buffers (`drawStandard`) and bound by role while they animate, and the base texture by role as
+    Sampler_sMaterialInput0, the engine's black where the input holds no texture (`LookMaterial.emptyBase`). A base
+    transform that agents move is the exe's transform of its parts (`movedTransform`), each the agent's value under its
+    runtime name or the material's own, from the texture field's `MovedTransform`. `preZEffect` (`prez_effect.dart`)
+    gives a pre-Z draw, a cinematic shadow's or a depth pre-draw of `Render 3D Alpha`, `depth/prez` in the same way, the
+    plain form without a pixel stage. `linearDepthEffect` (`linear_depth_effect.dart`) gives the alpha meshes' linear
+    depth draw (pass type 7, the window panes of Ep204's Admin Cabin and the menu's beacon) to `depth/linear_depth` for a
+    standard material that samples its base texture at the first UV set, with SKINNED static and the base texture by
+    role. A material with a vertex function draws its depth passes by a library form of `depth/shadow`, `depth/gbuffer`
+    or `depth/prez` that the episode's cook writes (`DepthLibrary/`, `writeDepthLibraryPrograms`), whose position is the
+    vertex function's (`bodies/depth_library.glsl`, `depthLibraryDraw` of `library_effect.dart`), and a custom surface
+    that discards draws its G-buffer and pre-Z by such a form that runs the surface over its texture inputs, whose
+    discard is the pass's alpha test (`bodies/depth_surface_vertex.glsl`, `depth_surface_pixel.glsl`). A texture field's
+    input is the one whose texture an agent's property overrides under the field's runtime name, else the input of the
+    lowest index whose own texture is the field's (`_fieldInput`), so an agent's texture in place of the material's own,
+    such as a character's outfit or a mouth, binds by the input. The runner's own programs, the empty pixel stage of a
+    depth-only draw and the stencil copies, are the app's `Frame/null.frag` and `Frame/stencil_copy.*`. `mesh/mesh_clustered` is
     the main pass of a standard material (the design's "The clustered mesh effect"): the slicer's Mesh effect over the
     standard block (`bodies/standard_surface.glsl`, `bodies/mesh_light.glsl`), with SKINNED, PULLED, GLOW, the
     mesh's streams TANGENT (for a normal map), UV1, LIGHTMAP and ENLIGHTEN and the maps' inputs MAPS static and the
     light model, SHADING and the material's maps and environment specialized.
-    `clusteredEffect` (`clustered_effect.dart`) gives it for a key of the slice's Mesh program with compute skinning,
-    the lightmap, HBAO, the light model and the line depth alone, to a material that `clusteredMaterial` takes: a
-    standard surface without a vertex function, without an empty texture input past the base and with its texture
-    fields' coordinates in two slots. The draw binds the material's inputs that hold the description's textures by role
-    as `Sampler_sMaterialInput0` to `4` (`_roleInputs`) and the standard block with its draw word, the interface of the
-    shipped programs of its blend class (`clusteredDrawBits`). A material with a custom surface or a vertex function
-    draws its main pass in its own blend class by a library form of mesh_clustered that the episode's cook writes
-    (`MeshLibrary/<name>.vert` and `.frag` and their `.pulled.` forms, `library_cook.dart`), with
-    `shaders/library.json` as the index: every entry with the layout of its rows, its custom surface's samplers and
-    what it reads of the vertex and each form with its entries. The cook and the builder make a form's key with
-    `libraryForm` and `libraryFormKey` of mcsm_look's `library_form.dart`. `libraryDraw` (`library_effect.dart`)
-    finds the form for the draw's key and mesh, the draw word of the standard block holds the entry's index from bit
-    16, `BufferMaterialMain` holds the entry's rows from `MCSM_material.parameters` with the agent's values by their
-    runtime names and conversions (`libraryBlock`) and a custom surface's samplers bind the material's inputs that hold
+    `clusteredEffect` (`clustered_effect.dart`) gives it for a key with compute skinning, the lightmap, HBAO, the light
+    model and the line depth alone, to a material that `clusteredMaterial` takes: a standard surface without a vertex
+    function, whose empty texture inputs are standard fields, which read the black of an empty input, and with its
+    texture fields' coordinates in two slots. The draw binds the material's inputs that hold the description's textures
+    by role as `Sampler_sMaterialInput0` to `4` (`_roleInputs`) and the standard block with its draw word, the interface
+    of the shipped programs of its blend class (`clusteredDrawBits`). A material with a custom surface or a vertex
+    function draws its main pass in its own blend class by a library form of mesh_clustered that the episode's cook
+    writes (`MeshLibrary/<name>.vert` and `.frag` and their `.pulled.` forms, `library_cook.dart`), with
+    `shaders/library.json` as the index: every entry with the layout of its rows, its custom surface's samplers, what
+    it reads of the vertex and whether its surface discards, and each form with its entries. The cook and the builder
+    make a form's key with `libraryForm`, `libraryFormKey` and `depthLibraryFormKey` of mcsm_look's
+    `library_form.dart`. `libraryDraw` (`library_effect.dart`) finds the form for the draw's key and mesh, the draw word
+    of the standard block holds the entry's index from bit 16, `BufferMaterialMain` holds the entry's rows from
+    `MCSM_material.parameters` with the agent's values by their runtime names and conversions and a moved transform's
+    members made from its parts (`libraryBlock`), and a custom surface's samplers bind the material's inputs that hold
     their textures as `Sampler_sMaterialInput<k>`. The player's assets find the library forms in the cooked programs,
     unpulled and pulled and read each form's interface from its declarations, its specialization constants among
     them (`shaderRecordFromSource`). The cook writes every declaration that the index reads with literal values and
-    checks the unpulled forms' rows and vertex inputs as the index reads them. A program that a pulled
-    pass draws declares the
-    static feature PULLED. Its form at 1 reads the vertex, the object and instance rows and a cascade pass's cascade
-    from its cluster (`bodies/pulled.glsl`, whose rows a test of `tools/mcsm` keeps equal to the cook's). The
-    pulled passes find it by the id of its form at 0 (`FramePrograms.pulled`). `bodies/standard_block.glsl` is the
+    checks the unpulled forms' rows and vertex inputs as the index reads them. A program that a pulled pass draws
+    declares the static feature PULLED. Its form at 1 reads the vertex, the object and instance rows and a cascade
+    pass's cascade from its cluster (`bodies/pulled.glsl`, whose rows a test of `tools/mcsm` keeps equal to the
+    builder's). The pulled passes find it by the id of its form at 0 (`FramePrograms.pulled`). `bodies/standard_block.glsl` is the
     standard block, the values of a material drawn by the standard surface (`standardBlock` of mcsm_look's
     `standard_block.dart` fills it, a test keeps the two layouts equal). It has the exe's name BufferMaterialBase, the
     block that the pulled passes pack into their material rows, and a pulled form reads it from those rows.

@@ -229,28 +229,23 @@ season's install of the same places without the options and without the checks.
   every `T3MaterialData` of a prop or mesh goes to `materials/<file>.json` as its typed mirror.
 - The shader stage takes every program of the slice's material CRCs at quality 0, each key from the first pack that
   holds it ([s2/shaders](../formats/s2/shaders.md) "The packs") and every engine program of the shared `_mem` pack
-  from the `t3fxpack` packs. It translates each shader's DXBC to GLSL (`mcsm_convert/lib/src/shader/`), puts the
-  native effects in (`lib/effects/`; Ep201's `shaders/not_native.txt` is empty) and writes each program's stages under
-  `shaders/programs/` ([slice](../formats/port/slice.md) "shaders/", [s2](s2.md) "The look").
-- The slice command then builds impellerc bundles per backend and shard (`--shader-bundle`, `--jobs`), with the patched
-  engine's impellerc from `$PRISMARINE_IMPELLERC` or the newest engine build. On a Mac it compiles each Metal entry's
-  source with Apple's compiler into the library the bundle carries and no S2 shader compiles at run time
-  (prismarine_shaders, with S2's settings in `tools/mcsm/lib/src/slice/shader_bundle.dart`). For Ep201 the bundle stage
-  takes about 38 minutes at `--jobs=4` on the Mac and the libraries add about 290 MB to the slice.
-- The bundles run one impellerc process per logical processor (`defaultBundleJobs`; `MCSM_SHADER_JOBS` or `mcsm slice
-  --jobs` sets the count). Each impellerc is one busy thread for about 8 s a shard. The bundles do not depend on the
-  count: Ep201's Particle programs bundle to the same 2,769 files with 4 and 16 processes.
+  from the `t3fxpack` packs. It translates each shader's DXBC to GLSL (`mcsm_convert/lib/src/shader/`) with the native
+  effects in (`lib/effects/`), for the materials stage, which reads the Mesh bodies, and writes the programs' keys to
+  `shaders/keys.json` ([slice](../formats/port/slice.md) "shaders/", [s2](s2.md) "The look"). After the materials stage
+  the translated programs leave the slice, or go to the folder of `--oracle-shaders` for the differential test. No slice
+  holds a program or a bundle: every draw takes an effect of the app or a library form of the cook.
 
 ### Cooking
 
 - `mcsm cook <slice> --programs` writes a slice's cooked cache into `<slice>/cooked/`: per-scene pools, texture arrays
-  and the pulled programs. `cook/cook_geometry.dart` picks each mesh's editable glTF mesh, its UV set names and its
+  and the episode's library forms. `cook/cook_geometry.dart` picks each mesh's editable glTF mesh, its UV set names and its
   batch records from the Telltale extras and passes the streams to `GeometryPools` of `prismarine_assets`. The player
   draws the pulled passes from the cache whenever it is whole and of the current cook version (`pulledDir`); no setting
   turns them off or chooses another cook. Ep201's cook takes about a minute with the shader cache warm.
-- On an S2 slice the cook writes S2's Mesh programs only merged per lighting key and surface flags
-  (`cook/merged_mesh.dart`, the one-builder spec's G1) as `cooked/shaders/programs/MeshMerged/` and
-  `cooked/shaders/merged.json`, the programs of the player's main pass; a Mesh program has no pulled form of its own.
+- On an S2 slice the cook writes the library forms of `mesh/mesh_clustered` and of the depth effects for the
+  materials with a custom surface or a vertex function (`cook/library_cook.dart`, [look](look.md) "Code") as
+  `cooked/shaders/programs/MeshLibrary/` and `DepthLibrary/`, unpulled and pulled, with `cooked/shaders/library.json`.
+  It compiles nothing else: every other draw is the app's.
 - S1's programs are effects of the app ([look](look.md) "Code"): an S1 slice's cook compiles no program. On an S1
   slice `mcsm cook --programs` removes the programs that earlier cooks wrote into `shaders/` and `cooked/shaders/`.
 - The cook writes S1's pulled data into `cooked/` ([spec](../superpowers/specs/2026-11-24-s1-cook.md)): each scene's

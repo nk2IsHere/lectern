@@ -1,9 +1,9 @@
-import 'package:prismarine_frame/prismarine_frame.dart'
-    show Attribute, ShaderRecord;
+import 'package:prismarine_frame/prismarine_frame.dart' show ShaderRecord;
 
 import '../materials/library_form.dart';
 import '../materials/look_material.dart';
 import '../materials/program_choice.dart';
+import '../materials/t3_material.dart' show blendClass;
 import '../shader_index.dart';
 import '../shader_source.dart';
 import '../tables/effect_table.g.dart';
@@ -15,41 +15,39 @@ import 'shadow_effect.dart';
 const _gBufferEffect = 13, _alphaTest = 1 << 17, _alpha = 1 << 18;
 const _outputDepth = 1 << 20;
 
-/// Returns the draw by `depth/gbuffer` of the slice's G-buffer program
-/// [key] with its pass [pass], or null when the plain form does not stand
-/// for it. It stands for a key with the alpha test, the depth output and
-/// compute skinning alone, whose stages read no block of the material and
-/// no texture and whose vertex stage reads the position and the normal
-/// alone. Such a program has no alpha to test and discards nothing. A pulled
-/// pass draws the effect's form with `PULLED`.
+/// Returns the draw by `depth/gbuffer` of the G-buffer's program key [key]
+/// for the material [m], or null when the effect does not draw it. It
+/// draws a key with the alpha test, the depth output and compute skinning
+/// alone: the plain form for a material whose G-buffer reads none of its
+/// values ([depthPlain]), whose custom surface [discards] where it has one,
+/// the alpha form for a material that [gBufferAlphaMaterial] takes, which
+/// binds the standard block and its base texture by role. A pulled pass
+/// draws the effect's form with `PULLED`.
 DepthEffect? gBufferEffect(
-  ShaderIndex index,
   ProgramKey key,
-  ProgramPass pass,
-) {
+  LookMaterial m, {
+  required bool discards,
+}) {
   if (!_gBufferKey(key)) return null;
-  final plain = _plain[pass] ??= _readsNoMaterial(index, pass);
-  if (!plain) return null;
   final form = _form(key);
-  return _made[form] ??= _make(form >> 1, form & 1);
+  if (depthPlain(m, discards: discards)) {
+    return _made[form] ??= _make(form >> 1, form & 1);
+  }
+  if (!gBufferAlphaMaterial(m)) return null;
+  return _alphaMade[form] ??= _makeAlpha(form);
 }
 
-/// Returns the material input that the slice's G-buffer program [key] with
-/// its pass [pass] tests the alpha of, or −1 when the alpha form of
-/// `depth/gbuffer` does not stand for the program ([depthAlphaInput] for a
-/// key of the plain form's bits). The shipped stages of such a program test
-/// the base texture's alpha as the effect's alpha form does (the census of
-/// plan step C5).
-int gBufferAlphaInput(ShaderIndex index, ProgramKey key, ProgramPass pass) =>
-    _gBufferKey(key) ? depthAlphaInput(index, pass) : -1;
-
-/// Returns the material input whose alpha the depth program pass [pass]
-/// tests, or −1 when the alpha form of a depth effect does not stand for
-/// it: its pixel stage reads the material's blocks and one material input
-/// alone and its vertex stage reads the material's blocks, the position,
-/// the normal and the first UV set.
-int depthAlphaInput(ShaderIndex index, ProgramPass pass) =>
-    _alphaInput[pass] ??= _readsAlpha(index, pass);
+/// Whether the depth passes of [m] read none of its values: a material
+/// without a vertex function that is standard and tests no alpha, whose
+/// custom surface does not discard ([discards]), or without a surface of
+/// its own in the opaque blend class, whose depth passes test no alpha.
+bool depthPlain(LookMaterial m, {required bool discards}) =>
+    m.vertex == null &&
+    switch (m.surface) {
+      'standard' => m.alphaCutoff == null,
+      'translated' => blendClass(m.blendMode) == 0,
+      _ => !discards,
+    };
 
 /// Whether the alpha form of a depth effect draws [m]: a standard material
 /// that does not move its vertices and tests the alpha of its base texture
@@ -57,15 +55,6 @@ int depthAlphaInput(ShaderIndex index, ProgramPass pass) =>
 /// samples the engine's black.
 bool gBufferAlphaMaterial(LookMaterial m) =>
     m.vertex == null && depthLibraryAlpha(m);
-
-/// The alpha form of `depth/gbuffer` for the program [key], whose pixel
-/// stage reads the base texture as material input [input]. The draw binds
-/// the standard block as BufferMaterialBase and that input as
-/// Sampler_sMaterialInput0.
-DepthEffect gBufferAlphaEffect(ProgramKey key, int input) {
-  final form = _form(key);
-  return _alphaMade[form * 16 + input] ??= _makeAlpha(form, input);
-}
 
 bool _gBufferKey(ProgramKey key) =>
     key.effect == _gBufferEffect &&
@@ -82,75 +71,23 @@ DepthEffect _make(int skinned, int depth) => (
   vertex: skinned == 1 ? _skinnedVertex : _vertex,
   pixel: true,
   pixelRecord: null,
-  baseInput: -1,
-  baseName: null,
   roles: false,
   library: null,
 );
 
-// alloc-cold: once per form and input.
-DepthEffect _makeAlpha(int form, int input) => (
+// alloc-cold: once per form.
+DepthEffect _makeAlpha(int form) => (
   program: _forms.program([form >> 1, form & 1, 0, 1]),
   vertex: form >> 1 == 1 ? _alphaSkinnedVertex : _alphaVertex,
   pixel: true,
   pixelRecord: depthAlphaPixel,
-  baseInput: input,
-  baseName: 'Sampler_sMaterialInput$input',
-  roles: false,
+  roles: true,
   library: null,
 );
 
 final _made = List<DepthEffect?>.filled(4, null);
-// By form and input, an input below 16.
-final _alphaMade = List<DepthEffect?>.filled(64, null);
+final _alphaMade = List<DepthEffect?>.filled(4, null);
 
-// alloc-cold: once per program pass.
-bool _readsNoMaterial(ShaderIndex index, ProgramPass pass) {
-  final vs = pass.vertex == null ? null : index.shaders[pass.vertex];
-  for (final a in vs?.attributes ?? const <Attribute>[]) {
-    if (!_inputs.contains('${a.semantic}${a.index}')) return false;
-  }
-  for (final id in [pass.vertex, pass.pixel]) {
-    final s = id == null ? null : index.shaders[id];
-    if (s == null || s.textures.isNotEmpty) return false;
-    for (final b in s.blocks) {
-      if (b.name.startsWith('BufferMaterial')) return false;
-    }
-  }
-  return true;
-}
-
-// alloc-cold: once per program pass.
-int _readsAlpha(ShaderIndex index, ProgramPass pass) {
-  final vs = pass.vertex == null ? null : index.shaders[pass.vertex];
-  final ps = pass.pixel == null ? null : index.shaders[pass.pixel];
-  if (vs == null || ps == null || vs.textures.isNotEmpty) return -1;
-  for (final a in vs.attributes) {
-    if (!_alphaInputs.contains('${a.semantic}${a.index}')) return -1;
-  }
-  for (final b in vs.blocks) {
-    if (!_alphaBlocks.contains(b.name)) return -1;
-  }
-  if (ps.blocks.isEmpty || ps.textures.length != 1) return -1;
-  for (final b in ps.blocks) {
-    if (!b.name.startsWith('BufferMaterial')) return -1;
-  }
-  final input = _materialInput.firstMatch(ps.textures.single.name);
-  return input == null ? -1 : int.parse(input[1]!);
-}
-
-final _plain = Expando<bool>('G-buffer stages read no material');
-final _alphaInput = Expando<int>('G-buffer alpha input');
-const _inputs = {'POSITION0', 'NORMAL0', 'TEXCOORD7'};
-const _alphaInputs = {'POSITION0', 'NORMAL0', 'TEXCOORD7', 'TEXCOORD0'};
-const _alphaBlocks = {
-  'BufferCamera',
-  'BufferObject',
-  'BufferInstance',
-  'BufferMaterialBase',
-  'BufferMaterialMain',
-};
-final _materialInput = RegExp(r'^Sampler_sMaterialInput(\d+)$');
 final _forms = EffectForms(effectTable['depth/gbuffer']!);
 
 /// The blocks and inputs of `depth/gbuffer.vert`, which a test keeps equal

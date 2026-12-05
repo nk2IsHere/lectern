@@ -1,12 +1,8 @@
-import 'dart:io';
-
 import 'package:args/command_runner.dart';
 
 import '../slice/episode_profile.dart';
-import '../slice/shader_bundle.dart';
 import '../slice/slice_job.dart';
 import '../util.dart';
-import 'impellerc.dart';
 import 'info_command.dart';
 
 class SliceCommand extends Command<int> {
@@ -47,27 +43,21 @@ class SliceCommand extends Command<int> {
             'Write only this part: enlighten = each 3D scene\'s enlighten/ folder (blobs, manifest, material table) and the bases, for Enlighten checks; '
             'textures = each texture\'s PNGs, sidecar and KTX2 file; '
             'logic = what a headless session reads (texture sidecars without texels; no probes, Enlighten or shaders); '
-            'shaders = S2\'s shaders/ and its bundles, with the meshes and materials that choose its programs (for a slice of its own, whose shaders/ then replaces a game folder\'s); '
+            'shaders = S2\'s shaders/, its programs\' keys, with the meshes and materials that choose its programs (for a slice of its own, whose shaders/ then replaces a game folder\'s); '
             'materials = S2\'s meshes and materials-only glTFs with their glTF materials, and the custom surfaces in surfaces/; '
             'preload = the records of the preload packages of its scenes and dialogs (json/preloadpackagerts, json/preloadpackagertd), the source of cook --schedule.',
+      )
+      ..addOption(
+        'oracle-shaders',
+        help:
+            "Keep S2's translated programs of the slice in <dir>/<slice>/shaders/programs/ for the differential test "
+            "against the app's effects; the slice itself keeps only their keys. Default: they are dropped.",
       )
       ..addOption(
         'jesse',
         allowed: ['male', 'female'],
         defaultsTo: 'male',
         help: "Jesse's voice (PlayerChoice): male enables the JesseMale sets.",
-      )
-      ..addFlag(
-        'shader-bundle',
-        defaultsTo: true,
-        help:
-            "S2: build the shaders/ bundles with the patched engine's impellerc (\$PRISMARINE_IMPELLERC).",
-      )
-      ..addOption(
-        'jobs',
-        help:
-            'impellerc processes run at once for the shader bundle '
-            '(default: MCSM_SHADER_JOBS, else one per logical processor).',
       )
       ..addOption(
         'into',
@@ -139,53 +129,13 @@ class SliceCommand extends Command<int> {
           if (n.trim().isNotEmpty) n.trim(),
       ],
       views: argResults!['views'] as bool,
+      oracleShaders: argResults!['oracle-shaders'] as String?,
     );
     out.writeln(
       '${r.converted} converted, ${r.failed} failed, ${r.unresolved} unresolved, '
       '${r.clipGaps} clip gaps (audit.json) -> ${r.dir}',
     );
-    var failed = r.failed;
-    try {
-      failed += await _bundle(r);
-    } on Object {
-      r.archive?.abort();
-      rethrow;
-    }
     r.archive?.finish();
-    return failed == 0 ? 0 : 1;
-  }
-
-  /// Builds the bundles of the slice's shaders. Returns the count of
-  /// failures.
-  Future<int> _bundle(SliceResult r) async {
-    var failed = 0;
-    if (Directory('${r.dir}/shaders').existsSync() &&
-        argResults!['shader-bundle'] as bool) {
-      final imp = mcsmImpellerc();
-      if (imp == null) {
-        out.writeln(
-          "shaders: no patched engine's impellerc (PRISMARINE_IMPELLERC)",
-        );
-        failed++;
-      } else {
-        final b = await buildEffectShaderBundle(
-          r.dir,
-          impellerc: imp,
-          cacheDir: defaultShaderCache(),
-          jobs: int.tryParse(argResults!['jobs'] as String? ?? ''),
-        );
-        out.writeln(
-          'shaders: ${b.bundled} bundled (bytes per backend ${b.bytes}), '
-          '${b.failed.length} failed',
-        );
-        failed += b.failed.length;
-        final left = File('${r.dir}/shaders/not_native.txt');
-        if (left.existsSync()) {
-          final n = left.readAsLinesSync().length;
-          if (n > 0) out.writeln('shaders: $n not native yet (${left.path})');
-        }
-      }
-    }
-    return failed;
+    return r.failed == 0 ? 0 : 1;
   }
 }

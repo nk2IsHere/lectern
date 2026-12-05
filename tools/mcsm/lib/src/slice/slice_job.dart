@@ -76,6 +76,7 @@ SliceResult runSlice({
   bool onlyMaterials = false,
   bool onlyPreload = false,
   bool intoArchive = false,
+  String? oracleShaders,
 }) => SliceRun(
   installDir: installDir,
   scene: scene,
@@ -93,6 +94,7 @@ SliceResult runSlice({
   onlyMaterials: onlyMaterials,
   onlyPreload: onlyPreload,
   intoArchive: intoArchive,
+  oracleShaders: oracleShaders,
 ).run();
 
 /// One slice: what [runSlice]'s phases share (the mounted boot, its names,
@@ -115,6 +117,7 @@ class SliceRun {
     this.onlyMaterials = false,
     this.onlyPreload = false,
     this.intoArchive = false,
+    this.oracleShaders,
   }) : arguments = [
          ?scene,
          if (episodeSet != null) '--episode=$episodeSet',
@@ -163,6 +166,12 @@ class SliceRun {
   /// glTFs and the custom surfaces. The shaders are translated for their
   /// surfaces and left out.
   final bool onlyMaterials;
+
+  /// The folder that keeps the translated programs of the slice's shaders
+  /// (`--oracle-shaders`), `<folder>/<slice>/shaders/programs/`, for the
+  /// differential test against the app's effects. Null drops them once the
+  /// materials stage has read their bodies: the slice keeps their keys.
+  final String? oracleShaders;
 
   /// Only the preload packages' records (`--only=preload`), the walk and then
   /// the records of [_records] that the schedule's cook reads.
@@ -281,6 +290,7 @@ class SliceRun {
         final old = Directory('$dir/shaders');
         if (old.existsSync()) old.deleteSync(recursive: true);
         _shaders();
+        _translatedOut();
         final failed = assets.where((a) => a['status'] != 'converted').length;
         return SliceResult(dir, assets.length - failed, failed, 0);
       }
@@ -293,6 +303,7 @@ class SliceRun {
         final had = shaders.existsSync();
         _shaders();
         _gltfMaterials();
+        _translatedOut();
         if (!had && shaders.existsSync()) shaders.deleteSync(recursive: true);
         final failed = assets.where((a) => a['status'] != 'converted').length;
         return SliceResult(dir, assets.length - failed, failed, 0);
@@ -323,6 +334,7 @@ class SliceRun {
       if (!onlyLogic) {
         _shaders();
         _gltfMaterials();
+        _translatedOut();
       }
       _estores();
       _particles();

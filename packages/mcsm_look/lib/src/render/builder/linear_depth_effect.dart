@@ -1,3 +1,4 @@
+import '../materials/look_material.dart';
 import '../materials/program_choice.dart';
 import '../shader_index.dart';
 import '../tables/effect_table.g.dart';
@@ -10,69 +11,37 @@ import 'shadow_effect.dart';
 /// stages of the programs that the effect stands for as they are.
 const _linearDepthEffect = 11, _dynamicBits = 1 << 17 | 1 << 18 | 1 << 20;
 
-/// Returns the draw by `depth/linear_depth` of the slice's linear depth
-/// program [key] with its pass [pass], or null when the effect does not
-/// stand for it. It stands for a key with compute skinning and the three
-/// dynamic bits alone, whose vertex stage reads the position and the first
-/// UV set and no block of the material and whose pixel stage reads the
-/// object's block and one material input. The draw binds that input as
-/// Sampler_sMaterialInput0.
-DepthEffect? linearDepthEffect(
-  ShaderIndex index,
-  ProgramKey key,
-  ProgramPass pass,
-) {
+/// Returns the draw by `depth/linear_depth` of the linear depth's program
+/// key [key] for the material [m], or null when the effect does not draw
+/// it. It draws a key with compute skinning and the three dynamic bits
+/// alone for a standard material that does not move its vertices and
+/// samples its base texture at the first UV set, whose alpha it writes
+/// times the object's. The draw binds the base texture by role.
+DepthEffect? linearDepthEffect(ProgramKey key, LookMaterial m) {
   if (key.effect != _linearDepthEffect ||
       key.dynamicBits & ~_dynamicBits != 0 ||
-      key.staticBits & ~(skinningOn | skinningCompute) != 0) {
+      key.staticBits & ~(skinningOn | skinningCompute) != 0 ||
+      m.surface != 'standard' ||
+      m.vertex != null ||
+      !(m.base?.texCoord == 0 || m.emptyBase)) {
     return null;
   }
-  final input = _inputOf[pass] ??= _readsOneTexture(index, pass);
-  if (input < 0) return null;
   final skinned = key.staticBits & skinningCompute != 0 ? 1 : 0;
-  return _made[skinned * 16 + input] ??= _make(skinned, input);
+  return _made[skinned] ??= _make(skinned);
 }
 
-// alloc-cold: once per form and input.
-DepthEffect _make(int skinned, int input) => (
+// alloc-cold: once per form.
+DepthEffect _make(int skinned) => (
   program: _forms.program([skinned]),
   vertex: skinned == 1 ? _skinnedVertex : _vertex,
   pixel: true,
   pixelRecord: _pixel,
-  baseInput: input,
-  baseName: 'Sampler_sMaterialInput$input',
-  roles: false,
+  roles: true,
   library: null,
 );
 
-// By form and input, an input below 16.
-final _made = List<DepthEffect?>.filled(32, null);
+final _made = List<DepthEffect?>.filled(2, null);
 
-// alloc-cold: once per program pass.
-int _readsOneTexture(ShaderIndex index, ProgramPass pass) {
-  final vs = pass.vertex == null ? null : index.shaders[pass.vertex];
-  final ps = pass.pixel == null ? null : index.shaders[pass.pixel];
-  if (vs == null || ps == null || vs.textures.isNotEmpty) return -1;
-  for (final a in vs.attributes) {
-    if (!_inputs.contains('${a.semantic}${a.index}')) return -1;
-  }
-  for (final b in vs.blocks) {
-    if (!_vertexBlocks.contains(b.name)) return -1;
-  }
-  if (ps.textures.length != 1) return -1;
-  for (final b in ps.blocks) {
-    if (b.name != 'BufferObject') return -1;
-  }
-  final input = _materialInput.firstMatch(ps.textures.single.name);
-  return input == null || int.parse(input[1]!) >= 16
-      ? -1
-      : int.parse(input[1]!);
-}
-
-final _inputOf = Expando<int>('linear depth input');
-const _inputs = {'POSITION0', 'TEXCOORD7', 'TEXCOORD0'};
-const _vertexBlocks = {'BufferCamera', 'BufferObject', 'BufferInstance'};
-final _materialInput = RegExp(r'^Sampler_sMaterialInput(\d+)$');
 final _forms = EffectForms(effectTable['depth/linear_depth']!);
 
 /// The blocks, inputs and texture of `depth/linear_depth`'s stages, which a

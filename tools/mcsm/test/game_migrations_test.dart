@@ -89,15 +89,14 @@ void main() {
     expect(compatibleWith(gameFormat), lessThanOrEqualTo(gameFormat));
   });
 
-  test("the materials' step refreshes both seasons' materials part and "
-      'recooks their programs', () {
-    for (final season in ['s1', 's2']) {
+  test("the materials' step refreshes both seasons' materials part, S2's "
+      'shaders too, and recooks their programs', () {
+    for (final (season, text) in const [
+      ('s1', 'refresh (materials); recook (programs)'),
+      ('s2', 'refresh (materials, shaders); recook (programs)'),
+    ]) {
       final plan = planFor('ep', 1, season)!;
-      expect(
-        planText(plan),
-        'refresh (materials); recook (programs)',
-        reason: season,
-      );
+      expect(planText(plan), text, reason: season);
       expect(plan.remake, isFalse);
     }
     expect(refreshFolders['materials'], [

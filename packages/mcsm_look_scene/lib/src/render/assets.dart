@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -652,25 +651,23 @@ class Assets implements RenderAssets {
   static final _dropMeshBytes = Platform.environment['MCSM_FREE'] != 'off';
 }
 
-/// The slice's shaders that the runner draws with besides a plan's own
-/// (tools/mcsm slice_shaders.dart): the empty pixel shader for Direct3D's
-/// draws without one, the depth clamp per pixel that the engine lacks
-/// (formats/s2/lighting.md "The key light's cascades") and the stencil
-/// copies. A slice cut before one of them draws without it.
+/// The app's programs that the runner draws with besides a plan's own: the
+/// empty pixel stage of a draw without one and the stencil copies. No
+/// program of a draw asks for the depth clamp per pixel, which the shadow
+/// effect's own pixel stage holds (formats/s2/lighting.md "The key light's
+/// cascades").
 const sliceShaders = RunnerShaders(
-  nullPixel: 'mcsm/null.frag',
-  depthClampPixel: 'mcsm/depth_clamp.frag',
-  stencilCopyVertex: 'mcsm/stencil_copy.vert',
-  stencilCopyPixel: 'mcsm/stencil_copy.frag',
+  nullPixel: 'Frame/null.frag',
+  depthClampPixel: 'Frame/null.frag',
+  stencilCopyVertex: 'Frame/stencil_copy.vert',
+  stencilCopyPixel: 'Frame/stencil_copy.frag',
 );
 
 /// The names of S2's frames that the pulled passes read (the own-renderer
 /// design, R0): the opaque geometry's G-buffer pass and the key light's
 /// cascades, their rows culled per cascade on the GPU (R0d; the builder
-/// makes them rows only with the pulled G-buffer), the main pass with the
-/// merged programs ([pulledFrom]: both seasons' main passes on one
-/// lit-geometry path, the one-builder spec's G1), and the exe's blocks and
-/// material inputs (formats/s2/shaders.md "BufferObject").
+/// makes them rows only with the pulled G-buffer), the main pass, and the
+/// exe's blocks and material inputs (formats/s2/shaders.md "BufferObject").
 final slicePulledLayout = PulledLayout(
   objectRow: objectRow,
   instanceRow: instanceRow,
@@ -691,9 +688,9 @@ final slicePulledLayout = PulledLayout(
   frustumPlanes: frustumPlanes,
 );
 
-/// The pulled passes over the cooked cache in [root], its programs from
-/// `<root>/shaders`, the main pass's merged, and the app's programs in their
-/// pulled forms ([FramePrograms.pulled]).
+/// The pulled passes over the cooked cache in [root], the episode's library
+/// forms from `<root>/shaders` and the app's programs in their pulled forms
+/// ([FramePrograms.pulled]).
 Pulled pulledFrom(FileSource root) => Pulled(
   root,
   Assets(
@@ -704,7 +701,6 @@ Pulled pulledFrom(FileSource root) => Pulled(
     pulledLibrary: true,
   ),
   slicePulledLayout,
-  merged: _mergedForms(root),
 );
 
 /// The cooked programs of [slice] that hold its library forms of
@@ -715,36 +711,6 @@ ShaderIndex? sliceLibraryShaders(String slice) =>
       final cooked? => ShaderIndex.loadFrom(cooked),
       null => null,
     };
-
-/// The cooked Mesh programs' merged forms (`<root>/shaders/merged.json`, the
-/// one-builder spec's G1), keyed by the pulled pixel program they stand for.
-/// A cook without them is a cook of before the merge: `mcsm cook --programs`
-/// makes them.
-Map<String, MergedForm> _mergedForms(FileSource root) {
-  const f = 'shaders/merged.json';
-  if (!root.exists(f)) {
-    throw StateError(
-      '${root.label} has no merged Mesh programs (shaders/merged.json)',
-    );
-  }
-  Map<int, int> slots(Object? m) => {
-    for (final e in (m as Map).entries)
-      int.parse(e.key as String): e.value as int,
-  };
-  return {
-    for (final MapEntry(:key, :value)
-        in (jsonDecode(utf8.decode(root.read(f))) as Map).entries)
-      if (value case final Map v)
-        'Mesh/$key.frag': MergedForm(
-          'MeshMerged/${v['program']}.vert',
-          'MeshMerged/${v['program']}.frag',
-          v['surface'] as int,
-          v['flags'] as int,
-          slots(v['vertexSamplers']),
-          slots(v['pixelSamplers']),
-        ),
-  };
-}
 
 /// The names of S1's draws that its pulled passes read (the spec of S1's
 /// cook, "Step 3 in detail"): the main pass of the shown scene, the

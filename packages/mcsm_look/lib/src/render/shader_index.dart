@@ -73,26 +73,6 @@ class Program {
   final List<List<int>> samplers;
 }
 
-/// The ids of our own depth of field passes in a slice (the slicer's
-/// `ownPrograms`): the reach map's three passes and the blurs that read it,
-/// pixel stages drawn with the game's blur's vertex stage.
-const dofNear4Shader = 'mcsm/dof_near4.frag',
-    dofNear16Shader = 'mcsm/dof_near16.frag',
-    dofReachShader = 'mcsm/dof_reach.frag',
-    dofBlurHShader = 'mcsm/dof_blur_h.frag',
-    dofBlurVShader = 'mcsm/dof_blur_v.frag';
-
-/// The ids of our own first steps of the depth reduction in a slice: the
-/// view's depth by 4 x 4 texels, then those by 4 x 4.
-const depthReduce4Shader = 'mcsm/depth_reduce4.frag',
-    depthReduce16Shader = 'mcsm/depth_reduce16.frag';
-
-/// The ids of our own scaling passes in a slice: the 3D view's picture at
-/// a render scale under 100 %, scaled up to the view along its rows, then
-/// along its columns.
-const upscaleRowsShader = 'mcsm/upscale_rows.frag',
-    upscaleColumnsShader = 'mcsm/upscale_columns.frag';
-
 /// An S2 slice's `shaders/` (formats/port/slice.md "shaders/"): every
 /// program keyed as the exe keys it, every shader's interface and bundle
 /// entry, and the exe's member tables.
@@ -126,7 +106,9 @@ class ShaderIndex {
   /// programs.
   static ShaderIndex? loadFrom(FileSource content) {
     final shaderFiles = content.at('shaders');
-    if (!shaderFiles.folders('').contains('programs')) return null;
+    if (!shaderFiles.folders('').contains('programs')) {
+      return shaderFiles.exists(shaderKeysFile) ? _keysOnly(shaderFiles) : null;
+    }
     // `programs/<effect>/<shard>/<file>`: a shader's id is `<effect>/<file>`,
     // its bundle `<effect>.<shard>`; a program's key and passes are in the
     // file names (`<crc>.q<quality>.s<static>.d<dynamic>.p<pass>.<stage>`).
@@ -169,13 +151,7 @@ class ShaderIndex {
     final programs = <ProgramKey, Program>{};
     for (final MapEntry(:key, :value) in passes.entries) {
       final effect = effectNames[key.effect] ?? 'e${key.effect}';
-      final features = [
-        for (var b = 0; b < 52; b++)
-          if (key.staticBits >> b & 1 != 0) featureDefines[b] ?? 'F$b',
-        for (var b = 0; b < 31; b++)
-          if (key.dynamicBits >> b & 1 != 0)
-            featureDefines[52 + b] ?? 'F${52 + b}',
-      ];
+      final features = _featureNames(key);
       programs[key] = Program(
         key,
         [
@@ -197,6 +173,50 @@ class ShaderIndex {
     );
     return ShaderIndex._(shaderFiles, programs, shaders, members);
   }
+
+  /// The index of a `shaders/` folder that holds the keys of its programs
+  /// ([shaderKeysFile]) and no programs: each program without a stage.
+  static ShaderIndex _keysOnly(FileSource shaderFiles) {
+    final programs = <ProgramKey, Program>{};
+    final keys =
+        jsonDecode(utf8.decode(shaderFiles.read(shaderKeysFile))) as Map;
+    for (final MapEntry(:key, :value) in keys.entries) {
+      final effectId = effectFolderId(key as String);
+      if (effectId == null) continue;
+      final effect = effectNames[effectId] ?? 'e$effectId';
+      for (final name in (value as List).cast<String>()) {
+        final m = _keyName.firstMatch(name);
+        if (m == null) continue;
+        final k = ProgramKey(
+          effectId,
+          int.parse(m[3]!, radix: 16),
+          int.parse(m[4]!, radix: 16),
+          m[1]!,
+          int.parse(m[2]!),
+        );
+        programs[k] = Program(
+          k,
+          const [],
+          const [],
+          effectName: effect,
+          features: _featureNames(k),
+        );
+      }
+    }
+    final members = bufferMembers(
+      utf8.decode(shaderFiles.read('buffers.glsl')),
+    );
+    return ShaderIndex._(
+      shaderFiles,
+      programs,
+      _SourceShaders(shaderFiles, const {}),
+      members,
+    );
+  }
+
+  static final _keyName = RegExp(
+    r'^([0-9a-f]{16})\.q(\d+)\.s([0-9a-f]+)\.d([0-9a-f]+)$',
+  );
 
   /// The engine program of effect [name] (no material) with exactly the
   /// [features] named, as the exe's engine passes ask for theirs by
@@ -247,6 +267,50 @@ class ShaderIndex {
   /// draw's choice.
   Iterable<Program> of(int effect, String crc) =>
       programs.values.where((p) => p.key.effect == effect && p.key.crc == crc);
+}
+
+/// The name of the pixel stage of the program [key]'s first pass as a slice
+/// files it, `<effect>/<crc>.q<quality>.s<static>.d<dynamic>.p0.frag`,
+/// which orders the main pass's draws as the exe's program order does.
+String programPixelName(ProgramKey key) => _pixelNames[key] ??=
+    // alloc: a name once per program key
+    '${effectFolder(key.effect)}/${key.crc}.q${key.quality}'
+    '.s${key.staticBits.toRadixString(16).padLeft(13, '0')}'
+    '.d${key.dynamicBits.toRadixString(16).padLeft(8, '0')}.p0.frag';
+
+final _pixelNames = <ProgramKey, String>{};
+
+/// The names of the feature bits that [key] sets.
+List<String> _featureNames(ProgramKey key) => [
+  for (var b = 0; b < 52; b++)
+    if (key.staticBits >> b & 1 != 0) featureDefines[b] ?? 'F$b',
+  for (var b = 0; b < 31; b++)
+    if (key.dynamicBits >> b & 1 != 0) featureDefines[52 + b] ?? 'F${52 + b}',
+];
+
+/// The file of a slice's `shaders/` folder that holds the keys of its
+/// programs by effect folder, as `<crc>.q<quality>.s<static>.d<dynamic>`.
+/// The builder chooses a draw's program key among them as the exe does,
+/// and the app's effects draw it.
+const shaderKeysFile = 'keys.json';
+
+/// The keys file ([shaderKeysFile]) of the program files [files], each a
+/// path such as `Mesh/12/<crc>.q0.s100.d0.p0.frag` under `programs/`.
+String shaderKeys(Iterable<String> files) {
+  final name = RegExp(
+    r'^([0-9a-f]{16}\.q\d+\.s[0-9a-f]+\.d[0-9a-f]+)\.p\d+\.\w+$',
+  );
+  final out = SplayTreeMap<String, SplayTreeSet<String>>();
+  for (final f in files) {
+    final parts = f.split(_separator);
+    if (parts.contains('bodies')) continue;
+    final m = name.firstMatch(parts.last);
+    if (m == null) continue;
+    (out[parts.first] ??= SplayTreeSet()).add(m[1]!);
+  }
+  return const JsonEncoder.withIndent(' ').convert({
+    for (final MapEntry(:key, :value) in out.entries) key: [...value],
+  });
 }
 
 /// Shaders by id, each record read from its kept source on first use

@@ -120,8 +120,6 @@ DepthEffect? _effect(
     vertex: vertexRecord,
     pixel: true,
     pixelRecord: pixelRecord,
-    baseInput: -1,
-    baseName: null,
     roles: form['SURFACE'] != 1,
     library: info,
   );
@@ -246,8 +244,6 @@ DepthEffect? _depthEffect(
     vertex: vertexRecord,
     pixel: draws,
     pixelRecord: alpha ? pixelRecord : null,
-    baseInput: -1,
-    baseName: null,
     roles: roles,
     library: info,
   );

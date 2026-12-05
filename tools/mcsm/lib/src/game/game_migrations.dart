@@ -87,17 +87,31 @@ const migrations = [
     from: 1,
     to: 2,
     kind: MigrationKind.refresh,
+    parts: ['materials', 'shaders'],
+    cook: ['programs'],
+    seasons: {'s2'},
+    why:
+        "Materials carry their glTF fields: the values functions of the fields "
+        'that agents override, the vertex functions of the materials that '
+        "move their vertices, the depth passes' vertex colour alpha, the "
+        "cloth's lobe power, each member's conversion of an agent's value, "
+        "the custom surfaces' moved transforms and the meshes' stored streams "
+        'as `_STORED_<SEMANTIC>_<set>`. Every program that a draw takes is '
+        "the app's: the shaders keep the keys of the episode's programs "
+        '(keys.json) and no program, and the cook writes the library forms '
+        'of mesh_clustered and the depth effects.',
+  ),
+  Migration(
+    from: 1,
+    to: 2,
+    kind: MigrationKind.refresh,
     parts: ['materials'],
     cook: ['programs'],
+    seasons: {'s1'},
     why:
-        "Materials carry their glTF fields: S2's with the values functions of "
-        'the fields that agents override, the vertex functions of the '
-        "materials that move their vertices, the depth passes' vertex "
-        "colour alpha, the cloth's lobe power, each member's conversion of "
-        "an agent's value and its meshes' stored streams as "
-        "`_STORED_<SEMANTIC>_<set>`, S1's from its material classification. "
-        "S2's cook writes the library forms of mesh_clustered; S1's programs "
-        "are the app's and its cook removes those of its earlier cooks.",
+        "Materials carry their glTF fields from S1's material classification. "
+        "S1's programs are the app's and its cook removes those of its "
+        'earlier cooks.',
   ),
 ];
 
@@ -208,9 +222,17 @@ List<String> registryProblems({
 }) {
   final out = <String>[];
   var at = 0;
+  Migration? last;
   for (final m in registry) {
     final name = '${m.from} to ${m.to}';
-    if (m.from != at) out.add('$name: follows format $at');
+    // Steps of one format for seasons of their own share it.
+    final shares =
+        last != null &&
+        last.from == m.from &&
+        last.to == m.to &&
+        last.seasons.intersection(m.seasons).isEmpty;
+    if (m.from != at && !shares) out.add('$name: follows format $at');
+    last = m;
     if (m.to != m.from + 1) out.add('$name: not one format');
     at = m.to;
     for (final c in m.cook) {

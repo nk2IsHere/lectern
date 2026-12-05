@@ -9,6 +9,7 @@ import '../constant_block.dart';
 import '../frame_source.dart';
 import '../lighting/light_env.dart';
 import '../materials/program_choice.dart';
+import '../shader_index.dart' show programPixelName;
 import 'effect_passes.dart';
 import 'frame_targets.dart';
 import 'local_shadow_passes.dart';
@@ -243,13 +244,10 @@ void addMainPass(BuildFrame f) {
   }
   final particles = particleDraws(f);
   String program(MeshDraw d) =>
-      drawProgram(
-        f,
-        d,
-        passType: 0,
-        keep: 'main',
-      )?.program?.passes.first.pixel ??
-      '';
+      switch (drawProgram(f, d, passType: 0, keep: 'main')?.program?.key) {
+        final k? => programPixelName(k),
+        null => '',
+      };
   for (final d in sortMain(f, _opaque(f), program)) {
     final draw = meshDrawPlan(f, d, passType: 0, keep: 'main');
     if (draw != null) pass.draws.add(draw);

@@ -71,8 +71,8 @@ DrawPlan? meshDrawPlan(
           had.inputs.asks(d, passType, staticRequest, dynamicRequest, blendMode)
       ? had.inputs.choice
       : _program(f, d, passType, staticRequest, dynamicRequest, blendMode);
-  final pass = choice?.program?.passes.first;
-  if (pass == null || pass.vertex == null) {
+  final programKey = choice?.program?.key;
+  if (programKey == null) {
     // A material without the pass draws nothing in it (the exe walks the
     // material's own passes [INF]: two of Rival Town's building and
     // terrain batches have no shadow map pass, and a mine light reaches
@@ -85,7 +85,7 @@ DrawPlan? meshDrawPlan(
     return null;
   }
   final engine = meshEngineTextures(f);
-  final cin = _rigShadow(f, d, pass);
+  final cin = _rigShadow(f, d, passType, programKey);
   // The material's textures are the same in every pass and frame while the
   // agent's keys hold; an agent's texture swaps change them in between, so
   // a kept draw compares them.
@@ -159,8 +159,7 @@ DrawPlan? meshDrawPlan(
   final made = _newMeshDrawPlan(
     f,
     d,
-    choice!.program!.key,
-    pass,
+    programKey,
     passType,
     blocks,
     textures,
@@ -184,40 +183,24 @@ DrawPlan? meshDrawPlan(
   return made;
 }
 
-/// The rig shadow that [d]'s draw in [pass] binds (Sampler_sEVSMShadow1).
-/// It is its rig's map this frame. A program that reads one without its rig
-/// drawn binds the frame's first rig's map. Null leaves the engine
-/// textures' zeros.
-TextureRef? _rigShadow(BuildFrame f, MeshDraw d, ProgramPass pass) {
+/// The rig shadow that [d]'s draw in pass type [passType] with the program
+/// key [key] binds (Sampler_sEVSMShadow1). It is its rig's map this frame.
+/// A main pass key with CIN_LIGHTING without its rig drawn binds the
+/// frame's first rig's map, as the shipped programs of those keys read
+/// one. Null leaves the engine textures' zeros.
+TextureRef? _rigShadow(BuildFrame f, MeshDraw d, int passType, ProgramKey key) {
   if (f.cinShadows[d.agent.name] case final own?) return own;
-  final first = f.cinShadow;
-  if (first == null) return null;
-  final reads = _readsRigShadow[pass] ??= _reads(f, pass);
-  return reads ? first : null;
+  if (passType != 0 || key.dynamicBits & cinLighting == 0) return null;
+  return f.cinShadow;
 }
-
-// alloc-cold: once per program pass.
-bool _reads(BuildFrame f, ProgramPass pass) {
-  for (final id in [pass.vertex, pass.pixel]) {
-    final shader = id == null ? null : f.index.shaders[id];
-    if (shader == null) continue;
-    for (final (name, _) in textureBindings(shader)) {
-      if (name == 'Sampler_sEVSMShadow1') return true;
-    }
-  }
-  return false;
-}
-
-/// [_rigShadow]'s answer by program pass.
-final _readsRigShadow = Expando<bool>('reads the rig shadow');
 
 /// [meshDrawPlan]'s draw made anew (no kept draw holds): apart, so the
-/// kept draws' path makes none of its closures.
-DrawPlan _newMeshDrawPlan(
+/// kept draws' path makes none of its closures. Null with a warning for a
+/// draw that no effect of the app draws.
+DrawPlan? _newMeshDrawPlan(
   BuildFrame f,
   MeshDraw d,
   ProgramKey key,
-  ProgramPass pass,
   int passType,
   Map<String, Uint8List> blocks,
   Map<String, (TextureRef, SamplerState?)> textures,
@@ -241,41 +224,33 @@ DrawPlan _newMeshDrawPlan(
   final effect = passEffect(passType)!;
   final glows = d.glows;
   final lightVariant = d.lightmap != null ? 1 : 2;
-  // A shadow map's, G-buffer or pre-Z draw takes the app's effect where it
-  // stands for the slice's program. A pulled pass draws the effect's pulled
-  // form.
+  // A pulled pass draws the effect's pulled form.
   final effectDraw = switch (passType) {
     0 => _clusteredDraw(f, d, key) ?? _libraryEffectDraw(f, d, key),
     1 =>
-      _depthDraw(f, d, key, pass, preZ: true) ??
+      _depthDraw(f, d, key, preZ: true) ??
           _depthLibraryEffectDraw(f, d, key, 1),
     2 => shadowEffect(key, d.look) ?? _depthLibraryEffectDraw(f, d, key, 2),
     5 =>
-      _depthDraw(f, d, key, pass, preZ: false) ??
+      _depthDraw(f, d, key, preZ: false) ??
           _depthLibraryEffectDraw(f, d, key, 5),
-    7 => linearDepthEffect(f.index, key, pass),
+    7 => _linearDepthDraw(f, d, key),
     _ => null,
   };
-  if (effectDraw == null && sliceProgramCensus != null) {
-    sliceProgramCensus!(
-      passType,
-      label,
-      key,
-      _refusal(f, d, key, pass, passType),
-    );
+  if (effectDraw == null) {
+    final why = _refusal(f, d, key, passType);
+    sliceProgramCensus?.call(passType, label, key, why);
+    f.context.warnings.add('$label: no effect draws pass $passType ($why)');
+    return null;
   }
   // The alpha form and mesh_clustered read the standard block in place of
   // the exe's. mesh_clustered binds the material's textures by role, and a
   // library form with a custom surface by the surface's samplers with its
   // entry's rows as BufferMaterialMain.
-  final library = effectDraw?.library;
-  final standard =
-      effectDraw != null &&
-      (effectDraw.baseInput >= 0 || effectDraw.roles || library != null);
-  final roleInputs = effectDraw != null && effectDraw.roles
-      ? _roleInputs(f, d)
-      : null;
-  final libraryInputs = library != null && !effectDraw!.roles
+  final library = effectDraw.library;
+  final standard = effectDraw.roles || library != null;
+  final roleInputs = effectDraw.roles ? _roleInputs(f, d) : null;
+  final libraryInputs = library != null && !effectDraw.roles
       ? _libraryInputs(
           f,
           d,
@@ -415,12 +390,6 @@ DrawPlan _newMeshDrawPlan(
       if (input == null) return materialInputDefault(name);
       return material[input] ?? materialInputDefault(input);
     }
-    // The alpha form's base texture is the material's input that the
-    // slice's program tests, the engine's black where it holds none.
-    if (standard && name == 'Sampler_sMaterialInput0') {
-      final base = effectDraw.baseName!;
-      return material[base] ?? materialInputDefault(base);
-    }
     if (material[name] case final t?) return t;
     if (name == 'Sampler_sLightMap0') {
       if (d.lightmapTexture case final lm?) return _file(f, lm, 1);
@@ -435,10 +404,8 @@ DrawPlan _newMeshDrawPlan(
     return engine[name] ?? materialInputDefault(name);
   }
 
-  StageResources resources(String id, [ShaderRecord? record]) {
-    final shader = record ?? f.index.shaders[id];
+  StageResources resources(String id, ShaderRecord shader) {
     final r = StageResources();
-    if (shader == null) return r;
     for (final b in needs ? const <ShaderBlock>[] : shader.blocks) {
       var bytes = block(b.name);
       if (identical(bytes, _unbound)) {
@@ -471,10 +438,8 @@ DrawPlan _newMeshDrawPlan(
   // A skinned mesh draws from its CS_ApplySkinning output.
   var skinned = false;
   if (d.skinned && streams.isEmpty) {
-    if (effectDraw?.vertex ?? f.index.shaders[pass.vertex!] case final vs?) {
-      streams = skinnedStreams(f, d, vs);
-      skinned = true;
-    }
+    streams = skinnedStreams(f, d, effectDraw.vertex);
+    skinned = true;
   }
   final mesh = DrawMeshGeometry(
     d.stem,
@@ -485,17 +450,13 @@ DrawPlan _newMeshDrawPlan(
     indirect: indirect,
     streams: streams,
   );
-  final vertex = effectDraw?.program.vertex ?? pass.vertex!;
-  final pixel = effectDraw == null
-      ? pass.pixel
-      : effectDraw.pixel
-      ? effectDraw.program.pixel
-      : null;
+  final vertex = effectDraw.program.vertex;
+  final pixel = effectDraw.pixel ? effectDraw.program.pixel : null;
   final plan = DrawPlan(
     label: label,
     vertex: vertex,
     pixel: pixel,
-    constants: effectDraw?.program.constants,
+    constants: effectDraw.program.constants,
     geometry: mesh,
     state:
         state ??
@@ -513,11 +474,10 @@ DrawPlan _newMeshDrawPlan(
     viewport:
         viewport ??
         [0, 0, f.targetWidth.toDouble(), f.targetHeight.toDouble(), 0, 1],
-    vertexResources: resources(vertex, effectDraw?.vertex),
-    pixelResources:
-        pixel == null || (effectDraw != null && effectDraw.pixelRecord == null)
+    vertexResources: resources(vertex, effectDraw.vertex),
+    pixelResources: pixel == null || effectDraw.pixelRecord == null
         ? StageResources()
-        : resources(pixel, effectDraw?.pixelRecord),
+        : resources(pixel, effectDraw.pixelRecord!),
     stencilRef: stencilRef,
   );
   // A draw that warned is kept with its warnings, which each frame that

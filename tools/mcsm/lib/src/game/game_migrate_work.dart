@@ -128,6 +128,12 @@ final class ToolWork implements MigrationWork {
         return false;
       }
     }
+    // The shaders part writes its folder whole: a folder of programs that an
+    // older slicer wrote goes.
+    final shaders = Directory('$copy/shaders');
+    if (parts.contains('shaders') && shaders.existsSync()) {
+      shaders.deleteSync(recursive: true);
+    }
     final slices = Directory('$made/slices');
     if (slices.existsSync()) {
       for (final root in listSlashed(slices).whereType<Directory>()) {

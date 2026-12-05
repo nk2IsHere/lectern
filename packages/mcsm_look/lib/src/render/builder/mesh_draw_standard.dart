@@ -1,42 +1,53 @@
 part of 'mesh_draws.dart';
 
-/// The draw of [d] by a depth effect for the slice's program [key] with its
-/// pass [pass], a G-buffer or with [preZ] a pre-Z program: the plain form
-/// where the program reads no value of the material, the alpha form for a
-/// standard material whose base texture is the input that the program
-/// tests, else null for the slice's program.
+/// The draw of [d] by a depth effect for the program key [key], a G-buffer
+/// or with [preZ] a pre-Z key: the plain form where the program reads no
+/// value of the material, the alpha form for a standard material that
+/// tests its base texture's alpha, else null. The alpha form binds the
+/// base texture by role, whose transform an agent moves only where the
+/// description gives its runtime names.
 DepthEffect? _depthDraw(
   BuildFrame f,
   MeshDraw d,
-  ProgramKey key,
-  ProgramPass pass, {
+  ProgramKey key, {
   required bool preZ,
 }) {
-  final plain = preZ
-      ? preZEffect(f.index, key, pass)
-      : gBufferEffect(f.index, key, pass);
-  if (plain != null) return plain;
   final look = d.look;
-  // A transform that an agent moves is in the standard block where the
-  // description gives its runtime names. An empty base reads the same
-  // black at any coordinates.
-  if (look == null ||
-      !gBufferAlphaMaterial(look) ||
-      d.material.runtimeTransforms &&
-          look.base?.moved == null &&
-          !look.emptyBase) {
-    return null;
+  if (look == null) return null;
+  final discards = _discards(f, look);
+  final e = preZ
+      ? preZEffect(key, look, discards: discards)
+      : gBufferEffect(key, look, discards: discards);
+  if (e == null || !e.roles) return e;
+  return _baseByRole(f, d, look) ? e : null;
+}
+
+/// The draw of [d]'s alpha meshes' linear depth by `depth/linear_depth`
+/// for the program key [key], which binds the base texture by role, or
+/// null.
+DepthEffect? _linearDepthDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
+  final look = d.look;
+  if (look == null) return null;
+  final e = linearDepthEffect(key, look);
+  return e != null && _baseByRole(f, d, look) ? e : null;
+}
+
+/// Whether [look]'s custom surface discards, from the episode's library.
+bool _discards(BuildFrame f, LookMaterial look) =>
+    libraryCustom(look) &&
+    (f.builder.assets.library?.entries[libraryEntryKey(look)]?.discards ??
+        false);
+
+/// Whether a draw of [d] can bind [look]'s base texture by role: its
+/// transform that agents move is in the description, and its texture is
+/// among the material's inputs.
+bool _baseByRole(BuildFrame f, MeshDraw d, LookMaterial look) {
+  if (d.material.runtimeTransforms &&
+      look.base?.moved == null &&
+      !look.emptyBase) {
+    return false;
   }
-  final input = preZ
-      ? preZAlphaInput(f.index, key, pass)
-      : gBufferAlphaInput(f.index, key, pass);
-  if (input < 0) return null;
-  final file = drawMaterial(f, d).textures[input];
-  final base = look.base;
-  if (base == null ? file != null : file == null || _stem(file) != base.stem) {
-    return null;
-  }
-  return preZ ? preZAlphaEffect(key, input) : gBufferAlphaEffect(key, input);
+  return look.base == null || _roleInputs(f, d)[0] != null;
 }
 
 /// The draw of [d]'s main pass by mesh_clustered for the slice's program
@@ -156,13 +167,7 @@ DepthEffect? _depthLibraryEffectDraw(
     }
     return draw;
   }
-  if (d.material.runtimeTransforms &&
-      look.base?.moved == null &&
-      !look.emptyBase) {
-    return null;
-  }
-  if (look.base != null && _roleInputs(f, d)[0] == null) return null;
-  return draw;
+  return _baseByRole(f, d, look) ? draw : null;
 }
 
 /// The material input of each texture input of [d]'s library entry

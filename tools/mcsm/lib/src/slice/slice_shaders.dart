@@ -6,17 +6,10 @@ import 'package:mcsm_convert/mcsm_convert.dart';
 import 'package:mcsm_look/mcsm_look.dart'
     show
         SliceMaterials,
-        depthReduce16Shader,
-        depthReduce4Shader,
-        dofBlurHShader,
-        dofBlurVShader,
-        dofNear4Shader,
-        dofNear16Shader,
-        dofReachShader,
         effectFolder,
         programSamplers,
-        upscaleColumnsShader,
-        upscaleRowsShader;
+        shaderKeys,
+        shaderKeysFile;
 import 'package:mcsm_paths/mcsm_paths.dart' show readText;
 import 'package:telltale/telltale.dart';
 
@@ -33,114 +26,6 @@ const shaderPacks = [
   'MC2_pc_Shaders04.t3fxpack',
   'MC2_pc_Shaders05.t3fxpack',
 ];
-
-/// The id of the empty pixel shader a slice carries for depth-only draws.
-const nullPixelShaderPath = 'mcsm/null.frag';
-
-/// The id of the pixel shader a slice carries for the depth-only draws of a
-/// depth-clamped vertex stage (GlslTranslator.clampDepth).
-const depthClampPixelShaderPath = 'mcsm/depth_clamp.frag';
-
-const _nullPixel = '''#version 460 core
-// Stands in for Direct3D's absent pixel shader in depth-only draws.
-void main() {}
-''';
-
-/// The ids of the shaders a slice carries for the renderer's stencil copies:
-/// a depth target's stencil copied into a uint texture, which Direct3D reads
-/// through a stencil view the engine can't make (the depth reduction reads
-/// the G-buffer's).
-const stencilCopyVertexShaderPath = 'mcsm/stencil_copy.vert',
-    stencilCopyPixelShaderPath = 'mcsm/stencil_copy.frag';
-
-/// The stencil copies' vertex stage: a triangle over the whole target, its
-/// clip-space corners given as positions (the engine's shader bundles need a
-/// vertex stage with an input).
-const stencilCopyVertexSource = '''#version 460 core
-layout(location = 0) in vec2 vsi0_POSITION0;
-void main() { gl_Position = vec4(vsi0_POSITION0, 0.0, 1.0); }
-''';
-
-/// The stencil copies' pixel stage: each copy draw tests the stencil for
-/// one value and writes it where the stencil holds it, in .y as Direct3D's
-/// stencil view of D32S8 has it.
-const stencilCopyPixelSource = '''#version 460 core
-uniform StencilCopy {
-  uvec4 data[1];
-} cb0;
-layout(location = 0) out uvec4 o0;
-void main() { o0 = uvec4(0u, cb0.data[0].x, 0u, 0u); }
-''';
-
-/// The id of our renderer's batched skinning (every skinned mesh of a
-/// frame in one dispatch, effects/compute/skin_batch.comp).
-const skinBatchShader = 'mcsm/skin_batch.comp';
-
-/// An effect file of our own with its `// Buffer…` lines as the frame
-/// buffers' blocks (effects/buffers.glsl), which the renderer fills.
-String _ownEffect(String path) {
-  final buffers = EffectBuffers.parse(_effectFile('buffers.glsl'));
-  return _effectFile(path).replaceAllMapped(
-    RegExp(r'^// (Buffer\w+)$', multiLine: true),
-    (m) => buffers.declarations[m[1]] ?? m[0]!,
-  );
-}
-
-/// Our own depth of field blur along one axis: the game's effect file as
-/// the body of dof_blur_own.frag, with its textures (each with the sampler
-/// register the game's program gives it) and the reach map's lane.
-String _ownDofBlur(String body, List<String> textures, String lane) {
-  final declared = [
-    for (final (i, t) in textures.indexed) ...[
-      'uniform texture2D $t; // t$i',
-      'uniform sampler s$i;',
-      '#define ${t}_S s$i',
-    ],
-  ];
-  return _ownEffect('post/dof_blur_own.frag')
-      .replaceFirst('// TEXTURES', declared.join('\n'))
-      .replaceFirst('DOF_REACH_LANE', lane)
-      .replaceFirst('// COMMON', _effectFile('common.glsl'))
-      .replaceFirst('// BODY', _effectFile(body));
-}
-
-/// The programs a slice carries of our own, by shader id (`mcsm/<file>`):
-/// the empty pixel stage Direct3D's depth-only passes lack, the cascades'
-/// depth clamp, the stencil copies, the batched skinning, the depth of
-/// field's reach map and blurs (effects/post/dof_near.frag, dof_reach.frag,
-/// dof_blur_own.frag), the depth reduction's first steps
-/// (depth_reduce.frag) and the render scale's scaling passes (upscale.frag);
-/// their ids are the renderer's.
-Map<String, String> ownPrograms() => {
-  nullPixelShaderPath: _nullPixel,
-  depthClampPixelShaderPath: depthClampPixelShader,
-  stencilCopyVertexShaderPath: stencilCopyVertexSource,
-  stencilCopyPixelShaderPath: stencilCopyPixelSource,
-  skinBatchShader: _effectFile('compute/skin_batch.comp'),
-  dofNear4Shader: _effectFile('post/dof_near.frag'),
-  dofNear16Shader: _effectFile('post/dof_near.frag').replaceFirst(
-    'precision highp float;',
-    '#define DOF_NEAR_OF_NEAR\nprecision highp float;',
-  ),
-  dofReachShader: _ownEffect('post/dof_reach.frag'),
-  depthReduce4Shader: _ownEffect('post/depth_reduce.frag'),
-  depthReduce16Shader: _ownEffect('post/depth_reduce.frag').replaceFirst(
-    'precision highp float;',
-    '#define DEPTH_REDUCE_NEXT\nprecision highp float;',
-  ),
-  upscaleRowsShader: _ownEffect('post/upscale.frag'),
-  upscaleColumnsShader: _ownEffect('post/upscale.frag').replaceFirst(
-    'precision highp float;',
-    '#define UPSCALE_COLUMNS\nprecision highp float;',
-  ),
-  dofBlurHShader: _ownDofBlur('post/dof_blur.glsl', const [
-    'Sampler_NewDepthOfFieldHalf',
-  ], 'r'),
-  dofBlurVShader: _ownDofBlur('post/dof_blur_v.glsl', const [
-    'Sampler_NewDofNearH',
-    'Sampler_NewDofFarH1x',
-  ], 'g'),
-};
 
 /// What [writeEffectShaders] wrote.
 class ShaderSliceSummary {
@@ -207,9 +92,9 @@ String _hex(int v, [int digits = 16]) =>
 
 /// Writes an S2 slice's `shaders/` (formats/port/slice.md "shaders"): each
 /// program's stages under `programs/<effect>/`, named by its key, native where
-/// the effects and generated code reach and translated elsewhere, and the
-/// frame buffers' `buffers.glsl`. The bundle is built after, from those files
-/// (shader_bundle.dart), which a renderer then finds by name: no index.
+/// the effects and generated code reach and translated elsewhere, their keys
+/// in `keys.json` and the frame buffers' `buffers.glsl`. The materials stage
+/// reads the programs' bodies, and the slice keeps the keys alone.
 ShaderSliceSummary writeEffectShaders({
   required GameVfs vfs,
   required String dir,
@@ -391,6 +276,7 @@ ShaderSliceSummary writeEffectShaders({
 
   int bits(int v) => v == 0 ? 0 : (v & 1) + bits(v >> 1);
   final kept = <String, List<(int, int, Map<String, String>)>>{};
+  final written = <String>[];
   final ordered = [...programs]
     ..sort((a, b) {
       int count(Map p) =>
@@ -440,6 +326,7 @@ ShaderSliceSummary writeEffectShaders({
     }
     family.add((s, d, stages));
     for (final MapEntry(key: name, value: text) in stages.entries) {
+      written.add('$effect/$key.$name');
       _write(
         dir,
         'shaders/programs/$effect/$key.$name',
@@ -447,9 +334,9 @@ ShaderSliceSummary writeEffectShaders({
       );
     }
   }
-  for (final MapEntry(:key, :value) in ownPrograms().entries) {
-    _write(dir, 'shaders/programs/$key', utf8.encode(value));
-  }
+  // The keys of the programs, which the slice keeps once the materials stage
+  // has read the programs' bodies.
+  _write(dir, 'shaders/$shaderKeysFile', utf8.encode(shaderKeys(written)));
   final glsl = Directory('$dir/shaders/glsl');
   if (glsl.existsSync()) glsl.deleteSync(recursive: true);
   // The frame buffers' layout, which the renderer fills by member name.
@@ -482,7 +369,6 @@ String bodyOnce(String dir, String effect, String text) {
 }
 
 /// An effects file of mcsm_convert's, as text.
-String _effectFile(String path) => readText(effectsFile(path));
 
 void _write(String dir, String rel, List<int> bytes) => File('$dir/$rel')
   ..parent.createSync(recursive: true)

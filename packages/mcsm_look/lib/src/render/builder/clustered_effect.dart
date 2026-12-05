@@ -186,8 +186,6 @@ DepthEffect _effect(Map<String, int> statics, Map<String, int> constants) => (
     ),
     'pixel',
   ),
-  baseInput: -1,
-  baseName: null,
   roles: true,
   library: null,
 );

@@ -155,6 +155,34 @@ extension _SliceMaterials on SliceRun {
     });
   }
 
+  /// The translated programs out of the slice once the materials stage has
+  /// read their bodies: into the oracle folder ([oracleShaders]) with the
+  /// list of the stages that are not native, else away. The slice keeps
+  /// the keys of its programs and the frame buffers' layout.
+  void _translatedOut() {
+    for (final rel in const ['shaders/programs', 'shaders/not_native.txt']) {
+      final from = '$dir/$rel';
+      final type = FileSystemEntity.typeSync(from);
+      if (type == FileSystemEntityType.notFound) continue;
+      if (oracleShaders case final oracle?) {
+        final to = '$oracle/${dir.split('/').last}/$rel';
+        if (FileSystemEntity.typeSync(to) != FileSystemEntityType.notFound) {
+          Directory(to).existsSync()
+              ? Directory(to).deleteSync(recursive: true)
+              : File(to).deleteSync();
+        }
+        Directory(to).parent.createSync(recursive: true);
+        type == FileSystemEntityType.directory
+            ? Directory(from).renameSync(to)
+            : File(from).renameSync(to);
+      } else {
+        type == FileSystemEntityType.directory
+            ? Directory(from).deleteSync(recursive: true)
+            : File(from).deleteSync();
+      }
+    }
+  }
+
   /// The glTF form of S2's materials beside their records
   /// (formats/port/material-extension.md), from the Mesh bodies that
   /// [_shaders] wrote.

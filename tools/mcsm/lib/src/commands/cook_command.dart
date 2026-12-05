@@ -71,7 +71,9 @@ class CookCommand extends Command<int> {
       )
       ..addFlag(
         'programs',
-        help: "Also generate and compile the slice's programs in pulled form.",
+        help:
+            "Also write and compile the episode's library forms (S2) or remove "
+            'the programs of earlier cooks (S1).',
       )
       ..addOption(
         'into',
@@ -88,7 +90,7 @@ class CookCommand extends Command<int> {
   @override
   final description =
       "Cook a slice for the renderer: each scene's geometry pools and "
-      "texture arrays, and with --programs the slice's programs.";
+      "texture arrays, and with --programs the episode's library forms.";
 
   @override
   Future<int> run() async {
@@ -184,9 +186,9 @@ class CookCommand extends Command<int> {
           e.rel.substring(e.rel.lastIndexOf('/') + 1),
     ]..sort();
     final s1 = sliceSeasonName(slice) == 's1';
-    // Both seasons' layout: the plain programs in the episode's `shaders/`,
-    // the pulled programs in `<dest>/shaders` and each scene's pools and
-    // arrays in `<dest>/<scene>`.
+    // Both seasons' layout: the episode's library forms in
+    // `<dest>/shaders` and each scene's pools and arrays in
+    // `<dest>/<scene>`.
     final pulledRoot = dest;
     if (argResults!['programs'] == true && s1) {
       // S1's programs are the app's. The cook removes those that earlier
@@ -220,7 +222,7 @@ class CookCommand extends Command<int> {
       final p = await cookPrograms(slice, dest, impellerc: impellerc);
       final r = p.report;
       out.writeln(
-        'programs: ${p.written} pulled, ${p.refused.length} refused'
+        'programs: ${p.written} written, ${p.refused.length} refused'
         '${r == null ? ' (no impellerc: not compiled)' : ', ${r.bundled} bundled, ${r.failed.length} failed'}'
         ', ${t.elapsedMilliseconds} ms',
       );
