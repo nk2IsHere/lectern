@@ -13,12 +13,12 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_cli
-      ref: 96d114af0c4883eea6a235deeb3fd8da11269032
+      ref: 4544b6dbd05d131bec979c9d2acbaf3aa663927f
   prismarine_assets:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
-      ref: 96d114af0c4883eea6a235deeb3fd8da11269032
+      ref: 4544b6dbd05d131bec979c9d2acbaf3aa663927f
   mcsm_paths:
     path: ../../packages/mcsm_paths
   mcsm_setup:
@@ -43,12 +43,12 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_frame
-      ref: 96d114af0c4883eea6a235deeb3fd8da11269032
+      ref: 4544b6dbd05d131bec979c9d2acbaf3aa663927f
   prismarine_shaders:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_shaders
-      ref: 96d114af0c4883eea6a235deeb3fd8da11269032
+      ref: 4544b6dbd05d131bec979c9d2acbaf3aa663927f
   scene: 0.4.1
 dev_dependencies:
   lints: ^6.1.0

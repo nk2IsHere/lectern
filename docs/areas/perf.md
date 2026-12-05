@@ -203,10 +203,12 @@ their draws from the slice (`SliceFrameSource`) and makes them ready over the fr
 - Background warm-ups and the sim's background jobs (`JobPool.holdBackground`) wait 1.5 s after a switch.
 
 A predicted scene's first frame finds its first-use work done (the scene-swap spec's "Stage 5"): its cooked data
-(`FrameRunner.cookedAhead`), its pulled programs and, on Metal, its engine pipeline states (`FrameRunner.warmSome`: the
-draw's state on a pass over a 4 × 4 target of each pass shape) and its compute programs, both cascade fits among them
+(`FrameRunner.cookedAhead`), its pulled programs, its engine pipeline states (`FrameRunner.warmSome`: the draw's state
+on a pass over a 4 × 4 target of each pass shape) and its compute programs, both cascade fits among them
 (`FrameRunner.computesAhead`). A colour blend that is off sets fixed factors: the engine keys a pipeline state on the
-factors even with blending off. On Vulkan no pipeline state is made ahead.
+factors even with blending off. On Vulkan the draw that makes a state binds a small stand-in to every input its stages
+declare, as Vulkan checks the descriptors of every draw; a draw with an input that has no stand-in, such as a cube
+texture, makes its state at its first frame.
 
 In a switch's hold the build isolate reads the skinned vertices of the shown scene's hidden agents
 (`FramePlanMaker.readHidden`) while `MemoryRoom` finds 512 MB available, no memory pressure and no paging. Plans are
@@ -521,7 +523,8 @@ The parts of a hold:
   isolate group: 0.6–6 s of job time beside an in-episode hold and 18–24 s beside a continue. Their garbage brings
   the scavenges that stop the UI, the build isolate and the sim.
 - The build isolate's first plan of a scene costs about ten times a steady plan.
-- On Vulkan the first record of a scene makes its pipelines; the pipeline states made ahead are Metal only.
+- On Vulkan a scene's pipeline states are made ahead as on Metal. Only draws the game never listed ahead make theirs in
+  the frame: two pulled `ENLIGHTEN_1` forms at Ep205's tower office switch (`$MCSM_DATA/evidence/vkwarm`).
 - The UI's making ready is 0.3–0.5 ms a mesh (GLB parse and upload). A texture and a shader shard are read in the frame.
 - The codec is not in a hold: a first plan's encode takes 5–7 ms, its send ≤ 2 ms and its decode 2–6 ms
   (`$MCSM_DATA/evidence/holdperf3`).

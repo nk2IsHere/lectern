@@ -9,7 +9,7 @@ dependencies:
     git:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_snap
-      ref: 96d114af0c4883eea6a235deeb3fd8da11269032
+      ref: 4544b6dbd05d131bec979c9d2acbaf3aa663927f
 dev_dependencies:
   mcsm_paths:
     path: ../mcsm_paths
