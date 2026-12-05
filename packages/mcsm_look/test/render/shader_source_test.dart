@@ -73,4 +73,19 @@ material_params;
     expect(blocks['FrameInfo'], 6);
     expect(blocks['MaterialParams'], 2);
   });
+
+  test('reads the specialization constants of a form', () {
+    final r = ShaderRecord(
+      shaderRecordFromSource('''
+layout(constant_id = 1) const float SHADING = 0.0; // values 0 1 2 3 4
+layout(constant_id = 0) const float ENV_KEY_LIGHT = 0.0;
+''', 'pixel'),
+      null,
+    );
+    expect(r.constants.map((c) => '${c.name} ${c.id} ${c.values}'), [
+      'SHADING 1 [0, 1, 2, 3, 4]',
+      'ENV_KEY_LIGHT 0 [0, 1]',
+    ]);
+    expect(r.constantsDefined, isFalse);
+  });
 }

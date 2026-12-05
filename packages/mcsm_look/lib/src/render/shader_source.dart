@@ -86,9 +86,26 @@ Map<String, Object?> shaderRecordFromSource(String source, String stage) {
   final depthClamp = RegExp(
     r'noperspective out float mcsmDepth;',
   ).hasMatch(source);
+  // A form of an effect keeps its specialized features as constants, which
+  // a draw sets when it makes the pipeline.
+  final constants = [
+    for (final m in RegExp(
+      r'layout\(constant_id = (\d+)\) const float (\w+) = (-?[\d.]+);'
+      r'(?:[ \t]*// values((?: \d+)+))?',
+    ).allMatches(source))
+      {
+        'name': m[2],
+        'id': int.parse(m[1]!),
+        'default': double.parse(m[3]!),
+        'values': [
+          for (final v in (m[4] ?? ' 0 1').trim().split(' ')) int.parse(v),
+        ],
+      },
+  ];
   return {
     'stage': stage,
     if (depthClamp) 'depthClamp': true,
+    if (constants.isNotEmpty) 'constants': constants,
     'blocks': blocks,
     'textures': textures,
     'samplers': samplers,
