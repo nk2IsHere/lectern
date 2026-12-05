@@ -214,10 +214,23 @@ void writeLibraryPrograms(
               ? library
               : bodies[path] ??= File('$effects/$path').readAsStringSync(),
         );
+        // The index reads an input's location and semantic from its
+        // declaration as it stands.
+        final inputs = text
+            .replaceAll(
+              'layout(location = LIBRARY_COLOR_LOCATION) in vec4 '
+                  'LIBRARY_COLOR_NAME;',
+              'layout(location = $colour) in vec4 vsi${colour}_COLOR0;',
+            )
+            .replaceAll(
+              'layout(location = LIBRARY_UV2_LOCATION) in vec2 '
+                  'LIBRARY_UV2_NAME;',
+              'layout(location = $uv2) in vec2 vsi${uv2}_TEXCOORD2;',
+            );
         final suffix = pulled == 1 ? '.pulled' : '';
         File('${dst.path}/${p.name}$suffix.$stage')
           ..createSync(recursive: true)
-          ..writeAsStringSync(text);
+          ..writeAsStringSync(inputs);
       }
     }
   }
