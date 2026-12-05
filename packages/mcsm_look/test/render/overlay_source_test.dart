@@ -78,4 +78,23 @@ void main() {
     expect(utf8.decode(scene.read('pool_0.glb')), 'loose');
     expect(scene.files(''), hasLength(2));
   });
+
+  test('an S1 cache is whole without programs, an S2 cache needs its own', () {
+    final tmp = Directory.systemTemp.createTempSync('pulled_source').path;
+    addTearDown(() => Directory(tmp).deleteSync(recursive: true));
+    for (final season in ['s1', 's2']) {
+      final dir = '$tmp/$season/ep';
+      void write(String rel, String text) => (File(
+        '$dir/$rel',
+      )..parent.createSync(recursive: true)).writeAsStringSync(text);
+      write('metadata.yml', '# an episode\n');
+      write('manifest.json', '{"season": "$season"}');
+      write('cooked/Scene/cooked.json', '{"version": $cookVersion}');
+      expect(
+        slicePulledSource(dir)?.label,
+        season == 's1' ? '$dir/cooked' : null,
+        reason: season,
+      );
+    }
+  });
 }

@@ -12,8 +12,6 @@ import '../cook/cook_programs.dart';
 import '../cook/cook_scene.dart';
 import '../cook/cook_schedule.dart';
 import '../cook/cook_symbols.dart';
-import '../cook/look_programs.dart';
-import '../cook/pulled_tt_program.dart';
 import 'impellerc.dart';
 
 /// `mcsm cook <slice>`: derives the renderer's cooked cache from an
@@ -82,12 +80,6 @@ class CookCommand extends Command<int> {
             "The slice's form after the cook: archive puts the cooked files "
             'into its archives, folder unpacks a packed slice first. The '
             'default keeps its form. Leave it out with --out.',
-      )
-      ..addOption(
-        'tt-emitted',
-        help:
-            "An S1 slice's mesh, outline, particle and text programs "
-            "(default: mcsm_look_scene's shaders/tt_mesh).",
       );
   }
   final StringSink out;
@@ -120,16 +112,6 @@ class CookCommand extends Command<int> {
     final fold =
         argResults!['out'] == null &&
         (into == 'archive' || (into == null && PackedLayer.packedAt(slice)));
-    // S1's programs are translated with impellerc's own includes.
-    if (argResults!['programs'] == true &&
-        sliceSeasonName(slice) == 's1' &&
-        mcsmImpellerc() == null) {
-      out.writeln(
-        'cook: impellerc not found; set PRISMARINE_IMPELLERC or run '
-        'prismarine build once',
-      );
-      return 1;
-    }
     final replaced = <String>{};
     await _cook(slice, replaced);
     if (fold) out.writeln('archives: ${foldCook(slice, replaced)} entries');
@@ -207,75 +189,21 @@ class CookCommand extends Command<int> {
     // arrays in `<dest>/<scene>`.
     final pulledRoot = dest;
     if (argResults!['programs'] == true && s1) {
-      final t = Stopwatch()..start();
-      final impellerc = mcsmImpellerc();
-      final repo = _sourceRoot();
-      final emitted =
-          (argResults!['tt-emitted'] as String?) ??
-          '$repo/packages/mcsm_look_scene/shaders/tt_mesh';
-      // S1's own shaders come from their bundles' manifests. The engine
-      // stages come from shaders/scene. The full-screen stage is the one of
-      // the post passes.
-      final look = '$repo/packages/mcsm_look_scene';
-      final base = '$look/shaders/scene';
-      final sources = <String, String>{
-        'FullscreenVertex': '$base/flutter_scene_fullscreen.vert',
-      };
-      // The resolve. Its display mode writes S1's display-space scene colour
-      // to the back buffer.
-      sources['FlutterSceneResolve'] = '$base/flutter_scene_resolve.frag';
-      // The flat mask. The glow mask draws the sets without a glow or an
-      // emissive term with it.
-      sources['MaskFragment'] = '$base/flutter_scene_mask.frag';
-      // The FXAA in place of S1's final pass of level 1.
-      sources['FxaaFragment'] = '$base/flutter_scene_fxaa.frag';
-      final stages = <String, String>{
-        'FullscreenVertex': 'vert',
-        'FlutterSceneResolve': 'frag',
-        'MaskFragment': 'frag',
-        'FxaaFragment': 'frag',
-      };
-      for (final f in Directory(look).listSync().whereType<File>()) {
-        if (!f.path.endsWith('.shaderbundle.json')) continue;
-        final m = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
-        for (final MapEntry(:key, :value) in m.entries) {
-          final e = value! as Map<String, Object?>;
-          sources[key] = '$look/${e['file']}';
-          stages[key] = e['type'] == 'vertex' ? 'vert' : 'frag';
-        }
-      }
+      // S1's programs are the app's. The cook removes those that earlier
+      // cooks wrote into the slice.
       replaced
-        ..addAll(packedUnder(slice, 'shaders/programs/S1'))
-        ..addAll(packedUnder(slice, 'shaders/bundle'))
-        ..addAll(packedUnder(slice, 'cooked/shaders/programs'))
-        ..addAll(packedUnder(slice, 'cooked/shaders/bundle'));
-      final (n, r, mesh) = await cookTtPrograms(
-        emitted,
-        slice,
-        includeDirs: [
-          '$look/shaders',
-          look,
-          base,
-          if (impellerc != null) '${File(impellerc).parent.path}/shader_lib',
-        ],
-        sources: sources,
-        stages: stages,
-        impellerc: impellerc,
-      );
+        ..addAll(packedUnder(slice, 'shaders'))
+        ..addAll(packedUnder(slice, 'cooked/shaders'));
+      var removed = replaced.length;
+      for (final dir in ['$slice/shaders', '$pulledRoot/shaders']) {
+        final d = Directory(dir);
+        if (!d.existsSync()) continue;
+        removed += d.listSync(recursive: true).whereType<File>().length;
+        d.deleteSync(recursive: true);
+      }
       out.writeln(
-        'S1 programs: $n, ${mesh.length} mesh stages in pulled form only'
-        '${r == null ? ' (no impellerc: not compiled)' : ', ${r.bundled} bundled, ${r.failed.length} failed'}'
-        ', ${t.elapsedMilliseconds} ms',
+        'S1 programs: none to cook, $removed files of earlier cooks removed',
       );
-      _failed(r?.failed);
-      // The mesh stages' pulled forms, beside the pulled scenes.
-      final p = await cookTtPulled(mesh, pulledRoot, impellerc: impellerc);
-      final pr = p.report;
-      out.writeln(
-        'S1 pulled programs: ${p.written}, ${p.refused.length} refused'
-        '${pr == null ? '' : ', ${pr.bundled} bundled, ${pr.failed.length} failed'}',
-      );
-      _failed(pr?.failed);
     } else if (argResults!['programs'] == true) {
       final t = Stopwatch()..start();
       final impellerc = mcsmImpellerc();
@@ -364,20 +292,6 @@ class CookCommand extends Command<int> {
       '(no editable form), ${t.elapsedMilliseconds} ms',
     );
   }
-}
-
-/// The folder with `packages/mcsm_look_scene`'s shader sources: the release
-/// that holds this tool or the repository of the working directory.
-String _sourceRoot() {
-  final root = mcsmRoot();
-  if (root == null ||
-      !Directory('$root/packages/mcsm_look_scene').existsSync()) {
-    throw StateError(
-      'no shader sources of mcsm_look_scene: run inside the mcsm repository '
-      'or from a release',
-    );
-  }
-  return root;
 }
 
 void _writeJson(String path, Object? v) => File(path)

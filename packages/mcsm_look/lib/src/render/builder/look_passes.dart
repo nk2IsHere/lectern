@@ -41,8 +41,10 @@ import '../frame_source.dart';
 import '../msvc_sort.dart';
 import '../overlay_source.dart';
 import '../shader_index.dart';
+import '../tables/effect_table.g.dart';
 import '../texture_file.dart';
 import 'agent_reads.dart';
+import 'effect_programs.dart';
 import 'frame_builder.dart';
 import 'frame_context.dart';
 import 'mirrored_camera.dart';
@@ -60,6 +62,7 @@ part 'look_kept.dart';
 part 'look_outline_plan.dart';
 part 'look_particle_plan.dart';
 part 'look_post_plan.dart';
+part 'look_programs.dart';
 part 'look_render_textures.dart';
 part 'look_screen_overlays.dart';
 part 'look_shadow_keep.dart';
@@ -71,7 +74,7 @@ part 'skin_once.dart';
 
 /// S1's frame on the renderer (the renderer merge): built from the frame
 /// source as S1's look draws it on flutter_scene, through S1's programs
-/// (`S1/…`, cooked from its `.fmat` materials) and the same constants
+/// (the app's effects, [LookPrograms]) and the same constants
 /// (draw_constants.dart): the shown 3D scene's shadows, main pass and
 /// display chain, then each UI scene and other 3D scene drawn over it as
 /// its own layer (look_views.dart).
@@ -81,11 +84,9 @@ class LookPasses extends PassSet {
   /// The slice directory (meshes and textures).
   final String slice;
 
-  /// The slice's plain programs in its `shaders/`, which the frame context
-  /// holds (the one builder's spec, fold 2).
-  late final ShaderIndex index =
-      ShaderIndex.load(slice) ??
-      (throw StateError('no cooked programs in $slice'));
+  /// The frame context's index, which holds no programs: S1's programs are
+  /// the app's.
+  late final _index = ShaderIndex.empty(OverlaySource(slice).at('shaders'));
 
   /// The context the frame being built goes into: its targets, passes and
   /// frame roles' bytes.
@@ -98,14 +99,9 @@ class LookPasses extends PassSet {
   /// the last frame's (the one builder's spec, fold 3).
   final _slots = FrameSlots();
 
-  /// Whether the slice's pulled programs draw skinned draws skinned once a
-  /// frame (skin_once.dart, [skinOnceCooked]); without it each skins in its
-  /// vertex stage.
-  bool skinOnce = false;
-
-  /// Whether the slice's cook has the glow mask's MAX programs
-  /// ([glowMaxCooked]).
-  late final bool _hasGlowMax = glowMaxCooked(slice);
+  /// Whether skinned draws are skinned once a frame (skin_once.dart).
+  /// Without it each skins in its vertex stage.
+  bool skinOnce = true;
 
   /// The tag on the targets of the scenes being built: none at the view's
   /// size, `@w` at a render scale's work size, so the 3D scenes and the UI
@@ -649,24 +645,16 @@ class LookPasses extends PassSet {
     return textures.isEmpty ? passes : [...textures, ...passes];
   }
 
-  /// The TtMesh programs for a draw of [kind]: opaque, alpha blend (with
-  /// the agent's depth write on its alpha path), or add, as the look picks
-  /// the `.fmat` (ttMeshMaterialAsset).
-  static (String, String) _programs(
-    DrawBlend kind,
-    bool depthWrite,
-    bool skinned,
-  ) {
-    final name = switch (kind) {
-      DrawBlend.opaque => 'TtMesh',
-      DrawBlend.add => 'TtMeshAdd',
-      _ when depthWrite && kind == DrawBlend.blend => 'TtMeshBlendDepth',
-      _ => 'TtMeshBlend',
-    };
-    return (
-      'S1/$name${skinned ? 'Skinned' : 'Unskinned'}Vertex.vert',
-      'S1/$name.frag',
-    );
+  /// The main pass's program of a draw of [kind]: opaque, add or the
+  /// blended kinds, as the look picks the `.fmat` (ttMeshMaterialAsset).
+  /// The vertex stage and the pixel stage's ids.
+  static (String, String) _programs(DrawBlend kind, bool skinned) {
+    final p = LookPrograms.mesh(skinned, switch (kind) {
+      DrawBlend.opaque => 0,
+      DrawBlend.add => 1,
+      _ => 2,
+    });
+    return (p.vertex, p.pixel);
   }
 
   /// The colour blend of a draw of [kind]: none when opaque; flutter_scene's

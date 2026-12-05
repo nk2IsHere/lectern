@@ -68,9 +68,9 @@ enum PlanKind {
   /// scenes), so a capture builds every frame.
   exePasses(drawsCursor: true, everyFrame: true),
 
-  /// The Telltale effects over the programs the slice's cook wrote
-  /// (`mcsm cook <slice> --programs`: `cooked/`): LookPlanMaker. Its frames
-  /// hold the game's cursor too, and a capture builds only its shots.
+  /// The Telltale effects over the app's programs and the slice's cooked
+  /// scenes (`mcsm cook <slice> --programs`: `cooked/`): LookPlanMaker. Its
+  /// frames hold the game's cursor too, and a capture builds only its shots.
   ttEffects(drawsCursor: true, everyFrame: false);
 
   const PlanKind({required this.drawsCursor, required this.everyFrame});
@@ -81,13 +81,17 @@ enum PlanKind {
   static PlanKind of(String slice) =>
       sliceSeasonName(slice) == 's2' ? exePasses : ttEffects;
 
-  /// The shaders the runner draws [slice] with; null when it has none.
-  ShaderIndex? shadersOf(String slice) => ShaderIndex.load(slice);
+  /// The shaders the runner draws [slice] with; null when it has none. The
+  /// Telltale effects' programs are all the app's.
+  ShaderIndex? shadersOf(String slice) => switch (this) {
+    exePasses => ShaderIndex.load(slice),
+    ttEffects => ShaderIndex.empty(OverlaySource(slice).at('shaders')),
+  };
 
   /// What the slice lacks when [shadersOf] finds nothing.
   String get missing => switch (this) {
     exePasses => 'effect shaders',
-    ttEffects => 'cooked programs (mcsm cook <slice> --programs)',
+    ttEffects => 'shaders',
   };
 
   /// A plan maker over [view] on this isolate.

@@ -145,9 +145,6 @@ Future<void> lookRoutePlan(List<String> args) async {
         cursorOf: args.contains('--cursor') ? () => _cursorOf(g) : null,
       );
   final look = LookPasses(slice)
-    // As the player: skinned draws skinned once where the slice's cooked
-    // programs take it (its plans replay with them).
-    ..skinOnce = skinOnceCooked(slice)
     // --render-pref=<key>=<value> (repeatable): of the run's render
     // settings S1's frame takes "Render - Scale".
     ..prefs = RenderPrefs.fromPrefs({

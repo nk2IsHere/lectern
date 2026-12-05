@@ -229,7 +229,7 @@ extension _TtShadowKeep on LookPasses {
     return DrawPlan(
       label: 'caster ${set.draw.label}',
       vertex: set.draw.vertex,
-      pixel: 'S1/TtShadowCasterFragment.frag',
+      pixel: LookPrograms.caster,
       geometry: set.draw.geometry,
       state: DrawState(
         cull: set.doubleSided ? 'none' : 'back',
@@ -308,8 +308,8 @@ extension _TtShadowKeep on LookPasses {
     return _FilterMemo(
       DrawPlan(
         label: name,
-        vertex: 'S1/FullscreenVertex.vert',
-        pixel: 'S1/TtShadowFilter8Fragment.frag',
+        vertex: LookPrograms.screen,
+        pixel: LookPrograms.occlusionFilter,
         geometry: InlineGeometry(LookPasses._quad, 8, const {
           0: ('R32G32_FLOAT', 0),
         }, 6),

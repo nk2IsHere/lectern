@@ -31,4 +31,20 @@ void main() {
       same(set.records['depth/shadow.SKINNED_1.PULLED_1.vert']),
     );
   });
+
+  test("the runner's culling kernels are the set's under the runner's ids", () {
+    final set = FramePrograms([], {
+      'compute/pulled_cull.comp': _record('compute'),
+      'post/screen.vert': _record('vertex'),
+    });
+    expect(
+      set.records['PulledCull/cull.comp'],
+      same(set.records['compute/pulled_cull.comp']),
+    );
+    expect(set.has('PulledCull/cull_cascades.comp'), isFalse);
+    expect(
+      set.pulled.records['PulledCull/cull.comp'],
+      same(set.records['compute/pulled_cull.comp']),
+    );
+  });
 }

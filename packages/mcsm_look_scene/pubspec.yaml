@@ -1,5 +1,5 @@
 name: mcsm_look_scene
-description: "The renderer's runner on Flutter GPU (both seasons' frame plans) and the S1 shader sources the cook compiles."
+description: "The renderer's runner on Flutter GPU (both seasons' frame plans) and the effects that the app compiles."
 publish_to: none
 environment:
   sdk: ^3.10.0

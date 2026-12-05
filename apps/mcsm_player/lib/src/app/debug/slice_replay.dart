@@ -4,10 +4,10 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_look_scene/mcsm_look_scene.dart';
-import 'package:mcsm_paths/mcsm_paths.dart' show sliceSeasonName;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_render/prismarine_render.dart';
 
+import '../session/plan_maker.dart';
 import '../session/program_log.dart';
 
 /// `--plan-replay=<dir> --slice=<slice>`: runs a frame plan (either
@@ -30,18 +30,20 @@ Future<void> runPlanReplay(
   if (FramePrograms.loaded == null) {
     await FramePrograms.load(rootBundle.load, rootBundle.loadString);
   }
-  // Both seasons' plain programs are in the slice's `shaders/`.
+  // S2's plain programs are in the slice's `shaders/`, S1's are the app's.
+  final kind = PlanKind.of(slice);
   final index =
-      ShaderIndex.load(slice) ?? (throw StateError('$slice has no shaders/'));
+      kind.shadersOf(slice) ?? (throw StateError('$slice has no shaders/'));
   final runner = FrameRunner(
     Assets(slice, index, library: sliceLibraryShaders(slice)),
     sliceShaders,
   );
   final cooked = slicePulledSource(slice);
   // An S1 slice draws its pulled passes with S1's layout.
-  final s1 = sliceSeasonName(slice) != 's2';
   if (cooked != null) {
-    runner.pulled = s1 ? ttPulledFrom(cooked) : pulledFrom(cooked);
+    runner.pulled = kind == PlanKind.ttEffects
+        ? ttPulledFrom(cooked)
+        : pulledFrom(cooked);
   }
   ProgramLog.shared?.watch(runner);
   // MCSM_REPLAY_PARTS=<pass>,…: the GPU time of the parts of the frame that

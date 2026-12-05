@@ -11,7 +11,10 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 /// assets. A slice's [RenderAssets] finds them beside its own by their ids,
 /// such as `Frame/quad.vert` and `post/final_resolve.frag`.
 class FramePrograms {
-  FramePrograms(this._libraries, this.records) : _entries = const {};
+  /// The set of [records] in [_libraries]. The programs that the runner
+  /// draws by ids of its own ([runnerIds]) join [records] under those ids.
+  FramePrograms(this._libraries, this.records)
+    : _entries = _runnerEntries(records);
 
   FramePrograms._view(this._libraries, this.records, this._entries);
 
@@ -44,7 +47,32 @@ class FramePrograms {
         out[id] = r;
       }
     }
+    for (final alias in runnerIds.keys) {
+      if (records[alias] case final r?) {
+        out[alias] = r;
+        entries[alias] = _entries[alias] ?? alias;
+      }
+    }
     return FramePrograms._view(_libraries, out, entries);
+  }
+
+  /// The programs that prismarine's runner draws by ids of its own, the
+  /// pulled passes' culling kernels, and the ids of the set's programs that
+  /// stand for them.
+  static const runnerIds = {
+    'PulledCull/cull.comp': 'compute/pulled_cull.comp',
+    'PulledCull/cull_cascades.comp': 'compute/pulled_cull_cascades.comp',
+  };
+
+  static Map<String, String> _runnerEntries(Map<String, ShaderRecord> records) {
+    final entries = <String, String>{};
+    for (final MapEntry(key: alias, value: id) in runnerIds.entries) {
+      if (records[id] case final r?) {
+        records[alias] = r;
+        entries[alias] = id;
+      }
+    }
+    return entries;
   }
 
   /// The start of the names of a material's textures, which a pulled pass

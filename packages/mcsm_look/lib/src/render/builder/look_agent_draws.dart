@@ -275,11 +275,7 @@ extension _TtAgentDraws on LookPasses {
         continue;
       }
       final skinned = prim.palette != null;
-      final (vs, ps) = LookPasses._programs(
-        kind,
-        look.blendDepthWrite,
-        skinned,
-      );
+      final (vs, ps) = LookPasses._programs(kind, skinned);
       final spec = ttSpec(tt, look);
       final specOn = specularOn(spec, solved[o]!);
       final emissiveKey = look.emissiveIntensity(

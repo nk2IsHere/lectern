@@ -51,11 +51,11 @@ final instanceRow = instanceRowOf(const [
   RowField('sLightmapPageIndex', FieldType.float),
 ]);
 
-/// The object row of S1's pulled draws: the members of S1's `S1Object`
-/// block in its order (tools/mcsm look_programs.dart: flutter_scene's
-/// instance attributes as a block), so the pulled programs read them from
-/// the row unchanged; the renderer's fields follow (objectRowFields). S1's
-/// batches have no sphere, so the culling stage never reads it.
+/// The object row of S1's pulled draws, the members of the draw's
+/// `S1Object` block in its order, flutter_scene's instance attributes. The
+/// renderer's fields follow (objectRowFields). S1's effects read the row
+/// with mcsm_look_scene's `bodies/scene/pulled_rows.glsl`. S1's batches have
+/// no sphere, which the culling stage does not read.
 final ttObjectRow = objectRowOf(const [
   RowField('model_transform_0', FieldType.vec4),
   RowField('model_transform_1', FieldType.vec4),
@@ -64,9 +64,8 @@ final ttObjectRow = objectRowOf(const [
   RowField('instance_color', FieldType.vec4),
 ]);
 
-/// S1's material textures in the order of their layer slots: the pulled
-/// programs (tools/mcsm pulled_tt_program.dart) and the runner's layout for
-/// S1 name them so.
+/// S1's material textures in the order of their layer slots, as S1's
+/// effects and the runner's layout for S1 read them.
 const ttMaterialTextures = [
   'diffuse_map',
   'light_map',

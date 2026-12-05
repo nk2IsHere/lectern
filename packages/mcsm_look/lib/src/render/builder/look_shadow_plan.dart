@@ -601,7 +601,7 @@ extension _TtShadowPlan on LookPasses {
   ) => DrawPlan(
     label: 'occlusion ${set.draw.label}',
     vertex: set.draw.vertex,
-    pixel: 'S1/TtShadowOcclusion8DepthFragment.frag',
+    pixel: LookPrograms.occlusion,
     geometry: set.draw.geometry,
     state: DrawState(
       cull: set.doubleSided ? 'none' : 'back',

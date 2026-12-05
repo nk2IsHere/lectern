@@ -59,9 +59,7 @@ class LookPlanMaker implements PlanMaker {
       screenQuadsOf: () => view.screenQuads,
       cursorOf: () => gameCursorOf(view),
     )..particleEmitters = particles;
-    final builder = FrameBuilder(
-      LookPasses(slice)..skinOnce = skinOnceCooked(slice),
-    );
+    final builder = FrameBuilder(LookPasses(slice));
     return LookPlanMaker._(view, slice, builder, source, particles);
   }
 

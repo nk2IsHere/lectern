@@ -790,14 +790,11 @@ final ttPulledLayout = PulledLayout(
   frustumPlanes: frustumPlanes,
 );
 
-/// S1's pulled passes over its cooked cache [root] (`pulledSource`).
+/// S1's pulled passes over its cooked cache [root] (`pulledSource`), with
+/// the app's programs.
 Pulled ttPulledFrom(FileSource root) => Pulled(
   root,
-  Assets(
-    root.label,
-    ShaderIndex.loadFrom(root) ??
-        (throw StateError('no cooked shaders in ${root.label}')),
-  ),
+  Assets(root.label, ShaderIndex.empty(root.at('shaders'))),
   ttPulledLayout,
 );
 

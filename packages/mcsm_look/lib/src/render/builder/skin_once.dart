@@ -3,30 +3,9 @@ part of 'look_passes.dart';
 // S1's skinned draws skinned once a frame (the one-builder spec's E): our
 // program, `Frame/skin.comp`, writes each skinned primitive's world
 // vertices into one buffer, and each draw that skinned in its vertex stage
-// (a `*SkinnedVertex` program with its JointInfo block) is drawn as an
-// unskinned one at an identity object, reading position, normal and
-// tangent from that buffer. A build without our program set (a debug
-// build) keeps the vertex stage's skinning.
-
-/// The file S1's cook writes beside its pulled programs naming what they
-/// take (`cooked/shaders/features.json`): `skinOnce`, its unskinned vertex
-/// stages reading the skinning output ([LookPasses.skinOnce]).
-const cookFeaturesFile = 'features.json';
-
-/// Whether S1's skinned draws are skinned once a frame in [slice]: its
-/// cooked programs take it ([cookFeaturesFile]). In the player the
-/// treehouse's frames then differ from run to run on a few silhouette
-/// pixels (D1's frames 19 and 26, ~20 pixels), which the owner judged
-/// unnoticeable (the one-builder spec, "Open").
-bool skinOnceCooked(String slice) {
-  final f = sliceGameFile(slice, 'cooked/shaders/$cookFeaturesFile');
-  if (f == null) return false;
-  try {
-    return (jsonDecode(f.readAsString()) as Map)['skinOnce'] == true;
-  } on FormatException {
-    return false;
-  }
-}
+// (a skinned form of the vertex stage with its JointInfo block) is drawn as
+// an unskinned one at an identity object, reading position, normal and
+// tangent from that buffer.
 
 /// Our skinning program in the app's program set.
 const _skinProgram = 'Frame/skin.comp';
@@ -168,7 +147,7 @@ extension _SkinOnceDraws on LookPasses {
     final g = d.geometry;
     if (joints == null ||
         g is! DrawMeshGeometry ||
-        !d.vertex.endsWith('SkinnedVertex.vert')) {
+        !LookPrograms.skinned(d.vertex)) {
       return d;
     }
     final skinned = d.vertexResources.blocks['FrameInfo'];
@@ -207,10 +186,7 @@ extension _SkinOnceDraws on LookPasses {
     final at = place.at * 4;
     final plan = DrawPlan(
       label: d.label,
-      vertex: d.vertex.replaceFirst(
-        'SkinnedVertex.vert',
-        'UnskinnedVertex.vert',
-      ),
+      vertex: LookPrograms.unskinned(d.vertex),
       pixel: d.pixel,
       geometry: DrawMeshGeometry(
         g.mesh,

@@ -72,19 +72,16 @@ extension _TtOutlinePlan on LookPasses {
     }
     final bytes = params.buffer.asUint8List();
     final skinned = prim.palette != null;
-    final name = tt.blend
-        ? 'TtOutlineBlend'
-        : tt.flags & 0x10 != 0
-        ? 'TtOutline2s'
-        : 'TtOutline';
+    final program = LookPrograms.outline(skinned);
+    final twoSided = !tt.blend && tt.flags & 0x10 != 0;
     return (
       DrawPlan(
         label: label,
-        vertex: 'S1/$name${skinned ? 'Skinned' : 'Unskinned'}Vertex.vert',
-        pixel: 'S1/$name.frag',
+        vertex: program.vertex,
+        pixel: program.pixel,
         geometry: DrawMeshGeometry(mesh, 0, 0, prim.indices),
         state: DrawState(
-          cull: name == 'TtOutline2s' ? 'none' : 'front',
+          cull: twoSided ? 'none' : 'front',
           frontCounterClockwise: true,
           depthWrite: !tt.blend,
           blends: [

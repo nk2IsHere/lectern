@@ -38,9 +38,13 @@ const effectTable = <String, EffectInfo>{
       (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
       (name: 'PULLED', values: [0, 1], vertex: true, pixel: false),
     ],
-    constants: [
-      (name: 'CASCADE', id: 0),
-      (name: 'CLIP_PLANES', id: 1),
+    constants: [(name: 'CASCADE', id: 0), (name: 'CLIP_PLANES', id: 1)],
+  ),
+  'depth/view_depth': EffectInfo(
+    'mesh/mesh_four_lights.vert',
+    'depth/view_depth.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
     ],
   ),
   'hbao/ao': EffectInfo(
@@ -50,24 +54,17 @@ const effectTable = <String, EffectInfo>{
       (name: 'DEINTERLEAVED', values: [0, 1], vertex: false, pixel: true),
       (name: 'RECONSTRUCT_NORMALS', values: [0, 1], vertex: false, pixel: true),
     ],
-    constants: [
-      (name: 'QUALITY', id: 0),
-    ],
+    constants: [(name: 'QUALITY', id: 0)],
   ),
   'hbao/blur': EffectInfo(
     'post/screen.vert',
     'hbao/blur.frag',
-    constants: [
-      (name: 'VERTICAL', id: 0),
-      (name: 'WIDTH', id: 1),
-    ],
+    constants: [(name: 'VERTICAL', id: 0), (name: 'WIDTH', id: 1)],
   ),
   'hbao/deinterleave_depth': EffectInfo(
     'post/screen.vert',
     'hbao/deinterleave_depth.frag',
-    constants: [
-      (name: 'DEINTERLEAVE', id: 0),
-    ],
+    constants: [(name: 'DEINTERLEAVE', id: 0)],
   ),
   'hbao/deinterleave_normals': EffectInfo(
     'post/screen.vert',
@@ -75,15 +72,32 @@ const effectTable = <String, EffectInfo>{
     statics: [
       (name: 'RECONSTRUCT_NORMALS', values: [0, 1], vertex: false, pixel: true),
     ],
-    constants: [
-      (name: 'DEINTERLEAVE', id: 0),
-    ],
+    constants: [(name: 'DEINTERLEAVE', id: 0)],
   ),
   'hbao/reinterleave': EffectInfo(
     'post/screen.vert',
     'hbao/reinterleave.frag',
-    constants: [
-      (name: 'DEINTERLEAVE', id: 0),
+    constants: [(name: 'DEINTERLEAVE', id: 0)],
+  ),
+  'mesh/glow_emissive_mask': EffectInfo(
+    'mesh/mesh_four_lights.vert',
+    'mesh/glow_emissive_mask.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+    ],
+  ),
+  'mesh/glow_emissive_max': EffectInfo(
+    'mesh/mesh_four_lights.vert',
+    'mesh/glow_emissive_max.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+    ],
+  ),
+  'mesh/glow_mask': EffectInfo(
+    'mesh/mesh_four_lights.vert',
+    'mesh/glow_mask.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
     ],
   ),
   'mesh/mesh_clustered': EffectInfo(
@@ -109,6 +123,21 @@ const effectTable = <String, EffectInfo>{
       (name: 'SPECULAR_MAP', id: 3),
       (name: 'EMISSIVE_MAP', id: 4),
       (name: 'ENVIRONMENT', id: 5),
+    ],
+  ),
+  'mesh/mesh_four_lights': EffectInfo(
+    'mesh/mesh_four_lights.vert',
+    'mesh/mesh_four_lights.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+      (name: 'BLEND', values: [0, 1, 2], vertex: false, pixel: true),
+    ],
+  ),
+  'mesh/outline_hull': EffectInfo(
+    'mesh/outline_hull.vert',
+    'mesh/outline_hull.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
     ],
   ),
   'particle/particle': EffectInfo(
@@ -142,9 +171,18 @@ const effectTable = <String, EffectInfo>{
     'post/screen.vert',
     'post/dof_blur_rows.frag',
   ),
-  'post/dof_half': EffectInfo(
-    'post/screen.vert',
-    'post/dof_half.frag',
+  'post/dof_blur_taps': EffectInfo(
+    'post/screen_ndc.vert',
+    'post/dof_blur_taps.frag',
+  ),
+  'post/dof_composite': EffectInfo(
+    'post/screen_ndc.vert',
+    'post/dof_composite.frag',
+  ),
+  'post/dof_half': EffectInfo('post/screen.vert', 'post/dof_half.frag'),
+  'post/dof_half_box': EffectInfo(
+    'post/screen_ndc.vert',
+    'post/dof_half_box.frag',
   ),
   'post/dof_near': EffectInfo(
     'post/screen.vert',
@@ -153,54 +191,76 @@ const effectTable = <String, EffectInfo>{
       (name: 'OF_NEAR', values: [0, 1], vertex: false, pixel: true),
     ],
   ),
-  'post/dof_reach': EffectInfo(
-    'post/screen.vert',
-    'post/dof_reach.frag',
-  ),
+  'post/dof_reach': EffectInfo('post/screen.vert', 'post/dof_reach.frag'),
   'post/final_resolve': EffectInfo(
     'post/screen.vert',
     'post/final_resolve.frag',
-    constants: [
-      (name: 'EXTENDED_RANGE', id: 0),
-    ],
+    constants: [(name: 'EXTENDED_RANGE', id: 0)],
   ),
+  'post/fxaa': EffectInfo('post/screen_ndc.vert', 'post/fxaa.frag'),
   'post/gaussian_blur': EffectInfo(
     'post/gaussian_blur.vert',
     'post/gaussian_blur.frag',
-    constants: [
-      (name: 'VERTICAL', id: 0),
-    ],
+    constants: [(name: 'VERTICAL', id: 0)],
   ),
-  'post/glow': EffectInfo(
-    'post/screen.vert',
-    'post/glow.frag',
-  ),
-  'post/glow_prepare': EffectInfo(
-    'post/screen.vert',
-    'post/glow_prepare.frag',
-  ),
-  'post/linear_depth': EffectInfo(
-    'post/screen.vert',
-    'post/linear_depth.frag',
-  ),
-  'post/mip_array': EffectInfo(
-    'post/mip.vert',
-    'post/mip_array.frag',
-  ),
-  'post/motion_blur': EffectInfo(
-    'post/screen.vert',
-    'post/motion_blur.frag',
-  ),
+  'post/glow': EffectInfo('post/screen.vert', 'post/glow.frag'),
+  'post/glow_prepare': EffectInfo('post/screen.vert', 'post/glow_prepare.frag'),
+  'post/linear_depth': EffectInfo('post/screen.vert', 'post/linear_depth.frag'),
+  'post/mip_array': EffectInfo('post/mip.vert', 'post/mip_array.frag'),
+  'post/motion_blur': EffectInfo('post/screen.vert', 'post/motion_blur.frag'),
   'post/radial_blur': EffectInfo(
     'post/radial_blur.vert',
     'post/radial_blur.frag',
   ),
-  'post/smaa_final': EffectInfo(
-    'post/smaa_final.vert',
-    'post/smaa_final.frag',
+  'post/rgbm_blur': EffectInfo('post/screen_ndc.vert', 'post/rgbm_blur.frag'),
+  'post/rgbm_encode': EffectInfo(
+    'post/screen_ndc.vert',
+    'post/rgbm_encode.frag',
   ),
+  'post/rgbm_glow_composite': EffectInfo(
+    'post/screen_ndc.vert',
+    'post/rgbm_glow_composite.frag',
+  ),
+  'post/rgbm_glow_prepare': EffectInfo(
+    'post/screen_ndc.vert',
+    'post/rgbm_glow_prepare.frag',
+    statics: [
+      (name: 'OVER', values: [0, 1], vertex: false, pixel: true),
+    ],
+  ),
+  'post/scene_resolve': EffectInfo(
+    'post/screen_ndc.vert',
+    'post/scene_resolve.frag',
+  ),
+  'post/smaa27_blend': EffectInfo(
+    'post/screen_ndc.vert',
+    'post/smaa27_blend.frag',
+  ),
+  'post/smaa27_weights': EffectInfo(
+    'post/screen_ndc.vert',
+    'post/smaa27_weights.frag',
+  ),
+  'post/smaa_final': EffectInfo('post/smaa_final.vert', 'post/smaa_final.frag'),
   'post/smaa_weights': EffectInfo(
     'post/smaa_weights.vert',
     'post/smaa_weights.frag',
+  ),
+  'shadow/caster': EffectInfo(
+    'mesh/mesh_four_lights.vert',
+    'shadow/caster.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+    ],
+  ),
+  'shadow/occlusion': EffectInfo(
+    'mesh/mesh_four_lights.vert',
+    'shadow/occlusion.frag',
+    statics: [
+      (name: 'SKINNED', values: [0, 1], vertex: true, pixel: false),
+    ],
+  ),
+  'shadow/occlusion_filter': EffectInfo(
+    'post/screen_ndc.vert',
+    'shadow/occlusion_filter.frag',
   ),
 };

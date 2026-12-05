@@ -33,7 +33,7 @@ extension _TtViews on LookPasses {
     _aaOpen = true;
     _aaStarted = false;
     final c = _context = FrameContext(
-      index,
+      _index,
       width: width,
       height: height,
       slots: _slots,
@@ -212,8 +212,8 @@ extension _TtViews on LookPasses {
   /// alpha`.
   DrawPlan _resolve({String input = 'hdr', bool over = false}) => DrawPlan(
     label: over ? 'over' : 'resolve',
-    vertex: 'S1/FullscreenVertex.vert',
-    pixel: 'S1/FlutterSceneResolve.frag',
+    vertex: LookPrograms.screen,
+    pixel: LookPrograms.resolve,
     // flutter_scene's full-screen quad: two triangles of vec2 positions.
     geometry: InlineGeometry(LookPasses._quad, 8, const {
       0: ('R32G32_FLOAT', 0),

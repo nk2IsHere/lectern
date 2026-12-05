@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:mcsm_look/mcsm_look.dart' show instanceRow, objectRow;
+import 'package:mcsm_look/mcsm_look.dart'
+    show instanceRow, objectRow, ttObjectRow;
 import 'package:mcsm_tool/src/cook/cook_programs.dart';
 import 'package:mcsm_tool/src/cook/pulled_program.dart';
 import 'package:test/test.dart';
@@ -232,5 +233,35 @@ void main() {
     expect(body, contains('pulledCascade = cluster >> $cascadeShift;'));
     expect(body, contains('cluster &= ${(1 << cascadeShift) - 1}u;'));
     expect(body, contains('cluster * ${clusterIndices}u'));
+  });
+
+  test("the app's rows of S1's pulled stages are the cook's rows", () {
+    final body = File(
+      '../../packages/mcsm_look_scene/shaders/effects/bodies/scene/'
+      'pulled_rows.glsl',
+    ).readAsStringSync();
+    for (final part in [
+      ttObjectRow.glslStruct(),
+      ttObjectRow.glslLoader('pulledObjects.d'),
+      instanceRow.glslStruct(),
+      instanceRow.glslLoader('pulledInstances.d'),
+    ]) {
+      expect(body, contains(part.trimRight()));
+    }
+    final vertex = File(
+      '../../packages/mcsm_look_scene/shaders/effects/bodies/scene/'
+      'pulled_vertex.glsl',
+    ).readAsStringSync();
+    expect(vertex, contains('cluster * ${clusterIndices}u'));
+    expect(vertex, contains('(Instance.flags >> ${skinStrideShift}u) & 0xffu'));
+  });
+
+  test("the app's culling kernels are the cook's", () {
+    String kernel(String name) =>
+        File('../../packages/mcsm_look_scene/shaders/effects/compute/$name')
+            .readAsStringSync()
+            .replaceAll(RegExp(r'^//[^\n]*\n', multiLine: true), '');
+    expect(kernel('pulled_cull.comp'), pulledCullShader());
+    expect(kernel('pulled_cull_cascades.comp'), pulledCascadeCullShader());
   });
 }

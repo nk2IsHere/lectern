@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -67,7 +68,21 @@ final class OverlaySource implements FileSource {
 }
 
 // alloc-cold: once per run that draws a slice.
-/// The cooked cache of the overlay folder [slice] as `pulledSource` finds
-/// it, in either form, or null.
-FileSource? slicePulledSource(String slice) =>
-    pulledSource(OverlaySource(slice));
+/// The cooked cache of the overlay folder [slice] in either form, or null.
+/// An S2 cache is the one that `pulledSource` finds. An S1 cache holds no
+/// programs, as S1's programs are the app's, and is whole when every
+/// scene's `cooked.json` is of [cookVersion].
+FileSource? slicePulledSource(String slice) {
+  final s = OverlaySource(slice);
+  if (sliceSeasonName(slice) == 's2') return pulledSource(s);
+  final dir = s.at('cooked');
+  var scenes = 0;
+  for (final d in dir.folders('')) {
+    final f = '$d/cooked.json';
+    if (!dir.exists(f)) continue;
+    final j = jsonDecode(utf8.decode(dir.read(f)));
+    if (j is! Map || j['version'] != cookVersion) return null;
+    scenes++;
+  }
+  return scenes == 0 ? null : dir;
+}

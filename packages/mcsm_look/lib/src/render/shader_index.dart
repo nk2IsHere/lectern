@@ -112,6 +112,11 @@ class ShaderIndex {
   /// (value type, array count, scalar offset).
   final Map<int, Map<String, ({int type, int count, int offset})>> members;
 
+  /// An index of [files] without programs, for a slice whose programs are
+  /// all the app's.
+  static ShaderIndex empty(FileSource files) =>
+      ShaderIndex._(files, const {}, _SourceShaders(files, const {}), const {});
+
   /// The index of `<sliceDir>/shaders` in the overlay folder [sliceDir]
   /// of either form, or null when it has no programs.
   static ShaderIndex? load(String sliceDir) =>

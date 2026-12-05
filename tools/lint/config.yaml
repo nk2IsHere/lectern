@@ -3,29 +3,20 @@
 # relative to the repository root.
 code_roots: [packages/, apps/, tools/, mods/ui/packages/]
 vendored_files:
-  # The engine GLSL of S1's programs, flutter_scene 0.24.3's files (shaders/scene/LICENSE).
-  - packages/mcsm_look_scene/shaders/scene/depth_bias.glsl
-  - packages/mcsm_look_scene/shaders/scene/flutter_scene_fullscreen.vert
-  - packages/mcsm_look_scene/shaders/scene/flutter_scene_fxaa.frag
-  - packages/mcsm_look_scene/shaders/scene/flutter_scene_mask.frag
-  - packages/mcsm_look_scene/shaders/scene/flutter_scene_morph.glsl
-  - packages/mcsm_look_scene/shaders/scene/flutter_scene_resolve.frag
-  - packages/mcsm_look_scene/shaders/scene/flutter_scene_unskinned.vert
-  - packages/mcsm_look_scene/shaders/scene/flutter_scene_unskinned_body.glsl
-  - packages/mcsm_look_scene/shaders/scene/flutter_scene_unskinned_depth_body.glsl
-  - packages/mcsm_look_scene/shaders/scene/material_coverage.glsl
-  - packages/mcsm_look_scene/shaders/scene/material_debug.glsl
-  - packages/mcsm_look_scene/shaders/scene/material_inputs.glsl
-  - packages/mcsm_look_scene/shaders/scene/material_scene_inputs.glsl
-  - packages/mcsm_look_scene/shaders/scene/material_varyings.glsl
-  - packages/mcsm_look_scene/shaders/scene/material_vertex.glsl
-  - packages/mcsm_look_scene/shaders/scene/normal_transform.glsl
-  - packages/mcsm_look_scene/shaders/scene/normals.glsl
-  - packages/mcsm_look_scene/shaders/scene/pbr.glsl
-  - packages/mcsm_look_scene/shaders/scene/texture.glsl
-  - packages/mcsm_look_scene/shaders/scene/tone_mapping.glsl
-  - packages/mcsm_look_scene/shaders/scene/view_projection.glsl
-  - packages/mcsm_look_scene/shaders/scene/view_vector.glsl
+  # flutter_scene 0.24.3's files in S1's effects (shaders/effects/bodies/scene/LICENSE).
+  - packages/mcsm_look_scene/shaders/effects/bodies/scene/depth_bias.glsl
+  - packages/mcsm_look_scene/shaders/effects/bodies/scene/material_coverage.glsl
+  - packages/mcsm_look_scene/shaders/effects/bodies/scene/material_debug.glsl
+  - packages/mcsm_look_scene/shaders/effects/bodies/scene/material_inputs.glsl
+  - packages/mcsm_look_scene/shaders/effects/bodies/scene/material_varyings.glsl
+  - packages/mcsm_look_scene/shaders/effects/bodies/scene/material_vertex.glsl
+  - packages/mcsm_look_scene/shaders/effects/bodies/scene/normal_transform.glsl
+  - packages/mcsm_look_scene/shaders/effects/bodies/scene/skinned_body.glsl
+  - packages/mcsm_look_scene/shaders/effects/bodies/scene/tone_mapping.glsl
+  - packages/mcsm_look_scene/shaders/effects/bodies/scene/unskinned_body.glsl
+  - packages/mcsm_look_scene/shaders/effects/bodies/scene/view_vector.glsl
+  - packages/mcsm_look_scene/shaders/effects/post/fxaa.frag
+  - packages/mcsm_look_scene/shaders/effects/post/scene_resolve.frag
 loose_dirs: [tools/lint]
 comment_check_exempt: [tools/lint/]
 baselines:

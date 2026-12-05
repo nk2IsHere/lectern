@@ -88,13 +88,16 @@ const migrations = [
     to: 2,
     kind: MigrationKind.refresh,
     parts: ['materials'],
+    cook: ['programs'],
     why:
         "Materials carry their glTF fields: S2's with the values functions of "
         'the fields that agents override, the vertex functions of the '
         "materials that move their vertices, the depth passes' vertex "
         "colour alpha, the cloth's lobe power, each member's conversion of "
         "an agent's value and its meshes' stored streams as "
-        "`_STORED_<SEMANTIC>_<set>`, S1's from its material classification.",
+        "`_STORED_<SEMANTIC>_<set>`, S1's from its material classification. "
+        "S2's cook writes the library forms of mesh_clustered; S1's programs "
+        "are the app's and its cook removes those of its earlier cooks.",
   ),
 ];
 

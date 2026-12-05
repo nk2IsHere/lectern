@@ -27,21 +27,6 @@ class _GlowEmissive {
   final int alpha;
 }
 
-/// Whether [slice]'s cook has the programs of the glow mask's MAX pass
-/// (`_glowOver`), the mask's program among the pulled programs in
-/// `cooked/shaders/` and GlowPrepare's among the plain ones in `shaders/`.
-/// A slice cooked before them blends its alpha-path sets as `g + m − g·m`.
-bool glowMaxCooked(String slice) {
-  final s = OverlaySource(slice);
-  bool has(String tree, String file) {
-    final dir = s.at('$tree/programs/S1');
-    return dir.folders('').any((d) => dir.exists('$d/$file'));
-  }
-
-  return has('cooked/shaders', 'TtGlowEmissiveMaxFragment.frag') &&
-      has('shaders', 'TtGlowPrepareOverFragment.frag');
-}
-
 /// S1's display steps after the resolve, as its look runs them on
 /// flutter_scene (formats/telltale/visual/post.md "Passes"): the glow (the
 /// mask, CreateBufferRGBM, GlowPrepare, three separable RGBM blurs and the
@@ -158,7 +143,7 @@ extension _TtPostPlan on LookPasses {
     final carry = extended || post != null && glow;
     // The mask's alpha-path sets MAX over the opaque linear depth
     // (`_glowOver`), which the occlusion pass writes with its prepass.
-    final over = glow && _hasGlowMax && sets.any((s) => s.over);
+    final over = glow && sets.any((s) => s.over);
     final steps = <List<PassPlan> Function(String input, String output)>[
       if (glow)
         (i, o) => [
@@ -214,7 +199,7 @@ extension _TtPostPlan on LookPasses {
             [
               _fullscreen(
                 'fxaa',
-                'S1/FxaaFragment.frag',
+                LookPrograms.fxaa,
                 TargetSpec(width, height, 'R8G8B8A8_UNORM'),
                 StageResources(
                   blocks: {
@@ -336,16 +321,14 @@ extension _TtPostPlan on LookPasses {
       _glowMask(sets, prepass, overCamera != null),
       if (overCamera != null) _glowOver(sets, overCamera, targets),
       // S1: T2 = E(√C·0.25) of the unclamped scene colour.
-      step('glow_rgbm', 'glow_t2', 'S1/TtGlowRgbmFragment.frag', {
+      step('glow_rgbm', 'glow_t2', LookPrograms.rgbmEncode, {
         'scene_color': _tex('hdr'),
       }),
       // S2: L1 at W/2.
       step(
         'glow_prepare',
         'glow_l1',
-        overCamera != null
-            ? 'S1/TtGlowPrepareOverFragment.frag'
-            : 'S1/TtGlowPrepareFragment.frag',
+        LookPrograms.glowPrepare(overCamera != null),
         {
           'rgbm_color': _tex('glow_t2'),
           'glow_mask': _tex('glow_mask'),
@@ -364,7 +347,7 @@ extension _TtPostPlan on LookPasses {
           step(
             '${tmp}_h',
             tmp,
-            'S1/TtGlowBlurFragment.frag',
+            LookPrograms.rgbmBlur,
             {'source_level': _tex(source)},
             {'GlowBlurInfo': vec4(1 / t(tmp).width, 0)},
           ),
@@ -373,7 +356,7 @@ extension _TtPostPlan on LookPasses {
           step(
             '${level}_v',
             level,
-            'S1/TtGlowBlurFragment.frag',
+            LookPrograms.rgbmBlur,
             {'source_level': _tex(tmp)},
             {'GlowBlurInfo': vec4(0, 1 / t(level).height)},
           ),
@@ -385,7 +368,7 @@ extension _TtPostPlan on LookPasses {
       step(
         'glow_composite',
         output,
-        'S1/TtGlowCompositeFragment.frag',
+        LookPrograms.glowComposite,
         {
           'input_color': _tex(input),
           'rgbm_color': _tex('glow_t2'),
@@ -477,7 +460,7 @@ extension _TtPostPlan on LookPasses {
       step(
         'smaa_blend',
         'smaa_blend',
-        'S1/TtSmaaWeightsFragment.frag',
+        LookPrograms.smaaWeights,
         {
           'edges_texture': _tex('smaa_edges'),
           'area_texture': lookups.$1,
@@ -488,7 +471,7 @@ extension _TtPostPlan on LookPasses {
       step(
         'smaa_final',
         output,
-        'S1/TtSmaaBlendFragment.frag',
+        LookPrograms.smaaBlend,
         {'input_color': _tex(input), 'blend_weights': _tex('smaa_blend')},
         {0: _linearClamp, 1: _linearClamp},
         clear: false,
@@ -544,7 +527,7 @@ extension _TtPostPlan on LookPasses {
             DrawPlan(
               label: 'linear depth ${s.draw.label}',
               vertex: s.draw.vertex,
-              pixel: 'S1/TtMeshDepthSurface.frag',
+              pixel: LookPrograms.viewDepth,
               geometry: s.draw.geometry,
               state: DrawState(
                 cull: s.doubleSided ? 'none' : 'back',
@@ -634,7 +617,7 @@ extension _TtPostPlan on LookPasses {
     final near = dofGaussianWeights(5);
     final rf = DofParams.resolutionFractionAt(q);
     final hx = rf / t('dof_near_h').width, vy = rf / t('dof_near_v').height;
-    const blurShader = 'S1/TtDofBlurFragment.frag';
+    const blurShader = LookPrograms.dofBlur;
     final passes = [
       // Pass 39: colour + coc at full size (depth read at the pixel),
       // through our prepare program.
@@ -665,7 +648,7 @@ extension _TtPostPlan on LookPasses {
         ],
       ),
       // Pass 41: half size.
-      step('dof_half', 'S1/TtDofCopyFragment.frag', {
+      step('dof_half', LookPrograms.dofHalf, {
         'source_image': _tex('dof_full'),
       }, const {}),
       // Passes 42/43: steps are the target's texel × the resolution
@@ -736,7 +719,7 @@ extension _TtPostPlan on LookPasses {
         [
           _fullscreen(
             'dof_composite',
-            'S1/TtDofCompositeFragment.frag',
+            LookPrograms.dofComposite,
             t(output),
             StageResources(
               blocks: {'DofInfo': info},
@@ -786,8 +769,8 @@ extension _TtPostPlan on LookPasses {
         label: 'glow mask ${s.draw.label}',
         vertex: s.draw.vertex,
         pixel: e != null
-            ? 'S1/TtGlowEmissiveMaskFragment.frag'
-            : 'S1/MaskFragment.frag',
+            ? LookPrograms.glowEmissiveMask
+            : LookPrograms.glowMask,
         geometry: s.draw.geometry,
         state: DrawState(
           cull: s.doubleSided ? 'none' : 'back',
@@ -863,7 +846,7 @@ extension _TtPostPlan on LookPasses {
             DrawPlan(
               label: 'glow over ${s.draw.label}',
               vertex: s.draw.vertex,
-              pixel: 'S1/TtGlowEmissiveMaxFragment.frag',
+              pixel: LookPrograms.glowEmissiveMax,
               geometry: s.draw.geometry,
               state: DrawState(
                 cull: s.doubleSided ? 'none' : 'back',
@@ -936,7 +919,7 @@ extension _TtPostPlan on LookPasses {
     StageResources resources,
   ) => DrawPlan(
     label: label,
-    vertex: 'S1/FullscreenVertex.vert',
+    vertex: LookPrograms.screen,
     pixel: pixel,
     geometry: InlineGeometry(LookPasses._quad, 8, const {
       0: ('R32G32_FLOAT', 0),
