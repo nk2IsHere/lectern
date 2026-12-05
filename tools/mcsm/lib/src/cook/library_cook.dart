@@ -214,9 +214,13 @@ void writeLibraryPrograms(
               ? library
               : bodies[path] ??= File('$effects/$path').readAsStringSync(),
         );
-        // The index reads an input's location and semantic from its
-        // declaration as it stands.
+        // The index reads an input's location and semantic and a block's
+        // rows from its declaration as it stands.
         final inputs = text
+            .replaceAll(
+              'uvec4 data[LIBRARY_ROWS];',
+              'uvec4 data[${rows[stage]}];',
+            )
             .replaceAll(
               'layout(location = LIBRARY_COLOR_LOCATION) in vec4 '
                   'LIBRARY_COLOR_NAME;',
@@ -228,10 +232,57 @@ void writeLibraryPrograms(
               'layout(location = $uv2) in vec2 vsi${uv2}_TEXCOORD2;',
             );
         final suffix = pulled == 1 ? '.pulled' : '';
+        _checkInterface(
+          '${p.name}$suffix.$stage',
+          inputs,
+          stage,
+          p.form,
+          rows[stage]!,
+          pulled: pulled == 1,
+        );
         File('${dst.path}/${p.name}$suffix.$stage')
           ..createSync(recursive: true)
           ..writeAsStringSync(inputs);
       }
+    }
+  }
+}
+
+/// Throws a [StateError] for the stage [text] of the form [name] whose
+/// interface the shader index reads otherwise than its draw binds it. An
+/// unpulled draw binds [rows] rows of BufferMaterialMain and the vertex
+/// colour and the third UV set of [form] as COLOR0 and TEXCOORD2. A
+/// [pulled] form reads them from the material rows and the pools.
+void _checkInterface(
+  String name,
+  String text,
+  String stage,
+  Map<String, int> form,
+  int rows, {
+  required bool pulled,
+}) {
+  if (pulled) return;
+  final record = shaderRecordFromSource(text, stage);
+  final blocks = (record['blocks'] as List).cast<Map<String, Object?>>();
+  final main = blocks.where((b) => b['name'] == 'BufferMaterialMain');
+  final read = main.isEmpty ? 0 : main.first['rows'] as int;
+  if (read != rows) {
+    throw StateError(
+      '$name: the shader index reads $read rows of BufferMaterialMain '
+      'where the form declares $rows',
+    );
+  }
+  if (stage != 'vert') return;
+  final inputs = {
+    for (final a in (record['attributes'] as List? ?? const []).cast<Map>())
+      '${a['semantic']}${a['index']}',
+  };
+  for (final (flag, input) in const [
+    ('COLOR', 'COLOR0'),
+    ('UV2', 'TEXCOORD2'),
+  ]) {
+    if (form[flag] == 1 && !inputs.contains(input)) {
+      throw StateError('$name: the shader index reads no $input input');
     }
   }
 }
