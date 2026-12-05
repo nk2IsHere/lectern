@@ -42,6 +42,7 @@ part 'mesh_draw_kept.dart';
 part 'mesh_draw_keys.dart';
 part 'mesh_draw_lights.dart';
 part 'mesh_draw_plan.dart';
+part 'mesh_draw_refusal.dart';
 part 'mesh_draw_rigs.dart';
 part 'mesh_draw_rows.dart';
 part 'mesh_draw_standard.dart';

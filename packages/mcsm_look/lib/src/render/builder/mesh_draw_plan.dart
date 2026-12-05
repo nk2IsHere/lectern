@@ -252,6 +252,14 @@ DrawPlan _newMeshDrawPlan(
     7 => linearDepthEffect(f.index, key, pass),
     _ => null,
   };
+  if (effectDraw == null && sliceProgramCensus != null) {
+    sliceProgramCensus!(
+      passType,
+      label,
+      key,
+      _refusal(f, d, key, pass, passType),
+    );
+  }
   // The alpha form and mesh_clustered read the standard block in place of
   // the exe's. mesh_clustered binds the material's textures by role, and a
   // library form with a custom surface by the surface's samplers with its

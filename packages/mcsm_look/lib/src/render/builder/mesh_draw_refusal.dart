@@ -1,0 +1,88 @@
+part of 'mesh_draws.dart';
+
+/// Receives every mesh draw made anew that no effect of the app draws, with
+/// its pass type, label, program key and the first test of the effects'
+/// choice that it fails. Null leaves the builder without the census.
+void Function(int passType, String label, ProgramKey key, String reason)?
+sliceProgramCensus;
+
+/// The first test of the effects' choice for [d]'s draw in pass type
+/// [passType] that the draw fails.
+// alloc-cold: a census of draws made anew.
+String _refusal(
+  BuildFrame f,
+  MeshDraw d,
+  ProgramKey key,
+  ProgramPass pass,
+  int passType,
+) {
+  final look = d.look;
+  if (look == null) return 'no description';
+  final bits =
+      's${key.staticBits.toRadixString(16)} d${key.dynamicBits.toRadixString(16)}';
+  final m =
+      'surface ${look.surface}${look.vertex != null ? ' vertex' : ''}'
+      '${d.material.runtimeTransforms ? ' moved' : ''}';
+  String keyOk(int effect, int statics, int dynamics) => key.effect != effect
+      ? 'effect ${key.effect}'
+      : key.staticBits & ~statics != 0
+      ? 'static bits ${(key.staticBits & ~statics).toRadixString(16)}'
+      : key.dynamicBits & ~dynamics != 0
+      ? 'dynamic bits ${(key.dynamicBits & ~dynamics).toRadixString(16)}'
+      : '';
+  switch (passType) {
+    case 0:
+      final k = keyOk(0, libraryStaticBits, libraryDynamicBits);
+      if (k.isNotEmpty) return 'main: key $k ($m)';
+      if (libraryMaterial(look)) {
+        if (blendClass(d.passBlendMode) != blendClass(look.blendMode)) {
+          return 'main library: blend class ${blendClass(d.passBlendMode)} '
+              'of ${blendClass(look.blendMode)} ($m)';
+        }
+        if (d.material.runtimeTransforms) return 'main library: moved ($m)';
+        final index = f.builder.assets.library;
+        if (index == null) return 'main library: no index';
+        final entry = libraryEntryKey(look);
+        if (index.indexOf(entry) == null) {
+          return 'main library: no entry $entry';
+        }
+        if (key.staticBits & skinningCompute != 0 && look.vertex != null) {
+          return 'main library: skinned vertex function ($m)';
+        }
+        return 'main library: no form or input ($bits, $m)';
+      }
+      if (!clusteredMaterial(look)) {
+        return 'main: not clustered ($m, shading ${look.shading}, empty '
+            '${look.emptyTextures.join('+')})';
+      }
+      return 'main clustered: moved, stream or input ($bits, $m)';
+    case 1 || 5:
+      final name = passType == 1 ? 'prez' : 'gbuffer';
+      final k = passType == 1
+          ? keyOk(9, skinningOn | skinningCompute, alphaTest)
+          : keyOk(
+              13,
+              skinningOn | skinningCompute,
+              alphaTest | programVarAlpha | 1 << 20,
+            );
+      if (k.isNotEmpty) return '$name: key $k ($m)';
+      if (!gBufferAlphaMaterial(look)) {
+        return '$name: reads material, not alpha form ($m, cutoff '
+            '${look.alphaCutoff}, base ${look.alphaFromBase}, vertex colour '
+            '${look.alphaFromVertexColor}, uv ${look.base?.texCoord})';
+      }
+      if (d.material.runtimeTransforms) return '$name: moved ($m)';
+      return '$name: alpha input ($m)';
+    case 2:
+      final k = keyOk(
+        12,
+        skinningOn | skinningCompute,
+        1 << 13 | meshShadowCascade,
+      );
+      if (k.isNotEmpty) return 'shadow: key $k ($m)';
+      return 'shadow: vertex reads material ($m)';
+    case 7:
+      return 'linear depth: $bits ($m)';
+  }
+  return 'pass type $passType';
+}

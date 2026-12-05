@@ -11,7 +11,8 @@
 /// after `--warm=<s>` seconds of frames built untimed (default 10);
 /// `--census=<file>` writes every shader they draw or dispatch (frames, id);
 /// `--clock=<file>` each frame's game time; `--window=<w>x<h>` sizes the
-/// frame as the player does; `--forget` lets closed scenes' agents go too.
+/// frame as the player does; `--forget` lets closed scenes' agents go too;
+/// `--refusals=<file>` writes the draws made anew that no effect draws.
 /// ```
 /// dart run tool/route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
@@ -178,6 +179,17 @@ void frameRoutePlan(List<String> args) {
   final sent = [0, 0, 0, 0];
   final censusFile = _opt(args, 'census');
   final census = censusFile == null ? null : <String, int>{};
+  // --refusals=<file>: every draw made anew that no effect draws, by pass
+  // type, reason and CRC, with a label of each (sliceProgramCensus).
+  final refusalsFile = _opt(args, 'refusals');
+  final refusals = <String, (int, String)>{};
+  if (refusalsFile != null) {
+    sliceProgramCensus = (passType, label, key, reason) {
+      final k = '$passType\t${key.crc}\t$reason';
+      final (n, first) = refusals[k] ?? (0, label);
+      refusals[k] = (n + 1, first);
+    };
+  }
   // With --programs=<file> the programs that the draws take in the player's
   // runner, the cooked forms of the pulled passes among them (ProgramTally).
   final programsFile = _opt(args, 'programs');
@@ -500,6 +512,14 @@ void frameRoutePlan(List<String> args) {
   check?.summary();
   if (programsFile != null) {
     File(programsFile).writeAsStringSync(jsonEncode(programs!.toJson()));
+  }
+  if (refusalsFile != null) {
+    File(refusalsFile).writeAsStringSync(
+      [
+        for (final MapEntry(:key, :value) in refusals.entries)
+          '${value.$1}\t$key\t${value.$2}\n',
+      ].join(),
+    );
   }
   if (censusFile != null) {
     File(censusFile).writeAsStringSync(
