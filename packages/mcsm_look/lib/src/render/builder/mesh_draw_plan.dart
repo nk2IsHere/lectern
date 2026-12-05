@@ -124,7 +124,10 @@ DrawPlan? meshDrawPlan(
         // (perf: an animated beam's G-buffer draws were new each frame).
         materialByRole:
             had.roles &
-                    (_materialBaseRole | _materialMainRole | _standardRole) !=
+                    (_materialBaseRole |
+                        _materialMainRole |
+                        _standardRole |
+                        _libraryRole) !=
                 0 ||
             had.roles & _bindsMaterial == 0,
       ) &&
@@ -242,18 +245,29 @@ DrawPlan _newMeshDrawPlan(
   // stands for the slice's program. A pulled pass draws the effect's pulled
   // form.
   final effectDraw = switch (passType) {
-    0 => _clusteredDraw(f, d, key),
+    0 => _clusteredDraw(f, d, key) ?? _libraryEffectDraw(f, d, key),
     1 => _depthDraw(f, d, key, pass, preZ: true),
     2 => shadowEffect(f.index, key, pass),
     5 => _depthDraw(f, d, key, pass, preZ: false),
     _ => null,
   };
   // The alpha form and mesh_clustered read the standard block in place of
-  // the exe's. mesh_clustered binds the material's textures by role.
+  // the exe's. mesh_clustered binds the material's textures by role, and a
+  // library form with a custom surface by the surface's samplers with its
+  // entry's rows as BufferMaterialMain.
+  final library = effectDraw?.library;
   final standard =
-      effectDraw != null && (effectDraw.baseInput >= 0 || effectDraw.roles);
+      effectDraw != null &&
+      (effectDraw.baseInput >= 0 || effectDraw.roles || library != null);
   final roleInputs = effectDraw != null && effectDraw.roles
       ? _roleInputs(f, d)
+      : null;
+  final libraryInputs = library != null && !effectDraw!.roles
+      ? _libraryInputs(
+          f,
+          d,
+          f.builder.assets.library!.entries[libraryEntryKey(d.look!)]!,
+        )
       : null;
   // The frame's own blocks the draw binds by role, as _Kept.again binds
   // them again. The alpha form's vertex stage always binds the standard
@@ -305,6 +319,14 @@ DrawPlan _newMeshDrawPlan(
           roles & _standardRole != 0
               ? _standardRoleOf(f, d)
               : drawStandard(f, d),
+        'BufferMaterialMain' when library != null =>
+          roles & _standardRole != 0
+              // alloc: as the other roles' cases, on a draw's making
+              ? () {
+                  roles |= _libraryRole;
+                  return _libraryRoleOf(f, d);
+                }()
+              : drawLibraryBlock(f, d),
         // A material whose values animate binds them by role, so its kept
         // draws stay kept while the blocks change.
         'BufferMaterialBase'
@@ -366,6 +388,13 @@ DrawPlan _newMeshDrawPlan(
   // of an empty material input.
   (TextureRef, SamplerState?)? available(String name) {
     if (textures[name] case final t?) return t;
+    if (libraryInputs != null && name.startsWith(_materialInput)) {
+      // alloc: a library input once per draw made anew
+      final k = int.parse(name.substring(_materialInput.length));
+      final input = k < libraryInputs.length ? libraryInputs[k] : null;
+      if (input == null) return materialInputDefault(name);
+      return material[input] ?? materialInputDefault(input);
+    }
     if (roleInputs != null && name.startsWith(_materialInput)) {
       // The role is the name's last digit, 0 to 4.
       final role = name.codeUnitAt(name.length - 1) - 0x30;

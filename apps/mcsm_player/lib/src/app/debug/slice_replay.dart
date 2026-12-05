@@ -33,7 +33,10 @@ Future<void> runPlanReplay(
   // Both seasons' plain programs are in the slice's `shaders/`.
   final index =
       ShaderIndex.load(slice) ?? (throw StateError('$slice has no shaders/'));
-  final runner = FrameRunner(Assets(slice, index), sliceShaders);
+  final runner = FrameRunner(
+    Assets(slice, index, library: sliceLibraryShaders(slice)),
+    sliceShaders,
+  );
   final cooked = slicePulledSource(slice);
   // An S1 slice draws its pulled passes with S1's layout.
   final s1 = sliceSeasonName(slice) != 's2';

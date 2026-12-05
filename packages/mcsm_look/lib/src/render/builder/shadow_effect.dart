@@ -1,5 +1,6 @@
 import 'package:prismarine_frame/prismarine_frame.dart' show ShaderRecord;
 
+import '../materials/library_form.dart';
 import '../materials/program_choice.dart';
 import '../shader_index.dart';
 import '../shader_source.dart';
@@ -12,8 +13,10 @@ import 'effect_programs.dart';
 /// binds anything. An alpha form binds the standard block and, as its base
 /// texture, the material's texture [baseName] of input [baseInput]. Another
 /// form has −1 and null. With [roles] the draw binds the standard block and
-/// the material's textures by role, as mesh_clustered reads them. A pulled
-/// pass draws the effect's form with `PULLED` in place of the program.
+/// the material's textures by role, as mesh_clustered reads them. A library
+/// form of mesh_clustered has its form's entry in the episode's library
+/// index as [library]. A pulled pass draws the effect's form with `PULLED`
+/// in place of the program.
 typedef DepthEffect = ({
   EffectProgram program,
   ShaderRecord vertex,
@@ -22,6 +25,7 @@ typedef DepthEffect = ({
   int baseInput,
   String? baseName,
   bool roles,
+  LibraryFormInfo? library,
 });
 
 /// SceneShadowMap's effect id and its dynamic bits VAR_CAMERA_CLIP_PLANES and
@@ -62,6 +66,7 @@ DepthEffect _make(int skinned, int cascade, int clip) => (
   baseInput: -1,
   baseName: null,
   roles: false,
+  library: null,
 );
 
 final _made = List<DepthEffect?>.filled(8, null);

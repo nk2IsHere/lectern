@@ -26,12 +26,37 @@ class Assets implements RenderAssets {
     this.streams,
     FramePrograms? own,
     this.files,
+    this.library,
+    this.pulledLibrary = false,
   }) : own = own ?? FramePrograms.loaded,
        backend =
            backend ?? (Platform.isMacOS || Platform.isIOS ? 'metal' : 'vulkan');
 
   /// Our own programs (the app's), found beside the slice's by their ids.
   final FramePrograms? own;
+
+  /// The cooked programs that hold the episode's library forms of
+  /// mesh_clustered (`MeshLibrary/`), which the slice's own programs lack,
+  /// or null.
+  final ShaderIndex? library;
+
+  /// Whether a library form's id, such as `MeshLibrary/<name>.vert`, stands
+  /// for its pulled form `MeshLibrary/<name>.pulled.vert` in [index], which
+  /// a pulled pass draws.
+  final bool pulledLibrary;
+
+  /// The index that holds program [id].
+  ShaderIndex _indexOf(String id) =>
+      library != null && id.startsWith(_libraryPrefix) ? library! : index;
+
+  /// The id in [index] of a draw's program [id].
+  String _idOf(String id) =>
+      pulledLibrary && id.startsWith(_libraryPrefix) && !id.contains('.pulled.')
+      ? '${id.substring(0, id.lastIndexOf('.'))}.pulled'
+            '${id.substring(id.lastIndexOf('.'))}'
+      : id;
+
+  static const _libraryPrefix = 'MeshLibrary/';
 
   /// Mesh streams already read (the frame builder's), so a mesh's GLB is
   /// read and parsed once; null, or null for a stem: read here.
@@ -46,15 +71,22 @@ class Assets implements RenderAssets {
 
   @override
   bool hasShader(String id) =>
-      index.shaders.containsKey(id) || (own?.has(id) ?? false);
+      _indexOf(id).shaders.containsKey(_idOf(id)) || (own?.has(id) ?? false);
 
   @override
   ShaderRecord? shaderRecord(String id) =>
-      index.shaders[id] ?? own?.records[id];
+      _indexOf(id).shaders[_idOf(id)] ?? own?.records[id];
 
   @override
-  Assets atSource(FileSource files) =>
-      Assets(files.label, index, backend: backend, own: own, files: files);
+  Assets atSource(FileSource files) => Assets(
+    files.label,
+    index,
+    backend: backend,
+    own: own,
+    files: files,
+    library: library,
+    pulledLibrary: pulledLibrary,
+  );
 
   /// The bundle directory this player reads (`metal` or `vulkan`).
   final String backend;
@@ -78,27 +110,34 @@ class Assets implements RenderAssets {
     for (final id in ids) {
       // Our own programs are loaded with the app.
       if (own?.has(id) ?? false) continue;
-      final s = index.shaders[id];
-      final k = s?.shard;
+      final from = _indexOf(id);
+      final k = from.shaders[_idOf(id)]?.shard;
       if (k == null) throw StateError('S2 shader $id is not bundled');
-      if (!_shards.containsKey(k)) want.add(k);
+      if (!_shards.containsKey(_shardKey(from, k))) want.add(id);
     }
-    for (final k in want) {
+    for (final id in want) {
+      final from = _indexOf(id);
+      final k = from.shaders[_idOf(id)]!.shard!;
       // One load per shard, however many callers wait for it (a frame's
       // and a prepare's).
-      await (_loadingShards[k] ??= _loadShard(k));
+      await (_loadingShards[_shardKey(from, k)] ??= _loadShard(from, k));
     }
   }
 
+  /// The key of shard [k] of [from]: the library's shards apart from the
+  /// slice's of the same name.
+  String _shardKey(ShaderIndex from, String k) =>
+      identical(from, index) ? k : 'library:$k';
+
   final _loadingShards = <String, Future<void>>{};
 
-  Future<void> _loadShard(String k) async {
+  Future<void> _loadShard(ShaderIndex from, String k) async {
     final sw = Stopwatch()..start();
-    final gz = index.files.read('bundle/$backend/$k.shaderbundle.gz');
+    final gz = from.files.read('bundle/$backend/$k.shaderbundle.gz');
     final bytes = Uint8List.fromList(gzip.decode(gz));
     final lib = await gpu.ShaderLibrary.fromBytes(ByteData.sublistView(bytes));
     if (lib == null) throw StateError('S2 shader shard $k did not load');
-    _shards[k] = lib;
+    _shards[_shardKey(from, k)] = lib;
     loadMs += sw.elapsedMicroseconds / 1000;
     _slow('shard $k', sw, bytes.length);
   }
@@ -148,8 +187,11 @@ class Assets implements RenderAssets {
   // call a context, hits included (perf).
   gpu.Shader _makeShader(String id) {
     if (own case final o? when o.has(id)) return o.shader(id);
-    final s = index.shaders[id] ?? (throw StateError('no S2 shader $id'));
-    final lib = _shards[s.shard] ?? (throw StateError('$id: shard not loaded'));
+    final from = _indexOf(id);
+    final s = from.shaders[_idOf(id)] ?? (throw StateError('no S2 shader $id'));
+    final lib =
+        _shards[_shardKey(from, s.shard!)] ??
+        (throw StateError('$id: shard not loaded'));
     return lib[s.entry!] ?? (throw StateError('$id: no entry ${s.entry}'));
   }
 
@@ -658,10 +700,20 @@ Pulled pulledFrom(FileSource root) => Pulled(
     ShaderIndex.loadFrom(root) ??
         (throw StateError('no cooked shaders in ${root.label}')),
     own: FramePrograms.loaded?.pulled,
+    pulledLibrary: true,
   ),
   slicePulledLayout,
   merged: _mergedForms(root),
 );
+
+/// The cooked programs of [slice] that hold its library forms of
+/// mesh_clustered, for the passes that draw them unpulled, or null for a
+/// slice without a cooked cache.
+ShaderIndex? sliceLibraryShaders(String slice) =>
+    switch (slicePulledSource(slice)) {
+      final cooked? => ShaderIndex.loadFrom(cooked),
+      null => null,
+    };
 
 /// The cooked Mesh programs' merged forms (`<root>/shaders/merged.json`, the
 /// one-builder spec's G1), keyed by the pulled pixel program they stand for.

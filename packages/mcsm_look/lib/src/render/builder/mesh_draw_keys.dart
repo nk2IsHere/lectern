@@ -198,6 +198,11 @@ class _AgentKeys {
   // alloc: with the agent's keys, as its buffers
   final standards = Map<T3Material, Uint8List>.identity();
 
+  /// Per material, the rows of its library entry that a library form's
+  /// draw binds ([drawLibraryBlock]), made from the same reads.
+  // alloc: with the agent's keys, as its buffers
+  final libraries = Map<T3Material, Uint8List>.identity();
+
   /// Each material's own key reads ([_newMaterial]): a material whose
   /// reads hold carries over to the agent's next keys ([_inherit]).
   final materialReads = Map<T3Material, Map<String, Object?>>.identity();
@@ -321,6 +326,7 @@ bool _refresh(_AgentKeys k, SceneAgent a) {
     k.materialReads.remove(m);
     k.materials.remove(m);
     k.standards.remove(m);
+    k.libraries.remove(m);
     k.materialTextures.remove(m);
     k.animatedMaterials.add(m);
   }
@@ -371,6 +377,7 @@ void _inherit(_AgentKeys k, _AgentKeys old, SceneAgent a) {
     if (buffers == null) return;
     k.materials[m] = buffers;
     if (old.standards[m] case final b?) k.standards[m] = b;
+    if (old.libraries[m] case final b?) k.libraries[m] = b;
     k.materialReads[m] = reads;
     if (old.materialTextures[m] case final t?) k.materialTextures[m] = t;
     reads.forEach((key, value) {

@@ -63,6 +63,129 @@ DepthEffect? _clusteredDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
   return effect;
 }
 
+/// The draw of [d]'s main pass by a library form of mesh_clustered for the
+/// slice's program [key], or null for the slice's program: a material with
+/// a custom surface or a vertex function, drawn in its own blend class,
+/// whose UV transforms no agent moves and whose custom surface's textures
+/// are among its inputs.
+// alloc-cold: a draw made anew, which a kept draw's frame does not make.
+DepthEffect? _libraryEffectDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
+  final look = d.look;
+  if (look == null || !libraryMaterial(look)) return null;
+  if (blendClass(d.passBlendMode) != blendClass(look.blendMode) ||
+      d.material.runtimeTransforms) {
+    return null;
+  }
+  final index = f.builder.assets.library;
+  if (index == null) return null;
+  final draw = libraryDraw(
+    index,
+    key,
+    look,
+    d.mesh,
+    // alloc: a draw made anew
+    f.builder.assets.cookedRecord,
+  );
+  if (draw == null) return null;
+  if (libraryCustom(look)) {
+    final inputs = _libraryInputs(f, d, draw.layout);
+    // alloc: once per draw made anew
+    for (final (k, s) in draw.layout.samplers.indexed) {
+      if (look.textures[s] != null && inputs[k] == null) return null;
+    }
+  } else {
+    final inputs = _roleInputs(f, d);
+    for (var role = 0; role < clusteredRoles; role++) {
+      if (_roleField(look, role) != null && inputs[role] == null) return null;
+    }
+  }
+  return draw.effect;
+}
+
+/// The material input of each texture input of [d]'s library entry
+/// [layout] by name, or null for a sampler without a texture: the input of
+/// the lowest index that holds the sampler's texture.
+List<String?> _libraryInputs(BuildFrame f, MeshDraw d, LibraryLayout layout) {
+  final files = drawMaterial(f, d).textures;
+  return _libraryInputsOf[files] ??= _findLibraryInputs(d.look!, layout, files);
+}
+
+final _libraryInputsOf = Expando<List<String?>>('library inputs');
+
+// alloc-cold: once per material's inputs.
+List<String?> _findLibraryInputs(
+  LookMaterial look,
+  LibraryLayout layout,
+  Map<int, String?> files,
+) => [
+  for (final s in layout.samplers)
+    switch (look.textures[s]) {
+      final t? => _inputOf(files, t.stem),
+      null => null,
+    },
+];
+
+/// The name of the material input of the lowest index in [files] that holds
+/// the texture [stem], or null.
+String? _inputOf(Map<int, String?> files, String stem) {
+  var best = -1;
+  for (final MapEntry(:key, :value) in files.entries) {
+    if (value != null && (best < 0 || key < best) && _stem(value) == stem) {
+      best = key;
+    }
+  }
+  return best < 0 ? null : '$_materialInput$best';
+}
+
+/// The rows of [d]'s library entry ([libraryBlock]), kept with the agent's
+/// keys as its standard block is. A member with a runtime name takes the
+/// agent's value.
+Uint8List drawLibraryBlock(BuildFrame f, MeshDraw d) {
+  drawMaterial(f, d);
+  return d._agent.libraries[d.material] ??= _newLibraryBlock(f, d._agent, d);
+}
+
+// alloc-cold: once per material's values made.
+Uint8List _newLibraryBlock(BuildFrame f, _AgentKeys k, MeshDraw d) {
+  final look = d.look!;
+  final index = f.builder.assets.library!;
+  final entry = libraryEntryKey(look);
+  final reads = k.materialReads[d.material] ??= <String, Object?>{};
+  Object? read(String key) {
+    final v = k._read(key);
+    if (!reads.containsKey(key)) reads[key] = snapRead(v);
+    return v;
+  }
+
+  k._values++;
+  try {
+    return libraryBlock(
+      look,
+      index.entries[entry]!,
+      index.rowsOf(entry),
+      agent: (member, size) => switch (look.runtimeOf(member)) {
+        final rt? => keyFloats(read(rt), size),
+        null => null,
+      },
+    );
+  } finally {
+    k._values--;
+  }
+}
+
+/// [drawLibraryBlock] by role (`BufferMaterialLibrary <agent> <material>`),
+/// for the kept draws of a material whose values animate.
+Uint8List _libraryRoleOf(BuildFrame f, MeshDraw d) {
+  // alloc: a role once per material and agent
+  final role = (_libraryRoles[d.material] ??= {})[d.agent.name] ??= FrameRole(
+    // alloc: the role's name once per material and agent
+    'BufferMaterialLibrary ${d.agent.name} ${d.label}',
+  );
+  return f.context.role(role, drawLibraryBlock(f, d));
+}
+
+final _libraryRoles = Expando<Map<String, FrameRole>>('library roles');
+
 /// The texture field of mesh_clustered's role [role] in [look].
 TextureField? _roleField(LookMaterial look, int role) => switch (role) {
   0 => look.base,
@@ -89,15 +212,7 @@ List<String?> _findRoleInputs(LookMaterial look, Map<int, String?> files) {
   for (var role = 0; role < clusteredRoles; role++) {
     final t = _roleField(look, role);
     if (t == null) continue;
-    var best = -1;
-    // alloc: once per material's inputs
-    for (final MapEntry(:key, :value) in files.entries) {
-      if (value != null && (best < 0 || key < best) && _stem(value) == t.stem) {
-        best = key;
-      }
-    }
-    // alloc: once per material's inputs
-    if (best >= 0) out[role] = '$_materialInput$best';
+    out[role] = _inputOf(files, t.stem);
   }
   return out;
 }
@@ -129,7 +244,13 @@ Uint8List _newStandard(BuildFrame f, _AgentKeys k, MeshDraw d) {
     final moved = _moved(look, read);
     final uri = look.values;
     final fn = uri == null ? null : f.builder.assets.valuesProgram(uri);
-    final draw = clusteredDrawBits(look, d.passBlendMode);
+    var draw = clusteredDrawBits(look, d.passBlendMode);
+    // A library form's entry, in the draw word from bit 16.
+    if (libraryMaterial(look)) {
+      final entry = f.builder.assets.library?.indexOf(libraryEntryKey(look));
+      draw |= (entry ?? 0) << 16;
+      if (libraryCustom(look)) return libraryStandardBlock(look, draw);
+    }
     if (fn == null) return standardBlock(look, moved: moved, draw: draw);
     final values = standardValues(
       look,

@@ -179,6 +179,7 @@ DepthEffect _effect(Map<String, int> statics, Map<String, int> constants) => (
   baseInput: -1,
   baseName: null,
   roles: true,
+  library: null,
 );
 
 final _info = effectTable['mesh/mesh_clustered']!;

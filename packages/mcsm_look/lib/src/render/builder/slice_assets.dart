@@ -5,13 +5,17 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
+import 'package:prismarine_frame/prismarine_frame.dart' show ShaderRecord;
 
 import '../constant_block.dart';
+import '../materials/library_form.dart';
 import '../materials/look_material.dart';
 import '../materials/mesh_streams.dart';
 import '../materials/preshader.dart';
 import '../materials/slice_materials.dart';
 import '../materials/t3_material.dart';
+import '../overlay_source.dart';
+import '../shader_index.dart';
 import '../texture_file.dart';
 
 /// A batch's bounding sphere in its mesh's space: T3MeshBatch's stored
@@ -395,6 +399,36 @@ class SliceAssets {
 
   // alloc: once per slice
   final _values = <String, ValuesProgram?>{};
+
+  /// The interface of a program of the slice's cooked programs, such as a
+  /// library form's `MeshLibrary/<name>.vert`, or null.
+  ShaderRecord? cookedRecord(String id) => _cooked?.shaders[id];
+
+  // alloc-cold: once per slice.
+  late final ShaderIndex? _cooked = switch (slicePulledSource(dir)) {
+    final c? => ShaderIndex.loadFrom(c),
+    null => null,
+  };
+
+  /// The episode's library index, `shaders/library.json` of its cooked
+  /// cache, or null for a slice without one. Throws [StateError] for an
+  /// index without the entries' layouts.
+  late final LibraryIndex? library = _readLibrary();
+
+  // alloc-cold: once per slice.
+  LibraryIndex? _readLibrary() {
+    const file = 'shaders/library.json';
+    final cooked = slicePulledSource(dir);
+    if (cooked == null || !cooked.exists(file)) return null;
+    final text = utf8.decode(cooked.read(file));
+    if (!text.contains('"entries": {')) {
+      throw StateError(
+        '${cooked.label}/$file has no entries\' layouts: cook the slice '
+        'again with mcsm cook --programs',
+      );
+    }
+    return LibraryIndex.parse(text);
+  }
 
   /// Material [index] of [mesh] ([stem]): its compiled data, from the
   /// materials mirror by the mesh's material handle, and its property
