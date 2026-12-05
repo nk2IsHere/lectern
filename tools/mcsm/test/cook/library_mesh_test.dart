@@ -75,7 +75,7 @@ void main() {
         'surface_aaaa(s, o); return;',
       ),
     );
-    expect(pixel, contains('uniform sampler sl1;'));
+    expect(pixel, contains('uniform sampler s12;'));
     expect(pixel, isNot(contains('vertex_bbbb')));
     final vert = libraryText(entries, pixel: false);
     // The vertex function's block follows the surface's three rows.

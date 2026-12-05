@@ -7,6 +7,7 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_shaders/prismarine_shaders.dart';
 
+import 'glsl_flatten.dart';
 import 'library_mesh.dart';
 
 /// The folder of an episode's library forms of mesh_clustered, an effect of
@@ -158,19 +159,15 @@ LibraryNeeds _needs(LibraryEntry e) {
 /// Writes the stages of [programs] into [dst] (`<programs>/MeshLibrary/`),
 /// each as `<name>.frag`, `<name>.vert` and their pulled forms
 /// `<name>.pulled.frag` and `.vert`, from mesh_clustered in [effects] (the
-/// effects folder), with their libraries and the effects' bodies under
-/// `bodies/`, which the stages include as `MeshLibrary/bodies/`.
+/// effects folder), each with its library and the effects' bodies in place
+/// and its conditionals resolved, as the shader index reads a program's
+/// interface from its declarations.
 void writeLibraryPrograms(
   List<LibraryProgram> programs,
   String effects,
   Directory dst,
 ) {
-  final bodies = Directory('$effects/bodies');
-  for (final f in bodies.listSync().whereType<File>()) {
-    File('${dst.path}/bodies/${f.uri.pathSegments.last}')
-      ..createSync(recursive: true)
-      ..writeAsBytesSync(f.readAsBytesSync());
-  }
+  final bodies = <String, String>{};
   final sources = {
     for (final stage in const ['frag', 'vert'])
       stage: File('$effects/mesh/mesh_clustered.$stage').readAsStringSync(),
@@ -185,9 +182,6 @@ void writeLibraryPrograms(
         pixel: stage == 'frag',
         indices: indices,
       );
-      File(
-        '${dst.path}/bodies/library_${p.name}.$stage.glsl',
-      ).writeAsStringSync(library);
       final forms = programForms('mesh/mesh_clustered.$stage', source);
       for (final pulled in const [0, 1]) {
         final want = {...p.form, 'PULLED': pulled};
@@ -211,23 +205,19 @@ void writeLibraryPrograms(
           '#define LIBRARY_ROWS ${rows[stage]}',
           '#define LIBRARY_SCENE ${library.contains('Scene.') ? 1 : 0}',
         ].join('\n');
-        final text = form.text
-            .replaceFirstMapped(
-              RegExp(r'^#version[^\n]*\n', multiLine: true),
-              (m) => '${m[0]}$defines\n',
-            )
-            .replaceFirst(
-              '#include "bodies/library.glsl"',
-              '#include "bodies/library_${p.name}.$stage.glsl"',
-            )
-            // The bundler's include root is the programs folder, and it
-            // moves the stages into shard folders.
-            .replaceAll(
-              '#include "bodies/',
-              '#include "$libraryEffect/bodies/',
-            );
+        final text = flattenGlsl(
+          form.text.replaceFirstMapped(
+            RegExp(r'^#version[^\n]*\n', multiLine: true),
+            (m) => '${m[0]}$defines\n',
+          ),
+          (path) => path == 'bodies/library.glsl'
+              ? library
+              : bodies[path] ??= File('$effects/$path').readAsStringSync(),
+        );
         final suffix = pulled == 1 ? '.pulled' : '';
-        File('${dst.path}/${p.name}$suffix.$stage').writeAsStringSync(text);
+        File('${dst.path}/${p.name}$suffix.$stage')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(text);
       }
     }
   }

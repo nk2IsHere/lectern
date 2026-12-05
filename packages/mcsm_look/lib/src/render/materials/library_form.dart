@@ -32,6 +32,12 @@ const libraryStatics = [
   'UV2',
 ];
 
+/// The first sampler of a library form's texture inputs, `s11`, after
+/// mesh_clustered's own `s0` to `s10`. The frame's textures that its surfaces
+/// sample follow the inputs'. The shader index pairs a texture with a sampler
+/// of this form.
+const librarySamplerBase = 11;
+
 /// The key bits that a library form stands for, as mesh_clustered's own
 /// forms take them.
 const libraryStaticBits = skinningOn | skinningCompute | lgtTexture | allowHbao;

@@ -6,6 +6,8 @@
 /// word of the standard block holds from bit 16.
 library;
 
+import 'package:mcsm_look/mcsm_look.dart' show librarySamplerBase;
+
 /// A function file of a material description read for a library.
 class LibraryFile {
   LibraryFile._(this.hash, this.members, this.samplers, this.functions);
@@ -283,8 +285,8 @@ int libraryInputs(List<LibraryEntry> entries) => entries.fold(
 );
 
 /// The frame's textures that the custom surfaces of [entries] sample, such
-/// as the linear depth of a soft edge, in the order of the pixel stage's
-/// samplers `sf0` on.
+/// as the linear depth of a soft edge, in the order of their samplers after
+/// the texture inputs'.
 List<String> libraryFrameTextures(List<LibraryEntry> entries) => [
   ...{
     for (final e in entries)
@@ -305,8 +307,8 @@ String _pixelHead(List<LibraryEntry> entries) {
   for (final (i, t) in libraryFrameTextures(entries).indexed) {
     o
       ..writeln('uniform texture2D $t;')
-      ..writeln('uniform sampler sf$i;')
-      ..writeln('#define ${t}_S sf$i');
+      ..writeln('uniform sampler s${librarySamplerBase + n + i};')
+      ..writeln('#define ${t}_S s${librarySamplerBase + n + i}');
   }
   for (var k = 0; k < n; k++) {
     o
@@ -315,8 +317,10 @@ String _pixelHead(List<LibraryEntry> entries) {
       ..writeln('#else')
       ..writeln('uniform texture2D Sampler_sMaterialInput$k;')
       ..writeln('#endif')
-      ..writeln('uniform sampler sl$k;')
-      ..writeln('#define Sampler_sMaterialInput${k}_S sl$k');
+      ..writeln('uniform sampler s${librarySamplerBase + k};')
+      ..writeln(
+        '#define Sampler_sMaterialInput${k}_S s${librarySamplerBase + k}',
+      );
   }
   o
     ..writeln('vec4 libraryTexture(int k, vec2 uv) {')
