@@ -133,7 +133,24 @@ class CookCommand extends Command<int> {
     final replaced = <String>{};
     await _cook(slice, replaced);
     if (fold) out.writeln('archives: ${foldCook(slice, replaced)} entries');
+    if (_failures > 0) {
+      out.writeln(
+        'cook: $_failures programs did not compile, which the player cannot '
+        'draw; fix them and cook again',
+      );
+      return 1;
+    }
     return 0;
+  }
+
+  var _failures = 0;
+
+  /// Prints each program of [failed] with its compiler's message.
+  void _failed(Map<String, String>? failed) {
+    for (final MapEntry(:key, :value) in failed?.entries ?? const []) {
+      out.writeln('  failed: $key: $value');
+      _failures++;
+    }
   }
 
   /// Cooks [slice]. Adds to [replaced] the paths of its archives that a step
@@ -250,9 +267,7 @@ class CookCommand extends Command<int> {
         '${r == null ? ' (no impellerc: not compiled)' : ', ${r.bundled} bundled, ${r.failed.length} failed'}'
         ', ${t.elapsedMilliseconds} ms',
       );
-      for (final f in r?.failed.keys.take(5) ?? const <String>[]) {
-        out.writeln('  failed: $f: ${r!.failed[f]}');
-      }
+      _failed(r?.failed);
       // The mesh stages' pulled forms, beside the pulled scenes.
       final p = await cookTtPulled(mesh, pulledRoot, impellerc: impellerc);
       final pr = p.report;
@@ -260,9 +275,7 @@ class CookCommand extends Command<int> {
         'S1 pulled programs: ${p.written}, ${p.refused.length} refused'
         '${pr == null ? '' : ', ${pr.bundled} bundled, ${pr.failed.length} failed'}',
       );
-      for (final f in pr?.failed.keys.take(5) ?? const <String>[]) {
-        out.writeln('  failed: $f: ${pr!.failed[f]}');
-      }
+      _failed(pr?.failed);
     } else if (argResults!['programs'] == true) {
       final t = Stopwatch()..start();
       final impellerc = mcsmImpellerc();
@@ -283,9 +296,10 @@ class CookCommand extends Command<int> {
         '${r == null ? ' (no impellerc: not compiled)' : ', ${r.bundled} bundled, ${r.failed.length} failed'}'
         ', ${t.elapsedMilliseconds} ms',
       );
-      for (final f in r?.failed.keys.take(5) ?? const <String>[]) {
-        out.writeln('  failed: $f: ${r!.failed[f]}');
+      for (final f in p.refused) {
+        out.writeln('  refused: $f');
       }
+      _failed(r?.failed);
     }
     final progress = argResults!['progress'] == true;
     final name = slice.substring(slice.lastIndexOf('/') + 1);
