@@ -133,13 +133,15 @@ final _forms = EffectForms(effectTable['mesh/mesh_clustered']!);
 
 /// Returns the library form of the depth effect of pass type [passType]
 /// (pre-Z 1, shadow map 2, G-buffer 5) in the episode's index [index] that
-/// stands for the slice's program [key] for the material [m] with a vertex
-/// function on the mesh [mesh], with its stages' interfaces from
-/// [records], or null for the slice's program: a key that the effect does
-/// not stand for, a skinned key, a mesh that lacks a stream that the form
-/// reads, or an entry or a form that the cook did not write. The G-buffer's
-/// and pre-Z's form tests the alpha of a material that [depthLibraryAlpha]
-/// takes, whose base texture the draw binds by role.
+/// stands for the slice's program [key] for the material [m] on the mesh
+/// [mesh], with its stages' interfaces from [records], or null for the
+/// slice's program: a material without a vertex function and without a
+/// custom surface that tests the alpha, a key that the effect does not
+/// stand for, a skinned key, a mesh that lacks a stream that the form
+/// reads, or an entry or a form that the cook did not write. The
+/// G-buffer's and pre-Z's form tests the alpha of a material that
+/// [depthLibraryAlpha] takes, whose base texture the draw binds by role, or
+/// runs a custom surface that discards over its texture inputs.
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect? depthLibraryDraw(
   LibraryIndex index,
@@ -155,8 +157,7 @@ DepthEffect? depthLibraryDraw(
     5 => ('depth/gbuffer', 13, alphaTest | programVarAlpha | _outputDepth),
     _ => ('', -1, 0),
   };
-  if (m.vertex == null ||
-      key.effect != id ||
+  if (key.effect != id ||
       key.dynamicBits & ~dynamics != 0 ||
       key.staticBits & ~skinningOn != 0) {
     return null;
@@ -164,19 +165,33 @@ DepthEffect? depthLibraryDraw(
   final entryKey = libraryEntryKey(m);
   final layout = index.entries[entryKey];
   if (layout == null) return null;
-  final alpha = passType != 2 && depthLibraryAlpha(m);
+  final surface = passType != 2 && libraryCustom(m) && layout.discards;
+  if (m.vertex == null && !surface) return null;
+  final alpha = passType != 2 && !surface && depthLibraryAlpha(m);
   final depth = passType == 5 && key.dynamicBits & _outputDepth != 0;
-  if (mesh.attribute('NORMAL', 0) == null ||
-      layout.needs.color && mesh.attribute('COLOR', 0) == null ||
-      alpha && mesh.attribute('TEXCOORD', 0) == null) {
+  final needs = layout.needs;
+  // alloc: a draw made anew
+  bool has(String semantic, int set) => mesh.attribute(semantic, set) != null;
+  if (!has('NORMAL', 0) ||
+      needs.color && !has('COLOR', 0) ||
+      (alpha || surface) && !has('TEXCOORD', 0) ||
+      surface && needs.uv1 && !has('TEXCOORD', 1) ||
+      surface && needs.uv2 && !has('TEXCOORD', 2)) {
     return null;
   }
-  final formKey = depthLibraryFormKey(
-    effect,
-    color: layout.needs.color,
-    alpha: alpha,
-    outputDepth: depth,
-  );
+  int bit(bool b) => b ? 1 : 0;
+  final formKey = depthLibraryFormKey(effect, {
+    'COLOR': bit(needs.color),
+    'ALPHA': bit(alpha),
+    'OUTPUT_DEPTH': bit(depth),
+    if (surface) ...{
+      'SURFACE': 1,
+      'UV1': bit(needs.uv1),
+      'UV2': bit(needs.uv2),
+      'DATA': bit(needs.data),
+      'TANGENT': bit(has('TANGENT', 0)),
+    },
+  });
   final info = index.forms[formKey];
   if (info == null || !info.entries.contains(entryKey)) return null;
   final cascade = key.dynamicBits & meshShadowCascade != 0 ? 1 : 0;
@@ -190,12 +205,13 @@ DepthEffect? depthLibraryDraw(
       : made[at] = _depthEffect(
           info,
           passType,
-          alpha,
+          alpha || surface,
           passType == 2
               ? _shadowForms.program(const [], [cascade, clip]).constants
               : null,
           records,
           cascade: cascade == 1,
+          roles: alpha,
         );
 }
 
@@ -216,12 +232,14 @@ DepthEffect? _depthEffect(
   Float32List? constants,
   ShaderRecord? Function(String id) records, {
   required bool cascade,
+  required bool roles,
 }) {
   final vertex = '$depthLibraryFolder/${info.program}.vert';
   final pixel = '$depthLibraryFolder/${info.program}.frag';
   final vertexRecord = records(vertex), pixelRecord = records(pixel);
   if (vertexRecord == null || pixelRecord == null) return null;
-  // A local light's map and pre-Z without its alpha draw no pixel stage.
+  // A local light's map and pre-Z without an alpha test draw no pixel
+  // stage.
   final draws = passType == 5 || passType == 2 && cascade || alpha;
   return (
     program: EffectProgram(vertex, pixel, constants),
@@ -230,7 +248,7 @@ DepthEffect? _depthEffect(
     pixelRecord: alpha ? pixelRecord : null,
     baseInput: -1,
     baseName: null,
-    roles: alpha,
+    roles: roles,
     library: info,
   );
 }

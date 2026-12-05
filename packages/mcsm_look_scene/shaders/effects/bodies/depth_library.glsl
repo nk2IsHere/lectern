@@ -32,6 +32,7 @@ layout(location = LIBRARY_NORMAL_LOCATION) in vec3 LIBRARY_NORMAL_NAME;
 #endif
 uint libraryBase = 0u;
 uint libraryEntry;
+uint libraryVertex = 0u;
 #if LIBRARY_ROWS > 0
 #if PULLED
 uvec4 libraryRow(uint i) {
@@ -49,6 +50,7 @@ uvec4 libraryRow(uint i) {
 // Reads the entry and its rows of the draw. A pulled form reads the
 // vertex's colour and normal from the pools at vertex [v].
 void libraryLoad(uint v) {
+  libraryVertex = v;
 #if PULLED
   loadStandard(Instance.materialBase / 4u);
   libraryBase = Instance.materialMain / 4u;

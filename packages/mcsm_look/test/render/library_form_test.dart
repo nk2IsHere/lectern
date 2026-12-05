@@ -89,6 +89,37 @@ void main() {
     expect(agent.length, 12);
   });
 
+  test('fills a moved transform\'s members from its parts', () {
+    final m = _custom({
+      'parameters': {
+        'pabcUv0': [1.0, 0.0, 0.0, 1.0],
+        'pabcUv1': [0.0, 0.0],
+      },
+      'transforms': {
+        for (final (member, half) in const [('pabcUv0', 0), ('pabcUv1', 1)])
+          member: {
+            'parts': {'Scale U': 1.0, 'Scale V': 1.0},
+            'runtime': {'Move U': 'cafecafecafecafe'},
+            'half': half,
+          },
+      },
+    });
+    final layout = LibraryLayout(
+      [(name: 'pabcUv0', at: 0, size: 4), (name: 'pabcUv1', at: 4, size: 2)],
+      const [],
+      2,
+      none,
+    );
+    final moved = libraryBlock(
+      m,
+      layout,
+      2,
+      property: (p) => p == 'cafecafecafecafe' ? 0.25 : null,
+    ).buffer.asFloat32List();
+    // The exe's transform of the parts: the agent's move in the offset.
+    expect(moved.sublist(0, 6), [1, 0, 0, 1, 0.25, 0]);
+  });
+
   test('round-trips the index and gives each entry its rows', () {
     final index = LibraryIndex(
       {

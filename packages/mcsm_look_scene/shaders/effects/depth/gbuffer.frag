@@ -6,7 +6,9 @@
 // tests the alpha as the exe's G-buffer stages do, the base texture's alpha
 // times the opacity less the cutoff in one fused step or the opacity less
 // the cutoff, and discards at or below zero. PULLED reads the base texture
-// from its array at the draw's layer.
+// from its array at the draw's layer. A library form of a custom surface that
+// tests the alpha runs the surface, which discards
+// (bodies/depth_surface_pixel.glsl).
 precision highp float;
 
 // static OUTPUT_DEPTH
@@ -34,7 +36,14 @@ uniform sampler s0;
 const uint BASE = 1u, ALPHA_BASE = 2u, ALPHA_TEST = 4u;
 #endif
 
+#ifdef MESH_LIBRARY
+#include "bodies/depth_surface_pixel.glsl"
+#endif
+
 void main() {
+#ifdef LIBRARY_SURFACE
+  librarySurfaceAlpha();
+#endif
 #if ALPHA
   uint bits = floatBitsToUint(alphaValues.z);
   float alpha = alphaValues.x - alphaValues.y;

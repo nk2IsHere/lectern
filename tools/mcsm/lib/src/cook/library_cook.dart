@@ -30,18 +30,19 @@ class LibraryProgram {
   /// The form's values as its index's key, such as `SKINNED=0,TANGENT=1,…`
   /// or `depth/shadow:COLOR=1,…`.
   String get key => switch (effect) {
-    final e? => depthLibraryFormKey(
-      e,
-      color: form['COLOR'] == 1,
-      alpha: form['ALPHA'] == 1,
-      outputDepth: form['OUTPUT_DEPTH'] == 1,
-    ),
+    final e? => depthLibraryFormKey(e, form),
     null => libraryFormKey(form),
   };
 
   /// The file name of the form's stages.
   String get name => sha1.convert(utf8.encode(key)).toString().substring(0, 16);
 }
+
+/// Whether the custom surface of entry [e] discards, the alpha test of its
+/// depth passes.
+bool _discards(LibraryEntry e) =>
+    e.surface?.text(const {'surface'}).contains(RegExp(r'\bdiscard\b')) ??
+    false;
 
 /// What a material's entry needs of a form, from its files.
 LibraryNeeds _needs(LibraryEntry e) {
@@ -117,25 +118,34 @@ LibraryNeeds _needs(LibraryEntry e) {
         continue;
       }
       final needs = _needs(entry);
-      // The depth passes' forms of a vertex function, every combination
-      // that a draw of the material asks for.
-      if (look.vertex != null) {
-        final alphas = [0, if (depthLibraryAlpha(look)) 1];
+      // The depth passes' forms of a vertex function and of a custom
+      // surface that tests the alpha, every combination that a draw of the
+      // material asks for.
+      final discards = _discards(entry);
+      if (look.vertex != null || discards) {
         for (final effect in depthLibraryEffects) {
-          for (final alpha in effect == 'depth/shadow' ? const [0] : alphas) {
+          if (look.vertex == null && effect == 'depth/shadow') continue;
+          final shadow = effect == 'depth/shadow';
+          final alphas = [0, if (!shadow && depthLibraryAlpha(look)) 1];
+          final surface = !shadow && discards;
+          for (final alpha in surface ? const [0] : alphas) {
             for (final out in effect == 'depth/gbuffer' ? const [0, 1] : [0]) {
-              final form = {
-                'COLOR': needs.color ? 1 : 0,
-                'ALPHA': alpha,
-                'OUTPUT_DEPTH': out,
-              };
-              final key = depthLibraryFormKey(
-                effect,
-                color: needs.color,
-                alpha: alpha == 1,
-                outputDepth: out == 1,
-              );
-              (depth[key] ??= (effect, form, {})).$3[entryKey] = entry;
+              for (final tangent in surface ? const [0, 1] : [0]) {
+                final form = {
+                  'COLOR': needs.color ? 1 : 0,
+                  'ALPHA': alpha,
+                  'OUTPUT_DEPTH': out,
+                  if (surface) ...{
+                    'SURFACE': 1,
+                    'UV1': needs.uv1 ? 1 : 0,
+                    'UV2': needs.uv2 ? 1 : 0,
+                    'DATA': needs.data ? 1 : 0,
+                    'TANGENT': tangent,
+                  },
+                };
+                final key = depthLibraryFormKey(effect, form);
+                (depth[key] ??= (effect, form, {})).$3[entryKey] = entry;
+              }
             }
           }
         }
@@ -312,16 +322,59 @@ void writeDepthLibraryPrograms(
   for (final p in programs) {
     final effect = p.effect;
     if (effect == null) continue;
-    final rows = _formVertexRows(p);
     final indices = [for (final e in p.entries) index[e]!];
-    final library = libraryText(p.files, pixel: false, indices: indices);
-    final alpha = p.form['ALPHA']!;
-    final normal = effect == 'depth/prez' ? 1 + alpha : 1;
-    final colour = effect == 'depth/gbuffer' ? 2 + alpha : normal + 1;
+    final surface = p.form['SURFACE'] == 1;
+    final libraries = {
+      'vert': libraryText(p.files, pixel: false, indices: indices),
+      'frag': surface
+          ? libraryText(p.files, pixel: true, indices: indices)
+          : '',
+    };
+    final rows = {
+      'vert': _formVertexRows(p),
+      'frag': surface ? _formPixelRows(p) : 0,
+    };
+    // The vertex inputs in order after the position: the normal (the
+    // G-buffer's own), the standard alpha's base coordinates, a custom
+    // surface's first UV set, the colour, the other UV sets and the
+    // tangents, each that the form reads, at consecutive locations as
+    // impellerc's reflection needs them.
+    final inputs = <String, int>{};
+    var next = 1;
+    if (effect == 'depth/gbuffer') inputs['NORMAL0'] = next++;
+    if (p.form['ALPHA'] == 1) next++;
+    if (effect != 'depth/gbuffer') inputs['NORMAL0'] = next++;
+    for (final (input, on) in [
+      ('TEXCOORD0', surface),
+      ('COLOR0', p.form['COLOR'] == 1),
+      ('TEXCOORD1', p.form['UV1'] == 1),
+      ('TEXCOORD2', p.form['UV2'] == 1),
+      ('TANGENT0', p.form['TANGENT'] == 1),
+    ]) {
+      if (on) inputs[input] = next++;
+    }
+    String named(String input) => 'vsi${inputs[input]}_$input';
+    final types = {
+      'NORMAL0': 'vec3',
+      'TEXCOORD0': 'vec2',
+      'COLOR0': 'vec4',
+      'TEXCOORD1': 'vec2',
+      'TEXCOORD2': 'vec2',
+      'TANGENT0': 'vec4',
+    };
+    final macros = {
+      'NORMAL0': 'NORMAL',
+      'TEXCOORD0': 'UV0',
+      'COLOR0': 'COLOR',
+      'TEXCOORD1': 'UV1',
+      'TEXCOORD2': 'UV2',
+      'TANGENT0': 'TANGENT',
+    };
     final pulls = effect == 'depth/prez' ? const [0] : const [0, 1];
     for (final stage in const ['vert', 'frag']) {
       final source = File('$effects/$effect.$stage').readAsStringSync();
       final forms = programForms('$effect.$stage', source);
+      final library = libraries[stage]!;
       for (final pulled in pulls) {
         final want = {...p.form, 'SKINNED': 0, 'PULLED': pulled};
         final form = forms.values.firstWhere((f) {
@@ -331,13 +384,18 @@ void writeDepthLibraryPrograms(
         });
         final defines = [
           '#define MESH_LIBRARY',
+          if (surface) '#define LIBRARY_SURFACE',
           '#define LIBRARY_COLOR ${p.form['COLOR']}',
-          '#define LIBRARY_COLOR_LOCATION $colour',
-          '#define LIBRARY_COLOR_NAME vsi${colour}_COLOR0',
           '#define LIBRARY_NORMAL ${effect == 'depth/gbuffer' ? 0 : 1}',
-          '#define LIBRARY_NORMAL_LOCATION $normal',
-          '#define LIBRARY_NORMAL_NAME vsi${normal}_NORMAL0',
-          '#define LIBRARY_ROWS $rows',
+          '#define LIBRARY_UV1 ${p.form['UV1'] ?? 0}',
+          '#define LIBRARY_UV2 ${p.form['UV2'] ?? 0}',
+          '#define LIBRARY_TANGENT ${p.form['TANGENT'] ?? 0}',
+          '#define LIBRARY_DATA ${p.form['DATA'] ?? 0}',
+          for (final MapEntry(key: input, value: at) in inputs.entries) ...[
+            '#define LIBRARY_${macros[input]}_LOCATION $at',
+            '#define LIBRARY_${macros[input]}_NAME ${named(input)}',
+          ],
+          '#define LIBRARY_ROWS ${rows[stage]}',
           '#define LIBRARY_SCENE ${library.contains('Scene.') ? 1 : 0}',
         ].join('\n');
         final text = flattenGlsl(
@@ -351,31 +409,32 @@ void writeDepthLibraryPrograms(
         );
         // The index reads an input's location and semantic and a block's
         // rows from its declaration as it stands.
-        final inputs = text
-            .replaceAll('uvec4 data[LIBRARY_ROWS];', 'uvec4 data[$rows];')
-            .replaceAll(
-              'layout(location = LIBRARY_COLOR_LOCATION) in vec4 '
-                  'LIBRARY_COLOR_NAME;',
-              'layout(location = $colour) in vec4 vsi${colour}_COLOR0;',
-            )
-            .replaceAll(
-              'layout(location = LIBRARY_NORMAL_LOCATION) in vec3 '
-                  'LIBRARY_NORMAL_NAME;',
-              'layout(location = $normal) in vec3 vsi${normal}_NORMAL0;',
-            );
+        var literal = text.replaceAll(
+          'uvec4 data[LIBRARY_ROWS];',
+          'uvec4 data[${rows[stage]}];',
+        );
+        for (final input in inputs.keys) {
+          final macro = macros[input]!;
+          literal = literal.replaceAll(
+            'layout(location = LIBRARY_${macro}_LOCATION) in '
+                '${types[input]} LIBRARY_${macro}_NAME;',
+            'layout(location = ${inputs[input]}) in ${types[input]} '
+                '${named(input)};',
+          );
+        }
         final name = '${p.name}${pulled == 1 ? '.pulled' : ''}.$stage';
         _checkInterface(
           name,
-          inputs,
-          stage == 'vert' ? 'vert' : 'frag',
+          literal,
+          stage,
           p.form,
-          stage == 'vert' ? rows : 0,
+          rows[stage]!,
           pulled: pulled == 1,
           normal: stage == 'vert',
         );
         File('${dst.path}/$name')
           ..createSync(recursive: true)
-          ..writeAsStringSync(inputs);
+          ..writeAsStringSync(literal);
       }
     }
   }
@@ -447,7 +506,10 @@ int _pixelRows(LibraryEntry e) =>
 /// there.
 int _vertexRows(LibraryEntry e) {
   if (e.vertex?.reads(const {'vertex'}) ?? false) return e.rows;
-  return e.surface?.reads(const {'uv', 'uv1'}) ?? false ? e.vertexRow : 0;
+  final s = e.surface;
+  return s != null && s.reads(s.vertexNames.difference(const {'vertex'}))
+      ? e.vertexRow
+      : 0;
 }
 
 /// The location of the vertex colour after the form's other inputs, as
@@ -487,10 +549,14 @@ String libraryIndex(List<LibraryProgram> programs) {
         p.key: (
           program: p.name,
           entries: p.entries,
-          pixelRows: p.effect == null ? _formPixelRows(p) : 0,
+          pixelRows: p.effect == null || p.form['SURFACE'] == 1
+              ? _formPixelRows(p)
+              : 0,
           vertexRows: _formVertexRows(p),
-          inputs: p.effect == null ? libraryInputs(p.files) : 0,
-          frameTextures: p.effect == null
+          inputs: p.effect == null || p.form['SURFACE'] == 1
+              ? libraryInputs(p.files)
+              : 0,
+          frameTextures: p.effect == null || p.form['SURFACE'] == 1
               ? libraryFrameTextures(p.files)
               : const [],
           scene: libraryText(p.files, pixel: false).contains('Scene.'),
@@ -512,6 +578,7 @@ LibraryLayout _layout(LibraryEntry e) {
     e.surface?.samplers ?? const [],
     e.rows,
     _needs(e),
+    discards: _discards(e),
   );
 }
 

@@ -129,19 +129,29 @@ bool depthLibraryAlpha(LookMaterial m) =>
     m.alphaFromBase &&
     (m.base?.texCoord == 0 || m.emptyBase);
 
-/// The key of the library form of the depth effect [effect] for entries
-/// that read the vertex colour with [color], with the G-buffer's and
-/// pre-Z's alpha test [alpha] and the G-buffer's linear depth
-/// [outputDepth]. The form reads the mesh's normal.
-String depthLibraryFormKey(
-  String effect, {
-  required bool color,
-  bool alpha = false,
-  bool outputDepth = false,
-}) =>
+/// The static values of a depth library form in the order of its key:
+/// COLOR for entries that read the vertex colour, ALPHA for the G-buffer's
+/// and pre-Z's standard alpha test, OUTPUT_DEPTH for the G-buffer's linear
+/// depth, SURFACE for entries whose custom surface tests the alpha, with
+/// UV1, UV2, DATA and TANGENT for what the surface reads of the mesh and of
+/// its second UV function. Every form reads the mesh's normal.
+const depthLibraryStatics = [
+  'COLOR',
+  'ALPHA',
+  'OUTPUT_DEPTH',
+  'SURFACE',
+  'UV1',
+  'UV2',
+  'DATA',
+  'TANGENT',
+];
+
+/// The key of the library form of the depth effect [effect] with the
+/// static values [form] ([depthLibraryStatics]), such as
+/// `depth/shadow:COLOR=1,ALPHA=0,…`.
+String depthLibraryFormKey(String effect, Map<String, int> form) =>
     // alloc: a form key once per draw made anew
-    '$effect:COLOR=${color ? 1 : 0},ALPHA=${alpha ? 1 : 0},'
-    'OUTPUT_DEPTH=${outputDepth ? 1 : 0}';
+    '$effect:${[for (final s in depthLibraryStatics) '$s=${form[s] ?? 0}'].join(',')}';
 
 /// Whether a form reads the mesh's tangents for [m] where the mesh has
 /// them: a custom surface with a normal map or a standard normal map.
@@ -179,11 +189,21 @@ typedef LibraryMember = ({String name, int at, int size});
 /// surface's samplers, which are the form's texture inputs in order, and
 /// what it reads of the vertex.
 class LibraryLayout {
-  LibraryLayout(this.members, this.samplers, this.rows, this.needs);
+  LibraryLayout(
+    this.members,
+    this.samplers,
+    this.rows,
+    this.needs, {
+    this.discards = false,
+  });
   final List<LibraryMember> members;
   final List<String> samplers;
   final int rows;
   final LibraryNeeds needs;
+
+  /// Whether the entry's custom surface discards, the alpha test of its
+  /// depth passes.
+  final bool discards;
 
   Map<String, Object?> toJson() => {
     'members': [
@@ -197,6 +217,7 @@ class LibraryLayout {
       if (needs.uv1) 'uv1',
       if (needs.uv2) 'uv2',
     ],
+    if (discards) 'discards': true,
   };
 
   static LibraryLayout fromJson(Map j) {
@@ -214,6 +235,7 @@ class LibraryLayout {
         uv1: needs.contains('uv1'),
         uv2: needs.contains('uv2'),
       ),
+      discards: j['discards'] == true,
     );
   }
 }

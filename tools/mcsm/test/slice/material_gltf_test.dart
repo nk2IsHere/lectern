@@ -652,6 +652,37 @@ void main() {
       );
     });
 
+    test('a UV function that reads a pre-shader value computes the values '
+        'first', () {
+      final r = record(
+        textures: {0: diffuse},
+        parameters: [parameter('0000000000000010', 0, width: 1, input: 0)],
+        inputs: 1,
+      );
+      final slot = ((r['slots'] as Map)['0'] as Map).cast<String, Object?>();
+      final s = customSurface(
+        'vec4 pre0, pre1;\nvoid materialValues() {\n'
+        '  pre0 = vec4(uintBitsToFloat(cb4.data[4].x));\n'
+        '  pre1 = 1.0 / pre0;\n}\n',
+        surface('  o.albedo = TEX(0), s.uv0).xyz;'),
+        slot,
+        (_) => null,
+        vertexBody:
+            'vec4 surfaceUv() {\n  return vec4(IN_TEXCOORD0 * pre1.x, 0.0, '
+            '0.0);\n}\n',
+      );
+      expect(
+        s.text,
+        contains(
+          'vec4 uv_${s.hash}(vec2 inTexcoord0, vec2 inTexcoord1, '
+          'vec2 inTexcoord2, vec4 inColor) {\n'
+          '  values_${s.hash}();\n'
+          '  return vec4(inTexcoord0 * pre1_${s.hash}.x, 0.0, 0.0);\n'
+          '}',
+        ),
+      );
+    });
+
     test('a material without a generated surface keeps its program', () {
       final r = record(textures: {3: diffuse});
       final g = gltfMaterial(

@@ -5,7 +5,9 @@
 // texture's alpha times the opacity less the cutoff in one fused step, and
 // discards at or below zero. Its target takes that alpha, as the exe's.
 // The form without ALPHA writes nothing and the builder draws the plain
-// vertex stage without a pixel stage.
+// vertex stage without a pixel stage. A library form of a custom surface
+// that tests the alpha runs the surface, which discards
+// (bodies/depth_surface_pixel.glsl).
 precision highp float;
 
 // static ALPHA
@@ -22,7 +24,16 @@ uniform sampler s0;
 const uint BASE = 1u, ALPHA_BASE = 2u, ALPHA_TEST = 4u;
 #endif
 
+#ifdef MESH_LIBRARY
+// The pass draws no pulled form.
+#define PULLED 0
+#include "bodies/depth_surface_pixel.glsl"
+#endif
+
 void main() {
+#ifdef LIBRARY_SURFACE
+  librarySurfaceAlpha();
+#endif
 #if ALPHA
   uint bits = floatBitsToUint(alphaValues.z);
   float alpha = alphaValues.x - alphaValues.y;

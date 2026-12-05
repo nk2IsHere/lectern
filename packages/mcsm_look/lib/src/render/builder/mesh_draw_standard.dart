@@ -114,9 +114,11 @@ bool _movesDescribed(LookMaterial look) => libraryCustom(look)
 
 /// The draw of [d] in pass type [passType] by a depth library form for
 /// the slice's program [key], or null for the slice's program: a material
-/// with a vertex function drawn in its own blend class. A form that tests
-/// the alpha binds the base texture by role, which an agent's UV transform
-/// moves only where the description gives its runtime names.
+/// with a vertex function or a custom surface that tests the alpha, drawn
+/// in its own blend class. A form that tests the standard alpha binds the
+/// base texture by role and one that runs the custom surface its texture
+/// inputs, which an agent's UV transform moves only where the description
+/// gives its runtime names.
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect? _depthLibraryEffectDraw(
   BuildFrame f,
@@ -127,7 +129,7 @@ DepthEffect? _depthLibraryEffectDraw(
   final look = d.look;
   final index = f.builder.assets.library;
   if (look == null ||
-      look.vertex == null ||
+      !libraryMaterial(look) ||
       index == null ||
       blendClass(d.passBlendMode) != blendClass(look.blendMode)) {
     return null;
@@ -141,7 +143,19 @@ DepthEffect? _depthLibraryEffectDraw(
     // alloc: a draw made anew
     f.builder.assets.cookedRecord,
   );
-  if (draw == null || !draw.roles) return draw;
+  if (draw == null) return null;
+  if (!draw.roles) {
+    if (!draw.pixel || draw.pixelRecord == null) return draw;
+    // A custom surface's textures are among the material's inputs.
+    if (d.material.runtimeTransforms && !_movesDescribed(look)) return null;
+    final layout = index.entries[libraryEntryKey(look)]!;
+    final inputs = _libraryInputs(f, d, layout);
+    // alloc: once per draw made anew
+    for (final (k, s) in layout.samplers.indexed) {
+      if (look.textures[s] != null && inputs[k] == null) return null;
+    }
+    return draw;
+  }
   if (d.material.runtimeTransforms &&
       look.base?.moved == null &&
       !look.emptyBase) {

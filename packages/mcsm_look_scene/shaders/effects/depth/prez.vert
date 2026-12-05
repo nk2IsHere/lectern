@@ -8,7 +8,8 @@
 // transforms and the opacity, the cutoff and the block's field bits. An
 // episode's cook writes the library forms of a material that moves its
 // vertices, whose position is its vertex function's
-// (bodies/depth_library.glsl).
+// (bodies/depth_library.glsl), and those of a custom surface that tests the
+// alpha (bodies/depth_surface_vertex.glsl).
 precision highp float;
 precision highp int;
 
@@ -54,6 +55,10 @@ float onRow(vec3 v, vec4 r) {
   return fma(v.z, r.z, fma(v.y, r.y, v.x * r.x));
 }
 
+#ifdef MESH_LIBRARY
+#include "bodies/depth_surface_vertex.glsl"
+#endif
+
 void main() {
 #ifdef MESH_LIBRARY
   libraryLoad(0u);
@@ -76,6 +81,11 @@ void main() {
   w = libraryWorld(p, vec3(0.0), libraryColor, w);
 #endif
 #endif
+#endif
+#ifdef LIBRARY_SURFACE
+  vec3 n = libraryNormal;
+  librarySurfaceVertex(0u, w, surfaceUnit(vec3(onRow(n, Object.sWorldMatrix[0]), onRow(n, Object.sWorldMatrix[1]),
+                                               onRow(n, Object.sWorldMatrix[2]))));
 #endif
 #if ALPHA
   vec2 uv = fma(vsi1_TEXCOORD0, Instance.sTexCoordTransform0.zw, Instance.sTexCoordTransform0.xy);

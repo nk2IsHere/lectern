@@ -12,8 +12,10 @@
 // cutoff, the block's field bits and the base texture's layer of a pulled
 // draw. An episode's cook writes the library forms of a material that moves
 // its vertices, whose position is its vertex function's
-// (bodies/depth_library.glsl). The normal and the motion's last position
-// are the shipped stages', from the mesh's normal and the moved position.
+// (bodies/depth_library.glsl), and those of a custom surface that tests the
+// alpha, which passes what the surface reads (bodies/depth_surface_vertex.glsl).
+// The normal and the motion's last position are the shipped stages', from
+// the mesh's normal and the moved position.
 precision highp float;
 precision highp int;
 
@@ -111,6 +113,10 @@ float onColumn(vec3 v, mat4 m, int c) {
   return fma(v.z, m[2][c], fma(v.x, m[0][c], v.y * m[1][c])) + m[3][c];
 }
 
+#ifdef MESH_LIBRARY
+#include "bodies/depth_surface_vertex.glsl"
+#endif
+
 void main() {
 #if PULLED
   pull();
@@ -139,6 +145,9 @@ void main() {
   float m2 = fma(m.z, m.z, fma(m.y, m.y, m.x * m.x));
   float im = inversesqrt(m2);
   vec3 n = 0.0 < m2 ? m * im : vec3(0.5773500204086304);
+#endif
+#ifdef LIBRARY_SURFACE
+  librarySurfaceVertex(libraryVertex, w, n);
 #endif
   // The normal in the view, encoded as the exe's G-buffer holds it.
   vec3 view = vec3(fma(n.z, Camera.sViewMatrix[2].x, fma(n.x, Camera.sViewMatrix[0].x, n.y * Camera.sViewMatrix[1].x)),

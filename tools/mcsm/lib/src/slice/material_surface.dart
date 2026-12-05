@@ -192,9 +192,20 @@ CustomSurface customSurface(
       (m) => '${m[1]}\n  values_$h();',
     );
   }
+  // A UV function that reads a pre-shader value computes the values first.
+  final uvText = own(uvs.replaceAll('@UVHASH@', h)).replaceAllMapped(
+    RegExp(
+      r'^(vec4 uv1?_\S+\([^\n]*\) \{)\n(.*?)^\}$',
+      multiLine: true,
+      dotAll: true,
+    ),
+    (m) => RegExp(r'\bpre\d+_').hasMatch(m[2]!)
+        ? '${m[1]}\n  values_$h();\n${m[2]}}'
+        : m[0]!,
+  );
   out
     ..write(functions)
-    ..write(uvs.replaceAll('@UVHASH@', h));
+    ..write(uvText);
   final text = out.toString();
   final hash = sha256.convert(utf8.encode(text)).toString().substring(0, 16);
   return CustomSurface._(hash, text.replaceAll(h, hash), flags, [
@@ -204,8 +215,9 @@ CustomSurface customSurface(
 
 /// The UV functions of a Mesh vertex stage's [body], its `surfaceUv` and
 /// `surfaceUv1` as `uv_@UVHASH@` and `uv1_@UVHASH@` over the vertex's UV
-/// sets and colour, with the material's scalars through [scalars]. Throws
-/// [FormatException] for a function that reads another input of the stage.
+/// sets and colour, with the material's scalars through [scalars] and the
+/// body's pre-shader values by their names. Throws [FormatException] for a
+/// function that reads another input of the stage.
 String _uvFunctions(String body, String Function(String) scalars) {
   final out = StringBuffer();
   for (final m in RegExp(
@@ -220,7 +232,7 @@ String _uvFunctions(String body, String Function(String) scalars) {
           (t) => 'inTexcoord${t[1]}',
         )
         .replaceAll(RegExp(r'\bIN_COLOR0\b'), 'inColor');
-    final other = RegExp(r'\bIN_\w+|\bpre\d+\b').firstMatch(text);
+    final other = RegExp(r'\bIN_\w+').firstMatch(text);
     if (other != null) {
       throw FormatException('${m[1]} reads ${other[0]}');
     }

@@ -29,6 +29,15 @@ class LibraryFile {
 
   bool has(String function) => functions.containsKey(function);
 
+  /// The functions that a vertex stage takes of the file: the UV functions,
+  /// the vertex function and the values that a UV function reads.
+  late final Set<String> vertexNames = {
+    'uv',
+    'uv1',
+    'vertex',
+    if (text(const {'uv', 'uv1'}).contains('values_$hash()')) 'values',
+  };
+
   /// Whether the functions in [names] read the block.
   bool reads(Set<String> names) => text(names).contains('Material_$hash.');
 
@@ -203,7 +212,7 @@ String libraryText(
   }
   if (pixel) o.write(_pixelHead(entries));
   for (final f in files.values) {
-    final names = pixel ? libraryPixelNames : const {'uv', 'uv1', 'vertex'};
+    final names = pixel ? libraryPixelNames : f.vertexNames;
     if (f.reads(names)) o.write(f.loader());
     o.write(f.text(names));
   }
@@ -254,7 +263,7 @@ String libraryText(
       'vec2 inTexcoord1, vec2 inTexcoord2, vec4 inColor)',
       (i, e) => switch (e.surface) {
         final f? when f.has(name) =>
-          '${_load(f, const {'uv', 'uv1'})}'
+          '${_load(f, f.vertexNames.difference(const {'vertex'}))}'
               'return ${name}_${f.hash}(inTexcoord0, inTexcoord1, inTexcoord2, '
               'inColor);',
         _ => '',
