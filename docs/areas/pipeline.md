@@ -251,18 +251,12 @@ season's install of the same places without the options and without the checks.
 - On an S2 slice the cook writes S2's Mesh programs only merged per lighting key and surface flags
   (`cook/merged_mesh.dart`, the one-builder spec's G1) as `cooked/shaders/programs/MeshMerged/` and
   `cooked/shaders/merged.json`, the programs of the player's main pass; a Mesh program has no pulled form of its own.
-- On an S1 slice `mcsm cook --programs` writes S1's programs (`cook/look_programs.dart`) in the layout S2's episodes
-  have, under the episode's `shaders/programs/S1/` and its bundles: S1's mesh and outline programs
-  (`packages/mcsm_look_scene/shaders/tt_mesh/`; `--tt-emitted=<dir>` for another set) and S1's own passes (by
-  `mcsm_look_scene/tt_*.shaderbundle.json`, with the full-screen vertex stage of `mcsm_look_scene/shaders/scene/`) in
-  the effect form, with the resolve, FXAA and flat mask of `shaders/scene/`. They compile for Metal and Vulkan in about
-  7 s. S1's texts, particles, overlays, cursor and render scale draw with our own program set, shipped in the app
-  ([look](look.md)).
-- Beside them it writes S1's pulled data into `cooked/` ([spec](../superpowers/specs/2026-11-24-s1-cook.md)): each
-  scene's pools in `cooked/<scene>`, with every primitive packed as S1's look packs it (`fsceneVertices` of
-  `mcsm_look`) and keyed as its runner keys it (`<stem>#k`, `rigs/<rig>#k`), its arrays of RGBA8 texels decoded from
-  the KTX2 files (`ktx2LevelRgba8`) with the maps the materials list in `extras.textures` and the pulled forms of S1's
-  mesh programs in `cooked/shaders` (`cook/pulled_tt_program.dart`).
+- S1's programs are effects of the app ([look](look.md) "Code"): an S1 slice's cook compiles no program. On an S1
+  slice `mcsm cook --programs` removes the programs that earlier cooks wrote into `shaders/` and `cooked/shaders/`.
+- The cook writes S1's pulled data into `cooked/` ([spec](../superpowers/specs/2026-11-24-s1-cook.md)): each scene's
+  pools in `cooked/<scene>`, with every primitive packed as S1's look packs it (`fsceneVertices` of `mcsm_look`) and
+  keyed as its runner keys it (`<stem>#k`, `rigs/<rig>#k`), and its arrays of RGBA8 texels decoded from the KTX2 files
+  (`ktx2LevelRgba8`) with the maps the materials list in `extras.textures`.
 - The meshes of an episode's `assets.json` that no scene lists, the meshes of the agents its Lua makes from a prop (the
   settings menu's legend buttons, the action prompts, the crafting items), go in a set of their own, `cooked/runtime`
   (Ep101: 39 meshes, Ep102: 50, Ep201: 104). A pulled pass finds a mesh in any cooked set. An S1 mesh has no other

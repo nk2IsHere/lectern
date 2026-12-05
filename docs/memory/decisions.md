@@ -98,7 +98,7 @@ Specs live in `docs/superpowers/specs/`.
 
 ## Engine and rendering
 
-- **No flutter_scene (2026-11-23, the owner).** The player draws through prismarine's renderer; prismarine's `prismarine_scene` gives the scene helpers (the screen copy, the shader-bundle build hook, the engine's backend). The vendored flutter_scene is gone; the engine GLSL that S1's programs include is in `mcsm_look_scene/shaders/scene/`, and `package:scene` stays as the `.fscene` document model.
+- **No flutter_scene (2026-11-23, the owner).** The player draws through prismarine's renderer; prismarine's `prismarine_scene` gives the scene helpers (the screen copy, the shader-bundle build hook, the engine's backend). The vendored flutter_scene is gone; the engine GLSL that S1's effects include is in `mcsm_look_scene/shaders/effects/bodies/scene/`, and `package:scene` stays as the `.fscene` document model.
 - **Patched Flutter engine by default (2026-10-17).** `prismarine run` builds the player on our patched engine (prismarine's `third_party/flutter_engine`), the release of the player's `prismarine.yaml`; `--stock` builds on Flutter's own, and for the remaining scripts `.env` `MCSM_LOCAL_ENGINE=off` does.
   Built engines are published as release assets on prismarine's private repo (`$PRISMARINE_ENGINE_REPO`, from prismarine1 on; the older ones on `$MCSM_ENGINE_REPO`); prismarine's `third_party/flutter_engine/RELEASE` gives the current one.
   Universal macOS apps are made only by `prismarine build macos --universal`.

@@ -602,6 +602,38 @@ Left, in this order:
 field, SMAA, shadow filter and occlusion as effects of the folder, built into the app; S1's material classification
 writing the glTF fields of B2. Check: D1 byte-identical; the S1 corpus moments' plan replays byte-identical; an S1
 episode's cook compiles no program.
+Done: S1's 50 programs are effects of the app's folder and an S1 episode's cook compiles none. `mesh/mesh_four_lights`
+is the main pass, its vertex stage with SKINNED static and its pixel stage with the material's blend BLEND static (0
+opaque, 1 add, 2 alpha blend); `mesh/outline_hull` is the toon outline with SKINNED. The view depth, the casters, the
+occlusion and the three glow mask stages are effects whose pixel stages pair with mesh_four_lights' vertex stage, and
+the post passes (the RGBM glow chain, the depth of field, SMAA 2.7, FXAA, the resolve and the occlusion's filter) draw
+over `post/screen_ndc.vert` (look.md "Code"). The stages are written in pulled form, as S1's mesh draws draw only
+pulled: no PULLED feature, the rows and pools read by `bodies/scene/pulled_vertex.glsl`. flutter_scene's GLSL moved
+from `shaders/scene/` to `effects/bodies/scene/`, without its debug views, PBR and morph files, which no S1 program
+reads. The pulled passes' culling kernels of both seasons are `compute/pulled_cull` and `pulled_cull_cascades`,
+which `FramePrograms` gives under the runner's ids. `mcsm cook --programs` on an S1 slice removes the programs of
+earlier cooks, and format 2's step recooks the programs of both seasons for it and for S2's library forms. S1's
+material classification already writes the glTF fields (B4).
+Rulings: BLEND is static, not specialized. The opaque form writes the sample mask (alpha to coverage) and reads the
+occlusion texture and the others do neither, an interface change, which the tier rule makes static; as a constant the
+blended forms would declare a sample mask output that they do not write. The unused forms go: the
+`UnskinnedDepthVertex` stages, the depth-normal and shadow surfaces and the blend-with-depth-write pixel stage, the
+same text as the alpha blend's. A program's declaration under `#if BLEND == 0` is read by prismarine's record parser
+as present in every form, which listed the occlusion texture in the blended forms; the effect guards declarations by
+`#if !BLEND`. The debug views' DebugViewInfo block, under an `#ifdef` that the parser does not resolve, made the first
+build's records list a block that no program binds and every pulled draw failed; the body leaves the views out.
+Checks (`$MCSM_DATA/evidence/shaders/d1/`): the Metal source of every form equals the old cook's program of the
+treehouse for 31 of 33 pairs with SSA names made the same (`scripts/compare_bundles.dart`, `compare_programs.log`);
+`depth/view_depth` and `mesh/glow_mask` differ in a never-run keep-alive term and an unused declaration. The Vulkan
+SPIR-V differs in ids and binding numbers, which the runner takes from reflection. D1 on the clone's treehouse is
+identical, with the old programs in the slice and after the cook removed them (`d1run2`, `d1run3`). The plans of
+Ep101's and Ep107's corpus routes A at 240 and 1200 s from this tree and from the base tree replay byte for byte alike
+in all 31 or 32 targets (`plans/`, `replay_compare.txt`, `replay_compare_cooked.txt`,
+`sbs_ep107_1200_backbuffer_base_d1.png`). The cook of the treehouse, Ep101 and Ep107 compiles no program and removes
+65 files of each (`cook_*.log`). C5's plans of the S2 acceptance moments replay in a player of this tree as in the
+base tree's player byte for byte in all 509 targets, with the culling kernels from the app (`replays_s2.log`). The
+alloc lint's counts fell.
+Not checked: Vulkan frames of S1 (the RTX), the speed of S1 on either machine, Ep102 to Ep108 and the female overlays.
 
 ## E: migration and clean-up
 
@@ -610,6 +642,14 @@ episode's cook compiles no program.
 program choice and the old material records with their reader removed. Check: `mcsm game update` on copies of
 Ep201, Ep201's female overlay and the treehouse; `game check`; the player over each S2 episode's dump route without
 a warning; the freed space per episode recorded.
+
+In progress: S1's part is done in D1. Format 2's step recooks the programs of both seasons, which removes S1's and
+writes S2's library forms. The removal of S2's per-key path waits for the draws that still take a slice program. In
+C5's plans of the acceptance moments 37, 32, 36, 27 and 374 of 835, 856, 734, 383 and 3,069 draws take one: the
+G-buffer's 13 a moment (76 at Ep201's 381 s), the cascades' and local lights' maps' 13 to 24 and the main pass's 0 to
+2 (278 at 381 s) (`$MCSM_DATA/evidence/shaders/d1/e1_census.txt`). They are the depth passes of the materials whose
+vertex stage reads a material block (C4's "Left for the depth passes") and the Mesh keys that neither the clustered
+effect nor a library form takes, and they fold before the path goes.
 
 **E2. The oracle slice mode.** `mcsm slice --oracle-shaders` writes the translated permutations of an episode into a
 folder of its own for the A/B sweep; the full sweep of the season's 20,626 distinct stages in runs under an hour.

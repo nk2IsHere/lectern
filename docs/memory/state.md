@@ -27,11 +27,12 @@ Rewrite this page when a landing changes what is live or in flight; never append
 ## In flight
 
 - **The one shader set**, plan steps C5 onward, on the long-lived branch `fix-shaders-next` (worktree `data/work/src-shaders-next`, its clones in `data/work/slice-shaders-next`, both marked `.in-use`).
-  - It holds every format change as one step, format 1 to 2: B4's materials, C4 and C5.
+  - It holds every format change as one step, format 1 to 2: B4's materials, C4, C5 and the recook of both seasons' programs.
   - `mesh_clustered` draws the main pass of standard materials. Its cost equals main's on the Mac and on the RTX.
   - The episode's cooked library forms of `mesh_clustered` draw the materials with a custom surface or a vertex function and `depth/linear_depth` the alpha meshes' linear depth.
-  - Handover notes: `$MCSM_DATA/evidence/shaders/c5q/notes.md` and before it `c5p/` to `c5m/`.
-  - Next: D1 (S1's effects) and E1–E3; the Vulkan pipeline states of Ep205's switch holds wait for prismarine.
+  - S1's programs are effects of the app (D1): an S1 episode's cook compiles none, D1 and S1's plan replays are byte-identical.
+  - Handover notes: `$MCSM_DATA/evidence/shaders/d1/notes.md` and before it `c5q/` to `c5m/`.
+  - Next: E1, whose removal of S2's per-key path waits for the draws that still take a slice program (the depth passes of materials whose vertex stage reads their block, Mesh keys that no effect takes), then E2 and E3; the Vulkan pipeline states of Ep205's switch holds wait for prismarine.
   - The owner's live folder is migrated once, when the branch lands for 0.2.0, with an APFS clone as the fallback.
 - **One engine for both seasons**: C1 and C2 wait for the shader work.
 

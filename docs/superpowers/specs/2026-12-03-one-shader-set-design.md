@@ -717,8 +717,9 @@ S1's programs are ours already: 31 mesh and outline programs in flutter_scene's 
 (`packages/mcsm_look_scene/shaders/tt_mesh/`) and 19 post and shadow programs, 50 in an episode, the same in every
 episode. They switch on a `mode` vector at run time, which is the uniform tier. They become effects of the framework:
 `mesh_four_lights` and its outline and depth forms, the glow, depth of field, SMAA, shadow filter and occlusion
-effects, with the vertex forms (skinned, depth) as static features and the blend forms as specialized ones. They are
-built into the app and an S1 episode compiles no program. S1's materials get the same glTF fields from S1's material
+effects, with the skinned vertex form and the blend forms as static features: the opaque form writes the sample mask and
+reads the occlusion, which the blended forms do not (decided in step D1). They are built into the app and an S1 episode
+compiles no program. S1's materials get the same glTF fields from S1's material
 classification. D1 stays byte-identical across the move.
 
 ## Costs

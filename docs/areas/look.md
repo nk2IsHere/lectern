@@ -124,10 +124,25 @@ S2's look is in [s2](s2.md).
     blocks as the slice's `buffers.glsl` lays them out, which a test keeps equal. `PostDraws.effect` draws an effect
     with the samplers of its exe effect's records, `PostDraws.dispatchEffect` dispatches a kernel and `particleDraws`
     draws the particle effect with the exe program's sampler records;
-  - S1's programs as the cook compiles them: `shaders/tt_mesh/` (the mesh and outline programs in the material form
-    of flutter_scene 0.24.3, whose engine GLSL is in `shaders/scene/`; the skinned stages over
-    `tt_skinned_body.glsl`, which reads the joints from a JointInfo block) and the post and shadow passes
-    (`tt_glow*`, `tt_dof*`, `tt_smaa*`, `tt_shadow_*`), listed by the `tt_*.shaderbundle.json` manifests;
+  - S1's effects in the same folder, built into the app, so that an S1 episode's cook compiles no program:
+    `mesh/mesh_four_lights`, the main pass of a mesh lit by four selected lights and the spherical harmonics, with
+    SKINNED static in its vertex stage and the material's blend BLEND static in its pixel stage (0 opaque, 1 add, 2
+    alpha blend), and `mesh/outline_hull`, the toon outline's hull, with SKINNED. The stages of the outlines' sets, the
+    linear depth (`depth/view_depth`), the shadow casters (`shadow/caster`), the occlusion (`shadow/occlusion`) and
+    the glow mask (`mesh/glow_mask`, `mesh/glow_emissive_mask`, `mesh/glow_emissive_max`) pair with the vertex stage
+    of mesh_four_lights. The post passes draw over `post/screen_ndc.vert`: the glow chain in RGBM (`rgbm_encode`,
+    `rgbm_glow_prepare` with OVER for the alpha-path sets' mask, `rgbm_blur`, `rgbm_glow_composite`), the depth of
+    field (`dof_half_box`, `dof_blur_taps`, `dof_composite`), SMAA 2.7 (`smaa27_weights`, `smaa27_blend`), FXAA,
+    the resolve (`scene_resolve`) and the occlusion's filter (`shadow/occlusion_filter`). The mesh stages draw pulled
+    only: their vertex stages read the pools and the rows through `bodies/scene/pulled_vertex.glsl` and
+    `pulled_rows.glsl` (whose rows a test of `tools/mcsm` keeps equal to the cook's), the material's values from the
+    material table (`bodies/four_lights_params.glsl`, `outline_params.glsl`) and its textures as texture arrays. The
+    bodies over flutter_scene 0.24.3's GLSL are in `bodies/scene/`, the skinned one with the joints in a JointInfo
+    block. `LookPrograms` (`look_programs.dart`) gives the builder their forms. Each program's Metal source is the
+    one that the cook compiled before the move, but for the two branches that never run in `depth/view_depth` and
+    `mesh/glow_mask` ([plan](../superpowers/specs/2026-12-03-one-shader-set-plan.md) D1). The pulled passes' culling
+    kernels of both seasons are `compute/pulled_cull` and `pulled_cull_cascades`, which `FramePrograms` gives under
+    the runner's ids (`FramePrograms.runnerIds`);
   - `lib/src/render/`: `Assets`, which implements `RenderAssets` and holds the pulled layout `slicePulledLayout`,
     `FramePrograms`, the shared targets and the frame outputs. The runner is prismarine's `prismarine_render` (its
     `docs/areas/render.md`).
@@ -137,8 +152,8 @@ S2's look is in [s2](s2.md).
 - `packages/mcsm_particles` (pure Dart) — `gameapp.dart`: GameApp.exe's emitter parameters, emitter update, bucket
   simulation and streak and sprite fill (`minecraft2.dart` is S2's, [s2](s2.md)); `mcsm_game`'s `RuntimeParticles`
   steps S1's emitters on the game's frames.
-- `tools/mcsm` `cook --programs` — S1's programs into a slice's `shaders/` and their pulled forms into
-  `cooked/shaders`, for Metal and Vulkan ([pipeline](pipeline.md) "Cooking").
+- `tools/mcsm` `cook --programs` — on an S1 slice it removes the programs that earlier cooks wrote into it
+  ([pipeline](pipeline.md) "Cooking").
 - `apps/mcsm_player/lib/src/app/session/look_plan_maker.dart` — S1's plans in the player, on the build isolate, behind
   the look host S2 shares.
 

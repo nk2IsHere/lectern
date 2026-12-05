@@ -32,8 +32,8 @@ x86-64), Linux (x64, arm64) and Windows (x64, arm64); arm64 Linux and Windows ar
   the engine's backend and feature bits for the log line and a build hook that builds its shader bundle in the app's
   build. The runner's `onGpuSubmit` feeds the GPU pass log.
 - S1's meshes are cooked into each scene's pools from the GLBs as the old look's import packed them (`tools/mcsm`'s
-  `cook_geometry.dart`) and draw in pulled form only. The engine GLSL that S1's cooked programs include is in
-  `mcsm_look_scene/shaders/scene/` (flutter_scene 0.24.3's files, MIT).
+  `cook_geometry.dart`) and draw in pulled form only. The engine GLSL that S1's effects include is in
+  `mcsm_look_scene/shaders/effects/bodies/scene/` (flutter_scene 0.24.3's files, MIT).
 
 ### The patched engine
 
