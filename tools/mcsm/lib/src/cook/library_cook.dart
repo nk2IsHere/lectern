@@ -36,6 +36,7 @@ const libraryStatics = [
   'ANIMATED',
   'COLOR',
   'DATA',
+  'UV2',
 ];
 
 /// A library form of mesh_clustered with its static values and its entries.
@@ -128,10 +129,6 @@ String libraryFormKey(Map<String, int> form) =>
         continue;
       }
       final needs = _needs(entry);
-      if (needs.uv2) {
-        refused.add('$entryKey: a UV function reads UV set 2');
-        continue;
-      }
       // The main pass's CRC of the material's own blend class, whose
       // programs gave the writer the description's functions. A draw in
       // another class keeps the merged programs.
@@ -183,6 +180,7 @@ String libraryFormKey(Map<String, int> form) =>
                 'ANIMATED': entry.vertex != null ? 1 : 0,
                 'COLOR': needs.color ? 1 : 0,
                 'DATA': needs.data ? 1 : 0,
+                'UV2': needs.uv2 ? 1 : 0,
               };
               final g = groups[libraryFormKey(form)] ??= (form, {});
               g.$2[entryKey] = entry;
@@ -244,6 +242,7 @@ void writeLibraryPrograms(
           return s.entries.every((e) => want[e.key] == e.value);
         });
         final colour = _colourLocation(p.form);
+        final uv2 = colour + p.form['COLOR']!;
         final defines = [
           '#define MESH_LIBRARY',
           if (p.form['SURFACE'] == 1) '#define LIBRARY_SURFACE',
@@ -252,6 +251,9 @@ void writeLibraryPrograms(
           '#define LIBRARY_COLOR ${p.form['COLOR']}',
           '#define LIBRARY_COLOR_LOCATION $colour',
           '#define LIBRARY_COLOR_NAME vsi${colour}_COLOR0',
+          '#define LIBRARY_UV2 ${p.form['UV2']}',
+          '#define LIBRARY_UV2_LOCATION $uv2',
+          '#define LIBRARY_UV2_NAME vsi${uv2}_TEXCOORD2',
           '#define LIBRARY_ROWS ${rows[stage]}',
           '#define LIBRARY_SCENE ${library.contains('Scene.') ? 1 : 0}',
         ].join('\n');
@@ -261,7 +263,7 @@ void writeLibraryPrograms(
               (m) => '${m[0]}$defines\n',
             )
             .replaceFirst(
-              '#include "library.glsl"',
+              '#include "bodies/library.glsl"',
               '#include "bodies/library_${p.name}.$stage.glsl"',
             );
         final suffix = pulled == 1 ? '.pulled' : '';
@@ -284,7 +286,7 @@ int _vertexRows(LibraryEntry e) {
 }
 
 /// The location of the vertex colour after the form's other inputs, as
-/// mesh_clustered.vert numbers them.
+/// mesh_clustered.vert numbers them. The third UV set follows the colour.
 int _colourLocation(Map<String, int> form) =>
     3 +
     form['TANGENT']! +

@@ -169,7 +169,7 @@ layout(location = 1) out vec4 o1;
 #endif
 
 #ifdef LIBRARY_SURFACE
-#include "library.glsl"
+#include "bodies/library.glsl"
 #else
 #include "bodies/standard_surface.glsl"
 #endif

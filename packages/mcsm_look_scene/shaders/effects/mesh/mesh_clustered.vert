@@ -150,8 +150,9 @@ vec2 inLightmapUv;
 // LIBRARY_DATA for its second UV function as TEXCOORD1, LIBRARY_ANIMATED
 // for the world position of its vertex function, LIBRARY_COLOR with
 // LIBRARY_COLOR_LOCATION and LIBRARY_COLOR_NAME for the vertex colour,
-// LIBRARY_SCENE for the scene's block and LIBRARY_ROWS for the rows of the
-// entry's block.
+// LIBRARY_UV2 with LIBRARY_UV2_LOCATION and LIBRARY_UV2_NAME for the third
+// UV set, LIBRARY_SCENE for the scene's block and LIBRARY_ROWS for the rows
+// of the entry's block.
 #ifdef MESH_LIBRARY
 #if LIBRARY_SCENE
 #include "bodies/buffer_scene.glsl"
@@ -167,7 +168,17 @@ layout(location = LIBRARY_COLOR_LOCATION) in vec4 LIBRARY_COLOR_NAME;
 #else
 const vec4 libraryColor = vec4(0.0);
 #endif
+#if LIBRARY_UV2
+#if PULLED
+layout(std430) readonly buffer RawPoolUV2 { float d[]; } poolUV2;
+vec2 libraryUv2;
+#else
+layout(location = LIBRARY_UV2_LOCATION) in vec2 LIBRARY_UV2_NAME;
+#define libraryUv2 LIBRARY_UV2_NAME
+#endif
+#else
 const vec2 libraryUv2 = vec2(0.0);
+#endif
 uint libraryBase = 0u;
 uint libraryEntry;
 #if LIBRARY_ROWS > 0
@@ -182,7 +193,7 @@ uvec4 libraryRow(uint i) {
 }
 #endif
 #endif
-#include "library.glsl"
+#include "bodies/library.glsl"
 #endif
 
 invariant gl_Position;
@@ -247,6 +258,9 @@ void pull() {
 #ifdef MESH_LIBRARY
 #if LIBRARY_COLOR
   libraryColor = unpackUnorm4x8(poolCOLOR0.d[v]);
+#endif
+#if LIBRARY_UV2
+  libraryUv2 = vec2(poolUV2.d[v * 2u], poolUV2.d[v * 2u + 1u]);
 #endif
 #endif
 }
