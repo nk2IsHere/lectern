@@ -249,6 +249,7 @@ DrawPlan _newMeshDrawPlan(
     1 => _depthDraw(f, d, key, pass, preZ: true),
     2 => shadowEffect(f.index, key, pass),
     5 => _depthDraw(f, d, key, pass, preZ: false),
+    7 => linearDepthEffect(f.index, key, pass),
     _ => null,
   };
   // The alpha form and mesh_clustered read the standard block in place of
@@ -271,8 +272,8 @@ DrawPlan _newMeshDrawPlan(
       : null;
   // The frame's own blocks the draw binds by role, as _Kept.again binds
   // them again. The alpha form's vertex stage always binds the standard
-  // block.
-  var roles = !standard
+  // block. The linear depth's effect binds a material input alone.
+  var roles = !standard || !_bindsStandard(effectDraw)
       ? 0
       : keep != null && d._agent.animatedMaterials.contains(d.material)
       ? _standardRole
@@ -522,4 +523,15 @@ DrawPlan _newMeshDrawPlan(
     );
   }
   return plan;
+}
+
+/// Whether a stage of [e] declares the standard block.
+bool _bindsStandard(DepthEffect e) =>
+    _declaresStandard(e.vertex) || _declaresStandard(e.pixelRecord);
+
+bool _declaresStandard(ShaderRecord? r) {
+  for (final b in r?.blocks ?? const <ShaderBlock>[]) {
+    if (b.name == 'BufferMaterialBase') return true;
+  }
+  return false;
 }

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:mcsm_look/src/render/builder/gbuffer_effect.dart';
+import 'package:mcsm_look/src/render/builder/linear_depth_effect.dart';
 import 'package:mcsm_look/src/render/builder/prez_effect.dart';
 import 'package:test/test.dart';
 
@@ -66,6 +67,41 @@ void main() {
     expect({
       for (final m in declared.allMatches(preZEffectInterface)) m[1],
     }, blocks);
+    expect(
+      RegExp(
+        r'layout\(location = (\d+)\) in (\w+) (vsi\w+);',
+      ).allMatches(vs).map((m) => m[0]).toList(),
+      [
+        'layout(location = 0) in vec3 vsi0_TEXCOORD7;',
+        'layout(location = 0) in vec4 vsi0_POSITION0;',
+        'layout(location = 1) in vec2 vsi1_TEXCOORD0;',
+      ],
+    );
+  });
+
+  test("the builder's interface is depth/linear_depth's", () {
+    final vs = File('$effectsDir/depth/linear_depth.vert').readAsStringSync();
+    final fs = File('$effectsDir/depth/linear_depth.frag').readAsStringSync();
+    String block(String body) => File(
+      '$effectsDir/bodies/buffer_$body.glsl',
+    ).readAsStringSync().split('uniform ')[1].split(' ').first;
+    final include = RegExp(r'#include "bodies/buffer_(\w+)\.glsl"');
+    final declared = RegExp(r'uniform (\w+) \{\}');
+    // The object's block is the plain form's, which a skinned mesh lacks.
+    expect(
+      {for (final m in include.allMatches(vs)) block(m[1]!)},
+      {
+        for (final m in declared.allMatches(linearDepthVertexInterface)) m[1],
+        'BufferObject',
+      },
+    );
+    expect(
+      {for (final m in include.allMatches(fs)) block(m[1]!)},
+      {for (final m in declared.allMatches(linearDepthPixelInterface)) m[1]},
+    );
+    for (final line in linearDepthPixelInterface.trim().split('\n').skip(1)) {
+      expect(fs, contains(line));
+    }
     expect(
       RegExp(
         r'layout\(location = (\d+)\) in (\w+) (vsi\w+);',

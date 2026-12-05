@@ -27,6 +27,7 @@ import 'enlighten_maps.dart';
 import 'gbuffer_effect.dart';
 import 'hbao_passes.dart';
 import 'library_effect.dart';
+import 'linear_depth_effect.dart';
 import 'local_shadow_views.dart';
 import 'mesh_resources.dart';
 import 'mesh_skinning.dart';
