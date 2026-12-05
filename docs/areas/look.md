@@ -265,7 +265,11 @@ S2's look is in [s2](s2.md).
 - `mesh_clustered` rounds the clustered lights' sum in a few isolated pixels otherwise than the slice's Mesh program
   ([KD-look-mesh-clustered-light-rounding](../known-differences/KD-look-mesh-clustered-light-rounding.md)). It does
   not take a material with a vertex function, a key with MESH_SPECULAR_ENVIRONMENT or a custom surface yet; those keep
-  the slice's programs. Its main pass takes the GPU time of the merged programs on the Mac and the RTX and records
+  the slice's programs. An episode's cook writes the library forms of those materials (`MeshLibrary/`,
+  `shaders/library.json`, `library_cook.dart`), flat and with the form key of mcsm_look's `library_form.dart`; the
+  builder's draw of them is not landed (the one shader set plan, C5), as it draws surfaces that read the vertex colour
+  wrong. A library form rounds a water or unlit surface otherwise than the slice's program
+  ([KD-look-library-fast-math-order](../known-differences/KD-look-library-fast-math-order.md)). Its main pass takes the GPU time of the merged programs on the Mac and the RTX and records
   no longer on the Mac; on the RTX its record at Ep201's 381 s was 0.47 ms longer beside another agent's load, not
   measured on a quiet workstation. Not checked: water, which no standard material of Ep201 has, and frames of the
   Linux player, which cannot draw `post/depth_reduce`'s NEXT form.

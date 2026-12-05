@@ -494,22 +494,59 @@ alpha form drawn and pre-Z.
   `5ccbdcd4b05bc2bb`, `a91206d772b6741a`, `f3fb37db983be86a`), which differ in about 400 of 2 million values by up to
   0.02. No standard material of Ep201 is water, so these are the first sweep of `SHADING` 4.
 
+- Ep205's switch holds against `main` on the RTX. Both players built from their trees on prismarine7, and four
+  rounds of the owner's route from 570 to 1000 s, the last two starting with this tree
+  (`$MCSM_DATA/evidence/shaders/c5p/holds/split.txt`, a quiet workstation without a VM). In ms, this tree against
+  main in rounds 3 and 4: the restore in Beacon Town 2,100 and 2,167 against 2,617 and 2,667, the tower 583 and 792
+  against 602 and 583, the tower prison 466 and 483 against 428 and 433, the tower office 783 and 750 against 716 and
+  633. The sum of the four holds is 3,932 and 4,192 against 4,363 and 4,316. Round 1's restore of 8,167 on main was the
+  cold cache of its first run. The prison and the office hold 40 to 117 ms longer in every round: their record time is
+  45 and 140 ms against 28 and 57, while this tree makes 8 and 24 pipeline states there and main none. The effect's
+  forms, specialized per material, first appear in those scenes, while main made 2,410 states of its merged programs
+  at the restore against this tree's 491. The runner makes pipeline states ahead on Metal only
+  (prismarine_render's `_Warm.statesOn`), so on Vulkan a form's first draw makes its state in the frame. The fix is in
+  prismarine: states made ahead on Vulkan, or the effect's forms of a scene's coming draws listed with the restore.
+- The water surfaces' difference in the library sweep is the order of the compile's roundings
+  ([KD-look-library-fast-math-order](../../known-differences/KD-look-library-fast-math-order.md)). Compiled without fast
+  math (`$MCSM_DATA/evidence/shaders/c5p/`: `scripts/fold_diff_math.swift`, `scripts/safe_math_check.sh`,
+  `safe-math.log`), the 106 water stages and the unlit surface's 2 are equal in 92 and within 3e-7 in the others. With
+  the mapped normal held flat (`scripts/probe.sh`), the water pair `5ccbdcd4b05bc2bb/q0.s0000000000110.d10000220`
+  falls from 130 values over 1e-4 to 7: the rounding of the normal map's coordinates, which move with the scene's
+  time, reaches the specular lobe of a high gloss.
+- UV set 2 in the library forms. The shipped vertex stages of `fd6dcc1e7f754026` read TEXCOORD2 as the vertex's third
+  UV set into their second coordinates, so the cook takes it in place of refusing: the static `UV2` of the form key,
+  `LIBRARY_UV2` with its input after the colour, and `RawPoolUV2` in a pulled form. The surface's 32 stages pass the
+  library sweep (`sweep-uv2.log`).
+- The library index and the cooked forms. The form key is one function of mcsm_look (`libraryForm`,
+  `libraryFormKey` of `library_form.dart`) for the cook and the builder. `shaders/library.json` holds every entry of
+  the episode with its index, the layout of its rows, its custom surface's samplers and what it reads of the vertex,
+  and each form with its entries, the rows that its stages declare, its texture inputs and frame textures. A
+  dispatcher switches on the entry's index in the episode. The cook writes each form flat (`glsl_flatten.dart`): the
+  bodies and the library in place, the conditionals resolved and the colour and UV2 inputs literal, as the shader
+  index reads a program's interface from its declarations as they stand. Before, a pulled form's record listed the
+  standard surface's five inputs, which a library draw does not bind, and the pulled passes refused every library
+  draw. The library's samplers are `s11` on, after mesh_clustered's own. `mesh_clustered` includes the library as
+  `bodies/library.glsl`, an empty body of the app, as the app's cook expands every include before it drops the lines
+  of an `#ifdef`; the include of a missing file had failed the app's build. Over the migrated Ep201 and the treasure
+  room, 662 and 438 library stages bundle with none failed (`cook3.log`).
+- The builder's library draw, not landed. It is in `$MCSM_DATA/evidence/shaders/c5p/builder-library-draw.patch` with
+  `builder-new/library_effect.dart`: `libraryDraw` finds the form for the draw's key and mesh from the cooked index
+  with its records from the cooked programs, the draw word holds the entry's index from bit 16, `BufferMaterialMain`
+  holds the entry's rows from `MCSM_material.parameters` with the agent's values by runtime name and conversion
+  (`libraryBlock`, tested), a custom surface's samplers bind the inputs that hold their textures, and the player's
+  assets find the forms in the cooked programs, unpulled and pulled. The plans of the five moments take 9, 5, 9, 5 and
+  65 library draws. Replayed against the effect's plans of before, Ep201 at 300 s is identical, but the clouds of
+  Ep201 at 381 s draw black and the treasure room's glowing armour stand at 30 s draws its light shafts fainter
+  (`sbs_e381_base_library.png`, `tr30_crop2.png`): every wrong surface reads the vertex colour, the clouds' and the
+  shafts' alpha from its alpha through `uv1_<hash>` and the foliage's wave through the vertex function. Their blocks,
+  textures, entry indices and states equal the slice programs' (checked in the plans). Unpulled, the draw failed on
+  the colour input that the records lacked, fixed since in the cook; the pulled colour reads as the merged programs'
+  do. Next: an A/B of one cloud draw's cooked pulled form against its slice program on the plan's own bindings.
+
 Left, in this order:
-- Ep205's switch holds against `main` on the RTX (perf.md "S2 switch holds by stage"). One round of each
-  (`$MCSM_DATA/evidence/shaders/c5o/holds/split.txt`) holds no switch longer on this tree but the tower office's,
-  1,183 against 1,116 ms; a second round settles it.
-- The water surfaces' difference in the library sweep: trace it to the light model's `SHADING` 4 or the surface's
-  normal and fix it. Then the unlit surface's two pixel stages.
-- The builder's library draw. `_clusteredDraw`'s sibling takes a material with a custom surface or a vertex function
-  whose draw is in its own blend class, makes the form's key as the cook does (the cook's `libraryPrograms` and the
-  builder share one function in `mcsm_look`), finds the form and the entry's index in the cooked
-  `shaders/library.json`, binds the standard block with the custom flags' bits and the entry's index in its draw
-  word, the entry's blocks as `BufferMaterialMain` from `MCSM_material.parameters` with the agent's values by their
-  runtime names and their conversions, std140 as `LibraryFile.offsets` lays them out (the index should carry each
-  entry's layout), and the textures of the surface's samplers as the library's inputs. The pulled passes find a
-  library form's pulled form as `<name>.pulled.<stage>`. The cook refuses a form whose Vulkan SPIR-V has an unread
-  block while the engine lacks patch 0040. Then mutations, the replays of the five moments, the bench, the cook of the
-  other S2 episodes, the clones migrated again (`scripts/remigrate.sh`) and their routes with no warning.
+- The builder's library draw (above), then mutations, the bench, the other episodes' routes and the cook's refusal of
+  a form whose Vulkan SPIR-V has an unread block (prismarine7's 0040 leaves such a block out of the layout).
+- The prison's and the office's pipeline states on Vulkan (above), in prismarine.
 - The linear depth. SceneForceLinearDepth draws the translucent meshes' depth (pass type 7) with the material's
   alpha beside it. Of the 680 shipped pixel stages of its 74 CRCs at quality 0, 608 read the material's values, such
   as an opacity that follows the angle to the view. 328 of the 680 vertex stages read the material's block, 24 of
