@@ -366,7 +366,8 @@ List<SurfaceMember> surfaceMembers(
 
 /// Returns a GLSL name for a key. The name is the key's name without the
 /// `Material - ` prefix in lower camel case, as `diffuseColor`, or `p` and the
-/// key's first eight hex digits.
+/// key's first eight hex digits. A name that starts with a digit or is a word
+/// of GLSL, such as Ep205's `Texture`, has `p` before it.
 String _glslName(String? name, String key) {
   if (name == null) return 'p${key.substring(0, 8)}';
   final words = name
@@ -376,8 +377,51 @@ String _glslName(String? name, String key) {
       .toList();
   if (words.isEmpty) return 'p${key.substring(0, 8)}';
   final n = _camel(words);
+  if (_glslWords.contains(n)) return 'p${n[0].toUpperCase()}${n.substring(1)}';
   return RegExp(r'^[0-9]').hasMatch(n) ? 'p$n' : n;
 }
+
+/// The GLSL keywords and built-in functions that a parameter's name could
+/// take, which a member or a sampler of that name would hide or break.
+const _glslWords = {
+  'abs',
+  'clamp',
+  'cos',
+  'cross',
+  'distance',
+  'dot',
+  'exp',
+  'exp2',
+  'filter',
+  'flat',
+  'floor',
+  'fract',
+  'input',
+  'length',
+  'log',
+  'log2',
+  'max',
+  'min',
+  'mix',
+  'mod',
+  'normalize',
+  'out',
+  'output',
+  'pow',
+  'reflect',
+  'refract',
+  'sample',
+  'sampler',
+  'sign',
+  'sin',
+  'smooth',
+  'smoothstep',
+  'sqrt',
+  'step',
+  'tan',
+  'texture',
+  'uniform',
+};
 
 String _camel(List<String> words) => [
   words.first.toLowerCase(),
