@@ -79,7 +79,11 @@ S2's look is in [s2](s2.md).
     such a field (`T3Material.runtimeTransforms`) keeps the slice's program. `preZEffect` (`prez_effect.dart`) gives a pre-Z draw,
     a cinematic shadow's or a depth pre-draw of `Render 3D Alpha`, `depth/prez` in the same way: the plain form
     without a pixel stage where the slice's ScenePreZ program has none and its vertex stage reads no material block
-    and the position alone, the alpha form for the materials and programs of the G-buffer's. `mesh/mesh_clustered` is
+    and the position alone, the alpha form for the materials and programs of the G-buffer's. `linearDepthEffect`
+    (`linear_depth_effect.dart`) gives the alpha meshes' linear depth draw (pass type 7, the window panes of Ep204's
+    Admin Cabin and the menu's beacon) to `depth/linear_depth`, SceneForceLinearDepth for a program whose pixel stage
+    reads one material input and the object's block and whose vertex stage reads the position and the first UV set,
+    with SKINNED static. The draw binds that input as `Sampler_sMaterialInput0`. `mesh/mesh_clustered` is
     the main pass of a standard material (the design's "The clustered mesh effect"): the slicer's Mesh effect over the
     standard block (`bodies/standard_surface.glsl`, `bodies/mesh_light.glsl`), with SKINNED, PULLED, GLOW, the
     mesh's streams TANGENT (for a normal map), UV1, LIGHTMAP and ENLIGHTEN and the maps' inputs MAPS static and the
@@ -89,7 +93,19 @@ S2's look is in [s2](s2.md).
     standard surface without a vertex function, without an empty texture input past the base and with its texture
     fields' coordinates in two slots. The draw binds the material's inputs that hold the description's textures by role
     as `Sampler_sMaterialInput0` to `4` (`_roleInputs`) and the standard block with its draw word, the interface of the
-    shipped programs of its blend class (`clusteredDrawBits`). A program that a pulled
+    shipped programs of its blend class (`clusteredDrawBits`). A material with a custom surface or a vertex function
+    draws its main pass in its own blend class by a library form of mesh_clustered that the episode's cook writes
+    (`MeshLibrary/<name>.vert` and `.frag` and their `.pulled.` forms, `library_cook.dart`), with
+    `shaders/library.json` as the index: every entry with the layout of its rows, its custom surface's samplers and
+    what it reads of the vertex and each form with its entries. The cook and the builder make a form's key with
+    `libraryForm` and `libraryFormKey` of mcsm_look's `library_form.dart`. `libraryDraw` (`library_effect.dart`)
+    finds the form for the draw's key and mesh, the draw word of the standard block holds the entry's index from bit
+    16, `BufferMaterialMain` holds the entry's rows from `MCSM_material.parameters` with the agent's values by their
+    runtime names and conversions (`libraryBlock`) and a custom surface's samplers bind the material's inputs that hold
+    their textures as `Sampler_sMaterialInput<k>`. The player's assets find the library forms in the cooked programs,
+    unpulled and pulled and read each form's interface from its declarations, its specialization constants among
+    them (`shaderRecordFromSource`). The cook writes every declaration that the index reads with literal values and
+    checks the unpulled forms' rows and vertex inputs as the index reads them. A program that a pulled
     pass draws declares the
     static feature PULLED. Its form at 1 reads the vertex, the object and instance rows and a cascade pass's cascade
     from its cluster (`bodies/pulled.glsl`, whose rows a test of `tools/mcsm` keeps equal to the cook's). The
@@ -265,14 +281,14 @@ S2's look is in [s2](s2.md).
 - `mesh_clustered` rounds the clustered lights' sum in a few isolated pixels otherwise than the slice's Mesh program
   ([KD-look-mesh-clustered-light-rounding](../known-differences/KD-look-mesh-clustered-light-rounding.md)). It does
   not take a material with a vertex function, a key with MESH_SPECULAR_ENVIRONMENT or a custom surface yet; those keep
-  the slice's programs. An episode's cook writes the library forms of those materials (`MeshLibrary/`,
-  `shaders/library.json`, `library_cook.dart`), flat and with the form key of mcsm_look's `library_form.dart`; the
-  builder's draw of them is not landed (the one shader set plan, C5), as it draws surfaces that read the vertex colour
-  wrong. A library form rounds a water or unlit surface otherwise than the slice's program
-  ([KD-look-library-fast-math-order](../known-differences/KD-look-library-fast-math-order.md)). Its main pass takes the GPU time of the merged programs on the Mac and the RTX and records
-  no longer on the Mac; on the RTX its record at Ep201's 381 s was 0.47 ms longer beside another agent's load, not
-  measured on a quiet workstation. Not checked: water, which no standard material of Ep201 has, and frames of the
-  Linux player, which cannot draw `post/depth_reduce`'s NEXT form.
+  the slice's programs. The library forms draw those materials and a draw keeps the slice's program where the
+  episode's cook wrote no form for its key or where its mesh lacks a stream that the form reads. Every episode's cook
+  refuses one entry, a custom surface with a vertex function at a skinned key, whose vertex function reads the bind
+  pose. A library form rounds a water or unlit surface otherwise than the slice's program
+  ([KD-look-library-fast-math-order](../known-differences/KD-look-library-fast-math-order.md)). The main pass of
+  `mesh_clustered` takes the GPU time of the merged programs on the Mac and the RTX and records no longer. Not
+  checked: water, which no standard material of Ep201 has, a library form at a skinned key with the vertex colour,
+  the menu's beacon through `depth/linear_depth`, which no route of ours shows and the linear depth on Vulkan.
 
 - Not drawn, with a warning logged: normal and environment maps, the exe's own FXAA for level 1 and the level-1 frame
   itself.

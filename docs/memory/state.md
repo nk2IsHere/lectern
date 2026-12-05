@@ -29,8 +29,9 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - **The one shader set**, plan steps C5 onward, on the long-lived branch `fix-shaders-next` (worktree `data/work/src-shaders-next`, its clones in `data/work/slice-shaders-next`, both marked `.in-use`).
   - It holds every format change as one step, format 1 to 2: B4's materials, C4 and C5.
   - `mesh_clustered` draws the main pass of standard materials. Its cost equals main's on the Mac and on the RTX.
-  - Handover notes: `$MCSM_DATA/evidence/shaders/c5o/notes.md`, and before it `c5n/` and `c5m/`.
-  - Next: Ep205's switch holds on the RTX, then the sweep of the per-episode library forms (vertex functions, custom surfaces), the linear depth, D1 (S1's effects) and E1–E3.
+  - The episode's cooked library forms of `mesh_clustered` draw the materials with a custom surface or a vertex function and `depth/linear_depth` the alpha meshes' linear depth.
+  - Handover notes: `$MCSM_DATA/evidence/shaders/c5q/notes.md` and before it `c5p/` to `c5m/`.
+  - Next: D1 (S1's effects) and E1–E3; the Vulkan pipeline states of Ep205's switch holds wait for prismarine.
   - The owner's live folder is migrated once, when the branch lands for 0.2.0, with an APFS clone as the fallback.
 - **One engine for both seasons**: C1 and C2 wait for the shader work.
 

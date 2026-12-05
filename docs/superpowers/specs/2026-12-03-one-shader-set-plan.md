@@ -537,28 +537,64 @@ alpha form drawn and pre-Z.
   (`game_check.log`, `game_check_2.log`), pass the schema with 0 errors (`schema.log`, `schema_2.log`) and give the
   values functions' fields bit for bit with every standard material's block (`check_values.log`,
   `check_values_2.log`).
-- The builder's library draw, not landed. It is in `$MCSM_DATA/evidence/shaders/c5p/builder-library-draw.patch` with
-  `builder-new/library_effect.dart`: `libraryDraw` finds the form for the draw's key and mesh from the cooked index
-  with its records from the cooked programs, the draw word holds the entry's index from bit 16, `BufferMaterialMain`
-  holds the entry's rows from `MCSM_material.parameters` with the agent's values by runtime name and conversion
-  (`libraryBlock`, tested), a custom surface's samplers bind the inputs that hold their textures, and the player's
-  assets find the forms in the cooked programs, unpulled and pulled. The plans of the five moments take 9, 5, 9, 5 and
-  65 library draws. Replayed against the effect's plans of before, Ep201 at 300 s is identical, but the clouds of
-  Ep201 at 381 s draw black and the treasure room's glowing armour stand at 30 s draws its light shafts fainter
-  (`sbs_e381_base_library.png`, `tr30_crop2.png`): every wrong surface reads the vertex colour, the clouds' and the
-  shafts' alpha from its alpha through `uv1_<hash>` and the foliage's wave through the vertex function. Their blocks,
-  textures, entry indices and states equal the slice programs' (checked in the plans). Unpulled, the draw failed on
-  the colour input that the records lacked, fixed since in the cook; the pulled colour reads as the merged programs'
-  do. Next: an A/B of one cloud draw's cooked pulled form against its slice program on the plan's own bindings.
+- The builder's library draw. `libraryDraw` (`library_effect.dart`) finds the form for the draw's key and mesh from the
+  cooked index with its records from the cooked programs, the draw word holds the entry's index from bit 16,
+  `BufferMaterialMain` holds the entry's rows from `MCSM_material.parameters` with the agent's values by runtime name
+  and conversion (`libraryBlock`), a custom surface's samplers bind the inputs that hold their textures and the player's
+  assets find the forms in the cooked programs, unpulled and pulled. The first replays drew the clouds of Ep201 at 381 s
+  black and the treasure room's light shafts at 30 s fainter. The cause was the forms' records: the shader index reads a
+  cooked program's interface from its source (`shaderRecordFromSource`), which left out the specialization constants,
+  the runner made each library pipeline without constants and every library draw took SHADING 0, unlit and without the
+  key light. An unlit cloud is its emissive colour, zero, at its full alpha. The record now holds the constants. A
+  second cause showed in a replay with the library's pulled forms switched off, a build of ours for the check: an
+  unpulled form declared its rows as `data[LIBRARY_ROWS]`, the index took the exe's layout of the block and the draw
+  bound too few rows. The cook writes the count literally and checks each unpulled form's rows and its colour and UV set
+  2 inputs as the index reads them (`library_cook_test.dart`). The plans of the five moments
+  (`$MCSM_DATA/evidence/shaders/c5q/`: `plans/library`, 9, 5, 9, 5 and 65 library draws) replay pulled and unpulled as
+  the effect's plans before (`plans/head`) byte for byte in all 509 targets, but for two pixels of the HDR target at
+  Ep201's 381 s, which differ by one unit of the last bit of red on the foliage (`sbs_e381_head_library_fixed.png`,
+  `sbs_e381_pixel_1688_794.png`, `sbs_tr30_shafts_head_library_fixed.png`), the library forms' rounding
+  ([KD-look-library-fast-math-order](../../known-differences/KD-look-library-fast-math-order.md)). 10 of 10 mutations of
+  the block filler, the record's constants and the cook's literal declarations fail their tests
+  (`mutations-library.log`). `mcsm cook --programs` lists every refused entry and every program that did not compile and
+  fails on the latter. With prismarine7's patch 0040 a form whose Vulkan stage declares a block that it does not read
+  draws as it should and the cook takes it. On the workstation's RTX under Vulkan, a player of this tree on prismarine7
+  replays the library plans as the effect's plans byte for byte in all 509 targets, Ep201's 381 s too, with no error
+  (`rtx/logs5/`). The replay bench of the library plans against the effect's plans before, three rounds on the Mac (load
+  2.7 to 8.5, `bench/`, `bench.log`), gives a GPU p50 of 6.26 to 6.27 ms against 6.25 to 6.26 at Ep201's 381 s, 5.16 to
+  5.17 against 5.16 to 5.17 at 300 s and 6.04 to 6.05 against 6.03 to 6.05 in the treasure room at 30 s and a record p50
+  of 6.04 to 6.08 against 6.09 to 6.15, 1.01 to 1.03 against 1.02 to 1.05 and 1.40 to 1.45 against 1.42 to 1.44. On the
+  RTX (a quiet workstation, load 0.4 to 2.8, no VM, `rtx/logs6/`, `rtx/logs6b.out`) the GPU p50 at 381 s is 3.78 to 4.02
+  ms against 3.63 to 4.08 in five rounds, medians 3.81 and 3.75 and the record p50 7.76 to 8.09 against 7.84 to 8.14,
+  medians 7.87 and 8.09; at 300 s and in the treasure room the two are equal to 0.03 ms. One run of 36 there failed to
+  unpack the app's Frame bundle and exited, the runs around it with the same player did not. Every clone cooks again
+  with this branch with no program failed (`cook5*.log`, `cook_fix_*.log`) and the player of this tree over a stretch of
+  an owner's route in the treasure room, Ep201 to Ep205 and Ep205's female overlay runs to its end with no renderer line
+  (`routes/`, `routes.log`).
+
+- The linear depth. Three agents of S2 write it, the menu's beacon `obj_beaconBeaconTownMenu` (`adv_keyArt201`) and the
+  window panes `obj_cabinWindowsAdminCabin` and `obj_cabinWindowsAdminCabinB` of Ep204's Admin Cabin, the only agents
+  whose scene sets `Force Write Linear Depth`. Their materials' pass type 7 takes two CRCs, `56e5fc0c9859f6b6` and
+  `83eea4363f40a1cb`, whose stages read one material input and the object's block: the base texture's alpha at the first
+  UV set through the instance's transform, times the object's alpha. `depth/linear_depth` is that program with SKINNED
+  static (`linear_depth_effect.dart`) and the builder takes it for a key with compute skinning and the dynamic bits
+  ALPHA_TEST, VAR_ALPHA and VAR_OUTPUT_DEPTH alone whose stages read no more than that, binding the input as
+  `Sampler_sMaterialInput0`. The sweep (`$MCSM_DATA/evidence/shaders/c5q/`: `scripts/fold_sweep.py`,
+  `sweep-linear-data.log`) passes in all 48 stages of the two CRCs, the pixel stages exactly and the vertex stages at a
+  worst of 2.4e-7 and over all 680 shipped keys (`sweep-linear.log`) the 40 keys of the four CRCs whose interface the
+  builder takes pass and the others, which read the material's values, fail as they must. 9 of 10 mutations fail it
+  (`mutations-linear.log`); a change of the depth's second byte's scale by 2e-5 stays under the sweep's bar of 1e-3 for
+  a pixel stage. The Admin Cabin's plans from the owner's route 20261121-225338 at 1780, 1800 and 1850 s draw one, two
+  and one window panes by the effect and replay byte for byte as the plans with the slice's programs in all 330 targets
+  (`plans/cabin_linear`, `plans/cabin_base`, `replays_cabin.log`, `sbs_ac1800_alpha_mesh_depth_base_linear.png`). Not
+  checked: the menu's beacon, which no route of ours shows, a skinned key and Vulkan.
+  For step E1: no draw of S2 takes the slice's SceneForceLinearDepth programs any more.
 
 Left, in this order:
-- The builder's library draw (above), then mutations, the bench, the other episodes' routes and the cook's refusal of
-  a form whose Vulkan SPIR-V has an unread block (prismarine7's 0040 leaves such a block out of the layout).
 - The prison's and the office's pipeline states on Vulkan (above), in prismarine.
-- The linear depth. SceneForceLinearDepth draws the translucent meshes' depth (pass type 7) with the material's
-  alpha beside it. Of the 680 shipped pixel stages of its 74 CRCs at quality 0, 608 read the material's values, such
-  as an opacity that follows the angle to the view. 328 of the 680 vertex stages read the material's block, 24 of
-  them for an offset of the position. It needs the standard surface's alpha of `mesh_clustered` and folds after it.
+- The material with a custom surface and a vertex function at a skinned key, `9a5ac4db4d446c9a|5822aba46c949198` in
+  every episode, which the cook refuses and which keeps the slice's program: its vertex function reads the bind pose.
+- D1 and E1 to E3.
 
 ## D: S1
 
