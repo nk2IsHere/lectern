@@ -29,18 +29,26 @@ final class LookMaterial {
         (own['exact'] as Map?)?['baseColorFactor'] ??
             _pbr(m)['baseColorFactor'],
       ),
-      normal = doc.field(m['normalTexture']),
-      normalScale = _num((m['normalTexture'] as Map?)?['scale']),
-      specular = doc.field(
-        _ext(m, 'KHR_materials_specular')?['specularColorTexture'],
-      ),
+      normal =
+          doc.field(m['normalTexture']) ??
+          _empty(own, 'normalTexture', _emptyNormal),
+      normalScale =
+          _num((m['normalTexture'] as Map?)?['scale']) ??
+          _num(own['normalScale']),
+      specular =
+          doc.field(
+            _ext(m, 'KHR_materials_specular')?['specularColorTexture'],
+          ) ??
+          _empty(own, 'specularColorTexture', _emptyField),
       specularFactor = _floats(
         (own['exact'] as Map?)?['specularColorFactor'] ??
             _ext(m, 'KHR_materials_specular')?['specularColorFactor'],
       ),
       gloss = own['gloss'],
       lobePower = _num(own['lobePower']),
-      emissive = doc.field(m['emissiveTexture']),
+      emissive =
+          doc.field(m['emissiveTexture']) ??
+          _empty(own, 'emissiveTexture', _emptyField),
       emissiveFactor = _emissive(m, own),
       environment = _Environment.of(own['environment'], doc),
       glow = own['glow'] == null
@@ -70,6 +78,14 @@ final class LookMaterial {
           key as String: value is List
               ? value.cast<String>()
               : [value as String],
+      },
+      transforms = {
+        for (final MapEntry(:key, :value)
+            in ((own['transforms'] as Map?) ?? const {}).entries)
+          key as String: (
+            MovedTransform.of(value)!,
+            (value as Map)['half'] as int,
+          ),
       },
       lightGroup = own['lightGroup'] as String?,
       flags = {
@@ -116,6 +132,9 @@ final class LookMaterial {
   final bool twoSidedLighting;
   final bool untinted, normalized;
 
+  /// The texture fields. A normal, specular or emissive field whose input
+  /// holds no texture reads the black of an empty input, with no texture
+  /// file (an empty stem) at the first UV set.
   final TextureField? base, normal, specular, emissive;
   final List<double>? baseColorFactor, specularFactor, emissiveFactor;
   final double? normalScale;
@@ -150,6 +169,11 @@ final class LookMaterial {
 
   /// The agent properties that override each field, member or role.
   final Map<String, List<String>> runtime;
+
+  /// The members of a custom surface or a vertex function that hold half of
+  /// a UV transform that agents move, by member name, with the half: 0 for
+  /// the transform's first four scalars, 1 for its last two.
+  final Map<String, (MovedTransform, int)> transforms;
   final String? lightGroup;
   final Set<String> flags;
 
@@ -173,6 +197,19 @@ final class LookMaterial {
 /// `textures/<stem>.png` has it, its UV set, its `KHR_texture_transform`,
 /// the channels it reads in place of red, green and blue and the UV
 /// transform that an agent moves.
+/// The field [field] of a material whose input holds no texture,
+/// [empty], or null where `emptyTextures` does not list it.
+TextureField? _empty(
+  Map<String, Object?> own,
+  String field,
+  TextureField empty,
+) => ((own['emptyTextures'] as List?) ?? const []).contains(field)
+    ? empty
+    : null;
+
+const _emptyNormal = TextureField('', swizzle: 'wzy');
+const _emptyField = TextureField('');
+
 final class TextureField {
   const TextureField(
     this.stem, {

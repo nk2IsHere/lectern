@@ -1,6 +1,7 @@
 import 'package:prismarine_frame/prismarine_frame.dart'
     show Attribute, ShaderRecord;
 
+import '../materials/library_form.dart';
 import '../materials/look_material.dart';
 import '../materials/program_choice.dart';
 import '../shader_index.dart';
@@ -55,12 +56,7 @@ int depthAlphaInput(ShaderIndex index, ProgramPass pass) =>
 /// at the first UV set against its cutoff. A base input without a texture
 /// samples the engine's black.
 bool gBufferAlphaMaterial(LookMaterial m) =>
-    m.surface == 'standard' &&
-    m.vertex == null &&
-    !m.alphaFromVertexColor &&
-    m.alphaCutoff != null &&
-    m.alphaFromBase &&
-    (m.base?.texCoord == 0 || m.emptyBase);
+    m.vertex == null && depthLibraryAlpha(m);
 
 /// The alpha form of `depth/gbuffer` for the program [key], whose pixel
 /// stage reads the base texture as material input [input]. The draw binds

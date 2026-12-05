@@ -246,9 +246,13 @@ DrawPlan _newMeshDrawPlan(
   // form.
   final effectDraw = switch (passType) {
     0 => _clusteredDraw(f, d, key) ?? _libraryEffectDraw(f, d, key),
-    1 => _depthDraw(f, d, key, pass, preZ: true),
-    2 => shadowEffect(f.index, key, pass),
-    5 => _depthDraw(f, d, key, pass, preZ: false),
+    1 =>
+      _depthDraw(f, d, key, pass, preZ: true) ??
+          _depthLibraryEffectDraw(f, d, key, 1),
+    2 => shadowEffect(key, d.look) ?? _depthLibraryEffectDraw(f, d, key, 2),
+    5 =>
+      _depthDraw(f, d, key, pass, preZ: false) ??
+          _depthLibraryEffectDraw(f, d, key, 5),
     7 => linearDepthEffect(f.index, key, pass),
     _ => null,
   };

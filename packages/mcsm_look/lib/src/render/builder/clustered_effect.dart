@@ -34,8 +34,8 @@ const clusteredShading = {
 const clusteredRoles = 5;
 
 /// Whether mesh_clustered draws [m]'s main pass: a standard material that
-/// does not move its vertices, whose empty texture inputs are its base at
-/// most and whose texture fields read at most two coordinates.
+/// does not move its vertices, whose empty texture inputs are standard
+/// fields and whose texture fields read at most two coordinates.
 bool clusteredMaterial(LookMaterial m) => _takes[m] ??= _clustered(m);
 
 // alloc-cold: once per material.
@@ -43,7 +43,7 @@ bool _clustered(LookMaterial m) {
   if (m.surface != 'standard' ||
       m.vertex != null ||
       !clusteredShading.containsKey(m.shading) ||
-      !m.emptyTextures.every((t) => t == 'baseColorTexture')) {
+      !m.emptyTextures.every(_emptyRoles.contains)) {
     return false;
   }
   final block = standardBlock(m).buffer.asUint32List();
@@ -51,6 +51,16 @@ bool _clustered(LookMaterial m) {
 }
 
 final _takes = Expando<bool>('mesh_clustered takes the material');
+
+/// The fields whose empty input the effect reads as the black of an empty
+/// input.
+const _emptyRoles = {
+  'baseColorTexture',
+  'normalTexture',
+  'specularColorTexture',
+  'emissiveTexture',
+  'environment',
+};
 
 /// The bits of the standard block's draw word for [m] drawn in blend mode
 /// [blendMode]: an alpha blend does not clamp its colour, reads no ambient

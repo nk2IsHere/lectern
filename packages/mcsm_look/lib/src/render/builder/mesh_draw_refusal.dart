@@ -56,6 +56,21 @@ String _refusal(
             '${look.emptyTextures.join('+')})';
       }
       return 'main clustered: moved, stream or input ($bits, $m)';
+    case 1 || 2 || 5 when look.vertex != null:
+      final name = const {1: 'prez', 2: 'shadow', 5: 'gbuffer'}[passType];
+      final index = f.builder.assets.library;
+      if (key.staticBits & skinningCompute != 0) {
+        return '$name library: skinned ($bits, $m)';
+      }
+      if (blendClass(d.passBlendMode) != blendClass(look.blendMode)) {
+        return '$name library: blend class ${blendClass(d.passBlendMode)} '
+            'of ${blendClass(look.blendMode)} ($m)';
+      }
+      if (index == null) return '$name library: no index';
+      if (index.indexOf(libraryEntryKey(look)) == null) {
+        return '$name library: no entry ${libraryEntryKey(look)}';
+      }
+      return '$name library: key, form, stream or input ($bits, $m)';
     case 1 || 5:
       final name = passType == 1 ? 'prez' : 'gbuffer';
       final k = passType == 1
@@ -79,8 +94,7 @@ String _refusal(
         skinningOn | skinningCompute,
         1 << 13 | meshShadowCascade,
       );
-      if (k.isNotEmpty) return 'shadow: key $k ($m)';
-      return 'shadow: vertex reads material ($m)';
+      return 'shadow: key $k ($m)';
     case 7:
       return 'linear depth: $bits ($m)';
   }

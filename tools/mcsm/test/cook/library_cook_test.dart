@@ -26,6 +26,7 @@ vec4 uv1_aaaa(vec2 inTexcoord0, vec2 inTexcoord1, vec2 inTexcoord2, vec4 inColor
 ''';
 
 void main() {
+  depthLibrary();
   test('writes the forms with the interface that their draws bind', () {
     final surface = LibraryFile.parse('aaaa', _surface);
     final form = {
@@ -66,6 +67,61 @@ void main() {
           contains('COLOR0'),
         );
       }
+    }
+  });
+}
+
+const _vertex = '''
+uniform Material_bbbb {
+  vec3 offset;
+};
+vec3 vertex_bbbb(vec4 inPosition, vec3 inNormal, vec4 inColor) {
+  return inPosition.xyz + offset * inColor.x + inNormal * Scene.sMaterialSceneTime;
+}
+''';
+
+void depthLibrary() {
+  test('writes the depth library forms with the inputs that their draws '
+      'bind', () {
+    final vertex = LibraryFile.parse('bbbb', _vertex);
+    final dir = Directory.systemTemp.createTempSync('depth_library');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final programs = [
+      for (final (effect, alpha) in const [
+        ('depth/shadow', 0),
+        ('depth/gbuffer', 1),
+        ('depth/prez', 1),
+      ])
+        LibraryProgram(
+          {'COLOR': 1, 'ALPHA': alpha, 'OUTPUT_DEPTH': 0},
+          const ['standard|bbbb'],
+          [LibraryEntry(null, vertex)],
+          effect: effect,
+        ),
+    ];
+    writeDepthLibraryPrograms(programs, sceneEffectsDir(), dir);
+    for (final p in programs) {
+      final vertexRecord = shaderRecordFromSource(
+        File('${dir.path}/${p.name}.vert').readAsStringSync(),
+        'vertex',
+      );
+      final inputs = (vertexRecord['attributes'] as List).cast<Map>().map(
+        (a) => '${a['semantic']}${a['index']}',
+      );
+      expect(inputs, containsAll(['POSITION0', 'NORMAL0', 'COLOR0']));
+      if (p.form['ALPHA'] == 1) expect(inputs, contains('TEXCOORD0'));
+      final blocks = (vertexRecord['blocks'] as List).cast<Map>();
+      // The block is one row, which an unpulled draw binds, and the
+      // standard block holds the entry.
+      expect(
+        blocks.firstWhere((b) => b['name'] == 'BufferMaterialMain')['rows'],
+        1,
+      );
+      expect(blocks.map((b) => b['name']), contains('BufferMaterialBase'));
+      expect(
+        File('${dir.path}/${p.name}.pulled.vert').existsSync(),
+        p.effect != 'depth/prez',
+      );
     }
   });
 }

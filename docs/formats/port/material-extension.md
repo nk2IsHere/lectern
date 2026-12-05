@@ -68,7 +68,9 @@ The fields are the standard surface's values, with their glTF fields:
 | No tint by the object's colour, a normalised normal | `untinted`, `normalized` |
 
 A texture input of the material that holds no texture samples transparent black in the exe ([materials](../s2/materials.md)
-"Empty texture inputs"). Its glTF texture info is left out and its field is listed in `emptyTextures`. A value that
+"Empty texture inputs"). Its glTF texture info is left out and its field is listed in `emptyTextures`. The renderer
+reads an empty normal, specular or emissive field as a texture field that samples that black at the first UV set, which
+makes its coordinates irrelevant, and an empty normal map's scale is `normalScale`. A value that
 glTF cannot hold, such as a colour above 1, a negative colour or an emissive colour whose strength does not give it
 back in float32, has its glTF field clamped and the exact value under `exact` by the glTF field's name.
 
@@ -132,7 +134,9 @@ name and else from the material's own properties ([materials](../s2/materials.md
 material's own value of each part that it sets and `runtime` the agent property of each part that one overrides. The
 renderer makes the transform again from the parts once any part has a value. While none has, the field keeps its
 `KHR_texture_transform`, which holds the transform of the material's own values. The writer gives the field only where
-the coordinates read the six scalars of the transform as the exe writes them. [LOCAL material_gltf.dart]
+the coordinates read the six scalars of the transform as the exe writes them. A custom surface or a vertex function
+holds a moved transform's six scalars in two members, its first four and its last two, and `transforms` gives each
+such member by name with the transform's `parts`, `runtime` and `half`, 0 or 1. [LOCAL material_gltf.dart]
 
 ## Lighting models
 
@@ -242,6 +246,7 @@ The schema of `MCSM_material` on a glTF material, as JSON Schema 2020-12:
     "shadowCast": {"const": false},
     "gloss": {"oneOf": [{"type": "number"}, {"const": "specularRed"}]},
     "lobePower": {"type": "number"},
+    "normalScale": {"type": "number"},
     "alphaFromVertexColor": {"const": true},
     "vertex": {"type": "string", "pattern": "^surfaces/[0-9a-f]{16}\\.glsl#vertex_[0-9a-f]{16}$"},
     "conversions": {"type": "object", "additionalProperties": {"enum": ["gamma", "power"]}},
@@ -318,6 +323,19 @@ The schema of `MCSM_material` on a glTF material, as JSON Schema 2020-12:
     },
     "textures": {"type": "object", "additionalProperties": {"$ref": "#/$defs/textureInfo"}},
     "emptyTextures": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "transforms": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["runtime", "half"],
+        "additionalProperties": false,
+        "properties": {
+          "parts": {"type": "object", "additionalProperties": {"type": "number"}},
+          "runtime": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string"}},
+          "half": {"enum": [0, 1]}
+        }
+      }
+    },
     "exact": {
       "type": "object",
       "additionalProperties": false,

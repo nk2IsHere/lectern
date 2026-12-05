@@ -9,7 +9,9 @@
 // triangles from the clip at the near and far planes here and gives the
 // pixel stage its depth to clamp (formats/s2/lighting.md "The key light's
 // cascades"). PULLED is the form of a pulled pass, which reads the vertex,
-// the rows and the cascade of its cluster.
+// the rows and the cascade of its cluster. An episode's cook writes the
+// library forms of a material that moves its vertices, whose position is
+// its vertex function's (bodies/depth_library.glsl).
 precision highp float;
 precision highp int;
 
@@ -47,6 +49,11 @@ layout(location = 0) in vec4 vsi0_POSITION0;
 #endif
 #endif
 
+#ifdef MESH_LIBRARY
+#include "bodies/standard_block.glsl"
+#include "bodies/depth_library.glsl"
+#endif
+
 invariant gl_Position;
 layout(location = 15) noperspective out float depth;
 
@@ -64,6 +71,13 @@ vec3 world() {
     vec4 m = Object.sWorldMatrix[r];
     w[r] = fma(local.z, m.z, fma(local.y, m.y, local.x * m.x)) + m.w;
   }
+#ifdef MESH_LIBRARY
+#if LIBRARY_NORMAL
+  w = libraryWorld(p, libraryNormal, libraryColor, w);
+#else
+  w = libraryWorld(p, vec3(0.0), libraryColor, w);
+#endif
+#endif
   return w;
 #endif
 }
@@ -84,6 +98,9 @@ void pull() {
 #else
   vsi0_POSITION0 = vec4(poolPOSITION.d[v * 3u], poolPOSITION.d[v * 3u + 1u], poolPOSITION.d[v * 3u + 2u], 1.0);
 #endif
+#ifdef MESH_LIBRARY
+  libraryLoad(v);
+#endif
 }
 
 uint cascadeOf() {
@@ -98,6 +115,10 @@ uint cascadeOf() {
 void main() {
 #if PULLED
   pull();
+#else
+#ifdef MESH_LIBRARY
+  libraryLoad(0u);
+#endif
 #endif
   vec3 w = world();
   vec4 planes = vec4(onRow(w, Camera.sCameraClipPlanes[0]), onRow(w, Camera.sCameraClipPlanes[1]),

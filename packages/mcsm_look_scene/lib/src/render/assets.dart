@@ -36,8 +36,8 @@ class Assets implements RenderAssets {
   final FramePrograms? own;
 
   /// The cooked programs that hold the episode's library forms of
-  /// mesh_clustered (`MeshLibrary/`), which the slice's own programs lack,
-  /// or null.
+  /// mesh_clustered (`MeshLibrary/`) and of the depth effects
+  /// (`DepthLibrary/`), which the slice's own programs lack, or null.
   final ShaderIndex? library;
 
   /// Whether a library form's id, such as `MeshLibrary/<name>.vert`, stands
@@ -47,16 +47,17 @@ class Assets implements RenderAssets {
 
   /// The index that holds program [id].
   ShaderIndex _indexOf(String id) =>
-      library != null && id.startsWith(_libraryPrefix) ? library! : index;
+      library != null && _isLibrary(id) ? library! : index;
 
   /// The id in [index] of a draw's program [id].
   String _idOf(String id) =>
-      pulledLibrary && id.startsWith(_libraryPrefix) && !id.contains('.pulled.')
+      pulledLibrary && _isLibrary(id) && !id.contains('.pulled.')
       ? '${id.substring(0, id.lastIndexOf('.'))}.pulled'
             '${id.substring(id.lastIndexOf('.'))}'
       : id;
 
-  static const _libraryPrefix = 'MeshLibrary/';
+  static bool _isLibrary(String id) =>
+      id.startsWith('MeshLibrary/') || id.startsWith('DepthLibrary/');
 
   /// Mesh streams already read (the frame builder's), so a mesh's GLB is
   /// read and parsed once; null, or null for a stem: read here.

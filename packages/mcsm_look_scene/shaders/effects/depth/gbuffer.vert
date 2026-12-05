@@ -10,7 +10,10 @@
 // texture's coordinates, TEXCOORD0 through the instance's and the material's
 // transforms as the exe's G-buffer stages take them, and the opacity, the
 // cutoff, the block's field bits and the base texture's layer of a pulled
-// draw.
+// draw. An episode's cook writes the library forms of a material that moves
+// its vertices, whose position is its vertex function's
+// (bodies/depth_library.glsl). The normal and the motion's last position
+// are the shipped stages', from the mesh's normal and the moved position.
 precision highp float;
 precision highp int;
 
@@ -61,6 +64,12 @@ layout(location = 2) in vec2 vsi2_TEXCOORD0;
 layout(location = 2) out vec2 alphaUv;
 layout(location = 3) flat out vec4 alphaValues;
 #endif
+#ifdef MESH_LIBRARY
+#if !ALPHA
+#include "bodies/standard_block.glsl"
+#endif
+#include "bodies/depth_library.glsl"
+#endif
 
 invariant gl_Position;
 layout(location = 0) out vec4 normalMotion;
@@ -85,6 +94,9 @@ void pull() {
 #if ALPHA
   vsi2_TEXCOORD0 = vec2(poolUV0.d[v * 2u], poolUV0.d[v * 2u + 1u]);
 #endif
+#ifdef MESH_LIBRARY
+  libraryLoad(v);
+#endif
 }
 #endif
 
@@ -102,6 +114,10 @@ float onColumn(vec3 v, mat4 m, int c) {
 void main() {
 #if PULLED
   pull();
+#else
+#ifdef MESH_LIBRARY
+  libraryLoad(0u);
+#endif
 #endif
 #if SKINNED
   vec3 w = vsi0_TEXCOORD7;
@@ -115,6 +131,9 @@ void main() {
   vec3 w = vec3(onRow(local, Object.sWorldMatrix[0]) + Object.sWorldMatrix[0].w,
                 onRow(local, Object.sWorldMatrix[1]) + Object.sWorldMatrix[1].w,
                 onRow(local, Object.sWorldMatrix[2]) + Object.sWorldMatrix[2].w);
+#ifdef MESH_LIBRARY
+  w = libraryWorld(p, vsi1_NORMAL0, libraryColor, w);
+#endif
   vec3 m = vec3(onRow(vsi1_NORMAL0, Object.sWorldMatrix[0]), onRow(vsi1_NORMAL0, Object.sWorldMatrix[1]),
                 onRow(vsi1_NORMAL0, Object.sWorldMatrix[2]));
   float m2 = fma(m.z, m.z, fma(m.y, m.y, m.x * m.x));

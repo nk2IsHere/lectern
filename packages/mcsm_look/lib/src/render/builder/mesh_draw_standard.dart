@@ -66,14 +66,14 @@ DepthEffect? _clusteredDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
 /// The draw of [d]'s main pass by a library form of mesh_clustered for the
 /// slice's program [key], or null for the slice's program: a material with
 /// a custom surface or a vertex function, drawn in its own blend class,
-/// whose UV transforms no agent moves and whose custom surface's textures
-/// are among its inputs.
+/// whose UV transforms that agents move are in the description and whose
+/// custom surface's textures are among its inputs.
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect? _libraryEffectDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
   final look = d.look;
   if (look == null || !libraryMaterial(look)) return null;
   if (blendClass(d.passBlendMode) != blendClass(look.blendMode) ||
-      d.material.runtimeTransforms) {
+      d.material.runtimeTransforms && !_movesDescribed(look)) {
     return null;
   }
   final index = f.builder.assets.library;
@@ -102,36 +102,103 @@ DepthEffect? _libraryEffectDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
   return draw.effect;
 }
 
-/// The material input of each texture input of [d]'s library entry
-/// [layout] by name, or null for a sampler without a texture: the input of
-/// the lowest index that holds the sampler's texture.
-List<String?> _libraryInputs(BuildFrame f, MeshDraw d, LibraryLayout layout) {
-  final files = drawMaterial(f, d).textures;
-  return _libraryInputsOf[files] ??= _findLibraryInputs(d.look!, layout, files);
+/// Whether the description of [look] gives the UV transforms that agents
+/// move: a custom surface's moved members or a standard texture field's
+/// moved transform.
+bool _movesDescribed(LookMaterial look) => libraryCustom(look)
+    ? look.transforms.isNotEmpty
+    : look.base?.moved != null ||
+          look.normal?.moved != null ||
+          look.specular?.moved != null ||
+          look.emissive?.moved != null;
+
+/// The draw of [d] in pass type [passType] by a depth library form for
+/// the slice's program [key], or null for the slice's program: a material
+/// with a vertex function drawn in its own blend class. A form that tests
+/// the alpha binds the base texture by role, which an agent's UV transform
+/// moves only where the description gives its runtime names.
+// alloc-cold: a draw made anew, which a kept draw's frame does not make.
+DepthEffect? _depthLibraryEffectDraw(
+  BuildFrame f,
+  MeshDraw d,
+  ProgramKey key,
+  int passType,
+) {
+  final look = d.look;
+  final index = f.builder.assets.library;
+  if (look == null ||
+      look.vertex == null ||
+      index == null ||
+      blendClass(d.passBlendMode) != blendClass(look.blendMode)) {
+    return null;
+  }
+  final draw = depthLibraryDraw(
+    index,
+    key,
+    passType,
+    look,
+    d.mesh,
+    // alloc: a draw made anew
+    f.builder.assets.cookedRecord,
+  );
+  if (draw == null || !draw.roles) return draw;
+  if (d.material.runtimeTransforms &&
+      look.base?.moved == null &&
+      !look.emptyBase) {
+    return null;
+  }
+  if (look.base != null && _roleInputs(f, d)[0] == null) return null;
+  return draw;
 }
+
+/// The material input of each texture input of [d]'s library entry
+/// [layout] by name, or null for a sampler without a texture
+/// ([_fieldInput]).
+List<String?> _libraryInputs(BuildFrame f, MeshDraw d, LibraryLayout layout) =>
+    _libraryInputsOf[d.material] ??= _findLibraryInputs(
+      d.look!,
+      d.material,
+      layout,
+    );
 
 final _libraryInputsOf = Expando<List<String?>>('library inputs');
 
-// alloc-cold: once per material's inputs.
+// alloc-cold: once per material.
 List<String?> _findLibraryInputs(
   LookMaterial look,
+  T3Material m,
   LibraryLayout layout,
-  Map<int, String?> files,
 ) => [
   for (final s in layout.samplers)
     switch (look.textures[s]) {
-      final t? => _inputOf(files, t.stem),
+      final t? => _fieldInput(look, m, s, t.stem),
       null => null,
     },
 ];
 
-/// The name of the material input of the lowest index in [files] that holds
-/// the texture [stem], or null.
-String? _inputOf(Map<int, String?> files, String stem) {
+/// The name of the material input of [m] that the texture field [field] of
+/// [look] with the texture [stem] reads: the input whose texture an agent's
+/// property overrides under the field's runtime name, else the input of the
+/// lowest index whose own texture is [stem], or null. An agent's texture in
+/// place of the material's own, such as a character's outfit, binds by the
+/// input.
+String? _fieldInput(
+  LookMaterial look,
+  T3Material m,
+  String field,
+  String stem,
+) {
+  final textures = m.slots[0]?.textures ?? const <MaterialTexture>[];
+  if (look.runtimeOf(field) case final rt?) {
+    for (final t in textures) {
+      if (m.runtime[t.name] == rt) return '$_materialInput${t.index}';
+    }
+  }
   var best = -1;
-  for (final MapEntry(:key, :value) in files.entries) {
-    if (value != null && (best < 0 || key < best) && _stem(value) == stem) {
-      best = key;
+  for (final t in textures) {
+    final own = t.file;
+    if (own != null && (best < 0 || t.index < best) && _stem(own) == stem) {
+      best = t.index;
     }
   }
   return best < 0 ? null : '$_materialInput$best';
@@ -167,6 +234,10 @@ Uint8List _newLibraryBlock(BuildFrame f, _AgentKeys k, MeshDraw d) {
         final rt? => keyFloats(read(rt), size),
         null => null,
       },
+      property: (rt) => switch (read(rt)) {
+        final num v => v.toDouble(),
+        _ => null,
+      },
     );
   } finally {
     k._values--;
@@ -196,26 +267,33 @@ TextureField? _roleField(LookMaterial look, int role) => switch (role) {
 };
 
 /// The material input of each role of mesh_clustered for [d], by name, or
-/// null for a role that the material lacks: the input of the lowest index
-/// that holds the field's texture.
-List<String?> _roleInputs(BuildFrame f, MeshDraw d) {
-  final files = drawMaterial(f, d).textures;
-  return _roleInputsOf[files] ??= _findRoleInputs(d.look!, files);
-}
+/// null for a role that the material lacks ([_fieldInput]).
+List<String?> _roleInputs(BuildFrame f, MeshDraw d) =>
+    _roleInputsOf[d.material] ??= _findRoleInputs(d.look!, d.material);
 
 final _roleInputsOf = Expando<List<String?>>('mesh_clustered role inputs');
 
-// alloc-cold: once per material's inputs.
-List<String?> _findRoleInputs(LookMaterial look, Map<int, String?> files) {
-  // alloc: once per material's inputs
+// alloc-cold: once per material.
+List<String?> _findRoleInputs(LookMaterial look, T3Material m) {
+  // alloc: once per material
   final out = List<String?>.filled(clusteredRoles, null);
   for (var role = 0; role < clusteredRoles; role++) {
     final t = _roleField(look, role);
     if (t == null) continue;
-    out[role] = _inputOf(files, t.stem);
+    out[role] = _fieldInput(look, m, _roleNames[role], t.stem);
   }
   return out;
 }
+
+/// The description's names of mesh_clustered's roles, which its runtime
+/// names are keyed by.
+const _roleNames = [
+  'baseColorTexture',
+  'normalTexture',
+  'specularColorTexture',
+  'emissiveTexture',
+  'environment',
+];
 
 const _materialInput = 'Sampler_sMaterialInput';
 

@@ -109,6 +109,40 @@ Map<String, int> libraryForm({
   };
 }
 
+/// The depth effects whose library forms an episode's cook writes for its
+/// materials with a vertex function, by their files without the extension.
+/// A pulled pass draws the forms of the first two pulled.
+const depthLibraryEffects = ['depth/shadow', 'depth/gbuffer', 'depth/prez'];
+
+/// The folder of an episode's library forms of the depth effects in its
+/// cooked programs.
+const depthLibraryFolder = 'DepthLibrary';
+
+/// Whether the alpha forms of the G-buffer and pre-Z test [m]'s alpha: a
+/// standard material that tests its base texture's alpha at the first UV
+/// set against its cutoff. A base input without a texture samples the
+/// engine's black.
+bool depthLibraryAlpha(LookMaterial m) =>
+    m.surface == 'standard' &&
+    !m.alphaFromVertexColor &&
+    m.alphaCutoff != null &&
+    m.alphaFromBase &&
+    (m.base?.texCoord == 0 || m.emptyBase);
+
+/// The key of the library form of the depth effect [effect] for entries
+/// that read the vertex colour with [color], with the G-buffer's and
+/// pre-Z's alpha test [alpha] and the G-buffer's linear depth
+/// [outputDepth]. The form reads the mesh's normal.
+String depthLibraryFormKey(
+  String effect, {
+  required bool color,
+  bool alpha = false,
+  bool outputDepth = false,
+}) =>
+    // alloc: a form key once per draw made anew
+    '$effect:COLOR=${color ? 1 : 0},ALPHA=${alpha ? 1 : 0},'
+    'OUTPUT_DEPTH=${outputDepth ? 1 : 0}';
+
 /// Whether a form reads the mesh's tangents for [m] where the mesh has
 /// them: a custom surface with a normal map or a standard normal map.
 bool libraryTangent(LookMaterial m) =>
@@ -271,20 +305,35 @@ class LibraryIndex {
 /// The rows of [m]'s entry with the layout [layout], [rows] rows of four
 /// words: each member the agent's value from [agent] by member name,
 /// converted by its entry of `conversions`, or else the material's own from
-/// `parameters`.
+/// `parameters`. A member of a UV transform that agents move holds its half
+/// of the transform made from the parts, each the agent's property from
+/// [property] by its runtime name or the material's own.
 // alloc-cold: once per material's values made.
 Uint8List libraryBlock(
   LookMaterial m,
   LibraryLayout layout,
   int rows, {
   List<double>? Function(String member, int size)? agent,
+  double? Function(String property)? property,
 }) {
   final out = Float32List(rows * 4);
   for (final member in layout.members) {
-    final v = switch (agent?.call(member.name, member.size)) {
-      final a? => convertedParameter(m.conversions[member.name], a),
-      null => keyFloats(m.parameters[member.name], member.size),
+    final moved = switch (m.transforms[member.name]) {
+      (final t, final half) => switch (movedTransform(
+        t,
+        property ?? (_) => null,
+      )) {
+        final six? => half == 0 ? six.sublist(0, 4) : six.sublist(4, 6),
+        null => null,
+      },
+      null => null,
     };
+    final v =
+        moved ??
+        switch (agent?.call(member.name, member.size)) {
+          final a? => convertedParameter(m.conversions[member.name], a),
+          null => keyFloats(m.parameters[member.name], member.size),
+        };
     if (v == null) continue;
     for (var i = 0; i < member.size && i < v.length; i++) {
       if (member.at + i < out.length) out[member.at + i] = v[i];

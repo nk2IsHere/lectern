@@ -218,6 +218,12 @@ class _Writer {
   final runtime = <String, Object?>{};
   final empty = <String>[];
 
+  /// The members of a custom surface or a vertex function that hold half of
+  /// a UV transform that agents move, by member name: the transform's parts
+  /// and runtime names and the half, 0 for its first four scalars and 1 for
+  /// its last two.
+  final transforms = <String, Object?>{};
+
   /// The lanes and the runtime names of each field that runtime parameters
   /// feed.
   final computed = <String, List<Lane>>{};
@@ -320,21 +326,28 @@ class _Writer {
   /// Null for coordinates that no such transform feeds.
   Map<String, Object?>? _moved(List<Lane> uv, UvAffine a) {
     for (final t in (slot['transforms'] as List? ?? const []).cast<Map>()) {
-      final prefix = t['prefix'] as String;
-      final runtime = <String, String>{}, parts = <String, double>{};
-      for (final part in uvTransformParts) {
-        final key = symbolConcat(prefix, ' $part');
-        if (_runtimeOf(key) case final r?) runtime[part] = r;
-        if (m.chain(key) case final num v) parts[part] = v.toDouble();
-      }
-      if (runtime.isEmpty) continue;
+      final moved = _transformOf(t['prefix'] as String);
+      if (moved == null) continue;
       final base = (t['flags'] as int) & 2 != 0;
       final rows = (t['rows'] as List).cast<int>();
       final buffer = base ? buffers.base : buffers.main;
       if (!readsTransformRows(uv, a, base ? 'B' : 'M', rows, buffer)) continue;
-      return {if (parts.isNotEmpty) 'parts': parts, 'runtime': runtime};
+      return moved;
     }
     return null;
+  }
+
+  /// The parts and runtime names of the UV transform [prefix], or null where
+  /// no agent's property moves it.
+  Map<String, Object?>? _transformOf(String prefix) {
+    final runtime = <String, String>{}, parts = <String, double>{};
+    for (final part in uvTransformParts) {
+      final key = symbolConcat(prefix, ' $part');
+      if (_runtimeOf(key) case final r?) runtime[part] = r;
+      if (m.chain(key) case final num v) parts[part] = v.toDouble();
+    }
+    if (runtime.isEmpty) return null;
+    return {if (parts.isNotEmpty) 'parts': parts, 'runtime': runtime};
   }
 
   List<double> _values(StandardFields f, String field) =>
@@ -419,6 +432,9 @@ class _Writer {
             'scale': _values(f, 'normalScale')[0],
           'extensions': _withOwn(n, {'swizzle': 'wzy'}),
         };
+      } else if (has('STANDARD_NORMAL_SCALE')) {
+        // An empty normal map's scale, which the black it samples reads.
+        own['normalScale'] = _values(f, 'normalScale')[0];
       }
     }
 
@@ -526,7 +542,8 @@ class _Writer {
   }
 
   /// The values of the block's [members] from the material's buffers, by
-  /// member name. Each member's runtime name goes into [runtime].
+  /// member name. Each member's runtime name goes into [runtime] and a
+  /// member of a moved UV transform into [transforms].
   Map<String, Object?> _parameters(List<SurfaceMember> members) {
     final params = <String, Object?>{};
     for (final member in members) {
@@ -540,6 +557,14 @@ class _Writer {
       ];
       params[member.name] = v.length == 1 ? v.single : v;
       final key = member.key.split('#').first;
+      if (member.key.contains('#')) {
+        if (_transformOf(key) case final t?) {
+          transforms[member.name] = {
+            ...t,
+            'half': int.parse(member.key.split('#').last),
+          };
+        }
+      }
       if (_runtimeOf(key) case final r?) {
         runtime[member.name] = r;
         if (!member.key.contains('#')) {
@@ -741,6 +766,7 @@ class _Writer {
     if (exact.isNotEmpty) own['exact'] = exact;
     if (empty.isNotEmpty) own['emptyTextures'] = empty.toSet().toList();
     if (runtime.isNotEmpty) own['runtime'] = runtime;
+    if (transforms.isNotEmpty) own['transforms'] = transforms;
     used
       ..addAll(ext.keys)
       ..add(ownMaterialExtension);

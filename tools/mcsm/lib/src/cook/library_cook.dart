@@ -18,13 +18,26 @@ const libraryEffect = 'MeshLibrary';
 /// An entry is a material's surface and vertex function as
 /// `<surface>|<vertex>`, with `standard` and `none` for the effect's own.
 class LibraryProgram {
-  LibraryProgram(this.form, this.entries, this.files);
+  LibraryProgram(this.form, this.entries, this.files, {this.effect});
   final Map<String, int> form;
   final List<String> entries;
   final List<LibraryEntry> files;
 
-  /// The form's values as its index's key, such as `SKINNED=0,TANGENT=1,…`.
-  String get key => libraryFormKey(form);
+  /// The depth effect of a depth library form, such as `depth/shadow`, or
+  /// null for a form of mesh_clustered.
+  final String? effect;
+
+  /// The form's values as its index's key, such as `SKINNED=0,TANGENT=1,…`
+  /// or `depth/shadow:COLOR=1,…`.
+  String get key => switch (effect) {
+    final e? => depthLibraryFormKey(
+      e,
+      color: form['COLOR'] == 1,
+      alpha: form['ALPHA'] == 1,
+      outputDepth: form['OUTPUT_DEPTH'] == 1,
+    ),
+    null => libraryFormKey(form),
+  };
 
   /// The file name of the form's stages.
   String get name => sha1.convert(utf8.encode(key)).toString().substring(0, 16);
@@ -81,6 +94,11 @@ LibraryNeeds _needs(LibraryEntry e) {
   }
   final groups =
       SplayTreeMap<String, (Map<String, int>, Map<String, LibraryEntry>)>();
+  final depth =
+      SplayTreeMap<
+        String,
+        (String, Map<String, int>, Map<String, LibraryEntry>)
+      >();
   final refused = SplayTreeSet<String>();
   final sm = SliceMaterials(slice);
   for (final f in sm.files()) {
@@ -99,6 +117,29 @@ LibraryNeeds _needs(LibraryEntry e) {
         continue;
       }
       final needs = _needs(entry);
+      // The depth passes' forms of a vertex function, every combination
+      // that a draw of the material asks for.
+      if (look.vertex != null) {
+        final alphas = [0, if (depthLibraryAlpha(look)) 1];
+        for (final effect in depthLibraryEffects) {
+          for (final alpha in effect == 'depth/shadow' ? const [0] : alphas) {
+            for (final out in effect == 'depth/gbuffer' ? const [0, 1] : [0]) {
+              final form = {
+                'COLOR': needs.color ? 1 : 0,
+                'ALPHA': alpha,
+                'OUTPUT_DEPTH': out,
+              };
+              final key = depthLibraryFormKey(
+                effect,
+                color: needs.color,
+                alpha: alpha == 1,
+                outputDepth: out == 1,
+              );
+              (depth[key] ??= (effect, form, {})).$3[entryKey] = entry;
+            }
+          }
+        }
+      }
       // The main pass's CRC of the material's own blend class, whose
       // programs gave the writer the description's functions. A draw in
       // another class keeps the merged programs.
@@ -151,6 +192,10 @@ LibraryNeeds _needs(LibraryEntry e) {
         LibraryProgram(form, [...entries.keys]..sort(), [
           for (final k in [...entries.keys]..sort()) entries[k]!,
         ]),
+      for (final (effect, form, entries) in depth.values)
+        LibraryProgram(form, [...entries.keys]..sort(), [
+          for (final k in [...entries.keys]..sort()) entries[k]!,
+        ], effect: effect),
     ],
     refused: [...refused],
   );
@@ -174,6 +219,7 @@ void writeLibraryPrograms(
   };
   final index = _entryIndex(programs);
   for (final p in programs) {
+    if (p.effect != null) continue;
     final rows = {'frag': _formPixelRows(p), 'vert': _formVertexRows(p)};
     final indices = [for (final e in p.entries) index[e]!];
     for (final MapEntry(key: stage, value: source) in sources.entries) {
@@ -248,6 +294,93 @@ void writeLibraryPrograms(
   }
 }
 
+/// Writes the stages of the depth library forms of [programs] into [dst]
+/// (`<programs>/DepthLibrary/`), each as `<name>.vert` and `<name>.frag`
+/// and, for a pulled pass's effect, their pulled forms, from the depth
+/// effect of each in [effects] with its library of vertex functions and the
+/// effects' bodies in place and its conditionals resolved. The entries'
+/// indices are those of every entry of [programs]. The vertex stage reads
+/// the position, the normal, the G-buffer's and pre-Z's base coordinates
+/// with ALPHA and the vertex colour of a form with COLOR, in that order.
+void writeDepthLibraryPrograms(
+  List<LibraryProgram> programs,
+  String effects,
+  Directory dst,
+) {
+  final bodies = <String, String>{};
+  final index = _entryIndex(programs);
+  for (final p in programs) {
+    final effect = p.effect;
+    if (effect == null) continue;
+    final rows = _formVertexRows(p);
+    final indices = [for (final e in p.entries) index[e]!];
+    final library = libraryText(p.files, pixel: false, indices: indices);
+    final alpha = p.form['ALPHA']!;
+    final normal = effect == 'depth/prez' ? 1 + alpha : 1;
+    final colour = effect == 'depth/gbuffer' ? 2 + alpha : normal + 1;
+    final pulls = effect == 'depth/prez' ? const [0] : const [0, 1];
+    for (final stage in const ['vert', 'frag']) {
+      final source = File('$effects/$effect.$stage').readAsStringSync();
+      final forms = programForms('$effect.$stage', source);
+      for (final pulled in pulls) {
+        final want = {...p.form, 'SKINNED': 0, 'PULLED': pulled};
+        final form = forms.values.firstWhere((f) {
+          final s = (f.record['statics'] as Map? ?? const {})
+              .cast<String, int>();
+          return s.entries.every((e) => want[e.key] == e.value);
+        });
+        final defines = [
+          '#define MESH_LIBRARY',
+          '#define LIBRARY_COLOR ${p.form['COLOR']}',
+          '#define LIBRARY_COLOR_LOCATION $colour',
+          '#define LIBRARY_COLOR_NAME vsi${colour}_COLOR0',
+          '#define LIBRARY_NORMAL ${effect == 'depth/gbuffer' ? 0 : 1}',
+          '#define LIBRARY_NORMAL_LOCATION $normal',
+          '#define LIBRARY_NORMAL_NAME vsi${normal}_NORMAL0',
+          '#define LIBRARY_ROWS $rows',
+          '#define LIBRARY_SCENE ${library.contains('Scene.') ? 1 : 0}',
+        ].join('\n');
+        final text = flattenGlsl(
+          form.text.replaceFirstMapped(
+            RegExp(r'^#version[^\n]*\n', multiLine: true),
+            (m) => '${m[0]}$defines\n',
+          ),
+          (path) => path == 'bodies/library.glsl'
+              ? library
+              : bodies[path] ??= File('$effects/$path').readAsStringSync(),
+        );
+        // The index reads an input's location and semantic and a block's
+        // rows from its declaration as it stands.
+        final inputs = text
+            .replaceAll('uvec4 data[LIBRARY_ROWS];', 'uvec4 data[$rows];')
+            .replaceAll(
+              'layout(location = LIBRARY_COLOR_LOCATION) in vec4 '
+                  'LIBRARY_COLOR_NAME;',
+              'layout(location = $colour) in vec4 vsi${colour}_COLOR0;',
+            )
+            .replaceAll(
+              'layout(location = LIBRARY_NORMAL_LOCATION) in vec3 '
+                  'LIBRARY_NORMAL_NAME;',
+              'layout(location = $normal) in vec3 vsi${normal}_NORMAL0;',
+            );
+        final name = '${p.name}${pulled == 1 ? '.pulled' : ''}.$stage';
+        _checkInterface(
+          name,
+          inputs,
+          stage == 'vert' ? 'vert' : 'frag',
+          p.form,
+          stage == 'vert' ? rows : 0,
+          pulled: pulled == 1,
+          normal: stage == 'vert',
+        );
+        File('${dst.path}/$name')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(inputs);
+      }
+    }
+  }
+}
+
 /// Throws a [StateError] for the stage [text] of the form [name] whose
 /// interface the shader index reads otherwise than its draw binds it. An
 /// unpulled draw binds [rows] rows of BufferMaterialMain and the vertex
@@ -260,6 +393,7 @@ void _checkInterface(
   Map<String, int> form,
   int rows, {
   required bool pulled,
+  bool normal = false,
 }) {
   if (pulled) return;
   final record = shaderRecordFromSource(text, stage);
@@ -284,6 +418,9 @@ void _checkInterface(
     if (form[flag] == 1 && !inputs.contains(input)) {
       throw StateError('$name: the shader index reads no $input input');
     }
+  }
+  if (normal && !inputs.contains('NORMAL0')) {
+    throw StateError('$name: the shader index reads no NORMAL0 input');
   }
 }
 
@@ -350,10 +487,12 @@ String libraryIndex(List<LibraryProgram> programs) {
         p.key: (
           program: p.name,
           entries: p.entries,
-          pixelRows: _formPixelRows(p),
+          pixelRows: p.effect == null ? _formPixelRows(p) : 0,
           vertexRows: _formVertexRows(p),
-          inputs: libraryInputs(p.files),
-          frameTextures: libraryFrameTextures(p.files),
+          inputs: p.effect == null ? libraryInputs(p.files) : 0,
+          frameTextures: p.effect == null
+              ? libraryFrameTextures(p.files)
+              : const [],
           scene: libraryText(p.files, pixel: false).contains('Scene.'),
         ),
     },

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:mcsm_look/mcsm_look.dart' show depthLibraryFolder;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_shaders/prismarine_shaders.dart';
 
@@ -119,10 +120,17 @@ Future<CookedPrograms> _cookPrograms(
     sceneEffectsDir(),
     Directory('${dst.path}/$libraryEffect'),
   );
+  writeDepthLibraryPrograms(
+    library.programs,
+    sceneEffectsDir(),
+    Directory('${dst.path}/$depthLibraryFolder'),
+  );
   File(
     '$out/shaders/library.json',
   ).writeAsStringSync(libraryIndex(library.programs));
-  written[libraryEffect] = library.programs.length * 2;
+  final depth = library.programs.where((p) => p.effect != null).length;
+  written[libraryEffect] = (library.programs.length - depth) * 2;
+  written[depthLibraryFolder] = depth * 2;
   refused.addAll(library.refused);
   // Our own culling stage, generated from the row layouts.
   File('${dst.path}/PulledCull/cull.comp')
@@ -151,6 +159,7 @@ Future<CookedPrograms> _cookPrograms(
             'PulledCull',
             mergedEffect,
             libraryEffect,
+            depthLibraryFolder,
           },
           cacheDir: defaultShaderCache(),
         );

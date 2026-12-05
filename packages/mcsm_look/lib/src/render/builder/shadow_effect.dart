@@ -1,6 +1,7 @@
 import 'package:prismarine_frame/prismarine_frame.dart' show ShaderRecord;
 
 import '../materials/library_form.dart';
+import '../materials/look_material.dart';
 import '../materials/program_choice.dart';
 import '../shader_index.dart';
 import '../shader_source.dart';
@@ -32,21 +33,22 @@ typedef DepthEffect = ({
 /// MESH_SHADOW_CASCADE (formats/s2/shaders.md).
 const _shadowEffect = 12, _clipPlanes = 1 << 13, _cascade = 1 << 14;
 
-/// Returns the draw by `depth/shadow` of the slice's program [key] with its
-/// pass [pass], or null when the effect does not stand for it. A local
+/// Returns the draw by `depth/shadow` of the slice's program [key] for the
+/// material [m], or null when the effect does not stand for it. A local
 /// light's map draws without a pixel stage and a cascade with its depth
-/// clamp. It stands for
-/// a key with the clip planes, the cascade and compute skinning alone, whose
-/// vertex stage reads no material block. A material that moves its vertices
-/// reads its block there. Its program stays the slice's.
-DepthEffect? shadowEffect(ShaderIndex index, ProgramKey key, ProgramPass pass) {
+/// clamp. It stands for a key with the clip planes, the cascade and compute
+/// skinning alone, for a material whose position reads none of its values,
+/// one without a vertex function. Such a program's vertex stage may read the
+/// material's block for its pixel stage's coordinates, which no shipped
+/// SceneShadowMap pixel stage reads.
+DepthEffect? shadowEffect(ProgramKey key, LookMaterial? m) {
   if (key.effect != _shadowEffect ||
       key.dynamicBits & ~(_clipPlanes | _cascade) != 0 ||
-      key.staticBits & ~(skinningOn | skinningCompute) != 0) {
+      key.staticBits & ~(skinningOn | skinningCompute) != 0 ||
+      m == null ||
+      m.vertex != null) {
     return null;
   }
-  final plain = _plainVertex[pass] ??= _readsNoMaterial(index, pass);
-  if (!plain) return null;
   final skinned = key.staticBits & skinningCompute != 0 ? 1 : 0;
   final cascade = key.dynamicBits & _cascade != 0 ? 1 : 0;
   final clip = key.dynamicBits & _clipPlanes != 0 ? 1 : 0;
@@ -71,17 +73,6 @@ DepthEffect _make(int skinned, int cascade, int clip) => (
 
 final _made = List<DepthEffect?>.filled(8, null);
 
-// alloc-cold: once per program pass.
-bool _readsNoMaterial(ShaderIndex index, ProgramPass pass) {
-  final vs = pass.vertex == null ? null : index.shaders[pass.vertex];
-  if (vs == null) return false;
-  for (final b in vs.blocks) {
-    if (b.name.startsWith('BufferMaterial')) return false;
-  }
-  return true;
-}
-
-final _plainVertex = Expando<bool>('shadow vertex reads no material');
 final _forms = EffectForms(effectTable['depth/shadow']!);
 
 /// The blocks, textures and input of `depth/shadow.vert` in its plain and
