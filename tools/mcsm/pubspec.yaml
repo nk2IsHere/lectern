@@ -19,6 +19,11 @@ dependencies:
       url: https://github.com/nk2IsHere/prismarine.git
       path: packages/prismarine_assets
       ref: 2056d3656c6a00b83c7ac4332cee48005399fcdd
+  prismarine_jobs:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_jobs
+      ref: 2056d3656c6a00b83c7ac4332cee48005399fcdd
   mcsm_paths:
     path: ../../packages/mcsm_paths
   mcsm_setup:

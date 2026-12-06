@@ -2,8 +2,10 @@
 library;
 
 import 'dart:io';
+import 'dart:math';
 
 import 'package:mcsm_tool/src/game/game_jobs.dart';
+import 'package:prismarine_jobs/prismarine_jobs.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -68,7 +70,21 @@ rm "$d/run.$name"
     expect(out.toString(), contains('could not start'));
   });
 
-  test('the default runs at least one and at most four', () {
-    expect(defaultJobs(), inInclusiveRange(1, 4));
+  test('the default follows the processors and the free memory', () {
+    MemoryReadings m({int? available, int? cgroup}) => MemoryReadings(
+      physicalMb: 16384,
+      processMb: 100,
+      availableMb: available,
+      cgroupRoomMb: cgroup,
+    );
+    final cores = Platform.numberOfProcessors - 1;
+    // 16 GB with nothing said of what is free: half of it, 3 jobs.
+    expect(defaultJobs(memory: m()), min(cores, 3).clamp(1, 16));
+    // 40 GB free on Linux: the processors decide.
+    expect(defaultJobs(memory: m(available: 40960)), min(cores, 19));
+    // A cgroup with 5 GB of room: one job beside the system's share.
+    expect(defaultJobs(memory: m(available: 40960, cgroup: 5120)), 1);
+    // Short of memory: still one.
+    expect(defaultJobs(memory: m(available: 1024)), 1);
   });
 }

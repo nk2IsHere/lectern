@@ -77,8 +77,8 @@ class GameUpdateCommand extends Command<int> {
         'jobs',
         help:
             'How many episodes to migrate or make at once, each in a '
-            'process of its own (default: half the processors, at most '
-            '${defaultJobs()} here). A season follows its episodes.',
+            'process of its own (default: one per processor but one, as '
+            'many as the free memory holds). A season follows its episodes.',
       );
   }
   final StringSink out;

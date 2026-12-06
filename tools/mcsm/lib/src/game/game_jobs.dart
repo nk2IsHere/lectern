@@ -5,10 +5,28 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
-/// The overlays made or migrated at once by default: half the processors,
-/// at most four, as a slicer process holds a few GB at its peak.
-int defaultJobs() => (Platform.numberOfProcessors ~/ 2).clamp(1, 4);
+import 'package:prismarine_jobs/prismarine_jobs.dart';
+
+/// The memory one overlay's process holds at its peak, measured at 1.1 to
+/// 1.7 GB for S1's remakes, and the memory left to the system.
+const _jobMb = 2048, _systemMb = 2048;
+
+/// The overlays made or migrated at once by default: one per processor but
+/// one, as each process keeps about one busy, and as many as the memory
+/// that the system has [memory] for. macOS gives no available memory next to
+/// its file cache, so half the machine's memory stands for it there.
+int defaultJobs({MemoryReadings? memory}) {
+  final m = memory ?? readMemory();
+  final room = [
+    m.availableMb ?? m.physicalMb ~/ 2,
+    ?m.cgroupRoomMb,
+    ?m.commitRoomMb,
+  ].reduce(min);
+  final byMemory = (room - _systemMb) ~/ _jobMb;
+  return min(Platform.numberOfProcessors - 1, byMemory).clamp(1, 16);
+}
 
 /// The command line that starts this tool again: a compiled executable
 /// alone, or the Dart VM with its own arguments and this script.
