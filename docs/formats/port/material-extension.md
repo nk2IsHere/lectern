@@ -3,7 +3,7 @@
 Each material of a slice is a glTF 2.0 material. An S2 material is the glTF material of its mesh in
 `meshes/<stem>.glb`, or one of `materials/<file>.gltf` for a material prop or a mesh with no glb ([slice](slice.md)
 "S2 materials"). An S1 material is the glTF material of its mesh in `meshes/<stem>.glb` or `rigs/<agent>.glb`. Its
-values are standard glTF fields and KHR extensions where they fit, and the rest is in our extension `MCSM_material`.
+values are standard glTF fields and KHR extensions where they fit and the rest is in our extension `MCSM_material`.
 The slicer writes them (`tools/mcsm/lib/src/slice/material_gltf.dart`, `material_values.dart`,
 `d3dmesh_material_gltf.dart`, `slice_material_gltf.dart`) beside the records that the player reads today:
 `MCSM_telltale_material`, `extras.material` and `extras.telltale` for S2 ([materials](../s2/materials.md) "In a
@@ -70,7 +70,7 @@ The fields are the standard surface's values, with their glTF fields:
 A texture input of the material that holds no texture samples transparent black in the exe ([materials](../s2/materials.md)
 "Empty texture inputs"). Its glTF texture info is left out and its field is listed in `emptyTextures`. The renderer
 reads an empty normal, specular or emissive field as a texture field that samples that black at the first UV set, which
-makes its coordinates irrelevant, and an empty normal map's scale is `normalScale`. A value that
+makes its coordinates irrelevant and an empty normal map's scale is `normalScale`. A value that
 glTF cannot hold, such as a colour above 1, a negative colour or an emissive colour whose strength does not give it
 back in float32, has its glTF field clamped and the exact value under `exact` by the glTF field's name.
 
@@ -137,7 +137,7 @@ material's own value of each part that it sets and `runtime` the agent property 
 renderer makes the transform again from the parts once any part has a value. While none has, the field keeps its
 `KHR_texture_transform`, which holds the transform of the material's own values. The writer gives the field only where
 the coordinates read the six scalars of the transform as the exe writes them. A custom surface or a vertex function
-holds a moved transform's six scalars in two members, its first four and its last two, and `transforms` gives each
+holds a moved transform's six scalars in two members, its first four and its last two and `transforms` gives each
 such member by name with the transform's `parts`, `runtime` and `half`, 0 or 1. [LOCAL material_gltf.dart]
 
 ## Lighting models
@@ -176,7 +176,7 @@ specular colour above black and `diffuse` for any other, with `shading` `specula
 |---|---|
 | Diffuse texture | `baseColorTexture`, as the converter writes it |
 | `mDiffuseColor` | `baseColorFactor` |
-| `mAlphaMode` | `alphaMode` as the converter writes it, and `blend` for the modes that `alphaMode` lacks |
+| `mAlphaMode` | `alphaMode` as the converter writes it and `blend` for the modes that `alphaMode` lacks |
 | Normal map (slot 2) on a mesh with tangents | `normalTexture` with `scale` `mfBumpHeight × 2.6` and `swizzle` `zwy`: the tangent's weight is in blue, the bitangent's in alpha and the normal's in green ([shading](../telltale/visual/shading.md) "Normal maps") |
 | `mSpecularColor`, `mSpecularPower`, `mfReflectivity` | `KHR_materials_specular` `specularColorFactor` and `specularFactor`, `lobePower` as `mSpecularPower / 4`, `roughnessFactor` as √(2 / (lobePower + 2)) for a viewer |
 | Environment map (slot 3), `mfReflectivity` | `environment` with the map, the reflectivity as `intensity` and the mask of the map's alpha at the diffuse UV; left out with a normal map, as the exe draws only the normal map |

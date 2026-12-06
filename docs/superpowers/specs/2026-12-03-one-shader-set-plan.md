@@ -81,13 +81,13 @@ migration step of its own for them. Check: `mcsm game update` on a copy of Ep201
 plan replays byte-identical; the player over the treasure room route without a warning.
 Done: the values functions in the design's "Fields that agents override" and the extension's schema
 (`tools/mcsm/lib/src/slice/material_values.dart`, `LookMaterial.values`). Over Ep201 14,295 of its 14,313 standard
-materials have one, in 19 files, and over the treasure room all 1,044, in 11 files; every field that a function sets
+materials have one, in 19 files and over the treasure room all 1,044, in 11 files; every field that a function sets
 equals its glTF value (`research/2026-12-04/material_migration/check_values.py`) and no texture transform has a
 runtime parameter. S2's stored streams are `_STORED_<SEMANTIC>_<set>`. S1's meshes and rigs carry the fields of
 their D3DMesh materials from S1's classification (`d3dmesh_material_gltf.dart`), which reads the same values from the
 new glbs. The format step is `gameFormat` 2, a refresh of the part `materials` (`meshes/`, `rigs/`, `materials/`,
 `surfaces/`) for both seasons. Two fixes came out of the checks: a part without textures reads each texture's
-sampler state, as a whole slice does, and S1's classification reads a texture's sidecar through the overlays beneath
+sampler state, as a whole slice does and S1's classification reads a texture's sidecar through the overlays beneath
 the glb's, which a refresh needs as it leaves an episode's meshes in the episode. The checks ran on a copy of the game
 folder with the treehouse, the treasure room, Ep201 and their seasons (`$MCSM_DATA/evidence/shaders/b4/`):
 `mcsm game update --migrations-only --slice=…` migrated the three episodes in 391 s; `game check --files` read every
@@ -184,20 +184,20 @@ of the slice. Its pixel stage is a cascade's depth clamp per pixel, the slice's
 `mcsm/depth_clamp.frag`. The effect has no other pixel stage: the maps hold depth only and none of the 672 shipped
 pixel stages discards. The sweep (`$MCSM_DATA/evidence/shaders/c4/`: `scripts/fold_sweep.py`, `sweep-all-crcs.log`)
 takes the vertex stage of every shipped SceneShadowMap program at quality 0, 768 over the 20 CRCs of the five packs,
-translated as the slicer translates it, a cascade's depth-clamped, and compares the position, the clip distances and
+translated as the slicer translates it, a cascade's depth-clamped and compares the position, the clip distances and
 the clamped depth. The 12 CRCs whose position reads no material value pass in all 224 stages of the keys without
 MESH_SHADOW_DEPTH2, at a worst difference of 1.2e-7. The other 8 add an offset of the material's to the world
-position or move it by a wave, and their stages fail as they must. MESH_SHADOW_DEPTH2, a depth of the squared
-distance, changes the depth of every key that has it, and no draw of ours asks for it or for
+position or move it by a wave and their stages fail as they must. MESH_SHADOW_DEPTH2, a depth of the squared
+distance, changes the depth of every key that has it and no draw of ours asks for it or for
 MESH_SHADOW_OUTPUT_COLOR. 15 of 15 mutations fail the sweep (`mutations.log`). The builder draws the effect for the
 shadow draws that no pass draws pulled, a local light's map and the cascades' culled casters (indirect), where the
 slice's program has only the clip planes, the cascade and compute skinning and its vertex stage reads no material
 block (`shadow_effect.dart`). Each of the 8 moving CRCs reads a material block there. 8 CRCs whose position is the
-plain one also read a block there, for the pixel stage's coordinates, and keep the slice's program.
+plain one also read a block there, for the pixel stage's coordinates and keep the slice's program.
 The plans of the five acceptance moments from this tree, with the builder before and after the change, replay in a
 player of this tree byte for byte alike in all 509 targets (`plans/`, `replays.log`, `replay_compare.txt`). The
 effect takes 488 of the 492 draws of the local lights' maps at the treasure room's 30 s and 148 of 148 at Ep201's
-381 s, and 32 of the cascades' 63 draws at Ep201's 300 s and 380 of 453 at 381 s; the other cascade draws are the
+381 s and 32 of the cascades' 63 draws at Ep201's 300 s and 380 of 453 at 381 s; the other cascade draws are the
 pulled rows. Ep201's 300 s draws no local light's map. The replay bench at Ep201 300 s gives a GPU p50 of 5.31 and
 5.33 ms against 5.29 and 5.31 ms before (`bench.log`). The cinematic shadows draw ScenePreZ, whose plain programs are
 depth only like the shadows'; C5's pre-Z draws them. Not checked: Vulkan, D1 (no S1 code changed) and a
@@ -236,7 +236,7 @@ Left for the depth passes:
   alpha at its transformed coordinates, times the opacity and the vertex colour's alpha, less the cutoff, or the
   difference of two values alone. Their vertex stages add the same offset as the shadows. In Ep201's slice ScenePreZ
   has 21 vertex and 14 pixel stage files over 17 CRCs, all of whose pixel stages discard, SceneGBuffer 40 and 40
-  over 16 CRCs, 28 discarding, and SceneForceLinearDepth 57 and 57 over 47 CRCs, 24 discarding. Their fold needs the
+  over 16 CRCs, 28 discarding and SceneForceLinearDepth 57 and 57 over 47 CRCs, 24 discarding. Their fold needs the
   alpha fields of C5's standard block and the custom vertex form. It is done with C5, where the G-buffer's alpha and
   pre-Z are drawn and the linear depth is left. The G-buffer's discarding programs are the 13 to 111 draws of each
   moment that keep the slice's.
@@ -256,25 +256,25 @@ text above), the standard block, the G-buffer's alpha form, the depth programs' 
 alpha form drawn and pre-Z.
 - The standard block. `bodies/standard_block.glsl` lays out the values that the standard surface and the depth
   passes' alpha read: the base colour with the opacity, the specular colour with the gloss, the emissive colour with
-  the environment's intensity, the cutoff, normal scale and glow, the field bits and UV sets, and an affine transform
+  the environment's intensity, the cutoff, normal scale and glow, the field bits and UV sets and an affine transform
   per texture field in the exe's order of terms. `standardBlock` (mcsm_look `standard_block.dart`) fills it from
-  `LookMaterial`, and a test keeps the two layouts equal. The block has the exe's name BufferMaterialBase, which the
-  pulled passes pack into their material rows, and a pulled form reads it from those rows. A values function runs on
+  `LookMaterial` and a test keeps the two layouts equal. The block has the exe's name BufferMaterialBase, which the
+  pulled passes pack into their material rows and a pulled form reads it from those rows. A values function runs on
   the CPU (`ValuesProgram`, the design's "Fields that agents override", decided here): each GLSL step as the
   pre-shader interpreter's step of the same form. A test over 3,000 random byte code programs printed by
-  `preShaderGlsl` gives the interpreter's bits in every lane, and 3 of 5 mutations of the evaluator fail it (the
+  `preShaderGlsl` gives the interpreter's bits in every lane and 3 of 5 mutations of the evaluator fail it (the
   other two change nothing that the printed forms can reach). Over the migrated treasure room and Ep201
   (`$MCSM_DATA/evidence/shaders/c5b/`: `check_values.log`, `scripts/check_values.dart`) every one of the 1,044 and
-  14,313 standard materials makes a block, and the 2,725 and 29,317 fields that their values functions set equal
+  14,313 standard materials makes a block and the 2,725 and 29,317 fields that their values functions set equal
   their glTF values bit for bit. The reader takes `alphaFromBase` and a blended material's own cutoff.
 - The G-buffer's alpha form. `depth/gbuffer` has the static ALPHA: the vertex stage passes the base texture's
   coordinates, TEXCOORD0 through the instance's and the material's transforms as the shipped stages order their
-  terms, and the opacity, the cutoff, the field bits and a pulled draw's texture layer. The pixel stage tests the base
+  terms and the opacity, the cutoff, the field bits and a pulled draw's texture layer. The pixel stage tests the base
   alpha times the opacity less the cutoff in one fused step, or the opacity less the cutoff, at or below zero, as the
   shipped stages do. The pixel stage declares PULLED for the pulled form's texture array. All 48 stage forms compile
   for Metal and Vulkan (`compile-gbuffer.log`). The sweep of SceneGBuffer's 384 shipped stages, with the sweep's
   static features resolved in `#if` expressions too (`scripts/fold_sweep.py`), gives the plain forms' results of
-  before, 88 good and 296 bad (`sweep-gbuffer.log`), and the plans of the five acceptance moments from this tree are
+  before, 88 good and 296 bad (`sweep-gbuffer.log`) and the plans of the five acceptance moments from this tree are
   those of the tree before it (`plans/base`, `plans/alpha`). No draw takes the form yet.
 - The census of the alpha. Of the 20 shipped SceneGBuffer CRCs, the alpha of the discarding stages is the opacity
   less the cutoff as one value (2 CRCs), the base alpha times the opacity less the cutoff in one fused step (5), the
@@ -350,7 +350,7 @@ alpha form drawn and pre-Z.
   mesh with `Render 3D Alpha` in the main pass. The base plans and these replay in a player of this tree byte for
   byte alike in all 509 targets (`replays_prez.log`). Not checked: Vulkan and the bench.
 - The local lights' start instances. `depth/shadow` declares the cascades' start instances in every form and reads
-  them in its cascade form alone. A local light's map has none, and each caster's draw by the effect logged `no
+  them in its cascade form alone. A local light's map has none and each caster's draw by the effect logged `no
   texture sBufferStartInstance`, 356, 488 and 275 lines in the treasure room's plans at 12, 30 and 50 s and 148 at
   Ep201's 381 s. Its draws now mark them not read (`local_shadow_passes.dart`). The plans of this tree log none
   and replay as `c5b/plans/base` in a player of this tree byte for byte in all 509 targets
@@ -359,10 +359,10 @@ alpha form drawn and pre-Z.
 - The snapshot shadow on the migrated clones. The player found its shadow in the repository of its working
   directory. Started from the main checkout, it ran that checkout's shadow, built from `main`, which reads the
   meshes' stored streams as `_S2_` and fails in `MeshStreams._header` on the format 2 names `_STORED_`. The shadow of
-  this tree replays the treasure room's route on the clone and writes its snapshots, and the main checkout's fails
+  this tree replays the treasure room's route on the clone and writes its snapshots and the main checkout's fails
   at the same place (`shadow_direct.log`, `shadow_direct_main_checkout.log`). The fix is format-free and is on the
   branch `fix-shadow-robust` from `main`: the player takes the shadow of the tree that holds its executable, the
-  shadow refuses an overlay of a format it does not read, and a shadow that fails or ends stops the run's snapshots
+  shadow refuses an overlay of a format it does not read and a shadow that fails or ends stops the run's snapshots
   with one log line while the sim goes on (runtime.md).
 - The G-buffer's alpha for the materials that kept the slice's program. A texture field whose coordinates read the
   six scalars of a UV transform that agents move, as the exe writes them, gives the transform's parts and runtime
@@ -372,7 +372,7 @@ alpha form drawn and pre-Z.
   the engine's black (`LookMaterial.emptyBase`), whose one texel makes its coordinates irrelevant. Over the clones
   migrated with this writer (`game_update.log`), 124 texture fields of Ep201 and 63 of the treasure room give a
   moved transform, each within the schema (`moved_census.log`). All 12 of the treasure room's materials of the alpha
-  form's CRCs take the form, 2 by their moved transform and 10 QTE prompts by their empty base, and 41 of Ep201's
+  form's CRCs take the form, 2 by their moved transform and 10 QTE prompts by their empty base and 41 of Ep201's
   45, the other 4 being custom surfaces. Their blocks hold the words that the shipped stages read from the
   material's buffers bit for bit, with their own values and with an agent that gives every runtime parameter and
   transform part a value of its own (`check_alpha.log`). The plans of the five acceptance moments (`plans/alpha`)
@@ -380,7 +380,7 @@ alpha form drawn and pre-Z.
   the fire blocks. They replay in all 101 targets byte for byte as the slice's programs (`replays_alpha.log`,
   `e381_alpha_form_backbuffer.png`). The player over the treasure room's route to 45 s and over Ep201's route from
   361 s to 385 s logs no renderer line (`route_tr_alpha.log`, `route_e381.log`). Not checked: a pulled draw of the
-  form, Vulkan, the bench, Ep202 to Ep205, and the coordinates that a parameter with a runtime name feeds through a
+  form, Vulkan, the bench, Ep202 to Ep205 and the coordinates that a parameter with a runtime name feeds through a
   pre-shader, which have no runtime form in the description (no material of the alpha form has them).
 
 - `mesh_clustered` with the standard surface. `mesh/mesh_clustered.vert` and `.frag` are the slicer's Mesh effect over
@@ -388,7 +388,7 @@ alpha form drawn and pre-Z.
   effect"): SKINNED, PULLED, GLOW and the mesh's streams TANGENT, UV1, LIGHTMAP and ENLIGHTEN static, the light model
   (LGT_TEXTURE, ENV_LIGHTING, CIN_LIGHTING, ENV_KEY_LIGHT, ENL_TEXTURE, LINE_DEPTH) and SHADING specialized, the
   field bits and the block's draw word read per draw. The block gains the coordinate slots, the draw word and the
-  cloth's lobe power (`standard_block.dart`), and format 2's refresh of the materials gains `twoSidedLighting`, the
+  cloth's lobe power (`standard_block.dart`) and format 2's refresh of the materials gains `twoSidedLighting`, the
   flip of a back face's normal, which no other field gives. The builder's choice (`clustered_effect.dart`,
   `_clusteredDraw`) takes the key of the slice's program and the description, binds the material's inputs that hold
   the description's textures by role and, without a rig, the rig's block as zeros. All 1,920 forms compile for
@@ -396,14 +396,14 @@ alpha form drawn and pre-Z.
   `sweep.log`, `sweep-rerun.log`, `sweep-summary.txt`) takes 2,977 pairs of Ep201's 80 standard CRCs, one key per
   light model, skinning and line depth and every key of the interior, against the slice's programs with a harness
   form that fills the block from the programs' material blocks through the material's binding: every stage passes
-  but the vertex stages of the three CRCs with a vertex function, which keep the slice's programs, and the 64 pairs
+  but the vertex stages of the three CRCs with a vertex function, which keep the slice's programs and the 64 pairs
   of `3b3e62e86bdb7a80`, `74fe3aeb9772542f` and `aed1f73d0c7ea538`, whose two transforms of one slot the harness
   does not map. 31 of 33 mutations fail it
-  (`mutations-mesh.log`); a normalised normal's mutation cannot, as the harness feeds unit normals, and water's has no
+  (`mutations-mesh.log`); a normalised normal's mutation cannot, as the harness feeds unit normals and water's has no
   standard material in Ep201. The plans of the five acceptance moments (`plans/clustered`) draw 98, 39 and 93 draws
-  of the treasure room at 12, 30 and 50 s and 42 and 824 of Ep201 at 300 and 381 s by the effect, and 9, 7, 10, 6 and
+  of the treasure room at 12, 30 and 50 s and 42 and 824 of Ep201 at 300 and 381 s by the effect and 9, 7, 10, 6 and
   343 keep the slice's Mesh programs. Against `c5e`'s plans (`plans/base`), replayed in a player of this tree, they
-  differ in the HDR target in 34, 13, 7, 16 and 9 isolated pixels by one unit of R11G11B10's last mantissa bit, and in
+  differ in the HDR target in 34, 13, 7, 16 and 9 isolated pixels by one unit of R11G11B10's last mantissa bit and in
   the backbuffer in 23, 12, 4, 4 and 6 pixels by at most 5 levels at one pixel and 1 or 2 elsewhere
   (`replays_clustered.log`, `tr12_backbuffer_1062_888.png`). They are the rounding of the clustered lights' sum, which
   the folded program's compile orders otherwise: in the sweep's interior pair at ENV_LIGHTING and ENV_KEY_LIGHT,
@@ -416,28 +416,28 @@ alpha form drawn and pre-Z.
   1.3 ms longer than the base plans': a pulled pass binds every resource that a program declares once per bucket, and
   the effect declared the resources of every light model. With the lightmap, Enlighten, the environment lights, the
   rig and the line depth static, the light varyings only in the forms that read them and the pixel stage's block read
-  without its transforms, the record p50 is 6.35 and 6.38 ms against 6.03 and 6.16 (`progs/bench3-*.log`), and the
+  without its transforms, the record p50 is 6.35 and 6.38 ms against 6.03 and 6.16 (`progs/bench3-*.log`) and the
   GPU p50 6.71 and 6.69 against 6.38 and 6.36: the main pass takes 1.95 ms against 1.63 (`progs/parts-*.log`,
   `MCSM_REPLAY_PARTS`), 0.15 ms of it the normal map's path that every standard draw carries behind its field bit
   (`progs/expA*.log`, the effect without it). The replays of these plans (`plans/static`) differ from the base as
-  before (`replays_static.log`), and a sample of the sweep passes (`sweep-static-sample.log`).
+  before (`replays_static.log`) and a sample of the sweep passes (`sweep-static-sample.log`).
 
 - `mesh_clustered`'s cost. The normal, specular and emissive maps and the environment are specialized features
   (NORMAL_MAP, SPECULAR_MAP, EMISSIVE_MAP, ENVIRONMENT), the vertex stage reads the mesh's tangents only for a normal
-  map, and a pulled stage reads a transform's rows from the material row where it needs them in place of loading the
+  map and a pulled stage reads a transform's rows from the material row where it needs them in place of loading the
   ten rows per vertex. With these the main pass at Ep201's 381 s took the GPU time of the merged programs, though no
-  draw of the effect there has a normal map, and the record stayed 0.3 ms longer. A pulled pass binds every input
-  that a form declares once per bucket, and the unread inputs of the three maps with their samplers were 0.25 ms of
+  draw of the effect there has a normal map and the record stayed 0.3 ms longer. A pulled pass binds every input
+  that a form declares once per bucket and the unread inputs of the three maps with their samplers were 0.25 ms of
   it: the main pass has 301 buckets with the effect as with the merged programs (`PRISMARINE_RENDER_TRACE`,
-  `trace-*.log`), and a form without those inputs recorded 0.05 ms over the base (`benchB.log`). The static MAPS
+  `trace-*.log`) and a form without those inputs recorded 0.05 ms over the base (`benchB.log`). The static MAPS
   declares them (decided in this step, the design's "The clustered mesh effect"). It doubles the effect's pixel
-  forms to 256, and the app's effects grow from 7.8 to 13 MB. The replay bench on the Mac
+  forms to 256 and the app's effects grow from 7.8 to 13 MB. The replay bench on the Mac
   (`$MCSM_DATA/evidence/shaders/c5n/`: `bench2.log`, three rounds, load 7 to 14) gives at Ep201's 381 s a GPU p50 of
   6.28 ms against 6.31 to 6.33 and a record p50 of 5.95 to 6.03 against 6.17 to 6.21, at 300 s 5.22 to 5.23 against
-  5.25 to 5.26 and 1.04 to 1.07 against 1.06 to 1.08, and in the treasure room at 30 s 6.04 to 6.08 against 6.00 to
+  5.25 to 5.26 and 1.04 to 1.07 against 1.06 to 1.08 and in the treasure room at 30 s 6.04 to 6.08 against 6.00 to
   6.03 and 1.41 to 1.47 against 1.38 to 1.44. On the workstation's RTX under Vulkan (`rtx/logs/series.txt`) the GPU
   p50 is equal at the three moments, 2.62, 2.25 against 2.26 and 2.46 against 2.45. The record p50 there is 15.07
-  against 14.61 at 381 s, in overlapping rounds, and 3.26 against 3.12 at tr30, beside another agent's Wine oracle
+  against 14.61 at 381 s, in overlapping rounds and 3.26 against 3.12 at tr30, beside another agent's Wine oracle
   at 240 % of the CPU. Those runs replace the one draw of `post/depth_reduce`'s NEXT form in both plans, which the
   Linux player cannot draw (a crash in the NVIDIA driver, fixed on main apart). The full sweep of Ep201's 2,977 pairs
   with these forms passes in all 5,826 stages (`sweep-half1.log`, `sweep-half2.log`); the 64 pairs that the harness
@@ -456,7 +456,7 @@ alpha form drawn and pre-Z.
 - Ep202 to Ep205 and ep205_female on migrated clones. `mcsm game update --migrations-only` takes them to format 2 with
   this branch's writer (`game_update5.log`); the treehouse, the treasure room and Ep201 were migrated by the same
   writer. `game check --files` reads 750,002 files with none damaged (`game_check.log`), every `MCSM_material` of the
-  five passes the schema (`schema.log`), and the values functions give their glTF fields bit for bit in 47,573
+  five passes the schema (`schema.log`) and the values functions give their glTF fields bit for bit in 47,573
   standard materials, each with a block (`check_values.log`). The five have the same three vertex function files as
   Ep201. The player of this tree over a minute of an owner's route in each (`routes/`, `scripts/route_eps.sh`) runs
   to its end with no renderer line. Its first run stopped the sim in Ep202's beacon town rebuilt: the workers'
@@ -473,7 +473,7 @@ alpha form drawn and pre-Z.
   its colour with the material's scalars as members of the block (decided in this step, the extension doc). In 16
   of Ep201's 27 surface files they are the material's own, such as UV set 1 in place of 0 or a transform of its
   members, which the description did not hold. The treasure room and Ep201 were cloned again and migrated with this
-  writer (`game_update_dev.log`): all 27 of Ep201's surface files have `uv_` and 8 have `uv1_`, and the materials
+  writer (`game_update_dev.log`): all 27 of Ep201's surface files have `uv_` and 8 have `uv1_` and the materials
   keep their classes, 14,313 standard and 623 custom.
 - The library forms of `mesh_clustered`. `mesh_clustered.vert` and `.frag` have the library parts behind
   `MESH_LIBRARY` (the design's "The clustered mesh effect"). The 96 app forms compared, a quarter of them, compile to
@@ -487,14 +487,14 @@ alpha form drawn and pre-Z.
   (`scripts/library_dump.dart`, `scripts/library_sweep.py`, `sweep-library.log`, `sweep-library-rerun.log`) takes the
   27 CRCs of Ep201's custom surfaces at one key per light model, skinning and line depth, 838 pairs, against the
   slice's programs with a harness form whose block takes the slice program's words by the members' scalars. The
-  dump makes each surface again from the slice's body with unnamed members, and all 27 equal their files but for the
+  dump makes each surface again from the slice's body with unnamed members and all 27 equal their files but for the
   names. 1,552 of 1,676 stages pass, the vertex stages exactly. The others: the 16 vertex stages of the one surface
   whose UV function reads UV set 2, which the cook refuses; 2 pixel stages of an unlit surface at skinned keys at a
   worst of 1.1e-3; and 106 pixel stages of the three water surfaces (`dielectric`, `reflects`, `normal`; CRCs
   `5ccbdcd4b05bc2bb`, `a91206d772b6741a`, `f3fb37db983be86a`), which differ in about 400 of 2 million values by up to
   0.02. No standard material of Ep201 is water, so these are the first sweep of `SHADING` 4.
 
-- Ep205's switch holds against `main` on the RTX. Both players built from their trees on prismarine7, and four
+- Ep205's switch holds against `main` on the RTX. Both players built from their trees on prismarine7 and four
   rounds of the owner's route from 570 to 1000 s, the last two starting with this tree
   (`$MCSM_DATA/evidence/shaders/c5p/holds/split.txt`, a quiet workstation without a VM). In ms, this tree against
   main in rounds 3 and 4: the restore in Beacon Town 2,100 and 2,167 against 2,617 and 2,667, the tower 583 and 792
@@ -515,16 +515,16 @@ alpha form drawn and pre-Z.
   time, reaches the specular lobe of a high gloss.
 - UV set 2 in the library forms. The shipped vertex stages of `fd6dcc1e7f754026` read TEXCOORD2 as the vertex's third
   UV set into their second coordinates, so the cook takes it in place of refusing: the static `UV2` of the form key,
-  `LIBRARY_UV2` with its input after the colour, and `RawPoolUV2` in a pulled form. The surface's 32 stages pass the
+  `LIBRARY_UV2` with its input after the colour and `RawPoolUV2` in a pulled form. The surface's 32 stages pass the
   library sweep (`sweep-uv2.log`).
 - The library index and the cooked forms. The form key is one function of mcsm_look (`libraryForm`,
   `libraryFormKey` of `library_form.dart`) for the cook and the builder. `shaders/library.json` holds every entry of
-  the episode with its index, the layout of its rows, its custom surface's samplers and what it reads of the vertex,
+  the episode with its index, the layout of its rows, its custom surface's samplers and what it reads of the vertex
   and each form with its entries, the rows that its stages declare, its texture inputs and frame textures. A
   dispatcher switches on the entry's index in the episode. The cook writes each form flat (`glsl_flatten.dart`): the
   bodies and the library in place, the conditionals resolved and the colour and UV2 inputs literal, as the shader
   index reads a program's interface from its declarations as they stand. Before, a pulled form's record listed the
-  standard surface's five inputs, which a library draw does not bind, and the pulled passes refused every library
+  standard surface's five inputs, which a library draw does not bind and the pulled passes refused every library
   draw. The library's samplers are `s11` on, after mesh_clustered's own. `mesh_clustered` includes the library as
   `bodies/library.glsl`, an empty body of the app, as the app's cook expands every include before it drops the lines
   of an `#ifdef`; the include of a missing file had failed the app's build. The writer gives a member or a sampler
@@ -610,7 +610,7 @@ pulled: no PULLED feature, the rows and pools read by `bodies/scene/pulled_verte
 from `shaders/scene/` to `effects/bodies/scene/`, without its debug views, PBR and morph files, which no S1 program
 reads. The pulled passes' culling kernels of both seasons are `compute/pulled_cull` and `pulled_cull_cascades`,
 which `FramePrograms` gives under the runner's ids. `mcsm cook --programs` on an S1 slice removes the programs of
-earlier cooks, and format 2's step recooks the programs of both seasons for it and for S2's library forms. S1's
+earlier cooks and format 2's step recooks the programs of both seasons for it and for S2's library forms. S1's
 material classification already writes the glTF fields (B4).
 Rulings: BLEND is static, not specialized. The opaque form writes the sample mask (alpha to coverage) and reads the
 occlusion texture and the others do neither, an interface change, which the tier rule makes static; as a constant the
@@ -641,7 +641,7 @@ program choice and the old material records with their reader removed. Check: `m
 Ep201, Ep201's female overlay and the treehouse; `game check`; the player over each S2 episode's dump route without
 a warning; the freed space per episode recorded.
 
-Done: every S2 draw takes an effect of the app or a library form of the episode's cook, and no slice holds a program.
+Done: every S2 draw takes an effect of the app or a library form of the episode's cook and no slice holds a program.
 - The census. `route_plan --refusals=<file>` lists every mesh draw made anew that no effect draws, by pass type, CRC
   and the first test of the effects' choice that it fails (`mesh_draw_refusal.dart`). Over the long owner routes of the
   treasure room, Ep201 to Ep205 and Ep205's female overlay, with frames built a second before every 15 s
@@ -650,16 +650,16 @@ Done: every S2 draw takes an effect of the app or a library form of the episode'
   `6254f51fdbda0d47` and others), the shadow maps (4,725) and the G-buffer and pre-Z (1,348) of the materials with a
   vertex function (the foliage's wind, the menus' offsets), the main pass of custom surfaces whose UV transform agents
   move (3,134: water, lava, beams, the dialog's mouse), custom surfaces at skinned keys (1,611), the shadow maps of
-  materials that read their block only for coordinates (899), materials without a surface because a UV function read a
-  pre-shader value (140), empty texture inputs past the base (133), custom surfaces that discard in the G-buffer and
+  materials that read their block only for coordinates (899), materials left without a surface where a UV function read
+  a pre-shader value (140), empty texture inputs past the base (133), custom surfaces that discard in the G-buffer and
   pre-Z (76) and standard materials with a moved transform that the old descriptions lacked (33).
 - The folds. The shadow map takes `depth/shadow` for any material without a vertex function: the 12 shipped CRCs whose
-  position reads no value of the material passed C4's sweep in all 224 stages, and the stages that read a block do so
+  position reads no value of the material passed C4's sweep in all 224 stages and the stages that read a block do so
   for coordinates that no shipped pixel stage reads. A texture field binds the input whose texture an agent overrides
   under the field's runtime name, else the lowest input with its own texture (`_fieldInput`). An empty normal,
-  specular or emissive input is a field that samples the empty input's black at the first UV set, and an empty normal
+  specular or emissive input is a field that samples the empty input's black at the first UV set and an empty normal
   map keeps its scale (`normalScale`). A material with a vertex function draws its depth passes by library forms of
-  `depth/shadow`, `depth/gbuffer` and `depth/prez` (`DepthLibrary/`, `bodies/depth_library.glsl`), unpulled and pulled,
+  `depth/shadow`, `depth/gbuffer` and `depth/prez` (`DepthLibrary/`, `bodies/depth_library.glsl`), unpulled and pulled
   and a custom surface that discards draws its G-buffer and pre-Z by such a form that runs the surface over its texture
   inputs (`bodies/depth_surface_vertex.glsl`, `depth_surface_pixel.glsl`). The description gains a custom surface's
   moved transforms (`MCSM_material.transforms`, each member's half of the transform made from its parts with the
@@ -675,15 +675,15 @@ Done: every S2 draw takes an effect of the app or a library form of the episode'
   material records, which the design's last step removes with a key choice of its own and its proof.
 - The removal. The builder draws no slice program; a draw that no effect takes draws nothing and logs `no effect draws
   pass <type>` with its test. The slicer writes `shaders/keys.json` beside `buffers.glsl` and drops the translated
-  programs after the materials stage; the cook writes the library forms alone, and the merged and pulled slice
+  programs after the materials stage; the cook writes the library forms alone and the merged and pulled slice
   programs, their generators, the slice's own programs and their tests went. The runner's empty pixel stage and
   stencil copies are the app's `Frame/` programs. S2's format step refreshes `materials` and `shaders` and recooks the
   programs, S1's refreshes `materials` and recooks; a refresh slices each part into a folder of its own (the shaders
-  part had overwritten the materials part's meshes), and a shaders refresh replaces the folder whole.
+  part had overwritten the materials part's meshes) and a shaders refresh replaces the folder whole.
 - The checks. The plans of the five acceptance moments from the fold's tree draw no slice program at all
-  (`plans/v2`), and in a player of the fold they replay as the base tree's plans on the same clones byte for byte in
-  the treasure room at 30 s and Ep201 at 300 s, and in the treasure room at 12 and 50 s and Ep201 at 381 s in up to
-  8,519 bytes of the cascades' moments, by 9 to 12 units of 65,535, and in 1 to 3 pixels of the frame by one level
+  (`plans/v2`) and in a player of the fold they replay as the base tree's plans on the same clones byte for byte in
+  the treasure room at 30 s and Ep201 at 300 s and in the treasure room at 12 and 50 s and Ep201 at 381 s in up to
+  8,519 bytes of the cascades' moments, by 9 to 12 units of 65,535 and in 1 to 3 pixels of the frame by one level
   (`plans/replay_*.log`, `sbs_e381_base_fold_crop.png`), the order of the library forms' roundings
   ([KD-look-library-fast-math-order](../../known-differences/KD-look-library-fast-math-order.md)). The plans of this
   tree with the slice's programs gone from the builder are byte for byte the fold's, JSON and blocks (`plans/v3`).
@@ -699,7 +699,7 @@ Done: every S2 draw takes an effect of the app or a library form of the episode'
 - The migration. All nine S2 overlays of the clones (the treasure room, Ep201 to Ep205, Ep201's and Ep205's female
   overlays) and the treehouse go from format 1 to 2 with this tree; each episode's cook writes 470 to 780 MeshLibrary
   and 54 to 78 DepthLibrary forms with none refused or failed, in 18 to 89 s on the Mac (`remigrate_e1.log`). The 15
-  S1 overlays, Ep102 to Ep108 and the eight female overlays, migrate too (`remigrate_s1.log`), and so does Ep201's
+  S1 overlays, Ep102 to Ep108 and the eight female overlays, migrate too (`remigrate_s1.log`) and so does Ep201's
   female overlay at format 1 with the fold's tools (`remigrate_fold.log`). `game check --files` reads every file of
   both sets whole with none damaged (448,573 and 391,389 files, `check_*.log`).
 - The freed space (`sizes_s2.txt`, `sizes_s1.txt`): an S2 episode's two archives fall from 0.9 to 1.6 GB to 0.35 to
@@ -713,42 +713,46 @@ Done: every S2 draw takes an effect of the app or a library form of the episode'
   overlays at 240 to 300 s and 1,200 to 1,230 s (`routes_s1/`) and over the RTX's stretches of the treasure room and
   Ep201 (`rtx/logs11/`) logs no renderer line but one: a font page drawn before its load ended, once at Ep101's female
   overlay at 1,200 s and not in two runs more, as main's player does with another font on the RTX.
-- The record parser. prismarine 67c1f7f (main 084361e52, this branch rebased on it) resolves a program's
-  conditionals as impellerc does. 44 records of the app's effects change, all unpulled `mesh/mesh_clustered` vertex
-  forms (`records/records_diff.txt`): `BufferObject` leaves the SKINNED and TANGENT forms without ENLIGHTEN, and the
-  Enlighten and lightmap coordinates (TEXCOORD4, TEXCOORD5) of the ENLIGHTEN and LIGHTMAP forms take their real
-  locations and names. A pulled pass draws the pulled forms, whose records did not change; the old records came
-  through only in a draw that the pulled pass refuses (a skinned mesh, a batch not cooked), and there the engine
-  refuses a layout whose attribute name the stage lacks, with a line that no run of this step logged (routes,
-  replays, census). A census of the draws of the 44 forms over the long routes (`census/records2/`,
-  `forms_summary.txt`) finds 18,239 draws of ten LIGHTMAP and ENLIGHTEN forms, all of static meshes, and none of a
-  skinned form; the census cannot tell a cooked batch, which the routes' stretches and replays only sample. The player with the new records replays the E1 plans as before byte for byte in
-  all 509 targets (`compare_v4_records.txt`). The library forms' records are made from their text when the player
-  loads them, with the parser of the player; the treasure room and Ep201 cooked again with the rebased tree give the
-  same bundles, and texts that differ only in the G-buffer's header comment (`records/cook_*.log`). prismarine's cook kept the old records as current
-  (`effects_generated/cook.json`), until that file was removed.
+- The record parser. prismarine 67c1f7f (main 084361e52, this branch rebased on it) resolves a program's conditionals as
+  impellerc does. 44 records of the app's effects change, all unpulled `mesh/mesh_clustered` vertex forms
+  (`records/records_diff.txt`): `BufferObject` leaves the SKINNED and TANGENT forms without ENLIGHTEN and the Enlighten
+  and lightmap coordinates (TEXCOORD4, TEXCOORD5) of the ENLIGHTEN and LIGHTMAP forms take their real locations and
+  names. A pulled pass draws the pulled forms, whose records did not change; the old records came through only in a draw
+  that the pulled pass refuses (a skinned mesh, a batch not cooked) and there the engine refuses a layout whose
+  attribute name the stage lacks, with a line that no run of this step logged (routes, replays, census). A census of the
+  draws of the 44 forms over the long routes (`census/records2/`, `forms_summary.txt`) finds 18,239 draws of ten
+  LIGHTMAP and ENLIGHTEN forms, all of static meshes and none of a skinned form; the census cannot tell a cooked batch,
+  which the routes' stretches and replays only sample. The player with the new records replays the E1 plans as before
+  byte for byte in all 509 targets (`compare_v4_records.txt`). The library forms' records are made from their text when
+  the player loads them, with the parser of the player; the treasure room and Ep201 cooked again with the rebased tree
+  give the same bundles and texts that differ only in the G-buffer's header comment (`records/cook_*.log`).
+  prismarine's cook kept the old records as current (`effects_generated/cook.json`), until that file was removed.
 - The speed (`bench.log`, `scripts/bench_e1.sh`, three rounds on the Mac under the measure lock, load 2.3 to 3.3): the
   E1 plans in the E1 player against the base tree's plans in the base player give a GPU p50 of 5.29 to 5.30 ms against
   5.29 at Ep201's 300 s, 6.34 to 6.36 against 6.34 to 6.37 at 381 s and 6.11 to 6.12 against 6.10 to 6.13 in the
-  treasure room at 30 s, and a record p50 of 1.01 to 1.03 against 1.00 to 1.02, 5.95 to 6.07 against 5.93 to 6.01 and
+  treasure room at 30 s and a record p50 of 1.01 to 1.03 against 1.00 to 1.02, 5.95 to 6.07 against 5.93 to 6.01 and
   1.38 to 1.41 against 1.37 to 1.39. S1's plans of D1 at Ep101's and Ep107's 1,200 s give a GPU p50 of 5.70 to 5.71
   against 5.72 and 7.10 to 7.11 against 7.09 to 7.11 and a record p50 of 0.79 to 0.80 against 0.80 to 0.81 and 2.93
-  against 2.88 to 2.93. @E1RTX@
+  against 2.88 to 2.93. On the RTX under Vulkan (five rounds, a quiet workstation, load 0.4 to 1.3, no VM, the base
+  tree's player against this tree's, `rtx/logs12/`, `rtx/bench_e1*.out`) the GPU p50 is 1.70 to 1.71 ms on both sides at
+  300 s and 1.91 to 1.92 in the treasure room; at 381 s it moves between rounds on both sides (2.58 to 12.38 against
+  2.89 to 12.64, medians 3.85 and 3.79, one round of about 12 ms on each side). The record p50 medians are 1.47 and
+  1.48, 7.76 and 7.76 and 2.00 and 1.95.
 
 **E2. The oracle slice mode.** `mcsm slice --oracle-shaders` writes the translated permutations of an episode into a
 folder of its own for the A/B sweep; the full sweep of the season's 20,626 distinct stages in runs under an hour.
 Check: the full sweep's report in the design; no shipped file reads a CRC.
 
 Done in part. `mcsm slice --oracle-shaders=<dir>` moves the translated programs of the slice and its list of the
-stages that are not native into `<dir>/<slice>/shaders/` after the materials stage has read their bodies, and the slice
+stages that are not native into `<dir>/<slice>/shaders/` after the materials stage has read their bodies and the slice
 keeps `keys.json` and `buffers.glsl` (`slice_materials.dart` `_translatedOut`). On the workstation (8 CPUs, beside a
 slice of main) `--only=shaders` of Ep201 with it ran in 263 s and wrote 30,917 files, 222 MB, with no stage left not
 native (`$MCSM_DATA/evidence/shaders/e1/` notes, `rtx/logs10/e2-oracle-ep201.log`).
 Not done: the full sweep of the season's stages. Its two sides exist (`fold_sweep.py` with `forms.dart` for the
-effects, `library_sweep.py` for the library forms, C4 to C5), and the oracle can now come from this mode in place of
+effects, `library_sweep.py` for the library forms, C4 to C5) and the oracle can now come from this mode in place of
 `oracle_dump.dart`; the run is the long job of the design's differential test, hours of the Mac's GPU in runs of under
 an hour, which waits for the coordinator's slot. Ruling: the CRC stays in `shaders/keys.json` and the material records
-(E1's rulings), so "no shipped file reads a CRC" is not met; it goes with the key choice of our own and its proof.
+(E1's rulings). "No shipped file reads a CRC" is not met; it goes with the key choice of our own and its proof.
 
 **E3. The numbers.** S2's conversion of one episode and of the season timed on the Mac and the workstation, the
 app's size, the GPU and switch-hold checks of C5 again. Check: the design's cost table filled with measured values;

@@ -11,7 +11,7 @@ evidence: [LOCAL $MCSM_DATA/evidence/shaders/c5p/ safe-math.log, scripts/safe_ma
 A library form draws a custom surface with the same GLSL as the slicer's Mesh program, compiled in another program.
 Metal's fast math orders and fuses the operations of the two programs otherwise.
 The mapped normal of the water surfaces (`5ccbdcd4b05bc2bb`, `a91206d772b6741a`, `f3fb37db983be86a`) samples a
-normal map at coordinates that move with the scene's time, and its rounding reaches the specular lobe, whose power
+normal map at coordinates that move with the scene's time and its rounding reaches the specular lobe, whose power
 at a high gloss is in the thousands.
 
 **Evidence.**

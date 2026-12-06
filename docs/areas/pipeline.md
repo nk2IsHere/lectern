@@ -200,11 +200,11 @@ season's install of the same places without the options and without the checks.
   (`drawablePasses` reads them from the slice): the refresh for a change of the effects (`effects/mesh.glsl` and the
   rest), into a slice folder of its own (`--out`), whose `shaders/` then replaces the episode's copy's.
 - `--only=materials` writes the meshes, rigs and materials-only glTFs with their glTF materials
-  ([material extension](../formats/port/material-extension.md)), and for S2 the custom surfaces and the values
+  ([material extension](../formats/port/material-extension.md)) and for S2 the custom surfaces and the values
   functions in `surfaces/`. It translates S2's shaders for the Mesh bodies that the surfaces come from and leaves them
   out. S1's materials take their fields from S1's material classification (`writeD3dMeshGltfMaterials`). The glTF
-  material stage also runs in every whole slice after the shaders, and rewrites only the JSON chunk of each `.glb`. A
-  part that writes meshes without the textures reads each texture's sampler state from the install, and its meshes
+  material stage also runs in every whole slice after the shaders and rewrites only the JSON chunk of each `.glb`. A
+  part that writes meshes without the textures reads each texture's sampler state from the install and its meshes
   equal a whole slice's. Ep201's part took 7.1 minutes on the workstation in the container with 8 CPUs, the build
   hooks included.
 - `--only=logic` writes what a headless session reads: each texture's sidecar without its texels (`textureSidecar`, no
@@ -230,7 +230,7 @@ season's install of the same places without the options and without the checks.
 - The shader stage takes every program of the slice's material CRCs at quality 0, each key from the first pack that
   holds it ([s2/shaders](../formats/s2/shaders.md) "The packs") and every engine program of the shared `_mem` pack
   from the `t3fxpack` packs. It translates each shader's DXBC to GLSL (`mcsm_convert/lib/src/shader/`) with the native
-  effects in (`lib/effects/`), for the materials stage, which reads the Mesh bodies, and writes the programs' keys to
+  effects in (`lib/effects/`), for the materials stage, which reads the Mesh bodies and writes the programs' keys to
   `shaders/keys.json` ([slice](../formats/port/slice.md) "shaders/", [s2](s2.md) "The look"). After the materials stage
   the translated programs leave the slice, or go to the folder of `--oracle-shaders` for the differential test. No slice
   holds a program or a bundle: every draw takes an effect of the app or a library form of the cook.
@@ -250,7 +250,7 @@ season's install of the same places without the options and without the checks.
   slice `mcsm cook --programs` removes the programs that earlier cooks wrote into `shaders/` and `cooked/shaders/`.
 - The cook writes S1's pulled data into `cooked/` ([spec](../superpowers/specs/2026-11-24-s1-cook.md)): each scene's
   pools in `cooked/<scene>`, with every primitive packed as S1's look packs it (`fsceneVertices` of `mcsm_look`) and
-  keyed as its runner keys it (`<stem>#k`, `rigs/<rig>#k`), and its arrays of RGBA8 texels decoded from the KTX2 files
+  keyed as its runner keys it (`<stem>#k`, `rigs/<rig>#k`) and its arrays of RGBA8 texels decoded from the KTX2 files
   (`ktx2LevelRgba8`) with the maps the materials list in `extras.textures`.
 - The meshes of an episode's `assets.json` that no scene lists, the meshes of the agents its Lua makes from a prop (the
   settings menu's legend buttons, the action prompts, the crafting items), go in a set of their own, `cooked/runtime`

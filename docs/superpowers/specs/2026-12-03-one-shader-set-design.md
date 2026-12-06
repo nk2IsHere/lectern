@@ -230,7 +230,7 @@ prismarine change is the constants of a pulled draw (decided in step C5).
 | Effect | Ep201 programs today | Static programs | Specialized combinations |
 |---|---|---|---|
 | Mesh, main pass | 9,425 | pixel: glow target (2) × standard or custom surface (2); vertex: animated (2) × standard or custom (2) | light model (32 used), lighting model (4), unlit |
-| Depth passes (pre-Z, G-buffer, shadow, linear depth, lines, outline) | about 520 | 6 passes × skinned (2) × standard or custom alpha (2), and a custom vertex form for a material that moves its vertices | cascade, clip planes |
+| Depth passes (pre-Z, G-buffer, shadow, linear depth, lines, outline) | about 520 | 6 passes × skinned (2) × standard or custom alpha (2) and a custom vertex form for a material that moves its vertices | cascade, clip planes |
 | FX_PostColor | 3,200 | 1 | the 17 post bits |
 | Particle and its depth | 1,600 | 2 | facing, rotation, smooth animation, vertex texture, soft depth |
 | Other post, HBAO, glow, depth of field, SMAA, resolves | about 150 | about 60, one per file and output form | quality, widths |
@@ -242,9 +242,9 @@ programs are the only ones made at conversion (below).
 
 The depth passes' census of step C4 changes their row in two places. A shadow map holds depth only and no shipped
 SceneShadowMap pixel stage discards. The shadow effect therefore has no alpha form. It is two vertex forms, plain and
-skinned, with the cascade and the clip planes specialized, and its one pixel stage is the cascades' depth clamp. The
+skinned, with the cascade and the clip planes specialized and its one pixel stage is the cascades' depth clamp. The
 material's values also reach the vertex stage of every depth pass. 8 of SceneShadowMap's 20 shipped CRCs add an offset
-of the material's to the world position or move it by a wave, and ScenePreZ and SceneGBuffer read the same offset. Such
+of the material's to the world position or move it by a wave and ScenePreZ and SceneGBuffer read the same offset. Such
 a material has a vertex function of its own in the description, `surfaces/<hash>.glsl#vertex_<hash>`, as its surface has
 one. Its depth programs take the custom vertex form. The writer takes the function from the translated vertex stage of
 the material's depth CRC, the steps that the world position reads, with the material's scalars as the members of its
@@ -264,7 +264,7 @@ C5). The builder makes the exe's transform from the parts with the agent's value
 exe's buffers hold it. A material whose transform an agent moves without such a field keeps the slice's program. The
 other choice, the transform's six scalars as computed fields of the values function, would have needed the exe's
 composition of the parts in GLSL steps of the interpreter. A base input without a texture is the engine's black in
-the alpha form, the black that the shipped stages sample there, and its coordinates do not matter. The sweep of a
+the alpha form, the black that the shipped stages sample there and its coordinates do not matter. The sweep of a
 form that reads the standard block takes a harness form of the effect, which fills the block from the shipped blocks
 at the words that each shipped stage reads, as the random buffers of the sweep bind the shipped layout by name.
 
@@ -278,32 +278,32 @@ and `.frag`. Its features take the tiers of "Effects" as follows.
 |---|---|---|
 | The surface | static, a define of the cook | `LIBRARY_SURFACE` in a library form of an episode for its custom surfaces |
 | The glow target | static | `GLOW` 0 or 1, the second target of `glow` in the description |
-| The vertex form | static | `SKINNED`, `PULLED`, and the cook's `LIBRARY_ANIMATED` for a material with a vertex function |
+| The vertex form | static | `SKINNED`, `PULLED` and the cook's `LIBRARY_ANIMATED` for a material with a vertex function |
 | The mesh's streams | static | `TANGENT` where the mesh has tangents and the material a normal map, `UV1` where the mesh has a second UV set, in the vertex stage |
 | The maps' inputs | static | `MAPS` 1 where the material has a normal, specular or emissive map: the form declares their inputs |
 | The light model's parts with resources of their own | static | `LIGHTMAP` (LGT_TEXTURE), `ENLIGHTEN` (ENL_TEXTURE), `ENV_LIGHTING`, `CIN_LIGHTING` and `LINE_DEPTH` (VAR_LINE_DEPTH_ALPHA_TEST), from the program's key |
 | The key light | specialized | `ENV_KEY_LIGHT` 0 or 1, from the program's key |
 | The lighting model | specialized | `SHADING` 0 unlit, 1 diffuse, 2 specular lobes, 3 cloth, 4 water, from `shading` |
 | The maps and the environment | specialized | `NORMAL_MAP`, `SPECULAR_MAP` (with a gloss from the specular map's red), `EMISSIVE_MAP` and `ENVIRONMENT`, from the description's fields |
-| The surface flags | uniform | the standard block's other field bits (`bits.x`) and its draw word (`bits.z`), and for a custom surface its `flags` as the merged programs read them |
+| The surface flags | uniform | the standard block's other field bits (`bits.x`) and its draw word (`bits.z`) and for a custom surface its `flags` as the merged programs read them |
 
 The parts of the light model that read a block, a texture or a vertex stream of their own are static: a pulled
-pass binds every resource that a program declares once per bucket, and with them specialized the 824 draws of the
+pass binds every resource that a program declares once per bucket and with them specialized the 824 draws of the
 effect at Ep201's 381 s recorded 1.1 ms more than the merged programs, which declare only what their key reads. The
 effect's light reads only the key bits that the slicer's Mesh effect reads. ENV_KEY_LIGHT_SHADOW, ENV_LIGHT_2X
-and ENV_LIGHT_3X change no shipped stage that a slice compiles at quality 0, and a key with MESH_SPECULAR_ENVIRONMENT
-keeps the slice's program: no draw of ours asks for it, and the environment's cube map has no binding. The vertex
+and ENV_LIGHT_3X change no shipped stage that a slice compiles at quality 0 and a key with MESH_SPECULAR_ENVIRONMENT
+keeps the slice's program: no draw of ours asks for it and the environment's cube map has no binding. The vertex
 stage declares only the streams that its form reads: a vertex input that the mesh lacks fails the draw's layout,
 and impellerc's reflection fails on a gap between the inputs' locations. The ambient light is per vertex with
-Enlighten (COLOR0, and COLOR1 for the reflection) and per pixel without it, as in every shipped stage of Ep201.
+Enlighten (COLOR0 and COLOR1 for the reflection) and per pixel without it, as in every shipped stage of Ep201.
 
 The maps and the environment change the registers of a program, as the merged programs' groups by surface flags
 show: with the normal map's path behind a field bit, the main pass of Ep201's 381 s took 1.95 ms of GPU against
 1.63 ms of the merged programs, though no draw of the effect there has a normal map. They are specialized, which
 splits no bucket that the textures' arrays do not split already. The inputs of the normal, specular and emissive
-maps are static (`MAPS`): a pulled pass binds every declared input once per bucket, and the three unread inputs
+maps are static (`MAPS`): a pulled pass binds every declared input once per bucket and the three unread inputs
 and their samplers cost the 301 buckets of that main pass 0.25 ms of record. The forms of `MAPS` double the
-effect's pixel forms, and the app's effects grow from 7.8 to 13 MB of Metal source.
+effect's pixel forms and the app's effects grow from 7.8 to 13 MB of Metal source.
 
 The standard surface reads every field from the standard block and its five textures by role, base, normal, specular,
 emissive and the sphere map, `Sampler_sMaterialInput0` to `4`, which the builder binds from the inputs that hold the
@@ -312,13 +312,13 @@ field reads one of two coordinate slots, TEXCOORD0's xy and zw as the shipped st
 word marks the slot of each field and its last word the field whose UV set and transform fill each slot. The vertex
 stage applies the transform, also where the slice's pixel stage applies it, which moves a coordinate by the
 rounding of the interpolation alone. A material whose fields need a third slot keeps the slice's program. The
-lighting model's switches, the sheen of cloth and the dielectric of water, follow `SHADING`, and a cloth reads its
+lighting model's switches, the sheen of cloth and the dielectric of water, follow `SHADING` and a cloth reads its
 lobe power where the key has direct light, as the slice's programs define `LOBE_POWER`. Unlit drops the light model's
 reads too, as `SURFACE_UNLIT` does in the slicer's file.
 
 The shipped Mesh programs of a CRC share four interface choices of their stages over every key. In every Mesh CRC of
 Ep201 and the treasure room, the programs of an alpha blend class (the blend modes 1, 2 and 8 to 10) do not clamp
-the colour to 4, read no ambient occlusion and fade behind the transparent layer in front with LINE_DEPTH, and the
+the colour to 4, read no ambient occlusion and fade behind the transparent layer in front with LINE_DEPTH and the
 others clamp and read it. The fourth, the flip of a back face's normal, follows no field of the description: it is
 `twoSidedLighting`, a field of format 2's refresh of the materials, from the programs of the material's own blend
 class (in Ep201 the 950 standard materials of light model `phong` with a diffuse surface, all of them with a vertex
@@ -340,15 +340,15 @@ second UV function as TEXCOORD1 and `LIBRARY_SCENE` declares the scene's block i
 of a custom surface are its file's UV functions, the Mesh vertex stage's own (decided in step C5: in 16 of Ep201's 27
 surface files they are the material's own, such as UV set 1 in place of 0). The linear depth of a moved vertex is
 that of the position before the move, as the shipped stages' surfaceDepth has it. The entry's index is the
-standard block's draw word from bit 16, and the entry's blocks, the surface's and then the vertex function's, are
+standard block's draw word from bit 16 and the entry's blocks, the surface's and then the vertex function's, are
 the material's main rows (`BufferMaterialMain`), std140 rows that a pulled form reads from the material table at the
 instance's main offset. A stage declares that block only where its functions read it. The custom flags take the
-standard block's bits, `reflects` the normalised normal and `untinted` the untinted colour, and the constants,
+standard block's bits, `reflects` the normalised normal and `untinted` the untinted colour and the constants,
 `normal` the normal map and the lighting model's flags `SHADING` (decided in step C5). A form stands for the main
 pass's CRC of the material's own blend class, whose programs the writer made the description's functions from. A
 draw in another class keeps the merged programs, as does an entry whose UV function reads UV set 2 or whose vertex
 function is drawn at a skinned key. The cook groups the entries by the form's statics, the key's and the entries'
-streams, and writes the forms recorded and pulled, `MeshLibrary/<name>.<stage>` and `<name>.pulled.<stage>`, with
+streams and writes the forms recorded and pulled, `MeshLibrary/<name>.<stage>` and `<name>.pulled.<stage>`, with
 `shaders/library.json`, each form's entries by their index.
 
 The builder picks the program from the description: the effect, the surface, `glow`, the vertex form and the
@@ -357,7 +357,7 @@ the flag word. The pass CRC stays only for the translated materials, whose progr
 reads the standard block from the material rows, as the G-buffer's alpha form reads it.
 
 The check of the fold is the A/B sweep of the shipped Mesh programs: every shipped key with the most used standard
-surface, and every surface at one key per light model, against the slice's translated program with the shipped
+surface and every surface at one key per light model, against the slice's translated program with the shipped
 buffers. A standard material's block takes the shipped words by the harness form of the G-buffer's alpha sweep. Then
 the plan replays of the five acceptance moments within the D1 standard, A1 frames against the exe as good as `main`
 and the replay bench (step C5's checks).
@@ -663,12 +663,12 @@ result included. The field names in `values.fields` are those of the standard su
 `opacity`, `alphaCutoff`, `normalScale`, `specularFactor`, `gloss`, `emissiveFactor`, `environmentFactor`, `glow`
 and the cloth's `lobePower`.
 
-The file's name is the hash of its text, as for a custom surface, and the materials whose fields have the same
+The file's name is the hash of its text, as for a custom surface and the materials whose fields have the same
 expressions over parameters of the same names share it. The pre-shader code is the Mesh body's, as the custom surfaces
 take it, which is the code that today's program of the CRC runs. The builder runs the function on the CPU, as the exe
-runs its pre-shaders, with each member the agent's value or the material's own from `parameters`, and puts the
+runs its pre-shaders, with each member the agent's value or the material's own from `parameters` and puts the
 fields into the standard block (decided in step C5). Each GLSL step runs as the pre-shader interpreter's step of the
-same form and the fields are the exe's bits. The depth passes read the exe's CPU results, and a test over random byte
+same form and the fields are the exe's bits. The depth passes read the exe's CPU results and a test over random byte
 code gives the interpreter's results for every printed step. A standard material then needs no program of its own for
 its values. The other choice, the function in the program once a pixel, would have made every material with a
 function an episode's custom program, 14,295 of Ep201's 14,313 standard materials.
@@ -726,13 +726,20 @@ classification. D1 stays byte-identical across the move.
 
 ### Conversion
 
-| | Today | Content cache (phase A) | Folded |
-|---|---|---|---|
-| Ep201's compiled stages, cold | 35,019 | 13,137 measured (13,046 estimated) | a few custom-surface programs |
-| The season's compiled stages | 176,373 | 28,846 measured (28,490 estimated) | about 5 times a few, plus nothing for the female overlays |
-| S2 shader time per episode on the Mac | about 30 min | about 11 min cold, minutes warm | under 2 min |
-| S1 programs per episode | 50 (cached) | 50 | none |
-| Slice bundles per S2 episode | 0.49 to 0.78 GB with the cook's beside them | the same | a few MB |
+| | Today | Content cache (phase A) | Folded, estimated | Folded, measured (E3) |
+|---|---|---|---|---|
+| Ep201's compiled programs, cold | 35,019 stages | 13,137 stages measured (13,046 estimated) | a few custom-surface programs | 772 library forms (694 MeshLibrary, 78 DepthLibrary), 1,520 bundle entries |
+| The season's compiled programs | 176,373 stages | 28,846 stages measured (28,490 estimated) | about 5 times a few, nothing for the female overlays | 652 to 834 library forms an episode, 524 in the treasure room; the female overlays from the cook's cache |
+| S2 shader time per episode on the Mac | about 30 min | about 11 min cold, minutes warm | under 2 min | the library cook 18 to 89 s; the slice of Ep201 751 s whole, against main's 1,483 s, both cold |
+| S1 programs per episode | 50 (cached) | 50 | none | none |
+| Slice bundles per S2 episode | 0.49 to 0.78 GB with the cook's beside them | the same | a few MB | 87 to 117 MB of library forms and 1 MB of keys (Ep201 against main's 757 MB and 289 MB, unpacked) |
+
+Measured in E3 (`$MCSM_DATA/evidence/shaders/e1/`): the library forms are more than "a few", as every material with
+a surface or vertex function of its own takes forms per key and pass. On the workstation (8 CPUs of the player's
+container) the slices of Ep201 to Ep205 took 807, 752, 550, 685 and 761 s with this branch against 898, 1,014, 671,
+921 and 1,140 s with main, whose content cache was warm after its first Ep201, which took 1,721 s cold beside other
+jobs; the archives are 2.0 to 2.8 GB against 2.3 to 3.2 GB. The macOS app is 59 MB with 13.0 MB of effect bundles
+(12.7 MB before E1).
 
 The folded framework compiles when the app is built: about 200 programs, about 15 MB of bundles in the app. The
 conversion then needs impellerc for the custom-surface programs and Apple's Metal compiler only to precompile them; a

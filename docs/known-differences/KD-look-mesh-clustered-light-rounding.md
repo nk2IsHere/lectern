@@ -9,7 +9,7 @@ evidence: [LOCAL $MCSM_DATA/evidence/shaders/c5m/ replays_clustered.log, tr12_ba
 
 **Difference.**
 `mesh_clustered` draws a standard material's main pass with the same GLSL as the slicer's Mesh effect, compiled in another program.
-The compile sums the clustered environment lights in another order of roundings, and a few pixels of the HDR target move by one unit of R11G11B10's last mantissa bit.
+The compile sums the clustered environment lights in another order of roundings and a few pixels of the HDR target move by one unit of R11G11B10's last mantissa bit.
 
 **Evidence.**
 The plans of the five acceptance moments replay against the slice's programs with 34, 13, 7, 16 and 9 HDR pixels and 23, 12, 4, 4 and 6 backbuffer pixels changed, isolated and in the dark parts of the frame (the zoomed side-by-side of the treasure room at 12 s).
