@@ -203,8 +203,8 @@ class Assets implements RenderAssets {
       (files?.exists('textures/$stem.ktx2') ??
           sliceGameFile(slice, 'textures/$stem.ktx2') != null);
 
-  /// Every texture is read as stored from its KTX2 file when [texture] first
-  /// asks for it, so there is nothing to load ahead.
+  /// Loads nothing. [texture] reads every texture as stored from its KTX2
+  /// file when a draw first asks for it.
   @override
   Future<void> loadTextures(Iterable<String> stems) async {}
 

@@ -44,7 +44,7 @@ const refreshFolders = {
 /// One step of the game folder's format from [from] to [to], with its
 /// [kind], the [cook] steps, the [parts] and the [rewriters] it names, the
 /// [seasons] whose overlays it touches and a sentence that says what changed
-/// ([why]). A refresh or a recook may also name rewriters; a remake names
+/// ([why]). A refresh or a recook may also name rewriters. A remake names
 /// those its seasons run, which are balanced and not remade.
 /// [breaks] is false when a player of the format [from] still reads the
 /// overlays it makes, as after a mark or a record that players ignore.
@@ -172,10 +172,10 @@ final class NewerFormat implements Exception {
 
 /// Returns the plan of the overlay [overlay] of [season] at [format], or null
 /// when it is current. A remake anywhere in the steps makes the plan that
-/// remake alone, with the steps' rewriters when the overlay [isSeason]: a
-/// season is balanced, not remade. Otherwise the refreshes' parts run once in the order of
-/// their first step, then the rewriters once in that order and the cook
-/// steps once in [cookSteps]' order.
+/// remake alone, with the steps' rewriters when the overlay [isSeason], as a
+/// season is balanced and not remade. Otherwise the refreshes' parts run
+/// once in the order of their first step, then the rewriters once in that
+/// order and the cook steps once in [cookSteps]' order.
 /// Throws [NewerFormat] above [current].
 MigrationPlan? planFor(
   String overlay,

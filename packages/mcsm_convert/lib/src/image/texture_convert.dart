@@ -58,7 +58,7 @@ String _wrap(int w) => switch (w) {
 };
 
 /// [t]'s description in the keys of its KTX2 file's `telltale.` values,
-/// with [mipFiles] shipped mip PNGs beside its base; no texel is decoded.
+/// with [mipFiles] shipped mip PNGs beside its base. No texel is decoded.
 Map<String, Object?> textureSidecar(TextureInfo t, {int mipFiles = 0}) =>
     t.version == 9 ? _sidecarV9(t, mipFiles) : _sidecarV5(t, mipFiles);
 

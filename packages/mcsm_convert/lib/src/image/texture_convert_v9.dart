@@ -74,7 +74,7 @@ const _structural = {
 /// gives the formats.
 Uint8List _ktx2(TextureInfo t, Map<String, Object?> sidecar) {
   final srgb = t.gamma == 1;
-  // A4R4G4B4 has no GPU format here: its texels go as RGBA8, each nibble
+  // A4R4G4B4 has no GPU format here. Its texels go as RGBA8, each nibble
   // times 17, which samples as the nibble's own value n / 15.
   final expand = _rawFormats[t.format] == 'argb4';
   final format = switch (_rawFormats[t.format]) {

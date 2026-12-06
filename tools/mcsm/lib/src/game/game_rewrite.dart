@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
-/// A rewriter: changes the overlay at the folder `dir` in place and returns
+/// A rewriter changes the overlay at the folder `dir` in place and returns
 /// the count of files it changed or removed. A packed overlay's archive is
 /// written again with its entries in the given `order` of first need, then
 /// by path.
