@@ -121,9 +121,9 @@ void main() {
       expect(_row<UiSettingInfo>(rows, 'peak').value, '50 GB');
       expect(
         _row<UiSettingChoice>(rows, 'jobs').description,
-        endsWith(
-          'Auto uses 4 on this computer, which has 12 cores and 9 GB of '
-          'free memory.',
+        contains(
+          'Auto uses 3 on this computer, which has 12 cores and 9 GB of '
+          'free memory. On a hard disk (HDD) choose 2 or fewer',
         ),
       );
       expect(

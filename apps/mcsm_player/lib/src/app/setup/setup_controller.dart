@@ -284,6 +284,7 @@ final class SetupController extends ChangeNotifier {
         '--out=$game',
         '--stop-with-stdin',
         '--migrations-only',
+        if (_state.tasks != 0) '--jobs=${_state.tasks}',
       ],
       game: game,
       log: File(mcsmPath('logs/setup-$date.log')),

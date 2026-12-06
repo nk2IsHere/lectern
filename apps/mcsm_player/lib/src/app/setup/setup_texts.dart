@@ -128,9 +128,10 @@ String femaleText(int female) =>
     'long. You can remove them later in Settings, Game.';
 
 String tasksText(int auto, int cores, int memoryGb) =>
-    'How many parts of the game are converted at the same time. More is '
-    'faster but uses more memory. Auto uses $auto on this computer, which has '
-    '$cores cores and $memoryGb GB of free memory.';
+    'How many episodes are converted at the same time. More is faster but '
+    'uses more memory. Auto uses $auto on this computer, which has $cores '
+    'cores and $memoryGb GB of free memory. On a hard disk (HDD) choose 2 or '
+    'fewer, as more wait for the disk; on an SSD keep Auto.';
 
 /// The panel's text of Convert the Game for the [seasons] chosen.
 String convertText(List<int> seasons) {

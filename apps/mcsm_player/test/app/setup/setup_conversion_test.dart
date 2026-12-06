@@ -76,6 +76,15 @@ void main() {
       '--season=s1',
       '--no-female',
     ]);
+    // A count chosen in Parallel Tasks goes to the tool; Auto leaves it to
+    // the tool's own default.
+    expect(conversionArgs(one.copyWith(tasks: 2), '/g').last, '--jobs=2');
+    expect(
+      conversionArgs(found, '/g').any((a) => a.startsWith('--jobs')),
+      isFalse,
+    );
+    expect(found.copyWith(cores: 16, freeMemoryGb: 40).autoTasks, 15);
+    expect(found.copyWith(cores: 10, freeMemoryGb: 8).autoTasks, 3);
     expect(gameFolderIn('/data/'), '/data/converted/game');
   });
 

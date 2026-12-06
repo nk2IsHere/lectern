@@ -25,6 +25,9 @@ List<String> conversionArgs(SetupState s, String game) {
       '--s$season=${s.installs[season]!.report!.dir}',
     if (chosen.length == 1) '--season=s${chosen.first}',
     if (!s.female) '--no-female',
+    // Auto leaves the count to the tool, which reads the cores and the free
+    // memory itself.
+    if (s.tasks != 0) '--jobs=${s.tasks}',
   ];
 }
 

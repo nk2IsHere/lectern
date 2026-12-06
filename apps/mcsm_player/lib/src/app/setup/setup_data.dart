@@ -225,12 +225,13 @@ final class SetupState {
       if (usable.length == 1 || seasons.has(s)) s,
   ];
 
-  /// The parallel tasks that Auto uses, half the cores and at most one per
-  /// 2 GB of free memory, from 1 to 8.
+  /// The parallel tasks that Auto uses, as the tool's `--jobs` takes them
+  /// by default (game_jobs.dart): one per core but one, and one per 2 GB of
+  /// the free memory after 2 GB for the system, from 1 to 16.
   int get autoTasks {
-    final byCores = cores ~/ 2, byMemory = freeMemoryGb ~/ 2;
+    final byCores = cores - 1, byMemory = (freeMemoryGb - 2) ~/ 2;
     final n = byCores < byMemory ? byCores : byMemory;
-    return n < 1 ? 1 : (n > 8 ? 8 : n);
+    return n < 1 ? 1 : (n > 16 ? 16 : n);
   }
 
   SetupState copyWith({
