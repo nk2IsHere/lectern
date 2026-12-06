@@ -9,7 +9,7 @@ Proven-faithful behaviour and deliberate changes are [quirks](../quirks/README.m
 One file per entry: `KD-<area>-<slug>.md`, with frontmatter (`id`, `title`, `where`, `size`, `added`, `evidence`) and three short sections: **Difference**, **Evidence**, **Status**; at most 30 lines.
 Ids never change and are never reused.
 
-24 entries.
+25 entries.
 
 ## ep104
 
@@ -72,7 +72,7 @@ Ids never change and are never reused.
 
 | Id | Where | Difference | Size |
 |---|---|---|---|
-| [KD-look-library-fast-math-order](KD-look-library-fast-math-order.md) | S2's main pass of the materials with a custom surface; Ep201's three water surfaces and one unlit surface | A library form of mesh_clustered rounds a water or unlit surface otherwise than the slice's program | on the A/B harness about 400 of 2 million values by up to 0.02 of their value; not yet measured in frames |
+| [KD-look-library-fast-math-order](KD-look-library-fast-math-order.md) | S2's main pass of the materials with a custom surface; four water surfaces (Ep201 to Ep205) and two unlit surfaces (Ep201, Ep205) | A library form of mesh_clustered rounds a water or unlit surface otherwise than the slice's program | on the A/B harness up to 2,965 of 2 million values by up to 0.02 of their value; not yet measured in frames |
 | [KD-look-mesh-clustered-light-rounding](KD-look-mesh-clustered-light-rounding.md) | S2's main pass of the standard materials; the treasure room at 12, 30 and 50 s and Ep201 at 300 and 381 s | The main pass of a standard material by mesh_clustered rounds the clustered lights' sum in other pixels than the slice's program | 4 to 23 isolated pixels a frame, by 1 or 2 levels of the backbuffer and once by 5 |
 
 ## lua

@@ -113,7 +113,10 @@ S2's look is in [s2](s2.md).
     of the standard block holds the entry's index from bit 16, `BufferMaterialMain` holds the entry's rows from
     `MCSM_material.parameters` with the agent's values by their runtime names and conversions and a moved transform's
     members made from its parts (`libraryBlock`) and a custom surface's samplers bind the material's inputs that hold
-    their textures as `Sampler_sMaterialInput<k>`. The player's assets find the library forms in the cooked programs,
+    their textures as `Sampler_sMaterialInput<k>`. A sheen sets its colour only in the forms with direct light, as
+    the shipped programs that read its lobe power do: the cook turns the surface's `#ifdef LOBE_POWER` into a test of
+    `LIBRARY_LOBE`, which mesh_clustered sets for ENV_LIGHTING, ENV_KEY_LIGHT and CIN_LIGHTING (`LibraryFile.parse`).
+    The player's assets find the library forms in the cooked programs,
     unpulled and pulled and read each form's interface from its declarations, its specialization constants among
     them (`shaderRecordFromSource`). The cook writes every declaration that the index reads with literal values and
     checks the unpulled forms' rows and vertex inputs as the index reads them. A program that a pulled pass draws
@@ -298,7 +301,7 @@ S2's look is in [s2](s2.md).
   run on the CPU into the standard block (`ValuesProgram` of `preshader.dart`, each GLSL step as the pre-shader
   interpreter's step of the same form), which the G-buffer's alpha form binds. An agent's value of a member goes
   through the member's entry of `conversions` first (`convertedParameter`). The vertex functions of the materials that
-  move their vertices are in the description and no effect draws them yet. A texture field gives the parts and
+  move their vertices are in the description and the library forms draw them. A texture field gives the parts and
   runtime names of its UV transform only where its coordinates read the transform's six scalars as the exe writes
   them: 124 fields of Ep201's materials and 63 of the treasure room's. 524 and 276 materials there have a transform
   that an agent moves without such a field, none of them a material of the G-buffer's alpha form. A field whose
@@ -307,16 +310,16 @@ S2's look is in [s2](s2.md).
   Ep205 and the female overlays after the materials migration.
 
 - `mesh_clustered` rounds the clustered lights' sum in a few isolated pixels otherwise than the slice's Mesh program
-  ([KD-look-mesh-clustered-light-rounding](../known-differences/KD-look-mesh-clustered-light-rounding.md)). It does
-  not take a material with a vertex function, a key with MESH_SPECULAR_ENVIRONMENT or a custom surface yet; those keep
-  the slice's programs. The library forms draw those materials and a draw keeps the slice's program where the
-  episode's cook wrote no form for its key or where its mesh lacks a stream that the form reads. Every episode's cook
-  refuses one entry, a custom surface with a vertex function at a skinned key, whose vertex function reads the bind
-  pose. A library form rounds a water or unlit surface otherwise than the slice's program
-  ([KD-look-library-fast-math-order](../known-differences/KD-look-library-fast-math-order.md)). The main pass of
-  `mesh_clustered` takes the GPU time of the merged programs on the Mac and the RTX and records no longer. Not
-  checked: water, which no standard material of Ep201 has, a library form at a skinned key with the vertex colour,
-  the menu's beacon through `depth/linear_depth`, which no route of ours shows and the linear depth on Vulkan.
+  ([KD-look-mesh-clustered-light-rounding](../known-differences/KD-look-mesh-clustered-light-rounding.md)). Every
+  episode's cook refuses one entry, a custom surface with a vertex function at a skinned key, whose vertex function
+  reads the bind pose. A library form rounds a water or unlit surface otherwise than the slice's program
+  ([KD-look-library-fast-math-order](../known-differences/KD-look-library-fast-math-order.md)). The full sweep of the
+  five S2 episodes' shipped stages (the one shader set plan, E2) finds no other difference in mesh_clustered, the
+  library forms and the folded effects. It has no side for the depth library forms and the vertex functions, which
+  the plan replays compare only in frames. Vulkan has no harness. The main pass of `mesh_clustered` takes the GPU
+  time of the merged programs on the Mac and the RTX and records no longer. Not checked: a library form at a skinned
+  key with the vertex colour, the menu's beacon through `depth/linear_depth`, which no route of ours shows, the linear
+  depth on Vulkan and the cloth of `3b25c5d2861d1b57` (Ep203, Ep204) in a frame after its sheen fix.
 
 - Not drawn, with a warning logged: normal and environment maps, the exe's own FXAA for level 1 and the level-1 frame
   itself.

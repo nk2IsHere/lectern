@@ -774,14 +774,14 @@ Done: every S2 draw takes an effect of the app or a library form of the episode'
 folder of its own for the A/B sweep; the full sweep of the season's 20,626 distinct stages in runs under an hour.
 Check: the full sweep's report in the design; no shipped file reads a CRC.
 
-Done in part. `mcsm slice --oracle-shaders=<dir>` moves the slice's programs and its list of the stages that are not
+Done. `mcsm slice --oracle-shaders=<dir>` moves the slice's programs and its list of the stages that are not
 native into `<dir>/<slice>/shaders/` after the materials stage has read their bodies and the slice keeps `keys.json`
 and `buffers.glsl` (`slice_materials.dart` `_translatedOut`). On the Mac `--only=shaders` with it ran in 177 to 303 s
 for Ep201 to Ep205 and wrote 27,220 to 38,467 files each (`$MCSM_DATA/evidence/shaders/e2/oracle.out`).
-The full sweep is prepared and waits for a slot on the Mac's GPU (`$MCSM_DATA/evidence/shaders/e2/`, notes "The full
-sweep"). Its harnesses (`fold_diff.swift`, `fold_cdiff.swift`) are Metal programs that bind by the names of the Metal
-source impellerc makes. A form for the RTX's Vulkan would be a new harness that needs its own proof before its
-verdicts count. The sweep runs on the Mac. The two sides:
+The full sweep ran on the Mac's GPU (`$MCSM_DATA/evidence/shaders/e2/`, notes "The full sweep"; the classes, the
+reruns and the fix in `e2b/`). Its harnesses (`fold_diff.swift`, `fold_cdiff.swift`) are Metal programs that bind by
+the names of the Metal source impellerc makes. A form for the RTX's Vulkan would be a new harness that needs its own
+proof before its verdicts count. The two sides:
 - The effects (`fold_sweep.py` with `forms.dart`). Its oracle is the pack's translation of each program that a slice
   keeps (`oracle_pack.dart`). The oracle mode holds the slicer's native forms of some engine effects in place of
   their translation. Those fail against the folded kernels where the translation passes: EVSM Blur0's 32 and
@@ -791,29 +791,54 @@ verdicts count. The sweep runs on the Mac. The two sides:
   program from the oracle mode, through an overlay of the oracle's programs on the migrated clone (`mesh_dump.dart`,
   `library_dump.dart`).
 Over the five episodes the queue holds 3,322 distinct stages of the effects of 11,650 that the slices keep, 5,379
-distinct mesh_clustered pairs of 14,250 and 1,675 library pairs of 4,258, an item taken once by its contents. They
-form eight chunks of at most 40 estimated minutes each, two of the effects, two of the library forms and four of
-mesh_clustered (`sweep_chunks.tsv`), from the rates of C5's sweeps. `sweep_run.sh` runs the chunks one after another
-under the heavy lock, waits while a player runs and keeps a result per chunk, which lets a stopped run go on at the
-next call. Proof runs over Ep201: the frame's kernels and the moment blurs (60 stages) and Particle (60) pass but for
-eight debug keys that no slice keeps and the queue leaves out; 35 mesh_clustered pairs pass; of 27 library pairs all
-pass but 044ed569e689ee6e's two pixel stages at 1.09e-3, C5's known residual. Each chunk ran in under half a minute.
-The final queue's second chunk, 922 stages of Particle and the depth effects, ran in 238 s and its 496 failing stages
-fall in the categories that C3 to C5 recorded: Particle's vertex outputs other than the position over 1e-6 (160, C3's
-residual against the pack), SceneShadowMap's `MESH_SHADOW_DEPTH2` keys that no draw takes (128), the depth stages of
-the CRCs that read the material's transform, alpha or a vertex offset, whose draws take the depth library forms (74),
-and SceneForceLinearDepth's CRCs that no draw takes (134); `56e5fc0c9859f6b6`, which the builder draws, passes
-(`sweep_chunk002.log`). A full run's verdict counts the failures outside these categories.
-Not done: the run of the eight chunks; a sweep of the depth library forms, which has no side yet. Ruling: the CRC stays
-in `shaders/keys.json` and the material records (E1's rulings). "No shipped file reads a CRC" is not met; it goes with
-the key choice of our own and its proof.
-
+distinct mesh_clustered pairs of 14,250 and 1,675 library pairs of 4,258, an item taken once by its contents, in eight
+chunks of at most 40 estimated minutes (`sweep_chunks.tsv`). `sweep_run.sh` runs the chunks one after another under the
+heavy lock, waits while a player runs and keeps a result per chunk. The eight chunks took 3,619 s of the sweep's own
+time, 234 to 835 s each. The verdicts (`slice-shaders-next/sweep/queue/<chunk>/sweep.log`, the tables in
+`e2b/notes.md`):
+- The effects: 2,401 of 3,322 stages pass. The 921 others are in classes that C3 to C5 recorded. Particle's 584 vertex
+  stages differ over 1e-6 in an output other than the position, as C3 found against the pack: the fog of 504 by up
+  to 2.5e-4, the 48 over 1e-4 all with 3D rotation. The lit colour, the next frame's cell and the soft depth of the
+  others differ by up to 1.13e-6 and the position passes at 1e-6 in every stage. FX_SMAA_BlendWeight's pixel stage
+  differs on 328 of 2,097,152 values (worst 0.136), the residual of the slice's own SMAA 2.7 program that C3 found and
+  that the folded effect equals. 336 depth stages fail against the plain depth forms for reasons that keep the plain
+  forms out of their draws (`classify_depth.py` over `depth_choice.dart`'s census of the builder's choice for every
+  material of the nine S2 overlays of the clones): 128 SceneShadowMap keys with `MESH_SHADOW_DEPTH2`, which no draw
+  sets; 56 SceneShadowMap, 28 G-buffer and 8 pre-Z stages of CRCs whose materials all have a vertex function and draw
+  the depth library forms (4 of the G-buffer's are a pixel text that the alpha form's CRC `dffd5260dc26ccc6` shares,
+  whose own program passes with the alpha form); 106 SceneForceLinearDepth stages of CRCs that no draw takes (the agents
+  with `Force Write Linear Depth` are the menu's beacon and the Admin Cabin's two windows, `linear_depth_keys.txt`,
+  whose CRC `56e5fc0c9859f6b6` passes); 10 G-buffer and pre-Z stages of the alpha-test class of three blended materials
+  (`5f4dc1f60274fd1f`, `9f6fcda45d7dab5c`, `d05aee76a6afc2f8`: Ep202's aurora, the QTE circle, Ep203's maze tile), a
+  class that only the material's blend key on an agent selects. No scene or prop sets one other than to the material's
+  own mode (`runtime_blend_keys.txt`).
+- The library forms: 3,162 of 3,350 stages pass. 162 pixel stages of four water and two unlit surfaces are the order of
+  fast math ([KD-look-library-fast-math-order](../../known-differences/KD-look-library-fast-math-order.md)): compiled
+  without it, 150 are equal bit for bit and 12 within 3.2e-7 (`safe_summary.txt`). The other 26 were a real
+  difference. The sheen of Ep203's and Ep204's cloth surface `3b25c5d2861d1b57` sets its colour only in the programs
+  that read its lobe power, those with direct light, which the surface file keeps as `#ifdef LOBE_POWER`. No form
+  defined it and the library drew that cloth without specular light. The cook now turns the guard into a test of the
+  form's `LIBRARY_LOBE`, which mesh_clustered sets for the ENV_LIGHTING, ENV_KEY_LIGHT and CIN_LIGHTING forms
+  (eaa73ff6c). All 32 of its pairs pass after it (`fix_3b25_ep203.log`) and the dump of Ep203's other 683 pairs is
+  the same as before. Cooked again with it, Ep201's Metal and Vulkan bundles are the same byte for byte and Ep203's
+  differ only in the 23 bundles of each backend that hold a form with that surface (`cook_diff_*.txt`).
+- mesh_clustered: 10,598 stages pass and none fails. The harness skipped 80 pairs of three CRCs (`3b3e62e86bdb7a80`,
+  `74fe3aeb9772542f`, `aed1f73d0c7ea538`), whose base and emissive textures read the first UV set through two
+  transforms of the pixel stage. Its block filled one coordinate slot per UV set. The effect gives such fields two
+  slots (`standardBlock`), and the harness now does too (`e2b/scripts/mesh_sweep2.py`). The 160 stages pass, a
+  mutation that samples every field at the first slot fails all 80 pixel stages and chunk 5's other pairs give the
+  same verdicts as before.
+Not checked: a sweep side for the depth library forms and the vertex functions; the plan replays of E1 drew them
+against the slice's translated programs at the five moments, equal byte for byte but in the cascades' 9 to 12 units
+of 65,535. Vulkan has no harness. Ruling: the CRC stays in `shaders/keys.json` and the material records (E1's
+rulings). "No shipped file reads a CRC" is not met; it goes with the key choice of our own and its proof.
 **E3. The numbers.** S2's conversion of one episode and of the season timed on the Mac and the workstation, the
 app's size, the GPU and switch-hold checks of C5 again. Check: the design's cost table filled with measured values;
 goals.md's two goals closed into decisions.md and the area docs; one corpus run for the whole effort.
 
-Done but for the goals and the corpus run. The design's cost table holds the measured conversion, the migration of a
-whole folder and the run time (E1's bench, this step's holds).
+Done but for the corpus run, which follows the landing. The design's cost table holds the measured conversion, the
+migration of a whole folder and the run time (E1's bench, this step's holds). goals.md's two shader goals are in
+decisions.md ("One shader set", "Conversion in minutes") and the area docs.
 - Ep205's switch holds on the RTX (`$MCSM_DATA/evidence/shaders/e2/`, workstation `holds3/` to `holds6/`; the owner's
   run 20261122-174522 from 570 to 1,000 s; main 084361e52 on its format 1 folder against this tree, alternating with
   this tree first, both on prismarine 67c1f7f with its Vulkan states made ahead). Before the fix, in three rounds this
@@ -842,8 +867,8 @@ whole folder and the run time (E1's bench, this step's holds).
   busy machine at a load of 4 to 11, `mac_holds.txt`) this tree holds the restore 2,076 to 2,240 ms against 2,202 to
   2,890, the tower 418 to 423 against 444 to 894, the prison 352 to 383 against 335 to 474 and the office 535 to 582
   against 557 to 624. The D1 reference stays identical with this tree's player, as with E1's (`d1_*.log`).
-- Not closed: the tower office's hold on the RTX (above); goals.md's two shader goals stay goals until the full
-  sweep's remaining seven chunks have run (E2); the corpus run follows the landing.
+- Open: the tower office's hold on the RTX (above). Another agent works on it on its own branch, `fix-officehold`,
+  which the coordinator folds in. The corpus run follows the landing.
 
 **Landing.** The branch lands as one range with the one live migration at 0.2.0 (the owner, 2026-12-04). The
 coordinator gates the range, then migrates an APFS clone of the live game folder with `mcsm game update` without
@@ -851,6 +876,5 @@ coordinator gates the range, then migrates an APFS clone of the live game folder
 in every overlay, the programs recooked, each season balanced and its archive written again. The writes of `s1.zip`
 and `s2.zip` (5.8 and 9.6 GB) need that much free disk while they run. `game check --files` and a route stretch of a
 few overlays of each season check the clone before it takes the live folder's place. The folder before it stays
-until the owner has played on the new one. After the landing come the full sweep's remaining seven chunks in the
-coordinator's slot on the Mac's GPU (E2), goals.md's two shader goals into decisions.md and the corpus run of the
-whole effort.
+until the owner has played on the new one. The fix of the tower office's hold (`fix-officehold`) goes in with the
+range or after it. The corpus run of the whole effort follows the landing.

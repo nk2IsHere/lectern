@@ -1,6 +1,6 @@
 ---
 name: goals
-description: Open goals for mcsm in the owner's order — production grade (Windows, docs and README, a setup GUI, self-contained releases with an updater, game folder migrations); then the engine (one set of shaders, one engine, S1's glow check); then performance (60 fps, audio pools); then mods (runtime mods, mods not compiled in, the choice flowchart, smooth transitions, Vibrant Visuals); the editor far off
+description: Open goals for mcsm in the owner's order — production grade (Windows, docs and README, a setup GUI, self-contained releases with an updater, game folder migrations); then the engine (one engine, S1's glow check); then performance (60 fps, audio pools); then mods (runtime mods, mods not compiled in, the choice flowchart, smooth transitions, Vibrant Visuals); the editor far off
 type: project
 ---
 
@@ -35,21 +35,6 @@ Done goals leave this page: their results live in the area docs and their choice
 - Status: M1–M5 done (2026-12-03): each overlay records its `format` and `compatible`, a registry of migrations that `game update` runs, refreshes of packed overlays in place, the slicer's commits a reminder, and the main menu greying an episode the player cannot play with what to do. A real recook, refresh or remake migration has run only on copies and in tests.
 
 ## The engine
-
-### One set of shaders for both seasons
-
-- S2's 68,865 precompiled permutations (186 effects × feature bits, 486 node-compiled materials) folded back into effects written once with their features as flags, proven against the translated permutations by differential tests; S1's hand-ported shaders become the S1 effect set of the same framework ([design](../superpowers/specs/2026-11-07-s2-native-graphics-design.md)).
-- Graphics in standard, extensible formats (owner, 2026-11-04): glTF 2.0 meshes, scenes and materials (KHR extensions, one of ours for what has none: lightmaps, Enlighten, glow, the outline), standard images, readable GLSL effects; the exe's layouts stay the test oracle.
-- Status: in progress ([design](../superpowers/specs/2026-12-03-one-shader-set-design.md), [plan](../superpowers/specs/2026-12-03-one-shader-set-plan.md)). On main: A1–A3 (the census, the cache of compiled entries, the season's numbers), B1–B3 (the standard surface, `MCSM_material`, one reader), C1–C3 (specialization constants in prismarine5, the effect tiers, post, particle and compute folded). On the long-lived branch `fix-shaders-next`, which holds every format change as one step from format 1 to 2 and lands with the one live migration at 0.2.0 (the owner, 2026-12-04): B4, C4, C5, D1 (S1's effects in the app), E1 (no slice holds a program) and E3 (the cost table, Ep205's switch holds on the RTX). Left: E2's full sweep, prepared in eight chunks on the Mac's GPU, then this goal moves into decisions.md.
-
-### Conversion in minutes, not hours
-
-- Converting the games takes hours: S1 about 5 min an episode, S2 25 to 70 min, nearly all of it compiling S2's
-  shaders (about 30,000 programs an episode, most of them the same in every episode). Ways in: compile each program
-  once for the season (shared by its episodes and the female overlays), compile only what an episode draws with the
-  rest on first use, and the folding of the permutations above (the owner, 2026-12-03: engine work after the
-  production work; meanwhile a season plays from its first converted episode).
-- Status: done on the branch, measured in E3 (the one shader set design, "Costs"): an S2 episode's cook writes its library forms in 18 to 89 s on the Mac, the slice of Ep201 takes 751 s whole against main's 1,483 s, both cold. An S1 episode compiles nothing. It moves into decisions.md with the shader goal once E2's sweep has run.
 
 ### One engine for both seasons
 

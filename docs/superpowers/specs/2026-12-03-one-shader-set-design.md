@@ -2,7 +2,8 @@
 
 ## Goal
 
-Two goals of the engine work in [goals](../../memory/goals.md) meet in S2's shaders. "One set of shaders for both
+Two goals of the engine work meet in S2's shaders, both done and recorded in [decisions](../../memory/decisions.md)
+("One shader set", "Conversion in minutes"). "One set of shaders for both
 seasons" folds S2's precompiled permutations back into effects written once with their features as flags, proven
 against the translated permutations by differential tests and makes S1's hand-ported programs the S1 effect set of
 the same framework. "Conversion in minutes, not hours" needs the same change: an S2 episode compiles about 35,000
@@ -704,6 +705,16 @@ written by an oracle slice mode (`mcsm slice --oracle-shaders`) into an agent's 
   light model it is drawn with; the 289 material parts at least once. The routine set is about 1,000 programs on the
   Mac (about 20 minutes); the whole season's 20,626 distinct stages run once per phase as a long job split into runs
   of under an hour, agreed with the coordinator.
+- The full sweep (plan step E2, `$MCSM_DATA/evidence/shaders/e2/` and `e2b/`). Over Ep201 to Ep205 the effects'
+  3,322 distinct stages, 5,379 mesh_clustered pairs and 1,675 library pairs, each taken once by its contents, ran in
+  eight runs on the Mac's GPU in 3,619 s. Every failure is in a recorded class: Particle's vertex outputs other than
+  the position (C3's 584 stages, the fog by up to 2.5e-4), the residual of SMAA 2.7's weights, depth stages that the
+  plain forms do not draw (`MESH_SHADOW_DEPTH2`, the CRCs drawn by depth library forms, the linear depth's CRCs that no
+  draw takes and an alpha-test class that no agent selects) and the fast-math order of six custom surfaces
+  ([KD-look-library-fast-math-order](../../known-differences/KD-look-library-fast-math-order.md)). One class was a
+  real difference and is fixed: a library form drew a cloth surface without its sheen's colour. The harness of
+  mesh_clustered gained two coordinate slots of one UV set and swept the 80 pairs it had skipped. The depth library
+  forms and the vertex functions have no sweep side; the plan replays compare them in frames.
 - Frame level. Plan replays at the S2 acceptance moments (the treasure room at 12, 30 and 50 s of its debug start,
   Ep201 at 300 and 381 s, one moment per episode of its dump route) against the build before the phase; the A1 frames
   against the exe at the phase's end. The D1 reference stays byte-identical for S1 unless the S1 step means to move
