@@ -107,7 +107,8 @@ final class ToolWork implements MigrationWork {
     final s = _slice(name);
     if (s == null) return false;
     final episode = '$game/$name';
-    final copy = '$staging/copy/$name', made = '$staging/parts';
+    // Each overlay stages apart, as several may refresh at once (game_jobs.dart).
+    final copy = '$staging/copy/$name', made = '$staging/parts/$name';
     for (final d in [copy, made]) {
       if (Directory(d).existsSync()) Directory(d).deleteSync(recursive: true);
     }

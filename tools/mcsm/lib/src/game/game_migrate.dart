@@ -143,7 +143,9 @@ typedef MigrationRun = ({int done, int held, int failed});
 /// them is held or failed.
 /// An overlay left with `migrating:` by a crash runs its plan again from its
 /// start. [plans] runs those plans alone, by default every plan of
-/// [migrationPlans].
+/// [migrationPlans]. [moved] and [waiting] name the seasons whose episodes
+/// were already refreshed or remade, or failed, by runs apart from this one
+/// (game_jobs.dart): such a season is balanced, or waits.
 Future<MigrationRun> runMigrations(
   String game,
   MigrationWork work, {
@@ -154,6 +156,8 @@ Future<MigrationRun> runMigrations(
   List<Migration> registry = migrations,
   int current = gameFormat,
   int below = remakeBelow,
+  Set<String> moved = const {},
+  Set<String> waiting = const {},
 }) async {
   plans ??= migrationPlans(
     game,
@@ -162,7 +166,8 @@ Future<MigrationRun> runMigrations(
     below: below,
   );
   var done = 0, held = 0, failed = 0;
-  final waiting = <String>{}, moved = <String>{};
+  waiting = {...waiting};
+  moved = {...moved};
   final date = DateTime.now().toUtc().toIso8601String().substring(0, 10);
   MadeStep stepOf(MigrationPlan p) => (
     at: commit,

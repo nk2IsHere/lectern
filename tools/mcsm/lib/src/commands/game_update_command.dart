@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import '../game/game_jobs.dart';
 import '../game/game_metadata.dart';
 import '../game/game_migrate.dart';
 import '../game/game_migrate_work.dart';
@@ -71,6 +72,13 @@ class GameUpdateCommand extends Command<int> {
         help:
             r'A folder with the installs as s1/ and s2/, in place of '
             r'$MCSM_INSTALLS.',
+      )
+      ..addOption(
+        'jobs',
+        help:
+            'How many episodes to migrate or make at once, each in a '
+            'process of its own (default: half the processors, at most '
+            '${defaultJobs()} here). A season follows its episodes.',
       );
   }
   final StringSink out;
@@ -267,6 +275,22 @@ class GameUpdateCommand extends Command<int> {
           ])).stdout.toString().trim();
     var step = 0, failed = 0;
     void progress(String what) => out.writeln('progress: $step/$todo $what');
+    final jobs =
+        int.tryParse(argResults!['jobs'] as String? ?? '') ?? defaultJobs();
+    // A child run of one overlay ([runEach]) reads the same folder,
+    // installs and checkout as this one.
+    List<String> child(String name, {required bool migrationsOnly}) => [
+      'game',
+      'update',
+      if (migrationsOnly) ...['--migrations-only', '--no-female'],
+      '--slice=$name',
+      '--out=$game',
+      if (repo != null) '--repo=$repo',
+      for (final MapEntry(:key, :value) in installs.entries) '--$key=$value',
+      if (into != null) '--into=$into',
+      '--jobs=1',
+      '--stop-with-stdin',
+    ];
     for (final season in fresh) {
       step++;
       if (!await buildSeason(
@@ -294,6 +318,38 @@ class GameUpdateCommand extends Command<int> {
       }
     }
     if (migrate.isNotEmpty) {
+      // The episodes migrate side by side, each in a run of its own; the
+      // seasons and the held remakes follow here, a season after its
+      // episodes.
+      var plans = migrate;
+      final moved = <String>{}, waiting = <String>{};
+      final apart = [
+        if (jobs > 1)
+          for (final (t, p) in migrate)
+            if (!t.isSeason && !(p.remake && holdOf(t.dir) != null)) (t, p),
+      ];
+      if (apart.length > 1) {
+        final lost = await runEach(
+          [for (final (t, _) in apart) t.name],
+          (n) => child(n, migrationsOnly: true),
+          jobs: jobs,
+          out: out,
+          progress: progress,
+        );
+        for (final (t, p) in apart) {
+          if (lost.contains(t.name)) {
+            waiting.add(t.season);
+            failed++;
+          } else if (p.remake || p.parts.isNotEmpty) {
+            moved.add(t.season);
+          }
+        }
+        final names = {for (final (t, _) in apart) t.name};
+        plans = [
+          for (final x in migrate)
+            if (!names.contains(x.$1.name)) x,
+        ];
+      }
       final run = await runMigrations(
         game,
         ToolWork(
@@ -309,7 +365,9 @@ class GameUpdateCommand extends Command<int> {
         commit: commit,
         out: out,
         progress: progress,
-        plans: migrate,
+        plans: plans,
+        moved: moved,
+        waiting: waiting,
       );
       step += migrate.length;
       failed += run.failed;
@@ -317,7 +375,31 @@ class GameUpdateCommand extends Command<int> {
     // A missing episode, of a new season or of an old one, holds what
     // differs from its season, whose files stay as they are: the season is
     // not balanced after it.
-    for (final s in missing) {
+    // Side by side, each episode is made in a run of its own with its female
+    // overlay after it, as the run of an episode alone makes both.
+    final missingNames = {for (final s in missing) s.name};
+    final made = jobs > 1 && missing.length > 1
+        ? [
+            for (final s in missing)
+              if (!s.name.endsWith('_female') ||
+                  !missingNames.contains(
+                    s.name.substring(0, s.name.length - '_female'.length),
+                  ))
+                s.name,
+          ]
+        : const <String>[];
+    if (made.length > 1) {
+      final lost = await runEach(
+        made,
+        (n) => child(n, migrationsOnly: false),
+        jobs: jobs,
+        out: out,
+        progress: progress,
+      );
+      step += missing.length;
+      failed += lost.length;
+    }
+    for (final s in made.length > 1 ? const <GameSlice>[] : missing) {
       step++;
       if (!await remakeEpisode(
         s,
