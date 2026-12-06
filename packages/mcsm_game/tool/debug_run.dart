@@ -97,17 +97,20 @@ void main(List<String> args) {
   final seed = int.tryParse(_opt(args, 'seed') ?? '') ?? fixedTimeSeed;
   Directory(out).createSync(recursive: true);
   final logOut = File('$out/log.txt').openWrite();
-  late final GameSession g;
+  // The session logs and reads the clock while it is made.
+  GameSession? made;
   final randomOut = args.contains('--log-random')
       ? File('$out/random.jsonl').openWrite()
       : null;
-  g = GameSession(
+  final g = made = GameSession(
     slice,
-    log: (m) => logOut.writeln('${g.runtime.time.toStringAsFixed(3)} $m'),
-    time: () => seed + g.clock.floor(),
+    log: (m) => logOut.writeln(
+      '${(made?.runtime.time ?? 0).toStringAsFixed(3)} $m',
+    ),
+    time: () => seed + (made?.clock ?? 0).floor(),
     onNewLua: randomOut == null
         ? null
-        : (ctx) => _logRandom(ctx, randomOut, () => g),
+        : (ctx) => _logRandom(ctx, randomOut, () => made!),
   );
   // The oracle's window and pointer (1280×720, the pointer at the
   // centre: its free walk's rollovers come from what lies under it).
