@@ -71,4 +71,27 @@ void main() {
       isNull,
     );
   });
+
+  test('every value of every feature makes its own form', () {
+    // mesh_clustered has seventeen features, more than a key of one hex
+    // digit each holds in 64 bits.
+    final forms = EffectForms(effectTable['mesh/mesh_clustered']!);
+    final n = effectTable['mesh/mesh_clustered']!.statics.length;
+    final plain = [for (var i = 0; i < n; i++) i == 6 ? 1 : 0];
+    final skinned = [1, ...plain.skip(1)];
+    final a = forms.program(plain, const [1, 0, 0, 0, 0, 1]);
+    final b = forms.program(skinned, const [1, 0, 0, 0, 0, 1]);
+    expect(a.vertex, isNot(contains('SKINNED_1')));
+    expect(b.vertex, contains('SKINNED_1'));
+    expect(() => forms.program([2, ...plain.skip(1)]), throwsArgumentError);
+  });
+
+  test('an effect whose features need more than 63 key bits is refused', () {
+    final wide = EffectInfo(
+      'a.vert',
+      'a.frag',
+      constants: [for (var i = 0; i < 16; i++) (name: 'C$i', id: i)],
+    );
+    expect(() => EffectForms(wide), throwsStateError);
+  });
 }

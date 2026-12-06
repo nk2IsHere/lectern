@@ -40,24 +40,45 @@ class EffectProgram {
 
 /// The programs of [effect], each made once per combination of values.
 class EffectForms {
-  EffectForms(this.effect);
+  EffectForms(this.effect)
+    : _widths = [
+        for (final s in effect.statics)
+          s.values.fold(1, (w, v) => v.bitLength > w ? v.bitLength : w),
+        for (final _ in effect.constants) 4,
+      ] {
+    if (_widths.fold(0, (a, w) => a + w) > 63) {
+      throw StateError(
+        '${effect.vertex}: its features need more than 63 bits of a form '
+        'key. Give EffectForms a wider key.',
+      );
+    }
+  }
   final EffectInfo effect;
+
+  /// The bits of the form key that each static, then each specialized
+  /// feature takes, by its largest value.
+  final List<int> _widths;
   final _made = <int, EffectProgram>{};
 
   /// Returns the program with the static features at [statics] and the
   /// specialized features at [specialized], each a value per feature in the
-  /// order of the effect's declarations. A feature without a value is 0.
-  /// Values are below 16.
+  /// order of the effect's declarations. A feature without a value is 0. A
+  /// static feature's value is one of its declared values and a specialized
+  /// one is below 16.
   EffectProgram program([
     List<int> statics = const [],
     List<int> specialized = const [],
   ]) {
+    final n = effect.statics.length;
     var key = 0;
-    for (var i = 0; i < effect.statics.length; i++) {
-      key = key * 16 + (i < statics.length ? statics[i] : 0);
-    }
-    for (var i = 0; i < effect.constants.length; i++) {
-      key = key * 16 + (i < specialized.length ? specialized[i] : 0);
+    for (var i = 0; i < _widths.length; i++) {
+      final v = i < n
+          ? (i < statics.length ? statics[i] : 0)
+          : (i - n < specialized.length ? specialized[i - n] : 0);
+      if (v < 0 || v >> _widths[i] != 0) {
+        throw ArgumentError.value(v, 'value', 'outside the feature\'s bits');
+      }
+      key = key << _widths[i] | v;
     }
     return _made[key] ?? (_made[key] = _make(statics, specialized));
   }
