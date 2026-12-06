@@ -1,12 +1,12 @@
 ---
 name: goals
-description: Open goals for mcsm in the owner's order — production grade (Windows, docs and README, a setup GUI, self-contained releases with an updater, game folder migrations); then the engine (one engine, S1's glow check); then performance (60 fps, audio pools); then mods (runtime mods, mods not compiled in, the choice flowchart, smooth transitions, Vibrant Visuals); the editor far off
+description: Open goals for mcsm in the owner's order — production grade (Windows, docs and README, a setup GUI, self-contained releases with an updater, game folder migrations); then performance (60 fps, audio pools); then mods (runtime mods, mods not compiled in, the choice flowchart, smooth transitions, Vibrant Visuals); the editor far off
 type: project
 ---
 
 # Goals
 
-Open goals with where each stands, in the owner's order (2026-12-02): make the player production grade so others can test and ship it, then the engine, then performance, then mods (the choice flowchart among them). What is in flight right now is in [state.md](state.md).
+Open goals with where each stands, in the owner's order (2026-12-02): make the player production grade so others can test and ship it, then performance, then mods (the choice flowchart among them). What is in flight right now is in [state.md](state.md).
 Done goals leave this page: their results live in the area docs and their choices in [decisions.md](decisions.md).
 
 ## Production grade: before others can test and ship it
@@ -33,13 +33,6 @@ Done goals leave this page: their results live in the area docs and their choice
 - A player version whose slicer or cook output changes brings a player's existing game folder forward without slicing it all again: each overlay records the format it was made with (its provenance and a format version), a release names the migrations it needs (a recook of one record, a marked step, a remake of only what changed), and the updater runs them with progress, in place or by remaking an overlay beside the old one and swapping it in; a folder too old to migrate is remade from the installs (owner, 2026-12-02: worked out within the production work, before releases ship). The tools today (`game update`, `mark`, `take`, `remake`) are the start of it.
 - When this and the items above are done, mcsm counts as production grade; the engine work comes next (owner, 2026-12-02).
 - Status: M1–M5 done (2026-12-03): each overlay records its `format` and `compatible`, a registry of migrations that `game update` runs, refreshes of packed overlays in place, the slicer's commits a reminder, and the main menu greying an episode the player cannot play with what to do. A real recook, refresh or remake migration has run only on copies and in tests.
-
-## The engine
-
-### One engine for both seasons
-
-- One runtime and one handling path for both seasons, S1's data (its UI included) converted to S2's formats where they differ.
-- Status: in progress ([design](../superpowers/specs/2026-12-04-one-engine-design.md), [plan](../superpowers/specs/2026-12-04-one-engine-plan.md); the owner's three decisions in decisions.md "One engine"). Done: A1–A2, the census (B1), B2–B5 (GameApp.exe's eight shared bindings, key callbacks dropped with a re-added scene, three rules no S1 data reaches gone), C3 (one voice lookup). Left: C1 (S1's texture sidecars, after the shader set's look reads KTX2 directly), C2 (S1 without its four slicer switches, one S1 remake), E1–E2.
 
 ## Performance
 

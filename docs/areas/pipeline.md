@@ -93,10 +93,11 @@ season's install of the same places without the options and without the checks.
 
 ### Converting
 
-- Textures become PNG (our own encoder, BC1/BC3 decoders); meshes become `.glb`, skinned when converted against their
-  skeleton and every GLB is validated before it is written.
-- S2 textures add `<stem>.layer<k>.png` for cube faces, array slices and volume slices and `<stem>.ktx2` with the
-  texels as stored and the sidecar's values (no `.json`). S2 meshes (`T3Mesh`, `convertT3Mesh`, `convertT3MeshRig`)
+- Textures become PNG (our own encoder, BC1/BC3 decoders) for editing and `<stem>.ktx2` with the texels as stored and
+  the texture's values, its one description in both seasons; A4R4G4B4 (S1's font pages) is stored as RGBA8, each 4-bit
+  value times 17. Meshes become `.glb`, skinned when converted against their skeleton and every GLB is validated before
+  it is written.
+- S2 textures add `<stem>.layer<k>.png` for cube faces, array slices and volume slices. S2 meshes (`T3Mesh`, `convertT3Mesh`, `convertT3MeshRig`)
   call their UV sets `uv<set>` (set 5 is the lightmap UV), keep shadow batches and material properties in extras, and
   get their stored buffers in the glb (`withMeshStreams`) ([spec](../superpowers/specs/2026-11-03-s2a-textures-meshes-design.md)).
 - glTF deviations are recorded in mesh extras (`uvSets`, `repairedZeroNormals`, `repairedZeroTangents`); source slots
@@ -169,16 +170,15 @@ season's install of the same places without the options and without the checks.
   [slice](../formats/port/slice.md). Episode slices also carry the shipped choice logs.
 - Reslicing the same commit on another OS gives a byte-identical slice, except that only a Mac with Apple's Metal
   toolchain puts compiled Metal libraries in S2's Metal bundles; converted maths goes through `prismarine_math`.
-- `--only=textures` writes only the textures, each with its PNGs, its sidecar (S1) and its KTX2 file: the refresh for a
-  change of the texture files. S1's KTX2 files hold the shipped levels in their shipped format (DXT1 as BC1, DXT5 as
+- `--only=textures` writes only the textures, each with its PNGs and its KTX2 file: the refresh for a change of the
+  texture files. A texture's KTX2 file is its one description in both seasons; S1's hold the shipped levels in their shipped format (DXT1 as BC1, DXT5 as
   BC3, ARGB8 as BGRA8, A8, L8 as R8), for the cook's texture arrays ([spec](../superpowers/specs/2026-11-24-s1-cook.md)).
 - The walk follows the preload packages the exe loads with a scene (`<scene>.preloadpackagerts`,
-  `<scene>_lowend.preloadpackagerts`) and a dialog (`<dlog>.preloadpackagertd`) in S2 only: they bring in what no
-  handle refers to (Jesse's free-walk blend graphs, their locomotion clips, the transition maps, environment maps). A
-  dialog whose "Dialog to Scene Map" scene the slice lacks keeps its package out, as it never runs there. An S1 slice
-  records the package of each scene and dialog it holds without walking it (`SliceSeason.preloadPackageRecords`,
-  [telltale/scene](../formats/telltale/scene.md) "Preload packages"). `mcsm slice … --only=preload` writes those
-  records alone, for an episode sliced before them.
+  `<scene>_lowend.preloadpackagerts`) and a dialog (`<dlog>.preloadpackagertd`) in both seasons
+  ([telltale/scene](../formats/telltale/scene.md) "Preload packages"): they bring in what no handle refers to (S2
+  Jesse's free-walk blend graphs, their locomotion clips, the transition maps, environment maps; S1's prop clips that
+  only a package lists). A dialog whose "Dialog to Scene Map" scene the slice lacks keeps its package out, as it never
+  runs there. `mcsm slice … --only=preload` writes the packages' records alone.
 
 ### Slicing S2
 
@@ -207,8 +207,8 @@ season's install of the same places without the options and without the checks.
   part that writes meshes without the textures reads each texture's sampler state from the install and its meshes
   equal a whole slice's. Ep201's part took 7.1 minutes on the workstation in the container with 8 CPUs, the build
   hooks included.
-- `--only=logic` writes what a headless session reads: each texture's sidecar without its texels (`textureSidecar`, no
-  decode) and no probes, Enlighten folders or shaders. Ep201's logic slice is 3.9 GB, where its lightmaps would fill
+- `--only=logic` writes what a headless session reads: each texture's KTX2 file without its PNGs (S1's values from
+  `textureSidecar`, no decode) and no probes, Enlighten folders or shaders. Ep201's logic slice is 3.9 GB, where its lightmaps would fill
   the disk. A player needs the full slice.
 - The engine function names in the manifest's `engineApi` come from the exe's registration stubs, GameApp.exe's 32-bit
   pattern or Minecraft2.exe's x64 tail calls ([s2/lua](../formats/s2/lua.md) "Engine bindings").
@@ -291,7 +291,7 @@ season's install of the same places without the options and without the checks.
   what it did `step:`, written by the tools); one applied on top may say `enabled: false` or `order:`. Nothing else
   describes an overlay: no kind, no file list.
 - A season holds each path once, in the version most of its episodes hold. An audio bank, an Enlighten scene and a
-  file with its sidecars (a clip's `.glb` and `.json`, a texture's `.png`, `.ktx2`, `.json` and mips) go into one place
+  file with its sidecars (a clip's `.glb` and `.json`, a texture's `.png`, `.ktx2` and mips) go into one place
   whole, since readers find them from each other's path and `mcsm game check` reports a unit split across overlays.
   An episode holds its slice's top-level files, scenes, cooked caches and programs and every path whose content
   differs from its season's. An overlay with its own boot (`manifest.json`) is playable; one without it that depends
@@ -438,17 +438,22 @@ season's install of the same places without the options and without the checks.
   episodes'.
 - The registry in `tools/mcsm/lib/src/game/game_migrations.dart` lists each step from one format to the next with its
   kind: a mark (no file changes), a recook (cook steps `agents`, `symbols`, `branches`, `programs`, `schedule` again in
-  place), a refresh (`mcsm slice --only=<part>` over a copy of the folders that the part writes, `textures/`,
+  place), a rewrite (named rewriters of `game_rewrite.dart` change the overlay's files in place from its own files, with
+  no install and no slicer run; a packed overlay's archive is written again), a refresh (`mcsm slice --only=<part>` over a copy of the folders that the part writes, `textures/`,
   `shaders/`, the preload records or the materials part's `meshes/`, `rigs/`, `materials/` and `surfaces/`, then taken
   with `--only`) or a remake (sliced and cooked whole). The first step, 0 to 1, is a mark of the folders made before
-  formats were recorded. The step 1 to 2 refreshes the `materials` part of both seasons and S2's `shaders`, recooks
-  the programs of both and breaks the players of format 1: the glTF materials with their values functions, the vertex
+  formats were recorded. The step 1 to 2 refreshes S2's `materials` and `shaders` parts and recooks its programs,
+  remakes S1's episodes with the slicer that walks S1's preload packages and Lua-named overlays and writes its font
+  pages and particle maps' formats as S2's, removes the S1 season's texture `.json` files (the rewriter
+  `dropTextureSidecars`, which also drops their names from `assets.json`) and breaks the players of format 1: the
+  glTF materials with their values functions, the vertex
   functions of the materials whose depth programs move their vertices, the depth passes' vertex colour alpha, the
   cloth's lobe power and the members' conversions of an agent's value, S2's stored streams as
   `_STORED_<SEMANTIC>_<set>`, S1's fields from its classification, S2's shaders as the keys of its programs alone and
   the cook's library forms of `mesh_clustered` and the depth effects in place of the per-key programs.
 - An overlay's steps fold into one plan: a remake alone when any step remakes or the format is below `remakeBelow`,
-  else the parts once and then the cook steps once in the cook's order. `mcsm game update` runs the plans before its
+  else the parts once, then the rewriters once and then the cook steps once in the cook's order. A season runs its
+  plan's rewriters before its balance, also when its episodes' plan is a remake. `mcsm game update` runs the plans before its
   remakes (`game_migrate.dart`, the work in `game_migrate_work.dart`). Each overlay gets `migrating: <format>` first,
   then its work, then its new `format:` and a provenance step at the tools' commit, which ends the reminder of the
   slicer's commits before it. Episodes go before their season and a season is balanced after a refresh or a remake of
@@ -492,13 +497,19 @@ season's install of the same places without the options and without the checks.
 
 ### Season handling
 
+- The slicer and the converters take one path for both seasons and write one form of each kind of file: the textures
+  as KTX2 with their values, the font pages as textures, the particle records with their maps' formats, the walk with
+  the preload packages and the overlays the Lua names. A reader keeps one path per input format (D3DMesh v18 and
+  T3MeshData, MSV5 and MSV6, the voice codecs) and converts to that one form. The manifest's `season` is read by
+  `sliceSeasonName` alone ([runtime](runtime.md) "Seasons").
 - Season-specific install facts go in `GameProfile` (with its traced builds: the GOG builds of both seasons, which the
-  Mac's and the Windows PC's installs are), slicer tables in `SliceSeason`, runtime facts in `GameSeason`
-  ([runtime](runtime.md)).
-- `SliceSeason` holds the male-Jesse voice sets (S1 `JesseMale`, `JesseMale<n>`, `JesseMaleChores<n>`; S2 the first two,
-  as S2 registers no `JesseMaleChores<n>`), the shipped choice logs' prefix (`generatedLog10`, `generatedLog20`),
-  whether the walk follows preload packages (S2 only) and the files a season loads by names no Lua constant holds. For
-  S2 those are `dialog_system_settings.dss`, `LanguageLookup.llm`, Jesse's look textures
+  Mac's and the Windows PC's installs are, and each season's episode count), slicer tables in `SliceSeason` and runtime
+  facts in `GameSeason`. `defaultSeason` of `mcsm_paths` is the tools' own default season of an install's folders.
+- `SliceSeason` holds what each game's Lua names: the male-Jesse voice sets (S1 `JesseMale`, `JesseMale<n>`,
+  `JesseMaleChores<n>`; S2 the first two, as S2 registers no `JesseMaleChores<n>`), the shipped choice logs' prefix
+  (`generatedLog10`, `generatedLog20`), the files a season loads by names no Lua constant holds and whether the slice
+  carries the season's translated shaders (S2's, which the [one shader set](../superpowers/specs/2026-12-03-one-shader-set-design.md)
+  owns). For S2 the files by name are `dialog_system_settings.dss`, `LanguageLookup.llm`, Jesse's look textures
   `skM1_jesse201_{skin,hair,clothes}{A..F}.d3dtx`, which `PlayerChoice.lua` builds by concatenation and the episode
   select's tile and panel pictures `ui_carouselElementEpisode_image` / `ui_carouselDisplay_image` .. `Episode<n>` with
   their `_jesse<k>` forms, which the menu's Lua builds so and which resolve through the main menu's boot.
@@ -527,10 +538,11 @@ season's install of the same places without the options and without the checks.
   from a new cook only in the case of a few names (`root`/`Root` in ep102, ep104, ep105 and ep107; `button`, `name`,
   `c` in each S2 overlay, from the old regex's quote pairing). Only the debug panel, the census and the episode check
   read them and they take the new output at each overlay's next refresh or remake.
-- The migrations' work with the real slicer and cook: format 2's step ran on APFS clones of the live `s1` with Ep101,
-  its female overlay and Ep102 and of `s2` with Ep201, its female overlay and the treasure room, the seasons' balance
-  and the writing of their archives again included. A run stopped twice resumed to the same files (the one shader set
-  plan, E1 "The base folders"). A remake has run only through tests with a fake slicer.
+- The migrations' work with the real slicer and cook: format 2's step ran on APFS clones of the live `s2` with Ep201,
+  its female overlay and the treasure room, the season's balance and the writing of its archive again included, and a
+  run stopped twice resumed to the same files (the one shader set plan, E1 "The base folders"). Its S1 step, one
+  remake of each episode and the season's rewriter before its balance, ran on copies of the whole live S1 on the
+  workstation (the one engine plan, C2). An S1 remake takes about 15 minutes an overlay there.
 - S2 readers: `.probe` (TetrahedralMeshData); the slicer leaves S2's `.probe` files as failed assets (`probe: not
   MSV5`).
 - The UI and logic scenes S2's Lua adds to the treasure room (`--add-scenes`, as the S1 treehouse slice has) are not

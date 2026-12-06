@@ -62,17 +62,23 @@ each moved one in the expected note. Size: M.
 ## C: S1's data in S2's form
 
 **C1. Texture descriptions in the KTX2.** Every S1 sidecar's values are in its KTX2 (5,771 of 5,771 over the
-treehouse and Ep101 to Ep108, `$MCSM_DATA/evidence/oneengine/ktx_vs_json.txt`). The sidecar is still a switch:
-the runner hands every texture of a draw not in pulled form to `Assets.loadTextures`, which loads it through the PNG
-path only when its `.json` exists, so S1's textures take the PNG path and S2's the KTX2 path. The `.json` goes only
-once S1's draws not in pulled form load their textures as stored through the KTX2 path, as the pulled arrays already
-do (decisions.md "S1's textures are decoded by the GPU"). That change moves S1's pictures by the decoder's rounding
-and is the look's, beside the shader set's D1. Then `sliceTextureInfo` reads the KTX2 alone, the slicer writes no S1
-`.json` and the registry gets the kind `rewrite` with its first rewriter, `dropTextureSidecars` (S1, `breaks: true`),
-its in-place run on a packed overlay through the cook's fold and its test against a fresh slice of the treehouse (P5,
-P6). Check: D1 taken again with a side-by-side of every moved frame against the exe; a headless route of Ep101 timed
-before and after; `mcsm game update` on copies of the treehouse, Ep101 and Ep101's female overlay, then `game check
---files`. Size: M, after the look's step.
+treehouse and Ep101 to Ep108, `$MCSM_DATA/evidence/oneengine/ktx_vs_json.txt`). The sidecar was still a switch: the
+runner handed every texture of a draw not in pulled form to `Assets.loadTextures`, which loaded it through the PNG
+path only when its `.json` existed. After D1 that path already uploaded S1's BC1 and BC3 levels as stored from the
+KTX2 beside the PNG, the other formats as RGBA8 texels, with the sidecar's `mipFiles` + 1 levels, which equals the
+KTX2's level count (both count the levels the texture holds). Done: `sliceTextureInfo` reads the KTX2 alone; the
+runner reads S1's textures as stored through the KTX2 path, the PNG path keeping the font pages until C2; the S1
+material classification and Lua's mesh texture name read the KTX2's values; the slicer and `mcsm convert` write no
+S1 `.json`; the registry's kind `rewrite` with its first rewriter `dropTextureSidecars`, folded into format 2's S1
+step after the materials and before the programs, a season's before its balance, a packed overlay's archive written
+again without the files and `assets.json` without their names (a test of both forms, `game_rewrite_test.dart`).
+Checked: D1 identical to the reference 9dc8a6d6 (frames, events, audio, fingerprint) on clones of the treehouse, Ep101,
+its female overlay and `s1` migrated with this tree, with a clone of S2 beside them for the UI mod's art and sounds;
+the headless Ep101 route A to 1,200 s, two rounds each under the measure lock, game.total p50 0.98 and 0.96 ms before
+against 0.98 and 0.99 after, 62.4 and 61.6 s wall against 64.9 and 63.0; the migration on the clones (5,771
+descriptions dropped in `s1`, 333 in Ep101, 340 in its female overlay, 95 in the treehouse; 28 to 26 MB, 412 to 387
+MB, 447 to 423 MB; `game check --files` reads 198,422 files with none damaged). C2 replaced the step's refresh by a
+remake of S1's episodes; the season keeps the rewriter. Size: M.
 
 **C2. S1's slice parity.** The `SliceSeason` switches `preloadPackages`, `preloadPackageRecords` and `overlays` go and
 the font pages and the particle maps' formats are written for both seasons (P10 to P13). First a scratch slice of
@@ -93,8 +99,19 @@ is refused with its fix (R12); `defaultSeason` of `mcsm_paths` and `GameProfile`
 defaults of an install. The snapshot layout (R11) goes into the next `gameSnapshotVersion` bump that another change
 needs, written into that change's brief. Check: the tests of the readers; `game check`; the corpus's chunk snapshots
 taken again with that bump. Size: S.
+Done: `sliceSeasonName` refuses a folder without a manifest and a manifest without a season, each with its fix;
+`SliceIndex`, `route_plan` and the player's catalog read the season through it, `GameSeason.byName` takes a name and
+`GameProfile.defaultSeason` goes; `defaultSeason` of `mcsm_paths` stays the tools' default season of an install's
+folders. Every live episode's manifest holds its season (the seasons have no manifest), so no overlay changes and
+format 2 is unchanged. fix-shaders-next does not bump `gameSnapshotVersion` (15), so R11 stays written for the next
+bump. Checked: the tests of `mcsm_paths`, `mcsm_chore`, `mcsm_game`, `mcsm_look`, `telltale`, `tools/mcsm` and the
+player (the fixtures' manifests name their season).
 
 **E2. The close.** The episode checks of both seasons, one corpus run for the whole effort with its expected note,
 `code_shape`'s season-name count lowered to what stays, runtime.md "Seasons" and pipeline.md "Season handling"
 rewritten to the result, goals.md's goal closed into decisions.md with the design's decisions. Check: the corpus
 gate; the docs' link check. Size: M.
+Done without the corpus and the episode checks, which the landing runs: `code_shape`'s season-name count is 93, the
+names that stay (the season tables, the readers of each exe's formats, the S2 shader slicing that the shader set owns
+and S2 data tests named by season), already the baseline; runtime.md "Seasons" and pipeline.md "Season handling"
+rewritten; goals.md's goal folded into decisions.md "One engine" with the design's decisions.

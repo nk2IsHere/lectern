@@ -19,9 +19,9 @@ How the walk finds files and how to run it is in [pipeline](../../areas/pipeline
 | `scenes/<scene stem>.fscene` | one scene document per 3D scene and per UI scene (below) |
 | `rigs/<rig>.glb` | one character rig per (mesh prop, skeleton) (below) |
 | `meshes/<mesh stem>.glb` | every rigid mesh, and every mesh not used only by rigs; S2: every mesh's stored buffers too, a rig's meshes in a glb of their own (S2 meshes, below) |
-| `textures/<stem>.png`, `<stem>.json`, `<stem>.mip<k>.png` | mip 0, its sidecar (S1), and the shipped mip levels 1… |
+| `textures/<stem>.png`, `<stem>.mip<k>.png` | mip 0 and the shipped mip levels 1…, for editing |
 | `textures/<stem>.layer<k>[.mip<j>].png` | S2: each further cube face, array slice or volume slice |
-| `textures/<stem>.ktx2` | the texture as stored, every level and layer, with its values, in KTX 2.0 (below); the cook's input for the texture arrays |
+| `textures/<stem>.ktx2` | the texture as stored, every level and layer, with its values, in KTX 2.0 (below); its one description, read by the look, the runtime and the cook |
 | `skeletons/<skl stem>.json` | joints with parent, rest pose, scales, resource groups and mirror index |
 | `animations/<skl stem>/<anm stem>.glb` + `.json` | a clip per (animation, skeleton) and its sidecar (Clips, below) |
 | `animations/_props/<anm stem>.json` | a prop clip: the sidecar only, for an agent without a skeleton |
@@ -35,8 +35,8 @@ How the walk finds files and how to run it is in [pipeline](../../areas/pipeline
 | `audio/voice/<stem>.mp3` or `.ogg` | each voice file, remuxed losslessly |
 | `audio/banks/<bank stem>/` | a bank's samples, `bank.json`, `model.json`, `events.json` |
 | `audio/events.json`, `audio/event_symbols.json` | the strings bank's event table, by GUID and by Telltale symbol |
-| `fonts/<stem>.json`, `fonts/<stem>/<page>.png` | a font's glyph table and its pages |
-| `particles/<file>.json` | each particle emitter's animations with their baked samples |
+| `fonts/<stem>.json`, `fonts/<stem>/<page>.png` | a font's glyph table and its pages; each page is also the texture `textures/<stem>_page<page>` that the text draws sample |
+| `particles/<file>.json` | each particle emitter's animations with their baked samples and its embedded maps' texel formats (`maps`) |
 | `probes/<stem>.json`, `probes/<stem>.bin` | a light-probe file's header and its raw blob |
 | `enlighten/<scene stem>/` | S2: a scene's Enlighten data, its blobs as shipped and `manifest.json` (Enlighten, below) |
 | `enlighten/basis_solve.bin`, `basis_probe.bin` | S2: the two direction bases the Enlighten solvers read from the exe (Enlighten, below) |
@@ -172,16 +172,16 @@ The `.fscene` gives each agent the clips whose vias end in its name (and scene).
 
 ## Records and choice logs
 
-- `json/<ext>/` holds typed-JSON records ([pipeline](../../areas/pipeline.md)) of the closure's `scene`, `prop`, `chore`, `dlog`, `landb`, `wbox`, `ambience`, `amap`, `imap`, `style`, `particle` and `sprite` files, plus `soundeventbankmap`, `estore` and `epage` with the scenes' and dialogs' `preloadpackagerts` and `preloadpackagertd`, and in S2 slices `dss`, `llm`, `bgh` and `overlay` (the overlays Lua names, [s2/overlays](../s2/overlays.md)).
+- `json/<ext>/` holds typed-JSON records ([pipeline](../../areas/pipeline.md)) of the closure's `scene`, `prop`, `chore`, `dlog`, `landb`, `wbox`, `ambience`, `amap`, `imap`, `style`, `particle` and `sprite` files, plus `soundeventbankmap`, `estore` and `epage` with the scenes' and dialogs' `preloadpackagerts` and `preloadpackagertd`, `overlay` (the overlays Lua names, [s2/overlays](../s2/overlays.md)) and in S2 slices `dss`, `llm` and `bgh`.
 - A record's symbols carry names where the archive entries, exe strings, Lua constants or flow candidates know one.
 - `materials/<file>.json` (S2) is `{source, materials}`; each material is `{key, material}`, plus `resource` (16 hex digits) and `resourceName` when it sits in a mesh's embedded material, `material` being the typed mirror that rebuilds the exact bytes ([materials](../s2/materials.md)).
 - `estores/<file>.json` (episode slices of a season whose choice-log names are known) is `{name, lastEventId, pageSize, events}`; each event is `{id, data: [{key, values}]}`, a key or a Symbol value is `{sym: <16 hex>, name?}`, an integer `{int: n}`, a float `{num: x}`.
 
 ## Textures, fonts, probes, skeletons, particles
 
-- A texture's KTX2 file carries the sidecar's values as key-value data under `telltale.<key>` (each a JSON value); size, levels, layers and layout are its header's. An S1 texture sidecar holds `name`, `width`, `height`, `sourceFormat`, `type`, `colorSpace` (`srgb`/`linear`), `filter` (`nearest`/`linear`), `wrapU`, `wrapV`, `alphaMode`, `hdrLightmapScale`, `importScale`, `importSpecularPower`, `specularGlossExponent`, `toonGradientCutoff`, `uvOffset`, `uvScale`, `mipCount`, and `mipFiles` when shipped mips were written.
+- A texture's KTX2 file carries its values as key-value data under `telltale.<key>` (each a JSON value); size, levels, layers and layout are its header's. Slices of format 1 also wrote S1's values as `textures/<stem>.json`, which format 2's migration removes. An S1 texture's values are `name`, `width`, `height`, `sourceFormat`, `type`, `colorSpace` (`srgb`/`linear`), `filter` (`nearest`/`linear`), `wrapU`, `wrapV`, `alphaMode`, `hdrLightmapScale`, `importScale`, `importSpecularPower`, `specularGlossExponent`, `toonGradientCutoff`, `uvOffset`, `uvScale`, `mipCount`, and `mipFiles` when shipped mips were written.
 - Three engine textures are sliced whatever the scene references: `random_lookup.d3dtx` (the shadow apply's sRandomLookup) and `smaa_area_lookup.d3dtx` and `smaa_search_lookup.d3dtx` (sSMAAAreaLookup and sSMAASearchLookup). [EXE 0x4763a5, 0x4764e5]
-- A font JSON holds `name`, `unicode`, `height`, `base`, `fontScale`, `distanceField`, `pages`, `pageWidth`, `pageHeight` and `glyphs`; page `i` is `fonts/<stem>/<i>.png`.
+- A font JSON holds `name`, `unicode`, `height`, `base`, `fontScale`, `distanceField`, `pages`, `pageWidth`, `pageHeight` and `glyphs`; page `i` is `fonts/<stem>/<i>.png` and the texture `textures/<stem>_page<i>`.
 - A probe JSON is `{source, version, tetrahedra, probes, blob, layout}`, layout `tet72 pos12 ray12 sh56` (bytes per tetrahedron, position, ray and SH record in the blob).
 - A skeleton JSON is `{joints: [{name, parent, localPos, localQuat, animTranslationScale, resourceGroups, mirror}]}`; `name` falls back to 16 hex digits and `mirror` is `mMirrorBoneIndex` (−1: none).
 - A particle JSON is `{name, animations: [{name, samples}]}`; `name` is the animation's symbol (16 hex digits) and `samples` its 1024 × 12 floats (offset xyz, unused, a 2 × 2 corner matrix, colour RGBA over normalised life), read from the file's baked floats or, when it ships none, from the textures the exe's shader samples.

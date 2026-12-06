@@ -408,14 +408,18 @@ which draws the screens that the mods register with `UiScreens` (`mcsm_ui`).
 
 ### Seasons
 
-- `GameSeason` comes from the slice manifest's `season`, which `sliceSeasonName` of `mcsm_paths` reads for the
-  player and the tools. S1 holds the Lua exe profile, the first episode set (`Minecraft101`), the "Begin Episode"
+- `GameSeason` comes from the slice manifest's `season`, which `sliceSeasonName` of `mcsm_paths` reads for every
+  reader, `SliceIndex`, the player and the tools; a folder without a manifest or a manifest without a season is
+  refused with its fix (make it again with `mcsm game update`). Both seasons' slices carry the same kinds of file and
+  the runtime takes one path for them: what stays different is each exe's, a field of `GameSeason` or a rule of
+  `EngineRules` with its source on both sides, and the formats of each install, which the readers keep apart. S1 holds the Lua exe profile, the first episode set (`Minecraft101`), the "Begin Episode"
   prefix, the new game's Player Choice (4, the male Jesse's first look), the looks of each Jesse (3), the menu texts'
   script (`Menu.lua`) and the player's shared store `saves/default`. S2 holds its Lua profile, `Minecraft201`, Player
   Choice 7, six looks, the new game's previous-season save (39: the save file creator's Start Now,
   [s2/new-game](../formats/s2/new-game.md)) and `MenuUtils.lua`. Entries a season lacks throw `UnsupportedError` until
   they are traced. The [one engine design](../superpowers/specs/2026-12-04-one-engine-design.md) lists every place
-  where the seasons differ. Its plan holds the steps toward one path.
+  where the seasons differ and why. Snapshots still write a section only where a season has its state (R11); one
+  layout for both waits for the next `gameSnapshotVersion` bump that another change needs.
 - A new game's start may carry `jesse`, the new playthrough's Player Choice (`bootStart`, `GameSession.bootEpisode`).
   The menu's steps before the episode then run the season's own `PlayerChoice_Set` with it in the menu's script state,
   as each season's character select completes ([SRC Menu_CharacterSelect.lua of S1, Menu_SaveFileCreator.lua of S2]):

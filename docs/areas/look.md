@@ -39,6 +39,8 @@ S2's look is in [s2](s2.md).
     property chain (`SliceMaterial`) and the reader of an S2 mesh's stored streams (`mesh_streams.dart`), the
     glTF attributes `_STORED_<SEMANTIC>_<set>` of the mesh `<mesh> streams`.
 - `packages/mcsm_look_scene` — the programs and the slice's side of the runner both seasons share:
+  - `render/assets.dart`: the runner's assets, which read every texture of either season as stored from its KTX2 file
+    when a draw first asks for it, a font page as the slice texture `<font>_page<n>`;
   - `shaders/frame/Frame/`: our own program set (the screen quad for overlays and cursors, the sprite program for both
     seasons' texts and S1's particles, the upscale program for a render scale, the grading, SMAA's edges, the skinning
     compute stage), cooked by the player's shader entry `frame` and shipped in the app (`FramePrograms`);

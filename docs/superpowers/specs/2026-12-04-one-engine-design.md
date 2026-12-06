@@ -285,21 +285,34 @@ Settled so far, at the treehouse's debug start (`$MCSM_DATA/evidence/oneengine/o
 
 ### Per difference
 
-- **Textures (P5, P6).** S1's KTX2 already carries every value of its `.json` through `textureKtx2(info, sidecar)`,
-  checked over every S1 texture of the live folder. The `.json` is also the switch of the runner's texture loads: a
-  texture of a draw not in pulled form takes the PNG path when its `.json` exists, else the KTX2 path. S1's draws
-  not in pulled form (texts, particles, overlays) move to the KTX2 path first, a change of the look that moves S1's
-  pixels by the decoder's rounding. Then `sliceTextureInfo` reads the KTX2 alone and the slicer stops writing S1's
-  `.json`.
-- **S1's slice parity, measured on the treehouse.** The treehouse sliced by `main` and by the slicer without the four
-  switches (`$MCSM_DATA/evidence/oneengine/c2-treehouse-diff.txt`): 21,936 against 21,952 files. Added: three prop
-  clips that the walked packages bring in (`obj_chestDoubleA_skM1_action_jesseGetsSkullFromChest`, two of the
-  minecraftgm's sword swings), the two cloud-save overlays with their sprites and textures, 20 font page textures and
-  their sidecars. Changed: five particle records (their maps' formats) and the manifest (15 more unresolved
-  runtime-only agents of the walked chores, the packages' sound references). Removed: 17 dialog package records whose
-  "Dialog to Scene Map" scene the treehouse slice lacks, which the walk leaves out as S2's does. No clip moves to
-  another skeleton. The prop clips come from the walk, which no refresh part reaches: the migration is one remake of
-  S1's episodes, after the census of a whole episode.
+- **Textures (P5, P6).** S1's KTX2 carries every value of its `.json` through `textureKtx2(info, sidecar)`,
+  checked over every S1 texture of the live folder. The `.json` was also the switch of the runner's texture loads: a
+  texture of a draw not in pulled form took the PNG path when its `.json` existed, else the KTX2 path. That PNG path
+  already uploaded the KTX2's BC1 and BC3 levels as stored, so moving S1's draws not in pulled form (texts, particles,
+  overlays) to the KTX2 path leaves D1 identical. `sliceTextureInfo` reads the KTX2 alone, the slicer writes no S1
+  `.json` and the season's go by the rewriter `dropTextureSidecars` (plan, C1).
+- **S1's slice parity, measured on every S1 overlay.** Each S1 overlay sliced without the switches against the live
+  folder's view (`$MCSM_DATA/evidence/oneengine/c2diffs/`, `scripts/diff_table.py`), the materials of format 2, the
+  removed texture `.json` files of C1 and the UI mod's files counted apart:
+
+  | Overlay | Clip files | Voices | Chores | Meshes | Probes | Texture files | Font pages | Records changed | Dialog packages out |
+  |---|---|---|---|---|---|---|---|---|---|
+  | Treehouse | 3 | 0 | 0 | 0 | 0 | 4 | 10 | 6 | 17 |
+  | Ep101 (and its female overlay) | 116 | 21 (20) | 5 | 12 | 2 | 4 | 15 | 56 | 0 |
+  | Ep102 | 552 | 8 | 19 | 17 | 0 | 20 | 15 | 52 | 0 |
+  | Ep103 | 111 | 0 | 2 | 30 | 0 | 36 | 15 | 45 | 0 |
+  | Ep104 | 160 | 15 | 4 | 25 | 8 | 55 | 15 | 62 | 0 |
+  | Ep105 | 207 | 29 | 15 | 51 | 0 | 89 | 15 | 48 | 0 |
+  | Ep106 | 148 | 0 | 5 | 24 | 0 | 36 | 15 | 46 | 0 |
+  | Ep107 | 278 | 3 | 5 | 20 | 0 | 23 | 15 | 51 | 0 |
+  | Ep108 | 184 | 0 | 6 | 18 | 0 | 25 | 15 | 59 | 0 |
+
+  Clips, voices, chores, meshes, probes and textures are the files that the walked preload packages bring in (Ep103 to
+  Ep108 also Gabriel's skeleton); each episode also gets the two cloud-save overlays with their sprites and textures,
+  counted in the textures. The records that change are the particle records (their maps' formats), the scene
+  documents (their agents' clip lists take the packages' clips) and the manifest. The treehouse leaves out 17 dialog
+  packages whose "Dialog to Scene Map" scene it lacks, as S2's walk does. A clip the walk adds is no refresh part's,
+  so the migration is one remake of S1's episodes.
 - **Voice (P7, P8).** The shipped codec stays. `SliceIndex.voiceFile` and `hasVoice` are the one lookup and the flow
   host calls `hasVoice`.
 - **Font pages, particle maps, preload packages, overlays (P10 to P13).** The four `SliceSeason` switches `shaders`
