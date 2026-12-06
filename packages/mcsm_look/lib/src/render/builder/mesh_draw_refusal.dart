@@ -33,9 +33,11 @@ String _refusal(BuildFrame f, MeshDraw d, ProgramKey key, int passType) {
           return 'main library: blend class ${blendClass(d.passBlendMode)} '
               'of ${blendClass(look.blendMode)} ($m)';
         }
-        if (d.material.runtimeTransforms) return 'main library: moved ($m)';
         final index = f.builder.assets.library;
-        if (index == null) return 'main library: no index';
+        if (index == null) return _noIndex;
+        if (d.material.runtimeTransforms && !_movesDescribed(look)) {
+          return 'main library: moved ($m)';
+        }
         final entry = libraryEntryKey(look);
         if (index.indexOf(entry) == null) {
           return 'main library: no entry $entry';
@@ -49,7 +51,10 @@ String _refusal(BuildFrame f, MeshDraw d, ProgramKey key, int passType) {
         return 'main: not clustered ($m, shading ${look.shading}, empty '
             '${look.emptyTextures.join('+')})';
       }
-      return 'main clustered: moved, stream or input ($bits, $m)';
+      if (d.material.runtimeTransforms && !_movesDescribed(look)) {
+        return 'main clustered: moved ($bits, $m)';
+      }
+      return 'main clustered: stream or input ($bits, $m)';
     case 1 || 2 || 5 when look.vertex != null:
       final name = const {1: 'prez', 2: 'shadow', 5: 'gbuffer'}[passType];
       final index = f.builder.assets.library;
@@ -60,7 +65,7 @@ String _refusal(BuildFrame f, MeshDraw d, ProgramKey key, int passType) {
         return '$name library: blend class ${blendClass(d.passBlendMode)} '
             'of ${blendClass(look.blendMode)} ($m)';
       }
-      if (index == null) return '$name library: no index';
+      if (index == null) return _noIndex;
       if (index.indexOf(libraryEntryKey(look)) == null) {
         return '$name library: no entry ${libraryEntryKey(look)}';
       }
@@ -80,7 +85,11 @@ String _refusal(BuildFrame f, MeshDraw d, ProgramKey key, int passType) {
             '${look.alphaCutoff}, base ${look.alphaFromBase}, vertex colour '
             '${look.alphaFromVertexColor}, uv ${look.base?.texCoord})';
       }
-      if (d.material.runtimeTransforms) return '$name: moved ($m)';
+      if (d.material.runtimeTransforms &&
+          look.base?.moved == null &&
+          !look.emptyBase) {
+        return '$name: moved ($m)';
+      }
       return '$name: alpha input ($m)';
     case 2:
       final k = keyOk(
@@ -94,3 +103,9 @@ String _refusal(BuildFrame f, MeshDraw d, ProgramKey key, int passType) {
   }
   return 'pass type $passType';
 }
+
+/// The refusal of a library draw on a slice whose cooked cache is not whole
+/// (`pulledDir`): no library index, so no library form draws.
+const _noIndex =
+    'library: no cooked library forms (the cooked cache lacks its bundles or '
+    'index): cook the episode with mcsm cook --programs';

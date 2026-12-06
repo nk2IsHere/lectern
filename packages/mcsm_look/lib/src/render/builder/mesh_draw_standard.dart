@@ -58,13 +58,7 @@ bool _baseByRole(BuildFrame f, MeshDraw d, LookMaterial look) {
 DepthEffect? _clusteredDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
   final look = d.look;
   if (look == null || !clusteredMaterial(look)) return null;
-  if (d.material.runtimeTransforms &&
-      look.base?.moved == null &&
-      look.normal?.moved == null &&
-      look.specular?.moved == null &&
-      look.emissive?.moved == null) {
-    return null;
-  }
+  if (d.material.runtimeTransforms && !_movesDescribed(look)) return null;
   final effect = clusteredEffect(key, look, d.mesh);
   if (effect == null) return null;
   final inputs = _roleInputs(f, d);
@@ -115,13 +109,25 @@ DepthEffect? _libraryEffectDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
 
 /// Whether the description of [look] gives the UV transforms that agents
 /// move: a custom surface's moved members or a standard texture field's
-/// moved transform.
+/// moved transform. A standard material whose fields sample no texture of
+/// their own, such as a mouth whose base input is empty, has no
+/// coordinates for a transform to move.
 bool _movesDescribed(LookMaterial look) => libraryCustom(look)
     ? look.transforms.isNotEmpty
     : look.base?.moved != null ||
           look.normal?.moved != null ||
           look.specular?.moved != null ||
-          look.emissive?.moved != null;
+          look.emissive?.moved != null ||
+          !_samplesOwnTexture(look);
+
+/// Whether a standard texture field of [look] samples a texture of its own,
+/// not the black of an empty input.
+bool _samplesOwnTexture(LookMaterial look) =>
+    look.base != null && !look.emptyTextures.contains('baseColorTexture') ||
+    look.normal != null && !look.emptyTextures.contains('normalTexture') ||
+    look.specular != null &&
+        !look.emptyTextures.contains('specularColorTexture') ||
+    look.emissive != null && !look.emptyTextures.contains('emissiveTexture');
 
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
 /// The draw of [d] in pass type [passType] by a depth library form for
