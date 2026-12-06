@@ -186,11 +186,10 @@ extension _TtTextPlan on LookPasses {
       }
       for (final MapEntry(key: (pg, shadow, image), value: quads)
           in groups.entries) {
-        // A font page from the slice's fonts/ (by a path from textures/),
-        // an inline image from textures/.
-        final texture = image == null
-            ? FileTexture('../fonts/${_stemOf(fontFile)}/$pg')
-            : FileTexture(_stemOf(image));
+        // A font page's slice texture (`<font>_page<n>`) or an inline image.
+        final texture = FileTexture(
+          image == null ? '${_stemOf(fontFile)}_page$pg' : _stemOf(image),
+        );
         out.add((
           layer + (shadow ? 0.5 : 0.6),
           draw(

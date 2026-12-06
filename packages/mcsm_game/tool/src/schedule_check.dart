@@ -169,11 +169,8 @@ String _meshPath(String mesh) {
   return stem.startsWith('rigs/') ? '$stem.glb' : 'meshes/$stem.glb';
 }
 
-/// The file of a texture's stem, a texture's own file or a font's page
-/// (`../fonts/pexico_small/0`).
-String _texturePath(String stem) => stem.startsWith('../')
-    ? '${stem.substring(3)}.ktx2'
-    : 'textures/$stem.ktx2';
+/// The file of a texture's stem.
+String _texturePath(String stem) => 'textures/$stem.ktx2';
 
 String _pct(int a, int b) => b == 0 ? '-' : '${(100 * a / b).round()} %';
 

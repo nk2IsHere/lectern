@@ -9,7 +9,6 @@ import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:prismarine_render/prismarine_render.dart';
 
 import 'frame_programs.dart';
-import 'shared_targets.dart';
 
 /// A slice's GPU assets, loaded on first use and kept: the translated
 /// shaders from the per-backend bundles
@@ -99,8 +98,6 @@ class Assets implements RenderAssets {
   double loadMs = 0;
   final _textures = LooseMap<String, gpu.Texture>();
 
-  /// The stems [loadTextures] has looked at.
-  final _pngChecked = <String>{};
   final _meshes = LooseMap<String, GpuMesh>();
 
   /// Loads the bundle shards holding [ids] (shader ids `<effect>/<file>`).
@@ -206,27 +203,10 @@ class Assets implements RenderAssets {
       (files?.exists('textures/$stem.ktx2') ??
           sliceGameFile(slice, 'textures/$stem.ktx2') != null);
 
-  /// The font pages among [stems] (`../fonts/<font>/<page>`, the text
-  /// plan's path from textures/), each a PNG of one level under the
-  /// season's fonts/, so [texture] finds them. Every other texture is read
-  /// as stored from its KTX2 file when [texture] first asks for it.
+  /// Every texture is read as stored from its KTX2 file when [texture] first
+  /// asks for it, so there is nothing to load ahead.
   @override
-  Future<void> loadTextures(Iterable<String> stems) async {
-    for (final stem in stems) {
-      // A stem looked at once is not looked at again: the files don't
-      // change while the game runs, and the checks made strings and file
-      // objects every frame.
-      if (!_pngChecked.add(stem) || !stem.startsWith('../fonts/')) continue;
-      final key = '$stem|false';
-      if (_textures.containsKey(key)) continue;
-      // The overlays are read by the page's path without the `..`.
-      final png = sliceGameFile(slice, '${stem.substring(3)}.png');
-      if (png == null) continue;
-      final sw = Stopwatch()..start();
-      _textures[key] = await sharedFileTexture(png);
-      loadMs += sw.elapsedMicroseconds / 1000;
-    }
-  }
+  Future<void> loadTextures(Iterable<String> stems) async {}
 
   /// Slice texture [stem] as stored, every mip and layer, sRGB when [srgb]
   /// (the exe's view of a gamma texture, formats/s2/shaders.md "Surface
