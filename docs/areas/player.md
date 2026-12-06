@@ -1061,6 +1061,10 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ## Open items
 
+- The setup's space figures count one episode's staging at a time (`seasonSizes`, `episodeNeed`), while the tool's
+  `--jobs` stages several episodes at once (measured about 1.3 GB per S1 remake on the workstation). The space while
+  converting and the check before each episode do not yet scale with Parallel Tasks; a disk that fills mid-way fails
+  the episodes it stops, which the next update makes again.
 - `game_menu_data_test` fails on a computer whose S2 store holds no playthrough of Ep202, as on Windows. Ep107's and
   Ep108's cards are black in that test.
 - Not run: the menu's turn into the setup after Settings, Game chose a new place and its conversion started, and the
