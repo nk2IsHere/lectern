@@ -864,6 +864,13 @@ class RenderHost {
     if (_aheadWaiting.isNotEmpty) _queue(_aheadWaiting.removeAt(0));
   }
 
+  /// Starts the quiet after a switch, in which no background warm-up lists
+  /// or makes ready ([RenderHost._quietMs]). Call it when the game's frame
+  /// with the switch is applied, before the hold awaits anything.
+  void switchAsked() => _switchedAt
+    ..reset()
+    ..start();
+
   /// Makes ready what every agent of [scene] could draw, shown or hidden
   /// (EffectPasses.sceneDraws), when the scene comes on screen (still
   /// hidden, maybe, behind its opening black-out):
@@ -873,9 +880,7 @@ class RenderHost {
   /// game's clamped dt loses the wall time (formats/s2/exe.md "The recap
   /// at the wall clock"). Timed as `load.warm`.
   Future<void> warm(String scene) async {
-    _switchedAt
-      ..reset()
-      ..start();
+    switchAsked();
     await _warm(scene);
     // The quiet after a switch counts from the end of its hold.
     _switchedAt

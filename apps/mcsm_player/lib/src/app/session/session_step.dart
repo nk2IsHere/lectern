@@ -74,6 +74,10 @@ extension _SessionStep on Session {
     onTiming?.call('view.apply', applySw.elapsedMicroseconds / 1000);
     onPhases?.call(f.core.phases);
     _timings(f.core.timings);
+    // The frames that run while the hosts sync would otherwise list the
+    // scene that the open predicts on the build isolate, ahead of the
+    // switch's first plan.
+    if (f.after == null) renderer?.switchAsked();
     final held = Stopwatch()..start();
     if (episode) await syncHosts();
     onTiming?.call('syncHosts', held.elapsedMicroseconds / 1000);
