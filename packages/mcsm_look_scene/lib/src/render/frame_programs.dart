@@ -124,12 +124,23 @@ class FramePrograms {
       for (final MapEntry(:key, :value) in json.entries) {
         records[key] = ShaderRecord(
           (value as Map).cast<String, Object?>(),
-          null,
+          builtIn(out, key),
         );
       }
     }
     return loaded = FramePrograms(libraries, records);
   }
+
+  /// The build of program [id] of the asset folder [out] as a record reads
+  /// it, bundled in the library of its group. The runner makes a draw ready
+  /// ahead of its frame only when both its stages have a library
+  /// (FrameRunner.prepare), else its pipeline, mesh and textures load in
+  /// the frame that first records it.
+  static Map<String, Object?> builtIn(String out, String id) => {
+    'state': 'bundled',
+    'shard': '$out/${id.split('/').first}',
+    'entry': id,
+  };
 
   /// Whether [id] is one of the set's programs.
   bool has(String id) => records.containsKey(id);
