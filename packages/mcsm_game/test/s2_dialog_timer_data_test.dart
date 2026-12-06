@@ -92,6 +92,11 @@ void main() {
     expect((scale as List).first, greaterThan(4), reason: 'the masks grew');
 
     final plan = builder.build(source..scene = shown())!;
+    // A draw that no effect takes is not drawn at all.
+    expect(
+      builder.warnings.where((w) => w.contains('no effect draws')),
+      isEmpty,
+    );
     final pass = plan.passes.whereType<RenderPassPlan>().singleWhere(
       (p) => p.name.startsWith('ui ') && p.name.endsWith(' cam_ui_dialog'),
     );

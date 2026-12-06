@@ -9,7 +9,9 @@
 /// CPU time a frame (`--codec`: with the plan codec's encode and decode),
 /// after `--warm=<s>` seconds of frames built untimed (default 10);
 /// `--census=<file>` writes every shader they draw or dispatch (frames, id),
-/// `--refusals=<file>` the draws made anew that no effect draws;
+/// `--refusals=<file>` the draws made anew that no effect draws, in the
+/// built frames and in each scene's whole listing when it first becomes
+/// active;
 /// `--clock=<file>` each frame's game time; `--window=<w>x<h>` sizes the
 /// frame as the player does; `--forget` lets closed scenes' agents go too.
 /// ```
@@ -189,6 +191,42 @@ void frameRoutePlan(List<String> args) {
       refusals[k] = (n + 1, first);
     };
   }
+  // With --refusals each scene, the UI scenes too, is listed whole when it
+  // first becomes active, as the player's warm-up lists a scene's every
+  // agent, hidden ones and those its Lua made (EffectPasses.warmScene), by
+  // a builder of its own that leaves the drawn frames alone.
+  final warmed = <String>{};
+  final warmBuilder = refusalsFile == null
+      ? null
+      : EffectPasses(
+          ShaderIndex.load(slice)!,
+          prefs: RenderPrefs.fromPrefs(renderPrefs),
+        );
+  void warmActive() {
+    for (final s in g.scenes.active) {
+      if (!warmed.add(s.name)) continue;
+      final w = warmBuilder!.warmScene(
+        RuntimeFrameSource(
+          g.runtime,
+          cameraView: () => view(s.name) ?? source.cameraView(),
+          scene: s.name,
+          step: 0,
+          textOf: source.textOf,
+          texturesOf: source.texturesOf,
+        ),
+        own: true,
+        post: true,
+      );
+      if (w == null) {
+        stdout.writeln('refusals: ${s.name} not listed, no camera');
+        continue;
+      }
+      while (!w.done) {
+        w.next();
+      }
+    }
+  }
+
   // With --programs=<file> the programs that the draws take in the player's
   // runner with the cooked forms of the pulled passes among them. It also
   // counts the draws that read the lightmap or Enlighten coordinates
@@ -278,6 +316,7 @@ void frameRoutePlan(List<String> args) {
       if (dt == null) g.controls.focused = true;
       g.tick(dt ?? 1 / 30);
       source.step = dt ?? 1 / 30;
+      if (warmBuilder != null) warmActive();
       if (check != null) {
         final shown = shownName();
         check.frame(
