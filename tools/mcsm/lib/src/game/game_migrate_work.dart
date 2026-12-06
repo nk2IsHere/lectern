@@ -11,6 +11,7 @@ import 'game_migrate.dart';
 import 'game_migrations.dart';
 import 'game_pack.dart';
 import 'game_remake.dart';
+import 'game_rewrite.dart' as game_rewrite;
 import 'game_update.dart';
 
 /// The slice of the overlay [name] of the game folder with its season and
@@ -161,6 +162,17 @@ final class ToolWork implements MigrationWork {
     ), only: folders);
     for (final d in [copy, made]) {
       if (Directory(d).existsSync()) Directory(d).deleteSync(recursive: true);
+    }
+    return true;
+  }
+
+  @override
+  Future<bool> rewrite(String name, List<String> rewriters) async {
+    final dir = '$game/$name';
+    for (final r in rewriters) {
+      progress('$name rewriting ($r)');
+      final n = game_rewrite.rewriters[r]!(dir, needOrder(game, name));
+      out.writeln('$name: $r changed $n files');
     }
     return true;
   }

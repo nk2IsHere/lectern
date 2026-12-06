@@ -31,7 +31,7 @@ class GameMigrationsCommand extends Command<int> {
     }
     out.writeln('game format $gameFormat, remade below $remakeBelow');
     for (final m in migrations) {
-      final names = [...m.parts, ...m.cook];
+      final names = [...m.parts, ...m.rewriters, ...m.cook];
       out.writeln(
         '${m.from} to ${m.to}: ${m.kind.name}'
         '${names.isEmpty ? '' : ' (${names.join(', ')})'}, '

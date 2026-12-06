@@ -4,6 +4,8 @@
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
+import 'game_rewrite.dart' as game_rewrite;
+
 /// The work of a migration, from the least to the most.
 enum MigrationKind {
   /// No file changes. The files are already right.
@@ -11,6 +13,10 @@ enum MigrationKind {
 
   /// Cook steps run again on the overlay in place.
   recook,
+
+  /// Named rewriters change the overlay's files in place from its own files,
+  /// with no install and no slicer run (game_rewrite.dart).
+  rewrite,
 
   /// Parts of the episode sliced again from the install over a copy of it,
   /// then the copy taken in its place.
@@ -36,8 +42,9 @@ const refreshFolders = {
 };
 
 /// One step of the game folder's format from [from] to [to], with its
-/// [kind], the [cook] steps and the [parts] it names, the [seasons] whose
-/// overlays it touches and a sentence that says what changed ([why]).
+/// [kind], the [cook] steps, the [parts] and the [rewriters] it names, the
+/// [seasons] whose overlays it touches and a sentence that says what changed
+/// ([why]). A refresh or a recook may also name rewriters.
 /// [breaks] is false when a player of the format [from] still reads the
 /// overlays it makes, as after a mark or a record that players ignore.
 final class Migration {
@@ -48,6 +55,7 @@ final class Migration {
     required this.why,
     this.cook = const [],
     this.parts = const [],
+    this.rewriters = const [],
     this.seasons = const {'s1', 's2'},
     this.breaks = true,
   });
@@ -57,6 +65,7 @@ final class Migration {
   final String why;
   final List<String> cook;
   final List<String> parts;
+  final List<String> rewriters;
   final Set<String> seasons;
   final bool breaks;
 
@@ -67,6 +76,7 @@ final class Migration {
     'breaks': breaks,
     if (cook.isNotEmpty) 'cook': cook,
     if (parts.isNotEmpty) 'parts': parts,
+    if (rewriters.isNotEmpty) 'rewriters': rewriters,
     'seasons': seasons.toList()..sort(),
     'why': why,
   };
@@ -106,12 +116,14 @@ const migrations = [
     to: 2,
     kind: MigrationKind.refresh,
     parts: ['materials'],
+    rewriters: ['dropTextureSidecars'],
     cook: ['programs'],
     seasons: {'s1'},
     why:
         "Materials carry their glTF fields from S1's material classification. "
         "S1's programs are the app's and its cook removes those of its "
-        'earlier cooks.',
+        "earlier cooks. S1's textures are described by their KTX2 files "
+        'alone: the `.json` beside each goes.',
   ),
 ];
 
@@ -133,13 +145,14 @@ const remakeBelow = 0;
 const formatCookVersion = 5;
 
 /// The work that brings an overlay from [from] to [to]. It is one remake, or
-/// the [parts] sliced again and then the [cook] steps, or nothing but the new
-/// format when [steps] are all marks.
+/// the [parts] sliced again, then the [rewriters] and then the [cook] steps,
+/// or nothing but the new format when [steps] are all marks.
 typedef MigrationPlan = ({
   int from,
   int to,
   bool remake,
   List<String> parts,
+  List<String> rewriters,
   List<String> cook,
   List<Migration> steps,
 });
@@ -159,7 +172,8 @@ final class NewerFormat implements Exception {
 /// Returns the plan of the overlay [overlay] of [season] at [format], or null
 /// when it is current. A remake anywhere in the steps makes the plan that
 /// remake alone. Otherwise the refreshes' parts run once in the order of
-/// their first step and the cook steps run once in [cookSteps]' order.
+/// their first step, then the rewriters once in that order and the cook
+/// steps once in [cookSteps]' order.
 /// Throws [NewerFormat] above [current].
 MigrationPlan? planFor(
   String overlay,
@@ -182,6 +196,10 @@ MigrationPlan? planFor(
       for (final m in steps)
         if (m.kind == MigrationKind.refresh) ...m.parts,
   };
+  final rewriters = <String>{
+    if (!remake)
+      for (final m in steps) ...m.rewriters,
+  };
   final cook = {
     if (!remake)
       for (final m in steps) ...m.cook,
@@ -191,6 +209,7 @@ MigrationPlan? planFor(
     to: current,
     remake: remake,
     parts: parts.toList(),
+    rewriters: rewriters.toList(),
     cook: [
       for (final c in cookSteps)
         if (cook.contains(c)) c,
@@ -200,11 +219,12 @@ MigrationPlan? planFor(
 }
 
 /// The kinds of [plan] as a line, such as `remake`, `mark` or
-/// `refresh (textures); recook (agents)`.
+/// `refresh (textures); rewrite (dropTextureSidecars); recook (agents)`.
 String planText(MigrationPlan plan) => plan.remake
     ? 'remake'
     : [
         if (plan.parts.isNotEmpty) 'refresh (${plan.parts.join(', ')})',
+        if (plan.rewriters.isNotEmpty) 'rewrite (${plan.rewriters.join(', ')})',
         if (plan.cook.isNotEmpty) 'recook (${plan.cook.join(', ')})',
       ].join('; ').ifEmpty('mark');
 
@@ -214,8 +234,8 @@ extension on String {
 
 /// Returns the problems of [registry] as one chain from 0 to [current], such
 /// as a gap, a step of more than one format, a kind without the steps it
-/// runs or a step that the cook or the slicer does not know. Empty when the
-/// chain is whole.
+/// runs or a step that the cook, the slicer or the rewriters do not know.
+/// Empty when the chain is whole.
 List<String> registryProblems({
   List<Migration> registry = migrations,
   int current = gameFormat,
@@ -241,15 +261,26 @@ List<String> registryProblems({
     for (final p in m.parts) {
       if (!refreshFolders.containsKey(p)) out.add('$name: no slicer part $p');
     }
+    for (final r in m.rewriters) {
+      if (!game_rewrite.rewriters.containsKey(r)) {
+        out.add('$name: no rewriter $r');
+      }
+    }
     switch (m.kind) {
       case MigrationKind.recook when m.cook.isEmpty:
         out.add('$name: a recook names no cook step');
       case MigrationKind.refresh when m.parts.isEmpty:
         out.add('$name: a refresh names no part');
+      case MigrationKind.rewrite when m.rewriters.isEmpty:
+        out.add('$name: a rewrite names no rewriter');
+      case MigrationKind.rewrite when m.parts.isNotEmpty:
+        out.add('$name: a rewrite names slicer parts');
       case MigrationKind.mark when m.breaks:
         out.add('$name: a mark cannot break the players before it');
       case MigrationKind.mark || MigrationKind.remake
-          when m.cook.isNotEmpty || m.parts.isNotEmpty:
+          when m.cook.isNotEmpty ||
+              m.parts.isNotEmpty ||
+              m.rewriters.isNotEmpty:
         out.add('$name: a ${m.kind.name} names steps it does not run');
       default:
     }

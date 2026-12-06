@@ -29,6 +29,9 @@ abstract interface class MigrationWork {
   /// the copy in its place.
   Future<bool> refresh(String name, List<String> parts);
 
+  /// Runs the [rewriters] on the season or episode [name] in place.
+  Future<bool> rewrite(String name, List<String> rewriters);
+
   /// Makes the episode [name] again whole and puts it in place.
   Future<bool> remake(String name);
 
@@ -134,8 +137,9 @@ typedef MigrationRun = ({int done, int held, int failed});
 /// then the overlay gets the new format and a provenance step at the tools'
 /// [commit] (none in a release). The reminder of `game update` lists the
 /// slicer's commits since that step. A season follows
-/// its episodes. It is balanced after a refresh or a remake of one of them,
-/// takes their lowest format and waits while one of them is held or failed.
+/// its episodes. It runs its plan's rewriters, is balanced after a refresh or
+/// a remake of one of them, takes their lowest format and waits while one of
+/// them is held or failed.
 /// An overlay left with `migrating:` by a crash runs its plan again from its
 /// start. [plans] runs those plans alone, by default every plan of
 /// [migrationPlans].
@@ -173,6 +177,15 @@ Future<MigrationRun> runMigrations(
         continue;
       }
       writeMigrationState(t.dir, format: plan.from, migrating: current);
+      if (plan.rewriters.isNotEmpty &&
+          !await work.rewrite(t.name, plan.rewriters)) {
+        out.writeln(
+          '${t.name}: the migration to format $current failed; it runs again '
+          'at the next update',
+        );
+        failed++;
+        continue;
+      }
       if (moved.contains(t.season) || plan.remake || plan.parts.isNotEmpty) {
         await work.balance(t.season);
       }
@@ -205,6 +218,9 @@ Future<MigrationRun> runMigrations(
       ok = await work.remake(t.name);
     } else {
       if (plan.parts.isNotEmpty) ok = await work.refresh(t.name, plan.parts);
+      if (ok && plan.rewriters.isNotEmpty) {
+        ok = await work.rewrite(t.name, plan.rewriters);
+      }
       if (ok && plan.cook.isNotEmpty) ok = await work.recook(t.dir, plan.cook);
     }
     if (!ok) {

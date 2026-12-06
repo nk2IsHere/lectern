@@ -54,6 +54,12 @@ final class _Work implements MigrationWork {
   }
 
   @override
+  Future<bool> rewrite(String name, List<String> rewriters) async {
+    calls.add('rewrite $name ${rewriters.join(',')}');
+    return !failing.contains(name);
+  }
+
+  @override
   Future<bool> remake(String name) async {
     calls.add('remake $name');
     return !failing.contains(name);
@@ -92,7 +98,10 @@ void main() {
   test("the materials' step refreshes both seasons' materials part, S2's "
       'shaders too, and recooks their programs', () {
     for (final (season, text) in const [
-      ('s1', 'refresh (materials); recook (programs)'),
+      (
+        's1',
+        'refresh (materials); rewrite (dropTextureSidecars); recook (programs)',
+      ),
       ('s2', 'refresh (materials, shaders); recook (programs)'),
     ]) {
       final plan = planFor('ep', 1, season)!;
@@ -137,16 +146,20 @@ void main() {
             to: 4,
             kind: MigrationKind.refresh,
             parts: ['sounds'],
+            rewriters: ['dropSounds'],
             why: '',
           ),
+          Migration(from: 4, to: 5, kind: MigrationKind.rewrite, why: ''),
         ],
-        current: 5,
+        current: 6,
       ),
       [
         '2 to 3: follows format 1',
         '2 to 3: a recook names no cook step',
         '3 to 4: no slicer part sounds',
-        'the chain ends at 4, the tools write 5',
+        '3 to 4: no rewriter dropSounds',
+        '4 to 5: a rewrite names no rewriter',
+        'the chain ends at 5, the tools write 6',
       ],
     );
   });
@@ -316,6 +329,42 @@ void main() {
       );
       // Current now, with nothing more to run.
       expect(migrationPlans(game, registry: _registry, current: 3), isEmpty);
+    });
+
+    test('rewriters run after the parts in each episode and in the season '
+        'before its balance', () async {
+      folder(ep1: 3, ep2: 3);
+      final work = _Work();
+      final r = await runMigrations(
+        game,
+        work,
+        out: StringBuffer(),
+        progress: (_) {},
+        registry: const [
+          ..._registry,
+          Migration(
+            from: 3,
+            to: 4,
+            kind: MigrationKind.refresh,
+            parts: ['materials'],
+            rewriters: ['dropTextureSidecars'],
+            cook: ['programs'],
+            why: '',
+          ),
+        ],
+        current: 4,
+      );
+      expect((r.done, r.failed), (3, 0));
+      expect(work.calls, [
+        'refresh ep1 materials',
+        'rewrite ep1 dropTextureSidecars',
+        'recook ep1 programs',
+        'refresh ep2 materials',
+        'rewrite ep2 dropTextureSidecars',
+        'recook ep2 programs',
+        'rewrite s1 dropTextureSidecars',
+        'balance s1',
+      ]);
     });
 
     test('a failed migration stays in the journal and runs again', () async {
