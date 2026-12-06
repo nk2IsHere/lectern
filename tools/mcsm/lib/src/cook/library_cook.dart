@@ -69,7 +69,8 @@ LibraryNeeds _needs(LibraryEntry e) {
     if (uri == null) return null;
     final path = uri.split('#').first;
     return files.putIfAbsent(path, () {
-      final f = overlayGameFile(slice, path);
+      // A surface that the episodes share is in the season's overlay.
+      final f = sliceGameFile(slice, path);
       if (f == null) return null;
       final hash = path.split('/').last.split('.').first;
       return LibraryFile.parse(hash, f.readAsString());

@@ -122,12 +122,18 @@ class CookCommand extends Command<int> {
         'cook: $_failures programs did not compile, which the player cannot '
         'draw; fix them and cook again',
       );
-      return 1;
     }
-    return 0;
+    if (_refused > 0) {
+      out.writeln(
+        'cook: $_refused library entries refused, whose materials the player '
+        'cannot draw; fix their files and cook again',
+      );
+    }
+    return _failures > 0 || _refused > 0 || _noImpellerc ? 1 : 0;
   }
 
-  var _failures = 0;
+  var _failures = 0, _refused = 0;
+  var _noImpellerc = false;
 
   /// Prints each program of [failed] with its compiler's message.
   void _failed(Map<String, String>? failed) {
@@ -209,6 +215,16 @@ class CookCommand extends Command<int> {
     } else if (argResults!['programs'] == true) {
       final t = Stopwatch()..start();
       final impellerc = mcsmImpellerc();
+      // Without the bundles the cooked cache is not whole (pulledDir) and
+      // the player draws no library form, so the cook keeps the old forms.
+      if (impellerc == null) {
+        out.writeln(
+          'programs: no impellerc to compile the library forms with, the '
+          'old ones kept: set PRISMARINE_IMPELLERC or build the player once',
+        );
+        _noImpellerc = true;
+        return;
+      }
       replaced
         ..addAll(packedUnder(slice, 'cooked/shaders/programs'))
         ..addAll(packedUnder(slice, 'cooked/shaders/bundle'))
@@ -222,14 +238,15 @@ class CookCommand extends Command<int> {
       final p = await cookPrograms(slice, dest, impellerc: impellerc);
       final r = p.report;
       out.writeln(
-        'programs: ${p.written} written, ${p.refused.length} refused'
-        '${r == null ? ' (no impellerc: not compiled)' : ', ${r.bundled} bundled, ${r.failed.length} failed'}'
-        ', ${t.elapsedMilliseconds} ms',
+        'programs: ${p.written} written, ${p.refused.length} refused, '
+        '${r!.bundled} bundled, ${r.failed.length} failed, '
+        '${t.elapsedMilliseconds} ms',
       );
       for (final f in p.refused) {
         out.writeln('  refused: $f');
       }
-      _failed(r?.failed);
+      _refused += p.refused.length;
+      _failed(r.failed);
     }
     final progress = argResults!['progress'] == true;
     final name = slice.substring(slice.lastIndexOf('/') + 1);
