@@ -8,12 +8,10 @@
 /// `--build-from=<t>` builds every frame from t on and prints the builds'
 /// CPU time a frame (`--codec`: with the plan codec's encode and decode),
 /// after `--warm=<s>` seconds of frames built untimed (default 10);
-/// `--census=<file>` writes every shader they draw or dispatch (frames, id),
-/// `--refusals=<file>` the draws made anew that no effect draws, in the
-/// built frames and in each scene's whole listing when it first becomes
-/// active;
-/// `--clock=<file>` each frame's game time; `--window=<w>x<h>` sizes the
-/// frame as the player does; `--forget` lets closed scenes' agents go too.
+/// `--census=<file>` writes every shader they draw or dispatch, `--refusals=
+/// <file>` the draws that no effect draws, in the frames and in each scene's
+/// listing as it becomes active; `--clock=<file>` each frame's game time;
+/// `--window=<w>x<h>` sizes the frame; `--forget` lets closed scenes go.
 /// ```
 /// dart run tool/route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]
