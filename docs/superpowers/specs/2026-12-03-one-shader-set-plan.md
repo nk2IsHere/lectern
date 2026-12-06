@@ -696,6 +696,19 @@ Done: every S2 draw takes an effect of the app or a library form of the episode'
 - The census after E1 (`census/e1/`, `summary_after.txt`): over the same routes and frames (4, 149, 338, 422, 202, 255
   and 41) no draw takes no effect and no run logs `no effect draws`, against 69 to 4,819 draws made anew per route
   before.
+- The gate of the migrated game folder (`$MCSM_DATA/evidence/refusals/`). The landing gate against a copy of the
+  whole game folder migrated in a container without impellerc lost the dialog timer's bar and the struggle QTE's
+  prompt. The cook wrote the library forms without their bundles and exited 0, so the cooked cache was not whole,
+  `SliceAssets.library` was null and every library draw was refused, its reason given as `moved` for any material
+  whose transform agents move. The cook now fails without impellerc and on a refused entry, and it reads a surface
+  through the overlay's chain, as the season's balance moves the shared surfaces into the season (a recook after the
+  balance refused every entry). The refusal names the missing index first. `tool/refusal_census.dart` lists every
+  scene of an overlay whole (hidden agents and the UI scenes) through the warm-up and `route_plan --refusals` lists
+  each scene as it opens. Before, on the copy: 177 to 4,696 refused draws per S2 overlay, all of them library draws
+  without an index. After a recook of the eleven S2 overlays: none in 186 to 94,568 draws listed per overlay, once a
+  standard material whose fields sample no texture of their own draws although an agent moves its transform (Ep201's
+  and Ep202's miner mouth `skM1_miner201A_mouthSH`, 4 and 1 draws, its base input empty). `refusals_data_test`
+  fails on a refused draw of the treasure room's and Ep201's scenes.
 - The migration. All nine S2 overlays of the clones (the treasure room, Ep201 to Ep205, Ep201's and Ep205's female
   overlays) and the treehouse go from format 1 to 2 with this tree; each episode's cook writes 470 to 780 MeshLibrary
   and 54 to 78 DepthLibrary forms with none refused or failed, in 18 to 89 s on the Mac (`remigrate_e1.log`). The 15

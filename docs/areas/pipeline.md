@@ -244,8 +244,12 @@ season's install of the same places without the options and without the checks.
   turns them off or chooses another cook. Ep201's cook takes about a minute with the shader cache warm.
 - On an S2 slice the cook writes the library forms of `mesh/mesh_clustered` and of the depth effects for the
   materials with a custom surface or a vertex function (`cook/library_cook.dart`, [look](look.md) "Code") as
-  `cooked/shaders/programs/MeshLibrary/` and `DepthLibrary/`, unpulled and pulled, with `cooked/shaders/library.json`.
-  It compiles nothing else: every other draw is the app's.
+  `cooked/shaders/programs/MeshLibrary/` and `DepthLibrary/`, unpulled and pulled, with `cooked/shaders/library.json`,
+  and compiles them into `cooked/shaders/bundle/`. It compiles nothing else: every other draw is the app's. It reads a
+  material's surface and vertex function through the overlay's chain, as the season's balance moves the surfaces that
+  episodes share into the season. Without impellerc (`PRISMARINE_IMPELLERC`, the release's, the player's engine or an
+  engine under the data folder) the cook keeps the old forms and fails, and so it does on a refused entry: a cache
+  without its bundles is not whole, so the player and the builder draw no library form.
 - S1's programs are effects of the app ([look](look.md) "Code"): an S1 slice's cook compiles no program. On an S1
   slice `mcsm cook --programs` removes the programs that earlier cooks wrote into `shaders/` and `cooked/shaders/`.
 - The cook writes S1's pulled data into `cooked/` ([spec](../superpowers/specs/2026-11-24-s1-cook.md)): each scene's

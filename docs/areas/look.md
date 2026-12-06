@@ -70,8 +70,10 @@ S2's look is in [s2](s2.md).
     Every S2 mesh draw takes an effect of the app or a library form of the episode's cook: the builder chooses the
     draw's program key among the slice's keys (`shaders/keys.json`, [slice](../formats/port/slice.md) "shaders/") as the
     exe chooses its program. The effect follows from the key and the material's description. A draw that no effect takes
-    draws nothing and logs `no effect draws pass <type>` with the test that it fails (`mesh_draw_refusal.dart`, which
-    `route_plan --refusals` counts). `shadowEffect` (`shadow_effect.dart`) gives a shadow map's draw, a local light's
+    draws nothing and logs `no effect draws pass <type>` with the test that it fails (`mesh_draw_refusal.dart`), the
+    missing library index of a cooked cache without its bundles first, which refuses every library draw. A standard
+    material whose texture fields sample no texture of their own, such as a mouth whose base input is empty, draws
+    although an agent moves its UV transform. `shadowEffect` (`shadow_effect.dart`) gives a shadow map's draw, a local light's
     map, a cascade's culled caster or a cascade's row, `depth/shadow` for a key with only those features and a material
     without a vertex function. `gBufferEffect` (`gbuffer_effect.dart`) gives a G-buffer draw `depth/gbuffer`, the plain
     form for a material whose depth passes read none of its values (`depthPlain`: a standard material without an alpha
@@ -288,6 +290,13 @@ S2's look is in [s2](s2.md).
   - `--lua=<t>:<code>` reaches a moment no route leads to, such as a chore started on its own, as the oracle's `lua`
     does on the exe's side;
   - `--cursor` draws the game's cursor at cursor 0, which `--lua=<t>:CursorSetPos(Vector(x, y, 0))` moves.
+- The refusal census counts the draws that no effect draws. `tool/refusal_census.dart <overlay>...` (`sceneRefusals`)
+  lists every scene of an S2 overlay whole as the slice gives it, hidden agents and the UI scenes included, through
+  the player's warm-up, and exits 1 on a refused draw. A scene whose agents come only from its `.fscene`, such as the
+  treasure room's main scene, lists none there. `route_plan --refusals=<file>` counts the refused draws of the built
+  frames along a route and of each scene's whole listing when it first becomes active, the agents that its Lua made
+  included. `refusals_data_test` fails on a refused draw of the treasure room's scenes and of Ep201's Beacontown
+  and UI scenes.
 - `research/2026-12-04/material_reader/compare.dart <slice>` compares, for every material of a slice, the switches
   that the S2 builder takes from the glTF description with the compiled record's and the chain's;
   `write_overlay.dart` writes the glTF materials of a game folder's overlay into a folder that a mod overlay can apply
