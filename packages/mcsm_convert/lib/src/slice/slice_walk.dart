@@ -83,8 +83,8 @@ class SliceWalk {
   /// own scene. [luaCallbacks] maps a global Lua function to the chores its
   /// script plays, as `default`, on the agents whose props name it.
   /// [animCover] (joints of a skeleton an animation moves, joints it has)
-  /// binds the clips of agents the Lua picks. [preloadPackages] and
-  /// [dialogHomes]: preload_packages.dart. Rules: pipeline.md "Slicing".
+  /// binds the clips of agents the Lua picks. [dialogHomes]:
+  /// preload_packages.dart. Rules: pipeline.md "Slicing".
   SliceGraph walk(
     String sceneName, {
     List<String> overlayScenes = const [],
@@ -95,7 +95,6 @@ class SliceWalk {
     Map<String, List<String>> dialogChainScenes = const {},
     Map<String, Set<String>> luaCallbacks = const {},
     (int, int) Function(String animation, String skeleton)? animCover,
-    bool preloadPackages = false,
     Map<String, String> dialogHomes = const {},
   }) {
     return _Walk(
@@ -109,7 +108,6 @@ class SliceWalk {
       dialogChainScenes: dialogChainScenes,
       luaCallbacks: luaCallbacks,
       animCover: animCover,
-      preloadPackages: preloadPackages,
       dialogHomes: dialogHomes,
     ).run();
   }
@@ -129,7 +127,6 @@ class _Walk {
     required this.dialogChainScenes,
     required this.luaCallbacks,
     required this.animCover,
-    required this.preloadPackages,
     required this.dialogHomes,
   });
   final SliceWalk w;
@@ -139,7 +136,6 @@ class _Walk {
   final Map<String, List<String>> dialogChainScenes;
   final Map<String, Set<String>> luaCallbacks;
   final (int, int) Function(String animation, String skeleton)? animCover;
-  final bool preloadPackages;
   final Map<String, String> dialogHomes;
 
   SliceInput get input => w.input;

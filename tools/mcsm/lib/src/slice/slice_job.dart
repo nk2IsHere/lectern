@@ -270,7 +270,6 @@ class SliceRun {
             extraRoots: luaProps,
             luaCallbacks: luaCallbacks,
             animCover: (anm, skl) => _animCover(input, anm, skl),
-            preloadPackages: SliceSeason.of(inst.profile).preloadPackages,
             dialogHomes: ep?.dialogs ?? dialogSceneMap(input.root, syms.nameOf),
           );
       warnings = <String>[...early];
@@ -527,11 +526,10 @@ class SliceRun {
     // (`<set>.prop`), and the `<Project>` location's props (project.prop, the
     // prefs' parent chain; ResourceLocationGetNames): walked as extra roots.
     final luaProps = <String>{
-      ...luaNamedFiles(
-        [...luaConstants, for (final d in vfs.sets) d.setName],
-        (n) => vfs.resolve(n) != null,
-        overlays: SliceSeason.of(inst.profile).overlays,
-      ),
+      ...luaNamedFiles([
+        ...luaConstants,
+        for (final d in vfs.sets) d.setName,
+      ], (n) => vfs.resolve(n) != null),
       for (final MapEntry(key: set, value: files) in setFiles.entries)
         if (locationOf[set] == '<Project>')
           for (final f in files)

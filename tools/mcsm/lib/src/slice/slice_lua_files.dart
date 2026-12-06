@@ -13,15 +13,14 @@ List<String> altMeshes(Iterable<String> meshes, List<Set<String>> families) {
   return out.toList()..sort();
 }
 
-/// The props, chores, dialogs, animations, input maps, textures, meshes and
-/// walk boxes Lua names by string, and the overlays with [overlays]: each
+/// The props, chores, dialogs, animations, input maps, textures, meshes,
+/// walk boxes and overlays Lua names by string: each
 /// constant as given (when it has one of those extensions) or with the
 /// extension appended, when [exists] (the mount resolves it).
 Set<String> luaNamedFiles(
   Iterable<String> constants,
-  bool Function(String) exists, {
-  bool overlays = false,
-}) {
+  bool Function(String) exists,
+) {
   final exts = [
     '.prop',
     '.chore',
@@ -33,7 +32,7 @@ Set<String> luaNamedFiles(
     // which the crafting table's slot shows by SetD3DMeshOnAgent).
     '.d3dmesh',
     '.wbox',
-    if (overlays) '.overlay',
+    '.overlay',
   ];
   return {
     for (final c in constants)

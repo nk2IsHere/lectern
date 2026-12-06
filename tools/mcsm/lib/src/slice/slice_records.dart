@@ -18,39 +18,21 @@ extension _SliceRecords on SliceRun {
       // Particle emitters' properties and sprites.
       'particle',
       'sprite',
-      // S2: preload packages, the dialog settings, the language lookup map,
-      // blend graphs and their managers.
+      // The preload packages; S2: the dialog settings, the language lookup
+      // map, blend graphs and their managers.
       'preloadpackagerts',
       'preloadpackagertd',
       'dss',
       'llm',
       'bgh',
       'bgm',
-      // S2: the overlays (save indicator, loading screen) Lua names.
+      // The overlays Lua names (the save indicator, the loading screen, the
+      // cloud-save icons).
       'overlay',
     ]) {
       if (preloadOnly && !ext.startsWith('preloadpackage')) continue;
       for (final n in (g.files[ext] ?? const <String>{}).toList()..sort()) {
         record(n, ext);
-      }
-    }
-    _preloadPackageRecords();
-  }
-
-  /// Records the preload packages of the scenes and dialogs that the walk
-  /// holds without walking them (SliceSeason.preloadPackageRecords), each
-  /// `<scene>.scene.preloadpackagerts` and `<dlog>.dlog.preloadpackagertd`
-  /// that the boot has (formats/telltale/scene.md "Preload packages").
-  void _preloadPackageRecords() {
-    if (!SliceSeason.of(inst.profile).preloadPackageRecords) return;
-    for (final (ext, kind) in const [
-      ('scene', 'preloadpackagerts'),
-      ('dlog', 'preloadpackagertd'),
-    ]) {
-      for (final n in (g.files[ext] ?? const <String>{}).toList()..sort()) {
-        if (input.nameOf(crc64OfName('$n.$kind')) case final String p) {
-          record(p, kind);
-        }
       }
     }
   }
@@ -116,11 +98,10 @@ extension _SliceRecords on SliceRun {
     // Particle properties for the runtime (formats/telltale/visual/
     // particles.md "`.particle`"): each
     // animation's name and its 1024 × 12 baked float samples (offset xyz,
-    // unused, a 2×2 corner matrix, colour RGBA over normalised life). S2's
-    // renderer samples the embedded maps, each texel the float in the map's
-    // format (formats/s2/particles.md "`.particle`"), so S2 slices list the
-    // maps' formats.
-    final maps = SliceSeason.of(inst.profile).shaders;
+    // unused, a 2×2 corner matrix, colour RGBA over normalised life), and
+    // the formats of the embedded maps, which S2's renderer samples, each
+    // texel the float in the map's format (formats/s2/particles.md
+    // "`.particle`").
     for (final n
         in (g.files['particle'] ?? const <String>{}).toList()..sort()) {
       asset(n, 'particle', () {
@@ -139,11 +120,10 @@ extension _SliceRecords on SliceRun {
           utf8.encode(
             jsonText({
               'name': root['mName'],
-              if (maps)
-                'maps': [
-                  for (final t in (root.extra['textures'] as List? ?? const []))
-                    if (t is MetaObject) _mapFormat(t['mSurfaceFormat']),
-                ],
+              'maps': [
+                for (final t in (root.extra['textures'] as List? ?? const []))
+                  if (t is MetaObject) _mapFormat(t['mSurfaceFormat']),
+              ],
               'animations': [
                 for (var i = 0; i < anims.length; i++)
                   {

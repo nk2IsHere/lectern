@@ -86,7 +86,7 @@ void main() {
           },
           extraNames: ['walk.bgh'],
         ),
-      ).walk('a.scene', preloadPackages: true);
+      ).walk('a.scene');
       expect(g.files['preloadpackagerts'], {
         'a.scene.preloadpackagerts',
         'a.scene_lowend.preloadpackagerts',
@@ -98,16 +98,6 @@ void main() {
       expect(u.reason, 'name not in install');
     },
   );
-
-  test('without preloadPackages (S1) the packages stay out', () {
-    final g = SliceWalk(
-      MemSource({
-        'a.scene': scene([agent('a.scene', ps([], {}))]),
-        'a.scene.preloadpackagerts': sceneResources([]),
-      }),
-    ).walk('a.scene');
-    expect(g.files['preloadpackagerts'], isNull);
-  });
 
   test(
     'a dialog\'s preload package stays out when its scene is not walked',
@@ -152,7 +142,6 @@ void main() {
             ),
           ).walk(
             'a.scene',
-            preloadPackages: true,
             dialogHomes: {'here.dlog': 'a.scene', 'there.dlog': 'b.scene'},
           );
       expect(g.files['preloadpackagertd'], {'here.dlog.preloadpackagertd'});

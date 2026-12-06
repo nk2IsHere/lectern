@@ -8,10 +8,7 @@ class SliceSeason {
     required this.choiceLogPrefix,
     this.extraRoots = _none,
     this.previousGameSaves = _none,
-    this.preloadPackages = false,
-    this.preloadPackageRecords = false,
     this.shaders = false,
-    this.overlays = false,
   });
 
   /// The resource sets PlayerChoice.lua enables for male Jesse in the
@@ -33,28 +30,9 @@ class SliceSeason {
   /// any that exists), carried with their pages where the boot has them.
   final List<String> Function() previousGameSaves;
 
-  /// Whether the walk follows the scenes' and dialogs' preload packages
-  /// (what the exe preloads with them). S1 ships them too, but its slices
-  /// predate this and following them would move every live S1 slice.
-  final bool preloadPackages;
-
-  /// Whether the slice records the preload packages of the scenes and
-  /// dialogs it holds without walking the files they list, as the source
-  /// of the episode's schedule (`mcsm cook --schedule`). A season whose
-  /// walk follows them records them with the walk.
-  final bool preloadPackageRecords;
-
   /// Whether the slice carries the season's translated shaders (`shaders/`,
   /// areas/s2.md "The look"): S2 draws with its own SM5 shaders, S1 with our look's.
   final bool shaders;
-
-  /// Whether the slice carries the T3Overlay files the season's Lua names
-  /// (`"ui_autoSave.overlay"` for the Save Overlay pref, the loading screen,
-  /// the cloud-save icons) with their sprites and textures, for the save
-  /// indicator and the loading screen (formats/s2/overlays.md). S1 ships
-  /// them too; carrying its Lua-named ones would move every live S1 slice
-  /// (its prefs' overlays come through `project_overlay.prop`).
-  final bool overlays;
 
   static List<String> _none() => const [];
 
@@ -124,7 +102,6 @@ class SliceSeason {
   static const s1 = SliceSeason._(
     jesseMaleSets: _s1Jesse,
     choiceLogPrefix: 'generatedLog10',
-    preloadPackageRecords: true,
   );
 
   static const s2 = SliceSeason._(
@@ -132,9 +109,7 @@ class SliceSeason {
     choiceLogPrefix: 'generatedLog20',
     extraRoots: _s2Roots,
     previousGameSaves: _s2PreviousGameSaves,
-    preloadPackages: true,
     shaders: true,
-    overlays: true,
   );
 
   static SliceSeason of(GameProfile game) => switch (game.id) {

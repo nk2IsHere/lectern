@@ -15,8 +15,8 @@ List<String> _preloadPackageNames(String name, String ext) {
   return ['$name.$kind', '${name}_lowend.$kind'];
 }
 
-/// The walk's S2 steps: S1 meshes embed no resources, and S1's slices
-/// don't follow its preload packages (SliceSeason.preloadPackages).
+/// The walk's steps of S2's meshes, which S1's do not take (they embed no
+/// resources), and of both seasons' preload packages.
 extension _PreloadWalk on _Walk {
   /// An S2 mesh's embedded resources (its materials, PropertySets named by
   /// `mhMaterial`): their names are not files, and the textures they hold
@@ -42,7 +42,6 @@ extension _PreloadWalk on _Walk {
   /// dialog whose scene the walk lacks never runs in the slice (the slice
   /// ends where that scene opens), so its package stays out.
   void _addPreloadPackages(String name, String ext) {
-    if (!preloadPackages) return;
     if (dialogHome[name.toLowerCase()] case final home?
         when ext == 'dlog' && !walkedScenes.contains(home.toLowerCase())) {
       return;
