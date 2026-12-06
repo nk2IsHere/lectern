@@ -60,6 +60,9 @@ Future<Balance> balanceSeason(
   final eps = seasonEpisodes(game, season);
   // Balance deletes and puts files by path in each overlay.
   for (final o in [root, for (final e in eps) '$game/$e']) {
+    // Another process may have put the overlay in place anew since this one
+    // read it, such as a remake run apart (game_jobs.dart).
+    SliceOverlays.forget(o);
     overlayLooseFiles(o, step: 'balance');
   }
   // Each file by its place, `<episode folder>/<path>` or `<season>/<path>`.

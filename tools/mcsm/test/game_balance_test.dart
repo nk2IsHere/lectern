@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_tool/src/game/game_balance.dart';
@@ -117,4 +118,44 @@ void main() {
     final again = await balanceSeason(game, 's1');
     expect((again.moved, again.removed, again.added), (0, 0, 0));
   });
+
+  test(
+    'a balance reads overlays that another process put in place anew',
+    () async {
+      for (final e in ['ep1', 'ep2', 'ep3']) {
+        write('slices/$e/manifest.json', '{"slice": "$e"}');
+        write('slices/$e/animations/clip.glb', 'old');
+        write('slices/$e/textures/t.png', 'same');
+      }
+      final game = '${tmp.path}/game';
+      await buildGameFolder(game, [
+        for (final e in ['ep1', 'ep2', 'ep3'])
+          (season: 's1', name: e, dir: '${tmp.path}/slices/$e'),
+      ]);
+      for (final e in ['ep1', 'ep2']) {
+        write('game/$e/animations/clip.glb', 'new');
+      }
+      for (final o in ['s1', 'ep1', 'ep2', 'ep3']) {
+        packOverlay('$game/$o');
+      }
+      String reads(String e) =>
+          sliceGameFile('$game/$e', 'animations/clip.glb')!.readAsString();
+      // This isolate reads each episode and keeps its archive's index.
+      expect(
+        [
+          for (final e in ['ep1', 'ep2', 'ep3']) reads(e),
+        ],
+        ['new', 'new', 'old'],
+      );
+      // ep3 remade into its archive by another isolate, as a run of
+      // `game update --jobs` remakes each episode in a process of its own.
+      write('game/ep3/animations/clip.glb', 'new');
+      await Isolate.run(() => packOverlay('$game/ep3'));
+      final b = await balanceSeason(game, 's1');
+      expect(b.moved, 1);
+      for (final e in ['ep1', 'ep2', 'ep3']) {
+        expect(reads(e), 'new', reason: e);
+      }
+    },
+  );
 }
