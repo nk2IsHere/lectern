@@ -130,12 +130,13 @@ bool depthLibraryAlpha(LookMaterial m) =>
     (m.base?.texCoord == 0 || m.emptyBase);
 
 /// The static values of a depth library form in the order of its key:
-/// COLOR for entries that read the vertex colour, ALPHA for the G-buffer's
+/// SKINNED for a skinned key, COLOR for entries that read the vertex colour, ALPHA for the G-buffer's
 /// and pre-Z's standard alpha test, OUTPUT_DEPTH for the G-buffer's linear
 /// depth, SURFACE for entries whose custom surface tests the alpha, with
 /// UV1, UV2, DATA and TANGENT for what the surface reads of the mesh and of
 /// its second UV function. Every form reads the mesh's normal.
 const depthLibraryStatics = [
+  'SKINNED',
   'COLOR',
   'ALPHA',
   'OUTPUT_DEPTH',
@@ -195,6 +196,7 @@ class LibraryLayout {
     this.rows,
     this.needs, {
     this.discards = false,
+    this.skinnedVertex = false,
   });
   final List<LibraryMember> members;
   final List<String> samplers;
@@ -204,6 +206,10 @@ class LibraryLayout {
   /// Whether the entry's custom surface discards, the alpha test of its
   /// depth passes.
   final bool discards;
+
+  /// Whether the entry's vertex function has a skinned form, which a skinned
+  /// key's draw takes.
+  final bool skinnedVertex;
 
   Map<String, Object?> toJson() => {
     'members': [
@@ -218,6 +224,7 @@ class LibraryLayout {
       if (needs.uv2) 'uv2',
     ],
     if (discards) 'discards': true,
+    if (skinnedVertex) 'skinnedVertex': true,
   };
 
   static LibraryLayout fromJson(Map j) {
@@ -236,6 +243,7 @@ class LibraryLayout {
         uv2: needs.contains('uv2'),
       ),
       discards: j['discards'] == true,
+      skinnedVertex: j['skinnedVertex'] == true,
     );
   }
 }

@@ -18,6 +18,7 @@ const libraryProgramFolder = 'MeshLibrary';
 /// material's entry in the episode's library.
 typedef LibraryDraw = ({DepthEffect effect, int entry, LibraryLayout layout});
 
+// alloc-cold: a draw made anew, which a kept draw's frame does not make.
 /// Returns the library form of the episode's index [index] that stands for
 /// the slice's main pass program [key] for the material [m] on the mesh
 /// [mesh], as the cook made its forms (library_cook.dart), with its stages'
@@ -25,7 +26,6 @@ typedef LibraryDraw = ({DepthEffect effect, int entry, LibraryLayout layout});
 /// program: a key that the effect does not stand for, a mesh that lacks a
 /// stream that the form reads, or an entry or a form that the cook did not
 /// write.
-// alloc-cold: a draw made anew, which a kept draw's frame does not make.
 LibraryDraw? libraryDraw(
   LibraryIndex index,
   ProgramKey key,
@@ -49,7 +49,7 @@ LibraryDraw? libraryDraw(
   final needs = layout.needs;
   // alloc: a draw made anew
   bool has(String semantic, int set) => mesh.attribute(semantic, set) != null;
-  if (skinned && m.vertex != null ||
+  if (skinned && m.vertex != null && !layout.skinnedVertex ||
       !has('TEXCOORD', 0) ||
       lightmap && !has('TEXCOORD', 5) ||
       enlighten && !has('TEXCOORD', 4) ||
@@ -129,18 +129,17 @@ DepthEffect? _effect(
 /// which take its specialized features.
 final _forms = EffectForms(effectTable['mesh/mesh_clustered']!);
 
-/// Returns the library form of the depth effect of pass type [passType]
-/// (pre-Z 1, shadow map 2, G-buffer 5) in the episode's index [index] that
-/// stands for the slice's program [key] for the material [m] on the mesh
-/// [mesh], with its stages' interfaces from [records], or null for the
-/// slice's program: a material without a vertex function and without a
-/// custom surface that tests the alpha, a key that the effect does not
-/// stand for, a skinned key, a mesh that lacks a stream that the form
-/// reads, or an entry or a form that the cook did not write. The
-/// G-buffer's and pre-Z's form tests the alpha of a material that
-/// [depthLibraryAlpha] takes, whose base texture the draw binds by role, or
-/// runs a custom surface that discards over its texture inputs.
 // alloc-cold: a draw made anew, which a kept draw's frame does not make.
+/// Returns the library form of the depth effect of pass type [passType]
+/// (pre-Z 1, shadow map 2, G-buffer 5) in the episode's index [index] for
+/// the program key [key], the material [m] and the mesh [mesh], with its
+/// stages' interfaces from [records]. Null for a material without a vertex
+/// function and without a custom surface that discards, a key that the
+/// effect does not draw, a skinned key of a vertex function without a
+/// skinned form, a mesh that lacks a stream that the form reads, or an
+/// entry or a form that the cook did not write. The G-buffer's and pre-Z's
+/// form tests the standard alpha of a material that [depthLibraryAlpha]
+/// takes, or runs its custom surface over its texture inputs.
 DepthEffect? depthLibraryDraw(
   LibraryIndex index,
   ProgramKey key,
@@ -157,12 +156,14 @@ DepthEffect? depthLibraryDraw(
   };
   if (key.effect != id ||
       key.dynamicBits & ~dynamics != 0 ||
-      key.staticBits & ~skinningOn != 0) {
+      key.staticBits & ~(skinningOn | skinningCompute) != 0) {
     return null;
   }
   final entryKey = libraryEntryKey(m);
   final layout = index.entries[entryKey];
   if (layout == null) return null;
+  final skinned = key.staticBits & skinningCompute != 0;
+  if (skinned && m.vertex != null && !layout.skinnedVertex) return null;
   final surface = passType != 2 && libraryCustom(m) && layout.discards;
   if (m.vertex == null && !surface) return null;
   final alpha = passType != 2 && !surface && depthLibraryAlpha(m);
@@ -179,6 +180,7 @@ DepthEffect? depthLibraryDraw(
   }
   int bit(bool b) => b ? 1 : 0;
   final formKey = depthLibraryFormKey(effect, {
+    'SKINNED': bit(skinned),
     'COLOR': bit(needs.color),
     'ALPHA': bit(alpha),
     'OUTPUT_DEPTH': bit(depth),

@@ -114,6 +114,8 @@ final class ToolWork implements MigrationWork {
     final folders = [for (final p in parts) ...?refreshFolders[p]];
     progress('$name copying ${folders.join(', ')}');
     copyEpisode(episode, copy, only: folders);
+    // Each part slices into a folder of its own: a part writes the meshes it
+    // reads too, without what another part wrote into them.
     for (final part in parts) {
       progress('$name slicing $part');
       if (await runSlicer([
@@ -121,7 +123,7 @@ final class ToolWork implements MigrationWork {
             installs[s.season]!,
             ...s.args,
             '--only=$part',
-            '--out=$made',
+            '--out=$made/$part',
             '--into=folder',
           ]) !=
           0) {
@@ -134,12 +136,14 @@ final class ToolWork implements MigrationWork {
     if (parts.contains('shaders') && shaders.existsSync()) {
       shaders.deleteSync(recursive: true);
     }
-    final slices = Directory('$made/slices');
-    if (slices.existsSync()) {
+    for (final part in parts) {
+      final slices = Directory('$made/$part/slices');
+      if (!slices.existsSync()) continue;
+      final own = refreshFolders[part] ?? const <String>[];
       for (final root in listSlashed(slices).whereType<Directory>()) {
         for (final f in listSlashed(root, recursive: true).whereType<File>()) {
           final rel = f.path.substring(root.path.length + 1);
-          if (!underAny(rel, folders)) continue;
+          if (!underAny(rel, own)) continue;
           final to = File('$copy/$rel');
           if (to.existsSync()) to.deleteSync();
           to.parent.createSync(recursive: true);

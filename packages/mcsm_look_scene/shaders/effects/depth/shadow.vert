@@ -59,7 +59,15 @@ layout(location = 15) noperspective out float depth;
 
 vec3 world() {
 #if SKINNED
+#ifdef MESH_LIBRARY
+#if LIBRARY_NORMAL
+  return libraryWorldSkinned(vsi0_TEXCOORD7, libraryNormal, libraryColor, vsi0_TEXCOORD7);
+#else
+  return libraryWorldSkinned(vsi0_TEXCOORD7, vec3(0.0), libraryColor, vsi0_TEXCOORD7);
+#endif
+#else
   return vsi0_TEXCOORD7;
+#endif
 #else
   vec4 p = vsi0_POSITION0;
   vec3 local = vec3(fma(p.x, Instance.sMeshPositionScale.x, p.w * Instance.sMeshPositionWScale.x),

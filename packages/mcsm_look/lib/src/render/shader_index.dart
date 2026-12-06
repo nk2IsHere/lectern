@@ -272,8 +272,10 @@ class ShaderIndex {
 /// The name of the pixel stage of the program [key]'s first pass as a slice
 /// files it, `<effect>/<crc>.q<quality>.s<static>.d<dynamic>.p0.frag`,
 /// which orders the main pass's draws as the exe's program order does.
-String programPixelName(ProgramKey key) => _pixelNames[key] ??=
-    // alloc: a name once per program key
+String programPixelName(ProgramKey key) => _pixelNames[key] ??= _pixelName(key);
+
+// alloc-cold: a name once per program key.
+String _pixelName(ProgramKey key) =>
     '${effectFolder(key.effect)}/${key.crc}.q${key.quality}'
     '.s${key.staticBits.toRadixString(16).padLeft(13, '0')}'
     '.d${key.dynamicBits.toRadixString(16).padLeft(8, '0')}.p0.frag';

@@ -76,22 +76,11 @@ LibraryNeeds _needs(LibraryEntry e) {
     });
   }
 
-  // The keys of each Mesh CRC, from the slice's programs.
+  // The keys of each Mesh CRC at quality 0, from the slice's keys.
   final keys = <String, Set<(int, int)>>{};
-  final stem = RegExp(
-    r'/([0-9a-f]{16})\.q0\.s([0-9a-f]+)\.d([0-9a-f]+)\.p0\.frag$',
-  );
-  for (final e in overlayEntries(
-    slice,
-    'shaders/programs/Mesh',
-    recursive: true,
-  )) {
-    final m = stem.firstMatch(e.rel);
-    if (m == null) continue;
-    (keys[m[1]!] ??= {}).add((
-      int.parse(m[2]!, radix: 16),
-      int.parse(m[3]!, radix: 16),
-    ));
+  for (final k in ShaderIndex.load(slice)?.programs.keys ?? <ProgramKey>[]) {
+    if (k.effect != 0 || k.quality != 0) continue;
+    (keys[k.crc] ??= {}).add((k.staticBits, k.dynamicBits));
   }
   final groups =
       SplayTreeMap<String, (Map<String, int>, Map<String, LibraryEntry>)>();
@@ -122,6 +111,11 @@ LibraryNeeds _needs(LibraryEntry e) {
       // surface that tests the alpha, every combination that a draw of the
       // material asks for.
       final discards = _discards(entry);
+      // The skinned keys' forms take a vertex function's skinned form.
+      final skinnedForms = [
+        0,
+        if (entry.vertex?.has('vertexSkinned') ?? true) 1,
+      ];
       if (look.vertex != null || discards) {
         for (final effect in depthLibraryEffects) {
           if (look.vertex == null && effect == 'depth/shadow') continue;
@@ -130,8 +124,12 @@ LibraryNeeds _needs(LibraryEntry e) {
           final surface = !shadow && discards;
           for (final alpha in surface ? const [0] : alphas) {
             for (final out in effect == 'depth/gbuffer' ? const [0, 1] : [0]) {
-              for (final tangent in surface ? const [0, 1] : [0]) {
+              for (final (tangent, skinned) in [
+                for (final t in surface ? const [0, 1] : [0])
+                  for (final k in skinnedForms) (t, k),
+              ]) {
                 final form = {
+                  'SKINNED': skinned,
                   'COLOR': needs.color ? 1 : 0,
                   'ALPHA': alpha,
                   'OUTPUT_DEPTH': out,
@@ -169,8 +167,11 @@ LibraryNeeds _needs(LibraryEntry e) {
             continue;
           }
           final skinned = s & skinningCompute != 0;
-          if (skinned && entry.vertex != null) {
-            refused.add('$entryKey: a skinned key with a vertex function');
+          if (skinned && !(entry.vertex?.has('vertexSkinned') ?? true)) {
+            refused.add(
+              '$entryKey: a skinned key with a vertex function of no skinned '
+              'form',
+            );
             continue;
           }
           // The mesh's tangents and second UV set follow the mesh, which
@@ -237,6 +238,7 @@ void writeLibraryPrograms(
         p.files,
         pixel: stage == 'frag',
         indices: indices,
+        skinned: p.form['SKINNED'] == 1,
       );
       final forms = programForms('mesh/mesh_clustered.$stage', source);
       for (final pulled in const [0, 1]) {
@@ -325,7 +327,13 @@ void writeDepthLibraryPrograms(
     final indices = [for (final e in p.entries) index[e]!];
     final surface = p.form['SURFACE'] == 1;
     final libraries = {
-      'vert': libraryText(p.files, pixel: false, indices: indices),
+      'vert': libraryText(
+        p.files,
+        pixel: false,
+        indices: indices,
+        skinned: p.form['SKINNED'] == 1,
+        uv: surface,
+      ),
       'frag': surface
           ? libraryText(p.files, pixel: true, indices: indices)
           : '',
@@ -376,7 +384,7 @@ void writeDepthLibraryPrograms(
       final forms = programForms('$effect.$stage', source);
       final library = libraries[stage]!;
       for (final pulled in pulls) {
-        final want = {...p.form, 'SKINNED': 0, 'PULLED': pulled};
+        final want = {'SKINNED': 0, ...p.form, 'PULLED': pulled};
         final form = forms.values.firstWhere((f) {
           final s = (f.record['statics'] as Map? ?? const {})
               .cast<String, int>();
@@ -505,7 +513,9 @@ int _pixelRows(LibraryEntry e) =>
 /// surface's and then the vertex function's, where either reads its block
 /// there.
 int _vertexRows(LibraryEntry e) {
-  if (e.vertex?.reads(const {'vertex'}) ?? false) return e.rows;
+  if (e.vertex?.reads(const {'vertex', 'vertexSkinned'}) ?? false) {
+    return e.rows;
+  }
   final s = e.surface;
   return s != null && s.reads(s.vertexNames.difference(const {'vertex'}))
       ? e.vertexRow
@@ -579,6 +589,7 @@ LibraryLayout _layout(LibraryEntry e) {
     e.rows,
     _needs(e),
     discards: _discards(e),
+    skinnedVertex: e.vertex?.has('vertexSkinned') ?? false,
   );
 }
 

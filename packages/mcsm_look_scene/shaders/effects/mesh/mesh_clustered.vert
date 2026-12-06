@@ -362,7 +362,11 @@ void main() {
   // function moves it, as the shipped stages' surfaceDepth has it.
   vec3 still = w;
 #define DEPTH_POSITION still
+#if SKINNED
+  w = libraryWorldSkinned(inWorld, inNormal, libraryColor, w);
+#else
   w = libraryWorld(inPosition, inNormal, libraryColor, w);
+#endif
 #endif
 #ifdef LIBRARY_SURFACE
   uv = libraryUv(inUv0, inUv1, libraryUv2, libraryColor);

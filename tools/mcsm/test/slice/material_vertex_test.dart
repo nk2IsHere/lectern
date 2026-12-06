@@ -65,6 +65,7 @@ GltfMaterial writeWith(
 )!;
 
 void main() {
+  skinnedVertex();
   test('a material offset in the depth programs makes a vertex function', () {
     final v = vertexFunction(
       depthBody(),
@@ -214,5 +215,44 @@ void main() {
       ),
     );
     expect(own(g)['conversions'], {'tint': 'gamma', 'power': 'power'});
+  });
+}
+
+void skinnedVertex() {
+  test("a skinned key's depth stage gives the skinned vertex function", () {
+    final r = record(parameters: [parameter('aaaaaaaaaaaaaaaa', 0)]);
+    final slot = ((r['slots'] as Map)['0'] as Map).cast<String, Object?>();
+    const skinned =
+        '// What every effect reads through.\n'
+        'void shaderMain() {\n'
+        '  OUT(o0, (fma(vec4((IN_TEXCOORD7.z + MATERIAL_BASE(0).x)), '
+        'vec4(Camera.sViewProjectionMatrix[2]), '
+        'vec4(fma(vec4(IN_TEXCOORD7.x), vec4(Camera.sViewProjectionMatrix[0]), '
+        'vec4((IN_TEXCOORD7.y * Camera.sViewProjectionMatrix[1]))))) + '
+        'Camera.sViewProjectionMatrix[3]));\n'
+        '}\n';
+    final v = vertexFunction(
+      depthBody(),
+      slot,
+      (k) => k == 'aaaaaaaaaaaaaaaa' ? 'Material - Offset' : null,
+      skinnedBody: skinned,
+    )!;
+    expect(
+      v.text,
+      contains(
+        'vec3 vertexSkinned_${v.hash}(vec3 inWorld, vec3 inNormal, '
+        'vec4 inColor) {\n'
+        '  return vec3(inWorld.x, inWorld.y, (inWorld.z + offset));\n'
+        '}',
+      ),
+    );
+    // Without the skinned stage the file holds the plain function alone.
+    final plain = vertexFunction(
+      depthBody(),
+      slot,
+      (k) => k == 'aaaaaaaaaaaaaaaa' ? 'Material - Offset' : null,
+    )!;
+    expect(plain.text, isNot(contains('vertexSkinned')));
+    expect(plain.hash, isNot(v.hash));
   });
 }

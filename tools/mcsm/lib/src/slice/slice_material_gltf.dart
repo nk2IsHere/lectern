@@ -136,6 +136,7 @@ GltfMaterialsSummary writeGltfMaterials(
           vertexBody: bodies.vertexOf,
           lobe: bodies.lobe,
           depth: bodies.depth,
+          depthSkinned: bodies.depthSkinned,
           backFaces: bodies.backFaces,
           texture: doc.texture,
           name: names.of,
@@ -452,6 +453,27 @@ class _MeshBodies {
     }
     return false;
   });
+
+  /// The vertex stage's body of the first of pre-Z, the G-buffer and the
+  /// shadow that has a program of [crc] at the skinned key, the world
+  /// position from the frame's skinning.
+  String? depthSkinned(String crc) {
+    for (final effect in const [
+      'ScenePreZ',
+      'SceneGBuffer',
+      'SceneShadowMap',
+    ]) {
+      for (final s in _stages[(effect, crc)] ?? const <String>[]) {
+        if (!s.contains('.s0000000000008.d00000000.') || !s.endsWith('.vert')) {
+          continue;
+        }
+        final vertex = _text(s);
+        final body = vertex == null ? null : _body(vertex);
+        if (body != null) return body;
+      }
+    }
+    return null;
+  }
 
   /// The vertex and pixel stages of the first of pre-Z, the G-buffer and
   /// the shadow that has a program of [crc] at the plain key.

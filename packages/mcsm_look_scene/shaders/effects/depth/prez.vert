@@ -24,9 +24,17 @@ precision highp int;
 
 #if !SKINNED
 #include "bodies/buffer_object.glsl"
+#else
+#ifdef LIBRARY_SURFACE
+#include "bodies/buffer_object.glsl"
+#endif
 #endif
 #if !SKINNED || ALPHA
 #include "bodies/buffer_instance.glsl"
+#else
+#ifdef LIBRARY_SURFACE
+#include "bodies/buffer_instance.glsl"
+#endif
 #endif
 #if SKINNED
 layout(location = 0) in vec3 vsi0_TEXCOORD7;
@@ -65,6 +73,13 @@ void main() {
 #endif
 #if SKINNED
   vec3 w = vsi0_TEXCOORD7;
+#ifdef MESH_LIBRARY
+#if LIBRARY_NORMAL
+  w = libraryWorldSkinned(w, libraryNormal, libraryColor, w);
+#else
+  w = libraryWorldSkinned(w, vec3(0.0), libraryColor, w);
+#endif
+#endif
 #else
   vec4 p = vsi0_POSITION0;
   vec3 local = vec3(fma(p.x, Instance.sMeshPositionScale.x, p.w * Instance.sMeshPositionWScale.x),
@@ -84,8 +99,12 @@ void main() {
 #endif
 #ifdef LIBRARY_SURFACE
   vec3 n = libraryNormal;
+#if SKINNED
+  librarySurfaceVertex(0u, w, surfaceUnit(n));
+#else
   librarySurfaceVertex(0u, w, surfaceUnit(vec3(onRow(n, Object.sWorldMatrix[0]), onRow(n, Object.sWorldMatrix[1]),
                                                onRow(n, Object.sWorldMatrix[2]))));
+#endif
 #endif
 #if ALPHA
   vec2 uv = fma(vsi1_TEXCOORD0, Instance.sTexCoordTransform0.zw, Instance.sTexCoordTransform0.xy);

@@ -98,7 +98,9 @@ translated stage, with the blocks `Instance`, `Object`, `Camera` and `Scene` und
 pre-shaders that the position reads as local values. `parameters` holds the members' values, `runtime` their agent
 properties and `conversions` their conversions, as for a values function. Ep201's moving materials add a world offset of
 the material's or sway the vertex by the material's wave with the scene's material time, the normal and the vertex
-colour. A material whose world position
+colour. Where the slice has the depth programs at the skinned key, the file also holds `vec3
+vertexSkinned_<hash>(vec3 inWorld, vec3 inNormal, vec4 inColor)`, the steps of that stage from the world position that
+the frame's skinning gives, such as the menus' offset of a custom surface added to it. A material whose world position
 reads none of its values and no time has no vertex function. A block read of its depth programs' vertex stage is
 then the base texture's transform. [LOCAL material_vertex.dart]
 

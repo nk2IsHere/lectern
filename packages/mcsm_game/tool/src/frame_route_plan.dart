@@ -4,15 +4,14 @@
 /// `--passes=<substring>` filter) and the frame's warnings, building every
 /// frame from a second before each time on. `--out=<dir>` writes the last
 /// time's plan (`plan.json`, `blob/`) for plan_check or `--plan-replay`;
-/// `--digests` prints a hash of that for each time (a `digest` line), a
-/// byte-identity check at many times in one replay.
+/// `--digests` prints a hash of that for each time (a `digest` line).
 /// `--build-from=<t>` builds every frame from t on and prints the builds'
 /// CPU time a frame (`--codec`: with the plan codec's encode and decode),
 /// after `--warm=<s>` seconds of frames built untimed (default 10);
-/// `--census=<file>` writes every shader they draw or dispatch (frames, id);
+/// `--census=<file>` writes every shader they draw or dispatch (frames, id),
+/// `--refusals=<file>` the draws made anew that no effect draws;
 /// `--clock=<file>` each frame's game time; `--window=<w>x<h>` sizes the
-/// frame as the player does; `--forget` lets closed scenes' agents go too;
-/// `--refusals=<file>` writes the draws made anew that no effect draws.
+/// frame as the player does; `--forget` lets closed scenes' agents go too.
 /// ```
 /// dart run tool/route_plan.dart <route.jsonl> --slice=<dir>
 ///     --at=<t>[,<t>...] [--draws=<text>] [--passes=<text>] [--lua=<chunk>]

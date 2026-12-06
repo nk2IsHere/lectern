@@ -29,6 +29,7 @@ class MaterialSource {
     this.uvSets = const {},
     this.lobe = _noLobe,
     this.depth = _noDepth,
+    this.depthSkinned = _noBody,
     this.backFaces = _noBackFaces,
   });
 
@@ -64,6 +65,10 @@ class MaterialSource {
   /// The depth programs of a pass CRC at their plain key, or null when the
   /// slice has none.
   final DepthStages? Function(String crc) depth;
+
+  /// The vertex stage's body of the depth programs of a pass CRC at their
+  /// skinned key, or null when the slice has none.
+  final String? Function(String crc) depthSkinned;
 
   /// Whether the Mesh programs of a CRC flip the normal of a back face.
   final bool Function(String crc) backFaces;
@@ -614,7 +619,12 @@ class _Writer {
     if (alphaTakesVertexColor(stages)) own['alphaFromVertexColor'] = true;
     final VertexFunction? v;
     try {
-      v = vertexFunction(stages.vertexBody, slot, m.name);
+      v = vertexFunction(
+        stages.vertexBody,
+        slot,
+        m.name,
+        skinnedBody: m.depthSkinned(depthCrc!),
+      );
     } on FormatException catch (e) {
       g.vertexRefusal = e.message;
       return;

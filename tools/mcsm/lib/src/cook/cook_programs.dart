@@ -32,6 +32,7 @@ Future<CookedPrograms> cookPrograms(
 }) async {
   final dst = Directory('$out/shaders/programs');
   if (dst.existsSync()) dst.deleteSync(recursive: true);
+  dst.createSync(recursive: true);
   for (final old in ['merged.json', 'library.json']) {
     final f = File('$out/shaders/$old');
     if (f.existsSync()) f.deleteSync();

@@ -35,6 +35,7 @@ class LibraryFile {
     'uv',
     'uv1',
     'vertex',
+    'vertexSkinned',
     if (text(const {'uv', 'uv1'}).contains('values_$hash()')) 'values',
   };
 
@@ -191,28 +192,38 @@ class LibraryEntry {
 
 /// Returns the library of [entries] for a pixel stage ([pixel]) or a vertex
 /// stage, with the files' loaders and functions once each and the
-/// dispatchers on the entry's index `libraryEntry`. The pixel stage's dispatchers are
-/// `librarySurface`, `librarySurfaceNormal` and the vertex stage's
-/// `libraryUv`, `libraryUv1` and `libraryWorld`. An entry's index is its
-/// place in [entries], or its value in [indices] where given.
+/// dispatchers on the entry's index `libraryEntry`. The pixel stage's
+/// dispatchers are `librarySurface` and `librarySurfaceNormal`, the vertex
+/// stage's `libraryUv`, `libraryUv1`, `libraryWorld` and
+/// `libraryWorldSkinned`. A [skinned] form reads the vertex functions'
+/// skinned forms, and a vertex stage without [uv] reads no UV function. An
+/// entry's index is its place in [entries], or its value in [indices] where
+/// given.
 String libraryText(
   List<LibraryEntry> entries, {
   required bool pixel,
   List<int>? indices,
+  bool skinned = false,
+  bool uv = true,
 }) {
+  // A skinned form reads the vertex functions' skinned forms alone, a plain
+  // form the plain ones.
+  final leftOut = skinned ? 'vertex' : 'vertexSkinned';
   final o = StringBuffer();
   final files = <String, LibraryFile>{};
   for (final e in entries) {
     final f = pixel ? e.surface : e.vertex;
     if (f != null) files[f.hash] = f;
     final s = e.surface;
-    if (!pixel && s != null && (s.has('uv') || s.has('uv1'))) {
+    if (!pixel && uv && s != null && (s.has('uv') || s.has('uv1'))) {
       files[s.hash] = s;
     }
   }
   if (pixel) o.write(_pixelHead(entries));
   for (final f in files.values) {
-    final names = pixel ? libraryPixelNames : f.vertexNames;
+    final names = pixel
+        ? libraryPixelNames
+        : f.vertexNames.difference({leftOut});
     if (f.reads(names)) o.write(f.loader());
     o.write(f.text(names));
   }
@@ -262,8 +273,8 @@ String libraryText(
       'vec4 library${name == 'uv' ? 'Uv' : 'Uv1'}(vec2 inTexcoord0, '
       'vec2 inTexcoord1, vec2 inTexcoord2, vec4 inColor)',
       (i, e) => switch (e.surface) {
-        final f? when f.has(name) =>
-          '${_load(f, f.vertexNames.difference(const {'vertex'}))}'
+        final f? when uv && f.has(name) =>
+          '${_load(f, f.vertexNames.difference(_vertexFunctions))}'
               'return ${name}_${f.hash}(inTexcoord0, inTexcoord1, inTexcoord2, '
               'inColor);',
         _ => '',
@@ -275,15 +286,29 @@ String libraryText(
     'vec3 libraryWorld(vec4 inPosition, vec3 inNormal, vec4 inColor, '
     'vec3 world)',
     (i, e) => switch (e.vertex) {
-      final f? =>
+      final f? when !skinned =>
         '${_load(f, const {'vertex'}, row: e.vertexRow)}'
             'return vertex_${f.hash}(inPosition, inNormal, inColor);',
-      null => '',
+      _ => '',
+    },
+    fallback: 'return world;',
+  );
+  dispatch(
+    'vec3 libraryWorldSkinned(vec3 inWorld, vec3 inNormal, vec4 inColor, '
+    'vec3 world)',
+    (i, e) => switch (e.vertex) {
+      final f? when skinned && f.has('vertexSkinned') =>
+        '${_load(f, const {'vertexSkinned'}, row: e.vertexRow)}'
+            'return vertexSkinned_${f.hash}(inWorld, inNormal, inColor);',
+      _ => '',
     },
     fallback: 'return world;',
   );
   return o.toString();
 }
+
+/// The vertex functions of a file, plain and skinned.
+const _vertexFunctions = {'vertex', 'vertexSkinned'};
 
 /// The texture inputs of a library's custom surfaces, the most that one
 /// entry's surface samples.

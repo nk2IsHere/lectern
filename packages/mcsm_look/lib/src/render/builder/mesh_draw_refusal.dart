@@ -6,9 +6,9 @@ part of 'mesh_draws.dart';
 void Function(int passType, String label, ProgramKey key, String reason)?
 sliceProgramCensus;
 
+// alloc-cold: a census of draws made anew.
 /// The first test of the effects' choice for [d]'s draw in pass type
 /// [passType] that the draw fails.
-// alloc-cold: a census of draws made anew.
 String _refusal(BuildFrame f, MeshDraw d, ProgramKey key, int passType) {
   final look = d.look;
   if (look == null) return 'no description';

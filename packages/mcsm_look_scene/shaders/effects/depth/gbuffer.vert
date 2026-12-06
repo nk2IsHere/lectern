@@ -1,21 +1,14 @@
 #version 460 core
-// The vertex stage of SceneGBuffer of Minecraft2.exe for a material whose
-// G-buffer programs read none of its values. The G-buffer's texel holds the
-// view's normal in the exe's spheremap form and the motion since the last
-// frame. OUTPUT_DEPTH adds the linear depth. The main pass tests depth for
-// equality with this pass, which needs the main pass's position to the bit.
-// A skinned mesh has its world position and normal from the frame's
-// skinning. PULLED is the form of a pulled pass. ALPHA passes the
-// standard block's alpha test to the pixel stage. It passes the base
-// texture's coordinates, TEXCOORD0 through the instance's and the material's
-// transforms as the exe's G-buffer stages take them, and the opacity, the
-// cutoff, the block's field bits and the base texture's layer of a pulled
-// draw. An episode's cook writes the library forms of a material that moves
-// its vertices, whose position is its vertex function's
-// (bodies/depth_library.glsl), and those of a custom surface that tests the
-// alpha, which passes what the surface reads (bodies/depth_surface_vertex.glsl).
-// The normal and the motion's last position are the shipped stages', from
-// the mesh's normal and the moved position.
+// The vertex stage of SceneGBuffer of Minecraft2.exe: the view's normal in
+// the exe's spheremap form and the motion since the last frame, and with
+// OUTPUT_DEPTH the linear depth. The main pass tests depth for equality with
+// this pass, which needs its position to the bit. A skinned mesh has its
+// world position and normal from the frame's skinning. PULLED is the form of
+// a pulled pass. ALPHA passes the standard block's alpha test, the base
+// texture's coordinates, the opacity, the cutoff, the field bits and a pulled
+// draw's layer. The library forms of an episode's cook move the vertices by
+// their vertex functions (bodies/depth_library.glsl) and pass what a custom
+// surface that tests the alpha reads (bodies/depth_surface_vertex.glsl).
 precision highp float;
 precision highp int;
 
@@ -50,6 +43,10 @@ vec3 vsi1_NORMAL0;
 #include "bodies/buffer_object.glsl"
 #if !SKINNED || ALPHA
 #include "bodies/buffer_instance.glsl"
+#else
+#ifdef LIBRARY_SURFACE
+#include "bodies/buffer_instance.glsl"
+#endif
 #endif
 #if SKINNED
 layout(location = 0) in vec3 vsi0_TEXCOORD7;
@@ -128,6 +125,9 @@ void main() {
 #if SKINNED
   vec3 w = vsi0_TEXCOORD7;
   vec3 n = vsi1_NORMAL0;
+#ifdef MESH_LIBRARY
+  w = libraryWorldSkinned(w, n, libraryColor, w);
+#endif
 #else
   vec4 p = vsi0_POSITION0;
   vec3 local = vec3(fma(p.x, Instance.sMeshPositionScale.x, p.w * Instance.sMeshPositionWScale.x),

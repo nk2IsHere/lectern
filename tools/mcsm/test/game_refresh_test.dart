@@ -122,7 +122,7 @@ void main() {
         '--episode=Mep1',
         '--views',
         '--only=textures',
-        '--out=${tmp.path}/$form/staging/parts',
+        '--out=${tmp.path}/$form/staging/parts/textures',
         '--into=folder',
       ]);
       final v = views[form] = view(ep);

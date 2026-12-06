@@ -88,7 +88,10 @@ void librarySurfaceVertex(uint v, vec3 w, vec3 n) {
 #endif
   libraryInWorld = vec4(w, 0.0);
   libraryInNormal = vec4(n, 0.0);
-#if LIBRARY_TANGENT
+#if LIBRARY_TANGENT && SKINNED
+  // The frame's skinning gives the tangent in the world.
+  libraryInTangent = libraryTangentIn;
+#elif LIBRARY_TANGENT
   vec3 t = libraryTangentIn.xyz;
   libraryInTangent = vec4(surfaceUnit(vec3(onRow(t, Object.sWorldMatrix[0]), onRow(t, Object.sWorldMatrix[1]),
                                          onRow(t, Object.sWorldMatrix[2]))),

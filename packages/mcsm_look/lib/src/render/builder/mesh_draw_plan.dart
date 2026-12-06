@@ -240,6 +240,7 @@ DrawPlan? _newMeshDrawPlan(
   if (effectDraw == null) {
     final why = _refusal(f, d, key, passType);
     sliceProgramCensus?.call(passType, label, key, why);
+    // alloc: a draw that no effect draws, which a kept frame does not make
     f.context.warnings.add('$label: no effect draws pass $passType ($why)');
     return null;
   }

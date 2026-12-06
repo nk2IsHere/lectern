@@ -50,11 +50,11 @@ bool _baseByRole(BuildFrame f, MeshDraw d, LookMaterial look) {
   return look.base == null || _roleInputs(f, d)[0] != null;
 }
 
+// alloc-cold: a draw made anew, which a kept draw's frame does not make.
 /// The draw of [d]'s main pass by mesh_clustered for the slice's program
 /// [key], or null for the slice's program: a material that the effect
 /// draws, whose UV transforms that agents move are in the description,
 /// and whose texture fields' textures are among its inputs.
-// alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect? _clusteredDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
   final look = d.look;
   if (look == null || !clusteredMaterial(look)) return null;
@@ -74,12 +74,12 @@ DepthEffect? _clusteredDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
   return effect;
 }
 
+// alloc-cold: a draw made anew, which a kept draw's frame does not make.
 /// The draw of [d]'s main pass by a library form of mesh_clustered for the
 /// slice's program [key], or null for the slice's program: a material with
 /// a custom surface or a vertex function, drawn in its own blend class,
 /// whose UV transforms that agents move are in the description and whose
 /// custom surface's textures are among its inputs.
-// alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect? _libraryEffectDraw(BuildFrame f, MeshDraw d, ProgramKey key) {
   final look = d.look;
   if (look == null || !libraryMaterial(look)) return null;
@@ -123,6 +123,7 @@ bool _movesDescribed(LookMaterial look) => libraryCustom(look)
           look.specular?.moved != null ||
           look.emissive?.moved != null;
 
+// alloc-cold: a draw made anew, which a kept draw's frame does not make.
 /// The draw of [d] in pass type [passType] by a depth library form for
 /// the slice's program [key], or null for the slice's program: a material
 /// with a vertex function or a custom surface that tests the alpha, drawn
@@ -130,7 +131,6 @@ bool _movesDescribed(LookMaterial look) => libraryCustom(look)
 /// base texture by role and one that runs the custom surface its texture
 /// inputs, which an agent's UV transform moves only where the description
 /// gives its runtime names.
-// alloc-cold: a draw made anew, which a kept draw's frame does not make.
 DepthEffect? _depthLibraryEffectDraw(
   BuildFrame f,
   MeshDraw d,
@@ -364,10 +364,10 @@ Uint8List _newStandard(BuildFrame f, _AgentKeys k, MeshDraw d) {
   }
 }
 
+// alloc-cold: once per material's values made.
 /// The transforms of [look]'s texture fields that agents move, in the
 /// standard block's order of fields, over the agent's values that [read]
 /// gives. Null for a material without one.
-// alloc-cold: once per material's values made.
 List<Float32List?>? _moved(LookMaterial look, Object? Function(String) read) {
   final fields = [look.base, look.normal, look.specular, look.emissive];
   if (fields.every((t) => t?.moved == null)) return null;
