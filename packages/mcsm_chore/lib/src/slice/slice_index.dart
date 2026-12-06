@@ -74,7 +74,7 @@ class SliceIndex {
               const [])
         '$n',
     ];
-    season = m['season'] as String? ?? 's1';
+    season = m['season'] as String? ?? sliceSeasonName(root);
     scenes = [
       for (final sc in (m['scenes'] as List? ?? const []).cast<Map>())
         (sc['name'] as String, (sc['renderPriority'] as num?)?.toInt()),

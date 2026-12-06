@@ -246,18 +246,27 @@ String sliceReportPath(String slice) =>
     mcsmPath('reports/slices/${baseNameOf(slice)}.json');
 
 // alloc-cold: once per slice open.
-/// Returns the season of [slice] from its manifest (`s1`, `s2`), `s1` when
-/// the manifest holds none. Only the manifest's head is read. The slicer puts
-/// `season` first after the slice's name.
+/// Returns the season of [slice] from its manifest (`s1`, `s2`). Only the
+/// manifest's head is read. The slicer puts `season` first after the slice's
+/// name. Throws a [StateError] for a folder without a manifest or a manifest
+/// without a season.
 String sliceSeasonName(String slice) {
   final f = overlayGameFile(slice, 'manifest.json');
-  if (f == null) return defaultSeason;
+  if (f == null) {
+    throw StateError(
+      '$slice has no manifest.json. Give the path of an episode or a scene '
+      'slice.',
+    );
+  }
   final head = utf8.decode(
     f.range(0, f.length < 4096 ? f.length : 4096),
     allowMalformed: true,
   );
   return RegExp(r'"season"\s*:\s*"([a-z0-9]+)"').firstMatch(head)?[1] ??
-      defaultSeason;
+      (throw StateError(
+        '$slice has no season in its manifest. Make it again with mcsm game '
+        'update.',
+      ));
 }
 
 // alloc-cold: a tool's read, once.

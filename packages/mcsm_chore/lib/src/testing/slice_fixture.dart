@@ -66,9 +66,17 @@ class SliceFixture {
   final Directory dir;
   String get path => dir.path;
 
+  /// Writes [v] as JSON to [rel]. A manifest without a season gets S1's, as
+  /// a reader refuses a manifest without one.
   void json(String rel, Object v) => File('${dir.path}/$rel')
     ..createSync(recursive: true)
-    ..writeAsStringSync(jsonEncode(v));
+    ..writeAsStringSync(
+      jsonEncode(
+        rel == 'manifest.json' && v is Map && !v.containsKey('season')
+            ? {'season': 's1', ...v}
+            : v,
+      ),
+    );
 
   void chore(String name, Map<String, Object?> root) =>
       json('json/chore/$name.json', file(root));

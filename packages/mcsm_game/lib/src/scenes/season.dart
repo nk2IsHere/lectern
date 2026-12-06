@@ -117,9 +117,8 @@ class GameSeason {
   );
   static const all = [s1, s2];
 
-  /// The season named [name]; a slice without one is S1's.
-  static GameSeason byName(String? name) {
-    if (name == null) return s1;
+  /// The season named [name] (`s1`, `s2`).
+  static GameSeason byName(String name) {
     for (final s in all) {
       if (s.name == name) return s;
     }

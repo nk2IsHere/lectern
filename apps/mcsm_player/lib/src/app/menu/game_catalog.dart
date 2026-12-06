@@ -102,15 +102,22 @@ Map<int, List<CatalogEntry>> readCatalog([String? root]) {
     final name = baseNameOf(d.path);
     final head = _head(d.path);
     if (head == null) continue;
-    final season = RegExp(r'"season"\s*:\s*"s(\d)"').firstMatch(head)?[1];
+    final String season;
+    try {
+      season = sliceSeasonName(d.path);
+    } on StateError {
+      // A manifest without its season is not offered. Opening it says how
+      // to make it again.
+      continue;
+    }
     final set = RegExp(r'"episodeSet"\s*:\s*"([^"]+)"').firstMatch(head)?[1];
     final scene = RegExp(r'"scene"\s*:\s*"([^"]+)"').firstMatch(head)?[1];
     final jesse = RegExp(r'"jesse"\s*:\s*"([^"]+)"').firstMatch(head)?[1];
-    if (season == null || set == null) continue;
+    if (set == null) continue;
     final e = CatalogEntry(
       name: name,
       path: '${dir.path}/$name',
-      season: int.parse(season),
+      season: int.parse(season.substring(1)),
       episodeSet: set,
       scene: scene ?? '',
       jesse: jesse ?? 'male',

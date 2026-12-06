@@ -33,6 +33,7 @@ void _tests({required bool packed}) {
 
   void slice() {
     write('manifest.json', {
+      'season': 's1',
       'agents': [
         {
           'name': 'Olivia',
@@ -258,6 +259,7 @@ void _tests({required bool packed}) {
     'the same name in two scenes: both kept per scene; lookup is first-wins',
     () {
       write('manifest.json', {
+      'season': 's1',
         'agents': [
           {'name': 'ref', 'kind': 'other', 'scene': 'a.scene', 'x': 1},
           {'name': 'ref', 'kind': 'other', 'scene': 'b.scene', 'x': 2},
@@ -360,6 +362,7 @@ void _tests({required bool packed}) {
         prop([kvp('Field of View', 60.0), kvp('Z', 9.0)]),
       );
       write('manifest.json', {
+      'season': 's1',
         'agents': [
           {
             'name': 'cam_A',
@@ -479,6 +482,7 @@ void _tests({required bool packed}) {
   group('per-scene agents', () {
     void twoScenes() {
       write('manifest.json', {
+      'season': 's1',
         'scene': 's1.scene',
         'scenes': [
           {'name': 's1.scene', 'kind': '3d', 'fscene': 'scenes/s1.fscene'},
@@ -569,6 +573,7 @@ void _tests({required bool packed}) {
   test('a file held for a resource set loads only while the set is on '
       '(the main menu\'s Minecraft101 crowd idles in a later episode)', () {
     write('manifest.json', {
+      'season': 's1',
       'agents': <Object>[],
       'files': {
         'd3dmesh': ['m_block.d3dmesh'],

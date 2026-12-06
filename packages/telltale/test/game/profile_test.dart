@@ -14,10 +14,9 @@ void main() {
     expect(diff, [9, 21, 33, 45]);
   });
 
-  test('bySeason names each profile; S1 is the default', () {
+  test('bySeason names each profile', () {
     expect(GameProfile.bySeason('s1'), same(GameProfile.s1));
     expect(GameProfile.bySeason('S2'), same(GameProfile.s2));
-    expect(GameProfile.defaultSeason, same(GameProfile.s1));
     expect(() => GameProfile.bySeason('s3'), throwsArgumentError);
   });
 

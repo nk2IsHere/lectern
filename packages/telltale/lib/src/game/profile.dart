@@ -76,9 +76,6 @@ class GameProfile {
   );
   static const all = [s1, s2];
 
-  /// The season the port assumes when nothing says otherwise.
-  static const defaultSeason = s1;
-
   /// The profile whose [season] is [name] (`s1`, `s2`); an [ArgumentError]
   /// names the known ones otherwise.
   static GameProfile bySeason(String name) {

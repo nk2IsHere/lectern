@@ -69,6 +69,7 @@ void _tests({required bool packed}) {
       'descendants, are left out; an agent whose meshes name none keeps them '
       'all', () {
     write('manifest.json', {
+      'season': 's1',
       'agents': [
         {
           'name': 'Jesse',

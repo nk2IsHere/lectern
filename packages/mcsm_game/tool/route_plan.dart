@@ -25,11 +25,7 @@ Future<void> main(List<String> args) async {
     stdout.writeln('usage: route_plan.dart --slice=<dir> … (see tool/src/)');
     return;
   }
-  final manifest = overlayGameFile(slice, 'manifest.json');
-  final s2 =
-      manifest != null &&
-      RegExp(r'"season"\s*:\s*"s2"').hasMatch(manifest.readAsString());
-  if (s2) {
+  if (sliceSeasonName(slice) == 's2') {
     frameRoutePlan(args);
   } else {
     await lookRoutePlan(args);

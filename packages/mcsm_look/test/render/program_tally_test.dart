@@ -17,6 +17,7 @@ void _overlay(String dir) {
     '$dir/$rel',
   )..parent.createSync(recursive: true)).writeAsStringSync(text);
   write('metadata.yml', '# an episode\n');
+  write('manifest.json', '{"season": "s1"}');
   write('textures/own.ktx2', 'ktx');
   write('cooked/shaders/buffers.glsl', '');
   write('cooked/shaders/bundle/metal/Mesh.0.shaderbundle.gz', 'bundle');
@@ -237,6 +238,10 @@ void main() {
     File(
       '$tmp/game/ep/metadata.yml',
     ).writeAsStringSync('# an episode\ndependencies: [s2]\n');
+    // The episode's slice holds the season's texture.
+    File('$tmp/game/ep/manifest.json').writeAsStringSync(
+      '{"season": "s2", "assets": [{"outputs": ["textures/beneath.ktx2"]}]}',
+    );
     File('$tmp/game/s2/metadata.yml')
       ..parent.createSync(recursive: true)
       ..writeAsStringSync('# the season\n');

@@ -14,6 +14,7 @@ void _overlay(String dir) {
     '$dir/$rel',
   )..parent.createSync(recursive: true)).writeAsStringSync(text);
   write('metadata.yml', '# an episode\n');
+  write('manifest.json', '{"season": "s1"}');
   write('shaders/buffers.glsl', '');
   write('shaders/programs/Mesh/0/0000000000000000.q0.s0.d0.p0.vert', 'v');
   write('shaders/programs/Mesh/0/0000000000000000.q0.s0.d0.p0.frag', 'f');
