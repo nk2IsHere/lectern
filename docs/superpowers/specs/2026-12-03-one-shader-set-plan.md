@@ -590,11 +590,9 @@ alpha form drawn and pre-Z.
   checked: the menu's beacon, which no route of ours shows, a skinned key and Vulkan.
   For step E1: no draw of S2 takes the slice's SceneForceLinearDepth programs any more.
 
-Left, in this order:
-- The prison's and the office's pipeline states on Vulkan (above), in prismarine.
-- The material with a custom surface and a vertex function at a skinned key, `9a5ac4db4d446c9a|5822aba46c949198` in
-  every episode, which the cook refuses and which keeps the slice's program: its vertex function reads the bind pose.
-- D1 and E1 to E3.
+Left: the prison's and the office's pipeline states on Vulkan (above), in prismarine. The material with a custom
+surface and a vertex function at a skinned key, `9a5ac4db4d446c9a|5822aba46c949198`, takes the skinned form of its
+vertex function in E1.
 
 ## D: S1
 
@@ -643,13 +641,78 @@ program choice and the old material records with their reader removed. Check: `m
 Ep201, Ep201's female overlay and the treehouse; `game check`; the player over each S2 episode's dump route without
 a warning; the freed space per episode recorded.
 
-In progress: S1's part is done in D1. Format 2's step recooks the programs of both seasons, which removes S1's and
-writes S2's library forms. The removal of S2's per-key path waits for the draws that still take a slice program. In
-C5's plans of the acceptance moments 37, 32, 36, 27 and 374 of 835, 856, 734, 383 and 3,069 draws take one: the
-G-buffer's 13 a moment (76 at Ep201's 381 s), the cascades' and local lights' maps' 13 to 24 and the main pass's 0 to
-2 (278 at 381 s) (`$MCSM_DATA/evidence/shaders/d1/e1_census.txt`). They are the depth passes of the materials whose
-vertex stage reads a material block (C4's "Left for the depth passes") and the Mesh keys that neither the clustered
-effect nor a library form takes, and they fold before the path goes.
+Done: every S2 draw takes an effect of the app or a library form of the episode's cook, and no slice holds a program.
+- The census. `route_plan --refusals=<file>` lists every mesh draw made anew that no effect draws, by pass type, CRC
+  and the first test of the effects' choice that it fails (`mesh_draw_refusal.dart`). Over the long owner routes of the
+  treasure room, Ep201 to Ep205 and Ep205's female overlay, with frames built a second before every 15 s
+  (`$MCSM_DATA/evidence/shaders/e1/census/`, `summary_before.txt`), the draws made anew that took a slice program were
+  the main pass of materials whose texture an agent swaps (9,350: the characters' outfits and mouths, CRC
+  `6254f51fdbda0d47` and others), the shadow maps (4,725) and the G-buffer and pre-Z (1,348) of the materials with a
+  vertex function (the foliage's wind, the menus' offsets), the main pass of custom surfaces whose UV transform agents
+  move (3,134: water, lava, beams, the dialog's mouse), custom surfaces at skinned keys (1,611), the shadow maps of
+  materials that read their block only for coordinates (899), materials without a surface because a UV function read a
+  pre-shader value (140), empty texture inputs past the base (133), custom surfaces that discard in the G-buffer and
+  pre-Z (76) and standard materials with a moved transform that the old descriptions lacked (33).
+- The folds. The shadow map takes `depth/shadow` for any material without a vertex function: the 12 shipped CRCs whose
+  position reads no value of the material passed C4's sweep in all 224 stages, and the stages that read a block do so
+  for coordinates that no shipped pixel stage reads. A texture field binds the input whose texture an agent overrides
+  under the field's runtime name, else the lowest input with its own texture (`_fieldInput`). An empty normal,
+  specular or emissive input is a field that samples the empty input's black at the first UV set, and an empty normal
+  map keeps its scale (`normalScale`). A material with a vertex function draws its depth passes by library forms of
+  `depth/shadow`, `depth/gbuffer` and `depth/prez` (`DepthLibrary/`, `bodies/depth_library.glsl`), unpulled and pulled,
+  and a custom surface that discards draws its G-buffer and pre-Z by such a form that runs the surface over its texture
+  inputs (`bodies/depth_surface_vertex.glsl`, `depth_surface_pixel.glsl`). The description gains a custom surface's
+  moved transforms (`MCSM_material.transforms`, each member's half of the transform made from its parts with the
+  agents' values), UV functions that read pre-shader values (the values first) and a vertex function's skinned form
+  (`vertexSkinned_<hash>`, from the depth programs at the skinned key), which takes the entry
+  `9a5ac4db4d446c9a|5822aba46c949198` and every custom surface at a skinned key. The writer's moved transforms of
+  standard materials already were in the writer: the clones migrated before it lacked them.
+- The rulings. The G-buffer's, pre-Z's and the linear depth's forms are chosen by the description
+  (`depthPlain`, `gBufferAlphaMaterial`): a material without a surface of its own (`translated`) draws the plain form
+  in the opaque blend class and no form in the others, which no draw of the census asks for. The program key stays the
+  exe's choice among the slice's keys (`shaders/keys.json`), its family fallback and the main pass's order by the
+  key's program name included, which keeps every plan of the census byte for byte: the CRC stays in the keys and the
+  material records, which the design's last step removes with a key choice of its own and its proof.
+- The removal. The builder draws no slice program; a draw that no effect takes draws nothing and logs `no effect draws
+  pass <type>` with its test. The slicer writes `shaders/keys.json` beside `buffers.glsl` and drops the translated
+  programs after the materials stage; the cook writes the library forms alone, and the merged and pulled slice
+  programs, their generators, the slice's own programs and their tests went. The runner's empty pixel stage and
+  stencil copies are the app's `Frame/` programs. S2's format step refreshes `materials` and `shaders` and recooks the
+  programs, S1's refreshes `materials` and recooks; a refresh slices each part into a folder of its own (the shaders
+  part had overwritten the materials part's meshes), and a shaders refresh replaces the folder whole.
+- The checks. The plans of the five acceptance moments from the fold's tree draw no slice program at all
+  (`plans/v2`), and in a player of the fold they replay as the base tree's plans on the same clones byte for byte in
+  the treasure room at 30 s and Ep201 at 300 s, and in the treasure room at 12 and 50 s and Ep201 at 381 s in up to
+  8,519 bytes of the cascades' moments, by 9 to 12 units of 65,535, and in 1 to 3 pixels of the frame by one level
+  (`plans/replay_*.log`, `sbs_e381_base_fold_crop.png`), the order of the library forms' roundings
+  ([KD-look-library-fast-math-order](../../known-differences/KD-look-library-fast-math-order.md)). The plans of this
+  tree with the slice's programs gone from the builder are byte for byte the fold's, JSON and blocks (`plans/v3`).
+  The E1 tree's plans of the same moments on the clones that it migrated are the fold's but for the names of two
+  depth library forms, whose key gained the surface's statics, with every block byte for byte
+  (`plans/v4`, `plan_norm_v3_v4.txt`). In the E1 player they replay as the fold's plans in the fold's player on the
+  fold's clones byte for byte in all 509 targets on the Mac (`compare_v2fold_v4e1.txt`) and on the RTX under Vulkan
+  with this tree's player (`rtx/logs11/`; one of the ten runs failed to unpack the app's Frame bundle as in C5 and
+  passed again).
+- The census after E1 (`census/e1/`, `summary_after.txt`): over the same routes and frames (4, 149, 338, 422, 202, 255
+  and 41) no draw takes no effect and no run logs `no effect draws`, against 69 to 4,819 draws made anew per route
+  before.
+- The migration. All nine S2 overlays of the clones (the treasure room, Ep201 to Ep205, Ep201's and Ep205's female
+  overlays) and the treehouse go from format 1 to 2 with this tree; each episode's cook writes 470 to 780 MeshLibrary
+  and 54 to 78 DepthLibrary forms with none refused or failed, in 18 to 89 s on the Mac (`remigrate_e1.log`). The 15
+  S1 overlays, Ep102 to Ep108 and the eight female overlays, migrate too (`remigrate_s1.log`), and so does Ep201's
+  female overlay at format 1 with the fold's tools (`remigrate_fold.log`). `game check --files` reads every file of
+  both sets whole with none damaged (448,573 and 391,389 files, `check_*.log`).
+- The freed space (`sizes_s2.txt`, `sizes_s1.txt`): an S2 episode's two archives fall from 0.9 to 1.6 GB to 0.35 to
+  0.71 GB, 553 to 843 MB less (the treasure room 395 MB). Its shaders fall from 757 MB of slice programs and 289 MB
+  of cooked ones (Ep201, unpacked) to 1 MB of keys and 101 MB of library forms. An S1 overlay grows by 27 to 50 MB: a
+  materials refresh writes every mesh of its episode into the overlay (4,692 in Ep101 against 250), which shadows the
+  base folder's copies at format 1. S2's overlays carry the same (8,492 meshes in Ep201 against 346) inside their
+  savings.
+- The routes. The player of this tree over stretches of the corpus routes A of Ep102 to Ep108 and the eight S1 female
+  overlays at 240 to 300 s and 1,200 to 1,230 s (`routes_s1/`) and over the RTX's stretches of the treasure room and
+  Ep201 (`rtx/logs11/`) logs no renderer line beyond a font texture that the assets lack, which main's player logs
+  too.
+  @E1BENCH@
 
 **E2. The oracle slice mode.** `mcsm slice --oracle-shaders` writes the translated permutations of an episode into a
 folder of its own for the A/B sweep; the full sweep of the season's 20,626 distinct stages in runs under an hour.
