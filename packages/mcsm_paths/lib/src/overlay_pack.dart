@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:prismarine_archive/prismarine_archive.dart';
 
@@ -264,11 +265,7 @@ void _check(String zip, List<(String, EntrySource)> part) {
         EntryBytes(:final bytes) => bytes,
         EntryCopy(:final archive, :final entry) => archive.read(entry),
       };
-      var same = got.length == want.length;
-      for (var k = 0; same && k < want.length; k++) {
-        same = got[k] == want[k];
-      }
-      if (!same) {
+      if (!sameBytes(got, want)) {
         throw StateError(
           'pack: the entry ${part[i].$1} of $zip differs from its source. '
           'The source is kept.',
@@ -493,4 +490,26 @@ final class OverlayWriter {
 
   /// Deletes the archive written so far. The loose files stay.
   void abort() => _w.abort();
+}
+
+/// Whether [a] and [b] hold the same bytes, compared eight at a time where
+/// both are aligned for it: the read-back of a season's archive compares
+/// gigabytes.
+bool sameBytes(Uint8List a, List<int> b) {
+  final n = a.length;
+  if (n != b.length) return false;
+  var k = 0;
+  if (b is Uint8List && a.offsetInBytes % 8 == 0 && b.offsetInBytes % 8 == 0) {
+    final words = n ~/ 8;
+    final x = a.buffer.asUint64List(a.offsetInBytes, words);
+    final y = b.buffer.asUint64List(b.offsetInBytes, words);
+    for (var w = 0; w < words; w++) {
+      if (x[w] != y[w]) return false;
+    }
+    k = words * 8;
+  }
+  for (; k < n; k++) {
+    if (a[k] != b[k]) return false;
+  }
+  return true;
 }
