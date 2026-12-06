@@ -1,6 +1,7 @@
 // The programs that a run draws, counted per program pair for the census
 // of the one shader set design ("Use at run time").
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:prismarine_frame/prismarine_frame.dart';
 
@@ -27,6 +28,14 @@ class ProgramTally {
 
   /// The draws of each fallback by reason, pass, programs and mesh.
   final fallbacks = <String, int>{};
+
+  /// The draws whose vertex stage reads the lightmap or Enlighten
+  /// coordinates ([CookedChoice.readsLight]). [litPulled] counts those drawn
+  /// in pulled form. [litRecorded] counts those drawn by record by reason,
+  /// pass, programs and mesh, with the reason `pass not pulled` for a pass
+  /// that is not pulled.
+  int litPulled = 0;
+  final litRecorded = <String, int>{};
 
   /// Counts a draw of [pass] with the programs [vertex] and [pixel].
   void draw(
@@ -73,6 +82,7 @@ class ProgramTally {
         final d = draws[i];
         final c = choice?.of(p.name, d);
         if (c?.reason != null && i < rows) continue;
+        if (choice != null && choice.readsLight(d.vertex)) _lit(p.name, d, c);
         if (c == null) {
           draw(p.name, d, d.vertex, d.pixel, pulled: false);
         } else if (c.reason == null) {
@@ -84,12 +94,28 @@ class ProgramTally {
     }
   }
 
+  void _lit(String pass, DrawPlan d, PulledChoice? c) {
+    if (c != null && c.reason == null) {
+      litPulled++;
+      return;
+    }
+    final mesh = switch (d.geometry) {
+      DrawMeshGeometry(:final mesh) => mesh,
+      _ => '',
+    };
+    final k =
+        '${c?.reason ?? 'pass not pulled'}\t$pass\t'
+        '${d.vertex}|${d.pixel ?? ''}\t$mesh';
+    litRecorded[k] = (litRecorded[k] ?? 0) + 1;
+  }
+
   /// The tally as JSON, the form [ProgramTally.fromJson] reads.
   Map<String, Object?> toJson() => {
     'frames': frames,
     'cooked': cooked,
     'own': own,
     'fallbacks': fallbacks,
+    'lit': {'pulled': litPulled, 'recorded': litRecorded},
   };
 
   /// Reads the form of [toJson].
@@ -102,7 +128,12 @@ class ProgramTally {
       ..frames = j['frames']! as int
       ..cooked.addAll(pairs(j['cooked']))
       ..own.addAll(pairs(j['own']))
-      ..fallbacks.addAll((j['fallbacks']! as Map).cast<String, int>());
+      ..fallbacks.addAll((j['fallbacks']! as Map).cast<String, int>())
+      ..litPulled = (j['lit'] as Map?)?['pulled'] as int? ?? 0
+      ..litRecorded.addAll(
+        ((j['lit'] as Map?)?['recorded'] as Map? ?? const {})
+            .cast<String, int>(),
+      );
   }
 }
 
@@ -114,29 +145,57 @@ typedef PulledChoice = ({String? vertex, String? pixel, String? reason});
 
 /// The runner's choice of pulled forms over the cooked folder [cooked] of
 /// the overlay [slice], without a GPU. It follows prismarine's
-/// `runner_pulled.dart` for S2's layout. A pass with no bucket at all is
-/// taken as pulled.
+/// `runner_pulled.dart` for S2's layout and the player's pulled assets
+/// (`pulledFrom`): an episode's library form draws its `.pulled` form of the
+/// cooked folder, a program of the app its form with the static feature
+/// `PULLED` at 1, or itself for a pixel stage that reads no material input.
+/// [own] holds the records of the app's programs ([appProgramRecords]).
 class CookedChoice {
-  CookedChoice(this.slice, this.cooked)
-    : _index = ShaderIndex.loadFrom(cooked),
-      _merged = _mergedPrograms(cooked),
-      _sceneOf = _cookedScenes(cooked);
+  CookedChoice(
+    this.slice,
+    this.cooked, {
+    Map<String, ShaderRecord> own = const {},
+  }) : _index = ShaderIndex.loadFrom(cooked),
+       _plain = own,
+       _own = pulledForms(own),
+       _sceneOf = _cookedScenes(cooked);
 
   final String slice;
   final FileSource cooked;
   final ShaderIndex? _index;
-  final Map<String, (String, String)> _merged;
+  final Map<String, ShaderRecord> _plain, _own;
   final Map<String, List<String>> _sceneOf;
   final _scenes = <String, CookedScene>{};
   final _choices = Expando<PulledChoice>('pulled choice');
   final _sliceTextures = <String, bool>{};
 
   /// The overlay's choice, or null when it has no cooked folder.
-  static CookedChoice? forSlice(String slice) =>
-      switch (slicePulledSource(slice)) {
-        final cooked? => CookedChoice(slice, cooked),
-        null => null,
-      };
+  static CookedChoice? forSlice(
+    String slice, {
+    Map<String, ShaderRecord> own = const {},
+  }) => switch (slicePulledSource(slice)) {
+    final cooked? => CookedChoice(slice, cooked, own: own),
+    null => null,
+  };
+
+  /// The pulled forms of the app's programs [records] by the ids of the
+  /// forms that the builder gives its draws.
+  static Map<String, ShaderRecord> pulledForms(
+    Map<String, ShaderRecord> records,
+  ) {
+    final out = <String, ShaderRecord>{};
+    for (final MapEntry(key: id, value: r) in records.entries) {
+      if (r.statics['PULLED'] case final pulled?) {
+        if (pulled == 1) out[id.replaceFirst('.PULLED_1', '')] = r;
+      } else if (r.stage == 'pixel' &&
+          !r.textures.any((t) => t.name.startsWith(_materialInput))) {
+        out[id] = r;
+      }
+    }
+    return out;
+  }
+
+  static const _materialInput = 'Sampler_sMaterialInput';
 
   /// The choice for draw [d] of [pass], null in a pass that is not pulled.
   PulledChoice? of(String pass, DrawPlan d) {
@@ -144,14 +203,35 @@ class CookedChoice {
     return _choices[d] ??= _choose(d);
   }
 
-  bool _has(String id) =>
-      id.startsWith('Frame/') || (_index?.shaders.containsKey(id) ?? false);
+  static bool _isLibrary(String id) =>
+      id.startsWith('MeshLibrary/') || id.startsWith('DepthLibrary/');
+
+  /// The record of the pulled form of program [id], null without one.
+  ShaderRecord? _record(String id) {
+    if (!_isLibrary(id)) return _own[id];
+    final dot = id.lastIndexOf('.');
+    return _index
+        ?.shaders['${id.substring(0, dot)}.pulled${id.substring(dot)}'];
+  }
+
+  bool _has(String id) => id.startsWith('Frame/') || _record(id) != null;
+
+  /// Whether the vertex stage [id] as a draw gives it, unpulled, reads the
+  /// lightmap or Enlighten coordinates, the vertex inputs TEXCOORD4 and
+  /// TEXCOORD5 of the LIGHTMAP and ENLIGHTEN forms.
+  bool readsLight(String id) => _reads[id] ??= () {
+    final r = _isLibrary(id) ? _index?.shaders[id] : _plain[id];
+    return r != null &&
+        r.attributes.any(
+          (a) => a.semantic == 'TEXCOORD' && (a.index == 4 || a.index == 5),
+        );
+  }();
+
+  final _reads = <String, bool>{};
 
   PulledChoice _choose(DrawPlan d) {
     final g = d.geometry;
-    final merged = _merged[d.pixel];
-    final vertex = merged?.$1 ?? d.vertex;
-    final pixel = d.pixel == null ? null : merged?.$2 ?? d.pixel;
+    final vertex = d.vertex, pixel = d.pixel;
     PulledChoice no(String why) => (vertex: null, pixel: null, reason: why);
     if (g is! DrawMeshGeometry) return no('not a mesh');
     if (g.streams.isNotEmpty &&
@@ -172,18 +252,16 @@ class CookedChoice {
             shadow: g.ibuffer == 1,
           );
     if (batch == null) return no('not cooked');
-    if (merged == null && !_texturesCooked(d, scene!, pixel)) {
-      return no('texture not cooked');
-    }
+    if (!_texturesCooked(d, scene!, pixel)) return no('texture not cooked');
     return (vertex: vertex, pixel: pixel, reason: null);
   }
 
   /// Whether every material input of the pulled [pixel] stage has an
   /// array, as the runner needs for a draw without a merged form.
   bool _texturesCooked(DrawPlan d, CookedScene scene, String? pixel) {
-    final record = pixel == null ? null : _index?.shaders[pixel];
+    final record = pixel == null ? null : _record(pixel);
     for (final t in record?.textures ?? const <TextureSlot>[]) {
-      if (!t.name.startsWith('Sampler_sMaterialInput')) continue;
+      if (!t.name.startsWith(_materialInput)) continue;
       switch (d.pixelResources.textures[t.name]) {
         case ConstantTexture() || TargetTexture():
           continue;
@@ -225,18 +303,18 @@ class CookedChoice {
     }
     return out;
   }
-
-  static Map<String, (String, String)> _mergedPrograms(FileSource cooked) {
-    const f = 'shaders/merged.json';
-    if (!cooked.exists(f)) return const {};
-    return {
-      for (final MapEntry(:key, :value)
-          in (jsonDecode(utf8.decode(cooked.read(f))) as Map).entries)
-        if (value case final Map v)
-          'Mesh/$key.frag': (
-            'MeshMerged/${v['program']}.vert',
-            'MeshMerged/${v['program']}.frag',
-          ),
-    };
-  }
 }
+
+/// The records of the programs that the app [app] ships, its cooked
+/// `shaders_generated/` and `effects_generated/`, by id. Empty for an app
+/// that was not built.
+Map<String, ShaderRecord> appProgramRecords(String app) => {
+  for (final out in const ['shaders_generated', 'effects_generated'])
+    if (File('$app/$out/records.json') case final f when f.existsSync())
+      for (final MapEntry(:key, :value)
+          in (jsonDecode(f.readAsStringSync()) as Map).entries)
+        key as String: ShaderRecord(
+          (value as Map).cast<String, Object?>(),
+          null,
+        ),
+};

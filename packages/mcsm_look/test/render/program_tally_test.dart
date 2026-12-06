@@ -6,12 +6,12 @@ import 'package:mcsm_look/mcsm_look.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 import 'package:test/test.dart';
 
-const _depthVertex = 'SceneGBuffer/0000000000000000.q0.s0.d0.p0.vert';
-const _depthPixel = 'SceneGBuffer/0000000000000000.q0.s0.d0.p0.frag';
+const _depthVertex = 'depth/g.vert';
+const _depthPixel = 'depth/g.frag';
 
-/// An overlay of one slice texture and a cooked folder with a merged
-/// program, a depth pass's programs and the meshes `cooked` and `shadowed`
-/// in one scene, written into [dir].
+/// An overlay of one slice texture and a cooked folder written into [dir].
+/// The folder holds the unpulled and pulled library form of a lightmapped
+/// mesh and the mesh `cooked` in one scene.
 void _overlay(String dir) {
   void write(String rel, String text) => (File(
     '$dir/$rel',
@@ -20,22 +20,14 @@ void _overlay(String dir) {
   write('textures/own.ktx2', 'ktx');
   write('cooked/shaders/buffers.glsl', '');
   write('cooked/shaders/bundle/metal/Mesh.0.shaderbundle.gz', 'bundle');
-  write('cooked/shaders/programs/MeshMerged/0/m7.vert', 'v');
-  write('cooked/shaders/programs/MeshMerged/0/m7.frag', 'f');
   write(
-    'cooked/shaders/programs/${_depthVertex.replaceFirst('/', '/0/')}',
-    'v',
+    'cooked/shaders/programs/MeshLibrary/0/lit.vert',
+    'layout(location = 0) in vec4 vsi0_POSITION0;\n'
+        'layout(location = 1) in vec2 vsi1_TEXCOORD4;\n',
   );
-  write(
-    'cooked/shaders/programs/${_depthPixel.replaceFirst('/', '/0/')}',
-    'uniform texture2D Sampler_sMaterialInput0;\nvoid main() {}\n',
-  );
-  write(
-    'cooked/shaders/merged.json',
-    jsonEncode({
-      'abc': {'program': 'm7'},
-    }),
-  );
+  write('cooked/shaders/programs/MeshLibrary/0/lit.frag', 'f');
+  write('cooked/shaders/programs/MeshLibrary/0/lit.pulled.vert', 'v');
+  write('cooked/shaders/programs/MeshLibrary/0/lit.pulled.frag', 'f');
   write(
     'cooked/Scene/cooked.json',
     jsonEncode(
@@ -70,6 +62,59 @@ void _overlay(String dir) {
   );
 }
 
+ShaderRecord _record(
+  String stage, {
+  int? pulled,
+  List<String> textures = const [],
+  List<int> uvSets = const [0],
+}) => ShaderRecord({
+  'stage': stage,
+  'statics': {'PULLED': ?pulled},
+  'textures': [
+    for (final (i, t) in textures.indexed)
+      {'name': t, 'type': 'texture2D', 'parameter': null, 'slot': i},
+  ],
+  'attributes': [
+    for (final (i, set) in uvSets.indexed)
+      {
+        'location': i,
+        'semantic': 'TEXCOORD',
+        'index': set,
+        'type': 'vec2',
+        'register': i,
+      },
+  ],
+}, null);
+
+/// The app's records: a mesh effect read by a lightmapped draw with its
+/// pulled forms, a depth pass whose pulled pixel stage reads a material
+/// input, a post pixel stage without material inputs and a vertex
+/// stage without a pulled form.
+final _own = {
+  'mesh/m.LIGHTMAP_1.vert': _record('vertex', pulled: 0, uvSets: [0, 4]),
+  'mesh/m.LIGHTMAP_1.PULLED_1.vert': _record('vertex', pulled: 1),
+  'mesh/m.frag': _record(
+    'pixel',
+    pulled: 0,
+    textures: ['Sampler_sMaterialInput0'],
+  ),
+  'mesh/m.PULLED_1.frag': _record(
+    'pixel',
+    pulled: 1,
+    textures: ['Sampler_sMaterialInput0'],
+  ),
+  'depth/g.vert': _record('vertex', pulled: 0),
+  'depth/g.PULLED_1.vert': _record('vertex', pulled: 1),
+  'depth/g.frag': _record('pixel', pulled: 0),
+  'depth/g.PULLED_1.frag': _record(
+    'pixel',
+    pulled: 1,
+    textures: ['Sampler_sMaterialInput0'],
+  ),
+  'post/plain.frag': _record('pixel'),
+  'post/plain.vert': _record('vertex'),
+};
+
 DrawPlan _draw(
   String vertex,
   String? pixel, {
@@ -92,33 +137,63 @@ void main() {
     final tmp = Directory.systemTemp.createTempSync('program_tally').path;
     addTearDown(() => Directory(tmp).deleteSync(recursive: true));
     _overlay('$tmp/ep');
-    choice = CookedChoice.forSlice('$tmp/ep')!;
+    choice = CookedChoice.forSlice('$tmp/ep', own: _own)!;
   });
 
-  test('a merged Mesh draw takes its merged programs', () {
-    expect(choice.of('main', _draw('Mesh/abc.vert', 'Mesh/abc.frag')), (
-      vertex: 'MeshMerged/m7.vert',
-      pixel: 'MeshMerged/m7.frag',
-      reason: null,
-    ));
+  test("a library form and an app's effect take their pulled forms", () {
+    expect(
+      choice.of('main', _draw('MeshLibrary/lit.vert', 'MeshLibrary/lit.frag')),
+      (
+        vertex: 'MeshLibrary/lit.vert',
+        pixel: 'MeshLibrary/lit.frag',
+        reason: null,
+      ),
+    );
+    expect(
+      choice
+          .of(
+            'main',
+            _draw(
+              'mesh/m.LIGHTMAP_1.vert',
+              'mesh/m.frag',
+              textures: const {'Sampler_sMaterialInput0': FileTexture('own')},
+            ),
+          )
+          ?.reason,
+      isNull,
+    );
+    expect(
+      choice.of('main', _draw('post/plain.vert', 'post/plain.frag'))?.reason,
+      'no pulled vertex',
+    );
+  });
+
+  test('the draws that read the lightmap or Enlighten coordinates', () {
+    expect(choice.readsLight('MeshLibrary/lit.vert'), isTrue);
+    expect(choice.readsLight('mesh/m.LIGHTMAP_1.vert'), isTrue);
+    expect(choice.readsLight('post/plain.vert'), isFalse);
+    expect(choice.readsLight(_depthVertex), isFalse);
   });
 
   test('a pass that is not pulled has no choice', () {
-    expect(choice.of('glow', _draw('Mesh/abc.vert', 'Mesh/abc.frag')), isNull);
+    expect(
+      choice.of('glow', _draw('MeshLibrary/lit.vert', 'MeshLibrary/lit.frag')),
+      isNull,
+    );
   });
 
   test('the runner\'s reasons for draws without a pulled form', () {
     String? why(DrawPlan d) => choice.of('gbuffer', d)?.reason;
     const material = 'Sampler_sMaterialInput0';
     expect(
-      why(_draw('Mesh/abc.vert', 'Mesh/abc.frag', mesh: 'elsewhere')),
+      why(_draw('MeshLibrary/lit.vert', 'MeshLibrary/lit.frag', mesh: 'x')),
       'not cooked',
     );
     expect(
       why(
         _draw(
-          'Mesh/abc.vert',
-          'Mesh/abc.frag',
+          'MeshLibrary/lit.vert',
+          'MeshLibrary/lit.frag',
           streams: {
             0: (const BufferRef('skinA'), 12, 'R32G32B32_FLOAT'),
             1: (const BufferRef('skinB'), 12, 'R32G32B32_FLOAT'),
@@ -155,14 +230,19 @@ void main() {
     );
   });
 
-  test('a tally counts pairs per pass and mesh fallbacks, and reads back', () {
+  test('a tally counts pairs per pass, mesh fallbacks and the lit draws, '
+      'and reads back', () {
     final t = ProgramTally();
-    final merged = _draw('Mesh/abc.vert', 'Mesh/abc.frag');
-    final away = _draw('Mesh/abc.vert', 'Mesh/abc.frag', mesh: 'elsewhere');
+    final lit = _draw('MeshLibrary/lit.vert', 'MeshLibrary/lit.frag');
+    final away = _draw(
+      'MeshLibrary/lit.vert',
+      'MeshLibrary/lit.frag',
+      mesh: 'elsewhere',
+    );
     final post = _draw('Post/a.vert', 'Post/a.frag');
     final plan = FramePlan(const {}, [
-      RenderPassPlan('main', const [], null, [merged, away]),
-      RenderPassPlan('post', const [], null, [post]),
+      RenderPassPlan('main', const [], null, [lit, away]),
+      RenderPassPlan('post', const [], null, [post, lit]),
       DispatchPlan('skin', 'CS_ApplySkinning/s.comp', const [
         1,
         1,
@@ -173,16 +253,20 @@ void main() {
       ..plan(plan, choice)
       ..plan(plan, choice);
     expect(t.frames, 2);
+    const pair = 'MeshLibrary/lit.vert|MeshLibrary/lit.frag';
     expect(t.cooked, {
-      'MeshMerged/m7.vert|MeshMerged/m7.frag': {'main': 2},
+      pair: {'main': 2},
     });
     expect(t.own, {
-      'Mesh/abc.vert|Mesh/abc.frag': {'main': 2},
+      pair: {'main': 2, 'post': 2},
       'Post/a.vert|Post/a.frag': {'post': 2},
       'CS_ApplySkinning/s.comp|': {'skin': 2},
     });
-    expect(t.fallbacks, {
-      'not cooked\tmain\tMesh/abc.vert|Mesh/abc.frag\telsewhere': 2,
+    expect(t.fallbacks, {'not cooked\tmain\t$pair\telsewhere': 2});
+    expect(t.litPulled, 2);
+    expect(t.litRecorded, {
+      'not cooked\tmain\t$pair\telsewhere': 2,
+      'pass not pulled\tpost\t$pair\tcooked': 2,
     });
     final back = ProgramTally.fromJson(
       jsonDecode(jsonEncode(t.toJson())) as Map<String, Object?>,
@@ -195,20 +279,24 @@ void main() {
       ..plan(
         FramePlan(const {}, [
           RenderPassPlan('main', const [], null, [
-            _draw('Mesh/abc.vert', 'Mesh/abc.frag'),
+            _draw('MeshLibrary/lit.vert', 'MeshLibrary/lit.frag'),
           ]),
         ]),
         null,
       );
     expect(t.cooked, isEmpty);
     expect(t.own, {
-      'Mesh/abc.vert|Mesh/abc.frag': {'main': 1},
+      'MeshLibrary/lit.vert|MeshLibrary/lit.frag': {'main': 1},
     });
     expect(t.fallbacks, isEmpty);
   });
 
   test('a cascade row without a pulled form is not counted', () {
-    final row = _draw('Mesh/abc.vert', 'Mesh/abc.frag', mesh: 'elsewhere');
+    final row = _draw(
+      'MeshLibrary/lit.vert',
+      'MeshLibrary/lit.frag',
+      mesh: 'elsewhere',
+    );
     final t = ProgramTally()
       ..plan(
         FramePlan(const {}, [

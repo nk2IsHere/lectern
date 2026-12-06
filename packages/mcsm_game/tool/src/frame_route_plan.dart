@@ -190,10 +190,17 @@ void frameRoutePlan(List<String> args) {
     };
   }
   // With --programs=<file> the programs that the draws take in the player's
-  // runner, the cooked forms of the pulled passes among them (ProgramTally).
+  // runner with the cooked forms of the pulled passes among them. It also
+  // counts the draws that read the lightmap or Enlighten coordinates
+  // (ProgramTally). The app's records come from the checkout's built player.
   final programsFile = _opt(args, 'programs');
   final programs = programsFile == null ? null : ProgramTally();
-  final choice = programs == null ? null : CookedChoice.forSlice(slice);
+  final choice = programs == null
+      ? null
+      : CookedChoice.forSlice(
+          slice,
+          own: appProgramRecords('${mcsmRoot()}/apps/mcsm_player'),
+        );
   final clockFile = _opt(args, 'clock');
   final clock = clockFile == null
       ? null
