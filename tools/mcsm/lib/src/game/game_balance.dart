@@ -11,11 +11,13 @@
 // without the copies it drops.
 
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'game_files.dart';
 import 'game_folder.dart';
+import 'game_jobs.dart' show defaultJobs;
 import 'game_pack.dart';
 import 'game_remake.dart' show placeGameFile;
 
@@ -179,8 +181,8 @@ Future<Balance> balanceSeason(
     }
   }
   if (!dryRun) {
-    _repack(game, root, dropped, log);
-    _check(game, root, eps, views, contested, hashOf);
+    await _repack(game, root, dropped, log);
+    await _check(game, root, eps, views, contested, hashOf);
   }
   return (
     moved: moved,
@@ -194,28 +196,52 @@ Future<Balance> balanceSeason(
 /// Writes the archives of the packed overlays that [dropped] lists again:
 /// an episode's without the paths it dropped and with the files it took
 /// loose, the season's only when it dropped a path (its new versions stay
-/// loose otherwise).
-void _repack(
+/// loose otherwise). The overlays are packed side by side, each on an
+/// isolate of its own; their orders of first need are read first, as a
+/// season's reads its episodes' schedules.
+Future<void> _repack(
   String game,
   String root,
   Map<String, Set<String>> dropped,
   void Function(String)? log,
-) {
+) async {
+  final work = <(String, List<String>, Set<String>)>[];
   for (final MapEntry(key: dir, value: paths) in dropped.entries) {
     SliceOverlays.forget(dir);
     if (!PackedLayer.packedAt(dir) || (dir == root && paths.isEmpty)) continue;
     final name = dir.substring(dir.lastIndexOf('/') + 1);
-    log?.call('$name: archives written again');
-    // Read back before it replaces an archive: a season's archive holds
-    // what every episode reads.
-    packOverlay(
-      dir,
-      order: needOrder(game, name),
-      remove: paths,
-      reorder: false,
-      check: true,
-    );
+    work.add((dir, needOrder(game, name), paths));
   }
+  final queue = [...work];
+  Future<void> worker() async {
+    while (queue.isNotEmpty) {
+      final (dir, order, paths) = queue.removeAt(0);
+      log?.call(
+        '${dir.substring(dir.lastIndexOf('/') + 1)}: archives written again',
+      );
+      // Read back before it replaces an archive: a season's archive holds
+      // what every episode reads.
+      await Isolate.run(
+        () => packOverlay(
+          dir,
+          order: order,
+          remove: paths,
+          reorder: false,
+          check: true,
+        ),
+      );
+      SliceOverlays.forget(dir);
+    }
+  }
+
+  await Future.wait([
+    for (
+      var i = 0;
+      i < defaultJobs().clamp(1, work.isEmpty ? 1 : work.length);
+      i++
+    )
+      worker(),
+  ]);
   SliceOverlays.forget(root);
 }
 
@@ -244,27 +270,38 @@ List<String> _seasonFiles(String root, String u, Map<String, GameFile> at) {
 }
 
 /// Every episode reads each contested unit's files with the bytes it read
-/// before; a difference is a fault of this tool and stops it.
-void _check(
+/// before; a difference is a fault of this tool and stops it. The files are
+/// hashed on several isolates.
+Future<void> _check(
   String game,
   String root,
   List<String> eps,
   Map<String, Map<String, Map<String, bool>>> views,
   Set<String> contested,
   Map<String, String> hashOf,
-) {
+) async {
+  final reads = <(String, String, String?)>[];
+  final files = <GameFile>[];
   for (final e in eps) {
     SliceOverlays.forget('$game/$e');
     for (final u in contested) {
       final ps = views[e]![u];
       if (ps == null) continue;
       for (final MapEntry(key: p, value: own) in ps.entries) {
-        final before = hashOf[own ? '$game/$e/$p' : '$root/$p'];
         final now = sliceGameFile('$game/$e', p);
-        if (now == null || hashGameFile(now) != before) {
+        if (now == null) {
           throw StateError('balance changed what $e reads at $p');
         }
+        reads.add((e, p, hashOf[own ? '$game/$e/$p' : '$root/$p']));
+        files.add(now);
       }
+    }
+  }
+  final hashes = await hashGameFiles(files);
+  for (var i = 0; i < reads.length; i++) {
+    final (e, p, before) = reads[i];
+    if (hashes[i] != before) {
+      throw StateError('balance changed what $e reads at $p');
     }
   }
 }

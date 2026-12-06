@@ -279,11 +279,15 @@ class GameUpdateCommand extends Command<int> {
         int.tryParse(argResults!['jobs'] as String? ?? '') ?? defaultJobs();
     // A child run of one overlay ([runEach]) reads the same folder,
     // installs and checkout as this one.
-    List<String> child(String name, {required bool migrationsOnly}) => [
+    List<String> child(
+      String name, {
+      required bool migrationsOnly,
+      bool season = false,
+    }) => [
       'game',
       'update',
       if (migrationsOnly) ...['--migrations-only', '--no-female'],
-      '--slice=$name',
+      season ? '--season=$name' : '--slice=$name',
       '--out=$game',
       if (repo != null) '--repo=$repo',
       for (final MapEntry(:key, :value) in installs.entries) '--$key=$value',
@@ -353,6 +357,31 @@ class GameUpdateCommand extends Command<int> {
         plans = [
           for (final x in migrate)
             if (!names.contains(x.$1.name)) x,
+        ];
+      }
+      // The seasons are balanced and packed side by side, each in a run of
+      // its own, once their episodes are in place; a season whose episode
+      // failed waits here.
+      final both = [
+        if (jobs > 1 && plans.every((x) => x.$1.isSeason))
+          for (final (t, _) in plans)
+            if (!waiting.contains(t.season)) t.name,
+      ];
+      if (both.length > 1) {
+        final lost = await runEach(
+          both,
+          (n) => child(n, migrationsOnly: true, season: true),
+          jobs: jobs,
+          out: out,
+          progress: progress,
+        );
+        for (final n in both) {
+          SliceOverlays.forget('$game/$n');
+        }
+        failed += lost.length;
+        plans = [
+          for (final x in plans)
+            if (!both.contains(x.$1.name)) x,
         ];
       }
       final run = await runMigrations(
