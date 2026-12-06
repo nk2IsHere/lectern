@@ -95,19 +95,17 @@ void main() {
     expect(compatibleWith(gameFormat), lessThanOrEqualTo(gameFormat));
   });
 
-  test("the materials' step refreshes both seasons' materials part, S2's "
-      'shaders too, and recooks their programs', () {
-    for (final (season, text) in const [
-      (
-        's1',
-        'refresh (materials); rewrite (dropTextureSidecars); recook (programs)',
-      ),
-      ('s2', 'refresh (materials, shaders); recook (programs)'),
-    ]) {
-      final plan = planFor('ep', 1, season)!;
-      expect(planText(plan), text, reason: season);
-      expect(plan.remake, isFalse);
-    }
+  test("format 2's step refreshes S2's materials and shaders and recooks "
+      "its programs, remakes S1's episodes and drops S1's texture "
+      'descriptions in its season', () {
+    final s2 = planFor('ep', 1, 's2')!;
+    expect(planText(s2), 'refresh (materials, shaders); recook (programs)');
+    expect(s2.remake, isFalse);
+    expect(planText(planFor('ep', 1, 's1')!), 'remake');
+    final season = planFor('s1', 1, 's1', isSeason: true)!;
+    expect(season.remake, isTrue);
+    expect(season.rewriters, ['dropTextureSidecars']);
+    expect(planText(season), 'remake; rewrite (dropTextureSidecars)');
     expect(refreshFolders['materials'], [
       'meshes',
       'rigs',

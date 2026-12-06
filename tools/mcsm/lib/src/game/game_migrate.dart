@@ -93,6 +93,7 @@ List<(MigrationTarget, MigrationPlan)> migrationPlans(
           registry: registry,
           current: current,
           below: below,
+          isSeason: t.isSeason,
         )
         case final plan?)
       (t, plan),

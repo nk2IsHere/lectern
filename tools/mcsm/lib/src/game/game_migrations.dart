@@ -44,7 +44,8 @@ const refreshFolders = {
 /// One step of the game folder's format from [from] to [to], with its
 /// [kind], the [cook] steps, the [parts] and the [rewriters] it names, the
 /// [seasons] whose overlays it touches and a sentence that says what changed
-/// ([why]). A refresh or a recook may also name rewriters.
+/// ([why]). A refresh or a recook may also name rewriters; a remake names
+/// those its seasons run, which are balanced and not remade.
 /// [breaks] is false when a player of the format [from] still reads the
 /// overlays it makes, as after a mark or a record that players ignore.
 final class Migration {
@@ -114,16 +115,16 @@ const migrations = [
   Migration(
     from: 1,
     to: 2,
-    kind: MigrationKind.refresh,
-    parts: ['materials'],
+    kind: MigrationKind.remake,
     rewriters: ['dropTextureSidecars'],
-    cook: ['programs'],
     seasons: {'s1'},
     why:
-        "Materials carry their glTF fields from S1's material classification. "
-        "S1's programs are the app's and its cook removes those of its "
-        "earlier cooks. S1's textures are described by their KTX2 files "
-        'alone: the `.json` beside each goes.',
+        "S1's episodes are made again whole. Materials carry their glTF "
+        "fields from S1's material classification and S1's programs are the "
+        "app's. S1's textures are described by their KTX2 files alone and "
+        "the season's `.json` beside each goes. S1's slices carry what S2's "
+        'do: the files of the preload packages, the overlays the Lua names, '
+        "the particle maps' formats and the font pages as textures.",
   ),
 ];
 
@@ -171,7 +172,8 @@ final class NewerFormat implements Exception {
 
 /// Returns the plan of the overlay [overlay] of [season] at [format], or null
 /// when it is current. A remake anywhere in the steps makes the plan that
-/// remake alone. Otherwise the refreshes' parts run once in the order of
+/// remake alone, with the steps' rewriters when the overlay [isSeason]: a
+/// season is balanced, not remade. Otherwise the refreshes' parts run once in the order of
 /// their first step, then the rewriters once in that order and the cook
 /// steps once in [cookSteps]' order.
 /// Throws [NewerFormat] above [current].
@@ -182,6 +184,7 @@ MigrationPlan? planFor(
   List<Migration> registry = migrations,
   int current = gameFormat,
   int below = remakeBelow,
+  bool isSeason = false,
 }) {
   if (format == current) return null;
   if (format > current) throw NewerFormat(overlay, format, current);
@@ -197,7 +200,7 @@ MigrationPlan? planFor(
         if (m.kind == MigrationKind.refresh) ...m.parts,
   };
   final rewriters = <String>{
-    if (!remake)
+    if (!remake || isSeason)
       for (final m in steps) ...m.rewriters,
   };
   final cook = {
@@ -221,7 +224,10 @@ MigrationPlan? planFor(
 /// The kinds of [plan] as a line, such as `remake`, `mark` or
 /// `refresh (textures); rewrite (dropTextureSidecars); recook (agents)`.
 String planText(MigrationPlan plan) => plan.remake
-    ? 'remake'
+    ? [
+        'remake',
+        if (plan.rewriters.isNotEmpty) 'rewrite (${plan.rewriters.join(', ')})',
+      ].join('; ')
     : [
         if (plan.parts.isNotEmpty) 'refresh (${plan.parts.join(', ')})',
         if (plan.rewriters.isNotEmpty) 'rewrite (${plan.rewriters.join(', ')})',
@@ -277,10 +283,10 @@ List<String> registryProblems({
         out.add('$name: a rewrite names slicer parts');
       case MigrationKind.mark when m.breaks:
         out.add('$name: a mark cannot break the players before it');
+      case MigrationKind.mark when m.rewriters.isNotEmpty:
+        out.add('$name: a mark names rewriters');
       case MigrationKind.mark || MigrationKind.remake
-          when m.cook.isNotEmpty ||
-              m.parts.isNotEmpty ||
-              m.rewriters.isNotEmpty:
+          when m.cook.isNotEmpty || m.parts.isNotEmpty:
         out.add('$name: a ${m.kind.name} names steps it does not run');
       default:
     }
