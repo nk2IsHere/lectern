@@ -229,4 +229,54 @@ void main() {
     ]);
     expect(overlayFormat(overlayMetadata('$game/ep1_female')), 1);
   });
+
+  test("a migration's balance packs the season's new versions into its "
+      'archive, where they replace the old ones', () async {
+    final game = await folder('packed', packed: true);
+    // Both episodes refreshed: each holds the new version loose.
+    for (final e in ['ep1', 'ep2']) {
+      write('packed/game/$e/textures/shared.png', 'new');
+    }
+    final out = StringBuffer();
+    final w = ToolWork(
+      game: game,
+      installs: const {},
+      slices: const [],
+      runSlicer: (_) async => 0,
+      out: out,
+      progress: (_) {},
+      staging: '${tmp.path}/staging',
+    );
+    await w.balance('s1');
+    expect(out.toString(), contains('s1: archives written again'));
+    final season = '$game/s1';
+    expect(
+      Directory(season).listSync().map((e) => baseNameOf(e.path)).toSet(),
+      {'metadata.yml', 's1.zip'},
+    );
+    final archive = PackedLayer.at(season)!.archive!;
+    expect(archive.names(), contains('textures/shared.png'));
+    for (final e in ['ep1', 'ep2']) {
+      expect(view('$game/$e')['textures/shared.png'], 'new', reason: e);
+      expect(
+        PackedLayer.at('$game/$e')!.archive!.names(),
+        isNot(contains('textures/shared.png')),
+        reason: e,
+      );
+    }
+    // A balanced season with nothing loose is not written again.
+    final stamp = File('$season/s1.zip').lastModifiedSync();
+    final again = StringBuffer();
+    await ToolWork(
+      game: game,
+      installs: const {},
+      slices: const [],
+      runSlicer: (_) async => 0,
+      out: again,
+      progress: (_) {},
+      staging: '${tmp.path}/staging',
+    ).balance('s1');
+    expect(again.toString(), isNot(contains('archives written again')));
+    expect(File('$season/s1.zip').lastModifiedSync(), stamp);
+  });
 }
