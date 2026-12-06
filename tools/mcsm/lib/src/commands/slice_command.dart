@@ -41,8 +41,8 @@ class SliceCommand extends Command<int> {
         ],
         help:
             'Write only this part: enlighten = each 3D scene\'s enlighten/ folder (blobs, manifest, material table) and the bases, for Enlighten checks; '
-            'textures = each texture\'s PNGs, sidecar and KTX2 file; '
-            'logic = what a headless session reads (texture sidecars without texels; no probes, Enlighten or shaders); '
+            'textures = each texture\'s PNGs and KTX2 file; '
+            'logic = what a headless session reads (texture KTX2 files without PNGs; no probes, Enlighten or shaders); '
             'shaders = S2\'s shaders/, its programs\' keys, with the meshes and materials that choose its programs (for a slice of its own, whose shaders/ then replaces a game folder\'s); '
             'materials = S2\'s meshes and materials-only glTFs with their glTF materials, and the custom surfaces in surfaces/; '
             'preload = the records of the preload packages of its scenes and dialogs (json/preloadpackagerts, json/preloadpackagertd), the source of cook --schedule.',

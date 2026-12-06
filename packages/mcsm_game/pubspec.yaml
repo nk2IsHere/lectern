@@ -73,5 +73,10 @@ dev_dependencies:
     path: ../../mods/ui/packages/mcsm_ui_mod
   telltale:
     path: ../telltale
+  prismarine_assets:
+    git:
+      url: https://github.com/nk2IsHere/prismarine.git
+      path: packages/prismarine_assets
+      ref: 2056d3656c6a00b83c7ac4332cee48005399fcdd
   lints: ^6.1.0
   test: ^1.33.0

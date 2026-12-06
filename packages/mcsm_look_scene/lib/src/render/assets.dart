@@ -206,36 +206,24 @@ class Assets implements RenderAssets {
       (files?.exists('textures/$stem.ktx2') ??
           sliceGameFile(slice, 'textures/$stem.ktx2') != null);
 
-  /// S1's textures among [stems], each a PNG with its sidecar (the KTX2
-  /// beside them is the cook's input), loaded as S1's look loads them
-  /// ([sharedFileTexture]: the shipped mip chain when the sidecar lists
-  /// one), so [texture] finds them.
+  /// The font pages among [stems] (`../fonts/<font>/<page>`, the text
+  /// plan's path from textures/), each a PNG of one level under the
+  /// season's fonts/, so [texture] finds them. Every other texture is read
+  /// as stored from its KTX2 file when [texture] first asks for it.
   @override
   Future<void> loadTextures(Iterable<String> stems) async {
     for (final stem in stems) {
-      // A stem looked at once (a KTX2 one, one without a file, one loaded)
-      // is not looked at again: the files don't change while the game
-      // runs, and the checks made strings and file objects every frame.
-      if (!_pngChecked.add(stem)) continue;
+      // A stem looked at once is not looked at again: the files don't
+      // change while the game runs, and the checks made strings and file
+      // objects every frame.
+      if (!_pngChecked.add(stem) || !stem.startsWith('../fonts/')) continue;
       final key = '$stem|false';
       if (_textures.containsKey(key)) continue;
-      // A font page (`../fonts/<font>/<page>`, the text plan's path from
-      // textures/) is a PNG of one level under the season's fonts/, with no
-      // sidecar; the overlays are read by its path without the `..`.
-      final font = stem.startsWith('../fonts/');
-      final png = sliceGameFile(
-        slice,
-        font ? '${stem.substring(3)}.png' : 'textures/$stem.png',
-      );
-      if (png == null ||
-          !font && sliceGameFile(slice, 'textures/$stem.json') == null) {
-        continue;
-      }
+      // The overlays are read by the page's path without the `..`.
+      final png = sliceGameFile(slice, '${stem.substring(3)}.png');
+      if (png == null) continue;
       final sw = Stopwatch()..start();
-      _textures[key] = await sharedFileTexture(
-        png,
-        shippedMips: font ? 0 : textureMipFiles(slice, stem),
-      );
+      _textures[key] = await sharedFileTexture(png);
       loadMs += sw.elapsedMicroseconds / 1000;
     }
   }

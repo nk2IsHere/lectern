@@ -74,8 +74,11 @@ const _structural = {
 /// gives the formats.
 Uint8List _ktx2(TextureInfo t, Map<String, Object?> sidecar) {
   final srgb = t.gamma == 1;
+  // A4R4G4B4 has no GPU format here: its texels go as RGBA8, each nibble
+  // times 17, which samples as the nibble's own value n / 15.
+  final expand = _rawFormats[t.format] == 'argb4';
   final format = switch (_rawFormats[t.format]) {
-    'rgba8' => srgb ? Ktx2Format.rgba8Srgb : Ktx2Format.rgba8,
+    'rgba8' || 'argb4' => srgb ? Ktx2Format.rgba8Srgb : Ktx2Format.rgba8,
     'argb8' => srgb ? Ktx2Format.bgra8Srgb : Ktx2Format.bgra8,
     'dxt1' => srgb ? Ktx2Format.bc1Srgb : Ktx2Format.bc1,
     'dxt5' => srgb ? Ktx2Format.bc3Srgb : Ktx2Format.bc3,
@@ -102,8 +105,10 @@ Uint8List _ktx2(TextureInfo t, Map<String, Object?> sidecar) {
     for (var k = 0; k < t.mipCount && t.hasMip(k); k++)
       () {
         final b = BytesBuilder(copy: false);
+        final (w, h) = t.mipSize(k);
         for (var l = 0; l < t.layers; l++) {
-          b.add(t.mip(k, layer: l));
+          final m = t.mip(k, layer: l);
+          b.add(expand ? decodeTextureLevel(t, m, w, h) : m);
         }
         return b.toBytes();
       }(),

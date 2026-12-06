@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:mcsm_chore/mcsm_chore.dart' show ChoreData, LocationInfo;
+import 'package:mcsm_look/mcsm_look.dart' show sliceTextureInfo;
 import 'package:mcsm_lua/mcsm_lua.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_runtime/mcsm_runtime.dart' show PropSet;
@@ -527,7 +528,7 @@ final _diffuse = Expando<Map<String, String?>>('mesh diffuse');
 // alloc-cold: once per mesh, then cached.
 /// The `.d3dtx` name of [mesh]'s first triangle set's diffuse texture, from
 /// the slice glb (material `<mesh>#0`: `mTxIndex[0]`, its base colour
-/// image's sidecar name); null without the mesh or the texture.
+/// image's texture name); null without the mesh or the texture.
 String? _diffuseOf(
   GameSession s,
   String mesh,
@@ -563,13 +564,12 @@ String? _diffuseOf(
   final uri =
       ((j['images'] as List)[texture['source'] as int] as Map)['uri'] as String;
   final png = Uri.decodeFull(uri);
-  final side = f.sibling('${png.substring(0, png.length - 4)}.json');
-  if (side != null) {
-    final n = (jsonDecode(side.readAsString()) as Map)['name'];
-    if (n is String) return n;
-  }
   final last = png.substring(png.lastIndexOf('/') + 1);
-  return '${last.substring(0, last.length - 4)}.d3dtx';
+  final file = last.substring(0, last.length - 4);
+  if (sliceTextureInfo(s.slice.root, file)?['name'] case final String n) {
+    return n;
+  }
+  return '$file.d3dtx';
 });
 
 Map<String, Object?>? _glbJson(Uint8List b) {

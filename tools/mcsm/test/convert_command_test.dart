@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:args/command_runner.dart';
+import 'package:mcsm_look/mcsm_look.dart' show sliceTextureInfo;
 import 'package:mcsm_tool/mcsm_tool.dart';
 import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:telltale/testing.dart';
@@ -57,7 +58,7 @@ void main() {
   tearDown(() => dir.deleteSync(recursive: true));
 
   test(
-    'convert writes PNG + sidecar, GLB referencing the texture; failures recorded; others skipped',
+    'convert writes PNG + KTX2, GLB referencing the texture; failures recorded; others skipped',
     () async {
       final out = StringBuffer();
       final code = await buildRunner(out: out, writeBytes: (_) {}).run([
@@ -74,10 +75,8 @@ void main() {
       expect(out.toString(), contains('2 converted, 1 failed, 1 skipped'));
       final png = File('${dir.path}/o/textures/red.png').readAsBytesSync();
       expect(png.sublist(1, 4), 'PNG'.codeUnits);
-      final side =
-          jsonDecode(File('${dir.path}/o/textures/red.json').readAsStringSync())
-              as Map;
-      expect(side['filter'], 'nearest');
+      expect(File('${dir.path}/o/textures/red.json').existsSync(), isFalse);
+      expect(sliceTextureInfo('${dir.path}/o', 'red')!['filter'], 'nearest');
       final glb = readGlb(
         File('${dir.path}/o/meshes/tri.glb').readAsBytesSync(),
       );

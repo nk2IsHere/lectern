@@ -77,7 +77,7 @@ extension _TtParticlePlan on LookPasses {
     ];
   }
 
-  /// The atlas's sampling from its T3Texture sidecar (`filter`, `mipCount`,
+  /// The atlas's sampling from its T3Texture description (`filter`, `mipCount`,
   /// `wrapU`/`wrapV`; none: point-sampled, repeat), as the exe samples the
   /// particle texture (formats/telltale/visual/particles.md "The atlas
   /// sampler").

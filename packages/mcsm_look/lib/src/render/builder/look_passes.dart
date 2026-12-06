@@ -204,7 +204,7 @@ class LookPasses extends PassSet {
   /// Each text agent's params, layouts and vertices (look_text_plan.dart).
   final _textMemos = <String, _TextMemo>{};
 
-  /// Each texture's sidecar or KTX2 head (sliceTextureInfo) by stem, read
+  /// Each texture's KTX2 head (sliceTextureInfo) by stem, read
   /// once: the slice's files never change while it plays.
   final _textureInfos = <String, Map<String, Object?>?>{};
   Map<String, Object?>? _textureInfo(String stem) =>

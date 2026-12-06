@@ -2,15 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:mcsm_paths/mcsm_paths.dart';
 
-/// A slice texture's description: an S1 sidecar (`textures/<stem>.json`), or
-/// for S2 what its KTX2 file (`textures/<stem>.ktx2`) says, in the sidecar's
-/// keys: size, levels, layers, layout and stored format from the header, the
-/// rest from its `telltale.` key-value data. Only the file's head is read.
+/// A slice texture's description from its KTX2 file (`textures/<stem>.ktx2`):
+/// size, levels, layers, layout and stored format from the header, the rest
+/// from its `telltale.` key-value data. Only the file's head is read. Null
+/// when the slice has no such texture.
 Map<String, Object?>? sliceTextureInfo(String dir, String stem) {
-  final json = sliceGameFile(dir, 'textures/$stem.json');
-  if (json != null) {
-    return (jsonDecode(json.readAsString()) as Map).cast<String, Object?>();
-  }
   final ktx = sliceGameFile(dir, 'textures/$stem.ktx2');
   if (ktx == null) return null;
   final head = ktx.range(0, 80);
@@ -21,7 +17,7 @@ Map<String, Object?>? sliceTextureInfo(String dir, String stem) {
 int _u32(Uint8List b, int at) =>
     ByteData.sublistView(b).getUint32(at, Endian.little);
 
-/// A KTX2 file as S2's textures are written (prismarine_assets' encodeKtx2).
+/// A slice texture's KTX2 file (prismarine_assets' encodeKtx2).
 class Ktx2 {
   Ktx2._(this._bytes, this.info);
 
@@ -94,7 +90,7 @@ class Ktx2 {
   /// The file's size.
   int get byteLength => _bytes.length;
 
-  /// The texture's description, in the sidecar's keys (sliceTextureInfo).
+  /// The texture's description (sliceTextureInfo).
   final Map<String, Object?> info;
 
   int get _levels => info['mipCount'] as int;

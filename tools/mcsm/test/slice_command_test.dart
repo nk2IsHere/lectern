@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:args/command_runner.dart';
+import 'package:mcsm_look/mcsm_look.dart' show sliceTextureInfo;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_tool/mcsm_tool.dart';
 import 'package:prismarine_assets/prismarine_assets.dart';
@@ -213,8 +214,8 @@ void main() {
       final ph = jsonDecode(File('$s/probes/x.json').readAsStringSync()) as Map;
       expect([ph['version'], ph['tetrahedra'], ph['probes']], [1, 1, 4]);
       expect(File('$s/probes/x.bin').lengthSync(), 72 + 80 * 4);
-      final side =
-          jsonDecode(File('$s/textures/red.json').readAsStringSync()) as Map;
+      expect(File('$s/textures/red.json').existsSync(), isFalse);
+      final side = sliceTextureInfo(s, 'red')!;
       expect(side.keys, containsAll(['uvScale', 'specularGlossExponent']));
       // The shadow apply's sRandomLookup joins every slice.
       expect(File('$s/textures/random_lookup.png').existsSync(), isTrue);

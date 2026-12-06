@@ -44,10 +44,10 @@ extension _TtTextures on LookPasses {
     return LookPasses._file(tt.diffuseFile, white: true);
   }
 
-  /// A point sampler wrapping as [path]'s T3Texture says (its sidecar's
+  /// A point sampler wrapping as [path]'s T3Texture says (its
   /// `wrapU`/`wrapV`): the exe sets every slot's address modes from the
   /// texture's own sampler state (formats/telltale/visual/textures.md
-  /// "Address modes"); wrap without a sidecar.
+  /// "Address modes"); wrap without a texture.
   SamplerState _pointSampler(String? path) {
     final address = path == null
         ? const ['wrap', 'wrap', 'wrap']

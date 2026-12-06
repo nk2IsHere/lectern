@@ -7,6 +7,8 @@ import 'package:mcsm_chore/testing.dart';
 import 'package:mcsm_game/mcsm_game.dart';
 import 'package:mcsm_game/src/api/engine_misc.dart';
 import 'package:mcsm_lua/mcsm_lua.dart';
+import 'package:prismarine_assets/prismarine_assets.dart'
+    show Ktx2Format, encodeKtx2;
 import 'package:test/test.dart';
 
 import 'support/session_fixture.dart';
@@ -76,9 +78,15 @@ void main() {
             ],
           }),
         );
-        File(
-          '${fx.path}/textures/box_tex.json',
-        ).writeAsStringSync(jsonEncode({'name': 'Box_Tex.d3dtx'}));
+        File('${fx.path}/textures/box_tex.ktx2').writeAsBytesSync(
+          encodeKtx2(
+            format: Ktx2Format.rgba8,
+            width: 1,
+            height: 1,
+            levels: [Uint8List(4)],
+            values: {'telltale.name': jsonEncode('Box_Tex.d3dtx')},
+          ),
+        );
         File('${fx.path}/meshes/Plain.glb').writeAsBytesSync(
           _glb({
             'materials': [

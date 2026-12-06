@@ -1,10 +1,10 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:vector_math/vector_math.dart';
 
 import '../frame/glb_source.dart';
+import '../render/texture_file.dart';
 import 'outline.dart';
 
 /// Which shading path a Telltale mesh material takes
@@ -91,7 +91,7 @@ class TtMaterial {
   /// (1) × 2.6).
   final double bumpHeight;
 
-  /// The diffuse T3Texture's mAlphaMode (the slice sidecar's `alphaMode`;
+  /// The diffuse T3Texture's mAlphaMode (the texture's `alphaMode`;
   /// −1 unknown, 0 eTxNoAlpha): with 0, modes 1–3 draw opaque unless the
   /// alpha is forced or the set has eFlagVertexAlpha ([drawAlphaMode]).
   final int diffuseTextureAlphaMode;
@@ -150,9 +150,9 @@ class TtMaterial {
   final String? diffuseFile;
 
   /// Whether the diffuse texture clamps U / V: its T3Texture sampler state
-  /// (sidecar `wrapU`/`wrapV`; bits 0–3 / 4–7, 0 clamp, 1 wrap), which the
+  /// (`wrapU`/`wrapV`; bits 0–3 / 4–7, 0 clamp, 1 wrap), which the
   /// exe sets as D3DSAMP_ADDRESSU/V (formats/telltale/visual/textures.md
-  /// "Address modes"). False (wrap) without a sidecar.
+  /// "Address modes"). False (wrap) without a description.
   final bool diffuseClampU, diffuseClampV;
 
   /// Absolute PNG paths.
@@ -232,15 +232,8 @@ class TtMaterial {
     final tt = (ex['telltale'] as Map?) ?? const {};
     final tx = ((ex['textures'] as Map?) ?? const {}).cast<String, Object?>();
     String? abs(Object? rel) => rel is String ? _join(dir, rel) : null;
-    Map<String, Object?>? sidecar(String? png) {
-      if (png == null) return null;
-      final side = '${png.substring(0, png.length - 4)}.json';
-      final f = File(side);
-      if (f.existsSync()) {
-        return jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
-      }
-      return _overlaySidecar(glb, side);
-    }
+    Map<String, Object?>? info(String? png) =>
+        png == null ? null : _textureInfo(glb, png);
 
     final lightmapUvSet = (uvSets['lightmap'] as num?)?.toInt();
     final detailUvSet = (uvSets['detail'] as num?)?.toInt();
@@ -264,7 +257,7 @@ class TtMaterial {
     if (bct != null) {
       final src = (textures[bct['index'] as int] as Map)['source'] as int;
       final png = abs((images[src] as Map)['uri']);
-      final side = sidecar(png);
+      final side = info(png);
       diffuseFile = png == null ? null : '${_stem(png)}.d3dtx';
       diffuse = side?['name'] as String? ?? diffuseFile;
       diffuseAlpha = (side?['alphaMode'] as num?)?.toInt() ?? -1;
@@ -299,7 +292,7 @@ class TtMaterial {
       diffuseClampV: clampV,
       lightmap: lightmap,
       lightmapScale:
-          (sidecar(lightmap)?['hdrLightmapScale'] as num?)?.toDouble() ?? 1,
+          (info(lightmap)?['hdrLightmapScale'] as num?)?.toDouble() ?? 1,
       lightmapUvSet: lightmapUvSet,
       emissive: abs(tx['emissive']),
       vertexColor: attrs.contains('COLOR_0'),
@@ -335,7 +328,7 @@ class TtMaterial {
       detail: detail,
       detailTexture: detail == null
           ? null
-          : sidecar(detail)?['name'] as String? ?? '${_stem(detail)}.d3dtx',
+          : info(detail)?['name'] as String? ?? '${_stem(detail)}.d3dtx',
       detailUvSet: detail == null ? null : detailUvSet,
       localTransform: palette < 0
           ? null
@@ -455,17 +448,16 @@ String _stem(String path) {
   return dot < 0 ? f : f.substring(0, dot);
 }
 
-// alloc-cold: a GLB's texture sidecar, read once with its material.
-/// The sidecar at [side], a path in the folder of the overlay that holds
-/// [glb], as that overlay reads it through the overlays beneath. A season
-/// may hold the texture of an episode's mesh. Null without one.
-Map<String, Object?>? _overlaySidecar(GameFile glb, String side) {
+// alloc-cold: a GLB's texture description, read once with its material.
+/// The description of the texture whose PNG is at [png] beside the mesh
+/// [glb], as the overlay that holds the mesh reads it through the overlays
+/// beneath (sliceTextureInfo). A season may hold the texture of an episode's
+/// mesh. Null when the PNG is not one of the overlay's textures.
+Map<String, Object?>? _textureInfo(GameFile glb, String png) {
   final overlay = File(File(glb.diskPath).parent.path).parent.path;
-  if (!side.startsWith('$overlay/')) return null;
-  final f = sliceGameFile(overlay, side.substring(overlay.length + 1));
-  return f == null
-      ? null
-      : jsonDecode(f.readAsString()) as Map<String, Object?>;
+  final at = '$overlay/textures/';
+  if (!png.startsWith(at) || !png.endsWith('.png')) return null;
+  return sliceTextureInfo(overlay, png.substring(at.length, png.length - 4));
 }
 
 /// [rel] against [dir], with `..` collapsed.

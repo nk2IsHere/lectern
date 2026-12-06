@@ -31,7 +31,7 @@ class ConvertedTexture {
   /// sidecar's `rawFile`), every layer and mip in region order.
   final Uint8List? raw;
 
-  /// S2's texture as stored, every level and layer with its values
+  /// The texture as stored, every level and layer with its values
   /// (`<stem>.ktx2`); it replaces the sidecar and the raw texels.
   final Uint8List? ktx2;
 
@@ -57,25 +57,33 @@ String _wrap(int w) => switch (w) {
   _ => 'clamp',
 };
 
-/// [t]'s sidecar as [convertTexture] writes it without mips; S2's without
-/// decoding a texel (a headless slice keeps only the sidecars).
-Map<String, Object?> textureSidecar(TextureInfo t) =>
-    t.version == 9 ? _sidecarV9(t, 0) : convertTexture(t).sidecar;
+/// [t]'s description in the keys of its KTX2 file's `telltale.` values,
+/// with [mipFiles] shipped mip PNGs beside its base; no texel is decoded.
+Map<String, Object?> textureSidecar(TextureInfo t, {int mipFiles = 0}) =>
+    t.version == 9 ? _sidecarV9(t, mipFiles) : _sidecarV5(t, mipFiles);
+
+/// The shipped mip levels below [t]'s base that a slice writes as PNGs.
+int shippedMipFiles(TextureInfo t) {
+  var n = 0;
+  for (var k = 1; k < t.mipCount && t.hasMip(k); k++) {
+    n++;
+  }
+  return n;
+}
 
 /// S2 texture [t] as KTX2 (texelsV9Ktx2), for a slice that writes no PNGs.
 Uint8List textureKtx2V9(TextureInfo t) => _ktx2(t, _sidecarV9(t, 0));
 
-/// S1 texture [t] as stored in KTX2 with its [sidecar]'s values, the cook's
-/// input for the texture arrays; the slice keeps the PNGs and the sidecar
-/// beside it.
+/// S1 texture [t] as stored in KTX2 with the values of [sidecar], for a
+/// slice that writes no PNGs.
 Uint8List textureKtx2(TextureInfo t, Map<String, Object?> sidecar) =>
     _ktx2(t, sidecar);
 
-/// T3Texture (S1 v5) → PNG (mip 0) + sidecar describing what PNG can't hold,
-/// and with [mips] the shipped mip levels below it as PNGs: the exe uploads
-/// every stored level and samples them (a point-sampled texture with
-/// D3DTEXF_POINT mips) [ORACLE ep101 apitrace]; they aren't a box
-/// filter of the level above.
+/// T3Texture (S1 v5) → PNG (mip 0) and the KTX2 file as stored with the
+/// texture's values, and with [mips] the shipped mip levels below the base
+/// as PNGs: the exe uploads every stored level and samples them (a
+/// point-sampled texture with D3DTEXF_POINT mips) [ORACLE ep101 apitrace];
+/// they aren't a box filter of the level above.
 ConvertedTexture convertTexture(TextureInfo t, {bool mips = false}) {
   if (t.version == 9) return _convertTextureV9(t, mips: mips);
   final levels = <Uint8List>[];
@@ -85,36 +93,42 @@ ConvertedTexture convertTexture(TextureInfo t, {bool mips = false}) {
       levels.add(encodePng(w, h, decodeTextureLevel(t, t.mip(k), w, h)));
     }
   }
+  final sidecar = _sidecarV5(t, levels.length);
   return ConvertedTexture(
     encodePng(
       t.width,
       t.height,
       decodeTextureLevel(t, t.topMip(), t.width, t.height),
     ),
-    {
-      'name': t.name,
-      'width': t.width,
-      'height': t.height,
-      'sourceFormat': t.format,
-      'type': t.type,
-      'colorSpace': t.gamma == 1 ? 'srgb' : 'linear',
-      'filter': t.pointSampled ? 'nearest' : 'linear',
-      'wrapU': _wrap(t.wrapU),
-      'wrapV': _wrap(t.wrapV),
-      'alphaMode': t.alphaMode,
-      'hdrLightmapScale': t.hdrLightmapScale,
-      'importScale': t.importScale,
-      'importSpecularPower': t.importSpecularPower,
-      'specularGlossExponent': t.specularGlossExponent,
-      'toonGradientCutoff': t.toonGradientCutoff,
-      'uvOffset': t.uvOffset,
-      'uvScale': t.uvScale,
-      'mipCount': t.mipCount,
-      if (levels.isNotEmpty) 'mipFiles': levels.length,
-    },
+    sidecar,
     levels,
+    const [],
+    null,
+    _ktx2(t, sidecar),
   );
 }
+
+Map<String, Object?> _sidecarV5(TextureInfo t, int mipFiles) => {
+  'name': t.name,
+  'width': t.width,
+  'height': t.height,
+  'sourceFormat': t.format,
+  'type': t.type,
+  'colorSpace': t.gamma == 1 ? 'srgb' : 'linear',
+  'filter': t.pointSampled ? 'nearest' : 'linear',
+  'wrapU': _wrap(t.wrapU),
+  'wrapV': _wrap(t.wrapV),
+  'alphaMode': t.alphaMode,
+  'hdrLightmapScale': t.hdrLightmapScale,
+  'importScale': t.importScale,
+  'importSpecularPower': t.importSpecularPower,
+  'specularGlossExponent': t.specularGlossExponent,
+  'toonGradientCutoff': t.toonGradientCutoff,
+  'uvOffset': t.uvOffset,
+  'uvScale': t.uvScale,
+  'mipCount': t.mipCount,
+  if (mipFiles > 0) 'mipFiles': mipFiles,
+};
 
 /// One level's [top] bytes at [width]×[height] → RGBA8.
 Uint8List decodeTextureLevel(

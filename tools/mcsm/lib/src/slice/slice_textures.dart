@@ -17,37 +17,26 @@ extension _SliceTextures on SliceRun {
         // samples as the exe does (D3DTEXF_POINT mips for point-sampled
         // textures) instead of a generated chain.
         final stem = safeFileName(_stem(t));
+        // The description is the KTX2 file's in both seasons.
         if (onlyLogic) {
-          // S2's description is its KTX2 file; S1's its sidecar.
-          if (info.version == 9) {
-            write('textures/$stem.ktx2', textureKtx2V9(info));
-            return ['textures/$stem.ktx2'];
-          }
           write(
-            'textures/$stem.json',
-            utf8.encode(jsonText(textureSidecar(info))),
+            'textures/$stem.ktx2',
+            info.version == 9
+                ? textureKtx2V9(info)
+                : textureKtx2(
+                    info,
+                    textureSidecar(info, mipFiles: shippedMipFiles(info)),
+                  ),
           );
-          return ['textures/$stem.json'];
+          return ['textures/$stem.ktx2'];
         }
-        final c = convertTexture(info, mips: true);
-        // The PNG, its mips, S2's further layers and KTX2 file
-        // (ConvertedTexture.files); S1's sidecar listed second, as always,
-        // and its KTX2 file last.
-        final files = c.files(stem);
+        // The PNG, its mips, S2's further layers and the KTX2 file
+        // (ConvertedTexture.files).
+        final files = convertTexture(info, mips: true).files(stem);
         for (final (rel, bytes) in files) {
           write('textures/$rel', bytes);
         }
-        if (c.ktx2 != null) {
-          return [for (final (rel, _) in files) 'textures/$rel'];
-        }
-        write('textures/$stem.json', utf8.encode(jsonText(c.sidecar)));
-        write('textures/$stem.ktx2', textureKtx2(info, c.sidecar));
-        return [
-          'textures/${files.first.$1}',
-          'textures/$stem.json',
-          for (final (rel, _) in files.skip(1)) 'textures/$rel',
-          'textures/$stem.ktx2',
-        ];
+        return [for (final (rel, _) in files) 'textures/$rel'];
       });
     }
   }

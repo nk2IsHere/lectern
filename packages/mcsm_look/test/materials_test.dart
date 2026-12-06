@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:mcsm_look/mcsm_look.dart';
+import 'package:prismarine_assets/prismarine_assets.dart'
+    show Ktx2Format, encodeKtx2;
 import 'package:test/test.dart';
 
 import 'support/glb.dart';
@@ -39,23 +42,37 @@ Map<String, Object?> material(
   },
 };
 
+/// A one-texel KTX2 texture at [path] with [values] as its `telltale.` keys.
+void textureFile(String path, Map<String, Object?> values) =>
+    (File(path)..parent.createSync(recursive: true)).writeAsBytesSync(
+      encodeKtx2(
+        format: Ktx2Format.rgba8,
+        width: 1,
+        height: 1,
+        levels: [Uint8List(4)],
+        values: {
+          for (final MapEntry(:key, :value) in values.entries)
+            'telltale.$key': jsonEncode(value),
+        },
+      ),
+    );
+
 void main() {
   late Directory dir;
   setUp(() {
     dir = Directory.systemTemp.createTempSync('look');
     Directory('${dir.path}/meshes').createSync();
     Directory('${dir.path}/textures').createSync();
-    File('${dir.path}/textures/lm.json').writeAsStringSync(
-      jsonEncode({'name': 'm_lightmap0.d3dtx', 'hdrLightmapScale': 1.6}),
-    );
-    File('${dir.path}/textures/wall.json').writeAsStringSync(
-      jsonEncode({
-        'name': 'Wall_A.d3dtx',
-        'hdrLightmapScale': 1.0,
-        'wrapU': 'clamp',
-        'wrapV': 'repeat',
-      }),
-    );
+    textureFile('${dir.path}/textures/lm.ktx2', {
+      'name': 'm_lightmap0.d3dtx',
+      'hdrLightmapScale': 1.6,
+    });
+    textureFile('${dir.path}/textures/wall.ktx2', {
+      'name': 'Wall_A.d3dtx',
+      'hdrLightmapScale': 1.0,
+      'wrapU': 'clamp',
+      'wrapV': 'repeat',
+    });
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
@@ -65,7 +82,7 @@ void main() {
   }
 
   test('families, alpha modes, lightmap scale and UV set, vertex colour, '
-      'diffuse texture name from the sidecar', () {
+      'diffuse texture name from the texture file', () {
     final m = read({
       'images': [
         {'uri': '../textures/wall.png'},
@@ -138,46 +155,49 @@ void main() {
     expect(m['m.d3dmesh#3']!.unsupported, isNot(contains('alpha mode 9')));
   });
 
-  test("an episode's mesh reads its textures' sidecars from its season", () {
-    final game = Directory.systemTemp.createTempSync('look_game');
-    addTearDown(() => game.deleteSync(recursive: true));
-    File('${game.path}/s1/metadata.yml')
-      ..createSync(recursive: true)
-      ..writeAsStringSync('# the season\n');
-    File('${game.path}/s1/textures/lm.json')
-      ..createSync(recursive: true)
-      ..writeAsStringSync(jsonEncode({'hdrLightmapScale': 1.6}));
-    File('${game.path}/ep/metadata.yml')
-      ..createSync(recursive: true)
-      ..writeAsStringSync('# an episode\ndependencies: [s1]\n');
-    final f = File('${game.path}/ep/meshes/m.glb')
-      ..createSync(recursive: true)
-      ..writeAsBytesSync(
-        glbOf({
-          'materials': [
-            material(
-              'm.d3dmesh#0',
-              textures: {'lightmap': '../textures/lm.png'},
-            ),
-          ],
-          'meshes': [
-            {
-              'extras': {
-                'uvSets': {'lightmap': 1},
-              },
-              'primitives': [
-                {
-                  'material': 0,
-                  'attributes': {'POSITION': 0, 'TEXCOORD_1': 1},
+  test(
+    "an episode's mesh reads its textures' descriptions from its season",
+    () {
+      final game = Directory.systemTemp.createTempSync('look_game');
+      addTearDown(() => game.deleteSync(recursive: true));
+      File('${game.path}/s1/metadata.yml')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('# the season\n');
+      textureFile('${game.path}/s1/textures/lm.ktx2', {
+        'hdrLightmapScale': 1.6,
+      });
+      File('${game.path}/ep/metadata.yml')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('# an episode\ndependencies: [s1]\n');
+      final f = File('${game.path}/ep/meshes/m.glb')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(
+          glbOf({
+            'materials': [
+              material(
+                'm.d3dmesh#0',
+                textures: {'lightmap': '../textures/lm.png'},
+              ),
+            ],
+            'meshes': [
+              {
+                'extras': {
+                  'uvSets': {'lightmap': 1},
                 },
-              ],
-            },
-          ],
-        }),
-      );
-    final lm = TtMaterial.readGlb(f.path)['m.d3dmesh#0']!;
-    expect(lm.lightmapScale, closeTo(1.6, 1e-9));
-  });
+                'primitives': [
+                  {
+                    'material': 0,
+                    'attributes': {'POSITION': 0, 'TEXCOORD_1': 1},
+                  },
+                ],
+              },
+            ],
+          }),
+        );
+      final lm = TtMaterial.readGlb(f.path)['m.d3dmesh#0']!;
+      expect(lm.lightmapScale, closeTo(1.6, 1e-9));
+    },
+  );
 
   test('alpha modes 5 (add) and 8 (alpha add) draw on the alpha path with '
       'one blend state; mode 5 has VAR_ALPHA only when alpha is '
@@ -222,9 +242,10 @@ void main() {
   test('the draw\'s alpha mode: the instance\'s Alpha Mode key, then '
       'the forced map (−1/0 → 1, 5 → 8), then the eTxNoAlpha '
       'demotion', () {
-    File(
-      '${dir.path}/textures/opaque.json',
-    ).writeAsStringSync(jsonEncode({'name': 'opaque.d3dtx', 'alphaMode': 0}));
+    textureFile('${dir.path}/textures/opaque.ktx2', {
+      'name': 'opaque.d3dtx',
+      'alphaMode': 0,
+    });
     final m = read({
       'images': [
         {'uri': '../textures/opaque.png'},

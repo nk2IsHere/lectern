@@ -107,14 +107,11 @@ ConvertJobResult runConvertJob({
         switch (ext) {
           case 'd3dtx':
             final c = convertTexture(TextureInfo.fromMeta(f));
-            // The PNG, and S2's further layers, raw texels and KTX2 file.
+            // The PNG, S2's further layers and the KTX2 file with the
+            // texture's values.
             for (final (rel, bytes) in c.files(stem)) {
               write('textures/$rel', bytes);
             }
-            write(
-              'textures/$stem.json',
-              utf8.encode(const JsonEncoder.withIndent(' ').convert(c.sidecar)),
-            );
           case 'd3dmesh':
             final mesh = f.root as MetaObject;
             final glb = mesh.extra.containsKey('meshData')
