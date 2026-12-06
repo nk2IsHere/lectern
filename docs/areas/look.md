@@ -44,7 +44,9 @@ S2's look is in [s2](s2.md).
     compute stage), cooked by the player's shader entry `frame` and shipped in the app (`FramePrograms`);
   - `shaders/effects/`: the effects of both seasons with their features in three tiers
     ([design](../superpowers/specs/2026-12-03-one-shader-set-design.md) "The effect framework"), cooked by the
-    player's shader entry `effects` into the app's `effects_generated/` and loaded with `FramePrograms`. A pixel stage
+    player's shader entry `effects` into the app's `effects_generated/` and loaded with `FramePrograms`, whose
+    records carry a bundled build: prismarine's runner makes a draw ready ahead of its frame (`FrameRunner.prepare`,
+    the warm-ups of a coming scene) only when both its stages have one. A pixel stage
     with the line `// vertex <id>` is an effect, by its path without the extension, such as `post/glow`.
     `bodies/effect.glsl` defines `FEATURE(X)`, which reads a static or a specialized feature, and `FLAG(word, X)`. A
     static feature is a line `// static NAME`, a specialized one a constant
@@ -272,8 +274,11 @@ S2's look is in [s2](s2.md).
     player's plan maker does; `--build-from=0` then builds the player's state from a route's start, kept draws and
     skinning places included;
   - `--programs=<file>` with `--rows` writes the programs that the frames' draws take in the player's runner, the
-    cooked forms of the pulled passes by the runner's choice made from the cooked folder (`CookedChoice`), in the form
-    of `MCSM_FRAME_LOG_PROGRAMS` ([player](player.md));
+    cooked forms of the pulled passes by the runner's choice made from the cooked folder (`CookedChoice`: an
+    episode's library form by its `.pulled` form, a program of the app by its form with `PULLED` at 1), in the form
+    of `MCSM_FRAME_LOG_PROGRAMS` ([player](player.md)). Its `lit` counts the draws whose vertex stage reads the
+    lightmap or Enlighten coordinates (TEXCOORD4, TEXCOORD5), drawn pulled or by record with the reason; with
+    `--build-from=0` it covers every frame of a route;
   - `--scene=<set>:<script> --command=<the button's Lua>` enters a debug start;
   - `--lua=<t>:<code>` reaches a moment no route leads to, such as a chore started on its own, as the oracle's `lua`
     does on the exe's side;

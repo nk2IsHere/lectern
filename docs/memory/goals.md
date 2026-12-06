@@ -40,7 +40,7 @@ Done goals leave this page: their results live in the area docs and their choice
 
 - S2's 68,865 precompiled permutations (186 effects × feature bits, 486 node-compiled materials) folded back into effects written once with their features as flags, proven against the translated permutations by differential tests; S1's hand-ported shaders become the S1 effect set of the same framework ([design](../superpowers/specs/2026-11-07-s2-native-graphics-design.md)).
 - Graphics in standard, extensible formats (owner, 2026-11-04): glTF 2.0 meshes, scenes and materials (KHR extensions, one of ours for what has none: lightmaps, Enlighten, glow, the outline), standard images, readable GLSL effects; the exe's layouts stay the test oracle.
-- Status: in progress ([design](../superpowers/specs/2026-12-03-one-shader-set-design.md), [plan](../superpowers/specs/2026-12-03-one-shader-set-plan.md)). On main: A1–A3 (the census, the cache of compiled entries, the season's numbers), B1–B3 (the standard surface, `MCSM_material`, one reader), C1–C3 (specialization constants in prismarine5, the effect tiers, post, particle and compute folded). On the long-lived branch `fix-shaders-next`, which holds every format change as one step from format 1 to 2 and lands with the one live migration at 0.2.0 (the owner, 2026-12-04): B4 (the materials migration), C4's shadow, C5's G-buffer, pre-Z, the standard block and `mesh_clustered` for standard materials (cost equal to the merged programs on the Mac and the RTX). Left: C5's library forms (vertex functions, custom surfaces) and linear depth, D1 (S1), E1–E3.
+- Status: in progress ([design](../superpowers/specs/2026-12-03-one-shader-set-design.md), [plan](../superpowers/specs/2026-12-03-one-shader-set-plan.md)). On main: A1–A3 (the census, the cache of compiled entries, the season's numbers), B1–B3 (the standard surface, `MCSM_material`, one reader), C1–C3 (specialization constants in prismarine5, the effect tiers, post, particle and compute folded). On the long-lived branch `fix-shaders-next`, which holds every format change as one step from format 1 to 2 and lands with the one live migration at 0.2.0 (the owner, 2026-12-04): B4, C4, C5, D1 (S1's effects in the app), E1 (no slice holds a program) and E3 (the cost table, Ep205's switch holds on the RTX). Left: E2's full sweep, prepared in eight chunks on the Mac's GPU, then this goal moves into decisions.md.
 
 ### Conversion in minutes, not hours
 
@@ -49,7 +49,7 @@ Done goals leave this page: their results live in the area docs and their choice
   once for the season (shared by its episodes and the female overlays), compile only what an episode draws with the
   rest on first use, and the folding of the permutations above (the owner, 2026-12-03: engine work after the
   production work; meanwhile a season plays from its first converted episode).
-- Status: begun by the shader set: the cache of compiled entries makes Ep201's conversion 23 min (40 before) and Ep202's 12 (30), and S2's shaders compile in about 70 min from a cold cache (A3). The fold and E1's removal of the per-key programs come next; E3 measures the result.
+- Status: done on the branch, measured in E3 (the one shader set design, "Costs"): an S2 episode's cook writes its library forms in 18 to 89 s on the Mac, the slice of Ep201 takes 751 s whole against main's 1,483 s, both cold. An S1 episode compiles nothing. It moves into decisions.md with the shader goal once E2's sweep has run.
 
 ### One engine for both seasons
 

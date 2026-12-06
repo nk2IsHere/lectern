@@ -898,9 +898,13 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
-- Ep205's tower prison and tower office on the RTX with the one shader set (`fix-shaders-next`): before prismarine
-  4544b6d made states ahead on Vulkan, they held 40 to 117 ms longer than on main, with 8 and 24 states made in the
-  frame against none (the one shader set plan, C5). Not measured again on the branch since.
+- Ep205's switch holds on the RTX with the one shader set (`fix-shaders-next`, the plan's E3): the draws of the app's
+  effects are made ready ahead as the slice's programs were. No switch of the owner's run loads a mesh, texture or
+  pipeline in its frame. The tower office still holds 80 to 180 ms longer than on main (816 against 633 to 733 ms on a
+  folder balanced as the live migration makes it): the VM compacts the old space in that hold in every run of the
+  branch and in none of main's. The sim's preload jobs run 10 to 25 % longer meanwhile. Next: compare the two
+  trees' old spaces before that switch (a heap snapshot of each), or let the GC pacing hold its rounds while a switch
+  holds (prismarine's `GcPacing`).
 - Synchronous reads of game files remain in the asset paths: GLB headers and JSON chunks (`GlbSource.of`, the look's
   `_Glb.read`), KTX2 headers, the material sidecars, one whole KTX2 (`Ktx2.fromBytes(f.read(rel))` in mcsm_look_scene's
   `assets.dart`) and the shader bundles. A packed overlay is mapped, so each is a copy from the mapping, but a cold page

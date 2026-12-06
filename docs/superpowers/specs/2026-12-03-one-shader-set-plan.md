@@ -702,12 +702,43 @@ Done: every S2 draw takes an effect of the app or a library form of the episode'
   S1 overlays, Ep102 to Ep108 and the eight female overlays, migrate too (`remigrate_s1.log`) and so does Ep201's
   female overlay at format 1 with the fold's tools (`remigrate_fold.log`). `game check --files` reads every file of
   both sets whole with none damaged (448,573 and 391,389 files, `check_*.log`).
-- The freed space (`sizes_s2.txt`, `sizes_s1.txt`): an S2 episode's two archives fall from 0.9 to 1.6 GB to 0.35 to
-  0.71 GB, 553 to 843 MB less (the treasure room 395 MB). Its shaders fall from 757 MB of slice programs and 289 MB
-  of cooked ones (Ep201, unpacked) to 1 MB of keys and 101 MB of library forms. An S1 overlay grows by 27 to 50 MB: a
-  materials refresh writes every mesh of its episode into the overlay (4,692 in Ep101 against 250), which shadows the
-  base folder's copies at format 1. S2's overlays carry the same (8,492 meshes in Ep201 against 346) inside their
-  savings.
+- The freed space of the overlays migrated without their season (`--slice`; `sizes_s2.txt`, `sizes_s1.txt`): an S2
+  episode's two archives fall from 0.9 to 1.6 GB to 0.35 to 0.71 GB, 553 to 843 MB less (the treasure room 395 MB).
+  Its shaders fall from 757 MB of slice programs and 289 MB of cooked ones (Ep201, unpacked) to 1 MB of keys and
+  101 MB of library forms. A materials refresh writes every mesh of the episode into its overlay (4,692 in Ep101
+  against 250, 8,492 in Ep201 against 346), which without the season's step stays there: an S1 overlay grew by 27 to
+  50 MB.
+- The base folders (`$MCSM_DATA/evidence/shaders/e2/`). A migration of the whole game folder ends with each season's
+  step after its episodes, which balances the season (`game_balance.dart`): each unit goes to the season in the version
+  most of its episodes hold and an episode keeps only what differs. The season's archive is then written again with
+  the new versions in place of format 1's (`ToolWork.balance`). On APFS clones of the live `s1`, Ep101, its female
+  overlay and Ep102, the step moved 8,309 units to the season and dropped 23,880 episodes' copies; the overlays end 25,
+  27 and 13 MB smaller than at format 1 and `s1.zip` 8 MB larger (`sizes_base_s1.txt`). On clones of `s2`, Ep201,
+  its female overlay and the treasure room it moved 10,008 units and dropped 21,062 copies: Ep201 falls from 1,174 to
+  425 MB, its female overlay from 1,215 to 467 MB, the treasure room from 470 to 65 MB and `s2.zip` grows by 3 MB
+  (`sizes_base_s2.txt`). Both seasons end packed, without a loose file. In both runs the balance wrote the season's
+  archive itself, as a new version left a path out; the pack after it is for a migration where none does. The balance
+  of a folder of three episodes also moves the units whose version those three share against the version of the live
+  season, which counts its sixteen S1 and eleven S2 overlays (670 in S1 and 341 in S2 went back into an episode as its
+  own copy); a migration of the whole folder counts every episode. A run stopped during Ep101's female refresh and again during the season's balance resumed from its
+  journal and ended with the same files, entry for entry (`manifest_s1_once.txt.gz`, `manifest_s1_resumed.txt.gz`). The
+  order holds: the episodes, then the season. `game check --files` reads all 207,876 and 153,286 files whole with none
+  damaged (`check_s1.log`, `check_s2.log`). The values check and the schema of each `MCSM_material` pass with no
+  difference and no error over S1's overlays and its season (14,968 standard materials in `s1`) and over the view of
+  each S2 overlay, which takes the season's files too (14,313, 14,316 and 1,044 standard materials;
+  `values_s2view.log`, `schema_s2view.log`). The player of this tree runs the stretches of the corpus routes A of
+  Ep101, its female overlay and Ep102 (`routes_base_s1/`) and of the owner's routes of Ep201, its female overlay and
+  the treasure room (`routes_base_s2/`) with no renderer line and the same game lines as e1's runs.
+- The cooked batches. `route_plan --programs` follows the folded runner's choice of pulled forms (`CookedChoice`: an
+  episode's library form by its `.pulled` form of the cooked folder, a program of the app by its form with `PULLED`
+  at 1) and counts every draw whose vertex stage reads the lightmap or Enlighten coordinates (TEXCOORD4, TEXCOORD5),
+  drawn pulled or by record with the reason. Over every frame of the owner's long routes of the eight S2 overlays of
+  the clones (the treasure room, Ep201 to Ep205 and the female overlays of Ep201 and Ep205; Ep201's route for its
+  female overlay), built from each route's start (`lit/`, `scripts/lit.sh`, `lit_summary.txt`), 1,776,763
+  frames draw 157,322,045 such draws, every one pulled from a cooked batch and none by record. The tally's first form
+  looked for a texture outside a scene's arrays in the episode's own files alone and counted 9,395 of Ep202's forest
+  draws and 610,294 of Ep205's as record draws (`lit/*_before_texture_fix.*`); the runner's assets find such a texture
+  through the overlays beneath, the season's among them. The tally does so now.
 - The routes. The player of this tree over a stretch of an owner's route of each S2 overlay of the clones, Ep201's
   female overlay too (`routes_s2/`), over stretches of the corpus routes A of Ep102 to Ep108 and the eight S1 female
   overlays at 240 to 300 s and 1,200 to 1,230 s (`routes_s1/`) and over the RTX's stretches of the treasure room and
@@ -743,17 +774,83 @@ Done: every S2 draw takes an effect of the app or a library form of the episode'
 folder of its own for the A/B sweep; the full sweep of the season's 20,626 distinct stages in runs under an hour.
 Check: the full sweep's report in the design; no shipped file reads a CRC.
 
-Done in part. `mcsm slice --oracle-shaders=<dir>` moves the translated programs of the slice and its list of the
-stages that are not native into `<dir>/<slice>/shaders/` after the materials stage has read their bodies and the slice
-keeps `keys.json` and `buffers.glsl` (`slice_materials.dart` `_translatedOut`). On the workstation (8 CPUs, beside a
-slice of main) `--only=shaders` of Ep201 with it ran in 263 s and wrote 30,917 files, 222 MB, with no stage left not
-native (`$MCSM_DATA/evidence/shaders/e1/` notes, `rtx/logs10/e2-oracle-ep201.log`).
-Not done: the full sweep of the season's stages. Its two sides exist (`fold_sweep.py` with `forms.dart` for the
-effects, `library_sweep.py` for the library forms, C4 to C5) and the oracle can now come from this mode in place of
-`oracle_dump.dart`; the run is the long job of the design's differential test, hours of the Mac's GPU in runs of under
-an hour, which waits for the coordinator's slot. Ruling: the CRC stays in `shaders/keys.json` and the material records
-(E1's rulings). "No shipped file reads a CRC" is not met; it goes with the key choice of our own and its proof.
+Done in part. `mcsm slice --oracle-shaders=<dir>` moves the slice's programs and its list of the stages that are not
+native into `<dir>/<slice>/shaders/` after the materials stage has read their bodies and the slice keeps `keys.json`
+and `buffers.glsl` (`slice_materials.dart` `_translatedOut`). On the Mac `--only=shaders` with it ran in 177 to 303 s
+for Ep201 to Ep205 and wrote 27,220 to 38,467 files each (`$MCSM_DATA/evidence/shaders/e2/oracle.out`).
+The full sweep is prepared and waits for a slot on the Mac's GPU (`$MCSM_DATA/evidence/shaders/e2/`, notes "The full
+sweep"). Its harnesses (`fold_diff.swift`, `fold_cdiff.swift`) are Metal programs that bind by the names of the Metal
+source impellerc makes. A form for the RTX's Vulkan would be a new harness that needs its own proof before its
+verdicts count. The sweep runs on the Mac. The two sides:
+- The effects (`fold_sweep.py` with `forms.dart`). Its oracle is the pack's translation of each program that a slice
+  keeps (`oracle_pack.dart`). The oracle mode holds the slicer's native forms of some engine effects in place of
+  their translation. Those fail against the folded kernels where the translation passes: EVSM Blur0's 32 and
+  Blur1_V's 6 stages. Only the effects with a folded form are swept: an effect that no draw takes or that one of the
+  app's `Frame/` programs stands for has none (`sweep_queue.py` asks `fold_sweep.py`'s `folded`).
+- mesh_clustered (`mesh_sweep.py`) and the library forms (`library_sweep.py`). Their oracle is the slice's own Mesh
+  program from the oracle mode, through an overlay of the oracle's programs on the migrated clone (`mesh_dump.dart`,
+  `library_dump.dart`).
+Over the five episodes the queue holds 3,322 distinct stages of the effects of 11,650 that the slices keep, 5,379
+distinct mesh_clustered pairs of 14,250 and 1,675 library pairs of 4,258, an item taken once by its contents. They
+form eight chunks of at most 40 estimated minutes each, two of the effects, two of the library forms and four of
+mesh_clustered (`sweep_chunks.tsv`), from the rates of C5's sweeps. `sweep_run.sh` runs the chunks one after another
+under the heavy lock, waits while a player runs and keeps a result per chunk, which lets a stopped run go on at the
+next call. Proof runs over Ep201: the frame's kernels and the moment blurs (60 stages) and Particle (60) pass but for
+eight debug keys that no slice keeps and the queue leaves out; 35 mesh_clustered pairs pass; of 27 library pairs all
+pass but 044ed569e689ee6e's two pixel stages at 1.09e-3, C5's known residual. Each chunk ran in under half a minute.
+The final queue's second chunk, 922 stages of Particle and the depth effects, ran in 238 s and its 496 failing stages
+fall in the categories that C3 to C5 recorded: Particle's vertex outputs other than the position over 1e-6 (160, C3's
+residual against the pack), SceneShadowMap's `MESH_SHADOW_DEPTH2` keys that no draw takes (128), the depth stages of
+the CRCs that read the material's transform, alpha or a vertex offset, whose draws take the depth library forms (74),
+and SceneForceLinearDepth's CRCs that no draw takes (134); `56e5fc0c9859f6b6`, which the builder draws, passes
+(`sweep_chunk002.log`). A full run's verdict counts the failures outside these categories.
+Not done: the run of the eight chunks; a sweep of the depth library forms, which has no side yet. Ruling: the CRC stays
+in `shaders/keys.json` and the material records (E1's rulings). "No shipped file reads a CRC" is not met; it goes with
+the key choice of our own and its proof.
 
 **E3. The numbers.** S2's conversion of one episode and of the season timed on the Mac and the workstation, the
 app's size, the GPU and switch-hold checks of C5 again. Check: the design's cost table filled with measured values;
 goals.md's two goals closed into decisions.md and the area docs; one corpus run for the whole effort.
+
+Done but for the goals and the corpus run. The design's cost table holds the measured conversion, the migration of a
+whole folder and the run time (E1's bench, this step's holds).
+- Ep205's switch holds on the RTX (`$MCSM_DATA/evidence/shaders/e2/`, workstation `holds3/` to `holds6/`; the owner's
+  run 20261122-174522 from 570 to 1,000 s; main 084361e52 on its format 1 folder against this tree, alternating with
+  this tree first, both on prismarine 67c1f7f with its Vulkan states made ahead). Before the fix, in three rounds this
+  tree held the restore at 570 s 2,233 to 2,276 ms against main's 2,617 to 2,717, the tower 600 to 666 against 516 to
+  583, the tower prison 433 to 450 against 400 to 433 and the tower office 683 to 1,066 against 616 to 633. It loaded
+  34 meshes, 6 textures and 54 pipelines in the tower's frame and 5, 3 and 24 in the office's, where main loads one
+  texture and one pipeline. The cause: prismarine's runner makes a draw ready ahead of its frame (`FrameRunner.prepare`
+  and the warm-ups of a coming scene) only when both its stages have a library in their records. The records of the
+  app's programs had no build. Every draw of an effect skipped the prepare and loaded its pipeline, mesh and
+  textures in the frame that first recorded it, such as the tower's lightmapped meshes and its lightmap atlases. The
+  records now carry a bundled build (`FramePrograms.builtIn`). With it no switch loads more in its frame than main's:
+  the tower one texture and one pipeline, the prison and the office nothing. On a folder that the season's step
+  balanced as the live migration does (`holds6/`, the first round cold after the folder's copy) the warm rounds hold
+  the restore 2,650 to 2,683 ms against 2,650 to 2,717, the tower 551 to 583 against 583 to 676 and the prison 403 to
+  416 against 383 to 466. The office stays slower, 816 ms against 633 to 733. On e1's clones, whose episode holds
+  every mesh that its refresh wrote, 750 to 916 against 600 to 650 (`holds4/`, `holds5/`; the tables in `rtx_holds.txt`). Its frames load nothing
+  and its hold is the game's own: the sim holds the game 1.03 s against 0.89 to 0.93 s while the same preload jobs
+  (54 clips, the agent values) run 10 to 25 % longer on the balanced folder and up to twice as long on the clones, and
+  the player's Dart threads spend about 10 % more CPU in the hold (`threads.log`). The VM compacts the old space in
+  this tree's office hold in each of its seven fixed runs, 4 to 38 ms of pauses with a finished old-space round in
+  two of them. It compacts in none of main's seven: the old space of this tree grows past the pacing's threshold for a round
+  of compaction before that switch. Headless,
+  the two trees cost the same at that switch: the sim's scene open 250 to 257 ms against 251 to 262 (`ab_sim/`) and
+  the builder's listing of the office 277 to 292 ms against 311 to 312, with its first plan 87 to 104 against 73 to
+  79 ms and the hidden agents' read 4 against 3 ms (`ab_build/`). On the Mac (two rounds under the measure lock, a
+  busy machine at a load of 4 to 11, `mac_holds.txt`) this tree holds the restore 2,076 to 2,240 ms against 2,202 to
+  2,890, the tower 418 to 423 against 444 to 894, the prison 352 to 383 against 335 to 474 and the office 535 to 582
+  against 557 to 624. The D1 reference stays identical with this tree's player, as with E1's (`d1_*.log`).
+- Not closed: the tower office's hold on the RTX (above); goals.md's two shader goals stay goals until the full
+  sweep's remaining seven chunks have run (E2); the corpus run follows the landing.
+
+**Landing.** The branch lands as one range with the one live migration at 0.2.0 (the owner, 2026-12-04). The
+coordinator gates the range, then migrates an APFS clone of the live game folder with `mcsm game update` without
+`--slice`. Each season's step then follows its episodes: S2's materials and shaders and S1's materials are refreshed
+in every overlay, the programs recooked, each season balanced and its archive written again. The writes of `s1.zip`
+and `s2.zip` (5.8 and 9.6 GB) need that much free disk while they run. `game check --files` and a route stretch of a
+few overlays of each season check the clone before it takes the live folder's place. The folder before it stays
+until the owner has played on the new one. After the landing come the full sweep's remaining seven chunks in the
+coordinator's slot on the Mac's GPU (E2), goals.md's two shader goals into decisions.md and the corpus run of the
+whole effort.

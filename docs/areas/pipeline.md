@@ -441,18 +441,22 @@ season's install of the same places without the options and without the checks.
   place), a refresh (`mcsm slice --only=<part>` over a copy of the folders that the part writes, `textures/`,
   `shaders/`, the preload records or the materials part's `meshes/`, `rigs/`, `materials/` and `surfaces/`, then taken
   with `--only`) or a remake (sliced and cooked whole). The first step, 0 to 1, is a mark of the folders made before
-  formats were recorded. The step 1 to 2 refreshes the `materials` part of both seasons and breaks the players of
-  format 1: the glTF materials with their values functions, the vertex functions of the materials whose depth
-  programs move their vertices, the depth passes' vertex colour alpha, the cloth's lobe power and the members'
-  conversions of an agent's value, S2's stored streams as `_STORED_<SEMANTIC>_<set>` and S1's fields from its
-  classification.
+  formats were recorded. The step 1 to 2 refreshes the `materials` part of both seasons and S2's `shaders`, recooks
+  the programs of both and breaks the players of format 1: the glTF materials with their values functions, the vertex
+  functions of the materials whose depth programs move their vertices, the depth passes' vertex colour alpha, the
+  cloth's lobe power and the members' conversions of an agent's value, S2's stored streams as
+  `_STORED_<SEMANTIC>_<set>`, S1's fields from its classification, S2's shaders as the keys of its programs alone and
+  the cook's library forms of `mesh_clustered` and the depth effects in place of the per-key programs.
 - An overlay's steps fold into one plan: a remake alone when any step remakes or the format is below `remakeBelow`,
   else the parts once and then the cook steps once in the cook's order. `mcsm game update` runs the plans before its
   remakes (`game_migrate.dart`, the work in `game_migrate_work.dart`). Each overlay gets `migrating: <format>` first,
   then its work, then its new `format:` and a provenance step at the tools' commit, which ends the reminder of the
   slicer's commits before it. Episodes go before their season and a season is balanced after a refresh or a remake of
-  its episodes and waits while one of them failed or is held. A crash leaves `migrating:` and the next update runs
-  that plan again. An overlay of a newer format stops the update.
+  its episodes and waits while one of them failed or is held. The balance moves each unit's version that most of the
+  season's episodes hold into the season, a refresh's new versions among them. A packed season's archive is then
+  written again with them. The season holds the new format and an episode only what differs. A migration limited
+  with `--slice` to some episodes leaves their season out: each of them then keeps every file its refresh wrote. A
+  crash leaves `migrating:` and the next update runs that plan again. An overlay of a newer format stops the update.
 - `--check` lists each plan (`ep101: format 0 to 1, mark`) and `mcsm game migrations [--json]` prints the registry for
   a release's `release.json`. Each migration says whether the players of the format before it still read what it
   makes (`breaks:`, false for a mark). The tools write `compatible:` beside `format:`, the `to` of the last migration
@@ -523,9 +527,10 @@ season's install of the same places without the options and without the checks.
   from a new cook only in the case of a few names (`root`/`Root` in ep102, ep104, ep105 and ep107; `button`, `name`,
   `c` in each S2 overlay, from the old regex's quote pairing). Only the debug panel, the census and the episode check
   read them and they take the new output at each overlay's next refresh or remake.
-- The migrations' work with the real slicer and cook: the refresh of the materials part ran on a copy of the treehouse,
-  the treasure room and Ep201 (391 s for the three), without the seasons' balance, which writes each season's archive
-  again (`s1.zip` 5.8 GB, `s2.zip` 9.6 GB). A recook and a remake have run only through tests with a fake slicer.
+- The migrations' work with the real slicer and cook: format 2's step ran on APFS clones of the live `s1` with Ep101,
+  its female overlay and Ep102 and of `s2` with Ep201, its female overlay and the treasure room, the seasons' balance
+  and the writing of their archives again included. A run stopped twice resumed to the same files (the one shader set
+  plan, E1 "The base folders"). A remake has run only through tests with a fake slicer.
 - S2 readers: `.probe` (TetrahedralMeshData); the slicer leaves S2's `.probe` files as failed assets (`probe: not
   MSV5`).
 - The UI and logic scenes S2's Lua adds to the treasure room (`--add-scenes`, as the S1 treehouse slice has) are not

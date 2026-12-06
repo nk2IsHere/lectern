@@ -741,6 +741,11 @@ container) the slices of Ep201 to Ep205 took 807, 752, 550, 685 and 761 s with t
 jobs; the archives are 2.0 to 2.8 GB against 2.3 to 3.2 GB. The macOS app is 59 MB with 13.0 MB of effect bundles
 (12.7 MB before E1).
 
+The migration of a whole game folder balances each season after its episodes and writes its archive again: on clones
+of the live folder the S2 overlays fall to 425 to 467 MB for Ep201 and its female overlay (1,174 and 1,215 MB at
+format 1) and to 65 MB for the treasure room (470 MB). The S1 overlays lose 13 to 27 MB. `s1.zip` and `s2.zip`
+grow by 8 and 3 MB. An S2 episode's oracle programs (`--oracle-shaders`) take 177 to 303 s to slice on the Mac.
+
 The folded framework compiles when the app is built: about 200 programs, about 15 MB of bundles in the app. The
 conversion then needs impellerc for the custom-surface programs and Apple's Metal compiler only to precompile them; a
 custom program without a Metal library compiles its source when the player first uses it, which lets a macOS
@@ -765,6 +770,15 @@ in those.
   (`FrameRunner.warmSome`) covers it. The check is the switch holds of perf.md's routes. Vulkan makes them on
   first record as today.
 - Loads. The app's programs load once at start; an episode's few custom programs load with its first scene.
+
+Measured in E3 (`$MCSM_DATA/evidence/shaders/e1/` and `e2/`). The replay bench's GPU p50 is the base tree's within
+0.02 ms on the Mac at Ep201's 300 and 381 s and the treasure room's 30 s and within 0.06 ms on the RTX, the record p50
+within 0.06 ms (the plan's E1). A draw of the app's effects is made ready ahead of its frame as a slice's program was:
+the switch holds of Ep205's owner run on the RTX load no mesh, texture or pipeline in the frame at the tower, the
+tower prison and the tower office, as on main. The restore at 570 s, the tower and the prison hold as long as on
+main or less, the office 80 to 180 ms longer (the plan's E3: the GC compacts the old space in that hold).
+Run time has one cost of its own: a library form's pipeline takes 45 to 190 ms to make on the RTX's first use against
+about 1 ms for a per-key program, which the warm-ups of a coming scene take off the switch.
 
 ## Migration of game folders
 
