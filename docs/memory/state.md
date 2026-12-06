@@ -28,11 +28,10 @@ Rewrite this page when a landing changes what is live or in flight; never append
 
 - **The one shader set**, plan steps C5 onward, on the long-lived branch `fix-shaders-next` (worktree `data/work/src-shaders-next`, its clones in `data/work/slice-shaders-next`, both marked `.in-use`).
   - It holds every format change as one step, format 1 to 2: B4's materials, C4, C5 and the recook of both seasons' programs.
-  - `mesh_clustered` draws the main pass of standard materials. Its cost equals main's on the Mac and on the RTX.
-  - The episode's cooked library forms of `mesh_clustered` draw the materials with a custom surface or a vertex function and `depth/linear_depth` the alpha meshes' linear depth.
-  - S1's programs are effects of the app (D1): an S1 episode's cook compiles none, D1 and S1's plan replays are byte-identical.
-  - Handover notes: `$MCSM_DATA/evidence/shaders/d1/notes.md` and before it `c5q/` to `c5m/`.
-  - Next: E1, whose removal of S2's per-key path waits for the draws that still take a slice program (the depth passes of materials whose vertex stage reads their block, Mesh keys that no effect takes), then E2 and E3; the Vulkan pipeline states of Ep205's switch holds wait for prismarine.
+  - Every S2 draw takes an effect of the app or a library form of the episode's cook (E1): no slice holds a program, a census over the owner's long routes of every S2 episode finds no draw without an effect, and the frames and the speed equal the build before on the Mac and the RTX. S1's programs are effects of the app (D1).
+  - Format 2's step refreshes S2's materials and shaders and S1's materials and recooks the programs; every S2 and S1 overlay migrates on clones. An S2 episode's archives lose 0.55 to 0.84 GB; an S1 overlay gains 27 to 50 MB of meshes that shadow the base folder's.
+  - Handover notes: `$MCSM_DATA/evidence/shaders/e1/notes.md` and before it `d1/`, `c5q/` to `c5m/`.
+  - Next: E2's full sweep of the season's stages (the oracle slice mode is in), E3's design cost table and goals, then the one live migration and the corpus run.
   - The owner's live folder is migrated once, when the branch lands for 0.2.0, with an APFS clone as the fallback.
 - **One engine for both seasons**: C1 and C2 wait for the shader work.
 

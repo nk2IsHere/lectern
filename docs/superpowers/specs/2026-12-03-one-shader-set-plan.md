@@ -708,15 +708,47 @@ Done: every S2 draw takes an effect of the app or a library form of the episode'
   materials refresh writes every mesh of its episode into the overlay (4,692 in Ep101 against 250), which shadows the
   base folder's copies at format 1. S2's overlays carry the same (8,492 meshes in Ep201 against 346) inside their
   savings.
-- The routes. The player of this tree over stretches of the corpus routes A of Ep102 to Ep108 and the eight S1 female
+- The routes. The player of this tree over a stretch of an owner's route of each S2 overlay of the clones, Ep201's
+  female overlay too (`routes_s2/`), over stretches of the corpus routes A of Ep102 to Ep108 and the eight S1 female
   overlays at 240 to 300 s and 1,200 to 1,230 s (`routes_s1/`) and over the RTX's stretches of the treasure room and
-  Ep201 (`rtx/logs11/`) logs no renderer line beyond a font texture that the assets lack, which main's player logs
-  too.
-  @E1BENCH@
+  Ep201 (`rtx/logs11/`) logs no renderer line but one: a font page drawn before its load ended, once at Ep101's female
+  overlay at 1,200 s and not in two runs more, as main's player does with another font on the RTX.
+- The record parser. prismarine 67c1f7f (main 084361e52, this branch rebased on it) resolves a program's
+  conditionals as impellerc does. 44 records of the app's effects change, all unpulled `mesh/mesh_clustered` vertex
+  forms (`records/records_diff.txt`): `BufferObject` leaves the SKINNED and TANGENT forms without ENLIGHTEN, and the
+  Enlighten and lightmap coordinates (TEXCOORD4, TEXCOORD5) of the ENLIGHTEN and LIGHTMAP forms take their real
+  locations and names. A pulled pass draws the pulled forms, whose records did not change; the old records came
+  through only in a draw that the pulled pass refuses (a skinned mesh, a batch not cooked), and there the engine
+  refuses a layout whose attribute name the stage lacks, with a line that no run of this step logged (routes,
+  replays, census). A census of the draws of the 44 forms over the long routes (`census/records2/`,
+  `forms_summary.txt`) finds 18,239 draws of ten LIGHTMAP and ENLIGHTEN forms, all of static meshes, and none of a
+  skinned form; the census cannot tell a cooked batch, which the routes' stretches and replays only sample. The player with the new records replays the E1 plans as before byte for byte in
+  all 509 targets (`compare_v4_records.txt`). The library forms' records are made from their text when the player
+  loads them, with the parser of the player; the treasure room and Ep201 cooked again with the rebased tree give the
+  same bundles, and texts that differ only in the G-buffer's header comment (`records/cook_*.log`). prismarine's cook kept the old records as current
+  (`effects_generated/cook.json`), until that file was removed.
+- The speed (`bench.log`, `scripts/bench_e1.sh`, three rounds on the Mac under the measure lock, load 2.3 to 3.3): the
+  E1 plans in the E1 player against the base tree's plans in the base player give a GPU p50 of 5.29 to 5.30 ms against
+  5.29 at Ep201's 300 s, 6.34 to 6.36 against 6.34 to 6.37 at 381 s and 6.11 to 6.12 against 6.10 to 6.13 in the
+  treasure room at 30 s, and a record p50 of 1.01 to 1.03 against 1.00 to 1.02, 5.95 to 6.07 against 5.93 to 6.01 and
+  1.38 to 1.41 against 1.37 to 1.39. S1's plans of D1 at Ep101's and Ep107's 1,200 s give a GPU p50 of 5.70 to 5.71
+  against 5.72 and 7.10 to 7.11 against 7.09 to 7.11 and a record p50 of 0.79 to 0.80 against 0.80 to 0.81 and 2.93
+  against 2.88 to 2.93. @E1RTX@
 
 **E2. The oracle slice mode.** `mcsm slice --oracle-shaders` writes the translated permutations of an episode into a
 folder of its own for the A/B sweep; the full sweep of the season's 20,626 distinct stages in runs under an hour.
 Check: the full sweep's report in the design; no shipped file reads a CRC.
+
+Done in part. `mcsm slice --oracle-shaders=<dir>` moves the translated programs of the slice and its list of the
+stages that are not native into `<dir>/<slice>/shaders/` after the materials stage has read their bodies, and the slice
+keeps `keys.json` and `buffers.glsl` (`slice_materials.dart` `_translatedOut`). On the workstation (8 CPUs, beside a
+slice of main) `--only=shaders` of Ep201 with it ran in 263 s and wrote 30,917 files, 222 MB, with no stage left not
+native (`$MCSM_DATA/evidence/shaders/e1/` notes, `rtx/logs10/e2-oracle-ep201.log`).
+Not done: the full sweep of the season's stages. Its two sides exist (`fold_sweep.py` with `forms.dart` for the
+effects, `library_sweep.py` for the library forms, C4 to C5), and the oracle can now come from this mode in place of
+`oracle_dump.dart`; the run is the long job of the design's differential test, hours of the Mac's GPU in runs of under
+an hour, which waits for the coordinator's slot. Ruling: the CRC stays in `shaders/keys.json` and the material records
+(E1's rulings), so "no shipped file reads a CRC" is not met; it goes with the key choice of our own and its proof.
 
 **E3. The numbers.** S2's conversion of one episode and of the season timed on the Mac and the workstation, the
 app's size, the GPU and switch-hold checks of C5 again. Check: the design's cost table filled with measured values;

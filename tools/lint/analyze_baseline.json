@@ -3,7 +3,6 @@
   "packages": {
     "apps/mcsm_player": {
       "flutter:close_sinks": 1,
-      "flutter:directives_ordering": 4,
       "flutter:unawaited_futures": 5,
       "flutter:unintended_html_in_doc_comment": 1
     },

@@ -898,10 +898,9 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
-- On Vulkan an effect form's pipeline state is made at its first draw, as the runner makes states ahead on Metal only
-  (prismarine_render's `_Warm.statesOn`). With the one shader set (`fix-shaders-next`), Ep205's tower prison and
-  tower office hold 40 to 117 ms longer than on main on the RTX, with 8 and 24 states made in the frame against none,
-  while its restore is about 500 ms shorter (the one shader set plan, C5). The fix is in prismarine.
+- Ep205's tower prison and tower office on the RTX with the one shader set (`fix-shaders-next`): before prismarine
+  4544b6d made states ahead on Vulkan, they held 40 to 117 ms longer than on main, with 8 and 24 states made in the
+  frame against none (the one shader set plan, C5). Not measured again on the branch since.
 - Synchronous reads of game files remain in the asset paths: GLB headers and JSON chunks (`GlbSource.of`, the look's
   `_Glb.read`), KTX2 headers, the material sidecars, one whole KTX2 (`Ktx2.fromBytes(f.read(rel))` in mcsm_look_scene's
   `assets.dart`) and the shader bundles. A packed overlay is mapped, so each is a copy from the mapping, but a cold page
