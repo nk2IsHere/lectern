@@ -169,6 +169,8 @@ layout(location = 1) out vec4 o1;
 #endif
 
 #ifdef LIBRARY_SURFACE
+// A custom surface sets a sheen's colour where the program has direct light.
+#define LIBRARY_LOBE (FEATURE(ENV_LIGHTING) || FEATURE(ENV_KEY_LIGHT) || FEATURE(CIN_LIGHTING))
 #include "bodies/library.glsl"
 #else
 #include "bodies/standard_surface.glsl"

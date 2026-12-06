@@ -44,6 +44,8 @@ uvec4 libraryRow(uint i) {
 }
 #endif
 #endif
+// The depth passes write no colour.
+#define LIBRARY_LOBE false
 #include "bodies/library.glsl"
 
 // Runs the entry's surface, which discards the pixels that fail the alpha

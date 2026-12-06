@@ -90,6 +90,28 @@ void main() {
     expect(vert, isNot(contains('surface_aaaa')));
   });
 
+  test('sets a sheen\'s colour where the form has LIBRARY_LOBE', () {
+    final f = LibraryFile.parse(
+      'dddd',
+      'uniform sampler2D map;\n'
+          'void surface_dddd(in SurfaceIn s, inout SurfaceOut o) {\n'
+          '  o.albedo = texture(map, s.uv0).xyz;\n'
+          '#ifdef LOBE_POWER\n'
+          '  o.specular = texture(map, s.uv0).xxx * 0.5;\n'
+          '#endif\n'
+          '}\n',
+    );
+    expect(
+      f.text({'surface'}),
+      contains(
+        '  if (LIBRARY_LOBE) {\n'
+        '  o.specular = libraryTexture(0, s.uv0).xxx * 0.5;\n'
+        '  }\n',
+      ),
+    );
+    expect(f.text({'surface'}), isNot(contains('#ifdef')));
+  });
+
   test('refuses a sampler read other than by texture', () {
     expect(
       () => LibraryFile.parse(

@@ -59,6 +59,10 @@ class LibraryFile {
     r'^uniform sampler2D (\w+);\n',
     multiLine: true,
   );
+  static final _lobeGuard = RegExp(
+    r'^#ifdef LOBE_POWER\n(.*)\n#endif$',
+    multiLine: true,
+  );
 
   /// Reads the file [text] of [hash]. Throws [FormatException] for a member
   /// type that the block does not lay out or a sampler that a function
@@ -91,6 +95,15 @@ class LibraryFile {
         RegExp('(?<![.\\w])$name\\b'),
         'Material_$hash.$name',
       );
+    }
+    // A sheen's colour, which the shipped programs compute only where they
+    // read its lobe power, becomes a test of the form's LIBRARY_LOBE.
+    rest = rest.replaceAllMapped(
+      _lobeGuard,
+      (m) => '  if (LIBRARY_LOBE) {\n${m[1]}\n  }',
+    );
+    if (rest.contains('LOBE_POWER')) {
+      throw FormatException('$hash: LOBE_POWER other than as a guard');
     }
     final functions = <String, String>{};
     final start = RegExp('^\\w+ (\\w+)_$hash\\(.*\\) \\{\$');
