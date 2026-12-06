@@ -277,6 +277,12 @@ class GameUpdateCommand extends Command<int> {
     void progress(String what) => out.writeln('progress: $step/$todo $what');
     final jobs =
         int.tryParse(argResults!['jobs'] as String? ?? '') ?? defaultJobs();
+    // Each child's shader compiles take its share of the processors, as the
+    // children run side by side.
+    final shares = {
+      'MCSM_SHADER_JOBS':
+          '${(Platform.numberOfProcessors ~/ jobs).clamp(1, 64)}',
+    };
     // A child run of one overlay ([runEach]) reads the same folder,
     // installs and checkout as this one.
     List<String> child(
@@ -339,6 +345,7 @@ class GameUpdateCommand extends Command<int> {
           jobs: jobs,
           out: out,
           progress: progress,
+          environment: shares,
         );
         // The children put the episodes in place anew: what this process
         // read of them before is stale, and a season's balance reads them.
@@ -374,6 +381,7 @@ class GameUpdateCommand extends Command<int> {
           jobs: jobs,
           out: out,
           progress: progress,
+          environment: shares,
         );
         for (final n in both) {
           SliceOverlays.forget('$game/$n');
@@ -429,6 +437,7 @@ class GameUpdateCommand extends Command<int> {
         jobs: jobs,
         out: out,
         progress: progress,
+        environment: shares,
       );
       for (final s in missing) {
         SliceOverlays.forget('$game/${s.name}');

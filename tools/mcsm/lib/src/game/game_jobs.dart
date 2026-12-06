@@ -43,13 +43,15 @@ List<String> selfCommand() {
 /// `game:` lines to [out] under its name and its other lines to [out] as
 /// they are. Each child gets `--stop-with-stdin` from the caller's
 /// arguments and ends when this process ends, as its standard input closes
-/// then. [command] replaces the tool's own command line in tests.
+/// then. [environment] is added to each child's. [command] replaces the
+/// tool's own command line in tests.
 Future<Set<String>> runEach(
   List<String> names,
   List<String> Function(String name) argsOf, {
   required int jobs,
   required StringSink out,
   required void Function(String) progress,
+  Map<String, String> environment = const {},
   List<String>? command,
 }) async {
   final cmd = command ?? selfCommand();
@@ -72,7 +74,10 @@ Future<Set<String>> runEach(
       final name = queue.removeAt(0);
       final Process p;
       try {
-        p = await Process.start(cmd.first, [...cmd.skip(1), ...argsOf(name)]);
+        p = await Process.start(cmd.first, [
+          ...cmd.skip(1),
+          ...argsOf(name),
+        ], environment: environment);
       } on ProcessException catch (e) {
         out.writeln('$name: could not start the tool ($e)');
         failed.add(name);
