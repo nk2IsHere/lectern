@@ -114,11 +114,19 @@ Future<Balance> balanceSeason(
     }
   }
 
-  void put(GameFile from, String overlay, String p) {
-    final to = '$overlay/$p';
-    Directory(to.substring(0, to.lastIndexOf('/'))).createSync(recursive: true);
-    if (File(to).existsSync()) File(to).deleteSync();
-    placeGameFile(from, to);
+  // The writes run in three steps once every unit is decided, each step's
+  // files side by side: the episodes that keep the season's version take
+  // it before the season changes, then the season drops and takes its new
+  // versions, then the episodes drop the copies the season now holds.
+  final keep = <(GameFile, String)>[], take = <(GameFile, String)>[];
+  final seasonDrops = <String>[], episodeDrops = <(String, String)>[];
+  void put(
+    List<(GameFile, String)> step,
+    GameFile from,
+    String overlay,
+    String p,
+  ) {
+    step.add((from, '$overlay/$p'));
     dropped[overlay] ??= {};
   }
 
@@ -154,17 +162,17 @@ Future<Balance> balanceSeason(
           if (f != '$root/$p') continue;
           added++;
           addedBytes += at[f]!.length;
-          if (!dryRun) put(at[f]!, '$game/$e', p);
+          if (!dryRun) put(keep, at[f]!, '$game/$e', p);
         }
       }
       // The season takes the winner's files from an episode that holds it.
       final from = read[keys.keys.firstWhere((e) => keys[e] == winner)]!;
       if (!dryRun) {
         for (final p in seasonNow.keys) {
-          if (!from.containsKey(p)) drop(root, p);
+          if (!from.containsKey(p)) seasonDrops.add(p);
         }
         for (final MapEntry(key: p, value: f) in from.entries) {
-          put(at[f]!, root, p);
+          put(take, at[f]!, root, p);
         }
       }
       moved++;
@@ -176,11 +184,19 @@ Future<Balance> balanceSeason(
         if (f != '$game/$e/$p') continue;
         removed++;
         removedBytes += at[f]!.length;
-        if (!dryRun) drop('$game/$e', p);
+        if (!dryRun) episodeDrops.add(('$game/$e', p));
       }
     }
   }
   if (!dryRun) {
+    await _place(keep);
+    for (final p in seasonDrops) {
+      drop(root, p);
+    }
+    await _place(take);
+    for (final (overlay, p) in episodeDrops) {
+      drop(overlay, p);
+    }
     await _repack(game, root, dropped, log);
     await _check(game, root, eps, views, contested, hashOf);
   }
@@ -191,6 +207,33 @@ Future<Balance> balanceSeason(
     removedBytes: removedBytes,
     addedBytes: addedBytes,
   );
+}
+
+/// Places each of [files] at its path, a file there before replaced, on
+/// several isolates. A packed file is read through its archive's handle,
+/// which this isolate holds open.
+Future<void> _place(List<(GameFile, String)> files) async {
+  if (files.isEmpty) return;
+  final dirs = {
+    for (final (_, to) in files) to.substring(0, to.lastIndexOf('/')),
+  };
+  for (final d in dirs) {
+    Directory(d).createSync(recursive: true);
+  }
+  final n = defaultJobs().clamp(1, files.length);
+  final parts = List.generate(n, (_) => <(GameFile, String)>[]);
+  for (var i = 0; i < files.length; i++) {
+    parts[i % n].add(files[i]);
+  }
+  await Future.wait([
+    for (final part in parts)
+      Isolate.run(() {
+        for (final (from, to) in part) {
+          if (File(to).existsSync()) File(to).deleteSync();
+          placeGameFile(from, to);
+        }
+      }),
+  ]);
 }
 
 /// Writes the archives of the packed overlays that [dropped] lists again:
