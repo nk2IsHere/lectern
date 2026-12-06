@@ -853,22 +853,22 @@ decisions.md ("One shader set", "Conversion in minutes") and the area docs.
   the tower one texture and one pipeline, the prison and the office nothing. On a folder that the season's step
   balanced as the live migration does (`holds6/`, the first round cold after the folder's copy) the warm rounds hold
   the restore 2,650 to 2,683 ms against 2,650 to 2,717, the tower 551 to 583 against 583 to 676 and the prison 403 to
-  416 against 383 to 466. The office stays slower, 816 ms against 633 to 733. On e1's clones, whose episode holds
-  every mesh that its refresh wrote, 750 to 916 against 600 to 650 (`holds4/`, `holds5/`; the tables in `rtx_holds.txt`). Its frames load nothing
-  and its hold is the game's own: the sim holds the game 1.03 s against 0.89 to 0.93 s while the same preload jobs
-  (54 clips, the agent values) run 10 to 25 % longer on the balanced folder and up to twice as long on the clones, and
-  the player's Dart threads spend about 10 % more CPU in the hold (`threads.log`). The VM compacts the old space in
-  this tree's office hold in each of its seven fixed runs, 4 to 38 ms of pauses with a finished old-space round in
-  two of them. It compacts in none of main's seven: the old space of this tree grows past the pacing's threshold for a round
-  of compaction before that switch. Headless,
-  the two trees cost the same at that switch: the sim's scene open 250 to 257 ms against 251 to 262 (`ab_sim/`) and
-  the builder's listing of the office 277 to 292 ms against 311 to 312, with its first plan 87 to 104 against 73 to
-  79 ms and the hidden agents' read 4 against 3 ms (`ab_build/`). On the Mac (two rounds under the measure lock, a
-  busy machine at a load of 4 to 11, `mac_holds.txt`) this tree holds the restore 2,076 to 2,240 ms against 2,202 to
+  416 against 383 to 466. The office stayed slower, 816 ms against 633 to 733, and 750 to 916 against 600 to 650 on
+  e1's clones (`holds4/`, `holds5/`; the tables in `rtx_holds.txt`). Its frames load nothing. The cause was a listing
+  in its hold (`$MCSM_DATA/evidence/officehold/`): the office's open predicts Beacon Town, and the quiet after a switch,
+  in which no background warm-up lists, began only when the hold's warm-up started after the hosts synced. The frames
+  in between listed Beacon Town on the build isolate, one message of 140 to 373 ms about 210 ms into the hold, on
+  main too and longer on this tree. Its collections stopped the sim's open ticks and fell inside the first plan's
+  build (14 to 71 ms of pauses there on this tree, 0 to 6 on main), and when the sim reached the drawable frame
+  early the first plan waited for it. Headless, the builders cost the same (AOT `route_plan`: the office's first
+  plan 41 to 81 ms against 50 to 70), and neither the old space's state before the switch nor the hold's young
+  allocation orders the holds. The quiet now starts when the game's frame with the switch is applied
+  (`RenderHost.switchAsked`): the office holds 633 ms against main's 666 to 683 at a load of about 2,
+  and 1,150 to 1,165 against 1,116 to 2,024 at a load of 4 to 16, the pairs run back to back on the RTX. On the Mac
+  (two rounds under the measure lock, a busy machine at a load of 4 to 11, `mac_holds.txt`) this tree holds the restore 2,076 to 2,240 ms against 2,202 to
   2,890, the tower 418 to 423 against 444 to 894, the prison 352 to 383 against 335 to 474 and the office 535 to 582
   against 557 to 624. The D1 reference stays identical with this tree's player, as with E1's (`d1_*.log`).
-- Open: the tower office's hold on the RTX (above). Another agent works on it on its own branch, `fix-officehold`,
-  which the coordinator folds in. The corpus run follows the landing.
+- The corpus run follows the landing.
 
 **Landing.** The branch lands as one range with the one live migration at 0.2.0 (the owner, 2026-12-04). The
 coordinator gates the range, then migrates an APFS clone of the live game folder with `mcsm game update` without
@@ -876,5 +876,4 @@ coordinator gates the range, then migrates an APFS clone of the live game folder
 in every overlay, the programs recooked, each season balanced and its archive written again. The writes of `s1.zip`
 and `s2.zip` (5.8 and 9.6 GB) need that much free disk while they run. `game check --files` and a route stretch of a
 few overlays of each season check the clone before it takes the live folder's place. The folder before it stays
-until the owner has played on the new one. The fix of the tower office's hold (`fix-officehold`) goes in with the
-range or after it. The corpus run of the whole effort follows the landing.
+until the owner has played on the new one. The corpus run of the whole effort follows the landing.

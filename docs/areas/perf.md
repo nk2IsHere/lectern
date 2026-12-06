@@ -200,7 +200,10 @@ their draws from the slice (`SliceFrameSource`) and makes them ready over the fr
 - A scene that `ScenePreload` asks for before the game added it is predicted once its need time is within 60 s with
   memory to spare, 15 s when short and not when the OS reports memory critically short.
 - A predicted scene listed in part at its open goes on listing at its switch (`RenderHost._predictedOnce`).
-- Background warm-ups and the sim's background jobs (`JobPool.holdBackground`) wait 1.5 s after a switch.
+- Background warm-ups and the sim's background jobs (`JobPool.holdBackground`) wait 1.5 s after a switch. The UI's wait
+  counts from the game's frame that asks for the switch (`RenderHost.switchAsked`). The scene that a scene's open
+  predicts, such as Beacon Town at Ep205's tower office, is then listed after the switch's first picture and not in
+  its hold.
 
 A predicted scene's first frame finds its first-use work done (the scene-swap spec's "Stage 5"): its cooked data
 (`FrameRunner.cookedAhead`), its pulled programs, its engine pipeline states (`FrameRunner.warmSome`: the draw's state
@@ -898,12 +901,15 @@ The season compiles 28,846 texts in 4,219 s, where the shard cache compiled 176,
 
 ## Open items
 
-- Ep205's switch holds on the RTX with the one shader set (`fix-shaders-next`, the plan's E3): the draws of the app's
-  effects are made ready ahead as the slice's programs were. No switch of the owner's run loads a mesh, texture or
-  pipeline in its frame. The tower office still holds 80 to 180 ms longer than on main (816 against 633 to 733 ms on a
-  folder balanced as the live migration makes it): the VM compacts the old space in that hold in every run of the
-  branch and in none of main's. The sim's preload jobs run 10 to 25 % longer meanwhile. Another agent works on
-  it on its own branch, `fix-officehold`, which the coordinator folds in with the shader branch's landing.
+- Ep205's switch holds on the RTX with the one shader set (`fix-shaders-next`, the plan's E3): no switch of the
+  owner's run loads a mesh, texture or pipeline in its frame, and with the quiet that starts at the switch's frame
+  (`RenderHost.switchAsked`) the tower office holds equal to or shorter than on main: 633 ms against 666 to 683 in two
+  rounds at a load of about 2, and 1,150 to 1,165 against 1,116 to 2,024 in two rounds at a load of 4 to 16, each pair
+  run back to back (`$MCSM_DATA/evidence/officehold/holds1_table.txt`). Not checked for that change: other episodes'
+  switches whose open predicts a scene, S1, the Mac and Windows; the D1 reference and the corpus (it changes when
+  background warm-ups list, not what a frame draws). The listing of a predicted scene costs the build isolate more
+  in the player than headless (Beacon Town's first agent 140 to 373 ms in the office's hold against a whole office
+  listing of 248 ms headless AOT), not traced.
 - Synchronous reads of game files remain in the asset paths: GLB headers and JSON chunks (`GlbSource.of`, the look's
   `_Glb.read`), KTX2 headers, the material sidecars, one whole KTX2 (`Ktx2.fromBytes(f.read(rel))` in mcsm_look_scene's
   `assets.dart`) and the shader bundles. A packed overlay is mapped, so each is a copy from the mapping, but a cold page
