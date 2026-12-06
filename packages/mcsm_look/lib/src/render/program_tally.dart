@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
 import 'overlay_source.dart';
@@ -275,9 +276,10 @@ class CookedChoice {
     return true;
   }
 
-  bool _sliceTexture(String stem) => _sliceTextures[stem] ??= OverlaySource(
-    slice,
-  ).exists('textures/$stem.ktx2');
+  /// Whether the overlay sees texture [stem] as the runner's assets do,
+  /// through the overlays beneath it.
+  bool _sliceTexture(String stem) => _sliceTextures[stem] ??=
+      sliceGameFile(slice, 'textures/$stem.ktx2') != null;
 
   /// The first cooked scene that holds mesh [stem]. A mesh cooked into two
   /// scenes has the same batches in both.

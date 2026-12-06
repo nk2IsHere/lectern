@@ -230,6 +230,34 @@ void main() {
     );
   });
 
+  test('a texture that the overlay sees beneath it needs no array', () {
+    final tmp = Directory.systemTemp.createTempSync('program_tally').path;
+    addTearDown(() => Directory(tmp).deleteSync(recursive: true));
+    _overlay('$tmp/game/ep');
+    File(
+      '$tmp/game/ep/metadata.yml',
+    ).writeAsStringSync('# an episode\ndependencies: [s2]\n');
+    File('$tmp/game/s2/metadata.yml')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('# the season\n');
+    File('$tmp/game/s2/textures/beneath.ktx2')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('ktx');
+    final c = CookedChoice.forSlice('$tmp/game/ep', own: _own)!;
+    String? why(String stem) => c
+        .of(
+          'gbuffer',
+          _draw(
+            _depthVertex,
+            _depthPixel,
+            textures: {'Sampler_sMaterialInput0': FileTexture(stem)},
+          ),
+        )
+        ?.reason;
+    expect(why('beneath'), isNull);
+    expect(why('nowhere'), 'texture not cooked');
+  });
+
   test('a tally counts pairs per pass, mesh fallbacks and the lit draws, '
       'and reads back', () {
     final t = ProgramTally();
