@@ -136,16 +136,15 @@ typedef MigrationRun = ({int done, int held, int failed});
 /// Runs the plan of each overlay of [game] that is not current with
 /// [work]. The journal `migrating:` is written first, then the work runs,
 /// then the overlay gets the new format and a provenance step at the tools'
-/// [commit] (none in a release). The reminder of `game update` lists the
-/// slicer's commits since that step. A season follows
-/// its episodes. It runs its plan's rewriters, is balanced after a refresh or
-/// a remake of one of them, takes their lowest format and waits while one of
-/// them is held or failed.
-/// An overlay left with `migrating:` by a crash runs its plan again from its
+/// [commit] (none in a release), from which `game update`'s reminder lists
+/// the slicer's commits. A season follows its episodes: it runs its plan's
+/// rewriters, is balanced after a refresh or a remake of one of them, takes
+/// their lowest format and waits while one of them is held or failed. An
+/// overlay left with `migrating:` by a crash runs its plan again from its
 /// start. [plans] runs those plans alone, by default every plan of
 /// [migrationPlans]. [moved] and [waiting] name the seasons whose episodes
-/// were already refreshed or remade, or failed, by runs apart from this one
-/// (game_jobs.dart): such a season is balanced, or waits.
+/// runs apart from this one (game_jobs.dart) refreshed or remade, or failed:
+/// such a season is balanced, or waits.
 Future<MigrationRun> runMigrations(
   String game,
   MigrationWork work, {
