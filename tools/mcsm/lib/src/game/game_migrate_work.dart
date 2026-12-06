@@ -183,7 +183,7 @@ final class ToolWork implements MigrationWork {
 
   /// Balances [season] and then packs the new versions that it took into
   /// its archive, where they replace the versions of the format before. The
-  /// season then holds every unit in the new format once, and an episode
+  /// season then holds every unit in the new format once and an episode
   /// holds only what differs from it.
   @override
   Future<void> balance(String season) async {
