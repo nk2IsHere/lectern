@@ -188,7 +188,11 @@ final class _Reader {
             continue;
           }
           texture = streams.textureOf(prim['extras'], textures);
-          uvs = streams.uvs(_floats(attrs['_S2_TEXCOORD_0'], 2));
+          // A mesh of format 2 names S2's own streams _STORED_, one of
+          // format 1 _S2_ (game_migrations.dart).
+          uvs = streams.uvs(
+            _floats(attrs['_STORED_TEXCOORD_0'] ?? attrs['_S2_TEXCOORD_0'], 2),
+          );
           if (uvs == null) continue;
         }
         final pos = _floats(attrs['POSITION'], 3);
