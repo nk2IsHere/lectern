@@ -10,6 +10,8 @@ import 'tables/exe_tables.g.dart';
 /// shader's by `vsi<register>` and the comment after it).
 Map<String, Object?> shaderRecordFromSource(String source, String stage) {
   final blocks = <Map<String, Object?>>[];
+  // The frame buffers' members, read once for every block that is one.
+  Map<int, Map<String, BufferMember>>? members;
   for (final m in RegExp(
     r'uniform (\w+) \{([^}]*)\}\s*(\w+);',
   ).allMatches(source)) {
@@ -21,7 +23,7 @@ Map<String, Object?> shaderRecordFromSource(String source, String stage) {
       'rows': rows != null
           ? int.parse(rows[1]!)
           : bufferIds.containsKey(m[1])
-          ? _rows(m[1]!, source)
+          ? _rows(m[1]!, members ??= bufferMembers(source))
           : _std140Rows(m[2]!),
     });
   }
@@ -119,12 +121,12 @@ Map<String, Object?> shaderRecordFromSource(String source, String stage) {
   };
 }
 
-/// Rows of a frame buffer declared with its members (buffers.glsl's form).
-int _rows(String name, String source) {
+/// Rows of the frame buffer [name] with the [members] of the source's frame
+/// buffers (buffers.glsl's form).
+int _rows(String name, Map<int, Map<String, BufferMember>> members) {
   final id = bufferIds[name];
   if (id == null) return 0;
-  final members = bufferMembers(source)[id] ?? const <String, BufferMember>{};
-  return (blockSize(members) + 3) ~/ 4;
+  return (blockSize(members[id] ?? const <String, BufferMember>{}) + 3) ~/ 4;
 }
 
 /// The 16-byte rows of a block of our own (not one of the exe's buffers) by
