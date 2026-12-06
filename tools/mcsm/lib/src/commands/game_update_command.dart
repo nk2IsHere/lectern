@@ -336,6 +336,11 @@ class GameUpdateCommand extends Command<int> {
           out: out,
           progress: progress,
         );
+        // The children put the episodes in place anew: what this process
+        // read of them before is stale, and a season's balance reads them.
+        for (final (t, _) in apart) {
+          SliceOverlays.forget(t.dir);
+        }
         for (final (t, p) in apart) {
           if (lost.contains(t.name)) {
             waiting.add(t.season);
@@ -396,6 +401,9 @@ class GameUpdateCommand extends Command<int> {
         out: out,
         progress: progress,
       );
+      for (final s in missing) {
+        SliceOverlays.forget('$game/${s.name}');
+      }
       step += missing.length;
       failed += lost.length;
     }
