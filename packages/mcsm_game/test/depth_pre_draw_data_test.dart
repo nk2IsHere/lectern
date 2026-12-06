@@ -14,7 +14,7 @@ import 'package:test/test.dart';
 /// Alpha's depth pre-draw").
 void main() {
   // A translucent batch of an agent with 3D Alpha draws its depth alone
-  // (ScenePreZ, no colour) ahead of the agent's colour draws in the main
+  // (depth/prez, no colour) ahead of the agent's colour draws in the main
   // pass, so only its nearest surface shows: the spire's glass floor hid
   // the faces of the blocks under its top in Minecraft2.exe, where the
   // port drew them through it as a pale sliver.
@@ -58,7 +58,7 @@ void main() {
           }
           // The agent's pre-draws come first, at sub-index 0.
           final pre = draws.indexWhere(
-            (p) => p.label == d.label && p.vertex.startsWith('ScenePreZ/'),
+            (p) => p.label == d.label && p.vertex.startsWith('depth/prez'),
           );
           expect(pre, isNonNegative, reason: '${d.label} has a pre-draw');
           expect(pre, lessThan(k), reason: '${d.label}: depth first');
