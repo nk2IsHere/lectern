@@ -76,7 +76,7 @@ foreach ($d in $sources) {
   robocopy $d (Join-Path $res $d) /E /NFL /NDL /NJH /NJS /NP | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "windows.ps1: copying $d failed" }
 }
-$files = @(Get-ChildItem 'packages\mcsm_look_scene\*.shaderbundle.json') + @(Get-ChildItem 'packages\*\THIRD_PARTY_NOTICES.md') + @(Get-Item 'packages\mcsm_lua\LICENSE-lua')
+$files = @(Get-ChildItem 'packages\*\THIRD_PARTY_NOTICES.md') + @(Get-Item 'packages\mcsm_lua\LICENSE-lua')
 foreach ($f in $files) {
   $rel = $f.FullName.Substring($repo.Length + 1)
   New-Item -ItemType Directory -Force (Split-Path (Join-Path $res $rel)) | Out-Null

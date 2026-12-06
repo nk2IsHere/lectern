@@ -87,8 +87,7 @@ for m in mods/*/metadata.yml; do
   rsync -a --exclude packages ${m:h}/ $res/${m:h}/
 done
 rsync -aR packages/mcsm_convert/lib/effects packages/mcsm_look_scene/shaders \
-  packages/mcsm_look_scene/*.shaderbundle.json packages/*/THIRD_PARTY_NOTICES.md \
-  packages/mcsm_lua/LICENSE-lua $res/
+  packages/*/THIRD_PARTY_NOTICES.md packages/mcsm_lua/LICENSE-lua $res/
 cat > $res/bundle.json <<EOF
 {"version": "$version", "commit": "$commit", "engine": "$engine", "target": "$target"}
 EOF
