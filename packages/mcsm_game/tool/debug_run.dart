@@ -104,9 +104,8 @@ void main(List<String> args) {
       : null;
   final g = made = GameSession(
     slice,
-    log: (m) => logOut.writeln(
-      '${(made?.runtime.time ?? 0).toStringAsFixed(3)} $m',
-    ),
+    log: (m) =>
+        logOut.writeln('${(made?.runtime.time ?? 0).toStringAsFixed(3)} $m'),
     time: () => seed + (made?.clock ?? 0).floor(),
     onNewLua: randomOut == null
         ? null
