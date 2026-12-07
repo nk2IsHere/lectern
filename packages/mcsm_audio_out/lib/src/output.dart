@@ -53,7 +53,7 @@ class AudioOutput implements AudioSink {
   static int commandFrame(double at) => (at * 48000).round() + ring;
 
   /// Starts the output over [slice]'s banks and [extraBanks]
-  /// ([SliceAudio.load]).
+  /// ([SliceAudio.load]). Throws when no output device opens.
   static Future<AudioOutput> start(
     String slice, {
     List<String> extraBanks = const [],
@@ -82,10 +82,9 @@ class AudioOutput implements AudioSink {
         problems.forEach(log ?? (_) {});
         return AudioOutput._native(e, log, trace);
       }
-      log?.call(
-        'native mixer: no output device (error $err); the Dart mixer plays',
-      );
+      // The Dart mixer opens the same device, which then fails again.
       e.dispose();
+      throw StateError('the native mixer opened no output device (error $err)');
     }
     // Throws when no device opens (the caller plays on silent).
     final push = PcmPushStream.start();
