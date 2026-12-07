@@ -53,71 +53,24 @@ extension _SliceMaterials on SliceRun {
   /// record of named values (materialRecord) in its mesh's glTF material, or
   /// in a materials-only `.gltf` for a material prop or a mesh with no file.
   /// S1 has no such values.
-  void _materials() {
+  Future<void> _materials() async {
     final names = [...?g.files['prop'], ...?g.files['d3dmesh']]..sort();
-    for (final n in names) {
-      final MetaFile f;
-      try {
-        f = need(n);
-      } on TelltaleFormatError {
-        continue; // the record or mesh asset reports it
-      }
-      final found = materialValues(f.root);
-      if (found.isEmpty) continue;
-      asset(n, 'material', () {
-        final symbols = fileSymbolNames(f, recordNames);
-        final mirror = {
-          'source': n,
-          'materials': <Map<String, Object?>>[
-            for (final (where, key, value) in found)
-              {
-                'resource': ?where,
-                'resourceName': ?(where == null
-                    ? null
-                    : symbols.nameOf(_hexToInt(where))),
-                'key': symbols.nameOf(key) ?? hex64(key),
-                'material': materialToJson(value, names: symbols),
-              },
-          ],
-        };
-        collectMaterialCrcs(mirror, materialCrcs);
-        final own = [
-          for (final m in mirror['materials'] as List<Map<String, Object?>>)
-            materialRecord(m),
-        ];
-        return [_writeMaterials(n, own)];
-      });
-    }
-  }
-
-  /// Puts [own] where a reader finds it: in the mesh's glb when each has a
-  /// material there, else in a file of their own. Returns the file.
-  String _writeMaterials(String source, List<Map<String, Object?>> own) {
-    final name = safeFileName(source);
-    if (name.endsWith('.d3dmesh')) {
-      final rel = 'meshes/${name.replaceFirst(RegExp(r'\.d3dmesh$'), '')}.glb';
-      final glb = File('$dir/$rel');
-      if (glb.existsSync()) {
-        final merged = withSliceMaterials(glb.readAsBytesSync(), own);
-        if (merged != null) {
-          write(rel, merged);
-          return rel;
-        }
-      }
-    }
-    final rel = 'materials/$name.gltf';
-    final file = {
-      'asset': {'version': '2.0'},
-      'extensionsUsed': [materialExtension],
-      'materials': [
-        for (final m in own)
-          {
-            'extensions': {materialExtension: m},
-          },
-      ],
-    };
-    write(rel, utf8.encode(jsonText(file)));
-    return rel;
+    // A file that does not read is left to its record or mesh asset. A file
+    // without materials has no asset.
+    await pool.run(
+      names.length,
+      (i) => PoolJob('material', const [], (names[i], dir)),
+      (i, out, error, stack) {
+        if (error == null && out!.value == null) return;
+        asset(names[i], 'material', () {
+          if (error != null) Error.throwWithStackTrace(error, stack!);
+          final (rel, bytes) = out!.files.single;
+          write(rel, bytes);
+          materialCrcs.addAll(out.value! as List<int>);
+          return [rel];
+        });
+      },
+    );
   }
 
   /// Whether a mesh file is lightmapped in the slice's scenes: its name CRC
@@ -193,8 +146,8 @@ extension _SliceMaterials on SliceRun {
     int? samplerState(String file) {
       final name = textures[file.toLowerCase()];
       if (name == null) return null;
-      return (texInfo[name.toLowerCase()] ??= TextureInfo.fromMeta(
-        need(name),
+      return (texInfo[name.toLowerCase()] ??= TextureFlagsOf.of(
+        TextureInfo.fromMeta(need(name)),
       )).sampler;
     }
 
@@ -235,7 +188,7 @@ extension _SliceMaterials on SliceRun {
           }
         },
         samplerState: samplerState,
-        name: (key) => recordNames.nameOf(_hexToInt(key)),
+        name: (key) => recordNames.nameOf(hexToInt(key)),
       );
       for (final m in s.missing) {
         warnings.add('material $m: no record or chain');

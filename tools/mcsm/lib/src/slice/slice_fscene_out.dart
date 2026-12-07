@@ -26,6 +26,7 @@ extension _SliceFsceneOut on SliceRun {
     };
     // One per 3D scene of an episode, each from its own agents.
     final decoded = jsonDecode(jsonText(manifest)) as Map<String, Object?>;
+    final index = SliceSceneIndex(decoded);
     for (final sc in [
       ...?ep?.scenes,
       if (ep == null) main,
@@ -41,6 +42,7 @@ extension _SliceFsceneOut on SliceRun {
           scene: sc,
           rigNodes: rigNodes,
           skeletonJoints: skeletonJoints,
+          index: index,
         );
         final rel = _fscenePath(sc);
         write(rel, utf8.encode(writeFscene(doc)));

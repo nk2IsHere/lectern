@@ -61,9 +61,12 @@ class VfsSliceInput implements SliceInput {
 /// ([sets]: the set its archive belongs to, or for a patch set the set
 /// owning its destination; see formats/telltale/resdesc.md "Episode boot").
 class MenuFiles {
-  MenuFiles(this.vfs, this.names, this.sets);
+  MenuFiles(this.vfs, this.names, this.sets, this.enabledSets);
   final GameVfs vfs;
   final SymbolNames names;
+
+  /// The sets that the Menu project's boot enables, which [vfs] mounts.
+  final Set<String> enabledSets;
 
   /// File name (as named) → the set that makes it loadable.
   final Map<String, String> sets;
@@ -179,5 +182,5 @@ MenuFiles? menuFiles(
     vfs.close();
     return null;
   }
-  return MenuFiles(vfs, names, sets);
+  return MenuFiles(vfs, names, sets, menu.enabledSets);
 }

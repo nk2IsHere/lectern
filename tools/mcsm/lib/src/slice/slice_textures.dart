@@ -14,7 +14,7 @@ extension _SliceTextures on SliceRun {
       for (final t in names) {
         asset(t, 'texture', () {
           final info = TextureInfo.fromMeta(need(t));
-          texInfo[t.toLowerCase()] = info;
+          texInfo[t.toLowerCase()] = TextureFlagsOf.of(info);
           // The description is the KTX2 file's in both seasons.
           final stem = safeFileName(_stem(t));
           write(
@@ -37,15 +37,11 @@ extension _SliceTextures on SliceRun {
     // KTX2 file, made by the workers.
     await pool.run(
       names.length,
-      (i) {
-        final t = names[i];
-        final bytes = raw(t);
-        texInfo[t.toLowerCase()] = TextureInfo.fromMeta(parsed(t, bytes));
-        return PoolJob('texture', [bytes], safeFileName(_stem(t)));
-      },
+      (i) => PoolJob('texture', const [], names[i]),
       (i, out, error, stack) => asset(names[i], 'texture', () {
         if (error != null) Error.throwWithStackTrace(error, stack!);
-        for (final (rel, bytes) in out!.files) {
+        texInfo[names[i].toLowerCase()] = out!.value! as TextureFlags;
+        for (final (rel, bytes) in out.files) {
           write(rel, bytes);
         }
         return [for (final (rel, _) in out.files) rel];

@@ -117,35 +117,55 @@ extension _SliceRigs on SliceRun {
     }
   }
 
-  void _meshes() {
+  Future<void> _meshes() async {
     // Rigid meshes: every closure mesh not only used by rigs.
     final rigidUse = {
       for (final a in g.agents)
         if (!rigOf.containsKey(agentKey(a)))
           for (final (m, _) in a.meshes) m.toLowerCase(),
     };
-    for (final m in (g.files['d3dmesh'] ?? const <String>{}).toList()..sort()) {
-      final low = m.toLowerCase();
-      if (rigMeshes.contains(low) && !rigidUse.contains(low)) continue;
-      asset(m, 'mesh', () {
-        final f = need(m);
-        final glb = _isT3Mesh(f)
-            ? convertT3Mesh(
-                T3Mesh.fromMeta(f),
-                textures: bind,
-                names: fileSymbolNames(f, syms),
-                blendMode: _blendMode,
-              )
-            : convertD3dMesh(D3dMesh.fromMeta(f), textures: bind, names: syms);
-        checkGlb(glb);
-        final rel = 'meshes/${safeFileName(_stem(m))}.glb';
-        write(rel, glb);
-        return {
-          rel,
-          ..._t3Streams([(m, f)]),
-        }.toList();
-      });
+    final meshes = [
+      for (final m in (g.files['d3dmesh'] ?? const <String>{}).toList()..sort())
+        if (!rigMeshes.contains(m.toLowerCase()) ||
+            rigidUse.contains(m.toLowerCase()))
+          m,
+    ];
+    // A part without the textures reads their sampler states one by one
+    // (_partTexture), on this isolate.
+    if (onlyMaterials || onlyShaders) {
+      for (final m in meshes) {
+        asset(m, 'mesh', () {
+          final f = need(m);
+          final glb = _isT3Mesh(f)
+              ? convertT3Mesh(
+                  T3Mesh.fromMeta(f),
+                  textures: bind,
+                  names: fileSymbolNames(f, syms),
+                  blendMode: _blendMode,
+                )
+              : convertD3dMesh(
+                  D3dMesh.fromMeta(f),
+                  textures: bind,
+                  names: syms,
+                );
+          checkGlb(glb);
+          final rel = 'meshes/${safeFileName(_stem(m))}.glb';
+          write(rel, glb);
+          return {
+            rel,
+            ..._t3Streams([(m, f)]),
+          }.toList();
+        });
+      }
+      return;
     }
+    pool.share(sliceTextures, texInfo);
+    await pooledAssets(
+      meshes.length,
+      source: (i) => meshes[i],
+      kind: 'mesh',
+      job: (i) => PoolJob('mesh', const [], meshes[i]),
+    );
   }
 
   /// S2 meshes' vertex states as shipped, for S2's own shaders, added to

@@ -6,8 +6,6 @@ import 'dart:typed_data';
 import 'package:args/command_runner.dart';
 import 'package:fmod_bank/fmod_bank.dart' show FevBank, StringTable;
 import 'package:mcsm_convert/mcsm_convert.dart';
-import 'package:mcsm_look/mcsm_look.dart'
-    show materialExtension, materialRecord, withSliceMaterials;
 import 'package:mcsm_paths/mcsm_paths.dart'
     show OverlayWriter, gameFormat, listSlashed, mcsmPath;
 import 'package:prismarine_assets/prismarine_assets.dart';
@@ -224,7 +222,7 @@ class SliceRun {
   // The slice being written (the phases).
   final assets = <Map<String, Object?>>[];
   late final List<String> warnings;
-  final texInfo = <String, TextureInfo>{};
+  final texInfo = <String, TextureFlags>{};
   final skeletons = <String, SkeletonInfo>{};
   late final PropChain chain;
   final rigOf = <String, String>{}; // agentKey → rig output
@@ -279,7 +277,15 @@ class SliceRun {
     await _timed('mount', _mount);
     await _timed('roots', _roots);
     pool = await WorkPool.start(
-      SliceSetup(inst.profile, fileNames, [...allNames, ...exeNames]),
+      SliceSetup(
+        inst.profile,
+        fileNames,
+        [...allNames, ...exeNames],
+        installDir: installDir,
+        enabledSets: profile?.enabledSets,
+        menuSets: menu?.sets,
+        menuEnabledSets: menu?.enabledSets ?? const {},
+      ),
       sliceWork,
       workers: threads > 1 ? threads - 1 : 0,
     );
@@ -324,7 +330,7 @@ class SliceRun {
             ],
             extraRoots: luaProps,
             luaCallbacks: luaCallbacks,
-            animCover: (anm, skl) => _animCover(input, anm, skl),
+            animCover: _animCover,
             dialogHomes: ep?.dialogs ?? dialogSceneMap(input.root, syms.nameOf),
           );
       _time('walk', walkStart);
@@ -364,7 +370,7 @@ class SliceRun {
         return SliceResult(dir, assets.length - failed, failed, 0);
       }
       if (onlyPreload) {
-        _records(preloadOnly: true);
+        await _records(preloadOnly: true);
         final failed = assets.where((a) => a['status'] != 'converted').length;
         return SliceResult(dir, assets.length - failed, failed, 0);
       }
@@ -410,7 +416,7 @@ class SliceRun {
       archive?.abort();
       rethrow;
     } finally {
-      pool.close();
+      await pool.close();
       vfs.close();
       menu?.vfs.close();
     }
@@ -641,17 +647,57 @@ class SliceRun {
     this.dir = dir;
   }
 
-  void write(String rel, List<int> bytes) {
+  /// The joint names that each animation can move, by lower-cased name,
+  /// and the joints of each skeleton, null for a file that does not read.
+  final _animJoints = <String, Set<int>?>{};
+  final _skeletonJoints = <String, (Set<int>, int)?>{};
+
+  /// Returns how many of [skl]'s joints [anm] moves and how many it has. A
+  /// joint moves by a skeletal pose's bone (0 pads the bone lists), by S2's
+  /// compressed tracks' bone or by a keyed transform with its name, matched
+  /// by name as the exe binds an animation to an agent's skeleton at play
+  /// time. Each file is read once.
+  (int, int) _animCover(String anm, String skl) {
+    final a = _animJoints.putIfAbsent(anm.toLowerCase(), () {
+      try {
+        final f = input.file(anm);
+        if (f == null) return null;
+        final anim = AnimationData.fromMeta(f);
+        return {
+          for (final v in anim.values) ...[
+            for (final b in [...?v.skeletal?.bones, ...?v.tracks?.bones])
+              if (b != 0) b,
+            if (v.transformKeys != null) v.name,
+          ],
+        };
+      } on TelltaleFormatError {
+        return null;
+      }
+    });
+    final k = _skeletonJoints.putIfAbsent(skl.toLowerCase(), () {
+      try {
+        final f = input.file(skl);
+        if (f == null) return null;
+        final sk = SkeletonInfo.fromMeta(f);
+        return ({for (final j in sk.joints) j.name}, sk.joints.length);
+      } on TelltaleFormatError {
+        return null;
+      }
+    });
+    if (a == null || k == null) return (0, 0);
+    final (joints, count) = k;
+    if (count == 0) return (0, 0);
+    return (a.where(joints.contains).length, count);
+  }
+
+  /// Writes [bytes] as the file [rel] of the slice. A record or flow's
+  /// [symbols] are [recordSymbols] of its bytes, which this finds when they
+  /// are not given.
+  void write(String rel, List<int> bytes, {List<int>? symbols}) {
     final low = rel.toLowerCase();
     if (low.startsWith('json/') || low.startsWith('flows/')) {
       final at = _symbolsOf[low]?.$1 ?? rel;
-      _symbolsOf[low] = (
-        at,
-        [
-          for (final m in _symbolPattern.allMatches(latin1.decode(bytes)))
-            _hexToInt(m[1]!),
-        ],
-      );
+      _symbolsOf[low] = (at, symbols ?? recordSymbols(bytes));
     }
     if (archive case final a?) {
       _archiveClock.start();
@@ -701,14 +747,28 @@ class SliceRun {
     }
   }
 
-  /// Parses [name] from its [bytes] as [need] parses it.
-  MetaFile parsed(String name, Uint8List bytes) {
-    final f = MetaFile.parse(MemoryByteSource(bytes), reg);
-    if (f.exeLoadFailure case final why?) {
-      throw ExeCannotLoadError(why, source: name);
-    }
-    return f;
-  }
+  /// Runs [count] jobs that [job] makes on the workers and records the
+  /// output of the job at index i as the asset [source] of i, of [kind] and
+  /// with [extra] of i, its files written in order. A job's [PoolOutput.value]
+  /// is the list of each record's [recordSymbols] when it is a list.
+  Future<void> pooledAssets(
+    int count, {
+    required String Function(int i) source,
+    required String kind,
+    required PoolJob Function(int i) job,
+    Map<String, Object?> Function(int i)? extra,
+  }) => pool.run(
+    count,
+    job,
+    (i, out, error, stack) => asset(source(i), kind, () {
+      if (error != null) Error.throwWithStackTrace(error, stack!);
+      final symbols = out!.value is List ? out.value! as List : null;
+      for (final (k, (rel, bytes)) in out.files.indexed) {
+        write(rel, bytes, symbols: symbols?[k] as List<int>?);
+      }
+      return [for (final (rel, _) in out.files) rel];
+    }, extra: extra?.call(i) ?? const {}),
+  );
 
   MetaFile need(String name) =>
       input.file(name) ??
@@ -749,12 +809,12 @@ class SliceRun {
   /// The texture info of [file] for a part that writes meshes without the
   /// textures, as `_textures` reads it for a whole slice: only a texture of
   /// the slice's set, else null.
-  TextureInfo? _partTexture(String file) {
+  TextureFlags? _partTexture(String file) {
     if (!onlyMaterials && !onlyShaders) return null;
     final low = file.toLowerCase();
     if (!_textureSet.contains(low)) return null;
     try {
-      return texInfo[low] = TextureInfo.fromMeta(need(file));
+      return texInfo[low] = TextureFlagsOf.of(TextureInfo.fromMeta(need(file)));
     } on TelltaleFormatError {
       return null;
     }
@@ -794,35 +854,17 @@ bool sliceStaged(String rel) {
 /// A symbol or handle of a typed-JSON record, as the records write it.
 final _symbolPattern = RegExp(r'"\$(?:sym|handle)": "([0-9a-f]{16})"');
 
+/// Returns the CRCs of the symbols and handles of the record or flow
+/// [bytes] in the order of its text.
+List<int> recordSymbols(List<int> bytes) => [
+  for (final m in _symbolPattern.allMatches(latin1.decode(bytes)))
+    hexToInt(m[1]!),
+];
+
 String _fscenePath(String scene) =>
     'scenes/${safeFileName(_stem(scene))}.fscene';
 
-int _hexToInt(String h) =>
+/// Returns the 64-bit value of the 16 hex digits [h].
+int hexToInt(String h) =>
     (int.parse(h.substring(0, 8), radix: 16) << 32) |
     int.parse(h.substring(8), radix: 16);
-
-/// How many of [skl]'s joints [anm] moves, and how many it has: a skeletal
-/// pose's bones (0 pads the bone lists), S2's compressed tracks' bones and
-/// keyed transforms named like a joint, matched by name as the exe binds an
-/// animation to an agent's skeleton at play time.
-(int, int) _animCover(VfsSliceInput input, String anm, String skl) {
-  try {
-    final a = input.file(anm), k = input.file(skl);
-    if (a == null || k == null) return (0, 0);
-    final anim = AnimationData.fromMeta(a);
-    final sk = SkeletonInfo.fromMeta(k);
-    if (sk.joints.isEmpty) return (0, 0);
-    final moved = <int>{};
-    for (final v in anim.values) {
-      for (final b in [...?v.skeletal?.bones, ...?v.tracks?.bones]) {
-        if (b != 0 && sk.indexOf(b) != null) moved.add(b);
-      }
-      if (v.transformKeys != null && sk.indexOf(v.name) != null) {
-        moved.add(v.name);
-      }
-    }
-    return (moved.length, sk.joints.length);
-  } on TelltaleFormatError {
-    return (0, 0);
-  }
-}

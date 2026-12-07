@@ -28,7 +28,9 @@ SceneDocument buildSliceScene(
   required Map<String, Map<String, int>> rigNodes,
   required Map<String, Map<int, int>> skeletonJoints,
   String? scene,
+  SliceSceneIndex? index,
 }) {
+  index ??= SliceSceneIndex(manifest);
   final main = manifest['scene'] as String;
   final sceneName = scene ?? main;
   final idBytes = Uint8List(16);
@@ -49,7 +51,7 @@ SceneDocument buildSliceScene(
         a,
   ];
   final names = {for (final a in agents) (a['name'] as String).toLowerCase()};
-  final clips = _clipsByAgent(manifest);
+  final clips = index.clips;
   final byName = <String, NodeSpec>{};
   final nodeOf = <Map<String, Object?>, NodeSpec>{};
 
@@ -71,12 +73,7 @@ SceneDocument buildSliceScene(
     return null;
   }
 
-  // Only outputs that were actually written may be instanced.
-  final converted = {
-    for (final a in (manifest['assets'] as List? ?? const []).cast<Map>())
-      if (a['status'] == 'converted')
-        for (final o in (a['outputs'] as List? ?? const [])) o as String,
-  };
+  final converted = index.converted;
 
   // 1. One node per agent, in manifest order.
   for (final (i, a) in agents.indexed) {
@@ -255,6 +252,21 @@ TrsTransform _trs(Map<String, Object?> a) {
       r[3].toDouble(),
     ),
   );
+}
+
+/// The lookups of a manifest that [buildSliceScene] reads for each scene.
+/// One index serves every scene of the manifest.
+class SliceSceneIndex {
+  SliceSceneIndex(Map<String, Object?> manifest)
+    : clips = _clipsByAgent(manifest),
+      // Only outputs that were actually written may be instanced.
+      converted = {
+        for (final a in (manifest['assets'] as List? ?? const []).cast<Map>())
+          if (a['status'] == 'converted')
+            for (final o in (a['outputs'] as List? ?? const [])) o as String,
+      };
+  final Map<String, List<String>> clips;
+  final Set<String> converted;
 }
 
 /// [_clipsByAgent]'s key: the lowercased agent, `@<scene>` when tagged.

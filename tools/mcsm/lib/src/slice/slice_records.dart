@@ -3,7 +3,8 @@ part of 'slice_job.dart';
 extension _SliceRecords on SliceRun {
   /// Writes the typed-JSON records of the logic files and the audio
   /// definitions, or with [preloadOnly] those of the preload packages alone.
-  void _records({bool preloadOnly = false}) {
+  Future<void> _records({bool preloadOnly = false}) async {
+    final records = <(String, String)>[];
     for (final ext in const [
       'scene',
       'prop',
@@ -32,9 +33,21 @@ extension _SliceRecords on SliceRun {
     ]) {
       if (preloadOnly && !ext.startsWith('preloadpackage')) continue;
       for (final n in (g.files[ext] ?? const <String>{}).toList()..sort()) {
-        record(n, ext);
+        records.add((n, ext));
       }
     }
+    await pooledAssets(
+      records.length,
+      source: (i) => records[i].$1,
+      kind: 'record',
+      job: (i) {
+        final (n, ext) = records[i];
+        return PoolJob('record', const [], (
+          n,
+          'json/$ext/${safeFileName(n)}.json',
+        ));
+      },
+    );
   }
 
   void _estores() {

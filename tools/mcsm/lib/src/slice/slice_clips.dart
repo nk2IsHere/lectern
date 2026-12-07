@@ -1,7 +1,7 @@
 part of 'slice_job.dart';
 
 extension _SliceClips on SliceRun {
-  void _clips() {
+  Future<void> _clips() async {
     // Clips: each distinct (animation, skeleton); a skeleton-less agent's
     // clip is a prop clip, its sidecar only, at animations/_props/ (see
     // formats/port/slice.md "Clips").
@@ -28,41 +28,29 @@ extension _SliceClips on SliceRun {
       for (final b in animations)
         (b.animation.toLowerCase(), b.skeleton?.toLowerCase() ?? props): b,
     };
-    for (final MapEntry(key: k, value: b) in firstOf.entries) {
-      final stem = safeFileName(_stem(b.animation));
-      final skl = b.skeleton;
-      if (skl == null) {
-        asset(b.animation, 'animation', () {
-          final sidecar = convertPropAnimation(
-            AnimationData.fromMeta(need(b.animation)),
-            name: _stem(b.animation),
-            names: syms,
-          );
-          write('animations/$props/$stem.json', utf8.encode(jsonText(sidecar)));
-          return ['animations/$props/$stem.json'];
-        }, extra: {'skeleton': null, 'via': via[k]});
-        continue;
-      }
-      final sklStem = safeFileName(_stem(skl));
-      asset(b.animation, 'animation', () {
-        final c = convertAnimation(
-          AnimationData.fromMeta(need(b.animation)),
-          skeleton: skeleton(skl),
-          name: _stem(b.animation),
-          skeletonName: skl,
-          names: syms,
-        );
-        checkGlb(c.glb);
-        write('animations/$sklStem/$stem.glb', c.glb);
-        write(
-          'animations/$sklStem/$stem.json',
-          utf8.encode(jsonText(c.sidecar)),
-        );
-        return [
-          'animations/$sklStem/$stem.glb',
-          'animations/$sklStem/$stem.json',
-        ];
-      }, extra: {'skeleton': skl, 'via': via[k]});
-    }
+    final clips = firstOf.entries.toList();
+    await pooledAssets(
+      clips.length,
+      source: (i) => clips[i].value.animation,
+      kind: 'animation',
+      job: (i) {
+        final b = clips[i].value;
+        final skl = b.skeleton;
+        if (skl == null) return PoolJob('propClip', const [], b.animation);
+        // The slice's skeletons, which the scenes' joints come from. A
+        // skeleton that does not read fails the clip on the worker, after
+        // the animation's own errors.
+        try {
+          skeleton(skl);
+        } on TelltaleFormatError {
+          // The worker reports it.
+        }
+        return PoolJob('clip', const [], (b.animation, skl));
+      },
+      extra: (i) => {
+        'skeleton': clips[i].value.skeleton,
+        'via': via[clips[i].key],
+      },
+    );
   }
 }
