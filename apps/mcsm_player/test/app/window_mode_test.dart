@@ -51,6 +51,16 @@ final class _Window implements WindowHost {
   Future<void> cover(bool on) async => calls.add('cover $on');
 }
 
+/// A window whose frame adds 14 pixels to each size that it is given, as a
+/// GTK window did after it started maximized.
+final class _Grown extends _Window {
+  @override
+  Future<void> setBounds(Rect r) async {
+    calls.add('bounds ${r.left},${r.top} ${r.width}x${r.height}');
+    place = Rect.fromLTWH(r.left, r.top, r.width + 14, r.height + 14);
+  }
+}
+
 void main() {
   late Directory tmp;
   late LauncherSettings settings;
@@ -105,6 +115,18 @@ void main() {
     await m.set(WindowMode.windowed);
     expect(settings.windowMode, 'windowed');
     expect(w.calls, ['fullscreen false', 'bounds 100.0,80.0 1440.0x810.0']);
+  });
+
+  testWidgets('a window that comes back larger than its place is resized '
+      'by the difference', (tester) async {
+    settings.windowBounds = [26, 23, 1280, 720];
+    final w = _Grown();
+    await WindowModes(w).start(settings);
+    expect(w.calls, [
+      'bounds 26.0,23.0 1280.0x720.0',
+      'bounds 26.0,23.0 1266.0x706.0',
+    ]);
+    expect(w.place.size, const Size(1280, 720));
   });
 
   testWidgets('a fullscreen change of the OS is kept as the mode', (

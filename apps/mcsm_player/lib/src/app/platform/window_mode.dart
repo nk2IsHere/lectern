@@ -159,12 +159,32 @@ final class WindowModes extends ChangeNotifier {
   Future<void> _enter(WindowMode m) async {
     switch (m) {
       case WindowMode.windowed:
-        if (_savedBounds case final r?) await _host.setBounds(r);
+        if (_savedBounds case final r?) await _place(r);
       case WindowMode.borderless:
         await _host.setFramed(false);
         await _host.cover(true);
       case WindowMode.fullscreen:
         await _fullScreen(true);
+    }
+  }
+
+  /// Puts the window at [r]. A GTK window that started maximized or
+  /// fullscreen comes back with its frame's margins added to the size, which
+  /// a second resize by the difference takes off. The size settles within a
+  /// second.
+  Future<void> _place(Rect r) async {
+    final was = (await _host.bounds()).size;
+    await _host.setBounds(r);
+    var got = await _host.bounds();
+    for (var i = 0; i < 10 && got.size == was && was != r.size; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      got = await _host.bounds();
+    }
+    final dw = got.width - r.width, dh = got.height - r.height;
+    if ((dw != 0 || dh != 0) && dw.abs() <= 64 && dh.abs() <= 64) {
+      await _host.setBounds(
+        Rect.fromLTWH(got.left, got.top, r.width - dw, r.height - dh),
+      );
     }
   }
 
