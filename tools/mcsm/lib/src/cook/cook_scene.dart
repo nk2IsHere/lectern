@@ -48,53 +48,81 @@ Set<String> meshTextureStems(GameFile glb, {bool materials = false}) {
   };
 }
 
-/// Mesh stem → slice-relative rig GLB, for the agents of [sceneFile]'s
-/// scene that have one (manifest.json's agents, `outputs.rig`).
-Map<String, String> _rigsByMesh(
-  String slice,
-  String sceneFile,
-  CookReads reads,
-) {
-  final m = reads.manifest(slice);
-  String stem(String s) => s.toLowerCase().replaceAll(RegExp(r'\.scene$'), '');
-  final scene = stem(sceneFile.substring(0, sceneFile.length - 7));
+String _sceneKey(String s) =>
+    s.toLowerCase().replaceAll(RegExp(r'\.scene$'), '');
+
+/// Mesh stem → slice-relative rig GLB by scene, for the agents that have one
+/// (manifest.json's agents, `outputs.rig`).
+Map<String, Map<String, String>> _rigsByScene(String slice) {
+  final m =
+      jsonDecode(_file(slice, 'manifest.json').readAsString())
+          as Map<String, Object?>;
   // A one-scene slice's agents name no scene: they are the manifest's.
-  final main = m['scene'] is String ? stem(m['scene']! as String) : null;
-  final out = <String, String>{};
-  for (final a in reads.agents(slice)) {
+  final main = m['scene'] is String ? _sceneKey(m['scene']! as String) : null;
+  final out = <String, Map<String, String>>{};
+  for (final a in (sliceRecord(slice, 'agents') as List?) ?? const []) {
     a as Map;
-    final own = a['scene'] is String ? stem(a['scene']! as String) : main;
-    if (own != scene) continue;
+    final own = a['scene'] is String ? _sceneKey(a['scene']! as String) : main;
+    if (own == null) continue;
     final rig = (a['outputs'] as Map?)?['rig'];
     if (rig is! String) continue;
     for (final e in (a['meshes'] as List?) ?? const []) {
       final name = (e as Map)['mesh'];
       if (name is String && name.endsWith('.d3dmesh')) {
-        out[name.substring(0, name.length - 8)] = rig;
+        (out[own] ??= {})[name.substring(0, name.length - 8)] = rig;
       }
     }
   }
   return out;
 }
 
+/// The values that the cook of a slice shares with its workers. They are
+/// the hashes of its manifest and its cooked agents by path and the rigs by
+/// scene.
+typedef CookShared = ({
+  Map<String, String> hashes,
+  Map<String, Map<String, String>> rigs,
+});
+
 /// The reads that the cook of a slice's scenes repeats, each done once. It
-/// keeps the hashes of the input files, the manifest and the agents. One
-/// value serves one cook of one slice, which does not change these files.
+/// keeps the hashes of the input files and the rigs of the scenes. One value
+/// serves one cook of one slice, which does not change these files.
 class CookReads {
+  CookReads();
+
+  /// The reads of a worker, which starts with the values of [shared].
+  CookReads.shared(CookShared shared)
+    : _seeds = shared.hashes,
+      _rigs = shared.rigs;
+
   final _hashes = <String, String>{};
-  Map<String, Object?>? _manifest;
-  List<Object?>? _agents;
+  Map<String, String> _seeds = const {};
+  Map<String, Map<String, String>>? _rigs;
 
   /// The SHA-1 of [f] in hex.
   String hash(GameFile f) =>
       _hashes['${f.path}|${f.entry}'] ??= sha1.convert(f.bytes()).toString();
 
-  Map<String, Object?> manifest(String slice) => _manifest ??=
-      jsonDecode(_file(slice, 'manifest.json').readAsString())
-          as Map<String, Object?>;
+  /// The SHA-1 of [f], the file [rel] of the slice, in hex.
+  String hashOf(GameFile f, String rel) => _seeds[rel] ?? hash(f);
 
-  List<Object?> agents(String slice) =>
-      _agents ??= (sliceRecord(slice, 'agents') as List?) ?? const [];
+  /// Mesh stem → rig GLB of the agents of the scene [sceneFile]
+  /// (`<name>.fscene`) of [slice].
+  Map<String, String> rigsOf(String slice, String sceneFile) =>
+      (_rigs ??= _rigsByScene(slice))[_sceneKey(
+        sceneFile.substring(0, sceneFile.length - 7),
+      )] ??
+      const {};
+
+  /// The values for the workers that cook [slice]'s scenes.
+  CookShared share(String slice) => (
+    hashes: {
+      'manifest.json': hash(_file(slice, 'manifest.json')),
+      if (overlayGameFile(slice, 'cooked/agents.json') case final a?)
+        'cooked/agents.json': hash(a),
+    },
+    rigs: _rigs ??= _rigsByScene(slice),
+  );
 }
 
 /// The file that holds [slice]'s asset list: an episode of the game folder
@@ -118,7 +146,7 @@ bool cookFresh(String slice, String out, [CookReads? reads]) {
   if (j['version'] != cookVersion) return false;
   for (final MapEntry(:key, :value) in (j['inputs']! as Map).entries) {
     final input = sliceGameFile(slice, key);
-    if (input == null || reads.hash(input) != value) return false;
+    if (input == null || reads.hashOf(input, key) != value) return false;
   }
   return true;
 }
@@ -146,7 +174,7 @@ bool cookFresh(String slice, String out, [CookReads? reads]) {
     out,
     {'scenes/$sceneFile': reads.hash(file)},
     reads,
-    rigOf: _rigsByMesh(slice, sceneFile, reads),
+    rigOf: reads.rigsOf(slice, sceneFile),
     fsceneFrame: fsceneFrame,
     storedTexels: storedTexels,
   );
@@ -228,9 +256,13 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
   final agents = overlayGameFile(slice, 'cooked/agents.json');
   final inputs = <String, String>{
     ...sources,
-    'manifest.json': reads.hash(_file(slice, 'manifest.json')),
+    'manifest.json': reads.hashOf(
+      _file(slice, 'manifest.json'),
+      'manifest.json',
+    ),
     // The agents (their rigs) cooked beside it in a game folder episode.
-    if (agents != null) 'cooked/agents.json': reads.hash(agents),
+    if (agents != null)
+      'cooked/agents.json': reads.hashOf(agents, 'cooked/agents.json'),
   };
   final meshes = <String, MeshSource>{};
   final textures = <String>{};
@@ -393,7 +425,9 @@ PoolOutput _cookSceneJob(PoolContext c, PoolJob job) {
             bool fsceneFrame,
             bool storedTexels,
           });
-  final reads = (c.memo[a.slice] ??= CookReads()) as CookReads;
+  final reads =
+      (c.memo[a.slice] ??= CookReads.shared(c.memo[#cook]! as CookShared))
+          as CookReads;
   final stem = a.scene.substring(0, a.scene.length - '.fscene'.length);
   if (!a.force && cookFresh(a.slice, a.out, reads)) {
     return PoolOutput(const [], (true, '$stem: fresh'));

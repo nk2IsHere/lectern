@@ -6,16 +6,36 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:prismarine_jobs/prismarine_jobs.dart';
 import 'package:telltale/telltale.dart' show TelltaleFormatError;
 
+/// The memory that one worker holds at its peak and the memory left to the
+/// system.
+const _workerMb = 512, _systemMb = 2048;
+
 /// The threads that one run of the tool may use. `MCSM_THREADS` sets the
-/// count, else the tool uses one for each logical processor.
-int defaultThreads() =>
-    (int.tryParse(Platform.environment['MCSM_THREADS'] ?? '') ??
-            Platform.numberOfProcessors)
-        .clamp(1, 64);
+/// count. Else the tool uses one for each logical processor and as many as
+/// the memory that the system has [memory] for. macOS gives no available
+/// memory next to its file cache. Half the machine's memory stands for it
+/// there.
+int defaultThreads({MemoryReadings? memory}) {
+  if (int.tryParse(Platform.environment['MCSM_THREADS'] ?? '') case final n?) {
+    return n.clamp(1, 64);
+  }
+  final m = memory ?? readMemory();
+  final room = [
+    m.availableMb ?? m.physicalMb ~/ 2,
+    ?m.cgroupRoomMb,
+    ?m.commitRoomMb,
+  ].reduce(min);
+  return min(
+    Platform.numberOfProcessors,
+    (room - _systemMb) ~/ _workerMb,
+  ).clamp(1, 64);
+}
 
 /// One job for a worker. It has a [kind] of the pool's work, the bytes of
 /// its input files and its other values in [args], which must be sendable.
@@ -52,6 +72,17 @@ final class PoolContext {
   /// The sendable value that every worker gets at its start.
   final Object? setup;
   final memo = <Object, Object?>{};
+
+  /// The steps that end what the worker's jobs opened, such as their files,
+  /// run when the pool closes.
+  final closers = <void Function()>[];
+
+  void _close() {
+    for (final c in closers) {
+      c();
+    }
+    closers.clear();
+  }
 }
 
 typedef PoolWork = PoolOutput Function(PoolContext c, PoolJob job);
@@ -95,6 +126,7 @@ final class WorkPool {
   final List<Isolate> _isolates;
   ReceivePort? _from;
   final _waiting = <int, Completer<PoolOutput>>{};
+  final _closed = <Completer<void>>[];
   var _next = 0, _turn = 0;
 
   /// The workers that run jobs side by side, at least one.
@@ -149,7 +181,20 @@ final class WorkPool {
     return c.future;
   }
 
+  /// Puts [value] into every worker's [PoolContext.memo] as [key], before
+  /// the jobs that come after this call.
+  void share(Object key, Object? value) {
+    _context.memo[key] = value;
+    for (final p in _ports) {
+      p.send(('share', key, value));
+    }
+  }
+
   void _receive(Object? message) {
+    if (message == 'closed') {
+      _closed.removeLast().complete();
+      return;
+    }
     final (int id, Object? result) = message! as (int, Object?);
     final c = _waiting.remove(id)!;
     switch (result) {
@@ -166,10 +211,25 @@ final class WorkPool {
     }
   }
 
-  /// Ends the workers.
-  void close() {
-    for (final i in _isolates) {
-      i.kill(priority: Isolate.immediate);
+  /// Ends the workers after their [PoolContext.closers] ran, waiting at
+  /// most a minute for them.
+  Future<void> close() async {
+    _context._close();
+    final ends = [
+      for (final p in _ports)
+        () {
+          final c = Completer<void>();
+          _closed.add(c);
+          p.send('close');
+          return c.future;
+        }(),
+    ];
+    try {
+      await Future.wait(ends).timeout(const Duration(minutes: 1));
+    } on TimeoutException {
+      for (final i in _isolates) {
+        i.kill(priority: Isolate.immediate);
+      }
     }
     _from?.close();
   }
@@ -181,6 +241,16 @@ void _worker((SendPort, SendPort, Object?, Map<String, PoolWork>) start) {
   final jobs = ReceivePort();
   ready.send(jobs.sendPort);
   jobs.listen((message) {
+    if (message == 'close') {
+      context._close();
+      jobs.close();
+      back.send('closed');
+      return;
+    }
+    if (message case ('share', final Object key, final Object? value)) {
+      context.memo[key] = value;
+      return;
+    }
     final (
       int id,
       String kind,

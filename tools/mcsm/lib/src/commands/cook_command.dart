@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:args/command_runner.dart';
@@ -154,8 +155,18 @@ class CookCommand extends Command<int> {
         argResults!['symbols'] == true ||
         argResults!['agents'] == true ||
         argResults!['schedule'] == true;
-    if (argResults!['branches'] == true) {
-      final table = branchTable(slice);
+    // The tables are made side by side on isolates of their own.
+    final branches = argResults!['branches'] == true
+        ? _apart(branchTable, slice)
+        : null;
+    final symbols = argResults!['symbols'] == true
+        ? _apart(cookSymbols, slice)
+        : null;
+    final agentsMade = argResults!['agents'] == true
+        ? _apart(cookAgents, slice)
+        : null;
+    if (branches != null) {
+      final table = await branches;
       _writeJson('$dest/branches.json', table);
       out.writeln(
         'branches: ${(table['choices'] as List).length} choices, '
@@ -163,13 +174,13 @@ class CookCommand extends Command<int> {
         '${(table['keys'] as Map).length} keys -> $dest/branches.json',
       );
     }
-    if (argResults!['symbols'] == true) {
-      final names = cookSymbols(slice);
+    if (symbols != null) {
+      final names = await symbols;
       _writeJson('$dest/symbols.json', names);
       out.writeln('symbols: ${names.length} named -> $dest/symbols.json');
     }
-    if (argResults!['agents'] == true) {
-      final agents = cookAgents(slice);
+    if (agentsMade != null) {
+      final agents = await agentsMade;
       _writeJson('$dest/agents.json', agents);
       out.writeln('agents: ${agents.length} -> $dest/agents.json');
     }
@@ -263,6 +274,8 @@ class CookCommand extends Command<int> {
       cookWork,
       workers: threads < 2 ? 0 : threads,
     );
+    final reads = CookReads();
+    if (todo.isNotEmpty) pool.share(#cook, reads.share(slice));
     try {
       await pool.run(
         todo.length,
@@ -293,9 +306,8 @@ class CookCommand extends Command<int> {
         },
       );
     } finally {
-      pool.close();
+      await pool.close();
     }
-    final reads = CookReads();
     // The meshes of the agents that Lua makes at run time, which no scene
     // lists, in a set of their own.
     if (only == null || only == runtimeSet) {
@@ -327,3 +339,7 @@ class CookCommand extends Command<int> {
 void _writeJson(String path, Object? v) => File(path)
   ..parent.createSync(recursive: true)
   ..writeAsStringSync(const JsonEncoder.withIndent(' ').convert(v));
+
+/// Runs [cook] of [slice] on an isolate of its own.
+Future<T> _apart<T>(T Function(String slice) cook, String slice) =>
+    Isolate.run(() => cook(slice));
