@@ -329,12 +329,18 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
 
   /// Runs the second action [index] of [row], or answers a row without it
   /// with the locked sound.
-  void _rowAction(UiSetting? row, int index) {
+  void _rowAction(UiSetting? row, UiRowActionIntent i) {
     final sounds = UiTheme.of(context).sounds;
-    if (row case UiSettingButton(:final actions) when index < actions.length) {
-      sounds.play(UiSound.press);
-      actions[index].onPressed();
-      return;
+    if (row case UiSettingButton(:final actions)) {
+      final of = [
+        for (final a in actions)
+          if (i.deletes == null || a.deletes == i.deletes) a,
+      ];
+      if (i.index < of.length) {
+        sounds.play(UiSound.press);
+        of[i.index].onPressed();
+        return;
+      }
     }
     sounds.play(UiSound.locked);
   }
@@ -400,7 +406,7 @@ class _UiSettingsScreenState extends State<UiSettingsScreen> {
             ),
             UiRowActionIntent: CallbackAction<UiRowActionIntent>(
               onInvoke: (i) {
-                _rowAction(focused, i.index);
+                _rowAction(focused, i);
                 return null;
               },
             ),

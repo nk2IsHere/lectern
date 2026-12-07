@@ -39,10 +39,15 @@ List<UiRowAction> saveActions(
   MenuSave s,
   String name,
 ) => [
-  UiRowAction('Delete Save', () => confirmDeleteSave(m, season, s, name)),
+  UiRowAction(
+    'Delete Save',
+    () => confirmDeleteSave(m, season, s, name),
+    deletes: true,
+  ),
   UiRowAction(
     'Delete ${playthroughName(s.slot)}',
     () => confirmDeletePlaythrough(m, season, s.slot),
+    deletes: true,
   ),
 ];
 

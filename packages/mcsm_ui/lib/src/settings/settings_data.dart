@@ -2,6 +2,7 @@
 // rows and the text and example of the panel beside them. The main menu
 // fills it from the seasons' prefs and the player's options, the pause
 // menu's mirror from the game's own settings pages.
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 
 /// One row of a settings tab with its [label], the [description] that the
@@ -138,20 +139,32 @@ final class UiSettingCycle extends UiSetting {
   final bool ownClicks;
 }
 
-/// A second action of a row, such as the deletion of a save, which the
-/// panel shows as a button under the row's description.
+/// A second action of a row, such as Show Log or the deletion of a save,
+/// which the panel shows as a button under the row's description. An
+/// action that [deletes] runs by Delete, another one by F.
 @immutable
 final class UiRowAction {
-  const UiRowAction(this.label, this.onPressed);
+  const UiRowAction(this.label, this.onPressed, {this.deletes = false});
 
   final String label;
   final VoidCallback onPressed;
+  final bool deletes;
+}
+
+/// The keys of the second action [i] of [actions]. The actions that delete
+/// take Delete and then Shift with Delete, the others F and then G.
+List<LogicalKeyboardKey> uiRowActionKeys(List<UiRowAction> actions, int i) {
+  final a = actions[i];
+  final nth = actions.take(i).where((x) => x.deletes == a.deletes).length;
+  return a.deletes
+      ? [if (nth > 0) LogicalKeyboardKey.shift, LogicalKeyboardKey.delete]
+      : [nth == 0 ? LogicalKeyboardKey.keyF : LogicalKeyboardKey.keyG];
 }
 
 /// A row that opens a page or a screen, drawn as a button with [action] as
-/// its text, or as a chevron pointing on when [action] is empty. Delete or
-/// a pad's Y runs the first of its [actions], Shift and Delete or a pad's X
-/// the second.
+/// its text, or as a chevron pointing on when [action] is empty. A pad's Y
+/// runs the first of its [actions] and X the second. On the keys each
+/// action runs by [uiRowActionKeys].
 final class UiSettingButton extends UiSetting {
   const UiSettingButton(
     super.id,

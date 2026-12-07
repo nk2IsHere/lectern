@@ -259,6 +259,7 @@ UiSettingsPage moreOptionsPage(GameMenuState m, UiMenuPage p, int season) {
               UiRowAction(
                 'Delete ${playthroughName(slot[1]!)}',
                 () => confirmDeletePlaythrough(m, season, slot[1]!),
+                deletes: true,
               ),
           ],
         ),

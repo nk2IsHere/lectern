@@ -22,10 +22,13 @@ class UiBackIntent extends Intent {
 }
 
 /// The focused row's second action [index], such as the deletion of a
-/// save, by Delete and Shift with Delete or a pad's Y and X.
+/// save. With [deletes] the index counts only the row's actions that
+/// delete, by Delete and Shift with Delete, or only the others, by F and G.
+/// A pad's Y and X count all of them.
 class UiRowActionIntent extends Intent {
-  const UiRowActionIntent(this.index);
+  const UiRowActionIntent(this.index, {this.deletes});
   final int index;
+  final bool? deletes;
 }
 
 /// The previous (-1) or next (+1) tab, by Q and E, Page Up and Page Down or
@@ -63,8 +66,22 @@ const uiShortcuts = <ShortcutActivator, Intent>{
   SingleActivator(LogicalKeyboardKey.keyE): UiTabIntent(1),
   SingleActivator(LogicalKeyboardKey.pageUp): UiTabIntent(-1),
   SingleActivator(LogicalKeyboardKey.pageDown): UiTabIntent(1),
-  SingleActivator(LogicalKeyboardKey.delete): UiRowActionIntent(0),
-  SingleActivator(LogicalKeyboardKey.delete, shift: true): UiRowActionIntent(1),
+  SingleActivator(LogicalKeyboardKey.delete): UiRowActionIntent(
+    0,
+    deletes: true,
+  ),
+  SingleActivator(LogicalKeyboardKey.delete, shift: true): UiRowActionIntent(
+    1,
+    deletes: true,
+  ),
+  SingleActivator(LogicalKeyboardKey.keyF): UiRowActionIntent(
+    0,
+    deletes: false,
+  ),
+  SingleActivator(LogicalKeyboardKey.keyG): UiRowActionIntent(
+    1,
+    deletes: false,
+  ),
 };
 
 /// A screen's input root with the kit's shortcuts. [onBack] runs on

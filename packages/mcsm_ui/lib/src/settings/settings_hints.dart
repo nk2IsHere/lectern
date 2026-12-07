@@ -72,7 +72,11 @@ List<UiHint> uiSettingsHints(UiSetting? row, {required bool tabs}) {
         UiSettingButton(:final actions) => [
           UiHint('Select', keys: [_enter], pad: const [_a]),
           if (actions.isNotEmpty)
-            UiHint(actions.first.label, keys: [clear], pad: const [_y]),
+            UiHint(
+              actions.first.label,
+              keys: [for (final k in uiRowActionKeys(actions, 0)) _key(k)],
+              pad: const [_y],
+            ),
         ],
         UiSettingCheck() => [
           UiHint('Toggle', keys: [_enter], pad: const [_a]),

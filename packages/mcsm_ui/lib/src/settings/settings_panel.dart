@@ -75,18 +75,23 @@ class UiSettingPanel extends StatelessWidget {
 
   /// The input of the row's second action [i] on the device in use, as
   /// the legend draws it: key caps, or the pad's button.
-  static Widget _actionHint(BuildContext context, int i) {
+  static Widget _actionHint(
+    BuildContext context,
+    List<UiRowAction> actions,
+    int i,
+  ) {
     if (UiActiveInput.of(context).pad) {
       return UiHintGlyph(uiRowActionButtons[i]);
     }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (i == 1) ...[
-          const UiKeyCap('Shift', height: UiHintGlyph.height),
-          SizedBox(width: 6 * UiScale.of(context)),
-        ],
-        UiHintGlyph(UiInput.key(LogicalKeyboardKey.delete.keyId)),
+        for (final k in uiRowActionKeys(actions, i))
+          if (k == LogicalKeyboardKey.shift) ...[
+            const UiKeyCap('Shift', height: UiHintGlyph.height),
+            SizedBox(width: 6 * UiScale.of(context)),
+          ] else
+            UiHintGlyph(UiInput.key(k.keyId)),
       ],
     );
   }
@@ -184,7 +189,10 @@ class UiSettingPanel extends StatelessWidget {
                         runSpacing: 12 * px,
                         children: [
                           for (final (i, a) in actions.take(2).indexed)
-                            _ActionButton(a, hint: _actionHint(context, i)),
+                            _ActionButton(
+                              a,
+                              hint: _actionHint(context, actions, i),
+                            ),
                         ],
                       ),
                     ],

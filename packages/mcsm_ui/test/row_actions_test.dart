@@ -48,6 +48,7 @@ class _SavesState extends State<_Saves> {
                       UiRowAction(
                         'Delete Save',
                         () => _ask('save $s', () => saves.remove(s)),
+                        deletes: true,
                       ),
                       UiRowAction(
                         'Delete Playthrough ${s[0]}',
@@ -55,6 +56,7 @@ class _SavesState extends State<_Saves> {
                           'slot ${s[0]}',
                           () => saves.removeWhere((x) => x[0] == s[0]),
                         ),
+                        deletes: true,
                       ),
                     ],
                   ),
@@ -181,5 +183,70 @@ void main() {
     await mouse.removePointer();
     expect(h.ran.where((r) => r.startsWith('load')), isEmpty);
     expect(tester.takeException(), isNull);
+  });
+
+  test('the actions that delete take Delete, the others F and G', () {
+    void none() {}
+    final mixed = [
+      UiRowAction('Continue', none),
+      UiRowAction('Delete Save', none, deletes: true),
+      UiRowAction('Show Log', none),
+      UiRowAction('Delete Playthrough', none, deletes: true),
+    ];
+    expect(uiRowActionKeys(mixed, 0), [LogicalKeyboardKey.keyF]);
+    expect(uiRowActionKeys(mixed, 1), [LogicalKeyboardKey.delete]);
+    expect(uiRowActionKeys(mixed, 2), [LogicalKeyboardKey.keyG]);
+    expect(uiRowActionKeys(mixed, 3), [
+      LogicalKeyboardKey.shift,
+      LogicalKeyboardKey.delete,
+    ]);
+  });
+
+  testWidgets('F and G run the actions that do not delete, Delete none', (
+    tester,
+  ) async {
+    final ran = <String>[];
+    addTearDown(tester.view.reset);
+    await shoot(
+      tester,
+      UiKit.empty(),
+      'row_actions_keys',
+      UiView(
+        background: const ColoredBox(color: Color(0xFF203040)),
+        child: UiSettingsScreen(
+          UiSettingsPage(
+            path: const ['Game Setup'],
+            tab: 0,
+            onTab: (_) {},
+            onBack: () {},
+            tabs: [
+              UiSettingsTab('conversion', 'Conversion', [
+                UiSettingButton(
+                  'ep201',
+                  'Episode 1',
+                  action: 'Stopped',
+                  plain: true,
+                  onPressed: () => ran.add('press'),
+                  actions: [
+                    UiRowAction('Continue', () => ran.add('continue')),
+                    UiRowAction('Show Log', () => ran.add('log')),
+                  ],
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    for (final k in [
+      LogicalKeyboardKey.delete,
+      LogicalKeyboardKey.keyF,
+      LogicalKeyboardKey.keyG,
+    ]) {
+      await tester.sendKeyEvent(k);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(ran, ['continue', 'log']);
   });
 }
