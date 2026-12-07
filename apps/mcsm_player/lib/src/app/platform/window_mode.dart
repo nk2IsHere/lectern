@@ -5,6 +5,7 @@
 // its fullscreen in the View menu.
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show FlutterView;
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -118,9 +119,29 @@ final class WindowModes extends ChangeNotifier {
       log(
         'window: ${mode.id} at ${b.left.round()},${b.top.round()} '
         '${px(b.size)}, view ${px(view?.physicalSize)} px, display '
-        '${px(view?.display.size)} px',
+        '${px(view?.display.size)} px${await _surfaces(view)}',
       );
     });
+  }
+
+  /// With MCSM_WINDOW_PROBE, the bytes a pixel of each surface of the
+  /// window at the view's centre, 8 for the half floats of HDR. Empty
+  /// without it or where the runner cannot read its surfaces.
+  static Future<String> _surfaces(FlutterView? view) async {
+    if (view == null || Platform.environment['MCSM_WINDOW_PROBE'] == null) {
+      return '';
+    }
+    final c = view.physicalSize / view.devicePixelRatio / 2;
+    try {
+      final r = await const MethodChannel('mcsm/display')
+          .invokeMethod<List<Object?>>('samples', [
+            [c.width, c.height],
+          ]);
+      final v = [for (final x in r?.firstOrNull as List? ?? const []) x];
+      return ', surfaces ${[for (var i = 0; i + 5 < v.length; i += 6) '${v[i + 1]} B'].join(' ')}';
+    } on Object {
+      return '';
+    }
   }
 
   Future<void> _leave(WindowMode m) async {
