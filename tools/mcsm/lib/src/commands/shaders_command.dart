@@ -12,6 +12,7 @@ import '../slice/shader_bundle.dart';
 import '../slice/slice_shaders.dart';
 import 'impellerc.dart';
 import 'info_command.dart';
+import 'shaders_check.dart';
 
 /// `mcsm shaders`: S2's shader packs as a whole (areas/s2.md "How to check it").
 class ShadersCommand extends Command<int> {
@@ -20,6 +21,7 @@ class ShadersCommand extends Command<int> {
     addSubcommand(_Find(out));
     addSubcommand(_Coverage(out));
     addSubcommand(_Sample(out));
+    addSubcommand(ShadersCheckCommand(out));
   }
   @override
   final name = 'shaders';

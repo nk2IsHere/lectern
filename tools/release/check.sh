@@ -135,6 +135,14 @@ if [[ $file == *-macos.dmg ]]; then
   fi
 fi
 check "the bundled impellerc starts" '"${clean[@]}" "$(dirname "$tool")/impellerc" --help >/dev/null 2>&1 || [[ $? -eq 1 ]]'
+# A shader compile into a bundle with a cache of compiled entries runs code
+# that a start leaves alone: 0.2.0's compiled tool stopped at its first one.
+shaders_compile() {
+  local out
+  out=$(cd "$work/run" && "${clean[@]}" "$tool" shaders check 2>&1)
+  grep -q '^shaders: ok' <<< "$out" || { tail -5 <<< "$out"; return 1; }
+}
+check "the bundled mcsm compiles a shader bundle" 'shaders_compile'
 
 if ((player)); then
   log=$work/player.log

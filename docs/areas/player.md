@@ -98,7 +98,9 @@ sets it. The version is the player's pubspec `version:`.
 `tools/release/check.sh <bundle> [--player]` checks a bundle from a copy outside the checkout: its `.sha256` file,
 the version in `Info.plist`, the exe's version resource or the AppImage's desktop entry, `bundle.json` against the
 checkout's version, commit and engine, the bundled `mcsm` and impellerc started with only the system's folders on
-`PATH` and, with `--player`, the player's start over an empty data folder up to the setup's main menu.
+`PATH`, one small effect compiled into a shader bundle by the bundled `mcsm` (`mcsm shaders check`, twice, the
+second time from its cache of compiled entries) and, with `--player`, the player's start over an empty data folder
+up to the setup's main menu.
 
 #### Making a release
 
