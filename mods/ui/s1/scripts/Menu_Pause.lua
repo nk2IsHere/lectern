@@ -88,3 +88,55 @@ local function OnMenuInput(item, action, value)
   end
 end
 PrismUI.OnInput("menu", OnMenuInput)
+
+-- Escape goes back one page of the pause menu, as a pad's B does. On a page of Settings it runs the B command of the
+-- page's legend, Options_ExitSettings or Menu_Pop. On a confirmation popup, such as Main Menu, it presses Cancel. The
+-- popup of unsaved settings ignores Escape as in the game. Its Cancel button is Restore, which drops the changes. The
+-- pause list keeps the game's rule and closes the menu. The exe closes the whole pause menu on Escape from every page
+-- and popup [LOCAL S1 UI.lua UI_OnButtonMenu, Menu_Pause.lua Menu_Pause_Close]. Going back one page is the owner's
+-- choice. A pad's Start keeps the exe's rule.
+local GameOnButtonMenu = UI_OnButtonMenu
+
+-- The input code of Escape [LOCAL S1 UI.imap].
+local kEscape = 27
+
+local function PageLegend(menu)
+  for _, widget in ipairs(menu.widgets or {}) do
+    if type(widget.commands) == "table" and widget.legendSequence then
+      return widget
+    end
+  end
+end
+
+-- Returns true when Escape went back a page or must do nothing, false when the game's rule applies.
+local function EscapeBack()
+  local menu = Menu_GetCurrentMenu()
+  if not menu or not menu.agent or AgentGetName(menu.agent) == "ui_menuPause" then
+    return false
+  end
+  if Menu_StackMemberLocked() then
+    return true
+  end
+  if menu.FinishConfirmation then
+    if Options_PopupShowing() then
+      return false
+    end
+    UI_Confirm_Cancel()
+    return true
+  end
+  local legend = PageLegend(menu)
+  if not legend or not legend.commands.faceButtonRight then
+    return false
+  end
+  legend:OnB()
+  return true
+end
+
+if type(GameOnButtonMenu) == "function" then
+  function UI_OnButtonMenu(event)
+    if event and event.code == kEscape and Game_GetMode() == eModeMenu and EscapeBack() then
+      return
+    end
+    GameOnButtonMenu(event)
+  end
+end
