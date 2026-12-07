@@ -31,7 +31,8 @@ replays.
     the game's cursor from the pointer's travel (`pointer_travel.dart`), the viewport and the window mode
     (`window_mode.dart`, `window_host.dart`).
   - `debug/`: the panel, the F12 dump, fast-forward, the F6 recorder, game info, saves, profiling, `issue_replay.dart`
-    (the README's `play.sh` lines), `slice_replay.dart` (`--plan-replay`) and `ui_key_script.dart` (`MCSM_UI_KEYS`).
+    (the README's `play.sh` lines), `slice_replay.dart` (`--plan-replay`), `ui_key_script.dart` (`MCSM_UI_KEYS`) and
+    `play_press_script.dart` (`MCSM_PLAY_PRESS`).
 - `apps/mcsm_player/lib/src/sim/`: the sim isolate (`sim_host.dart`, `isolate_sim.dart`, `sim_client.dart`),
   `audio_preload.dart`, `pref_volumes.dart` and `snapshot_shadow.dart`. `lib/src/binding/` holds the review's and the
   recorder's camera and the overlay view.
@@ -299,6 +300,7 @@ in the tree, as an unattended window that loses its activation parks Flutter's f
 | `MCSM_RENDER_PACE=off` | Records every plan as it arrives in place of one a 60 Hz frame. |
 | `MCSM_PROMPT_BINDINGS=launcher` | A capture or a replay shows the launcher's Button Prompts and bindings in its prompts. |
 | `MCSM_UI_KEYS=<t>:<key>,…` | Presses the UI's own keys of a screen in play at game times, through the player's key map. |
+| `MCSM_PLAY_PRESS=<t>:<step>,…` | Works a mouse and keys of the run's own in play at game times: `move:<x>:<y>` in reference pixels of the game's screen, `click`, `key:<escape\|enter\|up\|down\|left\|right>`. Each step plays as in a focused window. |
 | `PRISMARINE_HEAP_SNAPSHOT`, `PRISMARINE_MEM_LOG` | Heap snapshots and the memory census ("Recordings and replays" below). |
 
 ### The setup's look
@@ -980,7 +982,12 @@ left stick walk Jesse camera-relative, Shift or the right bumper or trigger runs
 
 The game's cursor is the pointer in the 16:9 render area. A move by Lua (CursorSetPos) makes the runner warp the OS
 pointer there while the window has focus and the F1 panel is closed, as the exe's SetCursorPos does; without a warp a
-hidden cursor keeps its offset from the pointer and a visible one goes under it. The window has focus while the app is
+hidden cursor keeps its offset from the pointer and a visible one goes under it. A screen that shows the platform's
+pointer, such as the pause menu, puts the game's cursor under that pointer whatever the warps and the game's hidden flag
+(`cursorUnderPointer`). A hidden cursor keeps its place when the pointer comes back into the render area only while the
+game re-centres it every frame (`keepsCursorOnReentry`). A cursor that the game hides and leaves alone, as in S1's
+cutscenes, goes under the pointer, as the exe's GetCursorPos reads it. The Linux runner's warps do nothing under
+Wayland, which lets no client move the pointer. The window has focus while the app is
 resumed and its window is the key window (`WindowFocus`): on macOS a panel of another process (Spotlight, a screenshot's
 overlay) takes the key window while the app stays active and the runner reports it on `mcsm/window`. The cursor follows
 the pointer's travel since the game's last read in whole device pixels, the remainder carried, as the exe's GetCursorPos
@@ -1018,8 +1025,8 @@ and pads on Windows need a run on the desktop.
   a time on the Mac.
 - An unattended real run of the main menu: `--background=on --menu-press=…` with `--window`, `--shot-scale=display` and
   `--audio=mute`, over a data folder of links with its own `launcher.json` for other settings. An episode in play is
-  driven by an input script and `MCSM_UI_KEYS` and shot with `--shot-at` or `--record-frames`. Look at every picture at
-  full size.
+  driven by an input script, `MCSM_UI_KEYS` and `MCSM_PLAY_PRESS` and shot with `--shot-at` or `--record-frames`. Look
+  at every picture at full size.
 - `mods/ui/packages/mcsm_ui_mod/tool/ui_trace.dart` and `ui_scenes.dart` trace the UI model headless along a route and
   `play_trace_render_test.dart` renders the traces.
 - `corpus.dart replay` gives the same fingerprint with the UI mod as without it on the menus' routes, Ep101 A, Ep102 B
@@ -1041,6 +1048,9 @@ Each folder is under `$MCSM_DATA/evidence/`.
   the shipped scene (Ep101 A at 135, 536.5 to 556 and 1018 s, the treasure room at 34.3 s, Ep202 at 192.1 to 452 s). The
   struggle meter's pixels are within a pixel of the shipped frame's at 540 and 553 s.
 - `dev-pause/`, `menu-hints/`, `menu-shades/`: the Developer entry and page, the hint line and the shades.
+- `pausepointer/`: the pause menu's pointer over Ep101's opening cutscene on the Mac with `MCSM_PLAY_PRESS` (`run.sh`,
+  `route.py`): before the fix the game's cursor stayed at (0, 0) under every move and the click picked nothing, after it
+  the hover selects Settings and then Main Menu and the clicks pick Main Menu and its popup's OK.
 - `docs/ui-wording.md` and `docs/ui-wording/`: the player's own texts in plain words for a player, before and after,
   with widget renders at 1280 by 720 and 1920 by 1080 of the menus, Settings, the launcher, the F1 panel and the Debug tab.
 - `owner-qte-notes-2026-12-01/`, `owner-menu-notes-2026-12-01/`, `ui-notes/`, `ui-notes2/`: the in-play and menu notes
@@ -1066,6 +1076,10 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ### Not checked
 
+- The game's cursor under the platform's pointer (`$MCSM_DATA/evidence/pausepointer/`): checked on the Mac with
+  unattended runs that play as a focused window. Not checked: a real Linux window under Wayland with a real mouse and
+  its fractional scale, Windows, a pause menu opened from S2's mouse-look and S2's pause menu. S1's pause menu takes no
+  Enter, as its `WidgetInputHandler.imap` maps the arrows and a pad's A but not Enter, while the hint line shows Enter.
 - The main menu while a conversion runs (`$MCSM_DATA/evidence/menu-converting/`): `menu_converting_data_test` loads the
   kit from clones of S1's season and Ep101 with no pointer to the UI mod and draws the brightness calibration with S1's
   title, the main page, Settings and Settings, Game with a conversion that runs and one that paused, at 1920 by 1080 in

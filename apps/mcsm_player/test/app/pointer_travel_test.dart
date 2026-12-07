@@ -175,6 +175,22 @@ void main() {
     expect(at(t), (0.515, 0.5));
   });
 
+  test('a cursor that drifted from the pointer while hidden goes under the '
+      'pointer when it is freed, and the next read gets it', () {
+    // The owner's Ep101 run on Linux: the opening cutscene hides the
+    // cursor, the first event keeps the game's cursor at (0, 0) and the
+    // pause menu then showed the platform's pointer 0.3 of the screen away
+    // from the cursor that the game hit-tested.
+    final t = PointerTravel()..event(120, 60, 800);
+    t.reenter((0.0, 0.0));
+    t.event(140, 60, 900);
+    t.sample();
+    expect(at(t), (0.1, 0.0));
+    t.free();
+    expect(t.sample(), isTrue);
+    expect(at(t), (0.7, 0.6));
+  });
+
   test('before any event there is no cursor', () {
     expect(PointerTravel().cursor(area, 1), isNull);
   });

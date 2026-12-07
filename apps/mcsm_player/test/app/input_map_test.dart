@@ -111,4 +111,34 @@ void main() {
     expect(warpsPointer(windowFocused: true, panelOpen: true), isFalse);
     expect(warpsPointer(windowFocused: false, panelOpen: false), isFalse);
   });
+
+  test('the game\'s cursor is the pointer\'s place while a screen shows the '
+      'platform\'s pointer, or while it is visible and no warp moves the '
+      'pointer', () {
+    bool under(bool hidden, bool platform, bool warps) => cursorUnderPointer(
+      hidden: hidden,
+      platformPointer: platform,
+      warps: warps,
+    );
+    expect(under(true, true, true), isTrue);
+    expect(under(false, true, true), isTrue);
+    expect(under(false, false, false), isTrue);
+    expect(under(false, false, true), isFalse);
+    expect(under(true, false, false), isFalse);
+  });
+
+  test('a hidden cursor keeps its place on re-entry only while the game '
+      're-centres it and no screen shows the platform\'s pointer', () {
+    bool keeps(bool hidden, bool recentred, bool platform) =>
+        keepsCursorOnReentry(
+          hidden: hidden,
+          recentred: recentred,
+          platformPointer: platform,
+        );
+    expect(keeps(true, true, false), isTrue);
+    // A cutscene hides the cursor and leaves it alone.
+    expect(keeps(true, false, false), isFalse);
+    expect(keeps(true, true, true), isFalse);
+    expect(keeps(false, true, false), isFalse);
+  });
 }

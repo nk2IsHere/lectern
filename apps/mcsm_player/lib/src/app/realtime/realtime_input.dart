@@ -189,6 +189,18 @@ extension _PlayerInput on _PlayerAppState {
     });
   }
 
+  /// Shows the platform's pointer while a screen of the frame shown asks
+  /// for it.
+  void _pointerOfScreens(Session s) {
+    final shown = UiPlatformPointer.shown(s.view.shownUis);
+    if (shown == _uiPointer) return;
+    _uiPointer = shown;
+    _showOsCursor();
+    // The player clicks where the platform's pointer shows: the game's
+    // cursor goes there at the next frame's read.
+    if (shown) _travel.free();
+  }
+
   TravelArea _travelArea() {
     final r = _screen(_size);
     return (left: r.left, top: r.top, width: r.width, height: r.height);
@@ -243,18 +255,25 @@ extension _PlayerInput on _PlayerAppState {
       _outside = true;
       return null;
     }
-    final hidden = widget.session.view.cursorHidden;
+    final v = widget.session.view;
+    final hidden = v.cursorHidden;
     if (_outside) {
-      // Back in the render area: hidden (mouse-look) the game's cursor
-      // keeps its place, as the exe's captured pointer never travels;
-      // visible it goes under the pointer.
-      final g = widget.session.view.cursor;
-      _travel.reenter(hidden ? (g.x, g.y) : null);
+      // Back in the render area: in mouse-look the game's cursor keeps its
+      // place, as the exe's captured pointer never travels. Otherwise it
+      // goes under the pointer.
+      final g = v.cursor;
+      final keep = keepsCursorOnReentry(
+        hidden: hidden,
+        recentred: v.cursorSets.isNotEmpty,
+        platformPointer: _uiPointer,
+      );
+      _travel.reenter(keep ? (g.x, g.y) : null);
       _outside = false;
-    } else if (!hidden &&
-        !warpsPointer(windowFocused: _windowFocused, panelOpen: _panel)) {
-      // Without warps a visible cursor (menus, choices) sits under the
-      // pointer, as the exe's warped pointer would be.
+    } else if (cursorUnderPointer(
+      hidden: hidden,
+      platformPointer: _uiPointer,
+      warps: warpsPointer(windowFocused: _windowFocused, panelOpen: _panel),
+    )) {
       _travel.free();
     }
     final t = _travel.cursor(_travelArea(), _pixelRatio);

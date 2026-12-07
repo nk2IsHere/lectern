@@ -67,6 +67,27 @@ Offset viewPoint(double x, double y, Rect area) =>
 bool warpsPointer({required bool windowFocused, required bool panelOpen}) =>
     windowFocused && !panelOpen;
 
+/// Whether the game's cursor is the pointer's own place. A screen that shows
+/// the platform's pointer is clicked where that pointer is, whatever the
+/// game's cursor did before. A visible cursor without warps sits under the
+/// pointer, as the exe's warped pointer would be.
+bool cursorUnderPointer({
+  required bool hidden,
+  required bool platformPointer,
+  required bool warps,
+}) => platformPointer || (!hidden && !warps);
+
+/// Whether a hidden cursor keeps its place when the pointer comes back into
+/// the render area. It does while the game re-centres it every frame, as
+/// the exe's mouse-look keeps the pointer in the window. A cursor that the
+/// game hides and leaves alone, as in a cutscene, is the pointer's place in
+/// the exe (GetCursorPos) and goes under the pointer.
+bool keepsCursorOnReentry({
+  required bool hidden,
+  required bool recentred,
+  required bool platformPointer,
+}) => hidden && recentred && !platformPointer;
+
 /// The button presses and releases between two button states, as the
 /// WndProc posts them: left 0x1080, right 0x1081 (platform codes the engine
 /// remaps), middle 0x302; type 0 press, 1 release.

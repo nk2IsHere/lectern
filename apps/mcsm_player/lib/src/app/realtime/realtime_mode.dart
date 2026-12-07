@@ -648,15 +648,6 @@ class _PlayerAppState extends State<PlayerApp>
   void _showOsCursor() =>
       _osCursor.over = _overGame && !_uiPointer && !_dev.open;
 
-  /// Shows the platform's pointer while a screen of the frame shown asks
-  /// for it.
-  void _pointerOfScreens(Session s) {
-    final shown = UiPlatformPointer.shown(s.view.shownUis);
-    if (shown == _uiPointer) return;
-    _uiPointer = shown;
-    _showOsCursor();
-  }
-
   KeyEventResult _key(FocusNode _, KeyEvent e) {
     if (_debugKey(e, game: true)) return KeyEventResult.handled;
     // The review and the developer page have the keyboard. Nothing reaches

@@ -146,11 +146,12 @@ class PointerTravel {
   }
 
   /// The pointer's own place is the cursor (a visible cursor without
-  /// warps sits under the pointer).
+  /// warps sits under the pointer). The next [sample] reads it.
   void free() {
     _g = null;
     _v = null;
     _cx = _cy = 0;
+    if (_last != null) _moved = true;
   }
 
   /// The pointer came back into the render area at its latest event: a
