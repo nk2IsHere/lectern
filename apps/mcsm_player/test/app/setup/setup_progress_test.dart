@@ -56,14 +56,14 @@ void main() {
       final s = ownerFirst();
       expect(s.conversion.playable, [1]);
       final all = _info(s, 'all');
-      expect(all.value, '1 %');
+      expect(all.value, '2 %');
       expect(
         all.description,
         '1 of 13 episodes made for the male Jesse and 0 of 13 for the female '
         'Jesse. 27 min so far.',
       );
       final left = _info(s, 'left');
-      expect(left.value, 'About 5 h');
+      expect(left.value, 'About 2 h');
       expect(left.description, startsWith('An estimate from how fast'));
       final now = _info(s, 'now');
       expect(now.value, 'Season Two, Episode 1');
@@ -82,41 +82,14 @@ void main() {
       }
     });
 
-    test('the time left counts the step down, then holds', () {
-      final p = takeAll(toolLines('first_conversion'));
-      String left(int minutes) => _info(
-        converted(
-          p,
-          at: lineTime.add(Duration(minutes: minutes)),
-          spent: const Duration(minutes: 4),
-          pace: 0.4,
-        ),
-        'left',
-      ).value;
-      // 0.4 of Season Two's 43 minutes of slicing, then the rest.
-      expect(left(0), 'About 5 h');
-      final at = <int, Duration>{
-        for (final m in const [0, 10, 17, 18, 60])
-          m: estimateLeft(
-            converted(
-              p,
-              at: lineTime.add(Duration(minutes: m)),
-              spent: Duration.zero,
-              pace: 0.4,
-            ).conversion,
-            0.4,
-            lineTime.add(Duration(minutes: m)),
-          )!,
-      };
-      expect(at[0]! - at[10]!, const Duration(minutes: 10));
-      expect(at[18], at[60]);
-      // Before an overlay is made, a typical computer's time.
+    test('the time left before an overlay is made', () {
       final first = converted(
         takeAll(linesUntil('first_conversion', 'progress: 1/28 ep101 slicing')),
         at: lineTime,
         spent: Duration.zero,
       );
-      expect(_info(first, 'left').value, 'About 13 h');
+      // One task makes 16 S1 overlays of 7 minutes and 10 S2 overlays of 18.7.
+      expect(_info(first, 'left').value, 'About 5 h');
       expect(_info(first, 'left').description, startsWith('A first estimate'));
     });
 

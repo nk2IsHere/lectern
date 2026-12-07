@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
@@ -13,6 +14,7 @@ import 'package:prismarine_jobs/prismarine_jobs.dart' show readMemory;
 import 'setup_checks.dart';
 import 'setup_conversion.dart';
 import 'setup_data.dart';
+import 'setup_estimate.dart';
 import 'setup_progress.dart';
 import 'setup_update.dart';
 import 'tool_path.dart';
@@ -159,10 +161,12 @@ final class SetupController extends ChangeNotifier {
   Duration _spentBefore = Duration.zero;
   int _playable = 0;
 
-  /// This computer's minutes for a minute of a typical computer, measured
-  /// when an overlay is made, and the count of overlays made at that time.
-  double? _pace;
-  int _made = 0;
+  /// The minutes that the overlays made from their slicing took on this
+  /// computer, and their minutes of [overlayMinutes]. Their ratio is the
+  /// pace of the estimate.
+  double _paceMinutes = 0, _paceBase = 0;
+
+  double? get _pace => paceOf(_paceMinutes, _paceBase);
 
   /// The record of the conversion in the data folder.
   late final journal = SetupJournal(File(mcsmPath('setup.json')));
@@ -207,11 +211,6 @@ final class SetupController extends ChangeNotifier {
     p
       ..begin()
       ..sounds = s.conversion.sounds;
-    _made = _state.conversion.made;
-    final doneBefore = _state.conversion.minutes(done: true);
-    if (_pace == null && doneBefore > 0 && _spentBefore > Duration.zero) {
-      _pace = _spentBefore.inSeconds / 60 / doneBefore;
-    }
     // The tools and the next start find the installs and the game folder
     // in the settings.
     final before = gameDir();
@@ -226,6 +225,8 @@ final class SetupController extends ChangeNotifier {
     // keeps the player in the setup.
     if (gameDir() != before) folderChanged.value++;
     final exe = tool ?? mcsmToolPath();
+    // The tool stages each overlay in the data folder that it is given.
+    final staging = mcsmPath('work/game');
     final date = DateTime.now().toIso8601String().substring(0, 10);
     final run = _run = ConversionRun(
       progress: p,
@@ -247,11 +248,9 @@ final class SetupController extends ChangeNotifier {
       game: game,
       log: File(mcsmPath('logs/setup-$date.log')),
       onChange: _fromRun,
-      female: female,
-      environment: {
-        'MCSM_DATA': mcsmPath(''),
-        'MCSM_SHADER_JOBS': '${s.tasks == 0 ? s.autoTasks : s.tasks}',
-      },
+      need: () => spaceNeed(p.episodes.values.toList(), jobs: _state.jobs),
+      staged: () => Isolate.run(() => folderBytes(staging)),
+      environment: {'MCSM_DATA': mcsmPath(''), 'MCSM_SHADER_JOBS': '${s.jobs}'},
     );
     _clock.start();
     _fromRun();
@@ -408,11 +407,12 @@ final class SetupController extends ChangeNotifier {
     );
     // The pace is measured each time an overlay is made, as the time spent
     // in a long step without a line would make it drift.
-    final made = next.made;
-    if (made > _made) {
-      _made = made;
-      final done = next.minutes(done: true);
-      if (done > 0) _pace = spent.inSeconds / 60 / done;
+    if (p != null) {
+      for (final t in p.madeTimes) {
+        _paceMinutes += t.minutes;
+        _paceBase += overlayMinutes[t.season]!;
+      }
+      p.madeTimes.clear();
     }
     return SetupConversion(
       episodes: next.episodes,
@@ -423,7 +423,9 @@ final class SetupController extends ChangeNotifier {
       running: next.running,
       paused: next.paused,
       at: at,
-      left: next.started ? estimateLeft(next, _pace, at) : null,
+      left: next.started
+          ? estimateLeft(next, _pace, at, jobs: _state.jobs)
+          : null,
       measured: _pace != null,
     );
   }
@@ -442,7 +444,11 @@ final class SetupController extends ChangeNotifier {
       folderChanged.value++;
     }
     if (changed || !(_run?.running ?? false)) {
-      journal.write(_state, finished: _progress?.finished ?? false);
+      journal.write(
+        _state,
+        finished: _progress?.finished ?? false,
+        pace: (minutes: _paceMinutes, base: _paceBase),
+      );
     }
   }
 
@@ -456,6 +462,10 @@ final class SetupController extends ChangeNotifier {
     final j = journal.read();
     if (j == null || j['finished'] == true) return false;
     _spentBefore = Duration(seconds: (j['spent'] as num?)?.toInt() ?? 0);
+    // The recorded time holds the clock's time of this player.
+    _clock.reset();
+    _paceMinutes = (j['paceMinutes'] as num?)?.toDouble() ?? 0;
+    _paceBase = (j['paceBase'] as num?)?.toDouble() ?? 0;
     final states = (j['episodes'] as Map?)?.cast<String, Object?>() ?? {};
     final female = j['female'] as bool? ?? _state.female;
     state = _state.copyWith(
@@ -498,28 +508,20 @@ final class SetupController extends ChangeNotifier {
   void setTasks(int n) => state = _state.copyWith(tasks: n);
 }
 
-/// The memory free for new work in whole GB, the OS's available memory on
-/// Linux and Windows, the free, inactive and speculative pages on macOS.
-/// Returns 0 when the OS does not say.
+/// The memory free for new work in whole GB as the tool's Auto counts it
+/// in `defaultJobs` of `game_jobs.dart`. That is the OS's available memory,
+/// or half of the physical memory on macOS, which gives none, and at most
+/// the room that a cgroup or the commit limit leaves. Returns 0 when the OS
+/// does not say.
 Future<int> freeMemoryGb() async {
   try {
     final r = readMemory();
-    final mb = r.availableMb ?? r.cgroupRoomMb ?? r.commitRoomMb;
-    if (mb != null) return mb ~/ 1024;
-    if (!Platform.isMacOS) return 0;
-    final out = (await Process.run('vm_stat', const [])).stdout as String;
-    final page = int.tryParse(
-      RegExp(r'page size of (\d+) bytes').firstMatch(out)?[1] ?? '',
-    );
-    var pages = 0;
-    for (final k in const ['free', 'inactive', 'speculative']) {
-      pages +=
-          int.tryParse(
-            RegExp('Pages $k:\\s+(\\d+)').firstMatch(out)?[1] ?? '',
-          ) ??
-          0;
-    }
-    return page == null ? 0 : pages * page ~/ (1 << 30);
+    final room = [
+      r.availableMb ?? r.physicalMb ~/ 2,
+      ?r.cgroupRoomMb,
+      ?r.commitRoomMb,
+    ].reduce(min);
+    return room ~/ 1024;
   } on Object catch (_) {
     return 0;
   }

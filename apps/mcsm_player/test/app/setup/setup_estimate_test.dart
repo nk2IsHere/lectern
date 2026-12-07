@@ -1,0 +1,160 @@
+// The estimates of the space and the time of a conversion. The time left
+// replays `tool_lines/workstation_conversion.log`, a first
+// conversion of both seasons with female Jesse and 4 Parallel Tasks on the
+// workstation, in which each `made at` line carries `@<seconds>`, the time
+// since the tool started that its overlay's folder has. The other lines
+// take times between those of the lines around them.
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_player/src/app/setup/setup_data.dart';
+import 'package:mcsm_player/src/app/setup/setup_estimate.dart';
+import 'package:mcsm_player/src/app/setup/setup_progress.dart';
+
+/// The lines of [name] in `tool_lines/` and the seconds of each since the
+/// tool started.
+List<(double, String)> timedLines(String name) {
+  final raw = File('test/app/setup/tool_lines/$name.log').readAsLinesSync();
+  final at = List<double?>.filled(raw.length, null);
+  final lines = <String>[];
+  for (final (i, l) in raw.indexed) {
+    final m = RegExp(r'^@(\d+) (.*)$').firstMatch(l);
+    at[i] = m == null ? (i == 0 ? 0 : null) : double.parse(m[1]!);
+    lines.add(m?[2] ?? l);
+  }
+  var last = 0;
+  for (var i = 1; i < raw.length; i++) {
+    if (at[i] == null && i < raw.length - 1) continue;
+    at[i] ??= at[last]!;
+    for (var k = last + 1; k < i; k++) {
+      at[k] = at[last]! + (at[i]! - at[last]!) * (k - last) / (i - last);
+    }
+    last = i;
+  }
+  return [for (final (i, l) in lines.indexed) (at[i]!, l)];
+}
+
+/// The estimate of each 20 seconds of the replay of [name] with [jobs]
+/// runs at once, as the setup takes the pace from the overlays made, by
+/// the minutes since the start.
+Map<double, Duration> replay(String name, {required int jobs}) {
+  final start = DateTime(2026, 12, 7, 19, 14, 44);
+  var now = start;
+  final p = ToolProgress(
+    plannedEpisodes(const [1, 2]),
+    female: true,
+    now: () => now,
+  );
+  var minutes = 0.0, base = 0.0;
+  final out = <double, Duration>{};
+  void look() {
+    for (final t in p.madeTimes) {
+      minutes += t.minutes;
+      base += overlayMinutes[t.season]!;
+    }
+    p.madeTimes.clear();
+    final c = SetupConversion(episodes: p.episodes.values.toList());
+    out[now.difference(start).inSeconds / 60] = estimateLeft(
+      c,
+      paceOf(minutes, base),
+      now,
+      jobs: jobs,
+    )!;
+  }
+
+  for (final (s, l) in timedLines(name)) {
+    final t = start.add(Duration(milliseconds: (s * 1000).round()));
+    while (now.add(const Duration(seconds: 20)).isBefore(t)) {
+      now = now.add(const Duration(seconds: 20));
+      look();
+    }
+    now = t;
+    p.take(l);
+    look();
+  }
+  return out;
+}
+
+void main() {
+  group('the time left', () {
+    // Ep205's overlay was made after 94 minutes and its female Jesse's was
+    // not made. One S2 overlay alone stands for it.
+    final end = 94 + overlayMinutes[2]!;
+    final left = replay('workstation_conversion', jobs: 4);
+
+    test("follows the workstation's real time with 4 Parallel Tasks", () {
+      for (final MapEntry(key: t, value: d) in left.entries) {
+        final real = end - t;
+        expect(
+          (d.inSeconds / 60 - real).abs(),
+          lessThanOrEqualTo(real * 0.3 + 8),
+          reason: 'at $t min the estimate is $d, the real time $real min',
+        );
+      }
+      expect(left[0]!.inMinutes, inInclusiveRange(95, 115));
+    });
+
+    test('moves without jumps', () {
+      final ts = left.keys.toList()..sort();
+      for (var i = 1; i < ts.length; i++) {
+        final up = left[ts[i]]! - left[ts[i - 1]]!;
+        expect(
+          up,
+          lessThanOrEqualTo(const Duration(minutes: 3)),
+          reason: 'from ${ts[i - 1]} to ${ts[i]} min',
+        );
+        expect(
+          -up,
+          lessThanOrEqualTo(const Duration(minutes: 8)),
+          reason: 'from ${ts[i - 1]} to ${ts[i]} min',
+        );
+      }
+    });
+
+    test('one task adds up the minutes of every overlay', () {
+      // 16 S1 overlays of 7 minutes and 10 S2 overlays of 18.7.
+      expect(replay('workstation_conversion', jobs: 1)[0]!.inMinutes, 299);
+    });
+
+    test('a slow step counts down, then holds', () {
+      final p = ToolProgress(
+        plannedEpisodes(const [2]),
+        female: false,
+        now: () => DateTime(2026),
+      )..take('progress: 1/5 ep201 slicing');
+      Duration at(int m) => estimateLeft(
+        SetupConversion(episodes: p.episodes.values.toList()),
+        null,
+        DateTime(2026).add(Duration(minutes: m)),
+      )!;
+      expect(at(0) - at(10), const Duration(minutes: 10));
+      expect(at(18), at(60));
+    });
+  });
+
+  group('the runs of the tool', () {
+    test('new seasons first, then each episode with its female Jesse', () {
+      final runs = runsOf(episodesOf(const [1, 2], female: true));
+      expect(
+        [for (final r in runs.take(3)) (r.season, r.first)],
+        [(1, true), (2, true), (1, false)],
+      );
+      expect(runs[2].parts.length, 1);
+      expect(runs[3].parts.length, 2);
+      expect(runs.length, 2 + 13);
+    });
+
+    test('a continued conversion has only what is not made', () {
+      final eps = episodesOf(const [1, 2], female: true)
+        ..[0] = const SetupEpisode('ep101', male: SetupPart.made)
+        ..[8] = const SetupEpisode(
+          'ep201',
+          male: SetupPart.made,
+          female: SetupPart.made,
+        );
+      final runs = runsOf(eps);
+      expect(runs.any((r) => r.first), isFalse);
+      expect(runs.length, 11);
+    });
+  });
+}

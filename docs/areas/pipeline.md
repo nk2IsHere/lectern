@@ -418,6 +418,14 @@ season's install of the same places without the options and without the checks.
   tools' format is migrated (below), an episode of a made season without its folder is made as `remake` makes it and
   each episode's cooked records (agents, symbols, branches, schedule) are cooked again where missing or older than the
   files they come from (its manifest, asset list, records, flows, scripts, its mods, its season's).
+- A first conversion by `mcsm game update` leaves each season as its first episode made it and every other overlay,
+  each female one included, holds what differs from that episode. A first conversion of both seasons for
+  both Jesses on the workstation made 54 GB of archives: S1 11.6 GB with its season and the treehouse and 11.0 GB of
+  female overlays, S2 16.4 GB with its season and the treasure room and 15.1 GB, each female overlay as large as its
+  episode's. A run stages its slice in `work/game/<season>/slices/` of the data folder: Ep202 made alone held at most
+  4.45 GB there beside its 3.13 GB overlay, while a new season's first episode is staged as loose files (S2: about 11
+  GB). With 4 runs at once each S1 overlay took about 7 minutes and each S2 overlay about 19 from its slicing to its
+  `made at`, for either Jesse ([player](player.md) "Space and time estimates").
 - An episode whose slicer code changed since its last step is not made again: the update and `--check` print the
   slicer's commits since that step with a reminder to register a migration when its output changed, or else to mark
   the episode current (`mcsm game mark`). `--check` exits 0 on reminders alone. It reads the slicer's history with two

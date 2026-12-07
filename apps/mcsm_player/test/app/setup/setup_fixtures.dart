@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:mcsm_player/src/app/setup/setup_data.dart';
+import 'package:mcsm_player/src/app/setup/setup_estimate.dart';
 import 'package:mcsm_player/src/app/setup/setup_progress.dart';
 import 'package:mcsm_setup/mcsm_setup.dart';
 
