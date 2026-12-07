@@ -63,6 +63,11 @@ tremolo, compressor, reverb, echo, sidechains) follow oracle measurements; a sid
 compressors is bug-compatible on purpose. Real time plays each command FMOD's default ring (4096 frames) after its game
 time, as the original does ([sound-runtime](../formats/telltale/sound-runtime.md) "Latency").
 
+The game's Volume Master and Volume Music scale the master bus and the music bus through two mix states after every
+snapshot (`player_volume.dart`). An episode's session sends its prefs' values when they change (`pref_volumes.dart`).
+The main menu's output, the setup's output and the session of S1's menu scene play at the same two values
+([player](player.md) "Settings").
+
 ### S2: FMOD 1.09
 
 The facts are in [fmod-runtime](../formats/telltale/fmod-runtime.md) "FMOD 1.09 (S2)" and the
