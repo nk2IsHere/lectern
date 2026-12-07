@@ -22,11 +22,22 @@ import 'slice_render.dart';
 /// in the output device's own callback, outside the Dart heap: no isolate
 /// stall can starve it.
 class AudioOutput implements AudioSink {
-  AudioOutput._(this._push, this._renderer, this.lead, this.block)
-    : _native = null;
+  AudioOutput._(
+    this._push,
+    this._renderer,
+    this.lead,
+    this.block,
+    this.owner,
+    this._note,
+  ) : _native = null;
 
-  AudioOutput._native(NativeAudioEngine e, this._log, String? trace)
-    : _push = null,
+  AudioOutput._native(
+    NativeAudioEngine e,
+    this._log,
+    String? trace,
+    this.owner,
+    this._note,
+  ) : _push = null,
       _renderer = null,
       _native = e,
       lead = 0,
@@ -53,7 +64,9 @@ class AudioOutput implements AudioSink {
   static int commandFrame(double at) => (at * 48000).round() + ring;
 
   /// Starts the output over [slice]'s banks and [extraBanks]
-  /// ([SliceAudio.load]). Throws when no output device opens.
+  /// ([SliceAudio.load]) for [owner]. [note] gets a line when the output
+  /// opens and when it closes, with [owner] and the count of open outputs.
+  /// Throws when no output device opens.
   static Future<AudioOutput> start(
     String slice, {
     List<String> extraBanks = const [],
@@ -64,6 +77,8 @@ class AudioOutput implements AudioSink {
     bool cached = false,
     bool muted = false,
     bool native = false,
+    String owner = 'an output',
+    void Function(String)? note,
   }) async {
     mapSliceAudio(slice);
     mapBankAudio(extraBanks);
@@ -80,7 +95,7 @@ class AudioOutput implements AudioSink {
       final err = e.startDevice();
       if (err == 0) {
         problems.forEach(log ?? (_) {});
-        return AudioOutput._native(e, log, trace);
+        return AudioOutput._native(e, log, trace, owner, note).._opened();
       }
       // The Dart mixer opens the same device, which then fails again.
       e.dispose();
@@ -103,20 +118,40 @@ class AudioOutput implements AudioSink {
         cached: cached,
       );
       if (log != null) r.problems.listen(log);
-      return AudioOutput._(push, r, lead, block);
+      return AudioOutput._(push, r, lead, block, owner, note).._opened();
     } catch (_) {
       push.dispose();
       rethrow;
     }
   }
 
-  /// The device that the last output opened and its format, as a log line,
-  /// or null before the first.
-  static String? openedLine() {
+  /// The device that the last output opened and its format, or null before
+  /// the first.
+  static String? _openedDevice() {
     final o = AudioDevices.opened();
     if (o == null) return null;
     final fallback = o.missing ? ', the chosen device is missing' : '';
-    return 'audio output: ${o.name}, ${o.format}$fallback';
+    return '${o.name}, ${o.format}$fallback';
+  }
+
+  /// The outputs of this process that are open now. Each holds a stream of
+  /// the output device.
+  static int get openCount => _openCount;
+  static int _openCount = 0;
+
+  /// The user of this output, as the log lines of its open and close give
+  /// it, such as `the main menu`.
+  final String owner;
+  final void Function(String)? _note;
+  bool _closed = false;
+
+  void _opened() {
+    _openCount++;
+    final device = _openedDevice();
+    _note?.call(
+      'audio output opened for $owner, $_openCount open'
+      '${device == null ? '' : ': $device'}',
+    );
   }
 
   /// The model, parsed and written off this isolate (a function of its own:
@@ -241,16 +276,20 @@ class AudioOutput implements AudioSink {
   /// Stops the isolate's fill loop first, so nothing is pushed after the
   /// stream stops.
   Future<void> dispose() async {
+    if (_closed) return;
+    _closed = true;
     if (_native case final e?) {
       _poll?.cancel();
       _pollNative();
       _trace?.closeSync();
       _trace = null;
       e.dispose();
-      return;
+    } else {
+      await _renderer!.dispose();
+      _push!.dispose();
     }
-    await _renderer!.dispose();
-    _push!.dispose();
+    _openCount--;
+    _note?.call('audio output closed for $owner, $_openCount open');
   }
 }
 

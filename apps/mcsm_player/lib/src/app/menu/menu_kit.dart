@@ -135,6 +135,7 @@ Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
 final class MenuAudio extends UiSounds {
   MenuAudio(
     this.slice, {
+    this.owner = 'the main menu',
     this.log,
     this.muted = false,
     this.seasonOne = false,
@@ -145,6 +146,9 @@ final class MenuAudio extends UiSounds {
   }
 
   final MenuVolumes? volumes;
+
+  /// The screen that plays these sounds, as the output's log lines give it.
+  final String owner;
 
   /// An S2 episode whose banks hold the season's Common and Menu banks, or
   /// the setup's look with the banks of one season's menu.
@@ -231,8 +235,9 @@ final class MenuAudio extends UiSounds {
         native: true,
         log: log,
         muted: muted,
+        owner: owner,
+        note: log,
       );
-      if (AudioOutput.openedLine() case final line?) log?.call(line);
       if (_paused) {
         _starting = null;
         await out.dispose();

@@ -200,6 +200,7 @@ class _FirstRunSetupState extends State<FirstRunSetup> {
       muted: widget.muted,
       volumes: _volumes,
       current: _audio,
+      log: widget.log,
     );
     if (!identical(audio, _audio)) {
       _audio?.finish();
