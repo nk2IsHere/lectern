@@ -90,7 +90,9 @@ final class PluginWindowHost with WindowListener implements WindowHost {
 
   @override
   Future<void> setFramed(bool framed) async {
-    if (Platform.isMacOS) {
+    // On Linux this hides only the header bar. A GTK window whose
+    // decorations went off and on again came back 14 pixels larger.
+    if (!Platform.isWindows) {
       return windowManager.setTitleBarStyle(
         framed ? TitleBarStyle.normal : TitleBarStyle.hidden,
         windowButtonVisibility: framed,

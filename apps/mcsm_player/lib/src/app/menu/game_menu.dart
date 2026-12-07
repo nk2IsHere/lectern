@@ -444,9 +444,11 @@ class GameMenuState extends State<GameMenu> {
     if (primaryFocus?.context != null) _lastFocus = primaryFocus;
   }
 
-  /// The game's Windowed pref follows the window mode.
+  /// Shows the window mode as it changed and makes the game's Windowed pref
+  /// follow it.
   void _windowed() {
     if (!mounted) return;
+    setState(() {});
     syncWindowedPref(WindowModes.shared, pref(windowedPref), setPref);
   }
 
