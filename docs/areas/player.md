@@ -107,18 +107,18 @@ up to the setup's main menu.
 
 GitHub Actions builds the bundles of a release from a pushed tag (`.github/workflows/release.yml`). Set the new
 version in `apps/mcsm_player/pubspec.yaml`, land it on `main`, then tag that commit with the release notes as the tag's
-message and push the tag:
+message and push the tag. `--cleanup=verbatim` keeps the notes' `##` headings, which git otherwise drops as comments:
 
 ```sh
-git tag -a v0.2.0 -m "<the release notes>"
-git push origin v0.2.0
+git tag -a v0.2.1 --cleanup=verbatim -F <the notes file>
+git push origin v0.2.1
 ```
 
 The workflow stops at once when the tag is not `v` and the pubspec's version. Then one job per target builds and checks
 its bundle on the patched engine of `prismarine.yaml`, which `tools/ci/prismarine.sh` fetches from prismarine's release:
 `macos-universal` on an arm64 Mac with the x64 Dart SDK under Rosetta, `linux-x64` and `linux-arm64` on Ubuntu 24.04,
 where the player starts in a headless mutter session on Mesa's Vulkan (`tools/ci/wayland.sh`), and `windows-x64` and
-`windows-arm64`. The Windows runners have no Vulkan driver. A failed start of the player there does not fail the job.
+`windows-arm64`. A tag push always builds the arm64 targets; a run started by hand can leave them out. The Windows runners have no Vulkan driver. A failed start of the player there does not fail the job.
 The last job writes `SHA256SUMS` and makes a draft release of the tag with every bundle and its `.sha256`. The notes are
 the tag's message, or GitHub's list of the changes for a tag without one.
 
