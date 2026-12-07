@@ -315,10 +315,10 @@ under the names and sizes of the kit's textures, our S1 episode art as the backd
 Open Font License, `assets/fonts/`, its notice in Credits, Licences), which `UiAssets.textFamily` sizes by the line
 height of the S2 font it stands in for. This kit has no sound. S1's look takes our kit's textures in place of the
 skin's stand-ins. `loadSetupLook` loads the assets and `setupLookAudio` the sounds, which play S1's events of the same UI sounds
-and S1's menu music in S1's look (`MenuAudio.seasonOne`), at the game's volume prefs. Once the game folder holds the
-look's season,
-`pruneSetupSounds` deletes the look's sounds and the menu plays the season's copy. The look loads again once the search
-has made it, and its sounds go on playing when they are those of the same look.
+and S1's menu music in S1's look (`MenuAudio.seasonOne`), at the game's volume prefs. The look loads again once the
+search has made it, and its sounds go on playing when they are those of the same look. The setup's Play gives its
+sounds to the main menu. S2's look of the menu plays on through the setup's output of S2's look, its music not started
+again. Any other pair closes the setup's output at once and the menu opens its own.
 
 `mcsmToolPath` finds the `mcsm` tool: `$MCSM_TOOL`, then the release's (`McsmRelease.tool`,
 `Contents/Helpers/bin/mcsm` of the macOS app and `tools/bin/` elsewhere), then a checkout's
@@ -707,9 +707,11 @@ stick, A, B and the shoulder buttons do the same as the keys.
 
 The menu's sounds and music are S2's FMOD events (`ui_select`, `ui_press`, `ui_back`, the slider's, the popup's and the
 music `MUS_MakeIt_105_Main`, which S2's key art chore `ui_keyArt.chore` plays) through an audio output over the first S2
-episode's banks, closed while an episode plays. The menu has one output at a time. A second show of the menu while its
-kit loads waits for that load, the sounds of a kit that a later look replaced close at once and a pause and resume
-while the output opens keep that output. The live backdrop takes its season before the old session closes, so a second
+episode's banks, closed while an episode plays. The menu has one output at a time (`menu/menu_kit_slot.dart`). Its kit
+and sounds do not load while the first start's setup shows, which plays its own. A second show of the menu while its
+kit loads waits for that load, the sounds of a kit that a later load replaced close at once and a pause and resume
+while the output opens keep that output. In S1's look the menu's output plays the UI sounds and the backdrop's session
+plays the music on an output of its own. The live backdrop takes its season before the old session closes, so a second
 call for that season opens no second session. An episode started from the menu ends the music by its Stop Trigger: the
 music goes on to its next bar line within 3 bars and plays its End section, about 13 s, beside the loading episode. The
 Stop Trigger at an episode's start is inferred from the key art scene's chores stopping, not traced [INF].
@@ -1156,9 +1158,17 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 - The Linux audio output (`$MCSM_DATA/evidence/linuxaudio/`) is checked on the workstation's PipeWire in a headless
   session: the main menu's music on a null sink, recorded from its monitor, a switch to a second sink in Settings, Audio
-  and a saved ALSA id that shows as System Default. Not checked: by ear, the first start's setup with its sounds, S1's
-  look with its backdrop's audio, an episode and PulseAudio itself. The output device list cuts long sink descriptions,
+  and a saved ALSA id that shows as System Default. A run of a release build over a data folder like a player's whose
+  conversion did not finish (`$MCSM_DATA/evidence/musiconce/`) counted the player's streams in `pw-dump` each second:
+  one stream through the first start's setup, its Play, the main menu, Settings, Display and the brightness screen,
+  two in S1's look (the menu's UI sounds and the backdrop's session with the music) and one again back in S2's look.
+  The recording of the sink's monitor holds the music without a gap or a second copy from the setup into the menu. In
+  that run a saved choice of the null sink logged that sink as opened while PipeWire linked the streams to the default
+  sink, and `PULSE_SINK` put them on the null sink; the cause is not traced. Not checked: by ear, an episode, a Play
+  from the setup of S1's look and PulseAudio itself. The output device list cuts long sink descriptions,
   such as "Starship/Matisse HD Audio Con…".
+- `pruneSetupSounds` has no caller: the setup's sounds stay in `setup/ui/audio` of the data folder once the game folder
+  holds their season.
 - Window modes (`$MCSM_DATA/evidence/windowmode/`): unit and widget tests cover the saved mode at the start, each
   change, the windowed place, the OS's own fullscreen changes, the game's toggle and Alt+Enter through Flutter's key
   dispatch. On Linux under a headless GNOME Shell on the RTX each mode at the start and every switch through Settings,
