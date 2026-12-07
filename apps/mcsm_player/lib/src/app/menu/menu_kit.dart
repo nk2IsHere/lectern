@@ -40,37 +40,64 @@ final menuArt = [
   ...jessePortraits,
 ];
 
-/// The S2 season's overlay in the game folder.
-String seasonTwoDir() => '${gameDir()}/s2';
+/// The S2 season's overlay in the game folder [game], by default the
+/// player's.
+String seasonTwoDir([String? game]) => '${game ?? gameDir()}/s2';
 
 /// The S1 season's overlay, which holds the textures S2 lacks.
-String seasonOneDir() => '${gameDir()}/s1';
+String seasonOneDir([String? game]) => '${game ?? gameDir()}/s1';
+
+/// The UI mod that the player ships, with our kit in `made/`, or null
+/// without one.
+String? uiModDir() => switch (mcsmRoot()) {
+  final r? when Directory('$r/mods/ui/made').existsSync() => '$r/mods/ui',
+  _ => null,
+};
+
+/// The folders of the mods on top of the seasons of [game], which the
+/// menu's kit reads. A game folder that does not point to a mod with our
+/// kit, such as one that a conversion of an older tool left unfinished,
+/// takes the folders of the player's own UI mod [own] in their place.
+List<String> menuMods({String? game, String? own}) {
+  final mods = [
+    ...SliceOverlays.of(seasonTwoDir(game)).mods,
+    ...SliceOverlays.of(seasonOneDir(game)).mods,
+  ];
+  if (mods.any((m) => Directory('$m/made/textures').existsSync())) {
+    return mods;
+  }
+  final ui = own ?? uiModDir();
+  return [
+    ...mods,
+    if (ui != null) ...['$ui/s1', '$ui/s2', ui],
+  ];
+}
 
 /// Loads the kit of [look] and, with [sound], starts the menu's audio over
 /// the first episode's banks of the look's season, rendered and not heard
 /// when [muted]. S2's look takes S2's season. S1's takes S1's font and our
 /// own kit's textures, its UI sounds and no music: its menu scene plays
 /// S1's music. A season without the files gives the plain stand-ins and
-/// no sound.
+/// no sound. [game] is the game folder, by default the player's. [own] is
+/// the player's own UI mod ([menuMods]).
 Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
   void Function(String)? log,
   bool sound = true,
   bool muted = false,
   MenuLook look = MenuLook.seasonTwo,
+  String? game,
+  String? own,
 }) async {
-  final catalog = readCatalog();
+  final catalog = readCatalog(game);
   final one = look == MenuLook.seasonOne;
-  final mods = [
-    ...SliceOverlays.of(seasonTwoDir()).mods,
-    ...SliceOverlays.of(seasonOneDir()).mods,
-  ];
+  final mods = menuMods(game: game, own: own);
   final assets = await UiAssets.load(
-    one ? seasonOneDir() : seasonTwoDir(),
+    one ? seasonOneDir(game) : seasonTwoDir(game),
     textures: [
       ...UiSkin.textures,
       ...uiPadGlyphTextures,
       ...menuArt,
-      ...madeArtOf(catalog),
+      ...madeArtOf(catalog, game: game, own: own),
     ],
     // The overlays' mods ahead of the other season's textures. The UI mod
     // holds S1's episode art, the pads' glyphs that S2 lacks and our own
@@ -80,7 +107,7 @@ Future<({UiKit kit, MenuAudio? audio})> loadMenuKit({
         for (final m in mods)
           if (Directory('$m/made/textures').existsSync()) '$m/made',
       ...mods,
-      one ? seasonTwoDir() : seasonOneDir(),
+      one ? seasonTwoDir(game) : seasonOneDir(game),
     ],
     fontFallback: one ? seasonOneFont : null,
   );

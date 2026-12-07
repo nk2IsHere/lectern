@@ -7,7 +7,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_setup/mcsm_setup.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
-import '../menu/menu_kit.dart' show MenuAudio;
+import '../menu/menu_kit.dart' show MenuAudio, uiModDir;
 import '../menu/menu_look.dart' show seasonOneFont;
 import 'tool_path.dart';
 
@@ -131,7 +131,7 @@ String? _madeFrom(String dir) {
 /// `s2/` and our episode art in `s1/`.
 Future<UiAssets> loadSetupLook({String? dir, String? mods}) async {
   final root = dir ?? setupUiDir();
-  final ui = mods ?? _modsDir();
+  final ui = mods ?? uiModDir();
   final own = [
     if (ui != null) ...['$ui/made', '$ui/s2', '$ui/s1'],
   ];
@@ -164,11 +164,6 @@ const ownBackdrop = 'episode_art_ep101';
 /// The backdrop of the setup's screens in the look of [assets].
 String setupBackdropOf(UiAssets assets) =>
     assets.image(setupBackdrop) != null ? setupBackdrop : ownBackdrop;
-
-String? _modsDir() => switch (mcsmRoot()) {
-  final r? when Directory('$r/mods/ui/made').existsSync() => '$r/mods/ui',
-  _ => null,
-};
 
 /// Deletes the sounds of the setup's look in [dir] once the game folder
 /// [game] holds the season they come from, whose menu then plays its own

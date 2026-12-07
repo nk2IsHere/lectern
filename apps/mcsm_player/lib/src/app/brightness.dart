@@ -79,10 +79,10 @@ class _UiBrightnessState extends State<UiBrightness> {
   }
 }
 
-/// The calibration screen: S2's logo of its gamma screen dark on black
-/// under the brightness, the game's description, the slider and Done. Left
-/// and right (or a pad's d-pad) move the slider, Enter, Escape and the
-/// button finish with the value shown.
+/// The calibration screen with the game's logo dark on black under the
+/// brightness, the game's description, the slider and Done. Left and right
+/// (or a pad's d-pad) move the slider, Enter, Escape and the button finish
+/// with the value shown.
 class BrightnessSetup extends StatefulWidget {
   const BrightnessSetup({
     super.key,
@@ -131,22 +131,12 @@ class _BrightnessSetupState extends State<BrightnessSetup> {
       child: Stack(
         children: [
           const Positioned.fill(child: ColoredBox(color: Color(0xFF000000))),
-          // S2's gamma picture is its logo in a near black (5, 7, 5) over
-          // black, which the curve brings out or sinks [LOCAL S2
-          // ui_gamma_image.d3dtx, ui_popupGamma.scene].
           Positioned(
             left: 460 * px,
             top: 280 * px,
             width: 1000 * px,
             height: 280 * px,
-            child: UiBrightness(
-              value: widget.value,
-              child: const UiImage(
-                'ui_gamma_image',
-                region: Rect.fromLTRB(0, 0.36, 1, 0.64),
-                fallback: Color(0x00000000),
-              ),
-            ),
+            child: UiBrightness(value: widget.value, child: const _GammaLogo()),
           ),
           UiAt(
             left: 0,
@@ -203,6 +193,53 @@ class _BrightnessSetupState extends State<BrightnessSetup> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The logo that the curve brings out or sinks. S2's gamma picture is its
+/// logo in a near black (5, 7, 5) over black [LOCAL S2 ui_gamma_image.d3dtx,
+/// ui_popupGamma.scene]. A game folder without S2 draws S1's title at the
+/// same level.
+class _GammaLogo extends StatelessWidget {
+  const _GammaLogo();
+
+  static const _clear = Color(0x00000000);
+
+  /// S1's title scaled down to the gamma picture's level, its white near
+  /// (7, 7, 7), its letters kept apart by their shading.
+  static const _nearBlack = ColorFilter.matrix([
+    0.03, 0, 0, 0, 0, //
+    0, 0.03, 0, 0, 0, //
+    0, 0, 0.03, 0, 0, //
+    0, 0, 0, 1, 0, //
+  ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final assets = UiTheme.of(context).assets;
+    if (assets.image('ui_gamma_image') != null ||
+        assets.image('ui_menu_title') == null) {
+      return const UiImage(
+        'ui_gamma_image',
+        region: Rect.fromLTRB(0, 0.36, 1, 0.64),
+        fallback: _clear,
+      );
+    }
+    // S1's title mesh is 5.12 by 1.65 units over the texture's rows from
+    // 0.206 to 0.767 [SRC S1 ui_menu_title.d3dmesh].
+    return const Center(
+      child: AspectRatio(
+        aspectRatio: 5.12 / 1.651,
+        child: ColorFiltered(
+          colorFilter: _nearBlack,
+          child: UiImage(
+            'ui_menu_title',
+            region: Rect.fromLTRB(0, 0.2059, 1, 0.7666),
+            fallback: _clear,
+          ),
+        ),
       ),
     );
   }

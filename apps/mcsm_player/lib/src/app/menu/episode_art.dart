@@ -3,10 +3,12 @@
 // scene. It is in the UI mod's S1 folder, `mods/ui/s1/textures/`, a page
 // picture and a card per episode overlay, read through the S1 overlay.
 
+import 'dart:io';
+
 import 'package:mcsm_paths/mcsm_paths.dart';
 
 import 'game_catalog.dart';
-import 'menu_kit.dart' show seasonOneDir;
+import 'menu_kit.dart' show menuMods, seasonOneDir;
 
 final _made = <String, bool>{};
 
@@ -18,15 +20,28 @@ String? madeArt(CatalogEntry e) => _has('episode_art_${e.name}');
 String? madeCard(CatalogEntry e) => _has('episode_art_${e.name}_card');
 
 // alloc-cold: once per picture, the menu's pages ask again from the map.
-String? _has(String stem) =>
+String? _has(String stem, {String? game, String? own}) =>
     (_made[stem] ??=
-        sliceGameFile(seasonOneDir(), 'textures/$stem.png') != null)
+        sliceGameFile(seasonOneDir(game), 'textures/$stem.png') != null ||
+        menuMods(
+          game: game,
+          own: own,
+        ).any((m) => File('$m/textures/$stem.png').existsSync()))
     ? stem
     : null;
 
-/// The made pictures of the catalog's episodes, for the kit to load ahead.
-List<String> madeArtOf(Map<int, List<CatalogEntry>> catalog) => [
+/// The made pictures of the catalog's episodes, for the kit to load ahead,
+/// of the game folder [game] and the player's own UI mod [own] as
+/// [menuMods] takes them.
+List<String> madeArtOf(
+  Map<int, List<CatalogEntry>> catalog, {
+  String? game,
+  String? own,
+}) => [
   for (final list in catalog.values)
     for (final e in list)
-      if (e.isEpisode) ...[?madeArt(e), ?madeCard(e)],
+      if (e.isEpisode) ...[
+        ?_has('episode_art_${e.name}', game: game, own: own),
+        ?_has('episode_art_${e.name}_card', game: game, own: own),
+      ],
 ];
