@@ -28,7 +28,8 @@ replays.
     `packages/mcsm_update` (the signed `release.json`, the check, the download, the bundle made from it and the swap
     that `mcsm self-update` runs).
   - `platform/`: the input map, the player's bindings (`bindings.dart`), the device touched last (`active_input.dart`),
-    the game's cursor from the pointer's travel (`pointer_travel.dart`) and the viewport.
+    the game's cursor from the pointer's travel (`pointer_travel.dart`), the viewport and the window mode
+    (`window_mode.dart`, `window_host.dart`).
   - `debug/`: the panel, the F12 dump, fast-forward, the F6 recorder, game info, saves, profiling, `issue_replay.dart`
     (the README's `play.sh` lines), `slice_replay.dart` (`--plan-replay`) and `ui_key_script.dart` (`MCSM_UI_KEYS`).
 - `apps/mcsm_player/lib/src/sim/`: the sim isolate (`sim_host.dart`, `isolate_sim.dart`, `sim_client.dart`),
@@ -220,7 +221,7 @@ A plain start without `--slice` opens the main menu. `--launcher`, or `--slice` 
 launcher on that slice: New game with the choice sets random, A or B, Continue, the store's game saves, recent debug
 saves, the shipped debug menu and the input device. The F1 panel's way back returns to whichever of the two the run
 opened. Both keep the player's own settings in `$MCSM_DATA/launcher.json`: the input device, Button Prompts, the
-bindings, the brightness, the developer option, the audio output and the graphics options.
+bindings, the brightness, the developer option, the audio output, the graphics options and the window mode.
 
 S2's graphics options (`launch/graphics_options.dart`) are the game's own prefs that S2's Options menu sets too (ambient
 occlusion, depth of field, bokeh) and two of the player's own: "Render - HBAO Work Size", the ambient occlusion at full
@@ -613,7 +614,7 @@ Nintendo's face buttons go by position, B at the bottom and A at the right.
 |---|---|
 | Controls | The input device, the controls diagram and the remapping ("Controls" below). |
 | Audio | Master and music volume, which scale the mixer's master bus and music bus as the exes apply the prefs ([sound-runtime](../formats/telltale/sound-runtime.md) "The volume prefs"), live in the menu and in an episode; then the audio output. |
-| Display | Subtitles and their size, the brightness and the HDR mod's rows. |
+| Display | Subtitles and their size, the window mode, the brightness, the main menu's look and the HDR mod's rows. |
 | Graphics | The graphics options and anti-aliasing. |
 | Gameplay | Invert Y, the reticle's hint dots, Keep Action Selection and Enable Developer Options. |
 
@@ -632,6 +633,25 @@ output plays 5.1 or 7.1. The choice applies at once to the menu's output and an 
 is set for every output when the player starts. A saved device that is gone shows with "(not connected)" while the
 system default plays. The list follows devices added and removed within two seconds, read on a worker isolate and each
 output logs the device and format that it opened.
+
+The window mode (`platform/window_mode.dart`, `menu/window_mode_row.dart`) is Windowed, Borderless or Fullscreen,
+Windowed by default. It is kept as `windowMode` in `launcher.json` with the last windowed place and size as
+`windowBounds` and applies at the start and at once when it changes. Windowed is a framed window that opens where it was
+left. Borderless has no title bar or frame and covers the screen without the fullscreen state of the OS. On macOS it
+fills the screen while the menu bar and the Dock hide until the pointer reaches them, below the row of the notch on a
+Mac that has one, on Windows it covers the window's monitor and on Linux it is a maximized window without its header
+bar, which leaves GNOME Shell's top bar in view. Fullscreen is the OS's own: the fullscreen space of macOS, a window
+over the monitor and the taskbar on Windows and `gtk_window_fullscreen` on Linux. The display's resolution stays as it
+is in every mode. The window_manager plugin makes the changes (`platform/window_host.dart`), with the monitor's
+rectangle from `user32` on Windows and the menu bar's presentation options through the Objective-C runtime on macOS.
+Alt+Enter switches between Windowed and the last of the other two on Windows and Linux. Neither the game nor the menus
+receive that press. The game binds no Alt key. On macOS View, Enter Full Screen (Control-Command-F) and the window's
+green button switch the fullscreen and the mode follows them. The game's own `Windowed` pref
+([post](../formats/telltale/visual/post.md) "Render area") follows the mode in both seasons' stores and the game's own
+toggle in play switches the mode, on to Windowed and off to the last of the other two. An unattended run keeps its
+window where the runner put it and its row says so. Each change logs a line with the mode, the window's place and the
+sizes of its view and display, and `MCSM_WINDOW_PROBE=1` adds the bytes a pixel of the window's surfaces there, 8 for
+HDR's half floats on macOS.
 
 The brightness is the player's own (`brightness.dart`): a gamma curve out = in ^ (1 / b) on the display values for b
 from 0.5 to 1.5, applied by `shaders/brightness.frag` as a filter over the scene's painter, under the UI layer. It
@@ -1099,6 +1119,19 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ## Open items
 
+- Window modes (`$MCSM_DATA/evidence/windowmode/`): unit and widget tests cover the saved mode at the start, each
+  change, the windowed place, the OS's own fullscreen changes, the game's toggle and Alt+Enter through Flutter's key
+  dispatch. On Linux under a headless GNOME Shell on the RTX each mode at the start and every switch through Settings,
+  Display gave the expected window (1280 by 720 at its place, 1920 by 1048 below the top bar, 1920 by 1080), on the
+  Vulkan copy compositor, which 0.2.0 also falls back to there. Under headless mutter with lavapipe the switches
+  presented on the Wayland subsurface. In the Windows build VM (no GPU) each saved mode opened as expected: a framed
+  1280 by 720 window, and Borderless and Fullscreen over the monitor's 1280 by 800. On the Mac Windowed and Borderless
+  switched live with HDR's half-float surfaces kept in both (the window 1800 by 1131 points below the notch's row) and
+  the settings drew at both sizes. Not checked: the fullscreen space of macOS, which the test runs could not reach as
+  they never became the active app and their window opened on a space that was not shown (each request logged that the
+  OS kept the window out of its fullscreen); Control-Command-F and the green button; Alt+Enter with real keys on Linux
+  and Windows, where the injected keys reached no window; a live switch on Windows; HDR on Linux and Windows, whose test
+  displays offer no HDR; X11; several monitors.
 - A first conversion makes each new season from its first episode before `game update --jobs` makes the other
   episodes side by side, and the two seasons one after the other (`buildSeason` in `GameUpdateCommand`). Each new season
   in a run of its own would start both first episodes at once.

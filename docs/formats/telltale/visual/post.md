@@ -386,6 +386,13 @@ Lighting and shading are in [shading](shading.md), shadow maps in [shadows](shad
 
 - **Device:** the window's back buffer, created from the prefs' `Window Size` (windowed) or `Fullscreen Size` (`[0xd8959c]`, `[0xd895a4]`), so the prefs and the window always agree. [EXE 0x47dbf7]
   `RenderGetDeviceResolution` returns it.
+- **Windowed:** the prefs' bool `Windowed` picks between the two sizes, `Window Size` when true and `Fullscreen Size` when false. [LOCAL S1 and S2 AspectRatio.lua, Menu_Options.lua]
+  - S2's `project_gamewindow.prop` sets `Windowed` to true and both sizes to 1024 × 768. S1's has both sizes and no `Windowed`. [LOCAL]
+  - Both seasons' Options add the toggle `windowed` on a PC or a Mac: `Menu_Add(ListToggle, "windowed", "label_windowed", "Windowed", "inverted", nil, "tooltip_fullScreen")`, which shows the pref inverted as a fullscreen switch. S2 has it on its Audio/Display page after Subtitle Size, S1 on its Graphics page. [LOCAL S1 and S2 Menu_Options.lua]
+  - A Resolution slider follows the toggle except on Windows 10's store build (`IsPlatformWin10`). It lists `RenderGetDisplayResolutions` from 800 × 600 up and sets both `Window Size` and `Fullscreen Size` to the chosen size. [LOCAL S1 and S2 Menu_Options.lua]
+  - S2's `Options_ExitSettings` asks for a confirmation only when `Window Size` changed. A change of `Windowed` needs none. [LOCAL S2 Menu_Options.lua]
+  - Key callbacks on `Windowed` and both sizes refresh the Options page while it shows. AspectRatio.lua's callback on the same keys sets the aspect from the size that `Windowed` picks, outside an episode only. [LOCAL S1 and S2 AspectRatio.lua, Menu_Options.lua]
+  - The way the exe applies a change of `Windowed` to its window is not traced. [INF]
 - **Screen** (`[0xdd3d58]`, `[0xdd3d5c]`) is set at each device reset. [EXE 0x489720]
   - With the force flag (`[0xdd3d8c]`) and a device aspect 0.01 or more off the render aspect (`[0xdd90b8]`), it is the largest centred area of that aspect, in float32.
   - On a wider device the width is trunc(h·a) (pillarbox); on a narrower one the height is trunc(w/a) (letterbox).
