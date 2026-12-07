@@ -317,7 +317,8 @@ height of the S2 font it stands in for. This kit has no sound. S1's look takes o
 skin's stand-ins. `loadSetupLook` loads the assets and `setupLookAudio` the sounds, which play S1's events of the same UI sounds
 and S1's menu music in S1's look (`MenuAudio.seasonOne`), at the game's volume prefs. Once the game folder holds the
 look's season,
-`pruneSetupSounds` deletes the look's sounds and the menu plays the season's copy.
+`pruneSetupSounds` deletes the look's sounds and the menu plays the season's copy. The look loads again once the search
+has made it, and its sounds go on playing when they are those of the same look.
 
 `mcsmToolPath` finds the `mcsm` tool: `$MCSM_TOOL`, then the release's (`McsmRelease.tool`,
 `Contents/Helpers/bin/mcsm` of the macOS app and `tools/bin/` elsewhere), then a checkout's
@@ -644,8 +645,11 @@ or a device by its name without the adapter that Windows adds. Output Format off
 layout, then Stereo, 5.1 Surround and 7.1 Surround where the device opens them. Upmix, off by default, shows while the
 output plays 5.1 or 7.1. The choice applies at once to the menu's output and an episode's, is kept as `audioOutput` and
 is set for every output when the player starts. A saved device that is gone shows with "(not connected)" while the
-system default plays. The list follows devices added and removed within two seconds, read on a worker isolate and each
-output logs the device and format that it opened.
+system default plays. A saved device of another audio system, such as an ALSA device on a Linux computer where
+PulseAudio plays, shows as System Default and the system default plays. On Linux the list holds the PulseAudio
+sinks by their descriptions, such as "Starship/Matisse HD Audio Controller Analog Stereo", and ALSA's default device
+alone when no PulseAudio server answers. The list follows devices added and removed within two seconds, read on a
+worker isolate without opening a device, and each output logs the device and format that it opened.
 
 The window mode (`platform/window_mode.dart`, `menu/window_mode_row.dart`) is Windowed, Borderless or Fullscreen,
 Windowed by default. It is kept as `windowMode` in `launcher.json` with the last windowed place and size as
@@ -703,7 +707,10 @@ stick, A, B and the shoulder buttons do the same as the keys.
 
 The menu's sounds and music are S2's FMOD events (`ui_select`, `ui_press`, `ui_back`, the slider's, the popup's and the
 music `MUS_MakeIt_105_Main`, which S2's key art chore `ui_keyArt.chore` plays) through an audio output over the first S2
-episode's banks, closed while an episode plays. An episode started from the menu ends the music by its Stop Trigger: the
+episode's banks, closed while an episode plays. The menu has one output at a time. A second show of the menu while its
+kit loads waits for that load, the sounds of a kit that a later look replaced close at once and a pause and resume
+while the output opens keep that output. The live backdrop takes its season before the old session closes, so a second
+call for that season opens no second session. An episode started from the menu ends the music by its Stop Trigger: the
 music goes on to its next bar line within 3 bars and plays its End section, about 13 s, beside the loading episode. The
 Stop Trigger at an episode's start is inferred from the key art scene's chores stopping, not traced [INF].
 

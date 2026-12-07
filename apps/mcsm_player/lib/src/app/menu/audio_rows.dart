@@ -64,7 +64,11 @@ List<UiSetting> audioOutputRows({
   required void Function(AudioOutputChoice) onChanged,
 }) {
   final at = devices.indexWhere((d) => d.id == choice.device);
-  final missing = choice.device != null && at < 0;
+  // A device of another audio system, such as an ALSA device that an
+  // earlier version saved where PulseAudio now plays, shows as System
+  // Default, which plays.
+  final own = choice.device != null && !(opened?.foreign ?? false);
+  final missing = own && at < 0;
   final gone = choice.deviceName.isEmpty
       ? 'The chosen device'
       : choice.deviceName;
@@ -79,7 +83,7 @@ List<UiSetting> audioOutputRows({
     'output_device',
     'Output Device',
     values: values,
-    index: choice.device == null ? 0 : (missing ? values.length - 1 : at + 1),
+    index: !own ? 0 : (missing ? values.length - 1 : at + 1),
     onChanged: (i) {
       if (i == 0) return onChanged(choice.withDefault());
       if (i <= devices.length) onChanged(choice.withDevice(devices[i - 1]));
@@ -96,7 +100,7 @@ List<UiSetting> audioOutputRows({
   final device = at >= 0
       ? devices[at]
       : devices.where((d) => d.isDefault).firstOrNull;
-  final own = device?.format?.channels;
+  final channels = device?.format?.channels;
   final layouts = device?.layouts ?? const [2];
   final formats = [0, ...layouts];
   final fi = formats.indexOf(choice.channels);
@@ -105,7 +109,7 @@ List<UiSetting> audioOutputRows({
     'output_format',
     'Output Format',
     values: [
-      own == null ? 'Automatic' : 'Automatic (${_autoName(own)})',
+      channels == null ? 'Automatic' : 'Automatic (${_autoName(channels)})',
       for (final c in layouts) layoutName(c),
     ],
     index: fi < 0 ? 0 : fi,

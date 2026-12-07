@@ -117,7 +117,10 @@ Telltale's `AudioRules`. Banks and voice lines go by the paths that they have in
 (`sliceDiskPath`). For a packed overlay `mapSliceAudio` maps each of its stored audio entries to that path (prismarine's
 `mapSoundRange`) and the decoders, the cache, the streams and the native engine read the entry's bytes in the archive.
 Decoded PCM, the mix and `audio.wav` are identical on macOS, Linux and Windows, arm64 and x86-64. `--mixer=dart` renders
-the Dart engine on a render isolate and pushes its PCM into the same device.
+the Dart engine on a render isolate and pushes its PCM into the same device. `AudioOutput.start` opens the device once:
+a native mixer that opens no device throws and the caller plays on silent, as the Dart mixer would open the same device
+and fail again. On Linux the device is a PulseAudio sink, which PipeWire's pulse server also serves, or ALSA's default
+device when no PulseAudio server answers (prismarine's `audio_out.md`).
 
 ### Extra banks
 
@@ -183,7 +186,8 @@ A jump about to fall in a streamed sound gets a stream tap prefetched at its des
   [INF].
 - Stream reads still take the stream's mutex, shared only with its feeder.
 - A mixer restart after a fast-forward or snapshot resyncs playing sounds at their positions, not sample-exact.
-- WASAPI and ALSA output are not checked by ear on real hardware.
+- WASAPI output is not checked by ear on real hardware. PulseAudio output is checked on the workstation's PipeWire by
+  a recording of the sink's monitor, not by ear, and the ALSA fallback only by its device list.
 - S2's 5.1 reverb's impulse puts about 3 dB more into its first 200 ms and 2 to 3 dB less into the tail than FMOD's; its
   noise level matches.
 - S2's 8 scatterer events whose 5.1 tracks feed a 5.1 master with a stereo-mode PAN into a stereo input bus

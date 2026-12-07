@@ -131,4 +131,29 @@ void main() {
       ),
     );
   });
+
+  test('a saved device of another audio system shows as System Default', () {
+    const alsa = AudioOutputChoice(
+      device: 'alsa:front:CARD=Generic,DEV=0',
+      deviceName: 'HD-Audio Generic, ALC897 Analog',
+    );
+    final o = _opened(_devices[0], missing: false);
+    final rows = audioOutputRows(
+      choice: alsa,
+      devices: _devices,
+      opened: AudioOpened(
+        id: o.id,
+        name: o.name,
+        format: o.format,
+        missing: false,
+        follows: true,
+        foreign: true,
+        error: '',
+      ),
+      onChanged: (_) {},
+    );
+    final device = rows[0] as UiSettingChoice;
+    expect(device.index, 0);
+    expect(device.values, isNot(contains(endsWith('(not connected)'))));
+  });
 }
