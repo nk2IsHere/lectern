@@ -26,6 +26,12 @@ final class SetupInstall {
 /// The episodes of season [season] (1, 2).
 int episodeCountOf(int season) => GameProfile.bySeason('s$season').episodeCount;
 
+/// The minutes that one run of the tool takes for an overlay of each
+/// season, either Jesse's, the mean of a first conversion of both seasons
+/// with 4 Parallel Tasks on the workstation's Ryzen 7 5800X of 16 threads
+/// [player, "Space and time estimates"].
+const overlayMinutes = {1: 7.0, 2: 18.7};
+
 /// The seasons that the conversion makes.
 enum SetupSeasons {
   both('Both'),
@@ -57,6 +63,7 @@ final class SetupPart {
     this.done = 0,
     this.total = 0,
     this.since,
+    this.begun,
   });
 
   /// An overlay that the tool made.
@@ -78,6 +85,10 @@ final class SetupPart {
 
   /// The time that [step] started at, null when unknown.
   final DateTime? since;
+
+  /// The time that the overlay's slicing started at in this run of the
+  /// tool, null when the run took it up at a later step.
+  final DateTime? begun;
 
   bool get isDone => state == ConvertState.done;
 }
@@ -138,11 +149,10 @@ final class SetupEpisode {
   /// wait or convert.
   bool get playable => male.isDone;
 
-  /// The part of the episode done, from 0 to 1. A female Jesse's overlay
-  /// weighs half of the episode's own.
-  double get progress => female == null
-      ? male.progress
-      : (male.progress + female!.progress / 2) / 1.5;
+  /// The part of the episode done, from 0 to 1. Each Jesse's overlay weighs
+  /// the same.
+  double get progress =>
+      female == null ? male.progress : (male.progress + female!.progress) / 2;
 
   int get season => int.parse(overlay.substring(2, 3));
   int get number => int.parse(overlay.substring(3));
@@ -191,7 +201,7 @@ final class SetupConversion {
   final Duration? left;
 
   /// The estimate follows this computer's pace. Before an overlay is made
-  /// it is the time of a typical computer.
+  /// it is the time of the computer that the measured times come from.
   final bool measured;
 
   /// The time of this state, which the time spent in a step is counted to.
@@ -201,19 +211,12 @@ final class SetupConversion {
   /// started, or has stopped on an episode.
   final bool running, paused;
 
-  /// The minutes that an episode of each season takes to convert, from the
-  /// whole game's 8.5 hours and S1's 80 minutes on a Ryzen 7 5800X
-  /// [production design, "The player today"]. A female Jesse's overlay
-  /// takes half of it, from a third to the whole of the episode's own
-  /// [production design, "Space"].
-  static const episodeMinutes = {1: 10, 2: 86};
-
-  /// The minutes of a typical computer for the episodes' overlays, all of
-  /// them or only the parts done.
+  /// The minutes of the episodes' overlays at [overlayMinutes], all of them
+  /// or only the parts done.
   double minutes({bool done = false}) {
     var all = 0.0;
     for (final e in episodes) {
-      final w = episodeMinutes[e.season]! * (e.female == null ? 1 : 1.5);
+      final w = overlayMinutes[e.season]! * e.parts.length;
       all += done ? w * e.progress : w;
     }
     return all;
@@ -325,6 +328,10 @@ final class SetupState {
     for (final s in usable)
       if (usable.length == 1 || seasons.has(s)) s,
   ];
+
+  /// The runs of the tool at once that the conversion uses, [tasks] or
+  /// [autoTasks] for Auto.
+  int get jobs => tasks == 0 ? autoTasks : tasks;
 
   /// The parallel tasks that Auto uses, as the tool's `--jobs` takes them
   /// by default (game_jobs.dart): one per core but one, and one per 2 GB of

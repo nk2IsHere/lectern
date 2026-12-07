@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mcsm_player/src/app/setup/setup_conversion.dart';
 import 'package:mcsm_player/src/app/setup/setup_data.dart';
+import 'package:mcsm_player/src/app/setup/setup_estimate.dart';
+import 'package:mcsm_player/src/app/setup/setup_pages.dart' show setupSpace;
 import 'package:mcsm_player/src/app/setup/setup_progress.dart';
 
 import 'setup_fixtures.dart';
@@ -42,17 +44,22 @@ void main() {
   ConversionRun run(
     String exe, {
     int? free,
+    int jobs = 1,
+    int staged = 0,
     void Function(ConversionRun)? onLine,
   }) {
     late final ConversionRun r;
+    final p = ToolProgress(plannedEpisodes(const [1]), female: true);
     r = ConversionRun(
-      progress: ToolProgress(plannedEpisodes(const [1]), female: true),
+      progress: p,
       tool: exe,
       args: const ['game', 'update'],
       game: '${tmp.path}/game',
       log: File('${tmp.path}/logs/setup.log'),
       onChange: () => onLine?.call(r),
       freeBytes: (_) async => free,
+      need: () => spaceNeed(p.episodes.values.toList(), jobs: jobs),
+      staged: () async => staged,
     );
     return r;
   }
@@ -97,7 +104,7 @@ void main() {
     expect(ep.male.step, ConvertStep.graphics);
     expect((ep.male.done, ep.male.total), (2968, 4829));
     expect(ep.male.progress, closeTo(0.55 + 0.4 * 2968 / 4829, 1e-9));
-    expect(ep.progress, closeTo(ep.male.progress / 1.5, 1e-9));
+    expect(ep.progress, closeTo(ep.male.progress / 2, 1e-9));
     expect(ep.playable, isFalse);
     p.take(_good[5]);
     expect(p.episodes['ep101']!.playable, isTrue);
@@ -133,7 +140,7 @@ void main() {
     await r.run();
     expect(
       r.stopped,
-      'Episode 3 stopped. The disk is full. Free 9 GB on ${tmp.path}/game, '
+      'Episode 3 stopped. The disk is full. Free 27 GB on ${tmp.path}/game, '
       'then choose Continue. The episodes converted so far are kept.',
     );
     final ep103 = (r.progress as ToolProgress).episodes['ep103']!;
@@ -251,9 +258,31 @@ void main() {
     await r.run().timeout(const Duration(seconds: 10));
     expect(
       r.stopped,
-      'The disk of ${tmp.path}/game has 2 GB free, and the next episode '
-      'needs 9 GB. Free some space, then choose Continue.',
+      'The disk of ${tmp.path}/game has 2 GB free, and the rest of the '
+      'conversion needs 27 GB. Free some space, then choose Continue.',
     );
+  });
+
+  test('the check agrees with Space While Converting', () async {
+    // Season One for both Jesses with 2 tasks.
+    final s = found.copyWith(seasons: SetupSeasons.one, tasks: 2);
+    final peak = setupSpace(s).peak;
+    final lines = ['progress: 1/4 ep101 slicing', 'game: up to date at x'];
+    final short = run(tool(lines), free: peak - 1, jobs: 2);
+    await short.run().timeout(const Duration(seconds: 10));
+    expect(short.stopped, contains('the rest of the conversion needs'));
+    final enough = run(tool(lines), free: peak, jobs: 2);
+    await enough.run().timeout(const Duration(seconds: 10));
+    expect(enough.stopped, isNull);
+    // A continued conversion counts what is left, less what is staged.
+    final later = run(
+      tool(['progress: 3/4 ep103 slicing', 'game: up to date at x']),
+      free: peak ~/ 2,
+      jobs: 2,
+      staged: peak,
+    );
+    await later.run().timeout(const Duration(seconds: 10));
+    expect(later.stopped, isNull);
   });
 
   test('the journal keeps the choices and the episodes', () {

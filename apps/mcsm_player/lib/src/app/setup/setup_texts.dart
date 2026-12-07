@@ -114,9 +114,16 @@ String neededText(int episodes, int female) => female == 0
     : 'The space that the converted game takes: ${gb(episodes)} for the '
           'episodes and ${gb(female)} for female Jesse.';
 
-String peakText(int staging) =>
-    'The most space used during the conversion. The episode being converted '
-    'needs up to ${gb(staging)} more until it is finished.';
+/// The text of Space While Converting, with the [staging] beside the
+/// converted episodes, for a conversion that has [begun] and before.
+String peakText(int staging, {required bool begun}) {
+  final what = begun
+      ? 'The most free space that the rest of the conversion uses'
+      : 'The most space used during the conversion';
+  return '$what. The episodes being converted at the same time need up to '
+      '${gb(staging)} beside the converted game. More Parallel Tasks need '
+      'more.';
+}
 
 const seasonsText =
     'The seasons to convert now. You can add the other season later in '
@@ -157,8 +164,8 @@ String leftText(Duration d) => d.inMinutes < 60
 /// computer's pace and before.
 String leftDescription({required bool measured}) => measured
     ? 'An estimate from how fast this computer converted the episodes so far.'
-    : 'A first estimate for a typical computer. Once an episode is converted, '
-          'it follows the pace of this computer.';
+    : 'A first estimate from the times of a computer with 16 cores. Once an '
+          'episode is converted, it follows the pace of this computer.';
 
 /// The part [p] from 0 to 1 in whole percent. A part begun shows at least
 /// 1 % and an unfinished one at most 99 %.

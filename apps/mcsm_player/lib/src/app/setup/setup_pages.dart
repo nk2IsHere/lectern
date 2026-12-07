@@ -6,6 +6,7 @@ import 'package:mcsm_setup/mcsm_setup.dart';
 import 'package:mcsm_ui/mcsm_ui.dart';
 
 import 'setup_data.dart';
+import 'setup_estimate.dart';
 import 'setup_progress.dart' show stepStart;
 import 'setup_texts.dart';
 
@@ -212,44 +213,37 @@ UiSetting _season(SetupState s, SetupActions a, int season, String? home) {
   );
 }
 
-/// The measured size of a season's converted episodes for the male Jesse
-/// and for the female Jesse in bytes. The staging is the most that its
-/// largest episode needs while it is converted [production design, Space].
-const seasonSizes = {
-  1: (male: 7000000000, female: 6000000000, staging: 7000000000),
-  2: (male: 18000000000, female: 4000000000, staging: 15000000000),
-};
-
-/// The space of the conversion of [s]'s chosen seasons, as the converted
-/// episodes, their female Jesse's part and the most used meanwhile.
-({int episodes, int female, int peak}) setupSpace(SetupState s) {
-  var episodes = 0, female = 0, staging = 0;
+/// The space of the conversion of [s]'s chosen seasons. Returns the
+/// converted episodes, their female Jesse's part, the most that the
+/// conversion uses from now on with [SetupState.jobs] runs at once
+/// ([spaceNeed]) and the staging part of it. A conversion begun counts what
+/// it still makes.
+({int episodes, int female, int peak, int staging}) setupSpace(SetupState s) {
+  var episodes = 0, female = 0;
   for (final season in s.chosen) {
-    final z = seasonSizes[season]!;
+    final z = overlayBytes[season]!;
     episodes += z.male;
     female += s.female ? z.female : 0;
-    if (z.staging > staging) staging = z.staging;
   }
+  final plan = s.conversion.started && s.conversion.episodes.isNotEmpty
+      ? s.conversion.episodes
+      : episodesOf(s.chosen, female: s.female);
   return (
     episodes: episodes,
     female: female,
-    peak: episodes + female + staging,
+    peak: spaceNeed(plan, jobs: s.jobs),
+    staging: spaceOf(plan, jobs: s.jobs).staging,
   );
 }
 
 /// The Game Folder tab with the place, the space and the choices.
 List<UiSetting> folderRows(SetupState s, SetupActions a, {String? home}) {
   final space = setupSpace(s);
-  var staging = 0;
-  for (final season in s.chosen) {
-    final z = seasonSizes[season]!.staging;
-    if (z > staging) staging = z;
-  }
   final need = space.episodes + space.female;
   final both = s.usable.length == 2;
   final allFemale = [
     for (final season in s.usable.isEmpty ? const [1, 2] : s.usable)
-      seasonSizes[season]!.female,
+      overlayBytes[season]!.female,
   ].fold(0, (a, b) => a + b);
   final converting = s.conversion.running;
   return [
@@ -279,7 +273,7 @@ List<UiSetting> folderRows(SetupState s, SetupActions a, {String? home}) {
       'peak',
       'Space While Converting',
       value: gb(space.peak),
-      description: peakText(staging),
+      description: peakText(space.staging, begun: s.conversion.started),
     ),
     UiSettingChoice(
       'seasons',

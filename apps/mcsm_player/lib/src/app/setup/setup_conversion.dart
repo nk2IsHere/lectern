@@ -6,11 +6,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:mcsm_setup/mcsm_setup.dart' show freeDiskBytes;
 
 import 'setup_data.dart';
-import 'setup_pages.dart' show seasonSizes;
+import 'setup_estimate.dart' show stagingBytes;
 import 'setup_progress.dart';
 
 /// The arguments of `mcsm` that convert [s]'s chosen seasons into [game].
@@ -39,14 +40,6 @@ String gameFolderIn(String folder) {
   return '$f/converted/game';
 }
 
-/// The space that the next episode of [season] needs while it converts:
-/// its staging and its share of the season's converted size.
-int episodeNeed(int season, {required bool female}) {
-  final z = seasonSizes[season]!;
-  return z.staging +
-      (z.male + (female ? z.female : 0)) ~/ episodeCountOf(season);
-}
-
 /// One run of the tool. [onChange] is called after each line that changed
 /// the state and once the tool ends.
 final class ConversionRun {
@@ -59,7 +52,8 @@ final class ConversionRun {
     required this.onChange,
     this.environment = const {},
     this.freeBytes = freeDiskBytes,
-    this.female = true,
+    this.need,
+    this.staged,
   });
 
   final ToolLines progress;
@@ -71,7 +65,14 @@ final class ConversionRun {
   final File log;
   final void Function() onChange;
   final Future<int?> Function(String path) freeBytes;
-  final bool female;
+
+  /// The most space that the rest of the conversion needs with nothing
+  /// staged (`spaceNeed`), null for a run that checks no space.
+  final int Function()? need;
+
+  /// The bytes that the tool's staging holds now, which [need] already
+  /// counts.
+  final Future<int> Function()? staged;
 
   Process? _process;
   IOSink? _log;
@@ -130,8 +131,13 @@ final class ConversionRun {
       paused = true;
     } else if (stopped == null && !_stopAsked) {
       final kind = stopKindOf(code, _last);
+      var free = 0;
+      if (kind == StopKind.diskFull) {
+        free = await _left() - (await freeBytes(game) ?? 0);
+      }
       _stop(
         kind,
+        freeNeeded: free,
         reason: _reason(
           _last.lastWhere(
             (l) => l.contains('ProcessException') || l.contains('not found'),
@@ -180,30 +186,36 @@ final class ConversionRun {
     onChange();
   }
 
+  /// The space that the rest of the conversion needs beside what its
+  /// staging holds now.
+  Future<int> _left() async =>
+      (need?.call() ?? 0) - (await staged?.call() ?? 0);
+
   /// Stops the tool before [overlay] when the game folder's disk lacks
-  /// the space that it needs.
+  /// the space that the rest of the conversion needs.
   Future<bool> _short(String overlay) async {
-    if (!RegExp(r'^ep\d{3}').hasMatch(overlay)) return false;
-    final season = int.parse(overlay.substring(2, 3));
-    final need = episodeNeed(season, female: female);
+    if (need == null || !RegExp(r'^ep\d{3}').hasMatch(overlay)) return false;
+    final bytes = await _left();
     final free = await freeBytes(game);
-    if (free == null || free >= need) return false;
-    stopped = spaceMessage(game, free, need);
+    if (free == null || free >= bytes) return false;
+    stopped = spaceMessage(game, free, bytes);
     progress.stop(stopped!);
     _kill();
     return true;
   }
 
-  void _stop(StopKind kind, {String reason = ''}) {
+  void _stop(StopKind kind, {String reason = '', int freeNeeded = 0}) {
     final now = progress.current;
     final e = now != null && RegExp(r'^ep\d{3}').hasMatch(now)
         ? now
         : progress.first;
+    // A disk that filled although the rule found room lost space to another
+    // program. One more run's staging is the least to free.
     final season = int.parse(e.substring(2, 3));
     stopped = stopMessage(
       kind,
       e.substring(0, 5),
-      freeNeeded: episodeNeed(season, female: female),
+      freeNeeded: max(freeNeeded, stagingBytes[season]!),
       disk: game,
       reason: reason,
       error: _error,
@@ -261,8 +273,13 @@ final class SetupJournal {
     final j => j['finished'] != true,
   };
 
-  /// Writes [s]'s choices and the state of each episode.
-  void write(SetupState s, {bool finished = false}) {
+  /// Writes [s]'s choices, the state of each episode and the [pace]'s
+  /// measured minutes and their minutes of `overlayMinutes`.
+  void write(
+    SetupState s, {
+    bool finished = false,
+    ({double minutes, double base}) pace = (minutes: 0, base: 0),
+  }) {
     file.parent.createSync(recursive: true);
     final tmp = File('${file.path}.tmp')
       ..writeAsStringSync(
@@ -282,6 +299,8 @@ final class SetupJournal {
                   : e.state.name,
           },
           'spent': s.conversion.spent.inSeconds,
+          'paceMinutes': pace.minutes,
+          'paceBase': pace.base,
           'finished': finished,
         }),
       );

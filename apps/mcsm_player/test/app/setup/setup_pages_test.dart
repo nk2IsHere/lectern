@@ -112,13 +112,20 @@ void main() {
         'such as an external drive.',
       );
       expect(_row<UiSettingInfo>(rows, 'free').value, '212 GB');
-      expect(_row<UiSettingInfo>(rows, 'need').value, '35 GB');
+      expect(_row<UiSettingInfo>(rows, 'need').value, '54 GB');
       expect(
         _row<UiSettingInfo>(rows, 'need').description,
-        'The space that the converted game takes: 25 GB for the episodes and '
-        '10 GB for female Jesse.',
+        'The space that the converted game takes: 28 GB for the episodes and '
+        '26 GB for female Jesse.',
       );
-      expect(_row<UiSettingInfo>(rows, 'peak').value, '50 GB');
+      // The converted game, 3 runs of S2 at once and 2.5 GB spare.
+      expect(_row<UiSettingInfo>(rows, 'peak').value, '71 GB');
+      expect(
+        _row<UiSettingInfo>(rows, 'peak').description,
+        'The most space used during the conversion. The episodes being '
+        'converted at the same time need up to 14 GB beside the converted '
+        'game. More Parallel Tasks need more.',
+      );
       expect(
         _row<UiSettingChoice>(rows, 'jobs').description,
         contains(
@@ -132,17 +139,24 @@ void main() {
       );
     });
 
-    test('the space of each choice as the production design measures it', () {
+    test('the space of each choice and count of Parallel Tasks', () {
       String need(SetupState s) =>
           _row<UiSettingInfo>(folderRows(s, _actions()), 'need').value;
       String peak(SetupState s) =>
           _row<UiSettingInfo>(folderRows(s, _actions()), 'peak').value;
       final male = found.copyWith(female: false);
-      expect((need(male), peak(male)), ('25 GB', '40 GB'));
+      expect((need(male), peak(male)), ('28 GB', '45 GB'));
       final one = found.copyWith(seasons: SetupSeasons.one);
-      expect((need(one), peak(one)), ('13 GB', '20 GB'));
+      expect((need(one), peak(one)), ('23 GB', '32 GB'));
       final two = found.copyWith(seasons: SetupSeasons.two);
-      expect((need(two), peak(two)), ('22 GB', '37 GB'));
+      expect((need(two), peak(two)), ('32 GB', '48 GB'));
+      // One task stages a new season's loose first episode; four stage four
+      // S2 episodes at once.
+      expect(peak(found.copyWith(tasks: 1)), '61 GB');
+      expect(peak(found.copyWith(tasks: 4)), '75 GB');
+      expect(peak(found.copyWith(tasks: 8)), '87 GB');
+      // A conversion begun counts only what it still makes.
+      expect(peak(converting), '48 GB');
     });
 
     test('one season installed takes no pick of the seasons', () {
@@ -160,7 +174,7 @@ void main() {
   group('Conversion', () {
     test('Season One ready, Season Two in progress', () {
       final rows = conversionRows(converting, _actions());
-      expect(_row<UiSettingInfo>(rows, 'all').value, '25 %');
+      expect(_row<UiSettingInfo>(rows, 'all').value, '42 %');
       expect(
         _row<UiSettingInfo>(rows, 'all').description,
         '8 of 13 episodes made for the male Jesse and 8 of 13 for the female '

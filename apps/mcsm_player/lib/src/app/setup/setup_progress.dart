@@ -1,7 +1,5 @@
 // The conversion's state from the lines of the `mcsm game update` that the
 // setup runs, and the plain words of each way it stops.
-import 'dart:math';
-
 import 'setup_data.dart';
 import 'setup_texts.dart';
 
@@ -70,6 +68,11 @@ final class ToolProgress implements ToolLines {
   /// The overlays in work, in the order that they started.
   final working = <String>{};
 
+  /// The overlays made in this run from their slicing, each with its
+  /// season and its minutes from the slicing to its `made at` line. The
+  /// setup takes them for the pace of the estimate.
+  final madeTimes = <({int season, double minutes})>[];
+
   /// The menu's sounds, converted before the episodes.
   ConvertState sounds = ConvertState.waiting;
   int soundsDone = 0;
@@ -121,6 +124,12 @@ final class ToolProgress implements ToolLines {
       return true;
     }
     if (_made.firstMatch(line) case final m?) {
+      if (_partOf(m[1]!)?.begun case final b?) {
+        madeTimes.add((
+          season: int.parse(m[1]!.substring(2, 3)),
+          minutes: _now().difference(b).inMilliseconds / 60000,
+        ));
+      }
       return _set(m[1]!, (_) => SetupPart.made);
     }
     if (_failed.firstMatch(line) case final m?) {
@@ -187,6 +196,9 @@ final class ToolProgress implements ToolLines {
           since: p.state == ConvertState.converting && p.step == step
               ? p.since
               : _now(),
+          begun: p.state == ConvertState.converting
+              ? p.begun
+              : (step == ConvertStep.read ? _now() : null),
         ),
       );
       changed = true;
@@ -252,29 +264,6 @@ final class ToolProgress implements ToolLines {
       );
     }
   }
-}
-
-/// Estimates the time left of [c] at [now]. [pace] is this computer's
-/// minutes for a minute of a typical computer, null before an overlay is
-/// made. While a single overlay is in a step without a count, the estimate
-/// counts that step's typical time down and then holds.
-Duration? estimateLeft(SetupConversion c, double? pace, DateTime now) {
-  final f = pace ?? 1;
-  final left = c.minutes() - c.minutes(done: true);
-  if (left <= 0) return null;
-  final work = [
-    for (final e in c.episodes)
-      for (final (p, share) in [(e.male, 1.0), (e.female, 0.5)])
-        if (p != null && p.state == ConvertState.converting)
-          (p, SetupConversion.episodeMinutes[e.season]! * share),
-  ];
-  var minutes = f * left;
-  if (work case [(final p, final whole)] when p.total == 0 && p.since != null) {
-    final step = whole * (stepEnd(p.step) - stepStart[p.step]!);
-    final spent = now.difference(p.since!).inSeconds / 60;
-    minutes = f * (left - step) + max(f * step - spent, 0);
-  }
-  return Duration(seconds: (minutes * 60).round());
 }
 
 /// The ways a conversion stops that the setup knows.
@@ -357,7 +346,8 @@ String stopMessage(
 
 String _cut(String s) => s.length <= 160 ? s : '${s.substring(0, 159)}…';
 
-/// The words of a stop before an episode for want of space.
+/// The words of a stop before an episode for want of space. [need] is the
+/// most space that the rest of the conversion takes.
 String spaceMessage(String folder, int free, int need) =>
-    'The disk of $folder has ${gb(free)} free, and the next episode needs '
-    '${gb(need)}. Free some space, then choose Continue.';
+    'The disk of $folder has ${gb(free)} free, and the rest of the '
+    'conversion needs ${gb(need)}. Free some space, then choose Continue.';
