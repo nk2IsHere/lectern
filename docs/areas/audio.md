@@ -124,7 +124,8 @@ and close with the owner and the count of the process's open outputs, such as
 `audio output opened for the main menu, 1 open: <device>, <format>` or
 `menu backdrop: audio output closed for the session of ep101, 0 open`. On Linux the device is a PulseAudio sink, which
 PipeWire's pulse server also serves, or ALSA's default device when no PulseAudio server answers (prismarine's
-`audio_out.md`).
+`audio_out.md`). The chosen sink plays from the first stream. An output whose sink goes away plays the default sink
+until a sink of that name is back.
 
 ### Extra banks
 
@@ -191,7 +192,8 @@ A jump about to fall in a streamed sound gets a stream tap prefetched at its des
 - Stream reads still take the stream's mutex, shared only with its feeder.
 - A mixer restart after a fast-forward or snapshot resyncs playing sounds at their positions, not sample-exact.
 - WASAPI output is not checked by ear on real hardware. PulseAudio output is checked on the workstation's PipeWire by
-  a recording of the sink's monitor, not by ear, and the ALSA fallback only by its device list.
+  a recording of the sink's monitor and by the sink of each stream in `pw-dump`, not by ear. The ALSA fallback is
+  checked only by its device list.
 - S2's 5.1 reverb's impulse puts about 3 dB more into its first 200 ms and 2 to 3 dB less into the tail than FMOD's; its
   noise level matches.
 - S2's 8 scatterer events whose 5.1 tracks feed a 5.1 master with a stereo-mode PAN into a stereo input bus
