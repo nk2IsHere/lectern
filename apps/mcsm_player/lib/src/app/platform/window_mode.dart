@@ -111,7 +111,7 @@ final class WindowModes extends ChangeNotifier {
     final log = _log;
     if (log == null) return;
     final mode = _mode;
-    Timer(const Duration(milliseconds: 600), () async {
+    Timer(const Duration(milliseconds: 1500), () async {
       final b = await _host.bounds();
       final view = WidgetsBinding.instance.platformDispatcher.views.firstOrNull;
       String px(Size? s) =>
@@ -192,21 +192,26 @@ final class WindowModes extends ChangeNotifier {
   Completer<void>? _reported;
 
   /// Sets the OS's fullscreen state and waits for at most two seconds until
-  /// the window has it. macOS animates the change and reports its end.
+  /// the window has it, then asks once more. macOS animates the change,
+  /// reports its end and ignores a request during another animation of the
+  /// window, such as the end of a zoom.
   Future<void> _fullScreen(bool on) async {
-    final reported = _reported = Completer<void>();
-    await _host.setFullScreen(on);
-    final end = DateTime.now().add(const Duration(seconds: 2));
-    while (await _host.isFullScreen() != on && DateTime.now().isBefore(end)) {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final reported = _reported = Completer<void>();
+      await _host.setFullScreen(on);
+      final end = DateTime.now().add(const Duration(seconds: 2));
+      while (await _host.isFullScreen() != on && DateTime.now().isBefore(end)) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      if (Platform.isMacOS) {
+        await reported.future.timeout(
+          end.difference(DateTime.now()),
+          onTimeout: () {},
+        );
+      }
+      _reported = null;
+      if (await _host.isFullScreen() == on) return;
     }
-    if (Platform.isMacOS) {
-      await reported.future.timeout(
-        end.difference(DateTime.now()),
-        onTimeout: () {},
-      );
-    }
-    _reported = null;
   }
 
   Rect? get _savedBounds => switch (_settings?.windowBounds) {
