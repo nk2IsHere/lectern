@@ -100,7 +100,8 @@ final class PluginWindowHost with WindowListener implements WindowHost {
       // The plugin leaves the window transparent, which the compositor
       // then blends.
       if (Platform.isMacOS) {
-        _AppKit.send('setOpaque:', 1, window: await windowManager.getId());
+        final id = await windowManager.getId();
+        await _ownTask(() => _AppKit.send('setOpaque:', 1, window: id));
       }
       return;
     }
@@ -118,10 +119,20 @@ final class PluginWindowHost with WindowListener implements WindowHost {
       if (r != null) await windowManager.setBounds(r);
       return;
     }
-    if (Platform.isMacOS) _hideMenuBar(on);
+    if (Platform.isMacOS) await _ownTask(() => _hideMenuBar(on));
     return on ? windowManager.maximize() : windowManager.unmaximize();
   }
 }
+
+/// Runs [call] in an event-loop task of its own. On macOS the engine's UI
+/// and platform threads are one, and an AppKit call that resizes the window,
+/// such as showing the menu bar over a window that covers the screen, draws
+/// a whole frame within it. Made between a frame's begin and its draw, as a
+/// change that a frame callback started is, that inner frame ends the outer
+/// one's time stamp and the outer draw fails its null check
+/// [SchedulerBinding.handleDrawFrame, engine PlatformConfiguration::BeginFrame
+/// at deb287481e3c].
+Future<void> _ownTask(void Function() call) => Future<void>(call);
 
 /// The AppKit calls that the plugin lacks, through the Objective-C runtime.
 abstract final class _AppKit {

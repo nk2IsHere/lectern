@@ -657,6 +657,10 @@ bar, which leaves GNOME Shell's top bar in view. Fullscreen is the OS's own: the
 over the monitor and the taskbar on Windows and `gtk_window_fullscreen` on Linux. The display's resolution stays as it
 is in every mode. The window_manager plugin makes the changes (`platform/window_host.dart`), with the monitor's
 rectangle from `user32` on Windows and the menu bar's presentation options through the Objective-C runtime on macOS.
+Those direct AppKit calls run in an event-loop task of their own. On macOS the engine's UI and platform threads are
+one, and showing the menu bar over a Borderless window resizes it, which draws a whole frame within the call. Made
+between a frame's begin and its draw, that inner frame cleared the outer one's time stamp and 0.2.2 ended at the switch
+from Borderless to Windowed with a null check in `SchedulerBinding.handleDrawFrame`.
 Alt+Enter switches between Windowed and the last of the other two on Windows and Linux. Neither the game nor the menus
 receive that press. The game binds no Alt key. On macOS View, Enter Full Screen (Control-Command-F) and the window's
 green button switch the fullscreen and the mode follows them. The game's own `Windowed` pref
@@ -1151,7 +1155,8 @@ Each folder is under `$MCSM_DATA/evidence/`.
   presented on the Wayland subsurface. In the Windows build VM (no GPU) each saved mode opened as expected: a framed
   1280 by 720 window, and Borderless and Fullscreen over the monitor's 1280 by 800. On the Mac Windowed and Borderless
   switched live with HDR's half-float surfaces kept in both (the window 1800 by 1131 points below the notch's row) and
-  the settings drew at both sizes. Not checked: the fullscreen space of macOS, which the test runs could not reach as
+  the settings drew at both sizes. Borderless to Windowed with the live backdrop, through the dropdown of a release
+  build on the Mac: 0.2.2 ended with that null check in 2 runs of 2 and the fix switched in 3 of 3. Not checked: the fullscreen space of macOS, which the test runs could not reach as
   they never became the active app and their window opened on a space that was not shown (each request logged that the
   OS kept the window out of its fullscreen); Control-Command-F and the green button; Alt+Enter with real keys on Linux
   and Windows, where the injected keys reached no window; a live switch on Windows; HDR on Linux and Windows, whose test
