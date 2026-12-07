@@ -12,6 +12,7 @@ import '../brightness.dart';
 import '../developer_options.dart';
 import '../launch/args.dart' show InputKind;
 import '../platform/bindings.dart';
+import '../platform/window_mode.dart' show WindowModes;
 import '../setup/game_tab.dart';
 import '../update/updater.dart' show updateCheckKey, updateCheckOn;
 import 'audio_rows.dart';
@@ -19,6 +20,7 @@ import 'game_menu.dart';
 import 'menu_look.dart';
 import 'menu_pages.dart' show keyArt;
 import 'prompts_row.dart';
+import 'window_mode_row.dart';
 
 /// The text nodes of the settings beside the main menu's, the tooltips the
 /// game's settings rows show and the labels of its pages.
@@ -186,6 +188,7 @@ UiSettingsTab _display(GameMenuState m) {
       disabled: on ? null : 'Turn on Subtitles to change their size.',
       example: (_) => _SubtitleExample(_sizes[sizeIndex]),
     ),
+    windowModeRow(WindowModes.shared),
     ...brightnessRows(m),
     menuLookRow(
       m.widget.catalog,

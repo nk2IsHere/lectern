@@ -76,4 +76,14 @@ class LauncherSettings {
   /// gives it, null when never chosen.
   Object? get audioOutput => _read()['audioOutput'];
   set audioOutput(Object? o) => _write('audioOutput', o);
+
+  /// The window mode that the player chose, `windowed`, `borderless` or
+  /// `fullscreen`, null when never chosen.
+  Object? get windowMode => _read()['windowMode'];
+  set windowMode(Object? m) => _write('windowMode', m);
+
+  /// The window's last place and size in windowed mode as
+  /// `[left, top, width, height]` in logical pixels, null before the first.
+  Object? get windowBounds => _read()['windowBounds'];
+  set windowBounds(Object? b) => _write('windowBounds', b);
 }

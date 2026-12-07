@@ -3,13 +3,15 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:mcsm_paths/mcsm_paths.dart'
-    show McsmRelease, SliceOverlays, gameDir;
+    show McsmRelease, SliceOverlays, gameDir, mcsmPath;
 import 'package:prismarine_debug/prismarine_debug.dart';
 import 'package:prismarine_render/prismarine_render.dart' show onGpuSubmit;
 
 import 'src/app/capture_mode.dart';
 import 'src/app/debug/slice_replay.dart';
 import 'src/app/launch/args.dart';
+import 'src/app/launch/launcher_settings.dart';
+import 'src/app/platform/window_mode.dart';
 import 'src/app/player_host.dart';
 import 'src/app/update/updater.dart';
 import 'src/mods.dart';
@@ -67,6 +69,15 @@ Future<void> main(List<String> argv) async {
     exit(64);
   }
   Updater.shared.log = log;
+  // A run that nobody watches keeps its window where the runner put it.
+  if (!args.background && args.capture == null) {
+    unawaited(
+      WindowModes.shared.start(
+        LauncherSettings(mcsmPath('launcher.json')),
+        log: log,
+      ),
+    );
+  }
   if (McsmRelease.current case final r?) {
     log(
       'release ${r.version} (${r.commit}): tools in ${r.tools}, '

@@ -122,6 +122,11 @@ dependencies:
     path: ../../packages/mcsm_slice_scene
   vector_math: ^2.1.4
   file_selector: ^1.1.0
+  # The window's modes: windowed, borderless and fullscreen, with the
+  # monitor's place on Windows and the menu bar of macOS through ffi.
+  window_manager: ^0.5.2
+  win32: ^5.15.0
+  ffi: ^2.2.0
 dev_dependencies:
   # For tool/d1_check.dart.
   crypto: ^3.0.6

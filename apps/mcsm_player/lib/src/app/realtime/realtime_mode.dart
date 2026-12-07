@@ -59,6 +59,7 @@ import '../platform/bindings.dart' show InputBindings;
 import '../platform/input_map.dart';
 import '../platform/pointer_travel.dart';
 import '../platform/viewport.dart';
+import '../platform/window_mode.dart' show WindowModes;
 import '../run_trace.dart';
 import '../session/save_preview.dart' show SavePreviewShots;
 import '../session/session.dart';
@@ -550,6 +551,7 @@ class _PlayerAppState extends State<PlayerApp>
     _focus.lifecycle(WidgetsBinding.instance.lifecycleState);
     // A backdrop leaves the key window's channel to the game's session.
     if (widget.backdrop) return;
+    WindowModes.shared.watchGame(() => widget.session.windowedPref);
     _windowChannel.setMethodCallHandler((call) async {
       if (call.method == 'key' && call.arguments is bool) {
         _keyWindow(call.arguments as bool);
@@ -903,6 +905,7 @@ class _PlayerAppState extends State<PlayerApp>
 
   @override
   void dispose() {
+    if (!widget.backdrop) WindowModes.shared.watchGame(null);
     if (widget.bindings != null) {
       UiActiveInput.bound.value = UiBoundInputs.none;
     }

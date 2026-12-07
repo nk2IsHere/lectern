@@ -1,0 +1,247 @@
+// The window's mode: a framed window, a window without a frame over its
+// screen or the OS's fullscreen. The choice and the windowed place are kept
+// with the launcher's settings. Alt+Enter switches between the window and
+// the last of the other two on Windows and Linux. macOS has its own key for
+// its fullscreen in the View menu.
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import '../launch/launcher_settings.dart';
+import 'window_host.dart';
+
+/// The modes of the window, saved as their [id].
+enum WindowMode {
+  windowed('windowed', 'Windowed'),
+  borderless('borderless', 'Borderless'),
+  fullscreen('fullscreen', 'Fullscreen');
+
+  const WindowMode(this.id, this.label);
+
+  final String id;
+  final String label;
+
+  /// The mode saved as [id], [windowed] for none.
+  static WindowMode fromId(Object? id) =>
+      values.where((m) => m.id == id).firstOrNull ?? windowed;
+}
+
+/// The player's window mode, applied to the window as it changes.
+final class WindowModes extends ChangeNotifier {
+  WindowModes([WindowHost? host]) : _host = host ?? PluginWindowHost();
+
+  /// The modes of the player's own window.
+  static final shared = WindowModes();
+
+  final WindowHost _host;
+  LauncherSettings? _settings;
+  void Function(String)? _log;
+  WindowMode _mode = WindowMode.windowed;
+
+  /// The target of Alt+Enter from the window, the last of the other two
+  /// modes in use.
+  WindowMode _full = WindowMode.fullscreen;
+
+  /// A change of the window that the player made runs.
+  bool _changing = false;
+  Future<void> _queue = Future.value();
+  Timer? _keep;
+
+  WindowMode get mode => _mode;
+
+  /// The modes apply to the window. An unattended run keeps its window as
+  /// the runner placed it.
+  bool get active => _settings != null;
+
+  /// Applies the saved mode and the saved windowed place to the window and
+  /// keeps the changes in [settings] from then on.
+  Future<void> start(LauncherSettings settings, {void Function(String)? log}) {
+    _settings = settings;
+    _log = log;
+    _mode = WindowMode.fromId(settings.windowMode);
+    if (_mode != WindowMode.windowed) _full = _mode;
+    if (!Platform.isMacOS) _takeAltEnter();
+    return _run(() async {
+      await _host.start(onFullScreen: _osFullScreen, onMoved: _moved);
+      await _enter(_mode);
+    });
+  }
+
+  /// Applies [m] and keeps it.
+  Future<void> set(WindowMode m) {
+    if (!active || m == _mode) return _queue;
+    final from = _mode;
+    _choose(m);
+    return _run(() async {
+      await _leave(from);
+      await _enter(m);
+    });
+  }
+
+  /// Switches between the window and the last of the other two modes.
+  Future<void> toggle() =>
+      set(_mode == WindowMode.windowed ? _full : WindowMode.windowed);
+
+  void _choose(WindowMode m) {
+    _mode = m;
+    if (m != WindowMode.windowed) _full = m;
+    _settings?.windowMode = m.id;
+    _log?.call('window: ${m.id}');
+    notifyListeners();
+  }
+
+  Future<void> _run(Future<void> Function() step) =>
+      _queue = _queue.then((_) async {
+        _changing = true;
+        try {
+          await step();
+        } on Object catch (e) {
+          _log?.call('window: the change to ${_mode.id} failed: $e');
+        } finally {
+          _changing = false;
+        }
+      });
+
+  Future<void> _leave(WindowMode m) async {
+    switch (m) {
+      case WindowMode.windowed:
+        _keepBounds(await _host.bounds());
+      case WindowMode.borderless:
+        await _host.cover(false);
+        await _host.setFramed(true);
+      case WindowMode.fullscreen:
+        await _fullScreen(false);
+    }
+  }
+
+  Future<void> _enter(WindowMode m) async {
+    switch (m) {
+      case WindowMode.windowed:
+        if (_savedBounds case final r?) await _host.setBounds(r);
+      case WindowMode.borderless:
+        await _host.setFramed(false);
+        await _host.cover(true);
+      case WindowMode.fullscreen:
+        await _fullScreen(true);
+    }
+  }
+
+  /// The OS's report of the fullscreen state that a change of ours awaits.
+  Completer<void>? _reported;
+
+  /// Sets the OS's fullscreen state and waits for at most two seconds until
+  /// the window has it. macOS animates the change and reports its end.
+  Future<void> _fullScreen(bool on) async {
+    final reported = _reported = Completer<void>();
+    await _host.setFullScreen(on);
+    final end = DateTime.now().add(const Duration(seconds: 2));
+    while (await _host.isFullScreen() != on && DateTime.now().isBefore(end)) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    if (Platform.isMacOS) {
+      await reported.future.timeout(
+        end.difference(DateTime.now()),
+        onTimeout: () {},
+      );
+    }
+    _reported = null;
+  }
+
+  Rect? get _savedBounds => switch (_settings?.windowBounds) {
+    [final num l, final num t, final num w, final num h] when w > 0 && h > 0 =>
+      Rect.fromLTWH(l.toDouble(), t.toDouble(), w.toDouble(), h.toDouble()),
+    _ => null,
+  };
+
+  void _keepBounds(Rect r) {
+    if (r.isEmpty) return;
+    _settings?.windowBounds = [r.left, r.top, r.width, r.height];
+  }
+
+  /// Keeps the windowed place a moment after the player moved or resized
+  /// the window.
+  void _moved() {
+    if (_changing || _mode != WindowMode.windowed) return;
+    _keep?.cancel();
+    _keep = Timer(const Duration(milliseconds: 500), () async {
+      if (_changing || _mode != WindowMode.windowed) return;
+      if (await _host.isFullScreen()) return;
+      _keepBounds(await _host.bounds());
+    });
+  }
+
+  /// The OS changed the fullscreen state outside the player, such as the
+  /// green button or Control-Command-F on macOS.
+  void _osFullScreen(bool on) {
+    if (_reported case final r? when !r.isCompleted) r.complete();
+    if (_changing) return;
+    if (on && _mode != WindowMode.fullscreen) {
+      final from = _mode;
+      _choose(WindowMode.fullscreen);
+      if (from == WindowMode.borderless) _run(() => _host.cover(false));
+    } else if (!on && _mode == WindowMode.fullscreen) {
+      _choose(WindowMode.windowed);
+      _run(() async {
+        await _host.setFramed(true);
+        await _enter(WindowMode.windowed);
+      });
+    }
+  }
+
+  void _takeAltEnter() => FocusManager.instance.addEarlyKeyEventHandler(
+    (e) => altEnter(e) ? KeyEventResult.handled : KeyEventResult.ignored,
+  );
+
+  /// The physical key of an Enter whose press switched the mode, until its
+  /// release.
+  PhysicalKeyboardKey? _held;
+
+  /// Switches the mode on Alt+Enter. Returns whether [e] is that press or
+  /// the rest of it, which the game and the menus then do not receive.
+  @visibleForTesting
+  bool altEnter(KeyEvent e) {
+    if (e.physicalKey == _held) {
+      if (e is KeyUpEvent) _held = null;
+      return true;
+    }
+    final enter =
+        e.logicalKey == LogicalKeyboardKey.enter ||
+        e.logicalKey == LogicalKeyboardKey.numpadEnter;
+    if (e is! KeyDownEvent ||
+        !enter ||
+        !HardwareKeyboard.instance.isAltPressed) {
+      return false;
+    }
+    _held = e.physicalKey;
+    unawaited(toggle());
+    return true;
+  }
+
+  /// Follows the game's own Windowed pref of an episode, which [read] gives,
+  /// until it is called with null. Both seasons' Options pages switch the
+  /// pref. The first value that [read] gives is the start and each later
+  /// change is a choice. On is Windowed and off is the last of the other two
+  /// modes.
+  void watchGame(bool? Function()? read) {
+    _watch?.cancel();
+    _watch = null;
+    if (read == null || !active) return;
+    bool? last;
+    _watch = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      final now = read();
+      if (now == null || now == last) return;
+      final was = last;
+      last = now;
+      if (was == null) return;
+      if (now && _mode != WindowMode.windowed) {
+        unawaited(set(WindowMode.windowed));
+      } else if (!now && _mode == WindowMode.windowed) {
+        unawaited(set(_full));
+      }
+    });
+  }
+
+  Timer? _watch;
+}

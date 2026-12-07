@@ -26,6 +26,7 @@ import '../launch/graphics_options.dart';
 import '../launch/launcher.dart' show inputChoices, selectedInput;
 import '../platform/active_input.dart' show ActiveInputWatch;
 import '../platform/bindings.dart' show InputBindings;
+import '../platform/window_mode.dart' show WindowModes;
 import '../setup/game_tab.dart' show setupMenuPage;
 import '../setup/setup_controller.dart';
 import '../update/updater.dart';
@@ -42,6 +43,7 @@ import 'menu_service.dart';
 import 'playthrough.dart' show nextFreeSlot;
 import 'save_preview_render.dart' show SavePreviewRenderer;
 import 'settings_tabs.dart' show MenuOptions, brightnessPage;
+import 'window_mode_row.dart';
 
 part 'menu_pointer_presses.dart';
 part 'menu_presses.dart';
@@ -308,14 +310,16 @@ class GameMenuState extends State<GameMenu> {
     if (!brightnessSet(widget.options.renderPrefs) && widget.presses.isEmpty) {
       pages.add(brightnessPage);
     }
+    WindowModes.shared.addListener(_windowed);
     if (widget.seasons case final given?) {
       seasons.addAll(given);
       unawaited(_press());
-      return;
+      return scheduleMicrotask(_windowed);
     }
     var reads = 0;
     void read() {
       if (++reads < widget.catalog.length || !mounted) return;
+      _windowed();
       widget.onBackdropSeason?.call(latestSave(this)?.$1.season ?? 2);
       if (seasons.length == widget.catalog.length) unawaited(_press());
     }
@@ -440,8 +444,15 @@ class GameMenuState extends State<GameMenu> {
     if (primaryFocus?.context != null) _lastFocus = primaryFocus;
   }
 
+  /// The game's Windowed pref follows the window mode.
+  void _windowed() {
+    if (!mounted) return;
+    syncWindowedPref(WindowModes.shared, pref(windowedPref), setPref);
+  }
+
   @override
   void dispose() {
+    WindowModes.shared.removeListener(_windowed);
     _artTimer?.cancel();
     FocusManager.instance.removeListener(_keepFocus);
     _write?.cancel();

@@ -285,6 +285,16 @@ class Session {
     };
   }
 
+  /// The game's own Windowed pref, null before the prefs are read.
+  bool? get windowedPref => switch (view.runtime.props
+      .byStoreKey('prefs.prop')
+      ?.get(_windowedKey)
+      ?.value) {
+    final bool b => b,
+    _ => null,
+  };
+  static final _windowedKey = symbolOfLua('Windowed');
+
   /// Sets a graphics option from the F1 panel: into the game's prefs, saved
   /// as S2's Options menu saves its toggles (a replaying route keeps its
   /// own prefs and drops it), and as the run's own choice, so the renderer
