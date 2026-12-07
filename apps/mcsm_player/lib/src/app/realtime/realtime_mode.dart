@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/rendering.dart' show RenderBox, RenderRepaintBoundary;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -48,6 +48,7 @@ import '../debug/fast_forward.dart';
 import '../debug/frame_recorder.dart';
 import '../debug/game_info.dart';
 import '../debug/issue_replay.dart';
+import '../debug/play_press_script.dart';
 import '../debug/profiling.dart' show closeProfiler;
 import '../debug/saves.dart' show DebugSave, debugSaves;
 import '../debug/scene_copy.dart';
@@ -67,6 +68,7 @@ import 'frame_log.dart';
 
 part 'log_overlay.dart';
 part 'panel_dock.dart';
+part 'play_presses.dart';
 part 'player_stack.dart';
 part 'realtime_debug.dart';
 part 'realtime_input.dart';
@@ -730,6 +732,12 @@ class _PlayerAppState extends State<PlayerApp>
   final _uiKeyScript = UiKeyScript.fromEnvironment();
   late final bool Function(UiKey key) _pressUiKey = _postUiKey;
 
+  /// MCSM_PLAY_PRESS: the mouse and keys pressed at game times.
+  final _playScript = PlayPressScript.fromEnvironment();
+  late final void Function(PlayPress step) _pressPlay = _playPress;
+  Offset? _playAt;
+  int _playContact = 9100;
+
   /// The pad's shoulder buttons of the last read, for their presses.
   bool _padLeft = false, _padRight = false;
 
@@ -829,6 +837,7 @@ class _PlayerAppState extends State<PlayerApp>
           await s.step(gameDt);
         }
         _uiKeyScript?.tick(s.runtime.time, _pressUiKey);
+        _playScript?.tick(s.runtime.time, _pressPlay);
       } catch (e) {
         if (!mounted) return;
         // The sim died: its error shows, the panel stays
