@@ -315,7 +315,8 @@ under the names and sizes of the kit's textures, our S1 episode art as the backd
 Open Font License, `assets/fonts/`, its notice in Credits, Licences), which `UiAssets.textFamily` sizes by the line
 height of the S2 font it stands in for. This kit has no sound. S1's look takes our kit's textures in place of the
 skin's stand-ins. `loadSetupLook` loads the assets and `setupLookAudio` the sounds, which play S1's events of the same UI sounds
-and S1's menu music in S1's look (`MenuAudio.seasonOne`). Once the game folder holds the look's season,
+and S1's menu music in S1's look (`MenuAudio.seasonOne`), at the game's volume prefs. Once the game folder holds the
+look's season,
 `pruneSetupSounds` deletes the look's sounds and the menu plays the season's copy.
 
 `mcsmToolPath` finds the `mcsm` tool: `$MCSM_TOOL`, then the release's (`McsmRelease.tool`,
@@ -345,10 +346,10 @@ checks of the version (a traced build, the slicer's probes) show as one. Game Fo
 its disk (`freeDiskBytes` of `mcsm_setup`), the space needed and the most used while converting from the measured
 sizes of each season (`seasonSizes`), the seasons, female Jesse and Parallel Tasks, whose Auto takes half the cores
 and at most one task per 2 GB of free memory. Conversion has the progress, each overlay weighed by its season's
-converting time, the time left, Converting Now, Menu Sounds, a season's row once it is converted or its episodes under
-its heading, then Pause or Continue with Show Log. Ready has the fast checks, each season's
-size, Full Check and Play. Every tab can be shown. A row that needs an earlier step is disabled with the reason in its
-panel.
+converting time, the time left, Converting Now, Menu Sounds, Master Volume and Music Volume ("Settings" below), a
+season's row once it is converted or its episodes under its heading, then Pause or Continue with Show Log. Ready has
+the fast checks, each season's size, Full Check and Play. Every tab can be shown. A row that needs an earlier step is
+disabled with the reason in its panel.
 
 Settings has a tab Game (`game_tab.dart`): the player's version, Installed Games, Game Folder and Female Jesse, each
 opening the menu's page of the Game Setup at its tab (`setupMenuPage`, `GameMenuState.openSetup`). While a conversion
@@ -627,6 +628,16 @@ the last change. Keep Action Selection is the reticle option of the [quirk](../q
 as `Reticle - Keep Selection In Verb Gaps` as Invert Y is; a pref that the prefs lack is created with its value's type.
 The controls diagram is the season's own `ui_diagram` scene, which the menu's session adds, shows one diagram at a time
 as Menu_Controls.lua does and mirrors.
+
+Master Volume and Music Volume are one value each for the menu, its setup and the episodes (`menu/menu_volumes.dart`).
+The seasons' prefs hold them. The menu's sounds, S2's key art music, S1's menu scene in the live backdrop and the
+setup's sounds all play at `MenuVolumes.shared`, from their start and at once when a slider moves. S1's backdrop gets
+each change as a host pref of its session (`SessionVolumes`), which its own audio then applies as an episode's does.
+Before the menu reads its seasons, the volumes come from the newest `prefs.prop` of the seasons' stores. The first
+start's setup has the same two sliders in its Conversion tab. A value set there waits as `volumes` in `launcher.json`
+until the menu has read its seasons. The menu then writes it into every season's prefs and removes it from
+`launcher.json`. At that point the menu also gives a season whose prefs differ, such as a season converted later, the
+newest value. The menu's page of the Game Setup shows the same rows over the menu's own prefs.
 
 The audio output (`menu/audio_rows.dart`, `launch/audio_output.dart`) is three rows. Output Device offers System Default
 or a device by its name without the adapter that Windows adds. Output Format offers Automatic with the device's own
@@ -1106,6 +1117,9 @@ Each folder is under `$MCSM_DATA/evidence/`.
   against a playthrough with known choices and the choices recap's stats (no store here holds `choice.prop`).
 - The game's own Options volume slider in a running episode and the menu music's ending beside the exe's start of an
   episode.
+- The volumes of the menu and the setup by ear in a real player: the setup's music at the saved Music Volume, its
+  sliders, S2's key art music and S1's backdrop music with a slider of Settings, Audio, the switch of the menu's look
+  and the first menu after the setup with a value set there. The tests cover each path without an output.
 - Save previews: the menu's frame times while one renders, a render under memory pressure, a save in the treasure room
   or the treehouse, Windows and Linux and a bundle that an older player saved again.
 - A remapped input reaching the game in a running episode.

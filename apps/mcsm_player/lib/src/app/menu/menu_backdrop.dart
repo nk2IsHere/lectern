@@ -1,7 +1,8 @@
 // The main menu's live backdrop: a hidden session of a season's first
 // episode booted into that season's own main menu (Menu_Main.lua with its
-// key art scene), drawn under the main menu's pages. Its audio is off and it
-// takes no input. The menu's own sounds and keys stay apart from it.
+// key art scene), drawn under the main menu's pages. Its audio is off
+// except in S1's look, which plays it at the menu's volumes. It takes no
+// input. The menu's own sounds and keys stay apart from it.
 import 'dart:async';
 import 'dart:io';
 
@@ -15,14 +16,18 @@ import '../realtime/realtime_mode.dart';
 import '../run_trace.dart' show memoryNow;
 import '../session/session.dart';
 import 'game_catalog.dart';
+import 'menu_volumes.dart';
 
 /// The live backdrop of the main menu. [onChange] is called whenever its
-/// session opens, draws its first picture or closes.
+/// session opens, draws its first picture or closes. A session with audio
+/// plays at [volumes].
 final class MenuBackdrop {
-  MenuBackdrop({required this.log, required this.onChange});
+  MenuBackdrop({required this.log, required this.onChange, this.volumes});
 
   final void Function(String) log;
   final VoidCallback onChange;
+  final MenuVolumes? volumes;
+  SessionVolumes? _sessionVolumes;
 
   /// `MCSM_MENU_BACKDROP=on` opens the backdrop whatever the memory,
   /// `off` keeps the still key art. By default the backdrop opens unless
@@ -105,6 +110,13 @@ final class MenuBackdrop {
         return;
       }
       _session = s;
+      // The prefs change before the first frame, which starts the music.
+      if (audio) {
+        _sessionVolumes = SessionVolumes(
+          volumes ?? MenuVolumes.shared,
+          s.sim.post,
+        );
+      }
       // Its picture shows once its first frame is made ready, while the
       // menu's frames go on; the rest of its scene follows in the
       // background.
@@ -135,6 +147,8 @@ final class MenuBackdrop {
 
   Future<void> _close() async {
     _generation++;
+    _sessionVolumes?.dispose();
+    _sessionVolumes = null;
     final s = _session;
     _session = null;
     _args = null;

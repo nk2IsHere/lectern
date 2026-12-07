@@ -4,8 +4,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mcsm_audio/mcsm_audio.dart' show PlayerVolume;
 import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:mcsm_player/src/app/menu/game_catalog.dart';
+import 'package:mcsm_player/src/app/menu/menu_volumes.dart';
 import 'package:mcsm_player/src/app/setup/game_tab.dart';
 import 'package:mcsm_player/src/app/setup/setup_controller.dart';
 import 'package:mcsm_player/src/app/setup/setup_data.dart';
@@ -86,6 +88,7 @@ void main() {
     ('4b_conversion_before', found, 2, 'sounds'),
     ('4a_sounds', sounds, 2, 'sounds'),
     ('5_conversion_stopped', stopped, 2, 'ep201'),
+    ('4e_conversion_music', converting, 2, 'music'),
     ('4c_first_ep101', ownerFirst(), 2, 'ep101'),
     ('4c_first_now', ownerFirst(), 2, 'now'),
     ('4c_first_all', ownerFirst(), 2, 'all'),
@@ -103,7 +106,17 @@ void main() {
         tester,
         k,
         name,
-        setupPage(state, actions, tab: tab, focus: focus, home: home),
+        setupPage(
+          state,
+          actions,
+          tab: tab,
+          focus: focus,
+          home: home,
+          volumes: volumeRows(
+            value: (v) => v == PlayerVolume.music ? 0.4 : 1,
+            onChanged: (_, _) {},
+          ),
+        ),
       );
     }
     await shoot(

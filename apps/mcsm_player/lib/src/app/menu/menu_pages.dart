@@ -169,6 +169,7 @@ MenuPage buildMenuPage(GameMenuState m, String id) {
           m.text('label_settings', 'Settings'),
           'Game Setup',
         ],
+        volumes: menuVolumeRows(m),
       ),
     ),
     ['settings', 'diagram'] => _list(
