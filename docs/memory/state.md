@@ -19,14 +19,14 @@ Rewrite this page when a landing changes what is live or in flight; never append
 - `main` is pushed to origin (github.com/nk2IsHere/lectern, private) after every gate.
 - The game folder `$MCSM_DATA/converted/game/` holds every episode of both seasons with each female overlay, packed into `<overlay>.zip` and `cooked.zip` (25 GB), at **format 2**. It was migrated once on the workstation and its S2 programs cooked again with the fixed cook; the folder at format 1 stays at `converted/game-format1` until the owner has played on the new one.
 - D1 reference: `$MCSM_DATA/reference/d1/9dc8a6d6/` (identical on format 2).
-- Regression corpus: baseline 46a98b3b (2026-12-01). One corpus run of the whole engine work comes next; its expected changes are in `$MCSM_DATA/evidence/oneengine/notes.md`. The workstation's shared game folder and the corpus data are still at format 1.
+- Regression corpus: baseline 46a98b3b (2026-12-01). One corpus run of the whole engine work comes next; its expected changes are in `$MCSM_DATA/evidence/oneengine/notes.md`. The workstation's shared game folder is at format 2 (the old one at `shared/game-format1`); its corpus data is still at format 1.
 - Engine release: prismarine7 (`engine-deb287481e3c-prismarine7`, [engine](../areas/engine.md)). It adds 0040, which leaves unread uniform blocks out of a pipeline's layout, on prismarine6 (arm64 impellerc, shader_lib and font-subset in the Linux and Windows arm64 archives), prismarine5 (0039, specialization constants) and prismarine4's patches. There is a release and a debug archive for each of six targets.
-- CI: `.github/workflows/release.yml` (bundles for five targets and a draft release on a `v*.*.*` tag), `test.yml` and `lints.yml`. They don't run while the repository is private; the local gate is the check until then.
+- CI: `.github/workflows/release.yml` (bundles for five targets and a draft release on a `v*.*.*` tag), `test.yml` and `lints.yml`. They run on the private repository too: `test` and `lints` on every push to `main`, `release` on a pushed tag or by hand. The repository has no `LECTERN_RELEASE_KEY` secret, so `release.json` is signed outside CI (`private/release/release-json.sh --fetch --upload`).
 - The workstation's `/dev/kvm` is open to every local user through a udev rule (2026-12-04), so the build VM `mcsm-win2` starts without the console session.
 
 ## In flight
 
-- **Release 0.2.0**: bundles for macOS, Windows x64 and Linux x64 built locally from `main`, a draft release on GitHub for the owner's checks on clean computers; notes in `$MCSM_DATA/release/0.2.0/notes.md`.
+- **Release 0.2.0**: built by `release.yml` from the tag, a draft release on GitHub for the owner's checks on clean computers; notes in `$MCSM_DATA/release/0.2.0/notes.md`.
 
 ## Next (in order)
 
