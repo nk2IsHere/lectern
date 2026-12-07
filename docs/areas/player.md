@@ -143,19 +143,18 @@ the file `bundle.json` (version, commit, engine, target):
 | `mcsm` and `impellerc` with impeller's `shader_lib/` | `Contents/Helpers/bin/` | `tools/bin/` |
 | The tool's native libraries | `Contents/Helpers/<cpu>/lib/` | `tools/lib/` |
 
-The tool loads its libraries from `../lib/` beside its executable, which `dart build cli` sets: `bin/` and `lib/`
-stay together. lipo does not join two Dart programs into one file. The macOS app holds the tool of each CPU in
-`Contents/Helpers/arm64/` and `Contents/Helpers/x86_64/`, and `Contents/Helpers/bin/mcsm` is a launcher that starts
-the one of the Mac's CPU.
-The resources keep their paths in the repository: `mods/ui` and `mods/hdr` without their Dart packages, which are
-compiled into the player, the effects of `mcsm_convert` that the S2 shader stage reads, the shader sources of
-`mcsm_look_scene` that S1's program cook reads and the packages' notices. `mcsmRoot()` is this folder in a release
-and the checkout otherwise. The game folder's mod pointers (`ui.yml`, `path: mods/ui`) start from it, in a checkout
-and in a release alike, as does the setup's own kit in `mods/ui/made`. The tool finds the release's impellerc after
-`$PRISMARINE_IMPELLERC`. `mcsm game update` runs from a release without a checkout: the provenance takes the
-release's commit, a new folder gets pointers to the release's mods, the installs come from the places of the install
-lookup except `s1/` and `s2/` beside a checkout and the reminder of slicer commits is left out. A player started
-from a release logs the release, its tools and the game folder's mods.
+The tool loads its libraries from `../lib/` beside its executable, which `dart build cli` sets: `bin/` and `lib/` stay
+together. lipo does not join two Dart programs into one file. The macOS app holds the tool of each CPU in
+`Contents/Helpers/arm64/` and `Contents/Helpers/x86_64/`, and `Contents/Helpers/bin/mcsm` is a launcher that starts the
+one of the Mac's CPU. The resources keep their paths in the repository: `mods/ui` and `mods/hdr` without their Dart
+packages, which are compiled into the player, the effects of `mcsm_convert` that the S2 shader stage reads, the shader
+sources of `mcsm_look_scene` that S1's program cook reads and the packages' notices. `mcsmRoot()` is this folder in a
+release and the checkout otherwise. The game folder's mod pointers (`ui.yml`, `path: mods/ui`) start from it, in a
+checkout and in a release alike, as does the setup's own kit in `mods/ui/made`. The tool finds the release's impellerc
+after `$PRISMARINE_IMPELLERC`. `mcsm game update` runs from a release without a checkout: the provenance takes the
+release's commit, a new folder gets pointers to the release's mods before its first season, the installs come from the
+places of the install lookup except `s1/` and `s2/` beside a checkout and the reminder of slicer commits is left out. A
+player started from a release logs the release, its tools and the game folder's mods.
 
 A release's data folder is the user's own: `~/Library/Application Support/Lectern` on macOS, `%LOCALAPPDATA%/Lectern`
 on Windows and `$XDG_DATA_HOME/lectern`, by default `~/.local/share/lectern`, on Linux (`userDataDir` of
@@ -329,9 +328,11 @@ A start whose game folder holds no episode opens the Game Setup in place of the 
 setup's look over its backdrop, dimmed as the mockups show it. It searches the stores' places for both seasons and
 checks each install on a worker isolate (`searchInstalls`). A season takes its first usable install, else its first
 found. Once an install passes, the setup makes its look from it and loads it. The first start and Settings, Game share
-one setup (`SetupController.shared`). A conversion goes on while the main menu shows. No screen past the setup shows a
-game folder with nothing to play: a conversion into a new place that Settings, Game chose reads the new place at its
-start, and a folder without an episode turns the menu into the first start's setup (`PlayerHost._folderChanged`),
+one setup (`SetupController.shared`). A conversion goes on while the main menu shows: the tool points a new game folder
+to the mods before it makes the first season, and the menu's kit takes the player's own UI mod (`menuMods`) while the
+folder points to no mod with our kit, such as a folder that an older tool left unfinished. No screen past the setup
+shows a game folder with nothing to play: a conversion into a new place that Settings, Game chose reads the new place at
+its start, and a folder without an episode turns the menu into the first start's setup (`PlayerHost._folderChanged`),
 whose Play waits for a playable episode. A second season that becomes playable and changes the menu's look loads that
 look's kit and backdrop.
 
@@ -350,10 +351,11 @@ size, Full Check and Play. Every tab can be shown. A row that needs an earlier s
 panel.
 
 Settings has a tab Game (`game_tab.dart`): the player's version, Installed Games, Game Folder and Female Jesse, each
-opening the menu's page of the Game Setup at its tab (`setupMenuPage`, `GameMenuState.openSetup`). `--menu-press`
-drives the first start's setup too. Once the search is done it takes a step a second (a tab's id, `search`, `start`,
-`pause`, `continue`, `wait:<ms>`) with a picture before each step and after the last. `play` opens the main menu,
-which takes the steps after it and numbers its pictures from 100.
+opening the menu's page of the Game Setup at its tab (`setupMenuPage`, `GameMenuState.openSetup`). While a conversion
+runs, Game Folder shows Converting with its percent, and a conversion that paused or stopped gives it a Continue button.
+Both open the Conversion tab. `--menu-press` drives the first start's setup too. Once the search is done it takes a step
+a second (a tab's id, `search`, `start`, `pause`, `continue`, `wait:<ms>`) with a picture before each step and after the
+last. `play` opens the main menu, which takes the steps after it and numbers its pictures from 100.
 
 ### The conversion
 
@@ -418,20 +420,20 @@ it each archive entry's CRC, 68 s on the Mac for the whole game's 977,330 files 
 
 ### The update of the game folder
 
-Settings, Game shows the game folder as up to date, or as Update Game Folder while an overlay of it is of a format
-below the player's or has an unfinished migration (`overlaysToUpdate`, `setup_update.dart`). Update runs `mcsm game
-update --out=<game folder> --migrations-only` through the setup's conversion machinery, which migrates and makes no
-missing season or episode. An overlay is in work from its `migration` line to its `<overlay>: format <from> to <to>
-(<plan>)` line, or a season's without the plan (`UpdateProgress`). The plan's line before the work, `<overlay>: format
-<from> to <to>, <plan>`, finishes nothing. Its `copying`, `slicing <part>`, `rewriting` and the remake's lines move its
-part, also for several overlays at once. The row's list follows the approved mockup: each season's episodes in runs of
-done and waiting, the episodes in work with their part done and the final check. The row's value counts the episodes
-begun, such as Updating 2 of 13. A stop shows
-its words in the panel and Update runs again. Once the tool ends, the main menu reads the game folder again
-(`SetupController.folderChanged`), as it does after a conversion and when an episode becomes playable. Each such change
-drops the player's reads of the folder's overlays (`forgetGameFolder`): the tool writes archives anew, such as an
-episode's cooked records at a conversion's end, and a mapped read through the old archive's index got wrong bytes of the
-new file, which stopped the menu's live backdrop and the episode's start until the next start of the player.
+Settings, Game shows the game folder as up to date, as the conversion that runs or did not finish, or as Update Game
+Folder while an overlay of it is of a format below the player's or has an unfinished migration (`overlaysToUpdate`,
+`setup_update.dart`). Update runs `mcsm game update --out=<game folder> --migrations-only` through the setup's
+conversion machinery, which migrates and makes no missing season or episode. An overlay is in work from its `migration`
+line to its `<overlay>: format <from> to <to> (<plan>)` line, or a season's without the plan (`UpdateProgress`). The
+plan's line before the work, `<overlay>: format <from> to <to>, <plan>`, finishes nothing. Its `copying`, `slicing
+<part>`, `rewriting` and the remake's lines move its part, also for several overlays at once. The row's list follows the
+approved mockup: each season's episodes in runs of done and waiting, the episodes in work with their part done and the
+final check. The row's value counts the episodes begun, such as Updating 2 of 13. A stop shows its words in the panel
+and Update runs again. Once the tool ends, the main menu reads the game folder again (`SetupController.folderChanged`),
+as it does after a conversion and when an episode becomes playable. Each such change drops the player's reads of the
+folder's overlays (`forgetGameFolder`): the tool writes archives anew, such as an episode's cooked records at a
+conversion's end, and a mapped read through the old archive's index got wrong bytes of the new file, which stopped the
+menu's live backdrop and the episode's start until the next start of the player.
 
 ### The main menu
 
@@ -658,7 +660,8 @@ from 0.5 to 1.5, applied by `shaders/brightness.frag` as a filter over the scene
 covers the 3D picture and the overlay texts that the scene's painter draws for a slice without UI scenes and captures do
 not apply it. It is kept as `Player - Brightness` in percent and 100 draws no filter. Its calibration screen, Set up in
 Display and the main menu's first start without `--menu-press`, has S2's gamma screen's layout with S2's logo
-(`ui_gamma_image`).
+(`ui_gamma_image`). A game folder without S2, such as one whose conversion has made only S1 so far, shows S1's title
+scaled to the same near black.
 
 HDR output is the build-time mod `mods/hdr` ([design](../superpowers/specs/2026-12-01-hdr-output-design.md) "The mod"),
 on when the game folder points to it (`hdr.yml`). On a display that can show HDR it adds HDR (off by default), Peak
@@ -1041,6 +1044,13 @@ Each folder is under `$MCSM_DATA/evidence/`.
 
 ### Not checked
 
+- The main menu while a conversion runs (`$MCSM_DATA/evidence/menu-converting/`): `menu_converting_data_test` loads the
+  kit from clones of S1's season and Ep101 with no pointer to the UI mod and draws the brightness calibration with S1's
+  title, the main page, Settings and Settings, Game with a conversion that runs and one that paused, at 1920 by 1080 in
+  the test's engine, and a test of `mcsm game update` finds the pointers in place at the first slice. Not checked: a
+  real player over a game folder while the tool converts S2, the live backdrop behind those pages, the calibration's
+  logo through the brightness curve, and play of an episode that an older tool made before it wrote the pointers, which
+  runs without the UI mod until a Continue writes them.
 - The Game Setup's pages and conversion (`$MCSM_DATA/evidence/setup2/`), checked in tests of each tab per state,
   widget renders at 1280 by 720 and 1920 by 1048, shots beside the mockups, tests of the conversion with a fake tool in
   each way it stops and unattended first starts on the Mac: the search, the look from S2's install, the four tabs and
