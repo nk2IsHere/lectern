@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:args/command_runner.dart';
 import 'package:mcsm_paths/mcsm_paths.dart';
-import 'package:prismarine_frame/prismarine_frame.dart' show CookedScene;
 
 import '../cook/cook_agents.dart';
 import '../cook/cook_branches.dart';
@@ -12,6 +12,7 @@ import '../cook/cook_programs.dart';
 import '../cook/cook_scene.dart';
 import '../cook/cook_schedule.dart';
 import '../cook/cook_symbols.dart';
+import '../work_pool.dart';
 import 'impellerc.dart';
 
 /// `mcsm cook <slice>`: derives the renderer's cooked cache from an
@@ -250,33 +251,56 @@ class CookCommand extends Command<int> {
     }
     final progress = argResults!['progress'] == true;
     final name = slice.substring(slice.lastIndexOf('/') + 1);
-    for (final (i, s) in scenes.indexed) {
-      final stem = s.substring(0, s.length - '.fscene'.length);
-      if (only != null && stem != only) continue;
-      if (progress) {
-        out.writeln('progress: cook $name graphics $i/${scenes.length}');
-      }
-      final dir = '$pulledRoot/$stem';
-      if (argResults!['force'] != true && cookFresh(slice, dir)) {
-        out.writeln('$stem: fresh');
-        continue;
-      }
-      replaced.addAll(_pools(slice, stem));
-      final t = Stopwatch()..start();
-      final r = cookScene(
-        slice,
-        s,
-        dir,
-        fsceneFrame: s1,
-        storedTexels: argResults!['array-texels'] == 'stored',
+    final todo = [
+      for (final (i, s) in scenes.indexed)
+        if (only == null || s.substring(0, s.length - 7) == only) (i, s),
+    ];
+    // The scenes cook side by side on workers. Their lines come in the order
+    // of the scenes.
+    final threads = min(defaultThreads(), todo.length);
+    final pool = await WorkPool.start(
+      null,
+      cookWork,
+      workers: threads < 2 ? 0 : threads,
+    );
+    try {
+      await pool.run(
+        todo.length,
+        (k) {
+          final (_, s) = todo[k];
+          final stem = s.substring(0, s.length - '.fscene'.length);
+          return PoolJob('scene', const [], (
+            slice: slice,
+            scene: s,
+            out: '$pulledRoot/$stem',
+            force: argResults!['force'] == true,
+            fsceneFrame: s1,
+            storedTexels: argResults!['array-texels'] == 'stored',
+          ));
+        },
+        (k, out, error, stack) {
+          if (error != null) Error.throwWithStackTrace(error, stack!);
+          final (i, s) = todo[k];
+          final stem = s.substring(0, s.length - '.fscene'.length);
+          if (progress) {
+            this.out.writeln(
+              'progress: cook $name graphics $i/${scenes.length}',
+            );
+          }
+          final (fresh, line) = out!.value! as (bool, String);
+          if (!fresh) replaced.addAll(_pools(slice, stem));
+          this.out.writeln(line);
+        },
       );
-      _report(stem, r, t);
+    } finally {
+      pool.close();
     }
+    final reads = CookReads();
     // The meshes of the agents that Lua makes at run time, which no scene
     // lists, in a set of their own.
     if (only == null || only == runtimeSet) {
       final dir = '$pulledRoot/$runtimeSet';
-      if (argResults!['force'] != true && cookFresh(slice, dir)) {
+      if (argResults!['force'] != true && cookFresh(slice, dir, reads)) {
         out.writeln('$runtimeSet: fresh');
       } else {
         replaced.addAll(_pools(slice, runtimeSet));
@@ -287,8 +311,9 @@ class CookCommand extends Command<int> {
           dir,
           fsceneFrame: s1,
           storedTexels: argResults!['array-texels'] == 'stored',
+          reads: reads,
         );
-        _report(runtimeSet, r, t);
+        out.writeln(cookReport(runtimeSet, r, t.elapsedMilliseconds));
       }
     }
   }
@@ -297,20 +322,6 @@ class CookCommand extends Command<int> {
   /// writes anew.
   static List<String> _pools(String slice, String set) =>
       packedUnder(slice, 'cooked/$set', name: (n) => n.startsWith('pool_'));
-
-  void _report(
-    String stem,
-    ({CookedScene scene, List<String> skipped}) r,
-    Stopwatch t,
-  ) {
-    final c = r.scene;
-    out.writeln(
-      '$stem: ${c.meshes.length} meshes in ${c.pools.length} pools, '
-      '${c.arrays.fold(0, (n, a) => n + a.layers.length)} textures in '
-      '${c.arrays.length} arrays, ${r.skipped.length} meshes left '
-      '(no editable form), ${t.elapsedMilliseconds} ms',
-    );
-  }
 }
 
 void _writeJson(String path, Object? v) => File(path)

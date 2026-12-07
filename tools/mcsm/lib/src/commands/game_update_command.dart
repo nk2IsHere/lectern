@@ -345,12 +345,10 @@ class GameUpdateCommand extends Command<int> {
     void progress(String what) => out.writeln('progress: $step/$todo $what');
     final jobs =
         int.tryParse(argResults!['jobs'] as String? ?? '') ?? defaultJobs();
-    // Each child's shader compiles take its share of the processors, as the
-    // children run side by side.
-    final shares = {
-      'MCSM_SHADER_JOBS':
-          '${(Platform.numberOfProcessors ~/ jobs).clamp(1, 64)}',
-    };
+    // Each child's shader compiles and workers take its share of the
+    // processors, as the children run side by side.
+    final share = '${(Platform.numberOfProcessors ~/ jobs).clamp(1, 64)}';
+    final shares = {'MCSM_SHADER_JOBS': share, 'MCSM_THREADS': share};
     // A child run of one overlay ([runEach]) reads the same folder,
     // installs and checkout as this one.
     List<String> child(

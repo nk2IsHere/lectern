@@ -7,6 +7,7 @@ import 'package:mcsm_paths/mcsm_paths.dart';
 import 'package:prismarine_assets/prismarine_assets.dart';
 import 'package:prismarine_frame/prismarine_frame.dart';
 
+import '../work_pool.dart';
 import 'cook_geometry.dart';
 
 /// The meshes a scene's agents list (`telltale.agent` components' mesh
@@ -49,16 +50,18 @@ Set<String> meshTextureStems(GameFile glb, {bool materials = false}) {
 
 /// Mesh stem → slice-relative rig GLB, for the agents of [sceneFile]'s
 /// scene that have one (manifest.json's agents, `outputs.rig`).
-Map<String, String> _rigsByMesh(String slice, String sceneFile) {
-  final m =
-      jsonDecode(_file(slice, 'manifest.json').readAsString())
-          as Map<String, Object?>;
+Map<String, String> _rigsByMesh(
+  String slice,
+  String sceneFile,
+  CookReads reads,
+) {
+  final m = reads.manifest(slice);
   String stem(String s) => s.toLowerCase().replaceAll(RegExp(r'\.scene$'), '');
   final scene = stem(sceneFile.substring(0, sceneFile.length - 7));
   // A one-scene slice's agents name no scene: they are the manifest's.
   final main = m['scene'] is String ? stem(m['scene']! as String) : null;
   final out = <String, String>{};
-  for (final a in (sliceRecord(slice, 'agents') as List?) ?? const []) {
+  for (final a in reads.agents(slice)) {
     a as Map;
     final own = a['scene'] is String ? stem(a['scene']! as String) : main;
     if (own != scene) continue;
@@ -74,12 +77,30 @@ Map<String, String> _rigsByMesh(String slice, String sceneFile) {
   return out;
 }
 
+/// The reads that the cook of a slice's scenes repeats, each done once. It
+/// keeps the hashes of the input files, the manifest and the agents. One
+/// value serves one cook of one slice, which does not change these files.
+class CookReads {
+  final _hashes = <String, String>{};
+  Map<String, Object?>? _manifest;
+  List<Object?>? _agents;
+
+  /// The SHA-1 of [f] in hex.
+  String hash(GameFile f) =>
+      _hashes['${f.path}|${f.entry}'] ??= sha1.convert(f.bytes()).toString();
+
+  Map<String, Object?> manifest(String slice) => _manifest ??=
+      jsonDecode(_file(slice, 'manifest.json').readAsString())
+          as Map<String, Object?>;
+
+  List<Object?> agents(String slice) =>
+      _agents ??= (sliceRecord(slice, 'agents') as List?) ?? const [];
+}
+
 /// The file that holds [slice]'s asset list: an episode of the game folder
 /// has its [assetsFile], a fresh slice (a remake's) only its manifest.
 String _assetList(String slice) =>
     overlayGameFile(slice, assetsFile) != null ? assetsFile : 'manifest.json';
-
-String _hash(GameFile f) => sha1.convert(f.bytes()).toString();
 
 /// The file [rel] of the overlay [slice] itself, which must hold it.
 GameFile _file(String slice, String rel) =>
@@ -89,14 +110,15 @@ GameFile _file(String slice, String rel) =>
 /// Whether `<out>/cooked.json` was cooked from exactly the inputs it lists
 /// as they are now. [out] may be a folder of a packed overlay's cooked
 /// archive.
-bool cookFresh(String slice, String out) {
+bool cookFresh(String slice, String out, [CookReads? reads]) {
+  reads ??= CookReads();
   final f = diskGameFile('$out/cooked.json');
   if (f == null) return false;
   final j = jsonDecode(f.readAsString()) as Map<String, Object?>;
   if (j['version'] != cookVersion) return false;
   for (final MapEntry(:key, :value) in (j['inputs']! as Map).entries) {
     final input = sliceGameFile(slice, key);
-    if (input == null || _hash(input) != value) return false;
+    if (input == null || reads.hash(input) != value) return false;
   }
   return true;
 }
@@ -112,7 +134,9 @@ bool cookFresh(String slice, String out) {
   String out, {
   bool fsceneFrame = false,
   bool storedTexels = false,
+  CookReads? reads,
 }) {
+  reads ??= CookReads();
   final file = _file(slice, 'scenes/$sceneFile');
   final fscene = jsonDecode(file.readAsString()) as Map<String, Object?>;
   return _cookMeshes(
@@ -120,8 +144,9 @@ bool cookFresh(String slice, String out) {
     sceneFile,
     sceneMeshStems(fscene),
     out,
-    {'scenes/$sceneFile': _hash(file)},
-    rigOf: _rigsByMesh(slice, sceneFile),
+    {'scenes/$sceneFile': reads.hash(file)},
+    reads,
+    rigOf: _rigsByMesh(slice, sceneFile, reads),
     fsceneFrame: fsceneFrame,
     storedTexels: storedTexels,
   );
@@ -162,18 +187,24 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
   String out, {
   bool fsceneFrame = false,
   bool storedTexels = false,
-}) => _cookMeshes(
-  slice,
-  runtimeSet,
-  runtimeMeshStems(slice, scenes),
-  out,
-  {
-    _assetList(slice): _hash(_file(slice, _assetList(slice))),
-    for (final s in scenes) 'scenes/$s': _hash(_file(slice, 'scenes/$s')),
-  },
-  fsceneFrame: fsceneFrame,
-  storedTexels: storedTexels,
-);
+  CookReads? reads,
+}) {
+  reads ??= CookReads();
+  return _cookMeshes(
+    slice,
+    runtimeSet,
+    runtimeMeshStems(slice, scenes),
+    out,
+    {
+      _assetList(slice): reads.hash(_file(slice, _assetList(slice))),
+      for (final s in scenes)
+        'scenes/$s': reads.hash(_file(slice, 'scenes/$s')),
+    },
+    reads,
+    fsceneFrame: fsceneFrame,
+    storedTexels: storedTexels,
+  );
+}
 
 /// Cooks the meshes [stems] of [slice] into [out] under the name [label],
 /// with [sources] among the inputs that `cooked.json` lists. A mesh in
@@ -183,7 +214,8 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
   String label,
   Set<String> stems,
   String out,
-  Map<String, String> sources, {
+  Map<String, String> sources,
+  CookReads reads, {
   Map<String, String> rigOf = const {},
   bool fsceneFrame = false,
   bool storedTexels = false,
@@ -196,9 +228,9 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
   final agents = overlayGameFile(slice, 'cooked/agents.json');
   final inputs = <String, String>{
     ...sources,
-    'manifest.json': _hash(_file(slice, 'manifest.json')),
+    'manifest.json': reads.hash(_file(slice, 'manifest.json')),
     // The agents (their rigs) cooked beside it in a game folder episode.
-    if (agents != null) 'cooked/agents.json': _hash(agents),
+    if (agents != null) 'cooked/agents.json': reads.hash(agents),
   };
   final meshes = <String, MeshSource>{};
   final textures = <String>{};
@@ -217,7 +249,7 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
           : rel.substring(0, rel.length - '.glb'.length),
     );
     if (!inputs.containsKey(rel)) {
-      inputs[rel] = _hash(p);
+      inputs[rel] = reads.hash(p);
       textures.addAll(meshTextureStems(p, materials: fsceneFrame));
     }
   }
@@ -240,7 +272,7 @@ Set<String> runtimeMeshStems(String slice, Iterable<String> scenes) {
   texels?.deleteSync(recursive: true);
   for (final a in arrays) {
     for (final s in a.layers) {
-      inputs['textures/$s.ktx2'] = _hash(
+      inputs['textures/$s.ktx2'] = reads.hash(
         sliceGameFile(slice, 'textures/$s.ktx2')!,
       );
     }
@@ -328,4 +360,55 @@ Directory _fsceneTexels(
     );
   }
   return dir;
+}
+
+/// Returns the cook's line for the cooked set [stem] with its meshes,
+/// pools, textures and arrays, the meshes left and the [ms] it took.
+String cookReport(
+  String stem,
+  ({CookedScene scene, List<String> skipped}) r,
+  int ms,
+) {
+  final c = r.scene;
+  return '$stem: ${c.meshes.length} meshes in ${c.pools.length} pools, '
+      '${c.arrays.fold(0, (n, a) => n + a.layers.length)} textures in '
+      '${c.arrays.length} arrays, ${r.skipped.length} meshes left '
+      '(no editable form), $ms ms';
+}
+
+/// The work of the scene cooks' workers by kind.
+const Map<String, PoolWork> cookWork = {'scene': _cookSceneJob};
+
+/// Cooks one scene of a slice unless it is fresh. Returns whether it was
+/// fresh and the cook's line for it. A worker keeps one [CookReads] for
+/// each slice.
+PoolOutput _cookSceneJob(PoolContext c, PoolJob job) {
+  final a =
+      job.args!
+          as ({
+            String slice,
+            String scene,
+            String out,
+            bool force,
+            bool fsceneFrame,
+            bool storedTexels,
+          });
+  final reads = (c.memo[a.slice] ??= CookReads()) as CookReads;
+  final stem = a.scene.substring(0, a.scene.length - '.fscene'.length);
+  if (!a.force && cookFresh(a.slice, a.out, reads)) {
+    return PoolOutput(const [], (true, '$stem: fresh'));
+  }
+  final t = Stopwatch()..start();
+  final r = cookScene(
+    a.slice,
+    a.scene,
+    a.out,
+    fsceneFrame: a.fsceneFrame,
+    storedTexels: a.storedTexels,
+    reads: reads,
+  );
+  return PoolOutput(const [], (
+    false,
+    cookReport(stem, r, t.elapsedMilliseconds),
+  ));
 }
